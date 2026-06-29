@@ -955,7 +955,8 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
     {
         FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Camera, EKeys::LeftControl);
         UInputTriggerTap* Tap = NewObject<UInputTriggerTap>(IMC);
-        Tap->TapReleaseTimeThreshold = 0.2f;
+        // 閾值放寬到 0.4s（原 0.2s 太短，人類 tap 平均 150~300ms，容錯空間不足）
+        Tap->TapReleaseTimeThreshold = 0.4f;
         M.Triggers.Add(Tap);
     }
     IMC->MapKey(IA_DbgTrace,  EKeys::F3);
@@ -989,7 +990,8 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
     EIC->BindAction(IA_SpellO, ETriggerEvent::Started, this, &ASkillCreatorCharacter::HandleSpellInput);
     EIC->BindAction(IA_SpellP, ETriggerEvent::Started, this, &ASkillCreatorCharacter::HandleSpellInput);
 
-    EIC->BindAction(IA_Camera,    ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnToggleCameraMode);
+    // Tap trigger 的完成時機是 Triggered（key released within threshold），不是 Started（key pressed）
+    EIC->BindAction(IA_Camera,    ETriggerEvent::Triggered, this, &ASkillCreatorCharacter::OnToggleCameraMode);
     EIC->BindAction(IA_DbgTrace,  ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugTrace);
     EIC->BindAction(IA_SnapTake,  ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugSnapshotTake);
     EIC->BindAction(IA_SnapApply, ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugSnapshotApply);

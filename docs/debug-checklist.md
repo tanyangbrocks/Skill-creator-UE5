@@ -411,4 +411,125 @@ const float YawDeg = SpringArm->bUsePawnControlRotation
 
 ---
 
-*最後更新：2026-06-28（G 類 UI/移動語意陷阱 7 條新增：G-1 Widget lifecycle；G-2 HUD default Visible；G-3 地形 octaves greedy mesh；G-4 固定鏡頭 W/S 方向；G-5 K 鍵飛行 IsFalling 限制；G-6 生存條順序；G-7 MP CCW；preflight 13ai/13aj/13ak/13al/13am 新增自動偵測）*
+## 類別 H：輸入 / HUD 資料流陷阱（2026-06-29 新增）
+
+### H-1 UpdateItemHotbar 迴圈上限用 `Slots.Num()` 而非常數 10
+
+**風險**：`UPlayerHUDWidget::UpdateItemHotbar()` 的迴圈條件 `i < Slots.Num()` 使得新角色（Slots 為空陣列）時迴圈完全不執行，按數字鍵切換 `ActiveHotbarIndex` 後選取框沒有任何視覺變化（底層值有改，但 UI 不更新）。
+
+**正確模式**：
+```cpp
+// 正確：永遠跑滿 10 格，無資料格用 FItemStack::Empty()
+for (int32 i = 0; i < 10 && i < ItemSlotBorders.Num(); ++i)
+{
+    const FItemStack& Stack = Slots.IsValidIndex(i) ? Slots[i] : FItemStack::Empty();
+    // 更新 border（用 bActive）+ icon/count（用 Stack）
+}
+```
+
+**掃法**：
+```powershell
+grep -n "UpdateItemHotbar\|i < Slots.Num" Source/SkillCreatorRuntime/Private/UPlayerHUDWidget.cpp
+# 確認迴圈上限不含 Slots.Num()
+```
+
+---
+
+### H-2 UI 面板關閉分支漏設 InputMode / MouseCaptureMode
+
+**風險**：以 `SetInputMode(FInputModeGameAndUI())` 開啟面板但關閉時只做 `SetShowMouseCursor(false)` 而未呼叫 `SetInputMode(GameOnly())` + `SetMouseCaptureMode(CaptureDuringMouseDown)` → 關閉後滑鼠未被 viewport 捕捉，滑鼠移動無法驅動鏡頭旋轉，準心感覺「飄走」。
+
+**正確模式（關閉分支）**：
+```cpp
+PC->SetShowMouseCursor(false);
+PC->SetInputMode(FInputModeGameOnly());
+if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+    GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+```
+
+**掃法**：
+```powershell
+# 找所有有「SetShowMouseCursor(false)」但前後缺少 SetInputMode(GameOnly) 的關閉分支
+grep -n "SetShowMouseCursor(false)" Source/SkillCreatorRuntime/Private/ASkillCreatorHUD.cpp -B5 -A5
+# 逐個確認是否配對 SetInputMode(GameOnly)
+```
+
+---
+
+### H-3 UI 面板滑鼠無效（SetInputMode + SetMouseCaptureMode 競爭）
+
+**風險**：在同一函式先呼叫 `PC->SetInputMode(FInputModeGameAndUI())` 再呼叫 `GVC->SetMouseCaptureMode(NoCapture)`，UE5.7 packaged build 中 `ApplyInputMode()` 的內部呼叫會覆蓋手動設定的 `NoCapture`，導致面板內所有滑鼠按鈕均失效。
+
+**正確模式（無需切換 InputMode）**：
+```cpp
+// 開啟面板時：不呼叫 SetInputMode，只設 cursor + NoCapture
+PC->SetShowMouseCursor(true);
+if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+    GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+// 關閉面板時：
+PC->SetShowMouseCursor(false);
+if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+    GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+```
+此模式下 InputMode 維持 GameOnly，鍵盤 game action（關面板按鍵）仍然有效；NoCapture 讓 Slate hit-test 完整路由所有滑鼠事件。
+
+**掃法**：
+```powershell
+# 找同函式中先呼叫 SetInputMode(GameAndUI) 再呼叫 SetMouseCaptureMode 的位置
+grep -n "SetInputMode\|SetMouseCaptureMode" Source/SkillCreatorRuntime/Private/ASkillCreatorHUD.cpp
+# 若同一個開啟分支有 SetInputMode(GameAndUI) + SetMouseCaptureMode(NoCapture)，屬於此陷阱
+```
+
+---
+
+## 類別 I：效能 / 幀率陷阱（2026-06-29 新增）
+
+### I-1 Tick 迴圈中多個重量級操作累積於同幀
+
+**風險**：若 `Tick()` 中的迴圈對 N 個 MegaChunk 各做 400ms 的 mesh rebuild，N=8 時單幀耗時 3.2 秒，遊戲感覺凍結。
+
+**正確模式**：每幀最多執行 1 個重量級操作，搭配「上次執行時間」節流：
+```cpp
+for (const FIntVector& MC : DirtyMegaChunks)
+{
+    if (NowSec - *Last < 0.5) continue; // 節流
+    RebuildMegaChunk(MC);
+    break; // 每幀最多 1 個
+}
+```
+
+**掃法**：
+```powershell
+# 找 Tick 函式內的多輪迴圈（每一個 loop body 若含重量級呼叫，確認有 break）
+grep -n "void.*Tick" Plugins/VoxelWorld/Source/VoxelWorld/Private/AVoxelWorldActor.cpp
+# 手動確認 DirtyMegaChunks 迴圈是否在第一次重建後 break
+```
+
+---
+
+## 類別 J：Enhanced Input 特有語意陷阱（2026-06-29 新增）
+
+### J-1 UInputTriggerTap + ETriggerEvent::Started 提前觸發
+
+**風險**：`UInputTriggerTap` Explicit trigger 在按下瞬間進入 `ETriggerState::Ongoing`，`ETriggerEvent::Started` 在此幀立即觸發（不等 tap 完成）。結果：
+- 長按也觸發（Ctrl+滾輪縮放時意外切換視角）
+- tap 閾值設太短（0.2s）使人類正常按壓速度超過閾值而 `Triggered` 事件從不火
+
+**正確模式**：
+```cpp
+EIC->BindAction(IA_Camera, ETriggerEvent::Triggered, this, &ASkillCreatorCharacter::OnToggleCameraMode);
+// Triggered 只在 tap 完成（key released within threshold）才觸發，語意正確
+// 同時閾值需 ≥ 0.4f 才符合人類反應速度
+Tap->TapReleaseTimeThreshold = 0.4f;
+```
+
+**掃法**：
+```powershell
+grep -n "UInputTriggerTap\|TapReleaseTimeThreshold\|BindAction.*Started" Source/SkillCreatorRuntime/Private/ASkillCreatorCharacter.cpp
+# 確認 Tap 觸發的 action 用 ETriggerEvent::Triggered 而非 Started
+# 確認 TapReleaseTimeThreshold >= 0.4f
+```
+
+---
+
+*最後更新：2026-06-29（H 類輸入/HUD 資料流 3 條：H-1 Hotbar 迴圈上限；H-2 面板關閉漏設 InputMode；H-3 SetInputMode + NoCapture 競爭；I 類效能 1 條：I-1 Tick 多重量級操作；J 類 Enhanced Input 1 條：J-1 Tap + Started 提前觸發）*

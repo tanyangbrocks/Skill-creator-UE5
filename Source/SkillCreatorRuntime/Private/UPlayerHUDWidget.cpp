@@ -899,12 +899,14 @@ void UPlayerHUDWidget::UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int3
 
 void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 ActiveIdx)
 {
-    for (int32 i = 0; i < 10 && i < Slots.Num() && i < ItemSlotBorders.Num(); ++i)
+    // Bug 修復：迴圈不以 Slots.Num() 為上限——新角色 Slots 為空陣列，
+    // 原本迴圈 `i < Slots.Num()` 永遠不執行，按任意數字鍵選取框都不更新。
+    // 改為永遠跑滿 10 格，無資料的格子顯示空狀態。
+    for (int32 i = 0; i < 10 && i < ItemSlotBorders.Num(); ++i)
     {
         bool bActive = (i == ActiveIdx);
         if (ItemSlotBorders[i])
         {
-            // Bug H-2：原本只改 BrushColor（背景），active slot 的金黃邊框從未設定。
             // 對應 Godot RefreshHotbar() BorderColor=(0.95,0.80,0.20) + BorderWidth=2 for active slot。
             FSlateBrush Brush;
             Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
@@ -914,21 +916,22 @@ void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 A
                 ? FLinearColor(0.18f, 0.18f, 0.28f)
                 : FLinearColor(0.10f, 0.10f, 0.15f));
             Brush.OutlineSettings.Color = FSlateColor(bActive
-                ? FLinearColor(0.95f, 0.80f, 0.20f)  // Godot 金黃邊框
-                : FLinearColor(0.22f, 0.22f, 0.30f)); // 非 active 深灰邊框
+                ? FLinearColor(0.95f, 0.80f, 0.20f)
+                : FLinearColor(0.22f, 0.22f, 0.30f));
             Brush.OutlineSettings.Width = bActive ? 2.f : 0.f;
             ItemSlotBorders[i]->SetBrush(Brush);
         }
 
+        const FItemStack& Stack = Slots.IsValidIndex(i) ? Slots[i] : FItemStack::Empty();
         if (ItemIconBorders[i])
-            ItemIconBorders[i]->SetBrush(MakeSolidBrush(Slots[i].IsEmpty()
+            ItemIconBorders[i]->SetBrush(MakeSolidBrush(Stack.IsEmpty()
                 ? FLinearColor(0.18f, 0.18f, 0.22f)
-                : ItemIconColor(Slots[i].ItemId)));
+                : ItemIconColor(Stack.ItemId)));
 
         if (ItemCountLabels[i])
-            ItemCountLabels[i]->SetText(Slots[i].IsEmpty()
+            ItemCountLabels[i]->SetText(Stack.IsEmpty()
                 ? FText::GetEmpty()
-                : FText::FromString(FString::Printf(TEXT("×%d"), Slots[i].Count)));
+                : FText::FromString(FString::Printf(TEXT("×%d"), Stack.Count)));
     }
 }
 

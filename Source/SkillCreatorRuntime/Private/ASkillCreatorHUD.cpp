@@ -76,18 +76,11 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         if (APlayerController* PC = GetOwningPlayerController())
         {
             PC->SetShowMouseCursor(true);
-            // GameAndUI + DoNotLock + SetWidgetToFocus：
-            //   DoNotLock  → viewport 不鎖滑鼠，點擊可到 Slate（原 GameAndUI 無此設定
-            //                時 LockOnCapture 預設讓 viewport 捕捉左鍵，tab 收不到）
-            //   SetWidgetToFocus → Slate 優先處理聚焦 widget 的事件
-            //   GameAndUI  → game action binding（T 鍵關面板）仍可觸發（UIOnly 會封鎖）
-            FInputModeGameAndUI UiMode;
-            UiMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-            UiMode.SetWidgetToFocus(PlayerPanel->TakeWidget());
-            PC->SetInputMode(UiMode);
-            // Bug-2 修復：GameAndUI 預設 CaptureDuringMouseDown，viewport 在 mouse-down 時
-            // 搶走 mouse-up，UButton::OnClicked（需配對 down+up）永遠不觸發。
-            // 改成 NoCapture：所有滑鼠事件完全由 Slate hit-test 路由，按鈕正常響應。
+            // Bug-4 修復：不呼叫 SetInputMode(GameAndUI)，因為 UE5.7 packaged build 中
+            // SetInputMode 會在引擎內部 ApplyInputMode 時覆蓋我們後續手動設的 NoCapture，
+            // 導致所有滑鼠按鍵都被 viewport 攔截而無法到達 Slate 按鈕。
+            // 改為僅設 NoCapture + 顯示 cursor：input mode 保持 GameOnly（T 鍵關面板仍有效），
+            // NoCapture 讓所有 mouse event 走 Slate hit-test 路由，按鈕正常響應。
             if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
                 GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
         }
@@ -99,7 +92,6 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         {
             PC->SetShowMouseCursor(false);
             PC->SetInputMode(FInputModeGameOnly());
-            // 面板關閉後恢復 viewport 滑鼠捕捉（遊戲模式正常操作需要）
             if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
                 GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
         }
@@ -142,7 +134,13 @@ void ASkillCreatorHUD::ToggleSpellGroup()
     if (bCurrentlyVisible)
     {
         SpellGroupPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC) PC->SetShowMouseCursor(false);
+        if (PC)
+        {
+            PC->SetShowMouseCursor(false);
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
     }
     else
     {
@@ -166,7 +164,15 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
     if (bCurrentlyVisible)
     {
         CraftingPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC) PC->SetShowMouseCursor(false);
+        if (PC)
+        {
+            PC->SetShowMouseCursor(false);
+            // Bug 3 修復：關閉時必須重設回 GameOnly，否則 GameAndUI 殘留讓滑鼠不被
+            // viewport 捕捉，滑鼠移動無法驅動鏡頭旋轉，準心感覺「飄走」。
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
     }
     else
     {
