@@ -75,14 +75,14 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
         if (APlayerController* PC = GetOwningPlayerController())
         {
+            // DoNotLock → ApplyInputMode 內部將 CaptureMode 設為 NoCapture，
+            // 不另行呼叫 SetMouseCaptureMode（避免 viewport ReceivedFocus 時用
+            // DefaultMouseCaptureMode 覆蓋回 CapturePermanently）。
+            // GameAndUI 保留 Enhanced Input 的 T 鍵 binding 仍可關面板。
+            FInputModeGameAndUI UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(UISettings);
             PC->SetShowMouseCursor(true);
-            // Bug-4 修復：不呼叫 SetInputMode(GameAndUI)，因為 UE5.7 packaged build 中
-            // SetInputMode 會在引擎內部 ApplyInputMode 時覆蓋我們後續手動設的 NoCapture，
-            // 導致所有滑鼠按鍵都被 viewport 攔截而無法到達 Slate 按鈕。
-            // 改為僅設 NoCapture + 顯示 cursor：input mode 保持 GameOnly（T 鍵關面板仍有效），
-            // NoCapture 讓所有 mouse event 走 Slate hit-test 路由，按鈕正常響應。
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
         }
     }
     else

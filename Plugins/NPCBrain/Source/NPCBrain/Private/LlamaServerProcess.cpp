@@ -2,6 +2,12 @@
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <errhandlingapi.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
 bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& ModelPath,
                                   int32 Port, int32 ContextSize, int32 NumThreads)
 {
@@ -27,6 +33,13 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 
 	FPlatformProcess::CreatePipe(ReadPipe, WritePipe);
 
+	// 子程式啟動前先壓住 Windows 的「映像錯誤」對話框：
+	// CreateProcess 預設繼承父程式的 ErrorMode；設 SEM_FAILCRITICALERRORS 讓
+	// DLL 載入失敗只回傳錯誤碼而不彈出阻塞視窗（不影響遊戲本體）。
+#if PLATFORM_WINDOWS
+	const UINT OldErrorMode = ::SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+#endif
+
 	ProcessHandle = FPlatformProcess::CreateProc(
 		*ServerExePath,
 		*Args,
@@ -39,6 +52,10 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 		WritePipe,
 		ReadPipe
 	);
+
+#if PLATFORM_WINDOWS
+	::SetErrorMode(OldErrorMode);
+#endif
 
 	if (!ProcessHandle.IsValid())
 	{

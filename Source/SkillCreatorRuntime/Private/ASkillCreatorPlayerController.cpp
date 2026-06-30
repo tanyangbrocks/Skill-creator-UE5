@@ -1,5 +1,6 @@
 #include "ASkillCreatorPlayerController.h"
 #include "ASkillCreatorCharacter.h"
+#include "Engine/GameViewportClient.h"
 #include "IPhysicalPickable.h"
 #include "APhysicalItemActor.h"
 #include "ADebrisActor.h"
@@ -307,8 +308,12 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
 
     BlockEditorWidget->SetVisibility(ESlateVisibility::Visible);
     bBlockEditorOpen = true;
+    {
+        FInputModeGameAndUI UISettings;
+        UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(UISettings);
+    }
     SetShowMouseCursor(true);
-    SetInputMode(FInputModeGameAndUI());
 }
 
 void ASkillCreatorPlayerController::OnBlockEditorClosed()
@@ -317,7 +322,7 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
         BlockEditorWidget->SetVisibility(ESlateVisibility::Hidden);
     bBlockEditorOpen = false;
 
-    // 若進入 BlockEditor 前 PlayerPanel 是開著的，關閉編輯器後恢復（SpellEditor Tab 仍選中）
+    const bool bRestorePanel = bPlayerPanelWasOpenBefore;
     if (bPlayerPanelWasOpenBefore)
     {
         bPlayerPanelWasOpenBefore = false;
@@ -326,8 +331,21 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
                 HUD->PlayerPanel->SetVisibility(ESlateVisibility::Visible);
     }
 
-    SetShowMouseCursor(false);
-    SetInputMode(FInputModeGameAndUI());
+    if (bRestorePanel)
+    {
+        // PlayerPanel 已恢復可見，切回面板 input mode（同 TogglePlayerPanel 開啟分支）
+        FInputModeGameAndUI UISettings;
+        UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(UISettings);
+        SetShowMouseCursor(true);
+    }
+    else
+    {
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+    }
 }
 
 void ASkillCreatorPlayerController::ToggleCraftingPanel()
