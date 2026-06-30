@@ -76,6 +76,26 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
     TArray<uint8> VariantMask;
     VariantMask.SetNumUninitialized(MegaSize * MegaSize);
 
+    // ── 預載整個 mega-chunk（含 ±1 邊界）到平面陣列 ───────────────────────────
+    // 原本下方 6 方向掃描每格都呼叫 World.GetCell()/GetTile()（各含 WorldToChunk 整數
+    // 除法 + Chunks.Find() TMap 雜湊查詢），單次 Build 共 6×64×64×64×2 ≈ 3.1M 次查詢，
+    // 而 sand CA 每幀都讓玩家周遭 mega-chunk 變髒 → 每幀重建 → 實測卡在 ~5 FPS。
+    // 改為先一次性把 (MegaSize+2)³ = 66³ ≈ 287K 格載入連續陣列（TMap 查詢少 ~11×），
+    // 之後掃描純陣列索引、零 TMap 查詢。邊界 ±1 供鄰格遮擋判斷；未載入 chunk 的
+    // GetCell 回傳 Air(MaterialID=0) 同樣存進 cache，與原本逐格查詢輸出完全一致。
+    constexpr int32 Pad = MegaSize + 2;   // 66：local 索引 -1..MegaSize 映射到 0..Pad-1
+    TArray<uint8> CacheMat;     CacheMat.SetNumUninitialized(Pad * Pad * Pad);
+    TArray<uint8> CacheVariant; CacheVariant.SetNumUninitialized(Pad * Pad * Pad);
+    for (int32 lx = -1; lx <= MegaSize; ++lx)
+    for (int32 ly = -1; ly <= MegaSize; ++ly)
+    for (int32 lz = -1; lz <= MegaSize; ++lz)
+    {
+        const FTileCell C = World.GetCell(MinTile.X + lx, MinTile.Y + ly, MinTile.Z + lz);
+        const int32 Idx = ((lx + 1) * Pad + (ly + 1)) * Pad + (lz + 1);
+        CacheMat[Idx]     = C.MaterialID;
+        CacheVariant[Idx] = C.Variant;
+    }
+
     // ── 6 face directions ────────────────────────────────────────────────────
     // d  = slice axis  (0=X, 1=Y, 2=Z)
     // u  = first perpendicular axis  (d+1)%3
@@ -103,17 +123,15 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
                         FIntVector Nbr = Self;
                         Nbr[d] += facing;
 
-                        const FTileCell SelfCell = World.GetCell(MinTile.X + Self.X,
-                                                                  MinTile.Y + Self.Y,
-                                                                  MinTile.Z + Self.Z);
-                        const uint8 SelfMat = SelfCell.MaterialID;
+                        // 讀預載快取（取代每格 World.GetCell/GetTile 的 TMap 雜湊查詢）。
+                        // Self 各分量 ∈ [0,MegaSize-1]，Nbr[d] 因 facing 可達 -1 或 MegaSize，
+                        // 都落在 padded cache 的 -1..MegaSize 範圍內。
+                        const int32 SelfIdx = ((Self.X + 1) * Pad + (Self.Y + 1)) * Pad + (Self.Z + 1);
+                        const uint8 SelfMat = CacheMat[SelfIdx];
 
-                        // Neighbour may cross the mega-chunk boundary;
-                        // GetTile() returns Air for unloaded chunks — correct.
-                        const uint8 NbrMat = static_cast<uint8>(
-                            World.GetTile(MinTile.X + Nbr.X,
-                                          MinTile.Y + Nbr.Y,
-                                          MinTile.Z + Nbr.Z));
+                        // Neighbour may cross the mega-chunk boundary; cache 的 ±1 邊界已涵蓋，
+                        // 未載入 chunk 在預載時即存成 Air(0) — 與原 GetTile 行為一致。
+                        const uint8 NbrMat = CacheMat[((Nbr.X + 1) * Pad + (Nbr.Y + 1)) * Pad + (Nbr.Z + 1)];
 
                         // P-18: filter by PlatformType
                         bool bSelfVisible = IsOpaque(SelfMat) && !IsOpaque(NbrMat);
@@ -125,7 +143,7 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
                             if (Filter == EGreedyMeshFilter::PassthroughOnly && PT != 1) bSelfVisible = false;
                         }
                         Mask[i * MegaSize + j] = bSelfVisible ? SelfMat : 0;
-                        VariantMask[i * MegaSize + j] = SelfCell.Variant;
+                        VariantMask[i * MegaSize + j] = CacheVariant[SelfIdx];
                     }
                 }
 
