@@ -309,13 +309,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
     BlockEditorWidget->SetVisibility(ESlateVisibility::Visible);
     bBlockEditorOpen = true;
     {
-        FInputModeGameAndUI UISettings;
+        FInputModeUIOnly UISettings;
         UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         SetInputMode(UISettings);
-        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-        {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-        }
     }
     SetShowMouseCursor(true);
 }
@@ -337,23 +333,15 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
 
     if (bRestorePanel)
     {
-        FInputModeGameAndUI UISettings;
+        FInputModeUIOnly UISettings;
         UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         SetInputMode(UISettings);
-        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-        {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-        }
         SetShowMouseCursor(true);
     }
     else
     {
         SetShowMouseCursor(false);
         SetInputMode(FInputModeGameOnly());
-        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-        {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
-        }
     }
 }
 

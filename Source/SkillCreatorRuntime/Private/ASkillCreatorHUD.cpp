@@ -75,17 +75,13 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
         if (APlayerController* PC = GetOwningPlayerController())
         {
-            // ⚠️ FInputModeGameAndUI 預設 CaptureMode=CaptureDuringMouseDown：
-            // viewport 在 mouse-down 時攔截所有事件 → Slate Button 收不到 mouse-up →
-            // OnClicked 永遠不觸發。必須在 SetInputMode 後強制補呼叫 SetMouseCaptureMode(NoCapture)。
-            // （UE5.7 ReceivedFocus 不恢復 CaptureMode，不需要 DefaultMouseCaptureMode）
-            FInputModeGameAndUI UISettings;
+            // FInputModeUIOnly：把所有輸入路由給 Slate，GameViewport 不再攔截任何
+            // mouse 事件（不存在 CaptureDuringMouseDown 問題），按鈕 OnClicked 正常觸發。
+            // 面板開啟期間 WASD/鏡頭操作停用，符合 modal panel 設計（Godot 行為相同）。
+            FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            UISettings.SetWidgetToFocus(PlayerPanel->TakeWidget());
             PC->SetInputMode(UISettings);
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-            {
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-            }
             PC->SetShowMouseCursor(true);
         }
     }
@@ -155,13 +151,9 @@ void ASkillCreatorHUD::ToggleSpellGroup()
         SpellGroupPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
-            FInputModeGameAndUI UISettings;
+            FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             PC->SetInputMode(UISettings);
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-            {
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-            }
             PC->SetShowMouseCursor(true);
         }
     }
@@ -195,13 +187,9 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
         CraftingPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
-            FInputModeGameAndUI UISettings;
+            FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             PC->SetInputMode(UISettings);
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-            {
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-            }
             PC->SetShowMouseCursor(true);
         }
     }

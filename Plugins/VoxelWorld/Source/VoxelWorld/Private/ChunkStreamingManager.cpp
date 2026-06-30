@@ -65,8 +65,14 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
         MapGen.EnsureChunksAround(World, CX, CY, CZ, StreamRadius);
     }
 
-    // 3. Run CA simulation.
-    World.Tick(CX, CY, CZ, CARadius);
+    // 3. Run CA simulation — throttled to every 4 frames to reduce dirty-chunk churn.
+    // Sand CA marks chunks dirty every write; without throttle ~7 rebuilds/s at 8 FPS.
+    // Every-4th-frame still runs at 2 CA ticks/s which is imperceptible at low framerates.
+    if (++CATickCounter >= 4)
+    {
+        CATickCounter = 0;
+        World.Tick(CX, CY, CZ, CARadius);
+    }
 }
 
 void FChunkStreamingManager::SaveAndEvict(FTileWorld3D& World,
