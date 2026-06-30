@@ -1,4 +1,4 @@
-#include "ASkillCreatorPlayerController.h"
+﻿#include "ASkillCreatorPlayerController.h"
 #include "ASkillCreatorCharacter.h"
 #include "Engine/GameViewportClient.h"
 #include "IPhysicalPickable.h"
@@ -312,6 +312,10 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FInputModeGameAndUI UISettings;
         UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         SetInputMode(UISettings);
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+        }
     }
     SetShowMouseCursor(true);
 }
@@ -333,10 +337,13 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
 
     if (bRestorePanel)
     {
-        // PlayerPanel 已恢復可見，切回面板 input mode（同 TogglePlayerPanel 開啟分支）
         FInputModeGameAndUI UISettings;
         UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         SetInputMode(UISettings);
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+        }
         SetShowMouseCursor(true);
     }
     else
@@ -344,7 +351,9 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
         SetShowMouseCursor(false);
         SetInputMode(FInputModeGameOnly());
         if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
             GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+        }
     }
 }
 

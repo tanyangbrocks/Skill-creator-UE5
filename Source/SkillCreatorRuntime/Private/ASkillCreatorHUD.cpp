@@ -1,4 +1,4 @@
-#include "ASkillCreatorHUD.h"
+﻿#include "ASkillCreatorHUD.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
 #include "USpellCaster.h"
@@ -75,13 +75,17 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
         if (APlayerController* PC = GetOwningPlayerController())
         {
-            // DoNotLock → ApplyInputMode 內部將 CaptureMode 設為 NoCapture，
-            // 不另行呼叫 SetMouseCaptureMode（避免 viewport ReceivedFocus 時用
-            // DefaultMouseCaptureMode 覆蓋回 CapturePermanently）。
-            // GameAndUI 保留 Enhanced Input 的 T 鍵 binding 仍可關面板。
+            // ⚠️ FInputModeGameAndUI 預設 CaptureMode=CaptureDuringMouseDown：
+            // viewport 在 mouse-down 時攔截所有事件 → Slate Button 收不到 mouse-up →
+            // OnClicked 永遠不觸發。必須在 SetInputMode 後強制補呼叫 SetMouseCaptureMode(NoCapture)。
+            // （UE5.7 ReceivedFocus 不恢復 CaptureMode，不需要 DefaultMouseCaptureMode）
             FInputModeGameAndUI UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             PC->SetInputMode(UISettings);
+            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            {
+                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+            }
             PC->SetShowMouseCursor(true);
         }
     }
@@ -93,7 +97,9 @@ void ASkillCreatorHUD::TogglePlayerPanel()
             PC->SetShowMouseCursor(false);
             PC->SetInputMode(FInputModeGameOnly());
             if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            {
                 GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+            }
         }
     }
 }
@@ -140,15 +146,23 @@ void ASkillCreatorHUD::ToggleSpellGroup()
             PC->SetInputMode(FInputModeGameOnly());
         }
         if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
             GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+        }
     }
     else
     {
         SpellGroupPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
+            FInputModeGameAndUI UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(UISettings);
+            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            {
+                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+            }
             PC->SetShowMouseCursor(true);
-            PC->SetInputMode(FInputModeGameAndUI());
         }
     }
 }
@@ -172,15 +186,23 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
             PC->SetInputMode(FInputModeGameOnly());
         }
         if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
             GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+        }
     }
     else
     {
         CraftingPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
+            FInputModeGameAndUI UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(UISettings);
+            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            {
+                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+            }
             PC->SetShowMouseCursor(true);
-            PC->SetInputMode(FInputModeGameAndUI());
         }
     }
 }

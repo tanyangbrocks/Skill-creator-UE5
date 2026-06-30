@@ -155,6 +155,7 @@ void ASkillCreatorCharacter::BeginPlay()
     ActiveManaSlots.Add(FManaSlot(TEXT("gui_dao"), Stats.MaxMpBase, Stats.MpRegenRate));
 
     RebindWorldSystems();
+    SetCameraMode(CameraMode);  // 套用初始模式的 ArmLength / CameraLag / 旋轉設定
 
     // T-01: 清除跨 PIE session 殘留的全域狀態
     FExecutionContext::GlobalVars.Empty();
@@ -1089,6 +1090,18 @@ void ASkillCreatorCharacter::SetCameraMode(ECameraMode NewMode)
 
     SpringArm->TargetArmLength           = Params.ArmLength;
     SpringArm->bUsePawnControlRotation   = Params.bUsePawnControlRotation;
+
+    // Bug 1 修復：各視角設定角色朝向模式
+    // 第三/一人稱：bUseControllerRotationYaw=true → 角色 Actor 跟著控制器 Yaw 轉（朝向鏡頭方向）
+    // 等角/橫向：bOrientRotationToMovement=true → 角色朝向移動方向（鏡頭固定，跟鼠標旋轉無關）
+    const bool bFollowController = (NewMode == ECameraMode::ThirdPerson || NewMode == ECameraMode::FirstPerson);
+    bUseControllerRotationYaw = bFollowController;
+    GetCharacterMovement()->bOrientRotationToMovement = !bFollowController;
+
+    // Bug 2 修復：第三人稱啟用鏡頭位置 lag，讓角色跳躍時在畫面上有視覺位移感
+    // （若 lag=0，鏡頭與角色同步升降，角色在畫面中看似不動只有地面下移）
+    SpringArm->bEnableCameraLag = (NewMode == ECameraMode::ThirdPerson);
+    SpringArm->CameraLagSpeed   = 4.f;
 
     // 對應 Godot CameraController.cs:164-171 ApplyProjection()。
     Camera->SetProjectionMode(Params.bOrthographic
