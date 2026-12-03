@@ -1,7 +1,8 @@
 #include "ASandboxGameMode.h"
 #include "ASkillCreatorCharacter.h"
 #include "ASkillCreatorPlayerController.h"
-#include "ASkillCreatorHUD.h"
+#include "ASandboxHUD.h"
+#include "ASandboxWaveSpawner.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
@@ -14,13 +15,25 @@ ASandboxGameMode::ASandboxGameMode()
 {
     DefaultPawnClass       = ASkillCreatorCharacter::StaticClass();
     PlayerControllerClass  = ASkillCreatorPlayerController::StaticClass();
-    HUDClass               = ASkillCreatorHUD::StaticClass();
+    HUDClass               = ASandboxHUD::StaticClass();
 }
 
 void ASandboxGameMode::BeginPlay()
 {
     Super::BeginPlay();
     SpawnArena();
+    SpawnWaveSystem();
+}
+
+void ASandboxGameMode::SpawnWaveSystem()
+{
+    UWorld* W = GetWorld();
+    if (!W) return;
+
+    FActorSpawnParameters SP;
+    SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    W->SpawnActor<ASandboxWaveSpawner>(ASandboxWaveSpawner::StaticClass(),
+        FTransform::Identity, SP);
 }
 
 void ASandboxGameMode::SpawnArena()

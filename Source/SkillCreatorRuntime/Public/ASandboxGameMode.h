@@ -16,6 +16,7 @@ public:
 
 private:
     void SpawnArena();
+    void SpawnWaveSystem();
     AStaticMeshActor* SpawnPlane(UWorld* W, UStaticMesh* Mesh,
         const FVector& Loc, const FRotator& Rot, const FVector& Scale);
 };
