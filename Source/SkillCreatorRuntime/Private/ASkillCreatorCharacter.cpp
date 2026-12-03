@@ -1386,7 +1386,7 @@ void ASkillCreatorCharacter::SwitchToNextLockTarget()
 
 void ASkillCreatorCharacter::PerformLightAttack()
 {
-    if (!IsAlive() || !CachedEnemyMgr) return;
+    if (!IsAlive()) return;
 
     // 傷害基底：20 × 熱鍵欄武器 AtkMult（對應 Godot SpellCaster.cs:128 meleeDmg = 20f * AtkMult）
     const FItemStack& ActiveWpn = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
@@ -1399,15 +1399,26 @@ void ASkillCreatorCharacter::PerformLightAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-    for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+    auto HitTarget = [&](ICombatant* Target, AActor* Actor)
     {
-        if (!E || !E->IsAlive()) continue;
-        if (FVector::Dist(Center, E->GetActorLocation()) <= GameUnit)
-        {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
-            if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
-            OnAttackHit.Broadcast(EAttackType::Light, E);
-        }
+        if (!Target || !Target->IsAlive()) return;
+        if (!Actor || FVector::Dist(Center, Actor->GetActorLocation()) > GameUnit) return;
+        Target->TakePhysicalDamage(PhysAtk, &Stats);
+        if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+        OnAttackHit.Broadcast(EAttackType::Light, Actor);
+    };
+
+    if (CachedEnemyMgr)
+    {
+        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+            HitTarget(E, E);
+    }
+    else
+    {
+        // sandbox fallback：查 UCombatantRegistrySubsystem 取得所有敵意目標
+        if (UCombatantRegistrySubsystem* Reg = GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>())
+            for (ICombatant* C : Reg->GetAllHostile())
+                HitTarget(C, C->AsActor());
     }
 }
 
@@ -2096,7 +2107,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
     else
     {
         // 蓄力攻：傷害 = 20~80 × AtkMult，線性插值；半徑 1~2.5 遊戲單位
-        if (!IsAlive() || !CachedEnemyMgr) return;
+        if (!IsAlive()) return;
         const float ChargeRatio = FMath::Clamp((Held - LightAttackMaxCharge) / (MaxChargeTime - LightAttackMaxCharge), 0.f, 1.f);
         const FItemStack& AW2 = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
         const float AtkMult   = (!AW2.IsEmpty() && FItemRegistry::Get(AW2.ItemId).bIsWeapon)
@@ -2109,15 +2120,25 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+        auto HitTarget = [&](ICombatant* Target, AActor* Actor)
         {
-            if (!E || !E->IsAlive()) continue;
-            if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
-            {
-                E->TakePhysicalDamage(PhysAtk, &Stats);
-                if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
-                OnAttackHit.Broadcast(EAttackType::Charged, E);
-            }
+            if (!Target || !Target->IsAlive()) return;
+            if (!Actor || FVector::Dist(Center, Actor->GetActorLocation()) > Radius) return;
+            Target->TakePhysicalDamage(PhysAtk, &Stats);
+            if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+            OnAttackHit.Broadcast(EAttackType::Charged, Actor);
+        };
+
+        if (CachedEnemyMgr)
+        {
+            for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+                HitTarget(E, E);
+        }
+        else
+        {
+            if (UCombatantRegistrySubsystem* Reg = GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>())
+                for (ICombatant* C : Reg->GetAllHostile())
+                    HitTarget(C, C->AsActor());
         }
     }
     ApplyLocomotionAnim();
@@ -2127,7 +2148,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
 {
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;
-    if (!IsAlive() || !CachedEnemyMgr) return;
+    if (!IsAlive()) return;
 
     // 重攻：2.5× 基礎，範圍 1.5× 普通輕攻
     const FItemStack& AW3 = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
@@ -2141,15 +2162,25 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-    for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+    auto HitTarget = [&](ICombatant* Target, AActor* Actor)
     {
-        if (!E || !E->IsAlive()) continue;
-        if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
-        {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
-            if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
-            OnAttackHit.Broadcast(EAttackType::Heavy, E);
-        }
+        if (!Target || !Target->IsAlive()) return;
+        if (!Actor || FVector::Dist(Center, Actor->GetActorLocation()) > Radius) return;
+        Target->TakePhysicalDamage(PhysAtk, &Stats);
+        if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+        OnAttackHit.Broadcast(EAttackType::Heavy, Actor);
+    };
+
+    if (CachedEnemyMgr)
+    {
+        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+            HitTarget(E, E);
+    }
+    else
+    {
+        if (UCombatantRegistrySubsystem* Reg = GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>())
+            for (ICombatant* C : Reg->GetAllHostile())
+                HitTarget(C, C->AsActor());
     }
 }
 

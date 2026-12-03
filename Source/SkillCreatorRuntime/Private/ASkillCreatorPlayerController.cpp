@@ -400,7 +400,19 @@ void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, 
 void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 {
     ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>();
-    if (!HUD || !HUD->PlayerPanel) return;
+    if (!HUD || !HUD->PlayerPanel)
+    {
+        // sandbox fallback：沒有 ASkillCreatorHUD（例如 ASandboxHUD），直接開積木編輯器
+        ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
+        if (Char && Char->SpellCasterComp)
+        {
+            const FSpellLoadout& Loadout = Char->SpellCasterComp->SpellGroups.GetActiveLoadout();
+            int32 TargetSlot = Loadout.ActiveIndex;
+            if (TargetSlot < 0 || TargetSlot >= FSpellLoadout::MaxSlots) TargetSlot = 0;
+            OpenBlockEditorForSlot(TargetSlot);
+        }
+        return;
+    }
 
     // SpellList delegate 一次性綁定（移自舊 OnOpenEditor()）
     if (!bSpellListSlotClickBound)
