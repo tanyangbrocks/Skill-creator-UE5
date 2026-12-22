@@ -1,0 +1,392 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "SpellGraphLowering.h"
+#if !GRAPH_LOWERING_MOCK
+#include "SpellCompiler.h"
+#endif
+
+// 降階轉換器（docs/plan-skill-node-graph.md P1a 第二批）：節點圖 → FBlockNode 積木樹。
+
+using namespace SpellGraphPorts;
+
+namespace
+{
+    // 過渡內容：用 Sleep 積木當「動作」，Frames 區分是哪一個
+    FGraphBlock Act(float Frames)
+    {
+        FGraphBlock B;
+        B.Type = EBlockType::Sleep;
+        FSleepArgs A; A.Frames = FNumRef::Lit(Frames);
+        B.Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSleepArgs>(A));
+        return B;
+    }
+
+    float ActFrames(const FBlockNode& B)
+    {
+        const FInstancedStruct* IS = B.Params.Find(FName(TEXT("args")));
+        const FSleepArgs* A = IS ? IS->GetPtr<FSleepArgs>() : nullptr;
+        return A ? A->Frames.Val : -1.f;
+    }
+
+    int32 AddExec(FSpellGraph& G, FSpellGraphPayloads& P, std::initializer_list<float> Frames)
+    {
+        const int32 Id = G.AddStructure(EStructureKind::Execute);
+        for (float F : Frames) P.FindOrAdd(Id).Blocks.Add(Act(F));
+        return Id;
+    }
+
+    FConditionArgs Cmp(const TCHAR* Op, float Right)
+    {
+        FConditionArgs C;
+        C.Type = EConditionType::Compare;
+        C.Left = FNumRef::Ref(FName(TEXT("hp")));
+        C.Right = FNumRef::Lit(Right);
+        C.Op = FName(Op);
+        return C;
+    }
+
+    bool HasUnsupported(const FLowerResult& R, int32 NodeId)
+    {
+        return R.Issues.ContainsByPredicate([NodeId](const FGraphIssue& I)
+        { return I.Code == EGraphIssueCode::Unsupported && I.NodeId == NodeId; });
+    }
+}
+
+// ── 執行節點串接：依「之後」順序輸出 ───────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_ExecuteChain,
+    "AbilitySystem.Graph.Lower.ExecuteChain",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_ExecuteChain::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E  = G.AddEnergy();
+    const int32 X1 = AddExec(G, P, {1.f, 2.f});
+    const int32 X2 = AddExec(G, P, {3.f});
+    G.Connect(E, Out(), X1);
+    G.Connect(X1, After(), X2);
+
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("無問題"), R.Ok());
+    TestEqual(TEXT("共 3 個積木"), R.Blocks.Num(), 3);
+    if (R.Blocks.Num() == 3)
+    {
+        TestEqual(TEXT("順序 1"), (int32)ActFrames(*R.Blocks[0]), 1);
+        TestEqual(TEXT("順序 2"), (int32)ActFrames(*R.Blocks[1]), 2);
+        TestEqual(TEXT("順序 3"), (int32)ActFrames(*R.Blocks[2]), 3);
+    }
+    // 沒有入口連線：空
+    FSpellGraph Empty; Empty.AddEnergy();
+    TestEqual(TEXT("能量圖騰沒接線：沒有積木"), FSpellGraphLowering::LowerEntry(Empty, P).Blocks.Num(), 0);
+    return true;
+}
+
+// ── 如果：成立／不成立／之後 ─────────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_If,
+    "AbilitySystem.Graph.Lower.If",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_If::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E  = G.AddEnergy();
+    const int32 If = G.AddStructure(EStructureKind::If);
+    P.FindOrAdd(If).Cond = Cmp(TEXT("<"), 50.f);
+    const int32 T = AddExec(G, P, {10.f});
+    const int32 F = AddExec(G, P, {20.f});
+    const int32 A = AddExec(G, P, {30.f});
+    G.Connect(E, Out(), If);
+    G.Connect(If, Then(), T);
+    G.Connect(If, Else(), F);
+    G.Connect(If, After(), A);
+
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("無問題"), R.Ok());
+    TestEqual(TEXT("頂層：If 與其後的積木"), R.Blocks.Num(), 2);
+    if (R.Blocks.Num() == 2)
+    {
+        const FBlockNode& B = *R.Blocks[0];
+        TestTrue(TEXT("型別為 If"), B.Type == EBlockType::If);
+        TestEqual(TEXT("成立分支 1 個"), B.ThenBranch.Num(), 1);
+        TestEqual(TEXT("不成立分支 1 個"), B.ElseBranch.Num(), 1);
+        if (B.ThenBranch.Num() == 1) TestEqual(TEXT("成立內容"), (int32)ActFrames(*B.ThenBranch[0]), 10);
+        if (B.ElseBranch.Num() == 1) TestEqual(TEXT("不成立內容"), (int32)ActFrames(*B.ElseBranch[0]), 20);
+        const FInstancedStruct* IS = B.Params.Find(FName(TEXT("cond")));
+        const FConditionArgs* C = IS ? IS->GetPtr<FConditionArgs>() : nullptr;
+        TestTrue(TEXT("條件已帶入"), C && C->Op == FName(TEXT("<")));
+        TestEqual(TEXT("之後的內容"), (int32)ActFrames(*R.Blocks[1]), 30);
+    }
+    // else-if：不成立 → 另一個如果
+    FSpellGraph G2; FSpellGraphPayloads P2;
+    const int32 E2 = G2.AddEnergy();
+    const int32 I1 = G2.AddStructure(EStructureKind::If);
+    const int32 I2 = G2.AddStructure(EStructureKind::If);
+    G2.Connect(E2, Out(), I1);
+    G2.Connect(I1, Else(), I2);
+    FLowerResult R2 = FSpellGraphLowering::LowerEntry(G2, P2);
+    TestTrue(TEXT("else-if：不成立分支內是另一個 If"),
+        R2.Blocks.Num() == 1 && R2.Blocks[0]->ElseBranch.Num() == 1 && R2.Blocks[0]->ElseBranch[0]->Type == EBlockType::If);
+
+    // 邊緣觸發尚未支援：回報 Unsupported，但其後的節點照常輸出
+    FSpellGraph G3; FSpellGraphPayloads P3;
+    const int32 E3 = G3.AddEnergy();
+    const int32 I3 = G3.AddStructure(EStructureKind::If);
+    G3.Find(I3)->IfTrigger = EIfTrigger::RisingEdge;
+    const int32 X3 = AddExec(G3, P3, {7.f});
+    G3.Connect(E3, Out(), I3);
+    G3.Connect(I3, After(), X3);
+    FLowerResult R3 = FSpellGraphLowering::LowerEntry(G3, P3);
+    TestFalse(TEXT("邊緣觸發：不 Ok"), R3.Ok());
+    TestTrue(TEXT("回報 Unsupported 且指向該節點"), HasUnsupported(R3, I3));
+    TestEqual(TEXT("其後節點仍輸出"), R3.Blocks.Num(), 1);
+    return true;
+}
+
+// ── 重複：四種模式 ───────────────────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_Repeat,
+    "AbilitySystem.Graph.Lower.Repeat",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_Repeat::RunTest(const FString&)
+{
+    auto Make = [](ERepeatMode Mode, FSpellGraph& G, FSpellGraphPayloads& P) -> int32
+    {
+        const int32 E = G.AddEnergy();
+        const int32 R = G.AddStructure(EStructureKind::Repeat);
+        G.Find(R)->RepeatMode = Mode;
+        G.Find(R)->RepeatCount = 4;
+        const int32 X = AddExec(G, P, {1.f});
+        G.Connect(E, Out(), R);
+        G.Connect(R, Body(), X);
+        return R;
+    };
+
+    {   // 次數
+        FSpellGraph G; FSpellGraphPayloads P; Make(ERepeatMode::Count, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("次數：RepeatN"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::RepeatN);
+        if (R.Blocks.Num() == 1)
+        {
+            const FInstancedStruct* IS = R.Blocks[0]->Params.Find(FName(TEXT("args")));
+            const FRepeatPushArgs* A = IS ? IS->GetPtr<FRepeatPushArgs>() : nullptr;
+            TestTrue(TEXT("次數 4"), A && (int32)A->Count.Val == 4);
+            TestEqual(TEXT("每次的內容在 LoopBody"), R.Blocks[0]->LoopBody.Num(), 1);
+        }
+    }
+    {   // 次數用變數
+        FSpellGraph G; FSpellGraphPayloads P; const int32 Rp = Make(ERepeatMode::Count, G, P);
+        P.FindOrAdd(Rp).Count = FNumRef::Ref(FName(TEXT("n")));
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        const FInstancedStruct* IS = R.Blocks.Num() == 1 ? R.Blocks[0]->Params.Find(FName(TEXT("args"))) : nullptr;
+        const FRepeatPushArgs* A = IS ? IS->GetPtr<FRepeatPushArgs>() : nullptr;
+        TestTrue(TEXT("次數用變數 n"), A && A->Count.Var == FName(TEXT("n")));
+    }
+    {   // 當 … 時
+        FSpellGraph G; FSpellGraphPayloads P; const int32 Rp = Make(ERepeatMode::While, G, P);
+        P.FindOrAdd(Rp).Cond = Cmp(TEXT(">"), 0.f);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("當：RepeatWhile"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::RepeatWhile);
+    }
+    {   // 直到：條件取反
+        FSpellGraph G; FSpellGraphPayloads P; const int32 Rp = Make(ERepeatMode::Until, G, P);
+        P.FindOrAdd(Rp).Cond = Cmp(TEXT("<"), 5.f);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("直到：RepeatWhile"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::RepeatWhile);
+        if (R.Blocks.Num() == 1)
+        {
+            const FInstancedStruct* IS = R.Blocks[0]->Params.Find(FName(TEXT("cond")));
+            const FConditionArgs* C = IS ? IS->GetPtr<FConditionArgs>() : nullptr;
+            TestTrue(TEXT("「直到 < 5」＝「當 >= 5」"), C && C->Op == FName(TEXT(">=")));
+        }
+        // 非比較條件無法取反
+        FSpellGraph G2; FSpellGraphPayloads P2; const int32 Rp2 = Make(ERepeatMode::Until, G2, P2);
+        P2.FindOrAdd(Rp2).Cond.Type = EConditionType::VarBool;
+        FLowerResult R2 = FSpellGraphLowering::LowerEntry(G2, P2);
+        TestTrue(TEXT("非比較條件：Unsupported"), HasUnsupported(R2, Rp2));
+    }
+    {   // 對附近每個
+        FSpellGraph G; FSpellGraphPayloads P; const int32 Rp = Make(ERepeatMode::ForEachNearby, G, P);
+        P.FindOrAdd(Rp).Query.Radius = FNumRef::Lit(5.f);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("ForEachNearby"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::ForEachNearby);
+    }
+    {   // 巢狀：重複內包如果
+        FSpellGraph G; FSpellGraphPayloads P;
+        const int32 E = G.AddEnergy();
+        const int32 Rp = G.AddStructure(EStructureKind::Repeat);
+        const int32 If = G.AddStructure(EStructureKind::If);
+        const int32 X = AddExec(G, P, {1.f});
+        G.Connect(E, Out(), Rp);
+        G.Connect(Rp, Body(), If);
+        G.Connect(If, Then(), X);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("巢狀：RepeatN.LoopBody[0] 是 If"),
+            R.Blocks.Num() == 1 && R.Blocks[0]->LoopBody.Num() == 1 && R.Blocks[0]->LoopBody[0]->Type == EBlockType::If);
+    }
+    return true;
+}
+
+// ── 分流 ─────────────────────────────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_Branch,
+    "AbilitySystem.Graph.Lower.Branch",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_Branch::RunTest(const FString&)
+{
+    auto Make = [](EBranchMode Mode, int32 Arms, FSpellGraph& G, FSpellGraphPayloads& P) -> int32
+    {
+        const int32 E = G.AddEnergy();
+        const int32 B = G.AddStructure(EStructureKind::Branch);
+        G.Find(B)->BranchMode = Mode;
+        G.SetBranchArms(B, Arms);
+        const int32 X0 = AddExec(G, P, {1.f});
+        const int32 X1 = AddExec(G, P, {2.f});
+        G.Connect(E, Out(), B);
+        G.Connect(B, Arm(0), X0);
+        G.Connect(B, Arm(1), X1);
+        return B;
+    };
+    {
+        FSpellGraph G; FSpellGraphPayloads P; Make(EBranchMode::Random, 2, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("隨機：RandomChoice"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::RandomChoice);
+        if (R.Blocks.Num() == 1)
+        {
+            TestEqual(TEXT("第 1 支在 ThenBranch"), R.Blocks[0]->ThenBranch.Num(), 1);
+            TestEqual(TEXT("第 2 支在 ElseBranch"), R.Blocks[0]->ElseBranch.Num(), 1);
+        }
+    }
+    {
+        FSpellGraph G; FSpellGraphPayloads P; Make(EBranchMode::OddEven, 2, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("單雙：AlternateTrigger"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::AlternateTrigger);
+    }
+    {
+        FSpellGraph G; FSpellGraphPayloads P; const int32 B = Make(EBranchMode::Random, 3, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("3 支：Unsupported 且不輸出"), HasUnsupported(R, B) && R.Blocks.Num() == 0);
+    }
+    {
+        FSpellGraph G; FSpellGraphPayloads P; const int32 B = Make(EBranchMode::Sequential, 2, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("依序：Unsupported"), HasUnsupported(R, B));
+    }
+    return true;
+}
+
+// ── 定義圖騰與損壞資料 ───────────────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_DefineAndCorrupt,
+    "AbilitySystem.Graph.Lower.DefineAndCorrupt",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_DefineAndCorrupt::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 D = G.AddDefine(FName(TEXT("fn")));
+    const int32 X = AddExec(G, P, {5.f, 6.f});
+    G.Connect(D, Body(), X);
+    FLowerResult R = FSpellGraphLowering::LowerDefine(G, P, D);
+    TestEqual(TEXT("定義圖騰 Body 降階為 2 個積木"), R.Blocks.Num(), 2);
+    TestEqual(TEXT("對非定義圖騰：空"), FSpellGraphLowering::LowerDefine(G, P, X).Blocks.Num(), 0);
+
+    // 損壞資料：之後成環。不可無窮迴圈
+    FSpellGraph C; FSpellGraphPayloads PC;
+    const int32 E = C.AddEnergy();
+    const int32 A = AddExec(C, PC, {1.f});
+    const int32 B = AddExec(C, PC, {2.f});
+    C.Find(E)->Ports.Add(Out(), A);
+    C.Find(A)->Ports.Add(After(), B);
+    C.Find(B)->Ports.Add(After(), A);
+    TestEqual(TEXT("環：每個節點只輸出一次"), FSpellGraphLowering::LowerEntry(C, PC).Blocks.Num(), 2);
+    return true;
+}
+
+#if !GRAPH_LOWERING_MOCK
+// ── 等價測試：降階後編譯的指令，必須與手工建出的舊積木樹編譯結果一致 ──
+namespace
+{
+    TArray<EOpCode> Ops(const TArray<FInstruction>& Code)
+    {
+        TArray<EOpCode> R;
+        for (const FInstruction& I : Code) R.Add(I.OpCode);
+        return R;
+    }
+
+    TUniquePtr<FBlockNode> Old(EBlockType T)
+    {
+        TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+        B->Type = T;
+        return B;
+    }
+
+    TUniquePtr<FBlockNode> OldSleep(float Frames)
+    {
+        TUniquePtr<FBlockNode> B = Old(EBlockType::Sleep);
+        FSleepArgs A; A.Frames = FNumRef::Lit(Frames);
+        B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSleepArgs>(A));
+        return B;
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_CompileEquivalence,
+    "AbilitySystem.Graph.Lower.CompileEquivalence",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_CompileEquivalence::RunTest(const FString&)
+{
+    // 節點圖：能量 → 如果(hp<50){ 睡1 } else { 睡2 } → 之後：重複4次{ 睡3 } → 之後：隨機分流{ 睡4 | 睡5 }
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E  = G.AddEnergy();
+    const int32 If = G.AddStructure(EStructureKind::If);
+    P.FindOrAdd(If).Cond = Cmp(TEXT("<"), 50.f);
+    const int32 T  = AddExec(G, P, {1.f});
+    const int32 F  = AddExec(G, P, {2.f});
+    const int32 Rp = G.AddStructure(EStructureKind::Repeat);
+    G.Find(Rp)->RepeatCount = 4;
+    const int32 Body3 = AddExec(G, P, {3.f});
+    const int32 Br = G.AddStructure(EStructureKind::Branch);
+    const int32 A0 = AddExec(G, P, {4.f});
+    const int32 A1 = AddExec(G, P, {5.f});
+    G.Connect(E, Out(), If);
+    G.Connect(If, Then(), T);
+    G.Connect(If, Else(), F);
+    G.Connect(If, After(), Rp);
+    G.Connect(Rp, Body(), Body3);
+    G.Connect(Rp, After(), Br);
+    G.Connect(Br, Arm(0), A0);
+    G.Connect(Br, Arm(1), A1);
+
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("降階無問題"), R.Ok());
+    const TArray<FInstruction> FromGraph = FSpellCompiler::Compile(R.Blocks);
+
+    // 舊做法：手工建同樣結構
+    TArray<TUniquePtr<FBlockNode>> OldTree;
+    {
+        TUniquePtr<FBlockNode> I = Old(EBlockType::If);
+        I->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(Cmp(TEXT("<"), 50.f)));
+        I->ThenBranch.Add(OldSleep(1.f));
+        I->ElseBranch.Add(OldSleep(2.f));
+        OldTree.Add(MoveTemp(I));
+
+        TUniquePtr<FBlockNode> Rep = Old(EBlockType::RepeatN);
+        FRepeatPushArgs RA; RA.Count = FNumRef::Lit(4.f);
+        Rep->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FRepeatPushArgs>(RA));
+        Rep->LoopBody.Add(OldSleep(3.f));
+        OldTree.Add(MoveTemp(Rep));
+
+        TUniquePtr<FBlockNode> Rc = Old(EBlockType::RandomChoice);
+        Rc->ThenBranch.Add(OldSleep(4.f));
+        Rc->ElseBranch.Add(OldSleep(5.f));
+        OldTree.Add(MoveTemp(Rc));
+    }
+    const TArray<FInstruction> FromOld = FSpellCompiler::Compile(OldTree);
+
+    TestEqual(TEXT("指令數相同"), FromGraph.Num(), FromOld.Num());
+    TestTrue(TEXT("OpCode 序列完全相同"), Ops(FromGraph) == Ops(FromOld));
+    return true;
+}
+#endif
+
+#endif // WITH_DEV_AUTOMATION_TESTS

@@ -1,0 +1,63 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "FBlockNode.h"
+#include "Instruction.h"
+#include "SpellGraph.h"
+
+// ══════════════════════════════════════════════════════════════════
+//  節點圖 → FBlockNode 積木樹（降階）
+//  docs/plan-skill-node-graph.md P1a 第二批。
+//
+//  降階後交給既有的 FSpellCompiler 編譯，所以編譯器與執行引擎完全不用改。
+//
+//  ⚠️ 過渡設計：刻印系統（P2）尚未存在，所以「執行」節點的內容、條件、次數、
+//  查詢範圍先由 FGraphPayload 直接帶舊積木的型別與參數，放在圖「之外」
+//  （以節點 Id 對應），不改動 FSpellGraph。刻印做好後，由刻印取代這一層，
+//  降階的結構邏輯（如果／重複／分流／串接）不需重寫。
+// ══════════════════════════════════════════════════════════════════
+
+// 一個舊積木（型別＋參數），對應 FBlockNode 的 Type 與 Params
+struct FGraphBlock
+{
+    EBlockType Type = EBlockType::Die;
+    TMap<FName, FInstancedStruct> Params;   // 慣例同 SpellCompiler：條件用 "cond"，其他用 "args"
+};
+
+// 結構圖騰的過渡內容
+struct FGraphPayload
+{
+    TArray<FGraphBlock> Blocks;   // Execute：依序輸出的積木
+    FConditionArgs      Cond;     // If／Repeat(While, Until)：條件
+    FNumRef             Count;    // Repeat(Count)：Var 非空時用變數，否則用節點的 RepeatCount
+    FQueryArgs          Query;    // Repeat(ForEachNearby)：半徑與結果變數
+};
+
+using FSpellGraphPayloads = TMap<int32, FGraphPayload>;   // 節點 Id → 內容
+
+struct FLowerResult
+{
+    TArray<TUniquePtr<FBlockNode>> Blocks;
+    TArray<FGraphIssue>            Issues;   // 不支援的組合（Unsupported，錯誤）；該節點不輸出，後續仍照常處理
+    bool Ok() const { return !FSpellGraph::HasErrors(Issues); }
+};
+
+class ABILITYSYSTEM_API FSpellGraphLowering
+{
+public:
+    // 從入口能量圖騰降階。只處理入口；其餘能量圖騰的語意尚未定案（不輸出）。
+    static FLowerResult LowerEntry(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads);
+
+    // 從某個定義圖騰的 Body 降階（供呼叫刻印使用）
+    static FLowerResult LowerDefine(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads, int32 DefineId);
+
+    // 比較條件取反（供「重複直到」降階）：回傳 false 表示無法取反（非 Compare 條件）
+    static bool InvertCondition(const FConditionArgs& In, FConditionArgs& Out);
+
+private:
+    static void LowerChain(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads,
+                           int32 FirstId, TArray<TUniquePtr<FBlockNode>>& Out,
+                           TArray<FGraphIssue>& Issues, TSet<int32>& Visited);
+    static void LowerPort(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads,
+                          const FGraphNode& Node, FName Port, TArray<TUniquePtr<FBlockNode>>& Out,
+                          TArray<FGraphIssue>& Issues, TSet<int32>& Visited);
+};

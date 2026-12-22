@@ -1,0 +1,172 @@
+#include "SpellGraphLowering.h"
+
+using namespace SpellGraphPorts;
+
+namespace
+{
+    void AddUnsupported(TArray<FGraphIssue>& Issues, int32 NodeId, const TCHAR* Msg)
+    {
+        FGraphIssue I;
+        I.Code     = EGraphIssueCode::Unsupported;
+        I.Severity = EGraphIssueSeverity::Error;
+        I.NodeId   = NodeId;
+        I.Message  = Msg;
+        Issues.Add(I);
+    }
+
+    TUniquePtr<FBlockNode> MakeBlock(EBlockType Type)
+    {
+        TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+        B->Type = Type;
+        return B;
+    }
+}
+
+bool FSpellGraphLowering::InvertCondition(const FConditionArgs& In, FConditionArgs& Out)
+{
+    if (In.Type != EConditionType::Compare) return false;
+    Out = In;
+    const FName Op = In.Op;
+    if      (Op == FName(TEXT("==")))  Out.Op = FName(TEXT("!="));
+    else if (Op == FName(TEXT("!=")))  Out.Op = FName(TEXT("=="));
+    else if (Op == FName(TEXT("<")))   Out.Op = FName(TEXT(">="));
+    else if (Op == FName(TEXT("<=")))  Out.Op = FName(TEXT(">"));
+    else if (Op == FName(TEXT(">")))   Out.Op = FName(TEXT("<="));
+    else if (Op == FName(TEXT(">=")))  Out.Op = FName(TEXT("<"));
+    else return false;
+    return true;
+}
+
+void FSpellGraphLowering::LowerPort(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads,
+                                    const FGraphNode& Node, FName Port, TArray<TUniquePtr<FBlockNode>>& Out,
+                                    TArray<FGraphIssue>& Issues, TSet<int32>& Visited)
+{
+    if (const int32* Child = Node.Ports.Find(Port))
+        LowerChain(Graph, Payloads, *Child, Out, Issues, Visited);
+}
+
+// 沿著「之後」把同一層的節點串成積木列表；每個節點把自己的分支降階進它的積木
+void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads,
+                                     int32 FirstId, TArray<TUniquePtr<FBlockNode>>& Out,
+                                     TArray<FGraphIssue>& Issues, TSet<int32>& Visited)
+{
+    int32 Id = FirstId;
+    while (Id != INDEX_NONE)
+    {
+        const FGraphNode* N = Graph.Find(Id);
+        if (!N || N->Kind != EGraphNodeKind::Structure) return;
+        if (Visited.Contains(Id)) return;          // 損壞資料（環）：不無窮迴圈
+        Visited.Add(Id);
+
+        const FGraphPayload* P = Payloads.Find(Id);
+        const FGraphPayload Empty;
+        if (!P) P = &Empty;
+
+        switch (N->Structure)
+        {
+        case EStructureKind::Execute:
+            for (const FGraphBlock& GB : P->Blocks)
+            {
+                TUniquePtr<FBlockNode> B = MakeBlock(GB.Type);
+                B->Params = GB.Params;
+                Out.Add(MoveTemp(B));
+            }
+            break;
+
+        case EStructureKind::If:
+            if (N->IfTrigger != EIfTrigger::WhileTrue)
+            {
+                AddUnsupported(Issues, Id, TEXT("「如果」的觸發方式目前只支援「成立時」；邊緣觸發（剛成立、剛不成立、第一次成立）尚未對應"));
+                break;
+            }
+            {
+                TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::If);
+                B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P->Cond));
+                LowerPort(Graph, Payloads, *N, Then(), B->ThenBranch, Issues, Visited);
+                LowerPort(Graph, Payloads, *N, Else(), B->ElseBranch, Issues, Visited);
+                Out.Add(MoveTemp(B));
+            }
+            break;
+
+        case EStructureKind::Repeat:
+            {
+                TUniquePtr<FBlockNode> B;
+                switch (N->RepeatMode)
+                {
+                case ERepeatMode::Count:
+                {
+                    B = MakeBlock(EBlockType::RepeatN);
+                    FRepeatPushArgs A;
+                    A.Count = !P->Count.Var.IsNone() ? P->Count : FNumRef::Lit((float)N->RepeatCount);
+                    B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FRepeatPushArgs>(A));
+                    break;
+                }
+                case ERepeatMode::While:
+                    B = MakeBlock(EBlockType::RepeatWhile);
+                    B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P->Cond));
+                    break;
+                case ERepeatMode::Until:
+                {
+                    FConditionArgs Inv;
+                    if (!InvertCondition(P->Cond, Inv))
+                    {
+                        AddUnsupported(Issues, Id, TEXT("「重複直到」目前只支援比較條件（可取反）；其他條件類型尚未對應"));
+                        break;
+                    }
+                    B = MakeBlock(EBlockType::RepeatWhile);
+                    B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(Inv));
+                    break;
+                }
+                case ERepeatMode::ForEachNearby:
+                    B = MakeBlock(EBlockType::ForEachNearby);
+                    B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FQueryArgs>(P->Query));
+                    break;
+                }
+                if (B)
+                {
+                    LowerPort(Graph, Payloads, *N, Body(), B->LoopBody, Issues, Visited);
+                    Out.Add(MoveTemp(B));
+                }
+            }
+            break;
+
+        case EStructureKind::Branch:
+            if (N->BranchArms != 2 || N->BranchMode == EBranchMode::Sequential)
+            {
+                AddUnsupported(Issues, Id, TEXT("「分流」目前只支援 2 支的「隨機」或「單雙交替」；更多支或「依序」尚未對應"));
+                break;
+            }
+            {
+                TUniquePtr<FBlockNode> B = MakeBlock(N->BranchMode == EBranchMode::Random
+                    ? EBlockType::RandomChoice : EBlockType::AlternateTrigger);
+                LowerPort(Graph, Payloads, *N, Arm(0), B->ThenBranch, Issues, Visited);
+                LowerPort(Graph, Payloads, *N, Arm(1), B->ElseBranch, Issues, Visited);
+                Out.Add(MoveTemp(B));
+            }
+            break;
+        }
+
+        const int32* Next = N->Ports.Find(After());
+        Id = Next ? *Next : INDEX_NONE;
+    }
+}
+
+FLowerResult FSpellGraphLowering::LowerEntry(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads)
+{
+    FLowerResult R;
+    const FGraphNode* E = Graph.Find(Graph.EntryNodeId);
+    if (!E || E->Kind != EGraphNodeKind::Energy) return R;
+    TSet<int32> Visited;
+    LowerPort(Graph, Payloads, *E, Out(), R.Blocks, R.Issues, Visited);
+    return R;
+}
+
+FLowerResult FSpellGraphLowering::LowerDefine(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads, int32 DefineId)
+{
+    FLowerResult R;
+    const FGraphNode* D = Graph.Find(DefineId);
+    if (!D || D->Kind != EGraphNodeKind::Define) return R;
+    TSet<int32> Visited;
+    LowerPort(Graph, Payloads, *D, Body(), R.Blocks, R.Issues, Visited);
+    return R;
+}

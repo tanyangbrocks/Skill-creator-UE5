@@ -98,6 +98,7 @@ enum class EGraphIssueCode : uint8
     Cycle,                   // 有環
     BadParameter,            // 參數不合法（重複次數 < 1、分流支數不在範圍）
     Unreachable,             // 結構圖騰沒有接到任何能量／定義圖騰（警告）
+    Unsupported,             // 降階轉換器尚未支援的組合（錯誤；見 SpellGraphLowering.h）
 };
 
 struct FGraphIssue
