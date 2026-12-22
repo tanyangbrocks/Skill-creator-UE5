@@ -46,7 +46,8 @@
 | `AS/Private/FBlockNodeSaveData.cpp`、`Public/FBlockNodeSaveData.h` | 積木樹 JSON 存檔格式 | ✅ 已拆：S8 加 `FormatVersion` |
 | `AS/Public/ManaType.h`、`ManaSlot.h` | MP 類型／槽位資料結構 | 無 |
 | `AS/Public/ManaTypeRegistry.h` + `Private/ManaTypeRegistry.cpp` | MP 類型登錄表**介面與機制** | ✅ 已拆：建構子改為空表（S4） |
-| `AS/Public/TotemLibrary.h` + `Private/TotemLibrary.cpp` | 圖騰／刻印資料表 | ⏸ **內容歸屬待決定**（見第五節）；僅 S2 的元素欄位已改 `FName` |
+| `AS/Public/TotemLibrary.h` + `Private/TotemLibrary.cpp` | 圖騰／刻印資料表 | ✅ **決定：內建 29 圖騰／117 刻印留在核心當預設詞彙**；新增 `RegisterTotem/RegisterEngraving/RegisterContainerActionId/RegisterDefaultActionEngraveId` 供遊戲端追加；S2 元素欄位已改 `FName` |
+| `AS/Public/AbilityPointCalculator.h` + 新增 `Private/AbilityPointCalculator.cpp` | 能力點／MP 計算 | ✅ 新增 `FAbilityPointConfig`（三種發動類型 MP 乘數，預設 0.8／1.0／1.5），由 `FAbilityPointCalculator::Config()` 覆寫 |
 | `AS/Private/AbilitySystemModule.cpp`、`AbilitySystem.Build.cs`、`AbilitySystem.uplugin` | 模組宣告 | ✅ 已拆：依賴縮減，見第四節 |
 | `AS/Private/Tests/AbilitySystemTests.cpp` | 14 個自動化測試 | 隨核心帶走，拆分前後各跑一次 |
 
@@ -56,7 +57,7 @@
 |----------|--------------------|------|
 | `AS/Public/UGasEffectRegistry.h`、`Private/UGasEffectRegistry.cpp` | ✅ 已拆：`Source/SkillCreatorRuntime/Public/UGasEffectRegistry.h`、`Private/UGasEffectRegistry.cpp` | GAS 狀態註冊表，含 24 個寫死狀態與 `/Game/Abilities/GE_*` 路徑（S3） |
 | `ManaTypeRegistry.cpp` 建構子內的 **18 種 MP 類型登錄** | ✅ 已拆：`SkillCreatorRuntime` 的 `SkillCreatorSkillContent.h/.cpp`（`SkillCreatorSkillContent::RegisterManaTypes()`），於 `FSkillCreatorRuntimeModule::StartupModule()` 呼叫 | 遊戲內容（S4）。**18 種為準** |
-| `TotemLibrary.cpp` 內的**圖騰與刻印資料**（29 圖騰、117 刻印） | ⏸ 未動 | 歸屬待決定：視為技能系統的內建詞彙，還是各遊戲自己的內容？牽涉 `AbilitySystemTests.cpp:480-498` 的內容測試 |
+| `TotemLibrary.cpp` 內的**圖騰與刻印資料**（29 圖騰、117 刻印） | 留在核心（不搬） | 使用者決定：內建內容屬技能核心預設詞彙，遊戲端用 `Register…` 追加；`AbilitySystemTests.cpp:480-498` 測內建內容，不受影響 |
 
 ### 1-C　留在遊戲本體（技能核心不帶走）
 
@@ -177,7 +178,7 @@
 | S3 | GAS 移到遊戲端 | ✅ 程式碼已改（`FApplyGasEffectArgs` 改名延後） |
 | S2 | 元素改 `FName` | ✅ 程式碼已改 |
 | S1 | 座標改 `FVector` | ✅ 程式碼已改 |
-| S4 | MP／圖騰內容資料移出 | MP 類型 ✅；圖騰／刻印 ⏸ 待決定；能力點係數可覆寫 未做 |
+| S4 | MP／圖騰內容資料 | ✅ MP 類型移到遊戲端；圖騰／刻印留核心、開放遊戲端追加；能力點乘數可覆寫 |
 | S6 | 適配層整理 | 未做 |
 | S5 | 全域狀態 | ✅ 程式碼已改 |
 | S7 | 編輯器套件版本管理 | 未做（`SkillCreatorUI` 已是獨立 plugin） |

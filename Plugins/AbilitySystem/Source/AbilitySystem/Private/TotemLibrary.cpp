@@ -1,9 +1,9 @@
 #include "TotemLibrary.h"
 
 
-const TArray<FTotemData>& FTotemLibrary::AllTotems()
+TArray<FTotemData>& FTotemLibrary::MutableTotems()
 {
-    static const TArray<FTotemData> Data = []
+    static TArray<FTotemData> Data = []
     {
         TArray<FTotemData> T;
         auto Add = [&](const TCHAR* Id, const TCHAR* Name, ETotemType Type, int32 Cost, int32 ReqLevel = 0)
@@ -59,9 +59,9 @@ const TArray<FTotemData>& FTotemLibrary::AllTotems()
     return Data;
 }
 
-const TArray<FEngraveData>& FTotemLibrary::AllEngravings()
+TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 {
-    static const TArray<FEngraveData> Data = []
+    static TArray<FEngraveData> Data = []
     {
         TArray<FEngraveData> E;
         auto Add = [&](const TCHAR* Id, const TCHAR* Name, EEngraveColor Color,
@@ -234,10 +234,10 @@ const TArray<FEngraveData>& FTotemLibrary::AllEngravings()
     return Data;
 }
 
-const TSet<FName>& FTotemLibrary::ContainerActionIds()
+TSet<FName>& FTotemLibrary::MutableContainerActionIds()
 {
     // Godot TotemLibrary.cs:219-229
-    static const TSet<FName> Ids = {
+    static TSet<FName> Ids = {
         TEXT("act_projectile_energy"), TEXT("act_projectile_physical"),
         TEXT("act_summon_minion"),     TEXT("act_summon_turret"),
         TEXT("act_summon_guardian"),   TEXT("act_summon_weapon"),
@@ -246,10 +246,10 @@ const TSet<FName>& FTotemLibrary::ContainerActionIds()
     return Ids;
 }
 
-const TMap<FName, FName>& FTotemLibrary::DefaultActionEngraveId()
+TMap<FName, FName>& FTotemLibrary::MutableDefaultActionEngraveId()
 {
     // Godot TotemLibrary.cs:235-266
-    static const TMap<FName, FName> Map = {
+    static TMap<FName, FName> Map = {
         { TEXT("area_fan"),            TEXT("act_area_fan") },
         { TEXT("area_around"),         TEXT("act_area_around") },
         { TEXT("area_distant"),        TEXT("act_area_distant") },
@@ -295,4 +295,51 @@ const FEngraveData* FTotemLibrary::FindEngraving(FName Id)
     for (const FEngraveData& E : AllEngravings())
         if (E.EngraveId == Id) return &E;
     return nullptr;
+}
+
+// ── 唯讀存取（對外介面不變）───────────────────────────────────────
+const TArray<FTotemData>&   FTotemLibrary::AllTotems()              { return MutableTotems(); }
+const TArray<FEngraveData>& FTotemLibrary::AllEngravings()          { return MutableEngravings(); }
+const TSet<FName>&          FTotemLibrary::ContainerActionIds()     { return MutableContainerActionIds(); }
+const TMap<FName, FName>&   FTotemLibrary::DefaultActionEngraveId() { return MutableDefaultActionEngraveId(); }
+
+// ── 遊戲端追加內容（S4：內建詞彙留在核心，遊戲端可追加）───────────
+bool FTotemLibrary::RegisterTotem(FTotemData Data)
+{
+    if (Data.TotemId.IsNone() || FindTotem(Data.TotemId))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterTotem: Id 為空或已存在，略過 '%s'"), *Data.TotemId.ToString());
+        return false;
+    }
+    MutableTotems().Add(MoveTemp(Data));
+    return true;
+}
+
+bool FTotemLibrary::RegisterEngraving(FEngraveData Data)
+{
+    if (Data.EngraveId.IsNone() || FindEngraving(Data.EngraveId))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterEngraving: Id 為空或已存在，略過 '%s'"), *Data.EngraveId.ToString());
+        return false;
+    }
+    MutableEngravings().Add(MoveTemp(Data));
+    return true;
+}
+
+bool FTotemLibrary::RegisterContainerActionId(FName ActionEngraveId)
+{
+    if (ActionEngraveId.IsNone() || MutableContainerActionIds().Contains(ActionEngraveId)) return false;
+    MutableContainerActionIds().Add(ActionEngraveId);
+    return true;
+}
+
+bool FTotemLibrary::RegisterDefaultActionEngraveId(FName TotemId, FName ActionEngraveId)
+{
+    if (TotemId.IsNone() || ActionEngraveId.IsNone() || MutableDefaultActionEngraveId().Contains(TotemId))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterDefaultActionEngraveId: 圖騰 Id 為空或已有對應，略過 '%s'"), *TotemId.ToString());
+        return false;
+    }
+    MutableDefaultActionEngraveId().Add(TotemId, ActionEngraveId);
+    return true;
 }

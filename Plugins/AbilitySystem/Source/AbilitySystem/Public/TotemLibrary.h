@@ -25,4 +25,22 @@ public:
 
     static const FTotemData*   FindTotem(FName Id);
     static const FEngraveData* FindEngraving(FName Id);
+
+    // ── 遊戲端追加內容 ───────────────────────────────────────────
+    // 內建的 29 個圖騰、117 個刻印是技能核心的預設詞彙（對照 Godot）；遊戲端可在模組啟動時追加自己的。
+    // Id 為空或已存在 → 略過並回傳 false，不覆蓋內建內容。
+    // ⚠️ 只能在啟動階段呼叫：FindTotem / FindEngraving 回傳陣列內的指標，追加可能使既有指標失效。
+    // ⚠️ 追加後 AllTotems() / AllEngravings() 的數量會增加；AbilitySystemTests 內的 29／117 筆檢查是針對內建內容。
+    static bool RegisterTotem(FTotemData Data);
+    static bool RegisterEngraving(FEngraveData Data);
+    // 追加「雙擊後進入容器效果編輯」的 Action 刻印 Id
+    static bool RegisterContainerActionId(FName ActionEngraveId);
+    // 追加「技能因子 Id → 預設自動插入的 Action 刻印 Id」
+    static bool RegisterDefaultActionEngraveId(FName TotemId, FName ActionEngraveId);
+
+private:
+    static TArray<FTotemData>&   MutableTotems();
+    static TArray<FEngraveData>& MutableEngravings();
+    static TSet<FName>&          MutableContainerActionIds();
+    static TMap<FName, FName>&   MutableDefaultActionEngraveId();
 };
