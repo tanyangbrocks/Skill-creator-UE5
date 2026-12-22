@@ -150,6 +150,7 @@ static const FLinearColor CBattleStat (0.15f, 0.55f, 0.55f);
 static const FLinearColor CIntercept  (0.35f, 0.78f, 0.95f);
 static const FLinearColor CSnapshot   (0.72f, 0.28f, 0.95f);
 static const FLinearColor CEffectTag  (0.40f, 0.65f, 0.45f);
+static const FLinearColor CStatus     (0.95f, 0.55f, 0.35f);
 
 // ══════════════════════════════════════════════════════════════════
 //  集中表建構（對應 Godot ScratchCanvas.cs:474-850 `_descs`）
@@ -668,6 +669,21 @@ static TMap<EBlockType, FBlockUIDescriptor> BuildRegistry()
         {
             FTaskCounterArgs* A = GetOrAddArgs<FTaskCounterArgs>(B);
             TextEdit(Ctx, Row, A->CounterName.ToString(), TEXT("計數器名"), 64.f, [A](const FString& T) { A->CounterName = FName(*T); });
+        });
+
+    // ── 施加狀態（GAS-4，UE5 新增，Godot 原版沒有）──
+    // 參數結構名 FApplyGasEffectArgs / 欄位 StatusTagLeaf 因存檔相容暫不改名（見 docs/skill-save-format.md）。
+    // 狀態名 = /Game/Abilities/GE_<名稱> 的 <名稱>，例如 Burn、Frozen（清單見 UGasEffectRegistry.cpp）。
+    Reg(EBlockType::ApplyStatus, CStatus, TEXT("施加狀態"),
+        [](UWidget* Ctx, UHorizontalBox* Row, FBlockNode& B, const TFunction<void()>&)
+        {
+            FApplyGasEffectArgs* A = GetOrAddArgs<FApplyGasEffectArgs>(B);
+            TextEdit(Ctx, Row, A->StatusTagLeaf.IsNone() ? FString() : A->StatusTagLeaf.ToString(),
+                TEXT("狀態名（如 Burn）"), 96.f,
+                [A](const FString& T) { A->StatusTagLeaf = FName(*T); });
+            Tiny(Ctx, Row, TEXT("等級"));
+            Spin(Ctx, Row, A->Level, 1.f, 99.f, 1.f, 44.f, [A](float V) { A->Level = V; });
+            Check(Ctx, Row, A->bSelf, TEXT("對自己"), [A](bool V) { A->bSelf = V; });
         });
 
     // ── Phase 4（Godot 章節）：行動攔截積木 ──
