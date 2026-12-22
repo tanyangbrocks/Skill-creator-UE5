@@ -4,6 +4,8 @@
 #include "SpellGraphLowering.h"
 #if !GRAPH_LOWERING_MOCK
 #include "SpellCompiler.h"
+#include "ExecutionContext.h"
+#include "ExecutionLoop.h"
 #endif
 
 // 降階轉換器（docs/plan-skill-node-graph.md P1a 第二批）：節點圖 → FBlockNode 積木樹。
@@ -262,15 +264,32 @@ bool FLowerTest_Branch::RunTest(const FString&)
         FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
         TestTrue(TEXT("單雙：AlternateTrigger"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::AlternateTrigger);
     }
-    {
-        FSpellGraph G; FSpellGraphPayloads P; const int32 B = Make(EBranchMode::Random, 3, G, P);
+    {   // 隨機 3 支：使用 Arms
+        FSpellGraph G; FSpellGraphPayloads P; Make(EBranchMode::Random, 3, G, P);
         FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
-        TestTrue(TEXT("3 支：Unsupported 且不輸出"), HasUnsupported(R, B) && R.Blocks.Num() == 0);
+        TestTrue(TEXT("隨機 3 支：RandomChoice"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::RandomChoice);
+        if (R.Blocks.Num() == 1)
+        {
+            TestEqual(TEXT("Arms 有 3 支"), R.Blocks[0]->Arms.Num(), 3);
+            TestEqual(TEXT("Then／Else 不使用"), R.Blocks[0]->ThenBranch.Num() + R.Blocks[0]->ElseBranch.Num(), 0);
+            if (R.Blocks[0]->Arms.Num() == 3)
+            {
+                TestEqual(TEXT("第 1 支 1 個積木"), R.Blocks[0]->Arms[0].Num(), 1);
+                TestEqual(TEXT("第 2 支 1 個積木"), R.Blocks[0]->Arms[1].Num(), 1);
+                TestEqual(TEXT("第 3 支沒接線：空"), R.Blocks[0]->Arms[2].Num(), 0);
+            }
+        }
     }
-    {
-        FSpellGraph G; FSpellGraphPayloads P; const int32 B = Make(EBranchMode::Sequential, 2, G, P);
+    {   // 依序（含 2 支）：SequentialGate＋Arms
+        FSpellGraph G; FSpellGraphPayloads P; Make(EBranchMode::Sequential, 2, G, P);
         FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
-        TestTrue(TEXT("依序：Unsupported"), HasUnsupported(R, B));
+        TestTrue(TEXT("依序：SequentialGate"), R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::SequentialGate);
+        TestTrue(TEXT("依序 2 支：Arms 有 2 支"), R.Blocks.Num() == 1 && R.Blocks[0]->Arms.Num() == 2);
+    }
+    {   // 單雙交替 3 支不合法
+        FSpellGraph G; FSpellGraphPayloads P; const int32 B = Make(EBranchMode::OddEven, 3, G, P);
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        TestTrue(TEXT("單雙交替 3 支：Unsupported 且不輸出"), HasUnsupported(R, B) && R.Blocks.Num() == 0);
     }
     return true;
 }
@@ -385,6 +404,65 @@ bool FLowerTest_CompileEquivalence::RunTest(const FString&)
 
     TestEqual(TEXT("指令數相同"), FromGraph.Num(), FromOld.Num());
     TestTrue(TEXT("OpCode 序列完全相同"), Ops(FromGraph) == Ops(FromOld));
+    return true;
+}
+
+// ── N 支分流：編譯結果與實際執行 ─────────────────────────────
+namespace
+{
+    // 建「重複 Times 次 { 分流(Mode, 3 支) { 第 i 支：SetVar last = i+1 } }」並轉換編譯
+    TArray<FInstruction> BuildBranchProgram(EBranchMode Mode, int32 Times)
+    {
+        FSpellGraph G; FSpellGraphPayloads P;
+        const int32 E  = G.AddEnergy();
+        const int32 Rp = G.AddStructure(EStructureKind::Repeat);
+        G.Find(Rp)->RepeatCount = Times;
+        const int32 Br = G.AddStructure(EStructureKind::Branch);
+        G.Find(Br)->BranchMode = Mode;
+        G.SetBranchArms(Br, 3);
+        G.Connect(E, Out(), Rp);
+        G.Connect(Rp, Body(), Br);
+        for (int32 i = 0; i < 3; ++i)
+        {
+            const int32 X = G.AddStructure(EStructureKind::Execute);
+            FGraphBlock B;
+            B.Type = EBlockType::SetVar;
+            FSetVarArgs A; A.VarName = FName(TEXT("last")); A.Value = FNumRef::Lit((float)(i + 1));
+            B.Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSetVarArgs>(A));
+            P.FindOrAdd(X).Blocks.Add(B);
+            G.Connect(Br, Arm(i), X);
+        }
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        return FSpellCompiler::Compile(R.Blocks);
+    }
+
+    float RunAndGetLast(TArray<FInstruction> Code)
+    {
+        FExecutionContext Ctx(MoveTemp(Code));
+        FExecutionLoop Loop;
+        for (int32 i = 0; i < 5; ++i) { Loop.ResetTick(); Loop.Step(Ctx, 0.016f); }
+        return Ctx.InstanceVars.FindRef(FName(TEXT("last")));
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_NArmBranchRuns,
+    "AbilitySystem.Graph.Lower.NArmBranchRuns",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_NArmBranchRuns::RunTest(const FString&)
+{
+    // 依序：重複 N 次，最後一次走的是第 ((N-1) % 3) + 1 支
+    TestEqual(TEXT("依序 1 次 → 第 1 支"), (int32)RunAndGetLast(BuildBranchProgram(EBranchMode::Sequential, 1)), 1);
+    TestEqual(TEXT("依序 2 次 → 第 2 支"), (int32)RunAndGetLast(BuildBranchProgram(EBranchMode::Sequential, 2)), 2);
+    TestEqual(TEXT("依序 3 次 → 第 3 支"), (int32)RunAndGetLast(BuildBranchProgram(EBranchMode::Sequential, 3)), 3);
+    TestEqual(TEXT("依序 4 次 → 回到第 1 支"), (int32)RunAndGetLast(BuildBranchProgram(EBranchMode::Sequential, 4)), 1);
+
+    // 隨機：結果不固定，只確認每次都落在 1 到 3 之間（沒有跳到範圍外或漏掉結尾跳轉）
+    for (int32 Run = 0; Run < 20; ++Run)
+    {
+        const int32 V = (int32)RunAndGetLast(BuildBranchProgram(EBranchMode::Random, 5));
+        TestTrue(TEXT("隨機的結果在 1 到 3 之間"), V >= 1 && V <= 3);
+    }
     return true;
 }
 #endif

@@ -131,16 +131,31 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             break;
 
         case EStructureKind::Branch:
-            if (N->BranchArms != 2 || N->BranchMode == EBranchMode::Sequential)
+            if (N->BranchMode == EBranchMode::OddEven && N->BranchArms != 2)
             {
-                AddUnsupported(Issues, Id, TEXT("「分流」目前只支援 2 支的「隨機」或「單雙交替」；更多支或「依序」尚未對應"));
+                AddUnsupported(Issues, Id, TEXT("「單雙交替」的分流只能有 2 支"));
                 break;
             }
             {
-                TUniquePtr<FBlockNode> B = MakeBlock(N->BranchMode == EBranchMode::Random
-                    ? EBlockType::RandomChoice : EBlockType::AlternateTrigger);
-                LowerPort(Graph, Payloads, *N, Arm(0), B->ThenBranch, Issues, Visited);
-                LowerPort(Graph, Payloads, *N, Arm(1), B->ElseBranch, Issues, Visited);
+                const bool bTwoArmLegacy = (N->BranchArms == 2) && (N->BranchMode != EBranchMode::Sequential);
+                TUniquePtr<FBlockNode> B;
+                if (bTwoArmLegacy)
+                {
+                    // 2 支的隨機／單雙：沿用舊的 Then／Else 寫法，與舊編輯器產生的積木樹一致
+                    B = MakeBlock(N->BranchMode == EBranchMode::Random
+                        ? EBlockType::RandomChoice : EBlockType::AlternateTrigger);
+                    LowerPort(Graph, Payloads, *N, Arm(0), B->ThenBranch, Issues, Visited);
+                    LowerPort(Graph, Payloads, *N, Arm(1), B->ElseBranch, Issues, Visited);
+                }
+                else
+                {
+                    // N 支（或依序）：使用 Arms
+                    B = MakeBlock(N->BranchMode == EBranchMode::Random
+                        ? EBlockType::RandomChoice : EBlockType::SequentialGate);
+                    B->Arms.SetNum(N->BranchArms);
+                    for (int32 i = 0; i < N->BranchArms; ++i)
+                        LowerPort(Graph, Payloads, *N, Arm(i), B->Arms[i], Issues, Visited);
+                }
                 Out.Add(MoveTemp(B));
             }
             break;

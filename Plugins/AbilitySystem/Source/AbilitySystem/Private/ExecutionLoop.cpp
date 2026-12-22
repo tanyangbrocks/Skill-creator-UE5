@@ -1055,6 +1055,17 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── SequentialJump ────────────────────────────────────────
+        case EOpCode::SequentialJump:
+        {
+            const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
+            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            int32& Calls = Ctx.AlternateCounts.FindOrAdd(Ctx.PC);
+            Ctx.PC = A->Targets[Calls % A->Targets.Num()];
+            ++Calls;
+            break;
+        }
+
         // ── SetActivationMode ─────────────────────────────────────
         case EOpCode::SetActivationMode:
         {

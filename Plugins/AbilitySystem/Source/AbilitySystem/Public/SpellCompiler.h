@@ -22,6 +22,9 @@ public:
         const TMap<FName, FName>& TotemSlotMap = TMap<FName, FName>());
 
 private:
+    static void EmitArms(const FBlockNode& Block, EOpCode JumpOp,
+                         TArray<FInstruction>& Code, const TMap<FName, FName>& Tsm);
+
     static void EmitList(const TArray<TUniquePtr<FBlockNode>>& Blocks,
                          TArray<FInstruction>& Code,
                          const TMap<FName, FName>& Tsm);

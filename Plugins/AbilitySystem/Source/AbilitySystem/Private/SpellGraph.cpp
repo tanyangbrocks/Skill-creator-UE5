@@ -299,6 +299,8 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
             if (N.Structure == EStructureKind::Branch && (N.BranchArms < MinBranchArms || N.BranchArms > MaxBranchArms))
                 Add(EGraphIssueCode::BadParameter, Err, N.Id,
                     FString::Printf(TEXT("分流的支數需在 %d 到 %d 之間"), MinBranchArms, MaxBranchArms));
+            if (N.Structure == EStructureKind::Branch && N.BranchMode == EBranchMode::OddEven && N.BranchArms != 2)
+                Add(EGraphIssueCode::BadParameter, Err, N.Id, TEXT("「單雙交替」的分流只能有 2 支"));
             break;
         }
 

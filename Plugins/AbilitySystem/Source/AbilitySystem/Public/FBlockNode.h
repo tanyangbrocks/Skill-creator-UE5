@@ -36,6 +36,12 @@ struct FBlockNode
     TArray<TUniquePtr<FBlockNode>> ElseBranch;   // If 的 else
     TArray<TUniquePtr<FBlockNode>> LoopBody;     // RepeatN / RepeatWhile
 
+    // N 支分流（RandomChoice／SequentialGate）：Arms[i] 是第 i 支的積木列表。
+    // RandomChoice：Arms 為空時沿用 ThenBranch／ElseBranch 兩支寫法（舊存檔與舊編輯器）；
+    //               Arms 非空時以 Arms 為準（均勻隨機選一支）。
+    // SequentialGate：只使用 Arms，依序輪流。
+    TArray<TArray<TUniquePtr<FBlockNode>>> Arms;
+
     // 移動語義（TUniquePtr 不可複製）
     FBlockNode() = default;
     FBlockNode(FBlockNode&&) = default;

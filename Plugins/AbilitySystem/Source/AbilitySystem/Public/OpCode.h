@@ -95,4 +95,7 @@ enum class EOpCode : uint8
 
     // 對目標套用狀態（遊戲端以 ApplyStatusFn 實作，核心不依賴 GAS）
     ApplyStatus,
+
+    // N 支依序輪流（第 1 次走第 1 支、第 2 次走第 2 支…循環；計數與 AlternateJump 共用 Ctx.AlternateCounts）
+    SequentialJump,
 };

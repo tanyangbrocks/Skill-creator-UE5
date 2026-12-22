@@ -3,6 +3,38 @@
 
 // ── 靜態輔助 ─────────────────────────────────────────────────────
 
+// N 支分流：Jump 指令（RandomJump／SequentialJump，Payload 皆為 Targets 陣列）→ 各支 → 各支結尾跳到整段之後
+void FSpellCompiler::EmitArms(const FBlockNode& Block, EOpCode JumpOp,
+                              TArray<FInstruction>& Code, const TMap<FName, FName>& Tsm)
+{
+    const int32 JumpIdx = Code.Num();
+    if (JumpOp == EOpCode::RandomJump)
+        Code.Add(MakeI(JumpOp, FRandomJumpArgs()));
+    else
+        Code.Add(MakeI(JumpOp, FSequentialJumpArgs()));
+
+    TArray<int32> Targets;
+    TArray<int32> EndJumps;
+    for (int32 i = 0; i < Block.Arms.Num(); ++i)
+    {
+        Targets.Add(Code.Num());
+        EmitList(Block.Arms[i], Code, Tsm);
+        EndJumps.Add(Code.Num());
+        Code.Add(MakeJump(0));   // 最後一支的跳轉會指到下一條指令，無害
+    }
+    const int32 EndPC = Code.Num();
+    for (int32 J : EndJumps) PatchJump(Code, J, EndPC);
+
+    if (JumpOp == EOpCode::RandomJump)
+    {
+        if (FRandomJumpArgs* P = Code[JumpIdx].Payload.GetMutablePtr<FRandomJumpArgs>()) P->Targets = Targets;
+    }
+    else
+    {
+        if (FSequentialJumpArgs* P = Code[JumpIdx].Payload.GetMutablePtr<FSequentialJumpArgs>()) P->Targets = Targets;
+    }
+}
+
 FConditionArgs FSpellCompiler::ReadCond(const FBlockNode& Block)
 {
     const FInstancedStruct* IS = Block.Params.Find("cond");
@@ -380,8 +412,19 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         }
 
         // ── RandomChoice ─────────────────────────────────────────
+        case EBlockType::SequentialGate:
+        {
+            EmitArms(Block, EOpCode::SequentialJump, Code, Tsm);
+            break;
+        }
+
         case EBlockType::RandomChoice:
         {
+            if (Block.Arms.Num() > 0)
+            {
+                EmitArms(Block, EOpCode::RandomJump, Code, Tsm);
+                break;
+            }
             FRandomJumpArgs RJ;
             int32 RjIdx = Code.Num();
             Code.Add(MakeI(EOpCode::RandomJump, RJ));

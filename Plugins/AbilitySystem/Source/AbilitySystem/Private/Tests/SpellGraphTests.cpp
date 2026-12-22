@@ -218,6 +218,15 @@ bool FGraphTest_Validate::RunTest(const FString&)
         G.Find(R)->RepeatCount = 0;
         TestTrue(TEXT("重複次數 0 不合法"), HasIssue(G.Validate(), EGraphIssueCode::BadParameter));
     }
+    {   // 單雙交替只能 2 支
+        FSpellGraph G;
+        const int32 B = G.AddStructure(EStructureKind::Branch);
+        G.Find(B)->BranchMode = EBranchMode::OddEven;
+        G.SetBranchArms(B, 3);
+        TestTrue(TEXT("單雙交替 3 支不合法"), HasIssue(G.Validate(), EGraphIssueCode::BadParameter));
+        G.Find(B)->BranchMode = EBranchMode::Sequential;
+        TestFalse(TEXT("依序 3 支合法"), HasIssue(G.Validate(), EGraphIssueCode::BadParameter));
+    }
     {   // 手動造出被破壞的資料（模擬載入壞檔）：多上游、環、懸空連線、連入根
         FSpellGraph G;
         const int32 E = G.AddEnergy();

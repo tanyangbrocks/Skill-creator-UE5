@@ -374,6 +374,14 @@ struct FAlternateJumpArgs
     UPROPERTY() int32 OddPC  = 0;
 };
 
+// SequentialJump（第 N 次呼叫走 Targets[N % Targets.Num()]；編譯器產生，不寫進存檔）
+USTRUCT()
+struct FSequentialJumpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() TArray<int32> Targets;
+};
+
 // SetActivationMode（0=Instant / 1=Declare / 2=Sustained）
 USTRUCT()
 struct FSetActivationModeArgs
