@@ -61,7 +61,7 @@ AbilitySystem（技能核心）  ← 只依賴 Core / CoreUObject / Engine / Str
 
 反應表（`ElementalReactionTable`）技能端本來就沒引用，**不需動**。
 
-決策待定：用 `FName` 還是 `FGameplayTag`。建議 `FName`（技能核心不需要 GameplayTags 模組）；遊戲端自己再對應成 tag 或列舉。
+**已決定（2026-12-22）：用 `FName`。** 技能核心不需要 GameplayTags 模組；遊戲端自己再對應成 tag 或列舉。
 
 完成後：`ElementType.h` 不再被技能端引用 → 配合 S1，**AbilitySystem 對 `SkillCreatorCore` 的依賴可整個移除**。
 
@@ -81,7 +81,7 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 
 | 項目 | 現況 | 備註 |
 |------|------|------|
-| MP 類型 | `ManaTypeRegistry.cpp` 建構子寫死 18 種（修煉六道／支配六法／世界六意） | **設定文件與計畫書寫 12 種，程式碼是 18 種，數量不一致，需先確認哪個為準** |
+| MP 類型 | `ManaTypeRegistry.cpp` 建構子寫死 18 種（修煉六道／支配六法／世界六意） | **已決定（2026-12-22）：以 18 種為準。** 設定文件與 `plan-ability-system.md` §5 仍寫 12 種，需同步修正（見第五節） |
 | 圖騰／刻印資料 | `TotemLibrary.cpp`（299 行）以 `static` lambda 寫死，含中文名稱 | 2026-06-20 曾因 `FSpellSlotSync` 需要查表而從 UI 移入 AbilitySystem，拆分時保留查表介面 |
 | 能力點公式參數 | `AbilityPointCalculator.h:15-25` 發動類型係數 0.8/1.0/1.5、雙曲線 `1−1/(1+a·x)` | 公式留核心；係數改成可由遊戲端覆寫 |
 
@@ -144,7 +144,7 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 | 2 | S3 GAS 移出 | 低 | 單一 opcode＋註冊表，範圍最小 |
 | 3 | S2 元素改 FName | 低～中 | 列舉改 `FName`，需處理既有存檔裡的元素值 |
 | 4 | S1 座標改向量 | 中 | 約 12 處簽名與轉型；世界端轉換邏輯需對照 |
-| 5 | S4 內容資料移出 | 中 | 要先決定 MP 12 或 18 種 |
+| 5 | S4 內容資料移出 | 中 | MP 已定 18 種，直接搬移現有登錄內容 |
 | 6 | S6 適配層整理 | 中 | 檔案搬移為主，行為不變 |
 | 7 | S5 全域狀態 | 高 | 影響 `ExecutionLoop.cpp` 大量引用，最後做 |
 | 8 | S7、S8 | 低 | 屬文件與版本管理 |
@@ -153,8 +153,8 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 
 ## 五、未確認事項
 
-1. MP 類型數量：程式碼 18 種 vs 設計文件 12 種。
-2. 元素 ID 用 `FName` 還是 `FGameplayTag`（本計畫建議 `FName`）。
+1. ~~MP 類型數量~~ ✅ 已決定 18 種。**待辦：** 將 `docs/plan-ability-system.md` §5「共 12 種 MP 類型」與設定文件（Notion 匯出的「技能」「功能」頁）的 12 種改為 18 種；§3 的「MP 欄位同時承受 3 種」等相關敘述需一併檢查。
+2. ~~元素 ID 型別~~ ✅ 已決定 `FName`。
 3. `FSpellGlobalState` 的生命週期由誰持有（GameInstance subsystem？每個施法者？）。
 4. 是否要在拆分完成後，把 `AbilitySystem` 搬成獨立 git repo（子模組／Plugin 版本）。第二個遊戲出現後再決定較合理。
 5. 本次只檢查依賴方向、include 與介面，**未逐行審查 `ExecutionLoop.cpp` 的 1114 行**，可能還有未發現的世界假設（例如 `AnchorAction`／`RollbackAction` 的語意）。
