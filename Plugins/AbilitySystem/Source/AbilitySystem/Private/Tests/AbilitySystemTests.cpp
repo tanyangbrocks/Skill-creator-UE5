@@ -469,6 +469,46 @@ bool FAbilityTest_BlockTreeSaveRoundTrip::RunTest(const FString&)
     return true;
 }
 
+// ═══════════════════════════════════════════════════════
+//  存檔驗證 ⑥ — MP 種類數上限（FSpellArray::MaxManaTypes = 3）
+// ═══════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_ManaTypeLimitValidation,
+    "AbilitySystem.Save.ManaTypeLimit",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FAbilityTest_ManaTypeLimitValidation::RunTest(const FString&)
+{
+    auto HasLimitError = [](const TArray<FString>& Errors)
+    {
+        return Errors.ContainsByPredicate([](const FString& E) { return E.Contains(TEXT("MP 類型，超過上限")); });
+    };
+    auto MakeSpell = [](int32 TypeCount)
+    {
+        FSpellArray S;
+        S.Name = TEXT("t");
+        static const TCHAR* Keys[] = { TEXT("k1"), TEXT("k2"), TEXT("k3"), TEXT("k4"), TEXT("k5"), TEXT("k6") };
+        for (int32 i = 0; i < TypeCount; ++i)
+        {
+            FSpellSlot Slot;
+            Slot.TotemId     = FName(TEXT("area_fan"));
+            Slot.ManaTypeKey = FName(Keys[i]);
+            S.Slots.Add(Slot);
+        }
+        return S;
+    };
+    const TArray<TUniquePtr<FBlockNode>> NoBlocks;
+
+    TestFalse(TEXT("3 種 MP：不報上限錯誤"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(3), NoBlocks, 1)));
+    TestTrue(TEXT("4 種 MP：超過預設上限 3，報錯"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(4), NoBlocks, 1)));
+    TestFalse(TEXT("4 種 MP、上限改為 5：不報錯（特殊方式可達 5 種）"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(4), NoBlocks, 1, 5)));
+    TestTrue(TEXT("6 種 MP、上限 5：報錯"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(6), NoBlocks, 1, 5)));
+    return true;
+}
+
 // ══════════════════════════════════════════════════════════════════
 //  積木編輯器 UMG 重做 Phase 0 — TotemLibrary 資料表筆數核對
 //  （Godot UI/TotemLibrary.cs：new TotemData 29 筆、new EngraveData 117 筆，
