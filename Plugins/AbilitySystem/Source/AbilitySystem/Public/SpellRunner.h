@@ -37,7 +37,7 @@ public:
     TFunction<void(float MpToRefund)>                        OnMpRefund;
     TFunction<void(FExecutionContext&, FName TotemName)>     OnInvokeTotem;
     TFunction<void(int32 EntityId, float Damage)>            OnEntityDamage;
-    TFunction<void(int32 EntityId, FGridPos NewPos)>         OnEntityMove;
+    TFunction<void(int32 EntityId, FVector NewPos)>           OnEntityMove;
     // 連段：遊戲層負責建立並回傳已注入 delegate 的新 Context；nullptr 表示拒絕連段
     TFunction<TUniquePtr<FExecutionContext>(FName SpellName)> OnBuildComboContext;
 

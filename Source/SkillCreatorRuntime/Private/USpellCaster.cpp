@@ -36,6 +36,12 @@ struct FAnchorState
 // 「每次 TickComponent 呼叫就清空」，避免同一幀內多個 SpellCaster 實例互相清掉彼此剛
 // Broadcast 的訊號。
 static TSet<FName> GEventBusSignals;
+
+// ── 技能核心位置 ↔ 格座標轉換 ─────────────────────────────────────
+// 技能核心（AbilitySystem）以 FVector 傳遞位置，不知道世界是格子；
+// 數值單位為 tile 格數，轉回格座標時以 (int32) 截斷（與拆分前 ExecutionLoop 的行為一致）。
+static FORCEINLINE FVector  GridToVec(const FGridPos& G) { return FVector((double)G.X, (double)G.Y, (double)G.Z); }
+static FORCEINLINE FGridPos VecToGrid(const FVector& V)  { return FGridPos((int32)V.X, (int32)V.Y, (int32)V.Z); }
 static uint64      GEventBusLastClearedFrame = (uint64)-1;
 
 static void EventBus_ClearFrameIfNeeded()
@@ -80,9 +86,10 @@ void USpellCaster::BeginPlay()
         }
     };
 
-    Runner.OnEntityMove = [this](int32 EntityId, FGridPos NewPos)
+    Runner.OnEntityMove = [this](int32 EntityId, FVector NewPosVec)
     {
         if (!CachedEnemyMgr) return;
+        const FGridPos NewPos = VecToGrid(NewPosVec);
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
             if (!E || E->GetEntityId() != EntityId) continue;
@@ -416,7 +423,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
     {
         if (auto Ctx = BuildContext(Spell, Code))
         {
-            Ctx->FixedOrigin = HitPos;
+            Ctx->FixedOrigin = GridToVec(HitPos);
             Runner.Submit(MoveTemp(Ctx));
         }
     }
@@ -568,9 +575,9 @@ void USpellCaster::ResolveTotem(FName TotemName, const FSpellSlot& Slot,
 
     FGridPos Origin;
     if (Ctx.CurrentIterEntity.IsSet())
-        Origin = Ctx.CurrentIterEntity.GetValue().Position;
+        Origin = VecToGrid(Ctx.CurrentIterEntity.GetValue().Position);
     else if (Ctx.FixedOrigin.IsSet())
-        Origin = Ctx.FixedOrigin.GetValue();
+        Origin = VecToGrid(Ctx.FixedOrigin.GetValue());
     else if (ASkillCreatorCharacter* Char = GetOwnerCharacter())
         Origin = Char->GetPosition();
 
@@ -1020,7 +1027,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
             FGridPos EP = E->GetPosition();
             float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
             if (Dist <= Radius)
-                Out.Add({ E->GetEntityId(), EP, E->GetHp(), E->GetMaxHp() });
+                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp() });
         }
         // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
         Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
@@ -1032,27 +1039,27 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
         return Out;
     };
 
-    Ctx->RaycastQuery = [TW](FGridPos Start, FVector Dir, float Dist) -> FRaycastResult
+    Ctx->RaycastQuery = [TW](FVector Start, FVector Dir, float Dist) -> FRaycastResult
     {
         FRaycastResult Out;
         if (!TW) return Out;
-        FVector StartF((float)Start.X, (float)Start.Y, (float)Start.Z);
+        const FVector StartF = GridToVec(VecToGrid(Start));   // 與拆分前一致：起點先截斷成整數格
         FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist);
         Out.bHit   = R.bHit;
-        Out.HitPos = FGridPos(R.HitCell.X, R.HitCell.Y, R.HitCell.Z);
-        Out.MatId  = R.bHit ? (int32)TW->GetTile(R.HitCell.X, R.HitCell.Y, R.HitCell.Z) : 0;
+        Out.HitPos = GridToVec(FGridPos(R.HitCell.X, R.HitCell.Y, R.HitCell.Z));
+        Out.HitKind = R.bHit ? (int32)TW->GetTile(R.HitCell.X, R.HitCell.Y, R.HitCell.Z) : 0;
         return Out;
     };
 
-    Ctx->FocalPointQuery = [Char]() -> FGridPos
+    Ctx->FocalPointQuery = [Char]() -> FVector
     {
         FVector Fwd = Char->GetActorForwardVector();
         FGridPos CP = Char->GetPosition();
-        return FGridPos(
+        return GridToVec(FGridPos(
             CP.X + FMath::RoundToInt(Fwd.X * 5.f),
             CP.Y + FMath::RoundToInt(Fwd.Y * 5.f),
             CP.Z + FMath::RoundToInt(Fwd.Z * 5.f)
-        );
+        ));
     };
 
     Ctx->PlayerStatsQuery = [Char](FName Key) -> float

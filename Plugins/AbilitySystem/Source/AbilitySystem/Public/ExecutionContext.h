@@ -1,7 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Instruction.h"
-#include "GridPos.h"
 
 // ── 執行狀態機 ────────────────────────────────────────────────────
 enum class EExecutionState : uint8
@@ -21,7 +20,7 @@ enum class EExecutionState : uint8
 struct FEntityInfo
 {
     int32    Id      = -1;
-    FGridPos Position;
+    FVector  Position = FVector::ZeroVector;   // 位置：單位由遊戲端決定（目前為 tile 格數），技能核心只當三個數字處理
     float    Hp      = 0.f;
     float    MaxHp   = 0.f;
 };
@@ -36,9 +35,9 @@ struct FEntityIterFrame
 // ── Raycast 結果 ──────────────────────────────────────────────────
 struct FRaycastResult
 {
-    FGridPos HitPos;
-    int32    MatId = 0;
-    bool     bHit  = false;
+    FVector  HitPos  = FVector::ZeroVector;
+    int32    HitKind = 0;      // 命中物的種類編號：意義由遊戲端定義（目前為材質編號）
+    bool     bHit    = false;
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -66,8 +65,8 @@ public:
 
     // ── 遊戲層 delegate（由呼叫方在 Submit 前注入）────────────────
     TFunction<TArray<FEntityInfo>(float Radius)>                        EntityQuery;
-    TFunction<FRaycastResult(FGridPos Start, FVector Dir, float Dist)>  RaycastQuery;
-    TFunction<FGridPos()>                                               FocalPointQuery;
+    TFunction<FRaycastResult(FVector Start, FVector Dir, float Dist)>   RaycastQuery;
+    TFunction<FVector()>                                                FocalPointQuery;
     TFunction<float(FName Key)>                                         PlayerStatsQuery;
     TFunction<bool(FName Signal)>                                       HasSignalFn;
     TFunction<void(FName Signal)>                                       BroadcastFn;
@@ -91,7 +90,7 @@ public:
     int32    PendingEntityDamageId     = -1;
     float    PendingEntityDamageAmount = 0.f;
     int32    PendingEntityMoveId       = -1;
-    FGridPos PendingEntityMovePos;
+    FVector  PendingEntityMovePos = FVector::ZeroVector;
 
     // ── 等待狀態 ──────────────────────────────────────────────────
     FName WaitingSignalName;
@@ -124,7 +123,7 @@ public:
 
     // ── 其他執行期狀態 ────────────────────────────────────────────
     TMap<int32, int32> AlternateCounts;
-    TOptional<FGridPos> FixedOrigin;
+    TOptional<FVector> FixedOrigin;
 
     // ── 生命週期 ──────────────────────────────────────────────────
     FExecutionContext() = default;

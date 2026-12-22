@@ -492,17 +492,17 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             else if (A->PropName == "x")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos((int32)Val, E.Position.Y, E.Position.Z);
+                Ctx.PendingEntityMovePos = FVector(Val, E.Position.Y, E.Position.Z);
             }
             else if (A->PropName == "y")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos(E.Position.X, (int32)Val, E.Position.Z);
+                Ctx.PendingEntityMovePos = FVector(E.Position.X, Val, E.Position.Z);
             }
             else if (A->PropName == "z")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos(E.Position.X, E.Position.Y, (int32)Val);
+                Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, Val);
             }
             ++Ctx.PC;
             break;
@@ -915,7 +915,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FGetFocalPointArgs* A = Instr.Payload.GetPtr<FGetFocalPointArgs>();
             if (!A) { ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
-            FGridPos Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FGridPos();
+            FVector Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FVector::ZeroVector;
             SetVec(Vars, A->ResultVec, (float)Fp.X, (float)Fp.Y, (float)Fp.Z);
             ++Ctx.PC;
             break;
@@ -930,14 +930,16 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             GetVec(Vars, A->StartVec, Sx, Sy, Sz);
             GetVec(Vars, A->DirVec,   Dx, Dy, Dz);
             FRaycastResult R = Ctx.RaycastQuery(
-                FGridPos((int32)Sx, (int32)Sy, (int32)Sz),
+                FVector(Sx, Sy, Sz),
                 FVector(Dx, Dy, Dz),
                 ResolveNum(A->MaxDist, Ctx));
             SetVec(Vars, A->ResultVec,
                    (float)R.HitPos.X, (float)R.HitPos.Y, (float)R.HitPos.Z);
             FString RV = A->ResultVec.ToString();
             Vars.FindOrAdd(FName(*(RV + ".hit"))) = R.bHit  ? 1.f : 0.f;
-            Vars.FindOrAdd(FName(*(RV + ".mat"))) = (float)R.MatId;
+            Vars.FindOrAdd(FName(*(RV + ".kind"))) = (float)R.HitKind;
+            // 舊技能相容：早期積木以 ".mat" 讀取命中材質，保留同值別名
+            Vars.FindOrAdd(FName(*(RV + ".mat")))  = (float)R.HitKind;
             ++Ctx.PC;
             break;
         }
