@@ -59,8 +59,33 @@
 
 **遊戲端的接入點**（目前直接 new / 呼叫編輯器）：`ASkillCreatorPlayerController`、`ASkillCreatorHUD`。這兩處會變成「遊戲呼叫技能編輯器」的介面，需要定義清楚（開啟、關閉、儲存回呼、輸入模式切換）。
 
-**已知待查**：`UBlockCardWidget::NativeConstruct()`（`UBlockCardWidget.cpp:162`）— 專案規範要求用 `NativeOnInitialized()` 建 UI。
-需確認它在 `NativeConstruct()` 裡做的是不是「建立 WidgetTree」（若是，是已知會顯示空白的 bug；若只是綁定事件則無礙）。
+**已稽核（U2 完成）**：B1 全組沒有「在 `NativeConstruct()` 建 UI」的問題。
+- `UBlockCardWidget::NativeConstruct()`（`UBlockCardWidget.cpp:162`）是空覆寫（只呼叫 `Super`）；卡片以 `Setup()` 建 `RootWidget`，且 `BuildBlockList` 的順序是 `CreateWidget` → `Setup` → `AddChild`（`:425-428`），父層取用前已建好，安全。
+- `UParamControlWidgets`、`UBlockDropZoneWidget`、`UBlockTrashZoneWidget`、`UCardDragHandleWidget`、`UPaletteItemWidget` 皆用 `NativeOnInitialized()`；`UBlockEditorWidget` 同。
+
+### 遊戲 ⇄ 編輯器現有介面（U1 的設計依據）
+
+`ASkillCreatorPlayerController::OpenBlockEditorForSlot()`（`ASkillCreatorPlayerController.cpp:283-312`）目前這樣用編輯器：
+
+| 動作 | 現況 |
+|---|---|
+| 建立與掛載 | 第一次用時 `CreateWidget<UBlockEditorWidget>`，`AddToViewport(20)`，鋪滿視窗 |
+| 餵資料 | `SetSpellGroups(FSpellGroup*)`、`SetActiveSlot(int32)`、`SetEditingSpell(FSpellArray*)`；資料來自 `Char->SpellCasterComp->SpellGroups` |
+| 事件 | `OnSaveSpell(FString 名稱, int32 槽位)`、`OnCloseRequested`；另有 `RequestClose()` 走未儲存確認 |
+| 遊戲端自己處理 | 顯示／隱藏、滑鼠游標、`SetInputMode`、開啟前隱藏 PlayerPanel 並在關閉後恢復 |
+
+重點：
+- 編輯器**吃的全是核心型別**（`FSpellGroup`、`FSpellArray`，皆在 `AbilitySystem`），介面本來就很小，U1 多半只是整理，不是重寫。
+- 編輯器持有**指向遊戲資料的裸指標**（`FSpellGroup*`、`FSpellArray*`）。若角色在編輯器開著時被銷毀會懸空；獨立後要在介面文件寫明生命週期，或改成編輯器持有副本、儲存時回傳。
+- 遊戲端的 `OnBlockEditorSave` 目前只寫 log（資料已被直接改了），所以「儲存」其實是「驗證通過的通知」，不是資料回傳。
+- ⚠ **疑似既有 bug（與拆分無關，另案）**：`UBlockEditorWidget::PlayerLevel` 預設為 1，註解說「由 PlayerController 帶入真實值」，但全專案沒有任何地方設定它。`UBlockEditorWidget.cpp:557` 的等級鎖 `RequiredPlayerLevel > PlayerLevel` 因此對所有高於 1 的刻印永遠成立（永遠鎖住）。需確認是否符合預期。
+
+### Content 引用盤點（U4 搬模組的存檔風險）
+
+在 `Content/` 的 `.uasset` 與 `Config/` 做字串搜尋（`-a` 當文字讀）：
+- 編輯器全組類別名（`UBlockEditorWidget`、`UBlockCardWidget`、`UBlockDropZoneWidget`、`UBlockTrashZoneWidget`、`UCardDragHandleWidget`、`UPaletteItemWidget`、`UBlockDragDropOp`、`UParam*Widget`、`SBlockEditorWidget`）：**全部沒有命中**。
+- `Content/` 內引用 `/Script/SkillCreatorRuntime.` 的類別只有：`Enemy`、`EnemyAIController`、`PlayerHUDWidget`、`SkillCreatorGameMode`、`SkillCreatorHUD`，都不在要搬的範圍。
+- 限制：這是二進位檔的字串搜尋，不是引擎層級的參考檢查；動工前可再用 Editor 的 Reference Viewer 確認一次。
 
 ## 四、目標結構（建議）
 
@@ -92,15 +117,15 @@ SkillCreatorRuntime/  遊戲本體 — 技能槽 HUD、技能列表等遊戲 UI�
 | 步驟 | 內容 | 風險 |
 |---|---|---|
 | U0 | 等 S9 通過；使用者決定 §五 | — |
-| U1 | 定義遊戲 ⇄ 編輯器介面，先在 Runtime 內重構（不搬檔），讓 `ASkillCreatorPlayerController`/`HUD` 只透過介面使用編輯器 | 中：動到輸入與焦點流程，需實機測 |
-| U2 | 稽核 B1 的 `NativeConstruct`／`NativeOnInitialized`（尤其 `UBlockCardWidget`） | 低 |
+| U1 | 把上節的現有介面整理成明確的小介面（含資料生命週期說明），先在 Runtime 內重構（不搬檔），讓 `ASkillCreatorPlayerController` 只透過它使用編輯器 | 中：動到輸入與焦點流程，需實機測 |
+| U2 | ✅ 已稽核，B1 無 `NativeConstruct` 建 UI 問題（見上） | — |
 | U3 | 解決 `SpellDescriptionGenerator` 歸屬（§五 2） | 中 |
 | U4 | 新建 `SkillEditorUI` plugin，搬移 B1 與 `SlateBrushHelpers`；更新各 `Build.cs`；改 `.h`，需關 Editor 完整 Rebuild | 高：UCLASS 搬模組會改類別路徑 |
 | U5 | 在拆分記錄新增 UI 對應表（檔案、符號、模組路徑） | 低 |
 
 **UCLASS 搬模組的存檔風險**：UMG widget 類別路徑含模組名（`/Script/SkillCreatorRuntime.UBlockEditorWidget`）。
 這些 widget 是 C++ 程式建立、無 `.uasset` 子類別（專案規範不使用 Widget Blueprint），預期不影響存檔；
-動工前需搜尋 `Content/` 內是否有任何資產引用這些類別路徑。
+`Content/` 字串搜尋未發現任何資產引用它們（見上節），動工前再用 Reference Viewer 確認一次。
 
 ## 七、限制
 
