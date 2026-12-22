@@ -211,7 +211,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             Proj->Init(ProjStart, Fwd, CachedVoxelWorld);
 
             float Dmg = Proj->BaseDamage;
-            const ESkillElementType Elem = Spell.PrimaryElement();
+            const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
             Proj->OnHitEnemy = [WeakThis, Dmg, Elem](ICombatant* Enemy, FGridPos HitPos)
             {
@@ -353,7 +353,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
     if (Target)
     {
         // 元素 Aura 施加（無冷卻命中）
-        const ESkillElementType ContactElem = Spell.PrimaryElement();
+        const ESkillElementType ContactElem = SkillElement::FromId(Spell.PrimaryElement());
         if (ContactElem != ESkillElementType::None && Target->AuraComp)
             Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
 
@@ -1112,11 +1112,11 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
         if (Char) Char->ActionBus.RegisterFilter(FilterType, Mode, bOneShot, Threshold, CapValue);
     };
 
-    // GAS-4: apply a GameplayEffect from the registry
+    // 套用狀態：遊戲端以 GAS 實作（UGasEffectRegistry 已於拆分時移入 SkillCreatorRuntime）
     {
         TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
         TWeakObjectPtr<UGasEffectRegistry> WeakReg(UGasEffectRegistry::Get(this));
-        Ctx->ApplyGasEffectFn = [WeakChar, WeakReg](FName TagLeaf, float Level, int32 EntityId)
+        Ctx->ApplyStatusFn = [WeakChar, WeakReg](FName TagLeaf, float Level, int32 EntityId)
         {
             UGasEffectRegistry* Reg = WeakReg.Get();
             if (!Reg) return;

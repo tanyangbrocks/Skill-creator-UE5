@@ -1,6 +1,5 @@
 #include "TotemLibrary.h"
 
-using ESET = ESkillElementType;
 
 const TArray<FTotemData>& FTotemLibrary::AllTotems()
 {
@@ -68,7 +67,7 @@ const TArray<FEngraveData>& FTotemLibrary::AllEngravings()
         auto Add = [&](const TCHAR* Id, const TCHAR* Name, EEngraveColor Color,
                        EScalingType Scaling, float Coef, float BaseEffect, int32 BaseCost,
                        bool bRestriction = false, int32 ReqLevel = 0,
-                       ESkillElementType Elem = ESET::None,
+                       FName Elem = NAME_None,
                        EEngraveCategory Category = EEngraveCategory::Modifier,
                        EEngraveTrigger Trigger = EEngraveTrigger::OnCast)
         {
@@ -170,49 +169,49 @@ const TArray<FEngraveData>& FTotemLibrary::AllEngravings()
         Add(TEXT("yellow_negative_cost"), TEXT("負面代價"),   GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
 
         // ── 屬性（元素，11 種）── Godot TotemLibrary.cs:153-163
-        Add(TEXT("elem_metal"),   TEXT("金屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, ESET::Metal);
-        Add(TEXT("elem_wood"),    TEXT("木屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, ESET::Wood);
-        Add(TEXT("elem_water"),   TEXT("水屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, ESET::Water);
-        Add(TEXT("elem_fire"),    TEXT("火屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, ESET::Fire);
-        Add(TEXT("elem_earth"),   TEXT("土屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, ESET::Earth);
-        Add(TEXT("elem_ice"),     TEXT("冰屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, ESET::Ice);
-        Add(TEXT("elem_wind"),    TEXT("風屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, ESET::Wind);
-        Add(TEXT("elem_light"),   TEXT("光屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, ESET::Light);
-        Add(TEXT("elem_dark"),    TEXT("暗屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, ESET::Dark);
-        Add(TEXT("elem_thunder"), TEXT("雷屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, ESET::Thunder);
-        Add(TEXT("elem_poison"),  TEXT("毒屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, ESET::Poison);
+        Add(TEXT("elem_metal"),   TEXT("金屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Metal")));
+        Add(TEXT("elem_wood"),    TEXT("木屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Wood")));
+        Add(TEXT("elem_water"),   TEXT("水屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Water")));
+        Add(TEXT("elem_fire"),    TEXT("火屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Fire")));
+        Add(TEXT("elem_earth"),   TEXT("土屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Earth")));
+        Add(TEXT("elem_ice"),     TEXT("冰屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, FName(TEXT("Ice")));
+        Add(TEXT("elem_wind"),    TEXT("風屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, FName(TEXT("Wind")));
+        Add(TEXT("elem_light"),   TEXT("光屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, FName(TEXT("Light")));
+        Add(TEXT("elem_dark"),    TEXT("暗屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, FName(TEXT("Dark")));
+        Add(TEXT("elem_thunder"), TEXT("雷屬性"), GC::Elemental, SC::Hyperbolic, 1.2f, 0.f, 6, false, 0, FName(TEXT("Thunder")));
+        Add(TEXT("elem_poison"),  TEXT("毒屬性"), GC::Elemental, SC::Hyperbolic, 1.0f, 0.f, 5, false, 0, FName(TEXT("Poison")));
 
         // ── 動作（Action，技能因子加入時自動插入）── Godot TotemLibrary.cs:167-195
         const EEngraveCategory Act = EEngraveCategory::Action;
-        Add(TEXT("act_area_fan"),         TEXT("扇形衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_area_around"),      TEXT("周身衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_area_distant"),     TEXT("遠距圓形衝擊發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_area_beam"),        TEXT("射線衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_technique_sword"),  TEXT("劍技發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_technique_punch"),  TEXT("拳擊發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_technique_shield"), TEXT("盾防發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_projectile_energy"),   TEXT("能量投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_projectile_physical"), TEXT("實物投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_passive_continuous"),  TEXT("持續偵測發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnTick);
-        Add(TEXT("act_passive_switch"),      TEXT("開關切換發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnTick);
-        Add(TEXT("act_morph_speed"),         TEXT("加速形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_morph_flight"),        TEXT("飛行形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_morph_invisible"),     TEXT("隱身形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_morph_strengthen"),    TEXT("強化形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_morph_possession"),    TEXT("附體形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_dash"),                TEXT("衝刺"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_teleport"),            TEXT("瞬移"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_dodge"),               TEXT("閃避翻滾"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_portal"),              TEXT("傳送門建立"),   GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_minion"),       TEXT("召喚精靈發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_turret"),       TEXT("召喚砲台發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_guardian"),     TEXT("召喚護衛發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_weapon"),       TEXT("召喚武器發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_building"),     TEXT("召喚建築發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_summon_vehicle"),      TEXT("召喚載具發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_domain_barrier"),      TEXT("結界領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, ESET::None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_area_fan"),         TEXT("扇形衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_area_around"),      TEXT("周身衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_area_distant"),     TEXT("遠距圓形衝擊發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_area_beam"),        TEXT("射線衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_technique_sword"),  TEXT("劍技發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_technique_punch"),  TEXT("拳擊發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_technique_shield"), TEXT("盾防發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_projectile_energy"),   TEXT("能量投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_projectile_physical"), TEXT("實物投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_passive_continuous"),  TEXT("持續偵測發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnTick);
+        Add(TEXT("act_passive_switch"),      TEXT("開關切換發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnTick);
+        Add(TEXT("act_morph_speed"),         TEXT("加速形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_morph_flight"),        TEXT("飛行形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_morph_invisible"),     TEXT("隱身形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_morph_strengthen"),    TEXT("強化形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_morph_possession"),    TEXT("附體形態發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_dash"),                TEXT("衝刺"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_teleport"),            TEXT("瞬移"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_dodge"),               TEXT("閃避翻滾"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_portal"),              TEXT("傳送門建立"),   GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_minion"),       TEXT("召喚精靈發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_turret"),       TEXT("召喚砲台發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_guardian"),     TEXT("召喚護衛發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_weapon"),       TEXT("召喚武器發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_building"),     TEXT("召喚建築發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_summon_vehicle"),      TEXT("召喚載具發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_domain_barrier"),      TEXT("結界領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
 
         // ── 法則（14 種，LV 50/65/80/100 解鎖）── Godot TotemLibrary.cs:199-212
         Add(TEXT("law_time"),      TEXT("時間"), GC::Law, SC::Hyperbolic, 0.5f, 0.f, 15, false, 50);

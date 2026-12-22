@@ -402,7 +402,9 @@ struct FSnapshotArgs
     UPROPERTY() FNumRef Radius;
 };
 
-// ApplyGasEffect (GAS-4)
+// ApplyStatus 指令的參數（EOpCode::ApplyStatus）。
+// ⚠️ 結構名 FApplyGasEffectArgs 與欄位名 StatusTagLeaf 會被寫進技能存檔（FBlockNodeSaveData 以結構路徑＋欄位名記錄），
+//    改名會讓舊存檔的狀態積木無聲消失，因此暫不改名；待 S8 存檔遷移時一併處理。
 USTRUCT()
 struct FApplyGasEffectArgs
 {

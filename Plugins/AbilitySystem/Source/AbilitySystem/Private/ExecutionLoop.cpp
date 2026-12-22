@@ -1090,16 +1090,16 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
-        // GAS-4: apply a GameplayEffect via UGasEffectRegistry
-        case EOpCode::ApplyGasEffect:
+        // 套用狀態：由遊戲端 ApplyStatusFn 實作（遊戲端目前以 GAS 實作）
+        case EOpCode::ApplyStatus:
         {
             const FApplyGasEffectArgs* A = Instr.Payload.GetPtr<FApplyGasEffectArgs>();
-            if (A && Ctx.ApplyGasEffectFn)
+            if (A && Ctx.ApplyStatusFn)
             {
                 int32 EntityId = -1;  // -1 == caster (self)
                 if (!A->bSelf && Ctx.CurrentIterEntity.IsSet())
                     EntityId = Ctx.CurrentIterEntity.GetValue().Id;
-                Ctx.ApplyGasEffectFn(A->StatusTagLeaf, A->Level, EntityId);
+                Ctx.ApplyStatusFn(A->StatusTagLeaf, A->Level, EntityId);
             }
             ++Ctx.PC;
             break;

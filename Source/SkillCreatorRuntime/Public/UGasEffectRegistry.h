@@ -9,7 +9,7 @@
 // to the corresponding UGameplayEffect Blueprint class loaded from /Game/Abilities/GE_<Leaf>.
 // GAS-6 adds C++ application conditions (replaces GAS ApplicationRequirement Blueprints).
 UCLASS()
-class ABILITYSYSTEM_API UGasEffectRegistry : public UGameInstanceSubsystem
+class SKILLCREATORRUNTIME_API UGasEffectRegistry : public UGameInstanceSubsystem
 {
     GENERATED_BODY()
 public:

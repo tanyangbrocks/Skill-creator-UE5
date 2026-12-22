@@ -93,6 +93,6 @@ enum class EOpCode : uint8
     AlternateJump,
     SetActivationMode,
 
-    // GAS-4: apply GameplayEffect to a target
-    ApplyGasEffect,
+    // 對目標套用狀態（遊戲端以 ApplyStatusFn 實作，核心不依賴 GAS）
+    ApplyStatus,
 };

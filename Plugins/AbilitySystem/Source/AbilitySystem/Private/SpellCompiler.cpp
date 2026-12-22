@@ -278,12 +278,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             break;
         }
 
-        // GAS-4: ApplyStatus → ApplyGasEffect opcode
+        // ApplyStatus 積木 → ApplyStatus 指令（參數結構名稱 FApplyGasEffectArgs 因存檔相容暫不改，見 docs/split-record-skill-system.md）
         case EBlockType::ApplyStatus:
         {
             FApplyGasEffectArgs A;
             ReadArgs(Block, A);
-            Code.Add(MakeI(EOpCode::ApplyGasEffect, A));
+            Code.Add(MakeI(EOpCode::ApplyStatus, A));
             break;
         }
 
