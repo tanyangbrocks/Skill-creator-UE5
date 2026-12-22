@@ -6,7 +6,7 @@
 
 ## 一、為什麼要有這份計畫
 
-`plan-skill-module-split.md` 的 S7 只決定「`AbilitySystem`（核心）與 `SkillCreatorUI`（編輯器）分開版本管理」。
+`plan-skill-module-split.md` 的 S7 原本只決定「`AbilitySystem`（核心）與 `SkillCreatorUI`（編輯器）分開版本管理」；2026-12-22 已改為「核心可單獨複製、不另開 repo」，編輯器不在 S7 內。
 但盤點後發現：**玩家實際用的遊戲內積木編輯器根本不在 `SkillCreatorUI`**，而是在遊戲本體 `SkillCreatorRuntime` 裡。
 若只照 S7 做，別的遊戲拿到技能系統後仍然沒有可用的編輯器。
 

@@ -115,14 +115,16 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 
 適配層 `USpellCaster.cpp` 之後依這些分組拆成多個檔案，換遊戲時逐組重寫即可。
 
-### S7　編輯器 UI：與核心分開版本管理
+### S7　讓技能核心可單獨複製到其他遊戲（不另開 repo）
 
-> **2026-12-22 補充**：盤點發現玩家用的遊戲內編輯器（UMG）在 `SkillCreatorRuntime`，不在 `SkillCreatorUI`。完整盤點與後續步驟見 `docs/plan-skill-ui-split.md`。
+> **2026-12-22 改訂**：原本的 S7 是「編輯器與核心分開版本管理」。使用者決定**不獨立成另一個 repo**：其他遊戲需要技能系統時，直接從本 repo 抓 `Plugins/AbilitySystem`。編輯器 UI 另依 `docs/plan-skill-node-graph.md`（節點圖，新編輯器建在獨立 plugin）與 `docs/plan-skill-ui-split.md` 處理，不在 S7。
 
-`SkillCreatorUI` 依賴 `GraphEditor`、`EditorStyle`、`UnrealEd`、`ToolMenus`（`Build.cs`），屬於 Editor 專用；`實作進度.md` 已記錄「`ToggleBlockEditorOverlay` 整段在 `#if WITH_EDITOR`，封裝後的 Shipping build 無法編輯技能」。
-
-- 拆分後：`AbilitySystem`（Runtime，核心）與 `SkillCreatorUI`（Editor）分屬兩個獨立 plugin，各自版本號。
-- 另列議題：若別的遊戲要讓玩家在遊玩時設計技能，需另做 Runtime 版編輯器（不依賴 SGraphEditor）。**本計畫不處理，僅標示。**
+做法：
+- **不開新 repo**；技能核心就是本 repo 內的 `Plugins/AbilitySystem` 資料夾。其他遊戲複製該資料夾，或用 git sparse checkout 抓它。
+- 驗證「資料夾可單獨複製」：核心的 `.Build.cs` / `.uplugin` 只依賴 `Core, CoreUObject, Engine, StructUtils`（S3 已達成）；原始碼不得 `#include` 核心以外的專案檔案（可用搜尋自動檢查，列為測試步驟）；Content 資源（若有）不被核心引用。
+- 配合 S6：轉接層（`USpellCaster` 等）屬遊戲端；整理成「通用部分」與「本遊戲專用部分」，並在文件寫清楚其他遊戲要自己實作哪些注入函式（見 S6 分組表），讓複製後知道要補什麼。
+- 將來若真要獨立：`git subtree split --prefix=Plugins/AbilitySystem` 可抽出完整歷史，現在不獨立不會損失任何東西。獨立的時機：第二個遊戲開始用且兩邊會各自改、需要鎖定版本、或要公開給別人。
+- 版本號：在 `AbilitySystem.uplugin` 維護 `VersionName`，重大變更（存檔格式、注入介面）時遞增；`docs/skill-save-format.md` 與 `split-record-skill-system.md` 對照記錄。
 
 ### S8　存檔格式與版本
 
@@ -149,7 +151,7 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 | 5 | S4 內容資料移出 | 中 | MP 已定 18 種，直接搬移現有登錄內容 |
 | 6 | S6 適配層整理 | 中 | 檔案搬移為主，行為不變 |
 | 7 | S5 全域狀態 | 高 | 影響 `ExecutionLoop.cpp` 大量引用，最後做 |
-| 8 | S7、S8 | 低 | 屬文件與版本管理 |
+| 8 | S7、S8 | 低 | S7 為「核心可單獨複製」的檢查與文件（不另開 repo）；S8 為版本管理 |
 
 **修改 `.h`（UCLASS／UPROPERTY／UENUM／USTRUCT）必須關 Editor + 完整 Rebuild**（見專案 `CLAUDE.md`）。S1、S2、S3、S4 都會動到標頭。每次 Build 須 0 錯誤 0 警告，並依專案規定重新打包 Standalone。
 

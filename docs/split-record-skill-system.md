@@ -181,7 +181,7 @@
 | S4 | MP／圖騰內容資料 | ✅ MP 類型移到遊戲端；圖騰／刻印留核心、開放遊戲端追加；能力點乘數可覆寫 |
 | S6 | 適配層整理 | 未做 |
 | S5 | 全域狀態 | ✅ 程式碼已改 |
-| S7 | 編輯器套件版本管理 | 未做（`SkillCreatorUI` 已是獨立 plugin） |
+| S7 | 技能核心可單獨複製（不另開 repo；其他遊戲直接抓 `Plugins/AbilitySystem`） | 未做；編輯器 UI 改由節點化計畫處理 |
 | S8 | 存檔版本 | ✅ `FormatVersion` 與 `docs/skill-save-format.md` 已加；結構改名遷移 未做 |
 
 ---
