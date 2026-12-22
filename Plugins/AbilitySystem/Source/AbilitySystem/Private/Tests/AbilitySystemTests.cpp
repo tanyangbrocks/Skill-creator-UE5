@@ -419,6 +419,9 @@ bool FAbilityTest_BlockTreeSaveRoundTrip::RunTest(const FString&)
     Cond.Type  = EConditionType::Compare;
     Cond.Left  = FNumRef::Lit(3.f);
     Cond.Right = FNumRef::Lit(1.f);
+    // 比較運算子必須指定：EvalCompare 遇到沒有設定（None）的 Op 一律回傳 false，
+    // 會讓 If 走 else 分支（2026-12-22 電腦實測 result==0 的原因；其他 If 測試都有設 ">"）。
+    Cond.Op    = ">";
 
     TUniquePtr<FBlockNode> ThenBlock = MakeUnique<FBlockNode>();
     ThenBlock->Type = EBlockType::SetVar;
