@@ -78,7 +78,7 @@
 - 編輯器**吃的全是核心型別**（`FSpellGroup`、`FSpellArray`，皆在 `AbilitySystem`），介面本來就很小，U1 多半只是整理，不是重寫。
 - 編輯器持有**指向遊戲資料的裸指標**（`FSpellGroup*`、`FSpellArray*`）。若角色在編輯器開著時被銷毀會懸空；獨立後要在介面文件寫明生命週期，或改成編輯器持有副本、儲存時回傳。
 - 遊戲端的 `OnBlockEditorSave` 目前只寫 log（資料已被直接改了），所以「儲存」其實是「驗證通過的通知」，不是資料回傳。
-- ⚠ **疑似既有 bug（與拆分無關，另案）**：`UBlockEditorWidget::PlayerLevel` 預設為 1，註解說「由 PlayerController 帶入真實值」，但全專案沒有任何地方設定它。`UBlockEditorWidget.cpp:557` 的等級鎖 `RequiredPlayerLevel > PlayerLevel` 因此對所有高於 1 的刻印永遠成立（永遠鎖住）。需確認是否符合預期。
+- 備註（不處理）：`UBlockEditorWidget::PlayerLevel` 預設為 1，目前沒有地方設定它，所以需要 LV2 以上的高等刻印會一律鎖住（`UBlockEditorWidget.cpp:557`）。**這是使用者有意先鎖著**（高等刻印尚未開發），要做時再把角色真實等級帶入 `PlayerLevel`；拆分時介面需保留這個欄位。
 
 ### Content 引用盤點（U4 搬模組的存檔風險）
 
