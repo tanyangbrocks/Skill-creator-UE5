@@ -70,7 +70,7 @@ AbilitySystem（技能核心）  ← 只依賴 Core / CoreUObject / Engine / Str
 GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一個註冊表。
 
 - `UGasEffectRegistry`（`.h/.cpp`）整個移到 SkillCreatorRuntime。其中含 24 個狀態的寫死清單（`.cpp` 前 20 行）與 `CanApply` 裡寫死的 `Status.Debuff.Frost`、`Status.Debuff.Fear`（`.cpp:59,64`）——這些是遊戲內容。
-- `ApplyGasEffect` opcode（`OpCode.h:96`、`BlockType.h:136`、`ExecutionLoop.cpp:1093`）與 `ApplyGasEffectFn` 保留，但改名為通用的 `ApplyStatus` / `ApplyStatusFn`（簽名 `FName StatusId, float Level, int32 EntityId` 不變）。
+- `EOpCode::ApplyGasEffect`（`OpCode.h:97`、`ExecutionLoop.cpp:1094`）、`FApplyGasEffectArgs`（`Instruction.h:407`）與 `ApplyGasEffectFn` 保留功能，但改名為通用的 `ApplyStatus` / `FApplyStatusArgs` / `ApplyStatusFn`（簽名 `FName StatusId, float Level, int32 EntityId` 不變）。積木型別 `EBlockType::ApplyStatus` 已是通用名稱，不用改。逐項對應見 `docs/split-record-skill-system.md`。
 - `AbilitySystem.Build.cs` 移除 `GameplayAbilities`、`GameplayTasks`（若 S2 用 `FName`，`GameplayTags` 也可移除）。
 
 完成後：技能核心不再依賴 UE 的 GAS，也不依賴 `/Game/Abilities/GE_*` 資產路徑。
