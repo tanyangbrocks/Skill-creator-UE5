@@ -117,6 +117,8 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 
 ### S7　編輯器 UI：與核心分開版本管理
 
+> **2026-12-22 補充**：盤點發現玩家用的遊戲內編輯器（UMG）在 `SkillCreatorRuntime`，不在 `SkillCreatorUI`。完整盤點與後續步驟見 `docs/plan-skill-ui-split.md`。
+
 `SkillCreatorUI` 依賴 `GraphEditor`、`EditorStyle`、`UnrealEd`、`ToolMenus`（`Build.cs`），屬於 Editor 專用；`實作進度.md` 已記錄「`ToggleBlockEditorOverlay` 整段在 `#if WITH_EDITOR`，封裝後的 Shipping build 無法編輯技能」。
 
 - 拆分後：`AbilitySystem`（Runtime，核心）與 `SkillCreatorUI`（Editor）分屬兩個獨立 plugin，各自版本號。

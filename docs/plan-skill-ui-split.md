@@ -1,0 +1,108 @@
+# 技能系統 UI 拆分計畫
+
+*建立：2026-12-22 ｜ 狀態：**盤點完成，尚未動工**（等 S9 在電腦 Build 驗證通過，且使用者決定下列「待決定事項」）｜ 上層計畫：`docs/plan-skill-module-split.md`（S7）｜ 對應記錄：`docs/split-record-skill-system.md`*
+
+## 一、為什麼要有這份計畫
+
+`plan-skill-module-split.md` 的 S7 只決定「`AbilitySystem`（核心）與 `SkillCreatorUI`（編輯器）分開版本管理」。
+但盤點後發現：**玩家實際用的遊戲內積木編輯器根本不在 `SkillCreatorUI`**，而是在遊戲本體 `SkillCreatorRuntime` 裡。
+若只照 S7 做，別的遊戲拿到技能系統後仍然沒有可用的編輯器。
+
+> 盤點方法：讀 `#include` 與關鍵字搜尋（遊戲類別、物品、世界、背包等）。這是「依賴盤點」，不是逐行審查；
+> 動工前每個檔案仍須開啟確認。
+
+## 二、現況：UI 在兩個地方
+
+### A. `Plugins/SkillCreatorUI`（Editor 專用，舊版 Slate）
+
+| 項目 | 內容 |
+|---|---|
+| 檔案 | `SBlockEditorWidget`、`UBlockEdGraph`、`UBlockEdGraphNode`、`UBlockEdGraphSchema`、`SkillCreatorUIModule`（.cpp 合計約 709 行） |
+| 模組類型 | `Editor`（`SkillCreatorUI.uplugin`），依賴 `UnrealEd`、`GraphEditor`、`ToolMenus` |
+| 誰在用 | `SkillCreatorEditor` 模組（`SkillCreatorEditorModule.cpp:47` 的 Window 選單入口）；`SkillCreatorRuntime.Build.cs:20` 在 Editor 建置時額外依賴它 |
+| 狀態 | **疑似已被取代**：`UBlockEditorWidget.h:22` 註解寫「runtime UMG，取代 Editor-only 的 SBlockEditorWidget/SGraphEditor」 |
+
+### B. `Source/SkillCreatorRuntime`（遊戲內，UMG）— 玩家看到的版本
+
+**B1　積木編輯器本體（與技能直接相關，約 2,900 行）**
+
+| 檔案 | 行數（.cpp） | 說明 |
+|---|---:|---|
+| `UBlockEditorWidget` | 1423 | 編輯器主視窗（用 `NativeOnInitialized` 建 UI，符合規範） |
+| `BlockUIDescriptor` | 737 | 每種積木的外觀與參數欄位描述（積木庫的「畫面端」） |
+| `UBlockCardWidget` | 433 | 單張積木卡 |
+| `UParamControlWidgets` | 142 | 參數輸入控件（數字、勾選、下拉等） |
+| `UBlockDropZoneWidget` / `UBlockTrashZoneWidget` / `UCardDragHandleWidget` / `UPaletteItemWidget` / `UBlockDragDropOp` | 73 / 79 / 42 / 71 / 39 | 拖放相關 |
+
+**B2　技能相關但帶遊戲耦合（不建議一起搬）**
+
+| 檔案 | 行數 | 耦合點 |
+|---|---:|---|
+| `USpellListWidget` | 545 | 引用 `ASkillCreatorCharacter`、`USpellCaster`（遊戲類別） |
+| `USpellCircleWidget` / `USpellGroupWidget` | 117 / 122 | 較乾淨，但屬技能槽 HUD，與遊戲排版綁在一起 |
+| `UHpMpCircleWidget` | 165 | 用 `ManaSlot`（核心型別），畫面屬遊戲 HUD |
+| `UPlayerHUDWidget` | 1261 | 混合技能槽、物品、狀態、時鐘等，明顯是遊戲 HUD |
+
+**B3　與技能無關（留在遊戲）**：背包、裝備、製作、角色建立、世界流程、設定、統計等。
+
+## 三、B1 的依賴盤點結果
+
+**好消息：B1 幾乎只依賴核心與通用工具。**
+
+| 依賴 | 來源 | 判斷 |
+|---|---|---|
+| `BlockType`、`FBlockNode`、`Instruction`、`SpellArray`、`SpellGroup`、`SpellSlotSync`、`TotemLibrary`、`ManaTypeRegistry`、`SafetyGuard`、`AbilityPointCalculator` | `AbilitySystem` | 本來就屬核心 ✔ |
+| `SlateBrushHelpers`（只 include `Styling/SlateTypes.h`） | Runtime | 通用，隨 UI 一起搬 ✔ |
+| `SpellDescriptionGenerator` | Runtime | ⚠ 用 `ElementType.h`（Core）做元素名稱，內含遊戲專屬文字；需決定歸屬（見 §五） |
+| `UBlockEditorWidget.cpp:693` 的 `GetWorld()` | 引擎 | 僅用於計時器，無遊戲耦合 ✔ |
+| 對遊戲類別、物品、背包、世界的引用 | — | 關鍵字搜尋 `ASkillCreatorCharacter`、`UInventoryComponent`、`ItemRegistry`、`ItemId`、`UEquipment`、`MaterialRegistry`、`TileWorld`、`GameMode`、`VoxelWorld`、`RecipeRegistry`：**B1 檔案內無命中** ✔ |
+
+**遊戲端的接入點**（目前直接 new / 呼叫編輯器）：`ASkillCreatorPlayerController`、`ASkillCreatorHUD`。這兩處會變成「遊戲呼叫技能編輯器」的介面，需要定義清楚（開啟、關閉、儲存回呼、輸入模式切換）。
+
+**已知待查**：`UBlockCardWidget::NativeConstruct()`（`UBlockCardWidget.cpp:162`）— 專案規範要求用 `NativeOnInitialized()` 建 UI。
+需確認它在 `NativeConstruct()` 裡做的是不是「建立 WidgetTree」（若是，是已知會顯示空白的 bug；若只是綁定事件則無礙）。
+
+## 四、目標結構（建議）
+
+```
+AbilitySystem/        核心（機制、指令碼、存檔格式）— 已由 S1~S8 整理
+SkillEditorUI/        新 plugin（Runtime 模組，UMG）— 遊戲內積木編輯器，依賴 AbilitySystem + UMG/Slate
+SkillCreatorUI/       舊 Editor 專用 Slate 版 — 見「待決定事項 1」
+SkillCreatorRuntime/  遊戲本體 — 技能槽 HUD、技能列表等遊戲 UI，呼叫 SkillEditorUI
+```
+
+`SkillEditorUI` 的原則：
+- 只依賴 `AbilitySystem` 與引擎 UI 模組，**不依賴 `SkillCreatorCore`、不依賴 `SkillCreatorRuntime`**。
+- 遊戲專屬的東西（元素文字、MP 類型清單、樣式）透過註冊或回呼提供，不寫死。
+- 對外只有一組小介面：`開啟（初始技能整構）`、`關閉`、`儲存事件（回傳 FSpellGroup）`。
+
+## 五、待決定事項（請使用者決定）
+
+1. **舊 Slate 編輯器（`SkillCreatorUI`）要保留還是淘汰？**
+   - 淘汰：刪掉 plugin 與 `SkillCreatorEditorModule` 的選單入口，少維護一套；但要先確認 UMG 版功能完整。
+   - 保留：當作 Editor 內的開發用工具。
+   - （刪除任何檔案前必須先列完整路徑經你同意，另行處理。）
+2. **`SpellDescriptionGenerator`（技能描述文字產生器）歸屬？** 它依賴元素列舉（已在 S2 改 `FName` 轉換）。
+   - 選項 A：留在遊戲端，編輯器透過回呼取得描述文字。
+   - 選項 B：搬進編輯器 plugin，元素名稱改由註冊表提供。
+3. **`USpellListWidget`、`USpellCircleWidget`、`USpellGroupWidget` 要不要一起搬？** 建議不搬（屬遊戲 HUD），但可把其中乾淨的元件日後獨立。
+
+## 六、步驟（動工順序，每步需 Build 0 錯誤 0 警告）
+
+| 步驟 | 內容 | 風險 |
+|---|---|---|
+| U0 | 等 S9 通過；使用者決定 §五 | — |
+| U1 | 定義遊戲 ⇄ 編輯器介面，先在 Runtime 內重構（不搬檔），讓 `ASkillCreatorPlayerController`/`HUD` 只透過介面使用編輯器 | 中：動到輸入與焦點流程，需實機測 |
+| U2 | 稽核 B1 的 `NativeConstruct`／`NativeOnInitialized`（尤其 `UBlockCardWidget`） | 低 |
+| U3 | 解決 `SpellDescriptionGenerator` 歸屬（§五 2） | 中 |
+| U4 | 新建 `SkillEditorUI` plugin，搬移 B1 與 `SlateBrushHelpers`；更新各 `Build.cs`；改 `.h`，需關 Editor 完整 Rebuild | 高：UCLASS 搬模組會改類別路徑 |
+| U5 | 在拆分記錄新增 UI 對應表（檔案、符號、模組路徑） | 低 |
+
+**UCLASS 搬模組的存檔風險**：UMG widget 類別路徑含模組名（`/Script/SkillCreatorRuntime.UBlockEditorWidget`）。
+這些 widget 是 C++ 程式建立、無 `.uasset` 子類別（專案規範不使用 Widget Blueprint），預期不影響存檔；
+動工前需搜尋 `Content/` 內是否有任何資產引用這些類別路徑。
+
+## 七、限制
+
+- 本計畫尚未在 UE5 驗證；所有依賴結論來自 `#include` 與關鍵字搜尋。
+- 動工前須先完成 S9（電腦 Build 與 14 個測試），否則無法分辨 UI 拆分與前面拆分各自造成的問題。
