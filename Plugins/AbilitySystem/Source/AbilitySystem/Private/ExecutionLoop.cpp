@@ -492,17 +492,17 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             else if (A->PropName == "x")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector(Val, E.Position.Y, E.Position.Z);
+                Ctx.PendingEntityMovePos = FVector((double)Val, E.Position.Y, E.Position.Z);
             }
             else if (A->PropName == "y")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector(E.Position.X, Val, E.Position.Z);
+                Ctx.PendingEntityMovePos = FVector(E.Position.X, (double)Val, E.Position.Z);
             }
             else if (A->PropName == "z")
             {
                 Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, Val);
+                Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, (double)Val);
             }
             ++Ctx.PC;
             break;
