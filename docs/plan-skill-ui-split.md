@@ -2,6 +2,8 @@
 
 *建立：2026-12-22 ｜ 狀態：**盤點完成，尚未動工**（等 S9 在電腦 Build 驗證通過，且使用者決定下列「待決定事項」）｜ 上層計畫：`docs/plan-skill-module-split.md`（S7）｜ 對應記錄：`docs/split-record-skill-system.md`*
 
+> **2026-12-22 更新**：使用者決定改用節點圖編輯器（見 `plan-skill-node-graph.md`）。因此**不搬移舊積木編輯器**，新編輯器直接建在獨立 plugin 內；舊編輯器保留作為版面與功能的參考，最後淘汰。本文的盤點（遊戲 ⇄ 編輯器介面、依賴、Content 引用）仍可作為新編輯器接入遊戲的依據。
+
 ## 一、為什麼要有這份計畫
 
 `plan-skill-module-split.md` 的 S7 只決定「`AbilitySystem`（核心）與 `SkillCreatorUI`（編輯器）分開版本管理」。
