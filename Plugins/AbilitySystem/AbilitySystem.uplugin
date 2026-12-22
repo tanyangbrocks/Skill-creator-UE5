@@ -1,9 +1,9 @@
 {
     "FileVersion": 3,
-    "Version": 1,
-    "VersionName": "1.0",
+    "Version": 2,
+    "VersionName": "2.0",
     "FriendlyName": "AbilitySystem",
-    "Description": "Spell VM, SpellRunner, SpellCaster",
+    "Description": "Spell VM, compiler, SpellRunner, totem/engraving library. Engine-only dependencies; game integration via injected functions (see docs/spell-host-interface.md).",
     "Category": "SkillCreator",
     "Plugins": [
         { "Name": "StructUtils",         "Enabled": true }

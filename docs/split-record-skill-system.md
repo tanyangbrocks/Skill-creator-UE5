@@ -182,7 +182,14 @@
 | S6 | 適配層整理 | 未做 |
 | S5 | 全域狀態 | ✅ 程式碼已改 |
 | S6 | 適配層整理 | 已改（待 Build）：`USpellCaster::BuildContext`／`BeginPlay` 的注入函式搬到 `Private/SpellHost/`（見 `docs/spell-host-interface.md`） |
-| S7 | 技能核心可單獨複製（不另開 repo；其他遊戲直接抓 `Plugins/AbilitySystem`） | 未做；編輯器 UI 改由節點化計畫處理 |
+| S7 | 技能核心可單獨複製（不另開 repo；其他遊戲直接抓 `Plugins/AbilitySystem`） | **已做**：`check_ability_system_standalone.py` 自動檢查依賴與 include（通過）；`.uplugin` 版本 1.0 → 2.0；編輯器 UI 改由節點化計畫處理 |
+
+### 核心版本記錄（`AbilitySystem.uplugin` 的 `VersionName`）
+
+| 版本 | 內容 | 與舊版不相容之處 |
+|---|---|---|
+| 1.0 | 拆分前 | — |
+| 2.0 | S1 位置改 `FVector`、S2 元素改 `FName`、S3 GAS 移出（`EOpCode::ApplyGasEffect` → `ApplyStatus`）、S4 MP 類型與內容改由遊戲端登錄、S5 全域狀態改由 `FSpellGlobalState` 注入、S8 存檔加 `FormatVersion`、存檔驗證加 MP 種類上限（第 6 項） | 注入函式簽名改變（`FVector`、`FName`、`ApplyStatusFn`）；`FManaTypeRegistry` 預設為空，須由遊戲登錄；`FExecutionContext` 不再有 static 成員；技能存檔格式不變（`FormatVersion` 1） |
 | S8 | 存檔版本 | ✅ `FormatVersion` 與 `docs/skill-save-format.md` 已加；結構改名遷移 未做 |
 
 ---
