@@ -115,7 +115,7 @@ GAS 在技能端只用在「狀態效果」，用得很淺：一個 opcode + 一
 
 適配層 `USpellCaster.cpp` 之後依這些分組拆成多個檔案，換遊戲時逐組重寫即可。
 
-> **2026-12-22 已實作（尚未編譯）**：分到 `Source/SkillCreatorRuntime/Private/SpellHost/`（實體、空間、數值、訊號、狀態五個檔案），「技能呼叫」組因依賴本遊戲圖騰執行器而留在 `USpellCaster.cpp`。實際共有 19 個注入函式（Context 14＋Runner 5），完整對照見 `docs/spell-host-interface.md`。
+> **2026-12-22 已實作，Build 與測試通過（`35c279a`）**：分到 `Source/SkillCreatorRuntime/Private/SpellHost/`（實體、空間、數值、訊號、狀態五個檔案），「技能呼叫」組因依賴本遊戲圖騰執行器而留在 `USpellCaster.cpp`。實際共有 19 個注入函式（Context 14＋Runner 5），完整對照見 `docs/spell-host-interface.md`。
 
 ### S7　讓技能核心可單獨複製到其他遊戲（不另開 repo）
 

@@ -1,6 +1,6 @@
 # 技能核心的注入介面（SpellHost）
 
-*建立：2026-12-22 ｜ 狀態：S6 程式碼已改，**尚未編譯、尚未跑測試** ｜ 上層：`docs/plan-skill-module-split.md` S6、S7*
+*建立：2026-12-22 ｜ 狀態：S6 已實作，Build 與 15 個測試通過（`35c279a`）；**轉接層行為尚未進遊戲實機驗證**（自動化測試不涵蓋 `USpellCaster`） ｜ 上層：`docs/plan-skill-module-split.md` S6、S7*
 
 其他遊戲複製 `Plugins/AbilitySystem` 後，技能核心本身不知道世界、角色、戰鬥。
 它只透過 **19 個注入函式**（`TFunction`）和外界溝通；這些函式不設，核心就沒有對應能力。
