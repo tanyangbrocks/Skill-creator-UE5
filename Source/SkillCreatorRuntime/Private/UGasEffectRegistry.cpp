@@ -17,6 +17,12 @@ static const FName GAllStatusLeaves[] = {
     TEXT("ElemResBasic"),  TEXT("ElemResAdvanced"),
 };
 
+const TArray<FName>& UGasEffectRegistry::GetAllStatusLeaves()
+{
+    static const TArray<FName> Leaves(GAllStatusLeaves, UE_ARRAY_COUNT(GAllStatusLeaves));
+    return Leaves;
+}
+
 void UGasEffectRegistry::Initialize(FSubsystemCollectionBase& Collection)
 {
     for (const FName& Leaf : GAllStatusLeaves)

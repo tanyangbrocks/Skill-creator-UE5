@@ -24,6 +24,10 @@ public:
 
     static UGasEffectRegistry* Get(const UObject* WorldCtx);
 
+    // 所有可施加的狀態名（Burn、Frozen…，共 24 個），供積木編輯器的下拉選單使用。
+    // 與實際是否載入成功無關：列出的是「設計上存在」的狀態。
+    static const TArray<FName>& GetAllStatusLeaves();
+
 private:
     UPROPERTY()
     TMap<FName, TSubclassOf<UGameplayEffect>> Registry;
