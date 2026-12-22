@@ -1,6 +1,6 @@
 # 技能系統拆分計畫（AbilitySystem 獨立化）
 
-*建立：2026-12-22 ｜ 狀態：計畫，尚未動工 ｜ 依據：`Plugins/AbilitySystem` 原始碼實際檢查（行號為檢查當下版本）*
+*建立：2026-12-22 ｜ 狀態：第一階段已動工（S1/S2/S3/S4-MP/S5/S8 程式碼已改，**未編譯、未測試**），進度見 `docs/split-record-skill-system.md` 第五節 ｜ 依據：`Plugins/AbilitySystem` 原始碼實際檢查（行號為檢查當下版本）*
 
 ## 一、目標
 
@@ -56,7 +56,7 @@ AbilitySystem（技能核心）  ← 只依賴 Core / CoreUObject / Engine / Str
 
 | 位置 | 現況 | 改法 |
 |------|------|------|
-| `SpellArray.h:4,111,233-240` | `ESkillElementType Element`、`PrimaryElement()` | 改成 `FName ElementId`（`None` 為空名）；`PrimaryElement()` 回 `FName` |
+| `SpellArray.h:4,111,233-240` | `ESkillElementType Element`、`PrimaryElement()` | 改成 `FName Element`（**欄位名不變**以保存檔 JSON 鍵相容；`NAME_None` 為空）；`PrimaryElement()` 回 `FName` |
 | `TotemLibrary.cpp:3,71` | 建構圖騰/刻印資料時用列舉 | 同上，改傳 `FName` |
 
 反應表（`ElementalReactionTable`）技能端本來就沒引用，**不需動**。

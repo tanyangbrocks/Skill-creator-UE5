@@ -68,6 +68,7 @@ TUniquePtr<FBlockNode> FBlockTreeSaveData::BuildNode(int32 Index, const TArray<F
 FBlockTreeSaveData FBlockTreeSaveData::FromBlocks(const TArray<TUniquePtr<FBlockNode>>& Blocks)
 {
     FBlockTreeSaveData Tree;
+    Tree.FormatVersion = CurrentFormatVersion;
     for (const TUniquePtr<FBlockNode>& B : Blocks)
         if (B) Tree.Roots.Add(AppendNode(*B, Tree.Pool));
     return Tree;
@@ -76,6 +77,12 @@ FBlockTreeSaveData FBlockTreeSaveData::FromBlocks(const TArray<TUniquePtr<FBlock
 TArray<TUniquePtr<FBlockNode>> FBlockTreeSaveData::ToBlocks(const FBlockTreeSaveData& Data)
 {
     TArray<TUniquePtr<FBlockNode>> Result;
+    if (Data.FormatVersion > CurrentFormatVersion)
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("FBlockTreeSaveData: 存檔格式版本 %d 高於本程式支援的 %d，可能無法完整還原"),
+            Data.FormatVersion, CurrentFormatVersion);
+    }
     for (int32 RootIdx : Data.Roots)
         if (TUniquePtr<FBlockNode> Node = BuildNode(RootIdx, Data.Pool))
             Result.Add(MoveTemp(Node));

@@ -1,6 +1,6 @@
 # 技能系統拆分記錄（遊戲本體 ⇄ 獨立技能系統）
 
-*建立：2026-12-22 ｜ 拆分基準：`Skill-creator-UE5` `main` @ `dcacff4` ｜ 狀態：**拆分尚未執行，本表為「預定對應」***
+*建立：2026-12-22 ｜ 拆分基準：`Skill-creator-UE5` `main` @ `dcacff4` ｜ 狀態：**第一階段程式碼已改（S1/S2/S3/S4-MP/S5/S8），尚未編譯、尚未跑測試；圖騰／刻印內容、S6、S7 未做***
 
 ## 用途
 
@@ -31,32 +31,32 @@
 | 現在位置 | 內容 | 拆分時的改動 |
 |----------|------|--------------|
 | `AS/Public/FBlockNode.h` | 積木節點（編輯期） | 無 |
-| `AS/Public/BlockType.h` | `EBlockType`（積木種類） | 無（積木型別已叫 `ApplyStatus`，`BlockType.h:137`） |
-| `AS/Public/OpCode.h` | `EOpCode`（指令碼） | `ApplyGasEffect`（`:97`）改名 `ApplyStatus`（S3） |
-| `AS/Public/Instruction.h` | `FInstruction` 與各 Args | `FApplyGasEffectArgs`（`:407`）改名（S3）；`FRaycastArgs` 等若含座標型別需檢查（S1） |
-| `AS/Private/SpellCompiler.cpp`、`Public/SpellCompiler.h` | 積木 → 指令 | `SpellCompiler.cpp:281-286` 的 `ApplyStatus → ApplyGasEffect` 對應改為 `ApplyStatus → ApplyStatus`（S3） |
-| `AS/Private/ExecutionLoop.cpp`、`Public/ExecutionLoop.h` | 指令執行（1114 行） | S1 座標、S3 改名、S5 全域狀態 |
-| `AS/Private/ExecutionContext.cpp`、`Public/ExecutionContext.h` | 單次施放的執行狀態與注入點 | S1、S3、S5 |
-| `AS/Private/SpellRunner.cpp`、`Public/SpellRunner.h` | 跨幀執行容器 | S1（`OnEntityMove`） |
+| `AS/Public/BlockType.h` | `EBlockType`（積木種類） | 無改名（積木型別已叫 `ApplyStatus`）；加註「只能尾端追加」（S8） |
+| `AS/Public/OpCode.h` | `EOpCode`（指令碼） | ✅ 已拆：`ApplyGasEffect` → `ApplyStatus`（S3） |
+| `AS/Public/Instruction.h` | `FInstruction` 與各 Args | `FApplyGasEffectArgs` **暫不改名**（存檔相容，見 `docs/skill-save-format.md`）；其他 Args 檢查過，不含座標型別（S1 不需動） |
+| `AS/Private/SpellCompiler.cpp`、`Public/SpellCompiler.h` | 積木 → 指令 | ✅ 已拆：`ApplyStatus` 積木 → `EOpCode::ApplyStatus`（S3） |
+| `AS/Private/ExecutionLoop.cpp`、`Public/ExecutionLoop.h` | 指令執行（1114 行） | ✅ 已拆：S1 座標、S3 改名、S5 全域狀態 |
+| `AS/Private/ExecutionContext.cpp`、`Public/ExecutionContext.h` | 單次施放的執行狀態與注入點 | ✅ 已拆：S1、S3、S5（新增 `FSpellGlobalState`） |
+| `AS/Private/SpellRunner.cpp`、`Public/SpellRunner.h` | 跨幀執行容器 | ✅ 已拆：S1（`OnEntityMove` 改 `FVector`） |
 | `AS/Public/SafetyGuard.h` | 執行安全上限 | 無 |
-| `AS/Public/SpellArray.h` | 技能資料、刻印欄位 | S2：元素欄位改 `FName` |
+| `AS/Public/SpellArray.h` | 技能資料、刻印欄位 | ✅ 已拆：S2 元素欄位改 `FName`（欄位名仍為 `Element`） |
 | `AS/Public/SpellGroup.h`、`SpellLoadout.h` | 技能方案／整構 | 無 |
 | `AS/Public/SpellSlotSync.h` | 技能槽同步、能力點計算入口 | 無 |
 | `AS/Public/AbilityPointCalculator.h` | 能力點與縮放公式 | S4：發動類型係數改可覆寫 |
-| `AS/Private/FBlockNodeSaveData.cpp`、`Public/FBlockNodeSaveData.h` | 積木樹 JSON 存檔格式 | S8：加 `FormatVersion` |
+| `AS/Private/FBlockNodeSaveData.cpp`、`Public/FBlockNodeSaveData.h` | 積木樹 JSON 存檔格式 | ✅ 已拆：S8 加 `FormatVersion` |
 | `AS/Public/ManaType.h`、`ManaSlot.h` | MP 類型／槽位資料結構 | 無 |
-| `AS/Public/ManaTypeRegistry.h` + `Private/ManaTypeRegistry.cpp` | MP 類型登錄表**介面與機制** | S4：內容見 1-B |
-| `AS/Public/TotemLibrary.h` + `Private/TotemLibrary.cpp` | 圖騰／刻印資料表**介面與機制** | S4：內容見 1-B |
-| `AS/Private/AbilitySystemModule.cpp`、`AbilitySystem.Build.cs`、`AbilitySystem.uplugin` | 模組宣告 | 依賴縮減，見第四節 |
+| `AS/Public/ManaTypeRegistry.h` + `Private/ManaTypeRegistry.cpp` | MP 類型登錄表**介面與機制** | ✅ 已拆：建構子改為空表（S4） |
+| `AS/Public/TotemLibrary.h` + `Private/TotemLibrary.cpp` | 圖騰／刻印資料表 | ⏸ **內容歸屬待決定**（見第五節）；僅 S2 的元素欄位已改 `FName` |
+| `AS/Private/AbilitySystemModule.cpp`、`AbilitySystem.Build.cs`、`AbilitySystem.uplugin` | 模組宣告 | ✅ 已拆：依賴縮減，見第四節 |
 | `AS/Private/Tests/AbilitySystemTests.cpp` | 14 個自動化測試 | 隨核心帶走，拆分前後各跑一次 |
 
 ### 1-B　搬到遊戲本體（核心只留介面）
 
 | 現在位置 | 拆分後位置（預定） | 原因 |
 |----------|--------------------|------|
-| `AS/Public/UGasEffectRegistry.h`、`Private/UGasEffectRegistry.cpp` | `RT/` 下新檔（路徑待定） | GAS 狀態註冊表，含 24 個寫死狀態與 `/Game/Abilities/GE_*` 路徑（S3） |
-| `ManaTypeRegistry.cpp` 建構子內的 **18 種 MP 類型登錄** | 遊戲端啟動時呼叫 `Register()`（路徑待定） | 遊戲內容（S4）。**18 種為準** |
-| `TotemLibrary.cpp` 內的**圖騰與刻印資料** | 遊戲端啟動時註冊，或改為 DataTable／JSON（路徑待定） | 遊戲內容（S4） |
+| `AS/Public/UGasEffectRegistry.h`、`Private/UGasEffectRegistry.cpp` | ✅ 已拆：`Source/SkillCreatorRuntime/Public/UGasEffectRegistry.h`、`Private/UGasEffectRegistry.cpp` | GAS 狀態註冊表，含 24 個寫死狀態與 `/Game/Abilities/GE_*` 路徑（S3） |
+| `ManaTypeRegistry.cpp` 建構子內的 **18 種 MP 類型登錄** | ✅ 已拆：`SkillCreatorRuntime` 的 `SkillCreatorSkillContent.h/.cpp`（`SkillCreatorSkillContent::RegisterManaTypes()`），於 `FSkillCreatorRuntimeModule::StartupModule()` 呼叫 | 遊戲內容（S4）。**18 種為準** |
+| `TotemLibrary.cpp` 內的**圖騰與刻印資料**（29 圖騰、117 刻印） | ⏸ 未動 | 歸屬待決定：視為技能系統的內建詞彙，還是各遊戲自己的內容？牽涉 `AbilitySystemTests.cpp:480-498` 的內容測試 |
 
 ### 1-C　留在遊戲本體（技能核心不帶走）
 
@@ -86,23 +86,25 @@
 | S1 | `FGridPos`（實體位置） | `FVector` | `ExecutionContext.h:24`（`FEntityInfo.Position`） |
 | S1 | `FGridPos HitPos` | `FVector HitPos` | `ExecutionContext.h:39`（`FRaycastResult`） |
 | S1 | `int32 MatId` | `int32 HitKind` | `ExecutionContext.h:40`（`FRaycastResult`） |
-| S1 | 積木變數名 `<向量名>.mat` | `<向量名>.kind` | `ExecutionLoop.cpp:940`（Raycast）；**舊存檔需讀入時轉換** |
+| S1 | 積木變數名 `<向量名>.mat` | `<向量名>.kind`（**`.mat` 同值別名保留**，舊技能不受影響） | `ExecutionLoop.cpp:940`（Raycast） |
 | S1 | `RaycastQuery(FGridPos Start, FVector Dir, float Dist)` | `RaycastQuery(FVector Start, FVector Dir, float Dist)` | `ExecutionContext.h:69` |
 | S1 | `TFunction<FGridPos()> FocalPointQuery` | `TFunction<FVector()> FocalPointQuery` | `ExecutionContext.h:70` |
 | S1 | `FGridPos PendingEntityMovePos` | `FVector PendingEntityMovePos` | `ExecutionContext.h:94` |
 | S1 | `TOptional<FGridPos> FixedOrigin` | `TOptional<FVector> FixedOrigin` | `ExecutionContext.h:127` |
 | S1 | `OnEntityMove(int32, FGridPos)` | `OnEntityMove(int32, FVector)` | `SpellRunner.h:40` |
-| S1 | 向量 ↔ 格座標轉換 | 轉換移到適配層 | 新增於 `USpellCaster.cpp:83`、`:1035`、`:1047` 附近 |
-| S2 | `ESkillElementType Element` | `FName ElementId`（`None` = 空名） | `SpellArray.h:111` |
+| S1 | 向量 ↔ 格座標轉換 | ✅ 適配層 `USpellCaster.cpp` 的 `GridToVec` / `VecToGrid`（`(int32)` 截斷，行為與拆分前一致） | `USpellCaster.cpp` 檔案開頭 static 函式 |
+| S2 | `ESkillElementType Element` | `FName Element`（**欄位名不變**以保存檔 JSON 鍵相容；`NAME_None` = 無元素；值與舊列舉項目同名） | `SpellArray.h:111` |
 | S2 | `ESkillElementType PrimaryElement()` | `FName PrimaryElement()` | `SpellArray.h:233-240` |
-| S2 | `ESET` 列舉用法 | `FName` 常數（遊戲端定義名稱） | `TotemLibrary.cpp:3,71` |
+| S2 | `ESET` 列舉用法 | `FName(TEXT("Fire"))` 等 | `TotemLibrary.cpp` |
+| S2 | （新增）FName ↔ 列舉轉換 | `SkillElement::ToId` / `SkillElement::FromId`（`SkillCreatorCore/Public/ElementType.h`），遊戲端 `USpellCaster.cpp`、`SpellDescriptionGenerator.cpp` 使用 | — |
 | S3 | `EOpCode::ApplyGasEffect` | `EOpCode::ApplyStatus` | `OpCode.h:97`；處理於 `ExecutionLoop.cpp:1094` |
-| S3 | `FApplyGasEffectArgs`（含欄位 `StatusTagLeaf`） | `FApplyStatusArgs`（欄位 `StatusId`） | `Instruction.h:407` |
+| S3 | `FApplyGasEffectArgs`（含欄位 `StatusTagLeaf`） | ⏸ **暫不改名**：結構路徑與欄位名寫在技能存檔裡，改名會讓舊技能的狀態積木無聲消失；待存檔遷移（見 `docs/skill-save-format.md`）時一併處理 | `Instruction.h:407` |
 | S3 | `EBlockType::ApplyStatus` | **不變**（已是通用名稱） | `BlockType.h:137` |
 | S3 | `ApplyGasEffectFn(FName StatusTagLeaf, float Level, int32 EntityId)` | `ApplyStatusFn(FName StatusId, float Level, int32 EntityId)`，簽名同 | `ExecutionContext.h:84` |
 | S3 | `UGasEffectRegistry` | 遊戲端自有註冊表 | 見 1-B |
-| S5 | `FExecutionContext::GlobalVars` 等 5 個 `static` 成員 | `FSpellGlobalState`（由遊戲端持有並注入） | `ExecutionContext.h:110-114` |
-| S5 | `static TSet<FName> GEventBusSignals` | 收進適配層／全域狀態 | `USpellCaster.cpp:38` |
+| S5 | `FExecutionContext::GlobalVars` / `GlobalLists` / `TaskCounters` / `TaskCounterReached` / `bTraceMode`（5 個 `static`） | ✅ `FSpellGlobalState`：`Vars` / `Lists` / `TaskCounters` / `TaskCounterReached` / `bTraceMode`；Context 以 `Globals`（`TSharedRef`）持有 | `ExecutionContext.h` |
+| S5 | （新增）遊戲端共享實例 | `USpellCaster::GetSharedGlobalState()`（行程內共用一份，行為仍為全技能共享）；`ASkillCreatorCharacter` 重置與 F3 使用 | `USpellCaster.h/.cpp` |
+| S5 | `static TSet<FName> GEventBusSignals` | ⏸ 仍在 `USpellCaster.cpp`（本來就在遊戲端，未動） | `USpellCaster.cpp:38` |
 
 > 提醒：改 `.h` 內的 `UENUM／USTRUCT／UPROPERTY` 必須關 Editor 完整 Rebuild（見 `CLAUDE.md`）。
 
@@ -158,10 +160,10 @@
 |------|----------------------------------|----------------|
 | `Core`、`CoreUObject`、`Engine` | ✔ | ✔ |
 | `StructUtils` | ✔ | ✔ |
-| `GameplayAbilities` | ✔ | ✘（S3 後移除） |
-| `GameplayTasks` | ✔ | ✘（S3 後移除） |
-| `GameplayTags` | ✔ | ✘（S2 用 `FName`，S3 後不再使用；確認無其他引用才移除） |
-| `SkillCreatorCore` | ✔（實際只引用 `GridPos.h`、`ElementType.h`） | ✘（S1、S2 後移除） |
+| `GameplayAbilities` | ✔ | ✘ ✅ 已移除（S3） |
+| `GameplayTasks` | ✔ | ✘ ✅ 已移除（S3） |
+| `GameplayTags` | ✔ | ✘ ✅ 已移除（S2/S3 後無引用） |
+| `SkillCreatorCore` | ✔（實際只引用 `GridPos.h`、`ElementType.h`） | ✘ ✅ 已移除（S1、S2 後無任何 `#include`；Runtime 與 UI 模組各自仍依賴 Core） |
 
 `SkillCreatorUI` 依賴 `GraphEditor`、`UnrealEd`、`EditorStyle`、`ToolMenus`、`Slate`、`SlateCore`，拆分後仍依賴技能核心與這些 Editor 模組，不併入核心。
 
@@ -171,14 +173,15 @@
 
 | 編號 | 項目 | 狀態 |
 |------|------|------|
-| S9 | 基準：現有 14 個測試通過 | 未執行（使用者決定先不從 UE5 專案測試，拆分完成前再跑） |
-| S3 | GAS 移到遊戲端 | 未開始 |
-| S2 | 元素改 `FName` | 未開始 |
-| S1 | 座標改 `FVector` | 未開始 |
-| S4 | MP／圖騰內容資料移出 | 未開始 |
-| S6 | 適配層整理 | 未開始 |
-| S5 | 全域狀態 | 未開始 |
-| S7、S8 | 編輯器套件、存檔版本 | 未開始 |
+| S9 | 基準：現有 14 個測試通過 | **未執行**（使用者決定先不從 UE5 專案測試，拆分完成前再跑；所有改動目前都**未編譯**） |
+| S3 | GAS 移到遊戲端 | ✅ 程式碼已改（`FApplyGasEffectArgs` 改名延後） |
+| S2 | 元素改 `FName` | ✅ 程式碼已改 |
+| S1 | 座標改 `FVector` | ✅ 程式碼已改 |
+| S4 | MP／圖騰內容資料移出 | MP 類型 ✅；圖騰／刻印 ⏸ 待決定；能力點係數可覆寫 未做 |
+| S6 | 適配層整理 | 未做 |
+| S5 | 全域狀態 | ✅ 程式碼已改 |
+| S7 | 編輯器套件版本管理 | 未做（`SkillCreatorUI` 已是獨立 plugin） |
+| S8 | 存檔版本 | ✅ `FormatVersion` 與 `docs/skill-save-format.md` 已加；結構改名遷移 未做 |
 
 ---
 

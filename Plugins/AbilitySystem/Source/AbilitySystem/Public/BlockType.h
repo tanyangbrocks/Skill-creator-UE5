@@ -4,6 +4,10 @@
 
 // 積木型別（對應 Godot BlockType.cs）
 // 設計時積木 AST 節點的型別識別；執行時由 SpellCompiler 轉為 EOpCode 指令序列
+//
+// ⚠️ 技能存檔（FBlockNodeSaveData.TypeOrdinal）以「序號」記錄積木型別。
+//    這個列舉只能在尾端追加新值；插入、刪除或調整順序都會讓既有存檔的積木變成別的積木。
+//    改名不影響存檔。詳見 docs/skill-save-format.md。
 UENUM(BlueprintType)
 enum class EBlockType : uint8
 {
