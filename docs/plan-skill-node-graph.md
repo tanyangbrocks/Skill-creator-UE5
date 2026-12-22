@@ -285,6 +285,8 @@
 
 ## 十、階段
 
+> **進度（2026-12-22）**：P1a 第一批已寫——`Plugins/AbilitySystem/Source/AbilitySystem/Public/SpellGraph.h`、`Private/SpellGraph.cpp`、`Private/Tests/SpellGraphTests.cpp`（7 個測試：`AbilitySystem.Graph.*`）。內容：三種圖騰節點、輸出埠、連線規則（一埠一線、單一上游、根不可被連入、禁環、定義圖騰同名檢查）、刪除整串與拆分、能量圖騰上限與入口、MP 類型上限、三種形態對應、以值複製作快照。**驗證狀態**：純邏輯已用 UE 型別替身在 Linux 原生編譯並跑過（7 個測試、76 項檢查全過），但**尚未在 UE 5.7 編譯**，需電腦端 Build。尚未做：刻印、被動專屬結構的判斷（隨刻印）、降階轉換器（第二批）、序列化與 JSON 匯出入（第三批）。
+
 | 階段 | 內容 | 驗證 |
 |---|---|---|
 | P0 | 定案第九節；S9 與前面拆分在電腦驗證通過 | 使用者確認 |
