@@ -113,6 +113,7 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 | CA 模擬 | CPU（M-3），GPU Compute Shader（M-10） |
 | SpellRunner 跨幀 | 手動 Tick 累加器（不用 FLatentActionManager） |
 | 積木編輯器 UI | Slate SGraphEditor（runtime FBlockNode ↔ editor UEdGraphNode 分離） |
+| 「積木樹」(FBlockNode) 的定位 | 編譯器輸入的中間表示（AST）。節點圖化完成後玩家編輯節點圖（`FSpellGraph`），發動／載入時暫時轉換成積木樹再編譯，轉換結果不存檔；改名留到 P6 之後（見 `docs/plan-skill-node-graph.md` 第十二節） |
 | FBlockNode 子分支 | TArray\<TUniquePtr\<FBlockNode\>\>（不是值型別陣列） |
 | FInstruction Params | 單一 FInstancedStruct Payload（不用 TMap，opcode 告知型別） |
 | TileCell | 純 POD（uint8 only），背景 thread FArchive 序列化安全 |

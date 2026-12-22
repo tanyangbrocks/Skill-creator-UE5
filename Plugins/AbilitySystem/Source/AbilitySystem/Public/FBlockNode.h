@@ -6,7 +6,13 @@
 
 // 積木 AST 節點：執行期型別（對應 Godot BlockNode.cs）
 //
-// ⚠️ 這是 runtime 執行用的型別，不是 M-9 Slate 編輯器用的節點型別。
+// 【定位】這棵「積木樹」是編譯器（FSpellCompiler）的輸入，也就是技能的中間表示（AST）。
+//   節點圖編輯器（docs/plan-skill-node-graph.md）完成後，玩家編輯的是「節點圖」（FSpellGraph），
+//   不再直接編輯積木；節點圖在發動或載入時轉換成這棵積木樹（FSpellGraphLowering），再編譯執行。
+//   轉換結果是暫時的，不存檔；存檔存的是節點圖。
+//   名稱仍叫「積木」是因為存檔格式、85 個參數結構與測試都在用，且舊積木編輯器淘汰（P6）前仍會產生它；
+//   改名（例如 SpellAst）留到 P6 之後再評估。
+//// ⚠️ 這是 runtime 執行用的型別，不是 M-9 Slate 編輯器用的節點型別。
 //    編輯器型別是 UMyEdGraphNode : UEdGraphNode，載入/儲存時轉換。
 //
 // ⚠️ TArray<TUniquePtr<FBlockNode>> 分支欄位禁止加 UPROPERTY，
