@@ -30,12 +30,12 @@
 | `orange_levitate` | 浮力 | Orange | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `orange_pos_swap` | 位置交換 | Orange | Linear | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `orange_rand_tp` | 隨機傳送 | Orange | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `orange_prop_change` | 性質改造 | Orange | Linear | 7 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | 性質〔選單〕（語意待確認） |
+| `orange_prop_change` | 性質改造 | Orange | Linear | 7 | — | **無**（只在資料庫，執行端未引用） | **不做**（先不納入新模型） | — |
 | `orange_reflect_atk` | 反射攻擊 | Orange | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `orange_charm` | 操控 | Orange | Hyperbolic | 8 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `blue_multi` | 多段發動 | Blue | Linear | 5 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |
 | `blue_chargeable` | 可儲存式 | Blue | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `blue_condition_trigger` | 條件觸發 | Blue | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | 條件〔條件型〕（語意待讀程式確認） |
+| `blue_condition_trigger` | 條件觸發 | Blue | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | **移除**（改用「如果」結構圖騰） | — |
 | `blue_no_interrupt` | 不可打斷 | Blue | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `blue_quick_cancel` | 快速取消 | Blue | Linear | 2 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `blue_track_trail` | 軌跡記錄 | Blue | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
@@ -67,8 +67,8 @@
 | `green_invincible` | 無敵 | Green | Linear | 10 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |
 | `green_super_armor` | 霸體 | Green | Linear | 7 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `green_tracking` | 追蹤 | Green | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `green_mark` | 附加標記 | Green | Linear | 3 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | 標記名稱〔文字〕（語意待確認） |
-| `purple_discover` | 選擇型效果 | Purple | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | 選項清單（語意待確認） |
+| `green_mark` | 附加標記 | Green | Linear | 3 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（標記另外定義） | 標記〔選單，選項為已定義的標記〕 |
+| `purple_discover` | 選擇型效果 | Purple | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | **改為結構圖騰〔選擇〕**（不再是刻印） | —（結構圖騰有 N 個輸出支） |
 | `purple_rhythm` | 節奏輸入加強 | Purple | Linear | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `purple_puzzle` | 謎題挑戰 | Purple | Linear | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `purple_bullet_ctrl` | 子彈操控 | Purple | Linear | 7 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
@@ -77,19 +77,19 @@
 | `yellow_mp` | MP消耗限制 | Yellow | Linear | 5 |  限制型 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `yellow_range` | 射程限制 | Yellow | Linear | 4 |  限制型 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `yellow_hp_cost` | HP代價 | Yellow | Linear | 8 |  限制型 | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |
-| `yellow_use_condition` | 使用條件 | Yellow | Linear | 6 |  限制型 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | 條件〔條件型〕（語意待讀程式確認） |
+| `yellow_use_condition` | 使用條件 | Yellow | Linear | 6 |  限制型 | **無**（只在資料庫，執行端未引用） | 修飾刻印（限制型），**只能安裝在〔能量圖騰〕或〔定義圖騰〕** | 條件〔條件型〕（多個條件以且／或刻印組合） |
 | `yellow_negative_cost` | 負面代價 | Yellow | Linear | 7 |  限制型 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `elem_metal` | 金屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_wood` | 木屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_water` | 水屬性 | Elemental | Hyperbolic | 4 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_fire` | 火屬性 | Elemental | Hyperbolic | 4 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_earth` | 土屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_ice` | 冰屬性 | Elemental | Hyperbolic | 5 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_wind` | 風屬性 | Elemental | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_light` | 光屬性 | Elemental | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_dark` | 暗屬性 | Elemental | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_thunder` | 雷屬性 | Elemental | Hyperbolic | 6 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
-| `elem_poison` | 毒屬性 | Elemental | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印（可選：併入〔附加元素〕選單，見第四節） | （若併入：元素〔選單〕） |
+| `elem_metal` | 金屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_wood` | 木屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_water` | 水屬性 | Elemental | Hyperbolic | 4 | — | 有（`USpellCaster.cpp` 以編號處理） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_fire` | 火屬性 | Elemental | Hyperbolic | 4 | — | 有（`USpellCaster.cpp` 以編號處理） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_earth` | 土屬性 | Elemental | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_ice` | 冰屬性 | Elemental | Hyperbolic | 5 | — | 有（`USpellCaster.cpp` 以編號處理） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_wind` | 風屬性 | Elemental | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_light` | 光屬性 | Elemental | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_dark` | 暗屬性 | Elemental | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_thunder` | 雷屬性 | Elemental | Hyperbolic | 6 | — | 有（`USpellCaster.cpp` 以編號處理） | 併入〔附加元素〕 | 元素〔選單〕 |
+| `elem_poison` | 毒屬性 | Elemental | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 併入〔附加元素〕 | 元素〔選單〕 |
 | `act_area_fan` | 扇形衝擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_area_around` | 周身衝擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_area_distant` | 遠距圓形衝擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
@@ -119,20 +119,20 @@
 | `act_domain_barrier` | 結界領域發動 | Action | Linear | 0 | — | **疑似未執行**：`DispatchAction` 比對的是 `act_morph_apply`／`act_domain_activate`，資料庫沒有這些編號（待驗證） | 動作刻印 | — |
 | `act_domain_terrain` | 地形改造發動 | Action | Linear | 0 | — | **疑似未執行**：`DispatchAction` 比對的是 `act_morph_apply`／`act_domain_activate`，資料庫沒有這些編號（待驗證） | 動作刻印 | — |
 | `act_domain_weather` | 天候操控發動 | Action | Linear | 0 | — | **疑似未執行**：`DispatchAction` 比對的是 `act_morph_apply`／`act_domain_activate`，資料庫沒有這些編號（待驗證） | 動作刻印 | — |
-| `law_time` | 時間 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_space` | 空間 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_genesis` | 造化 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_causality` | 因果 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_cycle` | 輪迴 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_life_death` | 生死 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_soul` | 靈魂 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_yin_yang` | 陰陽 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_extreme` | 極點 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_infinite` | 無量 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_create` | 創造 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_dimension` | 次元 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_world` | 世界 | Law | Hyperbolic | 30 | LV100 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `law_chaos` | 混沌 | Law | Hyperbolic | 30 | LV100 | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
+| `law_time` | 時間 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_space` | 空間 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_genesis` | 造化 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_causality` | 因果 | Law | Hyperbolic | 15 | LV50 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_cycle` | 輪迴 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_life_death` | 生死 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_soul` | 靈魂 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_yin_yang` | 陰陽 | Law | Hyperbolic | 20 | LV65 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_extreme` | 極點 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_infinite` | 無量 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_create` | 創造 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_dimension` | 次元 | Law | Hyperbolic | 25 | LV80 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_world` | 世界 | Law | Hyperbolic | 30 | LV100 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
+| `law_chaos` | 混沌 | Law | Hyperbolic | 30 | LV100 | **無**（只在資料庫，執行端未引用） | 併入〔附加法則〕 | 法則〔選單〕 |
 
 ## 三、被動偵測與「比較刻印」（你的提案）
 
@@ -179,10 +179,15 @@
 | 修飾 | 延遲（秒／幀）、效果標示（開始／結束時）、發動模式 | 數值 |
 | 動作 | 設變數、設實體屬性、移動到座標、施加狀態、廣播、攔截、錨點／回溯、終止技能整構、跳出／繼續 | 依型別 |
 
-## 六、待你確認
+## 六、使用者決定（2026-12-22，已定案）
 
-1. 〔附加異常狀態〕要不要做（建議做）？成本依狀態查表的做法可以嗎？
-2. 元素與法則先不併，等元素／狀態計畫決定後再處理，可以嗎？
-3. 第二節標「語意待確認」的幾個刻印（條件觸發、使用條件、選擇型效果、性質改造、附加標記），要不要我讀程式與設定集確認它們的語意後再定插槽？
-4. 「**無效果的 {len(mod)-mod_rt} 個刻印**」要保留、標示為「尚未實作」，還是從選單隱藏？建議保留但在畫面上灰顯並註明。
-5. 「疑似未執行的 10 個行動刻印」要不要先在遊戲內確認？
+1. **〔附加異常狀態〕要做**，成本依狀態查表（每個狀態一筆：基礎成本、等級、縮放曲線、「數值代表機率或強度」）。
+2. **元素與法則也合併**：〔附加元素〕＋元素選單、〔附加法則〕＋法則選單。成本與等級同樣依選項查表（元素 4–6 點；法則 15–30 點、LV50–100）。舊編號（`elem_*`、`law_*`）保留為別名供遷移使用。
+3. 幾個特殊刻印：
+   - **附加標記**：「標記」另外定義，刻印用選單選取。（標記定義放在技能整構內，還是遊戲全域？**待確認**）
+   - **條件觸發（`blue_condition_trigger`）**：移除，改用「如果」。舊存檔含此刻印者，遷移時丟棄並列入報告。
+   - **使用條件（`yellow_use_condition`）**：**只能安裝在〔能量圖騰〕或〔定義圖騰〕**；條件符合，該圖騰才有生效的可能。可使用的條件是一整串，以且／或刻印組合。這是「刻印有安裝位置限制」的新概念（刻印定義需有「可安裝於」清單）。條件不符時的行為（不扣 MP 不施放，或是施放失敗）**待確認**。
+   - **選擇型效果（`purple_discover`）**：改為**結構圖騰〔選擇〕**：玩家從多個效果中選一個，可發生在技能發動途中（不一定在開始施放時）。結構圖騰從 4 種變 5 種（如果、重複、分流、執行、選擇）。需新增引擎能力：執行暫停等待玩家選擇（類似 `WaitCondition` 的暫停狀態）與一個選擇介面的注入點。原本的能力點（5 點）如何處理**待確認**。
+   - **性質改造（`orange_prop_change`）**：先不做，不納入新模型；舊存檔含此刻印者，遷移時丟棄並列入報告。
+4. 沒有執行端處理的 74 個刻印：**保留，在畫面上灰顯並註明「尚未實作」**（原因：世界系統尚未完成，許多效果依賴它）。
+5. 疑似未執行的 10 個行動刻印：**不另外確認**（遊戲目前打不開）。仍記為風險，待遊戲可執行後再查。
