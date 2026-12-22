@@ -1,0 +1,72 @@
+#include "SpellHost.h"
+#include "ICombatant.h"
+#include "ASkillCreatorCharacter.h"
+#include "AEnemy.h"
+#include "AEnemyManager.h"
+#include "UCombatStateSubsystem.h"
+#include "Engine/World.h"
+#include "Engine/GameInstance.h"
+
+void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& Env)
+{
+    Ctx.EntityQuery = [Env](float Radius) -> TArray<FEntityInfo>
+    {
+        TArray<FEntityInfo> Out;
+        ASkillCreatorCharacter* Char = Env.Char.Get();
+        AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
+        if (!Char || !Mgr) return Out;
+        FGridPos CP = Char->GetPosition();
+        for (AEnemy* E : Mgr->GetEnemies())
+        {
+            if (!E || !E->IsAlive()) continue;
+            FGridPos EP = E->GetPosition();
+            float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
+            if (Dist <= Radius)
+                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp() });
+        }
+        // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
+        Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
+        {
+            float dax = (float)(A.Position.X-CP.X), daz = (float)(A.Position.Z-CP.Z);
+            float dbx = (float)(B.Position.X-CP.X), dbz = (float)(B.Position.Z-CP.Z);
+            return (dax*dax + daz*daz) < (dbx*dbx + dbz*dbz);
+        });
+        return Out;
+    };
+}
+
+void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage)
+{
+    AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
+    if (!Mgr) return;
+    for (AEnemy* E : Mgr->GetEnemies())
+    {
+        if (!E || E->GetEntityId() != EntityId) continue;
+        float HpBefore = E->GetHp();
+        E->TakeDamageAmount(Damage);
+        UWorld* W = Env.World.Get();
+        if (auto* GI = W ? W->GetGameInstance() : nullptr)
+        if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
+        {
+            Sub->OnPlayerDealtDamage(Damage);
+            if (HpBefore > 0.f && E->GetHp() <= 0.f)
+                Sub->OnEnemyKilled();
+            Sub->OnHit.Broadcast(E->GridPosition, Damage, false);
+        }
+        return;
+    }
+}
+
+void SpellHost::MoveEntity(const FSpellHostEnv& Env, int32 EntityId, const FVector& NewPosVec)
+{
+    AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
+    if (!Mgr) return;
+    const FGridPos NewPos = VecToGrid(NewPosVec);
+    for (AEnemy* E : Mgr->GetEnemies())
+    {
+        if (!E || E->GetEntityId() != EntityId) continue;
+        E->GridPosition = NewPos;
+        E->SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
+        return;
+    }
+}

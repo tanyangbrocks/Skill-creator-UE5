@@ -1,0 +1,46 @@
+# 技能核心的注入介面（SpellHost）
+
+*建立：2026-12-22 ｜ 狀態：S6 程式碼已改，**尚未編譯、尚未跑測試** ｜ 上層：`docs/plan-skill-module-split.md` S6、S7*
+
+其他遊戲複製 `Plugins/AbilitySystem` 後，技能核心本身不知道世界、角色、戰鬥。
+它只透過 **19 個注入函式**（`TFunction`）和外界溝通；這些函式不設，核心就沒有對應能力。
+本遊戲把它們集中在 `Source/SkillCreatorRuntime/Private/SpellHost/`；換遊戲時**逐組重寫**即可。
+
+## 一、19 個注入函式與本遊戲的實作
+
+| 分組 | 注入函式（所在） | 作用 | 本遊戲實作位置 |
+|---|---|---|---|
+| 實體 | `EntityQuery(Radius)`（Context） | 回傳半徑內實體（Id、位置、HP），須依距離由近到遠排序 | `SpellHostEntity.cpp` |
+| | `OnEntityDamage(Id, Damage)`（Runner） | 對實體造成傷害 | 同上 `DamageEntity` |
+| | `OnEntityMove(Id, FVector)`（Runner） | 移動實體 | 同上 `MoveEntity` |
+| 空間 | `RaycastQuery(Start, Dir, Dist)` | 射線；回傳是否命中、命中位置、命中種類 | `SpellHostSpatial.cpp` |
+| | `FocalPointQuery()` | 施法者前方焦點位置 | 同上 |
+| | `AnchorAction(Radius)` / `RollbackAction()` | 記錄世界快照／還原（錨點回溯） | 同上 |
+| 數值 | `PlayerStatsQuery(Key)` | 施法者數值：`hp`、`mp`、`hpPct`、`mpPct` | `SpellHostStats.cpp` |
+| | `BattleStatFn(Key)` | 戰鬥統計：`castCount`、`damageDealt`、`killCount`、`battleId` | 同上 |
+| | `TookDamageThisTickFn()` | 本幀是否受傷 | 同上 |
+| | `OnMpRefund(Amount)`（Runner） | 技能被中斷時退還 MP | 同上 `RefundMp` |
+| 訊號 | `HasSignalFn(Name)` / `BroadcastFn(Name)` | 訊號集合；每幀開頭須清空一次 | `SpellHostSignals.cpp` |
+| 狀態 | `ApplyStatusFn(StatusId, Level, EntityId)` | 施加狀態（本遊戲以 GAS 實作；目前只支援對自己，`EntityId < 0`） | `SpellHostStatus.cpp` |
+| | `RegisterFilterFn(...)` | 登錄傷害篩選器 | 同上 |
+| | `SetActivationModeFn(Mode)` | 本遊戲未使用（空實作） | 同上 |
+| 技能呼叫 | `InvokeTotemFn(Ctx, Name)` | 執行圖騰；**依賴本遊戲的圖騰執行器**，不放通用分組 | `USpellCaster.cpp` `BuildContext` |
+| | `OnBuildComboContext(SpellName)`（Runner） | 連段：依名稱找技能並編譯成新的執行環境 | `USpellCaster.cpp` `BeginPlay` |
+| | `OnInvokeTotem(Ctx, Name)`（Runner） | 後備（空實作；`InvokeTotemFn` 優先） | 同上 |
+
+> 核心對各函式多半「未設定就略過」，但每個函式的缺省行為**尚未逐一驗證**；移植時請先把全部分組都綁上，再逐步精簡。
+
+## 二、換遊戲時要做的事
+
+1. 複製 `Plugins/AbilitySystem`（只依賴 `Core, CoreUObject, Engine, StructUtils`）。
+2. 在遊戲端寫一個類似 `USpellCaster` 的元件：持有 `FSpellRunner`，施放時建立 `FExecutionContext`，把上表的函式逐組綁上。
+3. 啟動時登錄遊戲內容：MP 類型（`FManaTypeRegistry`，本遊戲的 18 種在 `SkillCreatorSkillContent.cpp`）、需要時追加圖騰／刻印（`FTotemLibrary::Register…`）。
+4. 位置單位由遊戲決定：核心用 `FVector`；本遊戲的格座標轉換在 `SpellHost.h` 的 `GridToVec/VecToGrid`（轉回格座標以 `(int32)` 截斷，與拆分前行為一致）。
+5. 全域狀態（變數、列表、計數器）由遊戲持有並注入 `Ctx.Globals`（`FSpellGlobalState`）。
+
+## 三、這次整理的內容與已知限制
+
+- 原本全部在 `USpellCaster::BuildContext`（約 170 行）與 `BeginPlay` 的注入函式，搬到上述 5 個檔案；`USpellCaster.cpp` 由 1184 行降為約 1010 行，`BuildContext` 只剩呼叫五個 `Bind…` 與圖騰呼叫。
+- 行為刻意維持不變，差異只有一點：轉接層改以 `TWeakObjectPtr` 持有角色與世界，物件已銷毀時改為安全略過（原本是直接使用原始指標）。
+- `USpellCaster.cpp` 剩下的主要是本遊戲專用的圖騰執行（`ExecuteArea`、`ExecuteProjectileTotem`…），屬於「遊戲內容」而非通用轉接層，不在 S6 範圍；節點化計畫（`plan-skill-node-graph.md`）會再改動它。
+- 新增 `.cpp`／`.h` 檔案；`SpellHost.h` 的位置在 `Private/`，不對外公開。

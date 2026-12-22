@@ -10,6 +10,7 @@
 class ASkillCreatorCharacter;
 class AEnemyManager;
 class AVoxelWorldActor;
+struct FSpellHostEnv;
 
 // UActorComponent 擁有 FSpellRunner，注入所有世界層 delegate，處理施法輸入。
 // 掛載於 ASkillCreatorCharacter。
@@ -104,6 +105,9 @@ private:
                               AVoxelWorldActor* VW);
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
+
+    // 轉接層（Private/SpellHost/）需要的世界物件
+    FSpellHostEnv MakeHostEnv() const;
 
     // 從 Spell + 已編譯 Code 建立完整 FExecutionContext（注入所有世界層 delegate）
     // TryCast 和 OnBuildComboContext 共用

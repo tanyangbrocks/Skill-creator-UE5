@@ -20,38 +20,10 @@
 #include "SpellCompiler.h"
 #include "GameFramework/PlayerController.h"
 
-// Anchor 快照狀態（TryCast + BuildContext 共用）
-struct FAnchorState
-{
-    FIntVector        Min, Max;
-    TArray<FTileCell> Cells;
-    bool              bValid = false;
-};
-
-// ── EventBus 全域訊號集合（對應 Godot EventBus.cs:6-24 的 static HashSet）────────
-// 2026-06-20 Round3 C-7 修正：原本每次 BuildContext 都建立全新 per-cast 局部 TSet，
-// 導致同一玩家的技能A Broadcast 訊號物理上無法被技能B 的 OnReceive 收到。改為檔案級
-// static 集合，所有 USpellCaster 實例共享，並在每個新的引擎 Tick 開頭清空一次
-// （對應 Godot Main._Process 開頭呼叫 EventBus.ClearFrame()）。用 GFrameCounter 而非
-// 「每次 TickComponent 呼叫就清空」，避免同一幀內多個 SpellCaster 實例互相清掉彼此剛
-// Broadcast 的訊號。
-static TSet<FName> GEventBusSignals;
-
-// ── 技能核心位置 ↔ 格座標轉換 ─────────────────────────────────────
-// 技能核心（AbilitySystem）以 FVector 傳遞位置，不知道世界是格子；
-// 數值單位為 tile 格數，轉回格座標時以 (int32) 截斷（與拆分前 ExecutionLoop 的行為一致）。
-static FORCEINLINE FVector  GridToVec(const FGridPos& G) { return FVector((double)G.X, (double)G.Y, (double)G.Z); }
-static FORCEINLINE FGridPos VecToGrid(const FVector& V)  { return FGridPos((int32)V.X, (int32)V.Y, (int32)V.Z); }
-static uint64      GEventBusLastClearedFrame = (uint64)-1;
-
-static void EventBus_ClearFrameIfNeeded()
-{
-    if (GFrameCounter != GEventBusLastClearedFrame)
-    {
-        GEventBusSignals.Reset();
-        GEventBusLastClearedFrame = GFrameCounter;
-    }
-}
+// 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
+#include "SpellHost/SpellHost.h"
+using SpellHost::GridToVec;
+using SpellHost::VecToGrid;
 
 USpellCaster::USpellCaster()
 {
@@ -68,50 +40,18 @@ void USpellCaster::BeginPlay()
     // ── SpellRunner 回報回調（設定一次，所有施放共用）────────────────
     Runner.OnEntityDamage = [this](int32 EntityId, float Damage)
     {
-        if (!CachedEnemyMgr) return;
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || E->GetEntityId() != EntityId) continue;
-            float HpBefore = E->GetHp();
-            E->TakeDamageAmount(Damage);
-            if (auto* GI = GetWorld()->GetGameInstance())
-            if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-            {
-                Sub->OnPlayerDealtDamage(Damage);
-                if (HpBefore > 0.f && E->GetHp() <= 0.f)
-                    Sub->OnEnemyKilled();
-                Sub->OnHit.Broadcast(E->GridPosition, Damage, false);
-            }
-            return;
-        }
+        SpellHost::DamageEntity(MakeHostEnv(), EntityId, Damage);
     };
 
     Runner.OnEntityMove = [this](int32 EntityId, FVector NewPosVec)
     {
-        if (!CachedEnemyMgr) return;
-        const FGridPos NewPos = VecToGrid(NewPosVec);
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || E->GetEntityId() != EntityId) continue;
-            E->GridPosition = NewPos;
-            E->SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
-            return;
-        }
+        SpellHost::MoveEntity(MakeHostEnv(), EntityId, NewPosVec);
     };
 
-    // C-5 修正：PruneAfter 清除時退還已扣除 MP（對應 Godot SpellRunner.cs:118）
+    // C-5 修正：PruneAfter 清除時退還已扣除 MP（實作在 SpellHostStats.cpp）
     Runner.OnMpRefund = [this](float MpAmount)
     {
-        ASkillCreatorCharacter* RefChar = GetOwnerCharacter();
-        if (!RefChar) return;
-        if (RefChar->ActiveManaSlots.Num() > 0)
-        {
-            FManaSlot& Slot = RefChar->ActiveManaSlots[0];
-            Slot.Current = FMath::Min(Slot.Max, Slot.Current + MpAmount);
-            RefChar->CurrentMp = Slot.Current;
-        }
-        else
-            RefChar->CurrentMp = FMath::Min(100.f, RefChar->CurrentMp + MpAmount);
+        SpellHost::RefundMp(MakeHostEnv(), MpAmount);
     };
 
     Runner.OnInvokeTotem = [](FExecutionContext&, FName) {};  // fallback; InvokeTotemFn on Ctx takes priority
@@ -997,7 +937,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
     if (CooldownRemaining > 0.f)
         CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
 
-    EventBus_ClearFrameIfNeeded();
+    SpellHost::ClearSignalsForNewFrame();
     Runner.Tick(DeltaTime);
 }
 
@@ -1011,151 +951,39 @@ TSharedRef<FSpellGlobalState> USpellCaster::GetSharedGlobalState()
     return Shared;
 }
 
+FSpellHostEnv USpellCaster::MakeHostEnv() const
+{
+    FSpellHostEnv Env;
+    Env.Char        = GetOwnerCharacter();
+    Env.World       = GetWorld();
+    Env.TileWorld   = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    TWeakObjectPtr<const USpellCaster> WeakThis(this);
+    Env.GetEnemyMgr = [WeakThis]() -> AEnemyManager*
+    {
+        const USpellCaster* C = WeakThis.Get();
+        return C ? C->CachedEnemyMgr.Get() : nullptr;
+    };
+    return Env;
+}
+
 TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spell,
                                                          const TArray<FInstruction>& Code)
 {
     ASkillCreatorCharacter* Char = GetOwnerCharacter();
     if (!Char) return nullptr;
 
-    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
-
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
     Ctx->Globals = GetSharedGlobalState();
-    auto Anchor  = MakeShared<FAnchorState>();
 
-    Ctx->EntityQuery = [this, Char](float Radius) -> TArray<FEntityInfo>
-    {
-        TArray<FEntityInfo> Out;
-        if (!CachedEnemyMgr) return Out;
-        FGridPos CP = Char->GetPosition();
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || !E->IsAlive()) continue;
-            FGridPos EP = E->GetPosition();
-            float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
-            if (Dist <= Radius)
-                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp() });
-        }
-        // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
-        Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
-        {
-            float dax = (float)(A.Position.X-CP.X), daz = (float)(A.Position.Z-CP.Z);
-            float dbx = (float)(B.Position.X-CP.X), dbz = (float)(B.Position.Z-CP.Z);
-            return (dax*dax + daz*daz) < (dbx*dbx + dbz*dbz);
-        });
-        return Out;
-    };
+    // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
+    const FSpellHostEnv Env = MakeHostEnv();
+    SpellHost::BindEntityQueries(*Ctx, Env);
+    SpellHost::BindSpatial(*Ctx, Env);
+    SpellHost::BindStats(*Ctx, Env);
+    SpellHost::BindSignals(*Ctx);
+    SpellHost::BindStatus(*Ctx, Env, this);
 
-    Ctx->RaycastQuery = [TW](FVector Start, FVector Dir, float Dist) -> FRaycastResult
-    {
-        FRaycastResult Out;
-        if (!TW) return Out;
-        const FVector StartF = GridToVec(VecToGrid(Start));   // 與拆分前一致：起點先截斷成整數格
-        FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist);
-        Out.bHit   = R.bHit;
-        Out.HitPos = GridToVec(FGridPos(R.HitCell.X, R.HitCell.Y, R.HitCell.Z));
-        Out.HitKind = R.bHit ? (int32)TW->GetTile(R.HitCell.X, R.HitCell.Y, R.HitCell.Z) : 0;
-        return Out;
-    };
-
-    Ctx->FocalPointQuery = [Char]() -> FVector
-    {
-        FVector Fwd = Char->GetActorForwardVector();
-        FGridPos CP = Char->GetPosition();
-        return GridToVec(FGridPos(
-            CP.X + FMath::RoundToInt(Fwd.X * 5.f),
-            CP.Y + FMath::RoundToInt(Fwd.Y * 5.f),
-            CP.Z + FMath::RoundToInt(Fwd.Z * 5.f)
-        ));
-    };
-
-    Ctx->PlayerStatsQuery = [Char](FName Key) -> float
-    {
-        if (Key == "hp")    return Char->CurrentHp;
-        if (Key == "mp")    return Char->CurrentMp;
-        if (Key == "hpPct") return Char->Stats.MaxHpBase > 0.f ? Char->CurrentHp / Char->Stats.MaxHpBase : 0.f;
-        if (Key == "mpPct") return Char->Stats.MaxMpBase > 0.f ? Char->CurrentMp / Char->Stats.MaxMpBase : 0.f;
-        return 0.f;
-    };
-
-    Ctx->HasSignalFn = [](FName S) { return GEventBusSignals.Contains(S); };
-    Ctx->BroadcastFn = [](FName S) { GEventBusSignals.Add(S); };
-
-    Ctx->BattleStatFn = [this](FName Key) -> float
-    {
-        if (auto* GI = GetWorld()->GetGameInstance())
-        if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-        {
-            if (Key == "castCount")   return (float)Sub->CastCount;
-            if (Key == "damageDealt") return Sub->DamageDealt;
-            if (Key == "killCount")   return (float)Sub->KillCount;
-            if (Key == "battleId")    return (float)Sub->BattleId;
-        }
-        return 0.f;
-    };
-
-    Ctx->TookDamageThisTickFn = [this]() -> bool
-    {
-        if (auto* GI = GetWorld()->GetGameInstance())
-        if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-            return Sub->bTookDamageThisFrame;
-        return false;
-    };
-
-    Ctx->AnchorAction = [TW, Char, Anchor](int32 Radius)
-    {
-        if (!TW) return;
-        FGridPos CP = Char->GetPosition();
-        Anchor->Min   = FIntVector(CP.X - Radius, CP.Y - Radius, CP.Z - Radius);
-        Anchor->Max   = FIntVector(CP.X + Radius, CP.Y + Radius, CP.Z + Radius);
-        Anchor->Cells = TW->SnapshotRegion(Anchor->Min, Anchor->Max);
-        Anchor->bValid = true;
-    };
-
-    Ctx->RollbackAction = [TW, Anchor]()
-    {
-        if (!TW || !Anchor->bValid) return;
-        TW->RestoreRegion(Anchor->Min, Anchor->Max, Anchor->Cells);
-        Anchor->bValid = false;
-    };
-
-    Ctx->SetActivationModeFn = [](int32) {};
-    Ctx->RegisterFilterFn = [Char](FName FilterType, FName Mode, bool bOneShot,
-                                   float Threshold, float CapValue)
-    {
-        if (Char) Char->ActionBus.RegisterFilter(FilterType, Mode, bOneShot, Threshold, CapValue);
-    };
-
-    // 套用狀態：遊戲端以 GAS 實作（UGasEffectRegistry 已於拆分時移入 SkillCreatorRuntime）
-    {
-        TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
-        TWeakObjectPtr<UGasEffectRegistry> WeakReg(UGasEffectRegistry::Get(this));
-        Ctx->ApplyStatusFn = [WeakChar, WeakReg](FName TagLeaf, float Level, int32 EntityId)
-        {
-            UGasEffectRegistry* Reg = WeakReg.Get();
-            if (!Reg) return;
-
-            UAbilitySystemComponent* TargetASC = nullptr;
-            if (EntityId < 0)
-            {
-                // Self: apply to caster
-                ASkillCreatorCharacter* C = WeakChar.Get();
-                if (C) TargetASC = C->GetAbilitySystemComponent();
-            }
-            // EntityId >= 0 (ForEach entity) — TODO: GAS-5.5 when ICombatant gets GetEntityId()
-            if (!TargetASC) return;
-
-            // GAS-6: check C++ application conditions before looking up the class
-            if (!Reg->CanApply(TagLeaf, *TargetASC)) return;
-
-            TSubclassOf<UGameplayEffect> GEClass = Reg->Find(TagLeaf);
-            if (!GEClass) return;
-
-            FGameplayEffectContextHandle EffCtx = TargetASC->MakeEffectContext();
-            TargetASC->ApplyGameplayEffectToSelf(GEClass.GetDefaultObject(), Level, EffCtx);
-        };
-    }
-
+    // 技能呼叫：依賴本遊戲的圖騰執行器（ResolveTotem），留在這裡
     {
         auto SlotLookup = MakeShared<TMap<FName, FSpellSlot>>();
         for (int32 i = 0; i < Spell.Slots.Num(); ++i)
