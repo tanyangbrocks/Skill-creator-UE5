@@ -43,7 +43,7 @@ float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ct
     if (!Ref.Var.IsNone())
     {
         if (const float* V = Ctx.InstanceVars.Find(Ref.Var))  return *V;
-        if (const float* V = FExecutionContext::GlobalVars.Find(Ref.Var)) return *V;
+        if (const float* V = Ctx.Globals->Vars.Find(Ref.Var)) return *V;
         return 0.f;
     }
     return Ref.Val;
@@ -60,7 +60,7 @@ bool FExecutionLoop::EvalCondition(const FConditionArgs& Cond,
         case EConditionType::VarBool:
         {
             if (const float* V = Ctx.InstanceVars.Find(Cond.BoolVar)) return *V != 0.f;
-            if (const float* V = FExecutionContext::GlobalVars.Find(Cond.BoolVar)) return *V != 0.f;
+            if (const float* V = Ctx.Globals->Vars.Find(Cond.BoolVar)) return *V != 0.f;
             return false;
         }
         default:
@@ -201,7 +201,7 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
     {
         if (ExecutionsThisTick >= MaxOpcodeDispatchPerStep) return false;
 
-        if (FExecutionContext::bTraceMode)
+        if (Ctx.Globals->bTraceMode)
             UE_LOG(LogTemp, Log, TEXT("[VM] %s"), *FormatTraceParams(Ctx.PC, Ctx.Code[Ctx.PC]));
         Execute(Ctx.Code[Ctx.PC], Ctx);
         ++ExecutionsThisTick;
@@ -274,7 +274,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             {
                 float Val = ResolveNum(A->Value, Ctx);
                 if (A->bGlobal)
-                    FExecutionContext::GlobalVars.FindOrAdd(A->VarName) = Val;
+                    Ctx.Globals->Vars.FindOrAdd(A->VarName) = Val;
                 else
                     Ctx.InstanceVars.FindOrAdd(A->VarName) = Val;
             }
@@ -362,7 +362,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                 Cond.Op    = A->Op;
                 float Val  = EvalCondition(Cond, Ctx) ? 1.f : 0.f;
                 if (A->bGlobal)
-                    FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                    Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else
                     Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
@@ -683,7 +683,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) =
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) =
                     ResolveNum(A->Value, Ctx);
             ++Ctx.PC;
             break;
@@ -693,7 +693,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) +=
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) +=
                     ResolveNum(A->Value, Ctx);
             ++Ctx.PC;
             break;
@@ -705,9 +705,9 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && !A->ResultVar.IsNone())
             {
                 float Val = 0.f;
-                if (const float* V = FExecutionContext::TaskCounters.Find(A->CounterName))
+                if (const float* V = Ctx.Globals->TaskCounters.Find(A->CounterName))
                     Val = *V;
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;
@@ -722,12 +722,12 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             FName ReachedKey = FName(*(A->CounterName.ToString() +
                 TEXT("_") + FString::SanitizeFloat(Threshold)));
             float Cur = 0.f;
-            if (const float* V = FExecutionContext::TaskCounters.Find(A->CounterName))
+            if (const float* V = Ctx.Globals->TaskCounters.Find(A->CounterName))
                 Cur = *V;
             if (Cur >= Threshold &&
-                !FExecutionContext::TaskCounterReached.Contains(ReachedKey))
+                !Ctx.Globals->TaskCounterReached.Contains(ReachedKey))
             {
-                FExecutionContext::TaskCounterReached.Add(ReachedKey);
+                Ctx.Globals->TaskCounterReached.Add(ReachedKey);
                 ++Ctx.PC;
             }
             else
@@ -742,13 +742,13 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
             {
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) = 0.f;
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) = 0.f;
                 FString Prefix = A->CounterName.ToString() + TEXT("_");
                 TArray<FName> ToRemove;
-                for (const FName& K : FExecutionContext::TaskCounterReached)
+                for (const FName& K : Ctx.Globals->TaskCounterReached)
                     if (K.ToString().StartsWith(Prefix)) ToRemove.Add(K);
                 for (const FName& K : ToRemove)
-                    FExecutionContext::TaskCounterReached.Remove(K);
+                    Ctx.Globals->TaskCounterReached.Remove(K);
             }
             ++Ctx.PC;
             break;
@@ -760,7 +760,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecMakeArgs* A = Instr.Payload.GetPtr<FVecMakeArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             SetVec(Vars, A->ResultName,
                    ResolveNum(A->X, Ctx), ResolveNum(A->Y, Ctx), ResolveNum(A->Z, Ctx));
             ++Ctx.PC;
@@ -771,7 +771,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float Val = (A->Component == "y") ? Y : (A->Component == "z") ? Z : X;
@@ -784,7 +784,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -797,7 +797,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -810,7 +810,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecScaleArgs* A = Instr.Payload.GetPtr<FVecScaleArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float S = ResolveNum(A->Scalar, Ctx);
@@ -823,7 +823,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             SetVec(Vars, A->Result, -X, -Y, -Z);
@@ -835,7 +835,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float Len = FMath::Sqrt(X*X + Y*Y + Z*Z);
@@ -850,7 +850,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             Ctx.InstanceVars.FindOrAdd(A->Result) = FMath::Sqrt(X*X + Y*Y + Z*Z);
@@ -862,7 +862,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -878,7 +878,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             // 原 UE5 誤用 SetVec 存 3D 向量（Result.x/y/z），讀取端拿 Result 純量時永遠得 0。
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -891,7 +891,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecFromEntityArgs* A = Instr.Payload.GetPtr<FVecFromEntityArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             if (Ctx.CurrentIterEntity.IsSet())
             {
                 const FEntityInfo& E = *Ctx.CurrentIterEntity;
@@ -914,7 +914,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FGetFocalPointArgs* A = Instr.Payload.GetPtr<FGetFocalPointArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             FVector Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FVector::ZeroVector;
             SetVec(Vars, A->ResultVec, (float)Fp.X, (float)Fp.Y, (float)Fp.Z);
             ++Ctx.PC;
@@ -925,7 +925,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FRaycastArgs* A = Instr.Payload.GetPtr<FRaycastArgs>();
             if (!A || !Ctx.RaycastQuery) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Sx, Sy, Sz, Dx, Dy, Dz;
             GetVec(Vars, A->StartVec, Sx, Sy, Sz);
             GetVec(Vars, A->DirVec,   Dx, Dy, Dz);
@@ -951,7 +951,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && !A->ResultVar.IsNone())
             {
                 float Val = Ctx.BattleStatFn ? Ctx.BattleStatFn(A->StatName) : 0.f;
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;
@@ -968,7 +968,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                     Val = (float)Ctx.LoopcastIndex;
                 else if (A->StatName == "successCount" || A->StatName == "comboCount")
                     Val = (float)Ctx.HitTotems.Num();
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;

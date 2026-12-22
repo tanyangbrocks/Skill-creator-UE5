@@ -1005,6 +1005,12 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
 //  BuildContext — 從 Spell + 已編譯 Code 建立 FExecutionContext
 //  TryCast 和 OnBuildComboContext 共用，避免 delegate 設定重複
 // ─────────────────────────────────────────────────────────────────────
+TSharedRef<FSpellGlobalState> USpellCaster::GetSharedGlobalState()
+{
+    static TSharedRef<FSpellGlobalState> Shared = MakeShared<FSpellGlobalState>();
+    return Shared;
+}
+
 TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spell,
                                                          const TArray<FInstruction>& Code)
 {
@@ -1014,6 +1020,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
     FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
 
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
+    Ctx->Globals = GetSharedGlobalState();
     auto Anchor  = MakeShared<FAnchorState>();
 
     Ctx->EntityQuery = [this, Char](float Radius) -> TArray<FEntityInfo>

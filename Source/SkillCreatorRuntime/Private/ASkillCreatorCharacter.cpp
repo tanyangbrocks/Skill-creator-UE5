@@ -157,11 +157,7 @@ void ASkillCreatorCharacter::BeginPlay()
     RebindWorldSystems();
 
     // T-01: 清除跨 PIE session 殘留的全域狀態
-    FExecutionContext::GlobalVars.Empty();
-    FExecutionContext::GlobalLists.Empty();
-    FExecutionContext::TaskCounters.Empty();
-    FExecutionContext::TaskCounterReached.Empty();
-    FExecutionContext::bTraceMode = false;
+    USpellCaster::GetSharedGlobalState()->Reset();
 
     // B-4: HP/MP 每 0.5s 一跳的 regen 計時器（對應設計文件「每 0.5 秒恢復的量」）
     // 速率單位為「/秒」（Godot CharacterStats.cs），所以每跳應用 rate * 0.5f
@@ -1405,11 +1401,12 @@ void ASkillCreatorCharacter::OnToggleCameraMode()
 
 void ASkillCreatorCharacter::OnDebugTrace()
 {
-    FExecutionContext::bTraceMode = !FExecutionContext::bTraceMode;
+    FSpellGlobalState& Globals = USpellCaster::GetSharedGlobalState().Get();
+    Globals.bTraceMode = !Globals.bTraceMode;
     if (GEngine)
         GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow,
             FString::Printf(TEXT("[F3] TraceMode: %s"),
-                FExecutionContext::bTraceMode ? TEXT("ON") : TEXT("OFF")));
+                Globals.bTraceMode ? TEXT("ON") : TEXT("OFF")));
 }
 
 void ASkillCreatorCharacter::OnDebugSnapshotTake()

@@ -40,11 +40,36 @@ struct FRaycastResult
     bool     bHit    = false;
 };
 
+// ═════════════════════════════════════════════════════════
+//  FSpellGlobalState — 跨技能整構共享的全域狀態
+//
+//  原本是 FExecutionContext 的 static 成員（整個行程共用一份，PIE 重開會殘留）。
+//  改成可注入的物件：由遊戲端決定共享範圍與生命週期（例如每個世界一份）。
+//  純 C++ 結構（非 UObject）。
+// ═════════════════════════════════════════════════════════
+struct FSpellGlobalState
+{
+    TMap<FName, float>         Vars;                // 全域變數
+    TMap<FName, TArray<float>> Lists;               // 全域列表
+    TMap<FName, float>         TaskCounters;        // 任務計數器
+    TSet<FName>                TaskCounterReached;  // 已達成的計數器門檻
+    bool                       bTraceMode = false;  // VM 指令追蹤（除錯用）
+
+    void Reset()
+    {
+        Vars.Empty();
+        Lists.Empty();
+        TaskCounters.Empty();
+        TaskCounterReached.Empty();
+        bTraceMode = false;
+    }
+};
+
 // ══════════════════════════════════════════════════════════════════
 //  FExecutionContext — 單一技能施放的完整執行狀態
 //
 //  純 C++ 類別（非 UObject）；所有遊戲層依賴以 TFunction delegate 注入。
-//  靜態成員（GlobalVars 等）為全域狀態，定義在 ExecutionContext.cpp。
+//  全域狀態放在 Globals（FSpellGlobalState），由遊戲端注入共享實例。
 // ══════════════════════════════════════════════════════════════════
 class ABILITYSYSTEM_API FExecutionContext
 {
@@ -106,11 +131,9 @@ public:
     TMap<FName, float>         InstanceVars;
     TMap<FName, TArray<float>> InstanceLists;
 
-    static TMap<FName, float>         GlobalVars;
-    static TMap<FName, TArray<float>> GlobalLists;
-    static TMap<FName, float>         TaskCounters;
-    static TSet<FName>                TaskCounterReached;
-    static bool                       bTraceMode;
+    // 全域狀態（跨技能整構共享）。預設每個 Context 各持一份獨立的；
+    // 遊戲端要讓多個技能共享時，在 Submit 前把同一個 FSpellGlobalState 指給每個 Context。
+    TSharedRef<FSpellGlobalState> Globals = MakeShared<FSpellGlobalState>();
 
     // ── 技能因子執行結果 ──────────────────────────────────────────
     TSet<FName> HitTotems;

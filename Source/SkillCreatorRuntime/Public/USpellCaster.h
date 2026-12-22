@@ -21,6 +21,10 @@ class SKILLCREATORRUNTIME_API USpellCaster : public UActorComponent
 public:
     USpellCaster();
 
+    // 全部技能共享的全域狀態（拆分前是 FExecutionContext 的 static；現由遊戲端持有，行程內共用一份）。
+    // ASkillCreatorCharacter 在 BeginPlay 重置、F3 切換 TraceMode。
+    static TSharedRef<FSpellGlobalState> GetSharedGlobalState();
+
     // 嘗試施放技能。Spell = 技能整構 metadata，Code = SpellCompiler 輸出。
     // 回傳 false 表示 MP 不足或仍在冷卻中。
     bool TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code);
