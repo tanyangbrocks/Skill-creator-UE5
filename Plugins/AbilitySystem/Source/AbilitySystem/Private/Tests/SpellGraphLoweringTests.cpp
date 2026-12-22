@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "SpellGraphLowering.h"
-#if !GRAPH_LOWERING_MOCK
+#ifndef GRAPH_LOWERING_MOCK
 #include "SpellCompiler.h"
 #include "ExecutionContext.h"
 #include "ExecutionLoop.h"
@@ -321,7 +321,7 @@ bool FLowerTest_DefineAndCorrupt::RunTest(const FString&)
     return true;
 }
 
-#if !GRAPH_LOWERING_MOCK
+#ifndef GRAPH_LOWERING_MOCK
 // ── 等價測試：降階後編譯的指令，必須與手工建出的舊積木樹編譯結果一致 ──
 namespace
 {
