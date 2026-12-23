@@ -99,9 +99,29 @@ footer { max-width: 1180px; margin: 20px auto 0; padding: 0 24px; color: var(--m
   header { padding: 20px 16px 4px; }
 }
 @media (prefers-reduced-motion: no-preference) { nav button { transition: background .12s; } }
+
+body:not([data-mode="home"]) #home, body:not([data-mode="plans"]) #plans, body:not([data-mode="lore"]) #lore { display: none; }
+.wrapx { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+.back { display: inline-block; margin: 14px 20px 0; font-size: 13px; color: var(--accent); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.homegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 22px; }
+.homecard { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; cursor: pointer; font: inherit; color: var(--ink); display: block; }
+.homecard:hover { border-color: var(--accent); }
+.homecard b { font-family: var(--font-display); font-size: 22px; display: block; margin-bottom: 6px; }
+.homecard { align-self: start; }
+.homecard span { display: block; color: var(--muted); font-size: 14px; margin-top: 6px; }
+.steps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.step { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.step.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.step.wait { background: var(--gap-soft); color: var(--gap); border-color: transparent; }
+.tag { font-size: 11px; color: var(--muted); }
 </style>
 </head>
 <body>
+<div id="home"></div>
+<div id="plans"></div>
+<div id="lore">
+<a class="back" href="#home">← 回首頁</a>
 <header>
   <h1>蒼究設定集</h1>
   <p class="sub">這份表整理的是程式裡目前實際存在的設定，資料來自原始碼。橘色虛線的格子或「缺」標示，表示程式還沒有對應的內容，可以直接挑想補的告訴我。</p>
@@ -111,6 +131,7 @@ footer { max-width: 1180px; margin: 20px auto 0; padding: 0 24px; color: var(--m
   <main id="main"></main>
 </div>
 <footer>資料來源：<code>ElementType.h</code>、<code>ElementalReactionTable.cpp</code>、<code>AbnormalStatusEffects.h</code>、<code>MaterialRegistry.cpp</code>、<code>BiomeRegistry.cpp</code>、<code>DecorationRegistry.cpp</code>、<code>ItemRegistry.cpp</code>、<code>RecipeRegistry.cpp</code>、<code>ASkillCreatorPlayerController.cpp</code>、<code>ABeastCharacter.cpp</code>、<code>TileWorld3D.cpp</code>、<code>UElementalAuraComponent.cpp</code>、<code>RaceRegistry.cpp</code>、<code>Import word setting</code> 的職業文件、<code>CreatureTypes.h</code>、<code>ABeastCharacter.h</code>、<code>SkillCreatorSkillContent.cpp</code>。蒼究世界觀（W 系列的歷史、勢力、地理）尚未納入此表。</footer>
+</div>
 
 <script>
 "use strict";
@@ -264,6 +285,10 @@ const GUILDS = [["天輝星盟職業公會","釣魚協會、農會（原稿僅�
 const STATS = [["生命", "最大生命", "MaxHpBase", "100", "F", "歸零即死亡。"], ["生命", "生命回復", "HpRegenRate", "0", "F", "原稿定義為每 0.5 秒恢復的量；其它增益可提供不同間隔。"], ["防禦", "物理防禦", "PhysicalDefense", "0", "U", "受物理攻擊時：攻擊力 − 防禦，最低 0。"], ["防禦", "物理減傷", "PhysicalDamageReduction", "0", "U", "防禦之後再扣的固定減傷，才是最終傷害。"], ["防禦", "能量防禦", "EnergyDefense", "0", "U", "抵擋能量攻擊的通用防禦。"], ["防禦", "能量減傷", "EnergyDamageReduction", "0", "U", "能量攻擊的通用減傷。"], ["防禦", "特定 MP 防禦", "MpSpecificDefense", "（空）", "U", "依 MP 類型各自一個值，比通用能量防禦優先。"], ["防禦", "特定 MP 減傷", "MpSpecificDamageReduction", "（空）", "U", "同上，比通用減傷優先。"], ["防禦", "抗暴率", "AntiCrit", "0", "U", "抵銷攻擊方的暴擊率。"], ["防禦", "抗暴傷", "AntiCritDmgReduction", "0", "U", "抵銷攻擊方的暴擊傷倍率。"], ["防禦", "抗超暴率", "AntiSuperCritRate", "0", "U", "抵銷攻擊方的超暴擊率。"], ["防禦", "抗超暴傷", "AntiSuperCritDmgReduction", "0", "U", "抵銷攻擊方的超暴擊傷倍率。"], ["防禦", "抗連擊率", "AntiCombo", "0", "N", "原稿：同時抵銷對方二連擊率與三連擊率。程式內沒有任何地方讀它。"], ["防禦", "免疫", "Immunity", "0", "N", "原稿沒有這項；程式內沒有任何地方讀它。"], ["攻擊", "物理攻擊力", "Power", "0", "F", "通常以力量為依據，本身不帶 MP 類型。"], ["攻擊", "力量", "Strength", "0", "F", "由力量能力點與力量天賦推算，技能常以「力量的 200%」「力量 +30」表示攻擊力。"], ["攻擊", "能量攻擊力", "EnergyAtk", "0", "F", "帶某種 MP 類型的攻擊力；原稿暫定同一攻擊只帶一種 MP。"], ["攻擊", "物理傷害加成", "PhysicalDmgPct", "0", "F", ""], ["攻擊", "暴擊率", "CritRate", "5%", "U", "有效暴擊率 = 自己的暴擊率 − 對方抗暴率。"], ["攻擊", "暴擊傷", "CritDmgMult", "×1.5", "U", "有效倍率 = 自己的暴擊傷 − 對方抗暴傷，最低 ×1。"], ["攻擊", "超暴擊率", "SuperCritRate", "0", "U", "暴擊成立後才判定。"], ["攻擊", "超暴擊傷", "SuperCritDmgMult", "×2.0", "U", "與暴擊倍率相乘。"], ["攻擊", "反傷", "Thorns", "0", "N", "目前只顯示在屬性面板，沒有任何傷害程式讀它。"], ["攻擊", "吸血", "Lifesteal", "0", "N", "同上，只顯示在屬性面板。"], ["命中閃避", "命中率", "HitRate", "100%", "U", "低於 100% 時有「100% − 命中率」的機率直接落空；超過 100% 的部分用來抵銷對方閃避率。"], ["命中閃避", "閃避率", "DodgeRate", "0", "U", "被打中時判定為閃避的機率。"], ["命中閃避", "二連擊率", "DoubleHitRate", "0", "N", "原稿：攻擊到敵人後立即再打一次相同攻擊；連擊本身也有連擊率。程式內沒有任何地方讀它。"], ["命中閃避", "三連擊率", "TripleHitRate", "0", "N", "原稿：再打兩次。同上，程式沒讀。"], ["MP", "MP 總量", "MaxMpBase", "100", "F", "該 MP 條的最大值。"], ["MP", "MP 回復", "MpRegenRate", "8／秒", "F", "原稿定義為每 0.5 秒恢復的量。"], ["MP", "MP 輸出效率", "MpOutput", "1", "F", ""], ["MP", "MP 功率", "MpEfficiency", "1", "S", "原稿：先設欄位，暫不實作效果。"], ["MP", "MP 掌控度", "MpControl", "100%", "S", "原稿：決定對特定 MP 技能施放與操作的門檻與機率，先預設 100%。"], ["機動", "移速倍率", "MoveSpeedMult", "1", "F", ""], ["機動", "攻速倍率", "AtkSpeedMult", "1", "F", "進行一切非技能攻擊所需時間。"], ["元素", "元素親和力", "ElemAffinity", "（空）", "F", "依元素各一個值。"], ["元素", "元素輸出力", "ElemOutputMult", "×1", "F", "依元素各一個值。"], ["元素", "元素抗性", "ElemResistance", "0", "U", "0～1 的比例減傷，元素傷害管線使用。"], ["法則／能量", "法則親和／輸出／抗性", "LawAffinity 等三項", "（空）", "S", "原稿：先列欄位，暫不實作。"], ["法則／能量", "能量契合度／輸出力／抗性", "MpAffinity 等三項", "（空）", "S", "同上，依 MP 類型各一個值。"], ["社會外貌", "顏值、氣質", "Appearance、Temperament", "0", "S", "無 NPC 系統時不生效。"], ["社會外貌", "信任度、好感度、緣份點", "TrustLevel、Affection、BondPoints", "0", "S", "緣份點依類型各一個值。"], ["引敵資訊", "幸運值", "Luck", "0", "S", "與部分事件觸發判定有關。"], ["引敵資訊", "美味度、香氣度、素材珍稀度", "Deliciousness、Fragrance、MaterialRarity", "0", "S", "吸引敵人相關。"], ["引敵資訊", "通緝等級", "WantedLevel", "0", "S", ""], ["引敵資訊", "洞察度、隱密度", "Insight、Stealth", "0", "S", "資訊攻防。"], ["成長", "技能經驗加成、等級經驗加成、非戰類經驗加成", "SkillExpBonus 等", "0", "S", ""], ["成長", "派遣任務效率加成", "DispatchEfficiency", "1", "S", ""], ["成長", "七項天賦點", "TalentConstitution 等", "各 50", "F", "體魄、肌力、耐力、敏捷、智慧、魅力、幸運；決定每點基礎能力的加乘效益。"], ["成長", "七項基礎能力點", "ConstitutionPoints 等", "各 0", "F", "角色創建時分配。"], ["成長", "技能、屬性效果、法則效果能力點", "SkillAbilityPoints 等", "0", "S", ""], ["其它", "質量", "Mass", "70", "F", "墜落傷害、爆炸飛散、液體浮沉使用。"], ["其它", "血脈強度", "BloodlineStrength", "1", "S", ""]];
 const STATE = [["體力", "Stamina", "上限 100", "回復 5／秒，戰鬥中每秒消耗 2；低於 1 視為耗盡。防禦與特定動作會消耗。"], ["精力", "MentalEnergy", "上限 100", "回復 3／秒，戰鬥中每秒消耗 1；低於 1 視為耗盡。"], ["心情", "Mood", "上限 100，預設 70", "每秒回歸預設值 1 點；低於 10 陷入瘋狂。"], ["體溫", "BodyTemperature", "正常 36.5℃", "每秒 1.5℃ 向環境溫度漂移（預設環境 20℃）；低於 10℃ 低溫症，高於 42℃ 中暑。火、冰、水元素附著會改變目標溫度。"], ["口渴", "Thirst", "上限 100", "每秒 −0.05（中暑時 ×2）；低於 20 警告，低於 5 每秒受 2 點生存傷害。"], ["飢餓", "Hunger", "上限 100", "每秒 −0.02；低於 20 警告，低於 5 每秒受 1 點生存傷害。"], ["氧氣", "Oxygen", "上限 100", "泡在水中每秒 −10，離水每秒 +30；低於 5 每秒受 15 點生存傷害，並施加窒息。"], ["健康狀況", "HealthStatus", "健康、衰弱、失眠、重感冒", "四種，目前只有列舉，沒有各自的效果。原稿的「健康值」是數值，這裡是分類。"], ["社會狀態", "SocialStatus", "通緝、禁區、歡迎", "旗標組合，無 NPC 系統時不生效。"]];
 const PRINC = [["效果持續時間分四種", "即時型（施放後結算一次，不存留）；定時型（持續 N 秒後自動移除，移除時觸發「效果結束」事件）；脫戰型（戰鬥中可反覆疊加，脫戰後緩慢衰減到 0，不是立刻消失）；永久型（直到被特定事件移除，持續生效類能力的預設）。", "永久型若疊加來源沒有上限，會在開放世界無限累積，需要明確的全域上限或世界觀理由；只想戰鬥中累積請改用脫戰型。"], ["屬性修改分層計算", "最終值 = （基礎值 + 所有加法修改器總和）× 所有乘法修改器總和。無論加入順序，結果一致。設計介面顯示 基礎／+加／×乘 三欄。多個「設為固定值」修改器衝突時，取最後生效的。加法與乘法不衝突。", ""], ["效果預設可共存疊加", "大多數刻印設計為可共存疊加，不互相排除；只有明確設計為衝突時才互相否定（例如同類的熱與冷）。同一法陣內允許多個同類效果刻印，效果值累加而非覆蓋，但同類刻印有數量上限。", "上限數值待定。"], ["刻印按「欄位」正交設計", "刻印是修改法陣屬性結構的不同欄位（投射軌跡、命中效果、傷害數值、觸發條件、範圍），而不是觸發獨立效果。不同欄位的刻印自由疊加、自動合成（追蹤＋冰凍 = 追蹤投射物命中附加冰凍）；相同欄位衝突時依優先序取一，設計介面標出衝突警告。", ""], ["積累類效果", "層數累積、到閾值觸發爆發的效果（含屬性碰撞產生的狀態）：多個來源同時施加時積累量直接相加，不取最大值；脫離戰鬥後緩慢衰減到 0。", "衰減速率與緩衝時間待調整。"], ["衝突結算第一層：優先級", "每個能力在設計時就有優先級，高者直接壓制低者，不進入連鎖。優先級依法則等級排序：根源法則 > 極限法則 > 天道法則 > 基軸法則 > 法則碰撞合成 > 屬性複合 > 單一屬性 > 純物理。另有 MP 類型對不同目標的優先級加成。", "MP 類型的優先序排名尚未定義。"], ["衝突結算第二層：連鎖（同優先級）", "後發動者先結算（LIFO），雙方可輪流連鎖，每加一層窗口重新計時，雙方都不連鎖或逾時就開始結算。MP 在「宣告時」支付，被無效也不退還。被無效的層仍留在堆疊，結算時跳過；已結算的上層效果不回滾。即時型能力不可被連鎖。連鎖深度有純系統上限，玩家無法修改。", "深度上限數值待調整。"], ["衝突結算第三層：持續規則", "已生效的持續規則不再是「能力」，而是世界當前的規則，不可被連鎖。它只封鎖優先級等於或低於它的能力；更高優先級的能力無視封鎖。被壓制的規則不會消失，壓制解除後重新生效。同優先級的矛盾規則，後生效者優先。", ""], ["同一時刻多個能力觸發", "先比優先級；同優先級依能量類型順序；再同則同一 tick 內視為同時宣告，進入連鎖堆疊依 LIFO 結算。", ""], ["替代效果", "格式「若 X 事件將發生，改為 Y 事件」，原事件完全取消，不進入連鎖，即時生效，無法被回應（例：致命傷害改為剩 1 點血；傷害轉治療）。多個替代效果同時適用時，由受影響方選擇套用哪一個。", ""], ["無效化與打消", "無效化是阻止能力宣告，必須在設計時指定範圍（下一個能力、目標所有能力、特定屬性、特定對象的下一次攻擊），範圍越廣消耗越多、代價越嚴苛。打消刻印是移除目標身上已生效的指定類型效果，兩者不同。", ""], ["傷害管線的順序原則", "防禦先減攻擊力（最低 0），減傷再扣在防禦之後，得到的才是最終傷害。承受能量攻擊時，針對特定 MP 的防禦與減傷比通用的優先：特定 MP 防禦 → 通用能量防禦 → 特定 MP 減傷 → 通用能量減傷。同一個體可同時有多種 MP 的防禦與減傷。", ""]];
+
+const PLANS = [["A", "技能系統拆分", "plan-skill-module-split.md", "S1～S8 程式碼都做完。最新一次 Build 通過（0 錯誤 0 警告），47 個測試 46 個過；失敗的 VM.EntityVariables 是 ForEachNearby 迴圈的舊 bug，已修（c606ccf）。", "S9：完整驗證與遊戲內實機驗證還沒做。S7 的 .uplugin 版本改動、S8 的 FApplyGasEffectArgs 改名遷移未做。", "電腦端更新後重跑測試，預期 47 個全過。", "核", [["S1 座標", "ok"], ["S2 元素", "ok"], ["S3 GAS", "ok"], ["S4 MP 類型", "ok"], ["S5 全域狀態", "ok"], ["S6 適配層", "ok"], ["S7 獨立複製", "wait"], ["S8 存檔版本", "ok"], ["S9 驗證", "wait"]]], ["A", "技能設計節點化", "plan-skill-node-graph.md", "P1（圖資料模型、降階轉換、存檔格式）與 P1.5（引擎補強項目 1～9）都已編譯，測試通過；只差 VM.EntityVariables 的修正還沒重跑。", "P1.5 項目 10（被動三項查詢）要等世界系統。P2 以後（舊存檔遷移、網頁原型、新編輯器、調色盤、定義圖騰、淘汰舊編輯器）全部未動工。", "重跑測試；之後進 P2（遷移器與刻印插槽型別）。", "核", [["P1 資料模型", "ok"], ["P1.5 項目 1～9", "ok"], ["P1.5 項目 10", "todo"], ["P2 遷移", "todo"], ["P2.5 網頁原型", "todo"], ["P3 編輯器骨架", "todo"], ["P4 調色盤", "todo"], ["P5 定義圖騰", "todo"], ["P6 淘汰舊編輯器", "todo"]]], ["B", "元素與狀態獨立", "plan-element-status-split.md", "盤點完成：狀態有三套並存，元素列舉被 28 個檔案使用。", "5 項決定（見下方「等你決定」）；S9 要先通過。", "你決定 §六 的 5 項。", "頂", []], ["B", "技能 UI 拆分", "plan-skill-ui-split.md", "盤點完成。已改方向：不搬舊編輯器，新編輯器直接建在獨立 plugin（節點化計畫）。", "舊 Slate 版積木編輯器的去留、SpellDescriptionGenerator 歸屬未決定。", "隨節點化 P3 之後處理。", "頂", []], ["B", "戰鬥系統缺口補完", "plan-combat-gaps.md", "只有計畫：C1 攻擊力懲罰、C2 連擊、C3 吸血與反傷。", "C2、C3 的設計問題（見下方）。C1 可以直接做。", "你說開始，就先做 C1；全部會動傷害管線，須電腦 Build。", "核", [["C1 攻擊力懲罰", "todo"], ["C3 吸血反傷", "todo"], ["C2 連擊", "todo"]]], ["C", "積木編輯器 UMG 版重做", "（plans/mutable-singing-nova.md）", "Phase 0～8 完成（9/10），封裝後的 Shipping build 按 E 可用。", "Phase 9：清理舊的 SGraphEditor 架構，要等你同意才能動（會刪檔）。節點化 P6 會再取代它。", "等你同意清理，或直接留到 P6。", "核", []], ["C", "NPC Brain", "plan-npc-brain.md", "M-NPC-0～4 與 6 完成：推理、身分、記憶、世界感知、Prompt 組裝、行動系統。", "M-NPC-5 玩家對話介面、7 自動批量生成、8 微調管線；IWorldInterface 接通。", "M-NPC-5。", "核", [["0 推理", "ok"], ["1 身分", "ok"], ["2 記憶", "ok"], ["3 感知", "ok"], ["4 Prompt", "ok"], ["5 對話介面", "todo"], ["6 行動", "ok"], ["7 批量生成", "todo"], ["8 微調", "todo"]]], ["C", "GPU CA（M-10）", "plan-m10-gpu-ca.md", "Phase 0 驗證 spike 通過（2026-06-21，RDG compute shader 首次跑通）。", "真正的 Margolus CA shader、與 CPU 版的整合、非同步讀回，Phase 1 以後都未做。", "長期目標，沒有排期。", "核", []], ["C", "重力系統", "plan-gravity-system.md", "Phase 1-A 與 1-D 完成。", "其餘 Phase 未做（計畫檔有 2 項未勾）。", "", "頂", []], ["C", "材質物理", "plan-material-physics.md", "Phase 1 完成。", "Phase 2～4。", "", "頂", []], ["C", "異常狀態", "plan-abnormal-status.md", "39 種狀態中 24 種有實作（19 負面、5 正面）。", "15 種只有佔位，沒有效果。", "你想補哪幾種，看設定集「異常狀態」分頁。", "核", []], ["C", "玩家面板", "plan-player-panel.md", "T 鍵面板與頁籤框架已有。", "「內部空間」只有「施工中」字樣；職業能力、技能創建空間的內容待設計。計畫檔仍寫「草案」。", "", "核", []], ["D", "W6 實作", "plan-w6-implementation.md", "設計已確認。", "還沒開始實作。", "", "頂", []], ["D", "W6 MP 多類型", "plan-w6-mp-multitype.md", "設計階段。", "還沒開始實作。", "", "頂", []], ["D", "蒼究世界觀整合", "plan-worldlore-integration.md", "架構草稿，執行順序獨立於主線。", "W 系列大多未實作（見設定集「有架構待設計」）。", "", "頂", []], ["D", "小型競技場新遊戲", "plan-small-arena-game.md", "構想階段，尚未開工。", "§九 的 4 個方向待你決定。", "", "頂", []], ["D", "物理物品", "plan-physical-item.md", "狀態列寫「計畫中」。", "Chaos Physics 遷移已完成，可能已被取代；我沒核對。", "", "頂", []], ["D", "素材參照系統", "plan-asset-registry.md", "設計確認；三層 Mesh 後備路徑已做。", "外部素材包（mod 材質包）機制我沒確認有做。", "", "頂", []], ["E", "遷移總計畫 M-0～M-9", "plan-ue5-migration.md", "M-0～M-9 全完成。", "M-10 GPU CA（見上）。", "", "核", []], ["E", "NPC 基礎系統", "plan-base-npc-system.md", "全 8 步完成。", "", "", "核", []], ["E", "物品分類與加工合成", "plan-item-crafting-system.md", "全 7 步完成。", "", "", "核", []], ["E", "UI 重設計", "plan-ui-redesign.md", "Stage 1～5 完成。", "", "", "核", []], ["E", "HUD 重設計", "plan-hud-redesign.md", "Phase 4 完成（HP／MP 圓環、異常狀態欄）。", "計畫檔 10 項未勾，勾選未更新。", "", "核", []], ["E", "遊戲時鐘", "plan-game-clock.md", "完成。", "", "", "頂", []], ["E", "角色創建 W-10", "plan-w10-character-creation.md", "Phase A～E 完成，2026-06-25 實機確認。", "", "", "核", []], ["E", "更多世界設定 W-A～W-G", "plan-more-world-setting.md", "7 項完成（材質子類型、樹木、採集、世界層級、雜草等）。", "計畫檔 20 項未勾，勾選未更新。", "", "核", []], ["E", "生物群系", "plan-biome-registry.md", "BIO-0～5 完成，5 種群系。", "", "", "核", []], ["E", "地表裝飾", "plan-surface-decoration.md", "DECO-0～5 完成，4 種裝飾。", "", "", "核", []], ["E", "Chaos 物理物品", "plan-chaos-physics-item.md", "PHYS-0～5 完成。", "", "", "核", []], ["E", "投擲瞄準弧線", "plan-throw-aim-arc.md", "ARC-0～3 完成。", "", "", "核", []], ["E", "碎塊與體素化", "plan-debris-fragment.md、plan-voxelization.md", "D-1～D-5、V-0～V-4 完成。", "V-5 分塊要等 3D 美術。", "", "核", []], ["E", "放置物件", "plan-placed-objects.md", "R-6a～R-6d 完成，採掘、移除、登記都已接通。", "R-6e 拉伸系統是未來方向。", "", "核", []], ["E", "戰鬥介面重構", "plan-combat-interface.md", "ICombatant 與 FCombatResolver 已存在，三種角色共用。", "計畫檔 5 項未勾，我沒逐項核對。", "", "核", []], ["F", "能力系統設計規格", "plan-ability-system.md", "設計規格本身，不是待辦。", "第 11 節衝突結算等多為設計，程式未實作（見設定集「效果處理原則」）。", "", "頂", []], ["F", "基本數值規格", "plan-base-value-system.md", "基本數值架構的規格；大致已落在 FCharacterStats。", "見設定集「實體數值」。", "", "頂", []], ["F", "玩家動作規格", "plan-player-actions.md", "動作與鍵位的計畫。", "與程式不一致，以程式為準（見設定集「動作與鍵位」）。", "", "核", []], ["F", "其它參考文件", "plan-references.md、plan-roadmap.md、plan-gas-integration.md、plan-scale-world.md、plan-tile-scale.md、plan-3d-conversion.md、plan-mining-placement.md", "參考資料整理、路線圖、Godot 時期的尺度與 3D 化計畫。", "我只確認它們是參考或舊計畫，沒有逐份核對進度。採掘放置 R-1～R-3 在進度檔已勾完成。", "", "頂", []]];
+const DECIDE = [["元素與狀態獨立", "模組要自帶預設內容，還是只提供機制？"], ["元素與狀態獨立", "狀態兩套（C++ 類別 vs GAS 效果資產）保留哪一套？"], ["元素與狀態獨立", "元素列舉要不要整個換成 Id？"], ["元素與狀態獨立", "11 個元素刻印移到遊戲端，還是維持內建？"], ["元素與狀態獨立", "獨立成一個還是兩個 plugin？"], ["戰鬥系統缺口", "連擊的連擊要不要設次數上限？第二、三下要不要各自重新判定命中、閃避、暴擊？"], ["戰鬥系統缺口", "吸血用傷害百分比還是固定值？反傷是否繞過防禦？元素與能量傷害是否也適用？"], ["技能設計節點化", "能量圖騰上限（預設 3）可不可以由遊戲設定？"], ["技能設計節點化", "要不要做「拖到連線上插入節點」？"], ["技能 UI 拆分", "舊 Slate 版積木編輯器的去留、SpellDescriptionGenerator 歸屬。"], ["職業", "職業以世界觀的 17 個系列為準，還是計畫的「12 戰鬥＋18 輔助」？（你說之後再想）"], ["小型競技場新遊戲", "2D 或 3D 競技場、格子大小、沿用或重寫、新 repo 或子資料夾。"], ["積木編輯器 UMG 版", "Phase 9 清理舊架構（會刪檔）要不要現在做。"]];
+const PLAN_DATE = '2026-12-23';
 
 /* ───────────────── 工具 ───────────────── */
 const $ = (s, r = document) => r.querySelector(s);
@@ -534,11 +559,65 @@ const TABS = [
 ];
 TABS.forEach(t => { t.line = t.line || (() => ""); });
 
+
+/* ───────────────── 計畫頁與首頁 ───────────────── */
+const STAGES = [
+  ["A", "等電腦驗證", "程式已寫完，等你在電腦 Build 或跑測試。"],
+  ["B", "等你決定或有前置條件", "盤點或設計完成，等決定或前一步通過。"],
+  ["C", "做一半", "已有部分完成，還有明確的下一步。"],
+  ["D", "只有設計", "還沒開始寫程式。"],
+  ["E", "已完成", "留著對照。"],
+  ["F", "規格與參考", "不是待辦，是設計規格或舊文件。"],
+];
+function renderPlans() {
+  const by = k => PLANS.filter(p => p[0] === k);
+  const stepsHtml = st => st.length ? `<div class="steps">${st.map(x => `<span class="step ${x[1]}">${x[0]}</span>`).join("")}</div>` : "";
+  const cards = STAGES.map(([k, name, desc]) => {
+    const rows = by(k).map(p => tr([
+      `<td><b>${p[1]}</b><br><small class="tag"><code>${p[2]}</code></small></td>`,
+      `<td class="wrap" style="min-width:300px">${p[3]}${stepsHtml(p[7])}</td>`,
+      `<td class="wrap" style="min-width:260px">${p[4] ? `<b>缺：</b>${p[4]}` : "—"}${p[5] ? `<br><b>下一步：</b>${p[5]}` : ""}</td>`,
+      `<td><span class="tag">${p[6] === "核" ? "已對照進度檔或程式" : "只讀計畫檔狀態列"}</span></td>`]));
+    return `<div class="card"><h2>${name}（${by(k).length}）</h2><p class="note">${desc}</p>${table(["計畫", "做到哪", "缺什麼與下一步", "依據"], rows)}</div>`;
+  }).join("");
+  const dec = DECIDE.map(x => tr([`<td>${x[0]}</td>`, `<td class="wrap" style="min-width:420px">${x[1]}</td>`]));
+  return `<a class="back" href="#home">← 回首頁</a>
+    <div class="wrapx"><h1 style="font-family:var(--font-display)">計畫進度</h1>
+    <p class="sub" style="color:var(--muted)">更新於 ${PLAN_DATE}。依據是 <code>實作進度.md</code>、各計畫檔與程式碼；「依據」欄標示哪些是我對照過的、哪些只讀了計畫檔的狀態列。</p>
+    <div class="card"><h2>現在卡在哪</h2><ul>
+      <li>電腦端更新到最新提交後重跑測試。VM.EntityVariables 的失敗已修，預期 47 個全過。</li>
+      <li>測試全過後，<code>實作進度.md</code> 要更新（它還寫著 P1.5 沒編譯、S9 未做），這件事在等測試結果。</li>
+      <li>有 ${DECIDE.length} 件事等你決定，列在下面；不決定也不擋其它工作。</li></ul></div>
+    <div class="card"><h2>等你決定（${DECIDE.length}）</h2>${table(["計畫", "問題"], dec)}</div>
+    ${cards}</div>`;
+}
+function renderHome() {
+  const n = k => PLANS.filter(p => p[0] === k).length;
+  const gaps = TABS.reduce((a, t) => a + t.count(), 0);
+  return `<div class="wrapx"><h1 style="font-family:var(--font-display)">蒼究專案</h1>
+    <p class="sub" style="color:var(--muted)">計畫看進度，設定集看遊戲內容與空缺。</p>
+    <div class="homegrid">
+      <button class="homecard" data-open="plans"><b>計畫</b>做到哪、缺什麼、等你決定什麼
+        <span>等電腦驗證 ${n("A")}　等決定或前置 ${n("B")}　做一半 ${n("C")}　只有設計 ${n("D")}</span><span>已完成 ${n("E")}　規格與參考 ${n("F")}　待決定 ${DECIDE.length} 件</span></button>
+      <button class="homecard" data-open="lore"><b>設定集</b>元素、狀態、物品、戰鬥、種族等的表格
+        <span>${TABS.length - 1} 個分頁，目前結構性空缺 ${gaps} 項</span></button>
+    </div></div>`;
+}
+function route() {
+  const h = location.hash.slice(1);
+  const mode = (h === "plans") ? "plans" : (h === "" || h === "home") ? "home" : "lore";
+  document.body.dataset.mode = mode;
+  if (mode === "lore") show(h === "lore" ? "overview" : h);
+  window.scrollTo(0, 0);
+}
+
 /* ───────────────── 版面 ───────────────── */
 const nav = $("#nav"), main = $("#main");
 function build() {
   nav.innerHTML = TABS.map(t => { const g = t.count(); return `<button data-go="${t.id}"><span>${t.name}</span><span class="n ${g ? "has-gap" : ""}">${t.id === "overview" ? "" : g}</span></button>`; }).join("");
   main.innerHTML = TABS.map(t => `<section id="s-${t.id}">${t.render()}</section>`).join("");
+  $("#home").innerHTML = renderHome();
+  $("#plans").innerHTML = renderPlans();
 }
 function show(id) {
   if (!TABS.some(t => t.id === id)) id = "overview";
@@ -546,8 +625,10 @@ function show(id) {
   nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.go === id)));
 }
 document.addEventListener("click", e => {
+  const m = e.target.closest("[data-open]");
+  if (m) { location.hash = m.dataset.open; return; }
   const b = e.target.closest("[data-go]");
-  if (b) { location.hash = b.dataset.go; show(b.dataset.go); }
+  if (b) { location.hash = b.dataset.go; }
 });
 document.addEventListener("change", e => {
   if (e.target.id !== "raceSys") return;
@@ -555,9 +636,9 @@ document.addEventListener("change", e => {
   document.querySelectorAll("tr[data-sys]").forEach(r => { const on = !e.target.value || r.dataset.sys === e.target.value; r.style.display = on ? "" : "none"; if (on) n++; });
   document.getElementById("raceCount").textContent = n + " 種";
 });
-addEventListener("hashchange", () => show(location.hash.slice(1)));
+addEventListener("hashchange", route);
 build();
-show(location.hash.slice(1));
+route();
 </script>
 </body>
 </html>
