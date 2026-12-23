@@ -100,6 +100,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Beast")
     float MaxHp = 50.f;
 
+    // 能量（P1.5）：目前只供技能讀取（entity 屬性 mp／maxmp）。預設 0，不自動回復、不被消耗；
+    // 之後要做敵人施法再加規則。各敵人類別可自行設定上限。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Beast")
+    float Mp    = 0.f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Beast")
+    float MaxMp = 0.f;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Beast")
     FGridPos GridPosition;
 

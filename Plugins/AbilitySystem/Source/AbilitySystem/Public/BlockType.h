@@ -145,4 +145,9 @@ enum class EBlockType : uint8
     ReadTookDamage,    // 讀「本幀是否受到傷害」（0／1）進變數
     MathOp,            // 四則運算：結果 = A 運算 B，存進變數
     MoveSelfTo,        // 把施法者瞬移到向量變數指定的座標
+    EntityStore,       // 把「目前迭代到的實體」存進實體變數
+    EntityNearest,     // 取第 N 近的實體存進實體變數
+    GetEntityPropOf,   // 讀實體變數所指實體的屬性
+    StoreEntityPropOf, // 寫實體變數所指實體的屬性（hp 傷害、x／y／z 移動）
+    VecFromEntityVar,  // 實體變數所指實體的座標 → 向量變數
 };

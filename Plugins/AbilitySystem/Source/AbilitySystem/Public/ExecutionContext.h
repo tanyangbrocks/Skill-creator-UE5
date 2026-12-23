@@ -23,6 +23,8 @@ struct FEntityInfo
     FVector  Position = FVector::ZeroVector;   // 位置：單位由遊戲端決定（目前為 tile 格數），技能核心只當三個數字處理
     float    Hp      = 0.f;
     float    MaxHp   = 0.f;
+    float    Mp      = 0.f;   // 能量（P1.5）；遊戲端不提供時為 0
+    float    MaxMp   = 0.f;
 };
 
 // ── ForEach 迭代器堆疊元素 ────────────────────────────────────────
@@ -100,6 +102,8 @@ public:
     TFunction<void(int32 Radius)>                                       AnchorAction;
     // 把施法者瞬移到指定座標（P1.5）；沒有注入時指令不做事。目標不可站立時由遊戲端決定是否忽略。
     TFunction<void(FVector Target)>                                     MoveSelfToFn;
+    // 依 Id 取單一實體（P1.5，第 21 個注入點）；實體已死亡或不存在時回傳空值。不受半徑限制。
+    TFunction<TOptional<FEntityInfo>(int32 Id)>                         EntityByIdFn;
     TFunction<void()>                                                   RollbackAction;
     TFunction<void(int32 Mode)>                                         SetActivationModeFn;
     TFunction<void(FName FilterType, FName Mode, bool bOneShot, float Threshold, float CapValue)>

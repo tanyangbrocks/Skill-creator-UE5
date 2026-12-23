@@ -465,4 +465,158 @@ bool FVmTest_MoveSelfTo::RunTest(const FString&)
     return true;
 }
 
+// ── 實體變數：存起來、跨迴圈使用、死亡後讀 0／動作忽略 ─────────────────
+namespace
+{
+    // 假世界：三隻敵人，依與原點的距離排序（Id 1 最近）
+    struct FFakeWorld
+    {
+        TArray<FEntityInfo> Enemies;
+        FFakeWorld()
+        {
+            Enemies.Add({ 1, FVector(2, 0, 0), 30.f, 50.f, 5.f, 10.f });
+            Enemies.Add({ 2, FVector(5, 0, 0), 40.f, 50.f, 0.f, 0.f });
+            Enemies.Add({ 3, FVector(9, 0, 0), 50.f, 50.f, 7.f, 7.f });
+        }
+        void Bind(FExecutionContext& Ctx)
+        {
+            Ctx.EntityQuery = [this](float R)
+            {
+                TArray<FEntityInfo> Out;
+                for (const FEntityInfo& E : Enemies) if (E.Position.X <= R) Out.Add(E);
+                return Out;
+            };
+            Ctx.EntityByIdFn = [this](int32 Id) -> TOptional<FEntityInfo>
+            {
+                for (const FEntityInfo& E : Enemies) if (E.Id == Id) return E;
+                return TOptional<FEntityInfo>();
+            };
+        }
+    };
+
+    TUniquePtr<FBlockNode> EntBlock(EBlockType T, const FEntityVarArgs& A)
+    {
+        TUniquePtr<FBlockNode> B = Blk(T);
+        B->Params.Add("args", FInstancedStruct::Make<FEntityVarArgs>(A));
+        return B;
+    }
+    FEntityVarArgs EvA(const TCHAR* Var, const TCHAR* Prop = TEXT(""), const TCHAR* Res = TEXT(""))
+    {
+        FEntityVarArgs A; A.EntityVar = FName(Var); A.PropName = FName(Prop); A.ResultVar = FName(Res);
+        return A;
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_EntityVariables,
+    "AbilitySystem.VM.EntityVariables",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_EntityVariables::RunTest(const FString&)
+{
+    // 1) 取第 N 近存進變數，之後讀屬性（含 mp、maxmp）
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(1.f);   // 第 2 近＝Id 2
+        Root.Add(EntBlock(EBlockType::EntityNearest, Near));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("x"),  TEXT("x"))));
+        FFakeWorld W;
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        W.Bind(Ctx);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("第 2 近的 hp"), Ctx.InstanceVars.FindRef("hp"), 40.f);
+        TestEqual(TEXT("第 2 近的 x"), Ctx.InstanceVars.FindRef("x"), 5.f);
+    }
+    // 2) 最近的 mp／maxmp
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
+        Root.Add(EntBlock(EBlockType::EntityNearest, Near));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("mp"),    TEXT("mp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("maxmp"), TEXT("maxmp"))));
+        FFakeWorld W;
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        W.Bind(Ctx);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("mp"), Ctx.InstanceVars.FindRef("mp"), 5.f);
+        TestEqual(TEXT("maxmp"), Ctx.InstanceVars.FindRef("maxmp"), 10.f);
+    }
+    // 3) 第 N 近超出範圍＝沒有實體：讀 0、位置向量為 0、動作忽略
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(9.f);
+        Root.Add(EntBlock(EBlockType::EntityNearest, Near));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        FEntityVarArgs St = EvA("e", TEXT("hp")); St.Value = FNumRef::Lit(10.f);
+        Root.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
+        FFakeWorld W;
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        W.Bind(Ctx);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("沒有實體：hp 讀 0"), Ctx.InstanceVars.FindRef("hp"), 0.f);
+        TestEqual(TEXT("沒有實體：傷害被忽略"), Ctx.PendingEntityDamageId, -1);
+    }
+    // 4) 存起來之後該實體死亡：讀 0、動作忽略、不當掉；沒死時傷害與移動會送出
+    {
+        FFakeWorld W;
+        TArray<TUniquePtr<FBlockNode>> Root;
+        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
+        Root.Add(EntBlock(EBlockType::EntityNearest, Near));
+        FEntityVarArgs St = EvA("e", TEXT("hp")); St.Value = FNumRef::Lit(10.f);
+        Root.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
+        FEntityVarArgs Mv = EvA("e", TEXT("x")); Mv.Value = FNumRef::Lit(20.f);
+        Root.Add(EntBlock(EBlockType::StoreEntityPropOf, Mv));
+        FEntityVarArgs Vc = EvA("e", TEXT(""), TEXT("v"));
+        Root.Add(EntBlock(EBlockType::VecFromEntityVar, Vc));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        W.Bind(Ctx);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("活著：傷害對象是 Id 1"), Ctx.PendingEntityDamageId, 1);
+        TestEqual(TEXT("活著：傷害量"), Ctx.PendingEntityDamageAmount, 10.f);
+        TestEqual(TEXT("活著：移動對象是 Id 1"), Ctx.PendingEntityMoveId, 1);
+        TestEqual(TEXT("活著：移動後 x"), (float)Ctx.PendingEntityMovePos.X, 20.f);
+        TestEqual(TEXT("座標向量 x"), Ctx.InstanceVars.FindRef("v.x"), 2.f);
+
+        // 實體存起來後死亡：變數內容是 Id+1，這裡存 Id 1（＝2），再讓 Id 1 從世界消失
+        W.Enemies.RemoveAt(0);
+        TArray<TUniquePtr<FBlockNode>> Root2;
+        Root2.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        Root2.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
+        Root2.Add(EntBlock(EBlockType::VecFromEntityVar, Vc));
+        FExecutionContext Ctx3(FSpellCompiler::Compile(Root2));
+        W.Bind(Ctx3);
+        Ctx3.InstanceVars.Add("e", 2.f);          // Id 1 已不在世界裡
+        Ctx3.InstanceVars.Add("hp", 99.f);
+        RunToEnd(Ctx3);
+        TestEqual(TEXT("已死亡：hp 讀 0"), Ctx3.InstanceVars.FindRef("hp"), 0.f);
+        TestEqual(TEXT("已死亡：傷害被忽略"), Ctx3.PendingEntityDamageId, -1);
+        TestEqual(TEXT("已死亡：座標向量為 0"), Ctx3.InstanceVars.FindRef("v.x"), 0.f);
+    }
+    // 5) 迴圈中存起來，迴圈結束後仍可用（跨迴圈）
+    {
+        FFakeWorld W;
+        TArray<TUniquePtr<FBlockNode>> Root;
+        TUniquePtr<FBlockNode> Each = Blk(EBlockType::ForEachNearby);
+        FQueryArgs Q; Q.Radius = FNumRef::Lit(100.f);
+        Each->Params.Add("args", FInstancedStruct::Make<FQueryArgs>(Q));
+        Each->LoopBody.Add(EntBlock(EBlockType::EntityStore, EvA("last")));   // 每圈覆寫；最後留下最遠的
+        Root.Add(MoveTemp(Each));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("last", TEXT("hp"), TEXT("hp"))));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        W.Bind(Ctx);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("迴圈後仍可讀到最後存的實體（Id 3，hp 50）"), Ctx.InstanceVars.FindRef("hp"), 50.f);
+    }
+    // 6) 沒有注入 EntityByIdFn：讀 0，不當掉
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        Ctx.InstanceVars.Add("e", 2.f);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("沒注入：讀 0"), Ctx.InstanceVars.FindRef("hp"), 0.f);
+    }
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

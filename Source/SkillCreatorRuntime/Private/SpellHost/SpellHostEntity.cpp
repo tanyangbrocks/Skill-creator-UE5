@@ -22,7 +22,7 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
             FGridPos EP = E->GetPosition();
             float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
             if (Dist <= Radius)
-                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp() });
+                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp(), E->Mp, E->MaxMp });
         }
         // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
         Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
@@ -32,6 +32,19 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
             return (dax*dax + daz*daz) < (dbx*dbx + dbz*dbz);
         });
         return Out;
+    };
+
+    // 依 Id 取單一實體（實體變數用）。死亡或不存在回傳空值；不受半徑限制。
+    Ctx.EntityByIdFn = [Env](int32 Id) -> TOptional<FEntityInfo>
+    {
+        AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
+        if (!Mgr) return TOptional<FEntityInfo>();
+        for (AEnemy* E : Mgr->GetEnemies())
+        {
+            if (!E || !E->IsAlive() || E->GetEntityId() != Id) continue;
+            return FEntityInfo{ Id, GridToVec(E->GetPosition()), E->GetHp(), E->GetMaxHp(), E->Mp, E->MaxMp };
+        }
+        return TOptional<FEntityInfo>();
     };
 }
 

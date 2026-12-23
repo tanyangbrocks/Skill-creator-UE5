@@ -312,6 +312,11 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         case EBlockType::VecFromEntity:{ FVecFromEntityArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntity, A)); break; }
         case EBlockType::Raycast:     { FRaycastArgs   A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::Raycast,    A)); break; }
         case EBlockType::FocalPoint:  { FGetFocalPointArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetFocalPoint, A)); break; }
+        case EBlockType::EntityStore:      { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntityStore, A)); break; }
+        case EBlockType::EntityNearest:    { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntityNearest, A)); break; }
+        case EBlockType::GetEntityPropOf:  { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetEntityPropOf, A)); break; }
+        case EBlockType::StoreEntityPropOf:{ FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::StoreEntityPropOf, A)); break; }
+        case EBlockType::VecFromEntityVar: { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntityVar, A)); break; }
         case EBlockType::MoveSelfTo:{ FMoveSelfToArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MoveSelfTo, A)); break; }
         case EBlockType::MathOp:{ FMathOpArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MathOp, A)); break; }
         case EBlockType::ReadPlayerStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadPlayerStat, A)); break; }

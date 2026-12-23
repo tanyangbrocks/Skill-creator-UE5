@@ -104,4 +104,11 @@ enum class EOpCode : uint8
     ReadTookDamage,
     MathOp,            // 結果 = A 運算 B（FMathOpArgs）
     MoveSelfTo,        // 瞬移施法者到向量變數的座標（FMoveSelfToArgs；注入點 MoveSelfToFn）
+
+    // P1.5 實體變數（FEntityVarArgs；注入點 EntityByIdFn／EntityQuery）
+    EntityStore,
+    EntityNearest,
+    GetEntityPropOf,
+    StoreEntityPropOf,
+    VecFromEntityVar,
 };

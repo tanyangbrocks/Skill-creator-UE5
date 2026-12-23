@@ -3,14 +3,15 @@
 *建立：2026-12-22 ｜ 狀態：S6 已實作，Build 與 15 個測試通過（`35c279a`）；**轉接層行為尚未進遊戲實機驗證**（自動化測試不涵蓋 `USpellCaster`） ｜ 上層：`docs/plan-skill-module-split.md` S6、S7*
 
 其他遊戲複製 `Plugins/AbilitySystem` 後，技能核心本身不知道世界、角色、戰鬥。
-它只透過 **20 個注入函式**（`TFunction`）和外界溝通；這些函式不設，核心就沒有對應能力。
+它只透過 **21 個注入函式**（`TFunction`）和外界溝通；這些函式不設，核心就沒有對應能力。
 本遊戲把它們集中在 `Source/SkillCreatorRuntime/Private/SpellHost/`；換遊戲時**逐組重寫**即可。
 
-## 一、20 個注入函式與本遊戲的實作
+## 一、21 個注入函式與本遊戲的實作
 
 | 分組 | 注入函式（所在） | 作用 | 本遊戲實作位置 |
 |---|---|---|---|
-| 實體 | `EntityQuery(Radius)`（Context） | 回傳半徑內實體（Id、位置、HP），須依距離由近到遠排序 | `SpellHostEntity.cpp` |
+| 實體 | `EntityQuery(Radius)`（Context） | 回傳半徑內實體（Id、位置、HP、MP），須依距離由近到遠排序 | `SpellHostEntity.cpp` |
+| | `EntityByIdFn(Id)`（Context） | 依 Id 取單一實體；已死亡或不存在回傳空值，不受半徑限制（P1.5 新增，第 21 個注入點；實體變數用） | 同上 |
 | | `OnEntityDamage(Id, Damage)`（Runner） | 對實體造成傷害 | 同上 `DamageEntity` |
 | | `OnEntityMove(Id, FVector)`（Runner） | 移動實體 | 同上 `MoveEntity` |
 | 空間 | `RaycastQuery(Start, Dir, Dist)` | 射線；回傳是否命中、命中位置、命中種類 | `SpellHostSpatial.cpp` |

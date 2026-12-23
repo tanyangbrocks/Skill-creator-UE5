@@ -35,7 +35,58 @@ void FExecutionLoop::SetEntityVars(FExecutionContext& Ctx, const FEntityInfo& E)
     Ctx.InstanceVars.FindOrAdd("_e.z")     = (float)E.Position.Z;
     Ctx.InstanceVars.FindOrAdd("_e.hp")    = E.Hp;
     Ctx.InstanceVars.FindOrAdd("_e.maxhp") = E.MaxHp;
+    Ctx.InstanceVars.FindOrAdd("_e.mp")    = E.Mp;
+    Ctx.InstanceVars.FindOrAdd("_e.maxmp") = E.MaxMp;
     Ctx.InstanceVars.FindOrAdd("_e.idx")   = (float)E.Id;
+}
+
+namespace
+{
+    // 屬性名 → 數值（未知屬性回 0）
+    float ReadEntityProp(const FEntityInfo& E, FName Prop)
+    {
+        if      (Prop == "hp")    return E.Hp;
+        else if (Prop == "maxhp") return E.MaxHp;
+        else if (Prop == "mp")    return E.Mp;
+        else if (Prop == "maxmp") return E.MaxMp;
+        else if (Prop == "x")     return (float)E.Position.X;
+        else if (Prop == "y")     return (float)E.Position.Y;
+        else if (Prop == "z")     return (float)E.Position.Z;
+        return 0.f;
+    }
+
+    // 對實體寫入屬性：hp（>0 視為傷害）、x／y／z（移動）；其餘（含 mp）目前不支援，忽略
+    void StoreEntityPropTo(FExecutionContext& Ctx, const FEntityInfo& E, FName Prop, float Val)
+    {
+        if (Prop == "hp" && Val > 0.f)
+        {
+            Ctx.PendingEntityDamageId     = E.Id;
+            Ctx.PendingEntityDamageAmount = Val;
+        }
+        else if (Prop == "x") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector((double)Val, E.Position.Y, E.Position.Z); }
+        else if (Prop == "y") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector(E.Position.X, (double)Val, E.Position.Z); }
+        else if (Prop == "z") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, (double)Val); }
+    }
+
+    // 實體變數 → 實體。變數存的是 Id+1（0＝沒有）；實體已死亡／不存在、或沒有注入查詢函式 → 空值
+    TOptional<FEntityInfo> ResolveEntityVar(const FExecutionContext& Ctx, FName Var)
+    {
+        if (Var.IsNone() || !Ctx.EntityByIdFn) return TOptional<FEntityInfo>();
+        float Stored = 0.f;
+        if (const float* V = Ctx.InstanceVars.Find(Var))        Stored = *V;
+        else if (const float* G = Ctx.Globals->Vars.Find(Var))  Stored = *G;
+        const int32 Id = FMath::RoundToInt(Stored) - 1;
+        if (Id < 0) return TOptional<FEntityInfo>();
+        return Ctx.EntityByIdFn(Id);
+    }
+
+    void WriteEntityVar(FExecutionContext& Ctx, FName Var, bool bGlobal, int32 Id)
+    {
+        if (Var.IsNone()) return;
+        const float Stored = (float)(Id + 1);
+        if (bGlobal) Ctx.Globals->Vars.FindOrAdd(Var) = Stored;
+        else         Ctx.InstanceVars.FindOrAdd(Var) = Stored;
+    }
 }
 
 float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ctx)
@@ -465,14 +516,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FEntityPropArgs* A = Instr.Payload.GetPtr<FEntityPropArgs>();
             if (A && !A->ResultVar.IsNone() && Ctx.CurrentIterEntity.IsSet())
             {
-                const FEntityInfo& E = *Ctx.CurrentIterEntity;
-                float Val = 0.f;
-                if      (A->PropName == "hp")    Val = E.Hp;
-                else if (A->PropName == "maxhp") Val = E.MaxHp;
-                else if (A->PropName == "x")     Val = (float)E.Position.X;
-                else if (A->PropName == "y")     Val = (float)E.Position.Y;
-                else if (A->PropName == "z")     Val = (float)E.Position.Z;
-                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = ReadEntityProp(*Ctx.CurrentIterEntity, A->PropName);
             }
             ++Ctx.PC;
             break;
@@ -483,26 +527,75 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FEntityPropArgs* A = Instr.Payload.GetPtr<FEntityPropArgs>();
             if (!A || !Ctx.CurrentIterEntity.IsSet()) { ++Ctx.PC; break; }
             const FEntityInfo& E = *Ctx.CurrentIterEntity;
-            float Val = ResolveNum(A->Value, Ctx);
-            if (A->PropName == "hp" && Val > 0.f)
+            StoreEntityPropTo(Ctx, E, A->PropName, ResolveNum(A->Value, Ctx));
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── 實體變數（P1.5）──────────────────────────────────────
+        case EOpCode::EntityStore:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
+                WriteEntityVar(Ctx, A->EntityVar, A->bGlobal,
+                               Ctx.CurrentIterEntity.IsSet() ? Ctx.CurrentIterEntity->Id : -1);
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::EntityNearest:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
             {
-                Ctx.PendingEntityDamageId     = E.Id;
-                Ctx.PendingEntityDamageAmount = Val;
+                int32 Id = -1;
+                if (Ctx.EntityQuery)
+                {
+                    const TArray<FEntityInfo> Found = Ctx.EntityQuery(ResolveNum(A->Radius, Ctx));
+                    const int32 Idx = FMath::RoundToInt(ResolveNum(A->Index, Ctx));
+                    if (Found.IsValidIndex(Idx)) Id = Found[Idx].Id;   // 查詢結果已依距離由近到遠排序
+                }
+                WriteEntityVar(Ctx, A->EntityVar, A->bGlobal, Id);
             }
-            else if (A->PropName == "x")
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::GetEntityPropOf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector((double)Val, E.Position.Y, E.Position.Z);
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                const float Val = E.IsSet() ? ReadEntityProp(*E, A->PropName) : 0.f;   // 沒有實體讀 0
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
-            else if (A->PropName == "y")
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::StoreEntityPropOf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector(E.Position.X, (double)Val, E.Position.Z);
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                if (E.IsSet()) StoreEntityPropTo(Ctx, *E, A->PropName, ResolveNum(A->Value, Ctx));   // 沒有實體：忽略
             }
-            else if (A->PropName == "z")
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::VecFromEntityVar:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, (double)Val);
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                if (E.IsSet()) SetVec(Vars, A->ResultVar, (float)E->Position.X, (float)E->Position.Y, (float)E->Position.Z);
+                else           SetVec(Vars, A->ResultVar, 0.f, 0.f, 0.f);
             }
             ++Ctx.PC;
             break;

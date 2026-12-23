@@ -248,6 +248,21 @@ struct FEntityPropArgs
     UPROPERTY() FNumRef Value;      // StoreEntityProp 用
 };
 
+// 實體變數（P1.5）：變數裡存的是「實體 Id + 1」，0 代表沒有實體。
+// 實體死亡或消失後，讀取屬性得 0、對它的動作被忽略，不報錯。
+USTRUCT()
+struct FEntityVarArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName   EntityVar;    // 存實體的變數名
+    UPROPERTY() FName   PropName;     // "hp" / "maxhp" / "mp" / "maxmp" / "x" / "y" / "z"
+    UPROPERTY() FName   ResultVar;    // GetEntityPropOf 的結果、VecFromEntityVar 的向量名
+    UPROPERTY() FNumRef Value;        // StoreEntityPropOf 寫入的值
+    UPROPERTY() FNumRef Radius;       // EntityNearest：搜尋半徑
+    UPROPERTY() FNumRef Index;        // EntityNearest：第幾近（0＝最近）
+    UPROPERTY() bool    bGlobal = false;   // 寫入 EntityVar／ResultVar 時用全域變數
+};
+
 // Broadcast / OnReceive
 USTRUCT()
 struct FBroadcastArgs
