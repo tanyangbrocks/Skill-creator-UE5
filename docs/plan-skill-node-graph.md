@@ -441,6 +441,19 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - 〔選擇〕沿用原選擇型效果的 5 點；〔使用條件〕為負值；其餘 4 種為 0。
 - 計算器須納入結構圖騰的能力點（`AbilityPointCalculator` 遞迴加總時加入）。
 
+### 十三之十一、P2c 進度（2026-12-23）
+
+**P2c 已寫完，尚未在 UE 編譯**（`.h` 有變更，Build 前請關 Editor；預期新增 7 個測試，共 67 個：`AbilitySystem.Migration.{SingleTotem, ControlFlow, GlobalEngravings, DroppedAndUnsupported, Form, InputUntouched, CompileEquivalence}`）。
+
+- 新檔：`Public/SpellMigrator.h`、`Private/SpellMigrator.cpp`、`Private/Tests/SpellMigratorTests.cpp`。小改：`NodeContent.h/.cpp`（`FNodeContent.GlobalMods` 放舊的全域刻印，降階時排在積木樹最前面；`FActionEntry.ManaTypeKey` 讓降階後的圖騰積木帶 MP 類型；`TotalPoints` 計入全域刻印）。
+- **介面**：`FSpellMigrator::Migrate(const FSpellArray&) → FMigrationResult { Graph, Contents, Notes, bComplete, OldPoints, NewPoints }`；`FormatReport` 產生報告文字。**純函式：不改輸入、不寫檔**；`bComplete＝false` 時呼叫端應保留舊技能。
+- **對應規則**：MP 類型 → 入口能量圖騰；全域刻印 → 入口能量圖騰；圖騰積木 → 「執行」節點內的舊動作刻印（act_*）加修飾刻印，相鄰動作併成同一個執行節點；如果／評估、重複（次數、條件、對附近每個）、分流（隨機、依序、單雙）→ 結構圖騰；等待、設定變數、廣播、設錨點、回溯、終止、施加狀態 → 新動作刻印；形態由發動類型積木決定，沒有就看 `ActivationType`，被動圖騰一律被動。舊刻印若屬合併刻印（異常狀態、元素、法則）換成選單形式。
+- **丟棄並列入報告**：捨棄輸出、條件觸發、性質改造、使用條件、選擇型效果（後兩者現在是結構圖騰，需手動重加）、巢狀的刻印積木、沒有對應插槽的巢狀圖騰（舊版本也不會執行）。
+- **不支援（`bComplete＝false`，列入報告）**：其餘積木型別（列表、向量、任務計數器、偵測、呼叫技能等）、圖騰命中／完成／落空條件、帶前置運算的條件、全域變數、自訂圖騰、MP 類型放不進能量圖騰。
+- **警告**：被動技能基礎 MP 消耗大於 0；能力點前後不一致（例如同一個插槽被多處重複使用，新模型每個執行節點各算一次）。
+- **驗證**：遷移後圖必須通過 `Validate`，降階必須成功；測試含「舊積木樹與遷移後降階的積木樹，編譯出的指令序列相同」與「降階後再同步插槽，全域刻印與能力點與舊技能相同」。
+- **本批限制（誠實列出）**：①刻印內容（`FNodeContent`）的**存檔格式還沒做**，遷移結果目前只在記憶體；要先補存檔格式（升 `FormatVersion`），才能真的落檔與接進載入流程，排在 P3 之前；②容器效果（內層技能整構）不在本次遷移範圍，報告會提醒另外遷移；③「重複」次數小於 1 的舊積木視為不支援；④遷移器靠測試用的合成技能驗證，尚未用真實玩家存檔跑過；⑤沒有批次入口（掃全部存檔、產生總報告），等存檔格式定案後再做。
+
 ### 十三之十、P2b 進度（2026-12-23）
 
 **P2b 已在電腦 Build 通過，60 個測試全過**（2026-12-23；0 錯誤 0 警告；新增 7 個測試：`NodeContent.*` 共 7 個，含端到端「刻印內容 → 積木樹 → 指令 → 執行」）。

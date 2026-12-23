@@ -108,6 +108,7 @@ namespace
                     TA.TotemType = Totem->Type;
                     TA.BaseAbilityPointCost = Totem->BaseAbilityPointCost;
                     TA.bActInserted = true;
+                    TA.ManaTypeKey = A.ManaTypeKey;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Totem, TA));
                     FEngravingBlockArgs EA; EA.EngraveId = A.LegacyActionId; EA.Points = 0.f;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
@@ -253,8 +254,18 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
 {
     int32 Total = 0;
     for (const TPair<int32, FNodeContent>& KV : Contents)
+    {
         for (const FActionEntry& A : KV.Value.Actions)
             Total += ActionPoints(A);
+        for (const FModifierEntry& M : KV.Value.GlobalMods)
+        {
+            FName Id; FString Err;
+            if (!ResolveModifier(M, Id, Err)) continue;
+            FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
+            Copy.Points = FMath::RoundToInt(M.Points);
+            Total += Copy.TotalAbilityPointCost();
+        }
+    }
     return Total;
 }
 
@@ -323,7 +334,28 @@ static FLowerResult Merge(FContentLowerResult& CR, FLowerResult Lowered)
 FLowerResult FNodeContentLowering::LowerEntry(const FSpellGraph& Graph, const FSpellGraphContents& Contents)
 {
     FContentLowerResult CR = ToPayloads(Graph, Contents);
-    return Merge(CR, FSpellGraphLowering::LowerEntry(Graph, CR.Payloads));
+    FLowerResult Lowered = Merge(CR, FSpellGraphLowering::LowerEntry(Graph, CR.Payloads));
+
+    // 入口能量圖騰上的全域刻印：放在積木樹最前面（SyncSlotsFromBlocks 只掃頂層，會把它們收成全域刻印）
+    if (const FNodeContent* Entry = Contents.Find(Graph.EntryNodeId))
+    {
+        int32 At = 0;
+        for (const FModifierEntry& M : Entry->GlobalMods)
+        {
+            FName LegacyId; FString Err;
+            if (!ResolveModifier(M, LegacyId, Err))
+            {
+                Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
+                continue;
+            }
+            FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
+            TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+            B->Type = EBlockType::Engraving;
+            B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FEngravingBlockArgs>(EA));
+            Lowered.Blocks.Insert(MoveTemp(B), At++);
+        }
+    }
+    return Lowered;
 }
 
 FLowerResult FNodeContentLowering::LowerDefine(const FSpellGraph& Graph, const FSpellGraphContents& Contents, int32 DefineId)

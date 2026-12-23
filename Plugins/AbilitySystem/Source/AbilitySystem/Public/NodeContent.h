@@ -37,6 +37,7 @@ struct FActionEntry
 {
     FEngraveExpr Expr;            // 新動作刻印（Root 有效時使用）
     FName        LegacyActionId;  // 舊動作刻印編號（act_*）；非空時優先
+    FName        ManaTypeKey;     // 舊動作刻印：此圖騰插槽注入的 MP 類型（遷移自舊存檔時帶入；None＝未指定）
     TArray<FModifierEntry> Mods;
 };
 
@@ -48,6 +49,7 @@ struct FNodeContent
     FName        QueryVar;        // 對附近每個：結果變數名
     float        MpCost = 0.f;    // 被動形態的執行圖騰：每次執行扣的 MP（呼叫端已含 ×1.5）
     TArray<FActionEntry> Actions; // 執行
+    TArray<FModifierEntry> GlobalMods; // 只對入口能量圖騰有意義：舊的「全域刻印」（降階時放在積木樹最前面，套用整個技能）
 };
 
 using FSpellGraphContents = TMap<int32, FNodeContent>;
