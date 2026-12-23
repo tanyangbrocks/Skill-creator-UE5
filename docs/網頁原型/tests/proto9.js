@@ -5,7 +5,7 @@ await p.click('.node[data-id="3"] .xs.b > .xbtn');
 console.log('after clear',await p.evaluate(()=>JSON.stringify(C[3].cx)));
 await p.click('.node[data-id="3"] .xs.empty .ic.sel');await p.click('#pmenu .mit:has-text("邏輯運算")');
 console.log(await p.evaluate(()=>JSON.stringify(C[3].cx)));
-await p.click('#tabEng');await p.click('#chips .ct:nth-child(4)');
+await p.click('#tabEng');await p.waitForTimeout(350);await p.click('#chips .ct:nth-child(4)');
 const it=p.locator('#plist .pitem',{hasText:'比較'}).first(); const sl=p.locator('.node[data-id="3"] .xs.empty').first();
 const a=await it.boundingBox(), t=await sl.boundingBox();
 await p.mouse.move(a.x+20,a.y+8);await p.mouse.down();await p.mouse.move(a.x+60,a.y+40,{steps:4});await p.mouse.move(t.x+10,t.y+8,{steps:8});await p.mouse.up();

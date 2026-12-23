@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
  await drag('.node.k-Energy .hd',[400,200]); await p.mouse.up();
  console.log('moved',JSON.stringify(before),JSON.stringify(await p.evaluate(()=>G.nodes.map(n=>[n.x,n.y]))));
  // 刻印拖曳
- await p.click('#tabEng'); await drag('#plist .pitem:nth-child(1)',await p.$eval('.node.k-Structure:not(.k-Require) .hd',e=>{const r=e.getBoundingClientRect();return [r.left+50,r.top+10]})); await p.mouse.up();
+ await p.click('#tabEng');await p.waitForTimeout(350); await drag('#plist .pitem:nth-child(1)',await p.$eval('.node.k-Structure:not(.k-Require) .hd',e=>{const r=e.getBoundingClientRect();return [r.left+50,r.top+10]})); await p.mouse.up();
  console.log('acts',await p.$$eval('.node.k-Structure .eng.act .nm',e=>e.map(x=>x.textContent)));
  // 拖到垃圾桶
  await drag('.node.k-Energy .hd',tb); await p.mouse.up(); console.log('after trash',(await p.$$('.node')).length);

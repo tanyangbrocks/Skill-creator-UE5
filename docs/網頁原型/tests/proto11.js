@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:950}});const e=[];p.on('pageerror',x=>e.push(x.message));p.on('console',m=>{if(m.type()==='error')e.push(m.text())});
 await p.goto('file:///home/user/skill-creator-ue5/docs/網頁原型/index.html');await p.waitForTimeout(300);
 console.log('selects', await p.$$eval('.node select.add',x=>x.length));
-await p.click('#tabEng');
+await p.click('#tabEng');await p.waitForTimeout(350);
 async function drag(label,tabIdx,node,rowSel,frac,commitIt){ await p.click('#chips .ct:nth-child('+tabIdx+')'); const it=p.locator('#plist .pitem',{hasText:label}).first(); const a=await it.boundingBox(); const row=p.locator(node+' '+rowSel).first(); const r=await row.boundingBox();
  await p.mouse.move(a.x+20,a.y+8);await p.mouse.down();await p.mouse.move(a.x+80,a.y+40,{steps:4});await p.mouse.move(r.x+60,r.y+r.height*frac,{steps:8});
  const ln=await p.evaluate(()=>{const l=document.getElementById('gapline');return l&&l.style.display==='block'?Math.round(+l.style.top.replace('px','')):null}); console.log(label,'gapline top',ln,'row top',Math.round(r.y));
