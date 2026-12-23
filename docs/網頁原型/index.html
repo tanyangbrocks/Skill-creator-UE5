@@ -286,6 +286,9 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .pitem.pk-tot .emb{width:38px;height:38px}
 #plist{padding:6px 0 10px}
 .gl{-webkit-mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0);-webkit-mask-size:100% 100%,calc(100% - 46px) calc(100% - 46px);-webkit-mask-position:0 0,23px 23px;-webkit-mask-repeat:no-repeat;-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0);mask-size:100% 100%,calc(100% - 46px) calc(100% - 46px);mask-position:0 0,23px 23px;mask-repeat:no-repeat;mask-composite:exclude}
+.gl{animation:none!important;opacity:.85;transform:none}
+.node.mburst .gl{animation:glburst 1.3s ease-out!important}
+@keyframes glburst{0%{opacity:.85}25%{opacity:1;transform:scale(1.2)}100%{opacity:.85;transform:none}}
 </style>
 </head>
 <body>
@@ -599,7 +602,7 @@ function slotsOf(n){   // 卡片內的「槽」列
 }
 function render(){
   view.querySelectorAll('.node').forEach(e=>e.remove());
-  const chainGlow={}; G.nodes.filter(z=>z.kind==='Energy'&&z.mana.length).forEach(z=>{ const cols=z.mana.map(k=>MCOL[k]||'255,220,140'); chainOf(z.id).forEach(id=>{ chainGlow[id]=(chainGlow[id]||[]).concat(cols.filter(c=>!(chainGlow[id]||[]).includes(c))); }); });
+  const chainGlow={}; G.nodes.filter(z=>z.kind==='Energy'&&z.mana.length).forEach(z=>{ const cols=[MCOL[z.mana[0]]||'255,220,140']; chainOf(z.id).forEach(id=>{ chainGlow[id]=(chainGlow[id]||[]).concat(cols.filter(c=>!(chainGlow[id]||[]).includes(c))); }); });
   const bad=new Set(validate().filter(i=>i.sev==='e'&&i.id!=null).map(i=>i.id)), act=activeSet(); let fxNode=null;
   G.nodes.forEach(n=>{
     const d=document.createElement('div');
