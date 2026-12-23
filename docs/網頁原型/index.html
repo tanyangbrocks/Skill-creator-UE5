@@ -91,7 +91,8 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 .msg.show{opacity:1;transform:none}.msg.out{opacity:0;height:0!important;margin:0}
 .msg>div{padding:7px 12px;border-radius:8px;border-left:4px solid #8cf;background:rgba(10,24,64,.94);color:#fff;font-size:13px;box-shadow:0 4px 16px #0008}
 .msg.e>div{border-color:var(--err);background:rgba(60,18,24,.95)}.msg.w>div{border-color:var(--warn);background:rgba(58,46,12,.95)}
-svg#links path{filter:drop-shadow(0 0 3px rgba(150,200,255,.9))}
+svg#links .glow{filter:blur(3px)}
+#embers{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .hd{padding:6px 12px;font-weight:700;display:flex;justify-content:space-between;gap:6px;cursor:grab;border-radius:12px 12px 0 0;background:rgba(var(--g),.22)}
 .k-Energy{--g:90,168,255}.k-Define{--g:176,122,255}.k-Structure{--g:170,200,255}.k-Require{--g:255,190,80}
 .entry{color:var(--warn);font-size:11px;font-weight:400}
@@ -149,6 +150,7 @@ details summary{cursor:pointer;color:var(--dim)}
    <div class="chips" id="chips"></div>
   </div>
   <div id="wrap">
+   <canvas id="embers"></canvas>
    <div id="view"><svg id="links"></svg></div>
    <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
    <div id="trash" title="把節點拖到這裡：刪除整串；長按 0.8 秒：清空全部">🗑</div>
@@ -419,23 +421,53 @@ function computeLayout(){
   G.nodes.filter(n=>!parentOf(n.id)).forEach(r=>{ if(!seen.has(r.id)) place(r,r.x||0,r.y||0); });
 }
 function applyLayout(){ computeLayout(); G.nodes.forEach(n=>{ const e=nodeEl(n.id); if(e){ e.style.left=n.x+'px'; e.style.top=n.y+'px'; } }); drawLinks(); }
+let linkSegs=[], linkExtra='';
 function drawLinks(extra){
-  let h='';
+  linkSegs=[]; linkExtra=extra||'';
   G.nodes.forEach(n=>{ const pe=nodeEl(n.id); if(!pe) return;
     Object.entries(n.ports).forEach(([p,cid])=>{
       const c=node(cid), ce=nodeEl(cid); if(!c||!ce) return;
       if(isMain(n,p)){
         const x1=n.x+pe.offsetWidth/2, y1=n.y+pe.offsetHeight, x2=c.x+ce.offsetWidth/2, y2=c.y, my=(y1+y2)/2;
-        h+='<path d="M'+x1+','+y1+' V'+my+' H'+x2+' V'+(y2-1)+'" fill="none" stroke="#6aa9ff" stroke-width="2"/>';
+        linkSegs.push({pts:[[x1,y1],[x1,my],[x2,my],[x2,y2-1]],col:'#6ab4ff'});
       } else {
         const r=pe.querySelector('.prow[data-port="'+p+'"]'); if(!r) return;
         const x1=n.x+pe.offsetWidth+8, y1=n.y+r.offsetTop+r.offsetHeight/2, x2=c.x, y2=c.y+19, mx=x1+(x2-x1)/2;
-        const col=p==='Gate'?'#e8c24c':'#5fcf8f';
-        h+='<path d="M'+x1+','+y1+' H'+mx+' V'+y2+' H'+(x2-1)+'" fill="none" stroke="'+col+'" stroke-width="2"/>';
+        linkSegs.push({pts:[[x1,y1],[mx,y1],[mx,y2],[x2-1,y2]],col:p==='Gate'?'#ffd84a':'#5fe6a0'});
       }
     }); });
-  svg.innerHTML=h+(extra||'');
+  renderLinks();
 }
+// 能量線：沿著連線路徑畫出會抖動的閃電，加上光暈、分岔火花與流動的光點
+function polyLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); return L; }
+function polyAt(pts,d){ for(let i=1;i<pts.length;i++){ const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(d<=l||i===pts.length-1){ const t=l?Math.min(1,d/l):0; return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t,pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]; } d-=l; } const q=pts[pts.length-1]; return [q[0],q[1],1,0]; }
+function jagged(pts,amp){ const L=polyLen(pts), out=[]; const step=11; let d=0; const n=Math.max(2,Math.round(L/step));
+  for(let k=0;k<=n;k++){ d=L*k/n; const [x,y,dx,dy]=polyAt(pts,d), len=Math.hypot(dx,dy)||1, nx=-dy/len, ny=dx/len; const taper=Math.sin(Math.PI*k/n)**.6; const o=(k===0||k===n)?0:(Math.random()*2-1)*amp*taper; out.push([x+nx*o,y+ny*o]); }
+  return out; }
+const pathOf=a=>'M'+a.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' L');
+function renderLinks(){
+  const t=performance.now()/1000; let glow='',core='',spark='';
+  linkSegs.forEach((sg,i)=>{ const L=polyLen(sg.pts); if(L<2) return;
+    const a=jagged(sg.pts,4.2), d=pathOf(a);
+    glow+='<path d="'+d+'" stroke="'+sg.col+'" stroke-width="7" stroke-opacity=".55" fill="none" stroke-linejoin="round"/>';
+    core+='<path d="'+d+'" stroke="'+sg.col+'" stroke-width="2.4" fill="none" stroke-linejoin="round"/><path d="'+pathOf(jagged(sg.pts,2.4))+'" stroke="#fff" stroke-width="1.1" stroke-opacity=".9" fill="none" stroke-linejoin="round"/>';
+    if(Math.random()<.55){ const k=1+Math.floor(Math.random()*(a.length-2)), q=a[k], ang=Math.random()*6.283, len=9+Math.random()*14, q2=[q[0]+Math.cos(ang)*len,q[1]+Math.sin(ang)*len], q3=[q2[0]+Math.cos(ang+.7)*len*.5,q2[1]+Math.sin(ang+.7)*len*.5];
+      spark+='<path d="M'+q[0].toFixed(1)+','+q[1].toFixed(1)+' L'+q2[0].toFixed(1)+','+q2[1].toFixed(1)+' L'+q3[0].toFixed(1)+','+q3[1].toFixed(1)+'" stroke="#fff" stroke-width="1.2" stroke-opacity=".85" fill="none"/>'; }
+    for(let m=0;m<2;m++){ const f=((t*.35+i*.37+m*.5)%1), [px,py]=polyAt(sg.pts,L*f); spark+='<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="'+(m?2:3)+'" fill="#fff"/><circle class="glow" cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="7" fill="'+sg.col+'" fill-opacity=".7"/>'; } });
+  svg.innerHTML='<g class="glow">'+glow+'</g>'+core+spark+linkExtra;
+}
+setInterval(()=>{ if(!document.hidden&&linkSegs.length) renderLinks(); },90);
+// ───────── 背景：飄散的白色光絮 ─────────
+(function(){ const cv=document.getElementById('embers'), cx=cv.getContext('2d'); let W=0,H=0,P=[];
+  const fit=()=>{ const r=cv.getBoundingClientRect(); W=cv.width=Math.max(1,r.width|0); H=cv.height=Math.max(1,r.height|0); };
+  const mk=(init)=>({x:Math.random()*W,y:init?Math.random()*H:H+10,r:.9+Math.random()*3,vx:8+Math.random()*22,vy:-(14+Math.random()*34),ph:Math.random()*6.28,sw:6+Math.random()*16,life:0,max:7+Math.random()*9,a:.35+Math.random()*.65});
+  fit(); window.addEventListener('resize',fit); for(let i=0;i<130;i++){ const q=mk(true); q.life=Math.random()*q.max; P.push(q); }
+  let last=performance.now();
+  (function loop(now){ requestAnimationFrame(loop); if(document.hidden) return; const dt=Math.min(.05,(now-last)/1000); last=now; if(!W||!H){ fit(); return; }
+    cx.clearRect(0,0,W,H);
+    P.forEach((q,i)=>{ q.life+=dt; q.ph+=dt*1.6; q.x+=(q.vx+Math.sin(q.ph)*q.sw)*dt; q.y+=q.vy*dt; if(q.life>q.max||q.y<-12||q.x>W+12){ P[i]=mk(false); P[i].x=Math.random()*W*1.1-W*.1; return; }
+      const f=Math.min(1,q.life/1.2,(q.max-q.life)/2), al=q.a*f*(.75+.25*Math.sin(q.ph*3)); cx.globalAlpha=Math.max(0,al); cx.shadowColor='#fff'; cx.shadowBlur=q.r*7; cx.fillStyle='#fff'; cx.beginPath(); cx.arc(q.x,q.y,q.r,0,6.283); cx.fill(); });
+    cx.globalAlpha=1; cx.shadowBlur=0; })(last); })();
 // ───────── 選取／連線拖曳 ─────────
 function select(id){ if(sel===id) return; sel=id; view.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',+e.dataset.id===id)); renderProps(); }
 function startLink(pid,port){
