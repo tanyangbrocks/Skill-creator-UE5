@@ -130,14 +130,6 @@ details summary{cursor:pointer;color:var(--dim)}
   <div id="left">
    <div class="tabs"><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div>
    <div id="pwrap"><div id="plist"></div><div class="chips" id="chips"></div></div>
-   <div class="note" style="margin-top:10px">
-    • 把項目拖進畫布，放開在哪就停在哪（像 Scratch）；沒接在執行流上的節點不執行、不計點。<br>
-    • 靠近別的節點約 1.5 個節點距離時，會在落點出現虛影，放開就自動接上。<br>
-    • 刻印拖到執行節點（動作、修飾）或能量圖騰（全域修飾）。<br>
-    • 點一下項目也能新增。<br>
-    • 拖節點（含起始節點）＝連同後面整串一起搬；拖到右下垃圾桶＝刪除整串。<br>
-    • 滾輪縮放；中鍵或 Ctrl＋左鍵拖曳（或在空白處拖曳）平移。
-   </div>
   </div>
   <div id="wrap">
    <div id="view"><svg id="links"></svg></div>
@@ -412,7 +404,7 @@ function simulate(m,D){
 }
 function orth(x1,y1,x2,y2,main){ if(main){ const my=(y1+y2)/2; return 'M'+x1+','+y1+' V'+my+' H'+x2+' V'+y2; } const mx=(x1+x2)/2; return 'M'+x1+','+y1+' H'+mx+' V'+y2+' H'+x2; }
 function showGhost(m){
-  const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn)+'（放開就接上）'; view.appendChild(g);
+  const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn); view.appendChild(g);
   const main=isMain(m.kind==='child'?m.T:m.dn,m.p), col=main?'#6aa9ff':(m.p==='Gate'?'#e8c24c':'#5fcf8f'); let d;
   if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+NW/2,m.T.y+th,m.tx+NW/2,m.ty,true):orth(m.T.x+NW+8,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
   else d=main?orth(m.tx+NW/2,m.ty+m.dh,m.T.x+NW/2,m.T.y,true):orth(m.tx+NW+8,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
@@ -550,14 +542,14 @@ function mpRows(){
   const types=[...new Set(G.nodes.filter(n=>n.kind==='Energy').flatMap(n=>n.mana))];
   if(!types.length) return '<div class="note">（還沒有指定 MP 類型）</div>';
   const each=Math.round((G.baseMp||0)/types.length*10)/10;
-  return types.map(t=>'<div>'+manaName(t)+'：'+each+' 點</div>').join('')+(types.length>1?'<div class="note">原型假設：多種 MP 時均分</div>':'');
+  return types.map(t=>'<div>'+manaName(t)+'：'+each+' 點</div>').join('');
 }
 function renderStat(){
   const I=validate(), ne=I.filter(i=>i.sev==='e').length, nw=I.length-ne;
   const noMana=G.nodes.some(n=>n.kind==='Energy'&&!n.mana.length);
-  document.getElementById('stat').innerHTML='<h4>能力點</h4><div><b style="font-size:18px">'+totalAP()+'</b> 點　最高解鎖 LV'+maxLevel()+'</div><div class="note">估算：動作＝圖騰基礎點，修飾＝基礎點＋加點（限制型為負）</div>'
-   +'<h4>基礎消耗</h4><div class="row"><input type="number" id="baseMp" min="0" max="9999" value="'+(G.baseMp||0)+'"><span class="note">0–9999</span></div>'
-   +'<h4>MP 消耗</h4>'+mpRows()+(noMana?'<div class="warn">⚠ 部分能量圖騰未指定 MP 種類</div>':'')+'<div class="note">各選單項自己的 MP：待定（機制已做好）</div>'
+  document.getElementById('stat').innerHTML='<h4>能力點</h4><div><b style="font-size:18px">'+totalAP()+'</b> 點　最高解鎖 LV'+maxLevel()+'</div>'
+   +'<h4>基礎消耗</h4><div class="row"><input type="number" id="baseMp" min="0" max="9999" value="'+(G.baseMp||0)+'"></div>'
+   +'<h4>MP 消耗</h4>'+mpRows()+(noMana?'<div class="warn">⚠ 部分能量圖騰未指定 MP 種類</div>':'')
    +'<div style="margin-top:6px">狀態：'+(ne?'<span class="err">'+ne+' 個錯誤</span>':'<span class="ok">沒有錯誤</span>')+(nw?'，<span class="warn">'+nw+' 個警告</span>':'')+'</div>';
   document.getElementById('baseMp').onchange=e=>{ G.baseMp=Math.min(9999,Math.max(0,Math.floor(+e.target.value)||0)); commit(); };
   document.getElementById('issues').innerHTML=I.length?I.map(i=>'<div class="issue '+i.sev+'" data-id="'+(i.id==null?'':i.id)+'">'+(i.sev==='e'?'錯誤：':'警告：')+i.msg+'</div>').join(''):'<div class="ok">沒有問題</div>';
@@ -646,7 +638,7 @@ document.getElementById('name').oninput=e=>{ groups[cur].name=e.target.value; di
 document.getElementById('save').onclick=save;
 document.getElementById('back').onclick=async()=>{ if(!dirty){ toast('原型：沒有上一層可返回'); return; }
   const r=await dialog('離開編輯器','有未儲存的變更。',[['儲存並離開','save'],['捨棄變更','drop'],['取消',null]]); if(r==='save') await save(); else if(r==='drop'){ reloadFromStorage(cur); G=groups[cur].G; C=groups[cur].C; dirty=false; sel=null; undoS=[snap()]; document.getElementById('name').value=groups[cur].name; refresh(); toast('已捨棄變更'); } };
-document.getElementById('gear').onclick=()=>dialog('編輯器設定','<div class="row"><label style="min-width:0"><input type="checkbox" id="sGrid"'+(settings.grid?' checked':'')+'> 顯示格線</label></div><div class="row"><label>玩家等級</label><input type="number" id="sLv" min="1" max="100" value="'+settings.level+'"></div><div class="note">玩家等級只影響左側刻印清單的鎖定（🔒LV）。</div>',[['關閉','ok']]);
+document.getElementById('gear').onclick=()=>dialog('編輯器設定','<div class="row"><label style="min-width:0"><input type="checkbox" id="sGrid"'+(settings.grid?' checked':'')+'> 顯示格線</label></div><div class="row"><label>玩家等級</label><input type="number" id="sLv" min="1" max="100" value="'+settings.level+'"></div>',[['關閉','ok']]);
 document.addEventListener('change',e=>{ if(e.target.id==='sGrid'){ settings.grid=e.target.checked; wrap.classList.toggle('grid',settings.grid); } if(e.target.id==='sLv'){ settings.level=Math.min(100,Math.max(1,Math.floor(+e.target.value)||1)); renderPalette(); } });
 document.getElementById('exp').onclick=()=>{ const t=JSON.stringify(toDoc(),null,2); document.getElementById('json').value=t; navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('已複製 JSON'),()=>toast('JSON 在框內')); };
 document.getElementById('jsonApply').onclick=()=>{ try{ fromDoc(JSON.parse(document.getElementById('json').value)); commit(); toast('已匯入'); }catch(e){ toast('JSON 讀不了：'+e.message); } };
