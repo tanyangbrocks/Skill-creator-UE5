@@ -441,9 +441,22 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - 〔選擇〕沿用原選擇型效果的 5 點；〔使用條件〕為負值；其餘 4 種為 0。
 - 計算器須納入結構圖騰的能力點（`AbilityPointCalculator` 遞迴加總時加入）。
 
+### 十三之十、P2b 進度（2026-12-23）
+
+**P2b 已寫完，尚未在 UE 編譯**（`.h` 有變更，Build 前請關 Editor；預期新增 7 個測試，共 60 個：`NodeContent.*` 共 7 個，含端到端「刻印內容 → 積木樹 → 指令 → 執行」）。
+
+- **圖騰節點持有刻印內容**：新檔 `Public/NodeContent.h`、`Private/NodeContent.cpp`。`FNodeContent` ＝ 條件樹、次數樹、半徑樹、一串動作；`FSpellGraphContents`（節點 Id → 內容）取代過渡的 `FGraphPayload` 成為對外介面。`FNodeContentLowering::LowerEntry／LowerDefine` 先把內容換成載荷，再交給既有的 `FSpellGraphLowering`，所以結構降階（如果／重複／分流／選擇／使用條件）完全沒重寫。`FGraphPayload` 只多一個 `bHasCount`。
+- **新動作刻印 9 個**（`FEngraveDef.Role＝Action`，對應引擎既有指令，沒有新增指令）：設定變數、設定實體屬性、移動到實體位置、施加狀態、廣播、設錨點、回溯、等待、終止技能。可帶數值／實體子樹（先求值再動作）；施加狀態的等級只能直接輸入數字。
+- **舊動作刻印 29 個（act_*）**：降階成「圖騰積木＋刻印積木」，與舊編輯器相同的設計時標記，遊戲端照舊用編號處理；圖騰的基礎能力點跟著動作走。
+- **修飾刻印**：沿用舊資料庫編號與縮放，降階成刻印積木。合併刻印〔附加異常狀態〕（8 個狀態）、〔附加元素〕（11）、〔附加法則〕（14）用選單選，降階時換回舊編號，所以執行端與能力點不變。已決定移除的四個（條件觸發、性質改造、使用條件、選擇型效果）會被拒絕並說明原因。
+- **能力點**：`ActionPoints／TotalPoints`＝舊動作（圖騰基礎點＋動作刻印）＋修飾刻印（限制型為負），與舊算法一致，供 P2c 核對遷移前後總點數。新動作刻印本批 0 點（成本待決定）；結構圖騰的點數（選擇 5、使用條件負值）本批未計入。
+- **驗證**：`FEngraveValidator::ValidateAction`；動作刻印不能放進數值／條件插槽，也不能當值樹的根。
+- **有問題的內容**：該動作整個不輸出，其他照常，回報 `BadParameter` 錯誤（含節點 Id 與中文說明）。
+- **本批限制（誠實列出）**：①重複次數與查詢半徑只接受「變數」，需要先計算的樹會被拒絕（載荷沒有地方放前置步驟）；②呼叫定義圖騰、施放其他技能整構的呼叫刻印、向量／列表／圖騰參照型插槽還沒有刻印使用（等 P5 定義圖騰）；③舊動作刻印的 `Totem` 積木要靠 `SyncSlotsFromBlocks` 與圖騰插槽表才會編譯成 `InvokeTotem`，這條路徑沿用舊行為，P2c 遷移時一起核對；④10 個疑似未執行的行動刻印、74 個只在資料庫的修飾刻印，行為不變（灰顯決定仍待編輯器階段）。
+
 ### 十三之九、P2a 進度（2026-12-23）
 
-**P2a 已寫完，尚未在 UE 編譯**（`.h` 有變更，Build 前請關 Editor；預期新增 6 個測試，共 53 個）。
+**P2a 已在電腦 Build 通過，53 個測試全過**（2026-12-23；中途修過 `MakeInstr` 同名衝突，改名 `EngMakeInstr`）。
 
 - 新檔：`Public/Engraving.h`、`Private/Engraving.cpp`、`Private/Tests/EngravingTests.cpp`。
 - 修改：`CondExpr.h`（`FCondExprNode` 新增 `PreCode`：葉節點求值前先跑的任意指令）、`SpellCompiler.cpp`（`EmitCondExpr` 在 `Pre` 之後輸出 `PreCode`）。

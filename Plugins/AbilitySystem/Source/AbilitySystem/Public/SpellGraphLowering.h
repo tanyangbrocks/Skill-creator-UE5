@@ -31,7 +31,8 @@ struct FGraphPayload
     FConditionArgs      Cond;     // If／Repeat(While, Until)：單一比較條件
     FCondExpr           CondExpr; // 且／或／非組合的條件；非空時優先於 Cond
     float               MpCost = 0.f;   // 被動形態：這個執行圖騰每次執行要扣的 MP（呼叫端已含 ×1.5；0＝不扣）
-    FNumRef             Count;    // Repeat(Count)：Var 非空時用變數，否則用節點的 RepeatCount
+    FNumRef             Count;    // Repeat(Count)：bHasCount 或 Var 非空時用本欄，否則用節點的 RepeatCount
+    bool                bHasCount = false;   // Count 是刻印樹求出的值（字面數字也算）
     FQueryArgs          Query;    // Repeat(ForEachNearby)：半徑與結果變數
 };
 

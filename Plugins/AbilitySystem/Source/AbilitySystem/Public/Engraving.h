@@ -40,8 +40,13 @@ struct FEngraveSlotDef
     FName            DefaultOption;                       // Kind == Option：沒填時用這個（必須在 Options 內）
 };
 
+// 刻印的角色（P2b）：值＝條件／數值／實體（有輸出型別）；動作＝圖騰節點上「做什麼」（沒有真正的輸出）。
+// 序號只能在尾端追加。
+enum class EEngraveRole : uint8 { Value, Action };
+
 struct FEngraveDef
 {
+    EEngraveRole            Role = EEngraveRole::Value;
     FName                   Id;
     FString                 DisplayName;   // 繁體中文
     ESlotType               Output = ESlotType::Number;
@@ -112,6 +117,8 @@ class ABILITYSYSTEM_API FEngraveValidator
 public:
     // 檢查整棵樹（只走從根可達的部分）。RootType = 這棵樹應該輸出的型別。
     static TArray<FEngraveIssue> Validate(const FEngraveExpr& Expr, ESlotType RootType);
+    // 動作刻印樹：根必須是動作刻印（本表內的 Role＝Action）；其下插槽照一般規則檢查。
+    static TArray<FEngraveIssue> ValidateAction(const FEngraveExpr& Expr);
     static bool HasIssues(const TArray<FEngraveIssue>& Issues) { return Issues.Num() > 0; }
 };
 
@@ -125,6 +132,11 @@ public:
                                FCondExpr& Out, TArray<FEngraveIssue>& Issues);
 
     // 數值刻印樹 → 依序執行的指令步驟加結果引用。
+    // 動作刻印樹 → 依序執行的指令（前面是求值用的步驟，最後是動作本身）。
+    // 不需要新增指令：動作都對應引擎既有指令（設變數、寫實體屬性、移動到實體、施加狀態、廣播、錨點、回溯、等待、終止）。
+    static bool LowerAction(const FEngraveExpr& Expr, const FString& TempPrefix,
+                            TArray<FInstruction>& OutSteps, TArray<FEngraveIssue>& Issues);
+
     static bool LowerNumber(const FEngraveExpr& Expr, const FString& TempPrefix,
                             TArray<FInstruction>& OutSteps, FNumRef& OutResult, TArray<FEngraveIssue>& Issues);
 };

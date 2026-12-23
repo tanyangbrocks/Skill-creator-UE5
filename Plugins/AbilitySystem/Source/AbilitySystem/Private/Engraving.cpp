@@ -31,6 +31,13 @@ namespace
         return D;
     }
 
+    FEngraveDef ActDef(const TCHAR* Id, const TCHAR* Display, const TArray<FEngraveSlotDef>& Slots)
+    {
+        FEngraveDef D = Def(Id, Display, ESlotType::Number, Slots);   // 輸出型別對動作沒有意義，固定為 Number
+        D.Role = EEngraveRole::Action;
+        return D;
+    }
+
     TArray<FEngraveDef> BuildDefs()
     {
         const TArray<FName> CmpOps  = { FName(TEXT("==")), FName(TEXT("!=")), FName(TEXT("<")), FName(TEXT("<=")), FName(TEXT(">")), FName(TEXT(">=")) };
@@ -63,6 +70,26 @@ namespace
         // 實體
         D.Add(Def(TEXT("nearest_enemy"), TEXT("第 N 近的敵人"), ESlotType::Entity,
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f), TypedSlot(TEXT("index"), ESlotType::Number, 0.f) }));
+        // ── 動作（P2b）：本批只有「引擎已經有指令」的動作；29 個舊動作刻印（act_*）仍走舊刻印資料庫，見 NodeContent.h ──
+        const TArray<FName> WritableProps = { FName(TEXT("hp")), FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")) };
+        const TArray<FName> StatusTargets = { FName(TEXT("self")), FName(TEXT("current")) };
+        D.Add(ActDef(TEXT("set_var"), TEXT("設定變數"),
+            { TextSlot(TEXT("name")), TypedSlot(TEXT("value"), ESlotType::Number) }));
+        D.Add(ActDef(TEXT("set_entity_prop"), TEXT("設定實體屬性"),
+            { TypedSlot(TEXT("entity"), ESlotType::Entity), OptionSlot(TEXT("prop"), WritableProps), TypedSlot(TEXT("value"), ESlotType::Number) }));
+        D.Add(ActDef(TEXT("move_to_entity"), TEXT("移動到實體位置"),
+            { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
+        D.Add(ActDef(TEXT("apply_status"), TEXT("施加狀態"),
+            { TextSlot(TEXT("status")), TypedSlot(TEXT("level"), ESlotType::Number, 1.f), OptionSlot(TEXT("target"), StatusTargets) }));
+        D.Add(ActDef(TEXT("broadcast"), TEXT("廣播"),
+            { TextSlot(TEXT("signal")) }));
+        D.Add(ActDef(TEXT("anchor"), TEXT("設錨點"),
+            { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
+        D.Add(ActDef(TEXT("rollback"), TEXT("回溯到錨點"),
+            { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
+        D.Add(ActDef(TEXT("wait"), TEXT("等待（秒）"),
+            { TypedSlot(TEXT("seconds"), ESlotType::Number, 1.f) }));
+        D.Add(ActDef(TEXT("terminate"), TEXT("終止技能"), {}));
         return D;
     }
 }
@@ -186,7 +213,7 @@ namespace
                         break;
                     }
                     const FEngraveDef* CD = FEngraveRegistry::Find(C.E.Nodes[F->Child].DefId);
-                    if (CD && CD->Output != SD.Type)
+                    if (CD && (CD->Output != SD.Type || CD->Role != EEngraveRole::Value))
                         AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
                                  FString::Printf(TEXT("「%s」的「%s」插槽放不進「%s」"), *D->DisplayName, *SD.Name.ToString(), *CD->DisplayName));
                     ValidateNode(C, F->Child, Depth + 1);
@@ -203,21 +230,38 @@ namespace
     }
 }
 
-TArray<FEngraveIssue> FEngraveValidator::Validate(const FEngraveExpr& Expr, ESlotType RootType)
+namespace
 {
-    TArray<FEngraveIssue> Out;
-    FValidateCtx C{ Expr, Out, TArray<uint8>() };
-    if (!Expr.Nodes.IsValidIndex(Expr.Root))
+    TArray<FEngraveIssue> RunValidate(const FEngraveExpr& Expr, ESlotType RootType, bool bAction)
     {
-        AddIssue(C, EEngraveIssueCode::NoRoot, INDEX_NONE, FName(), TEXT("沒有放任何刻印"));
+        TArray<FEngraveIssue> Out;
+        FValidateCtx C{ Expr, Out, TArray<uint8>() };
+        if (!Expr.Nodes.IsValidIndex(Expr.Root))
+        {
+            AddIssue(C, EEngraveIssueCode::NoRoot, INDEX_NONE, FName(), TEXT("沒有放任何刻印"));
+            return Out;
+        }
+        C.State.Init(0, Expr.Nodes.Num());
+        const FEngraveDef* RD = FEngraveRegistry::Find(Expr.Nodes[Expr.Root].DefId);
+        if (RD)
+        {
+            const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action) : (RD->Role == EEngraveRole::Value);
+            if (!bRoleOk || (!bAction && RD->Output != RootType))
+                AddIssue(C, EEngraveIssueCode::BadRootType, Expr.Root, FName(), FString::Printf(TEXT("「%s」的輸出型別不符"), *RD->DisplayName));
+        }
+        ValidateNode(C, Expr.Root, 0);
         return Out;
     }
-    C.State.Init(0, Expr.Nodes.Num());
-    const FEngraveDef* RD = FEngraveRegistry::Find(Expr.Nodes[Expr.Root].DefId);
-    if (RD && RD->Output != RootType)
-        AddIssue(C, EEngraveIssueCode::BadRootType, Expr.Root, FName(), FString::Printf(TEXT("「%s」的輸出型別不符"), *RD->DisplayName));
-    ValidateNode(C, Expr.Root, 0);
-    return Out;
+}
+
+TArray<FEngraveIssue> FEngraveValidator::Validate(const FEngraveExpr& Expr, ESlotType RootType)
+{
+    return RunValidate(Expr, RootType, false);
+}
+
+TArray<FEngraveIssue> FEngraveValidator::ValidateAction(const FEngraveExpr& Expr)
+{
+    return RunValidate(Expr, ESlotType::Number, true);
 }
 
 // ── 降階 ──────────────────────────────────────────────────────────
@@ -418,4 +462,90 @@ bool FEngraveLowering::LowerNumber(const FEngraveExpr& Expr, const FString& Temp
     const FLowerCtx C{ Expr, TempPrefix };
     OutResult = LowerNumberNode(C, Expr.Root, OutSteps);
     return true;
+}
+
+bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& TempPrefix,
+                                   TArray<FInstruction>& OutSteps, TArray<FEngraveIssue>& Issues)
+{
+    Issues = FEngraveValidator::ValidateAction(Expr);
+    if (Issues.Num() > 0) return false;
+    const FLowerCtx C{ Expr, TempPrefix };
+    const int32 Root = Expr.Root;
+    const FEngraveInst& N = Expr.Nodes[Root];
+    const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
+    if (!D) return false;
+
+    auto Fail = [&](const TCHAR* Msg)
+    {
+        FEngraveIssue I; I.Code = EEngraveIssueCode::SlotTypeMismatch; I.Inst = Root; I.Message = Msg;
+        Issues.Add(I);
+        return false;
+    };
+
+    if (N.DefId == TEXT("set_var"))
+    {
+        FSetVarArgs A;
+        A.VarName = OptionOf(N, *D, FName(TEXT("name")));
+        A.Value   = LowerNumberSlot(C, N, *D, FName(TEXT("value")), OutSteps);
+        OutSteps.Add(EngMakeInstr(EOpCode::SetVar, A));
+        return true;
+    }
+    if (N.DefId == TEXT("set_entity_prop"))
+    {
+        FEntityVarArgs A;
+        A.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), OutSteps);
+        A.PropName  = OptionOf(N, *D, FName(TEXT("prop")));
+        A.Value     = LowerNumberSlot(C, N, *D, FName(TEXT("value")), OutSteps);
+        OutSteps.Add(EngMakeInstr(EOpCode::StoreEntityPropOf, A));
+        return true;
+    }
+    if (N.DefId == TEXT("move_to_entity"))
+    {
+        FEntityVarArgs V;
+        V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), OutSteps);
+        V.ResultVar = TempName(C.P, Root);
+        OutSteps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+        FMoveSelfToArgs M;
+        M.Vec = V.ResultVar;
+        OutSteps.Add(EngMakeInstr(EOpCode::MoveSelfTo, M));
+        return true;
+    }
+    if (N.DefId == TEXT("apply_status"))
+    {
+        const FEngraveFill* F = N.Fills.Find(FName(TEXT("level")));
+        if (F && F->Child != INDEX_NONE) return Fail(TEXT("「施加狀態」的等級只能直接輸入數字"));
+        FApplyGasEffectArgs A;
+        A.StatusTagLeaf = OptionOf(N, *D, FName(TEXT("status")));
+        A.Level         = (F && F->bHasNumber) ? F->Number : 1.f;
+        A.bSelf         = OptionOf(N, *D, FName(TEXT("target"))) == FName(TEXT("self"));
+        OutSteps.Add(EngMakeInstr(EOpCode::ApplyStatus, A));
+        return true;
+    }
+    if (N.DefId == TEXT("broadcast"))
+    {
+        FBroadcastArgs A;
+        A.SignalName = OptionOf(N, *D, FName(TEXT("signal")));
+        OutSteps.Add(EngMakeInstr(EOpCode::Broadcast, A));
+        return true;
+    }
+    if (N.DefId == TEXT("anchor") || N.DefId == TEXT("rollback"))
+    {
+        FSnapshotArgs A;
+        A.Radius = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), OutSteps);
+        OutSteps.Add(EngMakeInstr(N.DefId == TEXT("anchor") ? EOpCode::AnchorSnapshot : EOpCode::RollbackSnapshot, A));
+        return true;
+    }
+    if (N.DefId == TEXT("wait"))
+    {
+        FWaitArgs A;
+        A.Duration = LowerNumberSlot(C, N, *D, FName(TEXT("seconds")), OutSteps);
+        OutSteps.Add(EngMakeInstr(EOpCode::Wait, A));
+        return true;
+    }
+    if (N.DefId == TEXT("terminate"))
+    {
+        OutSteps.Add(EngMakeInstr(EOpCode::Die, FJumpArgs{}));
+        return true;
+    }
+    return Fail(TEXT("這個動作刻印還沒有降階實作"));
 }

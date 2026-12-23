@@ -143,7 +143,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 {
                     B = MakeBlock(EBlockType::RepeatN);
                     FRepeatPushArgs A;
-                    A.Count = !P->Count.Var.IsNone() ? P->Count : FNumRef::Lit((float)N->RepeatCount);
+                    A.Count = (P->bHasCount || !P->Count.Var.IsNone()) ? P->Count : FNumRef::Lit((float)N->RepeatCount);
                     B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FRepeatPushArgs>(A));
                     break;
                 }
