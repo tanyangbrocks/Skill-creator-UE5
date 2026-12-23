@@ -5,6 +5,7 @@
 #include "UGasEffectRegistry.h"
 #include "AEnemy.h"
 #include "UEquipmentComponent.h"
+#include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
 #include "AEnemyManager.h"
@@ -535,9 +536,31 @@ void USpellCaster::ResolveTotem(FName TotemName, const FSpellSlot& Slot,
     Ctx.DoneTotems.Add(TotemName);
 }
 
+// 戰技發動需要持有對應武器（docs/設定-武器類別.md）：沒有就這一步沒效果。
+// 目前只有劍技要求持劍；打擊（原拳擊）空手可用、不限制；盾技要不要求持盾尚未決定。
+// ⚠ 熱鍵欄選中的物品才算「持有」。提示玩家「你身上沒有XX」的 UI 還沒做，現在只寫 log。
+bool USpellCaster::HoldsRequiredWeapon(const FString& ActionId) const
+{
+    EWeaponCategory Need = EWeaponCategory::None;
+    if (ActionId == "act_technique_sword") Need = EWeaponCategory::Sword;
+    if (Need == EWeaponCategory::None) return true;
+
+    const ASkillCreatorCharacter* Char = GetOwnerCharacter();
+    const UInventoryComponent* Inv = Char ? Char->InventoryComp.Get() : nullptr;
+    if (Inv)
+    {
+        const FItemStack Held = Inv->GetActiveItem();
+        if (!Held.IsEmpty() && FItemRegistry::Get(Held.ItemId).HasWeaponCategory(Need)) return true;
+    }
+    UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 你身上沒有%s，%s 這一步沒有效果"),
+           *WeaponCategoryDisplayName(Need).ToString(), *ActionId);
+    return false;
+}
+
 void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slot,
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
+    if (!HoldsRequiredWeapon(ActionId)) return;
     if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
         ActionId == "act_area_distant"|| ActionId == "act_area_beam")
         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);

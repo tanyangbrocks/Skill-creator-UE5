@@ -1,5 +1,35 @@
 #include "ItemRegistry.h"
 
+FText WeaponCategoryDisplayName(EWeaponCategory Category)
+{
+    switch (Category)
+    {
+    case EWeaponCategory::Sword:   return INVTEXT("劍");
+    case EWeaponCategory::Dagger:  return INVTEXT("匕");
+    case EWeaponCategory::Blade:   return INVTEXT("刀");
+    case EWeaponCategory::Halberd: return INVTEXT("戟");
+    case EWeaponCategory::Spear:   return INVTEXT("長槍");
+    case EWeaponCategory::Staff:   return INVTEXT("棍");
+    case EWeaponCategory::Shield:  return INVTEXT("盾");
+    case EWeaponCategory::Dart:    return INVTEXT("鏢");
+    case EWeaponCategory::Bow:     return INVTEXT("弓");
+    case EWeaponCategory::Hammer:  return INVTEXT("鎚");
+    case EWeaponCategory::Whip:    return INVTEXT("鞭");
+    case EWeaponCategory::Throw:   return INVTEXT("投擲武器");
+    case EWeaponCategory::Fan:     return INVTEXT("扇");
+    case EWeaponCategory::Axe:     return INVTEXT("斧");
+    case EWeaponCategory::Hoe:     return INVTEXT("鋤");
+    case EWeaponCategory::Shovel:  return INVTEXT("鏟");
+    case EWeaponCategory::Pickaxe: return INVTEXT("鎬");
+    case EWeaponCategory::Drill:   return INVTEXT("鑽");
+    case EWeaponCategory::Shears:  return INVTEXT("剪");
+    case EWeaponCategory::Saw:     return INVTEXT("鋸");
+    case EWeaponCategory::Brush:   return INVTEXT("刷");
+    case EWeaponCategory::Gun:     return INVTEXT("槍械");
+    default:                       return INVTEXT("");
+    }
+}
+
 static FItemData MakeBlock(EItemId Id, FText Name, EMaterialType Mat)
 {
     FItemData D; D.Id = Id; D.DisplayName = Name;
@@ -24,6 +54,12 @@ static FItemData MakeWeapon(EItemId Id, FText Name, float AtkMult)
 {
     FItemData D; D.Id = Id; D.DisplayName = Name; D.MaxStack = 1;
     D.bIsWeapon = true; D.AtkMult = AtkMult; return D;
+}
+// 加上武器類別（可多個）
+static FItemData WithWeaponCats(FItemData D, std::initializer_list<EWeaponCategory> Cats)
+{
+    for (const EWeaponCategory C : Cats) D.WeaponCategories.AddUnique(C);
+    return D;
 }
 static FItemData MakeConsumable(EItemId Id, FText Name)
 {
@@ -71,11 +107,11 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
 
     // 工具（2026-06-23：ToolBasicPick/ToolBasicAxe 對齊規格「木鎬」「木斧」語義並補上 ToolCategory，
     // 不新增重複 ID，避免存檔相容性問題——見 docs/plan-item-crafting-system.md §九 開放問題 Q1）
-    Set(MakeCategorizedTool(EItemId::ToolBasicPick, INVTEXT("木鎬"), 1, 2.5f, EToolCategory::Pickaxe));
-    Set(MakeCategorizedTool(EItemId::ToolBasicAxe,  INVTEXT("木斧"), 0, 2.0f, EToolCategory::Axe));
-    Set(MakeCategorizedTool(EItemId::ToolIronPick,  INVTEXT("鐵鎬"), 2, 3.5f, EToolCategory::Pickaxe));
-    Set(MakeCategorizedTool(EItemId::ToolWoodShovel, INVTEXT("木鏟"), 0, 2.0f, EToolCategory::Shovel));
-    Set(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolBasicPick, INVTEXT("木鎬"), 1, 2.5f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolBasicAxe,  INVTEXT("木斧"), 0, 2.0f, EToolCategory::Axe), { EWeaponCategory::Axe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolIronPick,  INVTEXT("鐵鎬"), 2, 3.5f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolWoodShovel, INVTEXT("木鏟"), 0, 2.0f, EToolCategory::Shovel), { EWeaponCategory::Shovel }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
 
     // 裝備（5 欄：頭盔/鎧甲/褲子/鞋子/飾品，對應 FEquipmentSlotRegistry；武器不佔裝備欄）
     Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 5.f, 0.f));
@@ -86,13 +122,13 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
 
     // 武器（規格「★武器」：攻擊力 = 力量 × AtkMult，不佔裝備欄。
     // EquipBasicSword 原本佔用 Weapon 裝備欄，現改成跟新武器同一套 bIsWeapon 機制）
-    Set(MakeWeapon(EItemId::EquipBasicSword,  INVTEXT("基礎劍"), 1.3f));
+    Set(WithWeaponCats(MakeWeapon(EItemId::EquipBasicSword,  INVTEXT("基礎劍"), 1.3f), { EWeaponCategory::Sword }));
     {
-        FItemData D = MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f);
+        FItemData D = WithWeaponCats(MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f), { EWeaponCategory::Sword });
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Weapons/DemonSword/SM_DemonSword.SM_DemonSword"));
         Set(MoveTemp(D));
     }
-    Set(MakeWeapon(EItemId::WeaponStoneSword, INVTEXT("石劍"),   1.3f));
+    Set(WithWeaponCats(MakeWeapon(EItemId::WeaponStoneSword, INVTEXT("石劍"),   1.3f), { EWeaponCategory::Sword }));
 
     // 素材（可塑形可放置物，吃形狀選單；同時 bIsComponent=true 可用於加工）
     Set(MakeMoldablePlaceable(EItemId::MaterialPlank, INVTEXT("木材"), EMaterialType::Wood));

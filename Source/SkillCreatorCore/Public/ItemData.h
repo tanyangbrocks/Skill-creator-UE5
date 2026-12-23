@@ -17,6 +17,44 @@ enum class EToolCategory : uint8
     Pickaxe,
 };
 
+// 武器類別（docs/設定-武器類別.md，2026-12-23；共 22 類）。
+// 一件物品可以同時屬於多個類別（例如戟兼具長槍與刀），所以 FItemData 存成陣列。
+// 工具類也能當武器：同一個斧頭可以同時有 ToolCategory::Axe（採掘）與 WeaponCategory::Axe（戰技）。
+// ⚠ 列舉值一旦寫進存檔就不可更名或重排；新增請加在最後面。
+UENUM(BlueprintType)
+enum class EWeaponCategory : uint8
+{
+    None,
+    // 兵器類
+    Sword,     // 劍
+    Dagger,    // 匕
+    Blade,     // 刀
+    Halberd,   // 戟
+    Spear,     // 槍（長槍）
+    Staff,     // 棍
+    Shield,    // 盾
+    Dart,      // 鏢（暗器）
+    Bow,       // 弓（弓箭）
+    Hammer,    // 鎚
+    Whip,      // 鞭
+    Throw,     // 投（投擲）
+    Fan,       // 扇
+    // 工具類（也能當武器）
+    Axe,       // 斧
+    Hoe,       // 鋤
+    Shovel,    // 鏟
+    Pickaxe,   // 鎬
+    Drill,     // 鑽
+    Shears,    // 剪
+    Saw,       // 鋸
+    Brush,     // 刷
+    // 器械類
+    Gun,       // 槍（槍械）；與兵器類的 Spear（長槍）不同
+};
+
+// 武器類別的顯示名稱（提示玩家「你身上沒有XX」時用）
+SKILLCREATORCORE_API FText WeaponCategoryDisplayName(EWeaponCategory Category);
+
 // 物品定義（對應 Godot ItemData.cs record）
 // IsPlaceable=true 時 PlaceAs 指定放置材質（None = 不可放置）
 USTRUCT(BlueprintType)
@@ -47,6 +85,10 @@ struct SKILLCREATORCORE_API FItemData
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsMaterial   = false;  // ★材質：地圖採掘掉落物標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsComponent  = false;  // ★素材：可用於加工標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsConsumable = false;  // ★道具：左鍵使用（覆寫長按/短按分派）
+
+    // 武器類別（可多個；空陣列＝不是任何類別的武器）。戰技發動等動作用它判斷玩家有沒有對應武器。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<EWeaponCategory> WeaponCategories;
+    bool HasWeaponCategory(EWeaponCategory C) const { return WeaponCategories.Contains(C); }
 
     // 工具類別化：只有類別匹配時 MiningSpeedMult 才加成，類別不匹配仍可挖但無加速
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EToolCategory ToolCategory = EToolCategory::None;

@@ -178,4 +178,40 @@ bool FSkillCreatorCoreTest_ResolvePhysicalDmg::RunTest(const FString&)
     return true;
 }
 
+// ══════════════════════════════════════════════════════════════════
+//  武器類別（docs/設定-武器類別.md）：劍有劍類別、工具也能當武器、一件物品可有多類別
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_WeaponCategory,
+    "SkillCreatorCore.Items.WeaponCategory",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_WeaponCategory::RunTest(const FString&)
+{
+    const FItemData& Wood = FItemRegistry::Get(EItemId::WeaponWoodSword);
+    TestTrue(TEXT("木劍是劍"), Wood.HasWeaponCategory(EWeaponCategory::Sword));
+    TestFalse(TEXT("木劍不是斧"), Wood.HasWeaponCategory(EWeaponCategory::Axe));
+    TestTrue(TEXT("石劍是劍"), FItemRegistry::Get(EItemId::WeaponStoneSword).HasWeaponCategory(EWeaponCategory::Sword));
+
+    const FItemData& Axe = FItemRegistry::Get(EItemId::ToolBasicAxe);
+    TestTrue(TEXT("木斧是工具"), Axe.bIsTool);
+    TestTrue(TEXT("工具也能當武器：木斧有斧類別"), Axe.HasWeaponCategory(EWeaponCategory::Axe));
+    TestTrue(TEXT("木鏟有鏟類別"), FItemRegistry::Get(EItemId::ToolWoodShovel).HasWeaponCategory(EWeaponCategory::Shovel));
+
+    // 一件物品可兼屬多類
+    FItemData Multi;
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Spear);
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Blade);
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Blade);
+    TestEqual(TEXT("重複的類別不會加兩次"), Multi.WeaponCategories.Num(), 2);
+    TestTrue(TEXT("戟兼具長槍與刀"), Multi.HasWeaponCategory(EWeaponCategory::Spear) && Multi.HasWeaponCategory(EWeaponCategory::Blade));
+    TestFalse(TEXT("長槍與槍械是不同類別"), Multi.HasWeaponCategory(EWeaponCategory::Gun));
+
+    // 顯示名稱：每一類都有，且長槍與槍械不同
+    for (uint8 i = 1; i <= (uint8)EWeaponCategory::Gun; ++i)
+        TestFalse(*FString::Printf(TEXT("類別 %d 有顯示名稱"), (int32)i), WeaponCategoryDisplayName((EWeaponCategory)i).IsEmpty());
+    TestFalse(TEXT("長槍與槍械顯示名稱不同"),
+        WeaponCategoryDisplayName(EWeaponCategory::Spear).EqualTo(WeaponCategoryDisplayName(EWeaponCategory::Gun)));
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

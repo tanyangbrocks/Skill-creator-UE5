@@ -62,6 +62,8 @@ private:
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
 
     ASkillCreatorCharacter* GetOwnerCharacter() const;
+    // 動作需要的武器類別有沒有持有（沒要求的動作一律 true）；沒持有時該步驟不執行
+    bool HoldsRequiredWeapon(const FString& ActionId) const;
 
     // 近戰接觸範圍（格數，對應 Godot SpellCaster.cs MeleeRange 常數）
     static constexpr int32 MeleeRange = 3;
