@@ -50,6 +50,12 @@ public:
     // 從某個定義圖騰的 Body 降階（供呼叫刻印使用）
     static FLowerResult LowerDefine(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads, int32 DefineId);
 
+    // 由編譯後的指令找回節點圖上的節點：回傳該指令的來源節點 Id（PC 越界或無來源時為 INDEX_NONE）
+    static int32 NodeIdAtPc(const TArray<FInstruction>& Code, int32 Pc)
+    {
+        return Code.IsValidIndex(Pc) ? Code[Pc].SourceNodeId : (int32)INDEX_NONE;
+    }
+
     // 比較條件取反（供「重複直到」降階）：回傳 false 表示無法取反（非 Compare 條件）
     static bool InvertCondition(const FConditionArgs& In, FConditionArgs& Out);
 

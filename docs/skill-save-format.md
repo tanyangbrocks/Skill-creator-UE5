@@ -180,3 +180,13 @@ FBlockTreeSaveData
 - `FWaitArgs`
 - `FWaitConditionArgs`
 - `FWhileArgs`
+
+## 節點圖存檔格式（`FSpellGraphSaveData`，2026-12-23 新增）
+
+節點圖（`FSpellGraph`，docs/plan-skill-node-graph.md）有自己的存檔結構，**版本與 `FBlockTreeSaveData` 各自獨立**（目前 `FSpellGraphSaveData::CurrentFormatVersion = 1`）。相容規則與本文件上面相同：
+
+- 列舉以序號存檔，**只能在尾端追加**：`ESpellForm`（即時／宣告／被動）、`EGraphNodeKind`、`EStructureKind`、`EIfTrigger`、`ERepeatMode`、`EBranchMode`。（計畫中會追加 `EStructureKind::Choice`、`EStructureKind::Require`。）
+- `FSpellGraphSaveData`、`FGraphNodeSave`、`FGraphLinkSave` 的欄位名稱不可更名。
+- 還原時拒絕：版本較新或小於 1、序號超出範圍、節點 Id 重複或非正數。連線指向不存在的節點不拒絕，交給 `FSpellGraph::Validate` 回報。
+- 轉換成積木樹後的 `FBlockNode`（含 `Arms`、`SourceNodeId`）與編譯後的 `FInstruction` 都是暫時的，不寫進存檔；`FBlockTreeSaveData` 因此不存 `Arms` 與 `SourceNodeId`。
+- 「執行」節點的內容（過渡用的 `FGraphPayload`）目前不在此格式內；刻印完成後以新欄位追加並升版。

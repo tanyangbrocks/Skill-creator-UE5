@@ -97,7 +97,14 @@ void FSpellCompiler::EmitList(const TArray<TUniquePtr<FBlockNode>>& Blocks,
                                const TMap<FName, FName>& Tsm)
 {
     for (const TUniquePtr<FBlockNode>& B : Blocks)
-        if (B) EmitBlock(*B, Code, Tsm);
+    {
+        if (!B) continue;
+        const int32 Start = Code.Num();
+        EmitBlock(*B, Code, Tsm);
+        // 這個積木新增的指令：尚未標記來源者（巢狀內層會先標自己的）記為此積木的來源節點
+        for (int32 i = Start; i < Code.Num(); ++i)
+            if (Code[i].SourceNodeId == INDEX_NONE) Code[i].SourceNodeId = B->SourceNodeId;
+    }
 }
 
 // ── EmitBlock（對應 Godot SpellCompiler.EmitBlock）──────────────

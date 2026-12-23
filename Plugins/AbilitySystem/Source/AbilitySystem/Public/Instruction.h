@@ -446,4 +446,7 @@ struct FInstruction
 
     // 型別由 OpCode 隱式決定；讀取：Instr.Payload.GetPtr<FWaitArgs>()
     UPROPERTY() FInstancedStruct Payload;
+
+    // 這條指令來自節點圖的哪個節點（舊積木編輯器產生的為 INDEX_NONE）。指令不寫進存檔。
+    UPROPERTY() int32 SourceNodeId = INDEX_NONE;
 };

@@ -69,6 +69,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             {
                 TUniquePtr<FBlockNode> B = MakeBlock(GB.Type);
                 B->Params = GB.Params;
+                B->SourceNodeId = Id;
                 Out.Add(MoveTemp(B));
             }
             break;
@@ -82,6 +83,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             {
                 TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::If);
                 B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P->Cond));
+                B->SourceNodeId = Id;
                 LowerPort(Graph, Payloads, *N, Then(), B->ThenBranch, Issues, Visited);
                 LowerPort(Graph, Payloads, *N, Else(), B->ElseBranch, Issues, Visited);
                 Out.Add(MoveTemp(B));
@@ -124,6 +126,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 }
                 if (B)
                 {
+                    B->SourceNodeId = Id;
                     LowerPort(Graph, Payloads, *N, Body(), B->LoopBody, Issues, Visited);
                     Out.Add(MoveTemp(B));
                 }
@@ -156,6 +159,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                     for (int32 i = 0; i < N->BranchArms; ++i)
                         LowerPort(Graph, Payloads, *N, Arm(i), B->Arms[i], Issues, Visited);
                 }
+                B->SourceNodeId = Id;
                 Out.Add(MoveTemp(B));
             }
             break;

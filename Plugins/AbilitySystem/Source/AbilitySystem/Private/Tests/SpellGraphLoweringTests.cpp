@@ -118,6 +118,11 @@ bool FLowerTest_If::RunTest(const FString&)
         const FConditionArgs* C = IS ? IS->GetPtr<FConditionArgs>() : nullptr;
         TestTrue(TEXT("條件已帶入"), C && C->Op == FName(TEXT("<")));
         TestEqual(TEXT("之後的內容"), (int32)ActFrames(*R.Blocks[1]), 30);
+        // 來源節點：每個積木都記得自己來自哪個節點
+        TestEqual(TEXT("If 積木的來源是如果節點"), B.SourceNodeId, If);
+        if (B.ThenBranch.Num() == 1) TestEqual(TEXT("成立內容的來源"), B.ThenBranch[0]->SourceNodeId, T);
+        if (B.ElseBranch.Num() == 1) TestEqual(TEXT("不成立內容的來源"), B.ElseBranch[0]->SourceNodeId, F);
+        TestEqual(TEXT("之後內容的來源"), R.Blocks[1]->SourceNodeId, A);
     }
     // else-if：不成立 → 另一個如果
     FSpellGraph G2; FSpellGraphPayloads P2;
@@ -379,6 +384,21 @@ bool FLowerTest_CompileEquivalence::RunTest(const FString&)
     FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
     TestTrue(TEXT("降階無問題"), R.Ok());
     const TArray<FInstruction> FromGraph = FSpellCompiler::Compile(R.Blocks);
+
+    // 來源節點：從節點圖降階的程式，每一條指令都要找得回節點；跳轉等附加指令記為所屬結構的節點
+    bool bAllHaveSource = true;
+    for (const FInstruction& I : FromGraph) if (I.SourceNodeId == INDEX_NONE) bAllHaveSource = false;
+    TestTrue(TEXT("每條指令都有來源節點"), bAllHaveSource);
+    const FInstruction* JumpIf = FromGraph.FindByPredicate([](const FInstruction& I){ return I.OpCode == EOpCode::JumpIfFalse; });
+    TestTrue(TEXT("JumpIfFalse 來自如果節點"), JumpIf && JumpIf->SourceNodeId == If);
+    const FInstruction* RepPush = FromGraph.FindByPredicate([](const FInstruction& I){ return I.OpCode == EOpCode::RepeatPush; });
+    TestTrue(TEXT("RepeatPush 來自重複節點"), RepPush && RepPush->SourceNodeId == Rp);
+    const FInstruction* RandJump = FromGraph.FindByPredicate([](const FInstruction& I){ return I.OpCode == EOpCode::RandomJump; });
+    TestTrue(TEXT("RandomJump 來自分流節點"), RandJump && RandJump->SourceNodeId == Br);
+    int32 SleepFromBody3 = 0;
+    for (const FInstruction& I : FromGraph) if (I.OpCode == EOpCode::Sleep && I.SourceNodeId == Body3) ++SleepFromBody3;
+    TestEqual(TEXT("重複內的睡眠指令來自它自己的執行節點（內層優先於外層重複節點）"), SleepFromBody3, 1);
+    TestEqual(TEXT("NodeIdAtPc 越界回傳 INDEX_NONE"), FSpellGraphLowering::NodeIdAtPc(FromGraph, 9999), (int32)INDEX_NONE);
 
     // 舊做法：手工建同樣結構
     TArray<TUniquePtr<FBlockNode>> OldTree;

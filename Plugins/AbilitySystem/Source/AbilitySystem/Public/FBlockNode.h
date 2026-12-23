@@ -36,6 +36,11 @@ struct FBlockNode
     TArray<TUniquePtr<FBlockNode>> ElseBranch;   // If 的 else
     TArray<TUniquePtr<FBlockNode>> LoopBody;     // RepeatN / RepeatWhile
 
+    // 來源節點 Id（節點圖降階時填入；舊編輯器產生的積木為 INDEX_NONE）。
+    // 編譯器把它複製到該積木產生的每條指令（FInstruction::SourceNodeId），
+    // 使執行期錯誤能指回節點圖上的節點。不寫進存檔（積木樹本身不存檔）。
+    int32 SourceNodeId = INDEX_NONE;
+
     // N 支分流（RandomChoice／SequentialGate）：Arms[i] 是第 i 支的積木列表。
     // RandomChoice：Arms 為空時沿用 ThenBranch／ElseBranch 兩支寫法（舊存檔與舊編輯器）；
     //               Arms 非空時以 Arms 為準（均勻隨機選一支）。
