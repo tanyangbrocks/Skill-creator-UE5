@@ -444,6 +444,27 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .pitem.tile.pk-flow .ic.ei{background:radial-gradient(circle at 35% 30%,#6fe0c8,#0f4a58 75%);box-shadow:0 0 0 2px #d8b868,0 0 8px rgba(80,220,200,.6),inset 0 0 6px rgba(0,30,40,.6)}
 /* 提示訊息框：與懸浮提示相同 */
 .msg>div,.msg.e>div,.msg.w>div{padding:5px 12px;border-radius:8px;border:1px solid #c9a24a;background:rgba(10,18,50,.96);color:#ffeec4;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,20,.6);white-space:pre-wrap}
+
+/* 右側面板：霧感底（半透明、模糊，左緣漸隱），光絮仍隱約可見 */
+#app>#right::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);background:linear-gradient(90deg,rgba(6,14,50,0) 0%,rgba(6,14,50,.38) 28%,rgba(6,14,50,.5) 100%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 30%);mask-image:linear-gradient(90deg,transparent 0%,#000 30%)}
+#app>#right{isolation:isolate}
+/* 能力點徽記：改用 flex 排版，數字與小字都在圓裡置中，外環不碰到下方文字 */
+.apbadge{display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:96px;height:96px;margin:16px auto 8px !important}
+.apbadge b{font-size:32px;line-height:1}
+.apbadge small{position:static !important;font-size:11px;line-height:1}
+.apbadge .apring{inset:-7px}
+.aplv{margin:10px 0 14px !important}
+/* 左側面板收合 */
+#main{transition:grid-template-columns .32s ease}
+#main.lc{grid-template-columns:0px 1fr}
+#left{transition:transform .32s ease,opacity .25s;will-change:transform}
+#left.collapsed{transform:translateX(-100%);opacity:0;pointer-events:none}
+.tabs{display:flex;align-items:center;gap:6px}.tabs .sw{flex:1}
+.lcol{flex:none;width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 35% 30%,#3a5aa8,#0f1d4d 72%);border:0;box-shadow:0 0 0 2px #c9a24a,0 0 8px rgba(255,214,120,.4)}
+.lcol svg{width:16px;height:16px;fill:none;stroke:#f9e7b0;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lcol:hover{box-shadow:0 0 0 2px #ffe38a,0 0 14px rgba(255,227,138,.9)}
+#lexp{position:fixed;left:8px;top:112px;z-index:40;display:none}
+#lexp.show{display:grid;animation:floatin .3s ease}
 </style>
 </head>
 <body>
@@ -461,7 +482,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
  </div>
  <div id="main">
   <div id="left"><div id="lscroll">
-   <div class="tabs"><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div></div>
+   <div class="tabs"><button id="lcol" class="lcol" data-tip="收合面板"><svg viewBox="0 0 24 24"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg></button><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div></div>
    <div id="plist"></div></div>
    <div class="chips" id="chips"></div>
   </div>
@@ -469,6 +490,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
    <canvas id="embers"></canvas>
    <div id="view"><svg id="links"></svg><svg id="rings"></svg></div>
    <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
+   <button id="lexp" class="lcol" data-tip="展開面板"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg></button>
    <div id="trash" title="把節點拖到這裡：刪除整串；長按 0.8 秒：清空全部">🗑</div>
   </div>
  </div>
@@ -1290,6 +1312,8 @@ function renderPalette(){
   else MODGROUPS().forEach(g=>{ const col=GCOL[g.split('（')[0]]||'#8d93a6'; const ms=DATA.mods.filter(m=>m.group===g);
     acc(g,(g.match(/（(.+)）/)||[0,g])[1],col,()=>ms.forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); })); });
 }
+function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); document.getElementById('lexp').classList.toggle('show',c); setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
+document.getElementById('lcol').onclick=()=>setLeft(true); document.getElementById('lexp').onclick=()=>setLeft(false);
 let tabBusy=false;
 function switchTab(t){ if(tab===t||tabBusy) return; tabBusy=true; const els=['plist','chips'].map(i=>document.getElementById(i)), toEng=t==='eng';
   els.forEach(e=>e.classList.add(toEng?'out-l':'out-r'));
