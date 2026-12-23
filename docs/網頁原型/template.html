@@ -498,7 +498,7 @@ function renderPalette(){
   if(tab==='totem'){
     TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,desc,'pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n) commit(); }));
     return; }
-  subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0]; b.textContent=sn; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
+  subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
   if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
   else DATA.mods.filter(m=>m.group===sub).forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); });
 }
