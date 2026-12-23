@@ -78,6 +78,14 @@ namespace
         // 實體
         D.Add(Def(TEXT("nearest_enemy"), TEXT("第 N 近的敵人"), ESlotType::Entity,
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f), TypedSlot(TEXT("index"), ESlotType::Number, 0.f) }));
+        // 座標（向量）：座標、實體位置、向量加減（2026-12-23）
+        const TArray<FName> VecOps = { FName(TEXT("+")), FName(TEXT("-")) };
+        D.Add(Def(TEXT("coord"), TEXT("座標"), ESlotType::Vector,
+            { TypedSlot(TEXT("x"), ESlotType::Number), TypedSlot(TEXT("y"), ESlotType::Number), TypedSlot(TEXT("z"), ESlotType::Number) }));
+        D.Add(Def(TEXT("entity_pos"), TEXT("實體位置"), ESlotType::Vector,
+            { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
+        D.Add(Def(TEXT("vec_op"), TEXT("向量運算"), ESlotType::Vector,
+            { TypedSlot(TEXT("a"), ESlotType::Vector), OptionSlot(TEXT("op"), VecOps), TypedSlot(TEXT("b"), ESlotType::Vector) }));
         // ── 動作與流程（P2b；2026-12-23 起設定變數、設定實體屬性、廣播、設錨點、回溯、等待、終止歸流程刻印；移動到實體＝瞬移的引擎端、施加狀態＝附加狀態的引擎端，編輯器不另外列出）：本批只有「引擎已經有指令」的動作；29 個舊動作刻印（act_*）仍走舊刻印資料庫，見 NodeContent.h ──
         const TArray<FName> WritableProps = { FName(TEXT("hp")), FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")) };
         const TArray<FName> StatusTargets = { FName(TEXT("self")), FName(TEXT("current")) };
@@ -87,6 +95,8 @@ namespace
             { TypedSlot(TEXT("entity"), ESlotType::Entity), OptionSlot(TEXT("prop"), WritableProps), TypedSlot(TEXT("value"), ESlotType::Number) }));
         D.Add(ActDef(TEXT("move_to_entity"), TEXT("移動到實體位置"),
             { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
+        D.Add(ActDef(TEXT("teleport_to"), TEXT("瞬移到座標"),
+            { TypedSlot(TEXT("dest"), ESlotType::Vector) }));
         D.Add(ActDef(TEXT("apply_status"), TEXT("施加狀態"),
             { TextSlot(TEXT("status")), TypedSlot(TEXT("level"), ESlotType::Number, 1.f), OptionSlot(TEXT("target"), StatusTargets) }));
         D.Add(FlowDef(TEXT("broadcast"), TEXT("廣播"),
@@ -318,6 +328,7 @@ namespace
 
     FNumRef LowerNumberNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FName   LowerEntityNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
+    FName   LowerVectorNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
 
     FNumRef LowerNumberSlot(const FLowerCtx& C, const FEngraveInst& N, const FEngraveDef& D, FName Slot, TArray<FInstruction>& Steps)
     {
@@ -346,6 +357,48 @@ namespace
             A.Index     = LowerNumberSlot(C, N, *D, FName(TEXT("index")),  Steps);
             Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
             return A.EntityVar;
+        }
+        return FName();
+    }
+
+    // 座標插槽：回傳存放該座標的向量變數名（沒填或填錯回傳空名，驗證階段已擋掉）
+    FName LowerVectorSlot(const FLowerCtx& C, const FEngraveInst& N, FName Slot, TArray<FInstruction>& Steps)
+    {
+        const FEngraveFill* F = N.Fills.Find(Slot);
+        return (F && F->Child != INDEX_NONE) ? LowerVectorNode(C, F->Child, Steps) : FName();
+    }
+
+    FName LowerVectorNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps)
+    {
+        const FEngraveInst& N = C.E.Nodes[Idx];
+        const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
+        if (!D) return FName();
+        if (N.DefId == TEXT("coord"))
+        {
+            FVecMakeArgs A;
+            A.ResultName = TempName(C.P, Idx);
+            A.X = LowerNumberSlot(C, N, *D, FName(TEXT("x")), Steps);
+            A.Y = LowerNumberSlot(C, N, *D, FName(TEXT("y")), Steps);
+            A.Z = LowerNumberSlot(C, N, *D, FName(TEXT("z")), Steps);
+            Steps.Add(EngMakeInstr(EOpCode::VecMake, A));
+            return A.ResultName;
+        }
+        if (N.DefId == TEXT("entity_pos"))
+        {
+            FEntityVarArgs V;
+            V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
+            V.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+            return V.ResultVar;
+        }
+        if (N.DefId == TEXT("vec_op"))
+        {
+            FVecBinopArgs B;
+            B.VecA   = LowerVectorSlot(C, N, FName(TEXT("a")), Steps);
+            B.VecB   = LowerVectorSlot(C, N, FName(TEXT("b")), Steps);
+            B.Result = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(OptionOf(N, *D, FName(TEXT("op"))) == FName(TEXT("-")) ? EOpCode::VecSub : EOpCode::VecAdd, B));
+            return B.Result;
         }
         return FName();
     }
@@ -515,6 +568,13 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         OutSteps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
         FMoveSelfToArgs M;
         M.Vec = V.ResultVar;
+        OutSteps.Add(EngMakeInstr(EOpCode::MoveSelfTo, M));
+        return true;
+    }
+    if (N.DefId == TEXT("teleport_to"))
+    {
+        FMoveSelfToArgs M;
+        M.Vec = LowerVectorSlot(C, N, FName(TEXT("dest")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::MoveSelfTo, M));
         return true;
     }

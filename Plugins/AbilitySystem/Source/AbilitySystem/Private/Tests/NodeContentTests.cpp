@@ -144,6 +144,37 @@ bool FNodeContentTest_LowerAction::RunTest(const FString&)
             TestTrue(TEXT("順序：取最近、取座標、移動"),
                 Steps[0].OpCode == EOpCode::EntityNearest && Steps[1].OpCode == EOpCode::VecFromEntityVar && Steps[2].OpCode == EOpCode::MoveSelfTo);
     }
+    {   // 瞬移到座標：座標(自己的 hp, 0, 5) + 最近敵人的位置 → 取 hp、組座標、取實體、取座標、相加、瞬移
+        FEngraveExpr E;
+        const int32 Hp = E.Add(Nm(TEXT("player_stat"))); E.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
+        const int32 Co = E.Add(Nm(TEXT("coord")));
+        E.SetChild(Co, Nm(TEXT("x")), Hp); E.SetNumber(Co, Nm(TEXT("y")), 0.f); E.SetNumber(Co, Nm(TEXT("z")), 5.f);
+        const int32 Near = E.Add(Nm(TEXT("nearest_enemy")));
+        const int32 Pos = E.Add(Nm(TEXT("entity_pos"))); E.SetChild(Pos, Nm(TEXT("entity")), Near);
+        const int32 Sum = E.Add(Nm(TEXT("vec_op")));
+        E.SetChild(Sum, Nm(TEXT("a")), Co); E.SetText(Sum, Nm(TEXT("op")), Nm(TEXT("+"))); E.SetChild(Sum, Nm(TEXT("b")), Pos);
+        const int32 Tp = E.Add(Nm(TEXT("teleport_to"))); E.SetChild(Tp, Nm(TEXT("dest")), Sum);
+        E.Root = Tp;
+        TArray<FInstruction> Steps; TArray<FEngraveIssue> Issues;
+        TestTrue(TEXT("瞬移到座標降階成功"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
+        TestEqual(TEXT("6 個指令"), Steps.Num(), 6);
+        if (Steps.Num() == 6)
+        {
+            TestTrue(TEXT("順序：讀 hp、組座標、取最近、取位置、相加、瞬移"),
+                Steps[0].OpCode == EOpCode::ReadPlayerStat && Steps[1].OpCode == EOpCode::VecMake && Steps[2].OpCode == EOpCode::EntityNearest
+                && Steps[3].OpCode == EOpCode::VecFromEntityVar && Steps[4].OpCode == EOpCode::VecAdd && Steps[5].OpCode == EOpCode::MoveSelfTo);
+            const FVecBinopArgs* B = Steps[4].Payload.GetPtr<FVecBinopArgs>();
+            const FMoveSelfToArgs* M = Steps[5].Payload.GetPtr<FMoveSelfToArgs>();
+            TestTrue(TEXT("瞬移用的是相加的結果"), B && M && M->Vec == B->Result && !B->VecA.IsNone() && !B->VecB.IsNone());
+        }
+        // 目的地沒放座標：驗證不過
+        FEngraveExpr E2; const int32 T2 = E2.Add(Nm(TEXT("teleport_to"))); E2.Root = T2;
+        TestFalse(TEXT("目的地空著：拒絕"), FEngraveLowering::LowerAction(E2, TEXT("t"), Steps, Issues));
+        // 目的地放數值：型別不符
+        FEngraveExpr E3; const int32 T3 = E3.Add(Nm(TEXT("teleport_to"))); const int32 H3 = E3.Add(Nm(TEXT("player_stat")));
+        E3.SetChild(T3, Nm(TEXT("dest")), H3); E3.Root = T3;
+        TestFalse(TEXT("目的地放數值：拒絕"), FEngraveLowering::LowerAction(E3, TEXT("t"), Steps, Issues));
+    }
     return true;
 }
 

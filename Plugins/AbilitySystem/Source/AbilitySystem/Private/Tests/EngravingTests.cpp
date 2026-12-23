@@ -83,6 +83,9 @@ bool FEngraveTest_Registry::RunTest(const FString&)
     TestTrue(TEXT("比較輸出條件"), FEngraveRegistry::Find(N(TEXT("cmp")))->Output == ESlotType::Condition);
     TestTrue(TEXT("玩家屬性輸出數值"), FEngraveRegistry::Find(N(TEXT("player_stat")))->Output == ESlotType::Number);
     TestTrue(TEXT("最近敵人輸出實體"), FEngraveRegistry::Find(N(TEXT("nearest_enemy")))->Output == ESlotType::Entity);
+    TestTrue(TEXT("座標輸出座標"), FEngraveRegistry::Find(N(TEXT("coord")))->Output == ESlotType::Vector);
+    TestTrue(TEXT("實體位置輸出座標"), FEngraveRegistry::Find(N(TEXT("entity_pos")))->Output == ESlotType::Vector);
+    TestTrue(TEXT("向量運算輸出座標"), FEngraveRegistry::Find(N(TEXT("vec_op")))->Output == ESlotType::Vector);
     return true;
 }
 
