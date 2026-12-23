@@ -61,8 +61,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_ActionValidate,
 
 bool FNodeContentTest_ActionValidate::RunTest(const FString&)
 {
-    // 動作刻印是 Action 角色，其餘是 Value
-    TestTrue(TEXT("設定變數是動作"), FEngraveRegistry::Find(Nm(TEXT("set_var")))->Role == EEngraveRole::Action);
+    // 設定變數、等待是流程角色；移動到實體是動作；比較是值
+    TestTrue(TEXT("設定變數是流程"), FEngraveRegistry::Find(Nm(TEXT("set_var")))->Role == EEngraveRole::Flow);
+    TestTrue(TEXT("等待是流程"), FEngraveRegistry::Find(Nm(TEXT("wait")))->Role == EEngraveRole::Flow);
+    TestTrue(TEXT("移動到實體是動作"), FEngraveRegistry::Find(Nm(TEXT("move_to_entity")))->Role == EEngraveRole::Action);
     TestTrue(TEXT("比較是值"), FEngraveRegistry::Find(Nm(TEXT("cmp")))->Role == EEngraveRole::Value);
 
     FActionEntry A = SetVarAction(TEXT("x"), 1.f);

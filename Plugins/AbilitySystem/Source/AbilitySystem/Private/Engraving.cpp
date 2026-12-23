@@ -38,6 +38,14 @@ namespace
         return D;
     }
 
+    // 流程刻印：與動作刻印同樣放在執行節點的清單裡、照順序執行，但沒有戰鬥效果，也不吃修飾。
+    FEngraveDef FlowDef(const TCHAR* Id, const TCHAR* Display, const TArray<FEngraveSlotDef>& Slots)
+    {
+        FEngraveDef D = ActDef(Id, Display, Slots);
+        D.Role = EEngraveRole::Flow;
+        return D;
+    }
+
     TArray<FEngraveDef> BuildDefs()
     {
         const TArray<FName> CmpOps  = { FName(TEXT("==")), FName(TEXT("!=")), FName(TEXT("<")), FName(TEXT("<=")), FName(TEXT(">")), FName(TEXT(">=")) };
@@ -70,26 +78,26 @@ namespace
         // 實體
         D.Add(Def(TEXT("nearest_enemy"), TEXT("第 N 近的敵人"), ESlotType::Entity,
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f), TypedSlot(TEXT("index"), ESlotType::Number, 0.f) }));
-        // ── 動作（P2b）：本批只有「引擎已經有指令」的動作；29 個舊動作刻印（act_*）仍走舊刻印資料庫，見 NodeContent.h ──
+        // ── 動作與流程（P2b；2026-12-23 起設定變數、設定實體屬性、廣播、設錨點、回溯、等待、終止歸流程刻印；移動到實體＝瞬移的引擎端、施加狀態＝附加狀態的引擎端，編輯器不另外列出）：本批只有「引擎已經有指令」的動作；29 個舊動作刻印（act_*）仍走舊刻印資料庫，見 NodeContent.h ──
         const TArray<FName> WritableProps = { FName(TEXT("hp")), FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")) };
         const TArray<FName> StatusTargets = { FName(TEXT("self")), FName(TEXT("current")) };
-        D.Add(ActDef(TEXT("set_var"), TEXT("設定變數"),
+        D.Add(FlowDef(TEXT("set_var"), TEXT("設定變數"),
             { TextSlot(TEXT("name")), TypedSlot(TEXT("value"), ESlotType::Number) }));
-        D.Add(ActDef(TEXT("set_entity_prop"), TEXT("設定實體屬性"),
+        D.Add(FlowDef(TEXT("set_entity_prop"), TEXT("設定實體屬性"),
             { TypedSlot(TEXT("entity"), ESlotType::Entity), OptionSlot(TEXT("prop"), WritableProps), TypedSlot(TEXT("value"), ESlotType::Number) }));
         D.Add(ActDef(TEXT("move_to_entity"), TEXT("移動到實體位置"),
             { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
         D.Add(ActDef(TEXT("apply_status"), TEXT("施加狀態"),
             { TextSlot(TEXT("status")), TypedSlot(TEXT("level"), ESlotType::Number, 1.f), OptionSlot(TEXT("target"), StatusTargets) }));
-        D.Add(ActDef(TEXT("broadcast"), TEXT("廣播"),
+        D.Add(FlowDef(TEXT("broadcast"), TEXT("廣播"),
             { TextSlot(TEXT("signal")) }));
-        D.Add(ActDef(TEXT("anchor"), TEXT("設錨點"),
+        D.Add(FlowDef(TEXT("anchor"), TEXT("設錨點"),
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
-        D.Add(ActDef(TEXT("rollback"), TEXT("回溯到錨點"),
+        D.Add(FlowDef(TEXT("rollback"), TEXT("回溯到錨點"),
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
-        D.Add(ActDef(TEXT("wait"), TEXT("等待（秒）"),
+        D.Add(FlowDef(TEXT("wait"), TEXT("等待（秒）"),
             { TypedSlot(TEXT("seconds"), ESlotType::Number, 1.f) }));
-        D.Add(ActDef(TEXT("terminate"), TEXT("終止技能"), {}));
+        D.Add(FlowDef(TEXT("terminate"), TEXT("終止技能"), {}));
         return D;
     }
 }
@@ -245,7 +253,7 @@ namespace
         const FEngraveDef* RD = FEngraveRegistry::Find(Expr.Nodes[Expr.Root].DefId);
         if (RD)
         {
-            const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action) : (RD->Role == EEngraveRole::Value);
+            const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action || RD->Role == EEngraveRole::Flow) : (RD->Role == EEngraveRole::Value);
             if (!bRoleOk || (!bAction && RD->Output != RootType))
                 AddIssue(C, EEngraveIssueCode::BadRootType, Expr.Root, FName(), FString::Printf(TEXT("「%s」的輸出型別不符"), *RD->DisplayName));
         }

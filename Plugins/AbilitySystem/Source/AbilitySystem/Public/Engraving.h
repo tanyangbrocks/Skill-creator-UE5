@@ -41,8 +41,9 @@ struct FEngraveSlotDef
 };
 
 // 刻印的角色（P2b）：值＝條件／數值／實體（有輸出型別）；動作＝圖騰節點上「做什麼」（沒有真正的輸出）。
+// 流程＝沒有戰鬥效果、管流程與資料的動作（設定變數、等待、廣播、錨點、回溯、終止…），照順序執行，不吃修飾（2026-12-23 四類分類）。
 // 序號只能在尾端追加。
-enum class EEngraveRole : uint8 { Value, Action };
+enum class EEngraveRole : uint8 { Value, Action, Flow };
 
 struct FEngraveDef
 {
@@ -117,7 +118,7 @@ class ABILITYSYSTEM_API FEngraveValidator
 public:
     // 檢查整棵樹（只走從根可達的部分）。RootType = 這棵樹應該輸出的型別。
     static TArray<FEngraveIssue> Validate(const FEngraveExpr& Expr, ESlotType RootType);
-    // 動作刻印樹：根必須是動作刻印（本表內的 Role＝Action）；其下插槽照一般規則檢查。
+    // 動作刻印樹：根必須是動作或流程刻印（本表內的 Role＝Action 或 Flow）；其下插槽照一般規則檢查。
     static TArray<FEngraveIssue> ValidateAction(const FEngraveExpr& Expr);
     static bool HasIssues(const TArray<FEngraveIssue>& Issues) { return Issues.Num() > 0; }
 };
