@@ -178,7 +178,7 @@ bool FContentSaveTest_BadData::RunTest(const FString&)
         TestFalse(TEXT("節點 Id 0：拒絕"), FNodeContentSaveData::ToContents(D, Loaded, &Err));
     }
     {   // 節點 Id 重複
-        FNodeContentSaveData D = Good; D.Contents.Add(D.Contents[0]);
+        FNodeContentSaveData D = Good; const FNodeContentSave Dup = D.Contents[0]; D.Contents.Add(Dup);
         TestFalse(TEXT("節點 Id 重複：拒絕"), FNodeContentSaveData::ToContents(D, Loaded, &Err));
     }
     {   // 同一刻印實例的插槽重複
@@ -186,7 +186,7 @@ bool FContentSaveTest_BadData::RunTest(const FString&)
         for (FNodeContentSave& S : D.Contents)
             if (S.Cond.Nodes.Num() > 0 && S.Cond.Nodes[0].Fills.Num() > 0)
             {
-                S.Cond.Nodes[0].Fills.Add(S.Cond.Nodes[0].Fills[0]);
+                const FEngraveFillSave DupFill = S.Cond.Nodes[0].Fills[0]; S.Cond.Nodes[0].Fills.Add(DupFill);
                 break;
             }
         TestFalse(TEXT("插槽重複：拒絕"), FNodeContentSaveData::ToContents(D, Loaded, &Err));
