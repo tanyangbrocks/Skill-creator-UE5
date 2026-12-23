@@ -76,6 +76,11 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 .xbtn{padding:0 6px;font-size:11px;border-radius:5px}
 .pill{display:inline-flex;gap:3px;align-items:center;padding:0 6px;margin:1px 2px 1px 0;border-radius:10px;background:rgba(90,168,255,.28);font-size:11px}
 .pill b{cursor:pointer;opacity:.7}
+#msgs{position:fixed;top:62px;right:352px;z-index:150;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;width:340px}
+.msg{overflow:hidden;opacity:0;transform:translateX(70px);transition:opacity .35s,transform .35s,height .3s,margin .3s;margin-bottom:8px}
+.msg.show{opacity:1;transform:none}.msg.out{opacity:0;height:0!important;margin:0}
+.msg>div{padding:7px 12px;border-radius:8px;border-left:4px solid #8cf;background:rgba(10,24,64,.94);color:#fff;font-size:13px;box-shadow:0 4px 16px #0008}
+.msg.e>div{border-color:var(--err);background:rgba(60,18,24,.95)}.msg.w>div{border-color:var(--warn);background:rgba(58,46,12,.95)}
 svg#links path{filter:drop-shadow(0 0 3px rgba(150,200,255,.9))}
 .hd{padding:6px 12px;font-weight:700;display:flex;justify-content:space-between;gap:6px;cursor:grab;border-radius:12px 12px 0 0;background:rgba(var(--g),.22)}
 .k-Energy{--g:90,168,255}.k-Define{--g:176,122,255}.k-Structure{--g:170,200,255}.k-Require{--g:255,190,80}
@@ -140,7 +145,7 @@ details summary{cursor:pointer;color:var(--dim)}
   </div>
  </div>
   <div id="right">
-   <h4 style="margin-top:0">警示</h4><div id="issues"></div>
+
    <div id="stat"></div>
       <h4>技能整構摘要</h4><div id="summary"></div>
    <details style="margin:8px 0"><summary>JSON（匯出／匯入）</summary><textarea id="json" spellcheck="false"></textarea>
@@ -148,7 +153,7 @@ details summary{cursor:pointer;color:var(--dim)}
    <button id="save">儲存技能整構</button>
   </div>
 </div>
-<div id="toast"></div>
+<div id="msgs"></div>
 <script>
 const DATA = {"actions": [{"id": "act_summon", "name": "召喚", "opts": [{"v": "minion", "name": "精靈", "ap": 15, "lv": 30}, {"v": "turret", "name": "砲台", "ap": 18, "lv": 30}, {"v": "guardian", "name": "護衛", "ap": 14, "lv": 30}, {"v": "weapon", "name": "武器", "ap": 16, "lv": 30}, {"v": "building", "name": "建築", "ap": 22, "lv": 30}, {"v": "vehicle", "name": "載具", "ap": 20, "lv": 30}]}, {"id": "act_area", "name": "範圍衝擊", "opts": [{"v": "fan", "name": "扇形衝擊", "ap": 6, "lv": 1}, {"v": "around", "name": "周身衝擊", "ap": 8, "lv": 1}, {"v": "distant", "name": "遠距圓形衝擊", "ap": 10, "lv": 1}, {"v": "beam", "name": "射線衝擊", "ap": 8, "lv": 1}]}, {"id": "act_projectile", "name": "投射物", "opts": [{"v": "energy", "name": "能量投射", "ap": 10, "lv": 1}, {"v": "physical", "name": "實物投射", "ap": 12, "lv": 1}]}, {"id": "act_technique", "name": "戰技發動", "opts": [{"v": "sword", "name": "劍技（需持劍）", "ap": 8, "lv": 1}, {"v": "punch", "name": "打擊（原拳擊）", "ap": 6, "lv": 1}]}, {"id": "act_technique_shield", "name": "盾防發動", "ap": 7, "lv": 1}, {"id": "act_passive_continuous", "name": "持續偵測發動", "ap": 3, "lv": 1}, {"id": "act_passive_switch", "name": "開關切換發動", "ap": 4, "lv": 1}, {"id": "act_morph_speed", "name": "加速形態發動", "ap": 10, "lv": 20}, {"id": "act_morph_flight", "name": "飛行形態發動", "ap": 15, "lv": 20}, {"id": "act_morph_invisible", "name": "隱身形態發動", "ap": 15, "lv": 20}, {"id": "act_morph_strengthen", "name": "強化形態發動", "ap": 12, "lv": 20}, {"id": "act_morph_possession", "name": "附體形態發動", "ap": 20, "lv": 20}, {"id": "act_dash", "name": "衝刺", "ap": 8, "lv": 20}, {"id": "act_teleport", "name": "瞬移", "ap": 15, "lv": 20}, {"id": "act_dodge", "name": "閃避翻滾", "ap": 10, "lv": 20}, {"id": "act_portal", "name": "傳送門建立", "ap": 18, "lv": 20}, {"id": "act_domain_barrier", "name": "結界領域發動", "ap": 20, "lv": 50}, {"id": "act_domain_terrain", "name": "地形改造發動", "ap": 25, "lv": 50}, {"id": "act_domain_weather", "name": "天候操控發動", "ap": 30, "lv": 50}], "mods": [{"id": "white_dmg", "name": "傷害增幅", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_pen", "name": "穿透", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_fixed", "name": "固定傷害", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_crit", "name": "暴擊機率", "group": "白（傷害）", "ap": 3, "restr": false}, {"id": "white_multi_hit", "name": "連續傷害", "group": "白（傷害）", "ap": 4, "restr": false}, {"id": "white_ignore_def", "name": "無視防禦", "group": "白（傷害）", "ap": 5, "restr": false}, {"id": "white_ignore_res", "name": "無視抗性", "group": "白（傷害）", "ap": 5, "restr": false}, {"id": "orange_push", "name": "擊退", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_slow", "name": "減速", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_pull", "name": "牽引", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_levitate", "name": "浮力", "group": "橙（控制）", "ap": 4, "restr": false}, {"id": "orange_pos_swap", "name": "位置交換", "group": "橙（控制）", "ap": 6, "restr": false}, {"id": "orange_rand_tp", "name": "隨機傳送", "group": "橙（控制）", "ap": 5, "restr": false}, {"id": "orange_reflect_atk", "name": "反射攻擊", "group": "橙（控制）", "ap": 6, "restr": false}, {"id": "orange_charm", "name": "操控", "group": "橙（控制）", "ap": 8, "restr": false}, {"id": "blue_multi", "name": "多段發動", "group": "藍（改造）", "ap": 5, "restr": false}, {"id": "blue_chargeable", "name": "可儲存式", "group": "藍（改造）", "ap": 5, "restr": false}, {"id": "blue_no_interrupt", "name": "不可打斷", "group": "藍（改造）", "ap": 4, "restr": false}, {"id": "blue_quick_cancel", "name": "快速取消", "group": "藍（改造）", "ap": 2, "restr": false}, {"id": "blue_track_trail", "name": "軌跡記錄", "group": "藍（改造）", "ap": 4, "restr": false}, {"id": "blue_track_replay", "name": "軌跡回播", "group": "藍（改造）", "ap": 6, "restr": false}, {"id": "red_combo_break", "name": "斷招", "group": "紅（侵略）", "ap": 4, "restr": false}, {"id": "red_sense_deprive", "name": "感官剝奪", "group": "紅（侵略）", "ap": 5, "restr": false}, {"id": "red_stack_amplify", "name": "狀態疊加強化", "group": "紅（侵略）", "ap": 3, "restr": false}, {"id": "red_effect_steal", "name": "效果劫奪", "group": "紅（侵略）", "ap": 6, "restr": false}, {"id": "red_target_replace", "name": "目標替代", "group": "紅（侵略）", "ap": 7, "restr": false}, {"id": "red_dot", "name": "持續傷害", "group": "紅（侵略）", "ap": 3, "restr": false}, {"id": "red_ability_seal", "name": "能力封印", "group": "紅（侵略）", "ap": 7, "restr": false}, {"id": "red_ability_copy", "name": "能力複製", "group": "紅（侵略）", "ap": 8, "restr": false}, {"id": "red_ability_steal", "name": "能力奪取", "group": "紅（侵略）", "ap": 10, "restr": false}, {"id": "green_shield", "name": "護盾值", "group": "綠（輔助）", "ap": 3, "restr": false}, {"id": "green_heal", "name": "回復效果", "group": "綠（輔助）", "ap": 2, "restr": false}, {"id": "green_death_replace", "name": "死亡替代", "group": "綠（輔助）", "ap": 8, "restr": false}, {"id": "green_dmg_to_heal", "name": "傷害轉治療", "group": "綠（輔助）", "ap": 6, "restr": false}, {"id": "green_observe", "name": "觀測強化", "group": "綠（輔助）", "ap": 2, "restr": false}, {"id": "green_evasion", "name": "閃避強化", "group": "綠（輔助）", "ap": 4, "restr": false}, {"id": "green_lifesteal", "name": "吸血", "group": "綠（輔助）", "ap": 5, "restr": false}, {"id": "green_reflect", "name": "反彈", "group": "綠（輔助）", "ap": 6, "restr": false}, {"id": "green_tracking", "name": "追蹤", "group": "綠（輔助）", "ap": 5, "restr": false}, {"id": "green_mark", "name": "附加標記", "group": "綠（輔助）", "ap": 3, "restr": false}, {"id": "purple_rhythm", "name": "節奏輸入加強", "group": "紫（額外操作）", "ap": 4, "restr": false}, {"id": "purple_puzzle", "name": "謎題挑戰", "group": "紫（額外操作）", "ap": 6, "restr": false}, {"id": "purple_bullet_ctrl", "name": "子彈操控", "group": "紫（額外操作）", "ap": 7, "restr": false}, {"id": "purple_fps", "name": "第一人稱射擊", "group": "紫（額外操作）", "ap": 8, "restr": false}, {"id": "yellow_cd", "name": "冷卻限制", "group": "黃（限制）", "ap": 5, "restr": true}, {"id": "yellow_mp", "name": "MP消耗限制", "group": "黃（限制）", "ap": 5, "restr": true}, {"id": "yellow_range", "name": "射程限制", "group": "黃（限制）", "ap": 4, "restr": true}, {"id": "yellow_hp_cost", "name": "HP代價", "group": "黃（限制）", "ap": 8, "restr": true}, {"id": "yellow_negative_cost", "name": "負面代價", "group": "黃（限制）", "ap": 7, "restr": true}, {"id": "attach_status", "name": "附加狀態", "group": "紅（侵略）", "ap": 0, "restr": false, "opts": [{"v": "暈眩", "name": "暈眩", "ap": 4, "lv": 1}, {"v": "燒傷", "name": "燒傷", "ap": 3, "lv": 1}, {"v": "流血", "name": "流血", "ap": 3, "lv": 1}, {"v": "石化", "name": "石化", "ap": 6, "lv": 1}, {"v": "恐懼", "name": "恐懼", "ap": 5, "lv": 1}, {"v": "麻痺", "name": "麻痺", "ap": 5, "lv": 1}, {"v": "結凍", "name": "結凍", "ap": 4, "lv": 1}, {"v": "即死", "name": "即死", "ap": 8, "lv": 1}, {"v": "霸體", "name": "霸體", "ap": 7, "lv": 1}, {"v": "無敵", "name": "無敵", "ap": 10, "lv": 1}]}, {"id": "attach_element", "name": "附加元素", "group": "元素", "ap": 0, "restr": false, "opts": [{"v": "金", "name": "金", "ap": 4, "lv": 1}, {"v": "木", "name": "木", "ap": 4, "lv": 1}, {"v": "水", "name": "水", "ap": 4, "lv": 1}, {"v": "火", "name": "火", "ap": 4, "lv": 1}, {"v": "土", "name": "土", "ap": 4, "lv": 1}, {"v": "冰", "name": "冰", "ap": 5, "lv": 1}, {"v": "風", "name": "風", "ap": 5, "lv": 1}, {"v": "光", "name": "光", "ap": 6, "lv": 1}, {"v": "暗", "name": "暗", "ap": 6, "lv": 1}, {"v": "雷", "name": "雷", "ap": 6, "lv": 1}, {"v": "毒", "name": "毒", "ap": 5, "lv": 1}]}, {"id": "attach_law", "name": "附加法則", "group": "法則", "ap": 0, "restr": false, "opts": [{"v": "時間", "name": "時間", "ap": 15, "lv": 50}, {"v": "空間", "name": "空間", "ap": 15, "lv": 50}, {"v": "造化", "name": "造化", "ap": 15, "lv": 50}, {"v": "因果", "name": "因果", "ap": 15, "lv": 50}, {"v": "輪迴", "name": "輪迴", "ap": 20, "lv": 65}, {"v": "生死", "name": "生死", "ap": 20, "lv": 65}, {"v": "靈魂", "name": "靈魂", "ap": 20, "lv": 65}, {"v": "陰陽", "name": "陰陽", "ap": 20, "lv": 65}, {"v": "極點", "name": "極點", "ap": 25, "lv": 80}, {"v": "無量", "name": "無量", "ap": 25, "lv": 80}, {"v": "創造", "name": "創造", "ap": 25, "lv": 80}, {"v": "次元", "name": "次元", "ap": 25, "lv": 80}, {"v": "世界", "name": "世界", "ap": 30, "lv": 100}, {"v": "混沌", "name": "混沌", "ap": 30, "lv": 100}]}], "mana": [["wu_dao", "武道"], ["xian_dao", "仙道"], ["fa_dao", "法道"], ["yi_dao", "意道"], ["hun_dao", "魂道"], ["gui_dao", "詭道"], ["mo_fa", "魔法"], ["yao_li", "妖力"], ["ao_shu", "奧術"], ["shen_sheng", "神聖力"], ["yuan_neng", "源能"], ["xing_neng", "星能"], ["ji_neng", "技能"], ["zhi_ye", "職業"], ["chao_neng", "超能"], ["shen_li", "神力"], ["gai_nian", "概念"], ["xun_neng", "尋能"]]};
 // ───────── 常數（與 C++ SpellGraph.h 一致）─────────
@@ -178,7 +183,19 @@ function commit(){ undoS.push(snap()); if(undoS.length>200) undoS.shift(); redoS
 function restore(s){ const o=JSON.parse(s); G=o.G; C=o.C; groups[cur].G=G; groups[cur].C=C; if(sel!=null && !node(sel)) sel=null; dirty=true; refresh(); }
 const node = id => G.nodes.find(n=>n.id===id);
 const content = id => (C[id] = C[id] || {cond:'',actions:[],mods:[]});
-function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),2400); }
+function toast(t){ pushMsg(t,'info'); }
+let lastIssues=new Set(), silentIssues=false;
+function pushMsg(text,kind){
+  const box=document.getElementById('msgs'), m=document.createElement('div'); m.className='msg '+(kind||'info'); const d=document.createElement('div'); d.textContent=text; m.appendChild(d); box.appendChild(m);
+  m.style.height=m.scrollHeight+'px'; requestAnimationFrame(()=>requestAnimationFrame(()=>m.classList.add('show')));
+  setTimeout(()=>{ m.classList.add('out'); setTimeout(()=>m.remove(),400); },2000);
+}
+function popIssues(I){
+  const cur=new Set(I.map(i=>i.sev+i.msg));
+  if(!silentIssues) I.forEach(i=>{ if(!lastIssues.has(i.sev+i.msg)) pushMsg((i.sev==='e'?'錯誤：':'警告：')+i.msg,i.sev); });
+  lastIssues=cur;
+}
+
 function dialog(title,html,buttons){ return new Promise(res=>{ const m=document.createElement('div'); m.className='modal'; m.innerHTML='<div class="box"><h3></h3><div class="body"></div><div class="btns"></div></div>'; m.querySelector('h3').textContent=title; m.querySelector('.body').innerHTML=html;
   buttons.forEach(([t,v,css])=>{ const b=document.createElement('button'); b.textContent=t; if(css) b.style.cssText=css; b.onclick=()=>{ m.remove(); res(v); }; m.querySelector('.btns').appendChild(b); }); document.body.appendChild(m); }); }
 
@@ -554,8 +571,8 @@ function renderStat(){
    +'<h4>MP 消耗</h4>'+mpRows()+(noMana?'<div class="warn">⚠ 部分能量圖騰未指定 MP 種類</div>':'')
    +'<div style="margin-top:6px">狀態：'+(ne?'<span class="err">'+ne+' 個錯誤</span>':'<span class="ok">沒有錯誤</span>')+(nw?'，<span class="warn">'+nw+' 個警告</span>':'')+'</div>';
   document.getElementById('baseMp').onchange=e=>{ G.baseMp=Math.min(9999,Math.max(0,Math.floor(+e.target.value)||0)); commit(); };
-  document.getElementById('issues').innerHTML=I.length?I.map(i=>'<div class="issue '+i.sev+'" data-id="'+(i.id==null?'':i.id)+'">'+(i.sev==='e'?'錯誤：':'警告：')+i.msg+'</div>').join(''):'<div class="ok">沒有問題</div>';
-  document.querySelectorAll('.issue').forEach(e=>e.onclick=()=>{ if(e.dataset.id) select(+e.dataset.id); });
+  popIssues(I);
+
   document.getElementById('summary').innerHTML=describe();
   document.getElementById('crumb').textContent=(groups[cur].name||'（未命名）')+' › 主圖';
   document.getElementById('status').textContent=dirty?'● 未儲存':(groups[cur].savedAt?'✓ 槽位 '+(cur+1)+' 已存':'');
@@ -614,7 +631,7 @@ function sample(){
   const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[{id:'attach_element',opt:'火',points:2}]}];
   const ex3=addRaw('Structure','Execute'); content(ex3.id).actions=[{id:'act_dash',opt:null,mods:[]}];
   e.ports.Gate=rq.id; e.ports.Out=iff.id; iff.ports.Then=ex1.id; iff.ports.Else=ex2.id; iff.ports.After=ex3.id;
-  sel=e.id; document.getElementById('name').value=groups[cur].name; undoS=[]; redoS=[]; resetView(); commit(); dirty=false; refresh(); toast('已載入範例：有門檻的如果，成立用劍技、不成立用扇形衝擊，最後衝刺');
+  sel=e.id; document.getElementById('name').value=groups[cur].name; undoS=[]; redoS=[]; resetView(); commit(); dirty=false; refresh();
 }
 async function save(){
   const errs=validate().filter(i=>i.sev==='e').map(i=>i.msg);
@@ -628,7 +645,7 @@ function reloadFromStorage(i){ try{ const s=JSON.parse(localStorage.getItem('pro
 async function switchGroup(i){
   if(i===cur) return;
   if(dirty){ const r=await dialog('尚未儲存','目前這組有未儲存的變更。',[['儲存並切換','save'],['捨棄變更並切換','drop'],['取消',null]]); if(r===null) return; if(r==='save' && !(await save())) return; if(r==='drop') reloadFromStorage(cur); }
-  cur=i; G=groups[cur].G; C=groups[cur].C; sel=null; undoS=[snap()]; redoS=[]; dirty=false; document.getElementById('name').value=groups[cur].name; resetView(); refresh();
+  cur=i; G=groups[cur].G; C=groups[cur].C; sel=null; undoS=[snap()]; redoS=[]; dirty=false; document.getElementById('name').value=groups[cur].name; resetView(); silentIssues=true; refresh(); silentIssues=false;
 }
 function renderDots(){ const d=document.getElementById('dots'); d.innerHTML=''; groups.forEach((g,i)=>{ const b=document.createElement('button'); b.className='gdot'+(i===cur?' on':''); b.title='技能組 '+(i+1)+(g.name?'：'+g.name:''); b.onclick=()=>switchGroup(i); d.appendChild(b); }); }
 // ───────── 綁定 ─────────
@@ -656,7 +673,7 @@ function refresh(){
 (function init(){
   try{ const s=JSON.parse(localStorage.getItem('proto-groups')||'null'); if(s) s.forEach((g,i)=>{ if(g&&g.G&&groups[i]) groups[i]={name:g.name||'',G:g.G,C:g.C||{},savedAt:g.savedAt}; }); }catch(e){}
   cur=0; G=groups[0].G; C=groups[0].C; resetView();
-  if(!G.nodes.length) sample(); else { document.getElementById('name').value=groups[0].name; undoS=[snap()]; dirty=false; refresh(); }
+  silentIssues=true; if(!G.nodes.length) sample(); else { document.getElementById('name').value=groups[0].name; undoS=[snap()]; dirty=false; refresh(); } silentIssues=false;
 })();
 </script>
 </body>
