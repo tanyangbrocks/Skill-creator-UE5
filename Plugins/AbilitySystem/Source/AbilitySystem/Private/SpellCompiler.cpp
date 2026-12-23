@@ -76,6 +76,7 @@ void FSpellCompiler::EmitCondExpr(const FCondExpr& E, int32 NodeIdx, bool bJumpW
     case CondExprKind::Leaf:
     {
         for (const FMathOpArgs& Step : N.Pre) Code.Add(MakeI(EOpCode::MathOp, Step));
+        for (const FInstruction& Step : N.PreCode) Code.Add(Step);
         FJumpIfArgs J; J.Cond = N.Leaf; J.TargetPC = 0;
         if (!bJumpWhen)
         {

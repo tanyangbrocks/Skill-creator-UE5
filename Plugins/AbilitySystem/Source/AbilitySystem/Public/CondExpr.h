@@ -34,6 +34,9 @@ struct ABILITYSYSTEM_API FCondExprNode
     // Leaf 求值前先執行的運算步驟（MathOp）。每次評估這個葉節點時都會重算，所以放在迴圈條件裡也正確。
     // 例：葉節點是「(hp+10)*2 > x」→ 先算 Pre 把結果存進暫存變數，Leaf 的比較引用該暫存變數。
     UPROPERTY() TArray<FMathOpArgs> Pre;
+    // Leaf 求值前先執行的任意指令（P2a：讀玩家屬性、取最近敵人、讀實體屬性、附近敵人數量，以及穿插其間的 MathOp）。
+    // 依序執行，排在 Pre 之後；每次評估這個葉節點都會重跑，所以放在迴圈條件裡也正確。
+    UPROPERTY() TArray<FInstruction> PreCode;
     UPROPERTY() int32            A = INDEX_NONE;       // And／Or：左；Not：被否定者
     UPROPERTY() int32            B = INDEX_NONE;       // And／Or：右
 };
