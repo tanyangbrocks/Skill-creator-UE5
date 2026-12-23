@@ -443,7 +443,7 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 
 ### 十三之十、P2b 進度（2026-12-23）
 
-**P2b 已寫完，尚未在 UE 編譯**（`.h` 有變更，Build 前請關 Editor；預期新增 7 個測試，共 60 個：`NodeContent.*` 共 7 個，含端到端「刻印內容 → 積木樹 → 指令 → 執行」）。
+**P2b 已在電腦 Build 通過，60 個測試全過**（2026-12-23；0 錯誤 0 警告；新增 7 個測試：`NodeContent.*` 共 7 個，含端到端「刻印內容 → 積木樹 → 指令 → 執行」）。
 
 - **圖騰節點持有刻印內容**：新檔 `Public/NodeContent.h`、`Private/NodeContent.cpp`。`FNodeContent` ＝ 條件樹、次數樹、半徑樹、一串動作；`FSpellGraphContents`（節點 Id → 內容）取代過渡的 `FGraphPayload` 成為對外介面。`FNodeContentLowering::LowerEntry／LowerDefine` 先把內容換成載荷，再交給既有的 `FSpellGraphLowering`，所以結構降階（如果／重複／分流／選擇／使用條件）完全沒重寫。`FGraphPayload` 只多一個 `bHasCount`。
 - **新動作刻印 9 個**（`FEngraveDef.Role＝Action`，對應引擎既有指令，沒有新增指令）：設定變數、設定實體屬性、移動到實體位置、施加狀態、廣播、設錨點、回溯、等待、終止技能。可帶數值／實體子樹（先求值再動作）；施加狀態的等級只能直接輸入數字。
