@@ -5,6 +5,7 @@
 #include "ExecutionLoop.h"
 #include "SpellCompiler.h"
 #include "CondExpr.h"
+#include "NumExpr.h"
 
 // P1.5 引擎補強（docs/plan-skill-node-graph.md 第十三節）的 VM 測試
 
@@ -274,6 +275,154 @@ bool FVmTest_CondExprEvaluateAndWhile::RunTest(const FString&)
     TestEqual(TEXT("RepeatWhile：結束後繼續往下"), RunWhile(true, true).Value, 1.f);
     TestEqual(TEXT("RepeatWhile：條件一開始為假 → 迴圈體不執行"), RunWhile(true, false).Key, 0.f);
     TestEqual(TEXT("RepeatWhile：一開始為假也會繼續往下"), RunWhile(false, true).Value, 1.f);
+    return true;
+}
+
+// ── 四則運算：MathOp 與巢狀運算式展開 ──────────────────────────────────
+namespace
+{
+    TUniquePtr<FBlockNode> MathBlock(const FMathOpArgs& A)
+    {
+        TUniquePtr<FBlockNode> B = Blk(EBlockType::MathOp);
+        B->Params.Add("args", FInstancedStruct::Make<FMathOpArgs>(A));
+        return B;
+    }
+
+    // 把運算式展開、存進變數 out，回傳 out 的值
+    float EvalExpr(const FNumExpr& E, const TMap<FName, float>& Vars)
+    {
+        TArray<FMathOpArgs> Steps; FNumRef Res;
+        if (!E.Flatten(Steps, Res, TEXT("_t"))) return -12345.f;
+        TArray<TUniquePtr<FBlockNode>> Root;
+        for (const FMathOpArgs& S : Steps) Root.Add(MathBlock(S));
+        TUniquePtr<FBlockNode> Set = Blk(EBlockType::SetVar);
+        FSetVarArgs SA; SA.VarName = "out"; SA.Value = Res;
+        Set->Params.Add("args", FInstancedStruct::Make<FSetVarArgs>(SA));
+        Root.Add(MoveTemp(Set));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        for (const TPair<FName, float>& KV : Vars) Ctx.InstanceVars.Add(KV.Key, KV.Value);
+        RunToEnd(Ctx);
+        return Ctx.InstanceVars.FindRef("out");
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_MathOp,
+    "AbilitySystem.VM.MathOp",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_MathOp::RunTest(const FString&)
+{
+    auto Run1 = [](uint8 Op, float L, float R)
+    {
+        FMathOpArgs A; A.Op = Op; A.A = FNumRef::Lit(L); A.B = FNumRef::Lit(R); A.ResultVar = "r";
+        TArray<TUniquePtr<FBlockNode>> Root; Root.Add(MathBlock(A));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        RunToEnd(Ctx);
+        return Ctx.InstanceVars.FindRef("r");
+    };
+    TestEqual(TEXT("7 + 3"), Run1(MathOpKind::Add, 7.f, 3.f), 10.f);
+    TestEqual(TEXT("7 - 3"), Run1(MathOpKind::Sub, 7.f, 3.f), 4.f);
+    TestEqual(TEXT("7 * 3"), Run1(MathOpKind::Mul, 7.f, 3.f), 21.f);
+    TestEqual(TEXT("6 / 3"), Run1(MathOpKind::Div, 6.f, 3.f), 2.f);
+    TestEqual(TEXT("除以 0 → 0"), Run1(MathOpKind::Div, 6.f, 0.f), 0.f);
+    TestEqual(TEXT("未知運算 → 0"), Run1(9, 6.f, 3.f), 0.f);
+
+    // 變數作為運算元，且結果可被後面引用
+    FMathOpArgs A; A.Op = MathOpKind::Add; A.A = FNumRef::Ref("x"); A.B = FNumRef::Lit(1.f); A.ResultVar = "x";
+    TArray<TUniquePtr<FBlockNode>> Root; Root.Add(MathBlock(A)); Root.Add(MathBlock(A));
+    FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+    Ctx.InstanceVars.Add("x", 5.f);
+    RunToEnd(Ctx);
+    TestEqual(TEXT("x = x + 1 做兩次"), Ctx.InstanceVars.FindRef("x"), 7.f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_NumExprFlatten,
+    "AbilitySystem.VM.NumExprFlatten",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_NumExprFlatten::RunTest(const FString&)
+{
+    // (hp + 10) * 2 - 6 / 3，hp = 40 → (50)*2 - 2 = 98
+    FNumExpr E;
+    const int32 hp = E.AddVar("hp"), ten = E.AddConst(10.f);
+    const int32 sum = E.AddBinary(MathOpKind::Add, hp, ten);
+    const int32 two = E.AddConst(2.f);
+    const int32 prod = E.AddBinary(MathOpKind::Mul, sum, two);
+    const int32 six = E.AddConst(6.f), three = E.AddConst(3.f);
+    const int32 quo = E.AddBinary(MathOpKind::Div, six, three);
+    E.AddBinary(MathOpKind::Sub, prod, quo);
+    TMap<FName, float> V; V.Add("hp", 40.f);
+    TestTrue(TEXT("合法"), E.IsValid());
+    TestEqual(TEXT("(hp+10)*2 - 6/3"), EvalExpr(E, V), 98.f);
+
+    // 單純常數／變數：不產生步驟
+    FNumExpr C; C.AddConst(5.f);
+    TArray<FMathOpArgs> Steps; FNumRef Res;
+    TestTrue(TEXT("常數可展開"), C.Flatten(Steps, Res, TEXT("_t")));
+    TestEqual(TEXT("常數沒有步驟"), Steps.Num(), 0);
+    TestEqual(TEXT("結果是常數 5"), Res.Val, 5.f);
+
+    // 不合法：子節點索引不小於自己、運算種類未知、根無效
+    FNumExpr Bad; Bad.AddConst(1.f); Bad.AddBinary(MathOpKind::Add, 0, 5);
+    TestFalse(TEXT("索引超出不合法"), Bad.IsValid());
+    TArray<FMathOpArgs> S2; FNumRef R2;
+    TestFalse(TEXT("不合法不展開"), Bad.Flatten(S2, R2, TEXT("_t")));
+    TestEqual(TEXT("不合法不留步驟"), S2.Num(), 0);
+    FNumExpr Op; Op.AddConst(1.f); Op.AddConst(2.f); Op.AddBinary(7, 0, 1);
+    TestFalse(TEXT("未知運算不合法"), Op.IsValid());
+    return true;
+}
+
+// 條件葉節點的前置運算：(hp+10)*2 > 100，每次評估都重算（放在迴圈條件裡）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_CondLeafWithMath,
+    "AbilitySystem.VM.CondLeafWithMath",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_CondLeafWithMath::RunTest(const FString&)
+{
+    FNumExpr N;
+    const int32 hp = N.AddVar("hp"), ten = N.AddConst(10.f);
+    const int32 sum = N.AddBinary(MathOpKind::Add, hp, ten);
+    const int32 two = N.AddConst(2.f);
+    N.AddBinary(MathOpKind::Mul, sum, two);
+    FCondExprNode Leaf;
+    FNumRef Res;
+    TestTrue(TEXT("展開"), N.Flatten(Leaf.Pre, Res, TEXT("_c")));
+    Leaf.Kind = CondExprKind::Leaf;
+    Leaf.Leaf.Type = EConditionType::Compare; Leaf.Leaf.Left = Res; Leaf.Leaf.Right = FNumRef::Lit(100.f); Leaf.Leaf.Op = ">";
+    FCondExpr E; E.Nodes.Add(Leaf); E.Root = 0;
+
+    auto RunWith = [&](float Hp)
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        TUniquePtr<FBlockNode> If = Blk(EBlockType::If);
+        If->Params.Add("condExpr", FInstancedStruct::Make<FCondExpr>(E));
+        If->ThenBranch.Add(SetVarBlock(TEXT("r"), 1.f));
+        If->ElseBranch.Add(SetVarBlock(TEXT("r"), 2.f));
+        Root.Add(MoveTemp(If));
+        FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+        Ctx.InstanceVars.Add("hp", Hp);
+        RunToEnd(Ctx);
+        return Ctx.InstanceVars.FindRef("r");
+    };
+    TestEqual(TEXT("hp=50：(60)*2=120 > 100 → 成立"), RunWith(50.f), 1.f);
+    TestEqual(TEXT("hp=40：(50)*2=100 > 100 不成立"), RunWith(40.f), 2.f);
+
+    // 放在 RepeatWhile 裡：每圈都要重算
+    TArray<TUniquePtr<FBlockNode>> Root;
+    TUniquePtr<FBlockNode> W = Blk(EBlockType::RepeatWhile);
+    W->Params.Add("condExpr", FInstancedStruct::Make<FCondExpr>(E));
+    FMathOpArgs Dec; Dec.Op = MathOpKind::Sub; Dec.A = FNumRef::Ref("hp"); Dec.B = FNumRef::Lit(10.f); Dec.ResultVar = "hp";
+    W->LoopBody.Add(MathBlock(Dec));
+    FMathOpArgs Cnt; Cnt.Op = MathOpKind::Add; Cnt.A = FNumRef::Ref("n"); Cnt.B = FNumRef::Lit(1.f); Cnt.ResultVar = "n";
+    W->LoopBody.Add(MathBlock(Cnt));
+    Root.Add(MoveTemp(W));
+    FExecutionContext Ctx(FSpellCompiler::Compile(Root));
+    Ctx.InstanceVars.Add("hp", 70.f);   // 70→60→50→40：前三圈成立（(80)(70)(60)... 見下）
+    RunToEnd(Ctx);
+    // hp=70:160>100 ✓ →60:140 ✓ →50:120 ✓ →40:100 ✗ ，共 3 圈
+    TestEqual(TEXT("迴圈共跑 3 圈（條件每圈重算）"), Ctx.InstanceVars.FindRef("n"), 3.f);
     return true;
 }
 

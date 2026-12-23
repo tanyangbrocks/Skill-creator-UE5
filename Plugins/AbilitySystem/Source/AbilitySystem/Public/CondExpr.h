@@ -31,6 +31,9 @@ struct ABILITYSYSTEM_API FCondExprNode
     GENERATED_BODY()
     UPROPERTY() uint8            Kind = CondExprKind::Leaf;
     UPROPERTY() FConditionArgs   Leaf;                 // Kind == Leaf
+    // Leaf 求值前先執行的運算步驟（MathOp）。每次評估這個葉節點時都會重算，所以放在迴圈條件裡也正確。
+    // 例：葉節點是「(hp+10)*2 > x」→ 先算 Pre 把結果存進暫存變數，Leaf 的比較引用該暫存變數。
+    UPROPERTY() TArray<FMathOpArgs> Pre;
     UPROPERTY() int32            A = INDEX_NONE;       // And／Or：左；Not：被否定者
     UPROPERTY() int32            B = INDEX_NONE;       // And／Or：右
 };

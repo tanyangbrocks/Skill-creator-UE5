@@ -102,4 +102,5 @@ enum class EOpCode : uint8
     // P1.5：把玩家屬性／本幀受傷讀進變數（使用 Ctx.PlayerStatsQuery／TookDamageThisTickFn）
     ReadPlayerStat,
     ReadTookDamage,
+    MathOp,            // 結果 = A 運算 B（FMathOpArgs）
 };

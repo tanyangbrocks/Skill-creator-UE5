@@ -944,6 +944,30 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── MathOp（P1.5）：結果 = A 運算 B；除以 0 → 0 ────────────
+        case EOpCode::MathOp:
+        {
+            const FMathOpArgs* A = Instr.Payload.GetPtr<FMathOpArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const float L = ResolveNum(A->A, Ctx);
+                const float R = ResolveNum(A->B, Ctx);
+                float Val = 0.f;
+                switch (A->Op)
+                {
+                case 0: Val = L + R; break;
+                case 1: Val = L - R; break;
+                case 2: Val = L * R; break;
+                case 3: Val = (R == 0.f) ? 0.f : L / R; break;
+                default: break;   // 未知運算：結果 0
+                }
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
         // ── ReadPlayerStat / ReadTookDamage（P1.5）────────────────
         // 沒有注入對應函式時讀 0（與 ReadBattleStat 一致）。
         case EOpCode::ReadPlayerStat:

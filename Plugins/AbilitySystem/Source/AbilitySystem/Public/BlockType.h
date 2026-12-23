@@ -143,4 +143,5 @@ enum class EBlockType : uint8
     // ── P1.5 引擎補強（節點化計畫第十三節）─────────────────
     ReadPlayerStat,    // 讀玩家屬性（hp／mp／hpPct／mpPct…）進變數
     ReadTookDamage,    // 讀「本幀是否受到傷害」（0／1）進變數
+    MathOp,            // 四則運算：結果 = A 運算 B，存進變數
 };

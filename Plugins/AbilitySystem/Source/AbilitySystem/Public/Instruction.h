@@ -92,6 +92,18 @@ struct FJumpIfArgs
     UPROPERTY() FConditionArgs Cond;
 };
 
+// MathOp（結果 = A 運算 B；Op 對應 NumExpr.h 的 MathOpKind：0 加、1 減、2 乘、3 除；除以 0 → 0）
+USTRUCT()
+struct FMathOpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8   Op = 0;
+    UPROPERTY() FNumRef A;
+    UPROPERTY() FNumRef B;
+    UPROPERTY() FName   ResultVar;
+    UPROPERTY() bool    bGlobal = false;
+};
+
 // SetVar（含 GetVar / SetVarBool / GetVarBool 複用語義）
 USTRUCT()
 struct FSetVarArgs
