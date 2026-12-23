@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蒼究設定集</title>
+<meta name="claude:search" content="技能創造遊戲的設定集總表。以表格列出元素、元素反應、異常狀態、礦石、地形材質、生物群系、生物與 MP 類型，並標出目前程式裡還沒有定義的空缺，方便補設定。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 版面：左側分頁列＋右側資料表，頂端是缺口摘要；表格優先，裝飾最少 */
+  --bg: #f4f6f5;
+  --panel: #ffffff;
+  --ink: #1d2b2e;
+  --muted: #5d6f72;
+  --line: #d5dedc;
+  --accent: #2b6b70;
+  --accent-soft: #dcecec;
+  --gap: #b4651a;
+  --gap-soft: #fbeedd;
+  --ok: #2f7a4f;
+  --ok-soft: #dff0e5;
+  --font-display: "Noto Serif TC", "Songti TC", serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131b1c; --panel: #1b2527; --ink: #e3ecec; --muted: #94a9ab; --line: #2e3d3f;
+    --accent: #6cc0c6; --accent-soft: #223a3c; --gap: #e8a35e; --gap-soft: #33281b;
+    --ok: #74c593; --ok-soft: #1f3327; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131b1c; --panel: #1b2527; --ink: #e3ecec; --muted: #94a9ab; --line: #2e3d3f;
+  --accent: #6cc0c6; --accent-soft: #223a3c; --gap: #e8a35e; --gap-soft: #33281b;
+  --ok: #74c593; --ok-soft: #1f3327; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+body { padding: 0 0 48px; }
+header { padding: 28px 24px 8px; max-width: 1180px; margin: 0 auto; }
+h1 { font-family: var(--font-display); font-size: 28px; margin: 0 0 4px; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 70ch; }
+.shell { max-width: 1180px; margin: 0 auto; padding: 16px 24px 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 20px; align-items: start; }
+nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; }
+nav button { all: unset; cursor: pointer; padding: 8px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 8px; color: var(--ink); }
+nav button:hover { background: var(--accent-soft); }
+nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav button[aria-current="true"] { background: var(--accent); color: var(--panel); font-weight: 700; }
+nav .n { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .85; }
+nav .n.has-gap::before { content: "缺 "; }
+main { min-width: 0; }
+section { display: none; }
+section.on { display: block; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 14px; }
+h2 { font-family: var(--font-display); font-size: 21px; margin: 0 0 4px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+.note { color: var(--muted); font-size: 13px; margin: 0 0 10px; max-width: 80ch; }
+.gaps { background: var(--gap-soft); border-left: 4px solid var(--gap); border-radius: 4px; padding: 10px 14px; margin: 0 0 14px; }
+.gaps h3 { color: var(--gap); }
+.gaps ul { margin: 0; padding-left: 18px; }
+.gaps li { margin: 2px 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--panel); }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+td.wrap { white-space: normal; min-width: 160px; }
+th { font-size: 12px; letter-spacing: .02em; color: var(--muted); background: var(--bg); position: sticky; top: 0; font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.empty { color: var(--gap); border: 1px dashed var(--gap); border-radius: 4px; padding: 0 6px; font-size: 12px; background: var(--gap-soft); }
+.pill { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; line-height: 20px; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.gap { background: var(--gap-soft); color: var(--gap); }
+.pill.neg { background: var(--accent-soft); color: var(--accent); }
+.pill.pos { background: var(--ok-soft); color: var(--ok); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 10px; }
+.toolbar label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sum button { all: unset; cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.sum button:hover { border-color: var(--accent); }
+.sum button:focus-visible { outline: 2px solid var(--accent); }
+.sum b { font-size: 16px; }
+.sum span { color: var(--muted); font-size: 13px; }
+.matrix td, .matrix th { text-align: center; padding: 6px 4px; min-width: 66px; font-size: 13px; }
+.matrix th.row { text-align: left; background: var(--bg); position: sticky; left: 0; }
+.cell-ok { background: var(--ok-soft); color: var(--ok); }
+.cell-gap { background: var(--gap-soft); color: var(--gap); }
+.cell-none { color: var(--muted); opacity: .55; }
+.cell-self { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--line) 4px 5px); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 0 0 10px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+footer { max-width: 1180px; margin: 20px auto 0; padding: 0 24px; color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; padding: 12px 16px 0; }
+  nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  header { padding: 20px 16px 4px; }
+}
+@media (prefers-reduced-motion: no-preference) { nav button { transition: background .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>蒼究設定集</h1>
+  <p class="sub">這份表整理的是程式裡目前實際存在的設定，資料來自原始碼。橘色虛線的格子或「缺」標示，表示程式還沒有對應的內容，可以直接挑想補的告訴我。</p>
+</header>
+<div class="shell">
+  <nav id="nav" aria-label="設定分類"></nav>
+  <main id="main"></main>
+</div>
+<footer>資料來源：<code>ElementType.h</code>、<code>ElementalReactionTable.cpp</code>、<code>AbnormalStatusEffects.h</code>、<code>MaterialRegistry.cpp</code>、<code>BiomeRegistry.cpp</code>、<code>DecorationRegistry.cpp</code>、<code>CreatureTypes.h</code>、<code>ABeastCharacter.h</code>、<code>SkillCreatorSkillContent.cpp</code>。物品（43 項）、職業、蒼究世界觀（W 系列）尚未納入此表。</footer>
+
+<script>
+"use strict";
+/* ───────────────── 資料 ───────────────── */
+const ELEMENTS = [
+  ["Metal","金"],["Wood","木"],["Water","水"],["Fire","火"],["Earth","土"],["Ice","冰"],
+  ["Wind","風"],["Light","光"],["Dark","暗"],["Thunder","雷"],["Poison","毒"]
+];
+// 反應：[元素A, 元素B, 名稱, 有無實際效果]
+const REACTIONS = [
+  ["Water","Metal","鏽化",true],["Water","Wood","蔓生",true],["Water","Earth","流沙",true],
+  ["Water","Thunder","感電",true],["Water","Ice","結凍",true],["Water","Wind","濃霧",false],
+  ["Fire","Metal","熔爐",false],["Fire","Wood","燃燒",false],["Fire","Water","沸騰",false],
+  ["Fire","Ice","融化",false],["Fire","Wind","擴散",false],["Fire","Thunder","雷爆",false],
+  ["Earth","Metal","強磁",false],["Earth","Wood","紮根",false],["Earth","Wind","沙塵",false],
+  ["Thunder","Metal","超載",false],["Ice","Thunder","超導",false],
+  ["Light","Metal","幻象",false],["Light","Thunder","閃耀",false],["Dark","Light","調和",false],
+  ["Poison","Wood","腐化",false],["Poison","Dark","凋零",false]
+];
+// 異常狀態：[名稱, 識別碼, 極性, 狀態, 類型]
+const STATUS = [
+  ["燒傷","Burn","負面","已實作","週期傷害"],["窒息","Suffocation","負面","已實作",""],
+  ["潮濕","Wet","負面","已實作",""],["凍傷","Frostbite","負面","已實作","週期傷害"],
+  ["結凍","Frozen","負面","已實作",""],["中毒","Poison","負面","已實作","週期傷害"],
+  ["暗蝕","DarkErosion","負面","已實作","週期傷害"],["即死","InstantDeath","負面","已實作",""],
+  ["麻痺","Paralysis","負面","已實作","週期傷害"],["能量封印","EnergySeal","負面","已實作",""],
+  ["封技","SkillSeal","負面","已實作",""],["流血","Bleed","負面","已實作","週期傷害（真實傷害）"],
+  ["石化","Petrification","負面","已實作",""],["暈眩","Dizzy","負面","已實作",""],
+  ["癱瘓","Cripple","負面","已實作",""],["恐懼","Fear","負面","已實作",""],
+  ["極度恐懼","ExtremeFear","負面","已實作",""],["噩運","BadLuck","負面","已實作",""],
+  ["採掘疲勞","MiningFatigue","負面","已實作",""],
+  ["霸體","SuperArmor","正面","已實作",""],["虛化","Ethereal","正面","已實作",""],
+  ["無敵","Invincible","正面","已實作",""],["基礎元素抵抗","BasicElemResist","正面","已實作",""],
+  ["進階元素抵抗","AdvElemResist","正面","已實作",""],
+  ["封印","Seal","未定","佔位",""],["移動禁制","MoveBan","未定","佔位",""],
+  ["攻擊禁制","AttackBan","未定","佔位",""],["昏迷","Unconscious","未定","佔位",""],
+  ["沮喪","Dejection","未定","佔位",""],["頹廢","Decadence","未定","佔位",""],
+  ["憤怒","Rage","未定","佔位",""],["瘋狂","Madness","未定","佔位",""],
+  ["幻象","Illusion","未定","佔位",""],["虛弱","Weakness","未定","佔位",""],
+  ["老化","Aging","未定","佔位",""],["詛咒","Curse","未定","佔位",""],
+  ["被追蹤","Tracked","未定","佔位",""],["重創","CritWound","未定","佔位",""],
+  ["興奮","Excitement","未定","佔位",""]
+];
+// 材質：[ID, 名稱, 識別碼, 物理, 密度, 原生元素, 可挖, 硬度, 工具階級, 可燃, 類別]
+const MATERIALS = [
+  [0,"空氣","Air","空",0,"—",false,0,0,false,"—"],
+  [1,"圓石","Stone_Cobble","固體",2.5,"土",true,3,1,false,"石"],
+  [2,"乾泥","Dirt_Dry","固體",1.3,"土",true,1,0,false,"土"],
+  [3,"草","Grass","固體",1.0,"木",true,1,0,false,"土"],
+  [4,"沙","Sand","粉末",6.0,"土",true,0.5,0,false,"土"],
+  [5,"水","Water","液體",1.0,"水",false,0,0,false,"—"],
+  [6,"岩漿","Lava","液體",3.0,"火",false,0,0,false,"—"],
+  [7,"木","Wood","固體",0.6,"木",true,1.5,0,true,"木"],
+  [8,"樹葉","Leaves","固體",0.3,"木",true,0.5,0,true,"木"],
+  [9,"鐵礦","Ore_Iron","固體",7.9,"金",true,4,2,false,"礦"],
+  [10,"金礦","Ore_Gold","固體",19.3,"金",true,3.5,2,false,"礦"],
+  [11,"火","Fire","氣體",0.001,"火",false,0,0,false,"—"],
+  [12,"蒸氣","Steam","氣體",0.0006,"水",false,0,0,false,"—"],
+  [13,"灰燼","Ash","固體",0.3,"—",true,0.3,0,false,"—"],
+  [14,"煤礦","Ore_Coal","固體",1.4,"土",true,1.5,1,true,"礦"],
+  [15,"銅礦","Ore_Copper","固體",8.9,"金",true,3.5,1,false,"礦"],
+  [16,"魔晶礦","Ore_MagicCrystal","固體",2.8,"光",true,4.5,2,false,"礦"],
+  [17,"固定物占位","Fixture","空",0,"—",false,0,0,false,"—"],
+  [18,"落葉","FallenLeaf","固體",0.2,"木",true,0.2,0,true,"木"]
+];
+// 礦石額外欄位：[識別碼 → 導電, 發光, 掉落]
+const ORE_EXTRA = {
+  Ore_Iron:["1.0","—","生鐵礦"], Ore_Gold:["0.8","—","生金礦"], Ore_Coal:["—（預設）","—","煤"],
+  Ore_Copper:["1.0","—","生銅礦"], Ore_MagicCrystal:["—（預設）","8","魔晶礦"]
+};
+// 生物群系：[名稱, 識別碼, 溫度範圍, 濕度範圍, 地表, 次表, 樹木密度]
+const BIOMES = [
+  ["沙漠","Desert","0.45 ~ 1.0","-1.0 ~ 0.35","沙","沙",0.05],
+  ["凍原","Tundra","-1.0 ~ 0.0","-1.0 ~ 0.7","圓石","圓石",0.1],
+  ["沼澤","Swamp","0.1 ~ 0.7","0.55 ~ 1.0","草","乾泥",0.6],
+  ["高地","Highland","-0.1 ~ 0.35","0.15 ~ 0.6","灰燼","圓石",0.2],
+  ["溫帶","Temperate","全範圍（其餘皆歸此）","全範圍（其餘皆歸此）","草","乾泥",1.0]
+];
+const DECOR = [
+  ["小石頭","Rock_Small","草、乾泥",0.04,"0.8 ~ 1.4",30],
+  ["紅蘑菇","Mushroom_Red","草",0.02,"0.6 ~ 1.2",15],
+  ["仙人掌","Cactus","沙",0.06,"1.0 ~ 1.8",10],
+  ["藍水晶","Crystal_Blue","圓石",0.015,"0.5 ~ 1.5",45]
+];
+const MANA = [
+  ["武道","wu_dao","修煉六道"],["仙道","xian_dao","修煉六道"],["法道","fa_dao","修煉六道"],
+  ["意道","yi_dao","修煉六道"],["魂道","hun_dao","修煉六道"],["詭道","gui_dao","修煉六道"],
+  ["魔法","mo_fa","支配六法"],["妖力","yao_li","支配六法"],["奧術","ao_shu","支配六法"],
+  ["神聖力","shen_sheng","支配六法"],["源能","yuan_neng","支配六法"],["星能","xing_neng","支配六法"],
+  ["技能","ji_neng","世界六意"],["職業","zhi_ye","世界六意"],["超能","chao_neng","世界六意"],
+  ["神力","shen_li","世界六意"],["概念","gai_nian","世界六意"],["尋能","xun_neng","世界六意"]
+];
+const CREATURE_KINDS = [
+  ["玩家","Player","已實作",""],["NPC","NPC","已實作",""],["獸","Beast","已實作","再分白獸、魔獸、靈獸、妖獸"],
+  ["類生命體","LifelikeEntity","預留","自動機、植物型怪物等"],["召喚物","Summon","預留","技能產生的臨時單位"]
+];
+const BEAST_KINDS = [
+  ["白獸","White","尚無任何敵人歸入"],["魔獸","Magic","現有所有戰鬥型態暫歸此類"],
+  ["靈獸","Spirit","尚無任何敵人歸入"],["妖獸","Demon","尚無任何敵人歸入"]
+];
+const COMBAT_TYPES = [
+  ["近戰","Melee",3],["遠程","Ranged",2],["巡邏","Patrol",2],["重裝","Heavy",1]
+];
+const HOSTILITY = [["中立","Neutral"],["友善","Friendly"],["敵對","Hostile"]];
+
+/* ───────────────── 工具 ───────────────── */
+const $ = (s, r = document) => r.querySelector(s);
+const E = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const blank = (t = "待填") => `<span class="empty">${t}</span>`;
+const zh = Object.fromEntries(ELEMENTS);
+const yn = v => v ? "是" : "—";
+function table(head, rows, cls = "") {
+  return `<div class="scroll"><table class="${cls}"><thead><tr>${head.map(h => `<th>${E(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+}
+function tr(cells) { return `<tr>${cells.join("")}</tr>`; }
+function gapBox(items) {
+  if (!items.length) return "";
+  return `<div class="gaps"><h3>目前缺的</h3><ul>${items.map(i => `<li>${i}</li>`).join("")}</ul></div>`;
+}
+
+/* ───────────────── 各分頁 ───────────────── */
+const reactionPairs = new Map();
+REACTIONS.forEach(([a, b, name, ok]) => { reactionPairs.set([a, b].sort().join("+"), { name, ok }); });
+const noEffect = REACTIONS.filter(r => !r[3]);
+const distinctPairs = ELEMENTS.length * (ELEMENTS.length - 1) / 2;
+const undefinedPairs = distinctPairs - REACTIONS.length;
+const reactCount = id => REACTIONS.filter(r => r[0] === id || r[1] === id).length;
+
+const placeholders = STATUS.filter(s => s[3] === "佔位");
+const orePlain = MATERIALS.filter(m => m[10] === "礦");
+
+const TABS = [
+  { id: "overview", name: "總覽", count: () => 0, render: () => {
+    const cards = TABS.filter(t => t.id !== "overview").map(t => {
+      const g = t.count();
+      return `<button data-go="${t.id}"><b>${t.name}</b><span>${t.line()}</span><span>${g ? `<span class="pill gap">缺 ${g} 項</span>` : `<span class="pill ok">結構完整</span>`}</span></button>`;
+    }).join("");
+    return `<div class="card"><h2>總覽</h2><p class="note">數字是從資料即時算的。「缺」只算結構上的空缺（例如有名字沒效果、預留沒內容），每張表的「世界觀描述」欄全部尚未填寫，不計入。</p><div class="sum">${cards}</div></div>`;
+  } },
+
+  { id: "elements", name: "元素", line: () => `${ELEMENTS.length} 種元素，${REACTIONS.length} 條反應`, count: () => 0, render: () => {
+    const rows = ELEMENTS.map(([id, name]) => tr([`<td>${name}</td>`, `<td>${id}</td>`, `<td class="num">${reactCount(id)}</td>`, `<td class="wrap">${blank()}</td>`, `<td class="wrap">${blank()}</td>`]));
+    return `<div class="card"><h2>元素</h2><p class="note">11 種元素，來自 <code>ESkillElementType</code>。技能核心以元素名稱（識別碼）傳遞，編號只增不改。</p>
+      ${table(["元素", "識別碼", "參與的反應數", "世界觀描述", "代表事物"], rows)}</div>`;
+  } },
+
+  { id: "reactions", name: "元素反應", line: () => `已定義 ${REACTIONS.length} / ${distinctPairs} 組`, count: () => noEffect.length + undefinedPairs, render: () => {
+    const head = `<tr><th></th>${ELEMENTS.map(([, n]) => `<th>${n}</th>`).join("")}</tr>`;
+    const body = ELEMENTS.map(([ia, na], r) => `<tr><th class="row">${na}</th>${ELEMENTS.map(([ib], c) => {
+      if (r === c) return `<td class="cell-self"></td>`;
+      const hit = reactionPairs.get([ia, ib].sort().join("+"));
+      if (!hit) return `<td class="cell-none" title="${zh[ia]}＋${zh[ib]}：未定義">—</td>`;
+      return `<td class="${hit.ok ? "cell-ok" : "cell-gap"}" title="${zh[ia]}＋${zh[ib]}：${hit.name}${hit.ok ? "" : "（效果待填）"}">${hit.name}</td>`;
+    }).join("")}</tr>`).join("");
+    const list = REACTIONS.map(([a, b, n, ok]) => tr([`<td>${zh[a]}＋${zh[b]}</td>`, `<td>${n}</td>`, `<td>${ok ? '<span class="pill ok">有效果</span>' : '<span class="pill gap">效果待填</span>'}</td>`, `<td class="wrap">${blank()}</td>`]));
+    return `<div class="card"><h2>元素反應</h2>
+      ${gapBox([`${noEffect.length} 條反應有名字但還沒有實際效果（${noEffect.map(r => r[2]).join("、")}）`, `${undefinedPairs} 組元素組合完全沒有反應（矩陣中的「—」）`])}
+      <div class="legend"><span><i style="background:var(--ok-soft)"></i>有效果</span><span><i style="background:var(--gap-soft)"></i>有名字、效果待填</span><span><i style="border:1px solid var(--line)"></i>未定義</span></div>
+      <div class="scroll"><table class="matrix"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>
+      <div class="card"><h3>反應清單</h3>${table(["組合", "名稱", "狀態", "世界觀描述"], list)}</div>`;
+  } },
+
+  { id: "status", name: "異常狀態", line: () => `${STATUS.length - placeholders.length} 種已實作，${placeholders.length} 種佔位`, count: () => placeholders.length, render: () => {
+    const rows = STATUS.map(s => tr([
+      `<td>${s[0]}</td>`, `<td>${s[1]}</td>`,
+      `<td><span class="pill ${s[2] === "負面" ? "neg" : s[2] === "正面" ? "pos" : "gap"}">${s[2]}</span></td>`,
+      `<td>${s[3] === "已實作" ? '<span class="pill ok">已實作</span>' : '<span class="pill gap">佔位</span>'}</td>`,
+      `<td>${s[4] || "—"}</td>`, `<td class="wrap">${blank()}</td>`]));
+    return `<div class="card"><h2>異常狀態</h2>
+      ${gapBox([`${placeholders.length} 種狀態只有名字、沒有效果（${placeholders.map(s => s[0]).join("、")}）`, "已實作的 24 種都還沒有「持續時間、疊加規則、免疫」的設定文字"])}
+      ${table(["名稱", "識別碼", "極性", "狀態", "類型", "效果描述"], rows)}</div>`;
+  } },
+
+  { id: "ores", name: "礦石", line: () => `${orePlain.length} 種礦石`, count: () => 0, render: () => {
+    const rows = orePlain.map(m => { const x = ORE_EXTRA[m[2]];
+      return tr([`<td>${m[1]}</td>`, `<td>${m[2]}</td>`, `<td class="num">${m[7]}</td>`, `<td class="num">${m[8]}</td>`, `<td class="num">${m[4]}</td>`, `<td>${m[5]}</td>`, `<td>${yn(m[9])}</td>`, `<td class="num">${x[0]}</td>`, `<td class="num">${x[1]}</td>`, `<td>${x[2]}</td>`, `<td class="wrap">${blank()}</td>`]); });
+    return `<div class="card"><h2>礦石</h2>
+      <p class="note">目前只有 5 種礦，工具階級最高為 2。密度用真實相對密度（水 = 1）。若想擴充更高階的礦（階級 3 以上），表裡沒有任何一種，可以直接補。</p>
+      ${table(["礦石", "識別碼", "硬度", "工具階級", "密度", "原生元素", "可燃", "導電", "發光", "掉落物", "世界觀描述"], rows)}</div>`;
+  } },
+
+  { id: "terrain", name: "地形材質", line: () => `${MATERIALS.length} 種材質，${BIOMES.length} 個群系`, count: () => 0, render: () => {
+    const m = MATERIALS.map(x => tr([`<td class="num">${x[0]}</td>`, `<td>${x[1]}</td>`, `<td>${x[2]}</td>`, `<td>${x[3]}</td>`, `<td class="num">${x[4]}</td>`, `<td>${x[5]}</td>`, `<td>${x[6] ? "可挖" : "—"}</td>`, `<td class="num">${x[7]}</td>`, `<td class="num">${x[8]}</td>`, `<td>${yn(x[9])}</td>`, `<td>${x[10]}</td>`]));
+    const b = BIOMES.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td>${x[2]}</td>`, `<td>${x[3]}</td>`, `<td>${x[4]}</td>`, `<td>${x[5]}</td>`, `<td class="num">${x[6]}</td>`, `<td class="wrap">${blank()}</td>`]));
+    const d = DECOR.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td>${x[2]}</td>`, `<td class="num">${x[3]}</td>`, `<td>${x[4]}</td>`, `<td class="num">${x[5]}°</td>`]));
+    return `<div class="card"><h2>地形</h2>
+      ${gapBox(["材質欄位裡，融化、凍結、導電、黏滯、彈性等多數物理屬性只有少數材質填了，其他是預設值", "群系只決定地表材質與樹木密度，沒有專屬的敵人、礦脈或氣候設定", "世界裡沒有冰材質（水的凍結目標還是空氣）"])}
+      <h3>材質</h3>${table(["ID", "名稱", "識別碼", "物理", "密度", "原生元素", "採掘", "硬度", "工具階級", "可燃", "類別"], m)}</div>
+      <div class="card"><h3>生物群系</h3><p class="note">依溫度、濕度範圍由上而下比對，第一個符合的生效；溫帶是最後的後備。</p>${table(["群系", "識別碼", "溫度", "濕度", "地表", "次表", "樹木密度", "世界觀描述"], b)}</div>
+      <div class="card"><h3>地表裝飾</h3>${table(["名稱", "識別碼", "出現地表", "密度", "縮放範圍", "最大坡度"], d)}</div>`;
+  } },
+
+  { id: "creatures", name: "生物", line: () => `${COMBAT_TYPES.length} 種戰鬥型態，0 種具體生物`, count: () => 3, render: () => {
+    const k = CREATURE_KINDS.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td>${x[2] === "已實作" ? '<span class="pill ok">已實作</span>' : '<span class="pill gap">預留</span>'}</td>`, `<td class="wrap">${x[3] || "—"}</td>`]));
+    const bk = BEAST_KINDS.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td class="wrap">${x[2]}</td>`]));
+    const ct = COMBAT_TYPES.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td class="num">${x[2]}</td>`, `<td class="wrap">${blank("未設定種族")}</td>`, `<td class="wrap">${blank()}</td>`]));
+    const h = HOSTILITY.map(x => tr([`<td>${x[0]}</td>`, `<td>${x[1]}</td>`]));
+    return `<div class="card"><h2>生物</h2>
+      ${gapBox(["沒有任何具體的生物種類：目前只有 4 種戰鬥型態，全部是同一個「敵人」類別，沒有狼、史萊姆這類名字、外觀與習性", "白獸、靈獸、妖獸三個分類是空的，現有敵人暫歸魔獸", "敵人沒有各自的元素屬性、弱點、掉落物、棲息群系、MP（剛加了欄位，預設 0）"])}
+      <h3>生物大類</h3>${table(["名稱", "識別碼", "狀態", "備註"], k)}</div>
+      <div class="card"><h3>獸的四分類</h3>${table(["名稱", "識別碼", "現況"], bk)}</div>
+      <div class="card"><h3>戰鬥型態與生成權重</h3><p class="note">生成表目前只依權重抽型態，與群系、時間無關。</p>${table(["型態", "識別碼", "生成權重", "種族設定", "世界觀描述"], ct)}</div>
+      <div class="card"><h3>敵意標籤</h3>${table(["名稱", "識別碼"], h)}</div>`;
+  } },
+
+  { id: "mana", name: "MP 類型", line: () => `${MANA.length} 種，3 個根源`, count: () => 1, render: () => {
+    const rows = MANA.map((x, i) => tr([`<td class="num">${i + 1}</td>`, `<td>${x[0]}</td>`, `<td>${x[1]}</td>`, `<td>${x[2]}</td>`, `<td class="wrap">${blank()}</td>`, `<td class="wrap">${blank()}</td>`]));
+    return `<div class="card"><h2>MP 類型</h2>
+      ${gapBox(["「複合體系」（計畫中的 53 種）只預留了接口，沒有任何內容"])}
+      ${table(["編號", "名稱", "識別碼", "根源", "代表的力量", "與元素的關係"], rows)}</div>`;
+  } }
+];
+TABS.forEach(t => { t.line = t.line || (() => ""); });
+
+/* ───────────────── 版面 ───────────────── */
+const nav = $("#nav"), main = $("#main");
+function build() {
+  nav.innerHTML = TABS.map(t => { const g = t.count(); return `<button data-go="${t.id}"><span>${t.name}</span><span class="n ${g ? "has-gap" : ""}">${t.id === "overview" ? "" : g}</span></button>`; }).join("");
+  main.innerHTML = TABS.map(t => `<section id="s-${t.id}">${t.render()}</section>`).join("");
+}
+function show(id) {
+  if (!TABS.some(t => t.id === id)) id = "overview";
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === "s-" + id));
+  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.go === id)));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-go]");
+  if (b) { location.hash = b.dataset.go; show(b.dataset.go); }
+});
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+build();
+show(location.hash.slice(1));
+</script>
+</body>
+</html>
