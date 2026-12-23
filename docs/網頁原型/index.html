@@ -227,6 +227,15 @@ svg#rings .orb2{fill:none;stroke-width:1;stroke-opacity:.35;transform:scale(1.35
 .pitem.pk-tot .emb svg{width:20px;height:20px}
 .pitem.pk-tot{--g:150,190,255}.tt-If{--g:120,190,255}.tt-Repeat{--g:110,230,160}.tt-Branch{--g:255,165,100}.tt-Execute{--g:255,110,80}.tt-Choice{--g:215,150,255}.tt-Require{--g:255,205,90}.tt-Energy{--g:255,225,110}.tt-Define{--g:180,140,255}
 .pitem.pk-tot span:not(.emb){position:relative}
+/* ───── 最精簡：圖騰只留徽記與必要的操作 ───── */
+.node .edit>.cap,.node .eng .ap,.node .lb:empty{display:none}
+.node .eng.a .ap,.node .eng.mod .ap{display:none}
+.hd.st{min-height:14px;padding:3px 10px 3px 40px}
+.node .entry{color:#ffe38a;font-size:12px;text-shadow:0 0 8px #ffc94a}
+.mdot{width:20px;height:20px;margin-left:-10px;bottom:-10px;border-radius:50%;font-size:0;line-height:0;background:radial-gradient(circle at 35% 30%,#bcd6ff,#3c6ec8 65%);box-shadow:0 0 10px rgba(110,170,255,.9)}
+.mdot.used{background:radial-gradient(circle at 35% 30%,#fff3c4,#d9a93a 65%);box-shadow:0 0 12px rgba(255,210,100,.9)}
+.node.orphan .emb{filter:grayscale(.8) brightness(.7)}
+.node .edit{margin-top:6px}
 </style>
 </head>
 <body>
@@ -499,9 +508,9 @@ function render(){
     const d=document.createElement('div');
     d.className='node k-'+(n.kind==='Structure'&&n.structure==='Require'?'Require':n.kind)+(sel===n.id?' sel':'')+(bad.has(n.id)?' bad':'')+(n.kind==='Structure'&&!parentOf(n.id)?' orphan':'');
     d.dataset.id=n.id; d.style.left=n.x+'px'; d.style.top=n.y+'px';
-    const isSt=n.kind==='Structure', flag=(G.entry===n.id?'<span class="entry">入口</span>':(isSt&&!parentOf(n.id)?'<span class="entry">未連接・不執行</span>':''));
-    d.innerHTML=isSt?'<div class="hd st"><span class="idn">#'+n.id+'</span>'+flag+'</div>':'<div class="hd"><span>'+title(n)+' #'+n.id+'</span>'+flag+'</div>';
-    if(isSt){ d.classList.add('st-'+n.structure); d.title=title(n); d.insertBefore(emblemEl(n.structure),d.firstChild); }
+    const isSt=n.kind==='Structure', flag=(G.entry===n.id?'<span class="entry" title="入口">▶</span>':'');
+    d.innerHTML='<div class="hd st">'+flag+'</div>';
+    d.classList.add('st-'+(isSt?n.structure:n.kind)); d.title=title(n)+(isSt&&!parentOf(n.id)?'（未連接，不會執行）':''); d.insertBefore(emblemEl(isSt?n.structure:n.kind),d.firstChild);
     if(act.has(n.id)&&(parentOf(n.id)||Object.keys(n.ports).length)){ d.classList.add('live'); const hl=document.createElement('i'); hl.className='halo'; d.appendChild(hl); }
     if(pendingFx&&pendingFx.id===n.id){ const cl='spawn-'+(n.structure||n.kind); d.classList.add(cl); setTimeout(()=>d.classList.remove(cl),1100); fxNode=n; }
     buildSlots(n,d);
@@ -513,7 +522,7 @@ function render(){
         m.addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(m);
       } else {
         const r=document.createElement('div'); r.className='prow'+(p==='Gate'?' gate':''); r.dataset.port=p;
-        r.innerHTML='<span>'+portLabel(p)+(used?'　→ #'+n.ports[p]:'')+'</span><i class="dot'+(used?' used':'')+'"></i>';
+        r.innerHTML='<span>'+portLabel(p)+''+'</span><i class="dot'+(used?' used':'')+'"></i>';
         r.querySelector('.dot').title=used?'按一下斷開':'按住拖到要連的節點';
         r.querySelector('.dot').addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(r);
       }
