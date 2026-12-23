@@ -289,6 +289,11 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .gl{animation:none!important;opacity:.85;transform:none}
 .node.mburst .gl{animation:glburst 1.3s ease-out!important}
 @keyframes glburst{0%{opacity:.85}25%{opacity:1;transform:scale(1.2)}100%{opacity:.85;transform:none}}
+/* 光暈改用外擴陰影：邊緣柔和，且只在節點外側 */
+.gl{inset:0!important;border-radius:14px!important;background:none!important;filter:none!important;-webkit-mask:none!important;mask:none!important;opacity:1!important;z-index:-1;
+ box-shadow:0 0 22px 4px rgba(var(--gc),.85),0 0 60px 22px rgba(var(--gc),.6),0 0 130px 50px rgba(var(--gc),.38)}
+.node.mburst .gl{animation:glburst 1.3s ease-out!important}
+@keyframes glburst{0%{opacity:1}30%{box-shadow:0 0 34px 12px rgba(var(--gc),1),0 0 90px 34px rgba(var(--gc),.75),0 0 170px 70px rgba(var(--gc),.4)}100%{opacity:1}}
 </style>
 </head>
 <body>
@@ -632,7 +637,7 @@ function render(){
       }
     });
     if(chainGlow[n.id]){ const cs=chainGlow[n.id]; d.style.setProperty('--mc',cs[0]); d.classList.add('mglow'); d.dataset.mcs=cs.join('|');
-      const gl=document.createElement('i'); gl.className='gl'; gl.style.background=cs.length>1?'linear-gradient(135deg,'+cs.map(c=>'rgba('+c+',.95)').join(',')+')':'rgba('+cs[0]+',.95)'; d.insertBefore(gl,d.firstChild); }
+      const gl=document.createElement('i'); gl.className='gl'; gl.style.setProperty('--gc',cs[0]); d.insertBefore(gl,d.firstChild); }
     d.addEventListener('mousedown',e=>nodeDown(e,n));
     view.appendChild(d);
   });
