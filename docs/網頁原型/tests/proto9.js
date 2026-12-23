@@ -10,7 +10,7 @@ const it=p.locator('#plist .pitem',{hasText:'比較'}).first(); const sl=p.locat
 const a=await it.boundingBox(), t=await sl.boundingBox();
 await p.mouse.move(a.x+20,a.y+8);await p.mouse.down();await p.mouse.move(a.x+60,a.y+40,{steps:4});await p.mouse.move(t.x+10,t.y+8,{steps:8});await p.mouse.up();
 console.log(await p.evaluate(()=>C[3].cond));
-const it2=p.locator('#plist .pitem',{hasText:'實體屬性'}).first(); const sl2=p.locator('.node[data-id="3"] .xs.b.empty').first(); const a2=await it2.boundingBox(), t2=await sl2.boundingBox();
+const it2=p.locator('#plist .pitem',{hasText:'實體對象'}).first(); const sl2=p.locator('.node[data-id="3"] .xs.b.empty').first(); const a2=await it2.boundingBox(), t2=await sl2.boundingBox();
 await p.mouse.move(a2.x+20,a2.y+8);await p.mouse.down();await p.mouse.move(a2.x+60,a2.y+40,{steps:4});await p.mouse.move(t2.x+10,t2.y+8,{steps:8});await p.mouse.up();
 console.log('msgs',await p.$$eval('#msgs > *',x=>x.map(y=>y.textContent)));
 console.log('issues',await p.evaluate(()=>validate().map(i=>i.msg)));

@@ -67,7 +67,7 @@ h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spac
 #wrap.grid{background-image:radial-gradient(circle,#ffffff22 1px,transparent 1px);background-size:24px 24px}
 #view{position:absolute;left:0;top:0;transform-origin:0 0}
 svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:1}
-.node{--g:150,190,255;position:absolute;width:260px;background:rgba(16,30,72,.82);border:2px solid rgba(var(--g),.55);border-radius:14px;user-select:none;z-index:2;padding-bottom:12px;box-shadow:0 0 22px rgba(var(--g),.38),0 8px 26px rgba(0,0,20,.55);animation:glow 4.5s ease-in-out infinite}
+.node{--g:150,190,255;position:absolute;width:max-content;min-width:200px;max-width:600px;background:rgba(16,30,72,.82);border:2px solid rgba(var(--g),.55);border-radius:14px;user-select:none;z-index:2;padding-bottom:12px;box-shadow:0 0 22px rgba(var(--g),.38),0 8px 26px rgba(0,0,20,.55);animation:glow 4.5s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 34px rgba(var(--g),.6),0 10px 30px rgba(0,0,20,.55)}}
 .node.sel{border-color:#fff;box-shadow:0 0 0 3px rgba(var(--g),.35),0 0 36px rgba(var(--g),.7)}
 .node.bad{border-color:var(--err);--g:239,106,106}
@@ -357,6 +357,16 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 
 .xs.m{border:1px solid #ffb86a;background-color:rgba(255,170,90,.1)}
 .xs.hot{clip-path:none !important;border-radius:6px !important;outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 14px #fff,inset 0 0 8px rgba(255,255,255,.5) !important;background-color:rgba(255,255,255,.22) !important}
+
+/* 修飾二維擺放 */
+.ablock{display:grid;grid-auto-columns:max-content;gap:3px 4px;align-items:center;justify-items:start;position:relative;margin:2px 0}
+.ablock>.eng.a{width:auto;padding-right:28px !important}
+.eng.mod.chip{margin:0;padding:2px 17px 2px 4px;border-radius:16px;gap:3px;flex-wrap:nowrap}
+.eng.mod.chip::after{display:none}
+.eng.mod.chip>.xbtn{width:16px;border-radius:0 16px 16px 0}
+.eng.mod.chip input.num{width:34px}
+.mcell{width:34px;height:28px;border:2px dashed rgba(255,235,170,.55);border-radius:16px;background:rgba(255,255,255,.06)}
+.mcell.hot{border-style:solid;border-color:#fff;background:rgba(255,255,255,.28);box-shadow:0 0 12px #fff}
 </style>
 </head>
 <body>
@@ -399,6 +409,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 /*DATA*/
 // ───────── 常數（與 C++ SpellGraph.h 一致）─────────
 const NW = 260;
+const wOf=n=>{ const e=document.querySelector('#view .node[data-id="'+n.id+'"]')||document.querySelector('.node[data-id="'+n.id+'"]'); return e?e.offsetWidth:NW; };
 const MAX_ENERGY = 3, MAX_MANA_PER_ENERGY = 3, MANA_TYPE_LIMIT = 3, MIN_ARMS = 2, MAX_ARMS = 8;
 const STRUCT_NAME = {If:'如果',Repeat:'重複',Branch:'分流',Execute:'執行',Choice:'選擇',Require:'使用條件'};
 const PORT_LABEL = {Out:'輸出',Gate:'門檻',Body:'每次',Then:'成立',Else:'不成立',After:'之後'};
@@ -840,7 +851,7 @@ function closeMana(){ const m=document.getElementById('mmenu'); manaMenuId=null;
 function openMana(id){
   const n=node(id); if(!n) return; let m=document.getElementById('mmenu'); const fresh=!m||manaMenuId!==id||m.classList.contains('out');
   if(!m||manaMenuId!==id||m.classList.contains('out')){ if(m) m.remove(); m=document.createElement('div'); m.id='mmenu'; view.appendChild(m); m.addEventListener('mousedown',e=>e.stopPropagation()); }
-  manaMenuId=id; m.style.left=(n.x+NW+14)+'px'; m.style.top=(n.y-6)+'px'; m.innerHTML='';
+  manaMenuId=id; m.style.left=(n.x+wOf(n)+14)+'px'; m.style.top=(n.y-6)+'px'; m.innerHTML='';
   const full=n.mana.length>=MAX_MANA_PER_ENERGY;
   DATA.mana.forEach(([k,nm])=>{ const on=n.mana.includes(k), it=document.createElement('div'); it.className='mit'+(on?' on':'')+(!on&&full?' dim':'');
     it.appendChild(manaIcon(k)); const t=document.createElement('b'); t.textContent=nm; it.appendChild(t);
@@ -1023,17 +1034,17 @@ function clearHot(){ document.querySelectorAll('.node.hot').forEach(e=>e.classLi
 function removeGhost(){ const g=view.querySelector('.ghost'); if(g) g.remove(); }
 const MAGNET=300;   // 約 1.5 個節點寬
 function findMagnet(px,py,D){
-  const dn=D.root, dh=nodeH(dn), dw=NW; let best=null;
+  const dn=D.root, dh=nodeH(dn), dw=wOf(dn); let best=null;
   const tryC=(d,m)=>{ if(d<MAGNET&&(!best||d<best.d)) best=Object.assign({d,dh},m); };
   G.nodes.forEach(T=>{
     if(D.chain.has(T.id)) return;
-    const th=nodeH(T);
+    const th=nodeH(T), tw=wOf(T);
     const free=portsOf(T).filter(p=>!linkErr(T,p,dn,true)), det=free.filter(p=>!isMain(T,p));
     free.forEach(p=>{ const m=isMain(T,p);
-      const sx=m?T.x:T.x+NW+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; let d=Math.hypot(px-sx,py-sy);
+      const sx=m?T.x:T.x+tw+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; let d=Math.hypot(px-sx,py-sy);
       // 只剩一個可往右連的孔：圖騰拖到它右邊一帶就吸；主流程孔：拖到下方一帶就吸（距離遠也行）
-      if(!m && det.length===1 && px>=T.x+NW-20 && px<=T.x+NW+HG+MAGNET && py>=T.y-100 && py<=T.y+th+100) d=Math.min(d,MAGNET*0.9);
-      if(m && px>=T.x-100 && px<=T.x+NW-100 && py>=T.y+th-20 && py<=T.y+th+VG+MAGNET) d=Math.min(d,MAGNET*0.9);
+      if(!m && det.length===1 && px>=T.x+tw-20 && px<=T.x+tw+HG+MAGNET && py>=T.y-100 && py<=T.y+th+100) d=Math.min(d,MAGNET*0.9);
+      if(m && px>=T.x-100 && px<=T.x+tw-100 && py>=T.y+th-20 && py<=T.y+th+VG+MAGNET) d=Math.min(d,MAGNET*0.9);
       tryC(d,{kind:'child',T,p,sx,sy,dn}); });
     portsOf(dn).forEach(p=>{ if(linkErr(dn,p,T)) return; const m=isMain(dn,p);
       const sx=m?T.x:T.x-dw-HG, sy=m?T.y-dh-VG:T.y+18-rowOff(dn,p); tryC(Math.hypot(px-sx,py-sy),{kind:'parent',T,p,sx,sy,dn}); });
@@ -1049,10 +1060,10 @@ function simulate(m,D){
 }
 function orth(x1,y1,x2,y2,main){ if(main){ const my=(y1+y2)/2; return 'M'+x1+','+y1+' V'+my+' H'+x2+' V'+y2; } const mx=(x1+x2)/2; return 'M'+x1+','+y1+' H'+mx+' V'+y2+' H'+x2; }
 function showGhost(m){
-  const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn); view.appendChild(g);
+  const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.width=wOf(m.dn)+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn); view.appendChild(g);
   const main=isMain(m.kind==='child'?m.T:m.dn,m.p), col=main?'#6aa9ff':(m.p==='Gate'?'#e8c24c':'#5fcf8f'); let d;
-  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+NW/2,m.T.y+th,m.tx+NW/2,m.ty,true):orth(m.T.x+NW+8,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
-  else d=main?orth(m.tx+NW/2,m.ty+m.dh,m.T.x+NW/2,m.T.y,true):orth(m.tx+NW+8,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
+  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+wOf(m.T)/2,m.T.y+th,m.tx+wOf(m.dn)/2,m.ty,true):orth(m.T.x+wOf(m.T)+8,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
+  else d=main?orth(m.tx+wOf(m.dn)/2,m.ty+m.dh,m.T.x+wOf(m.T)/2,m.T.y,true):orth(m.tx+wOf(m.dn)+8,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
   drawLinks('<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" opacity=".45"/>');
 }
 function overEl(ev,sel){ const t=document.elementFromPoint(ev.clientX,ev.clientY); return !!(t&&t.closest&&t.closest(sel)); }
@@ -1068,7 +1079,7 @@ function insertEng(n,data,idx){ const c=content(n.id);
 function clickAdd(data){ const n=sel!=null?node(sel):null; if(!n){ toast('把刻印拖到節點裡的縫隙；或先選一個節點再點刻印，會加在最後面'); return; } const err=insertEng(n,data,null); if(err){ toast(err); return; } commit(); }
 // 拖刻印時：找出節點內最近的縫隙，畫白線；放開就插進去
 function gapAt(nodeEl,ev){ const box=nodeEl.querySelector('[data-exbox]'); if(!box) return null; const rows=[...box.querySelectorAll(':scope > [data-fi]')], br=box.getBoundingClientRect();
-  let best=null,bd=1e9; for(let g=0;g<=rows.length;g++){ const y=g<rows.length?rows[g].getBoundingClientRect().top-2:(rows.length?rows[rows.length-1].getBoundingClientRect().bottom+1:br.bottom-6); const dd=Math.abs(ev.clientY-y); if(dd<bd){ bd=dd; best={g,y,left:br.left,width:br.width}; } } return best; }
+  let best=null,bd=1e9; for(let g=0;g<=rows.length;g++){ const y=g<rows.length?rows[g].getBoundingClientRect().top-2:(rows.length?rows[rows.length-1].getBoundingClientRect().bottom+1:br.bottom-6); const dd=Math.abs(ev.clientY-y); if(dd<bd){ bd=dd; best={g,idx:g<rows.length?+rows[g].dataset.fi:+(box.dataset.total||0),y,left:br.left,width:br.width}; } } return best; }
 function showGap(g){ let l=document.getElementById('gapline'); if(!l){ l=document.createElement('div'); l.id='gapline'; document.body.appendChild(l); } if(!g){ l.style.display='none'; return; } l.style.display='block'; l.style.left=g.left+'px'; l.style.width=g.width+'px'; l.style.top=(g.y-1)+'px'; }
 function engTarget(data,ev){ const t=overEl(ev,'#wrap')?portTargetAt(ev.clientX,ev.clientY):null; if(!t) return null; const n=t.node;
   const ok=data.startsWith('pal:act:')?n.structure==='Execute':(n.kind==='Energy'||n.structure==='Execute'); return ok?t:null; }
@@ -1092,21 +1103,23 @@ function beginDrag(spec,ev){
     const D={type:'node',root:n,chain:new Set([n.id]),ox:NW/2,oy:20,created:true};
     render(); applyLayout(); const el=nodeEl(n.id); if(el) el.classList.add('dragging'); return D; }
   const chip=document.createElement('div'); chip.className='floatchip'; chip.textContent=spec.label||'刻印'; document.body.appendChild(chip);
+  if(spec.data.startsWith('pal:mod:')){ dragMod=true; refresh(); }
   return {type:'eng',data:spec.data,chip};
 }
 function moveDrag(D,ev){
-  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot')); if(D.data.startsWith('pal:calc:')){ const z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs'), cd=CALC.find(q=>q[0]===D.data.slice(9)); if(z&&z._fill&&accepts(z._type,cd[2])) z.classList.add('hot'); return; } const t=engTarget(D.data,ev); if(t){ t.nodeEl.classList.add('hot'); showGap(gapAt(t.nodeEl,ev)); } else showGap(null); return; }
+  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot')); document.querySelectorAll('.mcell.hot').forEach(z=>z.classList.remove('hot')); if(dragMod){ const gz=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.mcell'); if(gz){ gz.classList.add('hot'); showGap(null); return; } } if(D.data.startsWith('pal:calc:')){ const z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs'), cd=CALC.find(q=>q[0]===D.data.slice(9)); if(z&&z._fill&&accepts(z._type,cd[2])) z.classList.add('hot'); return; } const t=engTarget(D.data,ev); if(t){ t.nodeEl.classList.add('hot'); showGap(gapAt(t.nodeEl,ev)); } else showGap(null); return; }
   const [cx,cy]=toCanvas(ev.clientX,ev.clientY); D.root.x=cx-D.ox; D.root.y=cy-D.oy;
   removeGhost(); applyLayout(); trash.classList.toggle('hot',overEl(ev,'#trash'));
   const m=findMagnet(D.root.x,D.root.y,D); if(m) showGhost(m);
 }
 function endDrag(D,ev){
-  if(D.type==='eng'){ D.chip.remove(); clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot'));
+  if(D.type==='eng'){ D.chip.remove(); clearHot(); const wasMod=dragMod; dragMod=false; if(wasMod) setTimeout(refresh,0);
+    if(wasMod){ const gz=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.mcell'); if(gz){ const nid=+gz.closest('.node').dataset.id, n=node(nid), a=content(nid).actions[+gz.dataset.ai], d=modDef(D.data.slice(8)); if(a&&d){ (a.mods=a.mods||[]).push({id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1,gx:+gz.dataset.gx,gy:+gz.dataset.gy}); normalizeMods(a); sel=nid; showGap(null); commit(); return; } } } document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot'));
     if(D.data.startsWith('pal:calc:')){ const d=CALC.find(z=>z[0]===D.data.slice(9)), z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs');
       if(!z||!z._fill){ toast('運算刻印要拖進條件欄位的插槽'); return; } if(!accepts(z._type,d[2])){ toast('型別不符：這個插槽要放「'+TYN[z._type]+'」'); return; } z._fill(d[3]()); return; }
     showGap(null); const data=D.data, t=engTarget(data,ev);
     if(!t){ toast(data.startsWith('pal:act:')?'動作與流程刻印要拖進「執行」節點的縫隙':'修飾刻印要拖進「執行」或「能量圖騰」節點的縫隙'); return; }
-    const g=gapAt(t.nodeEl,ev), err=insertEng(t.node,data,g?g.g:null); if(err){ toast(err); return; } sel=t.node.id; commit();
+    const g=gapAt(t.nodeEl,ev), err=insertEng(t.node,data,g?g.idx:null); if(err){ toast(err); return; } sel=t.node.id; commit();
     return; }
   removeGhost(); trash.classList.remove('hot');
   if(overEl(ev,'#trash')){ const ids=[...D.chain]; removeNodes(ids); if(D.created){ refresh(); toast('已取消'); } else { commit(); toast('已刪除 '+ids.length+' 個節點'); } return; }
@@ -1167,14 +1180,20 @@ function numC(val,min,max,fn){ const e=h('input','num'); e.type='number'; e.min=
 function txtC(val,ph,fn){ const e=h('input','txt'); e.type='text'; e.value=val||''; e.placeholder=ph; e.onchange=()=>fn(e.value); return ctl(e); }
 function btnC(t,fn){ const e=h('button','xbtn',t); e.onclick=ev=>{ ev.stopPropagation(); fn(); }; return ctl(e); }
 function box(d,cap){ const b=h('div','edit'); if(cap) b.appendChild(h('div','cap',cap)); d.appendChild(b); return b; }
-function modRowEl(m,arr,i){
-  const d=modDef(m.id), r=h('div','eng mod'); if(!d) return r; r.style.setProperty('--c',GCOL[d.group.split('（')[0]]||'#8d93a6'); r.dataset.cat=(d.group.match(/（(.+)）/)||[0,''])[1];
+function modRowEl(m,arr,i,chip){
+  const d=modDef(m.id), r=h('div','eng mod'+(chip?' chip':'')); if(!d) return r; r.style.setProperty('--c',GCOL[d.group.split('（')[0]]||'#8d93a6'); r.dataset.cat=(d.group.match(/（(.+)）/)||[0,''])[1];
   const bd=iconEl('mod:'+d.id,'ic mic'); bd.dataset.tip=d.name+'（'+r.dataset.cat+'）　'+(d.restr?'':'+')+modAP(m)+'pt\n'+(MODTIP[d.id]||''); r.appendChild(bd);
   if(d.opts&&d.opts.length) r.appendChild(iconSel(d.opts.map(o=>[o.v,o.name+'（'+o.ap+'）']),m.opt,v=>{ m.opt=v; commit(); },'',k=>'mod:'+d.id+':'+k));
   { const nc=numC(m.points||0,0,null,v=>{ m.points=Math.max(0,Math.floor(+v)||0); commit(); }); nc.dataset.tip='加點'; r.appendChild(nc); }
   r.appendChild(btnC('✕',()=>{ arr.splice(i,1); commit(); }));
   return r;
 }
+// ───── 修飾的二維擺放：動作在 (0,0)，修飾可放右邊、下面、右下方…；作用對象仍是該動作 ─────
+let dragMod=false; const MAXC=4;
+function autoCell(i){ return i<MAXC-1?[i+1,0]:[(i-(MAXC-1))%MAXC,1+Math.floor((i-(MAXC-1))/MAXC)]; }
+function layoutMods(a){ const used=new Set(['0,0']), out=[]; (a.mods||[]).forEach(m=>{ const ok=Number.isInteger(m.gx)&&Number.isInteger(m.gy)&&m.gx>=0&&m.gy>=0&&!used.has(m.gx+','+m.gy); if(ok){ used.add(m.gx+','+m.gy); out.push({m,x:m.gx,y:m.gy}); } else out.push({m,x:-1,y:-1}); });
+  let i=0; out.forEach(o=>{ if(o.x>=0) return; let c; do{ c=autoCell(i++); }while(used.has(c[0]+','+c[1])); used.add(c[0]+','+c[1]); o.x=c[0]; o.y=c[1]; }); return out; }
+function normalizeMods(a){ const L=layoutMods(a); L.forEach(o=>{ o.m.gx=o.x; o.m.gy=o.y; }); L.sort((p,q)=>p.y-q.y||p.x-q.x); a.mods=L.map(o=>o.m); }
 function buildSlots(n,d){
   const c=content(n.id);
   if(n.kind==='Energy'){
@@ -1197,13 +1216,17 @@ function buildSlots(n,d){
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印'); b.dataset.exbox='1'; let fi=0;
     c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); r.dataset.fi=fi++; b.appendChild(r); });
-    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'+(ad.flow?' fl':'')); r.dataset.ai=i; r.dataset.fi=fi++; const bd=iconEl(ad.id,'ic ei'); bd.dataset.tip=ad.name+(ad.flow?'':'　'+actionAP(a)+'pt'); r.appendChild(bd); r.appendChild(h('span','nm',ad.name));
+    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'+(ad.flow?' fl':'')); r.dataset.ai=i; const bd=iconEl(ad.id,'ic ei'); bd.dataset.tip=ad.name+(ad.flow?'':'　'+actionAP(a)+'pt'); r.appendChild(bd); r.appendChild(h('span','nm',ad.name));
       if(ad.opts) r.appendChild(iconSel(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); },'',k=>ad.id+':'+k));
       if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(defs.length?iconSel([['','（未選）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); },'',k=>'flow_call'):h('span','lb','尚無定義圖騰')); }
       else if(ad.ph) r.appendChild(txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }));
       if(ad.id==='act_teleport'){ { const ic=iconEl('dest','ic sm'); ic.dataset.tip='目的地'; r.appendChild(ic); } r.appendChild(slotEl(a,'dest','v',commit)); }
-      if(!ad.flow) r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r);
-      (a.mods=a.mods||[]).forEach((m,j)=>{ const mr=modRowEl(m,a.mods,j); mr.dataset.ai=i; mr.dataset.fi=fi++; b.appendChild(mr); }); });
+      if(!ad.flow) r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); }));
+      const blk=h('div','ablock'); blk.dataset.fi=fi; fi+=1+(a.mods||[]).length; r.style.gridColumn=1; r.style.gridRow=1; blk.appendChild(r); b.appendChild(blk);
+      const L=layoutMods(a=(a.mods=a.mods||[],a)); L.forEach(o=>{ const j=a.mods.indexOf(o.m); const mr=modRowEl(o.m,a.mods,j,true); mr.dataset.ai=i; mr.style.gridColumn=o.x+1; mr.style.gridRow=o.y+1; blk.appendChild(mr); });
+      if(dragMod&&!ad.flow){ const used=new Set(['0,0'].concat(L.map(o=>o.x+','+o.y))); const cols=Math.min(MAXC+1,Math.max(2,Math.max(0,...L.map(o=>o.x))+2)), rows=Math.max(2,Math.max(0,...L.map(o=>o.y))+2);
+        for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){ if(used.has(x+','+y)) continue; const g=h('div','mcell'); g.dataset.ai=i; g.dataset.gx=x; g.dataset.gy=y; g.style.gridColumn=x+1; g.style.gridRow=y+1; blk.appendChild(g); } } });
+    b.dataset.total=fi;
   }
 }
 function renderProps(){ renderStat(); }
@@ -1251,7 +1274,7 @@ function toDoc(){
   return {FormatVersion:1,Graph:{FormatVersion:1,Form:G.form,EntryNodeId:G.entry||0,NextNodeId:G.nextId,MaxEnergyTotems:MAX_ENERGY,
     Nodes:G.nodes.map(n=>({Id:n.id,Kind:n.kind,Structure:n.structure,ManaTypes:n.mana||[],Name:n.name||'',IfTrigger:n.trigger||'WhileTrue',RepeatMode:n.mode||'Count',RepeatCount:n.count||1,BranchMode:n.bmode||'Random',BranchArms:n.arms||2,
       Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
-    Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}));
+    Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>Object.assign({Id:m.id,Option:m.opt||'',Points:m.points||0},Number.isInteger(m.gx)?{GridX:m.gx,GridY:m.gy}:{}));
       return {NodeId:+id,CondText:c.cond||'',CondExprJson:c.cx?JSON.stringify(c.cx):'',
       Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',Param:a.p||'',DestExprJson:a.dest?JSON.stringify(a.dest):'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
       GlobalMods:mm(c.mods)}; })}};
@@ -1267,7 +1290,7 @@ function fromDoc(d){
     if(n.structure==='Branch'||n.structure==='Choice'){ n.arms=s.BranchArms; n.bmode=s.BranchMode; }
     ng.nodes.push(n); ng.nextId=Math.max(ng.nextId,n.id+1); });
   ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',cx:(()=>{ try{ return s.CondExprJson?JSON.parse(s.CondExprJson):null; }catch(e){ return null; } })(),
-    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',dest:(()=>{ try{ return a.DestExprJson?JSON.parse(a.DestExprJson):null; }catch(e){ return null; } })(),mods:(a.Mods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))})),
+    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',dest:(()=>{ try{ return a.DestExprJson?JSON.parse(a.DestExprJson):null; }catch(e){ return null; } })(),mods:(a.Mods||[]).map(m=>Object.assign({id:m.Id,opt:m.Option||null,points:m.Points},Number.isInteger(m.GridX)?{gx:m.GridX,gy:m.GridY}:{}))})),
     mods:(s.GlobalMods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))}; });
   normalize(ng,nc);
   const kids=new Set(); ng.nodes.forEach(n=>Object.values(n.ports).forEach(c=>kids.add(c))); ng.nodes.filter(n=>!kids.has(n.id)).forEach((n,i)=>{ n.x=80+i*520; n.y=60; });
