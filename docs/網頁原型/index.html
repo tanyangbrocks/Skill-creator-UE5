@@ -5,37 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>技能節點編輯器・網頁操作原型</title>
 <style>
-:root{--bg:#14161c;--panel:#1d2029;--line:#323746;--text:#e6e8ee;--dim:#8d93a6;--acc:#6aa9ff;--ok:#5fcf8f;--warn:#e8b64c;--err:#ef6a6a}
+:root{--bg:#1c1c24;--panel:#1d2029;--line:#323746;--text:#e6e8ee;--dim:#8d93a6;--acc:#66d9ff;--ok:#5fcf8f;--warn:#e8c24c;--err:#ef6a6a}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
-#app{display:grid;grid-template-rows:auto 1fr;height:100vh}
-#top{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-#top .title{font-weight:700;margin-right:8px}
-#main{display:grid;grid-template-columns:190px 1fr 340px;min-height:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-rows:50px 1fr;height:100vh}
+#top{display:flex;gap:8px;align-items:center;padding:0 12px;background:#15151b;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+#top input#name{width:210px}
+#status{color:var(--warn);min-width:100px}
+.dots{display:flex;gap:6px;align-items:center}
+.gdot{width:14px;height:14px;border-radius:50%;background:#444a5c;border:0;padding:0;cursor:pointer}
+.gdot.on{background:var(--acc)}
+.crumb{color:var(--dim)}
+#main{display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
 #left,#right{background:var(--panel);overflow:auto;padding:10px}
 #left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
 button,select,input,textarea{font:inherit;color:var(--text);background:#262a36;border:1px solid var(--line);border-radius:5px;padding:3px 8px}
 button{cursor:pointer}button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.4;cursor:default}
-input[type=number]{width:70px}
+input[type=number]{width:80px}
 h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.05em}
-.pal{display:block;width:100%;margin:4px 0;text-align:left}
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+.tabs button{flex:1}.tabs button.on{border-color:var(--acc);color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:6px}
+.chips button{font-size:11px;padding:1px 7px;border-radius:10px}.chips button.on{border-color:var(--acc);color:var(--acc)}
+.pitem{display:flex;justify-content:space-between;gap:6px;margin:4px 0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#242836;cursor:grab;user-select:none}
+.pitem:hover{border-color:var(--acc)}
+.pitem.lock{opacity:.45;cursor:not-allowed}
+.pitem small{color:var(--dim);white-space:nowrap}
 .note{color:var(--dim);font-size:12px}
-#canvasWrap{position:relative;overflow:auto;background:
- radial-gradient(circle,#262a36 1px,transparent 1px) 0 0/24px 24px}
-#canvas{position:relative;width:2400px;height:1600px}
-svg#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-.node{position:absolute;width:168px;background:var(--panel);border:2px solid var(--line);border-radius:8px;user-select:none}
-.node.sel{border-color:var(--acc);box-shadow:0 0 0 2px #6aa9ff44}
+#wrap{position:relative;overflow:hidden;background:#14141a}
+#wrap.grid{background-image:radial-gradient(circle,#2c3040 1px,transparent 1px);background-size:24px 24px}
+#view{position:absolute;left:0;top:0;transform-origin:0 0}
+svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:1}
+.node{position:absolute;width:200px;background:#20232e;border:2px solid #4a5068;border-radius:14px;user-select:none;z-index:2;padding-bottom:12px}
+.node.sel{border-color:var(--acc);box-shadow:0 0 0 3px #66d9ff33}
 .node.bad{border-color:var(--err)}
-.node .hd{padding:5px 8px;border-radius:6px 6px 0 0;cursor:grab;font-weight:600;display:flex;justify-content:space-between;gap:6px}
-.node .bd{padding:4px 8px;color:var(--dim);font-size:12px;min-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.node .ports{display:flex;gap:4px;justify-content:space-around;padding:4px 4px 6px}
-.port{font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);background:#262a36;cursor:crosshair;white-space:nowrap}
-.port.used{border-color:var(--ok);color:var(--ok)}
-.port:hover{border-color:var(--acc)}
-.k-Energy .hd{background:#35507a}.k-Define .hd{background:#5b4a85}.k-Structure .hd{background:#3b4252}
-.k-Require .hd{background:#7a5a2e}
-.entry{color:var(--warn);font-size:11px}
+.hd{padding:6px 12px;font-weight:700;display:flex;justify-content:space-between;gap:6px;cursor:grab;border-radius:12px 12px 0 0}
+.k-Energy .hd{background:#2c4a73}.k-Define .hd{background:#53427e}.k-Structure .hd{background:#363c4e}.k-Require .hd{background:#74552a}
+.entry{color:var(--warn);font-size:11px;font-weight:400}
+.slot{margin:6px 12px 0;padding:3px 8px;border:1px solid #4a5068;border-radius:6px;font-size:12px;min-height:26px;background:#181a22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.empty{border-style:dashed;color:var(--dim)}
+.slot.act{border-color:#5a86c4}
+.prow{position:relative;margin:6px 12px 0;padding:3px 22px 3px 8px;border:1px solid #3d7a58;border-radius:6px;font-size:12px;min-height:26px;background:#1b2a22;color:#bfe9cf}
+.prow.gate{background:#2b2616;border-color:#8a6d25;color:#f0dca0}
+.prow .dot{position:absolute;right:-8px;top:50%;margin-top:-7px;width:14px;height:14px;border-radius:50%;background:#2b2f3c;border:2px solid #5fcf8f;cursor:crosshair}
+.prow.gate .dot{border-color:#e8c24c}
+.prow .dot.used{background:#5fcf8f}.prow.gate .dot.used{background:#e8c24c}
+.hot{outline:2px solid var(--warn)}
+.mdot{position:absolute;left:50%;bottom:-10px;margin-left:-34px;width:68px;height:20px;border-radius:10px;background:#2b2f3c;border:2px solid #6aa9ff;font-size:11px;text-align:center;line-height:16px;cursor:crosshair;color:#bcd6ff}
+.mdot.used{background:#35507a}
 .row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
 .row label{color:var(--dim);min-width:64px}
 .card{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0;background:#232733}
@@ -43,54 +60,61 @@ svg#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
 .issue{padding:4px 8px;margin:4px 0;border-left:3px solid var(--warn);background:#2a2720;font-size:12px;cursor:pointer}
 .issue.e{border-color:var(--err);background:#2d2121}
 .ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:6px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:6px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
 #toast.on{opacity:1}
-#stat b{font-size:16px}
-textarea{width:100%;height:120px;font-family:ui-monospace,monospace;font-size:11px}
+#reset{position:absolute;left:10px;bottom:10px;z-index:5}
+#trash{position:absolute;right:12px;bottom:12px;z-index:5;width:64px;height:64px;border:2px dashed #7a4040;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#c77;background:#241a1a}
+#trash.hot{background:#4a2020;border-color:var(--err);outline:none}
+#zoomLbl{position:absolute;left:108px;bottom:14px;z-index:5;color:var(--dim)}
+.sumline{font-size:12px;color:#cfd3e0;margin:1px 0}
+textarea{width:100%;height:110px;font-family:ui-monospace,monospace;font-size:11px}
 details summary{cursor:pointer;color:var(--dim)}
-@media(max-width:900px){#main{grid-template-columns:150px 1fr}#right{display:none}}
+.modal{position:fixed;inset:0;background:#000a;z-index:100;display:flex;align-items:center;justify-content:center}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:320px;max-width:480px}
+.modal h3{margin:0 0 8px}.modal .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media(max-width:1000px){#main{grid-template-columns:200px 1fr}#right{display:none}}
 </style>
 </head>
 <body>
 <div id="app">
  <div id="top">
-  <span class="title">技能節點編輯器・網頁操作原型</span>
+  <button id="back">← 返回</button>
+  <input id="name" placeholder="輸入技能整構名稱（必填）">
+  <span class="crumb" id="crumb"></span>
+  <span class="dots" id="dots"></span>
+  <span id="status"></span>
   <label>形態 <select id="form"><option value="Instant">瞬發</option><option value="Declare">宣告</option><option value="Passive">被動</option></select></label>
   <button id="undo">↶ 上一步</button><button id="redo">↷ 重做</button>
-  <button id="delNode">刪除節點</button><button id="delChain">刪除整串</button><button id="split">拆分（從上游斷開）</button>
-  <button id="sample">載入範例</button><button id="clear">清空</button>
-  <button id="exp">匯出 JSON</button><button id="imp">匯入 JSON</button>
-  <span class="note">這是網頁版重新實作，用來試版面與操作手感；不會真的執行技能。</span>
+  <button id="delNode">刪除節點</button><button id="delChain">刪除整串</button><button id="split">拆分</button>
+  <button id="sample">範例</button><button id="clear">清空</button>
+  <button id="gear">⚙</button>
  </div>
  <div id="main">
   <div id="left">
-   <h4>圖騰</h4>
-   <button class="pal" data-add="Energy">＋ 能量圖騰（入口）</button>
-   <button class="pal" data-add="Define">＋ 定義圖騰</button>
-   <h4>結構圖騰</h4>
-   <button class="pal" data-add="If">＋ 如果</button>
-   <button class="pal" data-add="Repeat">＋ 重複</button>
-   <button class="pal" data-add="Branch">＋ 分流</button>
-   <button class="pal" data-add="Execute">＋ 執行（放動作刻印）</button>
-   <button class="pal" data-add="Choice">＋ 選擇</button>
-   <button class="pal" data-add="Require">＋ 使用條件</button>
-   <h4>怎麼操作</h4>
-   <div class="note">
-    • 點上面的按鈕新增節點。<br>
-    • 位置由結構自動排：主流程（輸出、之後）往下，細節分支（門檻、成立、不成立、每次、分流各支）往右。<br>
-    • 從節點下方的「埠」按住拖到另一個節點，放開就連線；再按一次已連的埠可斷線。<br>
-    • 點節點，右側編輯內容。<br>
-    • Ctrl+Z／Ctrl+Y 上一步／重做；Delete 刪除選取的節點。<br>
-    • 使用條件只能接在能量／定義圖騰的「門檻」埠。
+   <div class="tabs"><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div>
+   <div class="chips" id="chips"></div>
+   <div id="plist"></div>
+   <div class="note" style="margin-top:10px">
+    • 把項目拖進畫布：放在節點的埠上就連線並磁吸；放在空白處就新增一個還沒接的節點。<br>
+    • 刻印拖到執行節點（動作、修飾）或能量圖騰（全域修飾）。<br>
+    • 點一下項目也能新增。<br>
+    • 拖節點標題列到另一個節點的埠＝連同後面整串搬過去；拖到右下垃圾桶＝刪除整串。<br>
+    • 滾輪縮放；中鍵或 Ctrl＋左鍵拖曳（或在空白處拖曳）平移。
    </div>
   </div>
-  <div id="canvasWrap"><div id="canvas"><svg id="links"></svg></div></div>
+  <div id="wrap" class="grid">
+   <div id="view"><svg id="links"></svg></div>
+   <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
+   <div id="trash" title="把節點拖到這裡：刪除整串">🗑</div>
+  </div>
   <div id="right">
    <div id="stat"></div>
    <div id="props"></div>
    <h4>驗證</h4><div id="issues"></div>
-   <details><summary>JSON（匯出／匯入）</summary><textarea id="json" spellcheck="false"></textarea>
-    <div class="row"><button id="jsonApply">套用上面的 JSON</button><span class="note">格式對應 C++ 的節點圖文件（FSpellGraphDocSaveData）</span></div></details>
+   <h4>技能整構摘要</h4><div id="summary"></div>
+   <div class="row" style="margin-top:10px"><button id="save" style="width:100%;border-color:var(--ok);color:var(--ok)">儲存技能整構</button></div>
+   <details style="margin-top:8px"><summary>JSON（匯出／匯入）</summary><textarea id="json" spellcheck="false"></textarea>
+    <div class="row"><button id="exp">匯出</button><button id="jsonApply">套用上面的 JSON</button></div></details>
   </div>
  </div>
 </div>
@@ -104,20 +128,28 @@ const PORT_LABEL = {Out:'輸出',Gate:'門檻',Body:'每次',Then:'成立',Else:
 const IF_TRIGGER = [['WhileTrue','條件成立時'],['RisingEdge','條件剛成立'],['FallingEdge','條件剛結束'],['FirstTrue','條件首次成立']];
 const REPEAT_MODE = [['Count','次數'],['While','條件成立時'],['Until','直到條件'],['ForEachNearby','對每個附近敵人']];
 const BRANCH_MODE = [['Random','隨機'],['Sequential','依序輪流'],['OddEven','奇偶輪流']];
+const TOTEM_ITEMS = [
+ ['Energy','能量圖騰','入口；選 MP 類型'],['Define','定義圖騰','可重用片段'],
+ ['If','如果','成立／不成立'],['Repeat','重複','次數、條件、對附近每個'],['Branch','分流','隨機、輪流、單雙'],
+ ['Execute','執行','放動作刻印'],['Choice','選擇','玩家選一支'],['Require','使用條件','接在門檻埠']];
 const manaName = k => (DATA.mana.find(m=>m[0]===k)||[k,k])[1];
 const actDef = id => DATA.actions.find(a=>a.id===id);
 const modDef = id => DATA.mods.find(m=>m.id===id);
+const minLv = d => d.opts&&d.opts.length ? Math.min(...d.opts.map(o=>o.lv||1)) : (d.lv||1);
 
-// ───────── 狀態 ─────────
-let G, C, sel = null, undoS = [], redoS = [];
-function fresh(){ return {form:'Instant',nodes:[],entry:null,nextId:1}; }
-G = fresh(); C = {};
+// ───────── 狀態（5 個技能組，各自一份圖）─────────
+const fresh = () => ({form:'Instant',nodes:[],entry:null,nextId:1,baseMp:0});
+let groups = [0,1,2,3,4].map(()=>({name:'',G:fresh(),C:{}})), cur = 0, G, C, sel = null, undoS = [], redoS = [], dirty = false;
+let settings = {grid:true, level:30};
+G = groups[0].G; C = groups[0].C;
 const snap = () => JSON.stringify({G,C});
-function commit(){ undoS.push(snap()); if(undoS.length>200) undoS.shift(); redoS=[]; refresh(); }
-function restore(s){ const o=JSON.parse(s); G=o.G; C=o.C; if(sel!=null && !node(sel)) sel=null; refresh(); }
+function commit(){ undoS.push(snap()); if(undoS.length>200) undoS.shift(); redoS=[]; dirty=true; refresh(); }
+function restore(s){ const o=JSON.parse(s); G=o.G; C=o.C; groups[cur].G=G; groups[cur].C=C; if(sel!=null && !node(sel)) sel=null; dirty=true; refresh(); }
 const node = id => G.nodes.find(n=>n.id===id);
-const content = id => (C[id] = C[id] || {cond:'',count:'',actions:[],mods:[]});
-function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),2200); }
+const content = id => (C[id] = C[id] || {cond:'',actions:[],mods:[]});
+function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),2400); }
+function dialog(title,html,buttons){ return new Promise(res=>{ const m=document.createElement('div'); m.className='modal'; m.innerHTML='<div class="box"><h3></h3><div class="body"></div><div class="btns"></div></div>'; m.querySelector('h3').textContent=title; m.querySelector('.body').innerHTML=html;
+  buttons.forEach(([t,v,css])=>{ const b=document.createElement('button'); b.textContent=t; if(css) b.style.cssText=css; b.onclick=()=>{ m.remove(); res(v); }; m.querySelector('.btns').appendChild(b); }); document.body.appendChild(m); }); }
 
 // ───────── 節點與埠 ─────────
 function portsOf(n){
@@ -131,16 +163,18 @@ function portsOf(n){
     default: return [];
   }
 }
+// 主流程埠（往下）：能量的輸出、定義的內容、結構的「之後」；其餘是細節埠（往右）
+const isMain = (n,p) => p==='Out'||p==='After'||(n.kind==='Define'&&p==='Body');
 const portLabel = p => p.startsWith('Arm') ? '第'+(+p.slice(3)+1)+'支' : PORT_LABEL[p];
 function addNode(kind, structure){
-  if(kind==='Energy' && G.nodes.filter(n=>n.kind==='Energy').length>=MAX_ENERGY){ toast('能量圖騰最多 '+MAX_ENERGY+' 個'); return; }
-  const n = {id:G.nextId++, kind, structure:structure||null, x:40+((G.nextId*37)%300), y:40+((G.nextId*53)%300), ports:{}};
+  if(kind==='Energy' && G.nodes.filter(n=>n.kind==='Energy').length>=MAX_ENERGY){ toast('能量圖騰最多 '+MAX_ENERGY+' 個'); return null; }
+  const n = {id:G.nextId++, kind, structure:structure||null, x:0, y:0, ports:{}};
   if(kind==='Energy'){ n.mana=[]; if(G.entry==null) G.entry=n.id; }
-  if(kind==='Define'){ n.name=''; }
+  if(kind==='Define') n.name='';
   if(structure==='If') n.trigger='WhileTrue';
   if(structure==='Repeat'){ n.mode='Count'; n.count=1; }
   if(structure==='Branch'||structure==='Choice'){ n.arms=2; n.bmode='Random'; }
-  G.nodes.push(n); sel=n.id; commit();
+  G.nodes.push(n); sel=n.id; return n;
 }
 function parentOf(id){ for(const n of G.nodes) for(const [p,c] of Object.entries(n.ports)) if(c===id) return [n,p]; return null; }
 function connect(pid, port, cid){
@@ -152,7 +186,7 @@ function connect(pid, port, cid){
   if(c.kind!=='Structure') return '能量／定義圖騰不能被連入';
   const req = c.structure==='Require';
   if((port==='Gate')!==req) return port==='Gate' ? '門檻埠只能接「使用條件」' : '「使用條件」只能接在門檻埠';
-  if(parentOf(cid)) return '這個節點已經有上游了（先拆分再接）';
+  if(parentOf(cid)) return '這個節點已經有上游了';
   for(let cur=pid,g=0; cur!=null && g<=G.nodes.length; g++){ if(cur===cid) return '會形成環'; const pp=parentOf(cur); cur=pp?pp[0].id:null; }
   p.ports[port]=cid; return null;
 }
@@ -176,8 +210,7 @@ function validate(){
   en.forEach(n=>{ if(!n.mana.length) add('e',n.id,'能量圖騰 #'+n.id+' 尚未指定 MP 類型'); n.mana.forEach(m=>all.add(m)); });
   if(all.size>MANA_TYPE_LIMIT) add('e',null,'整個技能用了 '+all.size+' 種 MP，上限 '+MANA_TYPE_LIMIT);
   const names=new Map();
-  G.nodes.filter(n=>n.kind==='Define').forEach(n=>{
-    if(!n.name.trim()) add('e',n.id,'定義圖騰 #'+n.id+' 沒有名稱'); else names.set(n.name,(names.get(n.name)||0)+1); });
+  G.nodes.filter(n=>n.kind==='Define').forEach(n=>{ if(!n.name.trim()) add('e',n.id,'定義圖騰 #'+n.id+' 沒有名稱'); else names.set(n.name,(names.get(n.name)||0)+1); });
   names.forEach((c,nm)=>{ if(c>1) add('e',null,'定義圖騰名稱「'+nm+'」重複'); });
   G.nodes.forEach(n=>{
     if(n.structure==='Repeat' && n.mode==='Count' && !(n.count>=1)) add('e',n.id,'重複次數要 ≥ 1（節點 #'+n.id+'）');
@@ -186,156 +219,196 @@ function validate(){
   });
   return I;
 }
-
 // ───────── 能力點（估算；公式＝C++ ActionPoints／TotalAbilityPointCost）─────────
-function actionAP(a){
-  const d=actDef(a.id); if(!d) return 0;
-  let t = d.opts ? ((d.opts.find(o=>o.v===a.opt)||{}).ap||0) : d.ap;
-  a.mods.forEach(m=>t+=modAP(m));
-  return t;
-}
-function modAP(m){
-  const d=modDef(m.id); if(!d) return 0;
-  const base = d.opts ? ((d.opts.find(o=>o.v===m.opt)||{}).ap||0) : d.ap;
-  const v = base + (+m.points||0);
-  return d.restr ? -v : v;
-}
-function totalAP(){
-  let t=0;
-  for(const [id,c] of Object.entries(C)){ if(!node(+id)) continue; c.actions.forEach(a=>t+=actionAP(a)); c.mods.forEach(m=>t+=modAP(m)); }
-  return t;
-}
-function maxLevel(){
-  let lv=1;
-  Object.entries(C).forEach(([id,c])=>{ if(!node(+id)) return; c.actions.forEach(a=>{ const d=actDef(a.id); if(!d) return; const o=d.opts?(d.opts.find(x=>x.v===a.opt)||{}):d; lv=Math.max(lv,o.lv||1); });});
-  return lv;
-}
+function optOf(d,v){ return d.opts ? (d.opts.find(o=>o.v===v)||{}) : d; }
+function modAP(m){ const d=modDef(m.id); if(!d) return 0; const v=(optOf(d,m.opt).ap||0)+(+m.points||0); return d.restr?-v:v; }
+function actionAP(a){ const d=actDef(a.id); if(!d) return 0; let t=optOf(d,a.opt).ap||0; a.mods.forEach(m=>t+=modAP(m)); return t; }
+function totalAP(){ let t=0; for(const [id,c] of Object.entries(C)){ if(!node(+id)) continue; c.actions.forEach(a=>t+=actionAP(a)); c.mods.forEach(m=>t+=modAP(m)); } return t; }
+function maxLevel(){ let lv=1; Object.entries(C).forEach(([id,c])=>{ if(!node(+id)) return; c.actions.forEach(a=>{ const d=actDef(a.id); if(d) lv=Math.max(lv,optOf(d,a.opt).lv||1); }); }); return lv; }
+
+// ───────── 視角（縮放／平移）─────────
+const wrap=document.getElementById('wrap'), view=document.getElementById('view'), svg=document.getElementById('links');
+let Z=1, PX=0, PY=0;
+function applyView(){ view.style.transform='translate('+PX+'px,'+PY+'px) scale('+Z+')'; document.getElementById('zoomLbl').textContent=Math.round(Z*100)+'%'; }
+function resetView(){ Z=1; PX=20; PY=20; applyView(); }
+function toCanvas(cx,cy){ const r=wrap.getBoundingClientRect(); return [(cx-r.left-PX)/Z,(cy-r.top-PY)/Z]; }
+wrap.addEventListener('wheel',e=>{ e.preventDefault(); const r=wrap.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const nz=Math.min(3,Math.max(0.2,Math.round((Z+(e.deltaY<0?0.12:-0.12))*100)/100)); const k=nz/Z; PX=mx-(mx-PX)*k; PY=my-(my-PY)*k; Z=nz; applyView(); },{passive:false});
+wrap.addEventListener('mousedown',e=>{
+  const onBg = e.target===wrap||e.target===view||e.target===svg;
+  if(e.button===1 || (e.button===0&&e.ctrlKey) ){ e.preventDefault(); startPan(e); }
+  else if(e.button===0 && onBg){ select(null); startPan(e); }
+});
+function startPan(e){ const sx=e.clientX, sy=e.clientY, ox=PX, oy=PY;
+  const mv=ev=>{ PX=ox+ev.clientX-sx; PY=oy+ev.clientY-sy; applyView(); };
+  const up=()=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up); };
+  document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up); }
+document.getElementById('reset').onclick=resetView;
 
 // ───────── 繪製 ─────────
-const cv=document.getElementById('canvas'), svg=document.getElementById('links');
-function title(n){
-  if(n.kind==='Energy') return '能量圖騰';
-  if(n.kind==='Define') return '定義圖騰';
-  return STRUCT_NAME[n.structure];
+function title(n){ return n.kind==='Energy'?'能量圖騰':n.kind==='Define'?'定義圖騰':STRUCT_NAME[n.structure]; }
+function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return o?d.name+'・'+o.name:d.name; }
+function slotsOf(n){   // 卡片內的「槽」列
+  const c=C[n.id]||{actions:[],mods:[],cond:''};
+  if(n.kind==='Energy') return [{t:n.mana.length?'MP：'+n.mana.map(manaName).join('、'):'（未選 MP 類型）',cls:n.mana.length?'':'empty'},{t:c.mods.length?'全域刻印 ×'+c.mods.length:'全域刻印：拖入修飾刻印',cls:c.mods.length?'':'empty'}];
+  if(n.kind==='Define') return [{t:n.name||'（未命名）',cls:n.name?'':'empty'}];
+  if(n.structure==='Execute'){ const r=c.actions.map(a=>({t:actLabel(a)+(a.mods.length?'　＋'+a.mods.length+' 修飾':''),cls:'act'})); r.push({t:'拖入動作刻印',cls:'empty'}); return r; }
+  if(n.structure==='If') return [{t:(IF_TRIGGER.find(x=>x[0]===n.trigger)||[])[1],cls:''},{t:c.cond||'（條件：點選後輸入）',cls:c.cond?'':'empty'}];
+  if(n.structure==='Repeat') return [{t:(REPEAT_MODE.find(x=>x[0]===n.mode)||[])[1]+(n.mode==='Count'?' × '+n.count:''),cls:''}].concat(n.mode!=='Count'?[{t:c.cond||'（條件／半徑）',cls:c.cond?'':'empty'}]:[]);
+  if(n.structure==='Branch') return [{t:(BRANCH_MODE.find(x=>x[0]===n.bmode)||[])[1]+'・'+n.arms+' 支',cls:''}];
+  if(n.structure==='Choice') return [{t:'玩家選 1 支・'+n.arms+' 支',cls:''}];
+  if(n.structure==='Require') return [{t:c.cond||'（沒有條件）',cls:c.cond?'':'empty'}];
+  return [];
 }
-function summary(n){
-  const c=C[n.id]||{actions:[],mods:[]};
-  if(n.kind==='Energy') return n.mana.length ? n.mana.map(manaName).join('、') : '（未選 MP 類型）';
-  if(n.kind==='Define') return n.name || '（未命名）';
-  if(n.structure==='Execute') return c.actions.length ? c.actions.map(a=>{const d=actDef(a.id);const o=d&&d.opts?d.opts.find(x=>x.v===a.opt):null;return o?d.name+'・'+o.name:(d?d.name:a.id);}).join('、') : '（沒有動作）';
-  if(n.structure==='Repeat') return (REPEAT_MODE.find(x=>x[0]===n.mode)||[])[1]+(n.mode==='Count'?' × '+n.count:'');
-  if(n.structure==='If') return (IF_TRIGGER.find(x=>x[0]===n.trigger)||[])[1]+(c.cond?'：'+c.cond:'');
-  if(n.structure==='Branch') return (BRANCH_MODE.find(x=>x[0]===n.bmode)||[])[1]+' '+n.arms+' 支';
-  if(n.structure==='Choice') return '玩家選 1 支，共 '+n.arms+' 支';
-  if(n.structure==='Require') return c.cond||'（沒有條件）';
-  return '';
-}
-const NW=168;
 function render(){
-  cv.querySelectorAll('.node').forEach(e=>e.remove());
+  view.querySelectorAll('.node').forEach(e=>e.remove());
   const bad=new Set(validate().filter(i=>i.sev==='e'&&i.id!=null).map(i=>i.id));
   G.nodes.forEach(n=>{
     const d=document.createElement('div');
     d.className='node k-'+(n.kind==='Structure'&&n.structure==='Require'?'Require':n.kind)+(sel===n.id?' sel':'')+(bad.has(n.id)?' bad':'');
-    d.style.left=n.x+'px'; d.style.top=n.y+'px'; d.dataset.id=n.id;
-    d.innerHTML='<div class="hd"><span>'+title(n)+' #'+n.id+'</span>'+(G.entry===n.id?'<span class="entry">入口</span>':'')+'</div><div class="bd"></div><div class="ports"></div>';
-    d.querySelector('.bd').textContent=summary(n);
-    const pw=d.querySelector('.ports');
+    d.dataset.id=n.id; d.style.left=n.x+'px'; d.style.top=n.y+'px';
+    d.innerHTML='<div class="hd" draggable="true"><span>'+title(n)+' #'+n.id+'</span>'+(G.entry===n.id?'<span class="entry">入口</span>':'')+'</div>';
+    slotsOf(n).forEach(s=>{ const e=document.createElement('div'); e.className='slot '+s.cls; e.textContent=s.t; d.appendChild(e); });
     portsOf(n).forEach(p=>{
-      const b=document.createElement('span'); b.className='port'+(n.ports[p]!=null?' used':''); b.textContent=portLabel(p); b.dataset.port=p;
-      b.title=n.ports[p]!=null?'已連到 #'+n.ports[p]+'；按一下斷開':'按住拖到要連的節點';
-      b.addEventListener('mousedown',e=>{ e.stopPropagation(); e.preventDefault();
-        if(n.ports[p]!=null){ delete n.ports[p]; commit(); toast('已斷線'); return; }
-        startLink(n.id,p,e); });
-      pw.appendChild(b);
+      const used=n.ports[p]!=null;
+      if(isMain(n,p)){
+        const m=document.createElement('div'); m.className='mdot'+(used?' used':''); m.dataset.port=p; m.textContent=portLabel(p);
+        m.title=used?'已連到 #'+n.ports[p]+'；按一下斷開':'按住拖到要連的節點';
+        m.addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(m);
+      } else {
+        const r=document.createElement('div'); r.className='prow'+(p==='Gate'?' gate':''); r.dataset.port=p;
+        r.innerHTML='<span>'+portLabel(p)+(used?'　→ #'+n.ports[p]:'')+'</span><i class="dot'+(used?' used':'')+'"></i>';
+        r.querySelector('.dot').title=used?'按一下斷開':'按住拖到要連的節點';
+        r.querySelector('.dot').addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(r);
+      }
     });
-    d.querySelector('.hd').addEventListener('mousedown',()=>select(n.id));
-    d.addEventListener('mousedown',()=>select(n.id));
-    cv.appendChild(d);
+    const hd=d.querySelector('.hd');
+    hd.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain','node:'+n.id); e.dataTransfer.effectAllowed='move'; select(n.id); });
+    d.addEventListener('mousedown',e=>{ if(e.button===0) select(n.id); });
+    view.appendChild(d);
   });
-  drawLinks();
 }
-function nodeEl(id){ return cv.querySelector('.node[data-id="'+id+'"]'); }
-function drawLinks(extra){
-  let h='';
-  G.nodes.forEach(n=>{ const pe=nodeEl(n.id); if(!pe) return;
-    Object.entries(n.ports).forEach(([p,cid])=>{
-      const ce=nodeEl(cid); if(!ce) return;
-      const pb=pe.querySelector('.port[data-port="'+p+'"]'); if(!pb) return;
-      const x1=n.x+pb.offsetLeft+pb.offsetWidth/2, y1=n.y+pe.offsetHeight;
-      const c=node(cid), ce2=nodeEl(cid), main=(p==='Out'||p==='After');
-      const col=p==='Gate'?'#e8b64c':(main?'#6aa9ff':'#5fcf8f');
-      if(main){ const x2=c.x+ce2.offsetWidth/2, y2=c.y, my=y1+(y2-y1)/2;
-        h+='<path d="M'+x1+','+y1+' V'+my+' H'+x2+' V'+(y2-2)+'" fill="none" stroke="'+col+'" stroke-width="2"/><path d="M'+(x2-4)+','+(y2-7)+' L'+x2+','+(y2-1)+' L'+(x2+4)+','+(y2-7)+'" fill="none" stroke="'+col+'" stroke-width="2"/>'; }
-      else { const x2=c.x-1, y2=c.y+24, lane=y1+10+(portsOf(n).indexOf(p)%3)*5, tx=c.x-14;
-        h+='<path d="M'+x1+','+y1+' V'+lane+' H'+tx+' V'+y2+' H'+(x2-2)+'" fill="none" stroke="'+col+'" stroke-width="2"/><path d="M'+(x2-7)+','+(y2-4)+' L'+(x2-1)+','+y2+' L'+(x2-7)+','+(y2+4)+'" fill="none" stroke="'+col+'" stroke-width="2"/>'
-          +'<text x="'+(c.x-12)+'" y="'+(y2-6)+'" fill="'+col+'" font-size="11" text-anchor="end">'+portLabel(p)+'</text>'; }
-    }); });
-  if(extra) h+=extra;
-  svg.innerHTML=h;
-}
-// ───────── 互動 ─────────
-function select(id){ if(sel===id) return; sel=id; cv.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',+e.dataset.id===id)); renderProps(); }
-function startMove(n,e){
-  const sx=e.clientX, sy=e.clientY, ox=n.x, oy=n.y; let moved=false;
-  const mv=ev=>{ n.x=Math.max(0,ox+ev.clientX-sx); n.y=Math.max(0,oy+ev.clientY-sy); moved=true; const el=nodeEl(n.id); el.style.left=n.x+'px'; el.style.top=n.y+'px'; drawLinks(); };
-  const up=()=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up); if(moved) commit(); };
-  document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
-}
-function startLink(pid,port,e){
-  const pe=nodeEl(pid), pb=pe.querySelector('.port[data-port="'+port+'"]'); const p=node(pid);
-  const x1=p.x+pb.offsetLeft+pb.offsetWidth/2, y1=p.y+pe.offsetHeight; const r=cv.getBoundingClientRect();
-  const mv=ev=>{ const x=ev.clientX-r.left, y=ev.clientY-r.top; drawLinks('<path d="M'+x1+','+y1+' L'+x+','+y+'" stroke="#e8b64c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'); };
-  const up=ev=>{
-    document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
-    const t=document.elementFromPoint(ev.clientX,ev.clientY); const ne=t&&t.closest&&t.closest('.node');
-    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); return; } }
-    drawLinks();
-  };
-  document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
-}
-// ───────── 自動排版（強制）：主流程由上往下、細節分支由左往右 ─────────
-// 規格（docs/plan-skill-node-graph.md 第三節）：位置由結構算出、不存座標。
-//  • 主流程埠（能量的「輸出」、結構的「之後」）→ 接在這個節點正下方
-//  • 細節埠（門檻、成立、不成立、每次、分流各支）→ 在這個節點的右邊，依序一個接一個往右排；每一支自己往下延伸
-const MAIN_PORTS=['Out','After'], HG=36, VG=34, PAD=30;
+const nodeEl = id => view.querySelector('.node[data-id="'+id+'"]');
+function portDown(e,n,p){ e.stopPropagation(); e.preventDefault(); if(n.ports[p]!=null){ delete n.ports[p]; commit(); toast('已斷線'); return; } startLink(n.id,p); }
+// ───────── 排版（強制）：主流程由上往下、細節分支由左往右（位置由結構算出，不存座標）─────────
+const HG=48, VG=40, PAD=30;
 function computeLayout(){
-  const size=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:NW,h:e?e.offsetHeight:90}; };
   const seen=new Set();
-  // 回傳此子樹佔的 {w,h}；以 (x,y) 為左上角
+  const dims=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:200,h:e?e.offsetHeight:100}; };
+  const rowCenter=(n,p)=>{ const e=nodeEl(n.id); const r=e&&e.querySelector('.prow[data-port="'+p+'"]'); return r? r.offsetTop+r.offsetHeight/2 : 30; };
   function place(n,x,y){
-    seen.add(n.id);
-    const sz=size(n); n.x=x; n.y=y;
-    let right=x+sz.w, bottomDetail=y+sz.h, cx=x+sz.w+HG;
-    portsOf(n).filter(p=>!MAIN_PORTS.includes(p)).forEach(p=>{
+    seen.add(n.id); const d=dims(n); n.x=x; n.y=y;
+    let right=x+d.w, bottom=y+d.h, cursor=y; const cx=x+d.w+HG;
+    portsOf(n).filter(p=>!isMain(n,p)).forEach(p=>{
       const c=n.ports[p]!=null?node(n.ports[p]):null; if(!c||seen.has(c.id)) return;
-      const r=place(c,cx,y); cx=r.right+HG; right=Math.max(right,r.right); bottomDetail=Math.max(bottomDetail,r.bottom);
+      const cy=Math.max(y+rowCenter(n,p)-18, cursor);
+      const r=place(c,cx,cy); cursor=r.bottom+VG*0.6; right=Math.max(right,r.right); bottom=Math.max(bottom,r.bottom);
     });
-    let bottom=bottomDetail;
-    const mp=portsOf(n).find(p=>MAIN_PORTS.includes(p)); const m=mp&&n.ports[mp]!=null?node(n.ports[mp]):null;
-    if(m&&!seen.has(m.id)){ const r=place(m,x,bottomDetail+VG); right=Math.max(right,r.right); bottom=r.bottom; }
+    const mp=portsOf(n).find(p=>isMain(n,p)); const m=mp&&n.ports[mp]!=null?node(n.ports[mp]):null;
+    if(m&&!seen.has(m.id)){ const r=place(m,x,bottom+VG); right=Math.max(right,r.right); bottom=r.bottom; }
     return {right,bottom};
   }
   const roots=G.nodes.filter(n=>!parentOf(n.id)).sort((a,b)=>(a.id===G.entry?-1:b.id===G.entry?1:0)||a.id-b.id);
   let x=PAD;
-  roots.forEach(r=>{ if(seen.has(r.id)) return; const res=place(r,x,PAD); x=res.right+HG*2; });
+  roots.forEach(r=>{ if(seen.has(r.id)) return; const res=place(r,x,PAD); x=res.right+HG*1.5; });
 }
 function applyLayout(){ computeLayout(); G.nodes.forEach(n=>{ const e=nodeEl(n.id); if(e){ e.style.left=n.x+'px'; e.style.top=n.y+'px'; } }); drawLinks(); }
+function drawLinks(extra){
+  let h='';
+  G.nodes.forEach(n=>{ const pe=nodeEl(n.id); if(!pe) return;
+    Object.entries(n.ports).forEach(([p,cid])=>{
+      const c=node(cid), ce=nodeEl(cid); if(!c||!ce) return;
+      if(isMain(n,p)){
+        const x1=n.x+pe.offsetWidth/2, y1=n.y+pe.offsetHeight, x2=c.x+ce.offsetWidth/2, y2=c.y, my=(y1+y2)/2;
+        h+='<path d="M'+x1+','+y1+' V'+my+' H'+x2+' V'+(y2-1)+'" fill="none" stroke="#6aa9ff" stroke-width="2"/>';
+      } else {
+        const r=pe.querySelector('.prow[data-port="'+p+'"]'); if(!r) return;
+        const x1=n.x+pe.offsetWidth+8, y1=n.y+r.offsetTop+r.offsetHeight/2, x2=c.x, y2=c.y+19, mx=x1+(x2-x1)/2;
+        const col=p==='Gate'?'#e8c24c':'#5fcf8f';
+        h+='<path d="M'+x1+','+y1+' H'+mx+' V'+y2+' H'+(x2-1)+'" fill="none" stroke="'+col+'" stroke-width="2"/>';
+      }
+    }); });
+  svg.innerHTML=h+(extra||'');
+}
+// ───────── 選取／連線拖曳 ─────────
+function select(id){ if(sel===id) return; sel=id; view.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',+e.dataset.id===id)); renderProps(); }
+function startLink(pid,port){
+  const p=node(pid), pe=nodeEl(pid); let x1,y1;
+  if(isMain(p,port)){ x1=p.x+pe.offsetWidth/2; y1=p.y+pe.offsetHeight; } else { const r=pe.querySelector('.prow[data-port="'+port+'"]'); x1=p.x+pe.offsetWidth; y1=p.y+r.offsetTop+r.offsetHeight/2; }
+  const mv=ev=>{ const [x,y]=toCanvas(ev.clientX,ev.clientY); drawLinks('<path d="M'+x1+','+y1+' L'+x+','+y+'" stroke="#e8c24c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'); };
+  const up=ev=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
+    const t=document.elementFromPoint(ev.clientX,ev.clientY); const ne=t&&t.closest?t.closest('.node'):null;
+    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); return; } }
+    drawLinks(); };
+  document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
+}
+// ───────── 拖放（調色盤、節點、垃圾桶）─────────
+function portTargetAt(cx,cy){ const el=document.elementFromPoint(cx,cy); if(!el||!el.closest) return null; const nd=el.closest('.node'); if(!nd) return null;
+  const pr=el.closest('.prow,.mdot'); return {node:node(+nd.dataset.id), port:pr?pr.dataset.port:null, el:pr, nodeEl:nd}; }
+function clearHot(){ document.querySelectorAll('.hot').forEach(e=>{ if(e.id!=='trash') e.classList.remove('hot'); }); }
+wrap.addEventListener('dragover',e=>{ e.preventDefault(); clearHot(); const t=portTargetAt(e.clientX,e.clientY); if(t) (t.el||t.nodeEl).classList.add('hot'); });
+wrap.addEventListener('dragleave',e=>{ if(e.target===wrap) clearHot(); });
+wrap.addEventListener('drop',e=>{
+  e.preventDefault(); clearHot(); const data=e.dataTransfer.getData('text/plain');
+  const t=portTargetAt(e.clientX,e.clientY);
+  if(data.startsWith('node:')){ moveNode(+data.slice(5),t); return; }
+  if(data.startsWith('pal:totem:')){
+    const k=data.slice(10); const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(!n) return;
+    if(t&&t.port){ const err=connect(t.node.id,t.port,n.id); toast(err?'已新增，但沒接上：'+err:'已新增並磁吸連線'); }
+    else if(t){ const mp=portsOf(t.node).find(p=>isMain(t.node,p)&&t.node.ports[p]==null); if(mp&&connect(t.node.id,mp,n.id)==null) toast('已新增並接在「'+portLabel(mp)+'」'); else toast('已新增（沒有空的主流程埠可接）'); }
+    commit(); return; }
+  if(data.startsWith('pal:act:')){ const d=actDef(data.slice(8)); if(!t||t.node.kind!=='Structure'||t.node.structure!=='Execute'){ toast('動作刻印要拖到「執行」節點上'); return; }
+    content(t.node.id).actions.push({id:d.id,opt:d.opts?d.opts[0].v:null,mods:[]}); sel=t.node.id; commit(); return; }
+  if(data.startsWith('pal:mod:')){ const d=modDef(data.slice(8)); if(!t){ toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); return; }
+    const m={id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1};
+    if(t.node.kind==='Energy'){ content(t.node.id).mods.push(m); sel=t.node.id; commit(); }
+    else if(t.node.structure==='Execute'){ const c=content(t.node.id); if(!c.actions.length){ toast('先放一個動作刻印，修飾會加在最後一個動作上'); return; } c.actions[c.actions.length-1].mods.push(m); sel=t.node.id; commit(); }
+    else toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); }
+});
+function moveNode(id,t){
+  const n=node(id); if(!n) return; if(!t||!t.port){ toast('放在節點的埠上才能接'); return; }
+  const old=parentOf(id); if(old) delete old[0].ports[old[1]];
+  const err=connect(t.node.id,t.port,id);
+  if(err){ if(old) old[0].ports[old[1]]=id; toast('不能移到那裡：'+err); return; }
+  commit(); toast('已移動（連同後面的整串）');
+}
+const trash=document.getElementById('trash');
+trash.addEventListener('dragover',e=>{ e.preventDefault(); trash.classList.add('hot'); });
+trash.addEventListener('dragleave',()=>trash.classList.remove('hot'));
+trash.addEventListener('drop',e=>{ e.preventDefault(); e.stopPropagation(); trash.classList.remove('hot'); const data=e.dataTransfer.getData('text/plain'); if(!data.startsWith('node:')) return;
+  const ids=chainOf(+data.slice(5)); removeNodes(ids); commit(); toast('已刪除 '+ids.length+' 個節點'); });
+
+// ───────── 左側清單 ─────────
+let tab='totem', sub='行動';
+function subTabs(){ const g=new Set(['行動']); DATA.mods.forEach(m=>g.add(m.group)); return [...g]; }
+function renderPalette(){
+  document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
+  const chips=document.getElementById('chips'), list=document.getElementById('plist'); chips.innerHTML=''; list.innerHTML='';
+  const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':''); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
+    if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else { d.draggable=true; d.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',drag); e.dataTransfer.effectAllowed='copy'; }); d.addEventListener('click',click); }
+    list.appendChild(d); };
+  if(tab==='totem'){
+    TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,desc,'pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n) commit(); }));
+    return; }
+  subTabs().forEach(s=>{ const b=document.createElement('button'); b.textContent=s; b.className=s===sub?'on':''; b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
+  if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
+  else DATA.mods.filter(m=>m.group===sub).forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); });
+}
+document.getElementById('tabTotem').onclick=()=>{ tab='totem'; renderPalette(); };
+document.getElementById('tabEng').onclick=()=>{ tab='eng'; renderPalette(); };
+
 // ───────── 右側面板 ─────────
 function optHtml(list,cur){ return list.map(([v,t])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+t+'</option>').join(''); }
-function actionPicker(){
-  const opts=DATA.actions.map(a=>'<option value="'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('');
-  return '<div class="row"><select id="addAct"><option value="">＋ 新增動作刻印…</option>'+opts+'</select></div>';
-}
 function modPicker(target){
   const groups={}; DATA.mods.forEach(m=>{(groups[m.group]=groups[m.group]||[]).push(m);});
   return '<select class="addMod" data-target="'+target+'"><option value="">＋ 新增修飾刻印…</option>'+Object.entries(groups).map(([g,l])=>'<optgroup label="'+g+'">'+l.map(m=>'<option value="'+m.id+'">'+m.name+(m.opts?'（選單）':'')+'</option>').join('')+'</optgroup>').join('')+'</select>';
 }
 function modRow(m,idx,target){
   const d=modDef(m.id); if(!d) return '';
-  const o = d.opts ? '<select class="mOpt" data-t="'+target+'" data-i="'+idx+'">'+d.opts.map(x=>'<option value="'+x.v+'"'+(x.v===m.opt?' selected':'')+'>'+x.name+'（'+x.ap+'點）</option>').join('')+'</select>' : '';
+  const o = d.opts&&d.opts.length ? '<select class="mOpt" data-t="'+target+'" data-i="'+idx+'">'+d.opts.map(x=>'<option value="'+x.v+'"'+(x.v===m.opt?' selected':'')+'>'+x.name+'（'+x.ap+'點）</option>').join('')+'</select>' : '';
   return '<div class="row"><span class="tag">'+d.name+'</span>'+o+'<label style="min-width:0">加點</label><input type="number" class="mPts" data-t="'+target+'" data-i="'+idx+'" min="0" value="'+(m.points||0)+'"><span class="note">'+(d.restr?'':'+')+modAP(m)+' 點</span><button class="mDel" data-t="'+target+'" data-i="'+idx+'">✕</button></div>';
 }
+function condField(label,val){ return '<div class="row"><label>'+label+'</label><input id="condText" style="flex:1" value="'+(val||'').replace(/"/g,'&quot;')+'" placeholder="例：我的血量 < 50（原型簡化為文字）"></div><div class="note">真實版是用刻印拼出條件；這裡先簡化成一行文字。</div>'; }
 function renderProps(){
   const box=document.getElementById('props'); const n=sel!=null?node(sel):null;
   if(!n){ box.innerHTML='<h4>屬性</h4><div class="note">點一個節點來編輯它。</div>'; renderStat(); return; }
@@ -345,31 +418,26 @@ function renderProps(){
     h+='<div class="row"><button id="setEntry"'+(G.entry===n.id?' disabled':'')+'>設為入口</button></div>';
     h+='<h4>全域刻印（整個技能）</h4>'+c.mods.map((m,i)=>modRow(m,i,'g')).join('')+'<div class="row">'+modPicker('g')+'</div>';
   } else if(n.kind==='Define'){
-    h+='<div class="row"><label>名稱</label><input id="defName" value="'+(n.name||'').replace(/"/g,'&quot;')+'" placeholder="定義圖騰名稱（不可重複）"></div><div class="note">定義圖騰是可重用的片段，接在「每次」埠。</div>';
-  } else if(n.structure==='If'){
-    h+='<div class="row"><label>觸發</label><select id="ifTrig">'+optHtml(IF_TRIGGER,n.trigger)+'</select></div>'+condField('條件',c.cond);
+    h+='<div class="row"><label>名稱</label><input id="defName" value="'+(n.name||'').replace(/"/g,'&quot;')+'" placeholder="定義圖騰名稱（不可重複）"></div>';
+  } else if(n.structure==='If'){ h+='<div class="row"><label>觸發</label><select id="ifTrig">'+optHtml(IF_TRIGGER,n.trigger)+'</select></div>'+condField('條件',c.cond);
   } else if(n.structure==='Repeat'){
     h+='<div class="row"><label>模式</label><select id="repMode">'+optHtml(REPEAT_MODE,n.mode)+'</select></div>';
-    h+= n.mode==='Count' ? '<div class="row"><label>次數</label><input type="number" id="repCount" min="1" value="'+n.count+'"></div>' : (n.mode==='ForEachNearby'?'<div class="row"><label>半徑</label><input id="condText" value="'+(c.cond||'').replace(/"/g,'&quot;')+'" placeholder="查詢半徑（格）"></div>':condField('條件',c.cond));
+    h+= n.mode==='Count' ? '<div class="row"><label>次數</label><input type="number" id="repCount" min="1" value="'+n.count+'"></div>' : condField(n.mode==='ForEachNearby'?'半徑':'條件',c.cond);
   } else if(n.structure==='Branch'||n.structure==='Choice'){
     if(n.structure==='Branch') h+='<div class="row"><label>模式</label><select id="brMode">'+optHtml(BRANCH_MODE,n.bmode)+'</select></div>';
     h+='<div class="row"><label>支數</label><input type="number" id="brArms" min="'+MIN_ARMS+'" max="'+MAX_ARMS+'" value="'+n.arms+'"></div>';
-  } else if(n.structure==='Require'){
-    h+=condField('使用條件',c.cond);
+  } else if(n.structure==='Require'){ h+=condField('使用條件',c.cond);
   } else if(n.structure==='Execute'){
     h+='<h4>動作刻印</h4>';
     c.actions.forEach((a,i)=>{ const d=actDef(a.id); if(!d) return;
       h+='<div class="card"><div class="row"><b>'+d.name+'</b>'+(d.opts?'<select class="aOpt" data-i="'+i+'">'+d.opts.map(o=>'<option value="'+o.v+'"'+(o.v===a.opt?' selected':'')+'>'+o.name+'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）</option>').join('')+'</select>':'<span class="note">'+d.ap+' 點'+(d.lv>1?'，LV'+d.lv:'')+'</span>')+'<button class="aDel" data-i="'+i+'">✕</button></div>'
-       +'<div class="note">這個動作合計 '+actionAP(a)+' 點；MP：待定（目前各選單項都是 0）</div>'+a.mods.map((m,j)=>modRow(m,j,'a'+i)).join('')+'<div class="row">'+modPicker('a'+i)+'</div></div>'; });
-    h+=actionPicker();
+       +'<div class="note">合計 '+actionAP(a)+' 點；MP：待定</div>'+a.mods.map((m,j)=>modRow(m,j,'a'+i)).join('')+'<div class="row">'+modPicker('a'+i)+'</div></div>'; });
+    h+='<div class="row"><select id="addAct"><option value="">＋ 新增動作刻印…</option>'+DATA.actions.map(a=>'<option value="'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('')+'</select></div>';
   }
-  if(n.kind==='Energy'||n.kind==='Define') h+='<div class="note" style="margin-top:8px">「門檻」埠：接「使用條件」節點，條件成立才會執行這一段。</div>';
   box.innerHTML=h; bindProps(n,c); renderStat();
 }
-function condField(label,val){ return '<div class="row"><label>'+label+'</label><input id="condText" style="flex:1" value="'+(val||'').replace(/"/g,'&quot;')+'" placeholder="例：我的血量 < 50（原型簡化為文字）"></div><div class="note">真實版是用刻印拼出條件；這裡先簡化成一行文字。</div>'; }
 function bindProps(n,c){
-  const q=s=>box().querySelector(s), qa=s=>[...box().querySelectorAll(s)];
-  function box(){ return document.getElementById('props'); }
+  const box=document.getElementById('props'), q=s=>box.querySelector(s), qa=s=>[...box.querySelectorAll(s)];
   qa('.mana').forEach(e=>e.onchange=()=>{ if(e.checked){ if(n.mana.length>=MAX_MANA_PER_ENERGY){ e.checked=false; toast('單一能量圖騰最多 '+MAX_MANA_PER_ENERGY+' 種 MP'); return; } n.mana.push(e.value); } else n.mana=n.mana.filter(x=>x!==e.value); commit(); });
   if(q('#setEntry')) q('#setEntry').onclick=()=>{ G.entry=n.id; commit(); };
   if(q('#defName')) q('#defName').onchange=e=>{ n.name=e.target.value; commit(); };
@@ -378,29 +446,60 @@ function bindProps(n,c){
   if(q('#repMode')) q('#repMode').onchange=e=>{ n.mode=e.target.value; commit(); };
   if(q('#repCount')) q('#repCount').onchange=e=>{ n.count=Math.floor(+e.target.value)||0; commit(); };
   if(q('#brMode')) q('#brMode').onchange=e=>{ n.bmode=e.target.value; commit(); };
-  if(q('#brArms')) q('#brArms').onchange=e=>{
-    const v=Math.floor(+e.target.value); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); e.target.value=n.arms; return; }
-    for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); };
+  if(q('#brArms')) q('#brArms').onchange=e=>{ const v=Math.floor(+e.target.value); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); e.target.value=n.arms; return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); };
   if(q('#addAct')) q('#addAct').onchange=e=>{ const d=actDef(e.target.value); if(!d) return; c.actions.push({id:d.id,opt:d.opts?d.opts[0].v:null,mods:[]}); commit(); };
   qa('.aOpt').forEach(e=>e.onchange=()=>{ c.actions[+e.dataset.i].opt=e.value; commit(); });
   qa('.aDel').forEach(e=>e.onclick=()=>{ c.actions.splice(+e.dataset.i,1); commit(); });
   const modsOf=t=>t==='g'?c.mods:c.actions[+t.slice(1)].mods;
-  qa('.addMod').forEach(e=>e.onchange=()=>{ const d=modDef(e.value); if(!d) return; modsOf(e.dataset.target).push({id:d.id,opt:d.opts?d.opts[0].v:null,points:1}); commit(); });
+  qa('.addMod').forEach(e=>e.onchange=()=>{ const d=modDef(e.value); if(!d) return; modsOf(e.dataset.target).push({id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1}); commit(); });
   qa('.mOpt').forEach(e=>e.onchange=()=>{ modsOf(e.dataset.t)[+e.dataset.i].opt=e.value; commit(); });
   qa('.mPts').forEach(e=>e.onchange=()=>{ modsOf(e.dataset.t)[+e.dataset.i].points=Math.max(0,Math.floor(+e.value)||0); commit(); });
   qa('.mDel').forEach(e=>e.onclick=()=>{ modsOf(e.dataset.t).splice(+e.dataset.i,1); commit(); });
 }
+function mpRows(){
+  const types=[...new Set(G.nodes.filter(n=>n.kind==='Energy').flatMap(n=>n.mana))];
+  if(!types.length) return '<div class="note">（還沒有指定 MP 類型）</div>';
+  const each=Math.round((G.baseMp||0)/types.length*10)/10;
+  return types.map(t=>'<div>'+manaName(t)+'：'+each+' 點</div>').join('')+(types.length>1?'<div class="note">原型假設：多種 MP 時均分</div>':'');
+}
 function renderStat(){
   const I=validate(), ne=I.filter(i=>i.sev==='e').length, nw=I.length-ne;
-  document.getElementById('stat').innerHTML='<h4>統計</h4><div>能力點合計 <b>'+totalAP()+'</b>　最高解鎖等級 <b>LV'+maxLevel()+'</b></div><div>MP 消耗：<span class="note">待定（各選單項的 MP 還沒定案，機制已做好）</span></div><div>狀態：'+(ne?'<span class="err">'+ne+' 個錯誤</span>':'<span class="ok">沒有錯誤</span>')+(nw?'，<span class="warn">'+nw+' 個警告</span>':'')+'</div><div class="note">能力點是估算：動作＝圖騰基礎點，修飾＝基礎點＋加點（限制型為負）。</div>';
+  const noMana=G.nodes.some(n=>n.kind==='Energy'&&!n.mana.length);
+  document.getElementById('stat').innerHTML='<h4>能力點</h4><div><b style="font-size:18px">'+totalAP()+'</b> 點　最高解鎖 LV'+maxLevel()+'</div><div class="note">估算：動作＝圖騰基礎點，修飾＝基礎點＋加點（限制型為負）</div>'
+   +'<h4>基礎消耗</h4><div class="row"><input type="number" id="baseMp" min="0" max="9999" value="'+(G.baseMp||0)+'"><span class="note">0–9999</span></div>'
+   +'<h4>MP 消耗</h4>'+mpRows()+(noMana?'<div class="warn">⚠ 部分能量圖騰未指定 MP 種類</div>':'')+'<div class="note">各選單項自己的 MP：待定（機制已做好）</div>'
+   +'<div style="margin-top:6px">狀態：'+(ne?'<span class="err">'+ne+' 個錯誤</span>':'<span class="ok">沒有錯誤</span>')+(nw?'，<span class="warn">'+nw+' 個警告</span>':'')+'</div>';
+  document.getElementById('baseMp').onchange=e=>{ G.baseMp=Math.min(9999,Math.max(0,Math.floor(+e.target.value)||0)); commit(); };
   document.getElementById('issues').innerHTML=I.length?I.map(i=>'<div class="issue '+i.sev+'" data-id="'+(i.id==null?'':i.id)+'">'+(i.sev==='e'?'錯誤：':'警告：')+i.msg+'</div>').join(''):'<div class="ok">沒有問題</div>';
-  document.querySelectorAll('.issue').forEach(e=>e.onclick=()=>{ if(e.dataset.id){ select(+e.dataset.id); } });
+  document.querySelectorAll('.issue').forEach(e=>e.onclick=()=>{ if(e.dataset.id) select(+e.dataset.id); });
+  document.getElementById('summary').innerHTML=describe();
+  document.getElementById('crumb').textContent=(groups[cur].name||'（未命名）')+' › 主圖';
+  document.getElementById('status').textContent=dirty?'● 未儲存':(groups[cur].savedAt?'✓ 槽位 '+(cur+1)+' 已存':'');
+}
+// 自動產生技能描述（對應舊編輯器的摘要；原型簡化版）
+function describe(){
+  const lines=[]; const push=(d,t)=>lines.push('<div class="sumline" style="padding-left:'+d*14+'px">'+t+'</div>');
+  const modTxt=m=>{ const md=modDef(m.id); return md?md.name+(m.opt?'['+m.opt+']':'')+'+'+m.points:''; };
+  function walkPort(n,p,d,seen){ if(n.ports[p]!=null) walk(n.ports[p],d,seen); }
+  function walk(id,d,seen){ const n=node(id); if(!n||seen.has(id)) return; seen.add(id);
+    const c=content(n.id);
+    if(n.structure==='Execute') c.actions.forEach(a=>push(d,'• '+actLabel(a)+(a.mods.length?'（'+a.mods.map(modTxt).join('、')+'）':'')));
+    else if(n.structure==='If'){ push(d,'如果（'+(c.cond||'？')+'）'+(IF_TRIGGER.find(x=>x[0]===n.trigger)||[])[1]+'：'); walkPort(n,'Then',d+1,seen); if(n.ports.Else!=null){ push(d,'否則：'); walkPort(n,'Else',d+1,seen); } }
+    else if(n.structure==='Repeat'){ push(d,'重複（'+((REPEAT_MODE.find(x=>x[0]===n.mode)||[])[1])+(n.mode==='Count'?' ×'+n.count:(c.cond?'：'+c.cond:''))+'）：'); walkPort(n,'Body',d+1,seen); }
+    else if(n.structure==='Branch'||n.structure==='Choice'){ push(d,(n.structure==='Branch'?'分流（'+(BRANCH_MODE.find(x=>x[0]===n.bmode)||[])[1]+'）':'讓玩家選一支')+'：'); for(let i=0;i<n.arms;i++){ push(d+1,'第 '+(i+1)+' 支：'); walkPort(n,'Arm'+i,d+2,seen); } }
+    walkPort(n,'After',d,seen);
+  }
+  const en=G.nodes.filter(n=>n.kind==='Energy').sort((a,b)=>(a.id===G.entry?-1:b.id===G.entry?1:0));
+  en.forEach(n=>{ const g=n.ports.Gate!=null?(content(n.ports.Gate).cond||'？'):'';
+    push(0,'<b>'+(n.mana.length?n.mana.map(manaName).join('、'):'？')+' 能量</b>'+(g?'（需要：'+g+'）':'')); const gm=content(n.id).mods; if(gm.length) push(1,'全域：'+gm.map(modTxt).join('、')); walkPort(n,'Out',1,new Set([n.id])); });
+  G.nodes.filter(n=>n.kind==='Define').forEach(n=>{ push(0,'<b>定義「'+(n.name||'？')+'」</b>'); walkPort(n,'Body',1,new Set([n.id])); });
+  return lines.length?lines.join(''):'<div class="note">（還沒有內容）</div>';
 }
 // ───────── JSON（對應 C++ FSpellGraphDocSaveData 的形狀）─────────
 function toDoc(){
   return {FormatVersion:1,Graph:{FormatVersion:1,Form:G.form,EntryNodeId:G.entry||0,NextNodeId:G.nextId,MaxEnergyTotems:MAX_ENERGY,
     Nodes:G.nodes.map(n=>({Id:n.id,Kind:n.kind,Structure:n.structure,ManaTypes:n.mana||[],Name:n.name||'',IfTrigger:n.trigger||'WhileTrue',RepeatMode:n.mode||'Count',RepeatCount:n.count||1,BranchMode:n.bmode||'Random',BranchArms:n.arms||2,
-      Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c})),_x:n.x,_y:n.y}))},
+      Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
     Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>({NodeId:+id,CondText:c.cond||'',
       Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:a.mods.map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}))})),
       GlobalMods:c.mods.map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}))}))}};
@@ -408,41 +507,61 @@ function toDoc(){
 function fromDoc(d){
   const g=d.Graph; const ng=fresh(); const nc={};
   ng.form=g.Form||'Instant'; ng.entry=g.EntryNodeId||null; ng.nextId=g.NextNodeId||1;
-  (g.Nodes||[]).forEach((s,i)=>{ const n={id:s.Id,kind:s.Kind,structure:s.Structure||null,x:s._x??40+(i%6)*200,y:s._y??40+Math.floor(i/6)*140,ports:{}};
+  (g.Nodes||[]).forEach(s=>{ const n={id:s.Id,kind:s.Kind,structure:s.Structure||null,x:0,y:0,ports:{}};
     (s.Links||[]).forEach(l=>n.ports[l.Port]=l.Child);
     if(n.kind==='Energy') n.mana=s.ManaTypes||[]; if(n.kind==='Define') n.name=s.Name||'';
     if(n.structure==='If') n.trigger=s.IfTrigger; if(n.structure==='Repeat'){ n.mode=s.RepeatMode; n.count=s.RepeatCount; }
     if(n.structure==='Branch'||n.structure==='Choice'){ n.arms=s.BranchArms; n.bmode=s.BranchMode; }
     ng.nodes.push(n); ng.nextId=Math.max(ng.nextId,n.id+1); });
-  ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',count:'',
+  ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',
     actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,mods:(a.Mods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))})),
     mods:(s.GlobalMods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))}; });
-  G=ng; C=nc; sel=null;
+  G=ng; C=nc; groups[cur].G=G; groups[cur].C=C; sel=null;
 }
-// ───────── 範例 ─────────
+// ───────── 範例、儲存、切換技能組 ─────────
+function addRaw(kind,structure){ const n={id:G.nextId++,kind,structure:structure||null,x:0,y:0,ports:{}}; if(kind==='Energy') n.mana=[]; if(structure==='If') n.trigger='WhileTrue'; G.nodes.push(n); return n; }
 function sample(){
-  G=fresh(); C={};
-  const e=addRaw('Energy'); e.mana=['mo_fa']; G.entry=e.id; e.x=300;e.y=30;
+  G=fresh(); C={}; groups[cur].G=G; groups[cur].C=C; groups[cur].name='範例：血量低時的反擊';
+  const e=addRaw('Energy'); e.mana=['mo_fa']; G.entry=e.id; G.baseMp=20;
   const rq=addRaw('Structure','Require'); content(rq.id).cond='我的血量 > 100';
-  const iff=addRaw('Structure','If'); iff.trigger='WhileTrue'; content(iff.id).cond='敵人的血量 < 50';
+  const iff=addRaw('Structure','If'); content(iff.id).cond='敵人的血量 < 50';
   const ex1=addRaw('Structure','Execute'); content(ex1.id).actions=[{id:'act_technique',opt:'sword',mods:[{id:'white_dmg',opt:null,points:3}]}];
   const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[{id:'attach_element',opt:'火',points:2}]}];
-  e.ports.Gate=rq.id; e.ports.Out=iff.id; iff.ports.Then=ex1.id; iff.ports.Else=ex2.id;
-  sel=e.id; undoS=[]; redoS=[]; commit(); toast('已載入範例：有門檻的如果，成立用劍技、不成立用扇形衝擊');
+  const ex3=addRaw('Structure','Execute'); content(ex3.id).actions=[{id:'act_dash',opt:null,mods:[]}];
+  e.ports.Gate=rq.id; e.ports.Out=iff.id; iff.ports.Then=ex1.id; iff.ports.Else=ex2.id; iff.ports.After=ex3.id;
+  sel=e.id; document.getElementById('name').value=groups[cur].name; undoS=[]; redoS=[]; resetView(); commit(); dirty=false; refresh(); toast('已載入範例：有門檻的如果，成立用劍技、不成立用扇形衝擊，最後衝刺');
 }
-function addRaw(kind,structure){ const n={id:G.nextId++,kind,structure:structure||null,x:0,y:0,ports:{}}; if(kind==='Energy') n.mana=[]; if(structure==='If') n.trigger='WhileTrue'; G.nodes.push(n); return n; }
+async function save(){
+  const errs=validate().filter(i=>i.sev==='e').map(i=>i.msg);
+  if(!groups[cur].name.trim()) errs.unshift('技能整構名稱必填');
+  if(errs.length){ await dialog('⚠ 儲存失敗','<div>'+errs.map(e=>'• '+e).join('<br>')+'</div>',[['關閉',null]]); return false; }
+  groups[cur].savedAt=Date.now(); dirty=false;
+  try{ localStorage.setItem('proto-groups',JSON.stringify(groups.map(g=>({name:g.name,G:g.G,C:g.C,savedAt:g.savedAt})))); }catch(e){}
+  refresh(); toast('✓ 槽位 '+(cur+1)+'「'+groups[cur].name+'」已存'); return true;
+}
+function reloadFromStorage(i){ try{ const s=JSON.parse(localStorage.getItem('proto-groups')||'null'); if(s&&s[i]&&s[i].G){ groups[i].G=s[i].G; groups[i].C=s[i].C||{}; groups[i].name=s[i].name||''; return; } }catch(e){} groups[i].G=fresh(); groups[i].C={}; groups[i].name=''; }
+async function switchGroup(i){
+  if(i===cur) return;
+  if(dirty){ const r=await dialog('尚未儲存','目前這組有未儲存的變更。',[['儲存並切換','save'],['捨棄變更並切換','drop'],['取消',null]]); if(r===null) return; if(r==='save' && !(await save())) return; if(r==='drop') reloadFromStorage(cur); }
+  cur=i; G=groups[cur].G; C=groups[cur].C; sel=null; undoS=[snap()]; redoS=[]; dirty=false; document.getElementById('name').value=groups[cur].name; resetView(); refresh();
+}
+function renderDots(){ const d=document.getElementById('dots'); d.innerHTML=''; groups.forEach((g,i)=>{ const b=document.createElement('button'); b.className='gdot'+(i===cur?' on':''); b.title='技能組 '+(i+1)+(g.name?'：'+g.name:''); b.onclick=()=>switchGroup(i); d.appendChild(b); }); }
 // ───────── 綁定 ─────────
-document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const t=b.dataset.add; (t==='Energy'||t==='Define')?addNode(t):addNode('Structure',t); });
 document.getElementById('undo').onclick=()=>{ if(undoS.length>1){ redoS.push(undoS.pop()); restore(undoS[undoS.length-1]); } else toast('沒有更早的步驟'); };
 document.getElementById('redo').onclick=()=>{ if(redoS.length){ const s=redoS.pop(); undoS.push(s); restore(s); } else toast('沒有可重做的步驟'); };
 document.getElementById('delNode').onclick=()=>{ if(sel==null) return toast('先選一個節點'); removeNodes([sel]); commit(); };
 document.getElementById('delChain').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const ids=chainOf(sel); removeNodes(ids); commit(); toast('已刪除 '+ids.length+' 個節點'); };
 document.getElementById('split').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const p=parentOf(sel); if(!p) return toast('這個節點沒有上游'); delete p[0].ports[p[1]]; commit(); toast('已從上游斷開，下游跟著它'); };
-document.getElementById('clear').onclick=()=>{ G=fresh(); C={}; sel=null; commit(); };
+document.getElementById('clear').onclick=()=>{ G=fresh(); C={}; groups[cur].G=G; groups[cur].C=C; sel=null; commit(); };
 document.getElementById('sample').onclick=sample;
 document.getElementById('form').onchange=e=>{ G.form=e.target.value; commit(); };
-document.getElementById('exp').onclick=()=>{ const t=JSON.stringify(toDoc(),null,2); document.getElementById('json').value=t; document.querySelector('details').open=true; navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('已複製 JSON'),()=>toast('JSON 在右下方的框內')); };
-document.getElementById('imp').onclick=()=>{ document.querySelector('details').open=true; document.getElementById('json').focus(); toast('把 JSON 貼進框內，按「套用」'); };
+document.getElementById('name').oninput=e=>{ groups[cur].name=e.target.value; dirty=true; renderStat(); };
+document.getElementById('save').onclick=save;
+document.getElementById('back').onclick=async()=>{ if(!dirty){ toast('原型：沒有上一層可返回'); return; }
+  const r=await dialog('離開編輯器','有未儲存的變更。',[['儲存並離開','save'],['捨棄變更','drop'],['取消',null]]); if(r==='save') await save(); else if(r==='drop'){ reloadFromStorage(cur); G=groups[cur].G; C=groups[cur].C; dirty=false; sel=null; undoS=[snap()]; document.getElementById('name').value=groups[cur].name; refresh(); toast('已捨棄變更'); } };
+document.getElementById('gear').onclick=()=>dialog('編輯器設定','<div class="row"><label style="min-width:0"><input type="checkbox" id="sGrid"'+(settings.grid?' checked':'')+'> 顯示格線</label></div><div class="row"><label>玩家等級</label><input type="number" id="sLv" min="1" max="100" value="'+settings.level+'"></div><div class="note">玩家等級只影響左側刻印清單的鎖定（🔒LV）。</div>',[['關閉','ok']]);
+document.addEventListener('change',e=>{ if(e.target.id==='sGrid'){ settings.grid=e.target.checked; wrap.classList.toggle('grid',settings.grid); } if(e.target.id==='sLv'){ settings.level=Math.min(100,Math.max(1,Math.floor(+e.target.value)||1)); renderPalette(); } });
+document.getElementById('exp').onclick=()=>{ const t=JSON.stringify(toDoc(),null,2); document.getElementById('json').value=t; navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('已複製 JSON'),()=>toast('JSON 在框內')); };
 document.getElementById('jsonApply').onclick=()=>{ try{ fromDoc(JSON.parse(document.getElementById('json').value)); commit(); toast('已匯入'); }catch(e){ toast('JSON 讀不了：'+e.message); } };
 document.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
@@ -450,8 +569,15 @@ document.addEventListener('keydown',e=>{
   else if(e.ctrlKey&&(e.key==='y'||(e.shiftKey&&e.key==='Z'))){ e.preventDefault(); document.getElementById('redo').click(); }
   else if(e.key==='Delete'&&sel!=null){ removeNodes([sel]); commit(); }
 });
-function refresh(){ document.getElementById('form').value=G.form; document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length; render(); applyLayout(); renderProps(); }
-undoS.push(snap()); sample();
+function refresh(){
+  document.getElementById('form').value=G.form; document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length;
+  render(); applyLayout(); renderProps(); renderDots(); renderPalette();
+}
+(function init(){
+  try{ const s=JSON.parse(localStorage.getItem('proto-groups')||'null'); if(s) s.forEach((g,i)=>{ if(g&&g.G&&groups[i]) groups[i]={name:g.name||'',G:g.G,C:g.C||{},savedAt:g.savedAt}; }); }catch(e){}
+  cur=0; G=groups[0].G; C=groups[0].C; resetView();
+  if(!G.nodes.length) sample(); else { document.getElementById('name').value=groups[0].name; undoS=[snap()]; dirty=false; refresh(); }
+})();
 </script>
 </body>
 </html>
