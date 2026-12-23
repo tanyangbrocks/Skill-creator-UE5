@@ -294,6 +294,28 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
  box-shadow:0 0 22px 4px rgba(var(--gc),.85),0 0 60px 22px rgba(var(--gc),.6),0 0 130px 50px rgba(var(--gc),.38)}
 .node.mburst .gl{animation:glburst 1.3s ease-out!important}
 @keyframes glburst{0%{opacity:1}30%{box-shadow:0 0 34px 12px rgba(var(--gc),1),0 0 90px 34px rgba(var(--gc),.75),0 0 170px 70px rgba(var(--gc),.4)}100%{opacity:1}}
+/* ───── 圖示化：圖案徽記、圖示選單、浮動提示 ───── */
+.ic,.ico{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;flex:none;vertical-align:middle;background:radial-gradient(circle at 35% 30%,#3a5aa8,#0f1d4d 72%);box-shadow:0 0 0 2px #c9a24a,0 0 8px rgba(255,214,120,.4),inset 0 0 6px rgba(0,0,0,.7)}
+.ic svg{fill:none;stroke:#f9e7b0;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px}
+.ic.sm{width:26px;height:26px}.ic.sm svg{width:16px;height:16px}
+.ic.sel{cursor:pointer}.ic.sel:hover{box-shadow:0 0 0 2px #ffe38a,0 0 14px rgba(255,227,138,.9),inset 0 0 6px rgba(0,0,0,.7)}
+.ic.xs2{width:22px;height:22px}.ic.xs2 svg{width:14px;height:14px}
+.ic.ei{width:34px;height:34px;background:radial-gradient(circle at 35% 30%,#ffb78a,#7d1620 75%);box-shadow:0 0 0 2px #fff4dc,0 0 10px rgba(255,240,215,.7),inset 0 0 6px rgba(60,0,0,.6)}
+.ic.ei svg{width:21px;height:21px;stroke:#fff6e6}
+.eng.a.fl .ic.ei{background:radial-gradient(circle at 35% 30%,#6fe0c8,#0f4a58 75%);box-shadow:0 0 0 2px #d8b868,0 0 8px rgba(80,220,200,.6),inset 0 0 6px rgba(0,30,40,.6)}
+.eng.a .nm{display:none}
+.eng.a:not(.fl)::before,.eng.a.fl::before{display:none}
+.eng.a:not(.fl),.eng.a.fl{padding-left:7px;gap:6px;align-items:center}
+.pitem.pk-ico{padding-left:50px;min-height:44px;align-items:center}
+.pitem .ic.pl{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:30px;height:30px}
+.pitem.pk-act .ic.pl{background:radial-gradient(circle at 35% 30%,#ffb78a,#7d1620 75%);box-shadow:0 0 0 2px #fff4dc,0 0 8px rgba(255,240,215,.6)}
+.pitem.pk-flow .ic.pl{background:radial-gradient(circle at 35% 30%,#6fe0c8,#0f4a58 75%);box-shadow:0 0 0 2px #d8b868}
+#tip{position:fixed;z-index:200;display:none;pointer-events:none;max-width:260px;padding:4px 10px;border-radius:8px;font-size:12px;color:#ffeec4;background:rgba(10,18,50,.96);border:1px solid #c9a24a;box-shadow:0 4px 14px rgba(0,0,20,.6);white-space:pre-wrap}
+#pmenu{position:fixed;z-index:150;padding:14px 12px 10px;display:grid;gap:12px 6px;border-radius:18px;border:2px solid #c9a24a;background:linear-gradient(160deg,rgba(40,66,140,.97),rgba(14,26,74,.98));box-shadow:0 12px 34px rgba(0,0,20,.7),0 0 22px rgba(255,214,120,.3);transform-origin:-8px 24px}
+#pmenu.pop{animation:mpop .22s cubic-bezier(.2,.9,.3,1.2)}
+#pmenu.out{animation:mout .2s ease-in forwards;pointer-events:none}
+#pmenu .mit small{font-size:10px;color:#ffd27a;margin-top:-2px}
+#pmenu .mi{width:44px;height:44px}#pmenu .mi svg{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -554,6 +576,87 @@ const MICON={
  xun_neng:'<circle cx="12" cy="12" r="9"/><path d="M15.500 8.500 13.500 13.500 8.500 15.500 10.500 10.500z"/>'};
 const MCOL={wu_dao:'255,120,90',xian_dao:'130,230,200',fa_dao:'190,150,255',yi_dao:'120,200,255',hun_dao:'170,255,220',gui_dao:'210,100,200',mo_fa:'255,150,255',yao_li:'255,170,90',ao_shu:'120,150,255',shen_sheng:'255,240,160',yuan_neng:'110,240,255',xing_neng:'255,225,120',ji_neng:'200,210,230',zhi_ye:'160,190,255',chao_neng:'255,255,120',shen_li:'255,200,80',gai_nian:'230,230,255',xun_neng:'120,255,170'};
 const prevMana={};
+
+const ICON={
+ act_summon:'<circle cx="12" cy="12" r="9"/><path d="M12 6l5 9H7z"/>',
+ act_area:'<path d="M3 13a9 9 0 0 1 18 0M6 13a6 6 0 0 1 12 0M9 13a3 3 0 0 1 6 0M3 18h18"/>',
+ act_projectile:'<path d="M4 20 20 4M20 4h-7M20 4v7M7 14l3 3"/>',
+ act_technique:'<path d="M5 19 17 7M14 4l6-1-1 6M4 20l3-3M7 14l3 3"/>',
+ act_technique_shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v8M8 12h8"/>',
+ act_passive_continuous:'<circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/>',
+ act_passive_switch:'<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.5"/>',
+ act_morph_speed:'<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
+ act_morph_flight:'<path d="M3 17c5 0 9-3 11-9 2 3 5 5 7 5-3 1-5 4-6 8-3-1-7-3-12-4z"/>',
+ act_morph_invisible:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 4l16 16"/>',
+ act_morph_strengthen:'<path d="M12 20V6M6 12l6-6 6 6M6 20h12"/>',
+ act_morph_possession:'<path d="M9 5a3 3 0 1 0 6 0 3 3 0 0 0-6 0M5 21c0-4 3-7 7-7s7 3 7 7M12 11v3"/>',
+ act_dash:'<path d="M4 8h8M2 12h12M4 16h8M15 7l6 5-6 5"/>',
+ act_teleport:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
+ act_dodge:'<path d="M5 18c3-8 8-12 14-12M19 6l-5 1M19 6l-1 5"/>',
+ act_portal:'<path d="M5 21V10a7 7 0 0 1 14 0v11zM9 21v-8a3 3 0 0 1 6 0v8"/>',
+ act_domain_barrier:'<path d="M3 20a9 9 0 0 1 18 0zM12 3v3M6 6l2 2M18 6l-2 2"/>',
+ act_domain_terrain:'<path d="M3 19l5-9 4 6 3-4 6 7z"/>',
+ act_domain_weather:'<path d="M7 15a4 4 0 0 1 0-8 5 5 0 0 1 9.5-1A4 4 0 0 1 17 15M12 12l-2 4h3l-2 5"/>',
+ flow_setvar:'<path d="M8 4H5v16h3M16 4h3v16h-3M9 12h6"/>',
+ flow_setprop:'<path d="M9 4a3 3 0 1 0 6 0 3 3 0 0 0-6 0M5 20c0-4 3-6 7-6M17 14v6M14 17h6"/>',
+ flow_wait:'<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9"/>',
+ flow_broadcast:'<circle cx="12" cy="12" r="1.5"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/>',
+ flow_anchor:'<path d="M10 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M12 7v14M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+ flow_rewind:'<path d="M11 6 4 12l7 6zM20 6l-7 6 7 6z"/>',
+ flow_end:'<rect x="5" y="5" width="14" height="14" rx="2"/>',
+ flow_loopctl:'<path d="M4 12h10M10 8l4 4-4 4M20 5v14"/>',
+ flow_call:'<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM8 20a3 3 0 0 1-3-3M10 10l4 2-4 2z"/>',
+ flow_cast:'<path d="M4 20 14 10M15 3l1.5 3 3 1.5-3 1.5L15 12l-1.5-3-3-1.5 3-1.5z"/>',
+ 'act_summon:minion':'<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/>',
+ 'act_summon:turret':'<path d="M7 20V10l2-2V4h6v4l2 2v10zM10 14h4"/>',
+ 'act_summon:guardian':'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+ 'act_summon:weapon':'<path d="M5 19 17 7M14 4l6-1-1 6M4 20l3-3"/>',
+ 'act_summon:building':'<path d="M4 20V10l8-6 8 6v10zM10 20v-6h4v6"/>',
+ 'act_summon:vehicle':'<path d="M3 15h18v-4l-3-4H8L5 11zM5 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/>',
+ 'act_area:fan':'<path d="M12 20 4 7a10 10 0 0 1 16 0z"/>',
+ 'act_area:around':'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
+ 'act_area:distant':'<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>',
+ 'act_area:beam':'<path d="M3 12h18M3 9h14M3 15h14"/>',
+ 'act_projectile:energy':'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ 'act_projectile:physical':'<path d="M6 18l-2-7 5-6 7 1 4 6-3 7z"/>',
+ 'act_technique:sword':'<path d="M5 19 17 7M14 4l6-1-1 6M4 20l3-3M7 14l3 3"/>',
+ 'act_technique:punch':'<path d="M7 11V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 1 2 2 0 0 1 3 2v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/>',
+ 'flow_loopctl:break':'<path d="M4 12h10M10 8l4 4-4 4M20 5v14"/>',
+ 'flow_loopctl:continue':'<path d="M5 5l9 7-9 7zM18 5v14"/>',
+ 'tr:WhileTrue':'<path d="M3 17h3V7h12v10h3"/>','tr:RisingEdge':'<path d="M3 17h8V7h10"/>','tr:FallingEdge':'<path d="M3 7h8v10h10"/>','tr:FirstTrue':'<path d="M9 6l3-2v16M8 20h8"/>',
+ 'rp:Count':'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
+ 'rp:While':'<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.2h-4.2M9 12l2 2 4-4"/>',
+ 'rp:Until':'<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.2h-4.2M9 9h6v6H9z"/>',
+ 'rp:ForEachNearby':'<path d="M6 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0M10 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 11v3"/>',
+ 'br:Random':'<path d="M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01"/>',
+ 'br:Sequential':'<path d="M5 12h14M15 8l4 4-4 4"/>',
+ 'br:OddEven':'<path d="M8 5v14M4 15l4 4 4-4M16 19V5M12 9l4-4 4 4"/>',
+ count:'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
+ arms:'<path d="M12 3v8M12 11 5 20M12 11l7 9"/>',
+ radius:'<circle cx="12" cy="12" r="9"/><path d="M12 12h9"/>',
+ dest:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'
+};
+function iconEl(key,cls,glyph){ const e=document.createElement('span'); e.className=cls||'ic'; let inner=ICON[key];
+  if(!inner){ const g=glyph||key, fs=g.length<=1?15:g.length===2?11:9; inner='<text x="12" y="'+(g.length<=1?17:15)+'" text-anchor="middle" font-size="'+fs+'" fill="#f9e7b0" stroke="none">'+g+'</text>'; }
+  e.innerHTML='<svg viewBox="0 0 24 24">'+inner+'</svg>'; return e; }
+const tipEl=document.createElement('div'); tipEl.id='tip'; document.body.appendChild(tipEl);
+document.addEventListener('mouseover',e=>{ const t=e.target.closest&&e.target.closest('[data-tip]'); if(!t){ tipEl.style.display='none'; return; } tipEl.textContent=t.dataset.tip; tipEl.style.display='block'; const r=t.getBoundingClientRect(); tipEl.style.left=Math.max(6,Math.min(innerWidth-tipEl.offsetWidth-6,r.left+r.width/2-tipEl.offsetWidth/2))+'px'; tipEl.style.top=Math.max(4,r.top-tipEl.offsetHeight-8)+'px'; });
+document.addEventListener('mousedown',()=>{ tipEl.style.display='none'; },true);
+let pickEl=null;
+function closePick(){ if(!pickEl) return; const m=pickEl; pickEl=null; m.classList.remove('pop'); m.classList.add('out'); setTimeout(()=>m.remove(),210); }
+function openPick(anchor,items,cur,onPick){
+  if(pickEl){ pickEl.remove(); pickEl=null; }
+  const m=document.createElement('div'); m.id='pmenu'; m.className='pop'; const n=items.length, cols=n<=3?n:n===4?4:3; m.style.gridTemplateColumns='repeat('+cols+',1fr)'; m.style.width=(cols*78+24)+'px';
+  items.forEach(it=>{ const d=document.createElement('div'); d.className='mit'+(it.v===cur?' on':''); d.appendChild(it.icon); const b=document.createElement('b'); b.textContent=it.label; d.appendChild(b); if(it.sub){ const sb=document.createElement('small'); sb.textContent=it.sub; d.appendChild(sb); } d.onclick=()=>{ closePick(); onPick(it.v); }; m.appendChild(d); });
+  m.addEventListener('mousedown',e=>e.stopPropagation()); document.body.appendChild(m); pickEl=m;
+  const r=anchor.getBoundingClientRect(); let L=r.right+12; if(L+m.offsetWidth>innerWidth-8) L=r.left-m.offsetWidth-12; m.style.left=Math.max(8,L)+'px'; m.style.top=Math.max(8,Math.min(innerHeight-m.offsetHeight-8,r.top-8))+'px';
+}
+document.addEventListener('mousedown',e=>{ if(pickEl&&!e.target.closest('#pmenu')&&!e.target.closest('.ic.sel')) closePick(); },true);
+function iconSel(opts,cur,fn,cls,keyOf,subOf){
+  const o0=opts.find(o=>o[0]===cur)||opts[0]; const gl=o0[1].replace(/（.*/,''); const e=document.createElement('span'); e.className='ic sel sm '+(cls||'');
+  e.innerHTML=iconEl(keyOf?keyOf(o0[0]):o0[0],'x',gl).innerHTML; e.dataset.tip=o0[1];
+  e.addEventListener('click',ev=>{ ev.stopPropagation(); if(pickEl){ closePick(); return; } openPick(e,opts.map(o=>({v:o[0],label:o[1].replace(/（.*/,''),sub:subOf?subOf(o[0]):[...o[1].matchAll(/（([^（）]*)）/g)].map(z=>z[1]).join('，'),icon:iconEl(keyOf?keyOf(o[0]):o[0],'mi',o[1].replace(/（.*/,''))})),cur,fn); });
+  return ctl(e); }
 function manaIcon(k){ const e=document.createElement('span'); e.className='mi'; e.innerHTML='<svg viewBox="0 0 24 24">'+(MICON[k]||'<circle cx="12" cy="12" r="6"/>')+'</svg>'; return e; }
 let manaMenuId=null;
 function closeMana(){ const m=document.getElementById('mmenu'); manaMenuId=null; if(!m) return; m.classList.remove('pop'); m.classList.add('out'); setTimeout(()=>m.remove(),210); }
@@ -855,6 +958,7 @@ function renderPalette(){
   const pkClass=(drag,d)=>{ if(drag.startsWith('pal:act:')){ const a=actDef(drag.slice(8)); return a&&a.flow?' pk-flow':' pk-act'; } if(drag.startsWith('pal:calc:')) return ' pk-calc'; if(drag.startsWith('pal:mod:')){ const m=modDef(drag.slice(8)); if(m){ d.style.setProperty('--c',GCOL[m.group.split('（')[0]]||'#8d93a6'); d.dataset.cat=(m.group.match(/（(.+)）/)||[0,''])[1]; } return ' pk-mod'; } return ''; };
   const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':'')+pkClass(drag,d); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
     if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
+    { const mm=drag.match(/^pal:act:(.+)/); if(mm){ d.classList.add('pk-ico'); d.insertBefore(iconEl(mm[1],'ic pl'),d.firstChild); } }
     list.appendChild(d); };
   if(tab==='totem'){
     TOTEM_ITEMS.forEach(([k,name,desc])=>{ item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n){ pendingFx={id:n.id}; commit(); } }); const it=list.lastChild; it.classList.add('pk-tot','tt-'+k); it.insertBefore(emblemEl(k),it.firstChild); });
@@ -875,7 +979,7 @@ document.getElementById('tabEng').onclick=()=>{ tab='eng'; renderPalette(); };
 // ───────── 節點內直接編輯（像 Scratch：刻印的參數、選單就在刻印上）─────────
 function h(tag,cls,txt){ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
 const ctl=e=>{ e.addEventListener('mousedown',ev=>ev.stopPropagation()); return e; };
-function selC(opts,cur,fn,cls){ const e=h('select',cls||''); opts.forEach(([v,t])=>{ const o=h('option','',t); o.value=v; if(v===cur) o.selected=true; e.appendChild(o); }); e.onchange=()=>fn(e.value); return ctl(e); }
+function selC(opts,cur,fn,cls,keyOf){ if(cls==='xsel'&&opts.length&&opts[0][0]!=='') return iconSel(opts,cur,fn,'xs2',keyOf); const e=h('select',cls||''); opts.forEach(([v,t])=>{ const o=h('option','',t); o.value=v; if(v===cur) o.selected=true; e.appendChild(o); }); e.onchange=()=>fn(e.value); return ctl(e); }
 function numC(val,min,max,fn){ const e=h('input','num'); e.type='number'; e.min=min; if(max!=null) e.max=max; e.value=val; e.onchange=()=>fn(e.value); return ctl(e); }
 function txtC(val,ph,fn){ const e=h('input','txt'); e.type='text'; e.value=val||''; e.placeholder=ph; e.onchange=()=>fn(e.value); return ctl(e); }
 function btnC(t,fn){ const e=h('button','xbtn',t); e.onclick=ev=>{ ev.stopPropagation(); fn(); }; return ctl(e); }
@@ -896,25 +1000,25 @@ function buildSlots(n,d){
   } else if(n.kind==='Define'){
     box(d,'名稱').appendChild(txtC(n.name,'定義圖騰名稱（不可重複）',v=>{ n.name=v; commit(); }));
   } else if(n.structure==='If'){
-    const b=box(d,'觸發 / 條件'); b.appendChild(selC(IF_TRIGGER,n.trigger,v=>{ n.trigger=v; commit(); })); b.appendChild(condSlot(c,'b'));
+    const b=box(d,'觸發 / 條件'); b.appendChild(iconSel(IF_TRIGGER,n.trigger,v=>{ n.trigger=v; commit(); },'',k=>'tr:'+k)); b.appendChild(condSlot(c,'b'));
   } else if(n.structure==='Repeat'){
-    const b=box(d,'重複'); b.appendChild(selC(REPEAT_MODE,n.mode,v=>{ n.mode=v; c.cx=null; c.cond=''; commit(); }));
-    if(n.mode==='Count'){ const r=h('div','eng'); r.appendChild(h('span','lb','次數')); r.appendChild(numC(n.count,1,null,v=>{ n.count=Math.floor(+v)||0; commit(); })); b.appendChild(r); }
-    else{ if(n.mode==='ForEachNearby') b.appendChild(h('div','lb','半徑')); b.appendChild(condSlot(c,n.mode==='ForEachNearby'?'n':'b')); }
+    const b=box(d,'重複'); b.appendChild(iconSel(REPEAT_MODE,n.mode,v=>{ n.mode=v; c.cx=null; c.cond=''; commit(); },'',k=>'rp:'+k));
+    if(n.mode==='Count'){ const r=h('div','eng'); { const ic=iconEl('count','ic sm'); ic.dataset.tip='次數'; r.appendChild(ic); } r.appendChild(numC(n.count,1,null,v=>{ n.count=Math.floor(+v)||0; commit(); })); b.appendChild(r); }
+    else{ if(n.mode==='ForEachNearby'){ const ic=iconEl('radius','ic sm'); ic.dataset.tip='半徑'; b.appendChild(ic); } b.appendChild(condSlot(c,n.mode==='ForEachNearby'?'n':'b')); }
   } else if(n.structure==='Branch'||n.structure==='Choice'){
     const b=box(d,n.structure==='Branch'?'分流':'玩家選一支');
-    if(n.structure==='Branch') b.appendChild(selC(BRANCH_MODE,n.bmode,v=>{ n.bmode=v; commit(); }));
-    const r=h('div','eng'); r.appendChild(h('span','lb','支數')); r.appendChild(numC(n.arms,MIN_ARMS,MAX_ARMS,v=>{ v=Math.floor(+v); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); refresh(); return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); })); b.appendChild(r);
+    if(n.structure==='Branch') b.appendChild(iconSel(BRANCH_MODE,n.bmode,v=>{ n.bmode=v; commit(); },'',k=>'br:'+k));
+    const r=h('div','eng'); { const ic=iconEl('arms','ic sm'); ic.dataset.tip='支數'; r.appendChild(ic); } r.appendChild(numC(n.arms,MIN_ARMS,MAX_ARMS,v=>{ v=Math.floor(+v); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); refresh(); return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); })); b.appendChild(r);
   } else if(n.structure==='Require'){
     box(d,'使用條件').appendChild(condSlot(c,'b'));
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印'); b.dataset.exbox='1'; let fi=0;
     c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); r.dataset.fi=fi++; b.appendChild(r); });
-    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'+(ad.flow?' fl':'')); r.dataset.ai=i; r.dataset.fi=fi++; r.appendChild(h('span','nm',ad.name));
-      if(ad.opts) r.appendChild(selC(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); }));
-      if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(selC([['','（選定義圖騰）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); })); }
+    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'+(ad.flow?' fl':'')); r.dataset.ai=i; r.dataset.fi=fi++; const bd=iconEl(ad.id,'ic ei'); bd.dataset.tip=ad.name+(ad.flow?'':'　'+actionAP(a)+'pt'); r.appendChild(bd); r.appendChild(h('span','nm',ad.name));
+      if(ad.opts) r.appendChild(iconSel(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); },'',k=>ad.id+':'+k));
+      if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(defs.length?iconSel([['','（未選）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); },'',k=>'flow_call'):h('span','lb','尚無定義圖騰')); }
       else if(ad.ph) r.appendChild(txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }));
-      if(ad.id==='act_teleport'){ r.appendChild(h('span','xl','目的地')); r.appendChild(slotEl(a,'dest','v',commit)); }
+      if(ad.id==='act_teleport'){ { const ic=iconEl('dest','ic sm'); ic.dataset.tip='目的地'; r.appendChild(ic); } r.appendChild(slotEl(a,'dest','v',commit)); }
       if(!ad.flow) r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r);
       (a.mods=a.mods||[]).forEach((m,j)=>{ const mr=modRowEl(m,a.mods,j); mr.dataset.ai=i; mr.dataset.fi=fi++; b.appendChild(mr); }); });
   }
