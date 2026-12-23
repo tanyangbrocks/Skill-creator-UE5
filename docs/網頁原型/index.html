@@ -134,6 +134,55 @@ details summary{cursor:pointer;color:var(--dim)}
 .modal .box{background:rgba(12,28,70,.97);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:320px;max-width:480px}
 .modal h3{margin:0 0 8px}.modal .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 @media(max-width:1000px){#app{grid-template-columns:1fr}#right{display:none}}
+
+/* ───── 風格：圖騰金邊、行動／流程／修飾／運算各自的質感（2026-12-23）───── */
+.node{--gold:linear-gradient(135deg,#6e5220 0%,#e9cf86 22%,#a8812f 48%,#f4e2a6 74%,#7a5c24 100%);border:3px solid transparent;background:linear-gradient(rgba(16,30,72,.9),rgba(16,30,72,.9)) padding-box,var(--gold) border-box;box-shadow:inset 0 0 0 1px rgba(255,236,170,.22),0 0 22px rgba(var(--g),.38),0 8px 26px rgba(0,0,20,.55)}
+.node::before{content:'';position:absolute;inset:4px;border-radius:10px;pointer-events:none;z-index:3;
+ background:
+ linear-gradient(#f0d78d,#f0d78d) 0 0/16px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 0 0/2px 16px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 100% 0/16px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 0/2px 16px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 0 100%/16px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 0 100%/2px 16px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 100% 100%/16px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 100%/2px 16px no-repeat}
+.node::after{content:'';position:absolute;left:50%;top:-11px;width:34px;height:11px;transform:translateX(-50%);background:var(--gold);clip-path:polygon(0 100%,18% 30%,38% 30%,50% 0,62% 30%,82% 30%,100% 100%);pointer-events:none;z-index:4;filter:drop-shadow(0 0 4px rgba(255,214,120,.7))}
+.node.sel{border-color:transparent;box-shadow:0 0 0 3px rgba(255,214,110,.45),0 0 38px rgba(255,214,110,.6),0 0 30px rgba(var(--g),.6)}
+.node.orphan{border-style:solid;opacity:.55;filter:saturate(.5)}
+.node .hd{background:linear-gradient(180deg,rgba(255,226,150,.2),rgba(var(--g),.2));text-shadow:0 1px 2px #000a,0 0 8px rgba(255,214,120,.35);color:#fff1c9;letter-spacing:.5px}
+#gapline{background:#ffd76a;box-shadow:0 0 10px #ffc94a,0 0 3px #fff3c4}
+/* 行動：主角——朱紅到琥珀、象牙白細邊、微微呼吸 */
+.eng.a:not(.fl){position:relative;padding:7px 8px 7px 28px;border:1px solid #fff4dc;border-radius:8px;font-size:13px;background:linear-gradient(135deg,#7d1620 0%,#c2432b 55%,#e08a2c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(60,0,0,.45),0 0 10px rgba(255,240,215,.45);animation:breathe 3.2s ease-in-out infinite;text-shadow:0 1px 2px #300a}
+.eng.a:not(.fl)::before{content:'❖';position:absolute;left:8px;top:50%;transform:translateY(-50%);color:#fff4dc;font-size:14px;text-shadow:0 0 6px #fff}
+@keyframes breathe{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(60,0,0,.45),0 0 18px rgba(255,240,215,.75)}}
+.eng.a:not(.fl) .nm{font-size:13.5px}
+/* 流程：次要主角——青玉色、細金線 */
+.eng.a.fl{position:relative;padding:6px 8px 6px 28px;border:1px solid #d8b868;border-radius:6px;font-size:12.5px;background:linear-gradient(135deg,#0f4a58 0%,#1b7b83 60%,#2a9a8c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -2px 4px rgba(0,30,40,.5),0 0 8px rgba(80,220,200,.3)}
+.eng.a.fl::before{content:'▸▸';position:absolute;left:7px;top:50%;transform:translateY(-50%);color:#ffe9a8;font-size:11px;letter-spacing:-2px;text-shadow:0 0 5px #ffd76a}
+/* 修飾：配角——縮排、依類別染色、小圖案 */
+.eng.mod{position:relative;margin-left:14px;padding:3px 8px 3px 22px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-left:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;font-size:11.5px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,rgba(10,20,50,.7)),color-mix(in srgb,var(--c) 10%,rgba(10,20,50,.6)))}
+.eng.mod::before{content:'◆';position:absolute;left:7px;top:50%;transform:translateY(-50%);color:var(--c);font-size:10px}
+.eng.mod::after{content:'';position:absolute;left:-10px;top:50%;width:10px;height:1px;background:color-mix(in srgb,var(--c) 70%,transparent)}
+[data-cat="傷害"]::before{content:'⚔\FE0E' !important}[data-cat="控制"]::before{content:'⛓\FE0E' !important}[data-cat="改造"]::before{content:'⚙\FE0E' !important}[data-cat="侵略"]::before{content:'☠\FE0E' !important}[data-cat="輔助"]::before{content:'❦' !important}[data-cat="額外操作"]::before{content:'✦' !important}[data-cat="限制"]::before{content:'⚠\FE0E' !important}
+/* 運算：高科技——斜切角、等寬字、霓虹細框 */
+.xs{font-family:ui-monospace,Consolas,monospace;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);border-radius:0;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px)}
+.xs.b{border:1px solid #4dffa0;background-color:rgba(40,255,150,.08)}.xs.n{border:1px solid #ffe14d;background-color:rgba(255,225,70,.08)}.xs.v{border:1px solid #b58cff;background-color:rgba(160,120,255,.1)}.xs.e{border:1px solid #ff7ac8;background-color:rgba(255,100,190,.1)}
+/* 左側清單的塊：跟節點裡的樣子一致 */
+.pitem.pk-act{background:linear-gradient(135deg,#7d1620 0%,#c2432b 55%,#e08a2c 100%);border:1px solid #fff4dc;border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(60,0,0,.45),0 0 10px rgba(255,240,215,.4);font-weight:700}
+.pitem.pk-act::before,.pitem.pk-act::after,.pitem.pk-flow::before,.pitem.pk-flow::after{display:none}
+.pitem.pk-flow{background:linear-gradient(135deg,#0f4a58,#1b7b83 60%,#2a9a8c);border:1px solid #d8b868;border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 8px rgba(80,220,200,.3)}
+.pitem.pk-mod{margin-left:8px;padding:5px 10px 5px 26px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,rgba(10,20,50,.7)),color-mix(in srgb,var(--c) 10%,rgba(10,20,50,.6)));box-shadow:none;font-size:12.5px;text-shadow:none}
+.pitem.pk-mod::before{left:9px;width:auto;height:auto;transform:translateY(-50%);background:none;box-shadow:none;color:var(--c);font-size:11px;content:'◆'}
+.pitem.pk-mod::after{display:none}
+.pitem.pk-calc{padding:6px 12px;font-family:ui-monospace,Consolas,monospace;border:1px solid #4de2ff;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:linear-gradient(90deg,rgba(20,60,90,.75),rgba(10,30,60,.75)),repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px);box-shadow:none;color:#bff6ff;text-shadow:0 0 6px #4de2ff88}
+.pitem.pk-calc::before,.pitem.pk-calc::after{display:none}
+/* 微調：行與清單更緊湊、修飾色調加深、角飾縮短 */
+.eng.a select{max-width:118px}.eng.a:not(.fl){padding:5px 6px 5px 26px}.eng.a.fl{padding:4px 6px 4px 26px}
+.eng.mod{margin-left:10px;padding:2px 6px 2px 20px;gap:3px;flex-wrap:nowrap}.eng.mod input.num{width:38px}.eng.mod .lb{font-size:10px}.eng.mod .ap{margin-left:auto}
+.eng.mod{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 46%,rgba(10,20,50,.7)),color-mix(in srgb,var(--c) 16%,rgba(10,20,50,.6)))}
+.pitem.pk-mod{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 46%,rgba(10,20,50,.7)),color-mix(in srgb,var(--c) 16%,rgba(10,20,50,.6)))}
+.node::before{background:
+ linear-gradient(#f0d78d,#f0d78d) 0 0/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 0 0/2px 10px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 100% 0/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 0/2px 10px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 0 100%/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 0 100%/2px 10px no-repeat,
+ linear-gradient(#f0d78d,#f0d78d) 100% 100%/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 100%/2px 10px no-repeat}
 </style>
 </head>
 <body>
@@ -612,7 +661,8 @@ function subTabs(){ return ['行動','流程','修飾','運算']; }
 function renderPalette(){
   document.getElementById('sw').classList.toggle('pg2',tab==='eng'); document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
   const chips=document.getElementById('chips'), list=document.getElementById('plist'); chips.innerHTML=''; list.innerHTML='';
-  const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':''); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
+  const pkClass=(drag,d)=>{ if(drag.startsWith('pal:act:')){ const a=actDef(drag.slice(8)); return a&&a.flow?' pk-flow':' pk-act'; } if(drag.startsWith('pal:calc:')) return ' pk-calc'; if(drag.startsWith('pal:mod:')){ const m=modDef(drag.slice(8)); if(m){ d.style.setProperty('--c',GCOL[m.group.split('（')[0]]||'#8d93a6'); d.dataset.cat=(m.group.match(/（(.+)）/)||[0,''])[1]; } return ' pk-mod'; } return ''; };
+  const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':'')+pkClass(drag,d); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
     if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
     list.appendChild(d); };
   if(tab==='totem'){
@@ -640,7 +690,7 @@ function txtC(val,ph,fn){ const e=h('input','txt'); e.type='text'; e.value=val||
 function btnC(t,fn){ const e=h('button','xbtn',t); e.onclick=ev=>{ ev.stopPropagation(); fn(); }; return ctl(e); }
 function box(d,cap){ const b=h('div','edit'); if(cap) b.appendChild(h('div','cap',cap)); d.appendChild(b); return b; }
 function modRowEl(m,arr,i){
-  const d=modDef(m.id), r=h('div','eng mod'); if(!d) return r;
+  const d=modDef(m.id), r=h('div','eng mod'); if(!d) return r; r.style.setProperty('--c',GCOL[d.group.split('（')[0]]||'#8d93a6'); r.dataset.cat=(d.group.match(/（(.+)）/)||[0,''])[1];
   r.appendChild(h('span','nm',d.name));
   if(d.opts&&d.opts.length) r.appendChild(selC(d.opts.map(o=>[o.v,o.name+'（'+o.ap+'）']),m.opt,v=>{ m.opt=v; commit(); }));
   r.appendChild(h('span','lb','加點')); r.appendChild(numC(m.points||0,0,null,v=>{ m.points=Math.max(0,Math.floor(+v)||0); commit(); }));
@@ -672,7 +722,7 @@ function buildSlots(n,d){
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印'); b.dataset.exbox='1'; let fi=0;
     c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); r.dataset.fi=fi++; b.appendChild(r); });
-    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'); r.dataset.ai=i; r.dataset.fi=fi++; r.appendChild(h('span','nm',ad.name));
+    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'+(ad.flow?' fl':'')); r.dataset.ai=i; r.dataset.fi=fi++; r.appendChild(h('span','nm',ad.name));
       if(ad.opts) r.appendChild(selC(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); }));
       if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(selC([['','（選定義圖騰）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); })); }
       else if(ad.ph) r.appendChild(txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }));
