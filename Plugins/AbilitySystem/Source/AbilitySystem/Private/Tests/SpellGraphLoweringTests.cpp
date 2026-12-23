@@ -430,7 +430,7 @@ bool FLowerTest_CompileEquivalence::RunTest(const FString&)
     const FInstruction* RandJump = FromGraph.FindByPredicate([](const FInstruction& I){ return I.OpCode == EOpCode::RandomJump; });
     TestTrue(TEXT("RandomJump 來自分流節點"), RandJump && RandJump->SourceNodeId == Br);
     int32 SleepFromBody3 = 0;
-    for (const FInstruction& I : FromGraph) if (I.OpCode == EOpCode::Sleep && I.SourceNodeId == Body3) ++SleepFromBody3;
+    for (const FInstruction& I : FromGraph) if (I.OpCode == EOpCode::SleepFrames && I.SourceNodeId == Body3) ++SleepFromBody3;
     TestEqual(TEXT("重複內的睡眠指令來自它自己的執行節點（內層優先於外層重複節點）"), SleepFromBody3, 1);
     TestEqual(TEXT("NodeIdAtPc 越界回傳 INDEX_NONE"), FSpellGraphLowering::NodeIdAtPc(FromGraph, 9999), (int32)INDEX_NONE);
 
