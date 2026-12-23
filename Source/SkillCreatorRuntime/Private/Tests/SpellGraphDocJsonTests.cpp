@@ -83,6 +83,7 @@ bool FGraphDocJsonTest_SpellArrayField::RunTest(const FString&)
     TestTrue(TEXT("填入後 HasGraphDoc"), Spell.HasGraphDoc());
 
     FSpellGroup Group;
+    for (FSpellLoadout& L : Group.Groups) L.Slots.Reset();   // 建構時的預設插槽先清空
     Group.Groups[0].Slots.Add(Spell);   // FSpellGroup 建構時就有固定組數
 
     const FString Json = FSpellSaveSystem::SaveGroupToString(Group);
@@ -143,6 +144,7 @@ bool FGraphDocJsonTest_FillGraphDocs::RunTest(const FString&)
     FSpellArray Had; Had.Name = TEXT("已有"); Had.GraphDocJson = TEXT("{\"keep\":1}");
 
     FSpellGroup Group;
+    for (FSpellLoadout& L : Group.Groups) L.Slots.Reset();
     Group.Groups[0].Slots.Add(Old);
     Group.Groups[0].Slots.Add(Empty);
     Group.Groups[0].Slots.Add(Had);
