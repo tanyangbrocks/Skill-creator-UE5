@@ -14,7 +14,9 @@ html,body{margin:0;height:100%;background:#071436;color:var(--text);font:13px/1.
  radial-gradient(1.6px 1.6px at 40px 60px,#fffc,transparent),radial-gradient(1.2px 1.2px at 130px 150px,#bfd8ffcc,transparent),radial-gradient(2px 2px at 210px 40px,#ffffffaa,transparent),radial-gradient(1px 1px at 90px 210px,#fff9,transparent),radial-gradient(1.4px 1.4px at 260px 190px,#9cc4ffcc,transparent);
  background-size:300px 260px,220px 240px,340px 280px,170px 200px,310px 230px}
 #app>*{position:relative}
-#top{display:flex;gap:8px;align-items:center;padding:0 12px;background:rgba(4,10,30,.72);border-bottom:1px solid rgba(150,190,255,.18);overflow-x:auto;white-space:nowrap}
+#top{display:flex;gap:8px;align-items:center;padding:0 12px;background:rgba(4,10,30,.72);border-bottom:1px solid rgba(150,190,255,.18);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+@media(max-width:1700px){.crumb{display:none}#top input#name{width:150px}}
 #top input#name{width:210px}
 #status{color:var(--warn);min-width:100px}
 .dots{display:flex;gap:6px;align-items:center}
