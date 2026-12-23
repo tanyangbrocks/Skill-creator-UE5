@@ -23,7 +23,7 @@ h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spac
 #canvasWrap{position:relative;overflow:auto;background:
  radial-gradient(circle,#262a36 1px,transparent 1px) 0 0/24px 24px}
 #canvas{position:relative;width:2400px;height:1600px}
-svg#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .node{position:absolute;width:168px;background:var(--panel);border:2px solid var(--line);border-radius:8px;user-select:none}
 .node.sel{border-color:var(--acc);box-shadow:0 0 0 2px #6aa9ff44}
 .node.bad{border-color:var(--err)}
@@ -57,7 +57,6 @@ details summary{cursor:pointer;color:var(--dim)}
   <span class="title">技能節點編輯器・網頁操作原型</span>
   <label>形態 <select id="form"><option value="Instant">瞬發</option><option value="Declare">宣告</option><option value="Passive">被動</option></select></label>
   <button id="undo">↶ 上一步</button><button id="redo">↷ 重做</button>
-  <button id="layout">自動排版</button>
   <button id="delNode">刪除節點</button><button id="delChain">刪除整串</button><button id="split">拆分（從上游斷開）</button>
   <button id="sample">載入範例</button><button id="clear">清空</button>
   <button id="exp">匯出 JSON</button><button id="imp">匯入 JSON</button>
@@ -78,7 +77,7 @@ details summary{cursor:pointer;color:var(--dim)}
    <h4>怎麼操作</h4>
    <div class="note">
     • 點上面的按鈕新增節點。<br>
-    • 拖節點標題列移動。<br>
+    • 位置由結構自動排：主流程（輸出、之後）往下，細節分支（門檻、成立、不成立、每次、分流各支）往右。<br>
     • 從節點下方的「埠」按住拖到另一個節點，放開就連線；再按一次已連的埠可斷線。<br>
     • 點節點，右側編輯內容。<br>
     • Ctrl+Z／Ctrl+Y 上一步／重做；Delete 刪除選取的節點。<br>
@@ -250,7 +249,7 @@ function render(){
         startLink(n.id,p,e); });
       pw.appendChild(b);
     });
-    d.querySelector('.hd').addEventListener('mousedown',e=>{ select(n.id); startMove(n,e); });
+    d.querySelector('.hd').addEventListener('mousedown',()=>select(n.id));
     d.addEventListener('mousedown',()=>select(n.id));
     cv.appendChild(d);
   });
@@ -264,9 +263,13 @@ function drawLinks(extra){
       const ce=nodeEl(cid); if(!ce) return;
       const pb=pe.querySelector('.port[data-port="'+p+'"]'); if(!pb) return;
       const x1=n.x+pb.offsetLeft+pb.offsetWidth/2, y1=n.y+pe.offsetHeight;
-      const c=node(cid), x2=c.x+NW/2, y2=c.y;
-      const my=(y1+y2)/2;
-      h+='<path d="M'+x1+','+y1+' C'+x1+','+(my+20)+' '+x2+','+(my-20)+' '+x2+','+y2+'" fill="none" stroke="'+(p==='Gate'?'#e8b64c':'#6aa9ff')+'" stroke-width="2"/>';
+      const c=node(cid), ce2=nodeEl(cid), main=(p==='Out'||p==='After');
+      const col=p==='Gate'?'#e8b64c':(main?'#6aa9ff':'#5fcf8f');
+      if(main){ const x2=c.x+ce2.offsetWidth/2, y2=c.y, my=y1+(y2-y1)/2;
+        h+='<path d="M'+x1+','+y1+' V'+my+' H'+x2+' V'+(y2-2)+'" fill="none" stroke="'+col+'" stroke-width="2"/><path d="M'+(x2-4)+','+(y2-7)+' L'+x2+','+(y2-1)+' L'+(x2+4)+','+(y2-7)+'" fill="none" stroke="'+col+'" stroke-width="2"/>'; }
+      else { const x2=c.x-1, y2=c.y+24, lane=y1+10+(portsOf(n).indexOf(p)%3)*5, tx=c.x-14;
+        h+='<path d="M'+x1+','+y1+' V'+lane+' H'+tx+' V'+y2+' H'+(x2-2)+'" fill="none" stroke="'+col+'" stroke-width="2"/><path d="M'+(x2-7)+','+(y2-4)+' L'+(x2-1)+','+y2+' L'+(x2-7)+','+(y2+4)+'" fill="none" stroke="'+col+'" stroke-width="2"/>'
+          +'<text x="'+(c.x-12)+'" y="'+(y2-6)+'" fill="'+col+'" font-size="11" text-anchor="end">'+portLabel(p)+'</text>'; }
     }); });
   if(extra) h+=extra;
   svg.innerHTML=h;
@@ -291,23 +294,33 @@ function startLink(pid,port,e){
   };
   document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
 }
-// ───────── 自動排版（主流程由上往下、分支由左往右）─────────
-function autoLayout(){
-  const W=200,H=130; let cursor=0;
-  const kids=n=>portsOf(n).map(p=>n.ports[p]).filter(x=>x!=null).map(node);
+// ───────── 自動排版（強制）：主流程由上往下、細節分支由左往右 ─────────
+// 規格（docs/plan-skill-node-graph.md 第三節）：位置由結構算出、不存座標。
+//  • 主流程埠（能量的「輸出」、結構的「之後」）→ 接在這個節點正下方
+//  • 細節埠（門檻、成立、不成立、每次、分流各支）→ 在這個節點的右邊，依序一個接一個往右排；每一支自己往下延伸
+const MAIN_PORTS=['Out','After'], HG=36, VG=34, PAD=30;
+function computeLayout(){
+  const size=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:NW,h:e?e.offsetHeight:90}; };
   const seen=new Set();
-  function place(n,depth){
+  // 回傳此子樹佔的 {w,h}；以 (x,y) 為左上角
+  function place(n,x,y){
     seen.add(n.id);
-    const ks=kids(n).filter(k=>!seen.has(k.id)); let start=cursor, widths=[];
-    n.y=40+depth*H;
-    if(!ks.length){ n.x=40+cursor*W; cursor++; return; }
-    ks.forEach(k=>place(k,depth+1));
-    const first=ks[0].x, last=ks[ks.length-1].x; n.x=Math.round((first+last)/2);
+    const sz=size(n); n.x=x; n.y=y;
+    let right=x+sz.w, bottomDetail=y+sz.h, cx=x+sz.w+HG;
+    portsOf(n).filter(p=>!MAIN_PORTS.includes(p)).forEach(p=>{
+      const c=n.ports[p]!=null?node(n.ports[p]):null; if(!c||seen.has(c.id)) return;
+      const r=place(c,cx,y); cx=r.right+HG; right=Math.max(right,r.right); bottomDetail=Math.max(bottomDetail,r.bottom);
+    });
+    let bottom=bottomDetail;
+    const mp=portsOf(n).find(p=>MAIN_PORTS.includes(p)); const m=mp&&n.ports[mp]!=null?node(n.ports[mp]):null;
+    if(m&&!seen.has(m.id)){ const r=place(m,x,bottomDetail+VG); right=Math.max(right,r.right); bottom=r.bottom; }
+    return {right,bottom};
   }
-  const roots=G.nodes.filter(n=>n.kind!=='Structure'||!parentOf(n.id));
-  roots.sort((a,b)=>(a.id===G.entry?-1:b.id===G.entry?1:a.id-b.id)).forEach(r=>{ if(!seen.has(r.id)){ place(r,0); cursor++; } });
-  commit();
+  const roots=G.nodes.filter(n=>!parentOf(n.id)).sort((a,b)=>(a.id===G.entry?-1:b.id===G.entry?1:0)||a.id-b.id);
+  let x=PAD;
+  roots.forEach(r=>{ if(seen.has(r.id)) return; const res=place(r,x,PAD); x=res.right+HG*2; });
 }
+function applyLayout(){ computeLayout(); G.nodes.forEach(n=>{ const e=nodeEl(n.id); if(e){ e.style.left=n.x+'px'; e.style.top=n.y+'px'; } }); drawLinks(); }
 // ───────── 右側面板 ─────────
 function optHtml(list,cur){ return list.map(([v,t])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+t+'</option>').join(''); }
 function actionPicker(){
@@ -415,15 +428,13 @@ function sample(){
   const ex1=addRaw('Structure','Execute'); content(ex1.id).actions=[{id:'act_technique',opt:'sword',mods:[{id:'white_dmg',opt:null,points:3}]}];
   const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[{id:'attach_element',opt:'火',points:2}]}];
   e.ports.Gate=rq.id; e.ports.Out=iff.id; iff.ports.Then=ex1.id; iff.ports.Else=ex2.id;
-  sel=e.id; autoLayoutRaw(); undoS=[]; redoS=[]; commit(); toast('已載入範例：有門檻的如果，成立用劍技、不成立用扇形衝擊');
+  sel=e.id; undoS=[]; redoS=[]; commit(); toast('已載入範例：有門檻的如果，成立用劍技、不成立用扇形衝擊');
 }
 function addRaw(kind,structure){ const n={id:G.nextId++,kind,structure:structure||null,x:0,y:0,ports:{}}; if(kind==='Energy') n.mana=[]; if(structure==='If') n.trigger='WhileTrue'; G.nodes.push(n); return n; }
-function autoLayoutRaw(){ const keep=undoS; autoLayout.call(null); undoS=keep; }
 // ───────── 綁定 ─────────
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const t=b.dataset.add; (t==='Energy'||t==='Define')?addNode(t):addNode('Structure',t); });
 document.getElementById('undo').onclick=()=>{ if(undoS.length>1){ redoS.push(undoS.pop()); restore(undoS[undoS.length-1]); } else toast('沒有更早的步驟'); };
 document.getElementById('redo').onclick=()=>{ if(redoS.length){ const s=redoS.pop(); undoS.push(s); restore(s); } else toast('沒有可重做的步驟'); };
-document.getElementById('layout').onclick=autoLayout;
 document.getElementById('delNode').onclick=()=>{ if(sel==null) return toast('先選一個節點'); removeNodes([sel]); commit(); };
 document.getElementById('delChain').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const ids=chainOf(sel); removeNodes(ids); commit(); toast('已刪除 '+ids.length+' 個節點'); };
 document.getElementById('split').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const p=parentOf(sel); if(!p) return toast('這個節點沒有上游'); delete p[0].ports[p[1]]; commit(); toast('已從上游斷開，下游跟著它'); };
@@ -439,7 +450,7 @@ document.addEventListener('keydown',e=>{
   else if(e.ctrlKey&&(e.key==='y'||(e.shiftKey&&e.key==='Z'))){ e.preventDefault(); document.getElementById('redo').click(); }
   else if(e.key==='Delete'&&sel!=null){ removeNodes([sel]); commit(); }
 });
-function refresh(){ document.getElementById('form').value=G.form; document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length; render(); renderProps(); }
+function refresh(){ document.getElementById('form').value=G.form; document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length; render(); applyLayout(); renderProps(); }
 undoS.push(snap()); sample();
 </script>
 </body>
