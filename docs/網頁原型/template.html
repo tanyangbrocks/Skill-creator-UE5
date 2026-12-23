@@ -171,7 +171,9 @@ const TOTEM_ITEMS = [
  ['If','如果','成立／不成立'],['Repeat','重複','次數、條件、對附近每個'],['Branch','分流','隨機、輪流、單雙'],
  ['Execute','執行','放動作刻印'],['Choice','選擇','玩家選一支'],['Require','使用條件','接在門檻埠']];
 const manaName = k => (DATA.mana.find(m=>m[0]===k)||[k,k])[1];
-const actDef = id => DATA.actions.find(a=>a.id===id);
+const actDef = id => DATA.actions.find(a=>a.id===id)||DATA.flow.find(a=>a.id===id);
+const CALC_ITEMS=['比較','且','或','非','本幀受到傷害','狀態剛施加／解除','玩家屬性','敵人屬性','四則運算','取變數','附近敵人數量','附近投射物數量','最近敵人','列表取值','向量運算'];
+const lastActIdx=(c,from)=>{ let i=from==null?c.actions.length-1:from; while(i>=0&&(actDef(c.actions[i].id)||{}).flow) i--; return i; };
 const modDef = id => DATA.mods.find(m=>m.id===id);
 const minLv = d => d.opts&&d.opts.length ? Math.min(...d.opts.map(o=>o.lv||1)) : (d.lv||1);
 
@@ -303,7 +305,7 @@ document.getElementById('reset').onclick=resetView;
 
 // ───────── 繪製 ─────────
 function title(n){ return n.kind==='Energy'?'能量圖騰':n.kind==='Define'?'定義圖騰':STRUCT_NAME[n.structure]; }
-function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return o?d.name+'・'+o.name:d.name; }
+function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return (o?d.name+'・'+o.name:d.name)+(a.p?'「'+a.p+'」':''); }
 function slotsOf(n){   // 卡片內的「槽」列
   const c=C[n.id]||{actions:[],mods:[],cond:''};
   if(n.kind==='Energy') return [{t:n.mana.length?'MP：'+n.mana.map(manaName).join('、'):'（未選 MP 類型）',cls:n.mana.length?'':'empty'},{t:c.mods.length?'全域刻印 ×'+c.mods.length:'全域刻印：拖入修飾刻印',cls:c.mods.length?'':'empty'}];
@@ -470,7 +472,7 @@ function endDrag(D,ev){
     if(data.startsWith('pal:mod:')){ const d=modDef(data.slice(8)); if(!t){ toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); return; }
       const m={id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1};
       if(t.node.kind==='Energy'){ content(t.node.id).mods.push(m); sel=t.node.id; commit(); }
-      else if(t.node.structure==='Execute'){ const c=content(t.node.id), row=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('[data-ai]'); const ai=row?+row.dataset.ai:c.actions.length-1; (ai>=0&&c.actions[ai]?c.actions[ai].mods:c.mods).push(m); sel=t.node.id; commit(); }
+      else if(t.node.structure==='Execute'){ const c=content(t.node.id), row=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('[data-ai]'); const ai=lastActIdx(c,row?+row.dataset.ai:null); (ai>=0&&c.actions[ai]?c.actions[ai].mods:c.mods).push(m); sel=t.node.id; commit(); }
       else toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); }
     return; }
   removeGhost(); trash.classList.remove('hot');
@@ -490,8 +492,8 @@ trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList
 
 // ───────── 左側清單 ─────────
 let tab='totem', sub='行動';
-const GCOL={行動:'#66d9ff',白:'#e8ecf5',橙:'#ff9a3c',藍:'#5a8dff',紅:'#ff5a5a',綠:'#5fcf8f',紫:'#b07aff',黃:'#ffd84a',黑:'#aab0c6',元素:'#4ee0d0',法則:'#d08cff'};
-function subTabs(){ const g=new Set(['行動']); DATA.mods.forEach(m=>g.add(m.group)); return [...g]; }
+const GCOL={行動:'#66d9ff',流程:'#ff7ab8',運算:'#c9ff7a',白:'#e8ecf5',橙:'#ff9a3c',藍:'#5a8dff',紅:'#ff5a5a',綠:'#5fcf8f',紫:'#b07aff',黃:'#ffd84a',黑:'#aab0c6',元素:'#4ee0d0',法則:'#d08cff'};
+function subTabs(){ const g=new Set(['行動','流程','運算']); DATA.mods.forEach(m=>g.add(m.group)); return [...g]; }
 function renderPalette(){
   document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
   const chips=document.getElementById('chips'), list=document.getElementById('plist'); chips.innerHTML=''; list.innerHTML='';
@@ -502,7 +504,9 @@ function renderPalette(){
     TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,desc,'pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n) commit(); }));
     return; }
   subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
-  if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
+  if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
+  else if(sub==='運算') CALC_ITEMS.forEach(n=>{ const d=document.createElement('div'); d.className='pitem lock'; d.title='要做「條件拼裝」才能使用'; d.innerHTML='<span></span><small>待做</small>'; d.firstChild.textContent=n; list.appendChild(d); });
+  else if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
   else DATA.mods.filter(m=>m.group===sub).forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); });
 }
 document.getElementById('tabTotem').onclick=()=>{ tab='totem'; renderPalette(); };
@@ -556,12 +560,14 @@ function buildSlots(n,d){
     const b=box(d,'刻印');
     c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); b.appendChild(r); });
     c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'); r.dataset.ai=i; r.appendChild(h('span','nm',ad.name));
-      if(ad.opts) r.appendChild(selC(ad.opts.map(o=>[o.v,o.name+'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）']),a.opt,v=>{ a.opt=v; commit(); }));
-      r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r);
+      if(ad.opts) r.appendChild(selC(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); }));
+      if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(selC([['','（選定義圖騰）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); })); }
+      else if(ad.ph) r.appendChild(txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }));
+      if(!ad.flow) r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r);
       (a.mods=a.mods||[]).forEach((m,j)=>{ const mr=modRowEl(m,a.mods,j); mr.dataset.ai=i; b.appendChild(mr); }); });
     const g={}; DATA.mods.forEach(m=>{ (g[m.group]=g[m.group]||[]).push(m); });
-    const e=h('select','add'); e.innerHTML='<option value="">＋ 刻印…</option><optgroup label="行動">'+DATA.actions.map(a=>'<option value="a:'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('')+'</optgroup>'+Object.entries(g).map(([k,l])=>'<optgroup label="'+k+'">'+l.map(m=>'<option value="m:'+m.id+'">'+m.name+(m.opts&&m.opts.length?'（選單）':'')+'</option>').join('')+'</optgroup>').join('');
-    e.onchange=()=>{ const v=e.value; if(v.startsWith('a:')){ const ad=actDef(v.slice(2)); c.actions.push({id:ad.id,opt:ad.opts?ad.opts[0].v:null,mods:[]}); commit(); } else if(v.startsWith('m:')){ const md=modDef(v.slice(2)); const m={id:md.id,opt:md.opts&&md.opts.length?md.opts[0].v:null,points:1}; (c.actions.length?c.actions[c.actions.length-1].mods:c.mods).push(m); commit(); } };
+    const e=h('select','add'); e.innerHTML='<option value="">＋ 刻印…</option><optgroup label="行動">'+DATA.actions.map(a=>'<option value="a:'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('')+'</optgroup><optgroup label="流程">'+DATA.flow.map(a=>'<option value="a:'+a.id+'">'+a.name+'</option>').join('')+'</optgroup>'+Object.entries(g).map(([k,l])=>'<optgroup label="'+k+'">'+l.map(m=>'<option value="m:'+m.id+'">'+m.name+(m.opts&&m.opts.length?'（選單）':'')+'</option>').join('')+'</optgroup>').join('');
+    e.onchange=()=>{ const v=e.value; if(v.startsWith('a:')){ const ad=actDef(v.slice(2)); c.actions.push({id:ad.id,opt:ad.opts?ad.opts[0].v:null,mods:[]}); commit(); } else if(v.startsWith('m:')){ const md=modDef(v.slice(2)); const m={id:md.id,opt:md.opts&&md.opts.length?md.opts[0].v:null,points:1}; const ti=lastActIdx(c); (ti>=0?c.actions[ti].mods:c.mods).push(m); commit(); } };
     b.appendChild(ctl(e));
   }
 }
@@ -612,7 +618,7 @@ function toDoc(){
       Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
     Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}));
       return {NodeId:+id,CondText:c.cond||'',
-      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
+      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',Param:a.p||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
       GlobalMods:mm(c.mods)}; })}};
 }
 function normalize(Gx,Cx){ Object.values(Cx).forEach(c=>{ c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ a.mods=a.mods||[]; }); }); }
@@ -626,7 +632,7 @@ function fromDoc(d){
     if(n.structure==='Branch'||n.structure==='Choice'){ n.arms=s.BranchArms; n.bmode=s.BranchMode; }
     ng.nodes.push(n); ng.nextId=Math.max(ng.nextId,n.id+1); });
   ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',
-    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,mods:(a.Mods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))})),
+    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',mods:(a.Mods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))})),
     mods:(s.GlobalMods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))}; });
   normalize(ng,nc);
   const kids=new Set(); ng.nodes.forEach(n=>Object.values(n.ports).forEach(c=>kids.add(c))); ng.nodes.filter(n=>!kids.has(n.id)).forEach((n,i)=>{ n.x=80+i*520; n.y=60; });

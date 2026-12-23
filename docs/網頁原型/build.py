@@ -32,7 +32,15 @@ for r in rows:
         m['opts'] = opts; m['ap'] = 0
     M.append(m)
 MANA = [(k, n) for k, n in re.findall(r'FName\("([a-z_]+)"\),\s*FText::FromString\(TEXT\("([^"]+)"\)\)', open(root + 'Source/SkillCreatorRuntime/Private/SkillCreatorSkillContent.cpp', encoding='utf-8').read())]
-data = {'actions': A, 'mods': M, 'mana': MANA}
+FLOW = [  # 流程刻印（2026-12-23 分類；能力點待定先放 0）
+ {'id':'flow_setvar','name':'設定變數','ph':'變數 = 值'},{'id':'flow_setprop','name':'設定實體屬性','ph':'實體.屬性 = 值'},
+ {'id':'flow_wait','name':'等待','ph':'秒數'},{'id':'flow_broadcast','name':'廣播','ph':'訊號名稱'},
+ {'id':'flow_anchor','name':'設錨點','ph':'錨點名稱'},{'id':'flow_rewind','name':'回溯','ph':'錨點名稱'},
+ {'id':'flow_end','name':'終止技能整構'},
+ {'id':'flow_loopctl','name':'跳出／繼續','opts':[{'v':'break','name':'跳出','ap':0,'lv':1},{'v':'continue','name':'繼續','ap':0,'lv':1}]},
+ {'id':'flow_call','name':'呼叫定義圖騰'},{'id':'flow_cast','name':'施放其他技能整構','ph':'技能名稱'}]
+for f in FLOW: f['flow'] = True; f['ap'] = 0; f['lv'] = 1
+data = {'actions': A, 'flow': FLOW, 'mods': M, 'mana': MANA}
 t = open(root + 'docs/網頁原型/template.html', encoding='utf-8').read()
 open(root + 'docs/網頁原型/index.html', 'w', encoding='utf-8').write(t.replace('/*DATA*/', 'const DATA = ' + json.dumps(data, ensure_ascii=False) + ';'))
 print(len(A), len(M), len(MANA))
