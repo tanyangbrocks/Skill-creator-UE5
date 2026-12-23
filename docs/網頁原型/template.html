@@ -115,7 +115,7 @@ textarea{width:100%;height:110px;font-family:ui-monospace,monospace;font-size:11
 details summary{cursor:pointer;color:var(--dim)}
 .modal{position:fixed;inset:0;background:#000a;z-index:100;display:flex;align-items:center;justify-content:center}
 .modal .box{background:rgba(12,28,70,.97);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:320px;max-width:480px}
-.modal h3{margin:0 0 8px}.modal .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.modal h3{margin:0 0 8px}.modal .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 @media(max-width:1000px){#app{grid-template-columns:1fr}#right{display:none}}
 </style>
 </head>
@@ -123,7 +123,7 @@ details summary{cursor:pointer;color:var(--dim)}
 <div id="app">
  <div id="top">
   <button id="back">← 返回</button>
-  <input id="name" placeholder="輸入技能整構名稱（必填）">
+  <input id="name" placeholder="輸入技能整構名稱（必填）"><button id="dice" title="隨機抽名字">🎲</button>
   <button id="undo" title="上一步（Ctrl+Z）">↶</button><button id="redo" title="重做（Ctrl+Y）">↷</button>
   <button id="sample">範例</button>
   <button id="gear" title="設定">⚙</button>
@@ -655,6 +655,15 @@ document.getElementById('sample').onclick=sample;
 document.getElementById('form').onchange=e=>{ G.form=e.target.value; commit(); };
 document.getElementById('name').oninput=e=>{ groups[cur].name=e.target.value; dirty=true; renderStat(); };
 document.getElementById('save').onclick=save;
+const NAME_A=['蒼','赤','玄','霜','雷','焰','星','月','風','影','潮','曜','霧','煌','寂','翠','銀','紫電','白羽','夜','朔','炎','凜','幽','天'];
+const NAME_B=['月','星','牙','翼','淵','嵐','火','雪','鋒','夢','塵','輪','雨','光','灰','刃','潮','烙','鳴','環'];
+const NAME_C=['斬','訣','陣','咒','擊','舞','歌','劫','印','引','葬','弧','祭','域','閃','絕','式','願'];
+function randName(){ const r=a=>a[Math.floor(Math.random()*a.length)]; return r(NAME_A)+r(NAME_B)+r(NAME_C); }
+document.getElementById('dice').onclick=async()=>{
+  for(;;){ const names=[...new Set(Array.from({length:12},randName))].slice(0,5);
+    const r=await dialog('🎲 隨機名字','<div>點一個名字採用，也可以再抽一次，或自己填寫。</div>',names.map(n=>[n,n]).concat([['再抽一次','again'],['取消',null]]));
+    if(r==='again') continue; if(r){ groups[cur].name=r; document.getElementById('name').value=r; dirty=true; renderStat(); } return; }
+};
 document.getElementById('back').onclick=async()=>{ if(!dirty){ toast('原型：沒有上一層可返回'); return; }
   const r=await dialog('離開編輯器','有未儲存的變更。',[['儲存並離開','save'],['捨棄變更','drop'],['取消',null]]); if(r==='save') await save(); else if(r==='drop'){ reloadFromStorage(cur); G=groups[cur].G; C=groups[cur].C; dirty=false; sel=null; undoS=[snap()]; document.getElementById('name').value=groups[cur].name; refresh(); toast('已捨棄變更'); } };
 document.getElementById('gear').onclick=()=>dialog('編輯器設定','<div class="row"><label style="min-width:0"><input type="checkbox" id="sGrid"'+(settings.grid?' checked':'')+'> 顯示格線</label></div><div class="row"><label>玩家等級</label><input type="number" id="sLv" min="1" max="100" value="'+settings.level+'"></div>',[['關閉','ok']]);
