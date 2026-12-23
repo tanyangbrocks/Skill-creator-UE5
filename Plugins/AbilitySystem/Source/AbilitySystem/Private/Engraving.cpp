@@ -225,7 +225,7 @@ TArray<FEngraveIssue> FEngraveValidator::Validate(const FEngraveExpr& Expr, ESlo
 namespace
 {
     template<typename T>
-    FInstruction MakeInstr(EOpCode Op, const T& Args)
+    FInstruction EngMakeInstr(EOpCode Op, const T& Args)
     {
         FInstruction I;
         I.OpCode  = Op;
@@ -292,7 +292,7 @@ namespace
             A.EntityVar = TempName(C.P, Idx);
             A.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
             A.Index     = LowerNumberSlot(C, N, *D, FName(TEXT("index")),  Steps);
-            Steps.Add(MakeInstr(EOpCode::EntityNearest, A));
+            Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
             return A.EntityVar;
         }
         return FName();
@@ -312,7 +312,7 @@ namespace
             FReadStatArgs A;
             A.StatName  = OptionOf(N, *D, FName(TEXT("stat")));
             A.ResultVar = TempName(C.P, Idx);
-            Steps.Add(MakeInstr(EOpCode::ReadPlayerStat, A));
+            Steps.Add(EngMakeInstr(EOpCode::ReadPlayerStat, A));
             return FNumRef::Ref(A.ResultVar);
         }
         if (N.DefId == TEXT("math"))
@@ -322,7 +322,7 @@ namespace
             S.B         = LowerNumberSlot(C, N, *D, FName(TEXT("b")), Steps);
             S.Op        = MathOpOf(OptionOf(N, *D, FName(TEXT("op"))));
             S.ResultVar = TempName(C.P, Idx);
-            Steps.Add(MakeInstr(EOpCode::MathOp, S));
+            Steps.Add(EngMakeInstr(EOpCode::MathOp, S));
             return FNumRef::Ref(S.ResultVar);
         }
         if (N.DefId == TEXT("near_count"))
@@ -330,7 +330,7 @@ namespace
             FQueryArgs Q;
             Q.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
             Q.ResultVar = TempName(C.P, Idx);
-            Steps.Add(MakeInstr(EOpCode::QueryNearCount, Q));
+            Steps.Add(EngMakeInstr(EOpCode::QueryNearCount, Q));
             return FNumRef::Ref(Q.ResultVar);
         }
         if (N.DefId == TEXT("entity_prop"))
@@ -339,7 +339,7 @@ namespace
             A.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
             A.PropName  = OptionOf(N, *D, FName(TEXT("prop")));
             A.ResultVar = TempName(C.P, Idx);
-            Steps.Add(MakeInstr(EOpCode::GetEntityPropOf, A));
+            Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
             return FNumRef::Ref(A.ResultVar);
         }
         return FNumRef::Lit(0.f);
@@ -390,7 +390,7 @@ namespace
             Cond.Type    = EConditionType::VarBool;
             Cond.BoolVar = A.ResultVar;
             const int32 Leaf = Out.AddLeaf(Cond);
-            Out.Nodes[Leaf].PreCode.Add(MakeInstr(EOpCode::ReadTookDamage, A));
+            Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadTookDamage, A));
             return Leaf;
         }
         return INDEX_NONE;
