@@ -515,6 +515,12 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 /* 上方列的上一步／重做、重置視角旁的比例數字：不再變淡，與設定鈕相同 */
 #undo:disabled,#redo:disabled{opacity:1}
 #zoomLbl{color:inherit !important;opacity:1}
+
+/* 名稱框右緣對齊左側面板右緣；五個技能組改成同色小珠 */
+#top input#name{width:218px !important}
+.gdot{width:11px !important;height:11px !important;background:radial-gradient(circle at 35% 30%,#fff,#a9d4ff 55%,#4f86d6) !important;opacity:.45;transform:scale(.85);box-shadow:none;transition:opacity .2s,transform .2s,box-shadow .2s}
+.gdot:hover{opacity:.8}
+.gdot.on{opacity:1;transform:scale(1.2);box-shadow:0 0 8px #bfe0ff,0 0 14px rgba(150,200,255,.7)}
 </style>
 </head>
 <body>
@@ -1538,6 +1544,8 @@ async function switchGroup(i){
   if(dirty){ const r=await dialog('尚未儲存','目前這組有未儲存的變更。',[['儲存並切換','save'],['捨棄變更並切換','drop'],['取消',null]]); if(r===null) return; if(r==='save' && !(await save())) return; if(r==='drop') reloadFromStorage(cur); }
   cur=i; G=groups[cur].G; C=groups[cur].C; sel=null; undoS=[snap()]; redoS=[]; dirty=false; document.getElementById('name').value=groups[cur].name; resetView(); silentIssues=true; refresh(); silentIssues=false;
 }
+function alignName(){ const n=document.getElementById('name'); n.style.width='218px'; const r=n.getBoundingClientRect(); if(r.left>0) n.style.setProperty('width',Math.max(120,272-r.left)+'px','important'); }
+window.addEventListener('load',alignName); window.addEventListener('resize',alignName);
 function renderDots(){ const d=document.getElementById('dots'); d.innerHTML=''; groups.forEach((g,i)=>{ const b=document.createElement('button'); b.className='gdot'+(i===cur?' on':''); b.title='技能組 '+(i+1)+(g.name?'：'+g.name:''); b.onclick=()=>switchGroup(i); d.appendChild(b); }); }
 // ───────── 綁定 ─────────
 document.getElementById('undo').onclick=()=>{ if(undoS.length>1){ redoS.push(undoS.pop()); restore(undoS[undoS.length-1]); } else toast('沒有更早的步驟'); };
