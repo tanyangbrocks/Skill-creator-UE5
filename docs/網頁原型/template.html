@@ -521,6 +521,12 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .gdot{width:11px !important;height:11px !important;background:radial-gradient(circle at 35% 30%,#fff,#a9d4ff 55%,#4f86d6) !important;opacity:.45;transform:scale(.85);box-shadow:none;transition:opacity .2s,transform .2s,box-shadow .2s}
 .gdot:hover{opacity:.8}
 .gdot.on{opacity:1;transform:scale(1.2);box-shadow:0 0 8px #bfe0ff,0 0 14px rgba(150,200,255,.7)}
+
+/* 形態按鈕：在名稱區與中央群組之間的水平空間置中；柔和、無邊框但醒目 */
+#formSel{position:absolute;top:0;height:50px;display:flex;align-items:center}
+#formSel .ic{width:34px;height:34px;background:radial-gradient(circle at 35% 30%,rgba(210,230,255,.75),rgba(96,140,235,.7) 65%,rgba(60,90,200,.7)) !important;box-shadow:0 0 16px rgba(150,200,255,.75),inset 0 0 8px rgba(255,255,255,.35) !important;transition:box-shadow .2s,transform .2s}
+#formSel .ic:hover{box-shadow:0 0 22px rgba(190,225,255,.95),inset 0 0 10px rgba(255,255,255,.5) !important;transform:scale(1.06)}
+#formSel .ic svg{stroke:#fff;width:20px;height:20px}
 </style>
 </head>
 <body>
@@ -1367,7 +1373,7 @@ function renderPalette(){
   else MODGROUPS().forEach(g=>{ const col=GCOL[g.split('（')[0]]||'#8d93a6'; const ms=DATA.mods.filter(m=>m.group===g);
     acc(g,(g.match(/（(.+)）/)||[0,g])[1],col,()=>ms.forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); })); });
 }
-function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('app').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); const b=document.getElementById('lcol'); b.classList.toggle('flip',c); b.dataset.tip=c?'展開面板':'收合面板'; setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
+function setLeft(c){ [60,160,260,360,460].forEach(t=>setTimeout(alignForm,t)); document.getElementById('main').classList.toggle('lc',c); document.getElementById('app').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); const b=document.getElementById('lcol'); b.classList.toggle('flip',c); b.dataset.tip=c?'展開面板':'收合面板'; setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
 document.getElementById('lcol').onclick=()=>setLeft(!document.getElementById('left').classList.contains('collapsed'));
 let tabBusy=false;
 function switchTab(t){ if(tab===t||tabBusy) return; tabBusy=true; const els=['plist','chips'].map(i=>document.getElementById(i)), toEng=t==='eng';
@@ -1575,7 +1581,9 @@ document.addEventListener('keydown',e=>{
   else if(e.ctrlKey&&(e.key==='y'||(e.shiftKey&&e.key==='Z'))){ e.preventDefault(); document.getElementById('redo').click(); }
 });
 const FORMS=[['Instant','瞬發（立刻結算，MP ×0.8）'],['Declare','宣告（有反應窗口，MP ×1.0）'],['Passive','被動（持續生效，MP ×1.5）']];
-function renderForm(){ const box=document.getElementById('formSel'); box.innerHTML=''; const e=iconSel(FORMS,G.form,v=>{ G.form=v; commit(); },'form',k=>'form:'+k); e.dataset.tip='形態：'+(FORMS.find(f=>f[0]===G.form)||FORMS[0])[1].replace(/（.*/,'')+'（點擊切換）'; box.appendChild(e); }
+function renderForm(){ const box=document.getElementById('formSel'); box.innerHTML=''; const e=iconSel(FORMS,G.form,v=>{ G.form=v; commit(); },'form',k=>'form:'+k,()=>''); e.dataset.tip='形態：'+(FORMS.find(f=>f[0]===G.form)||FORMS[0])[1]+'（點擊切換）'; box.appendChild(e); alignForm(); }
+function alignForm(){ const f=document.getElementById('formSel'), d=document.getElementById('dice'), m=document.getElementById('tmid'); if(!f||!d||!m) return; const top=document.getElementById('top').getBoundingClientRect(), a=d.getBoundingClientRect().right, b=m.getBoundingClientRect().left, w=f.getBoundingClientRect().width||34; f.style.left=Math.round((a+b)/2-w/2-top.left)+'px'; }
+window.addEventListener('resize',alignForm); window.addEventListener('load',alignForm);
 function refresh(){
   renderForm(); document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length;
   render(); applyLayout(); renderProps(); renderDots(); renderPalette();
