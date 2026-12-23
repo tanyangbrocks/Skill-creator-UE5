@@ -356,6 +356,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .xs>.xbtn:hover{opacity:1}
 
 .xs.m{border:1px solid #ffb86a;background-color:rgba(255,170,90,.1)}
+.xs.hot{clip-path:none !important;border-radius:6px !important;outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 14px #fff,inset 0 0 8px rgba(255,255,255,.5) !important;background-color:rgba(255,255,255,.22) !important}
 </style>
 </head>
 <body>
@@ -449,7 +450,7 @@ function slotEl(holder,key,type,after){
   const x=holder[key], set=v=>{ holder[key]=v; after(); };
   const rt=(type==='m'&&x)?asVal(typeOf(x)):null; const w=h('span','xs '+(rt==='n'||rt==='v'?rt:type)+(x?'':' empty')); w._fill=set; w._type=type;
   const li=(key,tip)=>{ const e=iconEl(key,'ic xs2'); e.dataset.tip=tip; return e; };
-  if(!x){ const e=iconEl('plus','ic sel xs2'); e.dataset.tip='＋ '+TYN[type]+'…'; e.addEventListener('click',ev=>{ ev.stopPropagation(); if(pickEl){ closePick(); return; } openPick(e,CALC.filter(d=>accepts(type,d[2])&&!(type==='m'&&d[2]==='b')).sort((p,q)=>(q[2]===type||q[2]==='m')-(p[2]===type||p[2]==='m')).map(d=>({v:d[0],label:d[1].replace(/（.*/,''),sub:(d[2]===type||d[2]==='m')?'':'自動轉換',icon:iconEl('calc:'+d[0],'mi')})),'',v=>{ const d=CALC.find(z=>z[0]===v); if(d) set(d[3]()); }); }); w.appendChild(e); if(type==='n'||type==='m'){ const ne=numC('','',null,v=>{ if(v!=='') set({k:'const',v:+v||0}); }); ne.placeholder='數字'; ne.dataset.tip='直接填數字，或按左邊 ＋ 選運算'; w.appendChild(ne); } return ctl(w); }
+  if(!x){ const e=iconEl('plus','ic sel xs2'); e.dataset.tip='＋ '+TYN[type]+'…'; e.addEventListener('click',ev=>{ ev.stopPropagation(); if(pickEl){ closePick(); return; } openPick(e,CALC.filter(d=>accepts(type,d[2])&&!(type==='m'&&d[2]==='b')).sort((p,q)=>(q[2]===type||q[2]==='m')-(p[2]===type||p[2]==='m')).map(d=>({v:d[0],label:d[1].replace(/（.*/,''),sub:(d[2]===type||d[2]==='m')?'':'自動轉換',icon:iconEl('calc:'+d[0],'mi')})),'',v=>{ const d=CALC.find(z=>z[0]===v); if(d) set(d[3]()); }); }); if(type==='n'||type==='m'){ const ne=numC('','',null,v=>{ if(v!=='') set({k:'const',v:+v||0}); }); ne.placeholder='數字'; ne.dataset.tip='直接填數字，或把運算刻印拖進來'; w.appendChild(ne); } else w.appendChild(e); return ctl(w); }
   const sub=(k,tp)=>slotEl(x,k,tp,after), ed=fn=>v=>{ fn(v); after(); };
   const nm=(val,ph,fn)=>{ const e=txtC(val,ph,ed(fn)); e.classList.add('xin'); return e; };
   const ops=(list,names,pre)=>list.map(o=>[o,names[o]+'（'+o+'）']);
@@ -1093,7 +1094,7 @@ function beginDrag(spec,ev){
   return {type:'eng',data:spec.data,chip};
 }
 function moveDrag(D,ev){
-  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot')); if(D.data.startsWith('pal:calc:')){ const z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs'); if(z) z.classList.add('hot'); return; } const t=engTarget(D.data,ev); if(t){ t.nodeEl.classList.add('hot'); showGap(gapAt(t.nodeEl,ev)); } else showGap(null); return; }
+  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot')); if(D.data.startsWith('pal:calc:')){ const z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs'), cd=CALC.find(q=>q[0]===D.data.slice(9)); if(z&&z._fill&&accepts(z._type,cd[2])) z.classList.add('hot'); return; } const t=engTarget(D.data,ev); if(t){ t.nodeEl.classList.add('hot'); showGap(gapAt(t.nodeEl,ev)); } else showGap(null); return; }
   const [cx,cy]=toCanvas(ev.clientX,ev.clientY); D.root.x=cx-D.ox; D.root.y=cy-D.oy;
   removeGhost(); applyLayout(); trash.classList.toggle('hot',overEl(ev,'#trash'));
   const m=findMagnet(D.root.x,D.root.y,D); if(m) showGhost(m);
