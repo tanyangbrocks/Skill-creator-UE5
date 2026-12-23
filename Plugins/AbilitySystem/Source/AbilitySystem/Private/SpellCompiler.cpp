@@ -579,6 +579,58 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         }
 
         // ── RandomChoice ─────────────────────────────────────────
+        case EBlockType::SpendMp:
+        {
+            FSpendMpArgs A; ReadArgs(Block, A);
+            Code.Add(MakeI(EOpCode::SpendMp, A));
+            break;
+        }
+
+        // 被動形態：內容每幀執行一次（睡 1 幀再回頭），永遠重複
+        case EBlockType::PassiveLoop:
+        {
+            const int32 Start = Code.Num();
+            EmitList(Block.LoopBody, Code, Tsm);
+            FSleepArgs S; S.Frames = FNumRef::Lit(1.f);
+            Code.Add(MakeI(EOpCode::SleepFrames, S));
+            Code.Add(MakeJump(Start));
+            break;
+        }
+
+        // 邊緣觸發的「如果」：先把條件算成暫存變數（1／0），再用不卡住的邊緣判斷決定要不要執行 Then
+        case EBlockType::EdgeIf:
+        {
+            FEdgeTestArgs EA; ReadArgs(Block, EA);
+            const FName Tmp(*FString::Printf(TEXT("_edge%d"), Code.Num()));
+            FCondExpr Ex;
+            if (!ReadCondExpr(Block, Ex)) { Ex = FCondExpr(); Ex.AddLeaf(ReadCond(Block)); }
+            auto SetTmp = [&](float V)
+            {
+                FSetVarArgs SV; SV.VarName = Tmp; SV.Value = FNumRef::Lit(V);
+                Code.Add(MakeI(EOpCode::SetVar, SV));
+            };
+            TArray<int32> ToFalse;
+            EmitCondExpr(Ex, Ex.Root, false, Code, ToFalse);
+            SetTmp(1.f);
+            const int32 JoinJmp = Code.Num();
+            Code.Add(MakeJump(0));
+            PatchTargets(Code, ToFalse, Code.Num());
+            SetTmp(0.f);
+            PatchJump(Code, JoinJmp, Code.Num());
+
+            EA.Cond = FConditionArgs{};
+            EA.Cond.Type  = EConditionType::Compare;
+            EA.Cond.Left  = FNumRef::Ref(Tmp);
+            EA.Cond.Right = FNumRef::Lit(0.5f);
+            EA.Cond.Op    = FName(TEXT(">"));
+            EA.TargetPC   = 0;
+            const int32 EdgeIdx = Code.Num();
+            Code.Add(MakeI(EOpCode::EdgeTest, EA));
+            EmitList(Block.ThenBranch, Code, Tsm);
+            if (FEdgeTestArgs* P = Code[EdgeIdx].Payload.GetMutablePtr<FEdgeTestArgs>()) P->TargetPC = Code.Num();
+            break;
+        }
+
         case EBlockType::ChoiceGate:
         {
             EmitArms(Block, EOpCode::ChoiceJump, Code, Tsm);

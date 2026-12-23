@@ -48,7 +48,7 @@ FBlockTreeSaveData
 |------|------|------|
 | 1 | 2026-12-22 | 加入 `FormatVersion` 欄位；格式本身與拆分前相同 |
 
-## `EBlockType` 序號表（目前 95 個）
+## `EBlockType` 序號表（目前 98 個）
 
 > 本表由 `BlockType.h` 的宣告順序產生，以原始碼為準；追加新值後請重新核對。
 
@@ -149,6 +149,9 @@ FBlockTreeSaveData
 | 92 | `StoreEntityPropOf` |
 | 93 | `VecFromEntityVar` |
 | 94 | `ChoiceGate` |
+| 95 | `EdgeIf` |
+| 96 | `PassiveLoop` |
+| 97 | `SpendMp` |
 
 ## 參數結構（寫進存檔的 `F…Args`）
 

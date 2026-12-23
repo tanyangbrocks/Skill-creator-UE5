@@ -106,6 +106,9 @@ public:
     // 〔選擇〕圖騰執行到時呼叫（P1.5，第 22 個注入點），參數是可選的支數；遊戲端顯示選擇介面，
     // 玩家選定後呼叫 Ctx.ResolveChoice(Index)。沒有注入時不等待，直接走第 1 支。
     TFunction<void(int32 OptionCount)>                                  RequestChoiceFn;
+    // 被動形態每次執行到效果時扣 MP（P1.5，第 23 個注入點）；回傳 false＝MP 不足，該技能執行失敗（被動就此關閉）。
+    // 沒有注入時視為扣款成功。
+    TFunction<bool(float Cost)>                                         SpendMpFn;
     // 依 Id 取單一實體（P1.5，第 21 個注入點）；實體已死亡或不存在時回傳空值。不受半徑限制。
     TFunction<TOptional<FEntityInfo>(int32 Id)>                         EntityByIdFn;
     TFunction<void()>                                                   RollbackAction;
@@ -150,6 +153,7 @@ public:
     int32             WaitingEdgePC = -1;
     TMap<int32, bool> EdgeState;
     TSet<int32>       PulseArmed;
+    TSet<int32>       EdgeFired;   // EdgeTest「第一次成立」已觸發過的節點（以 PC 識別）
 
     // ── 變數（instance 獨立；Global 跨技能整構共享）─────────────
     TMap<FName, float>         InstanceVars;

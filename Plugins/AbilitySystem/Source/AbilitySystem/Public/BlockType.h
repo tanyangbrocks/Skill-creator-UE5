@@ -151,4 +151,7 @@ enum class EBlockType : uint8
     StoreEntityPropOf, // 寫實體變數所指實體的屬性（hp 傷害、x／y／z 移動）
     VecFromEntityVar,  // 實體變數所指實體的座標 → 向量變數
     ChoiceGate,        // 〔選擇〕：玩家在執行中挑一支（Arms）
+    EdgeIf,            // 邊緣觸發的「如果」：剛成立／剛結束／第一次成立（Params["args"]=FEdgeTestArgs，條件同 If）
+    PassiveLoop,       // 被動形態：LoopBody 每幀執行一次，永遠重複（睡 1 幀再回頭）
+    SpendMp,           // 扣 MP（Params["args"]=FSpendMpArgs）；不夠就讓這次執行失敗
 };

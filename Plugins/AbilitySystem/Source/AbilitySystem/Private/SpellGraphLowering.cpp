@@ -87,6 +87,15 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
         }
 
         case EStructureKind::Execute:
+            // 被動形態：每次執行到效果才扣 MP（不是啟動時一次扣完）
+            if (Graph.Form == ESpellForm::Passive && P->MpCost > 0.f && P->Blocks.Num() > 0)
+            {
+                TUniquePtr<FBlockNode> Sp = MakeBlock(EBlockType::SpendMp);
+                FSpendMpArgs SA; SA.Cost = P->MpCost;
+                Sp->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSpendMpArgs>(SA));
+                Sp->SourceNodeId = Id;
+                Out.Add(MoveTemp(Sp));
+            }
             for (const FGraphBlock& GB : P->Blocks)
             {
                 TUniquePtr<FBlockNode> B = MakeBlock(GB.Type);
@@ -99,7 +108,20 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
         case EStructureKind::If:
             if (N->IfTrigger != EIfTrigger::WhileTrue)
             {
-                AddUnsupported(Issues, Id, TEXT("「如果」的觸發方式目前只支援「成立時」；邊緣觸發（剛成立、剛不成立、第一次成立）尚未對應"));
+                // 邊緣觸發：不卡住的判斷，適合放在被動形態（每幀評估）。不成立時的分支沒有明確意義，不支援。
+                if (N->Ports.Contains(Else()))
+                {
+                    AddUnsupported(Issues, Id, TEXT("邊緣觸發的「如果」不支援「不成立時」分支（每幀沒有邊緣時都會走，語意不明）"));
+                    break;
+                }
+                TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::EdgeIf);
+                SetCondition(*B, *P);
+                FEdgeTestArgs EA;
+                EA.Mode = N->IfTrigger == EIfTrigger::RisingEdge ? 0 : (N->IfTrigger == EIfTrigger::FallingEdge ? 1 : 2);
+                B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FEdgeTestArgs>(EA));
+                B->SourceNodeId = Id;
+                LowerPort(Graph, Payloads, *N, Then(), B->ThenBranch, Issues, Visited);
+                Out.Add(MoveTemp(B));
                 break;
             }
             {
@@ -220,6 +242,16 @@ FLowerResult FSpellGraphLowering::LowerEntry(const FSpellGraph& Graph, const FSp
     if (!E || E->Kind != EGraphNodeKind::Energy) return R;
     TSet<int32> Visited;
     LowerPort(Graph, Payloads, *E, Out(), R.Blocks, R.Issues, Visited);
+
+    // 被動形態：整段每幀執行一次（永遠重複）；「剛成立」等邊緣觸發靠它每幀評估
+    if (Graph.Form == ESpellForm::Passive && R.Blocks.Num() > 0)
+    {
+        TUniquePtr<FBlockNode> Loop = MakeBlock(EBlockType::PassiveLoop);
+        Loop->LoopBody = MoveTemp(R.Blocks);
+        Loop->SourceNodeId = E->Id;
+        R.Blocks.Reset();
+        R.Blocks.Add(MoveTemp(Loop));
+    }
     return R;
 }
 

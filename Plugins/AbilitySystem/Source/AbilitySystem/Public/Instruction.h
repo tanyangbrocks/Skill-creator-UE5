@@ -470,6 +470,26 @@ struct FEdgeArgs
     UPROPERTY() FConditionArgs Cond;
 };
 
+// EdgeTest（不卡住的邊緣判斷，P1.5 項目 8）
+// Mode：0 剛成立（上次假、這次真）、1 剛結束（上次真、這次假）、2 第一次成立（整個執行只觸發一次）。
+// 每個節點各自記住「上次的結果」，最初視為假。符合邊緣就往下，否則跳到 TargetPC。
+USTRUCT()
+struct FEdgeTestArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8          Mode = 0;
+    UPROPERTY() int32          TargetPC = 0;
+    UPROPERTY() FConditionArgs Cond;
+};
+
+// SpendMp（被動形態：每次執行到效果時才扣的 MP；P1.5 項目 8）
+USTRUCT()
+struct FSpendMpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() float Cost = 0.f;
+};
+
 // ══════════════════════════════════════════════════════════════════
 //  FInstruction — VM 執行單元
 // ══════════════════════════════════════════════════════════════════

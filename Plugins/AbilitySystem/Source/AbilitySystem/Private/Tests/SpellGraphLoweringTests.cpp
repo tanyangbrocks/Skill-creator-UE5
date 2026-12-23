@@ -135,18 +135,34 @@ bool FLowerTest_If::RunTest(const FString&)
     TestTrue(TEXT("else-if：不成立分支內是另一個 If"),
         R2.Blocks.Num() == 1 && R2.Blocks[0]->ElseBranch.Num() == 1 && R2.Blocks[0]->ElseBranch[0]->Type == EBlockType::If);
 
-    // 邊緣觸發尚未支援：回報 Unsupported，但其後的節點照常輸出
+    // 邊緣觸發：降階成 EdgeIf（不卡住的邊緣判斷）；不支援「不成立時」分支，其後節點仍照常輸出
     FSpellGraph G3; FSpellGraphPayloads P3;
     const int32 E3 = G3.AddEnergy();
     const int32 I3 = G3.AddStructure(EStructureKind::If);
     G3.Find(I3)->IfTrigger = EIfTrigger::RisingEdge;
     const int32 X3 = AddExec(G3, P3, {7.f});
+    const int32 Y3 = AddExec(G3, P3, {8.f});
     G3.Connect(E3, Out(), I3);
-    G3.Connect(I3, After(), X3);
+    G3.Connect(I3, Then(), X3);
+    G3.Connect(I3, After(), Y3);
     FLowerResult R3 = FSpellGraphLowering::LowerEntry(G3, P3);
-    TestFalse(TEXT("邊緣觸發：不 Ok"), R3.Ok());
-    TestTrue(TEXT("回報 Unsupported 且指向該節點"), HasUnsupported(R3, I3));
-    TestEqual(TEXT("其後節點仍輸出"), R3.Blocks.Num(), 1);
+    TestTrue(TEXT("邊緣觸發：Ok"), R3.Ok());
+    TestEqual(TEXT("EdgeIf 加上其後節點共 2 個積木"), R3.Blocks.Num(), 2);
+    if (R3.Blocks.Num() == 2)
+    {
+        TestTrue(TEXT("第一個是 EdgeIf"), R3.Blocks[0]->Type == EBlockType::EdgeIf);
+        TestEqual(TEXT("成立時內容 1 個"), R3.Blocks[0]->ThenBranch.Num(), 1);
+    }
+    FSpellGraph G4; FSpellGraphPayloads P4;
+    const int32 E4 = G4.AddEnergy();
+    const int32 I4 = G4.AddStructure(EStructureKind::If);
+    G4.Find(I4)->IfTrigger = EIfTrigger::FallingEdge;
+    const int32 X4 = AddExec(G4, P4, {7.f});
+    G4.Connect(E4, Out(), I4);
+    G4.Connect(I4, Else(), X4);
+    FLowerResult R4 = FSpellGraphLowering::LowerEntry(G4, P4);
+    TestFalse(TEXT("邊緣觸發加不成立分支：不 Ok"), R4.Ok());
+    TestTrue(TEXT("回報 Unsupported 且指向該節點"), HasUnsupported(R4, I4));
     return true;
 }
 

@@ -767,4 +767,115 @@ bool FVmTest_ChoiceFromGraph::RunTest(const FString&)
     return true;
 }
 
+// ── 邊緣判斷（剛成立／剛結束／第一次成立）與被動形態 ─────────────────────
+namespace
+{
+    // 每幀一個 Tick（ResetTick + Step），中途可改變變數
+    void TickOnce(FExecutionContext& Ctx)
+    {
+        FExecutionLoop Loop;
+        Loop.ResetTick();
+        Loop.Step(Ctx, 0.016f);
+    }
+
+    // 圖：被動形態，能量 → 如果(trigger: x > 0.5) → 執行：n = n + 1（MpCost 可設）
+    TArray<FInstruction> BuildPassive(EIfTrigger Trigger, float MpCost)
+    {
+        FSpellGraph G; G.Form = ESpellForm::Passive;
+        FSpellGraphPayloads P;
+        const int32 E  = G.AddEnergy();
+        const int32 If = G.AddStructure(EStructureKind::If);
+        G.Find(If)->IfTrigger = Trigger;
+        const int32 X  = G.AddStructure(EStructureKind::Execute);
+        G.Connect(E, SpellGraphPorts::Out(), If);
+        G.Connect(If, SpellGraphPorts::Then(), X);
+        FConditionArgs C;
+        C.Type = EConditionType::Compare; C.Left = FNumRef::Ref("x"); C.Right = FNumRef::Lit(0.5f); C.Op = ">";
+        P.FindOrAdd(If).Cond = C;
+        FGraphBlock GB; GB.Type = EBlockType::MathOp;
+        FMathOpArgs M; M.Op = MathOpKind::Add; M.A = FNumRef::Ref("n"); M.B = FNumRef::Lit(1.f); M.ResultVar = "n";
+        GB.Params.Add("args", FInstancedStruct::Make<FMathOpArgs>(M));
+        P.FindOrAdd(X).Blocks.Add(GB);
+        P.FindOrAdd(X).MpCost = MpCost;
+        FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+        return FSpellCompiler::Compile(R.Blocks);
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_PassiveEdges,
+    "AbilitySystem.VM.PassiveEdges",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_PassiveEdges::RunTest(const FString&)
+{
+    // x 的逐幀序列：0 0 1 1 0 0 1 0
+    const float Seq[] = { 0, 0, 1, 1, 0, 0, 1, 0 };
+
+    auto Count = [&](EIfTrigger Trig, float StartX)
+    {
+        FExecutionContext Ctx(BuildPassive(Trig, 0.f));
+        Ctx.InstanceVars.Add("x", StartX);
+        for (float V : Seq) { Ctx.InstanceVars.FindOrAdd("x") = V; TickOnce(Ctx); }
+        return (int32)Ctx.InstanceVars.FindRef("n");
+    };
+    // 每個 x 值給一個 Tick：被動每幀（睡 1 幀）評估一次
+    TestEqual(TEXT("剛成立：序列中有 2 次由假變真"), Count(EIfTrigger::RisingEdge, 0.f), 2);
+    TestEqual(TEXT("剛結束：序列中有 2 次由真變假"), Count(EIfTrigger::FallingEdge, 0.f), 2);
+    TestEqual(TEXT("第一次成立：只觸發一次"), Count(EIfTrigger::FirstTrue, 0.f), 1);
+
+    // 一開始就成立：算「剛成立」（啟動前的狀態視為假）
+    {
+        FExecutionContext Ctx(BuildPassive(EIfTrigger::RisingEdge, 0.f));
+        Ctx.InstanceVars.Add("x", 1.f);
+        for (int32 i = 0; i < 6; ++i) TickOnce(Ctx);
+        TestEqual(TEXT("一開始就成立 → 觸發一次，之後維持為真不再觸發"), Ctx.InstanceVars.FindRef("n"), 1.f);
+        TestFalse(TEXT("被動不會自己結束"), Ctx.IsFinished());
+    }
+    // 成立時（WhileTrue）：每圈都執行
+    {
+        FExecutionContext Ctx(BuildPassive(EIfTrigger::WhileTrue, 0.f));
+        Ctx.InstanceVars.Add("x", 1.f);
+        for (int32 i = 0; i < 8; ++i) TickOnce(Ctx);
+        TestTrue(TEXT("成立期間持續執行，次數大於 1"), Ctx.InstanceVars.FindRef("n") > 1.f);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_PassiveSpendMp,
+    "AbilitySystem.VM.PassiveSpendMp",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_PassiveSpendMp::RunTest(const FString&)
+{
+    // 每次執行到效果扣 5 MP；總共只有 12 MP → 前兩次成功，第三次 MP 不足、被動關閉
+    FExecutionContext Ctx(BuildPassive(EIfTrigger::WhileTrue, 5.f));
+    Ctx.InstanceVars.Add("x", 1.f);
+    float Pool = 12.f; int32 Spent = 0;
+    Ctx.SpendMpFn = [&](float Cost) { if (Pool < Cost) return false; Pool -= Cost; ++Spent; return true; };
+    for (int32 i = 0; i < 20 && !Ctx.IsFinished(); ++i) TickOnce(Ctx);
+    TestEqual(TEXT("扣了 2 次"), Spent, 2);
+    TestEqual(TEXT("效果只執行了 2 次"), Ctx.InstanceVars.FindRef("n"), 2.f);
+    TestTrue(TEXT("MP 不足後被動失敗結束"), Ctx.State == EExecutionState::Fizzled);
+
+    // 條件不成立的幀不扣 MP
+    FExecutionContext Idle(BuildPassive(EIfTrigger::WhileTrue, 5.f));
+    Idle.InstanceVars.Add("x", 0.f);
+    int32 IdleSpent = 0;
+    Idle.SpendMpFn = [&](float) { ++IdleSpent; return true; };
+    for (int32 i = 0; i < 10; ++i) TickOnce(Idle);
+    TestEqual(TEXT("條件不成立：不扣 MP、被動持續待命"), IdleSpent, 0);
+    TestFalse(TEXT("仍在待命"), Idle.IsFinished());
+
+    // 非被動形態：不插入 SpendMp（MP 由施放端一次扣完）
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E = G.AddEnergy();
+    const int32 X = G.AddStructure(EStructureKind::Execute);
+    G.Connect(E, SpellGraphPorts::Out(), X);
+    FGraphBlock GB; GB.Type = EBlockType::Die;
+    P.FindOrAdd(X).Blocks.Add(GB); P.FindOrAdd(X).MpCost = 5.f;
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestEqual(TEXT("即時形態：只有 1 個積木、沒有 SpendMp"), R.Blocks.Num(), 1);
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

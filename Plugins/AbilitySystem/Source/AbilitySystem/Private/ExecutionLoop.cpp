@@ -1234,6 +1234,40 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── EdgeTest（P1.5）：不卡住的邊緣判斷 ─────────────────────
+        case EOpCode::EdgeTest:
+        {
+            const FEdgeTestArgs* A = Instr.Payload.GetPtr<FEdgeTestArgs>();
+            if (!A) { ++Ctx.PC; break; }
+            const bool bCur  = EvalCondition(A->Cond, Ctx);
+            bool&      bPrev = Ctx.EdgeState.FindOrAdd(Ctx.PC);   // 最初為假
+            const bool bWas  = bPrev;
+            bPrev = bCur;
+            bool bFire = false;
+            switch (A->Mode)
+            {
+            case 0: bFire = !bWas && bCur; break;
+            case 1: bFire = bWas && !bCur; break;
+            case 2: bFire = bCur && !Ctx.EdgeFired.Contains(Ctx.PC); if (bFire) Ctx.EdgeFired.Add(Ctx.PC); break;
+            default: break;
+            }
+            Ctx.PC = bFire ? Ctx.PC + 1 : A->TargetPC;
+            break;
+        }
+
+        // ── SpendMp（P1.5）：被動形態每次執行效果才扣 ────────────────
+        case EOpCode::SpendMp:
+        {
+            const FSpendMpArgs* A = Instr.Payload.GetPtr<FSpendMpArgs>();
+            if (A && A->Cost > 0.f && Ctx.SpendMpFn && !Ctx.SpendMpFn(A->Cost))
+            {
+                Ctx.State = EExecutionState::Fizzled;   // MP 不足：不退還，被動關閉
+                break;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
         // ── ChoiceJump（P1.5）：等玩家挑一支 ───────────────────────
         case EOpCode::ChoiceJump:
         {

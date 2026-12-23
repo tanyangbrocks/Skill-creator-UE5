@@ -30,6 +30,7 @@ struct FGraphPayload
     TArray<FGraphBlock> Blocks;   // Execute：依序輸出的積木
     FConditionArgs      Cond;     // If／Repeat(While, Until)：單一比較條件
     FCondExpr           CondExpr; // 且／或／非組合的條件；非空時優先於 Cond
+    float               MpCost = 0.f;   // 被動形態：這個執行圖騰每次執行要扣的 MP（呼叫端已含 ×1.5；0＝不扣）
     FNumRef             Count;    // Repeat(Count)：Var 非空時用變數，否則用節點的 RepeatCount
     FQueryArgs          Query;    // Repeat(ForEachNearby)：半徑與結果變數
 };
