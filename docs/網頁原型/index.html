@@ -55,6 +55,10 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 .node.bad{border-color:var(--err);--g:239,106,106}
 .node.orphan{opacity:.6;border-style:dashed}
 .ghost{position:absolute;width:200px;border:2px dashed #fff;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;z-index:2;pointer-events:none;padding:8px 12px;font-weight:700;box-shadow:0 0 24px #fff6}
+#trash.holding{animation:hold .8s linear forwards}
+@keyframes hold{from{background:#241a1a}to{background:#b33}}
+.floatchip{position:fixed;z-index:200;pointer-events:none;padding:5px 10px;border:1px solid #fff;border-radius:8px;background:rgba(20,44,100,.92);box-shadow:0 0 14px #8cf;color:#fff}
+.node.dragging{pointer-events:none;z-index:50}
 svg#links path{filter:drop-shadow(0 0 3px rgba(150,200,255,.9))}
 .hd{padding:6px 12px;font-weight:700;display:flex;justify-content:space-between;gap:6px;cursor:grab;border-radius:12px 12px 0 0;background:rgba(var(--g),.22)}
 .k-Energy{--g:90,168,255}.k-Define{--g:176,122,255}.k-Structure{--g:170,200,255}.k-Require{--g:255,190,80}
@@ -103,8 +107,7 @@ details summary{cursor:pointer;color:var(--dim)}
   <span id="status"></span>
   <label>形態 <select id="form"><option value="Instant">瞬發</option><option value="Declare">宣告</option><option value="Passive">被動</option></select></label>
   <button id="undo">↶ 上一步</button><button id="redo">↷ 重做</button>
-  <button id="delNode">刪除節點</button><button id="delChain">刪除整串</button><button id="split">拆分</button>
-  <button id="sample">範例</button><button id="clear">清空</button>
+  <button id="sample">範例</button>
   <button id="gear">⚙</button>
  </div>
  <div id="main">
@@ -123,7 +126,7 @@ details summary{cursor:pointer;color:var(--dim)}
   <div id="wrap">
    <div id="view"><svg id="links"></svg></div>
    <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
-   <div id="trash" title="把節點拖到這裡：刪除整串">🗑</div>
+   <div id="trash" title="把節點拖到這裡：刪除整串；長按 0.8 秒：清空全部">🗑</div>
   </div>
   <div id="right">
    <h4 style="margin-top:0">警示</h4><div id="issues"></div>
@@ -303,10 +306,7 @@ function render(){
         r.querySelector('.dot').addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(r);
       }
     });
-    d.draggable=true;
-    d.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain','node:'+n.id); e.dataTransfer.effectAllowed='move'; select(n.id); const [cx,cy]=toCanvas(e.clientX,e.clientY); dragInfo={type:'node',id:n.id,ox:cx-n.x,oy:cy-n.y,chain:new Set(chainOf(n.id))}; });
-    d.addEventListener('dragend',()=>{ dragInfo=null; removeGhost(); });
-    d.addEventListener('mousedown',e=>{ if(e.button===0) select(n.id); });
+    d.addEventListener('mousedown',e=>nodeDown(e,n));
     view.appendChild(d);
   });
 }
@@ -362,24 +362,26 @@ function startLink(pid,port){
     drawLinks(); };
   document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
 }
-// ───────── 拖放（自由擺放＋靠近磁吸）─────────
+// ───────── 拖放（圖騰本體跟著游標；靠近時在接點位置出現虛影＋虛線）─────────
 const nodeH=n=>{ const e=nodeEl(n.id); return e?e.offsetHeight:110; };
 function rowOff(n,p){ const e=nodeEl(n.id); const r=e&&e.querySelector('.prow[data-port="'+p+'"]'); if(r) return r.offsetTop+r.offsetHeight/2; const dp=portsOf(n).filter(q=>!isMain(n,q)); return 70+Math.max(0,dp.indexOf(p))*32; }
 function portTargetAt(cx,cy){ const el=document.elementFromPoint(cx,cy); if(!el||!el.closest) return null; const nd=el.closest('.node'); if(!nd) return null; return {node:node(+nd.dataset.id), nodeEl:nd}; }
 function clearHot(){ document.querySelectorAll('.node.hot').forEach(e=>e.classList.remove('hot')); }
-function removeGhost(){ const g=view.querySelector('.ghost'); if(g) g.remove(); drawLinks(); }
-function mkInfo(drag){ if(drag.startsWith('pal:totem:')){ const k=drag.slice(10), isK=(k==='Energy'||k==='Define'); return {type:'pal',data:drag,proto:{id:-1,kind:isK?k:'Structure',structure:isK?null:k,x:0,y:0,ports:{},arms:2,mana:[]}}; } return {type:'eng',data:drag}; }
+function removeGhost(){ const g=view.querySelector('.ghost'); if(g) g.remove(); }
 const MAGNET=300;   // 約 1.5 個節點寬
-function findMagnet(px,py,D0){
-  const D=D0||dragInfo; if(!D||D.type==='eng') return null;
-  const dn=D.type==='node'?node(D.id):D.proto; if(!dn) return null;
-  const dh=D.type==='node'?nodeH(dn):110, dw=200; let best=null;
+function findMagnet(px,py,D){
+  const dn=D.root, dh=nodeH(dn), dw=200; let best=null;
   const tryC=(d,m)=>{ if(d<MAGNET&&(!best||d<best.d)) best=Object.assign({d,dh},m); };
   G.nodes.forEach(T=>{
-    if(D.chain&&D.chain.has(T.id)) return;
+    if(D.chain.has(T.id)) return;
     const th=nodeH(T);
-    portsOf(T).forEach(p=>{ if(linkErr(T,p,dn,true)) return; const m=isMain(T,p);
-      const sx=m?T.x:T.x+200+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; tryC(Math.hypot(px-sx,py-sy),{kind:'child',T,p,sx,sy,dn}); });
+    const free=portsOf(T).filter(p=>!linkErr(T,p,dn,true)), det=free.filter(p=>!isMain(T,p));
+    free.forEach(p=>{ const m=isMain(T,p);
+      const sx=m?T.x:T.x+200+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; let d=Math.hypot(px-sx,py-sy);
+      // 只剩一個可往右連的孔：圖騰拖到它右邊一帶就吸；主流程孔：拖到下方一帶就吸（距離遠也行）
+      if(!m && det.length===1 && px>=T.x+180 && px<=T.x+200+HG+MAGNET && py>=T.y-100 && py<=T.y+th+100) d=Math.min(d,MAGNET*0.9);
+      if(m && px>=T.x-100 && px<=T.x+100 && py>=T.y+th-20 && py<=T.y+th+VG+MAGNET) d=Math.min(d,MAGNET*0.9);
+      tryC(d,{kind:'child',T,p,sx,sy,dn}); });
     portsOf(dn).forEach(p=>{ if(linkErr(dn,p,T)) return; const m=isMain(dn,p);
       const sx=m?T.x:T.x-dw-HG, sy=m?T.y-dh-VG:T.y+18-rowOff(dn,p); tryC(Math.hypot(px-sx,py-sy),{kind:'parent',T,p,sx,sy,dn}); });
   });
@@ -393,15 +395,37 @@ function showGhost(m){
   else d=main?orth(m.sx+100,m.sy+m.dh,m.T.x+100,m.T.y,true):orth(m.sx+208,m.sy+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
   drawLinks('<path d="'+d+'" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 5"/>');
 }
-wrap.addEventListener('dragover',e=>{ e.preventDefault(); clearHot(); const old=view.querySelector('.ghost'); if(old) old.remove(); if(!dragInfo) return;
-  if(dragInfo.type==='eng'){ const t=portTargetAt(e.clientX,e.clientY); if(t) t.nodeEl.classList.add('hot'); return; }
-  const [cx,cy]=toCanvas(e.clientX,e.clientY); const [ox,oy]=dragInfo.type==='node'?[dragInfo.ox,dragInfo.oy]:[100,20];
-  const m=findMagnet(cx-ox,cy-oy); if(m) showGhost(m); else drawLinks(); });
-wrap.addEventListener('dragleave',e=>{ if(e.target===wrap){ clearHot(); removeGhost(); } });
-wrap.addEventListener('drop',e=>{
-  e.preventDefault(); clearHot(); removeGhost(); const D=dragInfo; dragInfo=null; if(!D) return;
-  const [cx,cy]=toCanvas(e.clientX,e.clientY);
-  if(D.type==='eng'){ const t=portTargetAt(e.clientX,e.clientY), data=D.data;
+function overEl(ev,sel){ const t=document.elementFromPoint(ev.clientX,ev.clientY); return !!(t&&t.closest&&t.closest(sel)); }
+function dragStart(e,spec,onClick){
+  if(e.button!==0||e.ctrlKey) return; e.preventDefault();
+  const sx=e.clientX, sy=e.clientY; let D=null;
+  const mv=ev=>{ if(!D){ if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<5) return; D=beginDrag(spec,ev); if(!D){ stop(); return; } } moveDrag(D,ev); };
+  const stop=()=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up); };
+  const up=ev=>{ stop(); if(!D){ if(onClick) onClick(); return; } endDrag(D,ev); };
+  document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
+}
+function nodeDown(e,n){ if(e.button!==0||e.ctrlKey) return; select(n.id); dragStart(e,{type:'node',id:n.id}); }
+function beginDrag(spec,ev){
+  if(spec.type==='node'){
+    const n=node(spec.id), [cx,cy]=toCanvas(ev.clientX,ev.clientY); const old=parentOf(n.id); if(old) delete old[0].ports[old[1]];
+    const D={type:'node',root:n,chain:new Set(chainOf(n.id)),ox:cx-n.x,oy:cy-n.y,created:false};
+    render(); applyLayout(); D.chain.forEach(id=>{ const el=nodeEl(id); if(el) el.classList.add('dragging'); }); return D; }
+  if(spec.data.startsWith('pal:totem:')){
+    const k=spec.data.slice(10), [cx,cy]=toCanvas(ev.clientX,ev.clientY);
+    const n=(k==='Energy'||k==='Define')?addNode(k,null,cx-100,cy-20):addNode('Structure',k,cx-100,cy-20); if(!n) return null;
+    const D={type:'node',root:n,chain:new Set([n.id]),ox:100,oy:20,created:true};
+    render(); applyLayout(); const el=nodeEl(n.id); if(el) el.classList.add('dragging'); return D; }
+  const chip=document.createElement('div'); chip.className='floatchip'; chip.textContent=spec.label||'刻印'; document.body.appendChild(chip);
+  return {type:'eng',data:spec.data,chip};
+}
+function moveDrag(D,ev){
+  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); const t=portTargetAt(ev.clientX,ev.clientY); if(t) t.nodeEl.classList.add('hot'); return; }
+  const [cx,cy]=toCanvas(ev.clientX,ev.clientY); D.root.x=cx-D.ox; D.root.y=cy-D.oy;
+  removeGhost(); applyLayout(); trash.classList.toggle('hot',overEl(ev,'#trash'));
+  const m=findMagnet(D.root.x,D.root.y,D); if(m) showGhost(m);
+}
+function endDrag(D,ev){
+  if(D.type==='eng'){ D.chip.remove(); clearHot(); const t=overEl(ev,'#wrap')?portTargetAt(ev.clientX,ev.clientY):null, data=D.data;
     if(data.startsWith('pal:act:')){ const d=actDef(data.slice(8)); if(!t||t.node.kind!=='Structure'||t.node.structure!=='Execute'){ toast('動作刻印要拖到「執行」節點上'); return; }
       content(t.node.id).actions.push({id:d.id,opt:d.opts?d.opts[0].v:null,mods:[]}); sel=t.node.id; commit(); return; }
     if(data.startsWith('pal:mod:')){ const d=modDef(data.slice(8)); if(!t){ toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); return; }
@@ -410,21 +434,20 @@ wrap.addEventListener('drop',e=>{
       else if(t.node.structure==='Execute'){ const c=content(t.node.id); if(!c.actions.length){ toast('先放一個動作刻印，修飾會加在最後一個動作上'); return; } c.actions[c.actions.length-1].mods.push(m); sel=t.node.id; commit(); }
       else toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); }
     return; }
-  const [ox,oy]=D.type==='node'?[D.ox,D.oy]:[100,20], px=cx-ox, py=cy-oy;
-  let n;
-  if(D.type==='node'){ n=node(D.id); const old=parentOf(n.id); if(old) delete old[0].ports[old[1]]; }
-  else { n=addNode(D.proto.kind,D.proto.structure,px,py); if(!n) return; }
-  n.x=px; n.y=py;
-  const m=findMagnet(px,py,D); let msg;
-  if(m){ n.x=m.sx; n.y=m.sy; const err=m.kind==='child'?connect(m.T.id,m.p,n.id):connect(n.id,m.p,m.T.id); msg=err?'沒接上：'+err:'已磁吸連線'; }
-  else msg=D.type==='node'?'已移動（連同後面整串）':'已放下；沒接在執行流上就不會執行';
-  sel=n.id; commit(); toast(msg);
-});
-const trash=document.getElementById('trash');
-trash.addEventListener('dragover',e=>{ e.preventDefault(); e.stopPropagation(); const g=view.querySelector('.ghost'); if(g) g.remove(); drawLinks(); trash.classList.add('hot'); });
-trash.addEventListener('dragleave',()=>trash.classList.remove('hot'));
-trash.addEventListener('drop',e=>{ e.preventDefault(); e.stopPropagation(); trash.classList.remove('hot'); dragInfo=null; const data=e.dataTransfer.getData('text/plain'); if(!data.startsWith('node:')) return;
-  const ids=chainOf(+data.slice(5)); removeNodes(ids); commit(); toast('已刪除 '+ids.length+' 個節點'); });
+  removeGhost(); trash.classList.remove('hot');
+  if(overEl(ev,'#trash')){ const ids=[...D.chain]; removeNodes(ids); if(D.created){ refresh(); toast('已取消'); } else { commit(); toast('已刪除 '+ids.length+' 個節點'); } return; }
+  if(D.created && !overEl(ev,'#wrap')){ removeNodes([...D.chain]); refresh(); toast('已取消'); return; }
+  const m=findMagnet(D.root.x,D.root.y,D); let msg;
+  if(m){ D.root.x=m.sx; D.root.y=m.sy; const err=m.kind==='child'?connect(m.T.id,m.p,D.root.id):connect(D.root.id,m.p,m.T.id); msg=err?'沒接上：'+err:'已磁吸連線'; }
+  else msg=D.created?'已放下；沒接在執行流上就不會執行':'已移動（連同後面整串）';
+  sel=D.root.id; commit(); toast(msg);
+}
+const trash=document.getElementById('trash'); let trashTimer=null;
+trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList.add('holding');
+  trashTimer=setTimeout(async()=>{ trashTimer=null; trash.classList.remove('holding');
+    const r=await dialog('⚠ 清空整張圖','<div>要清空這個技能組的所有節點嗎？（清空後可用「上一步」還原）</div>',[['取消',null],['確定清空','ok','border-color:var(--err);color:var(--err)']]);
+    if(r==='ok'){ G=fresh(); C={}; groups[cur].G=G; groups[cur].C=C; sel=null; commit(); toast('已清空'); } },800); });
+['mouseup','mouseleave'].forEach(ev=>trash.addEventListener(ev,()=>{ if(trashTimer){ clearTimeout(trashTimer); trashTimer=null; toast('長按垃圾桶 0.8 秒才會清空'); } trash.classList.remove('holding'); }));
 
 // ───────── 左側清單 ─────────
 let tab='totem', sub='行動';
@@ -434,7 +457,7 @@ function renderPalette(){
   document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
   const chips=document.getElementById('chips'), list=document.getElementById('plist'); chips.innerHTML=''; list.innerHTML='';
   const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':''); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
-    if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else { d.draggable=true; d.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',drag); e.dataTransfer.effectAllowed='copy'; dragInfo=mkInfo(drag); }); d.addEventListener('dragend',()=>{ dragInfo=null; removeGhost(); }); d.addEventListener('click',click); }
+    if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},click));
     list.appendChild(d); };
   if(tab==='totem'){
     TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,desc,'pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n) commit(); }));
@@ -599,10 +622,6 @@ function renderDots(){ const d=document.getElementById('dots'); d.innerHTML=''; 
 // ───────── 綁定 ─────────
 document.getElementById('undo').onclick=()=>{ if(undoS.length>1){ redoS.push(undoS.pop()); restore(undoS[undoS.length-1]); } else toast('沒有更早的步驟'); };
 document.getElementById('redo').onclick=()=>{ if(redoS.length){ const s=redoS.pop(); undoS.push(s); restore(s); } else toast('沒有可重做的步驟'); };
-document.getElementById('delNode').onclick=()=>{ if(sel==null) return toast('先選一個節點'); removeNodes([sel]); commit(); };
-document.getElementById('delChain').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const ids=chainOf(sel); removeNodes(ids); commit(); toast('已刪除 '+ids.length+' 個節點'); };
-document.getElementById('split').onclick=()=>{ if(sel==null) return toast('先選一個節點'); const p=parentOf(sel); if(!p) return toast('這個節點沒有上游'); delete p[0].ports[p[1]]; commit(); toast('已從上游斷開，下游跟著它'); };
-document.getElementById('clear').onclick=()=>{ G=fresh(); C={}; groups[cur].G=G; groups[cur].C=C; sel=null; commit(); };
 document.getElementById('sample').onclick=sample;
 document.getElementById('form').onchange=e=>{ G.form=e.target.value; commit(); };
 document.getElementById('name').oninput=e=>{ groups[cur].name=e.target.value; dirty=true; renderStat(); };
@@ -617,7 +636,6 @@ document.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(e.ctrlKey&&e.key==='z'){ e.preventDefault(); document.getElementById('undo').click(); }
   else if(e.ctrlKey&&(e.key==='y'||(e.shiftKey&&e.key==='Z'))){ e.preventDefault(); document.getElementById('redo').click(); }
-  else if(e.key==='Delete'&&sel!=null){ removeNodes([sel]); commit(); }
 });
 function refresh(){
   document.getElementById('form').value=G.form; document.getElementById('undo').disabled=undoS.length<=1; document.getElementById('redo').disabled=!redoS.length;
