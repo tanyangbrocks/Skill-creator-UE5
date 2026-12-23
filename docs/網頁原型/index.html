@@ -49,16 +49,30 @@ h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spac
 #wrap.grid{background-image:radial-gradient(circle,#ffffff22 1px,transparent 1px);background-size:24px 24px}
 #view{position:absolute;left:0;top:0;transform-origin:0 0}
 svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:1}
-.node{--g:150,190,255;position:absolute;width:200px;background:rgba(16,30,72,.82);border:2px solid rgba(var(--g),.55);border-radius:14px;user-select:none;z-index:2;padding-bottom:12px;box-shadow:0 0 22px rgba(var(--g),.38),0 8px 26px rgba(0,0,20,.55);animation:glow 4.5s ease-in-out infinite}
+.node{--g:150,190,255;position:absolute;width:260px;background:rgba(16,30,72,.82);border:2px solid rgba(var(--g),.55);border-radius:14px;user-select:none;z-index:2;padding-bottom:12px;box-shadow:0 0 22px rgba(var(--g),.38),0 8px 26px rgba(0,0,20,.55);animation:glow 4.5s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 34px rgba(var(--g),.6),0 10px 30px rgba(0,0,20,.55)}}
 .node.sel{border-color:#fff;box-shadow:0 0 0 3px rgba(var(--g),.35),0 0 36px rgba(var(--g),.7)}
 .node.bad{border-color:var(--err);--g:239,106,106}
 .node.orphan{opacity:.6;border-style:dashed}
-.ghost{position:absolute;width:200px;border:2px dashed #fff;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;z-index:2;pointer-events:none;padding:8px 12px;font-weight:700;box-shadow:0 0 24px #fff6}
+.ghost{position:absolute;width:260px;border:2px dashed #fff;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;z-index:2;pointer-events:none;padding:8px 12px;font-weight:700;box-shadow:0 0 24px #fff6}
 #trash.holding{animation:hold .8s linear forwards}
 @keyframes hold{from{background:#241a1a}to{background:#b33}}
 .floatchip{position:fixed;z-index:200;pointer-events:none;padding:5px 10px;border:1px solid #fff;border-radius:8px;background:rgba(20,44,100,.92);box-shadow:0 0 14px #8cf;color:#fff}
 .node.dragging{pointer-events:none;z-index:50}
+#left,#plist{scrollbar-width:none}#left::-webkit-scrollbar{display:none}
+.edit{margin:6px 12px 0;padding:4px 6px;border:1px solid rgba(var(--g),.35);border-radius:8px;background:rgba(5,12,34,.55);font-size:12px}
+.edit .cap{color:#9fb0d6;font-size:11px;margin-bottom:2px}
+.node select,.node input{font-size:11px;padding:1px 4px;max-width:100%}
+.node input.num{width:46px}.node input.txt{width:100%;margin-top:2px}
+.node select.add{width:100%;margin-top:3px;border-style:dashed;opacity:.85}
+.eng{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
+.eng.act{border:1px solid #5a86c4;border-radius:7px;padding:4px;background:rgba(40,70,130,.28);flex-direction:column;align-items:stretch;gap:2px}
+.eng .line{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.eng.mod{margin-left:8px;border-left:2px solid #ffd84a66;padding-left:5px}
+.eng .nm{font-weight:700}.eng .ap{color:#9fb0d6;margin-left:auto;font-size:11px}.eng .lb{color:#9fb0d6;font-size:11px}
+.xbtn{padding:0 6px;font-size:11px;border-radius:5px}
+.pill{display:inline-flex;gap:3px;align-items:center;padding:0 6px;margin:1px 2px 1px 0;border-radius:10px;background:rgba(90,168,255,.28);font-size:11px}
+.pill b{cursor:pointer;opacity:.7}
 svg#links path{filter:drop-shadow(0 0 3px rgba(150,200,255,.9))}
 .hd{padding:6px 12px;font-weight:700;display:flex;justify-content:space-between;gap:6px;cursor:grab;border-radius:12px 12px 0 0;background:rgba(var(--g),.22)}
 .k-Energy{--g:90,168,255}.k-Define{--g:176,122,255}.k-Structure{--g:170,200,255}.k-Require{--g:255,190,80}
@@ -131,8 +145,7 @@ details summary{cursor:pointer;color:var(--dim)}
   <div id="right">
    <h4 style="margin-top:0">警示</h4><div id="issues"></div>
    <div id="stat"></div>
-   <div id="props"></div>
-   <h4>技能整構摘要</h4><div id="summary"></div>
+      <h4>技能整構摘要</h4><div id="summary"></div>
    <details style="margin:8px 0"><summary>JSON（匯出／匯入）</summary><textarea id="json" spellcheck="false"></textarea>
     <div class="row"><button id="exp">匯出</button><button id="jsonApply">套用上面的 JSON</button></div></details>
    <button id="save">儲存技能整構</button>
@@ -143,6 +156,7 @@ details summary{cursor:pointer;color:var(--dim)}
 <script>
 const DATA = {"actions": [{"id": "act_summon", "name": "召喚", "opts": [{"v": "minion", "name": "精靈", "ap": 15, "lv": 30}, {"v": "turret", "name": "砲台", "ap": 18, "lv": 30}, {"v": "guardian", "name": "護衛", "ap": 14, "lv": 30}, {"v": "weapon", "name": "武器", "ap": 16, "lv": 30}, {"v": "building", "name": "建築", "ap": 22, "lv": 30}, {"v": "vehicle", "name": "載具", "ap": 20, "lv": 30}]}, {"id": "act_area", "name": "範圍衝擊", "opts": [{"v": "fan", "name": "扇形衝擊", "ap": 6, "lv": 1}, {"v": "around", "name": "周身衝擊", "ap": 8, "lv": 1}, {"v": "distant", "name": "遠距圓形衝擊", "ap": 10, "lv": 1}, {"v": "beam", "name": "射線衝擊", "ap": 8, "lv": 1}]}, {"id": "act_projectile", "name": "投射物", "opts": [{"v": "energy", "name": "能量投射", "ap": 10, "lv": 1}, {"v": "physical", "name": "實物投射", "ap": 12, "lv": 1}]}, {"id": "act_technique", "name": "戰技發動", "opts": [{"v": "sword", "name": "劍技（需持劍）", "ap": 8, "lv": 1}, {"v": "punch", "name": "打擊（原拳擊）", "ap": 6, "lv": 1}]}, {"id": "act_technique_shield", "name": "盾防發動", "ap": 7, "lv": 1}, {"id": "act_passive_continuous", "name": "持續偵測發動", "ap": 3, "lv": 1}, {"id": "act_passive_switch", "name": "開關切換發動", "ap": 4, "lv": 1}, {"id": "act_morph_speed", "name": "加速形態發動", "ap": 10, "lv": 20}, {"id": "act_morph_flight", "name": "飛行形態發動", "ap": 15, "lv": 20}, {"id": "act_morph_invisible", "name": "隱身形態發動", "ap": 15, "lv": 20}, {"id": "act_morph_strengthen", "name": "強化形態發動", "ap": 12, "lv": 20}, {"id": "act_morph_possession", "name": "附體形態發動", "ap": 20, "lv": 20}, {"id": "act_dash", "name": "衝刺", "ap": 8, "lv": 20}, {"id": "act_teleport", "name": "瞬移", "ap": 15, "lv": 20}, {"id": "act_dodge", "name": "閃避翻滾", "ap": 10, "lv": 20}, {"id": "act_portal", "name": "傳送門建立", "ap": 18, "lv": 20}, {"id": "act_domain_barrier", "name": "結界領域發動", "ap": 20, "lv": 50}, {"id": "act_domain_terrain", "name": "地形改造發動", "ap": 25, "lv": 50}, {"id": "act_domain_weather", "name": "天候操控發動", "ap": 30, "lv": 50}], "mods": [{"id": "white_dmg", "name": "傷害增幅", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_pen", "name": "穿透", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_fixed", "name": "固定傷害", "group": "白（傷害）", "ap": 2, "restr": false}, {"id": "white_crit", "name": "暴擊機率", "group": "白（傷害）", "ap": 3, "restr": false}, {"id": "white_multi_hit", "name": "連續傷害", "group": "白（傷害）", "ap": 4, "restr": false}, {"id": "white_ignore_def", "name": "無視防禦", "group": "白（傷害）", "ap": 5, "restr": false}, {"id": "white_ignore_res", "name": "無視抗性", "group": "白（傷害）", "ap": 5, "restr": false}, {"id": "orange_push", "name": "擊退", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_slow", "name": "減速", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_pull", "name": "牽引", "group": "橙（控制）", "ap": 3, "restr": false}, {"id": "orange_levitate", "name": "浮力", "group": "橙（控制）", "ap": 4, "restr": false}, {"id": "orange_pos_swap", "name": "位置交換", "group": "橙（控制）", "ap": 6, "restr": false}, {"id": "orange_rand_tp", "name": "隨機傳送", "group": "橙（控制）", "ap": 5, "restr": false}, {"id": "orange_reflect_atk", "name": "反射攻擊", "group": "橙（控制）", "ap": 6, "restr": false}, {"id": "orange_charm", "name": "操控", "group": "橙（控制）", "ap": 8, "restr": false}, {"id": "blue_multi", "name": "多段發動", "group": "藍（改造）", "ap": 5, "restr": false}, {"id": "blue_chargeable", "name": "可儲存式", "group": "藍（改造）", "ap": 5, "restr": false}, {"id": "blue_no_interrupt", "name": "不可打斷", "group": "藍（改造）", "ap": 4, "restr": false}, {"id": "blue_quick_cancel", "name": "快速取消", "group": "藍（改造）", "ap": 2, "restr": false}, {"id": "blue_track_trail", "name": "軌跡記錄", "group": "藍（改造）", "ap": 4, "restr": false}, {"id": "blue_track_replay", "name": "軌跡回播", "group": "藍（改造）", "ap": 6, "restr": false}, {"id": "red_combo_break", "name": "斷招", "group": "紅（侵略）", "ap": 4, "restr": false}, {"id": "red_sense_deprive", "name": "感官剝奪", "group": "紅（侵略）", "ap": 5, "restr": false}, {"id": "red_stack_amplify", "name": "狀態疊加強化", "group": "紅（侵略）", "ap": 3, "restr": false}, {"id": "red_effect_steal", "name": "效果劫奪", "group": "紅（侵略）", "ap": 6, "restr": false}, {"id": "red_target_replace", "name": "目標替代", "group": "紅（侵略）", "ap": 7, "restr": false}, {"id": "red_dot", "name": "持續傷害", "group": "紅（侵略）", "ap": 3, "restr": false}, {"id": "red_ability_seal", "name": "能力封印", "group": "紅（侵略）", "ap": 7, "restr": false}, {"id": "red_ability_copy", "name": "能力複製", "group": "紅（侵略）", "ap": 8, "restr": false}, {"id": "red_ability_steal", "name": "能力奪取", "group": "紅（侵略）", "ap": 10, "restr": false}, {"id": "green_shield", "name": "護盾值", "group": "綠（輔助）", "ap": 3, "restr": false}, {"id": "green_heal", "name": "回復效果", "group": "綠（輔助）", "ap": 2, "restr": false}, {"id": "green_death_replace", "name": "死亡替代", "group": "綠（輔助）", "ap": 8, "restr": false}, {"id": "green_dmg_to_heal", "name": "傷害轉治療", "group": "綠（輔助）", "ap": 6, "restr": false}, {"id": "green_observe", "name": "觀測強化", "group": "綠（輔助）", "ap": 2, "restr": false}, {"id": "green_evasion", "name": "閃避強化", "group": "綠（輔助）", "ap": 4, "restr": false}, {"id": "green_lifesteal", "name": "吸血", "group": "綠（輔助）", "ap": 5, "restr": false}, {"id": "green_reflect", "name": "反彈", "group": "綠（輔助）", "ap": 6, "restr": false}, {"id": "green_tracking", "name": "追蹤", "group": "綠（輔助）", "ap": 5, "restr": false}, {"id": "green_mark", "name": "附加標記", "group": "綠（輔助）", "ap": 3, "restr": false}, {"id": "purple_rhythm", "name": "節奏輸入加強", "group": "紫（額外操作）", "ap": 4, "restr": false}, {"id": "purple_puzzle", "name": "謎題挑戰", "group": "紫（額外操作）", "ap": 6, "restr": false}, {"id": "purple_bullet_ctrl", "name": "子彈操控", "group": "紫（額外操作）", "ap": 7, "restr": false}, {"id": "purple_fps", "name": "第一人稱射擊", "group": "紫（額外操作）", "ap": 8, "restr": false}, {"id": "yellow_cd", "name": "冷卻限制", "group": "黃（限制）", "ap": 5, "restr": true}, {"id": "yellow_mp", "name": "MP消耗限制", "group": "黃（限制）", "ap": 5, "restr": true}, {"id": "yellow_range", "name": "射程限制", "group": "黃（限制）", "ap": 4, "restr": true}, {"id": "yellow_hp_cost", "name": "HP代價", "group": "黃（限制）", "ap": 8, "restr": true}, {"id": "yellow_negative_cost", "name": "負面代價", "group": "黃（限制）", "ap": 7, "restr": true}, {"id": "attach_status", "name": "附加狀態", "group": "紅（侵略）", "ap": 0, "restr": false, "opts": [{"v": "暈眩", "name": "暈眩", "ap": 4, "lv": 1}, {"v": "燒傷", "name": "燒傷", "ap": 3, "lv": 1}, {"v": "流血", "name": "流血", "ap": 3, "lv": 1}, {"v": "石化", "name": "石化", "ap": 6, "lv": 1}, {"v": "恐懼", "name": "恐懼", "ap": 5, "lv": 1}, {"v": "麻痺", "name": "麻痺", "ap": 5, "lv": 1}, {"v": "結凍", "name": "結凍", "ap": 4, "lv": 1}, {"v": "即死", "name": "即死", "ap": 8, "lv": 1}, {"v": "霸體", "name": "霸體", "ap": 7, "lv": 1}, {"v": "無敵", "name": "無敵", "ap": 10, "lv": 1}]}, {"id": "attach_element", "name": "附加元素", "group": "元素", "ap": 0, "restr": false, "opts": [{"v": "金", "name": "金", "ap": 4, "lv": 1}, {"v": "木", "name": "木", "ap": 4, "lv": 1}, {"v": "水", "name": "水", "ap": 4, "lv": 1}, {"v": "火", "name": "火", "ap": 4, "lv": 1}, {"v": "土", "name": "土", "ap": 4, "lv": 1}, {"v": "冰", "name": "冰", "ap": 5, "lv": 1}, {"v": "風", "name": "風", "ap": 5, "lv": 1}, {"v": "光", "name": "光", "ap": 6, "lv": 1}, {"v": "暗", "name": "暗", "ap": 6, "lv": 1}, {"v": "雷", "name": "雷", "ap": 6, "lv": 1}, {"v": "毒", "name": "毒", "ap": 5, "lv": 1}]}, {"id": "attach_law", "name": "附加法則", "group": "法則", "ap": 0, "restr": false, "opts": [{"v": "時間", "name": "時間", "ap": 15, "lv": 50}, {"v": "空間", "name": "空間", "ap": 15, "lv": 50}, {"v": "造化", "name": "造化", "ap": 15, "lv": 50}, {"v": "因果", "name": "因果", "ap": 15, "lv": 50}, {"v": "輪迴", "name": "輪迴", "ap": 20, "lv": 65}, {"v": "生死", "name": "生死", "ap": 20, "lv": 65}, {"v": "靈魂", "name": "靈魂", "ap": 20, "lv": 65}, {"v": "陰陽", "name": "陰陽", "ap": 20, "lv": 65}, {"v": "極點", "name": "極點", "ap": 25, "lv": 80}, {"v": "無量", "name": "無量", "ap": 25, "lv": 80}, {"v": "創造", "name": "創造", "ap": 25, "lv": 80}, {"v": "次元", "name": "次元", "ap": 25, "lv": 80}, {"v": "世界", "name": "世界", "ap": 30, "lv": 100}, {"v": "混沌", "name": "混沌", "ap": 30, "lv": 100}]}], "mana": [["wu_dao", "武道"], ["xian_dao", "仙道"], ["fa_dao", "法道"], ["yi_dao", "意道"], ["hun_dao", "魂道"], ["gui_dao", "詭道"], ["mo_fa", "魔法"], ["yao_li", "妖力"], ["ao_shu", "奧術"], ["shen_sheng", "神聖力"], ["yuan_neng", "源能"], ["xing_neng", "星能"], ["ji_neng", "技能"], ["zhi_ye", "職業"], ["chao_neng", "超能"], ["shen_li", "神力"], ["gai_nian", "概念"], ["xun_neng", "尋能"]]};
 // ───────── 常數（與 C++ SpellGraph.h 一致）─────────
+const NW = 260;
 const MAX_ENERGY = 3, MAX_MANA_PER_ENERGY = 3, MANA_TYPE_LIMIT = 3, MIN_ARMS = 2, MAX_ARMS = 8;
 const STRUCT_NAME = {If:'如果',Repeat:'重複',Branch:'分流',Execute:'執行',Choice:'選擇',Require:'使用條件'};
 const PORT_LABEL = {Out:'輸出',Gate:'門檻',Body:'每次',Then:'成立',Else:'不成立',After:'之後'};
@@ -187,7 +201,7 @@ function portsOf(n){
 // 主流程埠（往下）：能量的輸出、定義的內容、結構的「之後」；其餘是細節埠（往右）
 const isMain = (n,p) => p==='Out'||p==='After'||(n.kind==='Define'&&p==='Body');
 const portLabel = p => p.startsWith('Arm') ? '第'+(+p.slice(3)+1)+'支' : PORT_LABEL[p];
-function spawnPos(){ const r=wrap.getBoundingClientRect(); const [x,y]=toCanvas(r.left+r.width/2-100,r.top+r.height/3); const k=G.nodes.length%6; return [x+k*24,y+k*24]; }
+function spawnPos(){ const r=wrap.getBoundingClientRect(); const [x,y]=toCanvas(r.left+r.width/2-NW/2,r.top+r.height/3); const k=G.nodes.length%6; return [x+k*24,y+k*24]; }
 function addNode(kind, structure, px, py){
   if(kind==='Energy' && G.nodes.filter(n=>n.kind==='Energy').length>=MAX_ENERGY){ toast('能量圖騰最多 '+MAX_ENERGY+' 個'); return null; }
   if(px==null){ [px,py]=spawnPos(); }
@@ -292,7 +306,7 @@ function render(){
     d.className='node k-'+(n.kind==='Structure'&&n.structure==='Require'?'Require':n.kind)+(sel===n.id?' sel':'')+(bad.has(n.id)?' bad':'')+(n.kind==='Structure'&&!parentOf(n.id)?' orphan':'');
     d.dataset.id=n.id; d.style.left=n.x+'px'; d.style.top=n.y+'px';
     d.innerHTML='<div class="hd"><span>'+title(n)+' #'+n.id+'</span>'+(G.entry===n.id?'<span class="entry">入口</span>':(n.kind==='Structure'&&!parentOf(n.id)?'<span class="entry">未連接・不執行</span>':''))+'</div>';
-    slotsOf(n).forEach(s=>{ const e=document.createElement('div'); e.className='slot '+s.cls; e.textContent=s.t; d.appendChild(e); });
+    buildSlots(n,d);
     portsOf(n).forEach(p=>{
       const used=n.ports[p]!=null;
       if(isMain(n,p)){
@@ -316,7 +330,7 @@ function portDown(e,n,p){ e.stopPropagation(); e.preventDefault(); if(n.ports[p]
 const HG=48, VG=40, PAD=30;
 function computeLayout(){
   const seen=new Set();
-  const dims=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:200,h:e?e.offsetHeight:100}; };
+  const dims=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:NW,h:e?e.offsetHeight:100}; };
   const rowCenter=(n,p)=>{ const e=nodeEl(n.id); const r=e&&e.querySelector('.prow[data-port="'+p+'"]'); return r? r.offsetTop+r.offsetHeight/2 : 30; };
   function place(n,x,y){
     seen.add(n.id); const d=dims(n); n.x=x; n.y=y;
@@ -370,17 +384,17 @@ function clearHot(){ document.querySelectorAll('.node.hot').forEach(e=>e.classLi
 function removeGhost(){ const g=view.querySelector('.ghost'); if(g) g.remove(); }
 const MAGNET=300;   // 約 1.5 個節點寬
 function findMagnet(px,py,D){
-  const dn=D.root, dh=nodeH(dn), dw=200; let best=null;
+  const dn=D.root, dh=nodeH(dn), dw=NW; let best=null;
   const tryC=(d,m)=>{ if(d<MAGNET&&(!best||d<best.d)) best=Object.assign({d,dh},m); };
   G.nodes.forEach(T=>{
     if(D.chain.has(T.id)) return;
     const th=nodeH(T);
     const free=portsOf(T).filter(p=>!linkErr(T,p,dn,true)), det=free.filter(p=>!isMain(T,p));
     free.forEach(p=>{ const m=isMain(T,p);
-      const sx=m?T.x:T.x+200+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; let d=Math.hypot(px-sx,py-sy);
+      const sx=m?T.x:T.x+NW+HG, sy=m?T.y+th+VG:T.y+rowOff(T,p)-18; let d=Math.hypot(px-sx,py-sy);
       // 只剩一個可往右連的孔：圖騰拖到它右邊一帶就吸；主流程孔：拖到下方一帶就吸（距離遠也行）
-      if(!m && det.length===1 && px>=T.x+180 && px<=T.x+200+HG+MAGNET && py>=T.y-100 && py<=T.y+th+100) d=Math.min(d,MAGNET*0.9);
-      if(m && px>=T.x-100 && px<=T.x+100 && py>=T.y+th-20 && py<=T.y+th+VG+MAGNET) d=Math.min(d,MAGNET*0.9);
+      if(!m && det.length===1 && px>=T.x+NW-20 && px<=T.x+NW+HG+MAGNET && py>=T.y-100 && py<=T.y+th+100) d=Math.min(d,MAGNET*0.9);
+      if(m && px>=T.x-100 && px<=T.x+NW-100 && py>=T.y+th-20 && py<=T.y+th+VG+MAGNET) d=Math.min(d,MAGNET*0.9);
       tryC(d,{kind:'child',T,p,sx,sy,dn}); });
     portsOf(dn).forEach(p=>{ if(linkErr(dn,p,T)) return; const m=isMain(dn,p);
       const sx=m?T.x:T.x-dw-HG, sy=m?T.y-dh-VG:T.y+18-rowOff(dn,p); tryC(Math.hypot(px-sx,py-sy),{kind:'parent',T,p,sx,sy,dn}); });
@@ -391,8 +405,8 @@ function orth(x1,y1,x2,y2,main){ if(main){ const my=(y1+y2)/2; return 'M'+x1+','
 function showGhost(m){
   const g=document.createElement('div'); g.className='ghost'; g.style.left=m.sx+'px'; g.style.top=m.sy+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn)+'（放開就接上）'; view.appendChild(g);
   const main=isMain(m.kind==='child'?m.T:m.dn,m.p); let d;
-  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+100,m.T.y+th,m.sx+100,m.sy,true):orth(m.T.x+208,m.T.y+rowOff(m.T,m.p),m.sx,m.sy+19,false); }
-  else d=main?orth(m.sx+100,m.sy+m.dh,m.T.x+100,m.T.y,true):orth(m.sx+208,m.sy+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
+  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+NW/2,m.T.y+th,m.sx+NW/2,m.sy,true):orth(m.T.x+NW+8,m.T.y+rowOff(m.T,m.p),m.sx,m.sy+19,false); }
+  else d=main?orth(m.sx+NW/2,m.sy+m.dh,m.T.x+NW/2,m.T.y,true):orth(m.sx+NW+8,m.sy+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
   drawLinks('<path d="'+d+'" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 5"/>');
 }
 function overEl(ev,sel){ const t=document.elementFromPoint(ev.clientX,ev.clientY); return !!(t&&t.closest&&t.closest(sel)); }
@@ -412,8 +426,8 @@ function beginDrag(spec,ev){
     render(); applyLayout(); D.chain.forEach(id=>{ const el=nodeEl(id); if(el) el.classList.add('dragging'); }); return D; }
   if(spec.data.startsWith('pal:totem:')){
     const k=spec.data.slice(10), [cx,cy]=toCanvas(ev.clientX,ev.clientY);
-    const n=(k==='Energy'||k==='Define')?addNode(k,null,cx-100,cy-20):addNode('Structure',k,cx-100,cy-20); if(!n) return null;
-    const D={type:'node',root:n,chain:new Set([n.id]),ox:100,oy:20,created:true};
+    const n=(k==='Energy'||k==='Define')?addNode(k,null,cx-NW/2,cy-20):addNode('Structure',k,cx-NW/2,cy-20); if(!n) return null;
+    const D={type:'node',root:n,chain:new Set([n.id]),ox:NW/2,oy:20,created:true};
     render(); applyLayout(); const el=nodeEl(n.id); if(el) el.classList.add('dragging'); return D; }
   const chip=document.createElement('div'); chip.className='floatchip'; chip.textContent=spec.label||'刻印'; document.body.appendChild(chip);
   return {type:'eng',data:spec.data,chip};
@@ -469,65 +483,60 @@ function renderPalette(){
 document.getElementById('tabTotem').onclick=()=>{ tab='totem'; renderPalette(); };
 document.getElementById('tabEng').onclick=()=>{ tab='eng'; renderPalette(); };
 
-// ───────── 右側面板 ─────────
-function optHtml(list,cur){ return list.map(([v,t])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+t+'</option>').join(''); }
-function modPicker(target){
-  const groups={}; DATA.mods.forEach(m=>{(groups[m.group]=groups[m.group]||[]).push(m);});
-  return '<select class="addMod" data-target="'+target+'"><option value="">＋ 新增修飾刻印…</option>'+Object.entries(groups).map(([g,l])=>'<optgroup label="'+g+'">'+l.map(m=>'<option value="'+m.id+'">'+m.name+(m.opts?'（選單）':'')+'</option>').join('')+'</optgroup>').join('')+'</select>';
+// ───────── 節點內直接編輯（像 Scratch：刻印的參數、選單就在刻印上）─────────
+function h(tag,cls,txt){ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+const ctl=e=>{ e.addEventListener('mousedown',ev=>ev.stopPropagation()); return e; };
+function selC(opts,cur,fn,cls){ const e=h('select',cls||''); opts.forEach(([v,t])=>{ const o=h('option','',t); o.value=v; if(v===cur) o.selected=true; e.appendChild(o); }); e.onchange=()=>fn(e.value); return ctl(e); }
+function numC(val,min,max,fn){ const e=h('input','num'); e.type='number'; e.min=min; if(max!=null) e.max=max; e.value=val; e.onchange=()=>fn(e.value); return ctl(e); }
+function txtC(val,ph,fn){ const e=h('input','txt'); e.type='text'; e.value=val||''; e.placeholder=ph; e.onchange=()=>fn(e.value); return ctl(e); }
+function btnC(t,fn){ const e=h('button','xbtn',t); e.onclick=ev=>{ ev.stopPropagation(); fn(); }; return ctl(e); }
+function box(d,cap){ const b=h('div','edit'); if(cap) b.appendChild(h('div','cap',cap)); d.appendChild(b); return b; }
+function modRowEl(m,arr,i){
+  const d=modDef(m.id), r=h('div','eng mod'); if(!d) return r;
+  r.appendChild(h('span','nm',d.name));
+  if(d.opts&&d.opts.length) r.appendChild(selC(d.opts.map(o=>[o.v,o.name+'（'+o.ap+'）']),m.opt,v=>{ m.opt=v; commit(); }));
+  r.appendChild(h('span','lb','加點')); r.appendChild(numC(m.points||0,0,null,v=>{ m.points=Math.max(0,Math.floor(+v)||0); commit(); }));
+  r.appendChild(h('span','ap',(d.restr?'':'+')+modAP(m)+'pt')); r.appendChild(btnC('✕',()=>{ arr.splice(i,1); commit(); }));
+  return r;
 }
-function modRow(m,idx,target){
-  const d=modDef(m.id); if(!d) return '';
-  const o = d.opts&&d.opts.length ? '<select class="mOpt" data-t="'+target+'" data-i="'+idx+'">'+d.opts.map(x=>'<option value="'+x.v+'"'+(x.v===m.opt?' selected':'')+'>'+x.name+'（'+x.ap+'點）</option>').join('')+'</select>' : '';
-  return '<div class="row"><span class="tag">'+d.name+'</span>'+o+'<label style="min-width:0">加點</label><input type="number" class="mPts" data-t="'+target+'" data-i="'+idx+'" min="0" value="'+(m.points||0)+'"><span class="note">'+(d.restr?'':'+')+modAP(m)+' 點</span><button class="mDel" data-t="'+target+'" data-i="'+idx+'">✕</button></div>';
+function modPickerEl(arr){
+  const g={}; DATA.mods.forEach(m=>{ (g[m.group]=g[m.group]||[]).push(m); });
+  const e=h('select','add'); e.innerHTML='<option value="">＋ 修飾刻印…</option>'+Object.entries(g).map(([k,l])=>'<optgroup label="'+k+'">'+l.map(m=>'<option value="'+m.id+'">'+m.name+(m.opts&&m.opts.length?'（選單）':'')+'</option>').join('')+'</optgroup>').join('');
+  e.onchange=()=>{ const d=modDef(e.value); if(!d) return; arr.push({id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1}); commit(); };
+  return ctl(e);
 }
-function condField(label,val){ return '<div class="row"><label>'+label+'</label><input id="condText" style="flex:1" value="'+(val||'').replace(/"/g,'&quot;')+'" placeholder="例：我的血量 < 50（原型簡化為文字）"></div><div class="note">真實版是用刻印拼出條件；這裡先簡化成一行文字。</div>'; }
-function renderProps(){
-  const box=document.getElementById('props'); const n=sel!=null?node(sel):null;
-  if(!n){ box.innerHTML='<h4>屬性</h4><div class="note">點一個節點來編輯它。</div>'; renderStat(); return; }
-  const c=content(n.id); let h='<h4>屬性：'+title(n)+' #'+n.id+'</h4>';
+function buildSlots(n,d){
+  const c=content(n.id);
   if(n.kind==='Energy'){
-    h+='<div class="row"><label>MP 類型</label><span class="note">最多 '+MAX_MANA_PER_ENERGY+' 種</span></div><div class="row">'+DATA.mana.map(m=>'<label class="tag"><input type="checkbox" class="mana" value="'+m[0]+'"'+(n.mana.includes(m[0])?' checked':'')+'> '+m[1]+'</label>').join('')+'</div>';
-    h+='<div class="row"><button id="setEntry"'+(G.entry===n.id?' disabled':'')+'>設為入口</button></div>';
-    h+='<h4>全域刻印（整個技能）</h4>'+c.mods.map((m,i)=>modRow(m,i,'g')).join('')+'<div class="row">'+modPicker('g')+'</div>';
+    const b=box(d,'MP 類型（最多 '+MAX_MANA_PER_ENERGY+' 種）');
+    n.mana.forEach(k=>{ const p=h('span','pill',manaName(k)); const x=h('b','','✕'); x.onclick=ev=>{ ev.stopPropagation(); n.mana=n.mana.filter(z=>z!==k); commit(); }; ctl(x); p.appendChild(x); b.appendChild(p); });
+    if(n.mana.length<MAX_MANA_PER_ENERGY){ const sel=selC([['','＋ 選 MP 類型…']].concat(DATA.mana.filter(m=>!n.mana.includes(m[0])).map(m=>[m[0],m[1]])),'',v=>{ if(v){ n.mana.push(v); commit(); } },'add'); b.appendChild(sel); }
+    if(G.entry!==n.id) b.appendChild(btnC('設為入口',()=>{ G.entry=n.id; commit(); }));
+    const g=box(d,'全域刻印（整個技能）'); c.mods.forEach((m,i)=>g.appendChild(modRowEl(m,c.mods,i))); g.appendChild(modPickerEl(c.mods));
   } else if(n.kind==='Define'){
-    h+='<div class="row"><label>名稱</label><input id="defName" value="'+(n.name||'').replace(/"/g,'&quot;')+'" placeholder="定義圖騰名稱（不可重複）"></div>';
-  } else if(n.structure==='If'){ h+='<div class="row"><label>觸發</label><select id="ifTrig">'+optHtml(IF_TRIGGER,n.trigger)+'</select></div>'+condField('條件',c.cond);
+    box(d,'名稱').appendChild(txtC(n.name,'定義圖騰名稱（不可重複）',v=>{ n.name=v; commit(); }));
+  } else if(n.structure==='If'){
+    const b=box(d,'觸發 / 條件'); b.appendChild(selC(IF_TRIGGER,n.trigger,v=>{ n.trigger=v; commit(); })); b.appendChild(txtC(c.cond,'條件：例 我的血量 < 50',v=>{ c.cond=v; commit(); }));
   } else if(n.structure==='Repeat'){
-    h+='<div class="row"><label>模式</label><select id="repMode">'+optHtml(REPEAT_MODE,n.mode)+'</select></div>';
-    h+= n.mode==='Count' ? '<div class="row"><label>次數</label><input type="number" id="repCount" min="1" value="'+n.count+'"></div>' : condField(n.mode==='ForEachNearby'?'半徑':'條件',c.cond);
+    const b=box(d,'重複'); b.appendChild(selC(REPEAT_MODE,n.mode,v=>{ n.mode=v; commit(); }));
+    if(n.mode==='Count'){ const r=h('div','eng'); r.appendChild(h('span','lb','次數')); r.appendChild(numC(n.count,1,null,v=>{ n.count=Math.floor(+v)||0; commit(); })); b.appendChild(r); }
+    else b.appendChild(txtC(c.cond,n.mode==='ForEachNearby'?'半徑':'條件',v=>{ c.cond=v; commit(); }));
   } else if(n.structure==='Branch'||n.structure==='Choice'){
-    if(n.structure==='Branch') h+='<div class="row"><label>模式</label><select id="brMode">'+optHtml(BRANCH_MODE,n.bmode)+'</select></div>';
-    h+='<div class="row"><label>支數</label><input type="number" id="brArms" min="'+MIN_ARMS+'" max="'+MAX_ARMS+'" value="'+n.arms+'"></div>';
-  } else if(n.structure==='Require'){ h+=condField('使用條件',c.cond);
+    const b=box(d,n.structure==='Branch'?'分流':'玩家選一支');
+    if(n.structure==='Branch') b.appendChild(selC(BRANCH_MODE,n.bmode,v=>{ n.bmode=v; commit(); }));
+    const r=h('div','eng'); r.appendChild(h('span','lb','支數')); r.appendChild(numC(n.arms,MIN_ARMS,MAX_ARMS,v=>{ v=Math.floor(+v); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); refresh(); return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); })); b.appendChild(r);
+  } else if(n.structure==='Require'){
+    box(d,'使用條件').appendChild(txtC(c.cond,'例 我的血量 > 100',v=>{ c.cond=v; commit(); }));
   } else if(n.structure==='Execute'){
-    h+='<h4>動作刻印</h4>';
-    c.actions.forEach((a,i)=>{ const d=actDef(a.id); if(!d) return;
-      h+='<div class="card"><div class="row"><b>'+d.name+'</b>'+(d.opts?'<select class="aOpt" data-i="'+i+'">'+d.opts.map(o=>'<option value="'+o.v+'"'+(o.v===a.opt?' selected':'')+'>'+o.name+'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）</option>').join('')+'</select>':'<span class="note">'+d.ap+' 點'+(d.lv>1?'，LV'+d.lv:'')+'</span>')+'<button class="aDel" data-i="'+i+'">✕</button></div>'
-       +'<div class="note">合計 '+actionAP(a)+' 點；MP：待定</div>'+a.mods.map((m,j)=>modRow(m,j,'a'+i)).join('')+'<div class="row">'+modPicker('a'+i)+'</div></div>'; });
-    h+='<div class="row"><select id="addAct"><option value="">＋ 新增動作刻印…</option>'+DATA.actions.map(a=>'<option value="'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('')+'</select></div>';
+    const b=box(d,'動作刻印');
+    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const w=h('div','eng act'), t=h('div','line'); t.appendChild(h('span','nm',ad.name));
+      if(ad.opts) t.appendChild(selC(ad.opts.map(o=>[o.v,o.name+'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）']),a.opt,v=>{ a.opt=v; commit(); }));
+      t.appendChild(h('span','ap',actionAP(a)+'pt')); t.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); w.appendChild(t);
+      a.mods.forEach((m,j)=>w.appendChild(modRowEl(m,a.mods,j))); w.appendChild(modPickerEl(a.mods)); b.appendChild(w); });
+    const sel=selC([['','＋ 動作刻印…']].concat(DATA.actions.map(a=>[a.id,a.name+(a.opts?'（選單）':'')])),'',v=>{ const ad=actDef(v); if(!ad) return; c.actions.push({id:ad.id,opt:ad.opts?ad.opts[0].v:null,mods:[]}); commit(); },'add'); b.appendChild(sel);
   }
-  box.innerHTML=h; bindProps(n,c); renderStat();
 }
-function bindProps(n,c){
-  const box=document.getElementById('props'), q=s=>box.querySelector(s), qa=s=>[...box.querySelectorAll(s)];
-  qa('.mana').forEach(e=>e.onchange=()=>{ if(e.checked){ if(n.mana.length>=MAX_MANA_PER_ENERGY){ e.checked=false; toast('單一能量圖騰最多 '+MAX_MANA_PER_ENERGY+' 種 MP'); return; } n.mana.push(e.value); } else n.mana=n.mana.filter(x=>x!==e.value); commit(); });
-  if(q('#setEntry')) q('#setEntry').onclick=()=>{ G.entry=n.id; commit(); };
-  if(q('#defName')) q('#defName').onchange=e=>{ n.name=e.target.value; commit(); };
-  if(q('#ifTrig')) q('#ifTrig').onchange=e=>{ n.trigger=e.target.value; commit(); };
-  if(q('#condText')) q('#condText').onchange=e=>{ c.cond=e.target.value; commit(); };
-  if(q('#repMode')) q('#repMode').onchange=e=>{ n.mode=e.target.value; commit(); };
-  if(q('#repCount')) q('#repCount').onchange=e=>{ n.count=Math.floor(+e.target.value)||0; commit(); };
-  if(q('#brMode')) q('#brMode').onchange=e=>{ n.bmode=e.target.value; commit(); };
-  if(q('#brArms')) q('#brArms').onchange=e=>{ const v=Math.floor(+e.target.value); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); e.target.value=n.arms; return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); };
-  if(q('#addAct')) q('#addAct').onchange=e=>{ const d=actDef(e.target.value); if(!d) return; c.actions.push({id:d.id,opt:d.opts?d.opts[0].v:null,mods:[]}); commit(); };
-  qa('.aOpt').forEach(e=>e.onchange=()=>{ c.actions[+e.dataset.i].opt=e.value; commit(); });
-  qa('.aDel').forEach(e=>e.onclick=()=>{ c.actions.splice(+e.dataset.i,1); commit(); });
-  const modsOf=t=>t==='g'?c.mods:c.actions[+t.slice(1)].mods;
-  qa('.addMod').forEach(e=>e.onchange=()=>{ const d=modDef(e.value); if(!d) return; modsOf(e.dataset.target).push({id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1}); commit(); });
-  qa('.mOpt').forEach(e=>e.onchange=()=>{ modsOf(e.dataset.t)[+e.dataset.i].opt=e.value; commit(); });
-  qa('.mPts').forEach(e=>e.onchange=()=>{ modsOf(e.dataset.t)[+e.dataset.i].points=Math.max(0,Math.floor(+e.value)||0); commit(); });
-  qa('.mDel').forEach(e=>e.onclick=()=>{ modsOf(e.dataset.t).splice(+e.dataset.i,1); commit(); });
-}
+function renderProps(){ renderStat(); }
 function mpRows(){
   const types=[...new Set(G.nodes.filter(n=>n.kind==='Energy').flatMap(n=>n.mana))];
   if(!types.length) return '<div class="note">（還沒有指定 MP 類型）</div>';
