@@ -340,6 +340,15 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .pitem .ic.mic svg text{fill:#fff6d8}
 .pitem.tile.pk-calc::before,.pitem.tile.pk-calc::after,.pitem.tile.pk-act::before,.pitem.tile.pk-act::after{display:none}
 .pitem .ic.mic{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 32%,#25407f),color-mix(in srgb,var(--c) 18%,#0b1640) 75%)}
+
+/* 圖示化第二批：修飾列＝圓形徽記＋參數 */
+.eng.mod::before{display:none !important}
+.eng.mod{padding:2px 24px 2px 6px;gap:5px;flex-wrap:nowrap;align-items:center}
+.eng.mod .ic.mic{width:24px;height:24px;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 60%,#25407f),color-mix(in srgb,var(--c) 28%,#0b1640) 78%);box-shadow:0 0 0 2px var(--c),0 0 7px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 5px rgba(0,0,0,.6)}
+.eng.mod .ic.mic svg{width:15px;height:15px;stroke:#fff8e0}
+.eng.mod .ic.sel{width:22px;height:22px}.eng.mod .ic.sel svg{width:14px;height:14px}
+.eng.mod input.num{width:42px}
+.pitem .ic.mic svg{stroke:#fff8e0}
 </style>
 </head>
 <body>
@@ -660,6 +669,115 @@ const ICON={
  radius:'<circle cx="12" cy="12" r="9"/><path d="M12 12h9"/>',
  dest:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'
 };
+const HEART='M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z';
+const FLAME='M12 21a6 6 0 0 1-6-6c0-4 3-5 3-9 3 2 4 4 4 6 1-1 1.5-2 1.5-3 2 2 3.5 4 3.5 6a6 6 0 0 1-6 6z';
+const DROP='M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z';
+const SKULL='M6 14a6 6 0 1 1 12 0v3H6zM9 17v3M12 17v3M15 17v3M9.5 12h.01M14.5 12h.01';
+const BOLT='M13 2 5 13h6l-1 9 8-12h-6z';
+const FLASK='M9 3h6M10 3v6l-5 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3M8 15h8';
+const SHIELD='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z';
+const INF='M12 12c-2-3-3-4-5-4a4 4 0 0 0 0 8c2 0 3-1 5-4 2 3 3 4 5 4a4 4 0 0 0 0-8c-2 0-3 1-5 4z';
+const MODICON={
+ // 傷害
+ white_dmg:'<path d="M12 2l2 6 5-4-2 6 6 1-6 3 4 5-6-2-1 6-3-5-4 4 1-6-6-1 5-3-4-5 6 2z"/>',
+ white_pen:'<path d="M3 12h18M17 8l4 4-4 4M9 5h3v14H9z"/>',
+ white_fixed:'<path d="M12 3l7 4v10l-7 4-7-4V7zM9 10h6M9 14h6"/>',
+ white_crit:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l8-8M16 4h4v4"/>',
+ white_multi_hit:'<path d="M4 6l8 12M9 4l8 12M14 3l7 10"/>',
+ white_ignore_def:'<path d="'+SHIELD+'M12 3v5l-2 3 3 2-2 4"/>',
+ white_ignore_res:'<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><path d="M2 12h16M14 8l4 4-4 4"/>',
+ // 控制
+ orange_push:'<path d="M4 6v12M7 12h13M16 8l4 4-4 4"/>',
+ orange_slow:'<path d="M3 17a9 9 0 0 1 18 0M12 17l-4-5M5 20h14"/>',
+ orange_pull:'<path d="M3 12h6M6 9l3 3-3 3M21 12h-6M18 9l-3 3 3 3"/><circle cx="12" cy="12" r="1"/>',
+ orange_levitate:'<circle cx="12" cy="9" r="5"/><path d="M12 14v4M7 20q2.5-2 5 0t5 0M9.5 7a3 3 0 0 1 2-1.500"/>',
+ orange_pos_swap:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+ orange_rand_tp:'<rect x="3" y="8" width="13" height="13" rx="2"/><path d="M7 12h.01M12 17h.01M7 17h.01M12 12h.01M19 3v5M16.500 5.500h5"/>',
+ orange_reflect_atk:'<path d="M3 20h18M4 4l8 14 8-14M15 4h5v5"/>',
+ orange_charm:'<path d="M12 12a1 1 0 0 1 2 0 3 3 0 0 1-6 0 5 5 0 0 1 10 0 7 7 0 0 1-14 0"/>',
+ // 改造
+ blue_multi:'<path d="M8 8h12v12H8zM4 4h12v4M4 4v12h4"/>',
+ blue_chargeable:'<path d="M3 7h15v10H3zM18 10h3v4h-3M6 10v4M9 10v4M12 10v4"/>',
+ blue_no_interrupt:'<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM7 12h10"/>',
+ blue_quick_cancel:'<path d="M7 7l10 10M17 7 7 17M20 12a8 8 0 1 1-2.300-5.700"/>',
+ blue_track_trail:'<path d="M4 18c4 0 4-10 8-10s4 6 8 6" stroke-dasharray="2 3"/><circle cx="20" cy="14" r="1.800"/>',
+ blue_track_replay:'<path d="M4 18c4 0 4-10 8-10s4 6 8 6M9 4 5 8l4 3"/>',
+ // 侵略
+ red_combo_break:'<circle cx="6" cy="7" r="2.500"/><circle cx="6" cy="17" r="2.500"/><path d="M8 8.500l12 8M8 15.500 20 7.500"/>',
+ red_sense_deprive:'<path d="M3 10c4 6 14 6 18 0M6 14l-2 3M12 16v3M18 14l2 3"/>',
+ red_stack_amplify:'<path d="M5 9l7-5 7 5M5 15l7-5 7 5M5 21l7-5 7 5"/>',
+ red_effect_steal:'<path d="M12 3l5 5-5 5-5-5zM12 13v4a3 3 0 0 0 6 0"/>',
+ red_target_replace:'<circle cx="6" cy="14" r="3"/><circle cx="18" cy="14" r="3"/><path d="M7 8c2-3 8-3 10 0M14 5l3 3-4 1"/>',
+ red_dot:'<path d="M8 3c2 3 3 4.500 3 6.500a3 3 0 0 1-6 0C5 7.500 6 6 8 3zM17 11c1.500 2.200 2.500 3.500 2.500 5a2.500 2.500 0 0 1-5 0c0-1.500 1-2.800 2.500-5zM9 18v3"/>',
+ red_ability_seal:'<circle cx="12" cy="12" r="9"/><path d="M5.600 18.400 18.400 5.600"/>',
+ red_ability_copy:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" stroke-dasharray="3 2.500"/>',
+ red_ability_steal:'<circle cx="8" cy="8" r="4"/><path d="M10.500 10.500 19 19M19 13v6h-6"/>',
+ // 輔助
+ green_shield:'<circle cx="12" cy="12" r="9"/><path d="M7 10a6 6 0 0 1 4-4M12 9v6M9 12h6"/>',
+ green_heal:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+ green_death_replace:'<path d="'+HEART+'"/><ellipse cx="12" cy="3.200" rx="4" ry="1.300"/>',
+ green_dmg_to_heal:'<path d="M2 12h8M7 9l3 3-3 3M18 8v8M14 12h8"/>',
+ green_observe:'<circle cx="10" cy="10" r="6"/><path d="M14.500 14.500 20 20M10 7v6M7 10h6"/>',
+ green_evasion:'<path d="M3 8h10a3 3 0 1 0-3-3M3 13h14a3 3 0 1 1-3 3M3 18h8"/>',
+ green_lifesteal:'<path d="M3 8c3 4 15 4 18 0M7 11l1.500 6 1.500-5M14 12l1.500 5 1.500-6"/>',
+ green_reflect:'<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+ green_tracking:'<circle cx="18" cy="6" r="3"/><path d="M4 20c0-8 6-10 11-10" stroke-dasharray="3 2.500"/><path d="M12 7l3 3-3 3"/>',
+ green_mark:'<path d="M6 21V4M6 4h11l-3 4 3 4H6"/>',
+ // 額外操作
+ purple_rhythm:'<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
+ purple_puzzle:'<path d="M5 7h5a2 2 0 1 1 4 0h5v5a2 2 0 1 0 0 4v4H5z"/>',
+ purple_bullet_ctrl:'<path d="M6 8h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5 2l-1-2H8l-1 2a3 3 0 0 1-5-2v-2a4 4 0 0 1 4-4zM8 11v3M6.500 12.500h3M16 12h.01M18 13.500h.01"/>',
+ purple_fps:'<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+ // 限制
+ yellow_cd:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/>',
+ yellow_mp:'<path d="'+FLASK+'"/>',
+ yellow_range:'<path d="M3 8v8M21 8v8M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3"/>',
+ yellow_hp_cost:'<path d="'+HEART+'M12 8l-2 4 3 2-2 4"/>',
+ yellow_negative_cost:'<circle cx="12" cy="12" r="9"/><path d="M12 7v8M8 12l4 4 4-4"/>',
+ attach_status:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500h.01"/>',
+ attach_element:'<circle cx="12" cy="5" r="2.500"/><circle cx="19" cy="12" r="2.500"/><circle cx="12" cy="19" r="2.500"/><circle cx="5" cy="12" r="2.500"/><path d="M12 7.500v9M7.500 12h9"/>',
+ attach_law:'<path d="M12 3v18M6 21h12M4 7h16M4 7l-2 7a3 3 0 0 0 6 0zM20 7l-2 7a3 3 0 0 0 4 0z"/>',
+ // 附加狀態選項
+ 'attach_status:暈眩':'<path d="M6 7l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM17 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM12 14l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
+ 'attach_status:燒傷':'<path d="'+FLAME+'"/>',
+ 'attach_status:流血':'<path d="'+DROP+'"/>',
+ 'attach_status:石化':'<path d="M4 20l2-9 4-6 5 3 4 6-1 6zM9 14l3-2 3 3"/>',
+ 'attach_status:恐懼':'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M12 14a2 2.500 1 0 .01 0"/>',
+ 'attach_status:麻痺':'<circle cx="12" cy="12" r="9"/><path d="M13 6l-4 6h3l-1 6 4-7h-3z"/>',
+ 'attach_status:結凍':'<path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9 4.500l3 2 3-2M9 19.500l3-2 3 2"/>',
+ 'attach_status:即死':'<path d="'+SKULL+'"/>',
+ 'attach_status:霸體':'<path d="M8 3h8l5 5-2 13H5L3 8zM9 3l3 4 3-4"/>',
+ 'attach_status:無敵':'<path d="'+SHIELD+'M12 8l1.500 3 3 .5-2.200 2 .6 3-2.900-1.600-2.900 1.600.6-3-2.200-2 3-.5z"/>',
+ // 附加元素選項
+ 'attach_element:金':'<path d="M4 17l3-8h10l3 8zM8 13h8"/>',
+ 'attach_element:木':'<path d="M12 21v-7M7 14a5 5 0 1 1 3-9 4 4 0 0 1 7 2 4 4 0 0 1-2 7z"/>',
+ 'attach_element:水':'<path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0"/>',
+ 'attach_element:火':'<path d="'+FLAME+'"/>',
+ 'attach_element:土':'<path d="M3 20h18M5 20l3-7h3l2-4 3 4h2l3 7"/>',
+ 'attach_element:冰':'<path d="M12 2l4 8-4 12-4-12zM8 10h8"/>',
+ 'attach_element:風':'<path d="M4 5h16M6 9h12M8 13h8M10 17h4M12 20h.01"/>',
+ 'attach_element:光':'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ 'attach_element:暗':'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="#f9e7b0"/>',
+ 'attach_element:雷':'<path d="'+BOLT+'"/>',
+ 'attach_element:毒':'<circle cx="9" cy="15" r="4"/><circle cx="16" cy="8" r="3"/><circle cx="17" cy="18" r="2"/>',
+ // 附加法則選項
+ 'attach_law:時間':'<path d="M6 3h12M6 21h12M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4"/>',
+ 'attach_law:空間':'<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12 4 7.500"/>',
+ 'attach_law:造化':'<circle cx="12" cy="12" r="10"/><path d="M12 19v-6M12 13c-4 0-5-3-5-5 3 0 5 1 5 5M12 13c0-4 3-6 5-6 0 3-1 6-5 6"/>',
+ 'attach_law:因果':'<path d="M10 14l4-4M8 12l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 12l2-2a3.500 3.500 0 0 0-5-5l-2 2"/>',
+ 'attach_law:輪迴':'<path d="M19.500 12a7.500 7.500 0 0 1-13 5M4.500 12a7.500 7.500 0 0 1 13-5M17.500 4v3.500h-3.500M6.500 20v-3.500H10"/>',
+ 'attach_law:生死':'<path d="M12 13v8M8 17h8M12 13c-4 0-4-9 0-9s4 9 0 9"/>',
+ 'attach_law:靈魂':'<path d="M12 8v12M12 12C8 4 3 6 4 11s5 4 8 1M12 12c4-8 9-6 8-1s-5 4-8 1"/>',
+ 'attach_law:陰陽':'<circle cx="12" cy="12" r="9"/><path d="M12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9M12 7.500h.01M12 16.500h.01"/>',
+ 'attach_law:極點':'<path d="M12 2l2.500 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z"/>',
+ 'attach_law:無量':'<path d="'+INF+'"/>',
+ 'attach_law:創造':'<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',
+ 'attach_law:次元':'<rect x="4" y="4" width="12" height="12"/><rect x="8" y="8" width="12" height="12"/><path d="M4 4l4 4M16 4l4 4M4 16l4 4M16 16l4 4"/>',
+ 'attach_law:世界':'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18"/>',
+ 'attach_law:混沌':'<path d="M12 3v18M5 6l14 12M5 18 19 6"/><circle cx="12" cy="12" r="2"/>'
+};
+Object.assign(ICON,Object.fromEntries(Object.entries(MODICON).map(([k,v])=>['mod:'+k.replace(':',':'),v])));
+const MODTIP={"white_dmg": "提高傷害並放大影響範圍", "white_pen": "攻擊穿透目標", "white_fixed": "固定數值傷害，不受倍率影響", "white_crit": "提高暴擊機率", "white_multi_hit": "單次命中內多段結算", "white_ignore_def": "無視目標一定比例的防禦", "white_ignore_res": "無視目標一定比例的抗性", "orange_push": "附近敵人被推離施放點", "orange_slow": "附近敵人減速", "orange_pull": "附近敵人被拉向施放點", "orange_levitate": "讓目標浮起", "orange_pos_swap": "與目標交換位置", "orange_rand_tp": "把目標隨機傳送", "orange_reflect_atk": "反射來襲的攻擊", "orange_charm": "操控目標（魅惑）", "blue_multi": "整個技能重複發動", "blue_chargeable": "可蓄力、儲存後再放", "blue_no_interrupt": "施放時不可被打斷", "blue_quick_cancel": "額外消耗 MP，取消施放延遲", "blue_track_trail": "投射物記錄飛行軌跡", "blue_track_replay": "沿記錄的軌跡反向飛回", "red_combo_break": "打斷目標正在施放的技能", "red_sense_deprive": "剝奪目標感官", "red_stack_amplify": "強化負面狀態的疊加", "red_effect_steal": "目標獲得增益時改為轉移給施法者", "red_target_replace": "命中時改為對命中者的盟友施放", "red_dot": "持續傷害", "red_ability_seal": "封印目標的能力", "red_ability_copy": "複製目標的能力", "red_ability_steal": "奪取目標的能力", "green_shield": "給施法者護盾", "green_heal": "回復生命", "green_death_replace": "致命傷害改為 HP 剩 1（一次）", "green_dmg_to_heal": "受到的傷害改為回復同等 HP", "green_observe": "偵測、視野強化", "green_evasion": "提高閃避", "green_lifesteal": "造成傷害時回復 HP", "green_reflect": "把受到的傷害一部分反彈", "green_tracking": "投射物追蹤目標", "green_mark": "在目標身上放標記（定義圖騰）", "purple_rhythm": "跟著節奏按鍵，打得準效果更強", "purple_puzzle": "施放時要解小謎題", "purple_bullet_ctrl": "親自操控投射物", "purple_fps": "施放時切換成第一人稱瞄準", "yellow_cd": "多一段冷卻，換回點數", "yellow_mp": "多耗 MP，換回點數", "yellow_range": "縮短射程，換回點數", "yellow_hp_cost": "施放時自損 HP，換回點數", "yellow_negative_cost": "承受負面效果，換回點數", "attach_status": "附加異常狀態", "attach_element": "附加元素屬性", "attach_law": "附加法則"};
 function iconEl(key,cls,glyph){ const e=document.createElement('span'); e.className=cls||'ic'; let inner=ICON[key];
   if(!inner){ const g=glyph||key, fs=g.length<=1?15:g.length===2?11:9; inner='<text x="12" y="'+(g.length<=1?17:15)+'" text-anchor="middle" font-size="'+fs+'" fill="#f9e7b0" stroke="none">'+g+'</text>'; }
   e.innerHTML='<svg viewBox="0 0 24 24">'+inner+'</svg>'; return e; }
@@ -972,7 +1090,7 @@ trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList
 
 // ───────── 左側清單 ─────────
 let tab='totem', sub='行動';
-const GCOL={行動:'#66d9ff',流程:'#ff7ab8',運算:'#c9ff7a',白:'#e8ecf5',橙:'#ff9a3c',藍:'#5a8dff',紅:'#ff5a5a',綠:'#5fcf8f',紫:'#b07aff',黃:'#ffd84a',黑:'#aab0c6',元素:'#4ee0d0',法則:'#d08cff'};
+const GCOL={行動:'#66d9ff',流程:'#ff7ab8',運算:'#c9ff7a',白:'#ff4f9a',橙:'#ff9a3c',藍:'#5a8dff',紅:'#ff5a5a',綠:'#5fcf8f',紫:'#b07aff',黃:'#ffd84a',黑:'#aab0c6',元素:'#4ee0d0',法則:'#d08cff'};
 const MODGROUPS=()=>[...new Set(DATA.mods.map(m=>m.group))];
 let modOpen=new Set();
 function subTabs(){ return ['行動','流程','修飾','運算']; }
@@ -1016,10 +1134,10 @@ function btnC(t,fn){ const e=h('button','xbtn',t); e.onclick=ev=>{ ev.stopPropag
 function box(d,cap){ const b=h('div','edit'); if(cap) b.appendChild(h('div','cap',cap)); d.appendChild(b); return b; }
 function modRowEl(m,arr,i){
   const d=modDef(m.id), r=h('div','eng mod'); if(!d) return r; r.style.setProperty('--c',GCOL[d.group.split('（')[0]]||'#8d93a6'); r.dataset.cat=(d.group.match(/（(.+)）/)||[0,''])[1];
-  r.appendChild(h('span','nm',d.name));
-  if(d.opts&&d.opts.length) r.appendChild(selC(d.opts.map(o=>[o.v,o.name+'（'+o.ap+'）']),m.opt,v=>{ m.opt=v; commit(); }));
-  r.appendChild(h('span','lb','加點')); r.appendChild(numC(m.points||0,0,null,v=>{ m.points=Math.max(0,Math.floor(+v)||0); commit(); }));
-  r.appendChild(h('span','ap',(d.restr?'':'+')+modAP(m)+'pt')); r.appendChild(btnC('✕',()=>{ arr.splice(i,1); commit(); }));
+  const bd=iconEl('mod:'+d.id,'ic mic'); bd.dataset.tip=d.name+'（'+r.dataset.cat+'）　'+(d.restr?'':'+')+modAP(m)+'pt\n'+(MODTIP[d.id]||''); r.appendChild(bd);
+  if(d.opts&&d.opts.length) r.appendChild(iconSel(d.opts.map(o=>[o.v,o.name+'（'+o.ap+'）']),m.opt,v=>{ m.opt=v; commit(); },'',k=>'mod:'+d.id+':'+k));
+  { const nc=numC(m.points||0,0,null,v=>{ m.points=Math.max(0,Math.floor(+v)||0); commit(); }); nc.dataset.tip='加點'; r.appendChild(nc); }
+  r.appendChild(btnC('✕',()=>{ arr.splice(i,1); commit(); }));
   return r;
 }
 function buildSlots(n,d){
