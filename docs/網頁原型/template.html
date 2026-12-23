@@ -463,8 +463,6 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .lcol{flex:none;width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 35% 30%,#3a5aa8,#0f1d4d 72%);border:0;box-shadow:0 0 0 2px #c9a24a,0 0 8px rgba(255,214,120,.4)}
 .lcol svg{width:16px;height:16px;fill:none;stroke:#f9e7b0;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .lcol:hover{box-shadow:0 0 0 2px #ffe38a,0 0 14px rgba(255,227,138,.9)}
-#lexp{position:fixed;left:8px;top:112px;z-index:40;display:none}
-#lexp.show{display:grid;animation:floatin .3s ease}
 
 /* 上方列：上一步／五個圓球／重做 置於中央區中央；範例、設定靠中央區右側；不顯示未儲存 */
 #status{display:none !important}
@@ -480,22 +478,29 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .mi.apx svg{stroke:#ffe9a8}
 .aplv{margin:-2px 0 8px 38px !important;text-align:left !important;font-size:11.5px !important;color:#cfe0ff}
 .mprow{margin:6px 0 !important}
+
+/* 收合鈕：在面板外側（右緣），收合與展開時垂直位置不變 */
+#lcol{position:fixed;top:66px;left:calc(var(--lw) + 8px);z-index:40;transition:left .32s ease}
+#lcol svg{transition:transform .3s}#lcol.flip svg{transform:rotate(180deg)}
+#tmid{gap:2px !important}
+#tmid .dots{margin-left:8px}
 </style>
 </head>
 <body>
 <div id="app">
+<button id="lcol" class="lcol" data-tip="收合面板"><svg viewBox="0 0 24 24"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg></button>
  <div id="top">
   <button id="back" class="iconbtn" data-tip="返回"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <input id="name" placeholder="輸入技能整構名稱（必填）"><button id="dice" title="隨機抽名字">🎲</button>
   <span id="formSel"></span>
-  <span id="tmid"><button id="undo" title="上一步（Ctrl+Z）">↶</button><span class="dots" id="dots"></span><button id="redo" title="重做（Ctrl+Y）">↷</button></span>
+  <span id="tmid"><button id="undo" title="上一步（Ctrl+Z）">↶</button><button id="redo" title="重做（Ctrl+Y）">↷</button><span class="dots" id="dots"></span></span>
   <span id="tright"><button id="sample">範例</button><button id="gear" title="設定">⚙</button></span>
   <span id="status"></span>
   <span class="crumb" id="crumb"></span>
  </div>
  <div id="main">
   <div id="left"><div id="lscroll">
-   <div class="tabs"><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div><button id="lcol" class="lcol" data-tip="收合面板"><svg viewBox="0 0 24 24"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg></button></div>
+   <div class="tabs"><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div></div>
    <div id="plist"></div></div>
    <div class="chips" id="chips"></div>
   </div>
@@ -503,7 +508,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
    <canvas id="embers"></canvas>
    <div id="view"><svg id="links"></svg><svg id="rings"></svg></div>
    <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
-   <button id="lexp" class="lcol" data-tip="展開面板"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg></button>
+   
    <div id="trash" title="把節點拖到這裡：刪除整串；長按 0.8 秒：清空全部">🗑</div>
   </div>
  </div>
@@ -1325,8 +1330,8 @@ function renderPalette(){
   else MODGROUPS().forEach(g=>{ const col=GCOL[g.split('（')[0]]||'#8d93a6'; const ms=DATA.mods.filter(m=>m.group===g);
     acc(g,(g.match(/（(.+)）/)||[0,g])[1],col,()=>ms.forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); })); });
 }
-function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('app').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); document.getElementById('lexp').classList.toggle('show',c); setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
-document.getElementById('lcol').onclick=()=>setLeft(true); document.getElementById('lexp').onclick=()=>setLeft(false);
+function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('app').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); const b=document.getElementById('lcol'); b.classList.toggle('flip',c); b.dataset.tip=c?'展開面板':'收合面板'; setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
+document.getElementById('lcol').onclick=()=>setLeft(!document.getElementById('left').classList.contains('collapsed'));
 let tabBusy=false;
 function switchTab(t){ if(tab===t||tabBusy) return; tabBusy=true; const els=['plist','chips'].map(i=>document.getElementById(i)), toEng=t==='eng';
   els.forEach(e=>e.classList.add(toEng?'out-l':'out-r'));
@@ -1410,7 +1415,7 @@ function renderStat(){
   const noMana=G.nodes.some(n=>n.kind==='Energy'&&!n.mana.length);
   const SVG=(i,c)=>'<svg class="sti '+c+'" viewBox="0 0 24 24">'+i+'</svg>';
   document.getElementById('stat').innerHTML='<div class="mprow aprow" data-tip="能力點消耗（最高解鎖 LV'+maxLevel()+'）"><span class="mi apx"><svg viewBox="0 0 24 24">'+AP_ICON+'</svg></span><span>能力點消耗</span><b>'+totalAP()+'</b></div><div class="aplv">最高解鎖 LV'+maxLevel()+'</div>'
-   +'<div class="rsec"><span class="rl">基礎消耗</span><input type="number" id="baseMp" min="0" max="9999" value="'+(G.baseMp||0)+'"></div>'
+   +'<div class="rsec"><span class="rl" data-tip="技能的基礎 MP 消耗（不是能力點）">基礎 MP 消耗</span><input type="number" id="baseMp" min="0" max="9999" value="'+(G.baseMp||0)+'"></div>'
    +mpRows()+(noMana?'<div class="stline" data-tip="部分能量圖騰未指定 MP 種類">'+SVG('<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>','w')+'<span>有能量圖騰未指定 MP</span></div>':'')
    +'<div class="stline">'+(ne?SVG('<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>','e')+'<b class="err">'+ne+'</b>':SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>','ok'))+(nw?SVG('<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>','w')+'<b class="warn">'+nw+'</b>':'')+'<span class="stt">'+(ne?'有錯誤':nw?'有警告':'沒有錯誤')+'</span></div>';
   if(lastSelPanel!==sel){ lastSelPanel=sel; const r=document.getElementById('right'); r.classList.remove('fadein'); void r.offsetWidth; r.classList.add('fadein'); }
