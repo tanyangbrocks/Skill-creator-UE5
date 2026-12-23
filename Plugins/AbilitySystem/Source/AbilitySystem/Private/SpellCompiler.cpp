@@ -550,7 +550,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             FQueryArgs QA; ReadArgs(Block, QA); QA.LoopEndPC = 0;
             Code.Add(MakeI(EOpCode::ForEachStart, QA));
             EmitList(Block.LoopBody, Code, Tsm);
-            FForEachStepArgs SA; SA.LoopStartPC = ForIdx;
+            FForEachStepArgs SA; SA.LoopStartPC = ForIdx + 1;   // 迴圈體第一條；跳回 ForEachStart 會重新查詢並從頭開始，永遠跑不完
             Code.Add(MakeI(EOpCode::ForEachStep, SA));
             PatchForEach(Code, ForIdx, Code.Num());
             break;
