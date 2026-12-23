@@ -98,6 +98,8 @@ public:
     TFunction<float(FName StatKey)>                                     BattleStatFn;
     TFunction<bool()>                                                   TookDamageThisTickFn;
     TFunction<void(int32 Radius)>                                       AnchorAction;
+    // 把施法者瞬移到指定座標（P1.5）；沒有注入時指令不做事。目標不可站立時由遊戲端決定是否忽略。
+    TFunction<void(FVector Target)>                                     MoveSelfToFn;
     TFunction<void()>                                                   RollbackAction;
     TFunction<void(int32 Mode)>                                         SetActivationModeFn;
     TFunction<void(FName FilterType, FName Mode, bool bOneShot, float Threshold, float CapValue)>

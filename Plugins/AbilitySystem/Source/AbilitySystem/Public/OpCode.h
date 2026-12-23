@@ -103,4 +103,5 @@ enum class EOpCode : uint8
     ReadPlayerStat,
     ReadTookDamage,
     MathOp,            // 結果 = A 運算 B（FMathOpArgs）
+    MoveSelfTo,        // 瞬移施法者到向量變數的座標（FMoveSelfToArgs；注入點 MoveSelfToFn）
 };

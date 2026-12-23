@@ -944,6 +944,21 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── MoveSelfTo（P1.5）：瞬移施法者到向量變數的座標 ─────────
+        case EOpCode::MoveSelfTo:
+        {
+            const FMoveSelfToArgs* A = Instr.Payload.GetPtr<FMoveSelfToArgs>();
+            if (A && Ctx.MoveSelfToFn)
+            {
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                float X, Y, Z;
+                GetVec(Vars, A->Vec, X, Y, Z);
+                Ctx.MoveSelfToFn(FVector(X, Y, Z));
+            }
+            ++Ctx.PC;
+            break;
+        }
+
         // ── MathOp（P1.5）：結果 = A 運算 B；除以 0 → 0 ────────────
         case EOpCode::MathOp:
         {

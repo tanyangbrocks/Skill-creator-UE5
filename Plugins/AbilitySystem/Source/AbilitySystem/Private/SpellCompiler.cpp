@@ -312,6 +312,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         case EBlockType::VecFromEntity:{ FVecFromEntityArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntity, A)); break; }
         case EBlockType::Raycast:     { FRaycastArgs   A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::Raycast,    A)); break; }
         case EBlockType::FocalPoint:  { FGetFocalPointArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetFocalPoint, A)); break; }
+        case EBlockType::MoveSelfTo:{ FMoveSelfToArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MoveSelfTo, A)); break; }
         case EBlockType::MathOp:{ FMathOpArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MathOp, A)); break; }
         case EBlockType::ReadPlayerStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadPlayerStat, A)); break; }
         case EBlockType::ReadTookDamage:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadTookDamage, A)); break; }

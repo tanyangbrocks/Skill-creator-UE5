@@ -144,4 +144,5 @@ enum class EBlockType : uint8
     ReadPlayerStat,    // 讀玩家屬性（hp／mp／hpPct／mpPct…）進變數
     ReadTookDamage,    // 讀「本幀是否受到傷害」（0／1）進變數
     MathOp,            // 四則運算：結果 = A 運算 B，存進變數
+    MoveSelfTo,        // 把施法者瞬移到向量變數指定的座標
 };

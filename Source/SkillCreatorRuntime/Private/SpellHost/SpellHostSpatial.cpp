@@ -57,6 +57,16 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         Anchor->bValid = true;
     };
 
+    // 瞬移到指定座標（P1.5）。目標格不是空氣時忽略，避免卡進牆內；維持角色目前的 Y（2.5D 深度）。
+    Ctx.MoveSelfToFn = [TW, WeakChar](FVector Target)
+    {
+        ASkillCreatorCharacter* Char = WeakChar.Get();
+        if (!Char) return;
+        const FGridPos G = VecToGrid(Target);
+        if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) return;
+        Char->TeleportTo(FVector((double)G.X, Char->GetActorLocation().Y, (double)G.Z), Char->GetActorRotation());
+    };
+
     Ctx.RollbackAction = [TW, Anchor]()
     {
         if (!TW || !Anchor->bValid) return;

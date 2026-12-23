@@ -104,6 +104,15 @@ struct FMathOpArgs
     UPROPERTY() bool    bGlobal = false;
 };
 
+// MoveSelfTo（把施法者瞬移到向量變數 Vec 的座標）
+USTRUCT()
+struct FMoveSelfToArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName Vec;
+    UPROPERTY() bool  bGlobal = false;
+};
+
 // SetVar（含 GetVar / SetVarBool / GetVarBool 複用語義）
 USTRUCT()
 struct FSetVarArgs

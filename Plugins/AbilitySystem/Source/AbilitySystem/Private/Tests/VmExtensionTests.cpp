@@ -426,4 +426,43 @@ bool FVmTest_CondLeafWithMath::RunTest(const FString&)
     return true;
 }
 
+// ── MoveSelfTo：把向量變數的座標交給注入函式 ──────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_MoveSelfTo,
+    "AbilitySystem.VM.MoveSelfTo",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_MoveSelfTo::RunTest(const FString&)
+{
+    auto Build = [](bool bGlobal)
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        TUniquePtr<FBlockNode> Mk = Blk(EBlockType::VecMake);
+        FVecMakeArgs M; M.ResultName = "p"; M.X = FNumRef::Lit(3.f); M.Y = FNumRef::Lit(4.f); M.Z = FNumRef::Lit(5.f); M.bGlobal = bGlobal;
+        Mk->Params.Add("args", FInstancedStruct::Make<FVecMakeArgs>(M));
+        Root.Add(MoveTemp(Mk));
+        TUniquePtr<FBlockNode> Mv = Blk(EBlockType::MoveSelfTo);
+        FMoveSelfToArgs A; A.Vec = "p"; A.bGlobal = bGlobal;
+        Mv->Params.Add("args", FInstancedStruct::Make<FMoveSelfToArgs>(A));
+        Root.Add(MoveTemp(Mv));
+        return FSpellCompiler::Compile(Root);
+    };
+    for (bool bGlobal : { false, true })
+    {
+        FExecutionContext Ctx(Build(bGlobal));
+        int32 Calls = 0; FVector Got = FVector::ZeroVector;
+        Ctx.MoveSelfToFn = [&](FVector T) { ++Calls; Got = T; };
+        RunToEnd(Ctx);
+        TestEqual(TEXT("呼叫一次"), Calls, 1);
+        TestEqual(TEXT("座標 X"), (float)Got.X, 3.f);
+        TestEqual(TEXT("座標 Y"), (float)Got.Y, 4.f);
+        TestEqual(TEXT("座標 Z"), (float)Got.Z, 5.f);
+    }
+    {   // 沒有注入：不當掉，後面的指令照常執行
+        FExecutionContext Ctx(Build(false));
+        RunToEnd(Ctx);
+        TestTrue(TEXT("沒有注入也能跑完"), true);
+    }
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
