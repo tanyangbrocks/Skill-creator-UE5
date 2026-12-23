@@ -349,6 +349,11 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .eng.mod .ic.sel{width:22px;height:22px}.eng.mod .ic.sel svg{width:14px;height:14px}
 .eng.mod input.num{width:42px}
 .pitem .ic.mic svg{stroke:#fff8e0}
+
+/* 運算插槽的 ✕：游標靠近右緣才出現 */
+.xs{position:relative}.xs:has(>.xbtn){padding-right:20px}
+.xs>.xbtn{position:absolute;right:0;top:0;bottom:0;width:20px;padding:0;margin:0;border:0;border-radius:0 6px 6px 0;background:linear-gradient(90deg,transparent,rgba(20,0,10,.6));color:#ffd0d0;font-size:11px;opacity:0;transition:opacity .15s;cursor:pointer;clip-path:none}
+.xs>.xbtn:hover{opacity:1}
 </style>
 </head>
 <body>
