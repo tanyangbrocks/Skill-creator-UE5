@@ -183,6 +183,34 @@ details summary{cursor:pointer;color:var(--dim)}
  linear-gradient(#f0d78d,#f0d78d) 100% 0/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 0/2px 10px no-repeat,
  linear-gradient(#f0d78d,#f0d78d) 0 100%/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 0 100%/2px 10px no-repeat,
  linear-gradient(#f0d78d,#f0d78d) 100% 100%/10px 2px no-repeat,linear-gradient(#f0d78d,#f0d78d) 100% 100%/2px 10px no-repeat}
+/* ───── 結構圖騰徽記、連上後的光環、拖入／連接特效 ───── */
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes haloSpin{to{--ang:360deg}}
+.halo{position:absolute;inset:-7px;border-radius:21px;padding:3px;pointer-events:none;z-index:0;background:conic-gradient(from var(--ang),transparent 0 58%,rgba(var(--g),.35) 74%,rgba(255,244,205,.95) 92%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:haloSpin 3.6s linear infinite;filter:drop-shadow(0 0 5px rgba(255,230,160,.8))}
+svg#rings{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:1}
+@keyframes ringSpin{to{transform:rotate(360deg)}}
+svg#rings .orb{fill:none;stroke-width:2.6;stroke-dasharray:16 53;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:ringSpin 2.2s linear infinite;filter:drop-shadow(0 0 4px #fff8)}
+svg#rings .orb2{fill:none;stroke-width:1;stroke-opacity:.35;transform:scale(1.35)}
+.node.st-If{--g:120,190,255}.node.st-Repeat{--g:110,230,160}.node.st-Branch{--g:255,165,100}.node.st-Execute{--g:255,110,80}.node.st-Choice{--g:215,150,255}.node.st-Require{--g:255,205,90}
+.hd.st{padding:6px 12px 6px 40px;justify-content:flex-end;align-items:center;min-height:24px;background:linear-gradient(90deg,rgba(var(--g),.42),rgba(var(--g),.1))}
+.hd.st .idn{color:#ffe9b0;opacity:.8;font-size:11px;font-weight:600}
+.emb{position:absolute;left:-15px;top:-15px;width:46px;height:46px;border-radius:50%;z-index:6;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,rgb(var(--g)) 45%,#1b2f6e),#0b1640 72%);box-shadow:0 0 0 3px #c9a24a,0 0 0 4px #4a3512,0 0 16px rgba(var(--g),.8),inset 0 0 9px rgba(0,0,0,.75)}
+.emb svg{width:27px;height:27px;stroke:#f9e7b0;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(255,214,120,.9))}
+.st-Execute .emb svg,.st-Choice .emb svg{fill:rgba(255,214,120,.35)}
+.ring{position:absolute;pointer-events:none;border-radius:50%;border:2px solid rgba(255,220,130,.95);box-shadow:0 0 18px rgba(255,200,100,.85),inset 0 0 14px rgba(255,200,100,.5);transform:scale(.2);opacity:0;animation:ringx .9s ease-out forwards;z-index:1}
+@keyframes ringx{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.35);opacity:0}}
+.node[class*="spawn-"]{animation-duration:.85s,4.5s;animation-timing-function:cubic-bezier(.2,.9,.3,1.15),ease-in-out;animation-iteration-count:1,infinite}
+.node.spawn-If{animation-name:spIf,glow}.node.spawn-Repeat{animation-name:spRepeat,glow}.node.spawn-Branch{animation-name:spBranch,glow}.node.spawn-Execute{animation-name:spExecute,glow}.node.spawn-Choice{animation-name:spChoice,glow}.node.spawn-Require{animation-name:spRequire,glow}.node.spawn-Energy,.node.spawn-Define{animation-name:spRise,glow}
+@keyframes spIf{0%{clip-path:inset(-30px 50% -30px 50%);opacity:0}55%{opacity:1}100%{clip-path:inset(-30px -30px -30px -30px)}}
+@keyframes spRepeat{0%{transform:rotate(-200deg) scale(.15);opacity:0}70%{transform:rotate(10deg) scale(1.05);opacity:1}100%{transform:none}}
+@keyframes spBranch{0%{transform-origin:50% 100%;transform:rotate(-45deg) scaleY(.25);opacity:0}100%{transform-origin:50% 100%;transform:none;opacity:1}}
+@keyframes spExecute{0%{transform:translateY(-70px) scale(1.12);opacity:0}50%{transform:translateY(8px);opacity:1}68%{box-shadow:0 0 70px rgba(255,120,60,.95),0 0 120px rgba(255,170,80,.5)}100%{transform:none}}
+@keyframes spChoice{0%{transform:scale(0);opacity:0}60%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
+@keyframes spRequire{0%{clip-path:inset(-30px -30px 100% -30px);transform:translateY(-14px)}100%{clip-path:inset(-30px);transform:none}}
+@keyframes spRise{0%{transform:translateY(34px) scale(.92);opacity:0}100%{transform:none;opacity:1}}
+#wrap.quake{animation:quake .42s linear}
+@keyframes quake{0%,100%{transform:translate(0,0)}15%{transform:translate(-2.5px,1.5px) rotate(-.12deg)}30%{transform:translate(2.5px,-1.5px) rotate(.1deg)}45%{transform:translate(-1.8px,-1px)}60%{transform:translate(1.8px,1.2px)}80%{transform:translate(-.8px,.5px)}}
+.pebble{position:absolute;z-index:40;pointer-events:none;background:linear-gradient(135deg,#9a968c,#5d5a54)}
 </style>
 </head>
 <body>
@@ -206,7 +234,7 @@ details summary{cursor:pointer;color:var(--dim)}
   </div>
   <div id="wrap">
    <canvas id="embers"></canvas>
-   <div id="view"><svg id="links"></svg></div>
+   <div id="view"><svg id="links"></svg><svg id="rings"></svg></div>
    <button id="reset">⌖ 重置視角</button><span id="zoomLbl"></span>
    <div id="trash" title="把節點拖到這裡：刪除整串；長按 0.8 秒：清空全部">🗑</div>
   </div>
@@ -413,6 +441,25 @@ function startPan(e){ const sx=e.clientX, sy=e.clientY, ox=PX, oy=PY;
 document.getElementById('reset').onclick=resetView;
 
 // ───────── 繪製 ─────────
+const EMB={
+ If:'<path d="M12 21v-8M12 13 6 6.5M12 13l6-6.5M6 6.5h4M6 6.5v4M18 6.5h-4M18 6.5v4"/>',
+ Repeat:'<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.2h-4.2"/>',
+ Branch:'<path d="M12 20 4.5 7M12 20V4M12 20l7.5-13"/><circle cx="4.5" cy="7" r="1.4"/><circle cx="12" cy="4" r="1.4"/><circle cx="19.5" cy="7" r="1.4"/>',
+ Execute:'<path d="M12 3c.8 4 5.5 5.3 5.5 10.2a5.5 5.5 0 0 1-11 0c0-2.2 1-3.4 2.2-4.6.1 2 .9 3 2 3.4.4-3.2-.2-5.4 1.3-9z"/>',
+ Choice:'<path d="M7 3.5l11 7.5-5.3 1.3 3 5.7-2.4 1.2-3-5.7-3.3 3.8z"/>',
+ Require:'<path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5 11h14v10H5zM12 15v3.2"/>'};
+function emblemEl(st){ const e=document.createElement('span'); e.className='emb'; e.innerHTML='<svg viewBox="0 0 24 24">'+(EMB[st]||'')+'</svg>'; return e; }
+let pendingFx=null;
+function spawnRing(n){ setTimeout(()=>{ const el=nodeEl(n.id); if(!el) return; [0,160].forEach(dl=>{ const r=document.createElement('div'); r.className='ring'; r.style.cssText='left:'+(n.x+NW/2-130)+'px;top:'+(n.y+el.offsetHeight-26)+'px;width:260px;height:52px;animation-delay:'+dl+'ms'; view.appendChild(r); setTimeout(()=>r.remove(),1300); }); },0); }
+function connectFx(){
+  wrap.classList.remove('quake'); void wrap.offsetWidth; wrap.classList.add('quake'); setTimeout(()=>wrap.classList.remove('quake'),460);
+  const r=wrap.getBoundingClientRect();
+  for(let i=0;i<24;i++){ const e=document.createElement('i'); e.className='pebble'; const side=Math.random(); let x,y;
+    if(side<.55){ x=Math.random()*r.width; y=-6; } else if(side<.78){ x=Math.random()*36; y=Math.random()*r.height*.5; } else { x=r.width-Math.random()*36; y=Math.random()*r.height*.5; }
+    const sz=3+Math.random()*7, pts=[0,1,2,3,4].map(k=>{ const a=k/5*6.283, rr=.35+Math.random()*.15; return (50+Math.cos(a)*rr*100).toFixed(0)+'% '+(50+Math.sin(a)*rr*100).toFixed(0)+'%'; }).join(',');
+    e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+sz+'px;height:'+(sz*(.7+Math.random()*.5))+'px;clip-path:polygon('+pts+');filter:brightness('+(.7+Math.random()*.6)+')'; wrap.appendChild(e);
+    const dist=r.height*(.2+Math.random()*.6); e.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate('+((Math.random()-.5)*34)+'px,'+dist+'px) rotate('+(Math.random()*540)+'deg)',opacity:0}],{duration:700+Math.random()*800,easing:'cubic-bezier(.45,0,1,.9)',delay:Math.random()*180}).onfinish=()=>e.remove(); }
+}
 function title(n){ return n.kind==='Energy'?'能量圖騰':n.kind==='Define'?'定義圖騰':STRUCT_NAME[n.structure]; }
 function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return (o?d.name+'・'+o.name:d.name)+(a.p?'「'+a.p+'」':'')+(a.dest?'→'+exprText(a.dest):''); }
 function slotsOf(n){   // 卡片內的「槽」列
@@ -429,12 +476,16 @@ function slotsOf(n){   // 卡片內的「槽」列
 }
 function render(){
   view.querySelectorAll('.node').forEach(e=>e.remove());
-  const bad=new Set(validate().filter(i=>i.sev==='e'&&i.id!=null).map(i=>i.id));
+  const bad=new Set(validate().filter(i=>i.sev==='e'&&i.id!=null).map(i=>i.id)), act=activeSet(); let fxNode=null;
   G.nodes.forEach(n=>{
     const d=document.createElement('div');
     d.className='node k-'+(n.kind==='Structure'&&n.structure==='Require'?'Require':n.kind)+(sel===n.id?' sel':'')+(bad.has(n.id)?' bad':'')+(n.kind==='Structure'&&!parentOf(n.id)?' orphan':'');
     d.dataset.id=n.id; d.style.left=n.x+'px'; d.style.top=n.y+'px';
-    d.innerHTML='<div class="hd"><span>'+title(n)+' #'+n.id+'</span>'+(G.entry===n.id?'<span class="entry">入口</span>':(n.kind==='Structure'&&!parentOf(n.id)?'<span class="entry">未連接・不執行</span>':''))+'</div>';
+    const isSt=n.kind==='Structure', flag=(G.entry===n.id?'<span class="entry">入口</span>':(isSt&&!parentOf(n.id)?'<span class="entry">未連接・不執行</span>':''));
+    d.innerHTML=isSt?'<div class="hd st"><span class="idn">#'+n.id+'</span>'+flag+'</div>':'<div class="hd"><span>'+title(n)+' #'+n.id+'</span>'+flag+'</div>';
+    if(isSt){ d.classList.add('st-'+n.structure); d.title=title(n); d.insertBefore(emblemEl(n.structure),d.firstChild); }
+    if(act.has(n.id)&&(parentOf(n.id)||Object.keys(n.ports).length)){ d.classList.add('live'); const hl=document.createElement('i'); hl.className='halo'; d.appendChild(hl); }
+    if(pendingFx&&pendingFx.id===n.id){ const cl='spawn-'+(n.structure||n.kind); d.classList.add(cl); setTimeout(()=>d.classList.remove(cl),1100); fxNode=n; }
     buildSlots(n,d);
     portsOf(n).forEach(p=>{
       const used=n.ports[p]!=null;
@@ -452,6 +503,7 @@ function render(){
     d.addEventListener('mousedown',e=>nodeDown(e,n));
     view.appendChild(d);
   });
+  if(fxNode){ pendingFx=null; spawnRing(fxNode); }
 }
 const nodeEl = id => view.querySelector('.node[data-id="'+id+'"]');
 function portDown(e,n,p){ e.stopPropagation(); e.preventDefault(); if(n.ports[p]!=null){ delete n.ports[p]; commit(); toast('已斷線'); return; } startLink(n.id,p); }
@@ -491,6 +543,7 @@ function drawLinks(extra){
         linkSegs.push({pts:[[x1,y1],[mx,y1],[mx,y2],[x2-1,y2]],col:p==='Gate'?'#ffd84a':'#5fe6a0'});
       }
     }); });
+  const rg=document.getElementById('rings'); let rh=''; linkSegs.forEach(sg=>{ [sg.pts[0],sg.pts[sg.pts.length-1]].forEach((q,k)=>{ rh+='<g transform="translate('+q[0].toFixed(1)+','+q[1].toFixed(1)+')"><circle class="orb" r="11" stroke="'+sg.col+'"/><circle class="orb2" r="11" stroke="'+sg.col+'"/></g>'; }); }); rg.innerHTML=rh;
   renderLinks();
 }
 // 能量線：沿著連線路徑畫出會抖動的閃電，加上光暈、分岔火花與流動的光點
@@ -540,7 +593,7 @@ function startLink(pid,port){
   const mv=ev=>{ const [x,y]=toCanvas(ev.clientX,ev.clientY); drawLinks('<path d="M'+x1+','+y1+' L'+x+','+y+'" stroke="#e8c24c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'); };
   const up=ev=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
     const t=document.elementFromPoint(ev.clientX,ev.clientY); const ne=t&&t.closest?t.closest('.node'):null;
-    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); return; } }
+    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); connectFx(); return; } }
     drawLinks(); };
   document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
 }
@@ -640,10 +693,10 @@ function endDrag(D,ev){
   removeGhost(); trash.classList.remove('hot');
   if(overEl(ev,'#trash')){ const ids=[...D.chain]; removeNodes(ids); if(D.created){ refresh(); toast('已取消'); } else { commit(); toast('已刪除 '+ids.length+' 個節點'); } return; }
   if(D.created && !overEl(ev,'#wrap')){ removeNodes([...D.chain]); refresh(); toast('已取消'); return; }
-  const m=findMagnet(D.root.x,D.root.y,D); let msg;
-  if(m){ D.root.x=m.tx; D.root.y=m.ty; const err=m.kind==='child'?connect(m.T.id,m.p,D.root.id):connect(D.root.id,m.p,m.T.id); msg=err?'沒接上：'+err:'已磁吸連線'; }
+  const m=findMagnet(D.root.x,D.root.y,D); let msg, okConnect=false;
+  if(m){ D.root.x=m.tx; D.root.y=m.ty; const err=m.kind==='child'?connect(m.T.id,m.p,D.root.id):connect(D.root.id,m.p,m.T.id); msg=err?'沒接上：'+err:'已磁吸連線'; if(!err) okConnect=true; }
   else msg=D.created?'已放下；沒接在執行流上就不會執行':'已移動（連同後面整串）';
-  sel=D.root.id; commit(); toast(msg);
+  sel=D.root.id; if(D.created) pendingFx={id:D.root.id}; commit(); toast(msg); if(okConnect) connectFx();
 }
 const trash=document.getElementById('trash'); let trashTimer=null;
 trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList.add('holding');
@@ -666,7 +719,7 @@ function renderPalette(){
     if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
     list.appendChild(d); };
   if(tab==='totem'){
-    TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n) commit(); }));
+    TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n){ pendingFx={id:n.id}; commit(); } }));
     return; }
   subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
   if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
