@@ -35,6 +35,101 @@ void FSpellCompiler::EmitArms(const FBlockNode& Block, EOpCode JumpOp,
     }
 }
 
+bool FSpellCompiler::ReadCondExpr(const FBlockNode& Block, FCondExpr& Out)
+{
+    const FInstancedStruct* IS = Block.Params.Find("condExpr");
+    if (!IS) return false;
+    const FCondExpr* E = IS->GetPtr<FCondExpr>();
+    if (!E) return false;
+    if (!E->IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[SpellCompiler] 條件運算式不合法（索引無效、種類未知或有環）；視為恆為假"));
+        Out = FCondExpr();   // 空運算式：EmitCondExpr 會當作恆為假
+        return true;
+    }
+    Out = *E;
+    return true;
+}
+
+void FSpellCompiler::PatchTargets(TArray<FInstruction>& Code, const TArray<int32>& Indices, int32 TargetPC)
+{
+    for (int32 I : Indices)
+    {
+        if (Code[I].OpCode == EOpCode::JumpIfFalse) PatchJumpIf(Code, I, TargetPC);
+        else                                         PatchJump(Code, I, TargetPC);
+    }
+}
+
+void FSpellCompiler::EmitCondExpr(const FCondExpr& E, int32 NodeIdx, bool bJumpWhen,
+                                  TArray<FInstruction>& Code, TArray<int32>& Patches)
+{
+    if (!E.Nodes.IsValidIndex(NodeIdx))
+    {
+        // 空或無效：恆為假。「假時跳走」要無條件跳；「真時跳走」永遠不跳，不需要指令。
+        if (!bJumpWhen) { Patches.Add(Code.Num()); Code.Add(MakeJump(0)); }
+        return;
+    }
+    const FCondExprNode& N = E.Nodes[NodeIdx];
+    switch (N.Kind)
+    {
+    case CondExprKind::Leaf:
+    {
+        FJumpIfArgs J; J.Cond = N.Leaf; J.TargetPC = 0;
+        if (!bJumpWhen)
+        {
+            Patches.Add(Code.Num());
+            Code.Add(MakeI(EOpCode::JumpIfFalse, J));
+        }
+        else
+        {
+            // 為真時跳走：為假則跳過下一條無條件跳轉
+            const int32 JifIdx = Code.Num();
+            Code.Add(MakeI(EOpCode::JumpIfFalse, J));
+            Patches.Add(Code.Num());
+            Code.Add(MakeJump(0));
+            PatchJumpIf(Code, JifIdx, Code.Num());
+        }
+        break;
+    }
+    case CondExprKind::Not:
+        EmitCondExpr(E, N.A, !bJumpWhen, Code, Patches);
+        break;
+    case CondExprKind::And:
+        if (!bJumpWhen)
+        {
+            // A 且 B 為假時跳走：A 假就跳、B 假就跳
+            EmitCondExpr(E, N.A, false, Code, Patches);
+            EmitCondExpr(E, N.B, false, Code, Patches);
+        }
+        else
+        {
+            // A 且 B 為真時跳走：A 假 → 直接往下（不跳）；A 真再看 B
+            TArray<int32> Skip;
+            EmitCondExpr(E, N.A, false, Code, Skip);
+            EmitCondExpr(E, N.B, true,  Code, Patches);
+            PatchTargets(Code, Skip, Code.Num());
+        }
+        break;
+    case CondExprKind::Or:
+        if (bJumpWhen)
+        {
+            EmitCondExpr(E, N.A, true, Code, Patches);
+            EmitCondExpr(E, N.B, true, Code, Patches);
+        }
+        else
+        {
+            // A 或 B 為假時跳走：A 真 → 直接往下（不跳）；A 假再看 B
+            TArray<int32> Skip;
+            EmitCondExpr(E, N.A, true,  Code, Skip);
+            EmitCondExpr(E, N.B, false, Code, Patches);
+            PatchTargets(Code, Skip, Code.Num());
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 FConditionArgs FSpellCompiler::ReadCond(const FBlockNode& Block)
 {
     const FInstancedStruct* IS = Block.Params.Find("cond");
@@ -337,6 +432,20 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         // ── If / Evaluate（條件分支）──────────────────────────────
         case EBlockType::If:
         {
+            // 條件運算式（且／或／非）：短路跳轉鏈 → ThenBranch → Jump → ElseBranch
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                TArray<int32> ToElse;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToElse);
+                EmitList(Block.ThenBranch, Code, Tsm);
+                const int32 JmpEx = Code.Num();
+                Code.Add(MakeJump(0));
+                PatchTargets(Code, ToElse, Code.Num());
+                EmitList(Block.ElseBranch, Code, Tsm);
+                PatchJump(Code, JmpEx, Code.Num());
+                break;
+            }
             // JumpIfFalse → ThenBranch → Jump → ElseBranch
             FJumpIfArgs JifA; JifA.Cond = ReadCond(Block); JifA.TargetPC = 0;
             int32 JifIdx = Code.Num();
@@ -352,6 +461,15 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
 
         case EBlockType::Evaluate:
         {
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                TArray<int32> ToEnd;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
+                EmitList(Block.ThenBranch, Code, Tsm);
+                PatchTargets(Code, ToEnd, Code.Num());
+                break;
+            }
             FJumpIfArgs JifA; JifA.Cond = ReadCond(Block); JifA.TargetPC = 0;
             int32 JifIdx = Code.Num();
             Code.Add(MakeI(EOpCode::JumpIfFalse, JifA));
@@ -375,6 +493,17 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         // ── RepeatWhile ───────────────────────────────────────────
         case EBlockType::RepeatWhile:
         {
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                const int32 Start = Code.Num();
+                TArray<int32> ToEnd;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
+                EmitList(Block.LoopBody, Code, Tsm);
+                Code.Add(MakeJump(Start));
+                PatchTargets(Code, ToEnd, Code.Num());
+                break;
+            }
             int32 LoopStart = Code.Num();
             FWhileArgs WA; WA.Cond = ReadCond(Block); WA.LoopEndPC = 0;
             int32 WhileIdx = Code.Num();

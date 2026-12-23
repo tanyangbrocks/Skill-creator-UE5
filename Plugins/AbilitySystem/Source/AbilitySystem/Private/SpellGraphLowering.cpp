@@ -14,6 +14,15 @@ namespace
         Issues.Add(I);
     }
 
+    // 把條件放進積木：有運算式用 "condExpr"，否則用單一比較 "cond"
+    void SetCondition(FBlockNode& B, const FGraphPayload& P)
+    {
+        if (!P.CondExpr.IsEmpty())
+            B.Params.Add(FName(TEXT("condExpr")), FInstancedStruct::Make<FCondExpr>(P.CondExpr));
+        else
+            B.Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P.Cond));
+    }
+
     TUniquePtr<FBlockNode> MakeBlock(EBlockType Type)
     {
         TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
@@ -82,7 +91,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             }
             {
                 TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::If);
-                B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P->Cond));
+                SetCondition(*B, *P);
                 B->SourceNodeId = Id;
                 LowerPort(Graph, Payloads, *N, Then(), B->ThenBranch, Issues, Visited);
                 LowerPort(Graph, Payloads, *N, Else(), B->ElseBranch, Issues, Visited);
@@ -105,18 +114,25 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 }
                 case ERepeatMode::While:
                     B = MakeBlock(EBlockType::RepeatWhile);
-                    B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(P->Cond));
+                    SetCondition(*B, *P);
                     break;
                 case ERepeatMode::Until:
                 {
-                    FConditionArgs Inv;
-                    if (!InvertCondition(P->Cond, Inv))
-                    {
-                        AddUnsupported(Issues, Id, TEXT("「重複直到」目前只支援比較條件（可取反）；其他條件類型尚未對應"));
-                        break;
-                    }
+                    // 直到 X ＝ 當 非X。單一比較條件直接取反運算符（與舊編輯器的積木樹一致）；
+                    // 運算式或非比較條件則外包一層「非」。
                     B = MakeBlock(EBlockType::RepeatWhile);
-                    B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(Inv));
+                    FConditionArgs Inv;
+                    if (P->CondExpr.IsEmpty() && InvertCondition(P->Cond, Inv))
+                    {
+                        B->Params.Add(FName(TEXT("cond")), FInstancedStruct::Make<FConditionArgs>(Inv));
+                    }
+                    else
+                    {
+                        FCondExpr Ex = P->CondExpr;
+                        if (Ex.IsEmpty()) Ex.AddLeaf(P->Cond);
+                        Ex.AddNot(Ex.Root);
+                        B->Params.Add(FName(TEXT("condExpr")), FInstancedStruct::Make<FCondExpr>(Ex));
+                    }
                     break;
                 }
                 case ERepeatMode::ForEachNearby:

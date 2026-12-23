@@ -150,6 +150,31 @@ bool FLowerTest_If::RunTest(const FString&)
     return true;
 }
 
+// ── 如果的條件運算式（且／或／非）降階後放進 condExpr ──────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_CondExpr,
+    "AbilitySystem.Graph.Lower.CondExpr",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_CondExpr::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E  = G.AddEnergy();
+    const int32 If = G.AddStructure(EStructureKind::If);
+    FCondExpr& Ex = P.FindOrAdd(If).CondExpr;
+    const int32 A = Ex.AddLeaf(Cmp(TEXT("<"), 50.f));
+    const int32 B = Ex.AddLeaf(Cmp(TEXT(">"), 100.f));
+    Ex.AddAnd(A, B);
+    G.Connect(E, Out(), If);
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("無問題"), R.Ok() && R.Blocks.Num() == 1);
+    if (R.Blocks.Num() == 1)
+    {
+        TestTrue(TEXT("有 condExpr"), R.Blocks[0]->Params.Contains(FName(TEXT("condExpr"))));
+        TestFalse(TEXT("沒有單一 cond"), R.Blocks[0]->Params.Contains(FName(TEXT("cond"))));
+    }
+    return true;
+}
+
 // ── 重複：四種模式 ───────────────────────────────────────
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_Repeat,
     "AbilitySystem.Graph.Lower.Repeat",
@@ -206,11 +231,20 @@ bool FLowerTest_Repeat::RunTest(const FString&)
             const FConditionArgs* C = IS ? IS->GetPtr<FConditionArgs>() : nullptr;
             TestTrue(TEXT("「直到 < 5」＝「當 >= 5」"), C && C->Op == FName(TEXT(">=")));
         }
-        // 非比較條件無法取反
+        // 非比較條件：改為外包一層「非」的條件運算式
         FSpellGraph G2; FSpellGraphPayloads P2; const int32 Rp2 = Make(ERepeatMode::Until, G2, P2);
         P2.FindOrAdd(Rp2).Cond.Type = EConditionType::VarBool;
         FLowerResult R2 = FSpellGraphLowering::LowerEntry(G2, P2);
-        TestTrue(TEXT("非比較條件：Unsupported"), HasUnsupported(R2, Rp2));
+        TestTrue(TEXT("非比較條件：可降階"), R2.Ok() && R2.Blocks.Num() == 1);
+        if (R2.Blocks.Num() == 1)
+        {
+            const FInstancedStruct* IS = R2.Blocks[0]->Params.Find(FName(TEXT("condExpr")));
+            const FCondExpr* Ex = IS ? IS->GetPtr<FCondExpr>() : nullptr;
+            TestTrue(TEXT("使用條件運算式"), Ex != nullptr);
+            TestTrue(TEXT("根是「非」、底下是原條件"),
+                Ex && Ex->IsValid() && Ex->Nodes[Ex->Root].Kind == CondExprKind::Not &&
+                Ex->Nodes[Ex->Nodes[Ex->Root].A].Kind == CondExprKind::Leaf);
+        }
     }
     {   // 對附近每個
         FSpellGraph G; FSpellGraphPayloads P; const int32 Rp = Make(ERepeatMode::ForEachNearby, G, P);

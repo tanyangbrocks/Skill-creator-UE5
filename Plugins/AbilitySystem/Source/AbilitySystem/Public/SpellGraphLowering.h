@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "FBlockNode.h"
 #include "Instruction.h"
+#include "CondExpr.h"
 #include "SpellGraph.h"
 
 // ══════════════════════════════════════════════════════════════════
@@ -27,7 +28,8 @@ struct FGraphBlock
 struct FGraphPayload
 {
     TArray<FGraphBlock> Blocks;   // Execute：依序輸出的積木
-    FConditionArgs      Cond;     // If／Repeat(While, Until)：條件
+    FConditionArgs      Cond;     // If／Repeat(While, Until)：單一比較條件
+    FCondExpr           CondExpr; // 且／或／非組合的條件；非空時優先於 Cond
     FNumRef             Count;    // Repeat(Count)：Var 非空時用變數，否則用節點的 RepeatCount
     FQueryArgs          Query;    // Repeat(ForEachNearby)：半徑與結果變數
 };
