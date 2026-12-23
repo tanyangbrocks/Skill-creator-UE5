@@ -413,7 +413,10 @@ function simulate(m,D){
 function orth(x1,y1,x2,y2,main){ if(main){ const my=(y1+y2)/2; return 'M'+x1+','+y1+' V'+my+' H'+x2+' V'+y2; } const mx=(x1+x2)/2; return 'M'+x1+','+y1+' H'+mx+' V'+y2+' H'+x2; }
 function showGhost(m){
   const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn)+'（放開就接上）'; view.appendChild(g);
-  drawLinks();
+  const main=isMain(m.kind==='child'?m.T:m.dn,m.p), col=main?'#6aa9ff':(m.p==='Gate'?'#e8c24c':'#5fcf8f'); let d;
+  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+NW/2,m.T.y+th,m.tx+NW/2,m.ty,true):orth(m.T.x+NW+8,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
+  else d=main?orth(m.tx+NW/2,m.ty+m.dh,m.T.x+NW/2,m.T.y,true):orth(m.tx+NW+8,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
+  drawLinks('<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" opacity=".45"/>');
 }
 function overEl(ev,sel){ const t=document.elementFromPoint(ev.clientX,ev.clientY); return !!(t&&t.closest&&t.closest(sel)); }
 function dragStart(e,spec,onClick){
