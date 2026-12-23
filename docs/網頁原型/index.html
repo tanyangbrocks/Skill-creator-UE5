@@ -446,7 +446,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .msg>div,.msg.e>div,.msg.w>div{padding:5px 12px;border-radius:8px;border:1px solid #c9a24a;background:rgba(10,18,50,.96);color:#ffeec4;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,20,.6);white-space:pre-wrap}
 
 /* 右側面板：霧感底（半透明、模糊，左緣漸隱），光絮仍隱約可見 */
-#app>#right::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);background:linear-gradient(90deg,rgba(6,14,50,0) 0%,rgba(6,14,50,.38) 28%,rgba(6,14,50,.5) 100%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 30%);mask-image:linear-gradient(90deg,transparent 0%,#000 30%)}
+#app>#right::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);background:linear-gradient(90deg,rgba(235,244,255,0) 0%,rgba(220,234,255,.3) 28%,rgba(210,228,255,.42) 100%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 30%);mask-image:linear-gradient(90deg,transparent 0%,#000 30%)}
 #app>#right{isolation:isolate}
 /* 能力點徽記：改用 flex 排版，數字與小字都在圓裡置中，外環不碰到下方文字 */
 .apbadge{display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:96px;height:96px;margin:16px auto 8px !important}
@@ -465,6 +465,13 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .lcol:hover{box-shadow:0 0 0 2px #ffe38a,0 0 14px rgba(255,227,138,.9)}
 #lexp{position:fixed;left:8px;top:112px;z-index:40;display:none}
 #lexp.show{display:grid;animation:floatin .3s ease}
+
+/* 上方列：上一步／五個圓球／重做 置於中央區中央；範例、設定靠中央區右側；不顯示未儲存 */
+#status{display:none !important}
+#app{--lw:272px}#app.lc{--lw:0px}
+#tmid{position:absolute;left:calc(var(--lw) + (100% - var(--lw))/2);top:0;height:50px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;transition:left .32s ease}
+#tmid .dots{gap:7px}
+#tright{position:absolute;right:14px;top:0;height:50px;display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
@@ -472,11 +479,9 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
  <div id="top">
   <button id="back">← 返回</button>
   <input id="name" placeholder="輸入技能整構名稱（必填）"><button id="dice" title="隨機抽名字">🎲</button>
-  <button id="undo" title="上一步（Ctrl+Z）">↶</button><button id="redo" title="重做（Ctrl+Y）">↷</button>
-  <button id="sample">範例</button>
-  <button id="gear" title="設定">⚙</button>
-  <span class="dots" id="dots"></span>
   <span id="formSel"></span>
+  <span id="tmid"><button id="undo" title="上一步（Ctrl+Z）">↶</button><span class="dots" id="dots"></span><button id="redo" title="重做（Ctrl+Y）">↷</button></span>
+  <span id="tright"><button id="sample">範例</button><button id="gear" title="設定">⚙</button></span>
   <span id="status"></span>
   <span class="crumb" id="crumb"></span>
  </div>
@@ -1312,7 +1317,7 @@ function renderPalette(){
   else MODGROUPS().forEach(g=>{ const col=GCOL[g.split('（')[0]]||'#8d93a6'; const ms=DATA.mods.filter(m=>m.group===g);
     acc(g,(g.match(/（(.+)）/)||[0,g])[1],col,()=>ms.forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); })); });
 }
-function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); document.getElementById('lexp').classList.toggle('show',c); setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
+function setLeft(c){ document.getElementById('main').classList.toggle('lc',c); document.getElementById('app').classList.toggle('lc',c); document.getElementById('left').classList.toggle('collapsed',c); document.getElementById('lexp').classList.toggle('show',c); setTimeout(()=>window.dispatchEvent(new Event('resize')),340); }
 document.getElementById('lcol').onclick=()=>setLeft(true); document.getElementById('lexp').onclick=()=>setLeft(false);
 let tabBusy=false;
 function switchTab(t){ if(tab===t||tabBusy) return; tabBusy=true; const els=['plist','chips'].map(i=>document.getElementById(i)), toEng=t==='eng';
