@@ -211,6 +211,15 @@ svg#rings .orb2{fill:none;stroke-width:1;stroke-opacity:.35;transform:scale(1.35
 #wrap.quake{animation:quake .42s linear}
 @keyframes quake{0%,100%{transform:translate(0,0)}15%{transform:translate(-2.5px,1.5px) rotate(-.12deg)}30%{transform:translate(2.5px,-1.5px) rotate(.1deg)}45%{transform:translate(-1.8px,-1px)}60%{transform:translate(1.8px,1.2px)}80%{transform:translate(-.8px,.5px)}}
 .pebble{position:absolute;z-index:40;pointer-events:none;background:linear-gradient(135deg,#9a968c,#5d5a54)}
+/* 頂列：不要底，文字與按鈕直接懸浮在畫面上 */
+#app{grid-template-rows:minmax(0,1fr)}
+#top{position:absolute;left:0;top:0;width:calc(100% - 340px);height:50px;z-index:30;background:none;border:0;pointer-events:none;text-shadow:0 1px 5px rgba(0,0,30,.9)}
+#top>*{pointer-events:auto}
+#right{grid-row:1}
+#lscroll{padding-top:58px}
+.chips{top:108px}
+@media(max-width:1000px){#top{width:100%}}
+.eng .nm{white-space:nowrap}.eng.mod{flex-wrap:wrap}.eng.mod select{max-width:80px}
 </style>
 </head>
 <body>
