@@ -266,7 +266,7 @@ function validate(){
   G.nodes.filter(n=>n.kind==='Define').forEach(n=>{ if(!n.name.trim()) add('e',n.id,'定義圖騰 #'+n.id+' 沒有名稱'); else names.set(n.name,(names.get(n.name)||0)+1); });
   names.forEach((c,nm)=>{ if(c>1) add('e',null,'定義圖騰名稱「'+nm+'」重複'); });
   G.nodes.forEach(n=>{
-    if(act.has(n.id)&&n.structure==='Execute'){ const c=content(n.id); if(c.mods.length&&!c.actions.length) add('w',n.id,'執行節點 #'+n.id+' 有刻印修飾但沒有動作可作用'); }
+    if(act.has(n.id)&&n.structure==='Execute'){ const c=content(n.id); if(c.mods.some(m=>m.id!=='attach_status')) add('w',n.id,'執行節點 #'+n.id+' 最前面的修飾沒有動作可作用（只有附加狀態會作用在自己身上）'); }
     if(act.has(n.id) && n.structure==='Repeat' && n.mode==='Count' && !(n.count>=1)) add('e',n.id,'重複次數要 ≥ 1（節點 #'+n.id+'）');
     if(act.has(n.id) && (n.structure==='Branch'||n.structure==='Choice') && (n.arms<MIN_ARMS||n.arms>MAX_ARMS)) add('e',n.id,'分流支數要在 '+MIN_ARMS+'～'+MAX_ARMS+'（節點 #'+n.id+'）');
     if(n.kind==='Structure' && !parentOf(n.id)) add('w',n.id,'結構圖騰 #'+n.id+'（'+STRUCT_NAME[n.structure]+'）沒有接到任何圖騰，不會執行');
@@ -276,9 +276,9 @@ function validate(){
 // ───────── 能力點（估算；公式＝C++ ActionPoints／TotalAbilityPointCost）─────────
 function optOf(d,v){ return d.opts ? (d.opts.find(o=>o.v===v)||{}) : d; }
 function modAP(m){ const d=modDef(m.id); if(!d) return 0; const v=(optOf(d,m.opt).ap||0)+(+m.points||0); return d.restr?-v:v; }
-function actionAP(a){ const d=actDef(a.id); return d?(optOf(d,a.opt).ap||0):0; }
-// 執行節點：刻印不分層，節點內所有刻印一起作用；修飾對節點內每個動作各算一次（降階時複製給每個動作）
-function nodeAP(n,c){ const mt=c.mods.reduce((t,m)=>t+modAP(m),0); if(n.kind==='Energy') return mt; if(n.structure==='Execute') return c.actions.reduce((t,a)=>t+actionAP(a)+mt,0); return 0; }
+function actionAP(a){ const d=actDef(a.id); let t=d?(optOf(d,a.opt).ap||0):0; (a.mods||[]).forEach(m=>t+=modAP(m)); return t; }
+// 執行節點：刻印排成一條清單，修飾作用在它上面最近的動作；最前面（沒有動作可掛）的修飾放在 c.mods
+function nodeAP(n,c){ const mt=c.mods.reduce((t,m)=>t+modAP(m),0); if(n.kind==='Energy') return mt; if(n.structure==='Execute') return mt+c.actions.reduce((t,a)=>t+actionAP(a),0); return 0; }
 function totalAP(){ let t=0; const act=activeSet(); G.nodes.forEach(n=>{ if(act.has(n.id)&&C[n.id]) t+=nodeAP(n,C[n.id]); }); return t; }
 function maxLevel(){ let lv=1; const act=activeSet(); Object.entries(C).forEach(([id,c])=>{ if(!node(+id)||!act.has(+id)) return; c.actions.forEach(a=>{ const d=actDef(a.id); if(d) lv=Math.max(lv,optOf(d,a.opt).lv||1); }); }); return lv; }
 
@@ -470,7 +470,7 @@ function endDrag(D,ev){
     if(data.startsWith('pal:mod:')){ const d=modDef(data.slice(8)); if(!t){ toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); return; }
       const m={id:d.id,opt:d.opts&&d.opts.length?d.opts[0].v:null,points:1};
       if(t.node.kind==='Energy'){ content(t.node.id).mods.push(m); sel=t.node.id; commit(); }
-      else if(t.node.structure==='Execute'){ content(t.node.id).mods.push(m); sel=t.node.id; commit(); }
+      else if(t.node.structure==='Execute'){ const c=content(t.node.id), row=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('[data-ai]'); const ai=row?+row.dataset.ai:c.actions.length-1; (ai>=0&&c.actions[ai]?c.actions[ai].mods:c.mods).push(m); sel=t.node.id; commit(); }
       else toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); }
     return; }
   removeGhost(); trash.classList.remove('hot');
@@ -554,13 +554,14 @@ function buildSlots(n,d){
     box(d,'使用條件').appendChild(txtC(c.cond,'例 我的血量 > 100',v=>{ c.cond=v; commit(); }));
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印');
-    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'); r.appendChild(h('span','nm',ad.name));
+    c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); b.appendChild(r); });
+    c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=h('div','eng a'); r.dataset.ai=i; r.appendChild(h('span','nm',ad.name));
       if(ad.opts) r.appendChild(selC(ad.opts.map(o=>[o.v,o.name+'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）']),a.opt,v=>{ a.opt=v; commit(); }));
-      r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r); });
-    c.mods.forEach((m,i)=>b.appendChild(modRowEl(m,c.mods,i)));
+      r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',()=>{ c.actions.splice(i,1); commit(); })); b.appendChild(r);
+      (a.mods=a.mods||[]).forEach((m,j)=>{ const mr=modRowEl(m,a.mods,j); mr.dataset.ai=i; b.appendChild(mr); }); });
     const g={}; DATA.mods.forEach(m=>{ (g[m.group]=g[m.group]||[]).push(m); });
     const e=h('select','add'); e.innerHTML='<option value="">＋ 刻印…</option><optgroup label="行動">'+DATA.actions.map(a=>'<option value="a:'+a.id+'">'+a.name+(a.opts?'（選單）':'')+'</option>').join('')+'</optgroup>'+Object.entries(g).map(([k,l])=>'<optgroup label="'+k+'">'+l.map(m=>'<option value="m:'+m.id+'">'+m.name+(m.opts&&m.opts.length?'（選單）':'')+'</option>').join('')+'</optgroup>').join('');
-    e.onchange=()=>{ const v=e.value; if(v.startsWith('a:')){ const ad=actDef(v.slice(2)); c.actions.push({id:ad.id,opt:ad.opts?ad.opts[0].v:null,mods:[]}); commit(); } else if(v.startsWith('m:')){ const md=modDef(v.slice(2)); c.mods.push({id:md.id,opt:md.opts&&md.opts.length?md.opts[0].v:null,points:1}); commit(); } };
+    e.onchange=()=>{ const v=e.value; if(v.startsWith('a:')){ const ad=actDef(v.slice(2)); c.actions.push({id:ad.id,opt:ad.opts?ad.opts[0].v:null,mods:[]}); commit(); } else if(v.startsWith('m:')){ const md=modDef(v.slice(2)); const m={id:md.id,opt:md.opts&&md.opts.length?md.opts[0].v:null,points:1}; (c.actions.length?c.actions[c.actions.length-1].mods:c.mods).push(m); commit(); } };
     b.appendChild(ctl(e));
   }
 }
@@ -592,7 +593,7 @@ function describe(){
   function walkPort(n,p,d,seen){ if(n.ports[p]!=null) walk(n.ports[p],d,seen); }
   function walk(id,d,seen){ const n=node(id); if(!n||seen.has(id)) return; seen.add(id);
     const c=content(n.id);
-    if(n.structure==='Execute'){ const mt=c.mods.length?'（'+c.mods.map(modTxt).join('、')+'）':''; if(c.actions.length) c.actions.forEach(a=>push(d,'• '+actLabel(a)+mt)); else if(mt) push(d,'• '+mt); }
+    if(n.structure==='Execute'){ if(c.mods.length) push(d,'• 自身：'+c.mods.map(modTxt).join('、')); c.actions.forEach(a=>push(d,'• '+actLabel(a)+(a.mods&&a.mods.length?'（'+a.mods.map(modTxt).join('、')+'）':''))); }
     else if(n.structure==='If'){ push(d,'如果（'+(c.cond||'？')+'）'+(IF_TRIGGER.find(x=>x[0]===n.trigger)||[])[1]+'：'); walkPort(n,'Then',d+1,seen); if(n.ports.Else!=null){ push(d,'否則：'); walkPort(n,'Else',d+1,seen); } }
     else if(n.structure==='Repeat'){ push(d,'重複（'+((REPEAT_MODE.find(x=>x[0]===n.mode)||[])[1])+(n.mode==='Count'?' ×'+n.count:(c.cond?'：'+c.cond:''))+'）：'); walkPort(n,'Body',d+1,seen); }
     else if(n.structure==='Branch'||n.structure==='Choice'){ push(d,(n.structure==='Branch'?'分流（'+(BRANCH_MODE.find(x=>x[0]===n.bmode)||[])[1]+'）':'讓玩家選一支')+'：'); for(let i=0;i<n.arms;i++){ push(d+1,'第 '+(i+1)+' 支：'); walkPort(n,'Arm'+i,d+2,seen); } }
@@ -609,12 +610,12 @@ function toDoc(){
   return {FormatVersion:1,Graph:{FormatVersion:1,Form:G.form,EntryNodeId:G.entry||0,NextNodeId:G.nextId,MaxEnergyTotems:MAX_ENERGY,
     Nodes:G.nodes.map(n=>({Id:n.id,Kind:n.kind,Structure:n.structure,ManaTypes:n.mana||[],Name:n.name||'',IfTrigger:n.trigger||'WhileTrue',RepeatMode:n.mode||'Count',RepeatCount:n.count||1,BranchMode:n.bmode||'Random',BranchArms:n.arms||2,
       Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
-    Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const ex=node(+id).structure==='Execute', mm=ms=>ms.map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}));
+    Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}));
       return {NodeId:+id,CondText:c.cond||'',
-      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:ex?mm(c.mods):[]})),
-      GlobalMods:ex?[]:mm(c.mods)}; })}};
+      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
+      GlobalMods:mm(c.mods)}; })}};
 }
-function normalize(Gx,Cx){ Gx.nodes.forEach(n=>{ if(n.structure!=='Execute') return; const c=Cx[n.id]; if(!c) return; c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ (a.mods||[]).forEach(m=>{ if(!c.mods.some(z=>z.id===m.id&&z.opt===m.opt)) c.mods.push(m); }); a.mods=[]; }); }); }
+function normalize(Gx,Cx){ Object.values(Cx).forEach(c=>{ c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ a.mods=a.mods||[]; }); }); }
 function fromDoc(d){
   const g=d.Graph; const ng=fresh(); const nc={};
   ng.form=g.Form||'Instant'; ng.entry=g.EntryNodeId||null; ng.nextId=g.NextNodeId||1;
@@ -638,8 +639,8 @@ function sample(){
   const e=addRaw('Energy'); e.x=80; e.y=60; e.mana=['mo_fa']; G.entry=e.id; G.baseMp=20;
   const rq=addRaw('Structure','Require'); content(rq.id).cond='我的血量 > 100';
   const iff=addRaw('Structure','If'); content(iff.id).cond='敵人的血量 < 50';
-  const ex1=addRaw('Structure','Execute'); content(ex1.id).actions=[{id:'act_technique',opt:'sword',mods:[]}]; content(ex1.id).mods=[{id:'white_dmg',opt:null,points:3}];
-  const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[]}]; content(ex2.id).mods=[{id:'attach_element',opt:'火',points:2}];
+  const ex1=addRaw('Structure','Execute'); content(ex1.id).actions=[{id:'act_technique',opt:'sword',mods:[{id:'white_dmg',opt:null,points:3}]}];
+  const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[{id:'attach_element',opt:'火',points:2}]}];
   const ex3=addRaw('Structure','Execute'); content(ex3.id).actions=[{id:'act_dash',opt:null,mods:[]}];
   e.ports.Gate=rq.id; e.ports.Out=iff.id; iff.ports.Then=ex1.id; iff.ports.Else=ex2.id; iff.ports.After=ex3.id;
   sel=e.id; document.getElementById('name').value=groups[cur].name; undoS=[]; redoS=[]; resetView(); commit(); dirty=false; refresh();
