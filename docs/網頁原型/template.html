@@ -71,6 +71,7 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 .node select,.node input{font-size:11px;padding:1px 4px;max-width:100%}
 .node input.num{width:46px}.node input.txt{width:100%;margin-top:2px}
 .node select.add{width:100%;margin-top:3px;border-style:dashed;opacity:.85}
+.xs{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;border-radius:8px;padding:2px 5px;margin:2px 0;max-width:100%}.xs.b{border:1px solid #66e08a99;background:rgba(80,200,120,.1)}.xs.n{border:1px solid #e8c25a99;background:rgba(230,190,80,.1)}.xs.empty{border-style:dashed;padding:0}.xs.hot{box-shadow:0 0 10px #fff;background:rgba(255,255,255,.2)}.xv{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}.xl{font-size:11px;color:#cfe0ff}.node select.xsel{width:auto;max-width:150px}.node input.xin{width:72px;margin:0}.xs input.num{width:52px}
 .eng{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
 .eng.act{border:1px solid #5a86c4;border-radius:7px;padding:4px;background:rgba(40,70,130,.28);flex-direction:column;align-items:stretch;gap:2px}
 .eng .line{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
@@ -173,7 +174,40 @@ const TOTEM_ITEMS = [
  ['Execute','執行','放動作刻印'],['Choice','選擇','玩家選一支'],['Require','使用條件','接在門檻埠']];
 const manaName = k => (DATA.mana.find(m=>m[0]===k)||[k,k])[1];
 const actDef = id => DATA.actions.find(a=>a.id===id)||DATA.flow.find(a=>a.id===id);
-const CALC_ITEMS=['比較','且','或','非','本幀受到傷害','狀態剛施加／解除','玩家屬性','敵人屬性','四則運算','取變數','附近敵人數量','附近投射物數量','最近敵人','列表取值','向量運算'];
+const ATTRS=['血量','最大血量','魔力','攻擊力','防禦力','移動速度'], CMP_OPS=['<','≤','=','≥','>','≠'], MATH_OPS=['＋','－','×','÷'];
+const CALC=[ // [id, 名稱, 型別(b 條件／n 數值), 建立函式]
+ ['cmp','比較','b',()=>({k:'cmp',a:null,op:'<',b:null})],['and','且','b',()=>({k:'and',a:null,b:null})],['or','或','b',()=>({k:'or',a:null,b:null})],['not','非','b',()=>({k:'not',a:null})],
+ ['hurt','本幀受到傷害','b',()=>({k:'hurt'})],['st','狀態剛施加／解除','b',()=>({k:'st',on:'施加',name:''})],
+ ['const','數字','n',()=>({k:'const',v:0})],['pattr','玩家屬性','n',()=>({k:'attr',who:'我',name:'血量'})],['eattr','敵人屬性','n',()=>({k:'attr',who:'敵人',name:'血量'})],
+ ['bin','四則運算','n',()=>({k:'bin',op:'＋',a:null,b:null})],['var','取變數','n',()=>({k:'var',name:''})],
+ ['nen','附近敵人數量','n',()=>({k:'near',what:'敵人',r:5})],['npr','附近投射物數量','n',()=>({k:'near',what:'投射物',r:5})]];
+const CALC_TODO=['最近敵人','列表取值','向量運算'];
+function exprText(x){ if(!x) return '？'; const t=exprText; switch(x.k){
+  case 'cmp': return t(x.a)+' '+x.op+' '+t(x.b); case 'and': return '（'+t(x.a)+' 且 '+t(x.b)+'）'; case 'or': return '（'+t(x.a)+' 或 '+t(x.b)+'）'; case 'not': return '非（'+t(x.a)+'）';
+  case 'hurt': return '本幀受到傷害'; case 'st': return '狀態「'+(x.name||'？')+'」剛'+x.on; case 'const': return String(x.v); case 'attr': return x.who+'的'+x.name;
+  case 'var': return '變數「'+(x.name||'？')+'」'; case 'near': return '附近'+x.what+'數量（半徑 '+x.r+'）'; case 'bin': return '（'+t(x.a)+' '+x.op+' '+t(x.b)+'）'; case 'txt': return x.v||'？'; } return '？'; }
+function hasHole(x){ if(!x) return true; return ['a','b'].some(k=>(x.k==='cmp'||x.k==='and'||x.k==='or'||x.k==='bin'||(x.k==='not'&&k==='a'))&&x[k]!==undefined&&hasHole(x[k])); }
+function slotEl(holder,key,type,after){
+  const x=holder[key], set=v=>{ holder[key]=v; after(); };
+  const w=h('span','xs '+type+(x?'':' empty')); w._fill=set; w._type=type;
+  if(!x){ w.appendChild(selC([['',type==='b'?'＋ 條件…':'＋ 數值…']].concat(CALC.filter(d=>d[2]===type).map(d=>[d[0],d[1]])),'',v=>{ const d=CALC.find(z=>z[0]===v); if(d) set(d[3]()); },'xsel')); return ctl(w); }
+  const sub=(k,tp)=>slotEl(x,k,tp,after), lab=t=>h('span','xl',t), ed=fn=>v=>{ fn(v); after(); };
+  const nm=(val,ph,fn)=>{ const e=txtC(val,ph,ed(fn)); e.classList.add('xin'); return e; };
+  switch(x.k){
+    case 'cmp': w.append(sub('a','n'),selC(CMP_OPS.map(o=>[o,o]),x.op,ed(v=>x.op=v),'xsel'),sub('b','n')); break;
+    case 'and': case 'or': { const v=h('span','xv'); v.append(sub('a','b'),lab(x.k==='and'?'且':'或'),sub('b','b')); w.appendChild(v); break; }
+    case 'not': w.append(lab('非'),sub('a','b')); break;
+    case 'hurt': w.appendChild(lab('本幀受到傷害')); break;
+    case 'st': w.append(lab('狀態'),nm(x.name,'名稱',v=>x.name=v),lab('剛'),selC([['施加','施加'],['解除','解除']],x.on,ed(v=>x.on=v),'xsel')); break;
+    case 'const': { const e=numC(x.v,'',null,ed(v=>x.v=+v||0)); w.appendChild(e); break; }
+    case 'attr': w.append(lab(x.who==='我'?'玩家':'敵人'),selC(ATTRS.map(a=>[a,a]),x.name,ed(v=>x.name=v),'xsel')); break;
+    case 'var': w.append(lab('變數'),nm(x.name,'名稱',v=>x.name=v)); break;
+    case 'near': w.append(lab('附近'+x.what),lab('半徑'),numC(x.r,0,null,ed(v=>x.r=+v||0))); break;
+    case 'bin': w.append(sub('a','n'),selC(MATH_OPS.map(o=>[o,o]),x.op,ed(v=>x.op=v),'xsel'),sub('b','n')); break;
+    case 'txt': w.appendChild(nm(x.v,'條件文字',v=>x.v=v)); break; }
+  w.appendChild(btnC('✕',()=>set(null))); return ctl(w); }
+function condSlot(c,type){ return slotEl(c,'cx',type,()=>{ c.cond=c.cx?exprText(c.cx):''; commit(); }); }
+
 const lastActIdx=(c,from)=>{ let i=from==null?c.actions.length-1:from; while(i>=0&&(actDef(c.actions[i].id)||{}).flow) i--; return i; };
 const modDef = id => DATA.mods.find(m=>m.id===id);
 const minLv = d => d.opts&&d.opts.length ? Math.min(...d.opts.map(o=>o.lv||1)) : (d.lv||1);
@@ -270,6 +304,7 @@ function validate(){
   names.forEach((c,nm)=>{ if(c>1) add('e',null,'定義圖騰名稱「'+nm+'」重複'); });
   G.nodes.forEach(n=>{
     if(act.has(n.id)&&n.structure==='Execute'){ const c=content(n.id); if(c.mods.some(m=>m.id!=='attach_status')) add('w',n.id,'執行節點 #'+n.id+' 最前面的修飾沒有動作可作用（只有附加狀態會作用在自己身上）'); }
+    if(act.has(n.id)&&(n.structure==='If'||n.structure==='Require'||(n.structure==='Repeat'&&n.mode!=='Count'))){ const c=content(n.id); if(c.cx&&hasHole(c.cx)) add('w',n.id,'節點 #'+n.id+' 的條件還有空的插槽'); }
     if(act.has(n.id) && n.structure==='Repeat' && n.mode==='Count' && !(n.count>=1)) add('e',n.id,'重複次數要 ≥ 1（節點 #'+n.id+'）');
     if(act.has(n.id) && (n.structure==='Branch'||n.structure==='Choice') && (n.arms<MIN_ARMS||n.arms>MAX_ARMS)) add('e',n.id,'分流支數要在 '+MIN_ARMS+'～'+MAX_ARMS+'（節點 #'+n.id+'）');
     if(n.kind==='Structure' && !parentOf(n.id)) add('w',n.id,'結構圖騰 #'+n.id+'（'+STRUCT_NAME[n.structure]+'）沒有接到任何圖騰，不會執行');
@@ -461,13 +496,16 @@ function beginDrag(spec,ev){
   return {type:'eng',data:spec.data,chip};
 }
 function moveDrag(D,ev){
-  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); const t=portTargetAt(ev.clientX,ev.clientY); if(t) t.nodeEl.classList.add('hot'); return; }
+  if(D.type==='eng'){ D.chip.style.left=(ev.clientX+12)+'px'; D.chip.style.top=(ev.clientY+8)+'px'; clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot')); if(D.data.startsWith('pal:calc:')){ const z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs'); if(z) z.classList.add('hot'); return; } const t=portTargetAt(ev.clientX,ev.clientY); if(t) t.nodeEl.classList.add('hot'); return; }
   const [cx,cy]=toCanvas(ev.clientX,ev.clientY); D.root.x=cx-D.ox; D.root.y=cy-D.oy;
   removeGhost(); applyLayout(); trash.classList.toggle('hot',overEl(ev,'#trash'));
   const m=findMagnet(D.root.x,D.root.y,D); if(m) showGhost(m);
 }
 function endDrag(D,ev){
-  if(D.type==='eng'){ D.chip.remove(); clearHot(); const t=overEl(ev,'#wrap')?portTargetAt(ev.clientX,ev.clientY):null, data=D.data;
+  if(D.type==='eng'){ D.chip.remove(); clearHot(); document.querySelectorAll('.xs.hot').forEach(z=>z.classList.remove('hot'));
+    if(D.data.startsWith('pal:calc:')){ const d=CALC.find(z=>z[0]===D.data.slice(9)), z=(document.elementFromPoint(ev.clientX,ev.clientY)||document.body).closest('.xs');
+      if(!z||!z._fill){ toast('運算刻印要拖進條件欄位的插槽'); return; } if(z._type!==d[2]){ toast('型別不符：這個插槽要放'+(z._type==='b'?'「條件」':'「數值」')); return; } z._fill(d[3]()); return; }
+    const t=overEl(ev,'#wrap')?portTargetAt(ev.clientX,ev.clientY):null, data=D.data;
     if(data.startsWith('pal:act:')){ const d=actDef(data.slice(8)); if(!t||t.node.kind!=='Structure'||t.node.structure!=='Execute'){ toast('動作刻印要拖到「執行」節點上'); return; }
       content(t.node.id).actions.push({id:d.id,opt:d.opts?d.opts[0].v:null,mods:[]}); sel=t.node.id; commit(); return; }
     if(data.startsWith('pal:mod:')){ const d=modDef(data.slice(8)); if(!t){ toast('修飾刻印要拖到「執行」或「能量圖騰」節點上'); return; }
@@ -508,7 +546,7 @@ function renderPalette(){
     return; }
   subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
   if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
-  else if(sub==='運算') CALC_ITEMS.forEach(n=>{ const d=document.createElement('div'); d.className='pitem lock'; d.title='要做「條件拼裝」才能使用'; d.innerHTML='<span></span><small>待做</small>'; d.firstChild.textContent=n; list.appendChild(d); });
+  else if(sub==='運算'){ CALC.forEach(d=>item(d[1],d[2]==='b'?'條件':'數值','pal:calc:'+d[0],false,()=>toast('把它拖進條件欄位的插槽裡'))); CALC_TODO.forEach(n=>{ const d=document.createElement('div'); d.className='pitem lock'; d.title='還沒做'; d.innerHTML='<span></span><small>待做</small>'; d.firstChild.textContent=n; list.appendChild(d); }); }
   else if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
   else MODGROUPS().forEach(g=>{ const open=modOpen.has(g), col=GCOL[g.split('（')[0]]||'#8d93a6';
     const hd=document.createElement('div'); hd.className='acc'+(open?' open':''); hd.style.setProperty('--c',col);
@@ -552,17 +590,17 @@ function buildSlots(n,d){
   } else if(n.kind==='Define'){
     box(d,'名稱').appendChild(txtC(n.name,'定義圖騰名稱（不可重複）',v=>{ n.name=v; commit(); }));
   } else if(n.structure==='If'){
-    const b=box(d,'觸發 / 條件'); b.appendChild(selC(IF_TRIGGER,n.trigger,v=>{ n.trigger=v; commit(); })); b.appendChild(txtC(c.cond,'條件：例 我的血量 < 50',v=>{ c.cond=v; commit(); }));
+    const b=box(d,'觸發 / 條件'); b.appendChild(selC(IF_TRIGGER,n.trigger,v=>{ n.trigger=v; commit(); })); b.appendChild(condSlot(c,'b'));
   } else if(n.structure==='Repeat'){
-    const b=box(d,'重複'); b.appendChild(selC(REPEAT_MODE,n.mode,v=>{ n.mode=v; commit(); }));
+    const b=box(d,'重複'); b.appendChild(selC(REPEAT_MODE,n.mode,v=>{ n.mode=v; c.cx=null; c.cond=''; commit(); }));
     if(n.mode==='Count'){ const r=h('div','eng'); r.appendChild(h('span','lb','次數')); r.appendChild(numC(n.count,1,null,v=>{ n.count=Math.floor(+v)||0; commit(); })); b.appendChild(r); }
-    else b.appendChild(txtC(c.cond,n.mode==='ForEachNearby'?'半徑':'條件',v=>{ c.cond=v; commit(); }));
+    else{ if(n.mode==='ForEachNearby') b.appendChild(h('div','lb','半徑')); b.appendChild(condSlot(c,n.mode==='ForEachNearby'?'n':'b')); }
   } else if(n.structure==='Branch'||n.structure==='Choice'){
     const b=box(d,n.structure==='Branch'?'分流':'玩家選一支');
     if(n.structure==='Branch') b.appendChild(selC(BRANCH_MODE,n.bmode,v=>{ n.bmode=v; commit(); }));
     const r=h('div','eng'); r.appendChild(h('span','lb','支數')); r.appendChild(numC(n.arms,MIN_ARMS,MAX_ARMS,v=>{ v=Math.floor(+v); if(!(v>=MIN_ARMS&&v<=MAX_ARMS)){ toast('支數要在 '+MIN_ARMS+'～'+MAX_ARMS); refresh(); return; } for(let i=v;i<n.arms;i++) delete n.ports['Arm'+i]; n.arms=v; commit(); })); b.appendChild(r);
   } else if(n.structure==='Require'){
-    box(d,'使用條件').appendChild(txtC(c.cond,'例 我的血量 > 100',v=>{ c.cond=v; commit(); }));
+    box(d,'使用條件').appendChild(condSlot(c,'b'));
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印');
     c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); b.appendChild(r); });
@@ -624,11 +662,11 @@ function toDoc(){
     Nodes:G.nodes.map(n=>({Id:n.id,Kind:n.kind,Structure:n.structure,ManaTypes:n.mana||[],Name:n.name||'',IfTrigger:n.trigger||'WhileTrue',RepeatMode:n.mode||'Count',RepeatCount:n.count||1,BranchMode:n.bmode||'Random',BranchArms:n.arms||2,
       Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
     Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>({Id:m.id,Option:m.opt||'',Points:m.points||0}));
-      return {NodeId:+id,CondText:c.cond||'',
+      return {NodeId:+id,CondText:c.cond||'',CondExprJson:c.cx?JSON.stringify(c.cx):'',
       Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',Param:a.p||'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
       GlobalMods:mm(c.mods)}; })}};
 }
-function normalize(Gx,Cx){ Object.values(Cx).forEach(c=>{ c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ a.mods=a.mods||[]; }); }); }
+function normalize(Gx,Cx){ Object.values(Cx).forEach(c=>{ if(c.cond&&!c.cx) c.cx={k:'txt',v:c.cond}; c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ a.mods=a.mods||[]; }); }); }
 function fromDoc(d){
   const g=d.Graph; const ng=fresh(); const nc={};
   ng.form=g.Form||'Instant'; ng.entry=g.EntryNodeId||null; ng.nextId=g.NextNodeId||1;
@@ -638,7 +676,7 @@ function fromDoc(d){
     if(n.structure==='If') n.trigger=s.IfTrigger; if(n.structure==='Repeat'){ n.mode=s.RepeatMode; n.count=s.RepeatCount; }
     if(n.structure==='Branch'||n.structure==='Choice'){ n.arms=s.BranchArms; n.bmode=s.BranchMode; }
     ng.nodes.push(n); ng.nextId=Math.max(ng.nextId,n.id+1); });
-  ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',
+  ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',cx:(()=>{ try{ return s.CondExprJson?JSON.parse(s.CondExprJson):null; }catch(e){ return null; } })(),
     actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',mods:(a.Mods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))})),
     mods:(s.GlobalMods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))}; });
   normalize(ng,nc);
@@ -650,8 +688,8 @@ function addRaw(kind,structure){ const n={id:G.nextId++,kind,structure:structure
 function sample(){
   G=fresh(); C={}; groups[cur].G=G; groups[cur].C=C; groups[cur].name='範例：血量低時的反擊';
   const e=addRaw('Energy'); e.x=80; e.y=60; e.mana=['mo_fa']; G.entry=e.id; G.baseMp=20;
-  const rq=addRaw('Structure','Require'); content(rq.id).cond='我的血量 > 100';
-  const iff=addRaw('Structure','If'); content(iff.id).cond='敵人的血量 < 50';
+  const rq=addRaw('Structure','Require'); content(rq.id).cx={k:'cmp',a:{k:'attr',who:'我',name:'血量'},op:'>',b:{k:'const',v:100}}; content(rq.id).cond=exprText(content(rq.id).cx);
+  const iff=addRaw('Structure','If'); content(iff.id).cx={k:'cmp',a:{k:'attr',who:'敵人',name:'血量'},op:'<',b:{k:'const',v:50}}; content(iff.id).cond=exprText(content(iff.id).cx);
   const ex1=addRaw('Structure','Execute'); content(ex1.id).actions=[{id:'act_technique',opt:'sword',mods:[{id:'white_dmg',opt:null,points:3}]}];
   const ex2=addRaw('Structure','Execute'); content(ex2.id).actions=[{id:'act_area',opt:'fan',mods:[{id:'attach_element',opt:'火',points:2}]}];
   const ex3=addRaw('Structure','Execute'); content(ex3.id).actions=[{id:'act_dash',opt:null,mods:[]}];
