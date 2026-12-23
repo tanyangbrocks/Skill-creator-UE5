@@ -3,7 +3,7 @@ await p.goto('file:///home/user/skill-creator-ue5/docs/網頁原型/index.html')
 console.log('cond',await p.evaluate(()=>C[3].cond),'|',await p.evaluate(()=>C[2].cond));
 await p.click('.node[data-id="3"] .xs.b > .xbtn');
 console.log('after clear',await p.evaluate(()=>JSON.stringify(C[3].cx)));
-await p.selectOption('.node[data-id="3"] select.xsel','and');
+await p.click('.node[data-id="3"] .xs.empty .ic.sel');await p.click('#pmenu .mit:has-text("且")');
 console.log(await p.evaluate(()=>JSON.stringify(C[3].cx)));
 await p.click('#tabEng');await p.click('#chips .ct:nth-child(4)');
 const it=p.locator('#plist .pitem',{hasText:'比較'}).first(); const sl=p.locator('.node[data-id="3"] .xs.empty').first();
