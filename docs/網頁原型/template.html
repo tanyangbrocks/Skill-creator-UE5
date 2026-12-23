@@ -273,6 +273,19 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .node.mburst{animation:mburst 1.3s ease-out}
 @keyframes mburst{0%{filter:brightness(1)}30%{filter:brightness(1.5) drop-shadow(0 0 40px rgba(var(--mc,var(--g)),.95))}100%{filter:brightness(1)}}
 .node.mglow:not(.has-mp){box-shadow:inset 0 0 0 1px rgba(255,236,170,.22),0 0 0 3px rgba(var(--mc),.3),0 0 46px rgba(var(--mc),.8),0 0 100px rgba(var(--mc),.4),0 8px 26px rgba(0,0,20,.55)}
+/* 漸層混色光暈、火星、選單收縮、清單加高 */
+.node.has-mp,.node.mglow:not(.has-mp){box-shadow:inset 0 0 0 1px rgba(255,236,170,.22),0 0 0 2px rgba(var(--mc,var(--g)),.5),0 8px 26px rgba(0,0,20,.55)}
+.gl{position:absolute;inset:-20px;border-radius:34px;filter:blur(30px);opacity:.72;z-index:-1;pointer-events:none;animation:glp 3.6s ease-in-out infinite}
+@keyframes glp{50%{opacity:.95;transform:scale(1.04)}}
+.node.mburst{animation:none}.node.mburst .gl{animation:glburst 1.3s ease-out}
+@keyframes glburst{0%{opacity:.72}25%{opacity:1;transform:scale(1.25)}100%{opacity:.72;transform:none}}
+.spark{position:absolute;z-index:45;pointer-events:none;border-radius:2px;transform-origin:0 50%}
+#mmenu.out{animation:mout .2s ease-in forwards;pointer-events:none}
+@keyframes mout{0%{transform:scale(1);opacity:1}100%{transform:scale(.3);opacity:0}}
+.pitem.pk-tot{min-height:48px;margin:11px 0;align-items:center}
+.pitem.pk-tot .emb{width:38px;height:38px}
+#plist{padding:6px 0 10px}
+.gl{-webkit-mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0);-webkit-mask-size:100% 100%,calc(100% - 46px) calc(100% - 46px);-webkit-mask-position:0 0,23px 23px;-webkit-mask-repeat:no-repeat;-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0);mask-size:100% 100%,calc(100% - 46px) calc(100% - 46px);mask-position:0 0,23px 23px;mask-repeat:no-repeat;mask-composite:exclude}
 </style>
 </head>
 <body>
@@ -535,10 +548,10 @@ const MCOL={wu_dao:'255,120,90',xian_dao:'130,230,200',fa_dao:'190,150,255',yi_d
 const prevMana={};
 function manaIcon(k){ const e=document.createElement('span'); e.className='mi'; e.innerHTML='<svg viewBox="0 0 24 24">'+(MICON[k]||'<circle cx="12" cy="12" r="6"/>')+'</svg>'; return e; }
 let manaMenuId=null;
-function closeMana(){ const m=document.getElementById('mmenu'); if(m) m.remove(); manaMenuId=null; }
+function closeMana(){ const m=document.getElementById('mmenu'); manaMenuId=null; if(!m) return; m.classList.remove('pop'); m.classList.add('out'); setTimeout(()=>m.remove(),210); }
 function openMana(id){
-  const n=node(id); if(!n) return; let m=document.getElementById('mmenu'); const fresh=!m||manaMenuId!==id;
-  if(!m||manaMenuId!==id){ if(m) m.remove(); m=document.createElement('div'); m.id='mmenu'; view.appendChild(m); m.addEventListener('mousedown',e=>e.stopPropagation()); }
+  const n=node(id); if(!n) return; let m=document.getElementById('mmenu'); const fresh=!m||manaMenuId!==id||m.classList.contains('out');
+  if(!m||manaMenuId!==id||m.classList.contains('out')){ if(m) m.remove(); m=document.createElement('div'); m.id='mmenu'; view.appendChild(m); m.addEventListener('mousedown',e=>e.stopPropagation()); }
   manaMenuId=id; m.style.left=(n.x+NW+14)+'px'; m.style.top=(n.y-6)+'px'; m.innerHTML='';
   const full=n.mana.length>=MAX_MANA_PER_ENERGY;
   DATA.mana.forEach(([k,nm])=>{ const on=n.mana.includes(k), it=document.createElement('div'); it.className='mit'+(on?' on':'')+(!on&&full?' dim':'');
@@ -551,7 +564,17 @@ document.addEventListener('mousedown',e=>{ if(manaMenuId!=null && !e.target.clos
 function emblemEl(st){ const e=document.createElement('span'); e.className='emb'; e.innerHTML='<svg viewBox="0 0 24 24">'+(EMB[st]||'')+'</svg>'; return e; }
 let pendingFx=null;
 function spawnRing(n){ setTimeout(()=>{ const el=nodeEl(n.id); if(!el) return; [0,160].forEach(dl=>{ const r=document.createElement('div'); r.className='ring'; r.style.cssText='left:'+(n.x+NW/2-130)+'px;top:'+(n.y+el.offsetHeight-26)+'px;width:260px;height:52px;animation-delay:'+dl+'ms'; view.appendChild(r); setTimeout(()=>r.remove(),1300); }); },0); }
-function connectFx(){
+function cid0(ne){ return +ne.dataset.id; }
+function sparkAt(id,power){
+  const el=nodeEl(id), n=node(id); if(!el||!n||!el.dataset.mcs) return; const cs=el.dataset.mcs.split('|'), w=el.offsetWidth, N=power?44:26;
+  for(let i=0;i<N;i++){ const c=cs[i%cs.length], e=document.createElement('i'); e.className='spark';
+    const x0=n.x+w*(.1+Math.random()*.8), y0=n.y+(Math.random()<.5?0:el.offsetHeight*.2), a=-Math.PI/2+(Math.random()-.5)*2.6, v=70+Math.random()*190, len=3+Math.random()*9;
+    e.style.cssText='left:'+x0+'px;top:'+y0+'px;width:'+len+'px;height:'+(1.5+Math.random()*1.5)+'px;background:linear-gradient(90deg,transparent,rgb('+c+'),#fff);box-shadow:0 0 6px rgb('+c+'),0 0 12px rgba('+c+',.7);transform:rotate('+a+'rad)'; view.appendChild(e);
+    const dx=Math.cos(a)*v, dy=Math.sin(a)*v, g=60+Math.random()*120;
+    e.animate([{transform:'translate(0,0) rotate('+a+'rad)',opacity:1},{transform:'translate('+dx*.6+'px,'+(dy*.6+g*.15)+'px) rotate('+a+'rad)',opacity:1,offset:.45},{transform:'translate('+dx+'px,'+(dy+g)+'px) rotate('+(a+.8)+'rad) scaleX(.3)',opacity:0}],{duration:650+Math.random()*850,easing:'cubic-bezier(.2,.7,.4,1)',delay:Math.random()*220}).onfinish=()=>e.remove(); }
+}
+function connectFx(id){
+  if(id!=null) setTimeout(()=>sparkAt(id,0),40);
   wrap.classList.remove('quake'); void wrap.offsetWidth; wrap.classList.add('quake'); setTimeout(()=>wrap.classList.remove('quake'),460);
   const r=wrap.getBoundingClientRect();
   for(let i=0;i<24;i++){ const e=document.createElement('i'); e.className='pebble'; const side=Math.random(); let x,y;
@@ -576,7 +599,7 @@ function slotsOf(n){   // 卡片內的「槽」列
 }
 function render(){
   view.querySelectorAll('.node').forEach(e=>e.remove());
-  const chainGlow={}; G.nodes.filter(z=>z.kind==='Energy'&&z.mana.length).forEach(z=>{ const rgb=MCOL[z.mana[0]]||'255,220,140'; chainOf(z.id).forEach(id=>{ chainGlow[id]=rgb; }); });
+  const chainGlow={}; G.nodes.filter(z=>z.kind==='Energy'&&z.mana.length).forEach(z=>{ const cols=z.mana.map(k=>MCOL[k]||'255,220,140'); chainOf(z.id).forEach(id=>{ chainGlow[id]=(chainGlow[id]||[]).concat(cols.filter(c=>!(chainGlow[id]||[]).includes(c))); }); });
   const bad=new Set(validate().filter(i=>i.sev==='e'&&i.id!=null).map(i=>i.id)), act=activeSet(); let fxNode=null;
   G.nodes.forEach(n=>{
     const d=document.createElement('div');
@@ -586,9 +609,8 @@ function render(){
     d.innerHTML='<div class="hd st">'+flag+'</div>';
     d.classList.add('st-'+(isSt?n.structure:n.kind)); d.title=title(n)+(isSt&&!parentOf(n.id)?'（未連接，不會執行）':''); const em=emblemEl(isSt?n.structure:n.kind); d.insertBefore(em,d.firstChild);
     if(n.kind==='Energy'&&n.mana.length){ const k0=n.mana[0], rgb=MCOL[k0]||'255,220,140'; em.innerHTML='<svg viewBox="0 0 24 24">'+(MICON[k0]||'')+'</svg>'; d.style.setProperty('--g',rgb); d.classList.add('has-mp');
-      chainOf(n.id).forEach(id=>{ chainGlow[id]=rgb; });
-      if(prevMana[n.id]!==undefined&&prevMana[n.id]!==k0){ em.classList.add('spin'); d.classList.add('mburst'); setTimeout(()=>{ em.classList.remove('spin'); d.classList.remove('mburst'); },1400); } }
-    if(n.kind==='Energy') prevMana[n.id]=n.mana[0]||null;
+      if(prevMana[n.id]!==undefined&&prevMana[n.id]!==n.mana.join()){ em.classList.add('spin'); d.classList.add('mburst'); setTimeout(()=>{ em.classList.remove('spin'); d.classList.remove('mburst'); },1400); setTimeout(()=>sparkAt(n.id,1),60); } }
+    if(n.kind==='Energy') prevMana[n.id]=n.mana.join();
     if(n.kind==='Energy'){ if(!n.mana.length) d.classList.add('need-mp'); em.style.cursor='pointer'; em.title='點擊選擇 MP 類型'; em.addEventListener('mousedown',e=>{ e.stopPropagation(); e.preventDefault(); manaMenuId===n.id?closeMana():openMana(n.id); }); }
     if(act.has(n.id)&&(parentOf(n.id)||Object.keys(n.ports).length)){ d.classList.add('live'); const hl=document.createElement('i'); hl.className='halo'; d.appendChild(hl); }
     if(pendingFx&&pendingFx.id===n.id){ const cl='spawn-'+(n.structure||n.kind); d.classList.add(cl); setTimeout(()=>d.classList.remove(cl),1100); fxNode=n; }
@@ -606,7 +628,8 @@ function render(){
         r.querySelector('.dot').addEventListener('mousedown',e=>portDown(e,n,p)); d.appendChild(r);
       }
     });
-    if(chainGlow[n.id]){ d.style.setProperty('--mc',chainGlow[n.id]); d.classList.add('mglow'); }
+    if(chainGlow[n.id]){ const cs=chainGlow[n.id]; d.style.setProperty('--mc',cs[0]); d.classList.add('mglow'); d.dataset.mcs=cs.join('|');
+      const gl=document.createElement('i'); gl.className='gl'; gl.style.background=cs.length>1?'linear-gradient(135deg,'+cs.map(c=>'rgba('+c+',.95)').join(',')+')':'rgba('+cs[0]+',.95)'; d.insertBefore(gl,d.firstChild); }
     d.addEventListener('mousedown',e=>nodeDown(e,n));
     view.appendChild(d);
   });
@@ -700,7 +723,7 @@ function startLink(pid,port){
   const mv=ev=>{ const [x,y]=toCanvas(ev.clientX,ev.clientY); drawLinks('<path d="M'+x1+','+y1+' L'+x+','+y+'" stroke="#e8c24c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'); };
   const up=ev=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
     const t=document.elementFromPoint(ev.clientX,ev.clientY); const ne=t&&t.closest?t.closest('.node'):null;
-    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); connectFx(); return; } }
+    if(ne){ const err=connect(pid,port,+ne.dataset.id); if(err) toast('不能連：'+err); else { commit(); toast('已連線'); connectFx(cid0(ne)); return; } }
     drawLinks(); };
   document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
 }
@@ -803,7 +826,7 @@ function endDrag(D,ev){
   const m=findMagnet(D.root.x,D.root.y,D); let msg, okConnect=false;
   if(m){ D.root.x=m.tx; D.root.y=m.ty; const err=m.kind==='child'?connect(m.T.id,m.p,D.root.id):connect(D.root.id,m.p,m.T.id); msg=err?'沒接上：'+err:'已磁吸連線'; if(!err) okConnect=true; }
   else msg=D.created?'已放下；沒接在執行流上就不會執行':'已移動（連同後面整串）';
-  sel=D.root.id; if(D.created) pendingFx={id:D.root.id}; commit(); toast(msg); if(okConnect) connectFx();
+  sel=D.root.id; if(D.created) pendingFx={id:D.root.id}; commit(); toast(msg); if(okConnect) connectFx(D.root.id);
 }
 const trash=document.getElementById('trash'); let trashTimer=null;
 trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList.add('holding');
