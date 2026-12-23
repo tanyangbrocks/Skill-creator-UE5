@@ -216,10 +216,17 @@ svg#rings .orb2{fill:none;stroke-width:1;stroke-opacity:.35;transform:scale(1.35
 #top{position:absolute;left:0;top:0;width:calc(100% - 340px);height:50px;z-index:30;background:none;border:0;pointer-events:none;text-shadow:0 1px 5px rgba(0,0,30,.9)}
 #top>*{pointer-events:auto}
 #right{grid-row:1}
-#lscroll{padding-top:58px}
-.chips{top:108px}
+#left{margin-top:50px}#lscroll{padding-top:10px}
+.chips{top:12px}
+#app::after{content:'';position:absolute;left:0;top:0;right:0;height:150px;z-index:20;pointer-events:none;background:linear-gradient(180deg,rgba(150,200,255,.78) 0%,rgba(95,150,245,.5) 32%,rgba(60,110,225,.2) 68%,transparent 100%)}
 @media(max-width:1000px){#top{width:100%}}
 .eng .nm{white-space:nowrap}.eng.mod{flex-wrap:wrap}.eng.mod select{max-width:80px}
+.pitem.pk-tot{padding-left:50px}
+.pitem.pk-tot::before{display:none}
+.pitem.pk-tot .emb{left:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;box-shadow:0 0 0 2px #c9a24a,0 0 0 3px #4a3512,0 0 10px rgba(var(--g),.7),inset 0 0 7px rgba(0,0,0,.75)}
+.pitem.pk-tot .emb svg{width:20px;height:20px}
+.pitem.pk-tot{--g:150,190,255}.tt-If{--g:120,190,255}.tt-Repeat{--g:110,230,160}.tt-Branch{--g:255,165,100}.tt-Execute{--g:255,110,80}.tt-Choice{--g:215,150,255}.tt-Require{--g:255,205,90}.tt-Energy{--g:255,225,110}.tt-Define{--g:180,140,255}
+.pitem.pk-tot span:not(.emb){position:relative}
 </style>
 </head>
 <body>
@@ -456,6 +463,8 @@ const EMB={
  Branch:'<path d="M12 20 4.5 7M12 20V4M12 20l7.5-13"/><circle cx="4.5" cy="7" r="1.4"/><circle cx="12" cy="4" r="1.4"/><circle cx="19.5" cy="7" r="1.4"/>',
  Execute:'<path d="M12 3c.8 4 5.5 5.3 5.5 10.2a5.5 5.5 0 0 1-11 0c0-2.2 1-3.4 2.2-4.6.1 2 .9 3 2 3.4.4-3.2-.2-5.4 1.3-9z"/>',
  Choice:'<path d="M7 3.5l11 7.5-5.3 1.3 3 5.7-2.4 1.2-3-5.7-3.3 3.8z"/>',
+ Energy:'<path d="M13.5 2.5 5.5 13.5h5.5l-1 8 8.500-11.500H13z"/>',
+ Define:'<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM8 20a3 3 0 0 1-3-3M9 9h6M9 12.500h6"/>',
  Require:'<path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5 11h14v10H5zM12 15v3.2"/>'};
 function emblemEl(st){ const e=document.createElement('span'); e.className='emb'; e.innerHTML='<svg viewBox="0 0 24 24">'+(EMB[st]||'')+'</svg>'; return e; }
 let pendingFx=null;
@@ -728,7 +737,7 @@ function renderPalette(){
     if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
     list.appendChild(d); };
   if(tab==='totem'){
-    TOTEM_ITEMS.forEach(([k,name,desc])=>item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n){ pendingFx={id:n.id}; commit(); } }));
+    TOTEM_ITEMS.forEach(([k,name,desc])=>{ item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n){ pendingFx={id:n.id}; commit(); } }); const it=list.lastChild; it.classList.add('pk-tot','tt-'+k); it.insertBefore(emblemEl(k),it.firstChild); });
     return; }
   subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
   if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
