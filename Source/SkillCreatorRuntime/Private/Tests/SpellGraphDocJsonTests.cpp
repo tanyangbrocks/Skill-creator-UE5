@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 #include "SpellSaveSystem.h"
+#include "TotemLibrary.h"
+#include "SpellCompiler.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -102,6 +104,74 @@ bool FGraphDocJsonTest_SpellArrayField::RunTest(const FString&)
     if (!TestTrue(TEXT("舊存檔讀得進來"), FSpellSaveSystem::LoadGroupFromString(Old, OldBack))) return false;
     TestTrue(TEXT("舊存檔的技能沒有節點圖文件"), OldBack.Groups.Num() > 0 && OldBack.Groups[0].Slots.Num() == 1 && !OldBack.Groups[0].Slots[0].HasGraphDoc());
     TestEqual(TEXT("舊存檔的技能名稱不變"), OldBack.Groups[0].Slots[0].Name, FString(TEXT("g")));
+    return true;
+}
+
+// ── 舊技能搬進新欄位 ──────────────────────────────────────────────
+namespace
+{
+    // 一個舊式技能：單一圖騰積木（用圖騰庫裡第一個有對應動作刻印的非被動圖騰）
+    bool GdjMakeOldSpell(FSpellArray& Out)
+    {
+        const FTotemData* T = nullptr;
+        for (const FTotemData& X : FTotemLibrary::AllTotems())
+            if (X.Type != ETotemType::Passive && FTotemLibrary::DefaultActionEngraveId().Contains(X.TotemId)) { T = &X; break; }
+        if (!T) return false;
+        Out.Name = TEXT("舊技能");
+        FSpellSlot S; S.TotemId = T->TotemId; S.TotemType = T->Type; S.AbilityPointCost = T->BaseAbilityPointCost; S.ManaTypeKey = FName(TEXT("fire"));
+        Out.Slots.Add(S);
+        FTotemBlockArgs TA; TA.TotemId = T->TotemId; TA.TotemType = T->Type; TA.BaseAbilityPointCost = T->BaseAbilityPointCost; TA.ManaTypeKey = FName(TEXT("fire"));
+        TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+        B->Type = EBlockType::Totem;
+        B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FTotemBlockArgs>(TA));
+        TArray<TUniquePtr<FBlockNode>> Blocks;
+        Blocks.Add(MoveTemp(B));
+        Out.SetBlocks(MoveTemp(Blocks));
+        return true;
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGraphDocJsonTest_FillGraphDocs,
+    "SkillCreatorRuntime.GraphDocJson.FillGraphDocs",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FGraphDocJsonTest_FillGraphDocs::RunTest(const FString&)
+{
+    FSpellArray Old;
+    if (!TestTrue(TEXT("建得出舊技能"), GdjMakeOldSpell(Old))) return false;
+    FSpellArray Empty; Empty.Name = TEXT("空");
+    FSpellArray Had; Had.Name = TEXT("已有"); Had.GraphDocJson = TEXT("{\"keep\":1}");
+
+    FSpellGroup Group;
+    Group.Groups[0].Slots.Add(Old);
+    Group.Groups[0].Slots.Add(Empty);
+    Group.Groups[0].Slots.Add(Had);
+
+    const int32 OldSlotCount = Group.Groups[0].Slots[0].Slots.Num();
+    const FGraphDocFillReport Rep = FSpellSaveSystem::FillGraphDocs(Group);
+    TestEqual(TEXT("檢查 3 個技能"), Rep.Total, 3);
+    TestEqual(TEXT("1 個寫入"), Rep.Filled, 1);
+    TestEqual(TEXT("1 個空技能沒動"), Rep.NoBlocks, 1);
+    TestEqual(TEXT("1 個本來就有"), Rep.AlreadyHad, 1);
+    TestEqual(TEXT("沒有略過"), Rep.Skipped, 0);
+
+    const FSpellArray& Done = Group.Groups[0].Slots[0];
+    TestTrue(TEXT("舊技能有了節點圖文件"), Done.HasGraphDoc());
+    TestEqual(TEXT("舊的插槽原封不動"), Done.Slots.Num(), OldSlotCount);
+    TestTrue(TEXT("舊的積木樹還在"), Done.Blocks.IsValid() && !Done.Blocks->IsEmpty());
+    TestFalse(TEXT("空技能沒有被填"), Group.Groups[0].Slots[1].HasGraphDoc());
+    TestEqual(TEXT("已有的字串沒被覆蓋"), Group.Groups[0].Slots[2].GraphDocJson, FString(TEXT("{\"keep\":1}")));
+
+    // 寫進去的文件能讀回並降階編譯
+    FSpellGraphDocSaveData Doc; FSpellGraph G; FSpellGraphContents C; FString Err;
+    if (!TestTrue(TEXT("文件讀得回"), FSpellSaveSystem::LoadGraphDocFromString(Done.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, G, C, &Err))) return false;
+    const FLowerResult L = FNodeContentLowering::LowerEntry(G, C);
+    TestTrue(TEXT("降階成功"), L.Ok());
+
+    // 再呼叫一次：全部都「已有」或「沒動」，不重做
+    const FGraphDocFillReport Rep2 = FSpellSaveSystem::FillGraphDocs(Group);
+    TestEqual(TEXT("第二次不再寫入"), Rep2.Filled, 0);
+    TestEqual(TEXT("第二次舊技能算已有"), Rep2.AlreadyHad, 2);
     return true;
 }
 

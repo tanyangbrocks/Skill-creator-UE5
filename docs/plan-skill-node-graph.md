@@ -352,6 +352,11 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 
 **時機**：P3（新編輯器骨架）設計定案後即可開始，不必等 UE5 版做完；它也能讓使用者**在 UE5 版完成之前**先試操作並提出修改，降低重做成本。已預留一個空的網頁作品位置，尚未填內容。
 
+### 十之五、舊技能搬進 GraphDocJson（2026-12-23）
+
+`FSpellSaveSystem::FillGraphDocs(FSpellGroup&)` → `FGraphDocFillReport`：逐技能呼叫 `FSpellMigrator::Migrate`，**遷移完整（`bComplete`）且能力點前後相同**才把結果寫進 `GraphDocJson`；否則欄位維持空、保留舊技能並在報告寫原因。已有 `GraphDocJson` 的不重做、沒有積木樹的空技能不動，可重複呼叫。舊的插槽、積木樹、全域刻印完全不改，所以行為不變（新欄位目前沒人讀）。
+**尚未接進載入流程**：現在要由呼叫端主動呼叫，也不會自動存檔。何時呼叫（載入時？第一次開新編輯器時？）等新編輯器的開啟流程定案再決定，在那之前舊存檔完全不受影響。
+
 ### 十之四、新編輯器必須做在遊戲端（2026-12-23 確認）
 
 現況：遊戲內的積木編輯器是 `SkillCreatorRuntime` 的 `UBlockEditorWidget`（UMG）；`SkillCreatorUI` 外掛是 **Editor 類型**，依賴 `GraphEditor`、`UnrealEd`，打包後不存在。所以給玩家用的新編輯器（P3、P4）要做在 `SkillCreatorRuntime`，沿用 UMG＋程式碼建版面，節點與連線自己畫，不能用 `SGraphEditor`（原計畫與專案 `CLAUDE.md` 寫「Slate SGraphEditor」是不精確的，已更正）。外型與手感因此完全可自訂，代價是節點、連線、平移縮放、框選都要自己做。
