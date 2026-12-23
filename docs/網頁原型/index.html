@@ -469,7 +469,7 @@ setInterval(()=>{ if(!document.hidden&&linkSegs.length) renderLinks(); },80);
 // ───────── 背景：飄散的白色火星（拖著短尾巴的發光光絮）─────────
 (function(){ const cv=document.getElementById('embers'), cx=cv.getContext('2d'); let W=0,H=0,P=[];
   const fit=()=>{ const r=cv.getBoundingClientRect(); W=cv.width=Math.max(1,r.width|0); H=cv.height=Math.max(1,r.height|0); };
-  const mk=init=>{ const big=Math.random()<.18, by=Math.pow(Math.random(),.6); return {x:Math.random()*W*1.15-W*.1,y:init?H*(1-by*1.05):H+8+Math.random()*60,r:big?1.5+Math.random()*1.6:.5+Math.random()*1.1,vx:18+Math.random()*46,vy:-(26+Math.random()*80),ph:Math.random()*6.28,sw:10+Math.random()*30,life:0,max:4+Math.random()*7,a:.55+Math.random()*.45,tail:.05+Math.random()*.07}; };
+  const mk=init=>{ const dot=Math.random()<.5, big=Math.random()<.18, by=Math.pow(Math.random(),.6); if(dot) return {dot:1,x:Math.random()*W*1.15-W*.1,y:init?Math.random()*H:H+10,r:.9+Math.random()*3,vx:8+Math.random()*22,vy:-(14+Math.random()*34),ph:Math.random()*6.28,sw:6+Math.random()*16,life:0,max:7+Math.random()*9,a:.4+Math.random()*.6,tail:0}; return {x:Math.random()*W*1.15-W*.1,y:init?H*(1-by*1.05):H+8+Math.random()*60,r:big?1.5+Math.random()*1.6:.5+Math.random()*1.1,vx:18+Math.random()*46,vy:-(26+Math.random()*80),ph:Math.random()*6.28,sw:10+Math.random()*30,life:0,max:4+Math.random()*7,a:.55+Math.random()*.45,tail:.05+Math.random()*.07}; };
   fit(); window.addEventListener('resize',fit); for(let i=0;i<240;i++){ const q=mk(true); q.life=Math.random()*q.max; P.push(q); }
   let last=performance.now();
   (function loop(now){ requestAnimationFrame(loop); if(document.hidden) return; const dt=Math.min(.05,(now-last)/1000); last=now; if(!W||!H){ fit(); return; }
@@ -479,6 +479,7 @@ setInterval(()=>{ if(!document.hidden&&linkSegs.length) renderLinks(); },80);
     P.forEach((q,i)=>{ q.life+=dt; q.ph+=dt*2.2; const wx=Math.sin(q.ph)*q.sw, wy=Math.cos(q.ph*.7)*q.sw*.3, vx=q.vx+wx, vy=q.vy+wy; q.x+=vx*dt; q.y+=vy*dt;
       if(q.life>q.max||q.y<-20||q.x>W+20){ P[i]=mk(false); return; }
       const f=Math.min(1,q.life/.6,(q.max-q.life)/1.8)*(.7+.3*Math.sin(q.ph*4+i)); cx.globalAlpha=Math.max(0,q.a*f);
+      if(q.dot){ cx.shadowBlur=q.r*7; cx.beginPath(); cx.arc(q.x,q.y,q.r,0,6.283); cx.fill(); return; }
       cx.shadowBlur=q.r*6; cx.lineWidth=q.r*1.5; cx.beginPath(); cx.moveTo(q.x,q.y); cx.lineTo(q.x-vx*q.tail,q.y-vy*q.tail); cx.stroke();
       cx.beginPath(); cx.arc(q.x,q.y,q.r*.9,0,6.283); cx.fill(); });
     cx.globalAlpha=1; cx.shadowBlur=0; })(last); })();
