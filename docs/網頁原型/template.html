@@ -24,7 +24,9 @@ html,body{margin:0;height:100%;background:#071436;color:var(--text);font:13px/1.
 #main{display:grid;grid-template-columns:272px 1fr;min-height:0;grid-column:1}
 #top{grid-column:1}
 #right{grid-column:2;grid-row:1 / 3}
-#left,#right{overflow:auto;padding:10px}
+#right{overflow:auto;padding:10px}
+#left{position:relative;z-index:6;padding:0}
+#lscroll{height:100%;overflow:auto;padding:10px;scrollbar-width:none}#lscroll::-webkit-scrollbar{display:none}
 #left{background:rgba(6,16,46,.72);border-right:1px solid rgba(150,190,255,.2)}
 #right{display:flex;flex-direction:column;color:#fff;text-shadow:0 1px 4px rgba(0,0,30,.85);background:linear-gradient(90deg,transparent,rgba(4,12,38,.45) 30%)}
 #right .note,#right .row label{color:#b9c8ec}#right h4{color:#9fb8ee}
@@ -39,7 +41,7 @@ h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spac
 .tabs button{flex:1}.tabs button.on{border-color:var(--acc);color:var(--acc)}
 #pwrap{display:flex;gap:0;align-items:flex-start}
 #plist{flex:1;min-width:0}
-.chips{display:flex;flex-direction:column;gap:3px;margin-left:4px}
+.chips{position:absolute;left:100%;top:58px;display:flex;flex-direction:column;gap:3px}
 .chips .ct{flex:none;cursor:pointer;width:26px;text-align:center;word-break:break-all;line-height:1.25;font-size:12px;padding:8px 2px;border:1px solid var(--c);border-left:0;border-radius:0 9px 9px 0;color:var(--c);background:rgba(0,0,0,.25)}
 .chips .ct.on{background:color-mix(in srgb,var(--c) 32%,transparent);color:#fff;box-shadow:0 0 10px var(--c)}
 .pitem{display:flex;justify-content:space-between;gap:6px;margin:4px 0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:rgba(20,44,100,.55);cursor:grab;user-select:none}
@@ -61,7 +63,6 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 @keyframes hold{from{background:#241a1a}to{background:#b33}}
 .floatchip{position:fixed;z-index:200;pointer-events:none;padding:5px 10px;border:1px solid #fff;border-radius:8px;background:rgba(20,44,100,.92);box-shadow:0 0 14px #8cf;color:#fff}
 .node.dragging{pointer-events:none;z-index:50}
-#left,#plist{scrollbar-width:none}#left::-webkit-scrollbar{display:none}
 .edit{margin:6px 12px 0;padding:4px 6px;border:1px solid rgba(var(--g),.35);border-radius:8px;background:rgba(5,12,34,.55);font-size:12px}
 .edit .cap{color:#9fb0d6;font-size:11px;margin-bottom:2px}
 .node select,.node input{font-size:11px;padding:1px 4px;max-width:100%}
@@ -127,9 +128,10 @@ details summary{cursor:pointer;color:var(--dim)}
   <span class="crumb" id="crumb"></span>
  </div>
  <div id="main">
-  <div id="left">
+  <div id="left"><div id="lscroll">
    <div class="tabs"><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div>
-   <div id="pwrap"><div id="plist"></div><div class="chips" id="chips"></div></div>
+   <div id="plist"></div></div>
+   <div class="chips" id="chips"></div>
   </div>
   <div id="wrap">
    <div id="view"><svg id="links"></svg></div>
