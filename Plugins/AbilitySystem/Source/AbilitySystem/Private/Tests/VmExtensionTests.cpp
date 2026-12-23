@@ -518,10 +518,10 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     // 1) 取第 N 近存進變數，之後讀屬性（含 mp、maxmp）
     {
         TArray<TUniquePtr<FBlockNode>> Root;
-        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(1.f);   // 第 2 近＝Id 2
+        FEntityVarArgs Near = EvA(TEXT("e")); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(1.f);   // 第 2 近＝Id 2
         Root.Add(EntBlock(EBlockType::EntityNearest, Near));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("x"),  TEXT("x"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("hp"), TEXT("hp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("x"),  TEXT("x"))));
         FFakeWorld W;
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
         W.Bind(Ctx);
@@ -532,10 +532,10 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     // 2) 最近的 mp／maxmp
     {
         TArray<TUniquePtr<FBlockNode>> Root;
-        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
+        FEntityVarArgs Near = EvA(TEXT("e")); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
         Root.Add(EntBlock(EBlockType::EntityNearest, Near));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("mp"),    TEXT("mp"))));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("maxmp"), TEXT("maxmp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("mp"),    TEXT("mp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("maxmp"), TEXT("maxmp"))));
         FFakeWorld W;
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
         W.Bind(Ctx);
@@ -546,10 +546,10 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     // 3) 第 N 近超出範圍＝沒有實體：讀 0、位置向量為 0、動作忽略
     {
         TArray<TUniquePtr<FBlockNode>> Root;
-        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(9.f);
+        FEntityVarArgs Near = EvA(TEXT("e")); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(9.f);
         Root.Add(EntBlock(EBlockType::EntityNearest, Near));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
-        FEntityVarArgs St = EvA("e", TEXT("hp")); St.Value = FNumRef::Lit(10.f);
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("hp"), TEXT("hp"))));
+        FEntityVarArgs St = EvA(TEXT("e"), TEXT("hp")); St.Value = FNumRef::Lit(10.f);
         Root.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
         FFakeWorld W;
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
@@ -562,13 +562,13 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     {
         FFakeWorld W;
         TArray<TUniquePtr<FBlockNode>> Root;
-        FEntityVarArgs Near = EvA("e"); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
+        FEntityVarArgs Near = EvA(TEXT("e")); Near.Radius = FNumRef::Lit(100.f); Near.Index = FNumRef::Lit(0.f);
         Root.Add(EntBlock(EBlockType::EntityNearest, Near));
-        FEntityVarArgs St = EvA("e", TEXT("hp")); St.Value = FNumRef::Lit(10.f);
+        FEntityVarArgs St = EvA(TEXT("e"), TEXT("hp")); St.Value = FNumRef::Lit(10.f);
         Root.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
-        FEntityVarArgs Mv = EvA("e", TEXT("x")); Mv.Value = FNumRef::Lit(20.f);
+        FEntityVarArgs Mv = EvA(TEXT("e"), TEXT("x")); Mv.Value = FNumRef::Lit(20.f);
         Root.Add(EntBlock(EBlockType::StoreEntityPropOf, Mv));
-        FEntityVarArgs Vc = EvA("e", TEXT(""), TEXT("v"));
+        FEntityVarArgs Vc = EvA(TEXT("e"), TEXT(""), TEXT("v"));
         Root.Add(EntBlock(EBlockType::VecFromEntityVar, Vc));
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
         W.Bind(Ctx);
@@ -582,7 +582,7 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
         // 實體存起來後死亡：變數內容是 Id+1，這裡存 Id 1（＝2），再讓 Id 1 從世界消失
         W.Enemies.RemoveAt(0);
         TArray<TUniquePtr<FBlockNode>> Root2;
-        Root2.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        Root2.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("hp"), TEXT("hp"))));
         Root2.Add(EntBlock(EBlockType::StoreEntityPropOf, St));
         Root2.Add(EntBlock(EBlockType::VecFromEntityVar, Vc));
         FExecutionContext Ctx3(FSpellCompiler::Compile(Root2));
@@ -601,9 +601,9 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
         TUniquePtr<FBlockNode> Each = Blk(EBlockType::ForEachNearby);
         FQueryArgs Q; Q.Radius = FNumRef::Lit(100.f);
         Each->Params.Add("args", FInstancedStruct::Make<FQueryArgs>(Q));
-        Each->LoopBody.Add(EntBlock(EBlockType::EntityStore, EvA("last")));   // 每圈覆寫；最後留下最遠的
+        Each->LoopBody.Add(EntBlock(EBlockType::EntityStore, EvA(TEXT("last"))));   // 每圈覆寫；最後留下最遠的
         Root.Add(MoveTemp(Each));
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("last", TEXT("hp"), TEXT("hp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("last"), TEXT("hp"), TEXT("hp"))));
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
         W.Bind(Ctx);
         RunToEnd(Ctx);
@@ -612,7 +612,7 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     // 6) 沒有注入 EntityByIdFn：讀 0，不當掉
     {
         TArray<TUniquePtr<FBlockNode>> Root;
-        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA("e", TEXT("hp"), TEXT("hp"))));
+        Root.Add(EntBlock(EBlockType::GetEntityPropOf, EvA(TEXT("e"), TEXT("hp"), TEXT("hp"))));
         FExecutionContext Ctx(FSpellCompiler::Compile(Root));
         Ctx.InstanceVars.Add("e", 2.f);
         RunToEnd(Ctx);
