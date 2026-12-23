@@ -472,12 +472,15 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 #tmid{position:absolute;left:calc(var(--lw) + (100% - var(--lw))/2);top:0;height:50px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;transition:left .32s ease}
 #tmid .dots{gap:7px}
 #tright{position:absolute;right:14px;top:0;height:50px;display:flex;align-items:center;gap:6px}
+.iconbtn{width:34px;height:30px;display:grid;place-items:center;padding:0}
+.iconbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chips{top:68px !important}
 </style>
 </head>
 <body>
 <div id="app">
  <div id="top">
-  <button id="back">← 返回</button>
+  <button id="back" class="iconbtn" data-tip="返回"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <input id="name" placeholder="輸入技能整構名稱（必填）"><button id="dice" title="隨機抽名字">🎲</button>
   <span id="formSel"></span>
   <span id="tmid"><button id="undo" title="上一步（Ctrl+Z）">↶</button><span class="dots" id="dots"></span><button id="redo" title="重做（Ctrl+Y）">↷</button></span>
@@ -487,7 +490,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
  </div>
  <div id="main">
   <div id="left"><div id="lscroll">
-   <div class="tabs"><button id="lcol" class="lcol" data-tip="收合面板"><svg viewBox="0 0 24 24"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg></button><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div></div>
+   <div class="tabs"><div id="sw" class="sw"><i class="knob"></i><button id="tabTotem" class="on">圖騰</button><button id="tabEng">刻印</button></div><button id="lcol" class="lcol" data-tip="收合面板"><svg viewBox="0 0 24 24"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg></button></div>
    <div id="plist"></div></div>
    <div class="chips" id="chips"></div>
   </div>
