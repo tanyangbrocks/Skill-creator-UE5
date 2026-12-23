@@ -65,6 +65,22 @@ FString FSpellSaveSystem::SaveGroupToString(const FSpellGroup& Group)
     return Out;
 }
 
+FString FSpellSaveSystem::SaveGraphDocToString(const FSpellGraphDocSaveData& Doc)
+{
+    FString Out;
+    FJsonObjectConverter::UStructToJsonObjectString(Doc, Out, 0, 0, 0, nullptr, true);
+    return Out;
+}
+
+bool FSpellSaveSystem::LoadGraphDocFromString(const FString& Json, FSpellGraphDocSaveData& OutDoc)
+{
+    if (Json.IsEmpty()) return false;
+    FSpellGraphDocSaveData Parsed;
+    if (!FJsonObjectConverter::JsonObjectStringToUStruct(Json, &Parsed, 0, 0)) return false;
+    OutDoc = MoveTemp(Parsed);
+    return true;
+}
+
 bool FSpellSaveSystem::LoadGroupFromString(const FString& Json, FSpellGroup& OutGroup)
 {
     if (Json.IsEmpty()) return false;

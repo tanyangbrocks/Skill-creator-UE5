@@ -463,7 +463,7 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - **穩定輸出**：內容依節點 Id 排序、插槽依名稱排序，同樣的內容永遠存出相同結果。
 - **載入規則**：只擋「格式」問題（版本不合法或較新、節點 Id 不是正數或重複、同一刻印實例的插槽重複）；刻印樹的型別與內容問題交給驗證器與降階器回報，所以一個壞刻印不會讓整份技能打不開（與節點圖存檔同做法）。內容指向不存在的節點時略過該筆並回報警告。
 - **相容**：刻印以編號存，不存序號；結構名與欄位名寫進存檔後不可更名，新增欄位可以。
-- **限制**：①本批只做 USTRUCT 與轉換，**還沒接進 `FSpellArray`／`SpellSaveSystem` 的實際存讀檔，也沒有 JSON 字串轉換**（`AbilitySystem` 不依賴 JsonUtilities，轉換放 runtime 端），排在 P3；②尚無舊存檔批次遷移入口。
+- **限制**：①本批只做 USTRUCT 與轉換。JSON 字串轉換已補在 runtime 端 `FSpellSaveSystem`（`SaveGraphDocToString／LoadGraphDocFromString`，待 Build），**但還沒接進 `FSpellArray`／`SpellGroupJson` 的實際存讀檔**，排在 P3；②尚無舊存檔批次遷移入口。
 
 ### 十三之十四、戰技發動（2026-12-23，使用者決定，待 Build）
 
