@@ -95,7 +95,7 @@
 | `act_area_distant` | 遠距圓形衝擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_area_beam` | 射線衝擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_technique_sword` | 劍技發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
-| `act_technique_punch` | 拳擊發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
+| `act_technique_punch` | 打擊發動（原拳擊發動） | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_technique_shield` | 盾防發動 | Action | Linear | 0 | — | 有（`DispatchAction` 直接處理） | 動作刻印 | — |
 | `act_projectile_energy` | 能量投射發動 | Action | Linear | 0 | — | 經容器路徑（`ContainerActionIds`）；召喚物 AI 尚未實作（W-11） | 動作刻印 | — |
 | `act_projectile_physical` | 實物投射發動 | Action | Linear | 0 | — | 經容器路徑（`ContainerActionIds`）；召喚物 AI 尚未實作（W-11） | 動作刻印 | — |
@@ -214,7 +214,7 @@
 | 先不併（你的決定） | 變幻、領域、近戰武技、直線位移、瞬間位移、強制位移（擊退牽引）、無視防禦與無視抗性、限制型 5 個 | — | — | 你的判斷：實際做起來沒有看起來單純，有些概念我混淆了（例如減傷有自己的意思，與防禦、抗性是不同概念） | 先不併，各自保持獨立 | 日後有具體需求再評估 |
 | 撤回的提案 | 額外操作 4 個、替代效果 4 個、傷害轉化、能力操作、軌跡記錄與回播 | — | — | 概念不同，不符合準則 | 不併 | — |
 
-動作刻印 38 → 29（舊技能因子 29 個併成 20 個，加 9 個新的）；修飾刻印 54 → 52（霸體、無敵併入〔附加狀態〕）。
+動作刻印 38 → 28（舊技能因子 29 個併成 19 個，加 9 個新的；戰技發動再併 2 個）；修飾刻印 54 → 52（霸體、無敵併入〔附加狀態〕）。
 
 ### 已併入的三個刻印的選單內容
 

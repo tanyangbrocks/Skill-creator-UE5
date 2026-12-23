@@ -403,6 +403,12 @@ bool FNodeContentTest_MergedActions::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("投射物 %s 有對應動作刻印"), *O.ToString()),
             FNodeContentLowering::ResolveAction(Merged(TEXT("act_projectile"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
 
+    for (const FName& O : FNodeContentLowering::TechniqueOptions())
+        TestTrue(*FString::Printf(TEXT("戰技發動 %s 有對應動作刻印"), *O.ToString()),
+            FNodeContentLowering::ResolveAction(Merged(TEXT("act_technique"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+    TestTrue(TEXT("打擊（punch）換回舊編號"),
+        FNodeContentLowering::ResolveAction(Merged(TEXT("act_technique"), TEXT("punch")), Id, Err) && Id == FName(TEXT("act_technique_punch")));
+
     // 能力點跟著選單變：與舊式編號相同，且不同選單項不同（召喚精靈 15、召喚建築 22）
     const int32 Minion = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("minion")));
     const int32 Building = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("building")));

@@ -205,6 +205,12 @@ const TArray<FName>& FNodeContentLowering::ProjectileOptions()
     return V;
 }
 
+const TArray<FName>& FNodeContentLowering::TechniqueOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("sword")), FName(TEXT("punch")) };
+    return V;
+}
+
 bool FNodeContentLowering::ResolveAction(const FActionEntry& A, FName& OutLegacyId, FString& OutError)
 {
     if (!A.MergedId.IsNone())
@@ -213,6 +219,7 @@ bool FNodeContentLowering::ResolveAction(const FActionEntry& A, FName& OutLegacy
         if      (A.MergedId == TEXT("act_summon"))     Opts = &SummonOptions();
         else if (A.MergedId == TEXT("act_area"))       Opts = &AreaOptions();
         else if (A.MergedId == TEXT("act_projectile")) Opts = &ProjectileOptions();
+        else if (A.MergedId == TEXT("act_technique"))  Opts = &TechniqueOptions();
         if (!Opts) { OutError = FString::Printf(TEXT("找不到合併動作刻印「%s」"), *A.MergedId.ToString()); return false; }
         if (!Opts->Contains(A.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值「%s」不在選單內"), *A.MergedId.ToString(), *A.Option.ToString()); return false; }
         OutLegacyId = FName(*FString::Printf(TEXT("%s_%s"), *A.MergedId.ToString(), *A.Option.ToString()));

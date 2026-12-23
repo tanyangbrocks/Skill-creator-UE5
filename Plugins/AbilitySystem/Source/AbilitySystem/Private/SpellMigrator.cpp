@@ -328,9 +328,9 @@ namespace
                 return;
             }
             FActionEntry Act;
-            // 召喚、範圍衝擊、投射物三個家族已併成選單刻印：act_<家族>_<選單值> → (act_<家族>, 選單值)
+            // 召喚、範圍衝擊、投射物、戰技發動四個家族已併成選單刻印：act_<家族>_<選單值> → (act_<家族>, 選單值)
             {
-                static const TCHAR* Families[] = { TEXT("act_summon"), TEXT("act_area"), TEXT("act_projectile") };
+                static const TCHAR* Families[] = { TEXT("act_summon"), TEXT("act_area"), TEXT("act_projectile"), TEXT("act_technique") };
                 const FString IdStr = ActId.ToString();
                 for (const TCHAR* Fam : Families)
                 {

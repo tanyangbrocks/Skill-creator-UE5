@@ -188,7 +188,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_area_distant"),     TEXT("遠距圓形衝擊發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_area_beam"),        TEXT("射線衝擊發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_technique_sword"),  TEXT("劍技發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
-        Add(TEXT("act_technique_punch"),  TEXT("拳擊發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_technique_punch"),  TEXT("打擊發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_technique_shield"), TEXT("盾防發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_projectile_energy"),   TEXT("能量投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_projectile_physical"), TEXT("實物投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);

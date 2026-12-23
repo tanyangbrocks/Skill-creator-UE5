@@ -88,6 +88,7 @@ public:
     static const TArray<FName>& SummonOptions();       // minion, turret, guardian, weapon, building, vehicle
     static const TArray<FName>& AreaOptions();         // fan, around, distant, beam
     static const TArray<FName>& ProjectileOptions();   // energy, physical
+    static const TArray<FName>& TechniqueOptions();    // sword（劍技）, punch（打擊，原「拳擊」；空手可用）。※ 還沒檢查玩家是否持有對應武器
     // 動作 → 舊動作刻印編號（合併形式依選單換成對應編號）。兩種都沒填或選單值不在清單內時回傳 false 並說明原因。
     static bool ResolveAction(const FActionEntry& A, FName& OutLegacyId, FString& OutError);
 
