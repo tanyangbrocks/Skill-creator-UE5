@@ -437,6 +437,13 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 .eng.mod.chip input.num{flex:none;min-width:34px;width:38px}
 .float .eng.a .ap,.float .eng.mod .ap{display:none}
 .float .eng.a{color:#fff}
+
+/* 主流程接點固定靠左（左對齊的上下圖騰連線才會是直線） */
+.node .mdot{left:46px !important;margin-left:-10px !important}
+/* 流程刻印在左側清單維持青玉色 */
+.pitem.tile.pk-flow .ic.ei{background:radial-gradient(circle at 35% 30%,#6fe0c8,#0f4a58 75%);box-shadow:0 0 0 2px #d8b868,0 0 8px rgba(80,220,200,.6),inset 0 0 6px rgba(0,30,40,.6)}
+/* 提示訊息框：與懸浮提示相同 */
+.msg>div,.msg.e>div,.msg.w>div{padding:5px 12px;border-radius:8px;border:1px solid #c9a24a;background:rgba(10,18,50,.96);color:#ffeec4;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,20,.6);white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -478,7 +485,7 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 <script>
 /*DATA*/
 // ───────── 常數（與 C++ SpellGraph.h 一致）─────────
-const NW = 260;
+const NW = 260, MAINX = 46;
 const wOf=n=>{ const e=document.querySelector('#view .node[data-id="'+n.id+'"]')||document.querySelector('.node[data-id="'+n.id+'"]'); return e?e.offsetWidth:NW; };
 const MAX_ENERGY = 3, MAX_MANA_PER_ENERGY = 3, MANA_TYPE_LIMIT = 3, MIN_ARMS = 2, MAX_ARMS = 8;
 const STRUCT_NAME = {If:'如果',Repeat:'重複',Branch:'分流',Execute:'執行',Choice:'選擇',Require:'使用條件'};
@@ -1021,7 +1028,7 @@ function render(){
 const nodeEl = id => view.querySelector('.node[data-id="'+id+'"]');
 function portDown(e,n,p){ e.stopPropagation(); e.preventDefault(); if(n.ports[p]!=null){ delete n.ports[p]; commit(); toast('已斷線'); return; } startLink(n.id,p); }
 // ───────── 排版（強制）：主流程由上往下、細節分支由左往右（位置由結構算出，不存座標）─────────
-const HG=88, VG=40, PAD=30, PORTX=34;   // PX：連線從接孔外緣出發
+const HG=88, VG=40, PAD=30, PORTX=34;   // MAINX：往下的主流程接點距離圖騰左緣   // PX：連線從接孔外緣出發
 function computeLayout(){
   const seen=new Set();
   const dims=n=>{ const e=nodeEl(n.id); return {w:e?e.offsetWidth:NW,h:e?e.offsetHeight:100}; };
@@ -1048,7 +1055,7 @@ function drawLinks(extra){
     Object.entries(n.ports).forEach(([p,cid])=>{
       const c=node(cid), ce=nodeEl(cid); if(!c||!ce) return;
       if(isMain(n,p)){
-        const x1=n.x+pe.offsetWidth/2, y1=n.y+pe.offsetHeight, x2=c.x+ce.offsetWidth/2, y2=c.y, my=(y1+y2)/2;
+        const x1=n.x+MAINX, y1=n.y+pe.offsetHeight, x2=c.x+MAINX, y2=c.y, my=(y1+y2)/2;
         linkSegs.push({pts:[[x1,y1],[x1,my],[x2,my],[x2,y2-1]],col:'#6ab4ff'});
       } else {
         const r=pe.querySelector('.prow[data-port="'+p+'"]'); if(!r) return;
@@ -1102,7 +1109,7 @@ setInterval(()=>{ if(!document.hidden&&linkSegs.length) renderLinks(); },80);
 function select(id){ if(sel===id) return; sel=id; view.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',+e.dataset.id===id)); renderProps(); }
 function startLink(pid,port){
   const p=node(pid), pe=nodeEl(pid); let x1,y1;
-  if(isMain(p,port)){ x1=p.x+pe.offsetWidth/2; y1=p.y+pe.offsetHeight; } else { const r=pe.querySelector('.prow[data-port="'+port+'"]'); x1=p.x+pe.offsetWidth+PORTX; y1=p.y+r.offsetTop+r.offsetHeight/2; }
+  if(isMain(p,port)){ x1=p.x+MAINX; y1=p.y+pe.offsetHeight; } else { const r=pe.querySelector('.prow[data-port="'+port+'"]'); x1=p.x+pe.offsetWidth+PORTX; y1=p.y+r.offsetTop+r.offsetHeight/2; }
   const mv=ev=>{ const [x,y]=toCanvas(ev.clientX,ev.clientY); drawLinks('<path d="M'+x1+','+y1+' L'+x+','+y+'" stroke="#e8c24c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'); };
   const up=ev=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
     const t=document.elementFromPoint(ev.clientX,ev.clientY); const ne=t&&t.closest?t.closest('.node'):null;
@@ -1146,8 +1153,8 @@ function orth(x1,y1,x2,y2,main){ if(main){ const my=(y1+y2)/2; return 'M'+x1+','
 function showGhost(m){
   const g=document.createElement('div'); g.className='ghost'; g.style.left=m.tx+'px'; g.style.top=m.ty+'px'; g.style.width=wOf(m.dn)+'px'; g.style.height=m.dh+'px'; g.textContent=title(m.dn); view.appendChild(g);
   const main=isMain(m.kind==='child'?m.T:m.dn,m.p), col=main?'#6aa9ff':(m.p==='Gate'?'#e8c24c':'#5fcf8f'); let d;
-  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+wOf(m.T)/2,m.T.y+th,m.tx+wOf(m.dn)/2,m.ty,true):orth(m.T.x+wOf(m.T)+PORTX,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
-  else d=main?orth(m.tx+wOf(m.dn)/2,m.ty+m.dh,m.T.x+wOf(m.T)/2,m.T.y,true):orth(m.tx+wOf(m.dn)+PORTX,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
+  if(m.kind==='child'){ const th=nodeH(m.T); d=main?orth(m.T.x+MAINX,m.T.y+th,m.tx+MAINX,m.ty,true):orth(m.T.x+wOf(m.T)+PORTX,m.T.y+rowOff(m.T,m.p),m.tx,m.ty+19,false); }
+  else d=main?orth(m.tx+MAINX,m.ty+m.dh,m.T.x+MAINX,m.T.y,true):orth(m.tx+wOf(m.dn)+PORTX,m.ty+rowOff(m.dn,m.p),m.T.x,m.T.y+19,false);
   drawLinks('<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" opacity=".45"/>');
 }
 function overEl(ev,sel){ const t=document.elementFromPoint(ev.clientX,ev.clientY); return !!(t&&t.closest&&t.closest(sel)); }
