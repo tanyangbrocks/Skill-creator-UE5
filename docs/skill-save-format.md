@@ -32,6 +32,8 @@ FBlockTreeSaveData
 | `EOpCode`（指令碼） | 可改名、可調整 | 指令由編譯器即時產生，不寫進存檔 |
 | `FEngraveData.Element` | 值為元素 ID 字串（`Fire`、`Ice`…），`None`＝無元素 | 元素已由列舉改為 `FName`，字串值與舊列舉項目同名，舊存檔直接相容 |
 
+**`FSpellArray::GraphDocJson`（2026-12-23 新增）**：新模型（節點圖＋刻印內容，`FSpellGraphDocSaveData`）的 JSON 字串。空字串＝舊模型，舊存檔沒有此欄位，讀入視為空。目前只是存放處，編譯與施放尚未讀取它。
+
 需要改名或搬移結構時，必須同時做**遷移**：提高 `CurrentFormatVersion`，並在 `FBlockTreeSaveData::BuildNode` 讀入時，依 `FormatVersion` 把舊結構路徑／舊欄位名轉成新的。
 目前已知待遷移項目：`FApplyGasEffectArgs`（欄位 `StatusTagLeaf`）計畫改為 `FApplyStatusArgs`（欄位 `StatusId`），尚未執行。
 
