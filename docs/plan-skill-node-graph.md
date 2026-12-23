@@ -443,7 +443,7 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 
 ### 十三之十一、P2c 進度（2026-12-23）
 
-**P2c 已寫完，尚未在 UE 編譯**（`.h` 有變更，Build 前請關 Editor；預期新增 7 個測試，共 67 個：`AbilitySystem.Migration.{SingleTotem, ControlFlow, GlobalEngravings, DroppedAndUnsupported, Form, InputUntouched, CompileEquivalence}`）。
+**P2c 已在電腦 Build 通過，69 個測試全過**（2026-12-23；7 個遷移測試加合併動作刻印、附加狀態 2 個：`AbilitySystem.Migration.{SingleTotem, ControlFlow, GlobalEngravings, DroppedAndUnsupported, Form, InputUntouched, CompileEquivalence}`）。
 
 - 新檔：`Public/SpellMigrator.h`、`Private/SpellMigrator.cpp`、`Private/Tests/SpellMigratorTests.cpp`。小改：`NodeContent.h/.cpp`（`FNodeContent.GlobalMods` 放舊的全域刻印，降階時排在積木樹最前面；`FActionEntry.ManaTypeKey` 讓降階後的圖騰積木帶 MP 類型；`TotalPoints` 計入全域刻印）。
 - **介面**：`FSpellMigrator::Migrate(const FSpellArray&) → FMigrationResult { Graph, Contents, Notes, bComplete, OldPoints, NewPoints }`；`FormatReport` 產生報告文字。**純函式：不改輸入、不寫檔**；`bComplete＝false` 時呼叫端應保留舊技能。

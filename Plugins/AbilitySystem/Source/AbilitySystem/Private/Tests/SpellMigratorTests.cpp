@@ -132,7 +132,7 @@ bool FMigrationTest_ControlFlow::RunTest(const FString&)
     TArray<TUniquePtr<FBlockNode>> Blocks;
     Blocks.Add(MigTestTotemBlock(*T, TEXT("fire")));
     {
-        TUniquePtr<FBlockNode> If = MigTestBlock(EBlockType::If, MigTestCmp("hp", "<", 50.f), TEXT("cond"));
+        TUniquePtr<FBlockNode> If = MigTestBlock(EBlockType::If, MigTestCmp(TEXT("hp"), TEXT("<"), 50.f), TEXT("cond"));
         FWaitArgs W; W.Duration = FNumRef::Lit(1.f);
         If->ThenBranch.Add(MigTestBlock(EBlockType::Wait, W));
         If->ElseBranch.Add(MigTestPlain(EBlockType::Die));
@@ -381,7 +381,7 @@ bool FMigrationTest_CompileEquivalence::RunTest(const FString&)
     TArray<TUniquePtr<FBlockNode>> Blocks;
     Blocks.Add(MigTestTotemBlock(*T, TEXT("fire")));
     {
-        TUniquePtr<FBlockNode> If = MigTestBlock(EBlockType::If, MigTestCmp("hp", "<", 50.f), TEXT("cond"));
+        TUniquePtr<FBlockNode> If = MigTestBlock(EBlockType::If, MigTestCmp(TEXT("hp"), TEXT("<"), 50.f), TEXT("cond"));
         FWaitArgs W; W.Duration = FNumRef::Lit(1.f);
         If->ThenBranch.Add(MigTestBlock(EBlockType::Wait, W));
         If->ElseBranch.Add(MigTestPlain(EBlockType::Die));
