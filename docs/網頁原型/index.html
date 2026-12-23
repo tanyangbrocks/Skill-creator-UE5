@@ -45,7 +45,7 @@ h4{margin:12px 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spac
 #plist{flex:1;min-width:0}
 .chips{position:absolute;left:100%;top:58px;display:flex;flex-direction:column;gap:3px}
 .chips .ct{flex:none;cursor:pointer;width:26px;text-align:center;word-break:break-all;line-height:1.25;font-size:12px;padding:8px 2px;border:1px solid var(--c);border-left:0;border-radius:0 9px 9px 0;color:var(--c);background:rgba(0,0,0,.25)}
-.tgls{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}.tgl{cursor:pointer;font-size:12px;padding:3px 9px;border-radius:12px;border:1px solid var(--c);background:transparent;color:var(--c);opacity:.5}.tgl.on{opacity:1;background:color-mix(in srgb,var(--c) 28%,transparent);color:#fff}
+.acc{display:flex;align-items:center;gap:6px;margin:6px 0 2px;padding:6px 8px;border-left:3px solid var(--c);background:rgba(255,255,255,.06);border-radius:4px;cursor:pointer;user-select:none;color:var(--c);font-weight:600}.acc small{margin-left:auto;opacity:.7}.acc .ar{display:inline-block;transition:transform .15s}.acc.open .ar{transform:rotate(90deg)}
 .chips .ct.on{background:color-mix(in srgb,var(--c) 32%,transparent);color:#fff;box-shadow:0 0 10px var(--c)}
 .pitem{display:flex;justify-content:space-between;gap:6px;margin:4px 0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:rgba(20,44,100,.55);cursor:grab;user-select:none}
 .pitem:hover{border-color:var(--acc)}
@@ -495,7 +495,7 @@ trash.addEventListener('mousedown',e=>{ if(e.button!==0) return; trash.classList
 let tab='totem', sub='行動';
 const GCOL={行動:'#66d9ff',流程:'#ff7ab8',運算:'#c9ff7a',白:'#e8ecf5',橙:'#ff9a3c',藍:'#5a8dff',紅:'#ff5a5a',綠:'#5fcf8f',紫:'#b07aff',黃:'#ffd84a',黑:'#aab0c6',元素:'#4ee0d0',法則:'#d08cff'};
 const MODGROUPS=()=>[...new Set(DATA.mods.map(m=>m.group))];
-let modOff=new Set();
+let modOpen=new Set();
 function subTabs(){ return ['行動','修飾','流程','運算']; }
 function renderPalette(){
   document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
@@ -510,9 +510,11 @@ function renderPalette(){
   if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
   else if(sub==='運算') CALC_ITEMS.forEach(n=>{ const d=document.createElement('div'); d.className='pitem lock'; d.title='要做「條件拼裝」才能使用'; d.innerHTML='<span></span><small>待做</small>'; d.firstChild.textContent=n; list.appendChild(d); });
   else if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
-  else { const tg=document.createElement('div'); tg.className='tgls';
-    MODGROUPS().forEach(g=>{ const t=document.createElement('button'); t.className='tgl'+(modOff.has(g)?'':' on'); t.textContent=(g.match(/（(.+)）/)||[0,g])[1]; t.style.setProperty('--c',GCOL[g.split('（')[0]]||'#8d93a6'); t.onclick=()=>{ modOff.has(g)?modOff.delete(g):modOff.add(g); renderPalette(); }; tg.appendChild(t); }); list.appendChild(tg);
-    DATA.mods.filter(m=>!modOff.has(m.group)).forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); }); }
+  else MODGROUPS().forEach(g=>{ const open=modOpen.has(g), col=GCOL[g.split('（')[0]]||'#8d93a6';
+    const hd=document.createElement('div'); hd.className='acc'+(open?' open':''); hd.style.setProperty('--c',col);
+    const ms=DATA.mods.filter(m=>m.group===g); hd.innerHTML='<span class="ar">▸</span><span></span><small>'+ms.length+'</small>'; hd.children[1].textContent=(g.match(/（(.+)）/)||[0,g])[1];
+    hd.onclick=()=>{ open?modOpen.delete(g):modOpen.add(g); renderPalette(); }; list.appendChild(hd);
+    if(open) ms.forEach(m=>{ const lv=minLv(m), pt=m.opts&&m.opts.length?Math.min(...m.opts.map(o=>o.ap)):m.ap; item(m.name+(m.opts?'（選單）':''),(m.restr?'+':'')+pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:mod:'+m.id,lv>settings.level,()=>toast('把它拖到「執行」或「能量圖騰」節點上')); }); });
 }
 document.getElementById('tabTotem').onclick=()=>{ tab='totem'; renderPalette(); };
 document.getElementById('tabEng').onclick=()=>{ tab='eng'; renderPalette(); };
