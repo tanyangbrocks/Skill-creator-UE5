@@ -139,4 +139,8 @@ enum class EBlockType : uint8
 
     // GAS-4: apply a status GameplayEffect
     ApplyStatus,
+
+    // ── P1.5 引擎補強（節點化計畫第十三節）─────────────────
+    ReadPlayerStat,    // 讀玩家屬性（hp／mp／hpPct／mpPct…）進變數
+    ReadTookDamage,    // 讀「本幀是否受到傷害」（0／1）進變數
 };

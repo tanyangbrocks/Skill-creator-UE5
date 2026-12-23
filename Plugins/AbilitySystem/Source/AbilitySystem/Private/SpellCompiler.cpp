@@ -215,6 +215,8 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         case EBlockType::VecFromEntity:{ FVecFromEntityArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntity, A)); break; }
         case EBlockType::Raycast:     { FRaycastArgs   A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::Raycast,    A)); break; }
         case EBlockType::FocalPoint:  { FGetFocalPointArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetFocalPoint, A)); break; }
+        case EBlockType::ReadPlayerStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadPlayerStat, A)); break; }
+        case EBlockType::ReadTookDamage:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadTookDamage, A)); break; }
         case EBlockType::GetBattleStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadBattleStat, A)); break; }
         case EBlockType::RisingEdge:   { FEdgeArgs A; A.Cond = ReadCond(Block); Code.Add(MakeI(EOpCode::EdgeRising,  A)); break; }
         case EBlockType::FallingEdge:  { FEdgeArgs A; A.Cond = ReadCond(Block); Code.Add(MakeI(EOpCode::EdgeFalling, A)); break; }

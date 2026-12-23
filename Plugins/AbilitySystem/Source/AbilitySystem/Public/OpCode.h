@@ -98,4 +98,8 @@ enum class EOpCode : uint8
 
     // N 支依序輪流（第 1 次走第 1 支、第 2 次走第 2 支…循環；計數與 AlternateJump 共用 Ctx.AlternateCounts）
     SequentialJump,
+
+    // P1.5：把玩家屬性／本幀受傷讀進變數（使用 Ctx.PlayerStatsQuery／TookDamageThisTickFn）
+    ReadPlayerStat,
+    ReadTookDamage,
 };

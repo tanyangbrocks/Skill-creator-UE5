@@ -48,7 +48,7 @@ FBlockTreeSaveData
 |------|------|------|
 | 1 | 2026-12-22 | 加入 `FormatVersion` 欄位；格式本身與拆分前相同 |
 
-## `EBlockType` 序號表（目前 85 個）
+## `EBlockType` 序號表（目前 87 個）
 
 > 本表由 `BlockType.h` 的宣告順序產生，以原始碼為準；追加新值後請重新核對。
 
@@ -139,6 +139,8 @@ FBlockTreeSaveData
 | 82 | `Totem` |
 | 83 | `Engraving` |
 | 84 | `ApplyStatus` |
+| 85 | `ReadPlayerStat` |
+| 86 | `ReadTookDamage` |
 
 ## 參數結構（寫進存檔的 `F…Args`）
 

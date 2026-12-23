@@ -944,6 +944,26 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── ReadPlayerStat / ReadTookDamage（P1.5）────────────────
+        // 沒有注入對應函式時讀 0（與 ReadBattleStat 一致）。
+        case EOpCode::ReadPlayerStat:
+        case EOpCode::ReadTookDamage:
+        {
+            const FReadStatArgs* A = Instr.Payload.GetPtr<FReadStatArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                float Val = 0.f;
+                if (Instr.OpCode == EOpCode::ReadPlayerStat)
+                    Val = Ctx.PlayerStatsQuery ? Ctx.PlayerStatsQuery(A->StatName) : 0.f;
+                else
+                    Val = (Ctx.TookDamageThisTickFn && Ctx.TookDamageThisTickFn()) ? 1.f : 0.f;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
         // ── ReadBattleStat / ReadExecStat ─────────────────────────
         case EOpCode::ReadBattleStat:
         {
