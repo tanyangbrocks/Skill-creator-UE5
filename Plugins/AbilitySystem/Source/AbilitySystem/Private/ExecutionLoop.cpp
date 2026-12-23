@@ -202,6 +202,9 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
         ++Ctx.PC;
     }
 
+    // 〔選擇〕：等玩家選（ResolveChoice 會把狀態改回 Running）
+    if (Ctx.State == EExecutionState::WaitingChoice) return true;
+
     // OnReceive 訊號
     if (Ctx.State == EExecutionState::WaitingSignal)
     {
@@ -1228,6 +1231,22 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             int32& Calls = Ctx.AlternateCounts.FindOrAdd(Ctx.PC);
             Ctx.PC = A->Targets[Calls % A->Targets.Num()];
             ++Calls;
+            break;
+        }
+
+        // ── ChoiceJump（P1.5）：等玩家挑一支 ───────────────────────
+        case EOpCode::ChoiceJump:
+        {
+            const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
+            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            if (!Ctx.RequestChoiceFn)
+            {
+                Ctx.PC = A->Targets[0];   // 沒有選擇介面：不卡住，走第 1 支
+                break;
+            }
+            Ctx.PendingChoiceTargets = A->Targets;
+            Ctx.State = EExecutionState::WaitingChoice;
+            Ctx.RequestChoiceFn(A->Targets.Num());
             break;
         }
 

@@ -150,4 +150,5 @@ enum class EBlockType : uint8
     GetEntityPropOf,   // 讀實體變數所指實體的屬性
     StoreEntityPropOf, // 寫實體變數所指實體的屬性（hp 傷害、x／y／z 移動）
     VecFromEntityVar,  // 實體變數所指實體的座標 → 向量變數
+    ChoiceGate,        // 〔選擇〕：玩家在執行中挑一支（Arms）
 };

@@ -496,3 +496,10 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - 能量圖騰：`FSpellGraphLowering::LowerGuard` 取出條件，`FSpellCompiler::CompileGuard` 編成獨立片段，`FExecutionLoop::EvaluateGuard` 執行並回傳是否通過（沒跑完或條件不合法一律當不通過）。
 - **尚未接進遊戲的施放流程**：`USpellCaster::TryCast` 目前吃的是舊積木樹，沒有節點圖，所以「扣 MP 之前先評估門檻」要等節點圖成為施放來源（P3）才能接。核心的評估函式與測試已就緒。
 - 〔選擇〕：圖模型有 `Choice` 圖騰與埠，降階暫時回報不支援，等項目 9。
+
+**進度（項目 9 選擇，2026-12-23）**：已寫完並推上，**尚未在 UE 編譯**。
+- 新指令 `ChoiceJump`（積木 `ChoiceGate`）：執行到時進入新狀態 `WaitingChoice`，並呼叫新注入點 `RequestChoiceFn(支數)`（第 22 個）；玩家選定後呼叫 `Ctx.ResolveChoice(Index)`（或 `FSpellRunner::ResolveChoice`）才繼續，只走被選的那一支，之後的積木照常執行。
+- 暫停期間不會自己前進；超出範圍的選擇取最後一支、負數取第 1 支；沒有注入選擇介面時**不卡住**，直接走第 1 支。
+- 圖模型的〔選擇〕圖騰現在可降階成 `ChoiceGate`，支數規則同分流（2～8）。
+- **選擇介面本身尚未做**（P3、P4）：遊戲端目前沒有注入 `RequestChoiceFn`，所以遊戲裡會一律走第 1 支。
+- 〔選擇〕的能力點（5）要等能力點計算整合（P2）。

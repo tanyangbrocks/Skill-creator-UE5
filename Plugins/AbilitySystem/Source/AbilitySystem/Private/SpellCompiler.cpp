@@ -579,6 +579,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         }
 
         // ── RandomChoice ─────────────────────────────────────────
+        case EBlockType::ChoiceGate:
+        {
+            EmitArms(Block, EOpCode::ChoiceJump, Code, Tsm);
+            break;
+        }
+
         case EBlockType::SequentialGate:
         {
             EmitArms(Block, EOpCode::SequentialJump, Code, Tsm);

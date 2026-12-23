@@ -11,6 +11,7 @@ enum class EExecutionState : uint8
     WaitingSignal,      // OnReceive 等待廣播訊號
     WaitingCondition,   // DetectHp/Mp/Hit/EntityEnter 條件等待
     WaitingRisingEdge,
+    WaitingChoice,      // 〔選擇〕圖騰：等玩家挑一支效果（P1.5 項目 9）；由 ResolveChoice 恢復
     WaitingFallingEdge,
     Completed,
     Fizzled,            // 目標消失或 While 超限（MP 不退還）
@@ -102,6 +103,9 @@ public:
     TFunction<void(int32 Radius)>                                       AnchorAction;
     // 把施法者瞬移到指定座標（P1.5）；沒有注入時指令不做事。目標不可站立時由遊戲端決定是否忽略。
     TFunction<void(FVector Target)>                                     MoveSelfToFn;
+    // 〔選擇〕圖騰執行到時呼叫（P1.5，第 22 個注入點），參數是可選的支數；遊戲端顯示選擇介面，
+    // 玩家選定後呼叫 Ctx.ResolveChoice(Index)。沒有注入時不等待，直接走第 1 支。
+    TFunction<void(int32 OptionCount)>                                  RequestChoiceFn;
     // 依 Id 取單一實體（P1.5，第 21 個注入點）；實體已死亡或不存在時回傳空值。不受半徑限制。
     TFunction<TOptional<FEntityInfo>(int32 Id)>                         EntityByIdFn;
     TFunction<void()>                                                   RollbackAction;
@@ -125,6 +129,20 @@ public:
 
     // ── 等待狀態 ──────────────────────────────────────────────────
     FName WaitingSignalName;
+
+    // ── 選擇（P1.5）─────────────────────────────────────────────
+    // ChoiceJump 把各支的起點放這裡並進入 WaitingChoice；ResolveChoice 選定一支後跳過去繼續。
+    TArray<int32> PendingChoiceTargets;
+    // 玩家做出選擇（Index 從 0 起；超出範圍視為最後一支）。不在等待選擇時回傳 false，不做事。
+    bool ResolveChoice(int32 Index)
+    {
+        if (State != EExecutionState::WaitingChoice || PendingChoiceTargets.Num() == 0) return false;
+        const int32 Pick = FMath::Clamp(Index, 0, PendingChoiceTargets.Num() - 1);
+        PC = PendingChoiceTargets[Pick];
+        PendingChoiceTargets.Reset();
+        State = EExecutionState::Running;
+        return true;
+    }
     FName WaitingConditionKey;
     float WaitingConditionThreshold = 0.f;
 

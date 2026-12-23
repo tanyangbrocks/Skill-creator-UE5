@@ -30,6 +30,9 @@ public:
     // ── 清除已執行超過 MaxAgeSeconds 的技能整構（對應 Godot SpellRunner.PruneAfter）
     void PruneAfter(float MaxAgeSeconds);
 
+    // 玩家做出選擇：交給第一個正在等待選擇的技能（P1.5 項目 9）。沒有在等的回傳 false。
+    bool ResolveChoice(int32 Index);
+
     int32 GetActiveCount() const { return ActiveContexts.Num(); }
 
     // ── 遊戲層 callback（SpellRunner 在每次 InvokeTotem 等之後呼叫）──

@@ -111,4 +111,7 @@ enum class EOpCode : uint8
     GetEntityPropOf,
     StoreEntityPropOf,
     VecFromEntityVar,
+
+    // P1.5 項目 9：〔選擇〕。Payload 同 SequentialJump（FSequentialJumpArgs：各支起點）；進入 WaitingChoice 等玩家選。
+    ChoiceJump,
 };

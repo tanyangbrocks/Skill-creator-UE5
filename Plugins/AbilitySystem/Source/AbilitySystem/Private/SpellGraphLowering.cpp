@@ -76,8 +76,15 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
         case EStructureKind::Require:
             break;   // 只會出現在門檻埠，不會在鏈上；由 LowerGuard／LowerDefine 處理
         case EStructureKind::Choice:
-            AddUnsupported(Issues, Id, TEXT("「選擇」圖騰尚未支援降階（等待玩家選擇的執行狀態在 P1.5 項目 9）"));
+        {
+            TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::ChoiceGate);
+            B->Arms.SetNum(N->BranchArms);
+            for (int32 i = 0; i < N->BranchArms; ++i)
+                LowerPort(Graph, Payloads, *N, Arm(i), B->Arms[i], Issues, Visited);
+            B->SourceNodeId = Id;
+            Out.Add(MoveTemp(B));
             break;
+        }
 
         case EStructureKind::Execute:
             for (const FGraphBlock& GB : P->Blocks)

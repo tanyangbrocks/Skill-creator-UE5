@@ -6,6 +6,8 @@
 #include "SpellCompiler.h"
 #include "CondExpr.h"
 #include "NumExpr.h"
+#include "SpellGraph.h"
+#include "SpellGraphLowering.h"
 
 // P1.5 引擎補強（docs/plan-skill-node-graph.md 第十三節）的 VM 測試
 
@@ -652,6 +654,116 @@ bool FVmTest_EvaluateGuard::RunTest(const FString&)
     FCondExpr Bad; Bad.Root = 5;
     FExecutionContext Ctx(FSpellCompiler::CompileGuard(Bad));
     TestFalse(TEXT("不合法運算式不通過"), FExecutionLoop::EvaluateGuard(Ctx));
+    return true;
+}
+
+// ── 〔選擇〕：暫停等玩家選、選定後走那一支、沒有介面時走第 1 支 ──────────
+namespace
+{
+    TArray<FInstruction> BuildChoice(int32 ArmCount)
+    {
+        TArray<TUniquePtr<FBlockNode>> Root;
+        TUniquePtr<FBlockNode> C = Blk(EBlockType::ChoiceGate);
+        C->Arms.SetNum(ArmCount);
+        for (int32 i = 0; i < ArmCount; ++i) C->Arms[i].Add(SetVarBlock(TEXT("pick"), (float)(i + 1)));
+        Root.Add(MoveTemp(C));
+        Root.Add(SetVarBlock(TEXT("after"), 1.f));
+        return FSpellCompiler::Compile(Root);
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_Choice,
+    "AbilitySystem.VM.Choice",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_Choice::RunTest(const FString&)
+{
+    // 1) 執行到〔選擇〕就暫停並要求介面；選第 3 支後只走第 3 支，之後的積木照常執行
+    {
+        FExecutionContext Ctx(BuildChoice(3));
+        int32 Requested = 0;
+        Ctx.RequestChoiceFn = [&](int32 Count) { Requested = Count; };
+        RunToEnd(Ctx);
+        TestTrue(TEXT("進入等待選擇"), Ctx.State == EExecutionState::WaitingChoice);
+        TestEqual(TEXT("要求介面時帶支數"), Requested, 3);
+        TestEqual(TEXT("暫停期間任何一支都還沒走"), Ctx.InstanceVars.FindRef("pick"), 0.f);
+        TestEqual(TEXT("暫停期間後面的積木還沒走"), Ctx.InstanceVars.FindRef("after"), 0.f);
+        RunToEnd(Ctx);
+        TestTrue(TEXT("再多跑幾幀仍在等待（不會自己前進）"), Ctx.State == EExecutionState::WaitingChoice);
+
+        TestTrue(TEXT("選擇成功"), Ctx.ResolveChoice(2));
+        RunToEnd(Ctx);
+        TestEqual(TEXT("只走第 3 支"), Ctx.InstanceVars.FindRef("pick"), 3.f);
+        TestEqual(TEXT("之後的積木照常執行"), Ctx.InstanceVars.FindRef("after"), 1.f);
+        TestTrue(TEXT("結束"), Ctx.IsFinished());
+        TestFalse(TEXT("不在等待時 ResolveChoice 無效"), Ctx.ResolveChoice(0));
+    }
+    // 2) 超出範圍的選擇：視為最後一支；負數視為第 1 支
+    {
+        FExecutionContext Ctx(BuildChoice(2));
+        Ctx.RequestChoiceFn = [](int32) {};
+        RunToEnd(Ctx);
+        Ctx.ResolveChoice(99);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("99 → 最後一支"), Ctx.InstanceVars.FindRef("pick"), 2.f);
+    }
+    {
+        FExecutionContext Ctx(BuildChoice(2));
+        Ctx.RequestChoiceFn = [](int32) {};
+        RunToEnd(Ctx);
+        Ctx.ResolveChoice(-5);
+        RunToEnd(Ctx);
+        TestEqual(TEXT("-5 → 第 1 支"), Ctx.InstanceVars.FindRef("pick"), 1.f);
+    }
+    // 3) 沒有選擇介面：不卡住，走第 1 支
+    {
+        FExecutionContext Ctx(BuildChoice(3));
+        RunToEnd(Ctx);
+        TestEqual(TEXT("沒有介面走第 1 支"), Ctx.InstanceVars.FindRef("pick"), 1.f);
+        TestEqual(TEXT("並繼續執行"), Ctx.InstanceVars.FindRef("after"), 1.f);
+    }
+    return true;
+}
+
+// 節點圖：〔選擇〕圖騰降階成 ChoiceGate，各支對應各埠
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_ChoiceFromGraph,
+    "AbilitySystem.Graph.Lower.Choice",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_ChoiceFromGraph::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E  = G.AddEnergy();
+    const int32 Ch = G.AddStructure(EStructureKind::Choice);
+    G.Find(Ch)->BranchArms = 2;
+    G.Connect(E, SpellGraphPorts::Out(), Ch);
+    const int32 X0 = G.AddStructure(EStructureKind::Execute);
+    const int32 X1 = G.AddStructure(EStructureKind::Execute);
+    G.Connect(Ch, SpellGraphPorts::Arm(0), X0);
+    G.Connect(Ch, SpellGraphPorts::Arm(1), X1);
+    FGraphBlock B0; B0.Type = EBlockType::SetVar;
+    FSetVarArgs A0; A0.VarName = "pick"; A0.Value = FNumRef::Lit(10.f);
+    B0.Params.Add("args", FInstancedStruct::Make<FSetVarArgs>(A0));
+    FGraphBlock B1 = B0;
+    FSetVarArgs A1 = A0; A1.Value = FNumRef::Lit(20.f);
+    B1.Params.Add("args", FInstancedStruct::Make<FSetVarArgs>(A1));
+    P.FindOrAdd(X0).Blocks.Add(B0);
+    P.FindOrAdd(X1).Blocks.Add(B1);
+
+    FLowerResult R = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("降階無問題"), R.Ok());
+    TestEqual(TEXT("一個積木"), R.Blocks.Num(), 1);
+    if (R.Blocks.Num() != 1) return true;
+    TestTrue(TEXT("是 ChoiceGate"), R.Blocks[0]->Type == EBlockType::ChoiceGate);
+    TestEqual(TEXT("兩支"), R.Blocks[0]->Arms.Num(), 2);
+
+    FExecutionContext Ctx(FSpellCompiler::Compile(R.Blocks));
+    Ctx.RequestChoiceFn = [](int32) {};
+    RunToEnd(Ctx);
+    TestTrue(TEXT("等待選擇"), Ctx.State == EExecutionState::WaitingChoice);
+    Ctx.ResolveChoice(1);
+    RunToEnd(Ctx);
+    TestEqual(TEXT("選第 2 支 → 執行第 2 個執行圖騰"), Ctx.InstanceVars.FindRef("pick"), 20.f);
     return true;
 }
 

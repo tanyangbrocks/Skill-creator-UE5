@@ -304,7 +304,7 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
         case EGraphNodeKind::Structure:
             if (N.Structure == EStructureKind::Repeat && N.RepeatMode == ERepeatMode::Count && N.RepeatCount < 1)
                 Add(EGraphIssueCode::BadParameter, Err, N.Id, TEXT("重複次數至少為 1"));
-            if (N.Structure == EStructureKind::Branch && (N.BranchArms < MinBranchArms || N.BranchArms > MaxBranchArms))
+            if ((N.Structure == EStructureKind::Branch || N.Structure == EStructureKind::Choice) && (N.BranchArms < MinBranchArms || N.BranchArms > MaxBranchArms))
                 Add(EGraphIssueCode::BadParameter, Err, N.Id,
                     FString::Printf(TEXT("分流的支數需在 %d 到 %d 之間"), MinBranchArms, MaxBranchArms));
             if (N.Structure == EStructureKind::Branch && N.BranchMode == EBranchMode::OddEven && N.BranchArms != 2)
