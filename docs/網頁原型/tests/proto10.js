@@ -2,7 +2,7 @@ const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(
 await p.goto('file:///home/user/skill-creator-ue5/docs/網頁原型/index.html');await p.waitForTimeout(300);
 await p.evaluate(()=>{content(4).actions.push({id:'act_teleport',opt:null,mods:[]});commit();});await p.waitForTimeout(200);
 await p.click('.node[data-id="4"] .xs.v.empty .ic.sel');await p.click('#pmenu .mit:has-text("座標")');
-await p.evaluate(()=>{const a=content(4).actions.find(z=>z.id==='act_teleport');a.dest.x={k:'attr',who:'我',name:'血量'};commit();});
+await p.evaluate(()=>{const a=content(4).actions.find(z=>z.id==='act_teleport');a.dest.x={k:'attr',e:{k:'selfent'},name:'血量'};commit();});
 console.log(await p.evaluate(()=>JSON.stringify(C[4].actions.map(a=>[a.id,a.dest]))));
 await p.click('#tabEng');await p.click('#chips .ct:nth-child(4)');
 console.log('items',(await p.$$('#plist .pitem')).length);
