@@ -36,7 +36,11 @@ struct FModifierEntry
 struct FActionEntry
 {
     FEngraveExpr Expr;            // 新動作刻印（Root 有效時使用）
-    FName        LegacyActionId;  // 舊動作刻印編號（act_*）；非空時優先
+    FName        LegacyActionId;  // 舊動作刻印編號（act_*）；MergedId 為空且本欄非空時使用
+    // 合併後的動作刻印（召喚／範圍衝擊／投射物）：MergedId＝act_summon／act_area／act_projectile，Option＝選單值。
+    // 選單換了，圖騰基礎能力點、等級門檻、MP 消耗都跟著換（依選單項查舊動作刻印與圖騰庫）。MergedId 非空時優先。
+    FName        MergedId;
+    FName        Option;
     FName        ManaTypeKey;     // 舊動作刻印：此圖騰插槽注入的 MP 類型（遷移自舊存檔時帶入；None＝未指定）
     TArray<FModifierEntry> Mods;
 };
@@ -76,9 +80,23 @@ public:
     // 修飾刻印 → 舊刻印編號（合併刻印換回舊編號）。找不到或不允許時回傳 false 並說明原因。
     static bool ResolveModifier(const FModifierEntry& M, FName& OutLegacyId, FString& OutError);
     // 合併刻印的選單
-    static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath
+    static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）
     static const TArray<FName>& ElementOptions();   // metal, wood, water, fire, earth, ice, wind, light, dark, thunder, poison
     static const TArray<FName>& LawOptions();       // time, space, genesis, causality, cycle, life_death, soul, yin_yang, extreme, infinite, create, dimension, world, chaos
+
+    // 合併後的動作刻印選單（各自對應舊的 act_<家族>_<選單值>）
+    static const TArray<FName>& SummonOptions();       // minion, turret, guardian, weapon, building, vehicle
+    static const TArray<FName>& AreaOptions();         // fan, around, distant, beam
+    static const TArray<FName>& ProjectileOptions();   // energy, physical
+    // 動作 → 舊動作刻印編號（合併形式依選單換成對應編號）。兩種都沒填或選單值不在清單內時回傳 false 並說明原因。
+    static bool ResolveAction(const FActionEntry& A, FName& OutLegacyId, FString& OutError);
+
+    // 動作的 MP 消耗（依選單項）。**目前沒有任何選單項有定案數值，預設都是 0**；數值由遊戲端在啟動時登錄
+    // （RegisterActionMp，以舊動作刻印編號為鍵），或之後直接寫進資料表。TotalMp 加總所有動作。
+    // ⚠ 這只是計算函式；技能實際施放時的 MP 仍用 FSpellArray::BaseMpCost，接進施放與右側統計列在 P4。
+    static void  RegisterActionMp(FName LegacyActionId, float Mp);
+    static float ActionMp(const FActionEntry& A);
+    static float TotalMp(const FSpellGraphContents& Contents);
 
     // 能力點：舊動作刻印＝圖騰基礎點＋動作刻印本身；修飾刻印＝舊刻印的 TotalAbilityPointCost（含限制型為負）。
     // 新動作刻印本批為 0（成本待你決定）。遷移（P2c）用它核對前後總點數一致。

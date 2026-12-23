@@ -207,7 +207,8 @@ namespace
             { FName(TEXT("red_stun")), FName(TEXT("Stun")) },         { FName(TEXT("red_burn")), FName(TEXT("Burn")) },
             { FName(TEXT("red_bleed")), FName(TEXT("Bleed")) },       { FName(TEXT("red_petrify")), FName(TEXT("Petrify")) },
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
-            { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) } };
+            { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
+            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) } };
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
@@ -327,7 +328,22 @@ namespace
                 return;
             }
             FActionEntry Act;
-            Act.LegacyActionId = ActId;
+            // 召喚、範圍衝擊、投射物三個家族已併成選單刻印：act_<家族>_<選單值> → (act_<家族>, 選單值)
+            {
+                static const TCHAR* Families[] = { TEXT("act_summon"), TEXT("act_area"), TEXT("act_projectile") };
+                const FString IdStr = ActId.ToString();
+                for (const TCHAR* Fam : Families)
+                {
+                    const FString Prefix = FString(Fam) + TEXT("_");
+                    if (IdStr.StartsWith(Prefix))
+                    {
+                        Act.MergedId = FName(Fam);
+                        Act.Option = FName(*IdStr.RightChop(Prefix.Len()));
+                        break;
+                    }
+                }
+                if (Act.MergedId.IsNone()) Act.LegacyActionId = ActId;
+            }
             Act.ManaTypeKey = S->ManaTypeKey;
             for (const FEngraveData& E : S->LocalEngravings)
             {

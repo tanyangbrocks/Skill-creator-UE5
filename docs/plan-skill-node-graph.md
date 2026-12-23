@@ -454,6 +454,13 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - **驗證**：遷移後圖必須通過 `Validate`，降階必須成功；測試含「舊積木樹與遷移後降階的積木樹，編譯出的指令序列相同」與「降階後再同步插槽，全域刻印與能力點與舊技能相同」。
 - **本批限制（誠實列出）**：①刻印內容（`FNodeContent`）的**存檔格式還沒做**，遷移結果目前只在記憶體；要先補存檔格式（升 `FormatVersion`），才能真的落檔與接進載入流程，排在 P3 之前；②容器效果（內層技能整構）不在本次遷移範圍，報告會提醒另外遷移；③「重複」次數小於 1 的舊積木視為不支援；④遷移器靠測試用的合成技能驗證，尚未用真實玩家存檔跑過；⑤沒有批次入口（掃全部存檔、產生總報告），等存檔格式定案後再做。
 
+### 十三之十二、合併動作刻印與〔附加狀態〕（2026-12-23，使用者決定）
+
+- **準則**：同一種執行方式、只是對象不同才合併。使用者決定召喚、範圍衝擊、投射物、附加狀態可併，其餘（變幻、領域、武技、位移、強制位移、無視防禦與抗性、限制型等）先不併。
+- **程式**：`FActionEntry` 新增 `MergedId`（`act_summon`／`act_area`／`act_projectile`）與 `Option`；`FNodeContentLowering::ResolveAction` 把 (家族, 選單值) 換回舊編號 `act_<家族>_<選單值>`，所以降階、執行端、舊存檔都不變；舊式 `LegacyActionId` 仍可用。選單：召喚（minion、turret、guardian、weapon、building、vehicle）、範圍（fan、around、distant、beam）、投射物（energy、physical）。〔附加異常狀態〕改稱〔附加狀態〕（編號仍是 `attach_status`），選單加入 `SuperArmor`、`Invincible`（對應 `green_super_armor`、`green_invincible`），共 10 項。遷移器遇到這三個家族的舊動作會直接產生合併形式。
+- **換選單時 AP 與 MP 跟著換**：AP 依選單項查舊動作刻印與圖騰庫（`ActionPoints`，召喚精靈 15、召喚建築 22…）；MP 有 `RegisterActionMp`、`ActionMp`、`TotalMp`，**目前沒有任何選單項有定案數值，預設 0**，等使用者給數字。⚠ 技能實際施放仍用 `FSpellArray::BaseMpCost`，把選單項 MP 接進施放與右側統計列在 P4。
+- **測試**：新增 `NodeContent.MergedActions`、`NodeContent.AttachState`（預期共 69 個）。
+
 ### 十三之十、P2b 進度（2026-12-23）
 
 **P2b 已在電腦 Build 通過，60 個測試全過**（2026-12-23；0 錯誤 0 警告；新增 7 個測試：`NodeContent.*` 共 7 個，含端到端「刻印內容 → 積木樹 → 指令 → 執行」）。

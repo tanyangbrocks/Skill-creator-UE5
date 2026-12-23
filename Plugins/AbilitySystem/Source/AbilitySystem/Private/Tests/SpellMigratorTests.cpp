@@ -97,7 +97,7 @@ bool FMigrationTest_SingleTotem::RunTest(const FString&)
     int32 Actions = 0;
     FName ActId;
     for (const TPair<int32, FNodeContent>& KV : R.Contents)
-        for (const FActionEntry& A : KV.Value.Actions) { ++Actions; ActId = A.LegacyActionId; }
+        for (const FActionEntry& A : KV.Value.Actions) { ++Actions; FString Err; FNodeContentLowering::ResolveAction(A, ActId, Err); }
     TestEqual(TEXT("一個動作"), Actions, 1);
     TestTrue(TEXT("動作刻印編號對照正確"), ActId == FTotemLibrary::DefaultActionEngraveId().FindRef(T->TotemId));
 
@@ -220,7 +220,12 @@ bool FMigrationTest_GlobalEngravings::RunTest(const FString&)
     Round.SetBlocks(MoveTemp(Low.Blocks));
     FSpellSlotSync::SyncSlotsFromBlocks(Round);
     TestEqual(TEXT("往返：一個插槽"), Round.Slots.Num(), 1);
-    TestEqual(TEXT("往返：一個全域刻印"), Round.GlobalEngravings.Num(), 1);
+    // 降階時動作會輸出「圖騰積木＋動作標記刻印」，SyncSlotsFromBlocks 會把動作標記一起收成全域刻印（舊編輯器本來就是這樣），
+    // 所以只數非動作類別的刻印
+    int32 NonAction = 0;
+    for (const FEngraveData& E : Round.GlobalEngravings)
+        if (E.Category != EEngraveCategory::Action) ++NonAction;
+    TestEqual(TEXT("往返：一個（非動作）全域刻印"), NonAction, 1);
     TestTrue(TEXT("往返：插槽 MP 類型"), Round.Slots.Num() > 0 && Round.Slots[0].ManaTypeKey == FName(TEXT("fire")));
     TestEqual(TEXT("往返：能力點與舊技能相同"), FAbilityPointCalculator::CalculateTotalCost(Round), R.OldPoints);
     return true;

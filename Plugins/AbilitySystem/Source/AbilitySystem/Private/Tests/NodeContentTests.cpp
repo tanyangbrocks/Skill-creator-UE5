@@ -368,4 +368,94 @@ bool FNodeContentTest_EndToEnd::RunTest(const FString&)
     return true;
 }
 
+// ── 合併後的動作刻印：選單換了，能力點與 MP 跟著換 ─────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_MergedActions,
+    "AbilitySystem.NodeContent.MergedActions",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FNodeContentTest_MergedActions::RunTest(const FString&)
+{
+    auto Merged = [](const TCHAR* Id, const TCHAR* Opt)
+    {
+        FActionEntry A; A.MergedId = FName(Id); A.Option = FName(Opt);
+        return A;
+    };
+
+    // 解析：合併形式 → 舊動作刻印編號
+    FName Id; FString Err;
+    TestTrue(TEXT("召喚·建築可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), TEXT("building")), Id, Err));
+    TestTrue(TEXT("對應 act_summon_building"), Id == FName(TEXT("act_summon_building")));
+    TestTrue(TEXT("範圍·射線可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_area"), TEXT("beam")), Id, Err));
+    TestTrue(TEXT("對應 act_area_beam"), Id == FName(TEXT("act_area_beam")));
+    TestTrue(TEXT("投射物·實物可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_projectile"), TEXT("physical")), Id, Err));
+    TestFalse(TEXT("選單值不在清單內：失敗"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), TEXT("nope")), Id, Err));
+    TestFalse(TEXT("不存在的家族：失敗"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_nope"), TEXT("x")), Id, Err));
+    TestTrue(TEXT("舊式編號仍可用"), FNodeContentLowering::ResolveAction(LegacyAction(TEXT("act_dash")), Id, Err));
+
+    // 每個選單項都能解析成存在的動作刻印，而且都有圖騰基礎點
+    for (const FName& O : FNodeContentLowering::SummonOptions())
+        TestTrue(*FString::Printf(TEXT("召喚 %s 有對應動作刻印"), *O.ToString()),
+            FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+    for (const FName& O : FNodeContentLowering::AreaOptions())
+        TestTrue(*FString::Printf(TEXT("範圍 %s 有對應動作刻印"), *O.ToString()),
+            FNodeContentLowering::ResolveAction(Merged(TEXT("act_area"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+    for (const FName& O : FNodeContentLowering::ProjectileOptions())
+        TestTrue(*FString::Printf(TEXT("投射物 %s 有對應動作刻印"), *O.ToString()),
+            FNodeContentLowering::ResolveAction(Merged(TEXT("act_projectile"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+
+    // 能力點跟著選單變：與舊式編號相同，且不同選單項不同（召喚精靈 15、召喚建築 22）
+    const int32 Minion = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("minion")));
+    const int32 Building = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("building")));
+    TestEqual(TEXT("合併形式與舊式編號點數相同"), Minion, FNodeContentLowering::ActionPoints(LegacyAction(TEXT("act_summon_minion"))));
+    TestTrue(TEXT("換選單，能力點跟著變"), Minion != Building);
+
+    // MP 跟著選單變（數值由遊戲端登錄；沒登錄＝0）
+    TestEqual(TEXT("沒登錄的 MP 是 0"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("turret"))), 0.f);
+    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_minion")), 3.f);
+    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_building")), 9.f);
+    TestEqual(TEXT("召喚精靈 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("minion"))), 3.f);
+    TestEqual(TEXT("召喚建築 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("building"))), 9.f);
+    FSpellGraphContents C;
+    C.FindOrAdd(1).Actions = { Merged(TEXT("act_summon"), TEXT("minion")), Merged(TEXT("act_summon"), TEXT("building")) };
+    TestEqual(TEXT("總 MP＝各動作加總"), FNodeContentLowering::TotalMp(C), 12.f);
+    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_minion")), 0.f);     // 還原，避免影響其他測試
+    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_building")), 0.f);
+
+    // 降階：合併形式降成舊的圖騰積木與刻印積木，編號是換算後的舊編號
+    FSpellGraph G; FSpellGraphContents GC;
+    const int32 X = MakeExec(G, GC, { Merged(TEXT("act_area"), TEXT("fan")) });
+    FLowerResult Low = FNodeContentLowering::LowerEntry(G, GC);
+    TestTrue(TEXT("降階成功"), Low.Ok());
+    if (TestTrue(TEXT("有兩個積木（圖騰＋刻印）"), Low.Blocks.Num() >= 2))
+    {
+        const FInstancedStruct* IS = Low.Blocks[1]->Params.Find(FName(TEXT("args")));
+        const FEngravingBlockArgs* EA = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr;
+        TestTrue(TEXT("刻印積木是 act_area_fan"), EA && EA->EngraveId == FName(TEXT("act_area_fan")));
+    }
+    (void)X;
+
+    // 選單值不合法 → BadParameter，該動作不輸出
+    FSpellGraph G2; FSpellGraphContents GC2;
+    MakeExec(G2, GC2, { Merged(TEXT("act_area"), TEXT("nope")) });
+    TestTrue(TEXT("選單值不合法：回報錯誤"), HasBadParam(FNodeContentLowering::LowerEntry(G2, GC2).Issues));
+    return true;
+}
+
+// ── 〔附加狀態〕：加入霸體、無敵 ───────────────────────────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_AttachState,
+    "AbilitySystem.NodeContent.AttachState",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FNodeContentTest_AttachState::RunTest(const FString&)
+{
+    TestEqual(TEXT("選單共 10 項"), FNodeContentLowering::StatusOptions().Num(), 10);
+    FName Id; FString Err;
+    TestTrue(TEXT("霸體可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("SuperArmor")), Id, Err));
+    TestTrue(TEXT("霸體 → green_super_armor"), Id == FName(TEXT("green_super_armor")));
+    TestTrue(TEXT("無敵可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Invincible")), Id, Err));
+    TestTrue(TEXT("無敵 → green_invincible"), Id == FName(TEXT("green_invincible")));
+    TestFalse(TEXT("不在選單的值：失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Nope")), Id, Err));
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

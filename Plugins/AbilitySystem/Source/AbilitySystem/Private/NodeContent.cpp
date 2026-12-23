@@ -87,18 +87,22 @@ namespace
             const int32 Before = P.Blocks.Num();
             bool bOk = true;
 
-            if (!A.LegacyActionId.IsNone())
+            if (!A.MergedId.IsNone() || !A.LegacyActionId.IsNone())
             {
-                const FEngraveData* Act = FTotemLibrary::FindEngraving(A.LegacyActionId);
+                FName ActId; FString ActErr;
+                const bool bActOk = FNodeContentLowering::ResolveAction(A, ActId, ActErr);
+                const FEngraveData* Act = bActOk ? FTotemLibrary::FindEngraving(ActId) : nullptr;
                 const FTotemData* Totem = nullptr;
                 if (Act && Act->Category == EEngraveCategory::Action)
                 {
                     for (const TPair<FName, FName>& KV : FTotemLibrary::DefaultActionEngraveId())
-                        if (KV.Value == A.LegacyActionId) { Totem = FTotemLibrary::FindTotem(KV.Key); break; }
+                        if (KV.Value == ActId) { Totem = FTotemLibrary::FindTotem(KV.Key); break; }
                 }
                 if (!Act || Act->Category != EEngraveCategory::Action || !Totem)
                 {
-                    Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：找不到動作刻印「%s」"), *Where, *A.LegacyActionId.ToString())));
+                    Issues.Add(ContentIssue(NodeId, bActOk
+                        ? FString::Printf(TEXT("%s：找不到動作刻印「%s」"), *Where, *ActId.ToString())
+                        : FString::Printf(TEXT("%s：%s"), *Where, *ActErr)));
                     bOk = false;
                 }
                 else
@@ -110,7 +114,7 @@ namespace
                     TA.bActInserted = true;
                     TA.ManaTypeKey = A.ManaTypeKey;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Totem, TA));
-                    FEngravingBlockArgs EA; EA.EngraveId = A.LegacyActionId; EA.Points = 0.f;
+                    FEngravingBlockArgs EA; EA.EngraveId = ActId; EA.Points = 0.f;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
             }
@@ -165,7 +169,8 @@ namespace
 const TArray<FName>& FNodeContentLowering::StatusOptions()
 {
     static const TArray<FName> V = { FName(TEXT("Stun")), FName(TEXT("Burn")), FName(TEXT("Bleed")), FName(TEXT("Petrify")),
-        FName(TEXT("Fear")), FName(TEXT("Paralysis")), FName(TEXT("Frozen")), FName(TEXT("InstantDeath")) };
+        FName(TEXT("Fear")), FName(TEXT("Paralysis")), FName(TEXT("Frozen")), FName(TEXT("InstantDeath")),
+        FName(TEXT("SuperArmor")), FName(TEXT("Invincible")) };
     return V;
 }
 const TArray<FName>& FNodeContentLowering::ElementOptions()
@@ -183,6 +188,72 @@ const TArray<FName>& FNodeContentLowering::LawOptions()
     return V;
 }
 
+const TArray<FName>& FNodeContentLowering::SummonOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("minion")), FName(TEXT("turret")), FName(TEXT("guardian")),
+        FName(TEXT("weapon")), FName(TEXT("building")), FName(TEXT("vehicle")) };
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::AreaOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("fan")), FName(TEXT("around")), FName(TEXT("distant")), FName(TEXT("beam")) };
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::ProjectileOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("energy")), FName(TEXT("physical")) };
+    return V;
+}
+
+bool FNodeContentLowering::ResolveAction(const FActionEntry& A, FName& OutLegacyId, FString& OutError)
+{
+    if (!A.MergedId.IsNone())
+    {
+        const TArray<FName>* Opts = nullptr;
+        if      (A.MergedId == TEXT("act_summon"))     Opts = &SummonOptions();
+        else if (A.MergedId == TEXT("act_area"))       Opts = &AreaOptions();
+        else if (A.MergedId == TEXT("act_projectile")) Opts = &ProjectileOptions();
+        if (!Opts) { OutError = FString::Printf(TEXT("找不到合併動作刻印「%s」"), *A.MergedId.ToString()); return false; }
+        if (!Opts->Contains(A.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值「%s」不在選單內"), *A.MergedId.ToString(), *A.Option.ToString()); return false; }
+        OutLegacyId = FName(*FString::Printf(TEXT("%s_%s"), *A.MergedId.ToString(), *A.Option.ToString()));
+        return true;
+    }
+    if (!A.LegacyActionId.IsNone()) { OutLegacyId = A.LegacyActionId; return true; }
+    OutError = TEXT("動作刻印沒有指定");
+    return false;
+}
+
+namespace
+{
+    TMap<FName, float>& NodeContentActionMpTable()
+    {
+        static TMap<FName, float> T;
+        return T;
+    }
+}
+
+void FNodeContentLowering::RegisterActionMp(FName LegacyActionId, float Mp)
+{
+    NodeContentActionMpTable().Add(LegacyActionId, Mp);
+}
+
+float FNodeContentLowering::ActionMp(const FActionEntry& A)
+{
+    FName Id; FString Err;
+    if (!ResolveAction(A, Id, Err)) return 0.f;
+    const float* V = NodeContentActionMpTable().Find(Id);
+    return V ? *V : 0.f;
+}
+
+float FNodeContentLowering::TotalMp(const FSpellGraphContents& Contents)
+{
+    float Total = 0.f;
+    for (const TPair<int32, FNodeContent>& KV : Contents)
+        for (const FActionEntry& A : KV.Value.Actions)
+            Total += ActionMp(A);
+    return Total;
+}
+
 bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLegacyId, FString& OutError)
 {
     FName Id = M.Id;
@@ -193,7 +264,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
             { FName(TEXT("Stun")), FName(TEXT("red_stun")) },         { FName(TEXT("Burn")), FName(TEXT("red_burn")) },
             { FName(TEXT("Bleed")), FName(TEXT("red_bleed")) },       { FName(TEXT("Petrify")), FName(TEXT("red_petrify")) },
             { FName(TEXT("Fear")), FName(TEXT("red_fear")) },         { FName(TEXT("Paralysis")), FName(TEXT("red_paralyze")) },
-            { FName(TEXT("Frozen")), FName(TEXT("orange_freeze")) },  { FName(TEXT("InstantDeath")), FName(TEXT("red_instakill")) } };
+            { FName(TEXT("Frozen")), FName(TEXT("orange_freeze")) },  { FName(TEXT("InstantDeath")), FName(TEXT("red_instakill")) },
+            { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) } };
         Id = Map.FindRef(M.Option);
     }
     else if (Id == TEXT("attach_element"))
@@ -225,14 +297,15 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
 int32 FNodeContentLowering::ActionPoints(const FActionEntry& A)
 {
     int32 Total = 0;
-    if (!A.LegacyActionId.IsNone())
+    FName ActId; FString ActErr;
+    if (FNodeContentLowering::ResolveAction(A, ActId, ActErr))
     {
-        if (const FEngraveData* Act = FTotemLibrary::FindEngraving(A.LegacyActionId))
+        if (const FEngraveData* Act = FTotemLibrary::FindEngraving(ActId))
         {
             FEngraveData Copy = *Act; Copy.Points = 0;
             Total += Copy.TotalAbilityPointCost();
             for (const TPair<FName, FName>& KV : FTotemLibrary::DefaultActionEngraveId())
-                if (KV.Value == A.LegacyActionId)
+                if (KV.Value == ActId)
                 {
                     if (const FTotemData* T = FTotemLibrary::FindTotem(KV.Key)) Total += T->BaseAbilityPointCost;
                     break;
