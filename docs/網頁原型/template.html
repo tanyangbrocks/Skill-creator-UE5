@@ -316,6 +316,30 @@ svg.yn{width:18px;height:18px;vertical-align:middle;fill:none;stroke-width:2.6;s
 #pmenu.out{animation:mout .2s ease-in forwards;pointer-events:none}
 #pmenu .mit small{font-size:10px;color:#ffd27a;margin-top:-2px}
 #pmenu .mi{width:44px;height:44px}#pmenu .mi svg{width:26px;height:26px}
+/* ───── 左側面板：圖示方塊（每列兩個，拖曳圖示放進去；名稱在下，點數／等級放浮動提示）───── */
+#plist{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 2px 12px}
+#plist .acc{grid-column:1/-1}
+.pitem.tile{flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;margin:0;padding:12px 4px 8px;min-height:92px;text-align:center;min-width:0}
+.pitem.tile .tn{font-size:12px;line-height:1.25;max-height:2.5em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+.pitem.tile small{display:none}
+.pitem.tile::before,.pitem.tile::after{width:6px;height:6px}
+.pitem.tile>.ic,.pitem.tile>.emb{position:static;transform:none;width:46px;height:46px;margin:0;left:auto;top:auto;flex:none}
+.pitem.tile>.ic svg,.pitem.tile>.emb svg{width:28px;height:28px}
+.pitem.tile.pk-tot{padding-left:4px}
+.pitem.tile.pk-act,.pitem.tile.pk-flow,.pitem.tile.pk-mod,.pitem.tile.pk-calc{padding:12px 4px 8px;margin:0;border-radius:10px;font-weight:400;clip-path:none;font-family:inherit;text-shadow:none;color:#e8eeff}
+.pitem.tile.pk-act{background:linear-gradient(160deg,rgba(125,22,32,.6),rgba(40,16,30,.7));border:1px solid #fff4dc99}
+.pitem.tile.pk-flow{background:linear-gradient(160deg,rgba(15,74,88,.65),rgba(10,30,44,.7));border:1px solid #d8b86899}
+.pitem.tile.pk-mod{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 40%,rgba(10,20,50,.8)),rgba(10,20,50,.7));border:1px solid color-mix(in srgb,var(--c) 60%,transparent);margin-left:0}
+.pitem.tile.pk-calc{background:linear-gradient(160deg,rgba(20,70,100,.7),rgba(8,24,50,.75));border:1px solid #4de2ff88}
+.pitem .ic.mic{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),color-mix(in srgb,var(--c) 45%,#0b1640) 75%);box-shadow:0 0 0 2px var(--c),0 0 8px color-mix(in srgb,var(--c) 60%,transparent)}
+.pitem .ic.cic{background:radial-gradient(circle at 35% 30%,#2f8fb5,#0a2a4a 75%);box-shadow:0 0 0 2px #4de2ff,0 0 8px rgba(77,226,255,.5)}
+.pitem.tile.pk-act .ic.ei,.pitem.tile.pk-flow .ic.ei{position:static;width:46px;height:46px}
+.pitem.tile.lock{opacity:.5;filter:grayscale(.5)}
+.pitem.tile.pk-mod::before,.pitem.tile.pk-mod::after{display:none}
+.pitem .ic.mic{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#25407f),color-mix(in srgb,var(--c) 35%,#0b1640) 75%)}
+.pitem .ic.mic svg text{fill:#fff6d8}
+.pitem.tile.pk-calc::before,.pitem.tile.pk-calc::after,.pitem.tile.pk-act::before,.pitem.tile.pk-act::after{display:none}
+.pitem .ic.mic{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 32%,#25407f),color-mix(in srgb,var(--c) 18%,#0b1640) 75%)}
 </style>
 </head>
 <body>
@@ -955,17 +979,23 @@ function subTabs(){ return ['行動','流程','修飾','運算']; }
 function renderPalette(){
   document.getElementById('sw').classList.toggle('pg2',tab==='eng'); document.getElementById('tabTotem').classList.toggle('on',tab==='totem'); document.getElementById('tabEng').classList.toggle('on',tab==='eng');
   const chips=document.getElementById('chips'), list=document.getElementById('plist'); chips.innerHTML=''; list.innerHTML='';
+  const CATG={傷害:'⚔',控制:'⛓',改造:'⚙',侵略:'☠',輔助:'❦',額外操作:'✦',限制:'⚠'};
   const pkClass=(drag,d)=>{ if(drag.startsWith('pal:act:')){ const a=actDef(drag.slice(8)); return a&&a.flow?' pk-flow':' pk-act'; } if(drag.startsWith('pal:calc:')) return ' pk-calc'; if(drag.startsWith('pal:mod:')){ const m=modDef(drag.slice(8)); if(m){ d.style.setProperty('--c',GCOL[m.group.split('（')[0]]||'#8d93a6'); d.dataset.cat=(m.group.match(/（(.+)）/)||[0,''])[1]; } return ' pk-mod'; } return ''; };
-  const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':'')+pkClass(drag,d); d.innerHTML='<span></span><small></small>'; d.firstChild.textContent=label; d.lastChild.textContent=right;
-    if(lock){ d.title='玩家等級不足（右上 ⚙ 可改玩家等級）'; } else d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
-    { const mm=drag.match(/^pal:act:(.+)/); if(mm){ d.classList.add('pk-ico'); d.insertBefore(iconEl(mm[1],'ic pl'),d.firstChild); } }
+  const item=(label,right,drag,lock,click)=>{ const d=document.createElement('div'); d.className='pitem'+(lock?' lock':'')+pkClass(drag,d); d.classList.add('tile'); d.innerHTML='<span class="tn"></span>'; d.firstChild.textContent=label.replace('（選單）','');
+    d.dataset.tip=label.replace('（選單）','')+(right?'\n'+right.replace('🔒','需要 '):'')+(lock?'\n玩家等級不足（右上 ⚙ 可改玩家等級）':'');
+    if(!lock) d.addEventListener('mousedown',e=>dragStart(e,{type:'pal',data:drag,label},(drag.startsWith('pal:act:')||drag.startsWith('pal:mod:'))?()=>clickAdd(drag):click));
+    { const mm=drag.match(/^pal:(act|mod|calc):(.+)/); if(mm){ let ic;
+        if(mm[1]==='act') ic=iconEl(mm[2],'ic ei');
+        else if(mm[1]==='mod'){ ic=iconEl('mod:'+mm[2],'ic mic',CATG[d.dataset.cat]||'◆'); }
+        else ic=iconEl('calc:'+mm[2],'ic cic',label.slice(0,1));
+        d.insertBefore(ic,d.firstChild); } }
     list.appendChild(d); };
   if(tab==='totem'){
     TOTEM_ITEMS.forEach(([k,name,desc])=>{ item(name,'','pal:totem:'+k,false,()=>{ const n=(k==='Energy'||k==='Define')?addNode(k,null):addNode('Structure',k); if(n){ pendingFx={id:n.id}; commit(); } }); const it=list.lastChild; it.classList.add('pk-tot','tt-'+k); it.insertBefore(emblemEl(k),it.firstChild); });
     return; }
   subTabs().forEach(s=>{ const b=document.createElement('div'); b.className='ct'; const sn=s.split('（')[0], lab=(s.match(/（(.+)）/)||[0,s])[1]; b.textContent=lab; b.title=s; if(s===sub) b.classList.add('on'); b.style.setProperty('--c',GCOL[sn]||'#8d93a6'); b.onclick=()=>{ sub=s; renderPalette(); }; chips.appendChild(b); });
   if(sub==='流程') DATA.flow.forEach(a=>item(a.name+(a.opts?'（選單）':''),'0pt','pal:act:'+a.id,false,()=>toast('把它拖到「執行」節點上')));
-  else if(sub==='運算'){ CALC.forEach(d=>item(d[1],TYN[d[2]],'pal:calc:'+d[0],false,()=>toast('把它拖進條件欄位的插槽裡'))); CALC_TODO.forEach(n=>{ const d=document.createElement('div'); d.className='pitem lock'; d.title='還沒做'; d.innerHTML='<span></span><small>待做</small>'; d.firstChild.textContent=n; list.appendChild(d); }); }
+  else if(sub==='運算'){ CALC.forEach(d=>item(d[1],TYN[d[2]],'pal:calc:'+d[0],false,()=>toast('把它拖進條件欄位的插槽裡'))); CALC_TODO.forEach(n=>{ const d=document.createElement('div'); d.className='pitem tile lock'; d.dataset.tip=n+'\n還沒做'; d.innerHTML='<span class="tn"></span>'; d.firstChild.textContent=n; d.insertBefore(iconEl('x','ic',n.slice(0,1)),d.firstChild); list.appendChild(d); }); }
   else if(sub==='行動') DATA.actions.forEach(a=>{ const lv=minLv(a), pt=a.opts?Math.min(...a.opts.map(o=>o.ap)):a.ap; item(a.name+(a.opts?'（選單）':''),pt+'pt'+(lv>1?' 🔒LV'+lv:''),'pal:act:'+a.id,lv>settings.level,()=>toast('把它拖到「執行」節點上')); });
   else MODGROUPS().forEach(g=>{ const open=modOpen.has(g), col=GCOL[g.split('（')[0]]||'#8d93a6';
     const hd=document.createElement('div'); hd.className='acc'+(open?' open':''); hd.style.setProperty('--c',col);
