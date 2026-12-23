@@ -175,6 +175,66 @@ bool FLowerTest_CondExpr::RunTest(const FString&)
     return true;
 }
 
+// ── 使用條件（門檻）：連線規則、取出條件、定義圖騰以「如果」包住 Body ───────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_Require,
+    "AbilitySystem.Graph.Lower.Require",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLowerTest_Require::RunTest(const FString&)
+{
+    FSpellGraph G; FSpellGraphPayloads P;
+    const int32 E   = G.AddEnergy();
+    const int32 Def = G.AddDefine(TEXT("護盾"));
+    const int32 Rq1 = G.AddStructure(EStructureKind::Require);
+    const int32 Rq2 = G.AddStructure(EStructureKind::Require);
+    const int32 Ex  = G.AddStructure(EStructureKind::Execute);
+    const int32 Ex2 = G.AddStructure(EStructureKind::Execute);
+
+    // 連線規則：門檻埠只接使用條件；使用條件只能接門檻埠
+    TestTrue(TEXT("使用條件接到輸出埠：不合法"), G.Connect(E, SpellGraphPorts::Out(), Rq1) == EGraphConnectResult::InvalidPort);
+    TestTrue(TEXT("執行接到門檻埠：不合法"), G.Connect(E, SpellGraphPorts::Gate(), Ex) == EGraphConnectResult::InvalidPort);
+    TestTrue(TEXT("使用條件接到門檻埠"), G.Connect(E, SpellGraphPorts::Gate(), Rq1) == EGraphConnectResult::Ok);
+    TestTrue(TEXT("門檻埠只能一個"), G.Connect(E, SpellGraphPorts::Gate(), Rq2) == EGraphConnectResult::PortOccupied);
+    TestTrue(TEXT("使用條件沒有輸出埠"), G.Connect(Rq1, SpellGraphPorts::After(), Ex) == EGraphConnectResult::InvalidPort);
+    TestTrue(TEXT("定義圖騰也有門檻埠"), G.Connect(Def, SpellGraphPorts::Gate(), Rq2) == EGraphConnectResult::Ok);
+    TestTrue(TEXT("能量圖騰 Out 照常"), G.Connect(E, Out(), Ex) == EGraphConnectResult::Ok);
+    TestTrue(TEXT("定義圖騰 Body 照常"), G.Connect(Def, SpellGraphPorts::Body(), Ex2) == EGraphConnectResult::Ok);
+    P.FindOrAdd(Ex2).Blocks.Add(Act(1.f));
+    TestEqual(TEXT("FindGate（能量）"), G.FindGate(E), Rq1);
+    TestEqual(TEXT("FindGate（定義）"), G.FindGate(Def), Rq2);
+    TestEqual(TEXT("FindGate（沒有）"), G.FindGate(Ex), (int32)INDEX_NONE);
+
+    // 取出條件
+    P.FindOrAdd(Rq1).Cond = Cmp(TEXT(">"), 100.f);
+    FCondExpr Out1;
+    TestTrue(TEXT("能量圖騰有使用條件"), FSpellGraphLowering::LowerGuard(G, P, E, Out1));
+    TestTrue(TEXT("單一比較條件包成運算式"), Out1.IsValid() && Out1.Nodes.Num() == 1);
+    FCondExpr None;
+    TestFalse(TEXT("沒有使用條件的節點"), FSpellGraphLowering::LowerGuard(G, P, Ex, None));
+
+    // 運算式優先於單一條件
+    FCondExpr& Ce = P.FindOrAdd(Rq2).CondExpr;
+    const int32 A = Ce.AddLeaf(Cmp(TEXT("<"), 5.f)); const int32 B = Ce.AddLeaf(Cmp(TEXT(">"), 1.f));
+    Ce.AddAnd(A, B);
+    FCondExpr Out2;
+    TestTrue(TEXT("定義圖騰有使用條件"), FSpellGraphLowering::LowerGuard(G, P, Def, Out2));
+    TestEqual(TEXT("用的是運算式（3 個節點）"), Out2.Nodes.Num(), 3);
+
+    // 定義圖騰：Body 被「如果」包住；能量圖騰的入口鏈不受影響（門檻另外評估）
+    FLowerResult RD = FSpellGraphLowering::LowerDefine(G, P, Def);
+    TestTrue(TEXT("定義降階無問題"), RD.Ok());
+    TestEqual(TEXT("只剩一個積木（如果）"), RD.Blocks.Num(), 1);
+    if (RD.Blocks.Num() == 1)
+    {
+        TestTrue(TEXT("是「如果」"), RD.Blocks[0]->Type == EBlockType::If);
+        TestTrue(TEXT("帶 condExpr"), RD.Blocks[0]->Params.Contains(FName(TEXT("condExpr"))));
+        TestEqual(TEXT("Body 在成立分支裡"), RD.Blocks[0]->ThenBranch.Num(), 1);
+    }
+    FLowerResult RE = FSpellGraphLowering::LowerEntry(G, P);
+    TestTrue(TEXT("入口降階無問題"), RE.Ok());
+    return true;
+}
+
 // ── 重複：四種模式 ───────────────────────────────────────
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowerTest_Repeat,
     "AbilitySystem.Graph.Lower.Repeat",

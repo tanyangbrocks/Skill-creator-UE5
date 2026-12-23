@@ -89,6 +89,19 @@ namespace
     }
 }
 
+bool FExecutionLoop::EvaluateGuard(FExecutionContext& Ctx)
+{
+    FExecutionLoop Loop;
+    for (int32 i = 0; i < 16 && !Ctx.IsFinished(); ++i)
+    {
+        Loop.ResetTick();
+        Loop.Step(Ctx, 0.f);
+    }
+    if (!Ctx.IsFinished()) return false;
+    const float* G = Ctx.InstanceVars.Find(FName(TEXT("_guard")));
+    return G && *G > 0.5f;
+}
+
 float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ctx)
 {
     if (!Ref.Var.IsNone())

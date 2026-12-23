@@ -180,6 +180,26 @@ void FSpellCompiler::PatchForEach(TArray<FInstruction>& Code, int32 Idx, int32 L
 
 // ── 公開入口 ─────────────────────────────────────────────────────
 
+TArray<FInstruction> FSpellCompiler::CompileGuard(const FCondExpr& Expr)
+{
+    auto SetGuard = [](float V)
+    {
+        TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+        B->Type = EBlockType::SetVar;
+        FSetVarArgs A; A.VarName = FName(TEXT("_guard")); A.Value = FNumRef::Lit(V);
+        B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSetVarArgs>(A));
+        return B;
+    };
+    TUniquePtr<FBlockNode> If = MakeUnique<FBlockNode>();
+    If->Type = EBlockType::If;
+    If->Params.Add(FName(TEXT("condExpr")), FInstancedStruct::Make<FCondExpr>(Expr));
+    If->ThenBranch.Add(SetGuard(1.f));
+    If->ElseBranch.Add(SetGuard(0.f));
+    TArray<TUniquePtr<FBlockNode>> Root;
+    Root.Add(MoveTemp(If));
+    return Compile(Root);
+}
+
 TArray<FInstruction> FSpellCompiler::Compile(
     const TArray<TUniquePtr<FBlockNode>>& Blocks,
     const TMap<FName, FName>& TotemSlotMap)

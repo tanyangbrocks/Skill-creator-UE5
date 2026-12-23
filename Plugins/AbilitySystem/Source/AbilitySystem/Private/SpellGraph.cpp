@@ -91,9 +91,11 @@ TArray<FName> FSpellGraph::PortsOf(const FGraphNode& Node)
     {
     case EGraphNodeKind::Energy:
         Out.Add(SpellGraphPorts::Out());
+        Out.Add(SpellGraphPorts::Gate());
         break;
     case EGraphNodeKind::Define:
         Out.Add(SpellGraphPorts::Body());
+        Out.Add(SpellGraphPorts::Gate());
         break;
     case EGraphNodeKind::Structure:
         switch (Node.Structure)
@@ -108,9 +110,12 @@ TArray<FName> FSpellGraph::PortsOf(const FGraphNode& Node)
             Out.Add(SpellGraphPorts::After());
             break;
         case EStructureKind::Branch:
+        case EStructureKind::Choice:
             for (int32 i = 0; i < Node.BranchArms; ++i) Out.Add(SpellGraphPorts::Arm(i));
             Out.Add(SpellGraphPorts::After());
             break;
+        case EStructureKind::Require:
+            break;   // 沒有輸出埠
         case EStructureKind::Execute:
             Out.Add(SpellGraphPorts::After());
             break;
@@ -159,6 +164,9 @@ EGraphConnectResult FSpellGraph::Connect(int32 ParentId, FName Port, int32 Child
     if (!IsValidPort(*Parent, Port)) return EGraphConnectResult::InvalidPort;
     if (Parent->Ports.Contains(Port)) return EGraphConnectResult::PortOccupied;
     if (Child->Kind != EGraphNodeKind::Structure) return EGraphConnectResult::ChildIsRoot;
+    // 門檻埠只接使用條件，使用條件也只能接門檻埠
+    const bool bChildIsRequire = Child->Structure == EStructureKind::Require;
+    if ((Port == SpellGraphPorts::Gate()) != bChildIsRequire) return EGraphConnectResult::InvalidPort;
     if (FindParent(ChildId) != INDEX_NONE) return EGraphConnectResult::ChildAlreadyLinked;
 
     // 環檢查：從 Parent 一路往上游走，若遇到 Child 就會形成環

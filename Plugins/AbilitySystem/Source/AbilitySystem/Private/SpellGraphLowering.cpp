@@ -73,6 +73,12 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
 
         switch (N->Structure)
         {
+        case EStructureKind::Require:
+            break;   // 只會出現在門檻埠，不會在鏈上；由 LowerGuard／LowerDefine 處理
+        case EStructureKind::Choice:
+            AddUnsupported(Issues, Id, TEXT("「選擇」圖騰尚未支援降階（等待玩家選擇的執行狀態在 P1.5 項目 9）"));
+            break;
+
         case EStructureKind::Execute:
             for (const FGraphBlock& GB : P->Blocks)
             {
@@ -186,6 +192,20 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
     }
 }
 
+bool FSpellGraphLowering::LowerGuard(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads,
+                                     int32 OwnerId, FCondExpr& OutExpr)
+{
+    const int32 GateId = Graph.FindGate(OwnerId);
+    const FGraphNode* G = Graph.Find(GateId);
+    if (!G || G->Kind != EGraphNodeKind::Structure || G->Structure != EStructureKind::Require) return false;
+    const FGraphPayload* P = Payloads.Find(GateId);
+    FGraphPayload Empty;
+    if (!P) P = &Empty;
+    if (!P->CondExpr.IsEmpty()) OutExpr = P->CondExpr;
+    else { OutExpr = FCondExpr(); OutExpr.AddLeaf(P->Cond); }
+    return true;
+}
+
 FLowerResult FSpellGraphLowering::LowerEntry(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads)
 {
     FLowerResult R;
@@ -203,5 +223,17 @@ FLowerResult FSpellGraphLowering::LowerDefine(const FSpellGraph& Graph, const FS
     if (!D || D->Kind != EGraphNodeKind::Define) return R;
     TSet<int32> Visited;
     LowerPort(Graph, Payloads, *D, Body(), R.Blocks, R.Issues, Visited);
+
+    // 使用條件：呼叫時先檢查，不符就整段略過（以「如果」包住 Body，不需要新增指令）
+    FCondExpr Gate;
+    if (LowerGuard(Graph, Payloads, DefineId, Gate) && R.Blocks.Num() > 0)
+    {
+        TUniquePtr<FBlockNode> If = MakeBlock(EBlockType::If);
+        If->Params.Add(FName(TEXT("condExpr")), FInstancedStruct::Make<FCondExpr>(Gate));
+        If->ThenBranch = MoveTemp(R.Blocks);
+        If->SourceNodeId = Graph.FindGate(DefineId);
+        R.Blocks.Reset();
+        R.Blocks.Add(MoveTemp(If));
+    }
     return R;
 }

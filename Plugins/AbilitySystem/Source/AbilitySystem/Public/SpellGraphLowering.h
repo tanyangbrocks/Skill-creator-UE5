@@ -52,6 +52,11 @@ public:
     // 從某個定義圖騰的 Body 降階（供呼叫刻印使用）
     static FLowerResult LowerDefine(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads, int32 DefineId);
 
+    // 使用條件（門檻）：取出能量／定義圖騰門檻埠上的條件。沒有使用條件回傳 false。
+    // 能量圖騰的門檻必須在「扣 MP 之前」由施放端先評估（見 FSpellCompiler::CompileGuard、FExecutionLoop::EvaluateGuard）；
+    // 定義圖騰的門檻已由 LowerDefine 以「如果」包住 Body（不符就略過）。
+    static bool LowerGuard(const FSpellGraph& Graph, const FSpellGraphPayloads& Payloads, int32 OwnerId, FCondExpr& OutExpr);
+
     // 由編譯後的指令找回節點圖上的節點：回傳該指令的來源節點 Id（PC 越界或無來源時為 INDEX_NONE）
     static int32 NodeIdAtPc(const TArray<FInstruction>& Code, int32 Pc)
     {

@@ -619,4 +619,40 @@ bool FVmTest_EntityVariables::RunTest(const FString&)
     return true;
 }
 
+// ── 使用條件片段：編成獨立程式、在扣 MP 之前評估 ───────────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVmTest_EvaluateGuard,
+    "AbilitySystem.VM.EvaluateGuard",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVmTest_EvaluateGuard::RunTest(const FString&)
+{
+    // 條件：玩家 hp > 100 且 非（本幀受傷）
+    FCondExpr E;
+    FConditionArgs HpOk;
+    HpOk.Type = EConditionType::Compare; HpOk.Left = FNumRef::Ref("hp"); HpOk.Right = FNumRef::Lit(100.f); HpOk.Op = ">";
+    const int32 A = E.AddLeaf(HpOk);
+    FConditionArgs Hit;
+    Hit.Type = EConditionType::Compare; Hit.Left = FNumRef::Ref("hit"); Hit.Right = FNumRef::Lit(0.5f); Hit.Op = ">";
+    const int32 H = E.AddLeaf(Hit);
+    const int32 NH = E.AddNot(H);
+    E.AddAnd(A, NH);
+
+    auto Run = [&](float Hp, float Hurt)
+    {
+        FExecutionContext Ctx(FSpellCompiler::CompileGuard(E));
+        Ctx.InstanceVars.Add("hp", Hp);
+        Ctx.InstanceVars.Add("hit", Hurt);
+        return FExecutionLoop::EvaluateGuard(Ctx);
+    };
+    TestTrue(TEXT("hp=150、沒受傷 → 通過"), Run(150.f, 0.f));
+    TestFalse(TEXT("hp=50 → 不通過"), Run(50.f, 0.f));
+    TestFalse(TEXT("hp=150 但受傷 → 不通過"), Run(150.f, 1.f));
+
+    // 不合法的運算式：保守視為不通過
+    FCondExpr Bad; Bad.Root = 5;
+    FExecutionContext Ctx(FSpellCompiler::CompileGuard(Bad));
+    TestFalse(TEXT("不合法運算式不通過"), FExecutionLoop::EvaluateGuard(Ctx));
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -23,7 +23,10 @@
 enum class ESpellForm : uint8 { Instant, Declare, Passive };
 
 enum class EGraphNodeKind : uint8 { Energy, Define, Structure };
-enum class EStructureKind : uint8 { If, Repeat, Branch, Execute };
+// 序號只能在尾端追加（存檔以序號儲存）。
+//   Choice（選擇）：玩家在執行中挑一支效果；埠同分流（Arm0…＋After）。引擎端的等待選擇狀態見 P1.5 項目 9，降階尚未支援。
+//   Require（使用條件）：只能接在能量／定義圖騰的「門檻」埠，自己沒有輸出埠；一個條件欄位（內容放在載荷的 Cond／CondExpr）。
+enum class EStructureKind : uint8 { If, Repeat, Branch, Execute, Choice, Require };
 
 // 「如果」的觸發方式（取代原本的如果／條件剛成立／條件剛結束／條件首次成立）
 enum class EIfTrigger : uint8 { WhileTrue, RisingEdge, FallingEdge, FirstTrue };
@@ -39,6 +42,7 @@ namespace SpellGraphPorts
     inline const FName& Body()  { static const FName N(TEXT("Body"));  return N; }   // 定義圖騰、重複（每次）
     inline const FName& Then()  { static const FName N(TEXT("Then"));  return N; }   // 如果：成立
     inline const FName& Else()  { static const FName N(TEXT("Else"));  return N; }   // 如果：不成立
+    inline const FName& Gate()  { static const FName N(TEXT("Gate"));  return N; }   // 能量／定義圖騰右側的「門檻」埠，只接使用條件
     inline const FName& After() { static const FName N(TEXT("After")); return N; }   // 結構圖騰做完之後
     inline FName Arm(int32 Index) { return FName(*FString::Printf(TEXT("Arm%d"), Index)); }  // 分流的第 N 支
 }
@@ -131,6 +135,13 @@ struct ABILITYSYSTEM_API FSpellGraph
     int32 AddStructure(EStructureKind Kind);
 
     // ── 查詢 ────────────────────────────────────────────
+    // 能量／定義圖騰的使用條件節點 Id（門檻埠上的那個）；沒有則 INDEX_NONE
+    int32 FindGate(int32 OwnerId) const
+    {
+        const FGraphNode* N = Find(OwnerId);
+        const int32* G = N ? N->Ports.Find(SpellGraphPorts::Gate()) : nullptr;
+        return G ? *G : (int32)INDEX_NONE;
+    }
     FGraphNode*       Find(int32 Id);
     const FGraphNode* Find(int32 Id) const;
     int32 CountKind(EGraphNodeKind Kind) const;

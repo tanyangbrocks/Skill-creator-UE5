@@ -18,6 +18,10 @@ class ABILITYSYSTEM_API FSpellCompiler
 {
 public:
     // TotemSlotMap: totemId → slotRef（供 BlockType::Totem 積木轉換）
+    // 把使用條件編成獨立片段：執行完後變數 GuardResultVar（"_guard"）為 1（條件成立）或 0。
+    // 施放端在扣 MP 之前用 FExecutionLoop::EvaluateGuard 跑它。
+    static TArray<FInstruction> CompileGuard(const FCondExpr& Expr);
+
     static TArray<FInstruction> Compile(
         const TArray<TUniquePtr<FBlockNode>>& Blocks,
         const TMap<FName, FName>& TotemSlotMap = TMap<FName, FName>());
