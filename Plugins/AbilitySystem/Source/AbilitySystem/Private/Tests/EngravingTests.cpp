@@ -179,7 +179,9 @@ bool FEngraveTest_Validate::RunTest(const FString&)
     }
     // 降階遇到不合法的樹：回傳 false 並帶問題
     {
-        FEngraveExpr E; E.Root = PlayerStat(E, TEXT("hp"));
+        // 數值刻印當條件已合法（自動轉型，2026-12-24 決定），改用座標刻印當條件根（仍然型別不符）
+        FEngraveExpr E; E.Root = E.Add(N(TEXT("coord")));
+        E.SetNumber(E.Root, N(TEXT("x")), 1.f); E.SetNumber(E.Root, N(TEXT("y")), 1.f); E.SetNumber(E.Root, N(TEXT("z")), 1.f);
         FCondExpr Out; TArray<FEngraveIssue> Issues;
         TestFalse(TEXT("不合法不降階"), FEngraveLowering::LowerCondition(E, TEXT("t"), Out, Issues));
         TestTrue(TEXT("帶有問題說明"), Issues.Num() > 0);

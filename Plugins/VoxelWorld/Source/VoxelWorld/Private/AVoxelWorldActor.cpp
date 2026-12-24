@@ -374,14 +374,14 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
     FRealtimeMeshStreamSet StreamSet = FGreedyMesher::Build(TileWorld, MC);
 
     const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
-    const FRealtimeMeshSectionGroupKey GroupKey =
-        FRealtimeMeshSectionGroupKey::Create(0, MCName);
+    const FRealtimeMeshBufferSetKey GroupKey =
+        FRealtimeMeshBufferSetKey::Create(0, MCName);
 
     if (CreatedMegaChunks.Contains(MC))
-        RMCMesh->UpdateSectionGroup(GroupKey, MoveTemp(StreamSet));
+        RMCMesh->UpdateBufferSet(GroupKey, MoveTemp(StreamSet));
     else
     {
-        RMCMesh->CreateSectionGroup(GroupKey, MoveTemp(StreamSet));
+        RMCMesh->CreateBufferSet(GroupKey, MoveTemp(StreamSet));
         CreatedMegaChunks.Add(MC);
     }
 
@@ -403,12 +403,12 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
         FRealtimeMeshStreamSet PassSet = FGreedyMesher::Build(
             TileWorld, MC, EGreedyMeshFilter::PassthroughOnly);
         const FName PTName = FName(*FString::Printf(TEXT("PT_%d_%d_%d"), MC.X, MC.Y, MC.Z));
-        const FRealtimeMeshSectionGroupKey PTKey = FRealtimeMeshSectionGroupKey::Create(0, PTName);
+        const FRealtimeMeshBufferSetKey PTKey = FRealtimeMeshBufferSetKey::Create(0, PTName);
         if (CreatedPassthroughChunks.Contains(MC))
-            RMCPassthroughMesh->UpdateSectionGroup(PTKey, MoveTemp(PassSet));
+            RMCPassthroughMesh->UpdateBufferSet(PTKey, MoveTemp(PassSet));
         else
         {
-            RMCPassthroughMesh->CreateSectionGroup(PTKey, MoveTemp(PassSet));
+            RMCPassthroughMesh->CreateBufferSet(PTKey, MoveTemp(PassSet));
             CreatedPassthroughChunks.Add(MC);
         }
     }

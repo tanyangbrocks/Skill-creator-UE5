@@ -1,6 +1,6 @@
 # UE 5.7 → 5.9 升級風險清單（升級前的靜態檢查）
 
-*建立：2026-12-24 ｜ 狀態：**純靜態推測，沒有編譯過** ｜ 依據：讀本專案的 `.uproject`、各 `Build.cs`、`Config/DefaultEngine.ini`，並用關鍵字統計各引擎 API 的用量 ｜ 相關：`docs/plan-ai-ue-operation.md` 第六節
+*建立：2026-12-24 ｜ 狀態：**第一至四節是升級前的靜態推測；第五節是 2026-12-24 在 Windows 實際編譯的結果** ｜ 依據：讀本專案的 `.uproject`、各 `Build.cs`、`Config/DefaultEngine.ini`，並用關鍵字統計各引擎 API 的用量 ｜ 相關：`docs/plan-ai-ue-operation.md` 第六節
 
 > **誠實聲明**：我沒有 5.9 的 API 清單，搜尋也沒有找到 5.7→5.9 的完整破壞性變更表（只有 Mover 外掛有專屬遷移指南，本專案沒用到 Mover）。
 > 下面是「依用量與歷史經驗推測哪裡最可能出錯」，排序是我的判斷，**不是事實**；實際以編譯結果為準。檔案數是 `grep` 統計（排除 `RealtimeMeshComponent-master`）。
@@ -59,3 +59,22 @@
 3. `run-all-tests.ps1`（Automation 測試，確認既有 96 個測試仍通過）。
 4. 打包 Standalone，進遊戲看地形是否正常（RMC）。
 5. 若要啟用新的 `SkillEditorUI` 外掛：在 `.uproject` 的 `Plugins` 加 `{"Name":"SkillEditorUI","Enabled":true}`，編譯後跑 `-Filter "SkillEditorUI"`。
+
+## 五、實際結果（2026-12-24，Windows、UE 5.9 已安裝版）
+
+> 依據：實際在 `_split` 工作樹編譯與跑測試的輸出；上面第二節的排序是推測，這一節才是事實。
+
+**編譯**
+- `Target.cs` 必須升級：`SkillCreatorUE5.Target.cs`／`SkillCreatorUE5Editor.Target.cs` 的 `DefaultBuildSettings = V6`、`IncludeOrderVersion = Unreal5_7` 在 5.9 會被 UBT 拒絕（`SkillCreatorUE5Editor modifies the values of properties: [ReturnTypeWarningLevel: Off != Error, …]`，與引擎預編的共用部分不一致）。已改成 `BuildSettingsVersion.V8`、`EngineIncludeOrderVersion.Unreal5_9`。沒有採用 `BuildEnvironment = Unique`（引擎模組會整個重編）。
+- **RealtimeMeshComponent 舊版（v5.3.2，Fab 版）在 5.9 編不過**（1272 個錯誤）：`TChooseClass` 移除、`Nanite::FResources::ImposterIndex` 移除、`FVertexFactoryType::SupportsPrimitiveIdStream` 移除、`FMeshBatchElement::bIsSplineProxy` 移除、`FString::Printf` 格式檢查變嚴。上游 `master`（v5.4.1，2026-12-12，README 標 5.5～5.9）已處理這些；換上 `master` 後整專案 0 錯誤。上游 `master` 的 `SectionGroup` API 改名為 `BufferSet`，`AVoxelWorldActor.cpp` 已同步改名（舊版沒有新名稱，因此舊版外掛不能再用）。
+- RMC 上游 issue #303（5.8.2 網格在 base pass 不顯示，只有線框；繞法：`DrawType = Dynamic`）仍開著，**5.9 是否有同樣問題未驗證，要打包進遊戲看地形**。搜尋「5.9」在上游 issue 為 0 筆。
+- 其餘專案端的 5.9 編譯錯誤只有兩處（皆為 unity build 的 include 運氣）：`ADebrisActor.cpp` 缺 `ASkillCreatorCharacter.h`；`NodeContentTests.cpp` 與 `EngraveConversionTests.cpp` 的 `Nm` 輔助函式重複定義（已改名 `NcNm`）。
+- 面板宿主專案（`Hosts/SkillPanelHost`）：`SkEdModelTests.cpp` 第一個 include 必須是同名標頭（UHT 規則）；已補。
+
+**StructUtils**：`InstancedStruct.h` 已在引擎核心 `CoreUObject`（`StructUtils/InstancedStruct.h`，專案 include 寫法相同，不必改）。外掛本體仍在但標示 5.5 起棄用，UBT 每次警告「即將移除」，目前不影響編譯。之後要清掉依賴時：`.uproject`、`AbilitySystem`／`SkillEditorUI`／`SkillCreatorCore`／`SkillCreatorUI` 的 `Build.cs` 與 `.uplugin` 拿掉 `StructUtils`，並同步 `check_ability_system_standalone.py` 的白名單。
+
+**其他確認**：`EditorStyle` 模組在 5.9 仍存在；GPU 路徑用到的 RDG／RHI API（`FRHIGPUBufferReadback`、`RHICreateGPUFence(const FName&)`、`QueueBufferUpload／Extraction`、`RegisterExternalBuffer`、`CreateStructuredDesc`）標頭都在，**且已編譯通過**（編得過不代表 GPU 模擬在 5.9 執行正確，未驗證）。
+
+**測試**：`AbilitySystem`、`SkillCreatorCore`、`SkillCreatorRuntime`、`SkillEditorUI` 共 105 個專案測試全過（另有 16 個引擎 `System.AbilitySystem.*` 因輸出導向的 PipeReadChild 問題失敗，與專案無關，忽略）。`AbilitySystem.Engrave.Validate` 最初失敗，原因是舊斷言仍假設「數值刻印當條件根不合法」，與 D3 自動轉型不符，已改用座標刻印當不合法根。
+
+**還沒驗證**：打包 Standalone、進遊戲看地形（RMC）、GPU CA 實際執行、`DefaultEngine.ini` 的 Substrate／Interchange 設定行為、`SkillCreatorUI`（舊 Editor 面板）開啟。
