@@ -56,3 +56,23 @@
 - 規則層（`Model/`）有 166 項測試通過，可信度高，**重做只動畫面層（`Private/UI/`）**，不要改規則層的公式。
 - 電腦端會在每次雲端推新 commit 後編譯、開面板、截圖回報。第一輪回報會很短（編譯錯誤＋已修內容），第二輪才是外觀與互動的比對。
 - 要求電腦端做資產工作（約 200 個圖示、光效材質、Niagara）前，先看 `docs/plan-skill-editor-ue5-ui.md` 第十節與 `scripts/make_ui_glow_material.py` 的做法；電腦端已驗證能用 MCP 的 Python 工具在 Editor 內建立材質（`/Game/VFX/M_UI_SoftGlow`）。
+
+
+---
+
+## 第四輪：畫面層重做（階段 A～E）編譯與初次實測（2026-12-24 電腦端）
+
+**編譯**：合併 `f186df4` 後有 4 處錯誤，已修並推送（commit 7e95e56），現在 0 錯誤 0 警告，`SkillEditorUI.Model.AllRules` 通過。
+1. `SSkEdPanel.h`：用了 `std::string` 但沒 `#include <string>`。
+2. `SSkEdCanvas.cpp`：`#include "Layout/Anchors.h"` 路徑錯，5.9 是 `Widgets/Layout/Anchors.h`。
+3. `SSkEdPanel.cpp`：用了 `SSkEdNumBox` 但沒 include `UI/SkEdSlotParts.h`。
+4. `SkillEditorUI.Build.cs`：`FPlatformApplicationMisc::ClipboardCopy` 連結失敗，加 `ApplicationCore` 私有依賴。
+
+**圖示**：`import_skill_icons.py` 的來源路徑寫死 `C:\SkillCreatorUE5\asset\...`，在工作樹裡找不到；我用 MCP 換成工作樹路徑執行，228 張匯入成功（`/Game/SkEdIcons`）。腳本建議改成用腳本自己的位置推算路徑。
+
+**畫面（PIE 小視窗，約 1450×520，字很小，僅能判斷版面）**
+- 已改善：節點底色深藍（白底問題解掉）、金色雙邊框、頂冠、四角飾、接孔有符號（綠勾／紅叉）、入口徽記、背景漸層與白色星點、左面板兩欄圖示方塊（圖示有出現）、右面板能力點徽記與 MP／狀態／儲存鈕、左下「重置視角 100%」。
+- 剛開啟的預設圖（能量→執行）看不到：畫面上只有左上角面板底下一點淡淡的輪廓，看起來是預設節點被畫在左面板後面。需要一個「開啟時自動置中」或把預設圖放到可見區。
+- 頂列最上方有一條不透明的淺藍色橫帶（原型的頂列沒有底），名稱輸入框的提示字很淡。
+- 拖「如果」進畫布可以建出節點（定位正確）。
+- 尚未測：刻印分頁（WidgetFinder 找不到自繪控件，要用座標點擊，之後補）、MP 選單、連線、磁吸、縮放、對話框、IME。
