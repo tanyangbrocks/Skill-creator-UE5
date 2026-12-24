@@ -118,4 +118,10 @@ enum class EOpCode : uint8
     // P1.5 項目 8
     EdgeTest,          // 不卡住的邊緣判斷（FEdgeTestArgs）
     SpendMp,           // 扣 MP（FSpendMpArgs；注入點 SpendMpFn）
+
+    // 2026-12-24：運算刻印補強（序號只能在尾端追加）
+    EntitySelf,              // 把施法者自己存進實體變數（FEntityVarArgs.EntityVar；注入點 SelfEntityIdFn）
+    QueryProjectileCount,    // 半徑內投射物數量（FQueryArgs；注入點 ProjectileCountFn）
+    ReadStatusEvent,         // 本幀某狀態剛施加／解除（FStatusEventArgs；注入點 StatusEventFn）
+    VecFacingFromEntityVar,  // 實體變數所指實體的面向向量 → 向量變數（FEntityVarArgs；讀 FEntityInfo::Facing）
 };

@@ -41,6 +41,18 @@ namespace
         case EOpCode::SetVar:            Out = EBlockType::SetVar;            return true;
         case EOpCode::StoreEntityPropOf: Out = EBlockType::StoreEntityPropOf; return true;
         case EOpCode::VecFromEntityVar:  Out = EBlockType::VecFromEntityVar;  return true;
+        // 座標與比較（2026-12-24 補：座標刻印、距離、座標分量、座標乘除、條件轉數值都會用到）
+        case EOpCode::VecMake:           Out = EBlockType::VecMake;           return true;
+        case EOpCode::VecGetComp:        Out = EBlockType::VecGetComp;        return true;
+        case EOpCode::VecAdd:            Out = EBlockType::VecAdd;            return true;
+        case EOpCode::VecSub:            Out = EBlockType::VecSub;            return true;
+        case EOpCode::VecScale:          Out = EBlockType::VecScale;          return true;
+        case EOpCode::VecLength:         Out = EBlockType::VecLength;         return true;
+        case EOpCode::StoreCompare:      Out = EBlockType::Compare;           return true;
+        case EOpCode::EntitySelf:             Out = EBlockType::EntitySelf;             return true;
+        case EOpCode::QueryProjectileCount:   Out = EBlockType::QueryProjectileCount;   return true;
+        case EOpCode::ReadStatusEvent:        Out = EBlockType::ReadStatusEvent;        return true;
+        case EOpCode::VecFacingFromEntityVar: Out = EBlockType::VecFacingFromEntityVar; return true;
         case EOpCode::MoveSelfTo:        Out = EBlockType::MoveSelfTo;        return true;
         case EOpCode::ApplyStatus:       Out = EBlockType::ApplyStatus;       return true;
         case EOpCode::Broadcast:         Out = EBlockType::Broadcast;         return true;

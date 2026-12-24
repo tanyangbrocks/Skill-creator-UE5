@@ -338,6 +338,10 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         case EBlockType::GetEntityPropOf:  { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetEntityPropOf, A)); break; }
         case EBlockType::StoreEntityPropOf:{ FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::StoreEntityPropOf, A)); break; }
         case EBlockType::VecFromEntityVar: { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntityVar, A)); break; }
+        case EBlockType::EntitySelf:             { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntitySelf, A)); break; }
+        case EBlockType::QueryProjectileCount:   { FQueryArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::QueryProjectileCount, A)); break; }
+        case EBlockType::ReadStatusEvent:        { FStatusEventArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadStatusEvent, A)); break; }
+        case EBlockType::VecFacingFromEntityVar: { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFacingFromEntityVar, A)); break; }
         case EBlockType::MoveSelfTo:{ FMoveSelfToArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MoveSelfTo, A)); break; }
         case EBlockType::MathOp:{ FMathOpArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MathOp, A)); break; }
         case EBlockType::ReadPlayerStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadPlayerStat, A)); break; }

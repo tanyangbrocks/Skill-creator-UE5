@@ -52,11 +52,14 @@ namespace
         const TArray<FName> MathOps = { FName(TEXT("+")), FName(TEXT("-")), FName(TEXT("*")), FName(TEXT("/")) };
         const TArray<FName> PlayerStats = { FName(TEXT("hp")), FName(TEXT("mp")), FName(TEXT("hpPct")), FName(TEXT("mpPct")) };
         const TArray<FName> EntityProps = { FName(TEXT("hp")), FName(TEXT("maxhp")), FName(TEXT("mp")), FName(TEXT("maxmp")),
-                                            FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")) };
+                                            FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")),
+                                            FName(TEXT("attack")), FName(TEXT("defense")), FName(TEXT("speed")) };
         TArray<FEngraveDef> D;
         // 條件
         D.Add(Def(TEXT("cmp"), TEXT("比較"), ESlotType::Condition,
-            { TypedSlot(TEXT("left"), ESlotType::Number), OptionSlot(TEXT("op"), CmpOps), TypedSlot(TEXT("right"), ESlotType::Number) }));
+            { TypedSlot(TEXT("left"), ESlotType::Poly), OptionSlot(TEXT("op"), CmpOps), TypedSlot(TEXT("right"), ESlotType::Poly) }));
+        D.Add(Def(TEXT("xor"), TEXT("互斥或"), ESlotType::Condition,
+            { TypedSlot(TEXT("a"), ESlotType::Condition), TypedSlot(TEXT("b"), ESlotType::Condition) }));
         D.Add(Def(TEXT("and"), TEXT("且"), ESlotType::Condition,
             { TypedSlot(TEXT("a"), ESlotType::Condition), TypedSlot(TEXT("b"), ESlotType::Condition) }));
         D.Add(Def(TEXT("or"), TEXT("或"), ESlotType::Condition,
@@ -64,18 +67,29 @@ namespace
         D.Add(Def(TEXT("not"), TEXT("非"), ESlotType::Condition,
             { TypedSlot(TEXT("a"), ESlotType::Condition) }));
         D.Add(Def(TEXT("took_damage"), TEXT("本幀受到傷害"), ESlotType::Condition, {}));
+        // 狀態事件：本幀某狀態剛施加／剛解除（2026-12-24；對齊網頁原型）
+        D.Add(Def(TEXT("status_event"), TEXT("狀態事件"), ESlotType::Condition,
+            { TextSlot(TEXT("status")), OptionSlot(TEXT("kind"), { FName(TEXT("applied")), FName(TEXT("removed")) }) }));
         // 數值
         D.Add(Def(TEXT("var"), TEXT("取變數"), ESlotType::Number,
             { TextSlot(TEXT("name")) }));
         D.Add(Def(TEXT("player_stat"), TEXT("玩家屬性"), ESlotType::Number,
             { OptionSlot(TEXT("stat"), PlayerStats) }));
-        D.Add(Def(TEXT("math"), TEXT("四則運算"), ESlotType::Number,
-            { TypedSlot(TEXT("a"), ESlotType::Number), OptionSlot(TEXT("op"), MathOps), TypedSlot(TEXT("b"), ESlotType::Number) }));
+        // 四則運算的輸出型別依運算元決定（Poly；見 FEngraveTypes::Resolve）
+        D.Add(Def(TEXT("math"), TEXT("四則運算"), ESlotType::Poly,
+            { TypedSlot(TEXT("a"), ESlotType::Poly), OptionSlot(TEXT("op"), MathOps), TypedSlot(TEXT("b"), ESlotType::Poly) }));
+        D.Add(Def(TEXT("dist"), TEXT("距離"), ESlotType::Number,
+            { TypedSlot(TEXT("a"), ESlotType::Vector), TypedSlot(TEXT("b"), ESlotType::Vector) }));
+        D.Add(Def(TEXT("comp"), TEXT("座標分量"), ESlotType::Number,
+            { TypedSlot(TEXT("v"), ESlotType::Vector), OptionSlot(TEXT("axis"), { FName(TEXT("x")), FName(TEXT("y")), FName(TEXT("z")) }) }));
         D.Add(Def(TEXT("near_count"), TEXT("附近敵人數量"), ESlotType::Number,
+            { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
+        D.Add(Def(TEXT("near_projectile_count"), TEXT("附近投射物數量"), ESlotType::Number,
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
         D.Add(Def(TEXT("entity_prop"), TEXT("敵人屬性"), ESlotType::Number,
             { TypedSlot(TEXT("entity"), ESlotType::Entity), OptionSlot(TEXT("prop"), EntityProps) }));
         // 實體
+        D.Add(Def(TEXT("self_entity"), TEXT("自己"), ESlotType::Entity, {}));
         D.Add(Def(TEXT("nearest_enemy"), TEXT("第 N 近的敵人"), ESlotType::Entity,
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f), TypedSlot(TEXT("index"), ESlotType::Number, 0.f) }));
         // 座標（向量）：座標、實體位置、向量加減（2026-12-23）
@@ -83,6 +97,8 @@ namespace
         D.Add(Def(TEXT("coord"), TEXT("座標"), ESlotType::Vector,
             { TypedSlot(TEXT("x"), ESlotType::Number), TypedSlot(TEXT("y"), ESlotType::Number), TypedSlot(TEXT("z"), ESlotType::Number) }));
         D.Add(Def(TEXT("entity_pos"), TEXT("實體位置"), ESlotType::Vector,
+            { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
+        D.Add(Def(TEXT("entity_facing"), TEXT("實體面向"), ESlotType::Vector,
             { TypedSlot(TEXT("entity"), ESlotType::Entity) }));
         D.Add(Def(TEXT("vec_op"), TEXT("向量運算"), ESlotType::Vector,
             { TypedSlot(TEXT("a"), ESlotType::Vector), OptionSlot(TEXT("op"), VecOps), TypedSlot(TEXT("b"), ESlotType::Vector) }));
@@ -122,6 +138,64 @@ const FEngraveDef* FEngraveRegistry::Find(FName Id)
 {
     for (const FEngraveDef& D : All()) if (D.Id == Id) return &D;
     return nullptr;
+}
+
+// ── 型別規則 ──────────────────────────────────────────────────────
+
+namespace
+{
+    ESlotType AsValueType(ESlotType T)
+    {
+        return T == ESlotType::Condition ? ESlotType::Number : (T == ESlotType::Entity ? ESlotType::Vector : T);
+    }
+}
+
+bool FEngraveTypes::Accepts(ESlotType Slot, ESlotType Output)
+{
+    switch (Slot)
+    {
+    case ESlotType::Condition: return Output == ESlotType::Condition || Output == ESlotType::Number;
+    case ESlotType::Number:    return Output == ESlotType::Number || Output == ESlotType::Condition;
+    case ESlotType::Vector:    return Output == ESlotType::Vector || Output == ESlotType::Entity;
+    case ESlotType::Poly:      return Output == ESlotType::Number || Output == ESlotType::Condition
+                                   || Output == ESlotType::Vector || Output == ESlotType::Entity;
+    default:                   return Output == Slot;
+    }
+}
+
+bool FEngraveTypes::Resolve(const FEngraveExpr& Expr, int32 Inst, ESlotType& OutType, int32 Depth)
+{
+    if (!Expr.Nodes.IsValidIndex(Inst) || Depth > FEngraveExpr::MaxDepth) return false;
+    const FEngraveInst& N = Expr.Nodes[Inst];
+    const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
+    if (!D) return false;
+    if (D->Output != ESlotType::Poly) { OutType = D->Output; return true; }
+
+    // Poly 輸出：四則運算。運算元沒放刻印就是字面數字（數值）
+    auto Operand = [&](const TCHAR* SlotName, ESlotType& T) -> bool
+    {
+        const FEngraveFill* F = N.Fills.Find(FName(SlotName));
+        if (F && F->Child != INDEX_NONE)
+        {
+            ESlotType Child = ESlotType::Number;
+            if (!Resolve(Expr, F->Child, Child, Depth + 1)) return false;
+            T = AsValueType(Child);
+            return true;
+        }
+        T = ESlotType::Number;
+        return true;
+    };
+    ESlotType A = ESlotType::Number, B = ESlotType::Number;
+    if (!Operand(TEXT("a"), A) || !Operand(TEXT("b"), B)) return false;
+    const FEngraveFill* OpFill = N.Fills.Find(FName(TEXT("op")));
+    const FName Op = (OpFill && !OpFill->Text.IsNone()) ? OpFill->Text : FName(TEXT("+"));
+    const bool bAddSub = Op == TEXT("+") || Op == TEXT("-");
+    const bool bMulDiv = Op == TEXT("*") || Op == TEXT("/");
+    if (A == ESlotType::Number && B == ESlotType::Number) { OutType = ESlotType::Number; return true; }
+    if (A == ESlotType::Vector && B == ESlotType::Vector && bAddSub) { OutType = ESlotType::Vector; return true; }
+    if (A == ESlotType::Vector && B == ESlotType::Number && bMulDiv) { OutType = ESlotType::Vector; return true; }
+    if (A == ESlotType::Number && B == ESlotType::Vector && Op == TEXT("*")) { OutType = ESlotType::Vector; return true; }
+    return false;
 }
 
 // ── 運算式編輯輔助 ────────────────────────────────────────────────
@@ -231,17 +305,49 @@ namespace
                         break;
                     }
                     const FEngraveDef* CD = FEngraveRegistry::Find(C.E.Nodes[F->Child].DefId);
-                    if (CD && (CD->Output != SD.Type || CD->Role != EEngraveRole::Value))
-                        AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
-                                 FString::Printf(TEXT("「%s」的「%s」插槽放不進「%s」"), *D->DisplayName, *SD.Name.ToString(), *CD->DisplayName));
+                    if (CD)
+                    {
+                        ESlotType ChildType = CD->Output;
+                        const bool bResolved = FEngraveTypes::Resolve(C.E, F->Child, ChildType);
+                        if (!bResolved)
+                            AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
+                                     FString::Printf(TEXT("「%s」的運算組合不合理（座標只能加減座標、乘除數值）"), *CD->DisplayName));
+                        else if (CD->Role != EEngraveRole::Value || !FEngraveTypes::Accepts(SD.Type, ChildType))
+                            AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
+                                     FString::Printf(TEXT("「%s」的「%s」插槽放不進「%s」"), *D->DisplayName, *SD.Name.ToString(), *CD->DisplayName));
+                    }
                     ValidateNode(C, F->Child, Depth + 1);
                 }
-                else if (SD.Type != ESlotType::Number)
+                else if (SD.Type != ESlotType::Number && SD.Type != ESlotType::Poly)
                 {
                     AddIssue(C, EEngraveIssueCode::EmptySlot, Idx, SD.Name,
                              FString::Printf(TEXT("「%s」的「%s」插槽還沒放刻印"), *D->DisplayName, *SD.Name.ToString()));
                 }
                 break;
+            }
+        }
+        // 比較：兩邊型別要相同；座標只能比 ==、!=
+        if (N.DefId == TEXT("cmp"))
+        {
+            auto OperandType = [&](const TCHAR* SlotName) -> ESlotType
+            {
+                const FEngraveFill* F = N.Fills.Find(FName(SlotName));
+                if (F && F->Child != INDEX_NONE)
+                {
+                    ESlotType T = ESlotType::Number;
+                    if (FEngraveTypes::Resolve(C.E, F->Child, T)) return AsValueType(T);
+                }
+                return ESlotType::Number;
+            };
+            const ESlotType L = OperandType(TEXT("left")), R = OperandType(TEXT("right"));
+            if (L != R)
+                AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, FName(), TEXT("比較的兩邊型別不同（數值只能比數值，座標只能比座標）"));
+            else if (L == ESlotType::Vector)
+            {
+                const FEngraveFill* OpF = N.Fills.Find(FName(TEXT("op")));
+                const FName Op = (OpF && !OpF->Text.IsNone()) ? OpF->Text : FName(TEXT("=="));
+                if (Op != TEXT("==") && Op != TEXT("!="))
+                    AddIssue(C, EEngraveIssueCode::InvalidOption, Idx, FName(TEXT("op")), TEXT("座標只能比「==」「!=」"));
             }
         }
         C.State[Idx] = 2;
@@ -264,7 +370,13 @@ namespace
         if (RD)
         {
             const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action || RD->Role == EEngraveRole::Flow) : (RD->Role == EEngraveRole::Value);
-            if (!bRoleOk || (!bAction && RD->Output != RootType))
+            bool bTypeOk = true;
+            if (!bAction)
+            {
+                ESlotType RootOut = RD->Output;
+                bTypeOk = FEngraveTypes::Resolve(Expr, Expr.Root, RootOut) && FEngraveTypes::Accepts(RootType, RootOut);
+            }
+            if (!bRoleOk || !bTypeOk)
                 AddIssue(C, EEngraveIssueCode::BadRootType, Expr.Root, FName(), FString::Printf(TEXT("「%s」的輸出型別不符"), *RD->DisplayName));
         }
         ValidateNode(C, Expr.Root, 0);
@@ -329,6 +441,20 @@ namespace
     FNumRef LowerNumberNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FName   LowerEntityNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FName   LowerVectorNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
+    FNumRef LowerCondAsNumber(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
+
+    // 這個運算元（插槽）算出的型別（條件當數值、實體當座標）；沒放刻印就是字面數字
+    ESlotType OperandValueType(const FLowerCtx& C, const FEngraveInst& N, FName Slot)
+    {
+        const FEngraveFill* F = N.Fills.Find(Slot);
+        if (F && F->Child != INDEX_NONE)
+        {
+            ESlotType T = ESlotType::Number;
+            if (FEngraveTypes::Resolve(C.E, F->Child, T))
+                return T == ESlotType::Condition ? ESlotType::Number : (T == ESlotType::Entity ? ESlotType::Vector : T);
+        }
+        return ESlotType::Number;
+    }
 
     FNumRef LowerNumberSlot(const FLowerCtx& C, const FEngraveInst& N, const FEngraveDef& D, FName Slot, TArray<FInstruction>& Steps)
     {
@@ -358,6 +484,13 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
             return A.EntityVar;
         }
+        if (N.DefId == TEXT("self_entity"))
+        {
+            FEntityVarArgs A;
+            A.EntityVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::EntitySelf, A));
+            return A.EntityVar;
+        }
         return FName();
     }
 
@@ -373,6 +506,51 @@ namespace
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
         if (!D) return FName();
+        // 實體放進座標槽：自動取它的位置（使用者決定，照網頁原型）
+        if (D->Output == ESlotType::Entity)
+        {
+            FEntityVarArgs V;
+            V.EntityVar = LowerEntityNode(C, Idx, Steps);
+            V.ResultVar = TempName(C.P + TEXT("p"), Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+            return V.ResultVar;
+        }
+        // 座標的四則運算：座標＋－座標、座標×÷數值、數值×座標
+        if (N.DefId == TEXT("math"))
+        {
+            const FName Op = OptionOf(N, *D, FName(TEXT("op")));
+            const bool bVecA = OperandValueType(C, N, FName(TEXT("a"))) == ESlotType::Vector;
+            const bool bVecB = OperandValueType(C, N, FName(TEXT("b"))) == ESlotType::Vector;
+            if (bVecA && bVecB)
+            {
+                FVecBinopArgs B;
+                B.VecA   = LowerVectorSlot(C, N, FName(TEXT("a")), Steps);
+                B.VecB   = LowerVectorSlot(C, N, FName(TEXT("b")), Steps);
+                B.Result = TempName(C.P, Idx);
+                Steps.Add(EngMakeInstr(Op == FName(TEXT("-")) ? EOpCode::VecSub : EOpCode::VecAdd, B));
+                return B.Result;
+            }
+            // 座標與數值：乘用 VecScale；除以 n 先算 1/n（除以 0 的結果是 0，與純量的除法規則一致）
+            const FName VecSlot = bVecA ? FName(TEXT("a")) : FName(TEXT("b"));
+            const FName NumSlot = bVecA ? FName(TEXT("b")) : FName(TEXT("a"));
+            FVecScaleArgs S;
+            S.Vec    = LowerVectorSlot(C, N, VecSlot, Steps);
+            FNumRef Scalar = LowerNumberSlot(C, N, *D, NumSlot, Steps);
+            if (Op == FName(TEXT("/")))
+            {
+                FMathOpArgs Recip;
+                Recip.Op        = MathOpKind::Div;
+                Recip.A         = FNumRef::Lit(1.f);
+                Recip.B         = Scalar;
+                Recip.ResultVar = TempName(C.P + TEXT("r"), Idx);
+                Steps.Add(EngMakeInstr(EOpCode::MathOp, Recip));
+                Scalar = FNumRef::Ref(Recip.ResultVar);
+            }
+            S.Scalar = Scalar;
+            S.Result = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecScale, S));
+            return S.Result;
+        }
         if (N.DefId == TEXT("coord"))
         {
             FVecMakeArgs A;
@@ -389,6 +567,14 @@ namespace
             V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
             V.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+            return V.ResultVar;
+        }
+        if (N.DefId == TEXT("entity_facing"))
+        {
+            FEntityVarArgs V;
+            V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
+            V.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecFacingFromEntityVar, V));
             return V.ResultVar;
         }
         if (N.DefId == TEXT("vec_op"))
@@ -408,6 +594,32 @@ namespace
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
         if (!D) return FNumRef::Lit(0.f);
+
+        // 條件放進數值槽：成立 1、不成立 0（使用者決定，照網頁原型）
+        if (D->Output == ESlotType::Condition) return LowerCondAsNumber(C, Idx, Steps);
+
+        if (N.DefId == TEXT("dist"))
+        {
+            FVecBinopArgs Sub;
+            Sub.VecA   = LowerVectorSlot(C, N, FName(TEXT("a")), Steps);
+            Sub.VecB   = LowerVectorSlot(C, N, FName(TEXT("b")), Steps);
+            Sub.Result = TempName(C.P + TEXT("d"), Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecSub, Sub));
+            FVecUnopArgs Len;
+            Len.Vec    = Sub.Result;
+            Len.Result = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecLength, Len));
+            return FNumRef::Ref(Len.Result);
+        }
+        if (N.DefId == TEXT("comp"))
+        {
+            FVecUnopArgs Get;
+            Get.Vec       = LowerVectorSlot(C, N, FName(TEXT("v")), Steps);
+            Get.Component = OptionOf(N, *D, FName(TEXT("axis")));
+            Get.Result    = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecGetComp, Get));
+            return FNumRef::Ref(Get.Result);
+        }
 
         if (N.DefId == TEXT("var"))
             return FNumRef::Ref(OptionOf(N, *D, FName(TEXT("name"))));
@@ -438,6 +650,14 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::QueryNearCount, Q));
             return FNumRef::Ref(Q.ResultVar);
         }
+        if (N.DefId == TEXT("near_projectile_count"))
+        {
+            FQueryArgs Q;
+            Q.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
+            Q.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::QueryProjectileCount, Q));
+            return FNumRef::Ref(Q.ResultVar);
+        }
         if (N.DefId == TEXT("entity_prop"))
         {
             FEntityVarArgs A;
@@ -445,6 +665,80 @@ namespace
             A.PropName  = OptionOf(N, *D, FName(TEXT("prop")));
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
+            return FNumRef::Ref(A.ResultVar);
+        }
+        return FNumRef::Lit(0.f);
+    }
+
+    // 條件 → 0／1 的數值（不用跳轉：只用 StoreCompare 與 MathOp，所以能嵌在任何指令序列裡）
+    FNumRef LowerCondAsNumber(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps)
+    {
+        const FEngraveInst& N = C.E.Nodes[Idx];
+        const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
+        if (!D) return FNumRef::Lit(0.f);
+        auto Store = [&](const FNumRef& L, FName Op, const FNumRef& R) -> FNumRef
+        {
+            FStoreCompareArgs S;
+            S.Left = L; S.Right = R; S.Op = Op;
+            S.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::StoreCompare, S));
+            return FNumRef::Ref(S.ResultVar);
+        };
+        auto Math = [&](uint8 Op, const FNumRef& A, const FNumRef& B, const TCHAR* Tag) -> FNumRef
+        {
+            FMathOpArgs M;
+            M.Op = Op; M.A = A; M.B = B;
+            M.ResultVar = TempName(C.P + Tag, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::MathOp, M));
+            return FNumRef::Ref(M.ResultVar);
+        };
+        if (N.DefId == TEXT("cmp"))
+        {
+            const FName Op = OptionOf(N, *D, FName(TEXT("op")));
+            if (OperandValueType(C, N, FName(TEXT("left"))) == ESlotType::Vector)
+            {
+                FVecBinopArgs Diff;
+                Diff.VecA   = LowerVectorSlot(C, N, FName(TEXT("left")),  Steps);
+                Diff.VecB   = LowerVectorSlot(C, N, FName(TEXT("right")), Steps);
+                Diff.Result = TempName(C.P + TEXT("d"), Idx);
+                Steps.Add(EngMakeInstr(EOpCode::VecSub, Diff));
+                FVecUnopArgs Len;
+                Len.Vec    = Diff.Result;
+                Len.Result = TempName(C.P + TEXT("l"), Idx);
+                Steps.Add(EngMakeInstr(EOpCode::VecLength, Len));
+                return Store(FNumRef::Ref(Len.Result), Op == FName(TEXT("!=")) ? FName(TEXT("!=")) : FName(TEXT("==")), FNumRef::Lit(0.f));
+            }
+            const FNumRef L = LowerNumberSlot(C, N, *D, FName(TEXT("left")),  Steps);
+            const FNumRef R = LowerNumberSlot(C, N, *D, FName(TEXT("right")), Steps);
+            return Store(L, Op, R);
+        }
+        if (N.DefId == TEXT("and") || N.DefId == TEXT("or") || N.DefId == TEXT("xor"))
+        {
+            const FNumRef A = LowerNumberSlot(C, N, *D, FName(TEXT("a")), Steps);
+            const FNumRef B = LowerNumberSlot(C, N, *D, FName(TEXT("b")), Steps);
+            if (N.DefId == TEXT("and")) return Math(MathOpKind::Mul, A, B, TEXT("m"));
+            if (N.DefId == TEXT("xor")) return Store(A, FName(TEXT("!=")), B);
+            return Store(Math(MathOpKind::Add, A, B, TEXT("s")), FName(TEXT(">")), FNumRef::Lit(0.f));
+        }
+        if (N.DefId == TEXT("not"))
+        {
+            const FNumRef A = LowerNumberSlot(C, N, *D, FName(TEXT("a")), Steps);
+            return Store(A, FName(TEXT("==")), FNumRef::Lit(0.f));
+        }
+        if (N.DefId == TEXT("took_damage"))
+        {
+            FReadStatArgs A;
+            A.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::ReadTookDamage, A));
+            return FNumRef::Ref(A.ResultVar);
+        }
+        if (N.DefId == TEXT("status_event"))
+        {
+            FStatusEventArgs A;
+            A.StatusId  = OptionOf(N, *D, FName(TEXT("status")));
+            A.bApplied  = OptionOf(N, *D, FName(TEXT("kind"))) != FName(TEXT("removed"));
+            A.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
             return FNumRef::Ref(A.ResultVar);
         }
         return FNumRef::Lit(0.f);
@@ -463,6 +757,56 @@ namespace
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
         if (!D) return INDEX_NONE;
+
+        // 數值放進條件槽：不等於 0 就成立（使用者決定，照網頁原型）
+        ESlotType OwnType = D->Output;
+        FEngraveTypes::Resolve(C.E, Idx, OwnType);
+        if (OwnType == ESlotType::Number)
+        {
+            TArray<FInstruction> Steps;
+            FConditionArgs Cond;
+            Cond.Type  = EConditionType::Compare;
+            Cond.Left  = LowerNumberNode(C, Idx, Steps);
+            Cond.Right = FNumRef::Lit(0.f);
+            Cond.Op    = FName(TEXT("!="));
+            const int32 Leaf = Out.AddLeaf(Cond);
+            Out.Nodes[Leaf].PreCode = Steps;
+            return Leaf;
+        }
+        if (N.DefId == TEXT("xor"))
+        {
+            TArray<FInstruction> Steps;
+            FConditionArgs Cond;
+            Cond.Type  = EConditionType::Compare;
+            Cond.Left  = LowerNumberSlot(C, N, *D, FName(TEXT("a")), Steps);
+            Cond.Right = LowerNumberSlot(C, N, *D, FName(TEXT("b")), Steps);
+            Cond.Op    = FName(TEXT("!="));
+            const int32 Leaf = Out.AddLeaf(Cond);
+            Out.Nodes[Leaf].PreCode = Steps;
+            return Leaf;
+        }
+        if (N.DefId == TEXT("cmp") && OperandValueType(C, N, FName(TEXT("left"))) == ESlotType::Vector)
+        {
+            // 座標比較：兩點相減、取長度，長度與 0 比較（只有 ==、!=）
+            TArray<FInstruction> Steps;
+            FVecBinopArgs Diff;
+            Diff.VecA   = LowerVectorSlot(C, N, FName(TEXT("left")),  Steps);
+            Diff.VecB   = LowerVectorSlot(C, N, FName(TEXT("right")), Steps);
+            Diff.Result = TempName(C.P + TEXT("d"), Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecSub, Diff));
+            FVecUnopArgs Len;
+            Len.Vec    = Diff.Result;
+            Len.Result = TempName(C.P + TEXT("l"), Idx);
+            Steps.Add(EngMakeInstr(EOpCode::VecLength, Len));
+            FConditionArgs Cond;
+            Cond.Type  = EConditionType::Compare;
+            Cond.Left  = FNumRef::Ref(Len.Result);
+            Cond.Right = FNumRef::Lit(0.f);
+            Cond.Op    = OptionOf(N, *D, FName(TEXT("op"))) == FName(TEXT("!=")) ? FName(TEXT("!=")) : FName(TEXT("=="));
+            const int32 Leaf = Out.AddLeaf(Cond);
+            Out.Nodes[Leaf].PreCode = Steps;
+            return Leaf;
+        }
 
         if (N.DefId == TEXT("and") || N.DefId == TEXT("or"))
         {
@@ -496,6 +840,19 @@ namespace
             Cond.BoolVar = A.ResultVar;
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadTookDamage, A));
+            return Leaf;
+        }
+        if (N.DefId == TEXT("status_event"))
+        {
+            FStatusEventArgs A;
+            A.StatusId  = OptionOf(N, *D, FName(TEXT("status")));
+            A.bApplied  = OptionOf(N, *D, FName(TEXT("kind"))) != FName(TEXT("removed"));
+            A.ResultVar = TempName(C.P, Idx);
+            FConditionArgs Cond;
+            Cond.Type    = EConditionType::VarBool;
+            Cond.BoolVar = A.ResultVar;
+            const int32 Leaf = Out.AddLeaf(Cond);
+            Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
             return Leaf;
         }
         return INDEX_NONE;

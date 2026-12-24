@@ -106,13 +106,16 @@ bool FEngraveTest_Validate::RunTest(const FString&)
         FEngraveExpr E;
         TestTrue(TEXT("沒有根"), HasCode(FEngraveValidator::Validate(E, ESlotType::Condition), EEngraveIssueCode::NoRoot));
     }
-    // 根的型別不符：數值刻印當條件
+    // 根的型別：數值刻印當條件現在合法（自動轉型：不等於 0 成立，使用者 2026-12-24 決定）；座標刻印當條件仍然不符
     {
         FEngraveExpr E; E.Root = PlayerStat(E, TEXT("hp"));
-        TestTrue(TEXT("根型別不符"), HasCode(FEngraveValidator::Validate(E, ESlotType::Condition), EEngraveIssueCode::BadRootType));
-        TestEqual(TEXT("同一棵樹當數值就合法"), FEngraveValidator::Validate(E, ESlotType::Number).Num(), 0);
+        TestEqual(TEXT("數值當條件：合法（自動轉型）"), FEngraveValidator::Validate(E, ESlotType::Condition).Num(), 0);
+        TestEqual(TEXT("同一棵樹當數值也合法"), FEngraveValidator::Validate(E, ESlotType::Number).Num(), 0);
+        FEngraveExpr V; V.Root = V.Add(N(TEXT("coord")));
+        V.SetNumber(V.Root, N(TEXT("x")), 1.f); V.SetNumber(V.Root, N(TEXT("y")), 1.f); V.SetNumber(V.Root, N(TEXT("z")), 1.f);
+        TestTrue(TEXT("座標當條件：根型別不符"), HasCode(FEngraveValidator::Validate(V, ESlotType::Condition), EEngraveIssueCode::BadRootType));
     }
-    // 型別不符：「且」的插槽放數值刻印
+    // 型別：「且」的插槽放數值刻印合法（自動轉型）；放座標刻印被拒絕
     {
         FEngraveExpr E;
         const int32 P = PlayerStat(E, TEXT("hp"));
@@ -120,7 +123,15 @@ bool FEngraveTest_Validate::RunTest(const FString&)
         E.SetChild(A, N(TEXT("a")), P);
         E.SetChild(A, N(TEXT("b")), Cmp(E, INDEX_NONE, TEXT("<"), 1.f));
         E.Root = A;
-        TestTrue(TEXT("數值放進條件插槽被拒絕"), HasCode(FEngraveValidator::Validate(E, ESlotType::Condition), EEngraveIssueCode::SlotTypeMismatch));
+        TestEqual(TEXT("數值放進條件插槽：合法（自動轉型）"), FEngraveValidator::Validate(E, ESlotType::Condition).Num(), 0);
+        FEngraveExpr V;
+        const int32 Co = V.Add(N(TEXT("coord")));
+        V.SetNumber(Co, N(TEXT("x")), 1.f); V.SetNumber(Co, N(TEXT("y")), 1.f); V.SetNumber(Co, N(TEXT("z")), 1.f);
+        const int32 A2 = V.Add(N(TEXT("and")));
+        V.SetChild(A2, N(TEXT("a")), Co);
+        V.SetChild(A2, N(TEXT("b")), Cmp(V, INDEX_NONE, TEXT("<"), 1.f));
+        V.Root = A2;
+        TestTrue(TEXT("座標放進條件插槽被拒絕"), HasCode(FEngraveValidator::Validate(V, ESlotType::Condition), EEngraveIssueCode::SlotTypeMismatch));
     }
     // 條件插槽不可留空
     {

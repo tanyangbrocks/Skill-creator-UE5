@@ -393,6 +393,17 @@ struct FReadStatArgs
     UPROPERTY() bool  bGlobal = false;
 };
 
+// ReadStatusEvent：本幀某狀態剛施加（bApplied）或剛解除 → 1／0 存進 ResultVar（2026-12-24）
+USTRUCT()
+struct FStatusEventArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName StatusId;
+    UPROPERTY() bool  bApplied = true;
+    UPROPERTY() FName ResultVar;
+    UPROPERTY() bool  bGlobal = false;
+};
+
 // RandomJump（從 Targets 陣列隨機選一個 PC）
 USTRUCT()
 struct FRandomJumpArgs

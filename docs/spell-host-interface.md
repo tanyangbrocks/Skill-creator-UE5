@@ -19,6 +19,9 @@
 | | `AnchorAction(Radius)` / `RollbackAction()` | 記錄世界快照／還原（錨點回溯） | 同上 |
 | | `MoveSelfToFn(Target)` | 把施法者瞬移到座標（P1.5 新增，第 20 個注入點）；目標格不可站立時由遊戲端決定是否忽略。本遊戲：目標格不是空氣就忽略，並保持角色目前的 Y | 同上 |
 | 扣款 | `SpendMpFn(Cost)` | 被動形態每次執行到效果時扣 MP（P1.5 新增，第 23 個注入點）；回傳 false＝MP 不足，該技能執行失敗、被動關閉。沒有注入時視為成功。本遊戲：**尚未接線**（被動形態的遊戲端機制待 P3） | — |
+| 自己 | `SelfEntityIdFn()` | 施法者自己的實體 Id（須能被 `EntityByIdFn` 查到；2026-12-24 新增，第 24 個）。沒注入＝-1 | — |
+| 投射物 | `ProjectileCountFn(Radius)` | 半徑內投射物數量（第 25 個）。沒注入＝0 | — |
+| 狀態事件 | `StatusEventFn(StatusId, bApplied)` | 本幀該狀態剛施加（true）／剛解除（false）（第 26 個）。沒注入＝false | — |
 | 選擇 | `RequestChoiceFn(OptionCount)` | 〔選擇〕圖騰執行到時呼叫（P1.5 新增，第 22 個注入點）；遊戲端顯示選擇介面，玩家選定後呼叫 `Ctx.ResolveChoice(Index)`（或 `FSpellRunner::ResolveChoice`）。沒有注入時不等待，直接走第 1 支。本遊戲：**尚未實作選擇介面**，目前走第 1 支 | — |
 | 數值 | `PlayerStatsQuery(Key)` | 施法者數值：`hp`、`mp`、`hpPct`、`mpPct` | `SpellHostStats.cpp` |
 | | `BattleStatFn(Key)` | 戰鬥統計：`castCount`、`damageDealt`、`killCount`、`battleId` | 同上 |

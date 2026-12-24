@@ -154,4 +154,10 @@ enum class EBlockType : uint8
     EdgeIf,            // 邊緣觸發的「如果」：剛成立／剛結束／第一次成立（Params["args"]=FEdgeTestArgs，條件同 If）
     PassiveLoop,       // 被動形態：LoopBody 每幀執行一次，永遠重複（睡 1 幀再回頭）
     SpendMp,           // 扣 MP（Params["args"]=FSpendMpArgs）；不夠就讓這次執行失敗
+
+    // 2026-12-24：運算刻印補強（序號只能在尾端追加；存檔相容）
+    EntitySelf,              // 把施法者自己存進實體變數
+    QueryProjectileCount,    // 半徑內投射物數量 → 變數
+    ReadStatusEvent,         // 本幀某狀態剛施加／解除（0／1）→ 變數
+    VecFacingFromEntityVar,  // 實體的面向向量 → 向量變數
 };

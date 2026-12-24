@@ -154,6 +154,10 @@ FBlockTreeSaveData
 | 95 | `EdgeIf` |
 | 96 | `PassiveLoop` |
 | 97 | `SpendMp` |
+| 98 | `EntitySelf` |
+| 99 | `QueryProjectileCount` |
+| 100 | `ReadStatusEvent` |
+| 101 | `VecFacingFromEntityVar` |
 
 ## 參數結構（寫進存檔的 `F…Args`）
 
@@ -193,6 +197,7 @@ FBlockTreeSaveData
 - `FVecScaleArgs`
 - `FVecUnopArgs`
 - `FWaitArgs`
+- `FStatusEventArgs`
 - `FWaitConditionArgs`
 - `FWhileArgs`
 

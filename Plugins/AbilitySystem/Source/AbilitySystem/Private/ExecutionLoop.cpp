@@ -52,6 +52,9 @@ namespace
         else if (Prop == "x")     return (float)E.Position.X;
         else if (Prop == "y")     return (float)E.Position.Y;
         else if (Prop == "z")     return (float)E.Position.Z;
+        else if (Prop == "attack")  return E.Attack;    // 2026-12-24
+        else if (Prop == "defense") return E.Defense;
+        else if (Prop == "speed")   return E.Speed;
         return 0.f;
     }
 
@@ -572,6 +575,54 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                     if (Found.IsValidIndex(Idx)) Id = Found[Idx].Id;   // 查詢結果已依距離由近到遠排序
                 }
                 WriteEntityVar(Ctx, A->EntityVar, A->bGlobal, Id);
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── 2026-12-24：自己／投射物數量／狀態事件／面向 ──────────────
+        case EOpCode::EntitySelf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A) WriteEntityVar(Ctx, A->EntityVar, A->bGlobal, Ctx.SelfEntityIdFn ? Ctx.SelfEntityIdFn() : -1);
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::QueryProjectileCount:
+        {
+            const FQueryArgs* A = Instr.Payload.GetPtr<FQueryArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const float Cnt = Ctx.ProjectileCountFn ? (float)Ctx.ProjectileCountFn(ResolveNum(A->Radius, Ctx)) : 0.f;
+                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Cnt;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::ReadStatusEvent:
+        {
+            const FStatusEventArgs* A = Instr.Payload.GetPtr<FStatusEventArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const float Val = (Ctx.StatusEventFn && Ctx.StatusEventFn(A->StatusId, A->bApplied)) ? 1.f : 0.f;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::VecFacingFromEntityVar:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                if (E.IsSet()) SetVec(Vars, A->ResultVar, (float)E->Facing.X, (float)E->Facing.Y, (float)E->Facing.Z);
+                else           SetVec(Vars, A->ResultVar, 0.f, 0.f, 0.f);
             }
             ++Ctx.PC;
             break;

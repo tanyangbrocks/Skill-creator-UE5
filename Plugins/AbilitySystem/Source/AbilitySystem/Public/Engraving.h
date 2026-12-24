@@ -20,7 +20,8 @@
 // ══════════════════════════════════════════════════════════════════
 
 // 插槽型別。序號只能在尾端追加。
-enum class ESlotType : uint8 { Condition, Number, Vector, Entity, List, TotemRef };
+// Poly（2026-12-24 追加）：比較與四則運算的運算元槽，收數值、條件、座標、實體；序號只能在尾端追加。
+enum class ESlotType : uint8 { Condition, Number, Vector, Entity, List, TotemRef, Poly };
 
 // 插槽的填法種類
 enum class ESlotKind : uint8
@@ -88,6 +89,20 @@ struct ABILITYSYSTEM_API FEngraveExpr
     void  SetNumber(int32 Inst, FName Slot, float V);
     void  SetText(int32 Inst, FName Slot, FName V);
     void  SetChild(int32 Inst, FName Slot, int32 Child);
+};
+
+// ── 型別規則（使用者 2026-12-24 決定：照網頁原型，含自動轉型）──────────
+//  條件槽收：條件、數值（不等於 0 就成立）
+//  數值槽收：數值、條件（成立 1、不成立 0）
+//  座標槽收：座標、實體（取其位置）
+//  實體槽只收實體；Poly 槽（比較與四則運算的運算元）收：數值、條件、座標、實體
+//  四則運算依運算元決定輸出型別：數值∘數值→數值；座標＋－座標→座標；座標×÷數值、數值×座標→座標；其餘組合不合理。
+class ABILITYSYSTEM_API FEngraveTypes
+{
+public:
+    static bool Accepts(ESlotType Slot, ESlotType Output);
+    // 刻印實例實際算出的型別；不合理的組合（座標×座標、數值＋座標…）回傳 false
+    static bool Resolve(const FEngraveExpr& Expr, int32 Inst, ESlotType& OutType, int32 Depth = 0);
 };
 
 enum class EEngraveIssueCode : uint8

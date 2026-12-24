@@ -464,8 +464,8 @@ struct CalcGroup { std::string name; uint32_t color; std::vector<std::string> id
 struct NameDef { std::string k, name, desc; };
 
 static const std::string& FONT_B64() { static const std::string s =
-"AAEAAAAHAEAAAgAwY21hcKZIbfEAAAjIAAAWhGdseWaGYKWrAAAtOAADe1loZWFkEhQeXAAAAHwAAAA2aGhlYQfrAwIAAAC0AAAAJGhtdHgY2ExIAAAA+AAA"
-"B9Bsb2NhBRXQSAAAH0wAAA3sbWF4cAOPANwAAADYAAAAIAABAAAAAOZmA3IYO18PPPUAPQQAAAAAAMe+eOkAAAAA51J7n/+y/wAEAANwAAAACAACAAEAAAAA"
+"AAEAAAAHAEAAAgAwY21hcKZIbfEAAAjIAAAWhGdseWaGYKWrAAAtOAADe1loZWFkEhQkNAAAAHwAAAA2aGhlYQfrAwIAAAC0AAAAJGhtdHgY2ExIAAAA+AAA"
+"B9Bsb2NhBRXQSAAAH0wAAA3sbWF4cAOPANwAAADYAAAAIAABAAAAAOZmA3IMi18PPPUAPQQAAAAAAMe+eOkAAAAA51KBd/+y/wAEAANwAAAACAACAAEAAAAA"
 "AAEAAAPa/tAAXAQA/7L/wwQAAAEAAAAAAAAAAAAAAAAAAABuAAEAAAN6ANsAFAAAAAAAAQAAAAAAAAAAAAAAAAAAAAABdgAiATMAAAEzAFkB1wBpAmYAJQJm"
 "ADwCzAAbArgAKgEzAGkBMwAzATMAMgJmAGgCZgAqATMAYQEzAAABMwBlAhQAFgJmACkCZgBOAmYAOwJmACkCZgAjAmYAMQJmAC4CZgBHAmYAJAJmAC8BMwBl"
 "ATMAYQJmADgCZgAqAmYAOAIoAC4DMwAjAj0ACwJ6AFMCegArAqMAVwI9AFcB6wBUAqMAMQKjAFMBCgBYAZkAEQJ6AFgCAABWA0cAUgKjAFQCowAtAj0AQgKj"
@@ -3610,8 +3610,10 @@ static const ModDef* modDef(const std::string& id);
 static int modAP(const Mod& m) { const ModDef* d = modDef(m.id); if (!d) return 0; int base = d->ap; if (!d->opts.empty()) { for (auto& o : d->opts) if (o.v == m.opt) base = o.ap; } int v = base + m.points; return d->restr ? -v : v; }
 static int actionAP(const Act& a) { const ActDef* d = actDef(a.id); int t = 0; if (d) { if (!d->opts.empty()) { for (auto& o : d->opts) if (o.v == a.opt) t = o.ap; } else t = d->ap; } for (auto& m : a.mods) t += modAP(m); return t; }
 static int nodeAP(const Graph& g, const Node& n) {
-    auto it = g.C.find(n.id); if (it == g.C.end()) return 0; const Content& c = it->second; int mt = 0; for (auto& m : c.mods) mt += modAP(m);
-    if (n.kind == "Energy") return mt; if (n.st == "Execute") { for (auto& a : c.actions) mt += actionAP(a); return mt; } return 0;
+    auto it = g.C.find(n.id); if (it == g.C.end()) return 0; const Content& c = it->second; int mt = 0;
+    if (n.kind == "Energy") { for (auto& m : c.mods) mt += modAP(m); return mt; }
+    if (n.st == "Execute") { for (auto& a : c.actions) mt += actionAP(a); return mt; }   // 執行節點最前面的修飾沒有作用對象：不計點
+    return 0;
 }
 static int totalAP(const Graph& g) { int t = 0; auto act = activeSet(g); for (auto& n : g.nodes) if (act.count(n.id)) t += nodeAP(g, n); return t; }
 // 修飾格子（動作在 (0,0)，修飾向右、向下、右下；沒有座標的自動排）
@@ -4046,7 +4048,7 @@ static Item nodeContent(Node& n, int nid) {
 }
 static Item executeBody(Node& n) {
     int nid = n.id; Content& c = CT(nid); std::vector<Item> rows; std::vector<float> flatStart; int fi = 0;
-    for (size_t i = 0; i < c.mods.size(); i++) { EngOwner o; o.nid = nid; o.mi = (int)i; o.kind = 0; rows.push_back(modChip(o, true)); flatStart.push_back((float)fi++); }
+    for (size_t i = 0; i < c.mods.size(); i++) { EngOwner o; o.nid = nid; o.mi = (int)i; o.kind = 0; { Item chip = modChip(o, true); Item dim = chip; float cw = chip.w, chh = chip.h; auto inner = chip.draw; dim.draw = [=](Img& im, float x, float y) { inner(im, x, y); fillSD(im, x - 1, y - 1, x + cw + 1, y + chh + 1, [=](float px, float py) { return sdRR(px, py, x + cw / 2, y + chh / 2, cw / 2, chh / 2, chh / 2); }, solid(rgbf(14, 22, 56, .62f))); }; rows.push_back(dim); } flatStart.push_back((float)fi++); }
     for (size_t i = 0; i < c.actions.size(); i++) {
         EngOwner ao; ao.nid = nid; ao.ai = (int)i; ao.kind = 5; rows.push_back(actionBlock(ao, &c.actions[i], false, 0)); flatStart.push_back((float)fi); fi += 1 + (int)c.actions[i].mods.size();
     }
@@ -4246,7 +4248,6 @@ static std::vector<Issue> validate() {
     if (!g.floats.empty()) I.push_back({ 'w', 0, std::to_string(g.floats.size()) + " 個刻印懸在空中，沒有放進圖騰，不會生效" });
     for (auto& n : g.nodes) {
         std::string tag = "節點 #" + std::to_string(n.id) + "："; auto it = g.C.find(n.id); const Content* c = it != g.C.end() ? &it->second : nullptr;
-        if (act.count(n.id) && n.st == "Execute" && c) { for (auto& m : c->mods) if (m.id != "attach_status") { I.push_back({ 'w', n.id, "執行節點 #" + std::to_string(n.id) + " 最前面的修飾沒有動作可作用（只有附加狀態會作用在自己身上）" }); break; } }
         if (act.count(n.id) && (n.st == "If" || n.st == "Require" || (n.st == "Repeat" && n.mode != "Count")) && c && c->cx) {
             if (hasHole(c->cx.get())) I.push_back({ 'w', n.id, "節點 #" + std::to_string(n.id) + " 的條件還有空的插槽" });
             std::vector<std::string> pr; typeProblems(c->cx.get(), (n.st == "Repeat" && n.mode == "ForEachNearby") ? 'n' : 'b', pr); for (auto& m : pr) I.push_back({ 'w', n.id, tag + m });
@@ -4261,7 +4262,7 @@ static void describeChain(const Graph& g, int id, int depth, std::vector<std::pa
     const Node* n = g.node(id); if (!n || seen.count(id)) return; seen.insert(id); auto itc = g.C.find(id); const Content* c = itc != g.C.end() ? &itc->second : nullptr;
     auto sub = [&](const std::string& port, int d) { auto it = n->ports.find(port); if (it != n->ports.end()) describeChain(g, it->second, d, out, seen); };
     if (n->st == "If") { out.push_back({ depth, "如果（" + (c && c->cx ? exprText(c->cx.get()) : std::string("條件")) + "）條件成立時：" }); sub("Then", depth + 1); out.push_back({ depth, "否則：" }); sub("Else", depth + 1); sub("After", depth); }
-    else if (n->st == "Execute" && c) { std::string pre; if (!c->mods.empty()) { std::string s = "自身："; for (size_t i = 0; i < c->mods.size(); i++) s += (i ? "、" : "") + modText(c->mods[i]); out.push_back({ depth, "· " + s }); } for (auto& a : c->actions) { const ActDef* d = actDef(a.id); std::string s = d ? d->name : a.id; if (d && !d->opts.empty()) for (auto& o : d->opts) if (o.v == a.opt) s += "·" + o.name; if (!a.mods.empty()) { s += "（"; for (size_t i = 0; i < a.mods.size(); i++) s += (i ? "、" : "") + modText(a.mods[i]); s += "）"; } out.push_back({ depth, "· " + s }); } sub("After", depth); }
+    else if (n->st == "Execute" && c) { std::string pre; for (auto& a : c->actions) { const ActDef* d = actDef(a.id); std::string s = d ? d->name : a.id; if (d && !d->opts.empty()) for (auto& o : d->opts) if (o.v == a.opt) s += "·" + o.name; if (!a.mods.empty()) { s += "（"; for (size_t i = 0; i < a.mods.size(); i++) s += (i ? "、" : "") + modText(a.mods[i]); s += "）"; } out.push_back({ depth, "· " + s }); } sub("After", depth); }
     else if (n->st == "Repeat") { out.push_back({ depth, "重複（" + std::string(n->mode == "Count" ? std::to_string(n->count) + " 次" : n->mode == "ForEachNearby" ? "對每個附近敵人" : n->mode == "While" ? "條件成立時" : "直到條件") + "）：" }); sub("Body", depth + 1); sub("After", depth); }
     else if (n->st == "Branch" || n->st == "Choice") { out.push_back({ depth, std::string(n->st == "Branch" ? "分流：" : "玩家選一支：") }); for (int i = 0; i < n->arms; i++) { out.push_back({ depth + 1, "第 " + std::to_string(i + 1) + " 支：" }); sub("Arm" + std::to_string(i), depth + 2); } sub("After", depth); }
 }

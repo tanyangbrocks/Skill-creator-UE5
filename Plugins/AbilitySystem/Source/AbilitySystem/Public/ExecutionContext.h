@@ -26,6 +26,11 @@ struct FEntityInfo
     float    MaxHp   = 0.f;
     float    Mp      = 0.f;   // 能量（P1.5）；遊戲端不提供時為 0
     float    MaxMp   = 0.f;
+    // 2026-12-24 新增（運算刻印「實體屬性」補強）；遊戲端不提供時為 0
+    float    Attack  = 0.f;
+    float    Defense = 0.f;
+    float    Speed   = 0.f;
+    FVector  Facing  = FVector::ZeroVector;   // 面向（單位向量）
 };
 
 // ── ForEach 迭代器堆疊元素 ────────────────────────────────────────
@@ -111,6 +116,10 @@ public:
     TFunction<bool(float Cost)>                                         SpendMpFn;
     // 依 Id 取單一實體（P1.5，第 21 個注入點）；實體已死亡或不存在時回傳空值。不受半徑限制。
     TFunction<TOptional<FEntityInfo>(int32 Id)>                         EntityByIdFn;
+    // 2026-12-24 新增的三個注入點（第 24～26 個；沒有注入時：自己＝-1 讀屬性得 0、投射物數量 0、狀態事件 false）
+    TFunction<int32()>                                                  SelfEntityIdFn;      // 施法者自己的實體 Id（須能被 EntityByIdFn 查到）
+    TFunction<int32(float Radius)>                                      ProjectileCountFn;   // 半徑內的投射物數量
+    TFunction<bool(FName StatusId, bool bApplied)>                      StatusEventFn;       // 本幀該狀態是否剛施加（bApplied）／剛解除
     TFunction<void()>                                                   RollbackAction;
     TFunction<void(int32 Mode)>                                         SetActivationModeFn;
     TFunction<void(FName FilterType, FName Mode, bool bOneShot, float Threshold, float CapValue)>
