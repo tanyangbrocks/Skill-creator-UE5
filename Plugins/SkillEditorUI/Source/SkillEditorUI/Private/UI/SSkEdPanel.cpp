@@ -10,6 +10,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Images/SImage.h"
+#include "UI/SkEdIcons.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableText.h"
@@ -41,6 +42,16 @@ using namespace SkEdUI;
 
 namespace
 {
+	// 介面小圖示（原型的 svg 線稿）：貼圖在就畫貼圖並染色；貼圖不在就用文字符號頂替
+	TSharedRef<SWidget> UiIcon(const TCHAR* Key, const TCHAR* FallbackText, float Size, const FLinearColor& Color)
+	{
+		if (const FSlateBrush* B = SkEdUI::FindIconBrush(FString(Key)))
+		{
+			return SNew(SBox).WidthOverride(Size).HeightOverride(Size)[SNew(SImage).Image(B).ColorAndOpacity(Color)];
+		}
+		return SNew(STextBlock).Text(FText::FromString(FallbackText)).Font(Font(static_cast<int32>(Size * 0.8f), true)).ColorAndOpacity(FSlateColor(Color));
+	}
+
 	uint32 MixRgb(uint32 A, uint32 B, float T)
 	{
 		auto Ch = [&](int Shift) { return static_cast<uint32>(FMath::Clamp(FMath::RoundToInt(((A >> Shift) & 0xFF) * (1.f - T) + ((B >> Shift) & 0xFF) * T), 0, 255)); };
@@ -743,7 +754,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 				[
-					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[Glyph(TEXT("↩"), 18)]
+					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[UiIcon(TEXT("ui:back"), TEXT("↩"), 20.f, FLinearColor::White)]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 				[
@@ -950,7 +961,8 @@ void SSkEdPanel::RebuildInspector()
 	TSharedRef<SHorizontalBox> Status = SNew(SHorizontalBox);
 	auto Mark = [&Status](const TCHAR* Glyph, uint32 Col, const FString& Num)
 	{
-		Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[SNew(STextBlock).Text(PanelFText(Glyph)).Font(Font(18, true)).ColorAndOpacity(FSlateColor(Rgb(Col)))];
+		const TCHAR* Key = Glyph[0] == TEXT('✗') ? TEXT("ui:err") : Glyph[0] == TEXT('✓') ? TEXT("ui:ok") : TEXT("ui:warn");
+		Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[UiIcon(Key, Glyph, 20.f, Rgb(Col))];
 		if (!Num.IsEmpty())
 		{
 			Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)[SNew(STextBlock).Text(PanelFText(Num)).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(Col)))];
@@ -970,7 +982,7 @@ void SSkEdPanel::RebuildInspector()
 			[
 				SNew(SSkEdGlassButton).Width(30.f).Height(30.f).Radius(15.f).bOn_Lambda([this]() { return bJsonOpen; }).Tip(TEXT("版面 JSON（匯出／匯入）"))
 					.OnClicked(FSimpleDelegate::CreateLambda([this]() { bJsonOpen = !bJsonOpen; }))
-					[SNew(STextBlock).Text(PanelFText(TEXT("{ }"))).Font(Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White))]
+					[UiIcon(TEXT("ui:json"), TEXT("{ }"), 18.f, FLinearColor::White)]
 			]
 		];
 	const auto Lines = SkEd::DescribeGraph(D->Graph, D->Catalog);

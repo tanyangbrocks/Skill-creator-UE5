@@ -16,7 +16,17 @@ const all = {};
 for (const [k, v] of Object.entries(EMB)) all['emb:' + k] = v;
 for (const [k, v] of Object.entries(MICON)) all['mana:' + k] = v;
 for (const [k, v] of Object.entries(ICON)) all[k] = v;
-const keys = Object.keys(all).sort();
+// 面板介面用的圖示（網頁原型直接寫在 HTML／renderStat 裡的 svg，不在 ICON 表）。排在排序後的 key 之後，編號不動既有圖示。
+const UI_EXTRA = {
+  'ui:back': '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  'ui:json': '<path d="M8 4H5v16h3M16 4h3v16h-3M10 9l4 6M14 9l-4 6"/>',
+  'ui:collapse': '<path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/>',
+  'ui:ok': '<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>',
+  'ui:err': '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
+  'ui:warn': '<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>',
+};
+for (const [k, v] of Object.entries(UI_EXTRA)) all[k] = v;
+const keys = Object.keys(all).filter(k => !(k in UI_EXTRA)).sort().concat(Object.keys(UI_EXTRA));
 const outDir = path.join(root, 'asset/skill-editor-icons');
 fs.mkdirSync(path.join(outDir, 'png'), { recursive: true });
 const manifest = {};
