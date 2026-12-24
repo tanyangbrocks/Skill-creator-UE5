@@ -539,15 +539,12 @@ SkEd::Vec2 SSkEdCanvas::CursorInView(const FGeometry& MyGeometry, const FPointer
 void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) const
 {
 	// 底：由上到下三色漸層（原型 linear-gradient(#061230,#0b2763 60%,#07194a)）
-	const int Strips = 28;
-	for (int I = 0; I < Strips; ++I)
 	{
-		const float T = (static_cast<float>(I) + 0.5f) / static_cast<float>(Strips);
-		const uint32 C = T < 0.6f ? 0x061230u : 0x0B2763u;
-		const uint32 D = T < 0.6f ? 0x0B2763u : 0x07194Au;
-		const float U = T < 0.6f ? T / 0.6f : (T - 0.6f) / 0.4f;
-		const auto Ch = [&](int S) { return static_cast<uint32>(((C >> S) & 0xFF) * (1.f - U) + ((D >> S) & 0xFF) * U); };
-		P.Rect(FVector2D(0.0, H * I / Strips), FVector2D(W, H / Strips + 1.f), Rgb((Ch(16) << 16) | (Ch(8) << 8) | Ch(0)));
+		TArray<FSlateGradientStop> Stops;
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), Rgb(0x061230)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, H * 0.6), Rgb(0x0B2763)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, H), Rgb(0x07194A)));
+		FSlateDrawElement::MakeGradient(P.List, P.Layer, P.Geo.ToPaintGeometry(FVector2D(W, H), FSlateLayoutTransform(FVector2D(0.0, 0.0))), Stops, Orient_Horizontal);
 	}
 	// 三個大光團（原型 radial-gradient）：用同心橢圓疊出
 	auto Blob = [&](float Cx, float Cy, float Rx, float Ry, uint32 Col, float A)
@@ -577,11 +574,15 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 			}
 		}
 	}
-	// 上緣的亮藍漸層（150px 往下淡出）
-	for (int I = 0; I < 15; ++I)
+	// 上緣的亮藍漸層（原型 #app::after：150px、linear-gradient(180deg, rgba(150,200,255,.78) 0%, rgba(95,150,245,.5) 32%, rgba(60,110,225,.2) 68%, transparent 100%)）
 	{
-		const float T = static_cast<float>(I) / 15.f;
-		P.Rect(FVector2D(0.0, I * 10.0), FVector2D(W, 10.0), Rgb(T < 0.32f ? 0x96C8FF : 0x5F96F5, 0.78f * std::pow(1.f - T, 1.4f)));
+		auto Cs = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
+		TArray<FSlateGradientStop> Stops;
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), Cs(150, 200, 255, 0.78f)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 150.0 * 0.32), Cs(95, 150, 245, 0.5f)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 150.0 * 0.68), Cs(60, 110, 225, 0.2f)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 150.0), Cs(60, 110, 225, 0.f)));
+		FSlateDrawElement::MakeGradient(P.List, P.Layer, P.Geo.ToPaintGeometry(FVector2D(W, 150.0), FSlateLayoutTransform(FVector2D(0.0, 0.0))), Stops, Orient_Horizontal);
 	}
 	P.Next();
 	// 底部白霧

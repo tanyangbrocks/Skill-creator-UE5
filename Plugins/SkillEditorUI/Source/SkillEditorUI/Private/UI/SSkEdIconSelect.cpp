@@ -39,11 +39,14 @@ void SSkEdIconSelect::Construct(const FArguments& InArgs)
 					.Size(IconSize).Ring_Lambda([this]() -> uint32 { return Ring; }).Inner(Inner).Outer(Outer)
 			]
 	];
-	SetToolTip(SkEdUI::MakeTip(TipText));
-	// 目前值的名稱當提示（沒指定提示時）
 	if (TipText.IsEmpty())
 	{
-		SetToolTipText(TAttribute<FText>::CreateLambda([this]() { const FSkEdPickItem* S = ShownItem(); return FText::FromString(S ? S->Label : FString()); }));
+		// 目前值的名稱當提示（沒指定提示時）
+		SetToolTip(SkEdUI::MakeTipDynamic([this]() { const FSkEdPickItem* S = ShownItem(); return S ? S->Label : FString(); }));
+	}
+	else
+	{
+		SetToolTip(SkEdUI::MakeTip(TipText));
 	}
 }
 
