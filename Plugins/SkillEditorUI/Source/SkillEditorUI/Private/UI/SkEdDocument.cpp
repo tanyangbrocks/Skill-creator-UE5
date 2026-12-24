@@ -4,6 +4,7 @@
 
 #include "Adapter/SkEdGraphConvert.h"
 #include "Model/SkEdLayoutDoc.h"
+#include "Model/SkEdStyle.h"
 #include "Model/SkEdValidate.h"
 #include "SkEdHostApi.h"
 
@@ -24,7 +25,56 @@ void FSkEdDocument::Commit()
 {
 	History.Commit(Graph);
 	bDirty = true;
+	++Revision;
+	PopNewIssues();
 	OnChanged.Broadcast();
+}
+
+void FSkEdDocument::EnsureCaches()
+{
+	if (CacheRevision == Revision)
+	{
+		return;
+	}
+	CacheRevision = Revision;
+	ActiveCache = SkEd::ActiveNodes(Graph);
+	IssueCache = SkEd::ValidateGraph(Graph, Catalog, ManaTypeLimit);
+	BadCache.clear();
+	for (const SkEd::Issue& I : IssueCache)
+	{
+		if (I.Severity == 'e' && I.NodeId != 0)
+		{
+			BadCache.insert(I.NodeId);
+		}
+	}
+	ChainColor.clear();
+	for (const SkEd::Node& N : Graph.Nodes)
+	{
+		if (N.Kind == "Energy" && !N.Mana.empty())
+		{
+			const uint32 Color = SkEd::Style::ManaColor(N.Mana.front());
+			for (int Id : SkEd::ChainOf(Graph, N.Id))
+			{
+				ChainColor.emplace(Id, Color);   // 第一個傳到的顏色優先
+			}
+		}
+	}
+}
+
+void FSkEdDocument::PopNewIssues(bool bSilent)
+{
+	EnsureCaches();
+	TSet<FString> Now_;
+	for (const SkEd::Issue& I : IssueCache)
+	{
+		const FString Key = FString(I.Severity == 'e' ? TEXT("e") : TEXT("w")) + SkEd::ToFString(I.Message);
+		Now_.Add(Key);
+		if (!bSilent && !LastIssueKeys.Contains(Key))
+		{
+			PushToast(FString(I.Severity == 'e' ? TEXT("錯誤：") : TEXT("警告：")) + SkEd::ToFString(I.Message), I.Severity == 'e');
+		}
+	}
+	LastIssueKeys = MoveTemp(Now_);
 }
 
 bool FSkEdDocument::Undo() { return Step(History.Undo(Graph)); }
@@ -43,13 +93,16 @@ bool FSkEdDocument::Step(bool bDone)
 	}
 	bDirty = true;
 	Message.Reset();
+	++Revision;
+	PopNewIssues();
 	OnChanged.Broadcast();
 	return true;
 }
 
 void FSkEdDocument::Relayout()
 {
-	SkEd::RelayoutGraph(Graph, SkEd::DefaultMeasure);
+	// 節點大小由 Slate 排版量出來、畫布每幀寫回（Node.W/H），這裡不能再用預設大小覆蓋
+	SkEd::RelayoutGraph(Graph, SkEd::MeasureFn());
 }
 
 bool FSkEdDocument::Report(const SkEd::OpResult& Result)
@@ -69,7 +122,7 @@ void FSkEdDocument::PushToast(const FString& Text, bool bError)
 	FSkEdToast Toast;
 	Toast.Text = Text;
 	Toast.bError = bError;
-	Toast.Expire = Now() + (bError ? 4.5 : 2.5);
+	Toast.Expire = Now() + 2.0;   // 原型：所有提示 2 秒
 	Toasts.Add(Toast);
 	if (Toasts.Num() > 5)
 	{
@@ -125,6 +178,8 @@ bool FSkEdDocument::LoadFromEngine(const FSpellGraph& EngineGraph, const FSpellG
 	bDirty = false;
 	bEverSaved = true;
 	Message.Reset();
+	++Revision;
+	PopNewIssues(true);
 	for (const FString& W : Report.Warnings)
 	{
 		PushToast(W);

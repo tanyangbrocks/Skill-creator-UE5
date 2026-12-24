@@ -179,21 +179,39 @@ namespace SkEd
 		}
 	}
 
+	// 原型 1176～1195 的白色火星：一半圓點、一半帶尾；上飄、左右擺動、淡入淡出。
+	// 原型是逐幀積分（亂數起始），這裡改成「每顆每個週期用雜湊決定參數、位置用解析式算」，同一顆同一刻位置固定，方便測試。
 	EmberState EmberAt(int Index, float TimeSeconds, float Width, float Height)
 	{
-		const float Life = 4.f + Hash01(Index, 1) * 12.f;                 // 4～16 秒
-		const float Rise = 14.f + Hash01(Index, 2) * 92.f;               // 上升速度 14～106 px/s
-		const float Phase0 = Hash01(Index, 3);
-		float Phase = TimeSeconds / Life + Phase0;
-		Phase -= std::floor(Phase);
+		const float Max = (Hash01(Index, 21) < 0.5f) ? 7.f + Hash01(Index, 22) * 9.f : 4.f + Hash01(Index, 23) * 7.f;   // 週期（原型 life 上限）
+		const float Offset = Hash01(Index, 24) * Max;
+		const float Shifted = TimeSeconds + Offset;
+		const int Cycle = static_cast<int>(std::floor(Shifted / Max));
+		const float Life = Shifted - static_cast<float>(Cycle) * Max;
+		const int Seed = Index * 977 + Cycle * 131;
+		const bool bDot = Hash01(Index, 25) < 0.5f;
+		const bool bBig = Hash01(Index, 26) < 0.18f;
+		const float R = bDot ? 0.9f + Hash01(Seed, 1) * 3.f : (bBig ? 1.5f + Hash01(Seed, 1) * 1.6f : 0.5f + Hash01(Seed, 1) * 1.1f);
+		const float Vx = bDot ? 8.f + Hash01(Seed, 2) * 22.f : 18.f + Hash01(Seed, 2) * 46.f;
+		const float Vy = bDot ? -(14.f + Hash01(Seed, 3) * 34.f) : -(26.f + Hash01(Seed, 3) * 80.f);
+		const float Sw = bDot ? 6.f + Hash01(Seed, 4) * 16.f : 10.f + Hash01(Seed, 4) * 30.f;
+		const float Ph0 = Hash01(Seed, 5) * 6.2831853f;
+		const float A = bDot ? 0.4f + Hash01(Seed, 6) * 0.6f : 0.55f + Hash01(Seed, 6) * 0.45f;
+		const float Tail = bDot ? 0.f : 0.05f + Hash01(Seed, 7) * 0.07f;
+		const float X0 = Hash01(Seed, 8) * Width * 1.15f - Width * 0.1f;
+		const float Y0 = Cycle == 0 ? Height * (1.f - std::pow(Hash01(Seed, 9), 0.6f) * 1.05f) : Height + 8.f + Hash01(Seed, 9) * 60.f;
+		const float Ph = Ph0 + 2.2f * Life;
 		EmberState E;
-		const float BaseX = Hash01(Index, 4) * Width;
-		const float Sway = std::sin(TimeSeconds * (0.6f + Hash01(Index, 5)) + Hash01(Index, 6) * 6.2831853f) * (8.f + Hash01(Index, 7) * 16.f);
-		E.X = BaseX + Sway;
-		const float StartY = Height * (0.6f + Hash01(Index, 8) * 0.5f);
-		E.Y = StartY - Rise * Phase * Life;
-		E.Size = 1.f + Hash01(Index, 9) * 2.f;
-		E.Alpha = std::sin(Phase * 3.14159265f) * (0.35f + Hash01(Index, 10) * 0.55f);
+		E.bDot = bDot;
+		E.X = X0 + Vx * Life + Sw * (std::cos(Ph0) - std::cos(Ph)) / 2.2f;
+		E.Y = Y0 + Vy * Life + Sw * 0.3f * (std::sin(0.7f * Ph) - std::sin(0.7f * Ph0)) / 1.54f;
+		const float Fade = std::min(1.f, std::min(Life / 0.6f, (Max - Life) / 1.8f)) * (0.7f + 0.3f * std::sin(Ph * 4.f + static_cast<float>(Index)));
+		E.Alpha = std::max(0.f, std::min(1.f, A * Fade));
+		E.Size = R;
+		const float CurVx = Vx + std::sin(Ph) * Sw;
+		const float CurVy = Vy + std::cos(Ph * 0.7f) * Sw * 0.3f;
+		E.TailDx = -CurVx * Tail;
+		E.TailDy = -CurVy * Tail;
 		return E;
 	}
 

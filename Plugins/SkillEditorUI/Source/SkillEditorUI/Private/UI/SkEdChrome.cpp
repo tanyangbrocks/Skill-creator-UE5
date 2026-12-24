@@ -1,0 +1,339 @@
+#include "UI/SkEdChrome.h"
+
+#include <cmath>
+
+#include "InputCoreTypes.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
+#include "Model/SkEdStyle.h"
+#include "Model/SkEdValidate.h"
+#include "UI/SSkEdIcon.h"
+#include "UI/SkEdDocument.h"
+#include "UI/SkEdDragDrop.h"
+#include "UI/SkEdPaint.h"
+#include "UI/SkEdTip.h"
+
+using namespace SkEdUI;
+
+// ── 玻璃按鈕 ──────────────────────────────────────────────────────
+
+void SSkEdGlassButton::Construct(const FArguments& InArgs)
+{
+	OnClickedDelegate = InArgs._OnClicked;
+	bEnabled = InArgs._bEnabled;
+	if (!InArgs._Tip.IsEmpty())
+	{
+		SetToolTip(MakeTip(InArgs._Tip));
+	}
+	SetCursor(EMouseCursor::Hand);
+	const float R = InArgs._Radius;
+	const TAttribute<bool> On = InArgs._bOn;
+	ChildSlot
+	[
+		SNew(SBox).WidthOverride(InArgs._Width).HeightOverride(InArgs._Height)
+		[
+			SNew(SBorder).BorderImage(RoundBrush(R))
+				.BorderBackgroundColor_Lambda([this, On]()
+				{
+					const bool bOn = On.Get(false);
+					return bPressed ? Rgb(0xFFFFFF, 0.5f) : (IsHovered() || bOn ? Rgb(0xBED7FF, 0.6f) : Rgb(0xBED7FF, 0.3f));
+				})
+				.Padding(1.f)
+				[
+					SNew(SBorder).BorderImage(RoundBrush(R - 1.f))
+						.BorderBackgroundColor_Lambda([this]() { return bPressed ? Rgb(0xFFFFFF, 0.22f) : (IsHovered() ? Rgb(0xFFFFFF, 0.16f) : Rgb(0xFFFFFF, 0.08f)); })
+						.HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[
+							InArgs._Content.Widget
+						]
+				]
+		]
+	];
+}
+
+FReply SSkEdGlassButton::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bEnabled.Get(true))
+	{
+		return FReply::Unhandled();
+	}
+	bPressed = true;
+	return FReply::Handled().CaptureMouse(SharedThis(this));
+}
+
+FReply SSkEdGlassButton::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bPressed)
+	{
+		return FReply::Unhandled();
+	}
+	bPressed = false;
+	if (MyGeometry.IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
+	{
+		OnClickedDelegate.ExecuteIfBound();
+	}
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+// ── 滑塊開關 ──────────────────────────────────────────────────────
+
+void SSkEdSwitch::Construct(const FArguments& InArgs)
+{
+	LabelA = InArgs._LabelA;
+	LabelB = InArgs._LabelB;
+	Value = InArgs._Value;
+	OnPickDelegate = InArgs._OnPick;
+	Knob = Value.Get(0) == 1 ? 1.f : 0.f;
+	SetCursor(EMouseCursor::Hand);
+}
+
+int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	const double Now = FSkEdDocument::Now();
+	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastPaint));
+	LastPaint = Now;
+	const float Target = Value.Get(0) == 1 ? 1.f : 0.f;
+	Knob += (Target - Knob) * FMath::Min(1.f, Dt / 0.09f);   // 約 0.24 秒滑到位
+	if (FMath::Abs(Target - Knob) < 0.002f) Knob = Target;
+	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
+	// 底：金邊暈、深色外框、石板漸層
+	P.Round(FVector2D(-3.0, -3.0), S + FVector2D(6.0, 6.0), 12.f, Rgb(0xD8B868, 0.55f));
+	P.Round(FVector2D(-2.0, -2.0), S + FVector2D(4.0, 4.0), 11.f, Rgb(0x1D2332));
+	P.Round(FVector2D(0.0, 0.0), S, 9.f, Rgb(0x232A3C));
+	P.Round(FVector2D(0.0, H * 0.45f), FVector2D(W, H * 0.55f), 9.f, Rgb(0x394259, 0.85f));
+	P.Round(FVector2D(0.0, 0.0), FVector2D(W, 6.0), 9.f, Rgb(0x000000, 0.25f));
+	// 兩端金菱形
+	P.TextCentered(FVector2D(5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
+	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
+	P.Next();
+	// 旋鈕
+	const float KnobW = W * 0.5f - 4.f;
+	const float KnobX = 4.f + Knob * (W * 0.5f - 4.f + (Knob > 0.f ? 0.f : 0.f));
+	P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.28f));
+	P.Round(FVector2D(KnobX, 4.f), FVector2D(KnobW, H - 8.f), 6.f, Rgb(0x2A3042));
+	P.Round(FVector2D(KnobX + 1.f, 5.f), FVector2D(KnobW - 2.f, H - 10.f), 5.f, Rgb(0x6A7590));
+	P.Round(FVector2D(KnobX + 1.f, H * 0.5f), FVector2D(KnobW - 2.f, H * 0.5f - 5.f), 5.f, Rgb(0x454E66, 0.9f));
+	P.Rect(FVector2D(KnobX + 6.f, H * 0.5f - 2.5f), FVector2D(5.0, 5.0), Rgb(0xD8B868));
+	P.Rect(FVector2D(KnobX + KnobW - 11.f, H * 0.5f - 2.5f), FVector2D(5.0, 5.0), Rgb(0xD8B868));
+	P.Next();
+	// 文字
+	const bool bRight = Value.Get(0) == 1;
+	P.TextCentered(FVector2D(W * 0.25f, H * 0.5f), LabelA, Font(15, true), bRight ? Rgb(0x8B95AD) : Rgb(0xFFF1C9));
+	P.TextCentered(FVector2D(W * 0.75f, H * 0.5f), LabelB, Font(15, true), bRight ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	return P.Layer + 1;
+}
+
+FReply SSkEdSwitch::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+	const FVector2D L = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
+	OnPickDelegate.ExecuteIfBound(L.X < MyGeometry.GetLocalSize().X * 0.5 ? 0 : 1);
+	return FReply::Handled();
+}
+
+// ── 能力點徽記 ────────────────────────────────────────────────────
+
+int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	if (!Doc.IsValid())
+	{
+		return LayerId;
+	}
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	const float T = static_cast<float>(FSkEdDocument::Now());
+	const FVector2D C(S.X * 0.5, 4.0 + 33.5);
+	const float R = 33.5f;   // 67px 圓
+	P.Disc(C, R + 12.f, Rgb(0xFFD678, 0.07f));
+	P.Disc(C, R + 6.f, Rgb(0xFFD678, 0.12f));
+	P.Disc(C, R + 3.f, Rgb(0xC9A24A));
+	P.Disc(C, R, Rgb(0x0F1D4D, 0.78f));
+	P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x3A5AA8, 0.4f));
+	// 外環：虛線，24 秒轉一圈（半徑 R+5）
+	const float Rot = T * 6.2831853f / 24.f;
+	for (int K = 0; K < 36; ++K)
+	{
+		const float A0 = Rot + static_cast<float>(K) / 36.f * 6.2831853f;
+		TArray<FVector2f> Seg = { FVector2f(C.X + (R + 5.f) * std::cos(A0), C.Y + (R + 5.f) * std::sin(A0)), FVector2f(C.X + (R + 5.f) * std::cos(A0 + 0.09f), C.Y + (R + 5.f) * std::sin(A0 + 0.09f)) };
+		P.Lines(Seg, Rgb(0xFFE196, 0.6f), 1.f);
+	}
+	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF1C4));
+	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xE8D29A));
+	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xCFE0FF));
+	return P.Layer + 1;
+}
+
+// ── 霧面 ──────────────────────────────────────────────────────────
+
+int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	const int32 Strips = 40;
+	for (int32 I = 0; I < Strips; ++I)
+	{
+		const float X = static_cast<float>(I) / Strips;
+		const float Ramp = FMath::Clamp(X / 0.3f, 0.f, 1.f);
+		const float A = Ramp * Ramp * (3.f - 2.f * Ramp) * (0.3f + 0.12f * FMath::Clamp((X - 0.28f) / 0.72f, 0.f, 1.f));
+		P.Rect(FVector2D(S.X * X, 0.0), FVector2D(S.X / Strips + 1.0, S.Y), Rgb(0xDCEAFF, A));
+	}
+	return P.Layer + 1;
+}
+
+// ── 邊緣頁籤 ──────────────────────────────────────────────────────
+
+void SSkEdEdgeTab::Construct(const FArguments& InArgs)
+{
+	bFlipped = InArgs._bFlipped;
+	OnClickedDelegate = InArgs._OnClicked;
+	if (!InArgs._Tip.IsEmpty())
+	{
+		SetToolTip(MakeTip(InArgs._Tip));
+	}
+	SetCursor(EMouseCursor::Hand);
+}
+
+int32 SSkEdEdgeTab::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	// 只有右側圓角：左邊疊一塊方的蓋掉圓角
+	P.Round(FVector2D(0.0, 0.0), S, 12.f, Rgb(0xFFFFFF, bHover ? 0.5f : 0.35f));
+	P.Rect(FVector2D(0.0, 0.0), FVector2D(12.0, S.Y), Rgb(0xFFFFFF, bHover ? 0.32f : 0.18f));
+	P.Round(FVector2D(1.0, 1.0), S - FVector2D(2.0, 2.0), 11.f, Rgb(0xFFFFFF, bHover ? 0.32f : 0.18f));
+	P.Next();
+	const bool bFlip = bFlipped.Get(false);
+	P.TextCentered(S * 0.5, bFlip ? TEXT("»") : TEXT("«"), Font(16, true), Rgb(0xFFFFFF));
+	return P.Layer + 1;
+}
+
+FReply SSkEdEdgeTab::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+	OnClickedDelegate.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+// ── 清單方塊 ──────────────────────────────────────────────────────
+
+void SSkEdTile::Construct(const FArguments& InArgs)
+{
+	OnClickDelegate = InArgs._OnClick;
+	MakeDragOpDelegate = InArgs._MakeDragOp;
+	bLocked = InArgs._bLocked;
+	if (!InArgs._Tip.IsEmpty())
+	{
+		SetToolTip(MakeTip(InArgs._Tip));
+	}
+	const EStyle St = InArgs._Style;
+	const uint32 Grp = InArgs._Group;
+	uint32 Edge, Fill, Ring, Inner, Outer;
+	switch (St)
+	{
+	case EStyle::Action: Edge = 0xFFF4DC; Fill = 0x4A1A26; Ring = 0xFFF4DC; Inner = 0xFFB78A; Outer = 0x7D1620; break;
+	case EStyle::Flow: Edge = 0xD8B868; Fill = 0x0C3844; Ring = 0xD8B868; Inner = 0x6FE0C8; Outer = 0x0F4A58; break;
+	case EStyle::Calc: Edge = 0x4DE2FF; Fill = 0x0C2A44; Ring = 0x4DE2FF; Inner = 0x2F8FB5; Outer = 0x0A2A4A; break;
+	case EStyle::Mod:
+		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
+		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
+	default: Edge = 0xD8B868; Fill = 0x2A3D78; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;
+	}
+	const float Dim = bLocked ? 0.5f : 1.f;
+	ChildSlot
+	[
+		SNew(SBorder).BorderImage(RoundBrush(10.f))
+			.BorderBackgroundColor_Lambda([this, Edge, Dim]() { return Rgb(Edge, (IsHovered() && !bLocked ? 0.95f : 0.6f) * Dim); })
+			.Padding(1.f)
+			[
+				SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(Fill, 0.85f * Dim)).Padding(FMargin(4.f, 10.f, 4.f, 8.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
+							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked)
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+					[
+						SNew(SBox).MaxDesiredHeight(32.f)
+						[
+							SNew(STextBlock).Text(FText::FromString(InArgs._Label)).Font(Font(12))
+								.ColorAndOpacity(FSlateColor(Rgb(0xE8EEFF, Dim))).Justification(ETextJustify::Center).AutoWrapText(true)
+						]
+					]
+				]
+			]
+	];
+}
+
+FReply SSkEdTile::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (bLocked || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+	bPressed = true;
+	return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
+}
+
+FReply SSkEdTile::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (bLocked || !bPressed || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+	bPressed = false;
+	OnClickDelegate.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+FReply SSkEdTile::OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	bPressed = false;
+	if (bLocked || !MakeDragOpDelegate.IsBound())
+	{
+		return FReply::Unhandled();
+	}
+	const TSharedPtr<FDragDropOperation> Op = MakeDragOpDelegate.Execute();
+	return Op.IsValid() ? FReply::Handled().BeginDragDrop(Op.ToSharedRef()) : FReply::Unhandled();
+}
+
+// ── 放下區 ────────────────────────────────────────────────────────
+
+void SSkEdDropZone::Construct(const FArguments& InArgs)
+{
+	OnDeleteDelegate = InArgs._OnDelete;
+	ChildSlot[InArgs._Content.Widget];
+}
+
+FReply SSkEdDropZone::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent)
+{
+	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
+	const bool bDeletable = Op.IsValid() && (Op->DragType == FSkEdDragOp::EType::Floating || Op->DragType == FSkEdDragOp::EType::PlacedAction || Op->DragType == FSkEdDragOp::EType::PlacedMod);
+	return bDeletable ? FReply::Handled() : FReply::Unhandled();
+}
+
+FReply SSkEdDropZone::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent)
+{
+	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
+	if (!Op.IsValid())
+	{
+		return FReply::Unhandled();
+	}
+	return OnDeleteDelegate.IsBound() && OnDeleteDelegate.Execute(*Op) ? FReply::Handled() : FReply::Unhandled();
+}

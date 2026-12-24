@@ -25,7 +25,7 @@ public:
 
 	SLATE_BEGIN_ARGS(SSkEdIconSelect) : _Size(26.f), _Ring(0xC9A24A), _Inner(0x3A5AA8), _Outer(0x0F1D4D), _Tip() {}
 		SLATE_ARGUMENT(TArray<FSkEdPickItem>, Items)
-		SLATE_ARGUMENT(FString, Current)
+		SLATE_ATTRIBUTE(FString, Current)
 		SLATE_ARGUMENT(float, Size)
 		SLATE_ARGUMENT(uint32, Ring)
 		SLATE_ARGUMENT(uint32, Inner)
@@ -38,9 +38,11 @@ public:
 
 private:
 	TSharedRef<SWidget> BuildMenu();
+	const FSkEdPickItem* ShownItem() const;
+	FString TipText;
 
 	TArray<FSkEdPickItem> Items;
-	FString Current;
+	TAttribute<FString> Current;
 	uint32 Ring = 0xC9A24A;
 	uint32 Inner = 0x3A5AA8;
 	uint32 Outer = 0x0F1D4D;

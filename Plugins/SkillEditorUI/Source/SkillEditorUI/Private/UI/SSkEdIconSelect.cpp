@@ -21,22 +21,8 @@ void SSkEdIconSelect::Construct(const FArguments& InArgs)
 	Outer = InArgs._Outer;
 	OnPickDelegate = InArgs._OnPick;
 
-	const FSkEdPickItem* Shown = Items.Num() > 0 ? &Items[0] : nullptr;
-	for (const FSkEdPickItem& It : Items)
-	{
-		if (It.Value == Current)
-		{
-			Shown = &It;
-		}
-	}
-	const FString Key = Shown ? Shown->IconKey : FString();
-	const FString Glyph = Shown ? (Shown->Glyph.IsEmpty() ? Shown->Label.Left(1) : Shown->Glyph) : FString();
-	FString TipText = InArgs._Tip;
-	if (TipText.IsEmpty() && Shown)
-	{
-		TipText = Shown->Label;
-	}
-
+	TipText = InArgs._Tip;
+	const float IconSize = InArgs._Size;
 	ChildSlot
 	[
 		SAssignNew(Combo, SComboButton)
@@ -47,9 +33,31 @@ void SSkEdIconSelect::Construct(const FArguments& InArgs)
 			.OnGetMenuContent(this, &SSkEdIconSelect::BuildMenu)
 			.ButtonContent()
 			[
-				SNew(SSkEdIcon).Key(Key).Glyph(Glyph).Size(InArgs._Size).Ring(Ring).Inner(Inner).Outer(Outer).Tip(TipText)
+				SNew(SSkEdIcon)
+					.Key_Lambda([this]() -> FString { const FSkEdPickItem* S = ShownItem(); return S ? S->IconKey : FString(); })
+					.Glyph(Items.Num() > 0 ? (Items[0].Glyph.IsEmpty() ? Items[0].Label.Left(1) : Items[0].Glyph) : FString())
+					.Size(IconSize).Ring_Lambda([this]() -> uint32 { return Ring; }).Inner(Inner).Outer(Outer)
 			]
 	];
+	SetToolTip(SkEdUI::MakeTip(TipText));
+	// 目前值的名稱當提示（沒指定提示時）
+	if (TipText.IsEmpty())
+	{
+		SetToolTipText(TAttribute<FText>::CreateLambda([this]() { const FSkEdPickItem* S = ShownItem(); return FText::FromString(S ? S->Label : FString()); }));
+	}
+}
+
+const FSkEdPickItem* SSkEdIconSelect::ShownItem() const
+{
+	const FString Cur = Current.Get(FString());
+	for (const FSkEdPickItem& It : Items)
+	{
+		if (It.Value == Cur)
+		{
+			return &It;
+		}
+	}
+	return Items.Num() > 0 ? &Items[0] : nullptr;
 }
 
 TSharedRef<SWidget> SSkEdIconSelect::BuildMenu()
@@ -61,7 +69,7 @@ TSharedRef<SWidget> SSkEdIconSelect::BuildMenu()
 	for (int32 I = 0; I < N; ++I)
 	{
 		const FSkEdPickItem Item = Items[I];
-		const bool bOn = Item.Value == Current;
+		const bool bOn = Item.Value == Current.Get(FString());
 		TSharedRef<SVerticalBox> Cell = SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[

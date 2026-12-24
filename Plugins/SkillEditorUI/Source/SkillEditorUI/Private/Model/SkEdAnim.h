@@ -48,6 +48,8 @@ namespace SkEd
 		float X = 0.f, Y = 0.f;
 		float Size = 1.f;
 		float Alpha = 0.f;
+		float TailDx = 0.f, TailDy = 0.f;   // 尾巴末端相對於頭的位移（圓點粒子為 0）
+		bool bDot = false;                  // 原型：一半是圓點、一半是帶尾的光絮
 	};
 	EmberState EmberAt(int Index, float TimeSeconds, float Width, float Height);
 

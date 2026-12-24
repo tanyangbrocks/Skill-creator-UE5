@@ -92,7 +92,7 @@ namespace SkEd
 			{
 				const EmberState A = EmberAt(I, 3.f, 800.f, 600.f);
 				const EmberState B = EmberAt(I, 3.f, 800.f, 600.f);
-				bEmbersOk = A.X == B.X && A.Y == B.Y && A.Alpha >= 0.f && A.Alpha <= 1.f && A.Size >= 1.f && A.Size <= 3.f;
+				bEmbersOk = A.X == B.X && A.Y == B.Y && A.Alpha >= 0.f && A.Alpha <= 1.f && A.Size >= 0.5f && A.Size <= 3.95f;
 			}
 			R.Check(bEmbersOk && EmberAt(1, 0.f, 800.f, 600.f).X != EmberAt(2, 0.f, 800.f, 600.f).X, "動畫：背景火星同一顆同一刻位置固定、不透明度在 0～1、各顆不同");
 			R.Check(Near(FlowDistance(100.f, 0.f, 2.f, 0.f), 0.f) && Near(FlowDistance(100.f, 1.f, 2.f, 0.f), 50.f) && Near(FlowDistance(100.f, 2.f, 2.f, 0.f), 0.f), "動畫：流動光點沿折線循環");

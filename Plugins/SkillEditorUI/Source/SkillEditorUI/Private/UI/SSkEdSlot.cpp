@@ -1,0 +1,408 @@
+#include "UI/SSkEdSlot.h"
+
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableText.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+#include "Model/SkEdExprEdit.h"
+#include "UI/SSkEdIcon.h"
+#include "UI/SSkEdIconSelect.h"
+#include "UI/SkEdDocument.h"
+#include "UI/SkEdDragDrop.h"
+#include "UI/SkEdPaint.h"
+#include "UI/SkEdSlotParts.h"
+
+using namespace SkEdUI;
+
+namespace
+{
+	FString SlotStr(const std::string& S) { return SkEd::ToFString(S); }
+
+	// 型別代號 → 外框顏色（原型 .xs.b／n／v／e／m）
+	uint32 BorderRgb(char T)
+	{
+		switch (T)
+		{
+		case 'b': return 0x4DFFA0;
+		case 'n': return 0xFFE14D;
+		case 'v': return 0xB58CFF;
+		case 'e': return 0xFF7AC8;
+		default: return 0xFFB86A;
+		}
+	}
+
+	// ExprChoice.Key → 圖示 key（見原型 CALC 與 ICON 表）
+	FString CalcIconKey(const std::string& Key)
+	{
+		if (Key == "self") return TEXT("calc:selfent");
+		if (Key == "nearest") return TEXT("calc:nearest");
+		if (Key == "logic") return TEXT("calc:logic");
+		return FString(TEXT("calc:")) + SlotStr(Key);
+	}
+
+	FString OptionIconKey(const SkEd::Expr& X, const std::string& Value)
+	{
+		const std::string& K = X.K;
+		if (K == "cmp") return FString(TEXT("cmp:")) + (Value == "＝" ? FString(TEXT("=")) : SlotStr(Value));
+		if (K == "bin" || K == "vop") return FString(TEXT("op:")) + SlotStr(Value);
+		if (K == "and" || K == "or" || K == "xor" || K == "not") return FString(TEXT("calc:")) + SlotStr(Value);
+		if (K == "comp") return FString(TEXT("comp:")) + SlotStr(Value);
+		if (K == "attr") return FString(TEXT("attr:")) + SlotStr(Value);
+		if (K == "st") return FString(TEXT("st:")) + SlotStr(Value);
+		return FString();
+	}
+}
+
+SkEd::ExprPtr* SSkEdSlot::Resolve(FSkEdDocument& Doc, const FSkEdSlotRoot& Root, const std::vector<int>& Path)
+{
+	auto ContentIt = Doc.Graph.Contents.find(Root.NodeId);
+	if (ContentIt == Doc.Graph.Contents.end())
+	{
+		return nullptr;
+	}
+	SkEd::Content& C = ContentIt->second;
+	SkEd::ExprPtr* Cur = nullptr;
+	if (Root.Field == 'c')
+	{
+		Cur = &C.Cond;
+	}
+	else
+	{
+		if (Root.ActionIndex < 0 || Root.ActionIndex >= static_cast<int32>(C.Actions.size()))
+		{
+			return nullptr;
+		}
+		SkEd::Act& A = C.Actions[static_cast<size_t>(Root.ActionIndex)];
+		Cur = Root.Field == 'd' ? &A.Dest : Root.Field == 'v' ? &A.Value : &A.Entity;
+	}
+	for (int Index : Path)
+	{
+		if (!Cur || !Cur->get())
+		{
+			return nullptr;
+		}
+		const std::vector<SkEd::SlotRef> Slots = SkEd::SlotsOf(Cur->get());
+		if (Index < 0 || Index >= static_cast<int>(Slots.size()))
+		{
+			return nullptr;
+		}
+		Cur = &(Cur->get()->*(Slots[static_cast<size_t>(Index)].Member));
+	}
+	return Cur;
+}
+
+void SSkEdSlot::Construct(const FArguments& InArgs)
+{
+	Doc = InArgs._Document;
+	Root = InArgs._Root;
+	Path = InArgs._Path;
+	SlotType = InArgs._SlotType;
+	Rebuild();
+}
+
+void SSkEdSlot::Commit()
+{
+	if (Doc.IsValid())
+	{
+		Doc->Commit();
+	}
+}
+
+TSharedRef<SWidget> SSkEdSlot::Sub(int32 SlotIndex, char SubType)
+{
+	std::vector<int> Child = Path;
+	Child.push_back(SlotIndex);
+	return SNew(SSkEdSlot).Document(Doc).Root(Root).Path(Child).SlotType(SubType);
+}
+
+void SSkEdSlot::Rebuild()
+{
+	SkEd::ExprPtr* Slot = Resolve(*Doc, Root, Path);
+	SkEd::Expr* X = Slot ? Slot->get() : nullptr;
+	char Shown = SlotType;
+	if (SlotType == 'm' && X)
+	{
+		const char Rt = SkEd::AsValueType(SkEd::TypeOf(X));
+		if (Rt == 'n' || Rt == 'v')
+		{
+			Shown = Rt;
+		}
+	}
+	const uint32 Edge = BorderRgb(Shown);
+	TSharedRef<SWidget> Inner = BuildInner(X);
+	if (X)
+	{
+		Inner = SNew(SSkEdHoverRemove).Width(18.f).OnRemove(FSimpleDelegate::CreateLambda([this]()
+		{
+			if (SkEd::ExprPtr* S = Resolve(*Doc, Root, Path))
+			{
+				S->reset();
+				Commit();
+			}
+		}))[Inner];
+	}
+	// 外框：斜切角在 Slate 裡做不到，用小圓角替代（原型是 clip-path 斜切角，⚠️ 外觀差異）
+	ChildSlot
+	[
+		SNew(SBorder).BorderImage(RoundBrush(5.f))
+			.BorderBackgroundColor_Lambda([this, Edge, X]() { return bHot ? FLinearColor::White : Rgb(Edge, X ? 0.8f : 0.5f); })
+			.Padding(1.f)
+			[
+				SNew(SBorder).BorderImage(RoundBrush(4.f))
+					.BorderBackgroundColor_Lambda([this, Edge]() { return bHot ? Rgb(0xFFFFFF, 0.3f) : Rgb(Edge, 0.1f).CopyWithNewOpacity(0.1f); })
+					.Padding(FMargin(4.f, 1.f))
+					[Inner]
+			]
+	];
+}
+
+TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
+{
+	TSharedPtr<FSkEdDocument> D = Doc;
+	FSkEdSlotRoot R = Root;
+	std::vector<int> P = Path;
+
+	// ── 空槽 ──
+	if (!X)
+	{
+		if (SlotType == 'n' || SlotType == 'm')
+		{
+			return SNew(SSkEdNumBox).Value(FString()).Hint(TEXT("數字")).Width(52.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda([D, R, P](const FString& V)
+			{
+				if (V.IsEmpty())
+				{
+					return;
+				}
+				if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
+				{
+					*S = SkEd::MakeConst(FCString::Atod(*V));
+					D->Commit();
+				}
+			})).ToolTipText(FText::FromString(TEXT("直接填數字，或把運算刻印拖進來")));
+		}
+		TArray<FSkEdPickItem> Items;
+		for (const SkEd::ExprChoice& C : SkEd::ChoicesFor(SlotType))
+		{
+			FSkEdPickItem It;
+			It.Value = SlotStr(C.Key);
+			It.Label = SlotStr(C.Label);
+			if (It.Label.Contains(TEXT("（")))
+			{
+				It.Label = It.Label.Left(It.Label.Find(TEXT("（")));
+			}
+			It.Sub = C.bConvert ? TEXT("自動轉換") : TEXT("");
+			It.IconKey = CalcIconKey(C.Key);
+			Items.Add(It);
+		}
+		return SNew(SSkEdIconSelect).Items(Items).Current(TEXT("")).Size(22.f).Tip(FString(TEXT("＋ ")) + SlotStr(SkEd::TypeName(SlotType)) + TEXT("…"))
+			.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([D, R, P](const FString& Key)
+			{
+				if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
+				{
+					*S = SkEd::MakeExprByKey(SkEd::ToStd(Key));
+					D->Commit();
+				}
+			}));
+	}
+
+	// ── 已填 ──
+	const std::string K = X->K;
+	const std::vector<SkEd::ExprField> Fields = SkEd::FieldsOf(*X);
+	auto Icon = [](const FString& Key, const FString& Tip, float Size = 22.f) -> TSharedRef<SWidget>
+	{
+		return SNew(SSkEdIcon).Key(Key).Size(Size).Tip(Tip);
+	};
+	auto Fld = [D, R, P, X, &Fields](size_t I) -> TSharedRef<SWidget>
+	{
+		const SkEd::ExprField& F = Fields[I];
+		auto Apply = [D, R, P, I](const FString& V)
+		{
+			if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
+			{
+				if (S->get() && SkEd::SetField(*S->get(), I, SkEd::ToStd(V)))
+				{
+					D->Commit();
+				}
+				else
+				{
+					D->Touch();
+				}
+			}
+		};
+		if (F.Kind == SkEd::ExprField::EKind::Option)
+		{
+			TArray<FSkEdPickItem> Items;
+			for (const auto& O : F.Options)
+			{
+				FSkEdPickItem It;
+				It.Value = SlotStr(O.first);
+				It.Label = SlotStr(O.second);
+				It.IconKey = OptionIconKey(*X, O.first);
+				Items.Add(It);
+			}
+			return SNew(SSkEdIconSelect).Items(Items).Current(SlotStr(F.Value)).Size(22.f)
+				.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Apply](const FString& V) { Apply(V); }));
+		}
+		if (F.Kind == SkEd::ExprField::EKind::Number)
+		{
+			return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(46.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
+		}
+		return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(80.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
+	};
+	auto Row = [](std::initializer_list<TSharedRef<SWidget>> Items) -> TSharedRef<SWidget>
+	{
+		TSharedRef<SHorizontalBox> H = SNew(SHorizontalBox);
+		for (const TSharedRef<SWidget>& W : Items)
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)[W];
+		}
+		return H;
+	};
+	auto Col = [](std::initializer_list<TSharedRef<SWidget>> Items) -> TSharedRef<SWidget>
+	{
+		TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
+		for (const TSharedRef<SWidget>& W : Items)
+		{
+			V->AddSlot().AutoHeight().Padding(0.f, 1.f)[W];
+		}
+		return V;
+	};
+	const std::vector<SkEd::SlotRef> Slots = SkEd::SlotsOf(X);
+	auto SubAt = [this, &Slots](int32 I) -> TSharedRef<SWidget> { return Sub(I, Slots[static_cast<size_t>(I)].SlotType); };
+
+	if (K == "cmp" || K == "bin" || K == "vop")
+	{
+		TSharedRef<SWidget> Op = Fields.empty() ? Icon(OptionIconKey(*X, X->Op), SlotStr(X->Op)) : Fld(0);
+		return Row({ SubAt(0), Op, SubAt(1) });
+	}
+	if (K == "and" || K == "or" || K == "xor")
+	{
+		return Col({ SubAt(0), Fld(0), SubAt(1) });
+	}
+	if (K == "not")
+	{
+		return Row({ Fld(0), SubAt(0) });
+	}
+	if (K == "hurt")
+	{
+		return Icon(TEXT("calc:hurt"), TEXT("本幀受到傷害"));
+	}
+	if (K == "st")
+	{
+		return Row({ Icon(TEXT("calc:st"), TEXT("狀態剛施加／解除")), Fld(0), Fld(1) });
+	}
+	if (K == "const")
+	{
+		return Fld(0);
+	}
+	if (K == "attr")
+	{
+		return Row({ SubAt(0), Fld(0) });
+	}
+	if (K == "var")
+	{
+		return Row({ Icon(TEXT("calc:var"), TEXT("變數")), Fld(0) });
+	}
+	if (K == "near")
+	{
+		return Row({ Icon(X->What == "敵人" ? TEXT("calc:nen") : TEXT("calc:npr"), FString(TEXT("附近")) + SlotStr(X->What) + TEXT("數量")), Icon(TEXT("radius"), TEXT("半徑")), Fld(0) });
+	}
+	if (K == "coord")
+	{
+		return Col({ Icon(TEXT("calc:coord"), TEXT("座標（x、y、z）")), SubAt(0), SubAt(1), SubAt(2) });
+	}
+	if (K == "epos")
+	{
+		return Row({ Icon(TEXT("calc:epos"), TEXT("實體位置")), SubAt(0) });
+	}
+	if (K == "dist")
+	{
+		return Row({ SubAt(0), Icon(TEXT("calc:dist"), TEXT("距離")), SubAt(1) });
+	}
+	if (K == "comp")
+	{
+		return Row({ Icon(TEXT("calc:comp"), TEXT("座標分量")), Fld(0), SubAt(0) });
+	}
+	if (K == "selfent" || K == "nearest")
+	{
+		TArray<FSkEdPickItem> Items;
+		FSkEdPickItem A; A.Value = TEXT("self"); A.Label = TEXT("自己"); A.IconKey = TEXT("calc:selfent"); Items.Add(A);
+		FSkEdPickItem B; B.Value = TEXT("nearest"); B.Label = TEXT("最近敵人"); B.Sub = TEXT("第幾近、半徑"); B.IconKey = TEXT("calc:nearest"); Items.Add(B);
+		TSharedRef<SWidget> Kind = SNew(SSkEdIconSelect).Items(Items).Current(K == "selfent" ? TEXT("self") : TEXT("nearest")).Size(22.f)
+			.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([D, R, P](const FString& V)
+			{
+				if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
+				{
+					*S = SkEd::MakeExprByKey(SkEd::ToStd(V));
+					D->Commit();
+				}
+			}));
+		if (K == "selfent")
+		{
+			return Kind;
+		}
+		// 原型顯示「第 i+1 近」；Fields[0] 是 0 起算的序號，這裡改成 1 起算
+		TSharedRef<SWidget> Nth = SNew(SSkEdNumBox).Value(FString::FromInt(X->Index + 1)).Hint(TEXT("第幾近")).Width(40.f)
+			.OnCommit(SSkEdNumBox::FOnText::CreateLambda([D, R, P](const FString& V)
+			{
+				if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
+				{
+					if (S->get())
+					{
+						S->get()->Index = FMath::Max(0, FCString::Atoi(*V) - 1);
+						D->Commit();
+					}
+				}
+			}));
+		return Row({ Kind, Nth, Icon(TEXT("radius"), TEXT("半徑")), Fld(1) });
+	}
+	// 其他（txt 等舊資料）：只顯示文字
+	return SNew(STextBlock).Text(FText::FromString(SlotStr(SkEd::ExprText(X)))).Font(Font(12)).ColorAndOpacity(FSlateColor(FLinearColor::White));
+}
+
+FReply SSkEdSlot::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent)
+{
+	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
+	if (!Op.IsValid() || Op->DragType != FSkEdDragOp::EType::Calc)
+	{
+		return FReply::Unhandled();
+	}
+	const SkEd::ExprPtr Probe = SkEd::MakeExprByKey(Op->Structure);
+	bHot = Probe && SkEd::Accepts(SlotType, SkEd::TypeOf(Probe.get()));
+	return bHot ? FReply::Handled() : FReply::Unhandled();
+}
+
+void SSkEdSlot::OnDragLeave(const FDragDropEvent& DragDropEvent)
+{
+	bHot = false;
+}
+
+FReply SSkEdSlot::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent)
+{
+	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
+	bHot = false;
+	if (!Op.IsValid() || Op->DragType != FSkEdDragOp::EType::Calc)
+	{
+		return FReply::Unhandled();
+	}
+	const SkEd::ExprPtr Made = SkEd::MakeExprByKey(Op->Structure);
+	if (!Made)
+	{
+		return FReply::Unhandled();
+	}
+	if (!SkEd::Accepts(SlotType, SkEd::TypeOf(Made.get())))
+	{
+		Doc->PushToast(FString::Printf(TEXT("型別不符：這個插槽要放「%s」"), *SlotStr(SkEd::TypeName(SlotType))), false);
+		return FReply::Handled();
+	}
+	if (SkEd::ExprPtr* S = Resolve(*Doc, Root, Path))
+	{
+		*S = Made;
+		Doc->Commit();
+	}
+	return FReply::Handled();
+}

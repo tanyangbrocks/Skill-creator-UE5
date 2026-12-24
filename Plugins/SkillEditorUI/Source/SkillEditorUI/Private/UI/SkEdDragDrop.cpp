@@ -5,6 +5,9 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 
+#include "UI/SkEdDocument.h"
+#include "UI/SkEdPaint.h"
+
 TSharedRef<FSkEdDragOp> FSkEdDragOp::New(EType InType, const std::string& InKind, const std::string& InStructure, int32 InFloatId, const FString& InLabel)
 {
 	TSharedRef<FSkEdDragOp> Op = MakeShareable(new FSkEdDragOp());
@@ -17,67 +20,43 @@ TSharedRef<FSkEdDragOp> FSkEdDragOp::New(EType InType, const std::string& InKind
 	return Op;
 }
 
+void FSkEdDragOp::Begin(const TSharedPtr<FSkEdDocument>& InDoc, bool bForceMod)
+{
+	DocRef = InDoc;
+	if (InDoc.IsValid() && (IsMod() || bForceMod))
+	{
+		InDoc->bDraggingMod = true;
+		InDoc->Touch();
+	}
+}
+
+void FSkEdDragOp::OnDrop(bool bDropWasHandled, const FPointerEvent& MouseEvent)
+{
+	FDragDropOperation::OnDrop(bDropWasHandled, MouseEvent);
+	if (const TSharedPtr<FSkEdDocument> D = DocRef.Pin())
+	{
+		if (D->bDraggingMod)
+		{
+			D->bDraggingMod = false;
+			D->Touch();
+		}
+	}
+}
+
 TSharedPtr<SWidget> FSkEdDragOp::GetDefaultDecorator() const
 {
+	// 原型 .floatchip：深藍底、白邊、圓角 8、白字
 	return SNew(SBorder)
-		.Padding(FMargin(8.f, 4.f))
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.2f, 0.25f, 0.5f, 0.9f))
+		.Padding(1.f)
+		.BorderImage(SkEdUI::RoundBrush(8.f))
+		.BorderBackgroundColor(FLinearColor::White)
 		[
-			SNew(STextBlock).Text(FText::FromString(Label)).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+			SNew(SBorder)
+				.Padding(FMargin(10.f, 5.f))
+				.BorderImage(SkEdUI::RoundBrush(7.f))
+				.BorderBackgroundColor(SkEdUI::Rgb(0x142C64, 0.92f))
+				[
+					SNew(STextBlock).Text(FText::FromString(Label)).Font(SkEdUI::Font(13)).ColorAndOpacity(FSlateColor(FLinearColor::White))
+				]
 		];
-}
-
-void SSkEdPaletteItem::Construct(const FArguments& InArgs)
-{
-	OnClickDelegate = InArgs._OnClick;
-	MakeDragOpDelegate = InArgs._MakeDragOp;
-	bLocked = InArgs._bLocked;
-	const FLinearColor Tint = InArgs._Tint;
-	SetToolTipText(FText::FromString(InArgs._Tip));
-	ChildSlot
-	[
-		SNew(SBorder)
-			.Padding(FMargin(8.f, 4.f))
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(bLocked ? FLinearColor(0.12f, 0.12f, 0.16f, 1.f) : FLinearColor(Tint.R * 0.5f, Tint.G * 0.5f, Tint.B * 0.5f, 1.f))
-			[
-				SNew(STextBlock)
-					.Text(FText::FromString(InArgs._Label))
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
-					.ColorAndOpacity(bLocked ? FSlateColor(FLinearColor(0.5f, 0.5f, 0.55f, 1.f)) : FSlateColor(FLinearColor::White))
-			]
-	];
-}
-
-FReply SSkEdPaletteItem::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
-{
-	if (bLocked || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
-	{
-		return FReply::Unhandled();
-	}
-	bPressed = true;
-	return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
-}
-
-FReply SSkEdPaletteItem::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
-{
-	if (bLocked || !bPressed || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
-	{
-		return FReply::Unhandled();
-	}
-	bPressed = false;
-	OnClickDelegate.ExecuteIfBound();
-	return FReply::Handled();
-}
-
-FReply SSkEdPaletteItem::OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
-{
-	bPressed = false;
-	if (bLocked || !MakeDragOpDelegate.IsBound())
-	{
-		return FReply::Unhandled();
-	}
-	const TSharedPtr<FSkEdDragOp> Op = MakeDragOpDelegate.Execute();
-	return Op.IsValid() ? FReply::Handled().BeginDragDrop(Op.ToSharedRef()) : FReply::Unhandled();
 }

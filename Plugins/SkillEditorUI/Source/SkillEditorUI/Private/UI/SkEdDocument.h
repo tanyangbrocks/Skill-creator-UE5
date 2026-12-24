@@ -13,7 +13,20 @@
 #include "Model/SkEdHistory.h"
 #include "Model/SkEdLayout.h"
 #include "Model/SkEdOps.h"
+#include "Model/SkEdValidate.h"
 #include "Model/SkEdView.h"
+
+#include <map>
+#include <set>
+
+// 要在畫布上放的特效（由操作端排進佇列，畫布每幀取走）
+struct FSkEdFx
+{
+	enum class EKind : uint8 { Connect, Spark, Spin };
+	EKind Kind = EKind::Connect;
+	int32 NodeId = 0;
+	bool bPower = false;
+};
 
 struct FSkEdToast
 {
@@ -41,8 +54,26 @@ public:
 	TArray<FSkEdToast> Toasts;           // 彈出訊息（由面板在 Tick 裡清掉過期的）
 	TMap<int32, double> SpawnTimes;      // 節點 id → 出場動畫開始時間（秒）
 	double QuakeStart = -100.0;          // 連上後畫布震動開始時間
+	TArray<FSkEdFx> FxQueue;
+	int32 HotNode = 0;                   // 拖刻印經過、可以放下的節點（畫白環）
+	void QueueFx(FSkEdFx::EKind Kind, int32 NodeId, bool bPower = false) { FSkEdFx F; F.Kind = Kind; F.NodeId = NodeId; F.bPower = bPower; FxQueue.Add(F); }
+	void ConnectFx(int32 NodeId) { MarkQuake(); QueueFx(FSkEdFx::EKind::Connect, NodeId); }
 	TFunction<void()> OnRequestClearAll; // 垃圾桶長按：請面板彈出確認
 	FSimpleMulticastDelegate OnChanged;  // 圖、選取或提示變了，畫面要更新
+
+	// 內容版本：每次 Commit／復原／重做／載入就加一。節點控件靠它判斷要不要重建內容。
+	uint32 Revision = 0;
+	bool bDraggingMod = false;           // 正在拖修飾刻印：動作旁邊顯示虛線空格
+	// 依 Revision 重算的快取（畫布每幀呼叫 EnsureCaches，版本沒變就不重算）
+	std::set<int> ActiveCache;           // 會被執行的節點
+	std::set<int> BadCache;              // 有錯誤的節點
+	std::map<int, uint32> ChainColor;    // 節點 id → 沿鏈傳下來的 MP 顏色（0xRRGGBB）
+	std::vector<SkEd::Issue> IssueCache;
+	uint32 CacheRevision = 0xFFFFFFFFu;
+	void EnsureCaches();
+	// 驗證問題「新出現才彈出」（同原型 popIssues）；靜音時只更新記錄
+	TSet<FString> LastIssueKeys;
+	void PopNewIssues(bool bSilent = false);
 
 	static double Now();
 

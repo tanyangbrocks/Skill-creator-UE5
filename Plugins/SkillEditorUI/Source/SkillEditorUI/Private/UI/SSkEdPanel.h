@@ -1,19 +1,19 @@
-// 技能面板的整體版面（Slate）：頂列（返回、名稱、骰子、形態、復原／重做、狀態、設定、儲存、能力點）、左側（圖騰／刻印清單，可拖放）、
-// 中間（畫布）、右側（MP、檢查結果、摘要、所選節點的參數與刻印編輯）；對話框與彈出訊息疊在最上層。
-// 右側是「檢查器」式的編輯（選中節點才顯示它的欄位），不是網頁原型那種直接在節點上編輯；這是第一個可用版本，
-// 之後再把編輯搬進節點本體。
+// 技能面板的整體版面（Slate）。結構照網頁原型：
+//   整個畫面是畫布（節點在裡面直接編輯）；頂列、左側清單、右側面板都「疊」在畫布上，沒有各自的底板。
+//   頂列：返回、名稱、骰子、形態圖示鈕、上一步／五顆技能組小珠／重做、範例、設定。
+//   左側：圖騰／刻印滑塊開關；圖騰與刻印都是兩欄圖示方塊；刻印分行動／流程／修飾／分析（圓形分頁鈕在面板右緣外側）。
+//   右側：能力點徽記、MP 消耗、檢查狀態、技能整構摘要、JSON、儲存。不顯示節點參數（參數都在節點裡）。
 // ⚠️ 在沒有 UE5 的環境寫成，尚未編譯、尚未在畫面上看過。
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 
-#include "Model/SkEdExpr.h"
-
 class FSkEdDocument;
 class SSkEdCanvas;
 class SVerticalBox;
 class SBox;
+class SMultiLineEditableTextBox;
 
 class SSkEdPanel : public SCompoundWidget
 {
@@ -32,12 +32,14 @@ private:
 	TSharedRef<SWidget> BuildTopBar();
 	TSharedRef<SWidget> BuildLeftPanel();
 	TSharedRef<SWidget> BuildPaletteContent();
+	TSharedRef<SWidget> BuildRightPanel();
 	void MarkInspectorDirty();
 	void MarkPaletteDirty();
 	EActiveTimerReturnType RebuildInspectorTimer(double CurrentTime, float DeltaTime);
 	EActiveTimerReturnType PanelTimer(double CurrentTime, float DeltaTime);
-	void RebuildInspector();
+	void RebuildInspector();      // 右側面板會變的部分（MP、狀態、摘要）
 	void RebuildToasts();
+	void LoadSample();
 
 	// 對話框（疊在最上層）。按鈕按下後先關閉對話框、再執行回呼。
 	using FDialogButton = TPair<FString, TFunction<void()>>;
@@ -53,32 +55,18 @@ private:
 	// 左側清單：點一下加到選取的節點（刻印）
 	void ClickAddEngraving(bool bAction, const std::string& Id);
 
-	// 檢查器各區塊
-	void AddStatusSection(SVerticalBox& Box);
-	void AddNodeSection(SVerticalBox& Box);
-	void AddEnergySection(SVerticalBox& Box, int NodeId);
-	void AddStructureParams(SVerticalBox& Box, int NodeId);
-	void AddConditionSection(SVerticalBox& Box, int NodeId);
-	void AddActionsSection(SVerticalBox& Box, int NodeId);
-	void AddLeadingModsSection(SVerticalBox& Box, int NodeId);
-	void AddGlobalModsSection(SVerticalBox& Box, int NodeId);
-
 	// 小元件
 	TSharedRef<SWidget> MakeButton(const FString& Label, TFunction<void()> OnClick, TAttribute<bool> bEnabled = true, bool bHighlight = false);
 	TSharedRef<SWidget> MakeLabel(const FString& Text, int32 Size = 12, FLinearColor Color = FLinearColor::White);
-	TSharedRef<SWidget> MakeSectionTitle(const FString& Text);
-	TSharedRef<SWidget> MakeTextField(const FString& Value, const FString& Hint, TFunction<void(const FString&)> OnCommit, float Width = 120.f);
-	TSharedRef<SWidget> MakeChoice(const FString& Current, const TArray<TPair<FString, FString>>& Options, TFunction<void(const FString&)> OnPick, const TSet<FString>& DisabledKeys = TSet<FString>());
-	TSharedRef<SWidget> MakeMenuButton(const FString& Title, const TArray<TPair<FString, FString>>& Options, TFunction<void(const FString&)> OnPick, const TSet<FString>& DisabledKeys = TSet<FString>());
-	// 運算式編輯樹：Slot 指向圖裡的 ExprPtr（空＝顯示「＋」選單）；SlotType 是這格要的型別（b／n／v／e／m）
-	TSharedRef<SWidget> MakeExprEditor(SkEd::ExprPtr* Slot, char SlotType, int Depth);
 
 	TSharedPtr<FSkEdDocument> Doc;
 	TSharedPtr<SSkEdCanvas> Canvas;
-	TSharedPtr<SVerticalBox> Inspector;
+	TSharedPtr<SVerticalBox> RightDyn;
 	TSharedPtr<SVerticalBox> ToastBox;
 	TSharedPtr<SBox> PaletteHolder;
 	TSharedPtr<SBox> ModalHolder;
+	TSharedPtr<SBox> TopBarHolder;
+	TSharedPtr<SMultiLineEditableTextBox> JsonBox;
 	TSharedPtr<SWidget> PendingModal;
 	FSimpleDelegate OnCloseDelegate;
 	bool bInspectorTimerPending = false;
@@ -86,8 +74,10 @@ private:
 	bool bModalOpen = false;
 	bool bModalClearPending = false;
 	bool bLeftCollapsed = false;
+	bool bJsonOpen = false;
 	int32 PaletteTab = 0;      // 0 圖騰、1 刻印
-	int32 EngraveSub = 0;      // 0 行動、1 流程、2 修飾
+	int32 EngraveSub = 0;      // 0 行動、1 流程、2 修飾、3 分析
+	TSet<FString> OpenGroups;  // 手風琴展開的群組
 	int32 ToastSignature = 0;
 	int32 DiceSeed = 1;
 };

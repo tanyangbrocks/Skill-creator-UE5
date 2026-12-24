@@ -8,48 +8,34 @@
 
 #include <string>
 
+class FSkEdDocument;
+
 class FSkEdDragOp : public FDragDropOperation
 {
 public:
 	DRAG_DROP_OPERATOR_TYPE(FSkEdDragOp, FDragDropOperation)
 
-	enum class EType : uint8 { Totem, Action, Mod, Floating };
+	// Totem／Action／Mod：從左側清單拖；Floating：懸空刻印；Calc：運算刻印（拖進運算槽）；PlacedAction／PlacedMod：拖已放進節點的刻印（換位、刪除、懸空）
+	enum class EType : uint8 { Totem, Action, Mod, Floating, Calc, PlacedAction, PlacedMod };
 	EType DragType = EType::Totem; // 不能叫 Type：DRAG_DROP_OPERATOR_TYPE 巨集內有區域變數 Type，會遮蔽成員（C4458）
 	std::string Kind;        // Totem：節點種類（Energy／Define／Structure）
 	std::string Structure;   // Totem：結構種類（If／Repeat…）；Action／Mod：目錄 id
 	int32 FloatId = 0;       // Floating：懸空刻印的編號
 	FString Label;           // 拖曳時跟著游標的文字
+	// PlacedAction／PlacedMod：來源位置（ActionIndex＜0 表示能量圖騰的全域修飾或執行節點最前面的修飾）
+	int32 NodeId = 0;
+	int32 ActionIndex = -1;
+	int32 ModIndex = -1;
+
+	// 拖修飾時要讓動作旁邊顯示虛線空格：開始時設旗標，拖放結束（不論放在哪）時由 OnDrop 清掉
+	TWeakPtr<FSkEdDocument> DocRef;
+	void Begin(const TSharedPtr<FSkEdDocument>& InDoc, bool bForceMod = false);
+	virtual void OnDrop(bool bDropWasHandled, const FPointerEvent& MouseEvent) override;
+
+	bool IsEngraving() const { return DragType == EType::Action || DragType == EType::Mod || DragType == EType::Floating || DragType == EType::PlacedAction || DragType == EType::PlacedMod; }
+	bool IsMod() const { return DragType == EType::Mod || DragType == EType::PlacedMod; }
 
 	static TSharedRef<FSkEdDragOp> New(EType InType, const std::string& InKind, const std::string& InStructure, int32 InFloatId, const FString& InLabel);
 
 	virtual TSharedPtr<SWidget> GetDefaultDecorator() const override;
-};
-
-// 清單上的一個項目：點一下＝OnClick；按住拖動＝開始拖放（MakeDragOp）。鎖住的項目兩者都不做。
-class SSkEdPaletteItem : public SCompoundWidget
-{
-public:
-	DECLARE_DELEGATE(FOnClick)
-	DECLARE_DELEGATE_RetVal(TSharedPtr<FSkEdDragOp>, FMakeDragOp)
-
-	SLATE_BEGIN_ARGS(SSkEdPaletteItem) : _Tint(FLinearColor(0.3f, 0.4f, 0.8f, 1.f)), _bLocked(false) {}
-		SLATE_ARGUMENT(FString, Label)
-		SLATE_ARGUMENT(FString, Tip)
-		SLATE_ARGUMENT(FLinearColor, Tint)
-		SLATE_ARGUMENT(bool, bLocked)
-		SLATE_EVENT(FOnClick, OnClick)
-		SLATE_EVENT(FMakeDragOp, MakeDragOp)
-	SLATE_END_ARGS()
-
-	void Construct(const FArguments& InArgs);
-
-	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
-	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
-	virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
-
-private:
-	FOnClick OnClickDelegate;
-	FMakeDragOp MakeDragOpDelegate;
-	bool bLocked = false;
-	bool bPressed = false;
 };
