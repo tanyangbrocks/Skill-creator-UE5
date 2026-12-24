@@ -234,6 +234,7 @@ Plugins/SkillEditorUI/
 
 **已完成（雲端）**
 - 規則層補完（`Private/Model/`，純 C++，**111 項測試在雲端全過**，同樣用 `-Werror -Wshadow -Wconversion -fno-rtti -fno-exceptions`）：編輯操作（`SkEdOps`）、復原重做（`SkEdHistory`）、整張圖檢查／摘要／所需等級（`SkEdValidate`）、樣式表（`SkEdStyle`）。測試抓到一個真的錯誤（把動作搬到最後時，目的位置換算錯了，結果沒動），已修正。
+- 視角與命中（2026-12-24，`Private/Model/SkEdView.h/.cpp`＋`SkEdViewTests.cpp`，純 C++，146 項測試全過）：平移／以游標為中心的滾輪縮放（每格 0.12、範圍 0.2～3）／重置視角、世界⇄畫布座標、連線折線幾何（主流程／門檻／細節三種，對照 C++ 原型 `linkPts`）、點到折線距離、點擊連線與點擊節點（重疊取最上層）。Slate 畫布層只需要把滑鼠與滾輪事件丟進來、把折線畫出來。
 - 對照表：`docs/skill-editor-model-mapping.md`（編輯器模型 ⇄ `FSpellGraph`／`FNodeContent`，依實際讀過的原始碼寫成；列出引擎沒有的功能）。
 - 轉接層（`Private/Adapter/`，**從未編譯**）：目錄（讀刻印庫、圖騰庫、MP 登錄表）、運算式與整張圖雙向轉換。引擎不支援的運算式與流程刻印會回報錯誤並拒絕轉換。
 

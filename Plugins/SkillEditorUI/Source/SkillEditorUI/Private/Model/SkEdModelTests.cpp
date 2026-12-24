@@ -259,6 +259,7 @@ namespace SkEd
 		TestMagnet(Recorder);
 		TestCloneGraph(Recorder);
 		RunOpsTests(Recorder);
+		RunViewTests(Recorder);
 		return Recorder.Report;
 	}
 }

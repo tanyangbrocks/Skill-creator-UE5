@@ -60,7 +60,7 @@
 
 ## 3. 外掛 `SkillEditorUI`（`Plugins/SkillEditorUI/`）
 
-- `Private/Model/`：純 C++17（不含 UE 標頭）規則層，**雲端已用 g++ 驗證**：`sh Plugins/SkillEditorUI/Tests/run_model_tests.sh` → 132 項通過。在 Windows 若沒有 sh，可用 `g++`（WSL／MinGW）照該腳本的旗標手動編，或直接靠 UE Automation `SkillEditorUI.Model.AllRules`。
+- `Private/Model/`：純 C++17（不含 UE 標頭）規則層，**雲端已用 g++ 驗證**：`sh Plugins/SkillEditorUI/Tests/run_model_tests.sh` → 146 項通過。在 Windows 若沒有 sh，可用 `g++`（WSL／MinGW）照該腳本的旗標手動編，或直接靠 UE Automation `SkillEditorUI.Model.AllRules`。
 - `Private/Adapter/`（用 UE 型別，**從沒編譯**）：`SkEdEngineCatalog`、`SkEdExprConvert`（運算式 ⇄ `FEngraveExpr`；今天剛改寫支援 xor、st、dist、comp、self、投射物、座標運算、面向、攻擊／防禦／速度）、`SkEdGraphConvert`、`SkEdStrings.h`。
 - 外掛 `EnabledByDefault:false`，專案 `.uproject` 尚未啟用；要測試時加 `{"Name":"SkillEditorUI","Enabled":true}`（或用 `Hosts/SkillPanelHost`）。
 - `python check_ability_system_standalone.py`：確認 AbilitySystem 與 SkillEditorUI 不依賴外掛以外的專案檔案（雲端通過；你加 include／模組依賴後要重跑）。
@@ -71,7 +71,7 @@
 1. **D13 已在雲端完成（2026-12-24）**：網頁原型與 C++ 原型的「設定變數／設定實體屬性」欄位、規則層 `Act.Value`／`Act.Entity`、驗證、側檔 JSON、轉換器 `FlowToExpr`（設定變數、設定實體屬性、跳出／繼續、呼叫定義、施放其他技能）都寫好了。規則層與兩個原型已在雲端測過；**轉換器（`Private/Adapter/SkEdGraphConvert.cpp`、`SkEdEngineCatalog.cpp`、`SkEdExprConvert.cpp`）仍未編譯**，請一併編譯並修錯。
 2. **D5 遊戲端**：實體資料填 `Attack`／`Defense`／`Speed`／`Facing`；接上 `SelfEntityIdFn`、`ProjectileCountFn`、`StatusEventFn`、`InvokeTotemFn`（`call_define` 以定義名稱當 `SlotRef`，要在遊戲端依名稱找到並執行該定義，可用 `FNodeContentLowering::LowerDefine`）。使用者說遊戲端細節等「正式接新遊戲」再處理（D15），所以這項只要把介面接好或留清楚的 TODO。
 3. **D8／D9 側檔案 IO**：純 C++ 的 `SerializeLayout/ApplyLayout`（JSON）已完成並有測試；UE 端讀寫檔案與路徑（編輯器專用側檔，存根節點座標、修飾格位置、懸空刻印）還沒寫。
-4. **面板本身（最終目標）**：Slate `SSkEdCanvas`＋`USkEdPanelWidget`＋ console 指令 `SkillEditor.Open`／`SkillEditor.Close`，讓編譯後的遊戲能直接開面板。規格在 `docs/plan-skill-editor-ue5-ui.md` 第九～十三節；視覺與互動以網頁原型為規格、C++ 原型為規則實作的對照。節點、連線自己畫，不依賴 `GraphEditor`／`UnrealEd`（打包後不存在）。UI Widget 一律在 `NativeOnInitialized()` 建立版面（見 `CLAUDE.md`）。
+4. **面板本身（最終目標）**：（視角平移縮放、連線幾何、點擊命中的純 C++ 邏輯已在 `Private/Model/SkEdView.*` 寫好並測過，Slate 層直接呼叫即可。）Slate `SSkEdCanvas`＋`USkEdPanelWidget`＋ console 指令 `SkillEditor.Open`／`SkillEditor.Close`，讓編譯後的遊戲能直接開面板。規格在 `docs/plan-skill-editor-ue5-ui.md` 第九～十三節；視覺與互動以網頁原型為規格、C++ 原型為規則實作的對照。節點、連線自己畫，不依賴 `GraphEditor`／`UnrealEd`（打包後不存在）。UI Widget 一律在 `NativeOnInitialized()` 建立版面（見 `CLAUDE.md`）。
 5. **D11 面板端**：做面板時依形態灰顯邊緣觸發選項（規則層驗證已完成）。
 6. **5.9 升級風險清單**（`docs/plan-ue59-upgrade-risks.md`）：GPU／RDG／RHI 程式（9 個檔）、RealtimeMeshComponent（`Plugins/RealtimeMeshComponent-master/`，被 gitignore；官方 README 說 5.5～5.9，Fab 頁寫 5.5～5.8，GitHub issue #303 提到 5.8 網格在 base pass 不顯示，**未確認 5.9**）、StructUtils、GAS、AI／EnhancedInput、Editor 模組、ini 設定（Substrate／Interchange）。逐項驗證。
 7. 使用者待你提醒的事：跑一次 `docs\archive-done.ps1`；確認舊 5.7 的磁碟空間處理；`D10`（MP 數值為估算，沿用面板數值當待定）不用動。

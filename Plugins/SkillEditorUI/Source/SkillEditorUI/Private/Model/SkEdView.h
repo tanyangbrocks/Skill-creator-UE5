@@ -1,0 +1,67 @@
+// 技能節點編輯器的規則層（八）：視角（平移／縮放）、連線幾何、點擊命中判斷。
+// 純 C++（不含 UE 標頭）。移植自 docs/網頁原型/cpp原型 的 toCanvas／滾輪縮放／linkPts。
+// UI 層（Slate 或 UMG）只負責把這裡算出來的座標畫出來、把滑鼠位置丟進來。
+#pragma once
+
+#include "SkEdGraph.h"
+
+#include <string>
+#include <vector>
+
+namespace SkEd
+{
+	struct Vec2
+	{
+		float X = 0.f;
+		float Y = 0.f;
+	};
+
+	// 視角：螢幕座標 ＝ 畫布左上角 ＋ 平移 ＋ 世界座標 × 縮放
+	struct Camera
+	{
+		float PanX = 20.f;
+		float PanY = 20.f;
+		float Zoom = 1.f;
+	};
+	constexpr float ZoomMin = 0.2f;
+	constexpr float ZoomMax = 3.f;
+	constexpr float ZoomStep = 0.12f;
+
+	// 「重置視角」按鈕：回到 (20, 20)、縮放 1
+	Camera ResetCamera();
+	// 世界 → 畫布內座標（相對畫布左上角）與反向
+	Vec2 WorldToView(const Camera& Cam, Vec2 World);
+	Vec2 ViewToWorld(const Camera& Cam, Vec2 View);
+	// 滾輪縮放：以游標位置（相對畫布左上角）為中心；WheelUp 為 true 放大。縮放值四捨五入到 0.01 並限制在 [ZoomMin, ZoomMax]。
+	Camera ZoomAt(const Camera& Cam, Vec2 CursorInView, bool bWheelUp);
+	// 拖曳空白處平移：StartCam 是按下時的視角，Delta 是游標位移（螢幕像素）
+	Camera PanFrom(const Camera& StartCam, Vec2 Delta);
+
+	// 連線種類（決定顏色）：主流程（上下）、門檻埠 Gate、其他細節埠
+	enum class ELinkKind { Main, Gate, Detail };
+	struct LinkGeom
+	{
+		int ParentId = 0;
+		std::string Port;
+		int ChildId = 0;
+		ELinkKind Kind = ELinkKind::Detail;
+		std::vector<Vec2> Points;   // 世界座標的折線：起點在父節點的接孔／接點，終點在子節點
+	};
+	// 一條連線的折線（主流程：下方接點→中線→上方接點；細節：接孔→中線→子節點左側）
+	LinkGeom LinkOf(const Node& Parent, const std::string& Port, const Node& Child);
+	// 圖裡所有連線（子節點不存在的連線略過）
+	std::vector<LinkGeom> AllLinks(const Graph& G);
+
+	// 點到折線的最短距離
+	float DistanceToPolyline(const std::vector<Vec2>& Points, Vec2 P);
+	// 點擊連線：回傳距離在 Tolerance（世界單位）以內最近的一條；沒有則 bFound = false
+	struct LinkHit
+	{
+		bool bFound = false;
+		LinkGeom Link;
+		float Distance = 0.f;
+	};
+	LinkHit HitTestLink(const Graph& G, Vec2 WorldPoint, float Tolerance);
+	// 點擊節點：回傳最上層（Nodes 陣列越後面越上層）包含該點的節點 id；沒有則 0
+	int HitTestNode(const Graph& G, Vec2 WorldPoint);
+}

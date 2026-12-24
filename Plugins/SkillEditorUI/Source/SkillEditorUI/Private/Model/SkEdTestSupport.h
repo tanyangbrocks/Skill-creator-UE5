@@ -138,4 +138,5 @@ namespace SkEd
 	}
 
 	void RunOpsTests(FRecorder& R);   // SkEdOpsTests.cpp
+	void RunViewTests(FRecorder& R);  // SkEdViewTests.cpp
 }
