@@ -171,7 +171,40 @@ void SSkEdCanvas::MeasureNodesOnChange()
 void SSkEdCanvas::ResetView()
 {
 	Camera = SkEd::ResetCamera();
+	bPendingFit = true;
 	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+// 把所有節點置中到「畫布扣掉左右面板與頂列」的可見區；放不下就縮小（不放大、最小 0.5）
+void SSkEdCanvas::FitViewIfPending() const
+{
+	if (!bPendingFit || !Doc.IsValid() || LastSize.X < 200.0 || LastSize.Y < 200.0 || Doc->Graph.Nodes.empty())
+	{
+		return;
+	}
+	bPendingFit = false;
+	float MinX = 1e9f, MinY = 1e9f, MaxX = -1e9f, MaxY = -1e9f;
+	for (const SkEd::Node& N : Doc->Graph.Nodes)
+	{
+		const float Nw = N.W > 0.f ? N.W : 240.f;
+		const float Nh = N.H > 0.f ? N.H : 120.f;
+		MinX = FMath::Min(MinX, N.X);
+		MinY = FMath::Min(MinY, N.Y);
+		MaxX = FMath::Max(MaxX, N.X + Nw);
+		MaxY = FMath::Max(MaxY, N.Y + Nh);
+	}
+	const float Left = 24.f + (LeftInsetFn ? LeftInsetFn() : 0.f);
+	const float Right = static_cast<float>(LastSize.X) - RightInset - 12.f;
+	const float Top = 90.f;
+	const float Bottom = static_cast<float>(LastSize.Y) - 70.f;
+	const float AvailW = FMath::Max(100.f, Right - Left);
+	const float AvailH = FMath::Max(100.f, Bottom - Top);
+	const float BoundsW = FMath::Max(1.f, MaxX - MinX);
+	const float BoundsH = FMath::Max(1.f, MaxY - MinY);
+	const float Zoom = FMath::Clamp(FMath::Min(AvailW / BoundsW, AvailH / BoundsH), 0.5f, 1.f);
+	Camera.Zoom = Zoom;
+	Camera.PanX = Left + (AvailW - BoundsW * Zoom) * 0.5f - MinX * Zoom;
+	Camera.PanY = Top + (AvailH - BoundsH * Zoom) * 0.5f - MinY * Zoom;
 }
 
 // ── 節點控件 ──────────────────────────────────────────────────────
@@ -864,6 +897,7 @@ int32 SSkEdCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	LastSize = AllottedGeometry.GetLocalSize();
+	FitViewIfPending();
 	if (!Doc.IsValid())
 	{
 		return LayerId;
