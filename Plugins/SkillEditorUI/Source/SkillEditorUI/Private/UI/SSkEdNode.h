@@ -49,6 +49,7 @@ private:
 	FString Signature() const;
 	TSharedRef<SWidget> BuildBody();
 	TSharedRef<SWidget> BuildManaMenu();
+	TSharedPtr<class SMenuAnchor> ManaAnchor;   // 開在節點右緣外 14px、上緣 −6px（原型 mmenu 位置）
 	TSharedRef<SWidget> MakeBox(const TSharedRef<SWidget>& Inner) const;                 // 節點裡的「edit」小盒（深色底、細邊）
 	TSharedRef<SWidget> MakeModChip(int32 ActionIndex, int32 ModIndex, bool bInert);   // ActionIndex＜0：能量圖騰全域修飾／執行節點最前面
 	TSharedRef<SWidget> MakeActionBlock(int32 ActionIndex, int32& InOutFlat);

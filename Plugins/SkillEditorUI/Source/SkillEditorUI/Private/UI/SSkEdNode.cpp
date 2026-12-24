@@ -3,6 +3,7 @@
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SComboButton.h"
+#include "Widgets/Input/SMenuAnchor.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SGridPanel.h"
@@ -104,13 +105,18 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 	TSharedRef<SWidget> Emblem = EmblemIcon;
 	if (bEnergy)
 	{
-		Emblem = SNew(SComboButton)
-			.HasDownArrow(false)
+		Emblem = SNew(SButton)
 			.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 			.ContentPadding(FMargin(0.f))
-			.MenuPlacement(MenuPlacement_MenuRight)
-			.OnGetMenuContent(this, &SSkEdNode::BuildManaMenu)
-			.ButtonContent()[EmblemIcon];
+			.OnClicked_Lambda([this]()
+			{
+				if (ManaAnchor.IsValid())
+				{
+					ManaAnchor->SetIsOpen(!ManaAnchor->IsOpen(), true);
+				}
+				return FReply::Handled();
+			})
+			[EmblemIcon];
 	}
 
 	// 旋轉／心跳只套在內層圖標：Emblem 是 SComboButton 時，MP 選單是它的子內容，套在外層會讓整個選單一起轉。
@@ -159,6 +165,16 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(-15.f, -15.f, 0.f, 0.f))
 		[
 			Emblem
+		]
+		// MP 選單的定位點：節點右緣外 14px、上緣 −6px（原型 left＝n.x+wOf(n)+14、top＝n.y−6），選單開在它的右側
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, -6.f, -14.f, 0.f))
+		[
+			SAssignNew(ManaAnchor, SMenuAnchor)
+				.Placement(MenuPlacement_MenuRight)
+				.OnGetMenuContent(FOnGetContent::CreateSP(this, &SSkEdNode::BuildManaMenu))
+				[
+					SNew(SBox).WidthOverride(1.f).HeightOverride(1.f)
+				]
 		]
 	];
 	Rebuild();
