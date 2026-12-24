@@ -12,7 +12,7 @@
 #        UnrealEditor-Cmd.exe <uproject> -ExecCmds="py <本檔完整路徑>; Quit" -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput
 #
 # ⚠️ 這支腳本在雲端寫成、從沒執行過。Python API 的屬性與函式名稱（MaterialEditingLibrary、
-#    MaterialDomain.MD_USER_INTERFACE 等）是依記憶撰寫，沒有逐一核對；失敗時請把 Output Log 的紅字貼回來。
+#    MaterialDomain.MD_UI 等）是依記憶撰寫，沒有逐一核對；失敗時請把 Output Log 的紅字貼回來。
 # 已存在的資產不會覆蓋（與 generate_placeholders.py 相同的規則）。
 
 import unreal
@@ -48,21 +48,28 @@ def link(src, dst, dst_input, src_output=""):
 
 
 def build():
+    mat = None
     if unreal.EditorAssetLibrary.does_asset_exist(FULL_PATH):
-        log(f"{FULL_PATH} 已存在，略過（不覆蓋）")
-        return
+        existing = unreal.EditorAssetLibrary.load_asset(FULL_PATH)
+        # 上次執行中途失敗會留下沒有任何節點的半成品，這種才接著做；有節點的視為已完成，不覆蓋
+        if existing is not None and unreal.MaterialEditingLibrary.get_num_material_expressions(existing) == 0:
+            mat = existing
+            log(f"{FULL_PATH} 是沒有節點的半成品，接著完成它")
+        else:
+            log(f"{FULL_PATH} 已存在，略過（不覆蓋）")
+            return
 
-    unreal.EditorAssetLibrary.make_directory(PACKAGE_PATH)
-
-    tools = unreal.AssetToolsHelpers.get_asset_tools()
-    mat = tools.create_asset(ASSET_NAME, PACKAGE_PATH, unreal.Material, unreal.MaterialFactoryNew())
     if mat is None:
-        fail("create_asset 回傳 None（路徑或工廠有誤）")
-        return
-    log(f"已建立資產 {FULL_PATH}")
+        unreal.EditorAssetLibrary.make_directory(PACKAGE_PATH)
+        tools = unreal.AssetToolsHelpers.get_asset_tools()
+        mat = tools.create_asset(ASSET_NAME, PACKAGE_PATH, unreal.Material, unreal.MaterialFactoryNew())
+        if mat is None:
+            fail("create_asset 回傳 None（路徑或工廠有誤）")
+            return
+        log(f"已建立資產 {FULL_PATH}")
 
     # 材質網域與混合模式
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_USER_INTERFACE)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
 
     # 節點：d = Distance(UV, 中心) * 2 ；a = saturate(1 - d) ^ Falloff ；
