@@ -4,6 +4,7 @@
 #   選項：
 #     -Plugins AbilitySystem,SkillEditorUI   要連結哪些（預設兩個；只要執行引擎不要面板就只給 AbilitySystem）
 #     -NoUProject                            只建連結，不動 .uproject
+#     -NoGuide                               不在專案根目錄寫「技能系統使用規則.md」指標檔
 #     -Remove                                移除這些連結（只刪連結本身，不會動 repo 的原始碼）
 #     -DryRun                                只印出會做什麼，不實際改
 #
@@ -21,6 +22,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Project,
     [string[]]$Plugins = @("AbilitySystem", "SkillEditorUI"),
     [switch]$NoUProject,
+    [switch]$NoGuide,
     [switch]$Remove,
     [switch]$DryRun
 )
@@ -126,6 +128,33 @@ if ($Remove -or $NoUProject) {
     }
 }
 
+# ── 2b. 給 AI 的指標檔 ──
+if (-not $Remove -and -not $NoGuide) {
+    Write-Host "`n== 2b. 寫給 AI 的使用規則指標檔 ==" -ForegroundColor Cyan
+    $guideFile = Join-Path $projDir "技能系統使用規則.md"
+    $guideText = @"
+# 技能系統使用規則（自動產生，指向 repo 內的正本）
+
+本專案的 ``Plugins/AbilitySystem`` 與 ``Plugins/SkillEditorUI`` 是**連結**，原始碼在：
+
+    $repo
+
+**任何 AI 在本專案使用、接入或修改技能系統之前，必須先完整讀：**
+
+    $repo\docs\使用技能系統-給AI.md
+
+重點（細節看上面那份）：
+- 外掛原始碼只有 repo 一份；不要在本專案為了編譯而改外掛，遊戲相關程式寫在本專案自己的模組。
+- 外掛不可依賴本專案的程式；遊戲端只透過 FExecutionContext／FSpellRunner 的注入函式接入（docs\spell-host-interface.md）。
+- OpCode／EBlockType 等列舉只能在尾端追加（存檔相容，docs\skill-save-format.md）。
+- 改外掛的 .h 要關 Editor 完整 Rebuild。
+- 回覆一律繁體中文。
+"@
+    if ($DryRun) { Say "將寫入" $guideFile }
+    elseif (Test-Path $guideFile) { Say "已存在" "$guideFile（不覆蓋）" "DarkGray" }
+    else { [System.IO.File]::WriteAllText($guideFile, $guideText, (New-Object System.Text.UTF8Encoding($true))); Say "已寫入" $guideFile "Green" }
+}
+
 # ── 3. 還要手動做的事 ──
 if (-not $Remove) {
     Write-Host "`n== 3. 接下來要你自己做的 ==" -ForegroundColor Cyan
@@ -138,6 +167,7 @@ if (-not $Remove) {
      （連結本身不要進版本控制；別人要用時各自執行這支腳本）
   c) 遊戲端要接線：技能執行需要的查詢（實體、投射物、狀態、扣 MP…）是 FExecutionContext 的注入點，
      見 repo 的 docs\spell-host-interface.md。
-  d) 接好後：產生專案檔 → 編譯。改了外掛的 .h 要關 Editor 完整 Rebuild。
+  d) 建議在目標專案的 CLAUDE.md（或 AGENTS.md）加一行：「使用技能系統前先讀 技能系統使用規則.md」，AI 才會自動去讀。
+  e) 接好後：產生專案檔 → 編譯。改了外掛的 .h 要關 Editor 完整 Rebuild。
 "@
 }
