@@ -13,28 +13,28 @@ using namespace SpellGraphPorts;
 
 namespace
 {
-    FName Nm(const TCHAR* S) { return FName(S); }
+    FName NcNm(const TCHAR* S) { return FName(S); }
 
     // set_var(name, value 為字面數字)
     FActionEntry SetVarAction(const TCHAR* Name, float Value)
     {
         FActionEntry A;
-        const int32 I = A.Expr.Add(Nm(TEXT("set_var")));
-        A.Expr.SetText(I, Nm(TEXT("name")), Nm(Name));
-        A.Expr.SetNumber(I, Nm(TEXT("value")), Value);
+        const int32 I = A.Expr.Add(NcNm(TEXT("set_var")));
+        A.Expr.SetText(I, NcNm(TEXT("name")), NcNm(Name));
+        A.Expr.SetNumber(I, NcNm(TEXT("value")), Value);
         A.Expr.Root = I;
         return A;
     }
 
     FActionEntry LegacyAction(const TCHAR* ActId)
     {
-        FActionEntry A; A.LegacyActionId = Nm(ActId);
+        FActionEntry A; A.LegacyActionId = NcNm(ActId);
         return A;
     }
 
     FModifierEntry Mod(const TCHAR* Id, float Points, const TCHAR* Option = TEXT(""))
     {
-        FModifierEntry M; M.Id = Nm(Id); M.Points = Points; M.Option = Nm(Option);
+        FModifierEntry M; M.Id = NcNm(Id); M.Points = Points; M.Option = NcNm(Option);
         return M;
     }
 
@@ -62,30 +62,30 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_ActionValidate,
 bool FNodeContentTest_ActionValidate::RunTest(const FString&)
 {
     // 設定變數、等待是流程角色；移動到實體是動作；比較是值
-    TestTrue(TEXT("設定變數是流程"), FEngraveRegistry::Find(Nm(TEXT("set_var")))->Role == EEngraveRole::Flow);
-    TestTrue(TEXT("等待是流程"), FEngraveRegistry::Find(Nm(TEXT("wait")))->Role == EEngraveRole::Flow);
-    TestTrue(TEXT("移動到實體是動作"), FEngraveRegistry::Find(Nm(TEXT("move_to_entity")))->Role == EEngraveRole::Action);
-    TestTrue(TEXT("比較是值"), FEngraveRegistry::Find(Nm(TEXT("cmp")))->Role == EEngraveRole::Value);
+    TestTrue(TEXT("設定變數是流程"), FEngraveRegistry::Find(NcNm(TEXT("set_var")))->Role == EEngraveRole::Flow);
+    TestTrue(TEXT("等待是流程"), FEngraveRegistry::Find(NcNm(TEXT("wait")))->Role == EEngraveRole::Flow);
+    TestTrue(TEXT("移動到實體是動作"), FEngraveRegistry::Find(NcNm(TEXT("move_to_entity")))->Role == EEngraveRole::Action);
+    TestTrue(TEXT("比較是值"), FEngraveRegistry::Find(NcNm(TEXT("cmp")))->Role == EEngraveRole::Value);
 
     FActionEntry A = SetVarAction(TEXT("x"), 1.f);
     TestEqual(TEXT("合法的動作沒有問題"), FEngraveValidator::ValidateAction(A.Expr).Num(), 0);
 
     // 值刻印不能當動作的根
-    FEngraveExpr V; V.Root = V.Add(Nm(TEXT("took_damage")));
+    FEngraveExpr V; V.Root = V.Add(NcNm(TEXT("took_damage")));
     TestTrue(TEXT("條件刻印當動作根：不合法"), FEngraveValidator::ValidateAction(V).Num() > 0);
 
     // 動作刻印不能放進數值插槽，也不能當條件／數值樹的根
     FEngraveExpr E;
-    const int32 Act = E.Add(Nm(TEXT("terminate")));
-    const int32 M = E.Add(Nm(TEXT("math")));
-    E.SetChild(M, Nm(TEXT("a")), Act);
+    const int32 Act = E.Add(NcNm(TEXT("terminate")));
+    const int32 M = E.Add(NcNm(TEXT("math")));
+    E.SetChild(M, NcNm(TEXT("a")), Act);
     E.Root = M;
     TestTrue(TEXT("動作塞進數值插槽：不合法"), FEngraveValidator::Validate(E, ESlotType::Number).Num() > 0);
-    FEngraveExpr R; R.Root = R.Add(Nm(TEXT("terminate")));
+    FEngraveExpr R; R.Root = R.Add(NcNm(TEXT("terminate")));
     TestTrue(TEXT("動作當數值根：不合法"), FEngraveValidator::Validate(R, ESlotType::Number).Num() > 0);
 
     // 缺文字插槽
-    FEngraveExpr B; B.Root = B.Add(Nm(TEXT("broadcast")));
+    FEngraveExpr B; B.Root = B.Add(NcNm(TEXT("broadcast")));
     TestTrue(TEXT("廣播沒填訊號名：不合法"), FEngraveValidator::ValidateAction(B).Num() > 0);
     return true;
 }
@@ -99,11 +99,11 @@ bool FNodeContentTest_LowerAction::RunTest(const FString&)
 {
     {   // 設定變數：值是 (hp + 10)，步驟 ＝ 讀 hp、加、設變數
         FEngraveExpr E;
-        const int32 Hp = E.Add(Nm(TEXT("player_stat"))); E.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
-        const int32 Add = E.Add(Nm(TEXT("math")));
-        E.SetChild(Add, Nm(TEXT("a")), Hp); E.SetText(Add, Nm(TEXT("op")), Nm(TEXT("+"))); E.SetNumber(Add, Nm(TEXT("b")), 10.f);
-        const int32 Set = E.Add(Nm(TEXT("set_var")));
-        E.SetText(Set, Nm(TEXT("name")), Nm(TEXT("out"))); E.SetChild(Set, Nm(TEXT("value")), Add);
+        const int32 Hp = E.Add(NcNm(TEXT("player_stat"))); E.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
+        const int32 Add = E.Add(NcNm(TEXT("math")));
+        E.SetChild(Add, NcNm(TEXT("a")), Hp); E.SetText(Add, NcNm(TEXT("op")), NcNm(TEXT("+"))); E.SetNumber(Add, NcNm(TEXT("b")), 10.f);
+        const int32 Set = E.Add(NcNm(TEXT("set_var")));
+        E.SetText(Set, NcNm(TEXT("name")), NcNm(TEXT("out"))); E.SetChild(Set, NcNm(TEXT("value")), Add);
         E.Root = Set;
         TArray<FInstruction> Steps; TArray<FEngraveIssue> Issues;
         TestTrue(TEXT("降階成功"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
@@ -112,30 +112,30 @@ bool FNodeContentTest_LowerAction::RunTest(const FString&)
         {
             TestTrue(TEXT("最後是 SetVar"), Steps[2].OpCode == EOpCode::SetVar);
             const FSetVarArgs* A = Steps[2].Payload.GetPtr<FSetVarArgs>();
-            TestTrue(TEXT("寫入 out、值取自運算結果變數"), A && A->VarName == Nm(TEXT("out")) && !A->Value.Var.IsNone());
+            TestTrue(TEXT("寫入 out、值取自運算結果變數"), A && A->VarName == NcNm(TEXT("out")) && !A->Value.Var.IsNone());
         }
     }
     {   // 施加狀態：等級放刻印樹會被拒絕；target 選單
         FEngraveExpr E;
-        const int32 S = E.Add(Nm(TEXT("apply_status")));
-        E.SetText(S, Nm(TEXT("status")), Nm(TEXT("Burn"))); E.SetText(S, Nm(TEXT("target")), Nm(TEXT("current"))); E.SetNumber(S, Nm(TEXT("level")), 3.f);
+        const int32 S = E.Add(NcNm(TEXT("apply_status")));
+        E.SetText(S, NcNm(TEXT("status")), NcNm(TEXT("Burn"))); E.SetText(S, NcNm(TEXT("target")), NcNm(TEXT("current"))); E.SetNumber(S, NcNm(TEXT("level")), 3.f);
         E.Root = S;
         TArray<FInstruction> Steps; TArray<FEngraveIssue> Issues;
         TestTrue(TEXT("施加狀態降階成功"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
         const FApplyGasEffectArgs* A = Steps.Num() == 1 ? Steps[0].Payload.GetPtr<FApplyGasEffectArgs>() : nullptr;
-        TestTrue(TEXT("Burn、等級 3、對目前實體"), A && A->StatusTagLeaf == Nm(TEXT("Burn")) && A->Level == 3.f && !A->bSelf);
+        TestTrue(TEXT("Burn、等級 3、對目前實體"), A && A->StatusTagLeaf == NcNm(TEXT("Burn")) && A->Level == 3.f && !A->bSelf);
 
-        const int32 Lv = E.Add(Nm(TEXT("player_stat")));
-        E.SetText(Lv, Nm(TEXT("stat")), Nm(TEXT("hp")));
-        E.SetChild(S, Nm(TEXT("level")), Lv);
+        const int32 Lv = E.Add(NcNm(TEXT("player_stat")));
+        E.SetText(Lv, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
+        E.SetChild(S, NcNm(TEXT("level")), Lv);
         Steps.Reset();
         TestFalse(TEXT("等級放刻印樹：拒絕"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
     }
     {   // 移動到最近的敵人：讀實體 → 取座標 → 移動
         FEngraveExpr E;
-        const int32 Near = E.Add(Nm(TEXT("nearest_enemy")));
-        const int32 Mv = E.Add(Nm(TEXT("move_to_entity")));
-        E.SetChild(Mv, Nm(TEXT("entity")), Near);
+        const int32 Near = E.Add(NcNm(TEXT("nearest_enemy")));
+        const int32 Mv = E.Add(NcNm(TEXT("move_to_entity")));
+        E.SetChild(Mv, NcNm(TEXT("entity")), Near);
         E.Root = Mv;
         TArray<FInstruction> Steps; TArray<FEngraveIssue> Issues;
         TestTrue(TEXT("移動降階成功"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
@@ -146,14 +146,14 @@ bool FNodeContentTest_LowerAction::RunTest(const FString&)
     }
     {   // 瞬移到座標：座標(自己的 hp, 0, 5) + 最近敵人的位置 → 取 hp、組座標、取實體、取座標、相加、瞬移
         FEngraveExpr E;
-        const int32 Hp = E.Add(Nm(TEXT("player_stat"))); E.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
-        const int32 Co = E.Add(Nm(TEXT("coord")));
-        E.SetChild(Co, Nm(TEXT("x")), Hp); E.SetNumber(Co, Nm(TEXT("y")), 0.f); E.SetNumber(Co, Nm(TEXT("z")), 5.f);
-        const int32 Near = E.Add(Nm(TEXT("nearest_enemy")));
-        const int32 Pos = E.Add(Nm(TEXT("entity_pos"))); E.SetChild(Pos, Nm(TEXT("entity")), Near);
-        const int32 Sum = E.Add(Nm(TEXT("vec_op")));
-        E.SetChild(Sum, Nm(TEXT("a")), Co); E.SetText(Sum, Nm(TEXT("op")), Nm(TEXT("+"))); E.SetChild(Sum, Nm(TEXT("b")), Pos);
-        const int32 Tp = E.Add(Nm(TEXT("teleport_to"))); E.SetChild(Tp, Nm(TEXT("dest")), Sum);
+        const int32 Hp = E.Add(NcNm(TEXT("player_stat"))); E.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
+        const int32 Co = E.Add(NcNm(TEXT("coord")));
+        E.SetChild(Co, NcNm(TEXT("x")), Hp); E.SetNumber(Co, NcNm(TEXT("y")), 0.f); E.SetNumber(Co, NcNm(TEXT("z")), 5.f);
+        const int32 Near = E.Add(NcNm(TEXT("nearest_enemy")));
+        const int32 Pos = E.Add(NcNm(TEXT("entity_pos"))); E.SetChild(Pos, NcNm(TEXT("entity")), Near);
+        const int32 Sum = E.Add(NcNm(TEXT("vec_op")));
+        E.SetChild(Sum, NcNm(TEXT("a")), Co); E.SetText(Sum, NcNm(TEXT("op")), NcNm(TEXT("+"))); E.SetChild(Sum, NcNm(TEXT("b")), Pos);
+        const int32 Tp = E.Add(NcNm(TEXT("teleport_to"))); E.SetChild(Tp, NcNm(TEXT("dest")), Sum);
         E.Root = Tp;
         TArray<FInstruction> Steps; TArray<FEngraveIssue> Issues;
         TestTrue(TEXT("瞬移到座標降階成功"), FEngraveLowering::LowerAction(E, TEXT("t"), Steps, Issues));
@@ -168,11 +168,11 @@ bool FNodeContentTest_LowerAction::RunTest(const FString&)
             TestTrue(TEXT("瞬移用的是相加的結果"), B && M && M->Vec == B->Result && !B->VecA.IsNone() && !B->VecB.IsNone());
         }
         // 目的地沒放座標：驗證不過
-        FEngraveExpr E2; const int32 T2 = E2.Add(Nm(TEXT("teleport_to"))); E2.Root = T2;
+        FEngraveExpr E2; const int32 T2 = E2.Add(NcNm(TEXT("teleport_to"))); E2.Root = T2;
         TestFalse(TEXT("目的地空著：拒絕"), FEngraveLowering::LowerAction(E2, TEXT("t"), Steps, Issues));
         // 目的地放數值：型別不符
-        FEngraveExpr E3; const int32 T3 = E3.Add(Nm(TEXT("teleport_to"))); const int32 H3 = E3.Add(Nm(TEXT("player_stat")));
-        E3.SetChild(T3, Nm(TEXT("dest")), H3); E3.Root = T3;
+        FEngraveExpr E3; const int32 T3 = E3.Add(NcNm(TEXT("teleport_to"))); const int32 H3 = E3.Add(NcNm(TEXT("player_stat")));
+        E3.SetChild(T3, NcNm(TEXT("dest")), H3); E3.Root = T3;
         TestFalse(TEXT("目的地放數值：拒絕"), FEngraveLowering::LowerAction(E3, TEXT("t"), Steps, Issues));
     }
     return true;
@@ -186,11 +186,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_Modifiers,
 bool FNodeContentTest_Modifiers::RunTest(const FString&)
 {
     FName Id; FString Err;
-    TestTrue(TEXT("傷害增幅"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dmg"), 1), Id, Err) && Id == Nm(TEXT("white_dmg")));
-    TestTrue(TEXT("附加異常狀態 Stun → red_stun"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 1, TEXT("Stun")), Id, Err) && Id == Nm(TEXT("red_stun")));
-    TestTrue(TEXT("附加異常狀態 Frozen → orange_freeze"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 1, TEXT("Frozen")), Id, Err) && Id == Nm(TEXT("orange_freeze")));
-    TestTrue(TEXT("附加元素 fire → elem_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_element"), 1, TEXT("fire")), Id, Err) && Id == Nm(TEXT("elem_fire")));
-    TestTrue(TEXT("附加法則 time → law_time"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_law"), 1, TEXT("time")), Id, Err) && Id == Nm(TEXT("law_time")));
+    TestTrue(TEXT("傷害增幅"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dmg"), 1), Id, Err) && Id == NcNm(TEXT("white_dmg")));
+    TestTrue(TEXT("附加異常狀態 Stun → red_stun"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 1, TEXT("Stun")), Id, Err) && Id == NcNm(TEXT("red_stun")));
+    TestTrue(TEXT("附加異常狀態 Frozen → orange_freeze"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 1, TEXT("Frozen")), Id, Err) && Id == NcNm(TEXT("orange_freeze")));
+    TestTrue(TEXT("附加元素 fire → elem_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_element"), 1, TEXT("fire")), Id, Err) && Id == NcNm(TEXT("elem_fire")));
+    TestTrue(TEXT("附加法則 time → law_time"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_law"), 1, TEXT("time")), Id, Err) && Id == NcNm(TEXT("law_time")));
     TestFalse(TEXT("狀態不在選單"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 1, TEXT("Nope")), Id, Err));
     TestFalse(TEXT("條件觸發已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("blue_condition_trigger"), 1), Id, Err));
     TestFalse(TEXT("性質改造已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_prop_change"), 1), Id, Err));
@@ -230,13 +230,13 @@ bool FNodeContentTest_LowerExecute::RunTest(const FString&)
     {
         TestTrue(TEXT("SetVar"), R.Blocks[0]->Type == EBlockType::SetVar);
         TestTrue(TEXT("Totem"), R.Blocks[1]->Type == EBlockType::Totem);
-        const FInstancedStruct* TS = R.Blocks[1]->Params.Find(Nm(TEXT("args")));
+        const FInstancedStruct* TS = R.Blocks[1]->Params.Find(NcNm(TEXT("args")));
         const FTotemBlockArgs* TA = TS ? TS->GetPtr<FTotemBlockArgs>() : nullptr;
-        TestTrue(TEXT("圖騰是扇形衝擊"), TA && TA->TotemId == Nm(TEXT("area_fan")));
+        TestTrue(TEXT("圖騰是扇形衝擊"), TA && TA->TotemId == NcNm(TEXT("area_fan")));
         for (int32 i = 2; i < 5; ++i) TestTrue(TEXT("刻印積木"), R.Blocks[i]->Type == EBlockType::Engraving);
-        const FInstancedStruct* ES = R.Blocks[4]->Params.Find(Nm(TEXT("args")));
+        const FInstancedStruct* ES = R.Blocks[4]->Params.Find(NcNm(TEXT("args")));
         const FEngravingBlockArgs* EA = ES ? ES->GetPtr<FEngravingBlockArgs>() : nullptr;
-        TestTrue(TEXT("最後一個是 red_stun、2 點"), EA && EA->EngraveId == Nm(TEXT("red_stun")) && EA->Points == 2.f);
+        TestTrue(TEXT("最後一個是 red_stun、2 點"), EA && EA->EngraveId == NcNm(TEXT("red_stun")) && EA->Points == 2.f);
     }
 
     // 有問題的動作整個不輸出，其他動作照常
@@ -270,14 +270,14 @@ bool FNodeContentTest_CondAndCount::RunTest(const FString&)
         TestTrue(TEXT("沒放條件：BadParameter"), HasBadParam(R0.Issues));
 
         FEngraveExpr& Cond = C.FindOrAdd(If).Cond;
-        const int32 Hp = Cond.Add(Nm(TEXT("player_stat"))); Cond.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
-        const int32 Cmp = Cond.Add(Nm(TEXT("cmp")));
-        Cond.SetChild(Cmp, Nm(TEXT("left")), Hp); Cond.SetText(Cmp, Nm(TEXT("op")), Nm(TEXT("<"))); Cond.SetNumber(Cmp, Nm(TEXT("right")), 50.f);
+        const int32 Hp = Cond.Add(NcNm(TEXT("player_stat"))); Cond.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
+        const int32 Cmp = Cond.Add(NcNm(TEXT("cmp")));
+        Cond.SetChild(Cmp, NcNm(TEXT("left")), Hp); Cond.SetText(Cmp, NcNm(TEXT("op")), NcNm(TEXT("<"))); Cond.SetNumber(Cmp, NcNm(TEXT("right")), 50.f);
         Cond.Root = Cmp;
         FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
         TestTrue(TEXT("放了條件：沒問題"), R.Ok());
         TestTrue(TEXT("輸出一個 If，帶條件運算式"),
-            R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::If && R.Blocks[0]->Params.Contains(Nm(TEXT("condExpr"))));
+            R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::If && R.Blocks[0]->Params.Contains(NcNm(TEXT("condExpr"))));
     }
     {   // 重複：次數來自變數；需要計算的次數被拒絕
         FSpellGraph G; FSpellGraphContents C;
@@ -287,16 +287,16 @@ bool FNodeContentTest_CondAndCount::RunTest(const FString&)
         G.Connect(E, Out(), Rp); G.Connect(Rp, Body(), X);
         C.FindOrAdd(X).Actions.Add(SetVarAction(TEXT("a"), 1.f));
         FEngraveExpr& Cnt = C.FindOrAdd(Rp).Count;
-        Cnt.Root = Cnt.Add(Nm(TEXT("var"))); Cnt.SetText(Cnt.Root, Nm(TEXT("name")), Nm(TEXT("n")));
+        Cnt.Root = Cnt.Add(NcNm(TEXT("var"))); Cnt.SetText(Cnt.Root, NcNm(TEXT("name")), NcNm(TEXT("n")));
         FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
         TestTrue(TEXT("變數次數：沒問題"), R.Ok());
-        const FInstancedStruct* IS = R.Blocks.Num() == 1 ? R.Blocks[0]->Params.Find(Nm(TEXT("args"))) : nullptr;
+        const FInstancedStruct* IS = R.Blocks.Num() == 1 ? R.Blocks[0]->Params.Find(NcNm(TEXT("args"))) : nullptr;
         const FRepeatPushArgs* RA = IS ? IS->GetPtr<FRepeatPushArgs>() : nullptr;
-        TestTrue(TEXT("次數指向變數 n"), RA && RA->Count.Var == Nm(TEXT("n")));
+        TestTrue(TEXT("次數指向變數 n"), RA && RA->Count.Var == NcNm(TEXT("n")));
 
         FEngraveExpr& Cnt2 = C.FindOrAdd(Rp).Count;
         Cnt2 = FEngraveExpr();
-        const int32 Hp = Cnt2.Add(Nm(TEXT("player_stat"))); Cnt2.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
+        const int32 Hp = Cnt2.Add(NcNm(TEXT("player_stat"))); Cnt2.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
         Cnt2.Root = Hp;
         FLowerResult R2 = FNodeContentLowering::LowerEntry(G, C);
         TestTrue(TEXT("需要先計算的次數：BadParameter"), HasBadParam(R2.Issues));
@@ -309,8 +309,8 @@ bool FNodeContentTest_CondAndCount::RunTest(const FString&)
         G.Connect(E, Out(), Rp); G.Connect(Rp, Body(), X);
         C.FindOrAdd(X).Actions.Add(SetVarAction(TEXT("a"), 1.f));
         FEngraveExpr& Cnt = C.FindOrAdd(Rp).Count;
-        Cnt.Root = Cnt.Add(Nm(TEXT("math")));
-        Cnt.SetNumber(Cnt.Root, Nm(TEXT("a")), 2.f); Cnt.SetText(Cnt.Root, Nm(TEXT("op")), Nm(TEXT("*"))); Cnt.SetNumber(Cnt.Root, Nm(TEXT("b")), 2.f);
+        Cnt.Root = Cnt.Add(NcNm(TEXT("math")));
+        Cnt.SetNumber(Cnt.Root, NcNm(TEXT("a")), 2.f); Cnt.SetText(Cnt.Root, NcNm(TEXT("op")), NcNm(TEXT("*"))); Cnt.SetNumber(Cnt.Root, NcNm(TEXT("b")), 2.f);
         FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
         TestTrue(TEXT("數字運算要先計算：不接受"), HasBadParam(R.Issues));
     }
@@ -324,9 +324,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_Points,
 
 bool FNodeContentTest_Points::RunTest(const FString&)
 {
-    const FEngraveData* Dmg = FTotemLibrary::FindEngraving(Nm(TEXT("white_dmg")));
-    const FTotemData*   Fan = FTotemLibrary::FindTotem(Nm(TEXT("area_fan")));
-    const FEngraveData* Cost = FTotemLibrary::FindEngraving(Nm(TEXT("yellow_hp_cost")));
+    const FEngraveData* Dmg = FTotemLibrary::FindEngraving(NcNm(TEXT("white_dmg")));
+    const FTotemData*   Fan = FTotemLibrary::FindTotem(NcNm(TEXT("area_fan")));
+    const FEngraveData* Cost = FTotemLibrary::FindEngraving(NcNm(TEXT("yellow_hp_cost")));
     if (!Dmg || !Fan || !Cost) { AddError(TEXT("缺少舊資料庫條目")); return false; }
 
     FActionEntry A = LegacyAction(TEXT("act_area_fan"));
@@ -392,16 +392,16 @@ bool FNodeContentTest_EndToEnd::RunTest(const FString&)
     G.Connect(E, Out(), If); G.Connect(If, Then(), X);
 
     FEngraveExpr& Cond = C.FindOrAdd(If).Cond;
-    const int32 Hp = Cond.Add(Nm(TEXT("player_stat"))); Cond.SetText(Hp, Nm(TEXT("stat")), Nm(TEXT("hp")));
-    const int32 Cmp = Cond.Add(Nm(TEXT("cmp")));
-    Cond.SetChild(Cmp, Nm(TEXT("left")), Hp); Cond.SetText(Cmp, Nm(TEXT("op")), Nm(TEXT("<"))); Cond.SetNumber(Cmp, Nm(TEXT("right")), 50.f);
+    const int32 Hp = Cond.Add(NcNm(TEXT("player_stat"))); Cond.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
+    const int32 Cmp = Cond.Add(NcNm(TEXT("cmp")));
+    Cond.SetChild(Cmp, NcNm(TEXT("left")), Hp); Cond.SetText(Cmp, NcNm(TEXT("op")), NcNm(TEXT("<"))); Cond.SetNumber(Cmp, NcNm(TEXT("right")), 50.f);
     Cond.Root = Cmp;
 
     FActionEntry A;
-    const int32 Mul = A.Expr.Add(Nm(TEXT("math")));
-    A.Expr.SetNumber(Mul, Nm(TEXT("a")), 3.f); A.Expr.SetText(Mul, Nm(TEXT("op")), Nm(TEXT("*"))); A.Expr.SetNumber(Mul, Nm(TEXT("b")), 4.f);
-    const int32 Set = A.Expr.Add(Nm(TEXT("set_var")));
-    A.Expr.SetText(Set, Nm(TEXT("name")), Nm(TEXT("out"))); A.Expr.SetChild(Set, Nm(TEXT("value")), Mul);
+    const int32 Mul = A.Expr.Add(NcNm(TEXT("math")));
+    A.Expr.SetNumber(Mul, NcNm(TEXT("a")), 3.f); A.Expr.SetText(Mul, NcNm(TEXT("op")), NcNm(TEXT("*"))); A.Expr.SetNumber(Mul, NcNm(TEXT("b")), 4.f);
+    const int32 Set = A.Expr.Add(NcNm(TEXT("set_var")));
+    A.Expr.SetText(Set, NcNm(TEXT("name")), NcNm(TEXT("out"))); A.Expr.SetChild(Set, NcNm(TEXT("value")), Mul);
     A.Expr.Root = Set;
     C.FindOrAdd(X).Actions.Add(A);
 
@@ -471,15 +471,15 @@ bool FNodeContentTest_MergedActions::RunTest(const FString&)
 
     // MP 跟著選單變（數值由遊戲端登錄；沒登錄＝0）
     TestEqual(TEXT("沒登錄的 MP 是 0"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("turret"))), 0.f);
-    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_minion")), 3.f);
-    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_building")), 9.f);
+    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_minion")), 3.f);
+    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_building")), 9.f);
     TestEqual(TEXT("召喚精靈 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("minion"))), 3.f);
     TestEqual(TEXT("召喚建築 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("building"))), 9.f);
     FSpellGraphContents C;
     C.FindOrAdd(1).Actions = { Merged(TEXT("act_summon"), TEXT("minion")), Merged(TEXT("act_summon"), TEXT("building")) };
     TestEqual(TEXT("總 MP＝各動作加總"), FNodeContentLowering::TotalMp(C), 12.f);
-    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_minion")), 0.f);     // 還原，避免影響其他測試
-    FNodeContentLowering::RegisterActionMp(Nm(TEXT("act_summon_building")), 0.f);
+    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_minion")), 0.f);     // 還原，避免影響其他測試
+    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_building")), 0.f);
 
     // 降階：合併形式降成舊的圖騰積木與刻印積木，編號是換算後的舊編號
     FSpellGraph G; FSpellGraphContents GC;

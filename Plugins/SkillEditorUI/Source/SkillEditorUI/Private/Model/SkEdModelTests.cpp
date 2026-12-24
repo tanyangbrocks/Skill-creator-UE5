@@ -1,3 +1,4 @@
+#include "SkEdModelTests.h"
 #include "SkEdTestSupport.h"
 
 #include <cmath>
