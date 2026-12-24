@@ -8,7 +8,7 @@
 TSharedRef<FSkEdDragOp> FSkEdDragOp::New(EType InType, const std::string& InKind, const std::string& InStructure, int32 InFloatId, const FString& InLabel)
 {
 	TSharedRef<FSkEdDragOp> Op = MakeShareable(new FSkEdDragOp());
-	Op->Type = InType;
+	Op->DragType = InType;
 	Op->Kind = InKind;
 	Op->Structure = InStructure;
 	Op->FloatId = InFloatId;

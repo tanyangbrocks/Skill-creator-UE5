@@ -802,13 +802,13 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 	const SkEd::Vec2 World = SkEd::ViewToWorld(Camera, View);
 	const int32 Target = SkEd::HitTestNode(Doc->Graph, World);
 
-	if (Op->Type == FSkEdDragOp::EType::Totem)
+	if (Op->DragType == FSkEdDragOp::EType::Totem)
 	{
 		PlaceNode(Op->Kind, Op->Structure, { World.X - (SkEd::NodeMinWidth + 40.f) * 0.5f, World.Y - 45.f });
 		return FReply::Handled();
 	}
-	SkEd::Floating* Float = Op->Type == FSkEdDragOp::EType::Floating ? SkEd::FindFloating(Doc->Graph, Op->FloatId) : nullptr;
-	if (Op->Type == FSkEdDragOp::EType::Floating && !Float)
+	SkEd::Floating* Float = Op->DragType == FSkEdDragOp::EType::Floating ? SkEd::FindFloating(Doc->Graph, Op->FloatId) : nullptr;
+	if (Op->DragType == FSkEdDragOp::EType::Floating && !Float)
 	{
 		return FReply::Handled();
 	}
@@ -822,7 +822,7 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 		}
 		return FReply::Handled();
 	}
-	const bool bAction = Op->Type == FSkEdDragOp::EType::Action || (Float && Float->Type == 'a');
+	const bool bAction = Op->DragType == FSkEdDragOp::EType::Action || (Float && Float->Type == 'a');
 	if (Target != 0)
 	{
 		InsertIntoNode(Target, bAction, Op->Structure, Float);
@@ -834,7 +834,7 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 		Float->X = World.X - ChipWidth * 0.5f;
 		Float->Y = World.Y - ChipHeight * 0.5f;
 	}
-	else if (Op->Type == FSkEdDragOp::EType::Action)
+	else if (Op->DragType == FSkEdDragOp::EType::Action)
 	{
 		SkEd::AddFloatingAction(Doc->Graph, SkEd::MakeAction(Op->Structure, Doc->Catalog), World.X - ChipWidth * 0.5f, World.Y - ChipHeight * 0.5f);
 	}

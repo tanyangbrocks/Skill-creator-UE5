@@ -14,7 +14,7 @@ public:
 	DRAG_DROP_OPERATOR_TYPE(FSkEdDragOp, FDragDropOperation)
 
 	enum class EType : uint8 { Totem, Action, Mod, Floating };
-	EType Type = EType::Totem;
+	EType DragType = EType::Totem; // 不能叫 Type：DRAG_DROP_OPERATOR_TYPE 巨集內有區域變數 Type，會遮蔽成員（C4458）
 	std::string Kind;        // Totem：節點種類（Energy／Define／Structure）
 	std::string Structure;   // Totem：結構種類（If／Repeat…）；Action／Mod：目錄 id
 	int32 FloatId = 0;       // Floating：懸空刻印的編號
@@ -32,7 +32,7 @@ public:
 	DECLARE_DELEGATE(FOnClick)
 	DECLARE_DELEGATE_RetVal(TSharedPtr<FSkEdDragOp>, FMakeDragOp)
 
-	SLATE_BEGIN_ARGS(SSkEdPaletteItem) : _bLocked(false), _Tint(FLinearColor(0.3f, 0.4f, 0.8f, 1.f)) {}
+	SLATE_BEGIN_ARGS(SSkEdPaletteItem) : _Tint(FLinearColor(0.3f, 0.4f, 0.8f, 1.f)), _bLocked(false) {}
 		SLATE_ARGUMENT(FString, Label)
 		SLATE_ARGUMENT(FString, Tip)
 		SLATE_ARGUMENT(FLinearColor, Tint)
