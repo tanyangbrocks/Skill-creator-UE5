@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/SkEdMaterial.h"
 #include "Input/DragAndDrop.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SLeafWidget.h"
@@ -77,6 +78,26 @@ public:
 
 private:
 	TSharedPtr<FSkEdDocument> Doc;
+};
+
+// 內凹陰影＋上緣高光（原型 box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 4px ...）。
+// 用 M_UI_InnerShadow 材質；材質不存在時什麼都不畫。疊在內容底下當裝飾，不吃滑鼠。
+class SSkEdInsetFx : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SSkEdInsetFx) : _Radius(5.f), _Depth(4.f), _ShadeAlpha(0.35f), _LightAlpha(0.18f) {}
+		SLATE_ARGUMENT(float, Radius)
+		SLATE_ARGUMENT(float, Depth)
+		SLATE_ARGUMENT(float, ShadeAlpha)
+		SLATE_ARGUMENT(float, LightAlpha)
+	SLATE_END_ARGS()
+	void Construct(const FArguments& InArgs) { Radius = InArgs._Radius; Depth = InArgs._Depth; ShadeAlpha = InArgs._ShadeAlpha; LightAlpha = InArgs._LightAlpha; SetVisibility(EVisibility::HitTestInvisible); }
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1.0, 1.0); }
+private:
+	float Radius, Depth, ShadeAlpha, LightAlpha;
+	mutable SkEdUI::FSkEdMatBrush Mat;
 };
 
 // 右側面板的霧感底：左緣漸隱的半透明白藍（原型用 backdrop-filter 模糊，這裡只做漸層）

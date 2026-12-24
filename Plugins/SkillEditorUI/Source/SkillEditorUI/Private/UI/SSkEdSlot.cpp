@@ -12,8 +12,10 @@
 #include "UI/SSkEdIcon.h"
 #include "UI/SSkEdIconSelect.h"
 #include "UI/SkEdDocument.h"
+#include "UI/SkEdChrome.h"
 #include "UI/SkEdDragDrop.h"
 #include "UI/SkEdPaint.h"
+#include "UI/SkEdTip.h"
 #include "UI/SkEdSlotParts.h"
 
 using namespace SkEdUI;
@@ -155,7 +157,11 @@ void SSkEdSlot::Rebuild()
 				SNew(SBorder).BorderImage(RoundBrush(4.f))
 					.BorderBackgroundColor_Lambda([this, Edge]() { return bHot ? Rgb(0xFFFFFF, 0.3f) : Rgb(Edge, 0.1f).CopyWithNewOpacity(0.1f); })
 					.Padding(FMargin(4.f, 1.f))
-					[Inner]
+					[
+						SNew(SOverlay)
+						+ SOverlay::Slot()[SNew(SSkEdInsetFx).Radius(4.f).Depth(4.f)]
+						+ SOverlay::Slot()[Inner]
+					]
 			]
 	];
 }
@@ -182,7 +188,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 					*S = SkEd::MakeConst(FCString::Atod(*V));
 					D->Commit();
 				}
-			})).ToolTipText(FText::FromString(TEXT("直接填數字，或把運算刻印拖進來")));
+			})).ToolTip(SkEdUI::MakeTip(TEXT("直接填數字，或把運算刻印拖進來")));
 		}
 		TArray<FSkEdPickItem> Items;
 		for (const SkEd::ExprChoice& C : SkEd::ChoicesFor(SlotType))

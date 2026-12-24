@@ -190,6 +190,28 @@ int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometr
 	return LayerId + 1;
 }
 
+int32 SSkEdInsetFx::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	if (!Mat.Init(TEXT("/Game/VFX/M_UI_InnerShadow.M_UI_InnerShadow")))
+	{
+		return LayerId;
+	}
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	Mat.Color(TEXT("ShadeColor"), Rgb(0x1A0008));
+	Mat.Color(TEXT("LightColor"), FLinearColor::White);
+	Mat.Scalar(TEXT("ShadeAlpha"), ShadeAlpha);
+	Mat.Scalar(TEXT("LightAlpha"), LightAlpha);
+	Mat.Scalar(TEXT("SizeX"), static_cast<float>(S.X));
+	Mat.Scalar(TEXT("SizeY"), static_cast<float>(S.Y));
+	Mat.Scalar(TEXT("Radius"), Radius);
+	Mat.Scalar(TEXT("Depth"), Depth);
+	Mat.Scalar(TEXT("Offset"), -2.f);
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	P.Image(FVector2D(0.0, 0.0), S, Mat.Get(), FLinearColor::White);
+	return LayerId + 1;
+}
+
 int32 SSkEdVGradient::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {

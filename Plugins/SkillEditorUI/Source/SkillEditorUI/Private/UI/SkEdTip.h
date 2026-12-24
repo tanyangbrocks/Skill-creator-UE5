@@ -10,4 +10,6 @@ class IToolTip;
 namespace SkEdUI
 {
 	TSharedRef<IToolTip> MakeTip(const FString& Text);
+	// 文字隨狀態變動的提示（例如圖示選單顯示目前選到的項目名）
+	TSharedRef<IToolTip> MakeTipDynamic(TFunction<FString()> GetText);
 }
