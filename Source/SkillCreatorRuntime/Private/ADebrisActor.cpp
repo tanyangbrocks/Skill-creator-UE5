@@ -4,6 +4,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "WorldScale.h"
 #include "ItemRegistry.h"
+#include "ASkillCreatorCharacter.h"
 
 ADebrisActor::ADebrisActor()
 {
