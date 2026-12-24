@@ -117,6 +117,9 @@ int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
 void AVoxelWorldActor::BeginPlay()
 {
     Super::BeginPlay();
+    // 網格頂點用絕對座標，Actor 必須在原點；關卡裡這個 Actor 曾被放在 (-3140,32370,0)，
+    // 導致整片地形畫在 32 公里外而看不見。
+    SetActorTransform(FTransform::Identity);
     // 不在此呼叫 InitializeWorldState()：placed actor 的 WorldSeed/WorldSaveDir 是
     // 編輯器 CDO 預設值（12345 / "World_0001"），真正的 seed/dir 由
     // ASkillCreatorGameMode::SpawnWorldAndMobs 呼叫 ReinitializeForWorld 設定。

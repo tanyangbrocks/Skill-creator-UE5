@@ -38,6 +38,17 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
     const float WorldHcm = static_cast<float>(World.Height) * S;
     const FVector3f Origin(MinTile.X * S, MinTile.Z * S, WorldHcm - MinTile.Y * S);
 
+    struct FPendingQuad
+    {
+        FVector3f P[4];
+        FRealtimeMeshTangentsHighPrecision Tang;
+        FColor Col;
+        float H = 0.f, W = 0.f;
+        int32 Facing = 1;
+        uint8 Mat = 0;
+    };
+    TArray<FPendingQuad> PendingQuads;
+
     // ── Stream setup ─────────────────────────────────────────────────────────
     FRealtimeMeshStreamSet StreamSet;
 
@@ -197,27 +208,16 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
                             return Origin + VoxToUE5Local(P);
                         };
 
-                        const int32 V0 = PosBuilder.Add(MakePos(    i,     j)); TangentBuilder.Add(Tang); UVBuilder.Add(FVector2f(       0.f,        0.f)); ColorBuilder.Add(Col);
-                        const int32 V1 = PosBuilder.Add(MakePos(i + h,     j)); TangentBuilder.Add(Tang); UVBuilder.Add(FVector2f((float)h,        0.f)); ColorBuilder.Add(Col);
-                        const int32 V2 = PosBuilder.Add(MakePos(i + h, j + w)); TangentBuilder.Add(Tang); UVBuilder.Add(FVector2f((float)h, (float)w)); ColorBuilder.Add(Col);
-                        const int32 V3 = PosBuilder.Add(MakePos(    i, j + w)); TangentBuilder.Add(Tang); UVBuilder.Add(FVector2f(       0.f, (float)w)); ColorBuilder.Add(Col);
-
-                        // Winding: CCW gives outward normal via right-hand rule.
-                        // facing=+1: cross(V1-V0, V2-V0) ∝ +d ✓
-                        // facing=-1: reversed winding → cross ∝ -d ✓
-                        if (facing == 1)
-                        {
-                            TriBuilder.Add(TIndex3<uint32>(V0, V1, V2));
-                            TriBuilder.Add(TIndex3<uint32>(V0, V2, V3));
-                        }
-                        else
-                        {
-                            TriBuilder.Add(TIndex3<uint32>(V0, V2, V1));
-                            TriBuilder.Add(TIndex3<uint32>(V0, V3, V2));
-                        }
-                        // PolyGroup = MaterialID → RMC maps to material slot index
-                        PolyGroupBuilder.Add(Mat);
-                        PolyGroupBuilder.Add(Mat);
+                        // 先只記錄 quad，迴圈結束後依 Mat 排序再寫入：
+                        // RMC 要求同一 PolyGroup 的三角形連續，否則該材質只畫第一段。
+                        FPendingQuad& Q = PendingQuads.AddDefaulted_GetRef();
+                        Q.P[0] = MakePos(    i,     j);
+                        Q.P[1] = MakePos(i + h,     j);
+                        Q.P[2] = MakePos(i + h, j + w);
+                        Q.P[3] = MakePos(    i, j + w);
+                        Q.Tang = Tang; Q.Col = Col;
+                        Q.H = (float)h; Q.W = (float)w;
+                        Q.Facing = facing; Q.Mat = Mat;
 
                         // Clear consumed mask cells
                         for (int32 di = 0; di < h; ++di)
@@ -229,6 +229,28 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
                 }
             }
         }
+    }
+
+    // 依 Mat 穩定排序後寫入，讓每個 PolyGroup 的三角形連續
+    PendingQuads.StableSort([](const FPendingQuad& A, const FPendingQuad& B){ return A.Mat < B.Mat; });
+    for (const FPendingQuad& Q : PendingQuads)
+    {
+        const int32 V0 = PosBuilder.Add(Q.P[0]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(0.f, 0.f));  ColorBuilder.Add(Q.Col);
+        const int32 V1 = PosBuilder.Add(Q.P[1]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, 0.f));  ColorBuilder.Add(Q.Col);
+        const int32 V2 = PosBuilder.Add(Q.P[2]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, Q.W));  ColorBuilder.Add(Q.Col);
+        const int32 V3 = PosBuilder.Add(Q.P[3]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(0.f, Q.W));  ColorBuilder.Add(Q.Col);
+        if (Q.Facing == 1)
+        {
+            TriBuilder.Add(TIndex3<uint32>(V0, V1, V2));
+            TriBuilder.Add(TIndex3<uint32>(V0, V2, V3));
+        }
+        else
+        {
+            TriBuilder.Add(TIndex3<uint32>(V0, V2, V1));
+            TriBuilder.Add(TIndex3<uint32>(V0, V3, V2));
+        }
+        PolyGroupBuilder.Add(Q.Mat);
+        PolyGroupBuilder.Add(Q.Mat);
     }
 
     return MoveTemp(StreamSet);
