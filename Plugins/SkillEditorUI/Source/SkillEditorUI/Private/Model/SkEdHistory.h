@@ -10,7 +10,8 @@ namespace SkEd
 	class FHistory
 	{
 	public:
-		explicit FHistory(size_t InMaxSteps = 100) : MaxSteps(InMaxSteps) {}
+		// 容量：使用者已確認最多保留 50 步（docs/plan-skill-node-graph.md 撤銷與重做規格）；快照數 = 步數 + 1
+		explicit FHistory(size_t InMaxSteps = 51) : MaxSteps(InMaxSteps) {}
 
 		// 以目前的圖當作起點（清掉歷史）
 		void Reset(const Graph& G)
@@ -62,6 +63,6 @@ namespace SkEd
 	private:
 		std::vector<Graph> Snapshots;
 		size_t Cursor = 0;
-		size_t MaxSteps = 100;
+		size_t MaxSteps = 51;
 	};
 }

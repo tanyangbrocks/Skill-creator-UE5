@@ -464,8 +464,8 @@ struct CalcGroup { std::string name; uint32_t color; std::vector<std::string> id
 struct NameDef { std::string k, name, desc; };
 
 static const std::string& FONT_B64() { static const std::string s =
-"AAEAAAAHAEAAAgAwY21hcKZIbfEAAAjIAAAWhGdseWaGYKWrAAAtOAADe1loZWFkEhQVfgAAAHwAAAA2aGhlYQfrAwIAAAC0AAAAJGhtdHgY2ExIAAAA+AAA"
-"B9Bsb2NhBRXQSAAAH0wAAA3sbWF4cAOPANwAAADYAAAAIAABAAAAAOZmA3Ip918PPPUAPQQAAAAAAMe+eOkAAAAA51Jywf+y/wAEAANwAAAACAACAAEAAAAA"
+"AAEAAAAHAEAAAgAwY21hcKZIbfEAAAjIAAAWhGdseWaGYKWrAAAtOAADe1loZWFkEhQeXAAAAHwAAAA2aGhlYQfrAwIAAAC0AAAAJGhtdHgY2ExIAAAA+AAA"
+"B9Bsb2NhBRXQSAAAH0wAAA3sbWF4cAOPANwAAADYAAAAIAABAAAAAOZmA3IYO18PPPUAPQQAAAAAAMe+eOkAAAAA51J7n/+y/wAEAANwAAAACAACAAEAAAAA"
 "AAEAAAPa/tAAXAQA/7L/wwQAAAEAAAAAAAAAAAAAAAAAAABuAAEAAAN6ANsAFAAAAAAAAQAAAAAAAAAAAAAAAAAAAAABdgAiATMAAAEzAFkB1wBpAmYAJQJm"
 "ADwCzAAbArgAKgEzAGkBMwAzATMAMgJmAGgCZgAqATMAYQEzAAABMwBlAhQAFgJmACkCZgBOAmYAOwJmACkCZgAjAmYAMQJmAC4CZgBHAmYAJAJmAC8BMwBl"
 "ATMAYQJmADgCZgAqAmYAOAIoAC4DMwAjAj0ACwJ6AFMCegArAqMAVwI9AFcB6wBUAqMAMQKjAFMBCgBYAZkAEQJ6AFgCAABWA0cAUgKjAFQCowAtAj0AQgKj"
@@ -4752,7 +4752,6 @@ static void onKey(int key, bool ctrl) {
     if (A.edit.on) { if (key == K_ENTER) commitEdit(); else if (key == K_ESC) { A.edit.on = false; } else if (key == K_BACK) { if (A.edit.fresh) { A.edit.buf.clear(); A.edit.fresh = false; } std::vector<uint32_t> c = utf8cps(A.edit.buf); if (!c.empty()) { c.pop_back(); std::string s; for (uint32_t u : c) s += utf8enc(u); A.edit.buf = s; } } A.dirty = 1; return; }
     if (key == K_ESC) { closeMenu(); return; }
     if (ctrl && (key == 'Z' || key == 'z')) { undoOp(); return; } if (ctrl && (key == 'Y' || key == 'y')) { redoOp(); return; }
-    if (key == K_DEL && A.sel) { Node* n = G().node(A.sel); if (n) { std::vector<int> ids = chainOf(G(), A.sel); removeNodes(ids); commit(); toast("已刪除 " + std::to_string(ids.size()) + " 個節點"); } }
 }
 static void onChar(uint32_t cp) {
     if (!A.edit.on) return; if (cp < 32) return;

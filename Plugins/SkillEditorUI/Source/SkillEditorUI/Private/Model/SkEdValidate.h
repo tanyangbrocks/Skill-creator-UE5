@@ -17,7 +17,8 @@ namespace SkEd
 		int NodeId = 0;        // 0＝與整張圖有關
 		std::string Message;
 	};
-	std::vector<Issue> ValidateGraph(const Graph& G, const ISkEdCatalog& Catalog);
+	// ManaTypeLimit：整個技能整構的 MP 種類總上限（預設 3；特殊方式 5 由遊戲端傳入）
+	std::vector<Issue> ValidateGraph(const Graph& G, const ISkEdCatalog& Catalog, int ManaTypeLimit = MaxManaTypesTotal);
 	bool HasErrors(const std::vector<Issue>& Issues);
 
 	// 摘要：每一行是（縮排層級，文字）

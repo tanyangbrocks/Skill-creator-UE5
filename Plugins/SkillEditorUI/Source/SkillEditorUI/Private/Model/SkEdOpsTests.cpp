@@ -190,6 +190,15 @@ namespace SkEd
 			AddNode(Branch, "Structure", "Execute", 0.f, 0.f);
 			History.Commit(Branch);
 			R.Check(History.UndoDepth() <= 2, "歷史：超過上限就丟掉最舊的（上限 3 張快照 → 最多復原 2 步）");
+			FHistory Defaults;
+			Graph Many;
+			Defaults.Reset(Many);
+			for (int I = 0; I < 80; I++)
+			{
+				AddNode(Many, "Structure", "Execute", 0.f, 0.f);
+				Defaults.Commit(Many);
+			}
+			R.Check(Defaults.UndoDepth() == 50, "歷史：預設最多復原 50 步（使用者已確認的規格）");
 			// 快照是獨立的：之後改圖不影響歷史
 			Graph Live;
 			AddNode(Live, "Energy", "", 0.f, 0.f);
@@ -239,6 +248,15 @@ namespace SkEd
 				}
 			}
 			R.Check(bTooMany, "檢查：全技能 MP 種類超過上限 → 錯誤");
+			bool bAllowedWithFive = true;
+			for (const Issue& I : ValidateGraph(G, Catalog, 5))
+			{
+				if (I.Message.find("種 MP，上限") != std::string::npos)
+				{
+					bAllowedWithFive = false;
+				}
+			}
+			R.Check(bAllowedWithFive, "檢查：MP 種類上限可由遊戲傳入（特殊方式 5 種時不再報錯）");
 			RemoveNodes(G, { E2 });
 			const int Loose = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
 			AddFloatingAction(G, MakeAction("act_area", Catalog), 0.f, 0.f);

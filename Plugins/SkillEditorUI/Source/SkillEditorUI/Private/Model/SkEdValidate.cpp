@@ -108,7 +108,7 @@ namespace SkEd
 		return false;
 	}
 
-	std::vector<Issue> ValidateGraph(const Graph& G, const ISkEdCatalog& Catalog)
+	std::vector<Issue> ValidateGraph(const Graph& G, const ISkEdCatalog& Catalog, int ManaTypeLimit)
 	{
 		(void)Catalog;
 		std::vector<Issue> Issues;
@@ -149,9 +149,9 @@ namespace SkEd
 				AllMana.insert(Key);
 			}
 		}
-		if (static_cast<int>(AllMana.size()) > MaxManaTypesTotal)
+		if (static_cast<int>(AllMana.size()) > ManaTypeLimit)
 		{
-			Issues.push_back({ 'e', 0, "整個技能用了 " + std::to_string(AllMana.size()) + " 種 MP，上限 " + std::to_string(MaxManaTypesTotal) });
+			Issues.push_back({ 'e', 0, "整個技能用了 " + std::to_string(AllMana.size()) + " 種 MP，上限 " + std::to_string(ManaTypeLimit) });
 		}
 		std::map<std::string, int> Names;
 		for (const Node& N : G.Nodes)
