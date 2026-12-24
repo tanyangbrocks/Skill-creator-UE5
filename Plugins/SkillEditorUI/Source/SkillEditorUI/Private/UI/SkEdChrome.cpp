@@ -191,6 +191,26 @@ int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometr
 	return P.Layer + 1;
 }
 
+int32 SSkEdVGradient::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	struct FStop { float At; float R, G, B, A; };
+	static const FStop Stops[] = { { 0.f, 70, 112, 205, 0.62f }, { 0.45f, 36, 68, 158, 0.62f }, { 1.f, 18, 40, 110, 0.7f } };
+	const int32 Strips = 64;
+	for (int32 I = 0; I < Strips; ++I)
+	{
+		const float U = (static_cast<float>(I) + 0.5f) / Strips;
+		const int32 K = U < Stops[1].At ? 0 : 1;
+		const float F = (U - Stops[K].At) / (Stops[K + 1].At - Stops[K].At);
+		auto Mix = [&](float a, float b) { return FMath::Lerp(a, b, F); };
+		const FLinearColor C = FLinearColor::FromSRGBColor(FColor(static_cast<uint8>(Mix(Stops[K].R, Stops[K + 1].R)), static_cast<uint8>(Mix(Stops[K].G, Stops[K + 1].G)), static_cast<uint8>(Mix(Stops[K].B, Stops[K + 1].B)), 255)).CopyWithNewOpacity(Mix(Stops[K].A, Stops[K + 1].A));
+		P.Rect(FVector2D(0.0, S.Y * I / Strips), FVector2D(S.X, S.Y / Strips + 1.0), C);
+	}
+	return P.Layer + 1;
+}
+
 // ── 邊緣頁籤 ──────────────────────────────────────────────────────
 
 void SSkEdEdgeTab::Construct(const FArguments& InArgs)

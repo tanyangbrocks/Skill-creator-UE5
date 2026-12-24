@@ -1,4 +1,5 @@
 #include "UI/SSkEdNode.h"
+#include "UI/SkEdMaterial.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SComboButton.h"
@@ -935,9 +936,22 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const bool bChain = Chain != Doc->ChainColor.end();
 	const uint32 G0 = GlowRgb();
 
-	// 光暈：沿鏈傳下來的 MP 顏色用三層大範圍；否則用節點主題色的呼吸光
+	// 光暈：沿鏈傳下來的 MP 顏色用大範圍；否則用節點主題色的呼吸光。有材質用圓角距離場外暈，沒有就退回疊層
 	const float Pulse = 0.85f + 0.15f * std::sin(T * 6.2831853f / 4.5f);
-	if (bChain)
+	if (GlowMat.Init(TEXT("/Game/VFX/M_UI_RoundGlow.M_UI_RoundGlow")))
+	{
+		const float Pad = bChain ? 64.f : 32.f;
+		GlowMat.Color(TEXT("GlowColor"), Rgb(bChain ? Chain->second : G0));
+		GlowMat.Scalar(TEXT("Intensity"), (bChain ? 0.5f : 0.34f) * Pulse);
+		GlowMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
+		GlowMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
+		GlowMat.Scalar(TEXT("Radius"), 14.f);
+		GlowMat.Scalar(TEXT("Inset"), Pad);
+		GlowMat.Scalar(TEXT("Blur"), bChain ? 26.f : 11.f);
+		GlowMat.Scalar(TEXT("InsideAlpha"), 0.f);
+		P.Image(FVector2D(-Pad, -Pad), Size + FVector2D(Pad * 2.f, Pad * 2.f), GlowMat.Get(), FLinearColor::White);
+	}
+	else if (bChain)
 	{
 		const uint32 C = Chain->second;
 		for (int L = 3; L >= 1; --L)
@@ -950,6 +964,18 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	{
 		P.Round(FVector2D(-10.f, -10.f), Size + FVector2D(20.f, 20.f), 24.f, Rgb(G0, 0.10f * Pulse));
 		P.Round(FVector2D(-4.f, -4.f), Size + FVector2D(8.f, 8.f), 18.f, Rgb(G0, 0.18f * Pulse));
+	}
+	// 連上後的旋轉光環（原型 .halo：inset -7px、環寬 3px、3.6s 一圈）
+	if (bLive && HaloMat.Init(TEXT("/Game/VFX/M_UI_Halo.M_UI_Halo")))
+	{
+		const float Pad = 7.f;
+		HaloMat.Color(TEXT("GlowColor"), Rgb(G0));
+		HaloMat.Scalar(TEXT("Angle"), FMath::Fmod(T / 3.6f, 1.f));
+		HaloMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
+		HaloMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
+		HaloMat.Scalar(TEXT("Radius"), 21.f);
+		HaloMat.Scalar(TEXT("Width"), 3.f);
+		P.Image(FVector2D(-Pad, -Pad), Size + FVector2D(Pad * 2.f, Pad * 2.f), HaloMat.Get(), FLinearColor::White);
 	}
 	if (Doc->HotNode == NodeId)
 	{

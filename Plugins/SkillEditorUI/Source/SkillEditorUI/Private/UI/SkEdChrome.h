@@ -91,6 +91,18 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(10.0, 10.0); }
 };
 
+// 垂直多色漸層底（原型 #left：linear-gradient(180deg, rgba(70,112,205,.62) 0%, rgba(36,68,158,.62) 45%, rgba(18,40,110,.7) 100%)）
+class SSkEdVGradient : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SSkEdVGradient) {}
+	SLATE_END_ARGS()
+	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(10.0, 10.0); }
+};
+
 // 原型 #lcol：貼在左面板右緣的半透明頁籤式收合鈕（20×48，只有右側圓角）
 class SSkEdEdgeTab : public SLeafWidget
 {

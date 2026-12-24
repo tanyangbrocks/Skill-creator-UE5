@@ -4,7 +4,9 @@
 // ⚠️ 在沒有 UE5 的環境寫成，尚未編譯、尚未在畫面上看過。
 #pragma once
 
+
 #include "CoreMinimal.h"
+#include "UI/SkEdMaterial.h"
 #include "Widgets/SCompoundWidget.h"
 
 class FSkEdDocument;
@@ -66,4 +68,6 @@ private:
 	TSharedPtr<SWidget> EmblemWidget;
 	double SpinStart = -100.0;
 	bool bHeartApplied = false;
+	mutable SkEdUI::FSkEdMatBrush GlowMat;   // M_UI_RoundGlow
+	mutable SkEdUI::FSkEdMatBrush HaloMat;   // M_UI_Halo
 };

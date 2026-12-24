@@ -1,4 +1,5 @@
 #include "UI/SSkEdPanel.h"
+#include "Widgets/Layout/SBackgroundBlur.h"
 
 #include <algorithm>
 
@@ -674,7 +675,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildLeftPanel()
 			SNew(SSkEdDropZone).OnDelete(SSkEdDropZone::FOnDelete::CreateLambda([this](const FSkEdDragOp& Op) { return Canvas->DeleteDraggedEngraving(Op); }))
 			[
 				SNew(SOverlay)
-				+ SOverlay::Slot()[SNew(SBorder).BorderImage(RoundBrush(0.f)).BorderBackgroundColor(Rgb(0x2B4C9E, 0.62f))]
+				+ SOverlay::Slot()[SNew(SSkEdVGradient)]
 				+ SOverlay::Slot().HAlign(HAlign_Right)[SNew(SBox).WidthOverride(1.f)[SNew(SBorder).BorderImage(RoundBrush(0.f)).BorderBackgroundColor(Rgb(0xAACDFF, 0.3f))]]
 				+ SOverlay::Slot()[Body]
 			]
@@ -970,6 +971,8 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 	return SAssignNew(RightRoot, SBox).WidthOverride(RightWidth).Visibility(EVisibility::SelfHitTestInvisible)
 		[
 			SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+			// 背景模糊：原型 backdrop-filter: blur(10px)，遮罩讓左側 30% 漸隱；Slate 的 SBackgroundBlur 沒有遮罩，所以只模糊右側 70%
+			+ SOverlay::Slot().Padding(FMargin(RightWidth * 0.3f, 0.f, 0.f, 0.f))[SNew(SBackgroundBlur).BlurStrength(10.f).bApplyAlphaToBlur(false)[SNullWidget::NullWidget]]
 			+ SOverlay::Slot()[SNew(SSkEdFog)]
 			+ SOverlay::Slot()
 			[
