@@ -261,25 +261,26 @@ void SSkEdPanel::RebuildToasts()
 	}
 	ToastSignature = Signature;
 	ToastBox->ClearChildren();
+	ToastWidgets.Reset();
 	// 原型 .msg：金邊深藍底、白金字；錯誤與警告同樣式（只有字不同）
 	for (const FSkEdToast& T : Doc->Toasts)
 	{
-		ToastBox->AddSlot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 8.f)
-			[
-				SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
+		TSharedRef<SBorder> ToastW = SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
 				[
 					SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(12.f, 5.f))
 					[
 						SNew(STextBlock).Text(PanelFText(T.Text)).Font(Font(13)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4)))
 					]
-				]
-			];
+				];
+		ToastBox->AddSlot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 8.f)[ToastW];
+		ToastWidgets.Add(TPair<TWeakPtr<SWidget>, double>(ToastW, T.Expire - 2.0));
 	}
 }
 
-EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float)
+EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float Dt)
 {
 	const double Now = FSkEdDocument::Now();
+	TickAnimations(Now, Dt);
 	Doc->Toasts.RemoveAll([Now](const FSkEdToast& T) { return T.Expire <= Now; });
 	RebuildToasts();
 	if (PendingModal.IsValid() && ModalHolder.IsValid())
@@ -295,10 +296,98 @@ EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float)
 	}
 	if (bPaletteDirty && PaletteHolder.IsValid())
 	{
-		bPaletteDirty = false;
-		PaletteHolder->SetContent(BuildPaletteContent());
+		// 清單切換：先滑出（0.1s），換內容後再滑入
+		if (!bPaletteSwitchPending || Now - PaletteSwitchStart >= 0.1)
+		{
+			bPaletteDirty = false;
+			PaletteHolder->SetContent(BuildPaletteContent());
+			bPaletteSwitchSwapped = true;
+		}
 	}
 	return EActiveTimerReturnType::Continue;
+}
+
+float SSkEdPanel::LeftEff() const
+{
+	const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(LeftSlide, 0.f, 1.f), 3.f);
+	return LeftWidth * E;
+}
+
+void SSkEdPanel::StartPaletteSwitch(int32 Dir)
+{
+	bPaletteSwitchPending = true;
+	bPaletteSwitchSwapped = false;
+	PaletteSwitchDir = Dir;
+	PaletteSwitchStart = FSkEdDocument::Now();
+}
+
+void SSkEdPanel::TickAnimations(double Now, float Dt)
+{
+	// 左面板收合／展開（約 0.3s）
+	const float Target = bLeftCollapsed ? 0.f : 1.f;
+	if (!FMath::IsNearlyEqual(LeftSlide, Target))
+	{
+		const float Step = Dt / 0.3f;
+		LeftSlide = LeftSlide < Target ? FMath::Min(Target, LeftSlide + Step) : FMath::Max(Target, LeftSlide - Step);
+	}
+	if (LeftRoot.IsValid())
+	{
+		const float Off = -(LeftWidth - LeftEff());
+		if (FMath::Abs(Off) > 0.01f) { LeftRoot->SetRenderTransform(FSlateRenderTransform(FVector2D(Off, 0.0))); }
+		else { LeftRoot->SetRenderTransform(TOptional<FSlateRenderTransform>()); }
+	}
+	// 清單切換滑動：0～0.1s 滑出並淡出，0.1～0.2s 滑入並淡入（原型 200ms）
+	if (PaletteHolder.IsValid() && bPaletteSwitchPending)
+	{
+		const double Age = Now - PaletteSwitchStart;
+		if (Age >= 0.2 && bPaletteSwitchSwapped)
+		{
+			bPaletteSwitchPending = false;
+			PaletteHolder->SetRenderTransform(TOptional<FSlateRenderTransform>());
+			PaletteHolder->SetRenderOpacity(1.f);
+		}
+		else
+		{
+			const float U = Age < 0.1 ? static_cast<float>(Age / 0.1) : 1.f - static_cast<float>((Age - 0.1) / 0.1);
+			const float E = FMath::Clamp(U, 0.f, 1.f);
+			PaletteHolder->SetRenderTransform(FSlateRenderTransform(FVector2D((Age < 0.1 ? -1.f : 1.f) * PaletteSwitchDir * 40.f * E, 0.0)));
+			PaletteHolder->SetRenderOpacity(1.f - E);
+		}
+	}
+	// 選取節點改變 → 右面板淡入（原型 rfade 0.45s，由下往上 8px）
+	const SkEd::Node* Sel = Doc->Selected();
+	const int32 SelId = Sel ? Sel->Id : 0;
+	if (SelId != LastSelectedId)
+	{
+		if (LastSelectedId != -999) { RightFadeStart = Now; }
+		LastSelectedId = SelId;
+	}
+	if (RightDyn.IsValid())
+	{
+		const float T = static_cast<float>((Now - RightFadeStart) / 0.45);
+		if (T < 1.f)
+		{
+			const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(T, 0.f, 1.f), 2.f);
+			RightDyn->SetRenderOpacity(E);
+			RightDyn->SetRenderTransform(FSlateRenderTransform(FVector2D(0.0, 8.0 * (1.f - E))));
+		}
+		else if (RightDyn->GetRenderOpacity() < 1.f)
+		{
+			RightDyn->SetRenderOpacity(1.f);
+			RightDyn->SetRenderTransform(TOptional<FSlateRenderTransform>());
+		}
+	}
+	// 提示訊息：由右側滑入並淡入（0.3s）
+	for (const TPair<TWeakPtr<SWidget>, double>& Entry : ToastWidgets)
+	{
+		if (const TSharedPtr<SWidget> W = Entry.Key.Pin())
+		{
+			const float T = FMath::Clamp(static_cast<float>((Now - Entry.Value) / 0.3), 0.f, 1.f);
+			const float E = 1.f - FMath::Pow(1.f - T, 3.f);
+			W->SetRenderOpacity(E);
+			W->SetRenderTransform(FSlateRenderTransform(FVector2D((1.f - E) * 40.f, 0.0)));
+		}
+	}
 }
 
 void SSkEdPanel::MarkPaletteDirty()
@@ -369,7 +458,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		V->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 3.f)
 			[
 				SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
-					.OnClicked_Lambda([this, Key]() { if (OpenGroups.Contains(Key)) OpenGroups.Remove(Key); else OpenGroups.Add(Key); MarkPaletteDirty(); return FReply::Handled(); })
+					.OnClicked_Lambda([this, Key]() { if (OpenGroups.Contains(Key)) OpenGroups.Remove(Key); else { OpenGroups.Add(Key); AccordionOpenTime.Add(Key, FSkEdDocument::Now()); } MarkPaletteDirty(); return FReply::Handled(); })
 					[
 						SNew(SBorder).BorderImage(RoundBrush(14.f)).BorderBackgroundColor(Rgb(Col, 0.55f)).Padding(1.f)
 						[
@@ -390,7 +479,25 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			];
 		if (bOpen)
 		{
-			V->AddSlot().AutoHeight()[MakeGrid(Tiles)];
+			TSharedRef<SWidget> Inner = MakeGrid(Tiles);
+			TWeakPtr<SWidget> WeakInner = Inner;
+			// 展開動畫（原型 0.32s，0fr→1fr）：外層依動畫進度限制高度並裁切
+			V->AddSlot().AutoHeight()
+				[
+					SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)
+						.MaxDesiredHeight_Lambda([this, Key, WeakInner]() -> FOptionalSize
+						{
+							const double* Started = AccordionOpenTime.Find(Key);
+							if (!Started) return FOptionalSize();
+							const float T = static_cast<float>((FSkEdDocument::Now() - *Started) / 0.32);
+							if (T >= 1.f) return FOptionalSize();
+							const TSharedPtr<SWidget> W = WeakInner.Pin();
+							const float Full = W.IsValid() ? static_cast<float>(W->GetDesiredSize().Y) : 0.f;
+							const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(T, 0.f, 1.f), 3.f);
+							return FOptionalSize(FMath::Max(1.f, Full * E));
+						})
+						[Inner]
+				];
 		}
 		return V;
 	};
@@ -553,7 +660,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildLeftPanel()
 			[
 				SNew(SSkEdSwitch).LabelA(TEXT("圖騰")).LabelB(TEXT("刻印"))
 					.Value_Lambda([this]() { return PaletteTab; })
-					.OnPick(SSkEdSwitch::FOnPick::CreateLambda([this](int32 V) { if (PaletteTab != V) { PaletteTab = V; MarkPaletteDirty(); } }))
+					.OnPick(SSkEdSwitch::FOnPick::CreateLambda([this](int32 V) { if (PaletteTab != V) { StartPaletteSwitch(V > PaletteTab ? 1 : -1); PaletteTab = V; MarkPaletteDirty(); } }))
 			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(10.f, 0.f, 10.f, 0.f)
@@ -657,7 +764,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 			.Padding(TAttribute<FMargin>::CreateLambda([this]()
 			{
 				const float W = TopBarHolder.IsValid() ? static_cast<float>(TopBarHolder->GetCachedGeometry().GetLocalSize().X) : 1000.f;
-				const float Lw = bLeftCollapsed ? 0.f : LeftWidth;
+				const float Lw = LeftEff();
 				const float DiceRight = 12.f + 34.f + 8.f + 218.f + 4.f + 34.f;
 				const float MidLeft = Lw + (W - Lw) * 0.5f - 85.f;
 				return FMargin(std::max(DiceRight + 20.f, (DiceRight + MidLeft) * 0.5f - 17.f), 0.f, 0.f, 0.f);
@@ -669,7 +776,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 			]
 			// 中：上一步、五顆技能組小珠、重做（在中間區水平中央）
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(bLeftCollapsed ? 0.f : LeftWidth, 0.f, 0.f, 0.f); }))
+			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 0.f, 0.f, 0.f); }))
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 2.f, 0.f)
@@ -860,7 +967,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 	TSharedPtr<FSkEdDocument> D = Doc;
 	RightDyn = SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible);
 	// 原型 #right{pointer-events:none}、子元素才收滑鼠：空白處的點擊要穿透到畫布
-	return SNew(SBox).WidthOverride(RightWidth).Visibility(EVisibility::SelfHitTestInvisible)
+	return SAssignNew(RightRoot, SBox).WidthOverride(RightWidth).Visibility(EVisibility::SelfHitTestInvisible)
 		[
 			SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
 			+ SOverlay::Slot()[SNew(SSkEdFog)]
@@ -976,7 +1083,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 	OpenGroups.Add(TEXT("分析:對象"));
 	Canvas = SNew(SSkEdCanvas).Document(Doc);
 	Canvas->SetRightInset(RightWidth + 12.f);
-	Canvas->SetLeftInsetFn([this]() { return bLeftCollapsed ? 0.f : LeftWidth; });
+	Canvas->SetLeftInsetFn([this]() { return LeftEff(); });
 	ToastBox = SNew(SVerticalBox);
 	ModalHolder = SNew(SBox);
 	Doc->OnChanged.AddSP(this, &SSkEdPanel::MarkInspectorDirty);
@@ -997,7 +1104,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 				[
 					SNew(SSkEdIcon).Key(FString(TEXT("sub:")) + Names[I]).Glyph(Names[I]).Size(34.f).Ring(Cols[I]).Inner(Cols[I]).Outer(0x0B1640).IconRgb(Cols[I])
 						.bOn_Lambda([this, I]() { return EngraveSub == I; }).Tip(Names[I])
-						.OnClicked(FSimpleDelegate::CreateLambda([this, I]() { EngraveSub = I; MarkPaletteDirty(); }))
+						.OnClicked(FSimpleDelegate::CreateLambda([this, I]() { if (EngraveSub != I) { StartPaletteSwitch(I > EngraveSub ? 1 : -1); } EngraveSub = I; MarkPaletteDirty(); }))
 				];
 		}
 	}
@@ -1012,19 +1119,19 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 		// 左面板（頂列下方；可收合）
 		+ SOverlay::Slot().HAlign(HAlign_Left).Padding(FMargin(0.f, TopHeight, 0.f, 0.f))
 		[
-			SNew(SBox).Visibility_Lambda([this]() { return bLeftCollapsed ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+			SAssignNew(LeftRoot, SBox).Visibility_Lambda([this]() { return (bLeftCollapsed && LeftSlide <= 0.001f) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 			[BuildLeftPanel()]
 		]
 		// 子分頁圓鈕：只在「刻印」分頁、左面板展開時
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
-		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftWidth, 68.f, 0.f, 0.f); }))
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 68.f, 0.f, 0.f); }))
 		[
-			SNew(SBox).Visibility_Lambda([this]() { return (!bLeftCollapsed && PaletteTab == 1) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+			SNew(SBox).Visibility_Lambda([this]() { return (!bLeftCollapsed && LeftSlide >= 0.999f && PaletteTab == 1) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[Chips]
 		]
 		// 收合鈕：貼在面板右緣
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
-		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(bLeftCollapsed ? 0.f : LeftWidth, 58.f, 0.f, 0.f); }))
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 58.f, 0.f, 0.f); }))
 		[
 			SNew(SSkEdEdgeTab).bFlipped_Lambda([this]() { return bLeftCollapsed; }).Tip(TEXT("收合／展開面板"))
 				.OnClicked(FSimpleDelegate::CreateLambda([this]() { bLeftCollapsed = !bLeftCollapsed; }))
@@ -1049,7 +1156,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 				]
 		]
 	];
-	RegisterActiveTimer(0.05f, FWidgetActiveTimerDelegate::CreateSP(this, &SSkEdPanel::PanelTimer));
+	RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSkEdPanel::PanelTimer));
 	RebuildInspector();
 	Doc->PopNewIssues(true);
 }

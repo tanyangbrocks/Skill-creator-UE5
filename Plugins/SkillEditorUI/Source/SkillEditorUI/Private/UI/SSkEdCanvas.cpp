@@ -326,6 +326,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 			if (SpawnApplied.Contains(Entry.Key))
 			{
 				Entry.Value->SetRenderTransform(TOptional<FSlateRenderTransform>());
+				Entry.Value->SetRenderOpacity(1.f);
 				SpawnApplied.Remove(Entry.Key);
 			}
 			continue;
@@ -334,6 +335,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 		const SkEd::Pose Pose = SkEd::SpawnPose(N->Kind == "Structure" ? N->Structure : N->Kind, std::max(0.f, T), &Pivot);
 		Entry.Value->SetRenderTransformPivot(FVector2D(0.5, Pivot));
 		Entry.Value->SetRenderTransform(FSlateRenderTransform(Concatenate(Concatenate(FScale2D(Pose.Sx, Pose.Sy), FQuat2D(FMath::DegreesToRadians(Pose.RotDeg))), FVector2D(Pose.Tx, Pose.Ty))));
+		Entry.Value->SetRenderOpacity(FMath::Clamp(Pose.Opacity, 0.f, 1.f));
 		SpawnApplied.Add(Entry.Key);
 	}
 }

@@ -65,4 +65,5 @@ private:
 	TSharedPtr<SWidget> ExBox;     // 刻印盒（拖刻印時找縫隙用）
 	TSharedPtr<SWidget> EmblemWidget;
 	double SpinStart = -100.0;
+	bool bHeartApplied = false;
 };

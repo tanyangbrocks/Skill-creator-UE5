@@ -81,4 +81,20 @@ private:
 	TSet<FString> OpenGroups;  // 手風琴展開的群組
 	int32 ToastSignature = 0;
 	int32 DiceSeed = 1;
+
+	// ── 動畫狀態（面板收合、清單切換、手風琴、右面板淡入、提示訊息滑入）──
+	float LeftSlide = 1.f;                    // 0 收合 ～ 1 展開，朝目標逐幀移動
+	float LeftEff() const;                    // 目前左面板「有效寬度」（含緩動）
+	TSharedPtr<SBox> LeftRoot;
+	TSharedPtr<SBox> RightRoot;
+	double PaletteSwitchStart = -100.0;       // 清單切換滑動：0～0.1s 滑出、0.1～0.2s 滑入
+	int32 PaletteSwitchDir = 1;
+	bool bPaletteSwitchPending = false;
+	bool bPaletteSwitchSwapped = false;
+	TMap<FString, double> AccordionOpenTime;  // 手風琴展開時間（0.32s 高度展開）
+	int32 LastSelectedId = -999;
+	double RightFadeStart = -100.0;
+	TArray<TPair<TWeakPtr<SWidget>, double>> ToastWidgets;
+	void TickAnimations(double Now, float Dt);
+	void StartPaletteSwitch(int32 Dir);
 };

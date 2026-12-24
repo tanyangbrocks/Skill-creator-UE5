@@ -232,6 +232,28 @@ void SSkEdNode::UpdateEffects(double Now)
 		EmblemWidget->SetRenderTransform(TOptional<FSlateRenderTransform>());
 		SpinStart = -100.0;
 	}
+	else
+	{
+		// 能量圖騰沒選 MP：徽記心跳（原型 heart 1.5s：0%→1、14%→1.16、28%→1、42%→1.1、56%→1，其後靜止）
+		const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
+		if (N && N->Kind == "Energy" && N->Mana.empty())
+		{
+			const float U = FMath::Fmod(static_cast<float>(Now), 1.5f) / 1.5f;
+			float S = 1.f;
+			if (U < 0.14f) S = FMath::Lerp(1.f, 1.16f, U / 0.14f);
+			else if (U < 0.28f) S = FMath::Lerp(1.16f, 1.f, (U - 0.14f) / 0.14f);
+			else if (U < 0.42f) S = FMath::Lerp(1.f, 1.1f, (U - 0.28f) / 0.14f);
+			else if (U < 0.56f) S = FMath::Lerp(1.1f, 1.f, (U - 0.42f) / 0.14f);
+			EmblemWidget->SetRenderTransformPivot(FVector2D(0.5, 0.5));
+			EmblemWidget->SetRenderTransform(FSlateRenderTransform(FScale2D(S)));
+			bHeartApplied = true;
+		}
+		else if (bHeartApplied)
+		{
+			EmblemWidget->SetRenderTransform(TOptional<FSlateRenderTransform>());
+			bHeartApplied = false;
+		}
+	}
 }
 
 void SSkEdNode::Sync()
