@@ -79,6 +79,7 @@ namespace SkEd
 			if (Key == "wu_dao") return "武道";
 			return Key;
 		}
+		std::vector<std::string> ManaIds() const override { return { "mo_fa", "wu_dao", "x1", "x2" }; }
 		std::vector<std::string> ActionIds() const override
 		{
 			std::vector<std::string> Ids;

@@ -3,6 +3,7 @@
 #include "SkEdLayout.h"
 #include "SkEdOps.h"
 #include "SkEdView.h"
+#include "SkEdExprEdit.h"
 
 #include <cmath>
 
@@ -36,6 +37,66 @@ namespace SkEd
 			R.Check(Near(Moved.PanX, 47.f) && Near(Moved.PanY, -17.f) && Near(Moved.Zoom, 1.5f), "視角：拖曳平移只改平移量");
 			const Camera Reset = ResetCamera();
 			R.Check(Near(Reset.PanX, 20.f) && Near(Reset.PanY, 20.f) && Near(Reset.Zoom, 1.f), "視角：重置回 (20, 20)、縮放 1");
+		}
+
+		// 運算式編輯：能放什麼、預設值、參數欄位
+		{
+			auto Has = [](const std::vector<ExprChoice>& L, const char* Key) { for (const ExprChoice& C : L) { if (C.Key == Key) return true; } return false; };
+			const std::vector<ExprChoice> Cond = ChoicesFor('b');
+			R.Check(Has(Cond, "cmp") && Has(Cond, "hurt") && Has(Cond, "nen") && !Has(Cond, "coord") && Cond.front().Key == "cmp", "運算式選單：條件槽收條件與數值（附近敵人數量要自動轉換），不收座標；型別相同的排前面");
+			bool bConvertMarked = false;
+			for (const ExprChoice& C : Cond) { if (C.Key == "nen") bConvertMarked = C.bConvert; }
+			R.Check(bConvertMarked, "運算式選單：自動轉換的項目有標記");
+			const std::vector<ExprChoice> Vec = ChoicesFor('v');
+			R.Check(Has(Vec, "coord") && Has(Vec, "self") && Has(Vec, "nearest") && !Has(Vec, "hurt"), "運算式選單：座標槽收座標與實體（取位置）");
+			const std::vector<ExprChoice> Op = ChoicesFor('m');
+			R.Check(Has(Op, "const") && Has(Op, "coord") && !Has(Op, "cmp") && !Has(Op, "hurt"), "運算式選單：運算槽收數值與座標，不收條件");
+			bool bAllMake = true;
+			for (const char* Key : { "cmp", "logic", "hurt", "st", "const", "eattr", "bin", "dist", "comp", "var", "nen", "npr", "coord", "epos", "self", "nearest" })
+			{
+				bAllMake = bAllMake && MakeExprByKey(Key) != nullptr;
+			}
+			R.Check(bAllMake && MakeExprByKey("nope") == nullptr, "運算式：每個選單項都能建立預設運算式");
+			ExprPtr Logic = MakeExprByKey("logic");
+			Logic->B = MakeConst(1.0);
+			R.Check(SetField(*Logic, 0, "not") && Logic->K == "not" && !Logic->B && !SetField(*Logic, 0, "nope"), "運算式欄位：邏輯改成「非」會清掉第二個運算元；不在清單內的選項拒絕");
+			ExprPtr Num = MakeConst(0.0);
+			R.Check(SetField(*Num, 0, "3.5") && Num->Value == 3.5 && !SetField(*Num, 0, "abc") && !SetField(*Num, 0, "") && Num->Value == 3.5, "運算式欄位：數字欄解析，壞輸入拒絕且不改動");
+			ExprPtr Nearest = MakeExprByKey("nearest");
+			R.Check(FieldsOf(*Nearest).size() == 2 && SetField(*Nearest, 0, "2") && Nearest->Index == 2 && SetField(*Nearest, 1, "7") && Nearest->Radius == 7.0, "運算式欄位：第 N 近的敵人有「第幾近」與「半徑」");
+			R.Check(KindLabel(*MakeExprByKey("cmp")) == "比較" && SlotLabel(*MakeExprByKey("coord"), 2) == "Z" && SlotLabel(*MakeExprByKey("epos"), 0) == "實體", "運算式：刻印名稱與子槽名稱");
+			ExprPtr Near = MakeExprByKey("npr");
+			R.Check(SetField(*Near, 1, "敵人") && Near->What == "敵人" && FieldsOf(*MakeExprByKey("hurt")).empty() && FieldsOf(*MakeExprByKey("st")).size() == 2, "運算式欄位：附近數量可換對象；沒有參數的刻印回傳空欄位");
+		}
+
+		// 埠名稱、截斷與節點本體文字
+		{
+			R.Check(PortLabel("Gate") == "門檻" && PortLabel("Arm2") == "第 3 支" && PortLabel("Out").empty(), "顯示：埠的名稱");
+			R.Check(TruncateUtf8("技能名稱很長很長很長", 4) == "技能名稱…" && TruncateUtf8("短", 4) == "短" && TruncateUtf8("abcdef", 3) == "abc…", "顯示：依字數截斷 UTF-8（中文不會被切一半）");
+			const FTestCatalog Catalog;
+			Graph G = MakeStarterGraph();
+			const Node& Energy = G.Nodes[0];
+			R.Check(NodeBodyLines(G, Energy, Catalog).at(0) == "尚未選 MP 類型", "節點文字：能量圖騰沒選 MP");
+			ToggleManaType(G, Energy.Id, "mo_fa");
+			R.Check(NodeBodyLines(G, G.Nodes[0], Catalog).at(0) == TruncateUtf8("MP：" + Catalog.ManaName("mo_fa"), 14), "節點文字：能量圖騰列出 MP 名稱");
+			const int ExecId = G.Nodes[1].Id;
+			R.Check(NodeBodyLines(G, G.Nodes[1], Catalog).at(0) == "還沒有動作", "節點文字：執行節點沒有動作");
+			for (const char* Id : { "act_projectile", "act_area", "act_summon", "act_teleport" })
+			{
+				InsertAction(G, ExecId, MakeAction(Id, Catalog), -1, Catalog);
+			}
+			const std::vector<std::string> Lines = NodeBodyLines(G, *G.FindNode(ExecId), Catalog);
+			R.Check(Lines.size() == 3 && Lines[2].find("還有 2 項") != std::string::npos, "節點文字：動作超過 3 行時最後一行寫「還有 N 項」");
+		}
+
+		// 初始圖與標題
+		{
+			const Graph Starter = MakeStarterGraph();
+			R.Check(Starter.Nodes.size() == 2 && AllLinks(Starter).size() == 1 && Starter.Entry != 0, "初始圖：一個能量圖騰接一個執行圖騰，已設定入口");
+			R.Check(Starter.Nodes[1].Y > Starter.Nodes[0].Y && Starter.Nodes[0].W > 0.f && Starter.Nodes[0].H > 0.f, "初始圖：已排版（執行在能量下方、有大小）");
+			R.Check(NodeTitle(Starter.Nodes[0]) == "能量" && NodeTitle(Starter.Nodes[1]) == "執行", "標題：能量、執行");
+			Node Def; Def.Kind = "Define"; Def.Name = "治療";
+			R.Check(NodeTitle(Def) == "定義「治療」", "標題：定義圖騰帶名稱");
 		}
 
 		// 連線幾何與命中

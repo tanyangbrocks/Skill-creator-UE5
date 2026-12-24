@@ -3,7 +3,7 @@
 
 檢查對象與規則（任一失敗，結束碼 1）：
   AbilitySystem：依賴只能是 Core / CoreUObject / Engine / StructUtils
-  SkillEditorUI：依賴只能是 Core / CoreUObject / Engine / Slate / SlateCore / UMG / AbilitySystem，
+  SkillEditorUI：依賴只能是 Core / CoreUObject / Engine / Slate / SlateCore / UMG / InputCore / AbilitySystem，
                  且不得依賴 Editor 專用模組（UnrealEd、GraphEditor 等；打包後不存在）
 檢查項目：
   1. Build.cs 的依賴模組只能是白名單內的引擎模組（或白名單內的外掛模組）。
@@ -22,7 +22,7 @@ FORBIDDEN_TOKENS = [r"SKILLCREATOR\w*_API", r"VOXELWORLD_API", r"\bFGridPos\b", 
 # 外掛名稱 → (允許的模組, 允許的外掛, 允許 include 的其他外掛資料夾)
 TARGETS = {
     "AbilitySystem": ({"Core", "CoreUObject", "Engine", "StructUtils"}, {"StructUtils"}, set()),
-    "SkillEditorUI": ({"Core", "CoreUObject", "Engine", "Slate", "SlateCore", "UMG", "AbilitySystem"}, {"AbilitySystem"}, {"AbilitySystem"}),
+    "SkillEditorUI": ({"Core", "CoreUObject", "Engine", "Slate", "SlateCore", "UMG", "InputCore", "AbilitySystem"}, {"AbilitySystem"}, {"AbilitySystem"}),
 }
 
 errors = []

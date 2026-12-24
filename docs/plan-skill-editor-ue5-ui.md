@@ -247,3 +247,11 @@ Plugins/SkillEditorUI/
 
 **所以達成目標的最短路徑**：升級 5.9 → 用宿主專案（`Hosts/SkillPanelHost/`）編譯外掛 → 做第 1～3 項（約一個切片）→ 進遊戲輸入 `SkillEditor.Open`。這個切片我可以寫，但同樣只能在使用者的機器編譯驗證。
 
+### 畫面層（2026-12-24，兩刀，未編譯、沒看過畫面）
+- **類別與檔案**：`Public/SkEdSlateHostWidget.h`（`USkEdSlateHostWidget : UWidget`，把 Slate 面板放進 WidgetTree）、`Public/SkEdPanelWidget.h`（`USkEdPanelWidget : UUserWidget`，`NativeOnInitialized()` 建 WidgetTree；`Open(World)`／`Close()`；Esc 關閉）、`Private/UI/SkEdDocument.h`（文件：圖＋復原歷史＋目錄＋選取＋提示，`Commit()`／`Touch()`／`Undo()`／`Redo()`）、`Private/UI/SSkEdCanvas.*`（`SLeafWidget`）、`Private/UI/SSkEdPanel.*`（`SCompoundWidget`）、`Private/UI/SkEdConsole.cpp`（`SkillEditor.Open`／`SkillEditor.Close`）。
+- **畫布**：畫背景、連線（`MakeLines`，三種顏色）、節點（圓角框＋標題＋本體文字三行＋細節埠圓孔與名稱）、磁吸預覽框；左鍵拖空白處平移、滾輪以游標為中心縮放、點選節點、拖節點（第一次真的移動時從上游拆下來，連同下游整串移動；放開時靠近可連接的埠就接上並重新排版，同原型磁吸）。位置、縮放、命中、磁吸都在規則層（`SkEdView`、`SkEdLayout`）。
+- **整體版面**：頂列（關閉、復原、重做、形態、能力點與需要等級）、左側（新增八種圖騰、整理排版、重置視角）、中間畫布、右側**檢查器**：所選節點的參數（能量：入口與 MP 類型；定義：名稱；如果：觸發方式；重複：模式與次數；分流／選擇：支數與方式）、條件運算式編輯樹（`SkEdExprEdit`：每個槽的選單、欄位、子槽、清除）、執行節點的動作清單（選項、修飾、動作自己的參數與運算式欄位）、能量圖騰的全域修飾、檢查結果與摘要。
+- **與網頁原型的差異**：原型是直接在節點本體上編輯；這裡先做成右側檢查器（選中節點才出現欄位），功能齊但手感不同，之後再把編輯搬進節點。
+- **還沒有**：節點本體內的刻印格與拖放（動作／修飾的二維格子、縫隙插入、垃圾桶、懸空刻印）、玩家等級鎖定、存讀檔（引擎轉換層已寫，畫面沒接）、側檔（節點座標）讀寫、特效與動畫（出場、光效、閃電連線）、圖示（目前全是文字）、顯示 MP 消耗、`Doc` 與外部（遊戲）的接口（載入現有技能、儲存回遊戲）、鍵盤快捷鍵。
+- **編譯時要留意的 API 版本差異**（5.9 可能與我記憶不同）：`ToPaintGeometry(Size, FSlateLayoutTransform)`、`MakeLines` 的點陣列型別（`TArray<FVector2f>`）、`FSlateRoundedBoxBrush` 的建構子與繪製、`ComputeDesiredSize` 的回傳型別、`SComboButton`／`FMenuBuilder` 的用法、`RegisterActiveTimer` 簽名。
+- **已知風險**：檢查器的小元件會持有指向圖內資料的指標，所以每次改動後在下一個畫面更新重建整個檢查器（`MarkInspectorDirty`），同一個畫面更新內連點兩下可能打到過期指標；實際是否發生要看實機。

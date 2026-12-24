@@ -1,8 +1,11 @@
 #include "SkEdView.h"
 #include "SkEdLayout.h"
+#include "SkEdOps.h"
+#include "SkEdValidate.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace SkEd
 {
@@ -136,6 +139,158 @@ namespace SkEd
 			}
 		}
 		return Best;
+	}
+
+	std::string NodeTitle(const Node& N)
+	{
+		if (N.Kind == "Energy") return "能量";
+		if (N.Kind == "Define") return N.Name.empty() ? std::string("定義") : "定義「" + N.Name + "」";
+		if (N.Structure == "If") return "如果";
+		if (N.Structure == "Repeat") return "重複";
+		if (N.Structure == "Branch") return "分流";
+		if (N.Structure == "Execute") return "執行";
+		if (N.Structure == "Choice") return "選擇";
+		if (N.Structure == "Require") return "使用條件";
+		return N.Kind;
+	}
+
+	std::string PortLabel(const std::string& Port)
+	{
+		if (Port == "Gate") return "門檻";
+		if (Port == "Then") return "成立";
+		if (Port == "Else") return "不成立";
+		if (Port == "After") return "之後";
+		if (Port == "Body") return "每次";
+		if (Port.rfind("Arm", 0) == 0 && Port.size() > 3)
+		{
+			return "第 " + std::to_string(std::atoi(Port.c_str() + 3) + 1) + " 支";
+		}
+		return std::string();
+	}
+
+	std::string TruncateUtf8(const std::string& Text, size_t MaxChars)
+	{
+		size_t Chars = 0;
+		size_t I = 0;
+		while (I < Text.size())
+		{
+			if (Chars == MaxChars)
+			{
+				return Text.substr(0, I) + "…";
+			}
+			I++;
+			while (I < Text.size() && (static_cast<unsigned char>(Text[I]) & 0xC0) == 0x80)
+			{
+				I++;   // 續位元組
+			}
+			Chars++;
+		}
+		return Text;
+	}
+
+	std::vector<std::string> NodeBodyLines(const Graph& G, const Node& N, const ISkEdCatalog& Catalog, size_t MaxLines, size_t MaxChars)
+	{
+		std::vector<std::string> Lines;
+		auto ContentIt = G.Contents.find(N.Id);
+		const Content* C = ContentIt == G.Contents.end() ? nullptr : &ContentIt->second;
+		auto CondText = [&]() { return C && C->Cond ? ExprText(C->Cond.get()) : std::string("尚未設定條件"); };
+		if (N.Kind == "Energy")
+		{
+			if (N.Mana.empty())
+			{
+				Lines.push_back("尚未選 MP 類型");
+			}
+			else
+			{
+				std::string Text = "MP：";
+				for (size_t I = 0; I < N.Mana.size(); ++I)
+				{
+					Text += (I ? "、" : "") + Catalog.ManaName(N.Mana[I]);
+				}
+				Lines.push_back(Text);
+			}
+		}
+		else if (N.Kind == "Define")
+		{
+			Lines.push_back(N.Name.empty() ? "尚未命名" : N.Name);
+		}
+		else if (N.Structure == "If" || N.Structure == "Require")
+		{
+			Lines.push_back(CondText());
+			if (N.Structure == "If" && N.Trigger != "WhileTrue")
+			{
+				Lines.push_back(N.Trigger == "RisingEdge" ? "剛成立才觸發" : N.Trigger == "FallingEdge" ? "剛不成立才觸發" : "第一次成立才觸發");
+			}
+		}
+		else if (N.Structure == "Repeat")
+		{
+			if (N.Mode == "Count")
+			{
+				Lines.push_back(std::to_string(N.Count) + " 次");
+			}
+			else
+			{
+				Lines.push_back(std::string(N.Mode == "ForEachNearby" ? "對每個附近敵人" : N.Mode == "While" ? "條件成立時" : "直到條件") + (N.Mode == "ForEachNearby" ? "" : "：" + CondText()));
+			}
+		}
+		else if (N.Structure == "Branch" || N.Structure == "Choice")
+		{
+			Lines.push_back(N.Structure == "Choice" ? std::to_string(N.Arms) + " 選 1" : std::to_string(N.Arms) + " 支・" + (N.BranchMode == "Sequential" ? "依序" : N.BranchMode == "OddEven" ? "單雙交替" : "隨機"));
+		}
+		else if (N.Structure == "Execute")
+		{
+			if (!C || C->Actions.empty())
+			{
+				Lines.push_back("還沒有動作");
+			}
+			else
+			{
+				for (const Act& A : C->Actions)
+				{
+					const CatalogAction* Def = Catalog.FindAction(A.Id);
+					std::string Text = Def ? Def->Name : A.Id;
+					if (Def)
+					{
+						for (const CatalogOption& O : Def->Options)
+						{
+							if (O.Value == A.Option)
+							{
+								Text += "・" + O.Name;
+							}
+						}
+					}
+					Lines.push_back(Text);
+				}
+			}
+		}
+		if (Lines.size() > MaxLines)
+		{
+			const size_t More = Lines.size() - (MaxLines - 1);
+			Lines.resize(MaxLines - 1);
+			Lines.push_back("…還有 " + std::to_string(More) + " 項");
+		}
+		for (std::string& Line : Lines)
+		{
+			Line = TruncateUtf8(Line, MaxChars);
+		}
+		return Lines;
+	}
+
+	Graph MakeStarterGraph()
+	{
+		Graph G;
+		const int EnergyId = AddNode(G, "Energy", "", 0.f, 0.f).Id;
+		const int ExecId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+		ConnectNodes(G, EnergyId, "Out", ExecId);
+		RelayoutGraph(G, DefaultMeasure);
+		return G;
+	}
+
+	void DefaultMeasure(Node& N)
+	{
+		N.W = NodeMinWidth + 40.f;
+		const int DetailCount = static_cast<int>(DetailPortsOf(N).size());
+		N.H = std::max(90.f, SocketTop + static_cast<float>(DetailCount) * SocketStep + 8.f);
 	}
 
 	int HitTestNode(const Graph& G, Vec2 WorldPoint)
