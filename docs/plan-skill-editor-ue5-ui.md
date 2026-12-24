@@ -133,7 +133,7 @@
 
 ## 九、放哪裡、怎麼編、怎麼移植（2026-12-24 討論，**建議，尚未定案**）
 
-> 本節是使用者提出目標後，我（Claude）的評估與建議；使用者尚未決定，動工前再確認。所有 UE5 指令都**沒有在使用者環境驗證過**。
+> 本節是使用者提出目標後，我（Claude）的評估與建議；第 4 項的決定已由使用者於 2026-12-24 做出，其餘仍是建議。所有 UE5 指令都**沒有在使用者環境驗證過**。
 
 **使用者的目標**：(1) 打包後的遊戲裡玩家能操作面板；(2) 面板能獨立出來，讓多個遊戲方便從本 repo 移植；(3) 測試太頻繁會拖慢效率與熱忱，希望縮短每輪等待。
 
@@ -168,7 +168,9 @@ Plugins/SkillEditorUI/
 - 只跑面板測試：`run-all-tests.ps1 -Filter "SkillEditorUI"`（測試前綴要與實際 `IMPLEMENT_SIMPLE_AUTOMATION_TEST` 名稱一致）。
 - 限制：外掛依賴 `AbilitySystem`，它要先編過；改 `.h`（UCLASS／UPROPERTY／UENUM）仍須關 Editor＋完整 Rebuild（範圍僅限該模組）；只編譯不等於能看到畫面，仍要啟動遊戲確認。
 
-**4. 待使用者決定**
-- 外掛名稱 `SkillEditorUI` 是否沿用。
-- 舊 `SkillCreatorUI`（Editor 專用）是否淘汰（見 `plan-skill-ui-split.md` 待決定 1）。
+**4. 使用者決定（2026-12-24）**
+- **直接在 `main` 建**，不開分支；面板程式碼只放在獨立外掛資料夾。
+- **外掛名稱 `SkillEditorUI`，版本 2.0**：資料夾與模組名稱為 `SkillEditorUI`（UE5 的外掛／模組名不能含空格與點），「2.0」寫在 `SkillEditorUI.uplugin` 的 `VersionName`，與 `AbilitySystem` 的做法一致（我對「2.0」的解讀，若使用者另有意思請更正）。
+- **舊 `SkillCreatorUI`（Editor 專用 Slate）先留著**，不淘汰、不改動；日後再決定（`plan-skill-ui-split.md` 待決定 1 維持未決）。
+- 仍待決定：`SpellDescriptionGenerator` 歸屬（`plan-skill-ui-split.md`）。
 
