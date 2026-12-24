@@ -247,3 +247,8 @@ Plugins/SkillEditorUI/
 
 **所以達成目標的最短路徑**：升級 5.9 → 用宿主專案（`Hosts/SkillPanelHost/`）編譯外掛 → 做第 1～3 項（約一個切片）→ 進遊戲輸入 `SkillEditor.Open`。這個切片我可以寫，但同樣只能在使用者的機器編譯驗證。
 
+### 畫面層第一刀（2026-12-24，未編譯、沒看過畫面）
+- `Public/SkEdCanvasWidget.h`（`USkEdCanvasWidget : UWidget`，包 Slate 畫布）、`Public/SkEdPanelWidget.h`（`USkEdPanelWidget : UUserWidget`，`NativeOnInitialized()` 建 WidgetTree；`Open(World)`／`Close()`；Esc 關閉）、`Private/UI/SSkEdCanvas.*`（`SLeafWidget`：畫背景、連線〔`MakeLines`〕、節點〔`FSlateRoundedBoxBrush`〕與標題；左鍵拖空白處平移、滾輪以游標為中心縮放、點選與拖曳節點）、`Private/UI/SkEdConsole.cpp`（`SkillEditor.Open`／`SkillEditor.Close`）。
+- 位置、縮放、命中全部呼叫規則層 `SkEdView`；顏色用 `SkEdStyle`（sRGB 轉線性）；初始圖 `MakeStarterGraph()`（一個能量接一個執行）。
+- **還沒有**：刻印格與刻印拖放、左側清單、頂列、右側面板、連線與節點的光效／動畫、磁吸連線（目前拖節點只移動位置，不做連接）、能量圖騰的 MP 選擇、文字輸入、復原操作、存讀檔。
+- 編譯時要留意的 API 版本差異（5.9 可能與我記憶不同）：`ToPaintGeometry(Size, FSlateLayoutTransform)`、`MakeLines` 的點陣列型別（`TArray<FVector2f>`）、`FSlateRoundedBoxBrush` 的建構子、`ComputeDesiredSize` 的回傳型別。

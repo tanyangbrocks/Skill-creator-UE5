@@ -1,5 +1,6 @@
 #include "SkEdView.h"
 #include "SkEdLayout.h"
+#include "SkEdOps.h"
 
 #include <algorithm>
 #include <cmath>
@@ -136,6 +137,34 @@ namespace SkEd
 			}
 		}
 		return Best;
+	}
+
+	std::string NodeTitle(const Node& N)
+	{
+		if (N.Kind == "Energy") return "能量";
+		if (N.Kind == "Define") return N.Name.empty() ? std::string("定義") : "定義「" + N.Name + "」";
+		if (N.Structure == "If") return "如果";
+		if (N.Structure == "Repeat") return "重複";
+		if (N.Structure == "Branch") return "分流";
+		if (N.Structure == "Execute") return "執行";
+		if (N.Structure == "Choice") return "選擇";
+		if (N.Structure == "Require") return "使用條件";
+		return N.Kind;
+	}
+
+	Graph MakeStarterGraph()
+	{
+		Graph G;
+		const int EnergyId = AddNode(G, "Energy", "", 0.f, 0.f).Id;
+		const int ExecId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+		ConnectNodes(G, EnergyId, "Out", ExecId);
+		RelayoutGraph(G, [](Node& N)
+		{
+			N.W = NodeMinWidth + 40.f;
+			const int DetailCount = static_cast<int>(DetailPortsOf(N).size());
+			N.H = std::max(90.f, SocketTop + static_cast<float>(DetailCount) * SocketStep + 8.f);
+		});
+		return G;
 	}
 
 	int HitTestNode(const Graph& G, Vec2 WorldPoint)

@@ -11,12 +11,14 @@ public class SkillEditorUI : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine"
+			"Core", "CoreUObject", "Engine",
+			// 公開標頭（USkEdCanvasWidget／USkEdPanelWidget）繼承 UMG 的類別，所以這三個要公開依賴
+			"Slate", "SlateCore", "UMG"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Slate", "SlateCore", "UMG", "AbilitySystem"
+			"InputCore", "AbilitySystem"
 		});
 	}
 }

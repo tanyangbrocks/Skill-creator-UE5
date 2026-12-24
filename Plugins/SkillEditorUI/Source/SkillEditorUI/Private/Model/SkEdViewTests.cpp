@@ -38,6 +38,16 @@ namespace SkEd
 			R.Check(Near(Reset.PanX, 20.f) && Near(Reset.PanY, 20.f) && Near(Reset.Zoom, 1.f), "視角：重置回 (20, 20)、縮放 1");
 		}
 
+		// 初始圖與標題
+		{
+			const Graph Starter = MakeStarterGraph();
+			R.Check(Starter.Nodes.size() == 2 && AllLinks(Starter).size() == 1 && Starter.Entry != 0, "初始圖：一個能量圖騰接一個執行圖騰，已設定入口");
+			R.Check(Starter.Nodes[1].Y > Starter.Nodes[0].Y && Starter.Nodes[0].W > 0.f && Starter.Nodes[0].H > 0.f, "初始圖：已排版（執行在能量下方、有大小）");
+			R.Check(NodeTitle(Starter.Nodes[0]) == "能量" && NodeTitle(Starter.Nodes[1]) == "執行", "標題：能量、執行");
+			Node Def; Def.Kind = "Define"; Def.Name = "治療";
+			R.Check(NodeTitle(Def) == "定義「治療」", "標題：定義圖騰帶名稱");
+		}
+
 		// 連線幾何與命中
 		{
 			Graph G;

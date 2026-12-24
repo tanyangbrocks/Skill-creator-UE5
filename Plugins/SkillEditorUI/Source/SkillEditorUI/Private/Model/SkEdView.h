@@ -64,4 +64,9 @@ namespace SkEd
 	LinkHit HitTestLink(const Graph& G, Vec2 WorldPoint, float Tolerance);
 	// 點擊節點：回傳最上層（Nodes 陣列越後面越上層）包含該點的節點 id；沒有則 0
 	int HitTestNode(const Graph& G, Vec2 WorldPoint);
+
+	// 節點標題（給玩家看的繁體中文）：能量、定義「名稱」、如果、重複、分流、執行、選擇、使用條件
+	std::string NodeTitle(const Node& N);
+	// 剛開啟面板時的圖：一個能量圖騰接一個執行圖騰（已排版）。沒有任何刻印、也沒有 MP 類型，驗證會提示要補。
+	Graph MakeStarterGraph();
 }

@@ -2,13 +2,13 @@
 
 遊戲內技能節點編輯器外掛（Runtime 類型，打包後玩家可操作）。可從本 repo 整個資料夾複製到其他遊戲。
 
-**狀態（2026-12-24）**：有「規則層」（含編輯操作、檢查、摘要、復原、樣式）與「轉接層」（對 AbilitySystem 的目錄與存檔互轉），**畫面還沒開始寫，所以目前還不能在遊戲裡開面板**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
+**狀態（2026-12-24）**：有「規則層」（含編輯操作、檢查、摘要、復原、樣式）與「轉接層」（對 AbilitySystem 的目錄與存檔互轉），**畫面只寫了第一刀（Slate 畫布：畫節點與連線、平移縮放、選取拖曳節點；`SkillEditor.Open` 主控台指令開面板），尚未編譯、沒看過畫面**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
 
 ## 結構
 ```
 SkillEditorUI.uplugin               版本 2.0；Runtime 模組；只依賴 AbilitySystem 外掛
 Source/SkillEditorUI/
-  SkillEditorUI.Build.cs            只依賴 Core, CoreUObject, Engine, Slate, SlateCore, UMG, AbilitySystem
+  SkillEditorUI.Build.cs            只依賴 Core, CoreUObject, Engine, Slate, SlateCore, UMG, InputCore, AbilitySystem
   Public/SkillEditorUI.h            模組類別
   Private/SkillEditorUIModule.cpp
   Private/Model/                    規則層：純 C++（不含任何 UE 標頭），可用 g++ 單獨編譯測試
@@ -25,6 +25,9 @@ Source/SkillEditorUI/
     SkEdExprConvert.*               運算式 ⇄ FEngraveExpr（引擎沒有的功能會回報錯誤）
     SkEdGraphConvert.*              節點圖 ⇄ FSpellGraph＋FSpellGraphContents
     SkEdStrings.h                   std::string ⇄ FString／FName
+  Public/SkEdCanvasWidget.h, SkEdPanelWidget.h   畫面層（UMG 包裝）：USkEdCanvasWidget（把 Slate 畫布放進 WidgetTree）、USkEdPanelWidget（面板；Open／Close）
+  Private/UI/SSkEdCanvas.*          Slate 畫布：只負責畫與轉接滑鼠事件，位置與命中判斷用 Model/SkEdView
+  Private/UI/SkEdCanvasWidget.cpp, SkEdPanelWidget.cpp, SkEdConsole.cpp   控件實作與 SkillEditor.Open／Close 指令
   Private/Tests/SkEdModelAutomationTests.cpp   UE5 Automation 入口（名稱前綴 SkillEditorUI.）
 Tests/main.cpp, Tests/run_model_tests.sh        不需要 UE5 的測試執行器
 ```
