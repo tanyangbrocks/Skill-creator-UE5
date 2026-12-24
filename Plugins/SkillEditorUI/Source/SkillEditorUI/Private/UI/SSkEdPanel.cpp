@@ -209,12 +209,12 @@ TSharedRef<SWidget> SSkEdPanel::MakeExprEditor(SkEd::ExprPtr* Slot, char SlotTyp
 	for (size_t I = 0; I < Children.size(); ++I)
 	{
 		const SkEd::SlotRef& Ref = Children[I];
-		SkEd::ExprPtr* ChildSlot = &(X->*(Ref.Member));
+		SkEd::ExprPtr* ChildExprSlot = &(X->*(Ref.Member));
 		Tree->AddSlot().AutoHeight().Padding(FMargin(14.f, 3.f, 0.f, 0.f))
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(0.f, 4.f, 6.f, 0.f)[MakeLabel(PanelText(SkEd::SlotLabel(*X, I)), 11, ColDim)]
-				+ SHorizontalBox::Slot().FillWidth(1.f)[MakeExprEditor(ChildSlot, Ref.SlotType, Depth + 1)]
+				+ SHorizontalBox::Slot().FillWidth(1.f)[MakeExprEditor(ChildExprSlot, Ref.SlotType, Depth + 1)]
 			];
 	}
 	return Tree;

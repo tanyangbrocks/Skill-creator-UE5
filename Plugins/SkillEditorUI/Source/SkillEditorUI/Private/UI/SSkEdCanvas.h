@@ -62,8 +62,9 @@ private:
 	bool bDetached = false;
 	SkEd::MagnetResult Magnet;      // 目前拖曳位置的磁吸預覽
 
-	FSlateRoundedBoxBrush NodeBrush;
-	FSlateRoundedBoxBrush NodeSelectedBrush;
-	FSlateRoundedBoxBrush PortBrush;
-	FSlateRoundedBoxBrush MagnetBrush;
+	// FSlateRoundedBoxBrush 沒有預設建構子，SNew 需要整個類別可預設建構，所以給暫時值；Construct() 再換成真正的樣式
+	FSlateRoundedBoxBrush NodeBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush NodeSelectedBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush PortBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush MagnetBrush{FLinearColor::Transparent};
 };
