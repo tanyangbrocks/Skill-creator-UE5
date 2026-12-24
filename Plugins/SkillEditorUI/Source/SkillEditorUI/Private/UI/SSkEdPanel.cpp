@@ -9,6 +9,7 @@
 #include "Misc/DateTime.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableText.h"
@@ -713,14 +714,22 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 	auto Dot = [this, D](int32 Index) -> TSharedRef<SWidget>
 	{
 		return SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(FMargin(3.f))
-			.ToolTip(MakeTip(FString::Printf(TEXT("技能組 %d（切換與儲存方式之後再做）"), Index + 1)))
-			.OnClicked_Lambda([D]() { D->PushToast(TEXT("技能組切換還沒做")); return FReply::Handled(); })
+			.ToolTip(MakeTip(FString::Printf(TEXT("技能組 %d（各組是獨立的圖）"), Index + 1)))
+			.OnClicked_Lambda([D, Index]() { D->SwitchGroup(Index); return FReply::Handled(); })
 			[
-				SNew(SBox).WidthOverride(14.f).HeightOverride(14.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				SNew(SBox).WidthOverride(14.f).HeightOverride(14.f)
 				[
-					SNew(SBorder).BorderImage(RoundBrush(7.f))
-						.BorderBackgroundColor_Lambda([Index]() { return Rgb(Index == 0 ? 0xFFFFFF : 0xA9D4FF, Index == 0 ? 1.f : 0.45f); })
-						.Padding(Index == 0 ? 0.f : 1.5f)
+					SNew(SOverlay)
+					+ SOverlay::Slot().Padding(TAttribute<FMargin>::CreateLambda([D, Index]() { return D->ActiveGroup == Index ? FMargin(0.f) : FMargin(2.5f); }))
+					[
+						SNew(SImage).Image(RoundBrush(7.f))
+							.ColorAndOpacity_Lambda([D, Index]()
+							{
+								const bool bOn = D->ActiveGroup == Index;
+								const bool bHas = D->GroupHasContent(Index);
+								return FSlateColor(Rgb(bOn ? 0xFFFFFF : (bHas ? 0xE8C24C : 0xA9D4FF), bOn ? 1.f : (bHas ? 0.85f : 0.55f)));
+							})
+					]
 				]
 			];
 	};

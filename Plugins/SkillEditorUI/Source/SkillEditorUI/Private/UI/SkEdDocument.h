@@ -96,9 +96,25 @@ public:
 	bool LoadFromEngine(const FSpellGraph& EngineGraph, const FSpellGraphContents& Contents, const FString& Name, const FString& LayoutJson);
 	// 儲存：先做面板自己的檢查、轉成引擎格式、再交給遊戲端（FSkEdHost::OnSave）。回傳空陣列＝成功；否則是要給玩家看的原因。
 	TArray<FString> TrySave();
+	// 技能組：五組各自獨立的圖（各有自己的名稱、復原歷史、已存／未存狀態）。目前這組的內容就在 Graph／History 等欄位裡，
+	// 切換時把它收進 Groups[ActiveGroup]，再把目標組換進來（沒用過的組是空圖）。
+	static constexpr int32 GroupCount = 5;
+	int32 ActiveGroup = 0;
+	bool SwitchGroup(int32 Index);
+	bool GroupHasContent(int32 Index) const;
 	// 清空整張圖（垃圾桶長按確認後）
 	void ClearAll();
 
 private:
+	struct FGroupState
+	{
+		bool bUsed = false;
+		SkEd::Graph Graph;
+		SkEd::FHistory History;
+		FString SkillName;
+		bool bDirty = false;
+		bool bEverSaved = false;
+	};
+	FGroupState Groups[GroupCount];
 	bool Step(bool bDone, bool bUndo);
 };

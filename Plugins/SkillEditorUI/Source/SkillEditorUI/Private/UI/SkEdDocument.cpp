@@ -188,6 +188,59 @@ bool FSkEdDocument::LoadFromEngine(const FSpellGraph& EngineGraph, const FSpellG
 	return true;
 }
 
+bool FSkEdDocument::GroupHasContent(int32 Index) const
+{
+	if (Index == ActiveGroup)
+	{
+		return !Graph.Nodes.empty();
+	}
+	return Index >= 0 && Index < GroupCount && Groups[Index].bUsed && !Groups[Index].Graph.Nodes.empty();
+}
+
+bool FSkEdDocument::SwitchGroup(int32 Index)
+{
+	if (Index < 0 || Index >= GroupCount || Index == ActiveGroup)
+	{
+		return false;
+	}
+	FGroupState& Cur = Groups[ActiveGroup];
+	Cur.bUsed = true;
+	Cur.Graph = Graph;
+	Cur.History = History;
+	Cur.SkillName = SkillName;
+	Cur.bDirty = bDirty;
+	Cur.bEverSaved = bEverSaved;
+
+	FGroupState& To = Groups[Index];
+	if (To.bUsed)
+	{
+		Graph = To.Graph;
+		History = To.History;
+		SkillName = To.SkillName;
+		bDirty = To.bDirty;
+		bEverSaved = To.bEverSaved;
+	}
+	else
+	{
+		Graph = SkEd::Graph();
+		History.Reset(Graph);
+		SkillName.Reset();
+		bDirty = false;
+		bEverSaved = false;
+	}
+	ActiveGroup = Index;
+	SelectedNode = 0;
+	HotNode = 0;
+	SpawnTimes.Empty();
+	FxQueue.Empty();
+	Message.Reset();
+	++Revision;
+	PopNewIssues(true);
+	PushToast(FString::Printf(TEXT("技能組 %d"), Index + 1));
+	OnChanged.Broadcast();
+	return true;
+}
+
 TArray<FString> FSkEdDocument::TrySave()
 {
 	TArray<FString> Errors;
