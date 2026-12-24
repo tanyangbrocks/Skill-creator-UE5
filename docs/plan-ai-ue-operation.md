@@ -91,5 +91,9 @@
 
 ## 六、待決定
 
-- 要不要把引擎從 5.7 升到 5.8（若官方 Unreal MCP 只在 5.8）？升級風險要另評估，不在本文決定。
+- **引擎升級（使用者 2026-12-24 決定：升到 5.9）**：使用者現用 5.7.x，不在意舊版本開啟資產。已把 `.uproject` 的 `EngineAssociation`、`CLAUDE.md` 的 RunUAT 路徑、`run-all-tests.ps1` 的預設 `EnginePath` 改為 5.9（**尚未在 5.9 編譯，文件與設定先改而已**）。
+  - 建議做法：先複製專案資料夾試升級，看編譯錯誤；失敗可退回 5.8。
+  - 最大風險：第三方外掛 `RealtimeMeshComponent`（原始碼版，放在本機 `Plugins/RealtimeMeshComponent-master/`，被 `.gitignore` 排除）。其 GitHub README 寫「Supported engine versions: UE 5.5 to 5.9」，但 Fab 頁面與其他搜尋結果寫 5.5～5.8，最新 release（v5.3.2）說明沒提 5.9，且有一則開放中的 issue #303「UE 5.8 網格在 base pass 不顯示（只在線框模式可見）」。若地形渲染壞了，先查此外掛。
+  - 其他破壞性變更：只查到 Mover 外掛有專屬遷移指南，其餘 5.7→5.9 的 C++ API 變更沒有查到完整清單，要編譯才知道。
+  - 升級後資產用 5.9 存檔，據說無法再用舊版開啟。
 - 使用者要先試哪幾項。

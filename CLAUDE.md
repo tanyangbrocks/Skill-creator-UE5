@@ -82,7 +82,7 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 每次 Build 或 Rebuild 通過後，立刻用以下命令打包：
 
 ```
-& "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="C:\SkillCreatorUE5\SkillCreatorUE5.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -build -stage -pak -archive -archivedirectory="C:\SkillCreatorUE5\Packaged" -utf8output
+& "C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="C:\SkillCreatorUE5\SkillCreatorUE5.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -build -stage -pak -archive -archivedirectory="C:\SkillCreatorUE5\Packaged" -utf8output
 ```
 
 輸出執行檔：`C:\SkillCreatorUE5\Packaged\Windows\SkillCreatorUE5.exe`  

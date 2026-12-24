@@ -1,5 +1,5 @@
 ﻿# run-all-tests.ps1 — 一個指令跑完全部檢查，最後印總表。
-# 用法：powershell -ExecutionPolicy Bypass -File run-all-tests.ps1 [-SkipUE] [-WithProto] [-Filter "AbilitySystem+NPCBrain"] [-EnginePath "C:\Program Files\Epic Games\UE_5.7"]
+# 用法：powershell -ExecutionPolicy Bypass -File run-all-tests.ps1 [-SkipUE] [-WithProto] [-Filter "AbilitySystem+NPCBrain"] [-EnginePath "C:\Program Files\Epic Games\UE_5.9"]
 #
 # 步驟：
 #   1. preflight-check.ps1            靜態檢查（Godot/UE5 結構與公式）
@@ -17,7 +17,7 @@ param(
     [switch]$SkipUE,
     [switch]$WithProto,
     [string]$Filter = "SkillCreatorCore+SkillCreatorRuntime+AbilitySystem+NPCBrain+VoxelWorld",
-    [string]$EnginePath = "C:\Program Files\Epic Games\UE_5.7"
+    [string]$EnginePath = "C:\Program Files\Epic Games\UE_5.9"
 )
 
 $root = $PSScriptRoot
