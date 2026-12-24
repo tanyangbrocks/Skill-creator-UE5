@@ -2,7 +2,8 @@
 
 > 狀態：草案（2026-12-23）。依據：網頁原型（`docs/網頁原型/template.html`，Artifact「技能節點編輯器（網頁原型）」）的最終行為；UE5 端的可行性判斷**尚未在引擎裡驗證**（雲端沒有 UE5）。
 > 關係：本文是 `docs/plan-skill-node-graph.md` 的 P3 展開；原型是行為規格，C++ 資料模型沿用 P1～P2d。
-> 專案規則：玩家用的編輯器必須在遊戲端（`SkillCreatorRuntime`，UMG／自繪），不得依賴 `GraphEditor`／`UnrealEd`；節點與連線自己畫。
+> 專案規則：**打包後的遊戲裡，玩家要能操作這個面板**。所以編輯器必須是 Runtime 程式碼（UMG／自繪），不得依賴 `GraphEditor`／`UnrealEd` 等 Editor 專用模組（打包後不存在）；節點與連線自己畫。
+> 放哪個模組：目前寫 `SkillCreatorRuntime` 只是現況（舊積木編輯器就在那）。為了讓別的遊戲能從本 repo 整包搬走，新編輯器**傾向做成獨立的 Runtime 類型外掛**（`SkillEditorUI`，只依賴 `AbilitySystem` 與引擎 UI 模組，見 `plan-skill-ui-split.md`）；這是傾向，**尚未決定**，動工前再定。兩者都滿足「打包後可用」。
 
 ## 一、原型行為 → UE5 做法
 
