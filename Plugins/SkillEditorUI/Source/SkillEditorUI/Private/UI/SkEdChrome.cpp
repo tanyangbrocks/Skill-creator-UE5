@@ -178,37 +178,29 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
-	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	// 原型 #right::before 的底：linear-gradient(90deg, rgba(235,244,255,0) 0%, rgba(220,234,255,.3) 28%, rgba(210,228,255,.42) 100%)，再乘左側 30% 的漸隱遮罩
 	const FVector2D S = AllottedGeometry.GetLocalSize();
-	const int32 Strips = 40;
-	for (int32 I = 0; I < Strips; ++I)
-	{
-		const float X = static_cast<float>(I) / Strips;
-		const float Ramp = FMath::Clamp(X / 0.3f, 0.f, 1.f);
-		const float A = Ramp * Ramp * (3.f - 2.f * Ramp) * (0.3f + 0.12f * FMath::Clamp((X - 0.28f) / 0.72f, 0.f, 1.f));
-		P.Rect(FVector2D(S.X * X, 0.0), FVector2D(S.X / Strips + 1.0, S.Y), Rgb(0xDCEAFF, A));
-	}
-	return P.Layer + 1;
+	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
+	TArray<FSlateGradientStop> Stops;
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(235, 244, 255, 0.f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.14, 0.0), C(225, 238, 255, 0.14f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.28, 0.0), C(220, 234, 255, 0.3f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X, 0.0), C(210, 228, 255, 0.42f)));
+	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Vertical);
+	return LayerId + 1;
 }
 
 int32 SSkEdVGradient::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
-	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
 	const FVector2D S = AllottedGeometry.GetLocalSize();
-	struct FStop { float At; float R, G, B, A; };
-	static const FStop Stops[] = { { 0.f, 70, 112, 205, 0.62f }, { 0.45f, 36, 68, 158, 0.62f }, { 1.f, 18, 40, 110, 0.7f } };
-	const int32 Strips = 64;
-	for (int32 I = 0; I < Strips; ++I)
-	{
-		const float U = (static_cast<float>(I) + 0.5f) / Strips;
-		const int32 K = U < Stops[1].At ? 0 : 1;
-		const float F = (U - Stops[K].At) / (Stops[K + 1].At - Stops[K].At);
-		auto Mix = [&](float a, float b) { return FMath::Lerp(a, b, F); };
-		const FLinearColor C = FLinearColor::FromSRGBColor(FColor(static_cast<uint8>(Mix(Stops[K].R, Stops[K + 1].R)), static_cast<uint8>(Mix(Stops[K].G, Stops[K + 1].G)), static_cast<uint8>(Mix(Stops[K].B, Stops[K + 1].B)), 255)).CopyWithNewOpacity(Mix(Stops[K].A, Stops[K + 1].A));
-		P.Rect(FVector2D(0.0, S.Y * I / Strips), FVector2D(S.X, S.Y / Strips + 1.0), C);
-	}
-	return P.Layer + 1;
+	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
+	TArray<FSlateGradientStop> Stops;
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(70, 112, 205, 0.62f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y * 0.45), C(36, 68, 158, 0.62f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y), C(18, 40, 110, 0.7f)));
+	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Horizontal);
+	return LayerId + 1;
 }
 
 // ── 邊緣頁籤 ──────────────────────────────────────────────────────
