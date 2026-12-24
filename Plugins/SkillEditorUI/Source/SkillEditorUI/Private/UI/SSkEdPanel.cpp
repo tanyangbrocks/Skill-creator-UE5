@@ -28,6 +28,7 @@
 #include "UI/SSkEdCanvas.h"
 #include "UI/SSkEdIcon.h"
 #include "UI/SSkEdIconSelect.h"
+#include "UI/SkEdSlotParts.h"
 #include "UI/SkEdChrome.h"
 #include "UI/SkEdDocument.h"
 #include "UI/SkEdDragDrop.h"

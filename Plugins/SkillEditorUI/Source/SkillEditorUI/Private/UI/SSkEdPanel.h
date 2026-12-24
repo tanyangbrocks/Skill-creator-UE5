@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <string>
 #include "Widgets/SCompoundWidget.h"
 
 class FSkEdDocument;

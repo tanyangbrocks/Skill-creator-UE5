@@ -19,7 +19,7 @@ public class SkillEditorUI : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"InputCore"
+			"InputCore", "ApplicationCore"
 		});
 	}
 }
