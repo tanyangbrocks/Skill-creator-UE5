@@ -395,8 +395,8 @@ public:
 
 // 虛弱（可疊 5，3s，每層：物理／能量攻擊力、物理／能量防禦、移速各 -10%，加算最多 -50%）
 // 每層獨立計時（與燒傷等現有疊層狀態一致）。
-// 接線現況：移速（TotalSpeedPenalty）與物理防禦（GetStatusDefensePenalty）已有消費端；
-// 攻擊力懲罰與能量防禦懲罰目前沒有消費端（見 docs/設定-元素作用與克制.md「接線缺口」）。
+// 接線：移速（TotalSpeedPenalty）、物理防禦（GetStatusDefensePenalty）、能量防禦（GetStatusEnergyDefensePenalty）、
+// 攻擊力（FAttackerInfo::AttackPenalty，攻擊者身上的懲罰）都由 FCombatResolver 讀取。
 class FWeaknessStatus final : public FAbnormalStatusEffect
 {
     int32 MaxStacksVal;
@@ -410,6 +410,7 @@ public:
     int32 GetMaxStacks()   const override { return MaxStacksVal; }
     float GetAttackPenalty()  const override { return PenaltyPerStack; }
     float GetDefensePenalty() const override { return PenaltyPerStack; }
+    float GetEnergyDefensePenalty() const override { return PenaltyPerStack; }
     float GetSpeedPenalty()   const override { return PenaltyPerStack; }
 };
 

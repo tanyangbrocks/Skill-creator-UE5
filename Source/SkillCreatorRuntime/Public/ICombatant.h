@@ -5,6 +5,7 @@
 #include "ElementType.h"
 #include "GridPos.h"
 #include "IElementalTarget.h"
+#include "AttackerInfo.h"
 
 class UElementalAuraComponent;
 class AActor;
@@ -51,6 +52,8 @@ public:
     // GetAttackPenalty：攻擊方攻擊力懲罰（恐懼），FCombatResolver 從 Atk ICombatant 讀取
     // 預設回傳 0 / false = 無狀態，各類別若有 SpecialStatusComp 則覆寫
     virtual float GetStatusDefensePenalty()    const { return 0.f; }
+    // EnergyDefensePenalty：縮減 EnergyDefense，[0,1]（虛弱；2026-12-24 新增，結凍等只影響物理防禦的不算）
+    virtual float GetStatusEnergyDefensePenalty() const { return 0.f; }
     virtual float GetStatusDamageTakenBonus()  const { return 0.f; }
     virtual bool  IsInvincible()               const { return false; }
     virtual float GetStatusAttackPenalty()     const { return 0.f; }
@@ -65,12 +68,17 @@ public:
     // 玩家覆寫 TakePhysicalDamage 以加入 S-4 彈反與元素接觸後處理
     virtual void TakePhysicalDamage(float PhysAtk,
                                     const FCharacterStats* Atk      = nullptr,
-                                    AActor*               Attacker  = nullptr) = 0;
+                                    AActor*               Attacker  = nullptr,
+                                    const FAttackerInfo*  AttackerInfo = nullptr) = 0;
+    // AttackerInfo（2026-12-24 新增，尾端選用）：攻擊者的攻擊力懲罰與元素集合，由
+    // FCombatResolver::MakeAttackerInfo(攻擊者) 產生；沒有攻擊者實體就傳 nullptr。
     virtual void TakeEnergyDamage(float EnergyAtk,
                                   FName  ManaTypeKey,
-                                  const FCharacterStats* Atk = nullptr) = 0;
+                                  const FCharacterStats* Atk = nullptr,
+                                  const FAttackerInfo*  AttackerInfo = nullptr) = 0;
     virtual void TakeElementalDamage(float ElemAtk,
                                      ESkillElementType Elem,
                                      bool bEnergyDefenseApplies     = false,
-                                     const FCharacterStats* Atk     = nullptr) = 0;
+                                     const FCharacterStats* Atk     = nullptr,
+                                     const FAttackerInfo*  AttackerInfo = nullptr) = 0;
 };

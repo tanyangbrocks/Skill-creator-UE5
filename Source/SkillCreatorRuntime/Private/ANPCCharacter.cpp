@@ -120,25 +120,26 @@ void ANPCCharacter::ApplyMeshFromRegistry()
 UElementalAuraComponent* ANPCCharacter::GetAuraComp() const { return AuraComp; }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
-void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/)
+void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk);
+    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo);
 }
 
-void ANPCCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ANPCCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ANPCCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ANPCCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 float ANPCCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ANPCCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ANPCCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;

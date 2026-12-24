@@ -153,25 +153,26 @@ bool ABeastCharacter::OccupiesTile(FGridPos Pos) const
 }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
-void ABeastCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/)
+void ABeastCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk);
+    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo);
 }
 
-void ABeastCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ABeastCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ABeastCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ABeastCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 float ABeastCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ABeastCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ABeastCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;
@@ -382,7 +383,8 @@ void ABeastCharacter::OnWindupEnd()
     {
         if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange())
         {
-            Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this);
+            const FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this, &AtkInfo);
             // 近戰接觸：玩家 NativeElement → 本體（雙向；攻擊者→玩家由 TakePhysicalDamage 處理）
             if (Target->AuraComp && Target->AuraComp->NativeElement != ESkillElementType::None && AuraComp)
                 AuraComp->Apply(Target->AuraComp->NativeElement,
