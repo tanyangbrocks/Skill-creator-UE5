@@ -130,3 +130,45 @@
 - 光暈與模糊是近似；JSON 匯出是原型格式，不是遊戲存檔格式。
 
 **怎麼改**：資料表在檔案中段（`ACTS()` `MODS()` `CALCS()` 等）；規則在 `typeOf`／`accepts`／`typeProblems`；互動在 `onMouseDown／Move／Up`、`finishEng`；測試情境在 `runHeadless`。改完用 `--selftest` 與 `--headless 資料夾` 檢查。
+
+## 九、放哪裡、怎麼編、怎麼移植（2026-12-24 討論，**建議，尚未定案**）
+
+> 本節是使用者提出目標後，我（Claude）的評估與建議；使用者尚未決定，動工前再確認。所有 UE5 指令都**沒有在使用者環境驗證過**。
+
+**使用者的目標**：(1) 打包後的遊戲裡玩家能操作面板；(2) 面板能獨立出來，讓多個遊戲方便從本 repo 移植；(3) 測試太頻繁會拖慢效率與熱忱，希望縮短每輪等待。
+
+**1. 放哪個分支（建議，待決定）**
+- 使用者原本的想法：面板在分支開發，別的遊戲再移植過去。
+- 評估：直接在 `main` 建、但**所有面板程式碼只放在獨立外掛資料夾**，對本體的改動只有一處入口；面板未完成時入口不接、外掛不啟用，不會拖壞 main。這樣不用在 Windows 來回切分支（切換會觸發大量重編，與目標 (3) 衝突）。
+- 開分支的好處是 main 穩定、歷史乾淨；壞處是分支與主線隔越久越難合併、面板合回 main 時衝突一次爆出。
+- 改建議開分支的條件：預期要大改技能核心的介面；或想讓別的遊戲長期追著面板這條線更新。
+- 專案現有決定（`plan-skill-module-split.md` S7）：**不另開 repo**，其他遊戲複製 `Plugins/AbilitySystem` 資料夾或用 sparse checkout。面板可沿用同一做法。
+- 目前 GitHub 分支：`main`（遊戲本體）、`claude/skill-module-split-plan`（原型與文件，網頁與 C++ 原型都在這）、`sandbox`（內容未查看）。UE5 面板尚未開始寫，沒有專屬分支。
+
+**2. 外掛結構（建議，沿用 `plan-skill-ui-split.md` 第四節）**
+```
+Plugins/SkillEditorUI/
+  SkillEditorUI.uplugin          Type 為 Runtime（打包後存在）；只依賴 AbilitySystem
+  Source/SkillEditorUI/
+    SkillEditorUI.Build.cs       只依賴 Core, CoreUObject, Engine, Slate, SlateCore, UMG, AbilitySystem
+    Public/                      對外只有一組小介面：開啟（初始技能整構）、關閉、儲存事件
+    Private/Model/               型別規則、排版、磁吸、AP 計算（純邏輯，來自第八節 C++ 原型）
+    Private/Widgets/             節點、連線、面板、選單（NativeOnInitialized 建立 WidgetTree）
+    Private/Tests/               Automation 測試（規則層與排版，不依賴畫面）
+```
+- 不得依賴 `UnrealEd`／`GraphEditor`／`SkillCreatorCore`／`SkillCreatorRuntime`；遊戲專屬內容（元素文字、MP 清單、樣式）用註冊或回呼提供。
+- 面板邏輯分兩層：**Model（純邏輯，可用單元測試與命令列驗證）**與 **Widgets（畫面）**；第八節 C++ 原型的規則層可直接當 Model 的起點。
+- 擴充 `check_ability_system_standalone.py`：同樣檢查 `SkillEditorUI`（依賴白名單、`#include` 不指向外掛之外、無專案專屬名稱）。
+
+**3. 縮短每輪 build 與測試（待在 Windows 驗證）**
+- 面板是獨立模組後，改它只會重編它與依賴它的模組。
+- 只編某個模組：UBT 的 `-Module=` 類參數（細節用 `Build.bat -help` 確認）。
+- 單獨驗證外掛可搬走：`RunUAT BuildPlugin -Plugin=<.uplugin 路徑> -Package=<輸出資料夾>`（不需整個遊戲專案；非日常開發用）。
+- 只跑面板測試：`run-all-tests.ps1 -Filter "SkillEditorUI"`（測試前綴要與實際 `IMPLEMENT_SIMPLE_AUTOMATION_TEST` 名稱一致）。
+- 限制：外掛依賴 `AbilitySystem`，它要先編過；改 `.h`（UCLASS／UPROPERTY／UENUM）仍須關 Editor＋完整 Rebuild（範圍僅限該模組）；只編譯不等於能看到畫面，仍要啟動遊戲確認。
+
+**4. 待使用者決定**
+- 面板最後要不要合回 `main`？若不合回，技能核心改介面時分支要自己跟上。
+- 外掛名稱 `SkillEditorUI` 是否沿用。
+- 舊 `SkillCreatorUI`（Editor 專用）是否淘汰（見 `plan-skill-ui-split.md` 待決定 1）。
+
