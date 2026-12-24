@@ -26,6 +26,7 @@ enum class EContactEffect : uint8
     Electric    = 4,  // 感電
     Frozen      = 5,  // 冰凍
     Radioactive = 6,  // 輻射
+    FogVision   = 7,  // 視線遮蔽：霧（蒸氣、霧氣；2026-12-24 尾端追加，由角色的環境處理轉成「視線遮蔽：霧」狀態）
 };
 
 struct FMaterialData

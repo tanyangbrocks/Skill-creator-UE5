@@ -1,5 +1,7 @@
 #include "UElementalAuraComponent.h"
 #include "ElementalReactionTable.h"
+#include "USpecialStatusComponent.h"
+#include "AbnormalStatusEffects.h"
 
 UElementalAuraComponent::UElementalAuraComponent()
 {
@@ -82,8 +84,71 @@ void UElementalAuraComponent::Reset()
 
 // ── 內部輔助 ──────────────────────────────────────────────────────────────
 
+void UElementalAuraComponent::GetElementSet(TArray<ESkillElementType>& Out) const
+{
+    Out.Reset();
+    if (NativeElement != ESkillElementType::None) Out.AddUnique(NativeElement);
+    for (const FAuraEntry& A : Auras)
+        if (A.Element != ESkillElementType::None && A.Duration > 0.f) Out.AddUnique(A.Element);
+}
+
+bool UElementalAuraComponent::IsFrozenEntity(const USpecialStatusComponent* SS) const
+{
+    if (SS && SS->HasStatus(AbnormalStatusId::Frozen)) return true;
+    for (const TUniquePtr<FElementalStatusEffect>& E : ActiveEffects)
+        if (E && E->GetEffectType() == FName(TEXT("Frozen"))) return true;
+    return false;
+}
+
+void UElementalAuraComponent::MeltEntity(USpecialStatusComponent* SS, IElementalTarget* Target)
+{
+    if (!SS) return;
+    // 元素效果的結凍（水＋冰反應產生）
+    for (int32 i = ActiveEffects.Num() - 1; i >= 0; --i)
+        if (ActiveEffects[i] && ActiveEffects[i]->GetEffectType() == FName(TEXT("Frozen")))
+            ActiveEffects.RemoveAt(i);
+    RecalcAggregates();
+    // 異常狀態的結凍與所有凍傷，然後 +1 層虛弱（設定：docs/設定-元素作用與克制.md R4）
+    SS->RemoveStatus(AbnormalStatusId::Frozen, Target);
+    SS->RemoveStatus(AbnormalStatusId::Frostbite, Target);
+    SS->ApplyStatus(MakeUnique<FWeaknessStatus>(), Target);
+}
+
+void UElementalAuraComponent::ApplyReactionEntityEffects(const FString& ReactionName, IElementalTarget* Target)
+{
+    USpecialStatusComponent* SS = GetOwner() ? GetOwner()->FindComponentByClass<USpecialStatusComponent>() : nullptr;
+    if (!SS) return;
+    if (ReactionName == TEXT("燃燒"))
+    {
+        SS->ApplyStatus(MakeUnique<FOnFireStatus>(), Target);   // 已著火＝刷新為 5 秒
+    }
+    else if (ReactionName == TEXT("融化"))
+    {
+        MeltEntity(SS, Target);
+    }
+    else if (ReactionName == TEXT("超載"))
+    {
+        // 目標元素集合含金（反應能成立就代表含金）：額外 40 點雷傷＋麻痺 2 層（數值待確認）
+        if (Target) Target->TakeElementalDamage(40.f, ESkillElementType::Thunder);
+        SS->ApplyStatus(MakeUnique<FParalysisStatus>(), Target);
+        SS->ApplyStatus(MakeUnique<FParalysisStatus>(), Target);
+    }
+}
+
 void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Duration, IElementalTarget* Target)
 {
+    // 融化的另一個觸發條件：火元素打到「身上有結凍狀態」的實體（不需要冰元素）
+    bool bMelted = false;
+    if (Element == ESkillElementType::Fire)
+    {
+        USpecialStatusComponent* SS = GetOwner() ? GetOwner()->FindComponentByClass<USpecialStatusComponent>() : nullptr;
+        if (SS && IsFrozenEntity(SS))
+        {
+            MeltEntity(SS, Target);
+            bMelted = true;
+        }
+    }
+
     // 掃描現有 Aura，找第一個可配對的反應
     for (int32 i = 0; i < Auras.Num(); ++i)
     {
@@ -99,6 +164,8 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
         // 套用元素狀態效果（若有）
         if (Def->MakeStatusEffect)
             AddEffect(Def->MakeStatusEffect(), Target);
+        if (!(bMelted && Def->Name == TEXT("融化")))
+            ApplyReactionEntityEffects(Def->Name, Target);
 
         // incoming element 已用於反應，不加入 Aura 清單
         return;
@@ -114,6 +181,8 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
                    (int32)NativeElement, (int32)Element, *Def->Name);
             if (Def->MakeStatusEffect)
                 AddEffect(Def->MakeStatusEffect(), Target);
+            if (!(bMelted && Def->Name == TEXT("融化")))
+                ApplyReactionEntityEffects(Def->Name, Target);
             return;  // incoming element 已被 NativeElement 消耗，不入 aura 池
         }
     }

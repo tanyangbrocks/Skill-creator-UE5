@@ -1,6 +1,7 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
 #include "UAbnormalStatusBarWidget.h"
+#include "UVisionOverlayWidget.h"
 #include "UGameClockSubsystem.h"
 #include "UInventoryComponent.h"
 #include "UCharacterStateComponent.h"
@@ -143,6 +144,9 @@ void UPlayerHUDWidget::NativeOnInitialized()
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(
         UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
+
+    // ⓪ 視覺類異常狀態疊層（必須最先加入＝畫在最底層，之後的 HUD 元件都畫在它上面）
+    BuildVisionOverlay(Root);
 
     // ① HP / MP / Stamina / Mood 條（左上角，小型）
     auto AddBar = [&](FName N, FLinearColor C, FVector2D Pos) -> UProgressBar*
@@ -1253,6 +1257,19 @@ void UPlayerHUDWidget::BuildAbnormalStatusBar(UCanvasPanel* Root)
     // 頂部置中，距頂 10px，最多 15 格 (15*22=330px)，高 25px
     Pin(AbnormalStatusBar, { 0.f, 10.f }, { 330.f, 25.f },
         FAnchors(0.5f, 0.f, 0.5f, 0.f), FVector2D(0.5f, 0.f));
+}
+
+void UPlayerHUDWidget::BuildVisionOverlay(UCanvasPanel* Root)
+{
+    VisionOverlay = CreateWidget<UVisionOverlayWidget>(GetOwningPlayer(), UVisionOverlayWidget::StaticClass());
+    if (!VisionOverlay) return;
+    Root->AddChild(VisionOverlay);
+    Pin(VisionOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
+}
+
+void UPlayerHUDWidget::UpdateVisionOverlay(bool bFog, int32 BlackLayers, bool bBlind)
+{
+    if (VisionOverlay) VisionOverlay->SetVisionState(bFog, BlackLayers, bBlind);
 }
 
 void UPlayerHUDWidget::UpdateAbnormalStatusBar(const TArray<FStatusDisplaySnapshot>& Snaps)

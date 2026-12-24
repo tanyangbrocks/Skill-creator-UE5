@@ -55,6 +55,7 @@ void USpecialStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     FrostbiteToFrozenCooldown -= DeltaTime;
     ProcessEffects(DeltaTime);
+    ProcessOnFire(DeltaTime);
     CheckChainTriggers();
     RecalcAggregates();
 }
@@ -236,8 +237,67 @@ void USpecialStatusComponent::ProcessEffects(float DeltaTime)
     if (bAnyRemoved) RecalcAggregates();
 }
 
+// 著火（設定：docs/設定-元素作用與克制.md §二-1）
+// 每 1 秒：+1 層燒傷、10 點火元素傷害（HP<=5% 時不再扣血，與燒傷一致）；
+// 身上有潮濕或結凍時立即熄滅。傳染、光源、環境溫度尚未接線。
+void USpecialStatusComponent::ProcessOnFire(float DeltaTime)
+{
+    if (!HasStatus(AbnormalStatusId::OnFire))
+    {
+        OnFireTickTimer = 0.f;
+        return;
+    }
+    if (HasStatus(AbnormalStatusId::Wet) || HasStatus(AbnormalStatusId::Frozen))
+    {
+        RemoveStatus(AbnormalStatusId::OnFire, CachedTarget);
+        OnFireTickTimer = 0.f;
+        return;
+    }
+    OnFireTickTimer += DeltaTime;
+    while (OnFireTickTimer >= FOnFireStatus::TickInterval)
+    {
+        OnFireTickTimer -= FOnFireStatus::TickInterval;
+        ApplyStatus(MakeUnique<FBurnStatus>(), CachedTarget);
+        if (CachedTarget && CachedTarget->GetHp() > CachedTarget->GetMaxHp() * 0.05f)
+            CachedTarget->TakeElementalDamage(FOnFireStatus::DamagePerTick, ESkillElementType::Fire);
+    }
+}
+
+// 蒸氣暴露（沸騰反應的實體效果：每 2 秒 +1 層燒傷；碰到蒸氣附加霧）
+void USpecialStatusComponent::TickSteamExposure(bool bInSteam, float DeltaTime)
+{
+    constexpr float FogRefreshInterval = 0.25f;
+    constexpr float BurnInterval       = 2.f;
+    if (!bInSteam)
+    {
+        SteamBurnTimer = 0.f;
+        SteamFogTimer  = 0.f;
+        return;
+    }
+    SteamFogTimer -= DeltaTime;
+    if (SteamFogTimer <= 0.f)
+    {
+        SteamFogTimer = FogRefreshInterval;
+        ApplyStatus(MakeUnique<FVisionFogStatus>(), CachedTarget);
+    }
+    SteamBurnTimer += DeltaTime;
+    while (SteamBurnTimer >= BurnInterval)
+    {
+        SteamBurnTimer -= BurnInterval;
+        ApplyStatus(MakeUnique<FBurnStatus>(), CachedTarget);
+    }
+}
+
 void USpecialStatusComponent::CheckChainTriggers()
 {
+    // 視線遮蔽：黑 疊滿 → 失明，並清掉所有黑層（失明是獨立狀態，其他來源也能直接施加）
+    if (HasStatus(AbnormalStatusId::VisionBlack)
+        && GetStackCount(AbnormalStatusId::VisionBlack) >= GetMaxStacksForStatus(AbnormalStatusId::VisionBlack))
+    {
+        RemoveStatus(AbnormalStatusId::VisionBlack, CachedTarget);
+        ApplyStatus(MakeUnique<FBlindStatus>(), CachedTarget);
+    }
+
     // 凍傷 → 結凍（疊滿觸發，5s 免疫冷卻）
     if (HasStatus(AbnormalStatusId::Frostbite))
     {
@@ -335,6 +395,9 @@ void USpecialStatusComponent::RecalcAggregates()
     bIsInvincible           = bInvinc;
     bHasBasicElemResistance = bBasicRes;
     bHasAdvElemResistance   = bAdvRes;
+    bVisionFog              = HasStatus(AbnormalStatusId::VisionFog);
+    VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
+    bBlind                  = HasStatus(AbnormalStatusId::Blind);
 }
 
 void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const
