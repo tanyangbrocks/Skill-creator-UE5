@@ -255,9 +255,9 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 		}
 		if (F.Kind == SkEd::ExprField::EKind::Number)
 		{
-			return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(46.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
+			return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(52.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
 		}
-		return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(80.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
+		return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(72.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
 	};
 	auto Row = [](std::initializer_list<TSharedRef<SWidget>> Items) -> TSharedRef<SWidget>
 	{

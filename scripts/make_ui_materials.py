@@ -7,6 +7,8 @@
 #       參數：GlowColor, Angle（0~1 圈數，Slate 端每幀遞增）, SizeX, SizeY, Radius, Width（環寬 px）
 #   /Game/VFX/M_UI_InnerShadow 圓角矩形內凹陰影＋上緣高光（原型 box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 4px rgba(60,0,0,.45)）
 #       參數：ShadeColor, LightColor, SizeX, SizeY, Radius, Depth（陰影寬 px）, Offset（陰影垂直偏移 px，正＝下緣暗）
+#   /Game/VFX/M_UI_GoldFrame  節點金邊：135 度五色金屬漸層圓角邊框＋細顆粒＋可掃過的高光（參數 Sheen 0~1 位置，-1 關閉）
+#   /Game/VFX/M_UI_GradPanel  圓角三色漸層面板＋顆粒＋斜面（磚、動作列、chip、選單、標題列用）
 #
 # 執行：UnrealEditor-Cmd.exe <uproject> -ExecCmds="py <本檔完整路徑>; Quit" -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput
 #   或 Editor 內 Output Log → Cmd → py "<本檔完整路徑>"
@@ -208,10 +210,101 @@ return float4(col, a);
     finish(mat, "M_UI_InnerShadow")
 
 
+def gold_frame():
+    mat = make_asset("M_UI_GoldFrame")
+    if mat is None:
+        return
+    # 原型 --gold: linear-gradient(135deg,#6e5220 0%,#e9cf86 22%,#a8812f 48%,#f4e2a6 74%,#7a5c24 100%)，3px 圓角邊框。
+    # CSS 135deg：方向 (0.7071, 0.7071)，漸層線長 L = (W+H)*0.7071；另加 Sheen 高光掃過（質感）與細顆粒。
+    code = """
+float2 q = abs(p) - hs + r;
+float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+float ring = saturate(0.5 - d) * saturate(d + Width + 0.5);
+float L = (SizeX + SizeY) * 0.70710678;
+float t = saturate(dot(p, float2(0.70710678, 0.70710678)) / L + 0.5);
+float3 c0 = float3(0.110, 0.0824, 0.0314);
+float3 c1 = float3(0.914, 0.812, 0.525);
+float3 c2 = float3(0.659, 0.506, 0.184);
+float3 c3 = float3(0.957, 0.886, 0.651);
+float3 c4 = float3(0.122, 0.0902, 0.0357);
+c0 = float3(0.431, 0.322, 0.125); c4 = float3(0.478, 0.361, 0.141);
+float3 col;
+if (t < 0.22) col = lerp(c0, c1, t / 0.22);
+else if (t < 0.48) col = lerp(c1, c2, (t - 0.22) / 0.26);
+else if (t < 0.74) col = lerp(c2, c3, (t - 0.48) / 0.26);
+else col = lerp(c3, c4, (t - 0.74) / 0.26);
+float g = frac(sin(dot(floor(p * 1.0), float2(12.9898, 78.233))) * 43758.5453);
+col *= 1.0 + (g - 0.5) * 0.10;
+float s = saturate(1.0 - abs(t - Sheen) / 0.07);
+col += float3(1.0, 0.93, 0.70) * s * s * SheenStrength;
+return float4(saturate(col) * Brightness, ring * Alpha);
+"""
+    P = [
+        ("SizeX", scalar(mat, "SizeX", 200.0, -1500, 200)),
+        ("SizeY", scalar(mat, "SizeY", 100.0, -1500, 280)),
+        ("Radius", scalar(mat, "Radius", 14.0, -1500, 360)),
+        ("Width", scalar(mat, "Width", 3.0, -1500, 440)),
+        ("Sheen", scalar(mat, "Sheen", -1.0, -1500, 520)),
+        ("SheenStrength", scalar(mat, "SheenStrength", 0.55, -1500, 600)),
+        ("Brightness", scalar(mat, "Brightness", 1.0, -1500, 680)),
+        ("Alpha", scalar(mat, "Alpha", 1.0, -1500, 760)),
+    ]
+    build_with(mat, P, code, None, None)
+    finish(mat, "M_UI_GoldFrame")
+
+
+def grad_panel():
+    mat = make_asset("M_UI_GradPanel")
+    if mat is None:
+        return
+    # 圓角漸層面板：三色線性漸層（Angle 為 CSS 角度）＋細顆粒＋斜面（左上亮邊、右下暗邊）。
+    # 原型：.pitem 150deg #8c96ac→#667189 42%→#465069 加雜訊；動作列 135deg 紅漸層；修飾 chip 90deg；選單 160deg；標題列等。
+    code = """
+float2 q = abs(p) - hs + r;
+float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+float inside = saturate(0.5 - d);
+float ang = Angle * 0.01745329;
+float2 dir = float2(sin(ang), -cos(ang));
+float L = abs(SizeX * dir.x) + abs(SizeY * dir.y);
+float t = saturate(dot(p, dir) / max(L, 1.0) + 0.5);
+float3 col = (t < MidPos) ? lerp(ColorA.rgb, ColorB.rgb, t / max(MidPos, 0.001)) : lerp(ColorB.rgb, ColorC.rgb, (t - MidPos) / max(1.0 - MidPos, 0.001));
+float g = frac(sin(dot(floor(p), float2(12.9898, 78.233))) * 43758.5453);
+col *= 1.0 + (g - 0.5) * Grain;
+// 斜面：左上 1px 亮、右下 1~2px 暗（原型 inset 1px 1px 0 白.4、inset -1px -2px 0 黑.5）
+float edge = saturate(-d / 1.5);
+float2 n = normalize(p + float2(0.0001, 0.0001));
+float lightSide = saturate(dot(normalize(float2(-1.0, -1.0)), n));
+float darkSide = saturate(dot(normalize(float2(1.0, 1.5)), n));
+float rim = (1.0 - edge);
+col = lerp(col, float3(1.0, 1.0, 1.0), rim * lightSide * Bevel * 0.4);
+col = lerp(col, float3(0.0, 0.0, 0.0), rim * darkSide * Bevel * 0.5);
+float a = lerp(AlphaA, AlphaC, t) * inside;
+return float4(saturate(col), a);
+"""
+    P = [
+        ("ColorA", vec(mat, "ColorA", (0.549, 0.588, 0.675, 1.0), -1500, -300)),
+        ("ColorB", vec(mat, "ColorB", (0.400, 0.443, 0.537, 1.0), -1500, -180)),
+        ("ColorC", vec(mat, "ColorC", (0.275, 0.314, 0.412, 1.0), -1500, -60)),
+        ("Angle", scalar(mat, "Angle", 150.0, -1500, 60)),
+        ("MidPos", scalar(mat, "MidPos", 0.42, -1500, 120)),
+        ("SizeX", scalar(mat, "SizeX", 200.0, -1500, 200)),
+        ("SizeY", scalar(mat, "SizeY", 100.0, -1500, 280)),
+        ("Radius", scalar(mat, "Radius", 8.0, -1500, 360)),
+        ("Grain", scalar(mat, "Grain", 0.12, -1500, 440)),
+        ("Bevel", scalar(mat, "Bevel", 1.0, -1500, 520)),
+        ("AlphaA", scalar(mat, "AlphaA", 1.0, -1500, 600)),
+        ("AlphaC", scalar(mat, "AlphaC", 1.0, -1500, 680)),
+    ]
+    build_with(mat, P, code, None, None)
+    finish(mat, "M_UI_GradPanel")
+
+
 try:
     round_glow()
     halo()
     inner_shadow()
+    gold_frame()
+    grad_panel()
 except Exception as e:  # noqa: BLE001
     unreal.log_error(f"[make_ui_materials] 失敗：{e}")
     raise

@@ -437,6 +437,10 @@ EActiveTimerReturnType SSkEdCanvas::AnimTick(double, float)
 	{
 		return EActiveTimerReturnType::Continue;
 	}
+	if ((bTotemDragging || bTotemFailed) && !FSlateApplication::Get().IsDragDropping())
+	{
+		CancelTotemDrag();   // 拖曳被取消（Esc 等）但沒收到 DragLeave 時收尾
+	}
 	const double Now = FSkEdDocument::Now();
 	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastTickTime));
 	LastTickTime = Now;
@@ -803,13 +807,13 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 	const float Z = Camera.Zoom;
 
 	// 磁吸預覽：被拖的節點放開後的位置（虛影，標題字）＋預覽連線
-	if (Drag == EDrag::Node && Magnet.bFound)
+	if ((Drag == EDrag::Node || bTotemDragging) && Magnet.bFound)
 	{
 		if (const SkEd::Node* Dragged = G.FindNode(DragRoot))
 		{
 			const SkEd::Vec2 TL = V({ Magnet.SnapX, Magnet.SnapY });
 			P.Round(ToD(TL), FVector2D(Dragged->W * Z, Dragged->H * Z), 14.f * Z, Rgb(0xFFFFFF, 0.16f));
-			P.Frame(ToD(TL), FVector2D(Dragged->W * Z, Dragged->H * Z), 14.f * Z, Rgb(0xFFFFFF, 0.0f), Rgb(0xFFFFFF, 0.55f), 2.f);
+			P.Outline(ToD(TL), FVector2D(Dragged->W * Z, Dragged->H * Z), 14.f * Z, Rgb(0xFFFFFF, 0.55f), 2.f);
 			P.TextCentered(ToD(TL) + FVector2D(Dragged->W * Z * 0.5, 18.f * Z), CanvasText(SkEd::NodeTitle(*Dragged)), Font(FMath::RoundToInt(14.f * Z), true), Rgb(0xFFFFFF));
 			const SkEd::Node* Target = G.FindNode(Magnet.TargetNode);
 			if (Target)
@@ -1152,9 +1156,39 @@ FReply SSkEdCanvas::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent
 	return FReply::Handled();
 }
 
-void SSkEdCanvas::ApplyNodeDrop(SkEd::Vec2 CursorView)
+void SSkEdCanvas::CancelTotemDrag()
+{
+	bTotemFailed = false;
+	if (!bTotemDragging)
+	{
+		return;
+	}
+	bTotemDragging = false;
+	if (DragRoot != 0 && Doc.IsValid())
+	{
+		SkEd::RemoveWithChain(Doc->Graph, DragRoot);
+		if (Doc->SelectedNode == DragRoot)
+		{
+			Doc->SelectedNode = 0;
+		}
+		Doc->Touch();
+	}
+	DragRoot = 0;
+	DragChain.clear();
+	Magnet = SkEd::MagnetResult();
+}
+
+void SSkEdCanvas::ApplyNodeDrop(SkEd::Vec2 CursorView, bool bFromPalette)
 {
 	SkEd::Graph& G = Doc->Graph;
+	if (bFromPalette && IsOverTrash(CursorView))
+	{
+		SkEd::RemoveWithChain(G, DragRoot);
+		Doc->SelectedNode = 0;
+		Doc->Touch();
+		Doc->PushToast(TEXT("已取消"));
+		return;
+	}
 	if (IsOverTrash(CursorView))
 	{
 		const std::vector<int> Removed = SkEd::RemoveWithChain(G, DragRoot);
@@ -1177,7 +1211,12 @@ void SSkEdCanvas::ApplyNodeDrop(SkEd::Vec2 CursorView)
 	}
 	else
 	{
-		Doc->PushToast(TEXT("已移動（連同後面整串）"));
+		Doc->PushToast(bFromPalette ? TEXT("已放下；沒接在執行流上就不會執行") : TEXT("已移動（連同後面整串）"));
+	}
+	if (bFromPalette)
+	{
+		Doc->SelectedNode = DragRoot;
+		Doc->MarkSpawn(DragRoot);
 	}
 	Doc->Commit();
 }
@@ -1314,6 +1353,40 @@ FReply SSkEdCanvas::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent
 	}
 	const FVector2D Local = MyGeometry.AbsoluteToLocal(DragDropEvent.GetScreenSpacePosition());
 	bTrashHot = IsOverTrash({ static_cast<float>(Local.X), static_cast<float>(Local.Y) });
+	if (Op->DragType == FSkEdDragOp::EType::Totem)
+	{
+		// 原型 beginDrag：拖圖騰時當場 addNode，整張真節點跟著游標（游標在節點上緣中央，偏移 130,20），並顯示磁吸虛影
+		const SkEd::Vec2 View{ static_cast<float>(Local.X), static_cast<float>(Local.Y) };
+		const SkEd::Vec2 World = SkEd::ViewToWorld(Camera, View);
+		if (!bTotemDragging && !bTotemFailed)
+		{
+			const SkEd::OpResult Result = SkEd::AddNode(Doc->Graph, Op->Kind, Op->Structure, World.X - 130.f, World.Y - 20.f);
+			if (!Doc->Report(Result))
+			{
+				bTotemFailed = true;
+				Doc->Touch();
+				return FReply::Handled();
+			}
+			if (SkEd::Node* NewNode = Doc->Graph.FindNode(Result.Id))
+			{
+				SkEd::DefaultMeasure(*NewNode);
+			}
+			bTotemDragging = true;
+			DragRoot = Result.Id;
+			DragChain = { Result.Id };
+		}
+		if (bTotemDragging)
+		{
+			if (SkEd::Node* NewNode = Doc->Graph.FindNode(DragRoot))
+			{
+				NewNode->X = World.X - 130.f;
+				NewNode->Y = World.Y - 20.f;
+				Magnet = bTrashHot ? SkEd::MagnetResult() : SkEd::FindMagnet(Doc->Graph, SkEd::MeasureFn(), DragRoot, DragChain, NewNode->X, NewNode->Y);
+			}
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+		return FReply::Handled();
+	}
 	SSkEdNode* T = nullptr;
 	int32 Flat = 0;
 	FVector2D LineStart;
@@ -1335,6 +1408,7 @@ FReply SSkEdCanvas::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent
 
 void SSkEdCanvas::OnDragLeave(const FDragDropEvent& DragDropEvent)
 {
+	CancelTotemDrag();
 	bTrashHot = false;
 	bGapVisible = false;
 	if (Doc.IsValid())
@@ -1502,6 +1576,15 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 	const SkEd::Vec2 World = SkEd::ViewToWorld(Camera, View);
 	if (Op->DragType == FSkEdDragOp::EType::Totem)
 	{
+		if (bTotemDragging)
+		{
+			bTotemDragging = false;
+			ApplyNodeDrop(View, true);
+			DragRoot = 0;
+			DragChain.clear();
+			Magnet = SkEd::MagnetResult();
+			return FReply::Handled();
+		}
 		PlaceNode(Op->Kind, Op->Structure, { World.X - (SkEd::NodeMinWidth + 40.f) * 0.5f, World.Y - 20.f });
 		return FReply::Handled();
 	}

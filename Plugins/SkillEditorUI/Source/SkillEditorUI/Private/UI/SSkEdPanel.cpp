@@ -40,6 +40,12 @@ using namespace SkEdUI;
 
 namespace
 {
+	uint32 MixRgb(uint32 A, uint32 B, float T)
+	{
+		auto Ch = [&](int Shift) { return static_cast<uint32>(FMath::Clamp(FMath::RoundToInt(((A >> Shift) & 0xFF) * (1.f - T) + ((B >> Shift) & 0xFF) * T), 0, 255)); };
+		return (Ch(16) << 16) | (Ch(8) << 8) | Ch(0);
+	}
+
 	FString PanelText(const std::string& S) { return SkEd::ToFString(S); }
 	FText PanelFText(const FString& S) { return FText::FromString(S); }
 	const FLinearColor ColGold(0.85f, 0.72f, 0.41f, 1.f);
@@ -463,7 +469,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 					[
 						SNew(SBorder).BorderImage(RoundBrush(14.f)).BorderBackgroundColor(Rgb(Col, 0.55f)).Padding(1.f)
 						[
-							SNew(SBorder).BorderImage(RoundBrush(13.f)).BorderBackgroundColor(Rgb(Col, 0.3f).CopyWithNewOpacity(0.78f)).Padding(FMargin(12.f, 7.f))
+							SNew(SBorder).BorderImage(RoundBrush(13.f)).BorderBackgroundColor(Rgb(MixRgb(Col, 0x1E3782, 0.72f), 0.8f)).Padding(FMargin(12.f, 7.f))   // 原型：群組色 18~34% 混進深藍
 							[
 								SNew(SHorizontalBox)
 								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
@@ -730,7 +736,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				[
 					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[Glyph(TEXT("↩"), 18)]
 				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 				[
 					SNew(SBox).WidthOverride(218.f)
 					[
@@ -764,15 +770,16 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)
 			.Padding(TAttribute<FMargin>::CreateLambda([this]()
 			{
-				const float W = TopBarHolder.IsValid() ? static_cast<float>(TopBarHolder->GetCachedGeometry().GetLocalSize().X) : 1000.f;
+				// 頂列實際寬 ＝ 容器寬 − 右側 340（容器的右 Padding 也算在幾何裡）；中央群組（上一步、重做、小珠）約 178 寬
+				const float W = TopBarHolder.IsValid() ? static_cast<float>(TopBarHolder->GetCachedGeometry().GetLocalSize().X) - RightWidth : 1000.f;
 				const float Lw = LeftEff();
-				const float DiceRight = 12.f + 34.f + 8.f + 218.f + 4.f + 34.f;
-				const float MidLeft = Lw + (W - Lw) * 0.5f - 85.f;
+				const float DiceRight = 12.f + 34.f + 8.f + 218.f + 8.f + 34.f;
+				const float MidLeft = Lw + (W - Lw) * 0.5f - 89.f;
 				return FMargin(std::max(DiceRight + 20.f, (DiceRight + MidLeft) * 0.5f - 17.f), 0.f, 0.f, 0.f);
 			}))
 			[
-				SNew(SSkEdIconSelect).Items(FormItems).Current_Lambda([D]() { return PanelText(D->Graph.Form); }).Size(34.f).Inner(0x6A8CEB).Outer(0x3C5AC8)
-					.Tip(FString::Printf(TEXT("形態：%s（點擊切換）"), Doc->Graph.Form == "Declare" ? TEXT("宣告（有反應窗口，MP ×1.0）") : Doc->Graph.Form == "Passive" ? TEXT("被動（持續生效，MP ×1.5）") : TEXT("瞬發（立刻結算，MP ×0.8）")))
+				SNew(SSkEdIconSelect).Items(FormItems).Current_Lambda([D]() { return PanelText(D->Graph.Form); }).Size(34.f).bGlass(true).NoSub(true)
+					.DynTip_Lambda([D]() { return FString::Printf(TEXT("形態：%s（點擊切換）"), D->Graph.Form == "Declare" ? TEXT("宣告（有反應窗口，MP ×1.0）") : D->Graph.Form == "Passive" ? TEXT("被動（持續生效，MP ×1.5）") : TEXT("瞬發（立刻結算，MP ×0.8）")); })
 					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([D](const FString& V) { D->Graph.Form = SkEd::ToStd(V); D->Commit(); }))
 			]
 			// 中：上一步、五顆技能組小珠、重做（在中間區水平中央）
@@ -784,17 +791,17 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				[
 					SNew(SSkEdGlassButton).Tip(TEXT("上一步（Ctrl+Z）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Undo(); }))[Glyph(TEXT("↶"), 18)]
 				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 8.f, 0.f)
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("重做（Ctrl+Y）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Redo(); }))[Glyph(TEXT("↷"), 18)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth()[Dot(0)] + SHorizontalBox::Slot().AutoWidth()[Dot(1)] + SHorizontalBox::Slot().AutoWidth()[Dot(2)]
 					+ SHorizontalBox::Slot().AutoWidth()[Dot(3)] + SHorizontalBox::Slot().AutoWidth()[Dot(4)]
 				]
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(SSkEdGlassButton).Tip(TEXT("重做（Ctrl+Y）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Redo(); }))[Glyph(TEXT("↷"), 18)]
-				]
-			]
+							]
 			// 右：範例、設定
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))
 			[
@@ -1127,7 +1134,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 		]
 		// 子分頁圓鈕：只在「刻印」分頁、左面板展開時
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
-		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 68.f, 0.f, 0.f); }))
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff() + 6.f, TopHeight + 68.f, 0.f, 0.f); }))
 		[
 			SNew(SBox).Visibility_Lambda([this]() { return (!bLeftCollapsed && LeftSlide >= 0.999f && PaletteTab == 1) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[Chips]

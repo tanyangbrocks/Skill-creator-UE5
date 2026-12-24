@@ -5,6 +5,8 @@
 #include "InputCoreTypes.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/SNullWidget.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -190,6 +192,31 @@ int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometr
 	return LayerId + 1;
 }
 
+int32 SSkEdGradFill::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	if (!Mat.Init(TEXT("/Game/VFX/M_UI_GradPanel.M_UI_GradPanel")))
+	{
+		return LayerId;
+	}
+	const FVector2D S = AllottedGeometry.GetLocalSize();
+	Mat.Color(TEXT("ColorA"), Rgb(A));
+	Mat.Color(TEXT("ColorB"), Rgb(B));
+	Mat.Color(TEXT("ColorC"), Rgb(C));
+	Mat.Scalar(TEXT("Angle"), Angle);
+	Mat.Scalar(TEXT("MidPos"), MidPos);
+	Mat.Scalar(TEXT("SizeX"), static_cast<float>(S.X));
+	Mat.Scalar(TEXT("SizeY"), static_cast<float>(S.Y));
+	Mat.Scalar(TEXT("Radius"), Radius);
+	Mat.Scalar(TEXT("Grain"), Grain);
+	Mat.Scalar(TEXT("Bevel"), Bevel);
+	Mat.Scalar(TEXT("AlphaA"), AlphaA * Dim);
+	Mat.Scalar(TEXT("AlphaC"), AlphaC * Dim);
+	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
+	P.Image(FVector2D(0.0, 0.0), S, Mat.Get(), FLinearColor::White);
+	return LayerId + 1;
+}
+
 int32 SSkEdInsetFx::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
@@ -285,17 +312,39 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	case EStyle::Mod:
 		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
 		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
-	default: Edge = 0xD8B868; Fill = 0x2A3D78; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;
+	default: Edge = 0xD8B868; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
 	}
 	const float Dim = bLocked ? 0.5f : 1.f;
+	TSharedRef<SWidget> FillWidget = SNullWidget::NullWidget;
+	if (St == EStyle::Action)
+	{
+		FillWidget = SNew(SSkEdGradFill).A(0x7D1620).B(0x5A1A26).C(0x28101E).Angle(160.f).MidPos(0.5f).Radius(9.f).Grain(0.06f).AlphaA(0.7f).AlphaC(0.75f).Dim(Dim);
+	}
+	else if (St == EStyle::Flow)
+	{
+		FillWidget = SNew(SSkEdGradFill).A(0x0F4A58).B(0x0C3844).C(0x0A1E2C).Angle(160.f).MidPos(0.5f).Radius(9.f).Grain(0.06f).AlphaA(0.7f).AlphaC(0.75f).Dim(Dim);
+	}
+	else if (St == EStyle::Totem)
+	{
+		FillWidget = SNew(SSkEdGradFill).A(0x8C96AC).B(0x667189).C(0x465069).Angle(150.f).MidPos(0.42f).Radius(9.f).Grain(0.14f).Dim(Dim);
+	}
 	ChildSlot
 	[
+		SNew(SBox).MinDesiredHeight(92.f)
+		[
 		SNew(SBorder).BorderImage(RoundBrush(10.f))
 			.BorderBackgroundColor_Lambda([this, Edge, Dim]() { return Rgb(Edge, (IsHovered() && !bLocked ? 0.95f : 0.6f) * Dim); })
 			.Padding(1.f)
 			[
-				SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(Fill, 0.85f * Dim)).Padding(FMargin(4.f, 10.f, 4.f, 8.f))
+				SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(Fill, (St == EStyle::Totem || St == EStyle::Action || St == EStyle::Flow) ? 0.f : 0.85f * Dim)).Padding(FMargin(4.f, 12.f, 4.f, 8.f))
 				[
+					SNew(SOverlay)
+					+ SOverlay::Slot()
+					[
+						FillWidget
+					]
+					+ SOverlay::Slot()
+					[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
@@ -311,7 +360,9 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 						]
 					]
 				]
+				]
 			]
+		]
 	];
 }
 

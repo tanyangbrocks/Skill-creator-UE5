@@ -73,7 +73,8 @@ private:
 	bool IsOverTrash(SkEd::Vec2 View) const;
 	int32 HitFloating(SkEd::Vec2 World) const;
 	void BeginNodeMove();
-	void ApplyNodeDrop(SkEd::Vec2 CursorView);
+	void ApplyNodeDrop(SkEd::Vec2 CursorView, bool bFromPalette = false);
+	void CancelTotemDrag();
 	bool PlaceNode(const std::string& Kind, const std::string& Structure, SkEd::Vec2 TopLeftWorld);
 	EActiveTimerReturnType AnimTick(double CurrentTime, float DeltaTime);
 
@@ -129,6 +130,8 @@ private:
 	TFunction<float()> LeftInsetFn;
 	void MeasureNodesOnChange();
 	SkEd::MagnetResult Magnet;
+	bool bTotemDragging = false;   // 從左面板拖圖騰：拖進畫布時臨時建真節點（原型 beginDrag 的 addNode）
+	bool bTotemFailed = false;     // 建立失敗（已提示過），離開前不再重試
 
 	// 拖刻印時的縫隙線（螢幕座標）
 	bool bGapVisible = false;

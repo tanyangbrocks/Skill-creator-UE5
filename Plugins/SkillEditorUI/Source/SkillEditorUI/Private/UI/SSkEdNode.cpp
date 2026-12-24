@@ -113,7 +113,8 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 			.ButtonContent()[EmblemIcon];
 	}
 
-	EmblemWidget = Emblem;
+	// 旋轉／心跳只套在內層圖標：Emblem 是 SComboButton 時，MP 選單是它的子內容，套在外層會讓整個選單一起轉。
+	EmblemWidget = EmblemIcon;
 	const float DetailRows = N ? static_cast<float>(SkEd::DetailPortsOf(*N).size()) : 0.f;
 	const float MinHeight = DetailRows > 0.f ? SkEd::SocketTop + DetailRows * SkEd::SocketStep + 8.f : 0.f;
 
@@ -170,6 +171,10 @@ uint32 SSkEdNode::GlowRgb() const
 	{
 		return 0x96BEFF;
 	}
+	if (Doc->BadCache.count(NodeId) > 0)
+	{
+		return 0xEF6A6A;   // 原型 .node.bad：--g 換成錯誤紅，光暈、標題列、編輯盒邊一起變紅
+	}
 	if (N->Kind == "Energy" && !N->Mana.empty())
 	{
 		return SkEd::Style::ManaColor(N->Mana.front());
@@ -219,6 +224,23 @@ void SSkEdNode::UpdateEffects(double Now)
 	if (!EmblemWidget.IsValid())
 	{
 		return;
+	}
+	if (const SkEd::Node* Cur = Doc->Graph.FindNode(NodeId))
+	{
+		if (Cur->Kind == "Energy")
+		{
+			FString Sig;
+			for (const std::string& M : Cur->Mana)
+			{
+				Sig += Str(M) + TEXT(",");
+			}
+			if (bManaSigInit && Sig != LastManaSig)
+			{
+				StartSpin();
+			}
+			LastManaSig = Sig;
+			bManaSigInit = true;
+		}
 	}
 	const float T = static_cast<float>(Now - SpinStart);
 	if (T >= 0.f && T < SkEd::SpinDuration)
@@ -686,7 +708,7 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 	if (A.Id == "flow_setvar") TextParam(TEXT("變數名稱"), 100.f);
 	else if (A.Id == "flow_wait") TextParam(TEXT("秒數"), 60.f);
 	else if (A.Id == "flow_broadcast") TextParam(TEXT("訊號名稱"), 100.f);
-	else if (A.Id == "flow_anchor" || A.Id == "flow_rewind") TextParam(TEXT("半徑"), 60.f);
+	else if (A.Id == "flow_anchor" || A.Id == "flow_rewind") TextParam(TEXT("錨點名稱"), 100.f);
 	else if (A.Id == "flow_cast") TextParam(TEXT("技能名稱"), 100.f);
 	else if (A.Id == "flow_call")
 	{
@@ -940,16 +962,59 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const float Pulse = 0.85f + 0.15f * std::sin(T * 6.2831853f / 4.5f);
 	if (GlowMat.Init(TEXT("/Game/VFX/M_UI_RoundGlow.M_UI_RoundGlow")))
 	{
-		const float Pad = bChain ? 64.f : 32.f;
-		GlowMat.Color(TEXT("GlowColor"), Rgb(bChain ? Chain->second : G0));
-		GlowMat.Scalar(TEXT("Intensity"), (bChain ? 0.5f : 0.34f) * Pulse);
-		GlowMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
-		GlowMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
-		GlowMat.Scalar(TEXT("Radius"), 14.f);
-		GlowMat.Scalar(TEXT("Inset"), Pad);
-		GlowMat.Scalar(TEXT("Blur"), bChain ? 26.f : 11.f);
-		GlowMat.Scalar(TEXT("InsideAlpha"), 0.f);
-		P.Image(FVector2D(-Pad, -Pad), Size + FVector2D(Pad * 2.f, Pad * 2.f), GlowMat.Get(), FLinearColor::White);
+		// 節點黑色落影（原型 0 8px 26px rgba(0,0,20,.55)）
+		if (ShadowMat.Init(TEXT("/Game/VFX/M_UI_RoundGlow.M_UI_RoundGlow")))
+		{
+			const float Pad = 48.f;
+			ShadowMat.Color(TEXT("GlowColor"), Rgb(0x000014));
+			ShadowMat.Scalar(TEXT("Intensity"), 0.55f);
+			ShadowMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
+			ShadowMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
+			ShadowMat.Scalar(TEXT("Radius"), 14.f);
+			ShadowMat.Scalar(TEXT("Inset"), Pad);
+			ShadowMat.Scalar(TEXT("Blur"), 26.f);
+			ShadowMat.Scalar(TEXT("InsideAlpha"), 0.f);
+			P.Image(FVector2D(-Pad, -Pad + 8.f), Size + FVector2D(Pad * 2.f, Pad * 2.f), ShadowMat.Get(), FLinearColor::White);
+			P.Next();
+		}
+		if (bChain)
+		{
+			// 原型 .gl：三層靜態外暈 0 0 22px 4px(.85)、0 0 60px 22px(.6)、0 0 130px 50px(.38)；換 MP 時 1.3 秒閃光放大
+			const float SinceSpin = static_cast<float>(FSkEdDocument::Now() - SpinStart);
+			const float Burst = (SinceSpin >= 0.f && SinceSpin < 1.3f) ? std::sin(SinceSpin / 1.3f * 3.14159265f) : 0.f;
+			struct FLayer { SkEdUI::FSkEdMatBrush* Mat; float Spread, Blur, Alpha; };
+			const FLayer Layers[3] = { { &GlowMat3, 50.f, 130.f, 0.38f }, { &GlowMat2, 22.f, 60.f, 0.6f }, { &GlowMat, 4.f, 22.f, 0.85f } };
+			for (const FLayer& L : Layers)
+			{
+				L.Mat->Init(TEXT("/Game/VFX/M_UI_RoundGlow.M_UI_RoundGlow"));
+				const float Spread = L.Spread * (1.f + 0.35f * Burst);
+				const float Pad = Spread + L.Blur * 0.9f;
+				L.Mat->Color(TEXT("GlowColor"), Rgb(Chain->second));
+				L.Mat->Scalar(TEXT("Intensity"), FMath::Min(1.f, L.Alpha * (1.f + 0.6f * Burst)));
+				L.Mat->Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
+				L.Mat->Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
+				L.Mat->Scalar(TEXT("Radius"), 14.f + Spread);
+				L.Mat->Scalar(TEXT("Inset"), Pad - Spread);
+				L.Mat->Scalar(TEXT("Blur"), L.Blur * 0.5f);
+				L.Mat->Scalar(TEXT("InsideAlpha"), 0.f);
+				P.Image(FVector2D(-Pad, -Pad), Size + FVector2D(Pad * 2.f, Pad * 2.f), L.Mat->Get(), FLinearColor::White);
+				P.Next();
+			}
+		}
+		else
+		{
+			const float Pad = 32.f;
+			const float Breath = 0.5f + 0.5f * std::sin(T * 6.2831853f / 4.5f);   // 原型 glow 4.5s：22px/.38 ↔ 34px/.6
+			GlowMat.Color(TEXT("GlowColor"), Rgb(G0));
+			GlowMat.Scalar(TEXT("Intensity"), FMath::Lerp(0.38f, 0.6f, Breath));
+			GlowMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X) + Pad * 2.f);
+			GlowMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y) + Pad * 2.f);
+			GlowMat.Scalar(TEXT("Radius"), 14.f);
+			GlowMat.Scalar(TEXT("Inset"), Pad);
+			GlowMat.Scalar(TEXT("Blur"), FMath::Lerp(11.f, 17.f, Breath));
+			GlowMat.Scalar(TEXT("InsideAlpha"), 0.f);
+			P.Image(FVector2D(-Pad, -Pad), Size + FVector2D(Pad * 2.f, Pad * 2.f), GlowMat.Get(), FLinearColor::White);
+		}
 	}
 	else if (bChain)
 	{
@@ -979,7 +1044,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	}
 	if (Doc->HotNode == NodeId)
 	{
-		P.Round(FVector2D(-4.f, -4.f), Size + FVector2D(8.f, 8.f), 18.f, Rgb(0xFFFFFF, 0.55f));
+		P.Outline(FVector2D(-2.f, -2.f), Size + FVector2D(4.f, 4.f), 16.f, Rgb(0xE8C24C), 2.f);   // 原型 .hot：outline 2px var(--warn)
 	}
 	if (bSel)
 	{
@@ -988,13 +1053,35 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	}
 	P.Next();
 
+	// MP 鏈節點：金邊外 2px 彩色細環（原型 0 0 0 2px rgba(mc,.5)）
+	if (bChain)
+	{
+		P.Round(FVector2D(-2.f, -2.f), Size + FVector2D(4.f, 4.f), 16.f, Rgb(Chain->second, 0.5f));
+	}
 	// 金邊（三層疊出金屬感）＋底
 	const FLinearColor Edge0 = bBad ? Rgb(0xEF6A6A) : Rgb(0x7A5C24);
 	const FLinearColor Edge1 = bBad ? Rgb(0xFF9A9A) : Rgb(0xE9CF86);
 	const FLinearColor Edge2 = bBad ? Rgb(0xEF6A6A) : Rgb(0xA8812F);
-	P.Round(FVector2D(0.f, 0.f), Size, 14.f, Edge0);
-	P.Round(FVector2D(0.8f, 0.8f), Size - FVector2D(1.6f, 1.6f), 13.f, Edge1);
-	P.Round(FVector2D(1.8f, 1.8f), Size - FVector2D(3.6f, 3.6f), 12.f, Edge2);
+	if (!bBad && GoldMat.Init(TEXT("/Game/VFX/M_UI_GoldFrame.M_UI_GoldFrame")))
+	{
+		// 原型 --gold：135 度五色金屬漸層 3px 邊；選取或已連上的節點每 5 秒有一道高光掃過
+		const float Sweep = std::fmod(T / 5.f, 2.2f) - 0.6f;
+		GoldMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X));
+		GoldMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y));
+		GoldMat.Scalar(TEXT("Radius"), 14.f);
+		GoldMat.Scalar(TEXT("Width"), 3.f);
+		GoldMat.Scalar(TEXT("Sheen"), (bSel || bLive) ? Sweep : -1.f);
+		GoldMat.Scalar(TEXT("SheenStrength"), 0.6f);
+		GoldMat.Scalar(TEXT("Brightness"), 1.f);
+		GoldMat.Scalar(TEXT("Alpha"), 1.f);
+		P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor::White);
+	}
+	else
+	{
+		P.Round(FVector2D(0.f, 0.f), Size, 14.f, Edge0);
+		P.Round(FVector2D(0.8f, 0.8f), Size - FVector2D(1.6f, 1.6f), 13.f, Edge1);
+		P.Round(FVector2D(1.8f, 1.8f), Size - FVector2D(3.6f, 3.6f), 12.f, Edge2);
+	}
 	P.Round(FVector2D(3.f, 3.f), Size - FVector2D(6.f, 6.f), 11.f, Rgb(0x102048, 0.92f));
 	P.Next();
 
@@ -1014,7 +1101,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	P.Rect(FVector2D(W * 0.5f - 3.f, -11.f), FVector2D(6.f, 3.f), Gold);
 
 	// 連上後的光環：金色亮點沿外緣繞行，拖著淡尾（原型 .halo，3.6 秒一圈）
-	if (bLive)
+	if (bLive && !HaloMat.Ok())   // 材質光環載入失敗時才用點列備援，避免兩套光環同時出現
 	{
 		const float Per = 2.f * (W + H);
 		const float Head = std::fmod(T / 3.6f, 1.f) * Per;
