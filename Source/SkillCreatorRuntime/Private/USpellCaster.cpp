@@ -404,6 +404,10 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "elem_water")    M.bWater    = true;
         else if (Id == "elem_ice")      M.bIce      = true;
         else if (Id == "elem_thunder")  M.bThunder  = true;
+        else if (Id == "elem_wind")     M.bWind     = true;
+        else if (Id == "elem_light")    M.bLight    = true;
+        else if (Id == "elem_dark")     M.bDark     = true;
+        else if (Id == "elem_poison")   M.bPoison   = true;
         else if (Id == "orange_push")   M.PushDist  = E.CalculateEffect();
         else if (Id == "orange_pull")   M.PullDist  = E.CalculateEffect();
         else if (Id == "orange_slow")   M.SlowDur   = E.CalculateEffect();
@@ -518,6 +522,10 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         if (Mods.bWater)   ApplyElem(ESkillElementType::Water);
         if (Mods.bIce)     ApplyElem(ESkillElementType::Ice);
         if (Mods.bThunder) ApplyElem(ESkillElementType::Thunder);
+        if (Mods.bWind)    ApplyElem(ESkillElementType::Wind);
+        if (Mods.bLight)   ApplyElem(ESkillElementType::Light);
+        if (Mods.bDark)    ApplyElem(ESkillElementType::Dark);
+        if (Mods.bPoison)  ApplyElem(ESkillElementType::Poison);
         // HpCost 已在函式開頭套用在施法者身上（自損機制），不對敵人重複套用
         // Slow/Freeze/Stun → W-5 status effects
     }
@@ -805,7 +813,11 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     const ESkillElementType HitElem = M.bFire ? ESkillElementType::Fire
                                     : M.bWater ? ESkillElementType::Water
                                     : M.bIce ? ESkillElementType::Ice
-                                    : M.bThunder ? ESkillElementType::Thunder : ESkillElementType::None;
+                                    : M.bThunder ? ESkillElementType::Thunder
+                                    : M.bWind ? ESkillElementType::Wind
+                                    : M.bLight ? ESkillElementType::Light
+                                    : M.bDark ? ESkillElementType::Dark
+                                    : M.bPoison ? ESkillElementType::Poison : ESkillElementType::None;
     const FName HitMana = Slot.ManaTypeKey;
     Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
@@ -825,6 +837,14 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
             if (M.bIce)     AC->ApplyImmediate(ESkillElementType::Ice,
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
             if (M.bThunder) AC->ApplyImmediate(ESkillElementType::Thunder,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bWind)    AC->ApplyImmediate(ESkillElementType::Wind,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bLight)   AC->ApplyImmediate(ESkillElementType::Light,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bDark)    AC->ApplyImmediate(ESkillElementType::Dark,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bPoison)  AC->ApplyImmediate(ESkillElementType::Poison,
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
         }
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
