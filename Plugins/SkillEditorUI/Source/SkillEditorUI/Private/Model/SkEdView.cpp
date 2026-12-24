@@ -276,6 +276,102 @@ namespace SkEd
 		return Lines;
 	}
 
+	std::vector<MpEntry> MpList(const Graph& G, const ISkEdCatalog& Catalog)
+	{
+		std::vector<std::string> Types;
+		for (const Node& N : G.Nodes)
+		{
+			if (N.Kind != "Energy")
+			{
+				continue;
+			}
+			for (const std::string& Key : N.Mana)
+			{
+				if (std::find(Types.begin(), Types.end(), Key) == Types.end())
+				{
+					Types.push_back(Key);
+				}
+			}
+		}
+		std::vector<MpEntry> Out;
+		if (Types.empty())
+		{
+			return Out;
+		}
+		const double Each = std::round(static_cast<double>(G.BaseMp) / static_cast<double>(Types.size()) * 10.0) / 10.0;
+		for (const std::string& Key : Types)
+		{
+			Out.push_back({ Key, Catalog.ManaName(Key), Each });
+		}
+		std::stable_sort(Out.begin(), Out.end(), [](const MpEntry& A, const MpEntry& B) { return A.Value > B.Value; });
+		return Out;
+	}
+
+	std::vector<std::string> DefineNames(const Graph& G)
+	{
+		std::vector<std::string> Out;
+		for (const Node& N : G.Nodes)
+		{
+			if (N.Kind == "Define" && !N.Name.empty())
+			{
+				Out.push_back(N.Name);
+			}
+		}
+		return Out;
+	}
+
+	std::vector<std::string> SuggestNames(unsigned Seed, size_t Count)
+	{
+		static const char* const A[] = { "蒼", "赤", "玄", "霜", "雷", "焰", "星", "月", "風", "影", "潮", "曜", "霧", "煌", "寂", "翠", "銀", "紫電", "白羽", "夜", "朔", "炎", "凜", "幽", "天" };
+		static const char* const B[] = { "月", "星", "牙", "翼", "淵", "嵐", "火", "雪", "鋒", "夢", "塵", "輪", "雨", "光", "灰", "刃", "潮", "烙", "鳴", "環" };
+		static const char* const C[] = { "斬", "訣", "陣", "咒", "擊", "舞", "歌", "劫", "印", "引", "葬", "弧", "祭", "域", "閃", "絕", "式", "願" };
+		unsigned State = Seed * 2654435761u + 12345u;
+		auto Next = [&State]() { State = State * 1664525u + 1013904223u; return State >> 8; };
+		std::vector<std::string> Out;
+		int Guard = 0;
+		while (Out.size() < Count && Guard++ < 1000)
+		{
+			const std::string Name = std::string(A[Next() % (sizeof(A) / sizeof(A[0]))]) + B[Next() % (sizeof(B) / sizeof(B[0]))] + C[Next() % (sizeof(C) / sizeof(C[0]))];
+			if (std::find(Out.begin(), Out.end(), Name) == Out.end())
+			{
+				Out.push_back(Name);
+			}
+		}
+		return Out;
+	}
+
+	Vec2 PortAnchor(const Node& N, const std::string& Port)
+	{
+		if (IsMainPort(N, Port))
+		{
+			return { N.X + MainDotOffsetX, N.Y + N.H };
+		}
+		return { N.X + N.W + PortOffsetX, N.Y + PortRowCenter(N, Port) };
+	}
+
+	PortHit HitTestPort(const Graph& G, Vec2 WorldPoint, float Radius)
+	{
+		PortHit Best;
+		float BestDistance = Radius;
+		for (size_t I = G.Nodes.size(); I-- > 0;)
+		{
+			const Node& N = G.Nodes[I];
+			for (const std::string& Port : PortsOf(N))
+			{
+				const Vec2 P = PortAnchor(N, Port);
+				const float D = std::hypot(WorldPoint.X - P.X, WorldPoint.Y - P.Y);
+				if (D <= BestDistance)
+				{
+					BestDistance = D;
+					Best.bFound = true;
+					Best.NodeId = N.Id;
+					Best.Port = Port;
+				}
+			}
+		}
+		return Best;
+	}
+
 	Graph MakeStarterGraph()
 	{
 		Graph G;
