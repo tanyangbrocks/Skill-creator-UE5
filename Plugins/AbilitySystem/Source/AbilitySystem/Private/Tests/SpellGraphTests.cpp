@@ -291,4 +291,30 @@ bool FGraphTest_FormMapping::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGraphTest_PassiveOnly,
+    "AbilitySystem.Graph.PassiveOnly",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FGraphTest_PassiveOnly::RunTest(const FString&)
+{
+    // 邊緣觸發的「如果」只有被動形態能用（D11）
+    FSpellGraph G;
+    const int32 E = G.AddEnergy();
+    G.AddManaType(E, TEXT("fire"));
+    const int32 If = G.AddStructure(EStructureKind::If);
+    G.Find(If)->IfTrigger = EIfTrigger::RisingEdge;
+    G.Connect(E, Out(), If);
+    auto Has = [&G]() { return G.Validate().ContainsByPredicate([](const FGraphIssue& I) { return I.Code == EGraphIssueCode::PassiveOnly; }); };
+    G.Form = ESpellForm::Instant;
+    TestTrue(TEXT("瞬發：邊緣觸發是錯誤"), Has());
+    G.Form = ESpellForm::Declare;
+    TestTrue(TEXT("宣告：邊緣觸發是錯誤"), Has());
+    G.Form = ESpellForm::Passive;
+    TestFalse(TEXT("被動：可用"), Has());
+    G.Find(If)->IfTrigger = EIfTrigger::WhileTrue;
+    G.Form = ESpellForm::Instant;
+    TestFalse(TEXT("一般的如果不受限"), Has());
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

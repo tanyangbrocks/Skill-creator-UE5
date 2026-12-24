@@ -176,6 +176,11 @@ namespace SkEd
 			const std::string Tag = "節點 #" + std::to_string(N.Id) + "：";
 			const Content* C = ContentOf(G, N.Id);
 			const bool bActive = Active.count(N.Id) > 0;
+			// D11：邊緣觸發（剛成立／剛不成立／第一次成立）只有被動形態能用
+			if (N.Structure == "If" && N.Trigger != "WhileTrue" && G.Form != "Passive")
+			{
+				Issues.push_back({ 'e', N.Id, Tag + "邊緣觸發的「如果」只有被動形態能用" });
+			}
 			const bool bCondNode = N.Structure == "If" || N.Structure == "Require" || (N.Structure == "Repeat" && N.Mode != "Count");
 			if (bActive && bCondNode && C && C->Cond)
 			{

@@ -260,6 +260,27 @@ namespace SkEd
 			}
 			R.Check(bAllowedWithFive, "檢查：MP 種類上限可由遊戲傳入（特殊方式 5 種時不再報錯）");
 			RemoveNodes(G, { E2 });
+			{   // D11：邊緣觸發的「如果」只有被動形態能用
+				Graph P = MakeSample(Ids);
+				const int IfId = AddNode(P, "Structure", "If", 0.f, 0.f).Id;
+				P.FindNode(IfId)->Trigger = "RisingEdge";
+				ConnectNodes(P, Ids.Energy, "out", IfId);
+				auto HasEdgeError = [&](const Graph& Gr)
+				{
+					for (const Issue& I : ValidateGraph(Gr, Catalog))
+					{
+						if (I.Severity == 'e' && I.NodeId == IfId && I.Message.find("邊緣觸發") != std::string::npos)
+						{
+							return true;
+						}
+					}
+					return false;
+				};
+				P.Form = "Instant";
+				const bool bInstantErr = HasEdgeError(P);
+				P.Form = "Passive";
+				R.Check(bInstantErr && !HasEdgeError(P), "檢查：邊緣觸發的「如果」在瞬發形態是錯誤、被動形態才可用");
+			}
 			const int Loose = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
 			AddFloatingAction(G, MakeAction("act_area", Catalog), 0.f, 0.f);
 			Issues = ValidateGraph(G, Catalog);

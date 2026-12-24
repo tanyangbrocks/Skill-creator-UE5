@@ -103,6 +103,7 @@ enum class EGraphIssueCode : uint8
     BadParameter,            // 參數不合法（重複次數 < 1、分流支數不在範圍）
     Unreachable,             // 結構圖騰沒有接到任何能量／定義圖騰（警告）
     Unsupported,             // 降階轉換器尚未支援的組合（錯誤；見 SpellGraphLowering.h）
+    PassiveOnly,             // 被動專屬的結構（邊緣觸發的「如果」）用在非被動形態（2026-12-24）
 };
 
 struct FGraphIssue

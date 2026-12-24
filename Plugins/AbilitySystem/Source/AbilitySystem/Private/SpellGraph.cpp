@@ -307,6 +307,9 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
             if ((N.Structure == EStructureKind::Branch || N.Structure == EStructureKind::Choice) && (N.BranchArms < MinBranchArms || N.BranchArms > MaxBranchArms))
                 Add(EGraphIssueCode::BadParameter, Err, N.Id,
                     FString::Printf(TEXT("分流的支數需在 %d 到 %d 之間"), MinBranchArms, MaxBranchArms));
+            // 邊緣觸發（剛成立／剛不成立／第一次成立）只有被動形態能用（D11）
+            if (N.Structure == EStructureKind::If && N.IfTrigger != EIfTrigger::WhileTrue && Form != ESpellForm::Passive)
+                Add(EGraphIssueCode::PassiveOnly, Err, N.Id, TEXT("邊緣觸發的「如果」只有被動形態能用"));
             if (N.Structure == EStructureKind::Branch && N.BranchMode == EBranchMode::OddEven && N.BranchArms != 2)
                 Add(EGraphIssueCode::BadParameter, Err, N.Id, TEXT("「單雙交替」的分流只能有 2 支"));
             break;

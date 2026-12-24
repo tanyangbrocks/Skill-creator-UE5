@@ -123,6 +123,8 @@ namespace
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
         D.Add(FlowDef(TEXT("wait"), TEXT("等待（秒）"),
             { TypedSlot(TEXT("seconds"), ESlotType::Number, 1.f) }));
+        D.Add(FlowDef(TEXT("cast_spell"), TEXT("施放其他技能"),
+            { TextSlot(TEXT("spell")) }));
         D.Add(FlowDef(TEXT("terminate"), TEXT("終止技能"), {}));
         return D;
     }
@@ -965,6 +967,13 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FWaitArgs A;
         A.Duration = LowerNumberSlot(C, N, *D, FName(TEXT("seconds")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::Wait, A));
+        return true;
+    }
+    if (N.DefId == TEXT("cast_spell"))
+    {
+        FInvokeSpellArgs A;
+        A.SpellName = OptionOf(N, *D, FName(TEXT("spell")));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeSpell, A));
         return true;
     }
     if (N.DefId == TEXT("terminate"))

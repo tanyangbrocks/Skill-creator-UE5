@@ -55,6 +55,9 @@ namespace SkEd
 			if (Attr == "血量") return FName(TEXT("hp"));
 			if (Attr == "最大血量") return FName(TEXT("maxhp"));
 			if (Attr == "魔力") return FName(TEXT("mp"));
+			if (Attr == "攻擊力") return FName(TEXT("attack"));
+			if (Attr == "防禦力") return FName(TEXT("defense"));
+			if (Attr == "移動速度") return FName(TEXT("speed"));
 			return NAME_None;
 		}
 
@@ -72,10 +75,6 @@ namespace SkEd
 				const std::string& Kind = X->K;
 				if (Kind == "cmp")
 				{
-					if (AsValueType(TypeOf(X->A.get())) == 'v' || AsValueType(TypeOf(X->B.get())) == 'v')
-					{
-						return Fail(TEXT("引擎的「比較」還不支援座標（只能比數值）"));
-					}
 					const FName Op = MapCmpOp(X->Op);
 					if (Op.IsNone())
 					{
@@ -112,11 +111,7 @@ namespace SkEd
 				}
 				if (Kind == "near")
 				{
-					if (X->What != "敵人")
-					{
-						return Fail(FString::Printf(TEXT("引擎只有「附近敵人數量」，沒有「附近%s數量」"), *ToFString(X->What)));
-					}
-					const int32 Inst = Out.Add(FName(TEXT("near_count")));
+					const int32 Inst = Out.Add(FName(X->What == "投射物" ? TEXT("near_projectile_count") : TEXT("near_count")));
 					Out.SetNumber(Inst, FName(TEXT("radius")), static_cast<float>(X->Radius));
 					return Inst;
 				}
@@ -133,10 +128,6 @@ namespace SkEd
 				}
 				if (Kind == "epos")
 				{
-					if (X->E && X->E->K == "selfent")
-					{
-						return Fail(TEXT("引擎沒有「自己」這個實體刻印，不能取自己的位置"));
-					}
 					const int32 Inst = Out.Add(FName(TEXT("entity_pos")));
 					FillChild(Inst, TEXT("entity"), X->E);
 					return Inst;
@@ -156,7 +147,7 @@ namespace SkEd
 				if (Kind == "bin")
 				{
 					const char Type = TypeOf(X);
-					if (Type == 'n')
+					if (Type == 'n' || Type == 'v')
 					{
 						const FName Op = MapMathOp(X->Op);
 						const int32 Inst = Out.Add(FName(TEXT("math")));
@@ -165,17 +156,37 @@ namespace SkEd
 						FillNumber(Inst, TEXT("b"), X->B);
 						return Inst;
 					}
-					if (Type == 'v' && (X->Op == "＋" || X->Op == "－") && AsValueType(TypeOf(X->A.get())) == 'v' && AsValueType(TypeOf(X->B.get())) == 'v')
-					{
-						return BuildVecOp(*X);
-					}
-					return Fail(TEXT("引擎的四則運算只支援「數值 ○ 數值」與「座標 ＋／－ 座標」，座標的乘除還沒有"));
+					return Fail(TEXT("這個四則運算的組合不合理（座標只能加減座標、乘除數值）"));
 				}
-				if (Kind == "selfent") return Fail(TEXT("引擎沒有「自己」這個實體刻印"));
-				if (Kind == "xor") return Fail(TEXT("引擎還沒有「互斥或」"));
-				if (Kind == "st") return Fail(TEXT("引擎還沒有「狀態剛施加／解除」條件"));
-				if (Kind == "dist") return Fail(TEXT("引擎還沒有「距離」"));
-				if (Kind == "comp") return Fail(TEXT("引擎還沒有「座標分量」"));
+				if (Kind == "selfent") return Out.Add(FName(TEXT("self_entity")));
+				if (Kind == "xor")
+				{
+					const int32 Inst = Out.Add(FName(TEXT("xor")));
+					FillChild(Inst, TEXT("a"), X->A);
+					FillChild(Inst, TEXT("b"), X->B);
+					return Inst;
+				}
+				if (Kind == "st")
+				{
+					const int32 Inst = Out.Add(FName(TEXT("status_event")));
+					Out.SetText(Inst, FName(TEXT("status")), ToFName(X->Name));
+					Out.SetText(Inst, FName(TEXT("kind")), FName(X->Op == "解除" ? TEXT("removed") : TEXT("applied")));
+					return Inst;
+				}
+				if (Kind == "dist")
+				{
+					const int32 Inst = Out.Add(FName(TEXT("dist")));
+					FillChild(Inst, TEXT("a"), X->A);
+					FillChild(Inst, TEXT("b"), X->B);
+					return Inst;
+				}
+				if (Kind == "comp")
+				{
+					const int32 Inst = Out.Add(FName(TEXT("comp")));
+					Out.SetText(Inst, FName(TEXT("axis")), ToFName(X->Comp.empty() ? std::string("x") : X->Comp));
+					FillChild(Inst, TEXT("v"), X->S);
+					return Inst;
+				}
 				return Fail(FString::Printf(TEXT("引擎不認得運算式種類「%s」"), *ToFString(Kind)));
 			}
 
@@ -219,23 +230,15 @@ namespace SkEd
 			int32 BuildAttr(const Expr& X)
 			{
 				const std::string& Attr = X.Name;
-				if (Attr == "位置")
+				if (Attr == "位置" || Attr == "面向")
 				{
-					if (X.E && X.E->K == "selfent")
-					{
-						return Fail(TEXT("引擎沒有「自己」這個實體刻印，不能取自己的位置"));
-					}
-					const int32 Inst = Out.Add(FName(TEXT("entity_pos")));
+					const int32 Inst = Out.Add(FName(Attr == "位置" ? TEXT("entity_pos") : TEXT("entity_facing")));
 					FillChild(Inst, TEXT("entity"), X.E);
 					return Inst;
 				}
-				if (X.E && X.E->K == "selfent")
+				if (X.E && X.E->K == "selfent" && !SelfStatKey(Attr).IsNone() && (Attr == "血量" || Attr == "魔力"))
 				{
 					const FName Key = SelfStatKey(Attr);
-					if (Key.IsNone())
-					{
-						return Fail(FString::Printf(TEXT("引擎沒有玩家的「%s」屬性（只有血量與魔力）"), *ToFString(Attr)));
-					}
 					const int32 Inst = Out.Add(FName(TEXT("player_stat")));
 					Out.SetText(Inst, FName(TEXT("stat")), Key);
 					return Inst;
@@ -243,7 +246,7 @@ namespace SkEd
 				const FName Key = EntityPropKey(Attr);
 				if (Key.IsNone())
 				{
-					return Fail(FString::Printf(TEXT("引擎沒有實體的「%s」屬性（只有血量、最大血量、魔力）"), *ToFString(Attr)));
+					return Fail(FString::Printf(TEXT("引擎沒有實體的「%s」屬性"), *ToFString(Attr)));
 				}
 				const int32 Inst = Out.Add(FName(TEXT("entity_prop")));
 				Out.SetText(Inst, FName(TEXT("prop")), Key);
@@ -319,7 +322,8 @@ namespace SkEd
 				if (Def == TEXT("entity_prop"))
 				{
 					const FString Prop = Text(Inst, TEXT("prop")).ToString();
-					const char* Name = Prop == TEXT("hp") ? "血量" : Prop == TEXT("maxhp") ? "最大血量" : Prop == TEXT("mp") ? "魔力" : nullptr;
+					const char* Name = Prop == TEXT("hp") ? "血量" : Prop == TEXT("maxhp") ? "最大血量" : Prop == TEXT("mp") ? "魔力"
+						: Prop == TEXT("attack") ? "攻擊力" : Prop == TEXT("defense") ? "防禦力" : Prop == TEXT("speed") ? "移動速度" : nullptr;
 					if (!Name)
 					{
 						Errors.AddUnique(FString::Printf(TEXT("編輯器還不支援實體屬性「%s」"), *Prop));
@@ -331,10 +335,39 @@ namespace SkEd
 				{
 					return MakeBin(BackMathOp(Text(Inst, TEXT("op"))), Operand(Inst, TEXT("a"), Depth), Operand(Inst, TEXT("b"), Depth));
 				}
-				if (Def == TEXT("near_count"))
+				if (Def == TEXT("near_count") || Def == TEXT("near_projectile_count"))
 				{
-					ExprPtr P = MakeNear("敵人", NumberOf(Inst, TEXT("radius"), 10.0));
+					return MakeNear(Def == TEXT("near_count") ? "敵人" : "投射物", NumberOf(Inst, TEXT("radius"), 10.0));
+				}
+				if (Def == TEXT("self_entity")) return MakeSelfEntity();
+				if (Def == TEXT("xor"))
+				{
+					ExprPtr P = MakeExpr("xor");
+					P->A = Operand(Inst, TEXT("a"), Depth);
+					P->B = Operand(Inst, TEXT("b"), Depth);
 					return P;
+				}
+				if (Def == TEXT("status_event"))
+				{
+					ExprPtr P = MakeExpr("st");
+					P->Name = ToStd(Text(Inst, TEXT("status")));
+					P->Op = Text(Inst, TEXT("kind")) == FName(TEXT("removed")) ? "解除" : "施加";
+					return P;
+				}
+				if (Def == TEXT("dist"))
+				{
+					return MakeDist(Operand(Inst, TEXT("a"), Depth), Operand(Inst, TEXT("b"), Depth));
+				}
+				if (Def == TEXT("comp"))
+				{
+					ExprPtr P = MakeExpr("comp");
+					P->Comp = ToStd(Text(Inst, TEXT("axis")));
+					P->S = Operand(Inst, TEXT("v"), Depth);
+					return P;
+				}
+				if (Def == TEXT("entity_facing"))
+				{
+					return MakeAttr(Operand(Inst, TEXT("entity"), Depth), "面向");
 				}
 				if (Def == TEXT("nearest_enemy"))
 				{
