@@ -3,6 +3,16 @@
 > 寫給在使用者電腦（`C:\SkillCreatorUE5\`，UE 5.9 已安裝或升級中）上開的 Claude Code 工作階段。
 > 之前的工作都在雲端容器做，**容器沒有 UE5、沒有 Windows、沒有 PowerShell，所以以下 C++（凡是用到 UE 型別的）全部「只寫過、沒編譯過、沒跑過」**。你的第一要務是編譯、跑測試、修錯。
 
+## 要掛的 repo（開工前先全部備齊）
+
+| repo | 用途 | 本機路徑 | 必要性 |
+|---|---|---|---|
+| `tanyangbrocks/Skill-creator-UE5` | 主要工作 repo，分支 `claude/skill-module-split-plan` | `C:\SkillCreatorUE5\` | 必要 |
+| `tanyangbrocks/Skill-creator`（Godot 4 原版，封存） | `CLAUDE.md` 規定遷移或修復 Godot 行為前，必須先讀對應 `.cs`（檔案＋行號佐證）；本次剩餘工作（D13 流程刻印、面板互動）若要對照原版行為就會用到 | `C:\skill-creator\` | 需要對照 Godot 時必要；唯讀，不要修改 |
+| `TriAxis-Games/RealtimeMeshComponent` | 渲染外掛（本機放在被 gitignore 的 `Plugins/RealtimeMeshComponent-master/`）；升 5.9 時要確認是否相容，需要看原始碼或 issue（例如 #303）時參考 | 已在上述 Plugins 資料夾 | 只在做升級驗證時 |
+
+如果你的環境用 `add_repo` 掛 repo：至少掛前兩個。若 `Skill-creator` 本機已有 `C:\skill-creator\`，直接讀本機檔案即可，不必另外掛。
+
 ## 0. 先讀
 
 1. `CLAUDE.md`（專案規則；所有回覆用繁體中文；commit 結尾要兩行署名，見下）
