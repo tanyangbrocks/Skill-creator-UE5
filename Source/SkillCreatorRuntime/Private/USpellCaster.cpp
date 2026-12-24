@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "FCombatResolver.h"
 #include "ICombatant.h"
 #include "ASkillCreatorCharacter.h"
 #include "AbilitySystemComponent.h"
@@ -41,7 +42,8 @@ void USpellCaster::BeginPlay()
     // ── SpellRunner 回報回調（設定一次，所有施放共用）────────────────
     Runner.OnEntityDamage = [this](int32 EntityId, float Damage)
     {
-        SpellHost::DamageEntity(MakeHostEnv(), EntityId, Damage);
+        // 2026-12-24：VM 的實體傷害也走傷害管線；元素與 MP 類型取自目前這次施放的技能
+        SpellHost::DamageEntity(MakeHostEnv(), EntityId, Damage, CurrentCastElement, CurrentCastMana);
     };
 
     Runner.OnEntityMove = [this](int32 EntityId, FVector NewPosVec)
@@ -130,6 +132,10 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         Char->CurrentMp = Char->ActiveManaSlots[0].Current;
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);
     ApplyGlobalEngravings(Spell);
+    // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
+    CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
+    CurrentCastMana    = NAME_None;
+    for (const FName& K : Spell.GetUsedManaTypes()) { CurrentCastMana = K; break; }
 
     if (auto* GI = GetWorld()->GetGameInstance())
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
@@ -161,20 +167,24 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             float Dmg = Proj->BaseDamage;
             const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
-            Proj->OnHitEnemy = [WeakThis, Dmg, Elem](ICombatant* Enemy, FGridPos HitPos)
+            FName ManaKey = NAME_None;
+            for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
+            Proj->OnHitEnemy = [WeakThis, Dmg, Elem, ManaKey](ICombatant* Enemy, FGridPos HitPos)
             {
                 if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) return;
                 float HpBefore = Enemy->GetHp();
-                Enemy->ApplyFinalDamage(Dmg);
+                // 走傷害管線（防禦、克制、抗性、命中閃避、暴擊、狀態修飾）；統計用實際扣掉的血量
+                FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetOwnerCharacter());
+                const float Dealt = FMath::Max(0.f, HpBefore - Enemy->GetHp());
                 UWorld* W = WeakThis->GetWorld();
                 if (W)
                 if (auto* GI = W->GetGameInstance())
                 if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
                 {
-                    Sub->OnPlayerDealtDamage(Dmg);
+                    Sub->OnPlayerDealtDamage(Dealt);
                     if (HpBefore > 0.f && Enemy->GetHp() <= 0.f)
                         Sub->OnEnemyKilled();
-                    Sub->OnHit.Broadcast(HitPos, Dmg, false);
+                    Sub->OnHit.Broadcast(HitPos, Dealt, false);
                 }
                 if (Elem != ESkillElementType::None)
                 {
@@ -300,20 +310,25 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 
     if (Target)
     {
-        // 元素 Aura 施加（無冷卻命中）
         const ESkillElementType ContactElem = SkillElement::FromId(Spell.PrimaryElement());
-        if (ContactElem != ESkillElementType::None && Target->AuraComp)
-            Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
+        FName ManaKey = NAME_None;
+        for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
 
-        // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）
+        // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）。2026-12-24 起走傷害管線；
+        // 先打傷害再附著元素，克制用的是「被打前」的元素集合。
         constexpr float BaseDamage = 10.f;
         const float HpBefore = Target->GetHp();
-        Target->TakeDamageAmount(BaseDamage);
+        FCombatResolver::DealSpellDamage(*Target, BaseDamage, ContactElem, ManaKey, Char);
+        const float Dealt = FMath::Max(0.f, HpBefore - Target->GetHp());
+
+        // 元素 Aura 施加（無冷卻命中）
+        if (ContactElem != ESkillElementType::None && Target->AuraComp)
+            Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
 
         if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerDealtDamage(BaseDamage);
+            Sub->OnPlayerDealtDamage(Dealt);
             if (HpBefore > 0.f && Target->GetHp() <= 0.f)
                 Sub->OnEnemyKilled();
         }
@@ -786,10 +801,18 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);
-    Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf](ICombatant* Enemy, FGridPos HitPos)
+    // 傷害元素：取修飾裡第一個有的元素（火、水、冰、雷）；都沒有就走能量傷害（以該插槽的 MP 類型）
+    const ESkillElementType HitElem = M.bFire ? ESkillElementType::Fire
+                                    : M.bWater ? ESkillElementType::Water
+                                    : M.bIce ? ESkillElementType::Ice
+                                    : M.bThunder ? ESkillElementType::Thunder : ESkillElementType::None;
+    const FName HitMana = Slot.ManaTypeKey;
+    Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
         if (!Enemy || !Enemy->IsAlive()) return;
-        Enemy->ApplyFinalDamage(Dmg);
+        // 走傷害管線（2026-12-24）
+        FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana,
+            WeakSelf.IsValid() ? WeakSelf->GetOwnerCharacter() : nullptr);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
         if (M.bFire)    USpellCaster::SpawnEffectTiles(VW2, "fire",  HitPos, 1);
         if (M.bWater)   USpellCaster::SpawnEffectTiles(VW2, "water", HitPos, 1);

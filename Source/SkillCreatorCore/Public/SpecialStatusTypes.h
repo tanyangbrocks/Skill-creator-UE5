@@ -56,7 +56,8 @@ public:
     virtual bool  GetCannotCastSkills()          const { return false; }  // 無法施放技能（含被動）
     virtual bool  GetCannotUseMP()               const { return false; }  // 所有 MP 鎖住
     virtual float GetDamageTakenBonus()          const { return 0.f;  }  // >0 = 多受傷
-    virtual float GetDefensePenalty()            const { return 0.f;  }  // [0,1]；1 = 完全移除
+    virtual float GetDefensePenalty()            const { return 0.f;  }  // [0,1]；1 = 完全移除（只作用於物理防禦）
+    virtual float GetEnergyDefensePenalty()      const { return 0.f;  }  // [0,1]；能量防禦懲罰（2026-12-24 新增；虛弱用）
     virtual float GetAttackPenalty()             const { return 0.f;  }  // >0 = 攻擊降低（負面）
     virtual float GetAttackSpeedPenalty()        const { return 0.f;  }  // >0 = 攻速降低
     virtual float GetLuckPenalty()               const { return 0.f;  }  // >0 = 幸運降低

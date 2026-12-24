@@ -17,6 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 #include "CoreMinimal.h"
 #include "GridPos.h"
+#include "ElementType.h"
 #include "ExecutionContext.h"
 #include "SpellRunner.h"
 
@@ -45,7 +46,8 @@ namespace SpellHost
 
     // ── 實體 ───────────────────────────────────────────────
     void BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& Env);
-    void DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage);        // Runner.OnEntityDamage
+    void DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage,
+                      ESkillElementType Elem = ESkillElementType::None, FName ManaTypeKey = NAME_None);        // Runner.OnEntityDamage
     void MoveEntity(const FSpellHostEnv& Env, int32 EntityId, const FVector& NewPos); // Runner.OnEntityMove
 
     // ── 空間 ───────────────────────────────────────────────

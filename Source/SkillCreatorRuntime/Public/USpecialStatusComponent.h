@@ -37,6 +37,7 @@ public:
     bool  bCannotUseMP             = false; // 所有 MP 鎖住
     float TotalDamageTakenBonus    = 0.f;   // 受傷倍率加成
     float TotalDefensePenalty      = 0.f;   // 防禦懲罰，已 clamp [0,1]
+    float TotalEnergyDefensePenalty = 0.f;  // 能量防禦懲罰，已 clamp [0,1]
     float TotalAttackPenalty       = 0.f;   // 攻擊力懲罰加總
     float TotalAttackSpeedPenalty  = 0.f;   // 攻速懲罰加總
     float TotalLuckPenalty         = 0.f;   // 幸運值懲罰加總

@@ -577,6 +577,7 @@ float ASkillCreatorCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ASkillCreatorCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ASkillCreatorCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;
@@ -590,7 +591,7 @@ void ASkillCreatorCharacter::ApplyElementalAuraImmediate(ESkillElementType Elem,
     if (AuraComp) AuraComp->ApplyImmediate(Elem, Duration, this);
 }
 
-void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* Attacker)
+void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* Attacker, const FAttackerInfo* AttackerInfo)
 {
     // S-4 防禦/彈反判定（先於命中/閃避計算）
     if (IsGuarding())
@@ -610,7 +611,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
         PhysAtk *= 0.5f;
     }
 
-    if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk))
+    if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo))
         return;  // miss / dodge：跳過元素接觸（未命中不接觸）
 
     // 元素接觸：攻擊者 NativeElement → 玩家；玩家防具 Element → 攻擊者
@@ -650,14 +651,14 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
     }
 }
 
-void ASkillCreatorCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ASkillCreatorCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ASkillCreatorCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ASkillCreatorCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 // B-4：HP/MP 0.5s regen（速率單位為「/秒」，每跳 × 0.5f）
@@ -1384,12 +1385,13 @@ void ASkillCreatorCharacter::PerformLightAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= GameUnit)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
             OnAttackHit.Broadcast(EAttackType::Light, E);
         }
@@ -2095,12 +2097,13 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+        const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
             if (!E || !E->IsAlive()) continue;
             if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
             {
-                E->TakePhysicalDamage(PhysAtk, &Stats);
+                E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
             }
@@ -2127,12 +2130,13 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
         }

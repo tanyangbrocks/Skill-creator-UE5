@@ -335,7 +335,7 @@ int32 USpecialStatusComponent::GetMaxStacksForStatus(FName StatusId) const
 
 void USpecialStatusComponent::RecalcAggregates()
 {
-    float Spd = 0.f, DmgBonus = 0.f, DefPen = 0.f;
+    float Spd = 0.f, DmgBonus = 0.f, DefPen = 0.f, EnDefPen = 0.f;
     float AtkBonus = 0.f, DefBonus = 0.f;
     float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f;
     bool bImmob = false, bNoSkills = false, bNoMP = false;
@@ -355,6 +355,7 @@ void USpecialStatusComponent::RecalcAggregates()
         Spd      += E->GetSpeedPenalty();
         DmgBonus += E->GetDamageTakenBonus();
         DefPen   += E->GetDefensePenalty();
+        EnDefPen += E->GetEnergyDefensePenalty();
         AtkBonus += E->GetAttackBonus();
         DefBonus += E->GetDefenseBonus();
         AtkPen   += E->GetAttackPenalty();
@@ -381,6 +382,7 @@ void USpecialStatusComponent::RecalcAggregates()
     TotalSpeedPenalty       = Spd;
     TotalDamageTakenBonus   = DmgBonus;
     TotalDefensePenalty     = FMath::Min(1.f, DefPen);
+    TotalEnergyDefensePenalty = FMath::Min(1.f, EnDefPen);
     TotalAttackBonus        = AtkBonus;
     TotalDefenseBonus       = DefBonus;
     TotalAttackPenalty      = AtkPen;

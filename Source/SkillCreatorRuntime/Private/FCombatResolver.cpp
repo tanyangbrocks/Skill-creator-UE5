@@ -63,18 +63,49 @@ float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const F
 // DamageTakenBonus 放大進攻方傷害（等效提高 PhysAtk）；
 // DefensePenalty 縮減 PhysicalDefense（讓防禦減法算出更高傷害）——
 // 兩者都在 ResolvePhysicalDmg 之前套，確保閃避/暴擊公式看到正確的基礎值。
-bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk)
+// 攻擊者的攻擊力懲罰倍率：(1 - 懲罰)，夾在 [0,1]
+static float AttackPenaltyMult(const FAttackerInfo* Info)
+{
+    return Info ? (1.f - FMath::Clamp(Info->AttackPenalty, 0.f, 1.f)) : 1.f;
+}
+
+FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
+{
+    FAttackerInfo Info;
+    Info.AttackPenalty = Attacker.GetStatusAttackPenalty();
+    if (const UElementalAuraComponent* Aura = Attacker.GetAuraComp())
+        Aura->GetElementSet(Info.Elements);
+    return Info;
+}
+
+void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
+                                      FName ManaTypeKey, const ICombatant* Caster)
+{
+    FAttackerInfo Info;
+    const FAttackerInfo* InfoPtr = nullptr;
+    const FCharacterStats* Atk   = nullptr;
+    if (Caster)
+    {
+        Info    = MakeAttackerInfo(*Caster);
+        InfoPtr = &Info;
+        Atk     = &Caster->GetStats();
+    }
+    if (Elem != ESkillElementType::None)
+        Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
+    else
+        Target.TakeEnergyDamage(Dmg, ManaTypeKey, Atk, InfoPtr);
+}
+
+bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,
+                                         const FAttackerInfo* AttackerInfo)
 {
     // Phase C-4：無敵期間所有傷害歸零（ApplyFinalDamage(0) 跳過 ActionBus 等副作用）
     if (Target.IsInvincible()) return false;
-    // TODO(Phase C-4 攻擊力懲罰)：攻擊方 TotalAttackPenalty 需從攻擊方 ICombatant* 讀取，
-    // 目前簽章只傳 const FCharacterStats*（無法呼叫 GetStatusAttackPenalty()），
-    // 待 FCombatResolver 簽章增加 ICombatant* AtkCombatant 參數時一併套入。
-
     const float DmgBonus = Target.GetStatusDamageTakenBonus();
     const float DefPen   = Target.GetStatusDefensePenalty();
 
-    const float AdjDmg = Dmg * (1.f + DmgBonus);
+    // 攻擊者的攻擊力懲罰（虛弱、恐懼…）：2026-12-24 起由 AttackerInfo 傳入
+    const float AdjDmg = Dmg * (1.f + DmgBonus) * AttackPenaltyMult(AttackerInfo);
 
     FCharacterStats DefCopy = Target.GetStats();
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
@@ -88,16 +119,18 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
 
 // 能量傷害：命中/閃避 → 4步防禦 → 暴擊
 // 對應 ABeastCharacter::TakeEnergyDamage + ASkillCreatorCharacter::TakeEnergyDamage（邏輯完全一致）
-void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk)
+void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk,
+                                       const FAttackerInfo* AttackerInfo)
 {
     if (Target.IsInvincible()) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
-    Dmg *= (1.f + Target.GetStatusDamageTakenBonus());
+    Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
 
     float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey));
-    float Step2 = FMath::Max(0.f, Step1  - Def.EnergyDefense);
+    float Step2 = FMath::Max(0.f, Step1  - EffEnergyDef);
     float Step3 = FMath::Max(0.f, Step2  - Def.GetMpDamageReduction(ManaTypeKey));
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk);
@@ -107,21 +140,24 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
 // 元素傷害：命中/閃避 → 元素抗性比例減傷 → 可選能量防禦 → 暴擊
 // 對應 ABeastCharacter/ANPCCharacter/ASkillCreatorCharacter::TakeElementalDamage（邏輯完全一致）
 void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                          bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+                                          bool bEnergyDefenseApplies, const FCharacterStats* Atk,
+                                          const FAttackerInfo* AttackerInfo)
 {
     if (Target.IsInvincible()) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
-    Dmg *= (1.f + Target.GetStatusDamageTakenBonus());
+    Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
 
     // 元素克制（docs/設定-元素作用與克制.md §四）：用「被打前」的元素集合。
-    // 攻方元素＝這次傷害帶的元素（攻擊者實體身上的元素要等簽章加入攻擊者 ICombatant* 後才能併入）。
+    // 攻方元素＝攻擊者實體身上的元素（AttackerInfo；沒有就空）＋這次傷害帶的元素。
     // 乘區在元素抗性之前；抗性、能量防禦、暴擊照原順序疊後面。
     if (Elem != ESkillElementType::None)
     {
         TArray<ESkillElementType> AtkSet;
-        AtkSet.Add(Elem);
+        if (AttackerInfo) AtkSet = AttackerInfo->Elements;
+        AtkSet.AddUnique(Elem);
         TArray<ESkillElementType> DefSet;
         if (const UElementalAuraComponent* Aura = Target.GetAuraComp())
             Aura->GetElementSet(DefSet);
@@ -135,7 +171,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     if (Target.HasBasicElemResistance())
     {
         // Phase C-4 基礎元素抵抗：先套能量防禦層，再套元素抗性（高抗性 build）
-        float After = FMath::Max(0.f, Dmg - Def.EnergyDefense);
+        float After = FMath::Max(0.f, Dmg - EffEnergyDef);
         After       = FMath::Max(0.f, After - Def.EnergyDamageReduction);
         const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f);
         Final = After * (1.f - Resistance);
@@ -147,7 +183,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
         Final = Step1;
         if (bEnergyDefenseApplies)
         {
-            Final = FMath::Max(0.f, Step1 - Def.EnergyDefense);
+            Final = FMath::Max(0.f, Step1 - EffEnergyDef);
             Final = FMath::Max(0.f, Final - Def.EnergyDamageReduction);
         }
     }

@@ -4,6 +4,7 @@
 #include "ABeastCharacter.h"
 #include "ICombatant.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "FCombatResolver.h"
 
 ASpellProjectile::ASpellProjectile()
 {
@@ -22,9 +23,18 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         && PlayerTarget->GetPosition() == NewTile)
     {
         // C-2: 傳 OriginEnemy（投射物發射者）而非 this，S-4 彈反才能凍結正確目標
+        // 發射者的攻擊力懲罰與身上元素（虛弱、恐懼、克制）
+        FAttackerInfo ProjAtkInfo;
+        const FAttackerInfo* ProjAtkInfoPtr = nullptr;
+        if (ABeastCharacter* Origin = OriginEnemy.Get())
+        {
+            ProjAtkInfo    = FCombatResolver::MakeAttackerInfo(*Origin);
+            ProjAtkInfoPtr = &ProjAtkInfo;
+        }
         PlayerTarget->TakePhysicalDamage(BaseDamage,
             bUseAttackerStats ? &AttackerStats : nullptr,
-            OriginEnemy.Get());
+            OriginEnemy.Get(),
+            ProjAtkInfoPtr);
         Destroy();
         return;
     }
