@@ -65,6 +65,7 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const FString Full = Key.Get(FString());
 	const FSlateBrush* Brush = Full.IsEmpty() ? nullptr : SkEdUI::FindIconBrush(Full);
 	const float IconSize = D * 0.62f;
+	P.Next();   // 圖示放到比底圓更高的層，避免同層批次排序把它畫在圓底下面
 	if (Brush)
 	{
 		P.Image(C - FVector2D(IconSize * 0.5f, IconSize * 0.5f), FVector2D(IconSize, IconSize), Brush, Rgb(IconRgb, Dim));
