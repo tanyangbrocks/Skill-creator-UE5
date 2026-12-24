@@ -108,6 +108,7 @@ private:
 	TSharedPtr<SBox> Transformer;
 	TSharedPtr<SConstraintCanvas> NodeLayer;
 	TMap<int32, TSharedPtr<SSkEdNode>> NodeWidgets;
+	TMap<int32, TSharedPtr<class SSkEdFloat>> FloatWidgets;
 	uint32 SyncedRevision = 0xFFFFFFFFu;
 	float QuakeX = 0.f, QuakeY = 0.f;
 	TSet<int32> SpawnApplied;
