@@ -200,9 +200,10 @@ int32 SSkEdGradFill::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		return LayerId;
 	}
 	const FVector2D S = AllottedGeometry.GetLocalSize();
-	Mat.Color(TEXT("ColorA"), Rgb(A));
-	Mat.Color(TEXT("ColorB"), Rgb(B));
-	Mat.Color(TEXT("ColorC"), Rgb(C));
+	const uint32 Ca = ColorFn ? ColorFn() : A, Cb = ColorFn ? Ca : B, Cc = ColorFn ? Ca : C;
+	Mat.Color(TEXT("ColorA"), Rgb(Ca));
+	Mat.Color(TEXT("ColorB"), Rgb(Cb));
+	Mat.Color(TEXT("ColorC"), Rgb(Cc));
 	Mat.Scalar(TEXT("Angle"), Angle);
 	Mat.Scalar(TEXT("MidPos"), MidPos);
 	Mat.Scalar(TEXT("SizeX"), static_cast<float>(S.X));

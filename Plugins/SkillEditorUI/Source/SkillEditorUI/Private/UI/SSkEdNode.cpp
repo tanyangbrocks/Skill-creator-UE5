@@ -138,7 +138,16 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 					// 標題列：只有入口旗標（徽記壓在左上角）
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(SBox).MinDesiredHeight(24.f).Padding(FMargin(40.f, 3.f, 10.f, 3.f))
+						// 標題列背景（原型 .hd.st：左到右由光色 .42 淡到 .1；高度 14 起）
+						SNew(SOverlay)
+						+ SOverlay::Slot()
+						[
+							SNew(SSkEdGradFill).Angle(90.f).MidPos(0.5f).Radius(8.f).Grain(0.f).Bevel(0.f).AlphaA(0.42f).AlphaC(0.10f)
+								.ColorFn([this]() { return GlowRgb(); })
+						]
+						+ SOverlay::Slot()
+						[
+						SNew(SBox).MinDesiredHeight(14.f).Padding(FMargin(40.f, 3.f, 10.f, 3.f))
 						[
 							SNew(SBox).HAlign(HAlign_Right).VAlign(VAlign_Center)
 							[
@@ -146,6 +155,7 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 									.ColorAndOpacity(FSlateColor(Rgb(0xFFE38A)))
 									.Visibility_Lambda([this]() { return Doc->Graph.Entry == NodeId ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							]
+						]
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight()[SAssignNew(BodyHolder, SBox)]

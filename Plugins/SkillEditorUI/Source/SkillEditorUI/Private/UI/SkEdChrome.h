@@ -98,9 +98,11 @@ public:
 		SLATE_ARGUMENT(float, AlphaA)
 		SLATE_ARGUMENT(float, AlphaC)
 		SLATE_ARGUMENT(float, Dim)
+		SLATE_ARGUMENT(TFunction<uint32()>, ColorFn)   // 有給就三色都用它回傳的顏色（節點標題列隨光色變）
 	SLATE_END_ARGS()
 	void Construct(const FArguments& InArgs)
 	{
+		ColorFn = InArgs._ColorFn;
 		A = InArgs._A; B = InArgs._B; C = InArgs._C; Angle = InArgs._Angle; MidPos = InArgs._MidPos; Radius = InArgs._Radius;
 		Grain = InArgs._Grain; Bevel = InArgs._Bevel; AlphaA = InArgs._AlphaA; AlphaC = InArgs._AlphaC; Dim = InArgs._Dim;
 		SetVisibility(EVisibility::HitTestInvisible);
@@ -110,6 +112,7 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1.0, 1.0); }
 private:
 	uint32 A, B, C;
+	TFunction<uint32()> ColorFn;
 	float Angle, MidPos, Radius, Grain, Bevel, AlphaA, AlphaC, Dim;
 	mutable SkEdUI::FSkEdMatBrush Mat;
 };
