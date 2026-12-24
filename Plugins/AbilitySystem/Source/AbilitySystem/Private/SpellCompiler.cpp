@@ -2,6 +2,22 @@
 #include "BlockType.h"
 #include "NumExpr.h"
 
+namespace
+{
+    // 編譯期的迴圈脈絡：跳出／繼續積木要知道自己在哪個迴圈裡，等迴圈編完再回頭補跳轉目標
+    struct FLoopCtx
+    {
+        int32 Kind = 0;               // 0 條件迴圈、1 重複 N 次、2 附近每個
+        TArray<int32> Breaks;         // LoopBreak 指令的位置
+        TArray<int32> Continues;      // 繼續用的 Jump 指令的位置
+    };
+    TArray<FLoopCtx>& LoopStack()
+    {
+        static thread_local TArray<FLoopCtx> Stack;
+        return Stack;
+    }
+}
+
 // ── 靜態輔助 ─────────────────────────────────────────────────────
 
 // N 支分流：Jump 指令（RandomJump／SequentialJump，Payload 皆為 Targets 陣列）→ 各支 → 各支結尾跳到整段之後
@@ -231,8 +247,38 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                                 TArray<FInstruction>& Code,
                                 const TMap<FName, FName>& Tsm)
 {
+    // 迴圈編完後：把「繼續」補成跳到 ContinuePC、「跳出」補成跳到 EndPC，並結束這個迴圈脈絡
+    auto FinishLoop = [&Code](int32 ContinuePC, int32 EndPC)
+    {
+        FLoopCtx Ctx = LoopStack().Pop();
+        for (int32 i : Ctx.Continues) PatchJump(Code, i, ContinuePC);
+        for (int32 i : Ctx.Breaks)
+            if (FLoopBreakArgs* A = Code[i].Payload.GetMutablePtr<FLoopBreakArgs>()) A->TargetPC = EndPC;
+    };
+    auto PushLoop = [](int32 Kind) { FLoopCtx C; C.Kind = Kind; LoopStack().Push(MoveTemp(C)); };
+
     switch (Block.Type)
     {
+        case EBlockType::LoopBreak:
+        {
+            if (LoopStack().Num() > 0)
+            {
+                FLoopBreakArgs A; A.Kind = LoopStack().Last().Kind;
+                LoopStack().Last().Breaks.Add(Code.Num());
+                Code.Add(MakeI(EOpCode::LoopBreak, A));
+            }
+            break;
+        }
+        case EBlockType::LoopContinue:
+        {
+            if (LoopStack().Num() > 0)
+            {
+                LoopStack().Last().Continues.Add(Code.Num());
+                Code.Add(MakeJump(0));
+            }
+            break;
+        }
+
         // ── 直接對應：讀 "args" → 同型別 Payload ─────────────────
         case EBlockType::Wait:
         {
@@ -518,9 +564,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             FRepeatPushArgs PA; ReadArgs(Block, PA);
             Code.Add(MakeI(EOpCode::RepeatPush, PA));
             int32 LoopStart = Code.Num();
+            PushLoop(1);
             EmitList(Block.LoopBody, Code, Tsm);
+            const int32 StepPC = Code.Num();
             FRepeatStepArgs SA; SA.LoopStartPC = LoopStart;
             Code.Add(MakeI(EOpCode::RepeatStep, SA));
+            FinishLoop(StepPC, Code.Num());
             break;
         }
 
@@ -533,8 +582,10 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                 const int32 Start = Code.Num();
                 TArray<int32> ToEnd;
                 EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
+                PushLoop(0);
                 EmitList(Block.LoopBody, Code, Tsm);
                 Code.Add(MakeJump(Start));
+                FinishLoop(Start, Code.Num());
                 PatchTargets(Code, ToEnd, Code.Num());
                 break;
             }
@@ -542,8 +593,10 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             FWhileArgs WA; WA.Cond = ReadCond(Block); WA.LoopEndPC = 0;
             int32 WhileIdx = Code.Num();
             Code.Add(MakeI(EOpCode::WhileCheck, WA));
+            PushLoop(0);
             EmitList(Block.LoopBody, Code, Tsm);
             Code.Add(MakeJump(LoopStart));
+            FinishLoop(LoopStart, Code.Num());
             PatchWhile(Code, WhileIdx, Code.Num());
             break;
         }
@@ -554,9 +607,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             int32 ForIdx = Code.Num();
             FQueryArgs QA; ReadArgs(Block, QA); QA.LoopEndPC = 0;
             Code.Add(MakeI(EOpCode::ForEachStart, QA));
+            PushLoop(2);
             EmitList(Block.LoopBody, Code, Tsm);
+            const int32 StepPC = Code.Num();
             FForEachStepArgs SA; SA.LoopStartPC = ForIdx + 1;   // 迴圈體第一條；跳回 ForEachStart 會重新查詢並從頭開始，永遠跑不完
             Code.Add(MakeI(EOpCode::ForEachStep, SA));
+            FinishLoop(StepPC, Code.Num());
             PatchForEach(Code, ForIdx, Code.Num());
             break;
         }

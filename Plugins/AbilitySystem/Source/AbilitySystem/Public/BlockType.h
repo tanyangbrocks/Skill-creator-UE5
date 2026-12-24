@@ -160,4 +160,6 @@ enum class EBlockType : uint8
     QueryProjectileCount,    // 半徑內投射物數量 → 變數
     ReadStatusEvent,         // 本幀某狀態剛施加／解除（0／1）→ 變數
     VecFacingFromEntityVar,  // 實體的面向向量 → 向量變數
+    LoopBreak,               // 跳出最內層迴圈（不在迴圈內時不產生指令）
+    LoopContinue,            // 繼續最內層迴圈的下一輪（不在迴圈內時不產生指令）
 };

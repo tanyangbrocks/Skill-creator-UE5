@@ -404,6 +404,15 @@ struct FStatusEventArgs
     UPROPERTY() bool  bGlobal = false;
 };
 
+// LoopBreak：跳出迴圈。Kind＝要先清掉的迴圈狀態：0 無（條件迴圈）、1 重複 N 次（彈出計數）、2 附近每個（彈出迭代器）
+USTRUCT()
+struct FLoopBreakArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Kind = 0;
+    UPROPERTY() int32 TargetPC = 0;
+};
+
 // RandomJump（從 Targets 陣列隨機選一個 PC）
 USTRUCT()
 struct FRandomJumpArgs

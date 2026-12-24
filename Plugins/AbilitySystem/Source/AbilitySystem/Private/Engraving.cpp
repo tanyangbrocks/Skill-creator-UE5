@@ -123,8 +123,12 @@ namespace
             { TypedSlot(TEXT("radius"), ESlotType::Number, 10.f) }));
         D.Add(FlowDef(TEXT("wait"), TEXT("等待（秒）"),
             { TypedSlot(TEXT("seconds"), ESlotType::Number, 1.f) }));
+        D.Add(FlowDef(TEXT("call_define"), TEXT("呼叫定義"),
+            { TextSlot(TEXT("name")) }));
         D.Add(FlowDef(TEXT("cast_spell"), TEXT("施放其他技能"),
             { TextSlot(TEXT("spell")) }));
+        D.Add(FlowDef(TEXT("loop_break"), TEXT("跳出迴圈"), {}));
+        D.Add(FlowDef(TEXT("loop_continue"), TEXT("繼續下一輪"), {}));
         D.Add(FlowDef(TEXT("terminate"), TEXT("終止技能"), {}));
         return D;
     }
@@ -967,6 +971,20 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FWaitArgs A;
         A.Duration = LowerNumberSlot(C, N, *D, FName(TEXT("seconds")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::Wait, A));
+        return true;
+    }
+    if (N.DefId == TEXT("loop_break") || N.DefId == TEXT("loop_continue"))
+    {
+        // 負載是占位用的空結構；編譯器依所在迴圈補上實際的跳轉目標
+        OutSteps.Add(EngMakeInstr(N.DefId == TEXT("loop_break") ? EOpCode::LoopBreak : EOpCode::LoopContinue, FLoopBreakArgs{}));
+        return true;
+    }
+    if (N.DefId == TEXT("call_define"))
+    {
+        // 以定義圖騰的名稱當 SlotRef；由遊戲端的 InvokeTotemFn 依名稱找到並執行該定義（見 spell-host-interface.md）
+        FInvokeTotemArgs A;
+        A.SlotRef = OptionOf(N, *D, FName(TEXT("name")));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
         return true;
     }
     if (N.DefId == TEXT("cast_spell"))

@@ -631,4 +631,36 @@ bool FAbilityTest_TotemToContainer::RunTest(const FString&)
     return true;
 }
 
+// ══════════════════════════════════════════════════════════════════
+//  跳出迴圈（2026-12-24）：RepeatPush(5) → SetVar(a) → LoopBreak(Kind=1，跳到 4) → RepeatStep → SetVar(b)
+//  期待：a 有設、迴圈只跑一輪、計數被彈出、迴圈之後的 b 照常執行
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_LoopBreak,
+    "AbilitySystem.VM.LoopBreak",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FAbilityTest_LoopBreak::RunTest(const FString&)
+{
+    FRepeatPushArgs PushA; PushA.Count.Val = 5.f;
+    FRepeatStepArgs StepA; StepA.LoopStartPC = 1;
+    FLoopBreakArgs  BrkA;  BrkA.Kind = 1; BrkA.TargetPC = 4;
+    TArray<FInstruction> Code;
+    Code.Add(MakeInstr(EOpCode::RepeatPush, PushA));   // 0
+    Code.Add(MakeSetVar("a", 1.f));                    // 1
+    Code.Add(MakeInstr(EOpCode::LoopBreak, BrkA));     // 2
+    Code.Add(MakeInstr(EOpCode::RepeatStep, StepA));   // 3
+    Code.Add(MakeSetVar("b", 2.f));                    // 4
+
+    FExecutionContext Ctx(MoveTemp(Code));
+    FExecutionLoop   Loop;
+    Loop.ResetTick();
+    Loop.Step(Ctx, 0.f);
+
+    TestTrue(TEXT("完成"), Ctx.State == EExecutionState::Completed);
+    TestEqual(TEXT("迴圈體有跑"), Ctx.InstanceVars.FindRef("a"), 1.f);
+    TestEqual(TEXT("迴圈之後照常執行"), Ctx.InstanceVars.FindRef("b"), 2.f);
+    TestEqual(TEXT("重複計數已彈出"), Ctx.LoopCounters.Num(), 0);
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

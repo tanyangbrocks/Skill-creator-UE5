@@ -49,7 +49,10 @@ namespace
         case EOpCode::VecScale:          Out = EBlockType::VecScale;          return true;
         case EOpCode::VecLength:         Out = EBlockType::VecLength;         return true;
         case EOpCode::StoreCompare:      Out = EBlockType::Compare;           return true;
+        case EOpCode::InvokeTotem:       Out = EBlockType::InvokeTotem;       return true;
         case EOpCode::InvokeSpell:       Out = EBlockType::InvokeSpell;       return true;
+        case EOpCode::LoopBreak:         Out = EBlockType::LoopBreak;         return true;
+        case EOpCode::LoopContinue:      Out = EBlockType::LoopContinue;      return true;
         case EOpCode::EntitySelf:             Out = EBlockType::EntitySelf;             return true;
         case EOpCode::QueryProjectileCount:   Out = EBlockType::QueryProjectileCount;   return true;
         case EOpCode::ReadStatusEvent:        Out = EBlockType::ReadStatusEvent;        return true;

@@ -124,4 +124,6 @@ enum class EOpCode : uint8
     QueryProjectileCount,    // 半徑內投射物數量（FQueryArgs；注入點 ProjectileCountFn）
     ReadStatusEvent,         // 本幀某狀態剛施加／解除（FStatusEventArgs；注入點 StatusEventFn）
     VecFacingFromEntityVar,  // 實體變數所指實體的面向向量 → 向量變數（FEntityVarArgs；讀 FEntityInfo::Facing）
+    LoopBreak,               // 跳出最內層迴圈（FLoopBreakArgs：先依 Kind 清掉迴圈狀態再跳到 TargetPC）
+    LoopContinue,            // 繼續下一輪：只是編譯器用的占位，編譯後會被改成跳轉；萬一沒被改到就等於空操作
 };

@@ -581,6 +581,24 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         }
 
         // ── 2026-12-24：自己／投射物數量／狀態事件／面向 ──────────────
+        // ── 2026-12-24：跳出／繼續迴圈 ───────────────────────────────
+        case EOpCode::LoopBreak:
+        {
+            const FLoopBreakArgs* A = Instr.Payload.GetPtr<FLoopBreakArgs>();
+            if (!A) { ++Ctx.PC; break; }
+            if (A->Kind == 1 && Ctx.LoopCounters.Num() > 0) Ctx.LoopCounters.Pop();
+            if (A->Kind == 2 && Ctx.EntityIterators.Num() > 0)
+            {
+                Ctx.EntityIterators.Pop();
+                Ctx.CurrentIterEntity.Reset();
+            }
+            Ctx.PC = A->TargetPC;
+            break;
+        }
+        case EOpCode::LoopContinue:
+            ++Ctx.PC;
+            break;
+
         case EOpCode::EntitySelf:
         {
             const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();

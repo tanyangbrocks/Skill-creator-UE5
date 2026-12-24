@@ -50,7 +50,7 @@ FBlockTreeSaveData
 |------|------|------|
 | 1 | 2026-12-22 | 加入 `FormatVersion` 欄位；格式本身與拆分前相同 |
 
-## `EBlockType` 序號表（目前 98 個）
+## `EBlockType` 序號表（目前 104 個）
 
 > 本表由 `BlockType.h` 的宣告順序產生，以原始碼為準；追加新值後請重新核對。
 
@@ -158,6 +158,8 @@ FBlockTreeSaveData
 | 99 | `QueryProjectileCount` |
 | 100 | `ReadStatusEvent` |
 | 101 | `VecFacingFromEntityVar` |
+| 102 | `LoopBreak` |
+| 103 | `LoopContinue` |
 
 ## 參數結構（寫進存檔的 `F…Args`）
 
@@ -197,6 +199,7 @@ FBlockTreeSaveData
 - `FVecScaleArgs`
 - `FVecUnopArgs`
 - `FWaitArgs`
+- `FLoopBreakArgs`
 - `FStatusEventArgs`
 - `FWaitConditionArgs`
 - `FWhileArgs`
