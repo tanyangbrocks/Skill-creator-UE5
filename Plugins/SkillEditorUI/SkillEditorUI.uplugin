@@ -1,0 +1,26 @@
+{
+	"FileVersion": 3,
+	"Version": 2,
+	"VersionName": "2.0",
+	"FriendlyName": "SkillEditorUI",
+	"Description": "遊戲內技能節點編輯器（打包後玩家可操作；Runtime 類型）。規則層為不依賴引擎的純 C++（Private/Model），可單獨驗證。",
+	"Category": "Gameplay",
+	"CreatedBy": "SkillCreator",
+	"EnabledByDefault": false,
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "SkillEditorUI",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "AbilitySystem",
+			"Enabled": true
+		}
+	]
+}

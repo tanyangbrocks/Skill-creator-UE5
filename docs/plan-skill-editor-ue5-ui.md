@@ -203,3 +203,23 @@ Plugins/SkillEditorUI/
 - 補正：第十節只列了「程式手刻、材質、Niagara」且偏向避開 Niagara；實際上 2D 介面特效的主力還有 **UI 材質**（網域 User Interface，旋轉光環、柔光、擴散環一個材質即可）與 UMG 控件動畫。Niagara 進介面需社群外掛 Niagara UI Renderer（<https://forums.unrealengine.com/t/michal-smolen-niagara-ui-renderer/2541829>），僅 CPU 粒子，且有論壇回報在 C++ 建立該控件時當機（推測與模組載入時機有關，未確認解法）。
 - 所有「AI 操作 UE5」的工具與版本資訊都**未在本專案驗證**。
 
+## 十二、規則層外掛 `SkillEditorUI` 2.0 與 C++ 原型補完（2026-12-24）
+
+**1. 外掛骨架與規則層（新增 `Plugins/SkillEditorUI/`，見該資料夾的 README.md）**
+- 內容：Runtime 類型外掛，只依賴 `AbilitySystem`；`Private/Model/` 是**不含任何 UE 標頭的純 C++ 規則層**：運算式型別推導、節點圖資料模型、連線規則、能力點、修飾格子、自動排版、磁吸。由 C++ 原型整理而來（改成 UE 命名風格、補 `ISkEdCatalog` 讓能力點資料由 AbilitySystem 提供）。
+- 驗證（雲端，**不需要 UE5**）：`sh Plugins/SkillEditorUI/Tests/run_model_tests.sh`，用 `-Wall -Wextra -Wshadow -Wconversion -Werror -fno-rtti -fno-exceptions` 編譯，**49 項測試全過**；另做了突變測試（故意弄壞規則確認測試會失敗：4 個突變中 3 個被抓到；「水平間距常數」那個沒被抓到，因為測試是拿常數本身當期望值，只驗證一致性而非數值）。
+- 同一份測試有 UE5 Automation 入口（`SkillEditorUI.Model.AllRules`），**尚未在 UE5 執行**。
+- **尚未在 UE5 編譯**：外掛 `EnabledByDefault: false`，也沒有加進 `.uproject`，不影響現有遊戲編譯。要測時依 README 的三步驟啟用。
+- `check_ability_system_standalone.py` 已擴充，同時檢查 `AbilitySystem` 與 `SkillEditorUI` 可單獨複製（SkillEditorUI 不得依賴 UnrealEd／GraphEditor 等 Editor 模組；用故意加入 UnrealEd 驗證過會報錯）。
+- 尚未做：轉接層（`ISkEdCatalog` 實作、與 `FSpellGraph` 存檔格式互轉）、所有畫面。
+- 已知風險：規則層用 `std::` 容器與 `shared_ptr`（為了能在雲端驗證），UE5 編譯時若與引擎巨集衝突要在這層調整。
+
+**2. C++ 原型補完**
+- 骰子鈕：改為對照網頁原型的名字產生器（NAME_A／B／C 三段組合），點開選單抽 5 個名字，可再抽一次，點選單外取消。
+- 設定鈕：「顯示格線」與「玩家等級」（選單挑 1／10／20／30／50／100；網頁原型是對話框＋數字欄）；等級不足的動作與修飾刻印在清單上變暗、點擊提示需要的等級、不能拖出。
+- 清掉未使用的函式，g++／clang++ 0 警告；headless 33 項互動斷言、24 項規則與動畫檢查全過。
+
+**3. 其他**
+- UE 5.7→5.9 的升級風險清單：`docs/plan-ue59-upgrade-risks.md`（純靜態推測，未編譯）。
+- 以 Python 建立 UI 材質（柔光圈、圓環）的腳本草稿：`generate_vfx_assets.py`（**從未執行過**，函式名稱未核對）。
+

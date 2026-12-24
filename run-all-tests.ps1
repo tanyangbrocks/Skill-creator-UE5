@@ -16,7 +16,7 @@
 param(
     [switch]$SkipUE,
     [switch]$WithProto,
-    [string]$Filter = "SkillCreatorCore+SkillCreatorRuntime+AbilitySystem+NPCBrain+VoxelWorld",
+    [string]$Filter = "SkillCreatorCore+SkillCreatorRuntime+AbilitySystem+NPCBrain+VoxelWorld+SkillEditorUI",
     [string]$EnginePath = "C:\Program Files\Epic Games\UE_5.9"
 )
 

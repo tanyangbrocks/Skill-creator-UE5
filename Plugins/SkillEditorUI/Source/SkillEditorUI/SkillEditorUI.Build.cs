@@ -1,0 +1,22 @@
+// SkillEditorUI：遊戲內技能節點編輯器（Runtime 模組，打包後存在）。
+// 依賴原則（plan-skill-ui-split.md 第四節）：只依賴 AbilitySystem 與引擎 UI 模組；
+// 不依賴 SkillCreatorCore / SkillCreatorRuntime；不依賴 UnrealEd / GraphEditor 等 Editor 專用模組。
+using UnrealBuildTool;
+
+public class SkillEditorUI : ModuleRules
+{
+	public SkillEditorUI(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core", "CoreUObject", "Engine"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"Slate", "SlateCore", "UMG", "AbilitySystem"
+		});
+	}
+}
