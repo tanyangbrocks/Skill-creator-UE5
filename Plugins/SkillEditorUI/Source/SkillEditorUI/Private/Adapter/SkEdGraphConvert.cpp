@@ -1,0 +1,451 @@
+#include "SkEdGraphConvert.h"
+
+#include "SkEdEngineCatalog.h"
+#include "SkEdExprConvert.h"
+#include "SkEdStrings.h"
+#include "Model/SkEdOps.h"
+
+namespace SkEd
+{
+	namespace
+	{
+		bool KindToEnum(const std::string& Kind, EGraphNodeKind& Out)
+		{
+			if (Kind == "Energy") { Out = EGraphNodeKind::Energy; return true; }
+			if (Kind == "Define") { Out = EGraphNodeKind::Define; return true; }
+			if (Kind == "Structure") { Out = EGraphNodeKind::Structure; return true; }
+			return false;
+		}
+		const char* KindToString(EGraphNodeKind Kind)
+		{
+			switch (Kind)
+			{
+			case EGraphNodeKind::Energy: return "Energy";
+			case EGraphNodeKind::Define: return "Define";
+			default: return "Structure";
+			}
+		}
+		bool StructureToEnum(const std::string& S, EStructureKind& Out)
+		{
+			if (S == "If") { Out = EStructureKind::If; return true; }
+			if (S == "Repeat") { Out = EStructureKind::Repeat; return true; }
+			if (S == "Branch") { Out = EStructureKind::Branch; return true; }
+			if (S == "Execute") { Out = EStructureKind::Execute; return true; }
+			if (S == "Choice") { Out = EStructureKind::Choice; return true; }
+			if (S == "Require") { Out = EStructureKind::Require; return true; }
+			return false;
+		}
+		const char* StructureToString(EStructureKind K)
+		{
+			switch (K)
+			{
+			case EStructureKind::If: return "If";
+			case EStructureKind::Repeat: return "Repeat";
+			case EStructureKind::Branch: return "Branch";
+			case EStructureKind::Choice: return "Choice";
+			case EStructureKind::Require: return "Require";
+			default: return "Execute";
+			}
+		}
+		EIfTrigger TriggerToEnum(const std::string& S)
+		{
+			if (S == "RisingEdge") return EIfTrigger::RisingEdge;
+			if (S == "FallingEdge") return EIfTrigger::FallingEdge;
+			if (S == "FirstTrue") return EIfTrigger::FirstTrue;
+			return EIfTrigger::WhileTrue;
+		}
+		const char* TriggerToString(EIfTrigger T)
+		{
+			switch (T)
+			{
+			case EIfTrigger::RisingEdge: return "RisingEdge";
+			case EIfTrigger::FallingEdge: return "FallingEdge";
+			case EIfTrigger::FirstTrue: return "FirstTrue";
+			default: return "WhileTrue";
+			}
+		}
+		ERepeatMode RepeatToEnum(const std::string& S)
+		{
+			if (S == "While") return ERepeatMode::While;
+			if (S == "Until") return ERepeatMode::Until;
+			if (S == "ForEachNearby") return ERepeatMode::ForEachNearby;
+			return ERepeatMode::Count;
+		}
+		const char* RepeatToString(ERepeatMode M)
+		{
+			switch (M)
+			{
+			case ERepeatMode::While: return "While";
+			case ERepeatMode::Until: return "Until";
+			case ERepeatMode::ForEachNearby: return "ForEachNearby";
+			default: return "Count";
+			}
+		}
+		EBranchMode BranchToEnum(const std::string& S)
+		{
+			if (S == "Sequential") return EBranchMode::Sequential;
+			if (S == "OddEven") return EBranchMode::OddEven;
+			return EBranchMode::Random;
+		}
+		const char* BranchToString(EBranchMode M)
+		{
+			switch (M)
+			{
+			case EBranchMode::Sequential: return "Sequential";
+			case EBranchMode::OddEven: return "OddEven";
+			default: return "Random";
+			}
+		}
+		ESpellForm FormToEnum(const std::string& S)
+		{
+			if (S == "Declare") return ESpellForm::Declare;
+			if (S == "Passive") return ESpellForm::Passive;
+			return ESpellForm::Instant;
+		}
+		const char* FormToString(ESpellForm F)
+		{
+			switch (F)
+			{
+			case ESpellForm::Declare: return "Declare";
+			case ESpellForm::Passive: return "Passive";
+			default: return "Instant";
+			}
+		}
+
+		FString NodeTag(int Id) { return FString::Printf(TEXT("節點 #%d："), Id); }
+
+		FModifierEntry ModToEntry(const Mod& M)
+		{
+			FModifierEntry E;
+			E.Id = ToFName(M.Id);
+			E.Option = ToFName(M.Option);
+			E.Points = static_cast<float>(M.Points);
+			return E;
+		}
+		Mod EntryToMod(const FModifierEntry& E)
+		{
+			Mod M;
+			M.Id = ToStd(E.Id);
+			M.Option = E.Option.IsNone() ? std::string() : ToStd(E.Option);
+			M.Points = static_cast<int>(E.Points + 0.5f);
+			return M;
+		}
+
+		// 把一個流程刻印轉成引擎的流程運算式；回傳 false 並寫錯誤
+		bool FlowToExpr(const Act& A, FEngraveExpr& Out, FString& Error)
+		{
+			const std::string EngineId = FSkEdEngineCatalog::FlowToEngineId(A.Id);
+			if (EngineId.empty())
+			{
+				Error = FString::Printf(TEXT("引擎還沒有流程刻印「%s」（跳出／繼續、呼叫定義、施放其他技能都還沒做）"), *ToFString(A.Id));
+				return false;
+			}
+			if (A.Id == "flow_setvar" || A.Id == "flow_setprop")
+			{
+				Error = TEXT("「設定變數」與「設定實體屬性」需要名稱與數值運算式兩個欄位，編輯器目前只有一個文字欄，還不能轉換");
+				return false;
+			}
+			Out = FEngraveExpr();
+			const int32 Inst = Out.Add(ToFName(EngineId));
+			Out.Root = Inst;
+			if (A.Id == "flow_broadcast")
+			{
+				Out.SetText(Inst, FName(TEXT("signal")), ToFName(A.Param));
+			}
+			else if (A.Id == "flow_wait" && !A.Param.empty())
+			{
+				Out.SetNumber(Inst, FName(TEXT("seconds")), FCString::Atof(*ToFString(A.Param)));
+			}
+			else if ((A.Id == "flow_anchor" || A.Id == "flow_rewind") && !A.Param.empty())
+			{
+				Out.SetNumber(Inst, FName(TEXT("radius")), FCString::Atof(*ToFString(A.Param)));
+			}
+			return true;
+		}
+
+		bool ActionToEntry(const Act& A, int NodeId, FActionEntry& Out, FConvertReport& Report)
+		{
+			Out = FActionEntry();
+			for (const Mod& M : A.Mods)
+			{
+				Out.Mods.Add(ModToEntry(M));
+			}
+			if (A.Id.rfind("flow_", 0) == 0)
+			{
+				FString Error;
+				if (!FlowToExpr(A, Out.Expr, Error))
+				{
+					Report.Errors.Add(NodeTag(NodeId) + Error);
+					return false;
+				}
+				return true;
+			}
+			if (A.Id == "act_teleport")
+			{
+				if (!A.Dest)
+				{
+					Report.Errors.Add(NodeTag(NodeId) + TEXT("瞬移還沒有填目的地"));
+					return false;
+				}
+				const char Type = TypeOf(A.Dest.get());
+				const bool bEntity = Type == 'e';
+				TArray<FString> Errors;
+				FEngraveExpr DestExpr;
+				if (!ToEngraveExpr(A.Dest.get(), bEntity ? ESlotType::Entity : ESlotType::Vector, DestExpr, Errors))
+				{
+					for (const FString& E : Errors)
+					{
+						Report.Errors.Add(NodeTag(NodeId) + TEXT("瞬移目的地：") + E);
+					}
+					return false;
+				}
+				// 把目的地運算式接到 teleport_to／move_to_entity 的插槽上：整棵樹搬進新運算式，子索引整體位移
+				FEngraveExpr Whole;
+				const int32 Root = Whole.Add(FName(bEntity ? TEXT("move_to_entity") : TEXT("teleport_to")));
+				const int32 Offset = Whole.Nodes.Num();
+				for (const FEngraveInst& Inst : DestExpr.Nodes)
+				{
+					FEngraveInst Copy = Inst;
+					for (TPair<FName, FEngraveFill>& Fill : Copy.Fills)
+					{
+						if (Fill.Value.Child != INDEX_NONE)
+						{
+							Fill.Value.Child += Offset;
+						}
+					}
+					Whole.Nodes.Add(Copy);
+				}
+				Whole.SetChild(Root, FName(bEntity ? TEXT("entity") : TEXT("dest")), DestExpr.Root + Offset);
+				Whole.Root = Root;
+				Out.Expr = Whole;
+				return true;
+			}
+			if (FSkEdEngineCatalog::IsMergedAction(A.Id))
+			{
+				Out.MergedId = ToFName(A.Id);
+				Out.Option = ToFName(A.Option);
+				return true;
+			}
+			Out.LegacyActionId = ToFName(A.Id);
+			return true;
+		}
+	}
+
+	bool ToEngineGraph(const Graph& Source, const ISkEdCatalog& Catalog, FSpellGraph& OutGraph, FSpellGraphContents& OutContents, FConvertReport& Report)
+	{
+		(void)Catalog;
+		OutGraph = FSpellGraph();
+		OutContents.Reset();
+		OutGraph.Form = FormToEnum(Source.Form);
+		OutGraph.EntryNodeId = Source.Entry ? Source.Entry : INDEX_NONE;
+		OutGraph.NextNodeId = Source.NextId;
+		int32 EnergyCount = 0;
+		for (const Node& N : Source.Nodes)
+		{
+			FGraphNode Out;
+			Out.Id = N.Id;
+			if (!KindToEnum(N.Kind, Out.Kind))
+			{
+				Report.Errors.Add(NodeTag(N.Id) + TEXT("節點種類不認得"));
+				continue;
+			}
+			if (Out.Kind == EGraphNodeKind::Energy)
+			{
+				EnergyCount++;
+			}
+			if (Out.Kind == EGraphNodeKind::Structure && !StructureToEnum(N.Structure, Out.Structure))
+			{
+				Report.Errors.Add(NodeTag(N.Id) + TEXT("結構圖騰種類不認得"));
+				continue;
+			}
+			for (const auto& Link : N.Ports)
+			{
+				Out.Ports.Add(ToFName(Link.first), Link.second);
+			}
+			for (const std::string& Key : N.Mana)
+			{
+				Out.ManaTypes.Add(ToFName(Key));
+			}
+			Out.Name = N.Name.empty() ? NAME_None : ToFName(N.Name);
+			Out.IfTrigger = TriggerToEnum(N.Trigger);
+			Out.RepeatMode = RepeatToEnum(N.Mode);
+			Out.RepeatCount = N.Count;
+			Out.BranchMode = BranchToEnum(N.BranchMode);
+			Out.BranchArms = N.Arms;
+			OutGraph.Nodes.Add(Out);
+		}
+		OutGraph.MaxEnergyTotems = FMath::Max(FSpellGraph::DefaultMaxEnergyTotems, EnergyCount);
+
+		for (const Node& N : Source.Nodes)
+		{
+			auto It = Source.Contents.find(N.Id);
+			if (It == Source.Contents.end())
+			{
+				continue;
+			}
+			const Content& C = It->second;
+			FNodeContent Out;
+			if (C.Cond)
+			{
+				TArray<FString> Errors;
+				if (!ToEngraveExpr(C.Cond.get(), ESlotType::Condition, Out.Cond, Errors))
+				{
+					for (const FString& E : Errors)
+					{
+						Report.Errors.Add(NodeTag(N.Id) + E);
+					}
+				}
+			}
+			for (const Act& A : C.Actions)
+			{
+				FActionEntry Entry;
+				if (ActionToEntry(A, N.Id, Entry, Report))
+				{
+					Out.Actions.Add(Entry);
+				}
+			}
+			if (!C.Mods.empty())
+			{
+				if (N.Kind == "Energy")
+				{
+					for (const Mod& M : C.Mods)
+					{
+						Out.GlobalMods.Add(ModToEntry(M));
+					}
+				}
+				else
+				{
+					Report.Errors.Add(NodeTag(N.Id) + TEXT("執行節點「最前面的修飾」引擎沒有對應的欄位（只有能量圖騰的全域修飾），請把它們放到某個動作旁邊"));
+				}
+			}
+			OutContents.Add(N.Id, Out);
+		}
+		if (!Source.Floats.empty())
+		{
+			Report.Warnings.Add(FString::Printf(TEXT("%d 個懸空的刻印沒有放進圖騰，不會存檔"), static_cast<int32>(Source.Floats.size())));
+		}
+		return Report.Ok();
+	}
+
+	bool FromEngineGraph(const FSpellGraph& Source, const FSpellGraphContents& Contents, const ISkEdCatalog& Catalog, Graph& OutGraph, FConvertReport& Report)
+	{
+		(void)Catalog;
+		OutGraph = Graph();
+		OutGraph.Form = FormToString(Source.Form);
+		OutGraph.Entry = Source.EntryNodeId == INDEX_NONE ? 0 : Source.EntryNodeId;
+		OutGraph.NextId = Source.NextNodeId;
+		for (const FGraphNode& N : Source.Nodes)
+		{
+			Node Out;
+			Out.Id = N.Id;
+			Out.Kind = KindToString(N.Kind);
+			Out.Structure = N.Kind == EGraphNodeKind::Structure ? StructureToString(N.Structure) : "";
+			for (const TPair<FName, int32>& Link : N.Ports)
+			{
+				Out.Ports[ToStd(Link.Key)] = Link.Value;
+			}
+			for (const FName& Key : N.ManaTypes)
+			{
+				Out.Mana.push_back(ToStd(Key));
+			}
+			Out.Name = N.Name.IsNone() ? std::string() : ToStd(N.Name);
+			Out.Trigger = TriggerToString(N.IfTrigger);
+			Out.Mode = RepeatToString(N.RepeatMode);
+			Out.Count = N.RepeatCount;
+			Out.BranchMode = BranchToString(N.BranchMode);
+			Out.Arms = N.BranchArms;
+			OutGraph.Nodes.push_back(Out);
+			OutGraph.Contents[N.Id] = SkEd::Content();
+		}
+		for (const TPair<int32, FNodeContent>& Pair : Contents)
+		{
+			const int32 NodeId = Pair.Key;
+			const FNodeContent& In = Pair.Value;
+			SkEd::Content& C = OutGraph.Contents[NodeId];
+			TArray<FString> Errors;
+			if (In.Cond.Root != INDEX_NONE)
+			{
+				C.Cond = FromEngraveExpr(In.Cond, Errors);
+			}
+			for (const FActionEntry& Entry : In.Actions)
+			{
+				Act A;
+				if (Entry.Expr.Root != INDEX_NONE)
+				{
+					const FString Def = Entry.Expr.Nodes.IsValidIndex(Entry.Expr.Root) ? Entry.Expr.Nodes[Entry.Expr.Root].DefId.ToString() : FString();
+					const std::string FlowId = FSkEdEngineCatalog::EngineToFlowId(ToStd(Def));
+					if (!FlowId.empty())
+					{
+						A.Id = FlowId;
+						const FEngraveInst& Inst = Entry.Expr.Nodes[Entry.Expr.Root];
+						if (const FEngraveFill* Signal = Inst.Fills.Find(FName(TEXT("signal"))))
+						{
+							A.Param = ToStd(Signal->Text);
+						}
+						if (const FEngraveFill* Seconds = Inst.Fills.Find(FName(TEXT("seconds"))))
+						{
+							if (Seconds->bHasNumber) A.Param = ToStd(FString::SanitizeFloat(Seconds->Number));
+						}
+						if (const FEngraveFill* Radius = Inst.Fills.Find(FName(TEXT("radius"))))
+						{
+							if (Radius->bHasNumber) A.Param = ToStd(FString::SanitizeFloat(Radius->Number));
+						}
+					}
+					else if (Def == TEXT("teleport_to") || Def == TEXT("move_to_entity"))
+					{
+						A.Id = "act_teleport";
+						const FEngraveInst& Inst = Entry.Expr.Nodes[Entry.Expr.Root];
+						const FEngraveFill* DestFill = Inst.Fills.Find(FName(Def == TEXT("teleport_to") ? TEXT("dest") : TEXT("entity")));
+						if (DestFill && DestFill->Child != INDEX_NONE)
+						{
+							FEngraveExpr Sub = Entry.Expr;
+							Sub.Root = DestFill->Child;
+							A.Dest = FromEngraveExpr(Sub, Errors);
+						}
+					}
+					else
+					{
+						Report.Warnings.Add(NodeTag(NodeId) + FString::Printf(TEXT("編輯器看不懂引擎的動作刻印「%s」，已略過"), *Def));
+						continue;
+					}
+				}
+				else if (!Entry.MergedId.IsNone())
+				{
+					A.Id = ToStd(Entry.MergedId);
+					A.Option = ToStd(Entry.Option);
+				}
+				else
+				{
+					// 舊存檔可能直接用舊動作刻印編號（例如 act_area_fan）；換成合併形式（act_area＋fan）
+					const std::string Legacy = ToStd(Entry.LegacyActionId);
+					A.Id = Legacy;
+					for (const char* Family : { "act_summon", "act_area", "act_projectile", "act_technique" })
+					{
+						const std::string Prefix = std::string(Family) + "_";
+						if (Legacy.rfind(Prefix, 0) == 0 && Legacy != "act_technique_shield")
+						{
+							A.Id = Family;
+							A.Option = Legacy.substr(Prefix.size());
+							break;
+						}
+					}
+				}
+				for (const FModifierEntry& M : Entry.Mods)
+				{
+					A.Mods.push_back(EntryToMod(M));
+				}
+				NormalizeMods(A.Mods);
+				C.Actions.push_back(A);
+			}
+			for (const FModifierEntry& M : In.GlobalMods)
+			{
+				C.Mods.push_back(EntryToMod(M));
+			}
+			for (const FString& E : Errors)
+			{
+				Report.Warnings.Add(NodeTag(NodeId) + E);
+			}
+		}
+		return true;
+	}
+}

@@ -2,7 +2,7 @@
 
 遊戲內技能節點編輯器外掛（Runtime 類型，打包後玩家可操作）。可從本 repo 整個資料夾複製到其他遊戲。
 
-**狀態（2026-12-24）**：只有「規則層」與模組骨架，**畫面還沒開始寫**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
+**狀態（2026-12-24）**：有「規則層」（含編輯操作、檢查、摘要、復原、樣式）與「轉接層」（對 AbilitySystem 的目錄與存檔互轉），**畫面還沒開始寫，所以目前還不能在遊戲裡開面板**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
 
 ## 結構
 ```
@@ -13,9 +13,18 @@ Source/SkillEditorUI/
   Private/SkillEditorUIModule.cpp
   Private/Model/                    規則層：純 C++（不含任何 UE 標頭），可用 g++ 單獨編譯測試
     SkEdExpr.*                      運算式與型別推導（typeOf／accepts／typeProblems）
-    SkEdGraph.*                     節點圖資料模型、連線規則、能力點、修飾格子
+    SkEdGraph.*                     節點圖資料模型、連線規則、能力點、修飾格子、內容目錄介面 ISkEdCatalog
     SkEdLayout.*                    自動排版與磁吸（節點大小由呼叫端傳入量測函式）
-    SkEdModelTests.*                測試案例（49 項）
+    SkEdOps.*                       編輯操作：新增／刪除節點、連線、插入／搬移／刪除刻印、放進格子、懸空
+    SkEdHistory.h                   復原／重做（整張圖快照）
+    SkEdValidate.*                  整張圖的檢查、摘要文字、需要的玩家等級
+    SkEdStyle.h                     樣式表（顏色、版面常數）
+    SkEdModelTests.*, SkEdOpsTests.cpp, SkEdTestSupport.h   測試案例（111 項）
+  Private/Adapter/                  轉接層：用到 UE 型別與 AbilitySystem（**從未編譯過**）
+    SkEdEngineCatalog.*             用 FTotemLibrary／FNodeContentLowering／FManaTypeRegistry 實作 ISkEdCatalog
+    SkEdExprConvert.*               運算式 ⇄ FEngraveExpr（引擎沒有的功能會回報錯誤）
+    SkEdGraphConvert.*              節點圖 ⇄ FSpellGraph＋FSpellGraphContents
+    SkEdStrings.h                   std::string ⇄ FString／FName
   Private/Tests/SkEdModelAutomationTests.cpp   UE5 Automation 入口（名稱前綴 SkillEditorUI.）
 Tests/main.cpp, Tests/run_model_tests.sh        不需要 UE5 的測試執行器
 ```
@@ -32,6 +41,7 @@ sh Plugins/SkillEditorUI/Tests/run_model_tests.sh
 3. `run-all-tests.ps1 -Filter "SkillEditorUI"`
 
 ## 下一步（尚未做）
-- 轉接層：`ISkEdCatalog` 實作（讀 AbilitySystem 的 TotemLibrary／刻印註冊表）、`SkEd::Graph` ⇄ `FSpellGraph`（存檔格式）互轉。
-- 畫面：節點、連線、面板、選單（UMG／自繪；`NativeOnInitialized()` 建立 WidgetTree）。規格見 `docs/plan-skill-editor-ue5-ui.md`，行為對照 `docs/網頁原型/cpp原型/skill_editor_proto.cpp`。
+- **畫面**：節點、連線、面板、選單（UMG／自繪；`NativeOnInitialized()` 建立 WidgetTree）。第一個切片與「在遊戲裡開面板」的方式見 `docs/plan-skill-editor-ue5-ui.md` 第十三節。規格見該文件，行為對照 `docs/網頁原型/cpp原型/skill_editor_proto.cpp`。
+- 引擎還沒有的運算式與流程刻印（xor、狀態剛施加、距離、座標分量、自己、座標乘除…）：見 `docs/skill-editor-model-mapping.md` 第六節；編輯器遇到時會拒絕轉換並說明，不會默默丟掉。
+- 版面座標、懸空刻印、修飾格子座標的存檔位置（引擎存檔格式目前沒有）。
 - 已知風險：Private/Model 用了 `std::` 容器與 `shared_ptr`（為了能在 UE5 以外驗證）；UE5 編譯時若有 `std` 與引擎巨集（min／max／check）衝突，要在這層調整。

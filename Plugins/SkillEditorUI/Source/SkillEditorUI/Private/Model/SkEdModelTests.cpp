@@ -1,6 +1,4 @@
-#include "SkEdModelTests.h"
-
-#include "SkEdLayout.h"
+#include "SkEdTestSupport.h"
 
 #include <cmath>
 #include <map>
@@ -9,61 +7,7 @@ namespace SkEd
 {
 	namespace
 	{
-		class FTestCatalog : public ISkEdCatalog
-		{
-		public:
-			FTestCatalog()
-			{
-				CatalogAction Projectile;
-				Projectile.Ap = 5;
-				Actions["act_projectile"] = Projectile;
-				CatalogAction Area;
-				Area.Options = { { "fan", 6 }, { "around", 8 } };
-				Actions["act_area"] = Area;
-				CatalogMod Damage;
-				Damage.Ap = 2;
-				Mods["white_dmg"] = Damage;
-				CatalogMod Cooldown;
-				Cooldown.Ap = 3;
-				Cooldown.bRestriction = true;
-				Mods["yellow_cd"] = Cooldown;
-				CatalogMod Element;
-				Element.Options = { { "火", 4 }, { "水", 4 } };
-				Mods["attach_element"] = Element;
-			}
-			const CatalogAction* FindAction(const std::string& Id) const override
-			{
-				auto It = Actions.find(Id);
-				return It == Actions.end() ? nullptr : &It->second;
-			}
-			const CatalogMod* FindMod(const std::string& Id) const override
-			{
-				auto It = Mods.find(Id);
-				return It == Mods.end() ? nullptr : &It->second;
-			}
-
-		private:
-			std::map<std::string, CatalogAction> Actions;
-			std::map<std::string, CatalogMod> Mods;
-		};
-
-		// 測試用的節點量測：寬 240；高至少 90，有細節埠時要容納所有接孔
-		void MeasureForTest(Node& N)
-		{
-			N.W = 240.f;
-			const int DetailCount = static_cast<int>(DetailPortsOf(N).size());
-			N.H = 90.f;
-			if (DetailCount > 0)
-			{
-				const float Needed = SocketTop + static_cast<float>(DetailCount) * SocketStep + 8.f;
-				if (Needed > N.H)
-				{
-					N.H = Needed;
-				}
-			}
-		}
-
-		Node& AddNode(Graph& G, const std::string& Kind, const std::string& Structure, float X, float Y)
+		Node& TestAddNode(Graph& G, const std::string& Kind, const std::string& Structure, float X, float Y)
 		{
 			Node N;
 			N.Id = G.NextId++;
@@ -85,11 +29,11 @@ namespace SkEd
 		{
 			Graph G;
 			// 注意：Nodes 是 vector，加入新節點會使參考失效，所以只記 id
-			const int EnergyId = AddNode(G, "Energy", "", 0.f, 0.f).Id;
-			IfId = AddNode(G, "Structure", "If", 0.f, 0.f).Id;
-			AId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
-			BId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
-			CId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+			const int EnergyId = TestAddNode(G, "Energy", "", 0.f, 0.f).Id;
+			IfId = TestAddNode(G, "Structure", "If", 0.f, 0.f).Id;
+			AId = TestAddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+			BId = TestAddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+			CId = TestAddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
 			G.FindNode(EnergyId)->Ports["Out"] = IfId;
 			G.FindNode(IfId)->Ports["Then"] = AId;
 			G.FindNode(IfId)->Ports["Else"] = BId;
@@ -97,24 +41,6 @@ namespace SkEd
 			RelayoutGraph(G, MeasureForTest);
 			return G;
 		}
-
-		class FRecorder
-		{
-		public:
-			void Check(bool bOk, const std::string& Name)
-			{
-				if (bOk)
-				{
-					Report.Passed++;
-					Report.PassedNames.push_back(Name);
-				}
-				else
-				{
-					Report.Failures.push_back(Name);
-				}
-			}
-			ModelTestReport Report;
-		};
 
 		void TestTypeRules(FRecorder& R)
 		{
@@ -170,7 +96,7 @@ namespace SkEd
 			Node* ExecA = G.FindNode(AId);
 			Node* ExecC = G.FindNode(CId);
 			R.Check(Energy && If && ExecA && ExecC, "連線：範例圖建立成功");
-			const int RequireId = AddNode(G, "Structure", "Require", 0.f, 0.f).Id;
+			const int RequireId = TestAddNode(G, "Structure", "Require", 0.f, 0.f).Id;
 			Energy = G.FindNode(G.Entry);
 			If = G.FindNode(IfId);
 			ExecA = G.FindNode(AId);
@@ -239,7 +165,7 @@ namespace SkEd
 			G.Contents[AId].Actions.push_back(Shoot);
 			G.Contents[BId].Actions.push_back(Area);
 			R.Check(TotalAp(G, Catalog) == 18, "能力點：整張圖加總（10 + 8）");
-			const int LooseId = AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+			const int LooseId = TestAddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
 			G.Contents[LooseId].Actions.push_back(Shoot);
 			R.Check(TotalAp(G, Catalog) == 18, "能力點：沒接到流程上的節點不計");
 		}
@@ -274,10 +200,10 @@ namespace SkEd
 		void TestMagnet(FRecorder& R)
 		{
 			Graph G;
-			const int EnergyId = AddNode(G, "Energy", "", 100.f, 100.f).Id;
-			const int IfId = AddNode(G, "Structure", "If", 100.f, 100.f).Id;
+			const int EnergyId = TestAddNode(G, "Energy", "", 100.f, 100.f).Id;
+			const int IfId = TestAddNode(G, "Structure", "If", 100.f, 100.f).Id;
 			G.FindNode(EnergyId)->Ports["Out"] = IfId;
-			const int DragId = AddNode(G, "Structure", "Execute", 900.f, 900.f).Id;
+			const int DragId = TestAddNode(G, "Structure", "Execute", 900.f, 900.f).Id;
 			RelayoutGraph(G, MeasureForTest);
 			const std::set<int> Chain = { DragId };
 			const Node* If = G.FindNode(IfId);
@@ -332,6 +258,7 @@ namespace SkEd
 		TestModGrid(Recorder);
 		TestMagnet(Recorder);
 		TestCloneGraph(Recorder);
+		RunOpsTests(Recorder);
 		return Recorder.Report;
 	}
 }

@@ -6,5 +6,5 @@ cd "$(dirname "$0")/.."
 M=Source/SkillEditorUI/Private/Model
 OUT="${TMPDIR:-/tmp}/skillediorui_model_tests"
 g++ -std=c++17 -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast -Werror -fno-rtti -fno-exceptions \
-    Tests/main.cpp $M/SkEdExpr.cpp $M/SkEdGraph.cpp $M/SkEdLayout.cpp $M/SkEdModelTests.cpp -o "$OUT"
+    Tests/main.cpp $M/SkEdExpr.cpp $M/SkEdGraph.cpp $M/SkEdLayout.cpp $M/SkEdOps.cpp $M/SkEdValidate.cpp $M/SkEdOpsTests.cpp $M/SkEdModelTests.cpp -o "$OUT"
 "$OUT"

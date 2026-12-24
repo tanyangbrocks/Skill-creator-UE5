@@ -13,19 +13,25 @@
 
 namespace SkEd
 {
-	// ── 內容目錄（能力點等資料由 AbilitySystem 提供；這裡只定義介面，方便測試與換遊戲） ──
+	// ── 內容目錄（名稱、能力點、等級等資料由 AbilitySystem 提供；這裡只定義介面，方便測試與換遊戲） ──
 	struct CatalogOption
 	{
 		std::string Value;
+		std::string Name;       // 給玩家看的名稱
 		int Ap = 0;
+		int Level = 1;          // 解鎖所需玩家等級
 	};
 	struct CatalogAction
 	{
+		std::string Name;
 		int Ap = 0;
+		int Level = 1;
+		bool bFlow = false;     // 流程刻印：不吃修飾（修飾會歸給前一個動作）
 		std::vector<CatalogOption> Options;
 	};
 	struct CatalogMod
 	{
+		std::string Name;
 		int Ap = 0;
 		bool bRestriction = false;   // 限制類修飾：能力點為負
 		std::vector<CatalogOption> Options;
@@ -36,6 +42,10 @@ namespace SkEd
 		virtual ~ISkEdCatalog() = default;
 		virtual const CatalogAction* FindAction(const std::string& Id) const = 0;
 		virtual const CatalogMod* FindMod(const std::string& Id) const = 0;
+		virtual std::string ManaName(const std::string& Key) const = 0;
+		// 清單用：所有可用的動作／修飾 id（已排除引擎不允許或已被合併刻印取代的項目）
+		virtual std::vector<std::string> ActionIds() const = 0;
+		virtual std::vector<std::string> ModIds() const = 0;
 	};
 
 	// ── 資料模型 ──
@@ -102,6 +112,7 @@ namespace SkEd
 
 	constexpr int MaxEnergyTotems = 3;
 	constexpr int MaxManaPerEnergy = 3;
+	constexpr int MaxManaTypesTotal = 3;      // 整個技能整構的 MP 種類上限（特殊方式可由遊戲加大）
 	constexpr int MinArms = 2;
 	constexpr int MaxArms = 8;
 

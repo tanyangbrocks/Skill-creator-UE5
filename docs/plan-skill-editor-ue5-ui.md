@@ -228,3 +228,21 @@ Plugins/SkillEditorUI/
 - UE 5.7→5.9 的升級風險清單：`docs/plan-ue59-upgrade-risks.md`（純靜態推測，未編譯）。
 - 以 Python 建立 UI 材質（柔光圈、圓環）的腳本草稿：`generate_vfx_assets.py`（**從未執行過**，函式名稱未核對）。
 
+## 十三、規則層補完、轉接層與「在遊戲裡開面板」（2026-12-24）
+
+**使用者的目標**：UE5 安裝好、編譯好之後，**能直接在遊戲裡開面板**。
+
+**已完成（雲端）**
+- 規則層補完（`Private/Model/`，純 C++，**111 項測試在雲端全過**，同樣用 `-Werror -Wshadow -Wconversion -fno-rtti -fno-exceptions`）：編輯操作（`SkEdOps`）、復原重做（`SkEdHistory`）、整張圖檢查／摘要／所需等級（`SkEdValidate`）、樣式表（`SkEdStyle`）。測試抓到一個真的錯誤（把動作搬到最後時，目的位置換算錯了，結果沒動），已修正。
+- 對照表：`docs/skill-editor-model-mapping.md`（編輯器模型 ⇄ `FSpellGraph`／`FNodeContent`，依實際讀過的原始碼寫成；列出引擎沒有的功能）。
+- 轉接層（`Private/Adapter/`，**從未編譯**）：目錄（讀刻印庫、圖騰庫、MP 登錄表）、運算式與整張圖雙向轉換。引擎不支援的運算式與流程刻印會回報錯誤並拒絕轉換。
+
+**還沒有的（所以現在還不能開面板）**：所有畫面。以下是建議的第一個切片：
+
+1. **一個自繪的畫布控件** `SSkEdCanvas`（Slate，`OnPaint` 畫節點方框、連線、文字；從 `SkEd::Graph` 讀資料，用 `SkEd::RelayoutGraph` 排版，量測函式用 Slate 的字型量測）。第一步只做：畫出範例圖、平移縮放、點選節點。不依賴任何 `.uasset`。
+2. **一個包裝它的 UUserWidget** `USkEdPanelWidget`（`NativeOnInitialized()` 建立內容，符合專案規則）。
+3. **開啟方式：主控台指令 `SkillEditor.Open`／`SkillEditor.Close`**（外掛內用 `FAutoConsoleCommand` 註冊；指令內 `CreateWidget<USkEdPanelWidget>` 並 `AddToViewport`）。好處：不需要改遊戲本體任何程式、不需要 `.uasset`、不需要綁按鍵，只要把外掛啟用，進遊戲按 `~` 輸入指令即可。限制：打包的 Shipping 版沒有主控台；使用者用 Development 打包，可用。
+4. 之後才加：左側清單、拖曳、磁吸、刻印、右側面板、特效。
+
+**所以達成目標的最短路徑**：升級 5.9 → 用宿主專案（`Hosts/SkillPanelHost/`）編譯外掛 → 做第 1～3 項（約一個切片）→ 進遊戲輸入 `SkillEditor.Open`。這個切片我可以寫，但同樣只能在使用者的機器編譯驗證。
+
