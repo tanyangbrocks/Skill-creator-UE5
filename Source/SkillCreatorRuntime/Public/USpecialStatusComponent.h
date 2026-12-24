@@ -49,6 +49,10 @@ public:
     bool  bIsInvincible            = false; // 無敵：傷害歸零
     bool  bHasBasicElemResistance  = false; // 基礎元素抵抗
     bool  bHasAdvElemResistance    = false; // 進階元素抵抗
+    // 視覺類（2026-12-24；供 HUD 的 UVisionOverlayWidget 與 AI 讀取）
+    bool  bVisionFog               = false; // 視線遮蔽：霧
+    int32 VisionBlackLayers        = 0;     // 視線遮蔽：黑 的層數（0～3）
+    bool  bBlind                   = false; // 失明
 
     // ── 異常狀態 API ──────────────────────────────────────────────────────
     // 新增一個異常/其他特殊狀態（所有權移交本元件）
@@ -69,6 +73,10 @@ public:
     // 由 Owner（角色）在 BeginPlay 主動呼叫，供 ProcessEffects 使用（無 RTTI 不可 dynamic_cast）
     void SetOwnerTarget(IElementalTarget* T) { CachedTarget = T; }
 
+    // 蒸氣暴露（2026-12-24）：呼叫端每幀回報「身體所在格是不是蒸氣（Steam）」。
+    // 在蒸氣內：每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；每滿 2 秒附加 1 層燒傷；離開蒸氣即重新起算。
+    void TickSteamExposure(bool bInSteam, float DeltaTime);
+
     // UI 用：取得目前所有活躍狀態快照（依 StatusId 合併疊加層）
     void GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const;
 
@@ -83,6 +91,13 @@ private:
     IElementalTarget* CachedTarget = nullptr;
     // 凍傷觸發結凍後的 5 秒免疫計時
     float FrostbiteToFrozenCooldown = 0.f;
+    // 著火：距離下一次「+1 層燒傷＋10 點火傷」的累積秒數
+    float OnFireTickTimer = 0.f;
+    // 蒸氣暴露計時
+    float SteamBurnTimer  = 0.f;
+    float SteamFogTimer   = 0.f;
+
+    void ProcessOnFire(float DeltaTime);
 
     void ProcessEffects(float DeltaTime);
     void RecalcAggregates();

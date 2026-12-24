@@ -81,10 +81,10 @@ static const FMaterialData GMatData[] =
       EC::None, 1.0f, 0.f, 0.f, 0.f, 1.0f, 0, 0b0001 },
 
     // ID 12 — Steam（H-6：Opacity 89 + bIsTransparent；Godot MaterialRegistry.cs:22-23）
-    // Density 0.0006（水蒸氣）；GasUpward=2.0；GasHorizontal=0.6；GasLifetime=240 tick
+    // Density 0.0006（水蒸氣）；GasUpward=2.0；GasHorizontal=0.6；GasLifetime=240 tick；ContactEffect=FogVision（碰到蒸氣附加視線遮蔽：霧，沸騰反應設定）
     { P::Gas, 0.0006f, false, 0,   0,   E::Water, false, 0.f,  0, 0.f,  0.f,   89, I::None,          true,  EMaterialCategory::None,  1.0f,
       -1.f, M::Air, M::Air, 0.f, 0,
-      1.0f, 0.f, 2.0f, 0.6f, 240 },
+      1.0f, 0.f, 2.0f, 0.6f, 240, M::Air, EC::FogVision },
 
     // ID 13 — Ash
     // Density 0.3（木灰）；無新欄位非預設值

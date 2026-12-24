@@ -445,6 +445,9 @@ void ASkillCreatorHUD::DrawHUD()
         TArray<FStatusDisplaySnapshot> Snaps;
         Char->SpecialStatusComp->GetStatusSnapshots(Snaps);
         HUDWidget->UpdateAbnormalStatusBar(Snaps);
+        HUDWidget->UpdateVisionOverlay(Char->SpecialStatusComp->bVisionFog,
+                                       Char->SpecialStatusComp->VisionBlackLayers,
+                                       Char->SpecialStatusComp->bBlind);
     }
 
     // ── 等級 / XP / 境界 ─────────────────────────────────────────────

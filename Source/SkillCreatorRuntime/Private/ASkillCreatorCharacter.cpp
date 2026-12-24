@@ -781,6 +781,10 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
             AuraComp->Apply(ContactElem, 3.f, this);
     }
 
+    // 蒸氣暴露（沸騰反應的實體效果）：碰到蒸氣附加「視線遮蔽：霧」，身處蒸氣每 2 秒 +1 層燒傷
+    if (SpecialStatusComp)
+        SpecialStatusComp->TickSteamExposure(CurTileMat == EMaterialType::Steam, DeltaTime);
+
     // P-13/P-14/P-15: 僅在非飛行狀態下修改地面移速與摩擦
     if (!IsFlying())
     {

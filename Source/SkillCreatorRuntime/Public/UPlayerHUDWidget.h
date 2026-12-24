@@ -16,6 +16,7 @@
 
 class UHpMpCircleWidget;
 class UAbnormalStatusBarWidget;
+class UVisionOverlayWidget;
 
 class UCharacterStateComponent;
 class UCanvasPanel;
@@ -75,6 +76,9 @@ public:
     // 異常狀態圖示列（頂部中央）
     void UpdateAbnormalStatusBar(const TArray<FStatusDisplaySnapshot>& Snaps);
 
+    // 視覺類異常狀態疊層（霧／黑／失明；放在最底層，HUD 在其上不被遮）
+    void UpdateVisionOverlay(bool bFog, int32 BlackLayers, bool bBlind);
+
     // 等級 HUD
     void UpdateLevelHUD(int32 Level, float Xp, int32 XpReq,
                         const FString& TierName, FLinearColor TierColor);
@@ -114,6 +118,9 @@ private:
 
     // ── 異常狀態圖示列（頂部中央）───────────────────────────────────────
     TObjectPtr<UAbnormalStatusBarWidget> AbnormalStatusBar = nullptr;
+
+    // ── 視覺類異常狀態疊層（全螢幕，最底層）──────────────────────────────
+    TObjectPtr<UVisionOverlayWidget> VisionOverlay = nullptr;
 
     // ── 基本血魔 bars（左上角或舊版）────────────────────────────────
     // （保留供舊版 Blueprint 子類使用，NativeOnInitialized 自動建立）
@@ -192,6 +199,7 @@ private:
     // ── 私有建構 helper ─────────────────────────────────────────────
     void BuildHpMpCircle(UCanvasPanel* Root);
     void BuildAbnormalStatusBar(UCanvasPanel* Root);
+    void BuildVisionOverlay(UCanvasPanel* Root);
     void BuildCrosshair(UCanvasPanel* Root);
     void BuildOffhandSlot(UCanvasPanel* Root);
     void BuildItemHotbar(UCanvasPanel* Root);

@@ -1,5 +1,31 @@
 #include "FCombatResolver.h"
 #include "ICombatant.h"
+#include "ElementCounter.h"
+#include "UElementalAuraComponent.h"
+#include "AVoxelWorldActor.h"
+#include "TileWorld3D.h"
+#include "WorldScale.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+
+// 受擊者身體所在格是否為水（Water 材質）。用於「身在水中受到的雷傷 ×2」。
+// 以 actor 座標換算 tile（與 ASkillCreatorCharacter::ApplyEnvironmentalDamage 相同的取法）。
+static bool IsTargetInWater(ICombatant& Target)
+{
+    AActor* A = Target.AsActor();
+    if (!A) return false;
+    UWorld* W = A->GetWorld();
+    if (!W) return false;
+    FTileWorld3D* TW = nullptr;
+    for (TActorIterator<AVoxelWorldActor> It(W); It; ++It)
+    {
+        TW = It->GetTileWorld();
+        break;
+    }
+    if (!TW) return false;
+    const FGridPos P = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
+    return TW->GetTile(P.X, P.Y, P.Z) == EMaterialType::Water;
+}
 
 // ── 私有輔助 ────────────────────────────────────────────────────────────────
 
@@ -88,6 +114,22 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     if (!CheckHitDodge(Def, Atk)) return;
 
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus());
+
+    // 元素克制（docs/設定-元素作用與克制.md §四）：用「被打前」的元素集合。
+    // 攻方元素＝這次傷害帶的元素（攻擊者實體身上的元素要等簽章加入攻擊者 ICombatant* 後才能併入）。
+    // 乘區在元素抗性之前；抗性、能量防禦、暴擊照原順序疊後面。
+    if (Elem != ESkillElementType::None)
+    {
+        TArray<ESkillElementType> AtkSet;
+        AtkSet.Add(Elem);
+        TArray<ESkillElementType> DefSet;
+        if (const UElementalAuraComponent* Aura = Target.GetAuraComp())
+            Aura->GetElementSet(DefSet);
+        Dmg *= ElementCounter::DamageMultiplier(AtkSet, DefSet);
+    }
+    // 身在水中受到的任何雷元素傷害 ×2（已定：通則，不限超載）
+    if (Elem == ESkillElementType::Thunder && IsTargetInWater(Target))
+        Dmg *= 2.f;
 
     float Final;
     if (Target.HasBasicElemResistance())

@@ -26,6 +26,11 @@ namespace AbnormalStatusId
     static const FName ExtremeFear   = TEXT("ExtremeFear");
     static const FName BadLuck       = TEXT("BadLuck");
     static const FName MiningFatigue = TEXT("MiningFatigue");
+    // 2026-12-24 新增（設定見 docs/設定-元素作用與克制.md §二；尾端追加）
+    static const FName OnFire        = TEXT("OnFire");        // 著火
+    static const FName VisionFog     = TEXT("VisionFog");     // 視線遮蔽：霧
+    static const FName VisionBlack   = TEXT("VisionBlack");   // 視線遮蔽：黑
+    static const FName Blind         = TEXT("Blind");         // 失明
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -42,7 +47,7 @@ namespace AbnormalStatusId
     static const FName Rage         = TEXT("Rage");         // 憤怒
     static const FName Madness      = TEXT("Madness");      // 瘋狂
     static const FName Illusion     = TEXT("Illusion");     // 幻象
-    static const FName Weakness     = TEXT("Weakness");     // 虛弱
+    static const FName Weakness     = TEXT("Weakness");     // 虛弱（2026-12-24 已實作 FWeaknessStatus）
     static const FName Aging        = TEXT("Aging");        // 老化
     static const FName Curse        = TEXT("Curse");        // 詛咒
     static const FName Tracked      = TEXT("Tracked");      // 被追蹤
@@ -384,4 +389,72 @@ public:
     FText GetDisplayName() const override { return FText::FromString(TEXT("進階元素抵抗")); }
     EAbnormalPolarity GetPolarity()             const override { return EAbnormalPolarity::Positive; }
     bool  GetHasAdvancedElemResistance()        const override { return true; }
+};
+
+// ─── 2026-12-24 新增狀態（設定：docs/設定-元素作用與克制.md §二）──────────────────
+
+// 虛弱（可疊 5，3s，每層：物理／能量攻擊力、物理／能量防禦、移速各 -10%，加算最多 -50%）
+// 每層獨立計時（與燒傷等現有疊層狀態一致）。
+// 接線現況：移速（TotalSpeedPenalty）與物理防禦（GetStatusDefensePenalty）已有消費端；
+// 攻擊力懲罰與能量防禦懲罰目前沒有消費端（見 docs/設定-元素作用與克制.md「接線缺口」）。
+class FWeaknessStatus final : public FAbnormalStatusEffect
+{
+    int32 MaxStacksVal;
+public:
+    static constexpr float PenaltyPerStack = 0.1f;
+    explicit FWeaknessStatus(float Duration = 3.f, int32 MaxS = 5)
+        : MaxStacksVal(MaxS) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Weakness; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("虛弱")); }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return MaxStacksVal; }
+    float GetAttackPenalty()  const override { return PenaltyPerStack; }
+    float GetDefensePenalty() const override { return PenaltyPerStack; }
+    float GetSpeedPenalty()   const override { return PenaltyPerStack; }
+};
+
+// 著火（不可疊，5s，重複施加＝刷新）
+// 每 1 秒附加 1 層燒傷並造成 10 點火元素傷害（HP<=5% 停止，不致命）——
+// 這段由 USpecialStatusComponent 處理（需要操作同一元件的其他狀態）。
+// 進入水／被潮濕／結凍時熄滅，也在元件裡處理。
+// 尚未接線：光源（亮度 10）、環境溫度 +30°C、傳染實體／可燃材質／可燃掉落物、火焰特效。
+class FOnFireStatus final : public FAbnormalStatusEffect
+{
+public:
+    static constexpr float TickInterval = 1.f;
+    static constexpr float DamagePerTick = 10.f;
+    explicit FOnFireStatus(float Duration = 5.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::OnFire; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("著火")); }
+};
+
+// 視線遮蔽：霧（不可疊，3s）。畫面白霧由 UVisionOverlayWidget 顯示；本身無數值效果。
+class FVisionFogStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FVisionFogStatus(float Duration = 3.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::VisionFog; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("視線遮蔽：霧")); }
+};
+
+// 視線遮蔽：黑（可疊 3，每層 3s）；疊滿第 3 層時由 USpecialStatusComponent 觸發「失明」並清掉所有黑層。
+class FVisionBlackStatus final : public FAbnormalStatusEffect
+{
+    int32 MaxStacksVal;
+public:
+    explicit FVisionBlackStatus(float Duration = 3.f, int32 MaxS = 3)
+        : MaxStacksVal(MaxS) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::VisionBlack; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("視線遮蔽：黑")); }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return MaxStacksVal; }
+};
+
+// 失明（不可疊，1.5s）：畫面整片黑，HUD 保留。獨立狀態，任何來源都可直接施加。
+class FBlindStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FBlindStatus(float Duration = 1.5f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Blind; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("失明")); }
 };

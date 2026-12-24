@@ -15,6 +15,7 @@
 #include "ItemRegistry.h"
 #include "ItemId.h"
 #include "CharacterStats.h"
+#include "ElementCounter.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -211,6 +212,80 @@ bool FSkillCreatorCoreTest_WeaponCategory::RunTest(const FString&)
         TestFalse(*FString::Printf(TEXT("類別 %d 有顯示名稱"), (int32)i), WeaponCategoryDisplayName((EWeaponCategory)i).IsEmpty());
     TestFalse(TEXT("長槍與槍械顯示名稱不同"),
         WeaponCategoryDisplayName(EWeaponCategory::Spear).EqualTo(WeaponCategoryDisplayName(EWeaponCategory::Gun)));
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  元素克制（docs/設定-元素作用與克制.md §三、§四）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ElementCounterTable,
+    "SkillCreatorCore.Element.CounterTable",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ElementCounterTable::RunTest(const FString&)
+{
+    using E = ESkillElementType;
+    // 已定的單向關係
+    TestTrue(TEXT("火剋木（已定）"),   ElementCounter::Counters(E::Fire, E::Wood));
+    TestFalse(TEXT("木不被金剋（已定）"), ElementCounter::Counters(E::Metal, E::Wood));
+    TestTrue(TEXT("木剋水（已定）"),   ElementCounter::Counters(E::Wood, E::Water));
+    TestFalse(TEXT("水不被土剋（已定）"), ElementCounter::Counters(E::Earth, E::Water));
+    TestFalse(TEXT("木不被暗剋（已定）"), ElementCounter::Counters(E::Dark, E::Wood));
+    TestFalse(TEXT("光不剋毒（已定）"), ElementCounter::Counters(E::Light, E::Poison));
+    TestFalse(TEXT("暗不被雷剋（已定）"), ElementCounter::Counters(E::Thunder, E::Dark));
+    TestTrue(TEXT("毒剋土（已定）"),   ElementCounter::Counters(E::Poison, E::Earth));
+    TestTrue(TEXT("金剋冰（已定）"),   ElementCounter::Counters(E::Metal, E::Ice));
+    // 互剋四組
+    auto Mutual = [this](E A, E B, const TCHAR* Name)
+    {
+        TestTrue(Name, ElementCounter::Counters(A, B) && ElementCounter::Counters(B, A));
+    };
+    Mutual(E::Fire, E::Ice, TEXT("火⇄冰互剋"));
+    Mutual(E::Earth, E::Wind, TEXT("土⇄風互剋"));
+    Mutual(E::Wood, E::Poison, TEXT("木⇄毒互剋"));
+    Mutual(E::Light, E::Dark, TEXT("光⇄暗互剋"));
+
+    // 平衡上限：每個元素「單向剋」「單向被剋」各最多 2 個（互剋不計）
+    for (uint8 i = 1; i <= (uint8)E::Poison; ++i)
+    {
+        int32 OneWayOut = 0, OneWayIn = 0;
+        for (uint8 j = 1; j <= (uint8)E::Poison; ++j)
+        {
+            if (i == j) continue;
+            const bool Out = ElementCounter::Counters((E)i, (E)j);
+            const bool In  = ElementCounter::Counters((E)j, (E)i);
+            if (Out && !In) ++OneWayOut;
+            if (In && !Out) ++OneWayIn;
+        }
+        TestTrue(*FString::Printf(TEXT("元素 %d 單向剋 <= 2"), (int32)i),   OneWayOut <= 2);
+        TestTrue(*FString::Printf(TEXT("元素 %d 單向被剋 <= 2"), (int32)i), OneWayIn  <= 2);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ElementCounterMultiplier,
+    "SkillCreatorCore.Element.CounterMultiplier",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ElementCounterMultiplier::RunTest(const FString&)
+{
+    using E = ESkillElementType;
+    using TS = TArray<ESkillElementType>;
+    TestEqual(TEXT("無關係 ×1"),                 ElementCounter::DamageMultiplier(TS{E::Light}, TS{E::Metal}), 1.f);
+    TestEqual(TEXT("空集合 ×1"),                 ElementCounter::DamageMultiplier(TS{E::Fire}, TS{}), 1.f);
+    TestEqual(TEXT("火打金 1 次克制 ×2"),        ElementCounter::DamageMultiplier(TS{E::Fire}, TS{E::Metal}), 2.f);
+    TestEqual(TEXT("水打木 被克 1 次 ×0.5"),     ElementCounter::DamageMultiplier(TS{E::Water}, TS{E::Wood}), 0.5f);
+    TestEqual(TEXT("火打冰 互剋 ×2"),            ElementCounter::DamageMultiplier(TS{E::Fire}, TS{E::Ice}), 2.f);
+    TestEqual(TEXT("冰打火 互剋 ×2"),            ElementCounter::DamageMultiplier(TS{E::Ice}, TS{E::Fire}), 2.f);
+    TestEqual(TEXT("火木打金土 2 次 ×4"),        ElementCounter::DamageMultiplier(TS{E::Fire, E::Wood}, TS{E::Metal, E::Earth}), 4.f);
+    TestEqual(TEXT("木毒打土水 3 次 ×6"),        ElementCounter::DamageMultiplier(TS{E::Wood, E::Poison}, TS{E::Earth, E::Water}), 6.f);
+    TestEqual(TEXT("重複元素只算一次"),          ElementCounter::DamageMultiplier(TS{E::Fire, E::Fire}, TS{E::Metal, E::Metal}), 2.f);
+    // 上限：4 次 ×8（木剋土水毒、火剋金木冰共 ≥4 次）
+    TestEqual(TEXT("克制次數上限 ×8"),
+        ElementCounter::DamageMultiplier(TS{E::Wood, E::Fire}, TS{E::Earth, E::Water, E::Metal, E::Poison, E::Ice}), 8.f);
+    // 被克也封頂：土被木、毒剋；對木毒的防守者攻擊 → 0.125 下限
+    TestEqual(TEXT("被克上限 ×0.125"),
+        ElementCounter::DamageMultiplier(TS{E::Earth, E::Water}, TS{E::Wood, E::Poison, E::Ice}), 0.125f);
     return true;
 }
 
