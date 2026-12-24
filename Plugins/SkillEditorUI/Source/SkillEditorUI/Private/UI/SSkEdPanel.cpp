@@ -860,12 +860,24 @@ void SSkEdPanel::LoadSample()
 	if (!E) { return; }
 	E->X = 80.f; E->Y = 60.f; E->Mana = { "mo_fa" };
 	G.Entry = E->Id; G.BaseMp = 20;
-	SkEd::Node* Rq = Add("Structure", "Require");
-	SkEd::Node* If = Add("Structure", "If");
-	SkEd::Node* X1 = Add("Structure", "Execute");
-	SkEd::Node* X2 = Add("Structure", "Execute");
-	SkEd::Node* X3 = Add("Structure", "Execute");
+	const int EIdEarly = E->Id;
+	const int RqIdEarly = SkEd::AddNode(G, "Structure", "Require", 0.f, 0.f).Id;
+	const int IfIdEarly = SkEd::AddNode(G, "Structure", "If", 0.f, 0.f).Id;
+	const int X1IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	const int X2IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	const int X3IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	E = G.FindNode(EIdEarly);
+	SkEd::Node* Rq = G.FindNode(RqIdEarly);
+	SkEd::Node* If = G.FindNode(IfIdEarly);
+	SkEd::Node* X1 = G.FindNode(X1IdEarly);
+	SkEd::Node* X2 = G.FindNode(X2IdEarly);
+	SkEd::Node* X3 = G.FindNode(X3IdEarly);
 	if (!Rq || !If || !X1 || !X2 || !X3) { return; }
+	// AddNode 會讓 G.Nodes 重新配置，先前拿到的指標全部失效：用 id 重新取得
+	{
+		const int EId = E->Id, RqId = Rq->Id, IfId = If->Id, X1Id = X1->Id, X2Id = X2->Id, X3Id = X3->Id;
+		E = G.FindNode(EId); Rq = G.FindNode(RqId); If = G.FindNode(IfId); X1 = G.FindNode(X1Id); X2 = G.FindNode(X2Id); X3 = G.FindNode(X3Id);
+	}
 	G.Contents[Rq->Id].Cond = SkEd::MakeCmp(SkEd::MakeAttr(SkEd::MakeSelfEntity(), "血量"), ">", SkEd::MakeConst(100));
 	G.Contents[If->Id].Cond = SkEd::MakeCmp(SkEd::MakeAttr(SkEd::MakeNearestEntity(0, 10), "血量"), "<", SkEd::MakeConst(50));
 	auto Act = [&D](const char* Id, const char* Option) { SkEd::Act A = SkEd::MakeAction(Id, D->Catalog); if (Option && *Option) A.Option = Option; return A; };
