@@ -29,6 +29,11 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 ## 其他專案要使用技能系統時
 技能系統（`Plugins/AbilitySystem`、`Plugins/SkillEditorUI`）會以目錄連結（`link-plugins.ps1`）掛進其他專案。**在其他專案工作的 AI 必須先讀 `docs/使用技能系統-給AI.md`**（絕對規則：外掛原始碼只有 repo 一份、不得依賴遊戲、只透過注入點接入、列舉只能尾端追加、改 .h 要 Rebuild）。
 
+## 目前工作範圍（2026-12-24 使用者確認）：只做技能面板，不碰 `sandbox`
+- 現在的工作目標只有「技能節點圖面板」：`Plugins/AbilitySystem`、`Plugins/SkillEditorUI`、`Hosts/SkillPanelHost`、網頁／C++ 原型與相關文件；工作分支是 `claude/skill-module-split-plan`。
+- `sandbox` 分支（競技場沙盒、`ASandboxGameMode` 等）與這項工作**完全無關**，只是未來可能拿來測試的媒介之一。**現在不要編譯、修改、合併、更新它**，也不要把本分支合進 `sandbox` 或 `main`（除非使用者明說）。
+- 驗證面板用 `Hosts/SkillPanelHost`（`Hosts\SkillPanelHost\build-panel-only.ps1 -Test`，約 5 分鐘），不需要編譯整個遊戲專案。整專案編譯只在要確認技能系統沒有拖壞其他模組時才做。
+
 ## 必讀文件
 - `實作進度.md` — 目前里程碑狀態、最新完成、UE5 待辦（**每次啟動先看這裡**）
 - `docs/plan-ue5-migration.md` — 遷移計畫（M-0~M-10），**主要工作指引**
