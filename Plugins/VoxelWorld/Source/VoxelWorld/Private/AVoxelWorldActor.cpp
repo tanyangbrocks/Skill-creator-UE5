@@ -248,10 +248,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
 
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
-    Streaming.Tick(TileWorld, PCX, PCY, PCZ, /*StreamRadius=*/2, /*CARadius=*/2);
+    // StreamRadius=8 → 8m 可見範圍（ChunkSize=16 tiles × 6.25cm = 1m/chunk × 8 = 8m）。
+    // 原本 =2 只有 2m，玩家走 0.5s 就到邊緣，看起來像「地圖沒有載入」。
+    Streaming.Tick(TileWorld, PCX, PCY, PCZ, /*StreamRadius=*/8, /*CARadius=*/2);
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
-        Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/4);
+        Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/10);
 
     // DECO-2：偵測新增/淘汰 chunk，廣播裝飾系統用的 delegate
     // Set diff O(N)，N = active chunk 數（StreamRadius=2 → 最多 5³=125 個），開銷可接受
@@ -290,17 +292,29 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         }
     }
 
+    // 排序：最接近玩家的 MegaChunk 優先重建（地表 > 天空/地下）。
+    // 原本 TSet 迭代順序不定，天空 chunk（純空氣）常比地表更早被重建，造成玩家看到黑畫面 7 秒。
+    const int32 PlayerMCX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
+    const int32 PlayerMCY = MegaFloorDiv(PCY, WorldScale::MegaChunkMult);
+    const int32 PlayerMCZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+    TArray<FIntVector> SortedDirty = DirtyMegaChunks.Array();
+    SortedDirty.Sort([&](const FIntVector& A, const FIntVector& B) {
+        const int32 DA = FMath::Abs(A.X - PlayerMCX) + FMath::Abs(A.Y - PlayerMCY) + FMath::Abs(A.Z - PlayerMCZ);
+        const int32 DB = FMath::Abs(B.X - PlayerMCX) + FMath::Abs(B.Y - PlayerMCY) + FMath::Abs(B.Z - PlayerMCZ);
+        return DA < DB;
+    });
+
     // Bug-4 修復：每個 MegaChunk 最短 0.5s 才能重建一次，防止 chunk 持續生成觸發連鎖重建。
-    // 同時每幀最多只重建 1 個 MegaChunk（break）：每次 rebuild 耗 ~400ms，若 8 個 MC 同幀全
-    // 重建 = 單幀卡 3.2 秒；限 1 個 / 幀讓幀時間上限 ≤ 400ms，地形逐格載入而非一次性凍結。
+    // 每幀最多重建 2 個 MC（GreedyMesher 加快取後單次 ~30ms，2× = 60ms，可接受）。
     const double NowSec = FPlatformTime::Seconds();
-    for (const FIntVector& MC : DirtyMegaChunks)
+    int32 RebuiltThisFrame = 0;
+    for (const FIntVector& MC : SortedDirty)
     {
         if (const double* Last = MCLastRebuildTime.Find(MC))
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
         RebuildMegaChunk(MC);
-        break; // 每幀最多重建 1 個 MC，避免多 MC 同幀累積成秒級卡頓
+        if (++RebuiltThisFrame >= 2) break;
     }
 
     // W-E：草地回復
@@ -374,6 +388,16 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
 
     UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] RebuildMegaChunk MC(%d,%d,%d) alreadyCreated=%d"),
         MC.X, MC.Y, MC.Z, CreatedMegaChunks.Contains(MC) ? 1 : 0);
+
+    // 診斷：在 MC 中心畫紅色 debug box（10秒），確認 chunk 世界座標是否正確
+    {
+        constexpr int32 Side = WorldScale::MegaChunkMult * WorldScale::ChunkSize;
+        const float S = WorldScale::TileSizeCm;
+        const FVector MCMin(MC.X * Side * S, MC.Z * Side * S,
+            (static_cast<float>(WorldHeight) - static_cast<float>((MC.Y + 1) * Side)) * S);
+        DrawDebugBox(GetWorld(), MCMin + FVector(Side * S * 0.5f, Side * S * 0.5f, Side * S * 0.5f),
+            FVector(Side * S * 0.5f), FColor::Red, false, 10.f, 0, 10.f);
+    }
 
     FRealtimeMeshStreamSet StreamSet = FGreedyMesher::Build(TileWorld, MC);
 

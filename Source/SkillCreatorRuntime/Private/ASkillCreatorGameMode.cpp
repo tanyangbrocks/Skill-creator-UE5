@@ -152,9 +152,14 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
                 // 嵌進地裡。加上這個垂直偏移，讓膠囊體底部（腳）剛好對齊到 PlacementTile
                 // 那格的下緣＝地表頂面，真正站在地表上而不是嵌入地下。
                 const float FeetAlignOffset = WorldScale::CapsuleHalfHeight - WorldScale::TileSizeCm;
-                Char->SetActorLocation(WorldScale::TileToWorld(
+                const FVector PlacedLoc = WorldScale::TileToWorld(
                     FGridPos(PlacementTile.X, PlacementTile.Y, PlacementTile.Z), VW->WorldHeight)
-                    + FVector(0.f, 0.f, FeetAlignOffset));
+                    + FVector(0.f, 0.f, FeetAlignOffset);
+                Char->SetActorLocation(PlacedLoc);
+                UE_LOG(LogTemp, Log,
+                    TEXT("[GameMode] Player placed: Tile=(%d,%d,%d) CenterZ=%.1f FeetZ=%.1f FeetAlignOff=%.2f"),
+                    PlacementTile.X, PlacementTile.Y, PlacementTile.Z,
+                    PlacedLoc.Z, PlacedLoc.Z - WorldScale::CapsuleHalfHeight, FeetAlignOffset);
 
             }
 

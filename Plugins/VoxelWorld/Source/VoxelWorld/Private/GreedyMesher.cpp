@@ -252,6 +252,9 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
         PolyGroupBuilder.Add(Q.Mat);
         PolyGroupBuilder.Add(Q.Mat);
     }
+    UE_LOG(LogTemp, Log, TEXT("[Mesher] MC(%d,%d,%d) Filter=%d Triangles=%d Vertices=%d"),
+        MegaChunkCoord.X, MegaChunkCoord.Y, MegaChunkCoord.Z,
+        static_cast<int32>(Filter), TriBuilder.Num(), PosBuilder.Num());
 
     return MoveTemp(StreamSet);
 }
