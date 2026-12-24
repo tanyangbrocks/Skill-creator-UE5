@@ -87,6 +87,14 @@ namespace SkEd
 			const bool bMid = Near(Rot, 360.f, 1.f) && Near(Scale, 1.35f, 0.01f);
 			SpinPose(SpinDuration + 0.1f, Rot, Scale);
 			R.Check(bMid && Near(Rot, 0.f) && Near(Scale, 1.f), "動畫：MP 徽記旋轉 45% 處轉 360° 放大 1.35 倍，結束後復原");
+			bool bEmbersOk = true;
+			for (int I = 0; I < 50 && bEmbersOk; ++I)
+			{
+				const EmberState A = EmberAt(I, 3.f, 800.f, 600.f);
+				const EmberState B = EmberAt(I, 3.f, 800.f, 600.f);
+				bEmbersOk = A.X == B.X && A.Y == B.Y && A.Alpha >= 0.f && A.Alpha <= 1.f && A.Size >= 1.f && A.Size <= 3.f;
+			}
+			R.Check(bEmbersOk && EmberAt(1, 0.f, 800.f, 600.f).X != EmberAt(2, 0.f, 800.f, 600.f).X, "動畫：背景火星同一顆同一刻位置固定、不透明度在 0～1、各顆不同");
 			R.Check(Near(FlowDistance(100.f, 0.f, 2.f, 0.f), 0.f) && Near(FlowDistance(100.f, 1.f, 2.f, 0.f), 50.f) && Near(FlowDistance(100.f, 2.f, 2.f, 0.f), 0.f), "動畫：流動光點沿折線循環");
 		}
 

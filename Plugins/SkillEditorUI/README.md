@@ -2,7 +2,7 @@
 
 遊戲內技能節點編輯器外掛（Runtime 類型，打包後玩家可操作）。可從本 repo 整個資料夾複製到其他遊戲。
 
-**狀態（2026-12-24）**：有「規則層」（含編輯操作、檢查、摘要、復原、樣式）與「轉接層」（對 AbilitySystem 的目錄與存檔互轉），**畫面層寫了兩刀（Slate 畫布＋整體版面與檢查器；`SkillEditor.Open` 主控台指令開面板），尚未編譯、沒看過畫面**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
+**狀態（2026-12-24）**：有「規則層」（含編輯操作、檢查、摘要、復原、樣式）與「轉接層」（對 AbilitySystem 的目錄與存檔互轉），**畫面層寫了三刀（Slate 畫布、整體版面與檢查器、拖放／對話框／儲存載入／動畫），`SkillEditor.Open` 主控台指令開面板；尚未編譯、沒看過畫面。與原型的差異見 `docs/ui-面板與原型差異清單.md`**；尚未在 UE5 編譯過（`EnabledByDefault: false`，也沒有加進 `.uproject`，不會影響現有遊戲的編譯）。
 
 ## 結構
 ```
@@ -19,14 +19,17 @@ Source/SkillEditorUI/
     SkEdHistory.h                   復原／重做（整張圖快照）
     SkEdValidate.*                  整張圖的檢查、摘要文字、需要的玩家等級
     SkEdStyle.h                     樣式表（顏色、版面常數）
-    SkEdModelTests.*, SkEdOpsTests.cpp, SkEdTestSupport.h   測試案例（111 項）
+    SkEdExprEdit.*, SkEdView.*, SkEdAnim.*   運算式編輯、視角與命中、動畫曲線
+    SkEdModelTests.*, SkEdOpsTests.cpp, SkEdViewTests.cpp, SkEdTestSupport.h   測試案例（182 項）
   Private/Adapter/                  轉接層：用到 UE 型別與 AbilitySystem（**從未編譯過**）
     SkEdEngineCatalog.*             用 FTotemLibrary／FNodeContentLowering／FManaTypeRegistry 實作 ISkEdCatalog
     SkEdExprConvert.*               運算式 ⇄ FEngraveExpr（引擎沒有的功能會回報錯誤）
     SkEdGraphConvert.*              節點圖 ⇄ FSpellGraph＋FSpellGraphContents
     SkEdStrings.h                   std::string ⇄ FString／FName
-  Public/SkEdSlateHostWidget.h, SkEdPanelWidget.h   畫面層（UMG 包裝）：USkEdSlateHostWidget（把 Slate 面板放進 WidgetTree）、USkEdPanelWidget（面板；Open／Close）
-  Private/UI/SkEdDocument.h         面板正在編輯的文件：圖、復原歷史、目錄、選取、提示
+  Public/SkEdHostApi.h              遊戲端介面：FSkEdHost（玩家等級、MP 種類上限、儲存回呼、關閉通知、載入既有技能）
+  Public/SkEdSlateHostWidget.h, SkEdPanelWidget.h   畫面層（UMG 包裝）：USkEdSlateHostWidget、USkEdPanelWidget（Open／OpenWith／Close）
+  Private/UI/SkEdDocument.*         面板正在編輯的文件：圖、復原歷史、目錄、選取、名稱、未儲存標記、彈出訊息、載入／儲存
+  Private/UI/SkEdDragDrop.*         拖放物件與清單項目元件
   Private/UI/SSkEdPanel.*           Slate 整體版面：頂列、左側新增節點、右側檢查器（檢查、摘要、節點參數、條件運算式編輯樹、動作與修飾）
   Private/UI/SSkEdCanvas.*          Slate 畫布：畫節點與連線、平移縮放、選取、拖曳與磁吸連線；位置與命中判斷用 Model/SkEdView
   Private/UI/SkEdSlateHostWidget.cpp, SkEdPanelWidget.cpp, SkEdConsole.cpp   控件實作與 SkillEditor.Open／Close 指令

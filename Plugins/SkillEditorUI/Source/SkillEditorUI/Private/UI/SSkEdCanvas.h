@@ -1,6 +1,7 @@
-// 技能節點編輯器的畫布（Slate）。畫節點（標題、本體文字、埠）與連線；拖空白處平移、滾輪以游標為中心縮放、
-// 點選節點、拖曳節點（連同下游整串；放開時靠近可連接的埠就接上，同網頁原型的磁吸）。
-// 位置、縮放、命中、磁吸全部用規則層（Model/SkEdView.h、SkEdLayout.h），這裡只負責畫和轉接滑鼠事件。
+// 技能節點編輯器的畫布（Slate）。畫節點與連線（含光暈、出場動畫、流動光點、端點轉動弧）、背景火星與格線、懸空刻印、垃圾桶；
+// 操作：拖空白處平移、滾輪縮放、點選節點、拖曳節點（連同下游整串，放開時靠近可連接的埠就接上）、從接孔拖出連線、
+// 點已連接的接孔斷線、拖節點到垃圾桶刪除、接受左側清單與懸空刻印的拖放。
+// 位置、縮放、命中、磁吸、動畫曲線全部用規則層（Model/），這裡只負責畫和轉接滑鼠事件。
 // ⚠️ 在沒有 UE5 的環境寫成，尚未編譯、尚未在畫面上看過。
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "Model/SkEdView.h"
 #include <map>
 #include <set>
+#include <string>
 
 class FSkEdDocument;
 
@@ -24,9 +26,10 @@ public:
 
 	void Construct(const FArguments& InArgs);
 
-	// 在畫面中央新增一個節點並選取它；回傳是否成功（例如能量圖騰已達上限會失敗，原因寫進文件的提示）
-	bool AddNodeAtCenter(const std::string& Kind, const std::string& Structure);
+	// 左側清單「點一下新增」：加在畫面中央偏上，連續新增每次偏移 24px（同網頁原型 spawnPos）
+	bool AddNodeNearCenter(const std::string& Kind, const std::string& Structure);
 	void ResetView();
+	float GetZoom() const { return Camera.Zoom; }
 
 	// SWidget
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -37,33 +40,53 @@ public:
 	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override;
+	virtual void OnDragLeave(const FDragDropEvent& DragDropEvent) override;
+	virtual FReply OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override;
 
 private:
-	enum class EDrag : uint8 { None, Pan, Node };
+	enum class EDrag : uint8 { None, Pan, Node, Link, Trash, FloatPress };
 
 	static FLinearColor ColorOf(uint32 Rgb, float Alpha = 1.f);
 	SkEd::Vec2 CursorInView(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) const;
-	void OnDocumentChanged();
+	SkEd::Vec2 ToView(SkEd::Vec2 World) const;
+	FSlateRect TrashRect() const;
+	bool IsOverTrash(SkEd::Vec2 View) const;
+	int32 HitFloating(SkEd::Vec2 World) const;
 	void BeginNodeMove();
-	void ApplyDrop();
+	void ApplyNodeDrop(SkEd::Vec2 CursorView);
+	EActiveTimerReturnType AnimTick(double CurrentTime, float DeltaTime);
+	void OnDocumentChanged();
+	bool PlaceNode(const std::string& Kind, const std::string& Structure, SkEd::Vec2 TopLeftWorld);
+	void InsertIntoNode(int NodeId, bool bAction, const std::string& CatalogId, SkEd::Floating* FromFloat);
 
 	TSharedPtr<FSkEdDocument> Doc;
 	SkEd::Camera Camera;
-	mutable FVector2D LastSize = FVector2D(1280.0, 720.0);   // 上一次繪製時的畫布大小（算「畫面中央」用）
+	mutable FVector2D LastSize = FVector2D(1280.0, 720.0);
 
 	EDrag Drag = EDrag::None;
 	SkEd::Vec2 DragStartCursor;
 	SkEd::Camera DragStartCamera;
 	SkEd::Vec2 DragStartWorld;
+	SkEd::Vec2 LinkCursorWorld;
 	int32 DragRoot = 0;
+	int32 LinkFromNode = 0;
+	std::string LinkFromPort;
+	int32 PressedFloat = 0;
+	double TrashPressTime = 0.0;
 	std::set<int> DragChain;
 	std::map<int, SkEd::Vec2> DragStartPositions;
 	bool bDragMoved = false;
-	bool bDetached = false;
-	SkEd::MagnetResult Magnet;      // 目前拖曳位置的磁吸預覽
+	bool bTrashHot = false;
+	SkEd::MagnetResult Magnet;
 
 	FSlateRoundedBoxBrush NodeBrush;
 	FSlateRoundedBoxBrush NodeSelectedBrush;
 	FSlateRoundedBoxBrush PortBrush;
 	FSlateRoundedBoxBrush MagnetBrush;
+	FSlateRoundedBoxBrush GlowBrush;
+	FSlateRoundedBoxBrush DotBrush;
+	FSlateRoundedBoxBrush ChipBrush;
+	FSlateRoundedBoxBrush TrashBrush;
 };

@@ -41,6 +41,16 @@ namespace SkEd
 	// MP 換色時徽記的旋轉與縮放：T 為經過秒數（超過 SpinDuration 回傳 0 度、縮放 1）
 	void SpinPose(float T, float& OutRotDeg, float& OutScale);
 
+	// 背景飄散火星（網頁原型約 240 顆，這裡由呼叫端決定顆數）：第 Index 顆在 TimeSeconds 時的位置（畫布內像素）、大小、不透明度。
+	// 每顆有固定的起點、上升速度（約 14～106 px/s）、橫向搖擺與壽命（4～16 秒），壽命循環；位置只由 (Index, Time, W, H) 決定。
+	struct EmberState
+	{
+		float X = 0.f, Y = 0.f;
+		float Size = 1.f;
+		float Alpha = 0.f;
+	};
+	EmberState EmberAt(int Index, float TimeSeconds, float Width, float Height);
+
 	// 沿折線（總長 Length）流動的光點：Phase 為 0～1 的循環相位，回傳距離起點多遠
 	float FlowDistance(float Length, float TimeSeconds, float PeriodSeconds, float PhaseOffset);
 }

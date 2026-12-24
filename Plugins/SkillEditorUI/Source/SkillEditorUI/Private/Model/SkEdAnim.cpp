@@ -167,6 +167,36 @@ namespace SkEd
 		}
 	}
 
+	namespace
+	{
+		// 0～1 的雜湊亂數：同一個 (Index, Salt) 永遠同一個值
+		float Hash01(int Index, int Salt)
+		{
+			unsigned X = static_cast<unsigned>(Index) * 374761393u + static_cast<unsigned>(Salt) * 668265263u;
+			X = (X ^ (X >> 13)) * 1274126177u;
+			X ^= X >> 16;
+			return static_cast<float>(X & 0xFFFFFFu) / static_cast<float>(0x1000000u);
+		}
+	}
+
+	EmberState EmberAt(int Index, float TimeSeconds, float Width, float Height)
+	{
+		const float Life = 4.f + Hash01(Index, 1) * 12.f;                 // 4～16 秒
+		const float Rise = 14.f + Hash01(Index, 2) * 92.f;               // 上升速度 14～106 px/s
+		const float Phase0 = Hash01(Index, 3);
+		float Phase = TimeSeconds / Life + Phase0;
+		Phase -= std::floor(Phase);
+		EmberState E;
+		const float BaseX = Hash01(Index, 4) * Width;
+		const float Sway = std::sin(TimeSeconds * (0.6f + Hash01(Index, 5)) + Hash01(Index, 6) * 6.2831853f) * (8.f + Hash01(Index, 7) * 16.f);
+		E.X = BaseX + Sway;
+		const float StartY = Height * (0.6f + Hash01(Index, 8) * 0.5f);
+		E.Y = StartY - Rise * Phase * Life;
+		E.Size = 1.f + Hash01(Index, 9) * 2.f;
+		E.Alpha = std::sin(Phase * 3.14159265f) * (0.35f + Hash01(Index, 10) * 0.55f);
+		return E;
+	}
+
 	float FlowDistance(float Length, float TimeSeconds, float PeriodSeconds, float PhaseOffset)
 	{
 		if (Length <= 0.f || PeriodSeconds <= 0.f)

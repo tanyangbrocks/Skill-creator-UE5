@@ -24,10 +24,14 @@ void USkEdPanelWidget::NativeOnInitialized()
 
 FReply USkEdPanelWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	// 按鍵交給 Slate 面板處理（復原／重做快捷鍵、Esc＝返回，有未儲存變更時會先問）
+	if (USkEdSlateHostWidget* Host = Cast<USkEdSlateHostWidget>(WidgetTree ? WidgetTree->RootWidget : nullptr))
 	{
-		Close();
-		return FReply::Handled();
+		const FReply Reply = Host->ForwardKeyDown(InGeometry, InKeyEvent);
+		if (Reply.IsEventHandled())
+		{
+			return Reply;
+		}
 	}
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
@@ -58,6 +62,26 @@ USkEdPanelWidget* USkEdPanelWidget::Open(UWorld* World)
 	return Panel;
 }
 
+USkEdPanelWidget* USkEdPanelWidget::OpenWith(UWorld* World, const FSpellGraph& Graph, const FSpellGraphContents& Contents, const FString& Name, const FString& LayoutJson)
+{
+	if (GPanel.IsValid())
+	{
+		return GPanel.Get();
+	}
+	FSkEdHost::FPendingLoad& Pending = FSkEdHost::Pending();
+	Pending.bValid = true;
+	Pending.Graph = Graph;
+	Pending.Contents = Contents;
+	Pending.Name = Name;
+	Pending.LayoutJson = LayoutJson;
+	USkEdPanelWidget* Panel = Open(World);
+	if (!Panel)
+	{
+		Pending = FSkEdHost::FPendingLoad();   // 開不起來就不要留著
+	}
+	return Panel;
+}
+
 void USkEdPanelWidget::Close()
 {
 	if (USkEdPanelWidget* Panel = GPanel.Get())
@@ -69,5 +93,10 @@ void USkEdPanelWidget::Close()
 		}
 		Panel->RemoveFromParent();
 	}
+	const bool bWasOpen = GPanel.IsValid();
 	GPanel.Reset();
+	if (bWasOpen)
+	{
+		FSkEdHost::OnClosed().Broadcast();
+	}
 }

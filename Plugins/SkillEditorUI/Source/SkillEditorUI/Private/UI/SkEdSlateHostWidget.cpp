@@ -8,6 +8,11 @@ TSharedRef<SWidget> USkEdSlateHostWidget::RebuildWidget()
 	return Panel.ToSharedRef();
 }
 
+FReply USkEdSlateHostWidget::ForwardKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	return Panel.IsValid() ? Panel->OnKeyDown(InGeometry, InKeyEvent) : FReply::Unhandled();
+}
+
 void USkEdSlateHostWidget::ReleaseSlateResources(bool bReleaseChildren)
 {
 	Super::ReleaseSlateResources(bReleaseChildren);
