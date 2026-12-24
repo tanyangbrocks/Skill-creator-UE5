@@ -764,6 +764,13 @@ void SSkEdCanvas::PaintPorts(FPainter& P) const
 			P.Disc(Cd, R - 1.5f * Z, Rgb(0xA8812F));
 			P.Disc(Cd, R - 3.f * Z, Rgb(bGate ? 0x201A08 : 0x0E1F1A));
 			P.Disc(Cd - FVector2D(R * 0.2, R * 0.25), R * 0.55f, Rgb(bGate ? 0x5A4A1C : 0x2C4D3F, 0.7f));
+			if (N.Id == HoverPortNode && Port == HoverPortName)
+			{
+				P.Outline(Cd - FVector2D(R + 4.f * Z, R + 4.f * Z), FVector2D((R + 4.f * Z) * 2.0, (R + 4.f * Z) * 2.0), R + 4.f * Z, Rgb(0xFFFFFF, 0.9f), 2.f * Z);
+				const FString Lbl = Port == "Then" ? TEXT("接下一步") : Port == "Else" ? TEXT("否則") : Port == "Gate" ? TEXT("條件") : Port == "Body" ? TEXT("重複內容") : Port.rfind("Arm", 0) == 0 ? TEXT("分支") : TEXT("接孔");
+				P.Round(Cd + FVector2D(R + 10.f * Z, -10.f * Z), FVector2D(Lbl.Len() * 13.f * Z + 14.f * Z, 20.f * Z), 6.f * Z, Rgb(0x0B1230, 0.92f));
+				P.TextCentered(Cd + FVector2D(R + 10.f * Z + (Lbl.Len() * 13.f * Z + 14.f * Z) * 0.5, 0.f), Lbl, Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFFFFF));
+			}
 			// 左邊的小金箭頭（接孔與節點的連接）
 			const float Ax = static_cast<float>(Cd.X) - R - 9.f * Z;
 			P.Rect(FVector2D(Ax, Cd.Y - 1.f * Z), FVector2D(9.f * Z, 2.f * Z), Rgb(0xE9CF86, 0.9f));
@@ -805,6 +812,42 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 {
 	const SkEd::Graph& G = Doc->Graph;
 	const float Z = Camera.Zoom;
+
+	// 出場擴散環（原型 spawnRing：兩圈，第二圈延遲 0.16 秒）；執行節點另有橘色外暈
+	{
+		const double NowT = FSkEdDocument::Now();
+		for (const TPair<int32, double>& Sp : Doc->SpawnTimes)
+		{
+			const float Age = static_cast<float>(NowT - Sp.Value);
+			if (Age < 0.f || Age > SkEd::RingDuration + SkEd::RingDelay + 0.05f)
+			{
+				continue;
+			}
+			const SkEd::Node* Nn = G.FindNode(Sp.Key);
+			if (!Nn)
+			{
+				continue;
+			}
+			const FVector2D Tl = ToD(V({ Nn->X, Nn->Y }));
+			const FVector2D Sz(Nn->W * Z, Nn->H * Z);
+			const FVector2D Ctr = Tl + Sz * 0.5;
+			for (int R = 0; R < 2; ++R)
+			{
+				const SkEd::RingState S = SkEd::RingAt(Age, R);
+				if (!S.bVisible)
+				{
+					continue;
+				}
+				const FVector2D Sc = Sz * S.Scale;
+				P.Outline(Ctr - Sc * 0.5, Sc, 14.f * Z * S.Scale, Rgb(0xFFD27A, 0.7f * S.Opacity), 2.f * Z);
+			}
+			if (Nn->Structure == "Execute")
+			{
+				const float F = 1.f - FMath::Clamp(Age / 0.9f, 0.f, 1.f);
+				P.Round(Tl - FVector2D(8.f * Z, 8.f * Z), Sz + FVector2D(16.f * Z, 16.f * Z), 20.f * Z, Rgb(0xFF8A3C, 0.28f * F));
+			}
+		}
+	}
 
 	// 磁吸預覽：被拖的節點放開後的位置（虛影，標題字）＋預覽連線
 	if ((Drag == EDrag::Node || bTotemDragging) && Magnet.bFound)
@@ -1111,6 +1154,27 @@ void SSkEdCanvas::BeginNodeMove()
 
 FReply SSkEdCanvas::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
+	if (Drag == EDrag::None && Doc.IsValid())
+	{
+		// 接孔 hover：白環＋名稱提示
+		const SkEd::Vec2 Cur = CursorInView(MyGeometry, MouseEvent);
+		int32 HN = 0; std::string HP;
+		for (const SkEd::Node& N : Doc->Graph.Nodes)
+		{
+			for (const std::string& Port : SkEd::PortsOf(N))
+			{
+				if (SkEd::IsMainPort(N, Port)) continue;
+				const SkEd::Vec2 C = V({ N.X + N.W + PortGap + PortRadius, N.Y + SkEd::PortRowCenter(N, Port) });
+				const float Dx = Cur.X - C.X, Dy = Cur.Y - C.Y;
+				if (Dx * Dx + Dy * Dy <= (PortRadius * Camera.Zoom + 3.f) * (PortRadius * Camera.Zoom + 3.f)) { HN = N.Id; HP = Port; }
+			}
+		}
+		if (HN != HoverPortNode || HP != HoverPortName)
+		{
+			HoverPortNode = HN; HoverPortName = HP;
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+	}
 	if (Drag == EDrag::None || Drag == EDrag::FloatPress || !HasMouseCapture() || !Doc.IsValid())
 	{
 		return FReply::Unhandled();

@@ -95,6 +95,8 @@ private:
 	void PaintBackdrop(SkEdUI::FPainter& P, float W, float H, float TimeSec) const;
 	void PaintLinks(SkEdUI::FPainter& P, float TimeSec) const;
 	void PaintPorts(SkEdUI::FPainter& P) const;
+	mutable int32 HoverPortNode = 0;          // 滑鼠停在哪個接孔上（0＝沒有）
+	mutable std::string HoverPortName;
 	void PaintOverlay(SkEdUI::FPainter& P, const FGeometry& Geo) const;
 	SkEd::Vec2 V(SkEd::Vec2 World) const;
 
