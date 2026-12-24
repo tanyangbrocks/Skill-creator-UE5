@@ -219,7 +219,12 @@ Plugins/SkillEditorUI/
 - 設定鈕：「顯示格線」與「玩家等級」（選單挑 1／10／20／30／50／100；網頁原型是對話框＋數字欄）；等級不足的動作與修飾刻印在清單上變暗、點擊提示需要的等級、不能拖出。
 - 清掉未使用的函式，g++／clang++ 0 警告；headless 33 項互動斷言、24 項規則與動畫檢查全過。
 
-**3. 其他**
+**3. 宿主專案 `Hosts/SkillPanelHost/`（只編技能面板，避開舊世界端的編譯錯誤；2026-12-24 使用者要求）**
+- 一個只啟用 StructUtils／AbilitySystem／SkillEditorUI 的最小 UE 專案；外掛程式碼不複製，`Plugins/` 底下是資料夾連結（Junction）指向 repo 的 `Plugins/`，連結被 `.gitignore` 排除。
+- 腳本 `Hosts\SkillPanelHost\build-panel-only.ps1`：建立連結 → 編譯 `SkillPanelHostEditor` →（加 `-Test`）無畫面跑 `SkillEditorUI` 的 Automation 測試。
+- **從未編譯或執行過**（雲端撰寫）；`Target.cs` 用 `BuildSettingsVersion.Latest`；若 5.9 找不到 StructUtils 要拿掉（README 有說明）。同時是「別的遊戲能不能單獨拿走這兩個外掛」的最小實測。
+
+**4. 其他**
 - UE 5.7→5.9 的升級風險清單：`docs/plan-ue59-upgrade-risks.md`（純靜態推測，未編譯）。
 - 以 Python 建立 UI 材質（柔光圈、圓環）的腳本草稿：`generate_vfx_assets.py`（**從未執行過**，函式名稱未核對）。
 

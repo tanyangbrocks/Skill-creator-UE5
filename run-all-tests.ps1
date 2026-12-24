@@ -64,7 +64,7 @@ if ($SkipUE) {
         $ueReport = Join-Path $reportDir "ue"
         if (Test-Path $ueReport) { Remove-Item $ueReport -Recurse -Force }
         $ueLog = Join-Path $reportDir "ue-automation.log"
-        $args = @(
+        $ueArgs = @(
             "`"$uproject`"",
             "-ExecCmds=`"Automation RunTests $Filter; Quit`"",
             "-unattended", "-nullrhi", "-nosplash", "-NoSound", "-stdout", "-utf8output",
@@ -72,7 +72,7 @@ if ($SkipUE) {
             "-abslog=`"$ueLog`""
         )
         Write-Host "  執行：UnrealEditor-Cmd（過濾：$Filter），可能要幾分鐘..." -ForegroundColor Yellow
-        $p = Start-Process -FilePath $cmd -ArgumentList $args -Wait -PassThru -NoNewWindow
+        $p = Start-Process -FilePath $cmd -ArgumentList $ueArgs -Wait -PassThru -NoNewWindow
         $idx = Join-Path $ueReport "index.json"
         if (Test-Path $idx) {
             $j = Get-Content $idx -Raw -Encoding UTF8 | ConvertFrom-Json

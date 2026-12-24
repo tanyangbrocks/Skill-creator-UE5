@@ -50,3 +50,6 @@ Plugins/RealtimeMeshComponent-master/
 # NPCBrain local LLM runtime — llama-server.exe + GGUF model (multi-GB, machine-specific
 # download per docs/plan-npc-brain.md 步驟 A/B). Never commit; not portable, not source.
 Tools/
+
+# 宿主專案的外掛連結（Junction 指向 repo 的 Plugins/，不可進版本控制，否則會重複記錄）
+Hosts/*/Plugins/
