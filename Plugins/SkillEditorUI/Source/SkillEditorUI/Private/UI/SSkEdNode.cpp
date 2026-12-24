@@ -29,6 +29,7 @@
 #include "UI/SkEdPaint.h"
 #include "UI/SkEdSlotParts.h"
 #include "UI/SkEdTip.h"
+#include "UI/SkEdChrome.h"
 
 using namespace SkEdUI;
 
@@ -621,7 +622,14 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 
 	TSharedRef<SWidget> Chip = SNew(SBorder).BorderImage(RoundBrush(16.f)).BorderBackgroundColor(Rgb(Col, 0.6f)).Padding(1.f)
 		[
-			SNew(SBorder).BorderImage(RoundBrush(15.f)).BorderBackgroundColor(Rgb(MixRgb(Col, 0x0A1432, 0.7f), 0.95f)).Padding(FMargin(4.f, 2.f, 2.f, 2.f))
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SSkEdGradFill).A(MixRgb(Col, 0x0A1432, 0.55f)).B(MixRgb(Col, 0x0A1432, 0.7f)).C(MixRgb(Col, 0x0A1432, 0.85f)).Angle(135.f).MidPos(0.5f).Radius(15.f).Grain(0.05f).AlphaA(0.97f).AlphaC(0.97f)
+			]
+			+ SOverlay::Slot()
+			[
+			SNew(SBorder).BorderImage(RoundBrush(15.f)).BorderBackgroundColor(Rgb(0x000000, 0.f)).Padding(FMargin(4.f, 2.f, 2.f, 2.f))
 			[
 				SNew(SSkEdHoverRemove).Width(18.f).Radius(14.f)
 					.OnRemove(FSimpleDelegate::CreateLambda([D, Id, ActionIndex, ModIndex]()
@@ -630,6 +638,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 						D->Commit();
 					}))
 					[H]
+			]
 			]
 		];
 	if (bInert)
@@ -750,11 +759,20 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 
 	TSharedRef<SWidget> RowW = SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(bFlow ? 0xD8B868 : 0xFFF4DC)).Padding(1.f)
 		[
-			SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(bFlow ? 0x1B7B83 : 0xB63C28)).Padding(FMargin(5.f, 3.f, 2.f, 3.f))
+			SNew(SOverlay)
+			+ SOverlay::Slot()
 			[
-				SNew(SSkEdHoverRemove).Width(20.f).Radius(7.f)
-					.OnRemove(FSimpleDelegate::CreateLambda([D, Id, Ai]() { SkEd::RemoveActionAt(D->Graph, Id, Ai); D->Commit(); }))
-					[H]
+				bFlow ? SNew(SSkEdGradFill).A(0x1B7B83).B(0x13646C).C(0x0C4650).Angle(135.f).MidPos(0.5f).Radius(7.f).Grain(0.05f)
+					: SNew(SSkEdGradFill).A(0x7D1620).B(0xC2432B).C(0xE08A2C).Angle(135.f).MidPos(0.5f).Radius(7.f).Grain(0.05f)
+			]
+			+ SOverlay::Slot()
+			[
+				SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x000000, 0.f)).Padding(FMargin(5.f, 3.f, 2.f, 3.f))
+				[
+					SNew(SSkEdHoverRemove).Width(20.f).Radius(7.f)
+						.OnRemove(FSimpleDelegate::CreateLambda([D, Id, Ai]() { SkEd::RemoveActionAt(D->Graph, Id, Ai); D->Commit(); }))
+						[H]
+				]
 			]
 		];
 
@@ -902,7 +920,15 @@ TSharedRef<SWidget> SSkEdNode::BuildManaMenu()
 		];
 	return SNew(SBorder).BorderImage(RoundBrush(18.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(2.f)
 		[
-			SNew(SBorder).BorderImage(RoundBrush(16.f)).BorderBackgroundColor(Rgb(0x16275F, 0.98f)).Padding(FMargin(12.f, 8.f))[V]
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SSkEdGradFill).A(0x22408F).B(0x16275F).C(0x0E1A45).Angle(160.f).MidPos(0.5f).Radius(16.f).Grain(0.04f).AlphaA(0.98f).AlphaC(0.98f)
+			]
+			+ SOverlay::Slot()
+			[
+				SNew(SBorder).BorderImage(RoundBrush(16.f)).BorderBackgroundColor(Rgb(0x000000, 0.f)).Padding(FMargin(12.f, 8.f))[V]
+			]
 		];
 }
 

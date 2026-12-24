@@ -894,8 +894,8 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 		const FVector2D WSize = FloatSize(F, Doc->Catalog);
 		const FVector2D Size = WSize * Z;
 		const FVector2D Tl = ToD(Pos);
-		const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(FSkEdDocument::Now()) * 2.f);
-		P.Round(Tl - FVector2D(5.f, 5.f) * Z, Size + FVector2D(10.f, 10.f) * Z, 22.f * Z, Rgb(0x96BEFF, 0.10f + 0.06f * Pulse));
+		// 原型外暈固定不脈動（0 0 14px rgba(150,190,255,.35)）
+		P.Round(Tl - FVector2D(5.f, 5.f) * Z, Size + FVector2D(10.f, 10.f) * Z, 22.f * Z, Rgb(0x96BEFF, 0.14f));
 		P.Round(Tl, Size, 16.f * Z, Rgb(0x102048, 0.6f));
 		// 虛線外框
 		{

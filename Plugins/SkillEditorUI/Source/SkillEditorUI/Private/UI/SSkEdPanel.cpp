@@ -774,6 +774,14 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				[
 					SNew(SSkEdGlassButton).Tip(TEXT("隨機抽名字")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowNameDice(); }))[Glyph(TEXT("🎲"), 15)]
 				]
+				// 麵包屑（原型 #crumb：「技能名 › 主圖」，淡色；視窗寬 ≤1700 隱藏）
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+				[
+					SNew(STextBlock)
+						.Text_Lambda([D]() { return PanelFText((D->SkillName.IsEmpty() ? FString(TEXT("（未命名）")) : D->SkillName) + TEXT(" › 主圖")); })
+						.Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xBED7FF, 0.6f)))
+						.Visibility_Lambda([this]() { return (TopBarHolder.IsValid() && TopBarHolder->GetCachedGeometry().GetLocalSize().X + RightWidth > 1700.f) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				]
 			]
 			// 形態圖示鈕：在名稱區與中央群組之間的空間置中（原型 alignForm）
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)
