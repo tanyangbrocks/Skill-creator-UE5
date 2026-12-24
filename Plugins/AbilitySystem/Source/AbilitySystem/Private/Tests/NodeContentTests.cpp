@@ -356,6 +356,27 @@ bool FNodeContentTest_Points::RunTest(const FString&)
     return true;
 }
 
+// ── 能力點只算接得到的節點（使用者決定 2026-12-24） ────────────────
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_ActivePointsOnly,
+    "AbilitySystem.NodeContent.ActivePointsOnly",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FNodeContentTest_ActivePointsOnly::RunTest(const FString&)
+{
+    FSpellGraph G;
+    const int32 E = G.AddEnergy();
+    const int32 Linked = G.AddStructure(EStructureKind::Execute);
+    const int32 Loose = G.AddStructure(EStructureKind::Execute);
+    TestEqual(TEXT("接上能量的輸出埠"), (int32)G.Connect(E, SpellGraphPorts::Out(), Linked), (int32)EGraphConnectResult::Ok);
+    FSpellGraphContents Cs;
+    Cs.FindOrAdd(Linked).Actions = { LegacyAction(TEXT("act_area_fan")) };
+    Cs.FindOrAdd(Loose).Actions = { LegacyAction(TEXT("act_area_fan")) };
+    const int32 One = FNodeContentLowering::ActionPoints(LegacyAction(TEXT("act_area_fan")));
+    TestEqual(TEXT("不帶圖的版本加總全部"), FNodeContentLowering::TotalPoints(Cs), One * 2);
+    TestEqual(TEXT("帶圖的版本只算接得到的節點"), FNodeContentLowering::TotalPointsActive(G, Cs), One);
+    return true;
+}
+
 // ── 端到端：刻印內容 → 積木樹 → 指令 → 執行 ───────────────────────
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_EndToEnd,
     "AbilitySystem.NodeContent.EndToEnd",

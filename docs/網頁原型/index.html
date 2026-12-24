@@ -87,7 +87,8 @@ svg#links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;p
 .eng{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
 .eng.act{border:1px solid #5a86c4;border-radius:7px;padding:4px;background:rgba(40,70,130,.28);flex-direction:column;align-items:stretch;gap:2px}
 .eng .line{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.eng.mod{border-left:3px solid #ffd84a99;padding-left:5px}.eng.a{border-left:3px solid #5a86c4;padding-left:5px}
+.eng.mod{border-left:3px solid #ffd84a99;padding-left:5px}
+.eng.mod.inert{opacity:.38;filter:grayscale(1)}.eng.a{border-left:3px solid #5a86c4;padding-left:5px}
 .eng .nm{font-weight:700}.eng .ap{color:#9fb0d6;margin-left:auto;font-size:11px}.eng .lb{color:#9fb0d6;font-size:11px}
 .xbtn{padding:0 6px;font-size:11px;border-radius:5px}
 .pill{display:inline-flex;gap:3px;align-items:center;padding:0 6px;margin:1px 2px 1px 0;border-radius:10px;background:rgba(90,168,255,.28);font-size:11px}
@@ -747,7 +748,6 @@ function validate(){
   G.nodes.filter(n=>n.kind==='Define').forEach(n=>{ if(!n.name.trim()) add('e',n.id,'定義圖騰 #'+n.id+' 沒有名稱'); else names.set(n.name,(names.get(n.name)||0)+1); });
   names.forEach((c,nm)=>{ if(c>1) add('e',null,'定義圖騰名稱「'+nm+'」重複'); });
   G.nodes.forEach(n=>{
-    if(act.has(n.id)&&n.structure==='Execute'){ const c=content(n.id); if(c.mods.some(m=>m.id!=='attach_status')) add('w',n.id,'執行節點 #'+n.id+' 最前面的修飾沒有動作可作用（只有附加狀態會作用在自己身上）'); }
     if(act.has(n.id)&&(n.structure==='If'||n.structure==='Require'||(n.structure==='Repeat'&&n.mode!=='Count'))){ const c=content(n.id); if(c.cx&&hasHole(c.cx)) add('w',n.id,'節點 #'+n.id+' 的條件還有空的插槽'); typeProblems(c.cx,(n.structure==='Repeat'&&n.mode==='ForEachNearby')?'n':'b').forEach(m=>add('w',n.id,'節點 #'+n.id+'：'+m)); }
     if(act.has(n.id)&&n.structure==='Execute') content(n.id).actions.forEach(a=>{ if(a.dest&&hasHole(a.dest)) add('w',n.id,'節點 #'+n.id+' 的瞬移目的地還有空的插槽'); typeProblems(a.dest,'v').forEach(m=>add('w',n.id,'節點 #'+n.id+' 瞬移目的地：'+m)); });
     if(act.has(n.id) && n.structure==='Repeat' && n.mode==='Count' && !(n.count>=1)) add('e',n.id,'重複次數要 ≥ 1（節點 #'+n.id+'）');
@@ -761,7 +761,7 @@ function optOf(d,v){ return d.opts ? (d.opts.find(o=>o.v===v)||{}) : d; }
 function modAP(m){ const d=modDef(m.id); if(!d) return 0; const v=(optOf(d,m.opt).ap||0)+(+m.points||0); return d.restr?-v:v; }
 function actionAP(a){ const d=actDef(a.id); let t=d?(optOf(d,a.opt).ap||0):0; (a.mods||[]).forEach(m=>t+=modAP(m)); return t; }
 // 執行節點：刻印排成一條清單，修飾作用在它上面最近的動作；最前面（沒有動作可掛）的修飾放在 c.mods
-function nodeAP(n,c){ const mt=c.mods.reduce((t,m)=>t+modAP(m),0); if(n.kind==='Energy') return mt; if(n.structure==='Execute') return mt+c.actions.reduce((t,a)=>t+actionAP(a),0); return 0; }
+function nodeAP(n,c){ if(n.kind==='Energy') return c.mods.reduce((t,m)=>t+modAP(m),0); if(n.structure==='Execute') return c.actions.reduce((t,a)=>t+actionAP(a),0); return 0; }   // 執行節點最前面的修飾沒有作用對象：灰顯、不計點、不判定（使用者決定 2026-12-24）
 function totalAP(){ let t=0; const act=activeSet(); G.nodes.forEach(n=>{ if(act.has(n.id)&&C[n.id]) t+=nodeAP(n,C[n.id]); }); return t; }
 function maxLevel(){ let lv=1; const act=activeSet(); Object.entries(C).forEach(([id,c])=>{ if(!node(+id)||!act.has(+id)) return; c.actions.forEach(a=>{ const d=actDef(a.id); if(d) lv=Math.max(lv,optOf(d,a.opt).lv||1); }); }); return lv; }
 
@@ -1438,7 +1438,7 @@ function buildSlots(n,d){
     box(d,'使用條件').appendChild(condSlot(c,'b'));
   } else if(n.structure==='Execute'){
     const b=box(d,'刻印'); b.dataset.exbox='1'; let fi=0;
-    c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); r.dataset.fi=fi++; b.appendChild(r); });
+    c.mods.forEach((m,i)=>{ const r=modRowEl(m,c.mods,i); r.dataset.fi=fi++; r.classList.add('inert'); r.dataset.tip='沒有作用對象（放在動作後面才有效）：不計點、不生效'; b.appendChild(r); });
     c.actions.forEach((a,i)=>{ const ad=actDef(a.id); if(!ad) return; const r=actionRowEl(a,ad,()=>{ c.actions.splice(i,1); commit(); },null,c.actions); r.dataset.ai=i;
       const blk=ablockEl(a,ad,r,i,null); blk.dataset.fi=fi; fi+=1+(a.mods||[]).length; b.appendChild(blk); });
     b.dataset.total=fi;
@@ -1484,7 +1484,7 @@ function describe(){
   function walkPort(n,p,d,seen){ if(n.ports[p]!=null) walk(n.ports[p],d,seen); }
   function walk(id,d,seen){ const n=node(id); if(!n||seen.has(id)) return; seen.add(id);
     const c=content(n.id);
-    if(n.structure==='Execute'){ if(c.mods.length) push(d,'• 自身：'+c.mods.map(modTxt).join('、')); c.actions.forEach(a=>push(d,'• '+actLabel(a)+(a.mods&&a.mods.length?'（'+a.mods.map(modTxt).join('、')+'）':''))); }
+    if(n.structure==='Execute'){ c.actions.forEach(a=>push(d,'• '+actLabel(a)+(a.mods&&a.mods.length?'（'+a.mods.map(modTxt).join('、')+'）':''))); }
     else if(n.structure==='If'){ push(d,'如果（'+(c.cond||'？')+'）'+(IF_TRIGGER.find(x=>x[0]===n.trigger)||[])[1]+'：'); walkPort(n,'Then',d+1,seen); if(n.ports.Else!=null){ push(d,'否則：'); walkPort(n,'Else',d+1,seen); } }
     else if(n.structure==='Repeat'){ push(d,'重複（'+((REPEAT_MODE.find(x=>x[0]===n.mode)||[])[1])+(n.mode==='Count'?' ×'+n.count:(c.cond?'：'+c.cond:''))+'）：'); walkPort(n,'Body',d+1,seen); }
     else if(n.structure==='Branch'||n.structure==='Choice'){ push(d,(n.structure==='Branch'?'分流（'+(BRANCH_MODE.find(x=>x[0]===n.bmode)||[])[1]+'）':'讓玩家選一支')+'：'); for(let i=0;i<n.arms;i++){ push(d+1,'第 '+(i+1)+' 支：'); walkPort(n,'Arm'+i,d+2,seen); } }

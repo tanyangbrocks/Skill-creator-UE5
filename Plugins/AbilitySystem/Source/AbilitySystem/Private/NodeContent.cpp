@@ -305,7 +305,14 @@ int32 FNodeContentLowering::ActionPoints(const FActionEntry& A)
 {
     int32 Total = 0;
     FName ActId; FString ActErr;
-    if (FNodeContentLowering::ResolveAction(A, ActId, ActErr))
+    // 瞬移（座標或實體目的地，編輯器的「瞬移」）轉成新動作刻印 teleport_to／move_to_entity 後，沿用舊瞬移動作刻印的點數
+    // （使用者 2026-12-24 先暫定如此，之後可再調；新動作刻印本身仍是 0 點）
+    const bool bIsTeleportExpr = A.Expr.Nodes.IsValidIndex(A.Expr.Root)
+        && (A.Expr.Nodes[A.Expr.Root].DefId == TEXT("teleport_to") || A.Expr.Nodes[A.Expr.Root].DefId == TEXT("move_to_entity"));
+    bool bResolved = false;
+    if (bIsTeleportExpr) { ActId = FName(TEXT("act_teleport")); bResolved = true; }
+    else bResolved = FNodeContentLowering::ResolveAction(A, ActId, ActErr);
+    if (bResolved)
     {
         if (const FEngraveData* Act = FTotemLibrary::FindEngraving(ActId))
         {
@@ -347,6 +354,21 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
         }
     }
     return Total;
+}
+
+int32 FNodeContentLowering::TotalPointsActive(const FSpellGraph& Graph, const FSpellGraphContents& Contents)
+{
+    // 會被執行的節點：能量與定義圖騰，以及從它們接得到的整串
+    TSet<int32> Active;
+    for (const FGraphNode& N : Graph.Nodes)
+    {
+        if (N.Kind == EGraphNodeKind::Structure) continue;
+        for (int32 Id : Graph.CollectChain(N.Id)) Active.Add(Id);
+    }
+    FSpellGraphContents ActiveContents;
+    for (const TPair<int32, FNodeContent>& KV : Contents)
+        if (Active.Contains(KV.Key)) ActiveContents.Add(KV.Key, KV.Value);
+    return TotalPoints(ActiveContents);
 }
 
 FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, const FSpellGraphContents& Contents)

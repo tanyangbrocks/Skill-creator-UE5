@@ -40,15 +40,6 @@ namespace SkEd
 			}
 			else if (N->Structure == "Execute" && C)
 			{
-				if (!C->Mods.empty())
-				{
-					std::string Line = "自身：";
-					for (size_t I = 0; I < C->Mods.size(); I++)
-					{
-						Line += (I ? "、" : "") + ModText(C->Mods[I], Catalog);
-					}
-					Out.push_back({ Depth, "· " + Line });
-				}
 				for (const Act& A : C->Actions)
 				{
 					const CatalogAction* Def = Catalog.FindAction(A.Id);
@@ -185,17 +176,6 @@ namespace SkEd
 			const std::string Tag = "節點 #" + std::to_string(N.Id) + "：";
 			const Content* C = ContentOf(G, N.Id);
 			const bool bActive = Active.count(N.Id) > 0;
-			if (bActive && N.Structure == "Execute" && C)
-			{
-				for (const Mod& M : C->Mods)
-				{
-					if (M.Id != "attach_status")
-					{
-						Issues.push_back({ 'w', N.Id, "執行節點 #" + std::to_string(N.Id) + " 最前面的修飾沒有動作可作用（只有附加狀態會作用在自己身上）" });
-						break;
-					}
-				}
-			}
 			const bool bCondNode = N.Structure == "If" || N.Structure == "Require" || (N.Structure == "Repeat" && N.Mode != "Count");
 			if (bActive && bCondNode && C && C->Cond)
 			{

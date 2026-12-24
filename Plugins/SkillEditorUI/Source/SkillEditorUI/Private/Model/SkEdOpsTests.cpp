@@ -1,4 +1,6 @@
 #include "SkEdHistory.h"
+#include "SkEdJson.h"
+#include "SkEdLayoutDoc.h"
 #include "SkEdOps.h"
 #include "SkEdStyle.h"
 #include "SkEdTestSupport.h"
@@ -193,12 +195,12 @@ namespace SkEd
 			FHistory Defaults;
 			Graph Many;
 			Defaults.Reset(Many);
-			for (int I = 0; I < 80; I++)
+			for (int I = 0; I < 150; I++)
 			{
 				AddNode(Many, "Structure", "Execute", 0.f, 0.f);
 				Defaults.Commit(Many);
 			}
-			R.Check(Defaults.UndoDepth() == 50, "歷史：預設最多復原 50 步（使用者已確認的規格）");
+			R.Check(Defaults.UndoDepth() == 100, "歷史：預設最多復原 100 步（使用者 2026-12-24 決定）");
 			// 快照是獨立的：之後改圖不影響歷史
 			Graph Live;
 			AddNode(Live, "Energy", "", 0.f, 0.f);
@@ -326,6 +328,19 @@ namespace SkEd
 			}
 			R.Check(All.find("0:魔法 能量") != std::string::npos && All.find("1:如果（自己的血量 > 50）條件成立時：") != std::string::npos && All.find("2:· 範圍衝擊·扇形衝擊（傷害增幅+1）") != std::string::npos && All.find("1:否則：") != std::string::npos, "摘要：能量、如果、動作與修飾、否則都依層級列出");
 			R.Check(ModText(MakeMod("yellow_cd", Catalog), Catalog) == "冷卻-1" && ModText(MakeMod("attach_element", Catalog), Catalog) == "附加元素[火]+1", "摘要：修飾文字（限制型用減號、選項放中括號）");
+			// 執行節點最前面的修飾沒有作用對象：不計點、不判定
+			const int Before = TotalAp(G, Catalog);
+			InsertMod(G, Ids.ExecB, MakeMod("white_dmg", Catalog), 0, Catalog);
+			R.Check(TotalAp(G, Catalog) == Before && G.Contents[Ids.ExecB].Mods.size() == 1, "能力點：執行節點最前面的修飾不計點");
+			bool bLeadingWarned = false;
+			for (const Issue& I : ValidateGraph(G, Catalog))
+			{
+				if (I.Message.find("最前面的修飾") != std::string::npos)
+				{
+					bLeadingWarned = true;
+				}
+			}
+			R.Check(!bLeadingWarned, "檢查：最前面的修飾不判定（不出警告）");
 			R.Check(Catalog.ActionIds().size() == 5 && Catalog.ModIds().size() == 4, "目錄：可列出所有動作與修飾 id");
 			R.Check(MaxRequiredLevel(G, Catalog) == 1, "等級：一般動作不需要高等級");
 			InsertAction(G, Ids.ExecB, MakeAction("act_summon", Catalog), -1, Catalog);
@@ -333,6 +348,59 @@ namespace SkEd
 			DisconnectChild(G, Ids.ExecB);
 			R.Check(MaxRequiredLevel(G, Catalog) == 1, "等級：沒接到流程上的節點不算");
 		}
+		void TestJsonAndLayout(FRecorder& R)
+		{
+			JsonValue Parsed;
+			std::string Error;
+			R.Check(ParseJson("{\"a\":[1,2.5,-3e2,true,false,null],\"b\":\"x\\ny\\\"z\\u4e2d\\ud83d\\ude00\"}", Parsed, Error) && Parsed.Find("a") && Parsed.Find("a")->Items.size() == 6 && Parsed.Find("a")->Items[2].Number == -300.0, "JSON：數字、布林、null、陣列");
+			R.Check(Parsed.StringOr("b", "") == std::string("x\ny\"z") + "\xE4\xB8\xAD" + "\xF0\x9F\x98\x80", "JSON：跳脫字元、\\u 中文、代理對（表情符號）都正確轉成 UTF-8");
+			JsonValue Round;
+			const std::string Text = WriteJson(Parsed);
+			R.Check(ParseJson(Text, Round, Error) && WriteJson(Round) == Text, "JSON：寫出再讀回，內容不變");
+			JsonValue Bad;
+			R.Check(!ParseJson("{\"a\":", Bad, Error) && !ParseJson("[1,2", Bad, Error) && !ParseJson("{\"a\" 1}", Bad, Error) && !ParseJson("[1] x", Bad, Error) && !Error.empty(), "JSON：壞掉的內容回傳失敗並說明位置");
+
+			const FTestCatalog Catalog;
+			SampleIds Ids;
+			Graph G = MakeSample(Ids);
+			G.FindNode(Ids.Energy)->X = 123.f;
+			G.FindNode(Ids.Energy)->Y = -45.5f;
+			InsertAction(G, Ids.ExecA, MakeAction("act_projectile", Catalog), -1, Catalog);
+			PlaceModInCell(G, Ids.ExecA, 0, MakeMod("white_dmg", Catalog), 2, 1);
+			Act Teleport = MakeAction("act_teleport", Catalog);
+			Teleport.Dest = MakeBin("－", MakeNearestEntity(1, 8.0), MakeSelfEntity());
+			Teleport.Param = "引號\"與反斜線\\";
+			AddFloatingAction(G, Teleport, 300.f, 400.f);
+			AddFloatingMod(G, MakeMod("white_pen", Catalog), 10.f, 20.f);
+			const std::string Layout = SerializeLayout(G);
+
+			// 模擬「重新載入」：引擎存檔只有圖與內容，沒有座標、格子與懸空刻印
+			Graph Fresh = CloneGraph(G);
+			Fresh.Floats.clear();
+			Fresh.NextFloatId = 1;
+			Fresh.FindNode(Ids.Energy)->X = 0.f;
+			Fresh.FindNode(Ids.Energy)->Y = 0.f;
+			Fresh.Contents[Ids.ExecA].Actions[0].Mods[0].GridX = -1;
+			Fresh.Contents[Ids.ExecA].Actions[0].Mods[0].GridY = -1;
+			std::vector<std::string> Warnings;
+			R.Check(ApplyLayout(Layout, Fresh, Warnings, Error) && Warnings.empty(), "版面檔：套回重新載入的圖，沒有警告");
+			R.Check(Fresh.FindNode(Ids.Energy)->X == 123.f && Fresh.FindNode(Ids.Energy)->Y == -45.5f, "版面檔：根節點座標還原");
+			const Mod& Restored = Fresh.Contents[Ids.ExecA].Actions[0].Mods[0];
+			R.Check(Restored.GridX == 2 && Restored.GridY == 1, "版面檔：修飾格子座標還原");
+			R.Check(Fresh.Floats.size() == 2 && Fresh.Floats[0].Type == 'a' && Fresh.Floats[0].Action.Param == Teleport.Param && Fresh.Floats[0].Action.Dest && ExprText(Fresh.Floats[0].Action.Dest.get()) == ExprText(Teleport.Dest.get()) && Fresh.Floats[1].Type == 'm' && Fresh.Floats[1].Modifier.Id == "white_pen", "版面檔：懸空刻印（含帶運算式的目的地、特殊字元）還原");
+			R.Check(Fresh.NextFloatId == G.NextFloatId, "版面檔：懸空刻印的編號計數也還原");
+
+			// 圖變了之後的版面檔：節點被刪、動作被換掉 → 略過並警告，不會當掉
+			Graph Changed = CloneGraph(G);
+			RemoveWithChain(Changed, Ids.ExecA);
+			Warnings.clear();
+			R.Check(ApplyLayout(Layout, Changed, Warnings, Error) && !Warnings.empty(), "版面檔：圖已經改過時，對不上的項目略過並警告");
+			// 壞檔與太新的版本：回傳失敗，圖不變
+			Graph Untouched = CloneGraph(G);
+			const std::string Before = SerializeLayout(Untouched);
+			R.Check(!ApplyLayout("{ 壞掉", Untouched, Warnings, Error) && !ApplyLayout("{\"version\":99}", Untouched, Warnings, Error) && SerializeLayout(Untouched) == Before, "版面檔：壞檔或版本太新 → 失敗，圖完全不變");
+		}
+
 		void TestStyle(FRecorder& R)
 		{
 			R.Check(Style::ModColor("white_dmg") == 0xFF4F9A && Style::ModColor("attach_status") == 0xFF5A5A && Style::ModColor("yellow_cd") == 0xFFD84A, "樣式：修飾顏色依前綴決定（attach_ 與 red_ 同色）");
@@ -356,5 +424,6 @@ namespace SkEd
 		TestHistory(R);
 		TestValidateAndDescribe(R);
 		TestStyle(R);
+		TestJsonAndLayout(R);
 	}
 }

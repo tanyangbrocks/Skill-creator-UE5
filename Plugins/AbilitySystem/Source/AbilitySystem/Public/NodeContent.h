@@ -103,4 +103,7 @@ public:
     // 新動作刻印本批為 0（成本待你決定）。遷移（P2c）用它核對前後總點數一致。
     static int32 ActionPoints(const FActionEntry& A);
     static int32 TotalPoints(const FSpellGraphContents& Contents);
+    // 只算「會被執行」的節點（從能量／定義圖騰接得到的）。沒接上的節點不計點（使用者決定 2026-12-24；與編輯器一致）。
+    // 上面不帶圖的版本把所有內容加總，保留給遷移與既有測試使用。
+    static int32 TotalPointsActive(const FSpellGraph& Graph, const FSpellGraphContents& Contents);
 };

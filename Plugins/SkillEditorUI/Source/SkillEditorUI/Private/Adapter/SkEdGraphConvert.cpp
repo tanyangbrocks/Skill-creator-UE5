@@ -315,7 +315,8 @@ namespace SkEd
 				}
 				else
 				{
-					Report.Errors.Add(NodeTag(N.Id) + TEXT("執行節點「最前面的修飾」引擎沒有對應的欄位（只有能量圖騰的全域修飾），請把它們放到某個動作旁邊"));
+					// 執行節點最前面的修飾沒有作用對象：畫面灰顯、不計點、不判定（使用者決定 2026-12-24），所以不存進引擎資料
+					Report.Warnings.Add(NodeTag(N.Id) + TEXT("最前面的修飾沒有作用對象，不會存檔"));
 				}
 			}
 			OutContents.Add(N.Id, Out);

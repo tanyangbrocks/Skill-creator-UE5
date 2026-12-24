@@ -24,7 +24,7 @@ enum class ESpellForm : uint8 { Instant, Declare, Passive };
 
 enum class EGraphNodeKind : uint8 { Energy, Define, Structure };
 // 序號只能在尾端追加（存檔以序號儲存）。
-//   Choice（選擇）：玩家在執行中挑一支效果；埠同分流（Arm0…＋After）。引擎端的等待選擇狀態見 P1.5 項目 9，降階尚未支援。
+//   Choice（選擇）：玩家在執行中挑一支效果；埠同分流（Arm0…＋After）。降階為 ChoiceGate、編譯為 ChoiceJump（等待選擇狀態，P1.5 項目 9），已支援（測試：VmExtensionTests）。
 //   Require（使用條件）：只能接在能量／定義圖騰的「門檻」埠，自己沒有輸出埠；一個條件欄位（內容放在載荷的 Cond／CondExpr）。
 enum class EStructureKind : uint8 { If, Repeat, Branch, Execute, Choice, Require };
 

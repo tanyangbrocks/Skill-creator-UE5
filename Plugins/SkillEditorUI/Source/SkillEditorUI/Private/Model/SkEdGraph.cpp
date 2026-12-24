@@ -271,16 +271,17 @@ namespace SkEd
 		}
 		const Content& C = It->second;
 		int Total = 0;
-		for (const Mod& M : C.Mods)
-		{
-			Total += ModAp(M, Catalog);
-		}
 		if (N.Kind == "Energy")
 		{
+			for (const Mod& M : C.Mods)
+			{
+				Total += ModAp(M, Catalog);
+			}
 			return Total;
 		}
 		if (N.Structure == "Execute")
 		{
+			// 執行節點最前面（動作之前）的修飾沒有作用對象：灰顯、不計點、不判定（使用者決定 2026-12-24）
 			for (const Act& A : C.Actions)
 			{
 				Total += ActionAp(A, Catalog);
