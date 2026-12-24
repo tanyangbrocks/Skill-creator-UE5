@@ -33,7 +33,7 @@ for r in rows:
     M.append(m)
 MANA = [(k, n) for k, n in re.findall(r'FName\("([a-z_]+)"\),\s*FText::FromString\(TEXT\("([^"]+)"\)\)', open(root + 'Source/SkillCreatorRuntime/Private/SkillCreatorSkillContent.cpp', encoding='utf-8').read())]
 FLOW = [  # 流程刻印（2026-12-23 分類；能力點待定先放 0）
- {'id':'flow_setvar','name':'設定變數','ph':'變數 = 值'},{'id':'flow_setprop','name':'設定實體屬性','ph':'實體.屬性 = 值'},
+ {'id':'flow_setvar','name':'設定變數','ph':'變數名稱'},{'id':'flow_setprop','name':'設定實體屬性','opts':[{'v':'hp','name':'血量','ap':0,'lv':1},{'v':'x','name':'座標 X','ap':0,'lv':1},{'v':'y','name':'座標 Y','ap':0,'lv':1},{'v':'z','name':'座標 Z','ap':0,'lv':1}]},
  {'id':'flow_wait','name':'等待','ph':'秒數'},{'id':'flow_broadcast','name':'廣播','ph':'訊號名稱'},
  {'id':'flow_anchor','name':'設錨點','ph':'錨點名稱'},{'id':'flow_rewind','name':'回溯','ph':'錨點名稱'},
  {'id':'flow_end','name':'終止技能整構'},

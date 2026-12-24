@@ -199,6 +199,52 @@ namespace SkEd
 			{
 				for (const Act& A : C->Actions)
 				{
+					if (A.Id == "flow_setvar" || A.Id == "flow_setprop")
+					{
+						const std::string Name = A.Id == "flow_setvar" ? "設定變數" : "設定實體屬性";
+						const std::string Pre = "節點 #" + std::to_string(N.Id) + " 的「" + Name + "」";
+						if (A.Id == "flow_setvar" && A.Param.empty())
+						{
+							Issues.push_back({ 'w', N.Id, Pre + "還沒填變數名稱" });
+						}
+						if (A.Id == "flow_setprop")
+						{
+							if (!A.Entity)
+							{
+								Issues.push_back({ 'w', N.Id, Pre + "還沒放實體" });
+							}
+							else
+							{
+								if (HasHole(A.Entity.get()))
+								{
+									Issues.push_back({ 'w', N.Id, Pre + "實體還有空的插槽" });
+								}
+								std::vector<std::string> EntityProblems;
+								CollectTypeProblems(A.Entity.get(), 'e', EntityProblems);
+								for (const std::string& Message : EntityProblems)
+								{
+									Issues.push_back({ 'w', N.Id, Tag + Name + "的實體：" + Message });
+								}
+							}
+						}
+						if (!A.Value)
+						{
+							Issues.push_back({ 'w', N.Id, Pre + "還沒放值" });
+						}
+						else
+						{
+							if (HasHole(A.Value.get()))
+							{
+								Issues.push_back({ 'w', N.Id, Pre + "值還有空的插槽" });
+							}
+							std::vector<std::string> ValueProblems;
+							CollectTypeProblems(A.Value.get(), 'n', ValueProblems);
+							for (const std::string& Message : ValueProblems)
+							{
+								Issues.push_back({ 'w', N.Id, Tag + Name + "的值：" + Message });
+							}
+						}
+					}
 					if (A.Id != "act_teleport" || !A.Dest)
 					{
 						continue;

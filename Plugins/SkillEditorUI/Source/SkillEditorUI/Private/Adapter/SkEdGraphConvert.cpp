@@ -131,26 +131,92 @@ namespace SkEd
 			return M;
 		}
 
+		// 把子運算式（已轉成引擎格式）整棵搬進 Whole 並接到 Parent 的 Slot：子索引整體位移
+		void Graft(FEngraveExpr& Whole, int32 Parent, const TCHAR* Slot, const FEngraveExpr& Sub)
+		{
+			const int32 Offset = Whole.Nodes.Num();
+			for (const FEngraveInst& Inst : Sub.Nodes)
+			{
+				FEngraveInst Copy = Inst;
+				for (TPair<FName, FEngraveFill>& Fill : Copy.Fills)
+				{
+					if (Fill.Value.Child != INDEX_NONE)
+					{
+						Fill.Value.Child += Offset;
+					}
+				}
+				Whole.Nodes.Add(Copy);
+			}
+			Whole.SetChild(Parent, FName(Slot), Sub.Root + Offset);
+		}
+
+		// 把編輯器運算式填進引擎刻印的一個插槽：單純數字直接填數字，其餘轉成子運算式再接上
+		bool FillSlot(FEngraveExpr& Whole, int32 Parent, const TCHAR* Slot, const ExprPtr& Source, ESlotType SlotType, const FString& What, FString& Error)
+		{
+			if (!Source)
+			{
+				Error = What + TEXT("還沒有放");
+				return false;
+			}
+			if (Source->K == "const")
+			{
+				Whole.SetNumber(Parent, FName(Slot), static_cast<float>(Source->Value));
+				return true;
+			}
+			TArray<FString> Errors;
+			FEngraveExpr Sub;
+			if (!ToEngraveExpr(Source.get(), SlotType, Sub, Errors))
+			{
+				Error = What + TEXT("：") + (Errors.Num() > 0 ? Errors[0] : FString(TEXT("無法轉換")));
+				return false;
+			}
+			Graft(Whole, Parent, Slot, Sub);
+			return true;
+		}
+
 		// 把一個流程刻印轉成引擎的流程運算式；回傳 false 並寫錯誤
 		bool FlowToExpr(const Act& A, FEngraveExpr& Out, FString& Error)
 		{
-			const std::string EngineId = FSkEdEngineCatalog::FlowToEngineId(A.Id);
+			std::string EngineId = FSkEdEngineCatalog::FlowToEngineId(A.Id);
+			if (A.Id == "flow_loopctl")
+			{
+				EngineId = A.Option == "continue" ? "loop_continue" : "loop_break";
+			}
 			if (EngineId.empty())
 			{
-				Error = FString::Printf(TEXT("引擎還沒有流程刻印「%s」（跳出／繼續、呼叫定義、施放其他技能都還沒做）"), *ToFString(A.Id));
-				return false;
-			}
-			if (A.Id == "flow_setvar" || A.Id == "flow_setprop")
-			{
-				Error = TEXT("「設定變數」與「設定實體屬性」需要名稱與數值運算式兩個欄位，編輯器目前只有一個文字欄，還不能轉換");
+				Error = FString::Printf(TEXT("引擎還沒有流程刻印「%s」"), *ToFString(A.Id));
 				return false;
 			}
 			Out = FEngraveExpr();
 			const int32 Inst = Out.Add(ToFName(EngineId));
 			Out.Root = Inst;
+			if (A.Id == "flow_setvar")
+			{
+				if (A.Param.empty())
+				{
+					Error = TEXT("「設定變數」還沒填變數名稱");
+					return false;
+				}
+				Out.SetText(Inst, FName(TEXT("name")), ToFName(A.Param));
+				return FillSlot(Out, Inst, TEXT("value"), A.Value, ESlotType::Number, TEXT("「設定變數」的值"), Error);
+			}
+			if (A.Id == "flow_setprop")
+			{
+				Out.SetText(Inst, FName(TEXT("prop")), A.Option.empty() ? FName(TEXT("hp")) : ToFName(A.Option));
+				return FillSlot(Out, Inst, TEXT("entity"), A.Entity, ESlotType::Entity, TEXT("「設定實體屬性」的實體"), Error)
+					&& FillSlot(Out, Inst, TEXT("value"), A.Value, ESlotType::Number, TEXT("「設定實體屬性」的值"), Error);
+			}
 			if (A.Id == "flow_broadcast")
 			{
 				Out.SetText(Inst, FName(TEXT("signal")), ToFName(A.Param));
+			}
+			else if (A.Id == "flow_call")
+			{
+				Out.SetText(Inst, FName(TEXT("name")), ToFName(A.Param));
+			}
+			else if (A.Id == "flow_cast")
+			{
+				Out.SetText(Inst, FName(TEXT("spell")), ToFName(A.Param));
 			}
 			else if (A.Id == "flow_wait" && !A.Param.empty())
 			{
@@ -374,11 +440,53 @@ namespace SkEd
 				if (Entry.Expr.Root != INDEX_NONE)
 				{
 					const FString Def = Entry.Expr.Nodes.IsValidIndex(Entry.Expr.Root) ? Entry.Expr.Nodes[Entry.Expr.Root].DefId.ToString() : FString();
-					const std::string FlowId = FSkEdEngineCatalog::EngineToFlowId(ToStd(Def));
+					const std::string FlowId = (Def == TEXT("loop_break") || Def == TEXT("loop_continue")) ? std::string("flow_loopctl") : FSkEdEngineCatalog::EngineToFlowId(ToStd(Def));
 					if (!FlowId.empty())
 					{
 						A.Id = FlowId;
 						const FEngraveInst& Inst = Entry.Expr.Nodes[Entry.Expr.Root];
+						if (FlowId == "flow_loopctl")
+						{
+							A.Option = Def == TEXT("loop_continue") ? "continue" : "break";
+						}
+						if (FlowId == "flow_setvar" || FlowId == "flow_setprop")
+						{
+							if (const FEngraveFill* Name = Inst.Fills.Find(FName(TEXT("name"))))
+							{
+								A.Param = ToStd(Name->Text);
+							}
+							if (const FEngraveFill* Prop = Inst.Fills.Find(FName(TEXT("prop"))))
+							{
+								A.Option = ToStd(Prop->Text);
+							}
+							auto ReadSlot = [&](const TCHAR* Slot) -> ExprPtr
+							{
+								const FEngraveFill* Fill = Inst.Fills.Find(FName(Slot));
+								if (!Fill)
+								{
+									return nullptr;
+								}
+								if (Fill->Child != INDEX_NONE)
+								{
+									FEngraveExpr Sub = Entry.Expr;
+									Sub.Root = Fill->Child;
+									return FromEngraveExpr(Sub, Errors);
+								}
+								return Fill->bHasNumber ? MakeConst(static_cast<double>(Fill->Number)) : nullptr;
+							};
+							A.Value = ReadSlot(TEXT("value"));
+							if (FlowId == "flow_setprop")
+							{
+								A.Entity = ReadSlot(TEXT("entity"));
+							}
+						}
+						if (const FEngraveFill* CallName = Inst.Fills.Find(FName(FlowId == "flow_call" ? TEXT("name") : TEXT("spell"))))
+						{
+							if (FlowId == "flow_call" || FlowId == "flow_cast")
+							{
+								A.Param = ToStd(CallName->Text);
+							}
+						}
 						if (const FEngraveFill* Signal = Inst.Fills.Find(FName(TEXT("signal"))))
 						{
 							A.Param = ToStd(Signal->Text);

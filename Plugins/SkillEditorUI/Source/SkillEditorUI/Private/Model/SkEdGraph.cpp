@@ -37,11 +37,15 @@ namespace SkEd
 			for (Act& A : Pair.second.Actions)
 			{
 				A.Dest = CloneExpr(A.Dest);
+				A.Value = CloneExpr(A.Value);
+				A.Entity = CloneExpr(A.Entity);
 			}
 		}
 		for (Floating& F : Copy.Floats)
 		{
 			F.Action.Dest = CloneExpr(F.Action.Dest);
+			F.Action.Value = CloneExpr(F.Action.Value);
+			F.Action.Entity = CloneExpr(F.Action.Entity);
 		}
 		return Copy;
 	}

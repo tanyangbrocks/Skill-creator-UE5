@@ -60,7 +60,7 @@
 
 ## 3. 外掛 `SkillEditorUI`（`Plugins/SkillEditorUI/`）
 
-- `Private/Model/`：純 C++17（不含 UE 標頭）規則層，**雲端已用 g++ 驗證**：`sh Plugins/SkillEditorUI/Tests/run_model_tests.sh` → 127 項通過。在 Windows 若沒有 sh，可用 `g++`（WSL／MinGW）照該腳本的旗標手動編，或直接靠 UE Automation `SkillEditorUI.Model.AllRules`。
+- `Private/Model/`：純 C++17（不含 UE 標頭）規則層，**雲端已用 g++ 驗證**：`sh Plugins/SkillEditorUI/Tests/run_model_tests.sh` → 132 項通過。在 Windows 若沒有 sh，可用 `g++`（WSL／MinGW）照該腳本的旗標手動編，或直接靠 UE Automation `SkillEditorUI.Model.AllRules`。
 - `Private/Adapter/`（用 UE 型別，**從沒編譯**）：`SkEdEngineCatalog`、`SkEdExprConvert`（運算式 ⇄ `FEngraveExpr`；今天剛改寫支援 xor、st、dist、comp、self、投射物、座標運算、面向、攻擊／防禦／速度）、`SkEdGraphConvert`、`SkEdStrings.h`。
 - 外掛 `EnabledByDefault:false`，專案 `.uproject` 尚未啟用；要測試時加 `{"Name":"SkillEditorUI","Enabled":true}`（或用 `Hosts/SkillPanelHost`）。
 - `python check_ability_system_standalone.py`：確認 AbilitySystem 與 SkillEditorUI 不依賴外掛以外的專案檔案（雲端通過；你加 include／模組依賴後要重跑）。
@@ -68,11 +68,7 @@
 
 ## 4. 還沒做的功能（依序）
 
-1. **D13 剩餘**：
-   - 網頁原型（`docs/網頁原型/template.html`，由 `python3 build.py` 產出 `index.html`；`build.py` 第 36 行附近定義流程刻印）：「設定變數」要有「變數名稱＋數值運算式」兩個欄位（目前只有一個純文字 `ph:'變數 = 值'`）；「設定實體屬性」要有「實體槽＋屬性選單（血量／座標等引擎 `WritableProps`: hp、x、y、z）＋數值運算式」。做法參考 `act_teleport` 的 `dest` 運算式槽（`slotEl(a,'dest','v',commit)`、`a.dest`、序列化在 `DestExprJson`）。要同步：存檔／讀檔序列化、驗證（空槽警告）、`actLabel`、複製、迴歸測試（`cd docs/網頁原型/tests && node proto5.js proto9.js proto10.js proto11.js` 必須全過）。
-   - C++ 原型（`docs/網頁原型/cpp原型/skill_editor_proto.cpp`，單檔約 4750 行，軟體算繪、內嵌字型子集；用 `g++ -O2 -std=c++17 -Wall -Wextra -Wno-misleading-indentation` 編；`--selftest` 與 `--headless <dir>` 為自動測試）：同樣加兩個欄位。**注意**：這個檔是由雲端暫存區的 `gen2.py` ＋ `app/a*.inc` 拼出來的，那些拼裝來源**不在 repo**；請直接改 repo 內的 `skill_editor_proto.cpp`，之後就把它當唯一來源。
-   - 規則層（`Private/Model/SkEdGraph.h` 的 `Act` 現有 `Dest`；需新增 `Value`／`Entity`／變數名等欄位）、`SkEdValidate`、`SkEdJson`／`SkEdLayoutDoc`（若需存檔）、轉換器 `SkEdGraphConvert.cpp`（`FlowToExpr` 要支援 set_var、set_entity_prop、loop_break、loop_continue、call_define、cast_spell）。補測試，保持 `-Werror` 全嚴格旗標下 0 警告。
-   - 網頁原型已有 `flow_loopctl`（跳出／繼續）、`flow_call`（呼叫定義）、`flow_cast`（施放技能）的卡片，轉換器要對應到引擎新增的 `loop_break`／`loop_continue`／`call_define`／`cast_spell`。
+1. **D13 已在雲端完成（2026-12-24）**：網頁原型與 C++ 原型的「設定變數／設定實體屬性」欄位、規則層 `Act.Value`／`Act.Entity`、驗證、側檔 JSON、轉換器 `FlowToExpr`（設定變數、設定實體屬性、跳出／繼續、呼叫定義、施放其他技能）都寫好了。規則層與兩個原型已在雲端測過；**轉換器（`Private/Adapter/SkEdGraphConvert.cpp`、`SkEdEngineCatalog.cpp`、`SkEdExprConvert.cpp`）仍未編譯**，請一併編譯並修錯。
 2. **D5 遊戲端**：實體資料填 `Attack`／`Defense`／`Speed`／`Facing`；接上 `SelfEntityIdFn`、`ProjectileCountFn`、`StatusEventFn`、`InvokeTotemFn`（`call_define` 以定義名稱當 `SlotRef`，要在遊戲端依名稱找到並執行該定義，可用 `FNodeContentLowering::LowerDefine`）。使用者說遊戲端細節等「正式接新遊戲」再處理（D15），所以這項只要把介面接好或留清楚的 TODO。
 3. **D8／D9 側檔案 IO**：純 C++ 的 `SerializeLayout/ApplyLayout`（JSON）已完成並有測試；UE 端讀寫檔案與路徑（編輯器專用側檔，存根節點座標、修飾格位置、懸空刻印）還沒寫。
 4. **面板本身（最終目標）**：Slate `SSkEdCanvas`＋`USkEdPanelWidget`＋ console 指令 `SkillEditor.Open`／`SkillEditor.Close`，讓編譯後的遊戲能直接開面板。規格在 `docs/plan-skill-editor-ue5-ui.md` 第九～十三節；視覺與互動以網頁原型為規格、C++ 原型為規則實作的對照。節點、連線自己畫，不依賴 `GraphEditor`／`UnrealEd`（打包後不存在）。UI Widget 一律在 `NativeOnInitialized()` 建立版面（見 `CLAUDE.md`）。

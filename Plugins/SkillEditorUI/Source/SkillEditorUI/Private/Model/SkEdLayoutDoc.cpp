@@ -74,6 +74,8 @@ namespace SkEd
 			O.Set("opt", JsonValue::MakeString(A.Option));
 			O.Set("param", JsonValue::MakeString(A.Param));
 			if (A.Dest) O.Set("dest", ExprToJson(A.Dest));
+			if (A.Value) O.Set("value", ExprToJson(A.Value));
+			if (A.Entity) O.Set("entity", ExprToJson(A.Entity));
 			JsonValue Mods = JsonValue::MakeArray();
 			for (const Mod& M : A.Mods)
 			{
@@ -92,6 +94,14 @@ namespace SkEd
 			if (const JsonValue* Dest = V.Find("dest"))
 			{
 				A.Dest = ExprFromJson(*Dest);
+			}
+			if (const JsonValue* Value = V.Find("value"))
+			{
+				A.Value = ExprFromJson(*Value);
+			}
+			if (const JsonValue* Entity = V.Find("entity"))
+			{
+				A.Entity = ExprFromJson(*Entity);
 			}
 			if (const JsonValue* Mods = V.Find("mods"))
 			{

@@ -25,6 +25,8 @@ namespace SkEd
 			{ "flow_anchor", "anchor" },
 			{ "flow_rewind", "rollback" },
 			{ "flow_end", "terminate" },
+			{ "flow_call", "call_define" },
+			{ "flow_cast", "cast_spell" },
 		};
 
 		// 編輯器清單上顯示的合併動作名稱（引擎的刻印只有各選項的名稱）
@@ -123,7 +125,23 @@ namespace SkEd
 		}
 		CatalogAction Result;
 		bool bFound = false;
-		if (Id.rfind("flow_", 0) == 0)
+		if (Id == "flow_loopctl")
+		{
+			// 跳出／繼續：編輯器是一張卡片兩個選項，引擎是兩個刻印（loop_break／loop_continue）
+			const FEngraveDef* Break = FEngraveRegistry::Find(FName(TEXT("loop_break")));
+			const FEngraveDef* Continue = FEngraveRegistry::Find(FName(TEXT("loop_continue")));
+			if (Break && Continue)
+			{
+				Result.Name = "跳出／繼續";
+				Result.bFlow = true;
+				CatalogOption BreakOpt; BreakOpt.Value = "break"; BreakOpt.Name = ToStd(Break->DisplayName);
+				CatalogOption ContinueOpt; ContinueOpt.Value = "continue"; ContinueOpt.Name = ToStd(Continue->DisplayName);
+				Result.Options.push_back(BreakOpt);
+				Result.Options.push_back(ContinueOpt);
+				bFound = true;
+			}
+		}
+		else if (Id.rfind("flow_", 0) == 0)
 		{
 			const FEngraveDef* Def = FEngraveRegistry::Find(ToFName(FlowToEngineId(Id)));
 			if (Def)

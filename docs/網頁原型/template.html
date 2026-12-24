@@ -749,7 +749,11 @@ function validate(){
   names.forEach((c,nm)=>{ if(c>1) add('e',null,'定義圖騰名稱「'+nm+'」重複'); });
   G.nodes.forEach(n=>{
     if(act.has(n.id)&&(n.structure==='If'||n.structure==='Require'||(n.structure==='Repeat'&&n.mode!=='Count'))){ const c=content(n.id); if(c.cx&&hasHole(c.cx)) add('w',n.id,'節點 #'+n.id+' 的條件還有空的插槽'); typeProblems(c.cx,(n.structure==='Repeat'&&n.mode==='ForEachNearby')?'n':'b').forEach(m=>add('w',n.id,'節點 #'+n.id+'：'+m)); }
-    if(act.has(n.id)&&n.structure==='Execute') content(n.id).actions.forEach(a=>{ if(a.dest&&hasHole(a.dest)) add('w',n.id,'節點 #'+n.id+' 的瞬移目的地還有空的插槽'); typeProblems(a.dest,'v').forEach(m=>add('w',n.id,'節點 #'+n.id+' 瞬移目的地：'+m)); });
+    if(act.has(n.id)&&n.structure==='Execute') content(n.id).actions.forEach(a=>{ if(a.dest&&hasHole(a.dest)) add('w',n.id,'節點 #'+n.id+' 的瞬移目的地還有空的插槽'); typeProblems(a.dest,'v').forEach(m=>add('w',n.id,'節點 #'+n.id+' 瞬移目的地：'+m));
+      if(a.id==='flow_setvar'||a.id==='flow_setprop'){ const nm=a.id==='flow_setvar'?'設定變數':'設定實體屬性';
+        if(a.id==='flow_setvar'&&!a.p) add('w',n.id,'節點 #'+n.id+' 的「設定變數」還沒填變數名稱');
+        if(a.id==='flow_setprop'){ if(!a.ent) add('w',n.id,'節點 #'+n.id+' 的「設定實體屬性」還沒放實體'); else { if(hasHole(a.ent)) add('w',n.id,'節點 #'+n.id+' 的「設定實體屬性」實體還有空的插槽'); typeProblems(a.ent,'e').forEach(m=>add('w',n.id,'節點 #'+n.id+' '+nm+'的實體：'+m)); } }
+        if(!a.val) add('w',n.id,'節點 #'+n.id+' 的「'+nm+'」還沒放值'); else { if(hasHole(a.val)) add('w',n.id,'節點 #'+n.id+' 的「'+nm+'」值還有空的插槽'); typeProblems(a.val,'n').forEach(m=>add('w',n.id,'節點 #'+n.id+' '+nm+'的值：'+m)); } } });
     if(act.has(n.id) && n.structure==='Repeat' && n.mode==='Count' && !(n.count>=1)) add('e',n.id,'重複次數要 ≥ 1（節點 #'+n.id+'）');
     if(act.has(n.id) && (n.structure==='Branch'||n.structure==='Choice') && (n.arms<MIN_ARMS||n.arms>MAX_ARMS)) add('e',n.id,'分流支數要在 '+MIN_ARMS+'～'+MAX_ARMS+'（節點 #'+n.id+'）');
     if(n.kind==='Structure' && !parentOf(n.id)) add('w',n.id,'結構圖騰 #'+n.id+'（'+STRUCT_NAME[n.structure]+'）沒有接到任何圖騰，不會執行');
@@ -1044,7 +1048,7 @@ function connectFx(id){
     const dist=r.height*(.2+Math.random()*.6); e.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate('+((Math.random()-.5)*34)+'px,'+dist+'px) rotate('+(Math.random()*540)+'deg)',opacity:0}],{duration:700+Math.random()*800,easing:'cubic-bezier(.45,0,1,.9)',delay:Math.random()*180}).onfinish=()=>e.remove(); }
 }
 function title(n){ return n.kind==='Energy'?'能量圖騰':n.kind==='Define'?'定義圖騰':STRUCT_NAME[n.structure]; }
-function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return (o?d.name+'・'+o.name:d.name)+(a.p?'「'+a.p+'」':'')+(a.dest?'→'+exprText(a.dest):''); }
+function actLabel(a){ const d=actDef(a.id); if(!d) return a.id; const o=d.opts?d.opts.find(x=>x.v===a.opt):null; return (o?d.name+'・'+o.name:d.name)+(a.p?'「'+a.p+'」':'')+(a.dest?'→'+exprText(a.dest):'')+(a.ent?'，'+exprText(a.ent):'')+(a.val?'＝'+exprText(a.val):''); }
 function slotsOf(n){   // 卡片內的「槽」列
   const c=C[n.id]||{actions:[],mods:[],cond:''};
   if(n.kind==='Energy') return [{t:n.mana.length?'MP：'+n.mana.map(manaName).join('、'):'（未選 MP 類型）',cls:n.mana.length?'':'empty'},{t:c.mods.length?'全域刻印 ×'+c.mods.length:'全域刻印：拖入修飾刻印',cls:c.mods.length?'':'empty'}];
@@ -1406,9 +1410,11 @@ function layoutMods(a){ const used=new Set(['0,0']), out=[]; (a.mods||[]).forEac
 function normalizeMods(a){ const L=layoutMods(a); L.forEach(o=>{ o.m.gx=o.x; o.m.gy=o.y; }); L.sort((p,q)=>p.y-q.y||p.x-q.x); a.mods=L.map(o=>o.m); }
 function actionRowEl(a,ad,onRemove,fl,arrOf){ const r=h('div','eng a'+(ad.flow?' fl':''));
       const bd=iconEl(ad.id,'ic ei'); bd.classList.add('grab'); bd.addEventListener('mousedown',ev=>startMove(ev,fl?{obj:a,kind:'act',id:ad.id,label:ad.name,fl,root:true}:{obj:a,arr:arrOf,kind:'act',id:ad.id,label:ad.name})); bd.dataset.tip=ad.name+(ad.flow?'':'　'+actionAP(a)+'pt'); r.appendChild(bd); r.appendChild(h('span','nm',ad.name));
+      if(ad.id==='flow_setprop'){ { const ic=iconEl('calc:enemy','ic sm'); ic.dataset.tip='實體'; r.appendChild(ic); } r.appendChild(slotEl(a,'ent','e',commit)); }
       if(ad.opts) r.appendChild(iconSel(ad.opts.map(o=>[o.v,o.name+(ad.flow?'':'（'+o.ap+'點'+(o.lv>1?'，LV'+o.lv:'')+'）')]),a.opt,v=>{ a.opt=v; commit(); },'',k=>ad.id+':'+k));
       if(ad.flow&&ad.id==='flow_call'){ const defs=G.nodes.filter(z=>z.kind==='Define'&&z.name).map(z=>[z.name,z.name]); r.appendChild(defs.length?iconSel([['','（未選）']].concat(defs),a.p||'',v=>{ a.p=v; commit(); },'',k=>'flow_call'):h('span','lb','尚無定義圖騰')); }
-      else if(ad.ph) r.appendChild(txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }));
+      else if(ad.ph){ const tc=txtC(a.p,ad.ph,v=>{ a.p=v; commit(); }); if(ad.id==='flow_setvar'){ tc.style.flex='0 0 9em'; tc.style.minWidth='0'; tc.style.width='9em'; } r.appendChild(tc); }
+      if(ad.id==='flow_setvar'||ad.id==='flow_setprop'){ { const ic=iconEl('calc:const','ic sm'); ic.dataset.tip='設成的值'; r.appendChild(ic); } r.appendChild(slotEl(a,'val','n',commit)); }
       if(ad.id==='act_teleport'){ { const ic=iconEl('dest','ic sm'); ic.dataset.tip='目的地'; r.appendChild(ic); } r.appendChild(slotEl(a,'dest','v',commit)); }
       if(!ad.flow) r.appendChild(h('span','ap',actionAP(a)+'pt')); r.appendChild(btnC('✕',onRemove));
       return r; }
@@ -1503,7 +1509,7 @@ function toDoc(){
       Links:Object.entries(n.ports).sort((a,b)=>a[0]<b[0]?-1:1).map(([p,c])=>({Port:p,Child:c}))}))},
     Contents:{FormatVersion:1,Contents:Object.entries(C).filter(([id])=>node(+id)).map(([id,c])=>{ const mm=ms=>(ms||[]).map(m=>Object.assign({Id:m.id,Option:m.opt||'',Points:m.points||0},Number.isInteger(m.gx)?{GridX:m.gx,GridY:m.gy}:{}));
       return {NodeId:+id,CondText:c.cond||'',CondExprJson:c.cx?JSON.stringify(c.cx):'',
-      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',Param:a.p||'',DestExprJson:a.dest?JSON.stringify(a.dest):'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
+      Actions:c.actions.map(a=>({MergedId:actDef(a.id)&&actDef(a.id).opts?a.id:'',Option:a.opt||'',Param:a.p||'',DestExprJson:a.dest?JSON.stringify(a.dest):'',ValueExprJson:a.val?JSON.stringify(a.val):'',EntityExprJson:a.ent?JSON.stringify(a.ent):'',LegacyActionId:actDef(a.id)&&!actDef(a.id).opts?a.id:'',Mods:mm(a.mods)})),
       GlobalMods:mm(c.mods)}; })}};
 }
 function normalize(Gx,Cx){ Gx.floats=Gx.floats||[]; Gx.nextFid=Gx.nextFid||1; Object.values(Cx).forEach(c=>{ if(c.cond&&!c.cx) c.cx={k:'txt',v:c.cond}; c.mods=c.mods||[]; (c.actions||[]).forEach(a=>{ a.mods=a.mods||[]; }); }); }
@@ -1517,7 +1523,7 @@ function fromDoc(d){
     if(n.structure==='Branch'||n.structure==='Choice'){ n.arms=s.BranchArms; n.bmode=s.BranchMode; }
     ng.nodes.push(n); ng.nextId=Math.max(ng.nextId,n.id+1); });
   ((d.Contents||{}).Contents||[]).forEach(s=>{ nc[s.NodeId]={cond:s.CondText||'',cx:(()=>{ try{ return s.CondExprJson?JSON.parse(s.CondExprJson):null; }catch(e){ return null; } })(),
-    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',dest:(()=>{ try{ return a.DestExprJson?JSON.parse(a.DestExprJson):null; }catch(e){ return null; } })(),mods:(a.Mods||[]).map(m=>Object.assign({id:m.Id,opt:m.Option||null,points:m.Points},Number.isInteger(m.GridX)?{gx:m.GridX,gy:m.GridY}:{}))})),
+    actions:(s.Actions||[]).map(a=>({id:a.MergedId||a.LegacyActionId,opt:a.Option||null,p:a.Param||'',dest:(()=>{ try{ return a.DestExprJson?JSON.parse(a.DestExprJson):null; }catch(e){ return null; } })(),val:(()=>{ try{ return a.ValueExprJson?JSON.parse(a.ValueExprJson):null; }catch(e){ return null; } })(),ent:(()=>{ try{ return a.EntityExprJson?JSON.parse(a.EntityExprJson):null; }catch(e){ return null; } })(),mods:(a.Mods||[]).map(m=>Object.assign({id:m.Id,opt:m.Option||null,points:m.Points},Number.isInteger(m.GridX)?{gx:m.GridX,gy:m.GridY}:{}))})),
     mods:(s.GlobalMods||[]).map(m=>({id:m.Id,opt:m.Option||null,points:m.Points}))}; });
   normalize(ng,nc);
   const kids=new Set(); ng.nodes.forEach(n=>Object.values(n.ports).forEach(c=>kids.add(c))); ng.nodes.filter(n=>!kids.has(n.id)).forEach((n,i)=>{ n.x=80+i*520; n.y=60; });

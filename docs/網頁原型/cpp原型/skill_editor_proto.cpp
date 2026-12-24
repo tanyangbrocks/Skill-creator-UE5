@@ -3175,6 +3175,10 @@ static std::map<std::string,std::string> ICON_DATA = {
 {"act_projectile:physical",R"SVG(<path d="M6 18l-2-7 5-6 7 1 4 6-3 7z"/>)SVG"},
 {"act_technique:sword",R"SVG(<path d="M5 19 17 7M14 4l6-1-1 6M4 20l3-3M7 14l3 3"/>)SVG"},
 {"act_technique:punch",R"SVG(<path d="M7 11V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 1 2 2 0 0 1 3 2v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/>)SVG"},
+{"flow_setprop:hp",R"SVG(<path d="M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-2.500A4.500 4.500 0 0 1 20 10c0 6-8 11-8 11z"/>)SVG"},
+{"flow_setprop:x",R"SVG(<text x="12" y="17" text-anchor="middle" font-size="14" fill="#f9e7b0" stroke="none">x</text>)SVG"},
+{"flow_setprop:y",R"SVG(<text x="12" y="17" text-anchor="middle" font-size="14" fill="#f9e7b0" stroke="none">y</text>)SVG"},
+{"flow_setprop:z",R"SVG(<text x="12" y="17" text-anchor="middle" font-size="14" fill="#f9e7b0" stroke="none">z</text>)SVG"},
 {"flow_loopctl:break",R"SVG(<path d="M4 12h10M10 8l4 4-4 4M20 5v14"/>)SVG"},
 {"flow_loopctl:continue",R"SVG(<path d="M5 5l9 7-9 7zM18 5v14"/>)SVG"},
 {"tr:WhileTrue",R"SVG(<path d="M3 17h3V7h12v10h3"/>)SVG"},
@@ -3381,8 +3385,8 @@ static std::vector<ActDef>& ACTS() { static std::vector<ActDef> v = {
 {"act_domain_barrier","結界領域發動",20,50,false,"",{}},
 {"act_domain_terrain","地形改造發動",25,50,false,"",{}},
 {"act_domain_weather","天候操控發動",30,50,false,"",{}},
-{"flow_setvar","設定變數",0,1,true,"變數 = 值",{}},
-{"flow_setprop","設定實體屬性",0,1,true,"實體.屬性 = 值",{}},
+{"flow_setvar","設定變數",0,1,true,"變數名稱",{}},
+{"flow_setprop","設定實體屬性",0,1,true,"",{{"hp","血量",0,1},{"x","座標 X",0,1},{"y","座標 Y",0,1},{"z","座標 Z",0,1}}},
 {"flow_wait","等待",0,1,true,"秒數",{}},
 {"flow_broadcast","廣播",0,1,true,"訊號名稱",{}},
 {"flow_anchor","設錨點",0,1,true,"錨點名稱",{}},
@@ -3555,7 +3559,7 @@ static bool hasHole(const Expr* x) {
 
 // ───────────────────────────── 資料模型：節點、內容、圖（移植自原型的 G／C） ─────────────────────────────
 struct Mod { std::string id, opt; int points = 1; int gx = -1, gy = -1; };
-struct Act { std::string id, opt, p; EP dest; std::vector<Mod> mods; };
+struct Act { std::string id, opt, p; EP dest, val, ent; std::vector<Mod> mods; };
 struct Content { EP cx; std::vector<Act> actions; std::vector<Mod> mods; };
 struct Node {
     int id = 0; std::string kind, st;               // kind: Energy / Define / Structure；st: If Repeat Branch Execute Choice Require
@@ -3571,8 +3575,8 @@ struct Graph {
 };
 static Graph cloneGraph(const Graph& g) {
     Graph o = g;
-    for (auto& kv : o.C) { kv.second.cx = cloneE(kv.second.cx); for (auto& a : kv.second.actions) a.dest = cloneE(a.dest); }
-    for (auto& f : o.floats) f.act.dest = cloneE(f.act.dest);
+    for (auto& kv : o.C) { kv.second.cx = cloneE(kv.second.cx); for (auto& a : kv.second.actions) { a.dest = cloneE(a.dest); a.val = cloneE(a.val); a.ent = cloneE(a.ent); } }
+    for (auto& f : o.floats) { f.act.dest = cloneE(f.act.dest); f.act.val = cloneE(f.act.val); f.act.ent = cloneE(f.act.ent); }
     return o;
 }
 static const int MAX_ENERGY = 3, MAX_MANA_PER_ENERGY = 3, MANA_TYPE_LIMIT = 3, MIN_ARMS = 2, MAX_ARMS = 8;
@@ -3959,10 +3963,12 @@ static Item actionBar(const EngOwner& o) {
     Act* a = nullptr; if (o.kind == 6) { Floating* f = floatById(o.fid); if (f) a = &f->act; } else { auto& as = CT(o.nid).actions; if (o.ai >= 0 && o.ai < (int)as.size()) a = &as[o.ai]; }
     if (!a) return spacer(1, 1); const ActDef* d = actDef(a->id); if (!d) return spacer(1, 1); EngOwner ow = o; std::string id = a->id; bool flow = d->flow;
     std::vector<Item> r; Item main = badgeOf(id, 34, 1); main = withHit(main, d->name + (flow ? "" : "　" + std::to_string(actionAP(*a)) + "pt"), nullptr, startEngMove(ow, id, d->name)); r.push_back(main);
+    if (id == "flow_setprop") { r.push_back(withHit(badgeOf("calc:enemy", 26, 0), "實體", nullptr)); r.push_back(exprItem(&a->ent, 'e')); }
     if (!d->opts.empty()) r.push_back(withHit(badgeOf(id + ":" + a->opt, 26, 0), "選項", [=](Rect rc) {
         std::vector<MenuItem> v; for (auto& op : d->opts) { std::string val = op.v; v.push_back({ op.name, id + ":" + val, flow ? "" : std::to_string(op.ap) + "點", [=]() { Act* aa = nullptr; if (ow.kind == 6) { Floating* f = floatById(ow.fid); if (f) aa = &f->act; } else { auto& as = CT(ow.nid).actions; if (ow.ai >= 0 && ow.ai < (int)as.size()) aa = &as[ow.ai]; } if (aa) { aa->opt = val; commit(); } }, false }); }
         openMenu(rc, v, 3); }));
     if (d->ph.size() && id != "flow_call") { Act* ap = a; r.push_back(fieldOf([ap]() { return ap->p; }, [ap](const std::string& s) { ap->p = s; commit(); }, 96, 22, true, (uintptr_t)&ap->p, d->ph, 20)); }
+    if (id == "flow_setvar" || id == "flow_setprop") { r.push_back(withHit(badgeOf("calc:const", 26, 0), "設成的值", nullptr)); r.push_back(exprItem(&a->val, 'n')); }
     if (id == "act_teleport") { r.push_back(withHit(badgeOf("dest", 26, 0), "目的地", nullptr)); r.push_back(exprItem(&a->dest, 'v')); }
     Item in = rowOf(r, 5); Item it; it.w = std::max(118.f, in.w + 10 + 26); it.h = in.h + 10;
     it.draw = [=](Img& im, float x, float y) {
@@ -4252,6 +4258,12 @@ static std::vector<Issue> validate() {
             if (hasHole(c->cx.get())) I.push_back({ 'w', n.id, "節點 #" + std::to_string(n.id) + " 的條件還有空的插槽" });
             std::vector<std::string> pr; typeProblems(c->cx.get(), (n.st == "Repeat" && n.mode == "ForEachNearby") ? 'n' : 'b', pr); for (auto& m : pr) I.push_back({ 'w', n.id, tag + m });
         }
+        if (act.count(n.id) && n.st == "Execute" && c) for (auto& a : c->actions) if (a.id == "flow_setvar" || a.id == "flow_setprop") {
+            std::string nm = a.id == "flow_setvar" ? "設定變數" : "設定實體屬性", pre = "節點 #" + std::to_string(n.id) + " 的「" + nm + "」";
+            if (a.id == "flow_setvar" && a.p.empty()) I.push_back({ 'w', n.id, pre + "還沒填變數名稱" });
+            if (a.id == "flow_setprop") { if (!a.ent) I.push_back({ 'w', n.id, pre + "還沒放實體" }); else { if (hasHole(a.ent.get())) I.push_back({ 'w', n.id, pre + "實體還有空的插槽" }); std::vector<std::string> pr; typeProblems(a.ent.get(), 'e', pr); for (auto& m : pr) I.push_back({ 'w', n.id, "節點 #" + std::to_string(n.id) + " " + nm + "的實體：" + m }); } }
+            if (!a.val) I.push_back({ 'w', n.id, pre + "還沒放值" }); else { if (hasHole(a.val.get())) I.push_back({ 'w', n.id, pre + "值還有空的插槽" }); std::vector<std::string> pr; typeProblems(a.val.get(), 'n', pr); for (auto& m : pr) I.push_back({ 'w', n.id, "節點 #" + std::to_string(n.id) + " " + nm + "的值：" + m }); }
+        }
         if (act.count(n.id) && n.st == "Execute" && c) for (auto& a : c->actions) if (a.id == "act_teleport" && a.dest) { if (hasHole(a.dest.get())) I.push_back({ 'w', n.id, "節點 #" + std::to_string(n.id) + " 的瞬移目的地還有空的插槽" }); std::vector<std::string> pr; typeProblems(a.dest.get(), 'v', pr); for (auto& m : pr) I.push_back({ 'w', n.id, tag + "瞬移目的地：" + m }); }
         if (n.kind == "Structure" && !parentOf(g, n.id)) I.push_back({ 'w', n.id, "結構圖騰 #" + std::to_string(n.id) + " 沒有接到任何圖騰，不會執行" });
     }
@@ -4262,7 +4274,7 @@ static void describeChain(const Graph& g, int id, int depth, std::vector<std::pa
     const Node* n = g.node(id); if (!n || seen.count(id)) return; seen.insert(id); auto itc = g.C.find(id); const Content* c = itc != g.C.end() ? &itc->second : nullptr;
     auto sub = [&](const std::string& port, int d) { auto it = n->ports.find(port); if (it != n->ports.end()) describeChain(g, it->second, d, out, seen); };
     if (n->st == "If") { out.push_back({ depth, "如果（" + (c && c->cx ? exprText(c->cx.get()) : std::string("條件")) + "）條件成立時：" }); sub("Then", depth + 1); out.push_back({ depth, "否則：" }); sub("Else", depth + 1); sub("After", depth); }
-    else if (n->st == "Execute" && c) { std::string pre; for (auto& a : c->actions) { const ActDef* d = actDef(a.id); std::string s = d ? d->name : a.id; if (d && !d->opts.empty()) for (auto& o : d->opts) if (o.v == a.opt) s += "·" + o.name; if (!a.mods.empty()) { s += "（"; for (size_t i = 0; i < a.mods.size(); i++) s += (i ? "、" : "") + modText(a.mods[i]); s += "）"; } out.push_back({ depth, "· " + s }); } sub("After", depth); }
+    else if (n->st == "Execute" && c) { std::string pre; for (auto& a : c->actions) { const ActDef* d = actDef(a.id); std::string s = d ? d->name : a.id; if (d && !d->opts.empty()) for (auto& o : d->opts) if (o.v == a.opt) s += "·" + o.name; if (!a.p.empty()) s += "「" + a.p + "」"; if (a.dest) s += "→" + exprText(a.dest.get()); if (a.ent) s += "，" + exprText(a.ent.get()); if (a.val) s += "＝" + exprText(a.val.get()); if (!a.mods.empty()) { s += "（"; for (size_t i = 0; i < a.mods.size(); i++) s += (i ? "、" : "") + modText(a.mods[i]); s += "）"; } out.push_back({ depth, "· " + s }); } sub("After", depth); }
     else if (n->st == "Repeat") { out.push_back({ depth, "重複（" + std::string(n->mode == "Count" ? std::to_string(n->count) + " 次" : n->mode == "ForEachNearby" ? "對每個附近敵人" : n->mode == "While" ? "條件成立時" : "直到條件") + "）：" }); sub("Body", depth + 1); sub("After", depth); }
     else if (n->st == "Branch" || n->st == "Choice") { out.push_back({ depth, std::string(n->st == "Branch" ? "分流：" : "玩家選一支：") }); for (int i = 0; i < n->arms; i++) { out.push_back({ depth + 1, "第 " + std::to_string(i + 1) + " 支：" }); sub("Arm" + std::to_string(i), depth + 2); } sub("After", depth); }
 }
@@ -4827,7 +4839,7 @@ static std::string exprJson(const Expr* x) {
     return o + "}";
 }
 static std::string modJson(const Mod& m) { return "{\"Id\":" + jstr(m.id) + ",\"Option\":" + jstr(m.opt) + ",\"Points\":" + std::to_string(m.points) + (m.gx >= 0 ? ",\"GridX\":" + std::to_string(m.gx) + ",\"GridY\":" + std::to_string(m.gy) : "") + "}"; }
-static std::string actJson(const Act& a) { std::string o = "{\"Id\":" + jstr(a.id) + ",\"Option\":" + jstr(a.opt) + ",\"Param\":" + jstr(a.p) + ",\"Dest\":" + exprJson(a.dest.get()) + ",\"Mods\":["; for (size_t i = 0; i < a.mods.size(); i++) o += (i ? "," : "") + modJson(a.mods[i]); return o + "]}"; }
+static std::string actJson(const Act& a) { std::string o = "{\"Id\":" + jstr(a.id) + ",\"Option\":" + jstr(a.opt) + ",\"Param\":" + jstr(a.p) + ",\"Dest\":" + exprJson(a.dest.get()) + ",\"Value\":" + exprJson(a.val.get()) + ",\"Entity\":" + exprJson(a.ent.get()) + ",\"Mods\":["; for (size_t i = 0; i < a.mods.size(); i++) o += (i ? "," : "") + modJson(a.mods[i]); return o + "]}"; }
 static std::string graphJson() {
     Graph& g = G(); std::string o = "{\n  \"FormatVersion\": 1,\n  \"Form\": " + jstr(g.form) + ",\n  \"EntryNodeId\": " + std::to_string(g.entry) + ",\n  \"BaseMp\": " + std::to_string(g.baseMp) + ",\n  \"Nodes\": [\n";
     for (size_t i = 0; i < g.nodes.size(); i++) { Node& n = g.nodes[i]; o += "    {\"Id\":" + std::to_string(n.id) + ",\"Kind\":" + jstr(n.kind) + ",\"Structure\":" + jstr(n.st) + ",\"Links\":["; bool f = true; for (auto& p : n.ports) { o += (f ? "" : ",") + std::string("{\"Port\":") + jstr(p.first) + ",\"Child\":" + std::to_string(p.second) + "}"; f = false; } o += "]";
@@ -4871,6 +4883,13 @@ static int selfTest(bool verbose = true) {
     { auto e = nearE("敵人", 5); check(typeOf(e.get()) == 'n' && pr(e, 'b') == 0, "附近敵人數量可直接當條件（數值→條件）"); }
     check(pr(ne, 'v') == 0, "實體放座標槽沒問題（實體→座標）"); check(pr(ne, 'n') == 1, "實體放數值槽 → 警告");
     { auto e = attrOfE(nearestEnt(0, 10), "位置"); check(typeOf(e.get()) == 'v' && pr(e, 'v') == 0 && pr(e, 'n') == 1, "實體的「位置」屬性 → 座標"); }
+    printf("流程刻印（設定變數／設定實體屬性）：\n");
+    { Act sv = newAct("flow_setvar"); sv.p = "x1"; sv.val = n5; Act sp = newAct("flow_setprop"); sp.ent = me; sp.val = binE("＋", n5, n5);
+      std::string j = actJson(sv) + actJson(sp);
+      check(j.find("\"Value\":") != std::string::npos && j.find("\"Entity\":") != std::string::npos, "動作輸出的 JSON 帶有值與實體欄位");
+      check(sp.opt == "hp" && pr(sp.ent, 'e') == 0 && pr(sp.val, 'n') == 0, "設定實體屬性：預設屬性是血量，實體槽放自己、值槽放數值運算都沒問題");
+      check(pr(n5, 'e') == 1, "數值放進實體槽 → 警告");
+      Act cp = sv; EP c1 = cloneE(sv.val); check(c1 && c1.get() != sv.val.get(), "運算式複製是深層複製"); (void)cp; }
     printf("排版與連線規則：\n");
     Graph& g = G(); bool straight = true; for (auto& n : g.nodes) for (auto& p : n.ports) if (isMain(n, p.first)) straight = straight && std::fabs(n.x - g.node(p.second)->x) < .01f;
     check(straight, "主流程連線上下左對齊（連線是一條直線）");

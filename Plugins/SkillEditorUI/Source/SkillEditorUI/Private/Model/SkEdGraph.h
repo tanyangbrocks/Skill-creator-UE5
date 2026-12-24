@@ -63,6 +63,8 @@ namespace SkEd
 		std::string Option;
 		std::string Param;
 		ExprPtr Dest;
+		ExprPtr Value;   // 設定變數／設定實體屬性：要設成的值（數值運算式）
+		ExprPtr Entity;  // 設定實體屬性：目標實體（實體運算式）
 		std::vector<Mod> Mods;
 	};
 	struct Content

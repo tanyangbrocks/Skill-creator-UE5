@@ -260,6 +260,51 @@ namespace SkEd
 			}
 			R.Check(bAllowedWithFive, "檢查：MP 種類上限可由遊戲傳入（特殊方式 5 種時不再報錯）");
 			RemoveNodes(G, { E2 });
+			{   // D13：設定變數／設定實體屬性要有名稱與值運算式
+				Graph F = MakeSample(Ids);
+				Act SetVarAct = MakeAction("flow_setvar", Catalog);
+				Act SetPropAct = MakeAction("flow_setprop", Catalog);
+				InsertAction(F, Ids.ExecA, SetVarAct, -1, Catalog);
+				InsertAction(F, Ids.ExecA, SetPropAct, -1, Catalog);
+				auto Count = [&](const Graph& Gr, const char* Needle)
+				{
+					int N = 0;
+					for (const Issue& I : ValidateGraph(Gr, Catalog))
+					{
+						if (I.Severity == 'w' && I.Message.find(Needle) != std::string::npos)
+						{
+							++N;
+						}
+					}
+					return N;
+				};
+				R.Check(Count(F, "還沒填變數名稱") == 1 && Count(F, "還沒放值") == 2 && Count(F, "還沒放實體") == 1, "檢查：設定變數／設定實體屬性什麼都沒填 → 名稱、值、實體都警告");
+				std::vector<Act>& Acts = F.Contents[Ids.ExecA].Actions;
+				for (Act& A : Acts)
+				{
+					if (A.Id == "flow_setvar")
+					{
+						A.Param = "x1";
+						A.Value = MakeConst(3.0);
+					}
+					if (A.Id == "flow_setprop")
+					{
+						A.Entity = MakeSelfEntity();
+						A.Value = MakeBin("＋", MakeConst(1.0), MakeConst(2.0));
+					}
+				}
+				R.Check(Count(F, "還沒") == 0 && Count(F, "的值：") == 0 && Count(F, "的實體：") == 0, "檢查：填好名稱、值、實體後沒有警告");
+				for (Act& A : Acts)
+				{
+					if (A.Id == "flow_setprop")
+					{
+						A.Entity = MakeConst(5.0);   // 數值放進實體槽
+					}
+				}
+				R.Check(Count(F, "的實體：") >= 1, "檢查：數值放進實體槽 → 警告");
+				Graph Copy = CloneGraph(F);
+				R.Check(Copy.Contents[Ids.ExecA].Actions[0].Value.get() != F.Contents[Ids.ExecA].Actions[0].Value.get(), "複製：值運算式是深層複製");
+			}
 			{   // D11：邊緣觸發的「如果」只有被動形態能用
 				Graph P = MakeSample(Ids);
 				const int IfId = AddNode(P, "Structure", "If", 0.f, 0.f).Id;
@@ -362,7 +407,7 @@ namespace SkEd
 				}
 			}
 			R.Check(!bLeadingWarned, "檢查：最前面的修飾不判定（不出警告）");
-			R.Check(Catalog.ActionIds().size() == 5 && Catalog.ModIds().size() == 4, "目錄：可列出所有動作與修飾 id");
+			R.Check(Catalog.ActionIds().size() == 7 && Catalog.ModIds().size() == 4, "目錄：可列出所有動作與修飾 id");
 			R.Check(MaxRequiredLevel(G, Catalog) == 1, "等級：一般動作不需要高等級");
 			InsertAction(G, Ids.ExecB, MakeAction("act_summon", Catalog), -1, Catalog);
 			R.Check(MaxRequiredLevel(G, Catalog) == 30, "等級：用到召喚（精靈 LV30）→ 最高需要 30");
@@ -392,6 +437,10 @@ namespace SkEd
 			Teleport.Dest = MakeBin("－", MakeNearestEntity(1, 8.0), MakeSelfEntity());
 			Teleport.Param = "引號\"與反斜線\\";
 			AddFloatingAction(G, Teleport, 300.f, 400.f);
+			Act SetProp = MakeAction("flow_setprop", Catalog);
+			SetProp.Entity = MakeSelfEntity();
+			SetProp.Value = MakeBin("×", MakeConst(2.0), MakeConst(3.0));
+			AddFloatingAction(G, SetProp, 320.f, 420.f);
 			AddFloatingMod(G, MakeMod("white_pen", Catalog), 10.f, 20.f);
 			const std::string Layout = SerializeLayout(G);
 
@@ -408,7 +457,8 @@ namespace SkEd
 			R.Check(Fresh.FindNode(Ids.Energy)->X == 123.f && Fresh.FindNode(Ids.Energy)->Y == -45.5f, "版面檔：根節點座標還原");
 			const Mod& Restored = Fresh.Contents[Ids.ExecA].Actions[0].Mods[0];
 			R.Check(Restored.GridX == 2 && Restored.GridY == 1, "版面檔：修飾格子座標還原");
-			R.Check(Fresh.Floats.size() == 2 && Fresh.Floats[0].Type == 'a' && Fresh.Floats[0].Action.Param == Teleport.Param && Fresh.Floats[0].Action.Dest && ExprText(Fresh.Floats[0].Action.Dest.get()) == ExprText(Teleport.Dest.get()) && Fresh.Floats[1].Type == 'm' && Fresh.Floats[1].Modifier.Id == "white_pen", "版面檔：懸空刻印（含帶運算式的目的地、特殊字元）還原");
+			R.Check(Fresh.Floats.size() == 3 && Fresh.Floats[0].Type == 'a' && Fresh.Floats[0].Action.Param == Teleport.Param && Fresh.Floats[0].Action.Dest && ExprText(Fresh.Floats[0].Action.Dest.get()) == ExprText(Teleport.Dest.get()) && Fresh.Floats[2].Type == 'm' && Fresh.Floats[2].Modifier.Id == "white_pen", "版面檔：懸空刻印（含帶運算式的目的地、特殊字元）還原");
+			R.Check(Fresh.Floats.size() == 3 && Fresh.Floats[1].Action.Entity && Fresh.Floats[1].Action.Value && ExprText(Fresh.Floats[1].Action.Value.get()) == ExprText(SetProp.Value.get()) && ExprText(Fresh.Floats[1].Action.Entity.get()) == ExprText(SetProp.Entity.get()), "版面檔：懸空動作的值與實體運算式也還原");
 			R.Check(Fresh.NextFloatId == G.NextFloatId, "版面檔：懸空刻印的編號計數也還原");
 
 			// 圖變了之後的版面檔：節點被刪、動作被換掉 → 略過並警告，不會當掉

@@ -32,6 +32,15 @@ namespace SkEd
 			Wait.Name = "等待";
 			Wait.bFlow = true;
 			Actions["flow_wait"] = Wait;
+			CatalogAction SetVar;
+			SetVar.Name = "設定變數";
+			SetVar.bFlow = true;
+			Actions["flow_setvar"] = SetVar;
+			CatalogAction SetProp;
+			SetProp.Name = "設定實體屬性";
+			SetProp.bFlow = true;
+			SetProp.Options = { { "hp", "血量", 0, 1 }, { "x", "座標 X", 0, 1 } };
+			Actions["flow_setprop"] = SetProp;
 			CatalogAction Teleport;
 			Teleport.Name = "瞬移";
 			Teleport.Ap = 4;
