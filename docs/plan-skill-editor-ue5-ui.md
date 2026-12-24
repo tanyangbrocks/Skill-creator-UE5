@@ -197,3 +197,9 @@ Plugins/SkillEditorUI/
 3. **需要真材質時，用 Editor 內的 Python 腳本一鍵產生**：沿用專案現有做法（`generate_placeholders.py`、`import_assets.py`），例如 `generate_vfx_assets.py` 以 UE Python API 程式化建立材質，使用者只需執行一次。Niagara 用腳本建立不完整，所以粒子走第 2 點。
 - 限制：效果上限低於 Niagara（沒有 GPU 粒子規模與泛光）；每幀繪製兩百多個元素的效能、預乘 Alpha 加亮的實際外觀，都要在使用者機器確認。
 
+## 十一、特效路線決策與「讓 AI 操作 UE5」（2026-12-24）
+
+- 使用者指出：若 AI 能操作 Niagara，Slate、貼圖等特效也可以用 Niagara 做；成立的前提是有工具能穩定建立／編輯 Niagara 資產。**特效路線暫不定案**：先試 `docs/plan-ai-ue-operation.md` 第三節的各種做法（官方 Unreal MCP、社群 MCP、Editor Python、無畫面命令列、Remote Control API、專案 Editor 模組、範本＋執行時調參數、貼上節點文字、電腦操作、連接使用者電腦），再依結果決定。
+- 補正：第十節只列了「程式手刻、材質、Niagara」且偏向避開 Niagara；實際上 2D 介面特效的主力還有 **UI 材質**（網域 User Interface，旋轉光環、柔光、擴散環一個材質即可）與 UMG 控件動畫。Niagara 進介面需社群外掛 Niagara UI Renderer（<https://forums.unrealengine.com/t/michal-smolen-niagara-ui-renderer/2541829>），僅 CPU 粒子，且有論壇回報在 C++ 建立該控件時當機（推測與模組載入時機有關，未確認解法）。
+- 所有「AI 操作 UE5」的工具與版本資訊都**未在本專案驗證**。
+
