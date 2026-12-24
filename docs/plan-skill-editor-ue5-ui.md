@@ -142,6 +142,7 @@
 - 評估：直接在 `main` 建、但**所有面板程式碼只放在獨立外掛資料夾**，對本體的改動只有一處入口；面板未完成時入口不接、外掛不啟用，不會拖壞 main。這樣不用在 Windows 來回切分支（切換會觸發大量重編，與目標 (3) 衝突）。
 - 開分支的好處是 main 穩定、歷史乾淨；壞處是分支與主線隔越久越難合併、面板合回 main 時衝突一次爆出。
 - 改建議開分支的條件：預期要大改技能核心的介面；或想讓別的遊戲長期追著面板這條線更新。
+- （只有選「開分支」時才需要另外決定：面板最後要不要合回 `main`；若不合回，技能核心改介面時分支要自己跟上。選「直接在 `main` 建」就沒有這個問題。）
 - 專案現有決定（`plan-skill-module-split.md` S7）：**不另開 repo**，其他遊戲複製 `Plugins/AbilitySystem` 資料夾或用 sparse checkout。面板可沿用同一做法。
 - 目前 GitHub 分支：`main`（遊戲本體）、`claude/skill-module-split-plan`（原型與文件，網頁與 C++ 原型都在這）、`sandbox`（內容未查看）。UE5 面板尚未開始寫，沒有專屬分支。
 
@@ -168,7 +169,6 @@ Plugins/SkillEditorUI/
 - 限制：外掛依賴 `AbilitySystem`，它要先編過；改 `.h`（UCLASS／UPROPERTY／UENUM）仍須關 Editor＋完整 Rebuild（範圍僅限該模組）；只編譯不等於能看到畫面，仍要啟動遊戲確認。
 
 **4. 待使用者決定**
-- 面板最後要不要合回 `main`？若不合回，技能核心改介面時分支要自己跟上。
 - 外掛名稱 `SkillEditorUI` 是否沿用。
 - 舊 `SkillCreatorUI`（Editor 專用）是否淘汰（見 `plan-skill-ui-split.md` 待決定 1）。
 
