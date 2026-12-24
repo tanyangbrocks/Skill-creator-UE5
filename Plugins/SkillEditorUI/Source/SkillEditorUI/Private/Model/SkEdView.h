@@ -69,6 +69,33 @@ namespace SkEd
 	std::string NodeTitle(const Node& N);
 	// 剛開啟面板時的圖：一個能量圖騰接一個執行圖騰（已排版）。沒有任何刻印、也沒有 MP 類型，驗證會提示要補。
 	Graph MakeStarterGraph();
+	// ── 面板資訊（不依賴畫面）──
+	// MP 消耗分攤：所有能量圖騰用到的 MP 類型（不重複），每種分得 基礎 MP ÷ 種類數（四捨五入到 0.1）；依數值由大到小，同值保持出現順序
+	struct MpEntry
+	{
+		std::string Key;
+		std::string Name;
+		double Value = 0.0;
+	};
+	std::vector<MpEntry> MpList(const Graph& G, const ISkEdCatalog& Catalog);
+	// 所有定義圖騰的名稱（不含空名；依節點順序）
+	std::vector<std::string> DefineNames(const Graph& G);
+	// 玩家等級不足（需要等級 > 玩家等級）
+	inline bool IsLocked(int NeededLevel, int PlayerLevel) { return NeededLevel > PlayerLevel; }
+	// 隨機技能名稱（蒼月斬、赤星陣…）：同一個種子產生同一組；回傳 Count 個不重複的名字
+	std::vector<std::string> SuggestNames(unsigned Seed, size_t Count);
+
+	// 埠的連線起點（世界座標）：主流程埠在節點下緣、離左緣 MainDotOffsetX；細節埠在右緣外側的接孔中心
+	Vec2 PortAnchor(const Node& N, const std::string& Port);
+	struct PortHit
+	{
+		bool bFound = false;
+		int NodeId = 0;
+		std::string Port;
+	};
+	// 點擊埠：回傳半徑內最近的一個（越後面的節點優先）
+	PortHit HitTestPort(const Graph& G, Vec2 WorldPoint, float Radius = 16.f);
+
 	// 節點大小的預設量測：寬 240；高隨細節埠數增加（Slate 畫布與初始圖共用，排版才會一致）
 	void DefaultMeasure(Node& N);
 

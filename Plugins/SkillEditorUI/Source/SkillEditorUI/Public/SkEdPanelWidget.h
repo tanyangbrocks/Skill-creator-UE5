@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "SkEdHostApi.h"
 #include "SkEdPanelWidget.generated.h"
 
 UCLASS()
@@ -16,7 +17,9 @@ class SKILLEDITORUI_API USkEdPanelWidget : public UUserWidget
 public:
 	// 在指定世界開啟面板（已開著就不重複開）。回傳面板，失敗回傳 nullptr。
 	static USkEdPanelWidget* Open(UWorld* World);
-	// 關閉面板並把輸入還給遊戲
+	// 載入既有技能（引擎格式）後開啟；LayoutJson 是上次儲存時交給遊戲的編輯器版面檔文字（可為空）。載入失敗時面板仍會開，原因顯示在提示。
+	static USkEdPanelWidget* OpenWith(UWorld* World, const FSpellGraph& Graph, const FSpellGraphContents& Contents, const FString& Name, const FString& LayoutJson);
+	// 關閉面板並把輸入還給遊戲（會通知 FSkEdHost::OnClosed）
 	static void Close();
 
 protected:

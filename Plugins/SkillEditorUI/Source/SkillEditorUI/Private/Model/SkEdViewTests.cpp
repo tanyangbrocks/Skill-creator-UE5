@@ -4,6 +4,7 @@
 #include "SkEdOps.h"
 #include "SkEdView.h"
 #include "SkEdExprEdit.h"
+#include "SkEdAnim.h"
 
 #include <cmath>
 
@@ -37,6 +38,64 @@ namespace SkEd
 			R.Check(Near(Moved.PanX, 47.f) && Near(Moved.PanY, -17.f) && Near(Moved.Zoom, 1.5f), "視角：拖曳平移只改平移量");
 			const Camera Reset = ResetCamera();
 			R.Check(Near(Reset.PanX, 20.f) && Near(Reset.PanY, 20.f) && Near(Reset.Zoom, 1.f), "視角：重置回 (20, 20)、縮放 1");
+		}
+
+		// MP 分攤、定義名稱、隨機名稱、埠命中
+		{
+			const FTestCatalog Catalog;
+			Graph G = MakeStarterGraph();
+			R.Check(MpList(G, Catalog).empty(), "MP 分攤：沒選 MP 類型時是空的");
+			ToggleManaType(G, G.Nodes[0].Id, "mo_fa");
+			ToggleManaType(G, G.Nodes[0].Id, "wu_dao");
+			G.BaseMp = 25;
+			const std::vector<MpEntry> Mp = MpList(G, Catalog);
+			R.Check(Mp.size() == 2 && Near(static_cast<float>(Mp[0].Value), 12.5f) && Mp[0].Key == "mo_fa" && Mp[1].Key == "wu_dao", "MP 分攤：基礎 MP 平均分給各種類（25 ÷ 2 = 12.5），保持出現順序");
+			const int DefId = AddNode(G, "Define", "", 0.f, 0.f).Id;
+			R.Check(DefineNames(G).empty(), "定義名稱：空名不列");
+			G.FindNode(DefId)->Name = "治療";
+			R.Check(DefineNames(G).size() == 1 && DefineNames(G)[0] == "治療", "定義名稱：列出有名字的定義圖騰");
+			R.Check(IsLocked(30, 20) && !IsLocked(20, 20) && !IsLocked(1, 20), "等級鎖：需要等級大於玩家等級才鎖");
+			const std::vector<std::string> Names = SuggestNames(7, 5);
+			R.Check(Names.size() == 5 && Names == SuggestNames(7, 5) && Names != SuggestNames(8, 5) && Names[0] != Names[1], "隨機名稱：同種子同結果、不同種子不同、不重複");
+			const Graph Starter = MakeStarterGraph();
+			const Node& Energy = Starter.Nodes[0];
+			const Vec2 Dot = PortAnchor(Energy, "Out");
+			const PortHit Hit = HitTestPort(Starter, { Dot.X + 4.f, Dot.Y - 3.f });
+			R.Check(Hit.bFound && Hit.NodeId == Energy.Id && Hit.Port == "Out" && !HitTestPort(Starter, { -900.f, -900.f }).bFound, "埠命中：點在主流程接點附近命中，遠處不命中");
+			const Vec2 Gate = PortAnchor(Energy, "Gate");
+			R.Check(Near(Gate.X, Energy.X + Energy.W + PortOffsetX) && HitTestPort(Starter, Gate).Port == "Gate", "埠命中：細節埠的接孔在右緣外側");
+		}
+
+		// 動畫曲線
+		{
+			R.Check(Near(CubicBezier(0.2f, 0.9f, 0.3f, 1.15f, 1.f), 1.f) && CubicBezier(0.2f, 0.9f, 0.3f, 1.15f, 0.f) == 0.f && EaseSpawn(0.5f) > 0.5f, "動畫：cubic-bezier 兩端為 0 與 1，出場曲線前段較快");
+			const Pose Start = SpawnPose("Execute", 0.f);
+			const Pose End = SpawnPose("Execute", 1.f);
+			R.Check(Near(Start.Ty, -70.f) && Near(Start.Opacity, 0.f) && Near(End.Ty, 0.f) && Near(End.Opacity, 1.f) && Near(End.Sx, 1.f), "動畫：執行圖騰出場由上方 70px 落下、透明到不透明");
+			float Pivot = 0.f;
+			SpawnPose("Branch", 0.5f, &Pivot);
+			R.Check(Near(Pivot, 1.f) && Near(SpawnPose("Repeat", 0.f).RotDeg, -200.f) && Near(SpawnPose("Choice", 0.f).Sx, 0.f), "動畫：分流以下緣為軸、重複起點旋轉 -200°、選擇由 0 縮放");
+			float Dx = 0.f, Dy = 0.f;
+			QuakeOffset(QuakeDuration * 0.15f, Dx, Dy);
+			const bool bPeak = Near(Dx, -2.5f) && Near(Dy, 1.5f);
+			QuakeOffset(QuakeDuration + 0.1f, Dx, Dy);
+			R.Check(bPeak && Dx == 0.f && Dy == 0.f, "動畫：畫布震動 15% 處偏移 (-2.5, 1.5)，結束後歸零");
+			const RingState Early = RingAt(0.1f, 0);
+			R.Check(Early.bVisible && Early.Opacity < 1.f && !RingAt(0.1f, 1).bVisible && RingAt(0.2f, 1).bVisible && !RingAt(RingDuration + 0.5f, 0).bVisible, "動畫：擴散環第二圈晚 160ms 出現，結束後消失");
+			float Rot = 0.f, Scale = 0.f;
+			SpinPose(SpinDuration * 0.45f, Rot, Scale);
+			const bool bMid = Near(Rot, 360.f, 1.f) && Near(Scale, 1.35f, 0.01f);
+			SpinPose(SpinDuration + 0.1f, Rot, Scale);
+			R.Check(bMid && Near(Rot, 0.f) && Near(Scale, 1.f), "動畫：MP 徽記旋轉 45% 處轉 360° 放大 1.35 倍，結束後復原");
+			bool bEmbersOk = true;
+			for (int I = 0; I < 50 && bEmbersOk; ++I)
+			{
+				const EmberState A = EmberAt(I, 3.f, 800.f, 600.f);
+				const EmberState B = EmberAt(I, 3.f, 800.f, 600.f);
+				bEmbersOk = A.X == B.X && A.Y == B.Y && A.Alpha >= 0.f && A.Alpha <= 1.f && A.Size >= 1.f && A.Size <= 3.f;
+			}
+			R.Check(bEmbersOk && EmberAt(1, 0.f, 800.f, 600.f).X != EmberAt(2, 0.f, 800.f, 600.f).X, "動畫：背景火星同一顆同一刻位置固定、不透明度在 0～1、各顆不同");
+			R.Check(Near(FlowDistance(100.f, 0.f, 2.f, 0.f), 0.f) && Near(FlowDistance(100.f, 1.f, 2.f, 0.f), 50.f) && Near(FlowDistance(100.f, 2.f, 2.f, 0.f), 0.f), "動畫：流動光點沿折線循環");
 		}
 
 		// 運算式編輯：能放什麼、預設值、參數欄位

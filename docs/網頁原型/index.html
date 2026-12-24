@@ -662,7 +662,7 @@ let groups = [0,1,2,3,4].map(()=>({name:'',G:fresh(),C:{}})), cur = 0, G, C, sel
 let settings = {grid:false, level:30}, dragInfo=null;
 G = groups[0].G; C = groups[0].C;
 const snap = () => JSON.stringify({G,C});
-function commit(){ undoS.push(snap()); if(undoS.length>200) undoS.shift(); redoS=[]; dirty=true; refresh(); }
+function commit(){ undoS.push(snap()); if(undoS.length>100) undoS.shift(); redoS=[]; dirty=true; refresh(); }
 function restore(s){ const o=JSON.parse(s); G=o.G; C=o.C; groups[cur].G=G; groups[cur].C=C; if(sel!=null && !node(sel)) sel=null; dirty=true; refresh(); }
 const node = id => G.nodes.find(n=>n.id===id);
 const content = id => (C[id] = C[id] || {cond:'',actions:[],mods:[]});
