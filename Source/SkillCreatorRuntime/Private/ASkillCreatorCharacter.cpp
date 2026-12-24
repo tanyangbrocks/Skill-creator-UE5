@@ -29,6 +29,7 @@
 #include "ItemData.h"
 #include "EquipmentSlot.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
 #include "CharacterSaveData.h"
 #include "AFloatingDamageActor.h"
 #include "SpellSaveSystem.h"
@@ -1174,6 +1175,18 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 
     Super::Landed(Hit);
     JumpCount = 0;
+
+    // 墜落傷害（docs/設定-擊退.md §六）：撞擊動能 ½mv²，v＝落地前的下落速度（格/秒）；真實傷害。
+    // 飛行狀態不算；K 與安全閾值是暫代值（ImpactDamage.h）。
+    const bool bSkipFallDmg = bSkipNextFallDamage;
+    bSkipNextFallDamage = false;
+    if (MovementState != EPlayerMovementState::Flying && !bSkipFallDmg && FallSpeedZ > 1.f)
+    {
+        const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
+        const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
+        if (FallDmg > 0.f) TakeDirectDamage(FallDmg);
+    }
+
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
     if (MovementState == EPlayerMovementState::Rolling
      || MovementState == EPlayerMovementState::Sliding) return;
@@ -1312,6 +1325,7 @@ void ASkillCreatorCharacter::FlyDown()
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
     // 向下衝量 = 3x WalkSpeed（讓玩家快速落地）
+    bSkipNextFallDamage = true;   // 快速落地是刻意的衝刺，這次落地不扣墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 

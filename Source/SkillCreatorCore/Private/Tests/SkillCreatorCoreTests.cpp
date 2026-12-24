@@ -16,6 +16,7 @@
 #include "ItemId.h"
 #include "CharacterStats.h"
 #include "ElementCounter.h"
+#include "ImpactDamage.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -286,6 +287,38 @@ bool FSkillCreatorCoreTest_ElementCounterMultiplier::RunTest(const FString&)
     // 被克也封頂：土被木、毒剋；對木毒的防守者攻擊 → 0.125 下限
     TestEqual(TEXT("被克上限 ×0.125"),
         ElementCounter::DamageMultiplier(TS{E::Earth, E::Water}, TS{E::Wood, E::Poison, E::Ice}), 0.125f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  撞擊傷害（docs/設定-擊退.md §六；K 與安全閾值是暫代值）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactDamage,
+    "SkillCreatorCore.Impact.KineticEnergyDamage",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
+{
+    constexpr float G = 980.f / 30.f;    // 格/s²（遊戲有效重力，與 Grain 無關）
+    const float Mass = 70.f;
+    TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f), 3500.f);
+    TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f), 3500.f);
+    TestEqual(TEXT("零速度不扣血"), ImpactDamage::Damage(Mass, 0.f), 0.f);
+    TestEqual(TEXT("48 格（1.5 個玩家身高）以內不扣血"),
+        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 0.f);
+    TestTrue(TEXT("80 格約 17 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 16.9f, 1.f));
+    TestTrue(TEXT("160 格約 59 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 59.f, 1.f));
+    TestTrue(TEXT("240 格約 100 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 101.f, 2.f));
+    // 質量越大、速度越快，傷害越大
+    const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
+    TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));
+    TestTrue(TEXT("速度加倍傷害暴增"), ImpactDamage::Damage(Mass, V * 2.f) > ImpactDamage::Damage(Mass, V) * 3.f);
+    TestEqual(TEXT("質量為負視為 0"), ImpactDamage::Damage(-5.f, V), 0.f);
+    // 單位換算
+    TestEqual(TEXT("cm/s 換成格/s"), ImpactDamage::CmPerSecToTilesPerSec(625.f, 6.25f), 100.f);
     return true;
 }
 
