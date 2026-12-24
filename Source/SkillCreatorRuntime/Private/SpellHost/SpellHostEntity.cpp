@@ -1,5 +1,6 @@
 #include "SpellHost.h"
 #include "ICombatant.h"
+#include "FCombatResolver.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
 #include "AEnemyManager.h"
@@ -48,7 +49,8 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
     };
 }
 
-void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage)
+void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage,
+                             ESkillElementType Elem, FName ManaTypeKey)
 {
     AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
     if (!Mgr) return;
@@ -56,15 +58,17 @@ void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Dam
     {
         if (!E || E->GetEntityId() != EntityId) continue;
         float HpBefore = E->GetHp();
-        E->TakeDamageAmount(Damage);
+        // 2026-12-24：走傷害管線（施法者的攻擊力懲罰、元素克制、防禦與抗性）；統計用實際扣掉的血量
+        FCombatResolver::DealSpellDamage(*E, Damage, Elem, ManaTypeKey, Env.Char.Get());
+        const float Dealt = FMath::Max(0.f, HpBefore - E->GetHp());
         UWorld* W = Env.World.Get();
         if (auto* GI = W ? W->GetGameInstance() : nullptr)
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerDealtDamage(Damage);
+            Sub->OnPlayerDealtDamage(Dealt);
             if (HpBefore > 0.f && E->GetHp() <= 0.f)
                 Sub->OnEnemyKilled();
-            Sub->OnHit.Broadcast(E->GridPosition, Damage, false);
+            Sub->OnHit.Broadcast(E->GridPosition, Dealt, false);
         }
         return;
     }

@@ -78,6 +78,24 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
     return Info;
 }
 
+void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
+                                      FName ManaTypeKey, const ICombatant* Caster)
+{
+    FAttackerInfo Info;
+    const FAttackerInfo* InfoPtr = nullptr;
+    const FCharacterStats* Atk   = nullptr;
+    if (Caster)
+    {
+        Info    = MakeAttackerInfo(*Caster);
+        InfoPtr = &Info;
+        Atk     = &Caster->GetStats();
+    }
+    if (Elem != ESkillElementType::None)
+        Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
+    else
+        Target.TakeEnergyDamage(Dmg, ManaTypeKey, Atk, InfoPtr);
+}
+
 bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,
                                          const FAttackerInfo* AttackerInfo)
 {

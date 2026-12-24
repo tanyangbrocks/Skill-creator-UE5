@@ -4,6 +4,7 @@
 #include "SpellArray.h"
 #include "SpellGroup.h"
 #include "Instruction.h"
+#include "ElementType.h"
 #include "SpellRunner.h"
 #include "USpellCaster.generated.h"
 
@@ -57,6 +58,9 @@ public:
 private:
     FSpellRunner Runner;
     float        CooldownRemaining = 0.f;
+    // 目前這次施放的主元素與 MP 類型：VM 回報實體傷害時走傷害管線用（2026-12-24）
+    ESkillElementType CurrentCastElement = ESkillElementType::None;
+    FName             CurrentCastMana;
 
     UPROPERTY() TObjectPtr<AEnemyManager>    CachedEnemyMgr;
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
