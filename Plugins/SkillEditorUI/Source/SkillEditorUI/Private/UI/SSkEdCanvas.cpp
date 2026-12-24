@@ -20,6 +20,7 @@
 #include "UI/SSkEdNode.h"
 #include "UI/SkEdDocument.h"
 #include "UI/SkEdDragDrop.h"
+#include "UI/SkEdIcons.h"
 #include "UI/SkEdPaint.h"
 
 using namespace SkEdUI;
@@ -31,8 +32,23 @@ namespace
 	FString CanvasText(const std::string& S) { return SkEd::ToFString(S); }
 
 	constexpr float TrashSizePx = 64.f;
-	constexpr float ChipWidth = 170.f;
-	constexpr float ChipHeight = 26.f;
+
+	// 懸空刻印的世界尺寸（原型 .float：虛線圓角容器，內含與節點裡相同的徽記列）
+	FVector2D FloatSize(const SkEd::Floating& F, const SkEd::ISkEdCatalog& Cat)
+	{
+		if (F.Type == 'a')
+		{
+			const SkEd::CatalogAction* Def = Cat.FindAction(F.Action.Id);
+			const FString Name = SkEd::ToFString(Def ? Def->Name : F.Action.Id);
+			const float TextW = static_cast<float>(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Name, FCoreStyle::GetDefaultFontStyle("Regular", 12)).X);
+			const bool bOpt = Def && !Def->Options.empty();
+			return FVector2D(16.f + 34.f + (bOpt ? 30.f : 0.f) + TextW + 10.f, 46.f);
+		}
+		const SkEd::CatalogMod* Def = Cat.FindMod(F.Modifier.Id);
+		const FString Name = SkEd::ToFString(Def ? Def->Name : F.Modifier.Id);
+		const float TextW = static_cast<float>(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Name, FCoreStyle::GetDefaultFontStyle("Regular", 12)).X);
+		return FVector2D(14.f + 26.f + TextW + 10.f, 36.f);
+	}
 	constexpr int32 EmberCount = 240;
 	constexpr float PortRadius = 15.f;       // 細節接孔：30px 圓
 	constexpr float PortGap = 4.f;           // 接孔離節點右緣
@@ -171,7 +187,40 @@ void SSkEdCanvas::MeasureNodesOnChange()
 void SSkEdCanvas::ResetView()
 {
 	Camera = SkEd::ResetCamera();
+	bPendingFit = true;
 	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+// 把所有節點置中到「畫布扣掉左右面板與頂列」的可見區；放不下就縮小（不放大、最小 0.5）
+void SSkEdCanvas::FitViewIfPending() const
+{
+	if (!bPendingFit || !Doc.IsValid() || LastSize.X < 200.0 || LastSize.Y < 200.0 || Doc->Graph.Nodes.empty())
+	{
+		return;
+	}
+	bPendingFit = false;
+	float MinX = 1e9f, MinY = 1e9f, MaxX = -1e9f, MaxY = -1e9f;
+	for (const SkEd::Node& N : Doc->Graph.Nodes)
+	{
+		const float Nw = N.W > 0.f ? N.W : 240.f;
+		const float Nh = N.H > 0.f ? N.H : 120.f;
+		MinX = FMath::Min(MinX, N.X);
+		MinY = FMath::Min(MinY, N.Y);
+		MaxX = FMath::Max(MaxX, N.X + Nw);
+		MaxY = FMath::Max(MaxY, N.Y + Nh);
+	}
+	const float Left = 24.f + (LeftInsetFn ? LeftInsetFn() : 0.f);
+	const float Right = static_cast<float>(LastSize.X) - RightInset - 12.f;
+	const float Top = 90.f;
+	const float Bottom = static_cast<float>(LastSize.Y) - 70.f;
+	const float AvailW = FMath::Max(100.f, Right - Left);
+	const float AvailH = FMath::Max(100.f, Bottom - Top);
+	const float BoundsW = FMath::Max(1.f, MaxX - MinX);
+	const float BoundsH = FMath::Max(1.f, MaxY - MinY);
+	const float Zoom = FMath::Clamp(FMath::Min(AvailW / BoundsW, AvailH / BoundsH), 0.5f, 1.f);
+	Camera.Zoom = Zoom;
+	Camera.PanX = Left + (AvailW - BoundsW * Zoom) * 0.5f - MinX * Zoom;
+	Camera.PanY = Top + (AvailH - BoundsH * Zoom) * 0.5f - MinY * Zoom;
 }
 
 // ── 節點控件 ──────────────────────────────────────────────────────
@@ -277,6 +326,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 			if (SpawnApplied.Contains(Entry.Key))
 			{
 				Entry.Value->SetRenderTransform(TOptional<FSlateRenderTransform>());
+				Entry.Value->SetRenderOpacity(1.f);
 				SpawnApplied.Remove(Entry.Key);
 			}
 			continue;
@@ -285,6 +335,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 		const SkEd::Pose Pose = SkEd::SpawnPose(N->Kind == "Structure" ? N->Structure : N->Kind, std::max(0.f, T), &Pivot);
 		Entry.Value->SetRenderTransformPivot(FVector2D(0.5, Pivot));
 		Entry.Value->SetRenderTransform(FSlateRenderTransform(Concatenate(Concatenate(FScale2D(Pose.Sx, Pose.Sy), FQuat2D(FMath::DegreesToRadians(Pose.RotDeg))), FVector2D(Pose.Tx, Pose.Ty))));
+		Entry.Value->SetRenderOpacity(FMath::Clamp(Pose.Opacity, 0.f, 1.f));
 		SpawnApplied.Add(Entry.Key);
 	}
 }
@@ -443,7 +494,8 @@ int32 SSkEdCanvas::HitFloating(SkEd::Vec2 World) const
 	for (size_t I = Doc->Graph.Floats.size(); I-- > 0;)
 	{
 		const SkEd::Floating& F = Doc->Graph.Floats[I];
-		if (World.X >= F.X && World.X <= F.X + ChipWidth && World.Y >= F.Y && World.Y <= F.Y + ChipHeight)
+		const FVector2D Sz = FloatSize(F, Doc->Catalog);
+		if (World.X >= F.X && World.X <= F.X + Sz.X && World.Y >= F.Y && World.Y <= F.Y + Sz.Y)
 		{
 			return F.Id;
 		}
@@ -787,24 +839,68 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 			}
 		}
 	}
-	// 懸空刻印
+	// 懸空刻印：虛線圓角容器＋徽記列（原型 .float：底 rgba(16,30,72,.45)、虛線 rgba(255,235,170,.5)、外暈）
 	for (const SkEd::Floating& F : G.Floats)
 	{
 		const SkEd::Vec2 Pos = V({ F.X, F.Y });
-		const FVector2D Size(ChipWidth * Z, ChipHeight * Z);
-		P.Frame(ToD(Pos), Size, 14.f * Z, Rgb(0x102048, 0.55f), Rgb(0xFFEBAA, 0.6f), 1.5f);
-		std::string Name;
+		const FVector2D WSize = FloatSize(F, Doc->Catalog);
+		const FVector2D Size = WSize * Z;
+		const FVector2D Tl = ToD(Pos);
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(FSkEdDocument::Now()) * 2.f);
+		P.Round(Tl - FVector2D(5.f, 5.f) * Z, Size + FVector2D(10.f, 10.f) * Z, 22.f * Z, Rgb(0x96BEFF, 0.10f + 0.06f * Pulse));
+		P.Round(Tl, Size, 16.f * Z, Rgb(0x102048, 0.6f));
+		// 虛線外框
+		{
+			const float Dash = 6.f * Z, Gap = 4.f * Z;
+			const FLinearColor Dc = Rgb(0xFFEBAA, 0.55f);
+			auto DashLine = [&](FVector2D A, FVector2D B)
+			{
+				const FVector2D Dir = B - A; const float Len = static_cast<float>(Dir.Size());
+				if (Len < 1.f) return;
+				const FVector2D U = Dir / Len;
+				for (float D = 0.f; D < Len; D += Dash + Gap)
+				{
+					const float E = FMath::Min(Len, D + Dash);
+					TArray<FVector2f> Seg = { FVector2f(A + U * D), FVector2f(A + U * E) };
+					P.Lines(Seg, Dc, 1.5f);
+				}
+			};
+			const float R = 10.f * Z;
+			DashLine(Tl + FVector2D(R, 0), Tl + FVector2D(Size.X - R, 0));
+			DashLine(Tl + FVector2D(R, Size.Y), Tl + FVector2D(Size.X - R, Size.Y));
+			DashLine(Tl + FVector2D(0, R), Tl + FVector2D(0, Size.Y - R));
+			DashLine(Tl + FVector2D(Size.X, R), Tl + FVector2D(Size.X, Size.Y - R));
+		}
 		if (F.Type == 'a')
 		{
 			const SkEd::CatalogAction* Def = Doc->Catalog.FindAction(F.Action.Id);
-			Name = Def ? Def->Name : F.Action.Id;
+			const bool bFlow = Def && Def->bFlow;
+			const FString Name = SkEd::ToFString(Def ? Def->Name : F.Action.Id);
+			const uint32 RingC = bFlow ? 0xD8B868 : 0xFFF4DC, InnerC = bFlow ? 0x6FE0C8 : 0xFFB78A, OuterC = bFlow ? 0x0F4A58 : 0x7D1620;
+			const FVector2D Bc = Tl + FVector2D(8.f + 17.f, Size.Y / Z * 0.5f) * Z;
+			P.Disc(Bc, 18.f * Z, Rgb(RingC)); P.Disc(Bc, 16.f * Z, Rgb(OuterC)); P.Disc(Bc, 13.f * Z, Rgb(InnerC));
+			if (const FSlateBrush* B = SkEdUI::FindIconBrush(SkEd::ToFString(F.Action.Id))) { P.Image(Bc - FVector2D(11.f, 11.f) * Z, FVector2D(22.f, 22.f) * Z, B, Rgb(0xFFF6E6)); }
+			else { P.TextCentered(Bc, Name.Left(1), Font(FMath::RoundToInt(14.f * Z)), Rgb(0xFFF6E6)); }
+			float X = 8.f + 34.f + 6.f;
+			if (Def && !Def->Options.empty())
+			{
+				const FVector2D Oc = Tl + FVector2D(X + 11.f, Size.Y / Z * 0.5f) * Z;
+				P.Disc(Oc, 12.f * Z, Rgb(RingC)); P.Disc(Oc, 10.5f * Z, Rgb(OuterC));
+				if (const FSlateBrush* B = SkEdUI::FindIconBrush(SkEd::ToFString(F.Action.Id) + TEXT(":") + SkEd::ToFString(F.Action.Option))) { P.Image(Oc - FVector2D(8.f, 8.f) * Z, FVector2D(16.f, 16.f) * Z, B, Rgb(0xFFF6E6)); }
+				X += 30.f;
+			}
+			P.Text(Tl + FVector2D(X, Size.Y / Z * 0.5f - 8.f) * Z, Name, Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFFFFF));
 		}
 		else
 		{
 			const SkEd::CatalogMod* Def = Doc->Catalog.FindMod(F.Modifier.Id);
-			Name = Def ? Def->Name : F.Modifier.Id;
+			const FString Name = SkEd::ToFString(Def ? Def->Name : F.Modifier.Id);
+			const uint32 Col = SkEd::Style::ModColor(F.Modifier.Id);
+			const FVector2D Bc = Tl + FVector2D(7.f + 13.f, Size.Y / Z * 0.5f) * Z;
+			P.Disc(Bc, 14.f * Z, Rgb(Col)); P.Disc(Bc, 12.f * Z, Rgb(0x0A1432)); P.Disc(Bc, 10.f * Z, Rgb(Col, 0.55f));
+			if (const FSlateBrush* B = SkEdUI::FindIconBrush(TEXT("mod:") + SkEd::ToFString(F.Modifier.Id))) { P.Image(Bc - FVector2D(8.f, 8.f) * Z, FVector2D(16.f, 16.f) * Z, B, Rgb(0xFFF8E0)); }
+			P.Text(Tl + FVector2D(7.f + 26.f + 6.f, Size.Y / Z * 0.5f - 8.f) * Z, Name, Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFFFFF));
 		}
-		P.Text(ToD(Pos) + FVector2D(10.f * Z, 4.f * Z), CanvasText(SkEd::TruncateUtf8(Name, 11) + "（未放入）"), Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFE6B8));
 	}
 	// 拖刻印：縫隙白線（原型 #gapline，金色）
 	if (bGapVisible)
@@ -864,6 +960,7 @@ int32 SSkEdCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	LastSize = AllottedGeometry.GetLocalSize();
+	FitViewIfPending();
 	if (!Doc.IsValid())
 	{
 		return LayerId;

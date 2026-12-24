@@ -98,7 +98,9 @@ private:
 	SkEd::Vec2 V(SkEd::Vec2 World) const;
 
 	TSharedPtr<FSkEdDocument> Doc;
-	SkEd::Camera Camera;
+	mutable SkEd::Camera Camera;
+	mutable bool bPendingFit = true;   // 開啟或重置視角後，等取得畫布尺寸再把節點置中到可見區（避開左右面板）
+	void FitViewIfPending() const;
 	mutable FVector2D LastSize = FVector2D(1280.0, 720.0);
 	TSharedPtr<SBox> Transformer;
 	TSharedPtr<SConstraintCanvas> NodeLayer;
