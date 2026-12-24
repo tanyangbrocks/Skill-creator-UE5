@@ -69,4 +69,13 @@ namespace SkEd
 	std::string NodeTitle(const Node& N);
 	// 剛開啟面板時的圖：一個能量圖騰接一個執行圖騰（已排版）。沒有任何刻印、也沒有 MP 類型，驗證會提示要補。
 	Graph MakeStarterGraph();
+	// 節點大小的預設量測：寬 240；高隨細節埠數增加（Slate 畫布與初始圖共用，排版才會一致）
+	void DefaultMeasure(Node& N);
+
+	// 埠的顯示名稱（Out 為空字串）：Gate 門檻、Then 成立、Else 不成立、After 之後、Body 每次、ArmN 第 N+1 支
+	std::string PortLabel(const std::string& Port);
+	// 依字數（不是位元組）截斷 UTF-8 字串，超過時結尾加「…」
+	std::string TruncateUtf8(const std::string& Text, size_t MaxChars);
+	// 節點本體顯示的文字行（最多 MaxLines 行，每行最多 MaxChars 字）：MP 類型、條件、次數、動作清單等
+	std::vector<std::string> NodeBodyLines(const Graph& G, const Node& N, const ISkEdCatalog& Catalog, size_t MaxLines = 3, size_t MaxChars = 14);
 }

@@ -43,6 +43,7 @@ namespace SkEd
 		virtual const CatalogAction* FindAction(const std::string& Id) const = 0;
 		virtual const CatalogMod* FindMod(const std::string& Id) const = 0;
 		virtual std::string ManaName(const std::string& Key) const = 0;
+		virtual std::vector<std::string> ManaIds() const = 0;   // 能量圖騰可選的 MP 類型（依顯示順序）
 		// 清單用：所有可用的動作／修飾 id（已排除引擎不允許或已被合併刻印取代的項目）
 		virtual std::vector<std::string> ActionIds() const = 0;
 		virtual std::vector<std::string> ModIds() const = 0;

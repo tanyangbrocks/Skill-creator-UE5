@@ -1,15 +1,15 @@
-// 把 Slate 畫布（SSkEdCanvas）包成 UMG 控件，才能放進 WidgetTree。
+// 把整個 Slate 面板（SSkEdPanel）包成 UMG 控件，才能放進 WidgetTree。
 // ⚠️ 尚未編譯。改 .h（UCLASS）要關 Editor 完整 Rebuild。
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/Widget.h"
-#include "SkEdCanvasWidget.generated.h"
+#include "SkEdSlateHostWidget.generated.h"
 
-class SSkEdCanvas;
+class SSkEdPanel;
 
 UCLASS()
-class SKILLEDITORUI_API USkEdCanvasWidget : public UWidget
+class SKILLEDITORUI_API USkEdSlateHostWidget : public UWidget
 {
 	GENERATED_BODY()
 
@@ -20,5 +20,5 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 private:
-	TSharedPtr<SSkEdCanvas> Canvas;
+	TSharedPtr<SSkEdPanel> Panel;
 };

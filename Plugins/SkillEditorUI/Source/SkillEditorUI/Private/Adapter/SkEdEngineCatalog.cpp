@@ -270,6 +270,19 @@ namespace SkEd
 		return Key;
 	}
 
+	std::vector<std::string> FSkEdEngineCatalog::ManaIds() const
+	{
+		std::vector<std::string> Ids;
+		for (const FManaType* Type : FManaTypeRegistry::Get().GetSortedForHud())
+		{
+			if (Type)
+			{
+				Ids.push_back(ToStd(Type->Key));
+			}
+		}
+		return Ids;
+	}
+
 	std::vector<std::string> FSkEdEngineCatalog::ActionIds() const
 	{
 		static const char* const Ordered[] = {

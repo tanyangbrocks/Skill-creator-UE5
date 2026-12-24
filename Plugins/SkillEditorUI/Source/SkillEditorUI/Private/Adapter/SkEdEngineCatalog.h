@@ -16,6 +16,7 @@ namespace SkEd
 		virtual const CatalogAction* FindAction(const std::string& Id) const override;
 		virtual const CatalogMod* FindMod(const std::string& Id) const override;
 		virtual std::string ManaName(const std::string& Key) const override;
+		virtual std::vector<std::string> ManaIds() const override;
 		virtual std::vector<std::string> ActionIds() const override;
 		virtual std::vector<std::string> ModIds() const override;
 

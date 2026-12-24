@@ -1,5 +1,5 @@
 #include "SkEdPanelWidget.h"
-#include "SkEdCanvasWidget.h"
+#include "SkEdSlateHostWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Engine/World.h"
@@ -17,8 +17,8 @@ void USkEdPanelWidget::NativeOnInitialized()
 	SetIsFocusable(true);
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		USkEdCanvasWidget* Canvas = WidgetTree->ConstructWidget<USkEdCanvasWidget>(USkEdCanvasWidget::StaticClass(), TEXT("Canvas"));
-		WidgetTree->RootWidget = Canvas;
+		USkEdSlateHostWidget* Host = WidgetTree->ConstructWidget<USkEdSlateHostWidget>(USkEdSlateHostWidget::StaticClass(), TEXT("Host"));
+		WidgetTree->RootWidget = Host;
 	}
 }
 
