@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "NodeContent.h"
+#include "SpellGraph.h"
 
 #include "Adapter/SkEdEngineCatalog.h"
 #include "Adapter/SkEdStrings.h"

@@ -81,12 +81,13 @@ private:
 	bool bTrashHot = false;
 	SkEd::MagnetResult Magnet;
 
-	FSlateRoundedBoxBrush NodeBrush;
-	FSlateRoundedBoxBrush NodeSelectedBrush;
-	FSlateRoundedBoxBrush PortBrush;
-	FSlateRoundedBoxBrush MagnetBrush;
-	FSlateRoundedBoxBrush GlowBrush;
-	FSlateRoundedBoxBrush DotBrush;
-	FSlateRoundedBoxBrush ChipBrush;
-	FSlateRoundedBoxBrush TrashBrush;
+	// FSlateRoundedBoxBrush 沒有預設建構子，SNew 需要整個類別可預設建構，所以給暫時值；Construct() 再換成真正的樣式
+	FSlateRoundedBoxBrush NodeBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush NodeSelectedBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush PortBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush MagnetBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush GlowBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush DotBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush ChipBrush{FLinearColor::Transparent};
+	FSlateRoundedBoxBrush TrashBrush{FLinearColor::Transparent};
 };
