@@ -22,6 +22,9 @@ void SSkEdIconSelect::Construct(const FArguments& InArgs)
 	OnPickDelegate = InArgs._OnPick;
 
 	TipText = InArgs._Tip;
+	bNoSub = InArgs._NoSub;
+	const TAttribute<FString> DynTip = InArgs._DynTip;
+	const bool bGlassStyle = InArgs._bGlass;
 	const float IconSize = InArgs._Size;
 	ChildSlot
 	[
@@ -36,10 +39,14 @@ void SSkEdIconSelect::Construct(const FArguments& InArgs)
 				SNew(SSkEdIcon)
 					.Key_Lambda([this]() -> FString { const FSkEdPickItem* S = ShownItem(); return S ? S->IconKey : FString(); })
 					.Glyph(Items.Num() > 0 ? (Items[0].Glyph.IsEmpty() ? Items[0].Label.Left(1) : Items[0].Glyph) : FString())
-					.Size(IconSize).Ring_Lambda([this]() -> uint32 { return Ring; }).Inner(Inner).Outer(Outer)
+					.Size(IconSize).bGlass(bGlassStyle).Ring_Lambda([this]() -> uint32 { return Ring; }).Inner(Inner).Outer(Outer)
 			]
 	];
-	if (TipText.IsEmpty())
+	if (DynTip.IsSet())
+	{
+		SetToolTip(SkEdUI::MakeTipDynamic([DynTip]() { return DynTip.Get(); }));
+	}
+	else if (TipText.IsEmpty())
 	{
 		// 目前值的名稱當提示（沒指定提示時）
 		SetToolTip(SkEdUI::MakeTipDynamic([this]() { const FSkEdPickItem* S = ShownItem(); return S ? S->Label : FString(); }));
@@ -85,7 +92,7 @@ TSharedRef<SWidget> SSkEdIconSelect::BuildMenu()
 					.ColorAndOpacity(FSlateColor(Rgb(bOn ? 0xFFE38A : 0xE8EEFF)))
 					.Justification(ETextJustify::Center)
 			];
-		if (!Item.Sub.IsEmpty())
+		if (!bNoSub && !Item.Sub.IsEmpty())
 		{
 			Cell->AddSlot().AutoHeight().HAlign(HAlign_Center)
 				[

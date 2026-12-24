@@ -72,6 +72,30 @@ namespace SkEdUI
 			Round(Pos, Size, Radius, BorderColor);
 			Round(Pos + FVector2D(Border, Border), Size - FVector2D(Border * 2.f, Border * 2.f), FMath::Max(0.f, Radius - Border), Fill);
 		}
+		// 只畫邊框、中間透空（Frame 在內填色透明時不會挖空，會變成整塊實色）
+		void Outline(FVector2D Pos, FVector2D Size, float Radius, const FLinearColor& Color, float Thickness) const
+		{
+			if (Size.X < 1.0 || Size.Y < 1.0 || Color.A <= 0.001f)
+			{
+				return;
+			}
+			const float R = FMath::Min(Radius, static_cast<float>(FMath::Min(Size.X, Size.Y)) * 0.5f);
+			const int32 Seg = 8;
+			TArray<FVector2f> Pts;
+			const FVector2f A(static_cast<float>(Pos.X), static_cast<float>(Pos.Y));
+			const FVector2f S(static_cast<float>(Size.X), static_cast<float>(Size.Y));
+			const FVector2f Centers[4] = { A + FVector2f(S.X - R, R), A + FVector2f(S.X - R, S.Y - R), A + FVector2f(R, S.Y - R), A + FVector2f(R, R) };
+			for (int32 Corner = 0; Corner < 4; ++Corner)
+			{
+				for (int32 I = 0; I <= Seg; ++I)
+				{
+					const float Ang = (-90.f + 90.f * Corner + 90.f * I / Seg) * (PI / 180.f);
+					Pts.Add(Centers[Corner] + FVector2f(FMath::Cos(Ang), FMath::Sin(Ang)) * R);
+				}
+			}
+			Pts.Add(Pts[0]);
+			Lines(Pts, Color, Thickness);
+		}
 		void Image(FVector2D Pos, FVector2D Size, const FSlateBrush* Brush, const FLinearColor& Color) const
 		{
 			if (!Brush || Color.A <= 0.001f)

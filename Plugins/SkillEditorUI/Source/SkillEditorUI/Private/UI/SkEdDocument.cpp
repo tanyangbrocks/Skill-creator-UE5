@@ -77,14 +77,14 @@ void FSkEdDocument::PopNewIssues(bool bSilent)
 	LastIssueKeys = MoveTemp(Now_);
 }
 
-bool FSkEdDocument::Undo() { return Step(History.Undo(Graph)); }
-bool FSkEdDocument::Redo() { return Step(History.Redo(Graph)); }
+bool FSkEdDocument::Undo() { return Step(History.Undo(Graph), true); }
+bool FSkEdDocument::Redo() { return Step(History.Redo(Graph), false); }
 
-bool FSkEdDocument::Step(bool bDone)
+bool FSkEdDocument::Step(bool bDone, bool bUndo)
 {
 	if (!bDone)
 	{
-		PushToast(TEXT("沒有更多步驟了"));
+		PushToast(bUndo ? TEXT("沒有更早的步驟") : TEXT("沒有可重做的步驟"));
 		return false;
 	}
 	if (!Graph.FindNode(SelectedNode))

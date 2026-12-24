@@ -4,6 +4,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Widgets/SNullWidget.h"
 
 #include "UI/SkEdDocument.h"
 #include "UI/SkEdPaint.h"
@@ -45,6 +46,11 @@ void FSkEdDragOp::OnDrop(bool bDropWasHandled, const FPointerEvent& MouseEvent)
 
 TSharedPtr<SWidget> FSkEdDragOp::GetDefaultDecorator() const
 {
+	// 圖騰：拖進畫布後由畫布建真節點跟手，不顯示文字籤
+	if (DragType == EType::Totem)
+	{
+		return SNullWidget::NullWidget;
+	}
 	// 原型 .floatchip：深藍底、白邊、圓角 8、白字
 	return SNew(SBorder)
 		.Padding(1.f)

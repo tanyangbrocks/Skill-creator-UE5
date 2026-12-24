@@ -67,7 +67,12 @@ private:
 	TSharedPtr<SWidget> ExBox;     // 刻印盒（拖刻印時找縫隙用）
 	TSharedPtr<SWidget> EmblemWidget;
 	double SpinStart = -100.0;
+	FString LastManaSig;           // 上次的 MP 內容；變動就轉（原型 prevMana：含復原／重做／匯入）
+	bool bManaSigInit = false;
 	bool bHeartApplied = false;
 	mutable SkEdUI::FSkEdMatBrush GlowMat;   // M_UI_RoundGlow
 	mutable SkEdUI::FSkEdMatBrush HaloMat;   // M_UI_Halo
+	mutable SkEdUI::FSkEdMatBrush GlowMat2, GlowMat3;   // MP 鏈光暈的第二、三層（每層要各自的 MID）
+	mutable SkEdUI::FSkEdMatBrush GoldMat;              // M_UI_GoldFrame
+	mutable SkEdUI::FSkEdMatBrush ShadowMat;            // 節點黑色落影
 };

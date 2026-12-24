@@ -100,5 +100,5 @@ public:
 	void ClearAll();
 
 private:
-	bool Step(bool bDone);
+	bool Step(bool bDone, bool bUndo);
 };

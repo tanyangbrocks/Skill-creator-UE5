@@ -18,6 +18,7 @@ void SSkEdIcon::Construct(const FArguments& InArgs)
 	IconRgb = InArgs._IconRgb;
 	RingWidth = InArgs._RingWidth;
 	bGlowHover = InArgs._bGlowHover;
+	bGlass = InArgs._bGlass;
 	OnClickedDelegate = InArgs._OnClicked;
 	OnPressedDelegate = InArgs._OnPressed;
 	if (!InArgs._Tip.IsEmpty())
@@ -46,6 +47,32 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const uint32 RingRgb = Ring.Get(0xC9A24A);
 	const uint32 InnerRgb = Inner.Get(0x3A5AA8);
 
+	if (bGlass)
+	{
+		// 原型 #formSel：radial-gradient(rgba(210,230,255,.75) → rgba(96,140,235,.7) 65% → rgba(60,90,200,.7))、
+		// box-shadow 0 0 16px rgba(150,200,255,.75)（hover 22px）、白色 20px 圖示、沒有金環
+		const float Boost = (bHover || bPressed) ? 1.35f : 1.f;
+		P.Disc(C, R + 9.f * Boost, Rgb(0x96C8FF, 0.10f));
+		P.Disc(C, R + 6.f * Boost, Rgb(0x96C8FF, 0.16f));
+		P.Disc(C, R + 3.f * Boost, Rgb(0x96C8FF, 0.26f));
+		P.Disc(C, R, Rgb(0x3C5AC8, 0.85f));
+		P.Disc(C, R * 0.82f, Rgb(0x608CEB, 0.85f));
+		P.Disc(C - FVector2D(R * 0.14, R * 0.18), R * 0.55f, Rgb(0xD2E6FF, 0.55f));
+		P.Disc(C - FVector2D(R * 0.2, R * 0.26), R * 0.28f, Rgb(0xFFFFFF, 0.35f));
+		const FString GKey = Key.Get(FString());
+		const FSlateBrush* GBrush = GKey.IsEmpty() ? nullptr : SkEdUI::FindIconBrush(GKey);
+		P.Next();
+		if (GBrush)
+		{
+			const float GS = D * 0.62f;
+			P.Image(C - FVector2D(GS * 0.5f, GS * 0.5f), FVector2D(GS, GS), GBrush, Rgb(0xFFFFFF));
+		}
+		else
+		{
+			P.TextCentered(C, SkEdUI::GlyphFallback(GKey, Glyph), Font(FMath::RoundToInt(D * 0.5f), true), Rgb(0xFFFFFF));
+		}
+		return P.Layer + 1;
+	}
 	// 外暈（滑過時發亮）
 	if (bGlow)
 	{

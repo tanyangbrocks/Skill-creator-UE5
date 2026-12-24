@@ -30,6 +30,7 @@ namespace SkEdUI
 			}
 			return Mid != nullptr;
 		}
+		bool Ok() const { return Mid != nullptr; }
 		const FSlateBrush* Get() const { return &Brush; }
 		void Scalar(const TCHAR* Name, float V) const { if (Mid) Mid->SetScalarParameterValue(Name, V); }
 		void Color(const TCHAR* Name, const FLinearColor& C) const { if (Mid) Mid->SetVectorParameterValue(Name, C); }

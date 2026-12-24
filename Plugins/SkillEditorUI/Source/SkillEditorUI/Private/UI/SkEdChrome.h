@@ -82,6 +82,38 @@ private:
 
 // 內凹陰影＋上緣高光（原型 box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 4px ...）。
 // 用 M_UI_InnerShadow 材質；材質不存在時什麼都不畫。疊在內容底下當裝飾，不吃滑鼠。
+// 圓角三色漸層面板（M_UI_GradPanel）：原型金屬牌、動作列、修飾 chip 的底。
+class SSkEdGradFill : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SSkEdGradFill) : _A(0x8C96AC), _B(0x667189), _C(0x465069), _Angle(150.f), _MidPos(0.42f), _Radius(8.f), _Grain(0.12f), _Bevel(1.f), _AlphaA(1.f), _AlphaC(1.f), _Dim(1.f) {}
+		SLATE_ARGUMENT(uint32, A)
+		SLATE_ARGUMENT(uint32, B)
+		SLATE_ARGUMENT(uint32, C)
+		SLATE_ARGUMENT(float, Angle)
+		SLATE_ARGUMENT(float, MidPos)
+		SLATE_ARGUMENT(float, Radius)
+		SLATE_ARGUMENT(float, Grain)
+		SLATE_ARGUMENT(float, Bevel)
+		SLATE_ARGUMENT(float, AlphaA)
+		SLATE_ARGUMENT(float, AlphaC)
+		SLATE_ARGUMENT(float, Dim)
+	SLATE_END_ARGS()
+	void Construct(const FArguments& InArgs)
+	{
+		A = InArgs._A; B = InArgs._B; C = InArgs._C; Angle = InArgs._Angle; MidPos = InArgs._MidPos; Radius = InArgs._Radius;
+		Grain = InArgs._Grain; Bevel = InArgs._Bevel; AlphaA = InArgs._AlphaA; AlphaC = InArgs._AlphaC; Dim = InArgs._Dim;
+		SetVisibility(EVisibility::HitTestInvisible);
+	}
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1.0, 1.0); }
+private:
+	uint32 A, B, C;
+	float Angle, MidPos, Radius, Grain, Bevel, AlphaA, AlphaC, Dim;
+	mutable SkEdUI::FSkEdMatBrush Mat;
+};
+
 class SSkEdInsetFx : public SLeafWidget
 {
 public:

@@ -23,7 +23,7 @@ class SSkEdIconSelect : public SCompoundWidget
 public:
 	DECLARE_DELEGATE_OneParam(FOnPick, const FString& /*Value*/)
 
-	SLATE_BEGIN_ARGS(SSkEdIconSelect) : _Size(26.f), _Ring(0xC9A24A), _Inner(0x3A5AA8), _Outer(0x0F1D4D), _Tip() {}
+	SLATE_BEGIN_ARGS(SSkEdIconSelect) : _Size(26.f), _Ring(0xC9A24A), _Inner(0x3A5AA8), _Outer(0x0F1D4D), _Tip(), _bGlass(false), _NoSub(false) {}
 		SLATE_ARGUMENT(TArray<FSkEdPickItem>, Items)
 		SLATE_ATTRIBUTE(FString, Current)
 		SLATE_ARGUMENT(float, Size)
@@ -31,6 +31,9 @@ public:
 		SLATE_ARGUMENT(uint32, Inner)
 		SLATE_ARGUMENT(uint32, Outer)
 		SLATE_ARGUMENT(FString, Tip)
+		SLATE_ARGUMENT(bool, bGlass)
+		SLATE_ARGUMENT(bool, NoSub)          // 選單不顯示副標（原型 subOf 傳空字串）
+		SLATE_ATTRIBUTE(FString, DynTip)     // 隨目前值變的提示文字
 		SLATE_EVENT(FOnPick, OnPick)
 	SLATE_END_ARGS()
 
@@ -40,6 +43,7 @@ private:
 	TSharedRef<SWidget> BuildMenu();
 	const FSkEdPickItem* ShownItem() const;
 	FString TipText;
+	bool bNoSub = false;
 
 	TArray<FSkEdPickItem> Items;
 	TAttribute<FString> Current;
