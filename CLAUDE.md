@@ -26,6 +26,12 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 - 專案總表是 `docs/設定集/index.html`（同時是 Artifact「蒼究專案」）。第一層分「計畫」與「設定集」兩個入口：「計畫」頁的資料是檔內的 `PLANS`（每個計畫的階段、做到哪、缺什麼、下一步）與 `DECIDE`（等使用者決定的事）；「設定集」頁是原本的各分頁。資料內嵌在檔內，來源是原始碼與計畫檔。
 - 同步規則：程式裡的內容有變動、使用者提供了新設定，就更新設定集並重新發布，空缺清單跟著更新。計畫有任何變動（新增計畫、完成一步、Build 或測試結果回報、使用者做了決定、計畫檔狀態改變），在同一個 commit 更新 `PLANS`／`DECIDE` 和 `實作進度.md`，並重新發布 Artifact。`PLANS` 的「依據」欄要誠實標示（核＝對照過進度檔或程式，頂＝只讀了計畫檔狀態列）。
 
+### 提案／發想必須具體（2026-12-24 使用者要求）
+- 使用者請我「想想／提案」時，不能只給名字加形容詞（例如只寫「著火」）。每條至少要講：**畫面、特效、具體效果、持續時間、可否疊加與層數、解除條件、數值、對 NPC／敵人的影響**；講不出來的標「【待決定】」，不要留空，也不要假裝有。
+- 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
+- **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
+- 範例格式見 `docs/設定-元素作用與克制.md`。
+
 ## 其他專案要使用技能系統時
 技能系統（`Plugins/AbilitySystem`、`Plugins/SkillEditorUI`）會以目錄連結（`link-plugins.ps1`）掛進其他專案。**在其他專案工作的 AI 必須先讀 `docs/使用技能系統-給AI.md`**（絕對規則：外掛原始碼只有 repo 一份、不得依賴遊戲、只透過注入點接入、列舉只能尾端追加、改 .h 要 Rebuild）。
 
