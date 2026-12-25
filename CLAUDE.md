@@ -108,9 +108,12 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 首次打包約 20~40 分鐘（Cook 所有資產），後續增量 Cook 較快。  
 打包過程本身包含 Build 步驟（`-build` flag），所以 .h UPROPERTY 變更也會一起編譯進去，不需要另行 Rebuild。
 
-### 🔴 修改 .h 標頭檔（UCLASS/UPROPERTY/UENUM）必須關 Editor + 完整 Rebuild
-不能用 Live Coding 熱編譯 .h 變更（UHT 反射資料不會更新，會無預警 crash）。
-只有修改 .cpp 純邏輯才允許 Live Coding。
+> ⚠️ 在 `_split`（`claude/skill-module-split-plan`）工作時：上述打包輸出會寫進根目錄的 `Packaged`，而根目錄是 `sandbox` 分支，與「只做技能面板，不碰 `sandbox`」互相衝突。所以在 `_split` 打包只在使用者明說時才做，輸出到 `_split` 自己的目錄（`-archivedirectory` 改指 `_split\Packaged`），不寫進根目錄（2026-12-25 使用者同意）。
+
+### 🔴 修改 .h 標頭檔（UCLASS/UPROPERTY/UENUM）：關 Editor + 一般 Build，禁止熱編譯
+- 必須先關 Editor，不能用 Live Coding 或 Hot Reload 編 .h 變更（UHT 反射資料不會更新，會無預警 crash）。只有修改 .cpp 純邏輯才允許 Live Coding。
+- 用一般 Build 即可：UBT 會自動重跑 UHT 並重編所有相依檔，不必清空重編。
+- 只有出現這些症狀才做真正的 Rebuild：莫名的連結錯誤、UHT 產生檔報錯、Editor 開啟後 crash 且疑似改動的 .h 與舊 Intermediate 不一致。Rebuild 會清 `Intermediate` 與 `Binaries`，屬刪檔，要先列完整路徑問使用者（2026-12-25 使用者同意由「必須完整 Rebuild」放寬為此）。
 
 ### 🔴 最小化使用者手動 Editor 操作
 使用者在 UE Editor 手動操作（Designer 拖拉、Blueprint 設定、World Settings 調整）

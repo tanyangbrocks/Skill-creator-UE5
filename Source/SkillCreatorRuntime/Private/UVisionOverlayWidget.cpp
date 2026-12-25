@@ -40,7 +40,7 @@ UTexture2D* UVisionOverlayWidget::MakeBlobTexture(int32 Seed, int32 BlobCount)
     TArray<FBlob> Blobs;
     FRandomStream Rng(Seed);
     for (int32 i = 0; i < BlobCount; ++i)
-        Blobs.Add({ Rng.FRandRange(0.08f, 0.92f), Rng.FRandRange(0.08f, 0.92f), Rng.FRandRange(0.05f, 0.18f) });
+        Blobs.Add({ static_cast<float>(Rng.FRandRange(0.08f, 0.92f)), static_cast<float>(Rng.FRandRange(0.08f, 0.92f)), static_cast<float>(Rng.FRandRange(0.05f, 0.18f)) });
 
     TArray<FColor> Pixels;
     Pixels.SetNumUninitialized(N * N);
