@@ -293,7 +293,6 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
 
     EnsureWalkableCavesInChunk(OutCells);
     PlaceOreVeinsInChunk(OutCells, CC, Seed, Height);
-    AddDecorInChunk(OutCells, CC, Seed);
 
     // 結構蓋章（最後一步；純座標函數，跨 chunk 接縫連續）
     if (Planner) StampStructuresIntoChunk(*Planner, States, CC, Seed, Height, OutCells);
@@ -352,6 +351,7 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
 
 // 樹木生成前向宣告（實作在下方）
 static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, const FStructurePlanner* Planner);
+static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed);
 
 void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
 {
@@ -386,6 +386,7 @@ void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
 
         // 套用後立刻種樹（主執行緒，可跨 chunk 呼叫 SetTile）
         PlantTreesForChunk(World, CC, WorldSeed, StructurePlanner.Get());
+        AddDecorForChunk(World, CC, WorldSeed);   // 鐘乳石、洞穴水坑（跨 chunk）
 
         ++Applied;
     }
@@ -412,16 +413,19 @@ FSpawnData FMapGenerator3D::ComputeSpawnPoint(const FTileWorld3D& /*World*/) con
 void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
                                              FIntVector CC, int32 Seed, int32 WorldH)
 {
-    constexpr int32 S   = WorldScale::ChunkSize;
-    const    int32  WY0 = CC.Y * S;
+    // 2026-12-25 改成跨 chunk 的網格式礦脈（使用者決定：尺度要以格計）。
+    // 舊寫法每個 chunk 做一次最多 9 格的 BFS 礦塊，換成格就會比 chunk（Grain 16＝1 m³）還大，被 chunk 範圍卡住。
+    // 新寫法：世界切成邊長 16 格的立方網格（原本 chunk 在還沒有 Grain 時就是 16 m³），每個網格、每種礦最多 Blobs 條礦脈，
+    // 礦脈的中心、三軸半徑、形狀雜訊只由「網格座標＋種子」決定，與 chunk 無關；每個 chunk 只寫入落在自己範圍內的部分，
+    // 所以跨 chunk 的礦脈在接縫處自然連續（純函數、thread-safe，可在背景執行緒跑）。
+    constexpr int32 S = WorldScale::ChunkSize;
+    const int32 X0 = CC.X * S, Y0 = CC.Y * S, Z0 = CC.Z * S;
+    const int32 CellT = WorldScale::UnitsI(16.f);   // 網格邊長（tile）
+    auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
 
-    // LCG 偽隨機（per-chunk 確定性，不需 Random 物件）
-    uint32 St = (uint32)(CC.X * 1664525u ^ CC.Y * 22695477u ^ CC.Z * 1013904223u ^ (uint32)Seed);
-    auto RandF = [&]() -> float  { St = St * 1664525u + 1013904223u; return float(St & 0xFFFFu) / 65535.f; };
-    auto RandN = [&](int32 N) -> int32 { return N > 0 ? (int32)((St = St * 1664525u + 1013904223u) % (uint32)N) : 0; };
-
-    struct FVeinCfg { EMaterialType Mat; float YMinR; float YMaxR; int32 Blobs; int32 MaxSz; };
-    const FVeinCfg Cfgs[] = {
+    // Blobs＝每網格最多幾條礦脈；VolumeCells＝一條礦脈的體積（立方格＝m³，原本的 MaxSz；實際形狀為橢球）
+    struct FVeinCfg { EMaterialType Mat; float YMinR; float YMaxR; int32 Blobs; int32 VolumeCells; };
+    static const FVeinCfg Cfgs[] = {
         { EMaterialType::Ore_Coal,         0.28f, 0.62f, 2, 9 },
         { EMaterialType::Ore_Copper,       0.44f, 0.78f, 2, 6 },
         { EMaterialType::Ore_Iron,         0.58f, 0.90f, 1, 5 },
@@ -437,39 +441,64 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
         { EMaterialType::Ore_Platinum,     0.80f, 0.97f, 1, 2 },
         { EMaterialType::Ore_Diamond,      0.85f, 0.98f, 1, 2 },
     };
-    static const int32 D6[6][3] = {{0,1,0},{0,-1,0},{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
 
+    auto Hash = [&](int32 A, int32 B, int32 C, uint32 Salt) -> uint32
+    {
+        uint32 h = (uint32)A * 73856093u ^ (uint32)B * 19349663u ^ (uint32)C * 83492791u ^ Salt ^ (uint32)Seed;
+        h ^= h >> 13; h *= 2654435761u; h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13;
+        return h;
+    };
+    auto Frac = [](uint32 H) { return float(H & 0xFFFFu) / 65535.f; };
+
+    const float TilesPerCellEdge = static_cast<float>(WorldScale::GrainCurrent);   // 1 格的 tile 數
+
+    int32 CfgIndex = 0;
     for (const FVeinCfg& Cfg : Cfgs)
     {
-        int32 LYMin = FMath::Max(0,   FMath::RoundToInt(WorldH * Cfg.YMinR) - WY0);
-        int32 LYMax = FMath::Min(S-1, FMath::RoundToInt(WorldH * Cfg.YMaxR) - WY0);
-        if (LYMin > LYMax) continue;
+        ++CfgIndex;
+        // 球形等效半徑（tile）：V = 體積格數 × 格³；三軸各乘 0.7～1.4 的隨機係數，最大半徑再留一點雜訊餘量
+        const float VolTiles = static_cast<float>(Cfg.VolumeCells) * TilesPerCellEdge * TilesPerCellEdge * TilesPerCellEdge;
+        const float R0       = FMath::Pow(VolTiles * 3.f / (4.f * PI), 1.f / 3.f);
+        const int32 RMax     = (int32)FMath::CeilToInt(R0 * 1.4f * 1.3f);
 
+        const int32 BandMin = FMath::RoundToInt(WorldH * Cfg.YMinR);
+        const int32 BandMax = FMath::RoundToInt(WorldH * Cfg.YMaxR);
+        if (BandMax < Y0 - RMax || BandMin > Y0 + S - 1 + RMax) continue;   // 這個 chunk 離深度帶太遠
+
+        for (int32 gz = FloorDiv(Z0 - RMax, CellT); gz <= FloorDiv(Z0 + S - 1 + RMax, CellT); ++gz)
+        for (int32 gy = FloorDiv(Y0 - RMax, CellT); gy <= FloorDiv(Y0 + S - 1 + RMax, CellT); ++gy)
+        for (int32 gx = FloorDiv(X0 - RMax, CellT); gx <= FloorDiv(X0 + S - 1 + RMax, CellT); ++gx)
         for (int32 Blob = 0; Blob < Cfg.Blobs; ++Blob)
         {
-            int32 lx = RandN(S), ly = LYMin + RandN(LYMax - LYMin + 1), lz = RandN(S);
-            int32 SI = lz*S*S + ly*S + lx;
-            if (Cells[SI].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
+            const uint32 Salt = 0x0E5E0000u + (uint32)CfgIndex * 977u + (uint32)Blob * 7919u;
+            const int32 Cx = gx * CellT + (int32)(Hash(gx, gy, gz, Salt + 1) % (uint32)CellT);
+            const int32 Cy = gy * CellT + (int32)(Hash(gx, gy, gz, Salt + 2) % (uint32)CellT);
+            const int32 Cz = gz * CellT + (int32)(Hash(gx, gy, gz, Salt + 3) % (uint32)CellT);
+            if (Cy < BandMin || Cy > BandMax) continue;   // 中心要落在這種礦的深度帶內
 
-            Cells[SI].MaterialID = (uint8)Cfg.Mat;
-            int32 Placed = 1;
-            TArray<int32> BfsQ;
-            BfsQ.Reserve(Cfg.MaxSz);
-            BfsQ.Add(SI);
+            const float Rx = R0 * (0.7f + 0.7f * Frac(Hash(gx, gy, gz, Salt + 4)));
+            const float Ry = R0 * (0.7f + 0.7f * Frac(Hash(gx, gy, gz, Salt + 5)));
+            const float Rz = R0 * (0.7f + 0.7f * Frac(Hash(gx, gy, gz, Salt + 6)));
 
-            for (int32 Qi = 0; Qi < BfsQ.Num() && Placed < Cfg.MaxSz; ++Qi)
+            // 與此 chunk 的交集盒
+            const int32 MinX = FMath::Max(X0, Cx - (int32)(Rx * 1.3f) - 1), MaxX = FMath::Min(X0 + S - 1, Cx + (int32)(Rx * 1.3f) + 1);
+            const int32 MinY = FMath::Max(Y0, Cy - (int32)(Ry * 1.3f) - 1), MaxY = FMath::Min(Y0 + S - 1, Cy + (int32)(Ry * 1.3f) + 1);
+            const int32 MinZ = FMath::Max(Z0, Cz - (int32)(Rz * 1.3f) - 1), MaxZ = FMath::Min(Z0 + S - 1, Cz + (int32)(Rz * 1.3f) + 1);
+            if (MinX > MaxX || MinY > MaxY || MinZ > MaxZ) continue;
+
+            const int32 Q = FMath::Max(1, (int32)(R0 / 4.f));   // 邊界起伏的雜訊顆粒大小
+            for (int32 z = MinZ; z <= MaxZ; ++z)
+            for (int32 y = MinY; y <= MaxY; ++y)
+            for (int32 x = MinX; x <= MaxX; ++x)
             {
-                int32 I = BfsQ[Qi];
-                int32 ix = I % S, iy = (I / S) % S, iz = I / (S * S);
-                for (const auto& D : D6)
-                {
-                    if (Placed >= Cfg.MaxSz) break;
-                    int32 nx = ix+D[0], ny = iy+D[1], nz = iz+D[2];
-                    if ((uint32)nx>=(uint32)S||(uint32)ny>=(uint32)S||(uint32)nz>=(uint32)S) continue;
-                    int32 NI = nz*S*S + ny*S + nx;
-                    if (Cells[NI].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
-                    if (RandF() < 0.65f) { Cells[NI].MaterialID = (uint8)Cfg.Mat; BfsQ.Add(NI); ++Placed; }
-                }
+                const float Dx = (x - Cx) / Rx, Dy = (y - Cy) / Ry, Dz = (z - Cz) / Rz;
+                const float D2 = Dx*Dx + Dy*Dy + Dz*Dz;
+                if (D2 > 1.69f) continue;                                    // 1.3² 以外一定不是
+                const float Bumpy = 1.f + 0.6f * (Frac(Hash(FloorDiv(x, Q), FloorDiv(y, Q), FloorDiv(z, Q), Salt + 9)) - 0.5f);
+                if (D2 > Bumpy) continue;                                    // 邊界依雜訊起伏（Bumpy 約 0.7～1.3）
+                FTileCell& Cell = Cells[(z - Z0) * S * S + (y - Y0) * S + (x - X0)];
+                if (Cell.MaterialID == (uint8)EMaterialType::Stone_Cobble)    // 只取代石頭
+                    Cell.MaterialID = (uint8)Cfg.Mat;
             }
         }
     }
@@ -610,53 +639,81 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
 }
 
 // ============================================================
-// 裝飾（per-chunk 確定性：鐘乳石從天花板往下 + 小水坑在洞穴地板）
+// 裝飾（主執行緒、跨 chunk 寫入，像種樹一樣）：鐘乳石從洞頂往下長、小水坑在洞穴地板
+// 2026-12-25：原本在 per-chunk 背景執行緒（AddDecorInChunk），長度 1～3 格、水坑 3×3 格被 chunk 範圍（16 tile）卡住；
+// 改成種樹式：chunk 套用後在主執行緒掃自己的洞穴天花板／地板，用 World.GetTile／SetTile 往相鄰 chunk 延伸。
+// 只寫入已載入的 chunk（沒載入的部分截斷，不會憑空建出還沒生成的 chunk）。
 // ============================================================
 
-void FMapGenerator3D::AddDecorInChunk(TArray<FTileCell>& Cells, FIntVector CC, int32 Seed)
+static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
 {
     constexpr int32 S = WorldScale::ChunkSize;
-    uint32 St = (uint32)(CC.X * 1013904223u ^ CC.Y * 1664525u ^ CC.Z * 22695477u ^ (uint32)Seed ^ 0xBEEFu);
-    auto RandF = [&]() -> float  { St = St * 1664525u + 1013904223u; return float(St & 0xFFFFu) / 65535.f; };
-    auto RandN = [&](int32 N) -> int32 { return N > 0 ? (int32)((St = St * 1664525u + 1013904223u) % (uint32)N) : 0; };
+    const int32 G = WorldScale::GrainCurrent;
+    FChunk3D* Own = World.GetChunkAt(CC);
+    if (!Own) return;
 
-    // 鐘乳石：air tile，上方（ly-1）是 Stone → 往下（+Y）生長
+    // 機率是「每個天花板／地板 tile」：原本每 tile 4%／3%（那時 1 tile＝1 m²），換成 tile 要 ÷Grain²，每平方格的期望數不變
+    const uint32 CeilThreshold  = (uint32)(0.04 / (double)(G * G) * 4294967296.0);
+    const uint32 FloorThreshold = (uint32)(0.03 / (double)(G * G) * 4294967296.0);
+    const int32 LenMin = G, LenMax = 3 * G;                      // 鐘乳石長 1～3 格
+    const int32 RTop   = FMath::Max(1, WorldScale::UnitsI(0.25f)); // 根部半徑 0.25 格
+    const int32 PuddleR = FMath::Max(1, WorldScale::UnitsI(1.f));  // 水坑半徑 1 格
+    const int32 PuddleDepth = FMath::Max(1, WorldScale::UnitsI(0.25f)); // 水坑深 0.25 格
+
+    auto Hash = [&](int32 A, int32 B, int32 C, uint32 Salt) -> uint32
+    {
+        uint32 h = (uint32)A * 73856093u ^ (uint32)B * 19349663u ^ (uint32)C * 83492791u ^ Salt ^ (uint32)Seed;
+        h ^= h >> 13; h *= 2654435761u; h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13;
+        return h;
+    };
+    auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
+    auto Loaded = [&](int32 x, int32 y, int32 z) { return World.GetChunkAt(FIntVector(FloorDiv(x, S), FloorDiv(y, S), FloorDiv(z, S))) != nullptr; };
+    auto IsAirAt = [&](int32 x, int32 y, int32 z) { return World.GetTile(x, y, z) == EMaterialType::Air; };
+
+    const int32 X0 = CC.X * S, Y0 = CC.Y * S, Z0 = CC.Z * S;
     for (int32 lz = 0; lz < S; ++lz)
-    for (int32 ly = 1; ly < S - 3; ++ly)
+    for (int32 ly = 0; ly < S; ++ly)
     for (int32 lx = 0; lx < S; ++lx)
     {
-        if (Cells[lz*S*S + ly*S + lx].MaterialID     != 0)                       continue;
-        if (Cells[lz*S*S + (ly-1)*S + lx].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
-        if (RandF() >= 0.04f) continue;
+        if (Own->Cells[FChunk3D::Idx(lx, ly, lz)].MaterialID != 0) continue;   // 只看空氣格
+        const int32 wx = X0 + lx, wy = Y0 + ly, wz = Z0 + lz;
+        const uint32 H = Hash(wx, wy, wz, 0xBEEF1u);
 
-        int32 Len = 1 + RandN(3);
-        for (int32 i = 0; i < Len; ++i)
+        // 鐘乳石：上方是石頭 → 往下（+Y）長成錐形
+        if (H < CeilThreshold && World.GetTile(wx, wy - 1, wz) == EMaterialType::Stone_Cobble)
         {
-            int32 ty = ly + i;
-            if (ty >= S) break;
-            int32 TI = lz*S*S + ty*S + lx;
-            if (Cells[TI].MaterialID != 0) break;
-            Cells[TI].MaterialID = (uint8)EMaterialType::Stone_Cobble;
+            const int32 Len = LenMin + (int32)(Hash(wx, wy, wz, 0xBEEF2u) % (uint32)(LenMax - LenMin + 1));
+            for (int32 i = 0; i < Len; ++i)
+            {
+                const int32 y = wy + i;
+                if (!Loaded(wx, y, wz) || !IsAirAt(wx, y, wz)) break;
+                const int32 R = FMath::Max(0, FMath::RoundToInt((float)RTop * (float)(Len - i) / (float)Len));
+                for (int32 dz = -R; dz <= R; ++dz)
+                for (int32 dx = -R; dx <= R; ++dx)
+                {
+                    if (dx*dx + dz*dz > R*R + R) continue;
+                    if (Loaded(wx + dx, y, wz + dz) && IsAirAt(wx + dx, y, wz + dz))
+                        World.SetTile(wx + dx, y, wz + dz, EMaterialType::Stone_Cobble);
+                }
+            }
+            continue;
         }
-    }
 
-    // 小水坑：air tile，下方（ly+1）是 Stone → 在此 air 位置放 Water
-    for (int32 lz = 1; lz < S-1; ++lz)
-    for (int32 ly = 1; ly < S-1; ++ly)
-    for (int32 lx = 1; lx < S-1; ++lx)
-    {
-        if (Cells[lz*S*S + ly*S + lx].MaterialID     != 0)                       continue;
-        if (Cells[lz*S*S + (ly+1)*S + lx].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
-        if (RandF() >= 0.03f) continue;
-
-        for (int32 dz = -1; dz <= 1; ++dz)
-        for (int32 dx = -1; dx <= 1; ++dx)
+        // 小水坑：下方是石頭 → 圓形、深 PuddleDepth，只填下面有固體的空氣格（水不會懸空）
+        if (Hash(wx, wy, wz, 0xBEEF3u) < FloorThreshold && World.GetTile(wx, wy + 1, wz) == EMaterialType::Stone_Cobble)
         {
-            int32 px = lx + dx, pz = lz + dz;
-            if ((uint32)px >= (uint32)S || (uint32)pz >= (uint32)S) continue;
-            int32 PIdx = pz*S*S + ly*S + px;
-            if (Cells[PIdx].MaterialID == 0)
-                Cells[PIdx].MaterialID = (uint8)EMaterialType::Water;
+            for (int32 dz = -PuddleR; dz <= PuddleR; ++dz)
+            for (int32 dx = -PuddleR; dx <= PuddleR; ++dx)
+            {
+                if (dx*dx + dz*dz > PuddleR*PuddleR) continue;
+                const int32 x = wx + dx, z = wz + dz;
+                if (!Loaded(x, wy, z)) continue;
+                const EMaterialType Below = World.GetTile(x, wy + 1, z);
+                if (Below == EMaterialType::Air || Below == EMaterialType::Water || Below == EMaterialType::Water_Still) continue;
+                for (int32 k = 0; k < PuddleDepth; ++k)
+                    if (IsAirAt(x, wy - k, z)) World.SetTile(x, wy - k, z, EMaterialType::Water);
+                    else break;
+            }
         }
     }
 }

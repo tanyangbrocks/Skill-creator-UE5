@@ -101,7 +101,6 @@ private:
     static void PlaceOreVeinsInChunk(TArray<FTileCell>& Cells, FIntVector CC,
                                       int32 Seed, int32 WorldH);
     static void EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells);
-    static void AddDecorInChunk(TArray<FTileCell>& Cells, FIntVector CC, int32 Seed);
 
     // ── 主執行緒連通性（操作 FTileWorld3D）────────────────────────────────
     static TSet<FIntVector> FloodFill3D(FTileWorld3D& World, FIntVector Start,
