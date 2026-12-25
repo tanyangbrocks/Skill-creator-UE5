@@ -294,41 +294,75 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 const float TopZ = static_cast<float>(WorldHeight) * WorldScale::TileSizeCm + 100.f;
                 TArray<FHitResult> Hits;
                 GetWorld()->LineTraceMultiByChannel(Hits, FVector(Loc.X, Loc.Y, TopZ), FVector(Loc.X, Loc.Y, -100.f), ECC_Visibility, HQ);
-                bool bReady = false;
+                bool bTraceHit = false;
                 for (const FHitResult& Candidate : Hits)
-                    if (Candidate.GetActor() == this) { H = Candidate; bReady = true; break; }
+                    if (Candidate.GetActor() == this) { H = Candidate; bTraceHit = true; break; }
 
-                // 玩家所在那一整條垂直柱的 chunk 都要已生成、且網格都建完才算就緒；
+                // 玩家所在那一整條垂直柱的 chunk 都要已生成、且網格都建完、背景也沒有還在建的，才算就緒；
                 // 否則只建好下半層就放行，玩家會被抬到下半層地表，之後上半層載入，玩家就卡在地形裡（2026-12-25 實測）
-                if (bReady)
+                bool bColumnOk = true;
                 {
                     const int32 ColChunks = FMath::DivideAndRoundUp(WorldHeight, WorldScale::ChunkSize);
-                    for (int32 cy = 0; cy < ColChunks && bReady; ++cy)
+                    for (int32 cy = 0; cy < ColChunks && bColumnOk; ++cy)
                     {
                         const FChunk3D* ColChunk = TileWorld.GetChunkAt(FIntVector(PCX, cy, PCZ));
-                        if (!ColChunk || ColChunk->bMeshNeedsRebuild) bReady = false;
+                        if (!ColChunk || ColChunk->bMeshNeedsRebuild) bColumnOk = false;
                     }
-                }
-                if (bReady)
-                {
                     const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
                     const int32 PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
                     for (const FIntVector& F : MCInFlight)
-                        if (F.X == PMX && F.Z == PMZ) { bReady = false; break; }
+                        if (F.X == PMX && F.Z == PMZ) { bColumnOk = false; break; }
                 }
-                const bool bTimeout = (HNow - HoldPlayerStartSec) > HoldPlayerTimeoutSec;
+
+                // 不靠碰撞射線也能知道腳下地表：直接讀地形資料。
+                // 在空氣裡 → 往下找第一個實心格；在實心裡（出生點算在地表格內）→ 往上爬到第一個空氣格。
+                // （出生點的 Y 是地表那一格，腳底會插進地表約 1 格；碰撞射線逾時沒抬人時，玩家就埋在地形碰撞裡動不了）
+                auto IsAirLike = [](EMaterialType M) {
+                    return M == EMaterialType::Air || M == EMaterialType::Fire || M == EMaterialType::Steam
+                        || M == EMaterialType::Mist || M == EMaterialType::Miasma || M == EMaterialType::Fixture;
+                };
+                float DataGroundTopZ = -1.f;
+                {
+                    const int32 TX = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm);
+                    const int32 TZ = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
+                    const int32 StartY = FMath::Clamp(FMath::FloorToInt(VoxelY), 0, TileWorld.Height - 1);
+                    int32 GY = -1;
+                    if (IsAirLike(TileWorld.GetTile(TX, StartY, TZ)))
+                    {
+                        for (int32 y = StartY + 1; y < TileWorld.Height; ++y)
+                            if (!IsAirLike(TileWorld.GetTile(TX, y, TZ))) { GY = y; break; }
+                    }
+                    else
+                    {
+                        for (int32 y = StartY - 1; y >= 0; --y)
+                            if (IsAirLike(TileWorld.GetTile(TX, y, TZ))) { GY = y + 1; break; }
+                    }
+                    if (GY >= 0) DataGroundTopZ = static_cast<float>(TileWorld.Height - GY) * WorldScale::TileSizeCm;
+                }
+
+                const double HeldSec = HNow - HoldPlayerStartSec;
+                const bool bTraceReady = bTraceHit && bColumnOk;
+                const bool bDataReady  = bColumnOk && DataGroundTopZ >= 0.f && HeldSec > 2.5;   // 給碰撞烘焙 2.5 秒
+                const bool bReady      = bTraceReady || bDataReady;
+                const bool bTimeout    = HeldSec > HoldPlayerTimeoutSec;
+                static double LastHoldLog = 0.0;
+                if (HNow - LastHoldLog > 5.0)
+                {
+                    LastHoldLog = HNow;
+                    UE_LOG(LogTemp, Log, TEXT("[HoldDiag] 等待 %.1fs traceHits=%d traceMine=%d columnOk=%d dataGroundZ=%.1f MCs=%d inFlight=%d"),
+                        HeldSec, Hits.Num(), bTraceHit ? 1 : 0, bColumnOk ? 1 : 0, DataGroundTopZ, CreatedMegaChunks.Num(), MCInFlight.Num());
+                }
                 if (bReady || bTimeout)
                 {
-                    if (bReady)
-                    {
-                        // 玩家比地表低（出生點算在地表以下）→ 抬到地表上
-                        const float Lift = HC->GetSimpleCollisionHalfHeight() + 10.f;
-                        if (Loc.Z < H.ImpactPoint.Z)
-                            HC->SetActorLocation(FVector(Loc.X, Loc.Y, H.ImpactPoint.Z + Lift));
-                    }
-                    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] 解除玩家凍結：%s（等了 %.1f 秒，MCs=%d，地表Z=%.1f）"),
-                        bReady ? TEXT("腳下地形碰撞就緒") : TEXT("逾時"), HNow - HoldPlayerStartSec, CreatedMegaChunks.Num(),
-                        bReady ? H.ImpactPoint.Z : 0.f);
+                    // 一律依資料算出的地表抬高（不依賴碰撞射線）；射線有命中時取兩者較高者
+                    const float HalfH = HC->GetSimpleCollisionHalfHeight();
+                    float GroundZ = DataGroundTopZ;
+                    if (bTraceHit) GroundZ = FMath::Max(GroundZ, static_cast<float>(H.ImpactPoint.Z));
+                    if (GroundZ >= 0.f && Loc.Z < GroundZ + HalfH + 10.f)
+                        HC->SetActorLocation(FVector(Loc.X, Loc.Y, GroundZ + HalfH + 10.f));
+                    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] 解除玩家凍結：%s（等了 %.1f 秒，MCs=%d，資料地表Z=%.1f，射線命中=%d）"),
+                        bTraceReady ? TEXT("腳下地形碰撞就緒") : (bDataReady ? TEXT("地形資料就緒") : TEXT("逾時")),
+                        HeldSec, CreatedMegaChunks.Num(), DataGroundTopZ, bTraceHit ? 1 : 0);
                     if (CM) CM->SetMovementMode(MOVE_Falling);
                     bHoldingPlayer = false;
                 }
