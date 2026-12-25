@@ -361,3 +361,4 @@ bool ANPCCharacter::IsMovementBlocked() const
 }
 
 bool ANPCCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ANPCCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }

@@ -12,6 +12,10 @@
 #include "WorldScale.h"
 #include "Knockback.h"
 #include "GameFramework/Actor.h"
+#include "ADroppedItemActor.h"
+#include "AMirrorImageActor.h"
+#include "EngineUtils.h"
+#include "Phenomenon.h"
 #include "Engine/World.h"
 
 namespace
@@ -534,6 +538,123 @@ void Rx39(FCtx& C)   // 凋零
     Add<FWitherStatus>(C.T, 1);
 }
 
+// ══ 其餘反應的世界效果（2026-12-25 續）：擴散、強磁、紮根、沙塵、超載、幻象、沸騰、燃燒、融化 ══
+void RxSpread(FCtx& C)   // 擴散（火＋風）
+{
+    static const int32 Ox[] = { 1, -1, 0, 0 };
+    static const int32 Oz[] = { 0, 0, 1, -1 };
+    ForSphere(C, 6, [&](int32 x, int32 y, int32 z, M Mat) {
+        if (Mat != M::Fire) return;
+        const uint8 St = C.TW->GetCell(x, y, z).CA_State;
+        C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(FMath::Min(255, FMath::RoundToInt(St * 1.5f))));   // 燃燒時間 ×1.5
+        for (int32 k = 0; k < 4; ++k)                                                                          // 橫向蔓延機率提高
+        {
+            const int32 nx = x + Ox[k], nz = z + Oz[k];
+            if (!C.TW->InBounds(nx, y, nz)) continue;
+            const FMaterialData& ND = FMaterialRegistry::Get(C.TW->GetTile(nx, y, nz));
+            if ((ND.bFlammable || ND.AutoignitionTemp >= 0.f) && GRng.FRand() < 0.5f) C.TW->ApplyElementalImpact(nx, y, nz, E::Fire);
+        }
+    });
+    if (!Has(C.T, AbnormalStatusId::OnFire)) return;     // 目標沒著火：只消耗附著，無其他效果
+    ForEntities(C, 6.f, [&](ICombatant& X) {
+        if (&X != C.T && !Has(&X, AbnormalStatusId::OnFire)) Add<FOnFireStatus>(&X, 1);   // 傳染一次
+    });
+    Add<FOnFireStatus>(C.T, 1, FMath::Min(7.f, RemainingOf(C.T, AbnormalStatusId::OnFire) + 2.f));   // +2 秒，上限 7
+    Add<FBurnStatus>(C.T, 1);
+    if (C.Ph) C.Ph->Explode(C.P, Phenomenon::EExplosionTier::Small, TArray<E>{ E::Fire });          // 小爆炸
+}
+
+void RxMagnet(FCtx& C)   // 強磁（土＋金）
+{
+    if (C.W && C.TW && C.Ph)
+    {
+        const FVector Dest = WorldScale::TileToWorld(C.P.X, C.P.Y, C.P.Z, C.TW->Height);
+        const float R = Phenomenon::MagnetRadiusTiles * WorldScale::TileSizeCm;
+        for (TActorIterator<ADroppedItemActor> It(C.W); It; ++It)
+            if (Phenomenon::IsMagneticItem(It->ItemId) && FVector::Dist(It->GetActorLocation(), Dest) <= R)
+                C.Ph->StartPull(*It, Dest, Phenomenon::MagnetPullSpeedTiles * WorldScale::TileSizeCm, Phenomenon::MagnetPullDuration);
+    }
+    // 目標含金元素：被拉向攻擊來源（沒有施放者＝反應點朝向攻擊者的方向）；不造成傷害
+    // （「持有鐵製物品」的判斷需要背包查詢，還沒接）
+    if (HasElem(C.T, E::Metal) && !C.T->IsSuperArmored())
+    {
+        const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetStats().Mass)), 5.f, 40.f);
+        C.T->ApplyKnockbackMotion(-C.Dir, D, Phenomenon::MagnetEntityDuration, 0.f);
+    }
+}
+
+void RxRoot(FCtx& C)   // 紮根（土＋木）
+{
+    Convert(C, 4, M::Dirt_Dry, M::Grass);    // 雜草裝飾（3～5 株）還沒做（裝飾系統未接）
+    static TMap<const void*, double> RootEnd;
+    const double Now = FPlatformTime::Seconds();
+    float Dur = Phenomenon::RootDuration;
+    if (const double* End = RootEnd.Find(C.T))
+        if (Now < *End + Phenomenon::RootRepeatWindow) Dur = Phenomenon::RootRepeatDuration;   // 解除後 3 秒內再被紮根只有 1 秒
+    Add<FCrippleStatus>(C.T, 1, Dur);
+    RootEnd.Add(C.T, Now + Dur);
+    // 解除條件（受火元素傷害、單次傷害 ≥ 最大生命 20%）還沒接到傷害管線
+}
+
+void RxDust(FCtx& C)   // 沙塵（土＋風）
+{
+    Convert(C, 8, M::Dirt_Dry, M::Sand, 0.2f);
+    TArray<FIntVector> Movers;
+    ForSphere(C, 8, [&](int32 x, int32 y, int32 z, M Mat) { if (Mat == M::Sand && GRng.FRand() < 0.3f) Movers.Add(FIntVector(x, y, z)); });
+    for (const FIntVector& P : Movers)    // 沿風向位移 2～4 格後重新落下（由 CA 處理下落）
+    {
+        const int32 D = GRng.RandRange(2, 4);
+        const int32 nx = P.X + FMath::RoundToInt(C.Dir.X * D), nz = P.Z + FMath::RoundToInt(C.Dir.Y * D);
+        if (C.TW->InBounds(nx, P.Y, nz) && C.TW->GetTile(nx, P.Y, nz) == M::Air)
+        {
+            C.TW->SetTile(P.X, P.Y, P.Z, M::Air);
+            C.TW->SetTile(nx, P.Y, nz, M::Sand);
+        }
+    }
+    if (!Has(C.T, AbnormalStatusId::Wet)) Add<FDustStatus>(C.T, 1);      // 潮濕者免疫沙塵
+    Add<FVisionBlackStatus>(C.T, 1);
+}
+
+void RxOverload(FCtx& C)   // 超載（雷＋金）的世界效果：導電方塊帶電（實體效果在 UElementalAuraComponent）
+{
+    if (C.Ph) C.Ph->ChargeConductors(C.P);
+}
+
+void RxIllusion(FCtx& C)   // 幻象（光＋金）
+{
+    Override(C, 4, Lum(4), 5.f, IsMetalTile);          // 金屬表面反光（純視覺）
+    if (Has(C.T, AbnormalStatusId::Mirror)) { Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration); return; }   // 已有鏡像：只刷新，不重生假身
+    Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration);
+    AActor* Owner = C.T->AsActor();
+    if (!Owner || !C.W) return;
+    const int32 Count = GRng.RandRange(Phenomenon::MirrorMinCount, Phenomenon::MirrorMaxCount);
+    for (int32 i = 0; i < Count; ++i)
+    {
+        const float Ang = GRng.FRand() * 2.f * PI;
+        const float Rad = FMath::Lerp(Phenomenon::MirrorMinOffsetTiles, Phenomenon::MirrorMaxOffsetTiles, GRng.FRand()) * WorldScale::TileSizeCm;
+        const FVector Off(FMath::Cos(Ang) * Rad, FMath::Sin(Ang) * Rad, 0.f);
+        if (AMirrorImageActor* Img = C.W->SpawnActor<AMirrorImageActor>(Owner->GetActorLocation() + Off, Owner->GetActorRotation()))
+            Img->Init(Owner, Off, Phenomenon::MirrorDuration);
+    }
+}
+
+void RxBoil(FCtx& C)   // 沸騰（火＋水）的世界效果：附近的水變蒸氣
+{
+    Convert(C, 3, M::Water, M::Steam, 0.5f);
+}
+
+void RxBurn(FCtx& C)   // 燃燒（火＋木）的世界效果：附近可燃材質著火
+{
+    ForSphere(C, 2, [&](int32 x, int32 y, int32 z, M Mat) {
+        if (FMaterialRegistry::Get(Mat).bFlammable) C.TW->ApplyElementalImpact(x, y, z, E::Fire);
+    });
+}
+
+void RxMelt(FCtx& C)   // 融化（火＋冰）的世界效果：冰變水
+{
+    Convert(C, 4, M::Ice, M::Water);
+}
+
 using FReactionFn = void (*)(FCtx&);
 const TMap<FString, FReactionFn>& Table()
 {
@@ -581,6 +702,15 @@ const TMap<FString, FReactionFn>& Table()
         { TEXT("調和"), &Rx37 },
         { TEXT("腐化"), &Rx38 },
         { TEXT("凋零"), &Rx39 },
+        { TEXT("擴散"), &RxSpread },
+        { TEXT("強磁"), &RxMagnet },
+        { TEXT("紮根"), &RxRoot },
+        { TEXT("沙塵"), &RxDust },
+        { TEXT("超載"), &RxOverload },
+        { TEXT("幻象"), &RxIllusion },
+        { TEXT("沸騰"), &RxBoil },
+        { TEXT("燃燒"), &RxBurn },
+        { TEXT("融化"), &RxMelt },
         };
         for (const FRow& R : Rows) Out.Add(R.Name, R.Fn);
         return Out;

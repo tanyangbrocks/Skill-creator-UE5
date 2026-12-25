@@ -438,6 +438,11 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestNotNull(TEXT("資料表有 field_harmony"), Harmony);
     if (Harmony) TestEqual(TEXT("調和領域 8 秒"), Harmony->Duration, 8.f);
     TestNull(TEXT("不存在的 Id 回傳 null"), FindDef(FName(TEXT("no_such_phenomenon"))));
+    TestTrue(TEXT("磁性名單：生鐵礦是、金礦不是"), IsMagneticItem(EItemId::OreIronRaw) && !IsMagneticItem(EItemId::OreGoldRaw));
+    TestTrue(TEXT("磁性材質：鐵礦是、銅礦不是"), IsMagneticMaterial(EMaterialType::Ore_Iron) && !IsMagneticMaterial(EMaterialType::Ore_Copper));
+    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), 5.f, 40.f), 20.f);
+    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), 5.f, 40.f)), 7.f);
+    TestTrue(TEXT("紮根：重複只有 1 秒"), RootRepeatDuration < RootDuration);
     TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
     TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
     TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);

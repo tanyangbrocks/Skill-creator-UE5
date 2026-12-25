@@ -2467,3 +2467,4 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
 }
 
 bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }

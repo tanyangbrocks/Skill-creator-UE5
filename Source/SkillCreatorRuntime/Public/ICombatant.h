@@ -58,6 +58,7 @@ public:
     virtual float GetStatusDamageTakenBonus()  const { return 0.f; }
     virtual bool  IsInvincible()               const { return false; }
     virtual float GetStatusAttackPenalty()     const { return 0.f; }
+    virtual float GetStatusHitRatePenalty()    const { return 0.f; }   // 沙塵：命中率懲罰（2026-12-25）
     // HasBasicElemResistance：基礎元素抵抗（使元素傷害先套能量防禦再套元素抗性）
     virtual bool  HasBasicElemResistance()     const { return false; }
 

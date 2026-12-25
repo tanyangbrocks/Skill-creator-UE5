@@ -34,6 +34,8 @@ namespace AbnormalStatusId
     static const FName Stagger       = TEXT("Stagger");       // 硬直（被擊退時）
     static const FName Glowing       = TEXT("Glowing");       // 發光（2026-12-25；光元素命中、折光、霜華、磷光）
     static const FName Wither        = TEXT("Wither");        // 凋零（異常狀態；與元素反應「凋零」不同）
+    static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
+    static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -520,5 +522,26 @@ public:
             if (FMath::FRand() < RemoveChance) { RemainingDuration = 0.f; return; }   // 這一層立即移除
         }
     }
+};
+
+// 沙塵（不可疊，3s，重複＝刷新）：命中率 −30%（直接減，下限 0）。進水或被潮濕時解除（USpecialStatusComponent 處理）。
+class FDustStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FDustStatus(float Duration = 3.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Dust; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("沙塵")); }
+    float GetHitRatePenalty() const override { return 0.3f; }
+};
+
+// 鏡像（正面，不可疊，5s，重複＝刷新）：本體有 2～4 個假身（AMirrorImageActor）。
+// 狀態本身只是旗標；假身由幻象反應生成，各自有 5 秒壽命。
+class FMirrorStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FMirrorStatus(float Duration = 5.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Mirror; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("鏡像")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
 };
 

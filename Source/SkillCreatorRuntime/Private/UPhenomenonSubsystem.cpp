@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "DrawDebugHelpers.h"
+#include "MaterialRegistry.h"
 
 using namespace Phenomenon;
 
@@ -224,8 +225,127 @@ void UPhenomenonSubsystem::StartRegen(AActor* Actor, float RatioPerSec, float Du
     Regens.Add({ Actor, RatioPerSec, Duration, 0.f });
 }
 
+void UPhenomenonSubsystem::StartPull(AActor* Actor, const FVector& DestWorld, float SpeedCmPerSec, float Duration)
+{
+    if (!Actor || SpeedCmPerSec <= 0.f || Duration <= 0.f) return;
+    for (FPull& P : Pulls)
+        if (P.Actor.Get() == Actor) { P.Dest = DestWorld; P.Speed = SpeedCmPerSec; P.Remaining = Duration; return; }
+    Pulls.Add({ Actor, DestWorld, SpeedCmPerSec, Duration });
+}
+
+void UPhenomenonSubsystem::TickPulls(float DeltaTime)
+{
+    for (int32 i = Pulls.Num() - 1; i >= 0; --i)
+    {
+        FPull& P = Pulls[i];
+        AActor* A = P.Actor.Get();
+        P.Remaining -= DeltaTime;
+        if (!A || P.Remaining <= 0.f) { Pulls.RemoveAtSwap(i); continue; }
+        const FVector Delta = P.Dest - A->GetActorLocation();
+        const float Dist = static_cast<float>(Delta.Size());
+        if (Dist <= 5.f) { Pulls.RemoveAtSwap(i); continue; }
+        A->SetActorLocation(A->GetActorLocation() + Delta / Dist * FMath::Min(Dist, P.Speed * DeltaTime));
+    }
+}
+
+int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius, int32 MaxTiles, float Duration)
+{
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (!TW) return 0;
+
+    auto Conductive = [&](int32 x, int32 y, int32 z) {
+        if (!TW->InBounds(x, y, z)) return false;
+        const EMaterialType M = TW->GetTile(x, y, z);
+        if (M == EMaterialType::Air) return false;
+        return TW->GetEffectiveConductivity(x, y, z, FMaterialRegistry::Get(M)) >= ChargeConductivityThreshold;
+    };
+
+    // 找起點：搜尋半徑內離 Start 最近的導電方塊
+    bool bFound = false;
+    FIntVector Best(0, 0, 0);
+    float BestD = TNumericLimits<float>::Max();
+    for (int32 dy = -SearchRadius; dy <= SearchRadius; ++dy)
+    for (int32 dz = -SearchRadius; dz <= SearchRadius; ++dz)
+    for (int32 dx = -SearchRadius; dx <= SearchRadius; ++dx)
+    {
+        const int32 x = Start.X + dx, y = Start.Y + dy, z = Start.Z + dz;
+        const float D = float(dx*dx + dy*dy + dz*dz);
+        if (D < BestD && Conductive(x, y, z)) { BestD = D; Best = FIntVector(x, y, z); bFound = true; }
+    }
+    if (!bFound) return 0;
+
+    TArray<FIntVector> Queue;
+    TSet<FIntVector> Seen;
+    Queue.Add(Best);
+    Seen.Add(Best);
+    constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0 };
+    constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0 };
+    constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1 };
+    int32 Head = 0;
+    while (Head < Queue.Num() && Queue.Num() < MaxTiles)
+    {
+        const FIntVector Cur = Queue[Head++];
+        for (int32 i = 0; i < 6 && Queue.Num() < MaxTiles; ++i)
+        {
+            const FIntVector N(Cur.X + Dx[i], Cur.Y + Dy[i], Cur.Z + Dz[i]);
+            if (Seen.Contains(N) || !Conductive(N.X, N.Y, N.Z)) continue;
+            Seen.Add(N);
+            Queue.Add(N);
+        }
+    }
+
+    FTileOverride Glow;
+    Glow.LuminanceDelta = ChargeLuminance;
+    for (const FIntVector& P : Queue)
+    {
+        bool bExists = false;
+        for (FCharged& C : Charged) if (C.Pos == P) { C.Remaining = Duration; bExists = true; break; }
+        if (!bExists) Charged.Add({ P, Duration });
+        TW->ApplyTileOverride(P.X, P.Y, P.Z, Glow, Duration);
+    }
+    Announce(FName(TEXT("overload_charge")), FGridPos(Best.X, Best.Y, Best.Z), 3.f, FColor::Cyan);
+    return Queue.Num();
+}
+
+void UPhenomenonSubsystem::TickCharged(float DeltaTime)
+{
+    if (Charged.Num() == 0) return;
+    for (int32 i = Charged.Num() - 1; i >= 0; --i)
+    {
+        Charged[i].Remaining -= DeltaTime;
+        if (Charged[i].Remaining <= 0.f) Charged.RemoveAtSwap(i);
+    }
+    ChargeCheckTimer += DeltaTime;
+    if (ChargeCheckTimer < 0.1f || Charged.Num() == 0) return;
+    ChargeCheckTimer = 0.f;
+
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Reg) return;
+    for (ICombatant* T : Reg->GetAllAlive())
+    {
+        if (!T) continue;
+        const FGridPos P = T->GetPosition();
+        // 觸碰＝身體所在格或腳下格是帶電方塊（我補的；觸碰一次即解除該格）
+        for (int32 i = 0; i < Charged.Num(); ++i)
+        {
+            const FIntVector& C = Charged[i].Pos;
+            const bool bTouch = (C.X == P.X && C.Z == P.Z && (C.Y == P.Y || C.Y == P.Y + 1));
+            if (!bTouch) continue;
+            const FGridPos Where(C.X, C.Y, C.Z);
+            Charged.RemoveAtSwap(i);
+            Explode(Where, EExplosionTier::Small, TArray<ESkillElementType>(), nullptr, false);    // 小爆炸（不破壞地形）
+            FCombatResolver::DealSpellDamage(*T, ChargeTouchDamage, ESkillElementType::Thunder, NAME_None, nullptr);
+            break;
+        }
+    }
+}
+
 void UPhenomenonSubsystem::Tick(float DeltaTime)
 {
+    TickPulls(DeltaTime);
+    TickCharged(DeltaTime);
     // 領域
     for (int32 i = Fields.Num() - 1; i >= 0; --i)
     {

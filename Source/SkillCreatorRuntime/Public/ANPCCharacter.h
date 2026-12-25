@@ -146,6 +146,7 @@ public:
     virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual float GetStatusHitRatePenalty() const override;
     virtual float GetStatusDefensePenalty()   const override;
     virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;

@@ -372,6 +372,7 @@ private:
     }
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual float GetStatusHitRatePenalty() const override;
     virtual FVector2D GetKnockbackVelocity() const override
     {
         if (!bKnockActive) return FVector2D::ZeroVector;

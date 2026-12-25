@@ -76,6 +76,7 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
 {
     FAttackerInfo Info;
     Info.AttackPenalty = Attacker.GetStatusAttackPenalty();
+    Info.HitRatePenalty = Attacker.GetStatusHitRatePenalty();
     if (const UElementalAuraComponent* Aura = Attacker.GetAuraComp())
         Aura->GetElementSet(Info.Elements);
     return Info;
@@ -263,7 +264,16 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
     DefCopy.PhysicalDamageReduction *= (1.f - DefPen);
 
-    const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, Atk);
+    // 沙塵：攻擊者命中率懲罰（直接減，下限 0）
+    FCharacterStats AtkAdj;
+    const FCharacterStats* AtkUse = Atk;
+    if (Atk && AttackerInfo && AttackerInfo->HitRatePenalty > 0.f)
+    {
+        AtkAdj = *Atk;
+        AtkAdj.HitRate = FMath::Max(0.f, AtkAdj.HitRate - AttackerInfo->HitRatePenalty);
+        AtkUse = &AtkAdj;
+    }
+    const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
     return true;

@@ -56,6 +56,8 @@ void USpecialStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType
     FrostbiteToFrozenCooldown -= DeltaTime;
     ProcessEffects(DeltaTime);
     ProcessOnFire(DeltaTime);
+    if (HasStatus(AbnormalStatusId::Dust) && HasStatus(AbnormalStatusId::Wet))   // 被潮濕：沙塵立即解除
+        RemoveStatus(AbnormalStatusId::Dust, CachedTarget);
     CheckChainTriggers();
     RecalcAggregates();
 }
@@ -337,7 +339,7 @@ void USpecialStatusComponent::RecalcAggregates()
 {
     float Spd = 0.f, DmgBonus = 0.f, DefPen = 0.f, EnDefPen = 0.f;
     float AtkBonus = 0.f, DefBonus = 0.f;
-    float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f;
+    float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f, HitPen = 0.f;
     bool bImmob = false, bNoSkills = false, bNoMP = false;
     bool bSuperArmor = false, bEthereal = false, bInvinc = false;
     bool bBasicRes = false, bAdvRes = false, bNoNear = false;
@@ -362,6 +364,7 @@ void USpecialStatusComponent::RecalcAggregates()
         AtkSpdPen+= E->GetAttackSpeedPenalty();
         LuckPen  += E->GetLuckPenalty();
         MinePen  += E->GetMiningSpeedPenalty();
+        HitPen   += E->GetHitRatePenalty();
         bImmob   |= E->GetImmobilizes();
         bNoSkills|= E->GetCannotCastSkills();
         bNoMP    |= E->GetCannotUseMP();
@@ -402,6 +405,7 @@ void USpecialStatusComponent::RecalcAggregates()
     VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
     bBlind                  = HasStatus(AbnormalStatusId::Blind);
     bNoNearDeathProtection  = bNoNear;
+    TotalHitRatePenalty     = FMath::Clamp(HitPen, 0.f, 1.f);
 }
 
 void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const

@@ -479,3 +479,4 @@ bool ABeastCharacter::IsMovementBlocked() const
 }
 
 bool ABeastCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ABeastCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }

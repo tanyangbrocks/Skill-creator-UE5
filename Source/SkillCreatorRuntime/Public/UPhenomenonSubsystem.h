@@ -71,6 +71,14 @@ public:
     // 持續回復：每秒回復最大生命 RatioPerSec，持續 Duration 秒（光合）；再次觸發＝刷新
     void StartRegen(AActor* Actor, float RatioPerSec, float Duration);
 
+    // 強磁：把 Actor 以 SpeedCmPerSec 拉向 DestWorld，持續 Duration 秒（到達即停）
+    void StartPull(AActor* Actor, const FVector& DestWorld, float SpeedCmPerSec, float Duration);
+
+    // 超載：從 Start 附近（SearchRadius 格內）最近的導電方塊起，沿導電度 ≥ 門檻的相連方塊廣度優先擴散，
+    // 最多 MaxTiles 格，使其「帶電」Duration 秒（亮度臨時 12）。實體碰到（身體或腳下格）→ 小爆炸＋20 雷傷，該格解除。回傳帶電格數。
+    int32 ChargeConductors(FGridPos Start, int32 SearchRadius = 3, int32 MaxTiles = Phenomenon::ChargeMaxTiles,
+                           float Duration = Phenomenon::ChargeDuration);
+
     int32 GetActiveFieldCount() const { return Fields.Num(); }
 
     // 現象發生事件（特效、音效、UI 綁這裡）
@@ -87,6 +95,13 @@ private:
     TArray<FField>     Fields;
     TArray<FScheduled> Scheduled;
     TArray<FRegen>     Regens;
+    struct FPull    { TWeakObjectPtr<AActor> Actor; FVector Dest; float Speed; float Remaining; };
+    struct FCharged { FIntVector Pos; float Remaining; };
+    TArray<FPull>      Pulls;
+    TArray<FCharged>   Charged;
+    float              ChargeCheckTimer = 0.f;
+    void TickPulls(float DeltaTime);
+    void TickCharged(float DeltaTime);
     FRandomStream      Rng{ 20261225 };
     float              LavaCheckTimer = 0.f;
 

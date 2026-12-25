@@ -10,5 +10,6 @@
 struct FAttackerInfo
 {
     float AttackPenalty = 0.f;
+    float HitRatePenalty = 0.f;      // 命中率懲罰（沙塵）；只影響物理傷害的命中判定
     TArray<ESkillElementType> Elements;
 };

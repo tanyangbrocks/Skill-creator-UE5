@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Knockback.h"
+#include "ItemId.h"
+#include "MaterialType.h"
 
 // 現象（Phenomenon）的純數值（設定：docs/設定-現象.md、docs/plan-phenomenon.md；2026-12-25 起程式有最小實作）
 // 單位：距離＝格、時間＝秒。以下數值【我補的，待確認】。
@@ -68,6 +70,43 @@ namespace Phenomenon
     constexpr float MiasmaPoisonDuration    = 6.f;
     constexpr float MiasmaPoisonInterval    = 1.f;
     constexpr int32 MiasmaPoisonMaxLayers   = 5;
+
+    // ── 強磁（土＋金）──
+    constexpr float MagnetRadiusTiles     = 6.f;
+    constexpr float MagnetPullSpeedTiles  = 50.f;   // 格/秒
+    constexpr float MagnetPullDuration    = 2.f;
+    constexpr float MagnetEntityBaseTiles = 20.f;   // 目標被拉的距離＝20 × (70÷質量)，夾在 5～40
+    constexpr float MagnetEntityDuration  = 0.4f;
+    // 磁性判定：2026-12-25 改用名單（不新增 FItemData／FMaterialData 欄位，避免動存檔格式）
+    inline bool IsMagneticItem(EItemId Id)
+    {
+        return Id == EItemId::OreIronRaw || Id == EItemId::FragmentIron || Id == EItemId::ToolIronPick;
+    }
+    inline bool IsMagneticMaterial(EMaterialType M) { return M == EMaterialType::Ore_Iron; }
+
+    // ── 超載（雷＋金）：帶電的導電方塊 ──
+    constexpr float ChargeConductivityThreshold = 0.9f;
+    constexpr int32 ChargeMaxTiles   = 40;
+    constexpr float ChargeDuration   = 5.f;
+    constexpr int32 ChargeLuminance  = 12;
+    constexpr float ChargeTouchDamage = 20.f;       // 觸碰時額外的雷傷（水中 ×2 由管線處理）
+
+    // ── 紮根（土＋木）──
+    constexpr float RootDuration        = 2.f;
+    constexpr float RootRepeatDuration  = 1.f;      // 解除後 3 秒內再被紮根只有 1 秒
+    constexpr float RootRepeatWindow    = 3.f;
+    constexpr float RootBreakHpRatio    = 0.2f;     // 單次傷害 ≥ 最大生命 20% 解除
+
+    // ── 沙塵（土＋風）──
+    constexpr float DustHitRatePenalty  = 0.3f;
+    constexpr float DustDuration        = 3.f;
+
+    // ── 幻象（光＋金）：鏡像 ──
+    constexpr float MirrorDuration      = 5.f;
+    constexpr int32 MirrorMinCount      = 2;
+    constexpr int32 MirrorMaxCount      = 4;
+    constexpr float MirrorMinOffsetTiles = 10.f;
+    constexpr float MirrorMaxOffsetTiles = 24.f;
 
     // ── 現象資料表（2026-12-25 P1）──
     // 純資料；UPhenomenonSubsystem::Trigger(Id, …) 依這張表執行。

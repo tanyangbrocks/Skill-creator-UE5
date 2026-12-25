@@ -139,6 +139,10 @@ void UElementalAuraComponent::ApplyReactionEntityEffects(const FString& Reaction
         // 2026-12-25：33 條「我填的」反應＋雷爆、濃霧、超導、閃耀、調和、腐化、凋零（世界效果＋實體效果）
         FReactionEffects::Trigger(ReactionName, GetOwner());
     }
+
+    // 上面已有實體效果的反應，世界效果由 FReactionEffects 另外補（燃燒、融化、超載；沸騰沒有實體效果，已由上面的 Handles 分支處理）
+    if (ReactionName == TEXT("燃燒") || ReactionName == TEXT("融化") || ReactionName == TEXT("超載"))
+        FReactionEffects::Trigger(ReactionName, GetOwner());
 }
 
 void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Duration, IElementalTarget* Target)
