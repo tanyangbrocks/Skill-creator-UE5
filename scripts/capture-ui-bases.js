@@ -23,6 +23,7 @@ const lines = [];
     #__stage>*:not(.keepb)::before,#__stage>*:not(.keepa)::after,#__stage>* *::before,#__stage>* *::after{display:none!important}
     #__stage>* *{visibility:hidden!important}
     #__stage .__t{visibility:visible!important}
+    #__stage>* .__kp::before,#__stage>* .__kp::after{display:block!important}
     html,body{background:transparent!important}
     body>*:not(#__stage){visibility:hidden!important}
   `});
@@ -33,12 +34,12 @@ const lines = [];
       const sz = require('child_process').execFileSync('python', ['-c', `from PIL import Image;im=Image.open(r"${f}");print(im.width,im.height)`]).toString().trim().split(' ');
       w = +sz[0] / DPR - 2 * pad; h = +sz[1] / DPR - 2 * pad;
     } else {
-      await p.evaluate(({ html, w, h, css, keep, target }) => {
+      await p.evaluate(({ html, w, h, css, keep, target, keepTarget }) => {
         document.getElementById('__stage')?.remove();
         const s = document.createElement('div'); s.id = '__stage';
         s.innerHTML = html; document.body.appendChild(s);
-        const e = s.firstElementChild; if (target) { const tt = s.querySelector(target); if (tt) tt.classList.add('__t'); } (keep || []).forEach(k => e.classList.add(k === 'before' ? 'keepb' : 'keepa')); e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.cssText += ';' + (css || '');
-      }, { html: d.html, w, h, css: d.css, keep: d.keep, target: d.target });
+        const e = s.firstElementChild; if (target) { const tt = s.querySelector(target); if (tt) { tt.classList.add('__t'); if (keepTarget) tt.classList.add('__kp'); } } (keep || []).forEach(k => e.classList.add(k === 'before' ? 'keepb' : 'keepa')); e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.cssText += ';' + (css || '');
+      }, { html: d.html, w, h, css: d.css, keep: d.keep, target: d.target, keepTarget: d.keepTarget });
       const bb = await (await p.$(d.target ? '#__stage ' + d.target : '#__stage>*')).boundingBox();
       const clip = d.clip ? { x: bb.x + d.clip[0], y: bb.y + d.clip[1], width: d.clip[2], height: d.clip[3] }
         : { x: bb.x - pad, y: bb.y - pad, width: bb.width + 2 * pad, height: bb.height + 2 * pad };

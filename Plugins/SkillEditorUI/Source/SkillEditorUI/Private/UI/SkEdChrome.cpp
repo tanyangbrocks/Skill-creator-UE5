@@ -37,6 +37,31 @@ void SSkEdGlassButton::Construct(const FArguments& InArgs)
 	SetCursor(EMouseCursor::Hand);
 	const float R = InArgs._Radius;
 	const TAttribute<bool> On = InArgs._bOn;
+	// 小圓角方鈕：用原型截的底圖（UIB_Btn／UIB_BtnHover）；大圓角（圓鈕）仍用程式疊層
+	if (R <= 8.f && SkEdUI::UiBase(TEXT("UIB_Btn")))
+	{
+		ChildSlot
+		[
+			SNew(SBox).WidthOverride(InArgs._Width).HeightOverride(InArgs._Height)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SDPIScaler).DPIScale(0.5f)
+					[
+						SNew(SImage).DesiredSizeOverride(FVector2D(1.0, 1.0))
+							.Image_Lambda([this, On]() -> const FSlateBrush* { return SkEdUI::UiBase((IsHovered() || On.Get(false)) ? TEXT("UIB_BtnHover") : TEXT("UIB_Btn")); })
+							.ColorAndOpacity_Lambda([this]() { return bPressed ? FLinearColor(1.5f, 1.5f, 1.5f, 1.f) : FLinearColor::White; })
+					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					InArgs._Content.Widget
+				]
+			]
+		];
+		return;
+	}
 	ChildSlot
 	[
 		SNew(SBox).WidthOverride(InArgs._Width).HeightOverride(InArgs._Height)
@@ -108,12 +133,22 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	Knob += (Target - Knob) * FMath::Min(1.f, Dt / 0.09f);   // 約 0.24 秒滑到位
 	if (FMath::Abs(Target - Knob) < 0.002f) Knob = Target;
 	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
+	const FSlateBrush* TrackB = SkEdUI::UiBase(TEXT("UIB_Switch"));
+	const FSlateBrush* KnobB = SkEdUI::UiBase(TEXT("UIB_SwitchKnob"));
+	const bool bImg = TrackB && KnobB;
+	if (bImg)
+	{
+		P.ImageHalf(FVector2D(-12.0, -12.0), S + FVector2D(24.0, 24.0), TrackB, FLinearColor::White);
+	}
+	else
+	{
 	// 底：金邊暈、深色外框、石板漸層
 	P.Round(FVector2D(-3.0, -3.0), S + FVector2D(6.0, 6.0), 12.f, Rgb(0xD8B868, 0.55f));
 	P.Round(FVector2D(-2.0, -2.0), S + FVector2D(4.0, 4.0), 11.f, Rgb(0x1D2332));
 	P.Round(FVector2D(0.0, 0.0), S, 9.f, Rgb(0x232A3C));
 	P.Round(FVector2D(0.0, H * 0.45f), FVector2D(W, H * 0.55f), 9.f, Rgb(0x394259, 0.85f));
 	P.Round(FVector2D(0.0, 0.0), FVector2D(W, 6.0), 9.f, Rgb(0x000000, 0.25f));
+	}
 	// 兩端金菱形
 	P.TextCentered(FVector2D(5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
 	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
@@ -121,12 +156,21 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	// 旋鈕
 	const float KnobW = W * 0.5f - 4.f;
 	const float KnobX = 4.f + Knob * (W * 0.5f - 4.f + (Knob > 0.f ? 0.f : 0.f));
+	if (bImg)
+	{
+		P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.18f));   // 旋鈕外的暖光
+		P.Next();
+		P.ImageHalf(FVector2D(KnobX - 6.f, 4.f - 6.f), FVector2D(KnobW + 12.f, H - 8.f + 12.f), KnobB, FLinearColor::White);
+	}
+	else
+	{
 	P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.28f));
 	P.Round(FVector2D(KnobX, 4.f), FVector2D(KnobW, H - 8.f), 6.f, Rgb(0x2A3042));
 	P.Round(FVector2D(KnobX + 1.f, 5.f), FVector2D(KnobW - 2.f, H - 10.f), 5.f, Rgb(0x6A7590));
 	P.Round(FVector2D(KnobX + 1.f, H * 0.5f), FVector2D(KnobW - 2.f, H * 0.5f - 5.f), 5.f, Rgb(0x454E66, 0.9f));
 	P.Rect(FVector2D(KnobX + 6.f, H * 0.5f - 2.5f), FVector2D(5.0, 5.0), Rgb(0xD8B868));
 	P.Rect(FVector2D(KnobX + KnobW - 11.f, H * 0.5f - 2.5f), FVector2D(5.0, 5.0), Rgb(0xD8B868));
+	}
 	P.Next();
 	// 文字
 	const bool bRight = Value.Get(0) == 1;
@@ -381,7 +425,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					{
 						if (St == EStyle::Action) { return SkEdUI::UiBase(TEXT("UIB_TileAct")); }
 						if (St == EStyle::Flow) { return SkEdUI::UiBase(TEXT("UIB_TileFlow")); }
-						return SkEdUI::UiBase(bLocked ? TEXT("UIB_TileLock") : IsHovered() ? TEXT("UIB_TileHover") : TEXT("UIB_Tile"));
+						return SkEdUI::UiBase(bLocked ? TEXT("UIB_TileLock") : bPressed ? TEXT("UIB_TilePress") : IsHovered() ? TEXT("UIB_TileHover") : TEXT("UIB_Tile"));
 					})
 					.ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.5f) : FLinearColor::White; })
 				]

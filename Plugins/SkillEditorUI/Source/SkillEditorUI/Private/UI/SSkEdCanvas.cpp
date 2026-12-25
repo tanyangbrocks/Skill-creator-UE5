@@ -898,6 +898,17 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 				const FVector2D Sc = Sz * S.Scale;
 				P.Outline(Ctr - Sc * 0.5, Sc, 14.f * Z * S.Scale, Rgb(0xFFD27A, 0.7f * S.Opacity), 2.f * Z);
 			}
+			{
+				// 金光爆發：出現瞬間一團金色柔光由內向外擴散，0.35 秒內淡出（三層圓角矩形疊出柔邊）
+				const float Fl = 1.f - FMath::Clamp(Age / 0.35f, 0.f, 1.f);
+				if (Fl > 0.f)
+				{
+					const float Ex = (6.f + 26.f * (1.f - Fl)) * Z;
+					P.Round(Tl - FVector2D(Ex, Ex), Sz + FVector2D(Ex * 2.f, Ex * 2.f), 22.f * Z + Ex, Rgb(0xFFD66E, 0.10f * Fl));
+					P.Round(Tl - FVector2D(Ex * 0.6f, Ex * 0.6f), Sz + FVector2D(Ex * 1.2f, Ex * 1.2f), 18.f * Z + Ex * 0.6f, Rgb(0xFFE9A8, 0.18f * Fl));
+					P.Round(Tl - FVector2D(Ex * 0.25f, Ex * 0.25f), Sz + FVector2D(Ex * 0.5f, Ex * 0.5f), 15.f * Z + Ex * 0.25f, Rgb(0xFFFFFF, 0.22f * Fl));
+				}
+			}
 			if (Nn->Structure == "Execute")
 			{
 				const float F = 1.f - FMath::Clamp(Age / 0.9f, 0.f, 1.f);
