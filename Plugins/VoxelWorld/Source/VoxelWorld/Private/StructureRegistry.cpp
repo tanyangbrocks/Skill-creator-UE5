@@ -1,0 +1,138 @@
+#include "StructureRegistry.h"
+
+// 結構定義資料表（docs/設定-生物群系與地形.md §10-3、10-4、10-5；數字全是【我補的，待確認】）。
+// ⚠ 世界觀相關的內容（城邦、哥布林據點、鬼族據點…）之後會大調整：只改這張表，不改規劃演算法。
+// 條件的簡化（第一版，之後補）：
+//  - 水晶洞窟「80 格內有魔晶礦脈」、蜘蛛洞穴「周圍有洞穴通道」、鬼族據點「近遠古地穴或戰場遺址」、岩漿湖「離核心 ≥ 80 格」、
+//    礦脈大洞「礦脈密度高」、城邦「離水池／海 ≥ 40 格」：這些條件目前沒有可查的資料來源，先只看深度與群系。
+//  - 火山、浮空塔的「每塊群系恰好 1 座」先用「每區域 1 座」近似；沉船（海洋）、浮空塔（浮空碎島）的群系還不存在，所以目前永遠不合格。
+TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
+{
+    TArray<FStructureDef> Out;
+    auto Cross = [](FName Other, int32 Cells) { FStructureCrossDistance X; X.OtherId = Other; X.Cells = Cells; return X; };
+    auto Make = [&](const char* Id, const TCHAR* Name, int32 Priority, EStructureLayer Layer) -> FStructureDef&
+    {
+        FStructureDef D; D.Id = FName(Id); D.DisplayName = Name; D.Priority = Priority; D.Layer = Layer;
+        return Out.Add_GetRef(MoveTemp(D));
+    };
+    const TArray<FName> ForestBiomes   = { "OakForest", "CherryForest", "Jungle" };
+    const TArray<FName> CityBiomes     = { "Plain", "OakForest", "CherryForest", "Desert", "SnowField", "Badlands", "Steppe" };
+
+    {   // 城邦（文明）：獨立城邦，OwnerFaction＝None
+        FStructureDef& D = Make("CityState", TEXT("城邦"), 10, EStructureLayer::Surface);
+        D.TemplateId = "CityState"; D.BiomeIds = CityBiomes;
+        D.MaxHeightDelta = 6; D.RadiusMin = 120; D.RadiusMax = 200; D.HalfHeight = 24;
+        D.RegionMin = 1; D.RegionMax = 3; D.MinEligibleForMin = 1; D.SpacingCells = 6; D.UnitProb = 0.4f;
+        D.SpawnGuaranteeRadius = 768; D.GuaranteeRelaxFactor = 3;     // 出生點 768 格內保證 1 座（找不到就放寬到 ≤ 18 格）
+    }
+    {   // 火山：灰燼高地
+        FStructureDef& D = Make("Volcano", TEXT("火山"), 20, EStructureLayer::Surface);
+        D.TemplateId = "Volcano"; D.BiomeIds = { "AshHighland" };
+        D.RadiusMin = 80; D.RadiusMax = 130; D.HalfHeight = 100;
+        D.RegionMin = 1; D.RegionMax = 1; D.MinEligibleForMin = 1; D.SpacingCells = 5; D.UnitProb = 1.f;
+        D.SpawnProtectRadius = 256;
+        D.CrossDistances = { Cross("CityState", 4) };
+    }
+    {   // 巨樹：橡木森林
+        FStructureDef& D = Make("GiantTree", TEXT("巨樹"), 30, EStructureLayer::Surface);
+        D.TemplateId = "GiantTree"; D.BiomeIds = { "OakForest" };
+        D.RadiusMin = 40; D.RadiusMax = 60; D.HalfHeight = 60;
+        D.RegionMin = 0; D.RegionMax = 2; D.SpacingCells = 5; D.UnitProb = 0.2f;
+    }
+    {   // 鬼族據點（世界觀相關）
+        FStructureDef& D = Make("GhostStronghold", TEXT("鬼族據點"), 40, EStructureLayer::Underground);
+        D.TemplateId = "GhostStronghold"; D.DepthMin = 0.60f; D.DepthMax = 0.90f;
+        D.RadiusMin = 50; D.RadiusMax = 80; D.HalfHeight = 20;
+        D.RegionMin = 1; D.RegionMax = 3; D.MinEligibleForMin = 3; D.SpacingCells = 4; D.UnitProb = 0.3f;
+        D.SpawnProtectRadius = 256;
+        D.CrossDistances = { Cross("CityState", 5), Cross("Volcano", 2) };
+    }
+    {   // 哥布林據點（世界觀相關）：礦坑層
+        FStructureDef& D = Make("GoblinStronghold", TEXT("哥布林據點"), 50, EStructureLayer::Underground);
+        D.TemplateId = "GoblinStronghold"; D.DepthMin = 0.25f; D.DepthMax = 0.55f;
+        D.RadiusMin = 40; D.RadiusMax = 70; D.HalfHeight = 16;
+        D.RegionMin = 2; D.RegionMax = 7; D.MinEligibleForMin = 2; D.SpacingCells = 3; D.UnitProb = 0.35f;
+        D.SpawnGuaranteeRadius = 1024;                                  // 出生點 1024 格內保證 1 座（新手副本）
+        D.CrossDistances = { Cross("CityState", 3), Cross("GhostStronghold", 3), Cross("Volcano", 2) };
+    }
+    {   // 沙漠神殿
+        FStructureDef& D = Make("DesertTemple", TEXT("沙漠神殿"), 60, EStructureLayer::Surface);
+        D.TemplateId = "DesertTemple"; D.BiomeIds = { "Desert" };
+        D.MaxHeightDelta = 6; D.RadiusMin = 30; D.RadiusMax = 50; D.HalfHeight = 40;
+        D.RegionMin = 0; D.RegionMax = 2; D.MinEligibleForMin = 4; D.SpacingCells = 5; D.UnitProb = 0.25f;
+    }
+    {   // 沉船：海洋群系尚未存在 → 永遠不合格
+        FStructureDef& D = Make("Shipwreck", TEXT("沉船"), 70, EStructureLayer::Underground);
+        D.TemplateId = "Shipwreck"; D.BiomeIds = { "Ocean" }; D.DepthMin = 0.30f; D.DepthMax = 0.45f;
+        D.RadiusMin = 20; D.RadiusMax = 35; D.HalfHeight = 10;
+        D.RegionMin = 0; D.RegionMax = 3; D.SpacingCells = 3; D.UnitProb = 0.2f;
+    }
+    {   // 浮空塔：浮空碎島群尚未存在 → 永遠不合格
+        FStructureDef& D = Make("SkyTower", TEXT("浮空塔"), 80, EStructureLayer::Sky);
+        D.TemplateId = "SkyTower"; D.BiomeIds = { "FloatingIsle" };
+        D.RadiusMin = 15; D.RadiusMax = 15; D.HalfHeight = 45;
+        D.RegionMin = 1; D.RegionMax = 1; D.SpacingCells = 4; D.UnitProb = 1.f;
+    }
+    {   // 冰窟：雪原下
+        FStructureDef& D = Make("IceGrotto", TEXT("冰窟"), 90, EStructureLayer::Underground);
+        D.TemplateId = "IceGrotto"; D.BiomeIds = { "SnowField" }; D.DepthMin = 0.30f; D.DepthMax = 0.50f;
+        D.RadiusMin = 20; D.RadiusMax = 45; D.HalfHeight = 10;
+        D.RegionMin = 1; D.RegionMax = 4; D.SpacingCells = 3; D.UnitProb = 0.3f;
+    }
+    {   // 礦脈大洞
+        FStructureDef& D = Make("OreCavern", TEXT("礦脈大洞"), 100, EStructureLayer::Underground);
+        D.TemplateId = "OreCavern"; D.DepthMin = 0.40f; D.DepthMax = 0.60f;
+        D.RadiusMin = 40; D.RadiusMax = 70; D.HalfHeight = 15;
+        D.RegionMin = 1; D.RegionMax = 4; D.SpacingCells = 4; D.UnitProb = 0.25f;
+    }
+    {   // 水晶洞窟
+        FStructureDef& D = Make("CrystalCave", TEXT("水晶洞窟"), 110, EStructureLayer::Underground);
+        D.TemplateId = "CrystalCave"; D.DepthMin = 0.65f; D.DepthMax = 0.75f;
+        D.RadiusMin = 24; D.RadiusMax = 48; D.HalfHeight = 16;
+        D.RegionMin = 2; D.RegionMax = 6; D.SpacingCells = 2; D.UnitProb = 0.25f;
+        D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
+    }
+    {   // 蒼鬱洞窟：森林、叢林下
+        FStructureDef& D = Make("VerdantCave", TEXT("蒼鬱洞窟"), 120, EStructureLayer::Underground);
+        D.TemplateId = "VerdantCave"; D.BiomeIds = ForestBiomes; D.DepthMin = 0.30f; D.DepthMax = 0.55f;
+        D.RadiusMin = 20; D.RadiusMax = 40; D.HalfHeight = 10;
+        D.RegionMin = 2; D.RegionMax = 8; D.SpacingCells = 2; D.UnitProb = 0.35f;
+        D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
+    }
+    {   // 蜘蛛洞穴
+        FStructureDef& D = Make("SpiderNest", TEXT("蜘蛛洞穴"), 130, EStructureLayer::Underground);
+        D.TemplateId = "SpiderNest"; D.DepthMin = 0.40f; D.DepthMax = 0.70f;
+        D.RadiusMin = 28; D.RadiusMax = 55; D.HalfHeight = 12;
+        D.RegionMin = 3; D.RegionMax = 10; D.SpacingCells = 2; D.UnitProb = 0.30f; D.SpawnProtectRadius = 256;
+        D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
+    }
+    {   // 鐘乳石洞穴：草原、沙漠（石灰岩區的近似）
+        FStructureDef& D = Make("StalactiteCave", TEXT("鐘乳石洞穴"), 140, EStructureLayer::Underground);
+        D.TemplateId = "StalactiteCave"; D.BiomeIds = { "Plain", "Steppe", "Desert" }; D.DepthMin = 0.50f; D.DepthMax = 0.75f;
+        D.RadiusMin = 32; D.RadiusMax = 60; D.HalfHeight = 24;
+        D.RegionMin = 2; D.RegionMax = 6; D.SpacingCells = 2; D.UnitProb = 0.25f;
+        D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
+    }
+    {   // 岩漿湖：深處
+        FStructureDef& D = Make("LavaLake", TEXT("岩漿湖"), 150, EStructureLayer::Underground);
+        D.TemplateId = "LavaLake"; D.DepthMin = 0.75f; D.DepthMax = 0.98f;
+        D.RadiusMin = 20; D.RadiusMax = 60; D.HalfHeight = 12;
+        D.RegionMin = 6; D.RegionMax = 20; D.SpacingCells = 1; D.UnitProb = 0.40f; D.SpawnProtectRadius = 256;
+        D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
+    }
+
+    Out.StableSort([](const FStructureDef& A, const FStructureDef& B) { return A.Priority < B.Priority; });
+    return Out;
+}
+
+const TArray<FStructureDef>& FStructureRegistry::GetAll()
+{
+    static const TArray<FStructureDef> Defs = BuildDefaultDefs();
+    return Defs;
+}
+
+const FStructureDef* FStructureRegistry::Find(FName Id)
+{
+    for (const FStructureDef& D : GetAll()) if (D.Id == Id) return &D;
+    return nullptr;
+}

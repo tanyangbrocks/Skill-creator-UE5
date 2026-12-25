@@ -1,0 +1,60 @@
+#pragma once
+#include "CoreMinimal.h"
+
+// 結構（大結構）的資料定義與擺放結果（2026-12-25；docs/plan-biome-structure-generation.md P2-1）。
+// 設計：docs/設定-生物群系與地形.md §四、§十、§十一。
+// ⚠ 世界觀相關（城邦、占領、哥布林、鬼族…）之後會大調整：演算法只認這些欄位，不認識任何具體結構名稱；
+//   改世界觀＝改 FStructureRegistry 的資料列（之後可搬到資料資產），不改演算法。
+
+// 結構所在的層：地表（站在地面）／地下（深度比例內的空腔）／空中（浮空碎島群）
+enum class EStructureLayer : uint8 { Surface, Underground, Sky };
+
+// 跨類型距離：與另一種結構（以 Id 指定）中心點水平距離至少幾個「結構格」（1 結構格＝128 格）
+struct FStructureCrossDistance
+{
+    FName OtherId;
+    int32 Cells = 0;
+};
+
+struct VOXELWORLD_API FStructureDef
+{
+    FName           Id;
+    const TCHAR*    DisplayName = TEXT("");
+    FName           OwnerFaction = NAME_None;    // None＝獨立；之後可填世界觀勢力 Id
+    FName           TemplateId   = NAME_None;    // 蓋章用的模板 Id（P3）
+    EStructureLayer Layer        = EStructureLayer::Surface;
+
+    // ── 硬條件（先條件、後機率）──
+    TArray<FName>   BiomeIds;                    // 空＝任何群系；地下結構看「中心點正上方」的地表群系
+    float           DepthMin = 0.f, DepthMax = 0.f;   // 地下：世界高度的比例（0～1）；中心 Y 一定在自然地表以下
+    int32           MaxHeightDelta = 0;          // 地表：占地範圍內地表高度差上限（格）；0＝不檢查
+    int32           SpawnProtectRadius = 0;      // 出生點周圍這麼多格內不生成（0＝不限）
+    int32           SpawnGuaranteeRadius = 0;    // 出生點這麼多格內保證至少一座（0＝不保證）
+    int32           GuaranteeRelaxFactor = 1;    // 保證找不到合格位置時，把 MaxHeightDelta 放寬幾倍再試
+
+    // ── 尺寸 ──
+    int32           RadiusMin = 16, RadiusMax = 16;   // 占地半徑（格）
+    int32           HalfHeight = 8;                   // 占地垂直半高（格）
+
+    // ── 數量與機率 ──
+    int32           RegionMin = 0, RegionMax = 1;     // 每個區域（1024×1024 格）的數量下限／上限
+    int32           MinEligibleForMin = 1;            // 區域內合格單元數 ≥ 這個值，下限才生效
+    int32           SpacingCells = 2;                 // 間距（結構格）；單元邊長＝間距×128 格，每單元最多 1 座
+    float           UnitProb = 0.2f;                  // 每個合格單元擲中的機率；≥ 1＝合格即放
+    int32           Priority = 100;                   // 越小越先放；跨類距離與占地不重疊以先放的為準
+
+    // 跨類距離（只需寫在其中一方；兩邊取較大者）
+    TArray<FStructureCrossDistance> CrossDistances;
+};
+
+// 一座實際擺放的結構
+struct FStructurePlacement
+{
+    FName       DefId;
+    FName       StructureId;     // 穩定 Id：由定義 Id＋單元座標組成（存檔的結構狀態用它）
+    FIntVector  Center = FIntVector::ZeroValue;   // 世界格座標（X、Z 水平；Y 向下增大）
+    int32       Radius = 0;
+    int32       HalfHeight = 0;
+    uint32      SortKey = 0;     // 取捨用的固定優先值（越小越優先保留）
+    bool        bForced = false; // 出生點保證的那一座（不會被上限拿掉）
+};
