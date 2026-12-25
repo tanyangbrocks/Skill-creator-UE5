@@ -311,3 +311,13 @@ TArray<FStructurePlacement> FStructurePlanner::PlacementsNear(int32 WX, int32 WZ
     }
     return Out;
 }
+
+bool FStructurePlanner::IsInsideSurfaceStructure(int32 WX, int32 WZ, int32 Margin) const
+{
+    for (const FStructurePlacement& P : PlacementsNear(WX, WZ, Margin))
+    {
+        const int32 Idx = FindDefIndex(P.DefId);
+        if (Idx != INDEX_NONE && Defs[Idx].Layer == EStructureLayer::Surface) return true;
+    }
+    return false;
+}

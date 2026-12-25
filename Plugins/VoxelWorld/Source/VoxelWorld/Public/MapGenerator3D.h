@@ -5,6 +5,7 @@
 #include "SurfaceWaterPool.h"
 
 class FTileWorld3D;
+class FStructurePlanner;
 
 struct VOXELWORLD_API FSpawnData
 {
@@ -71,6 +72,9 @@ private:
     // EnsureChunksAround 把 GetPools() 的拷貝傳進背景 thread，thread-safe）
     FSurfaceWaterPool WaterPool;
 
+    // 結構規劃器（InitTerrainParams 時建立；之後唯讀，快取加鎖，背景 thread 可共用）。docs/plan-biome-structure-generation.md
+    TSharedPtr<FStructurePlanner> StructurePlanner;
+
     TSet<FIntVector>                                         GeneratedChunks;
     TSet<FIntVector>                                         InFlightChunks;
     // TSharedPtr: lambda captures by value → keeps queue alive even if FMapGenerator3D is
@@ -80,7 +84,8 @@ private:
     // 純函數（thread-safe）：計算一個 chunk 的所有 tile（含礦脈/裝飾/可行進洞穴/地表水池覆寫）
     static void ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                   const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
-                                  TArray<FTileCell>& OutCells);
+                                  TArray<FTileCell>& OutCells,
+                                  const FStructurePlanner* Planner = nullptr);
 
     // ── per-chunk 後處理（靜態，thread-safe，僅操作 OutCells buffer）──────
     static void PlaceOreVeinsInChunk(TArray<FTileCell>& Cells, FIntVector CC,

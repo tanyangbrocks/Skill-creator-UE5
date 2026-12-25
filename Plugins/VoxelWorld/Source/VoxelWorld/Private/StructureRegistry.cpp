@@ -24,6 +24,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
         D.MaxHeightDelta = 6; D.RadiusMin = 120; D.RadiusMax = 200; D.HalfHeight = 24;
         D.RegionMin = 1; D.RegionMax = 3; D.MinEligibleForMin = 1; D.SpacingCells = 6; D.UnitProb = 0.4f;
         D.SpawnGuaranteeRadius = 768; D.GuaranteeRelaxFactor = 3;     // 出生點 768 格內保證 1 座（找不到就放寬到 ≤ 18 格）
+        D.SpawnProtectRadius = 230;                                   // 出生點不能落在城內（城最大半徑 200＋緩衝）
     }
     {   // 火山：灰燼高地
         FStructureDef& D = Make("Volcano", TEXT("火山"), 20, EStructureLayer::Surface);

@@ -29,6 +29,9 @@ public:
     // 水平半徑內（含占地）所有結構
     TArray<FStructurePlacement> PlacementsNear(int32 WX, int32 WZ, int32 Radius) const;
 
+    // 這個水平座標（加上 Margin 格）是否落在某座「地表層」結構的占地內（種樹等地表裝飾要避開）
+    bool IsInsideSurfaceStructure(int32 WX, int32 WZ, int32 Margin = 0) const;
+
     const TArray<FStructureDef>& GetDefs() const { return Defs; }
     int32 FindDefIndex(FName Id) const;
     FIntPoint GetSpawn() const { return SpawnXZ; }

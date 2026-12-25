@@ -109,7 +109,7 @@ bool FStructurePlannerDeterministicTest::RunTest(const FString&)
         for (int32 i = 0; i < FMath::Min(PA.Num(), PB.Num()); ++i)
         {
             TestEqual(TEXT("結構 Id 一致"), PA[i].StructureId, PB[i].StructureId);
-            TestEqual(TEXT("中心一致"), PA[i].Center, PB[i].Center);
+            TestTrue(TEXT("中心一致"), PA[i].Center == PB[i].Center);
         }
     }
     return true;

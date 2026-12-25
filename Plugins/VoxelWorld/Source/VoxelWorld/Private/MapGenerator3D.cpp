@@ -6,6 +6,10 @@
 #include "SurfaceWaterPool.h"
 #include "BiomeRegistry.h"
 #include "WorldNoise.h"
+#include "StructurePlanner.h"
+#include "StructureRegistry.h"
+#include "StructureTemplate.h"
+#include "MaterialRegistry.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "FastNoiseLite.h"
@@ -32,6 +36,10 @@ void FMapGenerator3D::InitTerrainParams(int32 Width, int32 Height, int32 Depth, 
     // （對應 Godot MapGenerator3D.cs:104-113 InitTerrainParams 同步呼叫）
     WaterPool.Initialize(WorldSeed, WorldW, WorldH, WorldD);
     WaterPool.Prepare([this](int32 X, int32 Z) { return GetHeightAt(X, Z); });
+
+    // 結構規劃器（出生點＝與 ComputeSpawnPoint 相同的 XZ）
+    const FIntPoint SpawnXZ(WorldW > 0 ? WorldW / 2 : 0, WorldD > 0 ? WorldD / 2 : 0);
+    StructurePlanner = MakeShared<FStructurePlanner>(FStructureRegistry::GetAll(), WorldSeed, WorldH, SpawnXZ);
 }
 
 void FMapGenerator3D::ResetGenerationState()
@@ -54,6 +62,41 @@ int32 FMapGenerator3D::GetHeightAt(int32 WorldX, int32 WorldZ) const
 }
 
 // ============================================================
+// 結構蓋章（docs/plan-biome-structure-generation.md P3-2）
+// ============================================================
+static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVector CC, int32 Seed, int32 WorldH, TArray<FTileCell>& Cells)
+{
+    constexpr int32 S = WorldScale::ChunkSize;
+    const int32 X0 = CC.X * S, Y0 = CC.Y * S, Z0 = CC.Z * S;
+    const TArray<FStructurePlacement> Near = Planner.PlacementsNear(X0 + S / 2, Z0 + S / 2, S);
+    for (const FStructurePlacement& P : Near)
+    {
+        const int32 DefIdx = Planner.FindDefIndex(P.DefId);
+        if (DefIdx == INDEX_NONE) continue;
+        const FStructureTemplate* Tmpl = FStructureTemplateRegistry::Find(Planner.GetDefs()[DefIdx].TemplateId);
+        if (!Tmpl) continue;   // 還沒有模板的結構：只有規劃、不蓋章
+        // 垂直與水平的快速排除（模板操作最遠到 Radius＋16、垂直 ±(HalfHeight＋1)）
+        if (Y0 + S - 1 < P.Center.Y - P.HalfHeight - 1 || Y0 > P.Center.Y + P.HalfHeight + 1) continue;
+        if (X0 + S - 1 < P.Center.X - P.Radius - 16 || X0 > P.Center.X + P.Radius + 16) continue;
+        if (Z0 + S - 1 < P.Center.Z - P.Radius - 16 || Z0 > P.Center.Z + P.Radius + 16) continue;
+
+        for (int32 lz = 0; lz < S; ++lz)
+        for (int32 ly = 0; ly < S; ++ly)
+        for (int32 lx = 0; lx < S; ++lx)
+        {
+            const int32 wy = Y0 + ly;
+            if (wy >= WorldH - 1) continue;                       // 基岩層不動
+            const int32 Idx = lz * S * S + ly * S + lx;
+            const EMaterialType Orig = static_cast<EMaterialType>(Cells[Idx].MaterialID);
+            if (FMaterialRegistry::IsWater(Orig)) continue;       // 不覆蓋水體（地表水池）
+            EMaterialType NewMat;
+            if (EvalStructureCell(*Tmpl, P, X0 + lx, wy, Z0 + lz, Orig, (uint32)Seed, NewMat))
+                Cells[Idx].MaterialID = static_cast<uint8>(NewMat);
+        }
+    }
+}
+
+// ============================================================
 // 靜態地形計算（純函數，可在任意 thread 呼叫）
 // ============================================================
 // 座標約定：Y=0 為世界頂部（天空），Y 增大方向為向下
@@ -66,7 +109,8 @@ int32 FMapGenerator3D::GetHeightAt(int32 WorldX, int32 WorldZ) const
 
 void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                         const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
-                                        TArray<FTileCell>& OutCells)
+                                        TArray<FTileCell>& OutCells,
+                                        const FStructurePlanner* Planner)
 {
     // 2026-12-25：高度、溫度、濕度、品種噪聲全部走共用的 FWorldNoise（docs/plan-biome-structure-generation.md P1-2）
     const FWorldNoise Noise(Seed, Height);
@@ -205,6 +249,9 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     EnsureWalkableCavesInChunk(OutCells);
     PlaceOreVeinsInChunk(OutCells, CC, Seed, Height);
     AddDecorInChunk(OutCells, CC, Seed);
+
+    // 結構蓋章（最後一步；純座標函數，跨 chunk 接縫連續）
+    if (Planner) StampStructuresIntoChunk(*Planner, CC, Seed, Height, OutCells);
 }
 
 // ============================================================
@@ -240,13 +287,14 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
         TSharedPtr<TQueue<FPendingChunk, EQueueMode::Mpsc>> Queue = ReadyQueue;
         // 拷貝水池佈局（POD 陣列）進閉包，背景 thread 只讀，thread-safe
         TArray<FSurfaceWaterPool::FPoolDesc> Pools = WaterPool.GetPools();
+        TSharedPtr<FStructurePlanner> Planner = StructurePlanner;   // 共用規劃器（快取加鎖，thread-safe）
 
         UE::Tasks::Launch(UE_SOURCE_LOCATION,
-            [CC, Seed, Height, Queue, Pools = MoveTemp(Pools)]()
+            [CC, Seed, Height, Queue, Pools = MoveTemp(Pools), Planner]()
             {
                 FPendingChunk P;
                 P.Coord = CC;
-                ComputeChunkData(CC, Seed, Height, Pools, P.Cells);
+                ComputeChunkData(CC, Seed, Height, Pools, P.Cells, Planner.Get());
                 Queue->Enqueue(MoveTemp(P));
             });
     }
@@ -257,7 +305,7 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
 // ============================================================
 
 // 樹木生成前向宣告（實作在下方）
-static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed);
+static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, const FStructurePlanner* Planner);
 
 void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
 {
@@ -291,7 +339,7 @@ void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
         C->MarkDirty(S-1, S-1, S-1);
 
         // 套用後立刻種樹（主執行緒，可跨 chunk 呼叫 SetTile）
-        PlantTreesForChunk(World, CC, WorldSeed);
+        PlantTreesForChunk(World, CC, WorldSeed, StructurePlanner.Get());
 
         ++Applied;
     }
@@ -425,7 +473,7 @@ void FMapGenerator3D::EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells)
 // 決策 4：純 tile，樹幹間距 ≥ 6 tiles，BFS 天然以空氣隔斷——不需 ATreeActor
 // ============================================================
 
-static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
+static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, const FStructurePlanner* Planner)
 {
     constexpr int32 S       = WorldScale::ChunkSize;
     constexpr int32 TrunkMin = 5;   // 樹幹最短高度（tile）
@@ -455,6 +503,8 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
         // BIO-3：查詢此位置的群系密度乘數（沙漠/凍原因地表非 Grass 自然無樹；沼澤降低密度）
         int32 wx_tree = CC.X * S + ox;
         int32 wz_tree = CC.Z * S + oz;
+        // 地表結構（城邦、火山…）的占地內不種樹
+        if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, 2)) continue;
         const FBiomeDef& Biome_tree = FBiomeRegistry::Query(
             TreeNoise.Temperature((float)wx_tree, (float)wz_tree),
             TreeNoise.Humidity((float)wx_tree, (float)wz_tree),
