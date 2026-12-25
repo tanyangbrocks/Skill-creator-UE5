@@ -161,6 +161,11 @@ private:
     bool   bHoldingPlayer     = false;
     double HoldPlayerStartSec = -1.0;
     TSet<FIntVector> CreatedMegaChunks;
+    TMap<FIntVector, TArray<int32>> MCPolyGroups;   // 各網格用到的 PolyGroup（開關碰撞用）
+    TSet<FIntVector> MCCollisionOn;                  // 目前已開碰撞的網格
+    FIntVector LastPlayerMC = FIntVector::ZeroValue;
+    bool IsMCNearPlayer(const FIntVector& MC, int32 Extra = 0) const;
+    void UpdateNearCollision();
 
     // P-18: passthrough mesh state
     TObjectPtr<URealtimeMeshSimple> RMCPassthroughMesh;

@@ -1,3 +1,5 @@
+#include "Kismet/GameplayStatics.h"
+#include <algorithm>
 #include "AVoxelWorldActor.h"
 #include "GreedyMesher.h"
 #include "WorldScale.h"
@@ -143,6 +145,8 @@ void AVoxelWorldActor::ReinitializeForWorld(int32 NewWorldSeed, const FString& N
     TileWorld.ClearAllChunks();
     PlacedRegistry = FPlacedObjectRegistry();
     CreatedMegaChunks.Empty();
+    MCPolyGroups.Empty();
+    MCCollisionOn.Empty();
     CreatedPassthroughChunks.Empty(); // P-18
     PrevActiveChunks.Empty();         // DECO-2: 清除 chunk 快照，避免換世界後誤廣播
     HideHighlight();
@@ -328,6 +332,16 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (Now - LastDiagTime > 3.0 && !CreatedMegaChunks.IsEmpty())
         {
             LastDiagTime = Now;
+            // 輸入／移動診斷：角色不能動、面板開不了時用來判斷是誰擋住
+            if (APlayerController* DPC = GetWorld()->GetFirstPlayerController())
+            {
+                const ACharacter* DC = Cast<ACharacter>(DPC->GetPawn());
+                const UCharacterMovementComponent* DCM = DC ? DC->GetCharacterMovement() : nullptr;
+                UE_LOG(LogTemp, Log, TEXT("[InputDiag] Pawn=%s MoveMode=%d Holding=%d InputIgnoreMove=%d CursorShown=%d Paused=%d"),
+                    DC ? *DC->GetName() : TEXT("null"), DCM ? (int32)DCM->MovementMode.GetValue() : -1,
+                    bHoldingPlayer ? 1 : 0, DPC->IsMoveInputIgnored() ? 1 : 0, DPC->bShowMouseCursor ? 1 : 0,
+                    UGameplayStatics::IsGamePaused(GetWorld()) ? 1 : 0);
+            }
             FHitResult Hit;
             FCollisionQueryParams QP(SCENE_QUERY_STAT(VoxelDiag), false);
             const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), ECC_Visibility, QP);
@@ -429,16 +443,28 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PlayerMCX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
     const int32 PlayerMCY = MegaFloorDiv(PCY, WorldScale::MegaChunkMult);
     const int32 PlayerMCZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+    LastPlayerMC = FIntVector(PlayerMCX, PlayerMCY, PlayerMCZ);
     TArray<FIntVector> SortedDirty = DirtyMegaChunks.Array();
-    SortedDirty.Sort([&](const FIntVector& A, const FIntVector& B) {
-        const int32 DA = FMath::Abs(A.X - PlayerMCX) + FMath::Abs(A.Y - PlayerMCY) + FMath::Abs(A.Z - PlayerMCZ);
-        const int32 DB = FMath::Abs(B.X - PlayerMCX) + FMath::Abs(B.Y - PlayerMCY) + FMath::Abs(B.Z - PlayerMCZ);
-        return DA < DB;
-    });
+    {
+        // 視野拉大後髒塊可達數千，每幀全排序太貴；只把最近的 32 個挑出來排序即可（本幀最多也只建這麼多）
+        auto Dist = [&](const FIntVector& A) {
+            return FMath::Abs(A.X - PlayerMCX) + FMath::Abs(A.Y - PlayerMCY) + FMath::Abs(A.Z - PlayerMCZ);
+        };
+        constexpr int32 KeepNearest = 32;
+        if (SortedDirty.Num() > KeepNearest)
+        {
+            std::nth_element(SortedDirty.GetData(), SortedDirty.GetData() + KeepNearest, SortedDirty.GetData() + SortedDirty.Num(),
+                [&](const FIntVector& A, const FIntVector& B) { return Dist(A) < Dist(B); });
+            SortedDirty.SetNum(KeepNearest, EAllowShrinking::No);
+        }
+        SortedDirty.Sort([&](const FIntVector& A, const FIntVector& B) { return Dist(A) < Dist(B); });
+    }
 
     // Bug-4 修復：每個 MegaChunk 最短 0.5s 才能重建一次，防止 chunk 持續生成觸發連鎖重建。
-    // 每幀最多重建 2 個 MC（GreedyMesher 加快取後單次 ~30ms，2× = 60ms，可接受）。
+    // 2026-12-25：改依時間預算（每幀約 6ms，至少建 1 個、最多 8 個）。原本「每幀 2 個」是給 64³ 大網格訂的，
+    // 網格縮小後 14000 個要排 10 分鐘以上。
     const double NowSec = FPlatformTime::Seconds();
+    const double FrameBudgetEnd = NowSec + 0.006;
     int32 RebuiltThisFrame = 0;
     for (const FIntVector& MC : SortedDirty)
     {
@@ -446,8 +472,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
         RebuildMegaChunk(MC);
-        if (++RebuiltThisFrame >= 2) break;
+        ++RebuiltThisFrame;
+        if (RebuiltThisFrame >= 8 || FPlatformTime::Seconds() >= FrameBudgetEnd) break;
     }
+
+    UpdateNearCollision();
 
     // W-E：草地回復
     TickGrassRegrowth(DeltaTime);
@@ -511,6 +540,61 @@ void AVoxelWorldActor::TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector 
 }
 
 // ============================================================
+// 碰撞只開在玩家附近
+// ============================================================
+
+bool AVoxelWorldActor::IsMCNearPlayer(const FIntVector& MC, int32 Extra) const
+{
+    // 24 格內：horizontal 與 vertical 一律以 mega-chunk 為單位取整
+    const int32 R = FMath::CeilToInt(static_cast<float>(24 * WorldScale::GrainCurrent) /
+                                     (WorldScale::ChunkSize * WorldScale::MegaChunkMult)) + Extra;
+    return FMath::Abs(MC.X - LastPlayerMC.X) <= R
+        && FMath::Abs(MC.Y - LastPlayerMC.Y) <= R
+        && FMath::Abs(MC.Z - LastPlayerMC.Z) <= R;
+}
+
+void AVoxelWorldActor::UpdateNearCollision()
+{
+    if (!RMCMesh || (GFrameCounter % 6) != 0) return;
+    using namespace RealtimeMesh;
+    int32 Budget = 8;
+
+    auto Apply = [&](const FIntVector& MC, bool bCollision)
+    {
+        const TArray<int32>* PGs = MCPolyGroups.Find(MC);
+        if (!PGs) return;
+        const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
+        const FRealtimeMeshBufferSetKey GroupKey = FRealtimeMeshBufferSetKey::Create(0, MCName);
+        for (const int32 PG : *PGs)
+            RMCMesh->UpdateSectionConfig(FRealtimeMeshSectionKey::CreateForPolyGroup(GroupKey, PG),
+                FRealtimeMeshSectionConfig(PG), bCollision);
+    };
+
+    // 補開：玩家附近、已建好但還沒有碰撞的網格
+    const int32 R = FMath::CeilToInt(static_cast<float>(24 * WorldScale::GrainCurrent) /
+                                     (WorldScale::ChunkSize * WorldScale::MegaChunkMult));
+    for (int32 dx = -R; dx <= R && Budget > 0; ++dx)
+    for (int32 dy = -R; dy <= R && Budget > 0; ++dy)
+    for (int32 dz = -R; dz <= R && Budget > 0; ++dz)
+    {
+        const FIntVector MC(LastPlayerMC.X + dx, LastPlayerMC.Y + dy, LastPlayerMC.Z + dz);
+        if (!CreatedMegaChunks.Contains(MC) || MCCollisionOn.Contains(MC)) continue;
+        Apply(MC, true);
+        MCCollisionOn.Add(MC);
+        --Budget;
+    }
+
+    // 關掉：離開範圍（多留 1 格緩衝，避免邊界來回切換）
+    if (Budget > 0)
+    {
+        TArray<FIntVector> ToOff;
+        for (const FIntVector& MC : MCCollisionOn)
+            if (!IsMCNearPlayer(MC, 1)) { ToOff.Add(MC); if (ToOff.Num() >= Budget) break; }
+        for (const FIntVector& MC : ToOff) { Apply(MC, false); MCCollisionOn.Remove(MC); }
+    }
+}
+
+// ============================================================
 // RebuildMegaChunk
 // ============================================================
 
@@ -540,9 +624,14 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
         RMCMesh->CreateBufferSet(GroupKey, MoveTemp(StreamSet));
         CreatedMegaChunks.Add(MC);
     }
+    // 碰撞只對玩家附近的網格建立（烘焙碰撞很貴，視野 96 格全開會讓腳下碰撞排隊排很久）；
+    // 遠處的之後由 UpdateNearCollision() 在玩家靠近時補開。
+    MCPolyGroups.Add(MC, PolyGroupsUsed);
+    const bool bNearNow = IsMCNearPlayer(MC);
     for (const int32 PG : PolyGroupsUsed)
         RMCMesh->UpdateSectionConfig(FRealtimeMeshSectionKey::CreateForPolyGroup(GroupKey, PG),
-            FRealtimeMeshSectionConfig(PG), /*bShouldCreateCollision=*/true);
+            FRealtimeMeshSectionConfig(PG), /*bShouldCreateCollision=*/bNearNow);
+    if (bNearNow) MCCollisionOn.Add(MC); else MCCollisionOn.Remove(MC);
 
     const int32 MinCX = MC.X * WorldScale::MegaChunkMult;
     const int32 MinCY = MC.Y * WorldScale::MegaChunkMult;

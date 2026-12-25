@@ -34,7 +34,7 @@ namespace WorldScale
     // ⚠️ 換 Grain 或 K，舊存檔（chunk 檔頭記錄 Grain 與 K）會被拒收並重新生成。
     constexpr int32 ChunkUnits         = 4;
     constexpr int32 ChunkSize          = ChunkUnits * GrainCurrent;
-    constexpr int32 MegaChunkMult      = 1;       // Mega-Chunk ＝ 1 個 chunk（渲染網格單位與 chunk 一致；原本 4×4×4）
+    constexpr int32 MegaChunkMult      = 2;       // Mega-Chunk ＝ 2×2×2 個 chunk（渲染網格 48³ tile；mega＝1 時視野 96 格要 1.4 萬個網格，繪製與重建都太多）
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain
