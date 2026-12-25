@@ -303,6 +303,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // 診斷：兩次診斷輸出之間，WASD／空白鍵有沒有被按過、角色最快跑過多快
     if (APlayerController* KPC = GetWorld()->GetFirstPlayerController())
     {
+        // 效能實驗開關：F7 切換「地形投射陰影」（每個網格在每層陰影都要再畫一次，關掉可看影格間隔差多少）
+        if (KPC->WasInputKeyJustPressed(EKeys::F7))
+        {
+            const bool bNew = !RMCComp->CastShadow;
+            RMCComp->SetCastShadow(bNew);
+            if (RMCPassthroughComp) RMCPassthroughComp->SetCastShadow(bNew);
+            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F7 地形投射陰影=%s"), bNew ? TEXT("開") : TEXT("關"));
+        }
         if (KPC->IsInputKeyDown(EKeys::W)) DiagKeyMask |= 1;
         if (KPC->IsInputKeyDown(EKeys::A)) DiagKeyMask |= 2;
         if (KPC->IsInputKeyDown(EKeys::S)) DiagKeyMask |= 4;

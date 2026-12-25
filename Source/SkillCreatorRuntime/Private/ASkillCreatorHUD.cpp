@@ -328,12 +328,16 @@ public:
                 || Type == FName("SEditableTextBox") || Type == FName("SMultiLineEditableTextBox"))
                 return false;   // 打字中，不當快捷鍵
         }
-        APlayerController* PC = Hud->GetOwningPlayerController();
-        if (!PC) return false;
-        FViewport* VP = (PC->GetLocalPlayer() && PC->GetLocalPlayer()->ViewportClient)
-                            ? PC->GetLocalPlayer()->ViewportClient->Viewport : nullptr;
-        PC->InputKey(FInputKeyEventArgs(VP, FInputDeviceId::CreateFromInternalId(0), K, IE_Pressed, (uint64)0));
-        PC->InputKey(FInputKeyEventArgs(VP, FInputDeviceId::CreateFromInternalId(0), K, IE_Released, (uint64)0));
+        // 面板用「只給介面」輸入模式，按鍵到不了玩家控制器；這裡直接呼叫「關閉」那一邊的切換函式。
+        // （模擬按鍵 PC->InputKey 路徑實測不會觸發綁定函式，2026-12-26 log 確認，故不用）
+        auto IsVis = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
+        bool bHandled = false;
+        if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
+        else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
+        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
+        else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
+        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
+        if (!bHandled) return false;
         return true;
     }
 private:
@@ -512,7 +516,9 @@ void ASkillCreatorHUD::BeginPlay()
 
     // 加工選單提示圖卡（常駐左側，HP 圓形下方；CreatePanel 預設 Collapsed，必須手動改回 Visible）
     CraftingHintCard = CreatePanel<UCraftingHintCardWidget>();
-    if (CraftingHintCard) CraftingHintCard->SetVisibility(ESlateVisibility::Visible);
+    // 提示卡常駐顯示，但它是撐滿整個螢幕的 UserWidget：Visible 會吃掉全螢幕的滑鼠點擊（面板按鈕點不到的真兇，
+    // 2026-12-26 由 [PanelDiag] 點擊命中鏈確認）。SelfHitTestInvisible = 自己不擋，子控制項仍可點。
+    if (CraftingHintCard) CraftingHintCard->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
     // 加工選單完整面板（Shift 展開/收起，預設 Collapsed）
     CraftingPanel = CreatePanel<UCraftingPanelWidget>();
