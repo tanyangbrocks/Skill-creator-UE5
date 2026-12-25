@@ -2,6 +2,9 @@
 #include "RenderCore.h"
 #include "RHI.h"
 #include "RHIStats.h"
+#include "Camera/CameraTypes.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
@@ -259,6 +262,23 @@ void AVoxelWorldActor::InitializeWorldState()
         RMCPassthroughMesh->SetupMaterialSlot(i, *FString::Printf(TEXT("TileMat_%d"), i), Mat);
     }
 
+    // 診斷：哪些材質槽不是不透明（半透明材質會讓格子看起來透明）、哪些是空的
+    {
+        int32 NullSlots = 0, NonOpaque = 0;
+        FString NonOpaqueList;
+        for (int32 i = 0; i < MatCount; ++i)
+        {
+            UMaterialInterface* M = TileMaterialRegistry ? TileMaterialRegistry->GetSurface(static_cast<EMaterialType>(i)) : nullptr;
+            if (!M) { M = VoxelMaterial; ++NullSlots; }
+            if (M && M->GetBlendMode() != BLEND_Opaque)
+            {
+                ++NonOpaque;
+                NonOpaqueList += FString::Printf(TEXT("[%d]%s(blend=%d) "), i, *M->GetName(), (int32)M->GetBlendMode());
+            }
+        }
+        UE_LOG(LogTemp, Log, TEXT("[MatDiag] 材質槽=%d 退回預設材質=%d 非不透明=%d：%s"), MatCount, NullSlots, NonOpaque, *NonOpaqueList);
+    }
+
     // BIO-4：群系表初始化（ComputeChunkData 在 background thread 呼叫 Query()，
     // 必須在任何 Streaming.Tick() 之前完成；Tick 有 bWorldStateInitialized guard 保證時序）
     FBiomeRegistry::Initialize();
@@ -490,6 +510,24 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     for (int32 y = 0; y < TileWorld.Height; ++y)
                         if (TileWorld.GetTile(CTX + dx, y, CTZ + dz) != EMaterialType::Air) { Top = y; break; }
                     Around += FString::Printf(TEXT("%d "), Top);
+                }
+                {
+                    auto CV = [](const TCHAR* Name) -> FString {
+                        if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) return V->GetString();
+                        return TEXT("無");
+                    };
+                    UE_LOG(LogTemp, Log, TEXT("[CfgDiag] 近裁切面=%.2f CSM層數=%s 陰影距離倍率=%s 螢幕百分比=%s 解析度比例=%s AO=%s"),
+                        GNearClippingPlane, *CV(TEXT("r.Shadow.CSM.MaxCascades")), *CV(TEXT("r.Shadow.DistanceScale")),
+                        *CV(TEXT("r.ScreenPercentage")), *CV(TEXT("r.SecondaryScreenPercentage.GameViewport")),
+                        *CV(TEXT("r.AmbientOcclusionLevels")));
+                    const FIntVector PMC(MegaFloorDiv(CTX, WorldScale::ChunkSize * WorldScale::MegaChunkMult),
+                                         MegaFloorDiv(CVY, WorldScale::ChunkSize * WorldScale::MegaChunkMult),
+                                         MegaFloorDiv(CTZ, WorldScale::ChunkSize * WorldScale::MegaChunkMult));
+                    const FMCDrawStat* PS = MCDrawStats.Find(PMC);
+                    UE_LOG(LogTemp, Log, TEXT("[ColumnDiag] 玩家所在網格(%d,%d,%d)：已建=%d 建構中=%d 碰撞開=%d 分段=%d/%d 三角形=%d/%d"),
+                        PMC.X, PMC.Y, PMC.Z, CreatedMegaChunks.Contains(PMC) ? 1 : 0, MCInFlight.Contains(PMC) ? 1 : 0,
+                        MCCollisionOn.Contains(PMC) ? 1 : 0, PS ? PS->SolidSections : -1, PS ? PS->PassSections : -1,
+                        PS ? PS->SolidTris : -1, PS ? PS->PassTris : -1);
                 }
                 UE_LOG(LogTemp, Log, TEXT("[ColumnDiag] 腳下格(%d,%d) 玩家所在Y=%d；Y=%d起往下材質代號：%s｜周圍3x3地表Y：%s"),
                     CTX, CTZ, CVY, FMath::Max(CVY - 2, 0), *Col, *Around);

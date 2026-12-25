@@ -380,6 +380,7 @@ void ASkillCreatorPlayerController::OnPickupOrPanel()
 
 void ASkillCreatorPlayerController::OnOpenSpellGroupPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenSpellGroupPanel 被觸發（鍵盤事件有到玩家控制器）"));
     // 對應 Godot Main.cs:1430：!_editorOpen 才允許開技能組面板
     if (bBlockEditorOpen) return;
     if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
@@ -400,6 +401,7 @@ void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, 
 
 void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenPlayerPanel 被觸發（鍵盤事件有到玩家控制器）"));
     ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>();
     if (!HUD || !HUD->PlayerPanel) return;
 
@@ -443,11 +445,13 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 
 void ASkillCreatorPlayerController::OnOpenInventoryAndEquipment()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenInventoryAndEquipment 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleInventoryAndEquipment();
 }
 
 void ASkillCreatorPlayerController::OnOpenShapeMenu()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenShapeMenu 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleShapeMenu();
 }
 

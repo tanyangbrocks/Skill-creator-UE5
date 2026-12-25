@@ -75,6 +75,7 @@ static void TogglePanel(UWidget* W)
 
 void ASkillCreatorHUD::TogglePlayerPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!PlayerPanel) return;
     const bool bWasVisible = PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
     if (!bWasVisible)
@@ -109,6 +110,7 @@ void ASkillCreatorHUD::TogglePlayerPanel()
 
 void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleInventoryAndEquipment() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     // 以 InventoryPanel 可見性為準決定開或關
     const bool bCurrentlyVisible = InventoryPanel &&
         InventoryPanel->GetVisibility() == ESlateVisibility::Visible;
@@ -137,6 +139,7 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel);      }
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!SpellGroupPanel) return;
     APlayerController* PC = GetOwningPlayerController();
     const bool bCurrentlyVisible = SpellGroupPanel->GetVisibility() == ESlateVisibility::Visible;
@@ -247,7 +250,25 @@ public:
     virtual void Tick(const float Dt, FSlateApplication& SlateApp, TSharedRef<ICursor>) override
     {
         // 診斷：面板開著時，每 2 秒記下「滑鼠底下是哪些控制項」與「鍵盤焦點在哪」，找出是什麼擋住點擊
-        if (!Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) { DiagTimer = 0.f; return; }
+        const bool bOpenNow = Hud.IsValid() && Hud->IsAnyModalPanelOpen();
+        if (bOpenNow && !bWasOpen)
+        {
+            // 剛開面板：傾印所有 UserWidget 的狀態（誰在視窗上、可見度、大小），找出蓋在面板上的東西
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ===== 面板開啟，傾印所有在視窗上的 UserWidget ====="));
+            for (TObjectIterator<UUserWidget> It; It; ++It)
+            {
+                UUserWidget* W = *It;
+                if (!W || W->HasAnyFlags(RF_ClassDefaultObject) || !W->IsInViewport()) continue;
+                const FVector2D Sz = W->GetCachedGeometry().GetLocalSize();
+                UE_LOG(LogTemp, Log, TEXT("[PanelDiag]   %s 可見度=%d 啟用=%d 大小=(%.0f,%.0f) 可聚焦=%d"),
+                    *W->GetName(), (int32)W->GetVisibility(), W->GetIsEnabled() ? 1 : 0, Sz.X, Sz.Y, W->IsFocusable() ? 1 : 0);
+            }
+            if (APlayerController* PC0 = Hud->GetOwningPlayerController())
+                UE_LOG(LogTemp, Log, TEXT("[PanelDiag] PC：顯示游標=%d 忽略移動=%d 忽略視角=%d 暫停=%d"),
+                    PC0->bShowMouseCursor ? 1 : 0, PC0->IsMoveInputIgnored() ? 1 : 0, PC0->IsLookInputIgnored() ? 1 : 0, PC0->IsPaused() ? 1 : 0);
+        }
+        bWasOpen = bOpenNow;
+        if (!bOpenNow) { DiagTimer = 0.f; return; }
         DiagTimer += Dt;
         if (DiagTimer < 2.f) return;
         DiagTimer = 0.f;
@@ -270,6 +291,26 @@ public:
         KeysSeen = 0;
     }
     virtual const TCHAR* GetDebugName() const override { return TEXT("PanelKeyForwarder"); }
+    virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
+    {
+        if (Hud.IsValid() && Hud->IsAnyModalPanelOpen())
+        {
+            FWidgetPath Path = SlateApp.LocateWindowUnderMouse(E.GetScreenSpacePosition(), SlateApp.GetInteractiveTopLevelWindows(), false);
+            FString Chain;
+            for (int32 i = FMath::Max(0, Path.Widgets.Num() - 12); i < Path.Widgets.Num(); ++i)
+            {
+                const TSharedRef<SWidget> W = Path.Widgets[i].Widget;
+                FString Item = W->GetType().ToString();
+                if (W->GetType() == FName("SObjectWidget"))
+                    if (UUserWidget* UW = StaticCastSharedRef<SObjectWidget>(W)->GetWidgetObject())
+                        Item += TEXT("(") + UW->GetName() + TEXT(")");
+                Chain += Item + TEXT(" > ");
+            }
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 點擊 %s 位置(%.0f,%.0f) 命中=%d 層；%s"),
+                *E.GetEffectingButton().ToString(), E.GetScreenSpacePosition().X, E.GetScreenSpacePosition().Y, Path.Widgets.Num(), *Chain);
+        }
+        return false;
+    }
     virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override
     {
         if (!E.IsRepeat() && Hud.IsValid() && Hud->IsAnyModalPanelOpen())
@@ -298,6 +339,7 @@ public:
 private:
     TWeakObjectPtr<ASkillCreatorHUD> Hud;
     float DiagTimer = 0.f;
+    bool  bWasOpen = false;
     int32 KeysSeen = 0;
 };
 

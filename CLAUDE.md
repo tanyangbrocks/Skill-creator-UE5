@@ -105,6 +105,23 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 ### 🔴 Build 必須 0 錯誤 0 警告
 每次改完 C++ 都跑 Build，有錯立刻修。
 
+### 🔴 診斷 log 一次寫齊，不要只押當前最可能的原因（2026-12-26 使用者要求）
+要用 log 偵錯時，**一次把當下能想到的所有偵錯點都寫進去**，不要只診斷「目前最主要的猜測」。
+每多測一輪都是使用者的時間（打包約 10 分鐘＋實際操作），寧可 log 多一些，也不要因為漏記某一項再多測一次。
+- 同一個症狀的**每一個候選原因**都要有對應的 log（例如面板點不到：輸入模式、滑鼠底下的控制項鏈、鍵盤焦點、
+  所有在視窗上的 UserWidget 可見度與大小、按鍵是否到玩家控制器、切換函式是否被呼叫）。
+- 同時順手記下相關的設定值與環境狀態（CVar 實際值、材質混合模式、近裁切面、資料層的實際內容），讓「資料」與「算繪」兩邊能對照。
+- log 要有固定前綴（如 `[PanelDiag]`、`[ColumnDiag]`），方便一次 grep 讀完；頻繁輸出要節流（每 2～3 秒或只在狀態變化時）。
+- 診斷在確認原因並修好後再評估是否移除，不要邊修邊刪。
+
+### 🔴 打包後必須驗證「遊戲主程式」真的被更新（2026-12-26 教訓）
+`RunUAT ... BUILD SUCCESSFUL` 不代表 `Packaged\Windows\SkillCreatorUE5\Binaries\Win64\SkillCreatorUE5.exe`（真正的遊戲）被覆蓋：
+只要有遊戲行程還開著，就會鎖住該檔，UAT 只在 log 印 `Failed to copy ... denied` 卻仍回報成功，外層 `SkillCreatorUE5.exe`（174 KB 啟動器）和 pak
+卻會更新，使用者測到的是新資料搭配舊程式碼。
+- 打包前確認沒有 `SkillCreatorUE5*` 行程在跑；自己啟動的測試行程要連同子行程一起關（啟動器只是外殼，真正的遊戲是 `Binaries\Win64` 下那個）。
+- 打包後檢查 `Binaries\Win64\SkillCreatorUE5.exe` 的修改時間晚於本次編譯，且 grep 得到本次新增的 log 前綴字串，再通知使用者測試。
+- 在 `mpackage*.log` 搜尋 `Failed to copy|denied|Failed to delete`，有就不是成功。
+
 ### 🔴 Build / Rebuild 完成後必須順便打包 Standalone
 使用者一律用 Standalone 執行檔測試（節省記憶體，不用 PIE）。
 每次 Build 或 Rebuild 通過後，立刻用以下命令打包：
