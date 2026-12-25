@@ -1,4 +1,10 @@
 #include "AVoxelWorldActor.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Styling/CoreStyle.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
 #include <algorithm>
 #include "GreedyMesher.h"
@@ -268,6 +274,17 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (APawn* P = PC->GetPawn())
             Loc = P->GetActorLocation();
 
+    // 診斷：兩次診斷輸出之間，WASD／空白鍵有沒有被按過、角色最快跑過多快
+    if (APlayerController* KPC = GetWorld()->GetFirstPlayerController())
+    {
+        if (KPC->IsInputKeyDown(EKeys::W)) DiagKeyMask |= 1;
+        if (KPC->IsInputKeyDown(EKeys::A)) DiagKeyMask |= 2;
+        if (KPC->IsInputKeyDown(EKeys::S)) DiagKeyMask |= 4;
+        if (KPC->IsInputKeyDown(EKeys::D)) DiagKeyMask |= 8;
+        if (KPC->IsInputKeyDown(EKeys::SpaceBar)) DiagKeyMask |= 16;
+        if (const ACharacter* KC = Cast<ACharacter>(KPC->GetPawn()))
+            DiagMaxSpeed = FMath::Max(DiagMaxSpeed, KC->GetVelocity().Size());
+    }
     // Actor location is in cm; one tile = TileSizeCm cm; one chunk = ChunkSize tiles.
     // UE5→voxel: X→X, Y→Z(depth), Z→-Y+WorldH(vertical inverted)
     const float ChunkSizeCm = WorldScale::TileSizeCm * static_cast<float>(WorldScale::ChunkSize);
@@ -284,6 +301,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 const double HNow = GetWorld()->GetTimeSeconds();
                 if (HoldPlayerStartSec < 0.0) HoldPlayerStartSec = HNow;
+                ShowLoadingOverlay();
                 UCharacterMovementComponent* CM = HC->GetCharacterMovement();
                 if (CM && CM->MovementMode != MOVE_None) CM->SetMovementMode(MOVE_None);
 
@@ -346,6 +364,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 const bool bReady      = bTraceReady || bDataReady;
                 const bool bTimeout    = HeldSec > HoldPlayerTimeoutSec;
                 static double LastHoldLog = 0.0;
+                if (LoadingTextBlock.IsValid())
+                    LoadingTextBlock->SetText(FText::FromString(FString::Printf(
+                        TEXT("載入地形中…\n已建好 %d 個網格・已等待 %.0f 秒"), CreatedMegaChunks.Num(), HeldSec)));
                 if (HNow - LastHoldLog > 5.0)
                 {
                     LastHoldLog = HNow;
@@ -365,6 +386,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         HeldSec, CreatedMegaChunks.Num(), DataGroundTopZ, bTraceHit ? 1 : 0);
                     if (CM) CM->SetMovementMode(MOVE_Falling);
                     bHoldingPlayer = false;
+                    HideLoadingOverlay();
                 }
             }
     }
@@ -376,6 +398,16 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (Now - LastDiagTime > 3.0 && !CreatedMegaChunks.IsEmpty())
         {
             LastDiagTime = Now;
+            // 主執行緒各段平均耗時（毫秒/幀）：找出為什麼只有幾 FPS
+            if (PerfFrames > 0)
+            {
+                UE_LOG(LogTemp, Log, TEXT("[PerfDiag] 平均每幀 ms：Streaming.Tick=%.1f 其餘串流/DECO=%.1f 套用網格=%.1f 掃描派工=%.1f 碰撞更新=%.1f（%d 幀，活動 chunk=%d，背景工作=%d）"),
+                    PerfAcc[0] * 1000.0 / PerfFrames, PerfAcc[1] * 1000.0 / PerfFrames, PerfAcc[2] * 1000.0 / PerfFrames,
+                    PerfAcc[3] * 1000.0 / PerfFrames, PerfAcc[4] * 1000.0 / PerfFrames, PerfFrames,
+                    TileWorld.GetActiveChunks().Num(), MeshJobs.Num());
+                for (double& A : PerfAcc) A = 0.0;
+                PerfFrames = 0;
+            }
             // 輸入／移動診斷：角色不能動、面板開不了時用來判斷是誰擋住
             if (APlayerController* DPC = GetWorld()->GetFirstPlayerController())
             {
@@ -385,6 +417,19 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     DC ? *DC->GetName() : TEXT("null"), DCM ? (int32)DCM->MovementMode.GetValue() : -1,
                     bHoldingPlayer ? 1 : 0, DPC->IsMoveInputIgnored() ? 1 : 0, DPC->bShowMouseCursor ? 1 : 0,
                     UGameplayStatics::IsGamePaused(GetWorld()) ? 1 : 0);
+                // 輸入到移動這條路上每一段：按鍵有沒有到、移動輸入向量、速度上限、實際速度、位置
+                if (DC && DCM)
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[InputDiag2] Loc=%s Vel=%s MaxWalk=%.1f JumpZ=%.1f Gravity=%.2f LastInput=%s KeysPressedSince=%d(W1 A2 S4 D8 Space16) MaxSpeedSince=%.1f KeyW=%d KeyA=%d KeyS=%d KeyD=%d KeySpace=%d CanJump=%d Floor=%d"),
+                        *DC->GetActorLocation().ToCompactString(), *DCM->Velocity.ToCompactString(),
+                        DCM->MaxWalkSpeed, DCM->JumpZVelocity, DCM->GravityScale,
+                        *DC->GetLastMovementInputVector().ToCompactString(), DiagKeyMask, DiagMaxSpeed,
+                        DPC->IsInputKeyDown(EKeys::W) ? 1 : 0, DPC->IsInputKeyDown(EKeys::A) ? 1 : 0,
+                        DPC->IsInputKeyDown(EKeys::S) ? 1 : 0, DPC->IsInputKeyDown(EKeys::D) ? 1 : 0,
+                        DPC->IsInputKeyDown(EKeys::SpaceBar) ? 1 : 0, DC->CanJump() ? 1 : 0,
+                        DCM->CurrentFloor.bBlockingHit ? 1 : 0);
+                    DiagKeyMask = 0; DiagMaxSpeed = 0.f;
+                }
             }
             FHitResult Hit;
             FCollisionQueryParams QP(SCENE_QUERY_STAT(VoxelDiag), false);
@@ -440,11 +485,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // 垂直方向整根載入（世界只有 WorldHeight/ChunkSize 層）。目標 96~128 格。
     const int32 StreamRadiusH = FMath::CeilToInt(
         static_cast<float>(StreamViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
+    const double PT0 = FPlatformTime::Seconds();
     Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime);
+    PerfAcc[0] += FPlatformTime::Seconds() - PT0;
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
         Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4);
 
+    const double PT1 = FPlatformTime::Seconds();
     // DECO-2：偵測新增/淘汰 chunk，廣播裝飾系統用的 delegate
     // Set diff O(N)，N = active chunk 數（StreamRadius=2 → 最多 5³=125 個），開銷可接受
     if (OnChunkApplied.IsBound() || OnChunkEvicted.IsBound())
@@ -469,6 +517,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
     if (!RMCMesh) return;
 
+    PerfAcc[1] += FPlatformTime::Seconds() - PT1;   // DECO diff + SaveAndEvict 之後到這裡
+    const double PT2 = FPlatformTime::Seconds();
     // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
     for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < 4; )
     {
@@ -484,6 +534,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         else ++i;
     }
 
+    PerfAcc[2] += FPlatformTime::Seconds() - PT2;   // 套用背景結果（RMC 緩衝、光源）
+    const double PT3 = FPlatformTime::Seconds();
     TSet<FIntVector> DirtyMegaChunks;
     for (const auto& Pair : TileWorld.GetActiveChunks())
     {
@@ -537,7 +589,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (RebuiltThisFrame >= 8 || FPlatformTime::Seconds() >= FrameBudgetEnd) break;
     }
 
+    PerfAcc[3] += FPlatformTime::Seconds() - PT3;   // 掃髒塊 + 排序 + 派工（含主執行緒複製快照）
+    const double PT4 = FPlatformTime::Seconds();
     UpdateNearCollision();
+    PerfAcc[4] += FPlatformTime::Seconds() - PT4;
+    ++PerfFrames;
 
     // W-E：草地回復
     TickGrassRegrowth(DeltaTime);
@@ -598,6 +654,38 @@ void AVoxelWorldActor::TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector 
 
     const FIntVector Center = (BoundsMin + BoundsMax) / 2;
     OnVoxelDestructionComplete.Broadcast(Center, DestroyedByMat, Reason, Intensity, SlashDir);
+}
+
+// ============================================================
+// 載入畫面（凍結玩家期間蓋一層全螢幕，避免看著半成品地形空等）
+// ============================================================
+
+void AVoxelWorldActor::ShowLoadingOverlay()
+{
+    if (LoadingOverlay.IsValid() || !GEngine || !GEngine->GameViewport) return;
+    SAssignNew(LoadingTextBlock, STextBlock)
+        .Text(FText::FromString(TEXT("載入地形中…")))
+        .ColorAndOpacity(FLinearColor::White)
+        .Justification(ETextJustify::Center)
+        .Font(FCoreStyle::GetDefaultFontStyle("Regular", 28));
+    LoadingOverlay = SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+        .BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 1.f))
+        .HAlign(HAlign_Center)
+        .VAlign(VAlign_Center)
+        .Visibility(EVisibility::HitTestInvisible)   // 不攔截輸入，卡住也不會鎖死視窗
+        [
+            LoadingTextBlock.ToSharedRef()
+        ];
+    GEngine->GameViewport->AddViewportWidgetContent(LoadingOverlay.ToSharedRef(), 10000);
+}
+
+void AVoxelWorldActor::HideLoadingOverlay()
+{
+    if (LoadingOverlay.IsValid() && GEngine && GEngine->GameViewport)
+        GEngine->GameViewport->RemoveViewportWidgetContent(LoadingOverlay.ToSharedRef());
+    LoadingOverlay.Reset();
+    LoadingTextBlock.Reset();
 }
 
 // ============================================================

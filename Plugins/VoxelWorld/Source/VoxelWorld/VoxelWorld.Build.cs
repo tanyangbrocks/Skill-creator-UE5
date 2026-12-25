@@ -22,5 +22,6 @@ public class VoxelWorld : ModuleRules
 
         // 隱藏範本地圖自帶的 Landscape（ALandscapeProxy）
         PrivateDependencyModuleNames.Add("Landscape");
+        PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
     }
 }

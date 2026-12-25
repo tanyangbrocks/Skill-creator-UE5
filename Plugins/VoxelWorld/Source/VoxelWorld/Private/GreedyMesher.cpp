@@ -98,9 +98,10 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         ColorBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Color,
                                          GetRealtimeMeshBufferLayout<FColor>()));
 
-    TRealtimeMeshStreamBuilder<TIndex3<uint32>, TIndex3<uint16>>
+    // 32 位元索引：渲染網格加大到 48³ 後頂點數可超過 65535，16 位元會被截斷成錯的索引（log 有 clamped 警告）
+    TRealtimeMeshStreamBuilder<TIndex3<uint32>>
         TriBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Triangles,
-                                       GetRealtimeMeshBufferLayout<TIndex3<uint16>>()));
+                                       GetRealtimeMeshBufferLayout<TIndex3<uint32>>()));
 
     TRealtimeMeshStreamBuilder<uint32, uint16>
         PolyGroupBuilder(StreamSet.AddStream(FRealtimeMeshStreams::PolyGroups,

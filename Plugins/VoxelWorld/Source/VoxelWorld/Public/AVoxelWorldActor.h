@@ -180,6 +180,16 @@ private:
     FIntVector LastPlayerMC = FIntVector::ZeroValue;
     bool IsMCNearPlayer(const FIntVector& MC, int32 Extra = 0) const;
     void UpdateNearCollision();
+    // 載入畫面
+    TSharedPtr<class SWidget>    LoadingOverlay;
+    TSharedPtr<class STextBlock> LoadingTextBlock;
+    void ShowLoadingOverlay();
+    void HideLoadingOverlay();
+    // 主執行緒分段耗時（診斷）
+    double PerfAcc[5] = {0, 0, 0, 0, 0};
+    int32  PerfFrames = 0;
+    int32  DiagKeyMask = 0;
+    float  DiagMaxSpeed = 0.f;
 
     // P-18: passthrough mesh state
     TObjectPtr<URealtimeMeshSimple> RMCPassthroughMesh;
