@@ -12,6 +12,8 @@
 #include "TileMaterialRegistry.h"
 #include "PlacedObjectRegistry.h"
 #include "MaterialType.h"
+#include "Async/Async.h"
+#include "GreedyMesher.h"
 #include "AVoxelWorldActor.generated.h"
 
 // TMap 含逗號無法直接放入 DECLARE_MULTICAST_DELEGATE 宏，先 typedef
@@ -34,6 +36,18 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnChunkEvictedDelegate, FIntVector);
 // M-6: Greedy-mesh RMC rendering per Mega-Chunk.
 // M-7: ChunkStreamingManager handles disk-load-first + save-on-eviction.
 //      Set WorldSaveDir in Editor; save/load is triggered via FFlowSaveSystem.
+// 背景建網格的結果／工作
+struct FVoxelMeshJobResult
+{
+    RealtimeMesh::FRealtimeMeshStreamSet Solid;
+    RealtimeMesh::FRealtimeMeshStreamSet Pass;
+};
+struct FVoxelMeshJob
+{
+    FIntVector MC = FIntVector::ZeroValue;
+    TFuture<FVoxelMeshJobResult> Fut;
+};
+
 UCLASS()
 class VOXELWORLD_API AVoxelWorldActor : public AActor
 {
@@ -175,6 +189,9 @@ private:
     TSet<FIntVector> PrevActiveChunks;
 
     void RebuildMegaChunk(FIntVector MegaChunkCoord);
+    void ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& Result);
+    TArray<FVoxelMeshJob> MeshJobs;
+    TSet<FIntVector> MCInFlight;
     static int32 MegaFloorDiv(int32 a, int32 b);
 
     // BeginPlay() 跟 ReinitializeForWorld() 共用的初始化邏輯（TileWorld 尺寸/Seed、

@@ -13,6 +13,16 @@ enum class EGreedyMeshFilter : uint8 { SolidOnly = 0, PassthroughOnly = 1 };
 // Scans the 64³ tile region (= one Mega-Chunk) and merges same-material faces
 // into the fewest quads. All tile reads go through FTileWorld3D::GetTile()
 // which returns Air for unloaded chunks — safe for both interior and boundary faces.
+// 建網格需要的資料快照（周圍各多 1 格供鄰格遮擋判斷）。在主執行緒用 Capture() 取得，
+// 之後 BuildFromInput() 只讀這份資料，可丟到背景執行緒。
+struct FGreedyMeshInput
+{
+    FIntVector    MegaChunkCoord = FIntVector::ZeroValue;
+    int32         WorldHeight    = 0;
+    TArray<uint8> Mat;
+    TArray<uint8> Variant;
+};
+
 class VOXELWORLD_API FGreedyMesher
 {
 public:
@@ -25,4 +35,9 @@ public:
         const FTileWorld3D& World,
         FIntVector          MegaChunkCoord,
         EGreedyMeshFilter   Filter = EGreedyMeshFilter::SolidOnly);
+
+    // 主執行緒：複製周圍 tile 到連續陣列（約數毫秒）
+    static FGreedyMeshInput Capture(const FTileWorld3D& World, FIntVector MegaChunkCoord);
+    // 任意執行緒：只讀快照
+    static RealtimeMesh::FRealtimeMeshStreamSet BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter);
 };

@@ -24,10 +24,37 @@ static bool IsOpaque(uint8 MatID)
         && M != EMaterialType::Fixture;
 }
 
-FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
-                                             FIntVector          MegaChunkCoord,
-                                             EGreedyMeshFilter   Filter)
+FGreedyMeshInput FGreedyMesher::Capture(const FTileWorld3D& World, FIntVector MegaChunkCoord)
 {
+    constexpr int32 MegaSize = WorldScale::MegaChunkMult * WorldScale::ChunkSize;
+    const FIntVector MinTile = MegaChunkCoord * MegaSize;
+    constexpr int32 Pad = MegaSize + 2;   // local 索引 -1..MegaSize 映射到 0..Pad-1
+    FGreedyMeshInput In;
+    In.MegaChunkCoord = MegaChunkCoord;
+    In.WorldHeight    = World.Height;
+    In.Mat.SetNumUninitialized(Pad * Pad * Pad);
+    In.Variant.SetNumUninitialized(Pad * Pad * Pad);
+    for (int32 lx = -1; lx <= MegaSize; ++lx)
+    for (int32 ly = -1; ly <= MegaSize; ++ly)
+    for (int32 lz = -1; lz <= MegaSize; ++lz)
+    {
+        const FTileCell C = World.GetCell(MinTile.X + lx, MinTile.Y + ly, MinTile.Z + lz);
+        const int32 Idx = ((lx + 1) * Pad + (ly + 1)) * Pad + (lz + 1);
+        In.Mat[Idx]     = C.MaterialID;
+        In.Variant[Idx] = C.Variant;
+    }
+    return In;
+}
+
+FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World, FIntVector MegaChunkCoord, EGreedyMeshFilter Filter)
+{
+    return BuildFromInput(Capture(World, MegaChunkCoord), Filter);
+}
+
+// 2026-12-25：只讀 Input 的連續陣列，不碰 FTileWorld3D，可在背景執行緒執行
+FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter)
+{
+    const FIntVector MegaChunkCoord = In.MegaChunkCoord;
     constexpr int32 MegaSize = WorldScale::MegaChunkMult * WorldScale::ChunkSize; // 64
     const float     S        = WorldScale::TileSizeCm;                             // cm per tile
     const FIntVector MinTile  = MegaChunkCoord * MegaSize;
@@ -37,7 +64,7 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
     auto VoxToUE5Local = [](FVector3f V) -> FVector3f {
         return FVector3f(V.X, V.Z, -V.Y);
     };
-    const float WorldHcm = static_cast<float>(World.Height) * S;
+    const float WorldHcm = static_cast<float>(In.WorldHeight) * S;
     const FVector3f Origin(MinTile.X * S, MinTile.Z * S, WorldHcm - MinTile.Y * S);
 
     struct FPendingQuad
@@ -96,18 +123,9 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World,
     // 改為先一次性把 (MegaSize+2)³ = 66³ ≈ 287K 格載入連續陣列（TMap 查詢少 ~11×），
     // 之後掃描純陣列索引、零 TMap 查詢。邊界 ±1 供鄰格遮擋判斷；未載入 chunk 的
     // GetCell 回傳 Air(MaterialID=0) 同樣存進 cache，與原本逐格查詢輸出完全一致。
-    constexpr int32 Pad = MegaSize + 2;   // 66：local 索引 -1..MegaSize 映射到 0..Pad-1
-    TArray<uint8> CacheMat;     CacheMat.SetNumUninitialized(Pad * Pad * Pad);
-    TArray<uint8> CacheVariant; CacheVariant.SetNumUninitialized(Pad * Pad * Pad);
-    for (int32 lx = -1; lx <= MegaSize; ++lx)
-    for (int32 ly = -1; ly <= MegaSize; ++ly)
-    for (int32 lz = -1; lz <= MegaSize; ++lz)
-    {
-        const FTileCell C = World.GetCell(MinTile.X + lx, MinTile.Y + ly, MinTile.Z + lz);
-        const int32 Idx = ((lx + 1) * Pad + (ly + 1)) * Pad + (lz + 1);
-        CacheMat[Idx]     = C.MaterialID;
-        CacheVariant[Idx] = C.Variant;
-    }
+    constexpr int32 Pad = MegaSize + 2;
+    const TArray<uint8>& CacheMat     = In.Mat;
+    const TArray<uint8>& CacheVariant = In.Variant;
 
     // ── 6 face directions ────────────────────────────────────────────────────
     // d  = slice axis  (0=X, 1=Y, 2=Z)

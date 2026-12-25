@@ -1,6 +1,6 @@
+#include "AVoxelWorldActor.h"
 #include "Kismet/GameplayStatics.h"
 #include <algorithm>
-#include "AVoxelWorldActor.h"
 #include "GreedyMesher.h"
 #include "WorldScale.h"
 #include "Chunk3D.h"
@@ -144,6 +144,9 @@ void AVoxelWorldActor::ReinitializeForWorld(int32 NewWorldSeed, const FString& N
     // （見 .h ReinitializeForWorld 註解：這是「Saved/Worlds 永遠都同一個」回報的根因）。
     TileWorld.ClearAllChunks();
     PlacedRegistry = FPlacedObjectRegistry();
+    for (FVoxelMeshJob& J : MeshJobs) J.Fut.Wait();   // 等背景工作做完，避免舊世界的結果套進新世界
+    MeshJobs.Empty();
+    MCInFlight.Empty();
     CreatedMegaChunks.Empty();
     MCPolyGroups.Empty();
     MCCollisionOn.Empty();
@@ -306,6 +309,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         if (!ColChunk || ColChunk->bMeshNeedsRebuild) bReady = false;
                     }
                 }
+                if (bReady)
+                {
+                    const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
+                    const int32 PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+                    for (const FIntVector& F : MCInFlight)
+                        if (F.X == PMX && F.Z == PMZ) { bReady = false; break; }
+                }
                 const bool bTimeout = (HNow - HoldPlayerStartSec) > HoldPlayerTimeoutSec;
                 if (bReady || bTimeout)
                 {
@@ -425,6 +435,21 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
     if (!RMCMesh) return;
 
+    // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
+    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < 4; )
+    {
+        if (MeshJobs[i].Fut.IsReady())
+        {
+            FVoxelMeshJobResult Res = MeshJobs[i].Fut.Get();
+            const FIntVector DoneMC = MeshJobs[i].MC;
+            MeshJobs.RemoveAtSwap(i);
+            MCInFlight.Remove(DoneMC);
+            ApplyMegaChunkMesh(DoneMC, MoveTemp(Res));
+            ++Applied;
+        }
+        else ++i;
+    }
+
     TSet<FIntVector> DirtyMegaChunks;
     for (const auto& Pair : TileWorld.GetActiveChunks())
     {
@@ -468,6 +493,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     int32 RebuiltThisFrame = 0;
     for (const FIntVector& MC : SortedDirty)
     {
+        if (MCInFlight.Contains(MC)) continue;
+        if (MeshJobs.Num() >= 8) break;   // 同時最多 8 個背景工作
         if (const double* Last = MCLastRebuildTime.Find(MC))
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
@@ -598,14 +625,39 @@ void AVoxelWorldActor::UpdateNearCollision()
 // RebuildMegaChunk
 // ============================================================
 
+// 主執行緒只複製周圍 tile 的快照（數毫秒），建網格丟到背景執行緒；結果回來由 ApplyMegaChunkMesh 套用。
+// （原本整個建網格在主執行緒，一塊 48³ 約 150ms，視野內上千塊 → 2～5 FPS，玩家一直被凍結等不到地形）
 void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
+{
+    FGreedyMeshInput In = FGreedyMesher::Capture(TileWorld, MC);
+
+    // 快照已取：先清髒旗標；之後這些 chunk 再被改動會重新設成 true，屆時會再派一次
+    const int32 MinCX = MC.X * WorldScale::MegaChunkMult;
+    const int32 MinCY = MC.Y * WorldScale::MegaChunkMult;
+    const int32 MinCZ = MC.Z * WorldScale::MegaChunkMult;
+    for (int32 cx = MinCX; cx < MinCX + WorldScale::MegaChunkMult; ++cx)
+    for (int32 cy = MinCY; cy < MinCY + WorldScale::MegaChunkMult; ++cy)
+    for (int32 cz = MinCZ; cz < MinCZ + WorldScale::MegaChunkMult; ++cz)
+        if (FChunk3D* Chunk = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) Chunk->bMeshNeedsRebuild = false;
+
+    MCInFlight.Add(MC);
+    FVoxelMeshJob Job;
+    Job.MC  = MC;
+    Job.Fut = Async(EAsyncExecution::ThreadPool, [In = MoveTemp(In)]() -> FVoxelMeshJobResult
+    {
+        FVoxelMeshJobResult Out;
+        Out.Solid = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::SolidOnly);
+        Out.Pass  = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::PassthroughOnly);
+        return Out;
+    });
+    MeshJobs.Add(MoveTemp(Job));
+}
+
+void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& Result)
 {
     using namespace RealtimeMesh;
 
-    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] RebuildMegaChunk MC(%d,%d,%d) alreadyCreated=%d"),
-        MC.X, MC.Y, MC.Z, CreatedMegaChunks.Contains(MC) ? 1 : 0);
-
-    FRealtimeMeshStreamSet StreamSet = FGreedyMesher::Build(TileWorld, MC);
+    FRealtimeMeshStreamSet StreamSet = MoveTemp(Result.Solid);
 
     const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
     const FRealtimeMeshBufferSetKey GroupKey =
@@ -633,23 +685,10 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
             FRealtimeMeshSectionConfig(PG), /*bShouldCreateCollision=*/bNearNow);
     if (bNearNow) MCCollisionOn.Add(MC); else MCCollisionOn.Remove(MC);
 
-    const int32 MinCX = MC.X * WorldScale::MegaChunkMult;
-    const int32 MinCY = MC.Y * WorldScale::MegaChunkMult;
-    const int32 MinCZ = MC.Z * WorldScale::MegaChunkMult;
-
-    for (int32 cx = MinCX; cx < MinCX + WorldScale::MegaChunkMult; ++cx)
-    for (int32 cy = MinCY; cy < MinCY + WorldScale::MegaChunkMult; ++cy)
-    for (int32 cz = MinCZ; cz < MinCZ + WorldScale::MegaChunkMult; ++cz)
-    {
-        FChunk3D* Chunk = TileWorld.GetChunkAt(FIntVector(cx, cy, cz));
-        if (Chunk) Chunk->bMeshNeedsRebuild = false;
-    }
-
     // P-18: 同步更新可穿越格視覺網格（PlatformType=1，無碰撞）
     {
         using namespace RealtimeMesh;
-        FRealtimeMeshStreamSet PassSet = FGreedyMesher::Build(
-            TileWorld, MC, EGreedyMeshFilter::PassthroughOnly);
+        FRealtimeMeshStreamSet PassSet = MoveTemp(Result.Pass);
         const FName PTName = FName(*FString::Printf(TEXT("PT_%d_%d_%d"), MC.X, MC.Y, MC.Z));
         const FRealtimeMeshBufferSetKey PTKey = FRealtimeMeshBufferSetKey::Create(0, PTName);
         if (CreatedPassthroughChunks.Contains(MC))
