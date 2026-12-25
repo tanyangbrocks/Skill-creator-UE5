@@ -348,5 +348,5 @@ python generate_icons.py
 - **Tile 大小**：`TileSizeCm = 100.f / GrainCurrent`（`WorldScale.h:31`），**不是固定常數**。目前 `GrainCurrent = 16` → `TileSizeCm = 6.25 cm`。改 tile 大小只需改 `GrainCurrent`，`TileSizeCm` 及所有衍生值（CapsuleRadius/CapsuleHalfHeight/WalkSpeedCm/JumpZVelocityCm/GravityScaleMult）自動跟進；不需要全局 OriginX/Z，tile 座標 × TileSizeCm 即 UE5 世界座標
 - **角色 / 武器 / 裝備**：一律用 Skeletal/Static Mesh 渲染，**不體素化**。只有在觸發毀壞事件時才即時注入體素（見 `docs/plan-voxelization.md`）
 - **水平無邊界**：`AVoxelWorldActor::WorldWidth/Depth = 0` = 無限懶載入，`ChunkStreamingManager` 動態 evict；不要在 WorldScale 加固定 WorldW/D 常數
-- **垂直上限**：`AVoxelWorldActor::WorldHeight = 256 tiles`（約 16m @ 6.25cm），可直接改此 UPROPERTY
+- **垂直上限**：`AVoxelWorldActor::WorldHeight = 512 tiles`（約 32m @ 6.25cm；2026-12-25 由 256 加大），可直接改此 UPROPERTY；`WorldScale::DefaultWorldHeight` 要同步
 - **GrainCurrent = 16**：目前值。**GrainTarget = 64**：長期目標（M-10+ GPU CA 後）；不要現在用它推導任何數值

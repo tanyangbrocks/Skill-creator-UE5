@@ -493,7 +493,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             DbgPC->GetPlayerViewPoint(CamLoc, CamRot);
             const FVector LookWorld = CamLoc + CamRot.Vector() * (5.f * WorldScale::TileSizeCm);
             const int32 TH = CachedVoxelWorld->GetTileWorld()
-                           ? CachedVoxelWorld->GetTileWorld()->Height : 256;
+                           ? CachedVoxelWorld->GetTileWorld()->Height : 512;
             LookTile = WorldScale::WorldToTile(LookWorld, TH);
         }
 

@@ -5,7 +5,7 @@
 // 條件的簡化（第一版，之後補）：
 //  - 水晶洞窟「80 格內有魔晶礦脈」、蜘蛛洞穴「周圍有洞穴通道」、鬼族據點「近遠古地穴或戰場遺址」、岩漿湖「離核心 ≥ 80 格」、
 //    礦脈大洞「礦脈密度高」、城邦「離水池／海 ≥ 40 格」：這些條件目前沒有可查的資料來源，先只看深度與群系。
-//  - 2026-12-25 你決定「結構整體放大兩倍」：半徑、半高、占地、出生點距離、結構格與區域都 ×2（StructureScale::Linear）；因世界高度只有 256，火山、巨樹、沙漠神殿、浮空塔的高度被截斷。
+//  - 2026-12-25 你決定「結構整體放大兩倍」：半徑、半高、占地、出生點距離、結構格與區域都 ×2（StructureScale::Linear）；世界高度同日改 512，高度不再截斷。
 //  - 火山、浮空塔的「每塊群系恰好 1 座」先用「每區域 1 座」近似；海洋（FWorldNoise::WaterDepth）與浮空碎島（IsSkyZone/IsIsland）已存在，沉船與浮空塔要看它們。
 TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
 {
@@ -30,7 +30,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
     {   // 火山：灰燼高地
         FStructureDef& D = Make("Volcano", TEXT("火山"), 20, EStructureLayer::Surface);
         D.TemplateId = "Volcano"; D.BiomeIds = { "AshHighland" };
-        D.RadiusMin = 160; D.RadiusMax = 260; D.HalfHeight = 75;   // ×2＝120 會超出世界頂部（地表約在第 77 格），截到 75
+        D.RadiusMin = 160; D.RadiusMax = 260; D.HalfHeight = 120;
         D.RegionMin = 1; D.RegionMax = 1; D.MinEligibleForMin = 1; D.SpacingCells = 5; D.UnitProb = 1.f;
         D.SpawnProtectRadius = 512;
         D.CrossDistances = { Cross("CityState", 4) };
@@ -38,7 +38,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
     {   // 巨樹：橡木森林
         FStructureDef& D = Make("GiantTree", TEXT("巨樹"), 30, EStructureLayer::Surface);
         D.TemplateId = "GiantTree"; D.BiomeIds = { "OakForest" };
-        D.RadiusMin = 80; D.RadiusMax = 120; D.HalfHeight = 72;  // ×2＝120 超出世界頂部，截到 72
+        D.RadiusMin = 80; D.RadiusMax = 120; D.HalfHeight = 120;
         D.RegionMin = 0; D.RegionMax = 2; D.SpacingCells = 5; D.UnitProb = 0.2f;
     }
     {   // 鬼族據點（世界觀相關）
@@ -60,7 +60,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
     {   // 沙漠神殿
         FStructureDef& D = Make("DesertTemple", TEXT("沙漠神殿"), 60, EStructureLayer::Surface);
         D.TemplateId = "DesertTemple"; D.BiomeIds = { "Desert" };
-        D.MaxHeightDelta = 12; D.RadiusMin = 60; D.RadiusMax = 100; D.HalfHeight = 70;   // ×2＝80 超出世界頂部，截到 70
+        D.MaxHeightDelta = 12; D.RadiusMin = 60; D.RadiusMax = 100; D.HalfHeight = 80;
         D.RegionMin = 0; D.RegionMax = 2; D.MinEligibleForMin = 4; D.SpacingCells = 5; D.UnitProb = 0.25f;
     }
     {   // 沉船：熱帶海洋、水深 ≥ 20 格的海床
@@ -72,7 +72,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
     {   // 浮空塔：站在浮空碎島頂（世界高度限制，塔高只做到 24）
         FStructureDef& D = Make("SkyTower", TEXT("浮空塔"), 80, EStructureLayer::Sky);
         D.TemplateId = "SkyTower"; D.BiomeIds = { "FloatingIsle" };
-        D.RadiusMin = 18; D.RadiusMax = 22; D.HalfHeight = 28;   // 半徑沒有 ×2（島不夠大）、塔高截到 28（島頂在第 30 格）
+        D.RadiusMin = 24; D.RadiusMax = 30; D.HalfHeight = 48;
         D.RegionMin = 1; D.RegionMax = 1; D.SpacingCells = 4; D.UnitProb = 1.f;
     }
     {   // 冰窟：雪原下

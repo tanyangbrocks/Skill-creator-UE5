@@ -37,7 +37,7 @@ namespace
         AVoxelWorldActor*       VW = nullptr;
         const FStructurePlanner* Planner = nullptr;
         APawn*                  Pawn = nullptr;
-        int32                   Height = 256;
+        int32                   Height = 512;
         FGridPos                P;                  // 玩家所在格
         bool Valid() const { return VW && Planner && Pawn; }
     };
@@ -53,7 +53,7 @@ namespace
         APlayerController* PC = World->GetFirstPlayerController();
         C.Pawn = PC ? PC->GetPawn() : nullptr;
         if (!C.Pawn) { Say(TEXT("找不到玩家 Pawn"), FColor::Red); return C; }
-        C.Height = C.VW->GetTileWorld()->Height > 0 ? C.VW->GetTileWorld()->Height : 256;
+        C.Height = C.VW->GetTileWorld()->Height > 0 ? C.VW->GetTileWorld()->Height : 512;
         C.P = WorldScale::WorldToTile(C.Pawn->GetActorLocation(), C.Height);
         return C;
     }

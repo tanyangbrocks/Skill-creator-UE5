@@ -56,7 +56,7 @@ private:
 
     TArray<FStructureDef> Defs;
     int32 Seed = 0;
-    int32 WorldHeight = 256;
+    int32 WorldHeight = 512;
     FIntPoint SpawnXZ = FIntPoint::ZeroValue;
     FWorldNoise Noise;
 
