@@ -42,7 +42,8 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 - 使用者請我「想想／提案」時，不能只給名字加形容詞（例如只寫「著火」）。每條至少要講：**畫面、特效、具體效果、持續時間、可否疊加與層數、解除條件、數值、對 NPC／敵人的影響**；講不出來的標「【待決定】」，不要留空，也不要假裝有。
 - 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
 - **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
-- **距離、範圍、半徑一律用「格」（tile），速度用「格/秒」，不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
+- **不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
+- **距離單位原則（2026-12-25 使用者強調）**：**Grain＝遊戲單位（1 m ＝ `GrainCurrent` 格）**，這樣架構才能擴縮（目標 Grain 64+）。**考慮距離、範圍、半徑、速度時，原則上一律以 Grain（遊戲單位）為依據**，程式寫成「遊戲單位 × `WorldScale::GrainCurrent`」，**只有極少數情況才直接用 tile**（體素化閾值、逐格 CA、擊退位移湊格等），並在註解標明為什麼。提案文件寫距離時要標清楚單位是「遊戲單位」還是「tile」，不可只寫「格」。2026-12-25 前我寫的現象／擊退／反應／結構常數多半直接用了 tile，盤點見 `docs/審查-距離單位.md`（尚未轉換，等使用者決定）。
 - 範例格式見 `docs/設定-元素作用與克制.md`。
 
 ## 其他專案要使用技能系統時
