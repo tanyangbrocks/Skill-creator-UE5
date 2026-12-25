@@ -5,6 +5,7 @@
 #include "BiomeRegistry.h"
 #include "WorldNoise.h"
 #include "MapGenerator3D.h"
+#include "StructureRegistry.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBiomeCoverageTest, "VoxelWorld.Biome.Coverage",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -64,6 +65,43 @@ bool FWorldNoiseTest::RunTest(const FString&)
     }
     const FWorldNoise N2(4242, 256);
     TestEqual(TEXT("同種子同座標同值"), N.Temperature(123.f, -456.f), N2.Temperature(123.f, -456.f));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOceanIsleTest, "VoxelWorld.WorldNoise.OceanAndIslands",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FOceanIsleTest::RunTest(const FString&)
+{
+    FBiomeRegistry::Initialize();
+    int32 OceanCols = 0, IsleCols = 0;
+    for (int32 si = 0; si < 10; ++si)
+    {
+        const FWorldNoise N(2000 + si * 131, 256, FIntPoint(0, 0));
+        for (int32 x = -4000; x <= 4000; x += 160)
+        for (int32 z = -4000; z <= 4000; z += 160)
+        {
+            const int32 W = N.WaterDepth(x, z);
+            TestTrue(TEXT("海床不會比自然地表高"), N.SeabedY(x, z) >= N.SurfaceY(x, z));
+            if (W > 0)
+            {
+                ++OceanCols;
+                TestTrue(TEXT("水深 ≥ 4"), W >= 4);
+                TestTrue(TEXT("水深＝海床 − 海平面"), W == N.SeabedY(x, z) - N.SeaLevelY());
+                TestTrue(TEXT("海洋欄的群系是 Ocean"), &FBiomeRegistry::QueryAt(N, x, z) == &FBiomeRegistry::GetOcean());
+            }
+            else TestFalse(TEXT("陸地欄的群系不是 Ocean"), &FBiomeRegistry::QueryAt(N, x, z) == &FBiomeRegistry::GetOcean());
+            const double D = FMath::Sqrt((double)x * x + (double)z * z);
+            if (D < 512.0) TestEqual(TEXT("出生點 512 格內沒有海"), W, 0);
+            const int32 Bot = N.IslandBottomY(x, z);
+            if (Bot >= 0)
+            {
+                ++IsleCols;
+                TestTrue(TEXT("島底在島頂之下（Y 較大）至少 2 格"), Bot >= N.IslandTopY() + 2);
+                TestTrue(TEXT("島厚度 ≤ 14 格"), Bot <= N.IslandTopY() + 14);
+            }
+        }
+    }
+    AddInfo(FString::Printf(TEXT("取樣：海洋欄 %d、浮空島欄 %d（0 代表這個取樣範圍內沒有，不算失敗）"), OceanCols, IsleCols));
     return true;
 }
 

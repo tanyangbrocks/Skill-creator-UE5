@@ -21,7 +21,7 @@ uint32 FStructurePlanner::Hash(uint32 A, uint32 B, uint32 C, uint32 D, uint32 E)
 }
 
 FStructurePlanner::FStructurePlanner(const TArray<FStructureDef>& InDefs, int32 InSeed, int32 InWorldHeight, FIntPoint InSpawnXZ)
-    : Defs(InDefs), Seed(InSeed), WorldHeight(InWorldHeight), SpawnXZ(InSpawnXZ), Noise(InSeed, InWorldHeight)
+    : Defs(InDefs), Seed(InSeed), WorldHeight(InWorldHeight), SpawnXZ(InSpawnXZ), Noise(InSeed, InWorldHeight, InSpawnXZ)
 {
     FBiomeRegistry::Initialize();
     Defs.StableSort([](const FStructureDef& A, const FStructureDef& B) { return A.Priority < B.Priority; });
@@ -53,10 +53,16 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
     }
     if (!D.BiomeIds.IsEmpty())
     {
-        const FBiomeDef& B = FBiomeRegistry::Query(Noise.Temperature((float)CX, (float)CZ), Noise.Humidity((float)CX, (float)CZ), Noise.Variant((float)CX, (float)CZ));
-        if (!D.BiomeIds.Contains(B.BiomeId)) return false;
+        const FBiomeDef& B = FBiomeRegistry::QueryAt(Noise, CX, CZ);
+        bool bMatch = false;
+        for (const FName& Id : D.BiomeIds)
+        {
+            // "FloatingIsle" 不是地表群系，是「浮空碎島群範圍」標籤（FWorldNoise::IsSkyZone）
+            if (Id == FName("FloatingIsle") ? Noise.IsSkyZone(CX, CZ) : (B.BiomeId == Id)) { bMatch = true; break; }
+        }
+        if (!bMatch) return false;
     }
-    const int32 Surf = Noise.SurfaceY(CX, CZ);
+    const int32 Surf = Noise.SeabedY(CX, CZ);       // 有海洋時是海床；陸地＝自然地表
     switch (D.Layer)
     {
     case EStructureLayer::Surface:
@@ -91,7 +97,20 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
         return true;
     }
     case EStructureLayer::Sky:
-        OutCenterY = (int32)(WorldHeight * 0.07f);
+    {
+        // 站在浮空碎島頂：島中心要夠厚（遮罩 > 0.55），占地周圍一圈也要是島（> 0.35）
+        if (!Noise.IsIsland(CX, CZ, 0.55f)) return false;
+        for (int32 k = 0; k < 8; ++k)
+        {
+            const float Ang = k * (PI / 4.f);
+            if (!Noise.IsIsland(CX + FMath::RoundToInt(FMath::Cos(Ang) * Radius), CZ + FMath::RoundToInt(FMath::Sin(Ang) * Radius), 0.35f)) return false;
+        }
+        OutCenterY = Noise.IslandTopY();
+        return true;
+    }
+    case EStructureLayer::Seabed:
+        if (Noise.WaterDepth(CX, CZ) < FMath::Max(1, D.MinWaterDepth)) return false;
+        OutCenterY = Surf;                                           // 海床表面
         return true;
     }
     return false;
@@ -317,7 +336,7 @@ bool FStructurePlanner::IsInsideSurfaceStructure(int32 WX, int32 WZ, int32 Margi
     for (const FStructurePlacement& P : PlacementsNear(WX, WZ, Margin))
     {
         const int32 Idx = FindDefIndex(P.DefId);
-        if (Idx != INDEX_NONE && Defs[Idx].Layer == EStructureLayer::Surface) return true;
+        if (Idx != INDEX_NONE && (Defs[Idx].Layer == EStructureLayer::Surface || Defs[Idx].Layer == EStructureLayer::Sky)) return true;   // 地表與浮空島頂的結構占地內不種樹
     }
     return false;
 }

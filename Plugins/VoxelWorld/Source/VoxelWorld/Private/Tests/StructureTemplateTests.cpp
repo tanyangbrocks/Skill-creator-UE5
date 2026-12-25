@@ -10,9 +10,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStructureTemplateTest, "VoxelWorld.Structure.T
 bool FStructureTemplateTest::RunTest(const FString&)
 {
     // 第一批要有模板：岩漿湖、礦脈大洞、哥布林據點、城邦；定義表裡的模板 Id 要對得上
-    for (const TCHAR* Id : { TEXT("LavaLake"), TEXT("OreCavern"), TEXT("GoblinStronghold"), TEXT("CityState"), TEXT("CrystalCave"), TEXT("SpiderNest"), TEXT("StalactiteCave") })
+    for (const TCHAR* Id : { TEXT("LavaLake"), TEXT("OreCavern"), TEXT("GoblinStronghold"), TEXT("CityState"), TEXT("CrystalCave"), TEXT("SpiderNest"), TEXT("StalactiteCave"), TEXT("VerdantCave"), TEXT("IceGrotto"), TEXT("Volcano"), TEXT("GiantTree"), TEXT("DesertTemple"), TEXT("Shipwreck"), TEXT("SkyTower") })
         TestNotNull(*FString::Printf(TEXT("模板 %s 存在"), Id), FStructureTemplateRegistry::Find(FName(Id)));
-    for (const FName DefId : { FName("LavaLake"), FName("OreCavern"), FName("GoblinStronghold"), FName("CityState"), FName("CrystalCave"), FName("SpiderNest"), FName("StalactiteCave") })
+    for (const FName DefId : { FName("LavaLake"), FName("OreCavern"), FName("GoblinStronghold"), FName("CityState"), FName("CrystalCave"), FName("SpiderNest"), FName("StalactiteCave"), FName("VerdantCave"), FName("IceGrotto"), FName("Volcano"), FName("GiantTree"), FName("DesertTemple"), FName("Shipwreck"), FName("SkyTower") })
     {
         const FStructureDef* D = FStructureRegistry::Find(DefId);
         TestNotNull(TEXT("定義存在"), D);
@@ -64,6 +64,24 @@ bool FStructureTemplateTest::RunTest(const FString&)
             for (int32 x = -50; x <= 50; ++x) for (int32 z = -50; z <= 50; ++z) for (int32 y = -24; y <= 0; ++y)
                 if (EvalStructureCell(*Cave, P, x, 150 + y, z, EMaterialType::Stone_Cobble, 9u, Out) && Out == EMaterialType::Stalactite) ++Stalactites;
             TestTrue(TEXT("鐘乳石洞穴有鐘乳石"), Stalactites > 20);
+        }
+    }
+
+    // 沉船允許覆蓋水體；火山火山口有熔岩；浮空塔的塔身是石頭
+    {
+        const FStructureTemplate* Ship = FStructureTemplateRegistry::Find(FName("Shipwreck"));
+        TestTrue(TEXT("沉船模板允許覆蓋水體"), Ship && Ship->bOverwriteWater);
+        EMaterialType Out = EMaterialType::Air;
+        if (const FStructureTemplate* Vol = FStructureTemplateRegistry::Find(FName("Volcano")))
+        {
+            FStructurePlacement P; P.Center = FIntVector(0, 100, 0); P.Radius = 100; P.HalfHeight = 60;
+            TestTrue(TEXT("火山口有熔岩"), EvalStructureCell(*Vol, P, 0, 100 - 36, 0, EMaterialType::Air, 1u, Out) && Out == EMaterialType::Lava);
+            TestTrue(TEXT("火山山腳是石頭"), EvalStructureCell(*Vol, P, 80, 100 - 3, 0, EMaterialType::Air, 1u, Out) && Out == EMaterialType::Stone_Cobble);
+        }
+        if (const FStructureTemplate* Tower = FStructureTemplateRegistry::Find(FName("SkyTower")))
+        {
+            FStructurePlacement P; P.Center = FIntVector(0, 30, 0); P.Radius = 12; P.HalfHeight = 24;
+            TestTrue(TEXT("浮空塔牆是石頭"), EvalStructureCell(*Tower, P, 6, 30 - 10, 3, EMaterialType::Air, 1u, Out) && Out == EMaterialType::Stone_Cobble);
         }
     }
 

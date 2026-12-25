@@ -4,6 +4,7 @@
 #include "Misc/AutomationTest.h"
 #include "StructurePlanner.h"
 #include "StructureRegistry.h"
+#include "WorldNoise.h"
 
 namespace
 {
@@ -137,6 +138,38 @@ bool FStructurePlannerStressTest::RunTest(const FString&)
             TestTrue(*FString::Printf(TEXT("%s 壓力下仍不超過上限"), *Planner.GetDefs()[d].Id.ToString()), P.Num() <= Planner.GetDefs()[d].RegionMax);
         }
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStructurePlannerSeaSkyTest, "VoxelWorld.Structure.ShipwreckAndSkyTowerConditions",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStructurePlannerSeaSkyTest::RunTest(const FString&)
+{
+    const TArray<FStructureDef> Defs = FStructureRegistry::BuildDefaultDefs();
+    int32 Ships = 0, Towers = 0;
+    for (int32 si = 0; si < TestSeeds; ++si)
+    {
+        const FStructurePlanner Planner(Defs, SeedOf(si), 256, FIntPoint(0, 0));
+        const FWorldNoise N(SeedOf(si), 256, FIntPoint(0, 0));
+        for (int32 rz = -5; rz <= 4; ++rz)
+        for (int32 rx = -5; rx <= 4; ++rx)
+        for (const FStructurePlacement& P : Planner.PlanRegion(FIntPoint(rx, rz)))
+        {
+            if (P.DefId == FName("Shipwreck"))
+            {
+                ++Ships;
+                TestTrue(TEXT("沉船水深 ≥ 20"), N.WaterDepth(P.Center.X, P.Center.Z) >= 20);
+                TestEqual(TEXT("沉船在海床上"), P.Center.Y, N.SeabedY(P.Center.X, P.Center.Z));
+            }
+            if (P.DefId == FName("SkyTower"))
+            {
+                ++Towers;
+                TestTrue(TEXT("浮空塔站在浮空島上"), N.IsIsland(P.Center.X, P.Center.Z, 0.55f));
+                TestEqual(TEXT("浮空塔在島頂"), P.Center.Y, N.IslandTopY());
+            }
+        }
+    }
+    AddInfo(FString::Printf(TEXT("取樣：沉船 %d 座、浮空塔 %d 座（0 代表取樣範圍內沒有海或浮空島，不算失敗）"), Ships, Towers));
     return true;
 }
 

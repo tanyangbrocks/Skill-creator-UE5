@@ -7,7 +7,8 @@
 //   改世界觀＝改 FStructureRegistry 的資料列（之後可搬到資料資產），不改演算法。
 
 // 結構所在的層：地表（站在地面）／地下（深度比例內的空腔）／空中（浮空碎島群）
-enum class EStructureLayer : uint8 { Surface, Underground, Sky };
+// 層：地表（站在地面）／地下（深度比例內的空腔）／空中（站在浮空碎島頂）／海床（站在海底，需要水深）
+enum class EStructureLayer : uint8 { Surface, Underground, Sky, Seabed };
 
 // 跨類型距離：與另一種結構（以 Id 指定）中心點水平距離至少幾個「結構格」（1 結構格＝128 格）
 struct FStructureCrossDistance
@@ -28,6 +29,7 @@ struct VOXELWORLD_API FStructureDef
     TArray<FName>   BiomeIds;                    // 空＝任何群系；地下結構看「中心點正上方」的地表群系
     float           DepthMin = 0.f, DepthMax = 0.f;   // 地下：世界高度的比例（0～1）；中心 Y 一定在自然地表以下
     int32           MaxHeightDelta = 0;          // 地表：占地範圍內地表高度差上限（格）；0＝不檢查
+    int32           MinWaterDepth = 0;           // 海床層：中心點水深至少幾格
     int32           SpawnProtectRadius = 0;      // 出生點周圍這麼多格內不生成（0＝不限）
     int32           SpawnGuaranteeRadius = 0;    // 出生點這麼多格內保證至少一座（0＝不保證）
     int32           GuaranteeRelaxFactor = 1;    // 保證找不到合格位置時，把 MaxHeightDelta 放寬幾倍再試

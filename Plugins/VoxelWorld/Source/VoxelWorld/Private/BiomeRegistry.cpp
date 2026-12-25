@@ -1,7 +1,9 @@
 #include "BiomeRegistry.h"
+#include "WorldNoise.h"
 
 TArray<FBiomeDef> FBiomeRegistry::Biomes;
 bool FBiomeRegistry::bInitialized = false;
+FBiomeDef FBiomeRegistry::OceanBiome;
 
 // ============================================================
 // BIO-1：初始群系表（5 種）
@@ -17,6 +19,8 @@ void FBiomeRegistry::Initialize()
     Biomes.Empty();
 
     using M = EMaterialType;
+    // 熱帶海洋：不看氣候（FWorldNoise::WaterDepth 決定）；海床沙、次表砂岩，沒有樹
+    OceanBiome = FBiomeDef{ "Ocean", -1.f, 1.01f, -1.f, 1.01f, M::Sand, M::Sandstone, 0.f, -1.f, 1.01f, M::Wood, M::Leaves, TEXT("熱帶海洋") };
     // 欄位：Id, 溫度範圍, 濕度範圍, 地表, 次表, 樹木密度, [品種噪聲範圍, 樹幹材質, 樹葉材質, 顯示名稱]
     // 第一個符合的生效；範圍上限用 1.01 以涵蓋噪聲最大值 1.0。設計見 docs/設定-生物群系與地形.md §二。
     // 只列「純氣候」群系；尖鋒山地（高度振幅）、海洋、浮空碎島、地下群系不看氣候，另案（計畫 P6）。
@@ -75,4 +79,13 @@ const FBiomeDef& FBiomeRegistry::GetDefault()
 {
     check(!Biomes.IsEmpty());
     return Biomes.Last();  // Plain（最後一個，全範圍 fallback）
+}
+
+const FBiomeDef& FBiomeRegistry::GetOcean() { return OceanBiome; }
+
+const FBiomeDef& FBiomeRegistry::QueryAt(const FWorldNoise& Noise, int32 WX, int32 WZ)
+{
+    if (Noise.WaterDepth(WX, WZ) > 0) return OceanBiome;
+    const float X = (float)WX, Z = (float)WZ;
+    return Query(Noise.Temperature(X, Z), Noise.Humidity(X, Z), Noise.Variant(X, Z));
 }

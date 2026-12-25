@@ -33,6 +33,7 @@ struct FStampOp
     EMaterialType Mat   = EMaterialType::Air;      // Air＝挖空
     EStampWhen    When  = EStampWhen::Always;
     float OffX = 0.f, OffZ = 0.f;                  // 中心偏移（Radius 的比例）
+    float OffY = 0.f;                              // 橢球的垂直偏移（HalfHeight 的比例；負＝上方）
     float RX = 1.f, RY = 1.f, RZ = 1.f;            // 橢球半徑比例
     float RadFrac = 1.f;                           // 圓柱／環外半徑（Radius 的比例）
     float ThickAbs = 1.f;                          // 環厚度／橢球殼厚（格）
@@ -48,6 +49,7 @@ struct FStructureTemplate
 {
     FName Id;
     TArray<FStampOp> Ops;      // 依序套用，後面的覆蓋前面的
+    bool bOverwriteWater = false;   // 允許覆蓋水體（沉船這類在水裡的結構才開）
 };
 
 class VOXELWORLD_API FStructureTemplateRegistry

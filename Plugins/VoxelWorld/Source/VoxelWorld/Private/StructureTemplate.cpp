@@ -17,6 +17,7 @@ namespace
         const float DX = (float)DXi - Op.OffX * R;
         const float DZ = (float)DZi - Op.OffZ * R;
         const float DY = (float)DYi;
+        const float DYe = DY - Op.OffY * HH;   // 橢球用的垂直座標（含偏移）
         switch (Op.Shape)
         {
         case EStampShape::Ellipsoid:
@@ -24,7 +25,7 @@ namespace
         {
             const float A = Op.RX * R, B = Op.RY * HH, C = Op.RZ * R;
             if (A <= 0.f || B <= 0.f || C <= 0.f) return false;
-            const float S = (DX * DX) / (A * A) + (DY * DY) / (B * B) + (DZ * DZ) / (C * C);
+            const float S = (DX * DX) / (A * A) + (DYe * DYe) / (B * B) + (DZ * DZ) / (C * C);
             if (S > 1.f) return false;
             if (Op.Shape == EStampShape::Ellipsoid) return true;
             const float K = FMath::Max(0.f, 1.f - Op.ThickAbs / FMath::Min(A, FMath::Min(B, C)));
@@ -193,6 +194,74 @@ TArray<FStructureTemplate> FStructureTemplateRegistry::BuildDefaultTemplates()
             G.RadFrac = 0.028f; G.Y0 = 0.6f + 0.05f * (i % 3); G.Y1 = 1.0f; T.Ops.Add(G);          // 石筍：從地面往上
         }
         FStampOp Pud = Op(EStampShape::Cylinder, M::Water_Still); Pud.When = EStampWhen::OnlyOverAir; Pud.OffX = 0.f; Pud.OffZ = 0.f; Pud.RadFrac = 0.18f; Pud.Y0 = 0.93f; Pud.Y1 = 1.0f; T.Ops.Add(Pud);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 蒼鬱洞窟：空腔、洞壁苔蘚、螢光菌、地面苔蘚、一池靜水（木元素；之後補樹根）
+        FStructureTemplate T; T.Id = "VerdantCave";
+        T.Ops.Add(Op(EStampShape::Ellipsoid, M::Air));
+        FStampOp Moss = Op(EStampShape::EllipsoidShell, M::Moss); Moss.When = EStampWhen::OnlyOverSolid; Moss.ThickAbs = 3.f; Moss.Prob = 0.40f; Moss.Salt = 41; T.Ops.Add(Moss);
+        FStampOp Fung = Op(EStampShape::EllipsoidShell, M::Glow_Fungus); Fung.When = EStampWhen::OnlyOverSolid; Fung.ThickAbs = 2.f; Fung.Prob = 0.08f; Fung.Salt = 42; T.Ops.Add(Fung);
+        FStampOp Floor = Op(EStampShape::Cylinder, M::Moss); Floor.When = EStampWhen::OnlyOverSolid; Floor.Y0 = 0.80f; Floor.Y1 = 0.92f; Floor.Prob = 0.5f; Floor.Salt = 43; T.Ops.Add(Floor);
+        FStampOp Pool = Op(EStampShape::Cylinder, M::Water_Still); Pool.When = EStampWhen::OnlyOverAir; Pool.OffX = 0.2f; Pool.OffZ = -0.2f; Pool.RadFrac = 0.25f; Pool.Y0 = 0.70f; Pool.Y1 = 1.0f; T.Ops.Add(Pool);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 冰窟：空腔、洞壁與地面全是冰、頂部冰柱
+        FStructureTemplate T; T.Id = "IceGrotto";
+        T.Ops.Add(Op(EStampShape::Ellipsoid, M::Air));
+        FStampOp Wall = Op(EStampShape::EllipsoidShell, M::Ice); Wall.When = EStampWhen::OnlyOverSolid; Wall.ThickAbs = 3.f; Wall.Prob = 0.75f; Wall.Salt = 51; T.Ops.Add(Wall);
+        FStampOp Floor = Op(EStampShape::Cylinder, M::Ice); Floor.When = EStampWhen::OnlyOverSolid; Floor.Y0 = 0.78f; Floor.Y1 = 0.95f; T.Ops.Add(Floor);
+        for (int32 i = 0; i < 6; ++i)
+        {
+            const float Ang = i * (2.f * PI / 6.f);
+            FStampOp C = Op(EStampShape::Cylinder, M::Ice); C.When = EStampWhen::OnlyOverAir; C.OffX = FMath::Cos(Ang) * 0.4f; C.OffZ = FMath::Sin(Ang) * 0.4f; C.RadFrac = 0.025f; C.Y0 = -1.0f; C.Y1 = -0.45f; T.Ops.Add(C);
+        }
+        Out.Add(MoveTemp(T));
+    }
+    {   // 火山（世界高度限制：地表約在第 77 格，所以高度只做到 HalfHeight 60）：階梯式圓錐、火山口與熔岩、四周灰燼
+        FStructureTemplate T; T.Id = "Volcano";
+        for (int32 k = 0; k < 10; ++k)
+        {
+            FStampOp C = Op(EStampShape::Cylinder, k < 7 ? M::Stone_Cobble : M::Obsidian); C.RadFrac = 1.0f - 0.085f * k; C.Y0 = -(k + 1) * 0.1f; C.Y1 = -k * 0.1f; T.Ops.Add(C);
+        }
+        FStampOp AshSkirt = Op(EStampShape::Cylinder, M::Ash); AshSkirt.When = EStampWhen::OnlyOverSolid; AshSkirt.RadFrac = 1.15f; AshSkirt.Y0 = -0.02f; AshSkirt.Y1 = 0.f; AshSkirt.Prob = 0.6f; AshSkirt.Salt = 61; T.Ops.Add(AshSkirt);
+        FStampOp Crater = Op(EStampShape::Cylinder, M::Air); Crater.RadFrac = 0.14f; Crater.Y0 = -1.0f; Crater.Y1 = -0.62f; T.Ops.Add(Crater);
+        FStampOp Lava = Op(EStampShape::Cylinder, M::Lava); Lava.RadFrac = 0.14f; Lava.Y0 = -0.66f; Lava.Y1 = -0.56f; T.Ops.Add(Lava);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 巨樹（橡木森林）：粗樹幹、寬大樹冠、樹幹中部一座木平台小屋、根部有洞
+        FStructureTemplate T; T.Id = "GiantTree";
+        FStampOp Trunk = Op(EStampShape::Cylinder, M::Wood); Trunk.RadFrac = 0.09f; Trunk.Y0 = -1.0f; Trunk.Y1 = 0.15f; T.Ops.Add(Trunk);
+        FStampOp Crown = Op(EStampShape::Ellipsoid, M::Leaves); Crown.When = EStampWhen::OnlyOverAir; Crown.RX = 1.0f; Crown.RZ = 1.0f; Crown.RY = 0.30f; Crown.OffY = -0.78f; Crown.Prob = 0.85f; Crown.Salt = 71; T.Ops.Add(Crown);
+        FStampOp Platform = Op(EStampShape::Cylinder, M::Wood); Platform.RadFrac = 0.22f; Platform.Y0 = -0.52f; Platform.Y1 = -0.50f; T.Ops.Add(Platform);
+        FStampOp Hut = Op(EStampShape::Box, M::Wood); Hut.bHollow = true; Hut.OffX = 0.15f; Hut.HX = 5.f; Hut.HZ = 5.f; Hut.Y0 = -0.62f; Hut.Y1 = -0.50f; T.Ops.Add(Hut);
+        FStampOp HutDoor = Op(EStampShape::Box, M::Air); HutDoor.OffX = 0.15f; HutDoor.HX = 1.f; HutDoor.HZ = 6.f; HutDoor.Y0 = -0.56f; HutDoor.Y1 = -0.51f; T.Ops.Add(HutDoor);
+        FStampOp Hollow = Op(EStampShape::Box, M::Air); Hollow.HX = 2.f; Hollow.HZ = 2.f; Hollow.Y0 = -0.08f; Hollow.Y1 = 0.f; T.Ops.Add(Hollow);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 沙漠神殿：八階砂岩金字塔、內部墓室、東側入口
+        FStructureTemplate T; T.Id = "DesertTemple";
+        for (int32 k = 0; k < 8; ++k)
+        {
+            FStampOp B = Op(EStampShape::Box, M::Sandstone); B.bFracSize = true; B.HX = 1.0f - 0.11f * k; B.HZ = 1.0f - 0.11f * k; B.Y0 = -(k + 1) / 8.f; B.Y1 = -k / 8.f; T.Ops.Add(B);
+        }
+        FStampOp Chamber = Op(EStampShape::Box, M::Air); Chamber.bFracSize = true; Chamber.HX = 0.30f; Chamber.HZ = 0.30f; Chamber.Y0 = -0.45f; Chamber.Y1 = -0.02f; T.Ops.Add(Chamber);
+        FStampOp Door = Op(EStampShape::Box, M::Air); Door.OffX = 0.8f; Door.HX = 12.f; Door.HZ = 3.f; Door.Y0 = -0.16f; Door.Y1 = -0.02f; T.Ops.Add(Door);
+        FStampOp Altar = Op(EStampShape::Box, M::Brick); Altar.HX = 2.f; Altar.HZ = 2.f; Altar.Y0 = -0.08f; Altar.Y1 = -0.02f; T.Ops.Add(Altar);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 沉船（海床；允許覆蓋水體）：半埋的木殼、桅杆、周圍礫石
+        FStructureTemplate T; T.Id = "Shipwreck"; T.bOverwriteWater = true;
+        FStampOp Hull = Op(EStampShape::Box, M::Wood); Hull.bHollow = true; Hull.HX = 14.f; Hull.HZ = 5.f; Hull.Y0 = -0.9f; Hull.Y1 = 0.3f; T.Ops.Add(Hull);
+        FStampOp Deck = Op(EStampShape::Box, M::Wood); Deck.HX = 14.f; Deck.HZ = 5.f; Deck.Y0 = -0.45f; Deck.Y1 = -0.4f; Deck.Prob = 0.6f; Deck.Salt = 81; T.Ops.Add(Deck);
+        FStampOp Mast = Op(EStampShape::Cylinder, M::Wood); Mast.OffX = 0.2f; Mast.RadFrac = 0.05f; Mast.Y0 = -1.0f; Mast.Y1 = -0.4f; T.Ops.Add(Mast);
+        FStampOp Gravel = Op(EStampShape::Cylinder, M::Gravel); Gravel.When = EStampWhen::OnlyOverSolid; Gravel.RadFrac = 1.3f; Gravel.Y0 = 0.f; Gravel.Y1 = 0.05f; Gravel.Prob = 0.5f; Gravel.Salt = 82; T.Ops.Add(Gravel);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 浮空塔（站在浮空碎島頂）：石塔、頂部火把、入口
+        FStructureTemplate T; T.Id = "SkyTower";
+        FStampOp Tower = Op(EStampShape::Box, M::Stone_Cobble); Tower.bHollow = true; Tower.HX = 6.f; Tower.HZ = 6.f; Tower.Y0 = -1.0f; Tower.Y1 = 0.f; T.Ops.Add(Tower);
+        FStampOp Door = Op(EStampShape::Box, M::Air); Door.OffX = 0.f; Door.OffZ = 0.f; Door.HX = 7.f; Door.HZ = 1.f; Door.Y0 = -0.2f; Door.Y1 = -0.02f; T.Ops.Add(Door);
+        FStampOp Beacon = Op(EStampShape::Box, M::Torch); Beacon.HX = 1.f; Beacon.HZ = 1.f; Beacon.Y0 = -1.1f; Beacon.Y1 = -1.0f; T.Ops.Add(Beacon);
         Out.Add(MoveTemp(T));
     }
     return Out;

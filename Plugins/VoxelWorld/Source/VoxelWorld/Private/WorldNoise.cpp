@@ -1,7 +1,7 @@
 #include "WorldNoise.h"
 
-FWorldNoise::FWorldNoise(int32 InSeed, int32 InWorldHeight)
-    : Seed(InSeed), WorldHeight(InWorldHeight)
+FWorldNoise::FWorldNoise(int32 InSeed, int32 InWorldHeight, FIntPoint InSpawnXZ)
+    : SpawnXZ(InSpawnXZ), Seed(InSeed), WorldHeight(InWorldHeight)
 {
     // 高度圖：FBm 4 octave、freq 0.001（G-9：對應 Godot MapGenerator3D.cs:70-74；4 octave 是為了讓 GreedyMesher 能合併）
     HN.SetSeed(Seed);
@@ -33,6 +33,28 @@ FWorldNoise::FWorldNoise(int32 InSeed, int32 InWorldHeight)
     VN.SetFractalOctaves(2);
     VN.SetFractalLacunarity(2.f);
     VN.SetFractalGain(0.5f);
+
+    // 海洋區（低頻）、浮空碎島群範圍（低頻）、島嶼遮罩（中頻）
+    ON.SetSeed(Seed ^ 0x0CEA5001);
+    ON.SetFrequency(0.0006f);
+    ON.SetFractalType(FastNoiseLite::FractalType::FBm);
+    ON.SetFractalOctaves(3);
+    ON.SetFractalLacunarity(2.f);
+    ON.SetFractalGain(0.5f);
+
+    SK.SetSeed(Seed ^ 0x5CA1AB1E);
+    SK.SetFrequency(0.0005f);
+    SK.SetFractalType(FastNoiseLite::FractalType::FBm);
+    SK.SetFractalOctaves(2);
+    SK.SetFractalLacunarity(2.f);
+    SK.SetFractalGain(0.5f);
+
+    IM.SetSeed(Seed ^ 0x15AD1500);
+    IM.SetFrequency(0.03f);
+    IM.SetFractalType(FastNoiseLite::FractalType::FBm);
+    IM.SetFractalOctaves(2);
+    IM.SetFractalLacunarity(2.f);
+    IM.SetFractalGain(0.5f);
 }
 
 int32 FWorldNoise::SurfaceY(int32 WX, int32 WZ) const
@@ -42,4 +64,48 @@ int32 FWorldNoise::SurfaceY(int32 WX, int32 WZ) const
     return FMath::Clamp(
         (int32)(WorldHeight * 0.30f + V * WorldHeight * 0.08f),
         (int32)(WorldHeight * 0.15f), (int32)(WorldHeight * 0.45f));
+}
+
+// ── 海洋 ─────────────────────────────────────────────────────────────────
+float FWorldNoise::OceanFactor(int32 WX, int32 WZ) const
+{
+    const float Oc = ON.GetNoise((float)WX, (float)WZ);
+    if (Oc < 0.30f) return 0.f;
+    const float T = Temperature((float)WX, (float)WZ);
+    if (T < 0.2f) return 0.f;                                   // 熱帶海洋：溫度夠高才有（數值是我補的，待確認）
+    const float F  = FMath::Clamp((Oc - 0.30f) / 0.25f, 0.f, 1.f);
+    const float TF = FMath::Clamp((T - 0.2f) / 0.15f, 0.f, 1.f);
+    const double DX = (double)WX - SpawnXZ.X, DZ = (double)WZ - SpawnXZ.Y;
+    const float D = (float)FMath::Sqrt(DX * DX + DZ * DZ);
+    const float Fade = FMath::Clamp((D - 512.f) / 512.f, 0.f, 1.f);   // 出生點 512 格內沒有海
+    return F * TF * Fade;
+}
+
+int32 FWorldNoise::SeabedY(int32 WX, int32 WZ) const
+{
+    const int32 Surf = SurfaceY(WX, WZ);
+    const float F = OceanFactor(WX, WZ);
+    return F > 0.f ? Surf + (int32)(F * 60.f) : Surf;           // 海洋區地表最多下沉 60 格
+}
+
+int32 FWorldNoise::WaterDepth(int32 WX, int32 WZ) const
+{
+    if (OceanFactor(WX, WZ) <= 0.f) return 0;
+    const int32 D = SeabedY(WX, WZ) - SeaLevelY();
+    return D >= 4 ? D : 0;
+}
+
+// ── 浮空碎島 ──────────────────────────────────────────────────────────────
+bool FWorldNoise::IsSkyZone(int32 WX, int32 WZ) const
+{
+    return SK.GetNoise((float)WX, (float)WZ) > 0.45f;
+}
+
+int32 FWorldNoise::IslandBottomY(int32 WX, int32 WZ) const
+{
+    if (!IsSkyZone(WX, WZ)) return -1;
+    const float M = IslandRaw(WX, WZ);
+    if (M <= 0.35f) return -1;
+    const int32 Thick = FMath::Clamp((int32)((M - 0.35f) * 45.f), 2, 14);   // 越靠島中心越厚
+    return IslandTopY() + Thick;
 }

@@ -88,7 +88,7 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVecto
             if (wy >= WorldH - 1) continue;                       // 基岩層不動
             const int32 Idx = lz * S * S + ly * S + lx;
             const EMaterialType Orig = static_cast<EMaterialType>(Cells[Idx].MaterialID);
-            if (FMaterialRegistry::IsWater(Orig)) continue;       // 不覆蓋水體（地表水池）
+            if (!Tmpl->bOverwriteWater && FMaterialRegistry::IsWater(Orig)) continue;   // 預設不覆蓋水體（地表水池、海）；沉船等模板可允許
             EMaterialType NewMat;
             if (EvalStructureCell(*Tmpl, P, X0 + lx, wy, Z0 + lz, Orig, (uint32)Seed, NewMat))
                 Cells[Idx].MaterialID = static_cast<uint8>(NewMat);
@@ -113,7 +113,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                         const FStructurePlanner* Planner)
 {
     // 2026-12-25：高度、溫度、濕度、品種噪聲全部走共用的 FWorldNoise（docs/plan-biome-structure-generation.md P1-2）
-    const FWorldNoise Noise(Seed, Height);
+    const FWorldNoise Noise(Seed, Height, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
 
     // 洞穴 noise（兩個偏移場：a²+b² < 門檻 → 細長蟲洞）
     FastNoiseLite CA, CB;
@@ -133,11 +133,21 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     // BIO-2：預計算此 chunk 內每個 XZ 欄的群系（避免三維迴圈中重複查 noise）
     // BiomeGrid[lz * S + lx] → 群系指針（指向 FBiomeRegistry::Biomes 靜態陣列，生命週期安全）
     const FBiomeDef* BiomeGrid[WorldScale::ChunkSize * WorldScale::ChunkSize];
+    // 每欄預先算好：自然地表（含海洋下沉的海床）、是否海洋、浮空碎島的頂與底（避免三維迴圈裡每格重算 noise）
+    int32 ColSurf[WorldScale::ChunkSize * WorldScale::ChunkSize];
+    bool  ColOcean[WorldScale::ChunkSize * WorldScale::ChunkSize];
+    int32 ColIsleBottom[WorldScale::ChunkSize * WorldScale::ChunkSize];
+    const int32 SeaLevel = Noise.SeaLevelY();
+    const int32 IsleTop  = Noise.IslandTopY();
     for (int32 lz = 0; lz < S; ++lz)
     for (int32 lx = 0; lx < S; ++lx)
     {
-        const float WXf = (float)(CC.X * S + lx), WZf = (float)(CC.Z * S + lz);
-        BiomeGrid[lz * S + lx] = &FBiomeRegistry::Query(Noise.Temperature(WXf, WZf), Noise.Humidity(WXf, WZf), Noise.Variant(WXf, WZf));
+        const int32 WXi = CC.X * S + lx, WZi = CC.Z * S + lz;
+        const int32 Col = lz * S + lx;
+        BiomeGrid[Col]   = &FBiomeRegistry::QueryAt(Noise, WXi, WZi);
+        ColSurf[Col]     = Noise.SeabedY(WXi, WZi);
+        ColOcean[Col]    = (BiomeGrid[Col] == &FBiomeRegistry::GetOcean());
+        ColIsleBottom[Col] = Noise.IslandBottomY(WXi, WZi);
     }
 
     for (int32 lz = 0; lz < S; ++lz)
@@ -156,27 +166,33 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             continue;
         }
 
-        float Hv = Noise.RawHeight((float)wx, (float)wz);  // -1..1
-        // G-10：Godot MapGenerator3D.cs:247-249 公式：worldH*0.30 + n*(worldH*0.08)
-        // 平均地表在 30% 深度，振幅 ±8%（原公式 40%/±30%，振幅差 4 倍，地表偏深 10%）
-        int32 SurfaceY = FMath::Clamp(
-            (int32)(Height * 0.30f + Hv * Height * 0.08f),
-            (int32)(Height * 0.15f), (int32)(Height * 0.45f));
+        // G-10：地表高度公式在 FWorldNoise::SurfaceY（Godot MapGenerator3D.cs:247-249）；
+        // 2026-12-25：海洋區的地表已含下沉（ColSurf），一欄只算一次
+        const int32 Col = lz * S + lx;
+        int32 SurfaceY = ColSurf[Col];
+        const bool bOcean = ColOcean[Col];
 
         // 地表水池覆寫（FSurfaceWaterPool::QueryOverride，對應 Godot GetSurfaceOverride()，
         // 懶加載每個 tile 查詢，跟 SurfaceY 一樣每格都要算，所以不能用全域一次性 PlaceInWorld）
         int32 EffSurfaceY = SurfaceY;
         EMaterialType PoolMat = EMaterialType::Air;
-        const bool bPoolHit = FSurfaceWaterPool::QueryOverride(WaterPools, wx, wz, SurfaceY, EffSurfaceY, PoolMat);
+        const bool bPoolHit = !bOcean && FSurfaceWaterPool::QueryOverride(WaterPools, wx, wz, SurfaceY, EffSurfaceY, PoolMat);
         const bool bIsWaterPool = bPoolHit && PoolMat == EMaterialType::Water;
 
         // BIO-2：查詢此 XZ 欄的群系（預計算陣列，O(1) 查表）
-        const FBiomeDef& Biome = *BiomeGrid[lz * S + lx];
+        const FBiomeDef& Biome = *BiomeGrid[Col];
 
         uint8 MatID = 0;  // Air
         if (wy < EffSurfaceY)
         {
             MatID = 0;  // 水池水面以上（或一般地表以上）開放空間
+            if (bOcean && wy >= SeaLevel) MatID = (uint8)EMaterialType::Water_Still;      // 海面以下灌滿靜水
+            // 浮空碎島：島的頂（固定）到底（越靠中心越厚）；上層草、2 格泥土、其餘圓石
+            if (ColIsleBottom[Col] >= 0 && wy >= IsleTop && wy <= ColIsleBottom[Col])
+            {
+                const int32 Depth = wy - IsleTop;
+                MatID = Depth == 0 ? (uint8)EMaterialType::Grass : (Depth <= 2 ? (uint8)EMaterialType::Dirt_Dry : (uint8)EMaterialType::Stone_Cobble);
+            }
         }
         else if (bIsWaterPool && wy < SurfaceY)
         {
@@ -483,7 +499,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
     constexpr int32 MinSpacing = 6; // 樹幹間距（保證樹冠不相連，決策 4）
 
     // BIO-3：群系 noise（共用 FWorldNoise，與地形生成同一份參數）
-    const FWorldNoise TreeNoise(Seed, 256);
+    const FWorldNoise TreeNoise(Seed, World.Height > 0 ? World.Height : 256, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
 
     // 確定性隨機（根據 CC + Seed）
     uint32 St = (uint32)(CC.X * 1013904223u ^ CC.Z * 1664525u ^ (uint32)Seed ^ 0xF00Du);
@@ -505,10 +521,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
         int32 wz_tree = CC.Z * S + oz;
         // 地表結構（城邦、火山…）的占地內不種樹
         if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, 2)) continue;
-        const FBiomeDef& Biome_tree = FBiomeRegistry::Query(
-            TreeNoise.Temperature((float)wx_tree, (float)wz_tree),
-            TreeNoise.Humidity((float)wx_tree, (float)wz_tree),
-            TreeNoise.Variant((float)wx_tree, (float)wz_tree));
+        const FBiomeDef& Biome_tree = FBiomeRegistry::QueryAt(TreeNoise, wx_tree, wz_tree);
         const float TreeProb = 0.20f * Biome_tree.TreeDensityMult;
 
         // TreeProb 決定種樹機率（基礎 20%，沼澤 12%，高地/凍原更低）

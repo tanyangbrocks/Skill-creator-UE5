@@ -5,7 +5,7 @@
 // 條件的簡化（第一版，之後補）：
 //  - 水晶洞窟「80 格內有魔晶礦脈」、蜘蛛洞穴「周圍有洞穴通道」、鬼族據點「近遠古地穴或戰場遺址」、岩漿湖「離核心 ≥ 80 格」、
 //    礦脈大洞「礦脈密度高」、城邦「離水池／海 ≥ 40 格」：這些條件目前沒有可查的資料來源，先只看深度與群系。
-//  - 火山、浮空塔的「每塊群系恰好 1 座」先用「每區域 1 座」近似；沉船（海洋）、浮空塔（浮空碎島）的群系還不存在，所以目前永遠不合格。
+//  - 火山、浮空塔的「每塊群系恰好 1 座」先用「每區域 1 座」近似；海洋（FWorldNoise::WaterDepth）與浮空碎島（IsSkyZone/IsIsland）已存在，沉船與浮空塔要看它們。
 TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
 {
     TArray<FStructureDef> Out;
@@ -29,7 +29,7 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
     {   // 火山：灰燼高地
         FStructureDef& D = Make("Volcano", TEXT("火山"), 20, EStructureLayer::Surface);
         D.TemplateId = "Volcano"; D.BiomeIds = { "AshHighland" };
-        D.RadiusMin = 80; D.RadiusMax = 130; D.HalfHeight = 100;
+        D.RadiusMin = 80; D.RadiusMax = 130; D.HalfHeight = 60;      // 設計是 80～120 高，但世界高度只有 256、地表約在第 77 格，所以限制在 60
         D.RegionMin = 1; D.RegionMax = 1; D.MinEligibleForMin = 1; D.SpacingCells = 5; D.UnitProb = 1.f;
         D.SpawnProtectRadius = 256;
         D.CrossDistances = { Cross("CityState", 4) };
@@ -62,16 +62,16 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
         D.MaxHeightDelta = 6; D.RadiusMin = 30; D.RadiusMax = 50; D.HalfHeight = 40;
         D.RegionMin = 0; D.RegionMax = 2; D.MinEligibleForMin = 4; D.SpacingCells = 5; D.UnitProb = 0.25f;
     }
-    {   // 沉船：海洋群系尚未存在 → 永遠不合格
-        FStructureDef& D = Make("Shipwreck", TEXT("沉船"), 70, EStructureLayer::Underground);
-        D.TemplateId = "Shipwreck"; D.BiomeIds = { "Ocean" }; D.DepthMin = 0.30f; D.DepthMax = 0.45f;
+    {   // 沉船：熱帶海洋、水深 ≥ 20 格的海床
+        FStructureDef& D = Make("Shipwreck", TEXT("沉船"), 70, EStructureLayer::Seabed);
+        D.TemplateId = "Shipwreck"; D.BiomeIds = { "Ocean" }; D.MinWaterDepth = 20;
         D.RadiusMin = 20; D.RadiusMax = 35; D.HalfHeight = 10;
         D.RegionMin = 0; D.RegionMax = 3; D.SpacingCells = 3; D.UnitProb = 0.2f;
     }
-    {   // 浮空塔：浮空碎島群尚未存在 → 永遠不合格
+    {   // 浮空塔：站在浮空碎島頂（世界高度限制，塔高只做到 24）
         FStructureDef& D = Make("SkyTower", TEXT("浮空塔"), 80, EStructureLayer::Sky);
         D.TemplateId = "SkyTower"; D.BiomeIds = { "FloatingIsle" };
-        D.RadiusMin = 15; D.RadiusMax = 15; D.HalfHeight = 45;
+        D.RadiusMin = 12; D.RadiusMax = 15; D.HalfHeight = 24;
         D.RegionMin = 1; D.RegionMax = 1; D.SpacingCells = 4; D.UnitProb = 1.f;
     }
     {   // 冰窟：雪原下
