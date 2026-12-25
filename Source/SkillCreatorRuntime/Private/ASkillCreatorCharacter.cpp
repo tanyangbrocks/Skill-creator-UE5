@@ -1469,7 +1469,7 @@ void ASkillCreatorCharacter::PerformLightAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, GameUnit);   // 打到鏡像假身：假身消失
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, GameUnit, this);   // 打到鏡像假身：假身消失
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
@@ -2182,7 +2182,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-        AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius);
+        AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
         const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
@@ -2230,7 +2230,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
-    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius);
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {

@@ -82,12 +82,12 @@ bool AMirrorImageActor::TryRedirectAttack(UWorld* World, AActor* Target)
     return true;
 }
 
-int32 AMirrorImageActor::DestroyInRadius(UWorld* World, const FVector& Center, float RadiusCm)
+int32 AMirrorImageActor::DestroyInRadius(UWorld* World, const FVector& Center, float RadiusCm, const AActor* IgnoreSource)
 {
     if (!World) return 0;
     TArray<AMirrorImageActor*> Victims;
     for (TActorIterator<AMirrorImageActor> It(World); It; ++It)
-        if (FVector::Dist(It->GetActorLocation(), Center) <= RadiusCm) Victims.Add(*It);
+        if (FVector::Dist(It->GetActorLocation(), Center) <= RadiusCm && (!IgnoreSource || It->Source.Get() != IgnoreSource)) Victims.Add(*It);
     for (AMirrorImageActor* A : Victims) A->Destroy();
     return Victims.Num();
 }
