@@ -228,6 +228,8 @@ private:
     // P-5：發光格點光源管理（per-MegaChunk，每 16³ tile 區域最多一個光源）
     TMap<FIntVector, TArray<UPointLightComponent*>> MCLightMap;
     void RebuildChunkLights(FIntVector MegaChunkCoord);
+    // 玩家走遠後移除遠處網格（原本只增不減：網格數與繪製呼叫數隨走動無限成長）
+    void EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 KeepMC);
     void ClearChunkLights(FIntVector MegaChunkCoord);
     void ClearAllChunkLights();
 

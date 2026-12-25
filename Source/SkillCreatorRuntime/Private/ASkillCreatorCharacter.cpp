@@ -41,6 +41,7 @@
 #include "PlacementValidator.h"
 #include "PlacedObjectRegistry.h"
 #include "PlacedUnit.h"
+#include "Kismet/GameplayStatics.h"
 #include "MaterialRegistry.h"
 #include "IInteractable.h"
 #include "ICollectible.h"
@@ -370,6 +371,33 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+
+    // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
+    {
+        UCharacterMovementComponent* CM = GetCharacterMovement();
+        const double DNow = FPlatformTime::Seconds();
+        if (CM && CM->Velocity.Size2D() > 20.f && (DNow - LastMoveInputTime) > 0.25 && (DNow - LastMoveDiagTime) > 0.4)
+        {
+            LastMoveDiagTime = DNow;
+            APlayerController* DPC2 = Cast<APlayerController>(GetController());
+            const FTileWorld3D* DTW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+            int32 FloorMatId = -1; float FloorSlip = -1.f, FloorSpd = -1.f;
+            if (DTW)
+            {
+                const FGridPos DP = WorldScale::WorldToTile(GetActorLocation(), DTW->Height);
+                const EMaterialType FM = DTW->GetTile(DP.X, DP.Y + 1, DP.Z);
+                FloorMatId = (int32)FM; FloorSlip = FMaterialRegistry::Get(FM).Slippery; FloorSpd = FMaterialRegistry::Get(FM).SpeedFactor;
+            }
+            UE_LOG(LogTemp, Log, TEXT("[MoveDiag] 無輸入仍滑行 速度=%.0f(2D) 模式=%d 地板命中=%d 地板材質=%d 滑度=%.2f 速度倍率=%.2f | 地面摩擦=%.2f 煞車減速(走)=%.0f 煞車摩擦=%.2f 分離煞車摩擦=%d 空中橫向摩擦=%.2f 空中煞車=%.0f 空中操控=%.2f | 加速度=%s 最後輸入向量=%s 最後移動軸=%s 距上次移動輸入=%.2f秒 | WASD按下=%d%d%d%d 空白=%d | 影格=%.0fms 時間膨脹=%.2f 擊退中=%d 移動狀態=%d"),
+                CM->Velocity.Size2D(), (int32)CM->MovementMode.GetValue(), CM->CurrentFloor.bBlockingHit ? 1 : 0, FloorMatId, FloorSlip, FloorSpd,
+                CM->GroundFriction, CM->BrakingDecelerationWalking, CM->BrakingFriction, CM->bUseSeparateBrakingFriction ? 1 : 0,
+                CM->FallingLateralFriction, CM->BrakingDecelerationFalling, CM->AirControl,
+                *CM->GetCurrentAcceleration().ToCompactString(), *GetLastMovementInputVector().ToCompactString(), *LastMoveAxis.ToString(), DNow - LastMoveInputTime,
+                DPC2 && DPC2->IsInputKeyDown(EKeys::W) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::A) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::S) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::D) ? 1 : 0,
+                DPC2 && DPC2->IsInputKeyDown(EKeys::SpaceBar) ? 1 : 0, DeltaTime * 1000.f, CustomTimeDilation * UGameplayStatics::GetGlobalTimeDilation(this),
+                bKnockActive ? 1 : 0, (int32)MovementState);
+        }
+    }
 
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
@@ -992,6 +1020,9 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
 
     // ── 綁定 Actions ─────────────────────────────────────────────────────
     EIC->BindAction(IA_Move, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Move);
+    EIC->BindAction(IA_Move, ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnMoveStartedDiag);
+    EIC->BindAction(IA_Move, ETriggerEvent::Completed,  this, &ASkillCreatorCharacter::OnMoveCompletedDiag);
+    EIC->BindAction(IA_Move, ETriggerEvent::Canceled,   this, &ASkillCreatorCharacter::OnMoveCanceledDiag);
     EIC->BindAction(IA_Look, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Look);
     // Space 長按大跳：短按=普通跳，長按≥0.1s 放開後追加向上衝量（plan-player-actions.md §B）
     EIC->BindAction(IA_Jump,  ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnJumpStarted);
@@ -1023,6 +1054,8 @@ void ASkillCreatorCharacter::Move(const FInputActionValue& Value)
 {
     if (!Controller) return;
     const FVector2D Axis = Value.Get<FVector2D>();
+    LastMoveInputTime = FPlatformTime::Seconds();
+    LastMoveAxis = Axis;
 
     if (IsFlying())
     {

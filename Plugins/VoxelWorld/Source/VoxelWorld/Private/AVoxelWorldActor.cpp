@@ -5,6 +5,11 @@
 #include "Camera/CameraTypes.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/LightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/UObjectIterator.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
@@ -326,6 +331,42 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(bNew);
             UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F9 地形顯示=%s"), bNew ? TEXT("開") : TEXT("關"));
         }
+        {
+            static double LastSceneDiag = 0.0;
+            const double SNow = FPlatformTime::Seconds();
+            if (SNow - LastSceneDiag > 15.0)
+            {
+                LastSceneDiag = SNow;
+                TMap<FString, int32> ClassCount; TMap<FString, int64> ClassTris;
+                int32 Lights = 0, ShadowLights = 0;
+                for (TObjectIterator<UPrimitiveComponent> It; It; ++It)
+                {
+                    UPrimitiveComponent* PC2 = *It;
+                    if (!PC2 || PC2->GetWorld() != GetWorld() || !PC2->IsRegistered() || !PC2->IsVisible()) continue;
+                    const FString CN = PC2->GetClass()->GetName();
+                    ClassCount.FindOrAdd(CN) += 1;
+                    if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(PC2))
+                        if (SMC->GetStaticMesh())
+                        {
+                            int64 T = SMC->GetStaticMesh()->GetNumTriangles(0);
+                            if (const UInstancedStaticMeshComponent* IS = Cast<UInstancedStaticMeshComponent>(SMC)) T *= IS->GetInstanceCount();
+                            ClassTris.FindOrAdd(CN) += T;
+                        }
+                }
+                for (TObjectIterator<ULightComponent> It; It; ++It)
+                    if (It->GetWorld() == GetWorld() && It->IsRegistered() && It->IsVisible()) { ++Lights; if (It->CastShadows) ++ShadowLights; }
+                FString Out;
+                ClassCount.ValueSort([](int32 A, int32 B) { return A > B; });
+                int32 N = 0;
+                for (const TPair<FString, int32>& KV : ClassCount)
+                {
+                    if (++N > 8) break;
+                    const int64* Tr = ClassTris.Find(KV.Key);
+                    Out += FString::Printf(TEXT("%s×%d(三角形%lld) "), *KV.Key, KV.Value, Tr ? *Tr : 0);
+                }
+                UE_LOG(LogTemp, Log, TEXT("[SceneDiag] 可見圖元元件(前8類)：%s｜可見光源=%d 其中投影=%d"), *Out, Lights, ShadowLights);
+            }
+        }
         if (KPC->IsInputKeyDown(EKeys::W)) DiagKeyMask |= 1;
         if (KPC->IsInputKeyDown(EKeys::A)) DiagKeyMask |= 2;
         if (KPC->IsInputKeyDown(EKeys::S)) DiagKeyMask |= 4;
@@ -641,6 +682,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const double PT0 = FPlatformTime::Seconds();
     Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime);
     PerfAcc[0] += FPlatformTime::Seconds() - PT0;
+    // 每 30 幀清一次遠處網格。保留半徑＝資料保留半徑（StreamRadiusH+4 個 chunk）換算成 Mega-Chunk 再多 1：
+    // 資料還在時網格不拆（回頭不用重建），資料被清掉後網格才拆，回來時 chunk 重新載入會標髒並重建。
+    if ((GFrameCounter % 30) == 0)
+    {
+        const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
+        EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
+    }
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
         Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4);
@@ -840,6 +888,44 @@ void AVoxelWorldActor::HideLoadingOverlay()
         GEngine->GameViewport->RemoveViewportWidgetContent(LoadingOverlay.ToSharedRef());
     LoadingOverlay.Reset();
     LoadingTextBlock.Reset();
+}
+
+// ============================================================
+// 遠處網格移除
+// ============================================================
+
+void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 KeepMC)
+{
+    using namespace RealtimeMesh;
+    TArray<FIntVector> Far;
+    for (const FIntVector& MC : CreatedMegaChunks)
+    {
+        if (MCInFlight.Contains(MC)) continue;
+        if (FMath::Max(FMath::Abs(MC.X - PlayerMX), FMath::Abs(MC.Z - PlayerMZ)) > KeepMC)
+            Far.Add(MC);
+    }
+    constexpr int32 MaxPerPass = 96;
+    int32 Removed = 0;
+    for (const FIntVector& MC : Far)
+    {
+        if (Removed++ >= MaxPerPass) break;
+        const FRealtimeMeshBufferSetKey GroupKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
+        RMCMesh->RemoveBufferSet(GroupKey, FRealtimeMeshManagedCompletionCallback());
+        if (CreatedPassthroughChunks.Contains(MC))
+        {
+            const FRealtimeMeshBufferSetKey PTKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("PT_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
+            RMCPassthroughMesh->RemoveBufferSet(PTKey, FRealtimeMeshManagedCompletionCallback());
+            CreatedPassthroughChunks.Remove(MC);
+        }
+        CreatedMegaChunks.Remove(MC);
+        MCPolyGroups.Remove(MC);
+        MCCollisionOn.Remove(MC);
+        MCDrawStats.Remove(MC);
+        ClearChunkLights(MC);
+    }
+    if (Removed > 0)
+        UE_LOG(LogTemp, Log, TEXT("[EvictDiag] 移除遠處網格 %d 個（待移除共 %d，保留半徑=%d MC，剩餘網格=%d）"),
+            FMath::Min(Removed, MaxPerPass), Far.Num(), KeepMC, CreatedMegaChunks.Num());
 }
 
 // ============================================================
