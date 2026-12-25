@@ -51,6 +51,6 @@ private:
     static constexpr int32 DepthMin   = 10;   // tile
     static constexpr int32 DepthMax   = 50;   // tile，exclusive
     static constexpr int32 EdgeMargin = 32;   // 有限世界時離邊界的最小距離
-    static constexpr int32 ScatterRadius = 400; // 無邊界世界時，池中心散布半徑（tile）
+    static constexpr int32 ScatterRadius = 25 * WorldScale::GrainCurrent; // 無邊界世界時，池中心散布半徑＝25 遊戲單位
     static constexpr float WaterFill  = 0.7f; // 水面在碗深的位置比例：0=碗底，1=碗口（滿水）
 };

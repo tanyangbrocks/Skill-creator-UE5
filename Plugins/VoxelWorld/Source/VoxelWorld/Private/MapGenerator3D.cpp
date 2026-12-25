@@ -525,7 +525,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
     constexpr int32 MinSpacing = 6; // 樹幹間距（保證樹冠不相連，決策 4）
 
     // BIO-3：群系 noise（共用 FWorldNoise，與地形生成同一份參數）
-    const FWorldNoise TreeNoise(Seed, World.Height > 0 ? World.Height : 512, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
+    const FWorldNoise TreeNoise(Seed, World.Height > 0 ? World.Height : WorldScale::DefaultWorldHeight, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
 
     // 確定性隨機（根據 CC + Seed）
     uint32 St = (uint32)(CC.X * 1013904223u ^ CC.Z * 1664525u ^ (uint32)Seed ^ 0xF00Du);

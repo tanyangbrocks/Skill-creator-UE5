@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 
 // 撞擊傷害（設定：docs/設定-擊退.md §六；2026-12-24 你同意沿用動能、數值先用暫代值）
 //
@@ -19,14 +20,18 @@
 //   （以下是舊值的反推說明）參考落點：80 格 ≈ 17 點、160 格 ≈ 59 點、240 格 ≈ 101 點（玩家 100 血）。
 namespace ImpactDamage
 {
-    inline constexpr float DamageCoefficient = 3.0e-4f;   // K（暫代；2026-12-25 調高）
-    inline constexpr float SafeEnergy        = 7.0e4f;    // E_安全（暫代；2026-12-25 調低）
+    // 動能的速度一律換成「遊戲單位/秒」再算（與 Grain 無關）。以下兩個常數是原本以 tile/秒（Grain 16）校準值 ×256／÷256：
+    //   K ＝ 3.0e-4 × 256、E_安全 ＝ 7.0e4 ÷ 256；Grain 16 的結果與先前完全相同。
+    inline constexpr float DamageCoefficient = 3.0e-4f * 256.f;   // K（暫代；2026-12-25 調高）
+    inline constexpr float SafeEnergy        = 7.0e4f / 256.f;    // E_安全（暫代；2026-12-25 調低）
+    inline float ToUnitSpeed(float TilesPerSec) { return TilesPerSec / static_cast<float>(WorldScale::GrainCurrent); }
 
     // 撞擊動能（速度單位：格/秒；取絕對值，方向無關）
     inline float KineticEnergy(float Mass, float NormalSpeedTilesPerSec)
     {
         const float M = FMath::Max(0.f, Mass);
-        return 0.5f * M * NormalSpeedTilesPerSec * NormalSpeedTilesPerSec;
+        const float V = ToUnitSpeed(NormalSpeedTilesPerSec);
+        return 0.5f * M * V * V;
     }
 
     // 撞擊傷害（真實傷害）
@@ -53,7 +58,8 @@ namespace ImpactDamage
         FCollisionDamage R;
         const bool bWallA = MassA <= 0.f, bWallB = MassB <= 0.f;
         if (bWallA && bWallB) return R;
-        const float V2 = RelativeSpeedTilesPerSec * RelativeSpeedTilesPerSec;
+        const float Vu = ToUnitSpeed(RelativeSpeedTilesPerSec);
+        const float V2 = Vu * Vu;
         if (bWallB) { R.DamageA = DamageFromEnergy(0.5f * MassA * V2); return R; }
         if (bWallA) { R.DamageB = DamageFromEnergy(0.5f * MassB * V2); return R; }
         const float Total = 0.5f * (MassA * MassB / (MassA + MassB)) * V2;

@@ -32,7 +32,7 @@ bool FStructurePlannerBoundsTest::RunTest(const FString&)
     const TArray<FStructureDef> Defs = FStructureRegistry::BuildDefaultDefs();
     for (int32 si = 0; si < TestSeeds; ++si)
     {
-        const FStructurePlanner Planner(Defs, SeedOf(si), 512, FIntPoint(0, 0));
+        const FStructurePlanner Planner(Defs, SeedOf(si), WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
         const TArray<FStructureDef>& D = Planner.GetDefs();
 
         // ① 每個區域（4×4）每種結構的數量在 [下限, 上限]（下限只在合格單元數夠時；強制的出生點保證可多 1）
@@ -98,8 +98,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStructurePlannerDeterministicTest, "VoxelWorld
 bool FStructurePlannerDeterministicTest::RunTest(const FString&)
 {
     const TArray<FStructureDef> Defs = FStructureRegistry::BuildDefaultDefs();
-    const FStructurePlanner A(Defs, 777, 512, FIntPoint(0, 0));
-    const FStructurePlanner B(Defs, 777, 512, FIntPoint(0, 0));
+    const FStructurePlanner A(Defs, 777, WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
+    const FStructurePlanner B(Defs, 777, WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
     for (int32 rz = -2; rz <= 2; ++rz)
     for (int32 rx = -2; rx <= 2; ++rx)
     {
@@ -129,7 +129,7 @@ bool FStructurePlannerStressTest::RunTest(const FString&)
     }
     for (int32 si = 0; si < 5; ++si)
     {
-        const FStructurePlanner Planner(Defs, SeedOf(si), 512, FIntPoint(0, 0));
+        const FStructurePlanner Planner(Defs, SeedOf(si), WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
         for (int32 rz = -1; rz <= 1; ++rz)
         for (int32 rx = -1; rx <= 1; ++rx)
         for (int32 d = 0; d < Planner.GetDefs().Num(); ++d)
@@ -149,8 +149,8 @@ bool FStructurePlannerSeaSkyTest::RunTest(const FString&)
     int32 Ships = 0, Towers = 0;
     for (int32 si = 0; si < TestSeeds; ++si)
     {
-        const FStructurePlanner Planner(Defs, SeedOf(si), 512, FIntPoint(0, 0));
-        const FWorldNoise N(SeedOf(si), 512, FIntPoint(0, 0));
+        const FStructurePlanner Planner(Defs, SeedOf(si), WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
+        const FWorldNoise N(SeedOf(si), WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
         for (int32 rz = -5; rz <= 4; ++rz)
         for (int32 rx = -5; rx <= 4; ++rx)
         for (const FStructurePlacement& P : Planner.PlanRegion(FIntPoint(rx, rz)))

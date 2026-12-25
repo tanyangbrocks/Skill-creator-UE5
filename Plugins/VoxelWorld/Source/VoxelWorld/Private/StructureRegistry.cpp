@@ -123,6 +123,18 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
         D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
     }
 
+    // 上面的尺寸是 Grain 16 的 tile 數（已含 ×2）；依 Grain 倍率縮放，任何尺度都隨 Grain 縮放（2026-12-25 已定）
+    if (WorldScale::GrainScale != 1.f)
+    {
+        const float G = WorldScale::GrainScale;
+        auto S = [G](int32 V) { return (int32)(V * G + 0.5f); };
+        for (FStructureDef& D : Out)
+        {
+            D.RadiusMin = S(D.RadiusMin); D.RadiusMax = S(D.RadiusMax); D.HalfHeight = S(D.HalfHeight);
+            D.MaxHeightDelta = S(D.MaxHeightDelta); D.MinWaterDepth = S(D.MinWaterDepth);
+            D.SpawnProtectRadius = S(D.SpawnProtectRadius); D.SpawnGuaranteeRadius = S(D.SpawnGuaranteeRadius);
+        }
+    }
     Out.StableSort([](const FStructureDef& A, const FStructureDef& B) { return A.Priority < B.Priority; });
     return Out;
 }

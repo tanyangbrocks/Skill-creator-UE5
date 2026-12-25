@@ -28,7 +28,7 @@ bool FStructureOccupationTest::RunTest(const FString&)
     int32 Cities = 0, Occupied = 0;
     for (int32 si = 0; si < 30; ++si)
     {
-        const FStructurePlanner Planner(Defs, 3000 + si * 211, 512, FIntPoint(0, 0));
+        const FStructurePlanner Planner(Defs, 3000 + si * 211, WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
         const int32 CityIdx = Planner.FindDefIndex(FName("CityState"));
         for (int32 rz = -3; rz <= 2; ++rz)
         for (int32 rx = -3; rx <= 2; ++rx)
@@ -65,7 +65,7 @@ bool FStructureOccupationTest::RunTest(const FString&)
     FStructureStateTable T2; T2.SetSavePath(Path);
     TestTrue(TEXT("讀檔成功"), T2.Load());
     TestEqual(TEXT("覆寫筆數一致"), T2.NumOverrides(), 1);
-    const FStructurePlanner P0(Defs, 1, 512, FIntPoint(0, 0));
+    const FStructurePlanner P0(Defs, 1, WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
     FStructurePlacement Fake; Fake.DefId = FName("CityState"); Fake.StructureId = FName("CityState_1_2");
     TestTrue(TEXT("狀態往返一致（Liberated＋占領者＋俘虜已釋放）"), T2.Get(P0, Fake) == Lib);
     IFileManager::Get().Delete(*Path, false, true, true);

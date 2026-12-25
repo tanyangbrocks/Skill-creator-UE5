@@ -43,7 +43,7 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 - 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
 - **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
 - **不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
-- **距離單位原則（2026-12-25 使用者強調）**：**Grain＝遊戲單位（1 m ＝ `GrainCurrent` 格）**，這樣架構才能擴縮（目標 Grain 64+）。**考慮距離、範圍、半徑、速度時，原則上一律以 Grain（遊戲單位）為依據**，程式寫成「遊戲單位 × `WorldScale::GrainCurrent`」，**只有極少數情況才直接用 tile**（體素化閾值、逐格 CA、擊退位移湊格等），並在註解標明為什麼。提案文件寫距離時要標清楚單位是「遊戲單位」還是「tile」，不可只寫「格」。2026-12-25 前我寫的現象／擊退／反應／結構常數多半直接用了 tile，盤點見 `docs/審查-距離單位.md`（尚未轉換，等使用者決定）。
+- **距離單位原則（2026-12-25 使用者定案）**：**「格」＝Grain＝遊戲單位（1 m ＝ `GrainCurrent` tile，目前 16）**，這是使用者從頭說的「格」，不是 tile。架構要能擴縮（目標 Grain 64+），所以**任何尺度（距離、範圍、半徑、速度、結構、地形、世界高度、噪聲頻率）都必須隨 Grain 縮放**：程式寫成 `WorldScale::Units(設計數字)`（遊戲單位→tile），或「Grain 16 的 tile 數 × `WorldScale::GrainScale`」；**只有極少數情況才直接用 tile**（逐格 CA、體素化閾值、逐格位移湊格等），並在註解標明原因。提案與文件寫的「格」一律＝遊戲單位（玩家身高 2 格、走路 4 格/秒）；要講 tile 時明寫「tile」。2026-12-25 前寫的現象／擊退／反應／結構常數盤點與轉換進度見 `docs/審查-距離單位.md`。
 - 範例格式見 `docs/設定-元素作用與克制.md`。
 
 ## 其他專案要使用技能系統時
@@ -349,5 +349,5 @@ python generate_icons.py
 - **Tile 大小**：`TileSizeCm = 100.f / GrainCurrent`（`WorldScale.h:31`），**不是固定常數**。目前 `GrainCurrent = 16` → `TileSizeCm = 6.25 cm`。改 tile 大小只需改 `GrainCurrent`，`TileSizeCm` 及所有衍生值（CapsuleRadius/CapsuleHalfHeight/WalkSpeedCm/JumpZVelocityCm/GravityScaleMult）自動跟進；不需要全局 OriginX/Z，tile 座標 × TileSizeCm 即 UE5 世界座標
 - **角色 / 武器 / 裝備**：一律用 Skeletal/Static Mesh 渲染，**不體素化**。只有在觸發毀壞事件時才即時注入體素（見 `docs/plan-voxelization.md`）
 - **水平無邊界**：`AVoxelWorldActor::WorldWidth/Depth = 0` = 無限懶載入，`ChunkStreamingManager` 動態 evict；不要在 WorldScale 加固定 WorldW/D 常數
-- **垂直上限**：`AVoxelWorldActor::WorldHeight = 512 tiles`（約 32m @ 6.25cm；2026-12-25 由 256 加大），可直接改此 UPROPERTY；`WorldScale::DefaultWorldHeight` 要同步
+- **垂直上限**：`AVoxelWorldActor::WorldHeight` 預設 `WorldScale::DefaultWorldHeight`＝32 遊戲單位（Grain 16＝512 tile，約 32 m；2026-12-25 由 256 加大，且隨 Grain 縮放）
 - **GrainCurrent = 16**：目前值。**GrainTarget = 64**：長期目標（M-10+ GPU CA 後）；不要現在用它推導任何數值

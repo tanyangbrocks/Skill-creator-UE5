@@ -348,9 +348,9 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     TestEqual(TEXT("抗擊退 1（霸體）→ 免疫"),      Knockback::Distance(8.f, 70.f, 1.f), 0.f);
     TestEqual(TEXT("擊退力 0 → 不擊退"),          Knockback::Distance(0.f, 70.f, 0.f), 0.f);
     // 歷時
-    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(8.f), 0.31f, 0.001f));
+    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(WorldScale::Units(8.f)), 0.31f, 0.001f));
     TestEqual(TEXT("歷時下限 0.15"),              Knockback::Duration(0.f), 0.15f);
-    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(100.f), 0.6f);
+    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(WorldScale::Units(100.f)), 0.6f);
     // 群體衰減
     TestEqual(TEXT("爆心衰減 1"),                 Knockback::Falloff(0.f, 10.f), 1.f);
     TestEqual(TEXT("半徑一半衰減 0.5"),           Knockback::Falloff(5.f, 10.f), 0.5f);
@@ -365,18 +365,18 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
     // 動量傳遞：由初速反推位移（與 SpeedTilesPerSec 互為反函數）
     {
-        const float D30 = Knockback::DistanceForInitialSpeed(30.f);
-        TestTrue(TEXT("初速 30 格/秒 → 3.21 格"),   FMath::IsNearlyEqual(D30, 3.214f, 0.01f));
-        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), 30.f, 0.05f));
-        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(75.f), 22.5f, 0.01f));
-        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(100.f), 30.f, 0.01f));
+        const float D30 = Knockback::DistanceForInitialSpeed(WorldScale::Units(30.f));
+        TestTrue(TEXT("初速 30 單位/秒 → 3.21 單位"),   FMath::IsNearlyEqual(D30, WorldScale::Units(3.214f), 0.1f));
+        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), WorldScale::Units(30.f), 0.5f));
+        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(75.f)), WorldScale::Units(22.5f), 0.1f));
+        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(100.f)), WorldScale::Units(30.f), 0.1f));
         TestEqual(TEXT("共同速度：質量相同、一動一靜 → 一半"), Knockback::CommonVelocity(70.f, 20.f, 70.f, 0.f), 10.f);
         TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
-        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), 3.f);
-        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), 12.f);
-        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), 6.f);
-        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), 16.f);
-        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), 40.f);
+        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), WorldScale::Units(3.f));
+        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), WorldScale::Units(12.f));
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), WorldScale::Units(6.f));
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), WorldScale::Units(16.f));
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), WorldScale::Units(40.f));
     }
     return true;
 }
@@ -442,8 +442,8 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestNull(TEXT("不存在的 Id 回傳 null"), FindDef(FName(TEXT("no_such_phenomenon"))));
     TestTrue(TEXT("磁性名單：生鐵礦是、金礦不是"), IsMagneticItem(EItemId::OreIronRaw) && !IsMagneticItem(EItemId::OreGoldRaw));
     TestTrue(TEXT("磁性材質：鐵礦是、銅礦不是"), IsMagneticMaterial(EMaterialType::Ore_Iron) && !IsMagneticMaterial(EMaterialType::Ore_Copper));
-    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), 5.f, 40.f), 20.f);
-    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), 5.f, 40.f)), 7.f);
+    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), WorldScale::Units(5.f), WorldScale::Units(40.f)), WorldScale::Units(20.f));
+    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), WorldScale::Units(5.f), WorldScale::Units(40.f))), WorldScale::Units(7.f));
     TestTrue(TEXT("紮根：重複只有 1 秒"), RootRepeatDuration < RootDuration);
     {
         FCharacterStats St;

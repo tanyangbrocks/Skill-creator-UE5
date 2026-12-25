@@ -1,11 +1,13 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "Knockback.h"
 #include "ItemId.h"
 #include "MaterialType.h"
 
 // 現象（Phenomenon）的純數值（設定：docs/設定-現象.md、docs/plan-phenomenon.md；2026-12-25 起程式有最小實作）
-// 單位：距離＝格、時間＝秒。以下數值【我補的，待確認】。
+// 單位：距離＝格＝遊戲單位（Grain，1 m；2026-12-25 使用者定案）、時間＝秒；程式用 WorldScale::Units() 換成 tile。
+// 爆炸半徑與反應的「掃方塊」半徑尚未轉換（仍是 tile 數，見 docs/審查-距離單位.md §七，等使用者決定）。以下數值【我補的，待確認】。
 namespace Phenomenon
 {
     // ── 爆炸分級（小／大／超大）──
@@ -40,42 +42,42 @@ namespace Phenomenon
     // ── 落雷 ──
     constexpr float LightningDamage        = 15.f;   // 雷元素傷害（水中 ×2 由傷害管線處理）
     constexpr int32 LightningParalysis     = 1;      // 麻痺層數
-    constexpr float LightningHitRadiusTiles = 3.f;   // 落點周圍這個半徑內的實體被擊中
+    constexpr float LightningHitRadiusTiles = WorldScale::Units(3.f);   // 落點周圍這個半徑內的實體被擊中
 
     // ── 調和領域（光＋暗）──
-    constexpr float HarmonyRadiusTiles = 48.f;
+    constexpr float HarmonyRadiusTiles = WorldScale::Units(48.f);
     constexpr float HarmonyDuration    = 8.f;
     constexpr float HarmonyInterval    = 1.f;
     constexpr float HarmonyHpRatio     = 0.01f;     // 最大生命 1%（傷害或治療，各 50%）
 
     // ── 雷暴（風＋雷）──
-    constexpr float StormRadiusTiles = 10.f;
+    constexpr float StormRadiusTiles = WorldScale::Units(10.f);
     constexpr float StormDuration    = 6.f;
     constexpr float StormInterval    = 1.5f;
 
     // ── 電毒（雷＋毒）：瘴氣帶電 ──
-    constexpr float ChargedGasRadiusTiles = 6.f;
+    constexpr float ChargedGasRadiusTiles = WorldScale::Units(6.f);
     constexpr float ChargedGasDuration    = 4.f;
     constexpr float ChargedGasInterval    = 0.5f;
     constexpr float ChargedGasDamage      = 3.f;
 
     // ── 凍土（土＋冰）──
-    constexpr float FrozenGroundRadiusTiles = 6.f;
+    constexpr float FrozenGroundRadiusTiles = WorldScale::Units(6.f);
     constexpr float FrozenGroundDuration    = 8.f;
     constexpr float FrozenGroundInterval    = 1.f;
     constexpr int32 FrozenGroundMaxLayers   = 3;     // 此來源最多讓凍傷到 3 層
 
     // ── 毒瘴（風＋毒）──
-    constexpr float MiasmaPoisonRadiusTiles = 8.f;
+    constexpr float MiasmaPoisonRadiusTiles = WorldScale::Units(8.f);
     constexpr float MiasmaPoisonDuration    = 6.f;
     constexpr float MiasmaPoisonInterval    = 1.f;
     constexpr int32 MiasmaPoisonMaxLayers   = 5;
 
     // ── 強磁（土＋金）──
-    constexpr float MagnetRadiusTiles     = 6.f;
-    constexpr float MagnetPullSpeedTiles  = 50.f;   // 格/秒
+    constexpr float MagnetRadiusTiles     = WorldScale::Units(6.f);
+    constexpr float MagnetPullSpeedTiles  = WorldScale::Units(50.f);   // 格/秒
     constexpr float MagnetPullDuration    = 2.f;
-    constexpr float MagnetEntityBaseTiles = 20.f;   // 目標被拉的距離＝20 × (70÷質量)，夾在 5～40
+    constexpr float MagnetEntityBaseTiles = WorldScale::Units(20.f);   // 目標被拉的距離＝20 × (70÷質量)，夾在 5～40
     constexpr float MagnetEntityDuration  = 0.4f;
     // 磁性判定：2026-12-25 改用名單（不新增 FItemData／FMaterialData 欄位，避免動存檔格式）
     inline bool IsMagneticItem(EItemId Id)
@@ -105,8 +107,8 @@ namespace Phenomenon
     constexpr float MirrorDuration      = 5.f;
     constexpr int32 MirrorMinCount      = 2;
     constexpr int32 MirrorMaxCount      = 4;
-    constexpr float MirrorMinOffsetTiles = 10.f;
-    constexpr float MirrorMaxOffsetTiles = 24.f;
+    constexpr float MirrorMinOffsetTiles = WorldScale::Units(10.f);
+    constexpr float MirrorMaxOffsetTiles = WorldScale::Units(24.f);
 
     // ── 現象資料表（2026-12-25 P1）──
     // 純資料；UPhenomenonSubsystem::Trigger(Id, …) 依這張表執行。

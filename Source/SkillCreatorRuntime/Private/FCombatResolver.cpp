@@ -181,7 +181,7 @@ bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, con
 {
     OutPostSpeedRatio = 1.f;
     if (!World || DeltaTime <= KINDA_SMALL_NUMBER) return false;
-    constexpr float MinImpactSpeedTiles = 8.f;
+    const float MinImpactSpeedTiles = WorldScale::Units(8.f);   // 8 遊戲單位/秒
     const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
     if (SpeedTiles < MinImpactSpeedTiles) return false;
     UCombatantRegistrySubsystem* Reg = World->GetSubsystem<UCombatantRegistrySubsystem>();

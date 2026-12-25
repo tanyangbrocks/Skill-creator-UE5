@@ -29,7 +29,14 @@ namespace WorldScale
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain
-    constexpr int32 DefaultWorldHeight = 512;     // 垂直 tile 上限（AVoxelWorldActor::WorldHeight 預設值）
+    // ── 單位換算（2026-12-25 使用者定案：Grain＝遊戲單位；距離、範圍、半徑、速度、尺度一律以 Grain 為依據）──
+    // 設計文件的「格」＝遊戲單位（1 m）。程式寫距離一律用 Units(設計數字)，得到 tile 數；只有逐格 CA、體素化閾值等
+    // 極少數情況才直接寫 tile，並在註解說明。GrainScale＝相對 Grain 16 的倍率（Grain 16 時為 1），用於「在 Grain 16
+    // 寫成 tile 數的生成常數」（結構、噪聲頻率…）跟著 Grain 縮放。
+    constexpr float GrainScale = static_cast<float>(GrainCurrent) / 16.f;
+    constexpr float Units(float GameUnits)  { return GameUnits * static_cast<float>(GrainCurrent); }
+    constexpr int32 UnitsI(float GameUnits) { return static_cast<int32>(GameUnits * static_cast<float>(GrainCurrent) + 0.5f); }
+    constexpr int32 DefaultWorldHeight = 32 * GrainCurrent;   // 垂直上限 32 遊戲單位（Grain 16＝512 tile）；AVoxelWorldActor::WorldHeight 預設值
     // 體素精細度閾值：物件最短邊長 / TileSizeCm 需達到此值才在 Auto 模式下走 Route A
     // 見 plan-voxelization.md §十六
     constexpr int32 MinFidelityTiles  = 8;

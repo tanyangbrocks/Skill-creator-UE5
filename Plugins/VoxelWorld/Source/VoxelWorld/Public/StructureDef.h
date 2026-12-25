@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 
 // 結構（大結構）的資料定義與擺放結果（2026-12-25；docs/plan-biome-structure-generation.md P2-1）。
 // 設計：docs/設定-生物群系與地形.md §四、§十、§十一。
@@ -10,7 +11,7 @@
 // 結構格（128→256 格）與區域（1024→2048 格）都乘它；每區域的數量上下限與機率不變，所以「每個區域有幾座」不變、覆蓋比例不變。
 namespace StructureScale
 {
-    constexpr float Linear = 2.f;
+    constexpr float Linear = 2.f * WorldScale::GrainScale;   // 結構整體放大 ×2（2026-12-25 已定），再乘 Grain 倍率：任何尺度都隨 Grain 縮放
 }
 
 // 結構所在的層：地表（站在地面）／地下（深度比例內的空腔）／空中（浮空碎島群）
