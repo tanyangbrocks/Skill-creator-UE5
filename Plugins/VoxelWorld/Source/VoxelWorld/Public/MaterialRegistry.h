@@ -101,6 +101,13 @@ public:
     static EItemId                GetFragmentItem(EMaterialType Mat);
     static float                  GetBrittleness(EMaterialType Mat);
 
+    // ── 採集力需求（0～1；docs/設定-地形材質與物品.md §三、§八、§九）──────────
+    // 石類與礦物看「鎬力或鑽力（取大）」；木類看斧力（原木 0%＝徒手可砍）；土類、沙、礫石、玻璃等不設限。
+    static float                  GetRequiredPickPower(EMaterialType Mat);
+    static float                  GetRequiredAxePower(EMaterialType Mat);
+    // 手上的力夠不夠採這個材質（Pick/Axe/Drill 傳手持物品的力，徒手傳 0）
+    static bool                   CanHarvest(EMaterialType Mat, float PickPower, float AxePower, float DrillPower);
+
     // PHYS-1：查 /Game/PhysicalMaterials/PM_{MatName} 資產的軟參照路徑
     // 供 PHYS-2 GreedyMesher 為 RMC section 指定 Physical Material，
     // 以及 PHYS-3 APhysicalItemActor 在攜帶/落地時查詢 Restitution

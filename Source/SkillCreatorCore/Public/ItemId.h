@@ -79,6 +79,19 @@ enum class EItemId : uint16
     // ── 地表植物（W-G）───────────────────────────────────────────
     Weed,           // 雜草（草地長出的採集 Entity；0.5s 採集，掉落 1 根 Weed 物品）
 
+    // ── 2026-12-25 地形材質與物品擴充（只加在這裡之後；程式未編譯）──
+    OreTinRaw, OreLeadRaw, OreSilverRaw, OreTungstenRaw, OrePlatinumRaw, OreDiamond, OreSulfur, OreMagnetite,
+    IngotCopper, IngotTin, IngotIron, IngotLead, IngotSilver, IngotTungsten, IngotGold, IngotPlatinum,
+    MaterialCharcoal,   // 木炭
+    MaterialGlass,      // 玻璃（可放置成玻璃塊）
+    MaterialFlint,      // 燧石
+    ToolFlintSteel,     // 打火石
+    ConsumableTorch,    // 火把
+    BlockObsidian, BlockBrick, BlockSandstone, BlockPermafrost, BlockAncientStone, BlockGravel,
+    PlaceableFurnace,   // 熔爐
+    PlaceableAnvil,     // 鐵砧
+    ToolIronBucket, ToolWaterBucket, ToolLavaBucket,
+
     COUNT UMETA(Hidden),
 };
 

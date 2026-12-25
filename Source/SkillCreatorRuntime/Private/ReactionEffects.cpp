@@ -578,7 +578,7 @@ void RxMagnet(FCtx& C)   // 強磁（土＋金）
     // 目標含金元素或持有鐵製物品：被拉向攻擊來源（沒有施放者＝反應點朝向攻擊者的方向）；不造成傷害
     if ((HasElem(C.T, E::Metal) || C.T->HasMagneticItem()) && !C.T->IsSuperArmored())
     {
-        const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetStats().Mass)), 5.f, 40.f);
+        const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetEffectiveMass())), 5.f, 40.f);
         C.T->ApplyKnockbackMotion(-C.Dir, D, Phenomenon::MagnetEntityDuration, 0.f);
     }
 }

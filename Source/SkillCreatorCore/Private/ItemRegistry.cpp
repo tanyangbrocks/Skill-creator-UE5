@@ -170,6 +170,45 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::FragmentIron,         INVTEXT("鐵礦碎片")));
     Set(MakeMat(EItemId::FragmentMagicCrystal, INVTEXT("魔晶碎片")));
 
+    // ══ 2026-12-25 地形材質與物品擴充（設定：docs/設定-地形材質與物品.md §八）══
+    auto SetMass = [&](EItemId Id, float Mass) { Out[(int32)Id].Mass = Mass; };
+    Set(MakeBlock(EItemId::OreTinRaw,      INVTEXT("生錫礦"),   EMaterialType::Ore_Tin));       SetMass(EItemId::OreTinRaw, 7.3f);
+    Set(MakeBlock(EItemId::OreLeadRaw,     INVTEXT("生鉛礦"),   EMaterialType::Ore_Lead));      SetMass(EItemId::OreLeadRaw, 11.3f);
+    Set(MakeBlock(EItemId::OreSilverRaw,   INVTEXT("生銀礦"),   EMaterialType::Ore_Silver));    SetMass(EItemId::OreSilverRaw, 10.5f);
+    Set(MakeBlock(EItemId::OreTungstenRaw, INVTEXT("生鎢礦"),   EMaterialType::Ore_Tungsten));  SetMass(EItemId::OreTungstenRaw, 19.3f);
+    Set(MakeBlock(EItemId::OrePlatinumRaw, INVTEXT("生鉑金礦"), EMaterialType::Ore_Platinum));  SetMass(EItemId::OrePlatinumRaw, 21.5f);
+    Set(MakeBlock(EItemId::OreDiamond,     INVTEXT("鑽石"),     EMaterialType::Ore_Diamond));   SetMass(EItemId::OreDiamond, 3.5f);
+    Set(MakeBlock(EItemId::OreSulfur,      INVTEXT("硫磺"),     EMaterialType::Ore_Sulfur));    SetMass(EItemId::OreSulfur, 2.0f);
+    Set(MakeBlock(EItemId::OreMagnetite,   INVTEXT("磁鐵礦"),   EMaterialType::Ore_Magnetite)); SetMass(EItemId::OreMagnetite, 5.2f);
+    Set(MakeBlock(EItemId::BlockObsidian,  INVTEXT("黑曜石"),   EMaterialType::Obsidian));
+    Set(MakeBlock(EItemId::BlockBrick,     INVTEXT("燒磚"),     EMaterialType::Brick));
+    Set(MakeBlock(EItemId::BlockSandstone, INVTEXT("砂岩"),     EMaterialType::Sandstone));
+    Set(MakeBlock(EItemId::BlockPermafrost,INVTEXT("永凍土"),   EMaterialType::Permafrost));
+    Set(MakeBlock(EItemId::BlockAncientStone, INVTEXT("古岩"),  EMaterialType::Ancient_Stone));
+    Set(MakeBlock(EItemId::BlockGravel,    INVTEXT("礫石"),     EMaterialType::Gravel));
+    Set(MakeBlock(EItemId::MaterialGlass,  INVTEXT("玻璃"),     EMaterialType::Glass));          // 玻璃素材放置成玻璃塊
+    Set(MakeMat(EItemId::IngotCopper,   INVTEXT("銅錠")));   SetMass(EItemId::IngotCopper, 8.9f);
+    Set(MakeMat(EItemId::IngotTin,      INVTEXT("錫錠")));   SetMass(EItemId::IngotTin, 7.3f);
+    Set(MakeMat(EItemId::IngotIron,     INVTEXT("鐵錠")));   SetMass(EItemId::IngotIron, 7.9f);
+    Set(MakeMat(EItemId::IngotLead,     INVTEXT("鉛錠")));   SetMass(EItemId::IngotLead, 11.3f);
+    Set(MakeMat(EItemId::IngotSilver,   INVTEXT("銀錠")));   SetMass(EItemId::IngotSilver, 10.5f);
+    Set(MakeMat(EItemId::IngotTungsten, INVTEXT("鎢錠")));   SetMass(EItemId::IngotTungsten, 19.3f);
+    Set(MakeMat(EItemId::IngotGold,     INVTEXT("金錠")));   SetMass(EItemId::IngotGold, 19.3f);
+    Set(MakeMat(EItemId::IngotPlatinum, INVTEXT("鉑金錠"))); SetMass(EItemId::IngotPlatinum, 21.5f);
+    Set(MakeMat(EItemId::MaterialCharcoal, INVTEXT("木炭")));
+    Set(MakeMat(EItemId::MaterialFlint,    INVTEXT("燧石")));  SetMass(EItemId::MaterialFlint, 0.05f);
+    {   // 打火石：使用時點燃（功能見 ASkillCreatorCharacter 的使用流程；不限耐久）
+        FItemData D; D.Id = EItemId::ToolFlintSteel; D.DisplayName = INVTEXT("打火石"); D.MaxStack = 1; D.bIsConsumable = true; Set(MoveTemp(D));   // 用 bIsConsumable 走「左鍵使用」路線，但 UseConsumable 對它不消耗
+    }
+    Set(MakeMat(EItemId::ConsumableTorch, INVTEXT("火把")));   // 放置成格子的功能還沒做（需要「可穿越發光格」材質）
+    Set(MakeFixturePlaceable(EItemId::PlaceableFurnace, INVTEXT("熔爐")));
+    Set(MakeFixturePlaceable(EItemId::PlaceableAnvil,   INVTEXT("鐵砧")));
+    {
+        FItemData D; D.Id = EItemId::ToolIronBucket;  D.DisplayName = INVTEXT("鐵桶");   D.MaxStack = 1; Set(MoveTemp(D));
+        D = FItemData(); D.Id = EItemId::ToolWaterBucket; D.DisplayName = INVTEXT("水桶");   D.MaxStack = 1; Set(MoveTemp(D));
+        D = FItemData(); D.Id = EItemId::ToolLavaBucket;  D.DisplayName = INVTEXT("岩漿桶"); D.MaxStack = 1; Set(MoveTemp(D));
+    }
+
     // ══ 2026-12-25：材質做成的整套工具與四件裝備（資料表見 GearData.h；數值全是我補的待確認）══
     // 17 材質 × 7 工具（鎬斧鏟鋤鑽鋸錘）＋ 4 裝備（頭盔鎧甲褲子鞋子）。
     // 既有五件（木鎬、石鎬、鐵鎬、木斧、木鏟）保留原資料，只補上採集力欄位。

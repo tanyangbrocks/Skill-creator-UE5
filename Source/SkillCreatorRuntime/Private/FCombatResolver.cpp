@@ -115,9 +115,9 @@ void FCombatResolver::DealTrueDamage(ICombatant& Target, float Dmg)
 
 void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
 {
-    const float MassB = B ? B->GetStats().Mass : 0.f;       // nullptr＝牆（無限重）
+    const float MassB = B ? B->GetEffectiveMass() : 0.f;       // nullptr＝牆（無限重）
     const ImpactDamage::FCollisionDamage R =
-        ImpactDamage::Collision(A.GetStats().Mass, MassB, RelativeSpeedTilesPerSec);
+        ImpactDamage::Collision(A.GetEffectiveMass(), MassB, RelativeSpeedTilesPerSec);
     DealImpactDamage(A, R.DamageA);
     if (B) DealImpactDamage(*B, R.DamageB);
 }
@@ -125,7 +125,7 @@ void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float Relat
 void FCombatResolver::ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec)
 {
     const ImpactDamage::FCollisionDamage R =
-        ImpactDamage::Collision(Victim.GetStats().Mass, ItemMass, RelativeSpeedTilesPerSec);
+        ImpactDamage::Collision(Victim.GetEffectiveMass(), ItemMass, RelativeSpeedTilesPerSec);
     DealImpactDamage(Victim, R.DamageA);
 }
 
@@ -136,7 +136,7 @@ float FCombatResolver::ResolveCollisionMomentum(ICombatant& A, ICombatant* B, fl
     const float VB  = static_cast<float>(FVector2D::DotProduct(B->GetKnockbackVelocity(), Dir));
     const float Rel = ASpeedAlongDir - VB;
     if (Rel <= 0.f) return 0.f;                         // 沒有靠近（B 跑得比 A 快）
-    const float MA = A.GetStats().Mass, MB = B->GetStats().Mass;
+    const float MA = A.GetEffectiveMass(), MB = B->GetEffectiveMass();
     const ImpactDamage::FCollisionDamage Dmg = ImpactDamage::Collision(MA, MB, Rel);
     DealImpactDamage(A, Dmg.DamageA);
     DealImpactDamage(*B, Dmg.DamageB);
@@ -157,7 +157,7 @@ float FCombatResolver::ResolveFlyingBodyCollision(ICombatant& Victim, float Body
     const float VAlong = static_cast<float>(FVector2D::DotProduct(VV, Dir));
     const float Rel = BodySpeedTiles - VAlong;
     if (Rel <= 0.f) return BodySpeedTiles;
-    const float MV = Victim.GetStats().Mass;
+    const float MV = Victim.GetEffectiveMass();
     const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(MV, BodyMass, Rel);
     DealImpactDamage(Victim, R.DamageA);
     if (MV <= 0.f || Dir.IsNearlyZero() || !Victim.IsAlive()) return BodySpeedTiles;
@@ -204,7 +204,7 @@ float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& 
     if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
     const FCharacterStats& S = Target.GetStats();
     const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
-    const float D = Knockback::Distance(P, S.Mass, S.KnockbackResistance);
+    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
     return D;

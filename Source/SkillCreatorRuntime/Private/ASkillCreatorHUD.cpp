@@ -391,7 +391,7 @@ void ASkillCreatorHUD::DrawHUD()
 
     HUDWidget->UpdateHpMp(
         Char->CurrentHp, Char->Stats.MaxHpBase,
-        Char->CurrentMp, Char->Stats.MaxMpBase,
+        Char->CurrentMp, Char->GetMaxMp(),
         StaminaPct, MoodPct);
 
     // ── 法術熱鍵欄 ───────────────────────────────────────────────────
@@ -425,12 +425,12 @@ void ASkillCreatorHUD::DrawHUD()
     {
         UCraftingStationSubsystem* CraftSub = GetWorld()->GetSubsystem<UCraftingStationSubsystem>();
         const FVector PlayerLoc = Char->GetActorLocation();
-        const bool bHasWorkbench = CraftSub && CraftSub->HasNearbyWorkbench(PlayerLoc);
+        const uint8 StationMask = CraftSub ? CraftSub->GetNearbyStationMask(PlayerLoc) : 0;
         AChestActor* NearbyChest = CraftSub ? CraftSub->FindNearbyChest(PlayerLoc) : nullptr;
         CraftingPanel->RefreshCraftable(
             Char->InventoryComp,
             NearbyChest ? NearbyChest->InventoryComp : nullptr,
-            bHasWorkbench);
+            StationMask);
         if (CraftingHintCard)
             CraftingHintCard->UpdateCount(CraftingPanel->GetCraftableCount());
     }
@@ -480,7 +480,7 @@ void ASkillCreatorHUD::DrawHUD()
         PlayerPanel->RefreshStatsTab(
             Char->Stats,
             Char->CurrentHp, Char->Stats.MaxHpBase,
-            Char->CurrentMp, Char->Stats.MaxMpBase,
+            Char->CurrentMp, Char->GetMaxMp(),
             Char->Level, Char->GetTierName(Char->Level),
             Char->EquipmentComp);
     if (InventoryPanel && InventoryPanel->GetVisibility() == ESlateVisibility::Visible)

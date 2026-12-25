@@ -40,6 +40,21 @@ MATERIALS = {
     "PM_Mist":                    (0.00,        0.00),   # 氣體：佔位
     "PM_Miasma":                  (0.00,        0.00),   # 氣體：佔位
     "PM_Wood_Rotten":             (0.05,        0.60),   # 腐木：軟、無彈性
+    "PM_Ore_Tin":                 (0.05,        0.60),   # 錫礦（2026-12-25）
+    "PM_Ore_Lead":                (0.02,        0.60),
+    "PM_Ore_Silver":              (0.05,        0.60),
+    "PM_Ore_Tungsten":            (0.05,        0.60),
+    "PM_Ore_Platinum":            (0.05,        0.60),
+    "PM_Ore_Diamond":             (0.15,        0.40),
+    "PM_Ore_Sulfur":              (0.05,        0.60),
+    "PM_Ore_Magnetite":           (0.05,        0.60),
+    "PM_Obsidian":                (0.10,        0.30),
+    "PM_Brick":                   (0.10,        0.60),
+    "PM_Sandstone":               (0.05,        0.60),
+    "PM_Permafrost":              (0.05,        0.10),
+    "PM_Ancient_Stone":           (0.10,        0.60),
+    "PM_Gravel":                  (0.05,        0.60),
+    "PM_Glass":                   (0.20,        0.20),
     "PM_Default":                 (0.20,        0.60),   # fallback：未映射材質
 }
 

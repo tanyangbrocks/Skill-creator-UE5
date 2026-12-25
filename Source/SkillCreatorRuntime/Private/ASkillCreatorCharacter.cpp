@@ -372,7 +372,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
     {
-        ActiveManaSlots[0].Max      = Stats.MaxMpBase;
+        ActiveManaSlots[0].Max      = GetMaxMp();
         ActiveManaSlots[0].RegenRate = Stats.MpRegenRate;
     }
     // MP/HP regen 移至 B-4 TickRegen()（0.5s 計時器）；此處只同步 CurrentMp 供 HUD 讀取
@@ -465,7 +465,11 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 
     // 採掘高亮：每幀追蹤玩家視線，顯示即將被採掘的整個範圍（不只是中心 1 格）
     if (CachedVoxelWorld)
-        CachedVoxelWorld->ShowHighlight(ComputeHighlightTiles());
+    {
+        bHighlightBlocked = false;
+        const TArray<FGridPos> HL = ComputeHighlightTiles();
+        CachedVoxelWorld->ShowHighlight(HL, bHighlightBlocked);   // 手上的力不夠時線框畫紅色
+    }
 
     // 放置冷卻：每幀減算（對應 Godot Main.cs _process 中 PlaceCooldown 每幀倒數，不依賴右鍵是否按住）
     if (PlaceCooldown > 0.f)
@@ -1255,7 +1259,7 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     if (MovementState != EPlayerMovementState::Flying && !bWasFastFallAttack && FallSpeedZ > 1.f)
     {
         const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
-        const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
+        const float FallDmg    = ImpactDamage::Damage(GetEffectiveMass(), SpeedTiles);
         FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
     }
 
@@ -1605,6 +1609,24 @@ void ASkillCreatorCharacter::HandleSpellInput()
 // ── Mining / Placement ──────────────────────────────────────────────────
 // 對應 Godot Main.cs:1197-1287（採掘/放置主迴圈）+ PlayerController.cs:430-471（TickMining）。
 
+// 採掘範圍內「挖不了」的格子數（非空、手上的力不夠）與總非空格數。
+// 規則（你已定）：挖不了的超過範圍的 1% → 整次不能挖；1% 以內的挖不了的格子跳過、其餘照挖。
+static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacementShape Shape, int32 Radius,
+                             float Pick, float Axe, float Drill, int32& OutBlocked, int32& OutTotal)
+{
+    OutBlocked = 0; OutTotal = 0;
+    auto Visit = [&](int32 x, int32 y, int32 z)
+    {
+        const EMaterialType M = TW->GetTile(x, y, z);
+        if (M == EMaterialType::Air) return;
+        ++OutTotal;
+        if (!FMaterialRegistry::CanHarvest(M, Pick, Axe, Drill)) ++OutBlocked;
+    };
+    Visit(Center.X, Center.Y, Center.Z);
+    for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+        if (Off != FIntVector::ZeroValue) Visit(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z);
+}
+
 void ASkillCreatorCharacter::OnMine()
 {
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
@@ -1708,11 +1730,21 @@ void ASkillCreatorCharacter::OnMine()
     const EMaterialType TargetMat = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
 
-    const int32 ActiveToolTier = InventoryComp ? InventoryComp->GetActiveToolTier() : 0;
-    if (!MatData.bIsMineable || MatData.RequiredToolTier > ActiveToolTier)
+    // 2026-12-25：改用採集力判定（鎬力／斧力／鑽力 ≥ 材質所需）取代舊的工具階；徒手＝0（不能挖石與礦、可砍樹）
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    if (!MatData.bIsMineable || !FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP))
     {
         CancelMining();
         return;
+    }
+    {
+        // 範圍內挖不了的格子超過 1% → 整次不能挖（完美移除放置物的路線另算，見下）
+        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        int32 Blocked = 0, Total = 0;
+        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
+        if (Blocked * 100 > Total) { CancelMining(); return; }
     }
 
     // 換目標 → 重置進度
@@ -1760,7 +1792,8 @@ void ASkillCreatorCharacter::OnMine()
         const int32 UnitId = HitUnit->PlacedUnitId;
         Registry.Unregister(UnitId);  // 對應 Main.cs:1218 RemoveUnit（先於摧毀，避免 NotifyDestroyed 競爭）
         for (const FIntVector& P : Remaining)
-            if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air)
+            if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air
+                && FMaterialRegistry::CanHarvest(TW->GetTile(P.X, P.Y, P.Z), PickP, AxeP, DrillP))
                 TW->DestroyTile(P.X, P.Y, P.Z, EDestroyReason::ShapeMining);
     }
     else
@@ -1773,7 +1806,8 @@ void ASkillCreatorCharacter::OnMine()
             const int32 tx = Hit.HitCell.X + Off.X;
             const int32 ty = Hit.HitCell.Y + Off.Y;
             const int32 tz = Hit.HitCell.Z + Off.Z;
-            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air)
+            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air
+                && FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
                 TW->DestroyTile(tx, ty, tz, EDestroyReason::ShapeMining);
         }
     }
@@ -1812,8 +1846,20 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
     if (!MatData.bIsMineable) return {};
 
-    const int32 ActiveToolTier = InventoryComp ? InventoryComp->GetActiveToolTier() : 0;
-    if (MatData.RequiredToolTier > ActiveToolTier) return {};
+    // 採集力不夠（或範圍內挖不了的超過 1%）：只標出中心格、線框畫紅（2026-12-25）
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    {
+        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        int32 Blocked = 0, Total = 0;
+        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
+        if (!FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP) || Blocked * 100 > Total)
+        {
+            bHighlightBlocked = true;
+            return { Target };
+        }
+    }
 
     EPlacementShape Shape = EPlacementShape::Cube;
     int32 Radius = WorldScale::DefaultShapeRadius;
@@ -2087,6 +2133,35 @@ void ASkillCreatorCharacter::UseConsumable()
     if (!InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
 
     const EItemId ItemId = InventoryComp->Slots[Idx].ItemId;
+
+    // 打火石（你已定）：瞄準可燃方塊→點燃；瞄準其他方塊的空氣面→在那一格放 1 格火；水中無效；不消耗、不限耐久
+    if (ItemId == EItemId::ToolFlintSteel)
+    {
+        FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+        APlayerController* PC = Cast<APlayerController>(GetController());
+        if (!TW || !PC) return;
+        FVector CamLoc; FRotator CamRot;
+        PC->GetPlayerViewPoint(CamLoc, CamRot);
+        const FRaycastResult3D Hit = TW->Raycast(
+            WorldScale::WorldToTileF(CamLoc, TW->Height),
+            WorldScale::DirToVoxel(CamRot.Vector()),
+            static_cast<float>(WorldScale::MiningRangeTiles));
+        if (!Hit.bHit) return;
+        const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+        const FMaterialData& TD = FMaterialRegistry::Get(Target);
+        if (TD.bFlammable || TD.AutoignitionTemp >= 0.f)
+        {
+            TW->IgniteMaterial(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+        }
+        else
+        {
+            const FIntVector F = Hit.HitCell + Hit.FaceNormal;
+            if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
+                TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(FMath::RandRange(30, 90)));
+        }
+        return;
+    }
+
     InventoryComp->Consume(Idx, 1);
 
     // 物品元素：施加到使用者自身 AuraComp（藥水/食物的元素效果）
@@ -2483,6 +2558,16 @@ bool ASkillCreatorCharacter::HasMagneticItem() const
     for (const FItemStack& S : InventoryComp->Slots)
         if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) return true;
     return !InventoryComp->OffhandSlot.IsEmpty() && Phenomenon::IsMagneticItem(InventoryComp->OffhandSlot.ItemId);
+}
+
+float ASkillCreatorCharacter::GetEffectiveMass() const
+{
+    return Stats.Mass + (EquipmentComp ? EquipmentComp->GetTotalEquipmentMass() : 0.f);
+}
+
+float ASkillCreatorCharacter::GetMaxMp() const
+{
+    return Stats.MaxMpBase + (EquipmentComp ? EquipmentComp->GetTotalMpBonus() : 0.f);
 }
 
 float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const

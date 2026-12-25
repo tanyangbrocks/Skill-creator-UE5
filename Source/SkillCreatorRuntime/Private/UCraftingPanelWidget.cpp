@@ -68,11 +68,11 @@ static void AccumulatePool(const UInventoryComponent* Inv, TMap<EItemId, int32>&
             Pool.FindOrAdd(S.ItemId) += S.Count;
 }
 
-void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, bool bHasWorkbench)
+void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, uint8 StationMask)
 {
     PlayerInv = InPlayerInv;
     ChestInv  = InChestInv;
-    bLastHasWorkbench = bHasWorkbench;
+    LastStationMask = StationMask;
 
     TMap<EItemId, int32> Pool;
     AccumulatePool(InPlayerInv, Pool);
@@ -81,7 +81,7 @@ void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UI
     TArray<EItemId> Craftable;
     for (const FRecipeEntry& Recipe : FRecipeRegistry::GetAll())
     {
-        if (Recipe.bRequiresWorkbench && !bHasWorkbench) continue;
+        if (Recipe.Stations & ~StationMask) continue;   // 需要的臺（工作臺／熔爐／鐵砧）附近都要有
         bool bCanCraft = true;
         for (const FRecipeInput& In : Recipe.Inputs)
         {
@@ -133,7 +133,7 @@ void UCraftingPanelWidget::OnCardClicked(EItemId Output)
 
     // 觸發即時重算（玩家手上消耗品數量已變，下一次 RefreshCraftable 自然會用新池子重算；
     // 這裡先用目前快取的 Inv 立即重算一次，避免畫面要等下一個 Tick 才更新）
-    RefreshCraftable(PlayerInv.Get(), ChestInv.Get(), bLastHasWorkbench);
+    RefreshCraftable(PlayerInv.Get(), ChestInv.Get(), LastStationMask);
 }
 
 void UCraftingPanelWidget::ConsumeFromPools(EItemId Id, int32 Count)

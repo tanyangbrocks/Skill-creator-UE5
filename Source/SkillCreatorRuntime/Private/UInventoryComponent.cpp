@@ -42,6 +42,16 @@ int32 UInventoryComponent::GetActiveToolTier() const
     return D.bIsTool ? D.ToolTier : 0;
 }
 
+void UInventoryComponent::GetActiveHarvestPowers(float& OutPick, float& OutAxe, float& OutDrill) const
+{
+    OutPick = OutAxe = OutDrill = 0.f;
+    const FItemStack Active = GetActiveItem();
+    if (Active.IsEmpty()) return;
+    const FItemData& D = FItemRegistry::Get(Active.ItemId);
+    if (!D.bIsTool) return;
+    OutPick = D.PickPower; OutAxe = D.AxePower; OutDrill = D.DrillPower;
+}
+
 float UInventoryComponent::GetActiveMiningSpeedMult(EMaterialType TargetMat) const
 {
     FItemStack Active = GetActiveItem();

@@ -374,6 +374,9 @@ private:
     virtual bool IsNearDeathProtectionDisabled() const override;
     virtual bool HasMagneticItem() const override;
     virtual float GetEquipmentPhysicalDefense() const override;
+    virtual float GetEffectiveMass() const override;
+    // 法力上限＝基礎＋裝備 MP 加成（2026-12-25）
+    float GetMaxMp() const;
     virtual float GetStatusHitRatePenalty() const override;
     virtual FVector2D GetKnockbackVelocity() const override
     {
@@ -489,4 +492,6 @@ private:
     // （不可挖/工具等級不足/超出採礦範圍/滑鼠在熱鍵欄上時皆回傳空，原版 UE5 完全沒做
     // 這些過濾，只要 raycast 打到東西就一律顯示）。
     TArray<FGridPos> ComputeHighlightTiles() const;
+    // ComputeHighlightTiles 的附帶結果：true＝手上的採集力不夠，高亮畫紅色
+    mutable bool bHighlightBlocked = false;
 };

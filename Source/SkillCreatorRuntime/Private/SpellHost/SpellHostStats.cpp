@@ -17,7 +17,7 @@ void SpellHost::BindStats(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         if (Key == "hp")    return Char->CurrentHp;
         if (Key == "mp")    return Char->CurrentMp;
         if (Key == "hpPct") return Char->Stats.MaxHpBase > 0.f ? Char->CurrentHp / Char->Stats.MaxHpBase : 0.f;
-        if (Key == "mpPct") return Char->Stats.MaxMpBase > 0.f ? Char->CurrentMp / Char->Stats.MaxMpBase : 0.f;
+        if (Key == "mpPct") return Char->GetMaxMp() > 0.f ? Char->CurrentMp / Char->GetMaxMp() : 0.f;
         return 0.f;
     };
 

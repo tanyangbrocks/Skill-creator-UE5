@@ -45,6 +45,22 @@ enum class EMaterialType : uint8
     Mist            = 20,  // 霧氣（Gas；濃霧反應；接觸＝視線遮蔽：霧）
     Miasma          = 21,  // 瘴氣（Gas；腐化、毒瘴、磷光等；接觸＝中毒）
     Wood_Rotten     = 22,  // 腐木（Static；腐化、朽木；可燃）
+    // 2026-12-25（地形材質與物品擴充；docs/設定-地形材質與物品.md；程式未編譯）
+    Ore_Tin         = 23,  // 錫礦（鎬力 30%）
+    Ore_Lead        = 24,  // 鉛礦（40%）
+    Ore_Silver      = 25,  // 銀礦（50%）
+    Ore_Tungsten    = 26,  // 鎢礦（50%）
+    Ore_Platinum    = 27,  // 鉑金礦（60%）
+    Ore_Diamond     = 28,  // 鑽石礦（70%）
+    Ore_Sulfur      = 29,  // 硫磺礦（10%）
+    Ore_Magnetite   = 30,  // 磁鐵礦（45%）
+    Obsidian        = 31,  // 黑曜石（70%）
+    Brick           = 32,  // 燒磚（20%）
+    Sandstone       = 33,  // 砂岩（20%）
+    Permafrost      = 34,  // 永凍土（20%）
+    Ancient_Stone   = 35,  // 古岩（60%）
+    Gravel          = 36,  // 礫石（粉末）
+    Glass           = 37,  // 玻璃塊
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

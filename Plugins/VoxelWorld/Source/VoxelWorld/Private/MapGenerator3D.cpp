@@ -342,6 +342,16 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
         { EMaterialType::Ore_Copper,       0.44f, 0.78f, 2, 6 },
         { EMaterialType::Ore_Iron,         0.58f, 0.90f, 1, 5 },
         { EMaterialType::Ore_MagicCrystal, 0.74f, 0.95f, 1, 3 },
+        // 2026-12-25 新礦（深度帶與大小是【我補的，待確認】；越深越稀有、越難挖）
+        { EMaterialType::Ore_Tin,          0.40f, 0.75f, 1, 5 },
+        { EMaterialType::Ore_Lead,         0.50f, 0.85f, 1, 5 },
+        { EMaterialType::Ore_Sulfur,       0.60f, 0.90f, 1, 4 },
+        { EMaterialType::Ore_Magnetite,    0.55f, 0.88f, 1, 4 },
+        { EMaterialType::Ore_Gold,         0.65f, 0.92f, 1, 3 },
+        { EMaterialType::Ore_Silver,       0.62f, 0.92f, 1, 3 },
+        { EMaterialType::Ore_Tungsten,     0.70f, 0.95f, 1, 3 },
+        { EMaterialType::Ore_Platinum,     0.80f, 0.97f, 1, 2 },
+        { EMaterialType::Ore_Diamond,      0.85f, 0.98f, 1, 2 },
     };
     static const int32 D6[6][3] = {{0,1,0},{0,-1,0},{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
 

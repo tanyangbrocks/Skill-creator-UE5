@@ -21,6 +21,7 @@
 #include "Phenomenon.h"
 #include "ElementalReactionTable.h"
 #include "GearData.h"
+#include "RecipeRegistry.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -520,6 +521,36 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
     TestEqual(TEXT("鑽石鎬鎬力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Pickaxe, EGearMaterial::Diamond)).PickPower, 0.85f);
     TestEqual(TEXT("鑽石斧斧力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Axe, EGearMaterial::Diamond)).AxePower, 0.85f);
     TestEqual(TEXT("木鎬（舊 ID）補上鎬力 0.2"), FItemRegistry::Get(EItemId::ToolBasicPick).PickPower, 0.2f);
+    return true;
+}
+
+// 2026-12-25：配方——每件材質工具／裝備都有配方、臺類型對、同輸出不重複
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeGearTest, "SkillCreatorCore.Recipe.Gear",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeGearTest::RunTest(const FString&)
+{
+    TSet<int32> Outs;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+    {
+        TestFalse(TEXT("同一個輸出只能有一條配方（加工面板以輸出當索引）"), Outs.Contains((int32)R.Output));
+        Outs.Add((int32)R.Output);
+    }
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+            TestTrue(TEXT("每件工具有配方"), Outs.Contains((int32)GearToolId((EGearTool)t, (EGearMaterial)m)));
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+            TestTrue(TEXT("每件裝備有配方"), Outs.Contains((int32)GearArmorId((EGearArmor)a, (EGearMaterial)m)));
+    }
+    auto Find = [&](EItemId Id) -> const FRecipeEntry* { for (const FRecipeEntry& R : FRecipeRegistry::GetAll()) if (R.Output == Id) return &R; return nullptr; };
+    const FRecipeEntry* IronPick = Find(GearToolId(EGearTool::Pickaxe, EGearMaterial::Iron));
+    TestTrue(TEXT("鐵鎬需要鐵砧"), IronPick && IronPick->Stations == RecipeStation::Anvil);
+    const FRecipeEntry* CopperPick = Find(GearToolId(EGearTool::Pickaxe, EGearMaterial::Copper));
+    TestTrue(TEXT("銅鎬需要工作臺"), CopperPick && CopperPick->Stations == RecipeStation::Workbench);
+    const FRecipeEntry* Torch = Find(EItemId::ConsumableTorch);
+    TestTrue(TEXT("火把一次 4 支、徒手可做"), Torch && Torch->OutputCount == 4 && Torch->Stations == 0);
+    const FRecipeEntry* Ingot = Find(EItemId::IngotGold);
+    TestTrue(TEXT("金錠要熔爐"), Ingot && Ingot->Stations == RecipeStation::Furnace);
     return true;
 }
 

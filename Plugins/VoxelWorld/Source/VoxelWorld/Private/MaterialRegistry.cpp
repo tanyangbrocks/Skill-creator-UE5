@@ -136,6 +136,41 @@ static const FMaterialData GMatData[] =
     { P::Static, 0.4f, true,  40,  120, E::Poison, true,  0.6f, 0, 0.2f, 0.f,  255, I::FragmentWood,  false, EMaterialCategory::Wood,  1.4f,
       200.f, M::Air, M::Air, 0.f, 0,
       1.0f, 0.f, 1.0f, 1.0f, 0, M::Ash },
+
+    // ── 2026-12-25 地形材質與物品擴充（鎬力在 GetRequiredPickPower；數值【我補的，待確認】）──
+    // ID 23 — Ore_Tin（錫礦）：Density 7.3；ElecCond 0.15
+    { P::Static, 7.3f, false, 0, 0, E::Metal, true, 3.0f, 1, 2.f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 0.15f },
+    // ID 24 — Ore_Lead（鉛礦）：Density 11.3；ElecCond 0.1
+    { P::Static, 11.3f, false, 0, 0, E::Metal, true, 2.5f, 1, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.1f },
+    // ID 25 — Ore_Silver（銀礦）：Density 10.5；ElecCond 1.0（超載連得最遠）
+    { P::Static, 10.5f, false, 0, 0, E::Metal, true, 3.0f, 2, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 1.0f },
+    // ID 26 — Ore_Tungsten（鎢礦）：Density 19.3；抗爆 4
+    { P::Static, 19.3f, false, 0, 0, E::Metal, true, 4.5f, 2, 4.f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 0.9f, -1.f, M::Air, M::Air, 0.3f },
+    // ID 27 — Ore_Platinum（鉑金礦）：Density 21.5
+    { P::Static, 21.5f, false, 0, 0, E::Metal, true, 4.0f, 2, 3.f, 0.6f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.2f },
+    // ID 28 — Ore_Diamond（鑽石礦）：Density 3.5；硬度 5；絕緣
+    { P::Static, 3.5f, false, 0, 0, E::Light, true, 5.0f, 3, 4.f, 0.6f, 255, I::None, false, EMaterialCategory::Ore, 1.3f },
+    // ID 29 — Ore_Sulfur（硫磺礦）：可燃（燃燒 120~240）、自燃 250°C、DangerFlags bit2（毒）
+    { P::Static, 2.0f, true, 120, 240, E::Fire, true, 1.5f, 1, 1.f, 0.f, 255, I::None, false, EMaterialCategory::Ore, 1.2f,
+      250.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.f, 0.f, 1.0f, 0, 0b0100 },
+    // ID 30 — Ore_Magnetite（磁鐵礦）：Density 5.2；磁性名單
+    { P::Static, 5.2f, false, 0, 0, E::Metal, true, 3.5f, 2, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.4f },
+    // ID 31 — Obsidian（黑曜石）：Density 2.6；硬度 4；抗爆 5；易碎 1.8
+    { P::Static, 2.6f, false, 0, 0, E::Earth, true, 4.0f, 3, 5.f, 0.4f, 255, I::None, false, EMaterialCategory::Stone, 1.8f },
+    // ID 32 — Brick（燒磚）：Density 1.9；硬度 2；抗爆 1.5
+    { P::Static, 1.9f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.5f, 0.2f, 255, I::None, false, EMaterialCategory::Stone, 1.0f },
+    // ID 33 — Sandstone（砂岩）：Density 2.2；硬度 1.5；破壞留沙
+    { P::Static, 2.2f, false, 0, 0, E::Earth, true, 1.5f, 1, 1.f, 0.f, 255, I::None, false, EMaterialCategory::Stone, 1.1f,
+      -1.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Sand },
+    // ID 34 — Permafrost（永凍土）：Density 1.4；硬度 2.5；滑 0.1；火元素命中變乾泥（Melt）
+    { P::Static, 1.4f, false, 0, 0, E::Ice, true, 2.5f, 1, 1.5f, 0.2f, 255, I::None, false, EMaterialCategory::Stone, 1.2f,
+      -1.f, M::Dirt_Dry, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.1f },
+    // ID 35 — Ancient_Stone（古岩）：Density 3.0；硬度 4.5；抗爆 6；魔抗 0.8
+    { P::Static, 3.0f, false, 0, 0, E::Earth, true, 4.5f, 3, 6.f, 0.8f, 255, I::None, false, EMaterialCategory::Stone, 0.9f },
+    // ID 36 — Gravel（礫石）：粉末（受重力）；Density 6.5（CA 比例尺，同沙）；硬度 0.6
+    { P::Powder, 6.5f, false, 0, 0, E::Earth, true, 0.6f, 0, 0.3f, 0.f, 255, I::None, false, EMaterialCategory::Soil, 0.5f },
+    // ID 37 — Glass（玻璃塊）：Opacity 40；易碎 2.5；硬度 0.8；抗爆 0.3
+    { P::Static, 2.5f, false, 0, 0, E::None, true, 0.8f, 0, 0.3f, 0.f, 40, I::None, true, EMaterialCategory::Stone, 2.5f },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -190,6 +225,21 @@ static const FLinearColor GMatColors[] =
     FLinearColor(0.85f, 0.88f, 0.90f, 0.47f),  // 20: Mist (白灰，透明度 0.47)
     FLinearColor(0.45f, 0.65f, 0.35f, 0.63f),  // 21: Miasma (紫綠，透明度 0.63)
     FLinearColor(0.30f, 0.18f, 0.22f, 1.f),    // 22: Wood_Rotten (暗褐帶紫，不透明)
+    FLinearColor(0.72f, 0.74f, 0.78f, 1.f),    // 23: Ore_Tin (銀灰)
+    FLinearColor(0.35f, 0.38f, 0.48f, 1.f),    // 24: Ore_Lead (藍灰)
+    FLinearColor(0.85f, 0.88f, 0.92f, 1.f),    // 25: Ore_Silver (亮銀)
+    FLinearColor(0.28f, 0.30f, 0.34f, 1.f),    // 26: Ore_Tungsten (深灰)
+    FLinearColor(0.80f, 0.85f, 0.90f, 1.f),    // 27: Ore_Platinum (冷白)
+    FLinearColor(0.55f, 0.90f, 0.95f, 1.f),    // 28: Ore_Diamond (淡青)
+    FLinearColor(0.90f, 0.85f, 0.25f, 1.f),    // 29: Ore_Sulfur (硫黃)
+    FLinearColor(0.20f, 0.20f, 0.26f, 1.f),    // 30: Ore_Magnetite (黑藍)
+    FLinearColor(0.08f, 0.06f, 0.12f, 1.f),    // 31: Obsidian (近黑紫)
+    FLinearColor(0.65f, 0.28f, 0.20f, 1.f),    // 32: Brick (磚紅)
+    FLinearColor(0.82f, 0.72f, 0.48f, 1.f),    // 33: Sandstone (沙黃)
+    FLinearColor(0.55f, 0.60f, 0.62f, 1.f),    // 34: Permafrost (冷灰)
+    FLinearColor(0.32f, 0.30f, 0.26f, 1.f),    // 35: Ancient_Stone (古黑褐)
+    FLinearColor(0.55f, 0.53f, 0.50f, 1.f),    // 36: Gravel (碎灰)
+    FLinearColor(0.80f, 0.92f, 0.95f, 0.40f),  // 37: Glass (淡青透明)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -215,6 +265,9 @@ static const TCHAR* const GMatNames[] =
     TEXT("金礦石"),   TEXT("火焰"),   TEXT("蒸汽"),   TEXT("灰燼"),   TEXT("煤礦"),
     TEXT("銅礦石"),   TEXT("魔法水晶"), TEXT("固定物"), TEXT("落葉"),
     TEXT("冰"),       TEXT("霧氣"),   TEXT("瘴氣"),   TEXT("腐木"),
+    TEXT("錫礦"),     TEXT("鉛礦"),   TEXT("銀礦"),   TEXT("鎢礦"),   TEXT("鉑金礦"),
+    TEXT("鑽石礦"),   TEXT("硫磺礦"), TEXT("磁鐵礦"), TEXT("黑曜石"), TEXT("燒磚"),
+    TEXT("砂岩"),     TEXT("永凍土"), TEXT("古岩"),   TEXT("礫石"),   TEXT("玻璃塊"),
 };
 
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
@@ -229,6 +282,53 @@ EItemId FMaterialRegistry::GetFragmentItem(EMaterialType Mat)
     uint8 ID = (uint8)Mat;
     if (ID >= GMatDataCount) return EItemId::None;
     return GMatData[ID].FragmentItem;
+}
+
+// ── 採集力需求（見 MaterialRegistry.h）──────────────────────────────────
+float FMaterialRegistry::GetRequiredPickPower(EMaterialType Mat)
+{
+    switch (Mat)
+    {
+    case EMaterialType::Stone_Cobble:   return 0.20f;   // 圓石：木鎬（20%）恰好能挖，徒手不能
+    case EMaterialType::Brick:          return 0.20f;
+    case EMaterialType::Sandstone:      return 0.20f;
+    case EMaterialType::Permafrost:     return 0.20f;
+    case EMaterialType::Ancient_Stone:  return 0.60f;
+    case EMaterialType::Ore_Sulfur:     return 0.10f;
+    case EMaterialType::Ore_Copper:     return 0.30f;
+    case EMaterialType::Ore_Tin:        return 0.30f;
+    case EMaterialType::Ore_Iron:       return 0.40f;
+    case EMaterialType::Ore_Lead:       return 0.40f;
+    case EMaterialType::Ore_Magnetite:  return 0.45f;
+    case EMaterialType::Ore_Silver:     return 0.50f;
+    case EMaterialType::Ore_Tungsten:   return 0.50f;
+    case EMaterialType::Ore_MagicCrystal: return 0.55f;
+    case EMaterialType::Ore_Gold:       return 0.60f;
+    case EMaterialType::Ore_Platinum:   return 0.60f;
+    case EMaterialType::Obsidian:       return 0.70f;
+    case EMaterialType::Ore_Diamond:    return 0.70f;
+    default:                            return 0.f;     // 煤、土、沙、礫石、玻璃等：不設限
+    }
+}
+
+float FMaterialRegistry::GetRequiredAxePower(EMaterialType /*Mat*/)
+{
+    return 0.f;   // 原木、樹葉、落葉、腐木：斧力 0%（徒手可砍樹，你決定）
+}
+
+bool FMaterialRegistry::CanHarvest(EMaterialType Mat, float PickPower, float AxePower, float DrillPower)
+{
+    constexpr float Eps = 0.001f;
+    switch (GetCategory(Mat))
+    {
+    case EMaterialCategory::Stone:
+    case EMaterialCategory::Ore:
+        return FMath::Max(PickPower, DrillPower) + Eps >= GetRequiredPickPower(Mat);
+    case EMaterialCategory::Wood:
+        return AxePower + Eps >= GetRequiredAxePower(Mat);
+    default:
+        return true;
+    }
 }
 
 float FMaterialRegistry::GetBrittleness(EMaterialType Mat)
@@ -268,6 +368,21 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Mist:             return PHYS_MAT_PATH("PM_Mist");
     case EMaterialType::Miasma:           return PHYS_MAT_PATH("PM_Miasma");
     case EMaterialType::Wood_Rotten:      return PHYS_MAT_PATH("PM_Wood_Rotten");
+    case EMaterialType::Ore_Tin:          return PHYS_MAT_PATH("PM_Ore_Tin");
+    case EMaterialType::Ore_Lead:         return PHYS_MAT_PATH("PM_Ore_Lead");
+    case EMaterialType::Ore_Silver:       return PHYS_MAT_PATH("PM_Ore_Silver");
+    case EMaterialType::Ore_Tungsten:     return PHYS_MAT_PATH("PM_Ore_Tungsten");
+    case EMaterialType::Ore_Platinum:     return PHYS_MAT_PATH("PM_Ore_Platinum");
+    case EMaterialType::Ore_Diamond:      return PHYS_MAT_PATH("PM_Ore_Diamond");
+    case EMaterialType::Ore_Sulfur:       return PHYS_MAT_PATH("PM_Ore_Sulfur");
+    case EMaterialType::Ore_Magnetite:    return PHYS_MAT_PATH("PM_Ore_Magnetite");
+    case EMaterialType::Obsidian:         return PHYS_MAT_PATH("PM_Obsidian");
+    case EMaterialType::Brick:            return PHYS_MAT_PATH("PM_Brick");
+    case EMaterialType::Sandstone:        return PHYS_MAT_PATH("PM_Sandstone");
+    case EMaterialType::Permafrost:       return PHYS_MAT_PATH("PM_Permafrost");
+    case EMaterialType::Ancient_Stone:    return PHYS_MAT_PATH("PM_Ancient_Stone");
+    case EMaterialType::Gravel:           return PHYS_MAT_PATH("PM_Gravel");
+    case EMaterialType::Glass:            return PHYS_MAT_PATH("PM_Glass");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -331,6 +446,25 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         // 對齊 Godot MaterialRegistry.cs:74（1~1，原 UE5 誤填 1~2）
         Out.Add(FItemDrop(EItemId::OreMagicCrystal, 1, 1));
         break;
+    // 2026-12-25 擴充：礦物同其他礦 1~2；石類掉自身方塊；礫石 90% 礫石／10% 燧石（參考 MC，你已定）
+    case EMaterialType::Ore_Tin:       Out.Add(FItemDrop(EItemId::OreTinRaw, 1, 2)); break;
+    case EMaterialType::Ore_Lead:      Out.Add(FItemDrop(EItemId::OreLeadRaw, 1, 2)); break;
+    case EMaterialType::Ore_Silver:    Out.Add(FItemDrop(EItemId::OreSilverRaw, 1, 2)); break;
+    case EMaterialType::Ore_Tungsten:  Out.Add(FItemDrop(EItemId::OreTungstenRaw, 1, 2)); break;
+    case EMaterialType::Ore_Platinum:  Out.Add(FItemDrop(EItemId::OrePlatinumRaw, 1, 2)); break;
+    case EMaterialType::Ore_Diamond:   Out.Add(FItemDrop(EItemId::OreDiamond, 1, 1)); break;
+    case EMaterialType::Ore_Sulfur:    Out.Add(FItemDrop(EItemId::OreSulfur, 1, 2)); break;
+    case EMaterialType::Ore_Magnetite: Out.Add(FItemDrop(EItemId::OreMagnetite, 1, 2)); break;
+    case EMaterialType::Obsidian:      Out.Add(FItemDrop(EItemId::BlockObsidian, 1, 1)); break;
+    case EMaterialType::Brick:         Out.Add(FItemDrop(EItemId::BlockBrick, 1, 1)); break;
+    case EMaterialType::Sandstone:     Out.Add(FItemDrop(EItemId::BlockSandstone, 1, 1)); break;
+    case EMaterialType::Permafrost:    Out.Add(FItemDrop(EItemId::BlockPermafrost, 1, 1)); break;
+    case EMaterialType::Ancient_Stone: Out.Add(FItemDrop(EItemId::BlockAncientStone, 1, 1)); break;
+    case EMaterialType::Gravel:
+        Out.Add(FItemDrop(EItemId::BlockGravel, 1, 1, 0.9f));
+        Out.Add(FItemDrop(EItemId::MaterialFlint, 1, 1, 0.1f));
+        break;
+    case EMaterialType::Glass:         Out.Add(FItemDrop(EItemId::MaterialGlass, 1, 1)); break;
     default: break;
     }
     return Out;

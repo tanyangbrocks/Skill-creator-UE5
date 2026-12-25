@@ -69,7 +69,7 @@ AVoxelWorldActor* AVoxelWorldActor::FindInWorld(UWorld* World)
     return nullptr;
 }
 
-void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
+void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked)
 {
     if (Tiles.Num() == 0) { HideHighlight(); return; }
     if (!HighlightMesh) return;
@@ -83,7 +83,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
 
     const float Half = WorldScale::TileSizeCm * 0.5f + 0.5f;
     DrawDebugBox(GetWorld(), Center, FVector(Half), FQuat::Identity,
-                 FColor::Cyan, false, 0.05f, 0, 1.5f);
+                 bBlocked ? FColor::Red : FColor::Cyan, false, 0.05f, 0, 1.5f);
 
     // 整次採掘的影響範圍外接框（黃色）：對全部 tile 算 world-space bounding box，
     // 概括這次按下去會挖掉的整個體積，不是只有中心那 1 格
@@ -94,7 +94,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
             Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
         const FVector Margin(WorldScale::TileSizeCm * 0.5f);
         DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
-                     FQuat::Identity, FColor::Yellow, false, 0.05f, 0, 2.f);
+                     FQuat::Identity, bBlocked ? FColor::Red : FColor::Yellow, false, 0.05f, 0, 2.f);
     }
 }
 

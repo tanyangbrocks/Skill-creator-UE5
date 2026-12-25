@@ -28,6 +28,8 @@ public:
     // ── 計算屬性（套用裝備加成；DefFlat/MpBonus 加總全部裝備欄）─────
     UFUNCTION(BlueprintPure, Category="Equipment") float GetTotalDefFlat()  const;
     UFUNCTION(BlueprintPure, Category="Equipment") float GetTotalMpBonus()  const;
+    // 身上裝備的質量總和（kg；FItemData::Mass）。加進玩家有效質量（你已定，2026-12-25）
+    float GetTotalEquipmentMass() const;
 
     // 從背包熱鍵欄槽位裝備，舊裝備退回背包（依 FItemData.EquipSlot 決定要裝到哪個欄位）
     UFUNCTION(BlueprintCallable, Category="Equipment")
