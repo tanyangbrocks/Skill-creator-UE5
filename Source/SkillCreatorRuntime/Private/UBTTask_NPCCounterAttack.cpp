@@ -6,6 +6,7 @@
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
+#include "GridMoveTiming.h"
 #include "MaterialType.h"
 #include "EngineUtils.h"
 
@@ -50,25 +51,29 @@ EBTNodeResult::Type UBTTask_NPCCounterAttack::ExecuteTask(UBehaviorTreeComponent
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) return EBTNodeResult::Succeeded;
 
-    FGridPos Cur = NPos;
-    const int32 Dx = FMath::Sign(PPos.X - Cur.X);
-    const int32 Dz = FMath::Sign(PPos.Z - Cur.Z);
-
-    auto TryStep = [&](int32 StepX, int32 StepZ) -> bool
+    // 時間制移動（遊戲單位/秒）
+    const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, OwnerComp.GetWorld()->GetDeltaSeconds(), GridMove::NpcSecPerUnit);
+    for (int32 i = 0; i < MoveSteps; ++i)
     {
-        if (StepX == 0 && StepZ == 0) return false;
-        const FGridPos Next(Cur.X + StepX, Cur.Y, Cur.Z + StepZ);
-        if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) return false;
-        Cur = Next;
-        return true;
-    };
+        FGridPos Cur = NPC->GridPosition;
+        if (Cur.ChebyshevDistance(PPos) <= AttackRangeTiles) break;
+        const int32 Dx = FMath::Sign(PPos.X - Cur.X);
+        const int32 Dz = FMath::Sign(PPos.Z - Cur.Z);
 
-    if (!TryStep(Dx, Dz))
-        if (!TryStep(Dx, 0))
-            TryStep(0, Dz);
+        auto TryStep = [&](int32 StepX, int32 StepZ) -> bool
+        {
+            if (StepX == 0 && StepZ == 0) return false;
+            const FGridPos Next(Cur.X + StepX, Cur.Y, Cur.Z + StepZ);
+            if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) return false;
+            Cur = Next;
+            return true;
+        };
 
-    if (Cur != NPos)
-    {
+        if (!TryStep(Dx, Dz))
+            if (!TryStep(Dx, 0))
+                TryStep(0, Dz);
+
+        if (Cur == NPC->GridPosition) break;
         NPC->GridPosition = Cur;
         NPC->SetActorLocation(WorldScale::TileToWorld(Cur, NPC->CachedVoxelWorld->WorldHeight));
     }

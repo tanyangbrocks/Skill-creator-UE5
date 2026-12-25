@@ -13,6 +13,7 @@
 #include "NPCIdentity.h"
 #include "NPCActionTypes.h"
 #include "CreatureTypes.h"
+#include "GridKnockbackMover.h"
 #include "ANPCCharacter.generated.h"
 
 class UAbilitySystemComponent;
@@ -104,6 +105,7 @@ public:
     // NAV-2: 路徑快取（UBTTask_WanderRandomly / NPCFollow / NPCFlee 讀寫）
     TArray<FGridPos> CachedPath;
     int32            PathStep    = 0;
+    float            MoveAccum   = 0.f;   // 移動時間累積（GridMove::ConsumeSteps；遊戲單位/秒計速）
     FGridPos         CachedGoal;
     bool             bPathDirty  = true;
     UPROPERTY() float    WanderRetryTimer = 0.f;
@@ -137,21 +139,42 @@ public:
     virtual FCharacterStats&       GetStats()       override { return Stats; }
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual ECreatureKind          GetCreatureKind() const override { return ECreatureKind::NPC; }
+    virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒（與玩家同尺寸）
     virtual bool                   IsHostile()       const override { return Disposition == ENPCDisposition::Hostile; }
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }
     virtual IElementalTarget*      AsElementalTarget()      override { return this; }
     virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg); }
+    virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+    virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual float GetStatusHitRatePenalty() const override;
     virtual float GetStatusDefensePenalty()   const override;
+    virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;
     virtual bool  IsInvincible()              const override;
     virtual float GetStatusAttackPenalty()    const override;
     virtual bool  HasBasicElemResistance()    const override;
 
     // B-3 管線（ICombatant override，FCombatResolver 統一公式）；命中敵人 → Disposition=Hostile
-    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr) override;
-    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr) override;
-    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr) override;
+    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
+    void TickKnockback(float DeltaTime);
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        return KnockbackMover.bActive
+            ? KnockbackMover.Dir * Knockback::SpeedTilesPerSec(KnockbackMover.Distance, KnockbackMover.Duration, KnockbackMover.Elapsed)
+            : FVector2D::ZeroVector;
+    }
+    virtual void CancelKnockbackMotion() override { KnockbackMover.bActive = false; }
+    bool IsKnockedBack() const { return KnockbackMover.bActive; }
+    // 不能移動（結凍、暈眩、硬直等行動封鎖）：AI 移動節點用
+    bool IsMovementBlocked() const;
+    FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
     void TakeDamageAmount(float Amount);
 

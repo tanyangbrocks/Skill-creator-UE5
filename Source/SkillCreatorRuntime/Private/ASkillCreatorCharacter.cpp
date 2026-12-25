@@ -8,6 +8,9 @@
 #include "UCharacterStateComponent.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "Phenomenon.h"
+#include "AMirrorImageActor.h"
+#include "GearData.h"
 #include "AbnormalStatusEffects.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
@@ -29,6 +32,7 @@
 #include "ItemData.h"
 #include "EquipmentSlot.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
 #include "CharacterSaveData.h"
 #include "AFloatingDamageActor.h"
 #include "SpellSaveSystem.h"
@@ -158,11 +162,7 @@ void ASkillCreatorCharacter::BeginPlay()
     SetCameraMode(CameraMode);  // 套用初始模式的 ArmLength / CameraLag / 旋轉設定
 
     // T-01: 清除跨 PIE session 殘留的全域狀態
-    FExecutionContext::GlobalVars.Empty();
-    FExecutionContext::GlobalLists.Empty();
-    FExecutionContext::TaskCounters.Empty();
-    FExecutionContext::TaskCounterReached.Empty();
-    FExecutionContext::bTraceMode = false;
+    USpellCaster::GetSharedGlobalState()->Reset();
 
     // B-4: HP/MP 每 0.5s 一跳的 regen 計時器（對應設計文件「每 0.5 秒恢復的量」）
     // 速率單位為「/秒」（Godot CharacterStats.cs），所以每跳應用 rate * 0.5f
@@ -369,11 +369,12 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
 void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    TickKnockback(DeltaTime);
 
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
     {
-        ActiveManaSlots[0].Max      = Stats.MaxMpBase;
+        ActiveManaSlots[0].Max      = GetMaxMp();
         ActiveManaSlots[0].RegenRate = Stats.MpRegenRate;
     }
     // MP/HP regen 移至 B-4 TickRegen()（0.5s 計時器）；此處只同步 CurrentMp 供 HUD 讀取
@@ -466,7 +467,11 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 
     // 採掘高亮：每幀追蹤玩家視線，顯示即將被採掘的整個範圍（不只是中心 1 格）
     if (CachedVoxelWorld)
-        CachedVoxelWorld->ShowHighlight(ComputeHighlightTiles());
+    {
+        bHighlightBlocked = false;
+        const TArray<FGridPos> HL = ComputeHighlightTiles();
+        CachedVoxelWorld->ShowHighlight(HL, bHighlightBlocked);   // 手上的力不夠時線框畫紅色
+    }
 
     // 放置冷卻：每幀減算（對應 Godot Main.cs _process 中 PlaceCooldown 每幀倒數，不依賴右鍵是否按住）
     if (PlaceCooldown > 0.f)
@@ -488,9 +493,9 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         {
             FVector CamLoc; FRotator CamRot;
             DbgPC->GetPlayerViewPoint(CamLoc, CamRot);
-            const FVector LookWorld = CamLoc + CamRot.Vector() * (5.f * WorldScale::TileSizeCm);
+            const FVector LookWorld = CamLoc + CamRot.Vector() * WorldScale::GeCm(0.3f);   // 鏡頭前方探測點 0.3 格（原 5 tile）
             const int32 TH = CachedVoxelWorld->GetTileWorld()
-                           ? CachedVoxelWorld->GetTileWorld()->Height : 256;
+                           ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight;
             LookTile = WorldScale::WorldToTile(LookWorld, TH);
         }
 
@@ -583,6 +588,7 @@ float ASkillCreatorCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ASkillCreatorCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ASkillCreatorCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;
@@ -596,7 +602,7 @@ void ASkillCreatorCharacter::ApplyElementalAuraImmediate(ESkillElementType Elem,
     if (AuraComp) AuraComp->ApplyImmediate(Elem, Duration, this);
 }
 
-void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* Attacker)
+void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* Attacker, const FAttackerInfo* AttackerInfo)
 {
     // S-4 防禦/彈反判定（先於命中/閃避計算）
     if (IsGuarding())
@@ -616,7 +622,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
         PhysAtk *= 0.5f;
     }
 
-    if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk))
+    if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo))
         return;  // miss / dodge：跳過元素接觸（未命中不接觸）
 
     // 元素接觸：攻擊者 NativeElement → 玩家；玩家防具 Element → 攻擊者
@@ -656,14 +662,14 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
     }
 }
 
-void ASkillCreatorCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ASkillCreatorCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ASkillCreatorCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ASkillCreatorCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 // B-4：HP/MP 0.5s regen（速率單位為「/秒」，每跳 × 0.5f）
@@ -742,6 +748,11 @@ void ASkillCreatorCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
     SetActorLocation(WorldScale::TileToWorld(Snap.Position, WorldH));
 }
 
+bool ASkillCreatorCharacter::OccupiesTile(FGridPos Pos) const
+{
+    return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);
+}
+
 FGridPos ASkillCreatorCharacter::GetPosition() const
 {
     int32 WorldH = WorldScale::DefaultWorldHeight;
@@ -760,7 +771,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
     const FGridPos Pos = WorldScale::WorldToTile(GetActorLocation(), TW->Height);
     const EMaterialType CurTileMat  = TW->GetTile(Pos.X, Pos.Y, Pos.Z);     // 身體所在格
     const EMaterialType FloorMat    = TW->GetTile(Pos.X, Pos.Y + 1, Pos.Z); // 腳下格（UE5 Y-down）
-    const FMaterialData& CurData    = FMaterialRegistry::Get(CurTileMat);
+    const FMaterialData  CurData    = TW->GetEffectiveMaterialData(Pos.X, Pos.Y, Pos.Z);   // 含臨時覆蓋（汙濁等）
     const FMaterialData& FloorData  = FMaterialRegistry::Get(FloorMat);
 
     // 原有 DPS（Fire/Lava 接觸傷害）
@@ -786,6 +797,12 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         if (ContactElem != ESkillElementType::None)
             AuraComp->Apply(ContactElem, 3.f, this);
     }
+
+    // 蒸氣暴露（沸騰反應的實體效果）：碰到蒸氣附加「視線遮蔽：霧」，身處蒸氣每 2 秒 +1 層燒傷
+    if (SpecialStatusComp)
+        SpecialStatusComp->TickSteamExposure(CurTileMat == EMaterialType::Steam, DeltaTime);
+    if (SpecialStatusComp)
+        SpecialStatusComp->TickFogContact(CurData.ContactEffect == EContactEffect::FogVision, DeltaTime);   // 霧氣（Mist）
 
     // P-13/P-14/P-15: 僅在非飛行狀態下修改地面移速與摩擦
     if (!IsFlying())
@@ -1182,6 +1199,70 @@ void ASkillCreatorCharacter::OnJumpReleased()
         LaunchCharacter(FVector(0.f, 0.f, Bonus), false, false);
 }
 
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ASkillCreatorCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive()) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (bKnockActive)
+    {
+        const float Remaining = KnockDistance * (1.f - Knockback::Progress(KnockElapsed / FMath::Max(KnockDuration, 0.01f)));
+        if (Remaining >= DistanceTiles) return;
+    }
+    FVector2D N = Dir.GetSafeNormal();
+    if (N.IsNearlyZero()) N = FVector2D(1.0, 0.0);
+    KnockDirWorld = FVector(N.X, N.Y, 0.0);       // 格座標 X→世界 X、格座標 Z→世界 Y
+    KnockDistance = DistanceTiles;
+    KnockDuration = FMath::Max(DurationSec, 0.01f);
+    KnockElapsed  = 0.f;
+    KnockDone     = 0.f;
+    bKnockActive  = true;
+    // 上揚：給一個能抬高 UpTiles 格的向上初速（v = √(2·g·h)，g 取角色移動元件的有效重力）
+    if (UpTiles >= 1.f)
+    {
+        const float G = FMath::Abs(GetCharacterMovement()->GetGravityZ());
+        LaunchCharacter(FVector(0.f, 0.f, FMath::Sqrt(2.f * G * UpTiles * WorldScale::TileSizeCm)), false, false);
+    }
+}
+
+void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
+{
+    if (!bKnockActive || !IsAlive()) return;
+    KnockElapsed += DeltaTime;
+    const float X      = FMath::Clamp(KnockElapsed / KnockDuration, 0.f, 1.f);
+    const float Travel = KnockDistance * Knockback::Progress(X);
+    const float DeltaTiles = Travel - KnockDone;
+    KnockDone = Travel;
+    if (DeltaTiles > 0.f)
+    {
+        FHitResult Hit;
+        AddActorWorldOffset(KnockDirWorld * (DeltaTiles * WorldScale::TileSizeCm), /*bSweep=*/true, &Hit);
+        if (Hit.bBlockingHit)
+        {
+            // 撞擊傷害：只取垂直於碰撞面的速度分量（與墜落傷害同一套 ImpactDamage）
+            const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+            const float Vn    = Speed * FMath::Abs(static_cast<float>(FVector::DotProduct(KnockDirWorld, Hit.ImpactNormal)));
+            FCombatResolver::ResolveCollision(*this, nullptr, Vn);   // 撞牆：對方是無限重的牆
+            bKnockActive = false;
+            return;
+        }
+        // 撞實體：身體所在格有其他實體 → 總動能按質量反比分配給雙方，擊退停止
+        if (UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
+        {
+            if (ICombatant* Other = Reg->FindAnyAt(GetPosition(), this))
+            {
+                const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+                FCombatResolver::ResolveCollisionMomentum(*this, Other, Speed, FVector2D(KnockDirWorld.X, KnockDirWorld.Y));
+                bKnockActive = false;
+                return;
+            }
+        }
+    }
+    if (X >= 1.f) bKnockActive = false;
+}
+
 void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 {
     // P-16: Restitution — 在 Super 之前讀落下速度（Super 之後移動元件才清零 Z 速）
@@ -1189,6 +1270,20 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 
     Super::Landed(Hit);
     JumpCount = 0;
+
+    // 墜落傷害（docs/設定-擊退.md §六）：撞擊動能 ½mv²，v＝落地前的下落速度（格/秒）；真實傷害。
+    // 飛行狀態不算；取消飛行後落地照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣），
+    // 取消飛行只讓重力接手，所以傷害隨落下高度增加。
+    // K 與安全閾值是暫代值（ImpactDamage.h）。
+    const bool bWasFastFallAttack = bFastFallAttack;
+    bFastFallAttack = false;
+    if (MovementState != EPlayerMovementState::Flying && !bWasFastFallAttack && FallSpeedZ > 1.f)
+    {
+        const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
+        const float FallDmg    = ImpactDamage::FallDamage(GetEffectiveMass(), SpeedTiles);
+        FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
+    }
+
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
     if (MovementState == EPlayerMovementState::Rolling
      || MovementState == EPlayerMovementState::Sliding) return;
@@ -1326,8 +1421,8 @@ void ASkillCreatorCharacter::FlyDown()
     MovementState = EPlayerMovementState::Grounded;
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
-    // 向下衝量 = 3x WalkSpeed（讓玩家快速落地）
-    LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
+    // 2026-12-24 使用者決定：取消飛行只讓重力接手（原本一按就給 3× 步行速度的向下衝量＝終端速度，
+    // 加上墜落傷害會一按必死）。落地速度由實際下落高度決定，傷害隨高度增加。
 }
 
 // ── S-3 鎖敵 ─────────────────────────────────────────────────────────────
@@ -1400,12 +1495,14 @@ void ASkillCreatorCharacter::PerformLightAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, GameUnit, this);   // 打到鏡像假身：假身消失
+    const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= GameUnit)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
             OnAttackHit.Broadcast(EAttackType::Light, E);
         }
@@ -1421,11 +1518,12 @@ void ASkillCreatorCharacter::OnToggleCameraMode()
 
 void ASkillCreatorCharacter::OnDebugTrace()
 {
-    FExecutionContext::bTraceMode = !FExecutionContext::bTraceMode;
+    FSpellGlobalState& Globals = USpellCaster::GetSharedGlobalState().Get();
+    Globals.bTraceMode = !Globals.bTraceMode;
     if (GEngine)
         GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow,
             FString::Printf(TEXT("[F3] TraceMode: %s"),
-                FExecutionContext::bTraceMode ? TEXT("ON") : TEXT("OFF")));
+                Globals.bTraceMode ? TEXT("ON") : TEXT("OFF")));
 }
 
 void ASkillCreatorCharacter::OnDebugSnapshotTake()
@@ -1532,6 +1630,24 @@ void ASkillCreatorCharacter::HandleSpellInput()
 // ── Mining / Placement ──────────────────────────────────────────────────
 // 對應 Godot Main.cs:1197-1287（採掘/放置主迴圈）+ PlayerController.cs:430-471（TickMining）。
 
+// 採掘範圍內「挖不了」的格子數（非空、手上的力不夠）與總非空格數。
+// 規則（你已定）：挖不了的超過範圍的 1% → 整次不能挖；1% 以內的挖不了的格子跳過、其餘照挖。
+static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacementShape Shape, int32 Radius,
+                             float Pick, float Axe, float Drill, int32& OutBlocked, int32& OutTotal)
+{
+    OutBlocked = 0; OutTotal = 0;
+    auto Visit = [&](int32 x, int32 y, int32 z)
+    {
+        const EMaterialType M = TW->GetTile(x, y, z);
+        if (M == EMaterialType::Air) return;
+        ++OutTotal;
+        if (!FMaterialRegistry::CanHarvest(M, Pick, Axe, Drill)) ++OutBlocked;
+    };
+    Visit(Center.X, Center.Y, Center.Z);
+    for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+        if (Off != FIntVector::ZeroValue) Visit(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z);
+}
+
 void ASkillCreatorCharacter::OnMine()
 {
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
@@ -1635,11 +1751,21 @@ void ASkillCreatorCharacter::OnMine()
     const EMaterialType TargetMat = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
 
-    const int32 ActiveToolTier = InventoryComp ? InventoryComp->GetActiveToolTier() : 0;
-    if (!MatData.bIsMineable || MatData.RequiredToolTier > ActiveToolTier)
+    // 2026-12-25：改用採集力判定（鎬力／斧力／鑽力 ≥ 材質所需）取代舊的工具階；徒手＝0（不能挖石與礦、可砍樹）
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    if (!MatData.bIsMineable || !FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP))
     {
         CancelMining();
         return;
+    }
+    {
+        // 範圍內挖不了的格子超過 1% → 整次不能挖（完美移除放置物的路線另算，見下）
+        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        int32 Blocked = 0, Total = 0;
+        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
+        if (Blocked * 100 > Total) { CancelMining(); return; }
     }
 
     // 換目標 → 重置進度
@@ -1659,7 +1785,7 @@ void ASkillCreatorCharacter::OnMine()
     }
     MiningProgress += SpeedMult * GetWorld()->GetDeltaSeconds() * 60.f;
 
-    if (MiningProgress < MatData.Hardness)
+    if (MiningProgress < TW->GetEffectiveHardness(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MatData))   // 含臨時覆蓋（蝕金、凍土等）
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
@@ -1687,7 +1813,8 @@ void ASkillCreatorCharacter::OnMine()
         const int32 UnitId = HitUnit->PlacedUnitId;
         Registry.Unregister(UnitId);  // 對應 Main.cs:1218 RemoveUnit（先於摧毀，避免 NotifyDestroyed 競爭）
         for (const FIntVector& P : Remaining)
-            if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air)
+            if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air
+                && FMaterialRegistry::CanHarvest(TW->GetTile(P.X, P.Y, P.Z), PickP, AxeP, DrillP))
                 TW->DestroyTile(P.X, P.Y, P.Z, EDestroyReason::ShapeMining);
     }
     else
@@ -1700,7 +1827,8 @@ void ASkillCreatorCharacter::OnMine()
             const int32 tx = Hit.HitCell.X + Off.X;
             const int32 ty = Hit.HitCell.Y + Off.Y;
             const int32 tz = Hit.HitCell.Z + Off.Z;
-            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air)
+            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air
+                && FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
                 TW->DestroyTile(tx, ty, tz, EDestroyReason::ShapeMining);
         }
     }
@@ -1739,8 +1867,20 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
     if (!MatData.bIsMineable) return {};
 
-    const int32 ActiveToolTier = InventoryComp ? InventoryComp->GetActiveToolTier() : 0;
-    if (MatData.RequiredToolTier > ActiveToolTier) return {};
+    // 採集力不夠（或範圍內挖不了的超過 1%）：只標出中心格、線框畫紅（2026-12-25）
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    {
+        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        int32 Blocked = 0, Total = 0;
+        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
+        if (!FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP) || Blocked * 100 > Total)
+        {
+            bHighlightBlocked = true;
+            return { Target };
+        }
+    }
 
     EPlacementShape Shape = EPlacementShape::Cube;
     int32 Radius = WorldScale::DefaultShapeRadius;
@@ -1875,6 +2015,49 @@ void ASkillCreatorCharacter::OnPlace()
     if (Stack.IsEmpty()) return;
 
     const FItemData& Data = FItemRegistry::Get(Stack.ItemId);
+
+    // 桶子（鐵桶、水桶、岩漿桶、泥桶；你已定，2026-12-25）：
+    //  空鐵桶右鍵對著靜水／岩漿／泥 → 撈取形狀範圍內同種格子，變成水桶／岩漿桶／泥桶（流動水不能撈）；
+    //  滿桶右鍵對著面 → 在形狀範圍內的空氣格倒出該材質（水倒出成靜水），變回空鐵桶。
+    //  範圍沿用形狀選單的形狀與半徑（容量的算法是我補的，待確認）；還沒做：以實體物品丟出＝灑出並變回鐵桶。
+    if (Stack.ItemId == EItemId::ToolIronBucket || Stack.ItemId == EItemId::ToolWaterBucket
+        || Stack.ItemId == EItemId::ToolLavaBucket || Stack.ItemId == EItemId::ToolMudBucket)
+    {
+        EPlacementShape BShape = EPlacementShape::Cube; int32 BRadius = WorldScale::DefaultShapeRadius;
+        if (HUD) { BShape = HUD->ActiveShape; BRadius = HUD->PlaceRadius; }
+        const FGridPos BPlayer = GetPosition();
+        const TArray<FIntVector> BOffs = FPlacementShape::GetOffsets(BShape, BRadius);
+        if (Stack.ItemId == EItemId::ToolIronBucket)
+        {
+            const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+            EItemId Full = EItemId::None;
+            if (Target == EMaterialType::Water_Still)    Full = EItemId::ToolWaterBucket;
+            else if (Target == EMaterialType::Lava)      Full = EItemId::ToolLavaBucket;
+            else if (Target == EMaterialType::Mud)       Full = EItemId::ToolMudBucket;
+            if (Full == EItemId::None) return;
+            if (BPlayer.EuclideanDistance(FGridPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
+            TW->SetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EMaterialType::Air);
+            for (const FIntVector& Off : BOffs)
+                if (Off != FIntVector::ZeroValue && TW->GetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z) == Target)
+                    TW->SetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z, EMaterialType::Air);
+            InventoryComp->Slots[Idx] = FItemStack(Full, 1);
+        }
+        else
+        {
+            const EMaterialType Pour = Stack.ItemId == EItemId::ToolWaterBucket ? EMaterialType::Water_Still
+                                     : Stack.ItemId == EItemId::ToolLavaBucket  ? EMaterialType::Lava : EMaterialType::Mud;
+            const FIntVector Center = Hit.HitCell + Hit.FaceNormal;
+            if (BPlayer.EuclideanDistance(FGridPos(Center.X, Center.Y, Center.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
+            if (TW->GetTile(Center.X, Center.Y, Center.Z) != EMaterialType::Air) return;
+            TW->SetTile(Center.X, Center.Y, Center.Z, Pour);
+            for (const FIntVector& Off : BOffs)
+                if (Off != FIntVector::ZeroValue && TW->GetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z) == EMaterialType::Air)
+                    TW->SetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z, Pour);
+            InventoryComp->Slots[Idx] = FItemStack(EItemId::ToolIronBucket, 1);
+        }
+        return;
+    }
+
     if (!Data.bIsPlaceable) return;
     if (Data.PlaceAs == EMaterialType::Air && Data.PlaceAsActor == nullptr) return;
 
@@ -2014,6 +2197,35 @@ void ASkillCreatorCharacter::UseConsumable()
     if (!InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
 
     const EItemId ItemId = InventoryComp->Slots[Idx].ItemId;
+
+    // 打火石（你已定）：瞄準可燃方塊→點燃；瞄準其他方塊的空氣面→在那一格放 1 格火；水中無效；不消耗、不限耐久
+    if (ItemId == EItemId::ToolFlintSteel)
+    {
+        FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+        APlayerController* PC = Cast<APlayerController>(GetController());
+        if (!TW || !PC) return;
+        FVector CamLoc; FRotator CamRot;
+        PC->GetPlayerViewPoint(CamLoc, CamRot);
+        const FRaycastResult3D Hit = TW->Raycast(
+            WorldScale::WorldToTileF(CamLoc, TW->Height),
+            WorldScale::DirToVoxel(CamRot.Vector()),
+            static_cast<float>(WorldScale::MiningRangeTiles));
+        if (!Hit.bHit) return;
+        const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+        const FMaterialData& TD = FMaterialRegistry::Get(Target);
+        if (TD.bFlammable || TD.AutoignitionTemp >= 0.f)
+        {
+            TW->IgniteMaterial(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+        }
+        else
+        {
+            const FIntVector F = Hit.HitCell + Hit.FaceNormal;
+            if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
+                TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(FMath::RandRange(30, 90)))));
+        }
+        return;
+    }
+
     InventoryComp->Consume(Idx, 1);
 
     // 物品元素：施加到使用者自身 AuraComp（藥水/食物的元素效果）
@@ -2110,18 +2322,34 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+        AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
+        const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
             if (!E || !E->IsAlive()) continue;
             if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
             {
-                E->TakePhysicalDamage(PhysAtk, &Stats);
+                E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+                ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio));   // 蓄力攻擊擊退 3~12 格
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
             }
         }
     }
     ApplyLocomotionAnim();
+}
+
+// 近戰擊退：方向＝由玩家指向目標（水平），擊退力 P 走通用公式（質量、抗擊退、霸體）。
+void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P)
+{
+    if (!Target || P <= 0.f || !Target->IsAlive()) return;
+    AActor* TA = Target->AsActor();
+    if (!TA) return;
+    const FVector D = TA->GetActorLocation() - GetActorLocation();
+    FKnockbackSpec Spec;
+    Spec.Dir = FVector2D(D.X, D.Y);              // 世界 X→格座標 X、世界 Y→格座標 Z
+    Spec.ForceLevel = P;
+    FCombatResolver::ApplyKnockback(*Target, Spec);
 }
 
 void ASkillCreatorCharacter::PerformHeavyAttack()
@@ -2142,13 +2370,16 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
+    const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+            ApplyMeleeKnockback(E, Knockback::HeavyAttackP);                  // 重攻擊擊退 5 格
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
         }
     }
@@ -2242,6 +2473,7 @@ void ASkillCreatorCharacter::StartFastFall()
 {
     if (IsFlying()) { FlyDown(); return; }
     if (!GetCharacterMovement()->IsFalling()) return;
+    bFastFallAttack = true;   // 快速墜落算攻擊，這次落地不計墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 
@@ -2364,7 +2596,7 @@ void ASkillCreatorCharacter::EndCarry(FVector ThrowVelocityCms)
 
 AActor* ASkillCreatorCharacter::FindNearestPickable() const
 {
-    const float PickupRadiusCm = WorldScale::TileSizeCm * 3.f;
+    const float PickupRadiusCm = WorldScale::Units(1.5f) * WorldScale::TileSizeCm;   // 1.5 遊戲單位（與掉落物 PickupRadius 一致；原本 3 tile＝19 cm）
     TArray<AActor*> Overlaps;
     GetOverlappingActors(Overlaps);
     AActor* Best = nullptr;
@@ -2380,3 +2612,30 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
     }
     return Best;
 }
+
+bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
+
+bool ASkillCreatorCharacter::HasMagneticItem() const
+{
+    if (!InventoryComp) return false;
+    for (const FItemStack& S : InventoryComp->Slots)
+        if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) return true;
+    return !InventoryComp->OffhandSlot.IsEmpty() && Phenomenon::IsMagneticItem(InventoryComp->OffhandSlot.ItemId);
+}
+
+float ASkillCreatorCharacter::GetEffectiveMass() const
+{
+    return Stats.Mass + (EquipmentComp ? EquipmentComp->GetTotalEquipmentMass() : 0.f);
+}
+
+float ASkillCreatorCharacter::GetMaxMp() const
+{
+    return Stats.MaxMpBase + (EquipmentComp ? EquipmentComp->GetTotalMpBonus() : 0.f);
+}
+
+float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
+{
+    return EquipmentComp ? EquipmentComp->GetTotalDefFlat() * GearData::DefenseToPhysical : 0.f;
+}
+

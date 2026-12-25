@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Instruction.h"
 #include "FBlockNode.h"
+#include "CondExpr.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  FSpellCompiler — 將 FBlockNode AST 編譯為 FInstruction 陣列
@@ -17,11 +18,18 @@ class ABILITYSYSTEM_API FSpellCompiler
 {
 public:
     // TotemSlotMap: totemId → slotRef（供 BlockType::Totem 積木轉換）
+    // 把使用條件編成獨立片段：執行完後變數 GuardResultVar（"_guard"）為 1（條件成立）或 0。
+    // 施放端在扣 MP 之前用 FExecutionLoop::EvaluateGuard 跑它。
+    static TArray<FInstruction> CompileGuard(const FCondExpr& Expr);
+
     static TArray<FInstruction> Compile(
         const TArray<TUniquePtr<FBlockNode>>& Blocks,
         const TMap<FName, FName>& TotemSlotMap = TMap<FName, FName>());
 
 private:
+    static void EmitArms(const FBlockNode& Block, EOpCode JumpOp,
+                         TArray<FInstruction>& Code, const TMap<FName, FName>& Tsm);
+
     static void EmitList(const TArray<TUniquePtr<FBlockNode>>& Blocks,
                          TArray<FInstruction>& Code,
                          const TMap<FName, FName>& Tsm);
@@ -29,6 +37,15 @@ private:
     static void EmitBlock(const FBlockNode& Block,
                           TArray<FInstruction>& Code,
                           const TMap<FName, FName>& Tsm);
+
+    // 從 Block.Params["condExpr"] 讀取條件運算式；沒有或不合法回傳 false（不合法會記警告）
+    static bool ReadCondExpr(const FBlockNode& Block, FCondExpr& Out);
+
+    // 把運算式編成短路跳轉鏈：bJumpWhen 為 false → 運算式為「假」時跳走、為「真」時往下執行；
+    // true → 相反。要跳走的指令索引放進 Patches，由呼叫端之後統一指到目標。
+    static void EmitCondExpr(const FCondExpr& E, int32 NodeIdx, bool bJumpWhen,
+                             TArray<FInstruction>& Code, TArray<int32>& Patches);
+    static void PatchTargets(TArray<FInstruction>& Code, const TArray<int32>& Indices, int32 TargetPC);
 
     // 從 Block.Params["cond"] 讀取 FConditionArgs
     static FConditionArgs ReadCond(const FBlockNode& Block);

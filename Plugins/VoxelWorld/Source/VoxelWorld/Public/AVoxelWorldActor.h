@@ -137,7 +137,8 @@ public:
     // box 近似——Cube 形狀時這就是精確邊界，Sphere/Cylinder 等圓形形狀則是寬鬆外接框，
     // 仍能讓玩家掌握大致影響範圍，避免引入額外的程序網格生成複雜度）。
     // 傳空陣列＝隱藏。
-    void ShowHighlight(const TArray<FGridPos>& Tiles);
+    // bBlocked＝手上的採集力不夠（鎬力／斧力／鑽力），線框畫紅色（2026-12-25）
+    void ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked = false);
     void HideHighlight();
 
     // ── AActor ────────────────────────────────────────────────────

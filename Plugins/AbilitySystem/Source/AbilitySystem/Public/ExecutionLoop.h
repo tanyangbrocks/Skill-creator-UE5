@@ -18,6 +18,10 @@ public:
 
     void ResetTick() { ExecutionsThisTick = 0; }
 
+    // 評估使用條件片段（FSpellCompiler::CompileGuard 的結果）：跑到結束後讀變數 _guard。
+    // Ctx 須已注入與正式施放相同的查詢函式。沒跑完或沒有結果一律視為不通過（保守）。
+    static bool EvaluateGuard(FExecutionContext& Ctx);
+
     // 執行一步；回傳 false 表示本幀預算耗盡
     bool Step(FExecutionContext& Ctx, float DeltaTime);
 

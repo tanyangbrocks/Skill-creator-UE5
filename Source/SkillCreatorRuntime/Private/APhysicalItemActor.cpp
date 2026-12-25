@@ -3,6 +3,11 @@
 #include "MaterialRegistry.h"
 #include "ItemRegistry.h"
 #include "WorldScale.h"
+#include "TileWorld3D.h"
+#include "ICombatant.h"
+#include "FCombatResolver.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "ASkillCreatorCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -26,7 +31,7 @@ APhysicalItemActor::APhysicalItemActor()
     // 撿取偵測用球形碰撞（Query Only，不做物理模擬）
     PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
     PickupSphere->SetupAttachment(RootComponent);
-    PickupSphere->SetSphereRadius(WorldScale::TileSizeCm * 3.f);
+    PickupSphere->SetSphereRadius(WorldScale::GeCm(1.5f));   // 1.5 格（原 3 tile＝19 cm），與掉落物撿取半徑一致
     PickupSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     PickupSphere->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
@@ -58,8 +63,11 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
         if (const UEnum* E = StaticEnum<EItemId>())
         {
             const FString Name = E->GetNameStringByValue((int64)InItemId);
-            const FString Path = FString::Printf(TEXT("/Game/Items/SM_%s.SM_%s"), *Name, *Name);
-            Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            if (!Name.IsEmpty() && Name != TEXT("None"))   // 公式產生的工具與裝備不在列舉裡，沒有慣例路徑，直接用基本形狀
+            {
+                const FString Path = FString::Printf(TEXT("/Game/Items/SM_%s.SM_%s"), *Name, *Name);
+                Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            }
         }
     }
 
@@ -78,7 +86,7 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
 
     // 縮放必須在 SetStaticMesh 前決定，確保 Init() 重複呼叫時不殘留舊縮放
     MeshComp->SetRelativeScale3D(bNeedBasicShapeScale
-        ? FVector(WorldScale::TileSizeCm * 1.5f / 100.f)
+        ? FVector(6.25f * 1.5f / 100.f)   // 物品大小固定約 9.4 cm（原本隨 tile 大小變，Grain 6 時變成 25 cm）
         : FVector(1.f));
 
     if (Mesh)
@@ -113,6 +121,9 @@ void APhysicalItemActor::OnCarried(ASkillCreatorCharacter* InCarrier)
 void APhysicalItemActor::OnReleased(FVector ThrowVelocityCms)
 {
     bBeingCarried = false;
+    Thrower       = Carrier.Get();
+    ThrowerGrace  = 1.f;
+    bHasLastSample = false;
     Carrier       = nullptr;
     // PHYS-3: 重啟 Chaos 模擬，施加投擲速度
     SetActorEnableCollision(true);
@@ -120,6 +131,32 @@ void APhysicalItemActor::OnReleased(FVector ThrowVelocityCms)
     MeshComp->SetSimulatePhysics(true);
     if (!ThrowVelocityCms.IsZero())
         MeshComp->SetPhysicsLinearVelocity(ThrowVelocityCms);
+}
+
+// 投擲物撞擊：物品飛行速度夠快時，沿這一幀的位移每 0.5 格取樣一次，撞到實體就用「總動能按質量反比分配」算傷害。
+// 物品沒有血量，所以只有被撞的實體吃它那一份；剛丟出的 1 秒內不會撞到丟出的人。
+void APhysicalItemActor::TickItemImpact(float DeltaTime)
+{
+    ThrowerGrace = FMath::Max(0.f, ThrowerGrace - DeltaTime);
+    HitLockout   = FMath::Max(0.f, HitLockout - DeltaTime);
+
+    const FVector Now = GetActorLocation();
+    if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }
+    const FVector Delta = Now - LastSampleLoc;
+    LastSampleLoc = Now;
+    if (HitLockout > 0.f || !CachedVoxelWorld.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER) return;
+
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    float Ratio = 1.f;
+    AActor* Ignore = (ThrowerGrace > 0.f && Thrower.IsValid()) ? Thrower.Get() : nullptr;
+    if (FCombatResolver::ProbeFlyingBodyImpact(GetWorld(), *TW, Now, Delta, DeltaTime,
+                                               GetMass() * FMath::Max(1, Count), Ignore, Ratio))
+    {
+        HitLockout = 0.5f;
+        // 動量傳遞：物品撞人後速度降為共同速度
+        MeshComp->SetPhysicsLinearVelocity(MeshComp->GetPhysicsLinearVelocity() * Ratio);
+    }
 }
 
 void APhysicalItemActor::Tick(float DeltaTime)
@@ -132,8 +169,8 @@ void APhysicalItemActor::Tick(float DeltaTime)
         if (Carrier.IsValid())
         {
             FVector HoldPos = Carrier->GetActorLocation()
-                + Carrier->GetActorForwardVector() * WorldScale::TileSizeCm * 2.f
-                + FVector(0.f, 0.f, WorldScale::TileSizeCm * 1.f);
+                + Carrier->GetActorForwardVector() * WorldScale::GeCm(0.75f)   // 前方 0.75 格（原 2 tile＝12 cm，在膠囊裡面）
+                + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
         return;
@@ -160,4 +197,6 @@ void APhysicalItemActor::Tick(float DeltaTime)
             MeshComp->AddForce(FVector(0.f, 0.f, BuoyancyAccel), NAME_None, /*bAccelChange=*/true);
         }
     }
+
+    TickItemImpact(DeltaTime);
 }

@@ -189,7 +189,7 @@ struct FGravityZone
 - [~] Phase 1-C：Entity Jump / GravityScale / 墜落傷害接入（2026-06-26 **部分完成**）
       ✅ GravityScale = GravityScaleMult × GlobalGravityScale（在 ApplyEnvironmentalDamage 每幀更新）
       ✅ JumpZVelocity = JumpZVelocityCm × sqrt(GlobalGravityScale)（維持 tile 單位跳高不變）
-      ⬜ **墜落傷害（FallDamage）待實作**：需在 Landed() 事件計算 KE = ½mv²，超過閾值扣血
+      ✅ **墜落傷害（2026-12-24 已寫、未編譯）**：`ASkillCreatorCharacter::Landed` 用落地前下落速度算 KE = ½mv²（`Source/SkillCreatorCore/Public/ImpactDamage.h`，K 與安全閾值是暫代值），超過閾值扣真實傷害；取消飛行只讓重力接手並照算墜落傷害（使用者決定）；空中按 X 的快速墜落算攻擊（下砸），落地不計墜落傷害（使用者決定）。敵人與 NPC（格子 pawn）尚未接，見 `docs/設定-擊退.md` §六
 - [x] Phase 1-D：**實體物品 `APhysicalItemActor` 接入**（由 plan-physical-item.md G-3 完成，2026-06-26）
 - [ ] Phase 2：FGravityZone per-region 支援（需技能系統「重力領域」積木）
 - [ ] Phase 3：CA 方向向量抽象化（長期）

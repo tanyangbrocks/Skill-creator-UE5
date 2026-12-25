@@ -19,9 +19,10 @@ public:
     // Per-frame: apply pending async chunks, disk-load or generate nearby
     // chunks, run CA sim.
     // StreamRadiusH：水平串流半徑（chunk，圓形）。垂直方向一律載入整根（世界只有幾層 chunk 高）。
+    // DeltaTime：CA 以固定頻率步進（TickCa），傳 0＝跑 1 步
     // MaxNewPerFrame：每幀最多新啟動幾個 chunk（讀檔或排生成），避免一次掃描卡頓。
     void Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-              int32 StreamRadiusH, int32 CARadius, int32 MaxNewPerFrame = 64);
+              int32 StreamRadiusH, int32 CARadius, float DeltaTime = 0.f, int32 MaxNewPerFrame = 64);
 
     // Save dirty chunks and evict far ones (saving on eviction).
     void SaveAndEvict(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,

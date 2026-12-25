@@ -27,6 +27,32 @@ ICombatant* UCombatantRegistrySubsystem::FindHostileAt(FGridPos Pos) const
     return nullptr;
 }
 
+ICombatant* UCombatantRegistrySubsystem::FindAnyAt(FGridPos Pos, const ICombatant* Exclude) const
+{
+    for (ICombatant* C : Combatants)
+    {
+        if (!C || C == Exclude || !C->IsAlive()) continue;
+        if (C->OccupiesTile(Pos)) return C;
+    }
+    return nullptr;
+}
+
+ICombatant* UCombatantRegistrySubsystem::FindByActor(const AActor* Actor) const
+{
+    if (!Actor) return nullptr;
+    for (ICombatant* C : Combatants)
+        if (C && C->AsActor() == Actor) return C;
+    return nullptr;
+}
+
+TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllAlive() const
+{
+    TArray<ICombatant*> Out;
+    for (ICombatant* C : Combatants)
+        if (C && C->IsAlive()) Out.Add(C);
+    return Out;
+}
+
 TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllHostile() const
 {
     TArray<ICombatant*> Out;

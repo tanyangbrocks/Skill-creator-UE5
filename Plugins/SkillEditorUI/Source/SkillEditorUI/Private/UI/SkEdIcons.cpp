@@ -1,0 +1,82 @@
+#include "UI/SkEdIcons.h"
+
+#include "Engine/Texture2D.h"
+#include "Styling/SlateBrush.h"
+#include "UObject/UObjectGlobals.h"
+
+namespace
+{
+	struct FIconEntry
+	{
+		const char* Key;
+		const char* Asset;
+	};
+	const FIconEntry GIcons[] =
+	{
+#include "UI/SkEdIconManifest.inc"
+	};
+	// key → 筆刷（找不到存 nullptr，避免每幀重找）
+	TMap<FString, TUniquePtr<FSlateBrush>>& BrushCache()
+	{
+		static TMap<FString, TUniquePtr<FSlateBrush>> Cache;
+		return Cache;
+	}
+}
+
+namespace SkEdUI
+{
+	const FSlateBrush* FindIconBrush(const FString& Key)
+	{
+		TMap<FString, TUniquePtr<FSlateBrush>>& Cache = BrushCache();
+		if (const TUniquePtr<FSlateBrush>* Found = Cache.Find(Key))
+		{
+			return Found->Get();
+		}
+		TUniquePtr<FSlateBrush> Made;
+		for (const FIconEntry& E : GIcons)
+		{
+			if (Key == UTF8_TO_TCHAR(E.Key))
+			{
+				const FString Asset = UTF8_TO_TCHAR(E.Asset);
+				UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset));
+				if (!Tex)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[SkEdIcons] 載入貼圖失敗：key=%s asset=/Game/SkEdIcons/%s（還沒匯入？跑 scripts/import_skill_icons.py）"), *Key, *Asset);
+				}
+				if (Tex)
+				{
+					Tex->AddToRoot();   // 筆刷不會替它擋垃圾回收
+					Made = MakeUnique<FSlateBrush>();
+					Made->SetResourceObject(Tex);
+					Made->ImageSize = FVector2D(128.0, 128.0);
+					Made->DrawAs = ESlateBrushDrawType::Image;
+				}
+				break;
+			}
+		}
+		if (!Made.IsValid() && !Cache.Contains(Key))
+		{
+			static TSet<FString> Warned;
+			bool bAlready = false;
+			Warned.Add(Key, &bAlready);
+			if (!bAlready) { UE_LOG(LogTemp, Verbose, TEXT("[SkEdIcons] 沒有這個 key 或貼圖：%s"), *Key); }
+		}
+		const FSlateBrush* Result = Made.Get();
+		Cache.Add(Key, MoveTemp(Made));
+		return Result;
+	}
+
+	FString GlyphFallback(const FString& Key, const FString& Hint)
+	{
+		if (!Hint.IsEmpty())
+		{
+			return Hint.Left(1);
+		}
+		int32 Colon = INDEX_NONE;
+		if (Key.FindLastChar(TEXT(':'), Colon) && Colon + 1 < Key.Len())
+		{
+			return Key.Mid(Colon + 1, 1).ToUpper();
+		}
+		return Key.Left(1).ToUpper();
+	}
+}

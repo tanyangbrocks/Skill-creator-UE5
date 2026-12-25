@@ -9,7 +9,7 @@ struct SKILLCREATORCORE_API FItemStack
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) EItemId ItemId = EItemId::None;
+    UPROPERTY(EditAnywhere) EItemId ItemId = EItemId::None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32   Count  = 0;
 
     bool IsEmpty() const { return ItemId == EItemId::None || Count <= 0; }

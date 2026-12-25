@@ -2,19 +2,31 @@
 #include "CoreMinimal.h"
 #include "SpellArray.h"
 
+// 能力點公式的可調參數。預設值＝設計文件與 Godot 版數值；遊戲端可在啟動時覆寫。
+struct FAbilityPointConfig
+{
+    float InstantMpMultiplier   = 0.8f;   // 即時型
+    float DeclareMpMultiplier   = 1.0f;   // 宣告型
+    float SustainedMpMultiplier = 1.5f;   // 持續生效型
+};
+
 // 能力點與 MP 費用計算器（對應 Godot AbilityPointCalculator.cs）。
 // 純靜態工具類別；不依賴 UObject。
 struct FAbilityPointCalculator
 {
+    // 可調參數（行程內唯一一份；定義在 .cpp，避免 inline 函式在不同模組各自產生一份）
+    static ABILITYSYSTEM_API FAbilityPointConfig& Config();
+
     // ── MP 乘數（依發動類型）────────────────────────────────────────
-    // Instant=0.8 / Declare=1.0 / Sustained=1.5 / None=1.0
+    // 預設：Instant=0.8 / Declare=1.0 / Sustained=1.5 / None=1.0（可由 Config() 覆寫）
     static float GetMpMultiplier(EAbilityActivationType ActivationType)
     {
+        const FAbilityPointConfig& C = Config();
         switch (ActivationType)
         {
-            case EAbilityActivationType::Instant:   return 0.8f;
-            case EAbilityActivationType::Declare:   return 1.0f;
-            case EAbilityActivationType::Sustained: return 1.5f;
+            case EAbilityActivationType::Instant:   return C.InstantMpMultiplier;
+            case EAbilityActivationType::Declare:   return C.DeclareMpMultiplier;
+            case EAbilityActivationType::Sustained: return C.SustainedMpMultiplier;
             default:                                return 1.0f;
         }
     }

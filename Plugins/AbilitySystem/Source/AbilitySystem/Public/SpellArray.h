@@ -1,7 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ManaType.h"
-#include "ElementType.h"
 #include "FBlockNode.h"
 #include "SpellArray.generated.h"
 
@@ -107,8 +106,10 @@ struct FEngraveData
     UPROPERTY(EditAnywhere) int32            BaseCost    = 1;
     // 解鎖所需玩家等級（對應 Godot RequiredPlayerLevel）
     UPROPERTY(EditAnywhere) int32            RequiredPlayerLevel = 0;
-    // 屬性元素（Elemental 刻印專用；對應 Godot Element）
-    UPROPERTY(EditAnywhere) ESkillElementType Element    = ESkillElementType::None;
+    // 屬性元素 ID（Elemental 刻印專用；對應 Godot Element）。
+    // 技能核心不知道有哪些元素，只傳遞名稱；NAME_None = 無元素。元素清單與反應規則由遊戲端定義。
+    // 欄位名維持 Element（存檔 JSON 鍵相容）；名稱與舊列舉項目同名（Fire、Ice…），舊存檔的字串值可直接讀回。
+    UPROPERTY(EditAnywhere) FName            Element     = NAME_None;
     // 是否為限制型（黃色）：加入後回收能力點而非消耗（對應 Godot IsRestriction）
     UPROPERTY(EditAnywhere) bool             bIsRestriction = false;
 
@@ -230,15 +231,22 @@ struct FSpellArray
 
     // 主要元素：掃 GlobalEngravings 再掃各槽 LocalEngravings，取第一個 Element != None
     // 對應 Godot SpellArray.cs:76-87 PrimaryElement 計算屬性；不再用獨立欄位
-    ESkillElementType PrimaryElement() const
+    FName PrimaryElement() const
     {
         for (const FEngraveData& E : GlobalEngravings)
-            if (E.Element != ESkillElementType::None) return E.Element;
+            if (!E.Element.IsNone()) return E.Element;
         for (const FSpellSlot& Slot : Slots)
             for (const FEngraveData& E : Slot.LocalEngravings)
-                if (E.Element != ESkillElementType::None) return E.Element;
-        return ESkillElementType::None;
+                if (!E.Element.IsNone()) return E.Element;
+        return NAME_None;
     }
+
+    // 新模型（節點圖＋刻印內容）的 JSON 字串，內容是 FSpellGraphDocSaveData
+    // （FSpellSaveSystem::SaveGraphDocToString／LoadGraphDocFromString 轉換）。
+    // 空字串＝這個技能還是舊模型（插槽＋積木），行為與以前完全相同；舊存檔沒有這個欄位，讀入就是空字串。
+    // ⚠ 目前只是存放處：編譯與施放還沒有讀它（接線排在新編輯器之後），所以填了也不會影響技能行為。
+    UPROPERTY() FString GraphDocJson;
+    bool HasGraphDoc() const { return !GraphDocJson.IsEmpty(); }
 
     // 積木樹的 JSON 持久化字串（FSpellSaveSystem 在存讀檔時於 Blocks ↔ BlocksJson 互轉）
     UPROPERTY() FString BlocksJson;

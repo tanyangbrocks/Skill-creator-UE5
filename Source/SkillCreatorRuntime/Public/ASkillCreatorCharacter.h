@@ -10,6 +10,7 @@ struct FInputActionValue;
 #include "IPhysicalPickable.h"
 #include "ISnapshottable.h"
 #include "ICombatant.h"
+#include "Knockback.h"
 #include "CharacterStats.h"
 #include "ActionBus.h"
 #include "SkillCameraTypes.h"
@@ -286,11 +287,13 @@ public:
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual ECreatureKind          GetCreatureKind() const override { return ECreatureKind::Player; }
     virtual bool                   IsHostile()       const override { return false; }
+    virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒：寬 1 格、高 2 格（中心＝膠囊中心）
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }
     virtual IElementalTarget*      AsElementalTarget()      override { return this; }
     virtual void                   ApplyFinalDamage(float FinalDmg) override;
     virtual float GetStatusDefensePenalty()   const override;
+    virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;
     virtual bool  IsInvincible()              const override;
     virtual float GetStatusAttackPenalty()    const override;
@@ -307,9 +310,12 @@ public:
 
     // ── 傷害管線（B-3；ICombatant override）──────────────────────
     // TakePhysicalDamage：加 S-4 彈反/元素接觸 pre/post；其餘靠 FCombatResolver
-    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr) override;
-    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr) override;
-    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr) override;
+    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // 擊退（2026-12-24；docs/設定-擊退.md）：用角色移動掃掠位移，遇到碰撞就停下並算撞擊傷害
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }
@@ -348,6 +354,40 @@ private:
     // S-4 防禦/彈反計時器（6 幀 @ 60fps ≈ 100ms）
     static constexpr float ParryWindowSec = 6.f / 60.f;
     bool bInParryWindow = false;
+    // 空中按 X 的「快速墜落」算攻擊（下砸），這一次落地不算墜落傷害（2026-12-24 使用者決定）
+    bool bFastFallAttack = false;
+    // 擊退狀態（ApplyKnockbackMotion 設定，TickKnockback 推進）
+    bool    bKnockActive  = false;
+    FVector KnockDirWorld = FVector::ZeroVector;   // 世界座標水平方向（格座標 X→世界 X、格座標 Z→世界 Y）
+    float   KnockDistance = 0.f;                   // 總位移（格）
+    float   KnockDuration = 0.f;
+    float   KnockElapsed  = 0.f;
+    float   KnockDone     = 0.f;                   // 已換算過的位移（格）
+    void    TickKnockback(float DeltaTime);
+    void    ApplyMeleeKnockback(ICombatant* Target, float P);
+    virtual void RestoreHp(float Amount) override
+    {
+        if (CurrentHp <= 0.f) return;
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount));
+        OnHpChanged.Broadcast(CurrentHp);
+    }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+    virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual bool HasMagneticItem() const override;
+    virtual float GetEquipmentPhysicalDefense() const override;
+    virtual float GetEffectiveMass() const override;
+    // 法力上限＝基礎＋裝備 MP 加成（2026-12-25）
+public:
+    float GetMaxMp() const;   // HUD、SpellHostStats 也要讀
+private:
+    virtual float GetStatusHitRatePenalty() const override;
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        if (!bKnockActive) return FVector2D::ZeroVector;
+        const float V = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+        return FVector2D(KnockDirWorld.X, KnockDirWorld.Y) * V;
+    }
+    virtual void CancelKnockbackMotion() override { bKnockActive = false; }
     FTimerHandle ParryWindowTimer;
 
     // S-2 攻擊蓄力狀態
@@ -455,4 +495,6 @@ private:
     // （不可挖/工具等級不足/超出採礦範圍/滑鼠在熱鍵欄上時皆回傳空，原版 UE5 完全沒做
     // 這些過濾，只要 raycast 打到東西就一律顯示）。
     TArray<FGridPos> ComputeHighlightTiles() const;
+    // ComputeHighlightTiles 的附帶結果：true＝手上的採集力不夠，高亮畫紅色
+    mutable bool bHighlightBlocked = false;
 };

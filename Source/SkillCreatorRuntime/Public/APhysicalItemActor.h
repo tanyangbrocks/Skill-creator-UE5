@@ -44,4 +44,12 @@ private:
     // PHYS-3: Chaos Physics 取代手動模擬（Velocity/bLanded 已移除）
     // PHYS-4: 液體浮力狀態（Tick 查 tile → SetLinearDamping + AddForce）
     bool bIsInLiquid = false;
+
+    // 投擲物撞擊（2026-12-24；docs/設定-擊退.md §九）：每幀取位移速度，快的時候沿位移取樣檢查是否撞到實體
+    FVector LastSampleLoc  = FVector::ZeroVector;
+    bool    bHasLastSample = false;
+    float   HitLockout     = 0.f;      // 撞到後 0.5 秒內不再撞（避免連續每幀撞同一個）
+    float   ThrowerGrace   = 0.f;      // 剛丟出的 1 秒內不會撞到丟出的人
+    UPROPERTY() TWeakObjectPtr<AActor> Thrower;
+    void TickItemImpact(float DeltaTime);
 };

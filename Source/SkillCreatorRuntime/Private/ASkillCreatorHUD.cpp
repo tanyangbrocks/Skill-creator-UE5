@@ -1,4 +1,5 @@
-﻿#include "ASkillCreatorHUD.h"
+#include "ASkillCreatorHUD.h"
+#include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
 #include "USpellCaster.h"
@@ -407,7 +408,7 @@ void ASkillCreatorHUD::DrawHUD()
 
     HUDWidget->UpdateHpMp(
         Char->CurrentHp, Char->Stats.MaxHpBase,
-        Char->CurrentMp, Char->Stats.MaxMpBase,
+        Char->CurrentMp, Char->GetMaxMp(),
         StaminaPct, MoodPct);
 
     // ── 法術熱鍵欄 ───────────────────────────────────────────────────
@@ -441,12 +442,12 @@ void ASkillCreatorHUD::DrawHUD()
     {
         UCraftingStationSubsystem* CraftSub = GetWorld()->GetSubsystem<UCraftingStationSubsystem>();
         const FVector PlayerLoc = Char->GetActorLocation();
-        const bool bHasWorkbench = CraftSub && CraftSub->HasNearbyWorkbench(PlayerLoc);
+        const uint8 StationMask = CraftSub ? CraftSub->GetNearbyStationMask(PlayerLoc) : 0;
         AChestActor* NearbyChest = CraftSub ? CraftSub->FindNearbyChest(PlayerLoc) : nullptr;
         CraftingPanel->RefreshCraftable(
             Char->InventoryComp,
             NearbyChest ? NearbyChest->InventoryComp : nullptr,
-            bHasWorkbench);
+            StationMask);
         if (CraftingHintCard)
             CraftingHintCard->UpdateCount(CraftingPanel->GetCraftableCount());
     }
@@ -461,6 +462,9 @@ void ASkillCreatorHUD::DrawHUD()
         TArray<FStatusDisplaySnapshot> Snaps;
         Char->SpecialStatusComp->GetStatusSnapshots(Snaps);
         HUDWidget->UpdateAbnormalStatusBar(Snaps);
+        HUDWidget->UpdateVisionOverlay(Char->SpecialStatusComp->bVisionFog,
+                                       Char->SpecialStatusComp->VisionBlackLayers,
+                                       Char->SpecialStatusComp->bBlind);
     }
 
     // ── 等級 / XP / 境界 ─────────────────────────────────────────────
@@ -493,7 +497,7 @@ void ASkillCreatorHUD::DrawHUD()
         PlayerPanel->RefreshStatsTab(
             Char->Stats,
             Char->CurrentHp, Char->Stats.MaxHpBase,
-            Char->CurrentMp, Char->Stats.MaxMpBase,
+            Char->CurrentMp, Char->GetMaxMp(),
             Char->Level, Char->GetTierName(Char->Level),
             Char->EquipmentComp);
     if (InventoryPanel && InventoryPanel->GetVisibility() == ESlateVisibility::Visible)
@@ -566,7 +570,7 @@ void ASkillCreatorHUD::FinishThrowCharge(ASkillCreatorCharacter* Char)
     const float Mass     = P ? P->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * PowerPct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
@@ -594,15 +598,15 @@ void ASkillCreatorHUD::DrawThrowArc()
     const float Mass     = Pick ? Pick->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * ChargePct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
 
     FVector AimDir = PC->GetControlRotation().Vector();
     FVector LaunchPos = Char->GetActorLocation()
-        + AimDir * WorldScale::TileSizeCm * 2.f
-        + FVector(0.f, 0.f, WorldScale::TileSizeCm);  // 略高於角色中心
+        + AimDir * WorldScale::GeCm(0.75f)
+        + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));  // 略高於角色中心（原 2 tile／1 tile）
 
     // 拋體模擬（UE5 Z-up：GetGravityZ() ≈ -980 cm/s²）
     const FVector Gravity(0.f, 0.f, GetWorld()->GetGravityZ());
@@ -625,7 +629,7 @@ void ASkillCreatorHUD::DrawThrowArc()
         {
             const FGridPos GP = WorldScale::WorldToTile(Pos, VWA->WorldHeight);
             const EMaterialType Mat = VWA->GetTileWorld()->GetTile(GP.X, GP.Y, GP.Z);
-            if (Mat != EMaterialType::Air && Mat != EMaterialType::Water)
+            if (Mat != EMaterialType::Air && !FMaterialRegistry::IsWater(Mat))
             {
                 FVector2D FinalSP;
                 if (PC->ProjectWorldLocationToScreen(LastPos, FinalSP, true))

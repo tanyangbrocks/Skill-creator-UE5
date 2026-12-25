@@ -16,7 +16,7 @@ class SKILLCREATORRUNTIME_API ADroppedItemActor : public AActor
 public:
     ADroppedItemActor();
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Drop")
+    UPROPERTY(EditAnywhere, Category="Drop")
     EItemId ItemId   = EItemId::None;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Drop")

@@ -1,4 +1,5 @@
 #include "APlacedFixtureActor.h"
+#include "RecipeRegistry.h"
 #include "UInventoryComponent.h"
 #include "ItemId.h"
 #include "ItemRegistry.h"
@@ -97,6 +98,10 @@ void AWorkbenchActor::UnregisterWorkbench()
         Sub->UnregisterWorkbench(this);
 }
 
+uint8 AWorkbenchActor::GetStationBit() const { return RecipeStation::Workbench; }
+uint8 AFurnaceActor::GetStationBit() const    { return RecipeStation::Furnace; }
+uint8 AAnvilActor::GetStationBit() const      { return RecipeStation::Anvil; }
+
 void AWorkbenchActor::Interact_Implementation(ASkillCreatorCharacter* /*Player*/)
 {
     // 規格沒說「對工作臺按右鍵」要做什麼特別的事——工作臺的作用是「附近有工作臺」
@@ -112,4 +117,6 @@ void FItemRegistryPlaceableActors::RegisterAll()
 {
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableWoodChest,     AChestActor::StaticClass());
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableWoodWorkbench, AWorkbenchActor::StaticClass());
+    FItemRegistry::SetPlaceAsActor(EItemId::PlaceableFurnace,       AFurnaceActor::StaticClass());
+    FItemRegistry::SetPlaceAsActor(EItemId::PlaceableAnvil,         AAnvilActor::StaticClass());
 }

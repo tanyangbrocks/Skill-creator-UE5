@@ -1,10 +1,15 @@
 #include "USpellCaster.h"
+#include "FCombatResolver.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "UPhenomenonSubsystem.h"
+#include "Knockback.h"
 #include "ICombatant.h"
 #include "ASkillCreatorCharacter.h"
 #include "AbilitySystemComponent.h"
 #include "UGasEffectRegistry.h"
 #include "AEnemy.h"
 #include "UEquipmentComponent.h"
+#include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
 #include "AEnemyManager.h"
@@ -12,6 +17,7 @@
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
+#include "USpecialStatusComponent.h"
 #include "ExecutionContext.h"
 #include "MaterialType.h"
 #include "WorldScale.h"
@@ -20,32 +26,10 @@
 #include "SpellCompiler.h"
 #include "GameFramework/PlayerController.h"
 
-// Anchor 快照狀態（TryCast + BuildContext 共用）
-struct FAnchorState
-{
-    FIntVector        Min, Max;
-    TArray<FTileCell> Cells;
-    bool              bValid = false;
-};
-
-// ── EventBus 全域訊號集合（對應 Godot EventBus.cs:6-24 的 static HashSet）────────
-// 2026-06-20 Round3 C-7 修正：原本每次 BuildContext 都建立全新 per-cast 局部 TSet，
-// 導致同一玩家的技能A Broadcast 訊號物理上無法被技能B 的 OnReceive 收到。改為檔案級
-// static 集合，所有 USpellCaster 實例共享，並在每個新的引擎 Tick 開頭清空一次
-// （對應 Godot Main._Process 開頭呼叫 EventBus.ClearFrame()）。用 GFrameCounter 而非
-// 「每次 TickComponent 呼叫就清空」，避免同一幀內多個 SpellCaster 實例互相清掉彼此剛
-// Broadcast 的訊號。
-static TSet<FName> GEventBusSignals;
-static uint64      GEventBusLastClearedFrame = (uint64)-1;
-
-static void EventBus_ClearFrameIfNeeded()
-{
-    if (GFrameCounter != GEventBusLastClearedFrame)
-    {
-        GEventBusSignals.Reset();
-        GEventBusLastClearedFrame = GFrameCounter;
-    }
-}
+// 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
+#include "SpellHost/SpellHost.h"
+using SpellHost::GridToVec;
+using SpellHost::VecToGrid;
 
 USpellCaster::USpellCaster()
 {
@@ -62,49 +46,19 @@ void USpellCaster::BeginPlay()
     // ── SpellRunner 回報回調（設定一次，所有施放共用）────────────────
     Runner.OnEntityDamage = [this](int32 EntityId, float Damage)
     {
-        if (!CachedEnemyMgr) return;
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || E->GetEntityId() != EntityId) continue;
-            float HpBefore = E->GetHp();
-            E->TakeDamageAmount(Damage);
-            if (auto* GI = GetWorld()->GetGameInstance())
-            if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-            {
-                Sub->OnPlayerDealtDamage(Damage);
-                if (HpBefore > 0.f && E->GetHp() <= 0.f)
-                    Sub->OnEnemyKilled();
-                Sub->OnHit.Broadcast(E->GridPosition, Damage, false);
-            }
-            return;
-        }
+        // 2026-12-24：VM 的實體傷害也走傷害管線；元素與 MP 類型取自目前這次施放的技能
+        SpellHost::DamageEntity(MakeHostEnv(), EntityId, Damage, CurrentCastElement, CurrentCastMana);
     };
 
-    Runner.OnEntityMove = [this](int32 EntityId, FGridPos NewPos)
+    Runner.OnEntityMove = [this](int32 EntityId, FVector NewPosVec)
     {
-        if (!CachedEnemyMgr) return;
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || E->GetEntityId() != EntityId) continue;
-            E->GridPosition = NewPos;
-            E->SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
-            return;
-        }
+        SpellHost::MoveEntity(MakeHostEnv(), EntityId, NewPosVec);
     };
 
-    // C-5 修正：PruneAfter 清除時退還已扣除 MP（對應 Godot SpellRunner.cs:118）
+    // C-5 修正：PruneAfter 清除時退還已扣除 MP（實作在 SpellHostStats.cpp）
     Runner.OnMpRefund = [this](float MpAmount)
     {
-        ASkillCreatorCharacter* RefChar = GetOwnerCharacter();
-        if (!RefChar) return;
-        if (RefChar->ActiveManaSlots.Num() > 0)
-        {
-            FManaSlot& Slot = RefChar->ActiveManaSlots[0];
-            Slot.Current = FMath::Min(Slot.Max, Slot.Current + MpAmount);
-            RefChar->CurrentMp = Slot.Current;
-        }
-        else
-            RefChar->CurrentMp = FMath::Min(100.f, RefChar->CurrentMp + MpAmount);
+        SpellHost::RefundMp(MakeHostEnv(), MpAmount);
     };
 
     Runner.OnInvokeTotem = [](FExecutionContext&, FName) {};  // fallback; InvokeTotemFn on Ctx takes priority
@@ -134,6 +88,14 @@ void USpellCaster::BeginPlay()
         }
         return nullptr;
     };
+}
+
+// 技能爆炸（2026-12-25 收攏到現象系統 UPhenomenonSubsystem::SpellExplosion）：地形（吃材質抗爆門檻）＋掉落物＋群體擊退。
+// KR＝擊退半徑（0＝與地形同一個半徑）。
+static void SpellBlast(UWorld* World, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f)
+{
+    if (UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(World))
+        Ph->SpellExplosion(Center, Radius, P, Upward, KR);
 }
 
 ASkillCreatorCharacter* USpellCaster::GetOwnerCharacter() const
@@ -182,6 +144,10 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         Char->CurrentMp = Char->ActiveManaSlots[0].Current;
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);
     ApplyGlobalEngravings(Spell);
+    // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
+    CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
+    CurrentCastMana    = NAME_None;
+    for (const FName& K : Spell.GetUsedManaTypes()) { CurrentCastMana = K; break; }
 
     if (auto* GI = GetWorld()->GetGameInstance())
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
@@ -211,22 +177,26 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             Proj->Init(ProjStart, Fwd, CachedVoxelWorld);
 
             float Dmg = Proj->BaseDamage;
-            const ESkillElementType Elem = Spell.PrimaryElement();
+            const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
-            Proj->OnHitEnemy = [WeakThis, Dmg, Elem](ICombatant* Enemy, FGridPos HitPos)
+            FName ManaKey = NAME_None;
+            for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
+            Proj->OnHitEnemy = [WeakThis, Dmg, Elem, ManaKey](ICombatant* Enemy, FGridPos HitPos)
             {
                 if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) return;
                 float HpBefore = Enemy->GetHp();
-                Enemy->ApplyFinalDamage(Dmg);
+                // 走傷害管線（防禦、克制、抗性、命中閃避、暴擊、狀態修飾）；統計用實際扣掉的血量
+                FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetOwnerCharacter());
+                const float Dealt = FMath::Max(0.f, HpBefore - Enemy->GetHp());
                 UWorld* W = WeakThis->GetWorld();
                 if (W)
                 if (auto* GI = W->GetGameInstance())
                 if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
                 {
-                    Sub->OnPlayerDealtDamage(Dmg);
+                    Sub->OnPlayerDealtDamage(Dealt);
                     if (HpBefore > 0.f && Enemy->GetHp() <= 0.f)
                         Sub->OnEnemyKilled();
-                    Sub->OnHit.Broadcast(HitPos, Dmg, false);
+                    Sub->OnHit.Broadcast(HitPos, Dealt, false);
                 }
                 if (Elem != ESkillElementType::None)
                 {
@@ -352,20 +322,25 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 
     if (Target)
     {
-        // 元素 Aura 施加（無冷卻命中）
-        const ESkillElementType ContactElem = Spell.PrimaryElement();
-        if (ContactElem != ESkillElementType::None && Target->AuraComp)
-            Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
+        const ESkillElementType ContactElem = SkillElement::FromId(Spell.PrimaryElement());
+        FName ManaKey = NAME_None;
+        for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
 
-        // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）
+        // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）。2026-12-24 起走傷害管線；
+        // 先打傷害再附著元素，克制用的是「被打前」的元素集合。
         constexpr float BaseDamage = 10.f;
         const float HpBefore = Target->GetHp();
-        Target->TakeDamageAmount(BaseDamage);
+        FCombatResolver::DealSpellDamage(*Target, BaseDamage, ContactElem, ManaKey, Char);
+        const float Dealt = FMath::Max(0.f, HpBefore - Target->GetHp());
+
+        // 元素 Aura 施加（無冷卻命中）
+        if (ContactElem != ESkillElementType::None && Target->AuraComp)
+            Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
 
         if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerDealtDamage(BaseDamage);
+            Sub->OnPlayerDealtDamage(Dealt);
             if (HpBefore > 0.f && Target->GetHp() <= 0.f)
                 Sub->OnEnemyKilled();
         }
@@ -416,7 +391,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
     {
         if (auto Ctx = BuildContext(Spell, Code))
         {
-            Ctx->FixedOrigin = HitPos;
+            Ctx->FixedOrigin = GridToVec(HitPos);
             Runner.Submit(MoveTemp(Ctx));
         }
     }
@@ -426,8 +401,9 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 //  技能施放核心 — 對應 Godot SpellCaster.cs §ReadMods / DispatchAction 等
 // ─────────────────────────────────────────────────────────────────────
 
-static constexpr int32 DashSteps  = 10;
-static constexpr int32 DodgeSteps = 5;
+// 衝刺 10 格、閃避 5 格、傳送 20 格（2026-12-25：原本寫成 tile 步數＝63／31 cm／1.25 m，是 Godot 沒有 Grain 時的數字）
+static constexpr int32 DashSteps  = 10 * WorldScale::GrainCurrent;
+static constexpr int32 DodgeSteps = 5 * WorldScale::GrainCurrent;
 
 USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
 {
@@ -441,6 +417,10 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "elem_water")    M.bWater    = true;
         else if (Id == "elem_ice")      M.bIce      = true;
         else if (Id == "elem_thunder")  M.bThunder  = true;
+        else if (Id == "elem_wind")     M.bWind     = true;
+        else if (Id == "elem_light")    M.bLight    = true;
+        else if (Id == "elem_dark")     M.bDark     = true;
+        else if (Id == "elem_poison")   M.bPoison   = true;
         else if (Id == "orange_push")   M.PushDist  = E.CalculateEffect();
         else if (Id == "orange_pull")   M.PullDist  = E.CalculateEffect();
         else if (Id == "orange_slow")   M.SlowDur   = E.CalculateEffect();
@@ -496,7 +476,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
             Char->TakeDirectDamage(Mods.HpCost);
 
     // S-7: 半徑依 DmgBonus 刻印動態計算（對應 Godot SpellCaster.cs:684 4+dmgBonus*3）
-    const float NearbyR = 4.f + Mods.DmgBonus * 3.f;
+    const float NearbyR = WorldScale::Units(4.f + Mods.DmgBonus * 3.f);   // 格（原本當 tile）
 
     if (!CachedEnemyMgr) return;
     for (AEnemy* Enemy : CachedEnemyMgr->GetEnemies())
@@ -516,30 +496,30 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
             int32 DZ = (EP.Z > Origin.Z) ? 1 : ((EP.Z < Origin.Z) ? -1 : 0);
             if (DX == 0 && DZ == 0) DX = 1;  // 對應 Godot：if (dx == 0 && dz == 0) dx = 1
             FGridPos EPos = EP;
-            for (int32 S = 0; S < (int32)Mods.PushDist; ++S)
+            for (int32 S = 0; S < WorldScale::UnitsI(Mods.PushDist); ++S)
             {
                 FGridPos Nxt(EPos.X + DX, EPos.Y, EPos.Z + DZ);
                 if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) break;
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
-                Enemy->SetActorLocation(FVector((float)EPos.X, Enemy->GetActorLocation().Y, (float)EPos.Z),
-                                        false, nullptr, ETeleportType::TeleportPhysics);
+                Enemy->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
+                                        false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標要換成世界座標（原本直接當公分用）
         }
         if (Mods.PullDist > 0.f)
         {
             const int32 DX = (Origin.X > EP.X) ? 1 : ((Origin.X < EP.X) ? -1 : 0);
             const int32 DZ = (Origin.Z > EP.Z) ? 1 : ((Origin.Z < EP.Z) ? -1 : 0);
             FGridPos EPos = EP;
-            for (int32 S = 0; S < (int32)Mods.PullDist; ++S)
+            for (int32 S = 0; S < WorldScale::UnitsI(Mods.PullDist); ++S)
             {
                 FGridPos Nxt(EPos.X + DX, EPos.Y, EPos.Z + DZ);
                 if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) break;
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
-                Enemy->SetActorLocation(FVector((float)EPos.X, Enemy->GetActorLocation().Y, (float)EPos.Z),
-                                        false, nullptr, ETeleportType::TeleportPhysics);
+                Enemy->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
+                                        false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標要換成世界座標（原本直接當公分用）
         }
 
         auto ApplyElem = [Enemy, EP, VW](ESkillElementType Elem)
@@ -555,6 +535,10 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         if (Mods.bWater)   ApplyElem(ESkillElementType::Water);
         if (Mods.bIce)     ApplyElem(ESkillElementType::Ice);
         if (Mods.bThunder) ApplyElem(ESkillElementType::Thunder);
+        if (Mods.bWind)    ApplyElem(ESkillElementType::Wind);
+        if (Mods.bLight)   ApplyElem(ESkillElementType::Light);
+        if (Mods.bDark)    ApplyElem(ESkillElementType::Dark);
+        if (Mods.bPoison)  ApplyElem(ESkillElementType::Poison);
         // HpCost 已在函式開頭套用在施法者身上（自損機制），不對敵人重複套用
         // Slow/Freeze/Stun → W-5 status effects
     }
@@ -568,9 +552,9 @@ void USpellCaster::ResolveTotem(FName TotemName, const FSpellSlot& Slot,
 
     FGridPos Origin;
     if (Ctx.CurrentIterEntity.IsSet())
-        Origin = Ctx.CurrentIterEntity.GetValue().Position;
+        Origin = VecToGrid(Ctx.CurrentIterEntity.GetValue().Position);
     else if (Ctx.FixedOrigin.IsSet())
-        Origin = Ctx.FixedOrigin.GetValue();
+        Origin = VecToGrid(Ctx.FixedOrigin.GetValue());
     else if (ASkillCreatorCharacter* Char = GetOwnerCharacter())
         Origin = Char->GetPosition();
 
@@ -588,9 +572,31 @@ void USpellCaster::ResolveTotem(FName TotemName, const FSpellSlot& Slot,
     Ctx.DoneTotems.Add(TotemName);
 }
 
+// 戰技發動需要持有對應武器（docs/設定-武器類別.md）：沒有就這一步沒效果。
+// 目前只有劍技要求持劍；打擊（原拳擊）空手可用、不限制；盾技要不要求持盾尚未決定。
+// ⚠ 熱鍵欄選中的物品才算「持有」。提示玩家「你身上沒有XX」的 UI 還沒做，現在只寫 log。
+bool USpellCaster::HoldsRequiredWeapon(const FString& ActionId) const
+{
+    EWeaponCategory Need = EWeaponCategory::None;
+    if (ActionId == "act_technique_sword") Need = EWeaponCategory::Sword;
+    if (Need == EWeaponCategory::None) return true;
+
+    const ASkillCreatorCharacter* Char = GetOwnerCharacter();
+    const UInventoryComponent* Inv = Char ? Char->InventoryComp.Get() : nullptr;
+    if (Inv)
+    {
+        const FItemStack Held = Inv->GetActiveItem();
+        if (!Held.IsEmpty() && FItemRegistry::Get(Held.ItemId).HasWeaponCategory(Need)) return true;
+    }
+    UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 你身上沒有%s，%s 這一步沒有效果"),
+           *WeaponCategoryDisplayName(Need).ToString(), *ActionId);
+    return false;
+}
+
 void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slot,
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
+    if (!HoldsRequiredWeapon(ActionId)) return;
     if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
         ActionId == "act_area_distant"|| ActionId == "act_area_beam")
         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);
@@ -635,7 +641,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
     {
         if (Shape == "act_area_around")
         {
-            TW->Explode(Origin.X, Origin.Y, Origin.Z, BaseR + 1);
+            SpellBlast(GetWorld(), Origin, BaseR + 1, Knockback::ExplosionPByRadius(BaseR + 1), Knockback::ExplosionUpward);
         }
         else if (Shape == "act_area_fan")
         {
@@ -643,7 +649,9 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
             // 僅 Stone 擋格，整排（-spread..spread）都被 Stone 擋住才中斷整個 fan。
             // （PX/PZ 取代 Godot 因 2D→3D 遷移未更新而退化為 0 的 Facing.Y 分量，
             // 以維持「水平扇形」設計意圖，細節見 docs/audit-round3-2026-06-19.md B-7）
-            const int32 FanRangeTiles = 8 + BaseR;
+            // 8 遊戲單位＋BaseR（BaseR 已含 Grain；原本寫 8 tile，單位混用＝寫錯）。扇形每格各做一次小爆炸，
+            // 格數約與射程平方成正比，所以射程設上限 12 單位（Grain 16 約 1.3 萬格），效能由電腦端實測再調
+            const int32 FanRangeTiles = FMath::Min(8 * Grain + BaseR, 12 * Grain);
             for (int32 d = 1; d <= FanRangeTiles; ++d)
             {
                 const int32 Spread = (d + 1) / 2;
@@ -655,7 +663,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
                     if (!TW->InBounds(tx, Origin.Y, tz)) continue;
                     if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) continue;
                     bRowBlocked = false;
-                    TW->Explode(tx, Origin.Y, tz, 1);
+                    SpellBlast(GetWorld(), FGridPos(tx, Origin.Y, tz), 1, 0.f, 0.f);
                     if (M.bFire)  SpawnEffectTiles(VW, "fire",  FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bWater) SpawnEffectTiles(VW, "water", FGridPos(tx, Origin.Y, tz), 1);
                 }
@@ -666,14 +674,14 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
-            int32 dist = 16 + BaseR * 2;
-            TW->Explode(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist, BaseR + 2);
+            int32 dist = 16 * Grain + BaseR * 2;   // 16 遊戲單位（原本寫 16 tile＝1 m，Godot 沒有 Grain 時的數字；BaseR 已含 Grain）
+            SpellBlast(GetWorld(), FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist), BaseR + 2, Knockback::ExplosionPByRadius(BaseR + 2), Knockback::ExplosionUpward);
         }
         else if (Shape == "act_area_beam")
         {
             // 對應 Godot SpellCaster.cs:588-608：beamLen=18+baseR，三格寬截面（s=-1..1），
             // 僅中心格是 Stone 才中斷整個光束，寬度格各自獨立判斷是否設置。
-            const int32 BeamLen = 18 + BaseR;
+            const int32 BeamLen = 18 * Grain + BaseR;   // 18 遊戲單位（原本 18 tile＝1.1 m；審查文件 B-9 也指出應為 18×Grain）
             for (int32 d = 1; d <= BeamLen; ++d)
             {
                 int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;
@@ -698,7 +706,8 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
     // 對應 Godot SpellCaster.cs:723-809。Godot 的 fx/fy 在 2D→3D 遷移後 fy 恆為 0
     // （PlayerController.Facing 只設 X/Z，見 docs/audit-round3-2026-06-19.md B-10），
     // 故此處以 FX/FZ（水平面）+ PX/PZ（水平垂直分量）取代，維持武技攻擊的水平設計意圖；
-    // 半徑/距離公式刻意不乘 Grain，逐行對齊 Godot（Godot 本身也未對此函式做 Grain 縮放）。
+    // 2026-12-25：先前「刻意不乘 Grain、逐行對齊 Godot」，結果半徑／距離是 tile 數（R＝2 tile＝12 cm）；
+    // 使用者定案距離一律以格為準，現在全部乘 Grain（R、偏移、射程都是格×Grain tile）。
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
     if (!TW) return;
     const FSpellMods M = ReadMods(Slot);
@@ -709,8 +718,9 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
     const int32 FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1 : -1) : 0;
     const int32 PX = -FZ, PZ = FX;
 
-    const int32 R        = 2 + (int32)(M.DmgBonus * 3.f);   // Godot: r = 2 + (int)(DmgBonus*3)
-    const int32 SlashOfs = bAtHitPoint ? 0 : 4;              // Godot: slashOfs
+    const int32 G        = WorldScale::GrainCurrent;
+    const int32 R        = (2 + (int32)(M.DmgBonus * 3.f)) * G;   // Godot: r = 2 + (int)(DmgBonus*3)（格）
+    const int32 SlashOfs = (bAtHitPoint ? 0 : 4) * G;              // Godot: slashOfs（格）
     const FName TotemId  = Slot.TotemId;
 
     for (int32 Rep = 0; Rep < M.Multi; ++Rep)  // Godot: for (rep=0; rep<m.Multi; rep++)（blue_multi 刻印）
@@ -718,40 +728,40 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         // ── 新武技技能因子（Design B）────────────────────────────
         if (TotemId == "technique_sword")
         {
-            const int32 Ofs = SlashOfs + Rep * 3;
+            const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TW->Explode(Hit.X, Hit.Y, Hit.Z, R);
+            SpellBlast(GetWorld(), Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
         else if (TotemId == "technique_punch")
         {
-            const int32 PunchR = FMath::Max(1, R - 1);
-            const int32 Ofs    = (bAtHitPoint ? 0 : 2) + Rep * 2;
+            const int32 PunchR = FMath::Max(1, R - G);
+            const int32 Ofs    = ((bAtHitPoint ? 0 : 2) + Rep * 2) * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TW->Explode(Hit.X, Hit.Y, Hit.Z, PunchR);
+            SpellBlast(GetWorld(), Hit, PunchR, Knockback::TechniqueP, 0.f, FMath::Max(PunchR, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, PunchR);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, PunchR);
         }
         else if (TotemId == "technique_shield")
         {
             // TODO-STUB：防禦/反擊，暫以前方衝擊波佔位（對應 Godot SpellCaster.cs:755-759 同註解）
-            const int32 Ofs = SlashOfs + Rep * 2;
+            const int32 Ofs = SlashOfs + Rep * 2 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TW->Explode(Hit.X, Hit.Y, Hit.Z, R + 1);
+            SpellBlast(GetWorld(), Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
         }
         // ── 舊武技技能因子（向後相容）────────────────────────────
         else if (TotemId == "technique_slash")
         {
-            const int32 Ofs = SlashOfs + Rep * 3;
+            const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TW->Explode(Hit.X, Hit.Y, Hit.Z, R);
+            SpellBlast(GetWorld(), Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
         else if (TotemId == "technique_projectile")
         {
-            const int32 Range = 15 + Rep * 5;
+            const int32 Range = (15 + Rep * 5) * G;
             for (int32 i = 1; i <= Range; ++i)
             {
                 int32 tx = Origin.X + FX*i, tz = Origin.Z + FZ*i;
@@ -763,9 +773,9 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         }
         else if (TotemId == "technique_area")
         {
-            const int32 Ar = R + 2 + Rep;
-            FGridPos Center(Origin.X + FX*Rep*2, Origin.Y, Origin.Z + FZ*Rep*2);
-            TW->Explode(Center.X, Center.Y, Center.Z, Ar);
+            const int32 Ar = R + (2 + Rep) * G;
+            FGridPos Center(Origin.X + FX*Rep*2*G, Origin.Y, Origin.Z + FZ*Rep*2*G);
+            SpellBlast(GetWorld(), Center, Ar, Knockback::TechniqueP, 0.f, FMath::Max(Ar, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Center, Ar);
             if (M.bWater) SpawnEffectTiles(VW, "water", Center, Ar);
             if (!M.bWater && !M.bIce)
@@ -773,7 +783,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         }
         else if (TotemId == "technique_beam")
         {
-            const int32 Len = 25 + Rep * 8;
+            const int32 Len = (25 + Rep * 8) * G;
             for (int32 i = 1; i <= Len; ++i)
             {
                 int32 tx = Origin.X + FX*i, tz = Origin.Z + FZ*i;
@@ -790,9 +800,9 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         {
             for (int32 c = 0; c < 3 + Rep; ++c)
             {
-                const int32 Ofs = 3 + c * 3;
+                const int32 Ofs = (3 + c * 3) * G;
                 FGridPos Cp(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-                TW->Explode(Cp.X, Cp.Y, Cp.Z, FMath::Max(1, R - c));
+                SpellBlast(GetWorld(), Cp, FMath::Max(1, R - c * G), Knockback::TechniqueP, 0.f, FMath::Max(R - c * G, 4 * G));
             }
         }
     }
@@ -816,10 +826,22 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);
-    Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf](ICombatant* Enemy, FGridPos HitPos)
+    // 傷害元素：取修飾裡第一個有的元素（火、水、冰、雷）；都沒有就走能量傷害（以該插槽的 MP 類型）
+    const ESkillElementType HitElem = M.bFire ? ESkillElementType::Fire
+                                    : M.bWater ? ESkillElementType::Water
+                                    : M.bIce ? ESkillElementType::Ice
+                                    : M.bThunder ? ESkillElementType::Thunder
+                                    : M.bWind ? ESkillElementType::Wind
+                                    : M.bLight ? ESkillElementType::Light
+                                    : M.bDark ? ESkillElementType::Dark
+                                    : M.bPoison ? ESkillElementType::Poison : ESkillElementType::None;
+    const FName HitMana = Slot.ManaTypeKey;
+    Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
         if (!Enemy || !Enemy->IsAlive()) return;
-        Enemy->ApplyFinalDamage(Dmg);
+        // 走傷害管線（2026-12-24）
+        FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana,
+            WeakSelf.IsValid() ? WeakSelf->GetOwnerCharacter() : nullptr);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
         if (M.bFire)    USpellCaster::SpawnEffectTiles(VW2, "fire",  HitPos, 1);
         if (M.bWater)   USpellCaster::SpawnEffectTiles(VW2, "water", HitPos, 1);
@@ -833,11 +855,19 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
             if (M.bThunder) AC->ApplyImmediate(ESkillElementType::Thunder,
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bWind)    AC->ApplyImmediate(ESkillElementType::Wind,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bLight)   AC->ApplyImmediate(ESkillElementType::Light,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bDark)    AC->ApplyImmediate(ESkillElementType::Dark,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bPoison)  AC->ApplyImmediate(ESkillElementType::Poison,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
         }
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
         // 對應 Godot SpellProjectile.cs:114-116（runner.Submit 在命中點執行整個 spell）
         if (VW2) if (FTileWorld3D* TW2 = VW2->GetTileWorld())
-            TW2->Explode(HitPos.X, HitPos.Y, HitPos.Z, 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)));
+            SpellBlast(VW2->GetWorld(), FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), 0.f, 0.f);
         if (WeakSelf.IsValid())
             WeakSelf->ApplyModsToNearbyEnemies(M, HitPos, VW2);
     };
@@ -855,7 +885,7 @@ void USpellCaster::ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelW
     else if (TotemId == "morph_flight")
     {
         if (FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr)
-            TW->Explode(Origin.X, Origin.Y + 3, Origin.Z, 2);
+            SpellBlast(GetWorld(), FGridPos(Origin.X, Origin.Y + 3, Origin.Z), 2, 0.f, 0.f);
     }
     else if (TotemId == "morph_invisible")
     {
@@ -889,21 +919,21 @@ void USpellCaster::ExecuteDisplacement(const FString& ActionId, const FSpellSlot
         }
         if (Final.X != Pos.X || Final.Z != Pos.Z)
             Char->SetActorLocation(
-                FVector((float)Final.X, Char->GetActorLocation().Y, (float)Final.Z),
-                false, nullptr, ETeleportType::TeleportPhysics);
+                WorldScale::TileToWorld(Final, TW ? TW->Height : WorldScale::DefaultWorldHeight),
+                false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標換成世界座標（原本直接當公分用）
     }
     else // act_teleport / act_portal（對應 Godot SpellCaster.cs:853-857）
     {
         // B-13 修正：Godot 從最遠（20步）倒數找第一個空氣格，傳送到最遠可達空格
         // 原版向前掃描取最後空氣格，邏輯相近但步數錯誤（=240）且方向語意不同
-        constexpr int32 MaxSteps = 20;
+        constexpr int32 MaxSteps = 20 * WorldScale::GrainCurrent;   // 20 格
         for (int32 i = MaxSteps; i >= 1; --i)
         {
             FGridPos Next(Pos.X + FX*i, Pos.Y, Pos.Z + FZ*i);
             if (!TW || TW->GetTile(Next.X, Next.Y, Next.Z) == EMaterialType::Air)
             {
                 Char->TeleportTo(
-                    FVector((float)Next.X, Char->GetActorLocation().Y, (float)Next.Z),
+                    WorldScale::TileToWorld(Next, TW ? TW->Height : WorldScale::DefaultWorldHeight),
                     Char->GetActorRotation());
                 break;
             }
@@ -964,7 +994,7 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     }
     else if (TotemId == "domain_terrain")
     {
-        TW->Explode(Origin.X, Origin.Y, Origin.Z, 12);
+        SpellBlast(GetWorld(), Origin, 12, 0.f, 0.f);
     }
     else if (TotemId == "domain_weather")
     {
@@ -990,7 +1020,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
     if (CooldownRemaining > 0.f)
         CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
 
-    EventBus_ClearFrameIfNeeded();
+    SpellHost::ClearSignalsForNewFrame();
     Runner.Tick(DeltaTime);
 }
 
@@ -998,150 +1028,45 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
 //  BuildContext — 從 Spell + 已編譯 Code 建立 FExecutionContext
 //  TryCast 和 OnBuildComboContext 共用，避免 delegate 設定重複
 // ─────────────────────────────────────────────────────────────────────
+TSharedRef<FSpellGlobalState> USpellCaster::GetSharedGlobalState()
+{
+    static TSharedRef<FSpellGlobalState> Shared = MakeShared<FSpellGlobalState>();
+    return Shared;
+}
+
+FSpellHostEnv USpellCaster::MakeHostEnv() const
+{
+    FSpellHostEnv Env;
+    Env.Char        = GetOwnerCharacter();
+    Env.World       = GetWorld();
+    Env.TileWorld   = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    TWeakObjectPtr<const USpellCaster> WeakThis(this);
+    Env.GetEnemyMgr = [WeakThis]() -> AEnemyManager*
+    {
+        const USpellCaster* C = WeakThis.Get();
+        return C ? C->CachedEnemyMgr.Get() : nullptr;
+    };
+    return Env;
+}
+
 TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spell,
                                                          const TArray<FInstruction>& Code)
 {
     ASkillCreatorCharacter* Char = GetOwnerCharacter();
     if (!Char) return nullptr;
 
-    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
-
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
-    auto Anchor  = MakeShared<FAnchorState>();
+    Ctx->Globals = GetSharedGlobalState();
 
-    Ctx->EntityQuery = [this, Char](float Radius) -> TArray<FEntityInfo>
-    {
-        TArray<FEntityInfo> Out;
-        if (!CachedEnemyMgr) return Out;
-        FGridPos CP = Char->GetPosition();
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
-        {
-            if (!E || !E->IsAlive()) continue;
-            FGridPos EP = E->GetPosition();
-            float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
-            if (Dist <= Radius)
-                Out.Add({ E->GetEntityId(), EP, E->GetHp(), E->GetMaxHp() });
-        }
-        // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
-        Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
-        {
-            float dax = (float)(A.Position.X-CP.X), daz = (float)(A.Position.Z-CP.Z);
-            float dbx = (float)(B.Position.X-CP.X), dbz = (float)(B.Position.Z-CP.Z);
-            return (dax*dax + daz*daz) < (dbx*dbx + dbz*dbz);
-        });
-        return Out;
-    };
+    // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
+    const FSpellHostEnv Env = MakeHostEnv();
+    SpellHost::BindEntityQueries(*Ctx, Env);
+    SpellHost::BindSpatial(*Ctx, Env);
+    SpellHost::BindStats(*Ctx, Env);
+    SpellHost::BindSignals(*Ctx);
+    SpellHost::BindStatus(*Ctx, Env, this);
 
-    Ctx->RaycastQuery = [TW](FGridPos Start, FVector Dir, float Dist) -> FRaycastResult
-    {
-        FRaycastResult Out;
-        if (!TW) return Out;
-        FVector StartF((float)Start.X, (float)Start.Y, (float)Start.Z);
-        FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist);
-        Out.bHit   = R.bHit;
-        Out.HitPos = FGridPos(R.HitCell.X, R.HitCell.Y, R.HitCell.Z);
-        Out.MatId  = R.bHit ? (int32)TW->GetTile(R.HitCell.X, R.HitCell.Y, R.HitCell.Z) : 0;
-        return Out;
-    };
-
-    Ctx->FocalPointQuery = [Char]() -> FGridPos
-    {
-        FVector Fwd = Char->GetActorForwardVector();
-        FGridPos CP = Char->GetPosition();
-        return FGridPos(
-            CP.X + FMath::RoundToInt(Fwd.X * 5.f),
-            CP.Y + FMath::RoundToInt(Fwd.Y * 5.f),
-            CP.Z + FMath::RoundToInt(Fwd.Z * 5.f)
-        );
-    };
-
-    Ctx->PlayerStatsQuery = [Char](FName Key) -> float
-    {
-        if (Key == "hp")    return Char->CurrentHp;
-        if (Key == "mp")    return Char->CurrentMp;
-        if (Key == "hpPct") return Char->Stats.MaxHpBase > 0.f ? Char->CurrentHp / Char->Stats.MaxHpBase : 0.f;
-        if (Key == "mpPct") return Char->Stats.MaxMpBase > 0.f ? Char->CurrentMp / Char->Stats.MaxMpBase : 0.f;
-        return 0.f;
-    };
-
-    Ctx->HasSignalFn = [](FName S) { return GEventBusSignals.Contains(S); };
-    Ctx->BroadcastFn = [](FName S) { GEventBusSignals.Add(S); };
-
-    Ctx->BattleStatFn = [this](FName Key) -> float
-    {
-        if (auto* GI = GetWorld()->GetGameInstance())
-        if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-        {
-            if (Key == "castCount")   return (float)Sub->CastCount;
-            if (Key == "damageDealt") return Sub->DamageDealt;
-            if (Key == "killCount")   return (float)Sub->KillCount;
-            if (Key == "battleId")    return (float)Sub->BattleId;
-        }
-        return 0.f;
-    };
-
-    Ctx->TookDamageThisTickFn = [this]() -> bool
-    {
-        if (auto* GI = GetWorld()->GetGameInstance())
-        if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-            return Sub->bTookDamageThisFrame;
-        return false;
-    };
-
-    Ctx->AnchorAction = [TW, Char, Anchor](int32 Radius)
-    {
-        if (!TW) return;
-        FGridPos CP = Char->GetPosition();
-        Anchor->Min   = FIntVector(CP.X - Radius, CP.Y - Radius, CP.Z - Radius);
-        Anchor->Max   = FIntVector(CP.X + Radius, CP.Y + Radius, CP.Z + Radius);
-        Anchor->Cells = TW->SnapshotRegion(Anchor->Min, Anchor->Max);
-        Anchor->bValid = true;
-    };
-
-    Ctx->RollbackAction = [TW, Anchor]()
-    {
-        if (!TW || !Anchor->bValid) return;
-        TW->RestoreRegion(Anchor->Min, Anchor->Max, Anchor->Cells);
-        Anchor->bValid = false;
-    };
-
-    Ctx->SetActivationModeFn = [](int32) {};
-    Ctx->RegisterFilterFn = [Char](FName FilterType, FName Mode, bool bOneShot,
-                                   float Threshold, float CapValue)
-    {
-        if (Char) Char->ActionBus.RegisterFilter(FilterType, Mode, bOneShot, Threshold, CapValue);
-    };
-
-    // GAS-4: apply a GameplayEffect from the registry
-    {
-        TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
-        TWeakObjectPtr<UGasEffectRegistry> WeakReg(UGasEffectRegistry::Get(this));
-        Ctx->ApplyGasEffectFn = [WeakChar, WeakReg](FName TagLeaf, float Level, int32 EntityId)
-        {
-            UGasEffectRegistry* Reg = WeakReg.Get();
-            if (!Reg) return;
-
-            UAbilitySystemComponent* TargetASC = nullptr;
-            if (EntityId < 0)
-            {
-                // Self: apply to caster
-                ASkillCreatorCharacter* C = WeakChar.Get();
-                if (C) TargetASC = C->GetAbilitySystemComponent();
-            }
-            // EntityId >= 0 (ForEach entity) — TODO: GAS-5.5 when ICombatant gets GetEntityId()
-            if (!TargetASC) return;
-
-            // GAS-6: check C++ application conditions before looking up the class
-            if (!Reg->CanApply(TagLeaf, *TargetASC)) return;
-
-            TSubclassOf<UGameplayEffect> GEClass = Reg->Find(TagLeaf);
-            if (!GEClass) return;
-
-            FGameplayEffectContextHandle EffCtx = TargetASC->MakeEffectContext();
-            TargetASC->ApplyGameplayEffectToSelf(GEClass.GetDefaultObject(), Level, EffCtx);
-        };
-    }
-
+    // 技能呼叫：依賴本遊戲的圖騰執行器（ResolveTotem），留在這裡
     {
         auto SlotLookup = MakeShared<TMap<FName, FSpellSlot>>();
         for (int32 i = 0; i < Spell.Slots.Num(); ++i)

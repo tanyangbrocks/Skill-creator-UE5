@@ -74,7 +74,7 @@ AVoxelWorldActor* AVoxelWorldActor::FindInWorld(UWorld* World)
     return nullptr;
 }
 
-void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
+void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked)
 {
     if (Tiles.Num() == 0) { HideHighlight(); return; }
     if (!HighlightMesh) return;
@@ -88,7 +88,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
 
     const float Half = WorldScale::TileSizeCm * 0.5f + 0.5f;
     DrawDebugBox(GetWorld(), Center, FVector(Half), FQuat::Identity,
-                 FColor::Cyan, false, 0.05f, 0, 1.5f);
+                 bBlocked ? FColor::Red : FColor::Cyan, false, 0.05f, 0, 1.5f);
 
     // 整次採掘的影響範圍外接框（黃色）：對全部 tile 算 world-space bounding box，
     // 概括這次按下去會挖掉的整個體積，不是只有中心那 1 格
@@ -99,7 +99,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles)
             Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
         const FVector Margin(WorldScale::TileSizeCm * 0.5f);
         DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
-                     FQuat::Identity, FColor::Yellow, false, 0.05f, 0, 2.f);
+                     FQuat::Identity, bBlocked ? FColor::Red : FColor::Yellow, false, 0.05f, 0, 2.f);
     }
 }
 
@@ -382,7 +382,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // 垂直方向整根載入（世界只有 WorldHeight/ChunkSize 層）。目標 96~128 格。
     const int32 StreamRadiusH = FMath::CeilToInt(
         static_cast<float>(StreamViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
-    Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2);
+    Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime);
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
         Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4);
@@ -607,7 +607,8 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
         const EMaterialType Mat = TileWorld.GetTile(tx, ty, tz);
         if (Mat == EMaterialType::Air) continue;
         const FMaterialData& D = FMaterialRegistry::Get(Mat);
-        if (D.LuminanceLevel == 0) continue;
+        const uint8 Lum = TileWorld.GetEffectiveLuminance(tx, ty, tz, D);   // 含臨時覆蓋
+        if (Lum == 0) continue;
 
         const uint32 Key =
             uint32((tx - T0X) / CellSize) * 16 +
@@ -616,9 +617,9 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 
         FLightCell& Cell = Cells.FindOrAdd(Key);
         Cell.SumX += tx; Cell.SumY += ty; Cell.SumZ += tz;
-        if (D.LuminanceLevel > Cell.MaxLum)
+        if (Lum > Cell.MaxLum)
         {
-            Cell.MaxLum  = D.LuminanceLevel;
+            Cell.MaxLum  = Lum;
             Cell.Element = D.NativeElement;
         }
         ++Cell.Count;
@@ -645,7 +646,7 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 
         const float NormLum = Cell.MaxLum / 15.f;
         Light->SetIntensity(NormLum * 5000.f);
-        Light->SetAttenuationRadius(NormLum * WorldScale::TileSizeCm * 20.f);
+        Light->SetAttenuationRadius(NormLum * WorldScale::GeCm(1.25f));   // 亮度滿＝1.25 格（原 20 tile，隨 Grain 變）
         Light->SetCastShadows(false);
 
         FLinearColor LightColor;

@@ -17,6 +17,43 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 
 ---
 
+## 使用者的工作習慣：設定控
+
+使用者喜歡直接寫設定（元素、狀態、生物、地形、世界觀等），有時與目前處理的問題無關，只是想把設定丟出來。處理方式：
+
+- 收到設定時直接記下，不要求它必須對應眼前的功能，也不要把「現在用不到」當作不記的理由。
+- 設定寫進 `docs/` 下對應的計畫或設定檔；若沒有合適的檔案，新增 `docs/設定-<主題>.md`。不順手改程式。
+- 專案總表是 `docs/設定集/index.html`（同時是 Artifact「蒼究專案」）。第一層分「計畫」與「設定集」兩個入口：「計畫」頁的資料是檔內的 `PLANS`（每個計畫的階段、做到哪、缺什麼、下一步）與 `DECIDE`（等使用者決定的事）；「設定集」頁是原本的各分頁。資料內嵌在檔內，來源是原始碼與計畫檔。
+- 同步規則：程式裡的內容有變動、使用者提供了新設定，就更新設定集並重新發布，空缺清單跟著更新。計畫有任何變動（新增計畫、完成一步、Build 或測試結果回報、使用者做了決定、計畫檔狀態改變），在同一個 commit 更新 `PLANS`／`DECIDE` 和 `實作進度.md`，並重新發布 Artifact。`PLANS` 的「依據」欄要誠實標示（核＝對照過進度檔或程式，頂＝只讀了計畫檔狀態列）。
+
+- **每次有新設定或設定變動，「計畫」頁與「設定集」分頁兩邊都要更新**（2026-12-24 使用者要求；曾只更新「計畫」頁的 `DECIDE` 而漏了設定集分頁）：使用者給的設定、已定的決定，除了寫進 `docs/設定-*.md`，還要同步到 `docs/設定集/index.html` 對應的資料與分頁（元素、反應、異常狀態、材質、物品…），尚未實作的標「設計已定，程式未做」，「我補的」數值要標待確認；待使用者決定的事放 `DECIDE`；做完在同一個 commit 重新發布 Artifact，並說「更新了 artifact」。
+
+- **設定集分頁的標示要誠實**（2026-12-24 使用者要求）：①與設定集相關的「待決定」事項，除了放計畫頁的 `DECIDE`，也要寫進該分頁頂端橘色的「目前缺的」框（`gapBox`），並讓該分頁的缺口數字（總覽與側欄的「缺 N 項」）跟著算；②狀態標示分清楚：**已定**（使用者決定的）、**數值待確認**（方向已定、數值是我補的）、**草案**（使用者還沒確認過），不可把沒確認的寫成「設計已定」；③缺口數字不可寫死，要由資料或缺口清單算出來。
+
+### 牽扯世界觀的設定：先提案、可採用，但程式不要寫死（2026-12-25 使用者要求）
+- 城邦、占領、哥布林、鬼族、勢力、文明、一號世界核心、傳送陣、專屬生物名稱等**牽扯使用者原世界觀**的設定，之後**一定會大幅調整**。我可以先提案、先處理（合適的使用者會採用），但：
+  - **不要把這類內容寫死在程式裡**：種類、名稱、數值、比例、敵人編隊、外觀標記、距離規則一律放**資料表**（`FStructureDef`、`FOccupierDef` 之類，用 `FName`／字串 Id，不用新列舉），演算法只認資料欄位，不知道「哥布林」「鬼族」是誰。
+  - 存檔用 `FName`／字串 Id，不用列舉數值，改名不會壞檔。
+  - 名稱與描述走資料，不寫死在邏輯字串裡。
+  - 在設定檔與設定集把這類條目標「世界觀相關・之後會調整」。
+- 細節見 `docs/設定-生物群系與地形.md` §十二。
+
+### 提案／發想必須具體（2026-12-24 使用者要求）
+- 使用者請我「想想／提案」時，不能只給名字加形容詞（例如只寫「著火」）。每條至少要講：**畫面、特效、具體效果、持續時間、可否疊加與層數、解除條件、數值、對 NPC／敵人的影響**；講不出來的標「【待決定】」，不要留空，也不要假裝有。
+- 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
+- **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
+- **不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
+- **距離單位原則（2026-12-25 使用者定案）**：**「格」＝Grain＝遊戲單位（1 m ＝ `GrainCurrent` tile，目前 16）**，這是使用者從頭說的「格」，不是 tile。架構要能擴縮（目標 Grain 64+），所以**任何尺度（距離、範圍、半徑、速度、結構、地形、世界高度、噪聲頻率）都必須隨 Grain 縮放**：程式寫成 `WorldScale::Units(設計數字)`（格→tile），或「Grain 16 的 tile 數 × `WorldScale::GrainScale`」；**只有極少數情況才直接用 tile**（逐格 CA、體素化閾值、逐格位移湊格等），並在註解標明原因。提案與文件寫的「格」一律＝格（玩家身高 2 格、走路 4 格/秒）；要講 tile 時明寫「tile」。2026-12-25 前寫的現象／擊退／反應／結構常數盤點與轉換進度見 `docs/審查-距離單位.md`。
+- 範例格式見 `docs/設定-元素作用與克制.md`。
+
+## 其他專案要使用技能系統時
+技能系統（`Plugins/AbilitySystem`、`Plugins/SkillEditorUI`）會以目錄連結（`link-plugins.ps1`）掛進其他專案。**在其他專案工作的 AI 必須先讀 `docs/使用技能系統-給AI.md`**（絕對規則：外掛原始碼只有 repo 一份、不得依賴遊戲、只透過注入點接入、列舉只能尾端追加、改 .h 要 Rebuild）。
+
+## 目前工作範圍（2026-12-24 使用者確認）：只做技能面板，不碰 `sandbox`
+- 現在的工作目標只有「技能節點圖面板」：`Plugins/AbilitySystem`、`Plugins/SkillEditorUI`、`Hosts/SkillPanelHost`、網頁／C++ 原型與相關文件；工作分支是 `claude/skill-module-split-plan`。
+- `sandbox` 分支（競技場沙盒、`ASandboxGameMode` 等）與這項工作**完全無關**，只是未來可能拿來測試的媒介之一。**現在不要編譯、修改、合併、更新它**，也不要把本分支合進 `sandbox` 或 `main`（除非使用者明說）。
+- 驗證面板用 `Hosts/SkillPanelHost`（`Hosts\SkillPanelHost\build-panel-only.ps1 -Test`，約 5 分鐘），不需要編譯整個遊戲專案。整專案編譯只在要確認技能系統沒有拖壞其他模組時才做。
+
 ## 必讀文件
 - `實作進度.md` — 目前里程碑狀態、最新完成、UE5 待辦（**每次啟動先看這裡**）
 - `docs/plan-ue5-migration.md` — 遷移計畫（M-0~M-10），**主要工作指引**
@@ -73,25 +110,49 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 每次 Build 或 Rebuild 通過後，立刻用以下命令打包：
 
 ```
-& "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="C:\SkillCreatorUE5\SkillCreatorUE5.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -build -stage -pak -archive -archivedirectory="C:\SkillCreatorUE5\Packaged" -utf8output
+& "C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="C:\SkillCreatorUE5\SkillCreatorUE5.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -build -stage -pak -archive -archivedirectory="C:\SkillCreatorUE5\Packaged" -utf8output
 ```
 
 輸出執行檔：`C:\SkillCreatorUE5\Packaged\Windows\SkillCreatorUE5.exe`  
 首次打包約 20~40 分鐘（Cook 所有資產），後續增量 Cook 較快。  
 打包過程本身包含 Build 步驟（`-build` flag），所以 .h UPROPERTY 變更也會一起編譯進去，不需要另行 Rebuild。
 
-### 🔴 修改 .h 標頭檔（UCLASS/UPROPERTY/UENUM）必須關 Editor + 完整 Rebuild
-不能用 Live Coding 熱編譯 .h 變更（UHT 反射資料不會更新，會無預警 crash）。
-只有修改 .cpp 純邏輯才允許 Live Coding。
+> ⚠️ 在 `_split`（`claude/skill-module-split-plan`）工作時：上述打包輸出會寫進根目錄的 `Packaged`，而根目錄是 `sandbox` 分支，與「只做技能面板，不碰 `sandbox`」互相衝突。所以在 `_split` 打包只在使用者明說時才做，輸出到 `_split` 自己的目錄（`-archivedirectory` 改指 `_split\Packaged`），不寫進根目錄（2026-12-25 使用者同意）。
 
-### 🔴 最小化使用者手動 Editor 操作
-使用者在 UE Editor 手動操作（Designer 拖拉、Blueprint 設定、World Settings 調整）
-是時間與精力的極致浪費。除非以下情況，否則一律用 C++ 解決：
+### 🔴 修改 .h 標頭檔（UCLASS/UPROPERTY/UENUM）：關 Editor + 一般 Build，禁止熱編譯
+- 必須先關 Editor，不能用 Live Coding 或 Hot Reload 編 .h 變更（UHT 反射資料不會更新，會無預警 crash）。只有修改 .cpp 純邏輯才允許 Live Coding。
+- 用一般 Build 即可：UBT 會自動重跑 UHT 並重編所有相依檔，不必清空重編。
+- 只有出現這些症狀才做真正的 Rebuild：莫名的連結錯誤、UHT 產生檔報錯、Editor 開啟後 crash 且疑似改動的 .h 與舊 Intermediate 不一致。Rebuild 會清 `Intermediate` 與 `Binaries`，屬刪檔，要先列完整路徑問使用者（2026-12-25 使用者同意由「必須完整 Rebuild」放寬為此）。
+
+### 🔴 最小化使用者手動 Editor 操作（2026-12-25 加強）
+使用者在 UE Editor 手動操作（Designer 拖拉、Blueprint 設定、World Settings 調整、重跑腳本、擴陣列）
+是時間與精力的極致浪費。除非是下面「唯一例外」，否則一律用 C++、`.ini` 或腳本自動完成。
+
+**適用範圍：你寫的一切內容**——程式、文件、驗證清單、交接清單、給電腦端的說明、最後回覆給使用者的請求，都算。
+不只是「改 C++ 的時候」才適用。
+
+**動作前檢查（寫任何「需要人手動做」的步驟之前，先回答）：**
+1. 能不能用 C++、`.ini`、commandlet 或腳本自動做？能 → 就寫成自動的，不要寫成人工步驟。
+2. 不能的話，屬於下面「唯一例外」三類的哪一類？答不出來 → 不要寫成人工步驟，再想一次。
+3. 最後回覆準備問「要不要請你……」之前，再檢查一次：問的是不是例外三類？不是就不要問。
 
 **唯一真正必須手動的例外：**
 - 建立 Material / Texture / Sound 等純美術資產
 - 建立 Widget Blueprint / Behavior Tree / Blackboard 等 `.uasset` 本體（但內部設定用 C++ 處理）
 - 在 Blueprint Graph 實作 `BlueprintImplementableEvent`（邏輯本體）
+
+**不算例外（一律自動化，不准要求人手動）：**
+- 擴 DataAsset 的陣列、填 DataAsset 欄位、建立資料資產（用 C++ 在執行時補齊、或 commandlet／Python 腳本建立）
+- 重跑 `generate_*.py`／`import_*.py` 這類 Python 腳本（用 `scripts\run-editor-python.ps1` 或 `scripts\post-pull.ps1`，由電腦端自動跑）
+- 設定 Project Settings／World Settings（寫進 `.ini`）、指定 GameMode／HUD／Class（C++ 或 `DefaultGame.ini`）
+- 開 Console 輸入指令、點選單、拖拉——這些只有「測試遊戲」本身（玩、看畫面）才需要人
+
+**區分對象（規則的目的是省使用者的時間）：**
+- 「使用者」要做的事：只有玩遊戲、看畫面、做決定。
+- 「電腦端 AI」要做的事：編譯、跑測試、跑腳本、驗證。這些**不要用「請你／要你……」的口吻寫給使用者**，也**不要在最後回覆問使用者要不要做**；寫成「電腦端自動執行」並附指令，由電腦端 AI 接手。
+- 需要 Editor 才能做的資產操作＝寫成腳本，用 `scripts\run-editor-python.ps1`（commandlet，不用開 Editor、不用人輸入）執行；拉完程式後一次做完用 `scripts\post-pull.ps1`。
+
+**雲端 AI 專用：** 雲端沒有 UE5／Editor，**不等於要使用者去跑**。把需要 Editor 的步驟寫成電腦端 AI 能自動執行的腳本，或直接在程式裡完成（例如執行時自動補齊缺的資料格）；實在做不到再標成「電腦端 AI 待辦」。
 
 **以下一律用 C++ 取代，不要要求使用者手動做：**
 - Actor 預設值（`ConstructorHelpers::FClassFinder` / `FObjectFinder` 載入 BP 資產）
@@ -112,7 +173,8 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 | Tile 渲染 | RealtimeMeshComponent（Mega-Chunk 64³ = 一個 Section） |
 | CA 模擬 | CPU（M-3），GPU Compute Shader（M-10） |
 | SpellRunner 跨幀 | 手動 Tick 累加器（不用 FLatentActionManager） |
-| 積木編輯器 UI | Slate SGraphEditor（runtime FBlockNode ↔ editor UEdGraphNode 分離） |
+| 積木編輯器 UI | 玩家用的編輯器必須在遊戲端（`SkillCreatorRuntime`，UMG／自繪，打包後可用）；`SGraphEditor`／`GraphEditor`／`UnrealEd` 是 Editor 專用模組，打包後不存在，只能用在 Editor 工具（`SkillCreatorUI` 外掛現為 Editor 類型）。新節點編輯器的節點、連線自己畫，不依賴 `GraphEditor`（2026-12-23 確認） |
+| 「積木樹」(FBlockNode) 的定位 | 編譯器輸入的中間表示（AST）。節點圖化完成後玩家編輯節點圖（`FSpellGraph`），發動／載入時暫時轉換成積木樹再編譯，轉換結果不存檔；改名留到 P6 之後（見 `docs/plan-skill-node-graph.md` 第十二節） |
 | FBlockNode 子分支 | TArray\<TUniquePtr\<FBlockNode\>\>（不是值型別陣列） |
 | FInstruction Params | 單一 FInstancedStruct Payload（不用 TMap，opcode 告知型別） |
 | TileCell | 純 POD（uint8 only），背景 thread FArchive 序列化安全 |
@@ -139,7 +201,7 @@ SkillCreatorUE5/
 
 ## 擴充速查（新增內容時必看）
 
-> **通則**：凡是改 `.h` 裡的 `UENUM / UCLASS / UPROPERTY`，必須關 Editor + 完整 Rebuild（不可 Live Coding）。
+> **通則**：凡是改 `.h` 裡的 `UENUM / UCLASS / UPROPERTY`，必須關 Editor + **一般 Build**（不可 Live Coding；只有出現連結錯誤／UHT 報錯／crash 才 Rebuild，Rebuild 屬刪檔，先問使用者，見上方「修改 .h 標頭檔」一節）。
 
 ### 新增材質 / 地形
 
@@ -208,7 +270,7 @@ SkillCreatorUE5/
 
 1. 確認目標 `EItemId` 的 enum 值名稱（`ItemId.h`），例如 `ToolBasicAxe`
 2. 在 `import_assets.py` 加一個 `AssetImportTask`，`destination_path='/Game/Items'`，`destination_name='SM_ToolBasicAxe'`，`replace_existing=True`
-3. 在 Editor Python Console 執行 `import_assets.py`（或單獨執行新加的那段）
+3. 電腦端自動執行：`scripts\run-editor-python.ps1 import_assets.py`（或單獨執行新加的那段；使用者不需要操作）
 4. 無需改任何 C++，無需 Rebuild（只是換資產，沒有 .h 變動）
 
 **情境 B：替換主要道具（精確指定路徑）**
@@ -227,9 +289,9 @@ SkillCreatorUE5/
 4. Rebuild → 執行 `generate_placeholders.py` 建立佔位（若未設 MeshPath 才需要）
 
 **`generate_placeholders.py` 執行時機**：
-- 第一次設定環境，或新增 EItemId 後，在 Editor Python Console 執行一次
+- 第一次設定環境，或新增 EItemId 後，電腦端執行一次（`scripts\post-pull.ps1` 會做）
 - 已存在的資產自動跳過（不會覆蓋手動改過的精緻版本）
-- 執行路徑：Output Log → Cmd → `py "C:\SkillCreatorUE5\generate_placeholders.py"`
+- 電腦端自動執行：`scripts\run-editor-python.ps1 generate_placeholders.py`（或拉完程式後用 `scripts\post-pull.ps1` 一次做完）
 
 ### 替換 / 新增物品圖示（2026-06-27）
 
@@ -242,7 +304,7 @@ SkillCreatorUE5/
 1. 設計新 PNG（64×64 或其他尺寸，推薦 64×64）
 2. 命名為 `ICO_{EItemId名稱}.png`（例如 `ICO_WeaponWoodSword.png`）
 3. 放進 `asset/icons/`
-4. 在 UE5 Editor Python Console 執行：`py "C:\SkillCreatorUE5\import_icons.py"`
+4. 電腦端自動執行：`scripts\run-editor-python.ps1 import_icons.py`
 5. `replace_existing=True` 自動覆蓋 → 完成，C++ 不用改
 
 **情境 B：新增 EItemId 的圖示**
@@ -255,7 +317,7 @@ SkillCreatorUE5/
 # 刪除要重生的圖示（或刪全部）
 Remove-Item C:\SkillCreatorUE5\asset\icons\ICO_*.png
 python generate_icons.py
-py "C:\SkillCreatorUE5\import_icons.py"   # 在 UE5 Editor 執行
+.\scripts\run-editor-python.ps1 import_icons.py   # 電腦端自動執行（不用開 Editor）
 ```
 
 ### 用 Blender 程式化產生 Item Mesh（2026-06-27）
@@ -274,8 +336,8 @@ py "C:\SkillCreatorUE5\import_icons.py"   # 在 UE5 Editor 執行
 # Step 1：Blender 生成模型（約 1~2 分鐘）
 & "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" --background --python "C:\SkillCreatorUE5\generate_models.py"
 
-# Step 2：在 UE5 Editor Python Console 匯入（import_assets.py 的 Step 4 會自動掃 generated/ 目錄）
-py "C:\SkillCreatorUE5\import_assets.py"
+# Step 2：電腦端自動匯入（import_assets.py 的 Step 4 會自動掃 generated/ 目錄）
+.\scripts\run-editor-python.ps1 import_assets.py
 ```
 
 **新增 EItemId 時同步清單**：
@@ -287,5 +349,6 @@ py "C:\SkillCreatorUE5\import_assets.py"
 - **Tile 大小**：`TileSizeCm = 100.f / GrainCurrent`（`WorldScale.h:31`），**不是固定常數**。目前 `GrainCurrent = 16` → `TileSizeCm = 6.25 cm`。改 tile 大小只需改 `GrainCurrent`，`TileSizeCm` 及所有衍生值（CapsuleRadius/CapsuleHalfHeight/WalkSpeedCm/JumpZVelocityCm/GravityScaleMult）自動跟進；不需要全局 OriginX/Z，tile 座標 × TileSizeCm 即 UE5 世界座標
 - **角色 / 武器 / 裝備**：一律用 Skeletal/Static Mesh 渲染，**不體素化**。只有在觸發毀壞事件時才即時注入體素（見 `docs/plan-voxelization.md`）
 - **水平無邊界**：`AVoxelWorldActor::WorldWidth/Depth = 0` = 無限懶載入，`ChunkStreamingManager` 動態 evict；不要在 WorldScale 加固定 WorldW/D 常數
-- **垂直上限**：`AVoxelWorldActor::WorldHeight = 256 tiles`（約 16m @ 6.25cm），可直接改此 UPROPERTY
+- **chunk 大小**：`WorldScale::ChunkSize = ChunkUnits × GrainCurrent`，`ChunkUnits = 4`（1 chunk＝4 格見方；2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走，K＝4 依電腦端筆記）；Mega-Chunk＝1 個 chunk；世界高度必須是 chunk 邊長整數倍（32 格＝8 層）。寫生成、存取程式一律用 `WorldScale::ChunkSize`／`FChunk3D::Size`，不要寫死 16 或 64。
+- **垂直上限**：`AVoxelWorldActor::WorldHeight` 預設 `WorldScale::DefaultWorldHeight`＝32 遊戲單位（Grain 16＝512 tile，約 32 m；2026-12-25 由 256 加大，且隨 Grain 縮放）
 - **GrainCurrent = 16**：目前值。**GrainTarget = 64**：長期目標（M-10+ GPU CA 後）；不要現在用它推導任何數值

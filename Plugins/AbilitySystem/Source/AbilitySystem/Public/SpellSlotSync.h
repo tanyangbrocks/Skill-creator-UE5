@@ -137,12 +137,15 @@ struct FSpellSlotSync
         return false;
     }
 
-    // ── 儲存前 5 項驗證（對應 Godot SaveSpell() line 1282-1303）──
+    // ── 儲存前 6 項驗證（前 5 項對應 Godot SaveSpell() line 1282-1303；第 6 項為 W-6B MP 種類上限，UE5 補上）──
+    // ManaTypeLimit：同一技能整構最多可使用的 MP 種類數；預設 FSpellArray::MaxManaTypes（3），
+    //   遊戲端可依角色能量欄位上限傳入（特殊方式可達 5，見 plan-ability-system.md §467）。
     // 回傳全部錯誤訊息（不 early-return，全部收集後一次回傳）。
     // 呼叫前必須已執行 SyncSlotsFromBlocks()（Godot SaveSpell() 第一步）。
     static TArray<FString> ValidateSpell(const FSpellArray& Spell,
                                           const TArray<TUniquePtr<FBlockNode>>& Blocks,
-                                          int32 PlayerLevel)
+                                          int32 PlayerLevel,
+                                          int32 ManaTypeLimit = FSpellArray::MaxManaTypes)
     {
         TArray<FString> Errors;
 
@@ -175,6 +178,14 @@ struct FSpellSlotSync
             const int32 Ap  = FAbilityPointCalculator::CalculateTotalCost(Spell);
             const int32 Cap = FAbilityPointCalculator::TierApCap(PlayerLevel);
             Errors.Add(FString::Printf(TEXT("能力點 %d 超過境界上限 %d"), Ap, Cap));
+        }
+
+        // ⑥ MP 種類數上限（含容器效果內層）。判斷式 FSpellArray::IsValidManaTypeCount 早已存在，
+        //    但先前存檔驗證沒有呼叫它，超過上限也不會被擋（2026-12-22 補上）。
+        if (!Spell.IsValidManaTypeCount(ManaTypeLimit))
+        {
+            Errors.Add(FString::Printf(TEXT("使用了 %d 種 MP 類型，超過上限 %d 種"),
+                Spell.GetUsedManaTypes().Num(), ManaTypeLimit));
         }
 
         return Errors;

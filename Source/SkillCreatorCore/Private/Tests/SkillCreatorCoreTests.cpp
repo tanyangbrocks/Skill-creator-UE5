@@ -15,6 +15,13 @@
 #include "ItemRegistry.h"
 #include "ItemId.h"
 #include "CharacterStats.h"
+#include "ElementCounter.h"
+#include "ImpactDamage.h"
+#include "Knockback.h"
+#include "Phenomenon.h"
+#include "ElementalReactionTable.h"
+#include "GearData.h"
+#include "RecipeRegistry.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -175,6 +182,383 @@ bool FSkillCreatorCoreTest_ResolvePhysicalDmg::RunTest(const FString&)
     TestTrue(TEXT("atk=20, def=0, reduct=5 → 15"),
         FMath::IsNearlyEqual(NoDefResult, 15.f, 0.01f));
 
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  武器類別（docs/設定-武器類別.md）：劍有劍類別、工具也能當武器、一件物品可有多類別
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_WeaponCategory,
+    "SkillCreatorCore.Items.WeaponCategory",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_WeaponCategory::RunTest(const FString&)
+{
+    const FItemData& Wood = FItemRegistry::Get(EItemId::WeaponWoodSword);
+    TestTrue(TEXT("木劍是劍"), Wood.HasWeaponCategory(EWeaponCategory::Sword));
+    TestFalse(TEXT("木劍不是斧"), Wood.HasWeaponCategory(EWeaponCategory::Axe));
+    TestTrue(TEXT("石劍是劍"), FItemRegistry::Get(EItemId::WeaponStoneSword).HasWeaponCategory(EWeaponCategory::Sword));
+
+    const FItemData& Axe = FItemRegistry::Get(EItemId::ToolBasicAxe);
+    TestTrue(TEXT("木斧是工具"), Axe.bIsTool);
+    TestTrue(TEXT("工具也能當武器：木斧有斧類別"), Axe.HasWeaponCategory(EWeaponCategory::Axe));
+    TestTrue(TEXT("木鏟有鏟類別"), FItemRegistry::Get(EItemId::ToolWoodShovel).HasWeaponCategory(EWeaponCategory::Shovel));
+
+    // 一件物品可兼屬多類
+    FItemData Multi;
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Spear);
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Blade);
+    Multi.WeaponCategories.AddUnique(EWeaponCategory::Blade);
+    TestEqual(TEXT("重複的類別不會加兩次"), Multi.WeaponCategories.Num(), 2);
+    TestTrue(TEXT("戟兼具長槍與刀"), Multi.HasWeaponCategory(EWeaponCategory::Spear) && Multi.HasWeaponCategory(EWeaponCategory::Blade));
+    TestFalse(TEXT("長槍與槍械是不同類別"), Multi.HasWeaponCategory(EWeaponCategory::Gun));
+
+    // 顯示名稱：每一類都有，且長槍與槍械不同
+    for (uint8 i = 1; i <= (uint8)EWeaponCategory::Gun; ++i)
+        TestFalse(*FString::Printf(TEXT("類別 %d 有顯示名稱"), (int32)i), WeaponCategoryDisplayName((EWeaponCategory)i).IsEmpty());
+    TestFalse(TEXT("長槍與槍械顯示名稱不同"),
+        WeaponCategoryDisplayName(EWeaponCategory::Spear).EqualTo(WeaponCategoryDisplayName(EWeaponCategory::Gun)));
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  元素克制（docs/設定-元素作用與克制.md §三、§四）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ElementCounterTable,
+    "SkillCreatorCore.Element.CounterTable",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ElementCounterTable::RunTest(const FString&)
+{
+    using E = ESkillElementType;
+    // 已定的單向關係
+    TestTrue(TEXT("火剋木（已定）"),   ElementCounter::Counters(E::Fire, E::Wood));
+    TestFalse(TEXT("木不被金剋（已定）"), ElementCounter::Counters(E::Metal, E::Wood));
+    TestTrue(TEXT("木剋水（已定）"),   ElementCounter::Counters(E::Wood, E::Water));
+    TestFalse(TEXT("水不被土剋（已定）"), ElementCounter::Counters(E::Earth, E::Water));
+    TestFalse(TEXT("木不被暗剋（已定）"), ElementCounter::Counters(E::Dark, E::Wood));
+    TestFalse(TEXT("光不剋毒（已定）"), ElementCounter::Counters(E::Light, E::Poison));
+    TestFalse(TEXT("暗不被雷剋（已定）"), ElementCounter::Counters(E::Thunder, E::Dark));
+    TestTrue(TEXT("毒剋土（已定）"),   ElementCounter::Counters(E::Poison, E::Earth));
+    TestTrue(TEXT("金剋冰（已定）"),   ElementCounter::Counters(E::Metal, E::Ice));
+    // 互剋四組
+    auto Mutual = [this](E A, E B, const TCHAR* Name)
+    {
+        TestTrue(Name, ElementCounter::Counters(A, B) && ElementCounter::Counters(B, A));
+    };
+    Mutual(E::Fire, E::Ice, TEXT("火⇄冰互剋"));
+    Mutual(E::Earth, E::Wind, TEXT("土⇄風互剋"));
+    Mutual(E::Wood, E::Poison, TEXT("木⇄毒互剋"));
+    Mutual(E::Light, E::Dark, TEXT("光⇄暗互剋"));
+
+    // 平衡上限：每個元素「單向剋」「單向被剋」各最多 2 個（互剋不計）
+    for (uint8 i = 1; i <= (uint8)E::Poison; ++i)
+    {
+        int32 OneWayOut = 0, OneWayIn = 0;
+        for (uint8 j = 1; j <= (uint8)E::Poison; ++j)
+        {
+            if (i == j) continue;
+            const bool Out = ElementCounter::Counters((E)i, (E)j);
+            const bool In  = ElementCounter::Counters((E)j, (E)i);
+            if (Out && !In) ++OneWayOut;
+            if (In && !Out) ++OneWayIn;
+        }
+        TestTrue(*FString::Printf(TEXT("元素 %d 單向剋 <= 2"), (int32)i),   OneWayOut <= 2);
+        TestTrue(*FString::Printf(TEXT("元素 %d 單向被剋 <= 2"), (int32)i), OneWayIn  <= 2);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ElementCounterMultiplier,
+    "SkillCreatorCore.Element.CounterMultiplier",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ElementCounterMultiplier::RunTest(const FString&)
+{
+    using E = ESkillElementType;
+    using TS = TArray<ESkillElementType>;
+    TestEqual(TEXT("無關係 ×1"),                 ElementCounter::DamageMultiplier(TS{E::Light}, TS{E::Metal}), 1.f);
+    TestEqual(TEXT("空集合 ×1"),                 ElementCounter::DamageMultiplier(TS{E::Fire}, TS{}), 1.f);
+    TestEqual(TEXT("火打金 1 次克制 ×2"),        ElementCounter::DamageMultiplier(TS{E::Fire}, TS{E::Metal}), 2.f);
+    TestEqual(TEXT("水打木 被克 1 次 ×0.5"),     ElementCounter::DamageMultiplier(TS{E::Water}, TS{E::Wood}), 0.5f);
+    TestEqual(TEXT("火打冰 互剋 ×2"),            ElementCounter::DamageMultiplier(TS{E::Fire}, TS{E::Ice}), 2.f);
+    TestEqual(TEXT("冰打火 互剋 ×2"),            ElementCounter::DamageMultiplier(TS{E::Ice}, TS{E::Fire}), 2.f);
+    TestEqual(TEXT("火木打金土 2 次 ×4"),        ElementCounter::DamageMultiplier(TS{E::Fire, E::Wood}, TS{E::Metal, E::Earth}), 4.f);
+    TestEqual(TEXT("木毒打土水 3 次 ×6"),        ElementCounter::DamageMultiplier(TS{E::Wood, E::Poison}, TS{E::Earth, E::Water}), 6.f);
+    TestEqual(TEXT("重複元素只算一次"),          ElementCounter::DamageMultiplier(TS{E::Fire, E::Fire}, TS{E::Metal, E::Metal}), 2.f);
+    // 上限：4 次 ×8（木剋土水毒、火剋金木冰共 ≥4 次）
+    TestEqual(TEXT("克制次數上限 ×8"),
+        ElementCounter::DamageMultiplier(TS{E::Wood, E::Fire}, TS{E::Earth, E::Water, E::Metal, E::Poison, E::Ice}), 8.f);
+    // 被克也封頂：土被木、毒剋；對木毒的防守者攻擊 → 0.125 下限
+    TestEqual(TEXT("被克上限 ×0.125"),
+        ElementCounter::DamageMultiplier(TS{E::Earth, E::Water}, TS{E::Wood, E::Poison, E::Ice}), 0.125f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  撞擊傷害（docs/設定-擊退.md §六；K 與安全閾值是暫代值）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactDamage,
+    "SkillCreatorCore.Impact.KineticEnergyDamage",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
+{
+    constexpr float G = 980.f / 30.f;    // 格/s²（遊戲有效重力，與 Grain 無關）
+    const float Mass = 70.f;
+    TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f), 3500.f);
+    TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f), 3500.f);
+    TestEqual(TEXT("零速度不扣血"), ImpactDamage::Damage(Mass, 0.f), 0.f);
+    TestEqual(TEXT("30 格以內不扣血"),
+        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(30.f, G)), 0.f);
+    TestTrue(TEXT("48 格約 12 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 11.9f, 1.f));
+    TestTrue(TEXT("80 格約 34 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 33.9f, 1.f));
+    TestTrue(TEXT("160 格約 89 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
+    TestTrue(TEXT("240 格約 144 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
+    // 墜落專用（2026-12-25 新重力 30 單位/s²）：落下高度 → 傷害的關係與舊重力相同，且與 Grain 無關
+    {
+        const float GNew = WorldScale::GravityCmPerSec2 / WorldScale::TileSizeCm;   // tile/s²
+        TestEqual(TEXT("墜落：1.9 單位以內不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(1.8f), GNew)), 0.f);
+        TestTrue(TEXT("墜落：3 單位約 12 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(3.f), GNew)), 11.9f, 1.f));
+        TestTrue(TEXT("墜落：10 單位約 89 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(10.f), GNew)), 88.8f, 1.5f));
+        TestEqual(TEXT("正常跳高 1.25 單位落地不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(WorldScale::JumpHeightUnits), GNew)), 0.f);
+    }
+    // 質量越大、速度越快，傷害越大
+    const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
+    TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));
+    TestTrue(TEXT("速度加倍傷害暴增"), ImpactDamage::Damage(Mass, V * 2.f) > ImpactDamage::Damage(Mass, V) * 3.f);
+    TestEqual(TEXT("質量為負視為 0"), ImpactDamage::Damage(-5.f, V), 0.f);
+    // 單位換算
+    TestEqual(TEXT("cm/s 換成格/s"), ImpactDamage::CmPerSecToTilesPerSec(625.f, 6.25f), 100.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  擊退（docs/設定-擊退.md）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Knockback,
+    "SkillCreatorCore.Knockback.Formula",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
+{
+    // 單體距離：D = clamp(P × 70÷質量 × (1−抗擊退), P÷4, 2P)
+    TestEqual(TEXT("風 P=8、質量 70 → 8 格"),   Knockback::Distance(8.f, 70.f, 0.f), 8.f);
+    TestEqual(TEXT("質量 140 → 4 格"),          Knockback::Distance(8.f, 140.f, 0.f), 4.f);
+    TestTrue(TEXT("質量 200（重型）→ 2.8 格"),   FMath::IsNearlyEqual(Knockback::Distance(8.f, 200.f, 0.f), 2.8f, 0.01f));
+    TestEqual(TEXT("質量極大 → 下限 P÷4＝2 格"),  Knockback::Distance(8.f, 1000.f, 0.f), 2.f);
+    TestEqual(TEXT("質量極小 → 上限 2P＝16 格"),  Knockback::Distance(8.f, 10.f, 0.f), 16.f);
+    TestEqual(TEXT("抗擊退 0.5 → 4 格"),          Knockback::Distance(8.f, 70.f, 0.5f), 4.f);
+    TestEqual(TEXT("抗擊退 1（霸體）→ 免疫"),      Knockback::Distance(8.f, 70.f, 1.f), 0.f);
+    TestEqual(TEXT("擊退力 0 → 不擊退"),          Knockback::Distance(0.f, 70.f, 0.f), 0.f);
+    // 歷時
+    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(WorldScale::Units(8.f)), 0.31f, 0.001f));
+    TestEqual(TEXT("歷時下限 0.15"),              Knockback::Duration(0.f), 0.15f);
+    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(WorldScale::Units(100.f)), 0.6f);
+    // 群體衰減
+    TestEqual(TEXT("爆心衰減 1"),                 Knockback::Falloff(0.f, 10.f), 1.f);
+    TestEqual(TEXT("半徑一半衰減 0.5"),           Knockback::Falloff(5.f, 10.f), 0.5f);
+    TestEqual(TEXT("半徑邊緣衰減 0"),             Knockback::Falloff(10.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑外衰減 0"),               Knockback::Falloff(20.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑 0 視為單體不衰減"),       Knockback::Falloff(3.f, 0.f), 1.f);
+    // ease-out 進度與瞬時速度
+    TestEqual(TEXT("進度 0"),                     Knockback::Progress(0.f), 0.f);
+    TestEqual(TEXT("進度 0.5 → 0.75（先快後慢）"), Knockback::Progress(0.5f), 0.75f);
+    TestEqual(TEXT("進度 1"),                     Knockback::Progress(1.f), 1.f);
+    TestEqual(TEXT("結束時速度 0"),                Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.31f), 0.f);
+    TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
+    // 動量傳遞：由初速反推位移（與 SpeedTilesPerSec 互為反函數）
+    {
+        const float D30 = Knockback::DistanceForInitialSpeed(WorldScale::Units(30.f));
+        TestTrue(TEXT("初速 30 單位/秒 → 3.21 單位"),   FMath::IsNearlyEqual(D30, WorldScale::Units(3.214f), 0.1f));
+        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), WorldScale::Units(30.f), 0.5f));
+        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(75.f)), WorldScale::Units(22.5f), 0.1f));
+        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(100.f)), WorldScale::Units(30.f), 0.1f));
+        TestEqual(TEXT("共同速度：質量相同、一動一靜 → 一半"), Knockback::CommonVelocity(70.f, 20.f, 70.f, 0.f), 10.f);
+        TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
+        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), WorldScale::Units(3.f));
+        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), WorldScale::Units(12.f));
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(WorldScale::Units(6.f)), WorldScale::Units(6.f));
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(WorldScale::Units(16.f)), WorldScale::Units(16.f));
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(WorldScale::Units(40.f)), WorldScale::Units(40.f));
+    }
+    return true;
+}
+
+// 兩個物體相撞：總動能按質量反比分配（A 質量是 B 的 3 倍 → A 受 1/4、B 受 3/4 的動能）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactCollision,
+    "SkillCreatorCore.Impact.Collision",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
+{
+    const float V = 200.f;   // 格/秒
+    // A 210、B 70：總動能 ½×52.5×200² ＝ 1,050,000；A 分 1/4＝262,500、B 分 3/4＝787,500
+    const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(210.f, 70.f, V);
+    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 58 點"),  FMath::IsNearlyEqual(R.DamageA, 57.7f, 0.5f));
+    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 215 點"), FMath::IsNearlyEqual(R.DamageB, 215.2f, 0.5f));
+    TestTrue(TEXT("輕的吃得比重的多"), R.DamageB > R.DamageA);
+    // 質量相同 → 對半
+    const ImpactDamage::FCollisionDamage Eq = ImpactDamage::Collision(70.f, 70.f, V);
+    TestTrue(TEXT("質量相同則傷害相同"), FMath::IsNearlyEqual(Eq.DamageA, Eq.DamageB, 0.01f));
+    // 撞牆（質量 0＝無限重）：與單體 Damage() 相同，牆不受傷
+    const ImpactDamage::FCollisionDamage Wall = ImpactDamage::Collision(70.f, 0.f, V);
+    TestTrue(TEXT("撞牆＝單體撞擊傷害"), FMath::IsNearlyEqual(Wall.DamageA, ImpactDamage::Damage(70.f, V), 0.01f));
+    TestEqual(TEXT("牆不受傷"), Wall.DamageB, 0.f);
+    const ImpactDamage::FCollisionDamage WallA = ImpactDamage::Collision(0.f, 70.f, V);
+    TestEqual(TEXT("牆在 A 邊也一樣"), WallA.DamageA, 0.f);
+    // 輕物撞重物：被撞者只分到一點點
+    const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f);
+    TestEqual(TEXT("0.1 公斤的物品以 512 格/秒撞人不扣血"), Item.DamageA, 0.f);
+    const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f);
+    TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人約 22 點"), FMath::IsNearlyEqual(Heavy.DamageA, 22.0f, 0.5f));
+    TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  現象（docs/設定-現象.md；2026-12-25）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Phenomenon,
+    "SkillCreatorCore.Phenomenon.Numbers",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
+{
+    using namespace Phenomenon;
+    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), WorldScale::Units(6.f));
+    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), WorldScale::Units(16.f));
+    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), WorldScale::Units(40.f));
+    TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
+    TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
+                                       && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
+    TestTrue(TEXT("爆炸強度：小 3、大 5、超大 8"),
+        ExplosionStrength(EExplosionTier::Small) == 3.f && ExplosionStrength(EExplosionTier::Large) == 5.f && ExplosionStrength(EExplosionTier::Huge) == 8.f);
+    TestTrue(TEXT("半徑 6 → 小、16 → 大、30 → 超大"),
+        TierByRadius(WorldScale::Units(6.f)) == EExplosionTier::Small && TierByRadius(WorldScale::Units(16.f)) == EExplosionTier::Large && TierByRadius(WorldScale::Units(30.f)) == EExplosionTier::Huge);
+    // 現象資料表
+    const FPhenomenonDef* Large = FindDef(FName(TEXT("explosion_large")));
+    TestNotNull(TEXT("資料表有 explosion_large"), Large);
+    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, WorldScale::Units(16.f));
+    const FPhenomenonDef* Harmony = FindDef(FName(TEXT("field_harmony")));
+    TestNotNull(TEXT("資料表有 field_harmony"), Harmony);
+    if (Harmony) TestEqual(TEXT("調和領域 8 秒"), Harmony->Duration, 8.f);
+    TestNull(TEXT("不存在的 Id 回傳 null"), FindDef(FName(TEXT("no_such_phenomenon"))));
+    TestTrue(TEXT("磁性名單：生鐵礦是、金礦不是"), IsMagneticItem(EItemId::OreIronRaw) && !IsMagneticItem(EItemId::OreGoldRaw));
+    TestTrue(TEXT("磁性材質：鐵礦是、銅礦不是"), IsMagneticMaterial(EMaterialType::Ore_Iron) && !IsMagneticMaterial(EMaterialType::Ore_Copper));
+    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), WorldScale::Units(5.f), WorldScale::Units(40.f)), WorldScale::Units(20.f));
+    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), WorldScale::Units(5.f), WorldScale::Units(40.f))), WorldScale::Units(7.f));
+    TestTrue(TEXT("紮根：重複只有 1 秒"), RootRepeatDuration < RootDuration);
+    {
+        FCharacterStats St;
+        TestEqual(TEXT("沒設定的現象抗性＝0"), St.GetPhenomenonResistance(FName(TEXT("lightning"))), 0.f);
+        St.PhenomenonResistance.Add(FName(TEXT("lightning")), 1.5f);
+        TestEqual(TEXT("現象抗性夾在 0～1"), St.GetPhenomenonResistance(FName(TEXT("lightning"))), 1.f);
+    }
+    TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
+    TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
+    TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);
+    return true;
+}
+
+// 55 組元素組合全部有反應，且 A+B 與 B+A 一致
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ReactionTableComplete,
+    "SkillCreatorCore.Element.ReactionTableComplete",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ReactionTableComplete::RunTest(const FString&)
+{
+    int32 Count = 0;
+    for (int32 a = 1; a <= 11; ++a)
+    for (int32 b = a + 1; b <= 11; ++b)
+    {
+        const FReactionDef* F = FElementalReactionTable::Lookup(static_cast<ESkillElementType>(a), static_cast<ESkillElementType>(b));
+        const FReactionDef* R = FElementalReactionTable::Lookup(static_cast<ESkillElementType>(b), static_cast<ESkillElementType>(a));
+        if (!F || !R || F != R) AddError(FString::Printf(TEXT("元素組合 %d＋%d 沒有反應或不對稱"), a, b));
+        else ++Count;
+    }
+    TestEqual(TEXT("11 種元素 55 組都有反應"), Count, 55);
+    return true;
+}
+
+// 材質工具與裝備：ID 公式、資料表（2026-12-25）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_GearIds,
+    "SkillCreatorCore.ItemRegistry.GearIds",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
+{
+    TestTrue(TEXT("EItemId 是 16 位元（可超過 256）"), sizeof(EItemId) == 2);
+    TSet<int32> Seen;
+    int32 Generated = 0;
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+        {
+            const EItemId Id = GearToolId((EGearTool)t, (EGearMaterial)m);
+            TestFalse(TEXT("工具 ID 不重複"), Seen.Contains((int32)Id));
+            Seen.Add((int32)Id);
+            const FItemData& D = FItemRegistry::Get(Id);
+            TestEqual(TEXT("登錄表的 Id 與公式一致"), (int32)D.Id, (int32)Id);
+            TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
+            EGearTool OT; EGearMaterial OM;
+            if (DecodeGearTool(Id, OT, OM)) { ++Generated; TestTrue(TEXT("反查一致"), OT == (EGearTool)t && OM == (EGearMaterial)m); }
+        }
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+        {
+            const EItemId Id = GearArmorId((EGearArmor)a, (EGearMaterial)m);
+            TestFalse(TEXT("裝備 ID 不重複"), Seen.Contains((int32)Id));
+            Seen.Add((int32)Id);
+            const FItemData& D = FItemRegistry::Get(Id);
+            TestEqual(TEXT("裝備登錄表 Id 與公式一致"), (int32)D.Id, (int32)Id);
+            TestFalse(TEXT("裝備有欄位"), D.EquipSlot.IsNone());
+            EGearArmor OA; EGearMaterial OM;
+            TestTrue(TEXT("裝備反查"), DecodeGearArmor(Id, OA, OM) && OA == (EGearArmor)a && OM == (EGearMaterial)m);
+        }
+    }
+    TestEqual(TEXT("共 119 個工具＋68 個裝備＝187，扣掉 5 個沿用舊 ID 的工具"), Seen.Num(), 187);
+    TestEqual(TEXT("公式產生的工具＝119 − 5"), Generated, 114);
+    TestEqual(TEXT("舊 ID 沿用：木鎬"), (int32)GearToolId(EGearTool::Pickaxe, EGearMaterial::Wood), (int32)EItemId::ToolBasicPick);
+    TestEqual(TEXT("鐵鎧甲防禦 12"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 12.f);
+    TestEqual(TEXT("鑽石套裝防禦 50"), GearData::SetDefense(EGearMaterial::Diamond), 50.f);
+    TestEqual(TEXT("魔晶鎧甲 MP +25"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::MagicCrystal)).MpBonus, 25.f);
+    TestEqual(TEXT("鑽石鎬鎬力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Pickaxe, EGearMaterial::Diamond)).PickPower, 0.85f);
+    TestEqual(TEXT("鑽石斧斧力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Axe, EGearMaterial::Diamond)).AxePower, 0.85f);
+    TestEqual(TEXT("木鎬（舊 ID）補上鎬力 0.2"), FItemRegistry::Get(EItemId::ToolBasicPick).PickPower, 0.2f);
+    return true;
+}
+
+// 2026-12-25：配方——每件材質工具／裝備都有配方、臺類型對、同輸出不重複
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeGearTest, "SkillCreatorCore.Recipe.Gear",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeGearTest::RunTest(const FString&)
+{
+    TSet<int32> Outs;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+        Outs.Add((int32)R.Output);   // 同一個輸出可以有多條配方（木炭版、煤炭版）
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+            TestTrue(TEXT("每件工具有配方"), Outs.Contains((int32)GearToolId((EGearTool)t, (EGearMaterial)m)));
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+            TestTrue(TEXT("每件裝備有配方"), Outs.Contains((int32)GearArmorId((EGearArmor)a, (EGearMaterial)m)));
+    }
+    auto Find = [&](EItemId Id) -> const FRecipeEntry* { for (const FRecipeEntry& R : FRecipeRegistry::GetAll()) if (R.Output == Id) return &R; return nullptr; };
+    const FRecipeEntry* IronPick = Find(GearToolId(EGearTool::Pickaxe, EGearMaterial::Iron));
+    TestTrue(TEXT("鐵鎬需要鐵砧"), IronPick && IronPick->Stations == RecipeStation::Anvil);
+    const FRecipeEntry* CopperPick = Find(GearToolId(EGearTool::Pickaxe, EGearMaterial::Copper));
+    TestTrue(TEXT("銅鎬需要工作臺"), CopperPick && CopperPick->Stations == RecipeStation::Workbench);
+    const FRecipeEntry* Torch = Find(EItemId::ConsumableTorch);
+    TestTrue(TEXT("火把一次 4 支、徒手可做"), Torch && Torch->OutputCount == 4 && Torch->Stations == 0);
+    int32 IronIngotRecipes = 0;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll()) if (R.Output == EItemId::IngotIron) ++IronIngotRecipes;
+    TestEqual(TEXT("鐵錠有木炭版與煤炭版兩條配方"), IronIngotRecipes, 2);
+    const FRecipeEntry* Ingot = Find(EItemId::IngotGold);
+    TestTrue(TEXT("金錠要熔爐"), Ingot && Ingot->Stations == RecipeStation::Furnace);
     return true;
 }
 

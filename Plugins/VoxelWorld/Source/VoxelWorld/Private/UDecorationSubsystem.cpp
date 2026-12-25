@@ -1,4 +1,5 @@
 #include "UDecorationSubsystem.h"
+#include "MaterialRegistry.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
@@ -88,7 +89,7 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
         const int32 wz = CC.Z * S + lz;
         const EMaterialType SurfaceMat = TW->GetTile(wx, SurfaceY, wz);
         // 排除 Air / Water（HeightEstimator 在未生成 chunk 返回 Air）
-        if (SurfaceMat == EMaterialType::Air || SurfaceMat == EMaterialType::Water) continue;
+        if (SurfaceMat == EMaterialType::Air || FMaterialRegistry::IsWater(SurfaceMat)) continue;
 
         // ── 坡度計算（利用已計算的 SurfaceGrid，僅在 chunk 內部做比較）─────
         auto GetNeighborSY = [&](int32 dx, int32 dz) -> int32 {
@@ -129,6 +130,26 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
                 ISMC->AddInstance(T);
         }
     }
+}
+
+bool UDecorationSubsystem::AddRuntimeDecoration(FName PropId, const FTransform& WorldTransform)
+{
+    if (!CachedVWA.IsValid()) return false;
+    FTileWorld3D* TW = CachedVWA->GetTileWorld();
+    if (!TW) return false;
+    for (const FDecorationDef& Def : FDecorationRegistry::GetAll())
+    {
+        if (Def.PropId != PropId) continue;
+        UInstancedStaticMeshComponent* ISMC = GetOrCreateISMC(Def);
+        if (!ISMC) return false;
+        ISMC->AddInstance(WorldTransform);
+        const FGridPos T = WorldScale::WorldToTile(WorldTransform.GetLocation(), TW->Height);
+        const int32 S = WorldScale::ChunkSize;
+        auto FDiv = [](int32 a, int32 b) { return a / b - (a % b != 0 && (a ^ b) < 0 ? 1 : 0); };
+        ChunkTransforms.FindOrAdd(FIntVector(FDiv(T.X, S), FDiv(T.Y, S), FDiv(T.Z, S))).Add(TPair<FName, FTransform>(PropId, WorldTransform));
+        return true;
+    }
+    return false;
 }
 
 // ============================================================

@@ -1,10 +1,13 @@
 #include "ANPCCharacter.h"
+#include "ImpactDamage.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "ContactEffects.h"
+#include "AbnormalStatusEffects.h"
 #include "AVoxelWorldActor.h"
 #include "AEnemyManager.h"
 #include "TileWorld3D.h"
@@ -120,25 +123,26 @@ void ANPCCharacter::ApplyMeshFromRegistry()
 UElementalAuraComponent* ANPCCharacter::GetAuraComp() const { return AuraComp; }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
-void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/)
+void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk);
+    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo);
 }
 
-void ANPCCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ANPCCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ANPCCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ANPCCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 float ANPCCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ANPCCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ANPCCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;
@@ -168,9 +172,65 @@ void ANPCCharacter::TakeDamageAmount(float Amount)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("被玩家攻擊"), /*bPermanent=*/false);
 }
 
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ANPCCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ANPCCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive() || !CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    if (SpecialStatusComp)
+        SpecialStatusComp->ApplyStatus(MakeUnique<FStaggerStatus>(DurationSec + 0.15f), this);
+    for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
+    {
+        const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
+        if (!KnockbackTilePassable(*TW, Up)) break;
+        GridPosition = Up;
+    }
+    SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+}
+
+void ANPCCharacter::TickKnockback(float DeltaTime)
+{
+    if (!KnockbackMover.bActive || !IsAlive()) return;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) { KnockbackMover.bActive = false; return; }
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* HitOther = nullptr;
+    const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
+        [&](const FGridPos& P)
+        {
+            if (!KnockbackTilePassable(*TW, P)) return false;
+            if (Reg)
+                if (ICombatant* O = Reg->FindAnyAt(P, this)) { HitOther = O; return false; }
+            return true;
+        });
+    if (R.bMoved || R.bBlocked)
+    {
+        KnockbackSettleDown(*TW, GridPosition);
+        SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+    }
+    if (R.bBlocked)
+    {
+        if (HitOther) FCombatResolver::ResolveCollisionMomentum(*this, HitOther, R.ImpactSpeed, KnockbackMover.Dir);
+        else          FCombatResolver::ResolveCollision(*this, nullptr, R.ImpactSpeed);
+    }
+}
+
 void ANPCCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    TickKnockback(DeltaTime);
+
+    // 材質接觸效果（2026-12-25：NPC 也吃；含臨時覆蓋）
+    if (CachedVoxelWorld)
+        if (FTileWorld3D* TWc = CachedVoxelWorld->GetTileWorld())
+            ContactEffects::Apply(*this, TWc->GetEffectiveMaterialData(GridPosition.X, GridPosition.Y, GridPosition.Z),
+                                  TWc->GetTile(GridPosition.X, GridPosition.Y, GridPosition.Z), DeltaTime);
 
     if (PerceptionComp) PerceptionComp->TickPerception(DeltaTime, GridPosition);
 
@@ -300,4 +360,17 @@ void ANPCCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         Disposition = static_cast<ENPCDisposition>(Snap.DispositionByte);
     SetActorLocation(WorldScale::TileToWorld(GridPosition,
         CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
+}
+
+bool ANPCCharacter::IsMovementBlocked() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
+}
+
+bool ANPCCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ANPCCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
+
+bool ANPCCharacter::OccupiesTile(FGridPos Pos) const
+{
+    return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);
 }

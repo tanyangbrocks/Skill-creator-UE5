@@ -468,7 +468,7 @@ void UBlockEditorWidget::RebuildSubTabColumn()
     if (ActiveMainTab == 0)
         Names = { TEXT("範圍"), TEXT("武技"), TEXT("投射"), TEXT("被動"), TEXT("變幻"), TEXT("位移"), TEXT("召喚"), TEXT("領域") };
     else if (ActiveMainTab == 1)
-        Names = { TEXT("控制"), TEXT("觸發"), TEXT("效果"), TEXT("變數"), TEXT("列表"), TEXT("實體"), TEXT("廣播"), TEXT("統計"), TEXT("向量"), TEXT("攔截"), TEXT("快照") };
+        Names = { TEXT("流程"), TEXT("觸發"), TEXT("資料"), TEXT("空間"), TEXT("世界"), TEXT("技能"), TEXT("保護") };
     else
         Names = { TEXT("行動"), TEXT("白"), TEXT("橙"), TEXT("藍"), TEXT("紅"), TEXT("綠"), TEXT("紫"), TEXT("黃"), TEXT("黑"), TEXT("元素"), TEXT("法則") };
 
@@ -571,52 +571,67 @@ void UBlockEditorWidget::RebuildPaletteContent()
     }
     else
     {
-        // 積木（Godot AbilityEditorUI.cs:704-800 BuildBlockContent，16 類別 + 11 子分頁分組）
+        // 積木：依「玩家想做什麼」分成 7 個子分頁、18 個小分類（2026-12-22 整理；
+        // 原本照 Godot AbilityEditorUI.cs:704-800 的 16 類別 + 11 子分頁，分組名稱與內容對不上）。
+        // 只影響調色盤排列，不影響存檔（存檔記的是 EBlockType 序號，與此表無關）。
+        // 不放進調色盤的 EBlockType：Totem / Engraving（各有「技能因子」「刻印」分頁）、
+        // TotemDone / TotemHit / TotemFizzle（沒有任何程式使用這三個積木型別；對應功能是
+        // 「如果／重複」等積木條件下拉裡的 EConditionType，見 BlockUIDescriptor.cpp 的 ConditionUI）。
         struct FCat { const TCHAR* Label; TArray<EBlockType> Types; };
         static const TArray<FCat> Cats = {
-            { TEXT("── 呼叫 ──"),     { EBlockType::InvokeTotem, EBlockType::InvokeSpell } },
+            // ── 0 流程 ──
             { TEXT("── 控制流 ──"),   { EBlockType::If, EBlockType::Evaluate, EBlockType::RepeatN,
                                         EBlockType::RepeatWhile, EBlockType::ForEachNearby, EBlockType::Wait,
                                         EBlockType::Sleep, EBlockType::Die, EBlockType::RandomChoice,
                                         EBlockType::SequentialGate } },
-            { TEXT("── 觸發條件 ──"), { EBlockType::RisingEdge, EBlockType::FallingEdge,
+            { TEXT("── 呼叫 ──"),     { EBlockType::InvokeTotem, EBlockType::InvokeSpell } },
+            { TEXT("── 收尾 ──"),     { EBlockType::EndOfChain, EBlockType::Discard } },
+            // ── 1 觸發 ──
+            { TEXT("── 邊緣觸發 ──"), { EBlockType::RisingEdge, EBlockType::FallingEdge,
                                         EBlockType::SinglePulse, EBlockType::AlternateTrigger } },
-            { TEXT("── 偵測 ──"),     { EBlockType::DetectHpThreshold, EBlockType::DetectMpThreshold,
+            { TEXT("── 被動偵測 ──"), { EBlockType::DetectHpThreshold, EBlockType::DetectMpThreshold,
                                         EBlockType::DetectHitReceived, EBlockType::DetectEntityEnter,
                                         EBlockType::DetectProjectile, EBlockType::DetectAttack,
                                         EBlockType::DetectStatusChange } },
-            { TEXT("── 發動模式 ──"), { EBlockType::SetActivationInstant, EBlockType::SetActivationDeclare,
-                                        EBlockType::SetActivationSustained } },
-            { TEXT("── 效果標示 ──"), { EBlockType::EffectLabel, EBlockType::OnEffectStart,
-                                        EBlockType::OnEffectEnd } },
-            { TEXT("── 執行時機 ──"), { EBlockType::EndOfChain, EBlockType::Discard } },
+            // ── 2 資料 ──
             { TEXT("── 變數 ──"),     { EBlockType::SetVar, EBlockType::GetVar, EBlockType::Compare,
                                         EBlockType::SetVarBool, EBlockType::GetVarBool } },
             { TEXT("── 列表 ──"),     { EBlockType::ListCreate, EBlockType::ListAppend, EBlockType::ListPop,
                                         EBlockType::ListDequeue, EBlockType::ListGet, EBlockType::ListSet,
                                         EBlockType::ListLength, EBlockType::ListContains,
                                         EBlockType::ListRemoveAt, EBlockType::ListClear } },
+            { TEXT("── 計數器 ──"),   { EBlockType::TaskCounterSet, EBlockType::TaskCounterAdd,
+                                        EBlockType::TaskCounterGet, EBlockType::TaskCounterOnReach,
+                                        EBlockType::TaskCounterReset } },
+            // ── 3 空間 ──
+            { TEXT("── 向量運算 ──"), { EBlockType::VecMake, EBlockType::VecGetComp, EBlockType::VecAdd,
+                                        EBlockType::VecSub, EBlockType::VecScale, EBlockType::VecNegate,
+                                        EBlockType::VecNorm, EBlockType::VecLength, EBlockType::VecDot,
+                                        EBlockType::VecCross } },
+            { TEXT("── 取得位置 ──"), { EBlockType::VecFromEntity, EBlockType::FocalPoint,
+                                        EBlockType::Raycast } },
+            // ── 4 世界 ──
             { TEXT("── 實體 ──"),     { EBlockType::QueryNear, EBlockType::QueryNearest,
                                         EBlockType::GetEntityProp, EBlockType::SetEntityProp } },
             { TEXT("── 廣播 ──"),     { EBlockType::Broadcast, EBlockType::BroadcastAndWait,
                                         EBlockType::OnReceive } },
-            { TEXT("── 計數器 ──"),   { EBlockType::TaskCounterSet, EBlockType::TaskCounterAdd,
-                                        EBlockType::TaskCounterGet, EBlockType::TaskCounterOnReach,
-                                        EBlockType::TaskCounterReset } },
-            { TEXT("── 統計 ──"),     { EBlockType::GetBattleStat, EBlockType::GetComboCount,
+            { TEXT("── 戰鬥統計 ──"), { EBlockType::GetBattleStat, EBlockType::GetComboCount,
                                         EBlockType::LoopcastIndex, EBlockType::SuccessCount } },
-            { TEXT("── 向量 ──"),     { EBlockType::VecMake, EBlockType::VecGetComp, EBlockType::VecAdd,
-                                        EBlockType::VecSub, EBlockType::VecScale, EBlockType::VecNegate,
-                                        EBlockType::VecNorm, EBlockType::VecLength, EBlockType::VecDot,
-                                        EBlockType::VecCross, EBlockType::VecFromEntity,
-                                        EBlockType::FocalPoint, EBlockType::Raycast } },
+            // ── 5 技能 ──
+            { TEXT("── 發動模式 ──"), { EBlockType::SetActivationInstant, EBlockType::SetActivationDeclare,
+                                        EBlockType::SetActivationSustained } },
+            { TEXT("── 效果標示 ──"), { EBlockType::EffectLabel, EBlockType::OnEffectStart,
+                                        EBlockType::OnEffectEnd } },
+            { TEXT("── 狀態 ──"),     { EBlockType::ApplyStatus } },
+            // ── 6 保護 ──
             { TEXT("── 攔截 ──"),     { EBlockType::DamageShield, EBlockType::DeathGuard } },
             { TEXT("── 快照 ──"),     { EBlockType::Anchor, EBlockType::Rollback } },
         };
+        // 每個子分頁包含的小分類（索引對應上面 Cats）
         static const TArray<TArray<int32>> Groups = {
-            { 0, 1 }, { 2, 3 }, { 4, 5, 6 }, { 7 }, { 8 }, { 9 }, { 10 }, { 11, 12 }, { 13 }, { 14 }, { 15 },
+            { 0, 1, 2 }, { 3, 4 }, { 5, 6, 7 }, { 8, 9 }, { 10, 11, 12 }, { 13, 14, 15 }, { 16, 17 },
         };
-        const TArray<int32>& CatIdx = Groups[FMath::Clamp(ActiveSubTab, 0, 10)];
+        const TArray<int32>& CatIdx = Groups[FMath::Clamp(ActiveSubTab, 0, Groups.Num() - 1)];
 
         for (int32 ci : CatIdx)
         {

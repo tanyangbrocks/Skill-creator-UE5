@@ -1,4 +1,35 @@
 #include "ItemRegistry.h"
+#include "GearData.h"
+
+FText WeaponCategoryDisplayName(EWeaponCategory Category)
+{
+    switch (Category)
+    {
+    case EWeaponCategory::Sword:   return INVTEXT("劍");
+    case EWeaponCategory::Dagger:  return INVTEXT("匕");
+    case EWeaponCategory::Blade:   return INVTEXT("刀");
+    case EWeaponCategory::Halberd: return INVTEXT("戟");
+    case EWeaponCategory::Spear:   return INVTEXT("長槍");
+    case EWeaponCategory::Staff:   return INVTEXT("棍");
+    case EWeaponCategory::Shield:  return INVTEXT("盾");
+    case EWeaponCategory::Dart:    return INVTEXT("鏢");
+    case EWeaponCategory::Bow:     return INVTEXT("弓");
+    case EWeaponCategory::Hammer:  return INVTEXT("鎚");
+    case EWeaponCategory::Whip:    return INVTEXT("鞭");
+    case EWeaponCategory::Throw:   return INVTEXT("投擲武器");
+    case EWeaponCategory::Fan:     return INVTEXT("扇");
+    case EWeaponCategory::Axe:     return INVTEXT("斧");
+    case EWeaponCategory::Hoe:     return INVTEXT("鋤");
+    case EWeaponCategory::Shovel:  return INVTEXT("鏟");
+    case EWeaponCategory::Pickaxe: return INVTEXT("鎬");
+    case EWeaponCategory::Drill:   return INVTEXT("鑽");
+    case EWeaponCategory::Shears:  return INVTEXT("剪");
+    case EWeaponCategory::Saw:     return INVTEXT("鋸");
+    case EWeaponCategory::Brush:   return INVTEXT("刷");
+    case EWeaponCategory::Gun:     return INVTEXT("槍械");
+    default:                       return INVTEXT("");
+    }
+}
 
 static FItemData MakeBlock(EItemId Id, FText Name, EMaterialType Mat)
 {
@@ -24,6 +55,12 @@ static FItemData MakeWeapon(EItemId Id, FText Name, float AtkMult)
 {
     FItemData D; D.Id = Id; D.DisplayName = Name; D.MaxStack = 1;
     D.bIsWeapon = true; D.AtkMult = AtkMult; return D;
+}
+// 加上武器類別（可多個）
+static FItemData WithWeaponCats(FItemData D, std::initializer_list<EWeaponCategory> Cats)
+{
+    for (const EWeaponCategory C : Cats) D.WeaponCategories.AddUnique(C);
+    return D;
 }
 static FItemData MakeConsumable(EItemId Id, FText Name)
 {
@@ -52,7 +89,8 @@ static FItemData MakeCategorizedTool(EItemId Id, FText Name, int32 Tier, float S
 
 void FItemRegistry::Init(TArray<FItemData>& Out)
 {
-    const int32 Count = (int32)EItemId::COUNT;
+    // 2026-12-25：表格大小涵蓋列舉（< COUNT）與公式產生的工具／裝備區段（到 ItemIdRange::TableSize）；沒用到的格是空的 FItemData（Id＝None）
+    const int32 Count = ItemIdRange::TableSize;
     Out.SetNum(Count);
 
     auto Set = [&](FItemData D) { Out[(int32)D.Id] = MoveTemp(D); };
@@ -71,11 +109,11 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
 
     // 工具（2026-06-23：ToolBasicPick/ToolBasicAxe 對齊規格「木鎬」「木斧」語義並補上 ToolCategory，
     // 不新增重複 ID，避免存檔相容性問題——見 docs/plan-item-crafting-system.md §九 開放問題 Q1）
-    Set(MakeCategorizedTool(EItemId::ToolBasicPick, INVTEXT("木鎬"), 1, 2.5f, EToolCategory::Pickaxe));
-    Set(MakeCategorizedTool(EItemId::ToolBasicAxe,  INVTEXT("木斧"), 0, 2.0f, EToolCategory::Axe));
-    Set(MakeCategorizedTool(EItemId::ToolIronPick,  INVTEXT("鐵鎬"), 2, 3.5f, EToolCategory::Pickaxe));
-    Set(MakeCategorizedTool(EItemId::ToolWoodShovel, INVTEXT("木鏟"), 0, 2.0f, EToolCategory::Shovel));
-    Set(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolBasicPick, INVTEXT("木鎬"), 1, 2.5f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolBasicAxe,  INVTEXT("木斧"), 0, 2.0f, EToolCategory::Axe), { EWeaponCategory::Axe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolIronPick,  INVTEXT("鐵鎬"), 2, 3.5f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolWoodShovel, INVTEXT("木鏟"), 0, 2.0f, EToolCategory::Shovel), { EWeaponCategory::Shovel }));
+    Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
 
     // 裝備（5 欄：頭盔/鎧甲/褲子/鞋子/飾品，對應 FEquipmentSlotRegistry；武器不佔裝備欄）
     Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 5.f, 0.f));
@@ -86,13 +124,13 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
 
     // 武器（規格「★武器」：攻擊力 = 力量 × AtkMult，不佔裝備欄。
     // EquipBasicSword 原本佔用 Weapon 裝備欄，現改成跟新武器同一套 bIsWeapon 機制）
-    Set(MakeWeapon(EItemId::EquipBasicSword,  INVTEXT("基礎劍"), 1.3f));
+    Set(WithWeaponCats(MakeWeapon(EItemId::EquipBasicSword,  INVTEXT("基礎劍"), 1.3f), { EWeaponCategory::Sword }));
     {
-        FItemData D = MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f);
+        FItemData D = WithWeaponCats(MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f), { EWeaponCategory::Sword });
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Weapons/DemonSword/SM_DemonSword.SM_DemonSword"));
         Set(MoveTemp(D));
     }
-    Set(MakeWeapon(EItemId::WeaponStoneSword, INVTEXT("石劍"),   1.3f));
+    Set(WithWeaponCats(MakeWeapon(EItemId::WeaponStoneSword, INVTEXT("石劍"),   1.3f), { EWeaponCategory::Sword }));
 
     // 素材（可塑形可放置物，吃形狀選單；同時 bIsComponent=true 可用於加工）
     Set(MakeMoldablePlaceable(EItemId::MaterialPlank, INVTEXT("木材"), EMaterialType::Wood));
@@ -131,6 +169,122 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::FragmentCopper,       INVTEXT("銅礦碎片")));
     Set(MakeMat(EItemId::FragmentIron,         INVTEXT("鐵礦碎片")));
     Set(MakeMat(EItemId::FragmentMagicCrystal, INVTEXT("魔晶碎片")));
+
+    // ══ 2026-12-25 地形材質與物品擴充（設定：docs/設定-地形材質與物品.md §八）══
+    auto SetMass = [&](EItemId Id, float Mass) { Out[(int32)Id].Mass = Mass; };
+    Set(MakeBlock(EItemId::OreTinRaw,      INVTEXT("生錫礦"),   EMaterialType::Ore_Tin));       SetMass(EItemId::OreTinRaw, 7.3f);
+    Set(MakeBlock(EItemId::OreLeadRaw,     INVTEXT("生鉛礦"),   EMaterialType::Ore_Lead));      SetMass(EItemId::OreLeadRaw, 11.3f);
+    Set(MakeBlock(EItemId::OreSilverRaw,   INVTEXT("生銀礦"),   EMaterialType::Ore_Silver));    SetMass(EItemId::OreSilverRaw, 10.5f);
+    Set(MakeBlock(EItemId::OreTungstenRaw, INVTEXT("生鎢礦"),   EMaterialType::Ore_Tungsten));  SetMass(EItemId::OreTungstenRaw, 19.3f);
+    Set(MakeBlock(EItemId::OrePlatinumRaw, INVTEXT("生鉑金礦"), EMaterialType::Ore_Platinum));  SetMass(EItemId::OrePlatinumRaw, 21.5f);
+    Set(MakeBlock(EItemId::OreDiamond,     INVTEXT("鑽石"),     EMaterialType::Ore_Diamond));   SetMass(EItemId::OreDiamond, 3.5f);
+    Set(MakeBlock(EItemId::OreSulfur,      INVTEXT("硫磺"),     EMaterialType::Ore_Sulfur));    SetMass(EItemId::OreSulfur, 2.0f);
+    Set(MakeBlock(EItemId::OreMagnetite,   INVTEXT("磁鐵礦"),   EMaterialType::Ore_Magnetite)); SetMass(EItemId::OreMagnetite, 5.2f);
+    Set(MakeBlock(EItemId::BlockObsidian,  INVTEXT("黑曜石"),   EMaterialType::Obsidian));
+    Set(MakeBlock(EItemId::BlockBrick,     INVTEXT("燒磚"),     EMaterialType::Brick));
+    Set(MakeBlock(EItemId::BlockSandstone, INVTEXT("砂岩"),     EMaterialType::Sandstone));
+    Set(MakeBlock(EItemId::BlockPermafrost,INVTEXT("永凍土"),   EMaterialType::Permafrost));
+    Set(MakeBlock(EItemId::BlockAncientStone, INVTEXT("古岩"),  EMaterialType::Ancient_Stone));
+    Set(MakeBlock(EItemId::BlockGravel,    INVTEXT("礫石"),     EMaterialType::Gravel));
+    Set(MakeBlock(EItemId::MaterialGlass,  INVTEXT("玻璃"),     EMaterialType::Glass));          // 玻璃素材放置成玻璃塊
+    Set(MakeMat(EItemId::IngotCopper,   INVTEXT("銅錠")));   SetMass(EItemId::IngotCopper, 8.9f);
+    Set(MakeMat(EItemId::IngotTin,      INVTEXT("錫錠")));   SetMass(EItemId::IngotTin, 7.3f);
+    Set(MakeMat(EItemId::IngotIron,     INVTEXT("鐵錠")));   SetMass(EItemId::IngotIron, 7.9f);
+    Set(MakeMat(EItemId::IngotLead,     INVTEXT("鉛錠")));   SetMass(EItemId::IngotLead, 11.3f);
+    Set(MakeMat(EItemId::IngotSilver,   INVTEXT("銀錠")));   SetMass(EItemId::IngotSilver, 10.5f);
+    Set(MakeMat(EItemId::IngotTungsten, INVTEXT("鎢錠")));   SetMass(EItemId::IngotTungsten, 19.3f);
+    Set(MakeMat(EItemId::IngotGold,     INVTEXT("金錠")));   SetMass(EItemId::IngotGold, 19.3f);
+    Set(MakeMat(EItemId::IngotPlatinum, INVTEXT("鉑金錠"))); SetMass(EItemId::IngotPlatinum, 21.5f);
+    Set(MakeMat(EItemId::MaterialCharcoal, INVTEXT("木炭")));
+    Set(MakeMat(EItemId::MaterialFlint,    INVTEXT("燧石")));  SetMass(EItemId::MaterialFlint, 0.05f);
+    {   // 打火石：使用時點燃（功能見 ASkillCreatorCharacter 的使用流程；不限耐久）
+        FItemData D; D.Id = EItemId::ToolFlintSteel; D.DisplayName = INVTEXT("打火石"); D.MaxStack = 1; D.bIsConsumable = true; Set(MoveTemp(D));   // 用 bIsConsumable 走「左鍵使用」路線，但 UseConsumable 對它不消耗
+    }
+    Set(MakeBlock(EItemId::ConsumableTorch, INVTEXT("火把"), EMaterialType::Torch));   // 放置成可穿越、亮度 14 的火把格；遇水熄滅
+    Set(MakeFixturePlaceable(EItemId::PlaceableFurnace, INVTEXT("熔爐")));
+    Set(MakeFixturePlaceable(EItemId::PlaceableAnvil,   INVTEXT("鐵砧")));
+    {
+        FItemData D; D.Id = EItemId::ToolIronBucket;  D.DisplayName = INVTEXT("鐵桶");   D.MaxStack = 1; Set(MoveTemp(D));
+        D = FItemData(); D.Id = EItemId::ToolWaterBucket; D.DisplayName = INVTEXT("水桶");   D.MaxStack = 1; Set(MoveTemp(D));
+        D = FItemData(); D.Id = EItemId::ToolLavaBucket;  D.DisplayName = INVTEXT("岩漿桶"); D.MaxStack = 1; Set(MoveTemp(D));
+    }
+
+    Set(MakeBlock(EItemId::BlockSnow,       INVTEXT("雪塊"),   EMaterialType::Snow));
+    Set(MakeBlock(EItemId::BlockRedClay,    INVTEXT("紅土"),   EMaterialType::Red_Clay));
+    Set(MakeBlock(EItemId::BlockMoss,       INVTEXT("苔蘚"),   EMaterialType::Moss));
+    Set(MakeBlock(EItemId::BlockGlowFungus, INVTEXT("螢光菌"), EMaterialType::Glow_Fungus));
+    {
+        FItemData D; D.Id = EItemId::ToolMudBucket; D.DisplayName = INVTEXT("泥桶"); D.MaxStack = 1; Set(MoveTemp(D));
+    }
+    Set(MakeBlock(EItemId::MaterialCrystal,   INVTEXT("水晶"),   EMaterialType::Crystal));
+    Set(MakeMat(EItemId::MaterialSpiderSilk,  INVTEXT("蛛絲")));
+    Set(MakeBlock(EItemId::BlockLimestone,    INVTEXT("石灰岩"), EMaterialType::Limestone));
+    Set(MakeMat(EItemId::FragmentCrystal,     INVTEXT("水晶碎片")));
+    Set(MakeMat(EItemId::FragmentLimestone,   INVTEXT("石灰岩碎片")));
+    // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
+    struct FFrag { EItemId Id; const TCHAR* Name; };
+    static const FFrag Frags[] = {
+        { EItemId::FragmentTin, TEXT("錫礦碎片") }, { EItemId::FragmentLead, TEXT("鉛礦碎片") }, { EItemId::FragmentSilver, TEXT("銀礦碎片") },
+        { EItemId::FragmentTungsten, TEXT("鎢礦碎片") }, { EItemId::FragmentPlatinum, TEXT("鉑金礦碎片") }, { EItemId::FragmentDiamond, TEXT("鑽石碎片") },
+        { EItemId::FragmentSulfur, TEXT("硫磺碎片") }, { EItemId::FragmentMagnetite, TEXT("磁鐵礦碎片") }, { EItemId::FragmentObsidian, TEXT("黑曜石碎片") },
+        { EItemId::FragmentBrick, TEXT("燒磚碎片") }, { EItemId::FragmentSandstone, TEXT("砂岩碎片") }, { EItemId::FragmentPermafrost, TEXT("永凍土碎片") },
+        { EItemId::FragmentAncientStone, TEXT("古岩碎片") }, { EItemId::FragmentGravel, TEXT("礫石碎片") }, { EItemId::FragmentGlass, TEXT("玻璃碎片") },
+        { EItemId::FragmentSnow, TEXT("雪碎片") }, { EItemId::FragmentRedClay, TEXT("紅土碎片") }, { EItemId::FragmentMoss, TEXT("苔蘚碎片") },
+        { EItemId::FragmentGlowFungus, TEXT("螢光菌碎片") },
+    };
+    for (const FFrag& F : Frags) Set(MakeMat(F.Id, FText::FromString(F.Name)));
+
+    // ══ 2026-12-25：材質做成的整套工具與四件裝備（資料表見 GearData.h；數值全是我補的待確認）══
+    // 17 材質 × 7 工具（鎬斧鏟鋤鑽鋸錘）＋ 4 裝備（頭盔鎧甲褲子鞋子）。
+    // 既有五件（木鎬、石鎬、鐵鎬、木斧、木鏟）保留原資料，只補上採集力欄位。
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        const EGearMaterial GM = static_cast<EGearMaterial>(m);
+        const FGearMatInfo& Info = GearData::Mat(GM);
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+        {
+            const EGearTool GT = static_cast<EGearTool>(t);
+            const EItemId Id = GearToolId(GT, GM);
+            const bool bLegacy = (int32)Id < (int32)EItemId::COUNT;      // 沿用舊 ID 的五件
+            FItemData D;
+            D.Id = Id;
+            D.DisplayName = FText::FromString(FString(Info.Prefix) + GearData::ToolName(GT));
+            D.bIsTool = true;
+            D.MaxStack = 1;
+            D.MiningSpeedMult = Info.Speed;
+            D.Mass = GearData::ToolMass(GM);
+            // 鎬與鑽沿用舊的「工具階」判定（鎬力判定還沒接）：<0.5→1、<0.7→2、其餘 3；斧、鏟、鋤、鋸、錘維持 0
+            D.ToolTier = (GT == EGearTool::Pickaxe || GT == EGearTool::Drill)
+                ? (Info.Power < 0.5f ? 1 : (Info.Power < 0.7f ? 2 : 3)) : 0;
+            switch (GT)
+            {
+            case EGearTool::Pickaxe: D.ToolCategory = EToolCategory::Pickaxe; D.WeaponCategories.Add(EWeaponCategory::Pickaxe); D.PickPower  = Info.Power; break;
+            case EGearTool::Axe:     D.ToolCategory = EToolCategory::Axe;     D.WeaponCategories.Add(EWeaponCategory::Axe);     D.AxePower   = Info.Power; break;
+            case EGearTool::Shovel:  D.ToolCategory = EToolCategory::Shovel;  D.WeaponCategories.Add(EWeaponCategory::Shovel);  break;
+            case EGearTool::Hoe:     D.ToolCategory = EToolCategory::Hoe;     D.WeaponCategories.Add(EWeaponCategory::Hoe);     break;
+            case EGearTool::Drill:   D.ToolCategory = EToolCategory::Drill;   D.WeaponCategories.Add(EWeaponCategory::Drill);   D.DrillPower = Info.Power; break;
+            case EGearTool::Saw:     D.ToolCategory = EToolCategory::Saw;     D.WeaponCategories.Add(EWeaponCategory::Saw);     break;
+            case EGearTool::Hammer:  D.ToolCategory = EToolCategory::Hammer;  break;     // 工具的錘 ≠ 武器類別的鎚
+            default: break;
+            }
+            if (bLegacy)
+            {
+                // 保留原有資料，只補採集力
+                FItemData& Old = Out[(int32)Id];
+                Old.PickPower = D.PickPower; Old.AxePower = D.AxePower; Old.DrillPower = D.DrillPower;
+            }
+            else Set(MoveTemp(D));
+        }
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+        {
+            const EGearArmor GA = static_cast<EGearArmor>(a);
+            FItemData D = MakeEquip(GearArmorId(GA, GM),
+                FText::FromString(FString(Info.Prefix) + GearData::ArmorName(GA)),
+                FName(GearData::ArmorSlot(GA)), 1.0f, GearData::ArmorDefense(GA, GM), GearData::ArmorMpBonus(GA, GM));
+            D.Mass = GearData::ArmorMass(GA, GM);
+            Set(MoveTemp(D));
+        }
+    }
 }
 
 TArray<FItemData>& FItemRegistry::GetMutableTable()

@@ -13,6 +13,7 @@
 #include "UMapComponent.h"
 #include "UAfterimageFXComponent.h"
 #include "ASkillCreatorHUD.h"
+#include "UPlayerPanelWidget.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
 #include "UEquipmentComponent.h"
@@ -551,9 +552,9 @@ void ASkillCreatorPlayerController::OnThrowFromInventory(float /*HoldSec*/)
     const FItemStack S = Char->InventoryComp->Slots[Idx];
     if (S.IsEmpty()) return;
 
-    // 在角色前方 1.5 tile 生成實體物品
+    // 在角色前方 0.75 格生成實體物品（原 1.5 tile＝9 cm，在膠囊裡面）
     FVector SpawnPos = Char->GetActorLocation()
-        + Char->GetActorForwardVector() * WorldScale::TileSizeCm * 1.5f;
+        + Char->GetActorForwardVector() * WorldScale::GeCm(0.75f);
     APhysicalItemActor* PA = GetWorld()->SpawnActor<APhysicalItemActor>(
         APhysicalItemActor::StaticClass(), SpawnPos, FRotator::ZeroRotator);
     if (!PA) return;

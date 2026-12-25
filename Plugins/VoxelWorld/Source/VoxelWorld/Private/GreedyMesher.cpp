@@ -19,6 +19,8 @@ static bool IsOpaque(uint8 MatID)
     return M != EMaterialType::Air
         && M != EMaterialType::Fire
         && M != EMaterialType::Steam
+        && M != EMaterialType::Mist
+        && M != EMaterialType::Miasma
         && M != EMaterialType::Fixture;
 }
 

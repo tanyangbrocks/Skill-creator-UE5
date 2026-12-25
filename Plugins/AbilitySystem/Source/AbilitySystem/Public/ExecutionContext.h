@@ -1,7 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Instruction.h"
-#include "GridPos.h"
 
 // ── 執行狀態機 ────────────────────────────────────────────────────
 enum class EExecutionState : uint8
@@ -12,6 +11,7 @@ enum class EExecutionState : uint8
     WaitingSignal,      // OnReceive 等待廣播訊號
     WaitingCondition,   // DetectHp/Mp/Hit/EntityEnter 條件等待
     WaitingRisingEdge,
+    WaitingChoice,      // 〔選擇〕圖騰：等玩家挑一支效果（P1.5 項目 9）；由 ResolveChoice 恢復
     WaitingFallingEdge,
     Completed,
     Fizzled,            // 目標消失或 While 超限（MP 不退還）
@@ -21,9 +21,16 @@ enum class EExecutionState : uint8
 struct FEntityInfo
 {
     int32    Id      = -1;
-    FGridPos Position;
+    FVector  Position = FVector::ZeroVector;   // 位置：單位由遊戲端決定（目前為 tile 格數），技能核心只當三個數字處理
     float    Hp      = 0.f;
     float    MaxHp   = 0.f;
+    float    Mp      = 0.f;   // 能量（P1.5）；遊戲端不提供時為 0
+    float    MaxMp   = 0.f;
+    // 2026-12-24 新增（運算刻印「實體屬性」補強）；遊戲端不提供時為 0
+    float    Attack  = 0.f;
+    float    Defense = 0.f;
+    float    Speed   = 0.f;
+    FVector  Facing  = FVector::ZeroVector;   // 面向（單位向量）
 };
 
 // ── ForEach 迭代器堆疊元素 ────────────────────────────────────────
@@ -36,16 +43,41 @@ struct FEntityIterFrame
 // ── Raycast 結果 ──────────────────────────────────────────────────
 struct FRaycastResult
 {
-    FGridPos HitPos;
-    int32    MatId = 0;
-    bool     bHit  = false;
+    FVector  HitPos  = FVector::ZeroVector;
+    int32    HitKind = 0;      // 命中物的種類編號：意義由遊戲端定義（目前為材質編號）
+    bool     bHit    = false;
+};
+
+// ═════════════════════════════════════════════════════════
+//  FSpellGlobalState — 跨技能整構共享的全域狀態
+//
+//  原本是 FExecutionContext 的 static 成員（整個行程共用一份，PIE 重開會殘留）。
+//  改成可注入的物件：由遊戲端決定共享範圍與生命週期（例如每個世界一份）。
+//  純 C++ 結構（非 UObject）。
+// ═════════════════════════════════════════════════════════
+struct FSpellGlobalState
+{
+    TMap<FName, float>         Vars;                // 全域變數
+    TMap<FName, TArray<float>> Lists;               // 全域列表
+    TMap<FName, float>         TaskCounters;        // 任務計數器
+    TSet<FName>                TaskCounterReached;  // 已達成的計數器門檻
+    bool                       bTraceMode = false;  // VM 指令追蹤（除錯用）
+
+    void Reset()
+    {
+        Vars.Empty();
+        Lists.Empty();
+        TaskCounters.Empty();
+        TaskCounterReached.Empty();
+        bTraceMode = false;
+    }
 };
 
 // ══════════════════════════════════════════════════════════════════
 //  FExecutionContext — 單一技能施放的完整執行狀態
 //
 //  純 C++ 類別（非 UObject）；所有遊戲層依賴以 TFunction delegate 注入。
-//  靜態成員（GlobalVars 等）為全域狀態，定義在 ExecutionContext.cpp。
+//  全域狀態放在 Globals（FSpellGlobalState），由遊戲端注入共享實例。
 // ══════════════════════════════════════════════════════════════════
 class ABILITYSYSTEM_API FExecutionContext
 {
@@ -66,22 +98,36 @@ public:
 
     // ── 遊戲層 delegate（由呼叫方在 Submit 前注入）────────────────
     TFunction<TArray<FEntityInfo>(float Radius)>                        EntityQuery;
-    TFunction<FRaycastResult(FGridPos Start, FVector Dir, float Dist)>  RaycastQuery;
-    TFunction<FGridPos()>                                               FocalPointQuery;
+    TFunction<FRaycastResult(FVector Start, FVector Dir, float Dist)>   RaycastQuery;
+    TFunction<FVector()>                                                FocalPointQuery;
     TFunction<float(FName Key)>                                         PlayerStatsQuery;
     TFunction<bool(FName Signal)>                                       HasSignalFn;
     TFunction<void(FName Signal)>                                       BroadcastFn;
     TFunction<float(FName StatKey)>                                     BattleStatFn;
     TFunction<bool()>                                                   TookDamageThisTickFn;
     TFunction<void(int32 Radius)>                                       AnchorAction;
+    // 把施法者瞬移到指定座標（P1.5）；沒有注入時指令不做事。目標不可站立時由遊戲端決定是否忽略。
+    TFunction<void(FVector Target)>                                     MoveSelfToFn;
+    // 〔選擇〕圖騰執行到時呼叫（P1.5，第 22 個注入點），參數是可選的支數；遊戲端顯示選擇介面，
+    // 玩家選定後呼叫 Ctx.ResolveChoice(Index)。沒有注入時不等待，直接走第 1 支。
+    TFunction<void(int32 OptionCount)>                                  RequestChoiceFn;
+    // 被動形態每次執行到效果時扣 MP（P1.5，第 23 個注入點）；回傳 false＝MP 不足，該技能執行失敗（被動就此關閉）。
+    // 沒有注入時視為扣款成功。
+    TFunction<bool(float Cost)>                                         SpendMpFn;
+    // 依 Id 取單一實體（P1.5，第 21 個注入點）；實體已死亡或不存在時回傳空值。不受半徑限制。
+    TFunction<TOptional<FEntityInfo>(int32 Id)>                         EntityByIdFn;
+    // 2026-12-24 新增的三個注入點（第 24～26 個；沒有注入時：自己＝-1 讀屬性得 0、投射物數量 0、狀態事件 false）
+    TFunction<int32()>                                                  SelfEntityIdFn;      // 施法者自己的實體 Id（須能被 EntityByIdFn 查到）
+    TFunction<int32(float Radius)>                                      ProjectileCountFn;   // 半徑內的投射物數量
+    TFunction<bool(FName StatusId, bool bApplied)>                      StatusEventFn;       // 本幀該狀態是否剛施加（bApplied）／剛解除
     TFunction<void()>                                                   RollbackAction;
     TFunction<void(int32 Mode)>                                         SetActivationModeFn;
     TFunction<void(FName FilterType, FName Mode, bool bOneShot, float Threshold, float CapValue)>
                                                                         RegisterFilterFn;
     // InvokeTotem 分派（TryCast 時按技能整構設定，捕捉 slot 對照表）
     TFunction<void(FExecutionContext&, FName TotemName)>                InvokeTotemFn;
-    // GAS-4: EntityId==-1 -> caster; >=0 -> ForEach current entity
-    TFunction<void(FName StatusTagLeaf, float Level, int32 EntityId)>  ApplyGasEffectFn;
+    // 套用狀態。StatusId 為遊戲端定義的狀態名；EntityId==-1 -> 施法者；>=0 -> ForEach 目前實體
+    TFunction<void(FName StatusId, float Level, int32 EntityId)>       ApplyStatusFn;
 
     // ── ForEach 實體迭代 ──────────────────────────────────────────
     TArray<FEntityIterFrame> EntityIterators;
@@ -91,10 +137,24 @@ public:
     int32    PendingEntityDamageId     = -1;
     float    PendingEntityDamageAmount = 0.f;
     int32    PendingEntityMoveId       = -1;
-    FGridPos PendingEntityMovePos;
+    FVector  PendingEntityMovePos = FVector::ZeroVector;
 
     // ── 等待狀態 ──────────────────────────────────────────────────
     FName WaitingSignalName;
+
+    // ── 選擇（P1.5）─────────────────────────────────────────────
+    // ChoiceJump 把各支的起點放這裡並進入 WaitingChoice；ResolveChoice 選定一支後跳過去繼續。
+    TArray<int32> PendingChoiceTargets;
+    // 玩家做出選擇（Index 從 0 起；超出範圍視為最後一支）。不在等待選擇時回傳 false，不做事。
+    bool ResolveChoice(int32 Index)
+    {
+        if (State != EExecutionState::WaitingChoice || PendingChoiceTargets.Num() == 0) return false;
+        const int32 Pick = FMath::Clamp(Index, 0, PendingChoiceTargets.Num() - 1);
+        PC = PendingChoiceTargets[Pick];
+        PendingChoiceTargets.Reset();
+        State = EExecutionState::Running;
+        return true;
+    }
     FName WaitingConditionKey;
     float WaitingConditionThreshold = 0.f;
 
@@ -102,16 +162,15 @@ public:
     int32             WaitingEdgePC = -1;
     TMap<int32, bool> EdgeState;
     TSet<int32>       PulseArmed;
+    TSet<int32>       EdgeFired;   // EdgeTest「第一次成立」已觸發過的節點（以 PC 識別）
 
     // ── 變數（instance 獨立；Global 跨技能整構共享）─────────────
     TMap<FName, float>         InstanceVars;
     TMap<FName, TArray<float>> InstanceLists;
 
-    static TMap<FName, float>         GlobalVars;
-    static TMap<FName, TArray<float>> GlobalLists;
-    static TMap<FName, float>         TaskCounters;
-    static TSet<FName>                TaskCounterReached;
-    static bool                       bTraceMode;
+    // 全域狀態（跨技能整構共享）。預設每個 Context 各持一份獨立的；
+    // 遊戲端要讓多個技能共享時，在 Submit 前把同一個 FSpellGlobalState 指給每個 Context。
+    TSharedRef<FSpellGlobalState> Globals = MakeShared<FSpellGlobalState>();
 
     // ── 技能因子執行結果 ──────────────────────────────────────────
     TSet<FName> HitTotems;
@@ -124,7 +183,7 @@ public:
 
     // ── 其他執行期狀態 ────────────────────────────────────────────
     TMap<int32, int32> AlternateCounts;
-    TOptional<FGridPos> FixedOrigin;
+    TOptional<FVector> FixedOrigin;
 
     // ── 生命週期 ──────────────────────────────────────────────────
     FExecutionContext() = default;

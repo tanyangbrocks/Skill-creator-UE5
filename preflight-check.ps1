@@ -381,12 +381,12 @@ if ((Test-Path $SafetyGuardFile) -and (Test-Path $SpellRunnerCppFile)) {
     } else { Warn "找不到其中一方的 ComboDepth 數值 -- 跳過 13b" }
 } else { Warn "SafetyGuard.h 或 SpellRunner.cpp 未找到 -- 跳過 13b" }
 
-Head "13c. [Tier1] ElementalReactionTable -- 22 條反應完整性"
+Head "13c. [Tier1] ElementalReactionTable -- 55 條反應完整性（2026-12-25 起 11 種元素每組都有）"
 if (Test-Path $ElemReactCppFile) {
     $t = Read-UTF8 $ElemReactCppFile
     $count = ([System.Text.RegularExpressions.Regex]::Matches($t, 'Tab\.Add\(MakeKey\(')).Count
-    if ($count -eq 22) { Pass "ElementalReactionTable 有完整 22 條反應" }
-    else { Fail "ElementalReactionTable 只有 $count 條反應，應為 22 條（對照 docs/issues.md）" }
+    if ($count -eq 55) { Pass "ElementalReactionTable 有完整 55 條反應" }
+    else { Fail "ElementalReactionTable 只有 $count 條反應，應為 55 條（對照 docs/issues.md）" }
 } else { Warn "ElementalReactionTable.cpp 未找到 -- 跳過 13c" }
 
 Head "13d. [Tier1] ASkillCreatorCharacter -- 是否實作 ISnapshottable（S-7 玩家快照/回滾）"

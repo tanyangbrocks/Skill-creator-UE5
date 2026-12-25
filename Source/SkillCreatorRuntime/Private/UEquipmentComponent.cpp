@@ -22,6 +22,15 @@ float UEquipmentComponent::GetTotalDefFlat() const
     return Total;
 }
 
+float UEquipmentComponent::GetTotalEquipmentMass() const
+{
+    float Total = 0.f;
+    for (const auto& Pair : EquippedBySlot)
+        if (Pair.Value != EItemId::None)
+            Total += FItemRegistry::Get(Pair.Value).Mass;
+    return Total;
+}
+
 float UEquipmentComponent::GetTotalMpBonus() const
 {
     float Total = 0.f;

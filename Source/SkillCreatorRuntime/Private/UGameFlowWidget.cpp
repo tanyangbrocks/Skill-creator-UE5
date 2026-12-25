@@ -626,7 +626,7 @@ void UGameFlowWidget::StartWorldGeneration(const FString& Name, int32 Seed)
     // 同 CreateWorld()：此時玩家還在選單流程，沒有 AVoxelWorldActor，用獨立 standalone 物件
     PendingGenWorld = new FTileWorld3D();
     PendingGenWorld->Width     = 0;
-    PendingGenWorld->Height    = WorldScale::DefaultWorldHeight; // 對應 AVoxelWorldActor::WorldHeight 預設值（寫死 256 會讓預生成的 chunk 與實際世界高度 128 不一致）
+    PendingGenWorld->Height    = WorldScale::DefaultWorldHeight; // 對應 AVoxelWorldActor::WorldHeight 預設值
     PendingGenWorld->Depth     = 0;
     PendingGenWorld->WorldSeed = NewWorld.Seed;
 

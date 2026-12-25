@@ -184,6 +184,14 @@ void FTileWorld3D::DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason)
     if (OldMat == EMaterialType::Air) return;
     // P-11: BreakToMaterial — 採礦/爆炸破壞後轉換為指定材質（Air = 直接清空）
     const FMaterialData& D = FMaterialRegistry::Get(OldMat);
+    if (!TileOverrides.IsEmpty())
+        if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+            if (!FMath::IsNearlyEqual(O->BrittlenessMul, 1.f))
+            {
+                TPair<float, int32>& Acc = DestroyedBrittleness.FindOrAdd(OldMat);
+                Acc.Key += O->BrittlenessMul;
+                Acc.Value += 1;
+            }
     SetTile(x, y, z, D.BreakToMaterial != EMaterialType::Air ? D.BreakToMaterial : EMaterialType::Air);
     if (OnTileDestroyed) OnTileDestroyed(x, y, z, OldMat, Reason);
 }
@@ -247,24 +255,28 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     FChunk3D&  C  = *GetOrCreateChunk(CC);
     FTileCell& Cell = C.CellAt(LC.X, LC.Y, LC.Z);
     Cell.MaterialID = static_cast<uint8>(Mat);
+    if (!TileOverrides.IsEmpty()) TileOverrides.Remove(FIntVector(x, y, z));   // 材質被換掉＝臨時覆蓋一併清除
     // P-10: GasLifetime — 氣體以 GasLifetime 為 CA_State 初始壽命（僅在呼叫端未指定時使用）
     if (CA_StateInit == 0)
     {
         const FMaterialData& D = FMaterialRegistry::Get(Mat);
         if (D.Physics == EPhysicsCategory::Gas && D.GasLifetime > 0)
-            CA_StateInit = static_cast<uint8>(FMath::Min<uint32>(D.GasLifetime, 255));
+            CA_StateInit = static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(D.GasLifetime)));   // 以 Grain 16 的步數校準，換算成目前步進頻率
     }
     Cell.CA_State   = CA_StateInit;
     Cell.Flags      = 0;
     C.MarkDirty(LC.X, LC.Y, LC.Z);
     DirtyChunks.Add(CC);
     MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
+    // 這一格不再是固體（挖開、燒掉、換成流體／氣體）→ 旁邊的靜水醒來
+    if (FMaterialRegistry::Get(Mat).Physics != EPhysicsCategory::Static)
+        WakeStillWaterAround(x, y, z);
 }
 
 void FTileWorld3D::SetFire(int32 x, int32 y, int32 z)
 {
     if (GetCell(x, y, z).MaterialID != 0) return;  // 只在 Air 放置
-    SetTile(x, y, z, EMaterialType::Fire, static_cast<uint8>(Rng.RandRange(30, 90)));
+    SetTile(x, y, z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(30, 90)))));
 }
 
 // ============================================================
@@ -356,9 +368,138 @@ void FTileWorld3D::SetOccupied(int32 x, int32 y, int32 z)
 // CA Tick
 // ============================================================
 
+// ── 材質臨時屬性覆蓋（2026-12-25）──────────────────────────────────────────
+void FTileWorld3D::ApplyTileOverride(int32 x, int32 y, int32 z, const FTileOverride& O, float DurationSec)
+{
+    if (!InBounds(x, y, z) || DurationSec <= 0.f) return;
+    const FIntVector Key(x, y, z);
+    const double Expire = FPlatformTime::Seconds() + DurationSec;
+    if (FTileOverride* Old = TileOverrides.Find(Key))
+    {
+        Old->LuminanceDelta += O.LuminanceDelta;
+        Old->HardnessMul    *= O.HardnessMul;
+        if (O.HardnessSet >= 0.f)      Old->HardnessSet = O.HardnessSet;
+        Old->BrittlenessMul *= O.BrittlenessMul;
+        if (O.ConductivitySet >= 0.f)  Old->ConductivitySet = O.ConductivitySet;
+        if (O.ContactSet >= 0)         Old->ContactSet = O.ContactSet;
+        if (O.OpacitySet >= 0)         Old->OpacitySet = O.OpacitySet;
+        Old->ExpireAt = FMath::Max(Old->ExpireAt, Expire);
+    }
+    else
+    {
+        FTileOverride N = O;
+        N.ExpireAt = Expire;
+        TileOverrides.Add(Key, N);
+    }
+    DirtyChunks.Add(WorldToChunk(x, y, z));
+}
+
+int32 FTileWorld3D::ApplyTileOverrideSphere(int32 cx, int32 cy, int32 cz, int32 Radius, const FTileOverride& O,
+                                            float DurationSec, TFunction<bool(EMaterialType)> Filter)
+{
+    int32 Count = 0;
+    const int32 R2 = Radius * Radius;
+    for (int32 dx = -Radius; dx <= Radius; ++dx)
+    for (int32 dy = -Radius; dy <= Radius; ++dy)
+    for (int32 dz = -Radius; dz <= Radius; ++dz)
+    {
+        if (dx*dx + dy*dy + dz*dz > R2) continue;
+        const int32 x = cx + dx, y = cy + dy, z = cz + dz;
+        if (!InBounds(x, y, z)) continue;
+        const EMaterialType M = GetTile(x, y, z);
+        if (M == EMaterialType::Air) continue;
+        if (Filter && !Filter(M)) continue;
+        ApplyTileOverride(x, y, z, O, DurationSec);
+        ++Count;
+    }
+    return Count;
+}
+
+FMaterialData FTileWorld3D::GetEffectiveMaterialData(int32 x, int32 y, int32 z) const
+{
+    FMaterialData D = FMaterialRegistry::Get(GetTile(x, y, z));
+    if (TileOverrides.IsEmpty()) return D;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+    {
+        D.LuminanceLevel = static_cast<uint8>(FMath::Clamp<int32>(D.LuminanceLevel + O->LuminanceDelta, 0, 15));
+        D.Hardness       = O->HardnessSet >= 0.f ? O->HardnessSet : D.Hardness * O->HardnessMul;
+        D.Brittleness   *= O->BrittlenessMul;
+        if (O->ConductivitySet >= 0.f) D.ElectricalConductivity = O->ConductivitySet;
+        if (O->ContactSet >= 0)        D.ContactEffect = static_cast<EContactEffect>(O->ContactSet);
+        if (O->OpacitySet >= 0)        D.Opacity = static_cast<uint8>(FMath::Clamp(O->OpacitySet, 0, 255));
+    }
+    return D;
+}
+
+uint8 FTileWorld3D::GetEffectiveLuminance(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.LuminanceLevel;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        return static_cast<uint8>(FMath::Clamp<int32>(Base.LuminanceLevel + O->LuminanceDelta, 0, 15));
+    return Base.LuminanceLevel;
+}
+
+float FTileWorld3D::GetEffectiveConductivity(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.ElectricalConductivity;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        if (O->ConductivitySet >= 0.f) return O->ConductivitySet;
+    return Base.ElectricalConductivity;
+}
+
+float FTileWorld3D::GetEffectiveHardness(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.Hardness;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        return O->HardnessSet >= 0.f ? O->HardnessSet : Base.Hardness * O->HardnessMul;
+    return Base.Hardness;
+}
+
+float FTileWorld3D::ConsumeBrittlenessMul(EMaterialType Mat)
+{
+    TPair<float, int32> Acc;
+    if (!DestroyedBrittleness.RemoveAndCopyValue(Mat, Acc) || Acc.Value <= 0) return 1.f;
+    return Acc.Key / static_cast<float>(Acc.Value);
+}
+
+void FTileWorld3D::PruneTileOverrides()
+{
+    if (TileOverrides.IsEmpty()) return;
+    const double Now = FPlatformTime::Seconds();
+    for (auto It = TileOverrides.CreateIterator(); It; ++It)
+    {
+        if (It.Value().ExpireAt <= Now)
+        {
+            DirtyChunks.Add(WorldToChunk(It.Key().X, It.Key().Y, It.Key().Z));
+            It.RemoveCurrent();
+        }
+    }
+}
+
+void FTileWorld3D::TickCa(float DeltaTime, int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 SimRadius)
+{
+    if (DeltaTime <= 0.f)
+    {
+        Tick(ActiveCX, ActiveCY, ActiveCZ, SimRadius);
+        return;
+    }
+    const float Interval = 1.f / WorldScale::CaStepsPerSecond;
+    CaTimeAccum += FMath::Min(DeltaTime, 0.25f);
+    int32 Steps = 0;
+    while (CaTimeAccum >= Interval && Steps < WorldScale::CaMaxStepsPerFrame)
+    {
+        Tick(ActiveCX, ActiveCY, ActiveCZ, SimRadius);
+        CaTimeAccum -= Interval;
+        ++Steps;
+    }
+    // 落後超過上限的部分直接丟掉（CA 變慢，而不是越補越卡）
+    if (CaTimeAccum > Interval * WorldScale::CaMaxStepsPerFrame) CaTimeAccum = 0.f;
+}
+
 void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 SimRadius)
 {
     ++Frame;
+    PruneTileOverrides();
 
     // M-10 Phase 3：GPU CA zone 跟著玩家所在 chunk 移動（ActiveCX/Y/Z 就是呼叫端算好的玩家
     // chunk 座標，見 AVoxelWorldActor.cpp 的 PCX/PCY/PCZ），取 chunk 中心當 zone 中心。
@@ -540,6 +681,15 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     int32 SkipN = FMath::Max(1, FMath::RoundToInt(1.f / FMath::Max(0.001f, D.LiquidFlowSpeed)));
     if (SkipN > 1 && Frame % SkipN != 0) return;
 
+    // 流動水碰到靜水 → 喚醒鄰格靜水（整座湖慢慢醒）
+    if (Mat == EMaterialType::Water) WakeStillWaterAround(x, y, z);
+    // 泥晾乾：旁邊沒有水時，每次更新約 0.2% 變回乾泥（半流體可硬化，你已定；機率是我補的）
+    if (Mat == EMaterialType::Mud && !HasAdjacentWater(x, y, z) && Rng.FRand() < 0.002f)
+    {
+        SetTile(x, y, z, EMaterialType::Dirt_Dry);
+        return;
+    }
+
     // Phase 1-B: 低重力 → 液體垂直落下機率跳幀（橫向擴散不受影響）
     const float GScaleLiq = WorldScale::GlobalGravityScale;
     const bool bDoVerticalFall = (GScaleLiq >= 1.f || Rng.FRand() < GScaleLiq);
@@ -563,6 +713,12 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     int32 Spread = FMath::Max(1, FMath::RoundToInt(D.LiquidFlowSpeed * 3.f * (1.f - D.LiquidViscosity)));
     int32 HX     = (Frame % 2 == 0) ? 1 : -1;
     int32 HZ     = (Frame % 4 < 2)  ? 1 : -1;
+    // 半流體堆成小丘：黏度高時橫向擴散只有 (1−黏度)（至少 25%）的機率（泥 0.25、熔岩 0.25；機率是我補的）
+    if (FMaterialRegistry::IsSemiFluid(Mat) && Rng.FRand() > FMath::Max(0.25f, 1.f - D.LiquidViscosity))
+    {
+        CheckElementalCaReactions(x, y, z);
+        return;
+    }
     for (int32 s = 1; s <= Spread; ++s)
         if (!TryMove(x, y, z, x + HX*s, y, z)) break;
     for (int32 s = 1; s <= Spread; ++s)
@@ -580,7 +736,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     EMaterialType Mat = static_cast<EMaterialType>(Cell.MaterialID);
 
     // 水滅火
-    if (Mat == EMaterialType::Fire && HasAdjacentMaterial(x, y, z, EMaterialType::Water))
+    if (Mat == EMaterialType::Fire && HasAdjacentWater(x, y, z))
     {
         ExtinguishFire(x, y, z);
         return;
@@ -627,13 +783,19 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     if (Cell.CA_State == 0)
     {
         if      (Mat == EMaterialType::Fire)  SetTile(x, y, z, EMaterialType::Ash);
-        else if (Mat == EMaterialType::Steam) SetTile(x, y, z, EMaterialType::Air);
+        else                                  SetTile(x, y, z, EMaterialType::Air);   // 其餘氣體（蒸氣、霧氣、瘴氣…）壽命到就消散
     }
 }
 
 void FTileWorld3D::UpdateStatic(int32 x, int32 y, int32 z)
 {
     FTileCell Cell = GetCell(x, y, z);
+    // 火把遇水熄滅（你已定）：變回空氣，掉落由 OnTileDestroyed 以外的路徑不處理（熄滅不掉火把）
+    if (Cell.MaterialID == static_cast<uint8>(EMaterialType::Torch) && HasAdjacentWater(x, y, z))
+    {
+        SetTile(x, y, z, EMaterialType::Air);
+        return;
+    }
     if (Cell.CA_State == 0) return;  // 未點燃
 
     const FMaterialData& Data = FMaterialRegistry::Get(static_cast<EMaterialType>(Cell.MaterialID));
@@ -666,14 +828,14 @@ void FTileWorld3D::IgniteMaterial(int32 x, int32 y, int32 z)
     if ((!Data.bFlammable && Data.AutoignitionTemp < 0.f) || Cell.CA_State > 0) return;
     int32 Min = Data.bFlammable ? Data.BurnMin : 10;
     int32 Max = Data.bFlammable ? Data.BurnMax : 30;
-    Cell.CA_State = static_cast<uint8>(Rng.RandRange(Min, Max));
+    Cell.CA_State = static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(Min, Max))));
     WriteCell(x, y, z, Cell);
 }
 
 void FTileWorld3D::ExtinguishFire(int32 x, int32 y, int32 z)
 {
     SetTile(x, y, z, EMaterialType::Steam,
-            static_cast<uint8>(Rng.RandRange(60, 120)));
+            static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(60, 120)))));
 }
 
 void FTileWorld3D::TryIgniteAround(int32 x, int32 y, int32 z, float Chance)
@@ -697,6 +859,35 @@ void FTileWorld3D::TryIgniteAround(int32 x, int32 y, int32 z, float Chance)
     }
 }
 
+bool FTileWorld3D::HasAdjacentWater(int32 x, int32 y, int32 z) const
+{
+    constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0};
+    constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
+    constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
+    for (int32 i = 0; i < 6; ++i)
+        if (FMaterialRegistry::IsWater(GetTile(x+Dx[i], y+Dy[i], z+Dz[i]))) return true;
+    return false;
+}
+
+// 靜水（Water_Still）旁邊的格子被挖開／換成非固體，或有流動水碰到它 → 變回流動水（設定：docs/設定-地形材質與物品.md §五）
+// 只喚醒直接相鄰的靜水，且不遞迴（避免大湖一次連鎖爆棧）；整座湖靠流動水每幀繼續喚醒鄰格慢慢醒來。
+void FTileWorld3D::WakeStillWaterAround(int32 x, int32 y, int32 z)
+{
+    constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0};
+    constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
+    constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
+    for (int32 i = 0; i < 6; ++i)
+    {
+        const int32 nx = x+Dx[i], ny = y+Dy[i], nz = z+Dz[i];
+        FTileCell C = GetCell(nx, ny, nz);
+        if (C.MaterialID == static_cast<uint8>(EMaterialType::Water_Still))
+        {
+            C.MaterialID = static_cast<uint8>(EMaterialType::Water);
+            WriteCell(nx, ny, nz, C);
+        }
+    }
+}
+
 bool FTileWorld3D::HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType Mat) const
 {
     constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0};
@@ -711,7 +902,7 @@ bool FTileWorld3D::HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType 
 // Gameplay 操作
 // ============================================================
 
-void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance)
+void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance, float Strength)
 {
     TMap<EMaterialType, int32> DestroyedByMat;
 
@@ -719,12 +910,18 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
     for (int32 dz = -Radius; dz <= Radius; ++dz)
     for (int32 dx = -Radius; dx <= Radius; ++dx)
     {
-        if (dx*dx + dy*dy + dz*dz > Radius*Radius) continue;
+        const int32 D2 = dx*dx + dy*dy + dz*dz;
+        if (D2 > Radius*Radius) continue;
         if (Chance < 1.f && Rng.FRand() >= Chance) continue;
         int32 wx = cx+dx, wy = cy+dy, wz = cz+dz;
         EMaterialType Mat = GetTile(wx, wy, wz);
         if (Mat != EMaterialType::Air)
         {
+            if (Strength >= 0.f)   // 抗爆門檻：強度不夠就保留
+            {
+                const float Eff = Strength * (1.f - 0.5f * FMath::Sqrt(static_cast<float>(D2)) / FMath::Max(1, Radius));
+                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) continue;
+            }
             DestroyedByMat.FindOrAdd(Mat)++;
             DestroyTile(wx, wy, wz, EDestroyReason::Explosion);
             if (Rng.FRand() < 0.3f && wy > 0)
@@ -834,13 +1031,21 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
             CaReactionQueue.Add({nx, ny, nz, EMaterialType::Sand});
         }
 
-        // Lava + Water（NativeElement）鄰格 → Stone + Steam（快速 3%）
+        // 岩漿主動碰水 → 岩漿變鵝卵石（圓石）＋水變蒸氣（3%；你已定：岩漿主動碰水→鵝卵石、蒸氣保留）
         if (Mat == EMaterialType::Lava &&
             NData.NativeElement == ESkillElementType::Water &&
             Rng.GetFraction() < 0.03f)
         {
             CaReactionQueue.Add({x,  y,  z,  EMaterialType::Stone_Cobble});
             CaReactionQueue.Add({nx, ny, nz, EMaterialType::Steam});
+            return;
+        }
+        // 水碰岩漿 → 岩漿變黑曜石＋水變蒸氣（3%；你已定：水碰岩漿→黑曜石）。
+        // 「誰主動」只能以「這一格正在更新的是哪個」近似：水格更新時遇到岩漿＝水碰岩漿。
+        if (FMaterialRegistry::IsWater(Mat) && NMat == EMaterialType::Lava && Rng.GetFraction() < 0.03f)
+        {
+            CaReactionQueue.Add({nx, ny, nz, EMaterialType::Obsidian});
+            CaReactionQueue.Add({x,  y,  z,  EMaterialType::Steam});
             return;
         }
     }
@@ -886,8 +1091,16 @@ void FTileWorld3D::ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElement
         SetTile(x, y, z, EMaterialType::Sand);
     else if (Reaction->Name == TEXT("燃燒"))                    // Fire+Wood → ignite
         IgniteMaterial(x, y, z);
-    else if (Reaction->Name == TEXT("熔爐"))                    // Fire+Metal → Lava（W-3b）
-        SetTile(x, y, z, EMaterialType::Lava);
+    else if (Reaction->Name == TEXT("熔鑄"))                    // Fire+Metal（反應 2026-12-25 由「熔爐」改名「熔鑄」；新設計：第一次熱＝熔融 8 秒，熔融中再被熱＝熔成岩漿）
+    {
+        if (HasTileOverride(x, y, z)) SetTile(x, y, z, EMaterialType::Lava);
+        else
+        {
+            FTileOverride O;
+            O.LuminanceDelta = 8; O.HardnessMul = 0.6f; O.ContactSet = static_cast<int32>(EContactEffect::Burning);
+            ApplyTileOverride(x, y, z, O, 8.f);
+        }
+    }
 }
 
 // P-4: Thunder 感電傳播 BFS — 沿 ElectricalConductivity > Threshold 的鄰格擴散
@@ -912,7 +1125,7 @@ void FTileWorld3D::PropagateThunder(int32 x, int32 y, int32 z, float Threshold, 
         ++Steps;
 
         const FMaterialData& D = FMaterialRegistry::Get(GetTile(Cur.X, Cur.Y, Cur.Z));
-        if (D.ElectricalConductivity < Threshold) continue;
+        if (GetEffectiveConductivity(Cur.X, Cur.Y, Cur.Z, D) < Threshold) continue;   // 含臨時覆蓋（超導等）
 
         for (int32 i = 0; i < 6; ++i)
         {
@@ -957,9 +1170,10 @@ void FTileWorld3D::SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldD
     if (!Ar) return;
 
     uint32 Magic = 0x434B3344u;  // 'CK3D'
-    uint8  Ver   = 3;  // H-4：FTileCell 加 Variant 欄位（4→5 bytes）；Ver 3：檔頭加 Grain，不同 Grain 的檔案不相容
+    uint8  Ver   = 3;  // H-4：FTileCell 加 Variant 欄位（4→5 bytes）；Ver 3（2026-12-25）：chunk 邊長跟著 Grain，檔頭記 Grain 與 K，不符就拒收重生成
     int32  Grain = WorldScale::GrainCurrent;
-    *Ar << Magic << Ver << Grain;
+    int32  K     = WorldScale::ChunkUnits;
+    *Ar << Magic << Ver << Grain << K;
     Ar->Serialize((*Found)->Cells, sizeof((*Found)->Cells));
     (*Found)->bNeedsSave = false;
 }
@@ -970,13 +1184,11 @@ bool FTileWorld3D::TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& Wor
     TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileReader(*Path));
     if (!Ar) return false;
 
-    uint32 Magic = 0; uint8 Ver = 0;
+    uint32 Magic = 0; uint8 Ver = 0; int32 Grain = 0; int32 K = 0;
     *Ar << Magic << Ver;
-    if (Magic != 0x434B3344u || Ver != 3) return false;  // Ver 1/2 視為過期，重新生成
-    int32 Grain = 0;
-    *Ar << Grain;
-    // Grain 不同 → tile 座標對應的實際位置不同，載入會無聲錯位；視為過期，重新生成
-    if (Grain != WorldScale::GrainCurrent) return false;
+    if (Magic != 0x434B3344u || Ver != 3) return false;  // Ver 1／2（舊格式）視為過期，重新生成
+    *Ar << Grain << K;
+    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) return false;   // Grain 或 chunk 尺寸不同＝格式不相容，重新生成
 
     FIntVector CC(cx, cy, cz);
     FChunk3D& C = *GetOrCreateChunk(CC);

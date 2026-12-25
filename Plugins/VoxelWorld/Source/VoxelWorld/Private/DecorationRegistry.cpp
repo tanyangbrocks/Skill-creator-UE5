@@ -65,6 +65,19 @@ void FDecorationRegistry::Initialize()
         D.MaxSlopeDeg  = 45.f;
         Register(D);
     }
+
+    // ── 雜草（只由元素反應「紮根」在執行期放置；Density＝0＝不會自動生成）──────────
+    // 資產 /Game/Decorations/SM_Weed_Grass 還沒有（要匯入）；沒有資產時靜默略過，不影響其他裝飾。
+    {
+        FDecorationDef D;
+        D.PropId = "Weed_Grass";
+        D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Weed_Grass.SM_Weed_Grass"));
+        D.ValidSurfaces.Add(EMaterialType::Grass);
+        D.Density      = 0.f;
+        D.ScaleRange   = FVector2D(0.7f, 1.3f);
+        D.MaxSlopeDeg  = 90.f;
+        Register(D);
+    }
 }
 
 void FDecorationRegistry::Register(const FDecorationDef& Def)

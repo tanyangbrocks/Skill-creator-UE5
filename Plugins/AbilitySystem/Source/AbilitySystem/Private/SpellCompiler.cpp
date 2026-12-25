@@ -1,7 +1,153 @@
 #include "SpellCompiler.h"
 #include "BlockType.h"
+#include "NumExpr.h"
+
+namespace
+{
+    // 編譯期的迴圈脈絡：跳出／繼續積木要知道自己在哪個迴圈裡，等迴圈編完再回頭補跳轉目標
+    struct FLoopCtx
+    {
+        int32 Kind = 0;               // 0 條件迴圈、1 重複 N 次、2 附近每個
+        TArray<int32> Breaks;         // LoopBreak 指令的位置
+        TArray<int32> Continues;      // 繼續用的 Jump 指令的位置
+    };
+    TArray<FLoopCtx>& LoopStack()
+    {
+        static thread_local TArray<FLoopCtx> Stack;
+        return Stack;
+    }
+}
 
 // ── 靜態輔助 ─────────────────────────────────────────────────────
+
+// N 支分流：Jump 指令（RandomJump／SequentialJump，Payload 皆為 Targets 陣列）→ 各支 → 各支結尾跳到整段之後
+void FSpellCompiler::EmitArms(const FBlockNode& Block, EOpCode JumpOp,
+                              TArray<FInstruction>& Code, const TMap<FName, FName>& Tsm)
+{
+    const int32 JumpIdx = Code.Num();
+    if (JumpOp == EOpCode::RandomJump)
+        Code.Add(MakeI(JumpOp, FRandomJumpArgs()));
+    else
+        Code.Add(MakeI(JumpOp, FSequentialJumpArgs()));
+
+    TArray<int32> Targets;
+    TArray<int32> EndJumps;
+    for (int32 i = 0; i < Block.Arms.Num(); ++i)
+    {
+        Targets.Add(Code.Num());
+        EmitList(Block.Arms[i], Code, Tsm);
+        EndJumps.Add(Code.Num());
+        Code.Add(MakeJump(0));   // 最後一支的跳轉會指到下一條指令，無害
+    }
+    const int32 EndPC = Code.Num();
+    for (int32 J : EndJumps) PatchJump(Code, J, EndPC);
+
+    if (JumpOp == EOpCode::RandomJump)
+    {
+        if (FRandomJumpArgs* P = Code[JumpIdx].Payload.GetMutablePtr<FRandomJumpArgs>()) P->Targets = Targets;
+    }
+    else
+    {
+        if (FSequentialJumpArgs* P = Code[JumpIdx].Payload.GetMutablePtr<FSequentialJumpArgs>()) P->Targets = Targets;
+    }
+}
+
+bool FSpellCompiler::ReadCondExpr(const FBlockNode& Block, FCondExpr& Out)
+{
+    const FInstancedStruct* IS = Block.Params.Find("condExpr");
+    if (!IS) return false;
+    const FCondExpr* E = IS->GetPtr<FCondExpr>();
+    if (!E) return false;
+    if (!E->IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[SpellCompiler] 條件運算式不合法（索引無效、種類未知或有環）；視為恆為假"));
+        Out = FCondExpr();   // 空運算式：EmitCondExpr 會當作恆為假
+        return true;
+    }
+    Out = *E;
+    return true;
+}
+
+void FSpellCompiler::PatchTargets(TArray<FInstruction>& Code, const TArray<int32>& Indices, int32 TargetPC)
+{
+    for (int32 I : Indices)
+    {
+        if (Code[I].OpCode == EOpCode::JumpIfFalse) PatchJumpIf(Code, I, TargetPC);
+        else                                         PatchJump(Code, I, TargetPC);
+    }
+}
+
+void FSpellCompiler::EmitCondExpr(const FCondExpr& E, int32 NodeIdx, bool bJumpWhen,
+                                  TArray<FInstruction>& Code, TArray<int32>& Patches)
+{
+    if (!E.Nodes.IsValidIndex(NodeIdx))
+    {
+        // 空或無效：恆為假。「假時跳走」要無條件跳；「真時跳走」永遠不跳，不需要指令。
+        if (!bJumpWhen) { Patches.Add(Code.Num()); Code.Add(MakeJump(0)); }
+        return;
+    }
+    const FCondExprNode& N = E.Nodes[NodeIdx];
+    switch (N.Kind)
+    {
+    case CondExprKind::Leaf:
+    {
+        for (const FMathOpArgs& Step : N.Pre) Code.Add(MakeI(EOpCode::MathOp, Step));
+        for (const FInstruction& Step : N.PreCode) Code.Add(Step);
+        FJumpIfArgs J; J.Cond = N.Leaf; J.TargetPC = 0;
+        if (!bJumpWhen)
+        {
+            Patches.Add(Code.Num());
+            Code.Add(MakeI(EOpCode::JumpIfFalse, J));
+        }
+        else
+        {
+            // 為真時跳走：為假則跳過下一條無條件跳轉
+            const int32 JifIdx = Code.Num();
+            Code.Add(MakeI(EOpCode::JumpIfFalse, J));
+            Patches.Add(Code.Num());
+            Code.Add(MakeJump(0));
+            PatchJumpIf(Code, JifIdx, Code.Num());
+        }
+        break;
+    }
+    case CondExprKind::Not:
+        EmitCondExpr(E, N.A, !bJumpWhen, Code, Patches);
+        break;
+    case CondExprKind::And:
+        if (!bJumpWhen)
+        {
+            // A 且 B 為假時跳走：A 假就跳、B 假就跳
+            EmitCondExpr(E, N.A, false, Code, Patches);
+            EmitCondExpr(E, N.B, false, Code, Patches);
+        }
+        else
+        {
+            // A 且 B 為真時跳走：A 假 → 直接往下（不跳）；A 真再看 B
+            TArray<int32> Skip;
+            EmitCondExpr(E, N.A, false, Code, Skip);
+            EmitCondExpr(E, N.B, true,  Code, Patches);
+            PatchTargets(Code, Skip, Code.Num());
+        }
+        break;
+    case CondExprKind::Or:
+        if (bJumpWhen)
+        {
+            EmitCondExpr(E, N.A, true, Code, Patches);
+            EmitCondExpr(E, N.B, true, Code, Patches);
+        }
+        else
+        {
+            // A 或 B 為假時跳走：A 真 → 直接往下（不跳）；A 假再看 B
+            TArray<int32> Skip;
+            EmitCondExpr(E, N.A, true,  Code, Skip);
+            EmitCondExpr(E, N.B, false, Code, Patches);
+            PatchTargets(Code, Skip, Code.Num());
+        }
+        break;
+    default:
+        break;
+    }
+}
 
 FConditionArgs FSpellCompiler::ReadCond(const FBlockNode& Block)
 {
@@ -51,6 +197,26 @@ void FSpellCompiler::PatchForEach(TArray<FInstruction>& Code, int32 Idx, int32 L
 
 // ── 公開入口 ─────────────────────────────────────────────────────
 
+TArray<FInstruction> FSpellCompiler::CompileGuard(const FCondExpr& Expr)
+{
+    auto SetGuard = [](float V)
+    {
+        TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+        B->Type = EBlockType::SetVar;
+        FSetVarArgs A; A.VarName = FName(TEXT("_guard")); A.Value = FNumRef::Lit(V);
+        B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FSetVarArgs>(A));
+        return B;
+    };
+    TUniquePtr<FBlockNode> If = MakeUnique<FBlockNode>();
+    If->Type = EBlockType::If;
+    If->Params.Add(FName(TEXT("condExpr")), FInstancedStruct::Make<FCondExpr>(Expr));
+    If->ThenBranch.Add(SetGuard(1.f));
+    If->ElseBranch.Add(SetGuard(0.f));
+    TArray<TUniquePtr<FBlockNode>> Root;
+    Root.Add(MoveTemp(If));
+    return Compile(Root);
+}
+
 TArray<FInstruction> FSpellCompiler::Compile(
     const TArray<TUniquePtr<FBlockNode>>& Blocks,
     const TMap<FName, FName>& TotemSlotMap)
@@ -65,7 +231,14 @@ void FSpellCompiler::EmitList(const TArray<TUniquePtr<FBlockNode>>& Blocks,
                                const TMap<FName, FName>& Tsm)
 {
     for (const TUniquePtr<FBlockNode>& B : Blocks)
-        if (B) EmitBlock(*B, Code, Tsm);
+    {
+        if (!B) continue;
+        const int32 Start = Code.Num();
+        EmitBlock(*B, Code, Tsm);
+        // 這個積木新增的指令：尚未標記來源者（巢狀內層會先標自己的）記為此積木的來源節點
+        for (int32 i = Start; i < Code.Num(); ++i)
+            if (Code[i].SourceNodeId == INDEX_NONE) Code[i].SourceNodeId = B->SourceNodeId;
+    }
 }
 
 // ── EmitBlock（對應 Godot SpellCompiler.EmitBlock）──────────────
@@ -74,8 +247,38 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                                 TArray<FInstruction>& Code,
                                 const TMap<FName, FName>& Tsm)
 {
+    // 迴圈編完後：把「繼續」補成跳到 ContinuePC、「跳出」補成跳到 EndPC，並結束這個迴圈脈絡
+    auto FinishLoop = [&Code](int32 ContinuePC, int32 EndPC)
+    {
+        FLoopCtx Ctx = LoopStack().Pop();
+        for (int32 i : Ctx.Continues) PatchJump(Code, i, ContinuePC);
+        for (int32 i : Ctx.Breaks)
+            if (FLoopBreakArgs* A = Code[i].Payload.GetMutablePtr<FLoopBreakArgs>()) A->TargetPC = EndPC;
+    };
+    auto PushLoop = [](int32 Kind) { FLoopCtx C; C.Kind = Kind; LoopStack().Push(MoveTemp(C)); };
+
     switch (Block.Type)
     {
+        case EBlockType::LoopBreak:
+        {
+            if (LoopStack().Num() > 0)
+            {
+                FLoopBreakArgs A; A.Kind = LoopStack().Last().Kind;
+                LoopStack().Last().Breaks.Add(Code.Num());
+                Code.Add(MakeI(EOpCode::LoopBreak, A));
+            }
+            break;
+        }
+        case EBlockType::LoopContinue:
+        {
+            if (LoopStack().Num() > 0)
+            {
+                LoopStack().Last().Continues.Add(Code.Num());
+                Code.Add(MakeJump(0));
+            }
+            break;
+        }
+
         // ── 直接對應：讀 "args" → 同型別 Payload ─────────────────
         case EBlockType::Wait:
         {
@@ -176,6 +379,19 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         case EBlockType::VecFromEntity:{ FVecFromEntityArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntity, A)); break; }
         case EBlockType::Raycast:     { FRaycastArgs   A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::Raycast,    A)); break; }
         case EBlockType::FocalPoint:  { FGetFocalPointArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetFocalPoint, A)); break; }
+        case EBlockType::EntityStore:      { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntityStore, A)); break; }
+        case EBlockType::EntityNearest:    { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntityNearest, A)); break; }
+        case EBlockType::GetEntityPropOf:  { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::GetEntityPropOf, A)); break; }
+        case EBlockType::StoreEntityPropOf:{ FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::StoreEntityPropOf, A)); break; }
+        case EBlockType::VecFromEntityVar: { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFromEntityVar, A)); break; }
+        case EBlockType::EntitySelf:             { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::EntitySelf, A)); break; }
+        case EBlockType::QueryProjectileCount:   { FQueryArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::QueryProjectileCount, A)); break; }
+        case EBlockType::ReadStatusEvent:        { FStatusEventArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadStatusEvent, A)); break; }
+        case EBlockType::VecFacingFromEntityVar: { FEntityVarArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::VecFacingFromEntityVar, A)); break; }
+        case EBlockType::MoveSelfTo:{ FMoveSelfToArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MoveSelfTo, A)); break; }
+        case EBlockType::MathOp:{ FMathOpArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::MathOp, A)); break; }
+        case EBlockType::ReadPlayerStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadPlayerStat, A)); break; }
+        case EBlockType::ReadTookDamage:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadTookDamage, A)); break; }
         case EBlockType::GetBattleStat:{ FReadStatArgs A; ReadArgs(Block, A); Code.Add(MakeI(EOpCode::ReadBattleStat, A)); break; }
         case EBlockType::RisingEdge:   { FEdgeArgs A; A.Cond = ReadCond(Block); Code.Add(MakeI(EOpCode::EdgeRising,  A)); break; }
         case EBlockType::FallingEdge:  { FEdgeArgs A; A.Cond = ReadCond(Block); Code.Add(MakeI(EOpCode::EdgeFalling, A)); break; }
@@ -278,12 +494,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             break;
         }
 
-        // GAS-4: ApplyStatus → ApplyGasEffect opcode
+        // ApplyStatus 積木 → ApplyStatus 指令（參數結構名稱 FApplyGasEffectArgs 因存檔相容暫不改，見 docs/split-record-skill-system.md）
         case EBlockType::ApplyStatus:
         {
             FApplyGasEffectArgs A;
             ReadArgs(Block, A);
-            Code.Add(MakeI(EOpCode::ApplyGasEffect, A));
+            Code.Add(MakeI(EOpCode::ApplyStatus, A));
             break;
         }
 
@@ -296,6 +512,20 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         // ── If / Evaluate（條件分支）──────────────────────────────
         case EBlockType::If:
         {
+            // 條件運算式（且／或／非）：短路跳轉鏈 → ThenBranch → Jump → ElseBranch
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                TArray<int32> ToElse;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToElse);
+                EmitList(Block.ThenBranch, Code, Tsm);
+                const int32 JmpEx = Code.Num();
+                Code.Add(MakeJump(0));
+                PatchTargets(Code, ToElse, Code.Num());
+                EmitList(Block.ElseBranch, Code, Tsm);
+                PatchJump(Code, JmpEx, Code.Num());
+                break;
+            }
             // JumpIfFalse → ThenBranch → Jump → ElseBranch
             FJumpIfArgs JifA; JifA.Cond = ReadCond(Block); JifA.TargetPC = 0;
             int32 JifIdx = Code.Num();
@@ -311,6 +541,15 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
 
         case EBlockType::Evaluate:
         {
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                TArray<int32> ToEnd;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
+                EmitList(Block.ThenBranch, Code, Tsm);
+                PatchTargets(Code, ToEnd, Code.Num());
+                break;
+            }
             FJumpIfArgs JifA; JifA.Cond = ReadCond(Block); JifA.TargetPC = 0;
             int32 JifIdx = Code.Num();
             Code.Add(MakeI(EOpCode::JumpIfFalse, JifA));
@@ -325,21 +564,39 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             FRepeatPushArgs PA; ReadArgs(Block, PA);
             Code.Add(MakeI(EOpCode::RepeatPush, PA));
             int32 LoopStart = Code.Num();
+            PushLoop(1);
             EmitList(Block.LoopBody, Code, Tsm);
+            const int32 StepPC = Code.Num();
             FRepeatStepArgs SA; SA.LoopStartPC = LoopStart;
             Code.Add(MakeI(EOpCode::RepeatStep, SA));
+            FinishLoop(StepPC, Code.Num());
             break;
         }
 
         // ── RepeatWhile ───────────────────────────────────────────
         case EBlockType::RepeatWhile:
         {
+            FCondExpr Ex;
+            if (ReadCondExpr(Block, Ex))
+            {
+                const int32 Start = Code.Num();
+                TArray<int32> ToEnd;
+                EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
+                PushLoop(0);
+                EmitList(Block.LoopBody, Code, Tsm);
+                Code.Add(MakeJump(Start));
+                FinishLoop(Start, Code.Num());
+                PatchTargets(Code, ToEnd, Code.Num());
+                break;
+            }
             int32 LoopStart = Code.Num();
             FWhileArgs WA; WA.Cond = ReadCond(Block); WA.LoopEndPC = 0;
             int32 WhileIdx = Code.Num();
             Code.Add(MakeI(EOpCode::WhileCheck, WA));
+            PushLoop(0);
             EmitList(Block.LoopBody, Code, Tsm);
             Code.Add(MakeJump(LoopStart));
+            FinishLoop(LoopStart, Code.Num());
             PatchWhile(Code, WhileIdx, Code.Num());
             break;
         }
@@ -350,9 +607,12 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             int32 ForIdx = Code.Num();
             FQueryArgs QA; ReadArgs(Block, QA); QA.LoopEndPC = 0;
             Code.Add(MakeI(EOpCode::ForEachStart, QA));
+            PushLoop(2);
             EmitList(Block.LoopBody, Code, Tsm);
-            FForEachStepArgs SA; SA.LoopStartPC = ForIdx;
+            const int32 StepPC = Code.Num();
+            FForEachStepArgs SA; SA.LoopStartPC = ForIdx + 1;   // 迴圈體第一條；跳回 ForEachStart 會重新查詢並從頭開始，永遠跑不完
             Code.Add(MakeI(EOpCode::ForEachStep, SA));
+            FinishLoop(StepPC, Code.Num());
             PatchForEach(Code, ForIdx, Code.Num());
             break;
         }
@@ -380,8 +640,77 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         }
 
         // ── RandomChoice ─────────────────────────────────────────
+        case EBlockType::SpendMp:
+        {
+            FSpendMpArgs A; ReadArgs(Block, A);
+            Code.Add(MakeI(EOpCode::SpendMp, A));
+            break;
+        }
+
+        // 被動形態：內容每幀執行一次（睡 1 幀再回頭），永遠重複
+        case EBlockType::PassiveLoop:
+        {
+            const int32 Start = Code.Num();
+            EmitList(Block.LoopBody, Code, Tsm);
+            FSleepArgs S; S.Frames = FNumRef::Lit(1.f);
+            Code.Add(MakeI(EOpCode::SleepFrames, S));
+            Code.Add(MakeJump(Start));
+            break;
+        }
+
+        // 邊緣觸發的「如果」：先把條件算成暫存變數（1／0），再用不卡住的邊緣判斷決定要不要執行 Then
+        case EBlockType::EdgeIf:
+        {
+            FEdgeTestArgs EA; ReadArgs(Block, EA);
+            const FName Tmp(*FString::Printf(TEXT("_edge%d"), Code.Num()));
+            FCondExpr Ex;
+            if (!ReadCondExpr(Block, Ex)) { Ex = FCondExpr(); Ex.AddLeaf(ReadCond(Block)); }
+            auto SetTmp = [&](float V)
+            {
+                FSetVarArgs SV; SV.VarName = Tmp; SV.Value = FNumRef::Lit(V);
+                Code.Add(MakeI(EOpCode::SetVar, SV));
+            };
+            TArray<int32> ToFalse;
+            EmitCondExpr(Ex, Ex.Root, false, Code, ToFalse);
+            SetTmp(1.f);
+            const int32 JoinJmp = Code.Num();
+            Code.Add(MakeJump(0));
+            PatchTargets(Code, ToFalse, Code.Num());
+            SetTmp(0.f);
+            PatchJump(Code, JoinJmp, Code.Num());
+
+            EA.Cond = FConditionArgs{};
+            EA.Cond.Type  = EConditionType::Compare;
+            EA.Cond.Left  = FNumRef::Ref(Tmp);
+            EA.Cond.Right = FNumRef::Lit(0.5f);
+            EA.Cond.Op    = FName(TEXT(">"));
+            EA.TargetPC   = 0;
+            const int32 EdgeIdx = Code.Num();
+            Code.Add(MakeI(EOpCode::EdgeTest, EA));
+            EmitList(Block.ThenBranch, Code, Tsm);
+            if (FEdgeTestArgs* P = Code[EdgeIdx].Payload.GetMutablePtr<FEdgeTestArgs>()) P->TargetPC = Code.Num();
+            break;
+        }
+
+        case EBlockType::ChoiceGate:
+        {
+            EmitArms(Block, EOpCode::ChoiceJump, Code, Tsm);
+            break;
+        }
+
+        case EBlockType::SequentialGate:
+        {
+            EmitArms(Block, EOpCode::SequentialJump, Code, Tsm);
+            break;
+        }
+
         case EBlockType::RandomChoice:
         {
+            if (Block.Arms.Num() > 0)
+            {
+                EmitArms(Block, EOpCode::RandomJump, Code, Tsm);
+                break;
+            }
             FRandomJumpArgs RJ;
             int32 RjIdx = Code.Num();
             Code.Add(MakeI(EOpCode::RandomJump, RJ));

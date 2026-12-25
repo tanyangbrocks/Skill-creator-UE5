@@ -14,6 +14,7 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
     ScanCursor    = 0;
     LastCenter    = FIntPoint(MIN_int32, MIN_int32);
     MapGen.InitTerrainParams(WorldW, WorldH, WorldD, Seed);
+    MapGen.SetStructureSaveDir(WorldDir);   // 結構占領／解放狀態（structures.txt）
     UE_LOG(LogTemp, Log, TEXT("[Streaming] Init: WorldDir=%s Seed=%d"), *WorldDir, Seed);
 
     // 2026-06-23：換世界（AVoxelWorldActor::ReinitializeForWorld）也會呼叫到這裡。
@@ -25,7 +26,7 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
 }
 
 void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-                                   int32 StreamRadiusH, int32 CARadius, int32 MaxNewPerFrame)
+                                   int32 StreamRadiusH, int32 CARadius, float DeltaTime, int32 MaxNewPerFrame)
 {
     // 1. Promote async-generated chunks into the world.
     //    視野拉大後同時有數萬個 chunk 要套用，預設每幀 4 個要排幾分鐘，提高到 24。
@@ -99,14 +100,8 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
         MapGen.EnsureChunksAround(World, CX, CY, CZ, StreamRadiusH);
     }
 
-    // 3. Run CA simulation — throttled to every 4 frames to reduce dirty-chunk churn.
-    // Sand CA marks chunks dirty every write; without throttle ~7 rebuilds/s at 8 FPS.
-    // Every-4th-frame still runs at 2 CA ticks/s which is imperceptible at low framerates.
-    if (++CATickCounter >= 4)
-    {
-        CATickCounter = 0;
-        World.Tick(CX, CY, CZ, CARadius);
-    }
+    // 3. Run CA simulation.
+    World.TickCa(DeltaTime, CX, CY, CZ, CARadius);
 }
 
 void FChunkStreamingManager::SaveAndEvict(FTileWorld3D& World,

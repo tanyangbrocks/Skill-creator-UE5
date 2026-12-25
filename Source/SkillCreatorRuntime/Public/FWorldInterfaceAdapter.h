@@ -24,6 +24,7 @@ public:
     virtual ICreature*           GetEntityAt(FGridPos Pos) override;
     virtual EMaterialType        GetMaterialAt(FGridPos Pos) override;
     virtual TArray<ICreature*>   GetEntitiesNear(FGridPos Pos, float Radius) override;
+    virtual void                 CollectMaterialsInBox(FGridPos Min, FGridPos Max, TSet<EMaterialType>& OutMaterials) override;
     virtual FEntityPropertyValue GetEntityProperty(ICreature* Entity, FName Property) override;
 
     virtual void DestroyTile(FGridPos Pos, EDestroyReason Reason = EDestroyReason::Mining) override;

@@ -5,6 +5,9 @@
 #include "WorldScale.h"
 #include "ItemRegistry.h"
 #include "ASkillCreatorCharacter.h"
+#include "AVoxelWorldActor.h"
+#include "TileWorld3D.h"
+#include "FCombatResolver.h"
 
 ADebrisActor::ADebrisActor()
 {
@@ -27,7 +30,7 @@ ADebrisActor::ADebrisActor()
     // 撿取偵測球（G-10）
     PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
     PickupSphere->SetupAttachment(RootComponent);
-    PickupSphere->SetSphereRadius(WorldScale::TileSizeCm * 3.f);
+    PickupSphere->SetSphereRadius(WorldScale::GeCm(1.5f));   // 1.5 格（原 3 tile＝19 cm），與掉落物撿取半徑一致
     PickupSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     PickupSphere->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
@@ -55,6 +58,26 @@ bool ADebrisActor::CanPickup(FVector PlayerWorldPos) const
     return FVector::DistSquared(GetActorLocation(), PlayerWorldPos) <= PickupRadius * PickupRadius;
 }
 
+void ADebrisActor::TickFlightImpact(float DeltaTime)
+{
+    HitLockout = FMath::Max(0.f, HitLockout - DeltaTime);
+    const FVector Now = GetActorLocation();
+    if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }
+    const FVector Delta = Now - LastSampleLoc;
+    LastSampleLoc = Now;
+    if (HitLockout > 0.f || !Mesh || !Mesh->IsSimulatingPhysics()) return;
+    AVoxelWorldActor* VWA = AVoxelWorldActor::FindInWorld(GetWorld());
+    FTileWorld3D* TW = VWA ? VWA->GetTileWorld() : nullptr;
+    if (!TW) return;
+    float Ratio = 1.f;
+    if (FCombatResolver::ProbeFlyingBodyImpact(GetWorld(), *TW, Now, Delta, DeltaTime,
+                                               GetMass() * FMath::Max(1, FragmentCount), nullptr, Ratio))
+    {
+        HitLockout = 0.5f;
+        Mesh->SetPhysicsLinearVelocity(Mesh->GetPhysicsLinearVelocity() * Ratio);
+    }
+}
+
 void ADebrisActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
@@ -65,12 +88,14 @@ void ADebrisActor::Tick(float DeltaTime)
         if (Carrier.IsValid())
         {
             FVector HoldPos = Carrier->GetActorLocation()
-                + Carrier->GetActorForwardVector() * WorldScale::TileSizeCm * 2.f
-                + FVector(0.f, 0.f, WorldScale::TileSizeCm * 1.f);
+                + Carrier->GetActorForwardVector() * WorldScale::GeCm(0.75f)   // 前方 0.75 格（原 2 tile＝12 cm，在膠囊裡面）
+                + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
         return;  // 攜帶中不計 Age，也不自毀
     }
+
+    TickFlightImpact(DeltaTime);
 
     Age += DeltaTime;
     if (Lifetime > 0.f && Age >= Lifetime)

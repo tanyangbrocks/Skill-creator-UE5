@@ -38,6 +38,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Inventory")
     int32 GetActiveToolTier() const;
+    // 手持物品的鎬力／斧力／鑽力（徒手＝0；非工具＝0）。挖掘判定用（2026-12-25）
+    void GetActiveHarvestPowers(float& OutPick, float& OutAxe, float& OutDrill) const;
 
     // 2026-06-23 物品系統擴充：工具類別（EToolCategory）跟目標材質類別（EMaterialCategory）
     // 比對才給加成，不匹配時回傳 1.0（仍可挖，只是沒加速）。
@@ -46,8 +48,7 @@ public:
     float GetActiveMiningSpeedMult(EMaterialType TargetMat = EMaterialType::Air) const;
 
     // 修改
-    UFUNCTION(BlueprintCallable, Category="Inventory")
-    int32 TryAdd(EItemId Id, int32 Count);
+    int32 TryAdd(EItemId Id, int32 Count);   // 2026-12-25：EItemId 改 uint16，不再暴露給 Blueprint
 
     UFUNCTION(BlueprintCallable, Category="Inventory")
     bool Consume(int32 SlotIndex, int32 Count = 1);

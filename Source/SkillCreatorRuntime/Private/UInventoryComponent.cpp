@@ -11,6 +11,8 @@ static bool ToolCategoryMatchesMaterial(EToolCategory Tool, EMaterialCategory Ma
     case EToolCategory::Shovel:  return Mat == EMaterialCategory::Soil;
     case EToolCategory::Axe:     return Mat == EMaterialCategory::Wood;
     case EToolCategory::Pickaxe: return Mat == EMaterialCategory::Stone || Mat == EMaterialCategory::Ore;
+    case EToolCategory::Drill:   return Mat == EMaterialCategory::Stone || Mat == EMaterialCategory::Ore;   // 鑽與鎬都是採礦；區別你之後再想
+    case EToolCategory::Saw:     return Mat == EMaterialCategory::Wood;
     default:                     return false;
     }
 }
@@ -38,6 +40,16 @@ int32 UInventoryComponent::GetActiveToolTier() const
     if (Active.IsEmpty()) return 0;
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
     return D.bIsTool ? D.ToolTier : 0;
+}
+
+void UInventoryComponent::GetActiveHarvestPowers(float& OutPick, float& OutAxe, float& OutDrill) const
+{
+    OutPick = OutAxe = OutDrill = 0.f;
+    const FItemStack Active = GetActiveItem();
+    if (Active.IsEmpty()) return;
+    const FItemData& D = FItemRegistry::Get(Active.ItemId);
+    if (!D.bIsTool) return;
+    OutPick = D.PickPower; OutAxe = D.AxePower; OutDrill = D.DrillPower;
 }
 
 float UInventoryComponent::GetActiveMiningSpeedMult(EMaterialType TargetMat) const
