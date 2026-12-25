@@ -371,6 +371,7 @@ void FTileWorld3D::ApplyTileOverride(int32 x, int32 y, int32 z, const FTileOverr
         Old->BrittlenessMul *= O.BrittlenessMul;
         if (O.ConductivitySet >= 0.f)  Old->ConductivitySet = O.ConductivitySet;
         if (O.ContactSet >= 0)         Old->ContactSet = O.ContactSet;
+        if (O.OpacitySet >= 0)         Old->OpacitySet = O.OpacitySet;
         Old->ExpireAt = FMath::Max(Old->ExpireAt, Expire);
     }
     else
@@ -414,6 +415,7 @@ FMaterialData FTileWorld3D::GetEffectiveMaterialData(int32 x, int32 y, int32 z) 
         D.Brittleness   *= O->BrittlenessMul;
         if (O->ConductivitySet >= 0.f) D.ElectricalConductivity = O->ConductivitySet;
         if (O->ContactSet >= 0)        D.ContactEffect = static_cast<EContactEffect>(O->ContactSet);
+        if (O->OpacitySet >= 0)        D.Opacity = static_cast<uint8>(FMath::Clamp(O->OpacitySet, 0, 255));
     }
     return D;
 }
@@ -812,7 +814,7 @@ bool FTileWorld3D::HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType 
 // Gameplay 操作
 // ============================================================
 
-void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance)
+void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance, float Strength)
 {
     TMap<EMaterialType, int32> DestroyedByMat;
 
@@ -820,12 +822,18 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
     for (int32 dz = -Radius; dz <= Radius; ++dz)
     for (int32 dx = -Radius; dx <= Radius; ++dx)
     {
-        if (dx*dx + dy*dy + dz*dz > Radius*Radius) continue;
+        const int32 D2 = dx*dx + dy*dy + dz*dz;
+        if (D2 > Radius*Radius) continue;
         if (Chance < 1.f && Rng.FRand() >= Chance) continue;
         int32 wx = cx+dx, wy = cy+dy, wz = cz+dz;
         EMaterialType Mat = GetTile(wx, wy, wz);
         if (Mat != EMaterialType::Air)
         {
+            if (Strength >= 0.f)   // 抗爆門檻：強度不夠就保留
+            {
+                const float Eff = Strength * (1.f - 0.5f * FMath::Sqrt(static_cast<float>(D2)) / FMath::Max(1, Radius));
+                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) continue;
+            }
             DestroyedByMat.FindOrAdd(Mat)++;
             DestroyTile(wx, wy, wz, EDestroyReason::Explosion);
             if (Rng.FRand() < 0.3f && wy > 0)

@@ -371,6 +371,7 @@ private:
         OnHpChanged.Broadcast(CurrentHp);
     }
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+    virtual bool IsNearDeathProtectionDisabled() const override;
     virtual FVector2D GetKnockbackVelocity() const override
     {
         if (!bKnockActive) return FVector2D::ZeroVector;

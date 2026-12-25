@@ -53,6 +53,42 @@ static const TMap<uint32, FReactionDef>& GetTable()
         Tab.Add(MakeKey(E::Poison,  E::Wood),    { TEXT("腐化"),  nullptr });
         Tab.Add(MakeKey(E::Poison,  E::Dark),    { TEXT("凋零"),  nullptr });
 
+
+        // ── 2026-12-25 補完剩下 33 組（我填的；docs/設定-元素作用與克制.md §九；效果由 FReactionEffects 執行）──
+        Tab.Add(MakeKey(E::Metal, E::Wood), { TEXT("斫伐"), nullptr });
+        Tab.Add(MakeKey(E::Metal, E::Ice), { TEXT("脆裂"), nullptr });
+        Tab.Add(MakeKey(E::Metal, E::Wind), { TEXT("鋒嘯"), nullptr });
+        Tab.Add(MakeKey(E::Metal, E::Dark), { TEXT("蝕金"), nullptr });
+        Tab.Add(MakeKey(E::Metal, E::Poison), { TEXT("毒刃"), nullptr });
+        Tab.Add(MakeKey(E::Wood, E::Ice), { TEXT("凍枯"), nullptr });
+        Tab.Add(MakeKey(E::Wood, E::Wind), { TEXT("播種"), nullptr });
+        Tab.Add(MakeKey(E::Wood, E::Light), { TEXT("光合"), nullptr });
+        Tab.Add(MakeKey(E::Wood, E::Dark), { TEXT("朽木"), nullptr });
+        Tab.Add(MakeKey(E::Wood, E::Thunder), { TEXT("雷擊"), nullptr });
+        Tab.Add(MakeKey(E::Water, E::Light), { TEXT("折光"), nullptr });
+        Tab.Add(MakeKey(E::Water, E::Dark), { TEXT("墨染"), nullptr });
+        Tab.Add(MakeKey(E::Water, E::Poison), { TEXT("汙濁"), nullptr });
+        Tab.Add(MakeKey(E::Fire, E::Earth), { TEXT("燒結"), nullptr });
+        Tab.Add(MakeKey(E::Fire, E::Light), { TEXT("灼日"), nullptr });
+        Tab.Add(MakeKey(E::Fire, E::Dark), { TEXT("幽炎"), nullptr });
+        Tab.Add(MakeKey(E::Fire, E::Poison), { TEXT("毒焰"), nullptr });
+        Tab.Add(MakeKey(E::Earth, E::Ice), { TEXT("凍土"), nullptr });
+        Tab.Add(MakeKey(E::Earth, E::Light), { TEXT("晶輝"), nullptr });
+        Tab.Add(MakeKey(E::Earth, E::Dark), { TEXT("塌陷"), nullptr });
+        Tab.Add(MakeKey(E::Earth, E::Thunder), { TEXT("震盪"), nullptr });
+        Tab.Add(MakeKey(E::Earth, E::Poison), { TEXT("瘠土"), nullptr });
+        Tab.Add(MakeKey(E::Ice, E::Wind), { TEXT("寒潮"), nullptr });
+        Tab.Add(MakeKey(E::Ice, E::Light), { TEXT("霜華"), nullptr });
+        Tab.Add(MakeKey(E::Ice, E::Dark), { TEXT("冥寒"), nullptr });
+        Tab.Add(MakeKey(E::Ice, E::Poison), { TEXT("寒毒"), nullptr });
+        Tab.Add(MakeKey(E::Wind, E::Light), { TEXT("流光"), nullptr });
+        Tab.Add(MakeKey(E::Wind, E::Dark), { TEXT("陰風"), nullptr });
+        Tab.Add(MakeKey(E::Wind, E::Thunder), { TEXT("雷暴"), nullptr });
+        Tab.Add(MakeKey(E::Wind, E::Poison), { TEXT("毒瘴"), nullptr });
+        Tab.Add(MakeKey(E::Light, E::Poison), { TEXT("磷光"), nullptr });
+        Tab.Add(MakeKey(E::Dark, E::Thunder), { TEXT("幽電"), nullptr });
+        Tab.Add(MakeKey(E::Thunder, E::Poison), { TEXT("電毒"), nullptr });
+
         return Tab;
     }();
     return T;

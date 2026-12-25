@@ -232,6 +232,9 @@ struct FCharacterStats
     // 抗擊退（0～1，預設 0；1＝免疫）。與抗爆分開：抗爆只減爆炸傷害，抗擊退只減位移（docs/設定-擊退.md）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
     float KnockbackResistance = 0.f;
+    // 抗爆（0～1，預設 0；1＝免疫）：減少「爆炸現象」造成的傷害（2026-12-25；設定：實體用「減傷」，材質用「門檻」）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    float BlastResistance = 0.f;
 
     // ── 其它 ─────────────────────────────────────────────────────
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Other")

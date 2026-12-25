@@ -359,3 +359,5 @@ bool ANPCCharacter::IsMovementBlocked() const
 {
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
+
+bool ANPCCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }

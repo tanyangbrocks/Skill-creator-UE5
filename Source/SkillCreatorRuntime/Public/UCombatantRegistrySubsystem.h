@@ -30,6 +30,8 @@ public:
     TArray<ICombatant*> GetAllHostile() const;
     // 場景中所有存活的 ICombatant（不分敵我，含玩家與 NPC）；領域、雷暴等現象用
     TArray<ICombatant*> GetAllAlive() const;
+    // 由 Actor 找對應的 ICombatant（無 RTTI 不可 dynamic_cast；元件從 GetOwner() 取得實體時用）
+    ICombatant* FindByActor(const AActor* Actor) const;
 
 private:
     // raw ptr：BeginPlay→EndPlay 期間保證有效；EndPlay 的 Unregister 確保不懸空

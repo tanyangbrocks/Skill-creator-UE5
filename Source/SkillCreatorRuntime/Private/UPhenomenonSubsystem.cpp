@@ -4,10 +4,13 @@
 #include "UCombatantRegistrySubsystem.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
+#include "ADroppedItemActor.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "DrawDebugHelpers.h"
 
 using namespace Phenomenon;
 
@@ -23,6 +26,80 @@ static float TileDistance(const FGridPos& A, const FGridPos& B)
     return FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
 }
 
+// 事件廣播＋除錯用佔位視覺（正式特效與音效資產還沒有；只在有 DrawDebug 的建置裡畫）
+void UPhenomenonSubsystem::Announce(FName Id, FGridPos Center, float RadiusTiles, const FColor& Color)
+{
+    OnPhenomenonTriggered.Broadcast(Id, Center);
+#if ENABLE_DRAW_DEBUG
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (W && TW)
+        DrawDebugSphere(W, WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, TW->Height),
+                        RadiusTiles * WorldScale::TileSizeCm, 16, Color, false, 0.6f);
+#endif
+}
+
+void UPhenomenonSubsystem::Trigger(FName Id, FGridPos Center, const TArray<ESkillElementType>& Elements, ICombatant* ZeroDistanceTarget)
+{
+    const FPhenomenonDef* D = FindDef(Id);
+    if (!D)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Phenomenon] 找不到現象 Id：%s"), *Id.ToString());
+        return;
+    }
+    switch (D->Kind)
+    {
+    case EPhenomenonKind::Explosion:
+        Explode(Center, D->RadiusTiles <= 6.f ? EExplosionTier::Small : (D->RadiusTiles <= 16.f ? EExplosionTier::Large : EExplosionTier::Huge),
+                Elements, ZeroDistanceTarget);
+        break;
+    case EPhenomenonKind::Lightning:
+        LightningStrike(Center, D->CenterDamage);
+        break;
+    case EPhenomenonKind::Field:
+    {
+        EFieldKind K = EFieldKind::Harmony;
+        if      (Id == FName(TEXT("field_storm")))         K = EFieldKind::Storm;
+        else if (Id == FName(TEXT("field_chargedgas")))    K = EFieldKind::ChargedGas;
+        else if (Id == FName(TEXT("field_frozenground")))  K = EFieldKind::FrozenGround;
+        else if (Id == FName(TEXT("field_miasmapoison")))  K = EFieldKind::MiasmaPoison;
+        StartField(K, Center, D->RadiusTiles, D->Duration, D->Interval);
+        break;
+    }
+    }
+}
+
+// 摧毀範圍內的掉落物（設定：掉落物遇到爆炸或岩漿直接被摧毀）
+void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTiles)
+{
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (!W || !TW) return;
+    const FVector C = WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, TW->Height);
+    const float R = RadiusTiles * WorldScale::TileSizeCm;
+    TArray<ADroppedItemActor*> Victims;
+    for (TActorIterator<ADroppedItemActor> It(W); It; ++It)
+        if (FVector::Dist(It->GetActorLocation(), C) <= R) Victims.Add(*It);
+    for (ADroppedItemActor* A : Victims) A->Destroy();
+}
+
+void UPhenomenonSubsystem::TickLavaDestroysDrops()
+{
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (!W || !TW) return;
+    TArray<ADroppedItemActor*> Victims;
+    for (TActorIterator<ADroppedItemActor> It(W); It; ++It)
+    {
+        const FGridPos P = WorldScale::WorldToTile(It->GetActorLocation(), TW->Height);
+        if (TW->GetTile(P.X, P.Y, P.Z) == EMaterialType::Lava) Victims.Add(*It);
+    }
+    for (ADroppedItemActor* A : Victims) A->Destroy();
+}
+
 void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const TArray<ESkillElementType>& Elements,
                                    ICombatant* ZeroDistanceTarget, bool bDestroyTerrain)
 {
@@ -30,24 +107,27 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     if (!W) return;
     const float Radius = ExplosionRadiusTiles(Tier);
 
-    // 1) 地形
+    // 1) 地形（吃材質抗爆門檻）＋掉落物
     if (bDestroyTerrain)
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
             if (FTileWorld3D* TW = VW->GetTileWorld())
-                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(Radius));
+                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(Radius), 1.f, ExplosionStrength(Tier));
+    DestroyDroppedItems(Center, Radius);
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
     if (!Reg) return;
     const TArray<ICombatant*> All = Reg->GetAllAlive();
 
-    // 2) 傷害（元素平分；無元素＝能量傷害）
+    // 2) 傷害（元素平分；無元素＝能量傷害；吃實體抗爆）
     const float CenterDmg = ExplosionCenterDamage(Tier);
     for (ICombatant* T : All)
     {
         if (!T || !T->IsAlive()) continue;
         const float Falloff = (T == ZeroDistanceTarget) ? 1.f : Knockback::Falloff(TileDistance(T->GetPosition(), Center), Radius);
         if (Falloff <= 0.f) continue;
-        const float Dmg = CenterDmg * Falloff;
+        const float Resist = 1.f - FMath::Clamp(T->GetStats().BlastResistance, 0.f, 1.f);
+        const float Dmg = CenterDmg * Falloff * Resist;
+        if (Dmg <= 0.f) continue;
         if (Elements.Num() == 0)
             FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr);
         else
@@ -55,11 +135,34 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
                 FCombatResolver::DealSpellDamage(*T, Dmg / Elements.Num(), E, NAME_None, nullptr);
     }
 
-    // 3) 群體擊退（含上揚）。0 距離目標：爆心視為它自己 → 方向不明，改用「與其他爆心相同的預設方向」＝原地不推。
+    // 3) 群體擊退（含上揚；抗擊退與抗爆分開，擊退不吃抗爆）
     FKnockbackSpec Spec;
     Spec.ForceLevel = ExplosionKnockbackP(Tier);
     Spec.UpwardCoef = Knockback::ExplosionUpward;
     FCombatResolver::ApplyGroupKnockback(All, Center, Radius, Spec);
+
+    Announce(Tier == EExplosionTier::Small ? FName(TEXT("explosion_small")) : (Tier == EExplosionTier::Large ? FName(TEXT("explosion_large")) : FName(TEXT("explosion_huge"))),
+             Center, Radius, FColor::Orange);
+}
+
+void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles)
+{
+    UWorld* W = GetWorld();
+    if (!W || RadiusTiles <= 0) return;
+    const EExplosionTier Tier = TierByRadius(static_cast<float>(RadiusTiles));
+    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
+        if (FTileWorld3D* TW = VW->GetTileWorld())
+            TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, ExplosionStrength(Tier));
+    DestroyDroppedItems(Center, static_cast<float>(RadiusTiles));
+    if (KnockbackP > 0.f)
+        if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
+        {
+            FKnockbackSpec Spec;
+            Spec.ForceLevel = KnockbackP;
+            Spec.UpwardCoef = Upward;
+            FCombatResolver::ApplyGroupKnockback(Reg->GetAllHostile(), Center,
+                KnockbackRadiusTiles > 0.f ? KnockbackRadiusTiles : static_cast<float>(RadiusTiles), Spec);
+        }
 }
 
 int32 UPhenomenonSubsystem::LightningStrike(FGridPos Pos, float Damage, int32 ParalysisLayers)
@@ -77,6 +180,7 @@ int32 UPhenomenonSubsystem::LightningStrike(FGridPos Pos, float Damage, int32 Pa
                 SS->ApplyStatus(MakeUnique<FParalysisStatus>(), T->AsElementalTarget());
         ++Hits;
     }
+    Announce(FName(TEXT("lightning")), Pos, LightningHitRadiusTiles, FColor::Yellow);
     return Hits;
 }
 
@@ -85,32 +189,44 @@ void UPhenomenonSubsystem::StartField(EFieldKind Kind, FGridPos Center, float Ra
     FField F;
     F.Kind   = Kind;
     F.Center = Center;
+    auto Pick = [](float V, float Def) { return V > 0.f ? V : Def; };
     switch (Kind)
     {
     case EFieldKind::Harmony:
-        F.RadiusTiles = RadiusTiles > 0.f ? RadiusTiles : HarmonyRadiusTiles;
-        F.Remaining   = Duration   > 0.f ? Duration   : HarmonyDuration;
-        F.Interval    = Interval   > 0.f ? Interval   : HarmonyInterval;
-        break;
+        F.RadiusTiles = Pick(RadiusTiles, HarmonyRadiusTiles); F.Remaining = Pick(Duration, HarmonyDuration); F.Interval = Pick(Interval, HarmonyInterval); break;
     case EFieldKind::Storm:
-        F.RadiusTiles = RadiusTiles > 0.f ? RadiusTiles : StormRadiusTiles;
-        F.Remaining   = Duration   > 0.f ? Duration   : StormDuration;
-        F.Interval    = Interval   > 0.f ? Interval   : StormInterval;
-        break;
+        F.RadiusTiles = Pick(RadiusTiles, StormRadiusTiles);   F.Remaining = Pick(Duration, StormDuration);   F.Interval = Pick(Interval, StormInterval);   break;
     case EFieldKind::ChargedGas:
-        F.RadiusTiles = RadiusTiles > 0.f ? RadiusTiles : ChargedGasRadiusTiles;
-        F.Remaining   = Duration   > 0.f ? Duration   : ChargedGasDuration;
-        F.Interval    = Interval   > 0.f ? Interval   : ChargedGasInterval;
-        break;
+        F.RadiusTiles = Pick(RadiusTiles, ChargedGasRadiusTiles); F.Remaining = Pick(Duration, ChargedGasDuration); F.Interval = Pick(Interval, ChargedGasInterval); break;
+    case EFieldKind::FrozenGround:
+        F.RadiusTiles = Pick(RadiusTiles, FrozenGroundRadiusTiles); F.Remaining = Pick(Duration, FrozenGroundDuration); F.Interval = Pick(Interval, FrozenGroundInterval); break;
+    case EFieldKind::MiasmaPoison:
+        F.RadiusTiles = Pick(RadiusTiles, MiasmaPoisonRadiusTiles); F.Remaining = Pick(Duration, MiasmaPoisonDuration); F.Interval = Pick(Interval, MiasmaPoisonInterval); break;
     }
     // 同種類、同中心再觸發＝重置時間，不疊加
     for (FField& E : Fields)
         if (E.Kind == F.Kind && E.Center == F.Center) { E.Remaining = F.Remaining; E.RadiusTiles = F.RadiusTiles; return; }
     Fields.Add(F);
+    static const TCHAR* const Ids[] = { TEXT("field_harmony"), TEXT("field_storm"), TEXT("field_chargedgas"), TEXT("field_frozenground"), TEXT("field_miasmapoison") };
+    Announce(FName(Ids[static_cast<int32>(Kind)]), Center, F.RadiusTiles, FColor::Purple);
+}
+
+void UPhenomenonSubsystem::ScheduleAfter(float DelaySeconds, TFunction<void()> Fn)
+{
+    if (Fn) Scheduled.Add({ FMath::Max(0.f, DelaySeconds), MoveTemp(Fn) });
+}
+
+void UPhenomenonSubsystem::StartRegen(AActor* Actor, float RatioPerSec, float Duration)
+{
+    if (!Actor || RatioPerSec <= 0.f || Duration <= 0.f) return;
+    for (FRegen& R : Regens)
+        if (R.Actor.Get() == Actor) { R.Remaining = Duration; R.Ratio = RatioPerSec; return; }
+    Regens.Add({ Actor, RatioPerSec, Duration, 0.f });
 }
 
 void UPhenomenonSubsystem::Tick(float DeltaTime)
 {
+    // 領域
     for (int32 i = Fields.Num() - 1; i >= 0; --i)
     {
         FField& F = Fields[i];
@@ -124,6 +240,39 @@ void UPhenomenonSubsystem::Tick(float DeltaTime)
         }
         if (F.Remaining <= 0.f) Fields.RemoveAtSwap(i);
     }
+
+    // 延遲執行（執行中可能再 ScheduleAfter，所以先搬出到期的）
+    TArray<TFunction<void()>> Due;
+    for (int32 i = Scheduled.Num() - 1; i >= 0; --i)
+    {
+        Scheduled[i].Remaining -= DeltaTime;
+        if (Scheduled[i].Remaining <= 0.f) { Due.Add(MoveTemp(Scheduled[i].Fn)); Scheduled.RemoveAtSwap(i); }
+    }
+    for (TFunction<void()>& Fn : Due) if (Fn) Fn();
+
+    // 持續回復
+    if (Regens.Num() > 0)
+    {
+        UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        for (int32 i = Regens.Num() - 1; i >= 0; --i)
+        {
+            FRegen& R = Regens[i];
+            AActor* A = R.Actor.Get();
+            R.Remaining -= DeltaTime;
+            R.Accum     += DeltaTime;
+            if (!A || R.Remaining <= 0.f) { Regens.RemoveAtSwap(i); continue; }
+            while (R.Accum >= 1.f)
+            {
+                R.Accum -= 1.f;
+                if (ICombatant* C = Reg ? Reg->FindByActor(A) : nullptr)
+                    C->RestoreHp(C->GetMaxHp() * R.Ratio);
+            }
+        }
+    }
+
+    // 岩漿摧毀掉落物（每 0.5 秒檢查一次）
+    LavaCheckTimer += DeltaTime;
+    if (LavaCheckTimer >= 0.5f) { LavaCheckTimer = 0.f; TickLavaDestroysDrops(); }
 }
 
 void UPhenomenonSubsystem::RunFieldTick(const FField& F)
@@ -131,6 +280,14 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     if (!Reg) return;
+    AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W);
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+
+    auto InMat = [&](ICombatant* T, EMaterialType Mat) {
+        if (!TW) return false;
+        const FGridPos P = T->GetPosition();
+        return TW->GetTile(P.X, P.Y, P.Z) == Mat;
+    };
 
     switch (F.Kind)
     {
@@ -149,25 +306,37 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
         // 在水平圓盤內隨機一點落雷（高度取領域中心）
         const float Ang = Rng.FRand() * 2.f * PI;
         const float Rad = FMath::Sqrt(Rng.FRand()) * F.RadiusTiles;
-        const FGridPos P(F.Center.X + FMath::RoundToInt(FMath::Cos(Ang) * Rad), F.Center.Y,
-                         F.Center.Z + FMath::RoundToInt(FMath::Sin(Ang) * Rad));
-        LightningStrike(P);
+        LightningStrike(FGridPos(F.Center.X + FMath::RoundToInt(FMath::Cos(Ang) * Rad), F.Center.Y,
+                                 F.Center.Z + FMath::RoundToInt(FMath::Sin(Ang) * Rad)));
         break;
     }
 
     case EFieldKind::ChargedGas:
-    {
-        AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W);
-        FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-        if (!TW) break;
         for (ICombatant* T : Reg->GetAllAlive())
         {
-            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) continue;
-            const FGridPos P = T->GetPosition();
-            if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Miasma) continue;       // 只電到身在瘴氣裡的
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) continue;
             FCombatResolver::DealSpellDamage(*T, ChargedGasDamage, ESkillElementType::Thunder, NAME_None, nullptr);
         }
         break;
-    }
+
+    case EFieldKind::FrozenGround:
+        for (ICombatant* T : Reg->GetAllAlive())
+        {
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) continue;
+            USpecialStatusComponent* SS = T->GetSpecialStatusComp();
+            if (SS && SS->GetStackCount(AbnormalStatusId::Frostbite) < FrozenGroundMaxLayers)
+                SS->ApplyStatus(MakeUnique<FFrostbiteStatus>(), T->AsElementalTarget());
+        }
+        break;
+
+    case EFieldKind::MiasmaPoison:
+        for (ICombatant* T : Reg->GetAllAlive())
+        {
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) continue;
+            USpecialStatusComponent* SS = T->GetSpecialStatusComp();
+            if (SS && SS->GetStackCount(AbnormalStatusId::Poison) < MiasmaPoisonMaxLayers)
+                SS->ApplyStatus(MakeUnique<FPoisonStatus>(), T->AsElementalTarget());
+        }
+        break;
     }
 }

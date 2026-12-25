@@ -70,6 +70,7 @@ public:
     virtual bool  GetIsInvincible()              const { return false; }  // 無敵：傷害歸零
     virtual bool  GetHasBasicElemResistance()    const { return false; }  // 基礎元素抵抗
     virtual bool  GetHasAdvancedElemResistance() const { return false; }  // 進階元素抵抗
+    virtual bool  GetRemovesNearDeathProtection() const { return false; } // 凋零：移除週期傷害的「瀕死停止」
 
     // ── 快照支援 ──────────────────────────────────────────────────────────
     virtual float GetAccumulatedState()            const { return 0.f; }

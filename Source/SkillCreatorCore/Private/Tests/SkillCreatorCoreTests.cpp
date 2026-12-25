@@ -19,6 +19,7 @@
 #include "ImpactDamage.h"
 #include "Knockback.h"
 #include "Phenomenon.h"
+#include "ElementalReactionTable.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -425,9 +426,41 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
     TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
                                        && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
+    TestTrue(TEXT("爆炸強度：小 3、大 5、超大 8"),
+        ExplosionStrength(EExplosionTier::Small) == 3.f && ExplosionStrength(EExplosionTier::Large) == 5.f && ExplosionStrength(EExplosionTier::Huge) == 8.f);
+    TestTrue(TEXT("半徑 6 → 小、16 → 大、30 → 超大"),
+        TierByRadius(6.f) == EExplosionTier::Small && TierByRadius(16.f) == EExplosionTier::Large && TierByRadius(30.f) == EExplosionTier::Huge);
+    // 現象資料表
+    const FPhenomenonDef* Large = FindDef(FName(TEXT("explosion_large")));
+    TestNotNull(TEXT("資料表有 explosion_large"), Large);
+    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, 16.f);
+    const FPhenomenonDef* Harmony = FindDef(FName(TEXT("field_harmony")));
+    TestNotNull(TEXT("資料表有 field_harmony"), Harmony);
+    if (Harmony) TestEqual(TEXT("調和領域 8 秒"), Harmony->Duration, 8.f);
+    TestNull(TEXT("不存在的 Id 回傳 null"), FindDef(FName(TEXT("no_such_phenomenon"))));
     TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
     TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
     TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);
+    return true;
+}
+
+// 55 組元素組合全部有反應，且 A+B 與 B+A 一致
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ReactionTableComplete,
+    "SkillCreatorCore.Element.ReactionTableComplete",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ReactionTableComplete::RunTest(const FString&)
+{
+    int32 Count = 0;
+    for (int32 a = 1; a <= 11; ++a)
+    for (int32 b = a + 1; b <= 11; ++b)
+    {
+        const FReactionDef* F = FElementalReactionTable::Lookup(static_cast<ESkillElementType>(a), static_cast<ESkillElementType>(b));
+        const FReactionDef* R = FElementalReactionTable::Lookup(static_cast<ESkillElementType>(b), static_cast<ESkillElementType>(a));
+        if (!F || !R || F != R) AddError(FString::Printf(TEXT("元素組合 %d＋%d 沒有反應或不對稱"), a, b));
+        else ++Count;
+    }
+    TestEqual(TEXT("11 種元素 55 組都有反應"), Count, 55);
     return true;
 }
 
