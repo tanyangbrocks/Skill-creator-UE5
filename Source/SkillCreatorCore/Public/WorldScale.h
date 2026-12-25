@@ -19,13 +19,15 @@
 namespace WorldScale
 {
     // ── 基礎常數（唯一需要手動調整的地方）────────────────────────────────
-    constexpr int32 ChunkSize          = 16;      // chunk 邊長（tile）
-    constexpr int32 MegaChunkMult      = 4;       // Mega-Chunk = 4×4×4 chunks = 64³ tiles
     // ⚠️ GrainCurrent 必須在 PlayerW/PlayerH/TileSizeCm 之前宣告（constexpr 前向引用限制）
     // 對應 Godot WorldScale.cs Grain=16：1 遊戲單位 = 16 tile。
     // 改此值 → Rebuild → 玩家體型/TileSize/採掘範圍/形狀半徑全部自動跟進。
     constexpr int32 GrainCurrent       = 16;     // 目前 Grain（對應 Godot WorldScale.cs Grain=16）
     constexpr int32 GrainTarget        = 64;      // 長期目標（M-10 GPU CA 後）
+    // chunk 邊長＝1 格（2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走）；Grain 16 時＝16 tile，與先前相同。
+    // ⚠️ 換 Grain 後 chunk 大小變了，舊存檔（chunk 檔）不能沿用，要重新生成世界。Grain 64 時一個 chunk 有 26 萬格、約 1.5 MB。
+    constexpr int32 ChunkSize          = GrainCurrent;
+    constexpr int32 MegaChunkMult      = 4;       // Mega-Chunk = 4×4×4 chunks（Grain 16＝64³ tiles＝4 格見方）
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain
