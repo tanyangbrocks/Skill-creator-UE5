@@ -1,4 +1,5 @@
 #include "ANPCCharacter.h"
+#include "ImpactDamage.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "FCombatResolver.h"
@@ -169,9 +170,49 @@ void ANPCCharacter::TakeDamageAmount(float Amount)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("被玩家攻擊"), /*bPermanent=*/false);
 }
 
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ANPCCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ANPCCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive() || !CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
+    {
+        const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
+        if (!KnockbackTilePassable(*TW, Up)) break;
+        GridPosition = Up;
+    }
+    SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+}
+
+void ANPCCharacter::TickKnockback(float DeltaTime)
+{
+    if (!KnockbackMover.bActive || !IsAlive()) return;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) { KnockbackMover.bActive = false; return; }
+    const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
+        [TW](const FGridPos& P) { return KnockbackTilePassable(*TW, P); });
+    if (R.bMoved || R.bBlocked)
+    {
+        KnockbackSettleDown(*TW, GridPosition);
+        SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+    }
+    if (R.bBlocked)
+    {
+        const float Dmg = ImpactDamage::Damage(Stats.Mass, R.ImpactSpeed);
+        if (Dmg > 0.f) TakeDamageAmount(Dmg);
+    }
+}
+
 void ANPCCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    TickKnockback(DeltaTime);
 
     if (PerceptionComp) PerceptionComp->TickPerception(DeltaTime, GridPosition);
 

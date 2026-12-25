@@ -78,6 +78,37 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
     return Info;
 }
 
+float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)
+{
+    if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
+    const FCharacterStats& S = Target.GetStats();
+    const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
+    const float D = Knockback::Distance(P, S.Mass, S.KnockbackResistance);
+    if (D < Knockback::MinDistanceTiles) return 0.f;
+    Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
+    return D;
+}
+
+void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FGridPos Center,
+                                          float RadiusTiles, const FKnockbackSpec& Spec)
+{
+    for (ICombatant* T : Targets)
+    {
+        if (!T || !T->IsAlive()) continue;
+        const FGridPos P = T->GetPosition();
+        const float Dx = static_cast<float>(P.X - Center.X);
+        const float Dy = static_cast<float>(P.Y - Center.Y);
+        const float Dz = static_cast<float>(P.Z - Center.Z);
+        const float Dist = FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
+        const float Falloff = Knockback::Falloff(Dist, RadiusTiles);
+        if (Falloff <= 0.f) continue;
+        FKnockbackSpec S = Spec;
+        const FVector2D Out(Dx, Dz);                       // 由爆心向外（水平）
+        if (!Out.IsNearlyZero()) S.Dir = Out;
+        ApplyKnockback(*T, S, Falloff);
+    }
+}
+
 void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
                                       FName ManaTypeKey, const ICombatant* Caster)
 {
@@ -94,6 +125,21 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
         Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
     else
         Target.TakeEnergyDamage(Dmg, ManaTypeKey, Atk, InfoPtr);
+
+    // 風元素命中 → 擊退（擊退力 P＝8 格；沿「施法者→目標」的水平方向；docs/設定-擊退.md）
+    if (Elem == ESkillElementType::Wind && Target.IsAlive())
+    {
+        FKnockbackSpec Spec;
+        Spec.ForceLevel = Knockback::WindForceLevel;
+        if (Caster)
+        {
+            const FGridPos A = Caster->GetPosition();
+            const FGridPos B = Target.GetPosition();
+            const FVector2D Away(static_cast<double>(B.X - A.X), static_cast<double>(B.Z - A.Z));
+            if (!Away.IsNearlyZero()) Spec.Dir = Away;
+        }
+        ApplyKnockback(Target, Spec);
+    }
 }
 
 bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,

@@ -17,6 +17,7 @@
 #include "CharacterStats.h"
 #include "ElementCounter.h"
 #include "ImpactDamage.h"
+#include "Knockback.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -319,6 +320,43 @@ bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
     TestEqual(TEXT("質量為負視為 0"), ImpactDamage::Damage(-5.f, V), 0.f);
     // 單位換算
     TestEqual(TEXT("cm/s 換成格/s"), ImpactDamage::CmPerSecToTilesPerSec(625.f, 6.25f), 100.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  擊退（docs/設定-擊退.md）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Knockback,
+    "SkillCreatorCore.Knockback.Formula",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
+{
+    // 單體距離：D = clamp(P × 70÷質量 × (1−抗擊退), P÷4, 2P)
+    TestEqual(TEXT("風 P=8、質量 70 → 8 格"),   Knockback::Distance(8.f, 70.f, 0.f), 8.f);
+    TestEqual(TEXT("質量 140 → 4 格"),          Knockback::Distance(8.f, 140.f, 0.f), 4.f);
+    TestTrue(TEXT("質量 200（重型）→ 2.8 格"),   FMath::IsNearlyEqual(Knockback::Distance(8.f, 200.f, 0.f), 2.8f, 0.01f));
+    TestEqual(TEXT("質量極大 → 下限 P÷4＝2 格"),  Knockback::Distance(8.f, 1000.f, 0.f), 2.f);
+    TestEqual(TEXT("質量極小 → 上限 2P＝16 格"),  Knockback::Distance(8.f, 10.f, 0.f), 16.f);
+    TestEqual(TEXT("抗擊退 0.5 → 4 格"),          Knockback::Distance(8.f, 70.f, 0.5f), 4.f);
+    TestEqual(TEXT("抗擊退 1（霸體）→ 免疫"),      Knockback::Distance(8.f, 70.f, 1.f), 0.f);
+    TestEqual(TEXT("擊退力 0 → 不擊退"),          Knockback::Distance(0.f, 70.f, 0.f), 0.f);
+    // 歷時
+    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(8.f), 0.31f, 0.001f));
+    TestEqual(TEXT("歷時下限 0.15"),              Knockback::Duration(0.f), 0.15f);
+    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(100.f), 0.6f);
+    // 群體衰減
+    TestEqual(TEXT("爆心衰減 1"),                 Knockback::Falloff(0.f, 10.f), 1.f);
+    TestEqual(TEXT("半徑一半衰減 0.5"),           Knockback::Falloff(5.f, 10.f), 0.5f);
+    TestEqual(TEXT("半徑邊緣衰減 0"),             Knockback::Falloff(10.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑外衰減 0"),               Knockback::Falloff(20.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑 0 視為單體不衰減"),       Knockback::Falloff(3.f, 0.f), 1.f);
+    // ease-out 進度與瞬時速度
+    TestEqual(TEXT("進度 0"),                     Knockback::Progress(0.f), 0.f);
+    TestEqual(TEXT("進度 0.5 → 0.75（先快後慢）"), Knockback::Progress(0.5f), 0.75f);
+    TestEqual(TEXT("進度 1"),                     Knockback::Progress(1.f), 1.f);
+    TestEqual(TEXT("結束時速度 0"),                Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.31f), 0.f);
+    TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
     return true;
 }
 

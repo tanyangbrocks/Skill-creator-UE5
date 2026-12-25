@@ -364,6 +364,7 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
 void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    TickKnockback(DeltaTime);
 
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
@@ -1166,6 +1167,60 @@ void ASkillCreatorCharacter::OnJumpReleased()
     const float Bonus = Alpha * WorldScale::JumpZVelocityCm * 1.5f;
     if (Bonus > 0.f && GetMovementComponent()->IsFalling())
         LaunchCharacter(FVector(0.f, 0.f, Bonus), false, false);
+}
+
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ASkillCreatorCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive()) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (bKnockActive)
+    {
+        const float Remaining = KnockDistance * (1.f - Knockback::Progress(KnockElapsed / FMath::Max(KnockDuration, 0.01f)));
+        if (Remaining >= DistanceTiles) return;
+    }
+    FVector2D N = Dir.GetSafeNormal();
+    if (N.IsNearlyZero()) N = FVector2D(1.0, 0.0);
+    KnockDirWorld = FVector(N.X, N.Y, 0.0);       // 格座標 X→世界 X、格座標 Z→世界 Y
+    KnockDistance = DistanceTiles;
+    KnockDuration = FMath::Max(DurationSec, 0.01f);
+    KnockElapsed  = 0.f;
+    KnockDone     = 0.f;
+    bKnockActive  = true;
+    // 上揚：給一個能抬高 UpTiles 格的向上初速（v = √(2·g·h)，g 取角色移動元件的有效重力）
+    if (UpTiles >= 1.f)
+    {
+        const float G = FMath::Abs(GetCharacterMovement()->GetGravityZ());
+        LaunchCharacter(FVector(0.f, 0.f, FMath::Sqrt(2.f * G * UpTiles * WorldScale::TileSizeCm)), false, false);
+    }
+}
+
+void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
+{
+    if (!bKnockActive || !IsAlive()) return;
+    KnockElapsed += DeltaTime;
+    const float X      = FMath::Clamp(KnockElapsed / KnockDuration, 0.f, 1.f);
+    const float Travel = KnockDistance * Knockback::Progress(X);
+    const float DeltaTiles = Travel - KnockDone;
+    KnockDone = Travel;
+    if (DeltaTiles > 0.f)
+    {
+        FHitResult Hit;
+        AddActorWorldOffset(KnockDirWorld * (DeltaTiles * WorldScale::TileSizeCm), /*bSweep=*/true, &Hit);
+        if (Hit.bBlockingHit)
+        {
+            // 撞擊傷害：只取垂直於碰撞面的速度分量（與墜落傷害同一套 ImpactDamage）
+            const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+            const float Vn    = Speed * FMath::Abs(static_cast<float>(FVector::DotProduct(KnockDirWorld, Hit.ImpactNormal)));
+            const float Dmg   = ImpactDamage::Damage(Stats.Mass, Vn);
+            if (Dmg > 0.f) TakeDirectDamage(Dmg);
+            bKnockActive = false;
+            return;
+        }
+    }
+    if (X >= 1.f) bKnockActive = false;
 }
 
 void ASkillCreatorCharacter::Landed(const FHitResult& Hit)

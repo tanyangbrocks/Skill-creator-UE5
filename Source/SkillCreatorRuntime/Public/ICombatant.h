@@ -60,6 +60,14 @@ public:
     // HasBasicElemResistance：基礎元素抵抗（使元素傷害先套能量防禦再套元素抗性）
     virtual bool  HasBasicElemResistance()     const { return false; }
 
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────
+    // ApplyKnockbackMotion：由 FCombatResolver::ApplyKnockback 依通用公式算好後呼叫；
+    //   Dir＝水平方向（格座標 X、Z）、DistanceTiles＝位移（格）、DurationSec＝歷時、UpTiles＝上揚（格）。
+    //   玩家用角色移動元件掃掠位移；敵人與 NPC 用格子位移執行器（FGridKnockbackMover）。
+    // IsSuperArmored：霸體＝抗擊退 1（免疫擊退）。
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) {}
+    virtual bool IsSuperArmored() const { return false; }
+
     // ── FCombatResolver 呼叫點 ──────────────────────────────────
     // Resolver 算完最終傷害後呼叫此方法；各類別在此扣 HP、ActionBus、觸發死亡
     virtual void ApplyFinalDamage(float FinalDmg) = 0;

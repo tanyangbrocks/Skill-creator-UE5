@@ -3,6 +3,8 @@
 #include "CharacterStats.h"
 #include "ElementType.h"
 #include "AttackerInfo.h"
+#include "Knockback.h"
+#include "GridPos.h"
 
 class ICombatant;
 
@@ -16,6 +18,13 @@ struct FCombatResolver
     static bool TakePhysicalDamage(ICombatant& Target, float Dmg,
                                    const FCharacterStats* Atk = nullptr,
                                    const FAttackerInfo* AttackerInfo = nullptr);
+
+    // 擊退入口（2026-12-24）：依通用公式（質量、抗擊退、霸體免疫）算出位移與歷時後交給目標執行。
+    // Falloff 是群體衰減（0～1，單體傳 1）。回傳實際位移（格），0＝沒被推（太小、免疫或已死）。
+    static float ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff = 1.f);
+    // 群體擊退：以 Center 為爆心、RadiusTiles 為半徑，對範圍內每個目標依距離線性衰減；方向由爆心向外。
+    static void ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FGridPos Center,
+                                    float RadiusTiles, const FKnockbackSpec& Spec);
 
     // 玩家技能傷害的統一入口（2026-12-24：玩家技能傷害改走傷害管線，原本是直接 ApplyFinalDamage）。
     //   有元素 → 元素傷害（吃能量防禦、元素抗性、克制、暴擊…）；沒有元素 → 能量傷害（ManaTypeKey 指定 MP 類型防禦）。

@@ -12,6 +12,7 @@
 #include "CharacterStats.h"
 #include "AttackTypes.h"
 #include "CreatureTypes.h"
+#include "GridKnockbackMover.h"
 #include "ABeastCharacter.generated.h"
 
 class UAbilitySystemComponent;
@@ -179,6 +180,12 @@ public:
     virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
+    void TickKnockback(float DeltaTime);
+    bool IsKnockedBack() const { return KnockbackMover.bActive; }
+    FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 
     // ── 生命週期 ──────────────────────────────────────────────────

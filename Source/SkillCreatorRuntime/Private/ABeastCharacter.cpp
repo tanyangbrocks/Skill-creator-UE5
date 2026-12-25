@@ -6,6 +6,7 @@
 #include "AEnemyAIController.h"
 #include "AVoxelWorldActor.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "AFloatingDamageActor.h"
@@ -265,6 +266,50 @@ void ABeastCharacter::ApplyGravity()
             GridPosition.Y = Below;
             SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
         }
+    }
+}
+
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ABeastCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive() || !CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    // 上揚：先往上抬（Y 減少），遇到固體就停；之後由重力落下
+    for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
+    {
+        const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
+        if (!KnockbackTilePassable(*TW, Up)) break;
+        GridPosition = Up;
+    }
+    SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+}
+
+void ABeastCharacter::TickKnockback(float DeltaTime)
+{
+    if (!KnockbackMover.bActive || !IsAlive()) return;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) { KnockbackMover.bActive = false; return; }
+    const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
+        [TW](const FGridPos& P) { return KnockbackTilePassable(*TW, P); });
+    if (R.bMoved || R.bBlocked)
+    {
+        // 擊退後的落下（逐格往下直到有支撐）
+        int32 Prev;
+        int32 Guard = 0;
+        do { Prev = GridPosition.Y; ApplyGravity(); } while (GridPosition.Y != Prev && ++Guard < 64);
+        SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+    }
+    if (R.bBlocked)
+    {
+        // 撞擊傷害：由撞擊動能決定，與墜落傷害同一套（ImpactDamage.h）
+        const float Dmg = ImpactDamage::Damage(Stats.Mass, R.ImpactSpeed);
+        if (Dmg > 0.f) TakeDirectDamage(Dmg);
     }
 }
 
