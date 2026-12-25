@@ -658,6 +658,25 @@ void RxIllusion(FCtx& C)   // 幻象（光＋金）
     }
 }
 
+void RxFoundry(FCtx& C)   // 熔鑄（火＋金；2026-12-25 我設計，docs/設定-元素作用與克制.md §十）
+{
+    // 世界：3 格內金屬材質（各種礦）進入「熔融」8 秒：亮度 +8、硬度 ×0.6、接觸＝燃燒；
+    // 已經在熔融（或任何臨時覆蓋）中的金屬格再被熱到：30% 完全熔成岩漿流出。
+    FTileOverride O;
+    O.LuminanceDelta = 8; O.HardnessMul = 0.6f; O.ContactSet = static_cast<int32>(EContactEffect::Burning);
+    ForSphere(C, 3, [&](int32 x, int32 y, int32 z, M Mat) {
+        if (!IsMetalTile(Mat)) return;
+        if (C.TW->HasTileOverride(x, y, z) && GRng.FRand() < 0.3f) C.TW->SetTile(x, y, z, M::Lava);
+        else C.TW->ApplyTileOverride(x, y, z, O, 8.f);
+    });
+    // 實體：目標帶金元素或持鐵製物品＝金屬體，燒傷 2 層＋虛弱 1 層；否則燒傷 1 層。
+    const bool bMetalBody = HasElem(C.T, E::Metal) || C.T->HasMagneticItem();
+    Add<FBurnStatus>(C.T, bMetalBody ? 2 : 1);
+    if (bMetalBody) Add<FWeaknessStatus>(C.T, 1);
+    // 3 格內其他金屬體也被餘熱波及：燒傷 1 層
+    ForEntities(C, 3.f, [&](ICombatant& X) { if (&X != C.T && (HasElem(&X, E::Metal) || X.HasMagneticItem())) Add<FBurnStatus>(&X, 1); });
+}
+
 void RxBoil(FCtx& C)   // 沸騰（火＋水）的世界效果：附近的水變蒸氣
 {
     Convert(C, 3, M::Water, M::Steam, 0.5f);
@@ -728,6 +747,7 @@ const TMap<FString, FReactionFn>& Table()
         { TEXT("沙塵"), &RxDust },
         { TEXT("超載"), &RxOverload },
         { TEXT("幻象"), &RxIllusion },
+        { TEXT("熔鑄"), &RxFoundry },
         { TEXT("沸騰"), &RxBoil },
         { TEXT("燃燒"), &RxBurn },
         { TEXT("融化"), &RxMelt },

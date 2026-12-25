@@ -1071,8 +1071,16 @@ void FTileWorld3D::ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElement
         SetTile(x, y, z, EMaterialType::Sand);
     else if (Reaction->Name == TEXT("燃燒"))                    // Fire+Wood → ignite
         IgniteMaterial(x, y, z);
-    else if (Reaction->Name == TEXT("熔鑄"))                    // Fire+Metal → Lava（W-3b；反應 2026-12-25 由「熔爐」改名「熔鑄」，因為「熔爐」是合成臺）
-        SetTile(x, y, z, EMaterialType::Lava);
+    else if (Reaction->Name == TEXT("熔鑄"))                    // Fire+Metal（反應 2026-12-25 由「熔爐」改名「熔鑄」；新設計：第一次熱＝熔融 8 秒，熔融中再被熱＝熔成岩漿）
+    {
+        if (HasTileOverride(x, y, z)) SetTile(x, y, z, EMaterialType::Lava);
+        else
+        {
+            FTileOverride O;
+            O.LuminanceDelta = 8; O.HardnessMul = 0.6f; O.ContactSet = static_cast<int32>(EContactEffect::Burning);
+            ApplyTileOverride(x, y, z, O, 8.f);
+        }
+    }
 }
 
 // P-4: Thunder 感電傳播 BFS — 沿 ElectricalConductivity > Threshold 的鄰格擴散
