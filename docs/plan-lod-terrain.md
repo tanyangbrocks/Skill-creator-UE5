@@ -121,6 +121,18 @@
 - 浮空塔的島頂高度＝`FWorldNoise::IslandTopY()`＝世界高度 ×0.12，固定值（`WorldNoise.h:38`；規劃器 Sky 分支 `StructurePlanner.cpp:108` 用它當中心 Y）。
 - `StructureDef.h`、`StructureTemplate.h` 註解裡的「區域 1024×1024 格」「1 結構格＝128 格」是舊單位（把 tile 當格寫），實際尺度由 `StructureScale::Linear`、`BiomeMul` 與 `WorldScale` 算出。遠景程式一律用常數換算，不得照註解的字面數字。
 
+遠景顏色（2026-12-26 使用者採用雲端建議表；來源 `docs/給電腦端-遠景確認清單.md` §七，雲端分支 `claude/skill-module-split-plan`）：
+
+- 城邦 `CityState`（Surface）：0.62, 0.55, 0.48
+- 火山 `Volcano`（Surface）：0.20, 0.13, 0.12
+- 巨樹 `GiantTree`（Surface）：0.12, 0.40, 0.10
+- 沙漠神殿 `DesertTemple`（Surface）：0.82, 0.72, 0.48
+- 浮空塔 `SkyTower`（Sky）：0.70, 0.72, 0.78
+- 其餘 11 種（地下、海床）：不畫，`bDrawInFarView = false`
+- 被占領的城邦暫用同一顏色；是否區分偏暗紅【待決定】，世界觀相關之後會調整。
+
+色值是 `FLinearColor`（RGB 0～1），與 `GMatColors` 同尺度。顏色放 `FStructureDef::FarColor` 資料欄位，不寫死在遠景程式。
+
 顏色備援規則：`FarColor` 是資料欄位，由設計決定（建議色表要使用者看過再定）。沒填時才退回推測：取模板 `FStampOp` 清單中面積最大且非 Air 的操作的材質顏色。注意 `FStampOp` 有 `Prob`、`When`、`bHollow`，單看形狀面積會把低機率點綴或空心殼誤算成主體，所以這只是備援，不是正式來源。
 
 替身取捨：拱門、鏤空等會變成實心方塊，遠到看不清細節時接受。
