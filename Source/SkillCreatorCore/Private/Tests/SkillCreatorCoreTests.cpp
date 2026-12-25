@@ -443,6 +443,12 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), 5.f, 40.f), 20.f);
     TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), 5.f, 40.f)), 7.f);
     TestTrue(TEXT("紮根：重複只有 1 秒"), RootRepeatDuration < RootDuration);
+    {
+        FCharacterStats St;
+        TestEqual(TEXT("沒設定的現象抗性＝0"), St.GetPhenomenonResistance(FName(TEXT("lightning"))), 0.f);
+        St.PhenomenonResistance.Add(FName(TEXT("lightning")), 1.5f);
+        TestEqual(TEXT("現象抗性夾在 0～1"), St.GetPhenomenonResistance(FName(TEXT("lightning"))), 1.f);
+    }
     TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
     TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
     TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);

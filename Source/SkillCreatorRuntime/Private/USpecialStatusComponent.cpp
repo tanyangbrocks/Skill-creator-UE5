@@ -4,6 +4,10 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "GameFramework/Actor.h"
+#include "WorldScale.h"
 
 // GAS-5: map C++ StatusId → GAS loose tag
 // Handles naming mismatches between FAbnormalStatusEffect::GetStatusId() and GE asset leaf names.
@@ -405,6 +409,10 @@ void USpecialStatusComponent::RecalcAggregates()
     VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
     bBlind                  = HasStatus(AbnormalStatusId::Blind);
     bNoNearDeathProtection  = bNoNear;
+    {
+        const bool bNewGlow = HasStatus(AbnormalStatusId::Glowing);
+        if (bNewGlow != bGlowing) { bGlowing = bNewGlow; UpdateGlowVisual(bGlowing); }
+    }
     TotalHitRatePenalty     = FMath::Clamp(HitPen, 0.f, 1.f);
 }
 
@@ -435,3 +443,49 @@ void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>&
         }
     }
 }
+
+// 霧氣接觸：身在霧氣每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；離開後重新起算
+void USpecialStatusComponent::TickFogContact(bool bInFog, float DeltaTime)
+{
+    if (!bInFog) { FogContactTimer = 0.f; return; }
+    FogContactTimer -= DeltaTime;
+    if (FogContactTimer <= 0.f)
+    {
+        FogContactTimer = 0.25f;
+        ApplyStatus(MakeUnique<FVisionFogStatus>(3.f), CachedTarget);
+    }
+}
+
+// 發光的視覺（2026-12-25）：亮度 8 的點光源＋自訂深度（模板值 250，後製描邊或透視材質用；後製資產還沒有）
+void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
+{
+    AActor* Owner = GetOwner();
+    if (!Owner) return;
+    if (bOn)
+    {
+        if (!GlowLight)
+        {
+            GlowLight = NewObject<UPointLightComponent>(Owner, TEXT("GlowLight"));
+            GlowLight->SetupAttachment(Owner->GetRootComponent());
+            GlowLight->SetIntensity(5000.f * 8.f / 15.f);                       // 亮度等級 8／15
+            GlowLight->SetAttenuationRadius(WorldScale::TileSizeCm * 24.f);     // 約 24 格
+            GlowLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.f));
+            GlowLight->SetCastShadows(false);
+            GlowLight->RegisterComponent();
+        }
+        GlowLight->SetVisibility(true);
+    }
+    else if (GlowLight)
+    {
+        GlowLight->SetVisibility(false);
+    }
+    TArray<UPrimitiveComponent*> Prims;
+    Owner->GetComponents<UPrimitiveComponent>(Prims);
+    for (UPrimitiveComponent* PC : Prims)
+    {
+        if (!PC || PC == GlowLight) continue;
+        PC->SetRenderCustomDepth(bOn);
+        if (bOn) PC->SetCustomDepthStencilValue(250);
+    }
+}
+

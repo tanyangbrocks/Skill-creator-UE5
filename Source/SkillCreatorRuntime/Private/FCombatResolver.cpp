@@ -10,6 +10,9 @@
 #include "GameFramework/Actor.h"
 #include "Knockback.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "USpecialStatusComponent.h"
+#include "AbnormalStatusEffects.h"
+#include "Phenomenon.h"
 
 // 受擊者身體所在格是否為水（Water 材質）。用於「身在水中受到的雷傷 ×2」。
 // 以 actor 座標換算 tile（與 ASkillCreatorCharacter::ApplyEnvironmentalDamage 相同的取法）。
@@ -28,6 +31,16 @@ static bool IsTargetInWater(ICombatant& Target)
     if (!TW) return false;
     const FGridPos P = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
     return TW->GetTile(P.X, P.Y, P.Z) == EMaterialType::Water;
+}
+
+// 受傷後通知（2026-12-25）：紮根（Rooted）被火元素傷害或單次傷害 ≥ 最大生命 20% 解除
+static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem)
+{
+    if (Final <= 0.f) return;
+    USpecialStatusComponent* SS = T.GetSpecialStatusComp();
+    if (!SS || !SS->HasStatus(AbnormalStatusId::Rooted)) return;
+    if (Elem == ESkillElementType::Fire || Final >= T.GetMaxHp() * Phenomenon::RootBreakHpRatio)
+        SS->RemoveStatus(AbnormalStatusId::Rooted, T.AsElementalTarget());
 }
 
 // ── 私有輔助 ────────────────────────────────────────────────────────────────
@@ -90,13 +103,14 @@ void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
     const FCharacterStats& S = Target.GetStats();
     const float Step1 = FMath::Max(0.f, Dmg * (1.f + Target.GetStatusDamageTakenBonus()) - S.PhysicalDefense * (1.f - DefPen));
     const float Final = FMath::Max(0.f, Step1 - S.PhysicalDamageReduction * (1.f - DefPen));
-    if (Final > 0.f) Target.ApplyFinalDamage(Final);
+    if (Final > 0.f) { Target.ApplyFinalDamage(Final); NotifyDamageTaken(Target, Final, ESkillElementType::None); }
 }
 
 void FCombatResolver::DealTrueDamage(ICombatant& Target, float Dmg)
 {
     if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
     Target.ApplyFinalDamage(Dmg);
+    NotifyDamageTaken(Target, Dmg, ESkillElementType::None);
 }
 
 void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
@@ -276,6 +290,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None);
     return true;
 }
 
@@ -297,6 +312,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None);
 }
 
 // 元素傷害：命中/閃避 → 元素抗性比例減傷 → 可選能量防禦 → 暴擊
@@ -352,4 +368,5 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     Final = FMath::Max(0.f, Final);
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, Elem);
 }

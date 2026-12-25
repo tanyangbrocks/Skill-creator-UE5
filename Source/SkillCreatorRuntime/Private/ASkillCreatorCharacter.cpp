@@ -8,6 +8,8 @@
 #include "UCharacterStateComponent.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "Phenomenon.h"
+#include "AMirrorImageActor.h"
 #include "AbnormalStatusEffects.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
@@ -787,6 +789,8 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
     // 蒸氣暴露（沸騰反應的實體效果）：碰到蒸氣附加「視線遮蔽：霧」，身處蒸氣每 2 秒 +1 層燒傷
     if (SpecialStatusComp)
         SpecialStatusComp->TickSteamExposure(CurTileMat == EMaterialType::Steam, DeltaTime);
+    if (SpecialStatusComp)
+        SpecialStatusComp->TickFogContact(CurData.ContactEffect == EContactEffect::FogVision, DeltaTime);   // 霧氣（Mist）
 
     // P-13/P-14/P-15: 僅在非飛行狀態下修改地面移速與摩擦
     if (!IsFlying())
@@ -1465,6 +1469,7 @@ void ASkillCreatorCharacter::PerformLightAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, GameUnit);   // 打到鏡像假身：假身消失
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
@@ -2177,6 +2182,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+        AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius);
         const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
@@ -2224,6 +2230,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* GI  = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius);
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
@@ -2468,3 +2475,12 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
 
 bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
 float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
+
+bool ASkillCreatorCharacter::HasMagneticItem() const
+{
+    if (!InventoryComp) return false;
+    for (const FItemStack& S : InventoryComp->Slots)
+        if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) return true;
+    return !InventoryComp->OffhandSlot.IsEmpty() && Phenomenon::IsMagneticItem(InventoryComp->OffhandSlot.ItemId);
+}
+

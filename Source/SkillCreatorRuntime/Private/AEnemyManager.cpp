@@ -1,4 +1,5 @@
 #include "AEnemyManager.h"
+#include "ContactEffects.h"
 #include "ASpellProjectile.h"
 #include "UCombatStateSubsystem.h"
 #include "UDroppedItemManager.h"
@@ -74,6 +75,8 @@ void AEnemyManager::Tick(float DeltaTime)
                 if (Mat == EMaterialType::Fire) Dps = FireDps;
                 else if (Mat == EMaterialType::Lava) Dps = LavaDps;
                 if (Dps > 0.f) E->TakeDamageAmount(Dps * DeltaTime);
+                // 材質接觸效果（2026-12-25：敵人也吃；含臨時覆蓋，例如汙濁的毒水）
+                ContactEffects::Apply(*E, TW->GetEffectiveMaterialData(E->GridPosition.X, E->GridPosition.Y, E->GridPosition.Z), Mat, DeltaTime);
             }
         }
     }

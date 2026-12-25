@@ -56,6 +56,7 @@ public:
     bool  bBlind                   = false; // 失明
     bool  bNoNearDeathProtection   = false; // 凋零：週期傷害沒有「瀕死停止」
     float TotalHitRatePenalty      = 0.f;   // 命中率懲罰加總（沙塵）
+    bool  bGlowing                 = false; // 發光：可被透視、醒目標記、不顯示名稱與血量（UI 讀這個旗標）
 
     // ── 異常狀態 API ──────────────────────────────────────────────────────
     // 新增一個異常/其他特殊狀態（所有權移交本元件）
@@ -79,6 +80,8 @@ public:
     // 蒸氣暴露（2026-12-24）：呼叫端每幀回報「身體所在格是不是蒸氣（Steam）」。
     // 在蒸氣內：每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；每滿 2 秒附加 1 層燒傷；離開蒸氣即重新起算。
     void TickSteamExposure(bool bInSteam, float DeltaTime);
+    // 霧氣接觸（2026-12-25）：身在霧氣（Mist，ContactEffect＝FogVision）每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒
+    void TickFogContact(bool bInFog, float DeltaTime);
 
     // UI 用：取得目前所有活躍狀態快照（依 StatusId 合併疊加層）
     void GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const;
@@ -99,6 +102,10 @@ private:
     // 蒸氣暴露計時
     float SteamBurnTimer  = 0.f;
     float SteamFogTimer   = 0.f;
+    float FogContactTimer = 0.f;
+    // 發光的視覺：點光源（亮度 8）＋自訂深度（供後製描邊／透視使用；模板值 250）
+    UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GlowLight;
+    void UpdateGlowVisual(bool bOn);
 
     void ProcessOnFire(float DeltaTime);
 

@@ -106,7 +106,7 @@ private:
     float              LavaCheckTimer = 0.f;
 
     void RunFieldTick(const FField& F);
-    void DestroyDroppedItems(FGridPos Center, float RadiusTiles);
+    void DestroyDroppedItems(FGridPos Center, float RadiusTiles, float Strength);
     void TickLavaDestroysDrops();
     void Announce(FName Id, FGridPos Center, float RadiusTiles, const FColor& Color);
 };

@@ -15,6 +15,7 @@
 #include "ADroppedItemActor.h"
 #include "AMirrorImageActor.h"
 #include "EngineUtils.h"
+#include "UDecorationSubsystem.h"
 #include "Phenomenon.h"
 #include "Engine/World.h"
 
@@ -574,9 +575,8 @@ void RxMagnet(FCtx& C)   // 強磁（土＋金）
             if (Phenomenon::IsMagneticItem(It->ItemId) && FVector::Dist(It->GetActorLocation(), Dest) <= R)
                 C.Ph->StartPull(*It, Dest, Phenomenon::MagnetPullSpeedTiles * WorldScale::TileSizeCm, Phenomenon::MagnetPullDuration);
     }
-    // 目標含金元素：被拉向攻擊來源（沒有施放者＝反應點朝向攻擊者的方向）；不造成傷害
-    // （「持有鐵製物品」的判斷需要背包查詢，還沒接）
-    if (HasElem(C.T, E::Metal) && !C.T->IsSuperArmored())
+    // 目標含金元素或持有鐵製物品：被拉向攻擊來源（沒有施放者＝反應點朝向攻擊者的方向）；不造成傷害
+    if ((HasElem(C.T, E::Metal) || C.T->HasMagneticItem()) && !C.T->IsSuperArmored())
     {
         const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetStats().Mass)), 5.f, 40.f);
         C.T->ApplyKnockbackMotion(-C.Dir, D, Phenomenon::MagnetEntityDuration, 0.f);
@@ -585,15 +585,35 @@ void RxMagnet(FCtx& C)   // 強磁（土＋金）
 
 void RxRoot(FCtx& C)   // 紮根（土＋木）
 {
-    Convert(C, 4, M::Dirt_Dry, M::Grass);    // 雜草裝飾（3～5 株）還沒做（裝飾系統未接）
+    Convert(C, 4, M::Dirt_Dry, M::Grass);
+    // 雜草裝飾 3～5 株（落在半徑 4 格內、有草地且上方是空氣的格；資產 SM_Weed_Grass 沒匯入時靜默略過）
+    if (C.TW && C.W)
+        if (UDecorationSubsystem* Deco = C.W->GetSubsystem<UDecorationSubsystem>())
+        {
+            const int32 Want = GRng.RandRange(3, 5);
+            int32 Placed = 0;
+            for (int32 Try = 0; Try < 24 && Placed < Want; ++Try)
+            {
+                const int32 x = C.P.X + GRng.RandRange(-4, 4), z = C.P.Z + GRng.RandRange(-4, 4), y = C.P.Y;
+                for (int32 dy = -2; dy <= 2; ++dy)
+                {
+                    if (!C.TW->InBounds(x, y + dy, z) || C.TW->GetTile(x, y + dy, z) != M::Grass) continue;
+                    if (C.TW->GetTile(x, y + dy - 1, z) != M::Air) continue;
+                    const FVector Loc = WorldScale::TileToWorld(x, y + dy - 1, z, C.TW->Height) - FVector(0.f, 0.f, WorldScale::TileSizeCm * 0.5f);
+                    FTransform T(FRotator(0.f, GRng.FRand() * 360.f, 0.f), Loc, FVector(FMath::Lerp(0.7f, 1.3f, GRng.FRand())));
+                    if (Deco->AddRuntimeDecoration(FName(TEXT("Weed_Grass")), T)) ++Placed;
+                    break;
+                }
+            }
+        }
     static TMap<const void*, double> RootEnd;
     const double Now = FPlatformTime::Seconds();
     float Dur = Phenomenon::RootDuration;
     if (const double* End = RootEnd.Find(C.T))
         if (Now < *End + Phenomenon::RootRepeatWindow) Dur = Phenomenon::RootRepeatDuration;   // 解除後 3 秒內再被紮根只有 1 秒
-    Add<FCrippleStatus>(C.T, 1, Dur);
+    Add<FRootedStatus>(C.T, 1, Dur);
     RootEnd.Add(C.T, Now + Dur);
-    // 解除條件（受火元素傷害、單次傷害 ≥ 最大生命 20%）還沒接到傷害管線
+    // 解除條件（受火元素傷害、單次傷害 ≥ 最大生命 20%）：FCombatResolver::NotifyDamageTaken
 }
 
 void RxDust(FCtx& C)   // 沙塵（土＋風）

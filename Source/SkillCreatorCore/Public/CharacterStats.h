@@ -235,6 +235,15 @@ struct FCharacterStats
     // 抗爆（0～1，預設 0；1＝免疫）：減少「爆炸現象」造成的傷害（2026-12-25；設定：實體用「減傷」，材質用「門檻」）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
     float BlastResistance = 0.f;
+    // 各現象各自的抗性（0～1，key＝現象 Id，見 Phenomenon::FindDef：explosion_small／large／huge、lightning、field_*；預設空＝0）。
+    // 爆炸的最終減傷＝(1 − BlastResistance) × (1 − 該爆炸 Id 的抗性)；其他現象只看自己的 Id。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    TMap<FName, float> PhenomenonResistance;
+    float GetPhenomenonResistance(FName Id) const
+    {
+        const float* R = PhenomenonResistance.Find(Id);
+        return R ? FMath::Clamp(*R, 0.f, 1.f) : 0.f;
+    }
 
     // ── 其它 ─────────────────────────────────────────────────────
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Other")

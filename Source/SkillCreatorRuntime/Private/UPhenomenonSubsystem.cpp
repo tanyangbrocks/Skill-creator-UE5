@@ -5,6 +5,9 @@
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "ADroppedItemActor.h"
+#include "AMirrorImageActor.h"
+#include "APhysicalItemActor.h"
+#include "ItemRegistry.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
@@ -19,6 +22,30 @@ UPhenomenonSubsystem* UPhenomenonSubsystem::Get(const UObject* WorldContext)
 {
     UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
     return W ? W->GetSubsystem<UPhenomenonSubsystem>() : nullptr;
+}
+
+// 物品的抗爆（2026-12-25；設定：實體物品取其材質的值）：方塊／礦石＝所放置材質的 BlastResistance；
+// 工具依階級（木 0、石 2、鐵 3、高階 4）；武器 1；其餘（碎片、消耗品…）0
+static float ItemBlastResistance(EItemId Id)
+{
+    const FItemData& D = FItemRegistry::Get(Id);
+    if (D.PlaceAs != EMaterialType::Air) return FMaterialRegistry::Get(D.PlaceAs).BlastResistance;
+    if (D.bIsTool)
+    {
+        static const float ByTier[] = { 0.f, 2.f, 3.f, 4.f };
+        return ByTier[FMath::Clamp(D.ToolTier, 0, 3)];
+    }
+    if (D.bIsWeapon) return 1.f;
+    return 0.f;
+}
+
+// 現象的實體減傷係數（1＝不減）：爆炸 ＝ (1 − 抗爆) × (1 − 該爆炸 Id 的抗性)；其他 ＝ (1 − 該 Id 的抗性)
+static float PhenomenonDamageFactor(ICombatant& T, FName Id, bool bExplosion)
+{
+    const FCharacterStats& S = T.GetStats();
+    float F = 1.f - S.GetPhenomenonResistance(Id);
+    if (bExplosion) F *= 1.f - FMath::Clamp(S.BlastResistance, 0.f, 1.f);
+    return F;
 }
 
 static float TileDistance(const FGridPos& A, const FGridPos& B)
@@ -72,7 +99,7 @@ void UPhenomenonSubsystem::Trigger(FName Id, FGridPos Center, const TArray<ESkil
 }
 
 // 摧毀範圍內的掉落物（設定：掉落物遇到爆炸或岩漿直接被摧毀）
-void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTiles)
+void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTiles, float Strength)
 {
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
@@ -84,6 +111,17 @@ void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTile
     for (TActorIterator<ADroppedItemActor> It(W); It; ++It)
         if (FVector::Dist(It->GetActorLocation(), C) <= R) Victims.Add(*It);
     for (ADroppedItemActor* A : Victims) A->Destroy();
+    // 實體物品（APhysicalItemActor：拿得起來、能丟的那種）：有效強度 ≥ 該物品的抗爆（取其材質的值）才被摧毀；掉落物不看門檻、一律摧毀
+    TArray<APhysicalItemActor*> PhysVictims;
+    for (TActorIterator<APhysicalItemActor> It(W); It; ++It)
+    {
+        const float Dist = static_cast<float>(FVector::Dist(It->GetActorLocation(), C));
+        if (Dist > R) continue;
+        const float Eff = Strength * (1.f - 0.5f * Dist / FMath::Max(1.f, R));
+        if (Eff >= ItemBlastResistance(It->GetInventoryItemId())) PhysVictims.Add(*It);
+    }
+    for (APhysicalItemActor* A : PhysVictims) A->Destroy();
+    AMirrorImageActor::DestroyInRadius(W, C, R);      // 鏡像假身被爆炸打到也消失
 }
 
 void UPhenomenonSubsystem::TickLavaDestroysDrops()
@@ -113,21 +151,21 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
             if (FTileWorld3D* TW = VW->GetTileWorld())
                 TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(Radius), 1.f, ExplosionStrength(Tier));
-    DestroyDroppedItems(Center, Radius);
+    DestroyDroppedItems(Center, Radius, ExplosionStrength(Tier));
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
     if (!Reg) return;
     const TArray<ICombatant*> All = Reg->GetAllAlive();
 
     // 2) 傷害（元素平分；無元素＝能量傷害；吃實體抗爆）
+    const FName ExplosionId = Tier == EExplosionTier::Small ? FName(TEXT("explosion_small")) : (Tier == EExplosionTier::Large ? FName(TEXT("explosion_large")) : FName(TEXT("explosion_huge")));
     const float CenterDmg = ExplosionCenterDamage(Tier);
     for (ICombatant* T : All)
     {
         if (!T || !T->IsAlive()) continue;
         const float Falloff = (T == ZeroDistanceTarget) ? 1.f : Knockback::Falloff(TileDistance(T->GetPosition(), Center), Radius);
         if (Falloff <= 0.f) continue;
-        const float Resist = 1.f - FMath::Clamp(T->GetStats().BlastResistance, 0.f, 1.f);
-        const float Dmg = CenterDmg * Falloff * Resist;
+        const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
         if (Dmg <= 0.f) continue;
         if (Elements.Num() == 0)
             FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr);
@@ -154,7 +192,7 @@ void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, fl
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
         if (FTileWorld3D* TW = VW->GetTileWorld())
             TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, ExplosionStrength(Tier));
-    DestroyDroppedItems(Center, static_cast<float>(RadiusTiles));
+    DestroyDroppedItems(Center, static_cast<float>(RadiusTiles), ExplosionStrength(Tier));
     if (KnockbackP > 0.f)
         if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
         {
@@ -175,7 +213,7 @@ int32 UPhenomenonSubsystem::LightningStrike(FGridPos Pos, float Damage, int32 Pa
     for (ICombatant* T : Reg->GetAllAlive())
     {
         if (!T || TileDistance(T->GetPosition(), Pos) > LightningHitRadiusTiles) continue;
-        FCombatResolver::DealSpellDamage(*T, Damage, ESkillElementType::Thunder, NAME_None, nullptr);
+        FCombatResolver::DealSpellDamage(*T, Damage * PhenomenonDamageFactor(*T, FName(TEXT("lightning")), false), ESkillElementType::Thunder, NAME_None, nullptr);
         if (USpecialStatusComponent* SS = T->GetSpecialStatusComp())
             for (int32 i = 0; i < ParalysisLayers; ++i)
                 SS->ApplyStatus(MakeUnique<FParalysisStatus>(), T->AsElementalTarget());
@@ -416,7 +454,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
         {
             if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) continue;
             const float Amt = HarmonyAmount(T->GetMaxHp(), Rng.FRand() < 0.5f);   // 各 50%
-            if (Amt > 0.f) FCombatResolver::DealTrueDamage(*T, Amt);
+            if (Amt > 0.f) FCombatResolver::DealTrueDamage(*T, Amt * PhenomenonDamageFactor(*T, FName(TEXT("field_harmony")), false));
             else           T->RestoreHp(-Amt);
         }
         break;
@@ -435,7 +473,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
         for (ICombatant* T : Reg->GetAllAlive())
         {
             if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) continue;
-            FCombatResolver::DealSpellDamage(*T, ChargedGasDamage, ESkillElementType::Thunder, NAME_None, nullptr);
+            FCombatResolver::DealSpellDamage(*T, ChargedGasDamage * PhenomenonDamageFactor(*T, FName(TEXT("field_chargedgas")), false), ESkillElementType::Thunder, NAME_None, nullptr);
         }
         break;
 

@@ -76,6 +76,8 @@ public:
     // ── 現象系統用（2026-12-25）──────────────────────────────────
     // RestoreHp：治療（調和領域等）；超過最大生命則夾住。預設不做事，三個角色類別覆寫。
     virtual void RestoreHp(float Amount) {}
+    // 身上是否持有磁性物品（鐵製：生鐵礦、鐵礦碎片、鐵鎬；強磁反應用）；預設沒有，玩家覆寫（查背包與副手）
+    virtual bool HasMagneticItem() const { return false; }
     // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
     virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 

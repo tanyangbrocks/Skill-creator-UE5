@@ -34,6 +34,7 @@ namespace AbnormalStatusId
     static const FName Stagger       = TEXT("Stagger");       // 硬直（被擊退時）
     static const FName Glowing       = TEXT("Glowing");       // 發光（2026-12-25；光元素命中、折光、霜華、磷光）
     static const FName Wither        = TEXT("Wither");        // 凋零（異常狀態；與元素反應「凋零」不同）
+    static const FName Rooted        = TEXT("Rooted");       // 紮根（行動封鎖、技能可用；被火傷或單次大傷害解除）
     static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
     static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
     // 正面（已實作）
@@ -543,5 +544,16 @@ public:
     FName GetStatusId()    const override { return AbnormalStatusId::Mirror; }
     FText GetDisplayName() const override { return FText::FromString(TEXT("鏡像")); }
     EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+};
+
+// 紮根（不可疊，2s；紮根反應）：只封鎖移動，技能仍可用（與癱瘓相同的封鎖，但有自己的解除條件）。
+// 解除：時間到、受到火元素傷害、單次傷害 ≥ 最大生命 20%（FCombatResolver 的 NotifyDamageTaken 處理）。
+class FRootedStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FRootedStatus(float Duration = 2.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Rooted; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("紮根")); }
+    bool  GetImmobilizes() const override { return true; }
 };
 

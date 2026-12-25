@@ -184,6 +184,14 @@ void FTileWorld3D::DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason)
     if (OldMat == EMaterialType::Air) return;
     // P-11: BreakToMaterial — 採礦/爆炸破壞後轉換為指定材質（Air = 直接清空）
     const FMaterialData& D = FMaterialRegistry::Get(OldMat);
+    if (!TileOverrides.IsEmpty())
+        if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+            if (!FMath::IsNearlyEqual(O->BrittlenessMul, 1.f))
+            {
+                TPair<float, int32>& Acc = DestroyedBrittleness.FindOrAdd(OldMat);
+                Acc.Key += O->BrittlenessMul;
+                Acc.Value += 1;
+            }
     SetTile(x, y, z, D.BreakToMaterial != EMaterialType::Air ? D.BreakToMaterial : EMaterialType::Air);
     if (OnTileDestroyed) OnTileDestroyed(x, y, z, OldMat, Reason);
 }
@@ -442,6 +450,13 @@ float FTileWorld3D::GetEffectiveHardness(int32 x, int32 y, int32 z, const FMater
     if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
         return O->HardnessSet >= 0.f ? O->HardnessSet : Base.Hardness * O->HardnessMul;
     return Base.Hardness;
+}
+
+float FTileWorld3D::ConsumeBrittlenessMul(EMaterialType Mat)
+{
+    TPair<float, int32> Acc;
+    if (!DestroyedBrittleness.RemoveAndCopyValue(Mat, Acc) || Acc.Value <= 0) return 1.f;
+    return Acc.Key / static_cast<float>(Acc.Value);
 }
 
 void FTileWorld3D::PruneTileOverrides()

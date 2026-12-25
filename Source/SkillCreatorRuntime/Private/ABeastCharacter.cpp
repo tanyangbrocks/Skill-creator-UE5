@@ -8,6 +8,7 @@
 #include "WorldScale.h"
 #include "ImpactDamage.h"
 #include "AbnormalStatusEffects.h"
+#include "AMirrorImageActor.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "AFloatingDamageActor.h"
@@ -443,7 +444,8 @@ void ABeastCharacter::OnWindupEnd()
     ASkillCreatorCharacter* Target = MeleeTarget.Get();
     if (Target && Target->IsAlive())
     {
-        if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange())
+        if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange()
+            && !AMirrorImageActor::TryRedirectAttack(GetWorld(), Target))      // 鏡像：1/3 機率打到假身
         {
             const FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
             Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this, &AtkInfo);

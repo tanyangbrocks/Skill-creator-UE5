@@ -90,6 +90,9 @@ public:
     uint8 GetEffectiveLuminance(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
     float GetEffectiveConductivity(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
     float GetEffectiveHardness(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
+    // 脆性（碎片系統）：DestroyTile 時若該格有「脆性倍率」覆蓋，記錄下來；碎片生成時用 ConsumeBrittlenessMul(材質) 取走
+    // 這一批被破壞的同材質格的平均倍率（沒有紀錄回傳 1）並清除紀錄。
+    float ConsumeBrittlenessMul(EMaterialType Mat);
 
     // tile 摧毀事件（由 AVoxelWorldActor / SkillCreatorRuntime 從外部綁定）
     TFunction<void(int32 x, int32 y, int32 z, EMaterialType OldMat, EDestroyReason Reason)> OnTileDestroyed;
@@ -137,6 +140,7 @@ private:
     TMap<FIntVector, FChunk3D*> Chunks;
     TSet<FIntVector>                        DirtyChunks;
     TMap<FIntVector, FTileOverride>         TileOverrides;   // 臨時屬性覆蓋（遊戲執行緒專用）
+    TMap<EMaterialType, TPair<float, int32>> DestroyedBrittleness;   // 材質 → (被破壞格的脆性倍率總和, 格數)
     void PruneTileOverrides();
     TSet<FIntVector>                        PendingNeighborDirty;
     TSet<FIntVector>                        OccupiedCells;
