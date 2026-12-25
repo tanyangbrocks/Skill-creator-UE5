@@ -468,7 +468,7 @@ void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
             GlowLight = NewObject<UPointLightComponent>(Owner, TEXT("GlowLight"));
             GlowLight->SetupAttachment(Owner->GetRootComponent());
             GlowLight->SetIntensity(5000.f * 8.f / 15.f);                       // 亮度等級 8／15
-            GlowLight->SetAttenuationRadius(WorldScale::TileSizeCm * 24.f);     // 約 24 格
+            GlowLight->SetAttenuationRadius(WorldScale::GeCm(1.5f));     // 1.5 格（原 24 tile）
             GlowLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.f));
             GlowLight->SetCastShadows(false);
             GlowLight->RegisterComponent();

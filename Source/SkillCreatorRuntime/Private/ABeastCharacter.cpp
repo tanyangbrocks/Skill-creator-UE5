@@ -146,17 +146,13 @@ UElementalAuraComponent* ABeastCharacter::GetAuraComp() const { return AuraComp;
 
 bool ABeastCharacter::OccupiesTile(FGridPos Pos) const
 {
-    if (GetPosition() == Pos) return true;
-    if (Type == EEnemyType::Heavy)
-    {
-        const FGridPos EP = GetPosition();
-        if (Pos.Y == EP.Y)
-            for (int32 DX = 0; DX <= 1; ++DX)
-                for (int32 DZ = 0; DZ <= 1; ++DZ)
-                    if (EP.X + DX == Pos.X && EP.Z + DZ == Pos.Z)
-                        return true;
-    }
-    return false;
+    // 身體方盒（2026-12-25：原本只認 1 個 tile，重型 2×2 tile，是 Godot 還沒有 Grain 時的尺寸）：
+    // 一般敵人寬 1 格、高 1 格；重型寬 2 格、高 2 格。位置＝腳下那格，身體往上（體素 Y 變小）長
+    const int32 G = WorldScale::GrainCurrent;
+    const bool bHeavy = (Type == EEnemyType::Heavy);
+    const int32 HalfW = bHeavy ? G : G / 2;
+    const int32 BodyH = bHeavy ? 2 * G : G;
+    return InBodyBox(GetPosition(), Pos, HalfW, BodyH - 1, 0);
 }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount

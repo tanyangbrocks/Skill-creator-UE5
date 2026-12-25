@@ -487,7 +487,7 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 
         const float NormLum = Cell.MaxLum / 15.f;
         Light->SetIntensity(NormLum * 5000.f);
-        Light->SetAttenuationRadius(NormLum * WorldScale::TileSizeCm * 20.f);
+        Light->SetAttenuationRadius(NormLum * WorldScale::GeCm(1.25f));   // 亮度滿＝1.25 格（原 20 tile，隨 Grain 變）
         Light->SetCastShadows(false);
 
         FLinearColor LightColor;

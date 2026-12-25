@@ -53,8 +53,12 @@ namespace WorldScale
     constexpr float CapsuleHalfHeight  = TileSizeCm * PlayerH * 0.5f;
 
     // ── 衍生常數：鏡頭彈簧臂 ──────────────────────────────────────────
-    constexpr float CameraArmLength    = TileSizeCm * 20.f;  // 20 tile 距離
-    constexpr float CameraArmZOffset   = TileSizeCm * 1.5f;  // 臂根向上 1.5 tile
+    // 2026-12-25：原本 20 tile／1.5 tile（Grain 16＝125／9.4 cm，Grain 6＝333／25 cm，隨 Grain 變）；改成以格定義、與 Grain 無關。
+    // 【我補的，待確認】3 格（300 cm）、臂根上移 0.25 格（25 cm）
+    constexpr float CameraArmLength    = 3.f * 100.f;
+    constexpr float CameraArmZOffset   = 0.25f * 100.f;
+    // 格→公分（1 格＝100 cm，與 Grain 無關）
+    constexpr float GeCm(float Ge) { return Ge * 100.f; }
 
     // ── 全域重力倍率（1.0=正常；0.5=月球；2.0=重力異常區）────────────────
     // APhysicalItemActor::PhysicsTick 讀取此值。

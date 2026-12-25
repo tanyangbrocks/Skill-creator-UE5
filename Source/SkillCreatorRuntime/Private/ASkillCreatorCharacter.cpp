@@ -491,7 +491,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         {
             FVector CamLoc; FRotator CamRot;
             DbgPC->GetPlayerViewPoint(CamLoc, CamRot);
-            const FVector LookWorld = CamLoc + CamRot.Vector() * (5.f * WorldScale::TileSizeCm);
+            const FVector LookWorld = CamLoc + CamRot.Vector() * WorldScale::GeCm(0.3f);   // 鏡頭前方探測點 0.3 格（原 5 tile）
             const int32 TH = CachedVoxelWorld->GetTileWorld()
                            ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight;
             LookTile = WorldScale::WorldToTile(LookWorld, TH);
@@ -744,6 +744,11 @@ void ASkillCreatorCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         ? CachedVoxelWorld->GetTileWorld()->Height
         : WorldScale::DefaultWorldHeight;
     SetActorLocation(WorldScale::TileToWorld(Snap.Position, WorldH));
+}
+
+bool ASkillCreatorCharacter::OccupiesTile(FGridPos Pos) const
+{
+    return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);
 }
 
 FGridPos ASkillCreatorCharacter::GetPosition() const

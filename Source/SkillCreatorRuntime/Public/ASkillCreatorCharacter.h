@@ -287,6 +287,7 @@ public:
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual ECreatureKind          GetCreatureKind() const override { return ECreatureKind::Player; }
     virtual bool                   IsHostile()       const override { return false; }
+    virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒：寬 1 格、高 2 格（中心＝膠囊中心）
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }
     virtual IElementalTarget*      AsElementalTarget()      override { return this; }

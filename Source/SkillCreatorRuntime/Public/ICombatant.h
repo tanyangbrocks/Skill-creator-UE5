@@ -45,6 +45,13 @@ public:
 
     // ── 佔位判定（Heavy 等大型生物覆寫為多格）──────────────────────
     virtual bool OccupiesTile(FGridPos Pos) const { return GetPosition() == Pos; }
+    // 身體方盒（tile 座標）：以水平半寬 HalfW、垂直範圍（體素 Y 向下為正）[Pos.Y − UpTiles, Pos.Y + DownTiles] 判斷 Pos 是否在身體內。
+    // 2026-12-25：命中判定原本只認「中心那一個 tile」，玩家身體現在是 1 格寬、2 格高（Grain 16＝16×32 tile），必須用方盒
+    static bool InBodyBox(FGridPos Center, FGridPos Pos, int32 HalfW, int32 UpTiles, int32 DownTiles)
+    {
+        return FMath::Abs(Pos.X - Center.X) <= HalfW && FMath::Abs(Pos.Z - Center.Z) <= HalfW
+            && Pos.Y >= Center.Y - UpTiles && Pos.Y <= Center.Y + DownTiles;
+    }
 
     // ── 特殊狀態修飾（FCombatResolver 在計算前讀取）──────────────
     // DefensePenalty：縮減 PhysicalDefense，[0,1]；0 = 無懲罰
