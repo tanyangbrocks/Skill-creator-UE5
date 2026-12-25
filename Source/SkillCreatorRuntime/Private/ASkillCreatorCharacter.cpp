@@ -2205,7 +2205,7 @@ void ASkillCreatorCharacter::UseConsumable()
         {
             const FIntVector F = Hit.HitCell + Hit.FaceNormal;
             if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
-                TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(FMath::RandRange(30, 90)));
+                TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(FMath::RandRange(30, 90)))));
         }
         return;
     }

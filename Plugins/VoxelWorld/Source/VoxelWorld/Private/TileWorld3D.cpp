@@ -261,7 +261,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     {
         const FMaterialData& D = FMaterialRegistry::Get(Mat);
         if (D.Physics == EPhysicsCategory::Gas && D.GasLifetime > 0)
-            CA_StateInit = static_cast<uint8>(FMath::Min<uint32>(D.GasLifetime, 255));
+            CA_StateInit = static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(D.GasLifetime)));   // 以 Grain 16 的步數校準，換算成目前步進頻率
     }
     Cell.CA_State   = CA_StateInit;
     Cell.Flags      = 0;
@@ -276,7 +276,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
 void FTileWorld3D::SetFire(int32 x, int32 y, int32 z)
 {
     if (GetCell(x, y, z).MaterialID != 0) return;  // 只在 Air 放置
-    SetTile(x, y, z, EMaterialType::Fire, static_cast<uint8>(Rng.RandRange(30, 90)));
+    SetTile(x, y, z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(30, 90)))));
 }
 
 // ============================================================
@@ -474,6 +474,26 @@ void FTileWorld3D::PruneTileOverrides()
             It.RemoveCurrent();
         }
     }
+}
+
+void FTileWorld3D::TickCa(float DeltaTime, int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 SimRadius)
+{
+    if (DeltaTime <= 0.f)
+    {
+        Tick(ActiveCX, ActiveCY, ActiveCZ, SimRadius);
+        return;
+    }
+    const float Interval = 1.f / WorldScale::CaStepsPerSecond;
+    CaTimeAccum += FMath::Min(DeltaTime, 0.25f);
+    int32 Steps = 0;
+    while (CaTimeAccum >= Interval && Steps < WorldScale::CaMaxStepsPerFrame)
+    {
+        Tick(ActiveCX, ActiveCY, ActiveCZ, SimRadius);
+        CaTimeAccum -= Interval;
+        ++Steps;
+    }
+    // 落後超過上限的部分直接丟掉（CA 變慢，而不是越補越卡）
+    if (CaTimeAccum > Interval * WorldScale::CaMaxStepsPerFrame) CaTimeAccum = 0.f;
 }
 
 void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 SimRadius)
@@ -808,14 +828,14 @@ void FTileWorld3D::IgniteMaterial(int32 x, int32 y, int32 z)
     if ((!Data.bFlammable && Data.AutoignitionTemp < 0.f) || Cell.CA_State > 0) return;
     int32 Min = Data.bFlammable ? Data.BurnMin : 10;
     int32 Max = Data.bFlammable ? Data.BurnMax : 30;
-    Cell.CA_State = static_cast<uint8>(Rng.RandRange(Min, Max));
+    Cell.CA_State = static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(Min, Max))));
     WriteCell(x, y, z, Cell);
 }
 
 void FTileWorld3D::ExtinguishFire(int32 x, int32 y, int32 z)
 {
     SetTile(x, y, z, EMaterialType::Steam,
-            static_cast<uint8>(Rng.RandRange(60, 120)));
+            static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(60, 120)))));
 }
 
 void FTileWorld3D::TryIgniteAround(int32 x, int32 y, int32 z, float Chance)

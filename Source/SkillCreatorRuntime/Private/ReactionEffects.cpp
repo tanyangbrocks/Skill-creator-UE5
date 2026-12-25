@@ -317,7 +317,7 @@ void Rx16(FCtx& C)   // 毒焰
     int32 Count = 0;
     ForSphere(C, Rx(4.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat != M::Miasma) return;
-        C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(GRng.RandRange(30, 90)));
+        C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(GRng.RandRange(30, 90)))));
         ++Count;
     });
     if (Count > 0) { if (C.Ph) C.Ph->Explode(C.P, Phenomenon::EExplosionTier::Small, TArray<E>{ E::Fire }, nullptr, false); }

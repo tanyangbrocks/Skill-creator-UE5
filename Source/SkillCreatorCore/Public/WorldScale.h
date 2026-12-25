@@ -41,6 +41,19 @@ namespace WorldScale
     constexpr float GrainScale = static_cast<float>(GrainCurrent) / 16.f;
     constexpr float Units(float GameUnits)  { return GameUnits * static_cast<float>(GrainCurrent); }
     constexpr int32 UnitsI(float GameUnits) { return static_cast<int32>(GameUnits * static_cast<float>(GrainCurrent) + 0.5f); }
+    // ── CA 物理步進（2026-12-25 使用者決定：CA 物理速度固定為格/秒）──────────────────────────
+    // 每個 CA 步每格移動 1 tile，所以速度＝步進頻率 ÷ Grain。以前每幀走一步（60 fps、Grain 16＝3.75 格/秒），速度隨幀率與
+    // Grain 變。現在固定步進頻率＝60 × GrainScale（Grain 16＝60 Hz＝3.75 格/秒；Grain 6＝22.5 Hz；Grain 64＝240 Hz）：
+    // 速度恆為 3.75 格/秒（水流、落沙、氣體上升、火勢蔓延的前進速度都是），與幀率、Grain 無關。
+    // 計時用 FTileWorld3D::TickCa（累加器，單幀最多補 CaMaxStepsPerFrame 步，落後太多就放慢而不是卡死）。
+    constexpr float CaStepsPerSecond   = 60.f * (static_cast<float>(GrainCurrent) / 16.f);
+    constexpr int32 CaMaxStepsPerFrame = 4;
+    // 以「Grain 16、60 Hz 步」計的壽命（火焰、氣體倒數）→ 目前步進頻率下的步數，維持秒數不變（uint8 上限 255）
+    constexpr int32 CaTicks(float StepsAt16)
+    {
+        const int32 N = static_cast<int32>(StepsAt16 * (static_cast<float>(GrainCurrent) / 16.f) + 0.5f);
+        return N < 1 ? 1 : (N > 255 ? 255 : N);
+    }
     constexpr int32 DefaultWorldHeight = 32 * GrainCurrent;   // 32 格＝8 個 chunk 層（ChunkUnits＝4）   // 垂直上限 32 遊戲單位（Grain 16＝512 tile）；AVoxelWorldActor::WorldHeight 預設值
     static_assert(DefaultWorldHeight % ChunkSize == 0, "世界高度必須是 chunk 邊長的整數倍");
     // 體素精細度閾值：物件最短邊長 / TileSizeCm 需達到此值才在 Auto 模式下走 Route A
