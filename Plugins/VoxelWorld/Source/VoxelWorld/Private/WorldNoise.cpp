@@ -50,7 +50,7 @@ FWorldNoise::FWorldNoise(int32 InSeed, int32 InWorldHeight, FIntPoint InSpawnXZ)
     SK.SetFractalGain(0.5f);
 
     IM.SetSeed(Seed ^ 0x15AD1500);
-    IM.SetFrequency(0.03f);
+    IM.SetFrequency(0.015f);   // 2026-12-25 結構 ×2，島也放大一倍（頻率減半）
     IM.SetFractalType(FastNoiseLite::FractalType::FBm);
     IM.SetFractalOctaves(2);
     IM.SetFractalLacunarity(2.f);

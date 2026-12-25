@@ -11,8 +11,8 @@
 class VOXELWORLD_API FStructurePlanner
 {
 public:
-    static constexpr int32 CellSize   = 128;    // 1 結構格
-    static constexpr int32 RegionSize = 1024;   // 1 區域＝8×8 結構格
+    static constexpr int32 CellSize   = 128 * (int32)StructureScale::Linear;    // 1 結構格（放大前 128 格；2026-12-25 ×2＝256 格）
+    static constexpr int32 RegionSize = 1024 * (int32)StructureScale::Linear;   // 1 區域＝8×8 結構格（放大前 1024 格；×2＝2048 格）
     static constexpr int32 MaxAttempts = 4;     // 與高優先結構衝突時，單元內重抖位置的次數
 
     struct FDiag { int32 Eligible = 0; int32 Rolled = 0; int32 Final = 0; };

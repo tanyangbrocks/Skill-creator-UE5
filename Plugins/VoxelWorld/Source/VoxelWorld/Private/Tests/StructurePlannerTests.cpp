@@ -86,9 +86,9 @@ bool FStructurePlannerBoundsTest::RunTest(const FString&)
         }
         const TArray<FStructurePlacement> NearGoblin = [&]() {
             TArray<FStructurePlacement> R;
-            for (const FStructurePlacement& P : All) if (P.DefId == FName("GoblinStronghold") && FMath::Sqrt((double)P.Center.X * P.Center.X + (double)P.Center.Z * P.Center.Z) <= 1024.0) R.Add(P);
+            for (const FStructurePlacement& P : All) if (P.DefId == FName("GoblinStronghold") && FMath::Sqrt((double)P.Center.X * P.Center.X + (double)P.Center.Z * P.Center.Z) <= (double)D[Planner.FindDefIndex(FName("GoblinStronghold"))].SpawnGuaranteeRadius) R.Add(P);
             return R; }();
-        TestTrue(*FString::Printf(TEXT("出生點 1024 格內保證哥布林據點（種子 %d）"), SeedOf(si)), NearGoblin.Num() >= 1);
+        TestTrue(*FString::Printf(TEXT("出生點保證半徑內有哥布林據點（種子 %d）"), SeedOf(si)), NearGoblin.Num() >= 1);
     }
     return true;
 }

@@ -6,7 +6,7 @@
 //   Structure.Goto <結構Id> [inside]    傳送到最近的某種結構（預設傳到地表上方；地下結構用 inside 才傳進空腔，可能掉進尚未生成的區塊）
 //   Structure.Stats [區域半徑=2]        統計玩家周圍 (2n+1)² 個區域內每種結構的數量，標出超出上下限的
 //   Structure.State <結構Id> <Free|Occupied|Liberated> [占領者Id]   設定結構的占領狀態並存檔（只影響之後才生成的區塊外觀；已生成的區塊不會重蓋）
-//   Structure.Occupation                列出附近 6000 格內有占領規則的結構的狀態（含占領者、編隊）
+//   Structure.Occupation                列出附近 12000 格內有占領規則的結構的狀態（含占領者、編隊）
 // 只在有 AVoxelWorldActor 的世界有用。
 
 #include "HAL/IConsoleManager.h"
@@ -105,7 +105,7 @@ namespace
     void CmdList(const TArray<FString>& Args, UWorld* World)
     {
         FCtx C = MakeCtx(World); if (!C.Valid()) return;
-        const int32 Radius = Args.Num() > 0 ? FMath::Clamp(FCString::Atoi(*Args[0]), 64, 8000) : 1500;
+        const int32 Radius = Args.Num() > 0 ? FMath::Clamp(FCString::Atoi(*Args[0]), 64, 16000) : 3000;
         TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, Radius);
         auto DistTo = [&](const FStructurePlacement& P) { return FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z)); };
         Near.Sort([&](const FStructurePlacement& A, const FStructurePlacement& B) { return DistTo(A) < DistTo(B); });
@@ -133,7 +133,7 @@ namespace
         const int32 DefIdx = C.Planner->FindDefIndex(DefId);
         if (DefIdx == INDEX_NONE) { Say(FString::Printf(TEXT("沒有這種結構：%s"), *Args[0]), FColor::Red); return; }
         const bool bInside = Args.Num() > 1 && Args[1].Equals(TEXT("inside"), ESearchCase::IgnoreCase);
-        TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, 6000);
+        TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, 12000);
         const FStructurePlacement* Best = nullptr; double BestD = DBL_MAX;
         for (const FStructurePlacement& P : Near)
         {
@@ -141,7 +141,7 @@ namespace
             const double D = FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z));
             if (D < BestD) { BestD = D; Best = &P; }
         }
-        if (!Best) { Say(FString::Printf(TEXT("6000 格內沒有 %s"), *Args[0]), FColor::Yellow); return; }
+        if (!Best) { Say(FString::Printf(TEXT("12000 格內沒有 %s"), *Args[0]), FColor::Yellow); return; }
 
         const FStructureDef& Def = C.Planner->GetDefs()[DefIdx];
         const FWorldNoise N(C.Planner->GetSeed(), C.Planner->GetWorldHeight(), C.Planner->GetSpawn());
@@ -169,7 +169,7 @@ namespace
         const int32 N = Args.Num() > 0 ? FMath::Clamp(FCString::Atoi(*Args[0]), 0, 8) : 2;
         const FIntPoint R0 = FStructurePlanner::RegionOf(C.P.X, C.P.Z);
         const TArray<FStructureDef>& Defs = C.Planner->GetDefs();
-        Say(FString::Printf(TEXT("統計：以區域 (%d, %d) 為中心 %d×%d 個區域（每區域 1024×1024 格）；括號＝合格單元數"), R0.X, R0.Y, 2 * N + 1, 2 * N + 1));
+        Say(FString::Printf(TEXT("統計：以區域 (%d, %d) 為中心 %d×%d 個區域（每區域 %d×%d 格）；括號＝合格單元數"), R0.X, R0.Y, 2 * N + 1, 2 * N + 1, FStructurePlanner::RegionSize, FStructurePlanner::RegionSize));
         int32 Warn = 0;
         for (int32 d = 0; d < Defs.Num(); ++d)
         {
@@ -200,14 +200,14 @@ namespace
         // 結構 Id 在 List 沒印出來，這裡從附近找：接受完整 Id 或「最近的一座該種結構」
         const FName Wanted(*Args[0]);
         const FStructurePlacement* Found = nullptr;
-        TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, 6000);
+        TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, 12000);
         double BestD = DBL_MAX;
         for (const FStructurePlacement& P : Near)
         {
             const double D = FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z));
             if ((P.StructureId == Wanted || P.DefId == Wanted) && D < BestD) { BestD = D; Found = &P; }
         }
-        if (!Found) { Say(FString::Printf(TEXT("6000 格內找不到 %s"), *Args[0]), FColor::Red); return; }
+        if (!Found) { Say(FString::Printf(TEXT("12000 格內找不到 %s"), *Args[0]), FColor::Red); return; }
         FStructureState S; S.State = FName(*Args[1]);
         if (Args.Num() > 2) S.Occupier = FName(*Args[2]);
         St->Set(Found->StructureId, S);
@@ -220,7 +220,7 @@ namespace
         const FStructureStateTable* St = C.VW->GetMapGenerator().GetStructureStates();
         if (!St) { Say(TEXT("沒有結構狀態表"), FColor::Red); return; }
         int32 Count = 0;
-        for (const FStructurePlacement& P : C.Planner->PlacementsNear(C.P.X, C.P.Z, 6000))
+        for (const FStructurePlacement& P : C.Planner->PlacementsNear(C.P.X, C.P.Z, 12000))
         {
             const FOccupationRule* Rule = FOccupationRegistry::FindRule(P.DefId);
             if (!Rule) continue;
@@ -232,7 +232,7 @@ namespace
                 S.State == StructureStateId::Occupied() ? FColor::Orange : FColor::Cyan);
             ++Count;
         }
-        Say(FString::Printf(TEXT("6000 格內有占領規則的結構共 %d 座"), Count));
+        Say(FString::Printf(TEXT("12000 格內有占領規則的結構共 %d 座"), Count));
     }
 
     FAutoConsoleCommandWithWorldAndArgs GState(TEXT("Structure.State"), TEXT("Structure.State <結構Id> <Free|Occupied|Liberated> [占領者Id]：設定占領狀態並存檔"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&CmdState));

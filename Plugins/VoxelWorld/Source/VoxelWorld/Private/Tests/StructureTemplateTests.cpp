@@ -81,7 +81,7 @@ bool FStructureTemplateTest::RunTest(const FString&)
         if (const FStructureTemplate* Tower = FStructureTemplateRegistry::Find(FName("SkyTower")))
         {
             FStructurePlacement P; P.Center = FIntVector(0, 30, 0); P.Radius = 12; P.HalfHeight = 24;
-            TestTrue(TEXT("浮空塔牆是石頭"), EvalStructureCell(*Tower, P, 6, 30 - 10, 3, EMaterialType::Air, 1u, Out) && Out == EMaterialType::Stone_Cobble);
+            TestTrue(TEXT("浮空塔牆是石頭"), EvalStructureCell(*Tower, P, 12, 30 - 10, 3, EMaterialType::Air, 1u, Out) && Out == EMaterialType::Stone_Cobble);
         }
     }
 

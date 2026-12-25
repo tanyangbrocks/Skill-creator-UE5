@@ -77,7 +77,7 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, const FSt
 {
     constexpr int32 S = WorldScale::ChunkSize;
     const int32 X0 = CC.X * S, Y0 = CC.Y * S, Z0 = CC.Z * S;
-    const TArray<FStructurePlacement> Near = Planner.PlacementsNear(X0 + S / 2, Z0 + S / 2, S);
+    const TArray<FStructurePlacement> Near = Planner.PlacementsNear(X0 + S / 2, Z0 + S / 2, S + 24);
     for (const FStructurePlacement& P : Near)
     {
         const int32 DefIdx = Planner.FindDefIndex(P.DefId);
@@ -98,8 +98,9 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, const FSt
         }
         // 垂直與水平的快速排除（模板操作最遠到 Radius＋16、垂直 ±(HalfHeight＋1)）
         if (Y0 + S - 1 < P.Center.Y - P.HalfHeight - 1 || Y0 > P.Center.Y + P.HalfHeight + 1) continue;
-        if (X0 + S - 1 < P.Center.X - P.Radius - 16 || X0 > P.Center.X + P.Radius + 16) continue;
-        if (Z0 + S - 1 < P.Center.Z - P.Radius - 16 || Z0 > P.Center.Z + P.Radius + 16) continue;
+        const int32 Margin = (int32)(16 * StructureScale::Linear) + 8;   // 模板操作最遠到 Radius＋門寬等絕對尺寸（×放大倍率）
+        if (X0 + S - 1 < P.Center.X - P.Radius - Margin || X0 > P.Center.X + P.Radius + Margin) continue;
+        if (Z0 + S - 1 < P.Center.Z - P.Radius - Margin || Z0 > P.Center.Z + P.Radius + Margin) continue;
 
         for (int32 lz = 0; lz < S; ++lz)
         for (int32 ly = 0; ly < S; ++ly)
