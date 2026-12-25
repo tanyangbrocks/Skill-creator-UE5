@@ -114,6 +114,15 @@
 - 這是 `.h` 變動（`FStructureDef` 若為 USTRUCT）或純 C++ struct 變動，動工前依專案規則決定是否需要關 Editor。
 - 欄位只影響遠景，不影響生成與存檔；存檔仍用 `FName` Id。
 
+單位換算（2026-12-26 對照原始碼確認）：
+
+- `FStructureDef` 是純 C++ struct，不是 USTRUCT（`StructureDef.h:31`），加欄位不跑 UHT、不必關 Editor，一般編譯即可。
+- `PlacementsNear` 回傳的半徑與半高是「當前 Grain 的 tile 數」：登錄表最後依 `WorldScale::GrainScale` 縮放（`StructureRegistry.cpp:137` 起）。遠景要與視野距離（以格計）比較時，自己除以 `WorldScale::GrainCurrent` 換算成遊戲單位。
+- 浮空塔的島頂高度＝`FWorldNoise::IslandTopY()`＝世界高度 ×0.12，固定值（`WorldNoise.h:38`；規劃器 Sky 分支 `StructurePlanner.cpp:108` 用它當中心 Y）。
+- `StructureDef.h`、`StructureTemplate.h` 註解裡的「區域 1024×1024 格」「1 結構格＝128 格」是舊單位（把 tile 當格寫），實際尺度由 `StructureScale::Linear`、`BiomeMul` 與 `WorldScale` 算出。遠景程式一律用常數換算，不得照註解的字面數字。
+
+顏色備援規則：`FarColor` 是資料欄位，由設計決定（建議色表要使用者看過再定）。沒填時才退回推測：取模板 `FStampOp` 清單中面積最大且非 Air 的操作的材質顏色。注意 `FStampOp` 有 `Prob`、`When`、`bHollow`，單看形狀面積會把低機率點綴或空心殼誤算成主體，所以這只是備援，不是正式來源。
+
 替身取捨：拱門、鏤空等會變成實心方塊，遠到看不清細節時接受。
 
 完成標準：站在遠處看得到城邦、火山、浮空塔的輪廓與顏色；走近換級時跳變不明顯。
@@ -141,6 +150,7 @@
 - 換級跳變與交界縫隙，是這類做法最常見的視覺問題，階段 2 專門處理。
 - L1 取樣取「最上層外露材質」可能在薄結構（細柱、薄牆）上消失；遠處看起來會缺，需實機判斷是否可接受。
 - 遠景高度圖與近處實際生成的地表高度若有 1 格以內的落差，交界會有高低差。先前已發現 `GetHeightAt` 與實際地表差約 1 格（見 `實作進度.md` 待查項目），遠景需要使用同一個高度來源，否則會明顯。
+- 結構相關註解單位過時（見階段 4 單位換算）。引用註解裡的數字前先用 `StructureScale`、`WorldScale` 換算，否則尺度可能差數倍。
 - 雲端分支仍在推進世界結構。遠景與結構生成要使用 `WorldScale::GrainCurrent`、`WorldScale::Units()`，不可寫死數字，並且每次合併雲端新內容後重測交界。
 
 ## 八、不在本計畫範圍
