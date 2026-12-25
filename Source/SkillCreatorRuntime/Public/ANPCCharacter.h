@@ -105,6 +105,7 @@ public:
     // NAV-2: 路徑快取（UBTTask_WanderRandomly / NPCFollow / NPCFlee 讀寫）
     TArray<FGridPos> CachedPath;
     int32            PathStep    = 0;
+    float            MoveAccum   = 0.f;   // 移動時間累積（GridMove::ConsumeSteps；遊戲單位/秒計速）
     FGridPos         CachedGoal;
     bool             bPathDirty  = true;
     UPROPERTY() float    WanderRetryTimer = 0.f;

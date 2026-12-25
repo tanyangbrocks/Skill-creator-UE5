@@ -7,6 +7,7 @@
 #include "MaterialType.h"
 #include "WorldScale.h"
 #include "TilePathfinder.h"
+#include "GridMoveTiming.h"
 
 UBTTask_MoveOnGrid::UBTTask_MoveOnGrid()
 {
@@ -53,6 +54,10 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     if (Dist <= AttackRange)
         return EBTNodeResult::Succeeded;  // 已進入攻擊距離，交給 Attack 節點，本節點不移動
 
+    // 時間制移動：速度＝1÷GetMoveInterval() 遊戲單位/秒（含減速），換算出這次要走幾 tile
+    const int32 MoveSteps = GridMove::ConsumeSteps(Enemy->MoveAccum, AIC->GetWorld()->GetDeltaSeconds(), Enemy->GetMoveInterval());
+    if (MoveSteps <= 0) return EBTNodeResult::Succeeded;
+
     // 單步嘗試移動（對應 Enemy.cs:339-376 TryMoveXZ：優先對角，次 X，次 Z）
     auto TryStepXZ = [&](int32 dx, int32 dz) -> bool
     {
@@ -84,17 +89,20 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
             return EBTNodeResult::Succeeded;  // Melee/Ranged/Heavy 超出偵測範圍 → Idle，原地不動
 
         // Patrol：沿出生點 X 軸 ±PatrolRange 來回巡邏（對應 Enemy.cs:267-298 PatrolRange=12）
-        constexpr int32 PatrolRange = 12;
-        if (TryStepXZ(Enemy->PatrolDir, 0))
+        const int32 PatrolRange = WorldScale::UnitsI(12.f);   // 12 遊戲單位（原本 12 tile）
+        for (int32 i = 0; i < MoveSteps; ++i)
         {
-            Enemy->GridPosition = Start;
-            Enemy->SetActorLocation(WorldScale::TileToWorld(Start, WorldH));
-            if (FMath::Abs(Start.X - Enemy->SpawnGridPos.X) >= PatrolRange)
+            if (TryStepXZ(Enemy->PatrolDir, 0))
+            {
+                Enemy->GridPosition = Start;
+                Enemy->SetActorLocation(WorldScale::TileToWorld(Start, WorldH));
+                if (FMath::Abs(Start.X - Enemy->SpawnGridPos.X) >= PatrolRange)
+                    Enemy->PatrolDir = -Enemy->PatrolDir;
+            }
+            else
+            {
                 Enemy->PatrolDir = -Enemy->PatrolDir;
-        }
-        else
-        {
-            Enemy->PatrolDir = -Enemy->PatrolDir;
+            }
         }
         return EBTNodeResult::Succeeded;
     }
@@ -102,13 +110,14 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     if (Enemy->Type == EEnemyType::Ranged)
     {
         // Ranged：太近時後退（對應 Enemy.cs:222-234 RangedPreferredDist=8）
-        constexpr int32 RangedPreferredDist = 8;
+        const int32 RangedPreferredDist = WorldScale::UnitsI(8.f);   // 8 遊戲單位（原本 8 tile）
         if (Dist < RangedPreferredDist)
         {
-            const int32 dx = FMath::Sign(Start.X - Goal.X);
-            const int32 dz = FMath::Sign(Start.Z - Goal.Z);
-            if (TryStepXZ(dx, dz))
+            for (int32 i = 0; i < MoveSteps; ++i)
             {
+                const int32 dx = FMath::Sign(Start.X - Goal.X);
+                const int32 dz = FMath::Sign(Start.Z - Goal.Z);
+                if (!TryStepXZ(dx, dz)) break;
                 Enemy->GridPosition = Start;
                 Enemy->SetActorLocation(WorldScale::TileToWorld(Start, WorldH));
             }
@@ -127,10 +136,10 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
             Enemy->bPathDirty = true;
     }
 
-    const bool bGoalChanged = (Enemy->CachedGoal != Goal);
-    if (bGoalChanged || Enemy->bPathDirty || Enemy->PathStep >= Enemy->CachedPath.Num() - 1)
+    const bool bGoalChanged = GridMove::GoalMoved(Enemy->CachedGoal, Goal);   // 目標移動超過 0.5 單位才重算
+    if (bGoalChanged || Enemy->bPathDirty || (Enemy->CachedPath.Num() > 0 && Enemy->PathStep >= Enemy->CachedPath.Num() - 1))   // 找不到路徑時不每次都重算（目標沒動就等）
     {
-        const FTilePathRequest Req{ Start, Goal, TW, 1024, /*JumpHeight=*/FMath::Max(1, WorldScale::UnitsI(1.f / 16.f)), /*MaxFall=*/FMath::Max(1, WorldScale::UnitsI(0.5f)) }   /* 步上 1/16 單位、最多落 0.5 單位 */;
+        const FTilePathRequest Req{ Start, Goal, TW, GridMove::PathNodeBudget(), /*JumpHeight=*/FMath::Max(1, WorldScale::UnitsI(1.f / 16.f)), /*MaxFall=*/FMath::Max(1, WorldScale::UnitsI(0.5f)) }   /* 步上 1/16 單位、最多落 0.5 單位 */;
         Enemy->CachedPath  = TW ? FTilePathfinder::FindPath(Req) : TArray<FGridPos>{};
         Enemy->CachedGoal  = Goal;
         Enemy->PathStep    = 0;
@@ -140,7 +149,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     if (Enemy->CachedPath.Num() < 2) return EBTNodeResult::Succeeded;  // 找不到路徑，原地等待
 
     // ── 沿快取路徑移動 StepsPerExecution 格 ──────────────────────
-    const int32 Steps = FMath::Min(StepsPerExecution, Enemy->CachedPath.Num() - 1 - Enemy->PathStep);
+    const int32 Steps = FMath::Min(MoveSteps, Enemy->CachedPath.Num() - 1 - Enemy->PathStep);   // 步數由時間決定（StepsPerExecution 不再使用）
     for (int32 s = 0; s < Steps; ++s)
     {
         ++Enemy->PathStep;

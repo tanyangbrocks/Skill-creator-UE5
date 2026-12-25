@@ -59,13 +59,15 @@ namespace WorldScale
     // WalkSpeed：以「遊戲單位/s」表示（1 遊戲單位 = GrainCurrent tiles = 100 cm）。
     // TileSizeCm * GrainCurrent = 100 cm（恆等式），故 4 遊戲單位/s = 400 cm/s（不隨 Grain 改變）。
     constexpr float WalkSpeedCm        = TileSizeCm * static_cast<float>(GrainCurrent) * 4.f;  // ≡ 400 cm/s
-    // 跳躍與重力（2026-12-25 改成與 Grain 無關：以公分／遊戲單位定義，Grain 變了跳高與落速不變）：
-    //   有效重力 g ＝ 204.1667 cm/s²（＝2.0417 遊戲單位/s²，＝原本 Grain 16 的 980×6.25/30）、跳高 0.1875 單位（18.75 cm，＝原本 3 tile）、
-    //   JumpZVelocity ＝ √(2·g·h) ＝ 87.5 cm/s。⚠️ 這組數字本身疑似寫錯（沿用 Godot 還沒有 Grain 時的 tile 數字：跳 3 tile、重力 30 tile/s²，
-    //   Grain 加入後沒重新縮放）；設計文件寫正常跳高 1.25 格。數字沒改是因為墜落／撞擊傷害校準綁在重力上，見 docs/審查-距離單位.md §十一。
-    constexpr float GravityCmPerSec2   = 980.f * 6.25f / 30.f;                // 204.1667 cm/s²
-    constexpr float JumpHeightUnits    = 3.f / 16.f;                            // 0.1875 遊戲單位
-    constexpr float JumpZVelocityCm    = 87.5f;                                 // √(2 × 204.1667 × 18.75)
+    // 跳躍與重力（2026-12-25 使用者決定：正常跳高 1.25 格；與 Grain 無關，以遊戲單位／公分定義）：
+    //   跳高 1.25 遊戲單位（設計文件 plan-material-physics P-17）、有效重力 30 單位/s²（＝Godot 的 30，原本被當成 30 tile/s²，Grain 加入後沒重新縮放）、
+    //   起跳速度 ＝ √(2·g·h) ＝ √(2×3000×125) ＝ 866.025 cm/s，滯空約 1.2 秒。
+    //   重力變強後，墜落傷害另用 ImpactDamage::FallDamage（常數依重力比例換算，墜落高度對傷害的關係不變）。
+    constexpr float GravityCmPerSec2   = 3000.f;                               // 30 遊戲單位/s²
+    constexpr float JumpHeightUnits    = 1.25f;                                // 遊戲單位
+    constexpr float JumpZVelocityCm    = 866.025f;                             // √(2 × 3000 × 125)
+    // 舊重力（Grain 16 時 980×6.25/30＝204.17 cm/s²）：墜落傷害常數是用它校準的
+    constexpr float LegacyGravityCmPerSec2 = 980.f * 6.25f / 30.f;
     // GravityScale（相對 UE 世界重力 980 cm/s²）
     constexpr float GravityScaleMult   = GravityCmPerSec2 / 980.f;
 

@@ -1259,7 +1259,7 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     if (MovementState != EPlayerMovementState::Flying && !bWasFastFallAttack && FallSpeedZ > 1.f)
     {
         const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
-        const float FallDmg    = ImpactDamage::Damage(GetEffectiveMass(), SpeedTiles);
+        const float FallDmg    = ImpactDamage::FallDamage(GetEffectiveMass(), SpeedTiles);
         FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
     }
 

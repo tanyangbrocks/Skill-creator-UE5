@@ -352,6 +352,7 @@ void ABeastCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
 }
 
+// 每走 1 遊戲單位所需的秒數（速度＝1÷這個數 單位/秒；原本是「每 tile」，Godot 沒有 Grain 時 1 tile＝1 單位）
 float ABeastCharacter::GetBaseMoveInterval() const
 {
     switch (Type)
@@ -400,9 +401,10 @@ int32 ABeastCharacter::GetAttackRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Heavy:  return 3;
-    case EEnemyType::Ranged: return 12;
-    default:                 return 2;
+    // 遊戲單位（原本寫 3／12／2 tile＝19／75／12 cm，是 Godot 還沒有 Grain 時的數字）
+    case EEnemyType::Heavy:  return WorldScale::UnitsI(3.f);
+    case EEnemyType::Ranged: return WorldScale::UnitsI(12.f);
+    default:                 return WorldScale::UnitsI(2.f);
     }
 }
 
@@ -410,9 +412,9 @@ int32 ABeastCharacter::GetDetectRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Ranged: return 30;
-    case EEnemyType::Patrol: return 15;
-    default:                 return 25;
+    case EEnemyType::Ranged: return WorldScale::UnitsI(30.f);
+    case EEnemyType::Patrol: return WorldScale::UnitsI(15.f);
+    default:                 return WorldScale::UnitsI(25.f);
     }
 }
 

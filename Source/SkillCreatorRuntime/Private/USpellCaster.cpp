@@ -648,7 +648,9 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
             // 僅 Stone 擋格，整排（-spread..spread）都被 Stone 擋住才中斷整個 fan。
             // （PX/PZ 取代 Godot 因 2D→3D 遷移未更新而退化為 0 的 Facing.Y 分量，
             // 以維持「水平扇形」設計意圖，細節見 docs/audit-round3-2026-06-19.md B-7）
-            const int32 FanRangeTiles = 8 + BaseR;
+            // 8 遊戲單位＋BaseR（BaseR 已含 Grain；原本寫 8 tile，單位混用＝寫錯）。扇形每格各做一次小爆炸，
+            // 格數約與射程平方成正比，所以射程設上限 12 單位（Grain 16 約 1.3 萬格），效能由電腦端實測再調
+            const int32 FanRangeTiles = FMath::Min(8 * Grain + BaseR, 12 * Grain);
             for (int32 d = 1; d <= FanRangeTiles; ++d)
             {
                 const int32 Spread = (d + 1) / 2;

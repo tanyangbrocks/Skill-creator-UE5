@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "GameFramework/Actor.h"
 #include "GridPos.h"
 #include "ABaseProjectile.generated.h"
@@ -19,10 +20,10 @@ public:
     ABaseProjectile();
 
     UPROPERTY(EditAnywhere, Category="Projectile")
-    float MoveInterval = 0.08f;   // 秒/格
+    float MoveInterval = 0.08f / WorldScale::GrainCurrent;   // 秒/tile（＝每遊戲單位 0.08 秒，約 12.5 單位/秒；原本每 tile 0.08 秒，換 Grain 就變慢）
 
     UPROPERTY(EditAnywhere, Category="Projectile")
-    int32 MaxRange = 20;          // 最大飛行格數
+    int32 MaxRange = WorldScale::UnitsI(20.f);   // 最大飛行 20 遊戲單位（原 20 tile）
 
     virtual void Tick(float DeltaTime) override;
 

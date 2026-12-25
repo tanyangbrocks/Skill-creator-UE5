@@ -319,6 +319,14 @@ bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
     TestTrue(TEXT("240 格約 144 點"),
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
+    // 墜落專用（2026-12-25 新重力 30 單位/s²）：落下高度 → 傷害的關係與舊重力相同，且與 Grain 無關
+    {
+        const float GNew = WorldScale::GravityCmPerSec2 / WorldScale::TileSizeCm;   // tile/s²
+        TestEqual(TEXT("墜落：1.9 單位以內不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(1.8f), GNew)), 0.f);
+        TestTrue(TEXT("墜落：3 單位約 12 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(3.f), GNew)), 11.9f, 1.f));
+        TestTrue(TEXT("墜落：10 單位約 89 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(10.f), GNew)), 88.8f, 1.5f));
+        TestEqual(TEXT("正常跳高 1.25 單位落地不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(WorldScale::JumpHeightUnits), GNew)), 0.f);
+    }
     // 質量越大、速度越快，傷害越大
     const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
     TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));

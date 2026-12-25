@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "BehaviorTree/BTTaskNode.h"
 #include "UBTTask_NPCCounterAttack.generated.h"
 
@@ -17,7 +18,7 @@ public:
     UBTTask_NPCCounterAttack();
 
     // 近戰攻擊距離（棋盤格距離），暫定 2（docs/plan-base-npc-system.md 沒有明確數值）
-    UPROPERTY(EditAnywhere, Category="Combat") int32 AttackRangeTiles = 2;
+    UPROPERTY(EditAnywhere, Category="Combat") int32 AttackRangeTiles = WorldScale::UnitsI(2.f);   // 2 遊戲單位（原 2 tile）
 
 protected:
     virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) override;

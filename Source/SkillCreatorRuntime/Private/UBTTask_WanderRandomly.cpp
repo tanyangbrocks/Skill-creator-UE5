@@ -5,6 +5,7 @@
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
+#include "GridMoveTiming.h"
 #include "MaterialType.h"
 
 UBTTask_WanderRandomly::UBTTask_WanderRandomly()
@@ -48,33 +49,37 @@ EBTNodeResult::Type UBTTask_WanderRandomly::ExecuteTask(UBehaviorTreeComponent& 
         return EBTNodeResult::Succeeded;
     }
 
-    // 單步往目標移動（X 軸優先、再 Z 軸；同 UBTTask_MoveOnGrid 的單步嘗試邏輯）
-    FGridPos Cur = NPC->GridPosition;
-    const int32 Dx = FMath::Sign(NPC->WanderTarget.X - Cur.X);
-    const int32 Dz = FMath::Sign(NPC->WanderTarget.Z - Cur.Z);
-
-    auto TryStep = [&](int32 StepX, int32 StepZ) -> bool
+    // 時間制移動（遊戲單位/秒）：往目標走 MoveSteps 步（X 軸優先、再 Z 軸；同 UBTTask_MoveOnGrid 的單步嘗試邏輯）
+    const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, OwnerComp.GetWorld()->GetDeltaSeconds(), GridMove::NpcSecPerUnit);
+    for (int32 i = 0; i < MoveSteps && NPC->bHasWanderTarget && NPC->GridPosition != NPC->WanderTarget; ++i)
     {
-        if (StepX == 0 && StepZ == 0) return false;
-        const FGridPos Next(Cur.X + StepX, Cur.Y, Cur.Z + StepZ);
-        if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) return false;
-        Cur = Next;
-        return true;
-    };
+        FGridPos Cur = NPC->GridPosition;
+        const int32 Dx = FMath::Sign(NPC->WanderTarget.X - Cur.X);
+        const int32 Dz = FMath::Sign(NPC->WanderTarget.Z - Cur.Z);
 
-    if (!TryStep(Dx, Dz)) // 對角卡住 → 試單軸
-        if (!TryStep(Dx, 0))
-            TryStep(0, Dz);
+        auto TryStep = [&](int32 StepX, int32 StepZ) -> bool
+        {
+            if (StepX == 0 && StepZ == 0) return false;
+            const FGridPos Next(Cur.X + StepX, Cur.Y, Cur.Z + StepZ);
+            if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) return false;
+            Cur = Next;
+            return true;
+        };
 
-    if (Cur != NPC->GridPosition)
-    {
-        NPC->GridPosition = Cur;
-        NPC->SetActorLocation(WorldScale::TileToWorld(Cur, NPC->CachedVoxelWorld->WorldHeight));
-    }
-    else
-    {
-        // 卡住走不過去，放棄這個目標，下一次重新抽
-        NPC->bHasWanderTarget = false;
+        if (!TryStep(Dx, Dz)) // 對角卡住 → 試單軸
+            if (!TryStep(Dx, 0))
+                TryStep(0, Dz);
+
+        if (Cur != NPC->GridPosition)
+        {
+            NPC->GridPosition = Cur;
+            NPC->SetActorLocation(WorldScale::TileToWorld(Cur, NPC->CachedVoxelWorld->WorldHeight));
+        }
+        else
+        {
+            // 卡住走不過去，放棄這個目標，下一次重新抽
+            NPC->bHasWanderTarget = false;
+        }
     }
 
     return EBTNodeResult::Succeeded;
