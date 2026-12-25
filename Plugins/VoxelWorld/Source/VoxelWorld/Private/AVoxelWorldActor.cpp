@@ -15,6 +15,9 @@
 #include "DrawDebugHelpers.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "BiomeRegistry.h"
+#include "UnrealClient.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 // ============================================================
 // 構造
@@ -151,6 +154,13 @@ void AVoxelWorldActor::ReinitializeForWorld(int32 NewWorldSeed, const FString& N
 
 void AVoxelWorldActor::InitializeWorldState()
 {
+    // 根因修復（地形不可見）：GreedyMesher 輸出的頂點是「絕對世界座標」（Origin = MinTile*S 等），
+    // 但 RMC 頂點是 actor 區域座標；MainMap 裡放置的 AVoxelWorldActor 位置不是原點
+    // （實測 (-3140, 32370, 0)），整個 voxel 世界（渲染與 collision）被平移到玩家 324 公尺外，
+    // 玩家腳下只剩地圖原本的 Landscape。這裡強制 actor 回到原點、無旋轉、單位縮放。
+    SetActorLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+    SetActorScale3D(FVector::OneVector);
+
     TileWorld.Width     = WorldWidth;
     TileWorld.Height    = WorldHeight;
     TileWorld.Depth     = WorldDepth;
@@ -246,6 +256,55 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PCZ = FMath::FloorToInt(Loc.Y / ChunkSizeCm);
     const float VoxelY = static_cast<float>(TileWorld.Height) - Loc.Z / WorldScale::TileSizeCm;
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
+
+    // 診斷（地形不可見調查）：每 3 秒記錄玩家腳下實際踩的是什麼、RMC 邊界與可見性。
+    {
+        static double LastDiagTime = 0.0;
+        const double Now = GetWorld()->GetTimeSeconds();
+        if (Now - LastDiagTime > 3.0 && !CreatedMegaChunks.IsEmpty())
+        {
+            LastDiagTime = Now;
+            FHitResult Hit;
+            FCollisionQueryParams QP(SCENE_QUERY_STAT(VoxelDiag), false);
+            const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), ECC_Visibility, QP);
+            const FBoxSphereBounds B = RMCComp->Bounds;
+            UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] PawnZ=%.1f ActorLoc=%s DownTrace hit=%d Z=%.1f Actor=%s Comp=%s | RMC visible=%d hiddenInGame=%d Bounds.Origin=%s Extent=%s | MCs=%d"),
+                Loc.Z, *GetActorLocation().ToString(), bHit ? 1 : 0, bHit ? Hit.ImpactPoint.Z : 0.f,
+                bHit && Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("-"),
+                bHit && Hit.GetComponent() ? *Hit.GetComponent()->GetName() : TEXT("-"),
+                RMCComp->IsVisible() ? 1 : 0, RMCComp->bHiddenInGame ? 1 : 0,
+                *B.Origin.ToString(), *B.BoxExtent.ToString(), CreatedMegaChunks.Num());
+            FHitResult VHit;
+            // 只打 RMC 本身，確認 voxel mesh 實際位置
+            RMCComp->LineTraceComponent(VHit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), QP);
+            UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] RMC-only trace: hit=%d Z=%.1f"), VHit.bBlockingHit ? 1 : 0, VHit.bBlockingHit ? VHit.ImpactPoint.Z : 0.f);
+        }
+    }
+
+    // 診斷：自動截圖（讓 AI 不需接管畫面也能看到進世界後的畫面）。輸出：<Saved>/DiagShots/*.png
+    // 不移動玩家（先前傳送到 Z=2500 會被存檔，下次出生在空中）。
+    // 時序（從第 8 個 MegaChunk 建好起算）：+6s、+25s、+45s 各截一張原樣圖；+45s 那張前先把鏡頭壓向下 30 度。
+    {
+        static double T0 = -1.0;
+        static int32 Phase = 0;
+        const double Now = GetWorld()->GetTimeSeconds();
+        if (T0 < 0.0 && CreatedMegaChunks.Num() >= 8) T0 = Now;
+        if (T0 >= 0.0 && Phase < 4)
+        {
+            const double Dt = Now - T0;
+            APlayerController* DPC = GetWorld()->GetFirstPlayerController();
+            auto Shot = [&](const TCHAR* Name)
+            {
+                const FString Dir = FPaths::ProjectSavedDir() / TEXT("DiagShots");
+                FScreenshotRequest::RequestScreenshot(Dir / Name, false, false);
+                UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] screenshot %s PawnLoc=%s MCs=%d"), Name, *Loc.ToString(), CreatedMegaChunks.Num());
+            };
+            if      (Phase == 0 && Dt > 6.0)  { Shot(TEXT("shotA_6s.png")); Phase = 1; }
+            else if (Phase == 1 && Dt > 25.0) { Shot(TEXT("shotB_25s.png")); Phase = 2; }
+            else if (Phase == 2 && Dt > 44.0) { if (DPC) DPC->SetControlRotation(FRotator(-30.f, DPC->GetControlRotation().Yaw, 0.f)); Phase = 3; }
+            else if (Phase == 3 && Dt > 45.0) { Shot(TEXT("shotC_45s_lookdown.png")); Phase = 4; }
+        }
+    }
 
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
     // StreamRadius=8 → 8m 可見範圍（ChunkSize=16 tiles × 6.25cm = 1m/chunk × 8 = 8m）。
