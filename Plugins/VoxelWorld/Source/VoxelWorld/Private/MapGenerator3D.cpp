@@ -5,6 +5,7 @@
 #include "Tasks/Task.h"
 #include "SurfaceWaterPool.h"
 #include "BiomeRegistry.h"
+#include "WorldNoise.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "FastNoiseLite.h"
@@ -48,21 +49,8 @@ void FMapGenerator3D::ResetGenerationState()
 
 int32 FMapGenerator3D::GetHeightAt(int32 WorldX, int32 WorldZ) const
 {
-    // 參數必須與 ComputeChunkData() 的高度圖 noise 完全一致，否則預測地表高度與
-    // 實際生成地形不符 → Spawn 驗證 tile 幾乎全部失敗（敵人難以生成）→ 偶爾通過
-    // 驗證的敵人出現在視覺 mesh 尚未渲染的區域，看起來浮在空中後消失。
-    // G-9 已把 ComputeChunkData 更新為 freq=0.001/7 octave，此函式漏同步。
-    FastNoiseLite N;
-    N.SetSeed(WorldSeed);
-    N.SetFrequency(0.001f);
-    N.SetFractalType(FastNoiseLite::FractalType::FBm);
-    N.SetFractalOctaves(4);  // 同 ComputeChunkData 的修正，保持一致
-    N.SetFractalLacunarity(2.f);
-    N.SetFractalGain(0.5f);
-    float v = N.GetNoise((float)WorldX, (float)WorldZ);
-    return FMath::Clamp(
-        (int32)(WorldH * 0.30f + v * WorldH * 0.08f),
-        (int32)(WorldH * 0.15f), (int32)(WorldH * 0.45f));
+    // 2026-12-25：改用共用的 FWorldNoise（以前這裡與 ComputeChunkData 各寫一份參數，漏同步出過 bug）
+    return FWorldNoise(WorldSeed, WorldH).SurfaceY(WorldX, WorldZ);
 }
 
 // ============================================================
@@ -80,17 +68,8 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                         const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
                                         TArray<FTileCell>& OutCells)
 {
-    // 高度圖 noise（FBm 7 octave：對應 Godot MapGenerator3D.cs:70-74，freq=0.001/7 octave 產生平緩大地形）
-    FastNoiseLite HN;
-    HN.SetSeed(Seed);
-    HN.SetFrequency(0.001f);  // G-9：Godot=0.001f（原 0.005f 差 5 倍，地形破碎感 5 倍）
-    HN.SetFractalType(FastNoiseLite::FractalType::FBm);
-    HN.SetFractalOctaves(4);  // UE5 greedy-mesh 修正：7 octave 產生週期 3 tile 的高頻微起伏，
-                             // 阻止 GreedyMesher 合併相鄰格子 → 棋盤格網格視覺。
-                             // 4 octave 最高頻週期 ~25 tile，允許大面積合併，Godot 不受此限制
-                             // 因為它逐 tile 個別渲染，不依賴 greedy merge。
-    HN.SetFractalLacunarity(2.f);
-    HN.SetFractalGain(0.5f);
+    // 2026-12-25：高度、溫度、濕度、品種噪聲全部走共用的 FWorldNoise（docs/plan-biome-structure-generation.md P1-2）
+    const FWorldNoise Noise(Seed, Height);
 
     // 洞穴 noise（兩個偏移場：a²+b² < 門檻 → 細長蟲洞）
     FastNoiseLite CA, CB;
@@ -104,22 +83,6 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     WN.SetSeed(Seed ^ 0xCAFEBABE);
     WN.SetFrequency(0.02f);
 
-    // BIO-2：群系 noise（溫度/濕度），seed 從 Seed 衍生，不改函數簽名，thread-safe
-    FastNoiseLite TN, HN2;
-    TN.SetSeed(Seed ^ 0xFEEDF00D);
-    TN.SetFrequency(0.0003f);
-    TN.SetFractalType(FastNoiseLite::FractalType::FBm);
-    TN.SetFractalOctaves(3);
-    TN.SetFractalLacunarity(2.f);
-    TN.SetFractalGain(0.5f);
-
-    HN2.SetSeed(Seed ^ 0xC0FFEE01);
-    HN2.SetFrequency(0.0005f);
-    HN2.SetFractalType(FastNoiseLite::FractalType::FBm);
-    HN2.SetFractalOctaves(3);
-    HN2.SetFractalLacunarity(2.f);
-    HN2.SetFractalGain(0.5f);
-
     constexpr int32 S = WorldScale::ChunkSize;
     OutCells.SetNumZeroed(S * S * S);
 
@@ -129,9 +92,8 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     for (int32 lz = 0; lz < S; ++lz)
     for (int32 lx = 0; lx < S; ++lx)
     {
-        float Temp  = TN.GetNoise((float)(CC.X * S + lx), (float)(CC.Z * S + lz));
-        float Humid = HN2.GetNoise((float)(CC.X * S + lx), (float)(CC.Z * S + lz));
-        BiomeGrid[lz * S + lx] = &FBiomeRegistry::Query(Temp, Humid);
+        const float WXf = (float)(CC.X * S + lx), WZf = (float)(CC.Z * S + lz);
+        BiomeGrid[lz * S + lx] = &FBiomeRegistry::Query(Noise.Temperature(WXf, WZf), Noise.Humidity(WXf, WZf), Noise.Variant(WXf, WZf));
     }
 
     for (int32 lz = 0; lz < S; ++lz)
@@ -150,7 +112,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             continue;
         }
 
-        float Hv = HN.GetNoise((float)wx, (float)wz);  // -1..1
+        float Hv = Noise.RawHeight((float)wx, (float)wz);  // -1..1
         // G-10：Godot MapGenerator3D.cs:247-249 公式：worldH*0.30 + n*(worldH*0.08)
         // 平均地表在 30% 深度，振幅 ±8%（原公式 40%/±30%，振幅差 4 倍，地表偏深 10%）
         int32 SurfaceY = FMath::Clamp(
@@ -196,9 +158,9 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
         {
             auto H3 = [&](uint32 Salt) { uint32 h = (uint32)(wx / 3) * 73856093u ^ (uint32)(wz / 3) * 19349663u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
             auto Hc = [&](uint32 Salt) { uint32 h = (uint32)wx * 73856093u ^ (uint32)wy * 19349663u ^ (uint32)wz * 83492791u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
-            const bool bTundra  = Biome.BiomeId == FName("Tundra");
+            const bool bTundra  = Biome.BiomeId == FName("SnowField");
             const bool bSwamp   = Biome.BiomeId == FName("Swamp");
-            const bool bHighland= Biome.BiomeId == FName("Highland");
+            const bool bHighland= Biome.BiomeId == FName("AshHighland");
             // 沼澤地表：約 20% 的 3×3 區塊是泥、15% 是苔蘚（泥是半流體，只在凹處留著，不會流開）
             if (bSwamp && !bPoolHit && wy == EffSurfaceY)
             {
@@ -315,10 +277,12 @@ void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
         // 跳過覆寫，避免後生成的地形把跨 chunk 的樹磨掉（決策 3）
         const uint8 WoodID   = (uint8)EMaterialType::Wood;
         const uint8 LeavesID = (uint8)EMaterialType::Leaves;
+        const uint8 CherryWoodID   = (uint8)EMaterialType::Wood_Cherry;
+        const uint8 CherryLeavesID = (uint8)EMaterialType::Leaves_Cherry;
         for (int32 i = 0; i < S*S*S; ++i)
         {
             uint8 ExistingMat = C->Cells[i].MaterialID;
-            if (ExistingMat == WoodID || ExistingMat == LeavesID) continue;
+            if (ExistingMat == WoodID || ExistingMat == LeavesID || ExistingMat == CherryWoodID || ExistingMat == CherryLeavesID) continue;
             C->Cells[i] = Pending.Cells[i];
         }
 
@@ -470,21 +434,8 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
     constexpr int32 CrownH   = 3;   // 樹冠層數（往上）
     constexpr int32 MinSpacing = 6; // 樹幹間距（保證樹冠不相連，決策 4）
 
-    // BIO-3：群系 noise，用於查詢 TreeDensityMult（與 ComputeChunkData 相同 seed 衍生，thread-safe）
-    FastNoiseLite TN_Tree, HN_Tree;
-    TN_Tree.SetSeed(Seed ^ 0xFEEDF00D);
-    TN_Tree.SetFrequency(0.0003f);
-    TN_Tree.SetFractalType(FastNoiseLite::FractalType::FBm);
-    TN_Tree.SetFractalOctaves(3);
-    TN_Tree.SetFractalLacunarity(2.f);
-    TN_Tree.SetFractalGain(0.5f);
-
-    HN_Tree.SetSeed(Seed ^ 0xC0FFEE01);
-    HN_Tree.SetFrequency(0.0005f);
-    HN_Tree.SetFractalType(FastNoiseLite::FractalType::FBm);
-    HN_Tree.SetFractalOctaves(3);
-    HN_Tree.SetFractalLacunarity(2.f);
-    HN_Tree.SetFractalGain(0.5f);
+    // BIO-3：群系 noise（共用 FWorldNoise，與地形生成同一份參數）
+    const FWorldNoise TreeNoise(Seed, 256);
 
     // 確定性隨機（根據 CC + Seed）
     uint32 St = (uint32)(CC.X * 1013904223u ^ CC.Z * 1664525u ^ (uint32)Seed ^ 0xF00Du);
@@ -504,9 +455,10 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
         // BIO-3：查詢此位置的群系密度乘數（沙漠/凍原因地表非 Grass 自然無樹；沼澤降低密度）
         int32 wx_tree = CC.X * S + ox;
         int32 wz_tree = CC.Z * S + oz;
-        float Temp_tree  = TN_Tree.GetNoise((float)wx_tree, (float)wz_tree);
-        float Humid_tree = HN_Tree.GetNoise((float)wx_tree, (float)wz_tree);
-        const FBiomeDef& Biome_tree = FBiomeRegistry::Query(Temp_tree, Humid_tree);
+        const FBiomeDef& Biome_tree = FBiomeRegistry::Query(
+            TreeNoise.Temperature((float)wx_tree, (float)wz_tree),
+            TreeNoise.Humidity((float)wx_tree, (float)wz_tree),
+            TreeNoise.Variant((float)wx_tree, (float)wz_tree));
         const float TreeProb = 0.20f * Biome_tree.TreeDensityMult;
 
         // TreeProb 決定種樹機率（基礎 20%，沼澤 12%，高地/凍原更低）
@@ -545,7 +497,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
 
         // 種樹幹（從 SurfaceY-1 往上 TrunkH tiles）
         for (int32 dy = 1; dy <= TrunkH; ++dy)
-            World.SetTile(wx, SurfaceY - dy, wz, EMaterialType::Wood);
+            World.SetTile(wx, SurfaceY - dy, wz, Biome_tree.TrunkMat);
 
         // 種樹冠（頂部 CrownH 層，半徑 CrownR 球形）
         int32 CrownBase = SurfaceY - TrunkH;  // 最底一層樹冠
@@ -559,7 +511,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
             {
                 if (dx*dx + dz*dz > R*R) continue;  // 圓形裁切
                 if (World.GetTile(wx+dx, wy, wz+dz) == EMaterialType::Air)
-                    World.SetTile(wx+dx, wy, wz+dz, EMaterialType::Leaves);
+                    World.SetTile(wx+dx, wy, wz+dz, Biome_tree.LeafMat);
             }
         }
     }

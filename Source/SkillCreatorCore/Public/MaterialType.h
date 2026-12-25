@@ -69,6 +69,9 @@ enum class EMaterialType : uint8
     Glow_Fungus     = 42,  // 螢光菌（Static，亮度 6）
     Water_Still     = 43,  // 靜水（流速 0、黏度 0 的水；湖泊用；旁邊挖開或有流水碰到就變回 Water；鐵桶只能撈它）
     Torch           = 44,  // 火把格（可穿越、亮度 14；遇水熄滅）
+    // 2026-12-25 群系用（櫻花木森林）
+    Wood_Cherry     = 45,  // 櫻花木（同 Wood 的欄位，顏色偏粉）
+    Leaves_Cherry   = 46,  // 櫻花葉（同 Leaves，粉紅半透明）
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

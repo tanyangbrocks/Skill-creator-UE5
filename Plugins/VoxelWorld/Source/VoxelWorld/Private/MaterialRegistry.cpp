@@ -193,6 +193,12 @@ static const FMaterialData GMatData[] =
     // ID 44 — Torch（火把格）：亮度 14；PlatformType=1（可穿越，只渲染不擋路）；遇水熄滅（TileWorld3D::UpdateStatic）
     { P::Static, 0.1f, false, 0, 0, E::Fire, true, 0.1f, 0, 0.f, 0.f, 255, I::None, false, EMaterialCategory::None, 1.0f,
       -1.f, M::Air, M::Air, 0.f, 14, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.f, 0.f, 1.0f, 1 },
+    // ID 45 — Wood_Cherry（櫻花木）：同 Wood（Density 0.6；AutoIgn 250°C）
+    { P::Static, 0.6f, true,  80,  200, E::Wood,  true,  1.5f, 0, 0.5f, 0.f,  255, I::FragmentWood,  false, EMaterialCategory::Wood,  0.7f,
+      250.f, M::Air, M::Air, 0.01f },
+    // ID 46 — Leaves_Cherry（櫻花葉）：同 Leaves
+    { P::Static, 0.3f, true,  20,  60,  E::Wood,  true,  0.5f, 0, 0.2f, 0.f,  180, I::FragmentWood,  false, EMaterialCategory::Wood,  0.6f,
+      180.f },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -269,6 +275,8 @@ static const FLinearColor GMatColors[] =
     FLinearColor(0.35f, 0.85f, 0.65f, 1.f),    // 42: Glow_Fungus (螢光青綠)
     FLinearColor(0.10f, 0.40f, 0.90f, 0.78f),  // 43: Water_Still (同水)
     FLinearColor(1.00f, 0.70f, 0.20f, 1.f),    // 44: Torch (暖橘)
+    FLinearColor(0.55f, 0.30f, 0.28f, 1.f),    // 45: Wood_Cherry (粉褐)
+    FLinearColor(1.00f, 0.60f, 0.75f, 0.70f),  // 46: Leaves_Cherry (粉紅，半透明)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -298,7 +306,7 @@ static const TCHAR* const GMatNames[] =
     TEXT("鑽石礦"),   TEXT("硫磺礦"), TEXT("磁鐵礦"), TEXT("黑曜石"), TEXT("燒磚"),
     TEXT("砂岩"),     TEXT("永凍土"), TEXT("古岩"),   TEXT("礫石"),   TEXT("玻璃塊"),
     TEXT("雪"),       TEXT("紅土"),   TEXT("泥"),     TEXT("苔蘚"),   TEXT("螢光菌"),
-    TEXT("靜水"),     TEXT("火把"),
+    TEXT("靜水"),     TEXT("火把"),     TEXT("櫻花木"),   TEXT("櫻花葉"),
 };
 
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
@@ -427,6 +435,8 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Glow_Fungus:      return PHYS_MAT_PATH("PM_Glow_Fungus");
     case EMaterialType::Water_Still:      return PHYS_MAT_PATH("PM_Water");
     case EMaterialType::Torch:            return PHYS_MAT_PATH("PM_Default");
+    case EMaterialType::Wood_Cherry:      return PHYS_MAT_PATH("PM_Wood");
+    case EMaterialType::Leaves_Cherry:    return PHYS_MAT_PATH("PM_Leaves");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -456,6 +466,12 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
     case EMaterialType::Wood:
         // 樹幹掉落橡木原木（W-A，原為 BlockWood）
         Out.Add(FItemDrop(EItemId::OakLog, 1, 1));
+        break;
+    case EMaterialType::Wood_Cherry:
+        Out.Add(FItemDrop(EItemId::OakLog, 1, 1));   // 櫻花木原木物品還沒建，先掉橡木原木
+        break;
+    case EMaterialType::Leaves_Cherry:
+        Out.Add(FItemDrop(EItemId::FallenLeaf, 1, 2, 1.0f));
         break;
     case EMaterialType::Leaves:
         // 主掉落：落葉；機率掉落：橡木樹苗(5%)、橡木果實(10%)
