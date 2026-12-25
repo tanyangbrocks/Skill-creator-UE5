@@ -25,7 +25,7 @@ public:
     // 敵方攻擊 Target 時：Target 身邊有假身，就有 1/3 機率打到假身（假身消失、這次攻擊落空）。回傳 true＝攻擊落空
     static bool TryRedirectAttack(UWorld* World, AActor* Target);
     // 摧毀以 Center（世界座標，公分）為中心、RadiusCm 內的假身（被近戰或爆炸打到即消失）；回傳摧毀數
-    static int32 DestroyInRadius(UWorld* World, const FVector& Center, float RadiusCm);
+    static int32 DestroyInRadius(UWorld* World, const FVector& Center, float RadiusCm, const AActor* IgnoreSource = nullptr);   // IgnoreSource：不打自己的假身
 
 private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> SkelMesh;

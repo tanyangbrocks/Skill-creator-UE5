@@ -6,6 +6,7 @@
 #include "UCombatantRegistrySubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "ContactEffects.h"
 #include "AbnormalStatusEffects.h"
 #include "AVoxelWorldActor.h"
 #include "AEnemyManager.h"
@@ -224,6 +225,12 @@ void ANPCCharacter::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
 
     TickKnockback(DeltaTime);
+
+    // 材質接觸效果（2026-12-25：NPC 也吃；含臨時覆蓋）
+    if (CachedVoxelWorld)
+        if (FTileWorld3D* TWc = CachedVoxelWorld->GetTileWorld())
+            ContactEffects::Apply(*this, TWc->GetEffectiveMaterialData(GridPosition.X, GridPosition.Y, GridPosition.Z),
+                                  TWc->GetTile(GridPosition.X, GridPosition.Y, GridPosition.Z), DeltaTime);
 
     if (PerceptionComp) PerceptionComp->TickPerception(DeltaTime, GridPosition);
 

@@ -5,6 +5,9 @@
 #include "ICombatant.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "FCombatResolver.h"
+#include "AMirrorImageActor.h"
+#include "WorldScale.h"
+#include "GameFramework/PlayerController.h"
 
 ASpellProjectile::ASpellProjectile()
 {
@@ -42,6 +45,12 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
     // 玩家技能：透過 UCombatantRegistrySubsystem 找 IsHostile 目標
     if (UWorld* W = GetWorld())
     {
+        // 鏡像假身：打到就消失（不打自己的假身），投射物用掉
+        if (AMirrorImageActor::DestroyInRadius(W, GetActorLocation(), WorldScale::TileSizeCm * 3.f, GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) > 0)
+        {
+            Destroy();
+            return;
+        }
         if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
         {
             if (ICombatant* Hit = Reg->FindHostileAt(NewTile))
