@@ -94,7 +94,8 @@ namespace Phenomenon
 
     // ── 超載（雷＋金）：帶電的導電方塊 ──
     constexpr float ChargeConductivityThreshold = 0.9f;
-    constexpr int32 ChargeMaxTiles   = 40;
+    constexpr int32 ChargeMaxSteps   = WorldScale::UnitsI(40.f);   // 連鎖最遠 40 遊戲單位（沿導電方塊走的步數，BFS 深度）
+    constexpr int32 ChargeHardCapCells = 50000;                     // 總方塊數保險上限（效能，我補的，待確認）
     constexpr float ChargeDuration   = 5.f;
     constexpr int32 ChargeLuminance  = 12;
     constexpr float ChargeTouchDamage = 20.f;       // 觸碰時額外的雷傷（水中 ×2 由管線處理）

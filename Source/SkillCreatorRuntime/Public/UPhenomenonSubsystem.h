@@ -74,9 +74,9 @@ public:
     // 強磁：把 Actor 以 SpeedCmPerSec 拉向 DestWorld，持續 Duration 秒（到達即停）
     void StartPull(AActor* Actor, const FVector& DestWorld, float SpeedCmPerSec, float Duration);
 
-    // 超載：從 Start 附近（SearchRadius 格內）最近的導電方塊起，沿導電度 ≥ 門檻的相連方塊廣度優先擴散，
-    // 最多 MaxTiles 格，使其「帶電」Duration 秒（亮度臨時 12）。實體碰到（身體或腳下格）→ 小爆炸＋20 雷傷，該格解除。回傳帶電格數。
-    int32 ChargeConductors(FGridPos Start, int32 SearchRadius = 3, int32 MaxTiles = Phenomenon::ChargeMaxTiles,
+    // 超載：從 Start 附近（SearchRadius tile 內，預設 3 遊戲單位、實際受掃描上限限制）最近的導電方塊起，沿導電度 ≥ 門檻的相連方塊廣度優先擴散，
+    // 最遠 MaxSteps 步（預設 40 遊戲單位）、總數不超過 ChargeHardCapCells，使其「帶電」Duration 秒（亮度臨時 12）。實體碰到（身體或腳下格）→ 小爆炸＋20 雷傷，該格解除。回傳帶電格數。
+    int32 ChargeConductors(FGridPos Start, int32 SearchRadius = WorldScale::UnitsI(3.f), int32 MaxSteps = Phenomenon::ChargeMaxSteps,
                            float Duration = Phenomenon::ChargeDuration);
 
     int32 GetActiveFieldCount() const { return Fields.Num(); }

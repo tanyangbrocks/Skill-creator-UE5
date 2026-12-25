@@ -286,8 +286,9 @@ void UPhenomenonSubsystem::TickPulls(float DeltaTime)
     }
 }
 
-int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius, int32 MaxTiles, float Duration)
+int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius, int32 MaxSteps, float Duration)
 {
+    SearchRadius = FMath::Min(SearchRadius, WorldScale::UnitsI(ReactionScanCapUnits));   // 找起點是掃方塊，有上限（效能）
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
@@ -315,22 +316,26 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
     if (!bFound) return 0;
 
     TArray<FIntVector> Queue;
+    TArray<int32> Depth;   // 與 Queue 對應：離起點的步數（連鎖距離）
     TSet<FIntVector> Seen;
-    Queue.Add(Best);
+    Queue.Add(Best); Depth.Add(0);
     Seen.Add(Best);
     constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0 };
     constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0 };
     constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1 };
     int32 Head = 0;
-    while (Head < Queue.Num() && Queue.Num() < MaxTiles)
+    while (Head < Queue.Num() && Queue.Num() < ChargeHardCapCells)
     {
-        const FIntVector Cur = Queue[Head++];
-        for (int32 i = 0; i < 6 && Queue.Num() < MaxTiles; ++i)
+        const FIntVector Cur = Queue[Head];
+        const int32 CurDepth = Depth[Head];
+        ++Head;
+        if (CurDepth >= MaxSteps) continue;   // 已達最遠連鎖距離
+        for (int32 i = 0; i < 6 && Queue.Num() < ChargeHardCapCells; ++i)
         {
             const FIntVector N(Cur.X + Dx[i], Cur.Y + Dy[i], Cur.Z + Dz[i]);
             if (Seen.Contains(N) || !Conductive(N.X, N.Y, N.Z)) continue;
             Seen.Add(N);
-            Queue.Add(N);
+            Queue.Add(N); Depth.Add(CurDepth + 1);
         }
     }
 
