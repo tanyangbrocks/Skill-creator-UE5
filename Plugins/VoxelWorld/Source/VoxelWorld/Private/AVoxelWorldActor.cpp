@@ -311,6 +311,21 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (RMCPassthroughComp) RMCPassthroughComp->SetCastShadow(bNew);
             UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F7 地形投射陰影=%s"), bNew ? TEXT("開") : TEXT("關"));
         }
+        // F8：螢幕百分比 100→75→50 循環（判斷 GPU 是否被像素量拖慢）；F9：整個地形顯示／隱藏（量沒有地形時的基準影格時間）
+        if (KPC->WasInputKeyJustPressed(EKeys::F8))
+        {
+            static int32 SPIdx = 0; static const float SPs[3] = { 100.f, 75.f, 50.f };
+            SPIdx = (SPIdx + 1) % 3;
+            if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(SPs[SPIdx], ECVF_SetByConsole);
+            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F8 螢幕百分比=%.0f"), SPs[SPIdx]);
+        }
+        if (KPC->WasInputKeyJustPressed(EKeys::F9))
+        {
+            const bool bNew = !RMCComp->IsVisible();
+            RMCComp->SetVisibility(bNew);
+            if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(bNew);
+            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F9 地形顯示=%s"), bNew ? TEXT("開") : TEXT("關"));
+        }
         if (KPC->IsInputKeyDown(EKeys::W)) DiagKeyMask |= 1;
         if (KPC->IsInputKeyDown(EKeys::A)) DiagKeyMask |= 2;
         if (KPC->IsInputKeyDown(EKeys::S)) DiagKeyMask |= 4;
@@ -470,6 +485,35 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         SV += KV.Value.SolidVerts;    PV += KV.Value.PassVerts;
                     }
                     const int32 NMC = MCDrawStats.Num();
+                    // 網格完整性：外露面格數與合併後覆蓋格數不一致＝建網格有漏面；建構當下缺 chunk 的網格數
+                    int32 Mismatch = 0, WithMissOwn = 0, WithMissNbr = 0; int64 SumExp = 0, SumCov = 0; FString MismatchEx;
+                    for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats)
+                    {
+                        SumExp += KV.Value.Exposed; SumCov += KV.Value.QuadCells;
+                        if (KV.Value.Exposed != KV.Value.QuadCells) { if (++Mismatch <= 3) MismatchEx += FString::Printf(TEXT("(%d,%d,%d)外露%d/覆蓋%d "), KV.Key.X, KV.Key.Y, KV.Key.Z, KV.Value.Exposed, KV.Value.QuadCells); }
+                        if (KV.Value.MissingOwn > 0) ++WithMissOwn;
+                        if (KV.Value.MissingNbr > 0) ++WithMissNbr;
+                    }
+                    int32 NeverBuilt = 0;   // 玩家周圍 48 格內：資料已載入但還沒有網格
+                    {
+                        const int32 MCSide = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
+                        const int32 RR = FMath::DivideAndRoundUp(48 * WorldScale::GrainCurrent, MCSide);
+                        const int32 CMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), CMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+                        for (int32 dx = -RR; dx <= RR; ++dx) for (int32 dz = -RR; dz <= RR; ++dz)
+                        for (int32 my = 0; my < FMath::DivideAndRoundUp(TileWorld.Height, MCSide); ++my)
+                        {
+                            const FIntVector M3(CMX + dx, my, CMZ + dz);
+                            if (CreatedMegaChunks.Contains(M3)) continue;
+                            bool bAnyData = false;
+                            for (int32 a = 0; a < WorldScale::MegaChunkMult && !bAnyData; ++a)
+                            for (int32 b = 0; b < WorldScale::MegaChunkMult && !bAnyData; ++b)
+                            for (int32 c = 0; c < WorldScale::MegaChunkMult && !bAnyData; ++c)
+                                if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) bAnyData = true;
+                            if (bAnyData) ++NeverBuilt;
+                        }
+                    }
+                    UE_LOG(LogTemp, Log, TEXT("[MeshAudit] 外露面格合計=%lld 網格覆蓋格合計=%lld 不一致網格=%d %s｜建構當下缺自身chunk的網格=%d 缺鄰居chunk的網格=%d｜玩家周圍48格內「有資料但沒網格」=%d 建構中=%d"),
+                        SumExp, SumCov, Mismatch, *MismatchEx, WithMissOwn, WithMissNbr, NeverBuilt, MCInFlight.Num());
                     UE_LOG(LogTemp, Log, TEXT("[DrawStat] 網格=%d 實心分段=%lld 穿透分段=%lld（平均每網格 %.1f 段）三角形：實心=%lld 穿透=%lld 頂點：實心=%lld 穿透=%lld"),
                         NMC, SS, PS, NMC > 0 ? double(SS + PS) / NMC : 0.0, ST, PT, SV, PV);
                     UE_LOG(LogTemp, Log, TEXT("[DrawStat] 引擎實測（上一影格）：繪製呼叫=%d 繪製圖元(三角形)=%d"),
@@ -878,8 +922,12 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
     Job.Fut = Async(EAsyncExecution::ThreadPool, [In = MoveTemp(In)]() -> FVoxelMeshJobResult
     {
         FVoxelMeshJobResult Out;
-        Out.Solid = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::SolidOnly);
-        Out.Pass  = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::PassthroughOnly);
+        FGreedyMeshStats SS, PS;
+        Out.Solid = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::SolidOnly, &SS);
+        Out.Pass  = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::PassthroughOnly, &PS);
+        Out.SolidExposed = SS.Exposed; Out.SolidQuadCells = SS.QuadCells;
+        Out.PassExposed  = PS.Exposed; Out.PassQuadCells  = PS.QuadCells;
+        Out.MissingOwn = In.MissingOwnChunks; Out.MissingNbr = In.MissingNbrChunks;
         return Out;
     });
     MeshJobs.Add(MoveTemp(Job));
@@ -900,6 +948,9 @@ void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& R
         };
         CountSet(Result.Solid, DStat.SolidTris, DStat.SolidVerts, DStat.SolidSections);
         CountSet(Result.Pass,  DStat.PassTris,  DStat.PassVerts,  DStat.PassSections);
+        DStat.Exposed   = Result.SolidExposed + Result.PassExposed;
+        DStat.QuadCells = Result.SolidQuadCells + Result.PassQuadCells;
+        DStat.MissingOwn = Result.MissingOwn; DStat.MissingNbr = Result.MissingNbr;
         MCDrawStats.Add(MC, DStat);
     }
     FRealtimeMeshStreamSet StreamSet = MoveTemp(Result.Solid);

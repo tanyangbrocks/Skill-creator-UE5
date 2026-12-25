@@ -32,6 +32,18 @@ FGreedyMeshInput FGreedyMesher::Capture(const FTileWorld3D& World, FIntVector Me
     FGreedyMeshInput In;
     In.MegaChunkCoord = MegaChunkCoord;
     In.WorldHeight    = World.Height;
+    {
+        const FIntVector MinChunk = MegaChunkCoord * WorldScale::MegaChunkMult;
+        for (int32 cx = -1; cx <= WorldScale::MegaChunkMult; ++cx)
+        for (int32 cy = -1; cy <= WorldScale::MegaChunkMult; ++cy)
+        for (int32 cz = -1; cz <= WorldScale::MegaChunkMult; ++cz)
+        {
+            const bool bOwn = cx >= 0 && cx < WorldScale::MegaChunkMult && cy >= 0 && cy < WorldScale::MegaChunkMult && cz >= 0 && cz < WorldScale::MegaChunkMult;
+            const FIntVector CC = MinChunk + FIntVector(cx, cy, cz);
+            if (CC.Y < 0 || CC.Y * WorldScale::ChunkSize >= World.Height) continue;   // 世界上下界外不算缺
+            if (!World.GetChunkAt(CC)) { if (bOwn) ++In.MissingOwnChunks; else ++In.MissingNbrChunks; }
+        }
+    }
     In.Mat.SetNumUninitialized(Pad * Pad * Pad);
     In.Variant.SetNumUninitialized(Pad * Pad * Pad);
     for (int32 lx = -1; lx <= MegaSize; ++lx)
@@ -52,8 +64,9 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World, FIntVecto
 }
 
 // 2026-12-25：只讀 Input 的連續陣列，不碰 FTileWorld3D，可在背景執行緒執行
-FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter)
+FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter, FGreedyMeshStats* OutStats)
 {
+    FGreedyMeshStats LocalStats;
     const FIntVector MegaChunkCoord = In.MegaChunkCoord;
     constexpr int32 MegaSize = WorldScale::MegaChunkMult * WorldScale::ChunkSize; // 64
     const float     S        = WorldScale::TileSizeCm;                             // cm per tile
@@ -174,6 +187,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
                             if (Filter == EGreedyMeshFilter::SolidOnly       && PT != 0) bSelfVisible = false;
                             if (Filter == EGreedyMeshFilter::PassthroughOnly && PT != 1) bSelfVisible = false;
                         }
+                        if (bSelfVisible && SelfMat != 0) ++LocalStats.Exposed;
                         Mask[i * MegaSize + j] = bSelfVisible ? SelfMat : 0;
                         VariantMask[i * MegaSize + j] = CacheVariant[SelfIdx];
                     }
@@ -240,6 +254,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
                         Q.H = (float)h; Q.W = (float)w;
                         Q.Facing = facing; Q.Mat = Mat;
 
+                        LocalStats.QuadCells += w * h; ++LocalStats.Quads;
                         // Clear consumed mask cells
                         for (int32 di = 0; di < h; ++di)
                             for (int32 dj = 0; dj < w; ++dj)
@@ -277,5 +292,6 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         MegaChunkCoord.X, MegaChunkCoord.Y, MegaChunkCoord.Z,
         static_cast<int32>(Filter), TriBuilder.Num(), PosBuilder.Num());
 
+    if (OutStats) *OutStats = LocalStats;
     return MoveTemp(StreamSet);
 }

@@ -39,6 +39,8 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnChunkEvictedDelegate, FIntVector);
 // 背景建網格的結果／工作
 struct FVoxelMeshJobResult
 {
+    int32 SolidExposed = 0, SolidQuadCells = 0, PassExposed = 0, PassQuadCells = 0;
+    int32 MissingOwn = 0, MissingNbr = 0;
     RealtimeMesh::FRealtimeMeshStreamSet Solid;
     RealtimeMesh::FRealtimeMeshStreamSet Pass;
 };
@@ -48,6 +50,8 @@ struct FMCDrawStat
     int32 SolidSections = 0, PassSections = 0;
     int32 SolidTris = 0, PassTris = 0;
     int32 SolidVerts = 0, PassVerts = 0;
+    int32 Exposed = 0, QuadCells = 0;          // 外露面數 vs 網格覆蓋格數（應相等）
+    int32 MissingOwn = 0, MissingNbr = 0;      // 建網格當下缺幾個 chunk
 };
 struct FVoxelMeshJob
 {
