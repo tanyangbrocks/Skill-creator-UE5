@@ -349,6 +349,6 @@ python generate_icons.py
 - **Tile 大小**：`TileSizeCm = 100.f / GrainCurrent`（`WorldScale.h:31`），**不是固定常數**。目前 `GrainCurrent = 16` → `TileSizeCm = 6.25 cm`。改 tile 大小只需改 `GrainCurrent`，`TileSizeCm` 及所有衍生值（CapsuleRadius/CapsuleHalfHeight/WalkSpeedCm/JumpZVelocityCm/GravityScaleMult）自動跟進；不需要全局 OriginX/Z，tile 座標 × TileSizeCm 即 UE5 世界座標
 - **角色 / 武器 / 裝備**：一律用 Skeletal/Static Mesh 渲染，**不體素化**。只有在觸發毀壞事件時才即時注入體素（見 `docs/plan-voxelization.md`）
 - **水平無邊界**：`AVoxelWorldActor::WorldWidth/Depth = 0` = 無限懶載入，`ChunkStreamingManager` 動態 evict；不要在 WorldScale 加固定 WorldW/D 常數
-- **chunk 大小**：`WorldScale::ChunkSize = GrainCurrent`（1 chunk＝1 格見方；2026-12-25 使用者決定，chunk 要包含整數個格）；寫生成、存取程式一律用 `WorldScale::ChunkSize`／`FChunk3D::Size`，不要寫死 16。
+- **chunk 大小**：`WorldScale::ChunkSize = ChunkUnits × GrainCurrent`，`ChunkUnits = 4`（1 chunk＝4 格見方；2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走，K＝4 依電腦端筆記）；Mega-Chunk＝1 個 chunk；世界高度必須是 chunk 邊長整數倍（32 格＝8 層）。寫生成、存取程式一律用 `WorldScale::ChunkSize`／`FChunk3D::Size`，不要寫死 16 或 64。
 - **垂直上限**：`AVoxelWorldActor::WorldHeight` 預設 `WorldScale::DefaultWorldHeight`＝32 遊戲單位（Grain 16＝512 tile，約 32 m；2026-12-25 由 256 加大，且隨 Grain 縮放）
 - **GrainCurrent = 16**：目前值。**GrainTarget = 64**：長期目標（M-10+ GPU CA 後）；不要現在用它推導任何數值

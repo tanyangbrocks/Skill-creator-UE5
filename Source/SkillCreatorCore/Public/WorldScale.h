@@ -24,10 +24,13 @@ namespace WorldScale
     // 改此值 → Rebuild → 玩家體型/TileSize/採掘範圍/形狀半徑全部自動跟進。
     constexpr int32 GrainCurrent       = 16;     // 目前 Grain（對應 Godot WorldScale.cs Grain=16）
     constexpr int32 GrainTarget        = 64;      // 長期目標（M-10 GPU CA 後）
-    // chunk 邊長＝1 格（2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走）；Grain 16 時＝16 tile，與先前相同。
-    // ⚠️ 換 Grain 後 chunk 大小變了，舊存檔（chunk 檔）不能沿用，要重新生成世界。Grain 64 時一個 chunk 有 26 萬格、約 1.5 MB。
-    constexpr int32 ChunkSize          = GrainCurrent;
-    constexpr int32 MegaChunkMult      = 4;       // Mega-Chunk = 4×4×4 chunks（Grain 16＝64³ tiles＝4 格見方）
+    // chunk 邊長＝ChunkUnits 格（2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走；K＝ChunkUnits＝4，依電腦端筆記
+    // docs/note-chunk-k4-from-desktop.md：K＝1 的 chunk 太多〔視野 96 格約 70 萬個〕，K＝16 單塊太大）。
+    // Grain 6＝24 tile、Grain 16＝64 tile（26 萬格、約 1.3 MB）、Grain 64 單塊 1680 萬格太大，要先做稀疏儲存／LOD。
+    // ⚠️ 換 Grain 或 K，舊存檔（chunk 檔頭記錄 Grain 與 K）會被拒收並重新生成。
+    constexpr int32 ChunkUnits         = 4;
+    constexpr int32 ChunkSize          = ChunkUnits * GrainCurrent;
+    constexpr int32 MegaChunkMult      = 1;       // Mega-Chunk ＝ 1 個 chunk（渲染網格單位與 chunk 一致；原本 4×4×4）
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain
@@ -38,7 +41,8 @@ namespace WorldScale
     constexpr float GrainScale = static_cast<float>(GrainCurrent) / 16.f;
     constexpr float Units(float GameUnits)  { return GameUnits * static_cast<float>(GrainCurrent); }
     constexpr int32 UnitsI(float GameUnits) { return static_cast<int32>(GameUnits * static_cast<float>(GrainCurrent) + 0.5f); }
-    constexpr int32 DefaultWorldHeight = 32 * GrainCurrent;   // 垂直上限 32 遊戲單位（Grain 16＝512 tile）；AVoxelWorldActor::WorldHeight 預設值
+    constexpr int32 DefaultWorldHeight = 32 * GrainCurrent;   // 32 格＝8 個 chunk 層（ChunkUnits＝4）   // 垂直上限 32 遊戲單位（Grain 16＝512 tile）；AVoxelWorldActor::WorldHeight 預設值
+    static_assert(DefaultWorldHeight % ChunkSize == 0, "世界高度必須是 chunk 邊長的整數倍");
     // 體素精細度閾值：物件最短邊長 / TileSizeCm 需達到此值才在 Auto 模式下走 Route A
     // 見 plan-voxelization.md §十六
     constexpr int32 MinFidelityTiles  = 8;
