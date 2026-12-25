@@ -58,7 +58,7 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
     const FVector2D FeetXZ(B.FeetTile.X, B.FeetTile.Z);
     const FVector2D HitXZ(Info->Hit.Center.X, Info->Hit.Center.Z);
     float X = 0.f, Y = 0.f;
-    if (!BodyParts::ProjectHitRaw(FeetXZ, HitXZ, B.FacingXZ, B.FeetTile.Y - static_cast<float>(Info->Hit.Center.Y), B.WidthTiles, B.HeightTiles, X, Y)) return R;
+    if (!BodyParts::ProjectHitRaw(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>(B.FeetTile.Y - Info->Hit.Center.Y), B.WidthTiles, B.HeightTiles, X, Y)) return R;
     if (Info->Hit.Kind == FHitLocation::EKind::Area)
     {
         const float RX = Info->Hit.RadiusTiles / B.WidthTiles, RY = Info->Hit.RadiusTiles / B.HeightTiles;
@@ -432,12 +432,12 @@ FHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICo
     const FBodyBoxTile T = Target.GetBodyBoxTile();
     if (!A.bValid || !T.bValid) return FHitLocation();
     // 水平位置＝目標身體中心；高度（tile 空間 Y 向下）
-    const float DX = T.FeetTile.X - A.FeetTile.X, DZ = T.FeetTile.Z - A.FeetTile.Z;
+    const float DX = static_cast<float>(T.FeetTile.X - A.FeetTile.X), DZ = static_cast<float>(T.FeetTile.Z - A.FeetTile.Z);
     const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
     float HeightAboveFeet;
     if (FMath::IsNearlyZero(PitchUpRad)) HeightAboveFeet = A.HeightTiles * 0.55f;                          // 一般攻擊者：胸口高度
     else HeightAboveFeet = A.HeightTiles * 0.85f + FMath::Tan(FMath::Clamp(PitchUpRad, -1.2f, 1.2f)) * Dist;   // 玩家：眼睛高度＋仰角
     // 換成「目標腳底以上的高度」（兩者腳底不一定同高；tile 空間 Y 向下，高度＝腳底 Y − 點的 Y），並夾在目標身高內
-    const float HitHeightOnTarget = FMath::Clamp(HeightAboveFeet + (T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
+    const float HitHeightOnTarget = FMath::Clamp(HeightAboveFeet + static_cast<float>(T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
     return FHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
 }
