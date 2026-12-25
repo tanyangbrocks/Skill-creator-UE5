@@ -101,6 +101,10 @@ public:
     void FinishThrowCharge(ASkillCreatorCharacter* Char);  // 停止計時 + 投擲
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    // 面板開著（只給介面輸入模式）時，把「開關面板的按鍵」轉給玩家控制器，其他按鍵不動
+    TSharedPtr<class IInputProcessor> PanelKeyForwarder;
+    bool IsAnyModalPanelOpen() const;
     virtual void DrawHUD() override;
 
 private:

@@ -1,4 +1,8 @@
 #include "ASkillCreatorHUD.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputKeyEventArgs.h"
+#include "GameFramework/PlayerController.h"
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
@@ -231,11 +235,63 @@ void ASkillCreatorHUD::CloseChest()
     if (ChestPanel) ChestPanel->SetVisibility(ESlateVisibility::Collapsed);
 }
 
+// ── 面板開著時，只把開關面板的按鍵轉給玩家控制器 ─────────────
+// 面板用「只給介面」輸入模式（開著時不能走路、不能轉視角），代價是 T/V/R/N 到不了玩家控制器，
+// 再按一次關不掉。這裡在 Slate 前置處理器攔這幾個鍵，轉成遊戲輸入事件；輸入框有焦點時不攔。
+class FPanelKeyForwarder : public IInputProcessor
+{
+public:
+    explicit FPanelKeyForwarder(ASkillCreatorHUD* InHud) : Hud(InHud) {}
+    virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
+    virtual const TCHAR* GetDebugName() const override { return TEXT("PanelKeyForwarder"); }
+    virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override
+    {
+        if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
+        const FKey K = E.GetKey();
+        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G) return false;   // 開關面板用到的鍵
+        if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
+        {
+            const FName Type = Focus->GetType();
+            if (Type == FName("SEditableText") || Type == FName("SMultiLineEditableText")
+                || Type == FName("SEditableTextBox") || Type == FName("SMultiLineEditableTextBox"))
+                return false;   // 打字中，不當快捷鍵
+        }
+        APlayerController* PC = Hud->GetOwningPlayerController();
+        if (!PC) return false;
+        FViewport* VP = (PC->GetLocalPlayer() && PC->GetLocalPlayer()->ViewportClient)
+                            ? PC->GetLocalPlayer()->ViewportClient->Viewport : nullptr;
+        PC->InputKey(FInputKeyEventArgs(VP, FInputDeviceId::CreateFromInternalId(0), K, IE_Pressed, (uint64)0));
+        PC->InputKey(FInputKeyEventArgs(VP, FInputDeviceId::CreateFromInternalId(0), K, IE_Released, (uint64)0));
+        return true;
+    }
+private:
+    TWeakObjectPtr<ASkillCreatorHUD> Hud;
+};
+
+bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
+{
+    auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
+    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel);
+}
+
+void ASkillCreatorHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (PanelKeyForwarder.IsValid() && FSlateApplication::IsInitialized())
+        FSlateApplication::Get().UnregisterInputPreProcessor(PanelKeyForwarder);
+    PanelKeyForwarder.Reset();
+    Super::EndPlay(EndPlayReason);
+}
+
 // ── BeginPlay：建立所有 widget + 綁定 delegate ───────────────────────────
 
 void ASkillCreatorHUD::BeginPlay()
 {
     Super::BeginPlay();
+    if (FSlateApplication::IsInitialized() && !PanelKeyForwarder.IsValid())
+    {
+        PanelKeyForwarder = MakeShared<FPanelKeyForwarder>(this);
+        FSlateApplication::Get().RegisterInputPreProcessor(PanelKeyForwarder);
+    }
 
     APlayerController* PC = GetOwningPlayerController();
     if (!PC) return;
@@ -252,7 +308,12 @@ void ASkillCreatorHUD::BeginPlay()
         UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorHUD::BeginPlay HUDWidget created=%s class=%s"),
             HUDWidget ? TEXT("true") : TEXT("false"),
             HUDWidget ? *HUDWidget->GetClass()->GetName() : TEXT("n/a"));
-        if (HUDWidget) HUDWidget->AddToViewport();
+        if (HUDWidget)
+        {
+            HUDWidget->AddToViewport();
+            // HUD 本體預設 Visible 會整個螢幕攔住滑鼠，蓋在面板上面點不到；只讓子控制項可點
+            HUDWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        }
     }
 
     // ── 面板 widget ────────────────────────────────────────────────────
