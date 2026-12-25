@@ -30,7 +30,7 @@ static const TMap<uint32, FReactionDef>& GetTable()
         Tab.Add(MakeKey(E::Water,   E::Wind),    { TEXT("濃霧"),  nullptr });
 
         // ── 火系反應（W-3b CA 效果待填）──────────────────────────────────
-        Tab.Add(MakeKey(E::Fire,    E::Metal),   { TEXT("熔爐"),  nullptr });
+        Tab.Add(MakeKey(E::Fire,    E::Metal),   { TEXT("熔鑄"),  nullptr });
         Tab.Add(MakeKey(E::Fire,    E::Wood),    { TEXT("燃燒"),  nullptr });
         Tab.Add(MakeKey(E::Fire,    E::Water),   { TEXT("沸騰"),  nullptr });
         Tab.Add(MakeKey(E::Fire,    E::Ice),     { TEXT("融化"),  nullptr });

@@ -1010,7 +1010,7 @@ void FTileWorld3D::ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElement
         SetTile(x, y, z, EMaterialType::Sand);
     else if (Reaction->Name == TEXT("燃燒"))                    // Fire+Wood → ignite
         IgniteMaterial(x, y, z);
-    else if (Reaction->Name == TEXT("熔爐"))                    // Fire+Metal → Lava（W-3b）
+    else if (Reaction->Name == TEXT("熔鑄"))                    // Fire+Metal → Lava（W-3b；反應 2026-12-25 由「熔爐」改名「熔鑄」，因為「熔爐」是合成臺）
         SetTile(x, y, z, EMaterialType::Lava);
 }
 
