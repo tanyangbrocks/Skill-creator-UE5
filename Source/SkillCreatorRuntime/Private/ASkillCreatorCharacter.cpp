@@ -416,6 +416,8 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         }
     }
 
+    TickEating(DeltaTime);
+
     // 飽足不足（2026-12-25 你定；docs/設定-食物與藥水.md §八）：
     //  ① 飽足 <30：每 3 秒加 1 層虛弱（每層照虛弱原規則獨立倒數 3 秒）；回到 30 以上只是不再加。
     //  ② 飽足＝0：套用「飢餓」（每秒 5% 最大生命、所有回血無效），飽足 >0 就移除。
@@ -1658,6 +1660,7 @@ static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacem
 
 void ASkillCreatorCharacter::OnMine()
 {
+    if (bEating) return;   // 吃東西時手被占用
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
     // rising-edge 防止長按期間每幀重複使用（同 bRightMouseWasPressed 同款防重複機制）。
     if (InventoryComp)
@@ -1965,6 +1968,7 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
 
 void ASkillCreatorCharacter::OnPlace()
 {
+    if (bEating) return;
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
 
@@ -2186,6 +2190,7 @@ void ASkillCreatorCharacter::OnMineReleased()
 // 不阻塞本計畫其餘部分，等該文件的攻擊框架決策確定後再接上真正的傷害判定）。
 void ASkillCreatorCharacter::OnPrimaryTap()
 {
+    if (bEating) return;
     if (!InventoryComp || bIsCarrying) return;  // 拿取中不可攻擊
     const FItemStack& Active = InventoryComp->GetActiveItem();
     if (!Active.IsEmpty() && FItemRegistry::Get(Active.ItemId).bIsConsumable)
@@ -2200,7 +2205,7 @@ void ASkillCreatorCharacter::OnPrimaryTap()
 // 「道具」子分類規格沒有舉例，效果系統留待規格補充後設計，這裡先消耗 1 個並佔位）
 void ASkillCreatorCharacter::UseConsumable()
 {
-    if (!InventoryComp) return;
+    if (!InventoryComp || bEating) return;   // 吃東西時手被占用，不能再用道具
     const int32 Idx = InventoryComp->ActiveHotbarIndex;
     if (!InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
 
@@ -2235,26 +2240,21 @@ void ASkillCreatorCharacter::UseConsumable()
     }
 
     const FItemData& FoodData = FItemRegistry::Get(ItemId);
-    // 食物（2026-12-25 你定）：飽足已滿（＝100）不能再吃，提示「吃不下」，不消耗
-    if (FoodData.bIsFood && StateComp && StateComp->Hunger >= UCharacterStateComponent::MaxHunger)
+    if (FoodData.bIsFood && StateComp)
     {
-        if (GEngine) GEngine->AddOnScreenDebugMessage(9903, 2.f, FColor::Yellow, TEXT("吃不下"));
+        if (bEating) return;   // 正在吃，手被占用
+        // 食物（2026-12-25 你定）：飽足已滿（＝100）不能再吃，提示「吃不下」，不消耗
+        if (StateComp->Hunger >= UCharacterStateComponent::MaxHunger)
+        {
+            if (GEngine) GEngine->AddOnScreenDebugMessage(9903, 2.f, FColor::Yellow, TEXT("吃不下"));
+            return;
+        }
+        // 開始吃：固定 1 秒，結束時才消耗與生效（FinishEating）
+        bEating = true; EatTimer = EatSeconds; EatSlot = Idx;
         return;
     }
 
     InventoryComp->Consume(Idx, 1);
-
-    if (FoodData.bIsFood && StateComp)
-    {
-        // 順序：先恢復飽足並解除飢餓，附帶回血才結算（飢餓期間回血無效，所以要先解除；我補的，待確認）
-        StateComp->RestoreHunger(FoodData.FoodSatiety);
-        if (FoodData.FoodThirst > 0.f) StateComp->RestoreThirst(FoodData.FoodThirst);
-        if (StateComp->Hunger > 0.f && SpecialStatusComp)
-            SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
-        if (FoodData.FoodHeal > 0.f) RestoreHp(FoodData.FoodHeal);
-        if (FoodData.FoodMp > 0.f && ActiveManaSlots.Num() > 0)
-            ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + FoodData.FoodMp);
-    }
 
     // 物品元素：施加到使用者自身 AuraComp（藥水/食物的元素效果）
     if (AuraComp)
@@ -2263,6 +2263,47 @@ void ASkillCreatorCharacter::UseConsumable()
         if (ItemElem != ESkillElementType::None)
             AuraComp->ApplyImmediate(ItemElem, UElementalAuraComponent::DefaultAuraDuration, this);
     }
+}
+
+// ── 食用（固定 1 秒；2026-12-25）──────────────────────────────────────────
+void ASkillCreatorCharacter::CancelEating(const TCHAR* Why)
+{
+    bEating = false; EatTimer = 0.f; EatSlot = -1;
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9904, 1.5f, FColor::Yellow, Why);
+}
+
+void ASkillCreatorCharacter::TickEating(float DeltaTime)
+{
+    if (!bEating) return;
+    // 中斷條件【我補的，待確認】：死亡、換了手持物、食物沒了、被行動封鎖（暈眩、結凍等）
+    const bool bSlotOk = InventoryComp && InventoryComp->ActiveHotbarIndex == EatSlot
+        && InventoryComp->Slots.IsValidIndex(EatSlot) && !InventoryComp->Slots[EatSlot].IsEmpty()
+        && FItemRegistry::Get(InventoryComp->Slots[EatSlot].ItemId).bIsFood;
+    if (!IsAlive() || !bSlotOk) { CancelEating(TEXT("吃到一半被打斷")); return; }
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { CancelEating(TEXT("吃到一半被打斷")); return; }
+    EatTimer -= DeltaTime;
+    if (EatTimer <= 0.f) FinishEating();
+}
+
+void ASkillCreatorCharacter::FinishEating()
+{
+    const int32 Idx = EatSlot;
+    bEating = false; EatTimer = 0.f; EatSlot = -1;
+    if (!InventoryComp || !StateComp || !InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
+    const FItemData FoodData = FItemRegistry::Get(InventoryComp->Slots[Idx].ItemId);
+    if (!FoodData.bIsFood) return;
+    InventoryComp->Consume(Idx, 1);
+    // 順序：先恢復飽足並解除飢餓，附帶回血才結算（飢餓期間回血無效，所以要先解除；我補的，待確認）
+    StateComp->RestoreHunger(FoodData.FoodSatiety);
+    if (FoodData.FoodThirst > 0.f) StateComp->RestoreThirst(FoodData.FoodThirst);
+    if (StateComp->Hunger > 0.f && SpecialStatusComp)
+        SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
+    if (FoodData.FoodHeal > 0.f) RestoreHp(FoodData.FoodHeal);
+    if (FoodData.FoodMp > 0.f && ActiveManaSlots.Num() > 0)
+        ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + FoodData.FoodMp);
+    // 物品元素施加到自身
+    if (AuraComp && FoodData.Element != ESkillElementType::None)
+        AuraComp->ApplyImmediate(FoodData.Element, UElementalAuraComponent::DefaultAuraDuration, this);
 }
 
 // 滑鼠右鍵鬆開：重置 rising-edge 狀態，讓下次按下能再次觸發放置（對應 Main.cs:1255 _rightWasPressed）
@@ -2275,6 +2316,7 @@ void ASkillCreatorCharacter::OnPlaceReleased()
 
 void ASkillCreatorCharacter::PerformGuard()
 {
+    if (bEating) return;   // 防禦要用手
     if (!IsAlive() || IsFlying()) return;
     MovementState = EPlayerMovementState::Guarding;
     ApplyMovementState();

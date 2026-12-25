@@ -428,6 +428,15 @@ private:
     void OnPrimaryTap();
     bool bMineWasPressed = false;
     void UseConsumable();
+    // 食用（2026-12-25 你定）：固定 1 秒；期間可做不需要用手的動作（移動、跳躍、閃避等），
+    // 用手的動作（採掘、放置、攻擊、防禦、再使用道具）被擋。吃的「動作」（動畫）之後加，時間固定 1 秒。
+    static constexpr float EatSeconds = 1.f;
+    bool  bEating   = false;
+    float EatTimer  = 0.f;
+    int32 EatSlot   = -1;
+    void  TickEating(float DeltaTime);
+    void  FinishEating();
+    void  CancelEating(const TCHAR* Why);
 
     // 放置目標格是否被玩家/敵人佔據（對應 Main.cs:1654 OccupiedByEntity）
     bool IsTileOccupiedByEntity(const FIntVector& Pos) const;
