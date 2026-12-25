@@ -44,6 +44,9 @@ public:
 
     FSpawnData ComputeSpawnPoint(const FTileWorld3D& World) const;
 
+    // 結構規劃器（偵錯指令與測試用；InitTerrainParams 之後才有）
+    const FStructurePlanner* GetStructurePlanner() const { return StructurePlanner.Get(); }
+
     bool IsChunkGenerated(FIntVector CC) const { return GeneratedChunks.Contains(CC); }
 
     // 是否還有已排程但尚未套用的背景 thread chunk（CreateWorld 同步預生成等待用）

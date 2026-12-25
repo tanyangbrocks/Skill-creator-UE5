@@ -35,6 +35,8 @@ public:
     const TArray<FStructureDef>& GetDefs() const { return Defs; }
     int32 FindDefIndex(FName Id) const;
     FIntPoint GetSpawn() const { return SpawnXZ; }
+    int32 GetSeed() const { return Seed; }
+    int32 GetWorldHeight() const { return WorldHeight; }
 
 private:
     struct FCand
