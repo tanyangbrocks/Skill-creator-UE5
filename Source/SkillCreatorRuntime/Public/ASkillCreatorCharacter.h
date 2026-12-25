@@ -349,6 +349,8 @@ private:
     // S-4 防禦/彈反計時器（6 幀 @ 60fps ≈ 100ms）
     static constexpr float ParryWindowSec = 6.f / 60.f;
     bool bInParryWindow = false;
+    // 空中按 X 的「快速墜落」算攻擊（下砸），這一次落地不算墜落傷害（2026-12-24 使用者決定）
+    bool bFastFallAttack = false;
     FTimerHandle ParryWindowTimer;
 
     // S-2 攻擊蓄力狀態

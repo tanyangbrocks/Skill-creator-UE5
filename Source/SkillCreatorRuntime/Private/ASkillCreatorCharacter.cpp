@@ -1180,7 +1180,9 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     // 飛行狀態不算；取消飛行後落地照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣），
     // 取消飛行只讓重力接手，所以傷害隨落下高度增加。
     // K 與安全閾值是暫代值（ImpactDamage.h）。
-    if (MovementState != EPlayerMovementState::Flying && FallSpeedZ > 1.f)
+    const bool bWasFastFallAttack = bFastFallAttack;
+    bFastFallAttack = false;
+    if (MovementState != EPlayerMovementState::Flying && !bWasFastFallAttack && FallSpeedZ > 1.f)
     {
         const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
         const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
@@ -2244,6 +2246,7 @@ void ASkillCreatorCharacter::StartFastFall()
 {
     if (IsFlying()) { FlyDown(); return; }
     if (!GetCharacterMovement()->IsFalling()) return;
+    bFastFallAttack = true;   // 快速墜落算攻擊，這次落地不計墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 
