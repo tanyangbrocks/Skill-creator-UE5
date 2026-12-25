@@ -10,6 +10,7 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
     DiskAttempted.Empty();
     DebugLoadLogCount = 0;
     MapGen.InitTerrainParams(WorldW, WorldH, WorldD, Seed);
+    MapGen.SetStructureSaveDir(WorldDir);   // 結構占領／解放狀態（structures.txt）
     UE_LOG(LogTemp, Log, TEXT("[Streaming] Init: WorldDir=%s Seed=%d"), *WorldDir, Seed);
 
     // 2026-06-23：換世界（AVoxelWorldActor::ReinitializeForWorld）也會呼叫到這裡。

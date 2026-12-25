@@ -115,3 +115,13 @@
 | `Structure.Goto <結構Id> [inside]` | 傳送到 6000 格內最近的該種結構。地表／空中／海床結構傳到結構旁 14 格高；**地下結構預設傳到地表上方**（並印出要往下挖幾格），加 `inside` 才傳進空腔（可能掉進還沒生成的區塊） |
 | `Structure.Stats [區域半徑=2]` | 統計玩家周圍 (2n+1)² 個區域內每種結構的數量與合格單元數；超出上下限的區域用紅字列出（請回報種子與區域座標） |
 **電腦端實機建議流程**：開新世界 → `Structure.Defs`（確認 15 種、模板有） → `Structure.Stats 3`（看數量） → `Structure.Goto GoblinStronghold`、`Structure.Goto CityState`（出生點保證，確認蓋章與接縫） → `Structure.Here`（在海邊、島上確認群系） → 回報種子、位置、截圖。
+
+## 八、P6-1 占領的資料層與狀態存檔（2026-12-25 已寫、未編譯；世界觀相關，全部資料驅動）
+設計：`docs/設定-生物群系與地形.md` §十一、§十二。**只做不需要敵人與 NPC 就能做的部分**；刷怪、俘虜、解放判定、商人營業要等敵人與 NPC 系統（專屬生物你說先稍等）。
+- [x] **資料表**（`StructureOccupation.h`、`StructureOccupation.cpp`）：`FOccupationRule`（機率 25%、區域至少留 1 座自由、最多 1 座被占領、解放物價 ×0.9）、`FOccupierDef`（Id、名稱、權重 60／40、合適的群系、編隊 Id、俘虜編隊 Id、外觀疊加模板 Id）、`FSquadDef`（成員＝敵人類型 **Id（FName）**×數量區間、頭目、補怪間隔）。哥布林、鬼族只是兩列資料；敵人 Id（`Goblin`、`GhostWarrior`…）是佔位字串，敵人系統做好後對應。
+- [x] **初始狀態（純函數）**：`FStructureOccupation::InitialState`：機率 → 區域保底（至少 1 座自由、最多 1 座被占領、區域只有 1 座＝自由）→ 出生點保證的那座永遠自由 → 依所在群系挑占領者（合適者依權重抽選；沒有合適者用第一個＝哥布林）。只由種子決定。
+- [x] **狀態表**：`FStructureStateTable`（thread-safe；只存「與初始狀態不同的」覆寫；`<世界資料夾>/structures.txt`，每行 `結構Id|狀態|占領者|俘虜已釋放`；狀態與占領者全是 FName 字串）。`FMapGenerator3D` 持有一份，換世界時重建，`ChunkStreamingManager::Init` 傳入資料夾並讀檔。
+- [x] **占領外觀**：疊加模板 `CityState_Occupied_Goblin`（廣場木柵、4 處營火、2 個木牢籠）、`CityState_Occupied_Ghost`（6 根黑曜石柱、黑曜石地磚）；共通：城牆 3 處缺口、3 間民宅燒毀（灰燼＋屋頂破洞）。蓋章時狀態是 Occupied 才疊。**已生成的區塊不會重蓋**（外觀只在 chunk 第一次生成時決定）。
+- [x] **偵錯**：`Structure.List` 顯示狀態；`Structure.Occupation`（附近有占領規則的結構的狀態、占領者、編隊）；`Structure.State <Id> <Free|Occupied|Liberated> [占領者]`（設定並存檔）。
+- [x] **測試**：`VoxelWorld.Structure.Occupation`（規則表完整、30 種子×36 區域：每區域最多 1 座被占領、至少留 1 座、區域只有 1 座不占領、出生點城邦自由、占領者在登錄表、初始狀態可重現、狀態表存檔往返、城牆缺口）。
+- [ ] 還沒做（等敵人與 NPC）：依 `FSquadDef` 刷怪與補怪、牢籠俘虜 NPC、擊敗頭目→解放（改狀態＋怪物撤走＋NPC 營業＋物價係數）、被占領期間商人不營業。**介面預留**：解放時呼叫 `FStructureStateTable::Set(結構Id, {Liberated, 占領者, 俘虜已釋放})`；物價係數取 `FOccupationRule::LiberatedPriceMul`。

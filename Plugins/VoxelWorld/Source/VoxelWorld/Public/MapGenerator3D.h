@@ -6,6 +6,7 @@
 
 class FTileWorld3D;
 class FStructurePlanner;
+class FStructureStateTable;
 
 struct VOXELWORLD_API FSpawnData
 {
@@ -46,6 +47,10 @@ public:
 
     // 結構規劃器（偵錯指令與測試用；InitTerrainParams 之後才有）
     const FStructurePlanner* GetStructurePlanner() const { return StructurePlanner.Get(); }
+    // 結構狀態表（占領／解放；只存與初始狀態不同的覆寫）。換世界時 InitTerrainParams 會重建
+    FStructureStateTable* GetStructureStates() const { return StructureStates.Get(); }
+    // 設定世界存檔資料夾：結構狀態存在 <資料夾>/structures.txt，並在此讀入（空字串＝不存檔）
+    void SetStructureSaveDir(const FString& WorldDir);
 
     bool IsChunkGenerated(FIntVector CC) const { return GeneratedChunks.Contains(CC); }
 
@@ -77,6 +82,7 @@ private:
 
     // 結構規劃器（InitTerrainParams 時建立；之後唯讀，快取加鎖，背景 thread 可共用）。docs/plan-biome-structure-generation.md
     TSharedPtr<FStructurePlanner> StructurePlanner;
+    TSharedPtr<FStructureStateTable> StructureStates;
 
     TSet<FIntVector>                                         GeneratedChunks;
     TSet<FIntVector>                                         InFlightChunks;
@@ -88,7 +94,8 @@ private:
     static void ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                   const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
                                   TArray<FTileCell>& OutCells,
-                                  const FStructurePlanner* Planner = nullptr);
+                                  const FStructurePlanner* Planner = nullptr,
+                                  const FStructureStateTable* States = nullptr);
 
     // ── per-chunk 後處理（靜態，thread-safe，僅操作 OutCells buffer）──────
     static void PlaceOreVeinsInChunk(TArray<FTileCell>& Cells, FIntVector CC,

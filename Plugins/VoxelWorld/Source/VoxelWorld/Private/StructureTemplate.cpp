@@ -264,6 +264,48 @@ TArray<FStructureTemplate> FStructureTemplateRegistry::BuildDefaultTemplates()
         FStampOp Beacon = Op(EStampShape::Box, M::Torch); Beacon.HX = 1.f; Beacon.HZ = 1.f; Beacon.Y0 = -1.1f; Beacon.Y1 = -1.0f; T.Ops.Add(Beacon);
         Out.Add(MoveTemp(T));
     }
+    // ── 城邦被占領的外觀（疊在 CityState 之上；世界觀相關，之後會調整）──
+    // 共通：城牆 3 處缺口、3 間民宅燒毀（灰燼、屋頂破洞）；各占領者再加自己的標記
+    auto AddOccupiedCommon = [&](FStructureTemplate& T)
+    {
+        const float Ang[3] = { 0.52f, 2.62f, 4.54f };                      // 30°、150°、260°
+        for (int32 i = 0; i < 3; ++i)
+        {
+            FStampOp Breach = Op(EStampShape::Box, M::Air); Breach.OffX = FMath::Cos(Ang[i]); Breach.OffZ = FMath::Sin(Ang[i]); Breach.HX = 6.f; Breach.HZ = 6.f; Breach.Y0 = -1.f; Breach.Y1 = -0.04f; T.Ops.Add(Breach);
+        }
+        const float Burnt[3][2] = { {0.3f, 0.3f}, {-0.3f, -0.3f}, {-0.6f, 0.3f} };   // 與 CityState 民宅位置對應
+        for (int32 i = 0; i < 3; ++i)
+        {
+            FStampOp Ash = Op(EStampShape::Box, M::Ash); Ash.When = EStampWhen::OnlyOverSolid; Ash.OffX = Burnt[i][0]; Ash.OffZ = Burnt[i][1]; Ash.HX = 6.f; Ash.HZ = 5.f; Ash.Y0 = -0.45f; Ash.Y1 = 0.f; Ash.Prob = 0.55f; Ash.Salt = 91 + i; T.Ops.Add(Ash);
+            FStampOp Hole = Op(EStampShape::Box, M::Air); Hole.OffX = Burnt[i][0]; Hole.OffZ = Burnt[i][1]; Hole.HX = 6.f; Hole.HZ = 5.f; Hole.Y0 = -0.45f; Hole.Y1 = -0.35f; Hole.Prob = 0.25f; Hole.Salt = 95 + i; T.Ops.Add(Hole);
+        }
+    };
+    {   // 哥布林占領：廣場木柵、營火（火把）、牢籠
+        FStructureTemplate T; T.Id = "CityState_Occupied_Goblin";
+        AddOccupiedCommon(T);
+        FStampOp Palisade = Op(EStampShape::Ring, M::Wood); Palisade.When = EStampWhen::OnlyOverAir; Palisade.RadFrac = 0.35f; Palisade.ThickAbs = 1.f; Palisade.Y0 = -0.3f; Palisade.Y1 = 0.f; T.Ops.Add(Palisade);
+        const float Fire[4][2] = { {0.2f,0.2f}, {-0.2f,0.2f}, {0.2f,-0.2f}, {-0.2f,-0.2f} };
+        for (int32 i = 0; i < 4; ++i)
+        {
+            FStampOp F = Op(EStampShape::Box, M::Torch); F.When = EStampWhen::OnlyOverAir; F.OffX = Fire[i][0]; F.OffZ = Fire[i][1]; F.HX = 1.f; F.HZ = 1.f; F.Y0 = -0.04f; F.Y1 = 0.f; T.Ops.Add(F);
+        }
+        for (int32 i = 0; i < 2; ++i)
+        {
+            FStampOp Cage = Op(EStampShape::Box, M::Wood); Cage.When = EStampWhen::OnlyOverAir; Cage.bHollow = true; Cage.OffX = 0.12f + 0.12f * i; Cage.OffZ = -0.12f; Cage.HX = 3.f; Cage.HZ = 3.f; Cage.Y0 = -0.2f; Cage.Y1 = 0.f; T.Ops.Add(Cage);
+        }
+        Out.Add(MoveTemp(T));
+    }
+    {   // 鬼族占領：黑曜石柱、黑曜石地磚
+        FStructureTemplate T; T.Id = "CityState_Occupied_Ghost";
+        AddOccupiedCommon(T);
+        for (int32 i = 0; i < 6; ++i)
+        {
+            const float A = i * (2.f * PI / 6.f);
+            FStampOp Pillar = Op(EStampShape::Cylinder, M::Obsidian); Pillar.When = EStampWhen::OnlyOverAir; Pillar.OffX = FMath::Cos(A) * 0.3f; Pillar.OffZ = FMath::Sin(A) * 0.3f; Pillar.RadFrac = 0.015f; Pillar.Y0 = -0.4f; Pillar.Y1 = 0.f; T.Ops.Add(Pillar);
+        }
+        FStampOp Tiles = Op(EStampShape::Cylinder, M::Obsidian); Tiles.When = EStampWhen::OnlyOverSolid; Tiles.RadFrac = 0.5f; Tiles.Y0 = 0.f; Tiles.Y1 = 0.f; Tiles.Prob = 0.25f; Tiles.Salt = 99; T.Ops.Add(Tiles);
+        Out.Add(MoveTemp(T));
+    }
     return Out;
 }
 

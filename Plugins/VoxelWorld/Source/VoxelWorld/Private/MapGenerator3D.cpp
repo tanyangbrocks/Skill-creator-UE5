@@ -9,6 +9,7 @@
 #include "StructurePlanner.h"
 #include "StructureRegistry.h"
 #include "StructureTemplate.h"
+#include "StructureOccupation.h"
 #include "MaterialRegistry.h"
 
 THIRD_PARTY_INCLUDES_START
@@ -40,6 +41,14 @@ void FMapGenerator3D::InitTerrainParams(int32 Width, int32 Height, int32 Depth, 
     // 結構規劃器（出生點＝與 ComputeSpawnPoint 相同的 XZ）
     const FIntPoint SpawnXZ(WorldW > 0 ? WorldW / 2 : 0, WorldD > 0 ? WorldD / 2 : 0);
     StructurePlanner = MakeShared<FStructurePlanner>(FStructureRegistry::GetAll(), WorldSeed, WorldH, SpawnXZ);
+    StructureStates = MakeShared<FStructureStateTable>();   // 換世界：舊世界的占領狀態不帶過來
+}
+
+void FMapGenerator3D::SetStructureSaveDir(const FString& WorldDir)
+{
+    if (!StructureStates) return;
+    StructureStates->SetSavePath(WorldDir.IsEmpty() ? FString() : WorldDir / TEXT("structures.txt"));
+    StructureStates->Load();
 }
 
 void FMapGenerator3D::ResetGenerationState()
@@ -64,7 +73,7 @@ int32 FMapGenerator3D::GetHeightAt(int32 WorldX, int32 WorldZ) const
 // ============================================================
 // 結構蓋章（docs/plan-biome-structure-generation.md P3-2）
 // ============================================================
-static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVector CC, int32 Seed, int32 WorldH, TArray<FTileCell>& Cells)
+static void StampStructuresIntoChunk(const FStructurePlanner& Planner, const FStructureStateTable* States, FIntVector CC, int32 Seed, int32 WorldH, TArray<FTileCell>& Cells)
 {
     constexpr int32 S = WorldScale::ChunkSize;
     const int32 X0 = CC.X * S, Y0 = CC.Y * S, Z0 = CC.Z * S;
@@ -75,6 +84,18 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVecto
         if (DefIdx == INDEX_NONE) continue;
         const FStructureTemplate* Tmpl = FStructureTemplateRegistry::Find(Planner.GetDefs()[DefIdx].TemplateId);
         if (!Tmpl) continue;   // 還沒有模板的結構：只有規劃、不蓋章
+        // 被占領的外觀（疊在原模板上）：狀態＝覆寫表或初始決定；只有「Occupied」才疊
+        const FStructureTemplate* Overlay = nullptr;
+        if (States)
+        {
+            if (const FOccupationRule* Rule = FOccupationRegistry::FindRule(P.DefId))
+            {
+                const FStructureState St = States->Get(Planner, P);
+                if (St.State == StructureStateId::Occupied())
+                    if (const FOccupierDef* Occ = FOccupationRegistry::FindOccupier(*Rule, St.Occupier))
+                        Overlay = FStructureTemplateRegistry::Find(Occ->OverlayTemplateId);
+            }
+        }
         // 垂直與水平的快速排除（模板操作最遠到 Radius＋16、垂直 ±(HalfHeight＋1)）
         if (Y0 + S - 1 < P.Center.Y - P.HalfHeight - 1 || Y0 > P.Center.Y + P.HalfHeight + 1) continue;
         if (X0 + S - 1 < P.Center.X - P.Radius - 16 || X0 > P.Center.X + P.Radius + 16) continue;
@@ -89,9 +110,11 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVecto
             const int32 Idx = lz * S * S + ly * S + lx;
             const EMaterialType Orig = static_cast<EMaterialType>(Cells[Idx].MaterialID);
             if (!Tmpl->bOverwriteWater && FMaterialRegistry::IsWater(Orig)) continue;   // 預設不覆蓋水體（地表水池、海）；沉船等模板可允許
-            EMaterialType NewMat;
-            if (EvalStructureCell(*Tmpl, P, X0 + lx, wy, Z0 + lz, Orig, (uint32)Seed, NewMat))
-                Cells[Idx].MaterialID = static_cast<uint8>(NewMat);
+            EMaterialType Cur = Orig, NewMat = Orig;
+            bool bChanged = false;
+            if (EvalStructureCell(*Tmpl, P, X0 + lx, wy, Z0 + lz, Orig, (uint32)Seed, NewMat)) { Cur = NewMat; bChanged = true; }
+            if (Overlay && EvalStructureCell(*Overlay, P, X0 + lx, wy, Z0 + lz, Cur, (uint32)Seed, NewMat)) { Cur = NewMat; bChanged = true; }
+            if (bChanged) Cells[Idx].MaterialID = static_cast<uint8>(Cur);
         }
     }
 }
@@ -110,7 +133,8 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, FIntVecto
 void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                         const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
                                         TArray<FTileCell>& OutCells,
-                                        const FStructurePlanner* Planner)
+                                        const FStructurePlanner* Planner,
+                                        const FStructureStateTable* States)
 {
     // 2026-12-25：高度、溫度、濕度、品種噪聲全部走共用的 FWorldNoise（docs/plan-biome-structure-generation.md P1-2）
     const FWorldNoise Noise(Seed, Height, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
@@ -267,7 +291,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     AddDecorInChunk(OutCells, CC, Seed);
 
     // 結構蓋章（最後一步；純座標函數，跨 chunk 接縫連續）
-    if (Planner) StampStructuresIntoChunk(*Planner, CC, Seed, Height, OutCells);
+    if (Planner) StampStructuresIntoChunk(*Planner, States, CC, Seed, Height, OutCells);
 }
 
 // ============================================================
@@ -304,13 +328,14 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
         // 拷貝水池佈局（POD 陣列）進閉包，背景 thread 只讀，thread-safe
         TArray<FSurfaceWaterPool::FPoolDesc> Pools = WaterPool.GetPools();
         TSharedPtr<FStructurePlanner> Planner = StructurePlanner;   // 共用規劃器（快取加鎖，thread-safe）
+        TSharedPtr<FStructureStateTable> States = StructureStates;  // 結構狀態表（加鎖，thread-safe）
 
         UE::Tasks::Launch(UE_SOURCE_LOCATION,
-            [CC, Seed, Height, Queue, Pools = MoveTemp(Pools), Planner]()
+            [CC, Seed, Height, Queue, Pools = MoveTemp(Pools), Planner, States]()
             {
                 FPendingChunk P;
                 P.Coord = CC;
-                ComputeChunkData(CC, Seed, Height, Pools, P.Cells, Planner.Get());
+                ComputeChunkData(CC, Seed, Height, Pools, P.Cells, Planner.Get(), States.Get());
                 Queue->Enqueue(MoveTemp(P));
             });
     }
