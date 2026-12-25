@@ -1177,10 +1177,9 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     JumpCount = 0;
 
     // 墜落傷害（docs/設定-擊退.md §六）：撞擊動能 ½mv²，v＝落地前的下落速度（格/秒）；真實傷害。
-    // 飛行狀態不算；K 與安全閾值是暫代值（ImpactDamage.h）。
-    const bool bSkipFallDmg = bSkipNextFallDamage;
-    bSkipNextFallDamage = false;
-    if (MovementState != EPlayerMovementState::Flying && !bSkipFallDmg && FallSpeedZ > 1.f)
+    // 飛行狀態不算；取消飛行的快速落地（FlyDown）也照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣）。
+    // K 與安全閾值是暫代值（ImpactDamage.h）。
+    if (MovementState != EPlayerMovementState::Flying && FallSpeedZ > 1.f)
     {
         const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
         const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
@@ -1325,7 +1324,6 @@ void ASkillCreatorCharacter::FlyDown()
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
     // 向下衝量 = 3x WalkSpeed（讓玩家快速落地）
-    bSkipNextFallDamage = true;   // 快速落地是刻意的衝刺，這次落地不扣墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 
