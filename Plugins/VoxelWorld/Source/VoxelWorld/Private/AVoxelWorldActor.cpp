@@ -473,6 +473,27 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     DiagKeyMask = 0; DiagMaxSpeed = 0.f;
                 }
             }
+            // 腳下格子資料：從腳下往下 8 格，列出材質代號；再列出腳下 3x3 範圍的地表最高格 Y，
+            // 用來分辨「資料本身是空的（生成問題）」還是「資料是實心但畫不出來（算繪問題）」
+            {
+                const int32 CTX = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm);
+                const int32 CTZ = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
+                const int32 CVY = FMath::Clamp(FMath::FloorToInt(TileWorld.Height - Loc.Z / WorldScale::TileSizeCm), 0, TileWorld.Height - 1);
+                FString Col;
+                for (int32 y = FMath::Max(CVY - 2, 0); y < FMath::Min(CVY + 8, TileWorld.Height); ++y)
+                    Col += FString::Printf(TEXT("%d "), static_cast<int32>(TileWorld.GetTile(CTX, y, CTZ)));
+                FString Around;
+                for (int32 dz = -1; dz <= 1; ++dz)
+                for (int32 dx = -1; dx <= 1; ++dx)
+                {
+                    int32 Top = -1;
+                    for (int32 y = 0; y < TileWorld.Height; ++y)
+                        if (TileWorld.GetTile(CTX + dx, y, CTZ + dz) != EMaterialType::Air) { Top = y; break; }
+                    Around += FString::Printf(TEXT("%d "), Top);
+                }
+                UE_LOG(LogTemp, Log, TEXT("[ColumnDiag] 腳下格(%d,%d) 玩家所在Y=%d；Y=%d起往下材質代號：%s｜周圍3x3地表Y：%s"),
+                    CTX, CTZ, CVY, FMath::Max(CVY - 2, 0), *Col, *Around);
+            }
             FHitResult Hit;
             FCollisionQueryParams QP(SCENE_QUERY_STAT(VoxelDiag), false);
             const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), ECC_Visibility, QP);

@@ -2,6 +2,8 @@
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputKeyEventArgs.h"
+#include "Slate/SObjectWidget.h"
+#include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
@@ -242,10 +244,39 @@ class FPanelKeyForwarder : public IInputProcessor
 {
 public:
     explicit FPanelKeyForwarder(ASkillCreatorHUD* InHud) : Hud(InHud) {}
-    virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
+    virtual void Tick(const float Dt, FSlateApplication& SlateApp, TSharedRef<ICursor>) override
+    {
+        // 診斷：面板開著時，每 2 秒記下「滑鼠底下是哪些控制項」與「鍵盤焦點在哪」，找出是什麼擋住點擊
+        if (!Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) { DiagTimer = 0.f; return; }
+        DiagTimer += Dt;
+        if (DiagTimer < 2.f) return;
+        DiagTimer = 0.f;
+        const FVector2D Pos = SlateApp.GetCursorPos();
+        FWidgetPath Path = SlateApp.LocateWindowUnderMouse(Pos, SlateApp.GetInteractiveTopLevelWindows(), false);
+        FString Chain;
+        const int32 Num = Path.Widgets.Num();
+        for (int32 i = FMath::Max(0, Num - 10); i < Num; ++i)
+        {
+            const TSharedRef<SWidget> W = Path.Widgets[i].Widget;
+            FString Item = W->GetType().ToString();
+            if (W->GetType() == FName("SObjectWidget"))
+                if (UUserWidget* UW = StaticCastSharedRef<SObjectWidget>(W)->GetWidgetObject())
+                    Item += TEXT("(") + UW->GetName() + TEXT(")");
+            Chain += Item + TEXT(" > ");
+        }
+        TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget();
+        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 滑鼠(%.0f,%.0f) 底下共%d層；最底10層：%s｜鍵盤焦點=%s｜轉送器本期收到按鍵=%d"),
+            Pos.X, Pos.Y, Num, *Chain, Focus.IsValid() ? *Focus->GetType().ToString() : TEXT("無"), KeysSeen);
+        KeysSeen = 0;
+    }
     virtual const TCHAR* GetDebugName() const override { return TEXT("PanelKeyForwarder"); }
     virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override
     {
+        if (!E.IsRepeat() && Hud.IsValid() && Hud->IsAnyModalPanelOpen())
+        {
+            ++KeysSeen;
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 面板開著收到按鍵 %s"), *E.GetKey().ToString());
+        }
         if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
         const FKey K = E.GetKey();
         if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G) return false;   // 開關面板用到的鍵
@@ -266,6 +297,8 @@ public:
     }
 private:
     TWeakObjectPtr<ASkillCreatorHUD> Hud;
+    float DiagTimer = 0.f;
+    int32 KeysSeen = 0;
 };
 
 bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
