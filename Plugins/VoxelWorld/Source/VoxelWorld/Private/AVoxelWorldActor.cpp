@@ -1,4 +1,6 @@
 #include "AVoxelWorldActor.h"
+#include "RenderCore.h"
+#include "RHI.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
@@ -358,15 +360,34 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     if (GY >= 0) DataGroundTopZ = static_cast<float>(TileWorld.Height - GY) * WorldScale::TileSizeCm;
                 }
 
+                // 玩家周圍 LoadUnits 格（含垂直全層）的網格都建好、背景也沒在建，才放人（不然進去只看到腳下一小塊，其餘幾分鐘後才長出來）
+                int32 AreaDone = 0, AreaTotal = 0;
+                {
+                    constexpr int32 LoadUnits = 24;
+                    const int32 MCSideTiles = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
+                    const int32 R  = FMath::DivideAndRoundUp(LoadUnits * WorldScale::GrainCurrent, MCSideTiles);
+                    const int32 MX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
+                    const int32 MZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+                    const int32 MCLayerCount = FMath::DivideAndRoundUp(TileWorld.Height, MCSideTiles);
+                    for (int32 dx = -R; dx <= R; ++dx)
+                    for (int32 dz = -R; dz <= R; ++dz)
+                    for (int32 my = 0; my < MCLayerCount; ++my)
+                    {
+                        const FIntVector MC3(MX + dx, my, MZ + dz);
+                        ++AreaTotal;
+                        if (CreatedMegaChunks.Contains(MC3) && !MCInFlight.Contains(MC3)) ++AreaDone;
+                    }
+                }
+                const bool bAreaOk = AreaDone >= AreaTotal;
                 const double HeldSec = HNow - HoldPlayerStartSec;
-                const bool bTraceReady = bTraceHit && bColumnOk;
-                const bool bDataReady  = bColumnOk && DataGroundTopZ >= 0.f && HeldSec > 2.5;   // 給碰撞烘焙 2.5 秒
+                const bool bTraceReady = bTraceHit && bColumnOk && bAreaOk;
+                const bool bDataReady  = bColumnOk && bAreaOk && DataGroundTopZ >= 0.f && HeldSec > 2.5;   // 給碰撞烘焙 2.5 秒
                 const bool bReady      = bTraceReady || bDataReady;
-                const bool bTimeout    = HeldSec > HoldPlayerTimeoutSec;
+                const bool bTimeout    = HeldSec > FMath::Max(HoldPlayerTimeoutSec, 150.f);
                 static double LastHoldLog = 0.0;
                 if (LoadingTextBlock.IsValid())
                     LoadingTextBlock->SetText(FText::FromString(FString::Printf(
-                        TEXT("載入地形中…\n已建好 %d 個網格・已等待 %.0f 秒"), CreatedMegaChunks.Num(), HeldSec)));
+                        TEXT("載入地形中…\n周圍地形 %d / %d・已等待 %.0f 秒"), AreaDone, AreaTotal, HeldSec)));
                 if (HNow - LastHoldLog > 5.0)
                 {
                     LastHoldLog = HNow;
@@ -405,6 +426,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     PerfAcc[0] * 1000.0 / PerfFrames, PerfAcc[1] * 1000.0 / PerfFrames, PerfAcc[2] * 1000.0 / PerfFrames,
                     PerfAcc[3] * 1000.0 / PerfFrames, PerfAcc[4] * 1000.0 / PerfFrames, PerfFrames,
                     TileWorld.GetActiveChunks().Num(), MeshJobs.Num());
+                UE_LOG(LogTemp, Log, TEXT("[PerfDiag] 引擎計時 ms：遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f（影格間隔=%.1f）"),
+                    FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+                    FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), DeltaTime * 1000.f);
                 for (double& A : PerfAcc) A = 0.0;
                 PerfFrames = 0;
             }
@@ -520,7 +544,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     PerfAcc[1] += FPlatformTime::Seconds() - PT1;   // DECO diff + SaveAndEvict 之後到這裡
     const double PT2 = FPlatformTime::Seconds();
     // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
-    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < 4; )
+    const bool bFast = bHoldingPlayer;   // 載入畫面蓋著時，把每幀預算放寬，盡快建完周圍地形
+    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < (bFast ? 16 : 4); )
     {
         if (MeshJobs[i].Fut.IsReady())
         {
@@ -575,18 +600,18 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // 2026-12-25：改依時間預算（每幀約 6ms，至少建 1 個、最多 8 個）。原本「每幀 2 個」是給 64³ 大網格訂的，
     // 網格縮小後 14000 個要排 10 分鐘以上。
     const double NowSec = FPlatformTime::Seconds();
-    const double FrameBudgetEnd = NowSec + 0.006;
+    const double FrameBudgetEnd = NowSec + (bFast ? 0.030 : 0.006);
     int32 RebuiltThisFrame = 0;
     for (const FIntVector& MC : SortedDirty)
     {
         if (MCInFlight.Contains(MC)) continue;
-        if (MeshJobs.Num() >= 8) break;   // 同時最多 8 個背景工作
+        if (MeshJobs.Num() >= (bFast ? 16 : 8)) break;   // 同時最多 8 個背景工作（載入時 16）
         if (const double* Last = MCLastRebuildTime.Find(MC))
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
         RebuildMegaChunk(MC);
         ++RebuiltThisFrame;
-        if (RebuiltThisFrame >= 8 || FPlatformTime::Seconds() >= FrameBudgetEnd) break;
+        if (RebuiltThisFrame >= (bFast ? 24 : 8) || FPlatformTime::Seconds() >= FrameBudgetEnd) break;
     }
 
     PerfAcc[3] += FPlatformTime::Seconds() - PT3;   // 掃髒塊 + 排序 + 派工（含主執行緒複製快照）
