@@ -33,10 +33,11 @@ namespace Phenomenon
     {
         return T == EExplosionTier::Small ? 3.f : (T == EExplosionTier::Large ? 5.f : 8.f);
     }
-    // 以半徑（格）分級：≤ 8 小、≤ 24 大、其餘超大
+    // 以半徑（遊戲單位）分級：≤ 8 小、≤ 24 大、其餘超大（輸入是 tile 半徑；技能的爆炸半徑是 (2+…)×Grain tile，
+    // 先前拿 tile 數直接比 8／24，Grain 16 時幾乎全部變超大——這是寫錯，2026-12-25 修正）
     inline EExplosionTier TierByRadius(float RadiusTiles)
     {
-        return RadiusTiles <= 8.f ? EExplosionTier::Small : (RadiusTiles <= 24.f ? EExplosionTier::Large : EExplosionTier::Huge);
+        return RadiusTiles <= WorldScale::Units(8.f) ? EExplosionTier::Small : (RadiusTiles <= WorldScale::Units(24.f) ? EExplosionTier::Large : EExplosionTier::Huge);
     }
 
     // 會逐格掃方塊的半徑上限（遊戲單位）：設計值若是 6／40 單位，球內有數百萬～數十億格，一次掃會卡死。

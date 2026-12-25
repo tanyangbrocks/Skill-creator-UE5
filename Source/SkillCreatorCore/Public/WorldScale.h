@@ -59,12 +59,15 @@ namespace WorldScale
     // WalkSpeed：以「遊戲單位/s」表示（1 遊戲單位 = GrainCurrent tiles = 100 cm）。
     // TileSizeCm * GrainCurrent = 100 cm（恆等式），故 4 遊戲單位/s = 400 cm/s（不隨 Grain 改變）。
     constexpr float WalkSpeedCm        = TileSizeCm * static_cast<float>(GrainCurrent) * 4.f;  // ≡ 400 cm/s
-    // Jump：GravityScale = TileSizeCm / 30.f（ASkillCreatorCharacter 建構子設定），
-    // 有效重力 g_eff = 980 * (TileSizeCm/30)，JumpZVelocity = TileSizeCm * 14 → 抵達 3 tile 高。
-    // 3 tiles = 3 * 6.25 cm = 18.75 cm（Grain=16；tile 單位跳躍高度不隨 Grain 改變）。
-    constexpr float JumpZVelocityCm    = TileSizeCm * 14.f;  // 配合 GravityScale 使用：3 tile 高
-    // GravityScale 縮放因子（讓 980 cm/s² 等效為「tile 單位重力」一致）
-    constexpr float GravityScaleMult   = TileSizeCm / 30.f;
+    // 跳躍與重力（2026-12-25 改成與 Grain 無關：以公分／遊戲單位定義，Grain 變了跳高與落速不變）：
+    //   有效重力 g ＝ 204.1667 cm/s²（＝2.0417 遊戲單位/s²，＝原本 Grain 16 的 980×6.25/30）、跳高 0.1875 單位（18.75 cm，＝原本 3 tile）、
+    //   JumpZVelocity ＝ √(2·g·h) ＝ 87.5 cm/s。⚠️ 這組數字本身疑似寫錯（沿用 Godot 還沒有 Grain 時的 tile 數字：跳 3 tile、重力 30 tile/s²，
+    //   Grain 加入後沒重新縮放）；設計文件寫正常跳高 1.25 格。數字沒改是因為墜落／撞擊傷害校準綁在重力上，見 docs/審查-距離單位.md §十一。
+    constexpr float GravityCmPerSec2   = 980.f * 6.25f / 30.f;                // 204.1667 cm/s²
+    constexpr float JumpHeightUnits    = 3.f / 16.f;                            // 0.1875 遊戲單位
+    constexpr float JumpZVelocityCm    = 87.5f;                                 // √(2 × 204.1667 × 18.75)
+    // GravityScale（相對 UE 世界重力 980 cm/s²）
+    constexpr float GravityScaleMult   = GravityCmPerSec2 / 980.f;
 
     // ── 衍生常數：採掘 / 放置（對應 Godot PlayerController.cs MiningRange / Main.cs _shapeRadius）─
     // Godot: MiningRange => BodyH * 6f（PlayerController.cs:42）；BodyH 預設 = WorldScale.PlayerH。

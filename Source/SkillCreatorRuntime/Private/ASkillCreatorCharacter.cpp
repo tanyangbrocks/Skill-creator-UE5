@@ -2575,7 +2575,7 @@ void ASkillCreatorCharacter::EndCarry(FVector ThrowVelocityCms)
 
 AActor* ASkillCreatorCharacter::FindNearestPickable() const
 {
-    const float PickupRadiusCm = WorldScale::TileSizeCm * 3.f;
+    const float PickupRadiusCm = WorldScale::Units(1.5f) * WorldScale::TileSizeCm;   // 1.5 遊戲單位（與掉落物 PickupRadius 一致；原本 3 tile＝19 cm）
     TArray<AActor*> Overlaps;
     GetOverlappingActors(Overlaps);
     AActor* Best = nullptr;

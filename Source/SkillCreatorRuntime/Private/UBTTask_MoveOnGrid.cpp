@@ -130,7 +130,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     const bool bGoalChanged = (Enemy->CachedGoal != Goal);
     if (bGoalChanged || Enemy->bPathDirty || Enemy->PathStep >= Enemy->CachedPath.Num() - 1)
     {
-        const FTilePathRequest Req{ Start, Goal, TW, 1024, /*JumpHeight=*/1, /*MaxFall=*/8 };
+        const FTilePathRequest Req{ Start, Goal, TW, 1024, /*JumpHeight=*/FMath::Max(1, WorldScale::UnitsI(1.f / 16.f)), /*MaxFall=*/FMath::Max(1, WorldScale::UnitsI(0.5f)) }   /* 步上 1/16 單位、最多落 0.5 單位 */;
         Enemy->CachedPath  = TW ? FTilePathfinder::FindPath(Req) : TArray<FGridPos>{};
         Enemy->CachedGoal  = Goal;
         Enemy->PathStep    = 0;

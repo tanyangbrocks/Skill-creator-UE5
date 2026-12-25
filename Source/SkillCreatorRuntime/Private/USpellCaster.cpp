@@ -671,14 +671,14 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
-            int32 dist = 16 + BaseR * 2;
+            int32 dist = 16 * Grain + BaseR * 2;   // 16 遊戲單位（原本寫 16 tile＝1 m，Godot 沒有 Grain 時的數字；BaseR 已含 Grain）
             SpellBlast(GetWorld(), FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist), BaseR + 2, Knockback::ExplosionPByRadius(BaseR + 2), Knockback::ExplosionUpward);
         }
         else if (Shape == "act_area_beam")
         {
             // 對應 Godot SpellCaster.cs:588-608：beamLen=18+baseR，三格寬截面（s=-1..1），
             // 僅中心格是 Stone 才中斷整個光束，寬度格各自獨立判斷是否設置。
-            const int32 BeamLen = 18 + BaseR;
+            const int32 BeamLen = 18 * Grain + BaseR;   // 18 遊戲單位（原本 18 tile＝1.1 m；審查文件 B-9 也指出應為 18×Grain）
             for (int32 d = 1; d <= BeamLen; ++d)
             {
                 int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;

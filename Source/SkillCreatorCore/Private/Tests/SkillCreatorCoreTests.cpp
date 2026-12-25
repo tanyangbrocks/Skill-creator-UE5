@@ -374,9 +374,9 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
         TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
         TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), WorldScale::Units(3.f));
         TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), WorldScale::Units(12.f));
-        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), WorldScale::Units(6.f));
-        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), WorldScale::Units(16.f));
-        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), WorldScale::Units(40.f));
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(WorldScale::Units(6.f)), WorldScale::Units(6.f));
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(WorldScale::Units(16.f)), WorldScale::Units(16.f));
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(WorldScale::Units(40.f)), WorldScale::Units(40.f));
     }
     return true;
 }
@@ -431,7 +431,7 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestTrue(TEXT("爆炸強度：小 3、大 5、超大 8"),
         ExplosionStrength(EExplosionTier::Small) == 3.f && ExplosionStrength(EExplosionTier::Large) == 5.f && ExplosionStrength(EExplosionTier::Huge) == 8.f);
     TestTrue(TEXT("半徑 6 → 小、16 → 大、30 → 超大"),
-        TierByRadius(6.f) == EExplosionTier::Small && TierByRadius(16.f) == EExplosionTier::Large && TierByRadius(30.f) == EExplosionTier::Huge);
+        TierByRadius(WorldScale::Units(6.f)) == EExplosionTier::Small && TierByRadius(WorldScale::Units(16.f)) == EExplosionTier::Large && TierByRadius(WorldScale::Units(30.f)) == EExplosionTier::Huge);
     // 現象資料表
     const FPhenomenonDef* Large = FindDef(FName(TEXT("explosion_large")));
     TestNotNull(TEXT("資料表有 explosion_large"), Large);

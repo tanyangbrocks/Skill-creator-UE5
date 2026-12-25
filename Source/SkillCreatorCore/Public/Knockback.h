@@ -45,10 +45,10 @@ namespace Knockback
     {
         return FMath::Lerp(ChargedMinP, ChargedMaxP, FMath::Clamp(ChargeRatio, 0.f, 1.f));
     }
-    // 以爆炸半徑（格）分級：≤ 8 小、≤ 24 大、其餘超大
+    // 以爆炸半徑（輸入是 tile）分級：≤ 8 遊戲單位小、≤ 24 單位大、其餘超大
     inline float ExplosionPByRadius(float RadiusTiles)
     {
-        return RadiusTiles <= 8.f ? ExplosionSmallP : (RadiusTiles <= 24.f ? ExplosionLargeP : ExplosionHugeP);
+        return RadiusTiles <= WorldScale::Units(8.f) ? ExplosionSmallP : (RadiusTiles <= WorldScale::Units(24.f) ? ExplosionLargeP : ExplosionHugeP);
     }
 
     // 反推：想讓實體以初速 V0（格/秒）飛出 → 需要的位移距離 D（格）。

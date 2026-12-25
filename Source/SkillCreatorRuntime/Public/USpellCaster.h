@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "Components/ActorComponent.h"
 #include "SpellArray.h"
 #include "SpellGroup.h"
@@ -71,7 +72,7 @@ private:
     bool HoldsRequiredWeapon(const FString& ActionId) const;
 
     // 近戰接觸範圍（格數，對應 Godot SpellCaster.cs MeleeRange 常數）
-    static constexpr int32 MeleeRange = 3;
+    static constexpr int32 MeleeRange = 3 * WorldScale::GrainCurrent;   // 3 遊戲單位（原本寫 3 tile＝19 cm，Godot 還沒有 Grain 時的數字）
 
     // Contact 類型：前方 MeleeRange 格 3D 掃描，命中後施加元素 Aura + 傷害 + SpawnEffect
     // B-4：加 Code 參數以在命中點提交 VM 執行（對應 Godot SpellCaster.cs:134-136 runner.Submit）

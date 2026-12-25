@@ -6,6 +6,7 @@
 #include "AEnemyManager.h"
 #include "UCombatStateSubsystem.h"
 #include "Engine/World.h"
+#include "WorldScale.h"
 #include "Engine/GameInstance.h"
 
 void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& Env)
@@ -22,7 +23,7 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
             if (!E || !E->IsAlive()) continue;
             FGridPos EP = E->GetPosition();
             float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
-            if (Dist <= Radius)
+            if (Dist <= Radius * WorldScale::GrainCurrent)   // 節點的查詢半徑是遊戲單位（預設 10），位置是 tile
                 Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp(), E->Mp, E->MaxMp });
         }
         // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
