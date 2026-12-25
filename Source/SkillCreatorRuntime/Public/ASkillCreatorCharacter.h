@@ -339,14 +339,6 @@ protected:
 
 private:
     void Move(const FInputActionValue& Value);
-    // 診斷：移動輸入最後一次到達的時間與值、慣性滑行記錄節流
-    double LastMoveInputTime = 0.0;
-    FVector2D LastMoveAxis = FVector2D::ZeroVector;
-    double LastMoveDiagTime = 0.0;
-    int32 MoveStartedCount = 0, MoveCompletedCount = 0, MoveCanceledCount = 0;
-    void OnMoveStartedDiag()   { ++MoveStartedCount;   UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Started   (累計 開始=%d 結束=%d 取消=%d)"), MoveStartedCount, MoveCompletedCount, MoveCanceledCount); }
-    void OnMoveCompletedDiag() { ++MoveCompletedCount; UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Completed (累計 開始=%d 結束=%d 取消=%d)"), MoveStartedCount, MoveCompletedCount, MoveCanceledCount); }
-    void OnMoveCanceledDiag()  { ++MoveCanceledCount;  UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Canceled  (累計 開始=%d 結束=%d 取消=%d)"), MoveStartedCount, MoveCompletedCount, MoveCanceledCount); }
     void Look(const FInputActionValue& Value);
     void MoveForward(float Value);
     void MoveRight(float Value);

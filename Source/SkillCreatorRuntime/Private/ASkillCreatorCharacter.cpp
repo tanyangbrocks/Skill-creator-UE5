@@ -43,6 +43,10 @@
 #include "PlacedUnit.h"
 #include "Kismet/GameplayStatics.h"
 #include "MaterialRegistry.h"
+// 移動診斷用狀態（放在 .cpp，避免改動 UCLASS 標頭）
+static double GLastMoveInputTime = 0.0, GLastMoveDiagTime = 0.0;
+static FVector2D GLastMoveAxis = FVector2D::ZeroVector;
+static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "IInteractable.h"
 #include "ICollectible.h"
 #include "AWeedEntity.h"
@@ -376,9 +380,9 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     {
         UCharacterMovementComponent* CM = GetCharacterMovement();
         const double DNow = FPlatformTime::Seconds();
-        if (CM && CM->Velocity.Size2D() > 20.f && (DNow - LastMoveInputTime) > 0.25 && (DNow - LastMoveDiagTime) > 0.4)
+        if (CM && CM->Velocity.Size2D() > 20.f && (DNow - GLastMoveInputTime) > 0.25 && (DNow - GLastMoveDiagTime) > 0.4)
         {
-            LastMoveDiagTime = DNow;
+            GLastMoveDiagTime = DNow;
             APlayerController* DPC2 = Cast<APlayerController>(GetController());
             const FTileWorld3D* DTW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
             int32 FloorMatId = -1; float FloorSlip = -1.f, FloorSpd = -1.f;
@@ -392,7 +396,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
                 CM->Velocity.Size2D(), (int32)CM->MovementMode.GetValue(), CM->CurrentFloor.bBlockingHit ? 1 : 0, FloorMatId, FloorSlip, FloorSpd,
                 CM->GroundFriction, CM->BrakingDecelerationWalking, CM->BrakingFriction, CM->bUseSeparateBrakingFriction ? 1 : 0,
                 CM->FallingLateralFriction, CM->BrakingDecelerationFalling, CM->AirControl,
-                *CM->GetCurrentAcceleration().ToCompactString(), *GetLastMovementInputVector().ToCompactString(), *LastMoveAxis.ToString(), DNow - LastMoveInputTime,
+                *CM->GetCurrentAcceleration().ToCompactString(), *GetLastMovementInputVector().ToCompactString(), *GLastMoveAxis.ToString(), DNow - GLastMoveInputTime,
                 DPC2 && DPC2->IsInputKeyDown(EKeys::W) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::A) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::S) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::D) ? 1 : 0,
                 DPC2 && DPC2->IsInputKeyDown(EKeys::SpaceBar) ? 1 : 0, DeltaTime * 1000.f, CustomTimeDilation * UGameplayStatics::GetGlobalTimeDilation(this),
                 bKnockActive ? 1 : 0, (int32)MovementState);
@@ -1020,9 +1024,9 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
 
     // ── 綁定 Actions ─────────────────────────────────────────────────────
     EIC->BindAction(IA_Move, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Move);
-    EIC->BindAction(IA_Move, ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnMoveStartedDiag);
-    EIC->BindAction(IA_Move, ETriggerEvent::Completed,  this, &ASkillCreatorCharacter::OnMoveCompletedDiag);
-    EIC->BindAction(IA_Move, ETriggerEvent::Canceled,   this, &ASkillCreatorCharacter::OnMoveCanceledDiag);
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Started,   [](const FInputActionInstance&) { ++GMoveStarted;   UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Started   (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Completed, [](const FInputActionInstance&) { ++GMoveCompleted; UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Completed (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Canceled,  [](const FInputActionInstance&) { ++GMoveCanceled;  UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Canceled  (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
     EIC->BindAction(IA_Look, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Look);
     // Space 長按大跳：短按=普通跳，長按≥0.1s 放開後追加向上衝量（plan-player-actions.md §B）
     EIC->BindAction(IA_Jump,  ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnJumpStarted);
@@ -1054,8 +1058,8 @@ void ASkillCreatorCharacter::Move(const FInputActionValue& Value)
 {
     if (!Controller) return;
     const FVector2D Axis = Value.Get<FVector2D>();
-    LastMoveInputTime = FPlatformTime::Seconds();
-    LastMoveAxis = Axis;
+    GLastMoveInputTime = FPlatformTime::Seconds();
+    GLastMoveAxis = Axis;
 
     if (IsFlying())
     {
