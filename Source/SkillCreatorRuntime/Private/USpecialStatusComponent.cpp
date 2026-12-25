@@ -483,7 +483,7 @@ void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
     Owner->GetComponents<UPrimitiveComponent>(Prims);
     for (UPrimitiveComponent* PC : Prims)
     {
-        if (!PC || PC == GlowLight) continue;
+        if (!PC) continue;   // GlowLight 是 ULightComponent，本來就不在 UPrimitiveComponent 列表裡，不需要排除
         PC->SetRenderCustomDepth(bOn);
         if (bOn) PC->SetCustomDepthStencilValue(250);
     }

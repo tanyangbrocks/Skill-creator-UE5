@@ -5,6 +5,7 @@
 #include "SpellGroup.h"
 #include "Instruction.h"
 #include "ElementType.h"
+#include "GridPos.h"
 #include "SpellRunner.h"
 #include "USpellCaster.generated.h"
 
