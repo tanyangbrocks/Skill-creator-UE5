@@ -90,6 +90,10 @@ struct SKILLCREATORCORE_API FItemData
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsMaterial   = false;  // ★材質：地圖採掘掉落物標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsComponent  = false;  // ★素材：可用於加工標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsConsumable = false;  // ★道具：左鍵使用（覆寫長按/短按分派）
+    // 2026-12-25 追加：藥水類、食物類。兩者是 bIsConsumable 的子分類（要同時設 bIsConsumable＝true 才會走左鍵使用）；
+    // 效果數值尚未設計，目前只是分類標籤（背包分頁／配方篩選用）。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsPotion     = false;  // ★藥水類
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsFood       = false;  // ★食物類
 
     // 武器類別（可多個；空陣列＝不是任何類別的武器）。戰技發動等動作用它判斷玩家有沒有對應武器。
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<EWeaponCategory> WeaponCategories;

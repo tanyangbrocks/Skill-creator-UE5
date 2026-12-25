@@ -141,7 +141,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeFixturePlaceable(EItemId::PlaceableWoodWorkbench, INVTEXT("木工作臺")));
 
     // 道具（消耗品，左鍵使用）
-    Set(MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")));
+    { FItemData Berry = MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")); Berry.bIsFood = true; Set(MoveTemp(Berry)); }   // 食物類
 
     // 樹木產物（W-A）
     Set(MakeMoldablePlaceable(EItemId::OakLog,    INVTEXT("橡木原木"), EMaterialType::Wood));
