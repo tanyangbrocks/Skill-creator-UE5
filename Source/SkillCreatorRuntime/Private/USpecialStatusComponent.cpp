@@ -524,3 +524,14 @@ void USpecialStatusComponent::OnPartDamaged(const FBodyPartDef& Part, float Fina
         ApplyStatus(MakeUnique<FVisionFogStatus>(30.f), CachedTarget);   // 之後 30 秒視野模糊（沿用視線遮蔽：霧）
     }
 }
+
+bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
+{
+    const UWorld* W = GetWorld();
+    if (!W) return true;
+    const double Now = W->GetTimeSeconds();
+    double& Last = ElemHitLastTime.FindOrAdd(static_cast<uint8>(Elem), -1000.0);
+    if (Now - Last < 1.0) return false;
+    Last = Now;
+    return true;
+}

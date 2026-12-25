@@ -99,6 +99,10 @@ public:
     void OnPartDamaged(const FBodyPartDef& Part, float FinalDamage, float MaxHp);
     FBodyInjuryTracker Injury;   // 各部位傷勢值
 
+    // 元素命中效果的冷卻（2026-12-26；docs/設定-元素作用與克制.md §九「通用觸發規則」）：
+    // 同一目標同一元素 1 秒內最多觸發一次。回傳 true＝可以觸發（並記下時間）。
+    bool TryElementHit(ESkillElementType Elem);
+
     // UI 用：取得目前所有活躍狀態快照（依 StatusId 合併疊加層）
     void GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const;
 
@@ -111,6 +115,7 @@ private:
 
     // 由 SetOwnerTarget() 設定，供 ProcessEffects / CheckChainTriggers 使用
     IElementalTarget* CachedTarget = nullptr;
+    TMap<uint8, double> ElemHitLastTime;   // 各元素上次觸發命中效果的時間（秒）
     // 凍傷觸發結凍後的 5 秒免疫計時
     float FrostbiteToFrozenCooldown = 0.f;
     // 著火：距離下一次「+1 層燒傷＋10 點火傷」的累積秒數

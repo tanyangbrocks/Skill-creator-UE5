@@ -80,6 +80,39 @@ static void RecordInjury(ICombatant& T, const FPartHit& P, float Final)
     if (USpecialStatusComponent* SS = T.GetSpecialStatusComp()) SS->OnPartDamaged(*P.Part, Final, T.GetMaxHp());
 }
 
+// 元素命中效果（2026-12-26；docs/設定-元素作用與克制.md §九）：只在「元素命中事件」觸發（持續傷害每次跳傷不算），同一目標同一元素 1 秒內最多一次。
+//   風：吹散（移除視線遮蔽：霧、沙塵；擊退另外在 DealSpellDamage）。
+//   光：發光 5 秒（醒目標記）、驅暗（移除所有層視線遮蔽：黑）。
+//   暗：加 1 層視線遮蔽：黑、1 層暗蝕；滅光（移除發光）。
+//   毒：加 1 層中毒（自然回復 ×0.5 由角色的回血處理）。
+static void ApplyElementHitEffects(ICombatant& Target, ESkillElementType Elem)
+{
+    if (Elem != ESkillElementType::Wind && Elem != ESkillElementType::Light && Elem != ESkillElementType::Dark && Elem != ESkillElementType::Poison) return;
+    USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
+    if (!SS || !Target.IsAlive() || !SS->TryElementHit(Elem)) return;
+    IElementalTarget* ET = Target.AsElementalTarget();
+    switch (Elem)
+    {
+    case ESkillElementType::Wind:
+        SS->RemoveStatus(AbnormalStatusId::VisionFog, ET);
+        SS->RemoveStatus(AbnormalStatusId::Dust, ET);
+        break;
+    case ESkillElementType::Light:
+        SS->ApplyStatus(MakeUnique<FGlowingStatus>(), ET);
+        SS->RemoveStatus(AbnormalStatusId::VisionBlack, ET);
+        break;
+    case ESkillElementType::Dark:
+        SS->ApplyStatus(MakeUnique<FVisionBlackStatus>(), ET);
+        SS->ApplyStatus(MakeUnique<FDarkErosionStatus>(), ET);
+        SS->RemoveStatus(AbnormalStatusId::Glowing, ET);
+        break;
+    case ESkillElementType::Poison:
+        SS->ApplyStatus(MakeUnique<FPoisonStatus>(), ET);
+        break;
+    default: break;
+    }
+}
+
 // ── 私有輔助 ────────────────────────────────────────────────────────────────
 
 bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacterStats* Atk)
@@ -288,6 +321,7 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
         Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
     else
         Target.TakeEnergyDamage(Dmg, ManaTypeKey, Atk, InfoPtr);
+    ApplyElementHitEffects(Target, Elem);   // 風吹散、光發光與驅暗、暗加黑與暗蝕與滅光、毒加中毒（2026-12-26）
 
     // 風元素命中 → 擊退（擊退力 P＝8 格；沿「施法者→目標」的水平方向；docs/設定-擊退.md）
     if (Elem == ESkillElementType::Wind && Target.IsAlive())

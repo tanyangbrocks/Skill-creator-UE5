@@ -707,7 +707,8 @@ void ASkillCreatorCharacter::TickRegen()
 
     const bool bNoHeal = IsHealingBlocked();   // 飢餓：自然回血也無效
     if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < GetMaxHp())
-        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + Stats.HpRegenRate * 0.5f * HealingMultiplier());   // 內傷：回血 −50%、最大生命 −10%
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + Stats.HpRegenRate * 0.5f * HealingMultiplier()
+                                                   * ((SpecialStatusComp && SpecialStatusComp->HasStatus(AbnormalStatusId::Poison)) ? 0.5f : 1.f));   // 內傷：回血 −50%、最大生命 −10%；中毒：自然回復 ×0.5（2026-12-26）
 
     for (FManaSlot& Slot : ActiveManaSlots)
         Slot.Current = FMath::Min(Slot.Max, Slot.Current + Slot.RegenRate * 0.5f);
