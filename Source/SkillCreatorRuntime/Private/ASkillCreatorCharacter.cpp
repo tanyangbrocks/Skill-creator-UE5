@@ -1177,7 +1177,8 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     JumpCount = 0;
 
     // 墜落傷害（docs/設定-擊退.md §六）：撞擊動能 ½mv²，v＝落地前的下落速度（格/秒）；真實傷害。
-    // 飛行狀態不算；取消飛行的快速落地（FlyDown）也照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣）。
+    // 飛行狀態不算；取消飛行後落地照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣），
+    // 取消飛行只讓重力接手，所以傷害隨落下高度增加。
     // K 與安全閾值是暫代值（ImpactDamage.h）。
     if (MovementState != EPlayerMovementState::Flying && FallSpeedZ > 1.f)
     {
@@ -1323,8 +1324,8 @@ void ASkillCreatorCharacter::FlyDown()
     MovementState = EPlayerMovementState::Grounded;
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
-    // 向下衝量 = 3x WalkSpeed（讓玩家快速落地）
-    LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
+    // 2026-12-24 使用者決定：取消飛行只讓重力接手（原本一按就給 3× 步行速度的向下衝量＝終端速度，
+    // 加上墜落傷害會一按必死）。落地速度由實際下落高度決定，傷害隨高度增加。
 }
 
 // ── S-3 鎖敵 ─────────────────────────────────────────────────────────────
