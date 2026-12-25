@@ -117,7 +117,7 @@ void ABeastCharacter::BeginPlay()
     switch (Type)
     {
     case EEnemyType::Heavy:
-        Stats.Mass = 200.f;  Stats.KnockbackResistance = 0.5f;    // 重型：很重、很難推
+        Stats.Mass = 200.f;  Stats.KnockbackResistance = 0.5f;  Stats.BlastResistance = 0.3f;    // 重型：很重、很難推
         Stats.PhysicalDefense = 8.f;
         Stats.CritRate        = 0.02f;
         Stats.Power           = 25.f;
@@ -128,12 +128,12 @@ void ABeastCharacter::BeginPlay()
         Stats.Power    = 12.f;
         break;
     case EEnemyType::Patrol:
-        Stats.Mass = 90.f;   Stats.KnockbackResistance = 0.25f;   // 巡邏：偏重、稍微站得穩
+        Stats.Mass = 90.f;   Stats.KnockbackResistance = 0.25f;  Stats.BlastResistance = 0.1f;   // 巡邏：偏重、稍微站得穩
         Stats.DodgeRate = 0.05f;
         Stats.Power     = 6.f;
         break;
     default:
-        Stats.Mass = 80.f;   Stats.KnockbackResistance = 0.1f;    // 近戰：一般
+        Stats.Mass = 80.f;   Stats.KnockbackResistance = 0.1f;  Stats.BlastResistance = 0.05f;    // 近戰：一般
         Stats.Power = 8.f;
         break;
     }
@@ -477,3 +477,5 @@ bool ABeastCharacter::IsMovementBlocked() const
 {
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
+
+bool ABeastCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }

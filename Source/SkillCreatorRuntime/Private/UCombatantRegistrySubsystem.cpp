@@ -37,6 +37,14 @@ ICombatant* UCombatantRegistrySubsystem::FindAnyAt(FGridPos Pos, const ICombatan
     return nullptr;
 }
 
+ICombatant* UCombatantRegistrySubsystem::FindByActor(const AActor* Actor) const
+{
+    if (!Actor) return nullptr;
+    for (ICombatant* C : Combatants)
+        if (C && C->AsActor() == Actor) return C;
+    return nullptr;
+}
+
 TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllAlive() const
 {
     TArray<ICombatant*> Out;

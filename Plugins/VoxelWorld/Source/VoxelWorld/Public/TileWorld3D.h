@@ -27,6 +27,7 @@ struct FTileOverride
     float BrittlenessMul = 1.f;   // 脆性倍率（目前只有 FTileWorld3D 查詢，掉落物碎片尚未接）
     float ConductivitySet = -1.f; // ≥0 ＝直接指定導電度
     int32 ContactSet     = -1;    // ≥0 ＝指定接觸效果（EContactEffect 的數值）
+    int32 OpacitySet     = -1;    // ≥0 ＝指定不透明度（0～255；墨染）。目前只有 GetEffectiveMaterialData 讀得到，視線與渲染尚未接
     double ExpireAt      = 0.0;   // FPlatformTime::Seconds() 的到期時間
 };
 
@@ -72,7 +73,9 @@ public:
     // --- Gameplay ---
     // 摧毀格（設為 Air），並觸發 OnTileDestroyed 回呼（掉落物 / 特效使用）
     void             DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason = EDestroyReason::Mining);
-    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f);
+    // Strength＜0＝舊行為（不看材質抗爆）；Strength≥0＝門檻語意：某格的有效強度 ＝ Strength × (1 − 0.5 × 距離÷半徑)，
+    // 要 ≥ 該材質的 BlastResistance 才會被破壞（2026-12-25；docs/設定-現象.md 抗爆）。
+    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f, float Strength = -1.f);
 
     // --- 材質臨時屬性覆蓋（2026-12-25）---
     // 對單一格套用臨時覆蓋，DurationSec 秒後自動還原。

@@ -24,6 +24,17 @@ namespace Phenomenon
              : (T == EExplosionTier::Large ? Knockback::ExplosionLargeP : Knockback::ExplosionHugeP);
     }
 
+    // 爆炸強度（對材質抗爆的「門檻」）：某格有效強度 ＝ 強度 × (1 − 0.5 × 距離÷半徑)，≥ BlastResistance 才被破壞
+    inline float ExplosionStrength(EExplosionTier T)
+    {
+        return T == EExplosionTier::Small ? 3.f : (T == EExplosionTier::Large ? 5.f : 8.f);
+    }
+    // 以半徑（格）分級：≤ 8 小、≤ 24 大、其餘超大
+    inline EExplosionTier TierByRadius(float RadiusTiles)
+    {
+        return RadiusTiles <= 8.f ? EExplosionTier::Small : (RadiusTiles <= 24.f ? EExplosionTier::Large : EExplosionTier::Huge);
+    }
+
     // ── 落雷 ──
     constexpr float LightningDamage        = 15.f;   // 雷元素傷害（水中 ×2 由傷害管線處理）
     constexpr int32 LightningParalysis     = 1;      // 麻痺層數
@@ -45,6 +56,52 @@ namespace Phenomenon
     constexpr float ChargedGasDuration    = 4.f;
     constexpr float ChargedGasInterval    = 0.5f;
     constexpr float ChargedGasDamage      = 3.f;
+
+    // ── 凍土（土＋冰）──
+    constexpr float FrozenGroundRadiusTiles = 6.f;
+    constexpr float FrozenGroundDuration    = 8.f;
+    constexpr float FrozenGroundInterval    = 1.f;
+    constexpr int32 FrozenGroundMaxLayers   = 3;     // 此來源最多讓凍傷到 3 層
+
+    // ── 毒瘴（風＋毒）──
+    constexpr float MiasmaPoisonRadiusTiles = 8.f;
+    constexpr float MiasmaPoisonDuration    = 6.f;
+    constexpr float MiasmaPoisonInterval    = 1.f;
+    constexpr int32 MiasmaPoisonMaxLayers   = 5;
+
+    // ── 現象資料表（2026-12-25 P1）──
+    // 純資料；UPhenomenonSubsystem::Trigger(Id, …) 依這張表執行。
+    enum class EPhenomenonKind : uint8 { Explosion, Lightning, Field };
+    struct FPhenomenonDef
+    {
+        const TCHAR*     Id;
+        const TCHAR*     Name;           // 顯示名稱
+        EPhenomenonKind  Kind;
+        float            RadiusTiles;
+        float            CenterDamage;   // 爆炸用
+        float            KnockbackP;     // 爆炸用
+        float            Strength;       // 爆炸用（抗爆門檻）
+        float            Duration;       // 領域用
+        float            Interval;       // 領域用
+    };
+    inline const FPhenomenonDef* FindDef(const FName& Id)
+    {
+        static const FPhenomenonDef Table[] =
+        {
+            { TEXT("explosion_small"), TEXT("小爆炸"),   EPhenomenonKind::Explosion, 6.f,  30.f,  Knockback::ExplosionSmallP, 3.f, 0.f, 0.f },
+            { TEXT("explosion_large"), TEXT("大爆炸"),   EPhenomenonKind::Explosion, 16.f, 80.f,  Knockback::ExplosionLargeP, 5.f, 0.f, 0.f },
+            { TEXT("explosion_huge"),  TEXT("超大爆炸"), EPhenomenonKind::Explosion, 40.f, 200.f, Knockback::ExplosionHugeP,  8.f, 0.f, 0.f },
+            { TEXT("lightning"),       TEXT("落雷"),     EPhenomenonKind::Lightning, LightningHitRadiusTiles, LightningDamage, 0.f, 0.f, 0.f, 0.f },
+            { TEXT("field_harmony"),   TEXT("調和領域"), EPhenomenonKind::Field, HarmonyRadiusTiles, 0.f, 0.f, 0.f, HarmonyDuration, HarmonyInterval },
+            { TEXT("field_storm"),     TEXT("雷暴"),     EPhenomenonKind::Field, StormRadiusTiles,   0.f, 0.f, 0.f, StormDuration,   StormInterval },
+            { TEXT("field_chargedgas"),TEXT("電毒瘴氣"), EPhenomenonKind::Field, ChargedGasRadiusTiles, 0.f, 0.f, 0.f, ChargedGasDuration, ChargedGasInterval },
+            { TEXT("field_frozenground"), TEXT("凍土"),  EPhenomenonKind::Field, FrozenGroundRadiusTiles, 0.f, 0.f, 0.f, FrozenGroundDuration, FrozenGroundInterval },
+            { TEXT("field_miasmapoison"), TEXT("毒瘴"),  EPhenomenonKind::Field, MiasmaPoisonRadiusTiles, 0.f, 0.f, 0.f, MiasmaPoisonDuration, MiasmaPoisonInterval },
+        };
+        for (const FPhenomenonDef& D : Table)
+            if (Id == FName(D.Id)) return &D;
+        return nullptr;
+    }
 
     // 調和領域單次對單一實體的結果：回傳正值＝傷害、負值＝治療（量為最大生命的比例 × 最大生命，至少 1 點）；bDamage 由呼叫端擲 50%
     inline float HarmonyAmount(float MaxHp, bool bDamage)

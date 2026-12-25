@@ -2,6 +2,7 @@
 #include "ElementalReactionTable.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
+#include "ReactionEffects.h"
 
 UElementalAuraComponent::UElementalAuraComponent()
 {
@@ -132,6 +133,11 @@ void UElementalAuraComponent::ApplyReactionEntityEffects(const FString& Reaction
         if (Target) Target->TakeElementalDamage(40.f, ESkillElementType::Thunder);
         SS->ApplyStatus(MakeUnique<FParalysisStatus>(), Target);
         SS->ApplyStatus(MakeUnique<FParalysisStatus>(), Target);
+    }
+    else if (FReactionEffects::Handles(ReactionName))
+    {
+        // 2026-12-25：33 條「我填的」反應＋雷爆、濃霧、超導、閃耀、調和、腐化、凋零（世界效果＋實體效果）
+        FReactionEffects::Trigger(ReactionName, GetOwner());
     }
 }
 

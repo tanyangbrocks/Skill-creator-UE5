@@ -32,6 +32,8 @@ namespace AbnormalStatusId
     static const FName VisionBlack   = TEXT("VisionBlack");   // 視線遮蔽：黑
     static const FName Blind         = TEXT("Blind");         // 失明
     static const FName Stagger       = TEXT("Stagger");       // 硬直（被擊退時）
+    static const FName Glowing       = TEXT("Glowing");       // 發光（2026-12-25；光元素命中、折光、霜華、磷光）
+    static const FName Wither        = TEXT("Wither");        // 凋零（異常狀態；與元素反應「凋零」不同）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -90,7 +92,7 @@ public:
         while (TickTimer >= TickInterval)
         {
             TickTimer -= TickInterval;
-            if (!bLethal && Target->GetHp() <= Target->GetMaxHp() * NearDeathRatio) break;
+            if (!bLethal && !Target->IsNearDeathProtectionDisabled() && Target->GetHp() <= Target->GetMaxHp() * NearDeathRatio) break;
             if (bUseDirect)
                 Target->TakeDirectDamage(DmgPerTick);
             else
@@ -472,3 +474,51 @@ public:
     bool  GetImmobilizes()      const override { return true; }
     bool  GetCannotCastSkills() const override { return true; }
 };
+
+// 發光（不可疊，5s）：光元素命中等來源施加。效果＝可被透視、醒目標記、不顯示名稱與血量（設定：docs/設定-元素作用與克制.md §九）。
+// 目前只有狀態本身（HasStatus(Glowing) 可查）；亮度 8 的光源、透視與標記的表現尚未接。
+class FGlowingStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FGlowingStatus(float Duration = 5.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Glowing; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("發光")); }
+};
+
+// 凋零（異常狀態；最多 5 層，各層獨立計時 5 秒；2026-12-25 你的規格，與元素反應「凋零」不同）
+//   ① 疊上一層的當下：造成最大生命 2～5%（隨機）的真實傷害——這個傷害只在疊層時發生（OnApply）。
+//   ② 持續期間：每層每秒造成最大生命 1% 的真實傷害；每層每次造成此傷害後有 50% 機率立即移除該層。
+//   ③ 只要身上有凋零，該實體所受任何傷害都移除「不致死」特性（週期傷害的瀕死停止失效）。
+// 補充（我補的、你確認 OK）：疊滿 5 層後再施加不刷新；兩種傷害都是真實傷害（TakeDirectDamage，會致死）。
+class FWitherStatus final : public FAbnormalStatusEffect
+{
+    float Timer = 0.f;
+public:
+    static constexpr float TickInterval   = 1.f;
+    static constexpr float TickRatio      = 0.01f;
+    static constexpr float ApplyRatioMin  = 0.02f;
+    static constexpr float ApplyRatioMax  = 0.05f;
+    static constexpr float RemoveChance   = 0.5f;
+    explicit FWitherStatus(float Duration = 5.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Wither; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("凋零")); }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return 5; }
+    bool  GetRemovesNearDeathProtection() const override { return true; }
+    void OnApply(IElementalTarget* Target) override
+    {
+        if (Target) Target->TakeDirectDamage(Target->GetMaxHp() * FMath::FRandRange(ApplyRatioMin, ApplyRatioMax));
+    }
+    void OnProcess(float DeltaTime, IElementalTarget* Target) override
+    {
+        if (!Target) return;
+        Timer += DeltaTime;
+        while (Timer >= TickInterval)
+        {
+            Timer -= TickInterval;
+            Target->TakeDirectDamage(Target->GetMaxHp() * TickRatio);
+            if (FMath::FRand() < RemoveChance) { RemainingDuration = 0.f; return; }   // 這一層立即移除
+        }
+    }
+};
+

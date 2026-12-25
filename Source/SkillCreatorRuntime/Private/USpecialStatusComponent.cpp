@@ -258,7 +258,7 @@ void USpecialStatusComponent::ProcessOnFire(float DeltaTime)
     {
         OnFireTickTimer -= FOnFireStatus::TickInterval;
         ApplyStatus(MakeUnique<FBurnStatus>(), CachedTarget);
-        if (CachedTarget && CachedTarget->GetHp() > CachedTarget->GetMaxHp() * 0.05f)
+        if (CachedTarget && (bNoNearDeathProtection || CachedTarget->GetHp() > CachedTarget->GetMaxHp() * 0.05f))
             CachedTarget->TakeElementalDamage(FOnFireStatus::DamagePerTick, ESkillElementType::Fire);
     }
 }
@@ -340,7 +340,7 @@ void USpecialStatusComponent::RecalcAggregates()
     float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f;
     bool bImmob = false, bNoSkills = false, bNoMP = false;
     bool bSuperArmor = false, bEthereal = false, bInvinc = false;
-    bool bBasicRes = false, bAdvRes = false;
+    bool bBasicRes = false, bAdvRes = false, bNoNear = false;
 
     if (ElementalAura)
     {
@@ -370,6 +370,7 @@ void USpecialStatusComponent::RecalcAggregates()
         bInvinc     |= E->GetIsInvincible();
         bBasicRes   |= E->GetHasBasicElemResistance();
         bAdvRes     |= E->GetHasAdvancedElemResistance();
+        bNoNear     |= E->GetRemovesNearDeathProtection();
     }
 
     // 霸體覆蓋所有行動/技能封鎖
@@ -400,6 +401,7 @@ void USpecialStatusComponent::RecalcAggregates()
     bVisionFog              = HasStatus(AbnormalStatusId::VisionFog);
     VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
     bBlind                  = HasStatus(AbnormalStatusId::Blind);
+    bNoNearDeathProtection  = bNoNear;
 }
 
 void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const
