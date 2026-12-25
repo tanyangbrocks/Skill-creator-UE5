@@ -78,6 +78,8 @@ public:
     virtual void RestoreHp(float Amount) {}
     // 身上是否持有磁性物品（鐵製：生鐵礦、鐵礦碎片、鐵鎬；強磁反應用）；預設沒有，玩家覆寫（查背包與副手）
     virtual bool HasMagneticItem() const { return false; }
+    // 裝備提供的物理防禦（已乘轉換係數；玩家覆寫，敵人與 NPC 沒有裝備＝0）。傷害管線把它加到物理防禦上（2026-12-25）
+    virtual float GetEquipmentPhysicalDefense() const { return 0.f; }
     // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
     virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 

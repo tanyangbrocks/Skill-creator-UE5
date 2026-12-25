@@ -19,12 +19,11 @@ class SKILLCREATORRUNTIME_API UEquipmentComponent : public UActorComponent
 public:
     UEquipmentComponent();
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Equipment")
+    UPROPERTY(VisibleAnywhere, Category="Equipment")
     TMap<FName, EItemId> EquippedBySlot;
 
     // 查詢單一欄位目前裝備的物品（未裝備回傳 EItemId::None）
-    UFUNCTION(BlueprintPure, Category="Equipment")
-    EItemId GetEquipped(FName SlotId) const;
+    EItemId GetEquipped(FName SlotId) const;   // 2026-12-25：EItemId 改 uint16，不再暴露給 Blueprint
 
     // ── 計算屬性（套用裝備加成；DefFlat/MpBonus 加總全部裝備欄）─────
     UFUNCTION(BlueprintPure, Category="Equipment") float GetTotalDefFlat()  const;

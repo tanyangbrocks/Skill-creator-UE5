@@ -10,6 +10,7 @@
 #include "USpecialStatusComponent.h"
 #include "Phenomenon.h"
 #include "AMirrorImageActor.h"
+#include "GearData.h"
 #include "AbnormalStatusEffects.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
@@ -2482,5 +2483,10 @@ bool ASkillCreatorCharacter::HasMagneticItem() const
     for (const FItemStack& S : InventoryComp->Slots)
         if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) return true;
     return !InventoryComp->OffhandSlot.IsEmpty() && Phenomenon::IsMagneticItem(InventoryComp->OffhandSlot.ItemId);
+}
+
+float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
+{
+    return EquipmentComp ? EquipmentComp->GetTotalDefFlat() * GearData::DefenseToPhysical : 0.f;
 }
 

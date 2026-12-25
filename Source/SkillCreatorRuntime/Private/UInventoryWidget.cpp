@@ -28,8 +28,11 @@ UTexture2D* UInventoryWidget::GetOrLoadIcon(EItemId Id)
     if (const UEnum* E = StaticEnum<EItemId>())
     {
         const FString Name = E->GetNameStringByValue((int64)Id);
-        const FString Path = FString::Printf(TEXT("/Game/Icons/ICO_%s.ICO_%s"), *Name, *Name);
-        Tex = LoadObject<UTexture2D>(nullptr, *Path);
+        if (!Name.IsEmpty() && Name != TEXT("None"))   // 公式產生的工具與裝備沒有慣例圖示路徑
+        {
+            const FString Path = FString::Printf(TEXT("/Game/Icons/ICO_%s.ICO_%s"), *Name, *Name);
+            Tex = LoadObject<UTexture2D>(nullptr, *Path);
+        }
     }
     IconCache.Add(Id, Tex);  // 存入快取（nullptr 亦快取，避免反覆查詢）
     return Tex;

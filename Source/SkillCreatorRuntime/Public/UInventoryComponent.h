@@ -46,8 +46,7 @@ public:
     float GetActiveMiningSpeedMult(EMaterialType TargetMat = EMaterialType::Air) const;
 
     // 修改
-    UFUNCTION(BlueprintCallable, Category="Inventory")
-    int32 TryAdd(EItemId Id, int32 Count);
+    int32 TryAdd(EItemId Id, int32 Count);   // 2026-12-25：EItemId 改 uint16，不再暴露給 Blueprint
 
     UFUNCTION(BlueprintCallable, Category="Inventory")
     bool Consume(int32 SlotIndex, int32 Count = 1);

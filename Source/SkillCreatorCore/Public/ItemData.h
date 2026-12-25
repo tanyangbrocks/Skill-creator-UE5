@@ -15,6 +15,11 @@ enum class EToolCategory : uint8
     Shovel,
     Axe,
     Pickaxe,
+    // 2026-12-25 追加（尾端）：整套工具＝鎬、斧、鏟、鋤、鑽、鋸，加上「錘」（工具的錘 ≠ 武器類別的鎚）
+    Hoe,
+    Drill,
+    Saw,
+    Hammer,
 };
 
 // 武器類別（docs/設定-武器類別.md，2026-12-23；共 22 類）。
@@ -62,7 +67,7 @@ struct SKILLCREATORCORE_API FItemData
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) EItemId           Id             = EItemId::None;
+    UPROPERTY(EditAnywhere) EItemId           Id             = EItemId::None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FText             DisplayName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool              bIsPlaceable   = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EMaterialType     PlaceAs        = EMaterialType::Air;
@@ -92,6 +97,12 @@ struct SKILLCREATORCORE_API FItemData
 
     // 工具類別化：只有類別匹配時 MiningSpeedMult 才加成，類別不匹配仍可挖但無加速
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EToolCategory ToolCategory = EToolCategory::None;
+
+    // 採集力（0～1；設定：docs/設定-地形材質與物品.md §三、§九）。手持的力 < 材質所需的力就不能採。
+    // 2026-12-25 只加欄位與資料；挖掘判定（>1% 不能挖就整次取消、紅色高亮）還沒接，目前挖掘仍看 ToolTier。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float PickPower  = 0.f;   // 鎬力
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float AxePower   = 0.f;   // 斧力
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float DrillPower = 0.f;   // 鑽力
 
     // 物品固有元素：使用/投擲→施加到目標；裝備武器→每次攻擊命中施加到對象；
     // 裝備防具/飾品→每次受擊時施加到攻擊者（接觸反應）

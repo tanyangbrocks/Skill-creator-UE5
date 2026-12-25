@@ -373,6 +373,7 @@ private:
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual bool IsNearDeathProtectionDisabled() const override;
     virtual bool HasMagneticItem() const override;
+    virtual float GetEquipmentPhysicalDefense() const override;
     virtual float GetStatusHitRatePenalty() const override;
     virtual FVector2D GetKnockbackVelocity() const override
     {

@@ -20,6 +20,7 @@
 #include "Knockback.h"
 #include "Phenomenon.h"
 #include "ElementalReactionTable.h"
+#include "GearData.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -472,6 +473,53 @@ bool FSkillCreatorCoreTest_ReactionTableComplete::RunTest(const FString&)
         else ++Count;
     }
     TestEqual(TEXT("11 種元素 55 組都有反應"), Count, 55);
+    return true;
+}
+
+// 材質工具與裝備：ID 公式、資料表（2026-12-25）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_GearIds,
+    "SkillCreatorCore.ItemRegistry.GearIds",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
+{
+    TestTrue(TEXT("EItemId 是 16 位元（可超過 256）"), sizeof(EItemId) == 2);
+    TSet<int32> Seen;
+    int32 Generated = 0;
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+        {
+            const EItemId Id = GearToolId((EGearTool)t, (EGearMaterial)m);
+            TestFalse(TEXT("工具 ID 不重複"), Seen.Contains((int32)Id));
+            Seen.Add((int32)Id);
+            const FItemData& D = FItemRegistry::Get(Id);
+            TestEqual(TEXT("登錄表的 Id 與公式一致"), (int32)D.Id, (int32)Id);
+            TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
+            EGearTool OT; EGearMaterial OM;
+            if (DecodeGearTool(Id, OT, OM)) { ++Generated; TestTrue(TEXT("反查一致"), OT == (EGearTool)t && OM == (EGearMaterial)m); }
+        }
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+        {
+            const EItemId Id = GearArmorId((EGearArmor)a, (EGearMaterial)m);
+            TestFalse(TEXT("裝備 ID 不重複"), Seen.Contains((int32)Id));
+            Seen.Add((int32)Id);
+            const FItemData& D = FItemRegistry::Get(Id);
+            TestEqual(TEXT("裝備登錄表 Id 與公式一致"), (int32)D.Id, (int32)Id);
+            TestFalse(TEXT("裝備有欄位"), D.EquipSlot.IsNone());
+            EGearArmor OA; EGearMaterial OM;
+            TestTrue(TEXT("裝備反查"), DecodeGearArmor(Id, OA, OM) && OA == (EGearArmor)a && OM == (EGearMaterial)m);
+        }
+    }
+    TestEqual(TEXT("共 119 個工具＋68 個裝備＝187，扣掉 5 個沿用舊 ID 的工具"), Seen.Num(), 187);
+    TestEqual(TEXT("公式產生的工具＝119 − 5"), Generated, 114);
+    TestEqual(TEXT("舊 ID 沿用：木鎬"), (int32)GearToolId(EGearTool::Pickaxe, EGearMaterial::Wood), (int32)EItemId::ToolBasicPick);
+    TestEqual(TEXT("鐵鎧甲防禦 12"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 12.f);
+    TestEqual(TEXT("鑽石套裝防禦 50"), GearData::SetDefense(EGearMaterial::Diamond), 50.f);
+    TestEqual(TEXT("魔晶鎧甲 MP +25"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::MagicCrystal)).MpBonus, 25.f);
+    TestEqual(TEXT("鑽石鎬鎬力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Pickaxe, EGearMaterial::Diamond)).PickPower, 0.85f);
+    TestEqual(TEXT("鑽石斧斧力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Axe, EGearMaterial::Diamond)).AxePower, 0.85f);
+    TestEqual(TEXT("木鎬（舊 ID）補上鎬力 0.2"), FItemRegistry::Get(EItemId::ToolBasicPick).PickPower, 0.2f);
     return true;
 }
 

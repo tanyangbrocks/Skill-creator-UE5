@@ -1,4 +1,5 @@
 #include "ItemRegistry.h"
+#include "GearData.h"
 
 FText WeaponCategoryDisplayName(EWeaponCategory Category)
 {
@@ -88,7 +89,8 @@ static FItemData MakeCategorizedTool(EItemId Id, FText Name, int32 Tier, float S
 
 void FItemRegistry::Init(TArray<FItemData>& Out)
 {
-    const int32 Count = (int32)EItemId::COUNT;
+    // 2026-12-25：表格大小涵蓋列舉（< COUNT）與公式產生的工具／裝備區段（到 ItemIdRange::TableSize）；沒用到的格是空的 FItemData（Id＝None）
+    const int32 Count = ItemIdRange::TableSize;
     Out.SetNum(Count);
 
     auto Set = [&](FItemData D) { Out[(int32)D.Id] = MoveTemp(D); };
@@ -167,6 +169,58 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::FragmentCopper,       INVTEXT("銅礦碎片")));
     Set(MakeMat(EItemId::FragmentIron,         INVTEXT("鐵礦碎片")));
     Set(MakeMat(EItemId::FragmentMagicCrystal, INVTEXT("魔晶碎片")));
+
+    // ══ 2026-12-25：材質做成的整套工具與四件裝備（資料表見 GearData.h；數值全是我補的待確認）══
+    // 17 材質 × 7 工具（鎬斧鏟鋤鑽鋸錘）＋ 4 裝備（頭盔鎧甲褲子鞋子）。
+    // 既有五件（木鎬、石鎬、鐵鎬、木斧、木鏟）保留原資料，只補上採集力欄位。
+    for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
+    {
+        const EGearMaterial GM = static_cast<EGearMaterial>(m);
+        const FGearMatInfo& Info = GearData::Mat(GM);
+        for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
+        {
+            const EGearTool GT = static_cast<EGearTool>(t);
+            const EItemId Id = GearToolId(GT, GM);
+            const bool bLegacy = (int32)Id < (int32)EItemId::COUNT;      // 沿用舊 ID 的五件
+            FItemData D;
+            D.Id = Id;
+            D.DisplayName = FText::FromString(FString(Info.Prefix) + GearData::ToolName(GT));
+            D.bIsTool = true;
+            D.MaxStack = 1;
+            D.MiningSpeedMult = Info.Speed;
+            D.Mass = GearData::ToolMass(GM);
+            // 鎬與鑽沿用舊的「工具階」判定（鎬力判定還沒接）：<0.5→1、<0.7→2、其餘 3；斧、鏟、鋤、鋸、錘維持 0
+            D.ToolTier = (GT == EGearTool::Pickaxe || GT == EGearTool::Drill)
+                ? (Info.Power < 0.5f ? 1 : (Info.Power < 0.7f ? 2 : 3)) : 0;
+            switch (GT)
+            {
+            case EGearTool::Pickaxe: D.ToolCategory = EToolCategory::Pickaxe; D.WeaponCategories.Add(EWeaponCategory::Pickaxe); D.PickPower  = Info.Power; break;
+            case EGearTool::Axe:     D.ToolCategory = EToolCategory::Axe;     D.WeaponCategories.Add(EWeaponCategory::Axe);     D.AxePower   = Info.Power; break;
+            case EGearTool::Shovel:  D.ToolCategory = EToolCategory::Shovel;  D.WeaponCategories.Add(EWeaponCategory::Shovel);  break;
+            case EGearTool::Hoe:     D.ToolCategory = EToolCategory::Hoe;     D.WeaponCategories.Add(EWeaponCategory::Hoe);     break;
+            case EGearTool::Drill:   D.ToolCategory = EToolCategory::Drill;   D.WeaponCategories.Add(EWeaponCategory::Drill);   D.DrillPower = Info.Power; break;
+            case EGearTool::Saw:     D.ToolCategory = EToolCategory::Saw;     D.WeaponCategories.Add(EWeaponCategory::Saw);     break;
+            case EGearTool::Hammer:  D.ToolCategory = EToolCategory::Hammer;  break;     // 工具的錘 ≠ 武器類別的鎚
+            default: break;
+            }
+            if (bLegacy)
+            {
+                // 保留原有資料，只補採集力
+                FItemData& Old = Out[(int32)Id];
+                Old.PickPower = D.PickPower; Old.AxePower = D.AxePower; Old.DrillPower = D.DrillPower;
+            }
+            else Set(MoveTemp(D));
+        }
+        for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
+        {
+            const EGearArmor GA = static_cast<EGearArmor>(a);
+            FItemData D = MakeEquip(GearArmorId(GA, GM),
+                FText::FromString(FString(Info.Prefix) + GearData::ArmorName(GA)),
+                FName(GearData::ArmorSlot(GA)), 1.0f, GearData::ArmorDefense(GA, GM), GearData::ArmorMpBonus(GA, GM));
+            D.Mass = GearData::ArmorMass(GA, GM);
+            Set(MoveTemp(D));
+        }
+    }
 }
 
 TArray<FItemData>& FItemRegistry::GetMutableTable()

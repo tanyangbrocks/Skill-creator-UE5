@@ -11,6 +11,8 @@ static bool ToolCategoryMatchesMaterial(EToolCategory Tool, EMaterialCategory Ma
     case EToolCategory::Shovel:  return Mat == EMaterialCategory::Soil;
     case EToolCategory::Axe:     return Mat == EMaterialCategory::Wood;
     case EToolCategory::Pickaxe: return Mat == EMaterialCategory::Stone || Mat == EMaterialCategory::Ore;
+    case EToolCategory::Drill:   return Mat == EMaterialCategory::Stone || Mat == EMaterialCategory::Ore;   // 鑽與鎬都是採礦；區別你之後再想
+    case EToolCategory::Saw:     return Mat == EMaterialCategory::Wood;
     default:                     return false;
     }
 }

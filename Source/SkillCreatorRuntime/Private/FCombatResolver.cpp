@@ -101,7 +101,7 @@ void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
     // 2026-12-25：撞擊傷害只吃物理防禦與物理減傷（不閃避、不暴擊、不吃元素抗性）
     const float DefPen = Target.GetStatusDefensePenalty();
     const FCharacterStats& S = Target.GetStats();
-    const float Step1 = FMath::Max(0.f, Dmg * (1.f + Target.GetStatusDamageTakenBonus()) - S.PhysicalDefense * (1.f - DefPen));
+    const float Step1 = FMath::Max(0.f, Dmg * (1.f + Target.GetStatusDamageTakenBonus()) - (S.PhysicalDefense + Target.GetEquipmentPhysicalDefense()) * (1.f - DefPen));
     const float Final = FMath::Max(0.f, Step1 - S.PhysicalDamageReduction * (1.f - DefPen));
     if (Final > 0.f) { Target.ApplyFinalDamage(Final); NotifyDamageTaken(Target, Final, ESkillElementType::None); }
 }
@@ -275,6 +275,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     const float AdjDmg = Dmg * (1.f + DmgBonus) * AttackPenaltyMult(AttackerInfo);
 
     FCharacterStats DefCopy = Target.GetStats();
+    DefCopy.PhysicalDefense       += Target.GetEquipmentPhysicalDefense();   // 裝備防禦（2026-12-25）
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
     DefCopy.PhysicalDamageReduction *= (1.f - DefPen);
 

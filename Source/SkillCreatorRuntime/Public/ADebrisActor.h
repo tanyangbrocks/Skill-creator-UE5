@@ -19,7 +19,7 @@ class SKILLCREATORRUNTIME_API ADebrisActor : public AActor, public IPhysicalPick
 public:
     ADebrisActor();
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Debris")
+    UPROPERTY(EditAnywhere, Category="Debris")
     EItemId FragmentItemId = EItemId::None;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Debris")

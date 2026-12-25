@@ -9,7 +9,7 @@ struct SKILLCREATORCORE_API FItemDrop
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) EItemId ItemId   = EItemId::None;
+    UPROPERTY(EditAnywhere) EItemId ItemId   = EItemId::None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32   MinCount = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32   MaxCount = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float   Chance   = 1.f;

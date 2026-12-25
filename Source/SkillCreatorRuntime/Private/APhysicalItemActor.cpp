@@ -63,8 +63,11 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
         if (const UEnum* E = StaticEnum<EItemId>())
         {
             const FString Name = E->GetNameStringByValue((int64)InItemId);
-            const FString Path = FString::Printf(TEXT("/Game/Items/SM_%s.SM_%s"), *Name, *Name);
-            Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            if (!Name.IsEmpty() && Name != TEXT("None"))   // 公式產生的工具與裝備不在列舉裡，沒有慣例路徑，直接用基本形狀
+            {
+                const FString Path = FString::Printf(TEXT("/Game/Items/SM_%s.SM_%s"), *Name, *Name);
+                Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            }
         }
     }
 
