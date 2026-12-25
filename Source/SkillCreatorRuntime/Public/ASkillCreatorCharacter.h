@@ -376,7 +376,9 @@ private:
     virtual float GetEquipmentPhysicalDefense() const override;
     virtual float GetEffectiveMass() const override;
     // 法力上限＝基礎＋裝備 MP 加成（2026-12-25）
-    float GetMaxMp() const;
+public:
+    float GetMaxMp() const;   // HUD、SpellHostStats 也要讀
+private:
     virtual float GetStatusHitRatePenalty() const override;
     virtual FVector2D GetKnockbackVelocity() const override
     {

@@ -12,6 +12,7 @@
 #include "UMapComponent.h"
 #include "UAfterimageFXComponent.h"
 #include "ASkillCreatorHUD.h"
+#include "UPlayerPanelWidget.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
 #include "UEquipmentComponent.h"

@@ -173,7 +173,9 @@ private:
     void CheckElementalCaReactions(int32 x, int32 y, int32 z); // 每幀 UpdateLiquid 末尾呼叫
 
     // --- 火焰輔助 ---
-    void IgniteMaterial(int32 x, int32 y, int32 z);
+public:
+    void IgniteMaterial(int32 x, int32 y, int32 z);   // 角色法術命中也要呼叫（ASkillCreatorCharacter）
+private:
     void ExtinguishFire(int32 x, int32 y, int32 z);
     void TryIgniteAround(int32 x, int32 y, int32 z, float Chance);
     bool HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType Mat) const;

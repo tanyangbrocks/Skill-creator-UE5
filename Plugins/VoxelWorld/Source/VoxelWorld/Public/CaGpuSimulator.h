@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "RenderGraphFwd.h"
+#include "RenderGraphResources.h"   // TRefCountPtr<FRDGPooledBuffer> 成員的解構需要完整型別
 #include <atomic>
 
 // 前向宣告：只存指標，不需要 include RHIGPUReadback.h（避免非 Render 模組引用時找不到）
