@@ -305,14 +305,16 @@ bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
     TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f), 3500.f);
     TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f), 3500.f);
     TestEqual(TEXT("零速度不扣血"), ImpactDamage::Damage(Mass, 0.f), 0.f);
-    TestEqual(TEXT("48 格（1.5 個玩家身高）以內不扣血"),
-        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 0.f);
-    TestTrue(TEXT("80 格約 17 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 16.9f, 1.f));
-    TestTrue(TEXT("160 格約 59 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 59.f, 1.f));
-    TestTrue(TEXT("240 格約 100 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 101.f, 2.f));
+    TestEqual(TEXT("30 格以內不扣血"),
+        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(30.f, G)), 0.f);
+    TestTrue(TEXT("48 格約 12 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 11.9f, 1.f));
+    TestTrue(TEXT("80 格約 34 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 33.9f, 1.f));
+    TestTrue(TEXT("160 格約 89 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
+    TestTrue(TEXT("240 格約 144 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
     // 質量越大、速度越快，傷害越大
     const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
     TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));
@@ -385,8 +387,8 @@ bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
     const float V = 200.f;   // 格/秒
     // A 210、B 70：總動能 ½×52.5×200² ＝ 1,050,000；A 分 1/4＝262,500、B 分 3/4＝787,500
     const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(210.f, 70.f, V);
-    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 35 點"),  FMath::IsNearlyEqual(R.DamageA, 35.1f, 0.5f));
-    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 156 點"), FMath::IsNearlyEqual(R.DamageB, 155.8f, 0.5f));
+    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 58 點"),  FMath::IsNearlyEqual(R.DamageA, 57.7f, 0.5f));
+    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 215 點"), FMath::IsNearlyEqual(R.DamageB, 215.2f, 0.5f));
     TestTrue(TEXT("輕的吃得比重的多"), R.DamageB > R.DamageA);
     // 質量相同 → 對半
     const ImpactDamage::FCollisionDamage Eq = ImpactDamage::Collision(70.f, 70.f, V);
@@ -400,6 +402,8 @@ bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
     // 輕物撞重物：被撞者只分到一點點
     const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f);
     TestEqual(TEXT("0.1 公斤的物品以 512 格/秒撞人不扣血"), Item.DamageA, 0.f);
+    const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f);
+    TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人約 22 點"), FMath::IsNearlyEqual(Heavy.DamageA, 22.0f, 0.5f));
     TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
     return true;
 }

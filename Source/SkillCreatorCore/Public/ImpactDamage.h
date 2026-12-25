@@ -15,11 +15,12 @@
 //   （質量 70、g ＝ 32.67 格/s²；落下 h 格時 E ＝ 質量 × g × h）：
 //     E_安全 ＝ 70 × 32.67 × 48 ≈ 1.1e5
 //     K      ＝ 100 ÷ (70 × 32.67 × 240 − E_安全) ≈ 2.3e-4
-//   參考落點：80 格 ≈ 17 點、160 格 ≈ 59 點、240 格 ≈ 101 點（玩家 100 血）。
+//   【2026-12-25 你要讓投擲更有感，改成 K＝3e-4、E_安全＝7e4：墜落約 31 格起扣血，48 格 12、80 格 34、160 格 89、240 格 144 點；10 公斤 512 格/秒撞 70 公斤的人約 22 點】
+//   （以下是舊值的反推說明）參考落點：80 格 ≈ 17 點、160 格 ≈ 59 點、240 格 ≈ 101 點（玩家 100 血）。
 namespace ImpactDamage
 {
-    inline constexpr float DamageCoefficient = 2.3e-4f;   // K（暫代）
-    inline constexpr float SafeEnergy        = 1.1e5f;    // E_安全（暫代）
+    inline constexpr float DamageCoefficient = 3.0e-4f;   // K（暫代；2026-12-25 調高）
+    inline constexpr float SafeEnergy        = 7.0e4f;    // E_安全（暫代；2026-12-25 調低）
 
     // 撞擊動能（速度單位：格/秒；取絕對值，方向無關）
     inline float KineticEnergy(float Mass, float NormalSpeedTilesPerSec)
