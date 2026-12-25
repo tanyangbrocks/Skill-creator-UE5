@@ -28,12 +28,10 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         // C-2: 傳 OriginEnemy（投射物發射者）而非 this，S-4 彈反才能凍結正確目標
         // 發射者的攻擊力懲罰與身上元素（虛弱、恐懼、克制）
         FAttackerInfo ProjAtkInfo;
-        const FAttackerInfo* ProjAtkInfoPtr = nullptr;
         if (ABeastCharacter* Origin = OriginEnemy.Get())
-        {
-            ProjAtkInfo    = FCombatResolver::MakeAttackerInfo(*Origin);
-            ProjAtkInfoPtr = &ProjAtkInfo;
-        }
+            ProjAtkInfo = FCombatResolver::MakeAttackerInfo(*Origin);
+        ProjAtkInfo.Hit = FHitLocation::AtPoint(FVector(NewTile.X, NewTile.Y, NewTile.Z));   // 投射物進入的 tile＝命中點（身體部位；2026-12-26）
+        const FAttackerInfo* ProjAtkInfoPtr = &ProjAtkInfo;   // 沒有發射者時是預設值（效果等同 nullptr）
         PlayerTarget->TakePhysicalDamage(BaseDamage,
             bUseAttackerStats ? &AttackerStats : nullptr,
             OriginEnemy.Get(),

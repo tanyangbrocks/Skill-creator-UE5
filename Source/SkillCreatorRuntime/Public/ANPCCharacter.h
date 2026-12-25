@@ -140,6 +140,7 @@ public:
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual ECreatureKind          GetCreatureKind() const override { return ECreatureKind::NPC; }
     virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒（與玩家同尺寸）
+    virtual FBodyBoxTile           GetBodyBoxTile() const override;             // 身體部位用（與玩家同尺寸，中心＝GetPosition）
     virtual bool                   IsHostile()       const override { return Disposition == ENPCDisposition::Hostile; }
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }

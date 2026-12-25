@@ -139,10 +139,12 @@ public:
     //  氧氣（Oxygen）
     //  IsOxygenDeprived 由外部（PlayerController）每幀設置
     // ════════════════════════════════════════════════════════════════
-    static constexpr float MaxOxygen               = 100.f;
-    static constexpr float OxygenDrainPerSec       = 10.f;
-    static constexpr float OxygenRegenPerSec       = 30.f;
-    static constexpr float OxygenCriticalThreshold = 5.f;
+    // 2026-12-26 你定：氧氣條 30 秒（頭在水裡每秒 −1、出水每秒 +5＝約 6 秒回滿）；歸零附加「窒息」狀態（每 0.5 秒 15% 最大生命）。
+    // 舊值（100 點、每秒耗 10、回復 30、危急門檻 5）已作廢。
+    static constexpr float MaxOxygen               = 30.f;
+    static constexpr float OxygenDrainPerSec       = 1.f;
+    static constexpr float OxygenRegenPerSec       = 5.f;
+    static constexpr float OxygenCriticalThreshold = 0.f;
     static constexpr float OxygenCriticalDamage    = 15.f;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="State|Survival")

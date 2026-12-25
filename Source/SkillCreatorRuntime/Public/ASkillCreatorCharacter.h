@@ -305,7 +305,7 @@ public:
     virtual int32    GetCreatureId() const override { return -1; }
     virtual FGridPos GetPosition()   const override;
     virtual float    GetHp()         const override { return CurrentHp; }
-    virtual float    GetMaxHp()      const override { return Stats.MaxHpBase; }
+    virtual float    GetMaxHp()      const override;   // 基礎最大生命 ×(1−內傷的最大生命懲罰)（定義在 .cpp）
     virtual bool     IsAlive()       const override { return CurrentHp > 0.f; }
 
     // ── 傷害管線（B-3；ICombatant override）──────────────────────
@@ -349,7 +349,12 @@ private:
 
     // B-4: HP/MP 0.5s regen 計時器（對應設計文件「每 0.5 秒恢復一次」）
     void TickRegen();
-    bool  IsHealingBlocked() const;   // 飢餓期間回血無效（定義在 .cpp，避免標頭需要 USpecialStatusComponent 完整型別）
+    bool  IsHealingBlocked() const;
+    float HealingMultiplier() const;   // 1 − 內傷的回血懲罰（2026-12-26）
+    // 身體各部位是否泡在水裡（2026-12-26；docs/設定-身體部位.md §六）：頭→氧氣、軀幹→游泳、腿→涉水
+    bool  bHeadInWater = false, bTorsoInWater = false, bLegsInWater = false;
+    void  UpdateBodyWater();
+    static constexpr float WadeSpeedMult = 0.8f;   // 涉水（只有腿在水裡）移速倍率【我補的，待確認】；軀幹也在水裡＝游泳，沿用水材質的黏滯（Stickyness 0.3＝×0.7）   // 飢餓期間回血無效（定義在 .cpp，避免標頭需要 USpecialStatusComponent 完整型別）
     float HungerWeakTimer = 0.f;   // 飽足 <30 時距離下一層虛弱的倒數（0＝立刻加）
     FTimerHandle RegenTimerHandle;
 
@@ -371,13 +376,15 @@ private:
     {
         if (CurrentHp <= 0.f) return;
         if (IsHealingBlocked()) return;   // 飢餓：所有回血無效
-        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount));
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount) * HealingMultiplier());   // 內傷：回血效果 −50%
         OnHpChanged.Broadcast(CurrentHp);
     }
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual bool IsNearDeathProtectionDisabled() const override;
     virtual bool HasMagneticItem() const override;
     virtual float GetEquipmentPhysicalDefense() const override;
+    virtual float GetEquipmentPhysicalDefenseForPart(FName PartId, float YFrac) const override;   // 頭盔→頭、鎧甲→軀幹與臂、褲子→腿上半、鞋子→腿下半
+    virtual FBodyBoxTile GetBodyBoxTile() const override;
     virtual float GetEffectiveMass() const override;
     // 法力上限＝基礎＋裝備 MP 加成（2026-12-25）
 public:

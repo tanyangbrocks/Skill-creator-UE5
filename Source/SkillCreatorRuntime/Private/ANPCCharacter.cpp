@@ -370,6 +370,19 @@ bool ANPCCharacter::IsMovementBlocked() const
 bool ANPCCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
 float ANPCCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
 
+FBodyBoxTile ANPCCharacter::GetBodyBoxTile() const
+{
+    FBodyBoxTile B;
+    B.bValid = true;
+    const FGridPos P = GetPosition();
+    B.FeetTile    = FVector(static_cast<float>(P.X), static_cast<float>(P.Y) + WorldScale::PlayerH * 0.5f, static_cast<float>(P.Z));
+    B.WidthTiles  = static_cast<float>(WorldScale::PlayerW);
+    B.HeightTiles = static_cast<float>(WorldScale::PlayerH);
+    const FVector F = GetActorForwardVector();
+    B.FacingXZ = FVector2D(F.X, F.Y);
+    return B;
+}
+
 bool ANPCCharacter::OccupiesTile(FGridPos Pos) const
 {
     return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);

@@ -416,6 +416,11 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         }
     }
 
+    // 身體各部位泡水（2026-12-26）：頭在水裡才消耗氧氣（歸零附加窒息狀態，下面已有）；內傷讓最大生命變小時夾住現有生命
+    UpdateBodyWater();
+    StateComp->bIsOxygenDeprived = bHeadInWater;
+    if (CurrentHp > GetMaxHp()) CurrentHp = GetMaxHp();
+
     TickEating(DeltaTime);
 
     // 飽足不足（2026-12-25 你定；docs/設定-食物與藥水.md §八）：
@@ -701,8 +706,8 @@ void ASkillCreatorCharacter::TickRegen()
     if (!IsAlive()) return;
 
     const bool bNoHeal = IsHealingBlocked();   // 飢餓：自然回血也無效
-    if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < Stats.MaxHpBase)
-        CurrentHp = FMath::Min(Stats.MaxHpBase, CurrentHp + Stats.HpRegenRate * 0.5f);
+    if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < GetMaxHp())
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + Stats.HpRegenRate * 0.5f * HealingMultiplier());   // 內傷：回血 −50%、最大生命 −10%
 
     for (FManaSlot& Slot : ActiveManaSlots)
         Slot.Current = FMath::Min(Slot.Max, Slot.Current + Slot.RegenRate * 0.5f);
@@ -777,6 +782,39 @@ bool ASkillCreatorCharacter::OccupiesTile(FGridPos Pos) const
     return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);
 }
 
+FBodyBoxTile ASkillCreatorCharacter::GetBodyBoxTile() const
+{
+    // 身體方盒（tile 空間浮點）：中心＝膠囊中心，寬 PlayerW、高 PlayerH；腳底＝中心往下半個身高（Y 向下增大）。
+    // 蹲下、滑鏟時身高變矮的處理：目前沿用站立尺寸（部位比例不變，待電腦端確認要不要跟膠囊高度）。
+    int32 WorldH = WorldScale::DefaultWorldHeight;
+    if (CachedVoxelWorld)
+        if (FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld()) WorldH = TW->Height;
+    FBodyBoxTile B;
+    B.bValid = true;
+    const FVector C = WorldScale::WorldToTileF(GetActorLocation(), WorldH);
+    B.FeetTile    = FVector(C.X, C.Y + WorldScale::PlayerH * 0.5f, C.Z);
+    B.WidthTiles  = static_cast<float>(WorldScale::PlayerW);
+    B.HeightTiles = static_cast<float>(WorldScale::PlayerH);
+    const FVector F = GetActorForwardVector();
+    B.FacingXZ = FVector2D(F.X, F.Y);
+    return B;
+}
+
+float ASkillCreatorCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, float YFrac) const
+{
+    // 防具分部位（你已定 2026-12-26）：直接加、不乘係數；沒穿的部位＝0。腿的上半吃褲子、下半吃鞋子（腿範圍 0～0.45，一半＝0.225）
+    if (!EquipmentComp) return 0.f;
+    auto D = [this](const TCHAR* Slot) -> float
+    {
+        const EItemId Id = EquipmentComp->GetEquipped(FName(Slot));
+        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
+    };
+    if (PartId == BodyPartId::Head) return D(TEXT("Helmet"));
+    if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) return D(TEXT("Armor"));
+    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFrac < 0.225f ? D(TEXT("Boots")) : D(TEXT("Pants"));
+    return GetEquipmentPhysicalDefense();
+}
+
 FGridPos ASkillCreatorCharacter::GetPosition() const
 {
     int32 WorldH = WorldScale::DefaultWorldHeight;
@@ -832,7 +870,8 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
     if (!IsFlying())
     {
         // P-13: SpeedFactor（腳下材質）× P-14: (1−Stickyness)（身體所在液體阻尼）
-        const float SpeedMult = FloorData.SpeedFactor * (1.f - CurData.Stickyness);
+        float SpeedMult = FloorData.SpeedFactor * (1.f - CurData.Stickyness);
+        if (bLegsInWater && !bTorsoInWater) SpeedMult *= WadeSpeedMult;   // 涉水：只有腿在水裡（2026-12-26）；軀幹也在水裡＝游泳，已由身體所在格的黏滯涵蓋
         float BaseSpeed = WorldScale::WalkSpeedCm;
         switch (MovementState)
         {
@@ -1192,7 +1231,9 @@ void ASkillCreatorCharacter::OnJumpStarted()
         ++JumpCount;
         // 臨時縮放 JumpZVelocity，Jump() 讀取後立刻還原（不影響後續空中物理）
         const float OrigZ = GetCharacterMovement()->JumpZVelocity;
-        GetCharacterMovement()->JumpZVelocity = OrigZ * TileJumpFactor;
+        // 跛行：跳躍高度 −50%（高度 ∝ v²，所以速度乘 √(1−懲罰)）
+        const float LimpJump = SpecialStatusComp ? FMath::Sqrt(FMath::Max(0.f, 1.f - SpecialStatusComp->TotalJumpPenalty)) : 1.f;
+        GetCharacterMovement()->JumpZVelocity = OrigZ * TileJumpFactor * LimpJump;
         Jump();
         GetCharacterMovement()->JumpZVelocity = OrigZ;
     }
@@ -1364,6 +1405,7 @@ void ASkillCreatorCharacter::ApplyMovementState()
 
 void ASkillCreatorCharacter::StartSprint()
 {
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll && !IsFlying()) return;   // 跛行：不能疾跑
     if (IsFlying())
     {
         if (MovementState != EPlayerMovementState::FastFlying)
@@ -1507,12 +1549,14 @@ void ASkillCreatorCharacter::PerformLightAttack()
 
     AMirrorImageActor::DestroyInRadius(GetWorld(), Center, GameUnit, this);   // 打到鏡像假身：假身消失
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
+    const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= GameUnit)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
+            FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &HitInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
             OnAttackHit.Broadcast(EAttackType::Light, E);
         }
@@ -2317,6 +2361,7 @@ void ASkillCreatorCharacter::OnPlaceReleased()
 void ASkillCreatorCharacter::PerformGuard()
 {
     if (bEating) return;   // 防禦要用手
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksGuard) return;   // 手傷：不能持盾防禦
     if (!IsAlive() || IsFlying()) return;
     MovementState = EPlayerMovementState::Guarding;
     ApplyMovementState();
@@ -2394,12 +2439,14 @@ void ASkillCreatorCharacter::ReleaseAttack()
 
         AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
         const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
+    const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
             if (!E || !E->IsAlive()) continue;
             if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
             {
-                E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
+                FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &HitInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
                 ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio));   // 蓄力攻擊擊退 3~12 格
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
@@ -2442,12 +2489,14 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
 
     AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
+    const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
         if (!E || !E->IsAlive()) continue;
         if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
         {
-            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
+            FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
+            E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &HitInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
             ApplyMeleeKnockback(E, Knockback::HeavyAttackP);                  // 重攻擊擊退 5 格
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
@@ -2492,6 +2541,7 @@ void ASkillCreatorCharacter::EndCrouch()
 
 void ASkillCreatorCharacter::PerformRoll()
 {
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll) return;   // 跛行：不能翻滾
     if (!IsAlive() || IsFlying() || IsRolling() || IsSliding()) return;
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     PreActionState = MovementState;
@@ -2652,6 +2702,9 @@ void ASkillCreatorCharacter::BeginCarry(AActor* Target)
 
 void ASkillCreatorCharacter::EndCarry(FVector ThrowVelocityCms)
 {
+    // 手傷：投擲距離 −50%（距離 ∝ v²，所以速度乘 √(1−懲罰)）
+    if (SpecialStatusComp && SpecialStatusComp->TotalThrowPenalty > 0.f)
+        ThrowVelocityCms *= FMath::Sqrt(FMath::Max(0.f, 1.f - SpecialStatusComp->TotalThrowPenalty));
     if (!CarriedActor.IsValid())
     {
         bIsCarrying = false;
@@ -2684,6 +2737,33 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
 }
 
 bool ASkillCreatorCharacter::IsHealingBlocked() const { return SpecialStatusComp && SpecialStatusComp->bBlocksHealing; }
+float ASkillCreatorCharacter::HealingMultiplier() const { return SpecialStatusComp ? 1.f - SpecialStatusComp->TotalHealingPenalty : 1.f; }
+float ASkillCreatorCharacter::GetMaxHp() const { return Stats.MaxHpBase * (SpecialStatusComp ? 1.f - SpecialStatusComp->TotalMaxHpPenalty : 1.f); }
+
+// 身體部位泡水判定（2026-12-26）：頭（0.85～1.0 的中點）→ 氧氣；軀幹（0.45～0.85 的中點）→ 游泳；腿（0～0.45 的中點）→ 涉水
+void ASkillCreatorCharacter::UpdateBodyWater()
+{
+    bHeadInWater = bTorsoInWater = bLegsInWater = false;
+    if (!CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    const FBodyBoxTile B = GetBodyBoxTile();
+    if (!B.bValid) return;
+    const FBodyPartTable& Tab = GetBodyPartTable();
+    auto Wet = [&](FName PartId) -> bool
+    {
+        const FBodyPartDef* P = Tab.Find(PartId);
+        if (!P) return false;
+        const float YMid = 0.5f * (P->Y0 + P->Y1);
+        const int32 TX = FMath::RoundToInt(B.FeetTile.X);
+        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * B.HeightTiles);
+        const int32 TZ = FMath::RoundToInt(B.FeetTile.Z);
+        return FMaterialRegistry::IsWater(TW->GetTile(TX, TY, TZ));
+    };
+    bHeadInWater  = Wet(BodyPartId::Head);
+    bTorsoInWater = Wet(BodyPartId::Torso);
+    bLegsInWater  = Wet(BodyPartId::LegL);
+}
 bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
 float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
 

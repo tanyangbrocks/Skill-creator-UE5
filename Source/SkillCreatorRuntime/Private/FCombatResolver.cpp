@@ -44,6 +44,42 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
         SS->RemoveStatus(AbnormalStatusId::Rooted, T.AsElementalTarget());
 }
 
+// ── 身體部位（2026-12-26；docs/設定-身體部位.md）─────────────────────────────
+// 命中位置換成部位：點→單一部位（落在身體外就夾進方盒，取最近的部位）；球形範圍→範圍攻擊規則（碰軀幹算軀幹、只碰頭算頭…）
+struct FPartHit { const FBodyPartDef* Part = nullptr; float YFrac = 0.5f; };
+
+static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
+{
+    FPartHit R;
+    if (!Info || !Info->Hit.IsValid()) return R;
+    const FBodyBoxTile B = T.GetBodyBoxTile();
+    if (!B.bValid) return R;
+    const FBodyPartTable& Tab = T.GetBodyPartTable();
+    const FVector2D FeetXZ(B.FeetTile.X, B.FeetTile.Z);
+    const FVector2D HitXZ(Info->Hit.Center.X, Info->Hit.Center.Z);
+    float X = 0.f, Y = 0.f;
+    if (!BodyParts::ProjectHitRaw(FeetXZ, HitXZ, B.FacingXZ, B.FeetTile.Y - static_cast<float>(Info->Hit.Center.Y), B.WidthTiles, B.HeightTiles, X, Y)) return R;
+    if (Info->Hit.Kind == FHitLocation::EKind::Area)
+    {
+        const float RX = Info->Hit.RadiusTiles / B.WidthTiles, RY = Info->Hit.RadiusTiles / B.HeightTiles;
+        R.Part  = Tab.ResolveArea(X - RX, X + RX, Y - RY, Y + RY);
+        R.YFrac = FMath::Clamp(Y, 0.f, 1.f);
+        return R;
+    }
+    X = FMath::Clamp(X, -0.5f, 0.5f);
+    Y = FMath::Clamp(Y, 0.f, 1.f);
+    R.Part  = Tab.FindByPoint(X, Y);
+    R.YFrac = Y;
+    return R;
+}
+
+// 實際扣血後累計該部位傷勢（暫時重傷）；真實傷害與撞擊傷害不走這裡
+static void RecordInjury(ICombatant& T, const FPartHit& P, float Final)
+{
+    if (!P.Part || Final <= 0.f) return;
+    if (USpecialStatusComponent* SS = T.GetSpecialStatusComp()) SS->OnPartDamaged(*P.Part, Final, T.GetMaxHp());
+}
+
 // ── 私有輔助 ────────────────────────────────────────────────────────────────
 
 bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacterStats* Atk)
@@ -232,7 +268,7 @@ void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FG
 }
 
 void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                      FName ManaTypeKey, const ICombatant* Caster)
+                                      FName ManaTypeKey, const ICombatant* Caster, const FHitLocation* Hit)
 {
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
@@ -242,6 +278,11 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
         Info    = MakeAttackerInfo(*Caster);
         InfoPtr = &Info;
         Atk     = &Caster->GetStats();
+    }
+    if (Hit && Hit->IsValid())
+    {
+        Info.Hit = *Hit;      // 沒有施法者時 Info 是預設值（效果等同傳 nullptr）
+        InfoPtr  = &Info;
     }
     if (Elem != ESkillElementType::None)
         Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
@@ -273,10 +314,15 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     const float DefPen   = Target.GetStatusDefensePenalty();
 
     // 攻擊者的攻擊力懲罰（虛弱、恐懼…）：2026-12-24 起由 AttackerInfo 傳入
-    const float AdjDmg = Dmg * (1.f + DmgBonus) * AttackPenaltyMult(AttackerInfo);
+    float AdjDmg = Dmg * (1.f + DmgBonus) * AttackPenaltyMult(AttackerInfo);
+
+    // 命中部位（2026-12-26）：傷害倍率（頭 ×1.5…）與分部位防具；沒有命中位置就不分部位（用面積加權的平均防禦）
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);
+    if (PH.Part) AdjDmg *= PH.Part->DamageMult;
 
     FCharacterStats DefCopy = Target.GetStats();
-    DefCopy.PhysicalDefense       += Target.GetEquipmentPhysicalDefense();   // 裝備防禦（2026-12-25）
+    DefCopy.PhysicalDefense       += PH.Part ? Target.GetEquipmentPhysicalDefenseForPart(PH.Part->Id, PH.YFrac)
+                                             : Target.GetEquipmentPhysicalDefense();   // 裝備防禦（直接加、不乘係數；2026-12-26）
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
     DefCopy.PhysicalDamageReduction *= (1.f - DefPen);
 
@@ -293,6 +339,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    RecordInjury(Target, PH, Final);
     return true;
 }
 
@@ -306,6 +353,8 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     if (!CheckHitDodge(Def, Atk)) return;
 
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
+    if (PH.Part) Dmg *= PH.Part->DamageMult;
     const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
 
     float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey));
@@ -315,6 +364,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    RecordInjury(Target, PH, Final);
 }
 
 // 元素傷害：命中/閃避 → 元素抗性比例減傷 → 可選能量防禦 → 暴擊
@@ -328,6 +378,8 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     if (!CheckHitDodge(Def, Atk)) return;
 
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
+    if (PH.Part) Dmg *= PH.Part->DamageMult;
     const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
 
     // 元素克制（docs/設定-元素作用與克制.md §四）：用「被打前」的元素集合。
@@ -371,4 +423,21 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, Elem);
+    RecordInjury(Target, PH, Final);
+}
+
+FHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad)
+{
+    const FBodyBoxTile A = Attacker.GetBodyBoxTile();
+    const FBodyBoxTile T = Target.GetBodyBoxTile();
+    if (!A.bValid || !T.bValid) return FHitLocation();
+    // 水平位置＝目標身體中心；高度（tile 空間 Y 向下）
+    const float DX = T.FeetTile.X - A.FeetTile.X, DZ = T.FeetTile.Z - A.FeetTile.Z;
+    const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
+    float HeightAboveFeet;
+    if (FMath::IsNearlyZero(PitchUpRad)) HeightAboveFeet = A.HeightTiles * 0.55f;                          // 一般攻擊者：胸口高度
+    else HeightAboveFeet = A.HeightTiles * 0.85f + FMath::Tan(FMath::Clamp(PitchUpRad, -1.2f, 1.2f)) * Dist;   // 玩家：眼睛高度＋仰角
+    // 換成「目標腳底以上的高度」（兩者腳底不一定同高；tile 空間 Y 向下，高度＝腳底 Y − 點的 Y），並夾在目標身高內
+    const float HitHeightOnTarget = FMath::Clamp(HeightAboveFeet + (T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
+    return FHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
 }

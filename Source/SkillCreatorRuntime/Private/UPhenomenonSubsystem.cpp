@@ -167,11 +167,13 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
         if (Falloff <= 0.f) continue;
         const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
         if (Dmg <= 0.f) continue;
+        // 範圍攻擊的命中部位（2026-12-26 已定）：爆炸範圍碰到軀幹＝全身被打中算軀幹；只擦到頭算頭；只擦到四肢算四肢
+        const FHitLocation Area = FHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
         if (Elements.Num() == 0)
-            FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr);
+            FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr, &Area);
         else
             for (ESkillElementType E : Elements)
-                FCombatResolver::DealSpellDamage(*T, Dmg / Elements.Num(), E, NAME_None, nullptr);
+                FCombatResolver::DealSpellDamage(*T, Dmg / Elements.Num(), E, NAME_None, nullptr, &Area);
     }
 
     // 3) 群體擊退（含上揚；抗擊退與抗爆分開，擊退不吃抗爆）

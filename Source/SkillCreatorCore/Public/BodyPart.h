@@ -40,6 +40,9 @@ struct FBodyPartDef
     float          X0 = -0.5f, X1 = 0.5f, Y0 = 0.f, Y1 = 1.f;
     float          DamageMult = 1.f;   // 傷害倍率（物理與元素攻擊傷害；真實傷害不分部位）【我補的，待確認】
     int32          Priority   = 1;     // 交界時數字大的優先（軀幹 0＝最內層，其餘 1）
+    // 傷殘（暫時重傷，docs/設定-身體部位.md §八）：單次傷害 ≥ 最大生命的這個比例就算重傷；InjuryStatusId＝重傷時套用的狀態 Id（None＝不會重傷）
+    float          InjuryHitRatio = 0.25f;
+    FName          InjuryStatusId = NAME_None;
 
     bool Contains(float X, float Y) const { return X >= X0 && X <= X1 && Y >= Y0 && Y <= Y1; }
     bool Overlaps(float AX0, float AX1, float AY0, float AY1) const { return AX0 <= X1 && AX1 >= X0 && AY0 <= Y1 && AY1 >= Y0; }
@@ -110,8 +113,18 @@ namespace BodyParts
         Add(BodyPartId::ArmR,  EBodyPartGroup::Limb,   0.25f, 0.5f,  0.45f, 0.85f, 0.75f, 1);
         Add(BodyPartId::LegL,  EBodyPartGroup::Limb,  -0.5f,  0.0f,  0.0f,  0.45f, 0.75f, 1);
         Add(BodyPartId::LegR,  EBodyPartGroup::Limb,   0.0f,  0.5f,  0.0f,  0.45f, 0.75f, 1);
+        // 重傷（暫時）：頭 20%、其餘 25% 最大生命；狀態 Id 見 AbnormalStatusEffects.h（腦震盪、內傷、手傷、跛行）
+        for (FBodyPartDef& D : T.Parts)
+        {
+            if (D.Id == BodyPartId::Head)       { D.InjuryHitRatio = 0.20f; D.InjuryStatusId = TEXT("Concussion"); }
+            else if (D.Id == BodyPartId::Torso) { D.InjuryStatusId = TEXT("InternalInjury"); }
+            else if (D.Id == BodyPartId::ArmL || D.Id == BodyPartId::ArmR) { D.InjuryStatusId = TEXT("HandInjury"); }
+            else                                { D.InjuryStatusId = TEXT("Limp"); }
+        }
         return T;
     }
+    // 共用的人型表（唯讀；大多數角色用這份，不必每個實體各存一份）
+    inline const FBodyPartTable& HumanoidShared() { static const FBodyPartTable T = Humanoid(); return T; }
 
     // 世界座標命中點 → 身體方盒比例。全部用「格」（連續座標，隨 Grain 不變）：
     //   FeetXZ／HitXZ：腳底中心與命中點的水平位置（格；遊戲水平面 X、Z）
@@ -121,8 +134,9 @@ namespace BodyParts
     // 左右：以面向的「右手邊」為正。遊戲水平面座標（X, Z）下，面向 (fx,fz) 的右手邊取 (−fz, fx)（俯視、Z 軸朝下的右手系，
     //   若實際角色左右相反，只要把這裡的符號對調，不影響其他規則——電腦端實測確認）。
     // 回傳 false＝命中點在身體方盒外（寬高方向任一超出）。
-    inline bool ProjectHit(const FVector2D& FeetXZ, const FVector2D& HitXZ, const FVector2D& Facing, float HitHeight,
-                           float BodyWidth, float BodyHeight, float& OutX, float& OutY)
+    // 不檢查範圍的換算（範圍攻擊用：爆心可能在身體外）
+    inline bool ProjectHitRaw(const FVector2D& FeetXZ, const FVector2D& HitXZ, const FVector2D& Facing, float HitHeight,
+                              float BodyWidth, float BodyHeight, float& OutX, float& OutY)
     {
         if (BodyWidth <= KINDA_SMALL_NUMBER || BodyHeight <= KINDA_SMALL_NUMBER) return false;
         FVector2D F = Facing.IsNearlyZero() ? FVector2D(1.0, 0.0) : Facing.GetSafeNormal();
@@ -130,6 +144,12 @@ namespace BodyParts
         const FVector2D D = HitXZ - FeetXZ;
         OutX = static_cast<float>(FVector2D::DotProduct(D, Right)) / BodyWidth;
         OutY = HitHeight / BodyHeight;
+        return true;
+    }
+    inline bool ProjectHit(const FVector2D& FeetXZ, const FVector2D& HitXZ, const FVector2D& Facing, float HitHeight,
+                           float BodyWidth, float BodyHeight, float& OutX, float& OutY)
+    {
+        if (!ProjectHitRaw(FeetXZ, HitXZ, Facing, HitHeight, BodyWidth, BodyHeight, OutX, OutY)) return false;
         return OutX >= -0.5f && OutX <= 0.5f && OutY >= 0.f && OutY <= 1.f;
     }
 }

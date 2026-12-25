@@ -60,6 +60,11 @@ namespace AbnormalStatusId
     static const FName CritWound    = TEXT("CritWound");    // 重創
     static const FName Excitement   = TEXT("Excitement");   // 興奮
     static const FName Starvation   = TEXT("Starvation");   // 飢餓（2026-12-25；飽足＝0；尾端追加）
+    // 暫時重傷（2026-12-26；部位受重傷；尾端追加）
+    static const FName Limp           = TEXT("Limp");           // 跛行（腿）
+    static const FName HandInjury     = TEXT("HandInjury");     // 手傷（臂）
+    static const FName Concussion     = TEXT("Concussion");     // 腦震盪（頭）
+    static const FName InternalInjury = TEXT("InternalInjury"); // 內傷（軀幹）
 }
 
 // ── 週期傷害基底（內部用）────────────────────────────────────────────────────
@@ -165,6 +170,45 @@ public:
             Target->TakeDirectDamage(Target->GetMaxHp() * DmgRatio);
         }
     }
+};
+
+// ── 暫時重傷（2026-12-26；docs/設定-身體部位.md §八；數值是我補的草案）──────────────
+// 都是不可疊、60 秒、同部位再重傷＝重新計時。
+class FLimpStatus final : public FAbnormalStatusEffect      // 跛行（腿）：移速 −40%、跳躍高度 −50%、不能疾跑與翻滾
+{
+public:
+    explicit FLimpStatus(float Duration = 60.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Limp; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("跛行")); }
+    float GetSpeedPenalty()      const override { return 0.4f; }
+    float GetJumpPenalty()       const override { return 0.5f; }
+    bool  GetBlocksSprintRoll()  const override { return true; }
+};
+class FHandInjuryStatus final : public FAbnormalStatusEffect   // 手傷（臂）：攻速 −30%、投擲距離 −50%、不能持盾防禦
+{
+public:
+    explicit FHandInjuryStatus(float Duration = 60.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::HandInjury; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("手傷")); }
+    float GetAttackSpeedPenalty() const override { return 0.3f; }
+    float GetThrowPenalty()       const override { return 0.5f; }
+    bool  GetBlocksGuard()        const override { return true; }
+};
+class FConcussionStatus final : public FAbnormalStatusEffect   // 腦震盪（頭）：標記；暈眩 3 秒與霧 30 秒由套用處另外施加
+{
+public:
+    explicit FConcussionStatus(float Duration = 60.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Concussion; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("腦震盪")); }
+};
+class FInternalInjuryStatus final : public FAbnormalStatusEffect   // 內傷（軀幹）：最大生命 −10%、回血效果 −50%
+{
+public:
+    explicit FInternalInjuryStatus(float Duration = 60.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::InternalInjury; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("內傷")); }
+    float GetMaxHpPenalty()   const override { return 0.1f; }
+    float GetHealingPenalty() const override { return 0.5f; }
 };
 
 // 潮濕（不可疊，5s，OnApply 賦予水元素 Aura；impl 在 .cpp）

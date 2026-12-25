@@ -144,6 +144,22 @@ void ABeastCharacter::BeginPlay()
 
 UElementalAuraComponent* ABeastCharacter::GetAuraComp() const { return AuraComp; }
 
+FBodyBoxTile ABeastCharacter::GetBodyBoxTile() const
+{
+    // 位置＝腳下那格（整數 tile，中心在整數座標）；身體往上長 BodyH 個 tile：一般 1 格高、重型 2 格高；寬 1 格／2 格
+    const int32 G = WorldScale::GrainCurrent;
+    const bool bHeavy = (Type == EEnemyType::Heavy);
+    const FGridPos P = GetPosition();
+    FBodyBoxTile B;
+    B.bValid = true;
+    B.FeetTile    = FVector(static_cast<float>(P.X), static_cast<float>(P.Y) + 0.5f, static_cast<float>(P.Z));
+    B.WidthTiles  = static_cast<float>(bHeavy ? 2 * G : G);
+    B.HeightTiles = static_cast<float>(bHeavy ? 2 * G : G);
+    const FVector F = GetActorForwardVector();
+    B.FacingXZ = FVector2D(F.X, F.Y);
+    return B;
+}
+
 bool ABeastCharacter::OccupiesTile(FGridPos Pos) const
 {
     // 身體方盒（2026-12-25：原本只認 1 個 tile，重型 2×2 tile，是 Godot 還沒有 Grain 時的尺寸）：
@@ -445,7 +461,8 @@ void ABeastCharacter::OnWindupEnd()
         if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange()
             && !AMirrorImageActor::TryRedirectAttack(GetWorld(), Target))      // 鏡像：1/3 機率打到假身
         {
-            const FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *Target);   // 命中位置＝攻擊者胸口高度（身體部位；2026-12-26）
             Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this, &AtkInfo);
             // 近戰接觸：玩家 NativeElement → 本體（雙向；攻擊者→玩家由 TakePhysicalDamage 處理）
             if (Target->AuraComp && Target->AuraComp->NativeElement != ESkillElementType::None && AuraComp)

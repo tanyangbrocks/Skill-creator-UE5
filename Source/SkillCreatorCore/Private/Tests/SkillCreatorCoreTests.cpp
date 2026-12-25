@@ -23,6 +23,7 @@
 #include "GearData.h"
 #include "RecipeRegistry.h"
 #include "BodyPart.h"
+#include "BodyInjury.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -604,6 +605,41 @@ bool FBodyPartTest::RunTest(const FString& Parameters)
     // 面向換方向後左右對調
     BodyParts::ProjectHit(FVector2D(0, 0), FVector2D(0, 0.25), FVector2D(-1, 0), 1.f, 1.f, 2.f, X, Y);
     TestEqual(TEXT("面向 −X 時，+Z 在左邊"), X, -0.25f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  暫時重傷：傷勢累計與衰減（2026-12-26；docs/設定-身體部位.md §八）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyInjuryTest, "SkillCreatorCore.BodyPart.Injury",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FBodyInjuryTest::RunTest(const FString& Parameters)
+{
+    FBodyInjuryTracker T;
+    // 單次達門檻（腿 25%）
+    TestFalse(TEXT("24% 不重傷"), T.AddDamage(BodyPartId::LegL, 0.24f, 0.25f));
+    TestFalse(TEXT("再 1%：單次沒達 25%、累計 25% 也不到 60%＝仍未重傷"), T.AddDamage(BodyPartId::LegL, 0.01f, 0.25f));
+    TestTrue(TEXT("單次 25% 重傷"), T.AddDamage(BodyPartId::LegR, 0.25f, 0.25f));
+    TestEqual(TEXT("重傷後傷勢值清零"), T.GetRatio(BodyPartId::LegR), 0.f);
+    // 頭門檻較低（20%）
+    TestTrue(TEXT("頭單次 20% 重傷"), T.AddDamage(BodyPartId::Head, 0.20f, 0.20f));
+    // 累計達 60%
+    FBodyInjuryTracker C;
+    bool bTriggered = false;
+    for (int32 i = 0; i < 7 && !bTriggered; ++i) bTriggered = C.AddDamage(BodyPartId::Torso, 0.1f, 0.25f);
+    TestTrue(TEXT("每次 10% 累計到 60% 重傷（第 6～7 次）"), bTriggered);
+    // 衰減：10 秒沒被打之後，每秒 −0.5%
+    FBodyInjuryTracker D;
+    D.AddDamage(BodyPartId::ArmL, 0.2f, 0.25f);
+    D.Tick(5.f);
+    TestEqual(TEXT("5 秒內不衰減"), D.GetRatio(BodyPartId::ArmL), 0.2f);
+    D.Tick(5.f);     // SinceHit＝10，還沒超過
+    D.Tick(10.f);    // 超過 10 秒後這 10 秒每秒 −0.005
+    TestTrue(TEXT("開始衰減"), D.GetRatio(BodyPartId::ArmL) < 0.2f);
+    // 各部位分開計
+    FBodyInjuryTracker E;
+    E.AddDamage(BodyPartId::ArmL, 0.3f, 0.5f);
+    TestEqual(TEXT("另一部位不受影響"), E.GetRatio(BodyPartId::ArmR), 0.f);
     return true;
 }
 

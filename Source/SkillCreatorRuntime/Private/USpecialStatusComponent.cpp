@@ -58,6 +58,7 @@ void USpecialStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     FrostbiteToFrozenCooldown -= DeltaTime;
+    Injury.Tick(DeltaTime);
     ProcessEffects(DeltaTime);
     ProcessOnFire(DeltaTime);
     if (HasStatus(AbnormalStatusId::Dust) && HasStatus(AbnormalStatusId::Wet))   // 被潮濕：沙塵立即解除
@@ -347,6 +348,8 @@ void USpecialStatusComponent::RecalcAggregates()
     bool bImmob = false, bNoSkills = false, bNoMP = false;
     bool bSuperArmor = false, bEthereal = false, bInvinc = false;
     bool bBasicRes = false, bAdvRes = false, bNoNear = false, bNoHeal = false;
+    float JumpPen = 0.f, ThrowPen = 0.f, MaxHpPen = 0.f, HealPen = 0.f;
+    bool bNoSprintRoll = false, bNoGuard = false;
 
     if (ElementalAura)
     {
@@ -379,6 +382,12 @@ void USpecialStatusComponent::RecalcAggregates()
         bAdvRes     |= E->GetHasAdvancedElemResistance();
         bNoNear     |= E->GetRemovesNearDeathProtection();
         bNoHeal     |= E->GetBlocksHealing();
+        JumpPen     += E->GetJumpPenalty();
+        ThrowPen    += E->GetThrowPenalty();
+        MaxHpPen    += E->GetMaxHpPenalty();
+        HealPen     += E->GetHealingPenalty();
+        bNoSprintRoll |= E->GetBlocksSprintRoll();
+        bNoGuard      |= E->GetBlocksGuard();
     }
 
     // 霸體覆蓋所有行動/技能封鎖
@@ -411,6 +420,12 @@ void USpecialStatusComponent::RecalcAggregates()
     bBlind                  = HasStatus(AbnormalStatusId::Blind);
     bNoNearDeathProtection  = bNoNear;
     bBlocksHealing          = bNoHeal;
+    TotalJumpPenalty        = FMath::Clamp(JumpPen, 0.f, 1.f);
+    TotalThrowPenalty       = FMath::Clamp(ThrowPen, 0.f, 1.f);
+    TotalMaxHpPenalty       = FMath::Clamp(MaxHpPen, 0.f, 0.9f);
+    TotalHealingPenalty     = FMath::Clamp(HealPen, 0.f, 1.f);
+    bBlocksSprintRoll       = bNoSprintRoll;
+    bBlocksGuard            = bNoGuard;
     {
         const bool bNewGlow = HasStatus(AbnormalStatusId::Glowing);
         if (bNewGlow != bGlowing) { bGlowing = bNewGlow; UpdateGlowVisual(bGlowing); }
@@ -491,3 +506,21 @@ void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
     }
 }
 
+
+// ── 部位受傷 → 暫時重傷（2026-12-26）──────────────────────────────────────────
+void USpecialStatusComponent::OnPartDamaged(const FBodyPartDef& Part, float FinalDamage, float MaxHp)
+{
+    if (Part.InjuryStatusId.IsNone() || FinalDamage <= 0.f || MaxHp <= 0.f || bIsInvincible) return;
+    if (!Injury.AddDamage(Part.Id, FinalDamage / MaxHp, Part.InjuryHitRatio)) return;
+
+    // 重傷：依狀態 Id 套用對應狀態（資料欄位 FBodyPartDef::InjuryStatusId；60 秒）
+    if (Part.InjuryStatusId == AbnormalStatusId::Limp)                ApplyStatus(MakeUnique<FLimpStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::HandInjury)     ApplyStatus(MakeUnique<FHandInjuryStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::InternalInjury) ApplyStatus(MakeUnique<FInternalInjuryStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::Concussion)
+    {
+        ApplyStatus(MakeUnique<FConcussionStatus>(), CachedTarget);
+        ApplyStatus(MakeUnique<FDizzyStatus>(3.f), CachedTarget);        // 立刻暈眩 3 秒（霸體會擋）
+        ApplyStatus(MakeUnique<FVisionFogStatus>(30.f), CachedTarget);   // 之後 30 秒視野模糊（沿用視線遮蔽：霧）
+    }
+}
