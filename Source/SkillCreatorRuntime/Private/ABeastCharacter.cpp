@@ -325,7 +325,8 @@ void ABeastCharacter::TickKnockback(float DeltaTime)
     if (R.bBlocked)
     {
         // 撞擊傷害：總動能按質量反比分配，與墜落傷害同一套（ImpactDamage.h）；撞牆時對方是無限重的牆
-        FCombatResolver::ResolveCollision(*this, HitOther, R.ImpactSpeed);
+        if (HitOther) FCombatResolver::ResolveCollisionMomentum(*this, HitOther, R.ImpactSpeed, KnockbackMover.Dir);
+        else          FCombatResolver::ResolveCollision(*this, nullptr, R.ImpactSpeed);
     }
 }
 

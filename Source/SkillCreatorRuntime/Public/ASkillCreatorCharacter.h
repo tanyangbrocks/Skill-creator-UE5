@@ -10,6 +10,7 @@ struct FInputActionValue;
 #include "IPhysicalPickable.h"
 #include "ISnapshottable.h"
 #include "ICombatant.h"
+#include "Knockback.h"
 #include "CharacterStats.h"
 #include "ActionBus.h"
 #include "SkillCameraTypes.h"
@@ -362,6 +363,14 @@ private:
     float   KnockElapsed  = 0.f;
     float   KnockDone     = 0.f;                   // 已換算過的位移（格）
     void    TickKnockback(float DeltaTime);
+    void    ApplyMeleeKnockback(ICombatant* Target, float P);
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        if (!bKnockActive) return FVector2D::ZeroVector;
+        const float V = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+        return FVector2D(KnockDirWorld.X, KnockDirWorld.Y) * V;
+    }
+    virtual void CancelKnockbackMotion() override { bKnockActive = false; }
     FTimerHandle ParryWindowTimer;
 
     // S-2 攻擊蓄力狀態

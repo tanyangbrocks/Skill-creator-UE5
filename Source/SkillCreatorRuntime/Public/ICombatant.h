@@ -67,6 +67,9 @@ public:
     // IsSuperArmored：霸體＝抗擊退 1（免疫擊退）。
     virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) {}
     virtual bool IsSuperArmored() const { return false; }
+    // 動量傳遞（2026-12-25）：目前被擊退中的水平速度（格座標 X、Z；格/秒；沒在擊退＝0）與取消擊退。
+    virtual FVector2D GetKnockbackVelocity() const { return FVector2D::ZeroVector; }
+    virtual void CancelKnockbackMotion() {}
 
     // ── FCombatResolver 呼叫點 ──────────────────────────────────
     // Resolver 算完最終傷害後呼叫此方法；各類別在此扣 HP、ActionBus、觸發死亡

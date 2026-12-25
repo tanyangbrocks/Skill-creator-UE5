@@ -1224,7 +1224,7 @@ void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
             if (ICombatant* Other = Reg->FindAnyAt(GetPosition(), this))
             {
                 const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
-                FCombatResolver::ResolveCollision(*this, Other, Speed);
+                FCombatResolver::ResolveCollisionMomentum(*this, Other, Speed, FVector2D(KnockDirWorld.X, KnockDirWorld.Y));
                 bKnockActive = false;
                 return;
             }
@@ -2185,11 +2185,25 @@ void ASkillCreatorCharacter::ReleaseAttack()
             {
                 E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+                ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio));   // 蓄力攻擊擊退 3~12 格
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
             }
         }
     }
     ApplyLocomotionAnim();
+}
+
+// 近戰擊退：方向＝由玩家指向目標（水平），擊退力 P 走通用公式（質量、抗擊退、霸體）。
+void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P)
+{
+    if (!Target || P <= 0.f || !Target->IsAlive()) return;
+    AActor* TA = Target->AsActor();
+    if (!TA) return;
+    const FVector D = TA->GetActorLocation() - GetActorLocation();
+    FKnockbackSpec Spec;
+    Spec.Dir = FVector2D(D.X, D.Y);              // 世界 X→格座標 X、世界 Y→格座標 Z
+    Spec.ForceLevel = P;
+    FCombatResolver::ApplyKnockback(*Target, Spec);
 }
 
 void ASkillCreatorCharacter::PerformHeavyAttack()
@@ -2218,6 +2232,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
         {
             E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+            ApplyMeleeKnockback(E, Knockback::HeavyAttackP);                  // 重攻擊擊退 5 格
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
         }
     }

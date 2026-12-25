@@ -214,7 +214,8 @@ void ANPCCharacter::TickKnockback(float DeltaTime)
     }
     if (R.bBlocked)
     {
-        FCombatResolver::ResolveCollision(*this, HitOther, R.ImpactSpeed);
+        if (HitOther) FCombatResolver::ResolveCollisionMomentum(*this, HitOther, R.ImpactSpeed, KnockbackMover.Dir);
+        else          FCombatResolver::ResolveCollision(*this, nullptr, R.ImpactSpeed);
     }
 }
 

@@ -184,6 +184,13 @@ public:
     virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
     virtual bool IsSuperArmored() const override;
     void TickKnockback(float DeltaTime);
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        return KnockbackMover.bActive
+            ? KnockbackMover.Dir * Knockback::SpeedTilesPerSec(KnockbackMover.Distance, KnockbackMover.Duration, KnockbackMover.Elapsed)
+            : FVector2D::ZeroVector;
+    }
+    virtual void CancelKnockbackMotion() override { KnockbackMover.bActive = false; }
     bool IsKnockedBack() const { return KnockbackMover.bActive; }
     // 不能移動（結凍、暈眩、硬直等行動封鎖）：AI 移動節點用
     bool IsMovementBlocked() const;

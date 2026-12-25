@@ -8,6 +8,8 @@
 #include "WorldScale.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "Knockback.h"
+#include "UCombatantRegistrySubsystem.h"
 
 // 受擊者身體所在格是否為水（Water 材質）。用於「身在水中受到的雷傷 ×2」。
 // 以 actor 座標換算 tile（與 ASkillCreatorCharacter::ApplyEnvironmentalDamage 相同的取法）。
@@ -82,7 +84,12 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
 void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
 {
     if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
-    Target.ApplyFinalDamage(Dmg * (1.f + Target.GetStatusDamageTakenBonus()));
+    // 2026-12-25：撞擊傷害只吃物理防禦與物理減傷（不閃避、不暴擊、不吃元素抗性）
+    const float DefPen = Target.GetStatusDefensePenalty();
+    const FCharacterStats& S = Target.GetStats();
+    const float Step1 = FMath::Max(0.f, Dmg * (1.f + Target.GetStatusDamageTakenBonus()) - S.PhysicalDefense * (1.f - DefPen));
+    const float Final = FMath::Max(0.f, Step1 - S.PhysicalDamageReduction * (1.f - DefPen));
+    if (Final > 0.f) Target.ApplyFinalDamage(Final);
 }
 
 void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
@@ -99,6 +106,76 @@ void FCombatResolver::ResolveItemCollision(ICombatant& Victim, float ItemMass, f
     const ImpactDamage::FCollisionDamage R =
         ImpactDamage::Collision(Victim.GetStats().Mass, ItemMass, RelativeSpeedTilesPerSec);
     DealImpactDamage(Victim, R.DamageA);
+}
+
+float FCombatResolver::ResolveCollisionMomentum(ICombatant& A, ICombatant* B, float ASpeedAlongDir, FVector2D Dir)
+{
+    if (!B) { ResolveCollision(A, nullptr, ASpeedAlongDir); return 0.f; }
+    Dir = Dir.GetSafeNormal();
+    const float VB  = static_cast<float>(FVector2D::DotProduct(B->GetKnockbackVelocity(), Dir));
+    const float Rel = ASpeedAlongDir - VB;
+    if (Rel <= 0.f) return 0.f;                         // 沒有靠近（B 跑得比 A 快）
+    const float MA = A.GetStats().Mass, MB = B->GetStats().Mass;
+    const ImpactDamage::FCollisionDamage Dmg = ImpactDamage::Collision(MA, MB, Rel);
+    DealImpactDamage(A, Dmg.DamageA);
+    DealImpactDamage(*B, Dmg.DamageB);
+    if (MB <= 0.f || Dir.IsNearlyZero() || !B->IsAlive() || B->IsSuperArmored()) return 0.f;
+    float V = Knockback::CommonVelocity(MA, ASpeedAlongDir, MB, VB) * (1.f - FMath::Clamp(B->GetStats().KnockbackResistance, 0.f, 1.f));
+    if (V < Knockback::MinTransferSpeed) return 0.f;
+    const float D = Knockback::DistanceForInitialSpeed(V);
+    if (D < Knockback::MinDistanceTiles) return 0.f;
+    B->CancelKnockbackMotion();
+    B->ApplyKnockbackMotion(Dir, D, Knockback::Duration(D), 0.f);
+    return V;
+}
+
+float FCombatResolver::ResolveFlyingBodyCollision(ICombatant& Victim, float BodyMass, float BodySpeedTiles, FVector2D Dir)
+{
+    Dir = Dir.GetSafeNormal();
+    const FVector2D VV = Victim.GetKnockbackVelocity();
+    const float VAlong = static_cast<float>(FVector2D::DotProduct(VV, Dir));
+    const float Rel = BodySpeedTiles - VAlong;
+    if (Rel <= 0.f) return BodySpeedTiles;
+    const float MV = Victim.GetStats().Mass;
+    const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(MV, BodyMass, Rel);
+    DealImpactDamage(Victim, R.DamageA);
+    if (MV <= 0.f || Dir.IsNearlyZero() || !Victim.IsAlive()) return BodySpeedTiles;
+    const float Common = Knockback::CommonVelocity(BodyMass, BodySpeedTiles, MV, VAlong);
+    if (!Victim.IsSuperArmored())
+    {
+        const float V = Common * (1.f - FMath::Clamp(Victim.GetStats().KnockbackResistance, 0.f, 1.f));
+        const float D = Knockback::DistanceForInitialSpeed(V);
+        if (V >= Knockback::MinTransferSpeed && D >= Knockback::MinDistanceTiles)
+        {
+            Victim.CancelKnockbackMotion();
+            Victim.ApplyKnockbackMotion(Dir, D, Knockback::Duration(D), 0.f);
+        }
+    }
+    return FMath::Max(0.f, Common);
+}
+
+bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, const FVector& Now, const FVector& Delta,
+                                            float DeltaTime, float BodyMass, AActor* IgnoreActor, float& OutPostSpeedRatio)
+{
+    OutPostSpeedRatio = 1.f;
+    if (!World || DeltaTime <= KINDA_SMALL_NUMBER) return false;
+    constexpr float MinImpactSpeedTiles = 8.f;
+    const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
+    if (SpeedTiles < MinImpactSpeedTiles) return false;
+    UCombatantRegistrySubsystem* Reg = World->GetSubsystem<UCombatantRegistrySubsystem>();
+    if (!Reg) return false;
+    const int32 Samples = FMath::Max(1, FMath::CeilToInt(Delta.Size() / WorldScale::TileSizeCm * 2.f));
+    for (int32 i = 1; i <= Samples; ++i)
+    {
+        const FVector Loc = FMath::Lerp(Now - Delta, Now, static_cast<float>(i) / Samples);
+        ICombatant* Hit = Reg->FindAnyAt(WorldScale::WorldToTile(Loc, TW.Height));
+        if (!Hit) continue;
+        if (IgnoreActor && Hit->AsActor() == IgnoreActor) continue;
+        const float Post = ResolveFlyingBodyCollision(*Hit, BodyMass, SpeedTiles, FVector2D(Delta.X, Delta.Y));
+        OutPostSpeedRatio = SpeedTiles > 0.f ? FMath::Clamp(Post / SpeedTiles, 0.f, 1.f) : 0.f;
+        return true;
+    }
+    return false;
 }
 
 float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)

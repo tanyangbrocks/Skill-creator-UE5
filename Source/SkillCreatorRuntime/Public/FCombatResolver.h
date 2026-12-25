@@ -7,6 +7,9 @@
 #include "GridPos.h"
 
 class ICombatant;
+class FTileWorld3D;
+class UWorld;
+class AActor;
 
 // 集中所有傷害公式（B-3 管線）的靜態解算器。
 // 從 ASkillCreatorCharacter / ANPCCharacter / ABeastCharacter 三份重複邏輯提取而來。
@@ -26,6 +29,16 @@ struct FCombatResolver
     static void DealImpactDamage(ICombatant& Target, float Dmg);
     static void ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec);
     static void ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec);
+    // 2026-12-25：兩者「原速度」都納入的版本（相對速度＝A 沿 Dir 的速度 − B 沿 Dir 的速度），並做動量傳遞：
+    //   碰撞後共同速度 v′ ＝ (mA·vA + mB·vB) ÷ (mA + mB)；被撞的 B 以 v′ 被推開（吃抗擊退、霸體免疫；v′ < 8 格/秒不動）。
+    //   A 撞停在原格（既有行為）。B 為 nullptr＝牆，沿用 ResolveCollision。回傳 B 獲得的 v′（格/秒）。
+    static float ResolveCollisionMomentum(ICombatant& A, ICombatant* B, float ASpeedAlongDir, FVector2D Dir);
+    // 飛行物（投擲物品、碎塊）撞實體：ItemSpeed＝物體總速度（格/秒），Dir＝水平飛行方向（格座標 X、Z）。
+    //   回傳碰撞後物體的速度（共同速度 v′，格/秒），呼叫端據此縮放物體速度。
+    static float ResolveFlyingBodyCollision(ICombatant& Victim, float BodyMass, float BodySpeedTiles, FVector2D Dir);
+    // 每幀對飛行物做撞擊偵測（沿這幀位移每 0.5 格取樣；速度 < 8 格/秒不檢查）。撞到回傳 true 並填 OutPostSpeedRatio（碰撞後速度÷碰撞前）。
+    static bool ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, const FVector& Now, const FVector& Delta,
+                                      float DeltaTime, float BodyMass, AActor* IgnoreActor, float& OutPostSpeedRatio);
 
     // 擊退入口（2026-12-24）：依通用公式（質量、抗擊退、霸體免疫）算出位移與歷時後交給目標執行。
     // Falloff 是群體衰減（0～1，單體傳 1）。回傳實際位移（格），0＝沒被推（太小、免疫或已死）。

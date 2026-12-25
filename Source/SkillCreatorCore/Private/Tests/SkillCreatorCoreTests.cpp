@@ -357,6 +357,21 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     TestEqual(TEXT("進度 1"),                     Knockback::Progress(1.f), 1.f);
     TestEqual(TEXT("結束時速度 0"),                Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.31f), 0.f);
     TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
+    // 動量傳遞：由初速反推位移（與 SpeedTilesPerSec 互為反函數）
+    {
+        const float D30 = Knockback::DistanceForInitialSpeed(30.f);
+        TestTrue(TEXT("初速 30 格/秒 → 3.21 格"),   FMath::IsNearlyEqual(D30, 3.214f, 0.01f));
+        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), 30.f, 0.05f));
+        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(75.f), 22.5f, 0.01f));
+        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(100.f), 30.f, 0.01f));
+        TestEqual(TEXT("共同速度：質量相同、一動一靜 → 一半"), Knockback::CommonVelocity(70.f, 20.f, 70.f, 0.f), 10.f);
+        TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
+        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), 3.f);
+        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), 12.f);
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), 6.f);
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), 16.f);
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), 40.f);
+    }
     return true;
 }
 

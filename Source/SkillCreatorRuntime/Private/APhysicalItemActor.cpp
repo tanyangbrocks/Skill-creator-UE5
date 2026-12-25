@@ -143,26 +143,16 @@ void APhysicalItemActor::TickItemImpact(float DeltaTime)
     LastSampleLoc = Now;
     if (HitLockout > 0.f || !CachedVoxelWorld.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER) return;
 
-    constexpr float MinImpactSpeedTiles = 8.f;     // 比這慢的不檢查
-    const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
-    if (SpeedTiles < MinImpactSpeedTiles) return;
-
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!TW || !Reg) return;
-
-    const float DistTiles = Delta.Size() / WorldScale::TileSizeCm;
-    const int32 Samples   = FMath::Max(1, FMath::CeilToInt(DistTiles * 2.f));
-    for (int32 i = 1; i <= Samples; ++i)
+    if (!TW) return;
+    float Ratio = 1.f;
+    AActor* Ignore = (ThrowerGrace > 0.f && Thrower.IsValid()) ? Thrower.Get() : nullptr;
+    if (FCombatResolver::ProbeFlyingBodyImpact(GetWorld(), *TW, Now, Delta, DeltaTime,
+                                               GetMass() * FMath::Max(1, Count), Ignore, Ratio))
     {
-        const FVector Loc = FMath::Lerp(Now - Delta, Now, static_cast<float>(i) / Samples);
-        const FGridPos P  = WorldScale::WorldToTile(Loc, TW->Height);
-        ICombatant* Hit = Reg->FindAnyAt(P);
-        if (!Hit) continue;
-        if (ThrowerGrace > 0.f && Thrower.IsValid() && Hit->AsActor() == Thrower.Get()) continue;
-        FCombatResolver::ResolveItemCollision(*Hit, GetMass() * FMath::Max(1, Count), SpeedTiles);
         HitLockout = 0.5f;
-        break;
+        // 動量傳遞：物品撞人後速度降為共同速度
+        MeshComp->SetPhysicsLinearVelocity(MeshComp->GetPhysicsLinearVelocity() * Ratio);
     }
 }
 
