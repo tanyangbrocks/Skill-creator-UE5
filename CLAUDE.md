@@ -123,14 +123,35 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 - 用一般 Build 即可：UBT 會自動重跑 UHT 並重編所有相依檔，不必清空重編。
 - 只有出現這些症狀才做真正的 Rebuild：莫名的連結錯誤、UHT 產生檔報錯、Editor 開啟後 crash 且疑似改動的 .h 與舊 Intermediate 不一致。Rebuild 會清 `Intermediate` 與 `Binaries`，屬刪檔，要先列完整路徑問使用者（2026-12-25 使用者同意由「必須完整 Rebuild」放寬為此）。
 
-### 🔴 最小化使用者手動 Editor 操作
-使用者在 UE Editor 手動操作（Designer 拖拉、Blueprint 設定、World Settings 調整）
-是時間與精力的極致浪費。除非以下情況，否則一律用 C++ 解決：
+### 🔴 最小化使用者手動 Editor 操作（2026-12-25 加強）
+使用者在 UE Editor 手動操作（Designer 拖拉、Blueprint 設定、World Settings 調整、重跑腳本、擴陣列）
+是時間與精力的極致浪費。除非是下面「唯一例外」，否則一律用 C++、`.ini` 或腳本自動完成。
+
+**適用範圍：你寫的一切內容**——程式、文件、驗證清單、交接清單、給電腦端的說明、最後回覆給使用者的請求，都算。
+不只是「改 C++ 的時候」才適用。
+
+**動作前檢查（寫任何「需要人手動做」的步驟之前，先回答）：**
+1. 能不能用 C++、`.ini`、commandlet 或腳本自動做？能 → 就寫成自動的，不要寫成人工步驟。
+2. 不能的話，屬於下面「唯一例外」三類的哪一類？答不出來 → 不要寫成人工步驟，再想一次。
+3. 最後回覆準備問「要不要請你……」之前，再檢查一次：問的是不是例外三類？不是就不要問。
 
 **唯一真正必須手動的例外：**
 - 建立 Material / Texture / Sound 等純美術資產
 - 建立 Widget Blueprint / Behavior Tree / Blackboard 等 `.uasset` 本體（但內部設定用 C++ 處理）
 - 在 Blueprint Graph 實作 `BlueprintImplementableEvent`（邏輯本體）
+
+**不算例外（一律自動化，不准要求人手動）：**
+- 擴 DataAsset 的陣列、填 DataAsset 欄位、建立資料資產（用 C++ 在執行時補齊、或 commandlet／Python 腳本建立）
+- 重跑 `generate_*.py`／`import_*.py` 這類 Python 腳本（用 `scripts\run-editor-python.ps1` 或 `scripts\post-pull.ps1`，由電腦端自動跑）
+- 設定 Project Settings／World Settings（寫進 `.ini`）、指定 GameMode／HUD／Class（C++ 或 `DefaultGame.ini`）
+- 開 Console 輸入指令、點選單、拖拉——這些只有「測試遊戲」本身（玩、看畫面）才需要人
+
+**區分對象（規則的目的是省使用者的時間）：**
+- 「使用者」要做的事：只有玩遊戲、看畫面、做決定。
+- 「電腦端 AI」要做的事：編譯、跑測試、跑腳本、驗證。這些**不要用「請你／要你……」的口吻寫給使用者**，也**不要在最後回覆問使用者要不要做**；寫成「電腦端自動執行」並附指令，由電腦端 AI 接手。
+- 需要 Editor 才能做的資產操作＝寫成腳本，用 `scripts\run-editor-python.ps1`（commandlet，不用開 Editor、不用人輸入）執行；拉完程式後一次做完用 `scripts\post-pull.ps1`。
+
+**雲端 AI 專用：** 雲端沒有 UE5／Editor，**不等於要使用者去跑**。把需要 Editor 的步驟寫成電腦端 AI 能自動執行的腳本，或直接在程式裡完成（例如執行時自動補齊缺的資料格）；實在做不到再標成「電腦端 AI 待辦」。
 
 **以下一律用 C++ 取代，不要要求使用者手動做：**
 - Actor 預設值（`ConstructorHelpers::FClassFinder` / `FObjectFinder` 載入 BP 資產）
@@ -179,7 +200,7 @@ SkillCreatorUE5/
 
 ## 擴充速查（新增內容時必看）
 
-> **通則**：凡是改 `.h` 裡的 `UENUM / UCLASS / UPROPERTY`，必須關 Editor + 完整 Rebuild（不可 Live Coding）。
+> **通則**：凡是改 `.h` 裡的 `UENUM / UCLASS / UPROPERTY`，必須關 Editor + **一般 Build**（不可 Live Coding；只有出現連結錯誤／UHT 報錯／crash 才 Rebuild，Rebuild 屬刪檔，先問使用者，見上方「修改 .h 標頭檔」一節）。
 
 ### 新增材質 / 地形
 
@@ -248,7 +269,7 @@ SkillCreatorUE5/
 
 1. 確認目標 `EItemId` 的 enum 值名稱（`ItemId.h`），例如 `ToolBasicAxe`
 2. 在 `import_assets.py` 加一個 `AssetImportTask`，`destination_path='/Game/Items'`，`destination_name='SM_ToolBasicAxe'`，`replace_existing=True`
-3. 在 Editor Python Console 執行 `import_assets.py`（或單獨執行新加的那段）
+3. 電腦端自動執行：`scripts\run-editor-python.ps1 import_assets.py`（或單獨執行新加的那段；使用者不需要操作）
 4. 無需改任何 C++，無需 Rebuild（只是換資產，沒有 .h 變動）
 
 **情境 B：替換主要道具（精確指定路徑）**
@@ -267,9 +288,9 @@ SkillCreatorUE5/
 4. Rebuild → 執行 `generate_placeholders.py` 建立佔位（若未設 MeshPath 才需要）
 
 **`generate_placeholders.py` 執行時機**：
-- 第一次設定環境，或新增 EItemId 後，在 Editor Python Console 執行一次
+- 第一次設定環境，或新增 EItemId 後，電腦端執行一次（`scripts\post-pull.ps1` 會做）
 - 已存在的資產自動跳過（不會覆蓋手動改過的精緻版本）
-- 執行路徑：Output Log → Cmd → `py "C:\SkillCreatorUE5\generate_placeholders.py"`
+- 電腦端自動執行：`scripts\run-editor-python.ps1 generate_placeholders.py`（或拉完程式後用 `scripts\post-pull.ps1` 一次做完）
 
 ### 替換 / 新增物品圖示（2026-06-27）
 
@@ -282,7 +303,7 @@ SkillCreatorUE5/
 1. 設計新 PNG（64×64 或其他尺寸，推薦 64×64）
 2. 命名為 `ICO_{EItemId名稱}.png`（例如 `ICO_WeaponWoodSword.png`）
 3. 放進 `asset/icons/`
-4. 在 UE5 Editor Python Console 執行：`py "C:\SkillCreatorUE5\import_icons.py"`
+4. 電腦端自動執行：`scripts\run-editor-python.ps1 import_icons.py`
 5. `replace_existing=True` 自動覆蓋 → 完成，C++ 不用改
 
 **情境 B：新增 EItemId 的圖示**
@@ -295,7 +316,7 @@ SkillCreatorUE5/
 # 刪除要重生的圖示（或刪全部）
 Remove-Item C:\SkillCreatorUE5\asset\icons\ICO_*.png
 python generate_icons.py
-py "C:\SkillCreatorUE5\import_icons.py"   # 在 UE5 Editor 執行
+.\scripts\run-editor-python.ps1 import_icons.py   # 電腦端自動執行（不用開 Editor）
 ```
 
 ### 用 Blender 程式化產生 Item Mesh（2026-06-27）
@@ -314,8 +335,8 @@ py "C:\SkillCreatorUE5\import_icons.py"   # 在 UE5 Editor 執行
 # Step 1：Blender 生成模型（約 1~2 分鐘）
 & "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" --background --python "C:\SkillCreatorUE5\generate_models.py"
 
-# Step 2：在 UE5 Editor Python Console 匯入（import_assets.py 的 Step 4 會自動掃 generated/ 目錄）
-py "C:\SkillCreatorUE5\import_assets.py"
+# Step 2：電腦端自動匯入（import_assets.py 的 Step 4 會自動掃 generated/ 目錄）
+.\scripts\run-editor-python.ps1 import_assets.py
 ```
 
 **新增 EItemId 時同步清單**：
