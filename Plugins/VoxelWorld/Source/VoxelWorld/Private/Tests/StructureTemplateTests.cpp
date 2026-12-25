@@ -10,9 +10,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStructureTemplateTest, "VoxelWorld.Structure.T
 bool FStructureTemplateTest::RunTest(const FString&)
 {
     // 第一批要有模板：岩漿湖、礦脈大洞、哥布林據點、城邦；定義表裡的模板 Id 要對得上
-    for (const TCHAR* Id : { TEXT("LavaLake"), TEXT("OreCavern"), TEXT("GoblinStronghold"), TEXT("CityState") })
+    for (const TCHAR* Id : { TEXT("LavaLake"), TEXT("OreCavern"), TEXT("GoblinStronghold"), TEXT("CityState"), TEXT("CrystalCave"), TEXT("SpiderNest"), TEXT("StalactiteCave") })
         TestNotNull(*FString::Printf(TEXT("模板 %s 存在"), Id), FStructureTemplateRegistry::Find(FName(Id)));
-    for (const FName DefId : { FName("LavaLake"), FName("OreCavern"), FName("GoblinStronghold"), FName("CityState") })
+    for (const FName DefId : { FName("LavaLake"), FName("OreCavern"), FName("GoblinStronghold"), FName("CityState"), FName("CrystalCave"), FName("SpiderNest"), FName("StalactiteCave") })
     {
         const FStructureDef* D = FStructureRegistry::Find(DefId);
         TestNotNull(TEXT("定義存在"), D);
@@ -34,6 +34,37 @@ bool FStructureTemplateTest::RunTest(const FString&)
         const bool bA = EvalStructureCell(*Lake, P, 1013, 153, -1990, EMaterialType::Stone_Cobble, 7u, A);
         const bool bB = EvalStructureCell(*Lake, P, 1013, 153, -1990, EMaterialType::Stone_Cobble, 7u, B);
         TestTrue(TEXT("求值可重現"), bA == bB && A == B);
+    }
+
+    // 水晶洞窟：中心挖空；蜘蛛洞穴：空腔裡有蛛網；鐘乳石洞穴：頂部鐘乳
+    {
+        EMaterialType Out = EMaterialType::Stone_Cobble;
+        if (const FStructureTemplate* Cry = FStructureTemplateRegistry::Find(FName("CrystalCave")))
+        {
+            FStructurePlacement P; P.Center = FIntVector(500, 120, 500); P.Radius = 36; P.HalfHeight = 16;
+            TestTrue(TEXT("水晶洞窟中心挖空"), EvalStructureCell(*Cry, P, 500, 120 - 4, 500, EMaterialType::Stone_Cobble, 1u, Out) && Out == EMaterialType::Air);
+            // 洞壁殼層（水平 35、dy 0）有機會是水晶或魔晶礦；掃一圈統計至少出現一格水晶
+            int32 CrystalCount = 0;
+            for (int32 x = -36; x <= 36; ++x) for (int32 z = -36; z <= 36; ++z)
+                if (EvalStructureCell(*Cry, P, 500 + x, 120, 500 + z, EMaterialType::Stone_Cobble, 3u, Out) && Out == EMaterialType::Crystal) ++CrystalCount;
+            TestTrue(TEXT("洞壁長出水晶"), CrystalCount > 0);
+        }
+        if (const FStructureTemplate* Web = FStructureTemplateRegistry::Find(FName("SpiderNest")))
+        {
+            FStructurePlacement P; P.Center = FIntVector(0, 120, 0); P.Radius = 40; P.HalfHeight = 12;
+            int32 Webs = 0;
+            for (int32 x = -30; x <= 30; ++x) for (int32 z = -30; z <= 30; ++z) for (int32 y = -8; y <= 8; ++y)
+                if (EvalStructureCell(*Web, P, x, 120 + y, z, EMaterialType::Stone_Cobble, 5u, Out) && Out == EMaterialType::Cobweb) ++Webs;
+            TestTrue(TEXT("蜘蛛洞穴有蛛網"), Webs > 20);
+        }
+        if (const FStructureTemplate* Cave = FStructureTemplateRegistry::Find(FName("StalactiteCave")))
+        {
+            FStructurePlacement P; P.Center = FIntVector(0, 150, 0); P.Radius = 50; P.HalfHeight = 24;
+            int32 Stalactites = 0;
+            for (int32 x = -50; x <= 50; ++x) for (int32 z = -50; z <= 50; ++z) for (int32 y = -24; y <= 0; ++y)
+                if (EvalStructureCell(*Cave, P, x, 150 + y, z, EMaterialType::Stone_Cobble, 9u, Out) && Out == EMaterialType::Stalactite) ++Stalactites;
+            TestTrue(TEXT("鐘乳石洞穴有鐘乳石"), Stalactites > 20);
+        }
     }
 
     // 城邦：城牆環在半徑上、牆內地面有磚路

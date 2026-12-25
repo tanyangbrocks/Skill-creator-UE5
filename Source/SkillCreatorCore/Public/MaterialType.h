@@ -72,6 +72,11 @@ enum class EMaterialType : uint8
     // 2026-12-25 群系用（櫻花木森林）
     Wood_Cherry     = 45,  // 櫻花木（同 Wood 的欄位，顏色偏粉）
     Leaves_Cherry   = 46,  // 櫻花葉（同 Leaves，粉紅半透明）
+    // 2026-12-25 洞窟結構用（P4-5）
+    Crystal         = 47,  // 水晶（光元素、亮度 8、半透明、易碎）
+    Cobweb          = 48,  // 蛛網（可穿越、黏滯、可燃）
+    Stalactite      = 49,  // 鐘乳石（易碎；破壞留礫石）
+    Limestone       = 50,  // 石灰岩（石類）
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

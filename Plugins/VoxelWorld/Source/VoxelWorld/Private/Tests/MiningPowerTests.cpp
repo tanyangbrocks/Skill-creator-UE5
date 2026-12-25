@@ -49,6 +49,15 @@ bool FMiningPowerTest::RunTest(const FString&)
     TestTrue(TEXT("靜水結冰成冰"), FMaterialRegistry::Get(M::Water_Still).FreezeToMaterial == M::Ice);
     TestTrue(TEXT("新材質有碎片"), FMaterialRegistry::GetFragmentItem(M::Ore_Diamond) == EItemId::FragmentDiamond && FMaterialRegistry::GetFragmentItem(M::Snow) == EItemId::FragmentSnow);
     TestTrue(TEXT("液體氣體免碎片：泥、靜水、火把沒有碎片"), FMaterialRegistry::GetFragmentItem(M::Mud) == EItemId::None && FMaterialRegistry::GetFragmentItem(M::Water_Still) == EItemId::None);
+    // 洞窟材質
+    TestEqual(TEXT("水晶亮度 8"), (int32)FMaterialRegistry::Get(M::Crystal).LuminanceLevel, 8);
+    TestEqual(TEXT("蛛網可穿越"), (int32)FMaterialRegistry::Get(M::Cobweb).PlatformType, 1);
+    TestEqual(TEXT("蛛網黏滯 0.9"), FMaterialRegistry::Get(M::Cobweb).Stickyness, 0.9f);
+    TestTrue(TEXT("鐘乳石破壞留礫石"), FMaterialRegistry::Get(M::Stalactite).BreakToMaterial == M::Gravel);
+    TestFalse(TEXT("徒手不能挖石灰岩"), FMaterialRegistry::CanHarvest(M::Limestone, 0.f, 0.f, 0.f));
+    TestTrue(TEXT("木鎬能挖石灰岩"), FMaterialRegistry::CanHarvest(M::Limestone, 0.2f, 0.f, 0.f));
+    TestFalse(TEXT("木鎬不能挖水晶"), FMaterialRegistry::CanHarvest(M::Crystal, 0.2f, 0.f, 0.f));
+    TestTrue(TEXT("水晶有碎片"), FMaterialRegistry::GetFragmentItem(M::Crystal) == EItemId::FragmentCrystal);
     return true;
 }
 

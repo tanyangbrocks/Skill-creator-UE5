@@ -60,6 +60,8 @@ MATERIALS = {
     "PM_Mud":                     (0.00,        0.90),
     "PM_Moss":                    (0.05,        0.60),
     "PM_Glow_Fungus":             (0.05,        0.60),
+    "PM_Crystal":                 (0.10,        0.20),
+    "PM_Limestone":               (0.10,        0.60),
     "PM_Default":                 (0.20,        0.60),   # fallback：未映射材質
 }
 

@@ -66,7 +66,8 @@ bool EvalStructureCell(const FStructureTemplate& T, const FStructurePlacement& P
         if (Op.When == EStampWhen::OnlyOverAir && Cur != EMaterialType::Air) continue;
         if (Op.When == EStampWhen::OnlyOverSolid)
         {
-            const EPhysicsCategory Ph = FMaterialRegistry::GetPhysics((uint8)Cur);
+            // 以「蓋章前的原始材質」判斷（洞壁殼層要換掉的是被挖空前原本是石頭的格）
+            const EPhysicsCategory Ph = FMaterialRegistry::GetPhysics((uint8)OriginalMat);
             if (Ph != EPhysicsCategory::Static && Ph != EPhysicsCategory::Powder) continue;
         }
         Cur = Op.Mat;
@@ -150,6 +151,48 @@ TArray<FStructureTemplate> FStructureTemplateRegistry::BuildDefaultTemplates()
         // 水井（石環＋靜水）
         FStampOp WellR = Op(EStampShape::Cylinder, M::Stone_Cobble); WellR.OffX = 0.12f; WellR.OffZ = 0.12f; WellR.RadFrac = 0.04f; WellR.Y0 = -0.1f; WellR.Y1 = 0.16f; T.Ops.Add(WellR);
         FStampOp WellW = Op(EStampShape::Cylinder, M::Water_Still); WellW.OffX = 0.12f; WellW.OffZ = 0.12f; WellW.RadFrac = 0.03f; WellW.Y0 = 0.f; WellW.Y1 = 0.16f; T.Ops.Add(WellW);
+        Out.Add(MoveTemp(T));
+    }
+    {   // 水晶洞窟：橢球空腔、洞壁水晶殼與魔晶礦、地面水池、幾根水晶尖柱（光元素簽名）
+        FStructureTemplate T; T.Id = "CrystalCave";
+        FStampOp Cave = Op(EStampShape::Ellipsoid, M::Air); Cave.RY = 0.85f; T.Ops.Add(Cave);
+        FStampOp Crys = Op(EStampShape::EllipsoidShell, M::Crystal); Crys.RY = 0.85f; Crys.When = EStampWhen::OnlyOverSolid; Crys.ThickAbs = 2.f; Crys.Prob = 0.22f; Crys.Salt = 21; T.Ops.Add(Crys);
+        FStampOp Magic = Op(EStampShape::EllipsoidShell, M::Ore_MagicCrystal); Magic.RY = 0.85f; Magic.When = EStampWhen::OnlyOverSolid; Magic.ThickAbs = 3.f; Magic.Prob = 0.07f; Magic.Salt = 22; T.Ops.Add(Magic);
+        FStampOp Pool = Op(EStampShape::Cylinder, M::Water_Still); Pool.When = EStampWhen::OnlyOverAir; Pool.OffX = -0.2f; Pool.OffZ = 0.15f; Pool.RadFrac = 0.28f; Pool.Y0 = 0.66f; Pool.Y1 = 0.85f; T.Ops.Add(Pool);
+        const float Spire[5][2] = { {0.35f, 0.2f}, {-0.4f, -0.25f}, {0.1f, -0.45f}, {0.5f, -0.1f}, {-0.1f, 0.5f} };
+        for (int32 i = 0; i < 5; ++i)
+        {
+            FStampOp S = Op(EStampShape::Cylinder, M::Crystal); S.When = EStampWhen::OnlyOverAir; S.OffX = Spire[i][0]; S.OffZ = Spire[i][1]; S.RadFrac = 0.035f; S.Y0 = 0.25f + 0.1f * i; S.Y1 = 0.85f; T.Ops.Add(S);
+        }
+        Out.Add(MoveTemp(T));
+    }
+    {   // 蜘蛛洞穴：空腔＋十字通道、到處是蛛網（洞壁邊更密）、頂部三個繭
+        FStructureTemplate T; T.Id = "SpiderNest";
+        FStampOp Cave = Op(EStampShape::Ellipsoid, M::Air); Cave.RY = 0.8f; Cave.RX = 0.7f; Cave.RZ = 0.7f; T.Ops.Add(Cave);
+        FStampOp TunX = Op(EStampShape::Box, M::Air); TunX.bFracSize = true; TunX.HX = 1.0f; TunX.HZ = 0.07f; TunX.Y0 = -0.3f; TunX.Y1 = 0.3f; T.Ops.Add(TunX);
+        FStampOp TunZ = Op(EStampShape::Box, M::Air); TunZ.bFracSize = true; TunZ.HX = 0.07f; TunZ.HZ = 1.0f; TunZ.Y0 = -0.3f; TunZ.Y1 = 0.3f; T.Ops.Add(TunZ);
+        FStampOp WebAll = Op(EStampShape::Ellipsoid, M::Cobweb); WebAll.When = EStampWhen::OnlyOverAir; WebAll.RX = 0.7f; WebAll.RZ = 0.7f; WebAll.RY = 0.8f; WebAll.Prob = 0.10f; WebAll.Salt = 31; T.Ops.Add(WebAll);
+        FStampOp WebWall = Op(EStampShape::EllipsoidShell, M::Cobweb); WebWall.When = EStampWhen::OnlyOverAir; WebWall.RX = 0.7f; WebWall.RZ = 0.7f; WebWall.RY = 0.8f; WebWall.ThickAbs = 4.f; WebWall.Prob = 0.35f; WebWall.Salt = 32; T.Ops.Add(WebWall);
+        const float Cocoon[3][2] = { {0.2f, 0.1f}, {-0.25f, 0.2f}, {0.05f, -0.3f} };
+        for (int32 i = 0; i < 3; ++i)
+        {
+            FStampOp C = Op(EStampShape::Box, M::Cobweb); C.OffX = Cocoon[i][0]; C.OffZ = Cocoon[i][1]; C.HX = 2.f; C.HZ = 2.f; C.Y0 = -0.55f; C.Y1 = -0.2f; C.bHollow = true; T.Ops.Add(C);
+        }
+        Out.Add(MoveTemp(T));
+    }
+    {   // 鐘乳石洞穴：高大空腔、石灰岩殼、頂部鐘乳（向下）、地面石筍（向上）、地面小水窪
+        FStructureTemplate T; T.Id = "StalactiteCave";
+        T.Ops.Add(Op(EStampShape::Ellipsoid, M::Air));
+        FStampOp Lime = Op(EStampShape::EllipsoidShell, M::Limestone); Lime.When = EStampWhen::OnlyOverSolid; Lime.ThickAbs = 3.f; T.Ops.Add(Lime);
+        for (int32 i = 0; i < 8; ++i)
+        {
+            const float Ang = i * (2.f * PI / 8.f), Rad = (i % 2 == 0) ? 0.45f : 0.2f;
+            FStampOp S = Op(EStampShape::Cylinder, M::Stalactite); S.When = EStampWhen::OnlyOverAir; S.OffX = FMath::Cos(Ang) * Rad; S.OffZ = FMath::Sin(Ang) * Rad;
+            S.RadFrac = 0.03f; S.Y0 = -1.0f; S.Y1 = -0.45f - 0.08f * (i % 3); T.Ops.Add(S);        // 鐘乳：從洞頂往下
+            FStampOp G = Op(EStampShape::Cylinder, M::Limestone); G.When = EStampWhen::OnlyOverAir; G.OffX = FMath::Cos(Ang + 0.4f) * (Rad + 0.1f); G.OffZ = FMath::Sin(Ang + 0.4f) * (Rad + 0.1f);
+            G.RadFrac = 0.028f; G.Y0 = 0.6f + 0.05f * (i % 3); G.Y1 = 1.0f; T.Ops.Add(G);          // 石筍：從地面往上
+        }
+        FStampOp Pud = Op(EStampShape::Cylinder, M::Water_Still); Pud.When = EStampWhen::OnlyOverAir; Pud.OffX = 0.f; Pud.OffZ = 0.f; Pud.RadFrac = 0.18f; Pud.Y0 = 0.93f; Pud.Y1 = 1.0f; T.Ops.Add(Pud);
         Out.Add(MoveTemp(T));
     }
     return Out;

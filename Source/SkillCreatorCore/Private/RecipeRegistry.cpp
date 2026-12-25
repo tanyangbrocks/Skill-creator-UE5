@@ -90,6 +90,8 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::BlockRedClay,      1, { In(EItemId::FragmentRedClay, 100) }, false);
     Add(EItemId::BlockMoss,         1, { In(EItemId::FragmentMoss, 100) }, false);
     Add(EItemId::BlockGlowFungus,   1, { In(EItemId::FragmentGlowFungus, 100) }, false);
+    Add(EItemId::MaterialCrystal,   1, { In(EItemId::FragmentCrystal, 100) }, false);
+    Add(EItemId::BlockLimestone,    1, { In(EItemId::FragmentLimestone, 100) }, false);
 
     // 整套工具與四件裝備：2 木棍＋材料 N（鎬 3、斧 3、鏟 1、鋤 2、鋸 3、鑽 5、錘 4）；裝備 5／8／7／4。
     // 木、砂岩、石、磚、銅、錫＝工作臺；其餘＝鐵砧（GearData 的 bNeedsAnvil）。

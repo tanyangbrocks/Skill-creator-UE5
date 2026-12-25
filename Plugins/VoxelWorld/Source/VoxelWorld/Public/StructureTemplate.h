@@ -23,8 +23,8 @@ enum class EStampShape : uint8
 enum class EStampWhen : uint8
 {
     Always,           // 無條件覆寫
-    OnlyOverSolid,    // 只覆寫目前是固體（含粉末）的格
-    OnlyOverAir,      // 只覆寫目前是空氣的格
+    OnlyOverSolid,    // 只覆寫「蓋章前原本」是固體（含粉末）的格（先前的操作挖空了也算，方便做洞壁殼層）
+    OnlyOverAir,      // 只覆寫「目前（含前面操作的結果）」是空氣的格
 };
 
 struct FStampOp

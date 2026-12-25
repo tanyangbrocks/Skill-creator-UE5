@@ -97,6 +97,9 @@ enum class EItemId : uint16
     FragmentObsidian, FragmentBrick, FragmentSandstone, FragmentPermafrost, FragmentAncientStone, FragmentGravel, FragmentGlass,
     FragmentSnow, FragmentRedClay, FragmentMoss, FragmentGlowFungus,
 
+    // ── 洞窟結構（P4-5）──
+    MaterialCrystal, MaterialSpiderSilk, BlockLimestone, FragmentCrystal, FragmentLimestone,
+
     COUNT UMETA(Hidden),
 };
 

@@ -199,6 +199,18 @@ static const FMaterialData GMatData[] =
     // ID 46 — Leaves_Cherry（櫻花葉）：同 Leaves
     { P::Static, 0.3f, true,  20,  60,  E::Wood,  true,  0.5f, 0, 0.2f, 0.f,  180, I::FragmentWood,  false, EMaterialCategory::Wood,  0.6f,
       180.f },
+    // ── 洞窟結構材質（P4-5；數值【我補的，待確認】，見 docs/設定-生物群系與地形.md §六）──
+    // ID 47 — Crystal（水晶）：Density 2.6；硬度 3.0；抗爆 1.0；亮度 8；半透明 120；易碎 1.8；導電 0.1；光元素
+    { P::Static, 2.6f, false, 0, 0, E::Light, true, 3.0f, 1, 1.0f, 0.3f, 120, I::FragmentCrystal, true, EMaterialCategory::Stone, 1.8f,
+      -1.f, M::Air, M::Air, 0.1f, 8 },
+    // ID 48 — Cobweb（蛛網）：可穿越（PlatformType 1）；站上移速 0.3、黏滯 0.9；可燃 10～30、自燃 120°C
+    { P::Static, 0.01f, true, 10, 30, E::None, true, 0.1f, 0, 0.f, 0.f, 200, I::None, true, EMaterialCategory::None, 1.0f,
+      120.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 0.3f, 0.9f, 0.f, 0.f, 1.0f, 1 },
+    // ID 49 — Stalactite（鐘乳石）：Density 2.4；硬度 2.0；易碎 2.0；破壞留礫石
+    { P::Static, 2.4f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.0f, 0.f, 255, I::FragmentLimestone, false, EMaterialCategory::Stone, 2.0f,
+      -1.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Gravel },
+    // ID 50 — Limestone（石灰岩）：Density 2.5；硬度 2.0
+    { P::Static, 2.5f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.0f, 0.f, 255, I::FragmentLimestone, false, EMaterialCategory::Stone, 1.1f },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -277,6 +289,10 @@ static const FLinearColor GMatColors[] =
     FLinearColor(1.00f, 0.70f, 0.20f, 1.f),    // 44: Torch (暖橘)
     FLinearColor(0.55f, 0.30f, 0.28f, 1.f),    // 45: Wood_Cherry (粉褐)
     FLinearColor(1.00f, 0.60f, 0.75f, 0.70f),  // 46: Leaves_Cherry (粉紅，半透明)
+    FLinearColor(0.45f, 0.75f, 1.00f, 0.50f),  // 47: Crystal (淡藍水晶，半透明)
+    FLinearColor(0.92f, 0.92f, 0.92f, 0.78f),  // 48: Cobweb (白，半透明)
+    FLinearColor(0.62f, 0.58f, 0.50f, 1.f),    // 49: Stalactite (灰褐)
+    FLinearColor(0.78f, 0.75f, 0.68f, 1.f),    // 50: Limestone (米灰)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -307,6 +323,7 @@ static const TCHAR* const GMatNames[] =
     TEXT("砂岩"),     TEXT("永凍土"), TEXT("古岩"),   TEXT("礫石"),   TEXT("玻璃塊"),
     TEXT("雪"),       TEXT("紅土"),   TEXT("泥"),     TEXT("苔蘚"),   TEXT("螢光菌"),
     TEXT("靜水"),     TEXT("火把"),     TEXT("櫻花木"),   TEXT("櫻花葉"),
+    TEXT("水晶"),     TEXT("蛛網"),   TEXT("鐘乳石"), TEXT("石灰岩"),
 };
 
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
@@ -330,6 +347,9 @@ float FMaterialRegistry::GetRequiredPickPower(EMaterialType Mat)
     {
     case EMaterialType::Stone_Cobble:   return 0.20f;   // 圓石：木鎬（20%）恰好能挖，徒手不能
     case EMaterialType::Brick:          return 0.20f;
+    case EMaterialType::Limestone:      return 0.20f;
+    case EMaterialType::Stalactite:     return 0.20f;
+    case EMaterialType::Crystal:        return 0.30f;
     case EMaterialType::Sandstone:      return 0.20f;
     case EMaterialType::Permafrost:     return 0.20f;
     case EMaterialType::Ancient_Stone:  return 0.60f;
@@ -437,6 +457,10 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Torch:            return PHYS_MAT_PATH("PM_Default");
     case EMaterialType::Wood_Cherry:      return PHYS_MAT_PATH("PM_Wood");
     case EMaterialType::Leaves_Cherry:    return PHYS_MAT_PATH("PM_Leaves");
+    case EMaterialType::Crystal:          return PHYS_MAT_PATH("PM_Crystal");
+    case EMaterialType::Cobweb:           return PHYS_MAT_PATH("PM_Default");
+    case EMaterialType::Stalactite:       return PHYS_MAT_PATH("PM_Limestone");
+    case EMaterialType::Limestone:        return PHYS_MAT_PATH("PM_Limestone");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -467,6 +491,10 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         // 樹幹掉落橡木原木（W-A，原為 BlockWood）
         Out.Add(FItemDrop(EItemId::OakLog, 1, 1));
         break;
+    case EMaterialType::Crystal:    Out.Add(FItemDrop(EItemId::MaterialCrystal, 1, 2)); break;
+    case EMaterialType::Cobweb:     Out.Add(FItemDrop(EItemId::MaterialSpiderSilk, 1, 1)); break;
+    case EMaterialType::Stalactite: Out.Add(FItemDrop(EItemId::BlockLimestone, 1, 1)); break;
+    case EMaterialType::Limestone:  Out.Add(FItemDrop(EItemId::BlockLimestone, 1, 1)); break;
     case EMaterialType::Wood_Cherry:
         Out.Add(FItemDrop(EItemId::OakLog, 1, 1));   // 櫻花木原木物品還沒建，先掉橡木原木
         break;

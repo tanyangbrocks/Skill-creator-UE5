@@ -216,6 +216,11 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     {
         FItemData D; D.Id = EItemId::ToolMudBucket; D.DisplayName = INVTEXT("泥桶"); D.MaxStack = 1; Set(MoveTemp(D));
     }
+    Set(MakeBlock(EItemId::MaterialCrystal,   INVTEXT("水晶"),   EMaterialType::Crystal));
+    Set(MakeMat(EItemId::MaterialSpiderSilk,  INVTEXT("蛛絲")));
+    Set(MakeBlock(EItemId::BlockLimestone,    INVTEXT("石灰岩"), EMaterialType::Limestone));
+    Set(MakeMat(EItemId::FragmentCrystal,     INVTEXT("水晶碎片")));
+    Set(MakeMat(EItemId::FragmentLimestone,   INVTEXT("石灰岩碎片")));
     // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
     struct FFrag { EItemId Id; const TCHAR* Name; };
     static const FFrag Frags[] = {
