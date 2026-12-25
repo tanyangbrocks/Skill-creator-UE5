@@ -42,6 +42,13 @@ struct FVoxelMeshJobResult
     RealtimeMesh::FRealtimeMeshStreamSet Solid;
     RealtimeMesh::FRealtimeMeshStreamSet Pass;
 };
+// 每個網格的繪製量（診斷用）：分段數＝材質種類數，每段至少一次繪製呼叫
+struct FMCDrawStat
+{
+    int32 SolidSections = 0, PassSections = 0;
+    int32 SolidTris = 0, PassTris = 0;
+    int32 SolidVerts = 0, PassVerts = 0;
+};
 struct FVoxelMeshJob
 {
     FIntVector MC = FIntVector::ZeroValue;
@@ -188,6 +195,7 @@ private:
     // 主執行緒分段耗時（診斷）
     double PerfAcc[5] = {0, 0, 0, 0, 0};
     int32  PerfFrames = 0;
+    TMap<FIntVector, FMCDrawStat> MCDrawStats;
     int32  DiagKeyMask = 0;
     float  DiagMaxSpeed = 0.f;
 

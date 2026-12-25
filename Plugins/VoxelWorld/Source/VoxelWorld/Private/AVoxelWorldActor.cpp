@@ -1,6 +1,7 @@
 #include "AVoxelWorldActor.h"
 #include "RenderCore.h"
 #include "RHI.h"
+#include "RHIStats.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
@@ -132,6 +133,8 @@ int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
 void AVoxelWorldActor::BeginPlay()
 {
     Super::BeginPlay();
+    // 近裁切面：預設 10 cm，一格才約 16.7 cm，鏡頭一靠近方塊就被切掉看起來透明（這是指令，不是設定檔變數）
+    if (GEngine) GEngine->Exec(GetWorld(), TEXT("r.SetNearClipPlane 1"));
     // 網格頂點用絕對座標，Actor 必須在原點；關卡裡這個 Actor 曾被放在 (-3140,32370,0)，
     // 導致整片地形畫在 32 公里外而看不見。
     SetActorTransform(FTransform::Identity);
@@ -156,6 +159,7 @@ void AVoxelWorldActor::ReinitializeForWorld(int32 NewWorldSeed, const FString& N
     MeshJobs.Empty();
     MCInFlight.Empty();
     CreatedMegaChunks.Empty();
+    MCDrawStats.Empty();
     MCPolyGroups.Empty();
     MCCollisionOn.Empty();
     CreatedPassthroughChunks.Empty(); // P-18
@@ -429,6 +433,20 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 UE_LOG(LogTemp, Log, TEXT("[PerfDiag] 引擎計時 ms：遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f（影格間隔=%.1f）"),
                     FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
                     FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), DeltaTime * 1000.f);
+                {
+                    int64 SS = 0, PS = 0, ST = 0, PT = 0, SV = 0, PV = 0;
+                    for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats)
+                    {
+                        SS += KV.Value.SolidSections; PS += KV.Value.PassSections;
+                        ST += KV.Value.SolidTris;     PT += KV.Value.PassTris;
+                        SV += KV.Value.SolidVerts;    PV += KV.Value.PassVerts;
+                    }
+                    const int32 NMC = MCDrawStats.Num();
+                    UE_LOG(LogTemp, Log, TEXT("[DrawStat] 網格=%d 實心分段=%lld 穿透分段=%lld（平均每網格 %.1f 段）三角形：實心=%lld 穿透=%lld 頂點：實心=%lld 穿透=%lld"),
+                        NMC, SS, PS, NMC > 0 ? double(SS + PS) / NMC : 0.0, ST, PT, SV, PV);
+                    UE_LOG(LogTemp, Log, TEXT("[DrawStat] 引擎實測（上一影格）：繪製呼叫=%d 繪製圖元(三角形)=%d"),
+                        GNumDrawCallsRHI[0], GNumPrimitivesDrawnRHI[0]);
+                }
                 for (double& A : PerfAcc) A = 0.0;
                 PerfFrames = 0;
             }
@@ -804,6 +822,19 @@ void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& R
 {
     using namespace RealtimeMesh;
 
+    FMCDrawStat DStat;
+    {
+        auto CountSet = [](const FRealtimeMeshStreamSet& Set, int32& Tris, int32& Verts, int32& Sections)
+        {
+            if (const FRealtimeMeshStream* T = Set.Find(FRealtimeMeshStreams::Triangles)) Tris = T->Num();
+            if (const FRealtimeMeshStream* V = Set.Find(FRealtimeMeshStreams::Position))  Verts = V->Num();
+            if (const TOptional<TMap<int32, FRealtimeMeshStreamRange>> Rg = RealtimeMeshAlgo::GetStreamRangesFromPolyGroups(Set))
+                Sections = Rg.GetValue().Num();
+        };
+        CountSet(Result.Solid, DStat.SolidTris, DStat.SolidVerts, DStat.SolidSections);
+        CountSet(Result.Pass,  DStat.PassTris,  DStat.PassVerts,  DStat.PassSections);
+        MCDrawStats.Add(MC, DStat);
+    }
     FRealtimeMeshStreamSet StreamSet = MoveTemp(Result.Solid);
 
     const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
