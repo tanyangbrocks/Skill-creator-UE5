@@ -422,9 +422,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Phenomenon,
 bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
 {
     using namespace Phenomenon;
-    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), 6.f);
-    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), 16.f);
-    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), 40.f);
+    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), WorldScale::Units(6.f));
+    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), WorldScale::Units(16.f));
+    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), WorldScale::Units(40.f));
     TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
     TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
                                        && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
@@ -435,7 +435,7 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     // 現象資料表
     const FPhenomenonDef* Large = FindDef(FName(TEXT("explosion_large")));
     TestNotNull(TEXT("資料表有 explosion_large"), Large);
-    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, 16.f);
+    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, WorldScale::Units(16.f));
     const FPhenomenonDef* Harmony = FindDef(FName(TEXT("field_harmony")));
     TestNotNull(TEXT("資料表有 field_harmony"), Harmony);
     if (Harmony) TestEqual(TEXT("調和領域 8 秒"), Harmony->Duration, 8.f);

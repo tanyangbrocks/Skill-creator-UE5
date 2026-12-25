@@ -79,7 +79,7 @@ void UPhenomenonSubsystem::Trigger(FName Id, FGridPos Center, const TArray<ESkil
     switch (D->Kind)
     {
     case EPhenomenonKind::Explosion:
-        Explode(Center, D->RadiusTiles <= 6.f ? EExplosionTier::Small : (D->RadiusTiles <= 16.f ? EExplosionTier::Large : EExplosionTier::Huge),
+        Explode(Center, D->RadiusTiles <= WorldScale::Units(6.f) ? EExplosionTier::Small : (D->RadiusTiles <= WorldScale::Units(16.f) ? EExplosionTier::Large : EExplosionTier::Huge),
                 Elements, ZeroDistanceTarget);
         break;
     case EPhenomenonKind::Lightning:
@@ -150,7 +150,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     if (bDestroyTerrain)
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
             if (FTileWorld3D* TW = VW->GetTileWorld())
-                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(Radius), 1.f, ExplosionStrength(Tier));
+                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(CapTerrainRadiusTiles(Radius)), 1.f, ExplosionStrength(Tier));   // 地形破壞半徑有上限（效能）
     DestroyDroppedItems(Center, Radius, ExplosionStrength(Tier));
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();

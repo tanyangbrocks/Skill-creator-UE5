@@ -15,7 +15,7 @@ namespace Phenomenon
 
     inline float ExplosionRadiusTiles(EExplosionTier T)
     {
-        return T == EExplosionTier::Small ? 6.f : (T == EExplosionTier::Large ? 16.f : 40.f);
+        return WorldScale::Units(T == EExplosionTier::Small ? 6.f : (T == EExplosionTier::Large ? 16.f : 40.f));   // 6／16／40 遊戲單位
     }
     // 中心傷害（對質量不論；之後依抗爆減傷）；實際傷害＝中心傷害 × 距離衰減
     inline float ExplosionCenterDamage(EExplosionTier T)
@@ -38,6 +38,12 @@ namespace Phenomenon
     {
         return RadiusTiles <= 8.f ? EExplosionTier::Small : (RadiusTiles <= 24.f ? EExplosionTier::Large : EExplosionTier::Huge);
     }
+
+    // 會逐格掃方塊的半徑上限（遊戲單位）：設計值若是 6／40 單位，球內有數百萬～數十億格，一次掃會卡死。
+    // 實體距離（擊退、傷害、領域）用完整設計半徑；掃方塊的部分取 min(設計半徑, 上限)。【我補的，待確認；效能看電腦端實測再調】
+    constexpr float ReactionScanCapUnits   = 1.5f;   // 反應效果（轉換方塊、暫時覆蓋、填氣體）
+    constexpr float ExplosionTerrainCapUnits = 3.f;  // 爆炸破壞地形
+    inline float CapTerrainRadiusTiles(float RadiusTiles) { return FMath::Min(RadiusTiles, WorldScale::Units(ExplosionTerrainCapUnits)); }
 
     // ── 落雷 ──
     constexpr float LightningDamage        = 15.f;   // 雷元素傷害（水中 ×2 由傷害管線處理）
@@ -129,9 +135,9 @@ namespace Phenomenon
     {
         static const FPhenomenonDef Table[] =
         {
-            { TEXT("explosion_small"), TEXT("小爆炸"),   EPhenomenonKind::Explosion, 6.f,  30.f,  Knockback::ExplosionSmallP, 3.f, 0.f, 0.f },
-            { TEXT("explosion_large"), TEXT("大爆炸"),   EPhenomenonKind::Explosion, 16.f, 80.f,  Knockback::ExplosionLargeP, 5.f, 0.f, 0.f },
-            { TEXT("explosion_huge"),  TEXT("超大爆炸"), EPhenomenonKind::Explosion, 40.f, 200.f, Knockback::ExplosionHugeP,  8.f, 0.f, 0.f },
+            { TEXT("explosion_small"), TEXT("小爆炸"),   EPhenomenonKind::Explosion, WorldScale::Units(6.f),  30.f,  Knockback::ExplosionSmallP, 3.f, 0.f, 0.f },
+            { TEXT("explosion_large"), TEXT("大爆炸"),   EPhenomenonKind::Explosion, WorldScale::Units(16.f), 80.f,  Knockback::ExplosionLargeP, 5.f, 0.f, 0.f },
+            { TEXT("explosion_huge"),  TEXT("超大爆炸"), EPhenomenonKind::Explosion, WorldScale::Units(40.f), 200.f, Knockback::ExplosionHugeP,  8.f, 0.f, 0.f },
             { TEXT("lightning"),       TEXT("落雷"),     EPhenomenonKind::Lightning, LightningHitRadiusTiles, LightningDamage, 0.f, 0.f, 0.f, 0.f },
             { TEXT("field_harmony"),   TEXT("調和領域"), EPhenomenonKind::Field, HarmonyRadiusTiles, 0.f, 0.f, 0.f, HarmonyDuration, HarmonyInterval },
             { TEXT("field_storm"),     TEXT("雷暴"),     EPhenomenonKind::Field, StormRadiusTiles,   0.f, 0.f, 0.f, StormDuration,   StormInterval },
