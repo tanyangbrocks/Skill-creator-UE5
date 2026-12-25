@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "MaterialType.h"
+#include "WorldScale.h"
 
 // 地表水池特徵（對應 Godot Scripts/World/Terrain/SurfaceWaterPool.cs）。
 // 在地表隨機散布若干水池（碗型凹陷 + 平靜水面）。UE5 世界生成是純懶加載（沒有 Godot 的
@@ -48,9 +49,9 @@ private:
     static constexpr int32 CountMax   = 9;    // exclusive（Godot rng.Next 上界不含）
     static constexpr int32 RadiusMin  = 3;    // ×Grain（遊戲單位）
     static constexpr int32 RadiusMax  = 10;   // ×Grain，exclusive
-    static constexpr int32 DepthMin   = 10;   // tile
-    static constexpr int32 DepthMax   = 50;   // tile，exclusive
-    static constexpr int32 EdgeMargin = 32;   // 有限世界時離邊界的最小距離
+    static constexpr int32 DepthMin   = (int32)(10.f * WorldScale::GrainScale);   // 以 Grain 16 的 tile 數校準（Godot 已有 Grain，半徑用 ×Grain），再乘 GrainScale
+    static constexpr int32 DepthMax   = (int32)(50.f * WorldScale::GrainScale);   // exclusive
+    static constexpr int32 EdgeMargin = (int32)(32.f * WorldScale::GrainScale);   // 有限世界時離邊界的最小距離
     static constexpr int32 ScatterRadius = 25 * WorldScale::GrainCurrent; // 無邊界世界時，池中心散布半徑＝25 遊戲單位
     static constexpr float WaterFill  = 0.7f; // 水面在碗深的位置比例：0=碗底，1=碗口（滿水）
 };

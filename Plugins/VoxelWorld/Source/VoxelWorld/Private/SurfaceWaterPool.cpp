@@ -20,7 +20,7 @@ void FSurfaceWaterPool::Initialize(int32 Seed, int32 WorldWidth, int32 WorldHeig
 
     // 保底：池 0 距出生點至少 (radius+64) tiles，讓玩家走幾步就能看到（對應 Godot Initialize() 46-58 行）
     const int32 BaseRadius = Rng.RandRange(4, 6) * G;
-    const int32 Dist0      = BaseRadius + 64;
+    const int32 Dist0      = BaseRadius + (int32)(64.f * WorldScale::GrainScale);
     int32 SpawnCX, SpawnCZ;
     switch (Rng.RandRange(0, 3))
     {

@@ -140,17 +140,21 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     // 2026-12-25：高度、溫度、濕度、品種噪聲全部走共用的 FWorldNoise（docs/plan-biome-structure-generation.md P1-2）
     const FWorldNoise Noise(Seed, Height, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
 
-    // 洞穴 noise（兩個偏移場：a²+b² < 門檻 → 細長蟲洞）
+    // 地層厚度、斑塊大小用遊戲單位（2026-12-25：原本寫 tile 數，次表層 4 tile＝25 cm，是 Godot 沒有 Grain 時的數字）
+    const int32 SubsurfaceThick = WorldScale::UnitsI(3.f);   // 次表層 3 單位厚
+    const int32 PatchSize       = WorldScale::UnitsI(3.f);   // 沼澤泥／苔蘚斑塊 3×3 單位
+    // 洞穴 noise（兩個偏移場：a²+b² < 門檻 → 細長蟲洞）；頻率以「每遊戲單位」定義，÷Grain 換成每 tile
+    const float CaveUnitFreq = 1.f / static_cast<float>(WorldScale::GrainCurrent);
     FastNoiseLite CA, CB;
     CA.SetSeed(Seed ^ 0xDEAD1234);
-    CA.SetFrequency(0.04f);
+    CA.SetFrequency(0.04f * CaveUnitFreq);
     CB.SetSeed(Seed ^ 0xBEEF5678);
-    CB.SetFrequency(0.04f);
+    CB.SetFrequency(0.04f * CaveUnitFreq);
 
     // 寬洞穴 noise
     FastNoiseLite WN;
     WN.SetSeed(Seed ^ 0xCAFEBABE);
-    WN.SetFrequency(0.02f);
+    WN.SetFrequency(0.02f * CaveUnitFreq);
 
     constexpr int32 S = WorldScale::ChunkSize;
     OutCells.SetNumZeroed(S * S * S);
@@ -216,7 +220,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             if (ColIsleBottom[Col] >= 0 && wy >= IsleTop && wy <= ColIsleBottom[Col])
             {
                 const int32 Depth = wy - IsleTop;
-                MatID = Depth == 0 ? (uint8)EMaterialType::Grass : (Depth <= 2 ? (uint8)EMaterialType::Dirt_Dry : (uint8)EMaterialType::Stone_Cobble);
+                MatID = Depth == 0 ? (uint8)EMaterialType::Grass : (Depth <= WorldScale::UnitsI(2.f) ? (uint8)EMaterialType::Dirt_Dry : (uint8)EMaterialType::Stone_Cobble);
             }
         }
         else if (bIsWaterPool && wy < SurfaceY)
@@ -229,11 +233,11 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             // 水池命中時保持水池材質；否則用群系地表材質（沙漠→Sand，凍原→Stone_Cobble，etc.）
             MatID = bPoolHit ? (uint8)(PoolMat == EMaterialType::Water ? EMaterialType::Water_Still : PoolMat) : (uint8)Biome.SurfaceMat;
         }
-        else if (wy > EffSurfaceY && wy <= EffSurfaceY + 3)
+        else if (wy > EffSurfaceY && wy <= EffSurfaceY + SubsurfaceThick)
         {
             MatID = (uint8)Biome.SubsurfaceMat;  // 次表材質（沙漠→Sand，溫帶→Dirt_Dry，etc.）
         }
-        else if (wy > EffSurfaceY + 3)
+        else if (wy > EffSurfaceY + SubsurfaceThick)
         {
             MatID = (uint8)EMaterialType::Stone_Cobble;  // 深層岩石，所有群系相同
         }
@@ -241,7 +245,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
 
         // ── 2026-12-25 新地形材質（機率與範圍是【我補的，待確認】；全部用座標雜湊，thread-safe）──
         {
-            auto H3 = [&](uint32 Salt) { uint32 h = (uint32)(wx / 3) * 73856093u ^ (uint32)(wz / 3) * 19349663u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
+            auto H3 = [&](uint32 Salt) { uint32 h = (uint32)(wx / PatchSize) * 73856093u ^ (uint32)(wz / PatchSize) * 19349663u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
             auto Hc = [&](uint32 Salt) { uint32 h = (uint32)wx * 73856093u ^ (uint32)wy * 19349663u ^ (uint32)wz * 83492791u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
             const bool bTundra  = Biome.BiomeId == FName("SnowField");
             const bool bSwamp   = Biome.BiomeId == FName("Swamp");
@@ -257,12 +261,12 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             if (bHighland && MatID == (uint8)Biome.SubsurfaceMat && Hc(23u) % 100u < 15u) MatID = (uint8)EMaterialType::Gravel;
             if (bIsWaterPool && wy == SurfaceY && Hc(29u) % 100u < 50u) MatID = (uint8)EMaterialType::Gravel;
             // 積雪層：凍原地表上方 1～3 格（暫定，之後會改）
-            if (bTundra && !bPoolHit && wy < EffSurfaceY && wy >= EffSurfaceY - 3 && (EffSurfaceY - wy) <= (int32)(1u + H3(31u) % 3u))
+            if (bTundra && !bPoolHit && wy < EffSurfaceY && wy >= EffSurfaceY - WorldScale::UnitsI(3.f) && (EffSurfaceY - wy) <= WorldScale::UnitsI(1.f) + (int32)(H3(31u) % (uint32)(3 * WorldScale::UnitsI(1.f) - WorldScale::UnitsI(1.f) + 1)))
                 MatID = (uint8)EMaterialType::Snow;
             // 最深處（底部 10%）是古岩（遠古深層地穴底層的近似；還沒有地穴結構）
             if (MatID == (uint8)EMaterialType::Stone_Cobble && wy >= (int32)(Height * 0.9f) && wy < Height - 1) MatID = (uint8)EMaterialType::Ancient_Stone;
             // 地下深處零星的螢光菌（嵌在石頭裡，洞穴雕刻露出來才看得到）
-            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy > SurfaceY + 12 && Hc(37u) % 500u == 0u) MatID = (uint8)EMaterialType::Glow_Fungus;
+            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy > SurfaceY + WorldScale::UnitsI(12.f) && Hc(37u) % 500u == 0u) MatID = (uint8)EMaterialType::Glow_Fungus;
         }
 
         // 洞穴雕刻（只雕刻地下石頭/泥土，保留地表 + 基岩 + 水池水體本身不被雕空）
@@ -347,210 +351,41 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
 // ============================================================
 
 // 樹木生成前向宣告（實作在下方）
-static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, const FStructurePlanner* Planner);
-
-void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
-{
-    constexpr int32 S = WorldScale::ChunkSize;
-    int32 Applied = 0;
-    FPendingChunk Pending;
-    while (Applied < MaxPerFrame && ReadyQueue->Dequeue(Pending))
-    {
-        FIntVector CC = Pending.Coord;
-        InFlightChunks.Remove(CC);
-        GeneratedChunks.Add(CC);
-
-        FChunk3D* C = World.GetOrCreateChunk(CC);
-        check(Pending.Cells.Num() == S*S*S);
-
-        // 保護已種植的樹木 tile：若現有 tile 是 Wood/Leaves（由鄰居 chunk 的樹已寫入），
-        // 跳過覆寫，避免後生成的地形把跨 chunk 的樹磨掉（決策 3）
-        const uint8 WoodID   = (uint8)EMaterialType::Wood;
-        const uint8 LeavesID = (uint8)EMaterialType::Leaves;
-        const uint8 CherryWoodID   = (uint8)EMaterialType::Wood_Cherry;
-        const uint8 CherryLeavesID = (uint8)EMaterialType::Leaves_Cherry;
-        for (int32 i = 0; i < S*S*S; ++i)
-        {
-            uint8 ExistingMat = C->Cells[i].MaterialID;
-            if (ExistingMat == WoodID || ExistingMat == LeavesID || ExistingMat == CherryWoodID || ExistingMat == CherryLeavesID) continue;
-            C->Cells[i] = Pending.Cells[i];
-        }
-
-        // 標記整個 chunk 的 dirty AABB → 觸發 Mesh 重建
-        C->MarkDirty(0,   0,   0  );
-        C->MarkDirty(S-1, S-1, S-1);
-
-        // 套用後立刻種樹（主執行緒，可跨 chunk 呼叫 SetTile）
-        PlantTreesForChunk(World, CC, WorldSeed, StructurePlanner.Get());
-
-        ++Applied;
-    }
-}
-
-// ============================================================
-// 出生點計算
-// ============================================================
-
-FSpawnData FMapGenerator3D::ComputeSpawnPoint(const FTileWorld3D& /*World*/) const
-{
-    FSpawnData Out;
-    int32 SpawnX = WorldW > 0 ? WorldW / 2 : 0;
-    int32 SpawnZ = WorldD > 0 ? WorldD / 2 : 0;
-    int32 SY     = GetHeightAt(SpawnX, SpawnZ);
-    Out.PlayerSpawn = FIntVector(SpawnX, SY - 1, SpawnZ);  // 站在地表正上方
-    return Out;
-}
-
-// ============================================================
-// 礦脈生成（per-chunk 確定性 BFS blob）
-// ============================================================
-
-void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
-                                             FIntVector CC, int32 Seed, int32 WorldH)
-{
-    constexpr int32 S   = WorldScale::ChunkSize;
-    const    int32  WY0 = CC.Y * S;
-
-    // LCG 偽隨機（per-chunk 確定性，不需 Random 物件）
-    uint32 St = (uint32)(CC.X * 1664525u ^ CC.Y * 22695477u ^ CC.Z * 1013904223u ^ (uint32)Seed);
-    auto RandF = [&]() -> float  { St = St * 1664525u + 1013904223u; return float(St & 0xFFFFu) / 65535.f; };
-    auto RandN = [&](int32 N) -> int32 { return N > 0 ? (int32)((St = St * 1664525u + 1013904223u) % (uint32)N) : 0; };
-
-    struct FVeinCfg { EMaterialType Mat; float YMinR; float YMaxR; int32 Blobs; int32 MaxSz; };
-    const FVeinCfg Cfgs[] = {
-        { EMaterialType::Ore_Coal,         0.28f, 0.62f, 2, 9 },
-        { EMaterialType::Ore_Copper,       0.44f, 0.78f, 2, 6 },
-        { EMaterialType::Ore_Iron,         0.58f, 0.90f, 1, 5 },
-        { EMaterialType::Ore_MagicCrystal, 0.74f, 0.95f, 1, 3 },
-        // 2026-12-25 新礦（深度帶與大小是【我補的，待確認】；越深越稀有、越難挖）
-        { EMaterialType::Ore_Tin,          0.40f, 0.75f, 1, 5 },
-        { EMaterialType::Ore_Lead,         0.50f, 0.85f, 1, 5 },
-        { EMaterialType::Ore_Sulfur,       0.60f, 0.90f, 1, 4 },
-        { EMaterialType::Ore_Magnetite,    0.55f, 0.88f, 1, 4 },
-        { EMaterialType::Ore_Gold,         0.65f, 0.92f, 1, 3 },
-        { EMaterialType::Ore_Silver,       0.62f, 0.92f, 1, 3 },
-        { EMaterialType::Ore_Tungsten,     0.70f, 0.95f, 1, 3 },
-        { EMaterialType::Ore_Platinum,     0.80f, 0.97f, 1, 2 },
-        { EMaterialType::Ore_Diamond,      0.85f, 0.98f, 1, 2 },
-    };
-    static const int32 D6[6][3] = {{0,1,0},{0,-1,0},{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
-
-    for (const FVeinCfg& Cfg : Cfgs)
-    {
-        int32 LYMin = FMath::Max(0,   FMath::RoundToInt(WorldH * Cfg.YMinR) - WY0);
-        int32 LYMax = FMath::Min(S-1, FMath::RoundToInt(WorldH * Cfg.YMaxR) - WY0);
-        if (LYMin > LYMax) continue;
-
-        for (int32 Blob = 0; Blob < Cfg.Blobs; ++Blob)
-        {
-            int32 lx = RandN(S), ly = LYMin + RandN(LYMax - LYMin + 1), lz = RandN(S);
-            int32 SI = lz*S*S + ly*S + lx;
-            if (Cells[SI].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
-
-            Cells[SI].MaterialID = (uint8)Cfg.Mat;
-            int32 Placed = 1;
-            TArray<int32> BfsQ;
-            BfsQ.Reserve(Cfg.MaxSz);
-            BfsQ.Add(SI);
-
-            for (int32 Qi = 0; Qi < BfsQ.Num() && Placed < Cfg.MaxSz; ++Qi)
-            {
-                int32 I = BfsQ[Qi];
-                int32 ix = I % S, iy = (I / S) % S, iz = I / (S * S);
-                for (const auto& D : D6)
-                {
-                    if (Placed >= Cfg.MaxSz) break;
-                    int32 nx = ix+D[0], ny = iy+D[1], nz = iz+D[2];
-                    if ((uint32)nx>=(uint32)S||(uint32)ny>=(uint32)S||(uint32)nz>=(uint32)S) continue;
-                    int32 NI = nz*S*S + ny*S + nx;
-                    if (Cells[NI].MaterialID != (uint8)EMaterialType::Stone_Cobble) continue;
-                    if (RandF() < 0.65f) { Cells[NI].MaterialID = (uint8)Cfg.Mat; BfsQ.Add(NI); ++Placed; }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================
-// 可行進洞穴保證（per-chunk，確保洞穴地板有 >= PlayerH 格淨空）
-// ============================================================
-
-void FMapGenerator3D::EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells)
-{
-    constexpr int32 S        = WorldScale::ChunkSize;
-    constexpr int32 MinClear = WorldScale::PlayerH;  // 2
-
-    for (int32 lz = 0; lz < S; ++lz)
-    for (int32 lx = 0; lx < S; ++lx)
-    {
-        for (int32 ly = 1; ly < S - 1; ++ly)
-        {
-            if (Cells[lz*S*S + ly*S + lx].MaterialID     != 0) continue;  // not air
-            if (Cells[lz*S*S + (ly+1)*S + lx].MaterialID == 0) continue;  // below is air → not a floor
-
-            // Count headroom upward (toward smaller ly)
-            int32 Clear = 1;
-            for (int32 up = ly - 1; up >= 0 && Cells[lz*S*S + up*S + lx].MaterialID == 0; --up)
-                ++Clear;
-
-            if (Clear < MinClear)
-            {
-                int32 TopAir = ly - (Clear - 1);
-                int32 ToCarve = MinClear - Clear;
-                for (int32 i = 1; i <= ToCarve; ++i)
-                {
-                    int32 ty = TopAir - i;
-                    if (ty < 0) break;
-                    Cells[lz*S*S + ty*S + lx].MaterialID = 0;
-                }
-            }
-        }
-    }
-}
-
-// ============================================================
-// ============================================================
-// 樹木生成（主執行緒，ApplyPendingChunks 後呼叫，可跨 chunk 寫入）
-// 決策 3：ComputeChunkData 只算地形，樹木在此階段用 SetTile 跨 chunk 放置
-// 決策 4：純 tile，樹幹間距 ≥ 6 tiles，BFS 天然以空氣隔斷——不需 ATreeActor
-// ============================================================
-
 static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, const FStructurePlanner* Planner)
 {
     constexpr int32 S       = WorldScale::ChunkSize;
-    constexpr int32 TrunkMin = 5;   // 樹幹最短高度（tile）
-    constexpr int32 TrunkMax = 7;   // 樹幹最長高度
-    constexpr int32 CrownR   = 2;   // 樹冠半徑
-    constexpr int32 CrownH   = 3;   // 樹冠層數（往上）
-    constexpr int32 MinSpacing = 6; // 樹幹間距（保證樹冠不相連，決策 4）
+    // 樹的尺寸以遊戲單位定義（2026-12-25：原本寫 tile 數，樹幹 5～7 tile＝31～44 cm，是 Godot 沒有 Grain 時的數字）
+    const int32 TrunkMin   = WorldScale::UnitsI(5.f);     // 樹幹最短高度（5 單位）
+    const int32 TrunkMax   = WorldScale::UnitsI(7.f);     // 樹幹最長高度
+    const int32 CrownR     = WorldScale::UnitsI(2.f);     // 樹冠半徑
+    const int32 CrownH     = WorldScale::UnitsI(3.f);     // 樹冠高度（往上）
+    const int32 TrunkR     = FMath::Max(0, WorldScale::UnitsI(0.25f) - 1);   // 樹幹半徑（0.25 單位；Grain 16＝3 tile 半徑、約 7 tile 粗）
+    const int32 MinSpacing = WorldScale::UnitsI(6.f);     // 樹幹間距（6 單位，保證樹冠不相連）
 
     // BIO-3：群系 noise（共用 FWorldNoise，與地形生成同一份參數）
     const FWorldNoise TreeNoise(Seed, World.Height > 0 ? World.Height : WorldScale::DefaultWorldHeight, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
 
-    // 確定性隨機（根據 CC + Seed）
-    uint32 St = (uint32)(CC.X * 1013904223u ^ CC.Z * 1664525u ^ (uint32)Seed ^ 0xF00Du);
-    auto RandU = [&]() -> uint32 { return St = St * 1664525u + 1013904223u; };
-    auto RandN = [&](int32 N) -> int32 { return N > 0 ? (int32)(RandU() % (uint32)N) : 0; };
-    auto RandF = [&]() -> float { return float(RandU() & 0xFFFF) / 65535.f; };
+    auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
 
-    // 以 MinSpacing 為格距，在此 chunk 的 XZ 格點上嘗試種樹
-    for (int32 lz = 0; lz < S; lz += MinSpacing)
-    for (int32 lx = 0; lx < S; lx += MinSpacing)
+    // 以 MinSpacing 為邊長的網格：每格最多一棵樹，位置在格內隨機（只由格座標＋種子決定，跟 chunk 無關）；
+    // 位置落在這個 chunk 的 XZ 範圍內才由這個 chunk 種（間距大於 chunk 時，原本「每個 chunk 掃格點」的寫法會漏掉）
+    const int32 X0 = CC.X * S, Z0 = CC.Z * S;
+    for (int32 cz = FloorDiv(Z0, MinSpacing); cz <= FloorDiv(Z0 + S - 1, MinSpacing); ++cz)
+    for (int32 cx = FloorDiv(X0, MinSpacing); cx <= FloorDiv(X0 + S - 1, MinSpacing); ++cx)
     {
-        // 在格點附近 ±2 tile 隨機偏移，避免規律性排列
-        int32 ox = lx + RandN(MinSpacing);
-        int32 oz = lz + RandN(MinSpacing);
-        if (ox >= S || oz >= S) continue;
+        uint32 St = (uint32)(cx * 1013904223u ^ cz * 1664525u ^ (uint32)Seed ^ 0xF00Du);
+        auto RandU = [&]() -> uint32 { St = St * 1664525u + 1013904223u; return St >> 8; };
+        auto RandN = [&](int32 N) -> int32 { return N > 0 ? (int32)(RandU() % (uint32)N) : 0; };
+        auto RandF = [&]() -> float { return float(RandU() & 0xFFFF) / 65535.f; };
 
-        // BIO-3：查詢此位置的群系密度乘數（沙漠/凍原因地表非 Grass 自然無樹；沼澤降低密度）
-        int32 wx_tree = CC.X * S + ox;
-        int32 wz_tree = CC.Z * S + oz;
+        const int32 wx_tree = cx * MinSpacing + RandN(MinSpacing);
+        const int32 wz_tree = cz * MinSpacing + RandN(MinSpacing);
+        if (wx_tree < X0 || wx_tree >= X0 + S || wz_tree < Z0 || wz_tree >= Z0 + S) continue;
+
         // 地表結構（城邦、火山…）的占地內不種樹
-        if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, 2)) continue;
+        if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, CrownR)) continue;
         const FBiomeDef& Biome_tree = FBiomeRegistry::QueryAt(TreeNoise, wx_tree, wz_tree);
         const float TreeProb = 0.20f * Biome_tree.TreeDensityMult;
-
-        // TreeProb 決定種樹機率（基礎 20%，沼澤 12%，高地/凍原更低）
         if (RandF() > TreeProb) continue;
 
         const int32 wx = wx_tree;
@@ -570,35 +405,35 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
         }
         if (SurfaceY < 0) continue;  // 此 XZ 在此 chunk 沒有地表
 
-        // 確認樹根上方有足夠空間（最高到 SurfaceY - TrunkMax - CrownH）
-        int32 TrunkH = TrunkMin + RandN(TrunkMax - TrunkMin + 1);
-        int32 TreeTop = SurfaceY - TrunkH - CrownH;
+        const int32 TrunkH = TrunkMin + RandN(TrunkMax - TrunkMin + 1);
+        const int32 TreeTop = SurfaceY - TrunkH - CrownH;
         if (TreeTop < 0) continue;  // 超出世界頂部
 
-        // 確認所有樹幹格為 Air（避免插進已有的樹/洞穴頂板）
+        // 確認中心樹幹與樹冠範圍為 Air（避免插進已有的樹／洞穴頂板）
         bool bClear = true;
         for (int32 dy = 1; dy <= TrunkH + CrownH && bClear; ++dy)
-        {
-            if (World.GetTile(wx, SurfaceY - dy, wz) != EMaterialType::Air)
-                bClear = false;
-        }
+            if (World.GetTile(wx, SurfaceY - dy, wz) != EMaterialType::Air) bClear = false;
         if (!bClear) continue;
 
-        // 種樹幹（從 SurfaceY-1 往上 TrunkH tiles）
+        // 種樹幹（圓柱，半徑 TrunkR）
         for (int32 dy = 1; dy <= TrunkH; ++dy)
-            World.SetTile(wx, SurfaceY - dy, wz, Biome_tree.TrunkMat);
+        for (int32 dz = -TrunkR; dz <= TrunkR; ++dz)
+        for (int32 dx = -TrunkR; dx <= TrunkR; ++dx)
+        {
+            if (dx*dx + dz*dz > TrunkR*TrunkR + TrunkR) continue;
+            World.SetTile(wx + dx, SurfaceY - dy, wz + dz, Biome_tree.TrunkMat);
+        }
 
-        // 種樹冠（頂部 CrownH 層，半徑 CrownR 球形）
-        int32 CrownBase = SurfaceY - TrunkH;  // 最底一層樹冠
+        // 種樹冠（CrownH 層；下面 2/3 半徑 CrownR，頂部 1/3 半徑減半；圓形裁切）
+        const int32 CrownBase = SurfaceY - TrunkH;
         for (int32 cy = 0; cy < CrownH; ++cy)
         {
-            // 越靠頂端半徑越小：底層 R=2，中層 R=2，頂層 R=1
-            int32 R = (cy == CrownH - 1) ? 1 : CrownR;
-            int32 wy = CrownBase - cy;
+            const int32 R = (cy >= CrownH * 2 / 3) ? FMath::Max(1, CrownR / 2) : CrownR;
+            const int32 wy = CrownBase - cy;
             for (int32 dz = -R; dz <= R; ++dz)
             for (int32 dx = -R; dx <= R; ++dx)
             {
-                if (dx*dx + dz*dz > R*R) continue;  // 圓形裁切
+                if (dx*dx + dz*dz > R*R) continue;
                 if (World.GetTile(wx+dx, wy, wz+dz) == EMaterialType::Air)
                     World.SetTile(wx+dx, wy, wz+dz, Biome_tree.LeafMat);
             }
