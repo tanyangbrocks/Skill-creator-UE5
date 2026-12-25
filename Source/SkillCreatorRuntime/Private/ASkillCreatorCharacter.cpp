@@ -1214,10 +1214,20 @@ void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
             // 撞擊傷害：只取垂直於碰撞面的速度分量（與墜落傷害同一套 ImpactDamage）
             const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
             const float Vn    = Speed * FMath::Abs(static_cast<float>(FVector::DotProduct(KnockDirWorld, Hit.ImpactNormal)));
-            const float Dmg   = ImpactDamage::Damage(Stats.Mass, Vn);
-            if (Dmg > 0.f) TakeDirectDamage(Dmg);
+            FCombatResolver::ResolveCollision(*this, nullptr, Vn);   // 撞牆：對方是無限重的牆
             bKnockActive = false;
             return;
+        }
+        // 撞實體：身體所在格有其他實體 → 總動能按質量反比分配給雙方，擊退停止
+        if (UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
+        {
+            if (ICombatant* Other = Reg->FindAnyAt(GetPosition(), this))
+            {
+                const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+                FCombatResolver::ResolveCollision(*this, Other, Speed);
+                bKnockActive = false;
+                return;
+            }
         }
     }
     if (X >= 1.f) bKnockActive = false;
@@ -1241,7 +1251,7 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     {
         const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
         const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
-        if (FallDmg > 0.f) TakeDirectDamage(FallDmg);
+        FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
     }
 
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態

@@ -360,4 +360,33 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     return true;
 }
 
+// 兩個物體相撞：總動能按質量反比分配（A 質量是 B 的 3 倍 → A 受 1/4、B 受 3/4 的動能）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactCollision,
+    "SkillCreatorCore.Impact.Collision",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
+{
+    const float V = 200.f;   // 格/秒
+    // A 210、B 70：總動能 ½×52.5×200² ＝ 1,050,000；A 分 1/4＝262,500、B 分 3/4＝787,500
+    const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(210.f, 70.f, V);
+    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 35 點"),  FMath::IsNearlyEqual(R.DamageA, 35.1f, 0.5f));
+    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 156 點"), FMath::IsNearlyEqual(R.DamageB, 155.8f, 0.5f));
+    TestTrue(TEXT("輕的吃得比重的多"), R.DamageB > R.DamageA);
+    // 質量相同 → 對半
+    const ImpactDamage::FCollisionDamage Eq = ImpactDamage::Collision(70.f, 70.f, V);
+    TestTrue(TEXT("質量相同則傷害相同"), FMath::IsNearlyEqual(Eq.DamageA, Eq.DamageB, 0.01f));
+    // 撞牆（質量 0＝無限重）：與單體 Damage() 相同，牆不受傷
+    const ImpactDamage::FCollisionDamage Wall = ImpactDamage::Collision(70.f, 0.f, V);
+    TestTrue(TEXT("撞牆＝單體撞擊傷害"), FMath::IsNearlyEqual(Wall.DamageA, ImpactDamage::Damage(70.f, V), 0.01f));
+    TestEqual(TEXT("牆不受傷"), Wall.DamageB, 0.f);
+    const ImpactDamage::FCollisionDamage WallA = ImpactDamage::Collision(0.f, 70.f, V);
+    TestEqual(TEXT("牆在 A 邊也一樣"), WallA.DamageA, 0.f);
+    // 輕物撞重物：被撞者只分到一點點
+    const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f);
+    TestEqual(TEXT("0.1 公斤的物品以 512 格/秒撞人不扣血"), Item.DamageA, 0.f);
+    TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

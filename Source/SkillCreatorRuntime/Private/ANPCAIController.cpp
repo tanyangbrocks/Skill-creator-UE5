@@ -34,6 +34,7 @@ void ANPCAIController::Tick(float DeltaTime)
     ANPCCharacter* NPC = Cast<ANPCCharacter>(GetPawn());
     if (!NPC || !NPC->IsAlive()) return;
 
+    if (NPC->IsMovementBlocked()) return;   // 硬直、結凍等不能移動
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) return;
 

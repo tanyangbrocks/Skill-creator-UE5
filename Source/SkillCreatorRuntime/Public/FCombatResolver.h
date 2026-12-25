@@ -19,6 +19,14 @@ struct FCombatResolver
                                    const FCharacterStats* Atk = nullptr,
                                    const FAttackerInfo* AttackerInfo = nullptr);
 
+    // 撞擊傷害（2026-12-24）：墜落、撞牆、撞實體、物品撞擊共用。
+    //   DealImpactDamage：套「無敵」（無敵不受傷）與狀態增傷（結凍 +20% 等）後直接扣血，**不吃防禦、元素抗性、暴擊、閃避**（真實傷害）。
+    //   ResolveCollision：A 與 B 相撞（B 傳 nullptr＝撞牆）；依 ImpactDamage::Collision 算總動能再按質量反比分配，並各自 DealImpactDamage。
+    //   ResolveItemCollision：物品撞到 Victim（物品沒有血量，只算 Victim 的那份）。
+    static void DealImpactDamage(ICombatant& Target, float Dmg);
+    static void ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec);
+    static void ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec);
+
     // 擊退入口（2026-12-24）：依通用公式（質量、抗擊退、霸體免疫）算出位移與歷時後交給目標執行。
     // Falloff 是群體衰減（0～1，單體傳 1）。回傳實際位移（格），0＝沒被推（太小、免疫或已死）。
     static float ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff = 1.f);

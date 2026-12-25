@@ -34,6 +34,33 @@ namespace ImpactDamage
         return FMath::Max(0.f, DamageCoefficient * (KineticEnergy(Mass, NormalSpeedTilesPerSec) - SafeEnergy));
     }
 
+    // 兩個物體相撞（2026-12-24，你的規則）：
+    //   總撞擊動能 E_總 ＝ ½ × μ × v_相對²，μ＝折合質量 mA×mB÷(mA+mB)
+    //   再分配給兩方：A 分到 mB÷(mA+mB)、B 分到 mA÷(mA+mB)（輕的吃得多；A 質量是 B 的 3 倍 → A 受 1/4、B 受 3/4）
+    //   （這正好等於完全非彈性碰撞損失的動能在兩方質心系下的分配）
+    //   每一方各自把分到的動能代入 傷害 ＝ max(0, K × (E − E_安全))。
+    //   一方質量 ≤ 0 視為無限重的牆：μ＝另一方質量、牆不受傷、另一方吃全部 → 與單體 Damage() 相同。
+    struct FCollisionDamage { float DamageA = 0.f; float DamageB = 0.f; };
+
+    inline float DamageFromEnergy(float Energy)
+    {
+        return FMath::Max(0.f, DamageCoefficient * (Energy - SafeEnergy));
+    }
+
+    inline FCollisionDamage Collision(float MassA, float MassB, float RelativeSpeedTilesPerSec)
+    {
+        FCollisionDamage R;
+        const bool bWallA = MassA <= 0.f, bWallB = MassB <= 0.f;
+        if (bWallA && bWallB) return R;
+        const float V2 = RelativeSpeedTilesPerSec * RelativeSpeedTilesPerSec;
+        if (bWallB) { R.DamageA = DamageFromEnergy(0.5f * MassA * V2); return R; }
+        if (bWallA) { R.DamageB = DamageFromEnergy(0.5f * MassB * V2); return R; }
+        const float Total = 0.5f * (MassA * MassB / (MassA + MassB)) * V2;
+        R.DamageA = DamageFromEnergy(Total * (MassB / (MassA + MassB)));
+        R.DamageB = DamageFromEnergy(Total * (MassA / (MassA + MassB)));
+        return R;
+    }
+
     // 由「厘米/秒」換成「格/秒」（引擎速度是 cm/s；TileSizeCm＝每格公分數）
     inline float CmPerSecToTilesPerSec(float CmPerSec, float TileSizeCm)
     {

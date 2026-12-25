@@ -185,6 +185,8 @@ public:
     virtual bool IsSuperArmored() const override;
     void TickKnockback(float DeltaTime);
     bool IsKnockedBack() const { return KnockbackMover.bActive; }
+    // 不能移動（結凍、暈眩、硬直等行動封鎖）：AI 移動節點用
+    bool IsMovementBlocked() const;
     FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 

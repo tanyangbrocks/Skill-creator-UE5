@@ -27,6 +27,16 @@ ICombatant* UCombatantRegistrySubsystem::FindHostileAt(FGridPos Pos) const
     return nullptr;
 }
 
+ICombatant* UCombatantRegistrySubsystem::FindAnyAt(FGridPos Pos, const ICombatant* Exclude) const
+{
+    for (ICombatant* C : Combatants)
+    {
+        if (!C || C == Exclude || !C->IsAlive()) continue;
+        if (C->OccupiesTile(Pos)) return C;
+    }
+    return nullptr;
+}
+
 TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllHostile() const
 {
     TArray<ICombatant*> Out;

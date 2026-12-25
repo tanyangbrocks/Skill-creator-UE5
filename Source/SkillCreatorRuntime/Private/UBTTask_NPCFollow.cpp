@@ -20,6 +20,7 @@ EBTNodeResult::Type UBTTask_NPCFollow::ExecuteTask(UBehaviorTreeComponent& Owner
 
     ANPCCharacter* NPC = Cast<ANPCCharacter>(AIC->GetPawn());
     if (!NPC || !NPC->FollowTarget) return EBTNodeResult::Failed;
+    if (NPC->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動
 
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) return EBTNodeResult::Succeeded;

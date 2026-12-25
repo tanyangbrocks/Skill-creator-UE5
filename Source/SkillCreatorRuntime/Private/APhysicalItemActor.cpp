@@ -3,6 +3,11 @@
 #include "MaterialRegistry.h"
 #include "ItemRegistry.h"
 #include "WorldScale.h"
+#include "TileWorld3D.h"
+#include "ICombatant.h"
+#include "FCombatResolver.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "ASkillCreatorCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -113,6 +118,9 @@ void APhysicalItemActor::OnCarried(ASkillCreatorCharacter* InCarrier)
 void APhysicalItemActor::OnReleased(FVector ThrowVelocityCms)
 {
     bBeingCarried = false;
+    Thrower       = Carrier.Get();
+    ThrowerGrace  = 1.f;
+    bHasLastSample = false;
     Carrier       = nullptr;
     // PHYS-3: 重啟 Chaos 模擬，施加投擲速度
     SetActorEnableCollision(true);
@@ -120,6 +128,42 @@ void APhysicalItemActor::OnReleased(FVector ThrowVelocityCms)
     MeshComp->SetSimulatePhysics(true);
     if (!ThrowVelocityCms.IsZero())
         MeshComp->SetPhysicsLinearVelocity(ThrowVelocityCms);
+}
+
+// 投擲物撞擊：物品飛行速度夠快時，沿這一幀的位移每 0.5 格取樣一次，撞到實體就用「總動能按質量反比分配」算傷害。
+// 物品沒有血量，所以只有被撞的實體吃它那一份；剛丟出的 1 秒內不會撞到丟出的人。
+void APhysicalItemActor::TickItemImpact(float DeltaTime)
+{
+    ThrowerGrace = FMath::Max(0.f, ThrowerGrace - DeltaTime);
+    HitLockout   = FMath::Max(0.f, HitLockout - DeltaTime);
+
+    const FVector Now = GetActorLocation();
+    if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }
+    const FVector Delta = Now - LastSampleLoc;
+    LastSampleLoc = Now;
+    if (HitLockout > 0.f || !CachedVoxelWorld.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER) return;
+
+    constexpr float MinImpactSpeedTiles = 8.f;     // 比這慢的不檢查
+    const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
+    if (SpeedTiles < MinImpactSpeedTiles) return;
+
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!TW || !Reg) return;
+
+    const float DistTiles = Delta.Size() / WorldScale::TileSizeCm;
+    const int32 Samples   = FMath::Max(1, FMath::CeilToInt(DistTiles * 2.f));
+    for (int32 i = 1; i <= Samples; ++i)
+    {
+        const FVector Loc = FMath::Lerp(Now - Delta, Now, static_cast<float>(i) / Samples);
+        const FGridPos P  = WorldScale::WorldToTile(Loc, TW->Height);
+        ICombatant* Hit = Reg->FindAnyAt(P);
+        if (!Hit) continue;
+        if (ThrowerGrace > 0.f && Thrower.IsValid() && Hit->AsActor() == Thrower.Get()) continue;
+        FCombatResolver::ResolveItemCollision(*Hit, GetMass() * FMath::Max(1, Count), SpeedTiles);
+        HitLockout = 0.5f;
+        break;
+    }
 }
 
 void APhysicalItemActor::Tick(float DeltaTime)
@@ -160,4 +204,6 @@ void APhysicalItemActor::Tick(float DeltaTime)
             MeshComp->AddForce(FVector(0.f, 0.f, BuoyancyAccel), NAME_None, /*bAccelChange=*/true);
         }
     }
+
+    TickItemImpact(DeltaTime);
 }

@@ -19,6 +19,7 @@ EBTNodeResult::Type UBTTask_WanderRandomly::ExecuteTask(UBehaviorTreeComponent& 
 
     ANPCCharacter* NPC = Cast<ANPCCharacter>(AIC->GetPawn());
     if (!NPC) return EBTNodeResult::Failed;
+    if (NPC->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動
 
     // 敵對中：交給反擊分支，本節點不接管移動（docs/plan-base-npc-system.md §五）
     if (NPC->Disposition == ENPCDisposition::Hostile)

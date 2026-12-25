@@ -21,6 +21,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
 
     ABeastCharacter* Enemy = Cast<ABeastCharacter>(AIC->GetPawn());
     if (!Enemy) return EBTNodeResult::Failed;
+    if (Enemy->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動（原本結凍的敵人仍會走）
 
     UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
     if (!BB) return EBTNodeResult::Failed;

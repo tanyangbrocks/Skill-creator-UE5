@@ -23,6 +23,9 @@ public:
     // 回傳佔用該 tile 且 IsHostile()==true 的 ICombatant（無則 nullptr）
     ICombatant* FindHostileAt(FGridPos Pos) const;
 
+    // 回傳佔用該 tile 的任何存活 ICombatant（不分敵我，可排除一個，例如自己）；擊退撞實體用
+    ICombatant* FindAnyAt(FGridPos Pos, const ICombatant* Exclude = nullptr) const;
+
     // 回傳場景中所有 IsHostile()==true 且 IsAlive()==true 的 ICombatant
     TArray<ICombatant*> GetAllHostile() const;
 

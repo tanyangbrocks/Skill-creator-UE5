@@ -1,6 +1,7 @@
 #include "FCombatResolver.h"
 #include "ICombatant.h"
 #include "ElementCounter.h"
+#include "ImpactDamage.h"
 #include "UElementalAuraComponent.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -76,6 +77,28 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
     if (const UElementalAuraComponent* Aura = Attacker.GetAuraComp())
         Aura->GetElementSet(Info.Elements);
     return Info;
+}
+
+void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
+{
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    Target.ApplyFinalDamage(Dmg * (1.f + Target.GetStatusDamageTakenBonus()));
+}
+
+void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
+{
+    const float MassB = B ? B->GetStats().Mass : 0.f;       // nullptr＝牆（無限重）
+    const ImpactDamage::FCollisionDamage R =
+        ImpactDamage::Collision(A.GetStats().Mass, MassB, RelativeSpeedTilesPerSec);
+    DealImpactDamage(A, R.DamageA);
+    if (B) DealImpactDamage(*B, R.DamageB);
+}
+
+void FCombatResolver::ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec)
+{
+    const ImpactDamage::FCollisionDamage R =
+        ImpactDamage::Collision(Victim.GetStats().Mass, ItemMass, RelativeSpeedTilesPerSec);
+    DealImpactDamage(Victim, R.DamageA);
 }
 
 float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)

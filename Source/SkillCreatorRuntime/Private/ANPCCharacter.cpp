@@ -6,6 +6,7 @@
 #include "UCombatantRegistrySubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "AbnormalStatusEffects.h"
 #include "AVoxelWorldActor.h"
 #include "AEnemyManager.h"
 #include "TileWorld3D.h"
@@ -180,6 +181,8 @@ void ANPCCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, flo
     if (!TW) return;
     if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
     KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    if (SpecialStatusComp)
+        SpecialStatusComp->ApplyStatus(MakeUnique<FStaggerStatus>(DurationSec + 0.15f), this);
     for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
     {
         const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
@@ -194,8 +197,16 @@ void ANPCCharacter::TickKnockback(float DeltaTime)
     if (!KnockbackMover.bActive || !IsAlive()) return;
     FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) { KnockbackMover.bActive = false; return; }
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* HitOther = nullptr;
     const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
-        [TW](const FGridPos& P) { return KnockbackTilePassable(*TW, P); });
+        [&](const FGridPos& P)
+        {
+            if (!KnockbackTilePassable(*TW, P)) return false;
+            if (Reg)
+                if (ICombatant* O = Reg->FindAnyAt(P, this)) { HitOther = O; return false; }
+            return true;
+        });
     if (R.bMoved || R.bBlocked)
     {
         KnockbackSettleDown(*TW, GridPosition);
@@ -203,8 +214,7 @@ void ANPCCharacter::TickKnockback(float DeltaTime)
     }
     if (R.bBlocked)
     {
-        const float Dmg = ImpactDamage::Damage(Stats.Mass, R.ImpactSpeed);
-        if (Dmg > 0.f) TakeDamageAmount(Dmg);
+        FCombatResolver::ResolveCollision(*this, HitOther, R.ImpactSpeed);
     }
 }
 
@@ -342,4 +352,9 @@ void ANPCCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         Disposition = static_cast<ENPCDisposition>(Snap.DispositionByte);
     SetActorLocation(WorldScale::TileToWorld(GridPosition,
         CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
+}
+
+bool ANPCCharacter::IsMovementBlocked() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
