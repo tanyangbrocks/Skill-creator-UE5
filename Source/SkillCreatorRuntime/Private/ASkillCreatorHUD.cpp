@@ -1,3 +1,4 @@
+#include "MaterialRegistry.h"
 #include "ASkillCreatorHUD.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
@@ -612,7 +613,7 @@ void ASkillCreatorHUD::DrawThrowArc()
         {
             const FGridPos GP = WorldScale::WorldToTile(Pos, VWA->WorldHeight);
             const EMaterialType Mat = VWA->GetTileWorld()->GetTile(GP.X, GP.Y, GP.Z);
-            if (Mat != EMaterialType::Air && Mat != EMaterialType::Water)
+            if (Mat != EMaterialType::Air && !FMaterialRegistry::IsWater(Mat))
             {
                 FVector2D FinalSP;
                 if (PC->ProjectWorldLocationToScreen(LastPos, FinalSP, true))

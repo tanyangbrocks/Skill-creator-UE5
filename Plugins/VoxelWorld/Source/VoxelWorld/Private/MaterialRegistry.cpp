@@ -139,38 +139,60 @@ static const FMaterialData GMatData[] =
 
     // ── 2026-12-25 地形材質與物品擴充（鎬力在 GetRequiredPickPower；數值【我補的，待確認】）──
     // ID 23 — Ore_Tin（錫礦）：Density 7.3；ElecCond 0.15
-    { P::Static, 7.3f, false, 0, 0, E::Metal, true, 3.0f, 1, 2.f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 0.15f },
+    { P::Static, 7.3f, false, 0, 0, E::Metal, true, 3.0f, 1, 2.f, 0.5f, 255, I::FragmentTin, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 0.15f },
     // ID 24 — Ore_Lead（鉛礦）：Density 11.3；ElecCond 0.1
-    { P::Static, 11.3f, false, 0, 0, E::Metal, true, 2.5f, 1, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.1f },
+    { P::Static, 11.3f, false, 0, 0, E::Metal, true, 2.5f, 1, 2.5f, 0.5f, 255, I::FragmentLead, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.1f },
     // ID 25 — Ore_Silver（銀礦）：Density 10.5；ElecCond 1.0（超載連得最遠）
-    { P::Static, 10.5f, false, 0, 0, E::Metal, true, 3.0f, 2, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 1.0f },
+    { P::Static, 10.5f, false, 0, 0, E::Metal, true, 3.0f, 2, 2.5f, 0.5f, 255, I::FragmentSilver, false, EMaterialCategory::Ore, 1.1f, -1.f, M::Air, M::Air, 1.0f },
     // ID 26 — Ore_Tungsten（鎢礦）：Density 19.3；抗爆 4
-    { P::Static, 19.3f, false, 0, 0, E::Metal, true, 4.5f, 2, 4.f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 0.9f, -1.f, M::Air, M::Air, 0.3f },
+    { P::Static, 19.3f, false, 0, 0, E::Metal, true, 4.5f, 2, 4.f, 0.5f, 255, I::FragmentTungsten, false, EMaterialCategory::Ore, 0.9f, -1.f, M::Air, M::Air, 0.3f },
     // ID 27 — Ore_Platinum（鉑金礦）：Density 21.5
-    { P::Static, 21.5f, false, 0, 0, E::Metal, true, 4.0f, 2, 3.f, 0.6f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.2f },
+    { P::Static, 21.5f, false, 0, 0, E::Metal, true, 4.0f, 2, 3.f, 0.6f, 255, I::FragmentPlatinum, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.2f },
     // ID 28 — Ore_Diamond（鑽石礦）：Density 3.5；硬度 5；絕緣
-    { P::Static, 3.5f, false, 0, 0, E::Light, true, 5.0f, 3, 4.f, 0.6f, 255, I::None, false, EMaterialCategory::Ore, 1.3f },
+    { P::Static, 3.5f, false, 0, 0, E::Light, true, 5.0f, 3, 4.f, 0.6f, 255, I::FragmentDiamond, false, EMaterialCategory::Ore, 1.3f },
     // ID 29 — Ore_Sulfur（硫磺礦）：可燃（燃燒 120~240）、自燃 250°C、DangerFlags bit2（毒）
-    { P::Static, 2.0f, true, 120, 240, E::Fire, true, 1.5f, 1, 1.f, 0.f, 255, I::None, false, EMaterialCategory::Ore, 1.2f,
+    { P::Static, 2.0f, true, 120, 240, E::Fire, true, 1.5f, 1, 1.f, 0.f, 255, I::FragmentSulfur, false, EMaterialCategory::Ore, 1.2f,
       250.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.f, 0.f, 1.0f, 0, 0b0100 },
     // ID 30 — Ore_Magnetite（磁鐵礦）：Density 5.2；磁性名單
-    { P::Static, 5.2f, false, 0, 0, E::Metal, true, 3.5f, 2, 2.5f, 0.5f, 255, I::None, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.4f },
+    { P::Static, 5.2f, false, 0, 0, E::Metal, true, 3.5f, 2, 2.5f, 0.5f, 255, I::FragmentMagnetite, false, EMaterialCategory::Ore, 1.0f, -1.f, M::Air, M::Air, 0.4f },
     // ID 31 — Obsidian（黑曜石）：Density 2.6；硬度 4；抗爆 5；易碎 1.8
-    { P::Static, 2.6f, false, 0, 0, E::Earth, true, 4.0f, 3, 5.f, 0.4f, 255, I::None, false, EMaterialCategory::Stone, 1.8f },
+    { P::Static, 2.6f, false, 0, 0, E::Earth, true, 4.0f, 3, 5.f, 0.4f, 255, I::FragmentObsidian, false, EMaterialCategory::Stone, 1.8f },
     // ID 32 — Brick（燒磚）：Density 1.9；硬度 2；抗爆 1.5
-    { P::Static, 1.9f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.5f, 0.2f, 255, I::None, false, EMaterialCategory::Stone, 1.0f },
+    { P::Static, 1.9f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.5f, 0.2f, 255, I::FragmentBrick, false, EMaterialCategory::Stone, 1.0f },
     // ID 33 — Sandstone（砂岩）：Density 2.2；硬度 1.5；破壞留沙
-    { P::Static, 2.2f, false, 0, 0, E::Earth, true, 1.5f, 1, 1.f, 0.f, 255, I::None, false, EMaterialCategory::Stone, 1.1f,
+    { P::Static, 2.2f, false, 0, 0, E::Earth, true, 1.5f, 1, 1.f, 0.f, 255, I::FragmentSandstone, false, EMaterialCategory::Stone, 1.1f,
       -1.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Sand },
     // ID 34 — Permafrost（永凍土）：Density 1.4；硬度 2.5；滑 0.1；火元素命中變乾泥（Melt）
-    { P::Static, 1.4f, false, 0, 0, E::Ice, true, 2.5f, 1, 1.5f, 0.2f, 255, I::None, false, EMaterialCategory::Stone, 1.2f,
+    { P::Static, 1.4f, false, 0, 0, E::Ice, true, 2.5f, 1, 1.5f, 0.2f, 255, I::FragmentPermafrost, false, EMaterialCategory::Stone, 1.2f,
       -1.f, M::Dirt_Dry, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.1f },
     // ID 35 — Ancient_Stone（古岩）：Density 3.0；硬度 4.5；抗爆 6；魔抗 0.8
-    { P::Static, 3.0f, false, 0, 0, E::Earth, true, 4.5f, 3, 6.f, 0.8f, 255, I::None, false, EMaterialCategory::Stone, 0.9f },
+    { P::Static, 3.0f, false, 0, 0, E::Earth, true, 4.5f, 3, 6.f, 0.8f, 255, I::FragmentAncientStone, false, EMaterialCategory::Stone, 0.9f },
     // ID 36 — Gravel（礫石）：粉末（受重力）；Density 6.5（CA 比例尺，同沙）；硬度 0.6
-    { P::Powder, 6.5f, false, 0, 0, E::Earth, true, 0.6f, 0, 0.3f, 0.f, 255, I::None, false, EMaterialCategory::Soil, 0.5f },
+    { P::Powder, 6.5f, false, 0, 0, E::Earth, true, 0.6f, 0, 0.3f, 0.f, 255, I::FragmentGravel, false, EMaterialCategory::Soil, 0.5f },
     // ID 37 — Glass（玻璃塊）：Opacity 40；易碎 2.5；硬度 0.8；抗爆 0.3
-    { P::Static, 2.5f, false, 0, 0, E::None, true, 0.8f, 0, 0.3f, 0.f, 40, I::None, true, EMaterialCategory::Stone, 2.5f },
+    { P::Static, 2.5f, false, 0, 0, E::None, true, 0.8f, 0, 0.3f, 0.f, 40, I::FragmentGlass, true, EMaterialCategory::Stone, 2.5f },
+
+    // ── 第二批（數值【我補的，待確認】）──
+    // ID 38 — Snow（雪）：Density 0.3；火元素命中→Water；移速 0.8；滑 0.3
+    { P::Static, 0.3f, false, 0, 0, E::Ice, true, 0.3f, 0, 0.2f, 0.f, 255, I::FragmentSnow, false, EMaterialCategory::Soil, 0.8f,
+      -1.f, M::Water, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 0.8f, 0.f, 0.3f },
+    // ID 39 — Red_Clay（紅土）：Density 1.8；火元素命中→Brick
+    { P::Static, 1.8f, false, 0, 0, E::Earth, true, 1.0f, 0, 0.5f, 0.f, 255, I::FragmentRedClay, false, EMaterialCategory::Soil, 0.6f,
+      -1.f, M::Brick },
+    // ID 40 — Mud（泥，半流體）：Density 1.6（比水重，沉水）；流速 0.10、黏度 0.95；站上移速 0.5、黏滯 0.8；不可徒手挖（鐵桶撈）
+    { P::Liquid, 1.6f, false, 0, 0, E::Earth, false, 0.f, 0, 0.f, 0.f, 255, I::None, false, EMaterialCategory::Soil, 1.0f,
+      -1.f, M::Air, M::Air, 0.2f, 0, 0.10f, 0.95f, 1.0f, 1.0f, 0, M::Air, EC::None, 0.5f, 0.8f },
+    // ID 41 — Moss（苔蘚）：可燃 20~60、自燃 190°C
+    { P::Static, 0.5f, true, 20, 60, E::Wood, true, 0.3f, 0, 0.1f, 0.f, 255, I::FragmentMoss, false, EMaterialCategory::Soil, 0.8f, 190.f },
+    // ID 42 — Glow_Fungus（螢光菌）：亮度 6
+    { P::Static, 0.4f, false, 0, 0, E::Poison, true, 0.3f, 0, 0.1f, 0.f, 255, I::FragmentGlowFungus, false, EMaterialCategory::Soil, 0.8f,
+      -1.f, M::Air, M::Air, 0.f, 6 },
+    // ID 43 — Water_Still（靜水）：同水，但流速 0、黏度 0；FreezeToMaterial=Ice；Stickyness 0.3
+    { P::Liquid, 1.0f, false, 0, 0, E::Water, false, 0.f, 0, 0.f, 0.2f, 140, I::None, true, EMaterialCategory::None, 1.0f,
+      -1.f, M::Air, M::Ice, 0.8f, 0, 0.f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.3f },
+    // ID 44 — Torch（火把格）：亮度 14；PlatformType=1（可穿越，只渲染不擋路）；遇水熄滅（TileWorld3D::UpdateStatic）
+    { P::Static, 0.1f, false, 0, 0, E::Fire, true, 0.1f, 0, 0.f, 0.f, 255, I::None, false, EMaterialCategory::None, 1.0f,
+      -1.f, M::Air, M::Air, 0.f, 14, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.f, 0.f, 0.f, 1.0f, 1 },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -240,6 +262,13 @@ static const FLinearColor GMatColors[] =
     FLinearColor(0.32f, 0.30f, 0.26f, 1.f),    // 35: Ancient_Stone (古黑褐)
     FLinearColor(0.55f, 0.53f, 0.50f, 1.f),    // 36: Gravel (碎灰)
     FLinearColor(0.80f, 0.92f, 0.95f, 0.40f),  // 37: Glass (淡青透明)
+    FLinearColor(0.95f, 0.97f, 1.00f, 1.f),    // 38: Snow (白)
+    FLinearColor(0.70f, 0.32f, 0.20f, 1.f),    // 39: Red_Clay (紅褐)
+    FLinearColor(0.30f, 0.22f, 0.12f, 1.f),    // 40: Mud (深褐)
+    FLinearColor(0.25f, 0.45f, 0.18f, 1.f),    // 41: Moss (暗綠)
+    FLinearColor(0.35f, 0.85f, 0.65f, 1.f),    // 42: Glow_Fungus (螢光青綠)
+    FLinearColor(0.10f, 0.40f, 0.90f, 0.78f),  // 43: Water_Still (同水)
+    FLinearColor(1.00f, 0.70f, 0.20f, 1.f),    // 44: Torch (暖橘)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -268,6 +297,8 @@ static const TCHAR* const GMatNames[] =
     TEXT("錫礦"),     TEXT("鉛礦"),   TEXT("銀礦"),   TEXT("鎢礦"),   TEXT("鉑金礦"),
     TEXT("鑽石礦"),   TEXT("硫磺礦"), TEXT("磁鐵礦"), TEXT("黑曜石"), TEXT("燒磚"),
     TEXT("砂岩"),     TEXT("永凍土"), TEXT("古岩"),   TEXT("礫石"),   TEXT("玻璃塊"),
+    TEXT("雪"),       TEXT("紅土"),   TEXT("泥"),     TEXT("苔蘚"),   TEXT("螢光菌"),
+    TEXT("靜水"),     TEXT("火把"),
 };
 
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
@@ -314,6 +345,12 @@ float FMaterialRegistry::GetRequiredPickPower(EMaterialType Mat)
 float FMaterialRegistry::GetRequiredAxePower(EMaterialType /*Mat*/)
 {
     return 0.f;   // 原木、樹葉、落葉、腐木：斧力 0%（徒手可砍樹，你決定）
+}
+
+bool FMaterialRegistry::IsSemiFluid(EMaterialType Mat)
+{
+    const FMaterialData& D = Get(Mat);
+    return D.Physics == EPhysicsCategory::Liquid && D.LiquidViscosity >= 0.5f;
 }
 
 bool FMaterialRegistry::CanHarvest(EMaterialType Mat, float PickPower, float AxePower, float DrillPower)
@@ -383,6 +420,13 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Ancient_Stone:    return PHYS_MAT_PATH("PM_Ancient_Stone");
     case EMaterialType::Gravel:           return PHYS_MAT_PATH("PM_Gravel");
     case EMaterialType::Glass:            return PHYS_MAT_PATH("PM_Glass");
+    case EMaterialType::Snow:             return PHYS_MAT_PATH("PM_Snow");
+    case EMaterialType::Red_Clay:         return PHYS_MAT_PATH("PM_Red_Clay");
+    case EMaterialType::Mud:              return PHYS_MAT_PATH("PM_Mud");
+    case EMaterialType::Moss:             return PHYS_MAT_PATH("PM_Moss");
+    case EMaterialType::Glow_Fungus:      return PHYS_MAT_PATH("PM_Glow_Fungus");
+    case EMaterialType::Water_Still:      return PHYS_MAT_PATH("PM_Water");
+    case EMaterialType::Torch:            return PHYS_MAT_PATH("PM_Default");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -465,6 +509,11 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         Out.Add(FItemDrop(EItemId::MaterialFlint, 1, 1, 0.1f));
         break;
     case EMaterialType::Glass:         Out.Add(FItemDrop(EItemId::MaterialGlass, 1, 1)); break;
+    case EMaterialType::Snow:          Out.Add(FItemDrop(EItemId::BlockSnow, 1, 1)); break;
+    case EMaterialType::Red_Clay:      Out.Add(FItemDrop(EItemId::BlockRedClay, 1, 1)); break;
+    case EMaterialType::Moss:          Out.Add(FItemDrop(EItemId::BlockMoss, 1, 1)); break;
+    case EMaterialType::Glow_Fungus:   Out.Add(FItemDrop(EItemId::BlockGlowFungus, 1, 1)); break;
+    case EMaterialType::Torch:         Out.Add(FItemDrop(EItemId::ConsumableTorch, 1, 1)); break;
     default: break;
     }
     return Out;

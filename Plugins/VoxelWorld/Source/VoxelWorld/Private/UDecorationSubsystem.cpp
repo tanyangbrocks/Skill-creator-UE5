@@ -1,3 +1,4 @@
+#include "MaterialRegistry.h"
 #include "UDecorationSubsystem.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -88,7 +89,7 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
         const int32 wz = CC.Z * S + lz;
         const EMaterialType SurfaceMat = TW->GetTile(wx, SurfaceY, wz);
         // 排除 Air / Water（HeightEstimator 在未生成 chunk 返回 Air）
-        if (SurfaceMat == EMaterialType::Air || SurfaceMat == EMaterialType::Water) continue;
+        if (SurfaceMat == EMaterialType::Air || FMaterialRegistry::IsWater(SurfaceMat)) continue;
 
         // ── 坡度計算（利用已計算的 SurfaceGrid，僅在 chunk 內部做比較）─────
         auto GetNeighborSY = [&](int32 dx, int32 dz) -> int32 {

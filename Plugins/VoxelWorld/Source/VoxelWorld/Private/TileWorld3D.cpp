@@ -268,6 +268,9 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     C.MarkDirty(LC.X, LC.Y, LC.Z);
     DirtyChunks.Add(CC);
     MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
+    // 這一格不再是固體（挖開、燒掉、換成流體／氣體）→ 旁邊的靜水醒來
+    if (FMaterialRegistry::Get(Mat).Physics != EPhysicsCategory::Static)
+        WakeStillWaterAround(x, y, z);
 }
 
 void FTileWorld3D::SetFire(int32 x, int32 y, int32 z)
@@ -658,6 +661,15 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     int32 SkipN = FMath::Max(1, FMath::RoundToInt(1.f / FMath::Max(0.001f, D.LiquidFlowSpeed)));
     if (SkipN > 1 && Frame % SkipN != 0) return;
 
+    // 流動水碰到靜水 → 喚醒鄰格靜水（整座湖慢慢醒）
+    if (Mat == EMaterialType::Water) WakeStillWaterAround(x, y, z);
+    // 泥晾乾：旁邊沒有水時，每次更新約 0.2% 變回乾泥（半流體可硬化，你已定；機率是我補的）
+    if (Mat == EMaterialType::Mud && !HasAdjacentWater(x, y, z) && Rng.FRand() < 0.002f)
+    {
+        SetTile(x, y, z, EMaterialType::Dirt_Dry);
+        return;
+    }
+
     // Phase 1-B: 低重力 → 液體垂直落下機率跳幀（橫向擴散不受影響）
     const float GScaleLiq = WorldScale::GlobalGravityScale;
     const bool bDoVerticalFall = (GScaleLiq >= 1.f || Rng.FRand() < GScaleLiq);
@@ -681,6 +693,12 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     int32 Spread = FMath::Max(1, FMath::RoundToInt(D.LiquidFlowSpeed * 3.f * (1.f - D.LiquidViscosity)));
     int32 HX     = (Frame % 2 == 0) ? 1 : -1;
     int32 HZ     = (Frame % 4 < 2)  ? 1 : -1;
+    // 半流體堆成小丘：黏度高時橫向擴散只有 (1−黏度)（至少 25%）的機率（泥 0.25、熔岩 0.25；機率是我補的）
+    if (FMaterialRegistry::IsSemiFluid(Mat) && Rng.FRand() > FMath::Max(0.25f, 1.f - D.LiquidViscosity))
+    {
+        CheckElementalCaReactions(x, y, z);
+        return;
+    }
     for (int32 s = 1; s <= Spread; ++s)
         if (!TryMove(x, y, z, x + HX*s, y, z)) break;
     for (int32 s = 1; s <= Spread; ++s)
@@ -698,7 +716,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     EMaterialType Mat = static_cast<EMaterialType>(Cell.MaterialID);
 
     // 水滅火
-    if (Mat == EMaterialType::Fire && HasAdjacentMaterial(x, y, z, EMaterialType::Water))
+    if (Mat == EMaterialType::Fire && HasAdjacentWater(x, y, z))
     {
         ExtinguishFire(x, y, z);
         return;
@@ -752,6 +770,12 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
 void FTileWorld3D::UpdateStatic(int32 x, int32 y, int32 z)
 {
     FTileCell Cell = GetCell(x, y, z);
+    // 火把遇水熄滅（你已定）：變回空氣，掉落由 OnTileDestroyed 以外的路徑不處理（熄滅不掉火把）
+    if (Cell.MaterialID == static_cast<uint8>(EMaterialType::Torch) && HasAdjacentWater(x, y, z))
+    {
+        SetTile(x, y, z, EMaterialType::Air);
+        return;
+    }
     if (Cell.CA_State == 0) return;  // 未點燃
 
     const FMaterialData& Data = FMaterialRegistry::Get(static_cast<EMaterialType>(Cell.MaterialID));
@@ -812,6 +836,35 @@ void FTileWorld3D::TryIgniteAround(int32 x, int32 y, int32 z, float Chance)
         }
         if (Rng.FRand() < AdjChance)
             IgniteMaterial(NX, NY, NZ);
+    }
+}
+
+bool FTileWorld3D::HasAdjacentWater(int32 x, int32 y, int32 z) const
+{
+    constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0};
+    constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
+    constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
+    for (int32 i = 0; i < 6; ++i)
+        if (FMaterialRegistry::IsWater(GetTile(x+Dx[i], y+Dy[i], z+Dz[i]))) return true;
+    return false;
+}
+
+// 靜水（Water_Still）旁邊的格子被挖開／換成非固體，或有流動水碰到它 → 變回流動水（設定：docs/設定-地形材質與物品.md §五）
+// 只喚醒直接相鄰的靜水，且不遞迴（避免大湖一次連鎖爆棧）；整座湖靠流動水每幀繼續喚醒鄰格慢慢醒來。
+void FTileWorld3D::WakeStillWaterAround(int32 x, int32 y, int32 z)
+{
+    constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0};
+    constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
+    constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
+    for (int32 i = 0; i < 6; ++i)
+    {
+        const int32 nx = x+Dx[i], ny = y+Dy[i], nz = z+Dz[i];
+        FTileCell C = GetCell(nx, ny, nz);
+        if (C.MaterialID == static_cast<uint8>(EMaterialType::Water_Still))
+        {
+            C.MaterialID = static_cast<uint8>(EMaterialType::Water);
+            WriteCell(nx, ny, nz, C);
+        }
     }
 }
 
@@ -958,13 +1011,21 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
             CaReactionQueue.Add({nx, ny, nz, EMaterialType::Sand});
         }
 
-        // Lava + Water（NativeElement）鄰格 → Stone + Steam（快速 3%）
+        // 岩漿主動碰水 → 岩漿變鵝卵石（圓石）＋水變蒸氣（3%；你已定：岩漿主動碰水→鵝卵石、蒸氣保留）
         if (Mat == EMaterialType::Lava &&
             NData.NativeElement == ESkillElementType::Water &&
             Rng.GetFraction() < 0.03f)
         {
             CaReactionQueue.Add({x,  y,  z,  EMaterialType::Stone_Cobble});
             CaReactionQueue.Add({nx, ny, nz, EMaterialType::Steam});
+            return;
+        }
+        // 水碰岩漿 → 岩漿變黑曜石＋水變蒸氣（3%；你已定：水碰岩漿→黑曜石）。
+        // 「誰主動」只能以「這一格正在更新的是哪個」近似：水格更新時遇到岩漿＝水碰岩漿。
+        if (FMaterialRegistry::IsWater(Mat) && NMat == EMaterialType::Lava && Rng.GetFraction() < 0.03f)
+        {
+            CaReactionQueue.Add({nx, ny, nz, EMaterialType::Obsidian});
+            CaReactionQueue.Add({x,  y,  z,  EMaterialType::Steam});
             return;
         }
     }

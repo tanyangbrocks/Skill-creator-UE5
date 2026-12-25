@@ -531,10 +531,7 @@ bool FRecipeGearTest::RunTest(const FString&)
 {
     TSet<int32> Outs;
     for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
-    {
-        TestFalse(TEXT("同一個輸出只能有一條配方（加工面板以輸出當索引）"), Outs.Contains((int32)R.Output));
-        Outs.Add((int32)R.Output);
-    }
+        Outs.Add((int32)R.Output);   // 同一個輸出可以有多條配方（木炭版、煤炭版）
     for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)
     {
         for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
@@ -549,6 +546,9 @@ bool FRecipeGearTest::RunTest(const FString&)
     TestTrue(TEXT("銅鎬需要工作臺"), CopperPick && CopperPick->Stations == RecipeStation::Workbench);
     const FRecipeEntry* Torch = Find(EItemId::ConsumableTorch);
     TestTrue(TEXT("火把一次 4 支、徒手可做"), Torch && Torch->OutputCount == 4 && Torch->Stations == 0);
+    int32 IronIngotRecipes = 0;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll()) if (R.Output == EItemId::IngotIron) ++IronIngotRecipes;
+    TestEqual(TEXT("鐵錠有木炭版與煤炭版兩條配方"), IronIngotRecipes, 2);
     const FRecipeEntry* Ingot = Find(EItemId::IngotGold);
     TestTrue(TEXT("金錠要熔爐"), Ingot && Ingot->Stations == RecipeStation::Furnace);
     return true;

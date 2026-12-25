@@ -1,3 +1,4 @@
+#include "MaterialRegistry.h"
 #include "FCombatResolver.h"
 #include "ICombatant.h"
 #include "ElementCounter.h"
@@ -30,7 +31,7 @@ static bool IsTargetInWater(ICombatant& Target)
     }
     if (!TW) return false;
     const FGridPos P = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
-    return TW->GetTile(P.X, P.Y, P.Z) == EMaterialType::Water;
+    return FMaterialRegistry::IsWater(TW->GetTile(P.X, P.Y, P.Z));
 }
 
 // 受傷後通知（2026-12-25）：紮根（Rooted）被火元素傷害或單次傷害 ≥ 最大生命 20% 解除

@@ -177,6 +177,8 @@ private:
     void ExtinguishFire(int32 x, int32 y, int32 z);
     void TryIgniteAround(int32 x, int32 y, int32 z, float Chance);
     bool HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType Mat) const;
+    bool HasAdjacentWater(int32 x, int32 y, int32 z) const;                 // 鄰格有 Water 或 Water_Still
+    void WakeStillWaterAround(int32 x, int32 y, int32 z);                   // 把鄰格的靜水喚醒成流動水（不遞迴）
 
     // --- 元素傳播（Phase 2） ---
     // P-4：Thunder 感電傳播，BFS 沿 ElectricalConductivity > Threshold 的格子擴散

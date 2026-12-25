@@ -1994,6 +1994,49 @@ void ASkillCreatorCharacter::OnPlace()
     if (Stack.IsEmpty()) return;
 
     const FItemData& Data = FItemRegistry::Get(Stack.ItemId);
+
+    // 桶子（鐵桶、水桶、岩漿桶、泥桶；你已定，2026-12-25）：
+    //  空鐵桶右鍵對著靜水／岩漿／泥 → 撈取形狀範圍內同種格子，變成水桶／岩漿桶／泥桶（流動水不能撈）；
+    //  滿桶右鍵對著面 → 在形狀範圍內的空氣格倒出該材質（水倒出成靜水），變回空鐵桶。
+    //  範圍沿用形狀選單的形狀與半徑（容量的算法是我補的，待確認）；還沒做：以實體物品丟出＝灑出並變回鐵桶。
+    if (Stack.ItemId == EItemId::ToolIronBucket || Stack.ItemId == EItemId::ToolWaterBucket
+        || Stack.ItemId == EItemId::ToolLavaBucket || Stack.ItemId == EItemId::ToolMudBucket)
+    {
+        EPlacementShape BShape = EPlacementShape::Cube; int32 BRadius = WorldScale::DefaultShapeRadius;
+        if (HUD) { BShape = HUD->ActiveShape; BRadius = HUD->PlaceRadius; }
+        const FGridPos BPlayer = GetPosition();
+        const TArray<FIntVector> BOffs = FPlacementShape::GetOffsets(BShape, BRadius);
+        if (Stack.ItemId == EItemId::ToolIronBucket)
+        {
+            const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+            EItemId Full = EItemId::None;
+            if (Target == EMaterialType::Water_Still)    Full = EItemId::ToolWaterBucket;
+            else if (Target == EMaterialType::Lava)      Full = EItemId::ToolLavaBucket;
+            else if (Target == EMaterialType::Mud)       Full = EItemId::ToolMudBucket;
+            if (Full == EItemId::None) return;
+            if (BPlayer.EuclideanDistance(FGridPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
+            TW->SetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EMaterialType::Air);
+            for (const FIntVector& Off : BOffs)
+                if (Off != FIntVector::ZeroValue && TW->GetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z) == Target)
+                    TW->SetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z, EMaterialType::Air);
+            InventoryComp->Slots[Idx] = FItemStack(Full, 1);
+        }
+        else
+        {
+            const EMaterialType Pour = Stack.ItemId == EItemId::ToolWaterBucket ? EMaterialType::Water_Still
+                                     : Stack.ItemId == EItemId::ToolLavaBucket  ? EMaterialType::Lava : EMaterialType::Mud;
+            const FIntVector Center = Hit.HitCell + Hit.FaceNormal;
+            if (BPlayer.EuclideanDistance(FGridPos(Center.X, Center.Y, Center.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
+            if (TW->GetTile(Center.X, Center.Y, Center.Z) != EMaterialType::Air) return;
+            TW->SetTile(Center.X, Center.Y, Center.Z, Pour);
+            for (const FIntVector& Off : BOffs)
+                if (Off != FIntVector::ZeroValue && TW->GetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z) == EMaterialType::Air)
+                    TW->SetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z, Pour);
+            InventoryComp->Slots[Idx] = FItemStack(EItemId::ToolIronBucket, 1);
+        }
+        return;
+    }
+
     if (!Data.bIsPlaceable) return;
     if (Data.PlaceAs == EMaterialType::Air && Data.PlaceAsActor == nullptr) return;
 

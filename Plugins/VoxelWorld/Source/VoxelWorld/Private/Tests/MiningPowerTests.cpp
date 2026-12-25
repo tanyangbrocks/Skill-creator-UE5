@@ -33,6 +33,22 @@ bool FMiningPowerTest::RunTest(const FString&)
     TestEqual(TEXT("玻璃塊半透明 Opacity 40"), (int32)FMaterialRegistry::Get(M::Glass).Opacity, 40);
     TestTrue(TEXT("礫石是粉末"), FMaterialRegistry::GetPhysics((uint8)M::Gravel) == EPhysicsCategory::Powder);
     TestEqual(TEXT("礫石掉落 2 項（礫石 90%／燧石 10%）"), FMaterialRegistry::GetDefaultDrops(M::Gravel).Num(), 2);
+    // 第二批材質
+    TestTrue(TEXT("靜水也是水"), FMaterialRegistry::IsWater(M::Water_Still) && FMaterialRegistry::IsWater(M::Water) && !FMaterialRegistry::IsWater(M::Mud));
+    TestTrue(TEXT("泥是半流體"), FMaterialRegistry::IsSemiFluid(M::Mud));
+    TestTrue(TEXT("熔岩是半流體"), FMaterialRegistry::IsSemiFluid(M::Lava));
+    TestFalse(TEXT("水不是半流體"), FMaterialRegistry::IsSemiFluid(M::Water));
+    TestEqual(TEXT("泥黏度 0.95"), FMaterialRegistry::Get(M::Mud).LiquidViscosity, 0.95f);
+    TestEqual(TEXT("泥流速 0.10"), FMaterialRegistry::Get(M::Mud).LiquidFlowSpeed, 0.10f);
+    TestEqual(TEXT("靜水流速 0"), FMaterialRegistry::Get(M::Water_Still).LiquidFlowSpeed, 0.f);
+    TestEqual(TEXT("靜水黏度 0"), FMaterialRegistry::Get(M::Water_Still).LiquidViscosity, 0.f);
+    TestEqual(TEXT("火把亮度 14"), (int32)FMaterialRegistry::Get(M::Torch).LuminanceLevel, 14);
+    TestEqual(TEXT("火把可穿越"), (int32)FMaterialRegistry::Get(M::Torch).PlatformType, 1);
+    TestTrue(TEXT("紅土火燒成燒磚"), FMaterialRegistry::Get(M::Red_Clay).MeltToMaterial == M::Brick);
+    TestTrue(TEXT("雪融成水"), FMaterialRegistry::Get(M::Snow).MeltToMaterial == M::Water);
+    TestTrue(TEXT("靜水結冰成冰"), FMaterialRegistry::Get(M::Water_Still).FreezeToMaterial == M::Ice);
+    TestTrue(TEXT("新材質有碎片"), FMaterialRegistry::GetFragmentItem(M::Ore_Diamond) == EItemId::FragmentDiamond && FMaterialRegistry::GetFragmentItem(M::Snow) == EItemId::FragmentSnow);
+    TestTrue(TEXT("液體氣體免碎片：泥、靜水、火把沒有碎片"), FMaterialRegistry::GetFragmentItem(M::Mud) == EItemId::None && FMaterialRegistry::GetFragmentItem(M::Water_Still) == EItemId::None);
     return true;
 }
 

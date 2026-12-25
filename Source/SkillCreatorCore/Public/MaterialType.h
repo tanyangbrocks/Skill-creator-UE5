@@ -61,6 +61,14 @@ enum class EMaterialType : uint8
     Ancient_Stone   = 35,  // 古岩（60%）
     Gravel          = 36,  // 礫石（粉末）
     Glass           = 37,  // 玻璃塊
+    // 2026-12-25 第二批（半流體、雪、紅土、苔蘚、螢光菌、靜水、火把格）
+    Snow            = 38,  // 雪（Static；火元素命中變水；移速 0.8、滑 0.3）
+    Red_Clay        = 39,  // 紅土（Static；火元素命中燒成燒磚）
+    Mud             = 40,  // 泥（半流體：黏度 0.95、流速 0.10；晾乾→乾泥；鐵桶可撈）
+    Moss            = 41,  // 苔蘚（Static，可燃）
+    Glow_Fungus     = 42,  // 螢光菌（Static，亮度 6）
+    Water_Still     = 43,  // 靜水（流速 0、黏度 0 的水；湖泊用；旁邊挖開或有流水碰到就變回 Water；鐵桶只能撈它）
+    Torch           = 44,  // 火把格（可穿越、亮度 14；遇水熄滅）
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

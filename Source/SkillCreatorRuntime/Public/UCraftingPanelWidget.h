@@ -36,6 +36,8 @@ private:
 
     TArray<TObjectPtr<UCraftingCardWidget>> Cards;
     TArray<EItemId> CachedCraftable;
+    // 同一個輸出可以有多條配方（例：錠用木炭或煤炭）：每個輸出記下「目前會用的那一條」（登錄順序第一條材料夠的）
+    TMap<EItemId, int32> CraftIndex;
     uint8 LastStationMask = 0;
 
     TWeakObjectPtr<UInventoryComponent> PlayerInv;

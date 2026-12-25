@@ -175,12 +175,12 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
         else if (bIsWaterPool && wy < SurfaceY)
         {
             // 水位到原始自然地表之間：填水（水池真正看到水的範圍）
-            MatID = (uint8)EMaterialType::Water;
+            MatID = (uint8)EMaterialType::Water_Still;   // 湖泊用靜水（流速 0；旁邊挖開或有流水碰到才醒）
         }
         else if (wy == EffSurfaceY)
         {
             // 水池命中時保持水池材質；否則用群系地表材質（沙漠→Sand，凍原→Stone_Cobble，etc.）
-            MatID = bPoolHit ? (uint8)PoolMat : (uint8)Biome.SurfaceMat;
+            MatID = bPoolHit ? (uint8)(PoolMat == EMaterialType::Water ? EMaterialType::Water_Still : PoolMat) : (uint8)Biome.SurfaceMat;
         }
         else if (wy > EffSurfaceY && wy <= EffSurfaceY + 3)
         {
@@ -192,8 +192,34 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
         }
         // wy < EffSurfaceY → Air（保持 0，上面已處理）
 
+        // ── 2026-12-25 新地形材質（機率與範圍是【我補的，待確認】；全部用座標雜湊，thread-safe）──
+        {
+            auto H3 = [&](uint32 Salt) { uint32 h = (uint32)(wx / 3) * 73856093u ^ (uint32)(wz / 3) * 19349663u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
+            auto Hc = [&](uint32 Salt) { uint32 h = (uint32)wx * 73856093u ^ (uint32)wy * 19349663u ^ (uint32)wz * 83492791u ^ Salt ^ (uint32)Seed; h *= 2654435761u; return (h >> 8) & 0xFFFFu; };
+            const bool bTundra  = Biome.BiomeId == FName("Tundra");
+            const bool bSwamp   = Biome.BiomeId == FName("Swamp");
+            const bool bHighland= Biome.BiomeId == FName("Highland");
+            // 沼澤地表：約 20% 的 3×3 區塊是泥、15% 是苔蘚（泥是半流體，只在凹處留著，不會流開）
+            if (bSwamp && !bPoolHit && wy == EffSurfaceY)
+            {
+                const uint32 r = H3(11u) % 100u;
+                if (r < 20u) MatID = (uint8)EMaterialType::Mud;
+                else if (r < 35u) MatID = (uint8)EMaterialType::Moss;
+            }
+            // 高地次表層約 15% 是礫石；湖底一半是礫石
+            if (bHighland && MatID == (uint8)Biome.SubsurfaceMat && Hc(23u) % 100u < 15u) MatID = (uint8)EMaterialType::Gravel;
+            if (bIsWaterPool && wy == SurfaceY && Hc(29u) % 100u < 50u) MatID = (uint8)EMaterialType::Gravel;
+            // 積雪層：凍原地表上方 1～3 格（暫定，之後會改）
+            if (bTundra && !bPoolHit && wy < EffSurfaceY && wy >= EffSurfaceY - 3 && (EffSurfaceY - wy) <= (int32)(1u + H3(31u) % 3u))
+                MatID = (uint8)EMaterialType::Snow;
+            // 最深處（底部 10%）是古岩（遠古深層地穴底層的近似；還沒有地穴結構）
+            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy >= (int32)(Height * 0.9f) && wy < Height - 1) MatID = (uint8)EMaterialType::Ancient_Stone;
+            // 地下深處零星的螢光菌（嵌在石頭裡，洞穴雕刻露出來才看得到）
+            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy > SurfaceY + 12 && Hc(37u) % 500u == 0u) MatID = (uint8)EMaterialType::Glow_Fungus;
+        }
+
         // 洞穴雕刻（只雕刻地下石頭/泥土，保留地表 + 基岩 + 水池水體本身不被雕空）
-        if (MatID != 0 && MatID != (uint8)EMaterialType::Water && wy > SurfaceY && wy < Height - 1)
+        if (MatID != 0 && MatID != (uint8)EMaterialType::Water && MatID != (uint8)EMaterialType::Water_Still && wy > SurfaceY && wy < Height - 1)
         {
             float a = CA.GetNoise((float)wx, (float)wy, (float)wz);
             float b = CB.GetNoise((float)wx + 1000.f, (float)wy + 1000.f, (float)wz + 1000.f);

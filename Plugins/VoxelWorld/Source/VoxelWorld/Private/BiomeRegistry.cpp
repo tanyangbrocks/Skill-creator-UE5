@@ -22,13 +22,19 @@ void FBiomeRegistry::Initialize()
     Biomes.Add({ "Desert",
          0.45f, 1.0f,   // Temp: 0.45 ~ 1.0
         -1.0f, 0.35f,   // Humid: -1.0 ~ 0.35
-        EMaterialType::Sand, EMaterialType::Sand, 0.05f });
+        EMaterialType::Sand, EMaterialType::Sandstone, 0.05f });   // 沙漠：地表沙、次表層砂岩
 
     // 凍原（tundra）：低溫，卵石地表，幾乎無樹木
     Biomes.Add({ "Tundra",
         -1.0f, 0.0f,    // Temp: -1.0 ~ 0.0
         -1.0f, 0.7f,    // Humid: -1.0 ~ 0.7
-        EMaterialType::Stone_Cobble, EMaterialType::Stone_Cobble, 0.1f });
+        EMaterialType::Stone_Cobble, EMaterialType::Permafrost, 0.1f });   // 凍原：次表層永凍土、地表上方積雪層
+
+    // 惡地（badlands）：高溫、濕度在沙漠與沼澤之間，紅土；火元素命中會燒成燒磚
+    Biomes.Add({ "Badlands",
+         0.45f, 1.0f,
+         0.35f, 0.55f,
+        EMaterialType::Red_Clay, EMaterialType::Red_Clay, 0.05f });
 
     // 沼澤（swamp）：中溫高濕，草地，低矮稀疏樹木
     Biomes.Add({ "Swamp",

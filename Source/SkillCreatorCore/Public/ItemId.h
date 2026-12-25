@@ -91,6 +91,11 @@ enum class EItemId : uint16
     PlaceableFurnace,   // 熔爐
     PlaceableAnvil,     // 鐵砧
     ToolIronBucket, ToolWaterBucket, ToolLavaBucket,
+    // ── 第二批：新材質方塊、泥桶、新材質碎片（100 碎片合回 1 個）──
+    BlockSnow, BlockRedClay, BlockMoss, BlockGlowFungus, ToolMudBucket,
+    FragmentTin, FragmentLead, FragmentSilver, FragmentTungsten, FragmentPlatinum, FragmentDiamond, FragmentSulfur, FragmentMagnetite,
+    FragmentObsidian, FragmentBrick, FragmentSandstone, FragmentPermafrost, FragmentAncientStone, FragmentGravel, FragmentGlass,
+    FragmentSnow, FragmentRedClay, FragmentMoss, FragmentGlowFungus,
 
     COUNT UMETA(Hidden),
 };

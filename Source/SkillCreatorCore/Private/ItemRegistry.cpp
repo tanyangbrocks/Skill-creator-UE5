@@ -200,7 +200,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     {   // 打火石：使用時點燃（功能見 ASkillCreatorCharacter 的使用流程；不限耐久）
         FItemData D; D.Id = EItemId::ToolFlintSteel; D.DisplayName = INVTEXT("打火石"); D.MaxStack = 1; D.bIsConsumable = true; Set(MoveTemp(D));   // 用 bIsConsumable 走「左鍵使用」路線，但 UseConsumable 對它不消耗
     }
-    Set(MakeMat(EItemId::ConsumableTorch, INVTEXT("火把")));   // 放置成格子的功能還沒做（需要「可穿越發光格」材質）
+    Set(MakeBlock(EItemId::ConsumableTorch, INVTEXT("火把"), EMaterialType::Torch));   // 放置成可穿越、亮度 14 的火把格；遇水熄滅
     Set(MakeFixturePlaceable(EItemId::PlaceableFurnace, INVTEXT("熔爐")));
     Set(MakeFixturePlaceable(EItemId::PlaceableAnvil,   INVTEXT("鐵砧")));
     {
@@ -208,6 +208,26 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
         D = FItemData(); D.Id = EItemId::ToolWaterBucket; D.DisplayName = INVTEXT("水桶");   D.MaxStack = 1; Set(MoveTemp(D));
         D = FItemData(); D.Id = EItemId::ToolLavaBucket;  D.DisplayName = INVTEXT("岩漿桶"); D.MaxStack = 1; Set(MoveTemp(D));
     }
+
+    Set(MakeBlock(EItemId::BlockSnow,       INVTEXT("雪塊"),   EMaterialType::Snow));
+    Set(MakeBlock(EItemId::BlockRedClay,    INVTEXT("紅土"),   EMaterialType::Red_Clay));
+    Set(MakeBlock(EItemId::BlockMoss,       INVTEXT("苔蘚"),   EMaterialType::Moss));
+    Set(MakeBlock(EItemId::BlockGlowFungus, INVTEXT("螢光菌"), EMaterialType::Glow_Fungus));
+    {
+        FItemData D; D.Id = EItemId::ToolMudBucket; D.DisplayName = INVTEXT("泥桶"); D.MaxStack = 1; Set(MoveTemp(D));
+    }
+    // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
+    struct FFrag { EItemId Id; const TCHAR* Name; };
+    static const FFrag Frags[] = {
+        { EItemId::FragmentTin, TEXT("錫礦碎片") }, { EItemId::FragmentLead, TEXT("鉛礦碎片") }, { EItemId::FragmentSilver, TEXT("銀礦碎片") },
+        { EItemId::FragmentTungsten, TEXT("鎢礦碎片") }, { EItemId::FragmentPlatinum, TEXT("鉑金礦碎片") }, { EItemId::FragmentDiamond, TEXT("鑽石碎片") },
+        { EItemId::FragmentSulfur, TEXT("硫磺碎片") }, { EItemId::FragmentMagnetite, TEXT("磁鐵礦碎片") }, { EItemId::FragmentObsidian, TEXT("黑曜石碎片") },
+        { EItemId::FragmentBrick, TEXT("燒磚碎片") }, { EItemId::FragmentSandstone, TEXT("砂岩碎片") }, { EItemId::FragmentPermafrost, TEXT("永凍土碎片") },
+        { EItemId::FragmentAncientStone, TEXT("古岩碎片") }, { EItemId::FragmentGravel, TEXT("礫石碎片") }, { EItemId::FragmentGlass, TEXT("玻璃碎片") },
+        { EItemId::FragmentSnow, TEXT("雪碎片") }, { EItemId::FragmentRedClay, TEXT("紅土碎片") }, { EItemId::FragmentMoss, TEXT("苔蘚碎片") },
+        { EItemId::FragmentGlowFungus, TEXT("螢光菌碎片") },
+    };
+    for (const FFrag& F : Frags) Set(MakeMat(F.Id, FText::FromString(F.Name)));
 
     // ══ 2026-12-25：材質做成的整套工具與四件裝備（資料表見 GearData.h；數值全是我補的待確認）══
     // 17 材質 × 7 工具（鎬斧鏟鋤鑽鋸錘）＋ 4 裝備（頭盔鎧甲褲子鞋子）。

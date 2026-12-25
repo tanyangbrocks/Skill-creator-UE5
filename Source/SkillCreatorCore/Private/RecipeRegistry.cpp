@@ -42,8 +42,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::OreMagicCrystal,    1, { In(EItemId::FragmentMagicCrystal, 100) }, false);
 
     // ══ 2026-12-25 地形材質與物品擴充（你已定的配方；見 docs/設定-地形材質與物品.md §八）══
-    // ⚠ 配方用「輸出物品」當索引（UCraftingPanelWidget::OnCardClicked 取第一個符合的），所以同一個輸出只能有一條；
-    //   「木炭或煤炭」二選一的配方目前只做木炭版（煤炭做不到，要先把加工面板改成可選配方）。
+    // 同一個輸出可以有多條配方（加工面板會用「登錄順序第一條材料夠的」）：「木炭或煤炭」二選一＝先登錄木炭版、再登錄煤炭版。
     // 合成臺
     AddAt(EItemId::PlaceableFurnace, 1, { In(EItemId::BlockStone, 8) }, RecipeStation::Workbench);
     AddAt(EItemId::PlaceableAnvil,   1, { In(EItemId::IngotIron, 5) },  RecipeStation::Workbench);
@@ -59,10 +58,38 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     AddAt(EItemId::IngotTungsten, 1, { In(EItemId::OreTungstenRaw, 1) }, RecipeStation::Furnace);
     AddAt(EItemId::IngotGold,     1, { In(EItemId::OreGoldRaw, 1) },     RecipeStation::Furnace);
     AddAt(EItemId::IngotPlatinum, 1, { In(EItemId::OrePlatinumRaw, 1) }, RecipeStation::Furnace);
+    // 煤炭版（沒有木炭但有煤炭時改用）
+    AddAt(EItemId::IngotCopper,   1, { In(EItemId::OreCopperRaw, 1),  In(EItemId::OreCoal, 1) }, RecipeStation::Furnace);
+    AddAt(EItemId::IngotTin,      1, { In(EItemId::OreTinRaw, 1),     In(EItemId::OreCoal, 1) }, RecipeStation::Furnace);
+    AddAt(EItemId::IngotIron,     1, { In(EItemId::OreIronRaw, 1),    In(EItemId::OreCoal, 1) }, RecipeStation::Furnace);
+    AddAt(EItemId::IngotLead,     1, { In(EItemId::OreLeadRaw, 1),    In(EItemId::OreCoal, 1) }, RecipeStation::Furnace);
+    AddAt(EItemId::IngotSilver,   1, { In(EItemId::OreSilverRaw, 1),  In(EItemId::OreCoal, 1) }, RecipeStation::Furnace);
+    AddAt(EItemId::ConsumableTorch, 4, { In(EItemId::MaterialStick, 1), In(EItemId::OreCoal, 1) }, RecipeStation::None);
     // 火把（每次 4 支）、打火石、鐵桶
     AddAt(EItemId::ConsumableTorch, 4, { In(EItemId::MaterialStick, 1), In(EItemId::MaterialCharcoal, 1) }, RecipeStation::None);
     AddAt(EItemId::ToolFlintSteel,  1, { In(EItemId::IngotIron, 1), In(EItemId::MaterialFlint, 1) },        RecipeStation::None);
     AddAt(EItemId::ToolIronBucket,  1, { In(EItemId::IngotIron, 3) }, RecipeStation::Workbench);
+
+    // 新材質碎片 100 個合回 1 個（液體與氣體免碎片；泥是半流體，同樣免）
+    Add(EItemId::OreTinRaw,         1, { In(EItemId::FragmentTin, 100) }, false);
+    Add(EItemId::OreLeadRaw,        1, { In(EItemId::FragmentLead, 100) }, false);
+    Add(EItemId::OreSilverRaw,      1, { In(EItemId::FragmentSilver, 100) }, false);
+    Add(EItemId::OreTungstenRaw,    1, { In(EItemId::FragmentTungsten, 100) }, false);
+    Add(EItemId::OrePlatinumRaw,    1, { In(EItemId::FragmentPlatinum, 100) }, false);
+    Add(EItemId::OreDiamond,        1, { In(EItemId::FragmentDiamond, 100) }, false);
+    Add(EItemId::OreSulfur,         1, { In(EItemId::FragmentSulfur, 100) }, false);
+    Add(EItemId::OreMagnetite,      1, { In(EItemId::FragmentMagnetite, 100) }, false);
+    Add(EItemId::BlockObsidian,     1, { In(EItemId::FragmentObsidian, 100) }, false);
+    Add(EItemId::BlockBrick,        1, { In(EItemId::FragmentBrick, 100) }, false);
+    Add(EItemId::BlockSandstone,    1, { In(EItemId::FragmentSandstone, 100) }, false);
+    Add(EItemId::BlockPermafrost,   1, { In(EItemId::FragmentPermafrost, 100) }, false);
+    Add(EItemId::BlockAncientStone, 1, { In(EItemId::FragmentAncientStone, 100) }, false);
+    Add(EItemId::BlockGravel,       1, { In(EItemId::FragmentGravel, 100) }, false);
+    Add(EItemId::MaterialGlass,     1, { In(EItemId::FragmentGlass, 100) }, false);
+    Add(EItemId::BlockSnow,         1, { In(EItemId::FragmentSnow, 100) }, false);
+    Add(EItemId::BlockRedClay,      1, { In(EItemId::FragmentRedClay, 100) }, false);
+    Add(EItemId::BlockMoss,         1, { In(EItemId::FragmentMoss, 100) }, false);
+    Add(EItemId::BlockGlowFungus,   1, { In(EItemId::FragmentGlowFungus, 100) }, false);
 
     // 整套工具與四件裝備：2 木棍＋材料 N（鎬 3、斧 3、鏟 1、鋤 2、鋸 3、鑽 5、錘 4）；裝備 5／8／7／4。
     // 木、砂岩、石、磚、銅、錫＝工作臺；其餘＝鐵砧（GearData 的 bNeedsAnvil）。

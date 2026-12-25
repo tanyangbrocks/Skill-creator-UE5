@@ -55,6 +55,11 @@ MATERIALS = {
     "PM_Ancient_Stone":           (0.10,        0.60),
     "PM_Gravel":                  (0.05,        0.60),
     "PM_Glass":                   (0.20,        0.20),
+    "PM_Snow":                    (0.02,        0.30),
+    "PM_Red_Clay":                (0.10,        0.60),
+    "PM_Mud":                     (0.00,        0.90),
+    "PM_Moss":                    (0.05,        0.60),
+    "PM_Glow_Fungus":             (0.05,        0.60),
     "PM_Default":                 (0.20,        0.60),   # fallback：未映射材質
 }
 

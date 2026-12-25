@@ -106,6 +106,10 @@ public:
     static float                  GetRequiredPickPower(EMaterialType Mat);
     static float                  GetRequiredAxePower(EMaterialType Mat);
     // 手上的力夠不夠採這個材質（Pick/Axe/Drill 傳手持物品的力，徒手傳 0）
+    // 是不是水（Water 流動水或 Water_Still 靜水）——所有「在水裡」「遇水」的判斷改用它
+    static bool                   IsWater(EMaterialType Mat) { return Mat == EMaterialType::Water || Mat == EMaterialType::Water_Still; }
+    // 半流體＝液體分類且黏度 ≥ 0.5（泥、熔岩）；沒有獨立的物理分類，GPU 與 CPU 的液體程式照舊走
+    static bool                   IsSemiFluid(EMaterialType Mat);
     static bool                   CanHarvest(EMaterialType Mat, float PickPower, float AxePower, float DrillPower);
 
     // PHYS-1：查 /Game/PhysicalMaterials/PM_{MatName} 資產的軟參照路徑
