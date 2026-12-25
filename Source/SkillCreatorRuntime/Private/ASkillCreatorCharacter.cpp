@@ -550,7 +550,8 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     if (GetCharacterMovement()->IsFalling())
     {
         FVector Vel = GetVelocity();
-        const float MaxFallSpeed = WorldScale::WalkSpeedCm * 3.f;
+        // 終端速度 40 格/秒（WalkSpeed×10）：重力 30 格/s² 下舊上限 12 格/秒會把摔傷壓到約 5 點（2026-12-25）
+        const float MaxFallSpeed = WorldScale::WalkSpeedCm * 10.f;
         if (Vel.Z < -MaxFallSpeed)
         {
             Vel.Z = -MaxFallSpeed;
