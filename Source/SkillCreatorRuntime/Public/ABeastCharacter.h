@@ -12,6 +12,7 @@
 #include "CharacterStats.h"
 #include "AttackTypes.h"
 #include "CreatureTypes.h"
+#include "GridKnockbackMover.h"
 #include "ABeastCharacter.generated.h"
 
 class UAbilitySystemComponent;
@@ -168,6 +169,8 @@ public:
     virtual AActor*                AsActor()               override { return this; }
     virtual IElementalTarget*      AsElementalTarget()     override { return this; }
     virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg); }
+    virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual float GetStatusDefensePenalty()   const override;
     virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;
@@ -179,6 +182,21 @@ public:
     virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
+    void TickKnockback(float DeltaTime);
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        return KnockbackMover.bActive
+            ? KnockbackMover.Dir * Knockback::SpeedTilesPerSec(KnockbackMover.Distance, KnockbackMover.Duration, KnockbackMover.Elapsed)
+            : FVector2D::ZeroVector;
+    }
+    virtual void CancelKnockbackMotion() override { KnockbackMover.bActive = false; }
+    bool IsKnockedBack() const { return KnockbackMover.bActive; }
+    // 不能移動（結凍、暈眩、硬直等行動封鎖）：AI 移動節點用
+    bool IsMovementBlocked() const;
+    FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 
     // ── 生命週期 ──────────────────────────────────────────────────

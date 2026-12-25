@@ -8,6 +8,7 @@
 #include "AttackerInfo.h"
 
 class UElementalAuraComponent;
+class USpecialStatusComponent;
 class AActor;
 
 // 「能參與戰鬥」的能力契約（純 C++ 介面，SkillCreatorRuntime）。
@@ -59,6 +60,23 @@ public:
     virtual float GetStatusAttackPenalty()     const { return 0.f; }
     // HasBasicElemResistance：基礎元素抵抗（使元素傷害先套能量防禦再套元素抗性）
     virtual bool  HasBasicElemResistance()     const { return false; }
+
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────
+    // ApplyKnockbackMotion：由 FCombatResolver::ApplyKnockback 依通用公式算好後呼叫；
+    //   Dir＝水平方向（格座標 X、Z）、DistanceTiles＝位移（格）、DurationSec＝歷時、UpTiles＝上揚（格）。
+    //   玩家用角色移動元件掃掠位移；敵人與 NPC 用格子位移執行器（FGridKnockbackMover）。
+    // IsSuperArmored：霸體＝抗擊退 1（免疫擊退）。
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) {}
+    virtual bool IsSuperArmored() const { return false; }
+    // 動量傳遞（2026-12-25）：目前被擊退中的水平速度（格座標 X、Z；格/秒；沒在擊退＝0）與取消擊退。
+    virtual FVector2D GetKnockbackVelocity() const { return FVector2D::ZeroVector; }
+    virtual void CancelKnockbackMotion() {}
+
+    // ── 現象系統用（2026-12-25）──────────────────────────────────
+    // RestoreHp：治療（調和領域等）；超過最大生命則夾住。預設不做事，三個角色類別覆寫。
+    virtual void RestoreHp(float Amount) {}
+    // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 
     // ── FCombatResolver 呼叫點 ──────────────────────────────────
     // Resolver 算完最終傷害後呼叫此方法；各類別在此扣 HP、ActionBus、觸發死亡

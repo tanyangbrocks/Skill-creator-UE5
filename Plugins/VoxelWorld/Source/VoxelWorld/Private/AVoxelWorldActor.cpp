@@ -448,7 +448,8 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
         const EMaterialType Mat = TileWorld.GetTile(tx, ty, tz);
         if (Mat == EMaterialType::Air) continue;
         const FMaterialData& D = FMaterialRegistry::Get(Mat);
-        if (D.LuminanceLevel == 0) continue;
+        const uint8 Lum = TileWorld.GetEffectiveLuminance(tx, ty, tz, D);   // 含臨時覆蓋
+        if (Lum == 0) continue;
 
         const uint32 Key =
             uint32((tx - T0X) / CellSize) * 16 +
@@ -457,9 +458,9 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 
         FLightCell& Cell = Cells.FindOrAdd(Key);
         Cell.SumX += tx; Cell.SumY += ty; Cell.SumZ += tz;
-        if (D.LuminanceLevel > Cell.MaxLum)
+        if (Lum > Cell.MaxLum)
         {
-            Cell.MaxLum  = D.LuminanceLevel;
+            Cell.MaxLum  = Lum;
             Cell.Element = D.NativeElement;
         }
         ++Cell.Count;

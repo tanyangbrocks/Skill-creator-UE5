@@ -6,6 +6,8 @@
 #include "AEnemyAIController.h"
 #include "AVoxelWorldActor.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
+#include "AbnormalStatusEffects.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "AFloatingDamageActor.h"
@@ -115,19 +117,23 @@ void ABeastCharacter::BeginPlay()
     switch (Type)
     {
     case EEnemyType::Heavy:
+        Stats.Mass = 200.f;  Stats.KnockbackResistance = 0.5f;    // 重型：很重、很難推
         Stats.PhysicalDefense = 8.f;
         Stats.CritRate        = 0.02f;
         Stats.Power           = 25.f;
         break;
     case EEnemyType::Ranged:
+        Stats.Mass = 50.f;   Stats.KnockbackResistance = 0.f;     // 遠程：輕、容易被推開
         Stats.CritRate = 0.10f;
         Stats.Power    = 12.f;
         break;
     case EEnemyType::Patrol:
+        Stats.Mass = 90.f;   Stats.KnockbackResistance = 0.25f;   // 巡邏：偏重、稍微站得穩
         Stats.DodgeRate = 0.05f;
         Stats.Power     = 6.f;
         break;
     default:
+        Stats.Mass = 80.f;   Stats.KnockbackResistance = 0.1f;    // 近戰：一般
         Stats.Power = 8.f;
         break;
     }
@@ -265,6 +271,62 @@ void ABeastCharacter::ApplyGravity()
             GridPosition.Y = Below;
             SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
         }
+    }
+}
+
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ABeastCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive() || !CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    // 硬直：擊退期間＋0.15 秒不能移動與攻擊
+    if (SpecialStatusComp)
+        SpecialStatusComp->ApplyStatus(MakeUnique<FStaggerStatus>(DurationSec + 0.15f), this);
+    // 上揚：先往上抬（Y 減少），遇到固體就停；之後由重力落下
+    for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
+    {
+        const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
+        if (!KnockbackTilePassable(*TW, Up)) break;
+        GridPosition = Up;
+    }
+    SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+}
+
+void ABeastCharacter::TickKnockback(float DeltaTime)
+{
+    if (!KnockbackMover.bActive || !IsAlive()) return;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) { KnockbackMover.bActive = false; return; }
+    // 前方格有其他實體也算被擋住（撞實體）；固體或粉末方塊＝撞牆
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* HitOther = nullptr;
+    const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
+        [&](const FGridPos& P)
+        {
+            if (!KnockbackTilePassable(*TW, P)) return false;
+            if (Reg)
+                if (ICombatant* O = Reg->FindAnyAt(P, this)) { HitOther = O; return false; }
+            return true;
+        });
+    if (R.bMoved || R.bBlocked)
+    {
+        // 擊退後的落下（逐格往下直到有支撐）
+        int32 Prev;
+        int32 Guard = 0;
+        do { Prev = GridPosition.Y; ApplyGravity(); } while (GridPosition.Y != Prev && ++Guard < 64);
+        SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+    }
+    if (R.bBlocked)
+    {
+        // 撞擊傷害：總動能按質量反比分配，與墜落傷害同一套（ImpactDamage.h）；撞牆時對方是無限重的牆
+        if (HitOther) FCombatResolver::ResolveCollisionMomentum(*this, HitOther, R.ImpactSpeed, KnockbackMover.Dir);
+        else          FCombatResolver::ResolveCollision(*this, nullptr, R.ImpactSpeed);
     }
 }
 
@@ -409,4 +471,9 @@ void ABeastCharacter::OnRecoveryEnd()
 {
     AttackPhase = EAttackPhase::None;
     MeleeTarget = nullptr;
+}
+
+bool ABeastCharacter::IsMovementBlocked() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }

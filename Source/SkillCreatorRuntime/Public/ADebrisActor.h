@@ -53,6 +53,12 @@ public:
     virtual void BeginPlay() override;
 
 private:
+    // 飛行撞擊（2026-12-25）：與 APhysicalItemActor::TickItemImpact 共用 FCombatResolver::ProbeFlyingBodyImpact
+    FVector LastSampleLoc  = FVector::ZeroVector;
+    bool    bHasLastSample = false;
+    float   HitLockout     = 0.f;
+    void    TickFlightImpact(float DeltaTime);
+
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Mesh;
 

@@ -229,6 +229,9 @@ struct FCharacterStats
     // 質量（kg 等比單位）：墜落傷害 / 爆炸飛散 / 液體浮沉（plan-gravity-system.md §二）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
     float Mass = 70.f;
+    // 抗擊退（0～1，預設 0；1＝免疫）。與抗爆分開：抗爆只減爆炸傷害，抗擊退只減位移（docs/設定-擊退.md）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    float KnockbackResistance = 0.f;
 
     // ── 其它 ─────────────────────────────────────────────────────
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Other")

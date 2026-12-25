@@ -31,6 +31,7 @@ namespace AbnormalStatusId
     static const FName VisionFog     = TEXT("VisionFog");     // 視線遮蔽：霧
     static const FName VisionBlack   = TEXT("VisionBlack");   // 視線遮蔽：黑
     static const FName Blind         = TEXT("Blind");         // 失明
+    static const FName Stagger       = TEXT("Stagger");       // 硬直（被擊退時）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -458,4 +459,16 @@ public:
     explicit FBlindStatus(float Duration = 1.5f) { RemainingDuration = Duration; }
     FName GetStatusId()    const override { return AbnormalStatusId::Blind; }
     FText GetDisplayName() const override { return FText::FromString(TEXT("失明")); }
+};
+
+// 硬直（不可疊，擊退期間＋0.15 秒）：不能移動、不能攻擊與施放；由擊退（ApplyKnockbackMotion）施加給敵人與 NPC。
+// 與暈眩的差別：時間短、完全由擊退決定，不吃狀態圖示的一般設定。
+class FStaggerStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FStaggerStatus(float Duration = 0.4f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Stagger; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("硬直")); }
+    bool  GetImmobilizes()      const override { return true; }
+    bool  GetCannotCastSkills() const override { return true; }
 };

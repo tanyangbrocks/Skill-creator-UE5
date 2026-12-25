@@ -29,6 +29,7 @@
 #include "ItemData.h"
 #include "EquipmentSlot.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
 #include "CharacterSaveData.h"
 #include "AFloatingDamageActor.h"
 #include "SpellSaveSystem.h"
@@ -363,6 +364,7 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
 void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    TickKnockback(DeltaTime);
 
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
@@ -755,7 +757,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
     const FGridPos Pos = WorldScale::WorldToTile(GetActorLocation(), TW->Height);
     const EMaterialType CurTileMat  = TW->GetTile(Pos.X, Pos.Y, Pos.Z);     // 身體所在格
     const EMaterialType FloorMat    = TW->GetTile(Pos.X, Pos.Y + 1, Pos.Z); // 腳下格（UE5 Y-down）
-    const FMaterialData& CurData    = FMaterialRegistry::Get(CurTileMat);
+    const FMaterialData  CurData    = TW->GetEffectiveMaterialData(Pos.X, Pos.Y, Pos.Z);   // 含臨時覆蓋（汙濁等）
     const FMaterialData& FloorData  = FMaterialRegistry::Get(FloorMat);
 
     // 原有 DPS（Fire/Lava 接觸傷害）
@@ -1167,6 +1169,70 @@ void ASkillCreatorCharacter::OnJumpReleased()
         LaunchCharacter(FVector(0.f, 0.f, Bonus), false, false);
 }
 
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ASkillCreatorCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive()) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (bKnockActive)
+    {
+        const float Remaining = KnockDistance * (1.f - Knockback::Progress(KnockElapsed / FMath::Max(KnockDuration, 0.01f)));
+        if (Remaining >= DistanceTiles) return;
+    }
+    FVector2D N = Dir.GetSafeNormal();
+    if (N.IsNearlyZero()) N = FVector2D(1.0, 0.0);
+    KnockDirWorld = FVector(N.X, N.Y, 0.0);       // 格座標 X→世界 X、格座標 Z→世界 Y
+    KnockDistance = DistanceTiles;
+    KnockDuration = FMath::Max(DurationSec, 0.01f);
+    KnockElapsed  = 0.f;
+    KnockDone     = 0.f;
+    bKnockActive  = true;
+    // 上揚：給一個能抬高 UpTiles 格的向上初速（v = √(2·g·h)，g 取角色移動元件的有效重力）
+    if (UpTiles >= 1.f)
+    {
+        const float G = FMath::Abs(GetCharacterMovement()->GetGravityZ());
+        LaunchCharacter(FVector(0.f, 0.f, FMath::Sqrt(2.f * G * UpTiles * WorldScale::TileSizeCm)), false, false);
+    }
+}
+
+void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
+{
+    if (!bKnockActive || !IsAlive()) return;
+    KnockElapsed += DeltaTime;
+    const float X      = FMath::Clamp(KnockElapsed / KnockDuration, 0.f, 1.f);
+    const float Travel = KnockDistance * Knockback::Progress(X);
+    const float DeltaTiles = Travel - KnockDone;
+    KnockDone = Travel;
+    if (DeltaTiles > 0.f)
+    {
+        FHitResult Hit;
+        AddActorWorldOffset(KnockDirWorld * (DeltaTiles * WorldScale::TileSizeCm), /*bSweep=*/true, &Hit);
+        if (Hit.bBlockingHit)
+        {
+            // 撞擊傷害：只取垂直於碰撞面的速度分量（與墜落傷害同一套 ImpactDamage）
+            const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+            const float Vn    = Speed * FMath::Abs(static_cast<float>(FVector::DotProduct(KnockDirWorld, Hit.ImpactNormal)));
+            FCombatResolver::ResolveCollision(*this, nullptr, Vn);   // 撞牆：對方是無限重的牆
+            bKnockActive = false;
+            return;
+        }
+        // 撞實體：身體所在格有其他實體 → 總動能按質量反比分配給雙方，擊退停止
+        if (UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
+        {
+            if (ICombatant* Other = Reg->FindAnyAt(GetPosition(), this))
+            {
+                const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+                FCombatResolver::ResolveCollisionMomentum(*this, Other, Speed, FVector2D(KnockDirWorld.X, KnockDirWorld.Y));
+                bKnockActive = false;
+                return;
+            }
+        }
+    }
+    if (X >= 1.f) bKnockActive = false;
+}
+
 void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 {
     // P-16: Restitution — 在 Super 之前讀落下速度（Super 之後移動元件才清零 Z 速）
@@ -1174,6 +1240,20 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 
     Super::Landed(Hit);
     JumpCount = 0;
+
+    // 墜落傷害（docs/設定-擊退.md §六）：撞擊動能 ½mv²，v＝落地前的下落速度（格/秒）；真實傷害。
+    // 飛行狀態不算；取消飛行後落地照算（2026-12-24 使用者決定：要讓玩家自己注意，泰拉瑞亞也是這樣），
+    // 取消飛行只讓重力接手，所以傷害隨落下高度增加。
+    // K 與安全閾值是暫代值（ImpactDamage.h）。
+    const bool bWasFastFallAttack = bFastFallAttack;
+    bFastFallAttack = false;
+    if (MovementState != EPlayerMovementState::Flying && !bWasFastFallAttack && FallSpeedZ > 1.f)
+    {
+        const float SpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
+        const float FallDmg    = ImpactDamage::Damage(Stats.Mass, SpeedTiles);
+        FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
+    }
+
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
     if (MovementState == EPlayerMovementState::Rolling
      || MovementState == EPlayerMovementState::Sliding) return;
@@ -1311,8 +1391,8 @@ void ASkillCreatorCharacter::FlyDown()
     MovementState = EPlayerMovementState::Grounded;
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
-    // 向下衝量 = 3x WalkSpeed（讓玩家快速落地）
-    LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
+    // 2026-12-24 使用者決定：取消飛行只讓重力接手（原本一按就給 3× 步行速度的向下衝量＝終端速度，
+    // 加上墜落傷害會一按必死）。落地速度由實際下落高度決定，傷害隨高度增加。
 }
 
 // ── S-3 鎖敵 ─────────────────────────────────────────────────────────────
@@ -1646,7 +1726,7 @@ void ASkillCreatorCharacter::OnMine()
     }
     MiningProgress += SpeedMult * GetWorld()->GetDeltaSeconds() * 60.f;
 
-    if (MiningProgress < MatData.Hardness)
+    if (MiningProgress < TW->GetEffectiveHardness(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MatData))   // 含臨時覆蓋（蝕金、凍土等）
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
@@ -2105,11 +2185,25 @@ void ASkillCreatorCharacter::ReleaseAttack()
             {
                 E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+                ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio));   // 蓄力攻擊擊退 3~12 格
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
             }
         }
     }
     ApplyLocomotionAnim();
+}
+
+// 近戰擊退：方向＝由玩家指向目標（水平），擊退力 P 走通用公式（質量、抗擊退、霸體）。
+void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P)
+{
+    if (!Target || P <= 0.f || !Target->IsAlive()) return;
+    AActor* TA = Target->AsActor();
+    if (!TA) return;
+    const FVector D = TA->GetActorLocation() - GetActorLocation();
+    FKnockbackSpec Spec;
+    Spec.Dir = FVector2D(D.X, D.Y);              // 世界 X→格座標 X、世界 Y→格座標 Z
+    Spec.ForceLevel = P;
+    FCombatResolver::ApplyKnockback(*Target, Spec);
 }
 
 void ASkillCreatorCharacter::PerformHeavyAttack()
@@ -2138,6 +2232,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
         {
             E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &PlayerAtkInfo);
             if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
+            ApplyMeleeKnockback(E, Knockback::HeavyAttackP);                  // 重攻擊擊退 5 格
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
         }
     }
@@ -2231,6 +2326,7 @@ void ASkillCreatorCharacter::StartFastFall()
 {
     if (IsFlying()) { FlyDown(); return; }
     if (!GetCharacterMovement()->IsFalling()) return;
+    bFastFallAttack = true;   // 快速墜落算攻擊，這次落地不計墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 

@@ -16,6 +16,9 @@
 #include "ItemId.h"
 #include "CharacterStats.h"
 #include "ElementCounter.h"
+#include "ImpactDamage.h"
+#include "Knockback.h"
+#include "Phenomenon.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -286,6 +289,145 @@ bool FSkillCreatorCoreTest_ElementCounterMultiplier::RunTest(const FString&)
     // 被克也封頂：土被木、毒剋；對木毒的防守者攻擊 → 0.125 下限
     TestEqual(TEXT("被克上限 ×0.125"),
         ElementCounter::DamageMultiplier(TS{E::Earth, E::Water}, TS{E::Wood, E::Poison, E::Ice}), 0.125f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  撞擊傷害（docs/設定-擊退.md §六；K 與安全閾值是暫代值）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactDamage,
+    "SkillCreatorCore.Impact.KineticEnergyDamage",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
+{
+    constexpr float G = 980.f / 30.f;    // 格/s²（遊戲有效重力，與 Grain 無關）
+    const float Mass = 70.f;
+    TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f), 3500.f);
+    TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f), 3500.f);
+    TestEqual(TEXT("零速度不扣血"), ImpactDamage::Damage(Mass, 0.f), 0.f);
+    TestEqual(TEXT("30 格以內不扣血"),
+        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(30.f, G)), 0.f);
+    TestTrue(TEXT("48 格約 12 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 11.9f, 1.f));
+    TestTrue(TEXT("80 格約 34 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 33.9f, 1.f));
+    TestTrue(TEXT("160 格約 89 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
+    TestTrue(TEXT("240 格約 144 點"),
+        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
+    // 質量越大、速度越快，傷害越大
+    const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
+    TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));
+    TestTrue(TEXT("速度加倍傷害暴增"), ImpactDamage::Damage(Mass, V * 2.f) > ImpactDamage::Damage(Mass, V) * 3.f);
+    TestEqual(TEXT("質量為負視為 0"), ImpactDamage::Damage(-5.f, V), 0.f);
+    // 單位換算
+    TestEqual(TEXT("cm/s 換成格/s"), ImpactDamage::CmPerSecToTilesPerSec(625.f, 6.25f), 100.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  擊退（docs/設定-擊退.md）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Knockback,
+    "SkillCreatorCore.Knockback.Formula",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
+{
+    // 單體距離：D = clamp(P × 70÷質量 × (1−抗擊退), P÷4, 2P)
+    TestEqual(TEXT("風 P=8、質量 70 → 8 格"),   Knockback::Distance(8.f, 70.f, 0.f), 8.f);
+    TestEqual(TEXT("質量 140 → 4 格"),          Knockback::Distance(8.f, 140.f, 0.f), 4.f);
+    TestTrue(TEXT("質量 200（重型）→ 2.8 格"),   FMath::IsNearlyEqual(Knockback::Distance(8.f, 200.f, 0.f), 2.8f, 0.01f));
+    TestEqual(TEXT("質量極大 → 下限 P÷4＝2 格"),  Knockback::Distance(8.f, 1000.f, 0.f), 2.f);
+    TestEqual(TEXT("質量極小 → 上限 2P＝16 格"),  Knockback::Distance(8.f, 10.f, 0.f), 16.f);
+    TestEqual(TEXT("抗擊退 0.5 → 4 格"),          Knockback::Distance(8.f, 70.f, 0.5f), 4.f);
+    TestEqual(TEXT("抗擊退 1（霸體）→ 免疫"),      Knockback::Distance(8.f, 70.f, 1.f), 0.f);
+    TestEqual(TEXT("擊退力 0 → 不擊退"),          Knockback::Distance(0.f, 70.f, 0.f), 0.f);
+    // 歷時
+    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(8.f), 0.31f, 0.001f));
+    TestEqual(TEXT("歷時下限 0.15"),              Knockback::Duration(0.f), 0.15f);
+    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(100.f), 0.6f);
+    // 群體衰減
+    TestEqual(TEXT("爆心衰減 1"),                 Knockback::Falloff(0.f, 10.f), 1.f);
+    TestEqual(TEXT("半徑一半衰減 0.5"),           Knockback::Falloff(5.f, 10.f), 0.5f);
+    TestEqual(TEXT("半徑邊緣衰減 0"),             Knockback::Falloff(10.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑外衰減 0"),               Knockback::Falloff(20.f, 10.f), 0.f);
+    TestEqual(TEXT("半徑 0 視為單體不衰減"),       Knockback::Falloff(3.f, 0.f), 1.f);
+    // ease-out 進度與瞬時速度
+    TestEqual(TEXT("進度 0"),                     Knockback::Progress(0.f), 0.f);
+    TestEqual(TEXT("進度 0.5 → 0.75（先快後慢）"), Knockback::Progress(0.5f), 0.75f);
+    TestEqual(TEXT("進度 1"),                     Knockback::Progress(1.f), 1.f);
+    TestEqual(TEXT("結束時速度 0"),                Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.31f), 0.f);
+    TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
+    // 動量傳遞：由初速反推位移（與 SpeedTilesPerSec 互為反函數）
+    {
+        const float D30 = Knockback::DistanceForInitialSpeed(30.f);
+        TestTrue(TEXT("初速 30 格/秒 → 3.21 格"),   FMath::IsNearlyEqual(D30, 3.214f, 0.01f));
+        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), 30.f, 0.05f));
+        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(75.f), 22.5f, 0.01f));
+        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(100.f), 30.f, 0.01f));
+        TestEqual(TEXT("共同速度：質量相同、一動一靜 → 一半"), Knockback::CommonVelocity(70.f, 20.f, 70.f, 0.f), 10.f);
+        TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
+        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), 3.f);
+        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), 12.f);
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), 6.f);
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), 16.f);
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), 40.f);
+    }
+    return true;
+}
+
+// 兩個物體相撞：總動能按質量反比分配（A 質量是 B 的 3 倍 → A 受 1/4、B 受 3/4 的動能）
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactCollision,
+    "SkillCreatorCore.Impact.Collision",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
+{
+    const float V = 200.f;   // 格/秒
+    // A 210、B 70：總動能 ½×52.5×200² ＝ 1,050,000；A 分 1/4＝262,500、B 分 3/4＝787,500
+    const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(210.f, 70.f, V);
+    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 58 點"),  FMath::IsNearlyEqual(R.DamageA, 57.7f, 0.5f));
+    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 215 點"), FMath::IsNearlyEqual(R.DamageB, 215.2f, 0.5f));
+    TestTrue(TEXT("輕的吃得比重的多"), R.DamageB > R.DamageA);
+    // 質量相同 → 對半
+    const ImpactDamage::FCollisionDamage Eq = ImpactDamage::Collision(70.f, 70.f, V);
+    TestTrue(TEXT("質量相同則傷害相同"), FMath::IsNearlyEqual(Eq.DamageA, Eq.DamageB, 0.01f));
+    // 撞牆（質量 0＝無限重）：與單體 Damage() 相同，牆不受傷
+    const ImpactDamage::FCollisionDamage Wall = ImpactDamage::Collision(70.f, 0.f, V);
+    TestTrue(TEXT("撞牆＝單體撞擊傷害"), FMath::IsNearlyEqual(Wall.DamageA, ImpactDamage::Damage(70.f, V), 0.01f));
+    TestEqual(TEXT("牆不受傷"), Wall.DamageB, 0.f);
+    const ImpactDamage::FCollisionDamage WallA = ImpactDamage::Collision(0.f, 70.f, V);
+    TestEqual(TEXT("牆在 A 邊也一樣"), WallA.DamageA, 0.f);
+    // 輕物撞重物：被撞者只分到一點點
+    const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f);
+    TestEqual(TEXT("0.1 公斤的物品以 512 格/秒撞人不扣血"), Item.DamageA, 0.f);
+    const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f);
+    TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人約 22 點"), FMath::IsNearlyEqual(Heavy.DamageA, 22.0f, 0.5f));
+    TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  現象（docs/設定-現象.md；2026-12-25）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Phenomenon,
+    "SkillCreatorCore.Phenomenon.Numbers",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
+{
+    using namespace Phenomenon;
+    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), 6.f);
+    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), 16.f);
+    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), 40.f);
+    TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
+    TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
+                                       && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
+    TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
+    TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
+    TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);
     return true;
 }
 

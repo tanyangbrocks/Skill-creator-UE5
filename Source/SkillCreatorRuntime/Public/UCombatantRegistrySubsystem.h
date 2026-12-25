@@ -23,8 +23,13 @@ public:
     // 回傳佔用該 tile 且 IsHostile()==true 的 ICombatant（無則 nullptr）
     ICombatant* FindHostileAt(FGridPos Pos) const;
 
+    // 回傳佔用該 tile 的任何存活 ICombatant（不分敵我，可排除一個，例如自己）；擊退撞實體用
+    ICombatant* FindAnyAt(FGridPos Pos, const ICombatant* Exclude = nullptr) const;
+
     // 回傳場景中所有 IsHostile()==true 且 IsAlive()==true 的 ICombatant
     TArray<ICombatant*> GetAllHostile() const;
+    // 場景中所有存活的 ICombatant（不分敵我，含玩家與 NPC）；領域、雷暴等現象用
+    TArray<ICombatant*> GetAllAlive() const;
 
 private:
     // raw ptr：BeginPlay→EndPlay 期間保證有效；EndPlay 的 Unregister 確保不懸空

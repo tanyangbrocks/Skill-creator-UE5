@@ -10,6 +10,7 @@ struct FInputActionValue;
 #include "IPhysicalPickable.h"
 #include "ISnapshottable.h"
 #include "ICombatant.h"
+#include "Knockback.h"
 #include "CharacterStats.h"
 #include "ActionBus.h"
 #include "SkillCameraTypes.h"
@@ -311,6 +312,9 @@ public:
     virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
     virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // 擊退（2026-12-24；docs/設定-擊退.md）：用角色移動掃掠位移，遇到碰撞就停下並算撞擊傷害
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }
@@ -349,6 +353,31 @@ private:
     // S-4 防禦/彈反計時器（6 幀 @ 60fps ≈ 100ms）
     static constexpr float ParryWindowSec = 6.f / 60.f;
     bool bInParryWindow = false;
+    // 空中按 X 的「快速墜落」算攻擊（下砸），這一次落地不算墜落傷害（2026-12-24 使用者決定）
+    bool bFastFallAttack = false;
+    // 擊退狀態（ApplyKnockbackMotion 設定，TickKnockback 推進）
+    bool    bKnockActive  = false;
+    FVector KnockDirWorld = FVector::ZeroVector;   // 世界座標水平方向（格座標 X→世界 X、格座標 Z→世界 Y）
+    float   KnockDistance = 0.f;                   // 總位移（格）
+    float   KnockDuration = 0.f;
+    float   KnockElapsed  = 0.f;
+    float   KnockDone     = 0.f;                   // 已換算過的位移（格）
+    void    TickKnockback(float DeltaTime);
+    void    ApplyMeleeKnockback(ICombatant* Target, float P);
+    virtual void RestoreHp(float Amount) override
+    {
+        if (CurrentHp <= 0.f) return;
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount));
+        OnHpChanged.Broadcast(CurrentHp);
+    }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        if (!bKnockActive) return FVector2D::ZeroVector;
+        const float V = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
+        return FVector2D(KnockDirWorld.X, KnockDirWorld.Y) * V;
+    }
+    virtual void CancelKnockbackMotion() override { bKnockActive = false; }
     FTimerHandle ParryWindowTimer;
 
     // S-2 攻擊蓄力狀態
