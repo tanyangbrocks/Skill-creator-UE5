@@ -43,7 +43,7 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 - 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
 - **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
 - **不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
-- **距離單位原則（2026-12-25 使用者定案）**：**「格」＝Grain＝遊戲單位（1 m ＝ `GrainCurrent` tile，目前 16）**，這是使用者從頭說的「格」，不是 tile。架構要能擴縮（目標 Grain 64+），所以**任何尺度（距離、範圍、半徑、速度、結構、地形、世界高度、噪聲頻率）都必須隨 Grain 縮放**：程式寫成 `WorldScale::Units(設計數字)`（遊戲單位→tile），或「Grain 16 的 tile 數 × `WorldScale::GrainScale`」；**只有極少數情況才直接用 tile**（逐格 CA、體素化閾值、逐格位移湊格等），並在註解標明原因。提案與文件寫的「格」一律＝遊戲單位（玩家身高 2 格、走路 4 格/秒）；要講 tile 時明寫「tile」。2026-12-25 前寫的現象／擊退／反應／結構常數盤點與轉換進度見 `docs/審查-距離單位.md`。
+- **距離單位原則（2026-12-25 使用者定案）**：**「格」＝Grain＝遊戲單位（1 m ＝ `GrainCurrent` tile，目前 16）**，這是使用者從頭說的「格」，不是 tile。架構要能擴縮（目標 Grain 64+），所以**任何尺度（距離、範圍、半徑、速度、結構、地形、世界高度、噪聲頻率）都必須隨 Grain 縮放**：程式寫成 `WorldScale::Units(設計數字)`（格→tile），或「Grain 16 的 tile 數 × `WorldScale::GrainScale`」；**只有極少數情況才直接用 tile**（逐格 CA、體素化閾值、逐格位移湊格等），並在註解標明原因。提案與文件寫的「格」一律＝格（玩家身高 2 格、走路 4 格/秒）；要講 tile 時明寫「tile」。2026-12-25 前寫的現象／擊退／反應／結構常數盤點與轉換進度見 `docs/審查-距離單位.md`。
 - 範例格式見 `docs/設定-元素作用與克制.md`。
 
 ## 其他專案要使用技能系統時
