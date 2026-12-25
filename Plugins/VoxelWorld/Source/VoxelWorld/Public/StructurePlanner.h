@@ -12,7 +12,7 @@ class VOXELWORLD_API FStructurePlanner
 {
 public:
     static constexpr int32 CellSize   = (int32)(128.f * StructureScale::Linear);    // 1 結構格（放大前 128 格；2026-12-25 ×2＝256 格）
-    static constexpr int32 RegionSize = (int32)(1024.f * StructureScale::Linear);   // 1 區域＝8×8 結構格（放大前 1024 格；×2＝2048 格）
+    static constexpr int32 RegionSize = (int32)(1024.f * StructureScale::Linear * StructureScale::BiomeMul);   // 1 區域＝16×16 結構格（Grain 16：結構 ×2、群系區域 ×2 → 4096 tile＝256 遊戲單位）
     static constexpr int32 MaxAttempts = 4;     // 與高優先結構衝突時，單元內重抖位置的次數
 
     struct FDiag { int32 Eligible = 0; int32 Rolled = 0; int32 Final = 0; };

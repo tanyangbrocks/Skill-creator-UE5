@@ -123,6 +123,16 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
         D.CrossDistances = { Cross("GhostStronghold", 1), Cross("GoblinStronghold", 1), Cross("Volcano", 2) };
     }
 
+    // 群系放大 2 倍、區域對齊（2026-12-25 已定）：每區域數量上下限 ×BiomeMul²（維持密度）、出生點保護／保證半徑 ×BiomeMul
+    {
+        const int32 Cnt = (int32)(StructureScale::BiomeMul * StructureScale::BiomeMul);
+        for (FStructureDef& D : Out)
+        {
+            D.RegionMin *= Cnt; D.RegionMax *= Cnt;
+            D.SpawnProtectRadius = (int32)(D.SpawnProtectRadius * StructureScale::BiomeMul);
+            D.SpawnGuaranteeRadius = (int32)(D.SpawnGuaranteeRadius * StructureScale::BiomeMul);
+        }
+    }
     // 上面的尺寸是 Grain 16 的 tile 數（已含 ×2）；依 Grain 倍率縮放，任何尺度都隨 Grain 縮放（2026-12-25 已定）
     if (WorldScale::GrainScale != 1.f)
     {

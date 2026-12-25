@@ -11,6 +11,9 @@
 // 結構格（128→256 格）與區域（1024→2048 格）都乘它；每區域的數量上下限與機率不變，所以「每個區域有幾座」不變、覆蓋比例不變。
 namespace StructureScale
 {
+    // 群系／氣候尺度（2026-12-25 已定：群系放大 2 倍，區域對齊）：氣候噪聲頻率 ÷BiomeMul、結構區域邊長 ×BiomeMul、
+    // 各結構每區域數量上下限 ×BiomeMul²（區域面積變 4 倍，維持結構密度）、出生點保護／保證半徑 ×BiomeMul。
+    constexpr float BiomeMul = 2.f;
     constexpr float Linear = 2.f * WorldScale::GrainScale;   // 結構整體放大 ×2（2026-12-25 已定），再乘 Grain 倍率：任何尺度都隨 Grain 縮放
 }
 
