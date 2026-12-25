@@ -13,6 +13,9 @@ struct VOXELWORLD_API FWorldSaveData
     bool       bIsFirstEnter  = true;
     FDateTime  LastPlayed;
     int64      ElapsedTicks   = 0;
+    // 存檔當時的 Grain（一遊戲單位的單邊 tile 數）。舊存檔沒有此欄位，讀檔時視為 16（當時唯一的值）。
+    // 與目前 WorldScale::GrainCurrent 不同 → tile 座標對應的實際位置不同，LoadMeta 會重設出生點。
+    int32      Grain          = 0;
 
     // chunks/{cx}_{cy}_{cz}.bin 路徑計算
     static FString GetChunkPath(const FString& InWorldDir, int32 cx, int32 cy, int32 cz);

@@ -8,6 +8,7 @@
 #include "RealtimeMeshComponent.h"
 #include "RealtimeMeshSimple.h"
 #include "GridPos.h"
+#include "WorldScale.h"
 #include "TileMaterialRegistry.h"
 #include "PlacedObjectRegistry.h"
 #include "MaterialType.h"
@@ -48,10 +49,26 @@ public:
     int32 WorldWidth  = 0;   // 0 = infinite lazy chunks
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
-    int32 WorldHeight = 256;
+    int32 WorldHeight = WorldScale::DefaultWorldHeight;
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
     int32 WorldDepth  = 0;
+
+    // 水平視野（遊戲單位＝格，隨 Grain 換算成 chunk 數）。目標 96~128。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    int32 StreamViewUnits = 96;
+
+    // 把範本地圖自帶的 Landscape（遠處的格子地面與山）隱藏，只顯示體素世界。碰撞保留當作掉出世界的保險。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    bool bHideTemplateLandscape = true;
+
+    // 進世界時玩家出生在地表上方，但地形的碰撞要等 mesh 建好才有：不先固定住，玩家會穿過去、
+    // 落到範本 Landscape 上（人在地形裡面）。true 時凍結玩家直到腳下有 voxel 碰撞（最多 HoldPlayerTimeoutSec 秒）。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    bool bHoldPlayerUntilTerrainReady = true;
+
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    float HoldPlayerTimeoutSec = 60.f;
 
     // Relative path under {ProjectSaved}/Worlds/ for chunk + meta files.
     // Empty = not yet assigned by GameMode (disk I/O disabled until SpawnWorldAndMobs sets this).
@@ -138,6 +155,10 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HighlightMesh;
 
     TObjectPtr<URealtimeMeshSimple> RMCMesh;
+
+    // 玩家凍結狀態（見 bHoldPlayerUntilTerrainReady）
+    bool   bHoldingPlayer     = false;
+    double HoldPlayerStartSec = -1.0;
     TSet<FIntVector> CreatedMegaChunks;
 
     // P-18: passthrough mesh state

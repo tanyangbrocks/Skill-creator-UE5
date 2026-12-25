@@ -18,8 +18,10 @@ public:
 
     // Per-frame: apply pending async chunks, disk-load or generate nearby
     // chunks, run CA sim.
+    // StreamRadiusH：水平串流半徑（chunk，圓形）。垂直方向一律載入整根（世界只有幾層 chunk 高）。
+    // MaxNewPerFrame：每幀最多新啟動幾個 chunk（讀檔或排生成），避免一次掃描卡頓。
     void Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-              int32 StreamRadius, int32 CARadius);
+              int32 StreamRadiusH, int32 CARadius, int32 MaxNewPerFrame = 64);
 
     // Save dirty chunks and evict far ones (saving on eviction).
     void SaveAndEvict(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
@@ -36,4 +38,11 @@ private:
     TSet<FIntVector> DiskAttempted;   // chunks already tried from disk (hit or miss)
     int32            DebugLoadLogCount = 0;  // throttle diagnostic logs to first 30 hits
     int32            CATickCounter     = 0;  // CA simulation throttle counter
+
+    // 串流掃描狀態：依距離排序的水平偏移表，游標逐幀推進（玩家換 chunk 時游標歸零重掃，已載入的很便宜）
+    TArray<FIntPoint> ColumnOffsets;
+    int32             OffsetsRadius = -1;
+    FIntPoint         LastCenter    = FIntPoint(MIN_int32, MIN_int32);
+    int32             ScanCursor    = 0;
+    int32             WorldHChunks  = 0;   // 世界垂直 chunk 層數（Init 時由 WorldH 算出）
 };

@@ -24,12 +24,18 @@ namespace WorldScale
     // ⚠️ GrainCurrent 必須在 PlayerW/PlayerH/TileSizeCm 之前宣告（constexpr 前向引用限制）
     // 對應 Godot WorldScale.cs Grain=16：1 遊戲單位 = 16 tile。
     // 改此值 → Rebuild → 玩家體型/TileSize/採掘範圍/形狀半徑全部自動跟進。
-    constexpr int32 GrainCurrent       = 16;     // 目前 Grain（對應 Godot WorldScale.cs Grain=16）
+    constexpr int32 GrainCurrent       = 6;      // 目前 Grain（一遊戲單位的單邊 tile 數；2026-12-25 由 16 縮到 6，為了拉大視野）
+    constexpr int32 GrainRef           = 16;     // 噪聲頻率／地形尺度的設計基準 Grain（Godot 原版）
+    // 地形噪聲是以「每 tile 週期」設計的（基準 Grain=16），換 Grain 時頻率要乘此倍率，
+    // 才能讓同一個種子在不同 Grain 下地形的遊戲單位尺度一致。
+    constexpr float FreqScale          = static_cast<float>(GrainRef) / static_cast<float>(GrainCurrent);
     constexpr int32 GrainTarget        = 64;      // 長期目標（M-10 GPU CA 後）
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain
-    constexpr int32 DefaultWorldHeight = 256;     // 垂直 tile 上限（AVoxelWorldActor::WorldHeight 預設值）
+    // 垂直 tile 上限。128 tile = 2 個 mega-chunk 高，Grain 6 時約 21 遊戲單位
+    //（原 256 tile @ Grain 16 = 16 遊戲單位）。取 mega-chunk 整數倍，避免最上層出現半個 mega-chunk。
+    constexpr int32 DefaultWorldHeight = 128;
     // 體素精細度閾值：物件最短邊長 / TileSizeCm 需達到此值才在 Auto 模式下走 Route A
     // 見 plan-voxelization.md §十六
     constexpr int32 MinFidelityTiles  = 8;

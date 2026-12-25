@@ -16,6 +16,8 @@
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "BiomeRegistry.h"
 #include "UnrealClient.h"
+#include "LandscapeProxy.h"
+#include "Mesh/RealtimeMeshPolyGroupUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -161,6 +163,16 @@ void AVoxelWorldActor::InitializeWorldState()
     SetActorLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
     SetActorScale3D(FVector::OneVector);
 
+    bHoldingPlayer     = bHoldPlayerUntilTerrainReady;
+    HoldPlayerStartSec = -1.0;
+
+    // 關卡裡放置的 actor 可能序列化了舊的 256（Grain 16 時代的值）；世界高度現在由 WorldScale 決定
+    if (WorldHeight == 256)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] WorldHeight 256 → %d（Grain=%d）"), WorldScale::DefaultWorldHeight, WorldScale::GrainCurrent);
+        WorldHeight = WorldScale::DefaultWorldHeight;
+    }
+
     TileWorld.Width     = WorldWidth;
     TileWorld.Height    = WorldHeight;
     TileWorld.Depth     = WorldDepth;
@@ -257,6 +269,58 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const float VoxelY = static_cast<float>(TileWorld.Height) - Loc.Z / WorldScale::TileSizeCm;
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
 
+    // 地形碰撞就緒前凍結玩家：從世界頂端往下打 RMC 自己的碰撞，打得到＝玩家腳下的 mesh 已建好
+    if (bHoldingPlayer && RMCComp)
+    {
+        if (APlayerController* HPC = GetWorld()->GetFirstPlayerController())
+            if (ACharacter* HC = Cast<ACharacter>(HPC->GetPawn()))
+            {
+                const double HNow = GetWorld()->GetTimeSeconds();
+                if (HoldPlayerStartSec < 0.0) HoldPlayerStartSec = HNow;
+                UCharacterMovementComponent* CM = HC->GetCharacterMovement();
+                if (CM && CM->MovementMode != MOVE_None) CM->SetMovementMode(MOVE_None);
+
+                // RMC 元件自己的 LineTraceComponent 打不到（實測一直 hit=0），改用世界射線：
+                // 從世界頂端往下 multi trace，找屬於本 actor 的命中點（會跳過範本 Landscape 等其他東西）
+                FHitResult H;
+                FCollisionQueryParams HQ(SCENE_QUERY_STAT(VoxelHold), true);
+                const float TopZ = static_cast<float>(WorldHeight) * WorldScale::TileSizeCm + 100.f;
+                TArray<FHitResult> Hits;
+                GetWorld()->LineTraceMultiByChannel(Hits, FVector(Loc.X, Loc.Y, TopZ), FVector(Loc.X, Loc.Y, -100.f), ECC_Visibility, HQ);
+                bool bReady = false;
+                for (const FHitResult& Candidate : Hits)
+                    if (Candidate.GetActor() == this) { H = Candidate; bReady = true; break; }
+
+                // 玩家所在那一整條垂直柱的 chunk 都要已生成、且網格都建完才算就緒；
+                // 否則只建好下半層就放行，玩家會被抬到下半層地表，之後上半層載入，玩家就卡在地形裡（2026-12-25 實測）
+                if (bReady)
+                {
+                    const int32 ColChunks = FMath::DivideAndRoundUp(WorldHeight, WorldScale::ChunkSize);
+                    for (int32 cy = 0; cy < ColChunks && bReady; ++cy)
+                    {
+                        const FChunk3D* ColChunk = TileWorld.GetChunkAt(FIntVector(PCX, cy, PCZ));
+                        if (!ColChunk || ColChunk->bMeshNeedsRebuild) bReady = false;
+                    }
+                }
+                const bool bTimeout = (HNow - HoldPlayerStartSec) > HoldPlayerTimeoutSec;
+                if (bReady || bTimeout)
+                {
+                    if (bReady)
+                    {
+                        // 玩家比地表低（出生點算在地表以下）→ 抬到地表上
+                        const float Lift = HC->GetSimpleCollisionHalfHeight() + 10.f;
+                        if (Loc.Z < H.ImpactPoint.Z)
+                            HC->SetActorLocation(FVector(Loc.X, Loc.Y, H.ImpactPoint.Z + Lift));
+                    }
+                    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] 解除玩家凍結：%s（等了 %.1f 秒，MCs=%d，地表Z=%.1f）"),
+                        bReady ? TEXT("腳下地形碰撞就緒") : TEXT("逾時"), HNow - HoldPlayerStartSec, CreatedMegaChunks.Num(),
+                        bReady ? H.ImpactPoint.Z : 0.f);
+                    if (CM) CM->SetMovementMode(MOVE_Falling);
+                    bHoldingPlayer = false;
+                }
+            }
+    }
+
     // 診斷（地形不可見調查）：每 3 秒記錄玩家腳下實際踩的是什麼、RMC 邊界與可見性。
     {
         static double LastDiagTime = 0.0;
@@ -288,7 +352,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         static double T0 = -1.0;
         static int32 Phase = 0;
         const double Now = GetWorld()->GetTimeSeconds();
-        if (T0 < 0.0 && CreatedMegaChunks.Num() >= 8) T0 = Now;
+        if (T0 < 0.0 && CreatedMegaChunks.Num() >= 30) T0 = Now;
         if (T0 >= 0.0 && Phase < 4)
         {
             const double Dt = Now - T0;
@@ -299,20 +363,29 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 FScreenshotRequest::RequestScreenshot(Dir / Name, false, false);
                 UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] screenshot %s PawnLoc=%s MCs=%d"), Name, *Loc.ToString(), CreatedMegaChunks.Num());
             };
-            if      (Phase == 0 && Dt > 6.0)  { Shot(TEXT("shotA_6s.png")); Phase = 1; }
-            else if (Phase == 1 && Dt > 25.0) { Shot(TEXT("shotB_25s.png")); Phase = 2; }
-            else if (Phase == 2 && Dt > 44.0) { if (DPC) DPC->SetControlRotation(FRotator(-30.f, DPC->GetControlRotation().Yaw, 0.f)); Phase = 3; }
-            else if (Phase == 3 && Dt > 45.0) { Shot(TEXT("shotC_45s_lookdown.png")); Phase = 4; }
+            if      (Phase == 0 && Dt > 15.0) { Shot(TEXT("shotA_15s.png")); Phase = 1; }
+            else if (Phase == 1 && Dt > 45.0) { Shot(TEXT("shotB_45s.png")); Phase = 2; }
+            else if (Phase == 2 && Dt > 74.0) { if (DPC) DPC->SetControlRotation(FRotator(-30.f, DPC->GetControlRotation().Yaw, 0.f)); Phase = 3; }
+            else if (Phase == 3 && Dt > 75.0) { Shot(TEXT("shotC_75s_lookdown.png")); Phase = 4; }
         }
     }
 
+    // 隱藏範本 Landscape：World Partition 的 LandscapeStreamingProxy 會隨玩家移動動態生成，所以每 60 幀掃一次
+    if (bHideTemplateLandscape && (GFrameCounter % 60) == 0)
+    {
+        for (TActorIterator<ALandscapeProxy> It(GetWorld()); It; ++It)
+            if (!It->IsHidden()) It->SetActorHiddenInGame(true);
+    }
+
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
-    // StreamRadius=8 → 8m 可見範圍（ChunkSize=16 tiles × 6.25cm = 1m/chunk × 8 = 8m）。
-    // 原本 =2 只有 2m，玩家走 0.5s 就到邊緣，看起來像「地圖沒有載入」。
-    Streaming.Tick(TileWorld, PCX, PCY, PCZ, /*StreamRadius=*/8, /*CARadius=*/2);
+    // 視野 = StreamViewUnits 個遊戲單位（格），換算成 chunk 水平半徑（隨 Grain 縮放）。
+    // 垂直方向整根載入（世界只有 WorldHeight/ChunkSize 層）。目標 96~128 格。
+    const int32 StreamRadiusH = FMath::CeilToInt(
+        static_cast<float>(StreamViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
+    Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2);
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
-        Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/10);
+        Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4);
 
     // DECO-2：偵測新增/淘汰 chunk，廣播裝飾系統用的 delegate
     // Set diff O(N)，N = active chunk 數（StreamRadius=2 → 最多 5³=125 個），開銷可接受
@@ -448,21 +521,17 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
     UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] RebuildMegaChunk MC(%d,%d,%d) alreadyCreated=%d"),
         MC.X, MC.Y, MC.Z, CreatedMegaChunks.Contains(MC) ? 1 : 0);
 
-    // 診斷：在 MC 中心畫紅色 debug box（10秒），確認 chunk 世界座標是否正確
-    {
-        constexpr int32 Side = WorldScale::MegaChunkMult * WorldScale::ChunkSize;
-        const float S = WorldScale::TileSizeCm;
-        const FVector MCMin(MC.X * Side * S, MC.Z * Side * S,
-            (static_cast<float>(WorldHeight) - static_cast<float>((MC.Y + 1) * Side)) * S);
-        DrawDebugBox(GetWorld(), MCMin + FVector(Side * S * 0.5f, Side * S * 0.5f, Side * S * 0.5f),
-            FVector(Side * S * 0.5f), FColor::Red, false, 10.f, 0, 10.f);
-    }
-
     FRealtimeMeshStreamSet StreamSet = FGreedyMesher::Build(TileWorld, MC);
 
     const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
     const FRealtimeMeshBufferSetKey GroupKey =
         FRealtimeMeshBufferSetKey::Create(0, MCName);
+
+    // 先記下這個網格用到哪些 PolyGroup（＝材質），建好後逐一把 section 的碰撞打開
+    // （RMC 的 section 預設不建碰撞；沒開的話世界射線與角色都穿過地形——2026-12-25 實測 60 秒後逾時才發現）
+    TArray<int32> PolyGroupsUsed;
+    if (const TOptional<TMap<int32, FRealtimeMeshStreamRange>> Ranges = RealtimeMeshAlgo::GetStreamRangesFromPolyGroups(StreamSet))
+        Ranges.GetValue().GetKeys(PolyGroupsUsed);
 
     if (CreatedMegaChunks.Contains(MC))
         RMCMesh->UpdateBufferSet(GroupKey, MoveTemp(StreamSet));
@@ -471,6 +540,9 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
         RMCMesh->CreateBufferSet(GroupKey, MoveTemp(StreamSet));
         CreatedMegaChunks.Add(MC);
     }
+    for (const int32 PG : PolyGroupsUsed)
+        RMCMesh->UpdateSectionConfig(FRealtimeMeshSectionKey::CreateForPolyGroup(GroupKey, PG),
+            FRealtimeMeshSectionConfig(PG), /*bShouldCreateCollision=*/true);
 
     const int32 MinCX = MC.X * WorldScale::MegaChunkMult;
     const int32 MinCY = MC.Y * WorldScale::MegaChunkMult;

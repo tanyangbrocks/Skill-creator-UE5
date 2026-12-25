@@ -54,7 +54,7 @@ int32 FMapGenerator3D::GetHeightAt(int32 WorldX, int32 WorldZ) const
     // G-9 已把 ComputeChunkData 更新為 freq=0.001/7 octave，此函式漏同步。
     FastNoiseLite N;
     N.SetSeed(WorldSeed);
-    N.SetFrequency(0.001f);
+    N.SetFrequency(0.001f * WorldScale::FreqScale);
     N.SetFractalType(FastNoiseLite::FractalType::FBm);
     N.SetFractalOctaves(4);  // 同 ComputeChunkData 的修正，保持一致
     N.SetFractalLacunarity(2.f);
@@ -83,7 +83,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     // 高度圖 noise（FBm 7 octave：對應 Godot MapGenerator3D.cs:70-74，freq=0.001/7 octave 產生平緩大地形）
     FastNoiseLite HN;
     HN.SetSeed(Seed);
-    HN.SetFrequency(0.001f);  // G-9：Godot=0.001f（原 0.005f 差 5 倍，地形破碎感 5 倍）
+    HN.SetFrequency(0.001f * WorldScale::FreqScale);  // G-9：Godot=0.001f（原 0.005f 差 5 倍，地形破碎感 5 倍）
     HN.SetFractalType(FastNoiseLite::FractalType::FBm);
     HN.SetFractalOctaves(4);  // UE5 greedy-mesh 修正：7 octave 產生週期 3 tile 的高頻微起伏，
                              // 阻止 GreedyMesher 合併相鄰格子 → 棋盤格網格視覺。
@@ -95,26 +95,26 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     // 洞穴 noise（兩個偏移場：a²+b² < 門檻 → 細長蟲洞）
     FastNoiseLite CA, CB;
     CA.SetSeed(Seed ^ 0xDEAD1234);
-    CA.SetFrequency(0.04f);
+    CA.SetFrequency(0.04f * WorldScale::FreqScale);
     CB.SetSeed(Seed ^ 0xBEEF5678);
-    CB.SetFrequency(0.04f);
+    CB.SetFrequency(0.04f * WorldScale::FreqScale);
 
     // 寬洞穴 noise
     FastNoiseLite WN;
     WN.SetSeed(Seed ^ 0xCAFEBABE);
-    WN.SetFrequency(0.02f);
+    WN.SetFrequency(0.02f * WorldScale::FreqScale);
 
     // BIO-2：群系 noise（溫度/濕度），seed 從 Seed 衍生，不改函數簽名，thread-safe
     FastNoiseLite TN, HN2;
     TN.SetSeed(Seed ^ 0xFEEDF00D);
-    TN.SetFrequency(0.0003f);
+    TN.SetFrequency(0.0003f * WorldScale::FreqScale);
     TN.SetFractalType(FastNoiseLite::FractalType::FBm);
     TN.SetFractalOctaves(3);
     TN.SetFractalLacunarity(2.f);
     TN.SetFractalGain(0.5f);
 
     HN2.SetSeed(Seed ^ 0xC0FFEE01);
-    HN2.SetFrequency(0.0005f);
+    HN2.SetFrequency(0.0005f * WorldScale::FreqScale);
     HN2.SetFractalType(FastNoiseLite::FractalType::FBm);
     HN2.SetFractalOctaves(3);
     HN2.SetFractalLacunarity(2.f);
@@ -437,14 +437,14 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
     // BIO-3：群系 noise，用於查詢 TreeDensityMult（與 ComputeChunkData 相同 seed 衍生，thread-safe）
     FastNoiseLite TN_Tree, HN_Tree;
     TN_Tree.SetSeed(Seed ^ 0xFEEDF00D);
-    TN_Tree.SetFrequency(0.0003f);
+    TN_Tree.SetFrequency(0.0003f * WorldScale::FreqScale);
     TN_Tree.SetFractalType(FastNoiseLite::FractalType::FBm);
     TN_Tree.SetFractalOctaves(3);
     TN_Tree.SetFractalLacunarity(2.f);
     TN_Tree.SetFractalGain(0.5f);
 
     HN_Tree.SetSeed(Seed ^ 0xC0FFEE01);
-    HN_Tree.SetFrequency(0.0005f);
+    HN_Tree.SetFrequency(0.0005f * WorldScale::FreqScale);
     HN_Tree.SetFractalType(FastNoiseLite::FractalType::FBm);
     HN_Tree.SetFractalOctaves(3);
     HN_Tree.SetFractalLacunarity(2.f);

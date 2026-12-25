@@ -957,8 +957,9 @@ void FTileWorld3D::SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldD
     if (!Ar) return;
 
     uint32 Magic = 0x434B3344u;  // 'CK3D'
-    uint8  Ver   = 2;  // H-4：FTileCell 加 Variant 欄位（4→5 bytes），版號 bump 讓舊存檔安全重生成
-    *Ar << Magic << Ver;
+    uint8  Ver   = 3;  // H-4：FTileCell 加 Variant 欄位（4→5 bytes）；Ver 3：檔頭加 Grain，不同 Grain 的檔案不相容
+    int32  Grain = WorldScale::GrainCurrent;
+    *Ar << Magic << Ver << Grain;
     Ar->Serialize((*Found)->Cells, sizeof((*Found)->Cells));
     (*Found)->bNeedsSave = false;
 }
@@ -971,7 +972,11 @@ bool FTileWorld3D::TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& Wor
 
     uint32 Magic = 0; uint8 Ver = 0;
     *Ar << Magic << Ver;
-    if (Magic != 0x434B3344u || Ver != 2) return false;  // Ver 1（4 bytes/cell）視為過期，重新生成
+    if (Magic != 0x434B3344u || Ver != 3) return false;  // Ver 1/2 視為過期，重新生成
+    int32 Grain = 0;
+    *Ar << Grain;
+    // Grain 不同 → tile 座標對應的實際位置不同，載入會無聲錯位；視為過期，重新生成
+    if (Grain != WorldScale::GrainCurrent) return false;
 
     FIntVector CC(cx, cy, cz);
     FChunk3D& C = *GetOrCreateChunk(CC);

@@ -138,8 +138,17 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
             {
                 const bool bSameWorldAsLastSave =
                     !Character.LastWorldId.IsEmpty() && Character.LastWorldId == World.Id;
+                // tile 座標與 Grain 綁定：存檔時的 Grain 與現在不同就不能信任（0＝舊存檔，當時是 16）。
+                // 另外 Y 超出世界高度也不信任（落在世界底下會一直往下掉）。
+                const int32 SavedGrain = Character.TileGrain > 0 ? Character.TileGrain : 16;
+                const bool bSavedPosValid =
+                    SavedGrain == WorldScale::GrainCurrent &&
+                    Character.TilePosition.Y >= 0 && Character.TilePosition.Y < VW->WorldHeight;
+                if (bSameWorldAsLastSave && Character.TilePosition != FIntVector::ZeroValue && !bSavedPosValid)
+                    UE_LOG(LogTemp, Warning, TEXT("[GameMode] 角色存檔位置 Tile=(%d,%d,%d) Grain=%d 不適用（目前 Grain=%d、世界高度=%d），改用世界出生點"),
+                        Character.TilePosition.X, Character.TilePosition.Y, Character.TilePosition.Z, SavedGrain, WorldScale::GrainCurrent, VW->WorldHeight);
                 const FIntVector PlacementTile =
-                    (bSameWorldAsLastSave && Character.TilePosition != FIntVector::ZeroValue)
+                    (bSameWorldAsLastSave && bSavedPosValid && Character.TilePosition != FIntVector::ZeroValue)
                     ? Character.TilePosition : WorldSpawnTile;
 
                 // 2026-06-23 修復：WorldScale::TileToWorld(Y) 算出的是該 tile 的「頂面」世界座標

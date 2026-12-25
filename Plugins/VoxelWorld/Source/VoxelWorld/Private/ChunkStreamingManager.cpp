@@ -9,6 +9,10 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
     WorldDir = InWorldDir;
     DiskAttempted.Empty();
     DebugLoadLogCount = 0;
+    WorldHChunks  = FMath::Max(1, (WorldH + WorldScale::ChunkSize - 1) / WorldScale::ChunkSize);
+    OffsetsRadius = -1;
+    ScanCursor    = 0;
+    LastCenter    = FIntPoint(MIN_int32, MIN_int32);
     MapGen.InitTerrainParams(WorldW, WorldH, WorldD, Seed);
     UE_LOG(LogTemp, Log, TEXT("[Streaming] Init: WorldDir=%s Seed=%d"), *WorldDir, Seed);
 
@@ -21,48 +25,78 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
 }
 
 void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-                                   int32 StreamRadius, int32 CARadius)
+                                   int32 StreamRadiusH, int32 CARadius, int32 MaxNewPerFrame)
 {
     // 1. Promote async-generated chunks into the world.
-    MapGen.ApplyPendingChunks(World);
+    //    視野拉大後同時有數萬個 chunk 要套用，預設每幀 4 個要排幾分鐘，提高到 24。
+    MapGen.ApplyPendingChunks(World, 24);
 
-    // 2. For each chunk slot in the streaming radius, load from disk or
-    //    schedule async terrain generation if not already present.
+    // 2. 以玩家為中心的圓形水平範圍、整根垂直範圍：讀檔或排非同步生成。
+    //    水平偏移表依距離排序，游標逐幀推進；每幀有「查表次數」與「新啟動 chunk 數」兩個上限，
+    //    不會因一次掃描 (2R+1)²×層數 個格子而卡頓。玩家換 chunk 時游標歸零重掃（已載入的只是查 hash）。
     if (!WorldDir.IsEmpty())
     {
-        const TMap<FIntVector, FChunk3D*>& Active = World.GetActiveChunks();
-        for (int32 dx = -StreamRadius; dx <= StreamRadius; ++dx)
-        for (int32 dy = -StreamRadius; dy <= StreamRadius; ++dy)
-        for (int32 dz = -StreamRadius; dz <= StreamRadius; ++dz)
+        if (OffsetsRadius != StreamRadiusH)
         {
-            const FIntVector CC(CX + dx, CY + dy, CZ + dz);
-            if (Active.Contains(CC)) continue;           // already loaded
-            if (DiskAttempted.Contains(CC)) continue;    // already tried disk
-
-            DiskAttempted.Add(CC);
-            if (!World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir))
+            ColumnOffsets.Reset();
+            for (int32 dx = -StreamRadiusH; dx <= StreamRadiusH; ++dx)
+            for (int32 dz = -StreamRadiusH; dz <= StreamRadiusH; ++dz)
+                if (dx * dx + dz * dz <= StreamRadiusH * StreamRadiusH)
+                    ColumnOffsets.Add(FIntPoint(dx, dz));
+            ColumnOffsets.Sort([](const FIntPoint& A, const FIntPoint& B)
             {
-                if (DebugLoadLogCount < 30)
+                return A.X * A.X + A.Y * A.Y < B.X * B.X + B.Y * B.Y;
+            });
+            OffsetsRadius = StreamRadiusH;
+            ScanCursor    = 0;
+        }
+        if (LastCenter != FIntPoint(CX, CZ))
+        {
+            LastCenter = FIntPoint(CX, CZ);
+            ScanCursor = 0;
+        }
+
+        const TMap<FIntVector, FChunk3D*>& Active = World.GetActiveChunks();
+        constexpr int32 MaxLookups = 3000;
+        int32 Lookups = 0, NewStarted = 0;
+        while (ScanCursor < ColumnOffsets.Num() && Lookups < MaxLookups && NewStarted < MaxNewPerFrame)
+        {
+            const FIntPoint O = ColumnOffsets[ScanCursor];
+            bool bColumnDone = true;
+            for (int32 cy = 0; cy < WorldHChunks; ++cy)
+            {
+                const FIntVector CC(CX + O.X, cy, CZ + O.Y);
+                ++Lookups;
+                if (Active.Contains(CC) || DiskAttempted.Contains(CC)) continue;
+                if (NewStarted >= MaxNewPerFrame) { bColumnDone = false; break; }
+
+                DiskAttempted.Add(CC);
+                ++NewStarted;
+                if (!World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir))
+                {
+                    if (DebugLoadLogCount < 30)
+                    {
+                        ++DebugLoadLogCount;
+                        UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): disk miss → procedural. Dir=%s"),
+                            CC.X, CC.Y, CC.Z, *WorldDir);
+                    }
+                    // No save file (或 Grain/版本不符) → generate procedurally.
+                    MapGen.EnsureChunksAround(World, CC.X, CC.Y, CC.Z, 0, 1);
+                }
+                else if (DebugLoadLogCount < 30)
                 {
                     ++DebugLoadLogCount;
-                    UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): disk miss → procedural. Dir=%s"),
-                        CC.X, CC.Y, CC.Z, *WorldDir);
+                    UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): loaded from disk"),
+                        CC.X, CC.Y, CC.Z);
                 }
-                // No save file → generate procedurally.
-                MapGen.EnsureChunksAround(World, CC.X, CC.Y, CC.Z, 0, 1);
             }
-            else if (DebugLoadLogCount < 30)
-            {
-                ++DebugLoadLogCount;
-                UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): loaded from disk"),
-                    CC.X, CC.Y, CC.Z);
-            }
+            if (bColumnDone) ++ScanCursor; else break;
         }
     }
     else
     {
         // No save directory configured — just generate.
-        MapGen.EnsureChunksAround(World, CX, CY, CZ, StreamRadius);
+        MapGen.EnsureChunksAround(World, CX, CY, CZ, StreamRadiusH);
     }
 
     // 3. Run CA simulation — throttled to every 4 frames to reduce dirty-chunk churn.

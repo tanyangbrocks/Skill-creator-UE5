@@ -302,6 +302,7 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
 
     FGridPos Pos = GetPosition();
     OutData.TilePosition = FIntVector(Pos.X, Pos.Y, Pos.Z);
+    OutData.TileGrain    = WorldScale::GrainCurrent;
 
     if (InventoryComp)
     {

@@ -19,5 +19,8 @@ public class VoxelWorld : ModuleRules
             // 見該模組 Build.cs 開頭註解），這裡只是呼叫它公開的 dispatch 函式
             "VoxelWorldShaders"
         });
+
+        // 隱藏範本地圖自帶的 Landscape（ALandscapeProxy）
+        PrivateDependencyModuleNames.Add("Landscape");
     }
 }
