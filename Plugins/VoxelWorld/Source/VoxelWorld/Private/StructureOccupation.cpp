@@ -77,7 +77,8 @@ FStructureState FStructureOccupation::InitialState(const FStructurePlanner& Plan
     TArray<const FStructurePlacement*> Cands;
     for (const FStructurePlacement& X : All)
         if (!X.bForced && ((IdHash(X, Seed, 1) % 10000) / 10000.f) < Rule->Chance) Cands.Add(&X);
-    Cands.Sort([&](const FStructurePlacement* A, const FStructurePlacement* B) { return IdHash(*A, Seed, 2) < IdHash(*B, Seed, 2); });
+    // TArray<T*>::Sort 會先對指標解參考，所以比較函式收的是參考，不是指標
+    Cands.Sort([&](const FStructurePlacement& A, const FStructurePlacement& B) { return IdHash(A, Seed, 2) < IdHash(B, Seed, 2); });
     const int32 MaxOcc = FMath::Max(0, FMath::Min(Rule->MaxOccupiedPerRegion, All.Num() - Rule->MinFreeInRegion));
     bool bOccupied = false;
     for (int32 i = 0; i < FMath::Min(MaxOcc, Cands.Num()); ++i) if (Cands[i]->StructureId == P.StructureId) { bOccupied = true; break; }

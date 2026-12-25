@@ -1,5 +1,5 @@
-#include "MaterialRegistry.h"
 #include "ASkillCreatorHUD.h"
+#include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
 #include "USpellCaster.h"

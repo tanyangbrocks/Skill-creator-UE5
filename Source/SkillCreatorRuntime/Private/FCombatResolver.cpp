@@ -1,5 +1,5 @@
-#include "MaterialRegistry.h"
 #include "FCombatResolver.h"
+#include "MaterialRegistry.h"
 #include "ICombatant.h"
 #include "ElementCounter.h"
 #include "ImpactDamage.h"
