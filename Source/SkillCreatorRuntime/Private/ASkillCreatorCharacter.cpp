@@ -416,6 +416,28 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         }
     }
 
+    // 飽足不足（2026-12-25 你定；docs/設定-食物與藥水.md §八）：
+    //  ① 飽足 <30：每 3 秒加 1 層虛弱（每層照虛弱原規則獨立倒數 3 秒）；回到 30 以上只是不再加。
+    //  ② 飽足＝0：套用「飢餓」（每秒 5% 最大生命、所有回血無效），飽足 >0 就移除。
+    if (SpecialStatusComp)
+    {
+        if (StateComp->IsHungerWeak())
+        {
+            HungerWeakTimer -= DeltaTime;
+            if (HungerWeakTimer <= 0.f)
+            {
+                SpecialStatusComp->ApplyStatus(MakeUnique<FWeaknessStatus>());
+                HungerWeakTimer = UCharacterStateComponent::HungerWeakInterval;
+            }
+        }
+        else HungerWeakTimer = 0.f;
+
+        const bool bStarving = StateComp->IsStarving();
+        const bool bHasStarv = SpecialStatusComp->HasStatus(AbnormalStatusId::Starvation);
+        if (bStarving && !bHasStarv)       SpecialStatusComp->ApplyStatus(MakeUnique<FStarvationStatus>());
+        else if (!bStarving && bHasStarv)  SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
+    }
+
     if (SurvivalDamage > 0.f)
         TakeDirectDamage(SurvivalDamage);
 
@@ -676,7 +698,8 @@ void ASkillCreatorCharacter::TickRegen()
 {
     if (!IsAlive()) return;
 
-    if (Stats.HpRegenRate > 0.f && CurrentHp < Stats.MaxHpBase)
+    const bool bNoHeal = IsHealingBlocked();   // 飢餓：自然回血也無效
+    if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < Stats.MaxHpBase)
         CurrentHp = FMath::Min(Stats.MaxHpBase, CurrentHp + Stats.HpRegenRate * 0.5f);
 
     for (FManaSlot& Slot : ActiveManaSlots)
@@ -2211,7 +2234,27 @@ void ASkillCreatorCharacter::UseConsumable()
         return;
     }
 
+    const FItemData& FoodData = FItemRegistry::Get(ItemId);
+    // 食物（2026-12-25 你定）：飽足已滿（＝100）不能再吃，提示「吃不下」，不消耗
+    if (FoodData.bIsFood && StateComp && StateComp->Hunger >= UCharacterStateComponent::MaxHunger)
+    {
+        if (GEngine) GEngine->AddOnScreenDebugMessage(9903, 2.f, FColor::Yellow, TEXT("吃不下"));
+        return;
+    }
+
     InventoryComp->Consume(Idx, 1);
+
+    if (FoodData.bIsFood && StateComp)
+    {
+        // 順序：先恢復飽足並解除飢餓，附帶回血才結算（飢餓期間回血無效，所以要先解除；我補的，待確認）
+        StateComp->RestoreHunger(FoodData.FoodSatiety);
+        if (FoodData.FoodThirst > 0.f) StateComp->RestoreThirst(FoodData.FoodThirst);
+        if (StateComp->Hunger > 0.f && SpecialStatusComp)
+            SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
+        if (FoodData.FoodHeal > 0.f) RestoreHp(FoodData.FoodHeal);
+        if (FoodData.FoodMp > 0.f && ActiveManaSlots.Num() > 0)
+            ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + FoodData.FoodMp);
+    }
 
     // 物品元素：施加到使用者自身 AuraComp（藥水/食物的元素效果）
     if (AuraComp)
@@ -2598,6 +2641,7 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
     return Best;
 }
 
+bool ASkillCreatorCharacter::IsHealingBlocked() const { return SpecialStatusComp && SpecialStatusComp->bBlocksHealing; }
 bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
 float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
 

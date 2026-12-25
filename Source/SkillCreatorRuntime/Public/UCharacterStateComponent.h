@@ -122,12 +122,15 @@ public:
     static constexpr float HungerDrainPerSec       = 0.02f;
     static constexpr float HungerWarningThreshold  = 20.f;
     static constexpr float HungerCriticalThreshold = 5.f;
-    static constexpr float HungerCriticalDamage    = 1.f;
+    static constexpr float HungerCriticalDamage    = 1.f;   // 已停用（2026-12-25：改由「飢餓」異常狀態每秒扣 5% 最大生命）
+    static constexpr float HungerWeakThreshold     = 30.f;  // 飽足 <30 → 每 3 秒加 1 層虛弱（ASkillCreatorCharacter::Tick）
+    static constexpr float HungerWeakInterval      = 3.f;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="State|Survival")
     float Hunger = MaxHunger;
     bool IsHungry()   const { return Hunger <= HungerWarningThreshold;  }
-    bool IsStarving() const { return Hunger <= HungerCriticalThreshold; }
+    bool IsStarving() const { return Hunger <= 0.f; }   // 2026-12-25：飽足＝0 才算飢餓（舊閾值 5 已不用）
+    bool IsHungerWeak() const { return Hunger < HungerWeakThreshold; }
 
     void DrainHunger(float V)   { Hunger = FMath::Max(0.f, Hunger - V); }
     void RestoreHunger(float V) { Hunger = FMath::Min(MaxHunger, Hunger + V); }

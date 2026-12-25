@@ -346,7 +346,7 @@ void USpecialStatusComponent::RecalcAggregates()
     float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f, HitPen = 0.f;
     bool bImmob = false, bNoSkills = false, bNoMP = false;
     bool bSuperArmor = false, bEthereal = false, bInvinc = false;
-    bool bBasicRes = false, bAdvRes = false, bNoNear = false;
+    bool bBasicRes = false, bAdvRes = false, bNoNear = false, bNoHeal = false;
 
     if (ElementalAura)
     {
@@ -378,6 +378,7 @@ void USpecialStatusComponent::RecalcAggregates()
         bBasicRes   |= E->GetHasBasicElemResistance();
         bAdvRes     |= E->GetHasAdvancedElemResistance();
         bNoNear     |= E->GetRemovesNearDeathProtection();
+        bNoHeal     |= E->GetBlocksHealing();
     }
 
     // 霸體覆蓋所有行動/技能封鎖
@@ -409,6 +410,7 @@ void USpecialStatusComponent::RecalcAggregates()
     VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
     bBlind                  = HasStatus(AbnormalStatusId::Blind);
     bNoNearDeathProtection  = bNoNear;
+    bBlocksHealing          = bNoHeal;
     {
         const bool bNewGlow = HasStatus(AbnormalStatusId::Glowing);
         if (bNewGlow != bGlowing) { bGlowing = bNewGlow; UpdateGlowVisual(bGlowing); }

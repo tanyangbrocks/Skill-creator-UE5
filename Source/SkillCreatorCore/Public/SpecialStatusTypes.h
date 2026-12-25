@@ -72,6 +72,7 @@ public:
     virtual bool  GetHasAdvancedElemResistance() const { return false; }  // 進階元素抵抗
     virtual float GetHitRatePenalty()            const { return 0.f;  }  // 命中率懲罰（沙塵）
     virtual bool  GetRemovesNearDeathProtection() const { return false; } // 凋零：移除週期傷害的「瀕死停止」
+    virtual bool  GetBlocksHealing()             const { return false; }  // 飢餓：所有回血手段無效（2026-12-25）
 
     // ── 快照支援 ──────────────────────────────────────────────────────────
     virtual float GetAccumulatedState()            const { return 0.f; }

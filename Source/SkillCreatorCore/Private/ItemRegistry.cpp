@@ -141,13 +141,13 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeFixturePlaceable(EItemId::PlaceableWoodWorkbench, INVTEXT("木工作臺")));
 
     // 道具（消耗品，左鍵使用）
-    { FItemData Berry = MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")); Berry.bIsFood = true; Set(MoveTemp(Berry)); }   // 食物類
+    { FItemData Berry = MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")); Berry.bIsFood = true; Berry.FoodSatiety = 6.f; Set(MoveTemp(Berry)); }   // 食物類
 
     // 樹木產物（W-A）
     Set(MakeMoldablePlaceable(EItemId::OakLog,    INVTEXT("橡木原木"), EMaterialType::Wood));
     Set(MakeMoldablePlaceable(EItemId::FallenLeaf,INVTEXT("落葉"),     EMaterialType::FallenLeaf));
     Set(MakeMat(EItemId::OakSapling, INVTEXT("橡木樹苗")));
-    Set(MakeConsumable(EItemId::OakFruit, INVTEXT("橡木果實")));
+    { FItemData Fruit = MakeConsumable(EItemId::OakFruit, INVTEXT("橡木果實")); Fruit.bIsFood = true; Fruit.FoodSatiety = 8.f; Set(MoveTemp(Fruit)); }   // 食物類
 
     // 地表植物（W-G）
     Set(MakeMat(EItemId::Weed, INVTEXT("雜草")));  // Entity 採集掉落，不可放置

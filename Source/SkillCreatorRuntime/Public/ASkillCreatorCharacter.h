@@ -349,6 +349,8 @@ private:
 
     // B-4: HP/MP 0.5s regen 計時器（對應設計文件「每 0.5 秒恢復一次」）
     void TickRegen();
+    bool  IsHealingBlocked() const;   // 飢餓期間回血無效（定義在 .cpp，避免標頭需要 USpecialStatusComponent 完整型別）
+    float HungerWeakTimer = 0.f;   // 飽足 <30 時距離下一層虛弱的倒數（0＝立刻加）
     FTimerHandle RegenTimerHandle;
 
     // S-4 防禦/彈反計時器（6 幀 @ 60fps ≈ 100ms）
@@ -368,6 +370,7 @@ private:
     virtual void RestoreHp(float Amount) override
     {
         if (CurrentHp <= 0.f) return;
+        if (IsHealingBlocked()) return;   // 飢餓：所有回血無效
         CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount));
         OnHpChanged.Broadcast(CurrentHp);
     }

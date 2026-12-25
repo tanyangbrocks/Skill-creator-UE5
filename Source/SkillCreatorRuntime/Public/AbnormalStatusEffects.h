@@ -59,6 +59,7 @@ namespace AbnormalStatusId
     static const FName Tracked      = TEXT("Tracked");      // 被追蹤
     static const FName CritWound    = TEXT("CritWound");    // 重創
     static const FName Excitement   = TEXT("Excitement");   // 興奮
+    static const FName Starvation   = TEXT("Starvation");   // 飢餓（2026-12-25；飽足＝0；尾端追加）
 }
 
 // ── 週期傷害基底（內部用）────────────────────────────────────────────────────
@@ -137,6 +138,30 @@ public:
         while (TickTimer >= TickInterval)
         {
             TickTimer -= TickInterval;
+            Target->TakeDirectDamage(Target->GetMaxHp() * DmgRatio);
+        }
+    }
+};
+
+// 飢餓（2026-12-25 你定；docs/設定-食物與藥水.md §八）：飽足＝0 時由角色 Tick 套用、飽足 >0 移除。
+// 每秒扣最大生命 5%（真實傷害，可致命、不受瀕死停止；無敵不擋），且所有回血手段無效。
+class FStarvationStatus final : public FAbnormalStatusEffect
+{
+    float TickTimer = 0.f;
+public:
+    static constexpr float Interval = 1.f;
+    static constexpr float DmgRatio = 0.05f;
+    FStarvationStatus() { RemainingDuration = 1e30f; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Starvation; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("飢餓")); }
+    bool  GetBlocksHealing() const override { return true; }
+    void OnProcess(float DeltaTime, IElementalTarget* Target) override
+    {
+        if (!Target) return;
+        TickTimer += DeltaTime;
+        while (TickTimer >= Interval)
+        {
+            TickTimer -= Interval;
             Target->TakeDirectDamage(Target->GetMaxHp() * DmgRatio);
         }
     }

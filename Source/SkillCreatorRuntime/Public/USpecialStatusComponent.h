@@ -55,6 +55,7 @@ public:
     int32 VisionBlackLayers        = 0;     // 視線遮蔽：黑 的層數（0～3）
     bool  bBlind                   = false; // 失明
     bool  bNoNearDeathProtection   = false; // 凋零：週期傷害沒有「瀕死停止」
+    bool  bBlocksHealing           = false; // 飢餓：所有回血手段無效（RestoreHp、自然回血都要看）
     float TotalHitRatePenalty      = 0.f;   // 命中率懲罰加總（沙塵）
     bool  bGlowing                 = false; // 發光：可被透視、醒目標記、不顯示名稱與血量（UI 讀這個旗標）
 
