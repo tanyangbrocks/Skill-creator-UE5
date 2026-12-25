@@ -92,6 +92,12 @@ void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
     if (Final > 0.f) Target.ApplyFinalDamage(Final);
 }
 
+void FCombatResolver::DealTrueDamage(ICombatant& Target, float Dmg)
+{
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    Target.ApplyFinalDamage(Dmg);
+}
+
 void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
 {
     const float MassB = B ? B->GetStats().Mass : 0.f;       // nullptr＝牆（無限重）

@@ -27,6 +27,8 @@ struct FCombatResolver
     //   ResolveCollision：A 與 B 相撞（B 傳 nullptr＝撞牆）；依 ImpactDamage::Collision 算總動能再按質量反比分配，並各自 DealImpactDamage。
     //   ResolveItemCollision：物品撞到 Victim（物品沒有血量，只算 Victim 的那份）。
     static void DealImpactDamage(ICombatant& Target, float Dmg);
+    // 真實傷害（2026-12-25，現象系統的領域用）：擋無敵，其餘全不吃（防禦、抗性、閃避、暴擊、增傷都不算）。
+    static void DealTrueDamage(ICombatant& Target, float Dmg);
     static void ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec);
     static void ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec);
     // 2026-12-25：兩者「原速度」都納入的版本（相對速度＝A 沿 Dir 的速度 − B 沿 Dir 的速度），並做動量傳遞：

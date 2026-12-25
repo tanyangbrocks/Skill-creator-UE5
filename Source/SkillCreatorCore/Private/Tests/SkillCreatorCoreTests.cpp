@@ -18,6 +18,7 @@
 #include "ElementCounter.h"
 #include "ImpactDamage.h"
 #include "Knockback.h"
+#include "Phenomenon.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -405,6 +406,28 @@ bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
     const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f);
     TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人約 22 點"), FMath::IsNearlyEqual(Heavy.DamageA, 22.0f, 0.5f));
     TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  現象（docs/設定-現象.md；2026-12-25）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Phenomenon,
+    "SkillCreatorCore.Phenomenon.Numbers",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
+{
+    using namespace Phenomenon;
+    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), 6.f);
+    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), 16.f);
+    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), 40.f);
+    TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
+    TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
+                                       && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
+    TestEqual(TEXT("調和：最大生命 200 → 傷害 2"),  HarmonyAmount(200.f, true), 2.f);
+    TestEqual(TEXT("調和：最大生命 200 → 治療 −2"), HarmonyAmount(200.f, false), -2.f);
+    TestEqual(TEXT("調和：最大生命很小至少 1 點"),   HarmonyAmount(10.f, true), 1.f);
     return true;
 }
 

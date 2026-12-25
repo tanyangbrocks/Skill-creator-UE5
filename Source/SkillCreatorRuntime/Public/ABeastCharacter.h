@@ -169,6 +169,8 @@ public:
     virtual AActor*                AsActor()               override { return this; }
     virtual IElementalTarget*      AsElementalTarget()     override { return this; }
     virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg); }
+    virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual float GetStatusDefensePenalty()   const override;
     virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;

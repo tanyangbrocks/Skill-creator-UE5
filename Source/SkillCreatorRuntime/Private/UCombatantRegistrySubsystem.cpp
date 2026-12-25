@@ -37,6 +37,14 @@ ICombatant* UCombatantRegistrySubsystem::FindAnyAt(FGridPos Pos, const ICombatan
     return nullptr;
 }
 
+TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllAlive() const
+{
+    TArray<ICombatant*> Out;
+    for (ICombatant* C : Combatants)
+        if (C && C->IsAlive()) Out.Add(C);
+    return Out;
+}
+
 TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllHostile() const
 {
     TArray<ICombatant*> Out;

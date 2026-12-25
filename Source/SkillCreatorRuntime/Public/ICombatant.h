@@ -8,6 +8,7 @@
 #include "AttackerInfo.h"
 
 class UElementalAuraComponent;
+class USpecialStatusComponent;
 class AActor;
 
 // 「能參與戰鬥」的能力契約（純 C++ 介面，SkillCreatorRuntime）。
@@ -70,6 +71,12 @@ public:
     // 動量傳遞（2026-12-25）：目前被擊退中的水平速度（格座標 X、Z；格/秒；沒在擊退＝0）與取消擊退。
     virtual FVector2D GetKnockbackVelocity() const { return FVector2D::ZeroVector; }
     virtual void CancelKnockbackMotion() {}
+
+    // ── 現象系統用（2026-12-25）──────────────────────────────────
+    // RestoreHp：治療（調和領域等）；超過最大生命則夾住。預設不做事，三個角色類別覆寫。
+    virtual void RestoreHp(float Amount) {}
+    // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 
     // ── FCombatResolver 呼叫點 ──────────────────────────────────
     // Resolver 算完最終傷害後呼叫此方法；各類別在此扣 HP、ActionBus、觸發死亡

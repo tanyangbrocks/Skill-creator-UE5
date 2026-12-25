@@ -40,6 +40,11 @@ enum class EMaterialType : uint8
     // 不可採、不影響 Greedy Meshing 顯示——Actor 自己有 mesh，見 docs/plan-item-crafting-system.md §六）
     Fixture         = 17,
     FallenLeaf      = 18,  // 落葉 tile（可放置可塑形；EItemId::FallenLeaf 物品放回地面即此材質）
+    // 2026-12-25（元素反應補完用；docs/設定-元素作用與克制.md §九；程式未編譯）
+    Ice             = 19,  // 冰（Static；Water 的 FreezeToMaterial、Melt 回 Water；表面很滑）
+    Mist            = 20,  // 霧氣（Gas；濃霧反應；接觸＝視線遮蔽：霧）
+    Miasma          = 21,  // 瘴氣（Gas；腐化、毒瘴、磷光等；接觸＝中毒）
+    Wood_Rotten     = 22,  // 腐木（Static；腐化、朽木；可燃）
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

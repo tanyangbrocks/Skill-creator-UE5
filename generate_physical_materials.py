@@ -36,6 +36,10 @@ MATERIALS = {
     "PM_Ore_MagicCrystal":        (0.30,        0.35),   # 魔法水晶：對齊 registry P-16
     "PM_Fixture":                 (0.20,        0.60),   # 固定物：通用
     "PM_FallenLeaf":              (0.10,        0.60),   # 落葉：軟緩衝
+    "PM_Ice":                     (0.05,        0.05),   # 冰：很滑、幾乎不彈
+    "PM_Mist":                    (0.00,        0.00),   # 氣體：佔位
+    "PM_Miasma":                  (0.00,        0.00),   # 氣體：佔位
+    "PM_Wood_Rotten":             (0.05,        0.60),   # 腐木：軟、無彈性
     "PM_Default":                 (0.20,        0.60),   # fallback：未映射材質
 }
 

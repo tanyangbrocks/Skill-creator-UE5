@@ -364,6 +364,13 @@ private:
     float   KnockDone     = 0.f;                   // 已換算過的位移（格）
     void    TickKnockback(float DeltaTime);
     void    ApplyMeleeKnockback(ICombatant* Target, float P);
+    virtual void RestoreHp(float Amount) override
+    {
+        if (CurrentHp <= 0.f) return;
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount));
+        OnHpChanged.Broadcast(CurrentHp);
+    }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual FVector2D GetKnockbackVelocity() const override
     {
         if (!bKnockActive) return FVector2D::ZeroVector;

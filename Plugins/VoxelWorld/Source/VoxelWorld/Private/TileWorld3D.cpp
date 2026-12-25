@@ -247,6 +247,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     FChunk3D&  C  = *GetOrCreateChunk(CC);
     FTileCell& Cell = C.CellAt(LC.X, LC.Y, LC.Z);
     Cell.MaterialID = static_cast<uint8>(Mat);
+    if (!TileOverrides.IsEmpty()) TileOverrides.Remove(FIntVector(x, y, z));   // 材質被換掉＝臨時覆蓋一併清除
     // P-10: GasLifetime — 氣體以 GasLifetime 為 CA_State 初始壽命（僅在呼叫端未指定時使用）
     if (CA_StateInit == 0)
     {
@@ -356,9 +357,109 @@ void FTileWorld3D::SetOccupied(int32 x, int32 y, int32 z)
 // CA Tick
 // ============================================================
 
+// ── 材質臨時屬性覆蓋（2026-12-25）──────────────────────────────────────────
+void FTileWorld3D::ApplyTileOverride(int32 x, int32 y, int32 z, const FTileOverride& O, float DurationSec)
+{
+    if (!InBounds(x, y, z) || DurationSec <= 0.f) return;
+    const FIntVector Key(x, y, z);
+    const double Expire = FPlatformTime::Seconds() + DurationSec;
+    if (FTileOverride* Old = TileOverrides.Find(Key))
+    {
+        Old->LuminanceDelta += O.LuminanceDelta;
+        Old->HardnessMul    *= O.HardnessMul;
+        if (O.HardnessSet >= 0.f)      Old->HardnessSet = O.HardnessSet;
+        Old->BrittlenessMul *= O.BrittlenessMul;
+        if (O.ConductivitySet >= 0.f)  Old->ConductivitySet = O.ConductivitySet;
+        if (O.ContactSet >= 0)         Old->ContactSet = O.ContactSet;
+        Old->ExpireAt = FMath::Max(Old->ExpireAt, Expire);
+    }
+    else
+    {
+        FTileOverride N = O;
+        N.ExpireAt = Expire;
+        TileOverrides.Add(Key, N);
+    }
+    DirtyChunks.Add(WorldToChunk(x, y, z));
+}
+
+int32 FTileWorld3D::ApplyTileOverrideSphere(int32 cx, int32 cy, int32 cz, int32 Radius, const FTileOverride& O,
+                                            float DurationSec, TFunction<bool(EMaterialType)> Filter)
+{
+    int32 Count = 0;
+    const int32 R2 = Radius * Radius;
+    for (int32 dx = -Radius; dx <= Radius; ++dx)
+    for (int32 dy = -Radius; dy <= Radius; ++dy)
+    for (int32 dz = -Radius; dz <= Radius; ++dz)
+    {
+        if (dx*dx + dy*dy + dz*dz > R2) continue;
+        const int32 x = cx + dx, y = cy + dy, z = cz + dz;
+        if (!InBounds(x, y, z)) continue;
+        const EMaterialType M = GetTile(x, y, z);
+        if (M == EMaterialType::Air) continue;
+        if (Filter && !Filter(M)) continue;
+        ApplyTileOverride(x, y, z, O, DurationSec);
+        ++Count;
+    }
+    return Count;
+}
+
+FMaterialData FTileWorld3D::GetEffectiveMaterialData(int32 x, int32 y, int32 z) const
+{
+    FMaterialData D = FMaterialRegistry::Get(GetTile(x, y, z));
+    if (TileOverrides.IsEmpty()) return D;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+    {
+        D.LuminanceLevel = static_cast<uint8>(FMath::Clamp<int32>(D.LuminanceLevel + O->LuminanceDelta, 0, 15));
+        D.Hardness       = O->HardnessSet >= 0.f ? O->HardnessSet : D.Hardness * O->HardnessMul;
+        D.Brittleness   *= O->BrittlenessMul;
+        if (O->ConductivitySet >= 0.f) D.ElectricalConductivity = O->ConductivitySet;
+        if (O->ContactSet >= 0)        D.ContactEffect = static_cast<EContactEffect>(O->ContactSet);
+    }
+    return D;
+}
+
+uint8 FTileWorld3D::GetEffectiveLuminance(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.LuminanceLevel;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        return static_cast<uint8>(FMath::Clamp<int32>(Base.LuminanceLevel + O->LuminanceDelta, 0, 15));
+    return Base.LuminanceLevel;
+}
+
+float FTileWorld3D::GetEffectiveConductivity(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.ElectricalConductivity;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        if (O->ConductivitySet >= 0.f) return O->ConductivitySet;
+    return Base.ElectricalConductivity;
+}
+
+float FTileWorld3D::GetEffectiveHardness(int32 x, int32 y, int32 z, const FMaterialData& Base) const
+{
+    if (TileOverrides.IsEmpty()) return Base.Hardness;
+    if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
+        return O->HardnessSet >= 0.f ? O->HardnessSet : Base.Hardness * O->HardnessMul;
+    return Base.Hardness;
+}
+
+void FTileWorld3D::PruneTileOverrides()
+{
+    if (TileOverrides.IsEmpty()) return;
+    const double Now = FPlatformTime::Seconds();
+    for (auto It = TileOverrides.CreateIterator(); It; ++It)
+    {
+        if (It.Value().ExpireAt <= Now)
+        {
+            DirtyChunks.Add(WorldToChunk(It.Key().X, It.Key().Y, It.Key().Z));
+            It.RemoveCurrent();
+        }
+    }
+}
+
 void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 SimRadius)
 {
     ++Frame;
+    PruneTileOverrides();
 
     // M-10 Phase 3：GPU CA zone 跟著玩家所在 chunk 移動（ActiveCX/Y/Z 就是呼叫端算好的玩家
     // chunk 座標，見 AVoxelWorldActor.cpp 的 PCX/PCY/PCZ），取 chunk 中心當 zone 中心。
@@ -627,7 +728,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     if (Cell.CA_State == 0)
     {
         if      (Mat == EMaterialType::Fire)  SetTile(x, y, z, EMaterialType::Ash);
-        else if (Mat == EMaterialType::Steam) SetTile(x, y, z, EMaterialType::Air);
+        else                                  SetTile(x, y, z, EMaterialType::Air);   // 其餘氣體（蒸氣、霧氣、瘴氣…）壽命到就消散
     }
 }
 
@@ -912,7 +1013,7 @@ void FTileWorld3D::PropagateThunder(int32 x, int32 y, int32 z, float Threshold, 
         ++Steps;
 
         const FMaterialData& D = FMaterialRegistry::Get(GetTile(Cur.X, Cur.Y, Cur.Z));
-        if (D.ElectricalConductivity < Threshold) continue;
+        if (GetEffectiveConductivity(Cur.X, Cur.Y, Cur.Z, D) < Threshold) continue;   // 含臨時覆蓋（超導等）
 
         for (int32 i = 0; i < 6; ++i)
         {

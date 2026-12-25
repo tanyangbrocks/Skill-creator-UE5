@@ -28,6 +28,8 @@ public:
 
     // 回傳場景中所有 IsHostile()==true 且 IsAlive()==true 的 ICombatant
     TArray<ICombatant*> GetAllHostile() const;
+    // 場景中所有存活的 ICombatant（不分敵我，含玩家與 NPC）；領域、雷暴等現象用
+    TArray<ICombatant*> GetAllAlive() const;
 
 private:
     // raw ptr：BeginPlay→EndPlay 期間保證有效；EndPlay 的 Unregister 確保不懸空

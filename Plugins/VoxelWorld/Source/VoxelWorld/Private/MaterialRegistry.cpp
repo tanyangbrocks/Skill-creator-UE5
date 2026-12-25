@@ -41,9 +41,9 @@ static const FMaterialData GMatData[] =
     { P::Powder, 6.0f, false, 0,   0,   E::Earth, true,  0.5f, 0, 0.2f, 0.f,  255, I::FragmentSand,  false, EMaterialCategory::Soil,  0.4f },
 
     // ID  5 — Water（H-6：Opacity 140 + bIsTransparent；Godot MaterialRegistry.cs:16-17）
-    // ElecCond 0.8；FreezeToMaterial=Air（Ice 材質待新增）；Stickyness 0.3
+    // ElecCond 0.8；FreezeToMaterial=Ice（2026-12-25 冰材質建立）；Stickyness 0.3
     { P::Liquid, 1.0f, false, 0,   0,   E::Water, false, 0.f,  0, 0.f,  0.2f, 140, I::None,          true,  EMaterialCategory::None,  1.0f,
-      -1.f, M::Air, M::Air, 0.8f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.3f },
+      -1.f, M::Air, M::Ice, 0.8f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Air, EC::None, 1.0f, 0.3f },
 
     // ID  6 — Lava（H-6：Godot 未標 IsTransparent，完全不透明；Godot MaterialRegistry.cs:18-19）
     // FreezeToMaterial=Stone_Cobble；LuminanceLevel=15；LiquidFlowSpeed=0.333（Godot TileWorld3D.cs:265 每3幀）
@@ -114,6 +114,28 @@ static const FMaterialData GMatData[] =
     // Density 0.2；AutoIgn 180°C
     { P::Static, 0.2f, true,  10,  30,  E::Wood,  true,  0.2f, 0, 0.1f, 0.f,  210, I::FallenLeaf,    false, EMaterialCategory::Wood,  0.6f,
       180.f },
+
+    // ── 2026-12-25 新增（元素反應補完；數值【我補的，待確認】，見 docs/設定-元素作用與克制.md §七之二與 §九）──
+    // ID 19 — Ice（冰）：Density 0.92；Melt→Water；Slippery 0.8（很滑）；Brittleness 1.6（易碎）；ElecCond 0.1
+    { P::Static, 0.92f, false, 0,   0,   E::Ice,   true,  1.f,  0, 0.3f, 0.2f, 200, I::None,          true,  EMaterialCategory::None,  1.6f,
+      -1.f, M::Water, M::Air, 0.1f, 0,
+      1.0f, 0.f, 1.0f, 1.0f, 0, M::Air,
+      EC::None, 1.0f, 0.f, 0.8f, 0.05f },
+
+    // ID 20 — Mist（霧氣）：Gas；Density 0.002；GasLifetime 255（CA_State 為 uint8，上限 255）；接觸＝FogVision
+    { P::Gas,  0.002f, false, 0,   0,   E::Water, false, 0.f,  0, 0.f,  0.f,  120, I::None,          true,  EMaterialCategory::None,  1.0f,
+      -1.f, M::Air, M::Air, 0.2f, 0,
+      1.0f, 0.f, 0.3f, 1.2f, 255, M::Air, EC::FogVision },
+
+    // ID 21 — Miasma（瘴氣）：Gas；Density 0.003；GasLifetime 190；接觸＝中毒；DangerFlags bit2（毒）
+    { P::Gas,  0.003f, false, 0,   0,   E::Poison, false, 0.f, 0, 0.f,  0.f,  160, I::None,          true,  EMaterialCategory::None,  1.0f,
+      -1.f, M::Air, M::Air, 0.f, 0,
+      1.0f, 0.f, 0.2f, 0.8f, 190, M::Air, EC::Poison, 1.0f, 0.f, 0.f, 0.f, 1.0f, 0, 0b0100 },
+
+    // ID 22 — Wood_Rotten（腐木）：Density 0.4；可燃 40~120；AutoIgn 200°C；破壞留灰
+    { P::Static, 0.4f, true,  40,  120, E::Poison, true,  0.6f, 0, 0.2f, 0.f,  255, I::FragmentWood,  false, EMaterialCategory::Wood,  1.4f,
+      200.f, M::Air, M::Air, 0.f, 0,
+      1.0f, 0.f, 1.0f, 1.0f, 0, M::Ash },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -164,6 +186,10 @@ static const FLinearColor GMatColors[] =
     FLinearColor(0.60f, 0.40f, 1.00f, 0.82f),  // 16: Ore_MagicCrystal (purple)
     FLinearColor(0.40f, 0.40f, 0.45f, 1.f),    // 17: Fixture (slate grey，通常被 Actor mesh 蓋住看不到)
     FLinearColor(0.55f, 0.38f, 0.12f, 0.82f),  // 18: FallenLeaf (橘褐，半透明)
+    FLinearColor(0.65f, 0.85f, 0.95f, 0.78f),  // 19: Ice (淡冰藍，半透明)
+    FLinearColor(0.85f, 0.88f, 0.90f, 0.47f),  // 20: Mist (白灰，透明度 0.47)
+    FLinearColor(0.45f, 0.65f, 0.35f, 0.63f),  // 21: Miasma (紫綠，透明度 0.63)
+    FLinearColor(0.30f, 0.18f, 0.22f, 1.f),    // 22: Wood_Rotten (暗褐帶紫，不透明)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -188,6 +214,7 @@ static const TCHAR* const GMatNames[] =
     TEXT("水"),       TEXT("熔岩"),   TEXT("木頭"),   TEXT("樹葉"),   TEXT("鐵礦石"),
     TEXT("金礦石"),   TEXT("火焰"),   TEXT("蒸汽"),   TEXT("灰燼"),   TEXT("煤礦"),
     TEXT("銅礦石"),   TEXT("魔法水晶"), TEXT("固定物"), TEXT("落葉"),
+    TEXT("冰"),       TEXT("霧氣"),   TEXT("瘴氣"),   TEXT("腐木"),
 };
 
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
@@ -237,6 +264,10 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Ore_MagicCrystal: return PHYS_MAT_PATH("PM_Ore_MagicCrystal");
     case EMaterialType::Fixture:          return PHYS_MAT_PATH("PM_Fixture");
     case EMaterialType::FallenLeaf:       return PHYS_MAT_PATH("PM_FallenLeaf");
+    case EMaterialType::Ice:              return PHYS_MAT_PATH("PM_Ice");
+    case EMaterialType::Mist:             return PHYS_MAT_PATH("PM_Mist");
+    case EMaterialType::Miasma:           return PHYS_MAT_PATH("PM_Miasma");
+    case EMaterialType::Wood_Rotten:      return PHYS_MAT_PATH("PM_Wood_Rotten");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -278,6 +309,9 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         break;
     case EMaterialType::Ash:
         Out.Add(FItemDrop(EItemId::BlockAsh, 1, 1));
+        break;
+    case EMaterialType::Wood_Rotten:
+        Out.Add(FItemDrop(EItemId::BlockAsh, 1, 1));   // 腐木採下來只剩灰（暫定）
         break;
     // 礦石數量對齊 Godot MaterialRegistry.cs:56-69（Coal/Copper/Iron 皆 1~2，原 UE5 誤填 1~3）
     case EMaterialType::Ore_Iron:

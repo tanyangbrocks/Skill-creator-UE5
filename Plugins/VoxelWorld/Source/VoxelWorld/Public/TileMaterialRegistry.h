@@ -30,7 +30,7 @@ class VOXELWORLD_API UTileMaterialRegistry : public UDataAsset
 {
 	GENERATED_BODY()
 public:
-	// 長度應等於 (int32)EMaterialType::Count（共 19 格：ID 0-18 + FallenLeaf）
+	// 長度應等於 (int32)EMaterialType::Count（共 23 格：ID 0-22，2026-12-25 追加 Ice／Mist／Miasma／Wood_Rotten；缺的 Entry 會退回預設 VoxelMaterial）
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TArray<FTileMaterialEntry> Entries;
 

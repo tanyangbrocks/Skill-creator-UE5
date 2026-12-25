@@ -757,7 +757,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
     const FGridPos Pos = WorldScale::WorldToTile(GetActorLocation(), TW->Height);
     const EMaterialType CurTileMat  = TW->GetTile(Pos.X, Pos.Y, Pos.Z);     // 身體所在格
     const EMaterialType FloorMat    = TW->GetTile(Pos.X, Pos.Y + 1, Pos.Z); // 腳下格（UE5 Y-down）
-    const FMaterialData& CurData    = FMaterialRegistry::Get(CurTileMat);
+    const FMaterialData  CurData    = TW->GetEffectiveMaterialData(Pos.X, Pos.Y, Pos.Z);   // 含臨時覆蓋（汙濁等）
     const FMaterialData& FloorData  = FMaterialRegistry::Get(FloorMat);
 
     // 原有 DPS（Fire/Lava 接觸傷害）
@@ -1726,7 +1726,7 @@ void ASkillCreatorCharacter::OnMine()
     }
     MiningProgress += SpeedMult * GetWorld()->GetDeltaSeconds() * 60.f;
 
-    if (MiningProgress < MatData.Hardness)
+    if (MiningProgress < TW->GetEffectiveHardness(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MatData))   // 含臨時覆蓋（蝕金、凍土等）
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
