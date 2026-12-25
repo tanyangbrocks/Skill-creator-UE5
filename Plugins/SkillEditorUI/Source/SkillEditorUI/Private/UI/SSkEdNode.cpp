@@ -1,5 +1,6 @@
 #include "UI/SSkEdNode.h"
 #include "UI/SkEdMaterial.h"
+#include "UI/SkEdUiBase.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SComboButton.h"
@@ -1114,6 +1115,31 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const FLinearColor Edge0 = bBad ? Rgb(0xEF6A6A) : Rgb(0x7A5C24);
 	const FLinearColor Edge1 = bBad ? Rgb(0xFF9A9A) : Rgb(0xE9CF86);
 	const FLinearColor Edge2 = bBad ? Rgb(0xEF6A6A) : Rgb(0xA8812F);
+	// 外殼底圖（原型 .node 截圖：金框、角飾、深色底；外擴 6）。選取或連上時再疊金屬高光掃過。壞節點仍走紅框備援。
+	const FSlateBrush* Shell = bBad ? nullptr : SkEdUI::UiBase(TEXT("UIB_Node"));
+	if (Shell)
+	{
+		// 落影用程式疊（底圖不含大範圍柔影：整張大圖的透明外圈在引擎裡被畫成一個灰方塊）
+		P.Round(FVector2D(-10.f, -2.f), Size + FVector2D(20.f, 20.f), 24.f, FLinearColor(0.f, 0.f, 0.08f, 0.10f));
+		P.Round(FVector2D(-5.f, 1.f), Size + FVector2D(10.f, 12.f), 19.f, FLinearColor(0.f, 0.f, 0.08f, 0.14f));
+		P.Next();
+		P.ImageHalf(FVector2D(-6.f, -6.f), Size + FVector2D(12.f, 12.f), Shell, FLinearColor::White);
+		P.Next();
+		if ((bSel || bLive) && GoldMat.Init(TEXT("/Game/VFX/M_UI_GoldFrame.M_UI_GoldFrame")))
+		{
+			GoldMat.Scalar(TEXT("SizeX"), static_cast<float>(Size.X));
+			GoldMat.Scalar(TEXT("SizeY"), static_cast<float>(Size.Y));
+			GoldMat.Scalar(TEXT("Radius"), 14.f);
+			GoldMat.Scalar(TEXT("Width"), 3.f);
+			GoldMat.Scalar(TEXT("Sheen"), std::fmod(T / 5.f, 2.2f) - 0.6f);
+			GoldMat.Scalar(TEXT("SheenStrength"), 0.6f);
+			GoldMat.Scalar(TEXT("Brightness"), 1.f);
+			GoldMat.Scalar(TEXT("Alpha"), 1.f);
+			P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor::White);
+		}
+	}
+	else
+	{
 	if (!bBad && GoldMat.Init(TEXT("/Game/VFX/M_UI_GoldFrame.M_UI_GoldFrame")))
 	{
 		// 原型 --gold：135 度五色金屬漸層 3px 邊；選取或已連上的節點每 5 秒有一道高光掃過
@@ -1135,12 +1161,15 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 		P.Round(FVector2D(1.8f, 1.8f), Size - FVector2D(3.6f, 3.6f), 12.f, Edge2);
 	}
 	P.Round(FVector2D(3.f, 3.f), Size - FVector2D(6.f, 6.f), 11.f, Rgb(0x102048, 0.92f));
+	}
 	P.Next();
 
+	const float W = static_cast<float>(Size.X), H = static_cast<float>(Size.Y);
+	if (!Shell)
+	{
 	// 角飾（四角各兩條短線）
 	const FLinearColor Orn = Rgb(0xF0D78D);
 	const float In = 4.f, Arm = 10.f, Th = 2.f;
-	const float W = static_cast<float>(Size.X), H = static_cast<float>(Size.Y);
 	P.Rect(FVector2D(In, In), FVector2D(Arm, Th), Orn); P.Rect(FVector2D(In, In), FVector2D(Th, Arm), Orn);
 	P.Rect(FVector2D(W - In - Arm, In), FVector2D(Arm, Th), Orn); P.Rect(FVector2D(W - In - Th, In), FVector2D(Th, Arm), Orn);
 	P.Rect(FVector2D(In, H - In - Th), FVector2D(Arm, Th), Orn); P.Rect(FVector2D(In, H - In - Arm), FVector2D(Th, Arm), Orn);
@@ -1151,6 +1180,11 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	P.Rect(FVector2D(W * 0.5f - 17.f, -4.f), FVector2D(34.f, 4.f), Gold);
 	P.Rect(FVector2D(W * 0.5f - 11.f, -8.f), FVector2D(22.f, 4.f), Gold);
 	P.Rect(FVector2D(W * 0.5f - 3.f, -11.f), FVector2D(6.f, 3.f), Gold);
+	}
+	else
+	{
+		P.Image(FVector2D(W * 0.5f - 24.f, -18.f), FVector2D(48.f, 24.f), SkEdUI::UiBase(TEXT("UIB_NodeCrown")), FLinearColor::White);
+	}
 
 	// 連上後的光環：金色亮點沿外緣繞行，拖著淡尾（原型 .halo，3.6 秒一圈）
 	if (bLive && !HaloMat.Ok())   // 材質光環載入失敗時才用點列備援，避免兩套光環同時出現

@@ -17,6 +17,10 @@
 #include "UI/SkEdDragDrop.h"
 #include "UI/SkEdPaint.h"
 #include "UI/SkEdTip.h"
+#include "UI/SkEdUiBase.h"
+#include "Engine/Texture2D.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SDPIScaler.h"
 
 using namespace SkEdUI;
 
@@ -313,7 +317,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	case EStyle::Mod:
 		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
 		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
-	default: Edge = 0xD8B868; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
+	default: Edge = 0x8A96B4; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
 	}
 	const float Dim = bLocked ? 0.5f : 1.f;
 	TSharedRef<SWidget> FillWidget = SNullWidget::NullWidget;
@@ -329,22 +333,24 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	{
 		FillWidget = SNew(SSkEdGradFill).A(0x8C96AC).B(0x667189).C(0x465069).Angle(150.f).MidPos(0.42f).Radius(9.f).Grain(0.14f).Dim(Dim);
 	}
-	ChildSlot
-	[
-		SNew(SBox).MinDesiredHeight(92.f)
+	const bool bImg = (St == EStyle::Totem || St == EStyle::Action || St == EStyle::Flow)
+		&& SkEdUI::UiBase(St == EStyle::Action ? TEXT("UIB_TileAct") : St == EStyle::Flow ? TEXT("UIB_TileFlow") : TEXT("UIB_Tile")) != nullptr;
+	if (bImg) { FillWidget = SNullWidget::NullWidget; }
+	TSharedRef<SWidget> Body =
+		SNew(SBox).MinDesiredHeight(bImg ? 84.f : 92.f)
 		[
 		SNew(SBorder).BorderImage(RoundBrush(10.f))
-			.BorderBackgroundColor_Lambda([this, Edge, Dim]() { return Rgb(Edge, (IsHovered() && !bLocked ? 0.95f : 0.6f) * Dim); })
+			.BorderBackgroundColor_Lambda([this, Edge, Dim, St, bImg]() { if (bImg) { return FLinearColor(0.f, 0.f, 0.f, 0.f); } return Rgb((IsHovered() && !bLocked && St == EStyle::Totem) ? 0xE8D28A : Edge, (IsHovered() && !bLocked ? 0.95f : 0.6f) * Dim); })
 			.Padding(1.f)
 			[
-				SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(Fill, (St == EStyle::Totem || St == EStyle::Action || St == EStyle::Flow) ? 0.f : 0.85f * Dim)).Padding(FMargin(4.f, 12.f, 4.f, 8.f))
+				SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(Fill, (St == EStyle::Totem || St == EStyle::Action || St == EStyle::Flow) ? 0.f : 0.85f * Dim)).Padding(0.f)
 				[
 					SNew(SOverlay)
 					+ SOverlay::Slot()
 					[
 						FillWidget
 					]
-					+ SOverlay::Slot()
+					+ SOverlay::Slot().Padding(FMargin(4.f, 12.f, 4.f, 8.f))
 					[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -354,17 +360,42 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[
-						SNew(SBox).MaxDesiredHeight(32.f)
-						[
-							SNew(STextBlock).Text(FText::FromString(InArgs._Label)).Font(Font(12))
-								.ColorAndOpacity(FSlateColor(Rgb(0xE8EEFF, Dim))).Justification(ETextJustify::Center).AutoWrapText(true)
-						]
+						SNew(STextBlock).Text(FText::FromString(InArgs._Label)).Font(Font(12))
+							.ColorAndOpacity(FSlateColor(Rgb(0xE8EEFF, Dim))).Justification(ETextJustify::Center).AutoWrapText(true)
 					]
 				]
 				]
 			]
-		]
-	];
+		];
+	if (bImg)
+	{
+		ChildSlot
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SDPIScaler).DPIScale(0.5f)   // 2x 底圖：以 0.5 倍繪製，九宮格邊界才是 CSS 原尺寸
+				[
+				SNew(SImage).DesiredSizeOverride(FVector2D(1.0, 1.0))
+					.Image_Lambda([this, St]() -> const FSlateBrush*
+					{
+						if (St == EStyle::Action) { return SkEdUI::UiBase(TEXT("UIB_TileAct")); }
+						if (St == EStyle::Flow) { return SkEdUI::UiBase(TEXT("UIB_TileFlow")); }
+						return SkEdUI::UiBase(bLocked ? TEXT("UIB_TileLock") : IsHovered() ? TEXT("UIB_TileHover") : TEXT("UIB_Tile"));
+					})
+					.ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.5f) : FLinearColor::White; })
+				]
+			]
+			+ SOverlay::Slot().Padding(FMargin(8.f, 8.f, 8.f, 10.f))
+			[
+				Body
+			]
+		];
+	}
+	else
+	{
+		ChildSlot[Body];
+	}
 }
 
 FReply SSkEdTile::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)

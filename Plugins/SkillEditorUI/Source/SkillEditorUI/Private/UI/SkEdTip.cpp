@@ -19,11 +19,11 @@ namespace SkEdUI
 				[
 					SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
 					[
-						SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(10.f, 4.f))
+						SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(14.f, 8.f))
 						[
-							SNew(SBox).MaxDesiredWidth(260.f)
+							SNew(SBox).MaxDesiredWidth(360.f)
 							[
-								SNew(STextBlock).Text(Content).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4))).AutoWrapText(true)
+								SNew(STextBlock).Text(Content).Font(Font(15)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4))).WrapTextAt(340.f)
 							]
 						]
 					]
@@ -51,15 +51,15 @@ namespace SkEdUI
 						SNew(SBorder)
 							.BorderImage(RoundBrush(7.f))
 							.BorderBackgroundColor(Rgb(0x0A1232, 0.96f))
-							.Padding(FMargin(10.f, 4.f))
+							.Padding(FMargin(14.f, 8.f))
 							[
-								SNew(SBox).MaxDesiredWidth(260.f)
+								SNew(SBox).MaxDesiredWidth(360.f)
 									[
 										SNew(STextBlock)
 											.Text(FText::FromString(Text))
-											.Font(Font(12))
+											.Font(Font(15))
 											.ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4)))
-											.AutoWrapText(true)
+											.WrapTextAt(340.f)
 									]
 							]
 					]

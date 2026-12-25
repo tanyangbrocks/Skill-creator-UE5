@@ -1,3 +1,4 @@
+#include "UI/SkEdUiBase.h"
 #include "UI/SSkEdCanvas.h"
 
 #include <algorithm>
@@ -805,12 +806,21 @@ void SSkEdCanvas::PaintPorts(FPainter& P) const
 			const float R = PortRadius * Z;
 			const bool bGate = Port == "Gate";
 			const uint32 Sym = bGate ? 0xFFD84A : (Port == "Else" ? 0xFF9A9A : 0x8DF0B0);
-			// 雙層金邊的圓
+			// 雙層金邊的圓：優先用原型截出的底圖（UIB_Port／UIB_PortGate，含外擴 8 的柔光），載入失敗才退回程式疊圓
 			if (bUsed) P.Disc(Cd, R + 5.f * Z, Rgb(0xFFEBAA, 0.3f));
-			P.Disc(Cd, R, Rgb(0xE9CF86));
-			P.Disc(Cd, R - 1.5f * Z, Rgb(0xA8812F));
-			P.Disc(Cd, R - 3.f * Z, Rgb(bGate ? 0x201A08 : 0x0E1F1A));
-			P.Disc(Cd - FVector2D(R * 0.2, R * 0.25), R * 0.55f, Rgb(bGate ? 0x5A4A1C : 0x2C4D3F, 0.7f));
+			if (const FSlateBrush* PortBase = SkEdUI::UiBase(bGate ? TEXT("UIB_PortGate") : TEXT("UIB_Port")))
+			{
+				const float Hs = R + 8.f * Z;
+				P.Image(Cd - FVector2D(Hs, Hs), FVector2D(Hs * 2.f, Hs * 2.f), PortBase, FLinearColor::White);
+				P.Next();
+			}
+			else
+			{
+				P.Disc(Cd, R, Rgb(0xE9CF86));
+				P.Disc(Cd, R - 1.5f * Z, Rgb(0xA8812F));
+				P.Disc(Cd, R - 3.f * Z, Rgb(bGate ? 0x201A08 : 0x0E1F1A));
+				P.Disc(Cd - FVector2D(R * 0.2, R * 0.25), R * 0.55f, Rgb(bGate ? 0x5A4A1C : 0x2C4D3F, 0.7f));
+			}
 			if (N.Id == HoverPortNode && Port == HoverPortName)
 			{
 				P.Outline(Cd - FVector2D(R + 4.f * Z, R + 4.f * Z), FVector2D((R + 4.f * Z) * 2.0, (R + 4.f * Z) * 2.0), R + 4.f * Z, Rgb(0xFFFFFF, 0.9f), 2.f * Z);

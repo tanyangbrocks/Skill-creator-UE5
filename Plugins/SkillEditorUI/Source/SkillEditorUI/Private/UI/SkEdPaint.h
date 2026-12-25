@@ -104,6 +104,15 @@ namespace SkEdUI
 			}
 			FSlateDrawElement::MakeBox(List, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), Brush, Effect, Color);
 		}
+		// 九宮格底圖（2x 截圖）：以 0.5 倍縮放繪製，邊界與圓角才是 CSS 原尺寸。Size 為最終畫在畫面上的大小。
+		void ImageHalf(FVector2D Pos, FVector2D Size, const FSlateBrush* Brush, const FLinearColor& Color) const
+		{
+			if (!Brush || Color.A <= 0.001f)
+			{
+				return;
+			}
+			FSlateDrawElement::MakeBox(List, Layer, Geo.ToPaintGeometry(Size * 2.0, FSlateLayoutTransform(0.5f, Pos)), Brush, Effect, Color);
+		}
 		FVector2D MeasureText(const FString& Text, const FSlateFontInfo& Font) const
 		{
 			return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);

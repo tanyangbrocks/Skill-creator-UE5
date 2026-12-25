@@ -2,11 +2,13 @@
 #include "SkEdPanelWidget.h"
 #include "UI/SSkEdPanel.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SDPIScaler.h"
 
 namespace
 {
-	// 整體縮放：以 1920×1080 為設計基準。視窗比基準窄時整個面板等比縮小，避免版面被擠壓；
+	// 整體縮放：以 1280×720 為設計基準。視窗比基準窄時整個面板等比縮小，避免版面被擠壓；
 	// 等於或大於基準時維持 1（引擎預設 DPI 曲線已經把高度正規化成 1080）。
 	class SSkEdScaleHost : public SCompoundWidget
 	{
@@ -17,11 +19,25 @@ namespace
 
 		void Construct(const FArguments& InArgs)
 		{
+			// 固定 16:9（1280×720）設計比例：依視窗大小等比縮放、置中，多出來的地方留黑邊；
+			// 視窗不管多寬多扁，面板的版面比例都不會變形。
 			ChildSlot
 			[
-				SNew(SDPIScaler).DPIScale_Lambda([this]() { return Scale; })
+				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 1.f)).Padding(0.f)
 				[
-					InArgs._Content.Widget
+					SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+					[
+						SNew(SBox).WidthOverride_Lambda([this]() { return 1280.f * Scale; }).HeightOverride_Lambda([this]() { return 720.f * Scale; })
+						[
+							SNew(SDPIScaler).DPIScale_Lambda([this]() { return Scale; })
+							[
+								SNew(SBox).WidthOverride(1280.f).HeightOverride(720.f)
+								[
+									InArgs._Content.Widget
+								]
+							]
+						]
+					]
 				]
 			];
 		}
@@ -31,7 +47,7 @@ namespace
 			const FVector2D Size = AllottedGeometry.GetLocalSize();
 			if (Size.X > 1.f && Size.Y > 1.f)
 			{
-				Scale = FMath::Clamp(FMath::Min(Size.X / 1920.f, Size.Y / 1080.f), 0.4f, 1.f);
+				Scale = FMath::Clamp(FMath::Min(Size.X / 1280.f, Size.Y / 720.f), 0.2f, 4.f);
 			}
 		}
 

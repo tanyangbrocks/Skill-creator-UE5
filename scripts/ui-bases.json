@@ -1,0 +1,114 @@
+{
+ "_說明": "每筆＝一張 UE 底圖。html 是放進原型頁截圖的元件（文字、圖示會自動隱藏）；css 是狀態樣式；w/h 是 CSS px；slice 是九宮格邊界（元素邊緣往內多少 CSS px，含圓角）；pad 是外擴（容納陰影）。來源也可以是現成 PNG：給 file 欄位（放在 asset/skill-editor-ui-bases/，檔名 UIB_ 開頭），就不截圖只匯入並套用 slice。",
+ "bases": [
+  {
+   "name": "UIB_Tile",
+   "html": "<div class=\"pitem\"></div>",
+   "w": 96,
+   "h": 96,
+   "slice": 12
+  },
+  {
+   "name": "UIB_TileHover",
+   "html": "<div class=\"pitem\"></div>",
+   "w": 96,
+   "h": 96,
+   "slice": 12,
+   "css": "filter:brightness(1.18);border-color:#d8b868;"
+  },
+  {
+   "name": "UIB_TileLock",
+   "html": "<div class=\"pitem lock\"></div>",
+   "w": 96,
+   "h": 96,
+   "slice": 12
+  },
+  {
+   "name": "UIB_TileAct",
+   "html": "<div class=\"pitem pk-act\"></div>",
+   "w": 96,
+   "h": 96,
+   "slice": 12
+  },
+  {
+   "name": "UIB_TileFlow",
+   "html": "<div class=\"pitem pk-flow\"></div>",
+   "w": 96,
+   "h": 96,
+   "slice": 12
+  },
+  {
+   "name": "UIB_Btn",
+   "html": "<button></button>",
+   "w": 72,
+   "h": 30,
+   "slice": 10
+  },
+  {
+   "name": "UIB_BtnHover",
+   "html": "<button></button>",
+   "w": 72,
+   "h": 30,
+   "slice": 10,
+   "css": "border-color:var(--acc);"
+  },
+  {
+   "name": "UIB_Switch",
+   "html": "<div class=\"sw\"></div>",
+   "w": 360,
+   "h": 40,
+   "slice": 14
+  },
+  {
+   "name": "UIB_Node",
+   "html": "<div class=\"node\"></div>",
+   "w": 240,
+   "h": 120,
+   "slice": 20,
+   "pad": 6,
+   "keep": [
+    "before"
+   ],
+   "css": "box-shadow:inset 0 0 0 1px rgba(255,236,170,.22);animation:none;min-width:0;"
+  },
+  {
+   "name": "UIB_NodeCrown",
+   "html": "<div class=\"node\"></div>",
+   "w": 200,
+   "h": 100,
+   "image": true,
+   "keep": [
+    "after"
+   ],
+   "clip": [
+    76,
+    -18,
+    48,
+    24
+   ],
+   "css": "background:none!important;border-color:transparent!important;box-shadow:none!important;animation:none;min-width:0;"
+  },
+  {
+   "name": "UIB_Port",
+   "html": "<div class=\"node\"><div class=\"prow\"><span></span></div></div>",
+   "w": 200,
+   "h": 100,
+   "target": ".prow>span",
+   "image": true,
+   "pad": 8,
+   "css": "background:none!important;border-color:transparent!important;box-shadow:none!important;animation:none;min-width:0;",
+   "keep": []
+  },
+  {
+   "name": "UIB_PortGate",
+   "html": "<div class=\"node\"><div class=\"prow gate\"><span></span></div></div>",
+   "w": 200,
+   "h": 100,
+   "target": ".prow>span",
+   "image": true,
+   "pad": 8,
+   "css": "background:none!important;border-color:transparent!important;box-shadow:none!important;animation:none;min-width:0;",
+   "keep": []
+  }
+ ]
+}

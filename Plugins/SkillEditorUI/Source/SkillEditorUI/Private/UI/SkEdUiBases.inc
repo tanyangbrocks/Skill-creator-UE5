@@ -1,0 +1,13 @@
+// 由 scripts/capture-ui-bases.js 產生，勿手改。名稱, 九宮格邊界（圖上像素）
+{ TEXT("UIB_Tile"), 40.0f, 224, 224 },
+{ TEXT("UIB_TileHover"), 40.0f, 224, 224 },
+{ TEXT("UIB_TileLock"), 40.0f, 224, 224 },
+{ TEXT("UIB_TileAct"), 40.0f, 224, 224 },
+{ TEXT("UIB_TileFlow"), 40.0f, 224, 224 },
+{ TEXT("UIB_Btn"), 36.0f, 176, 92 },
+{ TEXT("UIB_BtnHover"), 36.0f, 176, 92 },
+{ TEXT("UIB_Switch"), 44.0f, 752, 112 },
+{ TEXT("UIB_Node"), 52.0f, 504, 264 },
+{ TEXT("UIB_NodeCrown"), 0.0f, 96, 48 },
+{ TEXT("UIB_Port"), 0.0f, 92, 92 },
+{ TEXT("UIB_PortGate"), 0.0f, 92, 92 },
