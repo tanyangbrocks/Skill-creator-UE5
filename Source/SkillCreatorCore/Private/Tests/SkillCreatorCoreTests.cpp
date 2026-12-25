@@ -523,8 +523,8 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
     TestEqual(TEXT("共 119 個工具＋68 個裝備＝187，扣掉 5 個沿用舊 ID 的工具"), Seen.Num(), 187);
     TestEqual(TEXT("公式產生的工具＝119 − 5"), Generated, 114);
     TestEqual(TEXT("舊 ID 沿用：木鎬"), (int32)GearToolId(EGearTool::Pickaxe, EGearMaterial::Wood), (int32)EItemId::ToolBasicPick);
-    TestEqual(TEXT("鐵鎧甲防禦 12"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 12.f);
-    TestEqual(TEXT("鑽石套裝防禦 50"), GearData::SetDefense(EGearMaterial::Diamond), 50.f);
+    TestEqual(TEXT("鐵鎧甲防禦 5.5（直接加、不乘係數；基準 5×2.4×0.45 取到 0.5）"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 5.5f);
+    TestEqual(TEXT("鑽石套裝防禦 22.5"), GearData::SetDefense(EGearMaterial::Diamond), 22.5f);
     TestEqual(TEXT("魔晶鎧甲 MP +25"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::MagicCrystal)).MpBonus, 25.f);
     TestEqual(TEXT("鑽石鎬鎬力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Pickaxe, EGearMaterial::Diamond)).PickPower, 0.85f);
     TestEqual(TEXT("鑽石斧斧力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Axe, EGearMaterial::Diamond)).AxePower, 0.85f);

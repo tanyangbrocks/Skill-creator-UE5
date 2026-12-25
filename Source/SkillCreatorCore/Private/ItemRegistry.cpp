@@ -116,11 +116,11 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
 
     // 裝備（5 欄：頭盔/鎧甲/褲子/鞋子/飾品，對應 FEquipmentSlotRegistry；武器不佔裝備欄）
-    Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 5.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 2.5f, 0.f));
     Set(MakeEquip(EItemId::EquipAmulet,        INVTEXT("護符"),     TEXT("Accessory"), 1.0f, 0.f, 30.f));
-    Set(MakeEquip(EItemId::EquipLeatherHelmet, INVTEXT("皮革頭盔"), TEXT("Helmet"),    1.0f, 2.f, 0.f));
-    Set(MakeEquip(EItemId::EquipLeatherPants,  INVTEXT("皮革褲子"), TEXT("Pants"),     1.0f, 2.f, 0.f));
-    Set(MakeEquip(EItemId::EquipLeatherBoots,  INVTEXT("皮革鞋子"), TEXT("Boots"),     1.0f, 2.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherHelmet, INVTEXT("皮革頭盔"), TEXT("Helmet"),    1.0f, 1.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherPants,  INVTEXT("皮革褲子"), TEXT("Pants"),     1.0f, 1.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherBoots,  INVTEXT("皮革鞋子"), TEXT("Boots"),     1.0f, 1.f, 0.f));
 
     // 武器（規格「★武器」：攻擊力 = 力量 × AtkMult，不佔裝備欄。
     // EquipBasicSword 原本佔用 Weapon 裝備欄，現改成跟新武器同一套 bIsWeapon 機制）

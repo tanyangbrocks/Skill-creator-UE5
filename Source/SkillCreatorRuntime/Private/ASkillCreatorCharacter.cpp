@@ -2707,6 +2707,14 @@ float ASkillCreatorCharacter::GetMaxMp() const
 
 float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
 {
-    return EquipmentComp ? EquipmentComp->GetTotalDefFlat() * GearData::DefenseToPhysical : 0.f;
+    // 直接加（不乘係數）：每件防禦 × 它保護的面積比例，加總成平均物理防禦；身體部位系統做好後改成命中部位只吃該件
+    if (!EquipmentComp) return 0.f;
+    auto D = [this](const TCHAR* Slot) -> float
+    {
+        const EItemId Id = EquipmentComp->GetEquipped(FName(Slot));
+        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
+    };
+    return D(TEXT("Helmet")) * GearData::HitShareHelmet + D(TEXT("Armor")) * GearData::HitShareChest
+         + D(TEXT("Pants")) * GearData::HitSharePants + D(TEXT("Boots")) * GearData::HitShareBoots;
 }
 
