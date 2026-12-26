@@ -14,6 +14,13 @@
 
 THIRD_PARTY_INCLUDES_START
 #include "FastNoiseLite.h"
+
+// ── 診斷：背景生成與主執行緒套用的耗時（[GenDiag]，每 10 秒一行）──
+#include <atomic>
+static std::atomic<int32> GGenDone{0};
+static std::atomic<int64> GGenUsSum{0}, GGenUsMax{0};
+static double GApplyMsSum = 0.0, GApplyMsMax = 0.0; static int32 GApplyChunks = 0, GApplyCalls = 0; static double GGenLogT = 0.0;
+
 THIRD_PARTY_INCLUDES_END
 
 // ============================================================
@@ -339,7 +346,11 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
             {
                 FPendingChunk P;
                 P.Coord = CC;
+                const double G0 = FPlatformTime::Seconds();
                 ComputeChunkData(CC, Seed, Height, Pools, P.Cells, Planner.Get(), States.Get());
+                const int64 Us = int64((FPlatformTime::Seconds() - G0) * 1.0e6);
+                GGenUsSum += Us; ++GGenDone;
+                int64 Prev = GGenUsMax.load(); while (Us > Prev && !GGenUsMax.compare_exchange_weak(Prev, Us)) {}
                 Queue->Enqueue(MoveTemp(P));
             });
     }
@@ -358,6 +369,20 @@ void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
     constexpr int32 S = WorldScale::ChunkSize;
     int32 Applied = 0;
     FPendingChunk Pending;
+    const double AP0 = FPlatformTime::Seconds();
+    struct FApplyDiagScope { double T0; int32& N; ~FApplyDiagScope() {
+        const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+        if (N > 0) { GApplyMsSum += Ms; GApplyMsMax = FMath::Max(GApplyMsMax, Ms); GApplyChunks += N; ++GApplyCalls; }
+        const double Now = FPlatformTime::Seconds();
+        if (GGenLogT == 0.0) GGenLogT = Now;
+        if (Now - GGenLogT > 10.0)
+        {
+            const int32 Gd = GGenDone.exchange(0); const int64 Gs = GGenUsSum.exchange(0), Gm = GGenUsMax.exchange(0);
+            UE_LOG(LogTemp, Log, TEXT("[GenDiag] 近10秒背景生成 %d 個 chunk：平均%.1fms 最長%.1fms｜主執行緒套用 %d 個（%d 次呼叫）：每次平均%.2fms 最長%.2fms"),
+                Gd, Gd ? Gs / 1000.0 / Gd : 0.0, Gm / 1000.0, GApplyChunks, GApplyCalls, GApplyCalls ? GApplyMsSum / GApplyCalls : 0.0, GApplyMsMax);
+            GGenLogT = Now; GApplyMsSum = GApplyMsMax = 0.0; GApplyChunks = GApplyCalls = 0;
+        }
+    } } ApplyDiagScope{ AP0, Applied };
     while (Applied < MaxPerFrame && ReadyQueue->Dequeue(Pending))
     {
         FIntVector CC = Pending.Coord;

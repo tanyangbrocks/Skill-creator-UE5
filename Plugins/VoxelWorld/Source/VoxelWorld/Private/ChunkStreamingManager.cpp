@@ -3,6 +3,18 @@
 #include "WorldScale.h"
 #include "Misc/Paths.h"
 
+// ── 診斷：磁碟讀存耗時（[DiskDiag]，每 10 秒一行）──
+static int32 GDiskTry = 0, GDiskHit = 0, GDiskMiss = 0, GEvictCalls = 0, GEvictChunks = 0; static double GDiskMsSum = 0, GDiskMsMax = 0, GEvictMsSum = 0, GEvictMsMax = 0, GDiskLogT = 0;
+static void DiskDiagMaybeLog(int32 DiskAttemptedNum)
+{
+    const double Now = FPlatformTime::Seconds();
+    if (GDiskLogT == 0.0) GDiskLogT = Now;
+    if (Now - GDiskLogT < 10.0) return;
+    UE_LOG(LogTemp, Log, TEXT("[DiskDiag] 近10秒：嘗試讀檔 %d 次（命中 %d、沒檔 %d）耗時 合計%.1fms 單次最長%.2fms｜淘汰 %d 次、淘汰 chunk %d 個（含存檔）耗時 合計%.1fms 單次最長%.2fms｜已嘗試集合=%d"),
+        GDiskTry, GDiskHit, GDiskMiss, GDiskMsSum, GDiskMsMax, GEvictCalls, GEvictChunks, GEvictMsSum, GEvictMsMax, DiskAttemptedNum);
+    GDiskTry = GDiskHit = GDiskMiss = GEvictCalls = GEvictChunks = 0; GDiskMsSum = GDiskMsMax = GEvictMsSum = GEvictMsMax = 0; GDiskLogT = Now;
+}
+
 void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
                                     int32 Seed, const FString& InWorldDir)
 {
@@ -73,7 +85,10 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
 
                 DiskAttempted.Add(CC);
                 ++NewStarted;
-                if (!World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir))
+                const double DT0 = FPlatformTime::Seconds();
+                const bool bLoaded = World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir);
+                { const double Ms = (FPlatformTime::Seconds() - DT0) * 1000.0; ++GDiskTry; bLoaded ? ++GDiskHit : ++GDiskMiss; GDiskMsSum += Ms; GDiskMsMax = FMath::Max(GDiskMsMax, Ms); }
+                if (!bLoaded)
                 {
                     if (DebugLoadLogCount < 30)
                     {
@@ -109,7 +124,9 @@ void FChunkStreamingManager::SaveAndEvict(FTileWorld3D& World,
                                            int32 KeepRadius)
 {
     // EvictFarChunks saves dirty chunks before removing them from memory.
+    const double EV0 = FPlatformTime::Seconds();
     TArray<FIntVector> Evicted = World.EvictFarChunks(CX, CY, CZ, KeepRadius, WorldDir);
+    { const double Ms = (FPlatformTime::Seconds() - EV0) * 1000.0; ++GEvictCalls; GEvictChunks += Evicted.Num(); GEvictMsSum += Ms; GEvictMsMax = FMath::Max(GEvictMsMax, Ms); DiskDiagMaybeLog(DiskAttempted.Num()); }
 
     // Forget disk-attempted status for evicted chunks so they can be
     // reloaded from disk next time they enter the streaming radius.

@@ -3,6 +3,7 @@
 #include "RenderCore.h"
 #include "RHI.h"
 #include "RHIStats.h"
+#include "ShaderPipelineCache.h"
 #include "Camera/CameraTypes.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
@@ -703,6 +704,16 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
         }
         LastZ = Loc.Z; bHaveZ = true;
+        // [PsoDiag]：管線狀態與著色器預編譯進度（新材質第一次出現時的卡頓；每 5 秒，或單幀 >150ms 時同時記）
+        static double LastPso = 0.0;
+        if (DNow - LastPso > 5.0 || (DMs > 150.0 && DNow - LastPso > 1.0))
+        {
+            LastPso = DNow;
+            auto CVi = [](const TCHAR* N) -> FString { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) return C->GetString(); return TEXT("-"); };
+            UE_LOG(LogTemp, Log, TEXT("[PsoDiag] 管線快取預編譯剩餘=%u｜r.PSOPrecaching=%s r.ShaderPipelineCache.Enabled=%s r.PSOPrecache.ThreadPool.Size=%s｜單幀=%.0fms"),
+                FShaderPipelineCache::NumPrecompilesRemaining(),
+                *CVi(TEXT("r.PSOPrecaching")), *CVi(TEXT("r.ShaderPipelineCache.Enabled")), *CVi(TEXT("r.PSOPrecache.ThreadPool.Size")), DMs);
+        }
         // [MemDiag]／[JobStat]：每 15 秒
         static double LastMem = 0.0;
         if (DNow - LastMem > 15.0)
