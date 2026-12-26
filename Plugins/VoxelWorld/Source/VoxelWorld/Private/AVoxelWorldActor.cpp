@@ -7,6 +7,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
+#include "UnrealClient.h"
 #include "HAL/FileManager.h"
 #include "ShaderPipelineCache.h"
 #include "Camera/CameraTypes.h"
@@ -573,7 +575,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             const int32 MCSide = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
             const int32 RR = FMath::DivideAndRoundUp(48 * WorldScale::GrainCurrent, MCSide);
             const int32 CMX = MegaFloorDiv(FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), MCSide), CMZ = MegaFloorDiv(FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm), MCSide);
-            FString Miss; int32 NMiss = 0, NAir = 0, NReal = 0;
+            FString Miss; int32 NMiss = 0, NAir = 0, NReal = 0; int32 CatN[4] = {0,0,0,0}, CatNear[4] = {0,0,0,0};   // 0建構中 1中圈LOD柱略過 2已標髒等排隊 3沒進隊列（無髒旗標也無工作）
             for (int32 dx = -RR; dx <= RR; ++dx) for (int32 dz = -RR; dz <= RR; ++dz)
             for (int32 my = 0; my < FMath::DivideAndRoundUp(TileWorld.Height, MCSide); ++my)
             {
@@ -589,9 +591,31 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
                 }
                 ++NMiss; bAir ? ++NAir : ++NReal;
+                if (!bAir)
+                {
+                    int32 DirtyC = 0;
+                    for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
+                        if (FChunk3D* CK = TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) if (CK->bMeshNeedsRebuild) ++DirtyC;
+                    const bool bL1 = LodColumnIsL1(FIntPoint(MegaFloorDiv(M3.X, 2), MegaFloorDiv(M3.Z, 2)));
+                    const int32 Cat = MCInFlight.Contains(M3) ? 0 : (bL1 ? 1 : (DirtyC > 0 ? 2 : 3));
+                    ++CatN[Cat]; if (FMath::Abs(dx) <= 2 && FMath::Abs(dz) <= 2) ++CatNear[Cat];
+                }
                 if (NMiss <= 40) Miss += FString::Printf(TEXT("(%d,%d,%d)%s%s "), M3.X, M3.Y, M3.Z, bAir ? TEXT("空氣") : TEXT("真缺"), MCInFlight.Contains(M3) ? TEXT("(建構中)") : TEXT(""));
             }
             UE_LOG(LogTemp, Log, TEXT("[MissingMC] 玩家周圍 48 格內有資料但沒網格=%d：全空氣=%d、真的缺=%d｜%s"), NMiss, NAir, NReal, *Miss);
+            UE_LOG(LogTemp, Log, TEXT("[MissingMC] 真缺的原因分類（全範圍／玩家±2網格內）：建構中=%d/%d 中圈LOD柱略過=%d/%d 已標髒排隊中=%d/%d 沒進隊列=%d/%d"),
+                CatN[0], CatNear[0], CatN[1], CatNear[1], CatN[2], CatNear[2], CatN[3], CatNear[3]);
+            {   // [BoundsDiag]：整個地形共用一個 RMC 元件，記下它的邊界、可見性與最近一次被算繪的時間（驗證「整體被剔除／遮擋」假設）
+                auto Bd = [&](const TCHAR* Nm, URealtimeMeshComponent* C)
+                {
+                    if (!C) { UE_LOG(LogTemp, Log, TEXT("[BoundsDiag] %s 元件不存在"), Nm); return; }
+                    const double Ago = GetWorld()->GetTimeSeconds() - C->GetLastRenderTime();
+                    UE_LOG(LogTemp, Log, TEXT("[BoundsDiag] %s 邊界中心=(%.0f,%.0f,%.0f) 半長=(%.0f,%.0f,%.0f) 可見=%d 已註冊=%d 算繪狀態=%d 當遮擋物=%d 投影=%d 距上次被算繪=%.2fs 玩家=(%.0f,%.0f,%.0f)"),
+                        Nm, C->Bounds.Origin.X, C->Bounds.Origin.Y, C->Bounds.Origin.Z, C->Bounds.BoxExtent.X, C->Bounds.BoxExtent.Y, C->Bounds.BoxExtent.Z,
+                        C->IsVisible() ? 1 : 0, C->IsRegistered() ? 1 : 0, C->IsRenderStateCreated() ? 1 : 0, C->bUseAsOccluder ? 1 : 0, C->CastShadow ? 1 : 0, Ago, Loc.X, Loc.Y, Loc.Z);
+                };
+                Bd(TEXT("地形RMC"), RMCComp); Bd(TEXT("穿越格RMC"), RMCPassthroughComp);
+            }
         }
     }
     TRACE_CPUPROFILER_EVENT_MANUAL_END();
@@ -626,8 +650,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         {
             if (!GEngine) return;
             ++ShotN;
-            GEngine->Exec(GetWorld(), TEXT("HighResShot 1"));
-            UE_LOG(LogTemp, Log, TEXT("[Shot] 第 %d 張自動截圖（原因：%s）；存放資料夾：%s"), ShotN, Why, *FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir()));
+            const FString ShotPath = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("mark_%s_%02d.png"), *FDateTime::Now().ToString(TEXT("%H%M%S")), ShotN);
+            FScreenshotRequest::RequestScreenshot(ShotPath, false, false);   // 2026-12-27：HighResShot 在打包版不會存檔，改用遊戲本來就能存檔的這個
+            UE_LOG(LogTemp, Log, TEXT("[Shot] 第 %d 張自動截圖（原因：%s）；檔案：%s"), ShotN, Why, *FPaths::ConvertRelativePathToFull(ShotPath));
         };
         FVector CamLoc = Loc; FRotator CamRot = FRotator::ZeroRotator; float Fov = 0.f, Speed = 0.f;
         if (APlayerController* VPC = GetWorld()->GetFirstPlayerController())
@@ -702,7 +727,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (Dt > SettleS)
             {
                 BFrames.Add(float((Now - BLastWallPrev) * 1000.0));   // 牆鐘時間（DeltaTime 被引擎夾在 33.3ms，不能用）
-                if (!BShot && Dt > SettleS + MeasureS - 0.5) { BShot = true; GEngine->Exec(GetWorld(), TEXT("HighResShot 1")); }
+                if (!BShot && Dt > SettleS + MeasureS - 0.5)
+                {
+                    BShot = true;
+                    const FString BP = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("bench_%s_wp%d.png"), *BLabel, BState);
+                    FScreenshotRequest::RequestScreenshot(BP, false, false);
+                    UE_LOG(LogTemp, Log, TEXT("[Bench] 截圖 %s 玩家=(%.0f,%.0f,%.0f)"), *BP, Loc.X, Loc.Y, Loc.Z);
+                }
             }
             if (Dt > SettleS + MeasureS)
             {
@@ -727,6 +758,46 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 }
                 else ++BState;
             }
+        }
+    }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_Repro");
+    // [Repro]：重現模式（命令列 -Repro -RepoPos=x,y,z -RepoRot=俯仰,偏航,0 -BenchLabel=條件名）。
+    // 傳送到指定位置（Z 加 300 落下）、固定視角，等 30 秒地形載入後每 5 秒截圖一張共 3 張，記下當下診斷，50 秒後關閉。
+    {
+        static int32 RState = -1; static double RT0 = 0.0; static int32 RShots = 0; static FVector RPos; static FRotator RRot; static FString RLabel;
+        if (RState == -1)
+        {
+            RState = FParse::Param(FCommandLine::Get(), TEXT("Repro")) ? 0 : -2;
+            FString PS, RS; FParse::Value(FCommandLine::Get(), TEXT("-RepoPos="), PS); FParse::Value(FCommandLine::Get(), TEXT("-RepoRot="), RS);
+            FParse::Value(FCommandLine::Get(), TEXT("-BenchLabel="), RLabel); if (RLabel.IsEmpty()) RLabel = TEXT("repro");
+            TArray<FString> P, R; PS.ParseIntoArray(P, TEXT(",")); RS.ParseIntoArray(R, TEXT(","));
+            RPos = P.Num() >= 3 ? FVector(FCString::Atod(*P[0]), FCString::Atod(*P[1]), FCString::Atod(*P[2])) : FVector(833.0, -1533.0, 2282.0);
+            RRot = R.Num() >= 2 ? FRotator(FCString::Atod(*R[0]), FCString::Atod(*R[1]), 0.0) : FRotator(-8.0, 0.0, 0.0);
+        }
+        APlayerController* RPC = (RState >= 0 && RState < 9) ? GetWorld()->GetFirstPlayerController() : nullptr;
+        APawn* RPawn = RPC ? RPC->GetPawn() : nullptr;
+        if (RPawn && !Loc.IsNearlyZero())
+        {
+            const double Now = FPlatformTime::Seconds();
+            if (RState == 0)
+            {
+                RT0 = Now; RState = 1;
+                RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics);
+                UE_LOG(LogTemp, Log, TEXT("[Repro] 開始 標籤=%s 位置=(%.0f,%.0f,%.0f) 視角=(%.1f,%.1f)"), *RLabel, RPos.X, RPos.Y, RPos.Z, RRot.Pitch, RRot.Yaw);
+            }
+            RPC->SetControlRotation(RRot);
+            const double Dt = Now - RT0;
+            if (Dt > 2.0 && Loc.Z < RPos.Z - 2000.0) { RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics); UE_LOG(LogTemp, Log, TEXT("[Repro] 玩家掉到 Z=%.0f，拉回"), Loc.Z); }
+            if (RShots < 3 && Dt > 30.0 + 5.0 * RShots)
+            {
+                ++RShots;
+                const FString RP = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("repro_%s_%d.png"), *RLabel, RShots);
+                FScreenshotRequest::RequestScreenshot(RP, false, false);
+                UE_LOG(LogTemp, Log, TEXT("[Repro] 截圖 %s 玩家=(%.0f,%.0f,%.0f) 已建MC=%d 工作中=%d 隱藏層MC=%d"), *RP, Loc.X, Loc.Y, Loc.Z, CreatedMegaChunks.Num(), MCInFlight.Num(), GHiddenLayerMCs.Num());
+                DumpNearMesh(TEXT("重現"));
+            }
+            if (Dt > 50.0) { UE_LOG(LogTemp, Log, TEXT("[Repro] 完成，關閉遊戲")); RState = 9; FPlatformMisc::RequestExit(false); }
         }
     }
     TRACE_CPUPROFILER_EVENT_MANUAL_END();
