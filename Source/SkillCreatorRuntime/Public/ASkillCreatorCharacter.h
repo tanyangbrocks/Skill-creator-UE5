@@ -341,10 +341,11 @@ public:
     virtual float        HostGetMaxHpBase() const override { return Stats.MaxHpBase; }
     virtual void         HostTakeSelfDamage(float Amount) override { TakeDirectDamage(Amount); }
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) override { TeleportTo(WorldLoc, Rot); }
-    virtual void         HostSetLocation(const FVector& WorldLoc) override { SetActorLocation(WorldLoc); }
+    virtual void         HostSetLocation(const FVector& WorldLoc) override { SetActorLocation(WorldLoc, false, nullptr, ETeleportType::TeleportPhysics); }   // 原 USpellCaster.cpp:925 的呼叫參數
     virtual FActionBus&  HostActionBus() override { return ActionBus; }
     virtual ESkillElementType HostWeaponElement() const override;
     virtual const UInventoryComponent* HostInventory() const override { return InventoryComp.Get(); }
+    virtual UAbilitySystemComponent* HostAbilitySystem() const override { return GetAbilitySystemComponent(); }
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }

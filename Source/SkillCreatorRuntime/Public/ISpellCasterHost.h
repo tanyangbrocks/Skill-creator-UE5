@@ -10,6 +10,7 @@ class AActor;
 class ICombatant;
 struct FActionBus;
 class UInventoryComponent;
+class UAbilitySystemComponent;
 
 class ISpellCasterHost
 {
@@ -41,10 +42,11 @@ public:
 
     // 位移
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) = 0;   // :939、SpellHostSpatial.cpp:71
-    virtual void         HostSetLocation(const FVector& WorldLoc) = 0;                       // :925
+    virtual void         HostSetLocation(const FVector& WorldLoc) = 0;                       // :925（傳送式設位置：不掃掠、重設物理）
 
     // 其它
     virtual FActionBus&  HostActionBus() = 0;                                  // DeathGuard／DamageShield 濾鏡（:464-466、SpellHostStatus.cpp:17）
     virtual ESkillElementType HostWeaponElement() const = 0;                   // 手持武器元素，無則 None（:221、:366）
     virtual const UInventoryComponent* HostInventory() const = 0;              // :588
+    virtual UAbilitySystemComponent* HostAbilitySystem() const = 0;            // GAS 狀態套用（SpellHostStatus.cpp:32-34）；沒有 GAS 的施法者回 nullptr
 };
