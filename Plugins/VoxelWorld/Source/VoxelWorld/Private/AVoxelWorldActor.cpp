@@ -131,6 +131,7 @@ void AVoxelWorldActor::HideHighlight()
 }
 
 // Floor division correct for negative numerators.
+static FORCEINLINE int32 FloorDivInt(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;
 // 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
@@ -427,6 +428,38 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PCZ = FMath::FloorToInt(Loc.Y / ChunkSizeCm);
     const float VoxelY = static_cast<float>(TileWorld.Height) - Loc.Z / WorldScale::TileSizeCm;
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
+
+    // [SurfaceCmp]：噪聲算的地表（FWorldNoise.SurfaceY，遠景與地下隱藏都靠它）對照資料裡真正的第一個固體格。
+    // 2026-12-26 實測玩家腳下資料地表 Y=86、噪聲地表 Y=60，差 26 tile；每 5 秒量玩家周圍 9 個點，看差多少、是否有規律。
+    {
+        static double LastCmp = 0.0;
+        const double CNow = FPlatformTime::Seconds();
+        if (CNow - LastCmp > 5.0)
+        {
+            LastCmp = CNow;
+            const int32 PTX0 = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), PTZ0 = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
+            const int32 Step = FMath::Max(1, FMath::RoundToInt(WorldScale::Units(6.f)));
+            FString Out; int32 N = 0, Diff = 0, Bad = 0; int32 MaxAbs = 0;
+            for (int32 dx = -1; dx <= 1; ++dx) for (int32 dz = -1; dz <= 1; ++dz)
+            {
+                const int32 X = PTX0 + dx * Step, Z = PTZ0 + dz * Step;
+                const int32 NoiseY = GetMapGenerator().GetHeightAt(X, Z);
+                int32 DataY = -1;
+                bool bLoaded = TileWorld.GetChunkAt(FIntVector(FloorDivInt(X, WorldScale::ChunkSize), 0, FloorDivInt(Z, WorldScale::ChunkSize))) != nullptr;
+                if (bLoaded)
+                    for (int32 y = 0; y < TileWorld.Height; ++y)
+                    {
+                        const uint8 M = TileWorld.GetCell(X, y, Z).MaterialID;
+                        if (M != 0 && M != static_cast<uint8>(EMaterialType::Water) && M != static_cast<uint8>(EMaterialType::Water_Still) && M != static_cast<uint8>(EMaterialType::Leaves) && M != static_cast<uint8>(EMaterialType::Wood)) { DataY = y; break; }
+                    }
+                if (DataY < 0) { ++Bad; Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%s "), X, Z, NoiseY, bLoaded ? TEXT("無") : TEXT("未載入")); continue; }
+                ++N; Diff += DataY - NoiseY; MaxAbs = FMath::Max(MaxAbs, FMath::Abs(DataY - NoiseY));
+                Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%d "), X, Z, NoiseY, DataY);
+            }
+            UE_LOG(LogTemp, Log, TEXT("[SurfaceCmp] 玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
+                PTX0, PTZ0, VoxelY, N, N ? float(Diff) / N : 0.f, MaxAbs, Bad, *Out);
+        }
+    }
 
     // 地形碰撞就緒前凍結玩家：從世界頂端往下打 RMC 自己的碰撞，打得到＝玩家腳下的 mesh 已建好
     if (bHoldingPlayer && RMCComp)
