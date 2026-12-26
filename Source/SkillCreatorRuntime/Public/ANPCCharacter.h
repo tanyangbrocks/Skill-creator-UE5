@@ -14,6 +14,9 @@
 #include "NPCActionTypes.h"
 #include "CreatureTypes.h"
 #include "GridKnockbackMover.h"
+#include "NPCBehavior.h"
+#include "ItemStack.h"
+#include "IInteractable.h"
 #include "ANPCCharacter.generated.h"
 
 class UAbilitySystemComponent;
@@ -26,6 +29,11 @@ class USpecialStatusComponent;
 class AVoxelWorldActor;
 class AEnemyManager;
 class FWorldInterfaceAdapter;
+class ASkillCreatorCharacter;
+
+// NPC 回話／結束對話的通知（對話介面訂閱；非動態委派，純 C++）
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnNPCReply, const FString& /*Dialogue*/, const FString& /*Emotion*/);
+DECLARE_MULTICAST_DELEGATE(FOnNPCTalkEnded);
 
 // NPC 的「身體」（docs/plan-base-npc-system.md §四）。參考 AEnemy 的既有模式但不繼承它——
 // 語義上 NPC 不是敵人，獨立類別比較不會把「永遠敵對」的假設帶進來（沿用本專案「三行重複
@@ -37,6 +45,14 @@ enum class ENPCDisposition : uint8
     Hostile,   // 被玩家攻擊後轉換；持續到 HostileCooldown 計時結束或死亡
 };
 
+// NPC 通用狀態機（2026-12-26；docs/plan-npc-framework.md §四）。由旗標與 Disposition 算出，AI 依它切換行為。
+// 優先序（高→低）：Unconscious > Talking > Flee > Combat > Follow > Wander
+UENUM(BlueprintType)
+enum class ENPCState : uint8
+{
+    Wander, Talking, Flee, Follow, Combat, Unconscious
+};
+
 UCLASS()
 class SKILLCREATORRUNTIME_API ANPCCharacter
     : public APawn
@@ -45,6 +61,7 @@ class SKILLCREATORRUNTIME_API ANPCCharacter
     , public IElementalTarget
     , public ISnapshottable
     , public IAbilitySystemInterface
+    , public IInteractable
 {
     GENERATED_BODY()
 public:
@@ -126,7 +143,39 @@ public:
 
     // M-NPC-4: trigger a full LLM round-trip. PlayerInput may be empty (proximity / observation).
     // Result is delivered asynchronously; HandleBrainResponse fires on game thread.
-    void TriggerDialogue(const FString& PlayerInput = TEXT(""));
+    // 回傳 false＝大腦沒準備好（沒有送出）
+    bool TriggerDialogue(const FString& PlayerInput = TEXT(""));
+
+    // ── 通用架構（2026-12-26）──────────────────────────────────
+    // 子類 Id 與行為資料（InitializeIdentity 時由 FNPCBehaviorRegistry 查表套用）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="NPC")
+    FName SubtypeId;
+    FNPCBehaviorDef Behavior;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="NPC|State")
+    bool bTalking = false;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="NPC|State")
+    bool bUnconscious = false;
+    // 逃跑剩餘秒數（>0＝逃跑中）；被打且 Behavior.OnHurt==Flee 時設定。LLM 的 Flee 行動則用 bFleeRequested（持續到被取消）
+    float FleeRemaining = 0.f;
+    TWeakObjectPtr<ASkillCreatorCharacter> TalkPartner;
+
+    ENPCState GetNPCState() const;
+
+    // 持有的物品（商人等；GiveItem 行動從這裡扣）
+    TArray<FItemStack> Goods;
+    // 把 Goods 的一部分交給玩家；回傳實際給出的數量
+    int32 GiveGoodsTo(ASkillCreatorCharacter* Player, EItemId Item, int32 Count);
+
+    void BeginTalk(ASkillCreatorCharacter* Player);
+    void EndTalk();
+
+    FOnNPCReply     OnReply;
+    FOnNPCTalkEnded OnTalkEnded;
+
+    // ── IInteractable ─────────────────────────────────────────
+    virtual void  Interact_Implementation(ASkillCreatorCharacter* Player);
+    virtual FText GetInteractPrompt_Implementation() const;
 
     // SubtypeId 由 ANPCSpawnController 在 Spawn 後立刻呼叫；觸發 LoadOrGenerate（已有存檔
     // 直接讀回，沒有則生成）+ 依 Identity.RaceId 查 UMobMeshRegistry 套用模型

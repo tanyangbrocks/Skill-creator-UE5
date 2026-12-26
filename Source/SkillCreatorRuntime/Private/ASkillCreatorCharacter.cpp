@@ -2010,6 +2010,27 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
     if (bHit && Hit.GetActor() && Hit.GetActor()->GetClass()->ImplementsInterface(UInteractable::StaticClass()))
         Found = Hit.GetActor();
 
+    // NPC 後備判定（2026-12-26）：NPC 是 APawn、沒有保證會被 Visibility 射線打到，
+    // 所以改成「視線射線離 NPC 身體中心的最近距離 ≤ 0.75 格、且在互動範圍內」就算對準。
+    if (!Found)
+    {
+        const FVector Dir = CamRot.Vector();
+        const float HitRadius = WorldScale::Units(0.75f) * WorldScale::TileSizeCm;
+        float BestAlong = RangeCm;
+        for (TActorIterator<ANPCCharacter> It(GetWorld()); It; ++It)
+        {
+            ANPCCharacter* N = *It;
+            if (!N->IsAlive() || !N->Behavior.bInteractable) continue;
+            const FVector Center = N->GetActorLocation() + FVector(0.f, 0.f, WorldScale::CapsuleHalfHeight);
+            const FVector ToN = Center - CamLoc;
+            const float Along = FVector::DotProduct(ToN, Dir);
+            if (Along < 0.f || Along > BestAlong) continue;
+            if ((ToN - Dir * Along).Size() > HitRadius) continue;
+            BestAlong = Along;
+            Found = N;
+        }
+    }
+
     CachedInteractable = Found;
     if (Found)
     {

@@ -36,14 +36,32 @@ void ANPCAIController::Tick(float DeltaTime)
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) return;
 
-    // 時間制移動：MoveInterval 現在是「每走 1 遊戲單位的秒數」，換算成這幀要走幾 tile（速度不隨 Grain、幀率改變）
-    const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, DeltaTime, MoveInterval);
+    // 共用狀態機（ENPCState）：昏迷／對話中站著不動；其餘依狀態走對應的一步
+    const ENPCState State = NPC->GetNPCState();
+    if (State == ENPCState::Talking)
+    {
+        // 面向對話中的玩家（只轉朝向，不移動）
+        if (const ASkillCreatorCharacter* P = NPC->TalkPartner.Get())
+        {
+            const FVector D = P->GetActorLocation() - NPC->GetActorLocation();
+            NPC->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f));
+        }
+        return;
+    }
+    if (State == ENPCState::Unconscious) return;
+
+    // 時間制移動：每走 1 遊戲單位的秒數由行為資料決定（Behavior.SecPerUnit），速度不隨 Grain、幀率改變
+    const float SecPerUnit = NPC->Behavior.SecPerUnit > 0.f ? NPC->Behavior.SecPerUnit : MoveInterval;
+    const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, DeltaTime, SecPerUnit);
     for (int32 i = 0; i < MoveSteps; ++i)
     {
-        if (NPC->bFleeRequested)          StepFlee(NPC, TW);
-        else if (NPC->FollowTarget)       StepFollow(NPC, TW);
-        else if (NPC->Disposition == ENPCDisposition::Hostile) StepCounterAttack(NPC, TW);
-        else                              StepWander(NPC, TW);
+        switch (State)
+        {
+        case ENPCState::Flee:   StepFlee(NPC, TW); break;
+        case ENPCState::Follow: StepFollow(NPC, TW); break;
+        case ENPCState::Combat: StepCounterAttack(NPC, TW); break;
+        default:                StepWander(NPC, TW); break;
+        }
     }
 }
 
@@ -135,8 +153,10 @@ void ANPCAIController::StepWander(ANPCCharacter* NPC, FTileWorld3D* TW)
         NPC->WanderRetryTimer -= MoveInterval / WorldScale::GrainCurrent;   // 每步的秒數＝每單位的秒數 ÷ Grain
         if (NPC->WanderRetryTimer > 0.f) return;
 
-        const int32 Dx = FMath::RandRange(-WanderRadiusTiles, WanderRadiusTiles);
-        const int32 Dz = FMath::RandRange(-WanderRadiusTiles, WanderRadiusTiles);
+        const int32 Radius = WorldScale::UnitsI(NPC->Behavior.WanderRadiusUnits);
+        if (Radius <= 0) { NPC->WanderRetryTimer = MaxRetryInterval; return; }   // 半徑 0＝原地不動
+        const int32 Dx = FMath::RandRange(-Radius, Radius);
+        const int32 Dz = FMath::RandRange(-Radius, Radius);
         const FGridPos Candidate(
             NPC->SpawnGridPos.X + Dx, NPC->GridPosition.Y, NPC->SpawnGridPos.Z + Dz);
 

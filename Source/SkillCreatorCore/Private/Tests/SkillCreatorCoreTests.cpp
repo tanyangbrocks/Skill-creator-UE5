@@ -24,6 +24,7 @@
 #include "RecipeRegistry.h"
 #include "BodyPart.h"
 #include "BodyInjury.h"
+#include "NPCBehavior.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -668,6 +669,30 @@ bool FBodyInjuryTest::RunTest(const FString& Parameters)
     FBodyInjuryTracker E;
     E.AddDamage(BodyPartId::ArmL, 0.3f, 0.5f);
     TestEqual(TEXT("另一部位不受影響"), E.GetRatio(BodyPartId::ArmR), 0.f);
+    return true;
+}
+
+// ── NPC 行為資料表（2026-12-26；docs/plan-npc-framework.md）──
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNPCBehaviorRegistryTest, "SkillCreatorCore.NPC.BehaviorRegistry",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FNPCBehaviorRegistryTest::RunTest(const FString&)
+{
+    const FNPCBehaviorDef& Bard = FNPCBehaviorRegistry::Get(TEXT("WanderingBard"));
+    TestEqual(TEXT("詩人 Id"), Bard.SubtypeId, FName(TEXT("WanderingBard")));
+    TestTrue(TEXT("詩人被打會反擊"), Bard.OnHurt == ENPCHurtReaction::Fight);
+    TestTrue(TEXT("詩人走 1 格 > 0 秒"), Bard.SecPerUnit > 0.f);
+    const FNPCBehaviorDef& Unknown = FNPCBehaviorRegistry::Get(TEXT("NoSuchSubtype"));
+    TestTrue(TEXT("查不到回預設（中立遊蕩者）"), Unknown.OnHurt == ENPCHurtReaction::Fight && !Unknown.bAggressive);
+    TestTrue(TEXT("昏迷者出生昏迷、不反應"), FNPCBehaviorRegistry::Get(TEXT("Unconscious")).bStartsUnconscious
+        && FNPCBehaviorRegistry::Get(TEXT("Unconscious")).OnHurt == ENPCHurtReaction::None);
+    TestTrue(TEXT("商人有物品格"), FNPCBehaviorRegistry::Get(TEXT("CartMerchant")).GoodsSlots > 0);
+    TArray<FName> Seen;
+    for (const FNPCBehaviorDef& D : FNPCBehaviorRegistry::All())
+    {
+        TestFalse(*FString::Printf(TEXT("Id 不重複：%s"), *D.SubtypeId.ToString()), Seen.Contains(D.SubtypeId));
+        Seen.Add(D.SubtypeId);
+        TestTrue(TEXT("半徑 >= 0、血量 > 0"), D.WanderRadiusUnits >= 0.f && D.MaxHp > 0.f);
+    }
     return true;
 }
 

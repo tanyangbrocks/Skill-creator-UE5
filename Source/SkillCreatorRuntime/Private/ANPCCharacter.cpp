@@ -25,6 +25,9 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "ANPCAIController.h"
+#include "ASkillCreatorCharacter.h"
+#include "UInventoryComponent.h"
+#include "UNPCDialogueWidget.h"
 int32 ANPCCharacter::NextId = 1;
 
 ANPCCharacter::ANPCCharacter()
@@ -87,9 +90,18 @@ void ANPCCharacter::EndPlay(EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
-void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId)
+void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId_In)
 {
     Identity.NPCId = InNPCId;
+
+    // 行為資料（FNPCBehaviorRegistry；查不到用預設）：血量、反擊冷卻、昏迷、物品格
+    SubtypeId = SubtypeId_In;
+    Behavior  = FNPCBehaviorRegistry::Get(SubtypeId_In);
+    MaxHp = Behavior.MaxHp;
+    Hp    = Behavior.MaxHp;
+    HostileCooldownDuration = Behavior.HostileCooldownSec;
+    bUnconscious = Behavior.bStartsUnconscious;
+    if (Behavior.GoodsSlots > 0) Goods.SetNum(Behavior.GoodsSlots);
 
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
     if (!Gen) return;
@@ -100,7 +112,7 @@ void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId)
         Identity = Loaded;
         ApplyMeshFromRegistry();
     });
-    Gen->LoadOrGenerate(InNPCId, SubtypeId, OnReady);
+    Gen->LoadOrGenerate(InNPCId, SubtypeId_In, OnReady);
 }
 
 void ANPCCharacter::ApplyMeshFromRegistry()
@@ -165,9 +177,21 @@ void ANPCCharacter::TakeDamageAmount(float Amount)
 
     AFloatingDamageActor::Spawn(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 50.f), Amount);
 
-    // 被玩家攻擊 → 轉為敵對（docs/plan-base-npc-system.md §五「反擊後的恢復」）
-    Disposition = ENPCDisposition::Hostile;
-    HostileCooldownRemaining = HostileCooldownDuration;
+    // 被攻擊 → 依行為資料反應（Fight：轉敵對反擊；Flee：逃跑一段時間；None：不反應）。
+    // docs/plan-base-npc-system.md §五「反擊後的恢復」
+    EndTalk();   // 受傷即結束對話
+    switch (Behavior.OnHurt)
+    {
+    case ENPCHurtReaction::Fight:
+        Disposition = ENPCDisposition::Hostile;
+        HostileCooldownRemaining = HostileCooldownDuration;
+        break;
+    case ENPCHurtReaction::Flee:
+        FleeRemaining = Behavior.HostileCooldownSec;
+        break;
+    case ENPCHurtReaction::None:
+        break;
+    }
     if (MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("被玩家攻擊"), /*bPermanent=*/false);
 }
@@ -240,6 +264,88 @@ void ANPCCharacter::Tick(float DeltaTime)
         if (HostileCooldownRemaining <= 0.f)
             Disposition = ENPCDisposition::Neutral;
     }
+    if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
+
+    // 對話中：玩家離開對話距離（或玩家不見了）就自動結束
+    if (bTalking)
+    {
+        const ASkillCreatorCharacter* P = TalkPartner.Get();
+        const float Dist = P ? static_cast<float>(GridPosition.EuclideanDistance(P->GetPosition())) : TNumericLimits<float>::Max();
+        if (!P || Dist > WorldScale::Units(Behavior.TalkRangeUnits))
+            EndTalk();
+    }
+
+    // 主動攻擊型（罪犯）：中立且玩家進入警戒範圍 → 轉敵對
+    if (Behavior.bAggressive && Disposition == ENPCDisposition::Neutral && !bUnconscious && !bTalking)
+    {
+        for (TActorIterator<ASkillCreatorCharacter> It(GetWorld()); It; ++It)
+        {
+            if (It->IsAlive() && static_cast<float>(GridPosition.EuclideanDistance(It->GetPosition())) <= WorldScale::Units(Behavior.AggroRangeUnits))
+            {
+                Disposition = ENPCDisposition::Hostile;
+                HostileCooldownRemaining = HostileCooldownDuration;
+                break;
+            }
+        }
+    }
+}
+
+ENPCState ANPCCharacter::GetNPCState() const
+{
+    if (bUnconscious)                         return ENPCState::Unconscious;
+    if (bTalking)                             return ENPCState::Talking;
+    if (bFleeRequested || FleeRemaining > 0.f) return ENPCState::Flee;
+    if (Disposition == ENPCDisposition::Hostile) return ENPCState::Combat;
+    if (FollowTarget)                         return ENPCState::Follow;
+    return ENPCState::Wander;
+}
+
+// ── 互動／對話 ───────────────────────────────────────────────────────────────
+FText ANPCCharacter::GetInteractPrompt_Implementation() const
+{
+    return Behavior.bInteractable && !Identity.Name.IsEmpty()
+        ? FText::FromString(FString::Printf(TEXT("右鍵：與 %s 交談"), *Identity.Name))
+        : FText::GetEmpty();
+}
+
+void ANPCCharacter::Interact_Implementation(ASkillCreatorCharacter* Player)
+{
+    if (!Player || !IsAlive() || !Behavior.bInteractable) return;
+    if (GetNPCState() == ENPCState::Combat || GetNPCState() == ENPCState::Flee) return;   // 敵對或逃跑中不接受對話
+    BeginTalk(Player);
+    UNPCDialogueWidget::Open(Player, this);
+}
+
+void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)
+{
+    bTalking    = true;
+    TalkPartner = Player;
+    if (MemoryComp) MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("玩家走過來交談"), /*bPermanent=*/false);
+}
+
+void ANPCCharacter::EndTalk()
+{
+    if (!bTalking) return;
+    bTalking = false;
+    TalkPartner.Reset();
+    OnTalkEnded.Broadcast();
+}
+
+int32 ANPCCharacter::GiveGoodsTo(ASkillCreatorCharacter* Player, EItemId Item, int32 Count)
+{
+    if (!Player || !Player->InventoryComp || Item == EItemId::None || Count <= 0) return 0;
+    int32 Given = 0;
+    for (FItemStack& S : Goods)
+    {
+        if (S.ItemId != Item || S.Count <= 0) continue;
+        const int32 Want = FMath::Min(S.Count, Count - Given);
+        const int32 Placed = Player->InventoryComp->TryAdd(Item, Want);   // 回傳實際放進去的數量
+        S.Count -= Placed;
+        if (S.Count <= 0) S = FItemStack::Empty();
+        Given += Placed;
+        if (Given >= Count || Placed < Want) break;
+    }
+    return Given;
 }
 
 FEntitySnapshot ANPCCharacter::TakeSnapshot() const
@@ -255,13 +361,13 @@ FEntitySnapshot ANPCCharacter::TakeSnapshot() const
     return Snap;
 }
 
-void ANPCCharacter::TriggerDialogue(const FString& PlayerInput)
+bool ANPCCharacter::TriggerDialogue(const FString& PlayerInput)
 {
     UNPCBrainSubsystem* Brain = UNPCBrainSubsystem::Get(this);
     if (!Brain || !Brain->IsReady())
     {
         UE_LOG(LogTemp, Warning, TEXT("ANPCCharacter '%s': TriggerDialogue — Brain not ready"), *Identity.Name);
-        return;
+        return false;
     }
 
     FNPCWorldSnapshot Snapshot;
@@ -288,6 +394,7 @@ void ANPCCharacter::TriggerDialogue(const FString& PlayerInput)
     });
 
     Brain->SendMessages(Messages, OnDone, OnErr);
+    return true;
 }
 
 void ANPCCharacter::HandleBrainResponse(const FNPCBrainResponse& Response)
@@ -300,6 +407,7 @@ void ANPCCharacter::HandleBrainResponse(const FNPCBrainResponse& Response)
     if (!Response.MemoryNote.IsEmpty() && MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, Response.MemoryNote);
 
+    OnReply.Broadcast(LastDialogue, LastEmotion);
     DispatchBrainAction(Response.Action);
 }
 
@@ -346,9 +454,14 @@ void ANPCCharacter::DispatchBrainAction(ENPCAction Action)
         break;
 
     case ENPCAction::GiveItem:
-        UE_LOG(LogTemp, Log,
-            TEXT("ANPCCharacter '%s': GiveItem — stub (no NPC inventory yet)"), *Identity.Name);
+    {
+        // 把持有物品的第一格交給對話中（或最近）的玩家；ENPCAction 目前不帶「哪個物品」，之後 Parser 要加欄位
+        ASkillCreatorCharacter* P = TalkPartner.Get();
+        if (!P) P = Cast<ASkillCreatorCharacter>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+        for (const FItemStack& S : Goods)
+            if (!S.IsEmpty()) { GiveGoodsTo(P, S.ItemId, 1); break; }
         break;
+    }
     }
 }
 
