@@ -1,6 +1,9 @@
 #include "NPCSpellTemplates.h"
 #include "TotemLibrary.h"
 #include "ManaTypeRegistry.h"
+#include "FBlockNode.h"
+#include "Instruction.h"
+#include "StructUtils/InstancedStruct.h"
 
 namespace
 {
@@ -47,6 +50,26 @@ namespace
         Add(TEXT("bard_windbolt"),    MakeSpell(TEXT("風嘯詩"),   EContainerType::Projectile, Proj,  Mana, TEXT("elem_wind"),    0, 6.f,  1.6f));
         Add(TEXT("bard_poisonbolt"),  MakeSpell(TEXT("毒吟詩"),   EContainerType::Projectile, Proj,  Mana, TEXT("elem_poison"),  1, 8.f,  2.4f));
         Add(TEXT("bard_thunderpunch"),MakeSpell(TEXT("雷鳴拳"),   EContainerType::Contact,    Punch, Mana, TEXT("elem_thunder"), 1, 10.f, 2.5f));
+
+        // 施法器解耦 步驟 4 新增（【我補的，待確認】）：證明 NPC 現在能放「區域」「召喚」「含積木的直接施放」。不放進任何技能池（不改現有 NPC 的抽取結果）
+        Add(TEXT("test_fanburst"),    MakeSpell(TEXT("扇形衝擊"), EContainerType::Area,        TEXT("area_fan"), Mana, TEXT("elem_fire"), 1, 12.f, 3.0f));
+        Add(TEXT("test_summon_spirit"),MakeSpell(TEXT("召喚精靈"), EContainerType::SummonMinion, TEXT("summon_minion"), Mana, NAME_None, 0, 15.f, 4.0f));
+        {
+            // 含積木的直接施放：取半徑 10 格內最近的實體（對施法者敵對者），對它造成 12 點傷害
+            FSpellArray S = MakeSpell(TEXT("鎖定一擊"), EContainerType::DirectCast, Punch, Mana, TEXT("elem_thunder"), 0, 9.f, 2.5f);
+            TUniquePtr<FBlockNode> Pick = MakeUnique<FBlockNode>();
+            Pick->Type = EBlockType::EntityNearest;
+            FEntityVarArgs PA; PA.EntityVar = TEXT("t"); PA.Radius = FNumRef::Lit(10.f); PA.Index = FNumRef::Lit(0.f);
+            Pick->Params.Add("args", FInstancedStruct::Make<FEntityVarArgs>(PA));
+            TUniquePtr<FBlockNode> Hit = MakeUnique<FBlockNode>();
+            Hit->Type = EBlockType::StoreEntityPropOf;
+            FEntityVarArgs HA; HA.EntityVar = TEXT("t"); HA.PropName = TEXT("hp"); HA.Value = FNumRef::Lit(12.f);
+            Hit->Params.Add("args", FInstancedStruct::Make<FEntityVarArgs>(HA));
+            TArray<TUniquePtr<FBlockNode>> Blocks;
+            Blocks.Add(MoveTemp(Pick)); Blocks.Add(MoveTemp(Hit));
+            S.SetBlocks(MoveTemp(Blocks));
+            Add(TEXT("test_lockon_strike"), MoveTemp(S));
+        }
         return Out;
     }
 
@@ -106,5 +129,6 @@ bool FNPCSpellTemplates::Validate(const FSpellArray& Spell, FString& OutError)
 
 bool FNPCSpellTemplates::IsExecutableByNPC(const FSpellArray& Spell)
 {
-    return Spell.Container == EContainerType::Projectile || Spell.Container == EContainerType::Contact;
+    // 施法器解耦 步驟 4：NPC 與玩家共用 USpellCaster，所有容器都能放；只擋「沒有任何技能因子」的空技能
+    return Spell.IsValid();
 }

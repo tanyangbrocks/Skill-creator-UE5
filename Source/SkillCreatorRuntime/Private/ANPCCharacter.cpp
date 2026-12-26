@@ -37,6 +37,7 @@
 #include "SpellDescriptionGenerator.h"
 #include "AbilityPointCalculator.h"
 #include "ASpellProjectile.h"
+#include "USpellCaster.h"
 #include "FCombatResolver.h"
 #include "AttackerInfo.h"
 #include "ElementType.h"
@@ -60,6 +61,8 @@ ANPCCharacter::ANPCCharacter()
     SurvivalComp      = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     InventoryComp     = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
     EquipmentComp     = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
+    SpellCasterComp   = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
+    SpellCasterComp->SetHost(this);   // 施法器認介面不認玩家（施法器解耦 步驟 4）
     AbilitySystemComp = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComp"));
     AbilitySystemComp->SetIsReplicated(false);
     Attrs             = CreateDefaultSubobject<USkillCreatorAttributeSet>(TEXT("AttributeSet"));
@@ -315,59 +318,71 @@ ESkillElementType ANPCCharacter::GetWeaponElement() const
     return D.bIsWeapon ? D.Element : ESkillElementType::None;
 }
 
-// 施放技能（2026-12-26）：目前支援容器「投射物」與「接觸命中」，傷害走 FCombatResolver::DealSpellDamage（元素／能量傷害管線，
-// 與玩家投射物同一個入口）。其它容器要走 VM，而 USpellCaster 還綁在玩家身上，之後再解耦。
+// 施放技能（2026-12-27 施法器解耦 步驟 4 起改走 USpellCaster）：容器與積木與玩家完全相同（投射物、接觸、區域、召喚、含積木的直接施放…）。
+// 這裡只保留 NPC 自己的 AI 條件：法力、冷卻、距離、狀態；扣法力與實際施放都在 USpellCaster::TryCast（透過 ISpellCasterHost 介面）。
 bool ANPCCharacter::TryCastSpell(int32 Index, ASkillCreatorCharacter* Target)
 {
-    if (!Spells.IsValidIndex(Index) || !Target || !Target->IsAlive() || !IsAlive() || SpellCooldown > 0.f || !CachedVoxelWorld) return false;
+    if (!Spells.IsValidIndex(Index) || !Target || !Target->IsAlive() || !IsAlive() || SpellCooldown > 0.f || !CachedVoxelWorld || !SpellCasterComp) return false;
     if (SpecialStatusComp && (SpecialStatusComp->bCannotUseMP || SpecialStatusComp->bIsImmobilized)) return false;
     const FSpellArray& S = Spells[Index];
     if (!FNPCSpellTemplates::IsExecutableByNPC(S)) return false;
-    const float Cost = FAbilityPointCalculator::CalculateMpCost(S);
-    if (Mp < Cost) return false;
+    if (Mp < FAbilityPointCalculator::CalculateMpCost(S)) return false;
 
-    const FGridPos Me = GridPosition;
     const FGridPos Tp = Target->GetPosition();
-    const float Dist = static_cast<float>(Me.EuclideanDistance(Tp));
-    const ESkillElementType Elem = SkillElement::FromId(S.PrimaryElement());
-    FName ManaKey = NAME_None;
-    for (const FName& K : S.GetUsedManaTypes()) { ManaKey = K; break; }
-    constexpr float BaseDamage = 10.f;   // 與玩家的接觸／投射物同一個基礎值（面板上的「傷害增幅」刻印目前玩家路徑也還沒套用，保持一致）
+    const float Dist = static_cast<float>(GridPosition.EuclideanDistance(Tp));
+    // 接觸＝近戰範圍 3 格（同玩家 USpellCaster::MeleeRange）；其餘容器用行為資料的施法距離
+    const float MaxDist = (S.Container == EContainerType::Contact) ? static_cast<float>(WorldScale::UnitsI(3.f)) : WorldScale::Units(Behavior.SpellRangeUnits);
+    if (Dist > MaxDist) return false;
 
-    TWeakObjectPtr<ANPCCharacter> WeakSelf(this);
-    if (S.Container == EContainerType::Contact)
-    {
-        if (Dist > static_cast<float>(WorldScale::UnitsI(3.f))) return false;   // 近戰接觸範圍 3 格（同玩家 USpellCaster::MeleeRange）
-        const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(*this, *Target);
-        FCombatResolver::DealSpellDamage(*Target, BaseDamage, Elem, ManaKey, this, &HL);
-        if (Elem != ESkillElementType::None && Target->GetAuraComp())
-            Target->GetAuraComp()->ApplyImmediate(Elem, UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
-    }
-    else   // 投射物
-    {
-        if (Dist > WorldScale::Units(Behavior.SpellRangeUnits)) return false;
-        FActorSpawnParameters Params;
-        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        ASpellProjectile* Proj = GetWorld()->SpawnActor<ASpellProjectile>(ASpellProjectile::StaticClass(), GetActorLocation(), FRotator::ZeroRotator, Params);
-        if (!Proj) return false;
-        FVector Dir(Tp.X - Me.X, Tp.Y - Me.Y, Tp.Z - Me.Z);
-        if (Dir.IsNearlyZero()) Dir = FVector(1.f, 0.f, 0.f); else Dir.Normalize();
-        Proj->BaseDamage   = BaseDamage;
-        Proj->PlayerTarget = Target;
-        Proj->OnHitPlayer  = [WeakSelf, Elem, ManaKey](ICombatant* Victim, FGridPos HitPos)
-        {
-            ANPCCharacter* Self = WeakSelf.Get();
-            if (!Victim || !Victim->IsAlive()) return;
-            const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));
-            FCombatResolver::DealSpellDamage(*Victim, BaseDamage, Elem, ManaKey, Self, &HL);   // 施法者已不在（被清掉）就不帶攻擊者資訊
-            if (Elem != ESkillElementType::None && Victim->IsAlive() && Victim->GetAuraComp())
-                Victim->GetAuraComp()->ApplyImmediate(Elem, UElementalAuraComponent::DefaultAuraDuration, Victim->AsElementalTarget());
-        };
-        Proj->Init(Me, Dir, CachedVoxelWorld);
-    }
-    Mp -= Cost;
+    SpellAimTile = Tp; bHasSpellAim = true;
+    if (!SpellCasterComp->TryCast(S, USpellCaster::CompileSpell(S))) return false;
     SpellCooldown = FMath::Max(0.3f, S.CastDelay);
     return true;
+}
+
+bool ANPCCharacter::HostCannotUseMana() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bCannotUseMP;
+}
+
+int32 ANPCCharacter::GetSpellLevel() const
+{
+    // 身份優先：Identity.Role 在「身份→等級」表裡有就用它，查不到才用行為資料的預設
+    const FName Key = Identity.Role.IsEmpty() ? NAME_None : FName(*Identity.Role);
+    return FNPCSpellLevelTable::Find(Key, Behavior.FallbackSpellLevel);
+}
+
+FVector ANPCCharacter::HostAimDir() const
+{
+    if (bHasSpellAim)
+    {
+        FVector Dir(SpellAimTile.X - GridPosition.X, SpellAimTile.Y - GridPosition.Y, SpellAimTile.Z - GridPosition.Z);
+        if (!Dir.IsNearlyZero()) return Dir.GetSafeNormal();
+    }
+    return GetActorForwardVector();
+}
+
+bool ANPCCharacter::HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound)
+{
+    // 單池法力：不分 MP 類型，總額＝各類型加總（沒有分類就用 TotalIfUnbound）
+    float Total = 0.f;
+    for (const auto& Pair : CostByType) Total += Pair.Value;
+    if (CostByType.IsEmpty()) Total = TotalIfUnbound;
+    if (Mp < Total) return false;
+    Mp -= Total;
+    return true;
+}
+
+void ANPCCharacter::HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot)
+{
+    SetActorLocationAndRotation(WorldLoc, Rot, false, nullptr, ETeleportType::TeleportPhysics);
+    GridPosition = WorldScale::WorldToTile(WorldLoc, CachedVoxelWorld && CachedVoxelWorld->GetTileWorld() ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight);
+}
+
+void ANPCCharacter::HostSetLocation(const FVector& WorldLoc)
+{
+    SetActorLocation(WorldLoc, false, nullptr, ETeleportType::TeleportPhysics);
+    GridPosition = WorldScale::WorldToTile(WorldLoc, CachedVoxelWorld && CachedVoxelWorld->GetTileWorld() ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight);
 }
 
 bool ANPCCharacter::TryAutoCast(ASkillCreatorCharacter* Target)

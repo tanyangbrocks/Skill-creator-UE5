@@ -57,7 +57,8 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         }
         if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
         {
-            if (ICombatant* Hit = Reg->FindHostileAt(NewTile))
+            ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
+            if (ICombatant* Hit = CasterC ? Reg->FindHostileToAt(NewTile, *CasterC) : Reg->FindHostileAt(NewTile))
             {
                 if (OnHitEnemy) OnHitEnemy(Hit, NewTile);
                 Destroy();

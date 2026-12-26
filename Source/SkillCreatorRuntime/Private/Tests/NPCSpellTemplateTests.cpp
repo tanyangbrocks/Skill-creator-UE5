@@ -7,6 +7,8 @@
 #include "SpellGroup.h"
 #include "SkillCreatorSkillContent.h"
 #include "SpellDescriptionGenerator.h"
+#include "AbilityPointCalculator.h"
+#include "FBlockNode.h"
 
 // NPC 技能組合範本（2026-12-26）：必須是技能面板能組出來、能存讀檔、能被描述的技能
 
@@ -23,6 +25,8 @@ bool FNPCSpellTemplateTest::RunTest(const FString&)
         const bool bOk = FNPCSpellTemplates::Validate(T.Spell, Err);
         TestTrue(*FString::Printf(TEXT("範本 %s 可由面板組出：%s"), *T.Id.ToString(), *Err), bOk);
         TestTrue(*FString::Printf(TEXT("範本 %s NPC 可執行"), *T.Id.ToString()), FNPCSpellTemplates::IsExecutableByNPC(T.Spell));
+        TestFalse(*FString::Printf(TEXT("範本 %s 不超過預設施法等級（%d）的能力點上限"), *T.Id.ToString(), FNPCBehaviorDef().FallbackSpellLevel),
+            FAbilityPointCalculator::ExceedsLevelCap(T.Spell, FNPCBehaviorDef().FallbackSpellLevel));
         TestTrue(TEXT("可產生描述（探查用）"), !FSpellDescriptionGenerator::GenerateStructured(T.Spell).IsEmpty());
 
         // 面板存讀檔往返：放進技能組存成字串再讀回，名稱與插槽因子不變
@@ -36,6 +40,10 @@ bool FNPCSpellTemplateTest::RunTest(const FString&)
             TestEqual(TEXT("名稱相同"), R.Name, T.Spell.Name);
             TestEqual(TEXT("因子相同"), R.Slots.Num() > 0 ? R.Slots[0].TotemId : FName(), T.Spell.Slots[0].TotemId);
             TestEqual(TEXT("元素相同"), R.PrimaryElement(), T.Spell.PrimaryElement());
+            TestEqual(TEXT("容器相同"), R.Container, T.Spell.Container);
+            TestEqual(TEXT("有無積木相同"), R.Blocks.IsValid() && !R.Blocks->IsEmpty(), T.Spell.Blocks.IsValid() && !T.Spell.Blocks->IsEmpty());
+            if (T.Spell.Blocks.IsValid() && R.Blocks.IsValid())
+                TestEqual(TEXT("積木數相同"), R.Blocks->Num(), T.Spell.Blocks->Num());
         }
     }
     // 行為資料引用的技能池都存在，池內範本都存在

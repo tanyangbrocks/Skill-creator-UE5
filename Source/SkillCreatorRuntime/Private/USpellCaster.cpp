@@ -138,6 +138,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     CurrentCastMana    = NAME_None;
     for (const FName& K : Spell.GetUsedManaTypes()) { CurrentCastMana = K; break; }
 
+    if (IsPlayerCaster())
     if (auto* GI = GetWorld()->GetGameInstance())
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
@@ -157,6 +158,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         const int32 SX = (Fwd.X > 0.01f) ? 1 : ((Fwd.X < -0.01f) ? -1 : 0);
         const int32 SZ = (Fwd.Z > 0.01f) ? 1 : ((Fwd.Z < -0.01f) ? -1 : 0);
         FGridPos ProjStart(CPos.X + SX * (HalfW + 1), CPos.Y + HalfH, CPos.Z + SZ * (HalfW + 1));
+            Proj->CasterActor = Host->HostActor();
             Proj->Init(ProjStart, Fwd, CachedVoxelWorld);
 
             float Dmg = Proj->BaseDamage;
@@ -173,7 +175,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetHostCombatant(), &HL);
                 const float Dealt = FMath::Max(0.f, HpBefore - Enemy->GetHp());
                 UWorld* W = WeakThis->GetWorld();
-                if (W)
+                if (W && WeakThis->IsPlayerCaster())
                 if (auto* GI = W->GetGameInstance())
                 if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
                 {
@@ -247,6 +249,11 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
     SwitchSlot(SlotIndex);
     const FSpellArray& Spell = L.Slots[SlotIndex];
 
+    TryCast(Spell, CompileSpell(Spell));
+}
+
+TArray<FInstruction> USpellCaster::CompileSpell(const FSpellArray& Spell)
+{
     TArray<FInstruction> Code;
     if (Spell.Blocks.IsValid() && !Spell.Blocks->IsEmpty())
     {
@@ -263,7 +270,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
         }
         Code = FSpellCompiler::Compile(*Spell.Blocks, TotemSlotMap);
     }
-    TryCast(Spell, Code);
+    return Code;
 }
 
 void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FInstruction>& Code)
@@ -319,6 +326,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
         if (ContactElem != ESkillElementType::None && Target->GetAuraComp())
             Target->GetAuraComp()->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
 
+        if (IsPlayerCaster())
         if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {

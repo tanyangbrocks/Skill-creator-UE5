@@ -10,6 +10,7 @@
 #include "SnapshotTypes.h"
 #include "CharacterStats.h"
 #include "ActionBus.h"
+#include "ISpellCasterHost.h"
 #include "NPCIdentity.h"
 #include "NPCActionTypes.h"
 #include "CreatureTypes.h"
@@ -22,6 +23,7 @@
 #include "ANPCCharacter.generated.h"
 
 class UAbilitySystemComponent;
+class USpellCaster;
 class USkillCreatorAttributeSet;
 class USkeletalMeshComponent;
 class UNPCMemoryComponent;
@@ -72,6 +74,7 @@ class SKILLCREATORRUNTIME_API ANPCCharacter
     , public ISnapshottable
     , public IAbilitySystemInterface
     , public IInteractable
+    , public ISpellCasterHost
 {
     GENERATED_BODY()
 public:
@@ -210,6 +213,36 @@ public:
     float Mp = 40.f;
     float MaxMp = 40.f;
     float SpellCooldown = 0.f;        // 距離下次能施放的秒數
+    // 施法器：直接重用 USpellCaster（施法器解耦 步驟 4；SetHost(this)），所有容器與積木都能放。
+    // 與交接文件的差異：沒有另外拆 FSpellCastCore，見 docs/給電腦端-施法解耦驗證清單.md 步驟 4 結果。
+    UPROPERTY() TObjectPtr<USpellCaster> SpellCasterComp;
+    // 身份優先的施法等級：先查「身份→等級」資料表（Identity.Role，現在是空表），查不到用行為資料的 FallbackSpellLevel
+    int32 GetSpellLevel() const;
+    // 這次施法瞄準的格座標（TryCastSpell 設定；HostAimDir 朝向它）
+    FGridPos SpellAimTile; bool bHasSpellAim = false;
+
+    // ── ISpellCasterHost（施法器解耦 步驟 4；NPC 單池法力、朝 AI 目標瞄準）──
+    virtual AActor*      HostActor() override { return this; }
+    virtual ICombatant&  HostCombatant() override { return *this; }
+    virtual FVector      HostForward() const override { return GetActorForwardVector(); }
+    virtual FVector      HostAimDir() const override;
+    virtual float        HostAimPitchRad() const override { return 0.f; }
+    virtual FRotator     HostRotation() const override { return GetActorRotation(); }
+    virtual int32        HostLevel() const override { return GetSpellLevel(); }
+    virtual bool         HostCannotUseMana() const override;
+    virtual bool         HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound) override;
+    virtual void         HostRefundMana(float Amount) override { Mp = FMath::Min(MaxMp, Mp + FMath::Max(0.f, Amount)); }
+    virtual float        HostGetHp() const override { return Hp; }
+    virtual float        HostGetMp() const override { return Mp; }
+    virtual float        HostGetMaxMp() const override { return MaxMp; }
+    virtual float        HostGetMaxHpBase() const override { return MaxHp; }
+    virtual void         HostTakeSelfDamage(float Amount) override { TakeDamageAmount(Amount, /*bReact=*/false); }
+    virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) override;
+    virtual void         HostSetLocation(const FVector& WorldLoc) override;
+    virtual FActionBus&  HostActionBus() override { return ActionBus; }
+    virtual ESkillElementType HostWeaponElement() const override { return GetWeaponElement(); }
+    virtual const UInventoryComponent* HostInventory() const override { return InventoryComp.Get(); }
+    virtual UAbilitySystemComponent* HostAbilitySystem() const override { return AbilitySystemComp.Get(); }
     // 對目標施放第 Index 個技能（投射物／接觸）。條件不符（法力、冷卻、距離、容器不支援）回傳 false，不扣法力
     bool  TryCastSpell(int32 Index, ASkillCreatorCharacter* Target);
     // 敵對時自動挑一個此刻可施放的技能施放；施放了回傳 true

@@ -66,6 +66,7 @@ void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Dam
         FCombatResolver::DealSpellDamage(*E, Damage, Elem, ManaTypeKey, &Host->HostCombatant());
         const float Dealt = FMath::Max(0.f, HpBefore - E->GetHp());
         UWorld* W = Env.World.Get();
+        if (Host->HostCombatant().GetCreatureKind() == ECreatureKind::Player)   // 戰鬥統計只算玩家
         if (auto* GI = W ? W->GetGameInstance() : nullptr)
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {

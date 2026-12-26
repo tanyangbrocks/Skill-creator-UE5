@@ -22,6 +22,8 @@ public:
     // ── 查詢 ─────────────────────────────────────────────────────
     // 回傳佔用該 tile 且 IsHostile()==true 的 ICombatant（無則 nullptr）
     ICombatant* FindHostileAt(FGridPos Pos) const;
+    // 佔用該 tile、存活、且 Caster.IsHostileTo(它) 的 ICombatant（投射物判定命中用；施法器解耦 步驟 4）
+    ICombatant* FindHostileToAt(FGridPos Pos, const ICombatant& Caster) const;
 
     // 回傳佔用該 tile 的任何存活 ICombatant（不分敵我，可排除一個，例如自己）；擊退撞實體用
     ICombatant* FindAnyAt(FGridPos Pos, const ICombatant* Exclude = nullptr) const;

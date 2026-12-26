@@ -27,6 +27,16 @@ ICombatant* UCombatantRegistrySubsystem::FindHostileAt(FGridPos Pos) const
     return nullptr;
 }
 
+ICombatant* UCombatantRegistrySubsystem::FindHostileToAt(FGridPos Pos, const ICombatant& Caster) const
+{
+    for (ICombatant* C : Combatants)
+    {
+        if (!C || C == &Caster || !C->IsAlive() || !Caster.IsHostileTo(*C)) continue;
+        if (C->OccupiesTile(Pos)) return C;
+    }
+    return nullptr;
+}
+
 ICombatant* UCombatantRegistrySubsystem::FindAnyAt(FGridPos Pos, const ICombatant* Exclude) const
 {
     for (ICombatant* C : Combatants)

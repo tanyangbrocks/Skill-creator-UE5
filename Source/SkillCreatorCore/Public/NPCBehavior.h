@@ -76,6 +76,14 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     float            MaxMp              = 40.f;    // 【我補的，待確認】
     float            MpRegenPerSec      = 2.f;     // 【我補的，待確認】
     float            SpellRangeUnits    = 10.f;    // 敵對時在這個距離（格）內就會施放技能（投射物）
+    int32            FallbackSpellLevel = 10;      // 施法用等級（能力點上限用）：身份→等級表查不到時的預設。【我補的，待確認】
+};
+
+// 身份 → 施法等級表（資料驅動；施法器解耦 步驟 4）。Key＝身份的階級／職業（Identity.Role 轉 FName）；現在是空表，之後由使用者給。
+struct FNPCSpellLevelTable
+{
+    static TMap<FName, int32>& Map() { static TMap<FName, int32> M; return M; }
+    static int32 Find(FName Key, int32 Default) { if (const int32* L = Map().Find(Key)) return *L; return Default; }
 };
 
 struct SKILLCREATORCORE_API FNPCBehaviorRegistry
