@@ -34,6 +34,7 @@ public:
 
     // 給定世界 XZ 座標，傳回地表 Y（Y=0 為頂部，值越大越靠近底部）
     int32 GetHeightAt(int32 WorldX, int32 WorldZ) const;
+    const TArray<FSurfaceWaterPool::FPoolDesc>& GetWaterPoolsForDiag() const { return WaterPool.GetPools(); }   // 診斷用（唯讀）
 
     // 非同步排程（在背景 thread 計算 chunk 資料，主執行緒 Apply）
     // 對玩家周圍 Radius 個 chunk 確保已排程或已生成

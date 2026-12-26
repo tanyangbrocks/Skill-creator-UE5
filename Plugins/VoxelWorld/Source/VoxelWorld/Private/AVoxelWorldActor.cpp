@@ -134,6 +134,8 @@ void AVoxelWorldActor::HideHighlight()
 
 // Floor division correct for negative numerators.
 static FORCEINLINE int32 FloorDivInt(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
+static int32 GApplyTotal = 0, GDirtyCandidates = 0;   // 診斷：累計套用數、最近一次髒塊候選數
+static float GLastDelta = 0.f;   // 上一幀時間，給 TickLod 做自適應套用
 static int32 GJobN = 0; static double GJobBuildSum = 0, GJobBuildMax = 0, GJobLatSum = 0, GJobLatMax = 0;   // [JobStat] 累計
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;
@@ -340,6 +342,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             GFlagNoLayerCull, GFlagNoLightGate, GFlagNoEvict, GFlagHideTerrain, GFlagLodOn, FCommandLine::Get());
     }
     Super::Tick(DeltaTime);
+    GLastDelta = DeltaTime;
     if (!bWorldStateInitialized) return;
 
     // ── Player chunk coordinate (tile→chunk conversion) ────────
@@ -461,6 +464,19 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 Out += FString::Printf(TEXT("(%d,%d)噪%d/海床%d/海洋%.2f/浮島%d/資料%d/%s "), X, Z, NoiseY, CmpNoise.SeabedY(X, Z), CmpNoise.OceanFactor(X, Z),
                     CmpNoise.IsIsland(X, Z) ? 1 : 0, DataY, *FBiomeRegistry::QueryAt(CmpNoise, X, Z).BiomeId.ToString());
             }
+            {   // 水池（湖）對照：資料地表比噪聲低，多半是水池碗狀凹地；列出玩家附近 6 個最近的水池
+                const auto& Pools = GetMapGenerator().GetWaterPoolsForDiag();
+                TArray<TPair<double, int32>> Ds;
+                for (int32 i = 0; i < Pools.Num(); ++i) Ds.Add({ FMath::Sqrt(double(FMath::Square(int64(Pools[i].CX - PTX0)) + FMath::Square(int64(Pools[i].CZ - PTZ0)))), i });
+                Ds.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
+                FString PS;
+                for (int32 k = 0; k < FMath::Min(6, Ds.Num()); ++k)
+                {
+                    const auto& P = Pools[Ds[k].Value];
+                    PS += FString::Printf(TEXT("[中心(%d,%d)距%.0f 半徑%d 最深%d 水面Y%d%s] "), P.CX, P.CZ, Ds[k].Key, P.Radius, P.MaxDepth, P.WaterSurfaceY, Ds[k].Key < P.Radius ? TEXT(" ←玩家在池內") : TEXT(""));
+                }
+                UE_LOG(LogTemp, Log, TEXT("[PoolDiag] 水池總數=%d；玩家附近：%s"), Pools.Num(), *PS);
+            }
             UE_LOG(LogTemp, Log, TEXT("[SurfaceCmp] 玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
                 PTX0, PTZ0, VoxelY, N, N ? float(Diff) / N : 0.f, MaxAbs, Bad, *Out);
         }
@@ -485,6 +501,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (DMs > 150.0 && DNow - LastHitch > 1.0)
         {
             LastHitch = DNow;
+            UE_LOG(LogTemp, Log, TEXT("[HitchEngine] 遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f ms｜近圈套用上限=%d 本幀前套用累計=%d｜近圈待處理髒塊候選=%d"),
+                FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
+                DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4, GApplyTotal, GDirtyCandidates);
             UE_LOG(LogTemp, Log, TEXT("[Hitch] 單幀 %.0fms｜背景工作=%d 建構中MC=%d 已建MC=%d 活動chunk=%d 玩家MC=(%d,%d,%d) 持有玩家=%d"),
                 DMs, MeshJobs.Num(), MCInFlight.Num(), CreatedMegaChunks.Num(), TileWorld.GetActiveChunks().Num(), LastPlayerMC.X, LastPlayerMC.Y, LastPlayerMC.Z, bHoldingPlayer ? 1 : 0);
         }
@@ -956,7 +975,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const double PT2 = FPlatformTime::Seconds();
     // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
     const bool bFast = bHoldingPlayer;   // 載入畫面蓋著時，把每幀預算放寬，盡快建完周圍地形
-    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < (bFast ? 16 : 4); )
+    // 自適應：算繪執行緒吃緊（上一幀 >100ms）時每幀只套 1 個，>50ms 套 2 個，避免新網格一次灌爆算繪執行緒造成 400ms 卡頓
+    const int32 ApplyCap = bFast ? 16 : (DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4);
+    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < ApplyCap; )
     {
         if (MeshJobs[i].Fut.IsReady())
         {
@@ -965,7 +986,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             MeshJobs.RemoveAtSwap(i);
             MCInFlight.Remove(DoneMC);
             ApplyMegaChunkMesh(DoneMC, MoveTemp(Res));
-            ++Applied;
+            ++Applied; ++GApplyTotal;
         }
         else ++i;
     }
@@ -1000,6 +1021,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PlayerMCZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
     LastPlayerMC = FIntVector(PlayerMCX, PlayerMCY, PlayerMCZ);
     TArray<FIntVector> SortedDirty = DirtyMegaChunks.Array();
+    GDirtyCandidates = SortedDirty.Num();
     {
         // 視野拉大後髒塊可達數千，每幀全排序太貴；只把最近的 32 個挑出來排序即可（本幀最多也只建這麼多）
         auto Dist = [&](const FIntVector& A) {
@@ -1259,7 +1281,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     };
 
     // ── 套用背景算好的中圈網格 ───────────────────────────────────────────────────
-    for (int32 i = 0, Applied = 0; i < L.L1Jobs.Num() && Applied < (bHoldingPlayer ? 6 : 2); )
+    for (int32 i = 0, Applied = 0; i < L.L1Jobs.Num() && Applied < (bHoldingPlayer ? 6 : (GLastDelta > 0.10f ? 1 : 2)); )
     {
         if (!L.L1Jobs[i].Fut.IsReady()) { ++i; continue; }
         FLodMeshResult R = L.L1Jobs[i].Fut.Get();
@@ -1337,7 +1359,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     }
 
     // ── 套用遠圈 ─────────────────────────────────────────────────────────────────
-    for (int32 i = 0, Applied = 0; i < L.FarJobs.Num() && Applied < (bHoldingPlayer ? 6 : 2); )
+    for (int32 i = 0, Applied = 0; i < L.FarJobs.Num() && Applied < (bHoldingPlayer ? 6 : (GLastDelta > 0.10f ? 1 : 2)); )
     {
         if (!L.FarJobs[i].Fut.IsReady()) { ++i; continue; }
         FLodMeshResult R = L.FarJobs[i].Fut.Get();
