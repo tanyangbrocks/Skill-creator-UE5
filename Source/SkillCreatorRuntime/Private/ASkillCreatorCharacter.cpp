@@ -2778,3 +2778,73 @@ float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
 
 
 void ASkillCreatorCharacter::SpellBaseline() { ::SpellBaseline::Run(this); }
+
+// ── ISpellCasterHost（施法器解耦 步驟 1）────────────────────────────────
+// 每個函式原樣搬自 USpellCaster.cpp／SpellHost/*.cpp 的舊寫法，行為不變。
+FVector ASkillCreatorCharacter::HostAimDir() const
+{
+    // B-3：取攝影機前向作瞄準方向（USpellCaster.cpp:164-168 的舊寫法）
+    if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        FVector CLoc; FRotator CRot;
+        PC->GetPlayerViewPoint(CLoc, CRot);
+        return CRot.Vector();
+    }
+    return GetActorForwardVector();
+}
+
+float ASkillCreatorCharacter::HostAimPitchRad() const
+{
+    return FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // USpellCaster.cpp:335
+}
+
+bool ASkillCreatorCharacter::HostCannotUseMana() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bCannotUseMP;   // USpellCaster.cpp:118
+}
+
+bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound)
+{
+    // USpellCaster.cpp:122-145 原樣搬入：依 ManaTypeKey 分配，先全部驗證再原子扣除；無綁定時回退第 0 槽
+    if (CostByType.IsEmpty())
+    {
+        FManaSlot* Def = ActiveManaSlots.Num() > 0 ? &ActiveManaSlots[0] : nullptr;
+        if (!Def || Def->Current < TotalIfUnbound) return false;
+        Def->Current -= TotalIfUnbound;
+    }
+    else
+    {
+        for (const auto& [Key, Cost] : CostByType)
+        {
+            const FManaSlot* MS = GetManaSlot(Key);
+            if (!MS || MS->Current < Cost) return false;
+        }
+        for (const auto& [Key, Cost] : CostByType)
+            GetManaSlot(Key)->Current -= Cost;
+    }
+    if (ActiveManaSlots.Num() > 0)
+        CurrentMp = ActiveManaSlots[0].Current;
+    return true;
+}
+
+void ASkillCreatorCharacter::HostRefundMana(float Amount)
+{
+    // SpellHostStats.cpp:50-61 的 RefundMp
+    if (ActiveManaSlots.Num() > 0)
+    {
+        FManaSlot& Slot = ActiveManaSlots[0];
+        Slot.Current = FMath::Min(Slot.Max, Slot.Current + Amount);
+        CurrentMp = Slot.Current;
+    }
+    else
+        CurrentMp = FMath::Min(100.f, CurrentMp + Amount);
+}
+
+ESkillElementType ASkillCreatorCharacter::HostWeaponElement() const
+{
+    // USpellCaster.cpp:219-226
+    if (!EquipmentComp) return ESkillElementType::None;
+    const EItemId WepId = EquipmentComp->GetEquipped(FName("Weapon"));
+    return WepId != EItemId::None ? FItemRegistry::Get(WepId).Element : ESkillElementType::None;
+}
+

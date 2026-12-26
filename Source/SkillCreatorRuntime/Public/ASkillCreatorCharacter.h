@@ -10,6 +10,7 @@ struct FInputActionValue;
 #include "IPhysicalPickable.h"
 #include "ISnapshottable.h"
 #include "ICombatant.h"
+#include "ISpellCasterHost.h"
 #include "Knockback.h"
 #include "CharacterStats.h"
 #include "ActionBus.h"
@@ -67,6 +68,7 @@ class SKILLCREATORRUNTIME_API ASkillCreatorCharacter
     : public ACharacter
     , public ICreature
     , public ICombatant
+    , public ISpellCasterHost
     , public IElementalTarget
     , public ISnapshottable
     , public IAbilitySystemInterface
@@ -321,6 +323,28 @@ public:
     // 擊退（2026-12-24；docs/設定-擊退.md）：用角色移動掃掠位移，遇到碰撞就停下並算撞擊傷害
     virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
     virtual bool IsSuperArmored() const override;
+
+    // ── ISpellCasterHost（施法器解耦 步驟 1：全部委派給既有成員，行為不變）────────
+    virtual AActor*      HostActor() override { return this; }
+    virtual ICombatant&  HostCombatant() override { return *this; }
+    virtual FVector      HostForward() const override { return GetActorForwardVector(); }
+    virtual FVector      HostAimDir() const override;
+    virtual float        HostAimPitchRad() const override;
+    virtual FRotator     HostRotation() const override { return GetActorRotation(); }
+    virtual int32        HostLevel() const override { return Level; }
+    virtual bool         HostCannotUseMana() const override;
+    virtual bool         HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound) override;
+    virtual void         HostRefundMana(float Amount) override;
+    virtual float        HostGetHp() const override { return CurrentHp; }
+    virtual float        HostGetMp() const override { return CurrentMp; }
+    virtual float        HostGetMaxMp() const override { return GetMaxMp(); }
+    virtual float        HostGetMaxHpBase() const override { return Stats.MaxHpBase; }
+    virtual void         HostTakeSelfDamage(float Amount) override { TakeDirectDamage(Amount); }
+    virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) override { TeleportTo(WorldLoc, Rot); }
+    virtual void         HostSetLocation(const FVector& WorldLoc) override { SetActorLocation(WorldLoc); }
+    virtual FActionBus&  HostActionBus() override { return ActionBus; }
+    virtual ESkillElementType HostWeaponElement() const override;
+    virtual const UInventoryComponent* HostInventory() const override { return InventoryComp.Get(); }
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }
