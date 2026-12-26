@@ -31,6 +31,10 @@
 #include "SpellMigrator.h"
 #include "NodeContent.h"
 #include "HAL/IConsoleManager.h"
+#include "Modules/ModuleManager.h"
+#include "Containers/Ticker.h"
+#include "Blueprint/UserWidget.h"
+#include "Framework/Application/SlateApplication.h"
 
 // 新版技能面板（SkillEditorUI）開關：1＝用新面板（預設），0＝退回舊版積木編輯器
 static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
@@ -307,6 +311,10 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         TWeakObjectPtr<ASkillCreatorPlayerController> WeakThis(this);
         TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
 
+        UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板請求：槽位=%d 模組已載入=%d 玩家等級=%d 目前槽位 名稱=「%s」插槽數=%d 有節點圖=%d 有積木樹=%d(根節點數=%d) 版面檔長=%d MP上限=%d"),
+            NSlot + 1, FModuleManager::Get().IsModuleLoaded("SkillEditorUI") ? 1 : 0, Char->Level, *NLoadout.Slots[NSlot].Name, NLoadout.Slots[NSlot].Slots.Num(),
+            NLoadout.Slots[NSlot].HasGraphDoc() ? 1 : 0, NLoadout.Slots[NSlot].Blocks.IsValid() ? 1 : 0,
+            NLoadout.Slots[NSlot].Blocks.IsValid() ? NLoadout.Slots[NSlot].Blocks->Num() : 0, NLoadout.Slots[NSlot].GraphLayoutJson.Len(), FSpellArray::MaxManaTypes);
         FSkEdHost::Options().PlayerLevel = Char->Level;
         FSkEdHost::Options().ManaTypeLimit = FSpellArray::MaxManaTypes;
 
@@ -319,6 +327,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             if (!L.Slots.IsValidIndex(NSlot)) return false;
             FSpellArray& Spell = L.Slots[NSlot];
 
+            const int32 OldBlocks = Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0;
+            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 儲存回呼：槽位=%d 名稱=「%s」圖節點=%d 內容筆數=%d 版面檔長=%d 舊積木根節點=%d 插槽數=%d"),
+                NSlot + 1, *Name, G.Nodes.Num(), C.Num(), Layout.Len(), OldBlocks, Spell.Slots.Num());
             Spell.Name = Name;
             Spell.GraphDocJson = FSpellSaveSystem::SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(G, C));
             Spell.GraphLayoutJson = Layout;
@@ -327,11 +338,12 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             if (Low.Ok() && Low.Blocks.Num() > 0)
             {
                 Spell.SetBlocks(MoveTemp(Low.Blocks));
-                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（可施放）"), NSlot + 1, *Name);
+                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
+                    NSlot + 1, *Name, OldBlocks, Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0, Spell.IsValid() ? 1 : 0, Spell.Slots.Num(), Spell.GraphDocJson.Len());
             }
             else
             {
-                int32 Errs = 0; for (const FGraphIssue& I : Low.Issues) if (I.Severity == EGraphIssueSeverity::Error) ++Errs;
+                int32 Errs = 0; for (const FGraphIssue& I : Low.Issues) if (I.Severity == EGraphIssueSeverity::Error) { ++Errs; UE_LOG(LogTemp, Warning, TEXT("[SkEdHost]   降階問題 節點%d：%s"), I.NodeId, *I.Message); }
                 UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 槽位 %d「%s」已存圖，但降階%s（問題 %d 項）：此技能暫不能施放，舊積木樹保留不動"),
                     NSlot + 1, *Name, Low.Blocks.Num() == 0 ? TEXT("沒有輸出積木") : TEXT("有不支援的組合"), Errs);
             }
@@ -340,6 +352,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FSkEdHost::OnClosed().Clear();
         FSkEdHost::OnClosed().AddLambda([WeakThis]()
         {
+            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板已關閉，恢復輸入模式與玩家面板"));
             if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
         });
 
@@ -373,8 +386,21 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             Panel = USkEdPanelWidget::Open(GetWorld());
             UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 是空的，開空白新技能"), NSlot + 1);
         }
+        UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
         if (Panel)
         {
+            TWeakObjectPtr<UUserWidget> WP(Panel);
+            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WP, WeakThis](float) -> bool
+            {
+                UUserWidget* W = WP.Get(); ASkillCreatorPlayerController* PC = WeakThis.Get();
+                if (!W || !PC) { UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板後 1.5 秒：面板或控制器已不存在（面板被關閉或回收）")); return false; }
+                const FGeometry G = W->GetCachedGeometry();
+                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板後 1.5 秒：在視埠=%d 可見度=%d 大小=(%.0f,%.0f) 絕對位置=(%.0f,%.0f) 滑鼠游標=%d 暫停=%d 鍵盤焦點=%s bBlockEditorOpen 對應輸入模式請看 InputDiag"),
+                    W->IsInViewport() ? 1 : 0, (int32)W->GetVisibility(), G.GetLocalSize().X, G.GetLocalSize().Y, G.GetAbsolutePosition().X, G.GetAbsolutePosition().Y,
+                    PC->bShowMouseCursor ? 1 : 0, PC->IsPaused() ? 1 : 0,
+                    FSlateApplication::IsInitialized() && FSlateApplication::Get().GetKeyboardFocusedWidget().IsValid() ? *FSlateApplication::Get().GetKeyboardFocusedWidget()->GetTypeAsString() : TEXT("無"));
+                return false;
+            }), 1.5f);
             bBlockEditorOpen = true;
             FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
