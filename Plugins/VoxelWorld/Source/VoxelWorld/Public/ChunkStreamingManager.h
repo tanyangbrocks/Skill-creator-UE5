@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "MapGenerator3D.h"
+#include "Containers/Queue.h"
 
 class FTileWorld3D;
 
@@ -45,5 +46,9 @@ private:
     int32             OffsetsRadius = -1;
     FIntPoint         LastCenter    = FIntPoint(MIN_int32, MIN_int32);
     int32             ScanCursor    = 0;
+    // 非同步讀檔：背景執行緒讀完丟進佇列，主執行緒每幀限量套用（原本主執行緒同步讀，一幀最多 64 個、每個約 5ms）
+    struct FPendingLoad { FIntVector CC; bool bHit = false; TArray<uint8> Cells; };
+    TSharedPtr<TQueue<FPendingLoad, EQueueMode::Mpsc>> LoadQueue = MakeShared<TQueue<FPendingLoad, EQueueMode::Mpsc>>();
+    int32             InFlightLoads = 0;
     int32             WorldHChunks  = 0;   // 世界垂直 chunk 層數（Init 時由 WorldH 算出）
 };

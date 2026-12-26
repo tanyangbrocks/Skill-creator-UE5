@@ -123,6 +123,9 @@ public:
     FChunk3D*  GetOrCreateChunk(FIntVector ChunkCoord);
     FChunk3D*  GetChunkAt(FIntVector ChunkCoord) const;
     bool       TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& WorldDir);
+    // 非同步載入用：背景執行緒只讀檔、驗證表頭、取出方塊資料（無狀態、執行緒安全）；主執行緒再用 ApplyLoadedChunk 套進世界。
+    static bool ReadChunkFileCells(int32 cx, int32 cy, int32 cz, const FString& WorldDir, TArray<uint8>& OutCells);
+    bool       ApplyLoadedChunk(int32 cx, int32 cy, int32 cz, const TArray<uint8>& Cells);
     void       SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldDir);
     void       SaveDirtyChunks(const FString& WorldDir);
     TArray<FIntVector> EvictFarChunks(int32 cx, int32 cy, int32 cz, int32 KeepRadius, const FString& WorldDir);

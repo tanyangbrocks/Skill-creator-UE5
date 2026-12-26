@@ -2,6 +2,8 @@
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "Misc/Paths.h"
+#include "Async/Async.h"
+#include "Tasks/Task.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 // ── 診斷：磁碟讀存耗時（[DiskDiag]，每 10 秒一行）──
@@ -22,6 +24,8 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
     WorldDir = InWorldDir;
     DiskAttempted.Empty();
     DebugLoadLogCount = 0;
+    LoadQueue = MakeShared<TQueue<FPendingLoad, EQueueMode::Mpsc>>();   // 換世界：丟掉舊世界還在飛的讀檔結果
+    InFlightLoads = 0;
     WorldHChunks  = FMath::Max(1, (WorldH + WorldScale::ChunkSize - 1) / WorldScale::ChunkSize);
     OffsetsRadius = -1;
     ScanCursor    = 0;
@@ -45,6 +49,21 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
     //    視野拉大後同時有數萬個 chunk 要套用，預設每幀 4 個要排幾分鐘，提高到 24。
     { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_ApplyPending"); MapGen.ApplyPendingChunks(World, 24); }
 
+    // 1b. 套用背景讀好的 chunk（讀檔命中＝複製進世界；沒檔／格式過期＝改排程序生成）。每幀限量，避免一次套太多。
+    if (!WorldDir.IsEmpty())
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_ApplyLoads");
+        FPendingLoad L; int32 N = 0; const double AT0 = FPlatformTime::Seconds();
+        while (N < 48 && LoadQueue->Dequeue(L))
+        {
+            ++N; --InFlightLoads;
+            ++GDiskTry; L.bHit ? ++GDiskHit : ++GDiskMiss;
+            if (World.GetActiveChunks().Contains(L.CC)) continue;   // 期間已被別條路徑建好
+            if (L.bHit) World.ApplyLoadedChunk(L.CC.X, L.CC.Y, L.CC.Z, L.Cells);
+            else MapGen.EnsureChunksAround(World, L.CC.X, L.CC.Y, L.CC.Z, 0, 1);
+        }
+        if (N > 0) { const double Ms = (FPlatformTime::Seconds() - AT0) * 1000.0; GDiskMsSum += Ms; GDiskMsMax = FMath::Max(GDiskMsMax, Ms); }
+    }
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_ScanColumns");
     // 2. 以玩家為中心的圓形水平範圍、整根垂直範圍：讀檔或排非同步生成。
     //    水平偏移表依距離排序，游標逐幀推進；每幀有「查表次數」與「新啟動 chunk 數」兩個上限，
@@ -85,27 +104,19 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
                 if (Active.Contains(CC) || DiskAttempted.Contains(CC)) continue;
                 if (NewStarted >= MaxNewPerFrame) { bColumnDone = false; break; }
 
+                if (InFlightLoads >= 384) { bColumnDone = false; break; }   // 背景讀檔排太多就先等
                 DiskAttempted.Add(CC);
-                ++NewStarted;
-                const double DT0 = FPlatformTime::Seconds();
-                bool bLoaded = false; { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_TryLoadChunk"); bLoaded = World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir); }
-                { const double Ms = (FPlatformTime::Seconds() - DT0) * 1000.0; ++GDiskTry; bLoaded ? ++GDiskHit : ++GDiskMiss; GDiskMsSum += Ms; GDiskMsMax = FMath::Max(GDiskMsMax, Ms); }
-                if (!bLoaded)
+                ++NewStarted; ++InFlightLoads;
                 {
-                    if (DebugLoadLogCount < 30)
+                    TSharedPtr<TQueue<FPendingLoad, EQueueMode::Mpsc>> Q = LoadQueue;
+                    const FString Dir = WorldDir;
+                    UE::Tasks::Launch(UE_SOURCE_LOCATION, [Q, Dir, CC]()
                     {
-                        ++DebugLoadLogCount;
-                        UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): disk miss → procedural. Dir=%s"),
-                            CC.X, CC.Y, CC.Z, *WorldDir);
-                    }
-                    // No save file (或 Grain/版本不符) → generate procedurally.
-                    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_EnsureChunks1"); MapGen.EnsureChunksAround(World, CC.X, CC.Y, CC.Z, 0, 1); }
-                }
-                else if (DebugLoadLogCount < 30)
-                {
-                    ++DebugLoadLogCount;
-                    UE_LOG(LogTemp, Log, TEXT("[Streaming] chunk (%d,%d,%d): loaded from disk"),
-                        CC.X, CC.Y, CC.Z);
+                        TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_BgReadChunk");
+                        FPendingLoad L; L.CC = CC;
+                        L.bHit = FTileWorld3D::ReadChunkFileCells(CC.X, CC.Y, CC.Z, Dir, L.Cells);
+                        Q->Enqueue(MoveTemp(L));
+                    });
                 }
             }
             if (bColumnDone) ++ScanCursor; else break;

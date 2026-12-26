@@ -1204,6 +1204,36 @@ bool FTileWorld3D::TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& Wor
     return true;
 }
 
+bool FTileWorld3D::ReadChunkFileCells(int32 cx, int32 cy, int32 cz, const FString& WorldDir, TArray<uint8>& OutCells)
+{
+    FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, cx, cy, cz);
+    TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileReader(*Path));
+    if (!Ar) return false;
+    uint32 Magic = 0; uint8 Ver = 0; int32 Grain = 0; int32 K = 0;
+    *Ar << Magic << Ver;
+    if (Magic != 0x434B3344u || Ver != 3) return false;
+    *Ar << Grain << K;
+    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) return false;
+    OutCells.SetNumUninitialized(sizeof(FChunk3D::Cells));
+    Ar->Serialize(OutCells.GetData(), OutCells.Num());
+    return !Ar->IsError();
+}
+
+bool FTileWorld3D::ApplyLoadedChunk(int32 cx, int32 cy, int32 cz, const TArray<uint8>& Cells)
+{
+    if (Cells.Num() != (int32)sizeof(FChunk3D::Cells)) return false;
+    FIntVector CC(cx, cy, cz);
+    FChunk3D& C = *GetOrCreateChunk(CC);
+    FMemory::Memcpy(C.Cells, Cells.GetData(), sizeof(C.Cells));
+    C.DirtyMin[0] = C.DirtyMin[1] = C.DirtyMin[2] = 0;
+    C.DirtyMax[0] = C.DirtyMax[1] = C.DirtyMax[2] = FChunk3D::Size - 1;
+    C.bDirty = true;
+    C.bMeshNeedsRebuild = true;
+    C.bNeedsSave = false;
+    DirtyChunks.Add(CC);
+    return true;
+}
+
 FChunk3D* FTileWorld3D::EnsureChunkAt(int32 x, int32 y, int32 z)
 {
     return GetOrCreateChunk(WorldToChunk(x, y, z));
