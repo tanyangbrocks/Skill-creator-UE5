@@ -129,7 +129,7 @@ void AVoxelWorldActor::HideHighlight()
 }
 
 // Floor division correct for negative numerators.
-static int32 GLayerCullMode = 0;               // F10 深層網格隱藏模式（診斷／效能實驗）
+static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;       // 目前被隱藏 section 的網格
 
 int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
@@ -330,7 +330,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         // F10：隱藏比玩家所在層深的網格（地下洞穴壁面在地表看不到，但引擎仍照畫）。0＝關、1＝隱藏深 2 層以上、2＝隱藏深 1 層以上
         if (KPC->WasInputKeyJustPressed(EKeys::F10))
         {
-            GLayerCullMode = (GLayerCullMode + 1) % 3;
+            GLayerCullMode = (GLayerCullMode + 1) % 2;
             UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F10 深層網格隱藏模式=%d（0 關 / 1 深≥2層 / 2 深≥1層... 見 LayerStat）"), GLayerCullMode);
         }
         if (KPC->WasInputKeyJustPressed(EKeys::F9))
@@ -713,14 +713,38 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
         EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
 
-        // 深層網格顯示／隱藏（F10 測試；只切 section 可見性，網格與碰撞資料不動）
+        // 地下網格剔除：整個網格都在「該處最深地表」以下超過 N 格＝純地下洞穴，從地表看不到卻照畫。
+        // 玩家在地表時隱藏這些網格（只切 section 可見性，網格與碰撞資料不動，隨時可恢復）；
+        // 玩家進入地下（腳下低於地表）時，只顯示水平 4 個 Mega-Chunk、垂直 ±1 層內的地下網格。F10 開關對照（0＝全部顯示）。
         {
+            const int32 Side = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
+            const int32 MarginTiles = FMath::RoundToInt(WorldScale::Units(4.f));            // 地表以下留 4 格，洞口附近看得到
+            const int32 PlayerTX = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm);
+            const int32 PlayerTZ = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
+            const int32 PlayerSurf = GetMapGenerator().GetHeightAt(PlayerTX, PlayerTZ);
+            const bool bPlayerUnderground = VoxelY > PlayerSurf + WorldScale::Units(1.f);
             const int32 PlayerLayer = FMath::FloorToInt(float(PCY) / WorldScale::MegaChunkMult);
-            const int32 Limit = (GLayerCullMode == 0) ? 1000 : (GLayerCullMode == 1 ? 2 : 1);
-            int32 Changed = 0;
+            const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+            static TMap<FIntPoint, int32> DeepSurfCache;   // (MC.X, MC.Z) → 該網格水平範圍內最深的地表 Y
+            int32 Changed = 0, Deep = 0;
             for (const TPair<FIntVector, TArray<int32>>& KV : MCPolyGroups)
             {
-                const bool bWantHidden = GLayerCullMode != 0 && (KV.Key.Y - PlayerLayer) >= Limit;
+                int32* Cached = DeepSurfCache.Find(FIntPoint(KV.Key.X, KV.Key.Z));
+                if (!Cached)
+                {
+                    int32 Deepest = 0;
+                    for (int32 a = 0; a < 5; ++a) for (int32 b = 0; b < 5; ++b)
+                        Deepest = FMath::Max(Deepest, GetMapGenerator().GetHeightAt(KV.Key.X * Side + a * (Side - 1) / 4, KV.Key.Z * Side + b * (Side - 1) / 4));
+                    Cached = &DeepSurfCache.Add(FIntPoint(KV.Key.X, KV.Key.Z), Deepest);
+                }
+                const bool bPureUnderground = (KV.Key.Y * Side) > (*Cached + MarginTiles);   // 網格頂面都在最深地表＋留白以下
+                if (bPureUnderground) ++Deep;
+                bool bWantHidden = false;
+                if (GLayerCullMode != 0 && bPureUnderground)
+                {
+                    if (!bPlayerUnderground) bWantHidden = true;
+                    else bWantHidden = FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) > 4 || FMath::Abs(KV.Key.Y - PlayerLayer) > 1;
+                }
                 const bool bIsHidden = GHiddenLayerMCs.Contains(KV.Key);
                 if (bWantHidden == bIsHidden) continue;
                 const FRealtimeMeshBufferSetKey GK = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), KV.Key.X, KV.Key.Y, KV.Key.Z)));
@@ -729,7 +753,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 if (bWantHidden) GHiddenLayerMCs.Add(KV.Key); else GHiddenLayerMCs.Remove(KV.Key);
                 ++Changed;
             }
-            if (Changed > 0) UE_LOG(LogTemp, Log, TEXT("[LayerCull] 本輪切換 %d 個網格，目前隱藏 %d 個（模式=%d 玩家層=%d）"), Changed, GHiddenLayerMCs.Num(), GLayerCullMode, PlayerLayer);
+            static double LastCullDiag = 0.0;
+            const double CNow = FPlatformTime::Seconds();
+            if (Changed > 0 || CNow - LastCullDiag > 5.0)
+            {
+                LastCullDiag = CNow;
+                UE_LOG(LogTemp, Log, TEXT("[LayerCull] 模式=%d 玩家在地下=%d（玩家Y=%.0f 地表Y=%d 留白=%d）純地下網格=%d 目前隱藏=%d 本輪切換=%d 網格總數=%d 玩家層=%d"),
+                    GLayerCullMode, bPlayerUnderground ? 1 : 0, VoxelY, PlayerSurf, MarginTiles, Deep, GHiddenLayerMCs.Num(), Changed, MCPolyGroups.Num(), PlayerLayer);
+            }
         }
 
         // 光源只讓玩家附近的亮起（原本全視野的發光格都開著，穩定後多達 1000 多盞）；遠的關閉可見性，引擎就不會把它放進場景
