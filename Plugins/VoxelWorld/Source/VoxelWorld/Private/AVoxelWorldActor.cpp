@@ -814,6 +814,18 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 FShaderPipelineCache::NumPrecompilesRemaining(),
                 *CVi(TEXT("r.PSOPrecaching")), *CVi(TEXT("r.ShaderPipelineCache.Enabled")), *CVi(TEXT("r.PSOPrecache.ThreadPool.Size")), DMs);
         }
+        // [CommitDiag]：系統「可提交記憶體」餘量（Windows 的 AvailableVirtual＝提交上限減已提交；耗盡時就會「分頁檔太小」崩潰），每 3 秒；低於 4GB 時每秒
+        {
+            static double LastCommit = 0.0; const double CN = FPlatformTime::Seconds();
+            const FPlatformMemoryStats CS = FPlatformMemory::GetStats();
+            const double HeadGB = CS.AvailableVirtual / 1073741824.0;
+            if (CN - LastCommit > (HeadGB < 4.0 ? 1.0 : 3.0))
+            {
+                LastCommit = CN;
+                UE_LOG(LogTemp, Log, TEXT("[CommitDiag] 提交餘量=%.2fGB 可用實體=%.2fGB｜本程式 實體=%.0fMB 虛擬=%.0fMB%s"), HeadGB, CS.AvailablePhysical / 1073741824.0,
+                    CS.UsedPhysical / 1048576.0, CS.UsedVirtual / 1048576.0, HeadGB < 2.0 ? TEXT("｜⚠提交餘量不足") : TEXT(""));
+            }
+        }
         // [MemDiag]／[JobStat]：每 15 秒
         static double LastMem = 0.0;
         if (DNow - LastMem > 15.0)

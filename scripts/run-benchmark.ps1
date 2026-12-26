@@ -17,7 +17,7 @@ $summary = @()
 foreach ($set in $Sets) {
   $flags = $flagMap[$set]; if ($null -eq $flags) { $flags = '' }
   Write-Host "== 執行組別 $set（旗標：$flags）"
-  $args = "-Benchmark -BenchLabel=$set -windowed -ResX=1280 -ResY=720 -nosplash $flags"
+  $args = "-Benchmark -BenchLabel=$set -windowed -ResX=1280 -ResY=720 -nosplash -unattended $flags"
   $p = Start-Process -FilePath $Exe -ArgumentList $args -PassThru
   $ok = $p.WaitForExit($TimeoutSec * 1000)
   if (-not $ok) { Write-Warning "$set 逾時，停止我啟動的行程 $($p.Id)"; Stop-Process -Id $p.Id -Force }
