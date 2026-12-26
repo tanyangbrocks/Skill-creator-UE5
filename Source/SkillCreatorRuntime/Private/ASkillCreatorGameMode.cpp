@@ -17,6 +17,8 @@
 #include "TimerManager.h"
 #include "WorldScale.h"
 #include "GridPos.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 ASkillCreatorGameMode::ASkillCreatorGameMode()
 {
@@ -38,6 +40,26 @@ void ASkillCreatorGameMode::BeginPlay()
         UE_LOG(LogTemp, Log, TEXT("SkillCreatorGameMode: pending world+character found, starting gameplay directly"));
         StartGameplayWithWorld(Session->GetPendingWorld(), Session->GetPendingCharacter());
         return;
+    }
+
+    // 基準測試模式（-Benchmark）：略過標題與選單，自動挑第一個角色與世界開局，之後由 AVoxelWorldActor 的基準流程接手
+    if (FParse::Param(FCommandLine::Get(), TEXT("Benchmark")) && Session)
+    {
+        TArray<FWorldSaveData> Worlds; FFlowSaveSystem::ListAllWorlds(Worlds);
+        TArray<FCharacterSaveData> Chars; FFlowSaveSystem::ListAllCharacters(Chars);
+        FString WantId; FParse::Value(FCommandLine::Get(), TEXT("-BenchWorld="), WantId);
+        if (Worlds.Num() > 0 && Chars.Num() > 0)
+        {
+            FWorldSaveData W = Worlds[0];
+            for (const FWorldSaveData& X : Worlds) if (!WantId.IsEmpty() && X.Id == WantId) W = X;
+            if (W.WorldDir.IsEmpty()) W.WorldDir = FFlowSaveSystem::WorldRoot(W.Id);
+            UE_LOG(LogTemp, Log, TEXT("[Bench] 基準模式：自動進入世界 %s（%s），角色 %s"), *W.Name, *W.Id, *Chars[0].Id);
+            Session->SetPendingWorld(W);
+            Session->SetPendingCharacter(Chars[0]);
+            StartGameplayWithWorld(W, Chars[0]);
+            return;
+        }
+        UE_LOG(LogTemp, Error, TEXT("[Bench] 基準模式失敗：沒有可用的世界(%d)或角色(%d)"), Worlds.Num(), Chars.Num());
     }
 
     // 還沒選角色/世界：顯示 UGameFlowWidget，暫停一般 gameplay，等玩家選/建角色、選/建世界

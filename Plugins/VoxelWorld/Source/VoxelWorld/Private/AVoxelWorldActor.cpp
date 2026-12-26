@@ -3,6 +3,11 @@
 #include "RenderCore.h"
 #include "RHI.h"
 #include "RHIStats.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/CommandLine.h"
+#include "HAL/FileManager.h"
 #include "ShaderPipelineCache.h"
 #include "Camera/CameraTypes.h"
 #include "HAL/IConsoleManager.h"
@@ -347,6 +352,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             auto SetCV = [](const TCHAR* N, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) C->Set(V, ECVF_SetByConsole); };
             if (GFlagNoOcclusion) SetCV(TEXT("r.AllowOcclusionQueries"), 0);
             if (GFlagNoShadow) { SetCV(TEXT("r.ShadowQuality"), 0); }
+            // 對照實驗旗標（Insights 顯示 TSR 約 9.7ms、體積雲 2.6ms、半透明光照體積 3ms／幀）
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoTSR")))      { SetCV(TEXT("r.AntiAliasingMethod"), 1); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoTSR：抗鋸齒改 FXAA")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoClouds")))   { SetCV(TEXT("r.VolumetricCloud"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoClouds：關體積雲")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoTransVol"))) { SetCV(TEXT("r.TranslucencyLightingVolume"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoTransVol：關半透明光照體積")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoAO")))       { SetCV(TEXT("r.AmbientOcclusionLevels"), 0); SetCV(TEXT("r.DistanceFieldAO"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoAO：關環境遮蔽")); }
             {   // 硬體與驅動資訊（換機器比較時的依據）
                 const FString Brand = FPlatformMisc::GetPrimaryGPUBrand();
                 const FGPUDriverInfo DI = FPlatformMisc::GetGPUDriverInfo(Brand);
@@ -467,6 +477,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const float VoxelY = static_cast<float>(TileWorld.Height) - Loc.Z / WorldScale::TileSizeCm;
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
 
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_SurfaceCmp");
     // [SurfaceCmp]：噪聲算的地表（FWorldNoise.SurfaceY，遠景與地下隱藏都靠它）對照資料裡真正的第一個固體格。
     // 2026-12-26 實測玩家腳下資料地表 Y=86、噪聲地表 Y=60，差 26 tile；每 5 秒量玩家周圍 9 個點，看差多少、是否有規律。
     {
@@ -514,6 +525,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         }
     }
 
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_NearMesh");
     // [NearMesh]：玩家周圍 3×3×3 網格逐一列出狀態，並列出「有資料但沒網格」的網格（標明是空氣還是真的缺）。
     // 用來區分「畫面透明」是網格缺失、被地下隱藏、碰撞沒開，還是只是空氣。取樣檢查是否全空氣（每 4 格取 1）避免卡頓。
     auto DumpNearMesh = [&](const TCHAR* Tag)
@@ -581,6 +594,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             UE_LOG(LogTemp, Log, TEXT("[MissingMC] 玩家周圍 48 格內有資料但沒網格=%d：全空氣=%d、真的缺=%d｜%s"), NMiss, NAir, NReal, *Miss);
         }
     }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_GpuProfile");
     // [GpuProfile]：進遊戲穩定後自動執行 ProfileGPU（引擎內建的 GPU 階段耗時表，會寫進 log），共 3 次、每次間隔 60 秒，
     // 並記下當下的遠景分級開關、影格時間，用來對照「哪個階段最吃 GPU」（陰影、基底繪製、光源、後處理、遮擋查詢…）
     {
@@ -599,7 +614,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
         }
     }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_Mark");
     // [Mark]：標記鍵（反斜線 \）。覺得卡頓、透明、被卡住時按一下：記下位置、視角、影格、周圍網格，並自動截圖存到 Saved/Screenshots。
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_ViewDiag");
     // [ViewDiag]：每 5 秒記相機位置、旋轉、視野角與玩家速度（視角朝哪就有數字）。
     {
         static int32 ShotN = 0;
@@ -633,6 +652,85 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         // 卡住時自動截圖（最多 3 張，由下面 StuckDiag 觸發）
         GStuckShotHook = [TakeShot]() mutable { static int32 N = 0; if (N < 3) { ++N; TakeShot(TEXT("位移卡住")); } };
     }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_Bench");
+    // [Bench]：基準模式（命令列 -Benchmark，可加 -BenchLabel=名稱）。固定路線：出生點暖機後依序傳送到 5 個路徑點，
+    // 各自「落地等待 + 量測」，記錄影格分布（平均／P50／P95／P99／最長）、繪製數、GPU／算繪執行緒耗時，截圖，輸出 CSV，最後自動關閉遊戲。
+    {
+        static int32 BState = -1;   // -1 未判斷、-2 未啟用、0 出生點暖機、1..5 路徑點、99 結束
+        static double BStageT0 = 0.0, BStartT = 0.0; static bool BTeleported = false, BShot = false;
+        static TArray<float> BFrames; static FString BLabel; static FVector BSpawn = FVector::ZeroVector;
+        static TArray<FString> BCsv;
+        static double BLastWall = 0.0;
+        if (BState == -1)
+        {
+            BState = FParse::Param(FCommandLine::Get(), TEXT("Benchmark")) ? 0 : -2;
+            FParse::Value(FCommandLine::Get(), TEXT("-BenchLabel="), BLabel);
+            if (BLabel.IsEmpty()) BLabel = TEXT("default");
+        }
+        APlayerController* BPC = (BState >= 0 && BState < 99) ? GetWorld()->GetFirstPlayerController() : nullptr;
+        APawn* BPawn = BPC ? BPC->GetPawn() : nullptr;
+        if (BPawn && !Loc.IsNearlyZero())
+        {
+            const double Now = FPlatformTime::Seconds();
+            if (BStageT0 == 0.0) { BStageT0 = BStartT = Now; BSpawn = FVector(833.0, -1533.0, 2282.0); UE_LOG(LogTemp, Log, TEXT("[Bench] 開始 標籤=%s 出生點=(%.0f,%.0f,%.0f)"), *BLabel, Loc.X, Loc.Y, Loc.Z); }
+            static const FVector2D Off[6] = { {0,0}, {6000,0}, {6000,6000}, {-6000,6000}, {-6000,-6000}, {0,-9000} };
+            const double SettleS = (BState == 0) ? 25.0 : 14.0, MeasureS = 10.0;
+            const double Dt = Now - BStageT0;
+            const double BLastWallPrev = BLastWall; BLastWall = Now; (void)BLastWallPrev;
+            if (!BTeleported)
+            {
+                BTeleported = true;
+                BPawn->SetActorLocation(FVector(BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y, 5800.0), false, nullptr, ETeleportType::TeleportPhysics);
+                UE_LOG(LogTemp, Log, TEXT("[Bench] 路徑點 %d：傳送到 (%.0f,%.0f)（高於出生點 3500cm 落下）"), BState, BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y);
+            }
+            // 掉出世界（地形還沒載入、碰撞還沒到就落下）：拉回高處重新落下
+            if (BTeleported && Dt > 1.0 && Loc.Z < 1000.0)
+            {
+                BPawn->SetActorLocation(FVector(BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y, 5800.0), false, nullptr, ETeleportType::TeleportPhysics);
+                UE_LOG(LogTemp, Log, TEXT("[Bench] 路徑點 %d：玩家掉到 Z=%.0f，拉回高處重落"), BState, Loc.Z);
+            }
+            // 整體保險：超過 480 秒就收尾輸出已有的資料並關閉
+            if (Now - BStartT > 480.0 && BState < 99)
+            {
+                const FString Dir = FPaths::ProjectSavedDir() / TEXT("Bench"); IFileManager::Get().MakeDirectory(*Dir, true);
+                FFileHelper::SaveStringToFile(TEXT("waypoint,frame_ms\n") + FString::Join(BCsv, TEXT("\n")), *(Dir / FString::Printf(TEXT("bench_%s.csv"), *BLabel)));
+                UE_LOG(LogTemp, Warning, TEXT("[Bench] 逾時 480 秒，提前結束（標籤=%s，做到路徑點 %d）"), *BLabel, BState);
+                BState = 99; FPlatformMisc::RequestExit(false);
+            }
+            if (BState >= 0) BPC->SetControlRotation(FRotator(-8.0, 45.0 * BState, 0.0));   // 固定視角：每個路徑點朝不同方向，各階段可重現
+            if (Dt > SettleS)
+            {
+                BFrames.Add(float((Now - BLastWallPrev) * 1000.0));   // 牆鐘時間（DeltaTime 被引擎夾在 33.3ms，不能用）
+                if (!BShot && Dt > SettleS + MeasureS - 0.5) { BShot = true; GEngine->Exec(GetWorld(), TEXT("HighResShot 1")); }
+            }
+            if (Dt > SettleS + MeasureS)
+            {
+                TArray<float> Sorted = BFrames; Sorted.Sort();
+                const int32 N = Sorted.Num(); double Sum = 0; for (float F : Sorted) Sum += F;
+                auto Pct = [&](double P) { return N ? Sorted[FMath::Clamp(int32(N * P), 0, N - 1)] : 0.f; };
+                UE_LOG(LogTemp, Log, TEXT("[Bench] 結果 標籤=%s 路徑點=%d 影格=%d 平均=%.1fms(%.1ffps) P50=%.1f P95=%.1f P99=%.1f 最長=%.1f｜GPU=%.1fms 算繪執行緒=%.1fms 繪製=%d 三角形=%d｜玩家=(%.0f,%.0f,%.0f)"),
+                    *BLabel, BState, N, N ? Sum / N : 0.0, Sum > 0 ? 1000.0 * N / Sum : 0.0, Pct(0.5), Pct(0.95), Pct(0.99), N ? Sorted.Last() : 0.f,
+                    FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+                    (int32)GNumDrawCallsRHI[0], (int32)GNumPrimitivesDrawnRHI[0], Loc.X, Loc.Y, Loc.Z);
+                for (float F : BFrames) BCsv.Add(FString::Printf(TEXT("%d,%.2f"), BState, F));
+                BFrames.Reset(); BTeleported = false; BShot = false; BStageT0 = Now;
+                if (BState >= 5)
+                {
+                    const FString Dir = FPaths::ProjectSavedDir() / TEXT("Bench");
+                    IFileManager::Get().MakeDirectory(*Dir, true);
+                    const FString CsvPath = Dir / FString::Printf(TEXT("bench_%s.csv"), *BLabel);
+                    FFileHelper::SaveStringToFile(TEXT("waypoint,frame_ms\n") + FString::Join(BCsv, TEXT("\n")), *CsvPath);
+                    UE_LOG(LogTemp, Log, TEXT("[Bench] 完成 標籤=%s 總耗時=%.0f 秒；逐幀 CSV=%s；即將關閉遊戲"), *BLabel, Now - BStartT, *CsvPath);
+                    BState = 99;
+                    FPlatformMisc::RequestExit(false);
+                }
+                else ++BState;
+            }
+        }
+    }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_StuckDiag");
     // [StuckDiag]：玩家位置 3 秒內幾乎不動（不管有沒有按鍵）時，列出腳下與周圍所有碰撞物（誰擋住、是哪個元件、是不是隱形的）
     {
         static FVector StuckRef = FVector::ZeroVector; static double StuckSince = 0.0, LastStuckLog = 0.0;
@@ -665,6 +763,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
         }
     }
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_Diag2");
     // ── 未來問題預留的診斷（2026-12-26）：影格分佈、單幀卡頓、掉落、記憶體、建網格耗時 ──
     {
         const double DNow = FPlatformTime::Seconds();
@@ -1036,6 +1136,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (!It->IsHidden() || (It->GetActorEnableCollision() && !FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")))) { It->SetActorHiddenInGame(true); if (!FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision"))) It->SetActorEnableCollision(false); }
     }
 
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_Stream");
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
     // 視野 = StreamViewUnits 個遊戲單位（格），換算成 chunk 水平半徑（隨 Grain 縮放）。
     // 垂直方向整根載入（世界只有 WorldHeight/ChunkSize 層）。目標 96~128 格。
@@ -1159,6 +1261,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         PrevActiveChunks = MoveTemp(CurrentKeys);
     }
 
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_RebuildAndLod");
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
     if (!RMCMesh) return;
 
@@ -1408,6 +1512,7 @@ bool AVoxelWorldActor::LodColumnIsL1(const FIntPoint& SC)
 
 void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_TickLod");
     using namespace RealtimeMesh;
     if (!RMCMesh) return;
     if (!GLod.IsValid() || GLod->Owner.Get() != this) { GLod = MakeUnique<FLodState>(); GLod->Owner = this; }
@@ -1803,6 +1908,7 @@ bool AVoxelWorldActor::IsMCNearPlayer(const FIntVector& MC, int32 Extra) const
 
 void AVoxelWorldActor::UpdateNearCollision()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_NearCollision");
     if (!RMCMesh || (GFrameCounter % 6) != 0) return;
     using namespace RealtimeMesh;
     int32 Budget = 8;
@@ -1850,6 +1956,7 @@ void AVoxelWorldActor::UpdateNearCollision()
 // （原本整個建網格在主執行緒，一塊 48³ 約 150ms，視野內上千塊 → 2～5 FPS，玩家一直被凍結等不到地形）
 void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_RebuildMC");
     FGreedyMeshInput In = FGreedyMesher::Capture(TileWorld, MC);
 
     // 快照已取：先清髒旗標；之後這些 chunk 再被改動會重新設成 true，屆時會再派一次
@@ -1884,6 +1991,7 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
 
 void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& Result)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_ApplyMesh");
     {   // 診斷：建網格耗時與「派工→套用」延遲
         const double Lat = (FPlatformTime::Seconds() - Result.DispatchTime) * 1000.0;
         ++GJobN; GJobBuildSum += Result.BuildMs; GJobBuildMax = FMath::Max(GJobBuildMax, Result.BuildMs);
@@ -1964,6 +2072,7 @@ void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& R
 // 不投射動態陰影（避免 voxel 世界中大量光源的 shadow map overhead）。
 void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_Lights");
     ClearChunkLights(MC);
 
     const int32 Side     = WorldScale::ChunkSize * WorldScale::MegaChunkMult; // 64
