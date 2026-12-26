@@ -337,10 +337,10 @@ if (!Registry->Validate(Errors))
 
 ### AR-E — 散檔資源包（2026-12-26 新增）
 
-- [ ] 面板登記表編譯並驗證（見 5-4）：`USkEdAssetRegistry`、`make_skedit_registry.py`、圖示與底圖先查表
+- [ ] 面板登記表編譯並驗證（見 5-4）：`USkEdAssetRegistry`、`make_skedit_registry.py`、圖示與底圖先查表（2026-12-26 進度：面板編譯 0 錯誤 0 警告、登記表建成〔圖示 234、底圖 14〕；尚缺：用截圖確認畫面真的由登記表帶出）
 - [ ] 登記表查詢加「資源包資料夾」一層（Phase B2），先支援面板圖示與底圖的 PNG 覆蓋
-- [ ] 物品模型與物品圖示納入登記表（登記表由腳本自動掃資料夾產生，C++ 只查表；與 `CLAUDE.md` 擴充速查的慣例路徑做法有出入，改動前須使用者同意）
-- [ ] 玩家角色骨架與 4 個動畫（`ASkillCreatorCharacter.cpp` 目前寫死路徑）補一張登記表
+- [ ] 物品模型與物品圖示納入登記表（2026-12-26 進度：程式已改成先查 `UGameAssetRegistry` 再退回舊路徑，資產尚未建出；登記表由腳本自動掃資料夾產生，C++ 只查表；與 `CLAUDE.md` 擴充速查的慣例路徑做法有出入，改動前須使用者同意）
+- [ ] 玩家角色骨架與 4 個動畫（`ASkillCreatorCharacter.cpp` 目前寫死路徑）補一張登記表（2026-12-26 進度：`UGameAssetRegistry` 與查表程式已寫、主專案編譯通過；尚缺：`DA_GameAssetRegistry` 資產尚未建出、未實機驗證）
 - [ ] 音效散檔、pak 掛載（AR-D）、地形方塊貼圖陣列：之後再決定
 
 ---
