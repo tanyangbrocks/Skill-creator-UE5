@@ -1,3 +1,5 @@
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "GreedyMesher.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
@@ -282,6 +284,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         }
     }
 
+    static const bool bFlipWinding = FParse::Param(FCommandLine::Get(), TEXT("FlipWinding"));
     PendingQuads.StableSort([](const FPendingQuad& A, const FPendingQuad& B){ return A.Mat < B.Mat; });
     for (const FPendingQuad& Q : PendingQuads)
     {
@@ -289,7 +292,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         const int32 V1 = PosBuilder.Add(Q.P[1]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, 0.f));  ColorBuilder.Add(Q.Col);
         const int32 V2 = PosBuilder.Add(Q.P[2]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, Q.W));  ColorBuilder.Add(Q.Col);
         const int32 V3 = PosBuilder.Add(Q.P[3]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(0.f, Q.W));  ColorBuilder.Add(Q.Col);
-        if (Q.Facing == 1)
+        if ((Q.Facing == 1) != bFlipWinding)   // 診斷旗標 -FlipWinding：全部面的繞向反過來（驗證「朝上的面不顯示」是否為繞向問題）
         {
             TriBuilder.Add(TIndex3<uint32>(V0, V1, V2));
             TriBuilder.Add(TIndex3<uint32>(V0, V2, V3));

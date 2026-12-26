@@ -19,9 +19,12 @@ foreach ($set in $Sets) {
   $flags = $flagMap[($set -replace '\d+$','')]; if ($null -eq $flags) { $flags = '' }
   Write-Host "== 執行組別 $set（旗標：$flags）"
   $args = "-Benchmark -BenchLabel=$set -windowed -ResX=1280 -ResY=720 -nosplash -unattended $flags"
+  $llamaBefore = @(Get-Process llama-server -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })   # 遊戲啟動時會自己啟動 NPC 語言模型伺服器，強制關遊戲會留下它（每個約 4GB 提交記憶體）
   $p = Start-Process -FilePath $Exe -ArgumentList $args -PassThru
   $ok = $p.WaitForExit($TimeoutSec * 1000)
   if (-not $ok) { Write-Warning "$set 逾時，停止我啟動的行程 $($p.Id)"; Stop-Process -Id $p.Id -Force }
+  Start-Sleep 2
+  Get-Process llama-server -ErrorAction SilentlyContinue | Where-Object { $llamaBefore -notcontains $_.Id } | ForEach-Object { Stop-Process -Id $_.Id -Force; Write-Host "已停止本輪新增的 llama-server $($_.Id)" }
   Start-Sleep -Seconds 3
   if (Test-Path $logPath) { Copy-Item $logPath (Join-Path $outDir "$set.log") -Force }
   $csv = Join-Path $saved "Bench\bench_$set.csv"
