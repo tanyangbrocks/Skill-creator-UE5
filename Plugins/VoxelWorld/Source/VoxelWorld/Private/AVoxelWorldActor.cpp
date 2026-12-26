@@ -688,6 +688,38 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     {
         const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
         EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
+
+        // 光源只讓玩家附近的亮起（原本全視野的發光格都開著，穩定後多達 1000 多盞）；遠的關閉可見性，引擎就不會把它放進場景
+        const int32 LightMC = 2;   // 距離玩家幾個 Mega-Chunk 內才亮
+        const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+        int32 LTotal = 0, LOn = 0, LToggled = 0, MaxPerMC = 0;
+        for (TPair<FIntVector, TArray<UPointLightComponent*>>& KV : MCLightMap)
+        {
+            const bool bWant = FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) <= LightMC;
+            MaxPerMC = FMath::Max(MaxPerMC, KV.Value.Num());
+            for (UPointLightComponent* L : KV.Value)
+            {
+                if (!L) continue;
+                ++LTotal;
+                if (L->IsVisible() != bWant) { L->SetVisibility(bWant); ++LToggled; }
+                if (bWant) ++LOn;
+            }
+        }
+        static double LastLightDiag = 0.0;
+        const double LNow = FPlatformTime::Seconds();
+        if (LNow - LastLightDiag > 5.0)
+        {
+            LastLightDiag = LNow;
+            int32 ALand = 0, AHidden = 0, LandComps = 0, LandRendered = 0;
+            for (TActorIterator<ALandscapeProxy> It(GetWorld()); It; ++It)
+            {
+                ++ALand; if (It->IsHidden()) ++AHidden;
+                TInlineComponentArray<UPrimitiveComponent*> Comps; It->GetComponents(Comps);
+                for (UPrimitiveComponent* C : Comps) { ++LandComps; if (C->IsRenderStateCreated() && C->IsVisible() && !It->IsHidden()) ++LandRendered; }
+            }
+            UE_LOG(LogTemp, Log, TEXT("[LightDiag] 發光格光源總數=%d 亮著=%d（距離≤%d MC）本輪切換=%d 單一MC最多=%d｜Landscape actor=%d 已隱藏=%d 元件=%d 實際會繪製=%d"),
+                LTotal, LOn, LightMC, LToggled, MaxPerMC, ALand, AHidden, LandComps, LandRendered);
+        }
     }
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
