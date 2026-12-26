@@ -212,6 +212,11 @@ public:
     // ── 法力與施法 ──
     float Mp = 40.f;
     float MaxMp = 40.f;
+    // 分池法力（行為資料的 ManaPools 非空時才用）：各 MP 類型目前值；Mp／MaxMp 維持為各池加總
+    TMap<FName, float> ManaPoolCurrent;
+    TMap<FName, float> LastManaPaid;          // 最近一次扣的各池金額（取消技能退還時按此比例退）
+    bool  HasMana(const TMap<FName, float>& CostByType, float TotalIfUnbound) const;
+    void  RecomputeMpSummary();
     float SpellCooldown = 0.f;        // 距離下次能施放的秒數
     // 施法器：直接重用 USpellCaster（施法器解耦 步驟 4；SetHost(this)），所有容器與積木都能放。
     // 與交接文件的差異：沒有另外拆 FSpellCastCore，見 docs/給電腦端-施法解耦驗證清單.md 步驟 4 結果。
@@ -231,7 +236,7 @@ public:
     virtual int32        HostLevel() const override { return GetSpellLevel(); }
     virtual bool         HostCannotUseMana() const override;
     virtual bool         HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound) override;
-    virtual void         HostRefundMana(float Amount) override { Mp = FMath::Min(MaxMp, Mp + FMath::Max(0.f, Amount)); }
+    virtual void         HostRefundMana(float Amount) override;
     virtual float        HostGetHp() const override { return Hp; }
     virtual float        HostGetMp() const override { return Mp; }
     virtual float        HostGetMaxMp() const override { return MaxMp; }

@@ -128,6 +128,9 @@ void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId_In)
         StateComp->Thirst = FMath::FRandRange(60.f, UCharacterStateComponent::MaxThirst);
     }
     MaxMp = Behavior.MaxMp; Mp = MaxMp;
+    ManaPoolCurrent.Reset();
+    for (const FNPCManaPoolDef& P : Behavior.ManaPools) ManaPoolCurrent.Add(P.ManaKey, P.Max);   // 分池：每池從滿開始
+    RecomputeMpSummary();
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
     if (!Gen) { ApplyLoadout(InNPCId); return; }
 
@@ -326,7 +329,7 @@ bool ANPCCharacter::TryCastSpell(int32 Index, ASkillCreatorCharacter* Target)
     if (SpecialStatusComp && (SpecialStatusComp->bCannotUseMP || SpecialStatusComp->bIsImmobilized)) return false;
     const FSpellArray& S = Spells[Index];
     if (!FNPCSpellTemplates::IsExecutableByNPC(S)) return false;
-    if (Mp < FAbilityPointCalculator::CalculateMpCost(S)) return false;
+    if (!HasMana(FAbilityPointCalculator::CalculateSlotCostByType(S), FAbilityPointCalculator::CalculateMpCost(S))) return false;
 
     const FGridPos Tp = Target->GetPosition();
     const float Dist = static_cast<float>(GridPosition.EuclideanDistance(Tp));
@@ -362,15 +365,78 @@ FVector ANPCCharacter::HostAimDir() const
     return GetActorForwardVector();
 }
 
+void ANPCCharacter::RecomputeMpSummary()
+{
+    if (Behavior.ManaPools.IsEmpty()) return;   // 單池：Mp／MaxMp 就是本體
+    float Cur = 0.f, Max = 0.f;
+    for (const FNPCManaPoolDef& P : Behavior.ManaPools) { Cur += ManaPoolCurrent.FindRef(P.ManaKey); Max += P.Max; }
+    Mp = Cur; MaxMp = Max;
+}
+
+// 分池時：每個消耗類型都要有對應的池且夠用；沒有分類消耗（TotalIfUnbound）就用第一個池。單池：總額比 Mp。
+bool ANPCCharacter::HasMana(const TMap<FName, float>& CostByType, float TotalIfUnbound) const
+{
+    if (Behavior.ManaPools.IsEmpty())
+    {
+        float Total = 0.f;
+        for (const auto& Pair : CostByType) Total += Pair.Value;
+        if (CostByType.IsEmpty()) Total = TotalIfUnbound;
+        return Mp >= Total;
+    }
+    if (CostByType.IsEmpty())
+        return ManaPoolCurrent.FindRef(Behavior.ManaPools[0].ManaKey) >= TotalIfUnbound;
+    for (const auto& Pair : CostByType)
+    {
+        const float* Cur = ManaPoolCurrent.Find(Pair.Key);
+        if (!Cur || *Cur < Pair.Value) return false;
+    }
+    return true;
+}
+
 bool ANPCCharacter::HostTryConsumeMana(const TMap<FName, float>& CostByType, float TotalIfUnbound)
 {
-    // 單池法力：不分 MP 類型，總額＝各類型加總（沒有分類就用 TotalIfUnbound）
-    float Total = 0.f;
-    for (const auto& Pair : CostByType) Total += Pair.Value;
-    if (CostByType.IsEmpty()) Total = TotalIfUnbound;
-    if (Mp < Total) return false;
-    Mp -= Total;
+    if (!HasMana(CostByType, TotalIfUnbound)) return false;   // 先全部驗證，失敗完全不扣（原子）
+    LastManaPaid.Reset();
+    if (Behavior.ManaPools.IsEmpty())
+    {
+        float Total = 0.f;
+        for (const auto& Pair : CostByType) Total += Pair.Value;
+        if (CostByType.IsEmpty()) Total = TotalIfUnbound;
+        Mp -= Total;
+        LastManaPaid.Add(NAME_None, Total);
+        return true;
+    }
+    if (CostByType.IsEmpty())
+    {
+        const FName K = Behavior.ManaPools[0].ManaKey;
+        ManaPoolCurrent.FindOrAdd(K) -= TotalIfUnbound;
+        LastManaPaid.Add(K, TotalIfUnbound);
+    }
+    else
+        for (const auto& Pair : CostByType)
+        {
+            ManaPoolCurrent.FindOrAdd(Pair.Key) -= Pair.Value;
+            LastManaPaid.Add(Pair.Key, Pair.Value);
+        }
+    RecomputeMpSummary();
     return true;
+}
+
+void ANPCCharacter::HostRefundMana(float Amount)
+{
+    Amount = FMath::Max(0.f, Amount);
+    if (Behavior.ManaPools.IsEmpty()) { Mp = FMath::Min(MaxMp, Mp + Amount); return; }
+    // 分池：按最近一次各池實際扣的比例退回，每池不超過自己的上限
+    float PaidTotal = 0.f;
+    for (const auto& Pair : LastManaPaid) PaidTotal += Pair.Value;
+    if (PaidTotal <= 0.f) return;
+    for (const FNPCManaPoolDef& P : Behavior.ManaPools)
+        if (const float* Paid = LastManaPaid.Find(P.ManaKey))
+        {
+            float& Cur = ManaPoolCurrent.FindOrAdd(P.ManaKey);
+            Cur = FMath::Min(P.Max, Cur + Amount * (*Paid / PaidTotal));
+        }
+    RecomputeMpSummary();
 }
 
 void ANPCCharacter::HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot)
@@ -533,7 +599,19 @@ void ANPCCharacter::Tick(float DeltaTime)
     if (LastAttackerRemaining > 0.f) LastAttackerRemaining -= DeltaTime;
     if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
     if (SpellCooldown > 0.f) SpellCooldown -= DeltaTime;
-    if (Mp < MaxMp) Mp = FMath::Min(MaxMp, Mp + Behavior.MpRegenPerSec * DeltaTime);
+    if (Behavior.ManaPools.IsEmpty())
+    {
+        if (Mp < MaxMp) Mp = FMath::Min(MaxMp, Mp + Behavior.MpRegenPerSec * DeltaTime);
+    }
+    else
+    {
+        for (const FNPCManaPoolDef& P : Behavior.ManaPools)
+        {
+            float& Cur = ManaPoolCurrent.FindOrAdd(P.ManaKey);
+            if (Cur < P.Max) Cur = FMath::Min(P.Max, Cur + P.RegenPerSec * DeltaTime);
+        }
+        RecomputeMpSummary();
+    }
 
     // 生存系統（與玩家同一個 USurvivalComponent）＋需求判斷
     if (SurvivalComp) SurvivalComp->TickSurvival(DeltaTime, Disposition == ENPCDisposition::Hostile);

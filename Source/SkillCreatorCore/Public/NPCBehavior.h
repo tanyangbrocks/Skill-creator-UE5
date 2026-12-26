@@ -40,6 +40,14 @@ struct SKILLCREATORCORE_API FNPCItemPoolRegistry
     static const TMap<FName, TArray<FNPCItemPoolEntry>>& All();
 };
 
+// 分池法力：某種 MP 類型自己的上限與每秒回復（施法器解耦 後續；ManaKey 是 MP 類型 Id，如 mo_fa、wu_dao）
+struct FNPCManaPoolDef
+{
+    FName ManaKey;
+    float Max          = 40.f;   // 【我補的，待確認】
+    float RegenPerSec  = 2.f;    // 【我補的，待確認】
+};
+
 struct SKILLCREATORCORE_API FNPCBehaviorDef
 {
     FName            SubtypeId;
@@ -75,6 +83,9 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     // 法力與施法（NPC 只有一池法力，不分 MP 類型）
     float            MaxMp              = 40.f;    // 【我補的，待確認】
     float            MpRegenPerSec      = 2.f;     // 【我補的，待確認】
+    // 分池法力：空＝單池（用上面的 MaxMp／MpRegenPerSec，MP 類型只決定傷害防禦類型）；有內容＝每種 MP 類型各自一池，
+    // 技能依各類型的消耗分別從對應池扣，缺任何一池就放不出來。此時 MaxMp 不再使用，Mp／MaxMp 只是各池加總（給 AI 與查詢用）。
+    TArray<FNPCManaPoolDef> ManaPools;
     float            SpellRangeUnits    = 10.f;    // 敵對時在這個距離（格）內就會施放技能（投射物）
     int32            FallbackSpellLevel = 10;      // 施法用等級（能力點上限用）：身份→等級表查不到時的預設。【我補的，待確認】
 };
