@@ -26,6 +26,9 @@
 #include "Chunk3D.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "HAL/PlatformMisc.h"
+#include "GenericPlatform/GenericPlatformDriver.h"
 #include "GameFramework/Pawn.h"
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
@@ -136,6 +139,7 @@ void AVoxelWorldActor::HideHighlight()
 static FORCEINLINE int32 FloorDivInt(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
 static int32 GApplyTotal = 0, GDirtyCandidates = 0;   // 診斷：累計套用數、最近一次髒塊候選數
 static float GLastDelta = 0.f;   // 上一幀時間，給 TickLod 做自適應套用
+static TFunction<void()> GStuckShotHook;   // StuckDiag 觸發自動截圖用
 static int32 GJobN = 0; static double GJobBuildSum = 0, GJobBuildMax = 0, GJobLatSum = 0, GJobLatMax = 0;   // [JobStat] 累計
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;
@@ -172,7 +176,7 @@ void AVoxelWorldActor::BeginPlay()
             if (!A || !A->GetWorld()) return false;
             int32 Hidden = 0;
             for (TActorIterator<ALandscapeProxy> It(A->GetWorld()); It; ++It)
-                if (!It->IsHidden() || It->GetActorEnableCollision()) { It->SetActorHiddenInGame(true); It->SetActorEnableCollision(false); ++Hidden; }   // 範本 Landscape 看不見但仍有碰撞，會讓玩家站在看不見的地板上
+                if (!It->IsHidden() || (It->GetActorEnableCollision() && !FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")))) { It->SetActorHiddenInGame(true); if (!FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision"))) It->SetActorEnableCollision(false); ++Hidden; }   // 範本 Landscape 看不見但仍有碰撞，會讓玩家站在看不見的地板上
             static bool bLogged = false;
             if (Hidden > 0 && !bLogged) { bLogged = true; UE_LOG(LogTemp, Log, TEXT("[LandscapeHide] 暫停中也隱藏範本 Landscape：本次 %d 個"), Hidden); }
             return true;
@@ -342,6 +346,19 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             auto SetCV = [](const TCHAR* N, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) C->Set(V, ECVF_SetByConsole); };
             if (GFlagNoOcclusion) SetCV(TEXT("r.AllowOcclusionQueries"), 0);
             if (GFlagNoShadow) { SetCV(TEXT("r.ShadowQuality"), 0); }
+            {   // 硬體與驅動資訊（換機器比較時的依據）
+                const FString Brand = FPlatformMisc::GetPrimaryGPUBrand();
+                const FGPUDriverInfo DI = FPlatformMisc::GetGPUDriverInfo(Brand);
+                const FPlatformMemoryConstants& MC = FPlatformMemory::GetConstants();
+                FString TraceArg; FParse::Value(FCommandLine::Get(), TEXT("-trace="), TraceArg);
+                UE_LOG(LogTemp, Log, TEXT("[HwDiag] 顯示卡=「%s」驅動=%s（內部 %s，日期 %s）｜RHI=%s｜CPU=%s 核心=%d 執行緒=%d｜實體記憶體=%.1fGB 頁面=%dKB｜命令列 trace=%s LandscapeCollision=%d"),
+                    *DI.DeviceDescription, *DI.UserDriverVersion, *DI.InternalDriverVersion, *DI.DriverDate, GDynamicRHI ? GDynamicRHI->GetName() : TEXT("?"),
+                    *FPlatformMisc::GetCPUBrand(), FPlatformMisc::NumberOfCores(), FPlatformMisc::NumberOfCoresIncludingHyperthreads(),
+                    MC.TotalPhysicalGB * 1.0, int32(MC.PageSize / 1024), TraceArg.IsEmpty() ? TEXT("無") : *TraceArg, FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")) ? 1 : 0);
+                FTextureMemoryStats TM; RHIGetTextureMemoryStats(TM);
+                UE_LOG(LogTemp, Log, TEXT("[HwDiag] 顯示記憶體：專用=%.0fMB 專用系統=%.0fMB 共用系統=%.0fMB 圖形總量=%.0fMB 貼圖池=%.0fMB"),
+                    TM.DedicatedVideoMemory / 1048576.0, TM.DedicatedSystemMemory / 1048576.0, TM.SharedSystemMemory / 1048576.0, TM.TotalGraphicsMemory / 1048576.0, TM.TexturePoolSize / 1048576.0);
+            }
             // 一次記下與效能有關的 CVar 實際值（資料與算繪對照）
             auto CVs = [](const TCHAR* N) -> FString { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) return C->GetString(); return TEXT("(無)"); };
             UE_LOG(LogTemp, Log, TEXT("[CfgDiag2] 遮擋查詢=%s 陰影品質=%s 虛擬陰影=%s 全域光照=%s 反射=%s 抗鋸齒=%s 螢幕空間AO=%s 動態模糊=%s 景深=%s Nanite=%s HZB遮擋=%s Lumen/後處理品質=%s 視距比例=%s 材質品質=%s 貼圖池=%s 反射捕捉=%s｜旗標 NoOcclusion=%d NoShadow=%d"),
@@ -503,13 +520,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         const int32 MCSide = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
         const int32 PTXn = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), PTZn = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
         const FIntVector PMC(MegaFloorDiv(PTXn, MCSide), MegaFloorDiv(FMath::FloorToInt(VoxelY), MCSide), MegaFloorDiv(PTZn, MCSide));
-        auto IsAirOnly = [&](const FIntVector& M3, int32& OutChunks) -> bool
+        auto IsAirOnly = [&](const FIntVector& M3, int32& OutChunks) -> bool   // 逐格完整掃描（不抽樣）
         {
             OutChunks = 0; bool bAir = true;
             for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
                 if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++OutChunks;
             if (OutChunks == 0) return false;
-            for (int32 x = 0; x < MCSide && bAir; x += 4) for (int32 y = 0; y < MCSide && bAir; y += 4) for (int32 z = 0; z < MCSide && bAir; z += 4)
+            for (int32 x = 0; x < MCSide && bAir; ++x) for (int32 y = 0; y < MCSide && bAir; ++y) for (int32 z = 0; z < MCSide && bAir; ++z)
                 if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
             return bAir;
         };
@@ -552,8 +569,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
                     if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++Ch;
                 if (Ch == 0) continue;
-                for (int32 x = 0; x < MCSide && bAir; x += 4) for (int32 y = 0; y < MCSide && bAir; y += 4) for (int32 z = 0; z < MCSide && bAir; z += 4)
-                    if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
+                {   // 前 12 個逐格完整掃描，其餘每 4 格取樣（避免主執行緒卡頓）；空氣會很快在第一個非空氣格就結束，所以只有真的全空氣的才掃完
+                    const int32 St = NMiss < 12 ? 1 : 4;
+                    for (int32 x = 0; x < MCSide && bAir; x += St) for (int32 y = 0; y < MCSide && bAir; y += St) for (int32 z = 0; z < MCSide && bAir; z += St)
+                        if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
+                }
                 ++NMiss; bAir ? ++NAir : ++NReal;
                 if (NMiss <= 40) Miss += FString::Printf(TEXT("(%d,%d,%d)%s%s "), M3.X, M3.Y, M3.Z, bAir ? TEXT("空氣") : TEXT("真缺"), MCInFlight.Contains(M3) ? TEXT("(建構中)") : TEXT(""));
             }
@@ -578,6 +598,40 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
         }
     }
+    // [Mark]：標記鍵（反斜線 \）。覺得卡頓、透明、被卡住時按一下：記下位置、視角、影格、周圍網格，並自動截圖存到 Saved/Screenshots。
+    // [ViewDiag]：每 5 秒記相機位置、旋轉、視野角與玩家速度（視角朝哪就有數字）。
+    {
+        static int32 ShotN = 0;
+        auto TakeShot = [&](const TCHAR* Why)
+        {
+            if (!GEngine) return;
+            ++ShotN;
+            GEngine->Exec(GetWorld(), TEXT("HighResShot 1"));
+            UE_LOG(LogTemp, Log, TEXT("[Shot] 第 %d 張自動截圖（原因：%s）；存放資料夾：%s"), ShotN, Why, *FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir()));
+        };
+        FVector CamLoc = Loc; FRotator CamRot = FRotator::ZeroRotator; float Fov = 0.f, Speed = 0.f;
+        if (APlayerController* VPC = GetWorld()->GetFirstPlayerController())
+        {
+            VPC->GetPlayerViewPoint(CamLoc, CamRot);
+            Fov = VPC->PlayerCameraManager ? VPC->PlayerCameraManager->GetFOVAngle() : 0.f;
+            if (APawn* VP = VPC->GetPawn()) Speed = VP->GetVelocity().Size();
+            if (VPC->WasInputKeyJustPressed(EKeys::Backslash))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[Mark] 使用者標記：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 朝向 俯仰=%.1f 偏航=%.1f 視野=%.0f 速度=%.0f 影格=%.1fms 暫停=%d 持有玩家=%d"),
+                    Loc.X, Loc.Y, Loc.Z, VoxelY, CamLoc.X, CamLoc.Y, CamLoc.Z, CamRot.Pitch, CamRot.Yaw, Fov, Speed, DeltaTime * 1000.0, VPC->IsPaused() ? 1 : 0, bHoldingPlayer ? 1 : 0);
+                DumpNearMesh(TEXT("使用者標記"));
+                TakeShot(TEXT("標記鍵"));
+            }
+        }
+        static double LastView = 0.0; const double VNow = FPlatformTime::Seconds();
+        if (VNow - LastView > 5.0 && !Loc.IsNearlyZero())
+        {
+            LastView = VNow;
+            UE_LOG(LogTemp, Log, TEXT("[ViewDiag] 相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 視野=%.0f 玩家速度=%.0f 玩家Y=%.1f"), CamLoc.X, CamLoc.Y, CamLoc.Z, CamRot.Pitch, CamRot.Yaw, Fov, Speed, VoxelY);
+        }
+        // 卡住時自動截圖（最多 3 張，由下面 StuckDiag 觸發）
+        GStuckShotHook = [TakeShot]() mutable { static int32 N = 0; if (N < 3) { ++N; TakeShot(TEXT("位移卡住")); } };
+    }
     // [StuckDiag]：玩家位置 3 秒內幾乎不動（不管有沒有按鍵）時，列出腳下與周圍所有碰撞物（誰擋住、是哪個元件、是不是隱形的）
     {
         static FVector StuckRef = FVector::ZeroVector; static double StuckSince = 0.0, LastStuckLog = 0.0;
@@ -599,6 +653,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 UE_LOG(LogTemp, Log, TEXT("[StuckDiag] %s：%s"), Tag, Out.IsEmpty() ? TEXT("無") : *Out);
             };
             DumpNearMesh(TEXT("卡住時"));
+            if (GStuckShotHook) GStuckShotHook();
             UE_LOG(LogTemp, Log, TEXT("[StuckDiag] 玩家 3 秒內位移<20cm 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f"), Loc.X, Loc.Y, Loc.Z, VoxelY);
             Dump(TEXT("正下方(向下 600cm 內所有物件)"), Loc + FVector(0, 0, 100), Loc - FVector(0, 0, 600));
             Dump(TEXT("正上方(向上 600cm)"), Loc, Loc + FVector(0, 0, 600));
@@ -967,7 +1022,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     if (bHideTemplateLandscape && (GFrameCounter % 60) == 0)
     {
         for (TActorIterator<ALandscapeProxy> It(GetWorld()); It; ++It)
-            if (!It->IsHidden() || It->GetActorEnableCollision()) { It->SetActorHiddenInGame(true); It->SetActorEnableCollision(false); }
+            if (!It->IsHidden() || (It->GetActorEnableCollision() && !FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")))) { It->SetActorHiddenInGame(true); if (!FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision"))) It->SetActorEnableCollision(false); }
     }
 
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
