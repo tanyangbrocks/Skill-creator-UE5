@@ -17,6 +17,10 @@
 #include "TimerManager.h"
 #include "WorldScale.h"
 #include "GridPos.h"
+#include "SpellBaseline.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "GenericPlatform/GenericPlatformMisc.h"
 
 ASkillCreatorGameMode::ASkillCreatorGameMode()
 {
@@ -31,6 +35,47 @@ void ASkillCreatorGameMode::BeginPlay()
 
     UGameSessionSubsystem* Session = GetGameInstance()
         ? GetGameInstance()->GetSubsystem<UGameSessionSubsystem>() : nullptr;
+
+    // 自動開局（電腦端驗證用，不影響一般遊玩）：-AutoStart 略過標題與選單，用第一個世界與角色（沒有就建立）。
+    // 加 -AutoSpellBaseline：開局 25 秒後自動跑 SpellBaseline（docs/給電腦端-施法解耦驗證清單.md），再等 40 秒結束遊戲。
+    if (Session && !(Session->HasPendingWorld() && Session->HasPendingCharacter())
+        && FParse::Param(FCommandLine::Get(), TEXT("AutoStart")))
+    {
+        TArray<FWorldSaveData> Worlds; FFlowSaveSystem::ListAllWorlds(Worlds);
+        TArray<FCharacterSaveData> Chars; FFlowSaveSystem::ListAllCharacters(Chars);
+        FWorldSaveData AutoWorld; FCharacterSaveData AutoChar;
+        bool bOk = true;
+        if (Worlds.Num() > 0) AutoWorld = Worlds[0]; else bOk = FFlowSaveSystem::CreateNewWorld(TEXT("AutoTest"), 12345, AutoWorld);
+        if (Chars.Num() > 0) AutoChar = Chars[0]; else bOk = bOk && FFlowSaveSystem::CreateNewCharacter(TEXT("AutoTest"), AutoChar);
+        if (bOk)
+        {
+            if (AutoWorld.WorldDir.IsEmpty()) AutoWorld.WorldDir = FFlowSaveSystem::WorldRoot(AutoWorld.Id);
+            UE_LOG(LogTemp, Log, TEXT("[AutoStart] 自動進入世界 %s（%s），角色 %s"), *AutoWorld.Name, *AutoWorld.Id, *AutoChar.Id);
+            Session->SetPendingWorld(AutoWorld);
+            Session->SetPendingCharacter(AutoChar);
+            StartGameplayWithWorld(AutoWorld, AutoChar);
+
+            if (FParse::Param(FCommandLine::Get(), TEXT("AutoSpellBaseline")))
+            {
+                TWeakObjectPtr<ASkillCreatorGameMode> WeakGM(this);
+                FTimerHandle RunH, ExitH;
+                GetWorldTimerManager().SetTimer(RunH, FTimerDelegate::CreateLambda([WeakGM]()
+                {
+                    ASkillCreatorGameMode* GM = WeakGM.Get();
+                    ASkillCreatorCharacter* P = GM && GM->GetWorld() ? Cast<ASkillCreatorCharacter>(GM->GetWorld()->GetFirstPlayerController() ? GM->GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) : nullptr;
+                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 執行 SpellBaseline，玩家=%s"), P ? *P->GetName() : TEXT("null"));
+                    if (P) SpellBaseline::Run(P);
+                }), 25.f, false);
+                GetWorldTimerManager().SetTimer(ExitH, FTimerDelegate::CreateLambda([]()
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 結束遊戲"));
+                    FPlatformMisc::RequestExit(false);
+                }), 65.f, false);
+            }
+            return;
+        }
+        UE_LOG(LogTemp, Error, TEXT("[AutoStart] 失敗：無法取得或建立世界／角色"));
+    }
 
     if (Session && Session->HasPendingWorld() && Session->HasPendingCharacter())
     {
@@ -138,8 +183,17 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
             {
                 const bool bSameWorldAsLastSave =
                     !Character.LastWorldId.IsEmpty() && Character.LastWorldId == World.Id;
+                // tile 座標與 Grain 綁定：存檔時的 Grain 與現在不同就不能信任（0＝舊存檔，當時是 16）。
+                // 另外 Y 超出世界高度也不信任（落在世界底下會一直往下掉）。
+                const int32 SavedGrain = Character.TileGrain > 0 ? Character.TileGrain : 16;
+                const bool bSavedPosValid =
+                    SavedGrain == WorldScale::GrainCurrent &&
+                    Character.TilePosition.Y >= 0 && Character.TilePosition.Y < VW->WorldHeight;
+                if (bSameWorldAsLastSave && Character.TilePosition != FIntVector::ZeroValue && !bSavedPosValid)
+                    UE_LOG(LogTemp, Warning, TEXT("[GameMode] 角色存檔位置 Tile=(%d,%d,%d) Grain=%d 不適用（目前 Grain=%d、世界高度=%d），改用世界出生點"),
+                        Character.TilePosition.X, Character.TilePosition.Y, Character.TilePosition.Z, SavedGrain, WorldScale::GrainCurrent, VW->WorldHeight);
                 const FIntVector PlacementTile =
-                    (bSameWorldAsLastSave && Character.TilePosition != FIntVector::ZeroValue)
+                    (bSameWorldAsLastSave && bSavedPosValid && Character.TilePosition != FIntVector::ZeroValue)
                     ? Character.TilePosition : WorldSpawnTile;
 
                 // 2026-06-23 修復：WorldScale::TileToWorld(Y) 算出的是該 tile 的「頂面」世界座標
@@ -152,9 +206,14 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
                 // 嵌進地裡。加上這個垂直偏移，讓膠囊體底部（腳）剛好對齊到 PlacementTile
                 // 那格的下緣＝地表頂面，真正站在地表上而不是嵌入地下。
                 const float FeetAlignOffset = WorldScale::CapsuleHalfHeight - WorldScale::TileSizeCm;
-                Char->SetActorLocation(WorldScale::TileToWorld(
+                const FVector PlacedLoc = WorldScale::TileToWorld(
                     FGridPos(PlacementTile.X, PlacementTile.Y, PlacementTile.Z), VW->WorldHeight)
-                    + FVector(0.f, 0.f, FeetAlignOffset));
+                    + FVector(0.f, 0.f, FeetAlignOffset);
+                Char->SetActorLocation(PlacedLoc);
+                UE_LOG(LogTemp, Log,
+                    TEXT("[GameMode] Player placed: Tile=(%d,%d,%d) CenterZ=%.1f FeetZ=%.1f FeetAlignOff=%.2f"),
+                    PlacementTile.X, PlacementTile.Y, PlacementTile.Z,
+                    PlacedLoc.Z, PlacedLoc.Z - WorldScale::CapsuleHalfHeight, FeetAlignOffset);
 
             }
 

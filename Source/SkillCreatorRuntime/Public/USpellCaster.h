@@ -1,15 +1,21 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "Components/ActorComponent.h"
 #include "SpellArray.h"
 #include "SpellGroup.h"
 #include "Instruction.h"
+#include "ElementType.h"
+#include "GridPos.h"
 #include "SpellRunner.h"
+#include "ISpellCasterHost.h"
+#include "ICombatant.h"
 #include "USpellCaster.generated.h"
 
 class ASkillCreatorCharacter;
 class AEnemyManager;
 class AVoxelWorldActor;
+struct FSpellHostEnv;
 
 // UActorComponent 擁有 FSpellRunner，注入所有世界層 delegate，處理施法輸入。
 // 掛載於 ASkillCreatorCharacter。
@@ -21,9 +27,15 @@ class SKILLCREATORRUNTIME_API USpellCaster : public UActorComponent
 public:
     USpellCaster();
 
+    // 全部技能共享的全域狀態（拆分前是 FExecutionContext 的 static；現由遊戲端持有，行程內共用一份）。
+    // ASkillCreatorCharacter 在 BeginPlay 重置、F3 切換 TraceMode。
+    static TSharedRef<FSpellGlobalState> GetSharedGlobalState();
+
     // 嘗試施放技能。Spell = 技能整構 metadata，Code = SpellCompiler 輸出。
     // 回傳 false 表示 MP 不足或仍在冷卻中。
     bool TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code);
+    // 把技能整構的積木樹編成指令（沒有積木＝空陣列）；玩家 TryCastSlot 與 NPC 共用（2026-12-27 施法器解耦 步驟 4）
+    static TArray<FInstruction> CompileSpell(const FSpellArray& Spell);
 
     virtual void TickComponent(float DeltaTime, ELevelTick TickType,
         FActorComponentTickFunction* ThisTickFunction) override;
@@ -52,14 +64,28 @@ public:
 private:
     FSpellRunner Runner;
     float        CooldownRemaining = 0.f;
+    // 目前這次施放的主元素與 MP 類型：VM 回報實體傷害時走傷害管線用（2026-12-24）
+    ESkillElementType CurrentCastElement = ESkillElementType::None;
+    FName             CurrentCastMana;
 
     UPROPERTY() TObjectPtr<AEnemyManager>    CachedEnemyMgr;
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
 
     ASkillCreatorCharacter* GetOwnerCharacter() const;
+public:
+    // 施法者介面（施法器解耦 步驟 2）：玩家身上預設取 owner（ASkillCreatorCharacter 實作 ISpellCasterHost）；
+    // NPC 等其他施法者用 SetHost() 指定（步驟 4）。技能施放層一律透過它存取施法者，不再直接認玩家類別。
+    ISpellCasterHost* GetHost() const;
+    void SetHost(ISpellCasterHost* InHost) { HostPtr = InHost; }
+    bool IsPlayerCaster() const { const ICombatant* C = GetHostCombatant(); return C && C->GetCreatureKind() == ECreatureKind::Player; }   // 戰鬥統計只算玩家的施法
+    ICombatant* GetHostCombatant() const { ISpellCasterHost* H = GetHost(); return H ? &H->HostCombatant() : nullptr; }
+private:
+    ISpellCasterHost* HostPtr = nullptr;
+    // 動作需要的武器類別有沒有持有（沒要求的動作一律 true）；沒持有時該步驟不執行
+    bool HoldsRequiredWeapon(const FString& ActionId) const;
 
     // 近戰接觸範圍（格數，對應 Godot SpellCaster.cs MeleeRange 常數）
-    static constexpr int32 MeleeRange = 3;
+    static constexpr int32 MeleeRange = 3 * WorldScale::GrainCurrent;   // 3 遊戲單位（原本寫 3 tile＝19 cm，Godot 還沒有 Grain 時的數字）
 
     // Contact 類型：前方 MeleeRange 格 3D 掃描，命中後施加元素 Aura + 傷害 + SpawnEffect
     // B-4：加 Code 參數以在命中點提交 VM 執行（對應 Godot SpellCaster.cs:134-136 runner.Submit）
@@ -73,6 +99,8 @@ private:
         float DmgBonus  = 0.f;
         int32 Multi     = 1;
         bool  bFire = false, bWater = false, bIce = false, bThunder = false;
+        // 2026-12-24 補：風、光、暗、毒的圖騰修飾旗標（元素附著、傷害元素與克制已接；各元素的命中效果另做）
+        bool  bWind = false, bLight = false, bDark = false, bPoison = false;
         float PushDist  = 0.f, PullDist  = 0.f;
         float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
         float HpCost    = 0.f;
@@ -100,6 +128,9 @@ private:
                               AVoxelWorldActor* VW);
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
+
+    // 轉接層（Private/SpellHost/）需要的世界物件
+    FSpellHostEnv MakeHostEnv() const;
 
     // 從 Spell + 已編譯 Code 建立完整 FExecutionContext（注入所有世界層 delegate）
     // TryCast 和 OnBuildComboContext 共用

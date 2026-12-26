@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "BehaviorTree/BTTaskNode.h"
 #include "UBTTask_WanderRandomly.generated.h"
 
@@ -15,7 +16,7 @@ class SKILLCREATORRUNTIME_API UBTTask_WanderRandomly : public UBTTaskNode
 public:
     UBTTask_WanderRandomly();
 
-    UPROPERTY(EditAnywhere, Category="Wander") int32 WanderRadiusTiles  = 16;
+    UPROPERTY(EditAnywhere, Category="Wander") int32 WanderRadiusTiles  = WorldScale::UnitsI(16.f);   // 16 遊戲單位（原 16 tile）
     UPROPERTY(EditAnywhere, Category="Wander") float MinRetryInterval  = 3.f;
     UPROPERTY(EditAnywhere, Category="Wander") float MaxRetryInterval = 8.f;
 

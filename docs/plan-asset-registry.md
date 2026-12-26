@@ -3,6 +3,7 @@
 > 撰寫日期：2026-06-14（原 Godot 版全面重寫）
 > 狀態：設計確認，配合 M-6 渲染模組實作
 > 目標：素材路徑不寫死，支援預設包 + 外部素材包（mod 材質包機制）
+> 2026-12-26 修訂（使用者同意）：新增 5-4 面板登記表、第七節 Phase B2 散檔資源包、AR-E 階段與暫緩項目；不動其餘章節。
 
 ---
 
@@ -191,6 +192,18 @@ MagicaVoxel palette index 直接等於 `EMaterialType` 底層值（0=Air，1=Sto
 
 ---
 
+### 5-4 USkEdAssetRegistry（技能面板，2026-12-26）
+
+技能面板外掛（`Plugins/SkillEditorUI`）不能依賴遊戲模組，所以不繼承 `UTileMaterialRegistry` 的基底，自己有一張輕量登記表，做法與本計畫一致：
+
+- `UCLASS USkEdAssetRegistry : UDataAsset`（`Public/SkEdAssetRegistry.h`）：`Icons`（圖示 key → `TSoftObjectPtr<UTexture2D>`）、`UiBases`（`UIB_*` 底圖名 → 貼圖）。
+- 資產：`/Game/SkEdAssets/DA_SkEdAssetRegistry`，由 `scripts/make_skedit_registry.py` 建立並填滿（讀 `SkEdIconManifest.inc` 與 `/Game/SkEdUiBases`），可重複執行，不需手動填表。
+- C++ 查詢順序：登記表，查不到才退回舊慣例路徑（`/Game/SkEdIcons`、`/Game/SkEdUiBases`），所以表還沒建好時面板不會壞。
+- `/Game/SkEdAssets` 已列入 `Config/DefaultGame.ini` 的 AlwaysCook。
+- 狀態：程式已寫，**尚未編譯、尚未驗證**。
+
+---
+
 ## 六、非同步載入策略
 
 所有 DataAsset 內的素材宣告為 `TSoftObjectPtr`（軟參照），啟動時統一非同步預載。
@@ -235,6 +248,23 @@ TArray<TSoftObjectPtr<UTileMaterialRegistry>> OverridePacks;  // 由高到低優
 ```
 
 查詢時從高 priority 往下找第一個非空的 entry，找不到 fallback 到預設包。
+
+### Phase B2：散檔資源包（像 Minecraft，丟 PNG 進資料夾；2026-12-26 新增）
+
+玩家不需要 UE：在 `{SaveDir}/ResourcePacks/<包名>/` 放 PNG、JSON、OGG，檔名對應登記表的 key。登記表的查詢順序改為：
+
+1. 啟用中的資源包資料夾（依優先序由高到低）
+2. 預設登記表的 `TSoftObjectPtr` 資產
+3. 慣例路徑（舊行為，最後備援）
+
+各素材種類的可行度（依對引擎的認識，**實作前須查 5.9 原始碼確認**）：
+
+- 圖示、UI 底圖、一般貼圖：容易（執行時讀 PNG 轉貼圖）。**第一個落地點是面板的圖示與 `UIB_*` 底圖。**
+- 音效、BGM：中等（執行時音訊匯入，格式限制先訂）。
+- 3D 模型、動畫：困難（引擎無內建執行時 FBX 載入，要第三方 glTF 類外掛，骨骼動畫更麻煩），先不做，要換這類素材走 Phase C 的 pak。
+- 地形方塊貼圖：目前不行。地形材質是純色（頂點色帶材質 ID），要換方塊貼圖需先改成貼圖陣列或圖集，是渲染架構改動，另案處理。
+
+資源包只放資料與貼圖，不含可執行程式碼。
 
 ### Phase C：執行期 pak 掛載（長期，AR-D 等效）
 
@@ -305,6 +335,14 @@ if (!Registry->Validate(Errors))
 - 掛載後自動偵測 `{MountPoint}/Data/DA_TileMaterialRegistry_Override.uasset`
 - 完成「類 Minecraft 材質包」功能
 
+### AR-E — 散檔資源包（2026-12-26 新增）
+
+- [ ] 面板登記表編譯並驗證（見 5-4）：`USkEdAssetRegistry`、`make_skedit_registry.py`、圖示與底圖先查表（2026-12-26 進度：面板編譯 0 錯誤 0 警告、登記表建成〔圖示 234、底圖 14〕；尚缺：用截圖確認畫面真的由登記表帶出）
+- [ ] 登記表查詢加「資源包資料夾」一層（Phase B2），先支援面板圖示與底圖的 PNG 覆蓋
+- [ ] 物品模型與物品圖示納入登記表（2026-12-26 進度：程式已改成先查 `UGameAssetRegistry` 再退回舊路徑，資產尚未建出；登記表由腳本自動掃資料夾產生，C++ 只查表；與 `CLAUDE.md` 擴充速查的慣例路徑做法有出入，改動前須使用者同意）
+- [ ] 玩家角色骨架與 4 個動畫（`ASkillCreatorCharacter.cpp` 目前寫死路徑）補一張登記表（2026-12-26 進度：`UGameAssetRegistry` 與查表程式已寫、主專案編譯通過；尚缺：`DA_GameAssetRegistry` 資產尚未建出、未實機驗證）
+- [ ] 音效散檔、pak 掛載（AR-D）、地形方塊貼圖陣列：之後再決定
+
 ---
 
 ## 十一、本次暫緩
@@ -315,3 +353,6 @@ if (!Registry->Validate(Errors))
 | UEffectRegistry | Niagara 特效 M-6 之後才規劃 |
 | Pak 掛載（AR-D） | 需 M-10 之後的穩定基礎 |
 | UI 圖示 DataTable | M-8 HUD 模組一起處理 |
+| 玩家角色（骨架、動畫） | 尚未納入登記表，`ASkillCreatorCharacter.cpp` 直接寫死路徑（列在 AR-E） |
+| 物品模型、物品圖示 | 目前走慣例路徑（`/Game/Items/SM_*`、`/Game/Icons/ICO_*`），尚未納入登記表（列在 AR-E，改動前須使用者同意） |
+| 地形方塊貼圖 | 目前純色材質，換貼圖需改渲染（貼圖陣列／圖集），另案處理 |

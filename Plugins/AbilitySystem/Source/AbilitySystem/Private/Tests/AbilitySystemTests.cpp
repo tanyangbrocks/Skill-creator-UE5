@@ -419,6 +419,9 @@ bool FAbilityTest_BlockTreeSaveRoundTrip::RunTest(const FString&)
     Cond.Type  = EConditionType::Compare;
     Cond.Left  = FNumRef::Lit(3.f);
     Cond.Right = FNumRef::Lit(1.f);
+    // 比較運算子必須指定：EvalCompare 遇到沒有設定（None）的 Op 一律回傳 false，
+    // 會讓 If 走 else 分支（2026-12-22 電腦實測 result==0 的原因；其他 If 測試都有設 ">"）。
+    Cond.Op    = ">";
 
     TUniquePtr<FBlockNode> ThenBlock = MakeUnique<FBlockNode>();
     ThenBlock->Type = EBlockType::SetVar;
@@ -463,6 +466,46 @@ bool FAbilityTest_BlockTreeSaveRoundTrip::RunTest(const FString&)
 
     TestTrue(TEXT("還原後編譯執行 Completed"), Ctx.State == EExecutionState::Completed);
     TestEqual(TEXT("還原後 3>1 → then → result==1"), Ctx.InstanceVars.FindRef("result"), 1.f);
+    return true;
+}
+
+// ═══════════════════════════════════════════════════════
+//  存檔驗證 ⑥ — MP 種類數上限（FSpellArray::MaxManaTypes = 3）
+// ═══════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_ManaTypeLimitValidation,
+    "AbilitySystem.Save.ManaTypeLimit",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FAbilityTest_ManaTypeLimitValidation::RunTest(const FString&)
+{
+    auto HasLimitError = [](const TArray<FString>& Errors)
+    {
+        return Errors.ContainsByPredicate([](const FString& E) { return E.Contains(TEXT("MP 類型，超過上限")); });
+    };
+    auto MakeSpell = [](int32 TypeCount)
+    {
+        FSpellArray S;
+        S.Name = TEXT("t");
+        static const TCHAR* Keys[] = { TEXT("k1"), TEXT("k2"), TEXT("k3"), TEXT("k4"), TEXT("k5"), TEXT("k6") };
+        for (int32 i = 0; i < TypeCount; ++i)
+        {
+            FSpellSlot Slot;
+            Slot.TotemId     = FName(TEXT("area_fan"));
+            Slot.ManaTypeKey = FName(Keys[i]);
+            S.Slots.Add(Slot);
+        }
+        return S;
+    };
+    const TArray<TUniquePtr<FBlockNode>> NoBlocks;
+
+    TestFalse(TEXT("3 種 MP：不報上限錯誤"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(3), NoBlocks, 1)));
+    TestTrue(TEXT("4 種 MP：超過預設上限 3，報錯"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(4), NoBlocks, 1)));
+    TestFalse(TEXT("4 種 MP、上限改為 5：不報錯（特殊方式可達 5 種）"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(4), NoBlocks, 1, 5)));
+    TestTrue(TEXT("6 種 MP、上限 5：報錯"),
+        HasLimitError(FSpellSlotSync::ValidateSpell(MakeSpell(6), NoBlocks, 1, 5)));
     return true;
 }
 
@@ -585,6 +628,38 @@ bool FAbilityTest_TotemToContainer::RunTest(const FString&)
     TestEqual(TEXT("Summon+其他 id → SummonMinion"),
         FSpellSlotSync::TotemToContainer(&Minion), EContainerType::SummonMinion);
 
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  跳出迴圈（2026-12-24）：RepeatPush(5) → SetVar(a) → LoopBreak(Kind=1，跳到 4) → RepeatStep → SetVar(b)
+//  期待：a 有設、迴圈只跑一輪、計數被彈出、迴圈之後的 b 照常執行
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_LoopBreak,
+    "AbilitySystem.VM.LoopBreak",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FAbilityTest_LoopBreak::RunTest(const FString&)
+{
+    FRepeatPushArgs PushA; PushA.Count.Val = 5.f;
+    FRepeatStepArgs StepA; StepA.LoopStartPC = 1;
+    FLoopBreakArgs  BrkA;  BrkA.Kind = 1; BrkA.TargetPC = 4;
+    TArray<FInstruction> Code;
+    Code.Add(MakeInstr(EOpCode::RepeatPush, PushA));   // 0
+    Code.Add(MakeSetVar("a", 1.f));                    // 1
+    Code.Add(MakeInstr(EOpCode::LoopBreak, BrkA));     // 2
+    Code.Add(MakeInstr(EOpCode::RepeatStep, StepA));   // 3
+    Code.Add(MakeSetVar("b", 2.f));                    // 4
+
+    FExecutionContext Ctx(MoveTemp(Code));
+    FExecutionLoop   Loop;
+    Loop.ResetTick();
+    Loop.Step(Ctx, 0.f);
+
+    TestTrue(TEXT("完成"), Ctx.State == EExecutionState::Completed);
+    TestEqual(TEXT("迴圈體有跑"), Ctx.InstanceVars.FindRef("a"), 1.f);
+    TestEqual(TEXT("迴圈之後照常執行"), Ctx.InstanceVars.FindRef("b"), 2.f);
+    TestEqual(TEXT("重複計數已彈出"), Ctx.LoopCounters.Num(), 0);
     return true;
 }
 

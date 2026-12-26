@@ -2,6 +2,7 @@
 #include "FBlockNodeSaveData.h"
 #include "JsonObjectConverter.h"
 #include "ManaTypeRegistry.h"
+#include "SpellMigrator.h"
 
 // 將一個 FSpellArray 的 Blocks（執行期 AST）寫入 BlocksJson（UPROPERTY，FJsonObjectConverter 可序列化）
 static void PopulateBlocksJson(FSpellArray& S)
@@ -63,6 +64,49 @@ FString FSpellSaveSystem::SaveGroupToString(const FSpellGroup& Group)
     FString Out;
     FJsonObjectConverter::UStructToJsonObjectString(Mutable, Out, 0, 0, 0, nullptr, true);
     return Out;
+}
+
+FGraphDocFillReport FSpellSaveSystem::FillGraphDocs(FSpellGroup& Group)
+{
+    FGraphDocFillReport Rep;
+    ForEachSpellArray(Group, [&Rep](FSpellArray& S)
+    {
+        ++Rep.Total;
+        const FString Name = S.Name.IsEmpty() ? TEXT("（未命名）") : S.Name;
+        if (S.HasGraphDoc()) { ++Rep.AlreadyHad; return; }
+        if (!S.Blocks || S.Blocks->IsEmpty()) { ++Rep.NoBlocks; return; }
+
+        const FMigrationResult R = FSpellMigrator::Migrate(S);
+        if (!R.bComplete || !R.PointsMatch())
+        {
+            ++Rep.Skipped;
+            Rep.Lines.Add(FString::Printf(TEXT("略過「%s」：%s"), *Name,
+                !R.bComplete ? TEXT("有內容尚無法遷移，保留舊技能") : TEXT("遷移前後能力點對不上，保留舊技能")));
+            Rep.Lines.Add(FSpellMigrator::FormatReport(Name, R));
+            return;
+        }
+        S.GraphDocJson = SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(R.Graph, R.Contents));
+        ++Rep.Filled;
+        if (R.CountNotes(EMigrationNoteKind::Dropped) > 0 || R.CountNotes(EMigrationNoteKind::Warning) > 0)
+            Rep.Lines.Add(FSpellMigrator::FormatReport(Name, R));   // 有依計畫丟棄的內容或警告：附報告
+    });
+    return Rep;
+}
+
+FString FSpellSaveSystem::SaveGraphDocToString(const FSpellGraphDocSaveData& Doc)
+{
+    FString Out;
+    FJsonObjectConverter::UStructToJsonObjectString(Doc, Out, 0, 0, 0, nullptr, true);
+    return Out;
+}
+
+bool FSpellSaveSystem::LoadGraphDocFromString(const FString& Json, FSpellGraphDocSaveData& OutDoc)
+{
+    if (Json.IsEmpty()) return false;
+    FSpellGraphDocSaveData Parsed;
+    if (!FJsonObjectConverter::JsonObjectStringToUStruct(Json, &Parsed, 0, 0)) return false;
+    OutDoc = MoveTemp(Parsed);
+    return true;
 }
 
 bool FSpellSaveSystem::LoadGroupFromString(const FString& Json, FSpellGroup& OutGroup)

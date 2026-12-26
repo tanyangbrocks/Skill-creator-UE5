@@ -229,6 +229,21 @@ struct FCharacterStats
     // 質量（kg 等比單位）：墜落傷害 / 爆炸飛散 / 液體浮沉（plan-gravity-system.md §二）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
     float Mass = 70.f;
+    // 抗擊退（0～1，預設 0；1＝免疫）。與抗爆分開：抗爆只減爆炸傷害，抗擊退只減位移（docs/設定-擊退.md）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    float KnockbackResistance = 0.f;
+    // 抗爆（0～1，預設 0；1＝免疫）：減少「爆炸現象」造成的傷害（2026-12-25；設定：實體用「減傷」，材質用「門檻」）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    float BlastResistance = 0.f;
+    // 各現象各自的抗性（0～1，key＝現象 Id，見 Phenomenon::FindDef：explosion_small／large／huge、lightning、field_*；預設空＝0）。
+    // 爆炸的最終減傷＝(1 − BlastResistance) × (1 − 該爆炸 Id 的抗性)；其他現象只看自己的 Id。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Physical")
+    TMap<FName, float> PhenomenonResistance;
+    float GetPhenomenonResistance(FName Id) const
+    {
+        const float* R = PhenomenonResistance.Find(Id);
+        return R ? FMath::Clamp(*R, 0.f, 1.f) : 0.f;
+    }
 
     // ── 其它 ─────────────────────────────────────────────────────
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Other")

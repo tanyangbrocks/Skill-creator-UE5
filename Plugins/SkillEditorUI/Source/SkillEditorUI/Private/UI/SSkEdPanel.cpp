@@ -1,0 +1,1213 @@
+#include "UI/SSkEdPanel.h"
+#include "Widgets/Layout/SBackgroundBlur.h"
+
+#include <algorithm>
+
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "InputCoreTypes.h"
+#include "Misc/DateTime.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Images/SImage.h"
+#include "UI/SkEdIcons.h"
+#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SComboButton.h"
+#include "Widgets/Input/SEditableText.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SGridPanel.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+#include "Model/SkEdLayoutDoc.h"
+#include "Model/SkEdStyle.h"
+#include "Model/SkEdValidate.h"
+
+#include "SkEdHostApi.h"
+#include "UI/SSkEdCanvas.h"
+#include "UI/SSkEdIcon.h"
+#include "UI/SSkEdIconSelect.h"
+#include "UI/SkEdSlotParts.h"
+#include "UI/SkEdChrome.h"
+#include "UI/SkEdDocument.h"
+#include "UI/SkEdDragDrop.h"
+#include "UI/SkEdPaint.h"
+#include "UI/SkEdTip.h"
+
+using namespace SkEdUI;
+
+namespace
+{
+	// 介面小圖示（原型的 svg 線稿）：貼圖在就畫貼圖並染色；貼圖不在就用文字符號頂替
+	TSharedRef<SWidget> UiIcon(const TCHAR* Key, const TCHAR* FallbackText, float Size, const FLinearColor& Color)
+	{
+		if (const FSlateBrush* B = SkEdUI::FindIconBrush(FString(Key)))
+		{
+			return SNew(SBox).WidthOverride(Size).HeightOverride(Size)[SNew(SImage).Image(B).ColorAndOpacity(Color)];
+		}
+		return SNew(STextBlock).Text(FText::FromString(FallbackText)).Font(Font(static_cast<int32>(Size * 0.8f), true)).ColorAndOpacity(FSlateColor(Color));
+	}
+
+	uint32 MixRgb(uint32 A, uint32 B, float T)
+	{
+		auto Ch = [&](int Shift) { return static_cast<uint32>(FMath::Clamp(FMath::RoundToInt(((A >> Shift) & 0xFF) * (1.f - T) + ((B >> Shift) & 0xFF) * T), 0, 255)); };
+		return (Ch(16) << 16) | (Ch(8) << 8) | Ch(0);
+	}
+
+	FString PanelText(const std::string& S) { return SkEd::ToFString(S); }
+	FText PanelFText(const FString& S) { return FText::FromString(S); }
+	const FLinearColor ColGold(0.85f, 0.72f, 0.41f, 1.f);
+	const FLinearColor ColDim(0.7f, 0.76f, 0.9f, 1.f);
+
+	constexpr float LeftWidth = SkEd::Style::LeftPanelWidth;      // 272
+	constexpr float RightWidth = SkEd::Style::RightPanelWidth;    // 340
+	constexpr float TopHeight = SkEd::Style::TopBarHeight;        // 50
+
+	// 一個動作／修飾需要的玩家等級：有選項的取最低的選項等級，沒有選項取本身等級（修飾本身沒有等級欄位，視為 1）
+	int ActionNeedLevel(const SkEd::CatalogAction* Def)
+	{
+		if (!Def) return 1;
+		if (Def->Options.empty()) return Def->Level;
+		int Lowest = Def->Options.front().Level;
+		for (const SkEd::CatalogOption& O : Def->Options) Lowest = std::min(Lowest, O.Level);
+		return Lowest;
+	}
+	int ModNeedLevel(const SkEd::CatalogMod* Def)
+	{
+		if (!Def || Def->Options.empty()) return 1;
+		int Lowest = Def->Options.front().Level;
+		for (const SkEd::CatalogOption& O : Def->Options) Lowest = std::min(Lowest, O.Level);
+		return Lowest;
+	}
+
+	// 修飾 id → 群組代號（顏色與手風琴分組；與原型 MODGROUPS 相同）
+	struct FGroupDef { const char* Prefix; const TCHAR* Name; uint32 Rgb; };
+	const FGroupDef Groups[] = {
+		{ "white_", TEXT("傷害"), 0xFF4F9A }, { "orange_", TEXT("控制"), 0xFF9A3C }, { "blue_", TEXT("改造"), 0x5A8DFF },
+		{ "red_", TEXT("侵略"), 0xFF5A5A }, { "green_", TEXT("輔助"), 0x5FCF8F }, { "purple_", TEXT("額外操作"), 0xB07AFF },
+		{ "yellow_", TEXT("限制"), 0xFFD84A } };
+	int GroupOf(const std::string& ModId)
+	{
+		if (ModId.rfind("attach_", 0) == 0) return 3;   // 附加狀態／元素／法則歸侵略
+		for (int I = 0; I < 7; ++I) if (ModId.rfind(Groups[I].Prefix, 0) == 0) return I;
+		return 6;
+	}
+}
+
+// ── 小元件 ────────────────────────────────────────────────────────
+
+TSharedRef<SWidget> SSkEdPanel::MakeLabel(const FString& Text, int32 Size, FLinearColor Color)
+{
+	return SNew(STextBlock).Text(PanelFText(Text)).Font(Font(Size)).ColorAndOpacity(FSlateColor(Color)).AutoWrapText(true);
+}
+
+TSharedRef<SWidget> SSkEdPanel::MakeButton(const FString& Label, TFunction<void()> OnClick, TAttribute<bool> bEnabled, bool bHighlight)
+{
+	return SNew(SButton)
+		.IsEnabled(bEnabled)
+		.ButtonColorAndOpacity(bHighlight ? FLinearColor(0.9f, 0.55f, 0.2f, 1.f) : FLinearColor(0.25f, 0.3f, 0.55f, 1.f))
+		.ContentPadding(FMargin(8.f, 3.f))
+		.OnClicked_Lambda([OnClick]()
+		{
+			OnClick();
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock).Text(PanelFText(Label)).Font(Font(12))
+		];
+}
+
+// ── 對話框 ────────────────────────────────────────────────────────
+
+void SSkEdPanel::ShowDialogWidget(const FString& Title, TSharedRef<SWidget> Body, const TArray<FDialogButton>& Buttons)
+{
+	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	for (const FDialogButton& B : Buttons)
+	{
+		TFunction<void()> Callback = B.Value;
+		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+			[
+				MakeButton(B.Key, [this, Callback]()
+				{
+					CloseDialog();
+					if (Callback)
+					{
+						Callback();
+					}
+				})
+			];
+	}
+	// 內容先放著，由計時器換上去（不在按鈕處理函式裡直接換掉正在處理的按鈕）
+	PendingModal = SNew(SBox).WidthOverride(440.f)
+		[
+			SNew(SBorder).Padding(FMargin(16.f))
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(0.07f, 0.1f, 0.26f, 1.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+					[
+						SNew(STextBlock).Text(PanelFText(Title)).Font(Font(15, true)).ColorAndOpacity(FSlateColor(ColGold))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[Body]
+					+ SVerticalBox::Slot().AutoHeight()[Row]
+				]
+		];
+	bModalOpen = true;
+}
+
+void SSkEdPanel::ShowDialog(const FString& Title, const TArray<FString>& Lines, const TArray<FDialogButton>& Buttons)
+{
+	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
+	for (const FString& Line : Lines)
+	{
+		Body->AddSlot().AutoHeight().Padding(0.f, 1.f)[MakeLabel(Line, 12)];
+	}
+	ShowDialogWidget(Title, Body, Buttons);
+}
+
+void SSkEdPanel::CloseDialog()
+{
+	bModalOpen = false;
+	bModalClearPending = true;
+	PendingModal.Reset();
+}
+
+void SSkEdPanel::DeferClose()
+{
+	// 面板被關掉時整個 Slate 樹會被釋放，所以不在按鈕處理函式裡直接關，延到下一個畫面更新
+	FSimpleDelegate Close = OnCloseDelegate;
+	RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateLambda([Close](double, float)
+	{
+		Close.ExecuteIfBound();
+		return EActiveTimerReturnType::Stop;
+	}));
+}
+
+void SSkEdPanel::RequestClose()
+{
+	if (!Doc->bDirty)
+	{
+		DeferClose();
+		return;
+	}
+	ShowDialog(TEXT("離開編輯器"), { TEXT("有未儲存的變更。") },
+		{
+			FDialogButton(TEXT("儲存並離開"), [this]() { DoSave([this]() { DeferClose(); }); }),
+			FDialogButton(TEXT("捨棄變更"), [this]() { DeferClose(); }),
+			FDialogButton(TEXT("取消"), nullptr),
+		});
+}
+
+void SSkEdPanel::DoSave(TFunction<void()> OnSuccess)
+{
+	const TArray<FString> Errors = Doc->TrySave();
+	if (Errors.Num() == 0)
+	{
+		if (OnSuccess)
+		{
+			OnSuccess();
+		}
+		return;
+	}
+	TArray<FString> Lines;
+	for (const FString& E : Errors)
+	{
+		Lines.Add(FString(TEXT("• ")) + E);
+	}
+	ShowDialog(TEXT("⚠ 儲存失敗"), Lines, { FDialogButton(TEXT("關閉"), nullptr) });
+}
+
+void SSkEdPanel::ShowNameDice()
+{
+	const uint32 Seed = static_cast<uint32>(FDateTime::UtcNow().GetTicks() & 0xFFFFFFFF) + static_cast<uint32>(DiceSeed++);
+	const std::vector<std::string> Names = SkEd::SuggestNames(Seed, 5);
+	TArray<FDialogButton> Buttons;
+	for (const std::string& Name : Names)
+	{
+		const FString Picked = PanelText(Name);
+		Buttons.Add(FDialogButton(Picked, [this, Picked]()
+		{
+			Doc->SkillName = Picked;
+			Doc->bDirty = true;
+			Doc->Touch();
+		}));
+	}
+	Buttons.Add(FDialogButton(TEXT("再抽一次"), [this]() { ShowNameDice(); }));
+	Buttons.Add(FDialogButton(TEXT("取消"), nullptr));
+	ShowDialog(TEXT("隨機名字"), { TEXT("點一個名字採用，也可以再抽一次，或自己填寫。") }, Buttons);
+}
+
+void SSkEdPanel::ShowSettings()
+{
+	TSharedPtr<FSkEdDocument> D = Doc;
+	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
+		[
+			SNew(SCheckBox)
+				.IsChecked_Lambda([D]() { return D->bShowGrid ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+				.OnCheckStateChanged_Lambda([D](ECheckBoxState State) { D->bShowGrid = State == ECheckBoxState::Checked; D->Touch(); })
+				[
+					SNew(STextBlock).Text(PanelFText(TEXT("顯示格線"))).Font(Font(12))
+				]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f)[MakeLabel(FString::Printf(TEXT("玩家等級：%d（由遊戲提供，這裡不能改）"), D->PlayerLevel), 12, ColDim)]
+		+ SVerticalBox::Slot().AutoHeight()[MakeLabel(FString::Printf(TEXT("整個技能的 MP 種類上限：%d"), D->ManaTypeLimit), 12, ColDim)];
+	ShowDialogWidget(TEXT("編輯器設定"), Body, { FDialogButton(TEXT("關閉"), nullptr) });
+}
+
+
+// ── 彈出訊息、計時器 ──────────────────────────────────────────────
+
+void SSkEdPanel::RebuildToasts()
+{
+	if (!ToastBox.IsValid())
+	{
+		return;
+	}
+	int32 Signature = Doc->Toasts.Num();
+	for (const FSkEdToast& T : Doc->Toasts)
+	{
+		Signature = HashCombine(Signature, GetTypeHash(T.Text));
+	}
+	if (Signature == ToastSignature)
+	{
+		return;
+	}
+	ToastSignature = Signature;
+	ToastBox->ClearChildren();
+	ToastWidgets.Reset();
+	// 原型 .msg：金邊深藍底、白金字；錯誤與警告同樣式（只有字不同）
+	for (const FSkEdToast& T : Doc->Toasts)
+	{
+		TSharedRef<SBorder> ToastW = SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
+				[
+					SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(12.f, 5.f))
+					[
+						SNew(STextBlock).Text(PanelFText(T.Text)).Font(Font(13)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4)))
+					]
+				];
+		ToastBox->AddSlot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 8.f)[ToastW];
+		ToastWidgets.Add(TPair<TWeakPtr<SWidget>, double>(ToastW, T.Expire - 2.0));
+	}
+}
+
+EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float Dt)
+{
+	const double Now = FSkEdDocument::Now();
+	TickAnimations(Now, Dt);
+	Doc->Toasts.RemoveAll([Now](const FSkEdToast& T) { return T.Expire <= Now; });
+	RebuildToasts();
+	if (PendingModal.IsValid() && ModalHolder.IsValid())
+	{
+		ModalHolder->SetContent(PendingModal.ToSharedRef());
+		PendingModal.Reset();
+		bModalClearPending = false;
+	}
+	else if (bModalClearPending && !bModalOpen && ModalHolder.IsValid())
+	{
+		ModalHolder->SetContent(SNullWidget::NullWidget);
+		bModalClearPending = false;
+	}
+	if (bPaletteDirty && PaletteHolder.IsValid())
+	{
+		// 清單切換：先滑出（0.1s），換內容後再滑入
+		if (!bPaletteSwitchPending || Now - PaletteSwitchStart >= 0.1)
+		{
+			bPaletteDirty = false;
+			PaletteHolder->SetContent(BuildPaletteContent());
+			bPaletteSwitchSwapped = true;
+		}
+	}
+	return EActiveTimerReturnType::Continue;
+}
+
+float SSkEdPanel::LeftEff() const
+{
+	const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(LeftSlide, 0.f, 1.f), 3.f);
+	return LeftWidth * E;
+}
+
+void SSkEdPanel::StartPaletteSwitch(int32 Dir)
+{
+	bPaletteSwitchPending = true;
+	bPaletteSwitchSwapped = false;
+	PaletteSwitchDir = Dir;
+	PaletteSwitchStart = FSkEdDocument::Now();
+}
+
+void SSkEdPanel::TickAnimations(double Now, float Dt)
+{
+	// 左面板收合／展開（約 0.3s）
+	const float Target = bLeftCollapsed ? 0.f : 1.f;
+	if (!FMath::IsNearlyEqual(LeftSlide, Target))
+	{
+		const float Step = Dt / 0.3f;
+		LeftSlide = LeftSlide < Target ? FMath::Min(Target, LeftSlide + Step) : FMath::Max(Target, LeftSlide - Step);
+	}
+	if (LeftRoot.IsValid())
+	{
+		const float Off = -(LeftWidth - LeftEff());
+		if (FMath::Abs(Off) > 0.01f) { LeftRoot->SetRenderTransform(FSlateRenderTransform(FVector2D(Off, 0.0))); }
+		else { LeftRoot->SetRenderTransform(TOptional<FSlateRenderTransform>()); }
+	}
+	// 清單切換滑動：0～0.1s 滑出並淡出，0.1～0.2s 滑入並淡入（原型 200ms）
+	if (PaletteHolder.IsValid() && bPaletteSwitchPending)
+	{
+		const double Age = Now - PaletteSwitchStart;
+		if (Age >= 0.2 && bPaletteSwitchSwapped)
+		{
+			bPaletteSwitchPending = false;
+			PaletteHolder->SetRenderTransform(TOptional<FSlateRenderTransform>());
+			PaletteHolder->SetRenderOpacity(1.f);
+		}
+		else
+		{
+			const float U = Age < 0.1 ? static_cast<float>(Age / 0.1) : 1.f - static_cast<float>((Age - 0.1) / 0.1);
+			const float E = FMath::Clamp(U, 0.f, 1.f);
+			PaletteHolder->SetRenderTransform(FSlateRenderTransform(FVector2D((Age < 0.1 ? -1.f : 1.f) * PaletteSwitchDir * 40.f * E, 0.0)));
+			PaletteHolder->SetRenderOpacity(1.f - E);
+		}
+	}
+	// 選取節點改變 → 右面板淡入（原型 rfade 0.45s，由下往上 8px）
+	const SkEd::Node* Sel = Doc->Selected();
+	const int32 SelId = Sel ? Sel->Id : 0;
+	if (SelId != LastSelectedId)
+	{
+		if (LastSelectedId != -999) { RightFadeStart = Now; }
+		LastSelectedId = SelId;
+	}
+	if (RightDyn.IsValid())
+	{
+		const float T = static_cast<float>((Now - RightFadeStart) / 0.45);
+		if (T < 1.f)
+		{
+			const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(T, 0.f, 1.f), 2.f);
+			RightDyn->SetRenderOpacity(E);
+			RightDyn->SetRenderTransform(FSlateRenderTransform(FVector2D(0.0, 8.0 * (1.f - E))));
+		}
+		else if (RightDyn->GetRenderOpacity() < 1.f)
+		{
+			RightDyn->SetRenderOpacity(1.f);
+			RightDyn->SetRenderTransform(TOptional<FSlateRenderTransform>());
+		}
+	}
+	// 提示訊息：由右側滑入並淡入（0.3s）
+	for (const TPair<TWeakPtr<SWidget>, double>& Entry : ToastWidgets)
+	{
+		if (const TSharedPtr<SWidget> W = Entry.Key.Pin())
+		{
+			const float T = FMath::Clamp(static_cast<float>((Now - Entry.Value) / 0.3), 0.f, 1.f);
+			const float E = 1.f - FMath::Pow(1.f - T, 3.f);
+			W->SetRenderOpacity(E);
+			W->SetRenderTransform(FSlateRenderTransform(FVector2D((1.f - E) * 40.f, 0.0)));
+		}
+	}
+}
+
+void SSkEdPanel::MarkPaletteDirty()
+{
+	bPaletteDirty = true;
+}
+
+void SSkEdPanel::MarkInspectorDirty()
+{
+	// 不在按鈕處理函式裡直接重建（會把正在處理的按鈕銷毀），延到下一個畫面更新
+	if (!bInspectorTimerPending)
+	{
+		bInspectorTimerPending = true;
+		RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSkEdPanel::RebuildInspectorTimer));
+	}
+}
+
+EActiveTimerReturnType SSkEdPanel::RebuildInspectorTimer(double, float)
+{
+	bInspectorTimerPending = false;
+	RebuildInspector();
+	return EActiveTimerReturnType::Stop;
+}
+
+// ── 左側清單 ──────────────────────────────────────────────────────
+
+void SSkEdPanel::ClickAddEngraving(bool bAction, const std::string& Id)
+{
+	SkEd::Node* N = Doc->Selected();
+	if (!N)
+	{
+		Doc->PushToast(TEXT("把刻印拖到節點裡的縫隙；或先選一個節點再點刻印，會加在最後面"));
+		return;
+	}
+	const SkEd::OpResult Result = bAction
+		? SkEd::InsertAction(Doc->Graph, N->Id, SkEd::MakeAction(Id, Doc->Catalog), -1, Doc->Catalog)
+		: SkEd::InsertMod(Doc->Graph, N->Id, SkEd::MakeMod(Id, Doc->Catalog), -1, Doc->Catalog);
+	if (Doc->Report(Result))
+	{
+		Doc->Commit();
+	}
+	else
+	{
+		Doc->Touch();
+	}
+}
+
+TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
+{
+	TSharedPtr<FSkEdDocument> D = Doc;
+	TSharedPtr<SSkEdCanvas> C = Canvas;
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+
+	auto Grid = [](const TArray<TSharedRef<SWidget>>& Tiles) -> TSharedRef<SWidget>
+	{
+		TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(1, 1.f);
+		for (int32 I = 0; I < Tiles.Num(); ++I)
+		{
+			G->AddSlot(I % 2, I / 2).Padding(5.f)[Tiles[I]];
+		}
+		return G;
+	};
+	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
+	auto Accordion = [this](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
+	{
+		const bool bOpen = OpenGroups.Contains(Key);
+		TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
+		V->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 3.f)
+			[
+				SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
+					.OnClicked_Lambda([this, Key]() { if (OpenGroups.Contains(Key)) OpenGroups.Remove(Key); else { OpenGroups.Add(Key); AccordionOpenTime.Add(Key, FSkEdDocument::Now()); } MarkPaletteDirty(); return FReply::Handled(); })
+					[
+						SNew(SBorder).BorderImage(RoundBrush(14.f)).BorderBackgroundColor(Rgb(Col, 0.55f)).Padding(1.f)
+						[
+							SNew(SBorder).BorderImage(RoundBrush(13.f)).BorderBackgroundColor(Rgb(MixRgb(Col, 0x1E3782, 0.72f), 0.8f)).Padding(FMargin(12.f, 7.f))   // 原型：群組色 18~34% 混進深藍
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+								[
+									SNew(STextBlock).Text(PanelFText(bOpen ? TEXT("▾") : TEXT("▸"))).Font(Font(13)).ColorAndOpacity(FSlateColor(Rgb(0xFFFFFF, 0.85f)))
+								]
+								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+								[
+									SNew(STextBlock).Text(PanelFText(Label)).Font(Font(13, true)).ColorAndOpacity(FSlateColor(FLinearColor::White))
+								]
+							]
+						]
+					]
+			];
+		if (bOpen)
+		{
+			TSharedRef<SWidget> Inner = MakeGrid(Tiles);
+			TWeakPtr<SWidget> WeakInner = Inner;
+			// 展開動畫（原型 0.32s，0fr→1fr）：外層依動畫進度限制高度並裁切
+			V->AddSlot().AutoHeight()
+				[
+					SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)
+						.MaxDesiredHeight_Lambda([this, Key, WeakInner]() -> FOptionalSize
+						{
+							const double* Started = AccordionOpenTime.Find(Key);
+							if (!Started) return FOptionalSize();
+							const float T = static_cast<float>((FSkEdDocument::Now() - *Started) / 0.32);
+							if (T >= 1.f) return FOptionalSize();
+							const TSharedPtr<SWidget> W = WeakInner.Pin();
+							const float Full = W.IsValid() ? static_cast<float>(W->GetDesiredSize().Y) : 0.f;
+							const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(T, 0.f, 1.f), 3.f);
+							return FOptionalSize(FMath::Max(1.f, Full * E));
+						})
+						[Inner]
+				];
+		}
+		return V;
+	};
+
+	if (PaletteTab == 0)
+	{
+		struct FEntry { const TCHAR* Label; const TCHAR* Desc; const char* Kind; const char* Structure; const TCHAR* IconKey; uint32 Rgb; };
+		static const FEntry Entries[] = {
+			{ TEXT("能量圖騰"), TEXT("入口；選 MP 類型"), "Energy", "", TEXT("emb:Energy"), 0xFFE16E },
+			{ TEXT("定義圖騰"), TEXT("可重用片段"), "Define", "", TEXT("emb:Define"), 0xB48CFF },
+			{ TEXT("如果"), TEXT("成立／不成立"), "Structure", "If", TEXT("emb:If"), 0x78BEFF },
+			{ TEXT("重複"), TEXT("次數、條件、對附近每個"), "Structure", "Repeat", TEXT("emb:Repeat"), 0x6EE6A0 },
+			{ TEXT("分流"), TEXT("隨機、輪流、單雙"), "Structure", "Branch", TEXT("emb:Branch"), 0xFFA564 },
+			{ TEXT("執行"), TEXT("放動作刻印"), "Structure", "Execute", TEXT("emb:Execute"), 0xFF6E50 },
+			{ TEXT("選擇"), TEXT("玩家選一支"), "Structure", "Choice", TEXT("emb:Choice"), 0xD796FF },
+			{ TEXT("使用條件"), TEXT("接在門檻埠"), "Structure", "Require", TEXT("emb:Require"), 0xFFCD5A },
+		};
+		TArray<TSharedRef<SWidget>> Tiles;
+		for (const FEntry& E : Entries)
+		{
+			const std::string Kind = E.Kind, Structure = E.Structure;
+			const FString Label = E.Label;
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Totem).Label(Label).Tip(Label + TEXT("\n") + E.Desc).IconKey(E.IconKey).Group(E.Rgb)
+				.OnClick(SSkEdTile::FOnClick::CreateLambda([C, Kind, Structure]() { C->AddNodeNearCenter(Kind, Structure); }))
+				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([Kind, Structure, Label]() -> TSharedPtr<FDragDropOperation>
+				{
+					return FSkEdDragOp::New(FSkEdDragOp::EType::Totem, Kind, Structure, 0, Label);
+				})));
+		}
+		Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		return Box;
+	}
+
+	if (EngraveSub <= 1)
+	{
+		TArray<TSharedRef<SWidget>> Tiles;
+		for (const std::string& Id : D->Catalog.ActionIds())
+		{
+			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
+			if (!Def || Def->bFlow != (EngraveSub == 1))
+			{
+				continue;
+			}
+			const int Need = ActionNeedLevel(Def);
+			const bool bLocked = D->IsLocked(Need);
+			int Pt = Def->Ap;
+			if (!Def->Options.empty())
+			{
+				Pt = Def->Options.front().Ap;
+				for (const SkEd::CatalogOption& O : Def->Options) Pt = std::min(Pt, O.Ap);
+			}
+			FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）")));
+			if (!Def->bFlow) Tip += FString::Printf(TEXT("\n%dpt"), Pt);
+			if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
+			if (bLocked) Tip += TEXT("\n玩家等級不足");
+			const FString Label = PanelText(Def->Name);
+			const std::string ItemId = Id;
+			Tiles.Add(SNew(SSkEdTile).Style(Def->bFlow ? SSkEdTile::EStyle::Flow : SSkEdTile::EStyle::Action).Label(Label).Tip(Tip)
+				.IconKey(PanelText(Id)).Glyph(Label.Left(1)).bLocked(bLocked)
+				.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(true, ItemId); }))
+				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
+				{
+					TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Action, "", ItemId, 0, Label);
+					Op->Begin(D);
+					return Op;
+				})));
+		}
+		Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		return Box;
+	}
+
+	if (EngraveSub == 2)
+	{
+		for (int G = 0; G < 7; ++G)
+		{
+			TArray<TSharedRef<SWidget>> Tiles;
+			for (const std::string& Id : D->Catalog.ModIds())
+			{
+				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
+				if (!Def || GroupOf(Id) != G)
+				{
+					continue;
+				}
+				const int Need = ModNeedLevel(Def);
+				const bool bLocked = D->IsLocked(Need);
+				int Pt = Def->Ap;
+				if (!Def->Options.empty())
+				{
+					Pt = Def->Options.front().Ap;
+					for (const SkEd::CatalogOption& O : Def->Options) Pt = std::min(Pt, O.Ap);
+				}
+				FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）"))) + FString::Printf(TEXT("\n%s%dpt"), Def->bRestriction ? TEXT("+") : TEXT(""), Pt);
+				if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
+				if (bLocked) Tip += TEXT("\n玩家等級不足");
+				const FString Label = PanelText(Def->Name);
+				const std::string ItemId = Id;
+				Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(Groups[G].Rgb).Label(Label).Tip(Tip)
+					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(FString(1, &(TEXT("⚔⛓⚙☠❦✦⚠")[G]))).bLocked(bLocked)
+					.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(false, ItemId); }))
+					.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
+					{
+						TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Mod, "", ItemId, 0, Label);
+						Op->Begin(D);
+						return Op;
+					})));
+			}
+			if (Tiles.Num() > 0)
+			{
+				Box->AddSlot().AutoHeight()[Accordion(Groups[G].Name, Groups[G].Name, Groups[G].Rgb, Tiles, Grid)];
+			}
+		}
+		return Box;
+	}
+
+	// 分析：運算刻印，分「運算」「對象」兩組；只能拖進條件欄位的插槽
+	struct FCalc { const TCHAR* Key; const TCHAR* Label; const TCHAR* Type; const TCHAR* Icon; };
+	static const FCalc Operations[] = {
+		{ TEXT("cmp"), TEXT("比較"), TEXT("條件"), TEXT("calc:cmp") }, { TEXT("logic"), TEXT("邏輯運算"), TEXT("條件"), TEXT("calc:logic") },
+		{ TEXT("bin"), TEXT("四則運算"), TEXT("數值／座標"), TEXT("calc:bin") }, { TEXT("dist"), TEXT("距離"), TEXT("數值"), TEXT("calc:dist") },
+		{ TEXT("comp"), TEXT("座標分量"), TEXT("數值"), TEXT("calc:comp") }, { TEXT("coord"), TEXT("座標"), TEXT("座標"), TEXT("calc:coord") } };
+	static const FCalc Objects[] = {
+		{ TEXT("self"), TEXT("實體對象"), TEXT("實體"), TEXT("calc:ent") }, { TEXT("eattr"), TEXT("實體屬性"), TEXT("數值"), TEXT("calc:eattr") },
+		{ TEXT("epos"), TEXT("實體位置"), TEXT("座標"), TEXT("calc:epos") }, { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") },
+		{ TEXT("nen"), TEXT("附近敵人數量"), TEXT("數值"), TEXT("calc:nen") }, { TEXT("npr"), TEXT("附近投射物數量"), TEXT("數值"), TEXT("calc:npr") },
+		{ TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") }, { TEXT("st"), TEXT("狀態剛施加／解除"), TEXT("條件"), TEXT("calc:st") } };
+	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo) -> TArray<TSharedRef<SWidget>>
+	{
+		TArray<TSharedRef<SWidget>> Tiles;
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const FString Label = Items[I].Label;
+			const std::string Key = SkEd::ToStd(FString(Items[I].Key));
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Calc).Label(Label).Tip(Label + TEXT("\n") + Items[I].Type)
+				.IconKey(Items[I].Icon).Glyph(Label.Left(1))
+				.OnClick(SSkEdTile::FOnClick::CreateLambda([D]() { D->PushToast(TEXT("把它拖進條件欄位的插槽裡")); }))
+				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([Key, Label]() -> TSharedPtr<FDragDropOperation>
+				{
+					return FSkEdDragOp::New(FSkEdDragOp::EType::Calc, "", Key, 0, Label);
+				})));
+		}
+		if (bTodo)
+		{
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Calc).Label(TEXT("列表取值")).Tip(TEXT("列表取值\n還沒做")).Glyph(TEXT("列")).bLocked(true));
+		}
+		return Tiles;
+	};
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 6, true), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 8, false), Grid)];
+	return Box;
+}
+
+TSharedRef<SWidget> SSkEdPanel::BuildLeftPanel()
+{
+	PaletteHolder = SNew(SBox)[BuildPaletteContent()];
+	TSharedRef<SWidget> Body =
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(10.f, 10.f, 10.f, 8.f)
+		[
+			SNew(SBox).Padding(FMargin(4.f))
+			[
+				SNew(SSkEdSwitch).LabelA(TEXT("圖騰")).LabelB(TEXT("刻印"))
+					.Value_Lambda([this]() { return PaletteTab; })
+					.OnPick(SSkEdSwitch::FOnPick::CreateLambda([this](int32 V) { if (PaletteTab != V) { StartPaletteSwitch(V > PaletteTab ? 1 : -1); PaletteTab = V; MarkPaletteDirty(); } }))
+			]
+		]
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(10.f, 0.f, 10.f, 0.f)
+		[
+			SNew(SScrollBox).ScrollBarVisibility(EVisibility::Collapsed)
+				+ SScrollBox::Slot()[PaletteHolder.ToSharedRef()]
+		];
+	// 半透明藍色漸層底（原型三色垂直漸層；這裡用單色＋上下兩層近似）、右緣一條細亮線
+	return SNew(SBox).WidthOverride(LeftWidth)
+		[
+			SNew(SSkEdDropZone).OnDelete(SSkEdDropZone::FOnDelete::CreateLambda([this](const FSkEdDragOp& Op) { return Canvas->DeleteDraggedEngraving(Op); }))
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()[SNew(SSkEdVGradient)]
+				+ SOverlay::Slot().HAlign(HAlign_Right)[SNew(SBox).WidthOverride(1.f)[SNew(SBorder).BorderImage(RoundBrush(0.f)).BorderBackgroundColor(Rgb(0xAACDFF, 0.3f))]]
+				+ SOverlay::Slot()[Body]
+			]
+		];
+}
+
+// ── 頂列（無底，元素浮在畫面上） ───────────────────────────────────
+
+TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
+{
+	TSharedPtr<FSkEdDocument> D = Doc;
+	auto Glyph = [](const TCHAR* Text, int32 Size = 16) -> TSharedRef<SWidget>
+	{
+		return SNew(STextBlock).Text(FText::FromString(Text)).Font(Font(Size)).ColorAndOpacity(FSlateColor(FLinearColor::White));
+	};
+
+	// 形態：單顆圓形圖示鈕，彈出圖示選單（原型 #formSel／FORMS）
+	TArray<FSkEdPickItem> FormItems;
+	{
+		const TCHAR* Vals[] = { TEXT("Instant"), TEXT("Declare"), TEXT("Passive") };
+		const TCHAR* Labs[] = { TEXT("瞬發"), TEXT("宣告"), TEXT("被動") };
+		const TCHAR* Subs[] = { TEXT("立刻結算，MP ×0.8"), TEXT("有反應窗口，MP ×1.0"), TEXT("持續生效，MP ×1.5") };
+		for (int I = 0; I < 3; ++I)
+		{
+			FSkEdPickItem It; It.Value = Vals[I]; It.Label = Labs[I]; It.Sub = Subs[I]; It.IconKey = FString(TEXT("form:")) + Vals[I]; FormItems.Add(It);
+		}
+	}
+
+	auto Dot = [this, D](int32 Index) -> TSharedRef<SWidget>
+	{
+		return SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(FMargin(3.f))
+			.ToolTip(MakeTip(FString::Printf(TEXT("技能組 %d（各組是獨立的圖）"), Index + 1)))
+			.OnClicked_Lambda([D, Index]() { D->SwitchGroup(Index); return FReply::Handled(); })
+			[
+				SNew(SBox).WidthOverride(14.f).HeightOverride(14.f)
+				[
+					SNew(SOverlay)
+					+ SOverlay::Slot().Padding(TAttribute<FMargin>::CreateLambda([D, Index]() { return D->ActiveGroup == Index ? FMargin(0.f) : FMargin(2.5f); }))
+					[
+						SNew(SImage).Image(RoundBrush(7.f))
+							.ColorAndOpacity_Lambda([D, Index]()
+							{
+								const bool bOn = D->ActiveGroup == Index;
+								const bool bHas = D->GroupHasContent(Index);
+								return FSlateColor(Rgb(bOn ? 0xFFFFFF : (bHas ? 0xE8C24C : 0xA9D4FF), bOn ? 1.f : (bHas ? 0.85f : 0.55f)));
+							})
+					]
+				]
+			];
+	};
+
+	return SAssignNew(TopBarHolder, SBox).HeightOverride(TopHeight).Padding(FMargin(0.f, 0.f, RightWidth, 0.f)).Visibility(EVisibility::SelfHitTestInvisible)
+		[
+			SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+			// 左：返回、名稱（右緣對齊左面板右緣）、骰子
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[UiIcon(TEXT("ui:back"), TEXT("↩"), 20.f, FLinearColor::White)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+				[
+					SNew(SBox).WidthOverride(218.f)
+					[
+						SNew(SBorder).BorderImage(RoundBrush(5.f)).BorderBackgroundColor(Rgb(0xBED7FF, 0.3f)).Padding(1.f)
+						[
+							SNew(SBorder).BorderImage(RoundBrush(4.f)).BorderBackgroundColor(Rgb(0xFFFFFF, 0.1f)).Padding(FMargin(8.f, 4.f))
+							[
+								SNew(SEditableText)
+									.Text_Lambda([D]() { return PanelFText(D->SkillName); })
+									.HintText(PanelFText(TEXT("輸入技能整構名稱（必填）")))
+									.Font(Font(13))
+									.ColorAndOpacity(FSlateColor(FLinearColor::White))
+									.OnTextChanged_Lambda([D](const FText& NewText)
+									{
+										if (D->SkillName != NewText.ToString())
+										{
+											D->SkillName = NewText.ToString();
+											D->bDirty = true;
+										}
+									})
+							]
+						]
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("隨機抽名字")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowNameDice(); }))[Glyph(TEXT("🎲"), 15)]
+				]
+				// 麵包屑（原型 #crumb：「技能名 › 主圖」，淡色；視窗寬 ≤1700 隱藏）
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+				[
+					SNew(STextBlock)
+						.Text_Lambda([D]() { return PanelFText((D->SkillName.IsEmpty() ? FString(TEXT("（未命名）")) : D->SkillName) + TEXT(" › 主圖")); })
+						.Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xBED7FF, 0.6f)))
+						.Visibility_Lambda([this]() { return (TopBarHolder.IsValid() && TopBarHolder->GetCachedGeometry().GetLocalSize().X + RightWidth > 1700.f) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				]
+			]
+			// 形態圖示鈕：在名稱區與中央群組之間的空間置中（原型 alignForm）
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)
+			.Padding(TAttribute<FMargin>::CreateLambda([this]()
+			{
+				// 頂列實際寬 ＝ 容器寬 − 右側 340（容器的右 Padding 也算在幾何裡）；中央群組（上一步、重做、小珠）約 178 寬
+				const float W = TopBarHolder.IsValid() ? static_cast<float>(TopBarHolder->GetCachedGeometry().GetLocalSize().X) - RightWidth : 1000.f;
+				const float Lw = LeftEff();
+				const float DiceRight = 12.f + 34.f + 8.f + 218.f + 8.f + 34.f;
+				const float MidLeft = Lw + (W - Lw) * 0.5f - 89.f;
+				return FMargin(std::max(DiceRight + 20.f, (DiceRight + MidLeft) * 0.5f - 17.f), 0.f, 0.f, 0.f);
+			}))
+			[
+				SNew(SSkEdIconSelect).Items(FormItems).Current_Lambda([D]() { return PanelText(D->Graph.Form); }).Size(34.f).bGlass(true).NoSub(true)
+					.DynTip_Lambda([D]() { return FString::Printf(TEXT("形態：%s（點擊切換）"), D->Graph.Form == "Declare" ? TEXT("宣告（有反應窗口，MP ×1.0）") : D->Graph.Form == "Passive" ? TEXT("被動（持續生效，MP ×1.5）") : TEXT("瞬發（立刻結算，MP ×0.8）")); })
+					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([D](const FString& V) { D->Graph.Form = SkEd::ToStd(V); D->Commit(); }))
+			]
+			// 中：上一步、五顆技能組小珠、重做（在中間區水平中央）
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 0.f, 0.f, 0.f); }))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 2.f, 0.f)
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("上一步（Ctrl+Z）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Undo(); }))[Glyph(TEXT("↶"), 18)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("重做（Ctrl+Y）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Redo(); }))[Glyph(TEXT("↷"), 18)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[Dot(0)] + SHorizontalBox::Slot().AutoWidth()[Dot(1)] + SHorizontalBox::Slot().AutoWidth()[Dot(2)]
+					+ SHorizontalBox::Slot().AutoWidth()[Dot(3)] + SHorizontalBox::Slot().AutoWidth()[Dot(4)]
+				]
+							]
+			// 右：範例、設定
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 14.f, 0.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+				[
+					SNew(SSkEdGlassButton).Width(52.f).Tip(TEXT("載入示範圖")).OnClicked(FSimpleDelegate::CreateLambda([this]() { LoadSample(); }))[Glyph(TEXT("範例"), 13)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SSkEdGlassButton).Tip(TEXT("設定")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowSettings(); }))[Glyph(TEXT("⚙"), 16)]
+				]
+			]
+		];
+}
+
+void SSkEdPanel::LoadSample()
+{
+	// 原型 sample()：血量低時的反擊（能量[法道]→如果→成立：執行(劍技)／不成立：執行(扇形)／之後：執行(衝刺)；門檻：使用條件）
+	TSharedPtr<FSkEdDocument> D = Doc;
+	SkEd::Graph G;
+	auto Add = [&G](const char* Kind, const char* Structure) -> SkEd::Node*
+	{
+		const SkEd::OpResult R = SkEd::AddNode(G, Kind, Structure, 0.f, 0.f);
+		return G.FindNode(R.Id);
+	};
+	SkEd::Node* E = Add("Energy", "");
+	if (!E) { return; }
+	E->X = 80.f; E->Y = 60.f; E->Mana = { "mo_fa" };
+	G.Entry = E->Id; G.BaseMp = 20;
+	const int EIdEarly = E->Id;
+	const int RqIdEarly = SkEd::AddNode(G, "Structure", "Require", 0.f, 0.f).Id;
+	const int IfIdEarly = SkEd::AddNode(G, "Structure", "If", 0.f, 0.f).Id;
+	const int X1IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	const int X2IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	const int X3IdEarly = SkEd::AddNode(G, "Structure", "Execute", 0.f, 0.f).Id;
+	E = G.FindNode(EIdEarly);
+	SkEd::Node* Rq = G.FindNode(RqIdEarly);
+	SkEd::Node* If = G.FindNode(IfIdEarly);
+	SkEd::Node* X1 = G.FindNode(X1IdEarly);
+	SkEd::Node* X2 = G.FindNode(X2IdEarly);
+	SkEd::Node* X3 = G.FindNode(X3IdEarly);
+	if (!Rq || !If || !X1 || !X2 || !X3) { return; }
+	// AddNode 會讓 G.Nodes 重新配置，先前拿到的指標全部失效：用 id 重新取得
+	{
+		const int EId = E->Id, RqId = Rq->Id, IfId = If->Id, X1Id = X1->Id, X2Id = X2->Id, X3Id = X3->Id;
+		E = G.FindNode(EId); Rq = G.FindNode(RqId); If = G.FindNode(IfId); X1 = G.FindNode(X1Id); X2 = G.FindNode(X2Id); X3 = G.FindNode(X3Id);
+	}
+	G.Contents[Rq->Id].Cond = SkEd::MakeCmp(SkEd::MakeAttr(SkEd::MakeSelfEntity(), "血量"), ">", SkEd::MakeConst(100));
+	G.Contents[If->Id].Cond = SkEd::MakeCmp(SkEd::MakeAttr(SkEd::MakeNearestEntity(0, 10), "血量"), "<", SkEd::MakeConst(50));
+	auto Act = [&D](const char* Id, const char* Option) { SkEd::Act A = SkEd::MakeAction(Id, D->Catalog); if (Option && *Option) A.Option = Option; return A; };
+	{ SkEd::Act A = Act("act_technique", "sword"); SkEd::Mod M = SkEd::MakeMod("white_dmg", D->Catalog); M.Points = 3; A.Mods.push_back(M); G.Contents[X1->Id].Actions.push_back(A); }
+	{ SkEd::Act A = Act("act_area", "fan"); SkEd::Mod M = SkEd::MakeMod("attach_element", D->Catalog); M.Option = "火"; M.Points = 2; A.Mods.push_back(M); G.Contents[X2->Id].Actions.push_back(A); }
+	G.Contents[X3->Id].Actions.push_back(Act("act_dash", ""));
+	SkEd::ConnectNodes(G, E->Id, "Gate", Rq->Id);
+	SkEd::ConnectNodes(G, E->Id, "Out", If->Id);
+	SkEd::ConnectNodes(G, If->Id, "Then", X1->Id);
+	SkEd::ConnectNodes(G, If->Id, "Else", X2->Id);
+	SkEd::ConnectNodes(G, If->Id, "After", X3->Id);
+	for (SkEd::Node& N : G.Nodes) { SkEd::DefaultMeasure(N); }
+	SkEd::RelayoutGraph(G, SkEd::MeasureFn());
+	D->Graph = G;
+	D->SkillName = TEXT("範例：血量低時的反擊");
+	D->SelectedNode = E->Id;
+	D->Commit();
+	Canvas->ResetView();
+}
+
+// ── 右側面板 ──────────────────────────────────────────────────────
+
+void SSkEdPanel::RebuildInspector()
+{
+	if (!RightDyn.IsValid() || !Doc.IsValid())
+	{
+		return;
+	}
+	Doc->EnsureCaches();
+	TSharedPtr<FSkEdDocument> D = Doc;
+	RightDyn->ClearChildren();
+
+	// MP 消耗：最大消耗 MP 的圖示（點開看各 MP 的分攤）＋基礎 MP 輸入
+	const std::vector<SkEd::MpEntry> Mp = SkEd::MpList(D->Graph, D->Catalog);
+	const FString TopKey = Mp.empty() ? FString() : FString(TEXT("mana:")) + PanelText(Mp.front().Key);
+	RightDyn->AddSlot().AutoHeight().Padding(0.f, 6.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(SComboButton).HasDownArrow(false).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
+					.MenuPlacement(MenuPlacement_MenuLeft)
+					.OnGetMenuContent_Lambda([D]() -> TSharedRef<SWidget>
+					{
+						const std::vector<SkEd::MpEntry> List = SkEd::MpList(D->Graph, D->Catalog);
+						TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
+						if (List.empty())
+						{
+							V->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("還沒有指定 MP 類型"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
+						}
+						for (const SkEd::MpEntry& E : List)
+						{
+							V->AddSlot().AutoHeight().Padding(0.f, 4.f)
+								[
+									SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[SNew(SSkEdIcon).Key(FString(TEXT("mana:")) + PanelText(E.Key)).Size(28.f).bGlowHover(false)]
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(PanelText(E.Name))).Font(Font(13)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4)))]
+									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)[SNew(STextBlock).Text(PanelFText(FString::SanitizeFloat(E.Value))).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(0xFFE9A8)))]
+								];
+						}
+						return SNew(SBorder).BorderImage(RoundBrush(10.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
+							[
+								SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(10.f, 8.f))[SNew(SBox).MinDesiredWidth(190.f)[V]]
+							];
+					})
+					.ButtonContent()
+					[
+						SNew(SSkEdIcon).Key(TopKey).Glyph(TEXT("◆")).Size(30.f)
+							.Tip(Mp.empty() ? FString(TEXT("還沒有指定 MP 類型")) : FString::Printf(TEXT("最大消耗：%s（點開看各 MP）"), *PanelText(Mp.front().Name)))
+					]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("MP 消耗"))).Font(Font(13)).ColorAndOpacity(FSlateColor(FLinearColor::White))]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[SNullWidget::NullWidget]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SSkEdNumBox).Value(FString::FromInt(D->Graph.BaseMp)).Hint(TEXT("0～9999")).Width(82.f)
+					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([D](const FString& V) { D->Graph.BaseMp = FMath::Clamp(FCString::Atoi(*V), 0, 9999); D->Commit(); }))
+			]
+		];
+
+	bool bNoMana = false;
+	for (const SkEd::Node& N : D->Graph.Nodes) { if (N.Kind == "Energy" && N.Mana.empty()) bNoMana = true; }
+	if (bNoMana)
+	{
+		RightDyn->AddSlot().AutoHeight().Padding(0.f, 4.f)
+			[
+				SNew(STextBlock).Text(PanelFText(TEXT("△ 有能量圖騰未指定 MP"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xFFD84A)))
+			];
+	}
+	// 狀態列：✓／✗ 數字／△ 數字
+	int Errors = 0, Warnings = 0;
+	for (const SkEd::Issue& I : D->IssueCache) { (I.Severity == 'e' ? Errors : Warnings)++; }
+	TSharedRef<SHorizontalBox> Status = SNew(SHorizontalBox);
+	auto Mark = [&Status](const TCHAR* Glyph, uint32 Col, const FString& Num)
+	{
+		const TCHAR* Key = Glyph[0] == TEXT('✗') ? TEXT("ui:err") : Glyph[0] == TEXT('✓') ? TEXT("ui:ok") : TEXT("ui:warn");
+		Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[UiIcon(Key, Glyph, 20.f, Rgb(Col))];
+		if (!Num.IsEmpty())
+		{
+			Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)[SNew(STextBlock).Text(PanelFText(Num)).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(Col)))];
+		}
+	};
+	if (Errors > 0) Mark(TEXT("✗"), 0xFF8A8A, FString::FromInt(Errors)); else Mark(TEXT("✓"), 0x6FF0A0, FString());
+	if (Warnings > 0) Mark(TEXT("△"), 0xFFD84A, FString::FromInt(Warnings));
+	Status->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(Errors ? TEXT("有錯誤") : Warnings ? TEXT("有警告") : TEXT("沒有錯誤"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xCFE0FF)))];
+	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f)[Status];
+
+	// 摘要
+	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("技能整構摘要"))).Font(Font(12, true)).ColorAndOpacity(FSlateColor(Rgb(0x9FB8EE)))]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SSkEdGlassButton).Width(30.f).Height(30.f).Radius(15.f).bOn_Lambda([this]() { return bJsonOpen; }).Tip(TEXT("版面 JSON（匯出／匯入）"))
+					.OnClicked(FSimpleDelegate::CreateLambda([this]() { bJsonOpen = !bJsonOpen; }))
+					[UiIcon(TEXT("ui:json"), TEXT("{ }"), 18.f, FLinearColor::White)]
+			]
+		];
+	const auto Lines = SkEd::DescribeGraph(D->Graph, D->Catalog);
+	if (Lines.empty())
+	{
+		RightDyn->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("（還沒有內容）"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0x8D93A6)))];
+	}
+	for (const auto& Line : Lines)
+	{
+		RightDyn->AddSlot().AutoHeight().Padding(FMargin(static_cast<float>(Line.first) * 14.f, 1.f, 0.f, 1.f))
+			[
+				SNew(STextBlock).Text(PanelFText(PanelText(Line.second))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xCFD3E0))).AutoWrapText(true)
+			];
+	}
+}
+
+TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
+{
+	TSharedPtr<FSkEdDocument> D = Doc;
+	RightDyn = SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible);
+	// 原型 #right{pointer-events:none}、子元素才收滑鼠：空白處的點擊要穿透到畫布
+	return SAssignNew(RightRoot, SBox).WidthOverride(RightWidth).Visibility(EVisibility::SelfHitTestInvisible)
+		[
+			SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+			// 背景模糊：原型 backdrop-filter: blur(10px)，遮罩讓左側 30% 漸隱；Slate 的 SBackgroundBlur 沒有遮罩，所以只模糊右側 70%
+			+ SOverlay::Slot().Padding(FMargin(RightWidth * 0.3f, 0.f, 0.f, 0.f))[SNew(SBackgroundBlur).BlurStrength(10.f).bApplyAlphaToBlur(false)[SNullWidget::NullWidget]]
+			+ SOverlay::Slot()[SNew(SSkEdFog)]
+			+ SOverlay::Slot()
+			[
+				SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)[SNew(SSkEdApBadge).Document(D)]
+				+ SVerticalBox::Slot().FillHeight(1.f).Padding(18.f, 0.f, 18.f, 0.f)
+				[
+					SNew(SScrollBox).ScrollBarVisibility(EVisibility::Collapsed).Visibility(EVisibility::SelfHitTestInvisible)
+					+ SScrollBox::Slot()
+					[
+						SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+						+ SVerticalBox::Slot().AutoHeight()[RightDyn.ToSharedRef()]
+						// JSON 區：點 { } 鈕才出現
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f)
+						[
+							SNew(SBox).Visibility_Lambda([this]() { return bJsonOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(SBox).HeightOverride(110.f)
+									[
+										SAssignNew(JsonBox, SMultiLineEditableTextBox).Font(Font(11)).AutoWrapText(true)
+									]
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+								[
+									SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+									[
+										MakeButton(TEXT("匯出版面"), [this]()
+										{
+											const FString Text = PanelText(SkEd::SerializeLayout(Doc->Graph));
+											JsonBox->SetText(PanelFText(Text));
+											FPlatformApplicationMisc::ClipboardCopy(*Text);
+											Doc->PushToast(TEXT("已複製版面 JSON"));
+										})
+									]
+									+ SHorizontalBox::Slot().AutoWidth()
+									[
+										MakeButton(TEXT("套用上面的 JSON"), [this]()
+										{
+											std::vector<std::string> Warn;
+											std::string Err;
+											if (SkEd::ApplyLayout(SkEd::ToStd(JsonBox->GetText().ToString()), Doc->Graph, Warn, Err))
+											{
+												Doc->Commit();
+												Doc->PushToast(TEXT("已匯入"));
+											}
+											else
+											{
+												Doc->PushToast(FString(TEXT("JSON 讀不了：")) + PanelText(Err), true);
+											}
+										})
+									]
+								]
+							]
+						]
+					]
+				]
+				// 底部：米白圓角「儲存技能整構」
+				+ SVerticalBox::Slot().AutoHeight().Padding(18.f, 8.f, 18.f, 14.f)
+				[
+					SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
+						.OnClicked_Lambda([this]() { DoSave(nullptr); return FReply::Handled(); })
+						[
+							SNew(SBorder).BorderImage(RoundBrush(20.f)).BorderBackgroundColor(Rgb(0xECE5D8)).Padding(FMargin(0.f, 8.f)).HAlign(HAlign_Center)
+							[
+								SNew(STextBlock).Text(PanelFText(TEXT("儲存技能整構"))).Font(Font(14, true)).ColorAndOpacity(FSlateColor(Rgb(0x4A4A58)))
+							]
+						]
+				]
+			]
+		];
+}
+
+FReply SSkEdPanel::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.IsControlDown() && InKeyEvent.GetKey() == EKeys::Z && !InKeyEvent.IsShiftDown())
+	{
+		Doc->Undo();
+		return FReply::Handled();
+	}
+	if (InKeyEvent.IsControlDown() && (InKeyEvent.GetKey() == EKeys::Y || (InKeyEvent.GetKey() == EKeys::Z && InKeyEvent.IsShiftDown())))
+	{
+		Doc->Redo();
+		return FReply::Handled();
+	}
+	if (InKeyEvent.GetKey() == EKeys::Escape && !bModalOpen)
+	{
+		RequestClose();
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+}
+
+void SSkEdPanel::Construct(const FArguments& InArgs)
+{
+	OnCloseDelegate = InArgs._OnClose;
+	Doc = MakeShared<FSkEdDocument>();
+	{
+		// 遊戲端若在開面板前載入了既有技能，這裡接手
+		FSkEdHost::FPendingLoad& Pending = FSkEdHost::Pending();
+		if (Pending.bValid)
+		{
+			Doc->LoadFromEngine(Pending.Graph, Pending.Contents, Pending.Name, Pending.LayoutJson);
+			Pending = FSkEdHost::FPendingLoad();
+		}
+	}
+	OpenGroups.Add(TEXT("分析:運算"));
+	OpenGroups.Add(TEXT("分析:對象"));
+	Canvas = SNew(SSkEdCanvas).Document(Doc);
+	Canvas->SetRightInset(RightWidth + 12.f);
+	Canvas->SetLeftInsetFn([this]() { return LeftEff(); });
+	ToastBox = SNew(SVerticalBox);
+	ModalHolder = SNew(SBox);
+	Doc->OnChanged.AddSP(this, &SSkEdPanel::MarkInspectorDirty);
+	Doc->OnRequestClearAll = [this]()
+	{
+		ShowDialog(TEXT("⚠ 清空整張圖"), { TEXT("要清空這個技能組的所有節點嗎？（清空後可用「上一步」還原）") },
+			{ FDialogButton(TEXT("取消"), nullptr), FDialogButton(TEXT("確定清空"), [this]() { Doc->ClearAll(); }) });
+	};
+
+	// 子分頁圓鈕（行動／流程／修飾／分析）：在左面板右緣外側直排
+	TSharedRef<SVerticalBox> Chips = SNew(SVerticalBox);
+	{
+		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("修飾"), TEXT("分析") };
+		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A };
+		for (int32 I = 0; I < 4; ++I)
+		{
+			Chips->AddSlot().AutoHeight().Padding(6.f, 0.f, 0.f, 8.f)
+				[
+					SNew(SSkEdIcon).Key(FString(TEXT("sub:")) + Names[I]).Glyph(Names[I]).Size(34.f).Ring(Cols[I]).Inner(Cols[I]).Outer(0x0B1640).IconRgb(Cols[I])
+						.bOn_Lambda([this, I]() { return EngraveSub == I; }).Tip(Names[I])
+						.OnClicked(FSimpleDelegate::CreateLambda([this, I]() { if (EngraveSub != I) { StartPaletteSwitch(I > EngraveSub ? 1 : -1); } EngraveSub = I; MarkPaletteDirty(); }))
+				];
+		}
+	}
+
+	ChildSlot
+	[
+		SNew(SOverlay)
+		// 畫布：整個畫面（左右面板疊在上面）
+		+ SOverlay::Slot()[Canvas.ToSharedRef()]
+		// 頂列
+		+ SOverlay::Slot().VAlign(VAlign_Top)[BuildTopBar()]
+		// 左面板（頂列下方；可收合）
+		+ SOverlay::Slot().HAlign(HAlign_Left).Padding(FMargin(0.f, TopHeight, 0.f, 0.f))
+		[
+			SAssignNew(LeftRoot, SBox).Visibility_Lambda([this]() { return (bLeftCollapsed && LeftSlide <= 0.001f) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+			[BuildLeftPanel()]
+		]
+		// 子分頁圓鈕：只在「刻印」分頁、左面板展開時
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff() + 6.f, TopHeight + 68.f, 0.f, 0.f); }))
+		[
+			SNew(SBox).Visibility_Lambda([this]() { return (!bLeftCollapsed && LeftSlide >= 0.999f && PaletteTab == 1) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+			[Chips]
+		]
+		// 收合鈕：貼在面板右緣
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(LeftEff(), 58.f, 0.f, 0.f); }))
+		[
+			SNew(SSkEdEdgeTab).bFlipped_Lambda([this]() { return bLeftCollapsed; }).Tip(TEXT("收合／展開面板"))
+				.OnClicked(FSimpleDelegate::CreateLambda([this]() { bLeftCollapsed = !bLeftCollapsed; }))
+		]
+		// 右面板（疊在畫布右側）
+		+ SOverlay::Slot().HAlign(HAlign_Right)[BuildRightPanel()]
+		// 彈出訊息：右上、右面板左側
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, 62.f, RightWidth + 12.f, 0.f))
+		[
+			SNew(SBox).Visibility(EVisibility::HitTestInvisible).MaxDesiredWidth(340.f)[ToastBox.ToSharedRef()]
+		]
+		// 對話框（有開才顯示，擋住底下的操作）
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+				.Visibility_Lambda([this]() { return bModalOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+				.BorderImage(RoundBrush(0.f))
+				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.55f))
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					ModalHolder.ToSharedRef()
+				]
+		]
+	];
+	RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSkEdPanel::PanelTimer));
+	RebuildInspector();
+	Doc->PopNewIssues(true);
+}

@@ -35,6 +35,14 @@ void FSpellRunner::PruneAfter(float MaxAgeSeconds)
     }
 }
 
+bool FSpellRunner::ResolveChoice(int32 Index)
+{
+    for (FActiveEntry& E : ActiveContexts)
+        if (E.Ctx && E.Ctx->State == EExecutionState::WaitingChoice)
+            return E.Ctx->ResolveChoice(Index);
+    return false;
+}
+
 void FSpellRunner::Tick(float DeltaTime)
 {
     if (ActiveContexts.Num() == 0) return;
@@ -66,6 +74,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
         if (Ctx.State == EExecutionState::Waiting           ||
             Ctx.State == EExecutionState::WaitingFrames      ||
             Ctx.State == EExecutionState::WaitingSignal      ||
+            Ctx.State == EExecutionState::WaitingChoice      ||
             Ctx.State == EExecutionState::WaitingCondition   ||
             Ctx.State == EExecutionState::WaitingRisingEdge  ||
             Ctx.State == EExecutionState::WaitingFallingEdge) break;

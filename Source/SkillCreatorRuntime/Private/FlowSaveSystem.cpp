@@ -88,7 +88,7 @@ void FFlowSaveSystem::PregenerateSpawnArea(FTileWorld3D& World, FMapGenerator3D&
     const int32 CCX = FMath::FloorToInt(static_cast<float>(Spawn.PlayerSpawn.X) / WorldScale::ChunkSize);
     const int32 CCY = FMath::FloorToInt(static_cast<float>(Spawn.PlayerSpawn.Y) / WorldScale::ChunkSize);
     const int32 CCZ = FMath::FloorToInt(static_cast<float>(Spawn.PlayerSpawn.Z) / WorldScale::ChunkSize);
-    Gen.PostProcessRegion(World, FIntVector(CCX - 2, CCY - 2, CCZ - 2), FIntVector(CCX + 2, CCY + 2, CCZ + 2));
+    Gen.PostProcessRegion(World, FIntVector(CCX - 8, CCY - 8, CCZ - 8), FIntVector(CCX + 8, CCY + 8, CCZ + 8));
 
     FinishPregenerateSpawnArea(World, WorldMeta);
 }
@@ -104,7 +104,9 @@ void FFlowSaveSystem::StartPregenerateSpawnArea(FTileWorld3D& World, FMapGenerat
     UE_LOG(LogTemp, Log, TEXT("[FlowSave] StartPregenerate: WorldDir=%s Spawn=(%d,%d,%d) CenterChunk=(%d,%d,%d)"),
         *WorldMeta.WorldDir, Spawn.PlayerSpawn.X, Spawn.PlayerSpawn.Y, Spawn.PlayerSpawn.Z, CCX, CCY, CCZ);
 
-    Gen.EnsureChunksAround(World, CCX, CCY, CCZ, /*Radius=*/2, /*MaxPerCall=*/999);
+    // Radius=8 → 8m 預生成範圍，對應 AVoxelWorldActor::Tick StreamRadius=8。
+    // 原本 =2 只有 2m，玩家一進入遊戲就到地形邊緣。
+    Gen.EnsureChunksAround(World, CCX, CCY, CCZ, /*Radius=*/8, /*MaxPerCall=*/999);
 
     WorldMeta.PlayerSpawn = Spawn.PlayerSpawn;
 

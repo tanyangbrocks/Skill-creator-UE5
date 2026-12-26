@@ -1,6 +1,8 @@
 #include "UEquipmentComponent.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
+#include "GearData.h"
+#include "BodyPart.h"
 
 UEquipmentComponent::UEquipmentComponent()
 {
@@ -19,6 +21,15 @@ float UEquipmentComponent::GetTotalDefFlat() const
     for (const auto& Pair : EquippedBySlot)
         if (Pair.Value != EItemId::None)
             Total += FItemRegistry::Get(Pair.Value).DefFlat;
+    return Total;
+}
+
+float UEquipmentComponent::GetTotalEquipmentMass() const
+{
+    float Total = 0.f;
+    for (const auto& Pair : EquippedBySlot)
+        if (Pair.Value != EItemId::None)
+            Total += FItemRegistry::Get(Pair.Value).Mass;
     return Total;
 }
 
@@ -42,10 +53,11 @@ bool UEquipmentComponent::TryEquip(UInventoryComponent* Inv, int32 HotbarIndex)
 
     EItemId OldId = GetEquipped(Data.EquipSlot);
 
+    const EItemId NewId = Stack.ItemId;   // 先記下：Consume 後 Stack（槽位的參考）可能已清空
     Inv->Consume(HotbarIndex, 1);
     if (OldId != EItemId::None) Inv->TryAdd(OldId, 1);
 
-    EquippedBySlot.Add(Data.EquipSlot, Stack.ItemId);
+    EquippedBySlot.Add(Data.EquipSlot, NewId);
     return true;
 }
 
@@ -57,4 +69,28 @@ bool UEquipmentComponent::TryUnequip(UInventoryComponent* Inv, FName SlotId)
     if (Inv) Inv->TryAdd(Equipped, 1);
     EquippedBySlot.Add(SlotId, EItemId::None);
     return true;
+}
+
+float UEquipmentComponent::GetPartPhysicalDefense(FName PartId, float YFracInPart) const
+{
+    auto D = [this](const TCHAR* Slot) -> float
+    {
+        const EItemId Id = GetEquipped(FName(Slot));
+        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
+    };
+    if (PartId == BodyPartId::Head) return D(TEXT("Helmet"));
+    if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) return D(TEXT("Armor"));
+    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFracInPart < 0.5f ? D(TEXT("Boots")) : D(TEXT("Pants"));
+    return GetAveragePhysicalDefense();
+}
+
+float UEquipmentComponent::GetAveragePhysicalDefense() const
+{
+    auto D = [this](const TCHAR* Slot) -> float
+    {
+        const EItemId Id = GetEquipped(FName(Slot));
+        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
+    };
+    return D(TEXT("Helmet")) * GearData::HitShareHelmet + D(TEXT("Armor")) * GearData::HitShareChest
+         + D(TEXT("Pants")) * GearData::HitSharePants + D(TEXT("Boots")) * GearData::HitShareBoots;
 }

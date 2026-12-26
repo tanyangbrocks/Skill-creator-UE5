@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "GameFramework/Actor.h"
 #include "GridPos.h"
 #include "ANPCSpawnController.generated.h"
@@ -27,10 +28,11 @@ public:
     ANPCSpawnController();
 
     // 沿用 AMobSpawnController 同一組常數（規格沒有要求遊蕩詩人有不同的生成密度）
-    static constexpr int32 MinSpawnDist    = 32;
-    static constexpr int32 MaxSpawnDist    = 128;
-    static constexpr int32 DespawnHardDist = 256;
-    static constexpr int32 DespawnSoftDist = 192;
+    // 2026-12-25：以格定義（原本 32／128／256／192 tile，只有 2～16 公尺）。【我補的，待確認】出生 24～64 格、軟消失 96 格、硬消失 128 格（電腦端視野半徑約 96 格，出生不超過視野）
+    static constexpr int32 MinSpawnDist    = 24 * WorldScale::GrainCurrent;
+    static constexpr int32 MaxSpawnDist    = 64 * WorldScale::GrainCurrent;
+    static constexpr int32 DespawnHardDist = 128 * WorldScale::GrainCurrent;
+    static constexpr int32 DespawnSoftDist = 96 * WorldScale::GrainCurrent;
     static constexpr int32 MaxActiveNPCs   = 4;
     static constexpr float BaseInterval    = 30.f; // NPC 比敵人稀疏，間隔拉長
 
@@ -51,6 +53,18 @@ private:
 
     float SpawnTimer = 0.f;
     int32 NextNPCSerial = 1;
+
+    // 預先生成池（M-NPC-7，2026-12-26）：LLM 生成身分很慢（數秒～數十秒），所以在背景一個一個先生好、存檔，
+    // 生成 NPC 時直接領一個已備好的 Id（LoadOrGenerate 此時直接讀回存檔，不用等）。
+    // 池空了就退回舊做法（現場生成）。池裡每個 Id 記著它是哪個子類。
+    struct FPooledId { FName Id; FName SubtypeId; };
+    TArray<FPooledId> ReadyPool;
+    bool  bPoolGenerating = false;
+    int32 NextPoolSerial  = 1;
+public:
+    static constexpr int32 PoolTarget = 3;   // 【我補的】池裡保持幾個
+private:
+    void TopUpPool();
 
     UPROPERTY() TArray<TObjectPtr<ANPCCharacter>> SpawnedNPCs;
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;

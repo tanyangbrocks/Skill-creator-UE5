@@ -20,7 +20,7 @@ class SKILLCREATORRUNTIME_API UCraftingPanelWidget : public UUserWidget
     GENERATED_BODY()
 public:
     // 每幀（或物品欄變動時）呼叫；內部比對可加工清單是否改變，沒變就不重建 widget tree
-    void RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, bool bHasWorkbench);
+    void RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, uint8 StationMask);
 
     // 供 UCraftingHintCardWidget 讀取可加工物總數
     int32 GetCraftableCount() const { return CachedCraftable.Num(); }
@@ -36,7 +36,9 @@ private:
 
     TArray<TObjectPtr<UCraftingCardWidget>> Cards;
     TArray<EItemId> CachedCraftable;
-    bool bLastHasWorkbench = false;
+    // 同一個輸出可以有多條配方（例：錠用木炭或煤炭）：每個輸出記下「目前會用的那一條」（登錄順序第一條材料夠的）
+    TMap<EItemId, int32> CraftIndex;
+    uint8 LastStationMask = 0;
 
     TWeakObjectPtr<UInventoryComponent> PlayerInv;
     TWeakObjectPtr<UInventoryComponent> ChestInv;

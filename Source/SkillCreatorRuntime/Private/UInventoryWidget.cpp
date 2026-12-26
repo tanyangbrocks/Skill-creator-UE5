@@ -12,6 +12,7 @@
 #include "Components/OverlaySlot.h"
 #include "SlateBrushHelpers.h"
 #include "Engine/Texture2D.h"
+#include "UGameAssetRegistry.h"
 #include "UObject/Class.h"
 
 // ── 圖示貼圖快取（慣例路徑 /Game/Icons/ICO_{EnumName}）──────────────────────
@@ -28,8 +29,17 @@ UTexture2D* UInventoryWidget::GetOrLoadIcon(EItemId Id)
     if (const UEnum* E = StaticEnum<EItemId>())
     {
         const FString Name = E->GetNameStringByValue((int64)Id);
-        const FString Path = FString::Printf(TEXT("/Game/Icons/ICO_%s.ICO_%s"), *Name, *Name);
-        Tex = LoadObject<UTexture2D>(nullptr, *Path);
+        if (!Name.IsEmpty() && Name != TEXT("None"))   // 公式產生的工具與裝備沒有慣例圖示路徑
+        {
+            // 先查素材登記表；查不到才退回慣例路徑
+            if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get())
+                Tex = Reg->ResolveItemIcon(FName(*Name));
+        }
+        if (!Tex && !Name.IsEmpty() && Name != TEXT("None"))
+        {
+            const FString Path = FString::Printf(TEXT("/Game/Icons/ICO_%s.ICO_%s"), *Name, *Name);
+            Tex = LoadObject<UTexture2D>(nullptr, *Path);
+        }
     }
     IconCache.Add(Id, Tex);  // 存入快取（nullptr 亦快取，避免反覆查詢）
     return Tex;

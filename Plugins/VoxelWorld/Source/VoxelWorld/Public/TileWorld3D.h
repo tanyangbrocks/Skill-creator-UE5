@@ -16,6 +16,21 @@ struct FRaycastResult3D
 // 純 C++ CA 世界容器（不繼承 UObject，背景 task 傳值安全）
 // 座標約定：Y=0 為世界頂部，Y 增大方向為重力方向（向下）
 // M-6 渲染：掃描 GetActiveChunks()，處理 bMeshNeedsRebuild
+// 材質臨時屬性覆蓋（2026-12-25；元素反應用，例如亮度臨時 +5、硬度臨時 −50%、導電度臨時 1.0）
+// 以「格」為單位，到期自動還原（FTileWorld3D::Tick 檢查）；格的材質被換掉（SetTile）時覆蓋一併清除。
+// 預設值＝不覆蓋。同一格再次套用時：Delta 相加、Mul 相乘、Set 後者蓋前者、到期取較晚者。
+struct FTileOverride
+{
+    int32 LuminanceDelta = 0;     // 亮度增減（結果夾在 0~15）；注意空氣格不參與光源計算
+    float HardnessMul    = 1.f;   // 硬度倍率
+    float HardnessSet    = -1.f;  // ≥0 ＝直接指定硬度（優先於倍率）
+    float BrittlenessMul = 1.f;   // 脆性倍率（目前只有 FTileWorld3D 查詢，掉落物碎片尚未接）
+    float ConductivitySet = -1.f; // ≥0 ＝直接指定導電度
+    int32 ContactSet     = -1;    // ≥0 ＝指定接觸效果（EContactEffect 的數值）
+    int32 OpacitySet     = -1;    // ≥0 ＝指定不透明度（0～255；墨染）。目前只有 GetEffectiveMaterialData 讀得到，視線與渲染尚未接
+    double ExpireAt      = 0.0;   // FPlatformTime::Seconds() 的到期時間
+};
+
 class VOXELWORLD_API FTileWorld3D
 {
 public:
@@ -42,6 +57,9 @@ public:
     // --- CA 模擬（每幀呼叫） ---
     // SimRadius=-1 → 模擬全部 dirty chunk
     void Tick(int32 ActiveCX = 0, int32 ActiveCY = 0, int32 ActiveCZ = 0, int32 SimRadius = -1);
+    // 固定頻率的 CA 步進（WorldScale::CaStepsPerSecond）：依經過時間累積，一次呼叫跑 0～CaMaxStepsPerFrame 步 Tick。
+    // DeltaTime ≤ 0 → 直接跑 1 步（預生成等不經過遊戲幀的呼叫端）。
+    void TickCa(float DeltaTime, int32 ActiveCX = 0, int32 ActiveCY = 0, int32 ActiveCZ = 0, int32 SimRadius = -1);
 
     // --- GPU CA（M-10）---
     // 初始化 GPU 模擬器；在世界建立後呼叫一次
@@ -58,7 +76,26 @@ public:
     // --- Gameplay ---
     // 摧毀格（設為 Air），並觸發 OnTileDestroyed 回呼（掉落物 / 特效使用）
     void             DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason = EDestroyReason::Mining);
-    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f);
+    // Strength＜0＝舊行為（不看材質抗爆）；Strength≥0＝門檻語意：某格的有效強度 ＝ Strength × (1 − 0.5 × 距離÷半徑)，
+    // 要 ≥ 該材質的 BlastResistance 才會被破壞（2026-12-25；docs/設定-現象.md 抗爆）。
+    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f, float Strength = -1.f);
+
+    // --- 材質臨時屬性覆蓋（2026-12-25）---
+    // 對單一格套用臨時覆蓋，DurationSec 秒後自動還原。
+    void ApplyTileOverride(int32 x, int32 y, int32 z, const FTileOverride& Override, float DurationSec);
+    // 對以 (cx,cy,cz) 為中心、半徑 Radius 格（球形）內、符合 Filter 的非空氣格套用；Filter 為空＝全部非空氣格。回傳套用的格數。
+    int32 ApplyTileOverrideSphere(int32 cx, int32 cy, int32 cz, int32 Radius, const FTileOverride& Override,
+                                  float DurationSec, TFunction<bool(EMaterialType)> Filter = nullptr);
+    bool HasTileOverride(int32 x, int32 y, int32 z) const { return TileOverrides.Contains(FIntVector(x, y, z)); }
+    // 取已套用覆蓋的材質資料（沒有覆蓋＝原樣）
+    FMaterialData GetEffectiveMaterialData(int32 x, int32 y, int32 z) const;
+    // 常用單項（熱路徑用；沒有任何覆蓋時直接回傳 Base 的值，不複製資料）
+    uint8 GetEffectiveLuminance(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
+    float GetEffectiveConductivity(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
+    float GetEffectiveHardness(int32 x, int32 y, int32 z, const FMaterialData& Base) const;
+    // 脆性（碎片系統）：DestroyTile 時若該格有「脆性倍率」覆蓋，記錄下來；碎片生成時用 ConsumeBrittlenessMul(材質) 取走
+    // 這一批被破壞的同材質格的平均倍率（沒有紀錄回傳 1）並清除紀錄。
+    float ConsumeBrittlenessMul(EMaterialType Mat);
 
     // tile 摧毀事件（由 AVoxelWorldActor / SkillCreatorRuntime 從外部綁定）
     TFunction<void(int32 x, int32 y, int32 z, EMaterialType OldMat, EDestroyReason Reason)> OnTileDestroyed;
@@ -105,11 +142,15 @@ private:
 
     TMap<FIntVector, FChunk3D*> Chunks;
     TSet<FIntVector>                        DirtyChunks;
+    TMap<FIntVector, FTileOverride>         TileOverrides;   // 臨時屬性覆蓋（遊戲執行緒專用）
+    TMap<EMaterialType, TPair<float, int32>> DestroyedBrittleness;   // 材質 → (被破壞格的脆性倍率總和, 格數)
+    void PruneTileOverrides();
     TSet<FIntVector>                        PendingNeighborDirty;
     TSet<FIntVector>                        OccupiedCells;
     TArray<FCaReactionWrite>                CaReactionQueue;
     FRandomStream                            Rng;
     int32                                   Frame = 0;
+    float                                   CaTimeAccum = 0.f;   // TickCa 的時間累積（秒）
 
     // --- 座標轉換 ---
     static int32      FloorDiv(int32 a, int32 b);
@@ -136,10 +177,14 @@ private:
     void CheckElementalCaReactions(int32 x, int32 y, int32 z); // 每幀 UpdateLiquid 末尾呼叫
 
     // --- 火焰輔助 ---
-    void IgniteMaterial(int32 x, int32 y, int32 z);
+public:
+    void IgniteMaterial(int32 x, int32 y, int32 z);   // 角色法術命中也要呼叫（ASkillCreatorCharacter）
+private:
     void ExtinguishFire(int32 x, int32 y, int32 z);
     void TryIgniteAround(int32 x, int32 y, int32 z, float Chance);
     bool HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType Mat) const;
+    bool HasAdjacentWater(int32 x, int32 y, int32 z) const;                 // 鄰格有 Water 或 Water_Still
+    void WakeStillWaterAround(int32 x, int32 y, int32 z);                   // 把鄰格的靜水喚醒成流動水（不遞迴）
 
     // --- 元素傳播（Phase 2） ---
     // P-4：Thunder 感電傳播，BFS 沿 ElectricalConductivity > Threshold 的格子擴散

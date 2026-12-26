@@ -6,6 +6,9 @@
 #include "AEnemyAIController.h"
 #include "AVoxelWorldActor.h"
 #include "WorldScale.h"
+#include "ImpactDamage.h"
+#include "AbnormalStatusEffects.h"
+#include "AMirrorImageActor.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "AFloatingDamageActor.h"
@@ -115,19 +118,23 @@ void ABeastCharacter::BeginPlay()
     switch (Type)
     {
     case EEnemyType::Heavy:
+        Stats.Mass = 200.f;  Stats.KnockbackResistance = 0.5f;  Stats.BlastResistance = 0.3f;    // 重型：很重、很難推
         Stats.PhysicalDefense = 8.f;
         Stats.CritRate        = 0.02f;
         Stats.Power           = 25.f;
         break;
     case EEnemyType::Ranged:
+        Stats.Mass = 50.f;   Stats.KnockbackResistance = 0.f;     // 遠程：輕、容易被推開
         Stats.CritRate = 0.10f;
         Stats.Power    = 12.f;
         break;
     case EEnemyType::Patrol:
+        Stats.Mass = 90.f;   Stats.KnockbackResistance = 0.25f;  Stats.BlastResistance = 0.1f;   // 巡邏：偏重、稍微站得穩
         Stats.DodgeRate = 0.05f;
         Stats.Power     = 6.f;
         break;
     default:
+        Stats.Mass = 80.f;   Stats.KnockbackResistance = 0.1f;  Stats.BlastResistance = 0.05f;    // 近戰：一般
         Stats.Power = 8.f;
         break;
     }
@@ -137,41 +144,62 @@ void ABeastCharacter::BeginPlay()
 
 UElementalAuraComponent* ABeastCharacter::GetAuraComp() const { return AuraComp; }
 
+const FBodyPartTable& ABeastCharacter::GetBodyPartTable() const
+{
+    // 敵人身體比人小（一般 1 格寬 1 格高、重型 2 格寬 2 格高）：拿人型表縮放（部位的相對位置不變；之後各生物可換成自己的表）
+    static const FBodyPartSet Normal = BodyParts::Scaled(BodyParts::HumanoidShared(), 1.f, 0.5f);
+    static const FBodyPartSet Heavy  = BodyParts::Scaled(BodyParts::HumanoidShared(), 2.f, 1.f);
+    return (Type == EEnemyType::Heavy ? Heavy : Normal).Get(GetBodyPostureId());
+}
+
+FBodyBoxTile ABeastCharacter::GetBodyBoxTile() const
+{
+    // 位置＝腳下那格（整數 tile，中心在整數座標）；身體往上長 BodyH 個 tile：一般 1 格高、重型 2 格高；寬 1 格／2 格
+    const float G = static_cast<float>(WorldScale::GrainCurrent);
+    const FGridPos P = GetPosition();
+    const FBodyPartTable& Tab = GetBodyPartTable();
+    FBodyBoxTile B;
+    B.bValid = true;
+    B.FeetTile    = FVector(static_cast<float>(P.X), static_cast<float>(P.Y) + 0.5f, static_cast<float>(P.Z));
+    B.WidthTiles  = Tab.WidthUnits  * G;
+    B.HeightTiles = Tab.HeightUnits * G;
+    const FVector F = GetActorForwardVector();
+    B.FacingXZ = FVector2D(F.X, F.Y);
+    return B;
+}
+
 bool ABeastCharacter::OccupiesTile(FGridPos Pos) const
 {
-    if (GetPosition() == Pos) return true;
-    if (Type == EEnemyType::Heavy)
-    {
-        const FGridPos EP = GetPosition();
-        if (Pos.Y == EP.Y)
-            for (int32 DX = 0; DX <= 1; ++DX)
-                for (int32 DZ = 0; DZ <= 1; ++DZ)
-                    if (EP.X + DX == Pos.X && EP.Z + DZ == Pos.Z)
-                        return true;
-    }
-    return false;
+    // 身體方盒（2026-12-25：原本只認 1 個 tile，重型 2×2 tile，是 Godot 還沒有 Grain 時的尺寸）：
+    // 一般敵人寬 1 格、高 1 格；重型寬 2 格、高 2 格。位置＝腳下那格，身體往上（體素 Y 變小）長
+    const int32 G = WorldScale::GrainCurrent;
+    const bool bHeavy = (Type == EEnemyType::Heavy);
+    const int32 HalfW = bHeavy ? G : G / 2;
+    const int32 BodyH = bHeavy ? 2 * G : G;
+    return InBodyBox(GetPosition(), Pos, HalfW, BodyH - 1, 0);
 }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
-void ABeastCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/)
+void ABeastCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk);
+    FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo);
 }
 
-void ABeastCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk)
+void ABeastCharacter::TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk);
+    FCombatResolver::TakeEnergyDamage(*this, EnergyAtk, ManaTypeKey, Atk, AttackerInfo);
 }
 
-void ABeastCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+void ABeastCharacter::TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies, const FCharacterStats* Atk, const FAttackerInfo* AttackerInfo)
 {
-    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk);
+    FCombatResolver::TakeElementalDamage(*this, ElemAtk, Element, bEnergyDefenseApplies, Atk, AttackerInfo);
 }
 
 float ABeastCharacter::GetStatusDefensePenalty()   const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDefensePenalty   : AuraComp->DefensePenalty;
 }
+float ABeastCharacter::GetStatusEnergyDefensePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalEnergyDefensePenalty : 0.f; }
 float ABeastCharacter::GetStatusDamageTakenBonus() const
 {
     return SpecialStatusComp ? SpecialStatusComp->TotalDamageTakenBonus : AuraComp->DamageTakenBonus;
@@ -267,6 +295,62 @@ void ABeastCharacter::ApplyGravity()
     }
 }
 
+// ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
+bool ABeastCharacter::IsSuperArmored() const { return SpecialStatusComp && SpecialStatusComp->bHasSuperArmor; }
+
+void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
+{
+    if (!IsAlive() || !CachedVoxelWorld) return;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    if (!TW) return;
+    // 同時有多個擊退只保留剩餘位移較大的，不累加
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
+    // 硬直：擊退期間＋0.15 秒不能移動與攻擊
+    if (SpecialStatusComp)
+        SpecialStatusComp->ApplyStatus(MakeUnique<FStaggerStatus>(DurationSec + 0.15f), this);
+    // 上揚：先往上抬（Y 減少），遇到固體就停；之後由重力落下
+    for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
+    {
+        const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
+        if (!KnockbackTilePassable(*TW, Up)) break;
+        GridPosition = Up;
+    }
+    SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+}
+
+void ABeastCharacter::TickKnockback(float DeltaTime)
+{
+    if (!KnockbackMover.bActive || !IsAlive()) return;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) { KnockbackMover.bActive = false; return; }
+    // 前方格有其他實體也算被擋住（撞實體）；固體或粉末方塊＝撞牆
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* HitOther = nullptr;
+    const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
+        [&](const FGridPos& P)
+        {
+            if (!KnockbackTilePassable(*TW, P)) return false;
+            if (Reg)
+                if (ICombatant* O = Reg->FindAnyAt(P, this)) { HitOther = O; return false; }
+            return true;
+        });
+    if (R.bMoved || R.bBlocked)
+    {
+        // 擊退後的落下（逐格往下直到有支撐）
+        int32 Prev;
+        int32 Guard = 0;
+        do { Prev = GridPosition.Y; ApplyGravity(); } while (GridPosition.Y != Prev && ++Guard < 64);
+        SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+    }
+    if (R.bBlocked)
+    {
+        // 撞擊傷害：總動能按質量反比分配，與墜落傷害同一套（ImpactDamage.h）；撞牆時對方是無限重的牆
+        if (HitOther) FCombatResolver::ResolveCollisionMomentum(*this, HitOther, R.ImpactSpeed, KnockbackMover.Dir);
+        else          FCombatResolver::ResolveCollision(*this, nullptr, R.ImpactSpeed);
+    }
+}
+
 FEntitySnapshot ABeastCharacter::TakeSnapshot() const
 {
     FEntitySnapshot Snap;
@@ -288,6 +372,7 @@ void ABeastCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
 }
 
+// 每走 1 遊戲單位所需的秒數（速度＝1÷這個數 單位/秒；原本是「每 tile」，Godot 沒有 Grain 時 1 tile＝1 單位）
 float ABeastCharacter::GetBaseMoveInterval() const
 {
     switch (Type)
@@ -336,9 +421,10 @@ int32 ABeastCharacter::GetAttackRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Heavy:  return 3;
-    case EEnemyType::Ranged: return 12;
-    default:                 return 2;
+    // 遊戲單位（原本寫 3／12／2 tile＝19／75／12 cm，是 Godot 還沒有 Grain 時的數字）
+    case EEnemyType::Heavy:  return WorldScale::UnitsI(3.f);
+    case EEnemyType::Ranged: return WorldScale::UnitsI(12.f);
+    default:                 return WorldScale::UnitsI(2.f);
     }
 }
 
@@ -346,9 +432,9 @@ int32 ABeastCharacter::GetDetectRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Ranged: return 30;
-    case EEnemyType::Patrol: return 15;
-    default:                 return 25;
+    case EEnemyType::Ranged: return WorldScale::UnitsI(30.f);
+    case EEnemyType::Patrol: return WorldScale::UnitsI(15.f);
+    default:                 return WorldScale::UnitsI(25.f);
     }
 }
 
@@ -380,9 +466,12 @@ void ABeastCharacter::OnWindupEnd()
     ASkillCreatorCharacter* Target = MeleeTarget.Get();
     if (Target && Target->IsAlive())
     {
-        if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange())
+        if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange()
+            && !AMirrorImageActor::TryRedirectAttack(GetWorld(), Target))      // 鏡像：1/3 機率打到假身
         {
-            Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this);
+            FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *Target);   // 命中位置＝攻擊者胸口高度（身體部位；2026-12-26）
+            Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this, &AtkInfo);
             // 近戰接觸：玩家 NativeElement → 本體（雙向；攻擊者→玩家由 TakePhysicalDamage 處理）
             if (Target->AuraComp && Target->AuraComp->NativeElement != ESkillElementType::None && AuraComp)
                 AuraComp->Apply(Target->AuraComp->NativeElement,
@@ -408,3 +497,11 @@ void ABeastCharacter::OnRecoveryEnd()
     AttackPhase = EAttackPhase::None;
     MeleeTarget = nullptr;
 }
+
+bool ABeastCharacter::IsMovementBlocked() const
+{
+    return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
+}
+
+bool ABeastCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
+float ABeastCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }

@@ -7,6 +7,7 @@
 #include "Math/UnrealMathUtility.h"
 #include "MapGenerator3D.h"
 #include "HAL/PlatformProcess.h"
+#include "UNPCIdentityGeneratorSubsystem.h"
 
 ANPCSpawnController::ANPCSpawnController()
 {
@@ -20,6 +21,7 @@ void ANPCSpawnController::BeginPlay()
 
     if (NPCTable.IsEmpty())
         PopulateDefaultTable();
+    TopUpPool();   // 開始在背景預先生成身分（M-NPC-7）
 }
 
 void ANPCSpawnController::PopulateDefaultTable()
@@ -64,10 +66,49 @@ void ANPCSpawnController::Tick(float DeltaTime)
     NPC->CachedVoxelWorld = CachedVoxelWorld;
     NPC->GridPosition = NPC->SpawnGridPos = SpawnPos;
 
-    const FName NewNPCId(*FString::Printf(TEXT("NPC_%d"), NextNPCSerial++));
-    NPC->InitializeIdentity(NewNPCId, Entry->SubtypeId);
+    // 優先領預先生成好的身分（同子類）；沒有就現場生成（舊做法）
+    FName NewNPCId; FName UseSubtype = Entry->SubtypeId;
+    const int32 PoolIdx = ReadyPool.IndexOfByPredicate([&](const FPooledId& P){ return P.SubtypeId == Entry->SubtypeId; });
+    if (PoolIdx != INDEX_NONE)
+    {
+        NewNPCId = ReadyPool[PoolIdx].Id;
+        ReadyPool.RemoveAt(PoolIdx);
+    }
+    else
+        NewNPCId = FName(*FString::Printf(TEXT("NPC_%d"), NextNPCSerial++));
+    NPC->InitializeIdentity(NewNPCId, UseSubtype);
 
     SpawnedNPCs.Add(NPC);
+    TopUpPool();
+}
+
+// 背景依序預先生成身分：一次只生一個（LLM 一次一個請求），生完放進池、再補下一個
+void ANPCSpawnController::TopUpPool()
+{
+    if (bPoolGenerating || ReadyPool.Num() >= PoolTarget || NPCTable.IsEmpty()) return;
+    UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
+    if (!Gen) return;
+
+    // 依權重挑下一個要備的子類
+    const FNPCTableEntry* Entry = PickEntry();
+    if (!Entry) return;
+
+    const FName Id(*FString::Printf(TEXT("Batch_%s_%d"), *Entry->SubtypeId.ToString(), NextPoolSerial++));
+    const FName Subtype = Entry->SubtypeId;
+    bPoolGenerating = true;
+
+    TWeakObjectPtr<ANPCSpawnController> Weak(this);
+    FOnIdentityReady OnReady;
+    OnReady.BindLambda([Weak, Id, Subtype](const FNPCIdentity&)
+    {
+        if (ANPCSpawnController* Self = Weak.Get())
+        {
+            Self->ReadyPool.Add({Id, Subtype});
+            Self->bPoolGenerating = false;
+            Self->TopUpPool();   // 繼續補到目標數
+        }
+    });
+    Gen->LoadOrGenerate(Id, Subtype, OnReady);
 }
 
 void ANPCSpawnController::HandleDespawns(const FGridPos& PlayerPos, float DeltaTime)

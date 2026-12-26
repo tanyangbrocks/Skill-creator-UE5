@@ -1,4 +1,11 @@
 #include "ASkillCreatorHUD.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputKeyEventArgs.h"
+#include "Slate/SObjectWidget.h"
+#include "Blueprint/UserWidget.h"
+#include "GameFramework/PlayerController.h"
+#include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
 #include "USpellCaster.h"
@@ -68,6 +75,7 @@ static void TogglePanel(UWidget* W)
 
 void ASkillCreatorHUD::TogglePlayerPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!PlayerPanel) return;
     const bool bWasVisible = PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
     if (!bWasVisible)
@@ -75,21 +83,14 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
         if (APlayerController* PC = GetOwningPlayerController())
         {
+            // FInputModeUIOnly：把所有輸入路由給 Slate，GameViewport 不再攔截任何
+            // mouse 事件（不存在 CaptureDuringMouseDown 問題），按鈕 OnClicked 正常觸發。
+            // 面板開啟期間 WASD/鏡頭操作停用，符合 modal panel 設計（Godot 行為相同）。
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            UISettings.SetWidgetToFocus(PlayerPanel->TakeWidget());
+            PC->SetInputMode(UISettings);
             PC->SetShowMouseCursor(true);
-            // GameAndUI + DoNotLock + SetWidgetToFocus：
-            //   DoNotLock  → viewport 不鎖滑鼠，點擊可到 Slate（原 GameAndUI 無此設定
-            //                時 LockOnCapture 預設讓 viewport 捕捉左鍵，tab 收不到）
-            //   SetWidgetToFocus → Slate 優先處理聚焦 widget 的事件
-            //   GameAndUI  → game action binding（T 鍵關面板）仍可觸發（UIOnly 會封鎖）
-            FInputModeGameAndUI UiMode;
-            UiMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-            UiMode.SetWidgetToFocus(PlayerPanel->TakeWidget());
-            PC->SetInputMode(UiMode);
-            // Bug-2 修復：GameAndUI 預設 CaptureDuringMouseDown，viewport 在 mouse-down 時
-            // 搶走 mouse-up，UButton::OnClicked（需配對 down+up）永遠不觸發。
-            // 改成 NoCapture：所有滑鼠事件完全由 Slate hit-test 路由，按鈕正常響應。
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
         }
     }
     else
@@ -99,15 +100,17 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         {
             PC->SetShowMouseCursor(false);
             PC->SetInputMode(FInputModeGameOnly());
-            // 面板關閉後恢復 viewport 滑鼠捕捉（遊戲模式正常操作需要）
             if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+            {
                 GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+            }
         }
     }
 }
 
 void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleInventoryAndEquipment() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     // 以 InventoryPanel 可見性為準決定開或關
     const bool bCurrentlyVisible = InventoryPanel &&
         InventoryPanel->GetVisibility() == ESlateVisibility::Visible;
@@ -136,21 +139,32 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel);      }
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!SpellGroupPanel) return;
     APlayerController* PC = GetOwningPlayerController();
     const bool bCurrentlyVisible = SpellGroupPanel->GetVisibility() == ESlateVisibility::Visible;
     if (bCurrentlyVisible)
     {
         SpellGroupPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC) PC->SetShowMouseCursor(false);
+        if (PC)
+        {
+            PC->SetShowMouseCursor(false);
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+        }
     }
     else
     {
         SpellGroupPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(UISettings);
             PC->SetShowMouseCursor(true);
-            PC->SetInputMode(FInputModeGameAndUI());
         }
     }
 }
@@ -166,15 +180,27 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
     if (bCurrentlyVisible)
     {
         CraftingPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC) PC->SetShowMouseCursor(false);
+        if (PC)
+        {
+            PC->SetShowMouseCursor(false);
+            // Bug 3 修復：關閉時必須重設回 GameOnly，否則 GameAndUI 殘留讓滑鼠不被
+            // viewport 捕捉，滑鼠移動無法驅動鏡頭旋轉，準心感覺「飄走」。
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+        {
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+        }
     }
     else
     {
         CraftingPanel->SetVisibility(ESlateVisibility::Visible);
         if (PC)
         {
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(UISettings);
             PC->SetShowMouseCursor(true);
-            PC->SetInputMode(FInputModeGameAndUI());
         }
     }
 }
@@ -214,11 +240,137 @@ void ASkillCreatorHUD::CloseChest()
     if (ChestPanel) ChestPanel->SetVisibility(ESlateVisibility::Collapsed);
 }
 
+// ── 面板開著時，只把開關面板的按鍵轉給玩家控制器 ─────────────
+// 面板用「只給介面」輸入模式（開著時不能走路、不能轉視角），代價是 T/V/R/N 到不了玩家控制器，
+// 再按一次關不掉。這裡在 Slate 前置處理器攔這幾個鍵，轉成遊戲輸入事件；輸入框有焦點時不攔。
+class FPanelKeyForwarder : public IInputProcessor
+{
+public:
+    explicit FPanelKeyForwarder(ASkillCreatorHUD* InHud) : Hud(InHud) {}
+    virtual void Tick(const float Dt, FSlateApplication& SlateApp, TSharedRef<ICursor>) override
+    {
+        // 診斷：面板開著時，每 2 秒記下「滑鼠底下是哪些控制項」與「鍵盤焦點在哪」，找出是什麼擋住點擊
+        const bool bOpenNow = Hud.IsValid() && Hud->IsAnyModalPanelOpen();
+        if (bOpenNow && !bWasOpen)
+        {
+            // 剛開面板：傾印所有 UserWidget 的狀態（誰在視窗上、可見度、大小），找出蓋在面板上的東西
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ===== 面板開啟，傾印所有在視窗上的 UserWidget ====="));
+            for (TObjectIterator<UUserWidget> It; It; ++It)
+            {
+                UUserWidget* W = *It;
+                if (!W || W->HasAnyFlags(RF_ClassDefaultObject) || !W->IsInViewport()) continue;
+                const FVector2D Sz = W->GetCachedGeometry().GetLocalSize();
+                UE_LOG(LogTemp, Log, TEXT("[PanelDiag]   %s 可見度=%d 啟用=%d 大小=(%.0f,%.0f) 可聚焦=%d"),
+                    *W->GetName(), (int32)W->GetVisibility(), W->GetIsEnabled() ? 1 : 0, Sz.X, Sz.Y, W->IsFocusable() ? 1 : 0);
+            }
+            if (APlayerController* PC0 = Hud->GetOwningPlayerController())
+                UE_LOG(LogTemp, Log, TEXT("[PanelDiag] PC：顯示游標=%d 忽略移動=%d 忽略視角=%d 暫停=%d"),
+                    PC0->bShowMouseCursor ? 1 : 0, PC0->IsMoveInputIgnored() ? 1 : 0, PC0->IsLookInputIgnored() ? 1 : 0, PC0->IsPaused() ? 1 : 0);
+        }
+        bWasOpen = bOpenNow;
+        if (!bOpenNow) { DiagTimer = 0.f; return; }
+        DiagTimer += Dt;
+        if (DiagTimer < 2.f) return;
+        DiagTimer = 0.f;
+        const FVector2D Pos = SlateApp.GetCursorPos();
+        FWidgetPath Path = SlateApp.LocateWindowUnderMouse(Pos, SlateApp.GetInteractiveTopLevelWindows(), false);
+        FString Chain;
+        const int32 Num = Path.Widgets.Num();
+        for (int32 i = FMath::Max(0, Num - 10); i < Num; ++i)
+        {
+            const TSharedRef<SWidget> W = Path.Widgets[i].Widget;
+            FString Item = W->GetType().ToString();
+            if (W->GetType() == FName("SObjectWidget"))
+                if (UUserWidget* UW = StaticCastSharedRef<SObjectWidget>(W)->GetWidgetObject())
+                    Item += TEXT("(") + UW->GetName() + TEXT(")");
+            Chain += Item + TEXT(" > ");
+        }
+        TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget();
+        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 滑鼠(%.0f,%.0f) 底下共%d層；最底10層：%s｜鍵盤焦點=%s｜轉送器本期收到按鍵=%d"),
+            Pos.X, Pos.Y, Num, *Chain, Focus.IsValid() ? *Focus->GetType().ToString() : TEXT("無"), KeysSeen);
+        KeysSeen = 0;
+    }
+    virtual const TCHAR* GetDebugName() const override { return TEXT("PanelKeyForwarder"); }
+    virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
+    {
+        if (Hud.IsValid() && Hud->IsAnyModalPanelOpen())
+        {
+            FWidgetPath Path = SlateApp.LocateWindowUnderMouse(E.GetScreenSpacePosition(), SlateApp.GetInteractiveTopLevelWindows(), false);
+            FString Chain;
+            for (int32 i = FMath::Max(0, Path.Widgets.Num() - 12); i < Path.Widgets.Num(); ++i)
+            {
+                const TSharedRef<SWidget> W = Path.Widgets[i].Widget;
+                FString Item = W->GetType().ToString();
+                if (W->GetType() == FName("SObjectWidget"))
+                    if (UUserWidget* UW = StaticCastSharedRef<SObjectWidget>(W)->GetWidgetObject())
+                        Item += TEXT("(") + UW->GetName() + TEXT(")");
+                Chain += Item + TEXT(" > ");
+            }
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 點擊 %s 位置(%.0f,%.0f) 命中=%d 層；%s"),
+                *E.GetEffectingButton().ToString(), E.GetScreenSpacePosition().X, E.GetScreenSpacePosition().Y, Path.Widgets.Num(), *Chain);
+        }
+        return false;
+    }
+    virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override
+    {
+        if (!E.IsRepeat() && Hud.IsValid() && Hud->IsAnyModalPanelOpen())
+        {
+            ++KeysSeen;
+            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 面板開著收到按鍵 %s"), *E.GetKey().ToString());
+        }
+        if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
+        const FKey K = E.GetKey();
+        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G) return false;   // 開關面板用到的鍵
+        if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
+        {
+            const FName Type = Focus->GetType();
+            if (Type == FName("SEditableText") || Type == FName("SMultiLineEditableText")
+                || Type == FName("SEditableTextBox") || Type == FName("SMultiLineEditableTextBox"))
+                return false;   // 打字中，不當快捷鍵
+        }
+        // 面板用「只給介面」輸入模式，按鍵到不了玩家控制器；這裡直接呼叫「關閉」那一邊的切換函式。
+        // （模擬按鍵 PC->InputKey 路徑實測不會觸發綁定函式，2026-12-26 log 確認，故不用）
+        auto IsVis = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
+        bool bHandled = false;
+        if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
+        else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
+        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
+        else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
+        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
+        if (!bHandled) return false;
+        return true;
+    }
+private:
+    TWeakObjectPtr<ASkillCreatorHUD> Hud;
+    float DiagTimer = 0.f;
+    bool  bWasOpen = false;
+    int32 KeysSeen = 0;
+};
+
+bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
+{
+    auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
+    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel);
+}
+
+void ASkillCreatorHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (PanelKeyForwarder.IsValid() && FSlateApplication::IsInitialized())
+        FSlateApplication::Get().UnregisterInputPreProcessor(PanelKeyForwarder);
+    PanelKeyForwarder.Reset();
+    Super::EndPlay(EndPlayReason);
+}
+
 // ── BeginPlay：建立所有 widget + 綁定 delegate ───────────────────────────
 
 void ASkillCreatorHUD::BeginPlay()
 {
     Super::BeginPlay();
+    if (FSlateApplication::IsInitialized() && !PanelKeyForwarder.IsValid())
+    {
+        PanelKeyForwarder = MakeShared<FPanelKeyForwarder>(this);
+        FSlateApplication::Get().RegisterInputPreProcessor(PanelKeyForwarder);
+    }
 
     APlayerController* PC = GetOwningPlayerController();
     if (!PC) return;
@@ -235,7 +387,12 @@ void ASkillCreatorHUD::BeginPlay()
         UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorHUD::BeginPlay HUDWidget created=%s class=%s"),
             HUDWidget ? TEXT("true") : TEXT("false"),
             HUDWidget ? *HUDWidget->GetClass()->GetName() : TEXT("n/a"));
-        if (HUDWidget) HUDWidget->AddToViewport();
+        if (HUDWidget)
+        {
+            HUDWidget->AddToViewport();
+            // HUD 本體預設 Visible 會整個螢幕攔住滑鼠，蓋在面板上面點不到；只讓子控制項可點
+            HUDWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        }
     }
 
     // ── 面板 widget ────────────────────────────────────────────────────
@@ -359,7 +516,9 @@ void ASkillCreatorHUD::BeginPlay()
 
     // 加工選單提示圖卡（常駐左側，HP 圓形下方；CreatePanel 預設 Collapsed，必須手動改回 Visible）
     CraftingHintCard = CreatePanel<UCraftingHintCardWidget>();
-    if (CraftingHintCard) CraftingHintCard->SetVisibility(ESlateVisibility::Visible);
+    // 提示卡常駐顯示，但它是撐滿整個螢幕的 UserWidget：Visible 會吃掉全螢幕的滑鼠點擊（面板按鈕點不到的真兇，
+    // 2026-12-26 由 [PanelDiag] 點擊命中鏈確認）。SelfHitTestInvisible = 自己不擋，子控制項仍可點。
+    if (CraftingHintCard) CraftingHintCard->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
     // 加工選單完整面板（Shift 展開/收起，預設 Collapsed）
     CraftingPanel = CreatePanel<UCraftingPanelWidget>();
@@ -391,7 +550,7 @@ void ASkillCreatorHUD::DrawHUD()
 
     HUDWidget->UpdateHpMp(
         Char->CurrentHp, Char->Stats.MaxHpBase,
-        Char->CurrentMp, Char->Stats.MaxMpBase,
+        Char->CurrentMp, Char->GetMaxMp(),
         StaminaPct, MoodPct);
 
     // ── 法術熱鍵欄 ───────────────────────────────────────────────────
@@ -425,12 +584,12 @@ void ASkillCreatorHUD::DrawHUD()
     {
         UCraftingStationSubsystem* CraftSub = GetWorld()->GetSubsystem<UCraftingStationSubsystem>();
         const FVector PlayerLoc = Char->GetActorLocation();
-        const bool bHasWorkbench = CraftSub && CraftSub->HasNearbyWorkbench(PlayerLoc);
+        const uint8 StationMask = CraftSub ? CraftSub->GetNearbyStationMask(PlayerLoc) : 0;
         AChestActor* NearbyChest = CraftSub ? CraftSub->FindNearbyChest(PlayerLoc) : nullptr;
         CraftingPanel->RefreshCraftable(
             Char->InventoryComp,
             NearbyChest ? NearbyChest->InventoryComp : nullptr,
-            bHasWorkbench);
+            StationMask);
         if (CraftingHintCard)
             CraftingHintCard->UpdateCount(CraftingPanel->GetCraftableCount());
     }
@@ -445,6 +604,9 @@ void ASkillCreatorHUD::DrawHUD()
         TArray<FStatusDisplaySnapshot> Snaps;
         Char->SpecialStatusComp->GetStatusSnapshots(Snaps);
         HUDWidget->UpdateAbnormalStatusBar(Snaps);
+        HUDWidget->UpdateVisionOverlay(Char->SpecialStatusComp->bVisionFog,
+                                       Char->SpecialStatusComp->VisionBlackLayers,
+                                       Char->SpecialStatusComp->bBlind);
     }
 
     // ── 等級 / XP / 境界 ─────────────────────────────────────────────
@@ -477,7 +639,7 @@ void ASkillCreatorHUD::DrawHUD()
         PlayerPanel->RefreshStatsTab(
             Char->Stats,
             Char->CurrentHp, Char->Stats.MaxHpBase,
-            Char->CurrentMp, Char->Stats.MaxMpBase,
+            Char->CurrentMp, Char->GetMaxMp(),
             Char->Level, Char->GetTierName(Char->Level),
             Char->EquipmentComp);
     if (InventoryPanel && InventoryPanel->GetVisibility() == ESlateVisibility::Visible)
@@ -550,7 +712,7 @@ void ASkillCreatorHUD::FinishThrowCharge(ASkillCreatorCharacter* Char)
     const float Mass     = P ? P->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * PowerPct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
@@ -578,15 +740,15 @@ void ASkillCreatorHUD::DrawThrowArc()
     const float Mass     = Pick ? Pick->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * ChargePct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
 
     FVector AimDir = PC->GetControlRotation().Vector();
     FVector LaunchPos = Char->GetActorLocation()
-        + AimDir * WorldScale::TileSizeCm * 2.f
-        + FVector(0.f, 0.f, WorldScale::TileSizeCm);  // 略高於角色中心
+        + AimDir * WorldScale::GeCm(0.75f)
+        + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));  // 略高於角色中心（原 2 tile／1 tile）
 
     // 拋體模擬（UE5 Z-up：GetGravityZ() ≈ -980 cm/s²）
     const FVector Gravity(0.f, 0.f, GetWorld()->GetGravityZ());
@@ -609,7 +771,7 @@ void ASkillCreatorHUD::DrawThrowArc()
         {
             const FGridPos GP = WorldScale::WorldToTile(Pos, VWA->WorldHeight);
             const EMaterialType Mat = VWA->GetTileWorld()->GetTile(GP.X, GP.Y, GP.Z);
-            if (Mat != EMaterialType::Air && Mat != EMaterialType::Water)
+            if (Mat != EMaterialType::Air && !FMaterialRegistry::IsWater(Mat))
             {
                 FVector2D FinalSP;
                 if (PC->ProjectWorldLocationToScreen(LastPos, FinalSP, true))

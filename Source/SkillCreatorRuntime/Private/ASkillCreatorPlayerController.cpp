@@ -1,5 +1,6 @@
-#include "ASkillCreatorPlayerController.h"
+﻿#include "ASkillCreatorPlayerController.h"
 #include "ASkillCreatorCharacter.h"
+#include "Engine/GameViewportClient.h"
 #include "IPhysicalPickable.h"
 #include "APhysicalItemActor.h"
 #include "ADebrisActor.h"
@@ -12,6 +13,7 @@
 #include "UMapComponent.h"
 #include "UAfterimageFXComponent.h"
 #include "ASkillCreatorHUD.h"
+#include "UPlayerPanelWidget.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
 #include "UEquipmentComponent.h"
@@ -307,8 +309,12 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
 
     BlockEditorWidget->SetVisibility(ESlateVisibility::Visible);
     bBlockEditorOpen = true;
+    {
+        FInputModeUIOnly UISettings;
+        UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(UISettings);
+    }
     SetShowMouseCursor(true);
-    SetInputMode(FInputModeGameAndUI());
 }
 
 void ASkillCreatorPlayerController::OnBlockEditorClosed()
@@ -317,7 +323,7 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
         BlockEditorWidget->SetVisibility(ESlateVisibility::Hidden);
     bBlockEditorOpen = false;
 
-    // 若進入 BlockEditor 前 PlayerPanel 是開著的，關閉編輯器後恢復（SpellEditor Tab 仍選中）
+    const bool bRestorePanel = bPlayerPanelWasOpenBefore;
     if (bPlayerPanelWasOpenBefore)
     {
         bPlayerPanelWasOpenBefore = false;
@@ -326,8 +332,18 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
                 HUD->PlayerPanel->SetVisibility(ESlateVisibility::Visible);
     }
 
-    SetShowMouseCursor(false);
-    SetInputMode(FInputModeGameAndUI());
+    if (bRestorePanel)
+    {
+        FInputModeUIOnly UISettings;
+        UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(UISettings);
+        SetShowMouseCursor(true);
+    }
+    else
+    {
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
+    }
 }
 
 void ASkillCreatorPlayerController::ToggleCraftingPanel()
@@ -364,6 +380,7 @@ void ASkillCreatorPlayerController::OnPickupOrPanel()
 
 void ASkillCreatorPlayerController::OnOpenSpellGroupPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenSpellGroupPanel 被觸發（鍵盤事件有到玩家控制器）"));
     // 對應 Godot Main.cs:1430：!_editorOpen 才允許開技能組面板
     if (bBlockEditorOpen) return;
     if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
@@ -384,6 +401,7 @@ void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, 
 
 void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenPlayerPanel 被觸發（鍵盤事件有到玩家控制器）"));
     ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>();
     if (!HUD || !HUD->PlayerPanel) return;
 
@@ -427,11 +445,13 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 
 void ASkillCreatorPlayerController::OnOpenInventoryAndEquipment()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenInventoryAndEquipment 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleInventoryAndEquipment();
 }
 
 void ASkillCreatorPlayerController::OnOpenShapeMenu()
 {
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenShapeMenu 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleShapeMenu();
 }
 
@@ -536,9 +556,9 @@ void ASkillCreatorPlayerController::OnThrowFromInventory(float /*HoldSec*/)
     const FItemStack S = Char->InventoryComp->Slots[Idx];
     if (S.IsEmpty()) return;
 
-    // 在角色前方 1.5 tile 生成實體物品
+    // 在角色前方 0.75 格生成實體物品（原 1.5 tile＝9 cm，在膠囊裡面）
     FVector SpawnPos = Char->GetActorLocation()
-        + Char->GetActorForwardVector() * WorldScale::TileSizeCm * 1.5f;
+        + Char->GetActorForwardVector() * WorldScale::GeCm(0.75f);
     APhysicalItemActor* PA = GetWorld()->SpawnActor<APhysicalItemActor>(
         APhysicalItemActor::StaticClass(), SpawnPos, FRotator::ZeroRotator);
     if (!PA) return;

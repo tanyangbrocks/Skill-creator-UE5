@@ -33,6 +33,15 @@ public:
     // 傳回所有在 Pos 歐幾里德距離 Radius 格以內的活體實體（F-8 修正：原注解誤寫曼哈頓距離）
     // 對應 Godot IWorldInterface.cs:11（實作用 entity.Position.DistanceTo(pos)，即歐幾里德）
     virtual TArray<ICreature*>   GetEntitiesNear(FGridPos Pos, float Radius)        = 0;
+    // 盒子（含兩端，tile 座標）內出現過哪些材質。預設實作逐格呼叫 GetMaterialAt（慢、給測試替身用）；
+    // 世界實作應覆寫成直接掃 chunk 的材質陣列（約快 30～50 倍）。NPC 感知用來逐格找危險方塊。
+    virtual void CollectMaterialsInBox(FGridPos Min, FGridPos Max, TSet<EMaterialType>& OutMaterials)
+    {
+        for (int32 z = Min.Z; z <= Max.Z; ++z)
+        for (int32 y = Min.Y; y <= Max.Y; ++y)
+        for (int32 x = Min.X; x <= Max.X; ++x)
+            OutMaterials.Add(GetMaterialAt(FGridPos(x, y, z)));
+    }
     // 取得實體屬性（對應 Godot IWorldInterface.cs:12 GetEntityProperty）
     // 已知屬性："hp"→Float, "maxHp"→Float, "faction"→Name
     virtual FEntityPropertyValue GetEntityProperty(ICreature* Entity, FName Property) = 0;

@@ -2,6 +2,7 @@
 #include "FBlockNode.h"
 #include "Instruction.h"
 #include "UParamControlWidgets.h"
+#include "UGasEffectRegistry.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 
@@ -150,6 +151,7 @@ static const FLinearColor CBattleStat (0.15f, 0.55f, 0.55f);
 static const FLinearColor CIntercept  (0.35f, 0.78f, 0.95f);
 static const FLinearColor CSnapshot   (0.72f, 0.28f, 0.95f);
 static const FLinearColor CEffectTag  (0.40f, 0.65f, 0.45f);
+static const FLinearColor CStatus     (0.95f, 0.55f, 0.35f);
 
 // ══════════════════════════════════════════════════════════════════
 //  集中表建構（對應 Godot ScratchCanvas.cs:474-850 `_descs`）
@@ -668,6 +670,35 @@ static TMap<EBlockType, FBlockUIDescriptor> BuildRegistry()
         {
             FTaskCounterArgs* A = GetOrAddArgs<FTaskCounterArgs>(B);
             TextEdit(Ctx, Row, A->CounterName.ToString(), TEXT("計數器名"), 64.f, [A](const FString& T) { A->CounterName = FName(*T); });
+        });
+
+    // ── 施加狀態（GAS-4，UE5 新增，Godot 原版沒有）──
+    // 參數結構名 FApplyGasEffectArgs / 欄位 StatusTagLeaf 因存檔相容暫不改名（見 docs/skill-save-format.md）。
+    // 狀態名 = /Game/Abilities/GE_<名稱> 的 <名稱>，例如 Burn、Frozen（清單來自 UGasEffectRegistry::GetAllStatusLeaves）。
+    Reg(EBlockType::ApplyStatus, CStatus, TEXT("施加狀態"),
+        [](UWidget* Ctx, UHorizontalBox* Row, FBlockNode& B, const TFunction<void()>&)
+        {
+            FApplyGasEffectArgs* A = GetOrAddArgs<FApplyGasEffectArgs>(B);
+            // 下拉選單：第一項為空（未選），其後列出 24 個狀態（顯示英文名）。
+            // 若存檔裡的名稱不在清單內（舊資料或手動編輯），也補一項保留，避免選單打開就把值洗掉。
+            TArray<FString> Values{ FString() };
+            TArray<FString> Labels{ TEXT("─") };
+            for (const FName& Leaf : UGasEffectRegistry::GetAllStatusLeaves())
+            {
+                Values.Add(Leaf.ToString());
+                Labels.Add(Leaf.ToString());
+            }
+            const FString Current = A->StatusTagLeaf.IsNone() ? FString() : A->StatusTagLeaf.ToString();
+            if (!Current.IsEmpty() && !Values.Contains(Current))
+            {
+                Values.Add(Current);
+                Labels.Add(Current + TEXT("（未登錄）"));
+            }
+            Dropdown(Ctx, Row, Values, Labels, Current, 110.f,
+                [A](const FString& V) { A->StatusTagLeaf = V.IsEmpty() ? NAME_None : FName(*V); });
+            Tiny(Ctx, Row, TEXT("等級"));
+            Spin(Ctx, Row, A->Level, 1.f, 99.f, 1.f, 44.f, [A](float V) { A->Level = V; });
+            Check(Ctx, Row, A->bSelf, TEXT("對自己"), [A](bool V) { A->bSelf = V; });
         });
 
     // ── Phase 4（Godot 章節）：行動攔截積木 ──

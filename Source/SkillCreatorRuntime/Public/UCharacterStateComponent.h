@@ -122,12 +122,15 @@ public:
     static constexpr float HungerDrainPerSec       = 0.02f;
     static constexpr float HungerWarningThreshold  = 20.f;
     static constexpr float HungerCriticalThreshold = 5.f;
-    static constexpr float HungerCriticalDamage    = 1.f;
+    static constexpr float HungerCriticalDamage    = 1.f;   // 已停用（2026-12-25：改由「飢餓」異常狀態每秒扣 5% 最大生命）
+    static constexpr float HungerWeakThreshold     = 30.f;  // 飽足 <30 → 每 3 秒加 1 層虛弱（ASkillCreatorCharacter::Tick）
+    static constexpr float HungerWeakInterval      = 3.f;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="State|Survival")
     float Hunger = MaxHunger;
     bool IsHungry()   const { return Hunger <= HungerWarningThreshold;  }
-    bool IsStarving() const { return Hunger <= HungerCriticalThreshold; }
+    bool IsStarving() const { return Hunger <= 0.f; }   // 2026-12-25：飽足＝0 才算飢餓（舊閾值 5 已不用）
+    bool IsHungerWeak() const { return Hunger < HungerWeakThreshold; }
 
     void DrainHunger(float V)   { Hunger = FMath::Max(0.f, Hunger - V); }
     void RestoreHunger(float V) { Hunger = FMath::Min(MaxHunger, Hunger + V); }
@@ -136,10 +139,12 @@ public:
     //  氧氣（Oxygen）
     //  IsOxygenDeprived 由外部（PlayerController）每幀設置
     // ════════════════════════════════════════════════════════════════
-    static constexpr float MaxOxygen               = 100.f;
-    static constexpr float OxygenDrainPerSec       = 10.f;
-    static constexpr float OxygenRegenPerSec       = 30.f;
-    static constexpr float OxygenCriticalThreshold = 5.f;
+    // 2026-12-26 你定：氧氣條 30 秒（頭在水裡每秒 −1、出水每秒 +5＝約 6 秒回滿）；歸零附加「窒息」狀態（每 0.5 秒 15% 最大生命）。
+    // 舊值（100 點、每秒耗 10、回復 30、危急門檻 5）已作廢。
+    static constexpr float MaxOxygen               = 30.f;
+    static constexpr float OxygenDrainPerSec       = 1.f;
+    static constexpr float OxygenRegenPerSec       = 5.f;
+    static constexpr float OxygenCriticalThreshold = 0.f;
     static constexpr float OxygenCriticalDamage    = 15.f;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="State|Survival")

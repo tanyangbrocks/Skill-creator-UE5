@@ -24,6 +24,19 @@ bool UCraftingStationSubsystem::HasNearbyWorkbench(const FVector& PlayerLoc, flo
     return false;
 }
 
+uint8 UCraftingStationSubsystem::GetNearbyStationMask(const FVector& PlayerLoc, float RadiusGameUnits) const
+{
+    const float RadiusCm = RadiusGameUnits * static_cast<float>(WorldScale::GrainCurrent) * WorldScale::TileSizeCm;
+    uint8 Mask = 0;
+    for (const TObjectPtr<AWorkbenchActor>& WB : Workbenches)
+    {
+        if (!WB) continue;
+        if (FVector::DistSquared(WB->GetActorLocation(), PlayerLoc) <= RadiusCm * RadiusCm)
+            Mask |= WB->GetStationBit();
+    }
+    return Mask;
+}
+
 void UCraftingStationSubsystem::RegisterChest(AChestActor* Chest)
 {
     if (Chest) Chests.AddUnique(Chest);

@@ -13,6 +13,7 @@ struct ABILITYSYSTEM_API FBlockNodeSaveData
 {
     GENERATED_BODY()
 
+    // ⚠️ EBlockType 的「序號」：EBlockType 只能在尾端追加，不可插入、刪除或調整順序（見 docs/skill-save-format.md）
     UPROPERTY() uint8 TypeOrdinal = 0;
     UPROPERTY() TMap<FName, FString> ParamsSerialized;
     UPROPERTY() TArray<int32> ThenBranch;   // Pool 索引
@@ -25,6 +26,11 @@ USTRUCT()
 struct ABILITYSYSTEM_API FBlockTreeSaveData
 {
     GENERATED_BODY()
+
+    // 存檔格式版本。1 = 拆分前既有格式；舊存檔沒有此欄位，讀入時維持預設值 1。
+    // 格式規則與升版流程見 docs/skill-save-format.md。
+    static constexpr int32 CurrentFormatVersion = 1;
+    UPROPERTY() int32                      FormatVersion = CurrentFormatVersion;
 
     UPROPERTY() TArray<FBlockNodeSaveData> Pool;
     UPROPERTY() TArray<int32>              Roots;

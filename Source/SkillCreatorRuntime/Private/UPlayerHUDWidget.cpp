@@ -1,6 +1,7 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
 #include "UAbnormalStatusBarWidget.h"
+#include "UVisionOverlayWidget.h"
 #include "UGameClockSubsystem.h"
 #include "UInventoryComponent.h"
 #include "UCharacterStateComponent.h"
@@ -143,6 +144,9 @@ void UPlayerHUDWidget::NativeOnInitialized()
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(
         UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
+
+    // ⓪ 視覺類異常狀態疊層（必須最先加入＝畫在最底層，之後的 HUD 元件都畫在它上面）
+    BuildVisionOverlay(Root);
 
     // ① HP / MP / Stamina / Mood 條（左上角，小型）
     auto AddBar = [&](FName N, FLinearColor C, FVector2D Pos) -> UProgressBar*
@@ -899,12 +903,14 @@ void UPlayerHUDWidget::UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int3
 
 void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 ActiveIdx)
 {
-    for (int32 i = 0; i < 10 && i < Slots.Num() && i < ItemSlotBorders.Num(); ++i)
+    // Bug 修復：迴圈不以 Slots.Num() 為上限——新角色 Slots 為空陣列，
+    // 原本迴圈 `i < Slots.Num()` 永遠不執行，按任意數字鍵選取框都不更新。
+    // 改為永遠跑滿 10 格，無資料的格子顯示空狀態。
+    for (int32 i = 0; i < 10 && i < ItemSlotBorders.Num(); ++i)
     {
         bool bActive = (i == ActiveIdx);
         if (ItemSlotBorders[i])
         {
-            // Bug H-2：原本只改 BrushColor（背景），active slot 的金黃邊框從未設定。
             // 對應 Godot RefreshHotbar() BorderColor=(0.95,0.80,0.20) + BorderWidth=2 for active slot。
             FSlateBrush Brush;
             Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
@@ -914,21 +920,22 @@ void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 A
                 ? FLinearColor(0.18f, 0.18f, 0.28f)
                 : FLinearColor(0.10f, 0.10f, 0.15f));
             Brush.OutlineSettings.Color = FSlateColor(bActive
-                ? FLinearColor(0.95f, 0.80f, 0.20f)  // Godot 金黃邊框
-                : FLinearColor(0.22f, 0.22f, 0.30f)); // 非 active 深灰邊框
+                ? FLinearColor(0.95f, 0.80f, 0.20f)
+                : FLinearColor(0.22f, 0.22f, 0.30f));
             Brush.OutlineSettings.Width = bActive ? 2.f : 0.f;
             ItemSlotBorders[i]->SetBrush(Brush);
         }
 
+        const FItemStack& Stack = Slots.IsValidIndex(i) ? Slots[i] : FItemStack::Empty();
         if (ItemIconBorders[i])
-            ItemIconBorders[i]->SetBrush(MakeSolidBrush(Slots[i].IsEmpty()
+            ItemIconBorders[i]->SetBrush(MakeSolidBrush(Stack.IsEmpty()
                 ? FLinearColor(0.18f, 0.18f, 0.22f)
-                : ItemIconColor(Slots[i].ItemId)));
+                : ItemIconColor(Stack.ItemId)));
 
         if (ItemCountLabels[i])
-            ItemCountLabels[i]->SetText(Slots[i].IsEmpty()
+            ItemCountLabels[i]->SetText(Stack.IsEmpty()
                 ? FText::GetEmpty()
-                : FText::FromString(FString::Printf(TEXT("×%d"), Slots[i].Count)));
+                : FText::FromString(FString::Printf(TEXT("×%d"), Stack.Count)));
     }
 }
 
@@ -1253,6 +1260,19 @@ void UPlayerHUDWidget::BuildAbnormalStatusBar(UCanvasPanel* Root)
     // 頂部置中，距頂 10px，最多 15 格 (15*22=330px)，高 25px
     Pin(AbnormalStatusBar, { 0.f, 10.f }, { 330.f, 25.f },
         FAnchors(0.5f, 0.f, 0.5f, 0.f), FVector2D(0.5f, 0.f));
+}
+
+void UPlayerHUDWidget::BuildVisionOverlay(UCanvasPanel* Root)
+{
+    VisionOverlay = CreateWidget<UVisionOverlayWidget>(GetOwningPlayer(), UVisionOverlayWidget::StaticClass());
+    if (!VisionOverlay) return;
+    Root->AddChild(VisionOverlay);
+    Pin(VisionOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
+}
+
+void UPlayerHUDWidget::UpdateVisionOverlay(bool bFog, int32 BlackLayers, bool bBlind)
+{
+    if (VisionOverlay) VisionOverlay->SetVisionState(bFog, BlackLayers, bBlind);
 }
 
 void UPlayerHUDWidget::UpdateAbnormalStatusBar(const TArray<FStatusDisplaySnapshot>& Snaps)

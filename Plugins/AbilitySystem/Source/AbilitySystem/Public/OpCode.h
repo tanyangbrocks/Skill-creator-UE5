@@ -93,6 +93,37 @@ enum class EOpCode : uint8
     AlternateJump,
     SetActivationMode,
 
-    // GAS-4: apply GameplayEffect to a target
-    ApplyGasEffect,
+    // 對目標套用狀態（遊戲端以 ApplyStatusFn 實作，核心不依賴 GAS）
+    ApplyStatus,
+
+    // N 支依序輪流（第 1 次走第 1 支、第 2 次走第 2 支…循環；計數與 AlternateJump 共用 Ctx.AlternateCounts）
+    SequentialJump,
+
+    // P1.5：把玩家屬性／本幀受傷讀進變數（使用 Ctx.PlayerStatsQuery／TookDamageThisTickFn）
+    ReadPlayerStat,
+    ReadTookDamage,
+    MathOp,            // 結果 = A 運算 B（FMathOpArgs）
+    MoveSelfTo,        // 瞬移施法者到向量變數的座標（FMoveSelfToArgs；注入點 MoveSelfToFn）
+
+    // P1.5 實體變數（FEntityVarArgs；注入點 EntityByIdFn／EntityQuery）
+    EntityStore,
+    EntityNearest,
+    GetEntityPropOf,
+    StoreEntityPropOf,
+    VecFromEntityVar,
+
+    // P1.5 項目 9：〔選擇〕。Payload 同 SequentialJump（FSequentialJumpArgs：各支起點）；進入 WaitingChoice 等玩家選。
+    ChoiceJump,
+
+    // P1.5 項目 8
+    EdgeTest,          // 不卡住的邊緣判斷（FEdgeTestArgs）
+    SpendMp,           // 扣 MP（FSpendMpArgs；注入點 SpendMpFn）
+
+    // 2026-12-24：運算刻印補強（序號只能在尾端追加）
+    EntitySelf,              // 把施法者自己存進實體變數（FEntityVarArgs.EntityVar；注入點 SelfEntityIdFn）
+    QueryProjectileCount,    // 半徑內投射物數量（FQueryArgs；注入點 ProjectileCountFn）
+    ReadStatusEvent,         // 本幀某狀態剛施加／解除（FStatusEventArgs；注入點 StatusEventFn）
+    VecFacingFromEntityVar,  // 實體變數所指實體的面向向量 → 向量變數（FEntityVarArgs；讀 FEntityInfo::Facing）
+    LoopBreak,               // 跳出最內層迴圈（FLoopBreakArgs：先依 Kind 清掉迴圈狀態再跳到 TargetPC）
+    LoopContinue,            // 繼續下一輪：只是編譯器用的占位，編譯後會被改成跳轉；萬一沒被改到就等於空操作
 };

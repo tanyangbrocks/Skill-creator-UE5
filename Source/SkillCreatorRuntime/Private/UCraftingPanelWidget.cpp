@@ -68,27 +68,31 @@ static void AccumulatePool(const UInventoryComponent* Inv, TMap<EItemId, int32>&
             Pool.FindOrAdd(S.ItemId) += S.Count;
 }
 
-void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, bool bHasWorkbench)
+void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UInventoryComponent* InChestInv, uint8 StationMask)
 {
     PlayerInv = InPlayerInv;
     ChestInv  = InChestInv;
-    bLastHasWorkbench = bHasWorkbench;
+    LastStationMask = StationMask;
 
     TMap<EItemId, int32> Pool;
     AccumulatePool(InPlayerInv, Pool);
     AccumulatePool(InChestInv, Pool);
 
     TArray<EItemId> Craftable;
-    for (const FRecipeEntry& Recipe : FRecipeRegistry::GetAll())
+    CraftIndex.Reset();
+    const TArray<FRecipeEntry>& All = FRecipeRegistry::GetAll();
+    for (int32 ri = 0; ri < All.Num(); ++ri)
     {
-        if (Recipe.bRequiresWorkbench && !bHasWorkbench) continue;
+        const FRecipeEntry& Recipe = All[ri];
+        if (CraftIndex.Contains(Recipe.Output)) continue;   // 這個輸出已有一條夠材料的配方了
+        if (Recipe.Stations & ~StationMask) continue;   // 需要的臺（工作臺／熔爐／鐵砧）附近都要有
         bool bCanCraft = true;
         for (const FRecipeInput& In : Recipe.Inputs)
         {
             const int32* Have = Pool.Find(In.ItemId);
             if (!Have || *Have < In.Count) { bCanCraft = false; break; }
         }
-        if (bCanCraft) Craftable.Add(Recipe.Output);
+        if (bCanCraft) { Craftable.Add(Recipe.Output); CraftIndex.Add(Recipe.Output, ri); }
     }
 
     // 只在清單真的變動時才重建 widget tree（避免每幀 ClearChildren，
@@ -118,10 +122,9 @@ void UCraftingPanelWidget::RebuildCards(const TArray<EItemId>& Craftable)
 
 void UCraftingPanelWidget::OnCardClicked(EItemId Output)
 {
-    const FRecipeEntry* Recipe = nullptr;
-    for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
-        if (R.Output == Output) { Recipe = &R; break; }
-    if (!Recipe) return;
+    const int32* Ri = CraftIndex.Find(Output);
+    if (!Ri || !FRecipeRegistry::GetAll().IsValidIndex(*Ri)) return;
+    const FRecipeEntry* Recipe = &FRecipeRegistry::GetAll()[*Ri];
 
     UInventoryComponent* P = PlayerInv.Get();
     if (!P) return;
@@ -133,7 +136,7 @@ void UCraftingPanelWidget::OnCardClicked(EItemId Output)
 
     // 觸發即時重算（玩家手上消耗品數量已變，下一次 RefreshCraftable 自然會用新池子重算；
     // 這裡先用目前快取的 Inv 立即重算一次，避免畫面要等下一個 Tick 才更新）
-    RefreshCraftable(PlayerInv.Get(), ChestInv.Get(), bLastHasWorkbench);
+    RefreshCraftable(PlayerInv.Get(), ChestInv.Get(), LastStationMask);
 }
 
 void UCraftingPanelWidget::ConsumeFromPools(EItemId Id, int32 Count)
@@ -176,14 +179,13 @@ void UCraftingPanelWidget::NativeTick(const FGeometry& Geo, float Delta)
         {
             const EItemId Id = Card->GetItemId();
             FString Text = FItemRegistry::Get(Id).DisplayName.ToString();
-            for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
-            {
-                if (R.Output != Id) continue;
-                Text += TEXT("\n需要：");
-                for (const FRecipeInput& In : R.Inputs)
-                    Text += FString::Printf(TEXT(" %s×%d"), *FItemRegistry::Get(In.ItemId).DisplayName.ToString(), In.Count);
-                break;
-            }
+            if (const int32* Ri = CraftIndex.Find(Id))
+                if (FRecipeRegistry::GetAll().IsValidIndex(*Ri))
+                {
+                    Text += TEXT("\n需要：");
+                    for (const FRecipeInput& In : FRecipeRegistry::GetAll()[*Ri].Inputs)
+                        Text += FString::Printf(TEXT(" %s×%d"), *FItemRegistry::Get(In.ItemId).DisplayName.ToString(), In.Count);
+                }
             if (TooltipText) TooltipText->SetText(FText::FromString(Text));
             if (TooltipPanel)
             {

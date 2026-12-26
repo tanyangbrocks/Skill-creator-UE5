@@ -55,7 +55,7 @@ void UStatsWidget::Refresh(const FCharacterStats& Stats, float Hp, float MaxHp,
         EquipLine += FString::Printf(TEXT("  %s：%s"), *Def.DisplayName.ToString(), *Name);
     }
 
-    float TotalMp = MaxMp + (Equip ? Equip->GetTotalMpBonus() : 0.f);
+    float TotalMp = MaxMp;   // 呼叫端傳進來的 MaxMp 已含裝備 MP 加成（ASkillCreatorCharacter::GetMaxMp，2026-12-25）
 
     FString Text =
         FString::Printf(TEXT("═══ 角色數值 [C 關閉] ═══\n")) +

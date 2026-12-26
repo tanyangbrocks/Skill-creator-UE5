@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "RenderGraphFwd.h"
+#include "RenderGraphResources.h"   // TRefCountPtr<FRDGPooledBuffer> 成員的解構需要完整型別
 #include <atomic>
 
 // 前向宣告：只存指標，不需要 include RHIGPUReadback.h（避免非 Render 模組引用時找不到）
@@ -16,13 +18,17 @@ class FRHIGPUBufferReadback;
 // Variant）——這是逐行讀過 Godot CaGpuSimulator.cs 後確認的真實格式，純 MaterialID byte
 // 不夠：shader 需要 physCompact/density 才能判斷 Powder/Liquid 移動規則。此時還沒有任何
 // 呼叫端用到舊簽名（TileWorld3D::Tick() 還沒接 GPU CA，見 Phase 3），改簽名不影響既有程式碼。
+// 類別內的 static constexpr 成員不能呼叫同類別的 constexpr 成員函式（類別尚未完整），所以放在類別外
+constexpr int32 CaGpuRoundUp8(int32 V) { return ((V + 7) / 8) * 8; }
+
 class VOXELWORLD_API FCaGpuSimulator
 {
 public:
-    // GPU 模擬區尺寸（需與 WorldScale.Grain 保持一致）
-    static constexpr int32 ZoneW = 128;
-    static constexpr int32 ZoneH = 256;
-    static constexpr int32 ZoneD = 128;
+    // GPU 模擬區尺寸：以遊戲單位定義（2026-12-25 使用者決定），隨 Grain 縮放。寬／深 8 單位、高 16 單位
+    // （Grain 16＝128×256×128 tile）；Margolus 區塊 2×2×2、thread group 4×4×4，所以每軸要是 8 的倍數，向上取整。
+    static constexpr int32 ZoneW = CaGpuRoundUp8(WorldScale::UnitsI(8.f));
+    static constexpr int32 ZoneH = CaGpuRoundUp8(WorldScale::UnitsI(16.f));
+    static constexpr int32 ZoneD = CaGpuRoundUp8(WorldScale::UnitsI(8.f));
 
     FCaGpuSimulator() = default;
     ~FCaGpuSimulator();

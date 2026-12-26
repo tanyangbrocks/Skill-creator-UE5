@@ -12,6 +12,7 @@
 #include "CharacterStats.h"
 #include "AttackTypes.h"
 #include "CreatureTypes.h"
+#include "GridKnockbackMover.h"
 #include "ABeastCharacter.generated.h"
 
 class UAbilitySystemComponent;
@@ -100,6 +101,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Beast")
     float MaxHp = 50.f;
 
+    // 能量（P1.5）：目前只供技能讀取（entity 屬性 mp／maxmp）。預設 0，不自動回復、不被消耗；
+    // 之後要做敵人施法再加規則。各敵人類別可自行設定上限。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Beast")
+    float Mp    = 0.f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Beast")
+    float MaxMp = 0.f;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Beast")
     FGridPos GridPosition;
 
@@ -109,6 +118,7 @@ public:
     // NAV-2: 路徑快取（UBTTask_MoveOnGrid 讀寫）
     TArray<FGridPos> CachedPath;
     int32            PathStep   = 0;
+    float            MoveAccum  = 0.f;   // 移動時間累積（GridMove::ConsumeSteps；遊戲單位/秒計速）
     FGridPos         CachedGoal;
     bool             bPathDirty = true;
 
@@ -155,21 +165,51 @@ public:
     virtual FCharacterStats&       GetStats()       override { return Stats; }
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual bool                   IsHostile()      const override { return Hostility == EHostility::Hostile; }
+    virtual float                  GetEntityMp()    const override { return Mp; }
+    virtual float                  GetEntityMaxMp() const override { return MaxMp; }
+    // 技能強制位移（原 SpellHostEntity.cpp 的 MoveEntity 做法：直接設格座標與 Actor 位置）
+    virtual void                   ForceMoveToTile(FGridPos NewPos) override
+    {
+        GridPosition = NewPos;
+        SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
+    }
     virtual bool                   OccupiesTile(FGridPos Pos) const override;
+    virtual FBodyBoxTile           GetBodyBoxTile() const override;
+    virtual const FBodyPartTable&  GetBodyPartTable() const override;           // 人型表依體型縮放（一般 1×1 格、重型 2×2 格）             // 身體部位用（位置＝腳下那格，身體往上長）
     virtual UElementalAuraComponent* GetAuraComp()  const override;
     virtual AActor*                AsActor()               override { return this; }
     virtual IElementalTarget*      AsElementalTarget()     override { return this; }
     virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg); }
+    virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
+    virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+    virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual float GetStatusHitRatePenalty() const override;
     virtual float GetStatusDefensePenalty()   const override;
+    virtual float GetStatusEnergyDefensePenalty() const override;
     virtual float GetStatusDamageTakenBonus() const override;
     virtual bool  IsInvincible()              const override;
     virtual float GetStatusAttackPenalty()    const override;
     virtual bool  HasBasicElemResistance()    const override;
 
     // ── 傷害管線（B-3；ICombatant override，FCombatResolver 統一公式）──
-    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr) override;
-    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr) override;
-    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr) override;
+    virtual void TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk = nullptr, AActor* Attacker = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeEnergyDamage(float EnergyAtk, FName ManaTypeKey, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    virtual void TakeElementalDamage(float ElemAtk, ESkillElementType Element, bool bEnergyDefenseApplies = false, const FCharacterStats* Atk = nullptr, const FAttackerInfo* AttackerInfo = nullptr) override;
+    // ── 擊退（2026-12-24；docs/設定-擊退.md）──
+    virtual void ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles) override;
+    virtual bool IsSuperArmored() const override;
+    void TickKnockback(float DeltaTime);
+    virtual FVector2D GetKnockbackVelocity() const override
+    {
+        return KnockbackMover.bActive
+            ? KnockbackMover.Dir * Knockback::SpeedTilesPerSec(KnockbackMover.Distance, KnockbackMover.Duration, KnockbackMover.Elapsed)
+            : FVector2D::ZeroVector;
+    }
+    virtual void CancelKnockbackMotion() override { KnockbackMover.bActive = false; }
+    bool IsKnockedBack() const { return KnockbackMover.bActive; }
+    // 不能移動（結凍、暈眩、硬直等行動封鎖）：AI 移動節點用
+    bool IsMovementBlocked() const;
+    FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 
     // ── 生命週期 ──────────────────────────────────────────────────

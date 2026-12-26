@@ -70,6 +70,9 @@ public:
     void          RestoreAuraSnapshot(const FAuraSnapshot& Snap);
     static TUniquePtr<FElementalStatusEffect> CreateEffect(const FAuraEffectData& Data);
 
+    // 實體目前的元素集合 = 天生元素 + 有效附著（去重、不含 None）。元素克制（ElementCounter）用。
+    void GetElementSet(TArray<ESkillElementType>& Out) const;
+
 private:
     UPROPERTY() TArray<FAuraEntry> Auras;
 
@@ -79,6 +82,12 @@ private:
     TMap<ESkillElementType, float> CdLeft;
 
     void ApplyInternal(ESkillElementType Element, float Duration, IElementalTarget* Target);
+    // 反應對「實體」的專屬效果（燃燒→著火、融化→解凍＋虛弱、超載→雷傷＋麻痺）。
+    // 目前以反應名稱分派（與既有世界效果的作法一致）；現象系統（docs/plan-phenomenon.md P3）會改成資料化。
+    void ApplyReactionEntityEffects(const FString& ReactionName, IElementalTarget* Target);
+    // 融化：解除結凍（異常狀態與元素效果兩種）、移除所有凍傷、附加 1 層虛弱
+    void MeltEntity(class USpecialStatusComponent* SS, IElementalTarget* Target);
+    bool IsFrozenEntity(const class USpecialStatusComponent* SS) const;
     void AddEffect(TUniquePtr<FElementalStatusEffect> Fx, IElementalTarget* Target);
     void RecalcAggregates();
 };

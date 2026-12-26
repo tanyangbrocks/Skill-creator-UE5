@@ -27,6 +27,11 @@ public:
 
     // 命中敵人回調（ICombatant*；由 USpellCaster 設定，玩家技能用）
     TFunction<void(ICombatant*, FGridPos)> OnHitEnemy;
+    // 施法者（USpellCaster 設定）：有設就以「對施法者敵對」判定命中，沒設維持舊的 IsHostile()（2026-12-27 施法器解耦 步驟 4）
+    TWeakObjectPtr<AActor> CasterActor;
+
+    // NPC／敵人發射、命中玩家時的回調（設了就取代下面預設的物理傷害；NPC 技能用，2026-12-26）
+    TFunction<void(ICombatant*, FGridPos)> OnHitPlayer;
 
     // 敵人投射物：走 B-3 管線所需資訊
     TWeakObjectPtr<ASkillCreatorCharacter> PlayerTarget;

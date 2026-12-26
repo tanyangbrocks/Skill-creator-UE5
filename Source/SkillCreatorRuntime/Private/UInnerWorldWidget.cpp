@@ -1,4 +1,5 @@
 #include "UInnerWorldWidget.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 

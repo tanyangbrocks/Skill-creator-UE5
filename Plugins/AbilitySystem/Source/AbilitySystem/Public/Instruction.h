@@ -92,6 +92,27 @@ struct FJumpIfArgs
     UPROPERTY() FConditionArgs Cond;
 };
 
+// MathOp（結果 = A 運算 B；Op 對應 NumExpr.h 的 MathOpKind：0 加、1 減、2 乘、3 除；除以 0 → 0）
+USTRUCT()
+struct FMathOpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8   Op = 0;
+    UPROPERTY() FNumRef A;
+    UPROPERTY() FNumRef B;
+    UPROPERTY() FName   ResultVar;
+    UPROPERTY() bool    bGlobal = false;
+};
+
+// MoveSelfTo（把施法者瞬移到向量變數 Vec 的座標）
+USTRUCT()
+struct FMoveSelfToArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName Vec;
+    UPROPERTY() bool  bGlobal = false;
+};
+
 // SetVar（含 GetVar / SetVarBool / GetVarBool 複用語義）
 USTRUCT()
 struct FSetVarArgs
@@ -227,6 +248,21 @@ struct FEntityPropArgs
     UPROPERTY() FNumRef Value;      // StoreEntityProp 用
 };
 
+// 實體變數（P1.5）：變數裡存的是「實體 Id + 1」，0 代表沒有實體。
+// 實體死亡或消失後，讀取屬性得 0、對它的動作被忽略，不報錯。
+USTRUCT()
+struct FEntityVarArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName   EntityVar;    // 存實體的變數名
+    UPROPERTY() FName   PropName;     // "hp" / "maxhp" / "mp" / "maxmp" / "x" / "y" / "z"
+    UPROPERTY() FName   ResultVar;    // GetEntityPropOf 的結果、VecFromEntityVar 的向量名
+    UPROPERTY() FNumRef Value;        // StoreEntityPropOf 寫入的值
+    UPROPERTY() FNumRef Radius;       // EntityNearest：搜尋半徑
+    UPROPERTY() FNumRef Index;        // EntityNearest：第幾近（0＝最近）
+    UPROPERTY() bool    bGlobal = false;   // 寫入 EntityVar／ResultVar 時用全域變數
+};
+
 // Broadcast / OnReceive
 USTRUCT()
 struct FBroadcastArgs
@@ -357,6 +393,26 @@ struct FReadStatArgs
     UPROPERTY() bool  bGlobal = false;
 };
 
+// ReadStatusEvent：本幀某狀態剛施加（bApplied）或剛解除 → 1／0 存進 ResultVar（2026-12-24）
+USTRUCT()
+struct FStatusEventArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName StatusId;
+    UPROPERTY() bool  bApplied = true;
+    UPROPERTY() FName ResultVar;
+    UPROPERTY() bool  bGlobal = false;
+};
+
+// LoopBreak：跳出迴圈。Kind＝要先清掉的迴圈狀態：0 無（條件迴圈）、1 重複 N 次（彈出計數）、2 附近每個（彈出迭代器）
+USTRUCT()
+struct FLoopBreakArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Kind = 0;
+    UPROPERTY() int32 TargetPC = 0;
+};
+
 // RandomJump（從 Targets 陣列隨機選一個 PC）
 USTRUCT()
 struct FRandomJumpArgs
@@ -372,6 +428,14 @@ struct FAlternateJumpArgs
     GENERATED_BODY()
     UPROPERTY() int32 EvenPC = 0;
     UPROPERTY() int32 OddPC  = 0;
+};
+
+// SequentialJump（第 N 次呼叫走 Targets[N % Targets.Num()]；編譯器產生，不寫進存檔）
+USTRUCT()
+struct FSequentialJumpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() TArray<int32> Targets;
 };
 
 // SetActivationMode（0=Instant / 1=Declare / 2=Sustained）
@@ -402,7 +466,9 @@ struct FSnapshotArgs
     UPROPERTY() FNumRef Radius;
 };
 
-// ApplyGasEffect (GAS-4)
+// ApplyStatus 指令的參數（EOpCode::ApplyStatus）。
+// ⚠️ 結構名 FApplyGasEffectArgs 與欄位名 StatusTagLeaf 會被寫進技能存檔（FBlockNodeSaveData 以結構路徑＋欄位名記錄），
+//    改名會讓舊存檔的狀態積木無聲消失，因此暫不改名；待 S8 存檔遷移時一併處理。
 USTRUCT()
 struct FApplyGasEffectArgs
 {
@@ -424,6 +490,26 @@ struct FEdgeArgs
     UPROPERTY() FConditionArgs Cond;
 };
 
+// EdgeTest（不卡住的邊緣判斷，P1.5 項目 8）
+// Mode：0 剛成立（上次假、這次真）、1 剛結束（上次真、這次假）、2 第一次成立（整個執行只觸發一次）。
+// 每個節點各自記住「上次的結果」，最初視為假。符合邊緣就往下，否則跳到 TargetPC。
+USTRUCT()
+struct FEdgeTestArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8          Mode = 0;
+    UPROPERTY() int32          TargetPC = 0;
+    UPROPERTY() FConditionArgs Cond;
+};
+
+// SpendMp（被動形態：每次執行到效果時才扣的 MP；P1.5 項目 8）
+USTRUCT()
+struct FSpendMpArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() float Cost = 0.f;
+};
+
 // ══════════════════════════════════════════════════════════════════
 //  FInstruction — VM 執行單元
 // ══════════════════════════════════════════════════════════════════
@@ -436,4 +522,7 @@ struct FInstruction
 
     // 型別由 OpCode 隱式決定；讀取：Instr.Payload.GetPtr<FWaitArgs>()
     UPROPERTY() FInstancedStruct Payload;
+
+    // 這條指令來自節點圖的哪個節點（舊積木編輯器產生的為 INDEX_NONE）。指令不寫進存檔。
+    UPROPERTY() int32 SourceNodeId = INDEX_NONE;
 };

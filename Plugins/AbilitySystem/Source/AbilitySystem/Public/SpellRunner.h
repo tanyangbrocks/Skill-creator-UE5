@@ -30,6 +30,9 @@ public:
     // ── 清除已執行超過 MaxAgeSeconds 的技能整構（對應 Godot SpellRunner.PruneAfter）
     void PruneAfter(float MaxAgeSeconds);
 
+    // 玩家做出選擇：交給第一個正在等待選擇的技能（P1.5 項目 9）。沒有在等的回傳 false。
+    bool ResolveChoice(int32 Index);
+
     int32 GetActiveCount() const { return ActiveContexts.Num(); }
 
     // ── 遊戲層 callback（SpellRunner 在每次 InvokeTotem 等之後呼叫）──
@@ -37,7 +40,7 @@ public:
     TFunction<void(float MpToRefund)>                        OnMpRefund;
     TFunction<void(FExecutionContext&, FName TotemName)>     OnInvokeTotem;
     TFunction<void(int32 EntityId, float Damage)>            OnEntityDamage;
-    TFunction<void(int32 EntityId, FGridPos NewPos)>         OnEntityMove;
+    TFunction<void(int32 EntityId, FVector NewPos)>           OnEntityMove;
     // 連段：遊戲層負責建立並回傳已注入 delegate 的新 Context；nullptr 表示拒絕連段
     TFunction<TUniquePtr<FExecutionContext>(FName SpellName)> OnBuildComboContext;
 

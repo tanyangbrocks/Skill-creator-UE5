@@ -8,6 +8,7 @@
 #include "AVoxelWorldActor.h"
 #include "ASkillCreatorCharacter.h"
 #include "EngineUtils.h"
+#include "AMirrorImageActor.h"
 
 UBTTask_AttackPlayer::UBTTask_AttackPlayer()
 {
@@ -41,6 +42,8 @@ EBTNodeResult::Type UBTTask_AttackPlayer::ExecuteTask(UBehaviorTreeComponent& Ow
 
     if (Enemy->Type == EEnemyType::Ranged)
     {
+        // 鏡像：1/3 機率瞄到假身（假身消失、這次攻擊落空）
+        if (AMirrorImageActor::TryRedirectAttack(OwnerComp.GetWorld(), Player)) return EBTNodeResult::Succeeded;
         // Ranged：生成朝向玩家的投射物
         UWorld* W = OwnerComp.GetWorld();
         AEnemyManager* EnemyMgr = nullptr;

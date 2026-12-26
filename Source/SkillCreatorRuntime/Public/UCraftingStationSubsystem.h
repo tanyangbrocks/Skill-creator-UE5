@@ -19,6 +19,8 @@ public:
 
     // 規格「距離合成臺 5 個遊戲單位」（WorldScale.h 既有換算慣例：GrainCurrent×TileSizeCm）
     bool HasNearbyWorkbench(const FVector& PlayerLoc, float RadiusGameUnits = 5.f) const;
+    // 附近有哪些合成臺（RecipeStation 位元遮罩：工作臺 1、熔爐 2、鐵砧 4）
+    uint8 GetNearbyStationMask(const FVector& PlayerLoc, float RadiusGameUnits = 5.f) const;
 
     // 加工系統消耗素材順序：玩家身上優先，附近寶箱補差額（§八）；同一個「附近放置物」
     // proximity 查詢機制，跟工作臺共用這個 subsystem，不另開一個。

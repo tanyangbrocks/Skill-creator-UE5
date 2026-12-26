@@ -35,7 +35,74 @@ void FExecutionLoop::SetEntityVars(FExecutionContext& Ctx, const FEntityInfo& E)
     Ctx.InstanceVars.FindOrAdd("_e.z")     = (float)E.Position.Z;
     Ctx.InstanceVars.FindOrAdd("_e.hp")    = E.Hp;
     Ctx.InstanceVars.FindOrAdd("_e.maxhp") = E.MaxHp;
+    Ctx.InstanceVars.FindOrAdd("_e.mp")    = E.Mp;
+    Ctx.InstanceVars.FindOrAdd("_e.maxmp") = E.MaxMp;
     Ctx.InstanceVars.FindOrAdd("_e.idx")   = (float)E.Id;
+}
+
+namespace
+{
+    // 屬性名 → 數值（未知屬性回 0）
+    float ReadEntityProp(const FEntityInfo& E, FName Prop)
+    {
+        if      (Prop == "hp")    return E.Hp;
+        else if (Prop == "maxhp") return E.MaxHp;
+        else if (Prop == "mp")    return E.Mp;
+        else if (Prop == "maxmp") return E.MaxMp;
+        else if (Prop == "x")     return (float)E.Position.X;
+        else if (Prop == "y")     return (float)E.Position.Y;
+        else if (Prop == "z")     return (float)E.Position.Z;
+        else if (Prop == "attack")  return E.Attack;    // 2026-12-24
+        else if (Prop == "defense") return E.Defense;
+        else if (Prop == "speed")   return E.Speed;
+        return 0.f;
+    }
+
+    // 對實體寫入屬性：hp（>0 視為傷害）、x／y／z（移動）；其餘（含 mp）目前不支援，忽略
+    void StoreEntityPropTo(FExecutionContext& Ctx, const FEntityInfo& E, FName Prop, float Val)
+    {
+        if (Prop == "hp" && Val > 0.f)
+        {
+            Ctx.PendingEntityDamageId     = E.Id;
+            Ctx.PendingEntityDamageAmount = Val;
+        }
+        else if (Prop == "x") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector((double)Val, E.Position.Y, E.Position.Z); }
+        else if (Prop == "y") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector(E.Position.X, (double)Val, E.Position.Z); }
+        else if (Prop == "z") { Ctx.PendingEntityMoveId = E.Id; Ctx.PendingEntityMovePos = FVector(E.Position.X, E.Position.Y, (double)Val); }
+    }
+
+    // 實體變數 → 實體。變數存的是 Id+1（0＝沒有）；實體已死亡／不存在、或沒有注入查詢函式 → 空值
+    TOptional<FEntityInfo> ResolveEntityVar(const FExecutionContext& Ctx, FName Var)
+    {
+        if (Var.IsNone() || !Ctx.EntityByIdFn) return TOptional<FEntityInfo>();
+        float Stored = 0.f;
+        if (const float* V = Ctx.InstanceVars.Find(Var))        Stored = *V;
+        else if (const float* G = Ctx.Globals->Vars.Find(Var))  Stored = *G;
+        const int32 Id = FMath::RoundToInt(Stored) - 1;
+        if (Id < 0) return TOptional<FEntityInfo>();
+        return Ctx.EntityByIdFn(Id);
+    }
+
+    void WriteEntityVar(FExecutionContext& Ctx, FName Var, bool bGlobal, int32 Id)
+    {
+        if (Var.IsNone()) return;
+        const float Stored = (float)(Id + 1);
+        if (bGlobal) Ctx.Globals->Vars.FindOrAdd(Var) = Stored;
+        else         Ctx.InstanceVars.FindOrAdd(Var) = Stored;
+    }
+}
+
+bool FExecutionLoop::EvaluateGuard(FExecutionContext& Ctx)
+{
+    FExecutionLoop Loop;
+    for (int32 i = 0; i < 16 && !Ctx.IsFinished(); ++i)
+    {
+        Loop.ResetTick();
+        Loop.Step(Ctx, 0.f);
+    }
+    if (!Ctx.IsFinished()) return false;
+    const float* G = Ctx.InstanceVars.Find(FName(TEXT("_guard")));
+    return G && *G > 0.5f;
 }
 
 float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ctx)
@@ -43,7 +110,7 @@ float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ct
     if (!Ref.Var.IsNone())
     {
         if (const float* V = Ctx.InstanceVars.Find(Ref.Var))  return *V;
-        if (const float* V = FExecutionContext::GlobalVars.Find(Ref.Var)) return *V;
+        if (const float* V = Ctx.Globals->Vars.Find(Ref.Var)) return *V;
         return 0.f;
     }
     return Ref.Val;
@@ -60,7 +127,7 @@ bool FExecutionLoop::EvalCondition(const FConditionArgs& Cond,
         case EConditionType::VarBool:
         {
             if (const float* V = Ctx.InstanceVars.Find(Cond.BoolVar)) return *V != 0.f;
-            if (const float* V = FExecutionContext::GlobalVars.Find(Cond.BoolVar)) return *V != 0.f;
+            if (const float* V = Ctx.Globals->Vars.Find(Cond.BoolVar)) return *V != 0.f;
             return false;
         }
         default:
@@ -138,6 +205,9 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
         ++Ctx.PC;
     }
 
+    // 〔選擇〕：等玩家選（ResolveChoice 會把狀態改回 Running）
+    if (Ctx.State == EExecutionState::WaitingChoice) return true;
+
     // OnReceive 訊號
     if (Ctx.State == EExecutionState::WaitingSignal)
     {
@@ -201,7 +271,7 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
     {
         if (ExecutionsThisTick >= MaxOpcodeDispatchPerStep) return false;
 
-        if (FExecutionContext::bTraceMode)
+        if (Ctx.Globals->bTraceMode)
             UE_LOG(LogTemp, Log, TEXT("[VM] %s"), *FormatTraceParams(Ctx.PC, Ctx.Code[Ctx.PC]));
         Execute(Ctx.Code[Ctx.PC], Ctx);
         ++ExecutionsThisTick;
@@ -274,7 +344,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             {
                 float Val = ResolveNum(A->Value, Ctx);
                 if (A->bGlobal)
-                    FExecutionContext::GlobalVars.FindOrAdd(A->VarName) = Val;
+                    Ctx.Globals->Vars.FindOrAdd(A->VarName) = Val;
                 else
                     Ctx.InstanceVars.FindOrAdd(A->VarName) = Val;
             }
@@ -362,7 +432,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                 Cond.Op    = A->Op;
                 float Val  = EvalCondition(Cond, Ctx) ? 1.f : 0.f;
                 if (A->bGlobal)
-                    FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                    Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else
                     Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
@@ -465,14 +535,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FEntityPropArgs* A = Instr.Payload.GetPtr<FEntityPropArgs>();
             if (A && !A->ResultVar.IsNone() && Ctx.CurrentIterEntity.IsSet())
             {
-                const FEntityInfo& E = *Ctx.CurrentIterEntity;
-                float Val = 0.f;
-                if      (A->PropName == "hp")    Val = E.Hp;
-                else if (A->PropName == "maxhp") Val = E.MaxHp;
-                else if (A->PropName == "x")     Val = (float)E.Position.X;
-                else if (A->PropName == "y")     Val = (float)E.Position.Y;
-                else if (A->PropName == "z")     Val = (float)E.Position.Z;
-                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = ReadEntityProp(*Ctx.CurrentIterEntity, A->PropName);
             }
             ++Ctx.PC;
             break;
@@ -483,26 +546,141 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FEntityPropArgs* A = Instr.Payload.GetPtr<FEntityPropArgs>();
             if (!A || !Ctx.CurrentIterEntity.IsSet()) { ++Ctx.PC; break; }
             const FEntityInfo& E = *Ctx.CurrentIterEntity;
-            float Val = ResolveNum(A->Value, Ctx);
-            if (A->PropName == "hp" && Val > 0.f)
+            StoreEntityPropTo(Ctx, E, A->PropName, ResolveNum(A->Value, Ctx));
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── 實體變數（P1.5）──────────────────────────────────────
+        case EOpCode::EntityStore:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
+                WriteEntityVar(Ctx, A->EntityVar, A->bGlobal,
+                               Ctx.CurrentIterEntity.IsSet() ? Ctx.CurrentIterEntity->Id : -1);
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::EntityNearest:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
             {
-                Ctx.PendingEntityDamageId     = E.Id;
-                Ctx.PendingEntityDamageAmount = Val;
+                int32 Id = -1;
+                if (Ctx.EntityQuery)
+                {
+                    const TArray<FEntityInfo> Found = Ctx.EntityQuery(ResolveNum(A->Radius, Ctx));
+                    const int32 Idx = FMath::RoundToInt(ResolveNum(A->Index, Ctx));
+                    if (Found.IsValidIndex(Idx)) Id = Found[Idx].Id;   // 查詢結果已依距離由近到遠排序
+                }
+                WriteEntityVar(Ctx, A->EntityVar, A->bGlobal, Id);
             }
-            else if (A->PropName == "x")
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── 2026-12-24：自己／投射物數量／狀態事件／面向 ──────────────
+        // ── 2026-12-24：跳出／繼續迴圈 ───────────────────────────────
+        case EOpCode::LoopBreak:
+        {
+            const FLoopBreakArgs* A = Instr.Payload.GetPtr<FLoopBreakArgs>();
+            if (!A) { ++Ctx.PC; break; }
+            if (A->Kind == 1 && Ctx.LoopCounters.Num() > 0) Ctx.LoopCounters.Pop();
+            if (A->Kind == 2 && Ctx.EntityIterators.Num() > 0)
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos((int32)Val, E.Position.Y, E.Position.Z);
+                Ctx.EntityIterators.Pop();
+                Ctx.CurrentIterEntity.Reset();
             }
-            else if (A->PropName == "y")
+            Ctx.PC = A->TargetPC;
+            break;
+        }
+        case EOpCode::LoopContinue:
+            ++Ctx.PC;
+            break;
+
+        case EOpCode::EntitySelf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A) WriteEntityVar(Ctx, A->EntityVar, A->bGlobal, Ctx.SelfEntityIdFn ? Ctx.SelfEntityIdFn() : -1);
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::QueryProjectileCount:
+        {
+            const FQueryArgs* A = Instr.Payload.GetPtr<FQueryArgs>();
+            if (A && !A->ResultVar.IsNone())
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos(E.Position.X, (int32)Val, E.Position.Z);
+                const float Cnt = Ctx.ProjectileCountFn ? (float)Ctx.ProjectileCountFn(ResolveNum(A->Radius, Ctx)) : 0.f;
+                Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Cnt;
             }
-            else if (A->PropName == "z")
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::ReadStatusEvent:
+        {
+            const FStatusEventArgs* A = Instr.Payload.GetPtr<FStatusEventArgs>();
+            if (A && !A->ResultVar.IsNone())
             {
-                Ctx.PendingEntityMoveId  = E.Id;
-                Ctx.PendingEntityMovePos = FGridPos(E.Position.X, E.Position.Y, (int32)Val);
+                const float Val = (Ctx.StatusEventFn && Ctx.StatusEventFn(A->StatusId, A->bApplied)) ? 1.f : 0.f;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::VecFacingFromEntityVar:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                if (E.IsSet()) SetVec(Vars, A->ResultVar, (float)E->Facing.X, (float)E->Facing.Y, (float)E->Facing.Z);
+                else           SetVec(Vars, A->ResultVar, 0.f, 0.f, 0.f);
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::GetEntityPropOf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                const float Val = E.IsSet() ? ReadEntityProp(*E, A->PropName) : 0.f;   // 沒有實體讀 0
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::StoreEntityPropOf:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A)
+            {
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                if (E.IsSet()) StoreEntityPropTo(Ctx, *E, A->PropName, ResolveNum(A->Value, Ctx));   // 沒有實體：忽略
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::VecFromEntityVar:
+        {
+            const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const TOptional<FEntityInfo> E = ResolveEntityVar(Ctx, A->EntityVar);
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                if (E.IsSet()) SetVec(Vars, A->ResultVar, (float)E->Position.X, (float)E->Position.Y, (float)E->Position.Z);
+                else           SetVec(Vars, A->ResultVar, 0.f, 0.f, 0.f);
             }
             ++Ctx.PC;
             break;
@@ -683,7 +861,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) =
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) =
                     ResolveNum(A->Value, Ctx);
             ++Ctx.PC;
             break;
@@ -693,7 +871,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) +=
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) +=
                     ResolveNum(A->Value, Ctx);
             ++Ctx.PC;
             break;
@@ -705,9 +883,9 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && !A->ResultVar.IsNone())
             {
                 float Val = 0.f;
-                if (const float* V = FExecutionContext::TaskCounters.Find(A->CounterName))
+                if (const float* V = Ctx.Globals->TaskCounters.Find(A->CounterName))
                     Val = *V;
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;
@@ -722,12 +900,12 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             FName ReachedKey = FName(*(A->CounterName.ToString() +
                 TEXT("_") + FString::SanitizeFloat(Threshold)));
             float Cur = 0.f;
-            if (const float* V = FExecutionContext::TaskCounters.Find(A->CounterName))
+            if (const float* V = Ctx.Globals->TaskCounters.Find(A->CounterName))
                 Cur = *V;
             if (Cur >= Threshold &&
-                !FExecutionContext::TaskCounterReached.Contains(ReachedKey))
+                !Ctx.Globals->TaskCounterReached.Contains(ReachedKey))
             {
-                FExecutionContext::TaskCounterReached.Add(ReachedKey);
+                Ctx.Globals->TaskCounterReached.Add(ReachedKey);
                 ++Ctx.PC;
             }
             else
@@ -742,13 +920,13 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
             if (A && !A->CounterName.IsNone())
             {
-                FExecutionContext::TaskCounters.FindOrAdd(A->CounterName) = 0.f;
+                Ctx.Globals->TaskCounters.FindOrAdd(A->CounterName) = 0.f;
                 FString Prefix = A->CounterName.ToString() + TEXT("_");
                 TArray<FName> ToRemove;
-                for (const FName& K : FExecutionContext::TaskCounterReached)
+                for (const FName& K : Ctx.Globals->TaskCounterReached)
                     if (K.ToString().StartsWith(Prefix)) ToRemove.Add(K);
                 for (const FName& K : ToRemove)
-                    FExecutionContext::TaskCounterReached.Remove(K);
+                    Ctx.Globals->TaskCounterReached.Remove(K);
             }
             ++Ctx.PC;
             break;
@@ -760,7 +938,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecMakeArgs* A = Instr.Payload.GetPtr<FVecMakeArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             SetVec(Vars, A->ResultName,
                    ResolveNum(A->X, Ctx), ResolveNum(A->Y, Ctx), ResolveNum(A->Z, Ctx));
             ++Ctx.PC;
@@ -771,7 +949,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float Val = (A->Component == "y") ? Y : (A->Component == "z") ? Z : X;
@@ -784,7 +962,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -797,7 +975,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -810,7 +988,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecScaleArgs* A = Instr.Payload.GetPtr<FVecScaleArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float S = ResolveNum(A->Scalar, Ctx);
@@ -823,7 +1001,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             SetVec(Vars, A->Result, -X, -Y, -Z);
@@ -835,7 +1013,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             float Len = FMath::Sqrt(X*X + Y*Y + Z*Z);
@@ -850,7 +1028,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
             Ctx.InstanceVars.FindOrAdd(A->Result) = FMath::Sqrt(X*X + Y*Y + Z*Z);
@@ -862,7 +1040,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -878,7 +1056,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             // 原 UE5 誤用 SetVec 存 3D 向量（Result.x/y/z），讀取端拿 Result 純量時永遠得 0。
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
             if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
             GetVec(Vars, A->VecB, Bx, By, Bz);
@@ -891,7 +1069,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FVecFromEntityArgs* A = Instr.Payload.GetPtr<FVecFromEntityArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             if (Ctx.CurrentIterEntity.IsSet())
             {
                 const FEntityInfo& E = *Ctx.CurrentIterEntity;
@@ -914,8 +1092,8 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FGetFocalPointArgs* A = Instr.Payload.GetPtr<FGetFocalPointArgs>();
             if (!A) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
-            FGridPos Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FGridPos();
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+            FVector Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FVector::ZeroVector;
             SetVec(Vars, A->ResultVec, (float)Fp.X, (float)Fp.Y, (float)Fp.Z);
             ++Ctx.PC;
             break;
@@ -925,19 +1103,80 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         {
             const FRaycastArgs* A = Instr.Payload.GetPtr<FRaycastArgs>();
             if (!A || !Ctx.RaycastQuery) { ++Ctx.PC; break; }
-            auto& Vars = A->bGlobal ? FExecutionContext::GlobalVars : Ctx.InstanceVars;
+            auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Sx, Sy, Sz, Dx, Dy, Dz;
             GetVec(Vars, A->StartVec, Sx, Sy, Sz);
             GetVec(Vars, A->DirVec,   Dx, Dy, Dz);
             FRaycastResult R = Ctx.RaycastQuery(
-                FGridPos((int32)Sx, (int32)Sy, (int32)Sz),
+                FVector(Sx, Sy, Sz),
                 FVector(Dx, Dy, Dz),
                 ResolveNum(A->MaxDist, Ctx));
             SetVec(Vars, A->ResultVec,
                    (float)R.HitPos.X, (float)R.HitPos.Y, (float)R.HitPos.Z);
             FString RV = A->ResultVec.ToString();
             Vars.FindOrAdd(FName(*(RV + ".hit"))) = R.bHit  ? 1.f : 0.f;
-            Vars.FindOrAdd(FName(*(RV + ".mat"))) = (float)R.MatId;
+            Vars.FindOrAdd(FName(*(RV + ".kind"))) = (float)R.HitKind;
+            // 舊技能相容：早期積木以 ".mat" 讀取命中材質，保留同值別名
+            Vars.FindOrAdd(FName(*(RV + ".mat")))  = (float)R.HitKind;
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── MoveSelfTo（P1.5）：瞬移施法者到向量變數的座標 ─────────
+        case EOpCode::MoveSelfTo:
+        {
+            const FMoveSelfToArgs* A = Instr.Payload.GetPtr<FMoveSelfToArgs>();
+            if (A && Ctx.MoveSelfToFn)
+            {
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                float X, Y, Z;
+                GetVec(Vars, A->Vec, X, Y, Z);
+                Ctx.MoveSelfToFn(FVector(X, Y, Z));
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── MathOp（P1.5）：結果 = A 運算 B；除以 0 → 0 ────────────
+        case EOpCode::MathOp:
+        {
+            const FMathOpArgs* A = Instr.Payload.GetPtr<FMathOpArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const float L = ResolveNum(A->A, Ctx);
+                const float R = ResolveNum(A->B, Ctx);
+                float Val = 0.f;
+                switch (A->Op)
+                {
+                case 0: Val = L + R; break;
+                case 1: Val = L - R; break;
+                case 2: Val = L * R; break;
+                case 3: Val = (R == 0.f) ? 0.f : L / R; break;
+                default: break;   // 未知運算：結果 0
+                }
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── ReadPlayerStat / ReadTookDamage（P1.5）────────────────
+        // 沒有注入對應函式時讀 0（與 ReadBattleStat 一致）。
+        case EOpCode::ReadPlayerStat:
+        case EOpCode::ReadTookDamage:
+        {
+            const FReadStatArgs* A = Instr.Payload.GetPtr<FReadStatArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                float Val = 0.f;
+                if (Instr.OpCode == EOpCode::ReadPlayerStat)
+                    Val = Ctx.PlayerStatsQuery ? Ctx.PlayerStatsQuery(A->StatName) : 0.f;
+                else
+                    Val = (Ctx.TookDamageThisTickFn && Ctx.TookDamageThisTickFn()) ? 1.f : 0.f;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
+                else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
+            }
             ++Ctx.PC;
             break;
         }
@@ -949,7 +1188,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && !A->ResultVar.IsNone())
             {
                 float Val = Ctx.BattleStatFn ? Ctx.BattleStatFn(A->StatName) : 0.f;
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;
@@ -966,7 +1205,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                     Val = (float)Ctx.LoopcastIndex;
                 else if (A->StatName == "successCount" || A->StatName == "comboCount")
                     Val = (float)Ctx.HitTotems.Num();
-                if (A->bGlobal) FExecutionContext::GlobalVars.FindOrAdd(A->ResultVar) = Val;
+                if (A->bGlobal) Ctx.Globals->Vars.FindOrAdd(A->ResultVar) = Val;
                 else            Ctx.InstanceVars.FindOrAdd(A->ResultVar) = Val;
             }
             ++Ctx.PC;
@@ -1053,6 +1292,67 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── SequentialJump ────────────────────────────────────────
+        case EOpCode::SequentialJump:
+        {
+            const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
+            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            int32& Calls = Ctx.AlternateCounts.FindOrAdd(Ctx.PC);
+            Ctx.PC = A->Targets[Calls % A->Targets.Num()];
+            ++Calls;
+            break;
+        }
+
+        // ── EdgeTest（P1.5）：不卡住的邊緣判斷 ─────────────────────
+        case EOpCode::EdgeTest:
+        {
+            const FEdgeTestArgs* A = Instr.Payload.GetPtr<FEdgeTestArgs>();
+            if (!A) { ++Ctx.PC; break; }
+            const bool bCur  = EvalCondition(A->Cond, Ctx);
+            bool&      bPrev = Ctx.EdgeState.FindOrAdd(Ctx.PC);   // 最初為假
+            const bool bWas  = bPrev;
+            bPrev = bCur;
+            bool bFire = false;
+            switch (A->Mode)
+            {
+            case 0: bFire = !bWas && bCur; break;
+            case 1: bFire = bWas && !bCur; break;
+            case 2: bFire = bCur && !Ctx.EdgeFired.Contains(Ctx.PC); if (bFire) Ctx.EdgeFired.Add(Ctx.PC); break;
+            default: break;
+            }
+            Ctx.PC = bFire ? Ctx.PC + 1 : A->TargetPC;
+            break;
+        }
+
+        // ── SpendMp（P1.5）：被動形態每次執行效果才扣 ────────────────
+        case EOpCode::SpendMp:
+        {
+            const FSpendMpArgs* A = Instr.Payload.GetPtr<FSpendMpArgs>();
+            if (A && A->Cost > 0.f && Ctx.SpendMpFn && !Ctx.SpendMpFn(A->Cost))
+            {
+                Ctx.State = EExecutionState::Fizzled;   // MP 不足：不退還，被動關閉
+                break;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        // ── ChoiceJump（P1.5）：等玩家挑一支 ───────────────────────
+        case EOpCode::ChoiceJump:
+        {
+            const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
+            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            if (!Ctx.RequestChoiceFn)
+            {
+                Ctx.PC = A->Targets[0];   // 沒有選擇介面：不卡住，走第 1 支
+                break;
+            }
+            Ctx.PendingChoiceTargets = A->Targets;
+            Ctx.State = EExecutionState::WaitingChoice;
+            Ctx.RequestChoiceFn(A->Targets.Num());
+            break;
+        }
+
         // ── SetActivationMode ─────────────────────────────────────
         case EOpCode::SetActivationMode:
         {
@@ -1090,16 +1390,16 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
-        // GAS-4: apply a GameplayEffect via UGasEffectRegistry
-        case EOpCode::ApplyGasEffect:
+        // 套用狀態：由遊戲端 ApplyStatusFn 實作（遊戲端目前以 GAS 實作）
+        case EOpCode::ApplyStatus:
         {
             const FApplyGasEffectArgs* A = Instr.Payload.GetPtr<FApplyGasEffectArgs>();
-            if (A && Ctx.ApplyGasEffectFn)
+            if (A && Ctx.ApplyStatusFn)
             {
                 int32 EntityId = -1;  // -1 == caster (self)
                 if (!A->bSelf && Ctx.CurrentIterEntity.IsSet())
                     EntityId = Ctx.CurrentIterEntity.GetValue().Id;
-                Ctx.ApplyGasEffectFn(A->StatusTagLeaf, A->Level, EntityId);
+                Ctx.ApplyStatusFn(A->StatusTagLeaf, A->Level, EntityId);
             }
             ++Ctx.PC;
             break;

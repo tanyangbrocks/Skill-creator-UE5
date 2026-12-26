@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "SpecialStatusTypes.h"
+#include "BodyInjury.h"
+#include "BodyPart.h"
 #include "USpecialStatusComponent.generated.h"
 
 class UElementalAuraComponent;
@@ -37,6 +39,7 @@ public:
     bool  bCannotUseMP             = false; // 所有 MP 鎖住
     float TotalDamageTakenBonus    = 0.f;   // 受傷倍率加成
     float TotalDefensePenalty      = 0.f;   // 防禦懲罰，已 clamp [0,1]
+    float TotalEnergyDefensePenalty = 0.f;  // 能量防禦懲罰，已 clamp [0,1]
     float TotalAttackPenalty       = 0.f;   // 攻擊力懲罰加總
     float TotalAttackSpeedPenalty  = 0.f;   // 攻速懲罰加總
     float TotalLuckPenalty         = 0.f;   // 幸運值懲罰加總
@@ -49,6 +52,21 @@ public:
     bool  bIsInvincible            = false; // 無敵：傷害歸零
     bool  bHasBasicElemResistance  = false; // 基礎元素抵抗
     bool  bHasAdvElemResistance    = false; // 進階元素抵抗
+    // 視覺類（2026-12-24；供 HUD 的 UVisionOverlayWidget 與 AI 讀取）
+    bool  bVisionFog               = false; // 視線遮蔽：霧
+    int32 VisionBlackLayers        = 0;     // 視線遮蔽：黑 的層數（0～3）
+    bool  bBlind                   = false; // 失明
+    bool  bNoNearDeathProtection   = false; // 凋零：週期傷害沒有「瀕死停止」
+    bool  bBlocksHealing           = false; // 飢餓：所有回血手段無效（RestoreHp、自然回血都要看）
+    // 暫時重傷（2026-12-26）
+    float TotalJumpPenalty         = 0.f;   // 跳躍高度懲罰（跛行），已 clamp [0,1]
+    bool  bBlocksSprintRoll        = false; // 不能疾跑與翻滾（跛行）
+    bool  bBlocksGuard             = false; // 不能持盾防禦（手傷）
+    float TotalThrowPenalty        = 0.f;   // 投擲距離懲罰（手傷），已 clamp [0,1]
+    float TotalMaxHpPenalty        = 0.f;   // 最大生命懲罰（內傷），已 clamp [0,0.9]
+    float TotalHealingPenalty      = 0.f;   // 回血效果懲罰（內傷），已 clamp [0,1]
+    float TotalHitRatePenalty      = 0.f;   // 命中率懲罰加總（沙塵）
+    bool  bGlowing                 = false; // 發光：可被透視、醒目標記、不顯示名稱與血量（UI 讀這個旗標）
 
     // ── 異常狀態 API ──────────────────────────────────────────────────────
     // 新增一個異常/其他特殊狀態（所有權移交本元件）
@@ -69,6 +87,22 @@ public:
     // 由 Owner（角色）在 BeginPlay 主動呼叫，供 ProcessEffects 使用（無 RTTI 不可 dynamic_cast）
     void SetOwnerTarget(IElementalTarget* T) { CachedTarget = T; }
 
+    // 蒸氣暴露（2026-12-24）：呼叫端每幀回報「身體所在格是不是蒸氣（Steam）」。
+    // 在蒸氣內：每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；每滿 2 秒附加 1 層燒傷；離開蒸氣即重新起算。
+    void TickSteamExposure(bool bInSteam, float DeltaTime);
+    // 霧氣接觸（2026-12-25）：身在霧氣（Mist，ContactEffect＝FogVision）每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒
+    void TickFogContact(bool bInFog, float DeltaTime);
+
+    // 部位受傷（2026-12-26）：傷害管線在「物理／元素／能量傷害實際扣血」後呼叫；累計該部位傷勢，
+    // 達成重傷就套用該部位的重傷狀態（FBodyPartDef::InjuryStatusId；60 秒、同狀態重新計時）。
+    // 頭部重傷另外施加：暈眩 3 秒（霸體會擋）與視線遮蔽：霧 30 秒。
+    void OnPartDamaged(const FBodyPartDef& Part, float FinalDamage, float MaxHp);
+    FBodyInjuryTracker Injury;   // 各部位傷勢值
+
+    // 元素命中效果的冷卻（2026-12-26；docs/設定-元素作用與克制.md §九「通用觸發規則」）：
+    // 同一目標同一元素 1 秒內最多觸發一次。回傳 true＝可以觸發（並記下時間）。
+    bool TryElementHit(ESkillElementType Elem);
+
     // UI 用：取得目前所有活躍狀態快照（依 StatusId 合併疊加層）
     void GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const;
 
@@ -81,8 +115,20 @@ private:
 
     // 由 SetOwnerTarget() 設定，供 ProcessEffects / CheckChainTriggers 使用
     IElementalTarget* CachedTarget = nullptr;
+    TMap<uint8, double> ElemHitLastTime;   // 各元素上次觸發命中效果的時間（秒）
     // 凍傷觸發結凍後的 5 秒免疫計時
     float FrostbiteToFrozenCooldown = 0.f;
+    // 著火：距離下一次「+1 層燒傷＋10 點火傷」的累積秒數
+    float OnFireTickTimer = 0.f;
+    // 蒸氣暴露計時
+    float SteamBurnTimer  = 0.f;
+    float SteamFogTimer   = 0.f;
+    float FogContactTimer = 0.f;
+    // 發光的視覺：點光源（亮度 8）＋自訂深度（供後製描邊／透視使用；模板值 250）
+    UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GlowLight;
+    void UpdateGlowVisual(bool bOn);
+
+    void ProcessOnFire(float DeltaTime);
 
     void ProcessEffects(float DeltaTime);
     void RecalcAggregates();

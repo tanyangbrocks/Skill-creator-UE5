@@ -5,6 +5,8 @@
 #include "SurfaceWaterPool.h"
 
 class FTileWorld3D;
+class FStructurePlanner;
+class FStructureStateTable;
 
 struct VOXELWORLD_API FSpawnData
 {
@@ -43,6 +45,13 @@ public:
 
     FSpawnData ComputeSpawnPoint(const FTileWorld3D& World) const;
 
+    // 結構規劃器（偵錯指令與測試用；InitTerrainParams 之後才有）
+    const FStructurePlanner* GetStructurePlanner() const { return StructurePlanner.Get(); }
+    // 結構狀態表（占領／解放；只存與初始狀態不同的覆寫）。換世界時 InitTerrainParams 會重建
+    FStructureStateTable* GetStructureStates() const { return StructureStates.Get(); }
+    // 設定世界存檔資料夾：結構狀態存在 <資料夾>/structures.txt，並在此讀入（空字串＝不存檔）
+    void SetStructureSaveDir(const FString& WorldDir);
+
     bool IsChunkGenerated(FIntVector CC) const { return GeneratedChunks.Contains(CC); }
 
     // 是否還有已排程但尚未套用的背景 thread chunk（CreateWorld 同步預生成等待用）
@@ -71,6 +80,10 @@ private:
     // EnsureChunksAround 把 GetPools() 的拷貝傳進背景 thread，thread-safe）
     FSurfaceWaterPool WaterPool;
 
+    // 結構規劃器（InitTerrainParams 時建立；之後唯讀，快取加鎖，背景 thread 可共用）。docs/plan-biome-structure-generation.md
+    TSharedPtr<FStructurePlanner> StructurePlanner;
+    TSharedPtr<FStructureStateTable> StructureStates;
+
     TSet<FIntVector>                                         GeneratedChunks;
     TSet<FIntVector>                                         InFlightChunks;
     // TSharedPtr: lambda captures by value → keeps queue alive even if FMapGenerator3D is
@@ -80,13 +93,14 @@ private:
     // 純函數（thread-safe）：計算一個 chunk 的所有 tile（含礦脈/裝飾/可行進洞穴/地表水池覆寫）
     static void ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                   const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
-                                  TArray<FTileCell>& OutCells);
+                                  TArray<FTileCell>& OutCells,
+                                  const FStructurePlanner* Planner = nullptr,
+                                  const FStructureStateTable* States = nullptr);
 
     // ── per-chunk 後處理（靜態，thread-safe，僅操作 OutCells buffer）──────
     static void PlaceOreVeinsInChunk(TArray<FTileCell>& Cells, FIntVector CC,
                                       int32 Seed, int32 WorldH);
     static void EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells);
-    static void AddDecorInChunk(TArray<FTileCell>& Cells, FIntVector CC, int32 Seed);
 
     // ── 主執行緒連通性（操作 FTileWorld3D）────────────────────────────────
     static TSet<FIntVector> FloodFill3D(FTileWorld3D& World, FIntVector Start,

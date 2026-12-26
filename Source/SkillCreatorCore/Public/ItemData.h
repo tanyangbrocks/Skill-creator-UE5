@@ -15,7 +15,50 @@ enum class EToolCategory : uint8
     Shovel,
     Axe,
     Pickaxe,
+    // 2026-12-25 追加（尾端）：整套工具＝鎬、斧、鏟、鋤、鑽、鋸，加上「錘」（工具的錘 ≠ 武器類別的鎚）
+    Hoe,
+    Drill,
+    Saw,
+    Hammer,
 };
+
+// 武器類別（docs/設定-武器類別.md，2026-12-23；共 22 類）。
+// 一件物品可以同時屬於多個類別（例如戟兼具長槍與刀），所以 FItemData 存成陣列。
+// 工具類也能當武器：同一個斧頭可以同時有 ToolCategory::Axe（採掘）與 WeaponCategory::Axe（戰技）。
+// ⚠ 列舉值一旦寫進存檔就不可更名或重排；新增請加在最後面。
+UENUM(BlueprintType)
+enum class EWeaponCategory : uint8
+{
+    None,
+    // 兵器類
+    Sword,     // 劍
+    Dagger,    // 匕
+    Blade,     // 刀
+    Halberd,   // 戟
+    Spear,     // 槍（長槍）
+    Staff,     // 棍
+    Shield,    // 盾
+    Dart,      // 鏢（暗器）
+    Bow,       // 弓（弓箭）
+    Hammer,    // 鎚
+    Whip,      // 鞭
+    Throw,     // 投（投擲）
+    Fan,       // 扇
+    // 工具類（也能當武器）
+    Axe,       // 斧
+    Hoe,       // 鋤
+    Shovel,    // 鏟
+    Pickaxe,   // 鎬
+    Drill,     // 鑽
+    Shears,    // 剪
+    Saw,       // 鋸
+    Brush,     // 刷
+    // 器械類
+    Gun,       // 槍（槍械）；與兵器類的 Spear（長槍）不同
+};
+
+// 武器類別的顯示名稱（提示玩家「你身上沒有XX」時用）
+SKILLCREATORCORE_API FText WeaponCategoryDisplayName(EWeaponCategory Category);
 
 // 物品定義（對應 Godot ItemData.cs record）
 // IsPlaceable=true 時 PlaceAs 指定放置材質（None = 不可放置）
@@ -24,7 +67,7 @@ struct SKILLCREATORCORE_API FItemData
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) EItemId           Id             = EItemId::None;
+    UPROPERTY(EditAnywhere) EItemId           Id             = EItemId::None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FText             DisplayName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool              bIsPlaceable   = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EMaterialType     PlaceAs        = EMaterialType::Air;
@@ -47,9 +90,28 @@ struct SKILLCREATORCORE_API FItemData
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsMaterial   = false;  // ★材質：地圖採掘掉落物標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsComponent  = false;  // ★素材：可用於加工標籤
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsConsumable = false;  // ★道具：左鍵使用（覆寫長按/短按分派）
+    // 2026-12-25 追加：藥水類、食物類。兩者是 bIsConsumable 的子分類（要同時設 bIsConsumable＝true 才會走左鍵使用）；
+    // 效果數值尚未設計，目前只是分類標籤（背包分頁／配方篩選用）。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsPotion     = false;  // ★藥水類
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsFood       = false;  // ★食物類
+    // 食物效果（bIsFood＝true 時使用；docs/設定-食物與藥水.md §三；數值是我補的，待確認）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float FoodSatiety  = 0.f;    // 恢復飽足（0～100；飽足滿了不能吃）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float FoodThirst   = 0.f;    // 順便恢復口渴
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float FoodHeal     = 0.f;    // 吃下後回血（飢餓解除後才結算）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float FoodMp       = 0.f;    // 吃下後回 MP
+
+    // 武器類別（可多個；空陣列＝不是任何類別的武器）。戰技發動等動作用它判斷玩家有沒有對應武器。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<EWeaponCategory> WeaponCategories;
+    bool HasWeaponCategory(EWeaponCategory C) const { return WeaponCategories.Contains(C); }
 
     // 工具類別化：只有類別匹配時 MiningSpeedMult 才加成，類別不匹配仍可挖但無加速
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EToolCategory ToolCategory = EToolCategory::None;
+
+    // 採集力（0～1；設定：docs/設定-地形材質與物品.md §三、§九）。手持的力 < 材質所需的力就不能採。
+    // 2026-12-25 只加欄位與資料；挖掘判定（>1% 不能挖就整次取消、紅色高亮）還沒接，目前挖掘仍看 ToolTier。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float PickPower  = 0.f;   // 鎬力
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float AxePower   = 0.f;   // 斧力
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float DrillPower = 0.f;   // 鑽力
 
     // 物品固有元素：使用/投擲→施加到目標；裝備武器→每次攻擊命中施加到對象；
     // 裝備防具/飾品→每次受擊時施加到攻擊者（接觸反應）

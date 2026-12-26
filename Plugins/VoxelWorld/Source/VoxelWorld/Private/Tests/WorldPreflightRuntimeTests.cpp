@@ -57,11 +57,11 @@ bool FWorldPreflightTest_UnloadedChunkReturnsAir::RunTest(const FString&)
 }
 
 // ══════════════════════════════════════════════════════════════════
-//  T02 — ElementalReactionTable 22 條反應的功能性驗證（不只是數數量）
+//  T02 — ElementalReactionTable 反應的功能性驗證（不只是數數量）
 //
-//  preflight-check.ps1 Check 13c 只數了 Tab.Add(MakeKey(...)) 出現次數 == 22。
+//  preflight-check.ps1 Check 13c 只數了 Tab.Add(MakeKey(...)) 出現次數 == 55。
 //  這個測試額外驗證：每一條反應的 A+B 與 B+A 查詢結果一致（對稱性是設計明文要求，
-//  純文字計數抓不到「寫了 22 條，但其中一條的對稱輸入查不到」這種錯誤）。
+//  純文字計數抓不到「寫了 55 條，但其中一條的對稱輸入查不到」這種錯誤）。
 // ══════════════════════════════════════════════════════════════════
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWorldPreflightTest_ElementalReactionSymmetry,
     "VoxelWorld.Preflight.ElementalReactionTableSymmetry",

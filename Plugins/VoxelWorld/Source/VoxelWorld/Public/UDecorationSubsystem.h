@@ -21,6 +21,10 @@ public:
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
     virtual void Deinitialize() override;
 
+    // 執行期放置一個裝飾（紮根的雜草等）：回傳是否成功（沒有該 PropId 或網格資產還沒匯入＝false，靜默略過）。
+    // 放進 chunk 紀錄，所以 ISMC 重建時不會消失；chunk 被淘汰時一併移除。
+    bool AddRuntimeDecoration(FName PropId, const FTransform& WorldTransform);
+
 private:
     // PropId → ISMC（一種 Mesh 一個 ISMC，跨所有 chunk 共用）
     UPROPERTY() TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> ISMCByProp;

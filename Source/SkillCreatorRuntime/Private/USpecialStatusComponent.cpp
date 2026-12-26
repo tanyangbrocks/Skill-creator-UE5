@@ -4,6 +4,10 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "GameFramework/Actor.h"
+#include "WorldScale.h"
 
 // GAS-5: map C++ StatusId → GAS loose tag
 // Handles naming mismatches between FAbnormalStatusEffect::GetStatusId() and GE asset leaf names.
@@ -54,7 +58,11 @@ void USpecialStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     FrostbiteToFrozenCooldown -= DeltaTime;
+    Injury.Tick(DeltaTime);
     ProcessEffects(DeltaTime);
+    ProcessOnFire(DeltaTime);
+    if (HasStatus(AbnormalStatusId::Dust) && HasStatus(AbnormalStatusId::Wet))   // 被潮濕：沙塵立即解除
+        RemoveStatus(AbnormalStatusId::Dust, CachedTarget);
     CheckChainTriggers();
     RecalcAggregates();
 }
@@ -236,8 +244,67 @@ void USpecialStatusComponent::ProcessEffects(float DeltaTime)
     if (bAnyRemoved) RecalcAggregates();
 }
 
+// 著火（設定：docs/設定-元素作用與克制.md §二-1）
+// 每 1 秒：+1 層燒傷、10 點火元素傷害（HP<=5% 時不再扣血，與燒傷一致）；
+// 身上有潮濕或結凍時立即熄滅。傳染、光源、環境溫度尚未接線。
+void USpecialStatusComponent::ProcessOnFire(float DeltaTime)
+{
+    if (!HasStatus(AbnormalStatusId::OnFire))
+    {
+        OnFireTickTimer = 0.f;
+        return;
+    }
+    if (HasStatus(AbnormalStatusId::Wet) || HasStatus(AbnormalStatusId::Frozen))
+    {
+        RemoveStatus(AbnormalStatusId::OnFire, CachedTarget);
+        OnFireTickTimer = 0.f;
+        return;
+    }
+    OnFireTickTimer += DeltaTime;
+    while (OnFireTickTimer >= FOnFireStatus::TickInterval)
+    {
+        OnFireTickTimer -= FOnFireStatus::TickInterval;
+        ApplyStatus(MakeUnique<FBurnStatus>(), CachedTarget);
+        if (CachedTarget && (bNoNearDeathProtection || CachedTarget->GetHp() > CachedTarget->GetMaxHp() * 0.05f))
+            CachedTarget->TakeElementalDamage(FOnFireStatus::DamagePerTick, ESkillElementType::Fire);
+    }
+}
+
+// 蒸氣暴露（沸騰反應的實體效果：每 2 秒 +1 層燒傷；碰到蒸氣附加霧）
+void USpecialStatusComponent::TickSteamExposure(bool bInSteam, float DeltaTime)
+{
+    constexpr float FogRefreshInterval = 0.25f;
+    constexpr float BurnInterval       = 2.f;
+    if (!bInSteam)
+    {
+        SteamBurnTimer = 0.f;
+        SteamFogTimer  = 0.f;
+        return;
+    }
+    SteamFogTimer -= DeltaTime;
+    if (SteamFogTimer <= 0.f)
+    {
+        SteamFogTimer = FogRefreshInterval;
+        ApplyStatus(MakeUnique<FVisionFogStatus>(), CachedTarget);
+    }
+    SteamBurnTimer += DeltaTime;
+    while (SteamBurnTimer >= BurnInterval)
+    {
+        SteamBurnTimer -= BurnInterval;
+        ApplyStatus(MakeUnique<FBurnStatus>(), CachedTarget);
+    }
+}
+
 void USpecialStatusComponent::CheckChainTriggers()
 {
+    // 視線遮蔽：黑 疊滿 → 失明，並清掉所有黑層（失明是獨立狀態，其他來源也能直接施加）
+    if (HasStatus(AbnormalStatusId::VisionBlack)
+        && GetStackCount(AbnormalStatusId::VisionBlack) >= GetMaxStacksForStatus(AbnormalStatusId::VisionBlack))
+    {
+        RemoveStatus(AbnormalStatusId::VisionBlack, CachedTarget);
+        ApplyStatus(MakeUnique<FBlindStatus>(), CachedTarget);
+    }
+
     // 凍傷 → 結凍（疊滿觸發，5s 免疫冷卻）
     if (HasStatus(AbnormalStatusId::Frostbite))
     {
@@ -275,12 +342,14 @@ int32 USpecialStatusComponent::GetMaxStacksForStatus(FName StatusId) const
 
 void USpecialStatusComponent::RecalcAggregates()
 {
-    float Spd = 0.f, DmgBonus = 0.f, DefPen = 0.f;
+    float Spd = 0.f, DmgBonus = 0.f, DefPen = 0.f, EnDefPen = 0.f;
     float AtkBonus = 0.f, DefBonus = 0.f;
-    float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f;
+    float AtkPen = 0.f, AtkSpdPen = 0.f, LuckPen = 0.f, MinePen = 0.f, HitPen = 0.f;
     bool bImmob = false, bNoSkills = false, bNoMP = false;
     bool bSuperArmor = false, bEthereal = false, bInvinc = false;
-    bool bBasicRes = false, bAdvRes = false;
+    bool bBasicRes = false, bAdvRes = false, bNoNear = false, bNoHeal = false;
+    float JumpPen = 0.f, ThrowPen = 0.f, MaxHpPen = 0.f, HealPen = 0.f;
+    bool bNoSprintRoll = false, bNoGuard = false;
 
     if (ElementalAura)
     {
@@ -295,12 +364,14 @@ void USpecialStatusComponent::RecalcAggregates()
         Spd      += E->GetSpeedPenalty();
         DmgBonus += E->GetDamageTakenBonus();
         DefPen   += E->GetDefensePenalty();
+        EnDefPen += E->GetEnergyDefensePenalty();
         AtkBonus += E->GetAttackBonus();
         DefBonus += E->GetDefenseBonus();
         AtkPen   += E->GetAttackPenalty();
         AtkSpdPen+= E->GetAttackSpeedPenalty();
         LuckPen  += E->GetLuckPenalty();
         MinePen  += E->GetMiningSpeedPenalty();
+        HitPen   += E->GetHitRatePenalty();
         bImmob   |= E->GetImmobilizes();
         bNoSkills|= E->GetCannotCastSkills();
         bNoMP    |= E->GetCannotUseMP();
@@ -309,6 +380,14 @@ void USpecialStatusComponent::RecalcAggregates()
         bInvinc     |= E->GetIsInvincible();
         bBasicRes   |= E->GetHasBasicElemResistance();
         bAdvRes     |= E->GetHasAdvancedElemResistance();
+        bNoNear     |= E->GetRemovesNearDeathProtection();
+        bNoHeal     |= E->GetBlocksHealing();
+        JumpPen     += E->GetJumpPenalty();
+        ThrowPen    += E->GetThrowPenalty();
+        MaxHpPen    += E->GetMaxHpPenalty();
+        HealPen     += E->GetHealingPenalty();
+        bNoSprintRoll |= E->GetBlocksSprintRoll();
+        bNoGuard      |= E->GetBlocksGuard();
     }
 
     // 霸體覆蓋所有行動/技能封鎖
@@ -321,6 +400,7 @@ void USpecialStatusComponent::RecalcAggregates()
     TotalSpeedPenalty       = Spd;
     TotalDamageTakenBonus   = DmgBonus;
     TotalDefensePenalty     = FMath::Min(1.f, DefPen);
+    TotalEnergyDefensePenalty = FMath::Min(1.f, EnDefPen);
     TotalAttackBonus        = AtkBonus;
     TotalDefenseBonus       = DefBonus;
     TotalAttackPenalty      = AtkPen;
@@ -335,6 +415,22 @@ void USpecialStatusComponent::RecalcAggregates()
     bIsInvincible           = bInvinc;
     bHasBasicElemResistance = bBasicRes;
     bHasAdvElemResistance   = bAdvRes;
+    bVisionFog              = HasStatus(AbnormalStatusId::VisionFog);
+    VisionBlackLayers       = GetStackCount(AbnormalStatusId::VisionBlack);
+    bBlind                  = HasStatus(AbnormalStatusId::Blind);
+    bNoNearDeathProtection  = bNoNear;
+    bBlocksHealing          = bNoHeal;
+    TotalJumpPenalty        = FMath::Clamp(JumpPen, 0.f, 1.f);
+    TotalThrowPenalty       = FMath::Clamp(ThrowPen, 0.f, 1.f);
+    TotalMaxHpPenalty       = FMath::Clamp(MaxHpPen, 0.f, 0.9f);
+    TotalHealingPenalty     = FMath::Clamp(HealPen, 0.f, 1.f);
+    bBlocksSprintRoll       = bNoSprintRoll;
+    bBlocksGuard            = bNoGuard;
+    {
+        const bool bNewGlow = HasStatus(AbnormalStatusId::Glowing);
+        if (bNewGlow != bGlowing) { bGlowing = bNewGlow; UpdateGlowVisual(bGlowing); }
+    }
+    TotalHitRatePenalty     = FMath::Clamp(HitPen, 0.f, 1.f);
 }
 
 void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>& Out) const
@@ -363,4 +459,79 @@ void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>&
             IdxMap.Add(Id, Out.Add(S));
         }
     }
+}
+
+// 霧氣接觸：身在霧氣每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；離開後重新起算
+void USpecialStatusComponent::TickFogContact(bool bInFog, float DeltaTime)
+{
+    if (!bInFog) { FogContactTimer = 0.f; return; }
+    FogContactTimer -= DeltaTime;
+    if (FogContactTimer <= 0.f)
+    {
+        FogContactTimer = 0.25f;
+        ApplyStatus(MakeUnique<FVisionFogStatus>(3.f), CachedTarget);
+    }
+}
+
+// 發光的視覺（2026-12-25）：亮度 8 的點光源＋自訂深度（模板值 250，後製描邊或透視材質用；後製資產還沒有）
+void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
+{
+    AActor* Owner = GetOwner();
+    if (!Owner) return;
+    if (bOn)
+    {
+        if (!GlowLight)
+        {
+            GlowLight = NewObject<UPointLightComponent>(Owner, TEXT("GlowLight"));
+            GlowLight->SetupAttachment(Owner->GetRootComponent());
+            GlowLight->SetIntensity(5000.f * 8.f / 15.f);                       // 亮度等級 8／15
+            GlowLight->SetAttenuationRadius(WorldScale::GeCm(1.5f));     // 1.5 格（原 24 tile）
+            GlowLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.f));
+            GlowLight->SetCastShadows(false);
+            GlowLight->RegisterComponent();
+        }
+        GlowLight->SetVisibility(true);
+    }
+    else if (GlowLight)
+    {
+        GlowLight->SetVisibility(false);
+    }
+    TArray<UPrimitiveComponent*> Prims;
+    Owner->GetComponents<UPrimitiveComponent>(Prims);
+    for (UPrimitiveComponent* PC : Prims)
+    {
+        if (!PC) continue;   // GlowLight 是 ULightComponent，本來就不在 UPrimitiveComponent 列表裡，不需要排除
+        PC->SetRenderCustomDepth(bOn);
+        if (bOn) PC->SetCustomDepthStencilValue(250);
+    }
+}
+
+
+// ── 部位受傷 → 暫時重傷（2026-12-26）──────────────────────────────────────────
+void USpecialStatusComponent::OnPartDamaged(const FBodyPartDef& Part, float FinalDamage, float MaxHp)
+{
+    if (Part.InjuryStatusId.IsNone() || FinalDamage <= 0.f || MaxHp <= 0.f || bIsInvincible) return;
+    if (!Injury.AddDamage(Part.Id, FinalDamage / MaxHp, Part.InjuryHitRatio)) return;
+
+    // 重傷：依狀態 Id 套用對應狀態（資料欄位 FBodyPartDef::InjuryStatusId；60 秒）
+    if (Part.InjuryStatusId == AbnormalStatusId::Limp)                ApplyStatus(MakeUnique<FLimpStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::HandInjury)     ApplyStatus(MakeUnique<FHandInjuryStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::InternalInjury) ApplyStatus(MakeUnique<FInternalInjuryStatus>(), CachedTarget);
+    else if (Part.InjuryStatusId == AbnormalStatusId::Concussion)
+    {
+        ApplyStatus(MakeUnique<FConcussionStatus>(), CachedTarget);
+        ApplyStatus(MakeUnique<FDizzyStatus>(3.f), CachedTarget);        // 立刻暈眩 3 秒（霸體會擋）
+        ApplyStatus(MakeUnique<FVisionFogStatus>(30.f), CachedTarget);   // 之後 30 秒視野模糊（沿用視線遮蔽：霧）
+    }
+}
+
+bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
+{
+    const UWorld* W = GetWorld();
+    if (!W) return true;
+    const double Now = W->GetTimeSeconds();
+    double& Last = ElemHitLastTime.FindOrAdd(static_cast<uint8>(Elem), -1000.0);
+    if (Now - Last < 1.0) return false;
+    Last = Now;
+    return true;
 }

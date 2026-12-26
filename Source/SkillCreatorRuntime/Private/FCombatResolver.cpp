@@ -1,5 +1,121 @@
 #include "FCombatResolver.h"
+#include "MaterialRegistry.h"
 #include "ICombatant.h"
+#include "ElementCounter.h"
+#include "ImpactDamage.h"
+#include "UElementalAuraComponent.h"
+#include "AVoxelWorldActor.h"
+#include "TileWorld3D.h"
+#include "WorldScale.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+#include "Knockback.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "USpecialStatusComponent.h"
+#include "AbnormalStatusEffects.h"
+#include "Phenomenon.h"
+
+// 受擊者身體所在格是否為水（Water 材質）。用於「身在水中受到的雷傷 ×2」。
+// 以 actor 座標換算 tile（與 ASkillCreatorCharacter::ApplyEnvironmentalDamage 相同的取法）。
+static bool IsTargetInWater(ICombatant& Target)
+{
+    AActor* A = Target.AsActor();
+    if (!A) return false;
+    UWorld* W = A->GetWorld();
+    if (!W) return false;
+    FTileWorld3D* TW = nullptr;
+    for (TActorIterator<AVoxelWorldActor> It(W); It; ++It)
+    {
+        TW = It->GetTileWorld();
+        break;
+    }
+    if (!TW) return false;
+    const FGridPos P = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
+    return FMaterialRegistry::IsWater(TW->GetTile(P.X, P.Y, P.Z));
+}
+
+// 受傷後通知（2026-12-25）：紮根（Rooted）被火元素傷害或單次傷害 ≥ 最大生命 20% 解除
+static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem)
+{
+    if (Final <= 0.f) return;
+    USpecialStatusComponent* SS = T.GetSpecialStatusComp();
+    if (!SS || !SS->HasStatus(AbnormalStatusId::Rooted)) return;
+    if (Elem == ESkillElementType::Fire || Final >= T.GetMaxHp() * Phenomenon::RootBreakHpRatio)
+        SS->RemoveStatus(AbnormalStatusId::Rooted, T.AsElementalTarget());
+}
+
+// ── 身體部位（2026-12-26；docs/設定-身體部位.md）─────────────────────────────
+// 命中位置換成部位：點→單一部位（落在身體外就夾進方盒，取最近的部位）；球形範圍→範圍攻擊規則（碰軀幹算軀幹、只碰頭算頭…）
+struct FPartHit { const FBodyPartDef* Part = nullptr; float YFrac = 0.5f; };
+
+static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
+{
+    FPartHit R;
+    if (!Info || !Info->Hit.IsValid()) return R;
+    const FBodyBoxTile B = T.GetBodyBoxTile();
+    if (!B.bValid) return R;
+    const FBodyPartTable& Tab = T.GetBodyPartTable();
+    // 全部換成「格」（連續座標）再判：部位表直接用格寫（做法 A）
+    const float G = static_cast<float>(WorldScale::GrainCurrent);
+    const FVector2D FeetXZ(B.FeetTile.X / G, B.FeetTile.Z / G);
+    const FVector2D HitXZ(Info->Hit.Center.X / G, Info->Hit.Center.Z / G);
+    float X = 0.f, Y = 0.f, Z = 0.f;
+    BodyParts::ProjectHitUnits3(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>((B.FeetTile.Y - Info->Hit.Center.Y) / G), X, Y, Z);
+    const FBodyPartDef* Part;
+    if (Info->Hit.Kind == FDamageHitLocation::EKind::Area)
+    {
+        const float Rad = Info->Hit.RadiusTiles / G;
+        Part = Tab.ResolveArea(X - Rad, X + Rad, Y - Rad, Y + Rad, Z - Rad, Z + Rad);
+    }
+    else
+    {
+        Part = Tab.FindByPointClamped(X, Y, Z);   // 沒打在身體方盒內（投射物 tile 與方盒邊緣有出入）就夾進方盒取最近的部位
+    }
+    if (!Part) return R;
+    R.Part = Part;
+    R.YFrac = Part->AlongFromFoot(Y, Z);   // 命中點沿部位長軸離腳端的比例（站、蹲沿 Y；滑鏟的腿沿 Z）
+    return R;
+}
+
+// 實際扣血後累計該部位傷勢（暫時重傷）；真實傷害與撞擊傷害不走這裡
+static void RecordInjury(ICombatant& T, const FPartHit& P, float Final)
+{
+    if (!P.Part || Final <= 0.f) return;
+    if (USpecialStatusComponent* SS = T.GetSpecialStatusComp()) SS->OnPartDamaged(*P.Part, Final, T.GetMaxHp());
+}
+
+// 元素命中效果（2026-12-26；docs/設定-元素作用與克制.md §九）：只在「元素命中事件」觸發（持續傷害每次跳傷不算），同一目標同一元素 1 秒內最多一次。
+//   風：吹散（移除視線遮蔽：霧、沙塵；擊退另外在 DealSpellDamage）。
+//   光：發光 5 秒（醒目標記）、驅暗（移除所有層視線遮蔽：黑）。
+//   暗：加 1 層視線遮蔽：黑、1 層暗蝕；滅光（移除發光）。
+//   毒：加 1 層中毒（自然回復 ×0.5 由角色的回血處理）。
+static void ApplyElementHitEffects(ICombatant& Target, ESkillElementType Elem)
+{
+    if (Elem != ESkillElementType::Wind && Elem != ESkillElementType::Light && Elem != ESkillElementType::Dark && Elem != ESkillElementType::Poison) return;
+    USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
+    if (!SS || !Target.IsAlive() || !SS->TryElementHit(Elem)) return;
+    IElementalTarget* ET = Target.AsElementalTarget();
+    switch (Elem)
+    {
+    case ESkillElementType::Wind:
+        SS->RemoveStatus(AbnormalStatusId::VisionFog, ET);
+        SS->RemoveStatus(AbnormalStatusId::Dust, ET);
+        break;
+    case ESkillElementType::Light:
+        SS->ApplyStatus(MakeUnique<FGlowingStatus>(), ET);
+        SS->RemoveStatus(AbnormalStatusId::VisionBlack, ET);
+        break;
+    case ESkillElementType::Dark:
+        SS->ApplyStatus(MakeUnique<FVisionBlackStatus>(), ET);
+        SS->ApplyStatus(MakeUnique<FDarkErosionStatus>(), ET);
+        SS->RemoveStatus(AbnormalStatusId::Glowing, ET);
+        break;
+    case ESkillElementType::Poison:
+        SS->ApplyStatus(MakeUnique<FPoisonStatus>(), ET);
+        break;
+    default: break;
+    }
+}
 
 // ── 私有輔助 ────────────────────────────────────────────────────────────────
 
@@ -37,63 +153,295 @@ float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const F
 // DamageTakenBonus 放大進攻方傷害（等效提高 PhysAtk）；
 // DefensePenalty 縮減 PhysicalDefense（讓防禦減法算出更高傷害）——
 // 兩者都在 ResolvePhysicalDmg 之前套，確保閃避/暴擊公式看到正確的基礎值。
-bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk)
+// 攻擊者的攻擊力懲罰倍率：(1 - 懲罰)，夾在 [0,1]
+static float AttackPenaltyMult(const FAttackerInfo* Info)
+{
+    return Info ? (1.f - FMath::Clamp(Info->AttackPenalty, 0.f, 1.f)) : 1.f;
+}
+
+FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
+{
+    FAttackerInfo Info;
+    Info.AttackPenalty = Attacker.GetStatusAttackPenalty();
+    Info.HitRatePenalty = Attacker.GetStatusHitRatePenalty();
+    if (const UElementalAuraComponent* Aura = Attacker.GetAuraComp())
+        Aura->GetElementSet(Info.Elements);
+    return Info;
+}
+
+void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
+{
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    // 2026-12-25：撞擊傷害只吃物理防禦與物理減傷（不閃避、不暴擊、不吃元素抗性）
+    const float DefPen = Target.GetStatusDefensePenalty();
+    const FCharacterStats& S = Target.GetStats();
+    const float Step1 = FMath::Max(0.f, Dmg * (1.f + Target.GetStatusDamageTakenBonus()) - (S.PhysicalDefense + Target.GetEquipmentPhysicalDefense()) * (1.f - DefPen));
+    const float Final = FMath::Max(0.f, Step1 - S.PhysicalDamageReduction * (1.f - DefPen));
+    if (Final > 0.f) { Target.ApplyFinalDamage(Final); NotifyDamageTaken(Target, Final, ESkillElementType::None); }
+}
+
+void FCombatResolver::DealTrueDamage(ICombatant& Target, float Dmg)
+{
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    Target.ApplyFinalDamage(Dmg);
+    NotifyDamageTaken(Target, Dmg, ESkillElementType::None);
+}
+
+void FCombatResolver::ResolveCollision(ICombatant& A, ICombatant* B, float RelativeSpeedTilesPerSec)
+{
+    const float MassB = B ? B->GetEffectiveMass() : 0.f;       // nullptr＝牆（無限重）
+    const ImpactDamage::FCollisionDamage R =
+        ImpactDamage::Collision(A.GetEffectiveMass(), MassB, RelativeSpeedTilesPerSec);
+    DealImpactDamage(A, R.DamageA);
+    if (B) DealImpactDamage(*B, R.DamageB);
+}
+
+void FCombatResolver::ResolveItemCollision(ICombatant& Victim, float ItemMass, float RelativeSpeedTilesPerSec)
+{
+    const ImpactDamage::FCollisionDamage R =
+        ImpactDamage::Collision(Victim.GetEffectiveMass(), ItemMass, RelativeSpeedTilesPerSec);
+    DealImpactDamage(Victim, R.DamageA);
+}
+
+float FCombatResolver::ResolveCollisionMomentum(ICombatant& A, ICombatant* B, float ASpeedAlongDir, FVector2D Dir)
+{
+    if (!B) { ResolveCollision(A, nullptr, ASpeedAlongDir); return 0.f; }
+    Dir = Dir.GetSafeNormal();
+    const float VB  = static_cast<float>(FVector2D::DotProduct(B->GetKnockbackVelocity(), Dir));
+    const float Rel = ASpeedAlongDir - VB;
+    if (Rel <= 0.f) return 0.f;                         // 沒有靠近（B 跑得比 A 快）
+    const float MA = A.GetEffectiveMass(), MB = B->GetEffectiveMass();
+    const ImpactDamage::FCollisionDamage Dmg = ImpactDamage::Collision(MA, MB, Rel);
+    DealImpactDamage(A, Dmg.DamageA);
+    DealImpactDamage(*B, Dmg.DamageB);
+    if (MB <= 0.f || Dir.IsNearlyZero() || !B->IsAlive() || B->IsSuperArmored()) return 0.f;
+    float V = Knockback::CommonVelocity(MA, ASpeedAlongDir, MB, VB) * (1.f - FMath::Clamp(B->GetStats().KnockbackResistance, 0.f, 1.f));
+    if (V < Knockback::MinTransferSpeed) return 0.f;
+    const float D = Knockback::DistanceForInitialSpeed(V);
+    if (D < Knockback::MinDistanceTiles) return 0.f;
+    B->CancelKnockbackMotion();
+    B->ApplyKnockbackMotion(Dir, D, Knockback::Duration(D), 0.f);
+    return V;
+}
+
+float FCombatResolver::ResolveFlyingBodyCollision(ICombatant& Victim, float BodyMass, float BodySpeedTiles, FVector2D Dir)
+{
+    Dir = Dir.GetSafeNormal();
+    const FVector2D VV = Victim.GetKnockbackVelocity();
+    const float VAlong = static_cast<float>(FVector2D::DotProduct(VV, Dir));
+    const float Rel = BodySpeedTiles - VAlong;
+    if (Rel <= 0.f) return BodySpeedTiles;
+    const float MV = Victim.GetEffectiveMass();
+    const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(MV, BodyMass, Rel);
+    DealImpactDamage(Victim, R.DamageA);
+    if (MV <= 0.f || Dir.IsNearlyZero() || !Victim.IsAlive()) return BodySpeedTiles;
+    const float Common = Knockback::CommonVelocity(BodyMass, BodySpeedTiles, MV, VAlong);
+    if (!Victim.IsSuperArmored())
+    {
+        const float V = Common * (1.f - FMath::Clamp(Victim.GetStats().KnockbackResistance, 0.f, 1.f));
+        const float D = Knockback::DistanceForInitialSpeed(V);
+        if (V >= Knockback::MinTransferSpeed && D >= Knockback::MinDistanceTiles)
+        {
+            Victim.CancelKnockbackMotion();
+            Victim.ApplyKnockbackMotion(Dir, D, Knockback::Duration(D), 0.f);
+        }
+    }
+    return FMath::Max(0.f, Common);
+}
+
+bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, const FVector& Now, const FVector& Delta,
+                                            float DeltaTime, float BodyMass, AActor* IgnoreActor, float& OutPostSpeedRatio)
+{
+    OutPostSpeedRatio = 1.f;
+    if (!World || DeltaTime <= KINDA_SMALL_NUMBER) return false;
+    const float MinImpactSpeedTiles = WorldScale::Units(8.f);   // 8 遊戲單位/秒
+    const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
+    if (SpeedTiles < MinImpactSpeedTiles) return false;
+    UCombatantRegistrySubsystem* Reg = World->GetSubsystem<UCombatantRegistrySubsystem>();
+    if (!Reg) return false;
+    const int32 Samples = FMath::Max(1, FMath::CeilToInt(Delta.Size() / WorldScale::TileSizeCm * 2.f));
+    for (int32 i = 1; i <= Samples; ++i)
+    {
+        const FVector Loc = FMath::Lerp(Now - Delta, Now, static_cast<float>(i) / Samples);
+        ICombatant* Hit = Reg->FindAnyAt(WorldScale::WorldToTile(Loc, TW.Height));
+        if (!Hit) continue;
+        if (IgnoreActor && Hit->AsActor() == IgnoreActor) continue;
+        const float Post = ResolveFlyingBodyCollision(*Hit, BodyMass, SpeedTiles, FVector2D(Delta.X, Delta.Y));
+        OutPostSpeedRatio = SpeedTiles > 0.f ? FMath::Clamp(Post / SpeedTiles, 0.f, 1.f) : 0.f;
+        return true;
+    }
+    return false;
+}
+
+float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)
+{
+    if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
+    const FCharacterStats& S = Target.GetStats();
+    const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
+    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
+    if (D < Knockback::MinDistanceTiles) return 0.f;
+    Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
+    return D;
+}
+
+void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FGridPos Center,
+                                          float RadiusTiles, const FKnockbackSpec& Spec)
+{
+    for (ICombatant* T : Targets)
+    {
+        if (!T || !T->IsAlive()) continue;
+        const FGridPos P = T->GetPosition();
+        const float Dx = static_cast<float>(P.X - Center.X);
+        const float Dy = static_cast<float>(P.Y - Center.Y);
+        const float Dz = static_cast<float>(P.Z - Center.Z);
+        const float Dist = FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
+        const float Falloff = Knockback::Falloff(Dist, RadiusTiles);
+        if (Falloff <= 0.f) continue;
+        FKnockbackSpec S = Spec;
+        const FVector2D Out(Dx, Dz);                       // 由爆心向外（水平）
+        if (!Out.IsNearlyZero()) S.Dir = Out;
+        ApplyKnockback(*T, S, Falloff);
+    }
+}
+
+void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
+                                      FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit)
+{
+    FAttackerInfo Info;
+    const FAttackerInfo* InfoPtr = nullptr;
+    const FCharacterStats* Atk   = nullptr;
+    if (Caster)
+    {
+        Info    = MakeAttackerInfo(*Caster);
+        InfoPtr = &Info;
+        Atk     = &Caster->GetStats();
+    }
+    if (Hit && Hit->IsValid())
+    {
+        Info.Hit = *Hit;      // 沒有施法者時 Info 是預設值（效果等同傳 nullptr）
+        InfoPtr  = &Info;
+    }
+    if (Elem != ESkillElementType::None)
+        Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
+    else
+        Target.TakeEnergyDamage(Dmg, ManaTypeKey, Atk, InfoPtr);
+    ApplyElementHitEffects(Target, Elem);   // 風吹散、光發光與驅暗、暗加黑與暗蝕與滅光、毒加中毒（2026-12-26）
+
+    // 風元素命中 → 擊退（擊退力 P＝8 格；沿「施法者→目標」的水平方向；docs/設定-擊退.md）
+    if (Elem == ESkillElementType::Wind && Target.IsAlive())
+    {
+        FKnockbackSpec Spec;
+        Spec.ForceLevel = Knockback::WindForceLevel;
+        if (Caster)
+        {
+            const FGridPos A = Caster->GetPosition();
+            const FGridPos B = Target.GetPosition();
+            const FVector2D Away(static_cast<double>(B.X - A.X), static_cast<double>(B.Z - A.Z));
+            if (!Away.IsNearlyZero()) Spec.Dir = Away;
+        }
+        ApplyKnockback(Target, Spec);
+    }
+}
+
+bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,
+                                         const FAttackerInfo* AttackerInfo)
 {
     // Phase C-4：無敵期間所有傷害歸零（ApplyFinalDamage(0) 跳過 ActionBus 等副作用）
     if (Target.IsInvincible()) return false;
-    // TODO(Phase C-4 攻擊力懲罰)：攻擊方 TotalAttackPenalty 需從攻擊方 ICombatant* 讀取，
-    // 目前簽章只傳 const FCharacterStats*（無法呼叫 GetStatusAttackPenalty()），
-    // 待 FCombatResolver 簽章增加 ICombatant* AtkCombatant 參數時一併套入。
-
     const float DmgBonus = Target.GetStatusDamageTakenBonus();
     const float DefPen   = Target.GetStatusDefensePenalty();
 
-    const float AdjDmg = Dmg * (1.f + DmgBonus);
+    // 攻擊者的攻擊力懲罰（虛弱、恐懼…）：2026-12-24 起由 AttackerInfo 傳入
+    float AdjDmg = Dmg * (1.f + DmgBonus) * AttackPenaltyMult(AttackerInfo);
+
+    // 命中部位（2026-12-26）：傷害倍率（頭 ×1.5…）與分部位防具；沒有命中位置就不分部位（用面積加權的平均防禦）
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);
+    if (PH.Part) AdjDmg *= PH.Part->DamageMult;
 
     FCharacterStats DefCopy = Target.GetStats();
+    DefCopy.PhysicalDefense       += PH.Part ? Target.GetEquipmentPhysicalDefenseForPart(PH.Part->Id, PH.YFrac)
+                                             : Target.GetEquipmentPhysicalDefense();   // 裝備防禦（直接加、不乘係數；2026-12-26）
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
     DefCopy.PhysicalDamageReduction *= (1.f - DefPen);
 
-    const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, Atk);
+    // 沙塵：攻擊者命中率懲罰（直接減，下限 0）
+    FCharacterStats AtkAdj;
+    const FCharacterStats* AtkUse = Atk;
+    if (Atk && AttackerInfo && AttackerInfo->HitRatePenalty > 0.f)
+    {
+        AtkAdj = *Atk;
+        AtkAdj.HitRate = FMath::Max(0.f, AtkAdj.HitRate - AttackerInfo->HitRatePenalty);
+        AtkUse = &AtkAdj;
+    }
+    const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    RecordInjury(Target, PH, Final);
     return true;
 }
 
 // 能量傷害：命中/閃避 → 4步防禦 → 暴擊
 // 對應 ABeastCharacter::TakeEnergyDamage + ASkillCreatorCharacter::TakeEnergyDamage（邏輯完全一致）
-void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk)
+void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk,
+                                       const FAttackerInfo* AttackerInfo)
 {
     if (Target.IsInvincible()) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
-    Dmg *= (1.f + Target.GetStatusDamageTakenBonus());
+    Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
+    if (PH.Part) Dmg *= PH.Part->DamageMult;
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
 
     float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey));
-    float Step2 = FMath::Max(0.f, Step1  - Def.EnergyDefense);
+    float Step2 = FMath::Max(0.f, Step1  - EffEnergyDef);
     float Step3 = FMath::Max(0.f, Step2  - Def.GetMpDamageReduction(ManaTypeKey));
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    RecordInjury(Target, PH, Final);
 }
 
 // 元素傷害：命中/閃避 → 元素抗性比例減傷 → 可選能量防禦 → 暴擊
 // 對應 ABeastCharacter/ANPCCharacter/ASkillCreatorCharacter::TakeElementalDamage（邏輯完全一致）
 void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                          bool bEnergyDefenseApplies, const FCharacterStats* Atk)
+                                          bool bEnergyDefenseApplies, const FCharacterStats* Atk,
+                                          const FAttackerInfo* AttackerInfo)
 {
     if (Target.IsInvincible()) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
-    Dmg *= (1.f + Target.GetStatusDamageTakenBonus());
+    Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
+    const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
+    if (PH.Part) Dmg *= PH.Part->DamageMult;
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
+
+    // 元素克制（docs/設定-元素作用與克制.md §四）：用「被打前」的元素集合。
+    // 攻方元素＝攻擊者實體身上的元素（AttackerInfo；沒有就空）＋這次傷害帶的元素。
+    // 乘區在元素抗性之前；抗性、能量防禦、暴擊照原順序疊後面。
+    if (Elem != ESkillElementType::None)
+    {
+        TArray<ESkillElementType> AtkSet;
+        if (AttackerInfo) AtkSet = AttackerInfo->Elements;
+        AtkSet.AddUnique(Elem);
+        TArray<ESkillElementType> DefSet;
+        if (const UElementalAuraComponent* Aura = Target.GetAuraComp())
+            Aura->GetElementSet(DefSet);
+        Dmg *= ElementCounter::DamageMultiplier(AtkSet, DefSet);
+    }
+    // 身在水中受到的任何雷元素傷害 ×2（已定：通則，不限超載）
+    if (Elem == ESkillElementType::Thunder && IsTargetInWater(Target))
+        Dmg *= 2.f;
 
     float Final;
     if (Target.HasBasicElemResistance())
     {
         // Phase C-4 基礎元素抵抗：先套能量防禦層，再套元素抗性（高抗性 build）
-        float After = FMath::Max(0.f, Dmg - Def.EnergyDefense);
+        float After = FMath::Max(0.f, Dmg - EffEnergyDef);
         After       = FMath::Max(0.f, After - Def.EnergyDamageReduction);
         const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f);
         Final = After * (1.f - Resistance);
@@ -105,11 +453,29 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
         Final = Step1;
         if (bEnergyDefenseApplies)
         {
-            Final = FMath::Max(0.f, Step1 - Def.EnergyDefense);
+            Final = FMath::Max(0.f, Step1 - EffEnergyDef);
             Final = FMath::Max(0.f, Final - Def.EnergyDamageReduction);
         }
     }
     Final = FMath::Max(0.f, Final);
     Final = ApplyCrit(Final, Def, Atk);
     Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, Elem);
+    RecordInjury(Target, PH, Final);
+}
+
+FDamageHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad)
+{
+    const FBodyBoxTile A = Attacker.GetBodyBoxTile();
+    const FBodyBoxTile T = Target.GetBodyBoxTile();
+    if (!A.bValid || !T.bValid) return FDamageHitLocation();
+    // 水平位置＝目標身體中心；高度（tile 空間 Y 向下）
+    const float DX = static_cast<float>(T.FeetTile.X - A.FeetTile.X), DZ = static_cast<float>(T.FeetTile.Z - A.FeetTile.Z);
+    const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
+    float HeightAboveFeet;
+    if (FMath::IsNearlyZero(PitchUpRad)) HeightAboveFeet = A.HeightTiles * 0.55f;                          // 一般攻擊者：胸口高度
+    else HeightAboveFeet = A.HeightTiles * 0.85f + FMath::Tan(FMath::Clamp(PitchUpRad, -1.2f, 1.2f)) * Dist;   // 玩家：眼睛高度＋仰角
+    // 換成「目標腳底以上的高度」（兩者腳底不一定同高；tile 空間 Y 向下，高度＝腳底 Y − 點的 Y），並夾在目標身高內
+    const float HitHeightOnTarget = FMath::Clamp(HeightAboveFeet + static_cast<float>(T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
+    return FDamageHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
 }

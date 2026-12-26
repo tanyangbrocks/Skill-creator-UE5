@@ -8,9 +8,12 @@
 #include "RealtimeMeshComponent.h"
 #include "RealtimeMeshSimple.h"
 #include "GridPos.h"
+#include "WorldScale.h"
 #include "TileMaterialRegistry.h"
 #include "PlacedObjectRegistry.h"
 #include "MaterialType.h"
+#include "Async/Async.h"
+#include "GreedyMesher.h"
 #include "AVoxelWorldActor.generated.h"
 
 // TMap 含逗號無法直接放入 DECLARE_MULTICAST_DELEGATE 宏，先 typedef
@@ -33,6 +36,29 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnChunkEvictedDelegate, FIntVector);
 // M-6: Greedy-mesh RMC rendering per Mega-Chunk.
 // M-7: ChunkStreamingManager handles disk-load-first + save-on-eviction.
 //      Set WorldSaveDir in Editor; save/load is triggered via FFlowSaveSystem.
+// 背景建網格的結果／工作
+struct FVoxelMeshJobResult
+{
+    int32 SolidExposed = 0, SolidQuadCells = 0, PassExposed = 0, PassQuadCells = 0;
+    int32 MissingOwn = 0, MissingNbr = 0;
+    RealtimeMesh::FRealtimeMeshStreamSet Solid;
+    RealtimeMesh::FRealtimeMeshStreamSet Pass;
+};
+// 每個網格的繪製量（診斷用）：分段數＝材質種類數，每段至少一次繪製呼叫
+struct FMCDrawStat
+{
+    int32 SolidSections = 0, PassSections = 0;
+    int32 SolidTris = 0, PassTris = 0;
+    int32 SolidVerts = 0, PassVerts = 0;
+    int32 Exposed = 0, QuadCells = 0;          // 外露面數 vs 網格覆蓋格數（應相等）
+    int32 MissingOwn = 0, MissingNbr = 0;      // 建網格當下缺幾個 chunk
+};
+struct FVoxelMeshJob
+{
+    FIntVector MC = FIntVector::ZeroValue;
+    TFuture<FVoxelMeshJobResult> Fut;
+};
+
 UCLASS()
 class VOXELWORLD_API AVoxelWorldActor : public AActor
 {
@@ -48,10 +74,26 @@ public:
     int32 WorldWidth  = 0;   // 0 = infinite lazy chunks
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
-    int32 WorldHeight = 256;
+    int32 WorldHeight = WorldScale::DefaultWorldHeight;
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
     int32 WorldDepth  = 0;
+
+    // 水平視野（遊戲單位＝格，隨 Grain 換算成 chunk 數）。目標 96~128。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    int32 StreamViewUnits = 96;
+
+    // 把範本地圖自帶的 Landscape（遠處的格子地面與山）隱藏，只顯示體素世界。碰撞保留當作掉出世界的保險。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    bool bHideTemplateLandscape = true;
+
+    // 進世界時玩家出生在地表上方，但地形的碰撞要等 mesh 建好才有：不先固定住，玩家會穿過去、
+    // 落到範本 Landscape 上（人在地形裡面）。true 時凍結玩家直到腳下有 voxel 碰撞（最多 HoldPlayerTimeoutSec 秒）。
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    bool bHoldPlayerUntilTerrainReady = true;
+
+    UPROPERTY(EditAnywhere, Category="VoxelWorld")
+    float HoldPlayerTimeoutSec = 60.f;
 
     // Relative path under {ProjectSaved}/Worlds/ for chunk + meta files.
     // Empty = not yet assigned by GameMode (disk I/O disabled until SpawnWorldAndMobs sets this).
@@ -120,7 +162,8 @@ public:
     // box 近似——Cube 形狀時這就是精確邊界，Sphere/Cylinder 等圓形形狀則是寬鬆外接框，
     // 仍能讓玩家掌握大致影響範圍，避免引入額外的程序網格生成複雜度）。
     // 傳空陣列＝隱藏。
-    void ShowHighlight(const TArray<FGridPos>& Tiles);
+    // bBlocked＝手上的採集力不夠（鎬力／斧力／鑽力），線框畫紅色（2026-12-25）
+    void ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked = false);
     void HideHighlight();
 
     // ── AActor ────────────────────────────────────────────────────
@@ -138,7 +181,27 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HighlightMesh;
 
     TObjectPtr<URealtimeMeshSimple> RMCMesh;
+
+    // 玩家凍結狀態（見 bHoldPlayerUntilTerrainReady）
+    bool   bHoldingPlayer     = false;
+    double HoldPlayerStartSec = -1.0;
     TSet<FIntVector> CreatedMegaChunks;
+    TMap<FIntVector, TArray<int32>> MCPolyGroups;   // 各網格用到的 PolyGroup（開關碰撞用）
+    TSet<FIntVector> MCCollisionOn;                  // 目前已開碰撞的網格
+    FIntVector LastPlayerMC = FIntVector::ZeroValue;
+    bool IsMCNearPlayer(const FIntVector& MC, int32 Extra = 0) const;
+    void UpdateNearCollision();
+    // 載入畫面
+    TSharedPtr<class SWidget>    LoadingOverlay;
+    TSharedPtr<class STextBlock> LoadingTextBlock;
+    void ShowLoadingOverlay();
+    void HideLoadingOverlay();
+    // 主執行緒分段耗時（診斷）
+    double PerfAcc[5] = {0, 0, 0, 0, 0};
+    int32  PerfFrames = 0;
+    TMap<FIntVector, FMCDrawStat> MCDrawStats;
+    int32  DiagKeyMask = 0;
+    float  DiagMaxSpeed = 0.f;
 
     // P-18: passthrough mesh state
     TObjectPtr<URealtimeMeshSimple> RMCPassthroughMesh;
@@ -148,6 +211,9 @@ private:
     TSet<FIntVector> PrevActiveChunks;
 
     void RebuildMegaChunk(FIntVector MegaChunkCoord);
+    void ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& Result);
+    TArray<FVoxelMeshJob> MeshJobs;
+    TSet<FIntVector> MCInFlight;
     static int32 MegaFloorDiv(int32 a, int32 b);
 
     // BeginPlay() 跟 ReinitializeForWorld() 共用的初始化邏輯（TileWorld 尺寸/Seed、
@@ -162,6 +228,13 @@ private:
     // P-5：發光格點光源管理（per-MegaChunk，每 16³ tile 區域最多一個光源）
     TMap<FIntVector, TArray<UPointLightComponent*>> MCLightMap;
     void RebuildChunkLights(FIntVector MegaChunkCoord);
+    // 玩家走遠後移除遠處網格（原本只增不減：網格數與繪製呼叫數隨走動無限成長）
+    void EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 KeepMC);
+    // 移除單一網格（實心＋穿透）及其附屬資料；遠景分級把近圈網格換成中圈網格時用
+    void RemoveMegaChunkMesh(const FIntVector& MC);
+    // 遠景分級（中圈粗網格＋遠圈高度圖）：每幀呼叫。玩家位置單位為世界 tile
+    void TickLod(int32 PlayerTX, int32 PlayerTZ, int32 StreamRadiusH);
+    bool LodColumnIsL1(const FIntPoint& SC);
     void ClearChunkLights(FIntVector MegaChunkCoord);
     void ClearAllChunkLights();
 

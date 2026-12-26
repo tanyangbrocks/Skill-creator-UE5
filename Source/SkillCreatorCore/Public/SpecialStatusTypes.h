@@ -56,7 +56,8 @@ public:
     virtual bool  GetCannotCastSkills()          const { return false; }  // 無法施放技能（含被動）
     virtual bool  GetCannotUseMP()               const { return false; }  // 所有 MP 鎖住
     virtual float GetDamageTakenBonus()          const { return 0.f;  }  // >0 = 多受傷
-    virtual float GetDefensePenalty()            const { return 0.f;  }  // [0,1]；1 = 完全移除
+    virtual float GetDefensePenalty()            const { return 0.f;  }  // [0,1]；1 = 完全移除（只作用於物理防禦）
+    virtual float GetEnergyDefensePenalty()      const { return 0.f;  }  // [0,1]；能量防禦懲罰（2026-12-24 新增；虛弱用）
     virtual float GetAttackPenalty()             const { return 0.f;  }  // >0 = 攻擊降低（負面）
     virtual float GetAttackSpeedPenalty()        const { return 0.f;  }  // >0 = 攻速降低
     virtual float GetLuckPenalty()               const { return 0.f;  }  // >0 = 幸運降低
@@ -69,6 +70,16 @@ public:
     virtual bool  GetIsInvincible()              const { return false; }  // 無敵：傷害歸零
     virtual bool  GetHasBasicElemResistance()    const { return false; }  // 基礎元素抵抗
     virtual bool  GetHasAdvancedElemResistance() const { return false; }  // 進階元素抵抗
+    virtual float GetHitRatePenalty()            const { return 0.f;  }  // 命中率懲罰（沙塵）
+    virtual bool  GetRemovesNearDeathProtection() const { return false; } // 凋零：移除週期傷害的「瀕死停止」
+    virtual bool  GetBlocksHealing()             const { return false; }  // 飢餓：所有回血手段無效（2026-12-25）
+    // 暫時重傷（2026-12-26；docs/設定-身體部位.md §八）
+    virtual float GetJumpPenalty()               const { return 0.f;  }  // 跳躍高度懲罰 [0,1]（跛行）
+    virtual bool  GetBlocksSprintRoll()          const { return false; } // 不能疾跑與翻滾（跛行）
+    virtual bool  GetBlocksGuard()               const { return false; } // 不能持盾防禦（手傷）
+    virtual float GetThrowPenalty()              const { return 0.f;  }  // 投擲距離懲罰 [0,1]（手傷）
+    virtual float GetMaxHpPenalty()              const { return 0.f;  }  // 最大生命懲罰 [0,1]（內傷）
+    virtual float GetHealingPenalty()            const { return 0.f;  }  // 回血效果懲罰 [0,1]（內傷）
 
     // ── 快照支援 ──────────────────────────────────────────────────────────
     virtual float GetAccumulatedState()            const { return 0.f; }
