@@ -1,4 +1,5 @@
 #include "AVoxelWorldActor.h"
+#include "FarTerrainMesher.h"
 #include "RenderCore.h"
 #include "RHI.h"
 #include "RHIStats.h"
@@ -824,6 +825,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
     if (!RMCMesh) return;
 
+    TickLod(FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm), StreamRadiusH);
+
     PerfAcc[1] += FPlatformTime::Seconds() - PT1;   // DECO diff + SaveAndEvict 之後到這裡
     const double PT2 = FPlatformTime::Seconds();
     // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
@@ -850,6 +853,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (Pair.Value && Pair.Value->bMeshNeedsRebuild)
         {
             const FIntVector& CC = Pair.Key;
+            if (LodColumnIsL1(FIntPoint(MegaFloorDiv(MegaFloorDiv(CC.X, WorldScale::MegaChunkMult), 2), MegaFloorDiv(MegaFloorDiv(CC.Z, WorldScale::MegaChunkMult), 2))))
+            {
+                Pair.Value->bMeshNeedsRebuild = false;   // 中圈柱狀範圍由粗網格負責，不建近圈網格
+                continue;
+            }
             DirtyMegaChunks.Add(FIntVector(
                 MegaFloorDiv(CC.X, WorldScale::MegaChunkMult),
                 MegaFloorDiv(CC.Y, WorldScale::MegaChunkMult),
@@ -1000,6 +1008,402 @@ void AVoxelWorldActor::HideLoadingOverlay()
 // 遠處網格移除
 // ============================================================
 
+// ============================================================
+// 遠景分級（Distant Horizons 類，docs/plan-lod-terrain.md）
+//   L0 近圈：完整解析度，每個 Mega-Chunk 一個網格（既有流程）
+//   L1 中圈：2×2 個 Mega-Chunk 柱併成一個「超級網格」，每 2×2×2 tile 併成一格，只取到地表以下留白，沒有洞穴
+//   L2 遠圈：不讀 tile 資料，用噪聲算地表高度的階梯方塊（FFarTerrainMesher），每 192 tile 一塊
+// ============================================================
+namespace
+{
+    constexpr int32 LodStepL1 = 2;            // 中圈：每幾個 tile 併成一格
+    constexpr int32 LodFarPatch = 192;        // 遠圈：每塊邊長（tile）
+    constexpr int32 LodFarStep  = 8;          // 遠圈：每幾個 tile 一格
+    constexpr int32 LodFarDrop  = 4;          // 遠圈整體往下沉的 tile 數（避免與中圈共面閃爍）
+    constexpr float LodEnterUnits = 52.f;     // 柱距玩家超過幾格改用中圈（進入）
+    constexpr float LodLeaveUnits = 44.f;     // 小於幾格改回近圈（離開，與進入差 8 格形成遲滯）
+    constexpr float LodFarOuterUnits = 192.f; // 遠圈最遠距離（格）
+
+    struct FLodMeshResult
+    {
+        RealtimeMesh::FRealtimeMeshStreamSet Set;
+        int32 Tris = 0, Verts = 0, Sections = 0;
+        double BuildMs = 0.0;
+    };
+    struct FLodJob { FIntPoint Key; TFuture<FLodMeshResult> Fut; };
+    struct FLodStat { int32 Tris = 0, Verts = 0, Sections = 0; };
+    struct FLodState
+    {
+        TWeakObjectPtr<AVoxelWorldActor> Owner;
+        TWeakObjectPtr<URealtimeMeshComponent> L1Comp, FarComp;
+        TWeakObjectPtr<URealtimeMeshSimple> L1Mesh, FarMesh;
+        TSet<FIntPoint> ZoneL1;                  // 目前走中圈的柱（2×2 Mega-Chunk）
+        TSet<FIntPoint> L1Built, L1Dirty, L1Inflight, L1Returning;
+        TMap<FIntPoint, double> L1Last;
+        TMap<FIntPoint, FLodStat> L1Stat;
+        TArray<FLodJob> L1Jobs;
+        TSet<FIntPoint> FarBuilt, FarInflight;
+        TMap<FIntPoint, FLodStat> FarStat;
+        TArray<FIntPoint> FarWanted;
+        TArray<FLodJob> FarJobs;
+        double L1BuildMsMax = 0.0, FarBuildMsMax = 0.0, L1CaptureMsMax = 0.0;
+        int32 ToL1 = 0, ToL0 = 0, L1Applied = 0, FarApplied = 0;
+        double LastLog = 0.0, LastSeamLog = 0.0;
+        bool bEnabled = true;
+    };
+    TUniquePtr<FLodState> GLod;
+
+    FORCEINLINE int32 LodFloorDiv(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
+}
+
+bool AVoxelWorldActor::LodColumnIsL1(const FIntPoint& SC)
+{
+    // 柱走中圈時，柱內 chunk 的變動（載入完成、編輯）改成通知中圈網格重建
+    if (GLod.IsValid() && GLod->Owner.Get() == this && GLod->ZoneL1.Contains(SC)) { GLod->L1Dirty.Add(SC); return true; }
+    return false;
+}
+
+void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
+{
+    using namespace RealtimeMesh;
+    if (!RMCMesh) return;
+    if (!GLod.IsValid() || GLod->Owner.Get() != this) { GLod = MakeUnique<FLodState>(); GLod->Owner = this; }
+    FLodState& L = *GLod;
+    const int32 G = WorldScale::GrainCurrent;
+    constexpr int32 CS = WorldScale::ChunkSize;
+    constexpr int32 Side = WorldScale::ChunkSize * WorldScale::MegaChunkMult;   // 一個 Mega-Chunk 的邊長（tile）
+    constexpr int32 SCSide = Side * 2;                                          // 超級柱邊長（tile）
+    const double Now = FPlatformTime::Seconds();
+
+    // F11：分級開關（對照用）。關閉＝所有柱回到近圈、遠圈全部移除
+    if (APlayerController* KPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+        if (KPC->WasInputKeyJustPressed(EKeys::F11))
+        {
+            L.bEnabled = !L.bEnabled;
+            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] F11 遠景分級=%s"), L.bEnabled ? TEXT("開") : TEXT("關"));
+        }
+
+    // ── 建立中圈／遠圈的 RMC 元件（不改 UCLASS 標頭，執行時建立） ──────────────────
+    auto MakeComp = [&](const TCHAR* Name, TWeakObjectPtr<URealtimeMeshComponent>& OutComp, TWeakObjectPtr<URealtimeMeshSimple>& OutMesh)
+    {
+        URealtimeMeshComponent* C = NewObject<URealtimeMeshComponent>(this, Name);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetGenerateOverlapEvents(false);
+        C->SetCastShadow(false);            // 遠處不投影：省掉每層陰影的重畫
+        C->RegisterComponent();
+        C->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
+        URealtimeMeshSimple* M = C->InitializeRealtimeMesh<URealtimeMeshSimple>();
+        const int32 MatCount = static_cast<int32>(EMaterialType::Count);
+        for (int32 i = 0; i < MatCount; ++i)
+        {
+            UMaterialInterface* Mat = TileMaterialRegistry ? TileMaterialRegistry->GetSurface(static_cast<EMaterialType>(i)) : nullptr;
+            if (!Mat) Mat = VoxelMaterial;
+            M->SetupMaterialSlot(i, *FString::Printf(TEXT("TileMat_%d"), i), Mat);
+        }
+        OutComp = C; OutMesh = M;
+    };
+    if (!L.L1Comp.IsValid())  MakeComp(TEXT("RMCLodMid"), L.L1Comp, L.L1Mesh);
+    if (!L.FarComp.IsValid()) MakeComp(TEXT("RMCLodFar"), L.FarComp, L.FarMesh);
+    URealtimeMeshSimple* L1M = L.L1Mesh.Get();
+    URealtimeMeshSimple* FarM = L.FarMesh.Get();
+    if (!L1M || !FarM) return;
+
+    auto SCKey = [](const TCHAR* Prefix, const FIntPoint& P) { return FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("%s_%d_%d"), Prefix, P.X, P.Y))); };
+    auto SetStat = [](const FRealtimeMeshStreamSet& Set, FLodStat& St)
+    {
+        if (const FRealtimeMeshStream* T = Set.Find(FRealtimeMeshStreams::Triangles)) St.Tris = T->Num();
+        if (const FRealtimeMeshStream* V = Set.Find(FRealtimeMeshStreams::Position))  St.Verts = V->Num();
+        if (const TOptional<TMap<int32, FRealtimeMeshStreamRange>> Rg = RealtimeMeshAlgo::GetStreamRangesFromPolyGroups(Set)) St.Sections = Rg.GetValue().Num();
+    };
+
+    // ── 套用背景算好的中圈網格 ───────────────────────────────────────────────────
+    for (int32 i = 0, Applied = 0; i < L.L1Jobs.Num() && Applied < (bHoldingPlayer ? 6 : 2); )
+    {
+        if (!L.L1Jobs[i].Fut.IsReady()) { ++i; continue; }
+        FLodMeshResult R = L.L1Jobs[i].Fut.Get();
+        const FIntPoint SC = L.L1Jobs[i].Key;
+        L.L1Jobs.RemoveAtSwap(i);
+        L.L1Inflight.Remove(SC);
+        ++Applied; ++L.L1Applied;
+        L.L1BuildMsMax = FMath::Max(L.L1BuildMsMax, R.BuildMs);
+        FLodStat St; SetStat(R.Set, St);
+        if (St.Tris == 0)
+        {
+            if (L.L1Built.Contains(SC)) { L1M->RemoveBufferSet(SCKey(TEXT("SC"), SC), FRealtimeMeshManagedCompletionCallback()); L.L1Built.Remove(SC); }
+            L.L1Stat.Remove(SC);
+        }
+        else
+        {
+            if (L.L1Built.Contains(SC)) L1M->UpdateBufferSet(SCKey(TEXT("SC"), SC), MoveTemp(R.Set));
+            else { L1M->CreateBufferSet(SCKey(TEXT("SC"), SC), MoveTemp(R.Set)); L.L1Built.Add(SC); }
+            L.L1Stat.Add(SC, St);
+        }
+        // 這根柱已走中圈：把它底下的近圈網格全部移除（中圈網格已經蓋住同一塊地）
+        if (L.ZoneL1.Contains(SC))
+        {
+            TArray<FIntVector> Mine;
+            for (const FIntVector& MC : CreatedMegaChunks)
+                if (LodFloorDiv(MC.X, 2) == SC.X && LodFloorDiv(MC.Z, 2) == SC.Y && !MCInFlight.Contains(MC)) Mine.Add(MC);
+            for (const FIntVector& MC : Mine) RemoveMegaChunkMesh(MC);
+        }
+    }
+
+    // ── 派發中圈建構（主執行緒複製資料約數毫秒；背景合併成粗網格） ───────────────
+    {
+        int32 Dispatched = 0;
+        const int32 Budget = bHoldingPlayer ? 3 : 1;
+        while (Dispatched < Budget)
+        {
+            FIntPoint Best(INT32_MAX, INT32_MAX); int32 BestD = INT32_MAX;
+            for (const FIntPoint& SC : L.L1Dirty)
+            {
+                if (L.L1Inflight.Contains(SC) || !L.ZoneL1.Contains(SC)) continue;
+                if (const double* Last = L.L1Last.Find(SC)) if (Now - *Last < 0.5) continue;
+                const int32 D = FMath::Max(FMath::Abs(SC.X * SCSide + SCSide / 2 - PTX), FMath::Abs(SC.Y * SCSide + SCSide / 2 - PTZ));
+                if (D < BestD) { BestD = D; Best = SC; }
+            }
+            if (BestD == INT32_MAX) break;
+            L.L1Dirty.Remove(Best);
+            L.L1Last.Add(Best, Now);
+            // 深度：該柱範圍內最深的地表＋留白；地下洞穴整個不納入中圈網格（從遠處看不到）
+            int32 Deepest = 0;
+            for (int32 a = 0; a < 5; ++a) for (int32 b = 0; b < 5; ++b)
+                Deepest = FMath::Max(Deepest, GetMapGenerator().GetHeightAt(Best.X * SCSide + a * (SCSide - 1) / 4, Best.Y * SCSide + b * (SCSide - 1) / 4));
+            const int32 MarginTiles = FMath::RoundToInt(WorldScale::Units(4.f));
+            int32 DimY = FMath::Min(TileWorld.Height, ((Deepest + MarginTiles + LodStepL1 - 1) / LodStepL1) * LodStepL1);
+            DimY = FMath::Max(DimY, LodStepL1);
+            const double C0 = FPlatformTime::Seconds();
+            FGreedyMeshInput In = FGreedyMesher::CaptureRegion(TileWorld, FIntVector(Best.X * SCSide, 0, Best.Y * SCSide), FIntVector(SCSide, DimY, SCSide), LodStepL1,
+                FIntVector(Best.X * 2, 0, Best.Y * 2));
+            L.L1CaptureMsMax = FMath::Max(L.L1CaptureMsMax, (FPlatformTime::Seconds() - C0) * 1000.0);
+            L.L1Inflight.Add(Best);
+            FLodJob Job; Job.Key = Best;
+            Job.Fut = Async(EAsyncExecution::ThreadPool, [In = MoveTemp(In)]() -> FLodMeshResult
+            {
+                const double T0 = FPlatformTime::Seconds();
+                FLodMeshResult R;
+                FGreedyMeshStats St;
+                R.Set = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::SolidOnly, &St);
+                R.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+                return R;
+            });
+            L.L1Jobs.Add(MoveTemp(Job));
+            ++Dispatched;
+        }
+    }
+
+    // ── 套用遠圈 ─────────────────────────────────────────────────────────────────
+    for (int32 i = 0, Applied = 0; i < L.FarJobs.Num() && Applied < (bHoldingPlayer ? 6 : 2); )
+    {
+        if (!L.FarJobs[i].Fut.IsReady()) { ++i; continue; }
+        FLodMeshResult R = L.FarJobs[i].Fut.Get();
+        const FIntPoint P = L.FarJobs[i].Key;
+        L.FarJobs.RemoveAtSwap(i);
+        L.FarInflight.Remove(P);
+        ++Applied; ++L.FarApplied;
+        L.FarBuildMsMax = FMath::Max(L.FarBuildMsMax, R.BuildMs);
+        FLodStat St; SetStat(R.Set, St);
+        if (St.Tris > 0 && L.bEnabled)
+        {
+            if (L.FarBuilt.Contains(P)) FarM->UpdateBufferSet(SCKey(TEXT("FAR"), P), MoveTemp(R.Set));
+            else { FarM->CreateBufferSet(SCKey(TEXT("FAR"), P), MoveTemp(R.Set)); L.FarBuilt.Add(P); }
+            L.FarStat.Add(P, St);
+        }
+    }
+    // 派發遠圈建構（由近到遠）
+    {
+        int32 Dispatched = 0;
+        const int32 Budget = bHoldingPlayer ? 4 : 2;
+        const int32 Seed = WorldSeed, WH = TileWorld.Height;
+        const FStructurePlanner* Planner = GetMapGenerator().GetStructurePlanner();
+        while (Dispatched < Budget && L.FarWanted.Num() > 0)
+        {
+            const FIntPoint P = L.FarWanted[0];
+            L.FarWanted.RemoveAt(0, 1, EAllowShrinking::No);
+            if (L.FarBuilt.Contains(P) || L.FarInflight.Contains(P)) continue;
+            L.FarInflight.Add(P);
+            FLodJob Job; Job.Key = P;
+            Job.Fut = Async(EAsyncExecution::ThreadPool, [Seed, WH, P, Planner]() -> FLodMeshResult
+            {
+                const double T0 = FPlatformTime::Seconds();
+                FLodMeshResult R;
+                R.Set = FFarTerrainMesher::BuildPatch(Seed, WH, P.X, P.Y, LodFarPatch, LodFarStep, LodFarDrop, nullptr, Planner);
+                R.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+                return R;
+            });
+            L.FarJobs.Add(MoveTemp(Job));
+            ++Dispatched;
+        }
+    }
+
+    // ── 每 30 幀：柱的分區判定、遠圈需求清單、淘汰、統計 ───────────────────────────
+    if ((GFrameCounter % 30) != 0) return;
+
+    {
+        TSet<FIntPoint> Cands;
+        for (const FIntVector& MC : CreatedMegaChunks) Cands.Add(FIntPoint(LodFloorDiv(MC.X, 2), LodFloorDiv(MC.Z, 2)));
+        for (const FIntPoint& SC : L.ZoneL1) Cands.Add(SC);
+        for (const FIntPoint& SC : L.L1Built) Cands.Add(SC);
+        const int32 EvictTiles = (StreamRadiusH + 6) * CS;
+        int32 SwitchedL1 = 0, SwitchedL0 = 0, EvictedL1 = 0;
+        for (const FIntPoint& SC : Cands)
+        {
+            const int32 DTiles = FMath::Max(FMath::Abs(SC.X * SCSide + SCSide / 2 - PTX), FMath::Abs(SC.Y * SCSide + SCSide / 2 - PTZ));
+            const float DUnits = (float)DTiles / (float)G;
+            const bool bIsL1 = L.ZoneL1.Contains(SC);
+            // 超出資料保留範圍：移除中圈網格，狀態清掉（之後玩家回來時 chunk 重新載入會先建近圈網格，再被判定為中圈）
+            if (DTiles > EvictTiles + SCSide)
+            {
+                if (L.L1Built.Contains(SC)) { L1M->RemoveBufferSet(SCKey(TEXT("SC"), SC), FRealtimeMeshManagedCompletionCallback()); L.L1Built.Remove(SC); }
+                L.L1Stat.Remove(SC); L.L1Dirty.Remove(SC); L.L1Returning.Remove(SC); L.ZoneL1.Remove(SC);
+                ++EvictedL1;
+                continue;
+            }
+            if (!L.bEnabled)
+            {
+                if (bIsL1) { L.ZoneL1.Remove(SC); L.L1Returning.Add(SC); ++SwitchedL0; }
+            }
+            else if (!bIsL1 && DUnits > LodEnterUnits)
+            {
+                L.ZoneL1.Add(SC); L.L1Dirty.Add(SC); L.L1Returning.Remove(SC); ++SwitchedL1;
+            }
+            else if (bIsL1 && DUnits < LodLeaveUnits)
+            {
+                L.ZoneL1.Remove(SC); L.L1Returning.Add(SC); ++SwitchedL0;
+            }
+            else continue;
+            if (!L.ZoneL1.Contains(SC) && L.L1Returning.Contains(SC))
+            {
+                // 回到近圈：把這根柱所有已載入的 chunk 標髒，讓近圈網格重建
+                const int32 Mult = WorldScale::MegaChunkMult;
+                for (int32 cx = SC.X * 2 * Mult; cx < (SC.X * 2 + 2) * Mult; ++cx)
+                for (int32 cz = SC.Y * 2 * Mult; cz < (SC.Y * 2 + 2) * Mult; ++cz)
+                for (int32 cy = 0; cy * CS < TileWorld.Height; ++cy)
+                    if (FChunk3D* Ch = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) Ch->bMeshNeedsRebuild = true;
+            }
+        }
+        // 接縫（階段 2）：中圈柱已建好時，底下殘留的近圈網格（背景工作晚到的）一併移除，避免兩層疊畫
+        int32 Stale = 0;
+        {
+            TArray<FIntVector> Kill;
+            for (const FIntVector& MC : CreatedMegaChunks)
+            {
+                const FIntPoint SC(LodFloorDiv(MC.X, 2), LodFloorDiv(MC.Z, 2));
+                if (L.ZoneL1.Contains(SC) && L.L1Built.Contains(SC) && !MCInFlight.Contains(MC)) Kill.Add(MC);
+            }
+            for (const FIntVector& MC : Kill) RemoveMegaChunkMesh(MC);
+            Stale = Kill.Num();
+        }
+        // 接縫統計：中圈柱各邊鄰接近圈或外側；高度差由中圈外牆（一路往下到地表以下）與遠圈下沉蓋住
+        if (Now - L.LastSeamLog > 5.0)
+        {
+            L.LastSeamLog = Now;
+            int32 EdgeL0 = 0, EdgeFar = 0;
+            for (const FIntPoint& SC : L.ZoneL1)
+            {
+                const FIntPoint Nb[4] = { FIntPoint(SC.X+1,SC.Y), FIntPoint(SC.X-1,SC.Y), FIntPoint(SC.X,SC.Y+1), FIntPoint(SC.X,SC.Y-1) };
+                for (const FIntPoint& N : Nb)
+                {
+                    if (L.ZoneL1.Contains(N)) continue;
+                    bool bHasL0 = false;
+                    for (int32 a = 0; a < 2 && !bHasL0; ++a) for (int32 b = 0; b < 2 && !bHasL0; ++b)
+                        for (int32 y = 0; y < 8 && !bHasL0; ++y)
+                            bHasL0 = CreatedMegaChunks.Contains(FIntVector(N.X * 2 + a, y, N.Y * 2 + b));
+                    if (bHasL0) ++EdgeL0; else ++EdgeFar;
+                }
+            }
+            UE_LOG(LogTemp, Log, TEXT("[LodSeam] 中圈柱邊界：鄰近圈=%d 邊、鄰遠圈或外側=%d 邊；本輪清掉殘留近圈網格 %d 個；遠圈下沉=%d tile"), EdgeL0, EdgeFar, Stale, LodFarDrop);
+        }
+        L.ToL1 += SwitchedL1; L.ToL0 += SwitchedL0;
+        if (SwitchedL1 || SwitchedL0 || EvictedL1)
+            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] 本輪：近圈→中圈 %d 根柱、中圈→近圈 %d 根柱、淘汰中圈 %d 根（進入>%.0f格 離開<%.0f格；玩家tile=(%d,%d)）"),
+                SwitchedL1, SwitchedL0, EvictedL1, LodEnterUnits, LodLeaveUnits, PTX, PTZ);
+
+        // 已回到近圈的柱：等近圈網格重建完（沒有髒 chunk、沒有進行中的工作）才移除中圈網格，避免中間露出空洞
+        for (const FIntPoint& SC : TArray<FIntPoint>(L.L1Returning.Array()))
+        {
+            bool bBusy = false;
+            for (const FIntVector& MC : MCInFlight) if (LodFloorDiv(MC.X, 2) == SC.X && LodFloorDiv(MC.Z, 2) == SC.Y) { bBusy = true; break; }
+            if (!bBusy)
+            {
+                const int32 Mult = WorldScale::MegaChunkMult;
+                for (int32 cx = SC.X * 2 * Mult; cx < (SC.X * 2 + 2) * Mult && !bBusy; ++cx)
+                for (int32 cz = SC.Y * 2 * Mult; cz < (SC.Y * 2 + 2) * Mult && !bBusy; ++cz)
+                for (int32 cy = 0; cy * CS < TileWorld.Height && !bBusy; ++cy)
+                    if (FChunk3D* Ch = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) if (Ch->bMeshNeedsRebuild) bBusy = true;
+            }
+            if (bBusy) continue;
+            if (L.L1Built.Contains(SC)) { L1M->RemoveBufferSet(SCKey(TEXT("SC"), SC), FRealtimeMeshManagedCompletionCallback()); L.L1Built.Remove(SC); }
+            L.L1Stat.Remove(SC); L.L1Dirty.Remove(SC); L.L1Returning.Remove(SC);
+        }
+    }
+
+    // 遠圈需求清單
+    {
+        const int32 Rin  = StreamRadiusH * CS;                 // 資料載入半徑（tile）
+        const int32 Rout = (int32)(LodFarOuterUnits * G);
+        TArray<TPair<int32, FIntPoint>> Want;
+        const int32 PMin = LodFloorDiv(PTX - Rout - LodFarPatch, LodFarPatch), PMax = LodFloorDiv(PTX + Rout + LodFarPatch, LodFarPatch);
+        const int32 QMin = LodFloorDiv(PTZ - Rout - LodFarPatch, LodFarPatch), QMax = LodFloorDiv(PTZ + Rout + LodFarPatch, LodFarPatch);
+        for (int32 px = PMin; px <= PMax; ++px)
+        for (int32 pz = QMin; pz <= QMax; ++pz)
+        {
+            const int32 Dc = FMath::Max(FMath::Abs(px * LodFarPatch + LodFarPatch / 2 - PTX), FMath::Abs(pz * LodFarPatch + LodFarPatch / 2 - PTZ));
+            const bool bWanted = L.bEnabled && (Dc + LodFarPatch / 2 > Rin) && (Dc - LodFarPatch / 2 <= Rout);
+            const FIntPoint P(px, pz);
+            if (bWanted && !L.FarBuilt.Contains(P) && !L.FarInflight.Contains(P)) Want.Emplace(Dc, P);
+        }
+        Want.Sort([](const TPair<int32, FIntPoint>& A, const TPair<int32, FIntPoint>& B) { return A.Key < B.Key; });
+        L.FarWanted.Reset();
+        for (const TPair<int32, FIntPoint>& W : Want) L.FarWanted.Add(W.Value);
+        // 淘汰太遠的遠圈網格
+        TArray<FIntPoint> Drop;
+        for (const FIntPoint& P : L.FarBuilt)
+        {
+            const int32 Dc = FMath::Max(FMath::Abs(P.X * LodFarPatch + LodFarPatch / 2 - PTX), FMath::Abs(P.Y * LodFarPatch + LodFarPatch / 2 - PTZ));
+            if (!L.bEnabled || Dc - LodFarPatch / 2 > Rout + LodFarPatch) Drop.Add(P);
+        }
+        for (const FIntPoint& P : Drop) { FarM->RemoveBufferSet(SCKey(TEXT("FAR"), P), FRealtimeMeshManagedCompletionCallback()); L.FarBuilt.Remove(P); L.FarStat.Remove(P); }
+    }
+
+    // 統計（每 5 秒）
+    if (Now - L.LastLog > 5.0)
+    {
+        L.LastLog = Now;
+        int64 T1 = 0, V1 = 0, S1 = 0, TF = 0, VF = 0, SF = 0;
+        for (const TPair<FIntPoint, FLodStat>& KV : L.L1Stat)  { T1 += KV.Value.Tris; V1 += KV.Value.Verts; S1 += KV.Value.Sections; }
+        for (const TPair<FIntPoint, FLodStat>& KV : L.FarStat) { TF += KV.Value.Tris; VF += KV.Value.Verts; SF += KV.Value.Sections; }
+        int64 T0 = 0, S0 = 0; int32 N0 = 0;
+        for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats) { T0 += (int64)KV.Value.SolidTris + KV.Value.PassTris; S0 += (int64)KV.Value.SolidSections + KV.Value.PassSections; ++N0; }
+        UE_LOG(LogTemp, Log, TEXT("[LodStat] 分級=%s｜近圈：網格%d 三角形%lld 分段%lld｜中圈：柱%d(已建%d 待建%d 進行中%d 回近圈等待%d) 三角形%lld 頂點%lld 分段%lld｜遠圈：塊%d(待建%d 進行中%d) 三角形%lld 頂點%lld 分段%lld"),
+            L.bEnabled ? TEXT("開") : TEXT("關"), N0, T0, S0,
+            L.ZoneL1.Num(), L.L1Built.Num(), L.L1Dirty.Num(), L.L1Inflight.Num(), L.L1Returning.Num(), T1, V1, S1,
+            L.FarBuilt.Num(), L.FarWanted.Num(), L.FarInflight.Num(), TF, VF, SF);
+        UE_LOG(LogTemp, Log, TEXT("[LodStat] 累計：近→中 %d 次、中→近 %d 次、中圈套用 %d 次、遠圈套用 %d 次｜最長耗時(ms)：中圈複製資料(主執行緒)=%.1f 中圈背景建構=%.1f 遠圈背景建構=%.1f｜三級合計 網格≈%d 分段≈%lld 三角形≈%lld"),
+            L.ToL1, L.ToL0, L.L1Applied, L.FarApplied, L.L1CaptureMsMax, L.L1BuildMsMax, L.FarBuildMsMax,
+            N0 + L.L1Built.Num() + L.FarBuilt.Num(), S0 + S1 + SF, T0 + T1 + TF);
+    }
+}
+
+void AVoxelWorldActor::RemoveMegaChunkMesh(const FIntVector& MC)
+{
+    using namespace RealtimeMesh;
+    const FRealtimeMeshBufferSetKey GroupKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
+    RMCMesh->RemoveBufferSet(GroupKey, FRealtimeMeshManagedCompletionCallback());
+    if (CreatedPassthroughChunks.Contains(MC))
+    {
+        const FRealtimeMeshBufferSetKey PTKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("PT_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
+        RMCPassthroughMesh->RemoveBufferSet(PTKey, FRealtimeMeshManagedCompletionCallback());
+        CreatedPassthroughChunks.Remove(MC);
+    }
+    CreatedMegaChunks.Remove(MC);
+    MCPolyGroups.Remove(MC);
+    MCCollisionOn.Remove(MC);
+    MCDrawStats.Remove(MC);
+    GHiddenLayerMCs.Remove(MC);
+    ClearChunkLights(MC);
+}
+
 void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 KeepMC)
 {
     using namespace RealtimeMesh;
@@ -1015,20 +1419,7 @@ void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 Keep
     for (const FIntVector& MC : Far)
     {
         if (Removed++ >= MaxPerPass) break;
-        const FRealtimeMeshBufferSetKey GroupKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
-        RMCMesh->RemoveBufferSet(GroupKey, FRealtimeMeshManagedCompletionCallback());
-        if (CreatedPassthroughChunks.Contains(MC))
-        {
-            const FRealtimeMeshBufferSetKey PTKey = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("PT_%d_%d_%d"), MC.X, MC.Y, MC.Z)));
-            RMCPassthroughMesh->RemoveBufferSet(PTKey, FRealtimeMeshManagedCompletionCallback());
-            CreatedPassthroughChunks.Remove(MC);
-        }
-        CreatedMegaChunks.Remove(MC);
-        MCPolyGroups.Remove(MC);
-        GHiddenLayerMCs.Remove(MC);
-        MCCollisionOn.Remove(MC);
-        MCDrawStats.Remove(MC);
-        ClearChunkLights(MC);
+        RemoveMegaChunkMesh(MC);
     }
     if (Removed > 0)
         UE_LOG(LogTemp, Log, TEXT("[EvictDiag] 移除遠處網格 %d 個（待移除共 %d，保留半徑=%d MC，剩餘網格=%d）"),

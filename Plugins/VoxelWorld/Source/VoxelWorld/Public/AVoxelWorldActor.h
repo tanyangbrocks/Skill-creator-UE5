@@ -230,6 +230,11 @@ private:
     void RebuildChunkLights(FIntVector MegaChunkCoord);
     // 玩家走遠後移除遠處網格（原本只增不減：網格數與繪製呼叫數隨走動無限成長）
     void EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 KeepMC);
+    // 移除單一網格（實心＋穿透）及其附屬資料；遠景分級把近圈網格換成中圈網格時用
+    void RemoveMegaChunkMesh(const FIntVector& MC);
+    // 遠景分級（中圈粗網格＋遠圈高度圖）：每幀呼叫。玩家位置單位為世界 tile
+    void TickLod(int32 PlayerTX, int32 PlayerTZ, int32 StreamRadiusH);
+    bool LodColumnIsL1(const FIntPoint& SC);
     void ClearChunkLights(FIntVector MegaChunkCoord);
     void ClearAllChunkLights();
 

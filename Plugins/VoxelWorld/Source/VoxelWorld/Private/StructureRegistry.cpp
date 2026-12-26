@@ -134,6 +134,17 @@ TArray<FStructureDef> FStructureRegistry::BuildDefaultDefs()
         }
     }
     // 上面的尺寸是 Grain 16 的 tile 數（已含 ×2）；依 Grain 倍率縮放，任何尺度都隨 Grain 縮放（2026-12-25 已定）
+    // 遠景方塊（世界觀相關，之後會調整）：只有地表／空中的大型結構畫；地下與海床的看不到，不畫
+    auto Far = [&](const char* Id, EMaterialType M)
+    {
+        for (FStructureDef& D : Out) if (D.Id == FName(Id)) { D.bDrawInFarView = true; D.FarMat = M; }
+    };
+    Far("CityState", EMaterialType::Brick);
+    Far("Volcano", EMaterialType::Obsidian);
+    Far("GiantTree", EMaterialType::Leaves);
+    Far("DesertTemple", EMaterialType::Sandstone);
+    Far("SkyTower", EMaterialType::Limestone);
+
     if (WorldScale::GrainScale != 1.f)
     {
         const float G = WorldScale::GrainScale;

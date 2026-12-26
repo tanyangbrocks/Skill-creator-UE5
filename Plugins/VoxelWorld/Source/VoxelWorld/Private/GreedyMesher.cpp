@@ -4,6 +4,7 @@
 #include "MaterialRegistry.h"
 #include "WorldScale.h"
 #include "RealtimeMeshSimple.h"
+#include "Chunk3D.h"
 
 using namespace RealtimeMesh;
 
@@ -24,38 +25,65 @@ static bool IsOpaque(uint8 MatID)
         && M != EMaterialType::Fixture;
 }
 
+// 世界座標（任意整數，含負數）→ chunk 座標與 chunk 內座標
+static FORCEINLINE int32 FloorDivI(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
+
+FGreedyMeshInput FGreedyMesher::CaptureRegion(const FTileWorld3D& World, FIntVector MinTile, FIntVector Dim, int32 Step, FIntVector LogCoord)
+{
+    constexpr int32 CS = WorldScale::ChunkSize;
+    FGreedyMeshInput In;
+    In.MegaChunkCoord = LogCoord;
+    In.WorldHeight    = World.Height;
+    In.MinTile = MinTile; In.Dim = Dim; In.Step = Step;
+    const int32 PX = Dim.X + 2, PY = Dim.Y + 2, PZ = Dim.Z + 2;
+    In.Mat.SetNumZeroed(PX * PY * PZ);
+    In.Variant.SetNumZeroed(PX * PY * PZ);
+
+    // 區域（含外圍 1 格）涵蓋的 tile 範圍 [Lo, Hi]
+    const FIntVector Lo(MinTile.X - 1, MinTile.Y - 1, MinTile.Z - 1);
+    const FIntVector Hi(MinTile.X + Dim.X, MinTile.Y + Dim.Y, MinTile.Z + Dim.Z);
+    const FIntVector CLo(FloorDivI(Lo.X, CS), FloorDivI(Lo.Y, CS), FloorDivI(Lo.Z, CS));
+    const FIntVector CHi(FloorDivI(Hi.X, CS), FloorDivI(Hi.Y, CS), FloorDivI(Hi.Z, CS));
+    const int32 OwnCLoX = FloorDivI(MinTile.X, CS), OwnCHiX = FloorDivI(MinTile.X + Dim.X - 1, CS);
+    const int32 OwnCLoY = FloorDivI(MinTile.Y, CS), OwnCHiY = FloorDivI(MinTile.Y + Dim.Y - 1, CS);
+    const int32 OwnCLoZ = FloorDivI(MinTile.Z, CS), OwnCHiZ = FloorDivI(MinTile.Z + Dim.Z - 1, CS);
+
+    for (int32 cx = CLo.X; cx <= CHi.X; ++cx)
+    for (int32 cy = CLo.Y; cy <= CHi.Y; ++cy)
+    for (int32 cz = CLo.Z; cz <= CHi.Z; ++cz)
+    {
+        const bool bOwn = cx >= OwnCLoX && cx <= OwnCHiX && cy >= OwnCLoY && cy <= OwnCHiY && cz >= OwnCLoZ && cz <= OwnCHiZ;
+        const bool bInWorld = !(cy < 0 || cy * CS >= World.Height);   // 世界上下界外不算缺
+        const FChunk3D* Chunk = World.GetChunkAt(FIntVector(cx, cy, cz));
+        if (!Chunk)
+        {
+            if (bInWorld) { if (bOwn) ++In.MissingOwnChunks; else ++In.MissingNbrChunks; }
+            continue;   // 未載入＝Air（陣列已清成 0）
+        }
+        // 這個 chunk 與區域的交集（世界 tile 座標）
+        const int32 X0 = FMath::Max(cx * CS, Lo.X), X1 = FMath::Min(cx * CS + CS - 1, Hi.X);
+        const int32 Y0 = FMath::Max(cy * CS, Lo.Y), Y1 = FMath::Min(cy * CS + CS - 1, Hi.Y);
+        const int32 Z0 = FMath::Max(cz * CS, Lo.Z), Z1 = FMath::Min(cz * CS + CS - 1, Hi.Z);
+        for (int32 wx = X0; wx <= X1; ++wx)
+        for (int32 wy = Y0; wy <= Y1; ++wy)
+        {
+            const int32 lx = wx - cx * CS, ly = wy - cy * CS;
+            const int32 Base = ((wx - MinTile.X + 1) * PY + (wy - MinTile.Y + 1)) * PZ + (Z0 - MinTile.Z + 1);
+            for (int32 wz = Z0; wz <= Z1; ++wz)
+            {
+                const FTileCell& C = Chunk->Cells[FChunk3D::Idx(lx, ly, wz - cz * CS)];
+                In.Mat[Base + (wz - Z0)]     = C.MaterialID;
+                In.Variant[Base + (wz - Z0)] = C.Variant;
+            }
+        }
+    }
+    return In;
+}
+
 FGreedyMeshInput FGreedyMesher::Capture(const FTileWorld3D& World, FIntVector MegaChunkCoord)
 {
     constexpr int32 MegaSize = WorldScale::MegaChunkMult * WorldScale::ChunkSize;
-    const FIntVector MinTile = MegaChunkCoord * MegaSize;
-    constexpr int32 Pad = MegaSize + 2;   // local 索引 -1..MegaSize 映射到 0..Pad-1
-    FGreedyMeshInput In;
-    In.MegaChunkCoord = MegaChunkCoord;
-    In.WorldHeight    = World.Height;
-    {
-        const FIntVector MinChunk = MegaChunkCoord * WorldScale::MegaChunkMult;
-        for (int32 cx = -1; cx <= WorldScale::MegaChunkMult; ++cx)
-        for (int32 cy = -1; cy <= WorldScale::MegaChunkMult; ++cy)
-        for (int32 cz = -1; cz <= WorldScale::MegaChunkMult; ++cz)
-        {
-            const bool bOwn = cx >= 0 && cx < WorldScale::MegaChunkMult && cy >= 0 && cy < WorldScale::MegaChunkMult && cz >= 0 && cz < WorldScale::MegaChunkMult;
-            const FIntVector CC = MinChunk + FIntVector(cx, cy, cz);
-            if (CC.Y < 0 || CC.Y * WorldScale::ChunkSize >= World.Height) continue;   // 世界上下界外不算缺
-            if (!World.GetChunkAt(CC)) { if (bOwn) ++In.MissingOwnChunks; else ++In.MissingNbrChunks; }
-        }
-    }
-    In.Mat.SetNumUninitialized(Pad * Pad * Pad);
-    In.Variant.SetNumUninitialized(Pad * Pad * Pad);
-    for (int32 lx = -1; lx <= MegaSize; ++lx)
-    for (int32 ly = -1; ly <= MegaSize; ++ly)
-    for (int32 lz = -1; lz <= MegaSize; ++lz)
-    {
-        const FTileCell C = World.GetCell(MinTile.X + lx, MinTile.Y + ly, MinTile.Z + lz);
-        const int32 Idx = ((lx + 1) * Pad + (ly + 1)) * Pad + (lz + 1);
-        In.Mat[Idx]     = C.MaterialID;
-        In.Variant[Idx] = C.Variant;
-    }
-    return In;
+    return CaptureRegion(World, MegaChunkCoord * MegaSize, FIntVector(MegaSize, MegaSize, MegaSize), 1, MegaChunkCoord);
 }
 
 FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World, FIntVector MegaChunkCoord, EGreedyMeshFilter Filter)
@@ -64,19 +92,18 @@ FRealtimeMeshStreamSet FGreedyMesher::Build(const FTileWorld3D& World, FIntVecto
 }
 
 // 2026-12-25：只讀 Input 的連續陣列，不碰 FTileWorld3D，可在背景執行緒執行
+// 2026-12-26：支援長方體區域與取樣步長（Step＞1 時每 Step³ 個 tile 併成一格再做貪婪合併，用於中圈遠景）
 FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter, FGreedyMeshStats* OutStats)
 {
     FGreedyMeshStats LocalStats;
     const FIntVector MegaChunkCoord = In.MegaChunkCoord;
-    constexpr int32 MegaSize = WorldScale::MegaChunkMult * WorldScale::ChunkSize; // 64
-    const float     S        = WorldScale::TileSizeCm;                             // cm per tile
-    const FIntVector MinTile  = MegaChunkCoord * MegaSize;
+    const int32 Step = FMath::Max(1, In.Step);
+    const float S  = WorldScale::TileSizeCm;                 // 每個 tile 的公分
+    const float Sc = S * Step;                               // 每個（粗）格的公分
+    const FIntVector MinTile = In.MinTile;
+    const int32 Nd[3] = { In.Dim.X / Step, In.Dim.Y / Step, In.Dim.Z / Step };   // 粗格數
 
-    // voxel(X,Y,Z) → UE5(X,Z,-Y)
-    // voxel Y=0 是天頂（向下增大），UE5 Z 向上，需反向並加 WorldHeight 偏移
-    auto VoxToUE5Local = [](FVector3f V) -> FVector3f {
-        return FVector3f(V.X, V.Z, -V.Y);
-    };
+    auto VoxToUE5Local = [](FVector3f V) -> FVector3f { return FVector3f(V.X, V.Z, -V.Y); };
     const float WorldHcm = static_cast<float>(In.WorldHeight) * S;
     const FVector3f Origin(MinTile.X * S, MinTile.Z * S, WorldHcm - MinTile.Y * S);
 
@@ -91,174 +118,162 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
     };
     TArray<FPendingQuad> PendingQuads;
 
-    // ── Stream setup ─────────────────────────────────────────────────────────
     FRealtimeMeshStreamSet StreamSet;
-
     TRealtimeMeshStreamBuilder<FVector3f>
-        PosBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Position,
-                                       GetRealtimeMeshBufferLayout<FVector3f>()));
-
-    TRealtimeMeshStreamBuilder<FRealtimeMeshTangentsHighPrecision,
-                               FRealtimeMeshTangentsNormalPrecision>
-        TangentBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Tangents,
-                                           GetRealtimeMeshBufferLayout<FRealtimeMeshTangentsNormalPrecision>()));
-
+        PosBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Position, GetRealtimeMeshBufferLayout<FVector3f>()));
+    TRealtimeMeshStreamBuilder<FRealtimeMeshTangentsHighPrecision, FRealtimeMeshTangentsNormalPrecision>
+        TangentBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Tangents, GetRealtimeMeshBufferLayout<FRealtimeMeshTangentsNormalPrecision>()));
     TRealtimeMeshStreamBuilder<FVector2f, FVector2DHalf>
-        UVBuilder(StreamSet.AddStream(FRealtimeMeshStreams::TexCoords,
-                                      GetRealtimeMeshBufferLayout<FVector2DHalf>()));
-
+        UVBuilder(StreamSet.AddStream(FRealtimeMeshStreams::TexCoords, GetRealtimeMeshBufferLayout<FVector2DHalf>()));
     TRealtimeMeshStreamBuilder<FColor>
-        ColorBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Color,
-                                         GetRealtimeMeshBufferLayout<FColor>()));
-
-    // 32 位元索引：渲染網格加大到 48³ 後頂點數可超過 65535，16 位元會被截斷成錯的索引（log 有 clamped 警告）
+        ColorBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Color, GetRealtimeMeshBufferLayout<FColor>()));
+    // 32 位元索引：渲染網格加大到 48³ 後頂點數可超過 65535，16 位元會被截斷成錯的索引
     TRealtimeMeshStreamBuilder<TIndex3<uint32>>
-        TriBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Triangles,
-                                       GetRealtimeMeshBufferLayout<TIndex3<uint32>>()));
-
+        TriBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Triangles, GetRealtimeMeshBufferLayout<TIndex3<uint32>>()));
     TRealtimeMeshStreamBuilder<uint32, uint16>
-        PolyGroupBuilder(StreamSet.AddStream(FRealtimeMeshStreams::PolyGroups,
-                                             GetRealtimeMeshBufferLayout<uint16>()));
+        PolyGroupBuilder(StreamSet.AddStream(FRealtimeMeshStreams::PolyGroups, GetRealtimeMeshBufferLayout<uint16>()));
 
-    // ── Mask buffer (reused for every slice) ─────────────────────────────────
-    TArray<uint8> Mask;
-    Mask.SetNumUninitialized(MegaSize * MegaSize);
+    // ── 粗格陣列（含外圍 1 格）。Step＝1 時直接用輸入的陣列 ──────────────────────
+    TArray<uint8> CoarseMat, CoarseVar;
+    const TArray<uint8>* PMat = &In.Mat;
+    const TArray<uint8>* PVar = &In.Variant;
+    const int32 CY = Nd[1] + 2, CZ = Nd[2] + 2;
+    auto CIdx = [&](int32 x, int32 y, int32 z) { return ((x + 1) * CY + (y + 1)) * CZ + (z + 1); };
+    if (Step > 1)
+    {
+        CoarseMat.SetNumZeroed((Nd[0] + 2) * CY * CZ);
+        CoarseVar.SetNumZeroed((Nd[0] + 2) * CY * CZ);
+        const int32 RY = In.Dim.Y + 2, RZ = In.Dim.Z + 2;
+        auto RIdx = [&](int32 x, int32 y, int32 z) { return ((x + 1) * RY + (y + 1)) * RZ + (z + 1); };
+        for (int32 cx = -1; cx <= Nd[0]; ++cx)
+        for (int32 cy = -1; cy <= Nd[1]; ++cy)
+        for (int32 cz = -1; cz <= Nd[2]; ++cz)
+        {
+            // 這格涵蓋的 tile（外圈超出資料的部分夾到最近的鄰居 tile）
+            uint8 Mats[64]; uint8 Cnts[64]; uint8 Vars[64]; int32 NM = 0; int32 Opaque = 0, Total = 0;
+            for (int32 ox = 0; ox < Step; ++ox)
+            for (int32 oy = 0; oy < Step; ++oy)
+            for (int32 oz = 0; oz < Step; ++oz)
+            {
+                const int32 lx = FMath::Clamp(cx * Step + ox, -1, In.Dim.X);
+                const int32 ly = FMath::Clamp(cy * Step + oy, -1, In.Dim.Y);
+                const int32 lz = FMath::Clamp(cz * Step + oz, -1, In.Dim.Z);
+                const int32 RI = RIdx(lx, ly, lz);
+                const uint8 M = In.Mat[RI];
+                ++Total;
+                if (!IsOpaque(M)) continue;
+                ++Opaque;
+                int32 k = 0;
+                for (; k < NM; ++k) if (Mats[k] == M) break;
+                if (k == NM && NM < 64) { Mats[NM] = M; Cnts[NM] = 0; Vars[NM] = In.Variant[RI]; ++NM; }
+                if (k < NM) ++Cnts[k];
+            }
+            if (Opaque * 2 >= Total && NM > 0)
+            {
+                int32 Best = 0;
+                for (int32 k = 1; k < NM; ++k) if (Cnts[k] > Cnts[Best]) Best = k;
+                CoarseMat[CIdx(cx, cy, cz)] = Mats[Best];
+                CoarseVar[CIdx(cx, cy, cz)] = Vars[Best];
+            }
+        }
+        PMat = &CoarseMat; PVar = &CoarseVar;
+    }
+    const TArray<uint8>& CacheMat = *PMat;
+    const TArray<uint8>& CacheVariant = *PVar;
 
-    // H-4：每格 Variant（色差）。Greedy 合併只比對 MaterialID，同一個合併後的 quad
-    // 仍只能呈現「一個」Variant 值（取該 quad 起點格），無法做到逐格獨立色差——
-    // 這是 Mega-Chunk greedy meshing 為了大世界效能合併同材質面的必然取捨。
-    TArray<uint8> VariantMask;
-    VariantMask.SetNumUninitialized(MegaSize * MegaSize);
+    TArray<uint8> Mask, VariantMask;
+    Mask.SetNumUninitialized(FMath::Max3(Nd[0] * Nd[1], Nd[1] * Nd[2], Nd[0] * Nd[2]));
+    VariantMask.SetNumUninitialized(Mask.Num());
 
-    // ── 預載整個 mega-chunk（含 ±1 邊界）到平面陣列 ───────────────────────────
-    // 原本下方 6 方向掃描每格都呼叫 World.GetCell()/GetTile()（各含 WorldToChunk 整數
-    // 除法 + Chunks.Find() TMap 雜湊查詢），單次 Build 共 6×64×64×64×2 ≈ 3.1M 次查詢，
-    // 而 sand CA 每幀都讓玩家周遭 mega-chunk 變髒 → 每幀重建 → 實測卡在 ~5 FPS。
-    // 改為先一次性把 (MegaSize+2)³ = 66³ ≈ 287K 格載入連續陣列（TMap 查詢少 ~11×），
-    // 之後掃描純陣列索引、零 TMap 查詢。邊界 ±1 供鄰格遮擋判斷；未載入 chunk 的
-    // GetCell 回傳 Air(MaterialID=0) 同樣存進 cache，與原本逐格查詢輸出完全一致。
-    constexpr int32 Pad = MegaSize + 2;
-    const TArray<uint8>& CacheMat     = In.Mat;
-    const TArray<uint8>& CacheVariant = In.Variant;
-
-    // ── 6 face directions ────────────────────────────────────────────────────
-    // d  = slice axis  (0=X, 1=Y, 2=Z)
-    // u  = first perpendicular axis  (d+1)%3
-    // v  = second perpendicular axis (d+2)%3
-    // facing: +1 → positive-d face, -1 → negative-d face
+    // ── 6 個面方向（d＝切片軸，u、v＝另外兩軸）──────────────────────────────
     for (int32 d = 0; d < 3; ++d)
     {
         const int32 u = (d + 1) % 3;
         const int32 v = (d + 2) % 3;
+        const int32 Du = Nd[u], Dv = Nd[v];
 
         for (int32 facing = -1; facing <= 1; facing += 2)
         {
-            for (int32 s = 0; s < MegaSize; ++s)
+            for (int32 s = 0; s < Nd[d]; ++s)
             {
-                // ── Build visibility mask for this slice ──────────────────
-                for (int32 i = 0; i < MegaSize; ++i)
+                for (int32 i = 0; i < Du; ++i)
                 {
-                    for (int32 j = 0; j < MegaSize; ++j)
+                    for (int32 j = 0; j < Dv; ++j)
                     {
-                        // Self tile in mega-chunk local coords
-                        FIntVector Self(0, 0, 0);
-                        Self[d] = s; Self[u] = i; Self[v] = j;
-
-                        // Neighbour tile (one step in the facing direction)
-                        FIntVector Nbr = Self;
+                        int32 Self[3]; Self[d] = s; Self[u] = i; Self[v] = j;
+                        int32 Nbr[3] = { Self[0], Self[1], Self[2] };
                         Nbr[d] += facing;
-
-                        // 讀預載快取（取代每格 World.GetCell/GetTile 的 TMap 雜湊查詢）。
-                        // Self 各分量 ∈ [0,MegaSize-1]，Nbr[d] 因 facing 可達 -1 或 MegaSize，
-                        // 都落在 padded cache 的 -1..MegaSize 範圍內。
-                        const int32 SelfIdx = ((Self.X + 1) * Pad + (Self.Y + 1)) * Pad + (Self.Z + 1);
+                        const int32 SelfIdx = CIdx(Self[0], Self[1], Self[2]);
                         const uint8 SelfMat = CacheMat[SelfIdx];
+                        const uint8 NbrMat = CacheMat[CIdx(Nbr[0], Nbr[1], Nbr[2])];
 
-                        // Neighbour may cross the mega-chunk boundary; cache 的 ±1 邊界已涵蓋，
-                        // 未載入 chunk 在預載時即存成 Air(0) — 與原 GetTile 行為一致。
-                        const uint8 NbrMat = CacheMat[((Nbr.X + 1) * Pad + (Nbr.Y + 1)) * Pad + (Nbr.Z + 1)];
-
-                        // P-18: filter by PlatformType
                         bool bSelfVisible = IsOpaque(SelfMat) && !IsOpaque(NbrMat);
                         if (bSelfVisible && SelfMat != 0)
                         {
-                            const uint8 PT = FMaterialRegistry::Get(
-                                static_cast<EMaterialType>(SelfMat)).PlatformType;
+                            const uint8 PT = FMaterialRegistry::Get(static_cast<EMaterialType>(SelfMat)).PlatformType;
                             if (Filter == EGreedyMeshFilter::SolidOnly       && PT != 0) bSelfVisible = false;
                             if (Filter == EGreedyMeshFilter::PassthroughOnly && PT != 1) bSelfVisible = false;
                         }
                         if (bSelfVisible && SelfMat != 0) ++LocalStats.Exposed;
-                        Mask[i * MegaSize + j] = bSelfVisible ? SelfMat : 0;
-                        VariantMask[i * MegaSize + j] = CacheVariant[SelfIdx];
+                        Mask[i * Dv + j] = bSelfVisible ? SelfMat : 0;
+                        VariantMask[i * Dv + j] = CacheVariant[SelfIdx];
                     }
                 }
 
-                // ── Greedy merge ──────────────────────────────────────────
-                for (int32 i = 0; i < MegaSize; ++i)
+                // ── 貪婪合併 ──────────────────────────────────────────────
+                for (int32 i = 0; i < Du; ++i)
                 {
                     int32 j = 0;
-                    while (j < MegaSize)
+                    while (j < Dv)
                     {
-                        const uint8 Mat = Mask[i * MegaSize + j];
+                        const uint8 Mat = Mask[i * Dv + j];
                         if (Mat == 0) { ++j; continue; }
 
-                        // Extend width (v direction, j)
                         int32 w = 1;
-                        while (j + w < MegaSize && Mask[i * MegaSize + j + w] == Mat)
-                            ++w;
+                        while (j + w < Dv && Mask[i * Dv + j + w] == Mat) ++w;
 
-                        // Extend height (u direction, i)
                         int32 h = 1;
-                        while (i + h < MegaSize)
+                        while (i + h < Du)
                         {
                             bool bOk = true;
                             for (int32 k = 0; k < w; ++k)
-                                if (Mask[(i + h) * MegaSize + j + k] != Mat)
-                                    { bOk = false; break; }
+                                if (Mask[(i + h) * Dv + j + k] != Mat) { bOk = false; break; }
                             if (!bOk) break;
                             ++h;
                         }
 
-                        // ── Emit quad ─────────────────────────────────────
-                        // Face plane position along d (in cm from mega-chunk origin)
-                        const float face_d = static_cast<float>(facing == 1 ? s + 1 : s) * S;
+                        const float face_d = static_cast<float>(facing == 1 ? s + 1 : s) * Sc;
 
                         FVector3f NormalVox(0.f, 0.f, 0.f); NormalVox[d] = static_cast<float>(facing);
                         FVector3f TangentVox(0.f, 0.f, 0.f); TangentVox[u] = 1.f;
                         const FVector3f Normal  = VoxToUE5Local(NormalVox);
                         const FVector3f Tangent = VoxToUE5Local(TangentVox);
                         const FRealtimeMeshTangentsHighPrecision Tang(Normal, Tangent);
-                        // R = MaterialID；G = Variant（quad 起點格的色差值，H-4。
-                        // Material 端要看到效果，需在對應材質的 Material Graph 讀
-                        // VertexColor.G 做基色微調——這部分屬美術資產編輯，需手動）
-                        const FColor Col(Mat, VariantMask[i * MegaSize + j], 0, 255);
+                        const FColor Col(Mat, VariantMask[i * Dv + j], 0, 255);
 
-                        // 4 corners: u ∈ [i, i+h], v ∈ [j, j+w]
                         auto MakePos = [&](float uc, float vc) -> FVector3f
                         {
                             FVector3f P(0.f, 0.f, 0.f);
                             P[d] = face_d;
-                            P[u] = uc * S;
-                            P[v] = vc * S;
+                            P[u] = uc * Sc;
+                            P[v] = vc * Sc;
                             return Origin + VoxToUE5Local(P);
                         };
 
-                        // 先只記錄 quad，迴圈結束後依 Mat 排序再寫入：
-                        // RMC 要求同一 PolyGroup 的三角形連續，否則該材質只畫第一段。
+                        // 先只記錄 quad，迴圈結束後依 Mat 排序再寫入：RMC 要求同一 PolyGroup 的三角形連續
                         FPendingQuad& Q = PendingQuads.AddDefaulted_GetRef();
                         Q.P[0] = MakePos(    i,     j);
                         Q.P[1] = MakePos(i + h,     j);
                         Q.P[2] = MakePos(i + h, j + w);
                         Q.P[3] = MakePos(    i, j + w);
                         Q.Tang = Tang; Q.Col = Col;
-                        Q.H = (float)h; Q.W = (float)w;
+                        Q.H = (float)h * Step; Q.W = (float)w * Step;   // UV 以 tile 為單位，粗格要乘步長
                         Q.Facing = facing; Q.Mat = Mat;
 
                         LocalStats.QuadCells += w * h; ++LocalStats.Quads;
-                        // Clear consumed mask cells
                         for (int32 di = 0; di < h; ++di)
                             for (int32 dj = 0; dj < w; ++dj)
-                                Mask[(i + di) * MegaSize + j + dj] = 0;
+                                Mask[(i + di) * Dv + j + dj] = 0;
 
                         j += w;
                     }
@@ -267,7 +282,6 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         }
     }
 
-    // 依 Mat 穩定排序後寫入，讓每個 PolyGroup 的三角形連續
     PendingQuads.StableSort([](const FPendingQuad& A, const FPendingQuad& B){ return A.Mat < B.Mat; });
     for (const FPendingQuad& Q : PendingQuads)
     {
@@ -288,9 +302,10 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         PolyGroupBuilder.Add(Q.Mat);
         PolyGroupBuilder.Add(Q.Mat);
     }
-    UE_LOG(LogTemp, Log, TEXT("[Mesher] MC(%d,%d,%d) Filter=%d Triangles=%d Vertices=%d"),
-        MegaChunkCoord.X, MegaChunkCoord.Y, MegaChunkCoord.Z,
-        static_cast<int32>(Filter), TriBuilder.Num(), PosBuilder.Num());
+    if (Step == 1)
+        UE_LOG(LogTemp, Verbose, TEXT("[Mesher] MC(%d,%d,%d) Filter=%d Triangles=%d Vertices=%d"),
+            MegaChunkCoord.X, MegaChunkCoord.Y, MegaChunkCoord.Z,
+            static_cast<int32>(Filter), TriBuilder.Num(), PosBuilder.Num());
 
     if (OutStats) *OutStats = LocalStats;
     return MoveTemp(StreamSet);

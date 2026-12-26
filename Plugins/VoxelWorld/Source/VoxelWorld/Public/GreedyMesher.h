@@ -27,8 +27,13 @@ struct FGreedyMeshInput
 {
     int32         MissingOwnChunks = 0;   // 這個 Mega-Chunk 自己的 chunk 有幾個還沒載入（建網格當下）
     int32         MissingNbrChunks = 0;   // 周圍一圈鄰居 chunk 有幾個還沒載入
-    FIntVector    MegaChunkCoord = FIntVector::ZeroValue;
+    FIntVector    MegaChunkCoord = FIntVector::ZeroValue;   // 記錄用（超級網格＝其左下角那個 Mega-Chunk）
     int32         WorldHeight    = 0;
+    // 通用區域（2026-12-26 遠景分級）：區域不一定是正方體，可以是多個 Mega-Chunk 合併的柱狀範圍。
+    // Mat／Variant 是 (Dim+2)³ 的連續陣列（每邊多 1 格鄰居），索引 ((x+1)*(Dim.Y+2)+(y+1))*(Dim.Z+2)+(z+1)
+    FIntVector    MinTile = FIntVector::ZeroValue;   // 區域左上後角的世界 tile 座標
+    FIntVector    Dim     = FIntVector::ZeroValue;   // 區域邊長（tile），必須是 Step 的整數倍
+    int32         Step    = 1;                       // 取樣步長：1＝完整解析度；2＝每 2×2×2 個 tile 併成一格（中圈）
     TArray<uint8> Mat;
     TArray<uint8> Variant;
 };
@@ -48,6 +53,8 @@ public:
 
     // 主執行緒：複製周圍 tile 到連續陣列（約數毫秒）
     static FGreedyMeshInput Capture(const FTileWorld3D& World, FIntVector MegaChunkCoord);
+    // 主執行緒：複製任意長方體區域（含外圍 1 格）。以 chunk 為單位整列複製，比逐格查詢快很多
+    static FGreedyMeshInput CaptureRegion(const FTileWorld3D& World, FIntVector MinTile, FIntVector Dim, int32 Step, FIntVector LogCoord);
     // 任意執行緒：只讀快照
     static RealtimeMesh::FRealtimeMeshStreamSet BuildFromInput(const FGreedyMeshInput& In, EGreedyMeshFilter Filter, FGreedyMeshStats* OutStats = nullptr);
 };
