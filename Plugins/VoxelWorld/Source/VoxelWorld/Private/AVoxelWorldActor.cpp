@@ -1156,15 +1156,16 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 StreamRadiusH = FMath::CeilToInt(
         static_cast<float>(StreamViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
     const double PT0 = FPlatformTime::Seconds();
-    Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime);
+    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_StreamingTick"); Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime); }
     PerfAcc[0] += FPlatformTime::Seconds() - PT0;
     // 每 30 幀清一次遠處網格。保留半徑＝資料保留半徑（StreamRadiusH+4 個 chunk）換算成 Mega-Chunk 再多 1：
     // 資料還在時網格不拆（回頭不用重建），資料被清掉後網格才拆，回來時 chunk 重新載入會標髒並重建。
     if ((GFrameCounter % 30) == 0)
     {
         const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
-        if (!GFlagNoEvict) EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
+        if (!GFlagNoEvict) { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_EvictMeshes"); EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC); }
 
+        TRACE_CPUPROFILER_EVENT_MANUAL_START("VWS_LayerCull");
         // 地下網格剔除：整個網格都在「該處最深地表」以下超過 N 格＝純地下洞穴，從地表看不到卻照畫。
         // 玩家在地表時隱藏這些網格（只切 section 可見性，網格與碰撞資料不動，隨時可恢復）；
         // 玩家進入地下（腳下低於地表）時，只顯示水平 4 個 Mega-Chunk、垂直 ±1 層內的地下網格。F10 開關對照（0＝全部顯示）。
@@ -1215,6 +1216,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
         }
 
+        TRACE_CPUPROFILER_EVENT_MANUAL_END();
+        TRACE_CPUPROFILER_EVENT_MANUAL_START("VWS_LightGate");
         // 光源只讓玩家附近的亮起（原本全視野的發光格都開著，穩定後多達 1000 多盞）；遠的關閉可見性，引擎就不會把它放進場景
         const int32 LightMC = 2;   // 距離玩家幾個 Mega-Chunk 內才亮
         const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
@@ -1246,12 +1249,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             UE_LOG(LogTemp, Log, TEXT("[LightDiag] 發光格光源總數=%d 亮著=%d（距離≤%d MC）本輪切換=%d 單一MC最多=%d｜Landscape actor=%d 已隱藏=%d 元件=%d 實際會繪製=%d"),
                 LTotal, LOn, LightMC, LToggled, MaxPerMC, ALand, AHidden, LandComps, LandRendered);
         }
+        TRACE_CPUPROFILER_EVENT_MANUAL_END();   // VWS_LightGate
     }
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
-        Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4);
+    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_SaveAndEvict"); Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/StreamRadiusH + 4); }
 
     const double PT1 = FPlatformTime::Seconds();
+    TRACE_CPUPROFILER_EVENT_MANUAL_START("VWS_DecoDiff");
     // DECO-2：偵測新增/淘汰 chunk，廣播裝飾系統用的 delegate
     // Set diff O(N)，N = active chunk 數（StreamRadius=2 → 最多 5³=125 個），開銷可接受
     if (OnChunkApplied.IsBound() || OnChunkEvicted.IsBound())
@@ -1273,7 +1278,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         PrevActiveChunks = MoveTemp(CurrentKeys);
     }
 
-    TRACE_CPUPROFILER_EVENT_MANUAL_END();
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();   // VWS_DecoDiff
+    TRACE_CPUPROFILER_EVENT_MANUAL_END();   // VW_Stream
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_RebuildAndLod");
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
     if (!RMCMesh) return;

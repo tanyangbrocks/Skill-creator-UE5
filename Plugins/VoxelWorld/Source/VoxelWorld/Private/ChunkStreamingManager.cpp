@@ -2,6 +2,7 @@
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "Misc/Paths.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 // ── 診斷：磁碟讀存耗時（[DiskDiag]，每 10 秒一行）──
 static int32 GDiskTry = 0, GDiskHit = 0, GDiskMiss = 0, GEvictCalls = 0, GEvictChunks = 0; static double GDiskMsSum = 0, GDiskMsMax = 0, GEvictMsSum = 0, GEvictMsMax = 0, GDiskLogT = 0;
@@ -42,8 +43,9 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
 {
     // 1. Promote async-generated chunks into the world.
     //    視野拉大後同時有數萬個 chunk 要套用，預設每幀 4 個要排幾分鐘，提高到 24。
-    MapGen.ApplyPendingChunks(World, 24);
+    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_ApplyPending"); MapGen.ApplyPendingChunks(World, 24); }
 
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_ScanColumns");
     // 2. 以玩家為中心的圓形水平範圍、整根垂直範圍：讀檔或排非同步生成。
     //    水平偏移表依距離排序，游標逐幀推進；每幀有「查表次數」與「新啟動 chunk 數」兩個上限，
     //    不會因一次掃描 (2R+1)²×層數 個格子而卡頓。玩家換 chunk 時游標歸零重掃（已載入的只是查 hash）。
@@ -86,7 +88,7 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
                 DiskAttempted.Add(CC);
                 ++NewStarted;
                 const double DT0 = FPlatformTime::Seconds();
-                const bool bLoaded = World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir);
+                bool bLoaded = false; { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_TryLoadChunk"); bLoaded = World.TryLoadChunk(CC.X, CC.Y, CC.Z, WorldDir); }
                 { const double Ms = (FPlatformTime::Seconds() - DT0) * 1000.0; ++GDiskTry; bLoaded ? ++GDiskHit : ++GDiskMiss; GDiskMsSum += Ms; GDiskMsMax = FMath::Max(GDiskMsMax, Ms); }
                 if (!bLoaded)
                 {
@@ -97,7 +99,7 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
                             CC.X, CC.Y, CC.Z, *WorldDir);
                     }
                     // No save file (或 Grain/版本不符) → generate procedurally.
-                    MapGen.EnsureChunksAround(World, CC.X, CC.Y, CC.Z, 0, 1);
+                    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_EnsureChunks1"); MapGen.EnsureChunksAround(World, CC.X, CC.Y, CC.Z, 0, 1); }
                 }
                 else if (DebugLoadLogCount < 30)
                 {
@@ -116,7 +118,7 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
     }
 
     // 3. Run CA simulation.
-    World.TickCa(DeltaTime, CX, CY, CZ, CARadius);
+    { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_TickCa"); World.TickCa(DeltaTime, CX, CY, CZ, CARadius); }
 }
 
 void FChunkStreamingManager::SaveAndEvict(FTileWorld3D& World,

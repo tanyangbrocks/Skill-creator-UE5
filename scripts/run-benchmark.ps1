@@ -6,6 +6,7 @@ param(
   [string]$Exe = 'C:\SkillCreatorUE5\_main59\Packaged\Windows\SkillCreatorUE5\Binaries\Win64\SkillCreatorUE5.exe',
   [int]$TimeoutSec = 420
 )
+$Sets = @($Sets | ForEach-Object { $_ -split ',' })
 $flagMap = @{ notsr='-NoTSR'; noclouds='-NoClouds'; notransvol='-NoTransVol'; noao='-NoAO'; base=''; noocc='-NoOcclusion'; noshadow='-NoShadow'; lod='-LodOn'; landcol='-LandscapeCollision'; nolayer=''; all='-NoOcclusion -NoShadow -LodOn' }
 $saved = Join-Path (Split-Path (Split-Path (Split-Path $Exe))) 'Saved'
 $logPath = Join-Path $saved 'Logs\SkillCreatorUE5.log'
@@ -15,7 +16,7 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 if (Get-Process -Name 'SkillCreatorUE5*' -ErrorAction SilentlyContinue) { Write-Error '已有 SkillCreatorUE5 行程在執行，請先關閉'; exit 1 }
 $summary = @()
 foreach ($set in $Sets) {
-  $flags = $flagMap[$set]; if ($null -eq $flags) { $flags = '' }
+  $flags = $flagMap[($set -replace '\d+$','')]; if ($null -eq $flags) { $flags = '' }
   Write-Host "== 執行組別 $set（旗標：$flags）"
   $args = "-Benchmark -BenchLabel=$set -windowed -ResX=1280 -ResY=720 -nosplash -unattended $flags"
   $p = Start-Process -FilePath $Exe -ArgumentList $args -PassThru

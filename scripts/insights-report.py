@@ -14,7 +14,8 @@ for f in ('ev_game.csv', 'ev_render.csv', 'ev_gpu.csv'):
     last_at_depth = {}
     for r in rows:
         t = int(r['TimerId']); du = float(r['Duration'])
-        if du != du or du == float('inf') or du < 0: continue; dep = int(r['Depth']); th = r['ThreadId']
+        dep = int(r['Depth']); th = r['ThreadId']
+        if du != du or du == float('inf') or du < 0: continue
         tot[t] += du; cnt[t] += 1; mx[t] = max(mx[t], du)
         selft[t] += du
         if dep > 0:
