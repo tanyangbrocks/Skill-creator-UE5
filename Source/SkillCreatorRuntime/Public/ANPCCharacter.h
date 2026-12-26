@@ -99,6 +99,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC")
     float HostileCooldownDuration = 15.f;
     float HostileCooldownRemaining = 0.f;
+    TWeakObjectPtr<AActor> LastAttacker;       // 最近攻擊過我的實體（個體暫時敵對用）
+    float LastAttackerRemaining = 0.f;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="NPC")
     FGridPos GridPosition;
@@ -243,6 +245,15 @@ public:
     virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒（與玩家同尺寸）
     virtual FBodyBoxTile           GetBodyBoxTile() const override;             // 身體部位用（與玩家同尺寸，中心＝GetPosition）
     virtual bool                   IsHostile()       const override { return Disposition == ENPCDisposition::Hostile; }
+    // 勢力與敵對關係（施法器解耦 步驟 3）：勢力 Id 取自身份的 Faction（自由文字，空字串＝無勢力）；
+    // 個體暫時敵對＝最近攻擊過我的實體（HostileCooldownDuration 內）；其餘走 ICombatant::IsHostileTo 的預設規則。
+    virtual FName                  GetFactionId()    const override { return Identity.Faction.IsEmpty() ? NAME_None : FName(*Identity.Faction); }
+    virtual bool                   IsHostileTo(const ICombatant& Other) const override;
+    virtual float                  GetEntityMp()     const override { return Mp; }
+    virtual float                  GetEntityMaxMp()  const override { return MaxMp; }
+    virtual void                   ForceMoveToTile(FGridPos NewPos) override;
+    // 記下攻擊過我的實體（只認得到的攻擊者；目前只有物理傷害路徑帶有攻擊者 Actor）
+    void NoteAttacker(AActor* Attacker);
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }
     virtual IElementalTarget*      AsElementalTarget()      override { return this; }

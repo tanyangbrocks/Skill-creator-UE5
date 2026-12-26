@@ -1,8 +1,7 @@
 #include "SpellHost.h"
 #include "ICombatant.h"
 #include "FCombatResolver.h"
-#include "AEnemy.h"
-#include "AEnemyManager.h"
+#include "UCombatantRegistrySubsystem.h"
 #include "UCombatStateSubsystem.h"
 #include "Engine/World.h"
 #include "WorldScale.h"
@@ -14,16 +13,17 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
     {
         TArray<FEntityInfo> Out;
         ISpellCasterHost* Host = Env.GetHost();
-        AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
-        if (!Host || !Mgr) return Out;
+        UWorld* W = Env.World.Get();
+        UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        if (!Host || !Reg) return Out;
         FGridPos CP = Host->HostCombatant().GetPosition();
-        for (AEnemy* E : Mgr->GetEnemies())
+        // 「敵人」＝註冊表裡對施法者敵對、且存活的實體（標籤查詢；不再只認 AEnemyManager 的野獸）
+        for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
         {
-            if (!E || !E->IsAlive()) continue;
             FGridPos EP = E->GetPosition();
             float Dist = FMath::Sqrt((float)((EP.X-CP.X)*(EP.X-CP.X) + (EP.Z-CP.Z)*(EP.Z-CP.Z)));
             if (Dist <= Radius * WorldScale::GrainCurrent)   // 節點的查詢半徑是遊戲單位（預設 10），位置是 tile
-                Out.Add({ E->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp(), E->Mp, E->MaxMp });
+                Out.Add({ E->AsElementalTarget()->GetEntityId(), GridToVec(EP), E->GetHp(), E->GetMaxHp(), E->GetEntityMp(), E->GetEntityMaxMp() });
         }
         // S-8: 依距離升序排列，確保 QueryNearest 取 [0] 得到最近敵人（Godot SpellCaster.cs:401-406）
         Out.Sort([CP](const FEntityInfo& A, const FEntityInfo& B)
@@ -38,12 +38,14 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
     // 依 Id 取單一實體（實體變數用）。死亡或不存在回傳空值；不受半徑限制。
     Ctx.EntityByIdFn = [Env](int32 Id) -> TOptional<FEntityInfo>
     {
-        AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
-        if (!Mgr) return TOptional<FEntityInfo>();
-        for (AEnemy* E : Mgr->GetEnemies())
+        ISpellCasterHost* Host = Env.GetHost();
+        UWorld* W = Env.World.Get();
+        UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        if (!Host || !Reg) return TOptional<FEntityInfo>();
+        for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
         {
-            if (!E || !E->IsAlive() || E->GetEntityId() != Id) continue;
-            return FEntityInfo{ Id, GridToVec(E->GetPosition()), E->GetHp(), E->GetMaxHp(), E->Mp, E->MaxMp };
+            if (E->AsElementalTarget()->GetEntityId() != Id) continue;
+            return FEntityInfo{ Id, GridToVec(E->GetPosition()), E->GetHp(), E->GetMaxHp(), E->GetEntityMp(), E->GetEntityMaxMp() };
         }
         return TOptional<FEntityInfo>();
     };
@@ -52,14 +54,16 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
 void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage,
                              ESkillElementType Elem, FName ManaTypeKey)
 {
-    AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
-    if (!Mgr) return;
-    for (AEnemy* E : Mgr->GetEnemies())
+    ISpellCasterHost* Host = Env.GetHost();
+    UWorld* RegWorld = Env.World.Get();
+    UCombatantRegistrySubsystem* Reg = RegWorld ? RegWorld->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Host || !Reg) return;
+    for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
     {
-        if (!E || E->GetEntityId() != EntityId) continue;
+        if (E->AsElementalTarget()->GetEntityId() != EntityId) continue;
         float HpBefore = E->GetHp();
         // 2026-12-24：走傷害管線（施法者的攻擊力懲罰、元素克制、防禦與抗性）；統計用實際扣掉的血量
-        FCombatResolver::DealSpellDamage(*E, Damage, Elem, ManaTypeKey, Env.GetHost() ? &Env.GetHost()->HostCombatant() : nullptr);
+        FCombatResolver::DealSpellDamage(*E, Damage, Elem, ManaTypeKey, &Host->HostCombatant());
         const float Dealt = FMath::Max(0.f, HpBefore - E->GetHp());
         UWorld* W = Env.World.Get();
         if (auto* GI = W ? W->GetGameInstance() : nullptr)
@@ -68,7 +72,7 @@ void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Dam
             Sub->OnPlayerDealtDamage(Dealt);
             if (HpBefore > 0.f && E->GetHp() <= 0.f)
                 Sub->OnEnemyKilled();
-            Sub->OnHit.Broadcast(E->GridPosition, Dealt, false);
+            Sub->OnHit.Broadcast(E->GetPosition(), Dealt, false);
         }
         return;
     }
@@ -76,14 +80,15 @@ void SpellHost::DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Dam
 
 void SpellHost::MoveEntity(const FSpellHostEnv& Env, int32 EntityId, const FVector& NewPosVec)
 {
-    AEnemyManager* Mgr = Env.GetEnemyMgr ? Env.GetEnemyMgr() : nullptr;
-    if (!Mgr) return;
+    ISpellCasterHost* Host = Env.GetHost();
+    UWorld* RegWorld = Env.World.Get();
+    UCombatantRegistrySubsystem* Reg = RegWorld ? RegWorld->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Host || !Reg) return;
     const FGridPos NewPos = VecToGrid(NewPosVec);
-    for (AEnemy* E : Mgr->GetEnemies())
+    for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
     {
-        if (!E || E->GetEntityId() != EntityId) continue;
-        E->GridPosition = NewPos;
-        E->SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
+        if (E->AsElementalTarget()->GetEntityId() != EntityId) continue;
+        E->ForceMoveToTile(NewPos);
         return;
     }
 }

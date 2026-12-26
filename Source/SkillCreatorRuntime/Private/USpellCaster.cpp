@@ -8,6 +8,7 @@
 #include "AbilitySystemComponent.h"
 #include "UGasEffectRegistry.h"
 #include "AEnemy.h"
+#include "UCombatantRegistrySubsystem.h"
 #include "UEquipmentComponent.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
@@ -268,15 +269,17 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
 void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FInstruction>& Code)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host || !CachedEnemyMgr) return;
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Host || !Reg) return;
     ICombatant& Caster = Host->HostCombatant();
 
     const FVector  Fwd    = Host->HostForward();
     const FGridPos Origin = Caster.GetPosition();
 
     // 前方 MeleeRange 格 3D 掃描，找第一個存活敵人
-    AEnemy*   Target = nullptr;
+    ICombatant* Target = nullptr;
     FGridPos  HitPos;
+    const TArray<ICombatant*> Hostiles = Reg->GetAllHostileTo(Caster);   // 對施法者敵對、存活的實體（標籤查詢）
     for (int32 Step = 1; Step <= MeleeRange && !Target; ++Step)
     {
         FGridPos Check(
@@ -284,7 +287,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
             Origin.Y + FMath::RoundToInt(Fwd.Y * (float)Step),
             Origin.Z + FMath::RoundToInt(Fwd.Z * (float)Step)
         );
-        for (AEnemy* E : CachedEnemyMgr->GetEnemies())
+        for (ICombatant* E : Hostiles)
         {
             if (!E || !E->IsAlive()) continue;
             const FGridPos EP = E->GetPosition();
@@ -313,8 +316,8 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
         const float Dealt = FMath::Max(0.f, HpBefore - Target->GetHp());
 
         // 元素 Aura 施加（無冷卻命中）
-        if (ContactElem != ESkillElementType::None && Target->AuraComp)
-            Target->AuraComp->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target);
+        if (ContactElem != ESkillElementType::None && Target->GetAuraComp())
+            Target->GetAuraComp()->ApplyImmediate(ContactElem, UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
 
         if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
@@ -333,19 +336,19 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 
         // 施法者接觸元素：NativeElement + 武器 Element → 目標（近戰雙向接觸）
         UElementalAuraComponent* CasterAura = Caster.GetAuraComp();
-        if (Target->AuraComp)
+        if (Target->GetAuraComp())
         {
             if (CasterAura && CasterAura->NativeElement != ESkillElementType::None)
-                Target->AuraComp->ApplyImmediate(CasterAura->NativeElement,
-                    UElementalAuraComponent::DefaultAuraDuration, Target);
+                Target->GetAuraComp()->ApplyImmediate(CasterAura->NativeElement,
+                    UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
             const ESkillElementType WepElem = Host->HostWeaponElement();
             if (WepElem != ESkillElementType::None)
-                Target->AuraComp->ApplyImmediate(WepElem,
-                    UElementalAuraComponent::DefaultAuraDuration, Target);
+                Target->GetAuraComp()->ApplyImmediate(WepElem,
+                    UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
         }
         // 目標 NativeElement → 施法者（近戰接觸是雙向的）
-        if (CasterAura && Target->AuraComp && Target->AuraComp->NativeElement != ESkillElementType::None)
-            CasterAura->Apply(Target->AuraComp->NativeElement,
+        if (CasterAura && Target->GetAuraComp() && Target->GetAuraComp()->NativeElement != ESkillElementType::None)
+            CasterAura->Apply(Target->GetAuraComp()->NativeElement,
                 UElementalAuraComponent::DefaultAuraDuration, Caster.AsElementalTarget());
     }
     else
@@ -451,8 +454,10 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
     // S-7: 半徑依 DmgBonus 刻印動態計算（對應 Godot SpellCaster.cs:684 4+dmgBonus*3）
     const float NearbyR = WorldScale::Units(4.f + Mods.DmgBonus * 3.f);   // 格（原本當 tile）
 
-    if (!CachedEnemyMgr) return;
-    for (AEnemy* Enemy : CachedEnemyMgr->GetEnemies())
+    ISpellCasterHost* NearbyHost = GetHost();
+    UCombatantRegistrySubsystem* NearbyReg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!NearbyHost || !NearbyReg) return;
+    for (ICombatant* Enemy : NearbyReg->GetAllHostileTo(NearbyHost->HostCombatant()))
     {
         if (!Enemy || !Enemy->IsAlive()) continue;
         FGridPos EP = Enemy->GetPosition();
@@ -476,7 +481,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
-                Enemy->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
+                Enemy->AsActor()->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
                                         false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標要換成世界座標（原本直接當公分用）
         }
         if (Mods.PullDist > 0.f)
@@ -491,15 +496,15 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
-                Enemy->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
+                Enemy->AsActor()->SetActorLocation(WorldScale::TileToWorld(EPos, TW_Mods ? TW_Mods->Height : WorldScale::DefaultWorldHeight),
                                         false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標要換成世界座標（原本直接當公分用）
         }
 
         auto ApplyElem = [Enemy, EP, VW](ESkillElementType Elem)
         {
-            if (Enemy->AuraComp)
-                Enemy->AuraComp->ApplyImmediate(Elem,
-                    UElementalAuraComponent::DefaultAuraDuration, Enemy);
+            if (Enemy->GetAuraComp())
+                Enemy->GetAuraComp()->ApplyImmediate(Elem,
+                    UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
             if (VW) if (FTileWorld3D* TW = VW->GetTileWorld())
                 TW->ApplyElementalImpact(EP.X, EP.Y, EP.Z, Elem);
         };

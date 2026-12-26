@@ -55,6 +55,19 @@ public:
 
     // ── 立場（決定是否算「敵人」）────────────────────────────────
     virtual bool IsHostile() const = 0;
+    // ── 勢力與敵對關係（施法器解耦 步驟 3）────────────────────────
+    // GetFactionId：所屬勢力 Id（FName，資料驅動；沒有勢力＝NAME_None）。牽扯世界觀，之後會調整。
+    virtual FName GetFactionId() const { return NAME_None; }
+    // IsHostileTo：我對 Other 是否敵對（誰是「施法者的敵人」的唯一判定）。預設規則（定義在 ICombatant.cpp）：
+    //   ① 兩邊勢力 Id 都有、勢力關係表有明列 → 照表（敵對／中立／友好）；
+    //   ② 否則一方是玩家時＝另一方的 IsHostile()（與舊行為一致）；兩邊都不是玩家＝false。
+    // 個體暫時敵對（NPC 被某實體攻擊後對它敵對）由各類別覆寫補上。
+    virtual bool IsHostileTo(const ICombatant& Other) const;
+    // 技能查詢實體資訊用（AEnemy／NPC 覆寫成自己的法力；其餘 0）
+    virtual float GetEntityMp()    const { return 0.f; }
+    virtual float GetEntityMaxMp() const { return 0.f; }
+    // 技能強制位移（SpellHost 的 MoveEntity）：把實體放到指定 tile。預設不做事。
+    virtual void  ForceMoveToTile(FGridPos /*NewPos*/) {}
 
     // ── 佔位判定（Heavy 等大型生物覆寫為多格）──────────────────────
     virtual bool OccupiesTile(FGridPos Pos) const { return GetPosition() == Pos; }

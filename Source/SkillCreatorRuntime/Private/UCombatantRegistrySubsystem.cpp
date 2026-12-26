@@ -63,3 +63,12 @@ TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllHostile() const
     }
     return Out;
 }
+
+TArray<ICombatant*> UCombatantRegistrySubsystem::GetAllHostileTo(const ICombatant& Caster) const
+{
+    TArray<ICombatant*> Out;
+    for (ICombatant* C : Combatants)
+        if (C && C != &Caster && C->IsAlive() && Caster.IsHostileTo(*C))
+            Out.Add(C);
+    return Out;
+}

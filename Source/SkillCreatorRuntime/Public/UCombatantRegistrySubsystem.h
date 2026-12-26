@@ -28,6 +28,8 @@ public:
 
     // 回傳場景中所有 IsHostile()==true 且 IsAlive()==true 的 ICombatant
     TArray<ICombatant*> GetAllHostile() const;
+    // 場景中所有存活、且 Caster.IsHostileTo(它) 的 ICombatant（技能查「敵人」用；2026-12-27 施法器解耦 步驟 3）
+    TArray<ICombatant*> GetAllHostileTo(const ICombatant& Caster) const;
     // 場景中所有存活的 ICombatant（不分敵我，含玩家與 NPC）；領域、雷暴等現象用
     TArray<ICombatant*> GetAllAlive() const;
     // 由 Actor 找對應的 ICombatant（無 RTTI 不可 dynamic_cast；元件從 GetOwner() 取得實體時用）

@@ -4,6 +4,8 @@
 #include "SpellArray.h"
 #include "AbilityPointCalculator.h"
 #include "../SpellHost/SpellHost.h"
+#include "ICombatant.h"
+#include "FactionRelation.h"
 
 // 施法器解耦 步驟 0（docs/plan-spellcaster-decouple.md）：把 USpellCaster 目前「不碰世界也能驗」的行為鎖住，
 // 之後改認介面（步驟 2）、敵人查詢改標籤（步驟 3）時，這些必須維持不變。
@@ -82,6 +84,62 @@ bool FSpellCasterBaseline_GridConv::RunTest(const FString&)
     TestEqual(TEXT("正數截斷"), B.X, 2);
     TestEqual(TEXT("負數往 0 截斷"), B.Y, -1);
     TestEqual(TEXT("小數截斷"), B.Z, 0);
+    return true;
+}
+
+
+// ── 步驟 3：敵對判定的預設規則（ICombatant::IsHostileTo）與勢力關係表 ──
+namespace
+{
+    struct FFakeCombatant : ICombatant
+    {
+        ECreatureKind Kind; bool bHostile; FName Faction; FCharacterStats Stats;
+        FFakeCombatant(ECreatureKind K, bool H, FName F = NAME_None) : Kind(K), bHostile(H), Faction(F) {}
+        virtual FGridPos GetPosition() const override { return FGridPos(); }
+        virtual float GetHp() const override { return 1.f; }
+        virtual float GetMaxHp() const override { return 1.f; }
+        virtual bool IsAlive() const override { return true; }
+        virtual FCharacterStats& GetStats() override { return Stats; }
+        virtual const FCharacterStats& GetStats() const override { return Stats; }
+        virtual ECreatureKind GetCreatureKind() const override { return Kind; }
+        virtual UElementalAuraComponent* GetAuraComp() const override { return nullptr; }
+        virtual AActor* AsActor() override { return nullptr; }
+        virtual IElementalTarget* AsElementalTarget() override { return nullptr; }
+        virtual bool IsHostile() const override { return bHostile; }
+        virtual FName GetFactionId() const override { return Faction; }
+        virtual void ApplyFinalDamage(float) override {}
+        virtual void TakePhysicalDamage(float, const FCharacterStats*, AActor*, const FAttackerInfo*) override {}
+        virtual void TakeEnergyDamage(float, FName, const FCharacterStats*, const FAttackerInfo*) override {}
+        virtual void TakeElementalDamage(float, ESkillElementType, bool, const FCharacterStats*, const FAttackerInfo*) override {}
+    };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpellCasterBaseline_Hostility, "SkillCreatorRuntime.SpellCaster.Hostility.DefaultRules",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FSpellCasterBaseline_Hostility::RunTest(const FString&)
+{
+    FFactionRelationRegistry::Get().Clear();
+    FFakeCombatant Player(ECreatureKind::Player, false);
+    FFakeCombatant Beast(ECreatureKind::Beast, true);
+    FFakeCombatant HostileNpc(ECreatureKind::NPC, true);
+    FFakeCombatant NeutralNpc(ECreatureKind::NPC, false);
+    TestTrue (TEXT("玩家對敵對野獸敵對"),  Player.IsHostileTo(Beast));
+    TestTrue (TEXT("玩家對敵對 NPC 敵對"), Player.IsHostileTo(HostileNpc));
+    TestFalse(TEXT("玩家對中立 NPC 不敵對"), Player.IsHostileTo(NeutralNpc));
+    TestFalse(TEXT("對自己不敵對"), Player.IsHostileTo(Player));
+    TestFalse(TEXT("NPC 之間預設不敵對"), NeutralNpc.IsHostileTo(HostileNpc));
+    TestTrue (TEXT("敵對野獸對玩家敵對（對稱）"), Beast.IsHostileTo(Player));
+
+    // 勢力表：明列敵對 → 兩個中立 NPC 互相敵對；明列中立 → 蓋過預設的玩家對敵對者
+    FFakeCombatant A(ECreatureKind::NPC, false, TEXT("fa")), B(ECreatureKind::NPC, false, TEXT("fb"));
+    FFactionRelationRegistry::Get().SetRelation(TEXT("fa"), TEXT("fb"), EFactionRelation::Hostile);
+    TestTrue(TEXT("表列敵對（A→B）"), A.IsHostileTo(B));
+    TestTrue(TEXT("表列敵對對稱（B→A）"), B.IsHostileTo(A));
+    FFakeCombatant PlayerF(ECreatureKind::Player, false, TEXT("fp")), BeastF(ECreatureKind::Beast, true, TEXT("fq"));
+    FFactionRelationRegistry::Get().SetRelation(TEXT("fp"), TEXT("fq"), EFactionRelation::Neutral);
+    TestFalse(TEXT("表列中立蓋過預設"), PlayerF.IsHostileTo(BeastF));
+    FFactionRelationRegistry::Get().Clear();
+    TestTrue(TEXT("清空表後回到預設"), PlayerF.IsHostileTo(BeastF));
     return true;
 }
 

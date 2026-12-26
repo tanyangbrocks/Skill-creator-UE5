@@ -158,8 +158,9 @@ void ANPCCharacter::ApplyMeshFromRegistry()
 UElementalAuraComponent* ANPCCharacter::GetAuraComp() const { return AuraComp; }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
-void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* /*Attacker*/, const FAttackerInfo* AttackerInfo)
+void ANPCCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterStats* Atk, AActor* Attacker, const FAttackerInfo* AttackerInfo)
 {
+    NoteAttacker(Attacker);
     FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo);
 }
 
@@ -514,6 +515,7 @@ void ANPCCharacter::Tick(float DeltaTime)
         if (HostileCooldownRemaining <= 0.f)
             Disposition = ENPCDisposition::Neutral;
     }
+    if (LastAttackerRemaining > 0.f) LastAttackerRemaining -= DeltaTime;
     if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
     if (SpellCooldown > 0.f) SpellCooldown -= DeltaTime;
     if (Mp < MaxMp) Mp = FMath::Min(MaxMp, Mp + Behavior.MpRegenPerSec * DeltaTime);
@@ -761,4 +763,26 @@ FBodyBoxTile ANPCCharacter::GetBodyBoxTile() const
 bool ANPCCharacter::OccupiesTile(FGridPos Pos) const
 {
     return InBodyBox(GetPosition(), Pos, WorldScale::PlayerW / 2, WorldScale::PlayerH / 2, WorldScale::PlayerH / 2);
+}
+
+void ANPCCharacter::NoteAttacker(AActor* Attacker)
+{
+    if (!Attacker || Attacker == this) return;
+    LastAttacker = Attacker;
+    LastAttackerRemaining = HostileCooldownDuration;
+}
+
+bool ANPCCharacter::IsHostileTo(const ICombatant& Other) const
+{
+    // 個體暫時敵對：最近攻擊過我的實體，在 HostileCooldownDuration 內視為敵對（現有 Disposition 的延伸）
+    if (LastAttackerRemaining > 0.f && LastAttacker.IsValid())
+        if (const_cast<ICombatant&>(Other).AsActor() == LastAttacker.Get()) return true;
+    return ICombatant::IsHostileTo(Other);
+}
+
+void ANPCCharacter::ForceMoveToTile(FGridPos NewPos)
+{
+    GridPosition = NewPos;
+    SetActorLocation(WorldScale::TileToWorld(GridPosition,
+        CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
 }
