@@ -37,6 +37,7 @@
 #include "BiomeRegistry.h"
 #include "UnrealClient.h"
 #include "LandscapeProxy.h"
+#include "Containers/Ticker.h"
 #include "Mesh/RealtimeMeshPolyGroupUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -131,7 +132,10 @@ void AVoxelWorldActor::HideHighlight()
 
 // Floor division correct for negative numerators.
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
-static TSet<FIntVector> GHiddenLayerMCs;       // 目前被隱藏 section 的網格
+static TSet<FIntVector> GHiddenLayerMCs;
+// 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
+//   -NoLayerCull 關閉地下隱藏　-NoLightGate 發光格光源全亮（舊行為）　-NoEvict 不清遠處網格　-HideTerrain 啟動就隱藏地形　-LodOn 開遠景分級
+static bool GFlagNoLayerCull = false, GFlagNoLightGate = false, GFlagNoEvict = false, GFlagHideTerrain = false, GFlagLodOn = false, GFlagsInit = false;       // 目前被隱藏 section 的網格
 
 int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
 {
@@ -150,6 +154,24 @@ void AVoxelWorldActor::BeginPlay()
     // 網格頂點用絕對座標，Actor 必須在原點；關卡裡這個 Actor 曾被放在 (-3140,32370,0)，
     // 導致整片地形畫在 32 公里外而看不見。
     SetActorTransform(FTransform::Identity);
+    // 範本 Landscape 的隱藏原本只寫在 Tick 裡；開始畫面（GameFlowWidget）會暫停遊戲，暫停時 Actor 不 Tick，
+    // Landscape 就一直畫著，內顯上整個開始畫面卡死（2026-12-26 實測 GPU 99%、Voxel Tick 沒跑）。
+    // 改用核心 Ticker（暫停也會跑），每 0.5 秒隱藏一次。
+    if (bHideTemplateLandscape)
+    {
+        TWeakObjectPtr<AVoxelWorldActor> WeakThis(this);
+        FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis](float) -> bool
+        {
+            AVoxelWorldActor* A = WeakThis.Get();
+            if (!A || !A->GetWorld()) return false;
+            int32 Hidden = 0;
+            for (TActorIterator<ALandscapeProxy> It(A->GetWorld()); It; ++It)
+                if (!It->IsHidden()) { It->SetActorHiddenInGame(true); ++Hidden; }
+            static bool bLogged = false;
+            if (Hidden > 0 && !bLogged) { bLogged = true; UE_LOG(LogTemp, Log, TEXT("[LandscapeHide] 暫停中也隱藏範本 Landscape：本次 %d 個"), Hidden); }
+            return true;
+        }), 0.5f);
+    }
     // 不在此呼叫 InitializeWorldState()：placed actor 的 WorldSeed/WorldSaveDir 是
     // 編輯器 CDO 預設值（12345 / "World_0001"），真正的 seed/dir 由
     // ASkillCreatorGameMode::SpawnWorldAndMobs 呼叫 ReinitializeForWorld 設定。
@@ -300,6 +322,19 @@ void AVoxelWorldActor::InitializeWorldState()
 
 void AVoxelWorldActor::Tick(float DeltaTime)
 {
+    if (!GFlagsInit)
+    {
+        GFlagsInit = true;
+        GFlagNoLayerCull = FParse::Param(FCommandLine::Get(), TEXT("NoLayerCull"));
+        GFlagNoLightGate = FParse::Param(FCommandLine::Get(), TEXT("NoLightGate"));
+        GFlagNoEvict     = FParse::Param(FCommandLine::Get(), TEXT("NoEvict"));
+        GFlagHideTerrain = FParse::Param(FCommandLine::Get(), TEXT("HideTerrain"));
+        GFlagLodOn       = FParse::Param(FCommandLine::Get(), TEXT("LodOn"));
+        if (GFlagNoLayerCull) GLayerCullMode = 0;
+        if (GFlagHideTerrain && RMCComp) { RMCComp->SetVisibility(false); if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(false); }
+        UE_LOG(LogTemp, Log, TEXT("[Flags] 命令列診斷開關：NoLayerCull=%d NoLightGate=%d NoEvict=%d HideTerrain=%d LodOn=%d（命令列=%s）"),
+            GFlagNoLayerCull, GFlagNoLightGate, GFlagNoEvict, GFlagHideTerrain, GFlagLodOn, FCommandLine::Get());
+    }
     Super::Tick(DeltaTime);
     if (!bWorldStateInitialized) return;
 
@@ -712,7 +747,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     if ((GFrameCounter % 30) == 0)
     {
         const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
-        EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
+        if (!GFlagNoEvict) EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
 
         // 地下網格剔除：整個網格都在「該處最深地表」以下超過 N 格＝純地下洞穴，從地表看不到卻照畫。
         // 玩家在地表時隱藏這些網格（只切 section 可見性，網格與碰撞資料不動，隨時可恢復）；
@@ -770,7 +805,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         int32 LTotal = 0, LOn = 0, LToggled = 0, MaxPerMC = 0;
         for (TPair<FIntVector, TArray<UPointLightComponent*>>& KV : MCLightMap)
         {
-            const bool bWant = FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) <= LightMC;
+            const bool bWant = GFlagNoLightGate || FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) <= LightMC;
             MaxPerMC = FMath::Max(MaxPerMC, KV.Value.Num());
             for (UPointLightComponent* L : KV.Value)
             {
@@ -1049,7 +1084,7 @@ namespace
         double L1BuildMsMax = 0.0, FarBuildMsMax = 0.0, L1CaptureMsMax = 0.0;
         int32 ToL1 = 0, ToL0 = 0, L1Applied = 0, FarApplied = 0;
         double LastLog = 0.0, LastSeamLog = 0.0;
-        bool bEnabled = false;   // 預設關：先確認遊戲能正常開；F11 才開（2026-12-26 實測打包版卡在第一幀，原因待查）
+        bool bEnabled = GFlagLodOn;   // 預設關：先確認遊戲能正常開；F12 才開（2026-12-26 實測打包版卡在第一幀，原因待查）
     };
     TUniquePtr<FLodState> GLod;
 
@@ -1075,12 +1110,12 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     constexpr int32 SCSide = Side * 2;                                          // 超級柱邊長（tile）
     const double Now = FPlatformTime::Seconds();
 
-    // F11：分級開關（對照用）。關閉＝所有柱回到近圈、遠圈全部移除
+    // F12：分級開關（F1～F10 都有人用，F11 是引擎的全螢幕切換）（對照用）。關閉＝所有柱回到近圈、遠圈全部移除
     if (APlayerController* KPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
-        if (KPC->WasInputKeyJustPressed(EKeys::F11))
+        if (KPC->WasInputKeyJustPressed(EKeys::F12))
         {
             L.bEnabled = !L.bEnabled;
-            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] F11 遠景分級=%s"), L.bEnabled ? TEXT("開") : TEXT("關"));
+            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] F12 遠景分級=%s"), L.bEnabled ? TEXT("開") : TEXT("關"));
         }
 
     // ── 建立中圈／遠圈的 RMC 元件（不改 UCLASS 標頭，執行時建立） ──────────────────
