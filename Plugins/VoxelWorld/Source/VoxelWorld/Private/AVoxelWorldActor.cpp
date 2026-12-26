@@ -20,6 +20,8 @@
 #include "Kismet/GameplayStatics.h"
 #include <algorithm>
 #include "GreedyMesher.h"
+#include "WorldNoise.h"
+#include "BiomeRegistry.h"
 #include "WorldScale.h"
 #include "Chunk3D.h"
 #include "EngineUtils.h"
@@ -439,6 +441,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             LastCmp = CNow;
             const int32 PTX0 = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), PTZ0 = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
             const int32 Step = FMath::Max(1, FMath::RoundToInt(WorldScale::Units(6.f)));
+            const FWorldNoise CmpNoise(WorldSeed, TileWorld.Height);   // 出生點用預設 (0,0)；若與實際生成器不同，差距會在這裡看出來
             FString Out; int32 N = 0, Diff = 0, Bad = 0; int32 MaxAbs = 0;
             for (int32 dx = -1; dx <= 1; ++dx) for (int32 dz = -1; dz <= 1; ++dz)
             {
@@ -454,7 +457,8 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     }
                 if (DataY < 0) { ++Bad; Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%s "), X, Z, NoiseY, bLoaded ? TEXT("無") : TEXT("未載入")); continue; }
                 ++N; Diff += DataY - NoiseY; MaxAbs = FMath::Max(MaxAbs, FMath::Abs(DataY - NoiseY));
-                Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%d "), X, Z, NoiseY, DataY);
+                Out += FString::Printf(TEXT("(%d,%d)噪%d/海床%d/海洋%.2f/浮島%d/資料%d/%s "), X, Z, NoiseY, CmpNoise.SeabedY(X, Z), CmpNoise.OceanFactor(X, Z),
+                    CmpNoise.IsIsland(X, Z) ? 1 : 0, DataY, *FBiomeRegistry::QueryAt(CmpNoise, X, Z).BiomeId.ToString());
             }
             UE_LOG(LogTemp, Log, TEXT("[SurfaceCmp] 玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
                 PTX0, PTZ0, VoxelY, N, N ? float(Diff) / N : 0.f, MaxAbs, Bad, *Out);
