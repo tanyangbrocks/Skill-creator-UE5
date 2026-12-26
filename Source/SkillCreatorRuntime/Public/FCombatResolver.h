@@ -54,13 +54,13 @@ struct FCombatResolver
     //   Caster 為施法者實體，提供攻擊力懲罰、命中暴擊數值與身上元素；傳 nullptr 則只用傷害帶的元素。
     //   Hit（2026-12-26）：命中位置（選用）；有就依命中的身體部位套倍率、分部位防具、累計傷勢（docs/設定-身體部位.md）。
     static void DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                FName ManaTypeKey, const ICombatant* Caster, const FHitLocation* Hit = nullptr);
+                                FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit = nullptr);
 
     // 近戰命中位置（2026-12-26）：水平位置取目標身體中心；高度由攻擊者決定——
     //   玩家（傳入 PitchUpRad：視角向上為正）：眼睛高度＋tan(仰角)×水平距離，往上瞄就打到頭、往下瞄就打到腿；
     //   其他攻擊者（PitchUpRad＝0）：攻擊者身高的 0.55 處（胸口高度），打一般身高的目標＝軀幹。
     //   攻擊者或目標沒有身體方盒時回傳 None（不分部位）。
-    static FHitLocation MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad = 0.f);
+    static FDamageHitLocation MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad = 0.f);
 
     // 從攻擊者實體產生 FAttackerInfo（攻擊力懲罰＋元素集合）；傷害進入點的呼叫端用
     static FAttackerInfo MakeAttackerInfo(const ICombatant& Attacker);

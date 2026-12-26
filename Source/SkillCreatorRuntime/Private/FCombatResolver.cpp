@@ -62,7 +62,7 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
     float X = 0.f, Y = 0.f, Z = 0.f;
     BodyParts::ProjectHitUnits3(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>((B.FeetTile.Y - Info->Hit.Center.Y) / G), X, Y, Z);
     const FBodyPartDef* Part;
-    if (Info->Hit.Kind == FHitLocation::EKind::Area)
+    if (Info->Hit.Kind == FDamageHitLocation::EKind::Area)
     {
         const float Rad = Info->Hit.RadiusTiles / G;
         Part = Tab.ResolveArea(X - Rad, X + Rad, Y - Rad, Y + Rad, Z - Rad, Z + Rad);
@@ -305,7 +305,7 @@ void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FG
 }
 
 void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                      FName ManaTypeKey, const ICombatant* Caster, const FHitLocation* Hit)
+                                      FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit)
 {
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
@@ -464,11 +464,11 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     RecordInjury(Target, PH, Final);
 }
 
-FHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad)
+FDamageHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad)
 {
     const FBodyBoxTile A = Attacker.GetBodyBoxTile();
     const FBodyBoxTile T = Target.GetBodyBoxTile();
-    if (!A.bValid || !T.bValid) return FHitLocation();
+    if (!A.bValid || !T.bValid) return FDamageHitLocation();
     // 水平位置＝目標身體中心；高度（tile 空間 Y 向下）
     const float DX = static_cast<float>(T.FeetTile.X - A.FeetTile.X), DZ = static_cast<float>(T.FeetTile.Z - A.FeetTile.Z);
     const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
@@ -477,5 +477,5 @@ FHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICo
     else HeightAboveFeet = A.HeightTiles * 0.85f + FMath::Tan(FMath::Clamp(PitchUpRad, -1.2f, 1.2f)) * Dist;   // 玩家：眼睛高度＋仰角
     // 換成「目標腳底以上的高度」（兩者腳底不一定同高；tile 空間 Y 向下，高度＝腳底 Y − 點的 Y），並夾在目標身高內
     const float HitHeightOnTarget = FMath::Clamp(HeightAboveFeet + static_cast<float>(T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
-    return FHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
+    return FDamageHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
 }

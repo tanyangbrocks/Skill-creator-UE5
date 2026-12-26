@@ -11,6 +11,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "UGameAssetRegistry.h"
 #include "UObject/Class.h"
 
 APhysicalItemActor::APhysicalItemActor()
@@ -55,7 +56,18 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
     UStaticMesh* Mesh = nullptr;
     bool bNeedBasicShapeScale = false;
 
-    if (!Data.MeshPath.IsNull())
+    // 先查素材登記表（docs/plan-asset-registry.md AR-E）；查不到才走 MeshPath、慣例路徑、基本形狀
+    if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get())
+    {
+        if (const UEnum* E = StaticEnum<EItemId>())
+        {
+            const FString Name = E->GetNameStringByValue((int64)InItemId);
+            if (!Name.IsEmpty() && Name != TEXT("None"))
+                Mesh = Reg->ResolveItemMesh(FName(*Name));
+        }
+    }
+
+    if (!Mesh && !Data.MeshPath.IsNull())
         Mesh = Cast<UStaticMesh>(Data.MeshPath.TryLoad());
 
     if (!Mesh)

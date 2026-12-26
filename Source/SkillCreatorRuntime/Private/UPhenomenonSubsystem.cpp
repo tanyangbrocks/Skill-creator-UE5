@@ -168,7 +168,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
         const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
         if (Dmg <= 0.f) continue;
         // 範圍攻擊的命中部位（2026-12-26 已定）：爆炸範圍碰到軀幹＝全身被打中算軀幹；只擦到頭算頭；只擦到四肢算四肢
-        const FHitLocation Area = FHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
+        const FDamageHitLocation Area = FDamageHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
         if (Elements.Num() == 0)
             FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr, &Area);
         else

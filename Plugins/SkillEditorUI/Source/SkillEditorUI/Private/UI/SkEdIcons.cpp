@@ -1,5 +1,7 @@
 #include "UI/SkEdIcons.h"
 
+#include "SkEdAssetRegistry.h"
+
 #include "Engine/Texture2D.h"
 #include "Styling/SlateBrush.h"
 #include "UObject/UObjectGlobals.h"
@@ -33,12 +35,15 @@ namespace SkEdUI
 			return Found->Get();
 		}
 		TUniquePtr<FSlateBrush> Made;
+		// 先查登記表（資料資產）；表裡沒有才退回慣例路徑
+		UTexture2D* RegTex = nullptr;
+		if (const USkEdAssetRegistry* Reg = USkEdAssetRegistry::Get()) { RegTex = Reg->ResolveIcon(FName(*Key)); }
 		for (const FIconEntry& E : GIcons)
 		{
 			if (Key == UTF8_TO_TCHAR(E.Key))
 			{
 				const FString Asset = UTF8_TO_TCHAR(E.Asset);
-				UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset));
+				UTexture2D* Tex = RegTex ? RegTex : LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset));
 				if (!Tex)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[SkEdIcons] 載入貼圖失敗：key=%s asset=/Game/SkEdIcons/%s（還沒匯入？跑 scripts/import_skill_icons.py）"), *Key, *Asset);

@@ -27,6 +27,7 @@ public:
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	void LoadSampleForSnapshot() { LoadSample(); }   // 自動截圖測試用：載入示範圖後再截圖
 
 private:
 	// 版面

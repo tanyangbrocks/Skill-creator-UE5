@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "WorldScale.h"
+#include "MaterialType.h"
 
 // 結構（大結構）的資料定義與擺放結果（2026-12-25；docs/plan-biome-structure-generation.md P2-1）。
 // 設計：docs/設定-生物群系與地形.md §四、§十、§十一。
@@ -58,6 +59,11 @@ struct VOXELWORLD_API FStructureDef
 
     // 跨類距離（只需寫在其中一方；兩邊取較大者）
     TArray<FStructureCrossDistance> CrossDistances;
+
+    // ── 遠景（docs/plan-lod-terrain.md 階段 4；世界觀相關資料，之後會調整，演算法只認欄位）──
+    bool            bDrawInFarView = false;                       // 遠圈要不要畫簡化方塊（只有地表／空中層有意義）
+    EMaterialType   FarMat         = EMaterialType::Stone_Cobble; // 遠景方塊用的材質（沿用既有材質，顏色接近計畫採用的遠景色）
+    EMaterialType   FarMatOccupied = EMaterialType::Red_Clay;     // 被占領時的遠景材質（偏暗紅）；占領狀態接上遠景前先不使用
 };
 
 // 一座實際擺放的結構

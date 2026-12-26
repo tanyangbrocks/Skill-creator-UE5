@@ -24,6 +24,9 @@ struct SKILLCREATORRUNTIME_API FCharacterSaveData
     // 世界裡可能是地表，也可能是地底深處或半空中。記錄這組座標來自哪個世界的 Id，
     // 之後進另一個世界時才不會誤用，見 ASkillCreatorGameMode::StartGameplayWithWorld()。
     UPROPERTY() FString    LastWorldId;
+    // TilePosition 是 tile 座標，只在「存檔當時的 Grain」下對應到同一個實際位置。
+    // 0 = 舊存檔（沒有此欄位，當時唯一的 Grain 是 16）。與目前 Grain 不同 → 不信任 TilePosition。
+    UPROPERTY() int32      TileGrain     = 0;
     UPROPERTY() float      CurrentHp     = 100.f;
     UPROPERTY() float      CurrentMp     = 100.f;
     UPROPERTY() float      Stamina       = 100.f;
