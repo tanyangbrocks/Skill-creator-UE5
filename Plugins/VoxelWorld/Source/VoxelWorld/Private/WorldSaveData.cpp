@@ -1,6 +1,7 @@
 #include "WorldSaveData.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
+#include "WorldScale.h"
 
 FString FWorldSaveData::GetChunkPath(const FString& InWorldDir, int32 cx, int32 cy, int32 cz)
 {
@@ -11,11 +12,11 @@ bool FWorldSaveData::SaveMeta(const FString& Path) const
 {
     FString Content = FString::Printf(
         TEXT("Id=%s\nName=%s\nSeed=%d\nWorldDir=%s\n"
-             "SpawnX=%d\nSpawnY=%d\nSpawnZ=%d\nFirstEnter=%d\nLastPlayed=%s\nElapsedTicks=%lld\n"),
+             "SpawnX=%d\nSpawnY=%d\nSpawnZ=%d\nFirstEnter=%d\nLastPlayed=%s\nElapsedTicks=%lld\nGrain=%d\n"),
         *Id, *Name, Seed, *WorldDir,
         PlayerSpawn.X, PlayerSpawn.Y, PlayerSpawn.Z,
         bIsFirstEnter ? 1 : 0,
-        *LastPlayed.ToIso8601(), ElapsedTicks);
+        *LastPlayed.ToIso8601(), ElapsedTicks, WorldScale::GrainCurrent);
     return FFileHelper::SaveStringToFile(Content, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 }
 
@@ -24,6 +25,7 @@ bool FWorldSaveData::LoadMeta(const FString& Path, FWorldSaveData& Out)
     FString Content;
     if (!FFileHelper::LoadFileToString(Content, *Path)) return false;
 
+    Out.Grain = 16;  // 舊存檔沒有 Grain 欄位：當時唯一的 Grain 就是 16
     TArray<FString> Lines;
     Content.ParseIntoArrayLines(Lines);
     for (const FString& Line : Lines)
@@ -40,6 +42,16 @@ bool FWorldSaveData::LoadMeta(const FString& Path, FWorldSaveData& Out)
         else if (Key == TEXT("FirstEnter"))  Out.bIsFirstEnter = FCString::Atoi(*Val) != 0;
         else if (Key == TEXT("LastPlayed"))   FDateTime::ParseIso8601(*Val, Out.LastPlayed);
         else if (Key == TEXT("ElapsedTicks")) Out.ElapsedTicks = FCString::Atoi64(*Val);
+        else if (Key == TEXT("Grain"))        Out.Grain        = FCString::Atoi(*Val);
+    }
+    if (Out.Grain != WorldScale::GrainCurrent)
+    {
+        // tile 座標與 Grain 綁定：出生點（tile 座標）作廢，chunk 檔（Ver 3 檔頭有 Grain）讀檔時會被拒絕並重生成
+        UE_LOG(LogTemp, Warning, TEXT("[WorldSave] %s 的 Grain=%d 與目前 Grain=%d 不同，重設出生點，chunk 重新生成"),
+            *Path, Out.Grain, WorldScale::GrainCurrent);
+        Out.PlayerSpawn   = FIntVector(0, 0, 0);
+        Out.bIsFirstEnter = true;
+        Out.Grain         = WorldScale::GrainCurrent;
     }
     return true;
 }
