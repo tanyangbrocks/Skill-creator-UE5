@@ -596,6 +596,22 @@ bool FBodyPartTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("蹲下身高 1.2 格"), C.HeightUnits, 1.2f);
     TestEqual(TEXT("站立身高 2 格"), T.HeightUnits, 2.0f);
     TestEqual(TEXT("不認識的姿勢退回第一張（站立）"), S.Get(FName("Nope")).HeightUnits, 2.0f);
+    // 滑鏟（腳朝前橫躺）：Z 前方為正，頭在最後面、腿在最前面
+    const FBodyPartTable& SL = S.Get(BodyPostureId::Slide);
+    TestEqual(TEXT("滑鏟身體厚 0.5 格"), SL.HeightUnits, 0.5f);
+    TestTrue(TEXT("滑鏟：後方 −0.85＝頭"), Id(SL.FindByPoint(0.f, 0.25f, -0.85f)) == BodyPartId::Head);
+    TestTrue(TEXT("滑鏟：中段＝軀幹"), Id(SL.FindByPoint(0.f, 0.25f, -0.3f)) == BodyPartId::Torso);
+    TestTrue(TEXT("滑鏟：中段側邊＝臂"), Id(SL.FindByPoint(0.4f, 0.25f, -0.3f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("滑鏟：前方＝腿"), Id(SL.FindByPoint(-0.2f, 0.25f, 0.6f)) == BodyPartId::LegL);
+    TestTrue(TEXT("站立時前後位置不影響（同一點 Z＝−0.85 還是軀幹高度的判定看 Y）"), Id(T.FindByPoint(0.f, 1.2f, -0.85f)) == BodyPartId::Torso);
+    TestTrue(TEXT("滑鏟：腿的腳端是 Z 正向末端（鞋子）"), SL.Find(BodyPartId::LegL)->AlongFromFoot(0.25f, 0.95f) < 0.5f);
+    TestTrue(TEXT("滑鏟：靠臀端是褲子"), SL.Find(BodyPartId::LegL)->AlongFromFoot(0.25f, 0.2f) >= 0.5f);
+    TestTrue(TEXT("站立：靠腳底是鞋子"), T.Find(BodyPartId::LegL)->AlongFromFoot(0.1f, 0.f) < 0.5f);
+    TestTrue(TEXT("滑鏟：頭端的範圍攻擊只擦到頭"), Id(SL.ResolveArea(-0.1f, 0.1f, 0.f, 0.5f, -1.0f, -0.8f)) == BodyPartId::Head);
+    float PX = 0.f, PY = 0.f, PZ = 0.f;
+    BodyParts::ProjectHitUnits3(FVector2D(0, 0), FVector2D(0.6, 0.25), FVector2D(1, 0), 0.3f, PX, PY, PZ);
+    TestEqual(TEXT("面向 +X：前方 0.6 格＝Z 0.6"), PZ, 0.6f);
+    TestEqual(TEXT("面向 +X：右 0.25 格＝X 0.25"), PX, 0.25f);
     // 範圍攻擊（站立）
     TestTrue(TEXT("大範圍蓋到全身＝軀幹"), Id(T.ResolveArea(-0.5f, 0.5f, 0.f, 2.f)) == BodyPartId::Torso);
     TestTrue(TEXT("只擦到頭頂＝頭"), Id(T.ResolveArea(-0.1f, 0.1f, 1.8f, 2.f)) == BodyPartId::Head);

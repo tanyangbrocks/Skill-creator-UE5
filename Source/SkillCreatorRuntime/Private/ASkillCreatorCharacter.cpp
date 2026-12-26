@@ -805,6 +805,7 @@ FBodyBoxTile ASkillCreatorCharacter::GetBodyBoxTile() const
 
 FName ASkillCreatorCharacter::GetBodyPostureId() const
 {
+    if (MovementState == EPlayerMovementState::Sliding) return BodyPostureId::Slide;   // 滑鏟：腳朝前橫躺（2026-12-26）
     return (bIsCrouched || MovementState == EPlayerMovementState::Crouching) ? BodyPostureId::Crouch : BodyPostureId::Stand;
 }
 
@@ -2762,10 +2763,17 @@ void ASkillCreatorCharacter::UpdateBodyWater()
     {
         const FBodyPartDef* P = Tab.Find(PartId);
         if (!P) return false;
-        const float YMid = 0.5f * (P->Y0 + P->Y1);   // 部位中點離腳底的高度（格）
-        const int32 TX = FMath::RoundToInt(B.FeetTile.X);
-        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * static_cast<float>(WorldScale::GrainCurrent));
-        const int32 TZ = FMath::RoundToInt(B.FeetTile.Z);
+        // 部位中心：高度（Y）、左右（X，面向的右手邊）、前後（Z，面向的前方；滑鏟橫躺時頭與腿差 1～2 格）
+        const float G = static_cast<float>(WorldScale::GrainCurrent);
+        const float YMid = 0.5f * (P->Y0 + P->Y1);
+        const float XMid = 0.5f * (P->X0 + P->X1);
+        const float ZMid = (P->Z0 > -50.f && P->Z1 < 50.f) ? 0.5f * (P->Z0 + P->Z1) : 0.f;
+        const FVector2D Fw = B.FacingXZ.IsNearlyZero() ? FVector2D(1.0, 0.0) : B.FacingXZ.GetSafeNormal();
+        const FVector2D Rt(-Fw.Y, Fw.X);
+        const FVector2D XZ = FVector2D(B.FeetTile.X, B.FeetTile.Z) + Rt * (XMid * G) + Fw * (ZMid * G);
+        const int32 TX = FMath::RoundToInt(XZ.X);
+        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * G);
+        const int32 TZ = FMath::RoundToInt(XZ.Y);
         return FMaterialRegistry::IsWater(TW->GetTile(TX, TY, TZ));
     };
     bHeadInWater  = Wet(BodyPartId::Head);

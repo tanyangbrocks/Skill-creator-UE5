@@ -59,22 +59,21 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
     const float G = static_cast<float>(WorldScale::GrainCurrent);
     const FVector2D FeetXZ(B.FeetTile.X / G, B.FeetTile.Z / G);
     const FVector2D HitXZ(Info->Hit.Center.X / G, Info->Hit.Center.Z / G);
-    float X = 0.f, Y = 0.f;
-    BodyParts::ProjectHitUnits(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>((B.FeetTile.Y - Info->Hit.Center.Y) / G), X, Y);
+    float X = 0.f, Y = 0.f, Z = 0.f;
+    BodyParts::ProjectHitUnits3(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>((B.FeetTile.Y - Info->Hit.Center.Y) / G), X, Y, Z);
     const FBodyPartDef* Part;
     if (Info->Hit.Kind == FHitLocation::EKind::Area)
     {
         const float Rad = Info->Hit.RadiusTiles / G;
-        Part = Tab.ResolveArea(X - Rad, X + Rad, Y - Rad, Y + Rad);
+        Part = Tab.ResolveArea(X - Rad, X + Rad, Y - Rad, Y + Rad, Z - Rad, Z + Rad);
     }
     else
     {
-        Part = Tab.FindByPointClamped(X, Y);   // 沒打在身體方盒內（投射物 tile 與方盒邊緣有出入）就夾進方盒取最近的部位
+        Part = Tab.FindByPointClamped(X, Y, Z);   // 沒打在身體方盒內（投射物 tile 與方盒邊緣有出入）就夾進方盒取最近的部位
     }
     if (!Part) return R;
     R.Part = Part;
-    const float Span = Part->Y1 - Part->Y0;
-    R.YFrac = Span > KINDA_SMALL_NUMBER ? FMath::Clamp((Y - Part->Y0) / Span, 0.f, 1.f) : 0.5f;   // 命中點在該部位方盒內的高度比例
+    R.YFrac = Part->AlongFromFoot(Y, Z);   // 命中點沿部位長軸離腳端的比例（站、蹲沿 Y；滑鏟的腿沿 Z）
     return R;
 }
 
