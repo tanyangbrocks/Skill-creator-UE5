@@ -548,7 +548,7 @@ const PLANS = [
 ["B", "技能 UI 拆分", "plan-skill-ui-split.md", "已改方向並執行：新編輯器直接建在獨立外掛 SkillEditorUI（Runtime 類型，只依賴 AbilitySystem）；舊的 Editor 專用 SkillCreatorUI 外掛不動。", "SpellDescriptionGenerator 歸屬未決定；舊 SkillCreatorUI 日後是否淘汰未決定。", "面板穩定後再處理。", "頂", []],
 ["B", "戰鬥系統缺口補完", "plan-combat-gaps.md", "只有計畫：C1 攻擊力懲罰、C2 連擊、C3 吸血與反傷。", "C2、C3 的設計問題（見下方）。C1 可以直接做。", "你說開始，就先做 C1；全部會動傷害管線，須電腦 Build。", "核", [["C1 攻擊力懲罰", "todo"], ["C3 吸血反傷", "todo"], ["C2 連擊", "todo"]]],
 ["C", "積木編輯器 UMG 版重做", "（plans/mutable-singing-nova.md）", "Phase 0～8 完成（9/10），封裝後的 Shipping build 按 E 可用。技能編輯器的新做法是外掛 SkillEditorUI（節點圖），這個舊積木編輯器已不再開發。", "Phase 9：清理舊的 SGraphEditor 架構，會刪檔，要等你同意。", "等你同意清理，或維持凍結。", "核", []],
-["C", "NPC Brain", "plan-npc-brain.md", "M-NPC-0～4 與 6 完成：推理、身分、記憶、世界感知、Prompt 組裝、行動系統。", "M-NPC-5 玩家對話介面、7 自動批量生成、8 微調管線；IWorldInterface 接通。", "M-NPC-5。", "核", [["0 推理", "ok"], ["1 身分", "ok"], ["2 記憶", "ok"], ["3 感知", "ok"], ["4 Prompt", "ok"], ["5 對話介面", "todo"], ["6 行動", "ok"], ["7 批量生成", "todo"], ["8 微調", "todo"]]],
+["C", "NPC Brain", "plan-npc-brain.md", "M-NPC-0～4 與 6 完成：推理、身分、記憶、世界感知、Prompt 組裝、行動系統。2026-12-26 已寫（未編譯）：M-NPC-5 玩家對話介面、M-NPC-7 預先生成身分池。", "M-NPC-8 微調管線；5 與 7 要電腦端編譯與實機驗證。", "電腦端 Build 後實測對話介面。", "核", [["0 推理", "ok"], ["1 身分", "ok"], ["2 記憶", "ok"], ["3 感知", "ok"], ["4 Prompt", "ok"], ["5 對話介面（未編譯）", "wait"], ["6 行動", "ok"], ["7 批量生成（未編譯）", "wait"], ["8 微調", "todo"]]],
 ["C", "GPU CA（M-10）", "plan-m10-gpu-ca.md", "Phase 0（RDG spike）、Phase 1（Margolus 2×2×2 shader 逐行 port）、Phase 2（RDG 管線、Upload／Simulate／Download）都完成並通過自動測試；Phase 3 已串進 FTileWorld3D::Tick() 並 Build 通過。（2026-06-21）", "Phase 3 的 PIE 視覺驗證待補；Phase 4 效能驗證（Grain=16 先測）與 Phase 5 真正 async 讀回都未做。", "長期目標，沒有排期；要做先補 Phase 3 視覺驗證。", "核", []],
 ["C", "重力系統", "plan-gravity-system.md", "Phase 1-A 與 1-D 完成（核對計畫檔：3 項已勾）。", "Phase 2 FGravityZone 區域重力（要等技能系統的「重力領域」積木）、Phase 3 CA 方向向量抽象化（長期）。", "", "核", []],
 ["C", "材質物理", "plan-material-physics.md", "Phase 1 完成（計畫檔標示）。", "Phase 2～4 未做；有 1 個待決策：Density 用單一值加縮放係數，還是拆成 CaDensity 與 PhysicsDensity 兩欄位。", "", "核", []],
@@ -562,6 +562,8 @@ const PLANS = [
 ["C", "素材參照系統", "plan-asset-registry.md", "AR-A（TileMaterialRegistry 資料資產骨架）與 AR-B（GreedyMesher 以材質 ID 分組、AVoxelWorldActor 自動載入 /Game/Data/DA_TileMaterialRegistry）已完成；Content/Data 裡已有 DA_TileMaterialRegistry.uasset；三層 Mesh 後備路徑已做。", "每個 Entry 是否都填了材質（使用者手動）我沒核對；AR-C 多包層疊（mod 材質包的覆蓋與優先序）未做。", "", "核", []],
 ["E", "遷移總計畫 M-0～M-9", "plan-ue5-migration.md", "M-0～M-9 全完成。", "M-10 GPU CA（見上）。", "", "核", []],
 ["E", "NPC 基礎系統", "plan-base-npc-system.md", "全 8 步完成。", "", "", "核", []],
+["A", "NPC 通用架構（戰鬥、生存、武器與技能）", "plan-npc-framework.md", "2026-12-26 已寫（全部未編譯）：行為資料表、共用狀態機、右鍵互動與對話介面、敵對近戰走完整傷害管線、與玩家共用的生存系統（USurvivalComponent）、NPC 物品欄與裝備欄、自己吃喝躲危險、固有身份隨機武器／裝備／物品／技能組合（面板組得出的技能範本）、NPC 施放投射物與接觸技能。", "電腦端 Build 與實機驗證（尤其玩家吃東西、氧氣、飢餓規則被搬進共用組件）；NPC 只能執行投射物與接觸兩種容器；玩家探查技能未做。", "電腦端 Build＋測試；之後做施法器解耦。", "核", [["行為資料與狀態機（未編譯）", "wait"], ["互動與對話介面（未編譯）", "wait"], ["戰鬥接共用管線（未編譯）", "wait"], ["共用生存系統（未編譯）", "wait"], ["武器與技能組合（未編譯）", "wait"], ["完整技能（要先解耦施法器）", "todo"]]],
+["B", "施法器解耦（NPC 跑完整技能）", "plan-spellcaster-decouple.md", "2026-12-26 只有計畫：已讀過程式，技能核心早已分離，玩家耦合約 20 種成員；敵人查詢在技能路徑上還是舊的 AEnemyManager 遍歷，要補完成標籤查詢。", "尚未動工；USpellCaster 這層幾乎沒有自動測試，要先補保護網。3 個決定待你回覆（見等你決定）。", "你回覆後從步驟 0（補測試與實機清單）開始。", "核", [["0 補保護網（測試與實機清單）", "todo"], ["1 定義 ISpellCasterHost", "todo"], ["2 USpellCaster／SpellHost 改認介面（行為不變）", "todo"], ["3 敵人查詢改標籤（IsHostileTo）", "todo"], ["4 NPC 實作介面、換掉旁路", "todo"], ["5 文件收尾", "todo"]]],
 ["E", "物品分類與加工合成", "plan-item-crafting-system.md", "全 7 步完成。", "", "", "核", []],
 ["E", "UI 重設計", "plan-ui-redesign.md", "Stage 1～5 完成。", "", "", "核", []],
 ["E", "HUD 重設計", "plan-hud-redesign.md", "Phase 4 完成（HP／MP 圓環、異常狀態欄）。", "計畫檔 10 項未勾，勾選未更新。", "", "核", []],
@@ -581,6 +583,7 @@ const PLANS = [
 ["F", "其它參考文件", "plan-references.md、plan-roadmap.md、plan-gas-integration.md、plan-scale-world.md、plan-tile-scale.md、plan-3d-conversion.md、plan-mining-placement.md", "參考資料整理、路線圖、Godot 時期的尺度與 3D 化計畫。", "我只確認它們是參考或舊計畫，沒有逐份核對進度。採掘放置 R-1～R-3 在進度檔已勾完成。", "", "頂", []]
 ];
 const DECIDE = [
+["戰鬥系統缺口", "施法器解耦（docs/plan-spellcaster-decouple.md）：①步驟 4 要讓 NPC 掛完整 USpellCaster（簡單、帶著技能組等玩家專用東西），還是拆出不依賴玩家輸入的施法核心（建議拆）②NPC 的「等級」（能力點上限）怎麼給：固定值、行為資料欄位、依身份（建議行為資料欄位）③敵對關係現在只有「對玩家敵對」，之後要不要有 NPC 對 NPC、勢力對勢力（影響 IsHostileTo 的設計，先做最小版也行）"],
 ["地形與物品", "結構遠景顏色（docs/給電腦端-遠景確認清單.md §七）：城邦、火山、巨樹、沙漠神殿、浮空塔五個會畫的結構，建議顏色是我補的，可以嗎？被占領的城邦遠景要不要與正常城邦區分？遠景要不要畫樹與裝飾（電腦端預設不畫）？分級距離 48／96／192 格是否合適？"],
 ["戰鬥系統缺口", "身體部位（docs/設定-身體部位.md §八）：你已回覆多項（見戰鬥分頁），傷殘已定走 A 暫時重傷；剩：①傷殘的門檻與數值（單次 ≥25% 最大生命或累計 ≥60%、重傷 60 秒、跛行 −40% 等）是我補的，可以嗎②防具防禦已改成「直接加、不要係數」並重算裝備表（2026-12-26）：現在的戰鬥用面積加權平均（比例是我補的），部位系統做好後改成命中部位只吃該件③範圍攻擊沒碰軀幹但同時碰頭與四肢時取頭（我的做法）可以嗎④涉水 ×0.8、游泳 ×0.6 的數值。"],
 ["地形與物品", "操作臺（docs/設定-操作臺.md）：丹爐、蒲團、煉金桌、基因改造儀是占位，之後逐個展開。先請你看：①丹爐與煉金桌的分工（丹藥／藥水／金屬？）；火爐（2026-12-26 你加入：右鍵開烹飪介面）與熔爐的分工你已說明：熔爐＝冶煉、木炭、單一食材煮熟（像 Minecraft）；火爐＝烹飪（多食材料理）。尚待你決定：哪些算「煮熟」（生肉、生魚、蓮藕…）哪些算「烹飪」（麵包、湯、烤肉串、櫻花餅…）②蒲團的修煉體系面板是什麼、與現有空殼面板的關係③基因改造的對象④挖掉的階級與臺內有東西時怎麼辦⑤尺寸與配方。"],
