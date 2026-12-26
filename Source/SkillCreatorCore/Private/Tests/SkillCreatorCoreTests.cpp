@@ -686,6 +686,9 @@ bool FNPCBehaviorRegistryTest::RunTest(const FString&)
     TestTrue(TEXT("昏迷者出生昏迷、不反應"), FNPCBehaviorRegistry::Get(TEXT("Unconscious")).bStartsUnconscious
         && FNPCBehaviorRegistry::Get(TEXT("Unconscious")).OnHurt == ENPCHurtReaction::None);
     TestTrue(TEXT("商人有物品格"), FNPCBehaviorRegistry::Get(TEXT("CartMerchant")).GoodsSlots > 0);
+    TestTrue(TEXT("詩人出生帶食物"), Bard.StartItems.Num() > 0);
+    TestTrue(TEXT("攻擊力與出手間隔 > 0"), Bard.AttackPower > 0.f && Bard.AttackIntervalSec > 0.f);
+    TestTrue(TEXT("進食／喝水門檻在 0～100"), Bard.EatBelow > 0.f && Bard.EatBelow <= 100.f && Bard.DrinkBelow > 0.f && Bard.DrinkBelow <= 100.f);
     TArray<FName> Seen;
     for (const FNPCBehaviorDef& D : FNPCBehaviorRegistry::All())
     {

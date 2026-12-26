@@ -28,6 +28,11 @@
 #include "ASkillCreatorCharacter.h"
 #include "UInventoryComponent.h"
 #include "UNPCDialogueWidget.h"
+#include "UCharacterStateComponent.h"
+#include "USurvivalComponent.h"
+#include "UEquipmentComponent.h"
+#include "ItemRegistry.h"
+#include "MaterialRegistry.h"
 int32 ANPCCharacter::NextId = 1;
 
 ANPCCharacter::ANPCCharacter()
@@ -44,6 +49,10 @@ ANPCCharacter::ANPCCharacter()
     PerceptionComp    = CreateDefaultSubobject<UNPCPerceptionComponent>(TEXT("PerceptionComp"));
     AuraComp          = CreateDefaultSubobject<UElementalAuraComponent>(TEXT("AuraComp"));
     SpecialStatusComp = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
+    StateComp         = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
+    SurvivalComp      = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
+    InventoryComp     = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+    EquipmentComp     = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
     AbilitySystemComp = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComp"));
     AbilitySystemComp->SetIsReplicated(false);
     Attrs             = CreateDefaultSubobject<USkillCreatorAttributeSet>(TEXT("AttributeSet"));
@@ -65,6 +74,7 @@ void ANPCCharacter::BeginPlay()
 {
     Super::BeginPlay();
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);
+    if (SurvivalComp) SurvivalComp->Bind(this, [this](float Dmg) { ApplySurvivalDamage(Dmg); });
 
     CachedVoxelWorld = AVoxelWorldActor::FindInWorld(GetWorld());
     for (TActorIterator<AEnemyManager> It(GetWorld()); It; ++It) { CachedEnemyMgr = *It; break; }
@@ -101,7 +111,24 @@ void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId_In)
     Hp    = Behavior.MaxHp;
     HostileCooldownDuration = Behavior.HostileCooldownSec;
     bUnconscious = Behavior.bStartsUnconscious;
-    if (Behavior.GoodsSlots > 0) Goods.SetNum(Behavior.GoodsSlots);
+    // 生存數值隨機起始（飽足、口渴 60～100），免得同時出生的 NPC 同時餓、同時渴
+    if (StateComp)
+    {
+        StateComp->Hunger = FMath::FRandRange(60.f, UCharacterStateComponent::MaxHunger);
+        StateComp->Thirst = FMath::FRandRange(60.f, UCharacterStateComponent::MaxThirst);
+    }
+    // 出生攜帶物品進物品欄；可裝備的自動穿上（裝備欄與玩家同一套 UEquipmentComponent）
+    if (InventoryComp)
+    {
+        for (const TPair<EItemId, int32>& It : Behavior.StartItems)
+        {
+            const int32 Added = InventoryComp->TryAdd(It.Key, It.Value);
+            if (Added <= 0 || !EquipmentComp) continue;
+            if (!FItemRegistry::Get(It.Key).EquipSlot.IsNone())
+                for (int32 i = 0; i < InventoryComp->Slots.Num(); ++i)
+                    if (InventoryComp->Slots[i].ItemId == It.Key) { EquipmentComp->TryEquip(InventoryComp, i); break; }
+        }
+    }
 
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
     if (!Gen) return;
@@ -168,7 +195,7 @@ void ANPCCharacter::ApplyElementalAuraImmediate(ESkillElementType Elem, float Du
     if (AuraComp) AuraComp->ApplyImmediate(Elem, Duration, this);
 }
 
-void ANPCCharacter::TakeDamageAmount(float Amount)
+void ANPCCharacter::TakeDamageAmount(float Amount, bool bReact)
 {
     if (!IsAlive()) return;
     Amount = ActionBus.DispatchPlayerDamage(Amount);  // 傷害護盾/DeathGuard 攔截
@@ -177,9 +204,12 @@ void ANPCCharacter::TakeDamageAmount(float Amount)
 
     AFloatingDamageActor::Spawn(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 50.f), Amount);
 
+    if (!bReact) return;   // 環境、狀態持續傷害：只扣血，不觸發被攻擊反應
+
     // 被攻擊 → 依行為資料反應（Fight：轉敵對反擊；Flee：逃跑一段時間；None：不反應）。
     // docs/plan-base-npc-system.md §五「反擊後的恢復」
     EndTalk();   // 受傷即結束對話
+    if (SurvivalComp && SurvivalComp->bEating) SurvivalComp->CancelEat(nullptr);   // 吃到一半被打斷
     switch (Behavior.OnHurt)
     {
     case ENPCHurtReaction::Fight:
@@ -194,6 +224,72 @@ void ANPCCharacter::TakeDamageAmount(float Amount)
     }
     if (MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("被玩家攻擊"), /*bPermanent=*/false);
+}
+
+void ANPCCharacter::ApplySurvivalDamage(float Amount)
+{
+    if (!IsAlive() || Amount <= 0.f) return;
+    Hp = FMath::Max(0.f, Hp - Amount);
+}
+
+float ANPCCharacter::GetAttackPower() const
+{
+    return Stats.Power > 0.f ? Stats.Power : Behavior.AttackPower;
+}
+
+float ANPCCharacter::GetEquipmentPhysicalDefense() const
+{
+    return EquipmentComp ? EquipmentComp->GetAveragePhysicalDefense() : 0.f;
+}
+
+float ANPCCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, float YFracInPart) const
+{
+    return EquipmentComp ? EquipmentComp->GetPartPhysicalDefense(PartId, YFracInPart) : 0.f;
+}
+
+// 生存需求與危險（每 0.5 秒重算；AI 只讀旗標）。規則與玩家共用 USurvivalComponent，這裡只決定「NPC 何時去吃、去喝、躲」
+void ANPCCharacter::UpdateNeeds()
+{
+    bWantsEat = false; bWantsDrink = false; bInDanger = false; AvoidDir = FIntPoint(0, 0);
+    if (!IsAlive() || !SurvivalComp || !StateComp) return;
+
+    // 吃：飽足低於門檻 → 吃有 FoodSatiety 的；口渴低於門檻且有可喝的食物（FoodThirst）→ 優先吃它
+    EatPickSlot = -1;
+    if (!SurvivalComp->bEating)
+    {
+        if (SurvivalComp->NeedsWater(Behavior.DrinkBelow)) EatPickSlot = SurvivalComp->FindFoodSlot(/*bWantDrink=*/true);
+        if (EatPickSlot < 0 && SurvivalComp->NeedsFood(Behavior.EatBelow)) EatPickSlot = SurvivalComp->FindFoodSlot(false);
+    }
+    bWantsEat = SurvivalComp->bEating || (EatPickSlot >= 0 && StateComp->Hunger < UCharacterStateComponent::MaxHunger);
+
+    // 喝：口渴低於門檻且沒有可喝的物品 → 去水邊；回到 95 以上才停
+    const bool bThirsty = SurvivalComp->NeedsWater(Behavior.DrinkBelow);
+    const bool bDrinkingNow = bWantsDrinkLatch && StateComp->Thirst < 95.f;
+    bWantsDrinkLatch = bThirsty || bDrinkingNow;
+    bWantsDrink = bWantsDrinkLatch && SurvivalComp->FindFoodSlot(true) < 0;
+
+    // 危險：以自己為中心、半徑 R 的 8 個方向各取一點＋自己腳下；危險＝火／岩漿／有 DangerFlags 的地板
+    if (CachedVoxelWorld)
+        if (FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld())
+        {
+            auto Bad = [TW](int32 X, int32 Y, int32 Z) -> bool
+            {
+                const EMaterialType M = TW->GetTile(X, Y, Z);
+                if (M == EMaterialType::Fire || M == EMaterialType::Lava) return true;
+                return FMaterialRegistry::Get(TW->GetTile(X, Y + 1, Z)).DangerFlags != 0;
+            };
+            const int32 R = FMath::Max(2, WorldScale::UnitsI(0.25f));   // 0.25 格（只防「快踩到了」，不是遠距雷達）
+            FIntPoint Away(0, 0);
+            const FGridPos P = GridPosition;
+            if (Bad(P.X, P.Y, P.Z)) bInDanger = true;
+            for (int32 dx = -1; dx <= 1; ++dx)
+                for (int32 dz = -1; dz <= 1; ++dz)
+                {
+                    if (dx == 0 && dz == 0) continue;
+                    if (Bad(P.X + dx * R, P.Y, P.Z + dz * R)) { bInDanger = true; Away.X -= dx; Away.Y -= dz; }
+                }
+            AvoidDir = FIntPoint(FMath::Sign(Away.X), FMath::Sign(Away.Y));
+        }
 }
 
 // ── 擊退（2026-12-24；docs/設定-擊退.md）──────────────────────────────────
@@ -266,6 +362,11 @@ void ANPCCharacter::Tick(float DeltaTime)
     }
     if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
 
+    // 生存系統（與玩家同一個 USurvivalComponent）＋需求判斷
+    if (SurvivalComp) SurvivalComp->TickSurvival(DeltaTime, Disposition == ENPCDisposition::Hostile);
+    NeedsTimer -= DeltaTime;
+    if (NeedsTimer <= 0.f) { NeedsTimer = 0.5f; UpdateNeeds(); }
+
     // 對話中：玩家離開對話距離（或玩家不見了）就自動結束
     if (bTalking)
     {
@@ -294,8 +395,11 @@ ENPCState ANPCCharacter::GetNPCState() const
 {
     if (bUnconscious)                         return ENPCState::Unconscious;
     if (bTalking)                             return ENPCState::Talking;
+    if (bInDanger)                            return ENPCState::Avoid;
     if (bFleeRequested || FleeRemaining > 0.f) return ENPCState::Flee;
     if (Disposition == ENPCDisposition::Hostile) return ENPCState::Combat;
+    if (bWantsEat)                            return ENPCState::Eat;
+    if (bWantsDrink)                          return ENPCState::Drink;
     if (FollowTarget)                         return ENPCState::Follow;
     return ENPCState::Wander;
 }
@@ -333,17 +437,17 @@ void ANPCCharacter::EndTalk()
 
 int32 ANPCCharacter::GiveGoodsTo(ASkillCreatorCharacter* Player, EItemId Item, int32 Count)
 {
-    if (!Player || !Player->InventoryComp || Item == EItemId::None || Count <= 0) return 0;
+    if (!Player || !Player->InventoryComp || !InventoryComp || Item == EItemId::None || Count <= 0) return 0;
     int32 Given = 0;
-    for (FItemStack& S : Goods)
+    for (int32 i = 0; i < InventoryComp->Slots.Num() && Given < Count; ++i)
     {
+        const FItemStack& S = InventoryComp->Slots[i];
         if (S.ItemId != Item || S.Count <= 0) continue;
         const int32 Want = FMath::Min(S.Count, Count - Given);
         const int32 Placed = Player->InventoryComp->TryAdd(Item, Want);   // 回傳實際放進去的數量
-        S.Count -= Placed;
-        if (S.Count <= 0) S = FItemStack::Empty();
+        if (Placed > 0) InventoryComp->Consume(i, Placed);
         Given += Placed;
-        if (Given >= Count || Placed < Want) break;
+        if (Placed < Want) break;   // 玩家背包滿了
     }
     return Given;
 }
@@ -458,8 +562,9 @@ void ANPCCharacter::DispatchBrainAction(ENPCAction Action)
         // 把持有物品的第一格交給對話中（或最近）的玩家；ENPCAction 目前不帶「哪個物品」，之後 Parser 要加欄位
         ASkillCreatorCharacter* P = TalkPartner.Get();
         if (!P) P = Cast<ASkillCreatorCharacter>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
-        for (const FItemStack& S : Goods)
-            if (!S.IsEmpty()) { GiveGoodsTo(P, S.ItemId, 1); break; }
+        if (InventoryComp)
+            for (const FItemStack& S : InventoryComp->Slots)
+                if (!S.IsEmpty()) { GiveGoodsTo(P, S.ItemId, 1); break; }
         break;
     }
     }

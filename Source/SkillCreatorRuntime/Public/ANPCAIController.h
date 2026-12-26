@@ -37,6 +37,16 @@ private:
     void StepFollow       (ANPCCharacter* NPC, FTileWorld3D* TW);
     void StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW);
     void StepWander       (ANPCCharacter* NPC, FTileWorld3D* TW);
+    void StepAvoid        (ANPCCharacter* NPC, FTileWorld3D* TW);   // 迴避危險：往遠離危險的方向走
+    void StepToWater      (ANPCCharacter* NPC, FTileWorld3D* TW);   // 走向水邊
+
+    // 找水／喝水狀態（只有 Drink 狀態用）
+    bool      bHasWaterTarget = false;
+    FIntVector WaterTarget;
+    float     WaterSearchTimer = 0.f;   // 距離下次找水的倒數
+    float     WaterCheckTimer  = 0.f;   // 距離下次「是否已在水邊」判斷的倒數
+    bool      bAtWater         = false;
+    int32     WaterStuckSteps  = 0;
 
     // 共用：往 (Dx, Dz) 方向嘗試移動 NPC 一步，返回是否成功
     bool TryStep(ANPCCharacter* NPC, FTileWorld3D* TW, int32 Dx, int32 Dz);

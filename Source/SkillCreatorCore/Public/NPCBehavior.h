@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "ItemId.h"
 
 // NPC 子類的行為資料（2026-12-26；docs/plan-npc-framework.md）
 // 通用架構的第一步：NPC 的身體、AI、生成都讀這張表，新增一種 NPC 子類只要加一列資料，不必改 AI 程式。
@@ -36,6 +37,14 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     // 初始狀態與物品
     bool             bStartsUnconscious = false;   // 昏迷者：出生就昏迷（不遊蕩、不反應，仍可互動）
     int32            GoodsSlots         = 0;       // 持有物品格數（商人才有）；0＝沒有物品欄
+    // 戰鬥（2026-12-26：敵對時走完整傷害管線，這兩個值只是攻擊力與出手間隔）
+    float            AttackPower        = 5.f;     // 物理攻擊力（Stats.Power 大於 0 時以 Stats 為準）【我補的，待確認】
+    float            AttackIntervalSec  = 0.8f;    // 兩次出手的間隔（秒）【我補的，待確認】
+    // 生存需求（2026-12-26）：低於這個值就主動找東西吃／找水喝（飽足、口渴都是 0～100）
+    float            EatBelow           = 50.f;    // 【我補的，待確認】
+    float            DrinkBelow         = 50.f;    // 【我補的，待確認】
+    // 出生攜帶物品（進物品欄；可裝備的自動穿上）
+    TArray<TPair<EItemId, int32>> StartItems;
 };
 
 struct SKILLCREATORCORE_API FNPCBehaviorRegistry

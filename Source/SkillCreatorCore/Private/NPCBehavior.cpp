@@ -6,7 +6,10 @@ static TArray<FNPCBehaviorDef> BuildBehaviors()
     auto Add = [&Out](FName Id) -> FNPCBehaviorDef& { FNPCBehaviorDef& D = Out.AddDefaulted_GetRef(); D.SubtypeId = Id; return D; };
 
     // 游蕩詩人（唯一會被生成的子類；規格：可能出現在任何地方、做出任何行為，被攻擊會反擊）
-    { FNPCBehaviorDef& D = Add(TEXT("WanderingBard")); D.OnHurt = ENPCHurtReaction::Fight; D.InteractKind = TEXT("Talk"); }
+    { FNPCBehaviorDef& D = Add(TEXT("WanderingBard")); D.OnHurt = ENPCHurtReaction::Fight; D.InteractKind = TEXT("Talk");
+      D.StartItems.Add(TPair<EItemId,int32>(EItemId::ConsumableBerry, 3));       // 【我補的】隨身乾糧
+      D.StartItems.Add(TPair<EItemId,int32>(EItemId::EquipLeatherHelmet, 1));    // 【我補的】輕裝（可裝備的出生時自動穿上）
+      D.StartItems.Add(TPair<EItemId,int32>(EItemId::EquipLeatherArmor, 1)); }
 
     // ── 以下是示範資料列（子類「暫不實作」，不會被生成；數值我補的、之後依設計調整）──
     { FNPCBehaviorDef& D = Add(TEXT("CartMerchant"));    D.OnHurt = ENPCHurtReaction::Flee; D.InteractKind = TEXT("Trade"); D.GoodsSlots = 12; D.WanderRadiusUnits = 24.f; }

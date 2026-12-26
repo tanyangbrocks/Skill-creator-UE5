@@ -26,6 +26,10 @@ class UNPCMemoryComponent;
 class UNPCPerceptionComponent;
 class UElementalAuraComponent;
 class USpecialStatusComponent;
+class UCharacterStateComponent;
+class USurvivalComponent;
+class UInventoryComponent;
+class UEquipmentComponent;
 class AVoxelWorldActor;
 class AEnemyManager;
 class FWorldInterfaceAdapter;
@@ -46,11 +50,15 @@ enum class ENPCDisposition : uint8
 };
 
 // NPC 通用狀態機（2026-12-26；docs/plan-npc-framework.md §四）。由旗標與 Disposition 算出，AI 依它切換行為。
-// 優先序（高→低）：Unconscious > Talking > Flee > Combat > Follow > Wander
+// 優先序（高→低）：Unconscious > Talking > Avoid > Flee > Combat > Eat > Drink > Follow > Wander
 UENUM(BlueprintType)
 enum class ENPCState : uint8
 {
-    Wander, Talking, Flee, Follow, Combat, Unconscious
+    // 新值只能加在尾端（存檔／資料用到）
+    Wander, Talking, Flee, Follow, Combat, Unconscious,
+    Avoid,   // 迴避危險（腳下或身邊有火、岩漿、有害液體等）
+    Eat,     // 站著吃（物品欄有食物且飽足／口渴低於門檻）
+    Drink    // 走到水邊喝水
 };
 
 UCLASS()
@@ -110,6 +118,15 @@ public:
     TObjectPtr<UElementalAuraComponent> AuraComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<USpecialStatusComponent> SpecialStatusComp;
+    // 與玩家共用的系統（2026-12-26）：同一組生存規則、物品欄、裝備欄
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<UCharacterStateComponent> StateComp;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<USurvivalComponent> SurvivalComp;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<UInventoryComponent> InventoryComp;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<UEquipmentComponent> EquipmentComp;
 
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
     UPROPERTY() TObjectPtr<AEnemyManager>    CachedEnemyMgr;
@@ -162,10 +179,23 @@ public:
 
     ENPCState GetNPCState() const;
 
-    // 持有的物品（商人等；GiveItem 行動從這裡扣）
-    TArray<FItemStack> Goods;
-    // 把 Goods 的一部分交給玩家；回傳實際給出的數量
+    // 物品欄（InventoryComp，與玩家同一個組件）；GiveItem 行動從這裡扣。把一部分交給玩家，回傳實際給出的數量
     int32 GiveGoodsTo(ASkillCreatorCharacter* Player, EItemId Item, int32 Count);
+
+    // ── 生存需求（每 0.5 秒由 UpdateNeeds 重算；AI 讀這些旗標切換狀態）──
+    bool    bWantsEat   = false;   // 飽足／口渴低於門檻、且物品欄有對應食物
+    int32   EatPickSlot = -1;      // 要吃的槽位
+    bool    bWantsDrink = false;   // 口渴低於門檻、沒有可喝的物品 → 要去水邊（滿 95 才停，避免在門檻附近來回）
+    bool    bInDanger   = false;   // 身邊有危險
+    FIntPoint AvoidDir  = FIntPoint(0, 0);   // 迴避方向（tile 步，已朝遠離危險）
+    float   NeedsTimer  = 0.f;
+    bool    bWantsDrinkLatch = false;
+    void    UpdateNeeds();
+    // 命中攻擊力：Stats.Power > 0 以它為準，否則用行為資料
+    float   GetAttackPower() const;
+
+    // 生存傷害（飢餓、口渴、窒息等持續傷害）：只扣血，不觸發「被攻擊」的反應
+    void    ApplySurvivalDamage(float Amount);
 
     void BeginTalk(ASkillCreatorCharacter* Player);
     void EndTalk();
@@ -194,10 +224,12 @@ public:
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }
     virtual IElementalTarget*      AsElementalTarget()      override { return this; }
-    virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg); }
+    virtual void                   ApplyFinalDamage(float FinalDmg) override { TakeDamageAmount(FinalDmg, /*bReact=*/true); }   // 戰鬥管線命中 → 有「被打」反應
     virtual void                   RestoreHp(float Amount) override { if (Hp > 0.f) Hp = FMath::Min(MaxHp, Hp + FMath::Max(0.f, Amount)); }
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
     virtual bool IsNearDeathProtectionDisabled() const override;
+    virtual float GetEquipmentPhysicalDefense() const override;
+    virtual float GetEquipmentPhysicalDefenseForPart(FName PartId, float YFracInPart) const override;
     virtual float GetStatusHitRatePenalty() const override;
     virtual float GetStatusDefensePenalty()   const override;
     virtual float GetStatusEnergyDefensePenalty() const override;
@@ -226,7 +258,8 @@ public:
     bool IsMovementBlocked() const;
     FGridKnockbackMover KnockbackMover;
     virtual void ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
-    void TakeDamageAmount(float Amount);
+    // bReact＝true：被攻擊反應（反擊／逃跑／結束對話）。環境、狀態持續傷害（TakeDirectDamage）不反應
+    void TakeDamageAmount(float Amount, bool bReact = false);
 
     bool IsEnemy() const { return Disposition == ENPCDisposition::Hostile; }
 
@@ -241,7 +274,7 @@ public:
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()            const override { return UniqueId; }
-    virtual void  TakeDirectDamage(float Amount) override { TakeDamageAmount(Amount); }
+    virtual void  TakeDirectDamage(float Amount) override { TakeDamageAmount(Amount, /*bReact=*/false); }
 
     // ── ISnapshottable ────────────────────────────────────────────
     virtual FEntitySnapshot TakeSnapshot()                              const override;

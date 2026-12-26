@@ -1,12 +1,15 @@
 #include "ANPCAIController.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "ASkillCreatorCharacter.h"
+#include "USurvivalComponent.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "GridMoveTiming.h"
 #include "MaterialType.h"
 #include "EngineUtils.h"
+#include "FCombatResolver.h"
+#include "AttackerInfo.h"
 #include "Kismet/GameplayStatics.h"
 
 ANPCAIController::ANPCAIController()
@@ -50,6 +53,29 @@ void ANPCAIController::Tick(float DeltaTime)
     }
     if (State == ENPCState::Unconscious) return;
 
+    // 吃：站著吃（固定 1 秒；與玩家同一個 USurvivalComponent::BeginEat）
+    if (State == ENPCState::Eat)
+    {
+        if (NPC->SurvivalComp && !NPC->SurvivalComp->bEating && NPC->EatPickSlot >= 0)
+            NPC->SurvivalComp->BeginEat(NPC->EatPickSlot, /*bRequireActiveHotbar=*/false);
+        return;
+    }
+
+    // 喝：每 0.5 秒判斷一次「是否在水邊」（範圍 1.5 格），在就原地喝，不在就走向水
+    if (State == ENPCState::Drink && NPC->SurvivalComp)
+    {
+        WaterCheckTimer -= DeltaTime;
+        if (WaterCheckTimer <= 0.f)
+        {
+            WaterCheckTimer = 0.5f;
+            FIntVector Dummy;
+            bAtWater = NPC->SurvivalComp->FindWaterWithin(WorldScale::UnitsI(1.5f), 2, Dummy);
+        }
+        if (bAtWater) { NPC->SurvivalComp->DrinkTick(DeltaTime); return; }
+        WaterSearchTimer -= DeltaTime;
+    }
+    else { bHasWaterTarget = false; bAtWater = false; WaterStuckSteps = 0; }
+
     // 時間制移動：每走 1 遊戲單位的秒數由行為資料決定（Behavior.SecPerUnit），速度不隨 Grain、幀率改變
     const float SecPerUnit = NPC->Behavior.SecPerUnit > 0.f ? NPC->Behavior.SecPerUnit : MoveInterval;
     const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, DeltaTime, SecPerUnit);
@@ -57,6 +83,8 @@ void ANPCAIController::Tick(float DeltaTime)
     {
         switch (State)
         {
+        case ENPCState::Avoid:  StepAvoid(NPC, TW); break;
+        case ENPCState::Drink:  StepToWater(NPC, TW); break;
         case ENPCState::Flee:   StepFlee(NPC, TW); break;
         case ENPCState::Follow: StepFollow(NPC, TW); break;
         case ENPCState::Combat: StepCounterAttack(NPC, TW); break;
@@ -131,8 +159,12 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
     {
         if (AttackTimer <= 0.f)
         {
-            Player->TakeDirectDamage(NPC->Stats.Power);
-            AttackTimer = MoveInterval;   // 原本每個移動間隔（0.35 秒）打一次
+            // 走完整傷害管線（2026-12-26）：命中／閃避、防禦（含部位護甲）、暴擊、元素、命中部位與傷殘、擊退，
+            // 與野獸近戰同一套（ABeastCharacter::OnWindupEnd）；不再用 TakeDirectDamage 繞過
+            FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*NPC);
+            AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*NPC, *Player);
+            Player->TakePhysicalDamage(NPC->GetAttackPower(), &NPC->Stats, NPC, &AtkInfo);
+            AttackTimer = NPC->Behavior.AttackIntervalSec;
         }
         return;
     }
@@ -179,4 +211,52 @@ void ANPCAIController::StepWander(ANPCCharacter* NPC, FTileWorld3D* TW)
 
     if (!bMoved)
         NPC->bHasWanderTarget = false; // 卡住，放棄這個目標
+}
+
+// 迴避危險：NPC::UpdateNeeds 已算出 AvoidDir（遠離危險的方向）。先試那個方向，再試軸向，最後任何安全的鄰格
+void ANPCAIController::StepAvoid(ANPCCharacter* NPC, FTileWorld3D* TW)
+{
+    const int32 Dx = NPC->AvoidDir.X, Dz = NPC->AvoidDir.Y;
+    if (Dx != 0 || Dz != 0)
+    {
+        if (TryStep(NPC, TW, Dx, Dz)) return;
+        if (TryStep(NPC, TW, Dx, 0))  return;
+        if (TryStep(NPC, TW, 0, Dz))  return;
+    }
+    // 自己站在危險上（或方向被擋）：隨機找一個能走的鄰格
+    static const int32 Dirs[8][2] = { {1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,-1},{1,-1},{-1,1} };
+    const int32 Start = FMath::RandRange(0, 7);
+    for (int32 i = 0; i < 8; ++i)
+    {
+        const int32* D = Dirs[(Start + i) % 8];
+        if (TryStep(NPC, TW, D[0], D[1])) return;
+    }
+}
+
+// 走向水邊：每 3 秒在 16 格內找最近的水（取樣間隔 1/4 格）；被擋住太久就放棄、稍後重找
+void ANPCAIController::StepToWater(ANPCCharacter* NPC, FTileWorld3D* TW)
+{
+    if (!NPC->SurvivalComp) return;
+    if (!bHasWaterTarget)
+    {
+        if (WaterSearchTimer > 0.f) return;
+        WaterSearchTimer = 3.f;
+        FIntVector W;
+        if (NPC->SurvivalComp->FindWaterWithin(WorldScale::UnitsI(16.f), FMath::Max(2, WorldScale::GrainCurrent / 4), W))
+        {
+            WaterTarget = W; bHasWaterTarget = true; WaterStuckSteps = 0;
+        }
+        else
+        {
+            StepWander(NPC, TW);   // 附近沒水：照常遊蕩，邊走邊找
+            return;
+        }
+    }
+    const FGridPos Cur = NPC->GridPosition;
+    const int32 Dx = FMath::Sign(WaterTarget.X - Cur.X);
+    const int32 Dz = FMath::Sign(WaterTarget.Z - Cur.Z);
+    bool bMoved = TryStep(NPC, TW, Dx, Dz);
+    if (!bMoved) bMoved = TryStep(NPC, TW, Dx, 0);
+    if (!bMoved) bMoved = TryStep(NPC, TW, 0, Dz);
+    if (!bMoved && ++WaterStuckSteps > 12) { bHasWaterTarget = false; WaterStuckSteps = 0; }   // 卡住：放棄這個目標，3 秒後重找
 }

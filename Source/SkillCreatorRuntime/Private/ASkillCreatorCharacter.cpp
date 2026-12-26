@@ -14,6 +14,7 @@
 #include "AbnormalStatusEffects.h"
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
+#include "USurvivalComponent.h"
 #include "UEquipmentComponent.h"
 #include "UCombatStateSubsystem.h"
 #include "UGameClockSubsystem.h"
@@ -124,6 +125,7 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     SpellCasterComp    = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
     InventoryComp   = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+    SurvivalComp    = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     EquipmentComp   = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
     PotionBagComp   = CreateDefaultSubobject<UPotionBagComponent>(TEXT("PotionBagComp"));
     MapComp         = CreateDefaultSubobject<UMapComponent>(TEXT("MapComp"));
@@ -161,6 +163,19 @@ void ASkillCreatorCharacter::BeginPlay()
     ApplyLocomotionAnim();
 
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);
+    if (SurvivalComp)
+    {
+        SurvivalComp->Bind(this, [this](float Dmg) { TakeDirectDamage(Dmg); });
+        SurvivalComp->OnFoodMp = [this](float Mp)
+        {
+            if (ActiveManaSlots.Num() > 0)
+                ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + Mp);
+        };
+        SurvivalComp->OnEatInterrupted = [](const TCHAR* Why)
+        {
+            if (GEngine) GEngine->AddOnScreenDebugMessage(9904, 1.5f, FColor::Yellow, Why);
+        };
+    }
     CurrentHp = Stats.MaxHpBase;
     CurrentMp = Stats.MaxMpBase;
 
@@ -430,62 +445,16 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             Clock->Advance(DeltaTime);
     }
 
-    float SurvivalDamage = StateComp->TickState(DeltaTime, bInCombat);
-
-    // Phase C-5：氧氣歸零 → 套用 FSuffocationStatus（週期傷害 MaxHP×15%/0.5s，不停止瀕死，可致命）
-    // FSuffocationStatus::OnProcess 接管傷害後，StateComp 的 OxygenCriticalDamage 貢獻需從
-    // SurvivalDamage 裡扣除，避免雙重傷害（兩個路徑不能同時生效）。
-    if (SpecialStatusComp)
+    // 生存規則（飽足／口渴／氧氣／進食／身體泡水）已移到共用的 USurvivalComponent（2026-12-26，玩家與 NPC 同一套）
+    if (SurvivalComp)
     {
-        const bool bSuffocating = StateComp->IsSuffocating();
-        const bool bHasSuff     = SpecialStatusComp->HasStatus(AbnormalStatusId::Suffocation);
-        if (bSuffocating && !bHasSuff)
-        {
-            SpecialStatusComp->ApplyStatus(MakeUnique<FSuffocationStatus>());
-        }
-        else if (!bSuffocating && bHasSuff)
-        {
-            SpecialStatusComp->RemoveStatus(AbnormalStatusId::Suffocation);
-        }
-        else if (bSuffocating && bHasSuff)
-        {
-            // FSuffocationStatus 已接管：從 SurvivalDamage 扣除 StateComp 的氧氣危急傷害貢獻
-            SurvivalDamage = FMath::Max(0.f,
-                SurvivalDamage - UCharacterStateComponent::OxygenCriticalDamage * DeltaTime);
-        }
+        SurvivalComp->TickSurvival(DeltaTime, bInCombat);
+        bHeadInWater  = SurvivalComp->bHeadInWater;
+        bTorsoInWater = SurvivalComp->bTorsoInWater;
+        bLegsInWater  = SurvivalComp->bLegsInWater;
+        bEating       = SurvivalComp->bEating;
     }
-
-    // 身體各部位泡水（2026-12-26）：頭在水裡才消耗氧氣（歸零附加窒息狀態，下面已有）；內傷讓最大生命變小時夾住現有生命
-    UpdateBodyWater();
-    StateComp->bIsOxygenDeprived = bHeadInWater;
-    if (CurrentHp > GetMaxHp()) CurrentHp = GetMaxHp();
-
-    TickEating(DeltaTime);
-
-    // 飽足不足（2026-12-25 你定；docs/設定-食物與藥水.md §八）：
-    //  ① 飽足 <30：每 3 秒加 1 層虛弱（每層照虛弱原規則獨立倒數 3 秒）；回到 30 以上只是不再加。
-    //  ② 飽足＝0：套用「飢餓」（每秒 5% 最大生命、所有回血無效），飽足 >0 就移除。
-    if (SpecialStatusComp)
-    {
-        if (StateComp->IsHungerWeak())
-        {
-            HungerWeakTimer -= DeltaTime;
-            if (HungerWeakTimer <= 0.f)
-            {
-                SpecialStatusComp->ApplyStatus(MakeUnique<FWeaknessStatus>());
-                HungerWeakTimer = UCharacterStateComponent::HungerWeakInterval;
-            }
-        }
-        else HungerWeakTimer = 0.f;
-
-        const bool bStarving = StateComp->IsStarving();
-        const bool bHasStarv = SpecialStatusComp->HasStatus(AbnormalStatusId::Starvation);
-        if (bStarving && !bHasStarv)       SpecialStatusComp->ApplyStatus(MakeUnique<FStarvationStatus>());
-        else if (!bStarving && bHasStarv)  SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
-    }
-
-    if (SurvivalDamage > 0.f)
-        TakeDirectDamage(SurvivalDamage);
+    if (CurrentHp > GetMaxHp()) CurrentHp = GetMaxHp();   // 內傷讓最大生命變小時夾住現有生命
 
     // AuraComp->Process 已由 UElementalAuraComponent::TickComponent 自動呼叫（Bug 1 fix）
     ActionBus.Update(DeltaTime);
@@ -850,17 +819,8 @@ FName ASkillCreatorCharacter::GetBodyPostureId() const
 
 float ASkillCreatorCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, float YFracInPart) const
 {
-    // 防具分部位（你已定 2026-12-26）：直接加、不乘係數；沒穿的部位＝0。腿的上半吃褲子、下半吃鞋子（YFracInPart＝命中點在腿方盒內的高度比例）
-    if (!EquipmentComp) return 0.f;
-    auto D = [this](const TCHAR* Slot) -> float
-    {
-        const EItemId Id = EquipmentComp->GetEquipped(FName(Slot));
-        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
-    };
-    if (PartId == BodyPartId::Head) return D(TEXT("Helmet"));
-    if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) return D(TEXT("Armor"));
-    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFracInPart < 0.5f ? D(TEXT("Boots")) : D(TEXT("Pants"));
-    return GetEquipmentPhysicalDefense();
+    // 防具分部位（你已定 2026-12-26）：直接加、不乘係數；沒穿的部位＝0。與 NPC 共用 UEquipmentComponent 的實作
+    return EquipmentComp ? EquipmentComp->GetPartPhysicalDefense(PartId, YFracInPart) : 0.f;
 }
 
 FGridPos ASkillCreatorCharacter::GetPosition() const
@@ -2381,8 +2341,8 @@ void ASkillCreatorCharacter::UseConsumable()
             if (GEngine) GEngine->AddOnScreenDebugMessage(9903, 2.f, FColor::Yellow, TEXT("吃不下"));
             return;
         }
-        // 開始吃：固定 1 秒，結束時才消耗與生效（FinishEating）
-        bEating = true; EatTimer = EatSeconds; EatSlot = Idx;
+        // 開始吃：固定 1 秒，結束時才消耗與生效（USurvivalComponent::FinishEat）
+        if (SurvivalComp && SurvivalComp->BeginEat(Idx, /*bRequireActiveHotbar=*/true)) bEating = true;
         return;
     }
 
@@ -2397,46 +2357,7 @@ void ASkillCreatorCharacter::UseConsumable()
     }
 }
 
-// ── 食用（固定 1 秒；2026-12-25）──────────────────────────────────────────
-void ASkillCreatorCharacter::CancelEating(const TCHAR* Why)
-{
-    bEating = false; EatTimer = 0.f; EatSlot = -1;
-    if (GEngine) GEngine->AddOnScreenDebugMessage(9904, 1.5f, FColor::Yellow, Why);
-}
-
-void ASkillCreatorCharacter::TickEating(float DeltaTime)
-{
-    if (!bEating) return;
-    // 中斷條件【我補的，待確認】：死亡、換了手持物、食物沒了、被行動封鎖（暈眩、結凍等）
-    const bool bSlotOk = InventoryComp && InventoryComp->ActiveHotbarIndex == EatSlot
-        && InventoryComp->Slots.IsValidIndex(EatSlot) && !InventoryComp->Slots[EatSlot].IsEmpty()
-        && FItemRegistry::Get(InventoryComp->Slots[EatSlot].ItemId).bIsFood;
-    if (!IsAlive() || !bSlotOk) { CancelEating(TEXT("吃到一半被打斷")); return; }
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { CancelEating(TEXT("吃到一半被打斷")); return; }
-    EatTimer -= DeltaTime;
-    if (EatTimer <= 0.f) FinishEating();
-}
-
-void ASkillCreatorCharacter::FinishEating()
-{
-    const int32 Idx = EatSlot;
-    bEating = false; EatTimer = 0.f; EatSlot = -1;
-    if (!InventoryComp || !StateComp || !InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
-    const FItemData FoodData = FItemRegistry::Get(InventoryComp->Slots[Idx].ItemId);
-    if (!FoodData.bIsFood) return;
-    InventoryComp->Consume(Idx, 1);
-    // 順序：先恢復飽足並解除飢餓，附帶回血才結算（飢餓期間回血無效，所以要先解除；我補的，待確認）
-    StateComp->RestoreHunger(FoodData.FoodSatiety);
-    if (FoodData.FoodThirst > 0.f) StateComp->RestoreThirst(FoodData.FoodThirst);
-    if (StateComp->Hunger > 0.f && SpecialStatusComp)
-        SpecialStatusComp->RemoveStatus(AbnormalStatusId::Starvation);
-    if (FoodData.FoodHeal > 0.f) RestoreHp(FoodData.FoodHeal);
-    if (FoodData.FoodMp > 0.f && ActiveManaSlots.Num() > 0)
-        ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + FoodData.FoodMp);
-    // 物品元素施加到自身
-    if (AuraComp && FoodData.Element != ESkillElementType::None)
-        AuraComp->ApplyImmediate(FoodData.Element, UElementalAuraComponent::DefaultAuraDuration, this);
-}
+// ── 食用規則已移到 USurvivalComponent（2026-12-26）──
 
 // 滑鼠右鍵鬆開：重置 rising-edge 狀態，讓下次按下能再次觸發放置（對應 Main.cs:1255 _rightWasPressed）
 void ASkillCreatorCharacter::OnPlaceReleased()
@@ -2828,37 +2749,6 @@ bool ASkillCreatorCharacter::IsHealingBlocked() const { return SpecialStatusComp
 float ASkillCreatorCharacter::HealingMultiplier() const { return SpecialStatusComp ? 1.f - SpecialStatusComp->TotalHealingPenalty : 1.f; }
 float ASkillCreatorCharacter::GetMaxHp() const { return Stats.MaxHpBase * (SpecialStatusComp ? 1.f - SpecialStatusComp->TotalMaxHpPenalty : 1.f); }
 
-// 身體部位泡水判定（2026-12-26）：頭（0.85～1.0 的中點）→ 氧氣；軀幹（0.45～0.85 的中點）→ 游泳；腿（0～0.45 的中點）→ 涉水
-void ASkillCreatorCharacter::UpdateBodyWater()
-{
-    bHeadInWater = bTorsoInWater = bLegsInWater = false;
-    if (!CachedVoxelWorld) return;
-    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
-    const FBodyBoxTile B = GetBodyBoxTile();
-    if (!B.bValid) return;
-    const FBodyPartTable& Tab = GetBodyPartTable();
-    auto Wet = [&](FName PartId) -> bool
-    {
-        const FBodyPartDef* P = Tab.Find(PartId);
-        if (!P) return false;
-        // 部位中心：高度（Y）、左右（X，面向的右手邊）、前後（Z，面向的前方；滑鏟橫躺時頭與腿差 1～2 格）
-        const float G = static_cast<float>(WorldScale::GrainCurrent);
-        const float YMid = 0.5f * (P->Y0 + P->Y1);
-        const float XMid = 0.5f * (P->X0 + P->X1);
-        const float ZMid = (P->Z0 > -50.f && P->Z1 < 50.f) ? 0.5f * (P->Z0 + P->Z1) : 0.f;
-        const FVector2D Fw = B.FacingXZ.IsNearlyZero() ? FVector2D(1.0, 0.0) : B.FacingXZ.GetSafeNormal();
-        const FVector2D Rt(-Fw.Y, Fw.X);
-        const FVector2D XZ = FVector2D(B.FeetTile.X, B.FeetTile.Z) + Rt * (XMid * G) + Fw * (ZMid * G);
-        const int32 TX = FMath::RoundToInt(XZ.X);
-        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * G);
-        const int32 TZ = FMath::RoundToInt(XZ.Y);
-        return FMaterialRegistry::IsWater(TW->GetTile(TX, TY, TZ));
-    };
-    bHeadInWater  = Wet(BodyPartId::Head);
-    bTorsoInWater = Wet(BodyPartId::Torso);
-    bLegsInWater  = Wet(BodyPartId::LegL);
-}
 bool ASkillCreatorCharacter::IsNearDeathProtectionDisabled() const { return SpecialStatusComp && SpecialStatusComp->bNoNearDeathProtection; }
 float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialStatusComp ? SpecialStatusComp->TotalHitRatePenalty : 0.f; }
 
@@ -2882,14 +2772,6 @@ float ASkillCreatorCharacter::GetMaxMp() const
 
 float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
 {
-    // 直接加（不乘係數）：每件防禦 × 它保護的面積比例，加總成平均物理防禦；身體部位系統做好後改成命中部位只吃該件
-    if (!EquipmentComp) return 0.f;
-    auto D = [this](const TCHAR* Slot) -> float
-    {
-        const EItemId Id = EquipmentComp->GetEquipped(FName(Slot));
-        return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
-    };
-    return D(TEXT("Helmet")) * GearData::HitShareHelmet + D(TEXT("Armor")) * GearData::HitShareChest
-         + D(TEXT("Pants")) * GearData::HitSharePants + D(TEXT("Boots")) * GearData::HitShareBoots;
+    return EquipmentComp ? EquipmentComp->GetAveragePhysicalDefense() : 0.f;
 }
 

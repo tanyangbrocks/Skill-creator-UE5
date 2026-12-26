@@ -42,6 +42,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInventoryComponent;
 class UEquipmentComponent;
+class USurvivalComponent;
 class AVoxelWorldActor;
 class AEnemyManager;
 class AEnemy;
@@ -222,6 +223,10 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UEquipmentComponent> EquipmentComp;
 
+    // 共用生存系統（飽足／口渴／氧氣／進食／身體泡水；玩家與 NPC 同一個組件）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<USurvivalComponent> SurvivalComp;
+
     // S-6 接口（stub — 藥水袋系統完成後子類覆寫）
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UPotionBagComponent> PotionBagComp;
@@ -352,10 +357,9 @@ private:
     bool  IsHealingBlocked() const;
     float HealingMultiplier() const;   // 1 − 內傷的回血懲罰（2026-12-26）
     // 身體各部位是否泡在水裡（2026-12-26；docs/設定-身體部位.md §六）：頭→氧氣、軀幹→游泳、腿→涉水
+    // （2026-12-26 起規則在共用的 USurvivalComponent；這三個旗標是每幀從組件複製過來的唯讀鏡像，涉水減速等舊程式還在讀）
     bool  bHeadInWater = false, bTorsoInWater = false, bLegsInWater = false;
-    void  UpdateBodyWater();
     static constexpr float WadeSpeedMult = 0.8f;   // 涉水（只有腿在水裡）移速倍率【我補的，待確認】；軀幹也在水裡＝游泳，沿用水材質的黏滯（Stickyness 0.3＝×0.7）   // 飢餓期間回血無效（定義在 .cpp，避免標頭需要 USpecialStatusComponent 完整型別）
-    float HungerWeakTimer = 0.f;   // 飽足 <30 時距離下一層虛弱的倒數（0＝立刻加）
     FTimerHandle RegenTimerHandle;
 
     // S-4 防禦/彈反計時器（6 幀 @ 60fps ≈ 100ms）
@@ -438,13 +442,8 @@ private:
     void UseConsumable();
     // 食用（2026-12-25 你定）：固定 1 秒；期間可做不需要用手的動作（移動、跳躍、閃避等），
     // 用手的動作（採掘、放置、攻擊、防禦、再使用道具）被擋。吃的「動作」（動畫）之後加，時間固定 1 秒。
-    static constexpr float EatSeconds = 1.f;
+    // 進食規則已移到共用的 USurvivalComponent（玩家與 NPC 同一套）；bEating 是每幀從組件複製的鏡像，供「吃東西時手被占用」的判斷讀
     bool  bEating   = false;
-    float EatTimer  = 0.f;
-    int32 EatSlot   = -1;
-    void  TickEating(float DeltaTime);
-    void  FinishEating();
-    void  CancelEating(const TCHAR* Why);
 
     // 放置目標格是否被玩家/敵人佔據（對應 Main.cs:1654 OccupiedByEntity）
     bool IsTileOccupiedByEntity(const FIntVector& Pos) const;
