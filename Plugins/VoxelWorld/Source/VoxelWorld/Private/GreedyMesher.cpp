@@ -284,7 +284,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         }
     }
 
-    static const bool bFlipWinding = FParse::Param(FCommandLine::Get(), TEXT("FlipWinding"));
+    static const bool bOldWinding = FParse::Param(FCommandLine::Get(), TEXT("OldWinding"));
     PendingQuads.StableSort([](const FPendingQuad& A, const FPendingQuad& B){ return A.Mat < B.Mat; });
     for (const FPendingQuad& Q : PendingQuads)
     {
@@ -292,7 +292,10 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         const int32 V1 = PosBuilder.Add(Q.P[1]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, 0.f));  ColorBuilder.Add(Q.Col);
         const int32 V2 = PosBuilder.Add(Q.P[2]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, Q.W));  ColorBuilder.Add(Q.Col);
         const int32 V3 = PosBuilder.Add(Q.P[3]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(0.f, Q.W));  ColorBuilder.Add(Q.Col);
-        if ((Q.Facing == 1) != bFlipWinding)   // 診斷旗標 -FlipWinding：全部面的繞向反過來（驗證「朝上的面不顯示」是否為繞向問題）
+        // 2026-12-27 修正：UE 的正面是「一般叉積 (b-a)×(c-a) 與法線反向」（引擎 KismetProceduralMeshLibrary::GenerateBoxMesh 的 +Z 面：
+    // v0=(-X,+Y,+Z) v1=(+X,+Y,+Z) v3=(-X,-Y,+Z)，叉積 = -Z，法線 = +Z）。先前的繞向讓叉積與法線同向，六個方向全是背面，
+    // 單面材質下朝向相機的面全被剔除（頂面不顯示、只看到遠側內面）。預設改為引擎正確繞向；-OldWinding 可退回舊繞向做對照。
+    if ((Q.Facing == 1) == bOldWinding)
         {
             TriBuilder.Add(TIndex3<uint32>(V0, V1, V2));
             TriBuilder.Add(TIndex3<uint32>(V0, V2, V3));

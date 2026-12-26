@@ -1,3 +1,5 @@
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "FarTerrainMesher.h"
 #include "WorldNoise.h"
 #include "BiomeRegistry.h"
@@ -156,6 +158,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
     TRealtimeMeshStreamBuilder<TIndex3<uint32>> TriBuilder(StreamSet.AddStream(FRealtimeMeshStreams::Triangles, GetRealtimeMeshBufferLayout<TIndex3<uint32>>()));
     TRealtimeMeshStreamBuilder<uint32, uint16> PolyGroupBuilder(StreamSet.AddStream(FRealtimeMeshStreams::PolyGroups, GetRealtimeMeshBufferLayout<uint16>()));
 
+    static const bool bOldWinding = FParse::Param(FCommandLine::Get(), TEXT("OldWinding"));
     Quads.StableSort([](const FFarQuad& A, const FFarQuad& B) { return A.Mat < B.Mat; });
     for (const FFarQuad& Q : Quads)
     {
@@ -163,7 +166,8 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
         const int32 V1 = PosBuilder.Add(Q.P[1]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, 0.f));  ColorBuilder.Add(Q.Col);
         const int32 V2 = PosBuilder.Add(Q.P[2]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(Q.H, Q.W));  ColorBuilder.Add(Q.Col);
         const int32 V3 = PosBuilder.Add(Q.P[3]); TangentBuilder.Add(Q.Tang); UVBuilder.Add(FVector2f(0.f, Q.W));  ColorBuilder.Add(Q.Col);
-        if (Q.Facing == 1) { TriBuilder.Add(TIndex3<uint32>(V0, V1, V2)); TriBuilder.Add(TIndex3<uint32>(V0, V2, V3)); }
+        // 2026-12-27：同 GreedyMesher，UE 正面＝叉積與法線反向；預設改為正確繞向，-OldWinding 退回舊繞向
+        if ((Q.Facing == 1) == bOldWinding) { TriBuilder.Add(TIndex3<uint32>(V0, V1, V2)); TriBuilder.Add(TIndex3<uint32>(V0, V2, V3)); }
         else               { TriBuilder.Add(TIndex3<uint32>(V0, V2, V1)); TriBuilder.Add(TIndex3<uint32>(V0, V3, V2)); }
         PolyGroupBuilder.Add(Q.Mat);
         PolyGroupBuilder.Add(Q.Mat);

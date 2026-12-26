@@ -157,6 +157,10 @@ static TSet<FIntVector> GHiddenLayerMCs;
 static void BenchMakeInvincible(APawn* Pawn)
 {
     if (!Pawn) return;
+    // 血量設極大值會被角色的回血邏輯夾回最大值，擋不住落地傷害；改成限制下落速度（約 5 公尺/秒），落地傷害在安全閾值內
+    if (ACharacter* Ch = Cast<ACharacter>(Pawn))
+        if (UCharacterMovementComponent* Mv = Ch->GetCharacterMovement())
+            if (Mv->Velocity.Z < -500.f) Mv->Velocity.Z = -500.f;
     if (FFloatProperty* P = FindFProperty<FFloatProperty>(Pawn->GetClass(), TEXT("CurrentHp")))
     {
         const float Cur = P->GetPropertyValue_InContainer(Pawn);
