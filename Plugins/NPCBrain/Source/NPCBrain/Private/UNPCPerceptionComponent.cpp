@@ -3,6 +3,7 @@
 #include "NPCMemoryTypes.h"
 #include "IWorldInterface.h"
 #include "ICreature.h"
+#include "WorldScale.h"
 
 UNPCPerceptionComponent::UNPCPerceptionComponent()
 {
@@ -13,38 +14,60 @@ void UNPCPerceptionComponent::TickPerception(float DeltaTime, FGridPos OwnerPos)
 {
 	if (!WorldInterface) return;
 
+	if (bScanActive)
+	{
+		StepScan();
+		return;
+	}
+
 	TimeAccumulator += DeltaTime;
 	if (TimeAccumulator < PerceptionIntervalSeconds) return;
 	TimeAccumulator = 0.f;
 
-	PerformPerceptionTick(OwnerPos);
+	BeginScan(OwnerPos);
+	StepScan();
 }
 
-void UNPCPerceptionComponent::PerformPerceptionTick(FGridPos OwnerPos)
+void UNPCPerceptionComponent::BeginScan(FGridPos OwnerPos)
 {
-	FNPCWorldSnapshot Current;
+	ScanOrigin      = OwnerPos;
+	ScanRadiusTiles = FMath::Max(1, WorldScale::UnitsI(PerceptionRadius));
+	ScanNextY       = OwnerPos.Y - ScanRadiusTiles;
+	ScanSnapshot    = FNPCWorldSnapshot();
+	ScanMaterials.Reset();
 
-	for (ICreature* C : WorldInterface->GetEntitiesNear(OwnerPos, (float)PerceptionRadiusTiles))
+	for (ICreature* C : WorldInterface->GetEntitiesNear(OwnerPos, (float)ScanRadiusTiles))
 	{
 		if (C && C->IsAlive())
-			Current.NearbyCreatureIds.Add(C->GetCreatureId());
+			ScanSnapshot.NearbyCreatureIds.Add(C->GetCreatureId());
 	}
+	bScanActive = true;
+}
 
-	// O(Radius^3) tile scan — fine for a handful of NPCs at modest radius; a
-	// candidate for optimization (e.g. chunk-level hazard tracking) if NPC
-	// count grows large. Chebyshev distance for the radius test, consistent
-	// with the AI attack-range convention (see FGridPos::ChebyshevDistance).
-	for (int32 dx = -PerceptionRadiusTiles; dx <= PerceptionRadiusTiles; ++dx)
-	for (int32 dy = -PerceptionRadiusTiles; dy <= PerceptionRadiusTiles; ++dy)
-	for (int32 dz = -PerceptionRadiusTiles; dz <= PerceptionRadiusTiles; ++dz)
-	{
-		const FGridPos Probe(OwnerPos.X + dx, OwnerPos.Y + dy, OwnerPos.Z + dz);
-		if (OwnerPos.ChebyshevDistance(Probe) > PerceptionRadiusTiles) continue;
+// 每次呼叫掃幾層水平切片（約 50 萬格），整個立方體分成數幀掃完；Chebyshev 距離＝方盒。
+void UNPCPerceptionComponent::StepScan()
+{
+	const int32 Side         = 2 * ScanRadiusTiles + 1;
+	const int32 LayersPerRun = FMath::Max(1, 500000 / (Side * Side));
+	const int32 LastY        = ScanOrigin.Y + ScanRadiusTiles;
+	const int32 Y1           = FMath::Min(ScanNextY + LayersPerRun - 1, LastY);
 
-		const EMaterialType Mat = WorldInterface->GetMaterialAt(Probe);
+	WorldInterface->CollectMaterialsInBox(
+		FGridPos(ScanOrigin.X - ScanRadiusTiles, ScanNextY, ScanOrigin.Z - ScanRadiusTiles),
+		FGridPos(ScanOrigin.X + ScanRadiusTiles, Y1,        ScanOrigin.Z + ScanRadiusTiles),
+		ScanMaterials);
+
+	ScanNextY = Y1 + 1;
+	if (ScanNextY > LastY) FinishScan();
+}
+
+void UNPCPerceptionComponent::FinishScan()
+{
+	bScanActive = false;
+	FNPCWorldSnapshot Current = MoveTemp(ScanSnapshot);
+	for (EMaterialType Mat : ScanMaterials)
 		if (FNPCPerceptionLogic::IsHazardMaterial(Mat))
 			Current.HazardMaterials.AddUnique(Mat);
-	}
 
 	if (bHasSnapshot)
 	{

@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 
 // 撞擊傷害（設定：docs/設定-擊退.md §六；2026-12-24 你同意沿用動能、數值先用暫代值）
 //
@@ -8,8 +9,8 @@
 //   質量＝FCharacterStats::Mass（人型預設 70）
 // 傷害 = max(0, K × (E − E_安全))。再只吃「物理防禦、物理減傷」（FCombatResolver::DealImpactDamage；不閃避、不暴擊、不吃元素抗性）。
 //
-// 遊戲內的重力：角色移動元件的有效重力 = 980 cm/s² × (TileSizeCm ÷ 30)，換成「格/s²」＝ 980 ÷ 30 ≈ 32.67 格/s²（與 Grain 無關，
-// 再乘 GlobalGravityScale）。玩家高 32 格、跳躍高 3 格。
+// 遊戲內的重力（2026-12-25 起）：角色有效重力 30 遊戲單位/s²（舊值 2.04）、跳高 1.25 單位；單位「格」＝遊戲單位。
+// 下面「格」的說明是舊文字（舊重力與 tile 數），數值關係見 FallDamage 的換算。
 //
 // ⚠️ 下面兩個常數是【暫代值，待確認】，依「墜落 48 格（1.5 個玩家身高）以內不扣血、240 格（7.5 個玩家身高）約扣 100 點」反推
 //   （質量 70、g ＝ 32.67 格/s²；落下 h 格時 E ＝ 質量 × g × h）：
@@ -19,14 +20,31 @@
 //   （以下是舊值的反推說明）參考落點：80 格 ≈ 17 點、160 格 ≈ 59 點、240 格 ≈ 101 點（玩家 100 血）。
 namespace ImpactDamage
 {
-    inline constexpr float DamageCoefficient = 3.0e-4f;   // K（暫代；2026-12-25 調高）
-    inline constexpr float SafeEnergy        = 7.0e4f;    // E_安全（暫代；2026-12-25 調低）
+    // 動能的速度一律換成「遊戲單位/秒」再算（與 Grain 無關）。以下兩個常數是原本以 tile/秒（Grain 16）校準值 ×256／÷256：
+    //   K ＝ 3.0e-4 × 256、E_安全 ＝ 7.0e4 ÷ 256；Grain 16 的結果與先前完全相同。
+    inline constexpr float DamageCoefficient = 3.0e-4f * 256.f;   // K（暫代；2026-12-25 調高）
+    inline constexpr float SafeEnergy        = 7.0e4f / 256.f;    // E_安全（暫代；2026-12-25 調低）
+    // 墜落專用（2026-12-25 重力改成 30 單位/s²，是舊重力的 14.7 倍）：同樣的落下高度，動能變 14.7 倍，
+    // 所以墜落的 K 除以比例、E_安全 乘以比例，「落下高度 → 傷害」的關係維持原樣（起扣約 1.9 單位、3 單位 12 點…）；
+    // 撞擊（被擊退、投擲）仍用上面的 K、E_安全。
+    inline constexpr float GravityRatio     = WorldScale::GravityCmPerSec2 / WorldScale::LegacyGravityCmPerSec2;
+    inline constexpr float FallCoefficient  = DamageCoefficient / GravityRatio;
+    inline constexpr float FallSafeEnergy   = SafeEnergy * GravityRatio;
+    inline float ToUnitSpeed(float TilesPerSec) { return TilesPerSec / static_cast<float>(WorldScale::GrainCurrent); }
 
     // 撞擊動能（速度單位：格/秒；取絕對值，方向無關）
     inline float KineticEnergy(float Mass, float NormalSpeedTilesPerSec)
     {
         const float M = FMath::Max(0.f, Mass);
-        return 0.5f * M * NormalSpeedTilesPerSec * NormalSpeedTilesPerSec;
+        const float V = ToUnitSpeed(NormalSpeedTilesPerSec);
+        return 0.5f * M * V * V;
+    }
+
+    // 墜落傷害（真實傷害）：速度 tile/秒
+    inline float FallDamage(float Mass, float NormalSpeedTilesPerSec)
+    {
+        const float V = NormalSpeedTilesPerSec / static_cast<float>(WorldScale::GrainCurrent);
+        return FMath::Max(0.f, FallCoefficient * (0.5f * FMath::Max(0.f, Mass) * V * V - FallSafeEnergy));
     }
 
     // 撞擊傷害（真實傷害）
@@ -53,7 +71,8 @@ namespace ImpactDamage
         FCollisionDamage R;
         const bool bWallA = MassA <= 0.f, bWallB = MassB <= 0.f;
         if (bWallA && bWallB) return R;
-        const float V2 = RelativeSpeedTilesPerSec * RelativeSpeedTilesPerSec;
+        const float Vu = ToUnitSpeed(RelativeSpeedTilesPerSec);
+        const float V2 = Vu * Vu;
         if (bWallB) { R.DamageA = DamageFromEnergy(0.5f * MassA * V2); return R; }
         if (bWallA) { R.DamageB = DamageFromEnergy(0.5f * MassB * V2); return R; }
         const float Total = 0.5f * (MassA * MassB / (MassA + MassB)) * V2;

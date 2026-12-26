@@ -18,8 +18,9 @@ public:
 
     // Per-frame: apply pending async chunks, disk-load or generate nearby
     // chunks, run CA sim.
+    // DeltaTime：CA 以固定頻率步進（TickCa），傳 0＝跑 1 步
     void Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-              int32 StreamRadius, int32 CARadius);
+              int32 StreamRadius, int32 CARadius, float DeltaTime = 0.f);
 
     // Save dirty chunks and evict far ones (saving on eviction).
     void SaveAndEvict(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,

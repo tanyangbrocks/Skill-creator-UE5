@@ -30,7 +30,7 @@ ADebrisActor::ADebrisActor()
     // 撿取偵測球（G-10）
     PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
     PickupSphere->SetupAttachment(RootComponent);
-    PickupSphere->SetSphereRadius(WorldScale::TileSizeCm * 3.f);
+    PickupSphere->SetSphereRadius(WorldScale::GeCm(1.5f));   // 1.5 格（原 3 tile＝19 cm），與掉落物撿取半徑一致
     PickupSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     PickupSphere->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
@@ -88,8 +88,8 @@ void ADebrisActor::Tick(float DeltaTime)
         if (Carrier.IsValid())
         {
             FVector HoldPos = Carrier->GetActorLocation()
-                + Carrier->GetActorForwardVector() * WorldScale::TileSizeCm * 2.f
-                + FVector(0.f, 0.f, WorldScale::TileSizeCm * 1.f);
+                + Carrier->GetActorForwardVector() * WorldScale::GeCm(0.75f)   // 前方 0.75 格（原 2 tile＝12 cm，在膠囊裡面）
+                + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
         return;  // 攜帶中不計 Age，也不自毀

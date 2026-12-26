@@ -22,6 +22,8 @@
 #include "ElementalReactionTable.h"
 #include "GearData.h"
 #include "RecipeRegistry.h"
+#include "BodyPart.h"
+#include "BodyInjury.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -319,6 +321,14 @@ bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
     TestTrue(TEXT("240 格約 144 點"),
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
+    // 墜落專用（2026-12-25 新重力 30 單位/s²）：落下高度 → 傷害的關係與舊重力相同，且與 Grain 無關
+    {
+        const float GNew = WorldScale::GravityCmPerSec2 / WorldScale::TileSizeCm;   // tile/s²
+        TestEqual(TEXT("墜落：1.9 單位以內不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(1.8f), GNew)), 0.f);
+        TestTrue(TEXT("墜落：3 單位約 12 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(3.f), GNew)), 11.9f, 1.f));
+        TestTrue(TEXT("墜落：10 單位約 89 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(10.f), GNew)), 88.8f, 1.5f));
+        TestEqual(TEXT("正常跳高 1.25 單位落地不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(WorldScale::JumpHeightUnits), GNew)), 0.f);
+    }
     // 質量越大、速度越快，傷害越大
     const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
     TestTrue(TEXT("質量加倍傷害變大"), ImpactDamage::Damage(140.f, V) > ImpactDamage::Damage(70.f, V));
@@ -348,9 +358,9 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     TestEqual(TEXT("抗擊退 1（霸體）→ 免疫"),      Knockback::Distance(8.f, 70.f, 1.f), 0.f);
     TestEqual(TEXT("擊退力 0 → 不擊退"),          Knockback::Distance(0.f, 70.f, 0.f), 0.f);
     // 歷時
-    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(8.f), 0.31f, 0.001f));
+    TestTrue(TEXT("8 格歷時 0.31 秒"),            FMath::IsNearlyEqual(Knockback::Duration(WorldScale::Units(8.f)), 0.31f, 0.001f));
     TestEqual(TEXT("歷時下限 0.15"),              Knockback::Duration(0.f), 0.15f);
-    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(100.f), 0.6f);
+    TestEqual(TEXT("歷時上限 0.6"),               Knockback::Duration(WorldScale::Units(100.f)), 0.6f);
     // 群體衰減
     TestEqual(TEXT("爆心衰減 1"),                 Knockback::Falloff(0.f, 10.f), 1.f);
     TestEqual(TEXT("半徑一半衰減 0.5"),           Knockback::Falloff(5.f, 10.f), 0.5f);
@@ -365,18 +375,18 @@ bool FSkillCreatorCoreTest_Knockback::RunTest(const FString&)
     TestTrue(TEXT("起始速度 = 2D÷T"),              FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(8.f, 0.31f, 0.f), 16.f / 0.31f, 0.01f));
     // 動量傳遞：由初速反推位移（與 SpeedTilesPerSec 互為反函數）
     {
-        const float D30 = Knockback::DistanceForInitialSpeed(30.f);
-        TestTrue(TEXT("初速 30 格/秒 → 3.21 格"),   FMath::IsNearlyEqual(D30, 3.214f, 0.01f));
-        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), 30.f, 0.05f));
-        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(75.f), 22.5f, 0.01f));
-        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(100.f), 30.f, 0.01f));
+        const float D30 = Knockback::DistanceForInitialSpeed(WorldScale::Units(30.f));
+        TestTrue(TEXT("初速 30 單位/秒 → 3.21 單位"),   FMath::IsNearlyEqual(D30, WorldScale::Units(3.214f), 0.1f));
+        TestTrue(TEXT("反推後起始速度回到 30"),       FMath::IsNearlyEqual(Knockback::SpeedTilesPerSec(D30, Knockback::Duration(D30), 0.f), WorldScale::Units(30.f), 0.5f));
+        TestTrue(TEXT("初速 75 兩段公式相接 22.5 格"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(75.f)), WorldScale::Units(22.5f), 0.1f));
+        TestTrue(TEXT("初速 100 → 30 格（歷時封頂 0.6）"), FMath::IsNearlyEqual(Knockback::DistanceForInitialSpeed(WorldScale::Units(100.f)), WorldScale::Units(30.f), 0.1f));
         TestEqual(TEXT("共同速度：質量相同、一動一靜 → 一半"), Knockback::CommonVelocity(70.f, 20.f, 70.f, 0.f), 10.f);
         TestEqual(TEXT("共同速度：迎面等速等質量 → 0"),      Knockback::CommonVelocity(70.f, 20.f, 70.f, -20.f), 0.f);
-        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), 3.f);
-        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), 12.f);
-        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(6.f), 6.f);
-        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(16.f), 16.f);
-        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(40.f), 40.f);
+        TestEqual(TEXT("蓄力攻擊 0 → 3"), Knockback::ChargedAttackP(0.f), WorldScale::Units(3.f));
+        TestEqual(TEXT("蓄力攻擊滿 → 12"), Knockback::ChargedAttackP(1.f), WorldScale::Units(12.f));
+        TestEqual(TEXT("爆炸半徑 6 → 小"), Knockback::ExplosionPByRadius(WorldScale::Units(6.f)), WorldScale::Units(6.f));
+        TestEqual(TEXT("爆炸半徑 16 → 大"), Knockback::ExplosionPByRadius(WorldScale::Units(16.f)), WorldScale::Units(16.f));
+        TestEqual(TEXT("爆炸半徑 40 → 超大"), Knockback::ExplosionPByRadius(WorldScale::Units(40.f)), WorldScale::Units(40.f));
     }
     return true;
 }
@@ -422,28 +432,28 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_Phenomenon,
 bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
 {
     using namespace Phenomenon;
-    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), 6.f);
-    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), 16.f);
-    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), 40.f);
+    TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), WorldScale::Units(6.f));
+    TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), WorldScale::Units(16.f));
+    TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), WorldScale::Units(40.f));
     TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
     TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
                                        && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
     TestTrue(TEXT("爆炸強度：小 3、大 5、超大 8"),
         ExplosionStrength(EExplosionTier::Small) == 3.f && ExplosionStrength(EExplosionTier::Large) == 5.f && ExplosionStrength(EExplosionTier::Huge) == 8.f);
     TestTrue(TEXT("半徑 6 → 小、16 → 大、30 → 超大"),
-        TierByRadius(6.f) == EExplosionTier::Small && TierByRadius(16.f) == EExplosionTier::Large && TierByRadius(30.f) == EExplosionTier::Huge);
+        TierByRadius(WorldScale::Units(6.f)) == EExplosionTier::Small && TierByRadius(WorldScale::Units(16.f)) == EExplosionTier::Large && TierByRadius(WorldScale::Units(30.f)) == EExplosionTier::Huge);
     // 現象資料表
     const FPhenomenonDef* Large = FindDef(FName(TEXT("explosion_large")));
     TestNotNull(TEXT("資料表有 explosion_large"), Large);
-    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, 16.f);
+    if (Large) TestEqual(TEXT("大爆炸資料表半徑 16"), Large->RadiusTiles, WorldScale::Units(16.f));
     const FPhenomenonDef* Harmony = FindDef(FName(TEXT("field_harmony")));
     TestNotNull(TEXT("資料表有 field_harmony"), Harmony);
     if (Harmony) TestEqual(TEXT("調和領域 8 秒"), Harmony->Duration, 8.f);
     TestNull(TEXT("不存在的 Id 回傳 null"), FindDef(FName(TEXT("no_such_phenomenon"))));
     TestTrue(TEXT("磁性名單：生鐵礦是、金礦不是"), IsMagneticItem(EItemId::OreIronRaw) && !IsMagneticItem(EItemId::OreGoldRaw));
     TestTrue(TEXT("磁性材質：鐵礦是、銅礦不是"), IsMagneticMaterial(EMaterialType::Ore_Iron) && !IsMagneticMaterial(EMaterialType::Ore_Copper));
-    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), 5.f, 40.f), 20.f);
-    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), 5.f, 40.f)), 7.f);
+    TestEqual(TEXT("強磁：質量 70 被拉 20 格"), FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 70.f), WorldScale::Units(5.f), WorldScale::Units(40.f)), WorldScale::Units(20.f));
+    TestEqual(TEXT("強磁：質量 200 被拉約 7 格"), FMath::RoundToFloat(FMath::Clamp(MagnetEntityBaseTiles * (Knockback::ReferenceMass / 200.f), WorldScale::Units(5.f), WorldScale::Units(40.f))), WorldScale::Units(7.f));
     TestTrue(TEXT("紮根：重複只有 1 秒"), RootRepeatDuration < RootDuration);
     {
         FCharacterStats St;
@@ -515,8 +525,8 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
     TestEqual(TEXT("共 119 個工具＋68 個裝備＝187，扣掉 5 個沿用舊 ID 的工具"), Seen.Num(), 187);
     TestEqual(TEXT("公式產生的工具＝119 − 5"), Generated, 114);
     TestEqual(TEXT("舊 ID 沿用：木鎬"), (int32)GearToolId(EGearTool::Pickaxe, EGearMaterial::Wood), (int32)EItemId::ToolBasicPick);
-    TestEqual(TEXT("鐵鎧甲防禦 12"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 12.f);
-    TestEqual(TEXT("鑽石套裝防禦 50"), GearData::SetDefense(EGearMaterial::Diamond), 50.f);
+    TestEqual(TEXT("鐵鎧甲防禦 5.5（直接加、不乘係數；基準 5×2.4×0.45 取到 0.5）"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 5.5f);
+    TestEqual(TEXT("鑽石套裝防禦 22.5"), GearData::SetDefense(EGearMaterial::Diamond), 22.5f);
     TestEqual(TEXT("魔晶鎧甲 MP +25"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::MagicCrystal)).MpBonus, 25.f);
     TestEqual(TEXT("鑽石鎬鎬力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Pickaxe, EGearMaterial::Diamond)).PickPower, 0.85f);
     TestEqual(TEXT("鑽石斧斧力 0.85"), FItemRegistry::Get(GearToolId(EGearTool::Axe, EGearMaterial::Diamond)).AxePower, 0.85f);
@@ -551,6 +561,113 @@ bool FRecipeGearTest::RunTest(const FString&)
     TestEqual(TEXT("鐵錠有木炭版與煤炭版兩條配方"), IronIngotRecipes, 2);
     const FRecipeEntry* Ingot = Find(EItemId::IngotGold);
     TestTrue(TEXT("金錠要熔爐"), Ingot && Ingot->Stations == RecipeStation::Furnace);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  身體部位：命中點換算（2026-12-26；docs/設定-身體部位.md）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyPartTest, "SkillCreatorCore.BodyPart.Resolve",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FBodyPartTest::RunTest(const FString& Parameters)
+{
+    // 做法 A：每個姿勢一張部位表，方盒直接用「格」寫
+    const FBodyPartSet& S = BodyParts::HumanoidShared();
+    const FBodyPartTable& T = S.Get(BodyPostureId::Stand);
+    const FBodyPartTable& C = S.Get(BodyPostureId::Crouch);
+    auto Id = [](const FBodyPartDef* P) { return P ? P->Id : NAME_None; };
+    // 站立：單點
+    TestTrue(TEXT("頭頂中央＝頭"), Id(T.FindByPoint(0.f, 1.9f)) == BodyPartId::Head);
+    TestTrue(TEXT("胸口＝軀幹"), Id(T.FindByPoint(0.f, 1.2f)) == BodyPartId::Torso);
+    TestTrue(TEXT("左側同高＝左臂"), Id(T.FindByPoint(-0.4f, 1.2f)) == BodyPartId::ArmL);
+    TestTrue(TEXT("右側同高＝右臂"), Id(T.FindByPoint(0.4f, 1.2f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("右下＝右腿"), Id(T.FindByPoint(0.2f, 0.4f)) == BodyPartId::LegR);
+    TestTrue(TEXT("左下＝左腿"), Id(T.FindByPoint(-0.2f, 0.4f)) == BodyPartId::LegL);
+    TestTrue(TEXT("臂與軀幹交界取較外層（臂）"), Id(T.FindByPoint(-0.25f, 1.2f)) == BodyPartId::ArmL);
+    TestTrue(TEXT("頭與軀幹交界取頭"), Id(T.FindByPoint(0.f, 1.7f)) == BodyPartId::Head);
+    TestTrue(TEXT("身體外沒有部位"), T.FindByPoint(1.4f, 1.0f) == nullptr);
+    TestTrue(TEXT("身體外夾進方盒取最近的部位"), Id(T.FindByPointClamped(1.4f, 1.0f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("比頭還高夾到頭"), Id(T.FindByPointClamped(0.f, 3.f)) == BodyPartId::Head);
+    // 蹲下：同一個高度（1.1 格）站立是軀幹、蹲下是頭——這就是做法 A 要解決的
+    TestTrue(TEXT("站立 1.1 格＝軀幹"), Id(T.FindByPoint(0.f, 1.1f)) == BodyPartId::Torso);
+    TestTrue(TEXT("蹲下 1.1 格＝頭"), Id(C.FindByPoint(0.f, 1.1f)) == BodyPartId::Head);
+    TestTrue(TEXT("蹲下 0.6 格＝軀幹"), Id(C.FindByPoint(0.f, 0.6f)) == BodyPartId::Torso);
+    TestTrue(TEXT("蹲下腿"), Id(C.FindByPoint(0.2f, 0.3f)) == BodyPartId::LegR);
+    TestEqual(TEXT("蹲下身高 1.2 格"), C.HeightUnits, 1.2f);
+    TestEqual(TEXT("站立身高 2 格"), T.HeightUnits, 2.0f);
+    TestEqual(TEXT("不認識的姿勢退回第一張（站立）"), S.Get(FName("Nope")).HeightUnits, 2.0f);
+    // 滑鏟（腳朝前橫躺）：Z 前方為正，頭在最後面、腿在最前面
+    const FBodyPartTable& SL = S.Get(BodyPostureId::Slide);
+    TestEqual(TEXT("滑鏟身體厚 0.5 格"), SL.HeightUnits, 0.5f);
+    TestTrue(TEXT("滑鏟：後方 −0.85＝頭"), Id(SL.FindByPoint(0.f, 0.25f, -0.85f)) == BodyPartId::Head);
+    TestTrue(TEXT("滑鏟：中段＝軀幹"), Id(SL.FindByPoint(0.f, 0.25f, -0.3f)) == BodyPartId::Torso);
+    TestTrue(TEXT("滑鏟：中段側邊＝臂"), Id(SL.FindByPoint(0.4f, 0.25f, -0.3f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("滑鏟：前方＝腿"), Id(SL.FindByPoint(-0.2f, 0.25f, 0.6f)) == BodyPartId::LegL);
+    TestTrue(TEXT("站立時前後位置不影響（同一點 Z＝−0.85 還是軀幹高度的判定看 Y）"), Id(T.FindByPoint(0.f, 1.2f, -0.85f)) == BodyPartId::Torso);
+    TestTrue(TEXT("滑鏟：腿的腳端是 Z 正向末端（鞋子）"), SL.Find(BodyPartId::LegL)->AlongFromFoot(0.25f, 0.95f) < 0.5f);
+    TestTrue(TEXT("滑鏟：靠臀端是褲子"), SL.Find(BodyPartId::LegL)->AlongFromFoot(0.25f, 0.2f) >= 0.5f);
+    TestTrue(TEXT("站立：靠腳底是鞋子"), T.Find(BodyPartId::LegL)->AlongFromFoot(0.1f, 0.f) < 0.5f);
+    TestTrue(TEXT("滑鏟：頭端的範圍攻擊只擦到頭"), Id(SL.ResolveArea(-0.1f, 0.1f, 0.f, 0.5f, -1.0f, -0.8f)) == BodyPartId::Head);
+    float PX = 0.f, PY = 0.f, PZ = 0.f;
+    BodyParts::ProjectHitUnits3(FVector2D(0, 0), FVector2D(0.6, 0.25), FVector2D(1, 0), 0.3f, PX, PY, PZ);
+    TestEqual(TEXT("面向 +X：前方 0.6 格＝Z 0.6"), PZ, 0.6f);
+    TestEqual(TEXT("面向 +X：右 0.25 格＝X 0.25"), PX, 0.25f);
+    // 範圍攻擊（站立）
+    TestTrue(TEXT("大範圍蓋到全身＝軀幹"), Id(T.ResolveArea(-0.5f, 0.5f, 0.f, 2.f)) == BodyPartId::Torso);
+    TestTrue(TEXT("只擦到頭頂＝頭"), Id(T.ResolveArea(-0.1f, 0.1f, 1.8f, 2.f)) == BodyPartId::Head);
+    TestTrue(TEXT("只擦到左腳＝左腿（四肢）"), Id(T.ResolveArea(-0.5f, -0.3f, 0.f, 0.4f)) == BodyPartId::LegL);
+    TestTrue(TEXT("沒碰軀幹但碰到頭與左臂＝頭（倍率最高）"), Id(T.ResolveArea(-0.5f, -0.3f, 1.2f, 1.9f)) == BodyPartId::Head);
+    TestTrue(TEXT("完全沒碰到"), T.ResolveArea(1.6f, 1.8f, 0.f, 2.f) == nullptr);
+    // 倍率
+    TestEqual(TEXT("頭 ×1.5"), T.Find(BodyPartId::Head)->DamageMult, 1.5f);
+    TestEqual(TEXT("腿 ×0.75"), T.Find(BodyPartId::LegL)->DamageMult, 0.75f);
+    // 依體型縮放（一般敵人 1 格寬 1 格高）
+    const FBodyPartSet Small = BodyParts::Scaled(S, 1.f, 0.5f);
+    TestEqual(TEXT("縮放後身高 1 格"), Small.Get(BodyPostureId::Stand).HeightUnits, 1.0f);
+    TestTrue(TEXT("縮放後 0.95 格＝頭"), Id(Small.Get(BodyPostureId::Stand).FindByPoint(0.f, 0.95f)) == BodyPartId::Head);
+    // 世界座標換算（格）：面向 +X，右手邊＝(0,1)（Z 正向）
+    float X = 0.f, Y = 0.f;
+    BodyParts::ProjectHitUnits(FVector2D(10, 10), FVector2D(10, 10.25), FVector2D(1, 0), 1.9f, X, Y);
+    TestEqual(TEXT("右 0.25 格"), X, 0.25f);
+    TestEqual(TEXT("高 1.9 格"), Y, 1.9f);
+    TestTrue(TEXT("該點＝頭"), Id(T.FindByPoint(X, Y)) == BodyPartId::Head);
+    BodyParts::ProjectHitUnits(FVector2D(0, 0), FVector2D(0, 0.25), FVector2D(-1, 0), 1.f, X, Y);
+    TestEqual(TEXT("面向 −X 時，+Z 在左邊"), X, -0.25f);
+    return true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  暫時重傷：傷勢累計與衰減（2026-12-26；docs/設定-身體部位.md §八）
+// ══════════════════════════════════════════════════════════════════
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyInjuryTest, "SkillCreatorCore.BodyPart.Injury",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FBodyInjuryTest::RunTest(const FString& Parameters)
+{
+    FBodyInjuryTracker T;
+    // 單次達門檻（腿 25%）
+    TestFalse(TEXT("24% 不重傷"), T.AddDamage(BodyPartId::LegL, 0.24f, 0.25f));
+    TestFalse(TEXT("再 1%：單次沒達 25%、累計 25% 也不到 60%＝仍未重傷"), T.AddDamage(BodyPartId::LegL, 0.01f, 0.25f));
+    TestTrue(TEXT("單次 25% 重傷"), T.AddDamage(BodyPartId::LegR, 0.25f, 0.25f));
+    TestEqual(TEXT("重傷後傷勢值清零"), T.GetRatio(BodyPartId::LegR), 0.f);
+    // 頭門檻較低（20%）
+    TestTrue(TEXT("頭單次 20% 重傷"), T.AddDamage(BodyPartId::Head, 0.20f, 0.20f));
+    // 累計達 60%
+    FBodyInjuryTracker C;
+    bool bTriggered = false;
+    for (int32 i = 0; i < 7 && !bTriggered; ++i) bTriggered = C.AddDamage(BodyPartId::Torso, 0.1f, 0.25f);
+    TestTrue(TEXT("每次 10% 累計到 60% 重傷（第 6～7 次）"), bTriggered);
+    // 衰減：10 秒沒被打之後，每秒 −0.5%
+    FBodyInjuryTracker D;
+    D.AddDamage(BodyPartId::ArmL, 0.2f, 0.25f);
+    D.Tick(5.f);
+    TestEqual(TEXT("5 秒內不衰減"), D.GetRatio(BodyPartId::ArmL), 0.2f);
+    D.Tick(5.f);     // SinceHit＝10，還沒超過
+    D.Tick(10.f);    // 超過 10 秒後這 10 秒每秒 −0.005
+    TestTrue(TEXT("開始衰減"), D.GetRatio(BodyPartId::ArmL) < 0.2f);
+    // 各部位分開計
+    FBodyInjuryTracker E;
+    E.AddDamage(BodyPartId::ArmL, 0.3f, 0.5f);
+    TestEqual(TEXT("另一部位不受影響"), E.GetRatio(BodyPartId::ArmR), 0.f);
     return true;
 }
 

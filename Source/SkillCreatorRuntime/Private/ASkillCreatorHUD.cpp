@@ -554,7 +554,7 @@ void ASkillCreatorHUD::FinishThrowCharge(ASkillCreatorCharacter* Char)
     const float Mass     = P ? P->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * PowerPct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
@@ -582,15 +582,15 @@ void ASkillCreatorHUD::DrawThrowArc()
     const float Mass     = Pick ? Pick->GetMass() : 1.f;
     const float Strength = Char->Stats.Strength;
 
-    constexpr float BaseSpeed = 200.f * WorldScale::TileSizeCm;
+    constexpr float BaseSpeed = 1250.f;   // 12.5 格/秒（原本 200×TileSizeCm，隨 Grain 變：Grain 6＝3333 cm/s）
     const float Speed = FMath::Clamp(
         BaseSpeed * ChargePct * Strength / FMath::Max(0.1f, Mass),
         0.f, 5000.f);
 
     FVector AimDir = PC->GetControlRotation().Vector();
     FVector LaunchPos = Char->GetActorLocation()
-        + AimDir * WorldScale::TileSizeCm * 2.f
-        + FVector(0.f, 0.f, WorldScale::TileSizeCm);  // 略高於角色中心
+        + AimDir * WorldScale::GeCm(0.75f)
+        + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));  // 略高於角色中心（原 2 tile／1 tile）
 
     // 拋體模擬（UE5 Z-up：GetGravityZ() ≈ -980 cm/s²）
     const FVector Gravity(0.f, 0.f, GetWorld()->GetGravityZ());

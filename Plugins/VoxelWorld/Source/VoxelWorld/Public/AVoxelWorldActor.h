@@ -8,6 +8,7 @@
 #include "RealtimeMeshComponent.h"
 #include "RealtimeMeshSimple.h"
 #include "GridPos.h"
+#include "WorldScale.h"
 #include "TileMaterialRegistry.h"
 #include "PlacedObjectRegistry.h"
 #include "MaterialType.h"
@@ -48,7 +49,7 @@ public:
     int32 WorldWidth  = 0;   // 0 = infinite lazy chunks
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
-    int32 WorldHeight = 256;
+    int32 WorldHeight = WorldScale::DefaultWorldHeight;
 
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
     int32 WorldDepth  = 0;

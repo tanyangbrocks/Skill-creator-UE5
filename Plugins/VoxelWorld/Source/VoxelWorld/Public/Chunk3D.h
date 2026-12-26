@@ -3,19 +3,19 @@
 #include "MaterialType.h"
 #include "WorldScale.h"
 
-// 16³ tile 儲存單元；純 POD 陣列 + 髒區 AABB + 逐幀 Updated 旗標
+// ChunkSize³ tile 儲存單元（ChunkSize＝4 格；Grain 16＝64³）；純 POD 陣列 + 髒區 AABB + 逐幀 Updated 旗標
 // M-6 Greedy Mesh 會掃描 bMeshNeedsRebuild 觸發網格重建
 class VOXELWORLD_API FChunk3D
 {
 public:
-    static constexpr int32 Size      = WorldScale::ChunkSize;       // 16
+    static constexpr int32 Size      = WorldScale::ChunkSize;       // ChunkUnits×Grain
     static constexpr int32 SizeSq    = Size * Size;                  // 256
-    static constexpr int32 SizeCubed = Size * Size * Size;           // 4096
+    static constexpr int32 SizeCubed = Size * Size * Size;           
 
     FIntVector ChunkCoord;
 
-    FTileCell Cells[SizeCubed];          // 16 KB：所有 tile 資料
-    bool      Updated[SizeCubed];        // 4 KB：防同幀重複模擬旗標
+    FTileCell Cells[SizeCubed];          // 所有 tile 資料
+    bool      Updated[SizeCubed];        // 防同幀重複模擬旗標
 
     bool  bDirty            = false;     // 本幀有 tile 變動（CA 模擬排程用）
     bool  bMeshNeedsRebuild = false;     // 渲染器（M-6）需要重建 Mesh

@@ -42,7 +42,8 @@ Unreal Engine 5.4+ / C++ 技能設計系統。從 Godot 4 遷移而來。
 - 使用者請我「想想／提案」時，不能只給名字加形容詞（例如只寫「著火」）。每條至少要講：**畫面、特效、具體效果、持續時間、可否疊加與層數、解除條件、數值、對 NPC／敵人的影響**；講不出來的標「【待決定】」，不要留空，也不要假裝有。
 - 區分「【已定】（使用者給的）」與「【我補的】（我為了能實作補的值，等確認）」。
 - **礦石、材質、物品的提案必須逐欄套用現有規格欄位**，並遵守使用者習慣的單位：`FMaterialData`（`Plugins/VoxelWorld/.../MaterialRegistry.h`）的 Density（水=1.0）、Hardness（0–5）、RequiredToolTier（0–3）、BlastResistance、MagicResistance（0–1）、Brittleness、ElectricalConductivity（0–1）、AutoignitionTemp（°C）、Melt／Freeze／BreakToMaterial、LuminanceLevel（0–15）、LiquidFlowSpeed／Viscosity、Stickyness、Slippery、Restitution、SpeedFactor、JumpFactor、ContactEffect、DangerFlags（見 `docs/plan-material-physics.md`）；物品用 `FItemData` 欄位與 Mass。不許只寫「很硬」「導電」這類形容。
-- **距離、範圍、半徑一律用「格」（tile），速度用「格/秒」，不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
+- **不用公分**（2026-12-24 使用者決定；遊戲內用公分很奇怪）。
+- **距離單位原則（2026-12-25 使用者定案）**：**「格」＝Grain＝遊戲單位（1 m ＝ `GrainCurrent` tile，目前 16）**，這是使用者從頭說的「格」，不是 tile。架構要能擴縮（目標 Grain 64+），所以**任何尺度（距離、範圍、半徑、速度、結構、地形、世界高度、噪聲頻率）都必須隨 Grain 縮放**：程式寫成 `WorldScale::Units(設計數字)`（格→tile），或「Grain 16 的 tile 數 × `WorldScale::GrainScale`」；**只有極少數情況才直接用 tile**（逐格 CA、體素化閾值、逐格位移湊格等），並在註解標明原因。提案與文件寫的「格」一律＝格（玩家身高 2 格、走路 4 格/秒）；要講 tile 時明寫「tile」。2026-12-25 前寫的現象／擊退／反應／結構常數盤點與轉換進度見 `docs/審查-距離單位.md`。
 - 範例格式見 `docs/設定-元素作用與克制.md`。
 
 ## 其他專案要使用技能系統時
@@ -348,5 +349,6 @@ python generate_icons.py
 - **Tile 大小**：`TileSizeCm = 100.f / GrainCurrent`（`WorldScale.h:31`），**不是固定常數**。目前 `GrainCurrent = 16` → `TileSizeCm = 6.25 cm`。改 tile 大小只需改 `GrainCurrent`，`TileSizeCm` 及所有衍生值（CapsuleRadius/CapsuleHalfHeight/WalkSpeedCm/JumpZVelocityCm/GravityScaleMult）自動跟進；不需要全局 OriginX/Z，tile 座標 × TileSizeCm 即 UE5 世界座標
 - **角色 / 武器 / 裝備**：一律用 Skeletal/Static Mesh 渲染，**不體素化**。只有在觸發毀壞事件時才即時注入體素（見 `docs/plan-voxelization.md`）
 - **水平無邊界**：`AVoxelWorldActor::WorldWidth/Depth = 0` = 無限懶載入，`ChunkStreamingManager` 動態 evict；不要在 WorldScale 加固定 WorldW/D 常數
-- **垂直上限**：`AVoxelWorldActor::WorldHeight = 256 tiles`（約 16m @ 6.25cm），可直接改此 UPROPERTY
+- **chunk 大小**：`WorldScale::ChunkSize = ChunkUnits × GrainCurrent`，`ChunkUnits = 4`（1 chunk＝4 格見方；2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走，K＝4 依電腦端筆記）；Mega-Chunk＝1 個 chunk；世界高度必須是 chunk 邊長整數倍（32 格＝8 層）。寫生成、存取程式一律用 `WorldScale::ChunkSize`／`FChunk3D::Size`，不要寫死 16 或 64。
+- **垂直上限**：`AVoxelWorldActor::WorldHeight` 預設 `WorldScale::DefaultWorldHeight`＝32 遊戲單位（Grain 16＝512 tile，約 32 m；2026-12-25 由 256 加大，且隨 Grain 縮放）
 - **GrainCurrent = 16**：目前值。**GrainTarget = 64**：長期目標（M-10+ GPU CA 後）；不要現在用它推導任何數值

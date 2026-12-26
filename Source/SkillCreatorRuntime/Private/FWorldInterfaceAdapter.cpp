@@ -4,6 +4,7 @@
 #include "AEnemy.h"
 #include "ASkillCreatorCharacter.h"
 #include "TileWorld3D.h"
+#include "Chunk3D.h"
 #include "EngineUtils.h"
 
 ICreature* FWorldInterfaceAdapter::GetEntityAt(FGridPos Pos)
@@ -25,6 +26,34 @@ EMaterialType FWorldInterfaceAdapter::GetMaterialAt(FGridPos Pos)
 {
     FTileWorld3D* TW = VoxelWorld ? VoxelWorld->GetTileWorld() : nullptr;
     return TW ? TW->GetTile(Pos.X, Pos.Y, Pos.Z) : EMaterialType::Air;
+}
+
+// 直接掃 chunk 的材質陣列（不逐格走 GetTile 的 chunk 查詢）；沒載入的 chunk 視為沒有東西（跳過）
+void FWorldInterfaceAdapter::CollectMaterialsInBox(FGridPos Min, FGridPos Max, TSet<EMaterialType>& OutMaterials)
+{
+    FTileWorld3D* TW = VoxelWorld ? VoxelWorld->GetTileWorld() : nullptr;
+    if (!TW) return;
+    constexpr int32 S = FChunk3D::Size;
+    auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
+    bool bSeen[256] = {};
+    for (int32 cz = FloorDiv(Min.Z, S); cz <= FloorDiv(Max.Z, S); ++cz)
+    for (int32 cy = FloorDiv(Min.Y, S); cy <= FloorDiv(Max.Y, S); ++cy)
+    for (int32 cx = FloorDiv(Min.X, S); cx <= FloorDiv(Max.X, S); ++cx)
+    {
+        const FChunk3D* Chunk = TW->GetChunkAt(FIntVector(cx, cy, cz));
+        if (!Chunk) continue;
+        const int32 X0 = FMath::Max(Min.X, cx * S) - cx * S, X1 = FMath::Min(Max.X, cx * S + S - 1) - cx * S;
+        const int32 Y0 = FMath::Max(Min.Y, cy * S) - cy * S, Y1 = FMath::Min(Max.Y, cy * S + S - 1) - cy * S;
+        const int32 Z0 = FMath::Max(Min.Z, cz * S) - cz * S, Z1 = FMath::Min(Max.Z, cz * S + S - 1) - cz * S;
+        for (int32 lz = Z0; lz <= Z1; ++lz)
+        for (int32 ly = Y0; ly <= Y1; ++ly)
+        {
+            const FTileCell* Row = &Chunk->Cells[FChunk3D::Idx(0, ly, lz)];
+            for (int32 lx = X0; lx <= X1; ++lx) bSeen[Row[lx].MaterialID] = true;
+        }
+    }
+    for (int32 m = 0; m < 256; ++m)
+        if (bSeen[m]) OutMaterials.Add(static_cast<EMaterialType>(m));
 }
 
 TArray<ICreature*> FWorldInterfaceAdapter::GetEntitiesNear(FGridPos Pos, float Radius)

@@ -98,6 +98,9 @@ float Dist(const FGridPos& A, const FGridPos& B)
     return FMath::Sqrt(X*X + Y*Y + Z*Z);
 }
 
+// 設計半徑（遊戲單位）→ 掃方塊的 tile 半徑，上限 Phenomenon::ReactionScanCapUnits（效能；見 docs/審查-距離單位.md）
+int32 Rx(float Units) { return FMath::Max(1, WorldScale::UnitsI(FMath::Min(Units, Phenomenon::ReactionScanCapUnits))); }
+
 // 球形範圍內逐格（含空氣）
 void ForSphere(FCtx& C, int32 R, TFunction<void(int32, int32, int32, M)> Fn)
 {
@@ -159,14 +162,14 @@ bool IsNotAir(M Mat) { return Mat != M::Air; }
 // ══ 33 條（docs/設定-元素作用與克制.md §九）══════════════════════════════
 void Rx0(FCtx& C)   // 斫伐
 {
-    ForSphere(C, 3, [&](int32 x, int32 y, int32 z, M Mat) { if (IsFloraTile(Mat)) C.TW->DestroyTile(x, y, z, EDestroyReason::Slash); });
+    ForSphere(C, Rx(3.f), [&](int32 x, int32 y, int32 z, M Mat) { if (IsFloraTile(Mat)) C.TW->DestroyTile(x, y, z, EDestroyReason::Slash); });
     Add<FBleedStatus>(C.T, HasElem(C.T, E::Wood) ? 2 : 1);
 }
 
 void Rx1(FCtx& C)   // 脆裂
 {
     FTileOverride O; O.BrittlenessMul = 1.5f;
-    Override(C, 3, O, 8.f, IsMetalTile);
+    Override(C, Rx(3.f), O, 8.f, IsMetalTile);
     if (Has(C.T, AbnormalStatusId::Frozen))
     {
         if (!OnCooldown(TEXT("brittle"), C.T, 5.f))
@@ -188,7 +191,7 @@ void Rx2(FCtx& C)   // 鋒嘯
         const M Mat = C.TW->GetTile(x, C.P.Y, z);
         if (Mat == M::Leaves || Mat == M::FallenLeaf || Mat == M::Grass) C.TW->SetTile(x, C.P.Y, z, M::Air);
     }
-    ForEntities(C, 9.f, [&](ICombatant& X) {
+    ForEntities(C, WorldScale::Units(9.f), [&](ICombatant& X) {
         const FVector2D Rel(float(X.GetPosition().X - C.P.X), float(X.GetPosition().Z - C.P.Z));
         const float Along = float(FVector2D::DotProduct(Rel, C.Dir));
         const float Side  = FMath::Abs(float(Rel.X * C.Dir.Y - Rel.Y * C.Dir.X));
@@ -202,7 +205,7 @@ void Rx2(FCtx& C)   // 鋒嘯
 void Rx3(FCtx& C)   // 蝕金
 {
     FTileOverride O; O.HardnessMul = 0.5f;
-    Override(C, 4, O, 8.f, IsMetalTile);
+    Override(C, Rx(4.f), O, 8.f, IsMetalTile);
     Add<FWeaknessStatus>(C.T, 2);
     Add<FDarkErosionStatus>(C.T, 1);
 }
@@ -216,8 +219,8 @@ void Rx4(FCtx& C)   // 毒刃
 
 void Rx5(FCtx& C)   // 凍枯
 {
-    Convert(C, 5, M::Grass, M::Dirt_Dry);
-    Convert(C, 5, M::Leaves, M::FallenLeaf);
+    Convert(C, Rx(5.f), M::Grass, M::Dirt_Dry);
+    Convert(C, Rx(5.f), M::Leaves, M::FallenLeaf);
     const bool bWood = HasElem(C.T, E::Wood);
     Add<FFrostbiteStatus>(C.T, bWood ? 4 : 2);
     if (bWood) Add<FWeaknessStatus>(C.T, 1);
@@ -225,8 +228,8 @@ void Rx5(FCtx& C)   // 凍枯
 
 void Rx6(FCtx& C)   // 播種
 {
-    Convert(C, 6, M::Dirt_Dry, M::Grass, 0.3f);
-    ForSphere(C, 6, [&](int32 x, int32 y, int32 z, M Mat) {
+    Convert(C, Rx(6.f), M::Dirt_Dry, M::Grass, 0.3f);
+    ForSphere(C, Rx(6.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat == M::Grass && GRng.FRand() < 0.2f && y > 0 && C.TW->GetTile(x, y - 1, z) == M::Air) C.TW->SetTile(x, y - 1, z, M::Leaves);
     });
     if (HasElem(C.T, E::Wood) && !OnCooldown(TEXT("sow"), C.T, 3.f)) C.T->RestoreHp(C.T->GetMaxHp() * 0.03f);
@@ -234,22 +237,22 @@ void Rx6(FCtx& C)   // 播種
 
 void Rx7(FCtx& C)   // 光合
 {
-    Convert(C, 6, M::Dirt_Dry, M::Grass, 0.6f);
+    Convert(C, Rx(6.f), M::Dirt_Dry, M::Grass, 0.6f);
     if (HasElem(C.T, E::Wood) && C.Ph) C.Ph->StartRegen(C.T->AsActor(), 0.01f, 5.f);
 }
 
 void Rx8(FCtx& C)   // 朽木
 {
-    Convert(C, 4, M::Wood, M::Wood_Rotten);
-    Convert(C, 4, M::Leaves, M::FallenLeaf);
-    Convert(C, 4, M::Grass, M::Dirt_Dry);
+    Convert(C, Rx(4.f), M::Wood, M::Wood_Rotten);
+    Convert(C, Rx(4.f), M::Leaves, M::FallenLeaf);
+    Convert(C, Rx(4.f), M::Grass, M::Dirt_Dry);
     if (HasElem(C.T, E::Wood)) { Add<FDarkErosionStatus>(C.T, 2); Add<FWeaknessStatus>(C.T, 1); }
     else Add<FDarkErosionStatus>(C.T, 1);
 }
 
 void Rx9(FCtx& C)   // 雷擊
 {
-    ForSphere(C, 2, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(2.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat == M::Wood || Mat == M::Leaves || Mat == M::FallenLeaf) C.TW->ApplyElementalImpact(x, y, z, E::Fire);
     });
     if (HasElem(C.T, E::Wood)) { Spell(C, C.T, 15.f, E::Thunder); Add<FOnFireStatus>(C.T, 1); }
@@ -258,27 +261,27 @@ void Rx9(FCtx& C)   // 雷擊
 
 void Rx10(FCtx& C)   // 折光
 {
-    Override(C, 6, Lum(5), 8.f, [](M Mat) { return Mat == M::Water; });
+    Override(C, Rx(6.f), Lum(5), 8.f, [](M Mat) { return Mat == M::Water; });
     if (Has(C.T, AbnormalStatusId::Wet)) { Remove(C.T, AbnormalStatusId::Wet); Add<FGlowingStatus>(C.T, 1); }
 }
 
 void Rx11(FCtx& C)   // 墨染
 {
     FTileOverride O; O.OpacitySet = 255;
-    Override(C, 6, O, 8.f, [](M Mat) { return Mat == M::Water; });
+    Override(C, Rx(6.f), O, 8.f, [](M Mat) { return Mat == M::Water; });
     if (InMat(C, C.T, M::Water) || Has(C.T, AbnormalStatusId::Wet)) Add<FVisionBlackStatus>(C.T, 2);
 }
 
 void Rx12(FCtx& C)   // 汙濁
 {
     FTileOverride O; O.ContactSet = static_cast<int32>(EContactEffect::Poison);
-    Override(C, 6, O, 10.f, [](M Mat) { return Mat == M::Water; });
+    Override(C, Rx(6.f), O, 10.f, [](M Mat) { return Mat == M::Water; });
     Add<FPoisonStatus>(C.T, Has(C.T, AbnormalStatusId::Wet) ? 2 : 1);
 }
 
 void Rx13(FCtx& C)   // 燒結
 {
-    Convert(C, 3, M::Dirt_Dry, M::Stone_Cobble);
+    Convert(C, Rx(3.f), M::Dirt_Dry, M::Stone_Cobble);
     int32 N = HasElem(C.T, E::Earth) ? 2 : 0;
     if (C.TW && C.TW->GetTile(C.P.X, C.P.Y + 1, C.P.Z) == M::Sand) N += 1;
     Add<FBurnStatus>(C.T, N);
@@ -286,9 +289,9 @@ void Rx13(FCtx& C)   // 燒結
 
 void Rx14(FCtx& C)   // 灼日
 {
-    Convert(C, 8, M::Water, M::Steam, 0.1f);
-    Override(C, 8, Lum(6), 5.f, IsNotAir);
-    ForEntities(C, 8.f, [&](ICombatant& X) {
+    Convert(C, Rx(8.f), M::Water, M::Steam, 0.1f);
+    Override(C, Rx(8.f), Lum(6), 5.f, IsNotAir);
+    ForEntities(C, WorldScale::Units(8.f), [&](ICombatant& X) {
         if (!HasElem(&X, E::Dark)) return;
         Spell(C, &X, X.GetMaxHp() * 0.05f, E::Fire);
         Add<FBlindStatus>(&X, 1, 0.75f);
@@ -297,7 +300,7 @@ void Rx14(FCtx& C)   // 灼日
 
 void Rx15(FCtx& C)   // 幽炎
 {
-    ForSphere(C, 3, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(3.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat != M::Fire) return;
         const uint8 St = C.TW->GetCell(x, y, z).CA_State;
         C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(FMath::Min<int32>(255, int32(St) * 2)));
@@ -312,13 +315,13 @@ void Rx15(FCtx& C)   // 幽炎
 void Rx16(FCtx& C)   // 毒焰
 {
     int32 Count = 0;
-    ForSphere(C, 4, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(4.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat != M::Miasma) return;
-        C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(GRng.RandRange(30, 90)));
+        C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(GRng.RandRange(30, 90)))));
         ++Count;
     });
     if (Count > 0) { if (C.Ph) C.Ph->Explode(C.P, Phenomenon::EExplosionTier::Small, TArray<E>{ E::Fire }, nullptr, false); }
-    else FillGas(C, 2, M::Miasma, 1.f);
+    else FillGas(C, Rx(2.f), M::Miasma, 1.f);
     const int32 N = FMath::Min(10, Stacks(C.T, AbnormalStatusId::Poison));
     if (N > 0) { Remove(C.T, AbnormalStatusId::Poison); Spell(C, C.T, N * 6.f, E::Fire); }
     else { Add<FBurnStatus>(C.T, 1); Add<FPoisonStatus>(C.T, 1); }
@@ -327,13 +330,13 @@ void Rx16(FCtx& C)   // 毒焰
 void Rx17(FCtx& C)   // 凍土
 {
     FTileOverride O; O.HardnessSet = 3.f;
-    Override(C, 6, O, 8.f, [](M Mat) { return Mat == M::Grass || Mat == M::Dirt_Dry || Mat == M::Sand; });
+    Override(C, Rx(6.f), O, 8.f, [](M Mat) { return Mat == M::Grass || Mat == M::Dirt_Dry || Mat == M::Sand; });
     if (C.Ph) C.Ph->StartField(UPhenomenonSubsystem::EFieldKind::FrozenGround, C.P);
 }
 
 void Rx18(FCtx& C)   // 晶輝
 {
-    Override(C, 6, Lum(6), 8.f, [](M Mat) { return FMaterialRegistry::Get(Mat).NativeElement == E::Earth; });
+    Override(C, Rx(6.f), Lum(6), 8.f, [](M Mat) { return FMaterialRegistry::Get(Mat).NativeElement == E::Earth; });
     if (HasElem(C.T, E::Earth)) Add<FBasicElemResistStatus>(C.T, 1, 3.f);
 }
 
@@ -345,11 +348,12 @@ void Rx19(FCtx& C)   // 塌陷
         AVoxelWorldActor* VW = WVW.Get();
         FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
         if (!TW) return;
-        for (int32 dx = -2; dx <= 2; ++dx)
-        for (int32 dz = -2; dz <= 2; ++dz)
+        const int32 ER = Rx(2.f), EH = Rx(3.f);   // 半徑 2、深 3 遊戲單位（掃方塊有上限）
+        for (int32 dx = -ER; dx <= ER; ++dx)
+        for (int32 dz = -ER; dz <= ER; ++dz)
         {
-            if (dx*dx + dz*dz > 4) continue;
-            for (int32 dy = 0; dy <= 3; ++dy)   // 向下（Y 增大）3 格
+            if (dx*dx + dz*dz > ER*ER) continue;
+            for (int32 dy = 0; dy <= EH; ++dy)   // 向下（Y 增大）
             {
                 const int32 x = Center.X + dx, y = Center.Y + dy, z = Center.Z + dz;
                 if (!TW->InBounds(x, y, z)) continue;
@@ -358,13 +362,13 @@ void Rx19(FCtx& C)   // 塌陷
             }
         }
     });
-    ForEntities(C, 2.f, [&](ICombatant& X) { Add<FDarkErosionStatus>(&X, 1); });
+    ForEntities(C, WorldScale::Units(2.f), [&](ICombatant& X) { Add<FDarkErosionStatus>(&X, 1); });
 }
 
 void Rx20(FCtx& C)   // 震盪
 {
     if (C.Ph) C.Ph->Explode(C.P, Phenomenon::EExplosionTier::Small, TArray<E>{ E::Thunder });
-    ForEntities(C, 6.f, [&](ICombatant& X) {
+    ForEntities(C, WorldScale::Units(6.f), [&](ICombatant& X) {
         if (!OnCooldown(TEXT("quake"), &X, 3.f)) Add<FDizzyStatus>(&X, 1, 0.5f);
         Add<FParalysisStatus>(&X, 1);
     });
@@ -372,15 +376,15 @@ void Rx20(FCtx& C)   // 震盪
 
 void Rx21(FCtx& C)   // 瘠土
 {
-    Convert(C, 5, M::Grass, M::Dirt_Dry);
+    Convert(C, Rx(5.f), M::Grass, M::Dirt_Dry);
     Add<FPoisonStatus>(C.T, HasElem(C.T, E::Earth) ? 2 : 1);
 }
 
 void Rx22(FCtx& C)   // 寒潮
 {
-    Convert(C, 10, M::Mist, M::Water);
-    Convert(C, 10, M::Steam, M::Water);
-    ForEntities(C, 10.f, [&](ICombatant& X) {
+    Convert(C, Rx(10.f), M::Mist, M::Water);
+    Convert(C, Rx(10.f), M::Steam, M::Water);
+    ForEntities(C, WorldScale::Units(10.f), [&](ICombatant& X) {
         Add<FFrostbiteStatus>(&X, 2);
         Knock(C, X, 3.f);
         if (Has(&X, AbnormalStatusId::Wet)) Add<FFrozenStatus>(&X, 1, 2.f);
@@ -389,7 +393,7 @@ void Rx22(FCtx& C)   // 寒潮
 
 void Rx23(FCtx& C)   // 霜華
 {
-    Override(C, 6, Lum(5), 5.f, [](M Mat) { return Mat == M::Water || Mat == M::Ice; });
+    Override(C, Rx(6.f), Lum(5), 5.f, [](M Mat) { return Mat == M::Water || Mat == M::Ice; });
     Add<FGlowingStatus>(C.T, 1);
     Add<FFrostbiteStatus>(C.T, 1);
     if (Has(C.T, AbnormalStatusId::Frozen)) Add<FFrozenStatus>(C.T, 1, 3.f);
@@ -397,7 +401,7 @@ void Rx23(FCtx& C)   // 霜華
 
 void Rx24(FCtx& C)   // 冥寒
 {
-    Override(C, 6, Lum(-4), 6.f, IsNotAir);
+    Override(C, Rx(6.f), Lum(-4), 6.f, IsNotAir);
     Add<FFrostbiteStatus>(C.T, 2);
     Add<FDarkErosionStatus>(C.T, 1);
     Add<FFearStatus>(C.T, 1);
@@ -412,11 +416,11 @@ void Rx25(FCtx& C)   // 寒毒
 
 void Rx26(FCtx& C)   // 流光
 {
-    Convert(C, 8, M::Steam, M::Air);
-    Convert(C, 8, M::Mist, M::Air);
-    Convert(C, 8, M::Miasma, M::Air);
-    Override(C, 8, Lum(4), 3.f, IsNotAir);
-    ForEntities(C, 8.f, [&](ICombatant& X) {
+    Convert(C, Rx(8.f), M::Steam, M::Air);
+    Convert(C, Rx(8.f), M::Mist, M::Air);
+    Convert(C, Rx(8.f), M::Miasma, M::Air);
+    Override(C, Rx(8.f), Lum(4), 3.f, IsNotAir);
+    ForEntities(C, WorldScale::Units(8.f), [&](ICombatant& X) {
         Remove(&X, AbnormalStatusId::VisionFog);
         Remove(&X, AbnormalStatusId::VisionBlack);
         Remove(&X, AbnormalStatusId::Blind);
@@ -425,9 +429,9 @@ void Rx26(FCtx& C)   // 流光
 
 void Rx27(FCtx& C)   // 陰風
 {
-    Convert(C, 8, M::Fire, M::Air, 0.5f);
-    Override(C, 8, Lum(-3), 6.f, IsNotAir);
-    ForEntities(C, 8.f, [&](ICombatant& X) { Add<FFearStatus>(&X, 2); Add<FBadLuckStatus>(&X, 1); });
+    Convert(C, Rx(8.f), M::Fire, M::Air, 0.5f);
+    Override(C, Rx(8.f), Lum(-3), 6.f, IsNotAir);
+    ForEntities(C, WorldScale::Units(8.f), [&](ICombatant& X) { Add<FFearStatus>(&X, 2); Add<FBadLuckStatus>(&X, 1); });
 }
 
 void Rx28(FCtx& C)   // 雷暴
@@ -439,21 +443,21 @@ void Rx28(FCtx& C)   // 雷暴
 
 void Rx29(FCtx& C)   // 毒瘴
 {
-    FillGas(C, 8, M::Miasma, 0.4f);
+    FillGas(C, Rx(8.f), M::Miasma, 0.4f);
     if (C.Ph) C.Ph->StartField(UPhenomenonSubsystem::EFieldKind::MiasmaPoison, C.P);
 }
 
 void Rx30(FCtx& C)   // 磷光
 {
-    Override(C, 4, Lum(6), 8.f, IsNotAir);
-    FillGas(C, 2, M::Miasma, 1.f);
+    Override(C, Rx(4.f), Lum(6), 8.f, IsNotAir);
+    FillGas(C, Rx(2.f), M::Miasma, 1.f);
     Add<FPoisonStatus>(C.T, 2);
     Add<FGlowingStatus>(C.T, 1);
 }
 
 void Rx31(FCtx& C)   // 幽電
 {
-    Override(C, 6, Lum(-4), 6.f, IsNotAir);
+    Override(C, Rx(6.f), Lum(-4), 6.f, IsNotAir);
     Add<FParalysisStatus>(C.T, 2);
     Add<FDarkErosionStatus>(C.T, 1);
     Add<FEnergySealStatus>(C.T, 1, 2.f);
@@ -474,27 +478,27 @@ void Rx33(FCtx& C)   // 雷爆
 
 void Rx34(FCtx& C)   // 濃霧
 {
-    FillGas(C, 8, M::Mist, 0.6f);
-    ForEntities(C, 8.f, [&](ICombatant& X) { Add<FVisionFogStatus>(&X, 1); });
+    FillGas(C, Rx(8.f), M::Mist, 0.6f);
+    ForEntities(C, WorldScale::Units(8.f), [&](ICombatant& X) { Add<FVisionFogStatus>(&X, 1); });
     Add<FVisionFogStatus>(C.T, 1);
 }
 
 void Rx35(FCtx& C)   // 超導
 {
     FTileOverride O; O.ConductivitySet = 1.f;
-    Override(C, 6, O, 5.f, [](M Mat) { return Mat == M::Water || Mat == M::Ice; });
+    Override(C, Rx(6.f), O, 5.f, [](M Mat) { return Mat == M::Water || Mat == M::Ice; });
     if (Has(C.T, AbnormalStatusId::Paralysis)) Add<FParalysisStatus>(C.T, 1);
     else Add<FParalysisStatus>(C.T, 2);
     if (InMat(C, C.T, M::Water) || InMat(C, C.T, M::Ice))
-        ForEntities(C, 24.f, [&](ICombatant& X) {
+        ForEntities(C, WorldScale::Units(24.f), [&](ICombatant& X) {
             if (&X != C.T && (InMat(C, &X, M::Water) || InMat(C, &X, M::Ice))) Spell(C, &X, 5.f, E::Thunder);
         });
 }
 
 void Rx36(FCtx& C)   // 閃耀
 {
-    Override(C, 12, Lum(15), 0.5f, IsNotAir);
-    ForEntities(C, 64.f, [&](ICombatant& X) {
+    Override(C, Rx(12.f), Lum(15), 0.5f, IsNotAir);
+    ForEntities(C, WorldScale::Units(64.f), [&](ICombatant& X) {
         if (&X == C.Caster) return;
         float Dot = 1.f;
         if (AActor* A = X.AsActor())
@@ -510,9 +514,9 @@ void Rx36(FCtx& C)   // 閃耀
 
 void Rx37(FCtx& C)   // 調和
 {
-    Convert(C, 12, M::Miasma, M::Air);
+    Convert(C, Rx(12.f), M::Miasma, M::Air);
     if (C.Ph) C.Ph->StartField(UPhenomenonSubsystem::EFieldKind::Harmony, C.P);
-    ForEntities(C, 48.f, [&](ICombatant& X) {
+    ForEntities(C, WorldScale::Units(48.f), [&](ICombatant& X) {
         if (UElementalAuraComponent* A = X.GetAuraComp()) A->Reset();   // 移除元素附著（天生元素不受影響）
         for (const FName& Id : { AbnormalStatusId::VisionBlack, AbnormalStatusId::VisionFog, AbnormalStatusId::Blind,
                                  AbnormalStatusId::Weakness, AbnormalStatusId::Fear, AbnormalStatusId::BadLuck })
@@ -522,18 +526,18 @@ void Rx37(FCtx& C)   // 調和
 
 void Rx38(FCtx& C)   // 腐化
 {
-    Convert(C, 6, M::Grass, M::Dirt_Dry);
-    Convert(C, 6, M::Leaves, M::FallenLeaf);
-    Convert(C, 6, M::Wood, M::Wood_Rotten);
-    FillGas(C, 3, M::Miasma, 1.f);
+    Convert(C, Rx(6.f), M::Grass, M::Dirt_Dry);
+    Convert(C, Rx(6.f), M::Leaves, M::FallenLeaf);
+    Convert(C, Rx(6.f), M::Wood, M::Wood_Rotten);
+    FillGas(C, Rx(3.f), M::Miasma, 1.f);
     Add<FPoisonStatus>(C.T, HasElem(C.T, E::Wood) ? 5 : 3);
 }
 
 void Rx39(FCtx& C)   // 凋零
 {
-    Convert(C, 8, M::Grass, M::Dirt_Dry);
-    Convert(C, 8, M::Leaves, M::Ash);
-    Convert(C, 8, M::FallenLeaf, M::Ash);
+    Convert(C, Rx(8.f), M::Grass, M::Dirt_Dry);
+    Convert(C, Rx(8.f), M::Leaves, M::Ash);
+    Convert(C, Rx(8.f), M::FallenLeaf, M::Ash);
     Add<FPoisonStatus>(C.T, 1);
     Add<FDarkErosionStatus>(C.T, 1);
     Add<FWitherStatus>(C.T, 1);
@@ -544,7 +548,7 @@ void RxSpread(FCtx& C)   // 擴散（火＋風）
 {
     static const int32 Ox[] = { 1, -1, 0, 0 };
     static const int32 Oz[] = { 0, 0, 1, -1 };
-    ForSphere(C, 6, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(6.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (Mat != M::Fire) return;
         const uint8 St = C.TW->GetCell(x, y, z).CA_State;
         C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(FMath::Min(255, FMath::RoundToInt(St * 1.5f))));   // 燃燒時間 ×1.5
@@ -557,7 +561,7 @@ void RxSpread(FCtx& C)   // 擴散（火＋風）
         }
     });
     if (!Has(C.T, AbnormalStatusId::OnFire)) return;     // 目標沒著火：只消耗附著，無其他效果
-    ForEntities(C, 6.f, [&](ICombatant& X) {
+    ForEntities(C, WorldScale::Units(6.f), [&](ICombatant& X) {
         if (&X != C.T && !Has(&X, AbnormalStatusId::OnFire)) Add<FOnFireStatus>(&X, 1);   // 傳染一次
     });
     Add<FOnFireStatus>(C.T, 1, FMath::Min(7.f, RemainingOf(C.T, AbnormalStatusId::OnFire) + 2.f));   // +2 秒，上限 7
@@ -578,14 +582,14 @@ void RxMagnet(FCtx& C)   // 強磁（土＋金）
     // 目標含金元素或持有鐵製物品：被拉向攻擊來源（沒有施放者＝反應點朝向攻擊者的方向）；不造成傷害
     if ((HasElem(C.T, E::Metal) || C.T->HasMagneticItem()) && !C.T->IsSuperArmored())
     {
-        const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetEffectiveMass())), 5.f, 40.f);
+        const float D = FMath::Clamp(Phenomenon::MagnetEntityBaseTiles * (Knockback::ReferenceMass / FMath::Max(1.f, C.T->GetEffectiveMass())), WorldScale::Units(5.f), WorldScale::Units(40.f));
         C.T->ApplyKnockbackMotion(-C.Dir, D, Phenomenon::MagnetEntityDuration, 0.f);
     }
 }
 
 void RxRoot(FCtx& C)   // 紮根（土＋木）
 {
-    Convert(C, 4, M::Dirt_Dry, M::Grass);
+    Convert(C, Rx(4.f), M::Dirt_Dry, M::Grass);
     // 雜草裝飾 3～5 株（落在半徑 4 格內、有草地且上方是空氣的格；資產 SM_Weed_Grass 沒匯入時靜默略過）
     if (C.TW && C.W)
         if (UDecorationSubsystem* Deco = C.W->GetSubsystem<UDecorationSubsystem>())
@@ -594,7 +598,8 @@ void RxRoot(FCtx& C)   // 紮根（土＋木）
             int32 Placed = 0;
             for (int32 Try = 0; Try < 24 && Placed < Want; ++Try)
             {
-                const int32 x = C.P.X + GRng.RandRange(-4, 4), z = C.P.Z + GRng.RandRange(-4, 4), y = C.P.Y;
+                const int32 WR = Rx(4.f);   // 雜草落點半徑 4 遊戲單位（有上限）
+                const int32 x = C.P.X + GRng.RandRange(-WR, WR), z = C.P.Z + GRng.RandRange(-WR, WR), y = C.P.Y;
                 for (int32 dy = -2; dy <= 2; ++dy)
                 {
                     if (!C.TW->InBounds(x, y + dy, z) || C.TW->GetTile(x, y + dy, z) != M::Grass) continue;
@@ -618,12 +623,12 @@ void RxRoot(FCtx& C)   // 紮根（土＋木）
 
 void RxDust(FCtx& C)   // 沙塵（土＋風）
 {
-    Convert(C, 8, M::Dirt_Dry, M::Sand, 0.2f);
+    Convert(C, Rx(8.f), M::Dirt_Dry, M::Sand, 0.2f);
     TArray<FIntVector> Movers;
-    ForSphere(C, 8, [&](int32 x, int32 y, int32 z, M Mat) { if (Mat == M::Sand && GRng.FRand() < 0.3f) Movers.Add(FIntVector(x, y, z)); });
+    ForSphere(C, Rx(8.f), [&](int32 x, int32 y, int32 z, M Mat) { if (Mat == M::Sand && GRng.FRand() < 0.3f) Movers.Add(FIntVector(x, y, z)); });
     for (const FIntVector& P : Movers)    // 沿風向位移 2～4 格後重新落下（由 CA 處理下落）
     {
-        const int32 D = GRng.RandRange(2, 4);
+        const int32 D = WorldScale::UnitsI(static_cast<float>(GRng.RandRange(2, 4)));   // 位移 2～4 遊戲單位
         const int32 nx = P.X + FMath::RoundToInt(C.Dir.X * D), nz = P.Z + FMath::RoundToInt(C.Dir.Y * D);
         if (C.TW->InBounds(nx, P.Y, nz) && C.TW->GetTile(nx, P.Y, nz) == M::Air)
         {
@@ -642,7 +647,7 @@ void RxOverload(FCtx& C)   // 超載（雷＋金）的世界效果：導電方�
 
 void RxIllusion(FCtx& C)   // 幻象（光＋金）
 {
-    Override(C, 4, Lum(4), 5.f, IsMetalTile);          // 金屬表面反光（純視覺）
+    Override(C, Rx(4.f), Lum(4), 5.f, IsMetalTile);          // 金屬表面反光（純視覺）
     if (Has(C.T, AbnormalStatusId::Mirror)) { Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration); return; }   // 已有鏡像：只刷新，不重生假身
     Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration);
     AActor* Owner = C.T->AsActor();
@@ -664,7 +669,7 @@ void RxFoundry(FCtx& C)   // 熔鑄（火＋金；2026-12-25 我設計，docs/�
     // 已經在熔融（或任何臨時覆蓋）中的金屬格再被熱到：30% 完全熔成岩漿流出。
     FTileOverride O;
     O.LuminanceDelta = 8; O.HardnessMul = 0.6f; O.ContactSet = static_cast<int32>(EContactEffect::Burning);
-    ForSphere(C, 3, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(3.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (!IsMetalTile(Mat)) return;
         if (C.TW->HasTileOverride(x, y, z) && GRng.FRand() < 0.3f) C.TW->SetTile(x, y, z, M::Lava);
         else C.TW->ApplyTileOverride(x, y, z, O, 8.f);
@@ -674,24 +679,24 @@ void RxFoundry(FCtx& C)   // 熔鑄（火＋金；2026-12-25 我設計，docs/�
     Add<FBurnStatus>(C.T, bMetalBody ? 2 : 1);
     if (bMetalBody) Add<FWeaknessStatus>(C.T, 1);
     // 3 格內其他金屬體也被餘熱波及：燒傷 1 層
-    ForEntities(C, 3.f, [&](ICombatant& X) { if (&X != C.T && (HasElem(&X, E::Metal) || X.HasMagneticItem())) Add<FBurnStatus>(&X, 1); });
+    ForEntities(C, WorldScale::Units(3.f), [&](ICombatant& X) { if (&X != C.T && (HasElem(&X, E::Metal) || X.HasMagneticItem())) Add<FBurnStatus>(&X, 1); });
 }
 
 void RxBoil(FCtx& C)   // 沸騰（火＋水）的世界效果：附近的水變蒸氣
 {
-    Convert(C, 3, M::Water, M::Steam, 0.5f);
+    Convert(C, Rx(3.f), M::Water, M::Steam, 0.5f);
 }
 
 void RxBurn(FCtx& C)   // 燃燒（火＋木）的世界效果：附近可燃材質著火
 {
-    ForSphere(C, 2, [&](int32 x, int32 y, int32 z, M Mat) {
+    ForSphere(C, Rx(2.f), [&](int32 x, int32 y, int32 z, M Mat) {
         if (FMaterialRegistry::Get(Mat).bFlammable) C.TW->ApplyElementalImpact(x, y, z, E::Fire);
     });
 }
 
 void RxMelt(FCtx& C)   // 融化（火＋冰）的世界效果：冰變水
 {
-    Convert(C, 4, M::Ice, M::Water);
+    Convert(C, Rx(4.f), M::Ice, M::Water);
 }
 
 using FReactionFn = void (*)(FCtx&);

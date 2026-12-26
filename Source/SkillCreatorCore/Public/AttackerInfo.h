@@ -7,9 +7,25 @@
 // 此時克制只用「這次傷害帶的元素」、也沒有攻擊力懲罰。
 //   AttackPenalty：攻擊者身上狀態的攻擊力懲罰（虛弱、恐懼…），0～1，傷害乘上 (1 - AttackPenalty)
 //   Elements     ：攻擊者實體目前的元素集合（天生元素＋有效附著），併入元素克制的攻方元素
+// 命中位置（2026-12-26；docs/設定-身體部位.md）：傷害管線用它判定命中身體的哪個部位。
+// 座標用 tile 空間的浮點座標（X、Z 水平，Y 向下增大；整數 tile 的中心＝整數＋0.5）。部位判定只用比例，單位是 tile 或格都不影響。
+//   Point：單點（投射物碰撞點、近戰命中點）；Area：球形範圍（爆炸、領域；半徑 RadiusTiles）。None＝沒有位置資訊，不分部位（整個身體）。
+struct FHitLocation
+{
+    enum class EKind : uint8 { None, Point, Area };
+    EKind   Kind        = EKind::None;
+    FVector Center      = FVector::ZeroVector;
+    float   RadiusTiles = 0.f;
+
+    static FHitLocation AtPoint(const FVector& P) { FHitLocation H; H.Kind = EKind::Point; H.Center = P; return H; }
+    static FHitLocation InArea(const FVector& C, float RadiusTiles) { FHitLocation H; H.Kind = EKind::Area; H.Center = C; H.RadiusTiles = RadiusTiles; return H; }
+    bool IsValid() const { return Kind != EKind::None; }
+};
+
 struct FAttackerInfo
 {
     float AttackPenalty = 0.f;
     float HitRatePenalty = 0.f;      // 命中率懲罰（沙塵）；只影響物理傷害的命中判定
     TArray<ESkillElementType> Elements;
+    FHitLocation Hit;                // 命中位置（選用）；沒有＝不分部位
 };

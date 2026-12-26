@@ -116,11 +116,11 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(WithWeaponCats(MakeCategorizedTool(EItemId::ToolStonePick,  INVTEXT("石鎬"), 1, 3.0f, EToolCategory::Pickaxe), { EWeaponCategory::Pickaxe }));
 
     // 裝備（5 欄：頭盔/鎧甲/褲子/鞋子/飾品，對應 FEquipmentSlotRegistry；武器不佔裝備欄）
-    Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 5.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherArmor,  INVTEXT("皮革護甲"), TEXT("Armor"),     1.0f, 2.5f, 0.f));
     Set(MakeEquip(EItemId::EquipAmulet,        INVTEXT("護符"),     TEXT("Accessory"), 1.0f, 0.f, 30.f));
-    Set(MakeEquip(EItemId::EquipLeatherHelmet, INVTEXT("皮革頭盔"), TEXT("Helmet"),    1.0f, 2.f, 0.f));
-    Set(MakeEquip(EItemId::EquipLeatherPants,  INVTEXT("皮革褲子"), TEXT("Pants"),     1.0f, 2.f, 0.f));
-    Set(MakeEquip(EItemId::EquipLeatherBoots,  INVTEXT("皮革鞋子"), TEXT("Boots"),     1.0f, 2.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherHelmet, INVTEXT("皮革頭盔"), TEXT("Helmet"),    1.0f, 1.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherPants,  INVTEXT("皮革褲子"), TEXT("Pants"),     1.0f, 1.f, 0.f));
+    Set(MakeEquip(EItemId::EquipLeatherBoots,  INVTEXT("皮革鞋子"), TEXT("Boots"),     1.0f, 1.f, 0.f));
 
     // 武器（規格「★武器」：攻擊力 = 力量 × AtkMult，不佔裝備欄。
     // EquipBasicSword 原本佔用 Weapon 裝備欄，現改成跟新武器同一套 bIsWeapon 機制）
@@ -141,13 +141,13 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeFixturePlaceable(EItemId::PlaceableWoodWorkbench, INVTEXT("木工作臺")));
 
     // 道具（消耗品，左鍵使用）
-    Set(MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")));
+    { FItemData Berry = MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")); Berry.bIsFood = true; Berry.FoodSatiety = 6.f; Set(MoveTemp(Berry)); }   // 食物類
 
     // 樹木產物（W-A）
     Set(MakeMoldablePlaceable(EItemId::OakLog,    INVTEXT("橡木原木"), EMaterialType::Wood));
     Set(MakeMoldablePlaceable(EItemId::FallenLeaf,INVTEXT("落葉"),     EMaterialType::FallenLeaf));
     Set(MakeMat(EItemId::OakSapling, INVTEXT("橡木樹苗")));
-    Set(MakeConsumable(EItemId::OakFruit, INVTEXT("橡木果實")));
+    { FItemData Fruit = MakeConsumable(EItemId::OakFruit, INVTEXT("橡木果實")); Fruit.bIsFood = true; Fruit.FoodSatiety = 8.f; Set(MoveTemp(Fruit)); }   // 食物類
 
     // 地表植物（W-G）
     Set(MakeMat(EItemId::Weed, INVTEXT("雜草")));  // Entity 採集掉落，不可放置

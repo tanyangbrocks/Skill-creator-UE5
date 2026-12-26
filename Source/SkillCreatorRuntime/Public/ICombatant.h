@@ -6,6 +6,19 @@
 #include "GridPos.h"
 #include "IElementalTarget.h"
 #include "AttackerInfo.h"
+#include "BodyPart.h"
+
+// 身體方盒（tile 空間的浮點座標；2026-12-26，身體部位命中用）。
+//   FeetTile：腳底中心（X、Z 水平；Y 向下增大，＝腳底那一面的 Y）。WidthTiles／HeightTiles：身體寬與高（取自目前姿勢的部位表，單位 tile）。
+//   FacingXZ：面向（水平，用來分左右）。bValid＝false 表示這個類別沒有身體方盒，傷害不分部位。
+struct FBodyBoxTile
+{
+    bool      bValid      = false;
+    FVector   FeetTile    = FVector::ZeroVector;
+    float     WidthTiles  = 0.f;
+    float     HeightTiles = 0.f;
+    FVector2D FacingXZ    = FVector2D(1.0, 0.0);
+};
 
 class UElementalAuraComponent;
 class USpecialStatusComponent;
@@ -45,6 +58,13 @@ public:
 
     // ── 佔位判定（Heavy 等大型生物覆寫為多格）──────────────────────
     virtual bool OccupiesTile(FGridPos Pos) const { return GetPosition() == Pos; }
+    // 身體方盒（tile 座標）：以水平半寬 HalfW、垂直範圍（體素 Y 向下為正）[Pos.Y − UpTiles, Pos.Y + DownTiles] 判斷 Pos 是否在身體內。
+    // 2026-12-25：命中判定原本只認「中心那一個 tile」，玩家身體現在是 1 格寬、2 格高（Grain 16＝16×32 tile），必須用方盒
+    static bool InBodyBox(FGridPos Center, FGridPos Pos, int32 HalfW, int32 UpTiles, int32 DownTiles)
+    {
+        return FMath::Abs(Pos.X - Center.X) <= HalfW && FMath::Abs(Pos.Z - Center.Z) <= HalfW
+            && Pos.Y >= Center.Y - UpTiles && Pos.Y <= Center.Y + DownTiles;
+    }
 
     // ── 特殊狀態修飾（FCombatResolver 在計算前讀取）──────────────
     // DefensePenalty：縮減 PhysicalDefense，[0,1]；0 = 無懲罰
@@ -82,6 +102,15 @@ public:
     virtual float GetEquipmentPhysicalDefense() const { return 0.f; }
     // 有效質量（擊退、撞擊傷害、動量傳遞都用這個）：預設＝Stats.Mass；玩家覆寫成「基礎質量＋身上裝備質量」（你已定，2026-12-25）
     virtual float GetEffectiveMass() const { return GetStats().Mass; }
+    // 身體部位（2026-12-26；docs/設定-身體部位.md）：身體方盒、部位表、分部位的裝備防禦。
+    //   部位表預設人型（唯讀共用）；各生物之後可覆寫成自己的部位表（四足、鳥、史萊姆…）。
+    //   GetEquipmentPhysicalDefenseForPart：命中某部位時吃的裝備防禦（已定：防具分部位；直接加、不乘係數）。YFrac＝命中點高度比例（0～1），
+    //   （YFracInPart＝命中點在該部位方盒內的高度比例 0～1，用來分腿的上半（褲子）與下半（鞋子））。沒有分部位資訊時傷害管線呼叫 GetEquipmentPhysicalDefense()（面積加權平均）。
+    virtual FBodyBoxTile GetBodyBoxTile() const { return FBodyBoxTile(); }
+    //   GetBodyPostureId：目前姿勢（站、蹲…）；各姿勢各有一張部位表，部位方盒直接用格寫（做法 A，2026-12-26）。
+    virtual FName GetBodyPostureId() const { return BodyPostureId::Stand; }
+    virtual const FBodyPartTable& GetBodyPartTable() const { return BodyParts::HumanoidShared().Get(GetBodyPostureId()); }
+    virtual float GetEquipmentPhysicalDefenseForPart(FName /*PartId*/, float /*YFracInPart*/) const { return GetEquipmentPhysicalDefense(); }
     // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
     virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 

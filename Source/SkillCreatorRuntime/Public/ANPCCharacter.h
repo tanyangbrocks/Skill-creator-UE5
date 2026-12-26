@@ -105,6 +105,7 @@ public:
     // NAV-2: 路徑快取（UBTTask_WanderRandomly / NPCFollow / NPCFlee 讀寫）
     TArray<FGridPos> CachedPath;
     int32            PathStep    = 0;
+    float            MoveAccum   = 0.f;   // 移動時間累積（GridMove::ConsumeSteps；遊戲單位/秒計速）
     FGridPos         CachedGoal;
     bool             bPathDirty  = true;
     UPROPERTY() float    WanderRetryTimer = 0.f;
@@ -138,6 +139,8 @@ public:
     virtual FCharacterStats&       GetStats()       override { return Stats; }
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual ECreatureKind          GetCreatureKind() const override { return ECreatureKind::NPC; }
+    virtual bool                   OccupiesTile(FGridPos Pos) const override;   // 身體方盒（與玩家同尺寸）
+    virtual FBodyBoxTile           GetBodyBoxTile() const override;             // 身體部位用（與玩家同尺寸，中心＝GetPosition）
     virtual bool                   IsHostile()       const override { return Disposition == ENPCDisposition::Hostile; }
     virtual UElementalAuraComponent* GetAuraComp()   const override;
     virtual AActor*                AsActor()                override { return this; }

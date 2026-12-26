@@ -30,12 +30,13 @@ class NPCBRAIN_API UNPCPerceptionComponent : public UActorComponent
 public:
 	UNPCPerceptionComponent();
 
-	// Sensing range in tiles (Chebyshev distance). Set per-species by the spawner.
+	// Sensing range in 格 (= game units = 1 m; Chebyshev distance, i.e. a cube). Converted to tiles with WorldScale::Units().
+	// 2026-12-25: was 8 tiles (50 cm at Grain 16, a pre-Grain number); now 4 格 = 4 m. Set per-species by the spawner.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Perception")
-	int32 PerceptionRadiusTiles = 8;
+	float PerceptionRadius = 4.f;
 
-	// How often a perception scan runs. Scans are O(Radius^3) tile lookups, so
-	// this is intentionally not every frame.
+	// How often a perception scan starts. A scan visits every tile in the cube (O(Radius^3)), reading chunk material
+	// arrays directly and spread over several frames (see StepScan), so it never stalls a frame.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Perception")
 	float PerceptionIntervalSeconds = 2.f;
 
@@ -53,5 +54,15 @@ private:
 	float            TimeAccumulator = 0.f;
 	bool             bHasSnapshot = false;
 
-	void PerformPerceptionTick(FGridPos OwnerPos);
+	// Time-sliced scan state
+	bool              bScanActive = false;
+	FGridPos          ScanOrigin;
+	int32             ScanRadiusTiles = 0;
+	int32             ScanNextY = 0;
+	FNPCWorldSnapshot ScanSnapshot;
+	TSet<EMaterialType> ScanMaterials;
+
+	void BeginScan(FGridPos OwnerPos);
+	void StepScan();
+	void FinishScan();
 };

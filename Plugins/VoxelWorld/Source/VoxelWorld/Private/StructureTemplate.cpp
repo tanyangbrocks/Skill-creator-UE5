@@ -12,6 +12,7 @@ namespace
 
     bool Inside(const FStampOp& Op, const FStructurePlacement& P, int32 DXi, int32 DYi, int32 DZi)
     {
+        const float K = StructureScale::Linear;   // 占地內的「絕對尺寸」（牆厚、門寬、屋寬…）跟著結構整體放大
         const float R  = (float)FMath::Max(1, P.Radius);
         const float HH = (float)FMath::Max(1, P.HalfHeight);
         const float DX = (float)DXi - Op.OffX * R;
@@ -28,8 +29,8 @@ namespace
             const float S = (DX * DX) / (A * A) + (DYe * DYe) / (B * B) + (DZ * DZ) / (C * C);
             if (S > 1.f) return false;
             if (Op.Shape == EStampShape::Ellipsoid) return true;
-            const float K = FMath::Max(0.f, 1.f - Op.ThickAbs / FMath::Min(A, FMath::Min(B, C)));
-            return S >= K * K;
+            const float Kin = FMath::Max(0.f, 1.f - Op.ThickAbs * K / FMath::Min(A, FMath::Min(B, C)));
+            return S >= Kin * Kin;
         }
         case EStampShape::Cylinder:
         case EStampShape::Ring:
@@ -38,16 +39,16 @@ namespace
             const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
             const float Outer = Op.RadFrac * R;
             if (Op.Shape == EStampShape::Cylinder) return Dist <= Outer;
-            return Dist <= Outer && Dist >= Outer - Op.ThickAbs;
+            return Dist <= Outer && Dist >= Outer - Op.ThickAbs * K;
         }
         case EStampShape::Box:
         {
-            const float HX = Op.bFracSize ? Op.HX * R : Op.HX;
-            const float HZ = Op.bFracSize ? Op.HZ * R : Op.HZ;
+            const float HX = Op.bFracSize ? Op.HX * R : Op.HX * K;
+            const float HZ = Op.bFracSize ? Op.HZ * R : Op.HZ * K;
             const float Y0 = Op.Y0 * HH, Y1 = Op.Y1 * HH;
             if (FMath::Abs(DX) > HX || FMath::Abs(DZ) > HZ || DY < Y0 || DY > Y1) return false;
             if (!Op.bHollow) return true;
-            return !(FMath::Abs(DX) <= HX - 1.f && FMath::Abs(DZ) <= HZ - 1.f && DY >= Y0 + 1.f && DY <= Y1 - 1.f);
+            return !(FMath::Abs(DX) <= HX - K && FMath::Abs(DZ) <= HZ - K && DY >= Y0 + K && DY <= Y1 - K);   // 殼厚 1 格 ×K
         }
         }
         return false;

@@ -79,7 +79,7 @@ void UPhenomenonSubsystem::Trigger(FName Id, FGridPos Center, const TArray<ESkil
     switch (D->Kind)
     {
     case EPhenomenonKind::Explosion:
-        Explode(Center, D->RadiusTiles <= 6.f ? EExplosionTier::Small : (D->RadiusTiles <= 16.f ? EExplosionTier::Large : EExplosionTier::Huge),
+        Explode(Center, D->RadiusTiles <= WorldScale::Units(6.f) ? EExplosionTier::Small : (D->RadiusTiles <= WorldScale::Units(16.f) ? EExplosionTier::Large : EExplosionTier::Huge),
                 Elements, ZeroDistanceTarget);
         break;
     case EPhenomenonKind::Lightning:
@@ -150,7 +150,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     if (bDestroyTerrain)
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
             if (FTileWorld3D* TW = VW->GetTileWorld())
-                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(Radius), 1.f, ExplosionStrength(Tier));
+                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(CapTerrainRadiusTiles(Radius)), 1.f, ExplosionStrength(Tier));   // 地形破壞半徑有上限（效能）
     DestroyDroppedItems(Center, Radius, ExplosionStrength(Tier));
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
@@ -167,11 +167,13 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
         if (Falloff <= 0.f) continue;
         const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
         if (Dmg <= 0.f) continue;
+        // 範圍攻擊的命中部位（2026-12-26 已定）：爆炸範圍碰到軀幹＝全身被打中算軀幹；只擦到頭算頭；只擦到四肢算四肢
+        const FHitLocation Area = FHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
         if (Elements.Num() == 0)
-            FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr);
+            FCombatResolver::DealSpellDamage(*T, Dmg, ESkillElementType::None, NAME_None, nullptr, &Area);
         else
             for (ESkillElementType E : Elements)
-                FCombatResolver::DealSpellDamage(*T, Dmg / Elements.Num(), E, NAME_None, nullptr);
+                FCombatResolver::DealSpellDamage(*T, Dmg / Elements.Num(), E, NAME_None, nullptr, &Area);
     }
 
     // 3) 群體擊退（含上揚；抗擊退與抗爆分開，擊退不吃抗爆）
@@ -286,8 +288,9 @@ void UPhenomenonSubsystem::TickPulls(float DeltaTime)
     }
 }
 
-int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius, int32 MaxTiles, float Duration)
+int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius, int32 MaxSteps, float Duration)
 {
+    SearchRadius = FMath::Min(SearchRadius, WorldScale::UnitsI(ReactionScanCapUnits));   // 找起點是掃方塊，有上限（效能）
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
@@ -315,22 +318,26 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
     if (!bFound) return 0;
 
     TArray<FIntVector> Queue;
+    TArray<int32> Depth;   // 與 Queue 對應：離起點的步數（連鎖距離）
     TSet<FIntVector> Seen;
-    Queue.Add(Best);
+    Queue.Add(Best); Depth.Add(0);
     Seen.Add(Best);
     constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0 };
     constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0 };
     constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1 };
     int32 Head = 0;
-    while (Head < Queue.Num() && Queue.Num() < MaxTiles)
+    while (Head < Queue.Num() && Queue.Num() < ChargeHardCapCells)
     {
-        const FIntVector Cur = Queue[Head++];
-        for (int32 i = 0; i < 6 && Queue.Num() < MaxTiles; ++i)
+        const FIntVector Cur = Queue[Head];
+        const int32 CurDepth = Depth[Head];
+        ++Head;
+        if (CurDepth >= MaxSteps) continue;   // 已達最遠連鎖距離
+        for (int32 i = 0; i < 6 && Queue.Num() < ChargeHardCapCells; ++i)
         {
             const FIntVector N(Cur.X + Dx[i], Cur.Y + Dy[i], Cur.Z + Dz[i]);
             if (Seen.Contains(N) || !Conductive(N.X, N.Y, N.Z)) continue;
             Seen.Add(N);
-            Queue.Add(N);
+            Queue.Add(N); Depth.Add(CurDepth + 1);
         }
     }
 

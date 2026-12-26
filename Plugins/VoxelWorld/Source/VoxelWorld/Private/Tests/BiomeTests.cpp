@@ -54,16 +54,16 @@ bool FWorldNoiseTest::RunTest(const FString&)
 {
     // 生成器的 GetHeightAt 與 FWorldNoise::SurfaceY 必須一致（以前兩份參數漏同步出過 bug）；同種子同座標永遠同值
     FMapGenerator3D Gen;
-    Gen.InitTerrainParams(0, 256, 0, 4242);
-    const FWorldNoise N(4242, 256);
+    Gen.InitTerrainParams(0, WorldScale::DefaultWorldHeight, 0, 4242);
+    const FWorldNoise N(4242, WorldScale::DefaultWorldHeight);
     for (int32 x = -500; x <= 500; x += 97)
     for (int32 z = -500; z <= 500; z += 89)
     {
         TestEqual(TEXT("GetHeightAt == SurfaceY"), Gen.GetHeightAt(x, z), N.SurfaceY(x, z));
         const int32 Y = N.SurfaceY(x, z);
-        TestTrue(TEXT("地表在 15%～45% 深度"), Y >= (int32)(256 * 0.15f) && Y <= (int32)(256 * 0.45f));
+        TestTrue(TEXT("地表在 15%～45% 深度"), Y >= (int32)(WorldScale::DefaultWorldHeight * 0.15f) && Y <= (int32)(WorldScale::DefaultWorldHeight * 0.45f));
     }
-    const FWorldNoise N2(4242, 256);
+    const FWorldNoise N2(4242, WorldScale::DefaultWorldHeight);
     TestEqual(TEXT("同種子同座標同值"), N.Temperature(123.f, -456.f), N2.Temperature(123.f, -456.f));
     return true;
 }
@@ -76,7 +76,7 @@ bool FOceanIsleTest::RunTest(const FString&)
     int32 OceanCols = 0, IsleCols = 0;
     for (int32 si = 0; si < 10; ++si)
     {
-        const FWorldNoise N(2000 + si * 131, 256, FIntPoint(0, 0));
+        const FWorldNoise N(2000 + si * 131, WorldScale::DefaultWorldHeight, FIntPoint(0, 0));
         for (int32 x = -4000; x <= 4000; x += 160)
         for (int32 z = -4000; z <= 4000; z += 160)
         {

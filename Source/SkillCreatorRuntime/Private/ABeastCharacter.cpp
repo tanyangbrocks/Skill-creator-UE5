@@ -144,19 +144,39 @@ void ABeastCharacter::BeginPlay()
 
 UElementalAuraComponent* ABeastCharacter::GetAuraComp() const { return AuraComp; }
 
+const FBodyPartTable& ABeastCharacter::GetBodyPartTable() const
+{
+    // 敵人身體比人小（一般 1 格寬 1 格高、重型 2 格寬 2 格高）：拿人型表縮放（部位的相對位置不變；之後各生物可換成自己的表）
+    static const FBodyPartSet Normal = BodyParts::Scaled(BodyParts::HumanoidShared(), 1.f, 0.5f);
+    static const FBodyPartSet Heavy  = BodyParts::Scaled(BodyParts::HumanoidShared(), 2.f, 1.f);
+    return (Type == EEnemyType::Heavy ? Heavy : Normal).Get(GetBodyPostureId());
+}
+
+FBodyBoxTile ABeastCharacter::GetBodyBoxTile() const
+{
+    // 位置＝腳下那格（整數 tile，中心在整數座標）；身體往上長 BodyH 個 tile：一般 1 格高、重型 2 格高；寬 1 格／2 格
+    const float G = static_cast<float>(WorldScale::GrainCurrent);
+    const FGridPos P = GetPosition();
+    const FBodyPartTable& Tab = GetBodyPartTable();
+    FBodyBoxTile B;
+    B.bValid = true;
+    B.FeetTile    = FVector(static_cast<float>(P.X), static_cast<float>(P.Y) + 0.5f, static_cast<float>(P.Z));
+    B.WidthTiles  = Tab.WidthUnits  * G;
+    B.HeightTiles = Tab.HeightUnits * G;
+    const FVector F = GetActorForwardVector();
+    B.FacingXZ = FVector2D(F.X, F.Y);
+    return B;
+}
+
 bool ABeastCharacter::OccupiesTile(FGridPos Pos) const
 {
-    if (GetPosition() == Pos) return true;
-    if (Type == EEnemyType::Heavy)
-    {
-        const FGridPos EP = GetPosition();
-        if (Pos.Y == EP.Y)
-            for (int32 DX = 0; DX <= 1; ++DX)
-                for (int32 DZ = 0; DZ <= 1; ++DZ)
-                    if (EP.X + DX == Pos.X && EP.Z + DZ == Pos.Z)
-                        return true;
-    }
-    return false;
+    // 身體方盒（2026-12-25：原本只認 1 個 tile，重型 2×2 tile，是 Godot 還沒有 Grain 時的尺寸）：
+    // 一般敵人寬 1 格、高 1 格；重型寬 2 格、高 2 格。位置＝腳下那格，身體往上（體素 Y 變小）長
+    const int32 G = WorldScale::GrainCurrent;
+    const bool bHeavy = (Type == EEnemyType::Heavy);
+    const int32 HalfW = bHeavy ? G : G / 2;
+    const int32 BodyH = bHeavy ? 2 * G : G;
+    return InBodyBox(GetPosition(), Pos, HalfW, BodyH - 1, 0);
 }
 
 // B-3 管線：FCombatResolver 統一公式 → ApplyFinalDamage → TakeDamageAmount
@@ -352,6 +372,7 @@ void ABeastCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
         CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld()->Height : WorldScale::DefaultWorldHeight));
 }
 
+// 每走 1 遊戲單位所需的秒數（速度＝1÷這個數 單位/秒；原本是「每 tile」，Godot 沒有 Grain 時 1 tile＝1 單位）
 float ABeastCharacter::GetBaseMoveInterval() const
 {
     switch (Type)
@@ -400,9 +421,10 @@ int32 ABeastCharacter::GetAttackRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Heavy:  return 3;
-    case EEnemyType::Ranged: return 12;
-    default:                 return 2;
+    // 遊戲單位（原本寫 3／12／2 tile＝19／75／12 cm，是 Godot 還沒有 Grain 時的數字）
+    case EEnemyType::Heavy:  return WorldScale::UnitsI(3.f);
+    case EEnemyType::Ranged: return WorldScale::UnitsI(12.f);
+    default:                 return WorldScale::UnitsI(2.f);
     }
 }
 
@@ -410,9 +432,9 @@ int32 ABeastCharacter::GetDetectRange() const
 {
     switch (Type)
     {
-    case EEnemyType::Ranged: return 30;
-    case EEnemyType::Patrol: return 15;
-    default:                 return 25;
+    case EEnemyType::Ranged: return WorldScale::UnitsI(30.f);
+    case EEnemyType::Patrol: return WorldScale::UnitsI(15.f);
+    default:                 return WorldScale::UnitsI(25.f);
     }
 }
 
@@ -447,7 +469,8 @@ void ABeastCharacter::OnWindupEnd()
         if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange()
             && !AMirrorImageActor::TryRedirectAttack(GetWorld(), Target))      // 鏡像：1/3 機率打到假身
         {
-            const FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+            AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *Target);   // 命中位置＝攻擊者胸口高度（身體部位；2026-12-26）
             Target->TakePhysicalDamage(GetAttackDamage(), &Stats, this, &AtkInfo);
             // 近戰接觸：玩家 NativeElement → 本體（雙向；攻擊者→玩家由 TakePhysicalDamage 處理）
             if (Target->AuraComp && Target->AuraComp->NativeElement != ESkillElementType::None && AuraComp)

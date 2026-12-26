@@ -625,7 +625,7 @@ void UGameFlowWidget::StartWorldGeneration(const FString& Name, int32 Seed)
     // 同 CreateWorld()：此時玩家還在選單流程，沒有 AVoxelWorldActor，用獨立 standalone 物件
     PendingGenWorld = new FTileWorld3D();
     PendingGenWorld->Width     = 0;
-    PendingGenWorld->Height    = 256; // 對應 AVoxelWorldActor::WorldHeight 預設值
+    PendingGenWorld->Height    = WorldScale::DefaultWorldHeight; // 對應 AVoxelWorldActor::WorldHeight 預設值
     PendingGenWorld->Depth     = 0;
     PendingGenWorld->WorldSeed = NewWorld.Seed;
 
@@ -793,7 +793,7 @@ bool UGameFlowWidget::CreateWorld(const FString& Name, int32 Seed)
     // 共用同一套 FFlowSaveSystem::PregenerateSpawnArea，避免兩處各自維護一份相同邏輯）。
     FTileWorld3D TempWorld;
     TempWorld.Width     = 0;
-    TempWorld.Height    = 256; // 對應 AVoxelWorldActor::WorldHeight 預設值
+    TempWorld.Height    = WorldScale::DefaultWorldHeight; // 對應 AVoxelWorldActor::WorldHeight 預設值
     TempWorld.Depth     = 0;
     TempWorld.WorldSeed = NewWorld.Seed;
 

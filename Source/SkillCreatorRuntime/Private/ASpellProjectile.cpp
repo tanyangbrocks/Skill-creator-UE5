@@ -23,17 +23,15 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
 {
     // 敵人投射物：命中玩家 tile → 走 B-3 物理傷害管線（含 S-4 彈反）
     if (PlayerTarget.IsValid() && PlayerTarget->IsAlive()
-        && PlayerTarget->GetPosition() == NewTile)
+        && PlayerTarget->OccupiesTile(NewTile))   // 身體方盒（原本只認中心那 1 個 tile）
     {
         // C-2: 傳 OriginEnemy（投射物發射者）而非 this，S-4 彈反才能凍結正確目標
         // 發射者的攻擊力懲罰與身上元素（虛弱、恐懼、克制）
         FAttackerInfo ProjAtkInfo;
-        const FAttackerInfo* ProjAtkInfoPtr = nullptr;
         if (ABeastCharacter* Origin = OriginEnemy.Get())
-        {
-            ProjAtkInfo    = FCombatResolver::MakeAttackerInfo(*Origin);
-            ProjAtkInfoPtr = &ProjAtkInfo;
-        }
+            ProjAtkInfo = FCombatResolver::MakeAttackerInfo(*Origin);
+        ProjAtkInfo.Hit = FHitLocation::AtPoint(FVector(NewTile.X, NewTile.Y, NewTile.Z));   // 投射物進入的 tile＝命中點（身體部位；2026-12-26）
+        const FAttackerInfo* ProjAtkInfoPtr = &ProjAtkInfo;   // 沒有發射者時是預設值（效果等同 nullptr）
         PlayerTarget->TakePhysicalDamage(BaseDamage,
             bUseAttackerStats ? &AttackerStats : nullptr,
             OriginEnemy.Get(),
@@ -46,7 +44,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
     if (UWorld* W = GetWorld())
     {
         // 鏡像假身：打到就消失（不打自己的假身），投射物用掉
-        if (AMirrorImageActor::DestroyInRadius(W, GetActorLocation(), WorldScale::TileSizeCm * 3.f, GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) > 0)
+        if (AMirrorImageActor::DestroyInRadius(W, GetActorLocation(), WorldScale::Units(0.5f) * WorldScale::TileSizeCm,   /* 0.5 格（原 3 tile＝19 cm） */ GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) > 0)
         {
             Destroy();
             return;

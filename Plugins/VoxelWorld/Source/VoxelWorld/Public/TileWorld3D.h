@@ -57,6 +57,9 @@ public:
     // --- CA 模擬（每幀呼叫） ---
     // SimRadius=-1 → 模擬全部 dirty chunk
     void Tick(int32 ActiveCX = 0, int32 ActiveCY = 0, int32 ActiveCZ = 0, int32 SimRadius = -1);
+    // 固定頻率的 CA 步進（WorldScale::CaStepsPerSecond）：依經過時間累積，一次呼叫跑 0～CaMaxStepsPerFrame 步 Tick。
+    // DeltaTime ≤ 0 → 直接跑 1 步（預生成等不經過遊戲幀的呼叫端）。
+    void TickCa(float DeltaTime, int32 ActiveCX = 0, int32 ActiveCY = 0, int32 ActiveCZ = 0, int32 SimRadius = -1);
 
     // --- GPU CA（M-10）---
     // 初始化 GPU 模擬器；在世界建立後呼叫一次
@@ -147,6 +150,7 @@ private:
     TArray<FCaReactionWrite>                CaReactionQueue;
     FRandomStream                            Rng;
     int32                                   Frame = 0;
+    float                                   CaTimeAccum = 0.f;   // TickCa 的時間累積（秒）
 
     // --- 座標轉換 ---
     static int32      FloorDiv(int32 a, int32 b);

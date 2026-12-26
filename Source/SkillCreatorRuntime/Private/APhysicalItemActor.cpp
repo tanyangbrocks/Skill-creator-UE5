@@ -31,7 +31,7 @@ APhysicalItemActor::APhysicalItemActor()
     // 撿取偵測用球形碰撞（Query Only，不做物理模擬）
     PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
     PickupSphere->SetupAttachment(RootComponent);
-    PickupSphere->SetSphereRadius(WorldScale::TileSizeCm * 3.f);
+    PickupSphere->SetSphereRadius(WorldScale::GeCm(1.5f));   // 1.5 格（原 3 tile＝19 cm），與掉落物撿取半徑一致
     PickupSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     PickupSphere->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
@@ -86,7 +86,7 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
 
     // 縮放必須在 SetStaticMesh 前決定，確保 Init() 重複呼叫時不殘留舊縮放
     MeshComp->SetRelativeScale3D(bNeedBasicShapeScale
-        ? FVector(WorldScale::TileSizeCm * 1.5f / 100.f)
+        ? FVector(6.25f * 1.5f / 100.f)   // 物品大小固定約 9.4 cm（原本隨 tile 大小變，Grain 6 時變成 25 cm）
         : FVector(1.f));
 
     if (Mesh)
@@ -169,8 +169,8 @@ void APhysicalItemActor::Tick(float DeltaTime)
         if (Carrier.IsValid())
         {
             FVector HoldPos = Carrier->GetActorLocation()
-                + Carrier->GetActorForwardVector() * WorldScale::TileSizeCm * 2.f
-                + FVector(0.f, 0.f, WorldScale::TileSizeCm * 1.f);
+                + Carrier->GetActorForwardVector() * WorldScale::GeCm(0.75f)   // 前方 0.75 格（原 2 tile＝12 cm，在膠囊裡面）
+                + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
         return;

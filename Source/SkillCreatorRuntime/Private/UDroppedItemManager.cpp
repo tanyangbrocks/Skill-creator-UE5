@@ -153,8 +153,10 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
                                        int32 TileCount, const FDebrisParams& Params)
 {
     // 碎片公式：docs/plan-debris-fragment.md §四
-    constexpr int32 TilesPerUnit  = 1331;  // 11³ = DefaultShapeRadius=5 Cube
-    constexpr int32 ThresholdTiles = 13;   // 1% of 1331
+    // 1 材質單位＝邊長 11/16 遊戲單位的立方體（Grain 16＝11³＝1331 tile；原本寫死 1331，換 Grain 就錯）；隨 Grain 縮放
+    const float UnitSide       = WorldScale::Units(11.f / 16.f);
+    const float TilesPerUnit   = UnitSide * UnitSide * UnitSide;
+    const float ThresholdTiles = TilesPerUnit * 0.01f;   // 1%
 
     // 臨時脆性覆蓋（脆裂等反應）：先取走這批被破壞格的平均倍率（即使碎塊量不夠也要清掉紀錄）
     float BrittlenessMul = 1.f;

@@ -245,7 +245,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
 
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
-    Streaming.Tick(TileWorld, PCX, PCY, PCZ, /*StreamRadius=*/2, /*CARadius=*/2);
+    Streaming.Tick(TileWorld, PCX, PCY, PCZ, /*StreamRadius=*/2, /*CARadius=*/2, DeltaTime);
     // 每 128 幀執行一次（每幀跑 EvictFarChunks O(N) 太浪費；128 幀≈2s@60fps）
     if ((GFrameCounter & 0x7F) == 0)
         Streaming.SaveAndEvict(TileWorld, PCX, PCY, PCZ, /*KeepRadius=*/4);
@@ -487,7 +487,7 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
 
         const float NormLum = Cell.MaxLum / 15.f;
         Light->SetIntensity(NormLum * 5000.f);
-        Light->SetAttenuationRadius(NormLum * WorldScale::TileSizeCm * 20.f);
+        Light->SetAttenuationRadius(NormLum * WorldScale::GeCm(1.25f));   // 亮度滿＝1.25 格（原 20 tile，隨 Grain 變）
         Light->SetCastShadows(false);
 
         FLinearColor LightColor;

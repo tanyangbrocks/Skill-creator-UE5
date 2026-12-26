@@ -118,6 +118,7 @@ public:
     // NAV-2: 路徑快取（UBTTask_MoveOnGrid 讀寫）
     TArray<FGridPos> CachedPath;
     int32            PathStep   = 0;
+    float            MoveAccum  = 0.f;   // 移動時間累積（GridMove::ConsumeSteps；遊戲單位/秒計速）
     FGridPos         CachedGoal;
     bool             bPathDirty = true;
 
@@ -165,6 +166,8 @@ public:
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual bool                   IsHostile()      const override { return Hostility == EHostility::Hostile; }
     virtual bool                   OccupiesTile(FGridPos Pos) const override;
+    virtual FBodyBoxTile           GetBodyBoxTile() const override;
+    virtual const FBodyPartTable&  GetBodyPartTable() const override;           // 人型表依體型縮放（一般 1×1 格、重型 2×2 格）             // 身體部位用（位置＝腳下那格，身體往上長）
     virtual UElementalAuraComponent* GetAuraComp()  const override;
     virtual AActor*                AsActor()               override { return this; }
     virtual IElementalTarget*      AsElementalTarget()     override { return this; }

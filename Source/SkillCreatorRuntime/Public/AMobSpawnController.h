@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "WorldScale.h"
 #include "GameFramework/Actor.h"
 #include "AEnemy.h"
 #include "GridPos.h"
@@ -37,10 +38,11 @@ public:
     AMobSpawnController();
 
     // ── 生成環常數（tile 單位）────────────────────────────────────────
-    static constexpr int32 MinSpawnDist    = 32;
-    static constexpr int32 MaxSpawnDist    = 128;
-    static constexpr int32 DespawnHardDist = 256;
-    static constexpr int32 DespawnSoftDist = 192;
+    // 2026-12-25：以格定義（原本 32／128／256／192 tile，只有 2～16 公尺）。【我補的，待確認】出生 24～64 格、軟消失 96 格、硬消失 128 格（電腦端視野半徑約 96 格，出生不超過視野）
+    static constexpr int32 MinSpawnDist    = 24 * WorldScale::GrainCurrent;
+    static constexpr int32 MaxSpawnDist    = 64 * WorldScale::GrainCurrent;
+    static constexpr int32 DespawnHardDist = 128 * WorldScale::GrainCurrent;
+    static constexpr int32 DespawnSoftDist = 96 * WorldScale::GrainCurrent;
     static constexpr int32 MaxCommonActive = 8;
     static constexpr float BaseInterval    = 8.f;
 

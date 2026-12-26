@@ -4,6 +4,7 @@
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
+#include "GridMoveTiming.h"
 #include "MaterialType.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -27,10 +28,7 @@ void ANPCAIController::Tick(float DeltaTime)
 
     if (BehaviorTreeAsset) return; // BT asset 已接管，不重複驅動
 
-    MoveCooldown -= DeltaTime;
-    if (MoveCooldown > 0.f) return;
-    MoveCooldown = MoveInterval;
-
+    AttackTimer -= DeltaTime;
     ANPCCharacter* NPC = Cast<ANPCCharacter>(GetPawn());
     if (!NPC || !NPC->IsAlive()) return;
 
@@ -38,10 +36,15 @@ void ANPCAIController::Tick(float DeltaTime)
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
     if (!TW) return;
 
-    if (NPC->bFleeRequested)          StepFlee(NPC, TW);
-    else if (NPC->FollowTarget)       StepFollow(NPC, TW);
-    else if (NPC->Disposition == ENPCDisposition::Hostile) StepCounterAttack(NPC, TW);
-    else                              StepWander(NPC, TW);
+    // 時間制移動：MoveInterval 現在是「每走 1 遊戲單位的秒數」，換算成這幀要走幾 tile（速度不隨 Grain、幀率改變）
+    const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, DeltaTime, MoveInterval);
+    for (int32 i = 0; i < MoveSteps; ++i)
+    {
+        if (NPC->bFleeRequested)          StepFlee(NPC, TW);
+        else if (NPC->FollowTarget)       StepFollow(NPC, TW);
+        else if (NPC->Disposition == ENPCDisposition::Hostile) StepCounterAttack(NPC, TW);
+        else                              StepWander(NPC, TW);
+    }
 }
 
 bool ANPCAIController::TryStep(ANPCCharacter* NPC, FTileWorld3D* TW, int32 Dx, int32 Dz)
@@ -108,7 +111,11 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
 
     if (NPos.ChebyshevDistance(PPos) <= AttackRangeTiles)
     {
-        Player->TakeDirectDamage(NPC->Stats.Power);
+        if (AttackTimer <= 0.f)
+        {
+            Player->TakeDirectDamage(NPC->Stats.Power);
+            AttackTimer = MoveInterval;   // 原本每個移動間隔（0.35 秒）打一次
+        }
         return;
     }
 
@@ -125,7 +132,7 @@ void ANPCAIController::StepWander(ANPCCharacter* NPC, FTileWorld3D* TW)
     if (!NPC->bHasWanderTarget || NPC->GridPosition == NPC->WanderTarget)
     {
         NPC->bHasWanderTarget = false;
-        NPC->WanderRetryTimer -= MoveInterval;
+        NPC->WanderRetryTimer -= MoveInterval / WorldScale::GrainCurrent;   // 每步的秒數＝每單位的秒數 ÷ Grain
         if (NPC->WanderRetryTimer > 0.f) return;
 
         const int32 Dx = FMath::RandRange(-WanderRadiusTiles, WanderRadiusTiles);

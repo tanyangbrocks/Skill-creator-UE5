@@ -22,7 +22,7 @@ void FChunkStreamingManager::Init(int32 WorldW, int32 WorldH, int32 WorldD,
 }
 
 void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32 CZ,
-                                   int32 StreamRadius, int32 CARadius)
+                                   int32 StreamRadius, int32 CARadius, float DeltaTime)
 {
     // 1. Promote async-generated chunks into the world.
     MapGen.ApplyPendingChunks(World);
@@ -67,7 +67,7 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
     }
 
     // 3. Run CA simulation.
-    World.Tick(CX, CY, CZ, CARadius);
+    World.TickCa(DeltaTime, CX, CY, CZ, CARadius);
 }
 
 void FChunkStreamingManager::SaveAndEvict(FTileWorld3D& World,
