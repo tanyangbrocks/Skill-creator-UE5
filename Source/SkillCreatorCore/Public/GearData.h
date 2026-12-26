@@ -71,11 +71,14 @@ namespace GearData
         return N[(int32)A];
     }
 
-    // 防禦：皮革 2／5／2／2 × 材質係數，四捨五入到 0.5
+    // 防禦（2026-12-26 你定「直接加、不要係數」）：物品上寫多少，戰鬥就加多少；沒有隱藏的轉換常數。
+    // 數字已經是戰鬥尺度：皮革基準 2／5／2／2 ×材質係數 ×ArmorScale(0.45)，四捨五入到 0.5。
+    // （0.45＝讓「依命中面積加權的平均防禦」跟舊制「總和×0.15」相同；只用在這裡產生資料，不在戰鬥時乘。）
+    constexpr float ArmorScale = 0.45f;
     inline float ArmorDefense(EGearArmor A, EGearMaterial M)
     {
         static const float Base[] = { 2.f, 5.f, 2.f, 2.f };
-        return FMath::RoundToFloat(Base[(int32)A] * Mat(M).DefCoef * 2.f) / 2.f;
+        return FMath::RoundToFloat(Base[(int32)A] * Mat(M).DefCoef * ArmorScale * 2.f) / 2.f;
     }
     // 魔晶礦套裝額外 MP（頭盔 10、鎧甲 25、褲子 15、鞋子 10）；其他材質 0
     inline float ArmorMpBonus(EGearArmor A, EGearMaterial M)
@@ -92,10 +95,14 @@ namespace GearData
     // 工具質量（kg）：密度 × 0.25（至少 0.1）
     inline float ToolMass(EGearMaterial M) { return FMath::Max(0.1f, Mat(M).Density * 0.25f); }
 
-    // 裝備防禦總和接進戰鬥的轉換係數：物理防禦 += 裝備防禦總和 × 0.15（避免全套皮革 11 直接吃光近戰敵 8 點傷害）
-    constexpr float DefenseToPhysical = 0.15f;
+    // 命中面積比例【我補的，待確認；docs/設定-身體部位.md §四】：身體部位系統做好之前，戰鬥用「各件防禦 × 該件保護的面積比例」
+    // 加總當平均物理防禦；做好之後改成命中哪個部位就只吃那個部位的防具（這個比例表就不再用）。
+    constexpr float HitShareHelmet = 0.15f;   // 頭
+    constexpr float HitShareChest  = 0.55f;   // 軀幹 0.35 ＋ 兩臂 0.20（鎧甲）
+    constexpr float HitSharePants  = 0.15f;   // 腿上半
+    constexpr float HitShareBoots  = 0.15f;   // 腿下半
 
-    // 套裝防禦總和（接進戰鬥時 ×0.15 加到物理防禦；皮革沒有套裝表，用 UEquipmentComponent 加總）
+    // 套裝防禦總和（只是參考與測試用；戰鬥不用總和）
     inline float SetDefense(EGearMaterial M)
     {
         float T = 0.f;

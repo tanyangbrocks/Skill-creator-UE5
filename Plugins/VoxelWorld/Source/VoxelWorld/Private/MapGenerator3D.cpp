@@ -766,6 +766,19 @@ void FMapGenerator3D::PostProcessRegion(FTileWorld3D& World,
     if (WorldH > 0) WMax.Y = FMath::Min(WMax.Y, WorldH - 1);
     if (WorldD > 0) WMax.Z = FMath::Min(WMax.Z, WorldD - 1);
 
+    // 範圍上限（2026-12-25）：Grain 16、chunk＝4 格時，±2 chunk 是 320³＝3200 萬格，FloodFill（TSet）會吃掉數百 MB 與數十秒。
+    // 體積超過 MaxCells 就以中心等比例縮小方盒（Grain 6 的 120³＝170 萬格不受影響）。
+    constexpr int64 MaxCells = 4000000;
+    {
+        const int64 Vol = (int64)(WMax.X - WMin.X + 1) * (WMax.Y - WMin.Y + 1) * (WMax.Z - WMin.Z + 1);
+        if (Vol > MaxCells)
+        {
+            const double F = FMath::Pow((double)MaxCells / (double)Vol, 1.0 / 3.0);
+            auto Shrink = [F](int32& Lo, int32& Hi) { const int32 C = (Lo + Hi) / 2; const int32 H = (int32)((Hi - Lo + 1) * F * 0.5); Lo = C - H; Hi = C + H; };
+            Shrink(WMin.X, WMax.X); Shrink(WMin.Y, WMax.Y); Shrink(WMin.Z, WMax.Z);
+        }
+    }
+
     int32 MidX = (WMin.X + WMax.X) / 2;
     int32 MidZ = (WMin.Z + WMax.Z) / 2;
     int32 SurfY = GetHeightAt(MidX, MidZ);
@@ -785,8 +798,11 @@ void FMapGenerator3D::PostProcessRegion(FTileWorld3D& World,
     int32 ZFrom = WMin.Z + (WMax.Z - WMin.Z) / 4;
     int32 ZTo   = WMin.Z + (WMax.Z - WMin.Z) * 3 / 4;
 
-    for (int32 x = XFrom; x <= XTo; x += 4)
-    for (int32 z = ZFrom; z <= ZTo; z += 4)
+    // 掃描間距 4 格、通道半徑＝玩家半寬（原本 4 tile 間距、1 tile 寬通道，是沒有 Grain 時的數字，打出來的通道玩家走不進去）
+    const int32 ScanStep = WorldScale::UnitsI(4.f);
+    const int32 ShaftR   = WorldScale::PlayerW / 2;
+    for (int32 x = XFrom; x <= XTo; x += ScanStep)
+    for (int32 z = ZFrom; z <= ZTo; z += ScanStep)
     {
         int32 ColSurf = GetHeightAt(x, z);
         for (int32 y = CaveDeepY; y <= WMax.Y - 2; ++y)
@@ -796,7 +812,12 @@ void FMapGenerator3D::PostProcessRegion(FTileWorld3D& World,
 
             // 孤立洞穴：從地表 Y 向下打通通道
             for (int32 sy = FMath::Max(WMin.Y, ColSurf); sy <= y; ++sy)
-                World.SetTile(x, sy, z, EMaterialType::Air);
+            for (int32 dz = -ShaftR; dz <= ShaftR; ++dz)
+            for (int32 dx = -ShaftR; dx <= ShaftR; ++dx)
+            {
+                if (dx*dx + dz*dz > ShaftR*ShaftR) continue;
+                World.SetTile(x + dx, sy, z + dz, EMaterialType::Air);
+            }
             break;
         }
     }

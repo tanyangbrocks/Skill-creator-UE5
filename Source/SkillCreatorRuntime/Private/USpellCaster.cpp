@@ -186,7 +186,8 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) return;
                 float HpBefore = Enemy->GetHp();
                 // 走傷害管線（防禦、克制、抗性、命中閃避、暴擊、狀態修飾）；統計用實際扣掉的血量
-                FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetOwnerCharacter());
+                const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
+                FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetOwnerCharacter(), &HL);
                 const float Dealt = FMath::Max(0.f, HpBefore - Enemy->GetHp());
                 UWorld* W = WeakThis->GetWorld();
                 if (W)
@@ -330,7 +331,9 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
         // 先打傷害再附著元素，克制用的是「被打前」的元素集合。
         constexpr float BaseDamage = 10.f;
         const float HpBefore = Target->GetHp();
-        FCombatResolver::DealSpellDamage(*Target, BaseDamage, ContactElem, ManaKey, Char);
+        const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(*Char, *Target,
+            FMath::DegreesToRadians(FRotator::NormalizeAxis(Char->GetControlRotation().Pitch)));   // 近距離接觸：視角仰角決定打到頭或腿（2026-12-26）
+        FCombatResolver::DealSpellDamage(*Target, BaseDamage, ContactElem, ManaKey, Char, &HL);
         const float Dealt = FMath::Max(0.f, HpBefore - Target->GetHp());
 
         // 元素 Aura 施加（無冷卻命中）
@@ -840,8 +843,9 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     {
         if (!Enemy || !Enemy->IsAlive()) return;
         // 走傷害管線（2026-12-24）
+        const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
         FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana,
-            WeakSelf.IsValid() ? WeakSelf->GetOwnerCharacter() : nullptr);
+            WeakSelf.IsValid() ? WeakSelf->GetOwnerCharacter() : nullptr, &HL);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
         if (M.bFire)    USpellCaster::SpawnEffectTiles(VW2, "fire",  HitPos, 1);
         if (M.bWater)   USpellCaster::SpawnEffectTiles(VW2, "water", HitPos, 1);

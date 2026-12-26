@@ -49,7 +49,7 @@ float UCharacterStateComponent::TickState(float DeltaTime, bool bInCombat)
 
     // ── 飢餓 ──────────────────────────────────────────────────────
     DrainHunger(HungerDrainPerSec * DeltaTime);
-    if (IsStarving()) PendingDamage += HungerCriticalDamage * DeltaTime;
+    // 飢餓傷害（舊：飽足≤5 每秒 1 點）已停用：飽足＝0 時由角色套用 FStarvationStatus（每秒 5% 最大生命）
 
     // ── 氧氣 ──────────────────────────────────────────────────────
     if (bIsOxygenDeprived)

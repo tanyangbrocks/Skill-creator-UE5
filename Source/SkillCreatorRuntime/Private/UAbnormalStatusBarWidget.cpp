@@ -8,6 +8,7 @@
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
 #include "SlateBrushHelpers.h"
+#include "UGameAssetRegistry.h"
 
 UTexture2D* UAbnormalStatusBarWidget::GetOrLoadStatusIcon(const FName& StatusId)
 {
@@ -16,9 +17,16 @@ UTexture2D* UAbnormalStatusBarWidget::GetOrLoadStatusIcon(const FName& StatusId)
     if (TObjectPtr<UTexture2D>* Hit = StatusIconCache.Find(StatusId))
         return Hit->Get();
 
-    const FString S = StatusId.ToString();
-    const FString Path = FString::Printf(TEXT("/Game/Icons/STA_%s.STA_%s"), *S, *S);
-    UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *Path);
+    // 先查素材登記表；查不到才退回慣例路徑
+    UTexture2D* Tex = nullptr;
+    if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get())
+        Tex = Reg->ResolveStatusIcon(StatusId);
+    if (!Tex)
+    {
+        const FString S = StatusId.ToString();
+        const FString Path = FString::Printf(TEXT("/Game/Icons/STA_%s.STA_%s"), *S, *S);
+        Tex = LoadObject<UTexture2D>(nullptr, *Path);
+    }
     StatusIconCache.Add(StatusId, Tex);
     return Tex;
 }

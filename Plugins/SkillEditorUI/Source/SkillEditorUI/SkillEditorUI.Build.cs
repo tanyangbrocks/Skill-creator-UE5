@@ -19,7 +19,9 @@ public class SkillEditorUI : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"InputCore", "ApplicationCore"
+			"InputCore", "ApplicationCore",
+			// 自動截圖測試（Tests/SkEdSnapshotAutomationTest.cpp）用到 FlushRenderingCommands（RenderCore）與 GRHIGlobals（RHI）
+			"RenderCore", "RHI"
 		});
 	}
 }

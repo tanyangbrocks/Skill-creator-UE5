@@ -3,6 +3,7 @@
 #include "ASkillCreatorCharacter.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
+#include "WorldScale.h"
 
 namespace
 {
@@ -26,7 +27,8 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         FRaycastResult Out;
         if (!TW) return Out;
         const FVector StartF = GridToVec(VecToGrid(Start));   // 與拆分前一致：起點先截斷成整數格
-        FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist);
+        // 節點的距離是格（2026-12-25），射線函式吃 tile；座標（Start、回傳的命中點）仍是 tile 座標
+        FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist * WorldScale::GrainCurrent);
         Out.bHit   = R.bHit;
         Out.HitPos = GridToVec(FGridPos(R.HitCell.X, R.HitCell.Y, R.HitCell.Z));
         Out.HitKind = R.bHit ? (int32)TW->GetTile(R.HitCell.X, R.HitCell.Y, R.HitCell.Z) : 0;
@@ -40,9 +42,9 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         FVector Fwd = Char->GetActorForwardVector();
         FGridPos CP = Char->GetPosition();
         return GridToVec(FGridPos(
-            CP.X + FMath::RoundToInt(Fwd.X * 5.f),
-            CP.Y + FMath::RoundToInt(Fwd.Y * 5.f),
-            CP.Z + FMath::RoundToInt(Fwd.Z * 5.f)
+            CP.X + FMath::RoundToInt(Fwd.X * WorldScale::Units(5.f)),   // 預設焦點：前方 5 格（原 5 tile）
+            CP.Y + FMath::RoundToInt(Fwd.Y * WorldScale::Units(5.f)),
+            CP.Z + FMath::RoundToInt(Fwd.Z * WorldScale::Units(5.f))
         ));
     };
 
@@ -51,6 +53,8 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         ASkillCreatorCharacter* Char = WeakChar.Get();
         if (!TW || !Char) return;
         FGridPos CP = Char->GetPosition();
+        // 節點的錨點半徑是格；快照整個方盒要複製所有格子，上限 4 格見方的一半（半徑 4 格＝約 210 萬格，Grain 16）
+        Radius = FMath::Min(Radius * WorldScale::GrainCurrent, WorldScale::UnitsI(4.f));
         Anchor->Min   = FIntVector(CP.X - Radius, CP.Y - Radius, CP.Z - Radius);
         Anchor->Max   = FIntVector(CP.X + Radius, CP.Y + Radius, CP.Z + Radius);
         Anchor->Cells = TW->SnapshotRegion(Anchor->Min, Anchor->Max);
@@ -64,7 +68,7 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         if (!Char) return;
         const FGridPos G = VecToGrid(Target);
         if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) return;
-        Char->TeleportTo(FVector((double)G.X, Char->GetActorLocation().Y, (double)G.Z), Char->GetActorRotation());
+        Char->TeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Char->GetActorRotation());   // tile 座標換成世界座標（原本直接當公分用）
     };
 
     Ctx.RollbackAction = [TW, Anchor]()

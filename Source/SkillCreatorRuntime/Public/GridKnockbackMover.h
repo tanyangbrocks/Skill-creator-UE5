@@ -1,4 +1,5 @@
 #pragma once
+#include "WorldScale.h"
 #include "CoreMinimal.h"
 #include "GridPos.h"
 #include "Knockback.h"
@@ -18,10 +19,10 @@ inline bool KnockbackTilePassable(const FTileWorld3D& TW, const FGridPos& P)
     return C != EPhysicsCategory::Static && C != EPhysicsCategory::Powder;
 }
 
-// 擊退後往下落（直到腳下不是空氣；最多 64 格，避免無限迴圈）
+// 擊退後往下落（直到腳下不是空氣；最多 4 格，避免無限迴圈）
 inline void KnockbackSettleDown(const FTileWorld3D& TW, FGridPos& Pos)
 {
-    for (int32 i = 0; i < 64; ++i)
+    for (int32 i = 0; i < 4 * WorldScale::GrainCurrent; ++i)   // 4 格（原 64 tile）
     {
         if (!TW.InBounds(Pos.X, Pos.Y + 1, Pos.Z)) break;
         if (TW.GetTile(Pos.X, Pos.Y + 1, Pos.Z) != EMaterialType::Air) break;

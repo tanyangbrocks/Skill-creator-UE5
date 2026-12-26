@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/Texture2D.h"
+#include "SkEdAssetRegistry.h"
 #include "Styling/SlateBrush.h"
 
 namespace SkEdUI
@@ -14,7 +15,10 @@ namespace SkEdUI
 		static TMap<FString, TUniquePtr<FSlateBrush>> Cache;
 		if (const TUniquePtr<FSlateBrush>* F = Cache.Find(Name)) { return F->Get(); }
 		TUniquePtr<FSlateBrush> Made;
-		UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdUiBases/%s.%s"), Name, Name));
+		// 先查登記表（資料資產）；表裡沒有才退回慣例路徑
+		UTexture2D* Tex = nullptr;
+		if (const USkEdAssetRegistry* Reg = USkEdAssetRegistry::Get()) { Tex = Reg->ResolveUiBase(FName(Name)); }
+		if (!Tex) { Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdUiBases/%s.%s"), Name, Name)); }
 		if (Tex)
 		{
 			Tex->AddToRoot();
