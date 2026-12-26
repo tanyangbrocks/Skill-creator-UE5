@@ -172,7 +172,7 @@ void AVoxelWorldActor::BeginPlay()
             if (!A || !A->GetWorld()) return false;
             int32 Hidden = 0;
             for (TActorIterator<ALandscapeProxy> It(A->GetWorld()); It; ++It)
-                if (!It->IsHidden()) { It->SetActorHiddenInGame(true); ++Hidden; }
+                if (!It->IsHidden() || It->GetActorEnableCollision()) { It->SetActorHiddenInGame(true); It->SetActorEnableCollision(false); ++Hidden; }   // 範本 Landscape 看不見但仍有碰撞，會讓玩家站在看不見的地板上
             static bool bLogged = false;
             if (Hidden > 0 && !bLogged) { bLogged = true; UE_LOG(LogTemp, Log, TEXT("[LandscapeHide] 暫停中也隱藏範本 Landscape：本次 %d 個"), Hidden); }
             return true;
@@ -482,6 +482,36 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         }
     }
 
+    // [StuckDiag]：玩家位置 3 秒內幾乎不動（不管有沒有按鍵）時，列出腳下與周圍所有碰撞物（誰擋住、是哪個元件、是不是隱形的）
+    {
+        static FVector StuckRef = FVector::ZeroVector; static double StuckSince = 0.0, LastStuckLog = 0.0;
+        const double SNow = FPlatformTime::Seconds();
+        if (FVector::Dist(Loc, StuckRef) > 20.0) { StuckRef = Loc; StuckSince = SNow; }
+        else if (SNow - StuckSince > 3.0 && SNow - LastStuckLog > 6.0 && !Loc.IsNearlyZero())
+        {
+            LastStuckLog = SNow;
+            FCollisionQueryParams QP(SCENE_QUERY_STAT(StuckDiag), false);
+            if (APlayerController* SPC = GetWorld()->GetFirstPlayerController()) if (APawn* SP = SPC->GetPawn()) QP.AddIgnoredActor(SP);
+            auto Dump = [&](const TCHAR* Tag, const FVector& From, const FVector& To)
+            {
+                TArray<FHitResult> Hits;
+                GetWorld()->LineTraceMultiByChannel(Hits, From, To, ECC_Visibility, QP);
+                FString Out;
+                for (const FHitResult& H : Hits)
+                    Out += FString::Printf(TEXT("[Z=%.0f %s/%s 碰撞=%d 隱藏=%d] "), H.ImpactPoint.Z, *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent() ? H.GetComponent()->GetClass() : nullptr),
+                        H.GetComponent() ? (int32)H.GetComponent()->GetCollisionEnabled() : -1, H.GetActor() ? (int32)H.GetActor()->IsHidden() : -1);
+                UE_LOG(LogTemp, Log, TEXT("[StuckDiag] %s：%s"), Tag, Out.IsEmpty() ? TEXT("無") : *Out);
+            };
+            UE_LOG(LogTemp, Log, TEXT("[StuckDiag] 玩家 3 秒內位移<20cm 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f"), Loc.X, Loc.Y, Loc.Z, VoxelY);
+            Dump(TEXT("正下方(向下 600cm 內所有物件)"), Loc + FVector(0, 0, 100), Loc - FVector(0, 0, 600));
+            Dump(TEXT("正上方(向上 600cm)"), Loc, Loc + FVector(0, 0, 600));
+            for (int32 d = 0; d < 4; ++d)
+            {
+                const FVector Dir = FVector(d == 0 ? 1 : d == 1 ? -1 : 0, d == 2 ? 1 : d == 3 ? -1 : 0, 0) * 300.0;
+                Dump(d == 0 ? TEXT("+X 300cm") : d == 1 ? TEXT("-X 300cm") : d == 2 ? TEXT("+Y 300cm") : TEXT("-Y 300cm"), Loc, Loc + Dir);
+            }
+        }
+    }
     // ── 未來問題預留的診斷（2026-12-26）：影格分佈、單幀卡頓、掉落、記憶體、建網格耗時 ──
     {
         const double DNow = FPlatformTime::Seconds();
@@ -840,7 +870,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     if (bHideTemplateLandscape && (GFrameCounter % 60) == 0)
     {
         for (TActorIterator<ALandscapeProxy> It(GetWorld()); It; ++It)
-            if (!It->IsHidden()) It->SetActorHiddenInGame(true);
+            if (!It->IsHidden() || It->GetActorEnableCollision()) { It->SetActorHiddenInGame(true); It->SetActorEnableCollision(false); }
     }
 
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
