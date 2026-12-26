@@ -144,17 +144,25 @@ void ABeastCharacter::BeginPlay()
 
 UElementalAuraComponent* ABeastCharacter::GetAuraComp() const { return AuraComp; }
 
+const FBodyPartTable& ABeastCharacter::GetBodyPartTable() const
+{
+    // 敵人身體比人小（一般 1 格寬 1 格高、重型 2 格寬 2 格高）：拿人型表縮放（部位的相對位置不變；之後各生物可換成自己的表）
+    static const FBodyPartSet Normal = BodyParts::Scaled(BodyParts::HumanoidShared(), 1.f, 0.5f);
+    static const FBodyPartSet Heavy  = BodyParts::Scaled(BodyParts::HumanoidShared(), 2.f, 1.f);
+    return (Type == EEnemyType::Heavy ? Heavy : Normal).Get(GetBodyPostureId());
+}
+
 FBodyBoxTile ABeastCharacter::GetBodyBoxTile() const
 {
     // 位置＝腳下那格（整數 tile，中心在整數座標）；身體往上長 BodyH 個 tile：一般 1 格高、重型 2 格高；寬 1 格／2 格
-    const int32 G = WorldScale::GrainCurrent;
-    const bool bHeavy = (Type == EEnemyType::Heavy);
+    const float G = static_cast<float>(WorldScale::GrainCurrent);
     const FGridPos P = GetPosition();
+    const FBodyPartTable& Tab = GetBodyPartTable();
     FBodyBoxTile B;
     B.bValid = true;
     B.FeetTile    = FVector(static_cast<float>(P.X), static_cast<float>(P.Y) + 0.5f, static_cast<float>(P.Z));
-    B.WidthTiles  = static_cast<float>(bHeavy ? 2 * G : G);
-    B.HeightTiles = static_cast<float>(bHeavy ? 2 * G : G);
+    B.WidthTiles  = Tab.WidthUnits  * G;
+    B.HeightTiles = Tab.HeightUnits * G;
     const FVector F = GetActorForwardVector();
     B.FacingXZ = FVector2D(F.X, F.Y);
     return B;

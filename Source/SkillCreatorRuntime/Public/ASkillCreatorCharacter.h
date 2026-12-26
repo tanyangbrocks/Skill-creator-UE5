@@ -385,6 +385,7 @@ private:
     virtual float GetEquipmentPhysicalDefense() const override;
     virtual float GetEquipmentPhysicalDefenseForPart(FName PartId, float YFrac) const override;   // 頭盔→頭、鎧甲→軀幹與臂、褲子→腿上半、鞋子→腿下半
     virtual FBodyBoxTile GetBodyBoxTile() const override;
+    virtual FName GetBodyPostureId() const override;   // 蹲下→Crouch，其餘→Stand（滑鏟、翻滾、飛行待補）
     virtual float GetEffectiveMass() const override;
     // 法力上限＝基礎＋裝備 MP 加成（2026-12-25）
 public:

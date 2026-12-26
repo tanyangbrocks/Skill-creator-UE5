@@ -571,39 +571,51 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyPartTest, "SkillCreatorCore.BodyPart.Resol
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 bool FBodyPartTest::RunTest(const FString& Parameters)
 {
-    const FBodyPartTable T = BodyParts::Humanoid();
+    // 做法 A：每個姿勢一張部位表，方盒直接用「格」寫
+    const FBodyPartSet& S = BodyParts::HumanoidShared();
+    const FBodyPartTable& T = S.Get(BodyPostureId::Stand);
+    const FBodyPartTable& C = S.Get(BodyPostureId::Crouch);
     auto Id = [](const FBodyPartDef* P) { return P ? P->Id : NAME_None; };
-    // 單點
-    TestTrue(TEXT("頭頂中央＝頭"), Id(T.FindByPoint(0.f, 0.95f)) == BodyPartId::Head);
-    TestTrue(TEXT("胸口＝軀幹"), Id(T.FindByPoint(0.f, 0.6f)) == BodyPartId::Torso);
-    TestTrue(TEXT("左側同高＝左臂"), Id(T.FindByPoint(-0.4f, 0.6f)) == BodyPartId::ArmL);
-    TestTrue(TEXT("右側同高＝右臂"), Id(T.FindByPoint(0.4f, 0.6f)) == BodyPartId::ArmR);
-    TestTrue(TEXT("右下＝右腿"), Id(T.FindByPoint(0.2f, 0.2f)) == BodyPartId::LegR);
-    TestTrue(TEXT("左下＝左腿"), Id(T.FindByPoint(-0.2f, 0.2f)) == BodyPartId::LegL);
-    TestTrue(TEXT("臂與軀幹交界取較外層（臂）"), Id(T.FindByPoint(-0.25f, 0.6f)) == BodyPartId::ArmL);
-    TestTrue(TEXT("頭與軀幹交界取頭"), Id(T.FindByPoint(0.f, 0.85f)) == BodyPartId::Head);
-    TestTrue(TEXT("身體外沒有部位"), T.FindByPoint(0.7f, 0.5f) == nullptr);
-    // 範圍攻擊
-    TestTrue(TEXT("大範圍蓋到全身＝軀幹"), Id(T.ResolveArea(-0.5f, 0.5f, 0.f, 1.f)) == BodyPartId::Torso);
-    TestTrue(TEXT("只擦到頭頂＝頭"), Id(T.ResolveArea(-0.1f, 0.1f, 0.9f, 1.f)) == BodyPartId::Head);
-    TestTrue(TEXT("只擦到左腳＝左腿（四肢）"), Id(T.ResolveArea(-0.5f, -0.3f, 0.f, 0.2f)) == BodyPartId::LegL);
-    TestTrue(TEXT("沒碰軀幹但碰到頭與左臂＝頭（倍率最高）"), Id(T.ResolveArea(-0.5f, -0.3f, 0.6f, 0.95f)) == BodyPartId::Head);
-    TestTrue(TEXT("完全沒碰到"), T.ResolveArea(0.8f, 0.9f, 0.f, 1.f) == nullptr);
+    // 站立：單點
+    TestTrue(TEXT("頭頂中央＝頭"), Id(T.FindByPoint(0.f, 1.9f)) == BodyPartId::Head);
+    TestTrue(TEXT("胸口＝軀幹"), Id(T.FindByPoint(0.f, 1.2f)) == BodyPartId::Torso);
+    TestTrue(TEXT("左側同高＝左臂"), Id(T.FindByPoint(-0.4f, 1.2f)) == BodyPartId::ArmL);
+    TestTrue(TEXT("右側同高＝右臂"), Id(T.FindByPoint(0.4f, 1.2f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("右下＝右腿"), Id(T.FindByPoint(0.2f, 0.4f)) == BodyPartId::LegR);
+    TestTrue(TEXT("左下＝左腿"), Id(T.FindByPoint(-0.2f, 0.4f)) == BodyPartId::LegL);
+    TestTrue(TEXT("臂與軀幹交界取較外層（臂）"), Id(T.FindByPoint(-0.25f, 1.2f)) == BodyPartId::ArmL);
+    TestTrue(TEXT("頭與軀幹交界取頭"), Id(T.FindByPoint(0.f, 1.7f)) == BodyPartId::Head);
+    TestTrue(TEXT("身體外沒有部位"), T.FindByPoint(1.4f, 1.0f) == nullptr);
+    TestTrue(TEXT("身體外夾進方盒取最近的部位"), Id(T.FindByPointClamped(1.4f, 1.0f)) == BodyPartId::ArmR);
+    TestTrue(TEXT("比頭還高夾到頭"), Id(T.FindByPointClamped(0.f, 3.f)) == BodyPartId::Head);
+    // 蹲下：同一個高度（1.1 格）站立是軀幹、蹲下是頭——這就是做法 A 要解決的
+    TestTrue(TEXT("站立 1.1 格＝軀幹"), Id(T.FindByPoint(0.f, 1.1f)) == BodyPartId::Torso);
+    TestTrue(TEXT("蹲下 1.1 格＝頭"), Id(C.FindByPoint(0.f, 1.1f)) == BodyPartId::Head);
+    TestTrue(TEXT("蹲下 0.6 格＝軀幹"), Id(C.FindByPoint(0.f, 0.6f)) == BodyPartId::Torso);
+    TestTrue(TEXT("蹲下腿"), Id(C.FindByPoint(0.2f, 0.3f)) == BodyPartId::LegR);
+    TestEqual(TEXT("蹲下身高 1.2 格"), C.HeightUnits, 1.2f);
+    TestEqual(TEXT("站立身高 2 格"), T.HeightUnits, 2.0f);
+    TestEqual(TEXT("不認識的姿勢退回第一張（站立）"), S.Get(FName("Nope")).HeightUnits, 2.0f);
+    // 範圍攻擊（站立）
+    TestTrue(TEXT("大範圍蓋到全身＝軀幹"), Id(T.ResolveArea(-0.5f, 0.5f, 0.f, 2.f)) == BodyPartId::Torso);
+    TestTrue(TEXT("只擦到頭頂＝頭"), Id(T.ResolveArea(-0.1f, 0.1f, 1.8f, 2.f)) == BodyPartId::Head);
+    TestTrue(TEXT("只擦到左腳＝左腿（四肢）"), Id(T.ResolveArea(-0.5f, -0.3f, 0.f, 0.4f)) == BodyPartId::LegL);
+    TestTrue(TEXT("沒碰軀幹但碰到頭與左臂＝頭（倍率最高）"), Id(T.ResolveArea(-0.5f, -0.3f, 1.2f, 1.9f)) == BodyPartId::Head);
+    TestTrue(TEXT("完全沒碰到"), T.ResolveArea(1.6f, 1.8f, 0.f, 2.f) == nullptr);
     // 倍率
     TestEqual(TEXT("頭 ×1.5"), T.Find(BodyPartId::Head)->DamageMult, 1.5f);
     TestEqual(TEXT("腿 ×0.75"), T.Find(BodyPartId::LegL)->DamageMult, 0.75f);
-    // 世界座標換算：面向 +X，右手邊＝(0,1)（Z 正向）；身體寬 1、高 2
+    // 依體型縮放（一般敵人 1 格寬 1 格高）
+    const FBodyPartSet Small = BodyParts::Scaled(S, 1.f, 0.5f);
+    TestEqual(TEXT("縮放後身高 1 格"), Small.Get(BodyPostureId::Stand).HeightUnits, 1.0f);
+    TestTrue(TEXT("縮放後 0.95 格＝頭"), Id(Small.Get(BodyPostureId::Stand).FindByPoint(0.f, 0.95f)) == BodyPartId::Head);
+    // 世界座標換算（格）：面向 +X，右手邊＝(0,1)（Z 正向）
     float X = 0.f, Y = 0.f;
-    TestTrue(TEXT("命中點在身體內"), BodyParts::ProjectHit(FVector2D(10, 10), FVector2D(10, 10.25), FVector2D(1, 0), 1.9f, 1.f, 2.f, X, Y));
-    TestEqual(TEXT("右 0.25 格＝比例 0.25"), X, 0.25f);
-    TestEqual(TEXT("高 1.9 格＝比例 0.95"), Y, 0.95f);
+    BodyParts::ProjectHitUnits(FVector2D(10, 10), FVector2D(10, 10.25), FVector2D(1, 0), 1.9f, X, Y);
+    TestEqual(TEXT("右 0.25 格"), X, 0.25f);
+    TestEqual(TEXT("高 1.9 格"), Y, 1.9f);
     TestTrue(TEXT("該點＝頭"), Id(T.FindByPoint(X, Y)) == BodyPartId::Head);
-    TestFalse(TEXT("超出寬度"), BodyParts::ProjectHit(FVector2D(0, 0), FVector2D(0, 0.8), FVector2D(1, 0), 1.f, 1.f, 2.f, X, Y));
-    TestFalse(TEXT("超出高度"), BodyParts::ProjectHit(FVector2D(0, 0), FVector2D(0, 0), FVector2D(1, 0), 2.5f, 1.f, 2.f, X, Y));
-    TestTrue(TEXT("蹲下（身高 1.2）同一點比例變高"), BodyParts::ProjectHit(FVector2D(0, 0), FVector2D(0, 0), FVector2D(1, 0), 1.1f, 1.f, 1.2f, X, Y) && Y > 0.9f);
-    TestTrue(TEXT("蹲下時同一點變成頭"), Id(T.FindByPoint(X, Y)) == BodyPartId::Head);
-    // 面向換方向後左右對調
-    BodyParts::ProjectHit(FVector2D(0, 0), FVector2D(0, 0.25), FVector2D(-1, 0), 1.f, 1.f, 2.f, X, Y);
+    BodyParts::ProjectHitUnits(FVector2D(0, 0), FVector2D(0, 0.25), FVector2D(-1, 0), 1.f, X, Y);
     TestEqual(TEXT("面向 −X 時，+Z 在左邊"), X, -0.25f);
     return true;
 }

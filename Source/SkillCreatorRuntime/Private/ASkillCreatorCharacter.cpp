@@ -785,25 +785,32 @@ bool ASkillCreatorCharacter::OccupiesTile(FGridPos Pos) const
 
 FBodyBoxTile ASkillCreatorCharacter::GetBodyBoxTile() const
 {
-    // 身體方盒（tile 空間浮點）：中心＝膠囊中心，寬 PlayerW、高 PlayerH；腳底＝中心往下半個身高（Y 向下增大）。
-    // 蹲下、滑鏟時身高變矮的處理：目前沿用站立尺寸（部位比例不變，待電腦端確認要不要跟膠囊高度）。
+    // 身體方盒（tile 空間浮點）：腳底＝膠囊底部（蹲下時膠囊縮短，腳底仍在地上）；寬與高取自「目前姿勢」的部位表（做法 A：
+    // 站與蹲各一張，部位方盒直接用格寫）。滑鏟、翻滾、飛行目前沿用站立表（待補，見 docs/設定-身體部位.md §十）。
     int32 WorldH = WorldScale::DefaultWorldHeight;
     if (CachedVoxelWorld)
         if (FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld()) WorldH = TW->Height;
     FBodyBoxTile B;
     B.bValid = true;
     const FVector C = WorldScale::WorldToTileF(GetActorLocation(), WorldH);
-    B.FeetTile    = FVector(C.X, C.Y + WorldScale::PlayerH * 0.5f, C.Z);
-    B.WidthTiles  = static_cast<float>(WorldScale::PlayerW);
-    B.HeightTiles = static_cast<float>(WorldScale::PlayerH);
+    const float CapHalfTiles = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() / WorldScale::TileSizeCm;
+    B.FeetTile    = FVector(C.X, C.Y + CapHalfTiles, C.Z);
+    const FBodyPartTable& Tab = GetBodyPartTable();
+    B.WidthTiles  = Tab.WidthUnits  * static_cast<float>(WorldScale::GrainCurrent);
+    B.HeightTiles = Tab.HeightUnits * static_cast<float>(WorldScale::GrainCurrent);
     const FVector F = GetActorForwardVector();
     B.FacingXZ = FVector2D(F.X, F.Y);
     return B;
 }
 
-float ASkillCreatorCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, float YFrac) const
+FName ASkillCreatorCharacter::GetBodyPostureId() const
 {
-    // 防具分部位（你已定 2026-12-26）：直接加、不乘係數；沒穿的部位＝0。腿的上半吃褲子、下半吃鞋子（腿範圍 0～0.45，一半＝0.225）
+    return (bIsCrouched || MovementState == EPlayerMovementState::Crouching) ? BodyPostureId::Crouch : BodyPostureId::Stand;
+}
+
+float ASkillCreatorCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, float YFracInPart) const
+{
+    // 防具分部位（你已定 2026-12-26）：直接加、不乘係數；沒穿的部位＝0。腿的上半吃褲子、下半吃鞋子（YFracInPart＝命中點在腿方盒內的高度比例）
     if (!EquipmentComp) return 0.f;
     auto D = [this](const TCHAR* Slot) -> float
     {
@@ -812,7 +819,7 @@ float ASkillCreatorCharacter::GetEquipmentPhysicalDefenseForPart(FName PartId, f
     };
     if (PartId == BodyPartId::Head) return D(TEXT("Helmet"));
     if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) return D(TEXT("Armor"));
-    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFrac < 0.225f ? D(TEXT("Boots")) : D(TEXT("Pants"));
+    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFracInPart < 0.5f ? D(TEXT("Boots")) : D(TEXT("Pants"));
     return GetEquipmentPhysicalDefense();
 }
 
@@ -2755,9 +2762,9 @@ void ASkillCreatorCharacter::UpdateBodyWater()
     {
         const FBodyPartDef* P = Tab.Find(PartId);
         if (!P) return false;
-        const float YMid = 0.5f * (P->Y0 + P->Y1);
+        const float YMid = 0.5f * (P->Y0 + P->Y1);   // 部位中點離腳底的高度（格）
         const int32 TX = FMath::RoundToInt(B.FeetTile.X);
-        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * B.HeightTiles);
+        const int32 TY = FMath::RoundToInt(B.FeetTile.Y - YMid * static_cast<float>(WorldScale::GrainCurrent));
         const int32 TZ = FMath::RoundToInt(B.FeetTile.Z);
         return FMaterialRegistry::IsWater(TW->GetTile(TX, TY, TZ));
     };

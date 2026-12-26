@@ -9,7 +9,7 @@
 #include "BodyPart.h"
 
 // 身體方盒（tile 空間的浮點座標；2026-12-26，身體部位命中用）。
-//   FeetTile：腳底中心（X、Z 水平；Y 向下增大，＝腳底那一面的 Y）。WidthTiles／HeightTiles：身體寬與高。
+//   FeetTile：腳底中心（X、Z 水平；Y 向下增大，＝腳底那一面的 Y）。WidthTiles／HeightTiles：身體寬與高（取自目前姿勢的部位表，單位 tile）。
 //   FacingXZ：面向（水平，用來分左右）。bValid＝false 表示這個類別沒有身體方盒，傷害不分部位。
 struct FBodyBoxTile
 {
@@ -105,10 +105,12 @@ public:
     // 身體部位（2026-12-26；docs/設定-身體部位.md）：身體方盒、部位表、分部位的裝備防禦。
     //   部位表預設人型（唯讀共用）；各生物之後可覆寫成自己的部位表（四足、鳥、史萊姆…）。
     //   GetEquipmentPhysicalDefenseForPart：命中某部位時吃的裝備防禦（已定：防具分部位；直接加、不乘係數）。YFrac＝命中點高度比例（0～1），
-    //   用來分腿的上半（褲子）與下半（鞋子）。沒有分部位資訊時傷害管線呼叫 GetEquipmentPhysicalDefense()（面積加權平均）。
+    //   （YFracInPart＝命中點在該部位方盒內的高度比例 0～1，用來分腿的上半（褲子）與下半（鞋子））。沒有分部位資訊時傷害管線呼叫 GetEquipmentPhysicalDefense()（面積加權平均）。
     virtual FBodyBoxTile GetBodyBoxTile() const { return FBodyBoxTile(); }
-    virtual const FBodyPartTable& GetBodyPartTable() const { return BodyParts::HumanoidShared(); }
-    virtual float GetEquipmentPhysicalDefenseForPart(FName /*PartId*/, float /*YFrac*/) const { return GetEquipmentPhysicalDefense(); }
+    //   GetBodyPostureId：目前姿勢（站、蹲…）；各姿勢各有一張部位表，部位方盒直接用格寫（做法 A，2026-12-26）。
+    virtual FName GetBodyPostureId() const { return BodyPostureId::Stand; }
+    virtual const FBodyPartTable& GetBodyPartTable() const { return BodyParts::HumanoidShared().Get(GetBodyPostureId()); }
+    virtual float GetEquipmentPhysicalDefenseForPart(FName /*PartId*/, float /*YFracInPart*/) const { return GetEquipmentPhysicalDefense(); }
     // 特殊狀態元件（現象系統要替實體加麻痺等狀態）；沒有則回傳 nullptr。
     virtual USpecialStatusComponent* GetSpecialStatusComp() const { return nullptr; }
 

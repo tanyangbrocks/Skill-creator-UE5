@@ -55,21 +55,26 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
     const FBodyBoxTile B = T.GetBodyBoxTile();
     if (!B.bValid) return R;
     const FBodyPartTable& Tab = T.GetBodyPartTable();
-    const FVector2D FeetXZ(B.FeetTile.X, B.FeetTile.Z);
-    const FVector2D HitXZ(Info->Hit.Center.X, Info->Hit.Center.Z);
+    // 全部換成「格」（連續座標）再判：部位表直接用格寫（做法 A）
+    const float G = static_cast<float>(WorldScale::GrainCurrent);
+    const FVector2D FeetXZ(B.FeetTile.X / G, B.FeetTile.Z / G);
+    const FVector2D HitXZ(Info->Hit.Center.X / G, Info->Hit.Center.Z / G);
     float X = 0.f, Y = 0.f;
-    if (!BodyParts::ProjectHitRaw(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>(B.FeetTile.Y - Info->Hit.Center.Y), B.WidthTiles, B.HeightTiles, X, Y)) return R;
+    BodyParts::ProjectHitUnits(FeetXZ, HitXZ, B.FacingXZ, static_cast<float>((B.FeetTile.Y - Info->Hit.Center.Y) / G), X, Y);
+    const FBodyPartDef* Part;
     if (Info->Hit.Kind == FHitLocation::EKind::Area)
     {
-        const float RX = Info->Hit.RadiusTiles / B.WidthTiles, RY = Info->Hit.RadiusTiles / B.HeightTiles;
-        R.Part  = Tab.ResolveArea(X - RX, X + RX, Y - RY, Y + RY);
-        R.YFrac = FMath::Clamp(Y, 0.f, 1.f);
-        return R;
+        const float Rad = Info->Hit.RadiusTiles / G;
+        Part = Tab.ResolveArea(X - Rad, X + Rad, Y - Rad, Y + Rad);
     }
-    X = FMath::Clamp(X, -0.5f, 0.5f);
-    Y = FMath::Clamp(Y, 0.f, 1.f);
-    R.Part  = Tab.FindByPoint(X, Y);
-    R.YFrac = Y;
+    else
+    {
+        Part = Tab.FindByPointClamped(X, Y);   // 沒打在身體方盒內（投射物 tile 與方盒邊緣有出入）就夾進方盒取最近的部位
+    }
+    if (!Part) return R;
+    R.Part = Part;
+    const float Span = Part->Y1 - Part->Y0;
+    R.YFrac = Span > KINDA_SMALL_NUMBER ? FMath::Clamp((Y - Part->Y0) / Span, 0.f, 1.f) : 0.5f;   // 命中點在該部位方盒內的高度比例
     return R;
 }
 
