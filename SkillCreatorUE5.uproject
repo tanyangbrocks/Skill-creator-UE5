@@ -46,6 +46,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "SkillEditorUI",
+			"Enabled": true
+		},
+		{
 			"Name": "VoxelWorld",
 			"Enabled": true
 		},

@@ -9,7 +9,7 @@ public class SkillCreatorRuntime : ModuleRules
             "Core", "CoreUObject", "Engine", "InputCore",
             "GameplayAbilities", "GameplayTags", "GameplayTasks",
             "EnhancedInput", "AIModule", "NavigationSystem",
-            "SkillCreatorCore", "AbilitySystem", "VoxelWorld", "NPCBrain",
+            "SkillCreatorCore", "AbilitySystem", "SkillEditorUI", "VoxelWorld", "NPCBrain",
             "Json", "JsonUtilities",
             "UMG", "SlateCore", "Slate"
         });

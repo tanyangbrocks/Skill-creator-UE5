@@ -25,6 +25,16 @@
 #include "UBlockEditorWidget.h"
 #include "USpellListWidget.h"
 #include "SpellGroup.h"
+#include "SkEdPanelWidget.h"
+#include "SkEdHostApi.h"
+#include "SpellSaveSystem.h"
+#include "SpellMigrator.h"
+#include "NodeContent.h"
+#include "HAL/IConsoleManager.h"
+
+// 新版技能面板（SkillEditorUI）開關：1＝用新面板（預設），0＝退回舊版積木編輯器
+static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
+    TEXT("skill.UseNewPanel"), 1, TEXT("1=點技能槽位開新版節點面板（SkillEditorUI），0=舊版積木編輯器"), ECVF_Default);
 
 void ASkillCreatorPlayerController::BeginPlay()
 {
@@ -286,6 +296,94 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
     if (!Char || !Char->SpellCasterComp) return;
+
+    // ── 新版技能面板（SkillEditorUI）──────────────────────────────
+    if (CVarUseNewSkillPanel.GetValueOnGameThread() != 0)
+    {
+        FSpellGroup& NGroups = Char->SpellCasterComp->SpellGroups;
+        FSpellLoadout& NLoadout = NGroups.GetActiveLoadout();
+        const int32 NSlot = FMath::Clamp(SlotIndex, 0, FSpellLoadout::MaxSlots - 1);
+        NLoadout.ActiveIndex = NSlot;
+        TWeakObjectPtr<ASkillCreatorPlayerController> WeakThis(this);
+        TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
+
+        FSkEdHost::Options().PlayerLevel = Char->Level;
+        FSkEdHost::Options().ManaTypeLimit = FSpellArray::MaxManaTypes;
+
+        // 儲存：圖＋內容存進 GraphDocJson、版面存 GraphLayoutJson；再降階成積木樹寫進 Blocks 讓技能照舊能施放
+        FSkEdHost::OnSave().BindLambda([WeakThis, WeakChar, NSlot](const FSpellGraph& G, const FSpellGraphContents& C, const FString& Name, const FString& Layout) -> bool
+        {
+            ASkillCreatorCharacter* Ch = WeakChar.Get();
+            if (!Ch || !Ch->SpellCasterComp) return false;
+            FSpellLoadout& L = Ch->SpellCasterComp->SpellGroups.GetActiveLoadout();
+            if (!L.Slots.IsValidIndex(NSlot)) return false;
+            FSpellArray& Spell = L.Slots[NSlot];
+
+            Spell.Name = Name;
+            Spell.GraphDocJson = FSpellSaveSystem::SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(G, C));
+            Spell.GraphLayoutJson = Layout;
+
+            FLowerResult Low = FNodeContentLowering::LowerEntry(G, C);
+            if (Low.Ok() && Low.Blocks.Num() > 0)
+            {
+                Spell.SetBlocks(MoveTemp(Low.Blocks));
+                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（可施放）"), NSlot + 1, *Name);
+            }
+            else
+            {
+                int32 Errs = 0; for (const FGraphIssue& I : Low.Issues) if (I.Severity == EGraphIssueSeverity::Error) ++Errs;
+                UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 槽位 %d「%s」已存圖，但降階%s（問題 %d 項）：此技能暫不能施放，舊積木樹保留不動"),
+                    NSlot + 1, *Name, Low.Blocks.Num() == 0 ? TEXT("沒有輸出積木") : TEXT("有不支援的組合"), Errs);
+            }
+            return true;
+        });
+        FSkEdHost::OnClosed().Clear();
+        FSkEdHost::OnClosed().AddLambda([WeakThis]()
+        {
+            if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
+        });
+
+        // 開啟：已有新格式→載入；只有舊積木樹→遷移（完整才用）；否則空白新技能
+        const FSpellArray& Cur = NLoadout.Slots[NSlot];
+        USkEdPanelWidget* Panel = nullptr;
+        FSpellGraphDocSaveData Doc;
+        FSpellGraph LG; FSpellGraphContents LC; FString Err;
+        if (Cur.HasGraphDoc() && FSpellSaveSystem::LoadGraphDocFromString(Cur.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, LG, LC, &Err))
+        {
+            Panel = USkEdPanelWidget::OpenWith(GetWorld(), LG, LC, Cur.Name, Cur.GraphLayoutJson);
+            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 載入既有節點圖「%s」"), NSlot + 1, *Cur.Name);
+        }
+        else if (Cur.Blocks.IsValid() && !Cur.Blocks->IsEmpty())
+        {
+            const FMigrationResult R = FSpellMigrator::Migrate(Cur);
+            if (R.bComplete && R.PointsMatch())
+            {
+                Panel = USkEdPanelWidget::OpenWith(GetWorld(), R.Graph, R.Contents, Cur.Name, FString());
+                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 舊技能「%s」已遷移成節點圖並開啟"), NSlot + 1, *Cur.Name);
+            }
+            else
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 槽位 %d 舊技能「%s」遷移不完整（%s），改開空白新技能；舊技能保留不動（存檔會覆蓋積木樹，請留意）\n%s"),
+                    NSlot + 1, *Cur.Name, !R.bComplete ? TEXT("有內容尚無法遷移") : TEXT("能力點對不上"), *FSpellMigrator::FormatReport(Cur.Name, R));
+                Panel = USkEdPanelWidget::Open(GetWorld());
+            }
+        }
+        else
+        {
+            Panel = USkEdPanelWidget::Open(GetWorld());
+            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 是空的，開空白新技能"), NSlot + 1);
+        }
+        if (Panel)
+        {
+            bBlockEditorOpen = true;
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            SetInputMode(UISettings);
+            SetShowMouseCursor(true);
+            return;
+        }
+        UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 新面板開啟失敗，退回舊版積木編輯器"));
+    }
 
     if (!BlockEditorWidget)
     {

@@ -8,6 +8,10 @@ public class SkillEditorUI : ModuleRules
 	public SkillEditorUI(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// 遊戲專案的 Unity 合併編譯會讓各 .cpp 的同名匿名函式（FormatNumber、MixRgb…）撞名；面板在 SkillPanelHost 是逐檔編譯所以沒事。
+		// 這個模組不合併編譯，並關閉 IWYU 首個標頭檢查（面板檔案以 SkEdUiBase.h 開頭）。
+		bUseUnity = false;
+		IWYUSupport = IWYUSupport.None;
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

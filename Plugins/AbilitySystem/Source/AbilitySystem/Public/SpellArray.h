@@ -246,6 +246,8 @@ struct FSpellArray
     // 空字串＝這個技能還是舊模型（插槽＋積木），行為與以前完全相同；舊存檔沒有這個欄位，讀入就是空字串。
     // ⚠ 目前只是存放處：編譯與施放還沒有讀它（接線排在新編輯器之後），所以填了也不會影響技能行為。
     UPROPERTY() FString GraphDocJson;
+    // 新面板（SkillEditorUI）的版面側檔（節點座標等，JSON 文字）；空字串＝沒有，面板自動排版。2026-12-26 追加。
+    UPROPERTY() FString GraphLayoutJson;
     bool HasGraphDoc() const { return !GraphDocJson.IsEmpty(); }
 
     // 積木樹的 JSON 持久化字串（FSpellSaveSystem 在存讀檔時於 Blocks ↔ BlocksJson 互轉）
