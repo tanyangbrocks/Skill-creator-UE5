@@ -15,6 +15,7 @@
 #include "USpellCaster.h"
 #include "UInventoryComponent.h"
 #include "USurvivalComponent.h"
+#include "SpellBaseline.h"
 #include "UEquipmentComponent.h"
 #include "UCombatStateSubsystem.h"
 #include "UGameClockSubsystem.h"
@@ -2775,3 +2776,5 @@ float ASkillCreatorCharacter::GetEquipmentPhysicalDefense() const
     return EquipmentComp ? EquipmentComp->GetAveragePhysicalDefense() : 0.f;
 }
 
+
+void ASkillCreatorCharacter::SpellBaseline() { ::SpellBaseline::Run(this); }

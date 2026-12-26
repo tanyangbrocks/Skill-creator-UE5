@@ -438,6 +438,10 @@ private:
     // 短按＝OnPrimaryTap（攻擊/道具），長按＝沿用 OnMine（採礦/道具）。
     // bIsConsumable 物品覆寫兩者，都變成使用道具；長按時用 rising-edge 防止每幀重複使用。
     void OnPrimaryTap();
+public:
+    // 施法器解耦的改前改後比對（docs/plan-spellcaster-decouple.md 步驟 0）：主控台輸入 SpellBaseline
+    UFUNCTION(Exec) void SpellBaseline();
+private:
     bool bMineWasPressed = false;
     void UseConsumable();
     // 食用（2026-12-25 你定）：固定 1 秒；期間可做不需要用手的動作（移動、跳躍、閃避等），
