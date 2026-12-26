@@ -129,6 +129,9 @@ void AVoxelWorldActor::HideHighlight()
 }
 
 // Floor division correct for negative numerators.
+static int32 GLayerCullMode = 0;               // F10 深層網格隱藏模式（診斷／效能實驗）
+static TSet<FIntVector> GHiddenLayerMCs;       // 目前被隱藏 section 的網格
+
 int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
 {
     return a / b - (a % b != 0 && (a ^ b) < 0 ? 1 : 0);
@@ -323,6 +326,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             SPIdx = (SPIdx + 1) % 3;
             if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(SPs[SPIdx], ECVF_SetByConsole);
             UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F8 螢幕百分比=%.0f"), SPs[SPIdx]);
+        }
+        // F10：隱藏比玩家所在層深的網格（地下洞穴壁面在地表看不到，但引擎仍照畫）。0＝關、1＝隱藏深 2 層以上、2＝隱藏深 1 層以上
+        if (KPC->WasInputKeyJustPressed(EKeys::F10))
+        {
+            GLayerCullMode = (GLayerCullMode + 1) % 3;
+            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F10 深層網格隱藏模式=%d（0 關 / 1 深≥2層 / 2 深≥1層... 見 LayerStat）"), GLayerCullMode);
         }
         if (KPC->WasInputKeyJustPressed(EKeys::F9))
         {
@@ -559,6 +568,21 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         NMC, SS, PS, NMC > 0 ? double(SS + PS) / NMC : 0.0, ST, PT, SV, PV);
                     UE_LOG(LogTemp, Log, TEXT("[DrawStat] 引擎實測（上一影格）：繪製呼叫=%d 繪製圖元(三角形)=%d"),
                         GNumDrawCallsRHI[0], GNumPrimitivesDrawnRHI[0]);
+                    {   // 依垂直層統計（Y 向下增大；0＝最上層）：看地下層佔多少三角形與分段
+                        TMap<int32, TTuple<int32, int64, int64>> ByLayer;   // 網格數、三角形、分段
+                        for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats)
+                        {
+                            auto& E = ByLayer.FindOrAdd(KV.Key.Y);
+                            E.Get<0>() += 1;
+                            E.Get<1>() += (int64)KV.Value.SolidTris + KV.Value.PassTris;
+                            E.Get<2>() += (int64)KV.Value.SolidSections + KV.Value.PassSections;
+                        }
+                        ByLayer.KeyStableSort([](int32 A, int32 B) { return A < B; });
+                        FString LS;
+                        for (const TPair<int32, TTuple<int32, int64, int64>>& KV : ByLayer)
+                            LS += FString::Printf(TEXT("層%d:網格%d 三角形%lld 分段%lld｜"), KV.Key, KV.Value.Get<0>(), KV.Value.Get<1>(), KV.Value.Get<2>());
+                        UE_LOG(LogTemp, Log, TEXT("[LayerStat] 玩家所在層=%d｜%s｜隱藏深層網格=%d（F10 模式=%d）"), FMath::FloorToInt(float(PCY) / WorldScale::MegaChunkMult), *LS, GHiddenLayerMCs.Num(), GLayerCullMode);
+                    }
                 }
                 for (double& A : PerfAcc) A = 0.0;
                 PerfFrames = 0;
@@ -688,6 +712,25 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     {
         const int32 KeepMC = FMath::DivideAndRoundUp(StreamRadiusH + 4, WorldScale::MegaChunkMult) + 1;
         EvictFarMeshes(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult), KeepMC);
+
+        // 深層網格顯示／隱藏（F10 測試；只切 section 可見性，網格與碰撞資料不動）
+        {
+            const int32 PlayerLayer = FMath::FloorToInt(float(PCY) / WorldScale::MegaChunkMult);
+            const int32 Limit = (GLayerCullMode == 0) ? 1000 : (GLayerCullMode == 1 ? 2 : 1);
+            int32 Changed = 0;
+            for (const TPair<FIntVector, TArray<int32>>& KV : MCPolyGroups)
+            {
+                const bool bWantHidden = GLayerCullMode != 0 && (KV.Key.Y - PlayerLayer) >= Limit;
+                const bool bIsHidden = GHiddenLayerMCs.Contains(KV.Key);
+                if (bWantHidden == bIsHidden) continue;
+                const FRealtimeMeshBufferSetKey GK = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), KV.Key.X, KV.Key.Y, KV.Key.Z)));
+                for (const int32 PG : KV.Value)
+                    RMCMesh->SetSectionVisibility(FRealtimeMeshSectionKey::CreateForPolyGroup(GK, PG), !bWantHidden, FRealtimeMeshManagedCompletionCallback());
+                if (bWantHidden) GHiddenLayerMCs.Add(KV.Key); else GHiddenLayerMCs.Remove(KV.Key);
+                ++Changed;
+            }
+            if (Changed > 0) UE_LOG(LogTemp, Log, TEXT("[LayerCull] 本輪切換 %d 個網格，目前隱藏 %d 個（模式=%d 玩家層=%d）"), Changed, GHiddenLayerMCs.Num(), GLayerCullMode, PlayerLayer);
+        }
 
         // 光源只讓玩家附近的亮起（原本全視野的發光格都開著，穩定後多達 1000 多盞）；遠的關閉可見性，引擎就不會把它放進場景
         const int32 LightMC = 2;   // 距離玩家幾個 Mega-Chunk 內才亮
@@ -951,6 +994,7 @@ void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 Keep
         }
         CreatedMegaChunks.Remove(MC);
         MCPolyGroups.Remove(MC);
+        GHiddenLayerMCs.Remove(MC);
         MCCollisionOn.Remove(MC);
         MCDrawStats.Remove(MC);
         ClearChunkLights(MC);
@@ -1093,6 +1137,7 @@ void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& R
     // 碰撞只對玩家附近的網格建立（烘焙碰撞很貴，視野 96 格全開會讓腳下碰撞排隊排很久）；
     // 遠處的之後由 UpdateNearCollision() 在玩家靠近時補開。
     MCPolyGroups.Add(MC, PolyGroupsUsed);
+    GHiddenLayerMCs.Remove(MC);   // 重建後 section 預設可見，隱藏狀態交給下一輪重新判定
     const bool bNearNow = IsMCNearPlayer(MC);
     for (const int32 PG : PolyGroupsUsed)
         RMCMesh->UpdateSectionConfig(FRealtimeMeshSectionKey::CreateForPolyGroup(GroupKey, PG),
