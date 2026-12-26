@@ -151,6 +151,19 @@ static TFunction<void()> GStuckShotHook;   // StuckDiag 觸發自動截圖用
 static int32 GJobN = 0; static double GJobBuildSum = 0, GJobBuildMax = 0, GJobLatSum = 0, GJobLatMax = 0;   // [JobStat] 累計
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;
+
+// 基準／重現模式用：讓玩家不會死（從高處落下會摔死，死亡後畫面變暗且流程停住，2026-12-27 使用者指出）。
+// VoxelWorld 不能依賴 Runtime 模組，所以用反射把角色的 CurrentHp 設成極大值（落地的一次性傷害也殺不死）。
+static void BenchMakeInvincible(APawn* Pawn)
+{
+    if (!Pawn) return;
+    if (FFloatProperty* P = FindFProperty<FFloatProperty>(Pawn->GetClass(), TEXT("CurrentHp")))
+    {
+        const float Cur = P->GetPropertyValue_InContainer(Pawn);
+        if (Cur < 1.0e6f) P->SetPropertyValue_InContainer(Pawn, 1.0e9f);
+    }
+    else { static bool bWarned = false; if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Warning, TEXT("[Bench] 找不到 CurrentHp，玩家可能摔死（類別 %s）"), *Pawn->GetClass()->GetName()); } }
+}
 // 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
 //   -NoLayerCull 關閉地下隱藏　-NoLightGate 發光格光源全亮（舊行為）　-NoEvict 不清遠處網格　-HideTerrain 啟動就隱藏地形　-LodOn 開遠景分級
 static bool GFlagNoLayerCull = false, GFlagNoLightGate = false, GFlagNoEvict = false, GFlagHideTerrain = false, GFlagLodOn = false, GFlagNoOcclusion = false, GFlagNoShadow = false, GFlagsInit = false;       // 目前被隱藏 section 的網格
@@ -698,6 +711,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (BPawn && !Loc.IsNearlyZero())
         {
             const double Now = FPlatformTime::Seconds();
+            BenchMakeInvincible(BPawn);
             if (BStageT0 == 0.0) { BStageT0 = BStartT = Now; BSpawn = FVector(833.0, -1533.0, 2282.0); UE_LOG(LogTemp, Log, TEXT("[Bench] 開始 標籤=%s 出生點=(%.0f,%.0f,%.0f)"), *BLabel, Loc.X, Loc.Y, Loc.Z); }
             static const FVector2D Off[6] = { {0,0}, {6000,0}, {6000,6000}, {-6000,6000}, {-6000,-6000}, {0,-9000} };
             const double SettleS = (BState == 0) ? 25.0 : 14.0, MeasureS = 10.0;
@@ -733,6 +747,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     const FString BP = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("bench_%s_wp%d.png"), *BLabel, BState);
                     FScreenshotRequest::RequestScreenshot(BP, false, false);
                     UE_LOG(LogTemp, Log, TEXT("[Bench] 截圖 %s 玩家=(%.0f,%.0f,%.0f)"), *BP, Loc.X, Loc.Y, Loc.Z);
+                    {   // 自動標記：等同按下 \ 鍵（記位置、視角、周圍網格、排隊分類，並附玩家血量；血量被設成極大值，扣掉的量＝落地傷害）
+                        FVector CL = Loc; FRotator CR = FRotator::ZeroRotator; BPC->GetPlayerViewPoint(CL, CR);
+                        float Hp = -1.f; if (FFloatProperty* HP = FindFProperty<FFloatProperty>(BPawn->GetClass(), TEXT("CurrentHp"))) Hp = HP->GetPropertyValue_InContainer(BPawn);
+                        UE_LOG(LogTemp, Log, TEXT("[Mark] 自動標記（基準 路徑點%d）：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 血量=%.0f（1e9 起算，扣得越多落地傷害越大）速度=%.0f 影格=%.1fms 已建MC=%d 工作中=%d 隱藏層MC=%d"),
+                            BState, Loc.X, Loc.Y, Loc.Z, VoxelY, CL.X, CL.Y, CL.Z, CR.Pitch, CR.Yaw, Hp, BPawn->GetVelocity().Size(), DeltaTime * 1000.0, CreatedMegaChunks.Num(), MCInFlight.Num(), GHiddenLayerMCs.Num());
+                        DumpNearMesh(TEXT("基準自動標記"));
+                    }
                 }
             }
             if (Dt > SettleS + MeasureS)
@@ -786,6 +807,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics);
                 UE_LOG(LogTemp, Log, TEXT("[Repro] 開始 標籤=%s 位置=(%.0f,%.0f,%.0f) 視角=(%.1f,%.1f)"), *RLabel, RPos.X, RPos.Y, RPos.Z, RRot.Pitch, RRot.Yaw);
             }
+            BenchMakeInvincible(RPawn);
             RPC->SetControlRotation(RRot);
             const double Dt = Now - RT0;
             if (Dt > 2.0 && Loc.Z < RPos.Z - 2000.0) { RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics); UE_LOG(LogTemp, Log, TEXT("[Repro] 玩家掉到 Z=%.0f，拉回"), Loc.Z); }
@@ -1362,7 +1384,10 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // 收回背景建好的網格（每幀最多套用 4 個，套用要建 RMC 緩衝與光源）
     const bool bFast = bHoldingPlayer;   // 載入畫面蓋著時，把每幀預算放寬，盡快建完周圍地形
     // 自適應：算繪執行緒吃緊（上一幀 >100ms）時每幀只套 1 個，>50ms 套 2 個，避免新網格一次灌爆算繪執行緒造成 400ms 卡頓
-    const int32 ApplyCap = bFast ? 16 : (DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4);
+    // 實驗用命令列覆寫：-ApplyCap=N 固定每幀套用數；-MaxJobs=M 固定同時背景工作數（不給則維持原行為）
+    static const int32 CmdApplyCap = []{ int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("-ApplyCap="), V); return V; }();
+    static const int32 CmdMaxJobs  = []{ int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("-MaxJobs="), V); return V; }();
+    const int32 ApplyCap = CmdApplyCap > 0 ? CmdApplyCap : (bFast ? 16 : (DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4));
     for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < ApplyCap; )
     {
         if (MeshJobs[i].Fut.IsReady())
@@ -1432,7 +1457,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     for (const FIntVector& MC : SortedDirty)
     {
         if (MCInFlight.Contains(MC)) continue;
-        if (MeshJobs.Num() >= (bFast ? 16 : 8)) break;   // 同時最多 8 個背景工作（載入時 16）
+        if (MeshJobs.Num() >= (CmdMaxJobs > 0 ? CmdMaxJobs : (bFast ? 16 : 8))) break;   // 同時最多 8 個背景工作（載入時 16）
         if (const double* Last = MCLastRebuildTime.Find(MC))
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
