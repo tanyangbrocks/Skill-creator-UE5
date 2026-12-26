@@ -41,6 +41,8 @@ struct FVoxelMeshJobResult
 {
     int32 SolidExposed = 0, SolidQuadCells = 0, PassExposed = 0, PassQuadCells = 0;
     int32 MissingOwn = 0, MissingNbr = 0;
+    double BuildMs = 0.0;        // 背景建網格耗時（診斷）
+    double DispatchTime = 0.0;   // 派工時間（診斷：算派工到套用的延遲）
     RealtimeMesh::FRealtimeMeshStreamSet Solid;
     RealtimeMesh::FRealtimeMeshStreamSet Pass;
 };

@@ -134,6 +134,7 @@ void AVoxelWorldActor::HideHighlight()
 
 // Floor division correct for negative numerators.
 static FORCEINLINE int32 FloorDivInt(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
+static int32 GJobN = 0; static double GJobBuildSum = 0, GJobBuildMax = 0, GJobLatSum = 0, GJobLatMax = 0;   // [JobStat] 累計
 static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式（診斷／效能實驗）
 static TSet<FIntVector> GHiddenLayerMCs;
 // 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
@@ -462,6 +463,58 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
             UE_LOG(LogTemp, Log, TEXT("[SurfaceCmp] 玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
                 PTX0, PTZ0, VoxelY, N, N ? float(Diff) / N : 0.f, MaxAbs, Bad, *Out);
+        }
+    }
+
+    // ── 未來問題預留的診斷（2026-12-26）：影格分佈、單幀卡頓、掉落、記憶體、建網格耗時 ──
+    {
+        const double DNow = FPlatformTime::Seconds();
+        // [FrameHist]：每 10 秒一行，看卡頓是平均慢還是偶爾尖峰
+        static double HistStart = 0.0, HistMax = 0.0, HistSum = 0.0; static int32 HistN = 0, HistB[5] = {0,0,0,0,0};
+        if (HistStart == 0.0) HistStart = DNow;
+        const double DMs = DeltaTime * 1000.0;
+        ++HistN; HistSum += DMs; HistMax = FMath::Max(HistMax, DMs);
+        ++HistB[DMs < 33.4 ? 0 : DMs < 50.0 ? 1 : DMs < 100.0 ? 2 : DMs < 200.0 ? 3 : 4];
+        if (DNow - HistStart > 10.0)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[FrameHist] 近10秒 %d 幀 平均%.1fms 最長%.1fms｜<33ms:%d <50ms:%d <100ms:%d <200ms:%d ≥200ms:%d"), HistN, HistN ? HistSum / HistN : 0.0, HistMax, HistB[0], HistB[1], HistB[2], HistB[3], HistB[4]);
+            HistStart = DNow; HistMax = HistSum = 0.0; HistN = 0; for (int32& B : HistB) B = 0;
+        }
+        // [Hitch]：單幀超過 150ms 時記當下的工作量（每秒最多一行）
+        static double LastHitch = 0.0;
+        if (DMs > 150.0 && DNow - LastHitch > 1.0)
+        {
+            LastHitch = DNow;
+            UE_LOG(LogTemp, Log, TEXT("[Hitch] 單幀 %.0fms｜背景工作=%d 建構中MC=%d 已建MC=%d 活動chunk=%d 玩家MC=(%d,%d,%d) 持有玩家=%d"),
+                DMs, MeshJobs.Num(), MCInFlight.Num(), CreatedMegaChunks.Num(), TileWorld.GetActiveChunks().Num(), LastPlayerMC.X, LastPlayerMC.Y, LastPlayerMC.Z, bHoldingPlayer ? 1 : 0);
+        }
+        // [FallDiag]：玩家下墜速度過快（掉進洞或穿過地面）
+        static double LastZ = 0.0; static bool bHaveZ = false; static double LastFall = 0.0;
+        if (bHaveZ && DeltaTime > 0.f)
+        {
+            const double VZ = (Loc.Z - LastZ) / DeltaTime;
+            if (VZ < -1500.0 && DNow - LastFall > 1.0)
+            {
+                LastFall = DNow;
+                const FIntVector FMC(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCY, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult));
+                UE_LOG(LogTemp, Log, TEXT("[FallDiag] 下墜速度=%.0fcm/s 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f｜所在MC(%d,%d,%d) 已建=%d 碰撞開=%d 建構中=%d｜持有玩家=%d"),
+                    VZ, Loc.X, Loc.Y, Loc.Z, VoxelY, FMC.X, FMC.Y, FMC.Z, CreatedMegaChunks.Contains(FMC) ? 1 : 0, MCCollisionOn.Contains(FMC) ? 1 : 0, MCInFlight.Contains(FMC) ? 1 : 0, bHoldingPlayer ? 1 : 0);
+            }
+        }
+        LastZ = Loc.Z; bHaveZ = true;
+        // [MemDiag]／[JobStat]：每 15 秒
+        static double LastMem = 0.0;
+        if (DNow - LastMem > 15.0)
+        {
+            LastMem = DNow;
+            const FPlatformMemoryStats MS = FPlatformMemory::GetStats();
+            UE_LOG(LogTemp, Log, TEXT("[MemDiag] 實體記憶體使用=%.0fMB（峰值%.0fMB）虛擬=%.0fMB｜活動chunk=%d 已建MC=%d 穿透MC=%d 碰撞MC=%d 背景工作=%d"),
+                MS.UsedPhysical / 1048576.0, MS.PeakUsedPhysical / 1048576.0, MS.UsedVirtual / 1048576.0,
+                TileWorld.GetActiveChunks().Num(), CreatedMegaChunks.Num(), CreatedPassthroughChunks.Num(), MCCollisionOn.Num(), MeshJobs.Num());
+            if (GJobN > 0)
+                UE_LOG(LogTemp, Log, TEXT("[JobStat] 近15秒套用 %d 個網格：背景建構 平均%.1fms 最長%.1fms｜派工→套用延遲 平均%.0fms 最長%.0fms"),
+                    GJobN, GJobBuildSum / GJobN, GJobBuildMax, GJobLatSum / GJobN, GJobLatMax);
+            GJobN = 0; GJobBuildSum = GJobBuildMax = GJobLatSum = GJobLatMax = 0.0;
         }
     }
 
@@ -920,8 +973,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     PerfAcc[2] += FPlatformTime::Seconds() - PT2;   // 套用背景結果（RMC 緩衝、光源）
     const double PT3 = FPlatformTime::Seconds();
     TSet<FIntVector> DirtyMegaChunks;
+    // 掃描全部活動 chunk 找髒旗標，穩態每幀約 3.5ms（1.5 萬個 chunk），改成 3 幀掃一次（載入畫面時每幀掃）
+    const bool bScanDirty = bFast || (GFrameCounter % 3) == 0;
     for (const auto& Pair : TileWorld.GetActiveChunks())
     {
+        if (!bScanDirty) break;
         if (Pair.Value && Pair.Value->bMeshNeedsRebuild)
         {
             const FIntVector& CC = Pair.Key;
@@ -1593,15 +1649,19 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
     MCInFlight.Add(MC);
     FVoxelMeshJob Job;
     Job.MC  = MC;
-    Job.Fut = Async(EAsyncExecution::ThreadPool, [In = MoveTemp(In)]() -> FVoxelMeshJobResult
+    const double DispatchT = FPlatformTime::Seconds();
+    Job.Fut = Async(EAsyncExecution::ThreadPool, [In = MoveTemp(In), DispatchT]() -> FVoxelMeshJobResult
     {
+        const double B0 = FPlatformTime::Seconds();
         FVoxelMeshJobResult Out;
+        Out.DispatchTime = DispatchT;
         FGreedyMeshStats SS, PS;
         Out.Solid = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::SolidOnly, &SS);
         Out.Pass  = FGreedyMesher::BuildFromInput(In, EGreedyMeshFilter::PassthroughOnly, &PS);
         Out.SolidExposed = SS.Exposed; Out.SolidQuadCells = SS.QuadCells;
         Out.PassExposed  = PS.Exposed; Out.PassQuadCells  = PS.QuadCells;
         Out.MissingOwn = In.MissingOwnChunks; Out.MissingNbr = In.MissingNbrChunks;
+        Out.BuildMs = (FPlatformTime::Seconds() - B0) * 1000.0;
         return Out;
     });
     MeshJobs.Add(MoveTemp(Job));
@@ -1609,6 +1669,11 @@ void AVoxelWorldActor::RebuildMegaChunk(FIntVector MC)
 
 void AVoxelWorldActor::ApplyMegaChunkMesh(FIntVector MC, FVoxelMeshJobResult&& Result)
 {
+    {   // 診斷：建網格耗時與「派工→套用」延遲
+        const double Lat = (FPlatformTime::Seconds() - Result.DispatchTime) * 1000.0;
+        ++GJobN; GJobBuildSum += Result.BuildMs; GJobBuildMax = FMath::Max(GJobBuildMax, Result.BuildMs);
+        GJobLatSum += Lat; GJobLatMax = FMath::Max(GJobLatMax, Lat);
+    }
     using namespace RealtimeMesh;
 
     FMCDrawStat DStat;
