@@ -168,7 +168,7 @@ void UNPCDialogueWidget::HandleTalkEnded()
 
 void UNPCDialogueWidget::ReleaseInput()
 {
-    if (APlayerController* PC = GetOwningPlayerController())
+    if (APlayerController* PC = GetOwningPlayer())
     {
         PC->SetShowMouseCursor(false);
         PC->SetInputMode(FInputModeGameOnly());

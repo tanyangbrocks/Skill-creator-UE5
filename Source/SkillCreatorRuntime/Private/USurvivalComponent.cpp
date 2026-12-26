@@ -162,7 +162,7 @@ void USurvivalComponent::FinishEat()
     if (FoodData.FoodMp > 0.f && OnFoodMp) OnFoodMp(FoodData.FoodMp);
     if (FoodData.Element != ESkillElementType::None)
         if (UElementalAuraComponent* Aura = Self->GetAuraComp())
-            Aura->ApplyImmediate(FoodData.Element, UElementalAuraComponent::DefaultAuraDuration, Self->AsActor());
+            Aura->ApplyImmediate(FoodData.Element, UElementalAuraComponent::DefaultAuraDuration, Self->AsElementalTarget());
 }
 
 int32 USurvivalComponent::FindFoodSlot(bool bWantDrink) const
