@@ -1049,7 +1049,7 @@ namespace
         double L1BuildMsMax = 0.0, FarBuildMsMax = 0.0, L1CaptureMsMax = 0.0;
         int32 ToL1 = 0, ToL0 = 0, L1Applied = 0, FarApplied = 0;
         double LastLog = 0.0, LastSeamLog = 0.0;
-        bool bEnabled = true;
+        bool bEnabled = false;   // 預設關：先確認遊戲能正常開；F11 才開（2026-12-26 實測打包版卡在第一幀，原因待查）
     };
     TUniquePtr<FLodState> GLod;
 
@@ -1116,6 +1116,20 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         if (const TOptional<TMap<int32, FRealtimeMeshStreamRange>> Rg = RealtimeMeshAlgo::GetStreamRangesFromPolyGroups(Set)) St.Sections = Rg.GetValue().Num();
     };
 
+    // 每個 polygroup 要指到對應的材質槽（同近圈的做法）；不設的話全部用槽 0
+    auto GetPGs = [](const FRealtimeMeshStreamSet& Set) -> TArray<int32>
+    {
+        TArray<int32> Out;
+        if (const TOptional<TMap<int32, FRealtimeMeshStreamRange>> Rg = RealtimeMeshAlgo::GetStreamRangesFromPolyGroups(Set))
+            Rg.GetValue().GetKeys(Out);
+        return Out;
+    };
+    auto CfgSections = [](URealtimeMeshSimple* Mesh, const FRealtimeMeshBufferSetKey& Key, const TArray<int32>& PGs)
+    {
+        for (const int32 PG : PGs)
+            Mesh->UpdateSectionConfig(FRealtimeMeshSectionKey::CreateForPolyGroup(Key, PG), FRealtimeMeshSectionConfig(PG), false);
+    };
+
     // ── 套用背景算好的中圈網格 ───────────────────────────────────────────────────
     for (int32 i = 0, Applied = 0; i < L.L1Jobs.Num() && Applied < (bHoldingPlayer ? 6 : 2); )
     {
@@ -1134,8 +1148,10 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         }
         else
         {
+            const TArray<int32> PGs = GetPGs(R.Set);
             if (L.L1Built.Contains(SC)) L1M->UpdateBufferSet(SCKey(TEXT("SC"), SC), MoveTemp(R.Set));
             else { L1M->CreateBufferSet(SCKey(TEXT("SC"), SC), MoveTemp(R.Set)); L.L1Built.Add(SC); }
+            CfgSections(L1M, SCKey(TEXT("SC"), SC), PGs);
             L.L1Stat.Add(SC, St);
         }
         // 這根柱已走中圈：把它底下的近圈網格全部移除（中圈網格已經蓋住同一塊地）
@@ -1205,8 +1221,10 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         FLodStat St; SetStat(R.Set, St);
         if (St.Tris > 0 && L.bEnabled)
         {
+            const TArray<int32> PGs = GetPGs(R.Set);
             if (L.FarBuilt.Contains(P)) FarM->UpdateBufferSet(SCKey(TEXT("FAR"), P), MoveTemp(R.Set));
             else { FarM->CreateBufferSet(SCKey(TEXT("FAR"), P), MoveTemp(R.Set)); L.FarBuilt.Add(P); }
+            CfgSections(FarM, SCKey(TEXT("FAR"), P), PGs);
             L.FarStat.Add(P, St);
         }
     }
