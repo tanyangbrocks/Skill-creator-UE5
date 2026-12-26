@@ -17,6 +17,10 @@
 #include "TimerManager.h"
 #include "WorldScale.h"
 #include "GridPos.h"
+#include "SpellBaseline.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "GenericPlatform/GenericPlatformMisc.h"
 
 ASkillCreatorGameMode::ASkillCreatorGameMode()
 {
@@ -31,6 +35,47 @@ void ASkillCreatorGameMode::BeginPlay()
 
     UGameSessionSubsystem* Session = GetGameInstance()
         ? GetGameInstance()->GetSubsystem<UGameSessionSubsystem>() : nullptr;
+
+    // 自動開局（電腦端驗證用，不影響一般遊玩）：-AutoStart 略過標題與選單，用第一個世界與角色（沒有就建立）。
+    // 加 -AutoSpellBaseline：開局 25 秒後自動跑 SpellBaseline（docs/給電腦端-施法解耦驗證清單.md），再等 40 秒結束遊戲。
+    if (Session && !(Session->HasPendingWorld() && Session->HasPendingCharacter())
+        && FParse::Param(FCommandLine::Get(), TEXT("AutoStart")))
+    {
+        TArray<FWorldSaveData> Worlds; FFlowSaveSystem::ListAllWorlds(Worlds);
+        TArray<FCharacterSaveData> Chars; FFlowSaveSystem::ListAllCharacters(Chars);
+        FWorldSaveData AutoWorld; FCharacterSaveData AutoChar;
+        bool bOk = true;
+        if (Worlds.Num() > 0) AutoWorld = Worlds[0]; else bOk = FFlowSaveSystem::CreateNewWorld(TEXT("AutoTest"), 12345, AutoWorld);
+        if (Chars.Num() > 0) AutoChar = Chars[0]; else bOk = bOk && FFlowSaveSystem::CreateNewCharacter(TEXT("AutoTest"), AutoChar);
+        if (bOk)
+        {
+            if (AutoWorld.WorldDir.IsEmpty()) AutoWorld.WorldDir = FFlowSaveSystem::WorldRoot(AutoWorld.Id);
+            UE_LOG(LogTemp, Log, TEXT("[AutoStart] 自動進入世界 %s（%s），角色 %s"), *AutoWorld.Name, *AutoWorld.Id, *AutoChar.Id);
+            Session->SetPendingWorld(AutoWorld);
+            Session->SetPendingCharacter(AutoChar);
+            StartGameplayWithWorld(AutoWorld, AutoChar);
+
+            if (FParse::Param(FCommandLine::Get(), TEXT("AutoSpellBaseline")))
+            {
+                TWeakObjectPtr<ASkillCreatorGameMode> WeakGM(this);
+                FTimerHandle RunH, ExitH;
+                GetWorldTimerManager().SetTimer(RunH, FTimerDelegate::CreateLambda([WeakGM]()
+                {
+                    ASkillCreatorGameMode* GM = WeakGM.Get();
+                    ASkillCreatorCharacter* P = GM && GM->GetWorld() ? Cast<ASkillCreatorCharacter>(GM->GetWorld()->GetFirstPlayerController() ? GM->GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) : nullptr;
+                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 執行 SpellBaseline，玩家=%s"), P ? *P->GetName() : TEXT("null"));
+                    if (P) SpellBaseline::Run(P);
+                }), 25.f, false);
+                GetWorldTimerManager().SetTimer(ExitH, FTimerDelegate::CreateLambda([]()
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 結束遊戲"));
+                    FPlatformMisc::RequestExit(false);
+                }), 65.f, false);
+            }
+            return;
+        }
+        UE_LOG(LogTemp, Error, TEXT("[AutoStart] 失敗：無法取得或建立世界／角色"));
+    }
 
     if (Session && Session->HasPendingWorld() && Session->HasPendingCharacter())
     {
