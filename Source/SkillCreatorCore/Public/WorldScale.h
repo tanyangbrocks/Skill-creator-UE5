@@ -22,7 +22,11 @@ namespace WorldScale
     // ⚠️ GrainCurrent 必須在 PlayerW/PlayerH/TileSizeCm 之前宣告（constexpr 前向引用限制）
     // 對應 Godot WorldScale.cs Grain=16：1 遊戲單位 = 16 tile。
     // 改此值 → Rebuild → 玩家體型/TileSize/採掘範圍/形狀半徑全部自動跟進。
-    constexpr int32 GrainCurrent       = 16;     // 目前 Grain（對應 Godot WorldScale.cs Grain=16）
+    constexpr int32 GrainCurrent       = 6;      // 目前 Grain（一遊戲單位的單邊 tile 數；2026-12-25 由 16 縮到 6，為了拉大視野）
+    constexpr int32 GrainRef           = 16;     // 噪聲頻率／地形尺度的設計基準 Grain（Godot 原版）
+    // 地形噪聲是以「每 tile 週期」設計的（基準 Grain=16），換 Grain 時頻率要乘此倍率，
+    // 才能讓同一個種子在不同 Grain 下地形的遊戲單位尺度一致。
+    constexpr float FreqScale          = static_cast<float>(GrainRef) / static_cast<float>(GrainCurrent);
     constexpr int32 GrainTarget        = 64;      // 長期目標（M-10 GPU CA 後）
     // chunk 邊長＝ChunkUnits 格（2026-12-25 使用者決定：chunk 要包含整數個格、跟著 Grain 走；K＝ChunkUnits＝4，依電腦端筆記
     // docs/note-chunk-k4-from-desktop.md：K＝1 的 chunk 太多〔視野 96 格約 70 萬個〕，K＝16 單塊太大）。
@@ -30,7 +34,7 @@ namespace WorldScale
     // ⚠️ 換 Grain 或 K，舊存檔（chunk 檔頭記錄 Grain 與 K）會被拒收並重新生成。
     constexpr int32 ChunkUnits         = 4;
     constexpr int32 ChunkSize          = ChunkUnits * GrainCurrent;
-    constexpr int32 MegaChunkMult      = 1;       // Mega-Chunk ＝ 1 個 chunk（渲染網格單位與 chunk 一致；原本 4×4×4）
+    constexpr int32 MegaChunkMult      = 2;       // Mega-Chunk ＝ 2×2×2 個 chunk（渲染網格 48³ tile；mega＝1 時視野 96 格要 1.4 萬個網格，繪製與重建都太多）
     constexpr int32 PlayerW            = GrainCurrent;          // 玩家寬度（tile）= 1 遊戲單位
     constexpr int32 PlayerH            = GrainCurrent * 2;      // 玩家高度（tile）= 2 遊戲單位 = 200cm @ Grain=16
     constexpr float TileSizeCm         = 100.f / static_cast<float>(GrainCurrent);  // 每 tile 邊長（cm）= 1m / Grain

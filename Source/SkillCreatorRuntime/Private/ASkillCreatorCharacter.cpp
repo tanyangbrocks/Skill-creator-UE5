@@ -41,7 +41,12 @@
 #include "PlacementValidator.h"
 #include "PlacedObjectRegistry.h"
 #include "PlacedUnit.h"
+#include "Kismet/GameplayStatics.h"
 #include "MaterialRegistry.h"
+// 移動診斷用狀態（放在 .cpp，避免改動 UCLASS 標頭）
+static double GLastMoveInputTime = 0.0, GLastMoveDiagTime = 0.0;
+static FVector2D GLastMoveAxis = FVector2D::ZeroVector;
+static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "IInteractable.h"
 #include "ICollectible.h"
 #include "AWeedEntity.h"
@@ -164,6 +169,7 @@ void ASkillCreatorCharacter::BeginPlay()
     ActiveManaSlots.Add(FManaSlot(TEXT("gui_dao"), Stats.MaxMpBase, Stats.MpRegenRate));
 
     RebindWorldSystems();
+    SetCameraMode(CameraMode);  // 套用初始模式的 ArmLength / CameraLag / 旋轉設定
 
     // T-01: 清除跨 PIE session 殘留的全域狀態
     USpellCaster::GetSharedGlobalState()->Reset();
@@ -306,6 +312,7 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
 
     FGridPos Pos = GetPosition();
     OutData.TilePosition = FIntVector(Pos.X, Pos.Y, Pos.Z);
+    OutData.TileGrain    = WorldScale::GrainCurrent;
 
     if (InventoryComp)
     {
@@ -373,6 +380,33 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+
+    // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
+    {
+        UCharacterMovementComponent* CM = GetCharacterMovement();
+        const double DNow = FPlatformTime::Seconds();
+        if (CM && CM->Velocity.Size2D() > 20.f && (DNow - GLastMoveInputTime) > 0.25 && (DNow - GLastMoveDiagTime) > 0.4)
+        {
+            GLastMoveDiagTime = DNow;
+            APlayerController* DPC2 = Cast<APlayerController>(GetController());
+            const FTileWorld3D* DTW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+            int32 FloorMatId = -1; float FloorSlip = -1.f, FloorSpd = -1.f;
+            if (DTW)
+            {
+                const FGridPos DP = WorldScale::WorldToTile(GetActorLocation(), DTW->Height);
+                const EMaterialType FM = DTW->GetTile(DP.X, DP.Y + 1, DP.Z);
+                FloorMatId = (int32)FM; FloorSlip = FMaterialRegistry::Get(FM).Slippery; FloorSpd = FMaterialRegistry::Get(FM).SpeedFactor;
+            }
+            UE_LOG(LogTemp, Log, TEXT("[MoveDiag] 無輸入仍滑行 速度=%.0f(2D) 模式=%d 地板命中=%d 地板材質=%d 滑度=%.2f 速度倍率=%.2f | 地面摩擦=%.2f 煞車減速(走)=%.0f 煞車摩擦=%.2f 分離煞車摩擦=%d 空中橫向摩擦=%.2f 空中煞車=%.0f 空中操控=%.2f | 加速度=%s 最後輸入向量=%s 最後移動軸=%s 距上次移動輸入=%.2f秒 | WASD按下=%d%d%d%d 空白=%d | 影格=%.0fms 時間膨脹=%.2f 擊退中=%d 移動狀態=%d"),
+                CM->Velocity.Size2D(), (int32)CM->MovementMode.GetValue(), CM->CurrentFloor.bBlockingHit ? 1 : 0, FloorMatId, FloorSlip, FloorSpd,
+                CM->GroundFriction, CM->BrakingDecelerationWalking, CM->BrakingFriction, CM->bUseSeparateBrakingFriction ? 1 : 0,
+                CM->FallingLateralFriction, CM->BrakingDecelerationFalling, CM->AirControl,
+                *CM->GetCurrentAcceleration().ToCompactString(), *GetLastMovementInputVector().ToCompactString(), *GLastMoveAxis.ToString(), DNow - GLastMoveInputTime,
+                DPC2 && DPC2->IsInputKeyDown(EKeys::W) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::A) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::S) ? 1 : 0, DPC2 && DPC2->IsInputKeyDown(EKeys::D) ? 1 : 0,
+                DPC2 && DPC2->IsInputKeyDown(EKeys::SpaceBar) ? 1 : 0, DeltaTime * 1000.f, CustomTimeDilation * UGameplayStatics::GetGlobalTimeDilation(this),
+                bKnockActive ? 1 : 0, (int32)MovementState);
+        }
+    }
 
     // W-6: 法力插槽 Tick（slot[0] 同步 Stats 上限與回復率，所有插槽逐幀回復）
     if (ActiveManaSlots.Num() > 0)
@@ -1051,7 +1085,8 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
     {
         FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Camera, EKeys::LeftControl);
         UInputTriggerTap* Tap = NewObject<UInputTriggerTap>(IMC);
-        Tap->TapReleaseTimeThreshold = 0.2f;
+        // 閾值放寬到 0.4s（原 0.2s 太短，人類 tap 平均 150~300ms，容錯空間不足）
+        Tap->TapReleaseTimeThreshold = 0.4f;
         M.Triggers.Add(Tap);
     }
     IMC->MapKey(IA_DbgTrace,  EKeys::F3);
@@ -1068,6 +1103,9 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
 
     // ── 綁定 Actions ─────────────────────────────────────────────────────
     EIC->BindAction(IA_Move, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Move);
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Started,   [](const FInputActionInstance&) { ++GMoveStarted;   UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Started   (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Completed, [](const FInputActionInstance&) { ++GMoveCompleted; UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Completed (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Canceled,  [](const FInputActionInstance&) { ++GMoveCanceled;  UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Canceled  (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
     EIC->BindAction(IA_Look, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Look);
     // Space 長按大跳：短按=普通跳，長按≥0.1s 放開後追加向上衝量（plan-player-actions.md §B）
     EIC->BindAction(IA_Jump,  ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnJumpStarted);
@@ -1085,7 +1123,8 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
     EIC->BindAction(IA_SpellO, ETriggerEvent::Started, this, &ASkillCreatorCharacter::HandleSpellInput);
     EIC->BindAction(IA_SpellP, ETriggerEvent::Started, this, &ASkillCreatorCharacter::HandleSpellInput);
 
-    EIC->BindAction(IA_Camera,    ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnToggleCameraMode);
+    // Tap trigger 的完成時機是 Triggered（key released within threshold），不是 Started（key pressed）
+    EIC->BindAction(IA_Camera,    ETriggerEvent::Triggered, this, &ASkillCreatorCharacter::OnToggleCameraMode);
     EIC->BindAction(IA_DbgTrace,  ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugTrace);
     EIC->BindAction(IA_SnapTake,  ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugSnapshotTake);
     EIC->BindAction(IA_SnapApply, ETriggerEvent::Started, this, &ASkillCreatorCharacter::OnDebugSnapshotApply);
@@ -1098,6 +1137,8 @@ void ASkillCreatorCharacter::Move(const FInputActionValue& Value)
 {
     if (!Controller) return;
     const FVector2D Axis = Value.Get<FVector2D>();
+    GLastMoveInputTime = FPlatformTime::Seconds();
+    GLastMoveAxis = Axis;
 
     if (IsFlying())
     {
@@ -1183,6 +1224,18 @@ void ASkillCreatorCharacter::SetCameraMode(ECameraMode NewMode)
 
     SpringArm->TargetArmLength           = Params.ArmLength;
     SpringArm->bUsePawnControlRotation   = Params.bUsePawnControlRotation;
+
+    // Bug 1 修復：各視角設定角色朝向模式
+    // 第三/一人稱：bUseControllerRotationYaw=true → 角色 Actor 跟著控制器 Yaw 轉（朝向鏡頭方向）
+    // 等角/橫向：bOrientRotationToMovement=true → 角色朝向移動方向（鏡頭固定，跟鼠標旋轉無關）
+    const bool bFollowController = (NewMode == ECameraMode::ThirdPerson || NewMode == ECameraMode::FirstPerson);
+    bUseControllerRotationYaw = bFollowController;
+    GetCharacterMovement()->bOrientRotationToMovement = !bFollowController;
+
+    // Bug 2 修復：第三人稱啟用鏡頭位置 lag，讓角色跳躍時在畫面上有視覺位移感
+    // （若 lag=0，鏡頭與角色同步升降，角色在畫面中看似不動只有地面下移）
+    SpringArm->bEnableCameraLag = (NewMode == ECameraMode::ThirdPerson);
+    SpringArm->CameraLagSpeed   = 4.f;
 
     // 對應 Godot CameraController.cs:164-171 ApplyProjection()。
     Camera->SetProjectionMode(Params.bOrthographic
