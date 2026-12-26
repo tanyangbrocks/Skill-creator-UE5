@@ -33,6 +33,13 @@
 #include "UEquipmentComponent.h"
 #include "ItemRegistry.h"
 #include "MaterialRegistry.h"
+#include "NPCSpellTemplates.h"
+#include "SpellDescriptionGenerator.h"
+#include "AbilityPointCalculator.h"
+#include "ASpellProjectile.h"
+#include "FCombatResolver.h"
+#include "AttackerInfo.h"
+#include "ElementType.h"
 int32 ANPCCharacter::NextId = 1;
 
 ANPCCharacter::ANPCCharacter()
@@ -117,27 +124,16 @@ void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId_In)
         StateComp->Hunger = FMath::FRandRange(60.f, UCharacterStateComponent::MaxHunger);
         StateComp->Thirst = FMath::FRandRange(60.f, UCharacterStateComponent::MaxThirst);
     }
-    // 出生攜帶物品進物品欄；可裝備的自動穿上（裝備欄與玩家同一套 UEquipmentComponent）
-    if (InventoryComp)
-    {
-        for (const TPair<EItemId, int32>& It : Behavior.StartItems)
-        {
-            const int32 Added = InventoryComp->TryAdd(It.Key, It.Value);
-            if (Added <= 0 || !EquipmentComp) continue;
-            if (!FItemRegistry::Get(It.Key).EquipSlot.IsNone())
-                for (int32 i = 0; i < InventoryComp->Slots.Num(); ++i)
-                    if (InventoryComp->Slots[i].ItemId == It.Key) { EquipmentComp->TryEquip(InventoryComp, i); break; }
-        }
-    }
-
+    MaxMp = Behavior.MaxMp; Mp = MaxMp;
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
-    if (!Gen) return;
+    if (!Gen) { ApplyLoadout(InNPCId); return; }
 
     FOnIdentityReady OnReady;
     OnReady.BindLambda([this](const FNPCIdentity& Loaded)
     {
         Identity = Loaded;
         ApplyMeshFromRegistry();
+        ApplyLoadout(Identity.NPCId);   // 身分到手後才發物品與技能（之後可依種族、身份等固有設定調整抽取）
     });
     Gen->LoadOrGenerate(InNPCId, SubtypeId_In, OnReady);
 }
@@ -226,6 +222,163 @@ void ANPCCharacter::TakeDamageAmount(float Amount, bool bReact)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("被玩家攻擊"), /*bPermanent=*/false);
 }
 
+// 固有身份帶的東西（一定程度隨機）：先給固定物品，再依行為資料的抽取規則從池子抽物品與技能。
+// 種子＝NPC Id 的 CRC，所以同一個 NPC 每次出現抽到同一組（存檔不需要另外記）。
+void ANPCCharacter::ApplyLoadout(FName NPCId)
+{
+    FRandomStream Rng(static_cast<int32>(FCrc::StrCrc32(*NPCId.ToString())));
+
+    // 依權重從候選抽一個索引；候選空回 INDEX_NONE
+    auto PickWeighted = [&Rng](const TArray<float>& Weights) -> int32
+    {
+        float Total = 0.f;
+        for (float W : Weights) Total += FMath::Max(0.f, W);
+        if (Total <= 0.f) return INDEX_NONE;
+        float R = Rng.FRand() * Total;
+        for (int32 i = 0; i < Weights.Num(); ++i)
+        {
+            R -= FMath::Max(0.f, Weights[i]);
+            if (R <= 0.f) return i;
+        }
+        return Weights.Num() - 1;
+    };
+
+    if (InventoryComp)
+    {
+        for (const TPair<EItemId, int32>& It : Behavior.StartItems) InventoryComp->TryAdd(It.Key, It.Value);
+        for (const FNPCLoadoutPick& Pk : Behavior.ItemPicks)
+        {
+            if (Rng.FRand() > Pk.Chance) continue;
+            TArray<FNPCItemPoolEntry> Cand = FNPCItemPoolRegistry::Get(Pk.PoolId);
+            for (int32 n = 0; n < Pk.Count && Cand.Num() > 0; ++n)
+            {
+                TArray<float> W; for (const FNPCItemPoolEntry& E : Cand) W.Add(E.Weight);
+                const int32 Idx = PickWeighted(W);
+                if (Idx == INDEX_NONE) break;
+                InventoryComp->TryAdd(Cand[Idx].Item, Cand[Idx].Count);
+                Cand.RemoveAt(Idx);
+            }
+        }
+        // 可裝備的（防具）自動穿上；武器留在熱鍵欄並設為手持
+        if (EquipmentComp)
+            for (int32 i = 0; i < InventoryComp->Slots.Num(); ++i)
+                if (!InventoryComp->Slots[i].IsEmpty() && !FItemRegistry::Get(InventoryComp->Slots[i].ItemId).EquipSlot.IsNone())
+                    EquipmentComp->TryEquip(InventoryComp, i);
+        for (int32 i = 0; i < UInventoryComponent::HotbarSize && i < InventoryComp->Slots.Num(); ++i)
+            if (!InventoryComp->Slots[i].IsEmpty() && FItemRegistry::Get(InventoryComp->Slots[i].ItemId).bIsWeapon)
+            { InventoryComp->ActiveHotbarIndex = i; break; }
+    }
+
+    // 技能組合：從範本池抽，範本是面板能組出來的 FSpellArray（FNPCSpellTemplates::Validate 保證）
+    SpellTemplateIds.Reset(); Spells.Reset();
+    for (const FNPCLoadoutPick& Pk : Behavior.SpellPicks)
+    {
+        if (Rng.FRand() > Pk.Chance) continue;
+        TArray<FName> Cand = FNPCSpellTemplates::Pool(Pk.PoolId);
+        for (int32 n = 0; n < Pk.Count && Cand.Num() > 0; ++n)
+        {
+            const int32 Idx = Rng.RandRange(0, Cand.Num() - 1);
+            if (const FNPCSpellTemplate* T = FNPCSpellTemplates::Find(Cand[Idx]))
+            {
+                SpellTemplateIds.Add(T->Id);
+                Spells.Add(T->Spell);
+            }
+            Cand.RemoveAt(Idx);
+        }
+    }
+}
+
+FString ANPCCharacter::DescribeSpells() const
+{
+    FString Out;
+    for (const FSpellArray& S : Spells)
+        Out += FSpellDescriptionGenerator::GenerateStructured(S) + TEXT("\n");
+    return Out;
+}
+
+float ANPCCharacter::GetWeaponAtkMult() const
+{
+    if (!InventoryComp) return 1.f;
+    const FItemStack Held = InventoryComp->GetActiveItem();
+    if (Held.IsEmpty()) return 1.f;
+    const FItemData& D = FItemRegistry::Get(Held.ItemId);
+    return D.bIsWeapon ? D.AtkMult : 1.f;
+}
+
+ESkillElementType ANPCCharacter::GetWeaponElement() const
+{
+    if (!InventoryComp) return ESkillElementType::None;
+    const FItemStack Held = InventoryComp->GetActiveItem();
+    if (Held.IsEmpty()) return ESkillElementType::None;
+    const FItemData& D = FItemRegistry::Get(Held.ItemId);
+    return D.bIsWeapon ? D.Element : ESkillElementType::None;
+}
+
+// 施放技能（2026-12-26）：目前支援容器「投射物」與「接觸命中」，傷害走 FCombatResolver::DealSpellDamage（元素／能量傷害管線，
+// 與玩家投射物同一個入口）。其它容器要走 VM，而 USpellCaster 還綁在玩家身上，之後再解耦。
+bool ANPCCharacter::TryCastSpell(int32 Index, ASkillCreatorCharacter* Target)
+{
+    if (!Spells.IsValidIndex(Index) || !Target || !Target->IsAlive() || !IsAlive() || SpellCooldown > 0.f || !CachedVoxelWorld) return false;
+    if (SpecialStatusComp && (SpecialStatusComp->bCannotUseMP || SpecialStatusComp->bIsImmobilized)) return false;
+    const FSpellArray& S = Spells[Index];
+    if (!FNPCSpellTemplates::IsExecutableByNPC(S)) return false;
+    const float Cost = FAbilityPointCalculator::CalculateMpCost(S);
+    if (Mp < Cost) return false;
+
+    const FGridPos Me = GridPosition;
+    const FGridPos Tp = Target->GetPosition();
+    const float Dist = static_cast<float>(Me.EuclideanDistance(Tp));
+    const ESkillElementType Elem = SkillElement::FromId(S.PrimaryElement());
+    FName ManaKey = NAME_None;
+    for (const FName& K : S.GetUsedManaTypes()) { ManaKey = K; break; }
+    constexpr float BaseDamage = 10.f;   // 與玩家的接觸／投射物同一個基礎值（面板上的「傷害增幅」刻印目前玩家路徑也還沒套用，保持一致）
+
+    TWeakObjectPtr<ANPCCharacter> WeakSelf(this);
+    if (S.Container == EContainerType::Contact)
+    {
+        if (Dist > static_cast<float>(WorldScale::UnitsI(3.f))) return false;   // 近戰接觸範圍 3 格（同玩家 USpellCaster::MeleeRange）
+        const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(*this, *Target);
+        FCombatResolver::DealSpellDamage(*Target, BaseDamage, Elem, ManaKey, this, &HL);
+        if (Elem != ESkillElementType::None && Target->GetAuraComp())
+            Target->GetAuraComp()->ApplyImmediate(Elem, UElementalAuraComponent::DefaultAuraDuration, Target->AsElementalTarget());
+    }
+    else   // 投射物
+    {
+        if (Dist > WorldScale::Units(Behavior.SpellRangeUnits)) return false;
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        ASpellProjectile* Proj = GetWorld()->SpawnActor<ASpellProjectile>(ASpellProjectile::StaticClass(), GetActorLocation(), FRotator::ZeroRotator, Params);
+        if (!Proj) return false;
+        FVector Dir(Tp.X - Me.X, Tp.Y - Me.Y, Tp.Z - Me.Z);
+        if (Dir.IsNearlyZero()) Dir = FVector(1.f, 0.f, 0.f); else Dir.Normalize();
+        Proj->BaseDamage   = BaseDamage;
+        Proj->PlayerTarget = Target;
+        Proj->OnHitPlayer  = [WeakSelf, Elem, ManaKey](ICombatant* Victim, FGridPos HitPos)
+        {
+            ANPCCharacter* Self = WeakSelf.Get();
+            if (!Victim || !Victim->IsAlive()) return;
+            const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));
+            FCombatResolver::DealSpellDamage(*Victim, BaseDamage, Elem, ManaKey, Self, &HL);   // 施法者已不在（被清掉）就不帶攻擊者資訊
+            if (Elem != ESkillElementType::None && Victim->IsAlive() && Victim->GetAuraComp())
+                Victim->GetAuraComp()->ApplyImmediate(Elem, UElementalAuraComponent::DefaultAuraDuration, Victim->AsElementalTarget());
+        };
+        Proj->Init(Me, Dir, CachedVoxelWorld);
+    }
+    Mp -= Cost;
+    SpellCooldown = FMath::Max(0.3f, S.CastDelay);
+    return true;
+}
+
+bool ANPCCharacter::TryAutoCast(ASkillCreatorCharacter* Target)
+{
+    if (Spells.IsEmpty() || SpellCooldown > 0.f) return false;
+    // 從隨機起點輪流試，第一個條件都符合的就放
+    const int32 Start = FMath::RandRange(0, Spells.Num() - 1);
+    for (int32 i = 0; i < Spells.Num(); ++i)
+        if (TryCastSpell((Start + i) % Spells.Num(), Target)) return true;
+    return false;
+}
+
 void ANPCCharacter::ApplySurvivalDamage(float Amount)
 {
     if (!IsAlive() || Amount <= 0.f) return;
@@ -234,7 +387,8 @@ void ANPCCharacter::ApplySurvivalDamage(float Amount)
 
 float ANPCCharacter::GetAttackPower() const
 {
-    return Stats.Power > 0.f ? Stats.Power : Behavior.AttackPower;
+    // 基礎攻擊力 × 手持武器倍率（與玩家「攻擊力＝力量×武器倍率」同一個概念）
+    return (Stats.Power > 0.f ? Stats.Power : Behavior.AttackPower) * GetWeaponAtkMult();
 }
 
 float ANPCCharacter::GetEquipmentPhysicalDefense() const
@@ -361,6 +515,8 @@ void ANPCCharacter::Tick(float DeltaTime)
             Disposition = ENPCDisposition::Neutral;
     }
     if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
+    if (SpellCooldown > 0.f) SpellCooldown -= DeltaTime;
+    if (Mp < MaxMp) Mp = FMath::Min(MaxMp, Mp + Behavior.MpRegenPerSec * DeltaTime);
 
     // 生存系統（與玩家同一個 USurvivalComponent）＋需求判斷
     if (SurvivalComp) SurvivalComp->TickSurvival(DeltaTime, Disposition == ENPCDisposition::Hostile);

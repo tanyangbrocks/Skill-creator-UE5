@@ -44,6 +44,15 @@ NPC 持有 `Goods`（FItemStack 陣列，格數由 Behavior 決定）；`GiveGoo
 - 優先序：昏迷＞對話＞躲危險＞逃跑＞戰鬥＞吃＞喝＞跟隨＞遊蕩。
 - 限制：NPC 目前只在水平面移動、不會游泳或爬升，所以「頭在水裡」的溺水不會主動處理；沒有食物也沒有水源時，會慢慢餓死渴死（之後可加覓食、買東西）。
 
+## 十、固有身份的武器、裝備、物品與技能組合（2026-12-26）
+- **資料**：`FNPCBehaviorDef` 新增 `ItemPicks`／`SpellPicks`（池子 Id＋抽幾個＋發生機率）與 `MaxMp`、`MpRegenPerSec`、`SpellRangeUnits`。物品池在 Core（`FNPCItemPoolRegistry`，Id→物品＋權重）；技能池在 Runtime（`FNPCSpellTemplates`，Id→範本 Id 列表）。池子與範本都是資料，演算法不認得「火球」「皮甲」。
+- **隨機但穩定**：`ANPCCharacter::ApplyLoadout(NPCId)` 以 NPC Id 的 CRC 當亂數種子，同一個 NPC 每次出現抽到同一組（存檔不用另記）。在身分生成完成（`OnReady`）後才發，之後可以依種族、身份等固有設定調整抽取規則。
+- **物品**：固定物品（`StartItems`）＋抽取的物品進 `InventoryComp`；有 `EquipSlot` 的自動穿上（`EquipmentComp`），武器留在熱鍵欄並設為手持。近戰攻擊力＝基礎攻擊力×手持武器倍率，武器有元素會附著到目標。
+- **技能範本**（`NPCSpellTemplates.h/.cpp`）：每個範本是貨真價實的 `FSpellArray`——容器＋技能因子（`FTotemLibrary` 的 Id）＋自動帶入的行動刻印＋元素刻印＋MP 類型，所以①玩家在面板組得出來；②能放進 `FSpellGroup` 存讀檔（測試驗證往返）；③`ANPCCharacter::DescribeSpells()` 用 `FSpellDescriptionGenerator` 產生構成描述，之後玩家的探查類技能直接讀 NPC 的 `Spells`／`SpellTemplateIds`。`FNPCSpellTemplates::Validate` 檢查所有因子與刻印 Id 都存在、MP 類型已註冊。
+- **詩人（【我補的，待確認】）**：60% 帶木劍或石劍（3:1）、皮頭盔／皮鎧甲各 50%、皮褲／皮靴各 40%；必有 3 個莓果；技能從 5 個範本抽 1 個：火弓詩（火投射物）、霜笛詩（冰）、風嘯詩（風）、毒吟詩（毒）、雷鳴拳（雷，接觸）。法力 40、每秒回 2、射程 10 格。
+- **施放**（`TryCastSpell`／`TryAutoCast`）：目前支援容器「投射物」與「接觸命中」，花法力、有冷卻（`CastDelay`），傷害走 `FCombatResolver::DealSpellDamage`（與玩家投射物同入口）。敵對時 AI 先試放技能，遠程技能在射程內站著放、等冷卻不衝上去；沒法力才回到近戰逼近。
+- **限制**：其它容器（直接施放、召喚、區域）與積木（VM）技能 NPC 還不能執行，因為 `USpellCaster` 綁在玩家角色上，要先解耦；面板的「傷害增幅」等刻印目前玩家路徑也還沒套用，NPC 與玩家保持一致（基礎傷害 10）。NPC 只用一池法力，MP 類型只決定能量傷害的防禦類型。
+
 ## 風險／待電腦端確認
 - 全部未編譯：`ANPCCharacter.h`（新增 IInteractable 繼承、委派、欄位）、`UNPCDialogueWidget`（新類）。`IInteractable` 的 `_Implementation` 沿用寶箱的寫法（不加 override）。
 - 對話介面的輸入模式／Esc 與既有 HUD 面板、暫停選單的互動需實機確認。

@@ -28,6 +28,9 @@ public:
     // 命中敵人回調（ICombatant*；由 USpellCaster 設定，玩家技能用）
     TFunction<void(ICombatant*, FGridPos)> OnHitEnemy;
 
+    // NPC／敵人發射、命中玩家時的回調（設了就取代下面預設的物理傷害；NPC 技能用，2026-12-26）
+    TFunction<void(ICombatant*, FGridPos)> OnHitPlayer;
+
     // 敵人投射物：走 B-3 管線所需資訊
     TWeakObjectPtr<ASkillCreatorCharacter> PlayerTarget;
     FCharacterStats AttackerStats;

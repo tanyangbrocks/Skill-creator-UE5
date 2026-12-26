@@ -13,9 +13,11 @@
 #include "NPCIdentity.h"
 #include "NPCActionTypes.h"
 #include "CreatureTypes.h"
+#include "ElementType.h"
 #include "GridKnockbackMover.h"
 #include "NPCBehavior.h"
 #include "ItemStack.h"
+#include "SpellArray.h"
 #include "IInteractable.h"
 #include "ANPCCharacter.generated.h"
 
@@ -193,6 +195,26 @@ public:
     void    UpdateNeeds();
     // 命中攻擊力：Stats.Power > 0 以它為準，否則用行為資料
     float   GetAttackPower() const;
+
+    // ── 固有身份帶的東西（武器、裝備、物品、技能組合；一定程度隨機，2026-12-26）──
+    // 以 NPC Id 為種子抽取，同一個 NPC 每次出現抽到同一組。InitializeIdentity 完成後呼叫
+    void ApplyLoadout(FName NPCId);
+    // 目前持有的技能組合（範本 Id 與完整技能整構）；之後玩家的探查類技能讀這個
+    TArray<FName>      SpellTemplateIds;
+    TArray<FSpellArray> Spells;
+    FString DescribeSpells() const;   // 技能構成的文字描述（探查用）
+
+    // ── 法力與施法 ──
+    float Mp = 40.f;
+    float MaxMp = 40.f;
+    float SpellCooldown = 0.f;        // 距離下次能施放的秒數
+    // 對目標施放第 Index 個技能（投射物／接觸）。條件不符（法力、冷卻、距離、容器不支援）回傳 false，不扣法力
+    bool  TryCastSpell(int32 Index, ASkillCreatorCharacter* Target);
+    // 敵對時自動挑一個此刻可施放的技能施放；施放了回傳 true
+    bool  TryAutoCast(ASkillCreatorCharacter* Target);
+    // 手持武器的攻擊倍率與元素（熱鍵欄目前選中的物品；不是武器＝1.0、無元素）
+    float GetWeaponAtkMult() const;
+    ESkillElementType GetWeaponElement() const;
 
     // 生存傷害（飢餓、口渴、窒息等持續傷害）：只扣血，不觸發「被攻擊」的反應
     void    ApplySurvivalDamage(float Amount);

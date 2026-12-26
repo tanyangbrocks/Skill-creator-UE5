@@ -687,6 +687,14 @@ bool FNPCBehaviorRegistryTest::RunTest(const FString&)
         && FNPCBehaviorRegistry::Get(TEXT("Unconscious")).OnHurt == ENPCHurtReaction::None);
     TestTrue(TEXT("商人有物品格"), FNPCBehaviorRegistry::Get(TEXT("CartMerchant")).GoodsSlots > 0);
     TestTrue(TEXT("詩人出生帶食物"), Bard.StartItems.Num() > 0);
+    // 抽取規則引用的物品池都存在、非空，權重為正
+    for (const FNPCBehaviorDef& D : FNPCBehaviorRegistry::All())
+        for (const FNPCLoadoutPick& Pk : D.ItemPicks)
+        {
+            const TArray<FNPCItemPoolEntry>& Pool = FNPCItemPoolRegistry::Get(Pk.PoolId);
+            TestTrue(*FString::Printf(TEXT("%s 的物品池 %s 存在"), *D.SubtypeId.ToString(), *Pk.PoolId.ToString()), Pool.Num() > 0);
+            for (const FNPCItemPoolEntry& E : Pool) TestTrue(TEXT("池內物品有效、權重>0"), E.Item != EItemId::None && E.Weight > 0.f && E.Count > 0);
+        }
     TestTrue(TEXT("攻擊力與出手間隔 > 0"), Bard.AttackPower > 0.f && Bard.AttackIntervalSec > 0.f);
     TestTrue(TEXT("進食／喝水門檻在 0～100"), Bard.EatBelow > 0.f && Bard.EatBelow <= 100.f && Bard.DrinkBelow > 0.f && Bard.DrinkBelow <= 100.f);
     TArray<FName> Seen;

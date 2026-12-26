@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "FCombatResolver.h"
 #include "AttackerInfo.h"
+#include "UElementalAuraComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 ANPCAIController::ANPCAIController()
@@ -155,6 +156,17 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
     const FGridPos NPos = NPC->GetPosition();
     const FGridPos PPos = Player->GetPosition();
 
+    // 有技能就先試著施放（投射物或接觸；法力、冷卻、距離都由 TryCastSpell 判斷）。
+    // 遠程技能在射程內就站著放，不繼續逼近；沒放成（沒法力、冷卻中）才照舊近戰或逼近
+    if (!NPC->Spells.IsEmpty())
+    {
+        if (NPC->TryAutoCast(Player)) return;
+        const bool bCanShootSoon = NPC->Mp >= 1.f
+            && NPos.EuclideanDistance(PPos) <= WorldScale::Units(NPC->Behavior.SpellRangeUnits)
+            && NPos.ChebyshevDistance(PPos) > AttackRangeTiles;
+        if (bCanShootSoon && NPC->SpellCooldown > 0.f) return;   // 等冷卻，不衝上去
+    }
+
     if (NPos.ChebyshevDistance(PPos) <= AttackRangeTiles)
     {
         if (AttackTimer <= 0.f)
@@ -164,6 +176,10 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
             FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*NPC);
             AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*NPC, *Player);
             Player->TakePhysicalDamage(NPC->GetAttackPower(), &NPC->Stats, NPC, &AtkInfo);
+            // 手持武器的元素附著到目標（與玩家／野獸近戰同樣的接觸元素）
+            const ESkillElementType WepElem = NPC->GetWeaponElement();
+            if (WepElem != ESkillElementType::None && Player->GetAuraComp())
+                Player->GetAuraComp()->ApplyImmediate(WepElem, UElementalAuraComponent::DefaultAuraDuration, Player->AsElementalTarget());
             AttackTimer = NPC->Behavior.AttackIntervalSec;
         }
         return;

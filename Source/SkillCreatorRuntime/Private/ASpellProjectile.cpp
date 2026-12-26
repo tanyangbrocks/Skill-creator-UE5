@@ -25,6 +25,12 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
     if (PlayerTarget.IsValid() && PlayerTarget->IsAlive()
         && PlayerTarget->OccupiesTile(NewTile))   // 身體方盒（原本只認中心那 1 個 tile）
     {
+        if (OnHitPlayer)   // NPC 技能：由發射者決定怎麼打（元素／能量傷害管線）
+        {
+            OnHitPlayer(PlayerTarget.Get(), NewTile);
+            Destroy();
+            return;
+        }
         // C-2: 傳 OriginEnemy（投射物發射者）而非 this，S-4 彈反才能凍結正確目標
         // 發射者的攻擊力懲罰與身上元素（虛弱、恐懼、克制）
         FAttackerInfo ProjAtkInfo;

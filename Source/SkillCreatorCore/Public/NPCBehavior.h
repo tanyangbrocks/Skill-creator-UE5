@@ -17,6 +17,29 @@ enum class ENPCHurtReaction : uint8
     None     // 不反應（昏迷者）
 };
 
+// 隨機抽取規則：從 PoolId 指的池子抽 Count 個（依權重、不重複），整次抽取有 Chance 的機率發生。
+// 物品池在 Core（FNPCItemPoolRegistry）；技能組合池在 Runtime（FNPCSpellTemplates，因為要用 FSpellArray）。
+struct FNPCLoadoutPick
+{
+    FName PoolId;
+    int32 Count  = 1;
+    float Chance = 1.f;   // 0～1
+};
+
+struct FNPCItemPoolEntry
+{
+    EItemId Item   = EItemId::None;
+    int32   Count  = 1;
+    float   Weight = 1.f;
+};
+
+struct SKILLCREATORCORE_API FNPCItemPoolRegistry
+{
+    // 查不到回空陣列
+    static const TArray<FNPCItemPoolEntry>& Get(FName PoolId);
+    static const TMap<FName, TArray<FNPCItemPoolEntry>>& All();
+};
+
 struct SKILLCREATORCORE_API FNPCBehaviorDef
 {
     FName            SubtypeId;
@@ -45,6 +68,14 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     float            DrinkBelow         = 50.f;    // 【我補的，待確認】
     // 出生攜帶物品（進物品欄；可裝備的自動穿上）
     TArray<TPair<EItemId, int32>> StartItems;
+    // 固有身份帶的東西「一定程度隨機」（2026-12-26）：物品（武器、防具、雜物）與技能組合各自從池子抽。
+    // 抽取以 NPC 的 Id 為種子，同一個 NPC 每次出現抽到同一組。武器放在前面抽，才會排在熱鍵欄前面
+    TArray<FNPCLoadoutPick> ItemPicks;
+    TArray<FNPCLoadoutPick> SpellPicks;
+    // 法力與施法（NPC 只有一池法力，不分 MP 類型）
+    float            MaxMp              = 40.f;    // 【我補的，待確認】
+    float            MpRegenPerSec      = 2.f;     // 【我補的，待確認】
+    float            SpellRangeUnits    = 10.f;    // 敵對時在這個距離（格）內就會施放技能（投射物）
 };
 
 struct SKILLCREATORCORE_API FNPCBehaviorRegistry
