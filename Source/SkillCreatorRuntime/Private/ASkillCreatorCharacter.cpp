@@ -50,6 +50,7 @@
 #include "UMapComponent.h"
 #include "UAfterimageFXComponent.h"
 #include "Animation/AnimSequence.h"
+#include "UGameAssetRegistry.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "InputTriggers.h"
@@ -134,20 +135,24 @@ void ASkillCreatorCharacter::BeginPlay()
     Super::BeginPlay();
 
     // ── 角色 Mesh + 動畫序列（資產不存在時靜默失敗，等 import_assets.py 執行後生效）──────
-    if (USkeletalMesh* SKM = LoadObject<USkeletalMesh>(
-        nullptr, TEXT("/Game/Characters/Player/SK_Player.SK_Player")))
+    // 先查素材登記表（docs/plan-asset-registry.md AR-E）；查不到才退回舊的寫死路徑
+    const UGameAssetRegistry* AssetReg = UGameAssetRegistry::Get();
+    USkeletalMesh* SKM = AssetReg ? AssetReg->ResolvePlayerMesh() : nullptr;
+    if (!SKM) SKM = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Player/SK_Player.SK_Player"));
+    if (SKM)
     {
         GetMesh()->SetSkeletalMesh(SKM);
         GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     }
-    Anim_Walk    = LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Characters/Player/Anim/AS_Walk.AS_Walk"));
-    Anim_Run     = LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Characters/Player/Anim/AS_Run.AS_Run"));
-    Anim_FastRun = LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Characters/Player/Anim/AS_FastRun.AS_FastRun"));
-    Anim_Punch   = LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Characters/Player/Anim/AS_Punch.AS_Punch"));
+    auto LoadPlayerAnim = [AssetReg](const TCHAR* Key, const TCHAR* FallbackPath) -> UAnimSequence*
+    {
+        UAnimSequence* A = AssetReg ? AssetReg->ResolvePlayerAnim(FName(Key)) : nullptr;
+        return A ? A : LoadObject<UAnimSequence>(nullptr, FallbackPath);
+    };
+    Anim_Walk    = LoadPlayerAnim(TEXT("Walk"),    TEXT("/Game/Characters/Player/Anim/AS_Walk.AS_Walk"));
+    Anim_Run     = LoadPlayerAnim(TEXT("Run"),     TEXT("/Game/Characters/Player/Anim/AS_Run.AS_Run"));
+    Anim_FastRun = LoadPlayerAnim(TEXT("FastRun"), TEXT("/Game/Characters/Player/Anim/AS_FastRun.AS_FastRun"));
+    Anim_Punch   = LoadPlayerAnim(TEXT("Punch"),   TEXT("/Game/Characters/Player/Anim/AS_Punch.AS_Punch"));
     ApplyLocomotionAnim();
 
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);

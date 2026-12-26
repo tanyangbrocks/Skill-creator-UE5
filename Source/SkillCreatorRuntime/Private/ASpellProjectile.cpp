@@ -30,7 +30,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         FAttackerInfo ProjAtkInfo;
         if (ABeastCharacter* Origin = OriginEnemy.Get())
             ProjAtkInfo = FCombatResolver::MakeAttackerInfo(*Origin);
-        ProjAtkInfo.Hit = FHitLocation::AtPoint(FVector(NewTile.X, NewTile.Y, NewTile.Z));   // 投射物進入的 tile＝命中點（身體部位；2026-12-26）
+        ProjAtkInfo.Hit = FDamageHitLocation::AtPoint(FVector(NewTile.X, NewTile.Y, NewTile.Z));   // 投射物進入的 tile＝命中點（身體部位；2026-12-26）
         const FAttackerInfo* ProjAtkInfoPtr = &ProjAtkInfo;   // 沒有發射者時是預設值（效果等同 nullptr）
         PlayerTarget->TakePhysicalDamage(BaseDamage,
             bUseAttackerStats ? &AttackerStats : nullptr,

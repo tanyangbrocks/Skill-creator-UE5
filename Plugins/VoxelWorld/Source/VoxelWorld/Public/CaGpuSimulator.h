@@ -18,15 +18,17 @@ class FRHIGPUBufferReadback;
 // Variant）——這是逐行讀過 Godot CaGpuSimulator.cs 後確認的真實格式，純 MaterialID byte
 // 不夠：shader 需要 physCompact/density 才能判斷 Powder/Liquid 移動規則。此時還沒有任何
 // 呼叫端用到舊簽名（TileWorld3D::Tick() 還沒接 GPU CA，見 Phase 3），改簽名不影響既有程式碼。
+namespace CaGpuDetail { constexpr int32 RoundUp8(int32 V) { return ((V + 7) / 8) * 8; } }
+
 class VOXELWORLD_API FCaGpuSimulator
 {
 public:
     // GPU 模擬區尺寸：以遊戲單位定義（2026-12-25 使用者決定），隨 Grain 縮放。寬／深 8 單位、高 16 單位
     // （Grain 16＝128×256×128 tile）；Margolus 區塊 2×2×2、thread group 4×4×4，所以每軸要是 8 的倍數，向上取整。
-    static constexpr int32 RoundUp8(int32 V) { return ((V + 7) / 8) * 8; }
-    static constexpr int32 ZoneW = RoundUp8(WorldScale::UnitsI(8.f));
-    static constexpr int32 ZoneH = RoundUp8(WorldScale::UnitsI(16.f));
-    static constexpr int32 ZoneD = RoundUp8(WorldScale::UnitsI(8.f));
+    static constexpr int32 RoundUp8(int32 V) { return CaGpuDetail::RoundUp8(V); }   // 類別內的 constexpr 函式不能在同一個類別的常數初始化裡用（類別尚未完整），所以實作放在類別外
+    static constexpr int32 ZoneW = CaGpuDetail::RoundUp8(WorldScale::UnitsI(8.f));
+    static constexpr int32 ZoneH = CaGpuDetail::RoundUp8(WorldScale::UnitsI(16.f));
+    static constexpr int32 ZoneD = CaGpuDetail::RoundUp8(WorldScale::UnitsI(8.f));
 
     FCaGpuSimulator() = default;
     ~FCaGpuSimulator();
