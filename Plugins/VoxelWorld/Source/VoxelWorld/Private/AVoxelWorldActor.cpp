@@ -141,7 +141,7 @@ static int32 GLayerCullMode = 1;               // F10 深層網格隱藏模式�
 static TSet<FIntVector> GHiddenLayerMCs;
 // 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
 //   -NoLayerCull 關閉地下隱藏　-NoLightGate 發光格光源全亮（舊行為）　-NoEvict 不清遠處網格　-HideTerrain 啟動就隱藏地形　-LodOn 開遠景分級
-static bool GFlagNoLayerCull = false, GFlagNoLightGate = false, GFlagNoEvict = false, GFlagHideTerrain = false, GFlagLodOn = false, GFlagsInit = false;       // 目前被隱藏 section 的網格
+static bool GFlagNoLayerCull = false, GFlagNoLightGate = false, GFlagNoEvict = false, GFlagHideTerrain = false, GFlagLodOn = false, GFlagNoOcclusion = false, GFlagNoShadow = false, GFlagsInit = false;       // 目前被隱藏 section 的網格
 
 int32 AVoxelWorldActor::MegaFloorDiv(int32 a, int32 b)
 {
@@ -336,6 +336,20 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         GFlagNoEvict     = FParse::Param(FCommandLine::Get(), TEXT("NoEvict"));
         GFlagHideTerrain = FParse::Param(FCommandLine::Get(), TEXT("HideTerrain"));
         GFlagLodOn       = FParse::Param(FCommandLine::Get(), TEXT("LodOn"));
+        GFlagNoOcclusion = FParse::Param(FCommandLine::Get(), TEXT("NoOcclusion"));
+        GFlagNoShadow    = FParse::Param(FCommandLine::Get(), TEXT("NoShadow"));
+        {
+            auto SetCV = [](const TCHAR* N, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) C->Set(V, ECVF_SetByConsole); };
+            if (GFlagNoOcclusion) SetCV(TEXT("r.AllowOcclusionQueries"), 0);
+            if (GFlagNoShadow) { SetCV(TEXT("r.ShadowQuality"), 0); }
+            // 一次記下與效能有關的 CVar 實際值（資料與算繪對照）
+            auto CVs = [](const TCHAR* N) -> FString { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) return C->GetString(); return TEXT("(無)"); };
+            UE_LOG(LogTemp, Log, TEXT("[CfgDiag2] 遮擋查詢=%s 陰影品質=%s 虛擬陰影=%s 全域光照=%s 反射=%s 抗鋸齒=%s 螢幕空間AO=%s 動態模糊=%s 景深=%s Nanite=%s HZB遮擋=%s Lumen/後處理品質=%s 視距比例=%s 材質品質=%s 貼圖池=%s 反射捕捉=%s｜旗標 NoOcclusion=%d NoShadow=%d"),
+                *CVs(TEXT("r.AllowOcclusionQueries")), *CVs(TEXT("r.ShadowQuality")), *CVs(TEXT("r.Shadow.Virtual.Enable")), *CVs(TEXT("r.DynamicGlobalIlluminationMethod")),
+                *CVs(TEXT("r.ReflectionMethod")), *CVs(TEXT("r.AntiAliasingMethod")), *CVs(TEXT("r.AmbientOcclusionLevels")), *CVs(TEXT("r.MotionBlurQuality")), *CVs(TEXT("r.DepthOfFieldQuality")),
+                *CVs(TEXT("r.Nanite")), *CVs(TEXT("r.HZBOcclusion")), *CVs(TEXT("r.PostProcessAAQuality")), *CVs(TEXT("r.ViewDistanceScale")), *CVs(TEXT("r.MaterialQualityLevel")),
+                *CVs(TEXT("r.Streaming.PoolSize")), *CVs(TEXT("r.ReflectionCaptureResolution")), GFlagNoOcclusion, GFlagNoShadow);
+        }
         if (GFlagNoLayerCull) GLayerCullMode = 0;
         if (GFlagHideTerrain && RMCComp) { RMCComp->SetVisibility(false); if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(false); }
         UE_LOG(LogTemp, Log, TEXT("[Flags] 命令列診斷開關：NoLayerCull=%d NoLightGate=%d NoEvict=%d HideTerrain=%d LodOn=%d（命令列=%s）"),
@@ -482,6 +496,88 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         }
     }
 
+    // [NearMesh]：玩家周圍 3×3×3 網格逐一列出狀態，並列出「有資料但沒網格」的網格（標明是空氣還是真的缺）。
+    // 用來區分「畫面透明」是網格缺失、被地下隱藏、碰撞沒開，還是只是空氣。取樣檢查是否全空氣（每 4 格取 1）避免卡頓。
+    auto DumpNearMesh = [&](const TCHAR* Tag)
+    {
+        const int32 MCSide = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
+        const int32 PTXn = FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), PTZn = FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm);
+        const FIntVector PMC(MegaFloorDiv(PTXn, MCSide), MegaFloorDiv(FMath::FloorToInt(VoxelY), MCSide), MegaFloorDiv(PTZn, MCSide));
+        auto IsAirOnly = [&](const FIntVector& M3, int32& OutChunks) -> bool
+        {
+            OutChunks = 0; bool bAir = true;
+            for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
+                if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++OutChunks;
+            if (OutChunks == 0) return false;
+            for (int32 x = 0; x < MCSide && bAir; x += 4) for (int32 y = 0; y < MCSide && bAir; y += 4) for (int32 z = 0; z < MCSide && bAir; z += 4)
+                if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
+            return bAir;
+        };
+        FString Out; int32 NBuilt = 0, NHidden = 0, NNoTri = 0;
+        for (int32 dy = -1; dy <= 1; ++dy) for (int32 dx = -1; dx <= 1; ++dx) for (int32 dz = -1; dz <= 1; ++dz)
+        {
+            const FIntVector M3 = PMC + FIntVector(dx, dy, dz);
+            if (M3.Y < 0 || M3.Y >= FMath::DivideAndRoundUp(TileWorld.Height, MCSide)) continue;
+            const bool bBuilt = CreatedMegaChunks.Contains(M3);
+            const FMCDrawStat* DS = MCDrawStats.Find(M3);
+            const bool bHid = GHiddenLayerMCs.Contains(M3);
+            int32 Ch = 0; const bool bAir = !bBuilt ? IsAirOnly(M3, Ch) : false;
+            int32 DirtyN = 0; for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
+                if (FChunk3D* CK = TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) if (CK->bMeshNeedsRebuild) ++DirtyN;
+            if (bBuilt) { ++NBuilt; if (bHid) ++NHidden; if (DS && DS->SolidTris + DS->PassTris == 0) ++NNoTri; }
+            Out += FString::Printf(TEXT("\n    (%d,%d,%d)%s 已建=%d 隱藏=%d 碰撞=%d 建構中=%d 髒chunk=%d 三角形=%d/%d 缺自身=%d 缺鄰居=%d %s"),
+                M3.X, M3.Y, M3.Z, (dx == 0 && dy == 0 && dz == 0) ? TEXT("★玩家") : TEXT(""), bBuilt ? 1 : 0, bHid ? 1 : 0, MCCollisionOn.Contains(M3) ? 1 : 0, MCInFlight.Contains(M3) ? 1 : 0, DirtyN,
+                DS ? DS->SolidTris : -1, DS ? DS->PassTris : -1, DS ? DS->MissingOwn : -1, DS ? DS->MissingNbr : -1,
+                bBuilt ? TEXT("") : (Ch == 0 ? TEXT("【無資料】") : bAir ? TEXT("【全空氣，不需網格】") : TEXT("【有資料非空氣卻沒網格＝真的缺】")));
+        }
+        UE_LOG(LogTemp, Log, TEXT("[NearMesh] %s 玩家MC=(%d,%d,%d) 周圍已建=%d 其中隱藏=%d 三角形為0=%d%s"), Tag, PMC.X, PMC.Y, PMC.Z, NBuilt, NHidden, NNoTri, *Out);
+    };
+    {   // 每 6 秒一次；另外把「玩家周圍 48 格內有資料但沒網格」的網格列出（含是否全空氣）
+        static double LastNear = 0.0;
+        const double NNow = FPlatformTime::Seconds();
+        if (NNow - LastNear > 6.0 && !Loc.IsNearlyZero())
+        {
+            LastNear = NNow;
+            DumpNearMesh(TEXT("例行"));
+            const int32 MCSide = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
+            const int32 RR = FMath::DivideAndRoundUp(48 * WorldScale::GrainCurrent, MCSide);
+            const int32 CMX = MegaFloorDiv(FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), MCSide), CMZ = MegaFloorDiv(FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm), MCSide);
+            FString Miss; int32 NMiss = 0, NAir = 0, NReal = 0;
+            for (int32 dx = -RR; dx <= RR; ++dx) for (int32 dz = -RR; dz <= RR; ++dz)
+            for (int32 my = 0; my < FMath::DivideAndRoundUp(TileWorld.Height, MCSide); ++my)
+            {
+                const FIntVector M3(CMX + dx, my, CMZ + dz);
+                if (CreatedMegaChunks.Contains(M3)) continue;
+                int32 Ch = 0; bool bAir = true;
+                for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
+                    if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++Ch;
+                if (Ch == 0) continue;
+                for (int32 x = 0; x < MCSide && bAir; x += 4) for (int32 y = 0; y < MCSide && bAir; y += 4) for (int32 z = 0; z < MCSide && bAir; z += 4)
+                    if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
+                ++NMiss; bAir ? ++NAir : ++NReal;
+                if (NMiss <= 40) Miss += FString::Printf(TEXT("(%d,%d,%d)%s%s "), M3.X, M3.Y, M3.Z, bAir ? TEXT("空氣") : TEXT("真缺"), MCInFlight.Contains(M3) ? TEXT("(建構中)") : TEXT(""));
+            }
+            UE_LOG(LogTemp, Log, TEXT("[MissingMC] 玩家周圍 48 格內有資料但沒網格=%d：全空氣=%d、真的缺=%d｜%s"), NMiss, NAir, NReal, *Miss);
+        }
+    }
+    // [GpuProfile]：進遊戲穩定後自動執行 ProfileGPU（引擎內建的 GPU 階段耗時表，會寫進 log），共 3 次、每次間隔 60 秒，
+    // 並記下當下的遠景分級開關、影格時間，用來對照「哪個階段最吃 GPU」（陰影、基底繪製、光源、後處理、遮擋查詢…）
+    {
+        static double ReadySince = 0.0, LastProf = 0.0; static int32 ProfN = 0;
+        if (!bHoldingPlayer && !Loc.IsNearlyZero())
+        {
+            const double GNow = FPlatformTime::Seconds();
+            if (ReadySince == 0.0) ReadySince = GNow;
+            if (ProfN < 3 && GNow - ReadySince > 25.0 && GNow - LastProf > 60.0 && GEngine)
+            {
+                LastProf = GNow; ++ProfN;
+                UE_LOG(LogTemp, Log, TEXT("[GpuProfile] 第 %d 次 ProfileGPU：影格間隔=%.1fms GPU=%.1fms 算繪執行緒=%.1fms 繪製呼叫=%d 三角形=%d 旗標 NoOcclusion=%d NoShadow=%d HideTerrain=%d（以下為引擎輸出）"),
+                    ProfN, DeltaTime * 1000.f, FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+                    (int32)GNumDrawCallsRHI[0], (int32)GNumPrimitivesDrawnRHI[0], GFlagNoOcclusion, GFlagNoShadow, GFlagHideTerrain);
+                GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
+            }
+        }
+    }
     // [StuckDiag]：玩家位置 3 秒內幾乎不動（不管有沒有按鍵）時，列出腳下與周圍所有碰撞物（誰擋住、是哪個元件、是不是隱形的）
     {
         static FVector StuckRef = FVector::ZeroVector; static double StuckSince = 0.0, LastStuckLog = 0.0;
@@ -502,6 +598,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         H.GetComponent() ? (int32)H.GetComponent()->GetCollisionEnabled() : -1, H.GetActor() ? (int32)H.GetActor()->IsHidden() : -1);
                 UE_LOG(LogTemp, Log, TEXT("[StuckDiag] %s：%s"), Tag, Out.IsEmpty() ? TEXT("無") : *Out);
             };
+            DumpNearMesh(TEXT("卡住時"));
             UE_LOG(LogTemp, Log, TEXT("[StuckDiag] 玩家 3 秒內位移<20cm 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f"), Loc.X, Loc.Y, Loc.Z, VoxelY);
             Dump(TEXT("正下方(向下 600cm 內所有物件)"), Loc + FVector(0, 0, 100), Loc - FVector(0, 0, 600));
             Dump(TEXT("正上方(向上 600cm)"), Loc, Loc + FVector(0, 0, 600));
