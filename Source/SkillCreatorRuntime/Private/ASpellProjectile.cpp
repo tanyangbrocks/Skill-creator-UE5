@@ -60,7 +60,15 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
             ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
             if (ICombatant* Hit = CasterC ? Reg->FindHostileToAt(NewTile, *CasterC) : Reg->FindHostileAt(NewTile))
             {
+                AActor* HitActor = Hit->AsActor();
+                if (HitActor && PiercedActors.Contains(HitActor)) return;   // 已穿過的敵人，身體還沒離開
                 if (OnHitEnemy) OnHitEnemy(Hit, NewTile);
+                if (PierceRemaining > 0)
+                {
+                    --PierceRemaining;
+                    if (HitActor) PiercedActors.Add(HitActor);
+                    return;   // 穿過去繼續飛
+                }
                 Destroy();
                 return;
             }

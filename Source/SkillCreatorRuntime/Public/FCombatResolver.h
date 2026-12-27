@@ -54,7 +54,13 @@ struct FCombatResolver
     //   Caster 為施法者實體，提供攻擊力懲罰、命中暴擊數值與身上元素；傳 nullptr 則只用傷害帶的元素。
     //   Hit（2026-12-26）：命中位置（選用）；有就依命中的身體部位套倍率、分部位防具、累計傷勢（docs/設定-身體部位.md）。
     static void DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit = nullptr);
+                                FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit = nullptr,
+                                const FSpellDamageMods* Mods = nullptr);
+
+    // 固定傷害（刻印〔固定傷害〕，2026-12-27）：一個固定數字，不受攻擊者攻擊力懲罰、傷害增幅、身體部位倍率影響，
+    // 不吃防禦與減傷、不暴擊，但吃命中閃避與元素抗性（抗性可被〔無視抗性〕抵銷）。Elem 為 None 時沒有抗性可言。
+    static void DealFixedDamage(ICombatant& Target, float Amount, ESkillElementType Elem,
+                                const ICombatant* Caster, const FSpellDamageMods* Mods = nullptr);
 
     // 近戰命中位置（2026-12-26）：水平位置取目標身體中心；高度由攻擊者決定——
     //   玩家（傳入 PitchUpRad：視角向上為正）：眼睛高度＋tan(仰角)×水平距離，往上瞄就打到頭、往下瞄就打到腿；
@@ -82,5 +88,5 @@ private:
     // 命中/閃避判定；miss = false，hit = true
     static bool CheckHitDodge(const FCharacterStats& Def, const FCharacterStats* Atk);
     // 暴擊/超暴擊倍率（Atk==null 或 Base==0 直接回傳 Base）
-    static float ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk);
+    static float ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk, float ExtraCritRate = 0.f);
 };

@@ -129,10 +129,17 @@ bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacter
     return true;
 }
 
-float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk)
+float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk, float ExtraCritRate)
 {
-    if (!Atk || Base <= 0.f) return Base;
-    const float EffCritRate = FMath::Max(0.f, Atk->CritRate - Def.AntiCrit);
+    if (Base <= 0.f) return Base;
+    // 沒有攻擊者數值時，只有刻印的額外暴擊率才會觸發暴擊（倍率用預設值）
+    static const FCharacterStats DefaultAtk;
+    if (!Atk)
+    {
+        if (ExtraCritRate <= 0.f) return Base;
+        Atk = &DefaultAtk;
+    }
+    const float EffCritRate = FMath::Max(0.f, Atk->CritRate + ExtraCritRate - Def.AntiCrit);
     if (FMath::FRand() < EffCritRate)
     {
         const float EffCritMult = FMath::Max(1.f, Atk->CritDmgMult - Def.AntiCritDmgReduction);
@@ -305,7 +312,8 @@ void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FG
 }
 
 void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillElementType Elem,
-                                      FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit)
+                                      FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit,
+                                      const FSpellDamageMods* Mods)
 {
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
@@ -320,6 +328,11 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
     {
         Info.Hit = *Hit;      // 沒有施法者時 Info 是預設值（效果等同傳 nullptr）
         InfoPtr  = &Info;
+    }
+    if (Mods && !Mods->IsEmpty())
+    {
+        Info.Mods = *Mods;    // 技能刻印的傷害修正（2026-12-27）
+        InfoPtr   = &Info;
     }
     if (Elem != ESkillElementType::None)
         Target.TakeElementalDamage(Dmg, Elem, /*bEnergyDefenseApplies=*/true, Atk, InfoPtr);
@@ -343,6 +356,24 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
     }
 }
 
+void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillElementType Elem,
+                                      const ICombatant* Caster, const FSpellDamageMods* Mods)
+{
+    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    const FCharacterStats& Def = Target.GetStats();
+    if (!CheckHitDodge(Def, Caster ? &Caster->GetStats() : nullptr)) return;
+    float Resistance = 0.f;
+    if (Elem != ESkillElementType::None)
+    {
+        const float IgnoreRes = Mods ? Mods->GetIgnoreRes(SkillElement::ToId(Elem)) : 0.f;
+        Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f) * (1.f - IgnoreRes);
+    }
+    const float Final = Amount * (1.f - Resistance);
+    if (Final <= 0.f) return;
+    Target.ApplyFinalDamage(Final);
+    NotifyDamageTaken(Target, Final, Elem);
+}
+
 bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,
                                          const FAttackerInfo* AttackerInfo)
 {
@@ -363,17 +394,20 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
                                              : Target.GetEquipmentPhysicalDefense();   // 裝備防禦（直接加、不乘係數；2026-12-26）
     DefCopy.PhysicalDefense       *= (1.f - DefPen);
     DefCopy.PhysicalDamageReduction *= (1.f - DefPen);
+    // 刻印〔無視防禦：物理〕：只削防禦（含裝備），物理減傷不變
+    if (AttackerInfo) DefCopy.PhysicalDefense *= (1.f - FMath::Clamp(AttackerInfo->Mods.IgnorePhysDef, 0.f, 1.f));
 
     // 沙塵：攻擊者命中率懲罰（直接減，下限 0）
     FCharacterStats AtkAdj;
     const FCharacterStats* AtkUse = Atk;
-    if (Atk && AttackerInfo && AttackerInfo->HitRatePenalty > 0.f)
+    if (Atk && AttackerInfo && (AttackerInfo->HitRatePenalty > 0.f || AttackerInfo->Mods.CritRateBonus > 0.f))
     {
         AtkAdj = *Atk;
         AtkAdj.HitRate = FMath::Max(0.f, AtkAdj.HitRate - AttackerInfo->HitRatePenalty);
+        AtkAdj.CritRate += AttackerInfo->Mods.CritRateBonus;   // 刻印〔暴擊機率〕：加在攻擊者暴擊率上
         AtkUse = &AtkAdj;
     }
-    const float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
+    float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None);
@@ -393,13 +427,16 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
     const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
     if (PH.Part) Dmg *= PH.Part->DamageMult;
-    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
+    // 刻印〔無視防禦：能量〕：能量防禦與 MP 類型專屬防禦乘上 (1 - 比例)，減傷不變
+    const float IgnoreEDef = AttackerInfo ? FMath::Clamp(AttackerInfo->Mods.IgnoreEnergyDef, 0.f, 1.f) : 0.f;
+    const float ExtraCrit  = AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f;
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f)) * (1.f - IgnoreEDef);
 
-    float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey));
+    float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey) * (1.f - IgnoreEDef));
     float Step2 = FMath::Max(0.f, Step1  - EffEnergyDef);
     float Step3 = FMath::Max(0.f, Step2  - Def.GetMpDamageReduction(ManaTypeKey));
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
-    Final = ApplyCrit(Final, Def, Atk);
+    Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None);
     RecordInjury(Target, PH, Final);
@@ -418,7 +455,11 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
     const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
     if (PH.Part) Dmg *= PH.Part->DamageMult;
-    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f));
+    const float IgnoreEDef = AttackerInfo ? FMath::Clamp(AttackerInfo->Mods.IgnoreEnergyDef, 0.f, 1.f) : 0.f;
+    const float ExtraCrit  = AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f;
+    // 刻印〔無視抗性〕：該元素的抗性乘上 (1 - 比例)
+    const float IgnoreRes  = (AttackerInfo && Elem != ESkillElementType::None) ? AttackerInfo->Mods.GetIgnoreRes(SkillElement::ToId(Elem)) : 0.f;
+    const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f)) * (1.f - IgnoreEDef);
 
     // 元素克制（docs/設定-元素作用與克制.md §四）：用「被打前」的元素集合。
     // 攻方元素＝攻擊者實體身上的元素（AttackerInfo；沒有就空）＋這次傷害帶的元素。
@@ -443,12 +484,12 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
         // Phase C-4 基礎元素抵抗：先套能量防禦層，再套元素抗性（高抗性 build）
         float After = FMath::Max(0.f, Dmg - EffEnergyDef);
         After       = FMath::Max(0.f, After - Def.EnergyDamageReduction);
-        const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f);
+        const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f) * (1.f - IgnoreRes);
         Final = After * (1.f - Resistance);
     }
     else
     {
-        const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f);
+        const float Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f) * (1.f - IgnoreRes);
         float Step1 = Dmg * (1.f - Resistance);
         Final = Step1;
         if (bEnergyDefenseApplies)
@@ -458,7 +499,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
         }
     }
     Final = FMath::Max(0.f, Final);
-    Final = ApplyCrit(Final, Def, Atk);
+    Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, Elem);
     RecordInjury(Target, PH, Final);

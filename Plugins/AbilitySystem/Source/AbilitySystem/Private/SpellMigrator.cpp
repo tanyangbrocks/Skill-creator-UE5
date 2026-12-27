@@ -197,6 +197,9 @@ namespace
         if (Id == TEXT("orange_prop_change"))     return TEXT("性質改造");
         if (Id == TEXT("yellow_use_condition"))   return TEXT("使用條件（現為結構圖騰，需手動重加）");
         if (Id == TEXT("purple_discover"))        return TEXT("選擇型效果（現為結構圖騰，需手動重加）");
+        if (Id == TEXT("white_ignore_def"))       return TEXT("無視防禦（現為選單刻印，需手動重加並選物理或能量）");
+        if (Id == TEXT("white_ignore_res"))       return TEXT("無視抗性（現為選單刻印，需手動重加並選元素或法則）");
+        if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為〔持續傷害〕選單刻印，需手動重加）");
         return nullptr;
     }
 
@@ -215,6 +218,17 @@ namespace
         {
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
+        }
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_dot_") })
+        {
+            if (!Str.StartsWith(Prefix)) continue;
+            const FString P(Prefix);
+            const FName Opt(*Str.RightChop(P.Len()));
+            const FName Merged(*P.LeftChop(1));
+            const TArray<FName>& Opts = (Merged == TEXT("white_ignore_def")) ? FNodeContentLowering::IgnoreDefOptions()
+                                      : (Merged == TEXT("white_ignore_res")) ? FNodeContentLowering::IgnoreResOptions()
+                                                                              : FNodeContentLowering::DotIntervalOptions();
+            if (Opts.Contains(Opt)) { OutId = Merged; OutOption = Opt; return true; }
         }
         if (Str.StartsWith(TEXT("law_")))
         {

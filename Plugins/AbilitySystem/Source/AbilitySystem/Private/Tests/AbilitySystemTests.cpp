@@ -521,7 +521,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_TotemLibraryCounts,
 bool FAbilityTest_TotemLibraryCounts::RunTest(const FString&)
 {
     TestEqual(TEXT("AllTotems 29 筆"), FTotemLibrary::AllTotems().Num(), 29);
-    TestEqual(TEXT("AllEngravings 117 筆"), FTotemLibrary::AllEngravings().Num(), 117);
+    // 2026-12-27：白色傷害刻印重整，117 → 147（−3 舊刻印〔連續傷害、無視防禦、無視抗性〕，＋2 新刻印〔真實傷害、多段攻擊〕，
+    // ＋持續傷害 4 個間隔、無視防禦 2 個、無視抗性 25 個選項刻印）
+    TestEqual(TEXT("AllEngravings 147 筆"), FTotemLibrary::AllEngravings().Num(), 147);
     TestEqual(TEXT("ContainerActionIds 8 筆"), FTotemLibrary::ContainerActionIds().Num(), 8);
     TestEqual(TEXT("DefaultActionEngraveId 29 筆"), FTotemLibrary::DefaultActionEngraveId().Num(), 29);
 

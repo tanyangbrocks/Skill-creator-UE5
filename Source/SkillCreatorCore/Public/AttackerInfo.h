@@ -22,8 +22,25 @@ struct FDamageHitLocation
     bool IsValid() const { return Kind != EKind::None; }
 };
 
+// 技能刻印帶來的傷害修正（2026-12-27；docs/設定-傷害刻印.md）：由 USpellCaster 讀刻印填入，傷害管線只認數值，不認刻印編號。
+//   CritRateBonus  ：暴擊機率加成（0～1，直接加在攻擊者暴擊率上；仍會被目標抗暴抵銷）
+//   IgnorePhysDef  ：無視物理防禦的比例（0～1）；只作用在物理傷害路徑，防禦（含裝備）乘上 (1 - 比例)，物理減傷不變
+//   IgnoreEnergyDef：無視能量防禦的比例（0～1）；作用在能量傷害與元素傷害的「能量防禦」（含 MP 類型專屬防禦），減傷不變
+//   IgnoreRes      ：無視抗性的比例（0～1），鍵＝元素或法則 Id（小寫，如 fire、time）；元素傷害的元素抗性乘上 (1 - 比例)
+struct FSpellDamageMods
+{
+    float CritRateBonus   = 0.f;
+    float IgnorePhysDef   = 0.f;
+    float IgnoreEnergyDef = 0.f;
+    TMap<FName, float> IgnoreRes;
+
+    float GetIgnoreRes(FName Id) const { const float* V = IgnoreRes.Find(Id); return V ? FMath::Clamp(*V, 0.f, 1.f) : 0.f; }
+    bool  IsEmpty() const { return CritRateBonus <= 0.f && IgnorePhysDef <= 0.f && IgnoreEnergyDef <= 0.f && IgnoreRes.Num() == 0; }
+};
+
 struct FAttackerInfo
 {
+    FSpellDamageMods Mods;           // 技能刻印的傷害修正；預設空＝不影響
     float AttackPenalty = 0.f;
     float HitRatePenalty = 0.f;      // 命中率懲罰（沙塵）；只影響物理傷害的命中判定
     TArray<ESkillElementType> Elements;

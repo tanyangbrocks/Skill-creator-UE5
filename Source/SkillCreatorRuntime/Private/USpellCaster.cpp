@@ -24,6 +24,7 @@
 #include "WorldScale.h"
 #include "EngineUtils.h"
 #include "AbilityPointCalculator.h"
+#include "TotemLibrary.h"
 #include "SpellCompiler.h"
 #include "GameFramework/PlayerController.h"
 
@@ -162,17 +163,19 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             Proj->Init(ProjStart, Fwd, CachedVoxelWorld);
 
             float Dmg = Proj->BaseDamage;
+            const FSpellMods CMods = ReadModsAll(Spell);   // 白色傷害刻印（暴擊、無視防禦／抗性、多段、固定、真實、持續、穿透）
+            Proj->PierceRemaining = CMods.Pierce;
             const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
             FName ManaKey = NAME_None;
             for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
-            Proj->OnHitEnemy = [WeakThis, Dmg, Elem, ManaKey](ICombatant* Enemy, FGridPos HitPos)
+            Proj->OnHitEnemy = [WeakThis, Dmg, Elem, ManaKey, CMods](ICombatant* Enemy, FGridPos HitPos)
             {
                 if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) return;
                 float HpBefore = Enemy->GetHp();
                 // 走傷害管線（防禦、克制、抗性、命中閃避、暴擊、狀態修飾）；統計用實際扣掉的血量
                 const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
-                FCombatResolver::DealSpellDamage(*Enemy, Dmg, Elem, ManaKey, WeakThis->GetHostCombatant(), &HL);
+                WeakThis->DealModdedDamage(*Enemy, Dmg, Elem, ManaKey, HL, CMods);
                 const float Dealt = FMath::Max(0.f, HpBefore - Enemy->GetHp());
                 UWorld* W = WeakThis->GetWorld();
                 if (W && WeakThis->IsPlayerCaster())
@@ -319,7 +322,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
         const float HpBefore = Target->GetHp();
         const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(Caster, *Target,
             Host->HostAimPitchRad());   // 近距離接觸：視角仰角決定打到頭或腿（2026-12-26）
-        FCombatResolver::DealSpellDamage(*Target, BaseDamage, ContactElem, ManaKey, &Caster, &HL);
+        DealModdedDamage(*Target, BaseDamage, ContactElem, ManaKey, HL, ReadModsAll(Spell));
         const float Dealt = FMath::Max(0.f, HpBefore - Target->GetHp());
 
         // 元素 Aura 施加（無冷卻命中）
@@ -411,8 +414,84 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "orange_freeze") M.FreezeDur = E.CalculateEffect();
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
+        // ── 白色傷害刻印（2026-12-27）──
+        else if (Id == "white_crit")     M.CritBonus = FMath::Max(M.CritBonus, E.CalculateEffect());
+        else if (Id == "white_fixed")    M.FixedDmg += E.CalculateEffect();
+        else if (Id == "white_true")     M.TrueDmg  += E.CalculateEffect();
+        else if (Id == "white_pen")      M.Pierce    = FMath::Max(M.Pierce, (int32)E.CalculateEffect());
+        else if (Id == "white_segments") M.Segments  = FMath::Max(M.Segments, (int32)E.CalculateEffect());
+        else
+        {
+            const FString S = Id.ToString();
+            if (S.StartsWith(TEXT("white_ignore_def_")))
+            {
+                const FString Opt = S.RightChop(17);
+                if (Opt == TEXT("physical")) M.IgnorePhysDef   = FMath::Max(M.IgnorePhysDef,   E.CalculateEffect());
+                if (Opt == TEXT("energy"))   M.IgnoreEnergyDef = FMath::Max(M.IgnoreEnergyDef, E.CalculateEffect());
+            }
+            else if (S.StartsWith(TEXT("white_ignore_res_")))
+            {
+                float& R = M.IgnoreRes.FindOrAdd(FName(*S.RightChop(17)));
+                R = FMath::Max(R, E.CalculateEffect());
+            }
+            else if (S.StartsWith(TEXT("white_dot_")))
+            {
+                M.DotInterval = FTotemLibrary::DotIntervalSeconds(FName(*S.RightChop(10)));
+                M.DotDuration = FMath::Max(M.DotDuration, E.CalculateEffect());
+            }
+        }
     }
     return M;
+}
+
+USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
+{
+    FSpellSlot All;
+    for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
+    All.LocalEngravings.Append(Spell.GlobalEngravings);
+    return ReadMods(All);
+}
+
+void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
+                                    const FDamageHitLocation& Hit, const FSpellMods& M)
+{
+    const FSpellDamageMods DM = M.ToDamageMods();
+    const int32 Segs = FMath::Max(1, M.Segments);
+    const float SegDmg = Dmg / (float)Segs;    // 多段攻擊：攻擊力均分；每段各自走完整傷害管線（命中、暴擊分開判定）
+    TWeakObjectPtr<USpellCaster> WeakSelf(this);
+    TWeakObjectPtr<AActor> WeakTarget(Target.AsActor());
+
+    // 之後才發生的傷害（後面幾段、持續傷害的每一跳）：用弱引用重新找目標，目標沒了或死了就停
+    auto DealLater = [WeakSelf, WeakTarget, Elem, ManaKey, Hit, DM](float D)
+    {
+        USpellCaster* Self = WeakSelf.Get();
+        AActor* A = WeakTarget.Get();
+        UWorld* W = Self ? Self->GetWorld() : nullptr;
+        UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
+        if (!T || !T->IsAlive()) return;
+        FCombatResolver::DealSpellDamage(*T, D, Elem, ManaKey, Self->GetHostCombatant(), &Hit, &DM);
+    };
+
+    // 第一段立刻打（沿用呼叫端手上的目標），固定傷害與真實傷害只算一次、跟第一段一起
+    FCombatResolver::DealSpellDamage(Target, SegDmg, Elem, ManaKey, GetHostCombatant(), &Hit, &DM);
+    if (M.FixedDmg > 0.f) FCombatResolver::DealFixedDamage(Target, M.FixedDmg, Elem, GetHostCombatant(), &DM);
+    if (M.TrueDmg  > 0.f) FCombatResolver::DealTrueDamage(Target, M.TrueDmg);
+
+    UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this);
+    if (!Ph) return;
+    constexpr float SegmentGapSec = 0.1f;   // 【我補的】格鬥遊戲的連打節奏，待確認
+    for (int32 i = 1; i < Segs; ++i)
+        Ph->ScheduleAfter(SegmentGapSec * i, [DealLater, SegDmg]() { DealLater(SegDmg); });
+
+    // 持續傷害：每跳傷害＝本次傷害 × 20% × 間隔秒數（每秒約 20% 的原傷害）；【我補的】待確認。每跳走傷害管線（吃防禦與抗性）
+    if (M.DotDuration > 0.f && M.DotInterval > 0.f)
+    {
+        const int32 Ticks = FMath::Max(1, FMath::FloorToInt(M.DotDuration / M.DotInterval));
+        const float TickDmg = Dmg * 0.2f * M.DotInterval;
+        for (int32 i = 1; i <= Ticks; ++i)
+            Ph->ScheduleAfter(M.DotInterval * i, [DealLater, TickDmg]() { DealLater(TickDmg); });
+    }
 }
 
 void USpellCaster::SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
@@ -810,6 +889,7 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
 
     const FSpellMods M = ReadMods(Slot);
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
+    Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);
     // 傷害元素：取修飾裡第一個有的元素（火、水、冰、雷）；都沒有就走能量傷害（以該插槽的 MP 類型）
@@ -827,8 +907,10 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
         if (!Enemy || !Enemy->IsAlive()) return;
         // 走傷害管線（2026-12-24）
         const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
-        FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana,
-            WeakSelf.IsValid() ? WeakSelf->GetHostCombatant() : nullptr, &HL);
+        if (WeakSelf.IsValid())
+            WeakSelf->DealModdedDamage(*Enemy, Dmg, HitElem, HitMana, HL, M);
+        else
+            FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana, nullptr, &HL);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
         if (M.bFire)    USpellCaster::SpawnEffectTiles(VW2, "fire",  HitPos, 1);
         if (M.bWater)   USpellCaster::SpawnEffectTiles(VW2, "water", HitPos, 1);

@@ -204,6 +204,14 @@ const TArray<FName>& FNodeContentLowering::LawOptions()
     return V;
 }
 
+const TArray<FName>& FNodeContentLowering::IgnoreDefOptions() { return FTotemLibrary::IgnoreDefOptions(); }
+const TArray<FName>& FNodeContentLowering::IgnoreResOptions() { return FTotemLibrary::IgnoreResOptions(); }
+const TArray<FName>& FNodeContentLowering::DotIntervalOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FDotInterval& I : FTotemLibrary::DotIntervals()) O.Add(I.Option); return O; }();
+    return V;
+}
+
 const TArray<FName>& FNodeContentLowering::SummonOptions()
 {
     static const TArray<FName> V = { FName(TEXT("minion")), FName(TEXT("turret")), FName(TEXT("guardian")),
@@ -295,6 +303,15 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     {
         if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
+    }
+    else if (Id == TEXT("white_dot") || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
+    {
+        // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
+        const TArray<FName>& Opts = (Id == TEXT("white_ignore_def")) ? FNodeContentLowering::IgnoreDefOptions()
+                                  : (Id == TEXT("white_ignore_res")) ? FNodeContentLowering::IgnoreResOptions()
+                                                                      : FNodeContentLowering::DotIntervalOptions();
+        if (!Opts.Contains(M.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值不在選單內"), *Id.ToString()); return false; }
+        Id = FName(*(Id.ToString() + TEXT("_") + M.Option.ToString()));
     }
     else if (Id == TEXT("attach_law"))
     {

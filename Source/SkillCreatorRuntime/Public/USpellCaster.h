@@ -104,9 +104,32 @@ private:
         float PushDist  = 0.f, PullDist  = 0.f;
         float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
         float HpCost    = 0.f;
+        // 2026-12-27 白色傷害刻印（docs/設定-傷害刻印.md）
+        float CritBonus       = 0.f;       // 暴擊機率（加在暴擊率上）
+        float IgnorePhysDef   = 0.f;       // 無視防禦：物理（比例 0～1）
+        float IgnoreEnergyDef = 0.f;       // 無視防禦：能量
+        TMap<FName, float> IgnoreRes;      // 無視抗性：元素／法則 Id → 比例
+        float FixedDmg  = 0.f;             // 固定傷害（吃抗性）
+        float TrueDmg   = 0.f;             // 真實傷害（全不吃）
+        int32 Pierce    = 0;               // 穿透：投射物可穿過的敵人數
+        int32 Segments  = 1;               // 多段攻擊：段數
+        float DotDuration = 0.f;           // 持續傷害：持續秒數（0＝沒有）
+        float DotInterval = 1.f;           // 持續傷害：觸發間隔（秒）
+        FSpellDamageMods ToDamageMods() const
+        {
+            FSpellDamageMods D;
+            D.CritRateBonus = CritBonus; D.IgnorePhysDef = IgnorePhysDef; D.IgnoreEnergyDef = IgnoreEnergyDef; D.IgnoreRes = IgnoreRes;
+            return D;
+        }
     };
 
     static FSpellMods ReadMods(const FSpellSlot& Slot);
+    // 整個技能的修飾（所有插槽的局部刻印＋全域刻印合併後讀取）：容器投射物與接觸命中沒有「圖騰插槽」時用
+    static FSpellMods ReadModsAll(const FSpellArray& Spell);
+    // 技能傷害統一入口（2026-12-27）：依修飾做多段攻擊（段數均分傷害、每段 0.1 秒）、固定傷害、真實傷害、持續傷害，
+    // 並把暴擊／無視防禦／無視抗性交給傷害管線。沒有任何相關刻印時等同直接呼叫 DealSpellDamage。
+    void DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
+                          const FDamageHitLocation& Hit, const FSpellMods& M);
     static void       SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
                                        FGridPos Pos, int32 Radius);
 

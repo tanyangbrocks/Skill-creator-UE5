@@ -82,6 +82,11 @@ public:
     // 合併刻印的選單
     static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）
     static const TArray<FName>& ElementOptions();   // metal, wood, water, fire, earth, ice, wind, light, dark, thunder, poison
+    // 白色傷害刻印的選單（2026-12-27）：〔持續傷害〕white_dot（觸發間隔 i025／i05／i1／i2）、〔無視防禦〕white_ignore_def（physical／energy）、
+    // 〔無視抗性〕white_ignore_res（11 種元素＋14 種法則）。降階時換回 white_dot_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。
+    static const TArray<FName>& DotIntervalOptions();
+    static const TArray<FName>& IgnoreDefOptions();
+    static const TArray<FName>& IgnoreResOptions();
     static const TArray<FName>& LawOptions();       // time, space, genesis, causality, cycle, life_death, soul, yin_yang, extreme, infinite, create, dimension, world, chaos
 
     // 合併後的動作刻印選單（各自對應舊的 act_<家族>_<選單值>）

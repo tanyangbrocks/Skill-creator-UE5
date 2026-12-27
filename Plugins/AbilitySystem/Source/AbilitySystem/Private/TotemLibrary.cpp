@@ -59,6 +59,50 @@ TArray<FTotemData>& FTotemLibrary::MutableTotems()
     return Data;
 }
 
+const TArray<FDotInterval>& FTotemLibrary::DotIntervals()
+{
+    static const TArray<FDotInterval> V = {
+        { FName(TEXT("i025")), TEXT("0.25"), 0.25f }, { FName(TEXT("i05")), TEXT("0.5"), 0.5f },
+        { FName(TEXT("i1")),   TEXT("1"),    1.f },   { FName(TEXT("i2")),  TEXT("2"),   2.f } };
+    return V;
+}
+const TArray<FName>& FTotemLibrary::IgnoreDefOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("physical")), FName(TEXT("energy")) };
+    return V;
+}
+const TArray<FName>& FTotemLibrary::IgnoreResOptions()
+{
+    static const TArray<FName> V = {
+        FName(TEXT("metal")), FName(TEXT("wood")), FName(TEXT("water")), FName(TEXT("fire")), FName(TEXT("earth")),
+        FName(TEXT("ice")), FName(TEXT("wind")), FName(TEXT("light")), FName(TEXT("dark")), FName(TEXT("thunder")), FName(TEXT("poison")),
+        FName(TEXT("time")), FName(TEXT("space")), FName(TEXT("genesis")), FName(TEXT("causality")), FName(TEXT("cycle")),
+        FName(TEXT("life_death")), FName(TEXT("soul")), FName(TEXT("yin_yang")), FName(TEXT("extreme")), FName(TEXT("infinite")),
+        FName(TEXT("create")), FName(TEXT("dimension")), FName(TEXT("world")), FName(TEXT("chaos")) };
+    return V;
+}
+FString FTotemLibrary::IgnoreOptionLabel(FName Option)
+{
+    static const TMap<FName, FString> L = {
+        { FName(TEXT("physical")), TEXT("物理") }, { FName(TEXT("energy")), TEXT("能量") },
+        { FName(TEXT("metal")), TEXT("金") }, { FName(TEXT("wood")), TEXT("木") }, { FName(TEXT("water")), TEXT("水") },
+        { FName(TEXT("fire")), TEXT("火") }, { FName(TEXT("earth")), TEXT("土") }, { FName(TEXT("ice")), TEXT("冰") },
+        { FName(TEXT("wind")), TEXT("風") }, { FName(TEXT("light")), TEXT("光") }, { FName(TEXT("dark")), TEXT("暗") },
+        { FName(TEXT("thunder")), TEXT("雷") }, { FName(TEXT("poison")), TEXT("毒") },
+        { FName(TEXT("time")), TEXT("時間") }, { FName(TEXT("space")), TEXT("空間") }, { FName(TEXT("genesis")), TEXT("造化") },
+        { FName(TEXT("causality")), TEXT("因果") }, { FName(TEXT("cycle")), TEXT("輪迴") }, { FName(TEXT("life_death")), TEXT("生死") },
+        { FName(TEXT("soul")), TEXT("靈魂") }, { FName(TEXT("yin_yang")), TEXT("陰陽") }, { FName(TEXT("extreme")), TEXT("極點") },
+        { FName(TEXT("infinite")), TEXT("無量") }, { FName(TEXT("create")), TEXT("創造") }, { FName(TEXT("dimension")), TEXT("次元") },
+        { FName(TEXT("world")), TEXT("世界") }, { FName(TEXT("chaos")), TEXT("混沌") } };
+    const FString* V = L.Find(Option);
+    return V ? *V : Option.ToString();
+}
+float FTotemLibrary::DotIntervalSeconds(FName Option)
+{
+    for (const FDotInterval& I : DotIntervals()) if (I.Option == Option) return I.Seconds;
+    return 1.f;
+}
+
 TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 {
     static TArray<FEngraveData> Data = []
@@ -92,12 +136,30 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 
         // ── 白：傷害型 ── Godot TotemLibrary.cs:74-80
         Add(TEXT("white_dmg"),        TEXT("傷害增幅"), GC::White, SC::Hyperbolic, 1.0f, 0.f, 2);
-        Add(TEXT("white_pen"),        TEXT("穿透"),     GC::White, SC::Hyperbolic, 0.5f, 0.f, 2);
+        // 2026-12-27 白色傷害刻印重整（docs/設定-傷害刻印.md；使用者定案）：
+        //  穿透＝投射物可穿過的敵人數；固定傷害＝不吃攻擊力／防禦／減傷、吃抗性的固定數字；真實傷害＝全不吃；
+        //  暴擊機率＝加在暴擊率上；持續傷害（原連續傷害）、多段攻擊、無視防禦（物理／能量）、無視抗性（各元素與法則）為選單刻印，
+        //  各選項是下面迴圈註冊的獨立刻印（編號 white_ignore_def_*、white_ignore_res_*、white_dot_*），由 NodeContent 的選單換回。
+        Add(TEXT("white_pen"),        TEXT("穿透"),     GC::White, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("white_fixed"),      TEXT("固定傷害"), GC::White, SC::Linear,     5.f,  0.f, 2);
+        Add(TEXT("white_true"),       TEXT("真實傷害"), GC::White, SC::Linear,     5.f,  0.f, 4);   // 【我補的】成本待確認
         Add(TEXT("white_crit"),       TEXT("暴擊機率"), GC::White, SC::Hyperbolic, 1.5f, 0.f, 3);
-        Add(TEXT("white_multi_hit"),  TEXT("連續傷害"), GC::White, SC::Linear,     1.f,  1.f, 4);
-        Add(TEXT("white_ignore_def"), TEXT("無視防禦"), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
-        Add(TEXT("white_ignore_res"), TEXT("無視抗性"), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
+        Add(TEXT("white_segments"),   TEXT("多段攻擊"), GC::White, SC::Linear,     1.f,  1.f, 3);   // 段數＝1＋點數；【我補的】成本待確認
+        for (const FDotInterval& I : FTotemLibrary::DotIntervals())   // 持續傷害：點數＝持續秒數（1＋點數），選單＝觸發間隔
+        {
+            Add(*FString::Printf(TEXT("white_dot_%s"), *I.Option.ToString()),
+                *FString::Printf(TEXT("持續傷害：每 %s 秒"), *I.Label), GC::White, SC::Linear, 1.f, 1.f, 4);   // 【我補的】成本待確認
+        }
+        for (const FName& O : FTotemLibrary::IgnoreDefOptions())
+        {
+            Add(*FString::Printf(TEXT("white_ignore_def_%s"), *O.ToString()),
+                *FString::Printf(TEXT("無視防禦：%s"), *FTotemLibrary::IgnoreOptionLabel(O)), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
+        }
+        for (const FName& O : FTotemLibrary::IgnoreResOptions())
+        {
+            Add(*FString::Printf(TEXT("white_ignore_res_%s"), *O.ToString()),
+                *FString::Printf(TEXT("無視抗性：%s"), *FTotemLibrary::IgnoreOptionLabel(O)), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
+        }
 
         // ── 橙：控制型 ── Godot TotemLibrary.cs:83-92
         Add(TEXT("orange_push"),        TEXT("擊退"),     GC::Orange, SC::Linear,     1.f, 1.f, 3);

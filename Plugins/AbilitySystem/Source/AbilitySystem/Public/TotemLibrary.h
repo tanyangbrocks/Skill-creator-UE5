@@ -6,9 +6,27 @@
 // 積木編輯器 UMG 重做的 Phase 0 前置——Palette 沒有這份資料表就沒有東西可以列。
 // 純靜態資料，不依賴任何 UI/UObject，AbilitySystem plugin 內（不是 SkillCreatorUI，
 // 因為 FSpellSlotSync 已經需要查這份表，UI plugin 不能反過來被低層 plugin 依賴）。
+// 持續傷害刻印的觸發間隔選項（2026-12-27）：Option 是選單值（也是 white_dot_<Option> 的後綴），Label 是顯示用秒數，Seconds 是實際間隔
+struct FDotInterval
+{
+    FName   Option;
+    FString Label;
+    float   Seconds = 1.f;
+};
+
 class ABILITYSYSTEM_API FTotemLibrary
 {
 public:
+    // ── 白色傷害刻印的選單（2026-12-27；〔持續傷害〕〔無視防禦〕〔無視抗性〕）──
+    // 各選項在 AllEngravings() 是獨立刻印：white_dot_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。
+    // 這幾個函式不可呼叫 AllEngravings()（刻印表建構時會用到）。
+    static const TArray<FDotInterval>& DotIntervals();
+    static const TArray<FName>&        IgnoreDefOptions();   // physical, energy
+    static const TArray<FName>&        IgnoreResOptions();   // 11 種元素＋14 種法則（小寫 Id，與 NodeContent 的元素／法則選單同一組）
+    static FString                     IgnoreOptionLabel(FName Option);   // 物理、能量、金…混沌
+    // 取出 white_dot_ 後綴對應的間隔（找不到回傳 1 秒）
+    static float                       DotIntervalSeconds(FName Option);
+
     // 29 個技能因子（Godot UI/TotemLibrary.cs:15-65；標頭註解寫「27種」是 Godot 自己的過時註解，
     // 實際數量以 new TotemData 出現次數核實為 29）
     static const TArray<FTotemData>& AllTotems();

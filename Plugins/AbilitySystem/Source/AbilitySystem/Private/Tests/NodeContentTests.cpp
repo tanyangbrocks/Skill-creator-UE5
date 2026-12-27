@@ -206,6 +206,18 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("元素 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_element"), 1, *S.ToString()), Id, Err));
     for (const FName& S : FNodeContentLowering::LawOptions())
         TestTrue(*FString::Printf(TEXT("法則 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_law"), 1, *S.ToString()), Id, Err));
+
+    // 2026-12-27 白色傷害刻印的選單：每個選項都要換成存在的刻印；不在選單內或沒選單值要失敗
+    for (const FName& S : FNodeContentLowering::IgnoreDefOptions())
+        TestTrue(*FString::Printf(TEXT("無視防禦 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::IgnoreResOptions())
+        TestTrue(*FString::Printf(TEXT("無視抗性 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::DotIntervalOptions())
+        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dot"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    TestTrue(TEXT("無視抗性：火 → white_ignore_res_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, TEXT("fire")), Id, Err) && Id == FName(TEXT("white_ignore_res_fire")));
+    TestFalse(TEXT("無視防禦沒選單值"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1), Id, Err));
+    TestFalse(TEXT("持續傷害選單值不在選單內"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dot"), 1, TEXT("i99")), Id, Err));
+    TestTrue(TEXT("真實傷害／多段攻擊／固定傷害存在"), FTotemLibrary::FindEngraving(TEXT("white_true")) && FTotemLibrary::FindEngraving(TEXT("white_segments")) && FTotemLibrary::FindEngraving(TEXT("white_fixed")));
     return true;
 }
 
