@@ -125,11 +125,8 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     // 武器（規格「★武器」：攻擊力 = 力量 × AtkMult，不佔裝備欄。
     // EquipBasicSword 原本佔用 Weapon 裝備欄，現改成跟新武器同一套 bIsWeapon 機制）
     Set(WithWeaponCats(MakeWeapon(EItemId::EquipBasicSword,  INVTEXT("基礎劍"), 1.3f), { EWeaponCategory::Sword }));
-    {
-        FItemData D = WithWeaponCats(MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f), { EWeaponCategory::Sword });
-        D.MeshPath = FSoftObjectPath(TEXT("/Game/Weapons/DemonSword/SM_DemonSword.SM_DemonSword"));
-        Set(MoveTemp(D));
-    }
+    // 木劍：2026-12-27 起用自己的佔位模型 /Game/Items/SM_WeaponWoodSword（慣例路徑），不再借用魔劍
+    Set(WithWeaponCats(MakeWeapon(EItemId::WeaponWoodSword, INVTEXT("木劍"), 1.0f), { EWeaponCategory::Sword }));
     Set(WithWeaponCats(MakeWeapon(EItemId::WeaponStoneSword, INVTEXT("石劍"),   1.3f), { EWeaponCategory::Sword }));
 
     // 素材（可塑形可放置物，吃形狀選單；同時 bIsComponent=true 可用於加工）

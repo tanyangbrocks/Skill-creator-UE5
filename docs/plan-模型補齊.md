@@ -75,6 +75,29 @@
 - **電腦端待辦（需整個專案一次一個行程）**：Build（改了 .h，關 Editor 一般 Build）→ `scripts\run-editor-python.ps1 import_scenery.py` → 打包 → 開遊戲後 `grep "\[FloatDiag\]" SkillCreatorUE5.log`，把結果貼回，我再判斷浮空方塊來源。
 - 我沒有編譯或打包：這個工作樹沒有 Intermediate／Content，且偵測到另一個 `dotnet` 行程，不確定是否有人在編譯。
 
+### 6.1 物品與實體物品＋材質圖示（2026-12-27 完成；生物、結構元件由別的 session 補在這裡）
+
+實查：`EItemId` 共 103 個（plan 寫 58 是舊數字），`Content/Items/SM_*` 原有 41 個，**缺 62 個**（含借用魔劍的 `WeaponWoodSword`）；其中 61 個也沒有 `ICO_*`。
+
+缺→補對照（全部由 `generate_models.py` 產 FBX、`import_items.py` 匯入 `/Game/Items/SM_{名稱}`，慣例路徑，未接登記表）：
+- 礦（共用 `gen_ore`）：OreTinRaw、OreLeadRaw、OreSilverRaw、OreTungstenRaw、OrePlatinumRaw、OreDiamond、OreSulfur、OreMagnetite
+- 錠（新 `gen_ingot`，階梯狀錠）：IngotCopper／Tin／Iron／Lead／Silver／Tungsten／Gold／Platinum
+- 材料（新）：MaterialCharcoal（三塊炭）、MaterialGlass（薄片）、MaterialFlint（尖石片）、MaterialCrystal（三根水晶簇）、MaterialSpiderSilk（絲球）
+- 工具／消耗品（新）：ToolFlintSteel（打火石）、ConsumableTorch（火把）、ToolIronBucket／WaterBucket／LavaBucket／MudBucket（`gen_bucket`，內容物顏色只在圖示，3D 無貼圖）
+- 可放置（新）：PlaceableFurnace（熔爐）、PlaceableAnvil（鐵砧）
+- 方塊（`gen_block`）：BlockObsidian／Brick／Sandstone／Permafrost／AncientStone／Gravel／Snow／RedClay／Moss／GlowFungus／Limestone
+- 碎片（`gen_fragment`）：Tin、Lead、Silver、Tungsten、Platinum、Diamond、Sulfur、Magnetite、Obsidian、Brick、Sandstone、Permafrost、AncientStone、Gravel、Glass、Snow、RedClay、Moss、GlowFungus、Crystal、Limestone
+- 木劍：WeaponWoodSword 新造型（短刃劍）；`ItemRegistry.cpp` 移除借用魔劍的 `MeshPath`（**未編譯**）
+
+材質圖示（地形材質，`EMaterialType` 1～50，共 50 張）：
+- 物品欄只認 `EItemId`（`UInventoryWidget::GetOrLoadIcon` → 登記表 `ItemIcons` → `/Game/Icons/ICO_{名稱}`），沒有材質圖示的查找點。因此材質圖示的 key 定為 **`/Game/Icons/ICO_Mat_{EMaterialType 名稱}`**（例 `ICO_Mat_Stone_Cobble`），**尚未有 C++ 讀取端**，要用時加 `GetMaterialIcon(EMaterialType)`。
+- 由 `render_icons.py`（Blender 工作台引擎，64×64）把方塊模型渲染而成，顏色取自 `MaterialRegistry.cpp` 的 `GMatColors`；礦石＝灰方塊＋礦色小塊，氣體＝球，火把＝火把模型，半透明材質往白偏。
+- 物品圖示 61 張（`ICO_{名稱}`）也是同一支腳本由造型渲染。
+
+匯入結果（電腦端，`_main59` 專案）：`Content/Items` 41→103，`Content/Icons` 66→177（含 `ICO_Mat_*` 50）。已匯入的 41 個沒有被重匯（`generate_models.py` 偵測到 `SM_*.uasset` 就跳過）。
+
+注意：`asset/3d/generated/` 另有 62 組 `.obj/.mtl`（第一次執行時 Blender 5.1 的 FBX 參數 `NORMALS_ONLY` 已改名，掉進 OBJ 備援；已修成 `FACE` 並補出 FBX）。匯入優先取 FBX，OBJ 是多餘殘留，待使用者同意後移至資源回收筒。
+
 ## 七、已做的小改動
 
 - 玩家網格偏轉改為 -180 度（`ASkillCreatorCharacter.cpp` 建構函式）。推算：`ACharacter` 預設 -90 度，Ch09 原生朝 -X，所以現在朝右；要朝前總偏轉需 -180 度。**未編譯、未看畫面**；若方向反了，把 -180 改成 0。
