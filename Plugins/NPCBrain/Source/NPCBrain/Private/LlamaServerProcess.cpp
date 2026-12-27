@@ -39,9 +39,13 @@ namespace
 			}
 		}
 		if (::AssignProcessToJobObject(JobHandle, Proc.Get()))
-			UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server 已綁定 Job Object（遊戲行程結束時自動一併結束）"));
+		{
+				UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server 已綁定 Job Object（遊戲行程結束時自動一併結束）"));
+		}
 		else
-			UE_LOG(LogTemp, Warning, TEXT("NPCBrain: AssignProcessToJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+		{
+				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: AssignProcessToJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+		}
 	}
 #include "Windows/HideWindowsPlatformTypes.h"
 #endif
