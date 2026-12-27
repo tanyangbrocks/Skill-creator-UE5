@@ -150,6 +150,13 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<class UStaticMeshComponent> MeshComp;
 
+    // 生物造型（FMobMeshRegistry，鍵 "Beast_" + 戰鬥型態名，見 docs/plan-模型補齊.md）。
+    // 登記表找不到時保持顯示 MeshComp 的方塊，不會變成空模型。碰撞仍用 MeshComp。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class USkeletalMeshComponent> BodyMesh;
+
+    void ApplyMobMesh();
+
     FActionBus ActionBus;
 
     // ── 戰鬥參數 ──────────────────────────────────────────────────

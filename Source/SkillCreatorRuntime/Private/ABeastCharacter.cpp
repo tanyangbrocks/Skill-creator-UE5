@@ -13,6 +13,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "AFloatingDamageActor.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "UMobMeshRegistry.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ASkillCreatorCharacter.h"
@@ -47,11 +49,36 @@ ABeastCharacter::ABeastCharacter()
         MeshComp->SetRelativeLocation(FVector(0.f, 0.f, UnitCm * 0.5f));
     }
 
+    BodyMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("BodyMesh"));
+    BodyMesh->SetupAttachment(MeshComp);
+    BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BodyMesh->SetCastShadow(false);
+    BodyMesh->SetVisibility(false);
+
     static ConstructorHelpers::FClassFinder<AAIController> AIControllerBPClass(TEXT("/Game/BP_EnemyAIController"));
     if (AIControllerBPClass.Succeeded())
         AIControllerClass = AIControllerBPClass.Class;
     else
         AIControllerClass = AEnemyAIController::StaticClass();
+}
+
+void ABeastCharacter::ApplyMobMesh()
+{
+    // 鍵 = "Beast_" + 型態名（Melee/Ranged/Patrol/Heavy）；找不到就保留方塊
+    const UEnum* E = StaticEnum<EEnemyType>();
+    if (!E || !BodyMesh || !MeshComp) return;
+    const FName Key(*(FString(TEXT("Beast_")) + E->GetNameStringByValue(static_cast<int64>(Type))));
+    const FMobMeshResolved R = FMobMeshRegistry::Find(Key);
+    if (!R.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[MobMesh] 登記表沒有 %s，沿用方塊"), *Key.ToString());
+        return;
+    }
+    BodyMesh->SetSkeletalMesh(R.Mesh);
+    if (R.Material) BodyMesh->SetMaterial(0, R.Material);
+    if (R.AnimBPClass) BodyMesh->SetAnimInstanceClass(R.AnimBPClass);
+    BodyMesh->SetVisibility(true);
+    MeshComp->SetVisibility(false, false);   // 隱藏方塊，只留碰撞與位置
 }
 
 void ABeastCharacter::ApplyBodyColor()
@@ -88,6 +115,7 @@ void ABeastCharacter::BeginPlay()
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);
 
     ApplyBodyColor();
+    ApplyMobMesh();
 
     for (TActorIterator<AVoxelWorldActor> It(GetWorld()); It; ++It)
     {
