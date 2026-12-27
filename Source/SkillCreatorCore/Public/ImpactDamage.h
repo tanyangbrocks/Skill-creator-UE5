@@ -29,7 +29,13 @@ namespace ImpactDamage
     // 撞擊（被擊退、投擲）仍用上面的 K、E_安全。
     inline constexpr float GravityRatio     = WorldScale::GravityCmPerSec2 / WorldScale::LegacyGravityCmPerSec2;
     inline constexpr float FallCoefficient  = DamageCoefficient / GravityRatio;
-    inline constexpr float FallSafeEnergy   = SafeEnergy * GravityRatio;
+    // 墜落的安全區改成「高度」而不是固定能量（2026-12-27 你定：安全高度 2.5 格，與質量無關）：
+    //   安全能量 ＝ 質量 × 重力 × 安全高度，所以質量不影響「幾格以內不扣血」，只影響超過之後的傷害。
+    //   原因：舊的固定能量讓安全高度只有約 1.9 格（質量 70），比二段跳最高點（約 2.26 格）還低，二段跳落地會扣血；
+    //   裝備變重時安全高度還會更低。2.5 格 ＞ 二段跳最高點 2.26 格，留一點給從 1 格高的階梯跳下。
+    inline constexpr float FallSafeHeightUnits = 2.5f;
+    inline constexpr float GravityUnitsPerSec2 = WorldScale::GravityCmPerSec2 / 100.f;   // 30 格/s²
+    inline float FallSafeEnergyFor(float Mass) { return FMath::Max(0.f, Mass) * GravityUnitsPerSec2 * FallSafeHeightUnits; }
     inline float ToUnitSpeed(float TilesPerSec) { return TilesPerSec / static_cast<float>(WorldScale::GrainCurrent); }
 
     // 撞擊動能（速度單位：格/秒；取絕對值，方向無關）
@@ -44,7 +50,7 @@ namespace ImpactDamage
     inline float FallDamage(float Mass, float NormalSpeedTilesPerSec)
     {
         const float V = NormalSpeedTilesPerSec / static_cast<float>(WorldScale::GrainCurrent);
-        return FMath::Max(0.f, FallCoefficient * (0.5f * FMath::Max(0.f, Mass) * V * V - FallSafeEnergy));
+        return FMath::Max(0.f, FallCoefficient * (0.5f * FMath::Max(0.f, Mass) * V * V - FallSafeEnergyFor(Mass)));
     }
 
     // 撞擊傷害（真實傷害）

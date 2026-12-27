@@ -1300,7 +1300,7 @@ void ASkillCreatorCharacter::OnJumpStarted()
     {
         // 二段跳：給予額外向上衝量（0.9x JumpZVelocity）
         ++JumpCount;
-        LaunchCharacter(FVector(0.f, 0.f, GetCharacterMovement()->JumpZVelocity * 0.9f), false, true);
+        LaunchCharacter(FVector(0.f, 0.f, GetCharacterMovement()->JumpZVelocity * WorldScale::DoubleJumpVelocityMult), false, true);
     }
     else if (!GetCharacterMovement()->IsFalling())
     {
