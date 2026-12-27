@@ -62,7 +62,48 @@ public:
     // 取消所有執行中的技能整構（對應 plan-player-actions.md H 鍵）
     void CancelAll() { Runner.PruneAll(); }
 
+    // ── 「改造」圖騰：每個技能自己的狀態（docs/plan-modify-totem.md，2026-12-27）──
+    // 技能以「名稱＋圖文件內容雜湊」辨認；狀態包含次數儲存器、多段按鍵進度、各自的冷卻（次數回復）計時。
+    struct FSkillRuntimeState
+    {
+        FSkillModifyConfig Cfg;
+        FSkillChargeTracker Charges;
+        FSkillStageTracker  Stage;
+        float RegainSeconds = 0.f;   // 次數回復所需的冷卻秒數（冷卻限制刻印；0＝沒有冷卻）
+        float RegainTimer   = 0.f;   // 倒數中的回復計時；0＝沒在算
+        FName Tag;                   // 這個技能的執行標記（FExecutionContext::OwnerTag）
+        bool  bInit = false;
+        // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
+        bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
+    };
+    static FString SkillKeyOf(const FSpellArray& Spell);
+    // 取得（必要時建立）這個技能的狀態；CdSeconds＝冷卻限制刻印帶來的冷卻秒數
+    FSkillRuntimeState& GetSkillState(const FSpellArray& Spell, float CdSeconds);
+    // 外部系統給某個技能「多一次可用機會」（例如集齊能量）：次數＋1，最多到上限。程式不管次數是怎麼來的
+    bool GrantSkillCharge(const FSpellArray& Spell);
+    // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
+    bool GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const;
+    // 被打斷（擊退、硬直）：取消執行中的技能，不退 MP；有「不可打斷」的技能施放中則完全不受影響
+    void NotifyInterrupted();
+    bool IsCastingNoInterrupt() const;
+
 private:
+    // 定義圖騰編譯結果（由節點圖文件降階再編譯；以文件內容雜湊快取）：定義名稱 → 指令；段 → 定義名稱
+    struct FCompiledDefines
+    {
+        TMap<FName, TArray<FInstruction>> Code;
+        TMap<int32, FName> StageToDefine;
+    };
+    TSharedPtr<const FCompiledDefines> GetDefines(const FSpellArray& Spell);
+    // 另開一個執行跑定義圖騰（呼叫定義、後段）。回傳是否成功開始
+    bool RunDefine(const FSpellArray& Spell, FName DefineName, int32 ParentDepth, float MpCost);
+    // InvokeTotem 找不到圖騰插槽時，試著當成定義圖騰呼叫
+    bool HandleDefineCall(const FSpellArray& Spell, FName DefineName, FExecutionContext& Caller);
+    void OnSkillSessionEnded(FSkillRuntimeState& S);
+    TMap<FString, FSkillRuntimeState> SkillStates;
+    TMap<uint32, TSharedPtr<FCompiledDefines>> DefineCache;
+    bool bInterruptPending = false;
+
     FSpellRunner Runner;
     float        CooldownRemaining = 0.f;
     // 目前這次施放的主元素與 MP 類型：VM 回報實體傷害時走傷害管線用（2026-12-24）

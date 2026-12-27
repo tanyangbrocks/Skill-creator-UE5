@@ -11,6 +11,7 @@
 #include "GameFramework/Actor.h"
 #include "Knockback.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "USpellCaster.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
@@ -283,11 +284,15 @@ bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, con
 float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)
 {
     if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
+    // 「改造」圖騰的〔不可打斷〕：技能施放中等於霸體，擊退與硬直都打斷不了；沒有不可打斷的施放中技能，被擊退就打斷施放（不退 MP）
+    USpellCaster* Caster = Target.AsActor() ? Target.AsActor()->FindComponentByClass<USpellCaster>() : nullptr;
+    if (Caster && Caster->IsCastingNoInterrupt()) return 0.f;
     const FCharacterStats& S = Target.GetStats();
     const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
     const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
+    if (Caster) Caster->NotifyInterrupted();
     return D;
 }
 

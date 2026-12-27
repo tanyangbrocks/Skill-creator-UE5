@@ -177,6 +177,11 @@ public:
     TSet<FName> DoneTotems;
     TSet<FName> FizzledTotems;
 
+    // 「改造」圖騰（2026-12-27）：定義圖騰被呼叫時另開的執行，DefineDepth 是呼叫深度（防止互相呼叫無限展開）；
+    // OwnerTag 標記這個執行屬於哪個技能（快速取消、不可打斷用，由遊戲端填）
+    int32 DefineDepth = 0;
+    FName OwnerTag;
+
     // ── 待執行的 Invoke（SpellRunner 在 Step 後消費）─────────────
     FName PendingInvokeSpell;
     FName PendingInvokeTotem;

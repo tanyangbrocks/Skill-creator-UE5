@@ -27,6 +27,11 @@ public:
     // ── 清除所有執行中的技能整構
     void PruneAll();
 
+    // 只清除屬於某個技能（Ctx.OwnerTag）的執行；bRefund＝是否退還已扣的 MP（快速取消與被打斷都不退）。回傳清掉幾個
+    int32 PruneByTag(FName Tag, bool bRefund = false);
+    // 某個技能目前有幾個執行中
+    int32 CountByTag(FName Tag) const;
+
     // ── 清除已執行超過 MaxAgeSeconds 的技能整構（對應 Godot SpellRunner.PruneAfter）
     void PruneAfter(float MaxAgeSeconds);
 

@@ -28,6 +28,10 @@
 #include "AbilityPointCalculator.h"
 #include "TotemLibrary.h"
 #include "SpellCompiler.h"
+#include "SpellSaveSystem.h"
+#include "NodeContent.h"
+#include "ContentSaveData.h"
+#include "SafetyGuard.h"
 #include "GameFramework/PlayerController.h"
 
 // 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
@@ -120,6 +124,20 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     ISpellCasterHost* Host = GetHost();
     if (!Host || !Host->HostCombatant().IsAlive()) return false;
 
+    // ── 「改造」圖騰（2026-12-27）：每個技能自己的狀態 ──
+    const FSpellMods YellowMods = ReadModsAll(Spell);
+    FSkillRuntimeState& St = GetSkillState(Spell, YellowMods.CdLimit);
+    // 快速取消：這個技能還在執行時再按一次，立刻取消後面的施放，不退 MP。分段技能只有最後一段進行中（整串已按完）才有作用，
+    // 前面的段再按是「進下一段」
+    if (St.Cfg.bQuickCancel && !St.Stage.IsActive() && Runner.CountByTag(St.Tag) > 0)
+    {
+        Runner.PruneByTag(St.Tag, /*bRefund=*/false);
+        return true;
+    }
+    // 新的一串（不是接著上一段）：有次數儲存的技能要有次數才能開始
+    const bool bNewSession = !St.Stage.IsActive();
+    if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) return false;
+
     // 2026-06-19 稽核發現：ExceedsLevelCap() 寫對了但從未在施法路徑被呼叫，玩家可無視
     // 能力點上限亂施法。對應 Godot SpellCaster.TryCast() 的等級上限拒放檢查。
     if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel())) return false;
@@ -130,7 +148,6 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
     // 黃色限制型（2026-12-27）：MP 消耗限制＝多耗 MP（每點 +10%）；冷卻限制＝多一段冷卻（每點 5 秒）；負面代價＝施放後承受虛弱
-    const FSpellMods YellowMods = ReadModsAll(Spell);
     const float MpMult = 1.f + YellowMods.MpLimit;
     const float TotalMpCost = FAbilityPointCalculator::CalculateMpCost(Spell) * MpMult;
     TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
@@ -138,7 +155,11 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
-    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) + YellowMods.CdLimit;
+    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
+    // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
+    const int32 StageNo = St.Stage.Press();
+    if (bNewSession && St.UsesCharges()) St.Charges.TryConsume();
+    if (St.Stage.ConsumeSessionEnded()) OnSkillSessionEnded(St);
     // 負面代價：施放時給自己附加選單選的異常狀態，持續秒數＝點數
     if (YellowMods.SelfStatuses.Num() > 0)
         if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
@@ -155,6 +176,16 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* GI = GetWorld()->GetGameInstance())
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
+
+    // ── 後段（第 2 段起）：另開執行，跑標了該段的定義圖騰 ──
+    if (StageNo >= 2)
+    {
+        const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+        const FName* DefName = Defs ? Defs->StageToDefine.Find(StageNo) : nullptr;
+        if (!DefName || !RunDefine(Spell, *DefName, 0, TotalMpCost))
+            UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 技能「%s」第 %d 段沒有對應的定義圖騰，這一段沒有效果（已扣 MP）"), *Spell.Name, StageNo);
+        return true;
+    }
 
     // ── 投射物類型：生成 ASpellProjectile ────────────────────────────
     if (Spell.Container == EContainerType::Projectile)
@@ -1278,6 +1309,34 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
     if (CooldownRemaining > 0.f)
         CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
 
+    // 被打斷：在 Runner 推進之前處理，避免在執行迴圈中途清掉執行中的技能
+    if (bInterruptPending)
+    {
+        bInterruptPending = false;
+        if (!IsCastingNoInterrupt())
+        {
+            Runner.PruneAll();   // 不退 MP
+            for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
+                if (KV.Value.Stage.IsActive()) { KV.Value.Stage.Current = 0; OnSkillSessionEnded(KV.Value); }
+        }
+    }
+    // 每個技能的按鍵進度逾時與次數回復
+    for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
+    {
+        FSkillRuntimeState& S = KV.Value;
+        S.Stage.Tick(DeltaTime);
+        if (S.Stage.ConsumeSessionEnded()) OnSkillSessionEnded(S);
+        if (S.RegainTimer > 0.f)
+        {
+            S.RegainTimer -= DeltaTime;
+            if (S.RegainTimer <= 0.f)
+            {
+                S.Charges.GainOne();   // 冷卻跑完：多一次可用機會
+                S.RegainTimer = (!S.Charges.IsFull() && S.RegainSeconds > 0.f) ? S.RegainSeconds : 0.f;   // 還沒存滿就接著算下一次
+            }
+        }
+    }
+
     SpellHost::ClearSignalsForNewFrame();
     Runner.Tick(DeltaTime);
 }
@@ -1286,6 +1345,113 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
 //  BuildContext — 從 Spell + 已編譯 Code 建立 FExecutionContext
 //  TryCast 和 OnBuildComboContext 共用，避免 delegate 設定重複
 // ─────────────────────────────────────────────────────────────────────
+FString USpellCaster::SkillKeyOf(const FSpellArray& Spell)
+{
+    return FString::Printf(TEXT("%s#%08x"), *Spell.Name, GetTypeHash(Spell.GraphDocJson));
+}
+
+USpellCaster::FSkillRuntimeState& USpellCaster::GetSkillState(const FSpellArray& Spell, float CdSeconds)
+{
+    const FString Key = SkillKeyOf(Spell);
+    FSkillRuntimeState& S = SkillStates.FindOrAdd(Key);
+    S.Cfg = Spell.ModifyConfig;
+    S.RegainSeconds = FMath::Max(0.f, CdSeconds);
+    S.Stage.Configure(S.Cfg.Stages, S.Cfg.StageWindowSec);
+    if (!S.bInit)
+    {
+        S.bInit = true;
+        S.Tag = FName(*Key);
+        S.Charges.Max = FMath::Max(1, S.Cfg.MaxCharges);
+        S.Charges.Current = S.Charges.Max;   // 新技能一開始是滿的
+    }
+    else S.Charges.Configure(S.Cfg.MaxCharges);
+    return S;
+}
+
+void USpellCaster::OnSkillSessionEnded(FSkillRuntimeState& S)
+{
+    // 整串結束：開始算冷卻（次數回復）；已經在算就讓它繼續
+    if (S.UsesCharges() && S.RegainSeconds > 0.f && S.RegainTimer <= 0.f && !S.Charges.IsFull())
+        S.RegainTimer = S.RegainSeconds;
+}
+
+bool USpellCaster::GrantSkillCharge(const FSpellArray& Spell)
+{
+    FSkillRuntimeState* S = SkillStates.Find(SkillKeyOf(Spell));
+    return S ? S->Charges.GainOne() : false;
+}
+
+bool USpellCaster::GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const
+{
+    // 還沒施放過的技能沒有狀態：用技能設定推出初始值（次數是滿的、段 0）
+    const FSkillRuntimeState* S = SkillStates.Find(SkillKeyOf(Spell));
+    OutMax    = FMath::Max(1, Spell.ModifyConfig.MaxCharges);
+    OutCurrent = S ? S->Charges.Current : OutMax;
+    OutStages = FMath::Max(1, Spell.ModifyConfig.Stages);
+    OutStage  = S ? S->Stage.Current : 0;
+    return true;
+}
+
+void USpellCaster::NotifyInterrupted()
+{
+    bInterruptPending = true;   // 下一次 Tick 處理（現在可能正在 Runner 迴圈裡）
+}
+
+bool USpellCaster::IsCastingNoInterrupt() const
+{
+    for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
+        if (KV.Value.Cfg.bNoInterrupt && (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0)) return true;
+    return false;
+}
+
+TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const FSpellArray& Spell)
+{
+    if (!Spell.HasGraphDoc()) return nullptr;
+    const uint32 Key = GetTypeHash(Spell.GraphDocJson);
+    if (const TSharedPtr<FCompiledDefines>* Found = DefineCache.Find(Key)) return *Found;
+
+    TSharedPtr<FCompiledDefines> Out = MakeShared<FCompiledDefines>();
+    FSpellGraphDocSaveData Doc; FSpellGraph G; FSpellGraphContents C; FString Err;
+    if (FSpellSaveSystem::LoadGraphDocFromString(Spell.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, G, C, &Err))
+    {
+        for (const FGraphNode& N : G.Nodes)
+        {
+            if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) continue;
+            FLowerResult Low = FNodeContentLowering::LowerDefine(G, C, N.Id);
+            if (!Low.Ok()) { UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 定義圖騰「%s」降階有問題，略過"), *N.Name.ToString()); continue; }
+            Out->Code.Add(N.Name, FSpellCompiler::Compile(Low.Blocks, TMap<FName, FName>()));
+            if (N.Stage >= 2) Out->StageToDefine.Add(N.Stage, N.Name);
+        }
+    }
+    else UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 技能「%s」的節點圖文件讀不出來：%s"), *Spell.Name, *Err);
+    DefineCache.Add(Key, Out);
+    return Out;
+}
+
+bool USpellCaster::RunDefine(const FSpellArray& Spell, FName DefineName, int32 ParentDepth, float MpCost)
+{
+    if (ParentDepth >= FSafetyGuard::MaxComboDepth) return false;   // 定義互相呼叫太深
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+    const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
+    if (!Code || Code->IsEmpty()) return false;
+    TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
+    if (!Ctx) return false;
+    Ctx->DefineDepth = ParentDepth + 1;
+    Runner.Submit(MoveTemp(Ctx), MpCost);
+    return true;
+}
+
+bool USpellCaster::HandleDefineCall(const FSpellArray& Spell, FName DefineName, FExecutionContext& Caller)
+{
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+    if (!Defs || !Defs->Code.Contains(DefineName)) return false;
+    RunDefine(Spell, DefineName, Caller.DefineDepth, 0.f);
+    // 呼叫的是某一「段」：跳到那一段執行，目前這串就結束了（目前段不改變）
+    for (const TPair<int32, FName>& P : Defs->StageToDefine)
+        if (P.Value == DefineName) { Caller.State = EExecutionState::Completed; break; }
+    return true;
+}
+
 TSharedRef<FSpellGlobalState> USpellCaster::GetSharedGlobalState()
 {
     static TSharedRef<FSpellGlobalState> Shared = MakeShared<FSpellGlobalState>();
@@ -1315,6 +1481,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
 
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
     Ctx->Globals = GetSharedGlobalState();
+    Ctx->OwnerTag = FName(*SkillKeyOf(Spell));   // 這個執行屬於哪個技能（快速取消、不可打斷用）
 
     // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
     const FSpellHostEnv Env = MakeHostEnv();
@@ -1338,12 +1505,19 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
         }
         TWeakObjectPtr<USpellCaster>     WeakThis(this);
         TWeakObjectPtr<AVoxelWorldActor> WeakVW(CachedVoxelWorld.Get());
-        Ctx->InvokeTotemFn = [WeakThis, SlotLookup, WeakVW](FExecutionContext& C, FName TotemName)
+        const TSharedRef<FSpellArray> SpellCopy = MakeShared<FSpellArray>(Spell);   // 呼叫定義圖騰時要用（執行可能比這次施放的參考活得久）
+        Ctx->InvokeTotemFn = [WeakThis, SlotLookup, WeakVW, SpellCopy](FExecutionContext& C, FName TotemName)
         {
             USpellCaster* Caster = WeakThis.Get();
             if (!Caster) return;
             const FSpellSlot* Slot = SlotLookup->Find(TotemName);
-            if (!Slot) { C.DoneTotems.Add(TotemName); return; }
+            if (!Slot)
+            {
+                // 不是圖騰插槽：試著當成節點圖的定義圖騰（呼叫定義、段）
+                if (Caster->HandleDefineCall(*SpellCopy, TotemName, C)) return;
+                C.DoneTotems.Add(TotemName);
+                return;
+            }
             bool bAtHit = C.FixedOrigin.IsSet();
             Caster->ResolveTotem(TotemName, *Slot, C, bAtHit, WeakVW.Get());
         };

@@ -21,6 +21,27 @@ void FSpellRunner::PruneAll()
     ActiveContexts.Empty();
 }
 
+int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
+{
+    int32 Removed = 0;
+    for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
+    {
+        if (!ActiveContexts[i].Ctx || ActiveContexts[i].Ctx->OwnerTag != Tag) continue;
+        if (bRefund && ActiveContexts[i].MpCost > 0.f && OnMpRefund) OnMpRefund(ActiveContexts[i].MpCost);
+        ActiveContexts.RemoveAt(i);
+        ++Removed;
+    }
+    return Removed;
+}
+
+int32 FSpellRunner::CountByTag(FName Tag) const
+{
+    int32 N = 0;
+    for (const FActiveEntry& E : ActiveContexts)
+        if (E.Ctx && E.Ctx->OwnerTag == Tag && !E.Ctx->IsFinished()) ++N;
+    return N;
+}
+
 void FSpellRunner::PruneAfter(float MaxAgeSeconds)
 {
     for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
