@@ -707,4 +707,27 @@ bool FNPCBehaviorRegistryTest::RunTest(const FString&)
     return true;
 }
 
+// 2026-12-27：橡木原木（砍樹掉落）→ 木材 4 個，徒手；木頭方塊顯示「木板」；木炭也吃橡木原木
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeLogToPlankTest, "SkillCreatorCore.Recipe.LogToPlank",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeLogToPlankTest::RunTest(const FString&)
+{
+    const FRecipeEntry* FromLog = nullptr; const FRecipeEntry* FromBlock = nullptr; const FRecipeEntry* CharLog = nullptr;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+    {
+        if (R.Output == EItemId::MaterialPlank && R.Inputs.Num() == 1)
+        {
+            if (R.Inputs[0].ItemId == EItemId::OakLog) FromLog = &R;
+            if (R.Inputs[0].ItemId == EItemId::BlockWood) FromBlock = &R;
+        }
+        if (R.Output == EItemId::MaterialCharcoal && R.Inputs.Num() == 1 && R.Inputs[0].ItemId == EItemId::OakLog) CharLog = &R;
+    }
+    TestTrue(TEXT("橡木原木 1 → 木材 4，徒手"), FromLog && FromLog->OutputCount == 4 && FromLog->Stations == 0);
+    TestTrue(TEXT("木板方塊 1 → 木材 4 仍在"), FromBlock && FromBlock->OutputCount == 4);
+    TestTrue(TEXT("橡木原木可燒木炭（熔爐）"), CharLog && CharLog->Stations == RecipeStation::Furnace);
+    TestEqual(TEXT("木頭方塊顯示木板"), FItemRegistry::Get(EItemId::BlockWood).DisplayName.ToString(), FString(TEXT("木板")));
+    TestEqual(TEXT("橡木原木名稱不變"), FItemRegistry::Get(EItemId::OakLog).DisplayName.ToString(), FString(TEXT("橡木原木")));
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

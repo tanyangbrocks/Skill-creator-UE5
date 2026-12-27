@@ -101,9 +101,9 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     // 方塊
     Set(MakeBlock(EItemId::BlockDirt,  INVTEXT("泥土"),  EMaterialType::Dirt_Dry));
     Set(MakeBlock(EItemId::BlockStone, INVTEXT("圓石"),  EMaterialType::Stone_Cobble));
-    // BlockWood＝原木（2026-06-23 改名對齊規格，原值「木材」語意上應該是加工物 MaterialPlank；
-    // 原木同時是加工系統的原素材，bIsMaterial/bIsComponent=true）
-    Set(MakeMoldablePlaceable(EItemId::BlockWood, INVTEXT("原木"), EMaterialType::Wood));
+    // BlockWood 顯示「木板」（2026-12-27 你定：原本顯示「原木」，和 OakLog「橡木原木」撞名；砍樹得到的是 OakLog，
+    // 木頭碎片 ×100 合成的是這個木板方塊）。MaterialPlank（加工物）仍顯示「木材」。
+    Set(MakeMoldablePlaceable(EItemId::BlockWood, INVTEXT("木板"), EMaterialType::Wood));
     Set(MakeBlock(EItemId::BlockSand,  INVTEXT("沙"),    EMaterialType::Sand));
     Set(MakeBlock(EItemId::BlockAsh,   INVTEXT("灰燼"),  EMaterialType::Ash));
 

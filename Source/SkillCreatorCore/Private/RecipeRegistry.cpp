@@ -20,6 +20,8 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
 
     // 對應 origin text setting/base item system.txt §加工列表（規格原文「1根木棍、2個木材
     // 可加工為1把木劍」重複寫了兩次，已去重）
+    // 2026-12-27 你定：砍樹得到的橡木原木（樹幹單格掉落 OakLog）可以直接做木材，徒手（登錄順序在前，面板優先用它）
+    Add(EItemId::MaterialPlank, 4, { In(EItemId::OakLog, 1) }, false);
     Add(EItemId::MaterialPlank, 4, { In(EItemId::BlockWood, 1) }, false);
     Add(EItemId::MaterialStick, 4, { In(EItemId::MaterialPlank, 1) }, false);
     Add(EItemId::PlaceableWoodWorkbench, 1, { In(EItemId::MaterialPlank, 4) }, false);
@@ -47,6 +49,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     AddAt(EItemId::PlaceableFurnace, 1, { In(EItemId::BlockStone, 8) }, RecipeStation::Workbench);
     AddAt(EItemId::PlaceableAnvil,   1, { In(EItemId::IngotIron, 5) },  RecipeStation::Workbench);
     // 木炭（熔爐燒木製品；原木、橡木原木）、玻璃（8 沙，熔爐）
+    AddAt(EItemId::MaterialCharcoal, 1, { In(EItemId::OakLog, 1) }, RecipeStation::Furnace);     // 2026-12-27：橡木原木也能燒木炭
     AddAt(EItemId::MaterialCharcoal, 1, { In(EItemId::BlockWood, 1) }, RecipeStation::Furnace);
     AddAt(EItemId::MaterialGlass,    1, { In(EItemId::BlockSand, 8) }, RecipeStation::Furnace);
     // 錠：礦＋木炭（需熔爐）；鎢／金／鉑金不需燃料
