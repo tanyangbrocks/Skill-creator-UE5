@@ -234,7 +234,7 @@ FString Haggle::PickLine(FName Personality, EReply Reply, uint32 Seed)
 }
 
 // ── 兌換與匯率 ─────────────────────────────────────────────────────────────
-float Exchange::RateMult(FName Region, FName Currency, int64 Day)
+float CoinExchange::RateMult(FName Region, FName Currency, int64 Day)
 {
     if (Currency == TEXT("tech")) return 1.f;
     const int64 Steps = FMath::Max<int64>(0, Day) / StepDays;
@@ -249,13 +249,13 @@ float Exchange::RateMult(FName Region, FName Currency, int64 Day)
     return V;
 }
 
-double Exchange::ValueInCopper(EItemId Coin, FName Region, int64 Day)
+double CoinExchange::ValueInCopper(EItemId Coin, FName Region, int64 Day)
 {
     const FDenomination* D = FCurrencyRegistry::FindByItem(Coin);
     return D ? static_cast<double>(D->VP) * RateMult(Region, D->CurrencyId, Day) : 0.0;
 }
 
-Exchange::FResult Exchange::ConvertAll(FWallet& W, FName To, FName Region, int64 Day)
+CoinExchange::FResult CoinExchange::ConvertAll(FWallet& W, FName To, FName Region, int64 Day)
 {
     FResult R;
     double Sum = 0.0;

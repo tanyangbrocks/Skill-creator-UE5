@@ -259,18 +259,18 @@ bool FNPCSocialTest::RunTest(const FString&)
     TestEqual(TEXT("方位：西北"), Info::DirectionName(-10.f, -10.f), FString(TEXT("西北")));
     TestEqual(TEXT("方位：很近"), Info::DirectionName(0.f, 0.f), FString(TEXT("就在這附近")));
     // 匯率與兌換
-    TestEqual(TEXT("泰克幣匯率固定 1"), Exchange::RateMult(TEXT("r"), TEXT("tech"), 9999), 1.f);
-    TestTrue(TEXT("匯率在 0.85～1.15"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 300) >= 0.85f && Exchange::RateMult(TEXT("r"), TEXT("mana"), 300) <= 1.15f);
-    TestEqual(TEXT("匯率同日穩定"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 120), Exchange::RateMult(TEXT("r"), TEXT("mana"), 120));
-    TestEqual(TEXT("同一步內匯率不變"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 30), Exchange::RateMult(TEXT("r"), TEXT("mana"), 32));
-    TestEqual(TEXT("第 0 天匯率 1"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 0), 1.f);
+    TestEqual(TEXT("泰克幣匯率固定 1"), CoinExchange::RateMult(TEXT("r"), TEXT("tech"), 9999), 1.f);
+    TestTrue(TEXT("匯率在 0.85～1.15"), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 300) >= 0.85f && CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 300) <= 1.15f);
+    TestEqual(TEXT("匯率同日穩定"), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 120), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 120));
+    TestEqual(TEXT("同一步內匯率不變"), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 30), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 32));
+    TestEqual(TEXT("第 0 天匯率 1"), CoinExchange::RateMult(TEXT("r"), TEXT("mana"), 0), 1.f);
     FWallet W; W.Add(EItemId::CoinTech, 10);   // 10 個泰克幣 ＝ 10,000 VP
-    const Exchange::FResult R = Exchange::ConvertAll(W, TEXT("copper"), TEXT("r"), 0);
+    const CoinExchange::FResult R = CoinExchange::ConvertAll(W, TEXT("copper"), TEXT("r"), 0);
     TestTrue(TEXT("兌換成功"), R.bOk);
     TestEqual(TEXT("扣 5% 手續費：10,000 → 9,500"), R.ToVP, (int64)9500);
     TestEqual(TEXT("錢袋剩銅錢 9,500"), W.TotalVP(), (int64)9500);
     TestEqual(TEXT("泰克幣沒了"), W.CountOf(EItemId::CoinTech), 0);
-    FWallet E; TestFalse(TEXT("沒錢可換"), Exchange::ConvertAll(E, TEXT("copper"), TEXT("r"), 0).bOk);
+    FWallet E; TestFalse(TEXT("沒錢可換"), CoinExchange::ConvertAll(E, TEXT("copper"), TEXT("r"), 0).bOk);
     return true;
 }
 

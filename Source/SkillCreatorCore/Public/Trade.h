@@ -91,7 +91,7 @@ namespace Haggle
 }
 
 #include "Currency.h"
-namespace Exchange
+namespace CoinExchange
 {
     constexpr float Fee = 0.05f;                 // 手續費 5%
     constexpr int32 StepDays = 3;                // 每 3 遊戲日走一步（±3%）

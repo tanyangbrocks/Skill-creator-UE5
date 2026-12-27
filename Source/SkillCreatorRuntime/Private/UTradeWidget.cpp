@@ -116,7 +116,7 @@ void UTradeWidget::NativeOnInitialized()
 
     UHorizontalBox* Lists = WidgetTree->ConstructWidget<UHorizontalBox>();
     Col->AddChildToVerticalBox(Lists)->SetPadding(FMargin(0.f, 8.f));
-    auto AddList = [&](UScrollBox*& Out, const TCHAR* Header)
+    auto AddList = [&](TObjectPtr<UScrollBox>& Out, const TCHAR* Header)
     {
         UVerticalBox* V = WidgetTree->ConstructWidget<UVerticalBox>();
         V->AddChildToVerticalBox(MakeTradeText(WidgetTree, Header, 15, FLinearColor(0.7f, 0.85f, 1.f)));
@@ -307,13 +307,13 @@ void UTradeWidget::RebuildLists()
             *FCurrencyRegistry::Describe(P->WalletComp->TotalVP(), Def().CurrencyId),
             *FCurrencyRegistry::Describe(N->WalletComp ? N->WalletComp->TotalVP() : 0, Def().CurrencyId))
             + FString::Printf(TEXT("\n今日匯率：1 魔晶白 ≈ %.0f 銅錢小、1 靈石(下) ≈ %.0f 銅錢小"),
-                Exchange::ValueInCopper(EItemId::CoinMana1, TEXT("default"), N->GetGameDay()), Exchange::ValueInCopper(EItemId::CoinSpirit1, TEXT("default"), N->GetGameDay()))));
+                CoinExchange::ValueInCopper(EItemId::CoinMana1, TEXT("default"), N->GetGameDay()), CoinExchange::ValueInCopper(EItemId::CoinSpirit1, TEXT("default"), N->GetGameDay()))));
     RefreshDetail();
 }
 
-void UTradeWidget::Select(bool bBuy, int32 Slot)
+void UTradeWidget::Select(bool bBuy, int32 SlotIdx)
 {
-    bSelBuy = bBuy; SelSlot = Slot; Qty = 1; PendingCounter = 0;
+    bSelBuy = bBuy; SelSlot = SlotIdx; Qty = 1; PendingCounter = 0;
     RefreshDetail();
 }
 
@@ -450,7 +450,7 @@ void UTradeWidget::OnExchange(FName ToCurrency)
     ASkillCreatorCharacter* P = Player.Get();
     if (!N || !P || !P->WalletComp) return;
     if (N->Behavior.MerchantId.IsNone()) { SetMessage(TEXT("只有商人才幫人兌換錢。")); return; }
-    const Exchange::FResult R = Exchange::ConvertAll(P->WalletComp->Wallet, ToCurrency, TEXT("default"), N->GetGameDay());
+    const CoinExchange::FResult R = CoinExchange::ConvertAll(P->WalletComp->Wallet, ToCurrency, TEXT("default"), N->GetGameDay());
     if (!R.bOk) { SetMessage(R.Reason.ToString(), FLinearColor(1.f, 0.7f, 0.6f)); return; }
     SetMessage(FString::Printf(TEXT("兌換完成：價值約 %lld VP 的貨幣換成 %s。"), R.FromVP, *FCurrencyRegistry::Describe(R.ToVP, ToCurrency)), FLinearColor(0.7f, 1.f, 0.7f));
     RebuildLists();

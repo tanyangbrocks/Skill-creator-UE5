@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "ItemId.h"
+#include "ItemStack.h"
 #include "UTradeWidget.generated.h"
 
 class ANPCCharacter;
@@ -53,7 +54,7 @@ private:
     void RebuildLists();
     void RefreshDetail();
     void SetMessage(const FString& S, const FLinearColor& C = FLinearColor(0.95f, 0.92f, 0.8f));
-    void Select(bool bBuy, int32 Slot);
+    void Select(bool bBuy, int32 SlotIdx);
     void ChangeQty(int32 Delta);
 
     // 價格（總價；依數量）
