@@ -91,6 +91,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
             const TSharedPtr<const FFarStructShape> Shape = StructCache ? StructCache->Find(P.StructureId) : nullptr;
             const int32 yLo = FMath::Max(0, P.Center.Y - P.HalfHeight - 1), yHi = P.Center.Y + P.HalfHeight + 1;
             int32 Covered = 0, NoSolid = 0, MinTop = INT_MAX, MaxTop = INT_MIN;
+            int32 CmpCells = 0, CmpHeightDiff = 0, CmpMatDiff = 0, CmpMaxDiff = 0, CmpOnlyOne = 0;   // A↔B 比對（只在有精確快取時）
             TMap<uint8, int32> MatHist;
             for (int32 cx = 0; cx < N; ++cx)
             for (int32 cz = 0; cz < N; ++cz)
@@ -101,12 +102,10 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                 if (!bSky && C.TopMat == (uint8)EMaterialType::Water_Still) continue;   // 海面不畫陸地結構
                 if (bSky && C.IsleBottom < 0) continue;                                   // 沒有島就沒有島上結構
                 int32 TopY = INT_MIN; uint8 TopM = 0;
-                if (Shape.IsValid())
+                // A：模板取樣（由高往低找第一個非空氣、非水的格）
+                auto SampleA = [&](int32& OutY, uint8& OutM)
                 {
-                    if (const FFarStructCell* Cell = Shape->Cells.Find(FFarStructShape::Key(WX, WZ))) { TopY = Cell->Top; TopM = Cell->Mat; }
-                }
-                else
-                {
+                    OutY = INT_MIN; OutM = 0;
                     const int32 Ground = bSky ? IsleTop : Noise.SurfaceY(WX, WZ);
                     const EMaterialType GroundMat = bSky ? EMaterialType::Grass : (EMaterialType)C.TopMat;
                     const int32 Bottom = bSky ? C.IsleBottom : INT_MAX;
@@ -116,8 +115,26 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                         EMaterialType Out = Orig;
                         EMaterialType Res = Orig;
                         if (EvalStructureCell(*Tmpl, P, WX, y, WZ, Orig, (uint32)Seed, Out)) Res = Out;
-                        if (Res != EMaterialType::Air && !FMaterialRegistry::IsWater(Res)) { TopY = y; TopM = (uint8)Res; break; }
+                        if (Res != EMaterialType::Air && !FMaterialRegistry::IsWater(Res)) { OutY = y; OutM = (uint8)Res; break; }
                     }
+                };
+                if (Shape.IsValid())
+                {
+                    if (const FFarStructCell* Cell = Shape->Cells.Find(FFarStructShape::Key(WX, WZ))) { TopY = Cell->Top; TopM = Cell->Mat; }
+                    // 比對 B（精確）與 A（模板取樣）在同一格的差異，量化「A 夠不夠像」（診斷用，結果印在 [FarDiag] 輪廓行）
+                    int32 AY; uint8 AM; SampleA(AY, AM);
+                    ++CmpCells;
+                    if ((AY == INT_MIN) != (TopY == INT_MIN)) ++CmpOnlyOne;
+                    else if (AY != INT_MIN)
+                    {
+                        const int32 D = FMath::Abs(AY - TopY);
+                        if (D > 0) { ++CmpHeightDiff; CmpMaxDiff = FMath::Max(CmpMaxDiff, D); }
+                        if (AM != TopM) ++CmpMatDiff;
+                    }
+                }
+                else
+                {
+                    SampleA(TopY, TopM);
                 }
                 if (TopY == INT_MIN) { ++NoSolid; continue; }
                 ++Covered; MinTop = FMath::Min(MinTop, TopY); MaxTop = FMath::Max(MaxTop, TopY); MatHist.FindOrAdd(TopM)++;
@@ -135,10 +152,10 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                 int32 Shown = 0;
                 for (const TPair<uint8, int32>& KV : MatHist) { if (Shown++ >= 3) break; Mats += FString::Printf(TEXT(" %d×%d"), (int32)KV.Key, KV.Value); }
                 const float G = (float)WorldScale::GrainCurrent;
-                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 輪廓 補丁(%d,%d) 結構=%s 來源=%s 中心=(%d,%d,%d)tile 半徑=%d tile(%.1f格) 半高=%d tile(%.1f格) 覆蓋格=%d 無實體=%d 頂高=%d~%d tile 頂材質(材質×格數)=%s 下沉=%d 耗時=%.1fms"),
+                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 輪廓 補丁(%d,%d) 結構=%s 來源=%s 中心=(%d,%d,%d)tile 半徑=%d tile(%.1f格) 半高=%d tile(%.1f格) A↔B比對(格=%d 一邊有一邊沒有=%d 高度不同=%d 最大差=%d tile 材質不同=%d) 覆蓋格=%d 無實體=%d 頂高=%d~%d tile 頂材質(材質×格數)=%s 下沉=%d 耗時=%.1fms"),
                     PX, PZ, *P.StructureId.ToString(), Shape.IsValid() ? TEXT("精確快取") : TEXT("模板取樣"),
                     P.Center.X, P.Center.Y, P.Center.Z, P.Radius, P.Radius / G, P.HalfHeight, P.HalfHeight / G,
-                    Covered, NoSolid, Covered ? MinTop : 0, Covered ? MaxTop : 0, *Mats, DropTiles, (FPlatformTime::Seconds() - T0) * 1000.0);
+                    CmpCells, CmpOnlyOne, CmpHeightDiff, CmpMaxDiff, CmpMatDiff, Covered, NoSolid, Covered ? MinTop : 0, Covered ? MaxTop : 0, *Mats, DropTiles, (FPlatformTime::Seconds() - T0) * 1000.0);
             }
         }
     }

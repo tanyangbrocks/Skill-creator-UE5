@@ -59,6 +59,8 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "Animation/AnimSequence.h"
 #include "UGameAssetRegistry.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "DrawDebugHelpers.h"
 #include "InputTriggers.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -70,6 +72,8 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "Math/RotationMatrix.h"
 #include "InputCoreTypes.h"
 #include "EngineUtils.h"
+#include "TimerManager.h"
+#include "Components/PrimitiveComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -102,7 +106,10 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     AbilitySystemComp = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComp"));
     AbilitySystemComp->SetIsReplicated(false);
     Attrs = CreateDefaultSubobject<USkillCreatorAttributeSet>(TEXT("AttributeSet"));
-    // Yaw = -90 度（Mixamo +Y forward → UE5 +X forward）已由 ACharacter 設定，不須重複
+    // 網格朝向（2026-12-27 使用者回報「玩家一直朝右」）：ACharacter 預設把網格轉 -90 度（給 +Y 朝前的 Mannequin 用），
+    // 但 Ch09_nonPBR 原生朝 -X，套 -90 後朝右（+Y）。要朝前（+X）需要總偏轉 -180 度，所以這裡覆寫。
+    // 角色 Actor 本身已跟控制器 Yaw 轉（bUseControllerRotationYaw，見 SetCameraMode），所以網格朝前＝朝鏡頭方向。
+    GetMesh()->SetRelativeRotation(FRotator(0.f, -180.f, 0.f));
     GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 
     // 鏡頭 rig：臂長與偏移依 WorldScale 尺度
@@ -141,6 +148,45 @@ UAbilitySystemComponent* ASkillCreatorCharacter::GetAbilitySystemComponent() con
 void ASkillCreatorCharacter::BeginPlay()
 {
     Super::BeginPlay();
+
+    // ── [FloatDiag] 出生點浮空方塊診斷（2026-12-27）：出生後 3、8、20 秒各列一次玩家周圍 40 格內
+    //    所有「可見、帶網格」的元件（類別、Actor 名、網格、座標、與玩家的距離與高度差、可見性），
+    //    一次寫齊所有候選（敵人 Cube／NPC／實體物品／掉落碎片／Fixture／高亮方塊／RMC 本體）。
+    //    用法：grep "\[FloatDiag\]" SkillCreatorUE5.log；證實原因並修好後再評估移除。
+    if (IsLocallyControlled())
+    {
+        for (const float Delay : {3.f, 8.f, 20.f})
+        {
+            FTimerHandle H;
+            GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Delay]()
+            {
+                const FVector P = GetActorLocation();
+                const float R = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
+                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs Player=(%.0f,%.0f,%.0f) Radius=%.0f"), Delay, P.X, P.Y, P.Z, R);
+                int32 N = 0;
+                for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+                {
+                    AActor* A = *It;
+                    if (!A || A == this) continue;
+                    TInlineComponentArray<UPrimitiveComponent*> Comps; A->GetComponents(Comps);
+                    for (UPrimitiveComponent* C : Comps)
+                    {
+                        if (!C || !C->IsVisible() || C->bHiddenInGame) continue;
+                        const FVector L = C->GetComponentLocation();
+                        if (FVector::Dist(L, P) > R) continue;
+                        const FString MeshName = Cast<UStaticMeshComponent>(C) && Cast<UStaticMeshComponent>(C)->GetStaticMesh()
+                            ? Cast<UStaticMeshComponent>(C)->GetStaticMesh()->GetPathName() : TEXT("-");
+                        if (MeshName == TEXT("-") && !Cast<USkeletalMeshComponent>(C)) continue;  // 只列有網格的
+                        UE_LOG(LogTemp, Warning, TEXT("[FloatDiag]   %s / %s / %s mesh=%s loc=(%.0f,%.0f,%.0f) dist=%.0f dZ=%.0f scale=%s"),
+                            *A->GetClass()->GetName(), *A->GetName(), *C->GetName(), *MeshName,
+                            L.X, L.Y, L.Z, FVector::Dist(L, P), L.Z - P.Z, *C->GetComponentScale().ToString());
+                        ++N;
+                    }
+                }
+                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs 共列出 %d 個帶網格元件"), Delay, N);
+            }), Delay, false);
+        }
+    }
 
     // ── 角色 Mesh + 動畫序列（資產不存在時靜默失敗，等 import_assets.py 執行後生效）──────
     // 先查素材登記表（docs/plan-asset-registry.md AR-E）；查不到才退回舊的寫死路徑

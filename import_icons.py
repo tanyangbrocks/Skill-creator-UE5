@@ -9,7 +9,7 @@ import_icons.py — 批次匯入 ICO_*.png 圖示到 UE5 /Game/Icons/
 
 import unreal, os
 
-ICON_DIR = r'C:\SkillCreatorUE5\asset\icons'
+ICON_DIR = os.environ.get('ICON_DIR', os.path.join(unreal.Paths.project_dir(), 'asset', 'icons'))   # 可用環境變數 ICON_DIR 指到別的 repo
 DEST     = '/Game/Icons'
 tools    = unreal.AssetToolsHelpers.get_asset_tools()
 

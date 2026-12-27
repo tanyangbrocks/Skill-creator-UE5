@@ -15,6 +15,7 @@ struct SKILLCREATORRUNTIME_API FSkillGraphics
         bool  bTSR        = true;   // 關閉時抗鋸齒改 FXAA（較省）
         bool  bShadows    = true;
         bool  bClouds     = true;   // 體積雲（實測關閉可省約三成 GPU 時間）
+        float FarUnits    = 192.f;  // 遠景最遠距離（格）；對應 CVar sc.FarViewUnits，範圍 100～192（近圈串流 96 格，不能小於它）
     };
 
     static FState PresetState(int32 Preset);

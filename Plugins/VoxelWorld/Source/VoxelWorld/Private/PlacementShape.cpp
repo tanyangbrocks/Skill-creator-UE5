@@ -16,7 +16,7 @@ TArray<FIntVector> FPlacementShape::GetOffsets(EPlacementShape Shape, int32 Radi
 
 namespace
 {
-    int32 FloorDivI(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
+    int32 PlaceShapeFloorDiv(int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); }
 }
 
 int32 FPlacementShape::SizeTiles(float SizeUnits)
@@ -35,8 +35,8 @@ TArray<FIntVector> FPlacementShape::GetAlignedOffsets(EPlacementShape Shape, flo
     int32 Lo[3];
     for (int32 i = 0; i < 3; ++i)
     {
-        if (N <= G) Lo[i] = FloorDivI(C[i], N) * N;
-        else        Lo[i] = FloorDivI(C[i], G) * G - ((N - G) / 2 / G) * G;
+        if (N <= G) Lo[i] = PlaceShapeFloorDiv(C[i], N) * N;
+        else        Lo[i] = PlaceShapeFloorDiv(C[i], G) * G - ((N - G) / 2 / G) * G;
     }
     if (Shape == EPlacementShape::Flat) Lo[1] = C[1];   // 平面只有 Center 那一層
     const int32 NY = (Shape == EPlacementShape::Flat) ? 1 : N;

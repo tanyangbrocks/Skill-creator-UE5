@@ -1601,7 +1601,9 @@ namespace
     static_assert(LodFarPatch % LodFarStep == 0, "遠圈每塊邊長必須是步長的整數倍");
     constexpr float LodEnterUnits = 52.f;     // 柱距玩家超過幾格改用中圈（進入）
     constexpr float LodLeaveUnits = 44.f;     // 小於幾格改回近圈（離開，與進入差 8 格形成遲滯）
-    constexpr float LodFarOuterUnits = 192.f; // 遠圈最遠距離（格）
+    constexpr float LodFarOuterMaxUnits = 192.f; // 遠圈最遠距離上限（格）；實際值由 CVar sc.FarViewUnits 決定（畫面設定的預設檔會改它）
+    static TAutoConsoleVariable<float> CVarFarViewUnits(TEXT("sc.FarViewUnits"), LodFarOuterMaxUnits,
+        TEXT("遠景分級的最遠距離（格），100～192。畫面設定的低／中／高預設檔會寫入。"), ECVF_Default);
 
     struct FLodMeshResult
     {
@@ -1653,6 +1655,7 @@ bool AVoxelWorldActor::LodColumnIsL1(const FIntPoint& SC)
 
 void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
 {
+    const float LodFarOuterUnits = FMath::Clamp(CVarFarViewUnits.GetValueOnGameThread(), 100.f, LodFarOuterMaxUnits);
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_TickLod");
     using namespace RealtimeMesh;
     if (!RMCMesh) return;

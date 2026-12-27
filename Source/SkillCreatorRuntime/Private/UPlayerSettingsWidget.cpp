@@ -223,7 +223,7 @@ void UPlayerSettingsWidget::RefreshGraphicsControls()
 
 void UPlayerSettingsWidget::ApplyGfxStateFromControls(int32 Preset)
 {
-    FSkillGraphics::FState S;
+    FSkillGraphics::FState S = FSkillGraphics::Load();   // 先取現有值，遠景距離等這頁沒有控制項的欄位才不會被重設
     S.Preset      = Preset;
     S.RenderScale = ScaleSlider ? ScaleSlider->GetValue() : 1.f;
     S.bTSR        = TsrCheck ? TsrCheck->IsChecked() : true;

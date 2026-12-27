@@ -30,6 +30,7 @@ class SKILLCREATORRUNTIME_API AChestActor : public APlacedFixtureActor
 {
     GENERATED_BODY()
 public:
+    AChestActor();
     virtual void BeginPlay() override;
     virtual void EndPlay(EEndPlayReason::Type Reason) override;
     virtual void Interact_Implementation(ASkillCreatorCharacter* Player) override;
@@ -45,6 +46,7 @@ class SKILLCREATORRUNTIME_API AWorkbenchActor : public APlacedFixtureActor
 {
     GENERATED_BODY()
 public:
+    AWorkbenchActor();
     virtual void BeginPlay() override;
     virtual void EndPlay(EEndPlayReason::Type Reason) override;
     virtual void Interact_Implementation(ASkillCreatorCharacter* Player) override;
@@ -63,6 +65,7 @@ class SKILLCREATORRUNTIME_API AFurnaceActor : public AWorkbenchActor
 {
     GENERATED_BODY()
 public:
+    AFurnaceActor();
     virtual uint8 GetStationBit() const override;
 };
 
@@ -72,6 +75,7 @@ class SKILLCREATORRUNTIME_API AAnvilActor : public AWorkbenchActor
 {
     GENERATED_BODY()
 public:
+    AAnvilActor();
     virtual uint8 GetStationBit() const override;
 };
 

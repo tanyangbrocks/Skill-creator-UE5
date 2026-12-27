@@ -20,6 +20,10 @@ ADebrisActor::ADebrisActor()
         TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     if (SphereMesh.Succeeded())
         Mesh->SetStaticMesh(SphereMesh.Object);
+    // 碎塊造型（generate_scenery.py）；沒有時沿用上面的 Sphere
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> DebrisMesh(TEXT("/Game/Placed/SM_Debris.SM_Debris"));
+    if (DebrisMesh.Succeeded())
+        Mesh->SetStaticMesh(DebrisMesh.Object);
 
     Mesh->SetRelativeScale3D(FVector(0.15f));
     Mesh->SetSimulatePhysics(true);

@@ -3,7 +3,7 @@ import_ui_bases.py — 把原型截出的元件底圖（asset/skill-editor-ui-ba
 先跑 node scripts/capture-ui-bases.js 產生 PNG。在 UE Editor 執行（或 UnrealEditor-Cmd -ExecutePythonScript）。
 """
 import unreal, os
-SRC = r'C:\SkillCreatorUE5\_split\asset\skill-editor-ui-bases'
+SRC = os.path.join(unreal.Paths.project_dir(), 'asset', 'skill-editor-ui-bases')   # 以執行的專案為準（2026-12-27：原本寫死 _split）
 DEST = '/Game/SkEdUiBases'
 tasks = []
 for f in sorted(os.listdir(SRC)):
