@@ -61,8 +61,8 @@ public:
 
     void UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int32 ActiveIdx);
 
-    // 「改造」圖騰的技能狀態（可儲存次數、分段進度）：底部中央一行文字；沒有內容就隱藏（2026-12-27）
-    void UpdateSkillStatus(const FString& Text);
+    // 右下角技能 HUD（2026-12-27）：所有已儲存且有效的技能（主動、被動）統一顯示，排列依數量
+    void UpdateSkillCluster(const TArray<struct FSkillTileData>& Tiles);
 
     // 物品熱鍵欄（10 格）
     void UpdateItemHotbar(const TArray<struct FItemStack>& Slots, int32 ActiveIdx);
@@ -176,7 +176,7 @@ private:
 
     // ── 形狀指示器（左下角）────────────────────────────────────────
     TObjectPtr<UTextBlock> ShapeLabel = nullptr;
-    TObjectPtr<UTextBlock> SkillStatusLabel = nullptr;
+    TObjectPtr<class USkillClusterWidget> SkillCluster = nullptr;
 
     // ── 準心（中央）────────────────────────────────────────────────
     // (4 個 Border panels 組成 + 形）

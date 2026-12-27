@@ -134,8 +134,9 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         Runner.PruneByTag(St.Tag, /*bRefund=*/false);
         return true;
     }
-    // 新的一串（不是接著上一段）：有次數儲存的技能要有次數才能開始
+    // 新的一串（不是接著上一段）：有次數儲存的技能要有次數才能開始；有集氣的要集滿
     const bool bNewSession = !St.Stage.IsActive();
+    if (bNewSession && St.GatherPct >= 0.f && St.GatherPct < 1.f) return false;
     if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) return false;
 
     // 2026-06-19 稽核發現：ExceedsLevelCap() 寫對了但從未在施法路徑被呼叫，玩家可無視
@@ -159,6 +160,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
     const int32 StageNo = St.Stage.Press();
     if (bNewSession && St.UsesCharges()) St.Charges.TryConsume();
+    if (bNewSession && St.GatherPct >= 1.f) St.GatherPct = 0.f;   // 集氣用掉，重新累積
     if (St.Stage.ConsumeSessionEnded()) OnSkillSessionEnded(St);
     // 負面代價：施放時給自己附加選單選的異常狀態，持續秒數＝點數
     if (YellowMods.SelfStatuses.Num() > 0)
@@ -1373,6 +1375,40 @@ void USpellCaster::OnSkillSessionEnded(FSkillRuntimeState& S)
     // 整串結束：開始算冷卻（次數回復）；已經在算就讓它繼續
     if (S.UsesCharges() && S.RegainSeconds > 0.f && S.RegainTimer <= 0.f && !S.Charges.IsFull())
         S.RegainTimer = S.RegainSeconds;
+}
+
+void USpellCaster::SetSkillGatherProgress(const FSpellArray& Spell, float Pct)
+{
+    FSkillRuntimeState& S = GetSkillState(Spell, ReadModsAll(Spell).CdLimit);
+    S.GatherPct = Pct < 0.f ? -1.f : FMath::Clamp(Pct, 0.f, 1.f);
+}
+
+void USpellCaster::GetSkillTileState(const FSpellArray& Spell, FSkillTileState& Out) const
+{
+    const FSkillRuntimeState* S = SkillStates.Find(SkillKeyOf(Spell));
+    const FSkillModifyConfig& Cfg = Spell.ModifyConfig;
+    Out.MaxCharges = FMath::Max(1, Cfg.MaxCharges);
+    Out.Charges    = S ? S->Charges.Current : Out.MaxCharges;
+    Out.bStageRing = S && Cfg.Stages > 1 && S->Stage.IsActive();   // 還在進行中＝不是最後一段
+    Out.GatherPct  = S ? S->GatherPct : -1.f;
+    Out.CooldownRemaining = (S && S->RegainTimer > 0.f && S->Charges.Current <= 0) ? S->RegainTimer : 0.f;
+    const bool bUsesCharges = Out.MaxCharges > 1 || (S && S->RegainSeconds > 0.f);
+
+    bool bUsable = true;
+    if (bUsesCharges && Out.Charges <= 0 && !Out.bStageRing) bUsable = false;   // 沒次數（分段進行中接著按不需要次數）
+    if (Out.GatherPct >= 0.f && Out.GatherPct < 1.f) bUsable = false;           // 還沒集滿
+    if (const ISpellCasterHost* Host = GetHost())
+    {
+        if (Host->HostCannotUseMana()) bUsable = false;
+        else
+        {
+            const FSpellMods M = ReadModsAll(Spell);
+            const float Need = FAbilityPointCalculator::CalculateMpCost(Spell) * (1.f + M.MpLimit);
+            if (Need > Host->HostGetMp() + KINDA_SMALL_NUMBER) bUsable = false;   // MP 不夠
+        }
+        if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel())) bUsable = false;
+    }
+    Out.bUsable = bUsable;
 }
 
 bool USpellCaster::GrantSkillCharge(const FSpellArray& Spell)

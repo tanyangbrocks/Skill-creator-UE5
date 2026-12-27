@@ -72,6 +72,7 @@ public:
         float RegainSeconds = 0.f;   // 次數回復所需的冷卻秒數（冷卻限制刻印；0＝沒有冷卻）
         float RegainTimer   = 0.f;   // 倒數中的回復計時；0＝沒在算
         FName Tag;                   // 這個技能的執行標記（FExecutionContext::OwnerTag）
+        float GatherPct = -1.f;      // 集氣進度 0～1（要集齊能量才能發動的技能由外部系統更新）；< 0＝這個技能沒有集氣
         bool  bInit = false;
         // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
         bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
@@ -81,6 +82,18 @@ public:
     FSkillRuntimeState& GetSkillState(const FSpellArray& Spell, float CdSeconds);
     // 外部系統給某個技能「多一次可用機會」（例如集齊能量）：次數＋1，最多到上限。程式不管次數是怎麼來的
     bool GrantSkillCharge(const FSpellArray& Spell);
+    // 集氣：外部系統更新這個技能的集氣進度（0～1）；未集滿不能發動，發動後歸零。傳負值＝取消集氣
+    void SetSkillGatherProgress(const FSpellArray& Spell, float Pct);
+    // 右下角技能 HUD 用：這個技能現在的顯示狀態（能不能用、冷卻、集氣、次數、分段光環）
+    struct FSkillTileState
+    {
+        bool  bUsable = true;
+        float CooldownRemaining = 0.f;
+        float GatherPct = -1.f;
+        int32 Charges = 1, MaxCharges = 1;
+        bool  bStageRing = false;
+    };
+    void GetSkillTileState(const FSpellArray& Spell, FSkillTileState& Out) const;
     // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
     bool GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const;
     // 被打斷（擊退、硬直）：取消執行中的技能，不退 MP；有「不可打斷」的技能施放中則完全不受影響
