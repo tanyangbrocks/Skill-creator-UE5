@@ -111,8 +111,14 @@ bool AMobSpawnController::TryFindSpawnPos(const FGridPos& Player,
     {
         float Angle = FMath::FRand() * 2.f * PI;
         int32 HDist = MinSpawnDist + FMath::RandRange(0, MaxSpawnDist - MinSpawnDist);
-        int32 TX = FMath::Clamp(Player.X + FMath::RoundToInt(FMath::Cos(Angle) * HDist), 1, W - 2);
-        int32 TZ = FMath::Clamp(Player.Z + FMath::RoundToInt(FMath::Sin(Angle) * HDist), 1, D - 2);
+        // 對應 Godot MobSpawnController.cs:116-120（tx = player.X + cos*hDist，再 Clamp(1, W-2)）。
+        // Godot 世界一定有邊界；UE5 預設是無限世界（Width/Depth = 0），這時 Clamp(1, -2) 的上下限顛倒，
+        // 所有生成點都被擠到 tile (1,1)／(-2,-2)＝世界原點＝玩家出生點（2026-12-27 打包實測：敵人全疊在出生點旁）。
+        // 所以只有有邊界（>0）的軸才夾。
+        int32 TX = Player.X + FMath::RoundToInt(FMath::Cos(Angle) * HDist);
+        int32 TZ = Player.Z + FMath::RoundToInt(FMath::Sin(Angle) * HDist);
+        if (W > 0) TX = FMath::Clamp(TX, 1, W - 2);
+        if (D > 0) TZ = FMath::Clamp(TZ, 1, D - 2);
 
         // Area 怪物：需在指定半徑內
         if (Entry.Category == ESpawnCategory::Area && Entry.AreaRadius > 0)
