@@ -1,4 +1,5 @@
 #include "UInventoryWidget.h"
+#include "UEquipmentWidget.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
@@ -319,6 +320,11 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPoin
             OnSlotSwapRequested.ExecuteIfBound(DragSrcSlot, Dst);
         else if (Dst == DragSrcSlot && !CachedSlots[DragSrcSlot].IsEmpty())
             OnSlotEquipRequested.ExecuteIfBound(DragSrcSlot);
+        else if (Dst < 0 && EquipTarget.IsValid() && !CachedSlots[DragSrcSlot].IsEmpty()
+                 && !EquipTarget->GetSlotUnderMouse().IsNone())
+        {
+            OnEquipDropRequested.ExecuteIfBound(DragSrcSlot, EquipTarget->GetSlotUnderMouse());
+        }
         else if (Dst < 0 && PairedWidget.IsValid())
         {
             // 2026-06-23：跨欄拖曳——自己範圍內沒命中，改查 PairedWidget（UChestWidget 用）

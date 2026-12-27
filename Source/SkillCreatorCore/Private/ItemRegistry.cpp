@@ -207,6 +207,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     }
 
     Set(MakeBlock(EItemId::BlockSnow,       INVTEXT("雪塊"),   EMaterialType::Snow));
+    Set(MakeBlock(EItemId::BlockIce,        INVTEXT("冰塊"),   EMaterialType::Ice));   SetMass(EItemId::BlockIce, 0.92f);   // 放置後仍是冰，遇熱融化（現象系統）
     Set(MakeBlock(EItemId::BlockRedClay,    INVTEXT("紅土"),   EMaterialType::Red_Clay));
     Set(MakeBlock(EItemId::BlockMoss,       INVTEXT("苔蘚"),   EMaterialType::Moss));
     Set(MakeBlock(EItemId::BlockGlowFungus, INVTEXT("螢光菌"), EMaterialType::Glow_Fungus));
@@ -217,6 +218,15 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::MaterialSpiderSilk,  INVTEXT("蛛絲")));
     Set(MakeBlock(EItemId::BlockLimestone,    INVTEXT("石灰岩"), EMaterialType::Limestone));
     Set(MakeMat(EItemId::FragmentCrystal,     INVTEXT("水晶碎片")));
+    // 2026-12-27 無用材料的用途（質量為【我補的】kg）
+    Set(MakeMat(EItemId::MaterialGrassRope,   INVTEXT("草繩")));       SetMass(EItemId::MaterialGrassRope, 0.05f);
+    Set(MakeMat(EItemId::MaterialRope,        INVTEXT("繩索")));       SetMass(EItemId::MaterialRope, 0.1f);
+    Set(MakeMat(EItemId::MaterialBottle,      INVTEXT("玻璃瓶")));     SetMass(EItemId::MaterialBottle, 0.2f);
+    Set(MakeMat(EItemId::MaterialGunpowder,   INVTEXT("火藥")));       SetMass(EItemId::MaterialGunpowder, 0.1f);
+    { FItemData Bomb = MakeConsumable(EItemId::ConsumableBomb, INVTEXT("炸藥")); Bomb.Mass = 0.5f; Set(MoveTemp(Bomb)); }   // 左鍵丟出，3 秒後小爆炸
+    Set(MakeMat(EItemId::MaterialHide,        INVTEXT("獸皮")));       SetMass(EItemId::MaterialHide, 0.5f);
+    Set(MakeMat(EItemId::MaterialLeather,     INVTEXT("皮革")));       SetMass(EItemId::MaterialLeather, 0.3f);
+    Set(MakeBlock(EItemId::BlockCrystalLamp,  INVTEXT("魔晶燈"),     EMaterialType::Crystal_Lamp));  SetMass(EItemId::BlockCrystalLamp, 2.6f);
     Set(MakeMat(EItemId::FragmentLimestone,   INVTEXT("石灰岩碎片")));
     // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
     struct FFrag { EItemId Id; const TCHAR* Name; };
@@ -227,7 +237,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
         { EItemId::FragmentBrick, TEXT("燒磚碎片") }, { EItemId::FragmentSandstone, TEXT("砂岩碎片") }, { EItemId::FragmentPermafrost, TEXT("永凍土碎片") },
         { EItemId::FragmentAncientStone, TEXT("古岩碎片") }, { EItemId::FragmentGravel, TEXT("礫石碎片") }, { EItemId::FragmentGlass, TEXT("玻璃碎片") },
         { EItemId::FragmentSnow, TEXT("雪碎片") }, { EItemId::FragmentRedClay, TEXT("紅土碎片") }, { EItemId::FragmentMoss, TEXT("苔蘚碎片") },
-        { EItemId::FragmentGlowFungus, TEXT("螢光菌碎片") },
+        { EItemId::FragmentGlowFungus, TEXT("螢光菌碎片") }, { EItemId::FragmentIce, TEXT("冰碎片") },
     };
     for (const FFrag& F : Frags) Set(MakeMat(F.Id, FText::FromString(F.Name)));
 
@@ -262,7 +272,9 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
             case EGearTool::Drill:   D.ToolCategory = EToolCategory::Drill;   D.WeaponCategories.Add(EWeaponCategory::Drill);   D.DrillPower = Info.Power; break;
             case EGearTool::Saw:     D.ToolCategory = EToolCategory::Saw;     D.WeaponCategories.Add(EWeaponCategory::Saw);     break;
             case EGearTool::Hammer:  D.ToolCategory = EToolCategory::Hammer;  break;     // 工具的錘 ≠ 武器類別的鎚
-            default: break;
+            case EGearTool::Sword:   // G4：劍是武器（不是採集工具）；舊 ID 的木劍、石劍保留原資料
+                D.bIsTool = false; D.MiningSpeedMult = 1.f; D.bIsWeapon = true; D.AtkMult = GearData::SwordAtkMult(GM);
+                D.WeaponCategories.Add(EWeaponCategory::Sword); break;            default: break;
             }
             if (bLegacy)
             {

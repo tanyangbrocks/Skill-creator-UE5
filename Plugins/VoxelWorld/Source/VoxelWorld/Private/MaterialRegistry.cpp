@@ -117,7 +117,7 @@ static const FMaterialData GMatData[] =
 
     // ── 2026-12-25 新增（元素反應補完；數值【我補的，待確認】，見 docs/設定-元素作用與克制.md §七之二與 §九）──
     // ID 19 — Ice（冰）：Density 0.92；Melt→Water；Slippery 0.8（很滑）；Brittleness 1.6（易碎）；ElecCond 0.1
-    { P::Static, 0.92f, false, 0,   0,   E::Ice,   true,  1.f,  0, 0.3f, 0.2f, 200, I::None,          true,  EMaterialCategory::None,  1.6f,
+    { P::Static, 0.92f, false, 0,   0,   E::Ice,   true,  1.f,  0, 0.3f, 0.2f, 200, I::FragmentIce,   true,  EMaterialCategory::None,  1.6f,
       -1.f, M::Water, M::Air, 0.1f, 0,
       1.0f, 0.f, 1.0f, 1.0f, 0, M::Air,
       EC::None, 1.0f, 0.f, 0.8f, 0.05f },
@@ -211,6 +211,9 @@ static const FMaterialData GMatData[] =
       -1.f, M::Air, M::Air, 0.f, 0, 1.0f, 0.f, 1.0f, 1.0f, 0, M::Gravel },
     // ID 50 — Limestone（石灰岩）：Density 2.5；硬度 2.0
     { P::Static, 2.5f, false, 0, 0, E::Earth, true, 2.0f, 1, 1.0f, 0.f, 255, I::FragmentLimestone, false, EMaterialCategory::Stone, 1.1f },
+    // ID 51 — Crystal_Lamp（魔晶燈）：【我補的，待確認】Density 2.6；硬度 2.0；抗爆 1.0；亮度 15（比水晶 8 亮、與火把 14 同級偏亮）；易碎 1.8；光元素；半透明 120；不碎成碎片（直接掉魔晶燈）
+    { P::Static, 2.6f, false, 0, 0, E::Light, true, 2.0f, 0, 1.0f, 0.f, 120, I::None, false, EMaterialCategory::Stone, 1.8f,
+      -1.f, M::Air, M::Air, 0.1f, 15 },
 };
 
 static constexpr uint8 GMatDataCount = (uint8)(sizeof(GMatData) / sizeof(GMatData[0]));
@@ -293,6 +296,7 @@ static const FLinearColor GMatColors[] =
     FLinearColor(0.92f, 0.92f, 0.92f, 0.78f),  // 48: Cobweb (白，半透明)
     FLinearColor(0.62f, 0.58f, 0.50f, 1.f),    // 49: Stalactite (灰褐)
     FLinearColor(0.78f, 0.75f, 0.68f, 1.f),    // 50: Limestone (米灰)
+    FLinearColor(0.80f, 0.70f, 1.00f, 0.80f),  // 51: Crystal_Lamp (淡紫白，微透)
 };
 
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
@@ -461,6 +465,7 @@ FSoftObjectPath FMaterialRegistry::GetPhysicalMaterialPath(EMaterialType Mat)
     case EMaterialType::Cobweb:           return PHYS_MAT_PATH("PM_Default");
     case EMaterialType::Stalactite:       return PHYS_MAT_PATH("PM_Limestone");
     case EMaterialType::Limestone:        return PHYS_MAT_PATH("PM_Limestone");
+    case EMaterialType::Crystal_Lamp:     return PHYS_MAT_PATH("PM_Crystal");
     default:                              return PHYS_MAT_PATH("PM_Default");
     }
 #undef PHYS_MAT_PATH
@@ -495,6 +500,7 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
     case EMaterialType::Cobweb:     Out.Add(FItemDrop(EItemId::MaterialSpiderSilk, 1, 1)); break;
     case EMaterialType::Stalactite: Out.Add(FItemDrop(EItemId::BlockLimestone, 1, 1)); break;
     case EMaterialType::Limestone:  Out.Add(FItemDrop(EItemId::BlockLimestone, 1, 1)); break;
+    case EMaterialType::Crystal_Lamp: Out.Add(FItemDrop(EItemId::BlockCrystalLamp, 1, 1)); break;
     case EMaterialType::Wood_Cherry:
         Out.Add(FItemDrop(EItemId::OakLog, 1, 1));   // 櫻花木原木物品還沒建，先掉橡木原木
         break;
@@ -554,6 +560,7 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         break;
     case EMaterialType::Glass:         Out.Add(FItemDrop(EItemId::MaterialGlass, 1, 1)); break;
     case EMaterialType::Snow:          Out.Add(FItemDrop(EItemId::BlockSnow, 1, 1)); break;
+    case EMaterialType::Ice:           Out.Add(FItemDrop(EItemId::BlockIce, 1, 1)); break;   // G6：冰原本挖不到
     case EMaterialType::Red_Clay:      Out.Add(FItemDrop(EItemId::BlockRedClay, 1, 1)); break;
     case EMaterialType::Moss:          Out.Add(FItemDrop(EItemId::BlockMoss, 1, 1)); break;
     case EMaterialType::Glow_Fungus:   Out.Add(FItemDrop(EItemId::BlockGlowFungus, 1, 1)); break;

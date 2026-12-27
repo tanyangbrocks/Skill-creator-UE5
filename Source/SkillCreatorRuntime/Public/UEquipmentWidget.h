@@ -22,12 +22,28 @@ public:
 
     void Refresh(const UEquipmentComponent* Equip);
 
+    // 滑鼠目前在哪個裝備欄格子上（拖曳裝備用；沒有回 NAME_None）
+    FName GetSlotUnderMouse() const;
+
+    // 2026-12-27：從裝備欄拖回背包。SetInventoryTarget 設定後，拖曳裝備欄的裝備、放在背包某一格時觸發（HUD 負責實際移動）
+    TDelegate<void(FName EquipSlotId, int32 BagIndex)> OnUnequipDropRequested;
+    void SetInventoryTarget(class UInventoryWidget* Target) { InventoryTarget = Target; }
+
 protected:
     virtual void NativeOnInitialized() override;
+    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
     TObjectPtr<UVerticalBox> SlotList;
     TArray<TObjectPtr<UEquipmentSlotWidget>> SlotWidgets;
+
+    TWeakObjectPtr<class UInventoryWidget> InventoryTarget;
+    TMap<FName, EItemId> CachedEquipped;
+    TObjectPtr<UBorder> DragIcon = nullptr;
+    FName     DragSlot;               // 正在按住的裝備欄格（NAME_None＝沒有）
+    FVector2D DragStartPos = FVector2D::ZeroVector;
+    bool      bDragActive = false;    // 移動超過 6 像素才算拖曳（否則維持原本「點一下卸下」）
+    bool      bWasMouseDown = false;
 
     TObjectPtr<UBorder>    TooltipPanel = nullptr;
     TObjectPtr<UTextBlock> TooltipText  = nullptr;

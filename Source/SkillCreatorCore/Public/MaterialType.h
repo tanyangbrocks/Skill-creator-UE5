@@ -77,6 +77,7 @@ enum class EMaterialType : uint8
     Cobweb          = 48,  // 蛛網（可穿越、黏滯、可燃）
     Stalactite      = 49,  // 鐘乳石（易碎；破壞留礫石）
     Limestone       = 50,  // 石灰岩（石類）
+    Crystal_Lamp    = 51,  // 魔晶燈（水晶＋玻璃做成；亮度 15；2026-12-27）
     // 繼續追加，不要重編已有 ID
     Count    UMETA(Hidden)
 };

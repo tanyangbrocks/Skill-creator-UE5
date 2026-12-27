@@ -10,6 +10,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "DropTable.h"
 #include "Misc/AutomationTest.h"
 #include "GridPos.h"
 #include "ItemRegistry.h"
@@ -514,7 +515,10 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
             Seen.Add((int32)Id);
             const FItemData& D = FItemRegistry::Get(Id);
             TestEqual(TEXT("登錄表的 Id 與公式一致"), (int32)D.Id, (int32)Id);
-            TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
+            if ((EGearTool)t == EGearTool::Sword)
+                TestTrue(TEXT("劍是有名稱的武器"), !D.DisplayName.IsEmpty() && D.bIsWeapon && D.AtkMult >= 1.f && D.WeaponCategories.Contains(EWeaponCategory::Sword));
+            else
+                TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
             EGearTool OT; EGearMaterial OM;
             if (DecodeGearTool(Id, OT, OM)) { ++Generated; TestTrue(TEXT("反查一致"), OT == (EGearTool)t && OM == (EGearMaterial)m); }
         }
@@ -734,6 +738,88 @@ bool FRecipeLogToPlankTest::RunTest(const FString&)
     TestTrue(TEXT("橡木原木可燒木炭（熔爐）"), CharLog && CharLog->Stations == RecipeStation::Furnace);
     TestEqual(TEXT("木頭方塊顯示木板"), FItemRegistry::Get(EItemId::BlockWood).DisplayName.ToString(), FString(TEXT("木板")));
     TestEqual(TEXT("橡木原木名稱不變"), FItemRegistry::Get(EItemId::OakLog).DisplayName.ToString(), FString(TEXT("橡木原木")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeG7UsesTest, "SkillCreatorCore.Recipe.G7Uses",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeG7UsesTest::RunTest(const FString&)
+{
+    auto Has = [](EItemId Out, EItemId In, int32 InCount, uint8 Stations) {
+        for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+            if (R.Output == Out && R.Stations == Stations)
+                for (const FRecipeInput& I : R.Inputs) if (I.ItemId == In && I.Count == InCount) return true;
+        return false;
+    };
+    TestTrue(TEXT("3 雜草 → 草繩（徒手）"), Has(EItemId::MaterialGrassRope, EItemId::Weed, 3, 0));
+    TestTrue(TEXT("3 蛛絲 → 繩索（徒手）"), Has(EItemId::MaterialRope, EItemId::MaterialSpiderSilk, 3, 0));
+    TestTrue(TEXT("玻璃 → 玻璃瓶（熔爐）"), Has(EItemId::MaterialBottle, EItemId::MaterialGlass, 1, RecipeStation::Furnace));
+    TestTrue(TEXT("硫磺＋木炭 → 火藥（工作臺）"), Has(EItemId::MaterialGunpowder, EItemId::OreSulfur, 2, RecipeStation::Workbench));
+    TestTrue(TEXT("火藥＋繩索 → 炸藥"), Has(EItemId::ConsumableBomb, EItemId::MaterialRope, 1, RecipeStation::Workbench));
+    TestTrue(TEXT("火藥＋草繩 → 炸藥"), Has(EItemId::ConsumableBomb, EItemId::MaterialGrassRope, 2, RecipeStation::Workbench));
+    TestTrue(TEXT("水晶＋玻璃 → 魔晶燈"), Has(EItemId::BlockCrystalLamp, EItemId::MaterialCrystal, 1, RecipeStation::Workbench));
+    TestTrue(TEXT("炸藥是消耗品"), FItemRegistry::Get(EItemId::ConsumableBomb).bIsConsumable);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDropTableTest, "SkillCreatorCore.Drops.Table",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDropTableTest::RunTest(const FString&)
+{
+    for (int32 I = 0; I < 4; ++I)
+        TestNotNull(*FString::Printf(TEXT("敵人型態 %d 有掉落表"), I), FDropTableRegistry::Find(FDropTableRegistry::EnemyTableId(I)));
+    for (const TCHAR* Id : { TEXT("chest_village"), TEXT("chest_citystate"), TEXT("chest_liberation") })
+        TestNotNull(*FString::Printf(TEXT("寶箱表 %s"), Id), FDropTableRegistry::Find(Id));
+    TestEqual(TEXT("查不到表回空"), FDropTableRegistry::Roll(TEXT("no_such_table"), *MakeUnique<FRandomStream>(1)).Num(), 0);
+
+    // 條目必填：物品有效、數量範圍合理、機率 0～1
+    for (const FDropTableDef& T : FDropTableRegistry::All())
+        for (const FDropEntry& E : T.Entries)
+        {
+            TestTrue(*FString::Printf(TEXT("%s：物品有效"), *T.Id.ToString()), E.Item != EItemId::None && E.Item != EItemId::COUNT);
+            TestTrue(*FString::Printf(TEXT("%s：數量範圍"), *T.Id.ToString()), E.MinCount >= 1 && E.MaxCount >= E.MinCount);
+            TestTrue(*FString::Printf(TEXT("%s：機率"), *T.Id.ToString()), E.Chance > 0.f && E.Chance <= 1.f);
+        }
+
+    // 機率 1 的條目一定掉、數量落在範圍內；機率 0.05 的大量抽樣約 5%
+    FRandomStream Rng(12345);
+    for (int32 I = 0; I < 50; ++I)
+    {
+        bool bIron = false;
+        for (const FRolledDrop& R : FDropTableRegistry::Roll(TEXT("chest_citystate"), Rng))
+            if (R.Item == EItemId::IngotIron) { bIron = true; TestTrue(TEXT("鐵錠 1～4"), R.Count >= 1 && R.Count <= 4); }
+        TestTrue(TEXT("城邦寶箱必掉鐵錠"), bIron);
+    }
+    int32 Hits = 0; const int32 N = 4000;
+    for (int32 I = 0; I < N; ++I)
+        for (const FRolledDrop& R : FDropTableRegistry::Roll(TEXT("enemy_heavy"), Rng))
+            if (R.Item == EItemId::OreMagicCrystal) ++Hits;
+    TestTrue(TEXT("重裝魔晶約 5%"), FMath::Abs(Hits / static_cast<float>(N) - 0.05f) < 0.02f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeatherChainTest, "SkillCreatorCore.Recipe.LeatherChain",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FLeatherChainTest::RunTest(const FString&)
+{
+    auto Need = [](EItemId Out, EItemId In, int32 N) {
+        for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+            if (R.Output == Out) for (const FRecipeInput& I : R.Inputs) if (I.ItemId == In && I.Count == N) return true;
+        return false;
+    };
+    TestTrue(TEXT("2 獸皮 → 皮革"), Need(EItemId::MaterialLeather, EItemId::MaterialHide, 2));
+    TestTrue(TEXT("皮頭盔 5 皮革"), Need(EItemId::EquipLeatherHelmet, EItemId::MaterialLeather, 5));
+    TestTrue(TEXT("皮鎧甲 8 皮革"), Need(EItemId::EquipLeatherArmor,  EItemId::MaterialLeather, 8));
+    TestTrue(TEXT("皮褲 7 皮革"),   Need(EItemId::EquipLeatherPants,  EItemId::MaterialLeather, 7));
+    TestTrue(TEXT("皮靴 4 皮革"),   Need(EItemId::EquipLeatherBoots,  EItemId::MaterialLeather, 4));
+    // 獸皮來源：每種戰鬥型態都可能掉；牛、馬直接掉皮革
+    FRandomStream Rng(777);
+    auto Drops = [&](const TCHAR* Table, EItemId Item) { for (int32 I = 0; I < 400; ++I) for (const FRolledDrop& R : FDropTableRegistry::Roll(Table, Rng)) if (R.Item == Item) return true; return false; };
+    for (const TCHAR* T : { TEXT("enemy_melee"), TEXT("enemy_ranged"), TEXT("enemy_patrol"), TEXT("enemy_heavy") })
+        TestTrue(*FString::Printf(TEXT("%s 會掉獸皮"), T), Drops(T, EItemId::MaterialHide));
+    TestTrue(TEXT("野牛掉皮革"), Drops(TEXT("beast_wild_ox"), EItemId::MaterialLeather));
+    TestTrue(TEXT("野馬掉皮革"), Drops(TEXT("beast_wild_horse"), EItemId::MaterialLeather));
+    TestFalse(TEXT("野牛不掉獸皮"), Drops(TEXT("beast_wild_ox"), EItemId::MaterialHide));
     return true;
 }
 

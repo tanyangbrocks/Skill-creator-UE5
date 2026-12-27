@@ -19,6 +19,7 @@ class SKILLCREATORRUNTIME_API UEquipmentSlotWidget : public UUserWidget
 public:
     void Setup(FName InSlotId, const FText& TypeLabel, TFunction<void(FName)> InOnClicked);
     void Refresh(EItemId Equipped);
+    FName GetSlotId() const { return SlotId; }
 
 protected:
     virtual void NativeOnInitialized() override;

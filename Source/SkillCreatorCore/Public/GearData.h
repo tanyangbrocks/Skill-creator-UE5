@@ -15,7 +15,7 @@ enum class EGearMaterial : uint8
     Count
 };
 
-enum class EGearTool : uint8 { Pickaxe, Axe, Shovel, Hoe, Drill, Saw, Hammer, Count };      // 鎬 斧 鏟 鋤 鑽 鋸 錘
+enum class EGearTool : uint8 { Pickaxe, Axe, Shovel, Hoe, Drill, Saw, Hammer, Sword, Count };  // 鎬 斧 鏟 鋤 鑽 鋸 錘 劍（劍是武器、不是採集工具；2026-12-27 G4 尾端追加）
 enum class EGearArmor : uint8 { Helmet, Chest, Pants, Boots, Count };                        // 頭盔 鎧甲 褲子 鞋子
 
 struct FGearMatInfo
@@ -57,7 +57,7 @@ namespace GearData
 
     inline const TCHAR* ToolName(EGearTool T)
     {
-        static const TCHAR* const N[] = { TEXT("鎬"), TEXT("斧"), TEXT("鏟"), TEXT("鋤"), TEXT("鑽"), TEXT("鋸"), TEXT("錘") };
+        static const TCHAR* const N[] = { TEXT("鎬"), TEXT("斧"), TEXT("鏟"), TEXT("鋤"), TEXT("鑽"), TEXT("鋸"), TEXT("錘"), TEXT("劍") };
         return N[(int32)T];
     }
     inline const TCHAR* ArmorName(EGearArmor A)
@@ -92,6 +92,8 @@ namespace GearData
         static const float K[] = { 0.4f, 1.2f, 0.8f, 0.3f };
         return Mat(M).Density * K[(int32)A];
     }
+    // 劍的攻擊倍率（G4，【我補的，待確認】）：1.0 ＋ （鎬力 − 0.2）× 2。沿用既有值：木 1.0、石 1.3；鑽石 2.3
+    inline float SwordAtkMult(EGearMaterial M) { return 1.f + (Mat(M).Power - 0.2f) * 2.f; }
     // 工具質量（kg）：密度 × 0.25（至少 0.1）
     inline float ToolMass(EGearMaterial M) { return FMath::Max(0.1f, Mat(M).Density * 0.25f); }
 
@@ -120,6 +122,8 @@ inline EItemId GearToolId(EGearTool T, EGearMaterial M)
     if (T == EGearTool::Pickaxe && M == EGearMaterial::Iron)  return EItemId::ToolIronPick;
     if (T == EGearTool::Axe     && M == EGearMaterial::Wood)  return EItemId::ToolBasicAxe;
     if (T == EGearTool::Shovel  && M == EGearMaterial::Wood)  return EItemId::ToolWoodShovel;
+    if (T == EGearTool::Sword   && M == EGearMaterial::Wood)  return EItemId::WeaponWoodSword;
+    if (T == EGearTool::Sword   && M == EGearMaterial::Stone) return EItemId::WeaponStoneSword;
     return static_cast<EItemId>(ItemIdRange::ToolBase + static_cast<uint16>(T) * ItemIdRange::Stride + static_cast<uint16>(M));
 }
 inline EItemId GearArmorId(EGearArmor A, EGearMaterial M)

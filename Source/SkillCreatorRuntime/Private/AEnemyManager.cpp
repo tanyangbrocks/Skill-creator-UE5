@@ -3,6 +3,7 @@
 #include "ASpellProjectile.h"
 #include "UCombatStateSubsystem.h"
 #include "UDroppedItemManager.h"
+#include "DropTable.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
@@ -99,17 +100,26 @@ void AEnemyManager::Tick(float DeltaTime)
 
                 if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
                 {
-                    // 依腳下方塊決定掉落物；無法取得世界時 fallback 到碎石
-                    EItemId DropItem = EItemId::FragmentStone;
-                    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
-                        if (FTileWorld3D* TW = VW->GetTileWorld())
-                        {
-                            EItemId Frag = FMaterialRegistry::GetFragmentItem(
-                                static_cast<EMaterialType>(
-                                    TW->GetTile(E->GridPosition.X, E->GridPosition.Y, E->GridPosition.Z)));
-                            if (Frag != EItemId::None) DropItem = Frag;
-                        }
-                    DropMgr->SpawnDrop(DropItem, 1, E->GridPosition);
+                    // 掉落表（2026-12-27 G8）：各戰鬥型態指向一張資料表（DropTable.cpp）；
+                    // 表上 bDropFootFragment＝相容原本「掉腳下方塊碎片」的暫行做法（無法取得世界時 fallback 到碎石）
+                    const FName TableId = FDropTableRegistry::EnemyTableId(static_cast<int32>(E->Type));
+                    const FDropTableDef* Table = FDropTableRegistry::Find(TableId);
+                    if (!Table || Table->bDropFootFragment)
+                    {
+                        EItemId DropItem = EItemId::FragmentStone;
+                        if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
+                            if (FTileWorld3D* TW = VW->GetTileWorld())
+                            {
+                                EItemId Frag = FMaterialRegistry::GetFragmentItem(
+                                    static_cast<EMaterialType>(
+                                        TW->GetTile(E->GridPosition.X, E->GridPosition.Y, E->GridPosition.Z)));
+                                if (Frag != EItemId::None) DropItem = Frag;
+                            }
+                        DropMgr->SpawnDrop(DropItem, 1, E->GridPosition);
+                    }
+                    FRandomStream DropRng(FMath::Rand());
+                    for (const FRolledDrop& R : FDropTableRegistry::Roll(TableId, DropRng))
+                        DropMgr->SpawnDrop(R.Item, R.Count, E->GridPosition);
                 }
 
                 bool bDynamic = (E->Category == ESpawnCategory::Common || E->Category == ESpawnCategory::Area);

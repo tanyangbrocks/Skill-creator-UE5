@@ -100,6 +100,21 @@ enum class EItemId : uint16
     // ── 洞窟結構（P4-5）──
     MaterialCrystal, MaterialSpiderSilk, BlockLimestone, FragmentCrystal, FragmentLimestone,
 
+    // ── 2026-12-27 無用材料的用途（docs/審查-合成與來源缺口.md G7；程式未編譯）──
+    MaterialGrassRope,  // 草繩（3 雜草）
+    MaterialRope,       // 繩索（3 蛛絲）
+    MaterialBottle,     // 玻璃瓶（玻璃；裝藥水等藥水系統做好才有用處）
+    MaterialGunpowder,  // 火藥（硫磺＋木炭）
+    ConsumableBomb,     // 炸藥（火藥＋繩；左鍵丟出，3 秒後小爆炸）
+    BlockCrystalLamp,   // 魔晶燈（水晶＋玻璃；亮度 15 的發光方塊）
+
+    // ── 2026-12-27 G2 獸皮與皮革（皮革裝備的來源）──
+    MaterialHide,       // 獸皮（魔獸掉落）
+    MaterialLeather,    // 皮革（2 獸皮；牛、馬等直接掉）
+
+    // ── 2026-12-27 G6 冰塊（冰地形原本挖不到）──
+    BlockIce, FragmentIce,
+
     COUNT UMETA(Hidden),
 };
 

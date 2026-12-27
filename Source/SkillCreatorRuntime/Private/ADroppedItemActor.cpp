@@ -1,4 +1,5 @@
 #include "ADroppedItemActor.h"
+#include "APhysicalItemActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -25,34 +26,20 @@ void ADroppedItemActor::Init(EItemId InId, int32 InCount)
     Count  = FMath::Max(1, InCount);
     Age    = 0.f;
 
-    // 2026-12-27：先前沒有指定網格，掉落物是空的、世界裡看不見。查找順序同 APhysicalItemActor::Init：
-    // 素材登記表 → FItemData::MeshPath → 慣例路徑 /Game/Items/SM_{名稱} → 引擎基本形狀。
-    const FItemData& Data = FItemRegistry::Get(InId);
-    UStaticMesh* Mesh = nullptr;
-    FString Name;
-    if (const UEnum* E = StaticEnum<EItemId>())
-    {
-        Name = E->GetNameStringByValue((int64)InId);
-        if (Name == TEXT("None")) Name.Reset();
-    }
-    if (!Name.IsEmpty())
-    {
-        if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get()) Mesh = Reg->ResolveItemMesh(FName(*Name));
-    }
-    if (!Mesh && !Data.MeshPath.IsNull()) Mesh = Cast<UStaticMesh>(Data.MeshPath.TryLoad());
-    if (!Mesh && !Name.IsEmpty()) Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Items/SM_%s.SM_%s"), *Name, *Name));
-    if (!Mesh) Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    // 掉落物顯示該物品「實體物品」模型的縮小版（2026-12-27）：模型與實體物品共用同一個查找
+    constexpr float DropScaleVsPhysical = 0.6f;   // 【我補的】掉落物是實體物品的 60% 大小
+    bool bBasicShape = false;
+    UStaticMesh* Mesh = APhysicalItemActor::ResolveItemDisplayMesh(InId, bBasicShape);
     if (Mesh)
     {
         MeshComp->SetStaticMesh(Mesh);
-        // 不論來源模型多大，縮到最長邊約 0.3 格（30 公分），免得太大或太小看不見
-        const float Longest = FMath::Max(1.f, Mesh->GetBounds().BoxExtent.GetMax() * 2.f);
-        MeshComp->SetRelativeScale3D(FVector(30.f / Longest));
-        MeshComp->SetVisibility(true);
+        const float Base = bBasicShape ? (6.25f * 1.5f / 100.f) : 1.f;   // 與 APhysicalItemActor::Init 相同的基準
+        MeshComp->SetRelativeScale3D(FVector(Base * DropScaleVsPhysical));
     }
-    UE_LOG(LogTemp, Log, TEXT("[DropDiag] 掉落物 %s ×%d 位置=(%.0f,%.0f,%.0f)公分 網格=%s"),
-        Name.IsEmpty() ? TEXT("?") : *Name, Count, GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z,
-        Mesh ? *Mesh->GetName() : TEXT("無"));
+    // 2026-12-27 診斷（我們這邊加的）：記下掉落物用了哪個網格，方便對照「世界裡看不見」
+    UE_LOG(LogTemp, Log, TEXT("[DropDiag] 掉落物 item=%d ×%d 位置=(%.0f,%.0f,%.0f)公分 網格=%s 基本形狀=%d"),
+        (int32)InId, Count, GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z,
+        Mesh ? *Mesh->GetName() : TEXT("無"), bBasicShape ? 1 : 0);
 }
 
 bool ADroppedItemActor::CanPickup(FVector PlayerWorldPos) const
