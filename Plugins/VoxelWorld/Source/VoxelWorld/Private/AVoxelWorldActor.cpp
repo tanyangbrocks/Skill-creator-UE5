@@ -1,5 +1,8 @@
 #include "AVoxelWorldActor.h"
 #include "FarTerrainMesher.h"
+#include "StructurePlanner.h"
+#include "StructureDef.h"
+#include "StructureTemplate.h"
 #include "RenderCore.h"
 #include "RHI.h"
 #include "RHIStats.h"
@@ -364,7 +367,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         GFlagNoLightGate = FParse::Param(FCommandLine::Get(), TEXT("NoLightGate"));
         GFlagNoEvict     = FParse::Param(FCommandLine::Get(), TEXT("NoEvict"));
         GFlagHideTerrain = FParse::Param(FCommandLine::Get(), TEXT("HideTerrain"));
-        GFlagLodOn       = FParse::Param(FCommandLine::Get(), TEXT("LodOn"));
+        GFlagLodOn       = !FParse::Param(FCommandLine::Get(), TEXT("NoLod"));   // 2026-12-27 起預設開（基準測試 wp0～2 平均每幀 250～470ms → 88～107ms）；-NoLod 關閉。舊的「卡在第一幀」是殘留 llama-server 吃滿提交記憶體，非分級造成
         GFlagNoOcclusion = FParse::Param(FCommandLine::Get(), TEXT("NoOcclusion"));
         GFlagNoShadow    = FParse::Param(FCommandLine::Get(), TEXT("NoShadow"));
         {
@@ -1608,13 +1611,22 @@ namespace
         TMap<FIntPoint, FLodStat> L1Stat;
         TArray<FLodJob> L1Jobs;
         TSet<FIntPoint> FarBuilt, FarInflight;
+        TSet<FIntPoint> FarRedo;                 // 已建好但結構精確快取剛完成，要重建的遠景補丁
+        // 結構精確快取（B）：同時最多 1 個背景工作（算力預算＝1 條執行緒），完成後重建覆蓋到的補丁
+        TSharedPtr<FFarStructCache> StructCache = MakeShared<FFarStructCache>();
+        TSet<FName> StructTried;
+        TFuture<TSharedPtr<FFarStructShape>> StructFut;
+        bool bStructBusy = false;
+        FStructurePlacement StructP;
+        double StructStart = 0.0, StructChunkMs = 0.0, LastFarDiag = 0.0;
+        int32 StructChunks = 0, StructDone = 0;
         TMap<FIntPoint, FLodStat> FarStat;
         TArray<FIntPoint> FarWanted;
         TArray<FLodJob> FarJobs;
         double L1BuildMsMax = 0.0, FarBuildMsMax = 0.0, L1CaptureMsMax = 0.0;
         int32 ToL1 = 0, ToL0 = 0, L1Applied = 0, FarApplied = 0;
         double LastLog = 0.0, LastSeamLog = 0.0;
-        bool bEnabled = GFlagLodOn;   // 預設關：先確認遊戲能正常開；F12 才開（2026-12-26 實測打包版卡在第一幀，原因待查）
+        bool bEnabled = GFlagLodOn;   // 預設開（-NoLod 關）；F12 可切換
     };
     TUniquePtr<FLodState> GLod;
 
@@ -1794,24 +1806,46 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
             L.FarStat.Add(P, St);
         }
     }
+    // ── 結構精確快取（B）完成：存進快取並讓覆蓋到的遠景補丁重建 ──────────────────────
+    if (L.bStructBusy && L.StructFut.IsReady())
+    {
+        TSharedPtr<FFarStructShape> Shape = L.StructFut.Get();
+        L.bStructBusy = false;
+        if (Shape.IsValid())
+        {
+            const int32 Reach = L.StructP.Radius + (int32)(16 * StructureScale::Linear) + 8;
+            int32 Marked = 0;
+            for (int32 px = LodFloorDiv(L.StructP.Center.X - Reach, LodFarPatch); px <= LodFloorDiv(L.StructP.Center.X + Reach, LodFarPatch); ++px)
+            for (int32 pz = LodFloorDiv(L.StructP.Center.Z - Reach, LodFarPatch); pz <= LodFloorDiv(L.StructP.Center.Z + Reach, LodFarPatch); ++pz)
+                if (L.FarBuilt.Contains(FIntPoint(px, pz))) { L.FarRedo.Add(FIntPoint(px, pz)); ++Marked; }
+            const int32 NCells = Shape->Cells.Num();
+            L.StructCache->Add(L.StructP.StructureId, Shape);
+            ++L.StructDone;
+            UE_LOG(LogTemp, Log, TEXT("[FarDiag] 精確快取完成 結構=%s 覆蓋格=%d chunk=%d(-1＝讀磁碟) chunk合計=%.0fms 實際耗時=%.1fs 重建補丁=%d 已快取結構=%d"),
+                *L.StructP.StructureId.ToString(), NCells, L.StructChunks, L.StructChunkMs, Now - L.StructStart, Marked, L.StructCache->Num());
+        }
+    }
+
     // 派發遠圈建構（由近到遠）
     {
         int32 Dispatched = 0;
         const int32 Budget = bHoldingPlayer ? 4 : 2;
         const int32 Seed = WorldSeed, WH = TileWorld.Height;
         const FStructurePlanner* Planner = GetMapGenerator().GetStructurePlanner();
+        const TSharedPtr<FFarStructCache> SCache = L.StructCache;
         while (Dispatched < Budget && L.FarWanted.Num() > 0)
         {
             const FIntPoint P = L.FarWanted[0];
             L.FarWanted.RemoveAt(0, 1, EAllowShrinking::No);
-            if (L.FarBuilt.Contains(P) || L.FarInflight.Contains(P)) continue;
+            if ((L.FarBuilt.Contains(P) && !L.FarRedo.Contains(P)) || L.FarInflight.Contains(P)) continue;
+            L.FarRedo.Remove(P);
             L.FarInflight.Add(P);
             FLodJob Job; Job.Key = P;
-            Job.Fut = Async(EAsyncExecution::ThreadPool, [Seed, WH, P, Planner]() -> FLodMeshResult
+            Job.Fut = Async(EAsyncExecution::ThreadPool, [Seed, WH, P, Planner, SCache]() -> FLodMeshResult
             {
                 const double T0 = FPlatformTime::Seconds();
                 FLodMeshResult R;
-                R.Set = FFarTerrainMesher::BuildPatch(Seed, WH, P.X, P.Y, LodFarPatch, LodFarStep, LodFarDrop, nullptr, Planner);
+                R.Set = FFarTerrainMesher::BuildPatch(Seed, WH, P.X, P.Y, LodFarPatch, LodFarStep, LodFarDrop, nullptr, Planner, SCache.Get());
                 R.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;
                 return R;
             });
@@ -1922,6 +1956,56 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         }
     }
 
+    // ── 結構精確快取（B）：挑最近、還沒算過的結構，同時最多 1 個背景工作；＋玩家端 [FarDiag] 診斷（3 秒節流）──
+    if (const FStructurePlanner* SPlanner = GetMapGenerator().GetStructurePlanner())
+    {
+        const int32 RoutT = (int32)(LodFarOuterUnits * G);
+        const bool bDiag = (Now - L.LastFarDiag) > 3.0;
+        if ((!L.bStructBusy && L.bEnabled) || bDiag)
+        {
+            TArray<FStructurePlacement> Ps = SPlanner->PlacementsNear(PTX, PTZ, RoutT);
+            auto HDist = [&](const FStructurePlacement& P) { const double DX = (double)P.Center.X - PTX, DZ = (double)P.Center.Z - PTZ; return FMath::Sqrt(DX * DX + DZ * DZ); };
+            Ps.Sort([&](const FStructurePlacement& A, const FStructurePlacement& B) { return HDist(A) - A.Radius < HDist(B) - B.Radius; });
+            if (!L.bStructBusy && L.bEnabled)
+                for (const FStructurePlacement& P : Ps)
+                {
+                    const int32 DI = SPlanner->FindDefIndex(P.DefId);
+                    if (DI < 0) continue;
+                    const FStructureDef& Def = SPlanner->GetDefs()[DI];
+                    if (!Def.bDrawInFarView || (Def.Layer != EStructureLayer::Surface && Def.Layer != EStructureLayer::Sky)) continue;
+                    if (L.StructTried.Contains(P.StructureId) || L.StructCache->Find(P.StructureId).IsValid()) continue;
+                    L.StructTried.Add(P.StructureId);
+                    L.StructP = P; L.bStructBusy = true; L.StructStart = Now; L.StructChunks = 0; L.StructChunkMs = 0.0;
+                    const int32 Seed2 = WorldSeed, WH2 = TileWorld.Height;
+                    TArray<FSurfaceWaterPool::FPoolDesc> Pools = GetMapGenerator().GetWaterPoolsForDiag();
+                    const FStructureStateTable* States = GetMapGenerator().GetStructureStates();
+                    double* PMs = &L.StructChunkMs; int32* PCh = &L.StructChunks;   // 工作完成前 GLod 不會被換掉（換掉時 Future 於解構時等待）
+                    L.StructFut = Async(EAsyncExecution::ThreadPool, [P, Seed2, WH2, Pools = MoveTemp(Pools), SPlanner, States, PMs, PCh]() -> TSharedPtr<FFarStructShape>
+                    {
+                        return FFarStructCache::GenerateExact(P, Seed2, WH2, LodFarStep, Pools, SPlanner, States, PMs, PCh);
+                    });
+                    break;
+                }
+            if (bDiag)
+            {
+                L.LastFarDiag = Now;
+                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 全域 Grain=%d 下沉=%d tile 補丁=%d tile 取樣間距=%d tile(%.2f格) 近圈資料半徑 Rin=%d tile(%.1f格) 遠圈最遠=%.0f格 換級進入/離開=%.0f/%.0f格 玩家=(%d,%d)tile (%.1f,%.1f)格 已快取結構=%d 背景工作=%s 完成數=%d 附近結構數=%d"),
+                    G, LodFarDrop, LodFarPatch, LodFarStep, (float)LodFarStep / G, StreamRadiusH * CS, (float)StreamRadiusH * CS / G, LodFarOuterUnits, LodEnterUnits, LodLeaveUnits,
+                    PTX, PTZ, (float)PTX / G, (float)PTZ / G, L.StructCache->Num(), L.bStructBusy ? *L.StructP.StructureId.ToString() : TEXT("閒置"), L.StructDone, Ps.Num());
+                int32 Shown = 0;
+                for (const FStructurePlacement& P : Ps)
+                {
+                    if (Shown++ >= 6) break;
+                    const int32 DI = SPlanner->FindDefIndex(P.DefId);
+                    const FStructureDef* Def = DI >= 0 ? &SPlanner->GetDefs()[DI] : nullptr;
+                    UE_LOG(LogTemp, Log, TEXT("[FarDiag] 附近結構 %s 定義=%s 水平距離=%.1f格 半徑=%.1f格 半高=%.1f格 中心Y=%d tile 畫遠景=%d 精確快取=%d 在近圈資料範圍內=%d"),
+                        *P.StructureId.ToString(), *P.DefId.ToString(), HDist(P) / G, (float)P.Radius / G, (float)P.HalfHeight / G, P.Center.Y,
+                        Def ? (int32)Def->bDrawInFarView : -1, (int32)L.StructCache->Find(P.StructureId).IsValid(), (int32)(HDist(P) - P.Radius < (double)StreamRadiusH * CS));
+                }
+            }
+        }
+    }
+
     // 遠圈需求清單
     {
         const int32 Rin  = StreamRadiusH * CS;                 // 資料載入半徑（tile）
@@ -1935,7 +2019,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
             const int32 Dc = FMath::Max(FMath::Abs(px * LodFarPatch + LodFarPatch / 2 - PTX), FMath::Abs(pz * LodFarPatch + LodFarPatch / 2 - PTZ));
             const bool bWanted = L.bEnabled && (Dc + LodFarPatch / 2 > Rin) && (Dc - LodFarPatch / 2 <= Rout);
             const FIntPoint P(px, pz);
-            if (bWanted && !L.FarBuilt.Contains(P) && !L.FarInflight.Contains(P)) Want.Emplace(Dc, P);
+            if (bWanted && (!L.FarBuilt.Contains(P) || L.FarRedo.Contains(P)) && !L.FarInflight.Contains(P)) Want.Emplace(Dc, P);
         }
         Want.Sort([](const TPair<int32, FIntPoint>& A, const TPair<int32, FIntPoint>& B) { return A.Key < B.Key; });
         L.FarWanted.Reset();

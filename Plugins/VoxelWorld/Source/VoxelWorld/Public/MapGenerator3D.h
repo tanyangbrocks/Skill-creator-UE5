@@ -92,11 +92,13 @@ private:
     TSharedPtr<TQueue<FPendingChunk, EQueueMode::Mpsc>>     ReadyQueue;
 
     // 純函數（thread-safe）：計算一個 chunk 的所有 tile（含礦脈/裝飾/可行進洞穴/地表水池覆寫）
+public:   // 遠景的結構精確快取（FFarStructCache）要在背景直接算 chunk，所以公開（純函數）
     static void ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
                                   const TArray<FSurfaceWaterPool::FPoolDesc>& WaterPools,
                                   TArray<FTileCell>& OutCells,
                                   const FStructurePlanner* Planner = nullptr,
                                   const FStructureStateTable* States = nullptr);
+private:
 
     // ── per-chunk 後處理（靜態，thread-safe，僅操作 OutCells buffer）──────
     static void PlaceOreVeinsInChunk(TArray<FTileCell>& Cells, FIntVector CC,

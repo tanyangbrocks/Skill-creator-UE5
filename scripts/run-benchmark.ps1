@@ -7,7 +7,7 @@ param(
   [int]$TimeoutSec = 420
 )
 $Sets = @($Sets | ForEach-Object { $_ -split ',' })
-$flagMap = @{ notsr='-NoTSR'; noclouds='-NoClouds'; notransvol='-NoTransVol'; noao='-NoAO'; base=''; noocc='-NoOcclusion'; noshadow='-NoShadow'; lod='-LodOn'; landcol='-LandscapeCollision'; nolayer=''; all='-NoOcclusion -NoShadow -LodOn' }
+$flagMap = @{ notsr='-NoTSR'; noclouds='-NoClouds'; notransvol='-NoTransVol'; noao='-NoAO'; base=''; noocc='-NoOcclusion'; noshadow='-NoShadow'; lod='-LodOn'; nolod='-NoLod'; low='-NoTSR -NoClouds -NoShadow -ExecCmds="r.ScreenPercentage 60"'; sp60='-ExecCmds="r.ScreenPercentage 60"'; ntc='-NoTSR -NoClouds'; jobs3='-MaxJobs=3'; jobs4='-MaxJobs=4'; jobs12='-MaxJobs=12'; cap1='-ApplyCap=1'; cap8='-ApplyCap=8'; landcol='-LandscapeCollision'; nolayer=''; all='-NoOcclusion -NoShadow -LodOn' }
 $saved = Join-Path (Split-Path (Split-Path (Split-Path $Exe))) 'Saved'
 $logPath = Join-Path $saved 'Logs\SkillCreatorUE5.log'
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'

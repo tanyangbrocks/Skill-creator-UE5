@@ -345,6 +345,8 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
     if (InventoryComp)
     {
         InventoryComp->Slots       = Data.InventorySlots;
+        // 存檔的背包格數可能是 0 或與現行不同（舊存檔、空存檔）；補回固定格數，否則撿東西 TryAdd 會越界崩潰（2026-12-27 閃退）
+        InventoryComp->Slots.SetNum(UInventoryComponent::TotalSize);
         InventoryComp->OffhandSlot = Data.OffhandSlot;
     }
 

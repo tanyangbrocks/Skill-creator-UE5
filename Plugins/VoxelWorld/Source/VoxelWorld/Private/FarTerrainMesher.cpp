@@ -7,6 +7,14 @@
 #include "WorldScale.h"
 #include "StructurePlanner.h"
 #include "StructureDef.h"
+#include "StructureTemplate.h"
+#include "MapGenerator3D.h"
+#include "MaterialRegistry.h"
+#include "HAL/PlatformFileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 
 using namespace RealtimeMesh;
 
@@ -24,7 +32,7 @@ namespace
 }
 
 FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeight, int32 PX, int32 PZ,
-                                                     int32 PatchTiles, int32 StepTiles, int32 DropTiles, FFarPatchStats* OutStats, const FStructurePlanner* Planner)
+                                                     int32 PatchTiles, int32 StepTiles, int32 DropTiles, FFarPatchStats* OutStats, const FStructurePlanner* Planner, const FFarStructCache* StructCache)
 {
     const FWorldNoise Noise(Seed, WorldHeight);
     const float S = WorldScale::TileSizeCm;
@@ -34,7 +42,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
     const int32 SeaLevel = Noise.SeaLevelY();
     const int32 IsleTop = Noise.IslandTopY();
 
-    struct FCol { int32 Top = 0; uint8 TopMat = 0; uint8 WallMat = 0; int32 IsleBottom = -1; };
+    struct FCol { int32 Top = 0; uint8 TopMat = 0; uint8 WallMat = 0; int32 IsleBottom = -1; int32 IsleTop = 0; uint8 IsleTopMat = (uint8)EMaterialType::Grass; };
     TArray<FCol> Cols; Cols.SetNum(W * W);
     auto CI = [&](int32 cx, int32 cz) { return (cx + 1) * W + (cz + 1); };
     for (int32 cx = -1; cx <= N; ++cx)
@@ -57,7 +65,84 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
             C.WallMat = (B.SurfaceMat == EMaterialType::Grass) ? (uint8)EMaterialType::Dirt_Dry : C.TopMat;
         }
         C.IsleBottom = Noise.IsIsland(WX, WZ) ? Noise.IslandBottomY(WX, WZ) : -1;
+        C.IsleTop = IsleTop;
     }
+
+    // ── 結構遠景輪廓（2026-12-27，取代舊的「一座一個方塊」）──────────────────────────
+    // 每個被畫的結構：有精確快取（B）就用快取的每格最高點與材質；沒有就用模板取樣（A）：
+    // 在每個遠景格的中心，由高往低每 tile 呼叫 EvalStructureCell（原本材質＝自然地表以上空氣、以下為地表材質），
+    // 第一個非空氣的格就是該柱的頂。結果覆寫階梯地表的高度與材質，所以輪廓就是結構真正的形狀，
+    // 並且與近處真實結構同形（只比它低 DropTiles），不會再有突出近處地表的方塊。
+    if (Planner)
+    {
+        const int32 CX = X0 + PatchTiles / 2, CZ = Z0 + PatchTiles / 2;
+        const int32 Margin = (int32)(16 * StructureScale::Linear) + 8;
+        for (const FStructurePlacement& P : Planner->PlacementsNear(CX, CZ, PatchTiles * 3 / 4))
+        {
+            const int32 DI = Planner->FindDefIndex(P.DefId);
+            if (DI < 0) continue;
+            const FStructureDef& Def = Planner->GetDefs()[DI];
+            if (!Def.bDrawInFarView) continue;
+            const bool bSky = (Def.Layer == EStructureLayer::Sky);
+            if (!bSky && Def.Layer != EStructureLayer::Surface) continue;
+            const FStructureTemplate* Tmpl = FStructureTemplateRegistry::Find(Def.TemplateId);
+            if (!Tmpl) continue;
+            const double T0 = FPlatformTime::Seconds();
+            const TSharedPtr<const FFarStructShape> Shape = StructCache ? StructCache->Find(P.StructureId) : nullptr;
+            const int32 yLo = FMath::Max(0, P.Center.Y - P.HalfHeight - 1), yHi = P.Center.Y + P.HalfHeight + 1;
+            int32 Covered = 0, NoSolid = 0, MinTop = INT_MAX, MaxTop = INT_MIN;
+            TMap<uint8, int32> MatHist;
+            for (int32 cx = 0; cx < N; ++cx)
+            for (int32 cz = 0; cz < N; ++cz)
+            {
+                const int32 WX = X0 + cx * StepTiles + StepTiles / 2, WZ = Z0 + cz * StepTiles + StepTiles / 2;
+                if (FMath::Abs(WX - P.Center.X) > P.Radius + Margin || FMath::Abs(WZ - P.Center.Z) > P.Radius + Margin) continue;
+                FCol& C = Cols[CI(cx, cz)];
+                if (!bSky && C.TopMat == (uint8)EMaterialType::Water_Still) continue;   // 海面不畫陸地結構
+                if (bSky && C.IsleBottom < 0) continue;                                   // 沒有島就沒有島上結構
+                int32 TopY = INT_MIN; uint8 TopM = 0;
+                if (Shape.IsValid())
+                {
+                    if (const FFarStructCell* Cell = Shape->Cells.Find(FFarStructShape::Key(WX, WZ))) { TopY = Cell->Top; TopM = Cell->Mat; }
+                }
+                else
+                {
+                    const int32 Ground = bSky ? IsleTop : Noise.SurfaceY(WX, WZ);
+                    const EMaterialType GroundMat = bSky ? EMaterialType::Grass : (EMaterialType)C.TopMat;
+                    const int32 Bottom = bSky ? C.IsleBottom : INT_MAX;
+                    for (int32 y = yLo; y <= yHi; ++y)
+                    {
+                        const EMaterialType Orig = (y < Ground || y > Bottom) ? EMaterialType::Air : GroundMat;
+                        EMaterialType Out = Orig;
+                        EMaterialType Res = Orig;
+                        if (EvalStructureCell(*Tmpl, P, WX, y, WZ, Orig, (uint32)Seed, Out)) Res = Out;
+                        if (Res != EMaterialType::Air && !FMaterialRegistry::IsWater(Res)) { TopY = y; TopM = (uint8)Res; break; }
+                    }
+                }
+                if (TopY == INT_MIN) { ++NoSolid; continue; }
+                ++Covered; MinTop = FMath::Min(MinTop, TopY); MaxTop = FMath::Max(MaxTop, TopY); MatHist.FindOrAdd(TopM)++;
+                if (bSky) { C.IsleTop = FMath::Min(C.IsleTop, TopY); C.IsleTopMat = TopM; }
+                else
+                {
+                    C.Top = TopY + DropTiles; C.TopMat = TopM;
+                    C.WallMat = ((EMaterialType)TopM == EMaterialType::Grass) ? (uint8)EMaterialType::Dirt_Dry : TopM;
+                }
+            }
+            if (Covered > 0 || NoSolid > 0)
+            {
+                FString Mats;
+                MatHist.ValueSort([](int32 A, int32 B) { return A > B; });
+                int32 Shown = 0;
+                for (const TPair<uint8, int32>& KV : MatHist) { if (Shown++ >= 3) break; Mats += FString::Printf(TEXT(" %d×%d"), (int32)KV.Key, KV.Value); }
+                const float G = (float)WorldScale::GrainCurrent;
+                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 輪廓 補丁(%d,%d) 結構=%s 來源=%s 中心=(%d,%d,%d)tile 半徑=%d tile(%.1f格) 半高=%d tile(%.1f格) 覆蓋格=%d 無實體=%d 頂高=%d~%d tile 頂材質(材質×格數)=%s 下沉=%d 耗時=%.1fms"),
+                    PX, PZ, *P.StructureId.ToString(), Shape.IsValid() ? TEXT("精確快取") : TEXT("模板取樣"),
+                    P.Center.X, P.Center.Y, P.Center.Z, P.Radius, P.Radius / G, P.HalfHeight, P.HalfHeight / G,
+                    Covered, NoSolid, Covered ? MinTop : 0, Covered ? MaxTop : 0, *Mats, DropTiles, (FPlatformTime::Seconds() - T0) * 1000.0);
+            }
+        }
+    }
+
 
     TArray<FFarQuad> Quads;
     auto VoxToUE5Local = [](FVector3f V) { return FVector3f(V.X, V.Z, -V.Y); };
@@ -107,45 +192,15 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
         if (C.IsleBottom >= 0)
         {
             ++CellCount;
-            Emit(1, -1, (float)IsleTop, z0, z1, x0, x1, (uint8)EMaterialType::Grass);
+            Emit(1, -1, (float)C.IsleTop, z0, z1, x0, x1, C.IsleTopMat);
             Emit(1, +1, (float)(C.IsleBottom + 1), z0, z1, x0, x1, (uint8)EMaterialType::Stone_Cobble);
             for (const FN& Nb : Ns)
             {
                 const FCol& O = Cols[CI(cx + Nb.dx, cz + Nb.dz)];
                 if (O.IsleBottom >= 0) continue;
-                if (Nb.dx != 0) Emit(0, Nb.dx, Nb.dx > 0 ? x1 : x0, (float)IsleTop, (float)(C.IsleBottom + 1), z0, z1, (uint8)EMaterialType::Stone_Cobble);
-                else            Emit(2, Nb.dz, Nb.dz > 0 ? z1 : z0, x0, x1, (float)IsleTop, (float)(C.IsleBottom + 1), (uint8)EMaterialType::Stone_Cobble);
+                if (Nb.dx != 0) Emit(0, Nb.dx, Nb.dx > 0 ? x1 : x0, (float)C.IsleTop, (float)(C.IsleBottom + 1), z0, z1, (uint8)EMaterialType::Stone_Cobble);
+                else            Emit(2, Nb.dz, Nb.dz > 0 ? z1 : z0, x0, x1, (float)C.IsleTop, (float)(C.IsleBottom + 1), (uint8)EMaterialType::Stone_Cobble);
             }
-        }
-    }
-
-    // ── 結構遠景方塊（階段 4）：只畫 bDrawInFarView 的地表／空中結構，一座一個方塊，不畫樹與裝飾 ──
-    if (Planner)
-    {
-        const int32 CX = X0 + PatchTiles / 2, CZ = Z0 + PatchTiles / 2;
-        for (const FStructurePlacement& P : Planner->PlacementsNear(CX, CZ, PatchTiles))
-        {
-            const int32 DI = Planner->FindDefIndex(P.DefId);
-            if (DI < 0) continue;
-            const FStructureDef& Def = Planner->GetDefs()[DI];
-            if (!Def.bDrawInFarView) continue;
-            if (P.Center.X < X0 || P.Center.X >= X0 + PatchTiles || P.Center.Z < Z0 || P.Center.Z >= Z0 + PatchTiles) continue;   // 只收中心落在本塊內的
-            const float bx0 = (float)(P.Center.X - P.Radius - X0), bx1 = (float)(P.Center.X + P.Radius - X0);
-            const float bz0 = (float)(P.Center.Z - P.Radius - Z0), bz1 = (float)(P.Center.Z + P.Radius - Z0);
-            float yTop, yBot;
-            if (Def.Layer == EStructureLayer::Sky) { yTop = (float)(IsleTop - P.HalfHeight * 2); yBot = (float)IsleTop; }
-            else
-            {
-                const int32 Surf = Noise.SurfaceY(P.Center.X, P.Center.Z) + DropTiles;
-                yTop = (float)(Surf - P.HalfHeight); yBot = (float)(Surf + 2);
-            }
-            const uint8 M = (uint8)Def.FarMat;
-            Emit(1, -1, yTop, bz0, bz1, bx0, bx1, M);
-            Emit(0, +1, bx1, yTop, yBot, bz0, bz1, M);
-            Emit(0, -1, bx0, yTop, yBot, bz0, bz1, M);
-            Emit(2, +1, bz1, bx0, bx1, yTop, yBot, M);
-            Emit(2, -1, bz0, bx0, bx1, yTop, yBot, M);
-            ++CellCount;
         }
     }
 
@@ -174,4 +229,96 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
     }
     if (OutStats) { OutStats->Cells = CellCount; OutStats->Triangles = TriBuilder.Num(); }
     return MoveTemp(StreamSet);
+}
+
+// ============================================================
+// 結構精確快取（B）
+// ============================================================
+TSharedPtr<const FFarStructShape> FFarStructCache::Find(FName Id) const
+{
+    FScopeLock Lock(&Mutex);
+    if (const TSharedPtr<const FFarStructShape>* P = Map.Find(Id)) return *P;
+    return nullptr;
+}
+void FFarStructCache::Add(FName Id, TSharedPtr<const FFarStructShape> Shape)
+{
+    FScopeLock Lock(&Mutex);
+    Map.Add(Id, MoveTemp(Shape));
+}
+int32 FFarStructCache::Num() const { FScopeLock Lock(&Mutex); return Map.Num(); }
+
+FString FFarStructCache::DiskPath(int32 Seed, const FStructurePlacement& P)
+{
+    FString Id = P.StructureId.ToString();
+    for (TCHAR& Ch : Id) if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-')) Ch = TEXT('_');
+    return FPaths::ProjectSavedDir() / TEXT("FarCache") / FString::Printf(TEXT("v1_s%d_g%d_%s_r%d_h%d.bin"), Seed, WorldScale::GrainCurrent, *Id, P.Radius, P.HalfHeight);
+}
+bool FFarStructCache::LoadFromDisk(int32 Seed, const FStructurePlacement& P, FFarStructShape& Out)
+{
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes, *DiskPath(Seed, P)) || Bytes.Num() < 8) return false;
+    FMemoryReader Ar(Bytes);
+    int32 Magic = 0, Count = 0; Ar << Magic << Count;
+    if (Magic != 0x46415231 || Count < 0 || Bytes.Num() != 8 + Count * 12) return false;
+    for (int32 i = 0; i < Count; ++i) { int32 WX, WZ, Top; Ar << WX << WZ << Top; FFarStructCell C; C.Top = Top & 0xFFFFFF; C.Mat = (uint8)(Top >> 24); if (Top & 0x800000) C.Top |= 0xFF000000; Out.Cells.Add(FFarStructShape::Key(WX, WZ), C); }
+    return true;
+}
+void FFarStructCache::SaveToDisk(int32 Seed, const FStructurePlacement& P, const FFarStructShape& Shape)
+{
+    TArray<uint8> Bytes; FMemoryWriter Ar(Bytes);
+    int32 Magic = 0x46415231, Count = Shape.Cells.Num(); Ar << Magic << Count;
+    for (const TPair<uint64, FFarStructCell>& KV : Shape.Cells)
+    {
+        int32 WX = (int32)(uint32)(KV.Key >> 32), WZ = (int32)(uint32)(KV.Key & 0xFFFFFFFFu);
+        int32 Top = (KV.Value.Top & 0x00FFFFFF) | ((int32)KV.Value.Mat << 24);   // 頂高以 24 位元存（含符號，讀回時展開）
+        if (KV.Value.Top < 0) Top |= 0x800000;
+        Ar << WX << WZ << Top;
+    }
+    FFileHelper::SaveArrayToFile(Bytes, *DiskPath(Seed, P));
+}
+
+TSharedPtr<FFarStructShape> FFarStructCache::GenerateExact(const FStructurePlacement& P, int32 Seed, int32 WorldHeight, int32 StepTiles,
+    const TArray<FSurfaceWaterPool::FPoolDesc>& Pools, const FStructurePlanner* Planner, const FStructureStateTable* States,
+    double* OutChunkMs, int32* OutChunks)
+{
+    TSharedPtr<FFarStructShape> Shape = MakeShared<FFarStructShape>();
+    if (LoadFromDisk(Seed, P, *Shape)) { if (OutChunks) *OutChunks = -1; return Shape; }
+    const int32 S = WorldScale::ChunkSize;
+    auto FD = [](int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); };
+    const int32 Margin = (int32)(16 * StructureScale::Linear) + 8;
+    const int32 xLo = P.Center.X - P.Radius - Margin, xHi = P.Center.X + P.Radius + Margin;
+    const int32 zLo = P.Center.Z - P.Radius - Margin, zHi = P.Center.Z + P.Radius + Margin;
+    const int32 yLo = FMath::Max(0, P.Center.Y - P.HalfHeight - 1), yHi = FMath::Min(WorldHeight - 1, P.Center.Y + P.HalfHeight + 1);
+    const int32 cyMin = FD(yLo, S), cyMax = FD(yHi, S);
+    int32 Chunks = 0; double Ms = 0.0;
+    for (int32 ccz = FD(zLo, S); ccz <= FD(zHi, S); ++ccz)
+    for (int32 ccx = FD(xLo, S); ccx <= FD(xHi, S); ++ccx)
+    {
+        TArray<TArray<FTileCell>> Col; Col.SetNum(cyMax - cyMin + 1);
+        for (int32 cy = cyMin; cy <= cyMax; ++cy)
+        {
+            const double T0 = FPlatformTime::Seconds();
+            FMapGenerator3D::ComputeChunkData(FIntVector(ccx, cy, ccz), Seed, WorldHeight, Pools, Col[cy - cyMin], Planner, States);
+            Ms += (FPlatformTime::Seconds() - T0) * 1000.0; ++Chunks;
+        }
+        for (int32 kz = FD(FMath::Max(zLo, ccz * S), StepTiles); kz <= FD(FMath::Min(zHi, ccz * S + S - 1), StepTiles); ++kz)
+        for (int32 kx = FD(FMath::Max(xLo, ccx * S), StepTiles); kx <= FD(FMath::Min(xHi, ccx * S + S - 1), StepTiles); ++kx)
+        {
+            const int32 WX = kx * StepTiles + StepTiles / 2, WZ = kz * StepTiles + StepTiles / 2;
+            if (WX < FMath::Max(xLo, ccx * S) || WX > FMath::Min(xHi, ccx * S + S - 1) || WZ < FMath::Max(zLo, ccz * S) || WZ > FMath::Min(zHi, ccz * S + S - 1)) continue;
+            const int32 lx = WX - ccx * S, lz = WZ - ccz * S;
+            for (int32 y = yLo; y <= yHi; ++y)
+            {
+                const int32 cy = FD(y, S);
+                const TArray<FTileCell>& Cells = Col[cy - cyMin];
+                if (Cells.Num() != S * S * S) continue;
+                const EMaterialType M = (EMaterialType)Cells[lz * S * S + (y - cy * S) * S + lx].MaterialID;
+                if (M != EMaterialType::Air && !FMaterialRegistry::IsWater(M)) { FFarStructCell C; C.Top = y; C.Mat = (uint8)M; Shape->Cells.Add(FFarStructShape::Key(WX, WZ), C); break; }
+            }
+        }
+    }
+    if (OutChunkMs) *OutChunkMs = Ms;
+    if (OutChunks) *OutChunks = Chunks;
+    SaveToDisk(Seed, P, *Shape);
+    return Shape;
 }

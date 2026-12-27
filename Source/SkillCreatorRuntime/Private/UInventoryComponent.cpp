@@ -71,6 +71,7 @@ int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
 {
     if (Id == EItemId::None || Count <= 0) return 0;
 
+    if (Slots.Num() != TotalSize) Slots.SetNum(TotalSize);   // 防護：格數被外部覆蓋成別的大小時補齊
     int32 MaxStack  = FItemRegistry::Get(Id).MaxStack;
     int32 Remaining = Count;
 

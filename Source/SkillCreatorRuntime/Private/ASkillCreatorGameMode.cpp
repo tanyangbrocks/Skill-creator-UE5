@@ -18,6 +18,7 @@
 #include "WorldScale.h"
 #include "GridPos.h"
 #include "Misc/CommandLine.h"
+#include "SkillGraphicsSettings.h"
 #include "Misc/Parse.h"
 
 ASkillCreatorGameMode::ASkillCreatorGameMode()
@@ -30,6 +31,8 @@ ASkillCreatorGameMode::ASkillCreatorGameMode()
 void ASkillCreatorGameMode::BeginPlay()
 {
     Super::BeginPlay();
+
+    FSkillGraphics::ApplyAtStartup();   // 畫面設定：第一次啟動依顯示卡選預設，之後套用玩家存的設定
 
     UGameSessionSubsystem* Session = GetGameInstance()
         ? GetGameInstance()->GetSubsystem<UGameSessionSubsystem>() : nullptr;
