@@ -710,6 +710,16 @@ void ASkillCreatorHUD::DrawHUD()
 
     // SpellListPanel 不在 DrawHUD 每幀刷新；RefreshSpellList 只在面板開啟和切換組別時呼叫。
 
+    // 自動鎖定模式開著時，畫面上方中間顯示小提示（目標還沒鎖上也看得到模式開著）
+    if (Char->bAutoLockMode)
+    {
+        const FString Tip = Char->LockedTarget ? TEXT("自動鎖定中") : TEXT("自動鎖定：搜尋目標…");
+        float TW = 0.f, TH = 0.f;
+        GetTextSize(Tip, TW, TH, GEngine->GetSmallFont(), 1.1f);
+        const float CW = Canvas ? Canvas.Get()->SizeX : 1280.f;
+        DrawText(Tip, FColor(255, 90, 90), CW * 0.5f - TW * 0.5f, 54.f, GEngine->GetSmallFont(), 1.1f);
+    }
+
     // ── S-3：鎖敵指示器（紅色方框跟隨鎖定目標）────────────────────────
     if (Char->LockedTarget && Char->LockedTarget->IsAlive())
     {

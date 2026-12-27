@@ -163,7 +163,7 @@ void ASkillCreatorPlayerController::SetupInputComponent()
 
     // 動作快捷鍵
     Bind(EKeys::Q,   &ASkillCreatorPlayerController::OnUsePotion);        // S-6 服用藥水袋
-    Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 鎖敵切換
+    Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 自動鎖定模式開關
     Bind(EKeys::Tab, &ASkillCreatorPlayerController::OnSwitchLockTarget);  // S-3 循環切換目標
     // F 鍵改為 Pressed+Released 雙軸（短按=丟掉落物，長按=投擲；G-8）
     InputComponent->BindKey(EKeys::F, IE_Pressed,  this, &ASkillCreatorPlayerController::OnDropPressed);
@@ -591,7 +591,7 @@ void ASkillCreatorPlayerController::OnUsePotion()
 void ASkillCreatorPlayerController::OnToggleLockTarget()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (Char) Char->TryToggleLockTarget();
+    if (Char) Char->ToggleAutoLockMode();   // E＝開關自動鎖定模式（預設關閉）
 }
 
 void ASkillCreatorPlayerController::OnSwitchLockTarget()

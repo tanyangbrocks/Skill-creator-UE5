@@ -660,6 +660,12 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), Want, DeltaTime, 5.f));
         }
     }
+    // 自動鎖定模式：沒有目標時每 0.25 秒找一次（死亡或超距離解除後會自動換下一個）
+    if (bAutoLockMode && !LockedTarget && IsAlive())
+    {
+        AutoLockTimer -= DeltaTime;
+        if (AutoLockTimer <= 0.f) { AutoLockTimer = 0.25f; AcquireBestLockTarget(); }
+    }
 
     // 自動拾取玩家周圍掉落物，並在裝備槽空閒時自動穿戴
     if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
@@ -1696,9 +1702,24 @@ void ASkillCreatorCharacter::FlyDown()
 
 // ── S-3 鎖敵 ─────────────────────────────────────────────────────────────
 
+void ASkillCreatorCharacter::ToggleAutoLockMode()
+{
+    bAutoLockMode = !bAutoLockMode;
+    AutoLockTimer = 0.f;
+    if (bAutoLockMode) AcquireBestLockTarget();   // 立刻試著鎖一次
+    else LockedTarget = nullptr;                  // 關閉時解除目前的鎖定
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9940, 2.f, bAutoLockMode ? FColor::Red : FColor::White,
+        bAutoLockMode ? TEXT("自動鎖定：開") : TEXT("自動鎖定：關"));
+}
+
 bool ASkillCreatorCharacter::TryToggleLockTarget()
 {
     if (LockedTarget) { LockedTarget = nullptr; return true; }
+    return AcquireBestLockTarget();
+}
+
+bool ASkillCreatorCharacter::AcquireBestLockTarget()
+{
     if (!CachedEnemyMgr) return false;
 
     APlayerController* PC = Cast<APlayerController>(GetController());

@@ -171,8 +171,14 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     TObjectPtr<AEnemy> LockedTarget;
 
-    // E：切換鎖定（已鎖→解鎖；未鎖→找最近屏幕中心目標）
-    bool TryToggleLockTarget();
+    // E：開關「自動鎖定模式」（2026-12-27 你定；預設關閉）。開啟後沒有目標時會自動鎖定最合適的敵人（又近又靠近畫面中心），
+    // 目標死亡或超距離就自動換下一個；再按一次 E 關閉並解除目前的鎖定。Tab 仍可在敵人之間切換。
+    bool bAutoLockMode = false;
+    float AutoLockTimer = 0.f;
+    void ToggleAutoLockMode();
+    // 找最合適的目標並鎖上（25 格內、畫面看得到；距離與畫面中心各佔一半分數）；找不到回 false
+    bool AcquireBestLockTarget();
+    bool TryToggleLockTarget();   // 舊的手動鎖定開關（E 已改綁自動鎖定模式，保留給其他呼叫）
     // Tab：循環切換至下一個有效目標
     void SwitchToNextLockTarget();
     bool IsLockingTarget() const { return LockedTarget != nullptr; }
