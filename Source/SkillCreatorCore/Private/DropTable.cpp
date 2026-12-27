@@ -8,10 +8,11 @@ static TArray<FDropTableDef> BuildDropTables()
 
     // ── 敵人（戰鬥型態）：現在只有「腳下碎片」相容行為＋重裝的魔晶；獸皮（G2）、銅錢（貨幣）有了物品 Id 再追加 ──
     // 獸皮機率與數量（G2，【我補的】）：近戰 60%×1、遠程 40%×1、巡邏 50%×1、重裝 100%×2～3
-    { FDropTableDef& D = Add(TEXT("enemy_melee"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.6f)); }
-    { FDropTableDef& D = Add(TEXT("enemy_ranged")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.4f)); }
-    { FDropTableDef& D = Add(TEXT("enemy_patrol")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.5f)); }
-    { FDropTableDef& D = Add(TEXT("enemy_heavy"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 2, 3, 1.f)); D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 1, 0.05f)); }   // 魔晶 5%
+    // 銅錢（小）數量見 docs/設定-貨幣與交易.md §七：近戰 1～4、遠程 2～6、巡邏 2～5、重裝 8～20（【我補的】）；重裝另有 5% 魔晶白
+    { FDropTableDef& D = Add(TEXT("enemy_melee"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.6f)); D.Entries.Add(E(EItemId::CoinCopper1, 1, 4, 1.f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_ranged")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.4f)); D.Entries.Add(E(EItemId::CoinCopper1, 2, 6, 1.f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_patrol")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.5f)); D.Entries.Add(E(EItemId::CoinCopper1, 2, 5, 1.f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_heavy"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 2, 3, 1.f)); D.Entries.Add(E(EItemId::CoinCopper1, 8, 20, 1.f)); D.Entries.Add(E(EItemId::CoinMana1, 1, 1, 0.05f)); }
 
     // ── 牛、馬（你定：直接掉皮革；數值取自 docs/設定-白獸.md 的野牛、野馬）。生物還沒有實體，表先備好；Id 之後隨生物資料指定 ──
     { FDropTableDef& D = Add(TEXT("beast_wild_ox"));    D.Entries.Add(E(EItemId::MaterialLeather, 3, 3, 0.8f)); }
@@ -24,13 +25,15 @@ static TArray<FDropTableDef> BuildDropTables()
     { FDropTableDef& D = Add(TEXT("chest_village"));
       D.Entries.Add(E(EItemId::MaterialStick, 1, 3, 1.f));
       D.Entries.Add(E(EItemId::ConsumableBerry, 2, 5, 1.f));
+      D.Entries.Add(E(EItemId::CoinCopper1, 5, 30, 1.f));
       D.Entries.Add(E(EItemId::ToolBasicPick, 1, 1, 0.10f)); }                 // 【我補的】10% 工具
     { FDropTableDef& D = Add(TEXT("chest_citystate"));
       D.Entries.Add(E(EItemId::IngotIron, 1, 4, 1.f));
+      D.Entries.Add(E(EItemId::CoinCopper1, 50, 200, 1.f));
       D.Entries.Add(E(EItemId::MaterialLeather, 1, 3, 0.6f));                  // 【我補的】
       D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.05f)); }                   // 【我補的】5% 護符
     { FDropTableDef& D = Add(TEXT("chest_liberation"));
-      D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 3, 1.f));
+      D.Entries.Add(E(EItemId::CoinMana1, 1, 3, 1.f));
       D.Entries.Add(E(EItemId::IngotIron, 2, 6, 1.f));
       D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.25f)); }                   // 【我補的】護符 25%
     return Out;

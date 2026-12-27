@@ -1,4 +1,5 @@
 #include "ANPCCharacter.h"
+#include "UWalletComponent.h"
 #include "ImpactDamage.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
@@ -60,6 +61,7 @@ ANPCCharacter::ANPCCharacter()
     StateComp         = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
     SurvivalComp      = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     InventoryComp     = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+    WalletComp        = CreateDefaultSubobject<UWalletComponent>(TEXT("WalletComp"));
     EquipmentComp     = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
     SpellCasterComp   = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
     SpellCasterComp->SetHost(this);   // 施法器認介面不認玩家（施法器解耦 步驟 4）
@@ -297,6 +299,10 @@ void ANPCCharacter::ApplyLoadout(FName NPCId)
             Cand.RemoveAt(Idx);
         }
     }
+
+    // 隨身現金（個人交易用，2026-12-27）：【我補的】20～120 VP 的銅錢；同一個 NPC 每次一樣（用同一個種子）
+    if (WalletComp && WalletComp->TotalVP() == 0)
+        WalletComp->Wallet.AddVP(Rng.RandRange(20, 120));
 }
 
 FString ANPCCharacter::DescribeSpells() const

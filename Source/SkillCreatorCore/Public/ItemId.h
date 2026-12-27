@@ -115,6 +115,12 @@ enum class EItemId : uint16
     // ── 2026-12-27 G6 冰塊（冰地形原本挖不到）──
     BlockIce, FragmentIce,
 
+    // ── 2026-12-27 貨幣面額（docs/設定-貨幣與交易.md §二；名稱與階數屬世界觀相關、之後會調整，資料在 Currency.cpp）──
+    CoinCopper1, CoinCopper2, CoinCopper3,
+    CoinMana1, CoinMana2, CoinMana3, CoinMana4, CoinMana5,
+    CoinSpirit1, CoinSpirit2, CoinSpirit3, CoinSpirit4,
+    CoinTech,
+
     COUNT UMETA(Hidden),
 };
 

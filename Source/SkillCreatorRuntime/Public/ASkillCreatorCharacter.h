@@ -225,6 +225,10 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UEquipmentComponent> EquipmentComp;
 
+    // 錢袋（貨幣專用欄，不占背包格；2026-12-27）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UWalletComponent> WalletComp;
+
     // 共用生存系統（飽足／口渴／氧氣／進食／身體泡水；玩家與 NPC 同一個組件）
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<USurvivalComponent> SurvivalComp;

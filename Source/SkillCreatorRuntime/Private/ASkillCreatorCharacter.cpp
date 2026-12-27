@@ -55,6 +55,8 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "ICollectible.h"
 #include "AWeedEntity.h"
 #include "AForageEntity.h"
+#include "UWalletComponent.h"
+#include "Currency.h"
 #include "ForageDef.h"
 #include "Engine/OverlapResult.h"
 #include "UPotionBagComponent.h"
@@ -137,6 +139,7 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     SpellCasterComp    = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
     InventoryComp   = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+    WalletComp      = CreateDefaultSubobject<UWalletComponent>(TEXT("WalletComp"));
     SurvivalComp    = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     EquipmentComp   = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
     PotionBagComp   = CreateDefaultSubobject<UPotionBagComponent>(TEXT("PotionBagComp"));
@@ -383,6 +386,7 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
     if (InventoryComp)
     {
         OutData.InventorySlots = InventoryComp->Slots;
+        if (WalletComp) WalletComp->FillSave(OutData.WalletCounts);
         OutData.OffhandSlot    = InventoryComp->OffhandSlot;
     }
 
@@ -414,6 +418,7 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         // 存檔的背包格數可能是 0 或與現行不同（舊存檔、空存檔）；補回固定格數，否則撿東西 TryAdd 會越界崩潰（2026-12-27 閃退）
         InventoryComp->Slots.SetNum(UInventoryComponent::TotalSize);
         InventoryComp->OffhandSlot = Data.OffhandSlot;
+        if (WalletComp) WalletComp->ApplySave(Data.WalletCounts);
 
         // 新角色出生贈送（G3，2026-12-27）：背包、副手全空且從沒進過任何世界＝新角色，照 start_new_character 表給物品（資料在 DropTable.cpp）
         bool bAllEmpty = InventoryComp->OffhandSlot.IsEmpty();
@@ -548,6 +553,13 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         for (const FItemStack& S : Picked)
         {
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
+            if (FCurrencyRegistry::IsCoin(S.ItemId))   // 貨幣進錢袋，不占背包格（放不下的部分掉回腳邊）
+            {
+                const int32 Left = WalletComp ? WalletComp->AddCoins(S.ItemId, S.Count) : S.Count;
+                if (Left > 0 && CachedVoxelWorld && CachedVoxelWorld->GetTileWorld())
+                    DropMgr->SpawnDrop(S.ItemId, Left, WorldScale::WorldToTile(GetActorLocation(), CachedVoxelWorld->GetTileWorld()->Height));
+                continue;
+            }
             int32 SlotIdx = InventoryComp->TryAdd(S.ItemId, S.Count);
             if (SlotIdx >= 0 && EquipmentComp)
             {

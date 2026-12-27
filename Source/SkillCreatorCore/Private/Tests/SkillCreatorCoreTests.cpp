@@ -793,7 +793,7 @@ bool FDropTableTest::RunTest(const FString&)
     int32 Hits = 0; const int32 N = 4000;
     for (int32 I = 0; I < N; ++I)
         for (const FRolledDrop& R : FDropTableRegistry::Roll(TEXT("enemy_heavy"), Rng))
-            if (R.Item == EItemId::OreMagicCrystal) ++Hits;
+            if (R.Item == EItemId::CoinMana1) ++Hits;
     TestTrue(TEXT("重裝魔晶約 5%"), FMath::Abs(Hits / static_cast<float>(N) - 0.05f) < 0.02f);
     return true;
 }

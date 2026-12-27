@@ -134,6 +134,9 @@ public:
     TObjectPtr<UInventoryComponent> InventoryComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UEquipmentComponent> EquipmentComp;
+    // 錢袋（NPC 的現金；個人交易與商人現金；2026-12-27）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UWalletComponent> WalletComp;
 
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
     UPROPERTY() TObjectPtr<AEnemyManager>    CachedEnemyMgr;
