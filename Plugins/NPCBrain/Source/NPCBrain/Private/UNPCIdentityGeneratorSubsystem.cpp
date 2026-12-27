@@ -1,4 +1,5 @@
 #include "UNPCIdentityGeneratorSubsystem.h"
+#include "NPCNaming.h"
 #include "UNPCBrainSubsystem.h"
 #include "NPCBrainSettings.h"
 #include "JsonObjectConverter.h"
@@ -48,9 +49,9 @@ void UNPCIdentityGeneratorSubsystem::RequestGeneration(FName NPCId, FName Subtyp
 	UNPCBrainSubsystem* Brain = UNPCBrainSubsystem::Get(this);
 	if (!Brain)
 	{
-		UE_LOG(LogTemp, Error,
-			TEXT("NPCBrain: cannot generate identity for '%s' — brain subsystem unavailable"),
-			*NPCId.ToString());
+		UE_LOG(LogTemp, Warning,
+			TEXT("NPCBrain: brain subsystem unavailable for '%s' — using fallback identity"), *NPCId.ToString());
+		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);   // 沒有大腦也要有身份：否則 NPC 沒有模型、物品與名字（2026-12-27）
 		return;
 	}
 
@@ -82,14 +83,32 @@ void UNPCIdentityGeneratorSubsystem::RequestGeneration(FName NPCId, FName Subtyp
 	});
 
 	FOnInferenceError OnError;
-	OnError.BindLambda([NPCId](int32 Code, const FString& Err)
+	OnError.BindLambda([this, NPCId, SubtypeId, OnReady](int32 Code, const FString& Err)
 	{
-		UE_LOG(LogTemp, Error,
-			TEXT("NPCBrain: identity generation failed for '%s': [%d] %s"),
+		UE_LOG(LogTemp, Warning,
+			TEXT("NPCBrain: identity generation failed for '%s': [%d] %s — using fallback identity"),
 			*NPCId.ToString(), Code, *Err);
+		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);   // LLM 失敗也要有身份（2026-12-27）
 	});
 
 	Brain->SendMessages(Messages, OnComplete, OnError);
+}
+
+// 沒有 LLM（或生成失敗）時的備援身份：隨機種族、隨機組合的名字（依身份風格）、身份名稱來自子類表。
+// 這樣沒有大腦的環境（獨立執行檔沒開 LLM 伺服器）NPC 一樣能出現、有模型、有物品與名字。
+void UNPCIdentityGeneratorSubsystem::MakeFallbackIdentity(FName NPCId, FName SubtypeId, FOnIdentityReady OnReady)
+{
+	FNPCIdentity Identity;
+	Identity.NPCId     = NPCId;
+	Identity.SubtypeId = SubtypeId;
+	Identity.RaceId    = PickRandomRaceId();
+	const FRaceDefinition* RaceDef = FRaceRegistry::Find(Identity.RaceId);
+	Identity.Species   = RaceDef ? RaceDef->DisplayName.ToString() : TEXT("人類");
+	Identity.Role      = NPCName::RoleTitle(SubtypeId, TEXT(""));
+	Identity.Name      = NPCName::Compose(SubtypeId, Identity.RaceId, FCrc::StrCrc32(*NPCId.ToString()));
+	Identity.Backstory = TEXT("（沒有大腦生成的背景，備援身份）");
+	Identity.Save();
+	OnReady.ExecuteIfBound(Identity);
 }
 
 void UNPCIdentityGeneratorSubsystem::ParseAndSave(
@@ -104,9 +123,10 @@ void UNPCIdentityGeneratorSubsystem::ParseAndSave(
 	// 設定 JSON 裡實際出現的欄位，上面預先設好的三個值不會被覆寫。
 	if (!FJsonObjectConverter::JsonObjectStringToUStruct(LlmResponseJson, &Identity, 0, 0))
 	{
-		UE_LOG(LogTemp, Error,
-			TEXT("NPCBrain: failed to parse identity JSON for '%s'. Raw response: %s"),
+		UE_LOG(LogTemp, Warning,
+			TEXT("NPCBrain: failed to parse identity JSON for '%s'. Raw response: %s — using fallback identity"),
 			*NPCId.ToString(), *LlmResponseJson);
+		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);
 		return;
 	}
 

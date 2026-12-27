@@ -5,6 +5,7 @@
 #include "ASkillCreatorPlayerController.h"
 #include "AVoxelWorldActor.h"
 #include "AMobSpawnController.h"
+#include "ANPCSpawnController.h"
 #include "AEnemy.h"
 #include "AEnemyManager.h"
 #include "UDroppedItemManager.h"
@@ -430,6 +431,23 @@ void ASkillCreatorGameMode::SpawnWorldAndMobs(int32 WorldSeed, const FString& Wo
             Ranged.Category = ESpawnCategory::Common;
             Ranged.Weight   = 0.5f;
             SpawnCtrl->MobTable.Add(Ranged);
+        }
+    }
+
+    // 自動生成 ANPCSpawnController（2026-12-27）：之前沒有任何程式會生成它，所以遊戲裡一直遇不到 NPC（只有魔獸）。
+    // 生成表：游蕩詩人、馬車商人、步行商人（旅行商人）；權重與間隔是資料，之後可調（世界觀相關）
+    bool bHasNpcCtrl = false;
+    for (TActorIterator<ANPCSpawnController> It(GetWorld()); It; ++It)
+    { bHasNpcCtrl = true; break; }
+    if (!bHasNpcCtrl)
+    {
+        if (ANPCSpawnController* NpcCtrl = GetWorld()->SpawnActor<ANPCSpawnController>())
+        {
+            auto AddEntry = [NpcCtrl](const TCHAR* Subtype, float Weight)
+            { FNPCTableEntry E; E.SubtypeId = FName(Subtype); E.Weight = Weight; NpcCtrl->NPCTable.Add(E); };
+            AddEntry(TEXT("WanderingBard"),   1.0f);
+            AddEntry(TEXT("CartMerchant"),    0.7f);
+            AddEntry(TEXT("WalkingMerchant"), 0.7f);
         }
     }
 }
