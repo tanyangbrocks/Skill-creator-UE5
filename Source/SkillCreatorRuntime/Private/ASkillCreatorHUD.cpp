@@ -134,9 +134,30 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
         if (InventoryPanel) InventoryPanel->SetVisibility(ESlateVisibility::Collapsed);
         if (EquipmentPanel) EquipmentPanel->SetVisibility(ESlateVisibility::Collapsed);
     }
+    ApplyModalInputMode();
 }
 
-void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel);      }
+void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel); ApplyModalInputMode(); }
+
+void ASkillCreatorHUD::ApplyModalInputMode()
+{
+    APlayerController* PC = GetOwningPlayerController();
+    if (!PC) return;
+    if (IsAnyModalPanelOpen())
+    {
+        FInputModeUIOnly UISettings;
+        UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(UISettings);
+        PC->SetShowMouseCursor(true);
+    }
+    else
+    {
+        PC->SetShowMouseCursor(false);
+        PC->SetInputMode(FInputModeGameOnly());
+        if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+    }
+}
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
@@ -320,7 +341,7 @@ public:
         }
         if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
         const FKey K = E.GetKey();
-        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G) return false;   // 開關面板用到的鍵
+        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G && K != EKeys::LeftShift) return false;   // 開關面板用到的鍵
         if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
         {
             const FName Type = Focus->GetType();
@@ -336,6 +357,7 @@ public:
         else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
         else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
         else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
+        else if (K == EKeys::LeftShift && IsVis(Hud->CraftingPanel))          { Hud->ToggleCraftingPanel();          bHandled = true; }   // 加工選單：再按 Shift 收起（面板開著是只給介面模式，Shift 到不了玩家控制器）
         UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
         if (!bHandled) return false;
         return true;
@@ -350,7 +372,7 @@ private:
 bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
 {
     auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
-    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel);
+    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel) || Open(CraftingPanel);
 }
 
 void ASkillCreatorHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -434,7 +456,7 @@ void ASkillCreatorHUD::BeginPlay()
         ShapeMenuPanel->SetActiveShape(ActiveShape);
         ShapeMenuPanel->SetActiveSize(PlaceSize);
         ShapeMenuPanel->OnCloseRequested.BindLambda(
-            [this](){ if (ShapeMenuPanel) ShapeMenuPanel->SetVisibility(ESlateVisibility::Collapsed); });
+            [this](){ if (ShapeMenuPanel) ShapeMenuPanel->SetVisibility(ESlateVisibility::Collapsed); ApplyModalInputMode(); });
     }
 
     // DebugPaint（K-12，F1 開關，無關閉按鈕——再按 F1 收起，對應 Godot 行為）

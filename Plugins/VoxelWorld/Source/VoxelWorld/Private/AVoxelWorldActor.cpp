@@ -1295,7 +1295,15 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 bool bWantHidden = false;
                 if (GLayerCullMode != 0 && bPureUnderground)
                 {
-                    if (!bPlayerUnderground) bWantHidden = true;
+                    if (!bPlayerUnderground)
+                    {
+                        // 2026-12-27 使用者回報：在地表往下挖幾格會出現藍色（洞壁露出被隱藏的網格，後面是天空）。
+                        // 玩家腳下附近（水平 ±1 個 Mega-Chunk＝±8 格，往下 0～2 層＝最深 24 格）的地下網格不隱藏，
+                        // 這樣挖洞時洞壁與洞底都有網格。其餘遠處的純地下網格照舊隱藏。（推測的成因；待實測。）
+                        const bool bNearHole = FMath::Abs(KV.Key.X - PMX) <= 1 && FMath::Abs(KV.Key.Z - PMZ) <= 1
+                                            && (KV.Key.Y - PlayerLayer) >= 0 && (KV.Key.Y - PlayerLayer) <= 2;
+                        bWantHidden = !bNearHole;
+                    }
                     else bWantHidden = FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) > 4 || FMath::Abs(KV.Key.Y - PlayerLayer) > 1;
                 }
                 const bool bIsHidden = GHiddenLayerMCs.Contains(KV.Key);

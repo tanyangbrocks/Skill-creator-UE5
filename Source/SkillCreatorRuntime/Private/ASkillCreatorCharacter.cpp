@@ -106,10 +106,11 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     AbilitySystemComp = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComp"));
     AbilitySystemComp->SetIsReplicated(false);
     Attrs = CreateDefaultSubobject<USkillCreatorAttributeSet>(TEXT("AttributeSet"));
-    // 網格朝向（2026-12-27 使用者回報「玩家一直朝右」）：ACharacter 預設把網格轉 -90 度（給 +Y 朝前的 Mannequin 用），
-    // 但 Ch09_nonPBR 原生朝 -X，套 -90 後朝右（+Y）。要朝前（+X）需要總偏轉 -180 度，所以這裡覆寫。
+    // 網格朝向（2026-12-27 使用者回報「玩家一直朝右」）：我推算過 -180 度，實測朝左；使用者要求再順時針轉 90 度，
+    // 所以改成 -90 度。注意 -90 度正是 ACharacter 的預設值，但先前「朝右」的回報當時的條件（鏡頭模式）我沒記錄，
+    // 兩次觀察互相對不上，所以這個值仍以下一次實測為準，不要再用推算改。
     // 角色 Actor 本身已跟控制器 Yaw 轉（bUseControllerRotationYaw，見 SetCameraMode），所以網格朝前＝朝鏡頭方向。
-    GetMesh()->SetRelativeRotation(FRotator(0.f, -180.f, 0.f));
+    GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
     GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 
     // 鏡頭 rig：臂長與偏移依 WorldScale 尺度

@@ -106,6 +106,9 @@ public:
     // 面板開著（只給介面輸入模式）時，把「開關面板的按鍵」轉給玩家控制器，其他按鍵不動
     TSharedPtr<class IInputProcessor> PanelKeyForwarder;
     bool IsAnyModalPanelOpen() const;
+    // 依「有沒有面板開著」切換輸入模式與游標：有＝只給介面＋顯示游標；沒有＝回到只給遊戲。
+    // N（形狀選單）、R（物品／裝備）只改可見度、原本沒切輸入模式，所以游標不出現、按鍵選不了。
+    void ApplyModalInputMode();
     virtual void DrawHUD() override;
 
 private:
