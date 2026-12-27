@@ -1,4 +1,5 @@
 ﻿#include "ASkillCreatorPlayerController.h"
+#include "SpellSlotSync.h"
 #include "ASkillCreatorCharacter.h"
 #include "Engine/GameViewportClient.h"
 #include "IPhysicalPickable.h"
@@ -339,6 +340,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             if (Low.Ok() && Low.Blocks.Num() > 0)
             {
                 Spell.SetBlocks(MoveTemp(Low.Blocks));
+                FSpellSlotSync::SyncSlotsFromBlocksDeep(Spell);   // 重建插槽與刻印（含結構圖騰裡的動作與緊接動作後的修飾刻印）
                 UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
                     NSlot + 1, *Name, OldBlocks, Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0, Spell.IsValid() ? 1 : 0, Spell.Slots.Num(), Spell.GraphDocJson.Len());
             }

@@ -34,6 +34,8 @@ public:
     static const TArray<FOptionValue>& RedDotRates();
     // 多段發動 blue_multi 的「等下一次按鍵的時間限制」選單（秒；w0＝不限時）【數字是我定的，使用者說數字我定】
     static const TArray<FOptionValue>& StageWindows();
+    // 詠唱 yellow_chant：選單 type（輸入詠唱）／voice（發聲詠唱）
+    static const TArray<FName>& ChantModeOptions();
     // 技能（奪取／複製）red_skill：選單 steal／copy
     static const TArray<FName>& SkillTransferOptions();
     // 負面代價 yellow_negative_cost：選單＝可以給自己附加的異常狀態（Option＝異常狀態 Id，Label＝名稱）；點數＝持續秒數

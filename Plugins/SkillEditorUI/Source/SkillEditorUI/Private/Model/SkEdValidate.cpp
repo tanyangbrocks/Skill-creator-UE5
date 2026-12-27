@@ -210,6 +210,18 @@ namespace SkEd
 						Issues.push_back({ 'e', N.Id, Tag + "改造刻印只能放在「改造」圖騰裡" });
 					}
 				}
+				if (C)
+				{
+					auto CheckChant = [&](const Mod& M)
+					{
+						if (M.Id == "yellow_chant" && (M.Option.empty() || M.Text.empty()))
+						{
+							Issues.push_back({ 'e', N.Id, Tag + (M.Option.empty() ? "詠唱還沒選模式（輸入詠唱或發聲詠唱）" : "詠唱還沒填咒語內容") });
+						}
+					};
+					for (const Mod& M : C->Mods) { CheckChant(M); }
+					for (const Act& A : C->Actions) { for (const Mod& M : A.Mods) { CheckChant(M); } }
+				}
 				if (N.Kind == "Define" && N.Stage != 0)
 				{
 					if (N.Stage < 2)

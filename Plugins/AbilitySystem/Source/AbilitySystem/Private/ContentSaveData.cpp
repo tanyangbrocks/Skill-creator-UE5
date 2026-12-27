@@ -64,7 +64,7 @@ namespace
         TArray<FModifierSave> Out;
         for (const FModifierEntry& M : In)
         {
-            FModifierSave S; S.Id = M.Id; S.Option = M.Option; S.Points = M.Points;
+            FModifierSave S; S.Id = M.Id; S.Option = M.Option; S.Points = M.Points; S.Text = M.Text;
             Out.Add(S);
         }
         return Out;
@@ -75,7 +75,7 @@ namespace
         TArray<FModifierEntry> Out;
         for (const FModifierSave& S : In)
         {
-            FModifierEntry M; M.Id = S.Id; M.Option = S.Option; M.Points = S.Points;
+            FModifierEntry M; M.Id = S.Id; M.Option = S.Option; M.Points = S.Points; M.Text = S.Text;
             Out.Add(M);
         }
         return Out;

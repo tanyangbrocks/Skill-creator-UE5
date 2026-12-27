@@ -1,5 +1,6 @@
 #include "NodeContent.h"
 #include "TotemLibrary.h"
+#include "SkillChant.h"
 
 namespace
 {
@@ -11,6 +12,21 @@ namespace
         I.NodeId = NodeId;
         I.Message = Msg;
         return I;
+    }
+
+    // 修飾刻印 → 刻印積木參數。詠唱刻印（yellow_chant_*）的點數由咒語文字當場算出（忽略畫面上存的點數），並檢查內容
+    bool MakeEngravingArgs(const FModifierEntry& M, FName LegacyId, FEngravingBlockArgs& Out, FString& OutErr)
+    {
+        Out.EngraveId = LegacyId;
+        Out.Points = M.Points;
+        SkillChant::EMode Mode;
+        if (SkillChant::ModeFromEngraveId(LegacyId, Mode))
+        {
+            if (!SkillChant::Validate(Mode, M.Text, OutErr)) return false;
+            Out.Text = M.Text.TrimStartAndEnd();
+            Out.Points = (float)SkillChant::PointsFor(Mode, Out.Text);
+        }
+        return true;
     }
 
     void AddEngraveIssues(TArray<FGraphIssue>& Out, int32 NodeId, const TCHAR* Where, const TArray<FEngraveIssue>& In)
@@ -181,7 +197,13 @@ namespace
                         bOk = false;
                         continue;
                     }
-                    FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
+                    FEngravingBlockArgs EA;
+                    if (!MakeEngravingArgs(M, LegacyId, EA, Err))
+                    {
+                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：%s"), *Where, *Err)));
+                        bOk = false;
+                        continue;
+                    }
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
             }
@@ -247,6 +269,7 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
     if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
     if (MergedId == TEXT("red_skill"))         return SkillTransferOptions();
+    if (MergedId == TEXT("yellow_chant"))      return FTotemLibrary::ChantModeOptions();
     if (MergedId == TEXT("blue_multi"))        return StageWindowOptions();
     if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
     if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
@@ -353,7 +376,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
     else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
-          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi")
+          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
@@ -600,7 +623,12 @@ FLowerResult FNodeContentLowering::LowerEntry(const FSpellGraph& Graph, const FS
                 Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
                 continue;
             }
-            FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
+            FEngravingBlockArgs EA;
+            if (!MakeEngravingArgs(M, LegacyId, EA, Err))
+            {
+                Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
+                continue;
+            }
             TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
             B->Type = EBlockType::Engraving;
             B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FEngravingBlockArgs>(EA));

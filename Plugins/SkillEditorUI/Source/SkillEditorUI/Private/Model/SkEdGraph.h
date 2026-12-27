@@ -55,6 +55,7 @@ namespace SkEd
 		std::string Id;
 		std::string Option;
 		int Points = 1;
+		std::string Text;   // 詠唱刻印（yellow_chant）的咒語文字（UTF-8）；其他刻印為空
 		int GridX = -1;   // 動作右邊／下面的格子座標；-1 表示尚未指定（自動排）
 		int GridY = -1;
 	};

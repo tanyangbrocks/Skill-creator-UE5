@@ -122,6 +122,7 @@ namespace SkEd
 			E.Id = ToFName(M.Id);
 			E.Option = ToFName(M.Option);
 			E.Points = static_cast<float>(M.Points);
+			E.Text = ToFString(M.Text);
 			return E;
 		}
 		Mod EntryToMod(const FModifierEntry& E)
@@ -130,6 +131,7 @@ namespace SkEd
 			M.Id = ToStd(E.Id);
 			M.Option = E.Option.IsNone() ? std::string() : ToStd(E.Option);
 			M.Points = static_cast<int>(E.Points + 0.5f);
+			M.Text = ToStd(E.Text);
 			return M;
 		}
 

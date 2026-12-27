@@ -116,6 +116,8 @@ struct FEngraveData
     UPROPERTY(EditAnywhere) FName            Element     = NAME_None;
     // 是否為限制型（黃色）：加入後回收能力點而非消耗（對應 Godot IsRestriction）
     UPROPERTY(EditAnywhere) bool             bIsRestriction = false;
+    // 詠唱刻印（yellow_chant_*）的咒語文字；其他刻印是空的（2026-12-27）
+    UPROPERTY(EditAnywhere) FString          ChantText;
 
     // 根據投入點計算效果值：Hyperbolic=1-1/(1+a*x)，Linear=base+x*k（對應 Godot EngraveData.cs:44-49）
     float CalculateEffect() const

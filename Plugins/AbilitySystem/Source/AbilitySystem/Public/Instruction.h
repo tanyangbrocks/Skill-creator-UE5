@@ -181,6 +181,7 @@ struct FEngravingBlockArgs
 
     UPROPERTY() FName   EngraveId;
     UPROPERTY() float   Points = 0.f;
+    UPROPERTY() FString Text;   // 詠唱刻印的咒語文字（其他刻印為空）
 };
 
 // RepeatPush（推入 RepeatN 迭代次數）

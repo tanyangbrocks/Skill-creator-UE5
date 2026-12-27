@@ -53,6 +53,7 @@ struct ABILITYSYSTEM_API FModifierSave
     UPROPERTY() FName Id;
     UPROPERTY() FName Option;
     UPROPERTY() float Points = 0.f;
+    UPROPERTY() FString Text;   // 詠唱刻印的咒語文字；舊存檔沒有這欄，讀回來是空
 };
 
 USTRUCT()

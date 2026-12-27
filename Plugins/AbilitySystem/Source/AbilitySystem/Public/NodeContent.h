@@ -32,6 +32,7 @@ struct FModifierEntry
     FName Id;
     FName Option;
     float Points = 0.f;
+    FString Text;   // 詠唱刻印（yellow_chant）的咒語文字；其他刻印為空（2026-12-27）
 };
 
 struct FActionEntry

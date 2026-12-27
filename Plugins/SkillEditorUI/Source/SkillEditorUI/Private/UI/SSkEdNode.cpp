@@ -1,3 +1,6 @@
+#include "SkillChant.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Input/SButton.h"
 #include "UI/SSkEdNode.h"
 #include "UI/SkEdMaterial.h"
 #include "UI/SkEdUiBase.h"
@@ -659,9 +662,92 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 		H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
 			[
 				SNew(SSkEdIconSelect).Items(Opts).Current(Str(M.Option)).Size(22.f).Ring(Col)
-					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm) { Mm.Option = SkEd::ToStd(V2); }); }))
+					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm)
+					{
+						Mm.Option = SkEd::ToStd(V2);
+						if (Mm.Id == "yellow_chant" && !Mm.Text.empty())   // 換模式：已填的咒語依新模式重算點數
+							Mm.Points = SkillChant::PointsFor(Mm.Option == "voice" ? SkillChant::EMode::Voice : SkillChant::EMode::Type, SkEd::ToFString(Mm.Text));
+					}); }))
 			];
 	}
+	if (M.Id == "yellow_chant")
+	{
+		// 詠唱：要先選模式（輸入／發聲）才能輸入咒語；點按鈕彈出輸入框，按確定儲存，點數依咒語長度當場算出（SkillChant）
+		const bool bHasMode = !M.Option.empty();
+		const SkillChant::EMode Mode = M.Option == "voice" ? SkillChant::EMode::Voice : SkillChant::EMode::Type;
+		const FString Current = SkEd::ToFString(M.Text);
+		const FString Summary = Current.IsEmpty() ? FString(TEXT("尚未填寫")) : (Current.Len() > 6 ? Current.Left(6) + TEXT("…") : Current);
+		TSharedRef<FString> Pending = MakeShared<FString>(Current);
+		TSharedRef<FString> ErrorText = MakeShared<FString>();
+		const TSharedRef<TSharedPtr<SMenuAnchor>> AnchorHolder = MakeShared<TSharedPtr<SMenuAnchor>>();
+		H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SAssignNew(*AnchorHolder, SMenuAnchor).Placement(MenuPlacement_BelowAnchor).Method(EPopupMethod::UseCurrentWindow)
+					.OnGetMenuContent(FOnGetContent::CreateLambda([Pending, ErrorText, Mode, Edit, AnchorHolder]() -> TSharedRef<SWidget>
+					{
+						TWeakPtr<SMenuAnchor> WeakAnchor = *AnchorHolder;
+						return SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0x0B1230, 0.97f)).Padding(8.f)
+							[
+								SNew(SBox).WidthOverride(320.f)
+								[
+									SNew(SVerticalBox)
+									+ SVerticalBox::Slot().AutoHeight()
+									[
+										SNew(STextBlock).Text(FText::FromString(Mode == SkillChant::EMode::Voice ? TEXT("發聲詠唱：要唸出的咒語（各種語言都可以）") : TEXT("輸入詠唱：要輸入的咒語（各種語言都可以）")))
+											.Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xFFE9B0)))
+									]
+									+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f)
+									[
+										SNew(SBox).MinDesiredHeight(70.f)
+										[
+											SNew(SMultiLineEditableTextBox).Font(Font(13)).AutoWrapText(true)
+												.Text(FText::FromString(*Pending))
+												.OnTextChanged_Lambda([Pending, ErrorText](const FText& T) { *Pending = T.ToString(); ErrorText->Reset(); })
+										]
+									]
+									+ SVerticalBox::Slot().AutoHeight()
+									[
+										SNew(STextBlock).Text_Lambda([ErrorText]() { return FText::FromString(*ErrorText); })
+											.Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xFF8A8A))).AutoWrapText(true)
+									]
+									+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f).HAlign(HAlign_Right)
+									[
+										SNew(SHorizontalBox)
+										+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+										[
+											SNew(SButton).Text(FText::FromString(TEXT("取消")))
+												.OnClicked_Lambda([WeakAnchor]() { if (TSharedPtr<SMenuAnchor> A = WeakAnchor.Pin()) A->SetIsOpen(false); return FReply::Handled(); })
+										]
+										+ SHorizontalBox::Slot().AutoWidth()
+										[
+											SNew(SButton).Text(FText::FromString(TEXT("確定")))
+												.OnClicked_Lambda([Pending, ErrorText, Mode, Edit, WeakAnchor]()
+												{
+													FString Reason;
+													if (!SkillChant::Validate(Mode, *Pending, Reason)) { *ErrorText = Reason; return FReply::Handled(); }   // 儲存時判定：唸不出來就告訴玩家
+													const FString Text = Pending->TrimStartAndEnd();
+													const int32 Pts = SkillChant::PointsFor(Mode, Text);
+													Edit([Text, Pts](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(Text); Mm.Points = Pts; });
+													if (TSharedPtr<SMenuAnchor> A = WeakAnchor.Pin()) A->SetIsOpen(false);
+													return FReply::Handled();
+												})
+										]
+									]
+								]
+							];
+					}))
+					[
+						SNew(SButton).IsEnabled(bHasMode)
+							.ToolTipText(FText::FromString(bHasMode ? TEXT("點一下輸入咒語內容") : TEXT("先選模式（輸入詠唱或發聲詠唱）")))
+							.OnClicked_Lambda([AnchorHolder]() { if (AnchorHolder->IsValid()) (*AnchorHolder)->SetIsOpen(true); return FReply::Handled(); })
+							[
+								SNew(STextBlock).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xFFF8E0)))
+									.Text(FText::FromString(bHasMode ? (Summary + FString::Printf(TEXT("　%dpt"), SkEd::ModAp(M, Doc->Catalog))) : FString(TEXT("先選模式"))))
+							]
+					]
+			];
+	}
+	else
 	H->AddSlot().AutoWidth().VAlign(VAlign_Center)
 		[
 			SNew(SSkEdNumBox).Value(FString::FromInt(M.Points)).Hint(TEXT("加點")).Width(38.f)

@@ -96,6 +96,11 @@ const TArray<FOptionValue>& FTotemLibrary::StageWindows()
         { FName(TEXT("w3")), TEXT("3 秒"), 3.f }, { FName(TEXT("w5")), TEXT("5 秒"), 5.f }, { FName(TEXT("w10")), TEXT("10 秒"), 10.f } };
     return V;
 }
+const TArray<FName>& FTotemLibrary::ChantModeOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("type")), FName(TEXT("voice")) };
+    return V;
+}
 const TArray<FName>& FTotemLibrary::SkillTransferOptions()
 {
     static const TArray<FName> V = { FName(TEXT("steal")), FName(TEXT("copy")) };
@@ -305,6 +310,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("blue_track_trail"),   TEXT("軌跡記錄"), GC::Projectile, SC::Linear,     0.5f, 1.f, 4);
         Add(TEXT("blue_track_replay"),  TEXT("軌跡回播"), GC::Projectile, SC::Linear,     0.5f, 1.f, 6);
         // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
+        // 詠唱（限制型）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
+        Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
+        Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
         for (const FOptionValue& St : FTotemLibrary::NegativeCostStatuses())   // 負面代價：選單＝給自己附加哪個異常狀態，點數＝持續秒數
         {
             Add(*FString::Printf(TEXT("yellow_negative_cost_%s"), *St.Option.ToString()),
