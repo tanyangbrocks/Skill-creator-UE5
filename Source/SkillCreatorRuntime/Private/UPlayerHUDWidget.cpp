@@ -233,6 +233,17 @@ void UPlayerHUDWidget::NativeOnInitialized()
     PinBL(ShapeLabel, { 106.f, -155.f }, { 160.f, 14.f });
     SetActiveShape(EPlacementShape::Cube, 1.f);
 
+    // ⑨b 技能狀態（可儲存次數、分段進度；底部中央、熱鍵列上方）
+    SkillStatusLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SkillStatusLabel"));
+    {
+        FSlateFontInfo F = SkillStatusLabel->GetFont(); F.Size = 13; SkillStatusLabel->SetFont(F);
+    }
+    SkillStatusLabel->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.88f, 0.45f)));
+    SkillStatusLabel->SetJustification(ETextJustify::Center);
+    SkillStatusLabel->SetVisibility(ESlateVisibility::Collapsed);
+    Root->AddChild(SkillStatusLabel);
+    Pin(SkillStatusLabel, { 0.f, -130.f }, { 520.f, 64.f }, FAnchors(0.5f, 1.f, 0.5f, 1.f), { 0.5f, 1.f });
+
     // ⑩ 提示文字（底部中央）
     BuildHintLabel(Root);
 
@@ -915,6 +926,13 @@ void UPlayerHUDWidget::UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int3
 
     if (bSlotChanged)
         OnActiveSlotChanged(ActiveIdx);
+}
+
+void UPlayerHUDWidget::UpdateSkillStatus(const FString& Text)
+{
+    if (!SkillStatusLabel) return;
+    SkillStatusLabel->SetText(FText::FromString(Text));
+    SkillStatusLabel->SetVisibility(Text.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }
 
 void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 ActiveIdx)

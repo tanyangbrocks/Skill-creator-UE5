@@ -649,6 +649,25 @@ void ASkillCreatorHUD::DrawHUD()
     {
         const FSpellLoadout& L = Char->SpellCasterComp->SpellGroups.GetActiveLoadout();
         HUDWidget->UpdateSpellHotBar(L.Slots, L.ActiveIndex);
+
+        // 「改造」圖騰的技能狀態：可儲存的技能顯示次數（●○），分段的技能顯示目前段
+        FString SkillLines;
+        for (int32 i = 0; i < L.Slots.Num(); ++i)
+        {
+            const FSpellArray& S = L.Slots[i];
+            if (!S.IsValid() || S.ModifyConfig.IsDefault()) continue;
+            int32 Cur = 0, Max = 1, Stage = 0, Stages = 1;
+            Char->SpellCasterComp->GetSkillChargeInfo(S, Cur, Max, Stage, Stages);
+            FString Line = FString::Printf(TEXT("[%d] %s"), i + 1, S.Name.IsEmpty() ? TEXT("技能") : *S.Name);
+            if (Max > 1)
+            {
+                Line += TEXT("  ");
+                for (int32 k = 0; k < Max; ++k) Line += (k < Cur) ? TEXT("●") : TEXT("○");
+            }
+            if (Stages > 1) Line += FString::Printf(TEXT("  段 %d/%d"), FMath::Max(1, Stage + 1), Stages);   // Stage＝剛施放完第幾段（0＝待機）→ 顯示「下一段」
+            SkillLines += (SkillLines.IsEmpty() ? TEXT("") : TEXT("\n")) + Line;
+        }
+        HUDWidget->UpdateSkillStatus(SkillLines);
     }
 
     // ── 副手欄 + 物品熱鍵欄 + 拿取槽 ───────────────────────────────
