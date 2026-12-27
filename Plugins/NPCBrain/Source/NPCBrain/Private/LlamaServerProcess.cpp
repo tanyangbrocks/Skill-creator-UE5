@@ -3,10 +3,73 @@
 #include "Misc/Paths.h"
 
 #if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <errhandlingapi.h>
 #include "Windows/HideWindowsPlatformTypes.h"
 #endif
+
+namespace
+{
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+	// 2026-12-27：遊戲崩潰或被強制結束時 Subsystem::Deinitialize 不會跑，llama-server 變成孤兒
+	// （一個「已配置」4.1 GB，三個孤兒吃掉約 12 GB 提交額度，造成載入時單幀卡 8～11 秒）。
+	// 解法：把子行程放進「關閉時結束全部」的 Job Object。遊戲行程不管怎麼結束，作業系統都會關閉
+	// 這個 Job 的控制代碼並一併結束裡面的伺服器，不依賴任何遊戲程式碼有沒有跑到。
+	void BindToKillOnCloseJob(const FProcHandle& Proc)
+	{
+		static void* JobHandle = nullptr;   // 整個遊戲行程共用一個，生命週期到行程結束（不主動關閉）
+		if (!JobHandle)
+		{
+			JobHandle = ::CreateJobObjectW(nullptr, nullptr);
+			if (!JobHandle)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: CreateJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+				return;
+			}
+			JOBOBJECT_EXTENDED_LIMIT_INFORMATION Info = {};
+			Info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+			if (!::SetInformationJobObject(JobHandle, JobObjectExtendedLimitInformation, &Info, sizeof(Info)))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: SetInformationJobObject 失敗 (GetLastError=%lu)"), ::GetLastError());
+				::CloseHandle(JobHandle);
+				JobHandle = nullptr;
+				return;
+			}
+		}
+		if (::AssignProcessToJobObject(JobHandle, Proc.Get()))
+			UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server 已綁定 Job Object（遊戲行程結束時自動一併結束）"));
+		else
+			UE_LOG(LogTemp, Warning, TEXT("NPCBrain: AssignProcessToJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+	}
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
+	// 啟動前清掉孤兒：同一支 llama-server.exe（路徑相同）、而且父行程已經不在的，視為先前崩潰留下的，結束它。
+	// 父行程還活著的（例如另一個正在玩的遊戲視窗）不動。
+	void KillOrphanedLlamaServers(const FString& ServerExePath)
+	{
+		const FString Want = FPaths::ConvertRelativePathToFull(ServerExePath).Replace(TEXT("\\"), TEXT("/"));
+		int32 Killed = 0;
+		FPlatformProcess::FProcEnumerator Enumerator;
+		while (Enumerator.MoveNext())
+		{
+			const FPlatformProcess::FProcEnumInfo Info = Enumerator.GetCurrent();
+			if (!Info.GetName().Equals(TEXT("llama-server.exe"), ESearchCase::IgnoreCase)) continue;
+			const FString Path = Info.GetFullPath().Replace(TEXT("\\"), TEXT("/"));
+			if (!Path.Equals(Want, ESearchCase::IgnoreCase)) continue;       // 不是我們這份專案的伺服器，不動
+			if (FPlatformProcess::IsApplicationRunning(Info.GetParentPID())) continue;   // 父行程還在，不是孤兒
+			FProcHandle H = FPlatformProcess::OpenProcess(Info.GetPID());
+			if (!H.IsValid()) continue;
+			FPlatformProcess::TerminateProc(H, /*bKillTree=*/ true);
+			FPlatformProcess::CloseProc(H);
+			++Killed;
+			UE_LOG(LogTemp, Warning, TEXT("NPCBrain: 結束孤兒 llama-server PID=%u（父行程 %u 已不存在）"), Info.GetPID(), Info.GetParentPID());
+		}
+		UE_LOG(LogTemp, Log, TEXT("NPCBrain: 啟動前清孤兒完成，結束 %d 個"), Killed);
+	}
+}
 
 bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& ModelPath,
                                   int32 Port, int32 ContextSize, int32 NumThreads)
@@ -25,6 +88,7 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 	}
 
 	CachedPort = Port;
+	KillOrphanedLlamaServers(ServerExePath);
 
 	// --no-mmap avoids mmap issues on Windows; --host 127.0.0.1 for security
 	const FString Args = FString::Printf(
@@ -65,6 +129,9 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 		return false;
 	}
 
+#if PLATFORM_WINDOWS
+	BindToKillOnCloseJob(ProcessHandle);
+#endif
 	UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server launched (port %d)"), Port);
 	return true;
 }
