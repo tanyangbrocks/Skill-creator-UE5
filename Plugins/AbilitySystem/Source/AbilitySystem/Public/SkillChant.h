@@ -37,4 +37,10 @@ namespace SkillChant
     // 比對（輸入詠唱）：忽略大小寫、全形半形、前後與重複的空白；其他一字不差
     ABILITYSYSTEM_API FString Normalize(const FString& Text);
     ABILITYSYSTEM_API bool Matches(const FString& Target, const FString& Typed);
+
+    // 發聲詠唱的比對（辨識結果 vs 咒語）：兩邊先 Normalize，再去掉標點與空白，依字元算編輯距離相似度 0～1
+    // （語音辨識常有同音字、標點、大小寫差異，所以要有容錯；門檻 SpokenMatchThreshold【我補的】要靠實測調）
+    constexpr float SpokenMatchThreshold = 0.8f;
+    ABILITYSYSTEM_API float SpokenSimilarity(const FString& Target, const FString& Heard);
+    inline bool SpokenMatches(const FString& Target, const FString& Heard) { return SpokenSimilarity(Target, Heard) >= SpokenMatchThreshold; }
 }

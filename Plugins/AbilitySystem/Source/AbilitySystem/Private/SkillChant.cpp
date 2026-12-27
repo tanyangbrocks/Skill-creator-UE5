@@ -152,6 +152,38 @@ namespace SkillChant
         return Out;
     }
 
+    float SpokenSimilarity(const FString& Target, const FString& Heard)
+    {
+        auto Strip = [](const FString& In)
+        {
+            const FString N = Normalize(In);
+            FString Out;
+            for (int32 i = 0; i < N.Len(); ++i)
+            {
+                const TCHAR C = N[i];
+                if (FChar::IsWhitespace(C)) continue;
+                if (IsLetterLike(C) || IsDigitLike(C) || IsIdeograph(C) || IsKana(C) || IsHangulBlock(C) || IsHighSurrogate(C) || C >= 0x80) Out.AppendChar(C);   // 標點（ASCII 符號）略過
+            }
+            return Out;
+        };
+        const FString A = Strip(Target), B = Strip(Heard);
+        if (A.IsEmpty() || B.IsEmpty()) return 0.f;
+        // 編輯距離（Levenshtein）
+        TArray<int32> Prev, Cur;
+        Prev.SetNumUninitialized(B.Len() + 1);
+        Cur.SetNumUninitialized(B.Len() + 1);
+        for (int32 j = 0; j <= B.Len(); ++j) Prev[j] = j;
+        for (int32 i = 1; i <= A.Len(); ++i)
+        {
+            Cur[0] = i;
+            for (int32 j = 1; j <= B.Len(); ++j)
+                Cur[j] = FMath::Min3(Prev[j] + 1, Cur[j - 1] + 1, Prev[j - 1] + (A[i - 1] == B[j - 1] ? 0 : 1));
+            Swap(Prev, Cur);
+        }
+        const int32 Dist = Prev[B.Len()];
+        return 1.f - (float)Dist / (float)FMath::Max(A.Len(), B.Len());
+    }
+
     bool Matches(const FString& Target, const FString& Typed)
     {
         const FString A = Normalize(Target);

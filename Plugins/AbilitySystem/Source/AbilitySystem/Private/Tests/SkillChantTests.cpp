@@ -40,6 +40,13 @@ bool FSkillChantLogicTest::RunTest(const FString&)
     TestTrue(TEXT("比對：全形半形不計"), Matches(TEXT("ＦＩＲＥ"), TEXT("fire")));
     TestFalse(TEXT("比對：差一個字不行"), Matches(TEXT("火焰之矛"), TEXT("火焰之槍")));
 
+    // 發聲比對：容許標點、大小寫與少量辨識誤差
+    TestTrue(TEXT("發聲：完全相同"), SpokenMatches(TEXT("火焰之矛"), TEXT("火焰之矛")));
+    TestTrue(TEXT("發聲：標點與大小寫不計"), SpokenMatches(TEXT("Fire ball!"), TEXT("fireball")));
+    TestTrue(TEXT("發聲：長咒語差一個字還算過"), SpokenMatches(TEXT("請賜予我貫穿一切的火焰之矛"), TEXT("請賜予我貫穿一切的火焰之茅")));
+    TestFalse(TEXT("發聲：短咒語差一個字不過"), SpokenMatches(TEXT("火焰之矛"), TEXT("冰霜之盾")));
+    TestFalse(TEXT("發聲：什麼都沒聽到"), SpokenMatches(TEXT("火焰之矛"), TEXT("")));
+
     EMode M;
     TestTrue(TEXT("刻印編號 → 模式"), ModeFromEngraveId(TEXT("yellow_chant_voice"), M) && M == EMode::Voice);
     TestFalse(TEXT("別的刻印不是詠唱"), IsChantEngraveId(TEXT("yellow_cd")));

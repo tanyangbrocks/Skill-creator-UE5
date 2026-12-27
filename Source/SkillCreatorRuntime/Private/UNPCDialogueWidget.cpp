@@ -1,4 +1,5 @@
 #include "UNPCDialogueWidget.h"
+#include "USpeechSubsystem.h"
 #include "ANPCCharacter.h"
 #include "ASkillCreatorCharacter.h"
 #include "SlateBrushHelpers.h"
@@ -99,6 +100,12 @@ void UNPCDialogueWidget::NativeOnInitialized()
     UHorizontalBoxSlot* InSlot = Row->AddChildToHorizontalBox(InputBox);
     InSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
+    // 語音打字：按「語音」開麥克風，把聽到的話填進輸入框（還要自己按送出；語音辨識沒接上時按了會說明原因）
+    MicButton = WidgetTree->ConstructWidget<UButton>();
+    MicButton->AddChild(MakeText(WidgetTree, TEXT("語音"), 16, FLinearColor::White));
+    MicButton->OnClicked.AddDynamic(this, &UNPCDialogueWidget::OnMicClicked);
+    Row->AddChildToHorizontalBox(MicButton)->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
     SendButton = WidgetTree->ConstructWidget<UButton>();
     SendButton->AddChild(MakeText(WidgetTree, TEXT("送出"), 16, FLinearColor::White));
     SendButton->OnClicked.AddDynamic(this, &UNPCDialogueWidget::OnSendClicked);
@@ -173,6 +180,31 @@ void UNPCDialogueWidget::ReleaseInput()
         PC->SetShowMouseCursor(false);
         PC->SetInputMode(FInputModeGameOnly());
     }
+}
+
+void UNPCDialogueWidget::OnMicClicked()
+{
+    USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
+    FString Why;
+    if (!Speech || !Speech->IsVoiceAvailable(Why))
+    {
+        AppendLine(TEXT("系統"), Why.IsEmpty() ? FString(TEXT("語音還不能用")) : Why, FLinearColor(0.9f, 0.7f, 0.4f));
+        return;
+    }
+    if (bListening) { Speech->StopListening(); return; }   // 再按一次＝提早結束
+    bListening = true;
+    InputBox->SetHintText(FText::FromString(TEXT("正在聽…請說話（再按一次「語音」結束）")));
+    TWeakObjectPtr<UNPCDialogueWidget> Weak(this);
+    FSpeechListenParams P;   // 語言：遊戲語言（USpeechSubsystem::GameLanguageId；空＝自動判斷）
+    Speech->Listen(P, [Weak](const FSpeechResult& R)
+    {
+        UNPCDialogueWidget* S = Weak.Get();
+        if (!S) return;
+        S->bListening = false;
+        S->InputBox->SetHintText(FText::FromString(TEXT("輸入想說的話，Enter 送出，Esc 離開")));
+        if (R.bOk && !R.Text.IsEmpty()) S->InputBox->SetText(FText::FromString(R.Text));
+        else S->AppendLine(TEXT("系統"), R.Error.IsEmpty() ? FString(TEXT("沒聽到聲音")) : R.Error, FLinearColor(0.9f, 0.7f, 0.4f));
+    });
 }
 
 void UNPCDialogueWidget::OnSendClicked()  { SendInput(); }

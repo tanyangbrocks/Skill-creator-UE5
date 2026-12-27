@@ -22,6 +22,10 @@ public:
     // OnDone(true)＝輸入正確；OnDone(false)＝玩家取消（長按）。回傳視窗（失敗回傳 nullptr）
     static UChantInputWidget* OpenTyped(APlayerController* PC, const FString& Title, const FString& Target,
                                         const TArray<FKey>& CancelKeys, TFunction<void(bool bSuccess)> OnDone);
+    // 開啟發聲詠唱視窗：開麥克風聽玩家唸咒語，辨識結果與咒語夠接近（SkillChant::SpokenMatches）才通過；唸錯或沒聽到就再聽一次，可一直重試到長按取消。
+    // 需要語音辨識後端（USpeechSubsystem）；呼叫前請先確認 IsVoiceAvailable。
+    static UChantInputWidget* OpenVoice(APlayerController* PC, const FString& Title, const FString& Target,
+                                        const TArray<FKey>& CancelKeys, TFunction<void(bool bSuccess)> OnDone);
     // 只顯示一段提示文字（幾秒後自動消失）：例如「還不能發聲詠唱」
     static void ShowNotice(APlayerController* PC, const FString& Text, float Seconds = 2.5f);
 
@@ -47,6 +51,9 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> HintText;
     UPROPERTY() TObjectPtr<UEditableTextBox> Edit;
 
+    void ListenOnce();
+    bool bVoice = false;
+    float RetryTimer = -1.f;   // 發聲：聽不到或唸錯後，隔一下再聽
     FString Target;
     TArray<FKey> CancelKeys;
     TFunction<void(bool)> OnDone;

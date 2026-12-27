@@ -1,5 +1,6 @@
 #include "UChantInputWidget.h"
 #include "SkillChant.h"
+#include "USpeechSubsystem.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -78,6 +79,55 @@ UChantInputWidget* UChantInputWidget::OpenTyped(APlayerController* PC, const FSt
     return W;
 }
 
+UChantInputWidget* UChantInputWidget::OpenVoice(APlayerController* PC, const FString& Title, const FString& Target,
+    const TArray<FKey>& CancelKeys, TFunction<void(bool)> OnDone)
+{
+    if (!PC) return nullptr;
+    UChantInputWidget* W = CreateWidget<UChantInputWidget>(PC, UChantInputWidget::StaticClass());
+    if (!W) return nullptr;
+    W->bVoice = true;
+    W->Target = Target;
+    W->CancelKeys = CancelKeys;
+    W->OnDone = MoveTemp(OnDone);
+    W->OwnerPC = PC;
+    W->TitleText->SetText(FText::FromString(Title));
+    W->Edit->SetIsReadOnly(true);   // 發聲：這裡只顯示聽到的文字
+    W->AddToViewport(300);
+    if (CancelKeys.Num() > 0 && FSlateApplication::IsInitialized())
+    {
+        W->Watcher = MakeShared<FChantKeyWatcher>();
+        W->Watcher->Keys = CancelKeys;
+        W->Watcher->Threshold = LongPressSeconds;
+        TWeakObjectPtr<UChantInputWidget> Weak(W);
+        W->Watcher->OnLongPress = [Weak]() { if (UChantInputWidget* S = Weak.Get()) S->CancelBy(TEXT("詠唱取消了")); };
+        FSlateApplication::Get().RegisterInputPreProcessor(W->Watcher);
+    }
+    W->ListenOnce();
+    return W;
+}
+
+void UChantInputWidget::ListenOnce()
+{
+    if (bFinished) return;
+    USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
+    if (!Speech) { Finish(false, TEXT("語音功能不能用")); return; }
+    HintText->SetText(FText::FromString(TEXT("請唸出咒語…（長按技能鍵可取消，MP 不退還）")));
+    FSpeechListenParams P;
+    P.HintText = Target;   // 讓辨識引擎知道預期內容
+    P.MaxSeconds = 8.f;
+    TWeakObjectPtr<UChantInputWidget> Weak(this);
+    Speech->Listen(P, [Weak](const FSpeechResult& R)
+    {
+        UChantInputWidget* S = Weak.Get();
+        if (!S || S->bFinished) return;
+        if (R.bOk && SkillChant::SpokenMatches(S->Target, R.Text)) { S->Finish(true, FString()); return; }
+        S->Edit->SetText(FText::FromString(R.bOk ? R.Text : FString()));
+        S->HintText->SetText(FText::FromString(R.bOk ? TEXT("聽到的和咒語不一樣，再唸一次（長按技能鍵可取消，MP 不退還）")
+                                                      : (R.Error.IsEmpty() ? TEXT("沒聽到聲音，再唸一次") : *R.Error)));
+        S->RetryTimer = 0.8f;   // 隔一下再聽，避免錯誤時瘋狂重試
+    });
+}
+
 void UChantInputWidget::ShowNotice(APlayerController* PC, const FString& Text, float Seconds)
 {
     if (!PC) return;
@@ -128,6 +178,11 @@ void UChantInputWidget::NativeOnInitialized()
 void UChantInputWidget::NativeTick(const FGeometry& Geo, float Delta)
 {
     Super::NativeTick(Geo, Delta);
+    if (RetryTimer > 0.f && !bFinished)
+    {
+        RetryTimer -= Delta;
+        if (RetryTimer <= 0.f) ListenOnce();
+    }
     if (CloseTimer > 0.f)
     {
         CloseTimer -= Delta;
@@ -166,6 +221,7 @@ void UChantInputWidget::CancelBy(const FString& Why)
 void UChantInputWidget::CloseNow()
 {
     bFinished = true;
+    if (bVoice) if (USpeechSubsystem* S = USpeechSubsystem::Get(this)) S->StopListening();
     RestoreInput();
     RemoveFromParent();
 }
@@ -182,6 +238,7 @@ void UChantInputWidget::Finish(bool bSuccess, const FString& CancelText)
 {
     if (bFinished) return;
     bFinished = true;
+    if (bVoice) if (USpeechSubsystem* S = USpeechSubsystem::Get(this)) S->StopListening();
     RestoreInput();
     TFunction<void(bool)> Done = MoveTemp(OnDone);
     if (Done) Done(bSuccess);

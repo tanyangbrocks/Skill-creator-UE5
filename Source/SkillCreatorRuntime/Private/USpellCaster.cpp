@@ -30,6 +30,7 @@
 #include "SpellCompiler.h"
 #include "SpellSaveSystem.h"
 #include "UChantInputWidget.h"
+#include "USpeechSubsystem.h"
 #include "NodeContent.h"
 #include "ContentSaveData.h"
 #include "SafetyGuard.h"
@@ -151,8 +152,13 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         for (const FChantReq& C : GateChants)
             if (C.Mode == SkillChant::EMode::Voice)
             {
-                UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("這台電腦還不能發聲詠唱（語音辨識還沒接上）"));
-                return false;
+                FString Why;
+                USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
+                if (!Speech || !Speech->IsVoiceAvailable(Why))
+                {
+                    UChantInputWidget::ShowNotice(GetOwnerPlayerController(), Why.IsEmpty() ? FString(TEXT("這台電腦還不能發聲詠唱")) : Why);
+                    return false;   // 還沒扣 MP
+                }
             }
     }
 
@@ -376,24 +382,31 @@ void USpellCaster::PollChant()
     if (ChantWidget.IsValid()) return;   // 已經有一個在問
     FSpellRunner::FChantRequest Req;
     if (!Runner.PopChantRequest(Req)) return;
-    if (Req.Mode != (uint8)SkillChant::EMode::Type)
-    {
-        // 發聲詠唱：施放前已擋（沒有辨識引擎）；萬一走到這裡就取消，不卡住
-        UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("這台電腦還不能發聲詠唱（語音辨識還沒接上）"));
-        Runner.ResolveChant(false);
-        return;
-    }
     TArray<FKey> Keys;
     SkillKeysForSlot(LastCastSlotIndex, Keys);
     TWeakObjectPtr<USpellCaster> WeakThis(this);
-    UChantInputWidget* W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), TEXT("詠唱：請輸入咒語"), Req.Text, Keys,
-        [WeakThis](bool bSuccess)
+    auto Done = [WeakThis](bool bSuccess)
+    {
+        USpellCaster* Self = WeakThis.Get();
+        if (!Self) return;
+        Self->ChantWidget.Reset();
+        Self->Runner.ResolveChant(bSuccess);   // 通過：繼續執行；取消：整個執行移除，不退 MP
+    };
+    UChantInputWidget* W = nullptr;
+    if (Req.Mode == (uint8)SkillChant::EMode::Voice)
+    {
+        FString Why;
+        USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
+        if (!Speech || !Speech->IsVoiceAvailable(Why))   // 施放前已擋；執行途中才不能用（例如麥克風被拔掉）：取消，不卡住
         {
-            USpellCaster* Self = WeakThis.Get();
-            if (!Self) return;
-            Self->ChantWidget.Reset();
-            Self->Runner.ResolveChant(bSuccess);   // 通過：繼續執行；取消：整個執行移除，不退 MP
-        });
+            UChantInputWidget::ShowNotice(GetOwnerPlayerController(), Why.IsEmpty() ? FString(TEXT("語音不能用了，詠唱取消")) : Why);
+            Runner.ResolveChant(false);
+            return;
+        }
+        W = UChantInputWidget::OpenVoice(GetOwnerPlayerController(), TEXT("詠唱：請唸出咒語"), Req.Text, Keys, Done);
+    }
+    else
+        W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), TEXT("詠唱：請輸入咒語"), Req.Text, Keys, Done);
     ChantWidget = W;
     if (!W) Runner.ResolveChant(false);   // 開不起視窗（沒有玩家控制器）：取消
 }

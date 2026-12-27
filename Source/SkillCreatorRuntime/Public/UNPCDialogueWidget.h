@@ -36,6 +36,8 @@ private:
     UPROPERTY() TObjectPtr<UScrollBox>    LogBox;
     UPROPERTY() TObjectPtr<UEditableText> InputBox;
     UPROPERTY() TObjectPtr<UButton>       SendButton;
+    UPROPERTY() TObjectPtr<UButton>       MicButton;   // 語音打字
+    bool bListening = false;
     UPROPERTY() TObjectPtr<UButton>       CloseButton;
 
     TWeakObjectPtr<ANPCCharacter> NPC;
@@ -45,6 +47,7 @@ private:
 
     static TWeakObjectPtr<UNPCDialogueWidget> Current;
 
+    UFUNCTION() void OnMicClicked();
     UFUNCTION() void OnSendClicked();
     UFUNCTION() void OnCloseClicked();
     UFUNCTION() void OnInputCommitted(const FText& Text, ETextCommit::Type Method);
