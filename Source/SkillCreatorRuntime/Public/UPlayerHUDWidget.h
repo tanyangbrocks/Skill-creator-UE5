@@ -99,7 +99,7 @@ public:
     void ShowBreakthrough(const FString& TierName, FLinearColor Color);
 
     // 形狀指示器（左下角）
-    void SetActiveShape(EPlacementShape Shape, int32 Radius = 1);
+    void SetActiveShape(EPlacementShape Shape, float SizeUnits = 1.f);
 
     // 浮動 tooltip（跟隨滑鼠；傳入螢幕座標）
     void ShowFloatTooltip(const FString& Text, FVector2D ScreenPos);

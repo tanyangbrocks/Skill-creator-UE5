@@ -228,7 +228,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
     ShapeLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.55f, 0.60f)));
     Root->AddChild(ShapeLabel);
     PinBL(ShapeLabel, { 106.f, -155.f }, { 160.f, 14.f });
-    SetActiveShape(EPlacementShape::Single, 1);
+    SetActiveShape(EPlacementShape::Cube, 1.f);
 
     // ⑩ 提示文字（底部中央）
     BuildHintLabel(Root);
@@ -1213,14 +1213,14 @@ void UPlayerHUDWidget::ShowBreakthrough(const FString& TierName, FLinearColor Co
     BreakthroughTimer = 3.f;
 }
 
-void UPlayerHUDWidget::SetActiveShape(EPlacementShape Shape, int32 Radius)
+void UPlayerHUDWidget::SetActiveShape(EPlacementShape Shape, float SizeUnits)
 {
     if (!ShapeLabel) return;
     FString Names[] = { TEXT("單格"), TEXT("立方"), TEXT("球形"), TEXT("圓柱"), TEXT("平面") };
     int32 Idx = (int32)Shape;
     FString Nm = (Idx >= 0 && Idx < 5) ? Names[Idx] : TEXT("?");
     ShapeLabel->SetText(FText::FromString(
-        FString::Printf(TEXT("形狀：%s（r=%d）"), *Nm, Radius)));
+        FString::Printf(TEXT("形狀：%s（%g 格）"), *Nm, SizeUnits)));
 }
 
 void UPlayerHUDWidget::ShowFloatTooltip(const FString& Text, FVector2D ScreenPos)

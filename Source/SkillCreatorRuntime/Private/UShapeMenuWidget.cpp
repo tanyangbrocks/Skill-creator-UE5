@@ -56,7 +56,7 @@ void UShapeMenuWidget::NativeOnInitialized()
     Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
     Panel->SetPadding(FMargin(14.f, 12.f));
     Root->AddChild(Panel);
-    PinCenterShape(Panel, FVector2D(105.f, 140.f));
+    PinCenterShape(Panel, FVector2D(105.f, 180.f));
 
     UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
     Panel->AddChild(VBox);
@@ -118,6 +118,37 @@ void UShapeMenuWidget::NativeOnInitialized()
     ShapeButtons[3]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnShape3Clicked);
     ShapeButtons[4]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnShape4Clicked);
 
+    // 大小（格）按鈕列
+    {
+        UTextBlock* SzTitle = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+        SzTitle->SetText(FText::FromString(TEXT("大小（格）")));
+        SzTitle->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.85f, 1.0f)));
+        SzTitle->SetJustification(ETextJustify::Center);
+        if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(SzTitle))
+            VS->SetPadding(FMargin(0.f, 10.f, 0.f, 4.f));
+        UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+        if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(Row))
+            VS->SetHorizontalAlignment(HAlign_Fill);
+        for (int32 i = 0; i < SizeCount; ++i)
+        {
+            UButton* B = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+            UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+            T->SetText(FText::FromString(FString::Printf(TEXT("%g"), SizeValue(i))));
+            T->SetJustification(ETextJustify::Center);
+            B->AddChild(T);
+            if (UHorizontalBoxSlot* HS = Row->AddChildToHorizontalBox(B))
+            {
+                HS->SetPadding(FMargin(2.f));
+                HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            }
+            SizeButtons[i] = B; SizeButtonTexts[i] = T;
+        }
+        SizeButtons[0]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnSize0Clicked);
+        SizeButtons[1]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnSize1Clicked);
+        SizeButtons[2]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnSize2Clicked);
+        SizeButtons[3]->OnClicked.AddDynamic(this, &UShapeMenuWidget::OnSize3Clicked);
+    }
+
     // 目前形狀顯示
     CurrentShapeLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
     {
@@ -135,6 +166,30 @@ void UShapeMenuWidget::NativeOnInitialized()
 
     RefreshButtonHighlight();
 }
+
+float UShapeMenuWidget::SizeValue(int32 I)
+{
+    static const float V[SizeCount] = { 0.5f, 1.f, 2.f, 3.f };
+    return V[FMath::Clamp(I, 0, SizeCount - 1)];
+}
+
+void UShapeMenuWidget::SetActiveSize(float SizeUnits)
+{
+    ActiveSize = SizeUnits;
+    RefreshButtonHighlight();
+}
+
+void UShapeMenuWidget::SelectSize(float S)
+{
+    ActiveSize = S;
+    RefreshButtonHighlight();
+    OnSizeSelected.ExecuteIfBound(S);
+}
+
+void UShapeMenuWidget::OnSize0Clicked() { SelectSize(SizeValue(0)); }
+void UShapeMenuWidget::OnSize1Clicked() { SelectSize(SizeValue(1)); }
+void UShapeMenuWidget::OnSize2Clicked() { SelectSize(SizeValue(2)); }
+void UShapeMenuWidget::OnSize3Clicked() { SelectSize(SizeValue(3)); }
 
 void UShapeMenuWidget::SetActiveShape(EPlacementShape Shape)
 {
@@ -164,9 +219,13 @@ void UShapeMenuWidget::RefreshButtonHighlight()
         ShapeButtonTexts[i]->SetColorAndOpacity(FSlateColor(
             bActive ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.88f, 0.95f)));
     }
+    for (int32 i = 0; i < SizeCount; ++i)
+        if (SizeButtonTexts[i])
+            SizeButtonTexts[i]->SetColorAndOpacity(FSlateColor(
+                FMath::IsNearlyEqual(SizeValue(i), ActiveSize) ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.88f, 0.95f)));
     if (CurrentShapeLabel)
         CurrentShapeLabel->SetText(FText::FromString(
-            FString::Printf(TEXT("目前：%s"), *ShapeName(ActiveShape))));
+            FString::Printf(TEXT("目前：%s　%g 格"), *ShapeName(ActiveShape), ActiveSize)));
 }
 
 void UShapeMenuWidget::OnShape0Clicked() { SelectShape(EPlacementShape::Single);   }

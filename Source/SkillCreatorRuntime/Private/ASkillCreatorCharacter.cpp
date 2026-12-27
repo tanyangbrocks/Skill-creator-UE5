@@ -1716,7 +1716,7 @@ void ASkillCreatorCharacter::HandleSpellInput()
 
 // 採掘範圍內「挖不了」的格子數（非空、手上的力不夠）與總非空格數。
 // 規則（你已定）：挖不了的超過範圍的 1% → 整次不能挖；1% 以內的挖不了的格子跳過、其餘照挖。
-static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacementShape Shape, int32 Radius,
+static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacementShape Shape, float SizeUnits,
                              float Pick, float Axe, float Drill, int32& OutBlocked, int32& OutTotal)
 {
     OutBlocked = 0; OutTotal = 0;
@@ -1728,7 +1728,7 @@ static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacem
         if (!FMaterialRegistry::CanHarvest(M, Pick, Axe, Drill)) ++OutBlocked;
     };
     Visit(Center.X, Center.Y, Center.Z);
-    for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+    for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, SizeUnits, Center))
         if (Off != FIntVector::ZeroValue) Visit(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z);
 }
 
@@ -1846,8 +1846,8 @@ void ASkillCreatorCharacter::OnMine()
     }
     {
         // 範圍內挖不了的格子超過 1% → 整次不能挖（完美移除放置物的路線另算，見下）
-        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
-        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        EPlacementShape ChkShape = EPlacementShape::Cube; float ChkRadius = 1.f;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceSize; }
         int32 Blocked = 0, Total = 0;
         CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
         if (Blocked * 100 > Total) { CancelMining(); return; }
@@ -1875,15 +1875,15 @@ void ASkillCreatorCharacter::OnMine()
 
     CancelMining();
 
-    // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + WorldScale::DefaultShapeRadius，
+    // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + 1 格，
     // 對應 Godot Main.cs:71-72 _activeShape=Cube / _shapeRadius=PlayerH/6）
     EPlacementShape Shape = EPlacementShape::Cube;
-    int32 Radius = WorldScale::DefaultShapeRadius;
+    float Radius = 1.f;   // 大小（格），對齊格線
     bool  bPerfectRemove = true;
     if (ASkillCreatorHUD* HUD = Cast<ASkillCreatorHUD>(PC->GetHUD()))
     {
         Shape  = HUD->ActiveShape;
-        Radius = HUD->PlaceRadius;
+        Radius = HUD->PlaceSize;
         bPerfectRemove = HUD->bPerfectRemove;
     }
 
@@ -1906,7 +1906,7 @@ void ASkillCreatorCharacter::OnMine()
     {
         // 一般形狀採掘路線（世界原生 tile 或完美移除關閉；對應 Main.cs:1228-1235）
         TW->DestroyTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EDestroyReason::ShapeMining);
-        for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+        for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, Hit.HitCell))
         {
             if (Off == FIntVector::ZeroValue) continue;
             const int32 tx = Hit.HitCell.X + Off.X;
@@ -1956,8 +1956,8 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
     if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
     {
-        EPlacementShape ChkShape = EPlacementShape::Cube; int32 ChkRadius = WorldScale::DefaultShapeRadius;
-        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceRadius; }
+        EPlacementShape ChkShape = EPlacementShape::Cube; float ChkRadius = 1.f;
+        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceSize; }
         int32 Blocked = 0, Total = 0;
         CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
         if (!FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP) || Blocked * 100 > Total)
@@ -1968,12 +1968,12 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     }
 
     EPlacementShape Shape = EPlacementShape::Cube;
-    int32 Radius = WorldScale::DefaultShapeRadius;
+    float Radius = 1.f;   // 大小（格），對齊格線
     bool  bPerfectRemove = true;
     if (const ASkillCreatorHUD* HUD = PC->GetHUD<ASkillCreatorHUD>())
     {
         Shape  = HUD->ActiveShape;
-        Radius = HUD->PlaceRadius;
+        Radius = HUD->PlaceSize;
         bPerfectRemove = HUD->bPerfectRemove;
     }
 
@@ -2000,7 +2000,7 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     // 一般形狀採掘：中心格 + 形狀偏移內所有非空格（對應 Main.cs:2958-2967）
     TArray<FGridPos> Out;
     Out.Add(Target);
-    for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+    for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, FIntVector(Target.X, Target.Y, Target.Z)))
     {
         if (Off == FIntVector::ZeroValue) continue;
         const FGridPos P(Target.X + Off.X, Target.Y + Off.Y, Target.Z + Off.Z);
@@ -2130,10 +2130,9 @@ void ASkillCreatorCharacter::OnPlace()
     if (Stack.ItemId == EItemId::ToolIronBucket || Stack.ItemId == EItemId::ToolWaterBucket
         || Stack.ItemId == EItemId::ToolLavaBucket || Stack.ItemId == EItemId::ToolMudBucket)
     {
-        EPlacementShape BShape = EPlacementShape::Cube; int32 BRadius = WorldScale::DefaultShapeRadius;
-        if (HUD) { BShape = HUD->ActiveShape; BRadius = HUD->PlaceRadius; }
+        EPlacementShape BShape = EPlacementShape::Cube; float BRadius = 1.f;
+        if (HUD) { BShape = HUD->ActiveShape; BRadius = HUD->PlaceSize; }
         const FGridPos BPlayer = GetPosition();
-        const TArray<FIntVector> BOffs = FPlacementShape::GetOffsets(BShape, BRadius);
         if (Stack.ItemId == EItemId::ToolIronBucket)
         {
             const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
@@ -2144,7 +2143,7 @@ void ASkillCreatorCharacter::OnPlace()
             if (Full == EItemId::None) return;
             if (BPlayer.EuclideanDistance(FGridPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
             TW->SetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EMaterialType::Air);
-            for (const FIntVector& Off : BOffs)
+            for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(BShape, BRadius, Hit.HitCell))
                 if (Off != FIntVector::ZeroValue && TW->GetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z) == Target)
                     TW->SetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z, EMaterialType::Air);
             InventoryComp->Slots[Idx] = FItemStack(Full, 1);
@@ -2157,7 +2156,7 @@ void ASkillCreatorCharacter::OnPlace()
             if (BPlayer.EuclideanDistance(FGridPos(Center.X, Center.Y, Center.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
             if (TW->GetTile(Center.X, Center.Y, Center.Z) != EMaterialType::Air) return;
             TW->SetTile(Center.X, Center.Y, Center.Z, Pour);
-            for (const FIntVector& Off : BOffs)
+            for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(BShape, BRadius, Center))
                 if (Off != FIntVector::ZeroValue && TW->GetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z) == EMaterialType::Air)
                     TW->SetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z, Pour);
             InventoryComp->Slots[Idx] = FItemStack(EItemId::ToolIronBucket, 1);
@@ -2200,15 +2199,15 @@ void ASkillCreatorCharacter::OnPlace()
     }
 
     EPlacementShape Shape = EPlacementShape::Cube;
-    int32 Radius = WorldScale::DefaultShapeRadius;
+    float Radius = 1.f;   // 大小（格），對齊格線
     if (HUD)
     {
         Shape  = HUD->ActiveShape;
-        Radius = HUD->PlaceRadius;
+        Radius = HUD->PlaceSize;
     }
 
     TArray<FIntVector> PlacedTiles;
-    for (const FIntVector& Off : FPlacementShape::GetOffsets(Shape, Radius))
+    for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, PlaceCenter))
     {
         const FIntVector P = PlaceCenter + Off;
         const FGridPos PGrid(P.X, P.Y, P.Z);

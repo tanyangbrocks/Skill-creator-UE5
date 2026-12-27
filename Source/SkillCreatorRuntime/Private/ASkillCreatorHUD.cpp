@@ -423,8 +423,16 @@ void ASkillCreatorHUD::BeginPlay()
             [this](EPlacementShape S)
             {
                 ActiveShape = S;
-                if (HUDWidget) HUDWidget->SetActiveShape(S, PlaceRadius);
+                if (HUDWidget) HUDWidget->SetActiveShape(S, PlaceSize);
             });
+        ShapeMenuPanel->OnSizeSelected.BindLambda(
+            [this](float Sz)
+            {
+                PlaceSize = Sz;
+                if (HUDWidget) HUDWidget->SetActiveShape(ActiveShape, PlaceSize);
+            });
+        ShapeMenuPanel->SetActiveShape(ActiveShape);
+        ShapeMenuPanel->SetActiveSize(PlaceSize);
         ShapeMenuPanel->OnCloseRequested.BindLambda(
             [this](){ if (ShapeMenuPanel) ShapeMenuPanel->SetVisibility(ESlateVisibility::Collapsed); });
     }

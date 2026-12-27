@@ -79,8 +79,9 @@ public:
     // ── 全域放置狀態（PlayerController 切換，VoxelWorld 讀取）───────
     bool bHoldToPlace    = true;   // Godot Main.cs:124 _holdToPlace = true
     bool bPerfectRemove  = true;   // K-5：Godot Main.cs:125 _perfectRemove = true（原 UE5 誤設 false，從未接通）
-    EPlacementShape ActiveShape = EPlacementShape::Single;
-    int32 PlaceRadius = 1;
+    // 2026-12-27：預設立方、大小 1 格（＝Grain 個 tile，對齊格線；見 FPlacementShape::GetAlignedOffsets）。
+    EPlacementShape ActiveShape = EPlacementShape::Cube;
+    float PlaceSize = 1.f;   // 邊長（格），可為 0.5、1.5…
 
     // K-12：F1 開發者筆刷狀態（對應 Godot Main.cs:550 _activePaintMat / brush size）
     EMaterialType ActivePaintMaterial = EMaterialType::Sand;

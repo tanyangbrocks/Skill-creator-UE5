@@ -93,7 +93,8 @@ namespace SkEdUI
 					Pts.Add(Centers[Corner] + FVector2f(FMath::Cos(Ang), FMath::Sin(Ang)) * R);
 				}
 			}
-			Pts.Add(Pts[0]);
+			const FVector2f First = Pts[0];   // 先複製：Add 自己的元素在陣列需擴充時會觸發斷言（崩潰原因）
+			Pts.Add(First);
 			Lines(Pts, Color, Thickness);
 		}
 		void Image(FVector2D Pos, FVector2D Size, const FSlateBrush* Brush, const FLinearColor& Color) const
