@@ -42,6 +42,10 @@ static TMap<FName, TArray<FNPCItemPoolEntry>> BuildPools()
     Add(TEXT("leather_chest"), EItemId::EquipLeatherArmor,  1.f);
     Add(TEXT("leather_legs"),  EItemId::EquipLeatherPants,  1.f);
     Add(TEXT("leather_feet"),  EItemId::EquipLeatherBoots,  1.f);
+    Add(TEXT("merchant_special"), EItemId::EquipAmulet,        1.f, 1);   // 特殊槽（15% 機率出現一件，賣完不補；【我補的】）
+    Add(TEXT("merchant_special"), EItemId::ToolIronPick,       1.f, 1);
+    Add(TEXT("merchant_special"), EItemId::MaterialGunpowder,  1.f, 6);
+    Add(TEXT("merchant_special"), EItemId::BlockCrystalLamp,   1.f, 2);
     // 商人貨架池（2026-12-27，【我補的，待確認】）：每項一格，數量隨權重抽；名稱與內容之後依世界觀調整
     Add(TEXT("merchant_goods"), EItemId::ConsumableBerry,  3.f, 6);
     Add(TEXT("merchant_goods"), EItemId::ConsumableTorch,  3.f, 8);

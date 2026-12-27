@@ -33,7 +33,7 @@ static const TMap<EItemId, int64>& PriceTable()
         M.Add(EItemId::MaterialHide, 5); M.Add(EItemId::MaterialLeather, 10);
         M.Add(EItemId::MaterialGrassRope, 3); M.Add(EItemId::MaterialRope, 6); M.Add(EItemId::MaterialBottle, 6);
         M.Add(EItemId::MaterialGunpowder, 10); M.Add(EItemId::ConsumableBomb, 60); M.Add(EItemId::BlockCrystalLamp, 80);
-        M.Add(EItemId::BlockIce, 3); M.Add(EItemId::MaterialSpiderSilk, 4); M.Add(EItemId::Weed, 1);
+        M.Add(EItemId::PlaceableBed, 120); M.Add(EItemId::BlockIce, 3); M.Add(EItemId::MaterialSpiderSilk, 4); M.Add(EItemId::Weed, 1);
         return M;
     }();
     return T;
@@ -216,4 +216,50 @@ FString Haggle::PickLine(FName Personality, EReply Reply, uint32 Seed)
 {
     const TArray<FString>& L = Lines(Personality, Reply);
     return L.IsEmpty() ? FString() : L[Seed % static_cast<uint32>(L.Num())];
+}
+
+// ── 兌換與匯率 ─────────────────────────────────────────────────────────────
+float Exchange::RateMult(FName Region, FName Currency, int64 Day)
+{
+    if (Currency == TEXT("tech")) return 1.f;
+    const int64 Steps = FMath::Max<int64>(0, Day) / StepDays;
+    const uint32 Base = FCrc::StrCrc32(*Region.ToString()) ^ (FCrc::StrCrc32(*Currency.ToString()) * 31u);
+    float V = 1.f;
+    for (int64 k = 1; k <= Steps; ++k)
+    {
+        const uint32 H = (Base + static_cast<uint32>(k) * 2654435761u) ^ (static_cast<uint32>(k) >> 3);
+        const int32 Delta = static_cast<int32>((H >> 7) % 7) - 3;   // −3～+3
+        V = FMath::Clamp(V + static_cast<float>(Delta) * 0.01f, 0.85f, 1.15f);
+    }
+    return V;
+}
+
+double Exchange::ValueInCopper(EItemId Coin, FName Region, int64 Day)
+{
+    const FDenomination* D = FCurrencyRegistry::FindByItem(Coin);
+    return D ? static_cast<double>(D->VP) * RateMult(Region, D->CurrencyId, Day) : 0.0;
+}
+
+Exchange::FResult Exchange::ConvertAll(FWallet& W, FName To, FName Region, int64 Day)
+{
+    FResult R;
+    double Sum = 0.0;
+    TArray<TPair<EItemId, int32>> Take;
+    for (const TPair<EItemId, int32>& P : W.Counts)
+    {
+        const FDenomination* D = FCurrencyRegistry::FindByItem(P.Key);
+        if (!D || D->CurrencyId == To) continue;
+        Sum += static_cast<double>(D->VP) * P.Value * RateMult(Region, D->CurrencyId, Day);
+        Take.Add(TPair<EItemId, int32>(P.Key, P.Value));
+    }
+    if (Take.IsEmpty()) { R.Reason = FText::FromString(TEXT("沒有可兌換的貨幣")); return R; }
+    const double ToRate = FMath::Max(0.01f, RateMult(Region, To, Day));
+    const int64 Out = static_cast<int64>(FMath::FloorToDouble(Sum * (1.0 - Fee) / ToRate));
+    if (Out <= 0) { R.Reason = FText::FromString(TEXT("數額太小，換不出任何東西")); return R; }
+    FWallet Test = W;
+    for (const TPair<EItemId, int32>& P : Take) Test.Remove(P.Key, P.Value);
+    if (!Test.AddVP(Out, To)) { R.Reason = FText::FromString(TEXT("錢袋放不下")); return R; }
+    W = Test;
+    R.bOk = true; R.FromVP = static_cast<int64>(Sum); R.ToVP = Out;
+    return R;
 }

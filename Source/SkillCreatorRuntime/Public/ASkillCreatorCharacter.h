@@ -287,6 +287,14 @@ public:
     // 灌入的預設數值（GameMode::StartGameplayWithWorld 選好角色後呼叫）。
     // 非 UFUNCTION：FCharacterSaveData 未標記 BlueprintType，且目前只有
     // C++ 呼叫端，不需要 Blueprint 曝露。
+    // ── 睡眠（2026-12-27；仿泰拉瑞亞）：右鍵床→夜晚才睡得著；睡眠時時間 ×8；畫面提示，按 S 跳到隔天清晨 ──
+    bool bSleeping = false;
+    bool TryStartSleep(AActor* Bed);
+    void WakeUp(const FString& Why, bool bSkipNight);
+    void TickSleep(float DeltaTime);
+    float SleepHpSnapshot = 0.f;
+    TWeakObjectPtr<class USleepOverlayWidget> SleepOverlay;
+
     void ApplyCharacterSaveData(const FCharacterSaveData& Data);
 
     // 把目前執行期狀態（Hp/Mp/Level/Xp/Position/Inventory/State/ManaCurrents）

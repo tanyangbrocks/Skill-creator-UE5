@@ -11,12 +11,13 @@ const TArray<FNPCMenuOptionDef>& NPCMenu::AllOptions()
         Add(TEXT("Talk"),     TEXT("對話"),     true);
         Add(TEXT("Trade"),    TEXT("交易"),     true);
         Add(TEXT("Quest"),    TEXT("任務"),     true);
-        Add(TEXT("Gift"),     TEXT("送禮"),     false);
+        Add(TEXT("Gift"),     TEXT("送禮"),     true);
         Add(TEXT("Inspect"),  TEXT("探查"),     true);
         Add(TEXT("Spar"),     TEXT("切磋"),     true);
         Add(TEXT("Threaten"), TEXT("威脅"),     true);
-        Add(TEXT("Recruit"),  TEXT("邀請同行"), false);
-        Add(TEXT("Info"),     TEXT("打聽消息"), false);
+        Add(TEXT("Steal"),    TEXT("偷竊"),     true);
+        Add(TEXT("Recruit"),  TEXT("邀請同行"), true);
+        Add(TEXT("Info"),     TEXT("打聽消息"), true);
         Add(TEXT("Leave"),    TEXT("離開"),     true);
         return Out;
     }();
@@ -38,7 +39,7 @@ NPCMenu::FAvail NPCMenu::Availability(FName Id, const FContext& C)
     if (Id == TEXT("Leave")) return A;
     if (!Def->bImplemented) return No(TEXT("（尚未開放）"));
     if (C.bUnconscious)
-        return Id == TEXT("Spar") ? A : No(TEXT("對方昏迷中"));   // 昏迷者的「切磋」照樣能按，只會得到「……」
+        return (Id == TEXT("Spar") || Id == TEXT("Steal")) ? A : No(TEXT("對方昏迷中"));   // 昏迷者的「切磋」照樣能按（只回「……」），也可以偷
     if (C.bHostileOrFleeing) return No(TEXT("對方不理你"));
     if (Id == TEXT("Quest") && !C.bGivesQuests) return No(TEXT("沒有任務"));
     if (Id == TEXT("Trade"))
@@ -128,4 +129,98 @@ Inspect::FResult Inspect::Resolve(float Insight, float Stealth)
     if (Insight >= Stealth + Layer3Margin) R.Layers = 3;
     if (Insight >= Stealth + Layer4Margin) R.Layers = 4;
     return R;
+}
+
+// ── 送禮 ───────────────────────────────────────────────────────────────────
+Gift::FResult Gift::Evaluate(int64 VP, int32 GivenToday, uint32 Seed)
+{
+    FResult R;
+    static const TArray<FString> Lines = { TEXT("謝謝，我很喜歡！"), TEXT("哎呀，太客氣了。"), TEXT("這份心意我收下了。") };
+    static const TArray<FString> Poor  = { TEXT("……（收下了，沒說什麼）"), TEXT("嗯，謝謝。") };
+    static const TArray<FString> Enough = { TEXT("你今天已經送得夠多了，別再破費了。") };
+    if (GivenToday >= RewardsPerDay) { R.Line = Enough[0]; return R; }
+    R.AffectionDelta = FMath::Clamp(FMath::RoundToInt(1.f + FMath::Log2(1.f + static_cast<float>(FMath::Max<int64>(0, VP))) / 1.5f), 1, 10);
+    const TArray<FString>& L = VP < 5 ? Poor : Lines;
+    R.Line = L[Seed % static_cast<uint32>(L.Num())];
+    return R;
+}
+
+// ── 偷竊 ───────────────────────────────────────────────────────────────────
+float Steal::Chance(float PlayerStealth, float NpcAlertness)
+{
+    return FMath::Clamp(0.5f + (PlayerStealth - NpcAlertness) * 0.01f, 0.1f, 0.9f);
+}
+bool Steal::Succeeds(float PlayerStealth, float NpcAlertness, uint32 Seed)
+{
+    const float Roll = static_cast<float>((Seed * 2654435761u) % 1000u) / 1000.f;
+    return Roll < Chance(PlayerStealth, NpcAlertness);
+}
+FString Steal::Line(bool bSuccess, uint32 Seed)
+{
+    static const TArray<FString> Ok = { TEXT("（你得手了，對方沒有察覺。）"), TEXT("（悄悄摸走了，神不知鬼不覺。）") };
+    static const TArray<FString> Fail = { TEXT("喂！你的手在幹什麼？！"), TEXT("小偷！抓住他！") };
+    const TArray<FString>& L = bSuccess ? Ok : Fail;
+    return L[Seed % static_cast<uint32>(L.Num())];
+}
+
+// ── 邀請同行 ───────────────────────────────────────────────────────────────
+int64 Recruit::FeeVP(int32 NpcLevel) { return 50 + 10 * static_cast<int64>(FMath::Max(0, NpcLevel)); }
+Recruit::EReply Recruit::Check(float Affection, bool bMerchant, float HpFraction, int32 Companions, bool bUnconscious)
+{
+    if (bUnconscious) return EReply::Silent;
+    if (bMerchant) return EReply::RefuseMerchant;
+    if (Affection < MinAffection) return EReply::RefuseAffection;
+    if (HpFraction < 0.5f) return EReply::RefuseHurt;
+    if (Companions >= MaxCompanions) return EReply::RefuseFull;
+    return EReply::Accept;
+}
+FString Recruit::Line(EReply R, uint32 Seed)
+{
+    static const TArray<FString> Ok = { TEXT("好，我跟你走一段。"), TEXT("反正閒著，一起走吧。") };
+    static const TArray<FString> Aff = { TEXT("我跟你還沒熟到那個程度。") };
+    static const TArray<FString> Mer = { TEXT("我的生意要顧，走不開。") };
+    static const TArray<FString> Hurt = { TEXT("我現在傷得不輕，養好再說。") };
+    static const TArray<FString> Full = { TEXT("你身邊的人已經夠多了。") };
+    static const TArray<FString> Silent = { TEXT("……") };
+    const TArray<FString>* L = &Silent;
+    switch (R) { case EReply::Accept: L = &Ok; break; case EReply::RefuseAffection: L = &Aff; break; case EReply::RefuseMerchant: L = &Mer; break;
+                 case EReply::RefuseHurt: L = &Hurt; break; case EReply::RefuseFull: L = &Full; break; default: break; }
+    return (*L)[Seed % static_cast<uint32>(L->Num())];
+}
+
+// ── 打聽消息 ───────────────────────────────────────────────────────────────
+const TArray<Info::FRumor>& Info::Rumors()
+{
+    static const TArray<FRumor> T = []()
+    {
+        TArray<FRumor> Out;
+        auto Add = [&Out](const TCHAR* Id, const TCHAR* Text, float Min) { FRumor R; R.Id = FName(Id); R.Text = Text; R.MinAffection = Min; Out.Add(MoveTemp(R)); };
+        // 通用占位傳聞【我補的；世界觀相關・之後會調整】
+        Add(TEXT("rumor_cave"),    TEXT("聽說地底下有發光的洞窟，裡面的水晶很值錢，不過蜘蛛也多。"), 0.f);
+        Add(TEXT("rumor_night"),   TEXT("夜裡別在外頭亂晃，魔獸會變多。找張床睡一覺最安全。"), 0.f);
+        Add(TEXT("rumor_ore"),     TEXT("往深處挖，礦就越好；不過沒有像樣的鎬，連石頭都啃不動。"), 0.f);
+        Add(TEXT("rumor_merchant"),TEXT("旅行商人偶爾會帶些稀罕貨，運氣好能買到護符。"), 0.f);
+        Add(TEXT("rumor_water"),   TEXT("水邊的魔獸比較少，不過別在水裡待太久，會喘不過氣。"), 0.f);
+        Add(TEXT("rumor_bomb"),    TEXT("硫磺加木炭能做火藥，有了火藥就能炸開擋路的大石。"), 10.f);
+        Add(TEXT("rumor_bargain"), TEXT("跟商人殺價別太狠，他們有自己的底線，出價離譜只會惹火人。"), 10.f);
+        Add(TEXT("rumor_hidden"),  TEXT("有些人身上帶著好東西，探查一下就知道，不過心思細的人會察覺。"), 20.f);
+        return Out;
+    }();
+    return T;
+}
+
+const Info::FRumor* Info::Pick(float Affection, uint32 Seed)
+{
+    TArray<const FRumor*> Ok;
+    for (const FRumor& R : Rumors()) if (Affection >= R.MinAffection) Ok.Add(&R);
+    return Ok.IsEmpty() ? nullptr : Ok[Seed % static_cast<uint32>(Ok.Num())];
+}
+
+FString Info::DirectionName(float Dx, float Dz)
+{
+    if (FMath::Abs(Dx) < 0.5f && FMath::Abs(Dz) < 0.5f) return TEXT("就在這附近");
+    const float Ang = FMath::RadiansToDegrees(FMath::Atan2(Dz, Dx));   // 0＝東，90＝南
+    static const TCHAR* const N[] = { TEXT("東"), TEXT("東南"), TEXT("南"), TEXT("西南"), TEXT("西"), TEXT("西北"), TEXT("北"), TEXT("東北") };
+    const int32 Idx = (FMath::RoundToInt(Ang / 45.f) % 8 + 8) % 8;
+    return N[Idx];
 }

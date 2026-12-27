@@ -129,19 +129,20 @@ bool FNPCInteractTest::RunTest(const FString&)
 {
     // 選單：順序與未開放項
     const TArray<FNPCMenuOptionDef>& O = NPCMenu::AllOptions();
-    TestEqual(TEXT("10 個選項"), O.Num(), 10);
-    TestTrue(TEXT("順序：對話、交易…離開"), O[0].Id == FName(TEXT("Talk")) && O[1].Id == FName(TEXT("Trade")) && O[9].Id == FName(TEXT("Leave")));
+    TestEqual(TEXT("11 個選項"), O.Num(), 11);
+    TestTrue(TEXT("順序：對話、交易…離開"), O[0].Id == FName(TEXT("Talk")) && O[1].Id == FName(TEXT("Trade")) && O[10].Id == FName(TEXT("Leave")) && O[7].Id == FName(TEXT("Steal")));
     NPCMenu::FContext C;
     TestTrue(TEXT("平常可交易"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
     TestTrue(TEXT("任務可用（NPC 會發任務）"), NPCMenu::Availability(TEXT("Quest"), C).bEnabled);
     NPCMenu::FContext NoQ; NoQ.bGivesQuests = false;
     TestFalse(TEXT("不發任務的 NPC 任務灰色"), NPCMenu::Availability(TEXT("Quest"), NoQ).bEnabled);
-    TestFalse(TEXT("送禮尚未開放"), NPCMenu::Availability(TEXT("Gift"), C).bEnabled);
+    TestTrue(TEXT("送禮可用"), NPCMenu::Availability(TEXT("Gift"), C).bEnabled);
     C.bHostileOrFleeing = true;
     TestFalse(TEXT("敵對時不能對話"), NPCMenu::Availability(TEXT("Talk"), C).bEnabled);
     TestTrue(TEXT("敵對時仍可離開"), NPCMenu::Availability(TEXT("Leave"), C).bEnabled);
     C = NPCMenu::FContext(); C.bUnconscious = true;
     TestTrue(TEXT("昏迷者仍可按切磋"), NPCMenu::Availability(TEXT("Spar"), C).bEnabled);
+    TestTrue(TEXT("昏迷者可以被偷"), NPCMenu::Availability(TEXT("Steal"), C).bEnabled);
     TestFalse(TEXT("昏迷者不能交易"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
     C = NPCMenu::FContext(); C.Affection = -60.f;
     TestFalse(TEXT("好感≤−50 交易灰色"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
@@ -223,6 +224,52 @@ bool FQuestCoreTest::RunTest(const FString&)
     TestTrue(TEXT("反序列化成功"), Quest::Deserialize(Quest::Serialize(A), R));
     TestEqual(TEXT("往返一致"), Quest::Serialize(R), Quest::Serialize(A));
     TestFalse(TEXT("壞資料回 false"), Quest::Deserialize(TEXT("bad"), R));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNPCSocialTest, "SkillCreatorCore.NPC.Social",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FNPCSocialTest::RunTest(const FString&)
+{
+    // 送禮
+    TestTrue(TEXT("貴的禮物好感高"), Gift::Evaluate(1000, 0, 1).AffectionDelta > Gift::Evaluate(2, 0, 1).AffectionDelta);
+    TestTrue(TEXT("好感上限 10"), Gift::Evaluate(100000000, 0, 1).AffectionDelta <= 10);
+    TestEqual(TEXT("超過每日次數不加好感"), Gift::Evaluate(1000, 3, 1).AffectionDelta, 0);
+    TestTrue(TEXT("最低 +1"), Gift::Evaluate(0, 0, 1).AffectionDelta >= 1);
+    // 偷竊
+    TestEqual(TEXT("預設成功率 50%"), Steal::Chance(0.f, 0.f), 0.5f);
+    TestEqual(TEXT("成功率下限 10%"), Steal::Chance(0.f, 100.f), 0.1f);
+    TestEqual(TEXT("成功率上限 90%"), Steal::Chance(100.f, 0.f), 0.9f);
+    TestEqual(TEXT("確定性"), Steal::Succeeds(10.f, 0.f, 123), Steal::Succeeds(10.f, 0.f, 123));
+    int32 Wins = 0; for (uint32 s = 0; s < 1000; ++s) if (Steal::Succeeds(0.f, 0.f, s)) ++Wins;
+    TestTrue(TEXT("大量抽樣約 50%"), Wins > 400 && Wins < 600);
+    // 邀請同行
+    TestEqual(TEXT("邀請費 50＋10×等級"), Recruit::FeeVP(10), (int64)150);
+    TestEqual(TEXT("好感夠＝同意"), (int32)Recruit::Check(40.f, false, 1.f, 0, false), (int32)Recruit::EReply::Accept);
+    TestEqual(TEXT("好感不夠"), (int32)Recruit::Check(10.f, false, 1.f, 0, false), (int32)Recruit::EReply::RefuseAffection);
+    TestEqual(TEXT("商人不同行"), (int32)Recruit::Check(90.f, true, 1.f, 0, false), (int32)Recruit::EReply::RefuseMerchant);
+    TestEqual(TEXT("同行者已滿"), (int32)Recruit::Check(90.f, false, 1.f, 2, false), (int32)Recruit::EReply::RefuseFull);
+    TestEqual(TEXT("昏迷者沉默"), (int32)Recruit::Check(90.f, false, 1.f, 0, true), (int32)Recruit::EReply::Silent);
+    // 打聽消息
+    TestTrue(TEXT("低好感也有傳聞"), Info::Pick(0.f, 7) != nullptr);
+    TestTrue(TEXT("高好感可聽到更多傳聞"), Info::Rumors().Num() > 5);
+    TestEqual(TEXT("方位：東"), Info::DirectionName(10.f, 0.f), FString(TEXT("東")));
+    TestEqual(TEXT("方位：南"), Info::DirectionName(0.f, 10.f), FString(TEXT("南")));
+    TestEqual(TEXT("方位：西北"), Info::DirectionName(-10.f, -10.f), FString(TEXT("西北")));
+    TestEqual(TEXT("方位：很近"), Info::DirectionName(0.f, 0.f), FString(TEXT("就在這附近")));
+    // 匯率與兌換
+    TestEqual(TEXT("泰克幣匯率固定 1"), Exchange::RateMult(TEXT("r"), TEXT("tech"), 9999), 1.f);
+    TestTrue(TEXT("匯率在 0.85～1.15"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 300) >= 0.85f && Exchange::RateMult(TEXT("r"), TEXT("mana"), 300) <= 1.15f);
+    TestEqual(TEXT("匯率同日穩定"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 120), Exchange::RateMult(TEXT("r"), TEXT("mana"), 120));
+    TestEqual(TEXT("同一步內匯率不變"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 30), Exchange::RateMult(TEXT("r"), TEXT("mana"), 32));
+    TestEqual(TEXT("第 0 天匯率 1"), Exchange::RateMult(TEXT("r"), TEXT("mana"), 0), 1.f);
+    FWallet W; W.Add(EItemId::CoinTech, 10);   // 10 個泰克幣 ＝ 10,000 VP
+    const Exchange::FResult R = Exchange::ConvertAll(W, TEXT("copper"), TEXT("r"), 0);
+    TestTrue(TEXT("兌換成功"), R.bOk);
+    TestEqual(TEXT("扣 5% 手續費：10,000 → 9,500"), R.ToVP, (int64)9500);
+    TestEqual(TEXT("錢袋剩銅錢 9,500"), W.TotalVP(), (int64)9500);
+    TestEqual(TEXT("泰克幣沒了"), W.CountOf(EItemId::CoinTech), 0);
+    FWallet E; TestFalse(TEXT("沒錢可換"), Exchange::ConvertAll(E, TEXT("copper"), TEXT("r"), 0).bOk);
     return true;
 }
 

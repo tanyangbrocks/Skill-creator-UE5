@@ -88,10 +88,11 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     TArray<FNPCManaPoolDef> ManaPools;
     float            SpellRangeUnits    = 10.f;    // 敵對時在這個距離（格）內就會施放技能（投射物）
     // 互動選單與社交（2026-12-27；docs/設定-貨幣與交易.md §十二）【數值我補的，待確認】
-    TArray<FName>    MenuOptions        = { TEXT("Talk"), TEXT("Trade"), TEXT("Quest"), TEXT("Gift"), TEXT("Inspect"), TEXT("Spar"), TEXT("Threaten"), TEXT("Recruit"), TEXT("Info"), TEXT("Leave") };
+    TArray<FName>    MenuOptions        = { TEXT("Talk"), TEXT("Trade"), TEXT("Quest"), TEXT("Gift"), TEXT("Inspect"), TEXT("Spar"), TEXT("Threaten"), TEXT("Steal"), TEXT("Recruit"), TEXT("Info"), TEXT("Leave") };
     float            Courage            = 0.5f;    // 膽量 0～1：威脅的門檻＝4×膽量
     float            SparWillingness    = 0.6f;    // 願意切磋的機率（0～1，依 NPC Id＋遊戲日決定，確定性）
     float            Stealth            = 0.f;     // 隱密度：探查的對抗值（玩家洞察度 vs 這個）
+    float            Alertness          = 0.f;     // 警覺：偷竊的對抗值（玩家隱密度 vs 這個）
     bool             bGivesQuests       = false;   // 會發任務（選單的「任務」選項）
     FName            MerchantId;                   // 非空＝商人（FMerchantRegistry 的 Id）；空＝走個人交易
     FName            PersonalityId      = TEXT("plain");   // 話術性格（砍價用）

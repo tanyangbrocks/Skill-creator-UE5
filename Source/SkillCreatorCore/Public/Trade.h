@@ -83,3 +83,17 @@ namespace Haggle
     // 用 Seed 挑一句（穩定）
     SKILLCREATORCORE_API FString PickLine(FName PersonalityId, EReply Reply, uint32 Seed);
 }
+
+#include "Currency.h"
+namespace Exchange
+{
+    constexpr float Fee = 0.05f;                 // 手續費 5%
+    constexpr int32 StepDays = 3;                // 每 3 遊戲日走一步（±3%）
+    // 地區對某貨幣的匯率倍率 0.85～1.15（泰克幣固定 1）；以地區 Id＋貨幣＋步數當種子，同一天同一地區結果穩定，存檔不用記
+    SKILLCREATORCORE_API float RateMult(FName RegionId, FName CurrencyId, int64 Day);
+    struct FResult { bool bOk = false; int64 FromVP = 0; int64 ToVP = 0; FText Reason; };
+    // 把錢袋裡「不是 ToCurrency」的所有貨幣換成 ToCurrency：價值 ＝ 面額 VP × 當日匯率；扣手續費；對方（兌換商）視為有足夠存貨
+    SKILLCREATORCORE_API FResult ConvertAll(FWallet& Wallet, FName ToCurrency, FName RegionId, int64 Day);
+    // 顯示用：1 個某面額相當於幾個最小銅錢（含當日匯率）
+    SKILLCREATORCORE_API double ValueInCopper(EItemId Coin, FName RegionId, int64 Day);
+}

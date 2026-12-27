@@ -57,6 +57,9 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "AForageEntity.h"
 #include "UWalletComponent.h"
 #include "UQuestSubsystem.h"
+#include "USleepOverlayWidget.h"
+#include "UGameClockSubsystem.h"
+#include "Engine/Engine.h"
 #include "Currency.h"
 #include "ForageDef.h"
 #include "Engine/OverlapResult.h"
@@ -407,6 +410,74 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
         OutData.SpellGroupJson = FSpellSaveSystem::SaveGroupToString(SpellCasterComp->SpellGroups);
 }
 
+// ── 睡眠 ───────────────────────────────────────────────────────────────────
+bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed)
+{
+    if (bSleeping || !IsAlive() || !GetWorld()) return false;
+    UGameClockSubsystem* Clock = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
+    if (!Clock) return false;
+    if (Clock->IsDay())
+    {
+        if (GEngine) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Yellow, TEXT("現在睡不著（夜晚 19:30～04:30 才能睡）"));
+        return false;
+    }
+    // 附近有敵人睡不著（20 格內）
+    for (TActorIterator<AEnemy> It(GetWorld()); It; ++It)
+        if (It->IsAlive() && static_cast<float>(It->GetPosition().EuclideanDistance(GetPosition())) <= WorldScale::Units(20.f))
+        {
+            if (GEngine) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Red, TEXT("附近有敵人，睡不著"));
+            return false;
+        }
+    bSleeping = true;
+    SleepHpSnapshot = CurrentHp;
+    Clock->TimeScale = UGameClockSubsystem::SleepTimeScale;
+    GetCharacterMovement()->DisableMovement();
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        USleepOverlayWidget* W = CreateWidget<USleepOverlayWidget>(PC, USleepOverlayWidget::StaticClass());
+        if (W) { W->AddToViewport(70); SleepOverlay = W; }
+    }
+    return true;
+}
+
+void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
+{
+    if (!bSleeping) return;
+    bSleeping = false;
+    if (UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr)
+    {
+        Clock->TimeScale = 1.f;
+        if (bSkipNight) Clock->SkipToMorning();
+    }
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    if (USleepOverlayWidget* W = SleepOverlay.Get()) W->RemoveFromParent();
+    SleepOverlay.Reset();
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9921, 3.f, FColor::Cyan, Why);
+}
+
+void ASkillCreatorCharacter::TickSleep(float DeltaTime)
+{
+    if (!bSleeping) return;
+    // 睡眠回復（實際秒）：血量每秒 +3%、體力與精力快速回滿
+    CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + GetMaxHp() * 0.03f * DeltaTime);
+    SleepHpSnapshot = FMath::Max(SleepHpSnapshot, CurrentHp);
+    if (StateComp)
+    {
+        StateComp->Stamina = FMath::Min(UCharacterStateComponent::MaxStamina, StateComp->Stamina + 20.f * DeltaTime);
+        StateComp->MentalEnergy = FMath::Min(UCharacterStateComponent::MaxMentalEnergy, StateComp->MentalEnergy + 15.f * DeltaTime);
+    }
+    UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (CurrentHp < SleepHpSnapshot - 0.01f) { WakeUp(TEXT("你被驚醒了！"), false); return; }   // 受傷驚醒
+    if (Clock && Clock->IsDay()) { WakeUp(TEXT("天亮了，睡醒了。"), false); return; }
+    if (PC)
+    {
+        if (PC->WasInputKeyJustPressed(EKeys::S)) { WakeUp(TEXT("一覺睡到天亮。"), true); return; }   // S：跳過晚上直接到隔天清晨
+        if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::SpaceBar))
+        { WakeUp(TEXT("你起床了。"), false); return; }
+    }
+}
+
 void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Data)
 {
     Level     = Data.Level;
@@ -515,6 +586,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         if (auto* Clock = GI->GetSubsystem<UGameClockSubsystem>())
             Clock->Advance(DeltaTime);
     }
+    if (bSleeping) TickSleep(DeltaTime);   // 睡眠：回復、醒來條件、按 S 跳過晚上
 
     // 生存規則（飽足／口渴／氧氣／進食／身體泡水）已移到共用的 USurvivalComponent（2026-12-26，玩家與 NPC 同一套）
     if (SurvivalComp)

@@ -136,6 +136,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     // 可放置物（不可塑形：木寶箱/木工作臺，PlaceAsActor 在物品系統 4 補上對應 Actor 類別）
     Set(MakeFixturePlaceable(EItemId::PlaceableWoodChest,     INVTEXT("木寶箱")));
     Set(MakeFixturePlaceable(EItemId::PlaceableWoodWorkbench, INVTEXT("木工作臺")));
+    Set(MakeFixturePlaceable(EItemId::PlaceableBed,           INVTEXT("床")));
 
     // 道具（消耗品，左鍵使用）
     { FItemData Berry = MakeConsumable(EItemId::ConsumableBerry, INVTEXT("野莓")); Berry.bIsFood = true; Berry.FoodSatiety = 6.f; Set(MoveTemp(Berry)); }   // 食物類

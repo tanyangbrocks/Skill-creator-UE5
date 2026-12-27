@@ -68,3 +68,44 @@ namespace Inspect
     struct FResult { int32 Layers = 1; bool bNoticed = false; };
     SKILLCREATORCORE_API FResult Resolve(float Insight, float Stealth);
 }
+
+namespace Gift
+{
+    constexpr int32 RewardsPerDay = 3;           // 每個 NPC 每遊戲日前 3 次送禮增加好感
+    struct FResult { int32 AffectionDelta = 0; FString Line; };
+    // 好感 ＝ clamp(round(1 ＋ log2(1＋價值 VP)/1.5), 1, 10)；超過每日次數仍收下，但好感不再增加
+    SKILLCREATORCORE_API FResult Evaluate(int64 ItemValueVP, int32 GivenToday, uint32 Seed);
+}
+
+namespace Steal
+{
+    constexpr float YieldWalletFraction = 0.05f;  // 偷錢袋 5%（上限 200 VP）
+    constexpr int64 WalletCapVP = 200;
+    constexpr int32 CaughtAffection = -20;
+    // 成功率 ＝ clamp(0.5 ＋ (玩家隱密度 − NPC 警覺) × 0.01, 0.1, 0.9)；用種子決定（確定性，不能讀檔重試刷）
+    SKILLCREATORCORE_API float  Chance(float PlayerStealth, float NpcAlertness);
+    SKILLCREATORCORE_API bool   Succeeds(float PlayerStealth, float NpcAlertness, uint32 Seed);
+    SKILLCREATORCORE_API FString Line(bool bSuccess, uint32 Seed);
+}
+
+namespace Recruit
+{
+    constexpr float MinAffection = 30.f;          // 好感 ≥ 30 才肯同行
+    constexpr int32 MaxCompanions = 2;            // 同行者上限【我補的】
+    constexpr float DisbandDistanceUnits = 80.f;  // 跟丟（超過這個距離，格）就解散
+    SKILLCREATORCORE_API int64 FeeVP(int32 NpcLevel);   // 邀請費 ＝ 50 ＋ 10 × NPC 等級（一次性，付給對方）
+    enum class EReply : uint8 { Accept, RefuseAffection, RefuseMerchant, RefuseHurt, RefuseFull, Silent };
+    SKILLCREATORCORE_API EReply Check(float Affection, bool bMerchant, float HpFraction, int32 CurrentCompanions, bool bUnconscious);
+    SKILLCREATORCORE_API FString Line(EReply R, uint32 Seed);
+}
+
+namespace Info
+{
+    struct FRumor { FName Id; FString Text; float MinAffection = 0.f; };
+    // 傳聞池（資料；世界觀相關・之後會調整，現在是通用占位句）；用 NPC＋遊戲日當種子挑，每日每個 NPC 只說一則
+    SKILLCREATORCORE_API const TArray<FRumor>& Rumors();
+    SKILLCREATORCORE_API const FRumor* Pick(float Affection, uint32 Seed);
+    constexpr float NearbyInfoMinAffection = 10.f;   // 好感 ≥ 10 才會告訴你附近的人（最近的商人在哪）
+    // 方位名稱（8 方位；dx＝東為正、dz＝南為正，與格座標 X、Z 一致）
+    SKILLCREATORCORE_API FString DirectionName(float Dx, float Dz);
+}

@@ -138,6 +138,7 @@ void UNPCMenuWidget::Rebuild()
         if (!Def) continue;
         const NPCMenu::FAvail Av = NPCMenu::Availability(Id, Ctx);
         FString Label = Def->Label.ToString();
+        if (Id == TEXT("Recruit") && N->IsCompanionOf(Player.Get())) Label = TEXT("解散同行");
         if (!Av.bEnabled && !Av.Reason.IsEmpty()) Label += TEXT("　") + Av.Reason.ToString();
         UCallbackButton* Btn = WidgetTree->ConstructWidget<UCallbackButton>();
         Btn->AddChild(MakeMenuText(WidgetTree, Label, 16, Av.bEnabled ? FLinearColor::White : FLinearColor(0.5f, 0.5f, 0.55f)));
@@ -201,6 +202,29 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const FString Line = N->DoThreaten(P);
         SetMessage(Line, FLinearColor(1.f, 0.85f, 0.6f));
         Rebuild();   // 嚇退或激怒後選項會變灰
+        return;
+    }
+    if (Id == TEXT("Gift"))
+    {
+        bool bOk = false;
+        SetMessage(N->DoGift(P, bOk), bOk ? FLinearColor(0.7f, 1.f, 0.7f) : FLinearColor(1.f, 0.85f, 0.6f));
+        return;
+    }
+    if (Id == TEXT("Steal"))
+    {
+        SetMessage(N->DoSteal(P), FLinearColor(1.f, 0.85f, 0.6f));
+        Rebuild();   // 被抓到後 NPC 敵對，選項會變灰
+        return;
+    }
+    if (Id == TEXT("Recruit"))
+    {
+        SetMessage(N->DoRecruit(P), FLinearColor(0.85f, 0.95f, 1.f));
+        Rebuild();
+        return;
+    }
+    if (Id == TEXT("Info"))
+    {
+        SetMessage(N->DoInfo(P), FLinearColor(0.85f, 0.95f, 1.f));
         return;
     }
     if (Id == TEXT("Quest"))

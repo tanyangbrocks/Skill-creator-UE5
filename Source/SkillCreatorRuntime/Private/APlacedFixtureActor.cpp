@@ -127,10 +127,28 @@ FText AWorkbenchActor::GetInteractPrompt_Implementation() const
     return FText::GetEmpty();
 }
 
+ABedActor::ABedActor()
+{
+    // 專屬造型尚未製作（素材記錄表標「佔位」）：沿用基底的 Cube，壓扁成床的形狀（約 2 格長、1 格寬、0.5 格高）
+    const float U = WorldScale::Units(1.f) * WorldScale::TileSizeCm / 100.f;
+    MeshComp->SetWorldScale3D(FVector(U * 2.f, U, U * 0.5f));
+}
+
+void ABedActor::Interact_Implementation(ASkillCreatorCharacter* Player)
+{
+    if (Player) Player->TryStartSleep(this);
+}
+
+FText ABedActor::GetInteractPrompt_Implementation() const
+{
+    return FText::FromString(TEXT("右鍵：睡覺（夜晚）"));
+}
+
 void FItemRegistryPlaceableActors::RegisterAll()
 {
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableWoodChest,     AChestActor::StaticClass());
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableWoodWorkbench, AWorkbenchActor::StaticClass());
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableFurnace,       AFurnaceActor::StaticClass());
     FItemRegistry::SetPlaceAsActor(EItemId::PlaceableAnvil,         AAnvilActor::StaticClass());
+    FItemRegistry::SetPlaceAsActor(EItemId::PlaceableBed,           ABedActor::StaticClass());
 }
