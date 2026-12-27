@@ -9,6 +9,7 @@
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
 #include "Phenomenon.h"
+#include "DropTable.h"
 #include "UPhenomenonSubsystem.h"
 #include "AMirrorImageActor.h"
 #include "GearData.h"
@@ -53,6 +54,8 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "IInteractable.h"
 #include "ICollectible.h"
 #include "AWeedEntity.h"
+#include "AForageEntity.h"
+#include "ForageDef.h"
 #include "Engine/OverlapResult.h"
 #include "UPotionBagComponent.h"
 #include "UMapComponent.h"
@@ -411,6 +414,16 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         // 存檔的背包格數可能是 0 或與現行不同（舊存檔、空存檔）；補回固定格數，否則撿東西 TryAdd 會越界崩潰（2026-12-27 閃退）
         InventoryComp->Slots.SetNum(UInventoryComponent::TotalSize);
         InventoryComp->OffhandSlot = Data.OffhandSlot;
+
+        // 新角色出生贈送（G3，2026-12-27）：背包、副手全空且從沒進過任何世界＝新角色，照 start_new_character 表給物品（資料在 DropTable.cpp）
+        bool bAllEmpty = InventoryComp->OffhandSlot.IsEmpty();
+        for (const FItemStack& S : InventoryComp->Slots) if (!S.IsEmpty()) { bAllEmpty = false; break; }
+        if (bAllEmpty && Data.LastWorldId.IsEmpty())
+        {
+            FRandomStream Rng(FMath::Rand());
+            for (const FRolledDrop& R : FDropTableRegistry::Roll(TEXT("start_new_character"), Rng))
+                InventoryComp->TryAdd(R.Item, R.Count);
+        }
     }
 
     if (StateComp)
@@ -2748,6 +2761,27 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         }
         if (SurfaceY < 0) continue;
 
+        // 採集植物（G1，2026-12-27）：每種 FForageDef 各自用千分率判定；長在 Grass 上的先擲（野莓叢約雜草的 1/10）
+        {
+            const FIntVector ForageTile(wx, SurfaceY, wz);
+            if (!ActiveWeedTiles.Contains(ForageTile))
+                for (const FForageDef& FD : FForageRegistry::All())
+                {
+                    if (FD.GrowOn != EMaterialType::Grass) continue;
+                    if (static_cast<int32>(RandU() % 1000u) >= FD.DensityPer1000) continue;
+                    const FVector FLoc(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, (TW->Height - SurfaceY) * WorldScale::TileSizeCm);
+                    if (AForageEntity* Bush = GetWorld()->SpawnActor<AForageEntity>(AForageEntity::StaticClass(), FTransform(FRotator::ZeroRotator, FLoc)))
+                    {
+                        Bush->ForageId = FD.Id;
+                        Bush->AnchorTile = ForageTile;
+                        ActiveWeedTiles.Add(ForageTile);
+                        Bush->OnDestroyed.AddDynamic(this, &ASkillCreatorCharacter::OnWeedDestroyed);
+                    }
+                    break;
+                }
+            if (ActiveWeedTiles.Contains(ForageTile)) continue;   // 這格已被野莓叢佔了，不再長雜草
+        }
+
         // 10% 成功率
         if ((RandU() % 10) != 0) continue;
 
@@ -2776,8 +2810,8 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 
 void ASkillCreatorCharacter::OnWeedDestroyed(AActor* DestroyedActor)
 {
-    if (const AWeedEntity* Weed = Cast<AWeedEntity>(DestroyedActor))
-        ActiveWeedTiles.Remove(Weed->AnchorTile);
+    if (const AWorldUnit* Unit = Cast<AWorldUnit>(DestroyedActor))   // 雜草與採集植物共用
+        ActiveWeedTiles.Remove(Unit->AnchorTile);
 }
 
 // ── G-4 拿取狀態 ──────────────────────────────────────────────────────────

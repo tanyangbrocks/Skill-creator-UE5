@@ -515,7 +515,10 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
             Seen.Add((int32)Id);
             const FItemData& D = FItemRegistry::Get(Id);
             TestEqual(TEXT("登錄表的 Id 與公式一致"), (int32)D.Id, (int32)Id);
-            TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
+            if ((EGearTool)t == EGearTool::Sword)
+                TestTrue(TEXT("劍是有名稱的武器"), !D.DisplayName.IsEmpty() && D.bIsWeapon && D.AtkMult >= 1.f && D.WeaponCategories.Contains(EWeaponCategory::Sword));
+            else
+                TestTrue(TEXT("工具有名稱與採集類別"), !D.DisplayName.IsEmpty() && D.bIsTool && D.ToolCategory != EToolCategory::None);
             EGearTool OT; EGearMaterial OM;
             if (DecodeGearTool(Id, OT, OM)) { ++Generated; TestTrue(TEXT("反查一致"), OT == (EGearTool)t && OM == (EGearMaterial)m); }
         }

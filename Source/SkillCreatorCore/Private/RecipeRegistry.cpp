@@ -105,6 +105,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::BlockGravel,       1, { In(EItemId::FragmentGravel, 100) }, false);
     Add(EItemId::MaterialGlass,     1, { In(EItemId::FragmentGlass, 100) }, false);
     Add(EItemId::BlockSnow,         1, { In(EItemId::FragmentSnow, 100) }, false);
+    Add(EItemId::BlockIce,          1, { In(EItemId::FragmentIce, 100) }, false);
     Add(EItemId::BlockRedClay,      1, { In(EItemId::FragmentRedClay, 100) }, false);
     Add(EItemId::BlockMoss,         1, { In(EItemId::FragmentMoss, 100) }, false);
     Add(EItemId::BlockGlowFungus,   1, { In(EItemId::FragmentGlowFungus, 100) }, false);
@@ -121,7 +122,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
         EItemId::OreMagnetite, EItemId::OreMagicCrystal, EItemId::BlockAncientStone, EItemId::IngotSilver,
         EItemId::IngotTungsten, EItemId::BlockObsidian, EItemId::IngotGold, EItemId::IngotPlatinum, EItemId::OreDiamond,
     };
-    static const int32 ToolCount[(int32)EGearTool::Count]  = { 3, 3, 1, 2, 5, 3, 4 };
+    static const int32 ToolCount[(int32)EGearTool::Count]  = { 3, 3, 1, 2, 5, 3, 4, 2 };   // 劍：1 木棍＋2 材料（與木劍一致）
     static const int32 ArmorCount[(int32)EGearArmor::Count] = { 5, 8, 7, 4 };
     auto Has = [&](EItemId Id) { for (const FRecipeEntry& R : Out) if (R.Output == Id) return true; return false; };
     for (int32 m = 0; m < (int32)EGearMaterial::Count; ++m)

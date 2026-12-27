@@ -117,7 +117,7 @@ static const FMaterialData GMatData[] =
 
     // ── 2026-12-25 新增（元素反應補完；數值【我補的，待確認】，見 docs/設定-元素作用與克制.md §七之二與 §九）──
     // ID 19 — Ice（冰）：Density 0.92；Melt→Water；Slippery 0.8（很滑）；Brittleness 1.6（易碎）；ElecCond 0.1
-    { P::Static, 0.92f, false, 0,   0,   E::Ice,   true,  1.f,  0, 0.3f, 0.2f, 200, I::None,          true,  EMaterialCategory::None,  1.6f,
+    { P::Static, 0.92f, false, 0,   0,   E::Ice,   true,  1.f,  0, 0.3f, 0.2f, 200, I::FragmentIce,   true,  EMaterialCategory::None,  1.6f,
       -1.f, M::Water, M::Air, 0.1f, 0,
       1.0f, 0.f, 1.0f, 1.0f, 0, M::Air,
       EC::None, 1.0f, 0.f, 0.8f, 0.05f },
@@ -560,6 +560,7 @@ TArray<FItemDrop> FMaterialRegistry::GetDefaultDrops(EMaterialType Mat)
         break;
     case EMaterialType::Glass:         Out.Add(FItemDrop(EItemId::MaterialGlass, 1, 1)); break;
     case EMaterialType::Snow:          Out.Add(FItemDrop(EItemId::BlockSnow, 1, 1)); break;
+    case EMaterialType::Ice:           Out.Add(FItemDrop(EItemId::BlockIce, 1, 1)); break;   // G6：冰原本挖不到
     case EMaterialType::Red_Clay:      Out.Add(FItemDrop(EItemId::BlockRedClay, 1, 1)); break;
     case EMaterialType::Moss:          Out.Add(FItemDrop(EItemId::BlockMoss, 1, 1)); break;
     case EMaterialType::Glow_Fungus:   Out.Add(FItemDrop(EItemId::BlockGlowFungus, 1, 1)); break;

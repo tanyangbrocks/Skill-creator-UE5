@@ -17,6 +17,9 @@ static TArray<FDropTableDef> BuildDropTables()
     { FDropTableDef& D = Add(TEXT("beast_wild_ox"));    D.Entries.Add(E(EItemId::MaterialLeather, 3, 3, 0.8f)); }
     { FDropTableDef& D = Add(TEXT("beast_wild_horse")); D.Entries.Add(E(EItemId::MaterialLeather, 2, 2, 0.6f)); }
 
+    // ── 新角色出生贈送（G3，你定：基本劍出生贈送、不可合成）：機率 1 的條目就是必給 ──
+    { FDropTableDef& D = Add(TEXT("start_new_character")); D.Entries.Add(E(EItemId::EquipBasicSword, 1, 1, 1.f)); }
+
     // ── 寶箱（三級；還沒有任何程式生成箱子，表先備好；護符 25% 等待 G3；銅錢等貨幣待加）──
     { FDropTableDef& D = Add(TEXT("chest_village"));
       D.Entries.Add(E(EItemId::MaterialStick, 1, 3, 1.f));

@@ -112,6 +112,9 @@ enum class EItemId : uint16
     MaterialHide,       // 獸皮（魔獸掉落）
     MaterialLeather,    // 皮革（2 獸皮；牛、馬等直接掉）
 
+    // ── 2026-12-27 G6 冰塊（冰地形原本挖不到）──
+    BlockIce, FragmentIce,
+
     COUNT UMETA(Hidden),
 };
 
