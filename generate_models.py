@@ -446,6 +446,9 @@ ITEMS = {
                               'IngotSilver', 'IngotTungsten', 'IngotGold', 'IngotPlatinum']},
     'MaterialCharcoal': gen_charcoal, 'MaterialGlass': gen_glass, 'MaterialFlint': gen_flint,
     'MaterialCrystal': gen_crystal, 'MaterialSpiderSilk': gen_silk,
+    # 2026-12-27 G7：先借用相近的外形，之後要精緻再各自寫 generator
+    'MaterialGrassRope': gen_silk, 'MaterialRope': gen_silk, 'MaterialBottle': gen_glass,
+    'MaterialGunpowder': gen_charcoal, 'ConsumableBomb': gen_ore, 'BlockCrystalLamp': gen_block,
     'ToolFlintSteel': gen_flintsteel, 'ConsumableTorch': gen_torch,
     **{k: gen_block for k in ['BlockObsidian', 'BlockBrick', 'BlockSandstone', 'BlockPermafrost',
                               'BlockAncientStone', 'BlockGravel', 'BlockSnow', 'BlockRedClay',

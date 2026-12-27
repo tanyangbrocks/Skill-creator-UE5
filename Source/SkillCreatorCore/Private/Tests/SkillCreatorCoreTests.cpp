@@ -737,4 +737,25 @@ bool FRecipeLogToPlankTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeG7UsesTest, "SkillCreatorCore.Recipe.G7Uses",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeG7UsesTest::RunTest(const FString&)
+{
+    auto Has = [](EItemId Out, EItemId In, int32 InCount, uint8 Stations) {
+        for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+            if (R.Output == Out && R.Stations == Stations)
+                for (const FRecipeInput& I : R.Inputs) if (I.ItemId == In && I.Count == InCount) return true;
+        return false;
+    };
+    TestTrue(TEXT("3 雜草 → 草繩（徒手）"), Has(EItemId::MaterialGrassRope, EItemId::Weed, 3, 0));
+    TestTrue(TEXT("3 蛛絲 → 繩索（徒手）"), Has(EItemId::MaterialRope, EItemId::MaterialSpiderSilk, 3, 0));
+    TestTrue(TEXT("玻璃 → 玻璃瓶（熔爐）"), Has(EItemId::MaterialBottle, EItemId::MaterialGlass, 1, RecipeStation::Furnace));
+    TestTrue(TEXT("硫磺＋木炭 → 火藥（工作臺）"), Has(EItemId::MaterialGunpowder, EItemId::OreSulfur, 2, RecipeStation::Workbench));
+    TestTrue(TEXT("火藥＋繩索 → 炸藥"), Has(EItemId::ConsumableBomb, EItemId::MaterialRope, 1, RecipeStation::Workbench));
+    TestTrue(TEXT("火藥＋草繩 → 炸藥"), Has(EItemId::ConsumableBomb, EItemId::MaterialGrassRope, 2, RecipeStation::Workbench));
+    TestTrue(TEXT("水晶＋玻璃 → 魔晶燈"), Has(EItemId::BlockCrystalLamp, EItemId::MaterialCrystal, 1, RecipeStation::Workbench));
+    TestTrue(TEXT("炸藥是消耗品"), FItemRegistry::Get(EItemId::ConsumableBomb).bIsConsumable);
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

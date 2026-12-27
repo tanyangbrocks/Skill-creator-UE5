@@ -31,6 +31,15 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::ToolWoodShovel,  1, { In(EItemId::MaterialStick, 2), In(EItemId::MaterialPlank, 1) }, true);
     Add(EItemId::PlaceableWoodChest, 1, { In(EItemId::MaterialPlank, 8) }, true);
 
+    // 2026-12-27 無用材料的用途（G7；數量是【我補的】）：草繩、繩索、玻璃瓶、火藥、炸藥、魔晶燈
+    Add(EItemId::MaterialGrassRope, 1, { In(EItemId::Weed, 3) }, false);
+    Add(EItemId::MaterialRope,      1, { In(EItemId::MaterialSpiderSilk, 3) }, false);
+    AddAt(EItemId::MaterialBottle,  2, { In(EItemId::MaterialGlass, 1) }, RecipeStation::Furnace);
+    Add(EItemId::MaterialGunpowder, 2, { In(EItemId::OreSulfur, 2), In(EItemId::MaterialCharcoal, 1) }, true);
+    Add(EItemId::ConsumableBomb,    1, { In(EItemId::MaterialGunpowder, 2), In(EItemId::MaterialRope, 1) }, true);       // 繩索當引信
+    Add(EItemId::ConsumableBomb,    1, { In(EItemId::MaterialGunpowder, 2), In(EItemId::MaterialGrassRope, 2) }, true);  // 草繩較細，要 2 條
+    Add(EItemId::BlockCrystalLamp,  1, { In(EItemId::MaterialCrystal, 1), In(EItemId::MaterialGlass, 1) }, true);
+
     // 碎片合成原材質（100 碎片 → 1 方塊/礦石；plan-mining-placement.md §R-5）
     // 礦石類（Coal/Copper/Iron/MagicCrystal）對應 OreXxx，因為 EItemId 沒有獨立的 Block 版本
     Add(EItemId::BlockDirt,          1, { In(EItemId::FragmentDirt,         100) }, false);

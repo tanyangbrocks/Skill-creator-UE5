@@ -9,6 +9,7 @@
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
 #include "Phenomenon.h"
+#include "UPhenomenonSubsystem.h"
 #include "AMirrorImageActor.h"
 #include "GearData.h"
 #include "AbnormalStatusEffects.h"
@@ -2375,6 +2376,41 @@ void ASkillCreatorCharacter::UseConsumable()
             const FIntVector F = Hit.HitCell + Hit.FaceNormal;
             if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
                 TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(FMath::RandRange(30, 90)))));
+        }
+        return;
+    }
+
+    // 炸藥（2026-12-27）：丟出實體物品，3 秒引信後在落點小爆炸（火元素）；引信期間被撿起＝拆除（不爆炸）
+    if (ItemId == EItemId::ConsumableBomb)
+    {
+        APlayerController* PC = Cast<APlayerController>(GetController());
+        if (!PC || !GetWorld()) return;
+        FVector CamLoc; FRotator CamRot;
+        PC->GetPlayerViewPoint(CamLoc, CamRot);
+        const FVector Dir = CamRot.Vector();
+        const FVector SpawnPos = GetActorLocation() + GetActorForwardVector() * WorldScale::GeCm(0.75f);
+        APhysicalItemActor* Bomb = GetWorld()->SpawnActor<APhysicalItemActor>(APhysicalItemActor::StaticClass(), SpawnPos, FRotator::ZeroRotator);
+        if (!Bomb) return;
+        InventoryComp->Consume(Idx, 1);
+        constexpr float BombThrowSpeedUnits = 8.f;   // 格/秒【我補的】
+        constexpr float BombFuseSeconds     = 3.f;   // 【我補的】
+        Bomb->Init(ItemId, 1, Dir * WorldScale::GeCm(BombThrowSpeedUnits) + FVector(0.f, 0.f, WorldScale::GeCm(2.f)));
+        TWeakObjectPtr<ASkillCreatorCharacter> WeakSelf(this);
+        TWeakObjectPtr<APhysicalItemActor> WeakBomb(Bomb);
+        if (UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this))
+        {
+            Ph->ScheduleAfter(BombFuseSeconds, [WeakSelf, WeakBomb]()
+            {
+                ASkillCreatorCharacter* Self = WeakSelf.Get();
+                APhysicalItemActor* B = WeakBomb.Get();
+                if (!Self || !B || !Self->CachedVoxelWorld) return;   // 被撿走＝拆除
+                FTileWorld3D* TW = Self->CachedVoxelWorld->GetTileWorld();
+                UPhenomenonSubsystem* Ph2 = UPhenomenonSubsystem::Get(Self);
+                if (!TW || !Ph2) { B->Destroy(); return; }
+                const FGridPos P = WorldScale::WorldToTile(B->GetActorLocation(), TW->Height);
+                B->Destroy();
+                Ph2->Explode(P, Phenomenon::EExplosionTier::Small, TArray<ESkillElementType>{ ESkillElementType::Fire });
+            });
         }
         return;
     }

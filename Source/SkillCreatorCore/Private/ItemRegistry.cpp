@@ -217,6 +217,13 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::MaterialSpiderSilk,  INVTEXT("蛛絲")));
     Set(MakeBlock(EItemId::BlockLimestone,    INVTEXT("石灰岩"), EMaterialType::Limestone));
     Set(MakeMat(EItemId::FragmentCrystal,     INVTEXT("水晶碎片")));
+    // 2026-12-27 無用材料的用途（質量為【我補的】kg）
+    Set(MakeMat(EItemId::MaterialGrassRope,   INVTEXT("草繩")));       SetMass(EItemId::MaterialGrassRope, 0.05f);
+    Set(MakeMat(EItemId::MaterialRope,        INVTEXT("繩索")));       SetMass(EItemId::MaterialRope, 0.1f);
+    Set(MakeMat(EItemId::MaterialBottle,      INVTEXT("玻璃瓶")));     SetMass(EItemId::MaterialBottle, 0.2f);
+    Set(MakeMat(EItemId::MaterialGunpowder,   INVTEXT("火藥")));       SetMass(EItemId::MaterialGunpowder, 0.1f);
+    { FItemData Bomb = MakeConsumable(EItemId::ConsumableBomb, INVTEXT("炸藥")); Bomb.Mass = 0.5f; Set(MoveTemp(Bomb)); }   // 左鍵丟出，3 秒後小爆炸
+    Set(MakeBlock(EItemId::BlockCrystalLamp,  INVTEXT("魔晶燈"),     EMaterialType::Crystal_Lamp));  SetMass(EItemId::BlockCrystalLamp, 2.6f);
     Set(MakeMat(EItemId::FragmentLimestone,   INVTEXT("石灰岩碎片")));
     // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
     struct FFrag { EItemId Id; const TCHAR* Name; };
