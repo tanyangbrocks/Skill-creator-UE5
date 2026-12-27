@@ -53,6 +53,13 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
     TObjectPtr<UEquipmentWidget>  EquipmentPanel;
 
+    // 任務日誌（R 開背包與裝備欄時的第三個面板）與追蹤條（常駐右側）；2026-12-27
+    UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
+    TObjectPtr<class UQuestLogWidget> QuestLogPanel;
+    UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
+    TObjectPtr<class UQuestTrackerWidget> QuestTracker;
+    float QuestRefreshAccum = 0.f;
+
     UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
     TObjectPtr<UDebugPaintWidget> DebugPaintPanel;
 

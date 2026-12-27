@@ -86,6 +86,13 @@ public:
     // ASkillCreatorCharacter::Tick 每幀呼叫
     void Advance(float DeltaSeconds);
 
+    // 睡眠加速（2026-12-27；仿泰拉瑞亞）：睡覺時時間流逝倍率（平時 1）
+    float TimeScale = 1.f;
+    static constexpr float SleepTimeScale = 8.f;     // 睡眠時 ×8【我補的】
+    static constexpr int32 MorningTickOfDay = 6 * 1200;   // 清晨 06:00
+    // 直接跳到下一個清晨 06:00（已過 06:00 就跳到隔天的 06:00；午夜後 06:00 前就跳到當天 06:00）
+    void SkipToMorning();
+
 private:
     float Accumulator = 0.f;
 };

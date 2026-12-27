@@ -392,6 +392,23 @@ def gen_crystal(n):
     join_name(n); export(n)
 
 
+def gen_coin(n):
+    # 硬幣：扁圓柱＋中間的小凸點（貨幣面額；銅錢與泰克幣用）
+    clear()
+    cyl(0.03, 0.006, v=16, n='Disc')
+    cyl(0.012, 0.009, v=8, n='Boss')
+    join_name(n); export(n)
+
+
+def gen_gemstone(n):
+    # 晶石：上下兩個錐頂的菱形寶石（魔晶與靈石用）
+    clear()
+    cone(0.026, 0.001, 0.03, v=6, z=0.015, n='Top')
+    c = cone(0.026, 0.001, 0.03, v=6, z=-0.015, n='Bottom')
+    c.rotation_euler.x = math.radians(180); tf(c)
+    join_name(n); export(n)
+
+
 def gen_silk(n):
     clear()
     sph(0.028, s=8, rn=6, n='Core')
@@ -447,7 +464,9 @@ ITEMS = {
     'MaterialCharcoal': gen_charcoal, 'MaterialGlass': gen_glass, 'MaterialFlint': gen_flint,
     'MaterialCrystal': gen_crystal, 'MaterialSpiderSilk': gen_silk,
     # 2026-12-27 G7：先借用相近的外形，之後要精緻再各自寫 generator
-    'BlockIce': gen_block, 'FragmentIce': gen_fragment, 'MaterialHide': gen_block, 'MaterialLeather': gen_block,
+    **{k: gen_coin for k in ['CoinCopper1', 'CoinCopper2', 'CoinCopper3', 'CoinTech']},   # 貨幣面額：硬幣
+    **{k: gen_gemstone for k in ['CoinMana1', 'CoinMana2', 'CoinMana3', 'CoinMana4', 'CoinMana5', 'CoinSpirit1', 'CoinSpirit2', 'CoinSpirit3', 'CoinSpirit4']},   # 魔晶與靈石：晶石
+    'PlaceableBed': gen_block, 'BlockIce': gen_block, 'FragmentIce': gen_fragment, 'MaterialHide': gen_block, 'MaterialLeather': gen_block,
     'MaterialGrassRope': gen_silk, 'MaterialRope': gen_silk, 'MaterialBottle': gen_glass,
     'MaterialGunpowder': gen_charcoal, 'ConsumableBomb': gen_ore, 'BlockCrystalLamp': gen_block,
     'ToolFlintSteel': gen_flintsteel, 'ConsumableTorch': gen_torch,

@@ -1,4 +1,5 @@
 #include "ANPCAIController.h"
+#include "NPCInteract.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "ASkillCreatorCharacter.h"
 #include "USurvivalComponent.h"
@@ -158,7 +159,7 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
 
     // 有技能就先試著施放（投射物或接觸；法力、冷卻、距離都由 TryCastSpell 判斷）。
     // 遠程技能在射程內就站著放，不繼續逼近；沒放成（沒法力、冷卻中）才照舊近戰或逼近
-    if (!NPC->Spells.IsEmpty())
+    if (!NPC->Spells.IsEmpty() && !NPC->bSparring)   // 切磋中不放技能（先簡化；設計是 ×0.5 且不用爆炸類）
     {
         if (NPC->TryAutoCast(Player)) return;
         const bool bCanShootSoon = NPC->Mp >= 1.f
@@ -175,7 +176,14 @@ void ANPCAIController::StepCounterAttack(ANPCCharacter* NPC, FTileWorld3D* TW)
             // 與野獸近戰同一套（ABeastCharacter::OnWindupEnd）；不再用 TakeDirectDamage 繞過
             FAttackerInfo AtkInfo = FCombatResolver::MakeAttackerInfo(*NPC);
             AtkInfo.Hit = FCombatResolver::MakeMeleeHit(*NPC, *Player);
-            Player->TakePhysicalDamage(NPC->GetAttackPower(), &NPC->Stats, NPC, &AtkInfo);
+            float AtkPower = NPC->GetAttackPower();
+            if (NPC->bSparring)
+            {
+                AtkPower *= NPC->SparDamageMult;
+                // 這一下會把玩家打到 20% 以下就收手（切磋不會打死玩家）
+                if (Player->CurrentHp - AtkPower <= Player->GetMaxHp() * Spar::EndHpFraction) { NPC->EndSpar(false, true); return; }
+            }
+            Player->TakePhysicalDamage(AtkPower, &NPC->Stats, NPC, &AtkInfo);
             // 手持武器的元素附著到目標（與玩家／野獸近戰同樣的接觸元素）
             const ESkillElementType WepElem = NPC->GetWeaponElement();
             if (WepElem != ESkillElementType::None && Player->GetAuraComp())

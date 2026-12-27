@@ -40,6 +40,17 @@ private:
     void OpenChestUI(ASkillCreatorCharacter* Player);
 };
 
+// 床（2026-12-27）：右鍵睡覺；夜晚才睡得著，睡眠時時間加速，按 S 可跳到隔天清晨
+UCLASS()
+class SKILLCREATORRUNTIME_API ABedActor : public APlacedFixtureActor
+{
+    GENERATED_BODY()
+public:
+    ABedActor();
+    virtual void Interact_Implementation(ASkillCreatorCharacter* Player) override;
+    virtual FText GetInteractPrompt_Implementation() const override;
+};
+
 // 木工作臺：附近有沒有工作臺的被動判定錨點（UCraftingStationSubsystem）
 UCLASS()
 class SKILLCREATORRUNTIME_API AWorkbenchActor : public APlacedFixtureActor

@@ -54,7 +54,15 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "IInteractable.h"
 #include "ICollectible.h"
 #include "AWeedEntity.h"
+#include "AWorldUnit.h"
 #include "AForageEntity.h"
+#include "UWalletComponent.h"
+#include "UQuestSubsystem.h"
+#include "USleepOverlayWidget.h"
+#include "ASkillCreatorGameMode.h"
+#include "UGameClockSubsystem.h"
+#include "Engine/Engine.h"
+#include "Currency.h"
 #include "ForageDef.h"
 #include "Engine/OverlapResult.h"
 #include "UPotionBagComponent.h"
@@ -139,6 +147,7 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     SpellCasterComp    = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
     InventoryComp   = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+    WalletComp      = CreateDefaultSubobject<UWalletComponent>(TEXT("WalletComp"));
     SurvivalComp    = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     EquipmentComp   = CreateDefaultSubobject<UEquipmentComponent>(TEXT("EquipmentComp"));
     PotionBagComp   = CreateDefaultSubobject<UPotionBagComponent>(TEXT("PotionBagComp"));
@@ -283,6 +292,10 @@ void ASkillCreatorCharacter::RebindWorldSystems()
         {
             UWorld* W = WeakWorld.Get();
             if (!W) return;
+            // 任務：挖掘事件（Gather 目標；只算採掘，不算爆炸等）
+            if (Reason == EDestroyReason::Mining || Reason == EDestroyReason::ShapeMining)
+                if (UQuestSubsystem* QS = UQuestSubsystem::Get(W))
+                    if (const UEnum* E = StaticEnum<EMaterialType>()) QS->NotifyGather(FName(*E->GetNameStringByValue(static_cast<int64>(OldMat))));
 
             // K-5：任何方式摧毀的格子都要通知 Registry（不限完美移除路徑），
             // 對應 Godot Main.cs:404-407 全域 OnTileDestroyed → NotifyDestroyed
@@ -383,10 +396,16 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
     FGridPos Pos = GetPosition();
     OutData.TilePosition = FIntVector(Pos.X, Pos.Y, Pos.Z);
     OutData.TileGrain    = WorldScale::GrainCurrent;
+    OutData.bHasBedSpawn = bHasBedSpawn;
+    OutData.BedSpawnTile = BedSpawnTile;
+    OutData.BedSpawnWorldId = BedSpawnWorldId;
+    OutData.BedSpawnGrain = WorldScale::GrainCurrent;
 
     if (InventoryComp)
     {
         OutData.InventorySlots = InventoryComp->Slots;
+        if (WalletComp) WalletComp->FillSave(OutData.WalletCounts);
+        if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->FillSave(OutData.QuestStates);
         OutData.OffhandSlot    = InventoryComp->OffhandSlot;
     }
 
@@ -405,6 +424,102 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
         OutData.SpellGroupJson = FSpellSaveSystem::SaveGroupToString(SpellCasterComp->SpellGroups);
 }
 
+// ── 床的重生點 ──────────────────────────────────────────────────────────────
+void ASkillCreatorCharacter::SetBedSpawn(const FIntVector& BedTile)
+{
+    bHasBedSpawn = true;
+    BedSpawnTile = BedTile;
+    BedSpawnWorldId = FString();
+    if (const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr)
+        BedSpawnWorldId = GM->GetCurrentWorldSave().Id;
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9922, 3.f, FColor::Green, TEXT("已設定重生點（死亡後會在這張床旁重生）"));
+}
+
+bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
+{
+    if (!bHasBedSpawn) return false;
+    const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    const bool bSameWorld = GM && !BedSpawnWorldId.IsEmpty() && GM->GetCurrentWorldSave().Id == BedSpawnWorldId;
+    // 床還在嗎（床是 Fixture 格）；不在就失效
+    if (!bSameWorld || !TW || TW->GetTile(BedSpawnTile.X, BedSpawnTile.Y, BedSpawnTile.Z) != EMaterialType::Fixture)
+    {
+        bHasBedSpawn = false;
+        if (GEngine) GEngine->AddOnScreenDebugMessage(9923, 4.f, FColor::Yellow, TEXT("你的床不見了，改在世界出生點重生"));
+        return false;
+    }
+    OutTile = FGridPos(BedSpawnTile.X, BedSpawnTile.Y - 1, BedSpawnTile.Z);   // UE5 的 Y 增大＝向下，所以 −1 是床上方一格
+    return true;
+}
+
+// ── 睡眠 ───────────────────────────────────────────────────────────────────
+bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
+{
+    if (bSleeping || !IsAlive() || !GetWorld()) return false;
+    UGameClockSubsystem* Clock = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
+    if (!Clock) return false;
+    if (Clock->IsDay())
+    {
+        if (GEngine && !bSilentIfDay) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Yellow, TEXT("現在睡不著（夜晚 19:30～04:30 才能睡）"));
+        return false;
+    }
+    // 附近有敵人睡不著（20 格內）
+    for (TActorIterator<AEnemy> It(GetWorld()); It; ++It)
+        if (It->IsAlive() && static_cast<float>(It->GetPosition().EuclideanDistance(GetPosition())) <= WorldScale::Units(20.f))
+        {
+            if (GEngine) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Red, TEXT("附近有敵人，睡不著"));
+            return false;
+        }
+    bSleeping = true;
+    SleepHpSnapshot = CurrentHp;
+    Clock->TimeScale = UGameClockSubsystem::SleepTimeScale;
+    GetCharacterMovement()->DisableMovement();
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        USleepOverlayWidget* W = CreateWidget<USleepOverlayWidget>(PC, USleepOverlayWidget::StaticClass());
+        if (W) { W->AddToViewport(70); SleepOverlay = W; }
+    }
+    return true;
+}
+
+void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
+{
+    if (!bSleeping) return;
+    bSleeping = false;
+    if (UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr)
+    {
+        Clock->TimeScale = 1.f;
+        if (bSkipNight) Clock->SkipToMorning();
+    }
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    if (USleepOverlayWidget* W = SleepOverlay.Get()) W->RemoveFromParent();
+    SleepOverlay.Reset();
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9921, 3.f, FColor::Cyan, Why);
+}
+
+void ASkillCreatorCharacter::TickSleep(float DeltaTime)
+{
+    if (!bSleeping) return;
+    // 睡眠回復（實際秒）：血量每秒 +3%、體力與精力快速回滿
+    CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + GetMaxHp() * 0.03f * DeltaTime);
+    SleepHpSnapshot = FMath::Max(SleepHpSnapshot, CurrentHp);
+    if (StateComp)
+    {
+        StateComp->Stamina = FMath::Min(UCharacterStateComponent::MaxStamina, StateComp->Stamina + 20.f * DeltaTime);
+        StateComp->MentalEnergy = FMath::Min(UCharacterStateComponent::MaxMentalEnergy, StateComp->MentalEnergy + 15.f * DeltaTime);
+    }
+    UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (CurrentHp < SleepHpSnapshot - 0.01f) { WakeUp(TEXT("你被驚醒了！"), false); return; }   // 受傷驚醒
+    if (Clock && Clock->IsDay()) { WakeUp(TEXT("天亮了，睡醒了。"), false); return; }
+    if (PC)
+    {
+        if (PC->WasInputKeyJustPressed(EKeys::S)) { WakeUp(TEXT("一覺睡到天亮。"), true); return; }   // S：跳過晚上直接到隔天清晨
+        if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::SpaceBar))
+        { WakeUp(TEXT("你起床了。"), false); return; }
+    }
+}
+
 void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Data)
 {
     Level     = Data.Level;
@@ -418,6 +533,10 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         // 存檔的背包格數可能是 0 或與現行不同（舊存檔、空存檔）；補回固定格數，否則撿東西 TryAdd 會越界崩潰（2026-12-27 閃退）
         InventoryComp->Slots.SetNum(UInventoryComponent::TotalSize);
         InventoryComp->OffhandSlot = Data.OffhandSlot;
+        if (WalletComp) WalletComp->ApplySave(Data.WalletCounts);
+        bHasBedSpawn = Data.bHasBedSpawn && Data.BedSpawnGrain == WorldScale::GrainCurrent;   // Grain 不同＝座標失效
+        BedSpawnTile = Data.BedSpawnTile; BedSpawnWorldId = Data.BedSpawnWorldId;
+        if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->ApplySave(Data.QuestStates);
 
         // 新角色出生贈送（G3，2026-12-27）：背包、副手全空且從沒進過任何世界＝新角色，照 start_new_character 表給物品（資料在 DropTable.cpp）
         bool bAllEmpty = InventoryComp->OffhandSlot.IsEmpty();
@@ -546,6 +665,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         if (auto* Clock = GI->GetSubsystem<UGameClockSubsystem>())
             Clock->Advance(DeltaTime);
     }
+    if (bSleeping) TickSleep(DeltaTime);   // 睡眠：回復、醒來條件、按 S 跳過晚上
 
     // 生存規則（飽足／口渴／氧氣／進食／身體泡水）已移到共用的 USurvivalComponent（2026-12-26，玩家與 NPC 同一套）
     if (SurvivalComp)
@@ -587,6 +707,13 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         for (const FItemStack& S : Picked)
         {
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
+            if (FCurrencyRegistry::IsCoin(S.ItemId))   // 貨幣進錢袋，不占背包格（放不下的部分掉回腳邊）
+            {
+                const int32 Left = WalletComp ? WalletComp->AddCoins(S.ItemId, S.Count) : S.Count;
+                if (Left > 0 && CachedVoxelWorld && CachedVoxelWorld->GetTileWorld())
+                    DropMgr->SpawnDrop(S.ItemId, Left, WorldScale::WorldToTile(GetActorLocation(), CachedVoxelWorld->GetTileWorld()->Height));
+                continue;
+            }
             int32 SlotIdx = InventoryComp->TryAdd(S.ItemId, S.Count);
             if (SlotIdx >= 0 && EquipmentComp)
             {
@@ -2300,8 +2427,9 @@ void ASkillCreatorCharacter::OnPlace()
         if (!FPlacementValidator::CanPlace(*TW, { PlaceCenter }, EMaterialType::Fixture, &Registry)) return;
 
         const FVector SpawnLoc = WorldScale::TileToWorld(CenterGrid, TW->Height);
-        if (GetWorld()->SpawnActor<AActor>(Data.PlaceAsActor, FTransform(SpawnLoc)))
+        if (AActor* Placed = GetWorld()->SpawnActor<AActor>(Data.PlaceAsActor, FTransform(SpawnLoc)))
         {
+            if (AWorldUnit* Unit = Cast<AWorldUnit>(Placed)) Unit->AnchorTile = PlaceCenter;   // 記下所在格（床的重生點要用）
             // Fixture：純粹標記占用，不可採、不影響 Greedy Meshing（Actor 自己有 mesh）
             TW->SetTile(PlaceCenter.X, PlaceCenter.Y, PlaceCenter.Z, EMaterialType::Fixture);
 

@@ -19,6 +19,7 @@
 #include "USpellGroupWidget.h"
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
+#include "UQuestLogWidget.h"
 #include "UDebugPaintWidget.h"
 #include "UChestWidget.h"
 #include "UCraftingPanelWidget.h"
@@ -129,11 +130,13 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
         }
         if (InventoryPanel) InventoryPanel->SetVisibility(ESlateVisibility::Visible);
         if (EquipmentPanel) EquipmentPanel->SetVisibility(ESlateVisibility::Visible);
+        if (QuestLogPanel) { QuestLogPanel->Refresh(); QuestLogPanel->SetVisibility(ESlateVisibility::Visible); }
     }
     else
     {
         if (InventoryPanel) InventoryPanel->SetVisibility(ESlateVisibility::Collapsed);
         if (EquipmentPanel) EquipmentPanel->SetVisibility(ESlateVisibility::Collapsed);
+        if (QuestLogPanel) QuestLogPanel->SetVisibility(ESlateVisibility::Collapsed);
     }
     ApplyModalInputMode();
 }
@@ -349,8 +352,8 @@ public:
         bool bHandled = false;
         if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
         else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
-        // 2026-12-27：看加工列表時也能開／關 R 背包，看背包時也能開／關加工列表，兩者可同時開著、互不擋住
-        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel) || IsVis(Hud->CraftingPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
+        // 2026-12-27：看加工列表／任務日誌時也能開／關 R 背包，看背包時也能開／關加工列表，兩者可同時開著、互不擋住
+        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel) || IsVis(Hud->CraftingPanel) || IsVis(Hud->QuestLogPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
         else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
         else if (K == EKeys::LeftShift && (IsVis(Hud->CraftingPanel) || IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleCraftingPanel();          bHandled = true; }   // 加工選單：再按 Shift 收起（面板開著是只給介面模式，Shift 到不了玩家控制器）
         UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
@@ -536,6 +539,11 @@ void ASkillCreatorHUD::BeginPlay()
             });
     }
 
+    // 任務日誌（第三個面板）與追蹤條
+    QuestLogPanel = CreatePanel<UQuestLogWidget>();
+    QuestTracker  = CreatePanel<UQuestTrackerWidget>();
+    if (QuestTracker) QuestTracker->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+
     // 拖曳裝備到裝備欄格子（2026-12-27）：物品的裝備欄位要等於目標格才裝，原本有裝備就換下退回背包
     if (InventoryPanel && EquipmentPanel)
     {
@@ -705,6 +713,15 @@ void ASkillCreatorHUD::DrawHUD()
 
     if (EquipmentPanel && EquipmentPanel->GetVisibility() == ESlateVisibility::Visible)
         EquipmentPanel->Refresh(Char->EquipmentComp);
+
+    // 任務日誌與追蹤條：每 0.5 秒刷新（日誌只在開著時）
+    QuestRefreshAccum += GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
+    if (QuestRefreshAccum >= 0.5f)
+    {
+        QuestRefreshAccum = 0.f;
+        if (QuestTracker) QuestTracker->Refresh();
+        if (QuestLogPanel && QuestLogPanel->GetVisibility() == ESlateVisibility::Visible) QuestLogPanel->Refresh();
+    }
 
     // SpellListPanel 不在 DrawHUD 每幀刷新；RefreshSpellList 只在面板開啟和切換組別時呼叫。
 

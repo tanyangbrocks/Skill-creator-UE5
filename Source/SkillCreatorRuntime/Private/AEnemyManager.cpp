@@ -4,6 +4,7 @@
 #include "UCombatStateSubsystem.h"
 #include "UDroppedItemManager.h"
 #include "DropTable.h"
+#include "UQuestSubsystem.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
@@ -117,6 +118,9 @@ void AEnemyManager::Tick(float DeltaTime)
                             }
                         DropMgr->SpawnDrop(DropItem, 1, E->GridPosition);
                     }
+                    // 任務：擊殺事件（Hunt 目標；戰鬥型態 Id＝掉落表 Id 去掉 enemy_ 前綴）
+                    if (UQuestSubsystem* QS = UQuestSubsystem::Get(this))
+                        QS->NotifyKill(FName(*TableId.ToString().RightChop(6)));
                     FRandomStream DropRng(FMath::Rand());
                     for (const FRolledDrop& R : FDropTableRegistry::Roll(TableId, DropRng))
                         DropMgr->SpawnDrop(R.Item, R.Count, E->GridPosition);

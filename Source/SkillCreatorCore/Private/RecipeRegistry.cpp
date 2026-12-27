@@ -44,6 +44,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::EquipLeatherArmor,  1, { In(EItemId::MaterialLeather, 8) }, true);
     Add(EItemId::EquipLeatherPants,  1, { In(EItemId::MaterialLeather, 7) }, true);
     Add(EItemId::EquipLeatherBoots,  1, { In(EItemId::MaterialLeather, 4) }, true);
+    Add(EItemId::PlaceableBed,      1, { In(EItemId::MaterialPlank, 12), In(EItemId::MaterialGrassRope, 2) }, true);   // 床：12 木板＋2 草繩（【我補的】）
     Add(EItemId::BlockCrystalLamp,  1, { In(EItemId::MaterialCrystal, 1), In(EItemId::MaterialGlass, 1) }, true);
 
     // 碎片合成原材質（100 碎片 → 1 方塊/礦石；plan-mining-placement.md §R-5）

@@ -134,6 +134,9 @@ public:
     TObjectPtr<UInventoryComponent> InventoryComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UEquipmentComponent> EquipmentComp;
+    // 錢袋（NPC 的現金；個人交易與商人現金；2026-12-27）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UWalletComponent> WalletComp;
 
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
     UPROPERTY() TObjectPtr<AEnemyManager>    CachedEnemyMgr;
@@ -258,6 +261,60 @@ public:
 
     // 生存傷害（飢餓、口渴、窒息等持續傷害）：只扣血，不觸發「被攻擊」的反應
     void    ApplySurvivalDamage(float Amount);
+
+    // ── 互動選單的社交動作（2026-12-27；docs/設定-貨幣與交易.md §十二）──────────────────
+    // 好感度：用 Stats.Affection 當「這個 NPC 對玩家的好感」（每個 NPC 一個值）
+    float GetAffection() const { return Stats.Affection; }
+    void  AddAffection(float Delta) { Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f); }
+    int32 GetNpcLevel() const { return GetSpellLevel(); }   // NPC 等級：身份優先，查不到用行為資料
+    int64 GetGameDay() const;
+    int64 GetGameClockTicks() const;                         // 世界累積 tick（算幾點用）                                // 目前遊戲日（1 遊戲日＝24 現實分鐘）
+
+    // 切磋：回傳 NPC 的回應話；同意時開始（HP 降到 20% 就結束，不會死、不記恨）
+    FString TrySpar(ASkillCreatorCharacter* Player, bool& bOutStarted);
+    void    EndSpar(bool bNpcLost, bool bPlayerLost);
+    bool    bSparring = false;
+    float   SparDamageMult = 1.f;          // 不會戰鬥者（商人、兒童）同意時 ×0.3
+    TWeakObjectPtr<ASkillCreatorCharacter> SparPartner;
+    int64   SparRewardDay = -1; int32 SparRewardCount = 0;   // 每遊戲日前 3 次給好感
+
+    // 威脅：回傳 NPC 的話與結果說明
+    FString DoThreaten(ASkillCreatorCharacter* Player);
+    int64   ThreatenedDay = -1;            // 本日已被威脅過
+    int64   TradeDiscountDay = -1;         // 商人屈服＝本日商品 −30%（等於今天就套用）
+
+    // 探查：回傳資訊卡文字（含被察覺時的提示）；消耗玩家 MP，NPC 冷卻
+    FString DoInspect(ASkillCreatorCharacter* Player, bool& bOutOk);
+    float   InspectCooldown = 0.f;
+
+    // 送禮、偷竊、同行、打聽消息（2026-12-27；docs/設定-貨幣與交易.md §十二）
+    FString DoGift(ASkillCreatorCharacter* Player, bool& bOk);
+    FString DoSteal(ASkillCreatorCharacter* Player);
+    FString DoRecruit(ASkillCreatorCharacter* Player);     // 已同行就解散
+    FString DoInfo(ASkillCreatorCharacter* Player);
+    void    Disband();
+    bool    IsCompanionOf(const ASkillCreatorCharacter* P) const { return bCompanion && CompanionOf.Get() == P; }
+    bool    bCompanion = false;
+    TWeakObjectPtr<ASkillCreatorCharacter> CompanionOf;
+    int64   GiftDay = -1; int32 GiftCount = 0;
+    int64   StealDay = -1;
+    int64   InfoDay = -1;
+    // 死亡：掉落身上所有物品（背包、裝備、錢）。之後會有通緝與聲望／道德機制平衡（代辦）
+    bool    bLootDropped = false;
+    void    DropAllLoot();
+    // 商人補貨（每遊戲日一次；用商人 Id＋日數當種子）
+    void    RestockMerchant();
+    // 頭上的任務標記（！＝可接、灰？＝進行中、金？＝可交付）；圖示走 /Game/Icons/ICO_UI_Quest*
+    UPROPERTY() TObjectPtr<class UBillboardComponent> MarkerComp;
+    float   MarkerTimer = 0.f;
+    void    UpdateQuestMarker();
+
+    // 交易的每日狀態（2026-12-27）：砍價次數、被鎖定的商品、今天向這個 NPC 賣過幾件（飽和度）
+    int64   TradeStateDay = -1;
+    TMap<int32, int32> HaggleAttempts;   // key＝ItemId×2＋方向（0 買、1 賣）
+    TSet<int32>        HaggleLocked;
+    TMap<EItemId, int32> SoldToNpc;
+    void    RefreshTradeStateDay();
 
     void BeginTalk(ASkillCreatorCharacter* Player);
     void EndTalk();

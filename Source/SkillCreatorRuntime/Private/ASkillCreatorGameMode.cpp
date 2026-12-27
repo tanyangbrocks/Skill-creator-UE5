@@ -344,7 +344,9 @@ void ASkillCreatorGameMode::OnRespawnRequested()
         // 傳送到出生點
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
         {
-            const FIntVector ST = CurrentWorldSave.PlayerSpawn;
+            FIntVector ST = CurrentWorldSave.PlayerSpawn;
+            FGridPos BedPos;
+            if (Char->ResolveBedSpawn(BedPos)) ST = FIntVector(BedPos.X, BedPos.Y, BedPos.Z);   // 有床就在床邊重生
             const float FeetAlignOffset = WorldScale::CapsuleHalfHeight - WorldScale::TileSizeCm;
             const FVector Dest = WorldScale::TileToWorld(FGridPos(ST.X, ST.Y, ST.Z), VW->WorldHeight)
                 + FVector(0.f, 0.f, FeetAlignOffset);

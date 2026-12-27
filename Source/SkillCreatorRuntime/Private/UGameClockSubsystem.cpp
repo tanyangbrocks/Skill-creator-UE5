@@ -3,7 +3,7 @@
 void UGameClockSubsystem::Advance(float DeltaSeconds)
 {
     if (bClockPaused) return;
-    Accumulator += DeltaSeconds * (float)TicksPerSecond;
+    Accumulator += DeltaSeconds * (float)TicksPerSecond * TimeScale;
     int32 Ticks = (int32)Accumulator;
     if (Ticks == 0) return;
     Accumulator -= (float)Ticks;
@@ -14,6 +14,13 @@ void UGameClockSubsystem::SetTicks(int64 Ticks)
 {
     TotalTicks  = Ticks;
     Accumulator = 0.f;
+}
+
+void UGameClockSubsystem::SkipToMorning()
+{
+    const int64 Day = TotalTicks / TicksPerDay;
+    const int64 Tod = TotalTicks % TicksPerDay;
+    SetTicks((Tod < MorningTickOfDay ? Day : Day + 1) * TicksPerDay + MorningTickOfDay);
 }
 
 void UGameClockSubsystem::PauseClock()  { bClockPaused = true;  }
