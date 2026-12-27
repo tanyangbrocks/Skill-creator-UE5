@@ -1026,6 +1026,22 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 if (HNow - LastHoldLog > 5.0)
                 {
                     LastHoldLog = HNow;
+                    // 2026-12-27 診斷：玩家所在垂直柱每一層 chunk 的狀態（沒資料／待重建／正常），以及周圍還缺哪些大區塊。
+                    // 回報「進遊戲在 195/196 卡很久」：columnOk 一直是 0，要知道是哪一層、哪個原因。
+                    {
+                        FString ColStr;
+                        const int32 ColChunksD = FMath::DivideAndRoundUp(WorldHeight, WorldScale::ChunkSize);
+                        for (int32 cy = 0; cy < ColChunksD; ++cy)
+                        {
+                            const FChunk3D* CC = TileWorld.GetChunkAt(FIntVector(PCX, cy, PCZ));
+                            ColStr += FString::Printf(TEXT("[cy%d:%s]"), cy, !CC ? TEXT("無資料") : CC->bMeshNeedsRebuild ? TEXT("待重建") : TEXT("正常"));
+                        }
+                        const int32 PMXd = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZd = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+                        FString InFl;
+                        for (const FIntVector& F : MCInFlight) if (F.X == PMXd && F.Z == PMZd) InFl += FString::Printf(TEXT("(%d,%d,%d)"), F.X, F.Y, F.Z);
+                        UE_LOG(LogTemp, Log, TEXT("[HoldDiag] 玩家柱 chunk(X=%d,Z=%d) %s｜柱上背景工作中的大區塊=%s｜周圍大區塊 %d/%d｜玩家所在大區塊=(%d,%d)"),
+                            PCX, PCZ, *ColStr, InFl.IsEmpty() ? TEXT("無") : *InFl, AreaDone, AreaTotal, PMXd, PMZd);
+                    }
                     UE_LOG(LogTemp, Log, TEXT("[HoldDiag] 等待 %.1fs traceHits=%d traceMine=%d columnOk=%d dataGroundZ=%.1f MCs=%d inFlight=%d"),
                         HeldSec, Hits.Num(), bTraceHit ? 1 : 0, bColumnOk ? 1 : 0, DataGroundTopZ, CreatedMegaChunks.Num(), MCInFlight.Num());
                 }

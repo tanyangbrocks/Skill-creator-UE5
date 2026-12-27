@@ -105,7 +105,12 @@ def main():
         evs = AL.get_animation_notify_events_for_track(anim, track)
         ok = len(evs) == 1
         if not ok: problems.append("%s 回讀通知數量=%d（應為 1）" % (ap, len(evs)))
-        unreal.EditorAssetLibrary.save_loaded_asset(anim)
+        # 2026-12-27：只用 save_loaded_asset(anim) 時資產沒有被標成「已修改」，commandlet 不會真的寫檔
+        # （AS_Punch.uasset 修改時間沒變、裡面沒有通知類別），所以強制存檔並檢查回傳值。
+        try: anim.modify(True)
+        except Exception: pass
+        saved = unreal.EditorAssetLibrary.save_asset(ap, False)
+        if not saved: problems.append("%s 存檔失敗" % ap)
     log("===== 報告 =====")
     for r in report: log(r)
     for p in problems: log("缺漏：" + p)
