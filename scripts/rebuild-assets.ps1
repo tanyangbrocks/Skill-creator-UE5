@@ -10,6 +10,7 @@
   .\scripts\rebuild-assets.ps1 -ImportOnly      # 只匯入（FBX／PNG 已經有了）
   .\scripts\rebuild-assets.ps1 -SkillPanel      # 一併重建技能面板圖示與底圖（要 Node + Playwright）
   .\scripts\rebuild-assets.ps1 -Player          # 一併匯入玩家與魔劍（來源 FBX 不在 git，要自己放進 asset\3d）
+  .\scripts\rebuild-assets.ps1 -AttackSetup     # 匯入後加攻擊動畫的近戰判定通知＋建骨架 Physics Asset（要先編譯過 C++；設定在 asset\data\attack_anim_setup.json）
 
 .NOTES
   - 不刪任何檔案：生成腳本對已存在的 FBX／PNG 自動跳過（要重生請先自行處理舊檔），匯入腳本是覆蓋同名資產。
@@ -18,7 +19,7 @@
 #>
 param(
     [switch]$Build, [switch]$GenerateOnly, [switch]$ImportOnly,
-    [switch]$SkillPanel, [switch]$Player,
+    [switch]$SkillPanel, [switch]$Player, [switch]$AttackSetup,
     [string]$Blender = "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe",
     [string]$UERoot  = "C:\Program Files\Epic Games\UE_5.9"
 )
@@ -61,6 +62,7 @@ if (-not $GenerateOnly) {
     $scripts = @("import_items.py", "import_scenery.py", "import_icons.py", "import_mobs.py")
     if ($Player) { $scripts += "import_assets.py" }
     if ($SkillPanel) { $scripts += @("scripts\import_skill_icons.py", "scripts\import_ui_bases.py", "scripts\make_skedit_registry.py") }
+    if ($AttackSetup) { $scripts += @("scripts\setup_attack_anims.py", "scripts\setup_body_colliders.py") }   # 設定來源 asset\data\attack_anim_setup.json；缺漏會讓腳本失敗
     $scripts += "scripts\make_game_asset_registry.py"   # 最後：掃已匯入的素材填登記表
     foreach ($s in $scripts) {
         Step "匯入 $s"

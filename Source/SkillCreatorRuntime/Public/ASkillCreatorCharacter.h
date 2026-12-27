@@ -196,6 +196,8 @@ public:
     // J+U（J 已蓄力 ≥0.3s）→ PerformHeavyAttack；H / 被打斷 → CancelAttack
     void StartChargingAttack();
     void ReleaseAttack();
+    void ReleaseAttackLegacy(float Held);              // 舊的放開即判定（沒有出拳動畫或動畫沒有判定區間時的退路）
+    bool TryBeginSwing(float Held);                   // 新流程：登記揮擊並播出拳；成功回 true
     void PerformHeavyAttack();
     void CancelAttack();
     bool  IsChargingAttack() const { return bChargingAttack; }
@@ -206,6 +208,13 @@ public:
 
     // 保留供 SpellCaster Contact 觸發呼叫
     void PerformLightAttack();
+
+    // ── 動畫通知攻擊判定（docs/plan-動畫通知攻擊判定.md 階段 1）──────────────
+    // 放開 J → 記下這次揮擊（輕攻／蓄力攻）並播出拳動畫；動畫上的「近戰判定區間」通知呼叫下面三個函式，
+    // 區間內每幀用手骨位置做球掃描，打到才傷害。動畫上沒有通知區間時，出拳播完會退回舊的瞬間判定。
+    void MeleeWindowBegin(FName BoneName, float RadiusUnits, float WindowSeconds);
+    void MeleeWindowTick(float DeltaSeconds);
+    void MeleeWindowEnd();
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UCharacterStateComponent> StateComp;
@@ -432,6 +441,24 @@ private:
 
     // S-2 攻擊蓄力狀態
     bool  bChargingAttack   = false;
+
+    // 目前這次揮擊（放開 J 時登記；區間內由手骨球掃描判定）
+    struct FSwing
+    {
+        bool        bActive      = false;
+        bool        bWindowSeen  = false;     // 動畫有沒有進過判定區間（沒進過＝動畫沒加通知，退回舊判定）
+        bool        bInWindow    = false;
+        EAttackType Type         = EAttackType::Light;
+        float       PhysAtk      = 0.f;
+        float       ChargeRatio  = 0.f;       // 蓄力攻 0~1；輕攻 0
+        float       Held         = 0.f;
+        double      StartTime    = 0.0;
+        FName       Bone;
+        float       RadiusCm     = 0.f;
+        bool        bHavePrev    = false;
+        FVector     PrevPos      = FVector::ZeroVector;
+        TSet<TWeakObjectPtr<AActor>> HitActors;   // 同一次揮擊同一目標只算一次
+    } Swing;
     float AttackChargeTimer = 0.f;
     static constexpr float LightAttackMaxCharge = 0.5f;   // < 此秒數 = 輕攻
     static constexpr float HeavyAttackMinCharge = 0.3f;   // J+U 重攻最小蓄力（待平衡）

@@ -465,6 +465,25 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         bWasPunching = bPunching;
     }
 
+    // 揮擊收尾：出拳播完（或逾時）。動畫沒有進過判定區間＝動畫沒加通知，退回舊的瞬間判定，避免打不到人
+    if (Swing.bActive)
+    {
+        const bool bPlaying = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
+        const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 3.0;
+        if (!bPlaying || bTimeout)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊結束 windowSeen=%d timeout=%d hits=%d"), Swing.bWindowSeen, bTimeout, Swing.HitActors.Num());
+            if (!Swing.bWindowSeen)
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 動畫沒有近戰判定區間通知（先跑 scripts\\setup_attack_anims.py），退回舊的瞬間判定"));
+                const float H = Swing.Held;
+                Swing = FSwing();
+                ReleaseAttackLegacy(H);
+            }
+            else Swing = FSwing();
+        }
+    }
+
     // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
     {
         UCharacterMovementComponent* CM = GetCharacterMovement();
@@ -2494,6 +2513,109 @@ void ASkillCreatorCharacter::ReleaseAttack()
     bChargingAttack  = false;
     AttackChargeTimer = 0.f;
 
+    if (TryBeginSwing(Held)) return;   // 新流程：播出拳，傷害等動畫的判定區間
+    ReleaseAttackLegacy(Held);
+}
+
+// 新流程：把這次揮擊登記起來並重播出拳動畫（蓄力設計不變：按住＝前搖，放開才出拳）。
+// 傷害公式與擊退跟舊的 ReleaseAttack 相同，只是改在動畫判定區間內、手骨球掃到敵人時才結算。
+bool ASkillCreatorCharacter::TryBeginSwing(float Held)
+{
+    if (!IsAlive() || !CachedEnemyMgr || !Anim_Punch || !GetMesh()) return false;
+    const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
+    const float AtkMult  = (!AW.IsEmpty() && FItemRegistry::Get(AW.ItemId).bIsWeapon) ? FItemRegistry::Get(AW.ItemId).AtkMult : 1.f;
+
+    Swing = FSwing();
+    Swing.bActive   = true;
+    Swing.Held      = Held;
+    Swing.StartTime = FPlatformTime::Seconds();
+    if (Held < LightAttackMaxCharge)
+    {
+        Swing.Type    = EAttackType::Light;
+        Swing.PhysAtk = FMath::Max(20.f * AtkMult, Stats.Strength);   // 同 PerformLightAttack
+    }
+    else
+    {
+        Swing.Type        = EAttackType::Charged;
+        Swing.ChargeRatio = FMath::Clamp((Held - LightAttackMaxCharge) / (MaxChargeTime - LightAttackMaxCharge), 0.f, 1.f);
+        Swing.PhysAtk     = FMath::Lerp(20.f, 80.f, Swing.ChargeRatio) * AtkMult;   // 同舊蓄力攻
+    }
+    GetMesh()->SetAnimation(Anim_Punch);
+    GetMesh()->SetPosition(0.f, false);
+    GetMesh()->Play(false);
+    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f"),
+        static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, Anim_Punch->GetPlayLength());
+    return true;
+}
+
+void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits, float WindowSeconds)
+{
+    if (!Swing.bActive) { UE_LOG(LogTemp, Verbose, TEXT("[MeleeDiag] 區間開始但沒有登記的揮擊（略過）")); return; }
+    const float GameUnit = WorldScale::TileSizeCm * WorldScale::GrainCurrent;
+    // 蓄力越滿球越大（輕攻 1×、蓄滿 2×；沿用舊蓄力攻半徑 1~2.5 的方向）【待決定】
+    Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio);
+    Swing.Bone        = BoneName;
+    Swing.bWindowSeen = true;
+    Swing.bInWindow   = true;
+    Swing.bHavePrev   = false;
+    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 區間開始 bone=%s radius=%.1fcm(%.2f格) window=%.2fs boneFound=%d"),
+        *BoneName.ToString(), Swing.RadiusCm, Swing.RadiusCm / GameUnit, WindowSeconds,
+        GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE);
+}
+
+void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
+{
+    if (!Swing.bActive || !Swing.bInWindow || !GetMesh() || !GetWorld() || !CachedEnemyMgr) return;
+    if (GetMesh()->GetBoneIndex(Swing.Bone) == INDEX_NONE) return;
+    const FVector Cur = GetMesh()->GetBoneLocation(Swing.Bone, EBoneSpaces::WorldSpace);
+    const FVector Prev = Swing.bHavePrev ? Swing.PrevPos : Cur;
+    Swing.PrevPos = Cur; Swing.bHavePrev = true;
+
+    AMirrorImageActor::DestroyInRadius(GetWorld(), Cur, Swing.RadiusCm, this);   // 打到鏡像假身：假身消失
+
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(MeleeWindow), false, this);
+    TArray<FHitResult> Hits;
+    GetWorld()->SweepMultiByObjectType(Hits, Prev, Cur, FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Swing.RadiusCm), Q);
+
+    const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+    auto* GI  = GetWorld()->GetGameInstance();
+    auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
+    const float FeetZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    int32 NewHits = 0, Dups = 0, NonEnemy = 0;
+    for (const FHitResult& H : Hits)
+    {
+        AEnemy* E = Cast<AEnemy>(H.GetActor());
+        if (!E || !E->IsAlive()) { ++NonEnemy; continue; }
+        if (Swing.HitActors.Contains(E)) { ++Dups; continue; }
+        Swing.HitActors.Add(E);
+        ++NewHits;
+        // 命中點＝球與目標的接觸點（沒有就用球心）；換成目標腳底以上高度後丟進現有部位表
+        const FVector Pt = (H.bBlockingHit && !H.ImpactPoint.IsZero()) ? FVector(H.ImpactPoint) : Cur;
+        FAttackerInfo HitInfo = PlayerAtkInfo;
+        HitInfo.Hit = FCombatResolver::MakeMeleeHitAtPoint(*this, *E, Pt, FeetZ);
+        E->TakePhysicalDamage(Swing.PhysAtk, &Stats, nullptr, &HitInfo);
+        if (Sub) Sub->OnPlayerDealtDamage(Swing.PhysAtk);
+        if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
+        OnAttackHit.Broadcast(Swing.Type, E);
+        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 傷害=%.1f"),
+            *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, Swing.PhysAtk);
+    }
+    // 節流：只在有東西被掃到時才印（避免每幀洗版）
+    if (Hits.Num() > 0)
+        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 掃描 手=(%.0f,%.0f,%.0f) 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
+            Cur.X, Cur.Y, Cur.Z, Hits.Num(), NewHits, Dups, NonEnemy);
+}
+
+void ASkillCreatorCharacter::MeleeWindowEnd()
+{
+    if (!Swing.bActive) return;
+    Swing.bInWindow = false;
+    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 區間結束 本次命中目標數=%d"), Swing.HitActors.Num());
+}
+
+void ASkillCreatorCharacter::ReleaseAttackLegacy(float Held)
+{
     if (Held < LightAttackMaxCharge)
     {
         PerformLightAttack();
@@ -2583,6 +2705,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
 
 void ASkillCreatorCharacter::CancelAttack()
 {
+    Swing = FSwing();   // 被打斷：這次揮擊作廢，不再結算傷害
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;
     ApplyLocomotionAnim();

@@ -43,7 +43,6 @@ for key in KEYS:
     t.set_editor_property("destination_path", MESH_DIR)
     t.set_editor_property("destination_name", f"SK_Mob_{key}")
     t.set_editor_property("replace_existing", True)
-    t.set_editor_property("replace_existing_settings", True)
     t.set_editor_property("automated", True)
     t.set_editor_property("save", True)
     ui = unreal.FbxImportUI()
@@ -64,6 +63,14 @@ for p in unreal.EditorAssetLibrary.list_assets(MESH_DIR, recursive=False, includ
     if isinstance(a, unreal.MaterialInterface):
         name = a.get_name()
         unreal.EditorAssetLibrary.rename_asset(p, f"{MESH_DIR}/Materials/{name}")
+
+# 匯入時自動建立的骨架（SK_Mob_*_Skeleton）只存在記憶體，不會被 save=True 存檔（2026-12-27 實測：
+# 重開後網格的 Skeleton 變成 None）。明確把 /Game/Mobs 整個資料夾存一遍。
+unreal.EditorAssetLibrary.save_directory(MESH_DIR, only_if_is_dirty=False, recursive=True)
+for k in KEYS:
+    m = unreal.EditorAssetLibrary.load_asset(f"{MESH_DIR}/SK_Mob_{k}")
+    if not m or not m.get_editor_property("skeleton"):
+        unreal.log_error(f"[MobImport] {k} 沒有骨架資產")
 
 missing = [k for k in KEYS if not unreal.EditorAssetLibrary.does_asset_exist(f"{MESH_DIR}/SK_Mob_{k}")]
 if missing:

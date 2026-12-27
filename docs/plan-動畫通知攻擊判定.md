@@ -1,6 +1,6 @@
 # 動畫通知攻擊判定（拳頭碰撞球＋身體部位碰撞盒）
 
-> 狀態：草案，尚未實作（2026-12-27 使用者要求先寫計畫）。
+> 狀態：**階段 1 的 C++ 與兩支腳本已寫、未編譯、未實測**（2026-12-27）；階段 2、3 未做。可行性驗證結果見 §九。
 > 起因：試玩時按 J 只看到出拳一瞬間；追查發現傷害在放開 J 的那一刻就判定，跟動畫無關。使用者希望改成魂系做法：動畫通知圈出有效時間，區間內由碰撞盒判定，並且打到不同部位有不同結果。
 
 ## 一、現況（讀過程式確認）
@@ -118,3 +118,32 @@
   - 開源：`rlewicki/MeleeTrace`（GitHub）。做法是動畫通知區間內，每幀對武器 socket「上一幀位置到這一幀位置」做球掃描，並記下已打過的目標避免同一次重複命中。這跟本計畫階段 1 的想法一致。授權條款還沒讀，要採用或參考前先確認。
   - 商業（Fab 與 Marketplace 上有 Modular Melee Hitbox、Easy Dev Hit Detection、Hitbox Rig 等）：多半是 Blueprint 框架，用 socket 掛判定盒加通知窗口。不打算採購，只當設計參考。
 - **結論**：「球掃描加通知區間加去重」是成熟做法，可以自己寫（程式量不大），不需要依賴外部外掛；真正要自己做的是「骨頭名稱到部位」的對照與批次腳本，這部分沒查到現成工具。
+
+## 九、可行性驗證與階段 1 實作紀錄（2026-12-27，commandlet 實測，未存檔）
+
+### 九之一、三項可行性（UE 5.9）
+- **(a) 動畫通知：可行。** `unreal.AnimationLibrary.add_animation_notify_track(anim, 軌名, 顏色)`、`add_animation_notify_state_event(anim, 軌名, 起, 長, 通知狀態類別)` 對 `AS_Punch` 成功，後者**回傳通知狀態實例**，可直接 `set_editor_property` 寫骨頭名與半徑。讀回要用 `get_animation_notify_events`／`get_animation_notify_events_for_track`；直接讀 `notifies` 屬性被引擎保護。
+- **(b) Physics Asset：能建，但 Python 看不到內容。** `SkeletalMeshEditorSubsystem.create_physics_asset(mesh, set_to_mesh, lod)`／`create_physics_asset_at_path` 對 `SK_Mob_Humanoid` 回傳資產；`PhysicsAsset` 的身體列表（SkeletalBodySetups）Python 讀不到，只有 `get_constraints(includes_terminated)`。對我們 FBX 單骨頭方盒的佔位網格，約束數為 0（盒子 ≤1 個），自動產生不夠用；階段 2 要真的每部位一個盒，需要 C++ 輔助（`FPhysAssetCreateParams` 的最小骨頭尺寸 Python 不暴露）。
+- **(c) 逐幀讀手骨：可行。** `AnimPoseExtensions.get_anim_pose_at_time` ＋ `get_bone_pose(pose, 骨頭, AnimPoseSpaces.WORLD)`（元件空間，單位 cm）。`AS_Punch`：26 幀、長 0.867 秒、`RightHand` 存在；用手骨速度算出的區間是 **0.167～0.300 秒**（峰值 272 cm/s，取 ≥ 峰值一半的連續幀）。
+- 附帶發現：`SkeletonModifier.set_skeletal_mesh` 在 commandlet 回 False，骨頭列表改用 `get_bone_parent`／`get_bone_children` 從已知骨頭爬樹；FBX 匯入自動建的骨架（`*_Skeleton`）不會被 `save=True` 存檔，`import_mobs.py` 已補 `save_directory`（否則重開後網格的 Skeleton 變 None）。
+
+### 九之二、階段 1 做了什麼
+- `UAnimNotifyState_MeleeWindow`（`Source/SkillCreatorRuntime`）：通知上存 `BoneName`、`RadiusUnits`（格，隨 Grain），Begin／Tick／End 轉給 `ASkillCreatorCharacter::MeleeWindowBegin/Tick/End`。
+- 放開 J → `TryBeginSwing`：登記這次揮擊（輕攻或蓄力攻，傷害公式與擊退照舊）、從頭重播 `Anim_Punch`；**不立刻傷害**。
+- 區間內每幀：手骨（用骨頭位置，不另外建 socket 資產）上一幀到這一幀做球掃描（`SweepMultiByObjectType`，ECC_Pawn）；同一次揮擊同一目標只算一次（`Swing.HitActors`）；命中點＝接觸點，經 `FCombatResolver::MakeMeleeHitAtPoint` 換成目標腳底以上高度後丟進現有部位表。
+- 退路：出拳播完仍沒進過判定區間（動畫沒加通知）→ 警告並退回舊的瞬間判定，不會變成打不到人；被打斷（`CancelAttack`）→ 這次揮擊作廢。
+- 診斷 log 前綴 `[MeleeDiag]`：揮擊登記、區間開始（骨頭是否存在、半徑）、掃描結果（有掃到才印）、命中（點、高度、傷害）、區間結束、揮擊結束與是否退回舊判定。
+- 腳本：`scripts/setup_attack_anims.py`（加通知，區間用手骨速度自動算，失敗退備用比例）、`scripts/setup_body_colliders.py`（骨頭→部位對照檢查＋建 Physics Asset，已存在不覆蓋）；設定來源 `asset/data/attack_anim_setup.json`；`scripts/rebuild-assets.ps1 -AttackSetup` 串接；`ATTACK_SETUP_DRYRUN=1` 乾跑。缺漏用例外回報（commandlet 非 0 結束）。
+- 乾跑實測（`_main59`，不改資產）：攻擊動畫腳本報 `AS_Punch` 區間 0.167～0.300、無缺漏；骨架腳本報人型 8 根骨頭（含匯入多出來的 `Humanoid_Armature`）、獸類 5 根、玩家 65 根全部歸到部位、無缺漏。
+- 資料檔的素材路徑目前是登記表（`plan-asset-registry.md`）之前的直接資產路徑；是否改接登記表【待決定】，先不自行沿用舊慣例做新東西以外的擴張。
+
+### 九之三、【待決定】的預設值（先這樣做，不卡住）
+- 區間長度：自動算（目前約 0.13 秒），不隨蓄力變；球半徑隨蓄力 1～2 倍（輕攻 0.4 格）。
+- 輕攻與蓄力攻共用 `AS_Punch`。
+- 階段 2 試點生物與敵人上限：未定（階段 2 才用到）。
+- 玩家被擊是否換骨頭盒：未定（階段 3）。
+- 重裝（2×2 格）敵人的碰撞仍是 1 格方塊，球掃描只打得到中間那一格大小；之後要跟著放大。
+
+### 九之四、未驗證
+- C++ 全部**未編譯**、未實測；`setup_attack_anims.py` 的寫入路徑（加通知、存檔）因通知類別尚未編譯進 `_main59`，只做了乾跑。
+- 手骨球的實際半徑與區間是否打得到站在 1 格外的敵人，要看畫面與 `[MeleeDiag]` log 才知道。
