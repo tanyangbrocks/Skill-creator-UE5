@@ -15,7 +15,12 @@ import bpy, bmesh, os, math
 OUTPUT_DIR = r"C:\SkillCreatorUE5\asset\3d\generated"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-SKIP = {'WeaponWoodSword'}   # real asset already wired (SM_DemonSword)
+# 已匯入引擎的物品模型目錄：存在 SM_{名稱}.uasset 就不重生（保護既有 41 個）。可用環境變數 ITEM_CONTENT_DIRS 覆寫（以 ; 分隔）
+IMPORTED_DIRS = [d for d in os.environ.get(
+    'ITEM_CONTENT_DIRS',
+    r'C:\SkillCreatorUE5\_main59\Content\Items;C:\SkillCreatorUE5\Content\Items').split(';') if d]
+
+SKIP = set()   # 2026-12-27：木劍改用自己的佔位模型（原借用 SM_DemonSword，已在 ItemRegistry.cpp 移除）
 
 
 # ── utilities ────────────────────────────────────────────────────────────────
@@ -47,15 +52,24 @@ def bev(obj, w=0.003, seg=2):
     bpy.ops.object.modifier_apply(modifier='B')
 
 
+# 轉出圖示時可替換（render_icons.py 會把它換成「渲染成 PNG」）
+EXPORT_HOOK = None
+
+
 def export(name):
-    path = os.path.join(OUTPUT_DIR, f"SM_{name}.fbx")
+    if EXPORT_HOOK is not None:
+        return EXPORT_HOOK(name)
     bpy.ops.object.select_all(action='SELECT')
+    if len([o for o in bpy.context.selected_objects if o.type == 'MESH']) > 1:
+        bpy.ops.object.join()          # 多個零件合成單一網格再匯出
+        bpy.ops.object.select_all(action='SELECT')
+    path = os.path.join(OUTPUT_DIR, f"SM_{name}.fbx")
     try:
         bpy.ops.export_scene.fbx(
             filepath=path, use_selection=True,
             apply_unit_scale=True, apply_scale_options='FBX_SCALE_NONE',
             axis_forward='-Z', axis_up='Y',
-            use_mesh_modifiers=True, mesh_smooth_type='NORMALS_ONLY',
+            use_mesh_modifiers=True, mesh_smooth_type='FACE',
             add_leaf_bones=False, bake_anim=False,
         )
     except Exception as e:
@@ -95,8 +109,16 @@ def cone(r1, r2, h, v=6, x=0, y=0, z=0, n='Cone'):
     return tf(o)
 
 
+# render_icons.py 設定：合併前先依零件名稱替每個零件指定材質（合併後材質槽仍保留）
+PART_HOOK = None
+
+
 def join_name(name):
     bpy.ops.object.select_all(action='SELECT')
+    if PART_HOOK is not None:
+        for o in bpy.context.selected_objects:
+            if o.type == 'MESH':
+                o.data.materials.clear(); o.data.materials.append(PART_HOOK(o.name))
     bpy.ops.object.join()
     o = act(); o.name = name
     return o
@@ -284,6 +306,101 @@ def gen_weed(n):
     join_name(n); export(n)
 
 
+
+# ── 2026-12-27 補齊（零件以名稱前綴標色：Dark/Flame/Fill/Metal，供 render_icons.py 上色）─────────
+
+def gen_ingot(n):
+    clear()
+    box(0.10, 0.045, 0.022, z=0.011, n='Base')
+    box(0.075, 0.030, 0.014, z=0.028, n='Top')
+    join_name(n); export(n)
+
+
+def gen_charcoal(n):
+    clear()
+    for i, (x, y, z, r) in enumerate([(0, 0, 0, 0.03), (0.04, 0.012, -0.006, 0.022), (-0.03, -0.025, -0.008, 0.02)]):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x, y, z))
+        o = act(); o.name = f'Lump{i}'; o.scale = (1.1, 0.9, 0.8); tf(o)
+    join_name(n); export(n)
+
+
+def gen_glass(n):
+    clear()
+    o = box(0.10, 0.10, 0.006, n=n)
+    bev(o, w=0.002); export(n)
+
+
+def gen_flint(n):
+    clear()
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.03)
+    o = act(); o.name = n; o.scale = (0.7, 1.4, 0.4)
+    o.rotation_euler.z = math.radians(25); tf(o); export(n)
+
+
+def gen_flintsteel(n):
+    clear()
+    box(0.012, 0.012, 0.07, x=-0.04, n='Metal_L')
+    box(0.012, 0.012, 0.07, x=0.04, n='Metal_R')
+    box(0.052, 0.012, 0.012, z=-0.035, n='Metal_B')
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.022, location=(0.0, 0.0, 0.01))
+    o = act(); o.name = 'Stone'; o.scale = (1.2, 0.8, 0.7); tf(o)
+    join_name(n); export(n)
+
+
+def gen_torch(n):
+    clear()
+    cyl(0.011, 0.26, v=8, n='Stick')
+    cyl(0.017, 0.05, v=8, z=0.105, n='Head')
+    cone(0.022, 0.003, 0.06, v=6, z=0.16, n='Flame')
+    join_name(n); export(n)
+
+
+def gen_furnace(n):
+    clear()
+    box(0.14, 0.14, 0.14, n='Body')
+    box(0.06, 0.012, 0.05, y=-0.071, z=-0.015, n='Dark_Mouth')
+    box(0.03, 0.008, 0.02, y=-0.078, z=-0.03, n='Flame_Fire')
+    box(0.04, 0.04, 0.03, z=0.085, n='Dark_Chimney')
+    join_name(n); export(n)
+
+
+def gen_anvil(n):
+    clear()
+    box(0.10, 0.06, 0.02, z=-0.05, n='Base')
+    box(0.05, 0.04, 0.05, z=-0.015, n='Waist')
+    box(0.14, 0.055, 0.04, z=0.030, n='Top')
+    h = cone(0.025, 0.004, 0.07, v=6, x=0.105, z=0.030, n='Horn')
+    h.rotation_euler.y = math.radians(90); tf(h)
+    join_name(n); export(n)
+
+
+def gen_bucket(n):
+    clear()
+    cone(0.045, 0.060, 0.09, v=12, n='Body')
+    cyl(0.052, 0.004, v=12, z=0.044, n='Fill_Top')
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.058, minor_radius=0.003, location=(0, 0, 0.046))
+    t = act(); t.name = 'Metal_Handle'; t.rotation_euler.x = math.radians(90); tf(t)
+    join_name(n); export(n)
+
+
+def gen_crystal(n):
+    clear()
+    for i, (x, y, tilt, h) in enumerate([(0, 0, 0, 0.09), (0.03, 0.01, 18, 0.06), (-0.025, -0.01, -22, 0.065)]):
+        c = cone(0.022, 0.001, h, v=6, x=x, y=y, z=h * 0.5, n=f'C{i}')
+        c.rotation_euler.y = math.radians(tilt); tf(c)
+    join_name(n); export(n)
+
+
+def gen_silk(n):
+    clear()
+    sph(0.028, s=8, rn=6, n='Core')
+    for i, (rx, ry) in enumerate([(90, 0), (0, 90), (45, 45)]):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.0025)
+        t = act(); t.name = f'Strand{i}'
+        t.rotation_euler = (math.radians(rx), math.radians(ry), 0); tf(t)
+    join_name(n); export(n)
+
+
 # ── dispatch ─────────────────────────────────────────────────────────────────
 
 ITEMS = {
@@ -320,6 +437,26 @@ ITEMS = {
     'OakLog': gen_oaklog, 'FallenLeaf': gen_fallenleaf, 'OakSapling': gen_sapling,
     # Plants
     'Weed': gen_weed,
+    # ── 2026-12-27 補齊（補上缺的 62 個 EItemId）──
+    'WeaponWoodSword': lambda n: gen_sword(n, 0.40, blade_w=0.045),
+    **{k: gen_ore for k in ['OreTinRaw', 'OreLeadRaw', 'OreSilverRaw', 'OreTungstenRaw',
+                            'OrePlatinumRaw', 'OreDiamond', 'OreSulfur', 'OreMagnetite']},
+    **{k: gen_ingot for k in ['IngotCopper', 'IngotTin', 'IngotIron', 'IngotLead',
+                              'IngotSilver', 'IngotTungsten', 'IngotGold', 'IngotPlatinum']},
+    'MaterialCharcoal': gen_charcoal, 'MaterialGlass': gen_glass, 'MaterialFlint': gen_flint,
+    'MaterialCrystal': gen_crystal, 'MaterialSpiderSilk': gen_silk,
+    'ToolFlintSteel': gen_flintsteel, 'ConsumableTorch': gen_torch,
+    **{k: gen_block for k in ['BlockObsidian', 'BlockBrick', 'BlockSandstone', 'BlockPermafrost',
+                              'BlockAncientStone', 'BlockGravel', 'BlockSnow', 'BlockRedClay',
+                              'BlockMoss', 'BlockGlowFungus', 'BlockLimestone']},
+    'PlaceableFurnace': gen_furnace, 'PlaceableAnvil': gen_anvil,
+    **{k: gen_bucket for k in ['ToolIronBucket', 'ToolWaterBucket', 'ToolLavaBucket', 'ToolMudBucket']},
+    **{k: gen_fragment for k in [
+        'FragmentTin', 'FragmentLead', 'FragmentSilver', 'FragmentTungsten', 'FragmentPlatinum',
+        'FragmentDiamond', 'FragmentSulfur', 'FragmentMagnetite', 'FragmentObsidian', 'FragmentBrick',
+        'FragmentSandstone', 'FragmentPermafrost', 'FragmentAncientStone', 'FragmentGravel',
+        'FragmentGlass', 'FragmentSnow', 'FragmentRedClay', 'FragmentMoss', 'FragmentGlowFungus',
+        'FragmentCrystal', 'FragmentLimestone']},
 }
 
 if __name__ == '__main__':
@@ -333,6 +470,8 @@ if __name__ == '__main__':
         if name in SKIP:
             print(f"  ─  {name}  (real asset — skip)"); continue
         out = os.path.join(OUTPUT_DIR, f"SM_{name}.fbx")
+        if any(os.path.exists(os.path.join(d, f"SM_{name}.uasset")) for d in IMPORTED_DIRS):
+            print(f"  ○  {name}  (已匯入 /Game/Items — 不動)"); done.append(name); continue
         if os.path.exists(out):
             print(f"  ○  {name}  (exists)"); done.append(name); continue
         try:
