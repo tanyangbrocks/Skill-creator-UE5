@@ -5,6 +5,8 @@
 #include "UTradeWidget.h"
 #include "UCallbackButton.h"
 #include "NPCInteract.h"
+#include "UQuestSubsystem.h"
+#include "Quest.h"
 #include "SlateBrushHelpers.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -15,6 +17,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/Engine.h"
 
 TWeakObjectPtr<UNPCMenuWidget> UNPCMenuWidget::Current;
 
@@ -127,6 +130,7 @@ void UNPCMenuWidget::Rebuild()
     Ctx.bHostileOrFleeing = N->GetNPCState() == ENPCState::Combat || N->GetNPCState() == ENPCState::Flee || N->bSparring;
     Ctx.bUnconscious = N->bUnconscious;
     Ctx.Affection = N->GetAffection();
+    Ctx.bGivesQuests = N->Behavior.bGivesQuests;
 
     for (const FName& Id : N->Behavior.MenuOptions)   // 順序＝資料裡的順序
     {
@@ -197,6 +201,43 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const FString Line = N->DoThreaten(P);
         SetMessage(Line, FLinearColor(1.f, 0.85f, 0.6f));
         Rebuild();   // 嚇退或激怒後選項會變灰
+        return;
+    }
+    if (Id == TEXT("Quest"))
+    {
+        UQuestSubsystem* QS = UQuestSubsystem::Get(this);
+        if (!QS) { SetMessage(TEXT("（任務系統沒有啟動）")); return; }
+        const FName Giver = N->Identity.NPCId;
+        auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
+        QS->ExpireOverdue(QS->NowTick());
+        // ① 這個 NPC 有進行中的任務：可交付就交付，否則顯示進度
+        if (FQuestInstance* Active = QS->FindActiveFrom(Giver))
+        {
+            if (QS->CanComplete(Active->Id, P))
+            {
+                FString Msg;
+                QS->Complete(Active->Id, P, N, Msg);
+                SetMessage(Msg, FLinearColor(0.7f, 1.f, 0.7f));
+            }
+            else SetMessage(TEXT("還沒完成：\n") + Quest::Describe(*Active, Bag), FLinearColor(1.f, 0.9f, 0.6f));
+            return;
+        }
+        // ② 有邀約（上一次按「任務」看過）：這次按＝接受
+        if (QS->bHasOffer && QS->PendingOffer.GiverId == Giver)
+        {
+            const FQuestInstance Offer = QS->PendingOffer;
+            if (QS->Accept(Offer, QS->NowTick())) SetMessage(TEXT("已接取任務：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.7f, 1.f, 0.7f));
+            else SetMessage(TEXT("這個委託你已經接過了。"));
+            return;
+        }
+        // ③ 產生今天的委託（同一天同一個 NPC 發同一個任務）
+        const int64 Day = N->GetGameDay();
+        const int32 Tier = FMath::Clamp(1 + P->Level / 10, 1, 5);
+        FQuestInstance Offer = Quest::Generate(Giver, Day, Tier);
+        if (const FQuestInstance* Old = QS->Find(Offer.Id))
+            if (Old->State != EQuestState::Abandoned) { SetMessage(TEXT("今天沒有新的委託了，明天再來吧。")); return; }
+        QS->PendingOffer = Offer; QS->bHasOffer = true;
+        SetMessage(TEXT("我有個委託：\n") + Quest::Describe(Offer, Bag) + TEXT("\n\n（再按一次「任務」接受）"), FLinearColor(0.85f, 0.95f, 1.f));
         return;
     }
     SetMessage(TEXT("（尚未開放）"), FLinearColor(0.7f, 0.7f, 0.75f));

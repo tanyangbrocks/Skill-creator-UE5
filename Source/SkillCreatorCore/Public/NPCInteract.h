@@ -18,6 +18,7 @@ namespace NPCMenu
         bool  bUnconscious      = false;
         float Affection         = 0.f;     // NPC 對玩家的好感
         bool  bOccupiedMerchant = false;   // 被占領中的城邦商人
+        bool  bGivesQuests      = true;    // 這個 NPC 會發任務
     };
     struct FAvail { bool bEnabled = true; FText Reason; };
     // 該選項此刻可不可按：敵對／逃跑／昏迷時只剩「離開」（昏迷者另外還有「切磋」，點下去只回「……」）；

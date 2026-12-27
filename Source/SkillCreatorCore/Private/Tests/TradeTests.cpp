@@ -5,6 +5,7 @@
 #include "Currency.h"
 #include "Trade.h"
 #include "NPCInteract.h"
+#include "Quest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurrencyTest, "SkillCreatorCore.Trade.Currency",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -132,7 +133,10 @@ bool FNPCInteractTest::RunTest(const FString&)
     TestTrue(TEXT("順序：對話、交易…離開"), O[0].Id == FName(TEXT("Talk")) && O[1].Id == FName(TEXT("Trade")) && O[9].Id == FName(TEXT("Leave")));
     NPCMenu::FContext C;
     TestTrue(TEXT("平常可交易"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
-    TestFalse(TEXT("任務尚未開放"), NPCMenu::Availability(TEXT("Quest"), C).bEnabled);
+    TestTrue(TEXT("任務可用（NPC 會發任務）"), NPCMenu::Availability(TEXT("Quest"), C).bEnabled);
+    NPCMenu::FContext NoQ; NoQ.bGivesQuests = false;
+    TestFalse(TEXT("不發任務的 NPC 任務灰色"), NPCMenu::Availability(TEXT("Quest"), NoQ).bEnabled);
+    TestFalse(TEXT("送禮尚未開放"), NPCMenu::Availability(TEXT("Gift"), C).bEnabled);
     C.bHostileOrFleeing = true;
     TestFalse(TEXT("敵對時不能對話"), NPCMenu::Availability(TEXT("Talk"), C).bEnabled);
     TestTrue(TEXT("敵對時仍可離開"), NPCMenu::Availability(TEXT("Leave"), C).bEnabled);
@@ -177,6 +181,48 @@ bool FNPCInteractTest::RunTest(const FString&)
     TestEqual(TEXT("＋20：第 3 層"), Inspect::Resolve(25.f, 5.f).Layers, 3);
     TestEqual(TEXT("＋40：第 4 層"), Inspect::Resolve(45.f, 5.f).Layers, 4);
     TestFalse(TEXT("夠高不會被察覺"), Inspect::Resolve(45.f, 5.f).bNoticed);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuestCoreTest, "SkillCreatorCore.Quest.Core",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FQuestCoreTest::RunTest(const FString&)
+{
+    TestEqual(TEXT("Tier 1 數量倍率 1"), Quest::CountMult(1), 1.f);
+    TestEqual(TEXT("Tier 5 數量倍率 4"), Quest::CountMult(5), 4.f);
+    TestEqual(TEXT("Tier 5 獎勵倍率 2.0"), Quest::RewardMult(5), 2.f);
+    TestEqual(TEXT("懸賞價：重裝 80"), Quest::BountyVP(TEXT("heavy")), (int64)80);
+
+    // 決定性：同發布者同一天同一個任務
+    const FQuestInstance A = Quest::Generate(TEXT("npc_a"), 12, 1), B = Quest::Generate(TEXT("npc_a"), 12, 1);
+    TestEqual(TEXT("同日同 NPC 同任務"), Quest::Serialize(A), Quest::Serialize(B));
+    TestTrue(TEXT("有目標與獎勵"), A.Objectives.Num() == 1 && A.RewardVP > 0 && A.RewardXp >= 0);
+    bool bDifferent = false;
+    for (int64 d = 1; d < 30; ++d) if (Quest::Serialize(Quest::Generate(TEXT("npc_a"), d, 1)) != Quest::Serialize(A)) bDifferent = true;
+    TestTrue(TEXT("不同日會換任務"), bDifferent);
+
+    // 獎勵公式：Hunt 近戰 ×5、Tier 1 ＝ 15×5×1.2 ＝ 90 VP；經驗 ＝ 90×0.3×0.5 ＝ 14（四捨五入 13.5→14）
+    FQuestInstance H; H.Tier = 1; { FQuestObjective O; O.Type = TEXT("Hunt"); O.Target = TEXT("melee"); O.Count = 5; H.Objectives.Add(O); H.Progress.Add(0); }
+    TestEqual(TEXT("Hunt 獎勵 90 VP"), Quest::ComputeRewardVP(H), (int64)90);
+    TestEqual(TEXT("Hunt 經驗 ×0.5"), Quest::ComputeRewardXp(H), 14);
+    // Collect 木板 ×10、Tier 1 ＝ 3×10×1.5 ＝ 45 VP；經驗 ＝ 45×0.3 ＝ 14（13.5）
+    FQuestInstance C; C.Tier = 1; { FQuestObjective O; O.Type = TEXT("Collect"); O.Item = EItemId::MaterialPlank; O.Count = 10; C.Objectives.Add(O); C.Progress.Add(0); }
+    TestEqual(TEXT("Collect 獎勵 45 VP"), Quest::ComputeRewardVP(C), (int64)45);
+    C.Tier = 3; TestEqual(TEXT("Tier 3 ×1.4"), Quest::ComputeRewardVP(C), (int64)63);
+
+    // 進度
+    auto Bag = [](EItemId) { return 4; };
+    TestFalse(TEXT("木板 4/10 未完成"), Quest::AllDone(C, Bag));
+    auto Bag2 = [](EItemId) { return 12; };
+    TestTrue(TEXT("木板 12/10 完成"), Quest::AllDone(C, Bag2));
+    H.Progress[0] = 5;
+    TestTrue(TEXT("擊殺 5/5 完成"), Quest::AllDone(H, Bag));
+
+    // 存讀檔往返
+    FQuestInstance R;
+    TestTrue(TEXT("反序列化成功"), Quest::Deserialize(Quest::Serialize(A), R));
+    TestEqual(TEXT("往返一致"), Quest::Serialize(R), Quest::Serialize(A));
+    TestFalse(TEXT("壞資料回 false"), Quest::Deserialize(TEXT("bad"), R));
     return true;
 }
 

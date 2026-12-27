@@ -304,8 +304,8 @@ void UTradeWidget::RefreshDetail()
     if (S.IsEmpty()) { DetailText->SetText(FText::FromString(TEXT("點選一件物品"))); return; }
     Qty = FMath::Clamp(Qty, 1, S.Count);
     const int64 Total = bSelBuy ? TotalBuyPrice(S.ItemId, Qty) : TotalSellPrice(S.ItemId, Qty);
-    DetailText->SetText(FText::FromString(FString::Printf(TEXT("%s：%s %s ×%d　總價 %s（%lld VP）"),
-        bSelBuy ? TEXT("買") : TEXT("賣"), *FItemRegistry::Get(S.ItemId).DisplayName.ToString(), TEXT(""), Qty,
+    DetailText->SetText(FText::FromString(FString::Printf(TEXT("%s：%s ×%d　總價 %s（%lld VP）"),
+        bSelBuy ? TEXT("買") : TEXT("賣"), *FItemRegistry::Get(S.ItemId).DisplayName.ToString(), Qty,
         *FCurrencyRegistry::Describe(Total, Def().CurrencyId), Total)));
 }
 
@@ -329,7 +329,6 @@ void UTradeWidget::DoDeal(int64 Total)
         const int32 Placed = P->InventoryComp->TryAdd(Item, Count);
         if (Placed < Count)
         {
-            for (int32 i = 0; i < P->InventoryComp->Slots.Num() && Placed > 0; ++i) {}   // 預留：下面用整體還原
             // 還原放進去的部分（從後往前扣）
             int32 ToUndo = Placed;
             for (int32 i = P->InventoryComp->Slots.Num() - 1; i >= 0 && ToUndo > 0; --i)

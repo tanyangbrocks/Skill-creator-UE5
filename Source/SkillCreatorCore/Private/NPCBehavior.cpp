@@ -6,7 +6,7 @@ static TArray<FNPCBehaviorDef> BuildBehaviors()
     auto Add = [&Out](FName Id) -> FNPCBehaviorDef& { FNPCBehaviorDef& D = Out.AddDefaulted_GetRef(); D.SubtypeId = Id; return D; };
 
     // 游蕩詩人（唯一會被生成的子類；規格：可能出現在任何地方、做出任何行為，被攻擊會反擊）
-    { FNPCBehaviorDef& D = Add(TEXT("WanderingBard")); D.OnHurt = ENPCHurtReaction::Fight; D.InteractKind = TEXT("Talk");
+    { FNPCBehaviorDef& D = Add(TEXT("WanderingBard")); D.OnHurt = ENPCHurtReaction::Fight; D.InteractKind = TEXT("Talk"); D.bGivesQuests = true;
       D.StartItems.Add(TPair<EItemId,int32>(EItemId::ConsumableBerry, 3));       // 【我補的】隨身乾糧
       // 【我補的，待確認】詩人的固有身份：多半帶一把輕便武器、隨機穿一部分皮甲、會一招隨機的技能
       D.ItemPicks.Add({TEXT("bard_weapon"), 1, 0.6f});
@@ -17,10 +17,10 @@ static TArray<FNPCBehaviorDef> BuildBehaviors()
       D.SpellPicks.Add({TEXT("bard_spells"), 1, 1.f}); }
 
     // ── 以下是示範資料列（子類「暫不實作」，不會被生成；數值我補的、之後依設計調整）──
-    { FNPCBehaviorDef& D = Add(TEXT("CartMerchant"));    D.OnHurt = ENPCHurtReaction::Flee; D.InteractKind = TEXT("Trade"); D.GoodsSlots = 12; D.WanderRadiusUnits = 24.f; D.MerchantId = TEXT("CartMerchant"); D.SparWillingness = 0.2f; D.Courage = 0.3f; D.ItemPicks.Add({TEXT("merchant_goods"), 10, 1.f}); }
+    { FNPCBehaviorDef& D = Add(TEXT("CartMerchant"));    D.OnHurt = ENPCHurtReaction::Flee; D.InteractKind = TEXT("Trade"); D.GoodsSlots = 12; D.WanderRadiusUnits = 24.f; D.bGivesQuests = true; D.MerchantId = TEXT("CartMerchant"); D.SparWillingness = 0.2f; D.Courage = 0.3f; D.ItemPicks.Add({TEXT("merchant_goods"), 10, 1.f}); }
     { FNPCBehaviorDef& D = Add(TEXT("WalkingMerchant")); D.OnHurt = ENPCHurtReaction::Flee; D.InteractKind = TEXT("Trade"); D.GoodsSlots = 8;  D.WanderRadiusUnits = 24.f; D.MerchantId = TEXT("WalkingMerchant"); D.SparWillingness = 0.2f; D.Courage = 0.3f; D.ItemPicks.Add({TEXT("merchant_goods"), 7, 1.f}); }
-    { FNPCBehaviorDef& D = Add(TEXT("TreasureHunterTraveler")); D.InteractKind = TEXT("Quest"); D.WanderRadiusUnits = 32.f; }
-    { FNPCBehaviorDef& D = Add(TEXT("PersonSeekerTraveler"));   D.InteractKind = TEXT("Quest"); D.WanderRadiusUnits = 32.f; }
+    { FNPCBehaviorDef& D = Add(TEXT("TreasureHunterTraveler")); D.InteractKind = TEXT("Quest"); D.bGivesQuests = true; D.WanderRadiusUnits = 32.f; }
+    { FNPCBehaviorDef& D = Add(TEXT("PersonSeekerTraveler"));   D.InteractKind = TEXT("Quest"); D.bGivesQuests = true; D.WanderRadiusUnits = 32.f; }
     { FNPCBehaviorDef& D = Add(TEXT("Thief"));          D.bAggressive = true; D.AggroRangeUnits = 6.f; D.MaxHp = 60.f; D.InteractKind = TEXT("Talk"); }
     { FNPCBehaviorDef& D = Add(TEXT("WantedKiller"));   D.bAggressive = true; D.AggroRangeUnits = 12.f; D.MaxHp = 120.f; D.bInteractable = false; }
     { FNPCBehaviorDef& D = Add(TEXT("Trafficker"));     D.bAggressive = true; D.AggroRangeUnits = 8.f; D.MaxHp = 80.f; }

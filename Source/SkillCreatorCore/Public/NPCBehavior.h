@@ -92,6 +92,7 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     float            Courage            = 0.5f;    // 膽量 0～1：威脅的門檻＝4×膽量
     float            SparWillingness    = 0.6f;    // 願意切磋的機率（0～1，依 NPC Id＋遊戲日決定，確定性）
     float            Stealth            = 0.f;     // 隱密度：探查的對抗值（玩家洞察度 vs 這個）
+    bool             bGivesQuests       = false;   // 會發任務（選單的「任務」選項）
     FName            MerchantId;                   // 非空＝商人（FMerchantRegistry 的 Id）；空＝走個人交易
     FName            PersonalityId      = TEXT("plain");   // 話術性格（砍價用）
     int32            FallbackSpellLevel = 10;      // 施法用等級（能力點上限用）：身份→等級表查不到時的預設。【我補的，待確認】

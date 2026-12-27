@@ -10,7 +10,7 @@ const TArray<FNPCMenuOptionDef>& NPCMenu::AllOptions()
         { FNPCMenuOptionDef D; D.Id = FName(Id); D.Label = FText::FromString(Label); D.bImplemented = bImpl; Out.Add(MoveTemp(D)); };
         Add(TEXT("Talk"),     TEXT("對話"),     true);
         Add(TEXT("Trade"),    TEXT("交易"),     true);
-        Add(TEXT("Quest"),    TEXT("任務"),     false);   // 任務系統做好才開放
+        Add(TEXT("Quest"),    TEXT("任務"),     true);
         Add(TEXT("Gift"),     TEXT("送禮"),     false);
         Add(TEXT("Inspect"),  TEXT("探查"),     true);
         Add(TEXT("Spar"),     TEXT("切磋"),     true);
@@ -40,6 +40,7 @@ NPCMenu::FAvail NPCMenu::Availability(FName Id, const FContext& C)
     if (C.bUnconscious)
         return Id == TEXT("Spar") ? A : No(TEXT("對方昏迷中"));   // 昏迷者的「切磋」照樣能按，只會得到「……」
     if (C.bHostileOrFleeing) return No(TEXT("對方不理你"));
+    if (Id == TEXT("Quest") && !C.bGivesQuests) return No(TEXT("沒有任務"));
     if (Id == TEXT("Trade"))
     {
         if (C.bOccupiedMerchant) return No(TEXT("城邦被占領，商人不營業"));

@@ -447,6 +447,8 @@ ITEMS = {
     'MaterialCharcoal': gen_charcoal, 'MaterialGlass': gen_glass, 'MaterialFlint': gen_flint,
     'MaterialCrystal': gen_crystal, 'MaterialSpiderSilk': gen_silk,
     # 2026-12-27 G7：先借用相近的外形，之後要精緻再各自寫 generator
+    **{k: gen_fragment for k in ['CoinCopper1', 'CoinCopper2', 'CoinCopper3', 'CoinMana1', 'CoinMana2', 'CoinMana3', 'CoinMana4', 'CoinMana5',
+                                 'CoinSpirit1', 'CoinSpirit2', 'CoinSpirit3', 'CoinSpirit4', 'CoinTech']},   # 貨幣面額（暫借碎片外形，之後做硬幣與晶石）
     'BlockIce': gen_block, 'FragmentIce': gen_fragment, 'MaterialHide': gen_block, 'MaterialLeather': gen_block,
     'MaterialGrassRope': gen_silk, 'MaterialRope': gen_silk, 'MaterialBottle': gen_glass,
     'MaterialGunpowder': gen_charcoal, 'ConsumableBomb': gen_ore, 'BlockCrystalLamp': gen_block,
