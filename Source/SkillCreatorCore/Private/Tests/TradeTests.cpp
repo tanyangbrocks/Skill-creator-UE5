@@ -7,6 +7,7 @@
 #include "NPCInteract.h"
 #include "Quest.h"
 #include "DeathRules.h"
+#include "NPCNaming.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurrencyTest, "SkillCreatorCore.Trade.Currency",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -293,6 +294,30 @@ bool FShopHoursTest::RunTest(const FString&)
     TestFalse(TEXT("收攤時交易灰色"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
     TestTrue(TEXT("收攤時仍可對話"), NPCMenu::Availability(TEXT("Talk"), C).bEnabled);
     TestEqual(TEXT("死亡預設不掉錢"), FDeathRulesRegistry::Current().MoneyDropFraction, 0.f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNPCNamingTest, "SkillCreatorCore.NPC.Naming",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FNPCNamingTest::RunTest(const FString&)
+{
+    TestEqual(TEXT("同種子同名字"), NPCName::Compose(TEXT("WanderingBard"), NAME_None, 42), NPCName::Compose(TEXT("WanderingBard"), NAME_None, 42));
+    TSet<FString> Names;
+    for (uint32 s = 0; s < 200; ++s) { const FString N = NPCName::Compose(TEXT("CartMerchant"), NAME_None, s); TestFalse(TEXT("名字不為空"), N.IsEmpty()); Names.Add(N); }
+    TestTrue(TEXT("200 個種子產生足夠多樣的名字"), Names.Num() > 40);
+    bool bNick = false, bBardNoFamily = true;
+    for (uint32 s = 0; s < 100; ++s)
+    {
+        if (NPCName::Compose(TEXT("Thief"), NAME_None, s).Len() >= 4) bNick = true;   // 綽號＋名字
+        if (NPCName::Compose(TEXT("WanderingBard"), NAME_None, s).Contains(TEXT("・"))) bBardNoFamily = false;
+    }
+    TestTrue(TEXT("罪犯有綽號"), bNick);
+    TestTrue(TEXT("吟遊詩人沒有姓"), bBardNoFamily);
+    TestFalse(TEXT("Boss 名字不為空"), NPCName::ComposeBoss(7).IsEmpty());
+    TestEqual(TEXT("子類名稱：吟遊詩人"), NPCName::RoleTitle(TEXT("WanderingBard"), TEXT("")), FString(TEXT("吟遊詩人")));
+    TestEqual(TEXT("查不到用備援"), NPCName::RoleTitle(TEXT("no_such"), TEXT("工匠")), FString(TEXT("工匠")));
+    TestEqual(TEXT("都沒有回旅人"), NPCName::RoleTitle(TEXT("no_such"), TEXT("")), FString(TEXT("旅人")));
+    TestEqual(TEXT("顯示格式"), NPCName::Label(TEXT("商人"), TEXT("克勞德")), FString(TEXT("【商人】克勞德")));
     return true;
 }
 

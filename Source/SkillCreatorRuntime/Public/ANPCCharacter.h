@@ -268,6 +268,9 @@ public:
     void  AddAffection(float Delta) { Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f); }
     int32 GetNpcLevel() const { return GetSpellLevel(); }   // NPC 等級：身份優先，查不到用行為資料
     int64 GetGameDay() const;
+    // 顯示名字：【身份】名字（身份＝子類名稱；任何情況下都有名字，沒有 LLM 身份時用隨機組合）
+    FString GetDisplayLabel() const;
+    void    EnsureName();                                    // 名字空的就用資料池隨機組合（以 NPC Id 為種子）
     int64 GetGameClockTicks() const;                         // 世界累積 tick（算幾點用）                                // 目前遊戲日（1 遊戲日＝24 現實分鐘）
 
     // 切磋：回傳 NPC 的回應話；同意時開始（HP 降到 20% 就結束，不會死、不記恨）

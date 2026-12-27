@@ -38,6 +38,7 @@
 #include "NPCSpellTemplates.h"
 #include "NPCInteract.h"
 #include "Trade.h"
+#include "NPCNaming.h"
 #include "UDroppedItemManager.h"
 #include "UQuestSubsystem.h"
 #include "Components/BillboardComponent.h"
@@ -149,12 +150,14 @@ void ANPCCharacter::InitializeIdentity(FName InNPCId, FName SubtypeId_In)
     for (const FNPCManaPoolDef& P : Behavior.ManaPools) ManaPoolCurrent.Add(P.ManaKey, P.Max);   // 分池：每池從滿開始
     RecomputeMpSummary();
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
+    EnsureName();   // 先給一個名字（沒有大腦、身份還沒生成好時也有名字）
     if (!Gen) { ApplyLoadout(InNPCId); return; }
 
     FOnIdentityReady OnReady;
     OnReady.BindLambda([this](const FNPCIdentity& Loaded)
     {
         Identity = Loaded;
+        EnsureName();   // 生成的身份沒有名字（或生成失敗）就用隨機組合
         ApplyMeshFromRegistry();
         ApplyLoadout(Identity.NPCId);   // 身分到手後才發物品與技能（之後可依種族、身份等固有設定調整抽取）
     });
@@ -731,6 +734,19 @@ void ANPCCharacter::Interact_Implementation(ASkillCreatorCharacter* Player)
 }
 
 // ── 社交動作（切磋、威脅、探查）──────────────────────────────────────────────
+void ANPCCharacter::EnsureName()
+{
+    if (Identity.Name.IsEmpty())
+        Identity.Name = NPCName::Compose(SubtypeId, Identity.RaceId, FCrc::StrCrc32(*Identity.NPCId.ToString()));
+}
+
+FString ANPCCharacter::GetDisplayLabel() const
+{
+    FString Name = Identity.Name;
+    if (Name.IsEmpty()) Name = NPCName::Compose(SubtypeId, Identity.RaceId, FCrc::StrCrc32(*Identity.NPCId.ToString()));
+    return NPCName::Label(NPCName::RoleTitle(SubtypeId, Identity.Role), Name);
+}
+
 int64 ANPCCharacter::GetGameClockTicks() const
 {
     if (const UGameInstance* GI = GetGameInstance())

@@ -8,6 +8,8 @@
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
+#include "EngineUtils.h"
+#include "ANPCCharacter.h"
 #include "CreatureTypes.h"
 #include "USpellCaster.h"
 #include "UCharacterStateComponent.h"
@@ -710,6 +712,40 @@ void ASkillCreatorHUD::DrawHUD()
 
     // SpellListPanel 不在 DrawHUD 每幀刷新；RefreshSpellList 只在面板開啟和切換組別時呼叫。
 
+    // ── NPC／Boss 名字（2026-12-27）：頭上顯示【身份】名字，任何情況下都顯示（只受 40 格遠近限制；鎖定中的目標由鎖定框顯示名字）──
+    if (UWorld* NW = GetWorld())
+    {
+        const float NameRangeCm = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
+        auto DrawPlate = [&](const AActor* A, const FString& Text, const FColor& Col, float HeadCm)
+        {
+            if (Text.IsEmpty() || !A) return;
+            if (FVector::Dist(A->GetActorLocation(), Char->GetActorLocation()) > NameRangeCm) return;
+            FVector2D SP;
+            if (!PC->ProjectWorldLocationToScreen(A->GetActorLocation() + FVector(0.f, 0.f, HeadCm), SP, true)) return;
+            float TW = 0.f, TH = 0.f;
+            GetTextSize(Text, TW, TH, GEngine->GetSmallFont(), 1.1f);
+            DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), SP.X - TW * 0.5f - 4.f, SP.Y - TH - 2.f, TW + 8.f, TH + 4.f);   // 底色，背景亮也看得清
+            DrawText(Text, Col, SP.X - TW * 0.5f, SP.Y - TH, GEngine->GetSmallFont(), 1.1f);
+        };
+        for (TActorIterator<ANPCCharacter> It(NW); It; ++It)
+        {
+            const ANPCCharacter* N = *It;
+            if (!N || !N->IsAlive()) continue;
+            FColor Col = FColor::White;
+            if (N->bUnconscious) Col = FColor(170, 170, 170);
+            else if (N->Disposition == ENPCDisposition::Hostile) Col = FColor(255, 120, 120);
+            else if (!N->Behavior.MerchantId.IsNone()) Col = FColor(255, 215, 90);
+            else if (N->bCompanion) Col = FColor(130, 230, 255);   // 同行者
+            DrawPlate(N, N->GetDisplayLabel(), Col, WorldScale::GeCm(1.5f));
+        }
+        for (TActorIterator<AEnemy> It(NW); It; ++It)
+        {
+            const AEnemy* E = *It;
+            if (!E || !E->IsAlive() || E == Char->LockedTarget) continue;   // 鎖定中的由鎖定框顯示
+            DrawPlate(E, E->GetDisplayLabel(), E->Category == ESpawnCategory::Boss ? FColor(255, 90, 60) : FColor(255, 170, 90), WorldScale::GeCm(1.8f));
+        }
+    }
+
     // 自動鎖定模式開著時，畫面上方中間顯示小提示（目標還沒鎖上也看得到模式開著）
     if (Char->bAutoLockMode)
     {
@@ -747,7 +783,8 @@ void ASkillCreatorHUD::DrawHUD()
                 DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), BarX - 2.f, BarY - 2.f, BarW + 4.f, BarH + 4.f);   // 外框
                 DrawRect(FLinearColor(0.25f, 0.05f, 0.05f, 0.9f), BarX, BarY, BarW, BarH);                    // 底
                 DrawRect(FLinearColor(1.f - Frac, Frac, 0.15f, 0.95f), BarX, BarY, BarW * Frac, BarH);          // 血量
-                const FString Label = FString::Printf(TEXT("%s%s　%d / %d"), *TypeName, *KindName, FMath::CeilToInt(LT->Hp), FMath::RoundToInt(MaxHpV));
+                const FString Given = LT->GetDisplayLabel();   // Boss／命名魔獸有名字就用名字
+                const FString Label = FString::Printf(TEXT("%s　%d / %d"), Given.IsEmpty() ? *(TypeName + KindName) : *Given, FMath::CeilToInt(LT->Hp), FMath::RoundToInt(MaxHpV));
                 float TW = 0.f, TH = 0.f;
                 GetTextSize(Label, TW, TH, GEngine->GetSmallFont(), 1.1f);
                 DrawText(Label, FColor::White, SP.X - TW * 0.5f, BarY - TH - 4.f, GEngine->GetSmallFont(), 1.1f);

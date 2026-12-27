@@ -1,4 +1,5 @@
 #include "ABeastCharacter.h"
+#include "NPCNaming.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "UElementalAuraComponent.h"
@@ -464,6 +465,12 @@ int32 ABeastCharacter::GetDetectRange() const
     case EEnemyType::Patrol: return WorldScale::UnitsI(15.f);
     default:                 return WorldScale::UnitsI(25.f);
     }
+}
+
+FString ABeastCharacter::GetDisplayLabel() const
+{
+    if (Category != ESpawnCategory::Boss && Category != ESpawnCategory::Named) return FString();
+    return NPCName::Label(Category == ESpawnCategory::Boss ? TEXT("首領") : TEXT("魔獸"), NPCName::ComposeBoss(FCrc::StrCrc32(*GetName())));
 }
 
 float ABeastCharacter::GetXpReward() const
