@@ -102,7 +102,10 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     AbilitySystemComp = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComp"));
     AbilitySystemComp->SetIsReplicated(false);
     Attrs = CreateDefaultSubobject<USkillCreatorAttributeSet>(TEXT("AttributeSet"));
-    // Yaw = -90 度（Mixamo +Y forward → UE5 +X forward）已由 ACharacter 設定，不須重複
+    // 網格朝向（2026-12-27 使用者回報「玩家一直朝右」）：ACharacter 預設把網格轉 -90 度（給 +Y 朝前的 Mannequin 用），
+    // 但 Ch09_nonPBR 原生朝 -X，套 -90 後朝右（+Y）。要朝前（+X）需要總偏轉 -180 度，所以這裡覆寫。
+    // 角色 Actor 本身已跟控制器 Yaw 轉（bUseControllerRotationYaw，見 SetCameraMode），所以網格朝前＝朝鏡頭方向。
+    GetMesh()->SetRelativeRotation(FRotator(0.f, -180.f, 0.f));
     GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 
     // 鏡頭 rig：臂長與偏移依 WorldScale 尺度
