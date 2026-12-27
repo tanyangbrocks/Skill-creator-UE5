@@ -216,6 +216,14 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("連續傷害強度 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain_power"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     for (const FName& S : FNodeContentLowering::RedDotDurationOptions())
         TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_dot"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::RedDotRateOptions())
+        TestTrue(*FString::Printf(TEXT("持續傷害頻率 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_dot_rate"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::SkillTransferOptions())
+        TestTrue(*FString::Printf(TEXT("技能 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_skill"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::NegativeCostOptions())
+        TestTrue(*FString::Printf(TEXT("負面代價 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("yellow_negative_cost"), 3, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    TestTrue(TEXT("負面代價選單與異常狀態數量一致"), FNodeContentLowering::NegativeCostOptions().Num() == FTotemLibrary::NegativeCostStatuses().Num());
+    TestFalse(TEXT("舊能力奪取編號已不能直接用"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_steal"), 1), Id, Err));
     TestFalse(TEXT("能力封印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_seal"), 1), Id, Err));
     for (const FName& S : FNodeContentLowering::DotIntervalOptions())
         TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));

@@ -82,6 +82,34 @@ const TArray<FOptionValue>& FTotemLibrary::RedDotDurations()
         { FName(TEXT("d10")), TEXT("10"), 10.f }, { FName(TEXT("d15")), TEXT("15"), 15.f } };
     return V;
 }
+const TArray<FOptionValue>& FTotemLibrary::RedDotRates()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("r025")), TEXT("0.25"), 0.25f }, { FName(TEXT("r05")), TEXT("0.5"), 0.5f }, { FName(TEXT("r1")), TEXT("1"), 1.f },
+        { FName(TEXT("r2")), TEXT("2"), 2.f }, { FName(TEXT("r3")), TEXT("3"), 3.f }, { FName(TEXT("r5")), TEXT("5"), 5.f } };
+    return V;
+}
+const TArray<FName>& FTotemLibrary::SkillTransferOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("steal")), FName(TEXT("copy")) };
+    return V;
+}
+const TArray<FOptionValue>& FTotemLibrary::NegativeCostStatuses()
+{
+    // 所有負面的異常狀態（正面的霸體、虛化、無敵、元素抵抗、發光、鏡像不列）；Id 與遊戲端 AbnormalStatusId 同名
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("Burn")), TEXT("燒傷"), 0.f }, { FName(TEXT("Suffocation")), TEXT("窒息"), 0.f }, { FName(TEXT("Starvation")), TEXT("飢餓"), 0.f },
+        { FName(TEXT("Wet")), TEXT("潮濕"), 0.f }, { FName(TEXT("Frostbite")), TEXT("凍傷"), 0.f }, { FName(TEXT("Frozen")), TEXT("結凍"), 0.f },
+        { FName(TEXT("Poison")), TEXT("中毒"), 0.f }, { FName(TEXT("DarkErosion")), TEXT("暗蝕"), 0.f }, { FName(TEXT("InstantDeath")), TEXT("即死"), 0.f },
+        { FName(TEXT("Paralysis")), TEXT("麻痺"), 0.f }, { FName(TEXT("EnergySeal")), TEXT("能量封印"), 0.f }, { FName(TEXT("SkillSeal")), TEXT("封技"), 0.f },
+        { FName(TEXT("Bleed")), TEXT("流血"), 0.f }, { FName(TEXT("Petrification")), TEXT("石化"), 0.f }, { FName(TEXT("Dizzy")), TEXT("暈眩"), 0.f },
+        { FName(TEXT("Cripple")), TEXT("癱瘓"), 0.f }, { FName(TEXT("Fear")), TEXT("恐懼"), 0.f }, { FName(TEXT("ExtremeFear")), TEXT("極度恐懼"), 0.f },
+        { FName(TEXT("BadLuck")), TEXT("噩運"), 0.f }, { FName(TEXT("MiningFatigue")), TEXT("採掘疲勞"), 0.f }, { FName(TEXT("Weakness")), TEXT("虛弱"), 0.f },
+        { FName(TEXT("OnFire")), TEXT("著火"), 0.f }, { FName(TEXT("VisionFog")), TEXT("視線遮蔽：霧"), 0.f }, { FName(TEXT("VisionBlack")), TEXT("視線遮蔽：黑"), 0.f },
+        { FName(TEXT("Blind")), TEXT("失明"), 0.f }, { FName(TEXT("Stagger")), TEXT("硬直"), 0.f }, { FName(TEXT("Wither")), TEXT("凋零"), 0.f },
+        { FName(TEXT("Dust")), TEXT("沙塵"), 0.f }, { FName(TEXT("Rooted")), TEXT("紮根"), 0.f } };
+    return V;
+}
 float FTotemLibrary::OptionValueOf(const TArray<FOptionValue>& Table, FName Option, float Default)
 {
     for (const FOptionValue& O : Table) if (O.Option == Option) return O.Value;
@@ -222,8 +250,14 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
             Add(*FString::Printf(TEXT("red_dot_%s"), *D.Option.ToString()),
                 *FString::Printf(TEXT("持續傷害：持續 %s 秒"), *D.Label), GC::Red, SC::Linear, 2.f, 5.f, 3);
         }
-        Add(TEXT("red_ability_copy"),   TEXT("能力複製"),     GC::Red, SC::Hyperbolic, 0.5f, 0.f, 8);
-        Add(TEXT("red_ability_steal"),  TEXT("能力奪取"),     GC::Red, SC::Hyperbolic, 0.3f, 0.f, 10);
+        // 技能（奪取／複製）：選單選奪取或複製，點數＝成功機率（每點 1%，玩家直接填，上限 100）
+        Add(TEXT("red_skill_steal"),    TEXT("技能奪取"),     GC::Red, SC::Linear, 0.01f, 0.f, 10);
+        Add(TEXT("red_skill_copy"),     TEXT("技能複製"),     GC::Red, SC::Linear, 0.01f, 0.f, 8);
+        for (const FOptionValue& R : FTotemLibrary::RedDotRates())   // 持續傷害頻率（紅）：每幾秒一跳
+        {
+            Add(*FString::Printf(TEXT("red_dot_rate_%s"), *R.Option.ToString()),
+                *FString::Printf(TEXT("持續傷害頻率：每 %s 秒"), *R.Label), GC::Red, SC::Linear, 0.f, 0.f, 1);   // 【我補的】成本待確認
+        }
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_petrify"),        TEXT("石化"),         GC::Red, SC::Hyperbolic, 1.5f, 0.f, 6);
@@ -257,7 +291,11 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("yellow_range"),         TEXT("射程限制"),   GC::Yellow, SC::Linear, 1.f, 0.f, 4, true);
         Add(TEXT("yellow_hp_cost"),       TEXT("HP代價"),     GC::Yellow, SC::Linear, 2.f, 5.f, 8, true);
         Add(TEXT("yellow_use_condition"), TEXT("使用條件"),   GC::Yellow, SC::Linear, 1.f, 0.f, 6, true);
-        Add(TEXT("yellow_negative_cost"), TEXT("負面代價"),   GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
+        for (const FOptionValue& St : FTotemLibrary::NegativeCostStatuses())   // 負面代價：選單＝給自己附加哪個異常狀態，點數＝持續秒數
+        {
+            Add(*FString::Printf(TEXT("yellow_negative_cost_%s"), *St.Option.ToString()),
+                *FString::Printf(TEXT("負面代價：%s"), *St.Label), GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
+        }
 
         // ── 屬性（元素，11 種）── Godot TotemLibrary.cs:153-163
         Add(TEXT("elem_metal"),   TEXT("金屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Metal")));

@@ -202,6 +202,7 @@ namespace
         if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為選單刻印，需手動重加）");
         if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");
         if (Id == TEXT("red_dot"))                return TEXT("持續傷害（現為選單刻印，需手動重加並選持續秒數）");
+        if (Id == TEXT("yellow_negative_cost"))   return TEXT("負面代價（現為選單刻印，需手動重加並選異常狀態）");
         return nullptr;
     }
 
@@ -215,13 +216,15 @@ namespace
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
             { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) } };
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
+        if (Id == TEXT("red_ability_steal")) { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("steal")); return true; }
+        if (Id == TEXT("red_ability_copy"))  { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("copy"));  return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
         {
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_") })
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("yellow_negative_cost_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

@@ -113,7 +113,12 @@ private:
         float CdLimit   = 0.f;             // 冷卻限制：多出的冷卻秒數（每點 5 秒）
         float MpLimit   = 0.f;             // MP 消耗限制：多耗的 MP 比例（每點 10%）
         float RangeLimit = 0.f;            // 射程限制：縮短投射物射程的比例（每點 5%，最多 80%）【我補的】
-        float NegCostSec = 0.f;            // 負面代價：施法者承受虛弱的秒數（每點 3 秒）【我補的】
+        TArray<TPair<FName, float>> SelfStatuses;   // 負面代價：施放時給自己附加的異常狀態（Id、持續秒數＝點數）
+        // 紅色持續傷害的觸發間隔（秒；〔持續傷害頻率〕選單，沒放＝1 秒）
+        float RedDotInterval = 1.f;
+        // 技能（奪取／複製）：每個刻印一筆（bSteal＝奪取，Chance＝成功機率 0～1，點數每點 1%）
+        struct FSkillTransfer { bool bSteal = true; float Chance = 0.f; };
+        TArray<FSkillTransfer> SkillTransfers;
         float PushDist  = 0.f, PullDist  = 0.f;
         float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
         float HpCost    = 0.f;
@@ -143,6 +148,12 @@ private:
     // 並把暴擊／無視防禦／無視抗性交給傷害管線。沒有任何相關刻印時等同直接呼叫 DealSpellDamage。
     void DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                           const FDamageHitLocation& Hit, const FSpellMods& M);
+    // 範圍衝擊與武技的基礎傷害：沿用投射物與接觸命中現有的基礎傷害，不另外設計（使用者 2026-12-27）
+    static constexpr float SpellBaseDamage = 10.f;
+    // 異常狀態 Id → 狀態實例（持續秒數＝Duration；沒有持續秒數的狀態忽略它）；不認得的 Id 回傳空
+    static TUniquePtr<class FAbnormalStatusEffect> MakeStatusById(FName StatusId, float Duration);
+    // 技能奪取／複製：對 NPC 目標，依機率從它的技能裡隨機取一個放進施法者（玩家）的第一個空欄位
+    void TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance);
     // 命中時的附加效果：異常狀態、法則、暈眩／結凍（2026-12-27；原本只讀出持續時間沒套用）
     void ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M);
     // 修飾裡的主傷害元素（第一個有的）

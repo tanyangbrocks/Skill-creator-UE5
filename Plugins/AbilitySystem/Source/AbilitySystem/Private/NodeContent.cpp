@@ -24,7 +24,8 @@ namespace
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
             FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
-            FName(TEXT("red_ability_seal")) };   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
+            FName(TEXT("red_ability_seal")),
+            FName(TEXT("red_ability_copy")), FName(TEXT("red_ability_steal")) };   // 舊編號：改為〔技能（奪取／複製）〕選單刻印 red_skill   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
         return Removed.Contains(Id);
     }
 
@@ -210,6 +211,17 @@ const TArray<FName>& FNodeContentLowering::ChainPowerOptions()
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::ChainPowers()) O.Add(I.Option); return O; }();
     return V;
 }
+const TArray<FName>& FNodeContentLowering::SkillTransferOptions() { return FTotemLibrary::SkillTransferOptions(); }
+const TArray<FName>& FNodeContentLowering::RedDotRateOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotRates()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::NegativeCostOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::NegativeCostStatuses()) O.Add(I.Option); return O; }();
+    return V;
+}
 const TArray<FName>& FNodeContentLowering::RedDotDurationOptions()
 {
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotDurations()) O.Add(I.Option); return O; }();
@@ -223,6 +235,9 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("red_dot"))           return RedDotDurationOptions();
     if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
     if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
+    if (MergedId == TEXT("red_skill"))         return SkillTransferOptions();
+    if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
+    if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
     return Empty;
 }
 const TArray<FName>& FNodeContentLowering::IgnoreDefOptions() { return FTotemLibrary::IgnoreDefOptions(); }
@@ -325,7 +340,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
-    else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot")
+    else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
+          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則

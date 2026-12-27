@@ -20,6 +20,7 @@
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
+#include "ANPCCharacter.h"
 #include "ExecutionContext.h"
 #include "MaterialType.h"
 #include "WorldScale.h"
@@ -138,9 +139,12 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) + YellowMods.CdLimit;
-    if (YellowMods.NegCostSec > 0.f)
+    // 負面代價：施放時給自己附加選單選的異常狀態，持續秒數＝點數
+    if (YellowMods.SelfStatuses.Num() > 0)
         if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
-            Own->ApplyStatus(MakeUnique<FWeaknessStatus>(YellowMods.NegCostSec), Host->HostCombatant().AsElementalTarget());   // 【我補的】負面代價＝虛弱
+            for (const TPair<FName, float>& St : YellowMods.SelfStatuses)
+                if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(St.Key, St.Value))
+                    Own->ApplyStatus(MoveTemp(Eff), Host->HostCombatant().AsElementalTarget());
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
@@ -327,7 +331,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 
         // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）。2026-12-24 起走傷害管線；
         // 先打傷害再附著元素，克制用的是「被打前」的元素集合。
-        constexpr float BaseDamage = 10.f;
+        constexpr float BaseDamage = SpellBaseDamage;   // 與範圍衝擊、武技共用同一個基礎傷害
         const float HpBefore = Target->GetHp();
         const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(Caster, *Target,
             Host->HostAimPitchRad());   // 近距離接觸：視角仰角決定打到頭或腿（2026-12-26）
@@ -434,7 +438,6 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "yellow_cd")             M.CdLimit    += E.CalculateEffect() * 5.f;
         else if (Id == "yellow_mp")             M.MpLimit    += E.CalculateEffect() * 0.1f;
         else if (Id == "yellow_range")          M.RangeLimit  = FMath::Min(0.8f, M.RangeLimit + E.CalculateEffect() * 0.05f);
-        else if (Id == "yellow_negative_cost")  M.NegCostSec += E.CalculateEffect() * 3.f;
         // ── 白色傷害刻印（2026-12-27）──
         else if (Id == "white_crit")     M.CritBonus = FMath::Max(M.CritBonus, E.CalculateEffect());
         else if (Id == "white_fixed")    M.FixedDmg += E.CalculateEffect();
@@ -464,6 +467,19 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 M.DotInterval = FTotemLibrary::DotIntervalSeconds(FName(*S.RightChop(12)));
                 M.DotDuration = FMath::Max(M.DotDuration, E.CalculateEffect());
             }
+            else if (S.StartsWith(TEXT("red_dot_rate_")))
+            {
+                M.RedDotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), FName(*S.RightChop(13)), 1.f));
+            }
+            else if (S.StartsWith(TEXT("yellow_negative_cost_")))
+            {
+                M.SelfStatuses.Add(TPair<FName, float>(FName(*S.RightChop(21)), FMath::Max(1.f, E.CalculateEffect())));
+            }
+            else if (Id == "red_skill_steal" || Id == "red_skill_copy")
+            {
+                FSpellMods::FSkillTransfer T; T.bSteal = (Id == "red_skill_steal"); T.Chance = FMath::Clamp(E.CalculateEffect(), 0.f, 1.f);
+                M.SkillTransfers.Add(T);
+            }
             else if (S.StartsWith(TEXT("red_dot_")))
             {
                 M.RedDotDuration = FMath::Max(M.RedDotDuration, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotDurations(), FName(*S.RightChop(8))));
@@ -480,6 +496,75 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
     for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
     All.LocalEngravings.Append(Spell.GlobalEngravings);
     return ReadMods(All);
+}
+
+TUniquePtr<FAbnormalStatusEffect> USpellCaster::MakeStatusById(FName Id, float D)
+{
+    // 對照 AbnormalStatusEffects.h；沒有持續秒數的狀態（飢餓、即死、極度恐懼、窒息）用預設值
+    if (Id == AbnormalStatusId::Burn)          return MakeUnique<FBurnStatus>(D);
+    if (Id == AbnormalStatusId::Suffocation)   return MakeUnique<FSuffocationStatus>();
+    if (Id == AbnormalStatusId::Starvation)    return MakeUnique<FStarvationStatus>();
+    if (Id == AbnormalStatusId::Wet)           return MakeUnique<FWetStatus>(D);
+    if (Id == AbnormalStatusId::Frostbite)     return MakeUnique<FFrostbiteStatus>(D);
+    if (Id == AbnormalStatusId::Frozen)        return MakeUnique<FFrozenStatus>(D);
+    if (Id == AbnormalStatusId::Poison)        return MakeUnique<FPoisonStatus>(D);
+    if (Id == AbnormalStatusId::DarkErosion)   return MakeUnique<FDarkErosionStatus>(D);
+    if (Id == AbnormalStatusId::InstantDeath)  return MakeUnique<FInstantDeathStatus>();
+    if (Id == AbnormalStatusId::Paralysis)     return MakeUnique<FParalysisStatus>(D);
+    if (Id == AbnormalStatusId::EnergySeal)    return MakeUnique<FEnergySealStatus>(D);
+    if (Id == AbnormalStatusId::SkillSeal)     return MakeUnique<FSkillSealStatus>(D);
+    if (Id == AbnormalStatusId::Bleed)         return MakeUnique<FBleedStatus>(D);
+    if (Id == AbnormalStatusId::Petrification) return MakeUnique<FPetrificationStatus>(D);
+    if (Id == AbnormalStatusId::Dizzy)         return MakeUnique<FDizzyStatus>(D);
+    if (Id == AbnormalStatusId::Cripple)       return MakeUnique<FCrippleStatus>(D);
+    if (Id == AbnormalStatusId::Fear)          return MakeUnique<FFearStatus>(D);
+    if (Id == AbnormalStatusId::ExtremeFear)   return MakeUnique<FExtremeFearStatus>();
+    if (Id == AbnormalStatusId::BadLuck)       return MakeUnique<FBadLuckStatus>(D);
+    if (Id == AbnormalStatusId::MiningFatigue) return MakeUnique<FMiningFatigueStatus>(D);
+    if (Id == AbnormalStatusId::Weakness)      return MakeUnique<FWeaknessStatus>(D);
+    if (Id == AbnormalStatusId::OnFire)        return MakeUnique<FOnFireStatus>(D);
+    if (Id == AbnormalStatusId::VisionFog)     return MakeUnique<FVisionFogStatus>(D);
+    if (Id == AbnormalStatusId::VisionBlack)   return MakeUnique<FVisionBlackStatus>(D);
+    if (Id == AbnormalStatusId::Blind)         return MakeUnique<FBlindStatus>(D);
+    if (Id == AbnormalStatusId::Stagger)       return MakeUnique<FStaggerStatus>(D);
+    if (Id == AbnormalStatusId::Wither)        return MakeUnique<FWitherStatus>(D);
+    if (Id == AbnormalStatusId::Dust)          return MakeUnique<FDustStatus>(D);
+    if (Id == AbnormalStatusId::Rooted)        return MakeUnique<FRootedStatus>(D);
+    return nullptr;
+}
+
+void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance)
+{
+    // 目前只有玩家能奪取／複製，對象是 NPC 的技能（技能＝面板組出來的 FSpellArray）
+    if (!IsPlayerCaster()) return;
+    ANPCCharacter* Npc = Cast<ANPCCharacter>(Target.AsActor());
+    if (!Npc || Npc->Spells.IsEmpty()) return;
+    if (FMath::FRand() >= Chance)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] %s %s 失敗（機率 %.0f%%）"), bSteal ? TEXT("奪取") : TEXT("複製"), *GetNameSafe(Npc), Chance * 100.f);
+        return;
+    }
+    const int32 Pick = FMath::RandRange(0, Npc->Spells.Num() - 1);
+    // 放進第一個空欄位（從目前使用中的組開始找）
+    for (int32 Gi = 0; Gi < FSpellGroup::MaxGroups; ++Gi)
+    {
+        const int32 G = (SpellGroups.ActiveGroupIndex + Gi) % FSpellGroup::MaxGroups;
+        FSpellLoadout& Loadout = SpellGroups.GetGroup(G);
+        for (int32 Si = 0; Si < FSpellLoadout::MaxSlots; ++Si)
+        {
+            if (!Loadout.IsSlotEmpty(Si)) continue;
+            Loadout.SetSlot(Si, Npc->Spells[Pick]);
+            UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] %s成功：%s 的技能「%s」放進第 %d 組第 %d 格"), bSteal ? TEXT("奪取") : TEXT("複製"),
+                   *GetNameSafe(Npc), *Npc->Spells[Pick].Name, G + 1, Si + 1);
+            if (bSteal)
+            {
+                Npc->Spells.RemoveAt(Pick);
+                if (Npc->SpellTemplateIds.IsValidIndex(Pick)) Npc->SpellTemplateIds.RemoveAt(Pick);
+            }
+            return;
+        }
+    }
+    UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] 技能欄位已滿，無法放入 %s 的技能"), *GetNameSafe(Npc));
 }
 
 ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
@@ -505,8 +590,10 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
             const FName Id = St.Key;
             const float V  = St.Value;
             const bool bRoll = FMath::FRand() < FMath::Clamp(V, 0.f, 1.f);
-            if      (Id == "red_burn")       SS->ApplyStatus(MakeUnique<FBurnStatus>(3.f, FMath::Max(1.f, V * 2.f)), ET);    // 每跳＝強度×2【我補的】
-            else if (Id == "red_bleed")      SS->ApplyStatus(MakeUnique<FBleedStatus>(3.f, FMath::Max(1.f, V * 2.f)), ET);
+            // 燒傷、流血：用異常狀態自己的數值（持續時間與每跳傷害），刻印的強度只決定疊幾層（上限是狀態自己的層數上限）
+            const int32 Layers = FMath::Clamp(FMath::RoundToInt(V), 1, 10);
+            if      (Id == "red_burn")       { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(MakeUnique<FBurnStatus>(), ET); }
+            else if (Id == "red_bleed")      { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(MakeUnique<FBleedStatus>(), ET); }
             else if (Id == "red_petrify" && bRoll)   SS->ApplyStatus(MakeUnique<FPetrificationStatus>(), ET);
             else if (Id == "red_fear" && bRoll)      SS->ApplyStatus(MakeUnique<FFearStatus>(), ET);
             else if (Id == "red_paralyze" && bRoll)  SS->ApplyStatus(MakeUnique<FParalysisStatus>(), ET);
@@ -519,6 +606,9 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
             if (ISpellCasterHost* Host = GetHost())
                 if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
                     Own->ApplyStatus(MakeUnique<FSuperarmorStatus>(FMath::Max(1.f, St.Value)), Host->HostCombatant().AsElementalTarget());
+    // 技能奪取／複製
+    for (const FSpellMods::FSkillTransfer& T : M.SkillTransfers)
+        TrySkillTransfer(Target, T.bSteal, T.Chance);
     // 法則：命中時呼叫法則效果。法則本身還沒實作，先留呼叫點與記錄（世界觀相關・之後會調整）
     for (const FName& Law : M.Laws)
         UE_LOG(LogTemp, Verbose, TEXT("[SpellCaster] 附加法則 %s 命中 %s：法則效果尚未實作"), *Law.ToString(), *GetNameSafe(Target.AsActor()));
@@ -566,13 +656,13 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
         for (int32 i = 1; i <= Ticks; ++i)
             Ph->ScheduleAfter(M.DotInterval * i, [DealLater, TickDmg]() { DealLater(TickDmg); });
     }
-    // 持續傷害（紅）：每秒一跳固定傷害（不吃防禦減傷、吃抗性），持續 RedDotDuration 秒；每跳數字由點數決定
+    // 持續傷害（紅）：每隔 RedDotInterval 秒一跳固定傷害（不吃防禦減傷、吃抗性），持續 RedDotDuration 秒；每跳數字由點數決定
     if (M.RedDotDuration > 0.f && M.RedDotTick > 0.f)
     {
-        const int32 Ticks = FMath::Max(1, FMath::FloorToInt(M.RedDotDuration));
+        const int32 Ticks = FMath::Max(1, FMath::FloorToInt(M.RedDotDuration / M.RedDotInterval));
         const float Tick = M.RedDotTick;
         for (int32 i = 1; i <= Ticks; ++i)
-            Ph->ScheduleAfter((float)i, [WeakSelf, WeakTarget, Elem, DM, Tick]()
+            Ph->ScheduleAfter(M.RedDotInterval * i, [WeakSelf, WeakTarget, Elem, DM, Tick]()
             {
                 USpellCaster* Self = WeakSelf.Get();
                 AActor* A = WeakTarget.Get();
@@ -680,9 +770,8 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
 
         if (bDealDamage)
         {
-            constexpr float AreaBaseDamage = 10.f;   // 與投射物／接觸命中的基礎傷害一致
             const FDamageHitLocation HL = FDamageHitLocation::InArea(FVector(Origin.X, Origin.Y, Origin.Z), NearbyR);
-            DealModdedDamage(*Enemy, AreaBaseDamage * (1.f + Mods.DmgBonus), PrimaryElementOf(Mods), ManaKey, HL, Mods);
+            DealModdedDamage(*Enemy, SpellBaseDamage * (1.f + Mods.DmgBonus), PrimaryElementOf(Mods), ManaKey, HL, Mods);
             if (!Enemy->IsAlive()) continue;
         }
 

@@ -86,6 +86,9 @@ public:
     // 〔無視抗性〕white_ignore_res（11 種元素＋14 種法則）。降階時換回 white_chain_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。
     static const TArray<FName>& DotIntervalOptions();     // 連續傷害 white_chain 的觸發間隔：i01／i025／i05／i1／i2／i3／i5
     static const TArray<FName>& ChainPowerOptions();      // 連續傷害強度 white_chain_power：p10…p100
+    static const TArray<FName>& SkillTransferOptions();   // 技能（奪取／複製）red_skill：steal／copy；點數＝成功機率 %
+    static const TArray<FName>& RedDotRateOptions();      // 紅色持續傷害頻率 red_dot_rate：r025…r5（每幾秒一跳）
+    static const TArray<FName>& NegativeCostOptions();    // 負面代價 yellow_negative_cost：所有負面異常狀態 Id
     static const TArray<FName>& RedDotDurationOptions();  // 紅色持續傷害 red_dot：d3／d5／d10／d15（秒）
     static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這幾個回傳空）
     static const TArray<FName>& IgnoreDefOptions();
