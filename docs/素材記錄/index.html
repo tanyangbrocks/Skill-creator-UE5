@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蒼究素材記錄表</title>
+<meta name="claude:search" content="技能創造遊戲的素材記錄表。列出遊戲裡所有用到 3D 與 2D 素材的地方，標出每項是 AI 建置、外部匯入、佔位或無資產，以及數量、程式落點與缺口。可依來源類型篩選與搜尋，是素材盤點與更新用的表格。">
+<style>
+:root{--bg:#f4f6f5;--panel:#fff;--ink:#1d2b2e;--muted:#5d6f72;--line:#d5dedc;--accent:#2b6b70;
+--ai:#6b4fc2;--ext:#1f7a4d;--none:#b4541c;--gen:#2b6b70;--unk:#8a6d00}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 "Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:16px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--muted);font-size:13px}
+nav{display:flex;gap:6px;padding:10px 22px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{padding:18px 22px;max-width:1500px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.card h2,.card h3{margin:0 0 8px;font-size:16px}
+.note{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input{padding:6px 10px;border:1px solid var(--line);border-radius:6px;min-width:220px;font:inherit}
+.chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#eaf0ee;position:sticky;top:0;font-size:13px}
+table.main{min-width:2100px}
+td,th{min-width:64px}
+td.wrap{min-width:230px}
+td.num,td.bas{white-space:nowrap}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;color:#fff;white-space:nowrap}
+.pill.AI{background:var(--ai)}.pill.EXT{background:var(--ext)}.pill.NONE{background:var(--none)}.pill.GEN{background:var(--gen)}.pill.UNK{background:var(--unk)}
+.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
+.stat b{font-size:22px}
+code{background:#eef2f1;padding:1px 5px;border-radius:4px;font-size:12px}
+.gap{color:var(--none)}
+</style>
+</head>
+<body>
+<header>
+<h1>蒼究素材記錄表</h1>
+<p>遊戲裡所有用到「3D 素材」與「2D 素材」的地方，以及每一項現在是 AI 建置、外部匯入，還是還沒有資產（佔位）。資料內嵌在這個檔案（<code>docs/素材記錄/index.html</code>），之後電腦端做完一批素材，由雲端依電腦端的掃描結果更新。</p>
+</header>
+<nav id="nav"></nav>
+<main id="view"></main>
+
+<script>
+// ───────────────────────────────────────────────────────────────
+// 來源類型（每一列只能選一個）
+const ORIGIN = {
+  AI:   { name: "AI 建置",           desc: "由 AI 寫的腳本程式化產生（Blender 腳本、PIL 繪圖、Python 建材質、JS 產圖示等）" },
+  EXT:  { name: "外部匯入",          desc: "從外部下載或取得的現成資產匯入（例如 Mixamo、素材站）" },
+  NONE: { name: "佔位／無資產",      desc: "目前完全沒有資產：程式用引擎基本形狀頂著，或根本沒有東西" },
+  GEN:  { name: "程式生成（不需素材）", desc: "由程式直接算出來的幾何或顏色（體素地形、結構蓋章等），本來就不需要匯入素材" },
+  UNK:  { name: "來源不明（待確認）", desc: "程式引用了這個資產，但在 repo 裡找不到產生或匯入它的腳本，要電腦端看 Content 才知道" }
+};
+// 依據：雲端怎麼知道的
+const BASIS = { code: "讀過程式", script: "讀過腳本", guess: "推測", dir: "數過檔案", doc: "電腦端文件" };
+// 欄位：id, 分類, 項目, 用在哪, 程式落點／登記表, 路徑慣例, 來源類型, 來源細節, 數量, 依據, 缺口與下一步
+// 「電腦端核對」欄由 coreState 另外對照（現在全部「未核對」）
+// ───────────────────────────────────────────────────────────────
+const MODELS = [
+ ["M01","角色","玩家角色模型 SK_Player","玩家身體（第三人稱）","ASkillCreatorCharacter.cpp:149；登記表 UGameAssetRegistry.PlayerMesh","/Game/Characters/Player/SK_Player","EXT","import_assets.py 匯入：原始檔 C:\\SkillCreatorUE5\\asset\\3d\\characters\\Ch09_nonPBR.fbx（不進 git；你確認是 Mixamo；見「欄位說明」的外部素材紀錄）","1","code","確認 Content 是否有此資產；補下載日期與授權條款"],
+ ["M02","角色","玩家動畫（走、跑、快跑、揮拳）","玩家移動與近戰","ASkillCreatorCharacter.cpp:160-163；登記表 PlayerAnims","/Game/Characters/Player/Anim/AS_Walk、AS_Run、AS_FastRun、AS_Punch","EXT","import_assets.py：asset/3d/action 的 Slow Run／Running／Fast Run／Punching.fbx（你確認是 Mixamo；原始檔不進 git；見外部素材紀錄）","4","code","同上"],
+ ["M03","角色","玩家其他動作","待機、跳躍、落下、蹲、滑鏟、翻滾、游泳、涉水、受傷、死亡、施法、吃東西","程式只載入上面 4 個動畫，沒有找到其他動畫的載入","—","NONE","目前沒有這些動畫（遊戲內只有跑與揮拳）","0 ／ 約 13 種","code","動作清單要你決定要做哪些；之後依 plan-asset-registry 的動畫代號登記"],
+ ["M04","角色","裝備外觀（頭盔、鎧甲、褲子、鞋子、飾品穿在身上）","玩家與 NPC 穿裝備的外觀","全專案找不到把裝備模型掛到角色骨架的程式（無 AttachToComponent）","—","NONE","裝備只有數值，角色身上看不到","0","code","需要插槽（Socket）設計與裝備模型；先決定是換整套骨架網格還是掛件"],
+ ["M05","角色","手持武器與工具外觀","玩家手上拿的劍、鎬、斧、火把…","同上，沒有找到把手持物掛到手上的程式（推測；需電腦端實機確認）","—","NONE","手上看不到持有的物品","0","guess","電腦端確認；需要手部 Socket 與手持姿勢動畫"],
+ ["M06","角色","鏡像假身 AMirrorImageActor","技能產生的分身","AMirrorImageActor.cpp：複製玩家的骨架網格","—","GEN","沿用玩家模型，不需要獨立資產","—","code","—"],
+ ["M07","物品","物品模型（全部 EItemId）","掉落物（APhysicalItemActor）、之後的手持外觀","APhysicalItemActor::Init 三層：MeshPath → /Game/Items/SM_{EItemId} → 基本形狀；登記表 ItemMeshes（逐項見「物品逐項」）","/Game/Items/SM_{EItemId 名稱}","AI","generate_models.py（Blender 5.1 headless，低多邊形，已涵蓋全部 EItemId；2026-12-27 補上 62 個）→ asset/3d/generated/SM_*.fbx → import_items.py。電腦端文件（plan-模型補齊.md §6.1）回報：Content/Items 41→103 已匯入","103","doc","電腦端核對；材質做成的工具與裝備（M09）還沒有模型；generated/ 資料夾有 62 組多餘的 .obj 殘留待你同意後清掉"],
+ ["M08","物品","魔劍 SM_DemonSword（舊借用）","原本借給木劍用","ItemRegistry.cpp 已移除 MeshPath（2026-12-27），程式不再引用","/Game/Weapons/DemonSword/SM_DemonSword","EXT","import_assets.py 匯入：asset/3d/real_object/demon_sword（來源是 Epic 的 Fab 免費素材（你確認）；商品頁網址、作者與授權待確認；原始檔不進 git）；木劍已改用自己的短刃造型","1","doc","要不要保留這把魔劍（之後做成別的武器）由你決定；找出商品頁網址、作者與授權"],
+ ["M09","物品","材質做成的工具與裝備（公式 ID 區段）","每種材質的鎬、斧、劍、頭盔、鎧甲…","ItemIdRange（ToolBase 1000、ArmorBase 2000；每類型 17 種材質）；資料由 GearData.h 的表在 FItemRegistry 產生","—","NONE","這些物品是用公式算 ID 的，不在 EItemId 列舉裡，generate_models.py 的 ITEMS 沒涵蓋，所以沒有模型也沒有圖示","0 ／ 數百項","guess","要決定：每種材質共用一個造型加材質顏色，還是各自造型"],
+ ["M10","生物","敵人／野獸（近戰、遠程、巡邏、重裝）","地面敵人","ABeastCharacter：新增 BodyMesh 骨架網格，BeginPlay 用鍵 Beast_<型態> 查 DT_MobMeshRegistry，找到就顯示造型並隱藏原方塊（方塊仍負責碰撞）","/Game/Mobs/SK_Mob_Beast_*","AI","generate_mobs.py（Blender，單色，每部位一根骨頭：root／Torso／Head／Limbs）→ asset/3d/generated_mobs/*.fbx（已進 git）→ import_mobs.py。程式與腳本已寫；docs/設定-生物模型對照.md 寫「尚未匯入」，是否已匯入待電腦端核對","4 型態","doc","沒有動畫（靜態姿勢加位移）；其它生物（四足、鳥、史萊姆、Boss）仍沒有"],
+ ["M11","生物","NPC 模型（依種族）","NPC 外觀","ANPCCharacter：種族查 FMobMeshRegistry；沒登記退到 Humanoid；DT_MobMeshRegistry 由 import_mobs.py 建 164 列","/Game/Mobs/SK_Mob_Humanoid","AI","generate_mobs.py 的人型（高 2、寬 1 格方盒人，7 根骨頭＝部位 Id）；164 個種族暫時全部共用同一個人型","1 模型 ／ 164 種族","doc","種族個別造型由你之後決定；之後換正式模型只要改登記表的列"],
+ ["M12","生物","白獸通用模型","白獸 61 種（設定）","登記表預留鍵 WhiteBeast；程式還沒有白獸 Actor","/Game/Mobs/SK_Mob_WhiteBeast","AI","generate_mobs.py（淺褐鹿形四足）","1","doc","白獸 Actor 還沒做；其他生物（神寵、史萊姆、鳥類、Boss、召喚物）沒有資產"],
+ ["M13","放置物","可放置物（寶箱、工作臺、熔爐、鐵砧）","放在世界裡的互動物","APlacedFixtureActor 子類各自載入 /Game/Placed/SM_*，載不到退回引擎方塊","/Game/Placed/SM_Chest、SM_Workbench、SM_Furnace、SM_Anvil","AI","generate_scenery.py → asset/3d/generated_scenery → import_scenery.py；電腦端待辦：Build、匯入、打包驗證","4","doc","操作臺（丹爐、蒲團、煉金桌、基因改造儀、火爐）仍沒有；每種放置物的尺寸要遵守格單位"],
+ ["M14","放置物","碎屑 ADebrisActor","方塊破壞時飛散的碎塊","載入 /Game/Placed/SM_Debris（程式已改）","/Game/Placed/SM_Debris","AI","generate_scenery.py","1","doc","—"],
+ ["M15","世界","雜草實體 AWeedEntity","可拾取的雜草","載入 /Game/Decorations/SM_Weed_Grass","/Game/Decorations/SM_Weed_Grass","AI","generate_scenery.py","1","doc","—"],
+ ["M16","世界","世界裝飾（岩石、紅蘑菇、仙人掌、藍水晶、草叢）","地表散布的裝飾","DecorationRegistry.cpp:24-74","/Game/Decorations/SM_Rock_Small、SM_Mushroom_Red、SM_Cactus、SM_Crystal_Blue、SM_Weed_Grass","AI","generate_scenery.py（之前這 5 個沒有任何生成腳本，Content 也沒有）","5","doc","電腦端待辦：匯入並打包驗證"],
+ ["M17","世界","體素地形材質 M_Tile_*","方塊地形外觀（純色材質）","DA_TileMaterialRegistry（AVoxelWorldActor.cpp:306）；M_Voxel 為後備","/Game/VoxelMaterials/M_Tile_*","AI","generate_tile_materials.py：依 C++ 顏色表為登記表缺的材質建純色不透明材質。原本登記表的前 17 格建立方式待核對（可能是你在 Editor 手建）","50 檔（repo 的 Content 內；逐項見「地形材質逐項」）","script","全部是純色；沒有貼圖、法線；半透明（玻璃、水晶、蛛網）要另外改混合模式"],
+ ["M18","世界","物理材質 PM_*","碰撞彈性與摩擦","AVoxelWorldActor.cpp:318；MaterialRegistry.cpp:411","/Game/PhysicalMaterials/PM_*","AI","generate_physical_materials.py","45 項（含 Default）","script","地形材質逐項顯示：Torch、Cobweb、Stalactite 三種還沒有對應的物理材質"],
+ ["M19","世界","地形與遠景地形、結構蓋章","體素地形、遠景輪廓、城邦等結構","MapGenerator3D、FarTerrainMesher、StructureTemplate","—","GEN","全由程式生成；遠景方塊用結構資料的 FarMat／FarColor 純色","—","code","結構內部的家具、裝飾、居民外觀沒有任何資產（見 M13、M11）"],
+ ["M20","世界","天空與雲","天空盒、雲層","ASkyController（雲色、雲量、雲速由設定驅動）","—","UNK","程式只有參數；天空與雲使用的材質或貼圖在程式裡沒找到","?","guess","電腦端確認使用哪個天空資產"],
+ ["M21","特效","技能投射物外觀","投射物飛行時看到的東西","ABaseProjectile／ASpellProjectile：沒有指定任何模型","—","NONE","看不到模型（推測用除錯繪製）","0","code","需要投射物模型或粒子"],
+ ["M22","特效","世界特效（命中、爆炸、火焰、水花、元素附著、領域、天氣粒子）","技能與環境效果","全專案找不到 Niagara／粒子系統的引用","—","NONE","全部沒有；火、水等目前只靠體素方塊變化","0","code","依 plan-asset-registry 的 UEffectRegistry 規劃；特效在 UE 內用 Niagara 做，不找外部檔"],
+ ["M23","特效","召喚物、傳送陣、載具、領域視覺","設定中的召喚類技能因子","—","—","NONE","全部沒有","0","guess","等設計展開"]
+];
+const SPRITES = [
+ ["S01","物品","物品圖示 ICO_*","背包、熱鍵欄、配方","UInventoryWidget.cpp:40；登記表 ItemIcons（逐項見「物品逐項」）","asset/icons/ICO_{EItemId}.png → /Game/Icons/ICO_{名稱}","AI","generate_icons.py（PIL 繪製 64×64 像素風，原本 42 張）＋ render_icons.py（Blender 把物品造型渲染成圖示，2026-12-27 補 61 張，與 3D 造型一致）→ import_icons.py","103 ／ 103 項物品","dir","全部物品都有圖示；材質做成的工具與裝備（公式 ID）沒有"],
+ ["S12","物品","地形材質圖示 ICO_Mat_*","物品欄裡的地形材質（方塊）圖示","key 定為 /Game/Icons/ICO_Mat_{EMaterialType 名稱}；物品欄目前只認 EItemId，材質圖示的查找點還沒接（plan-模型補齊.md §6.1）","asset/icons/ICO_Mat_*.png → /Game/Icons","AI","render_icons.py（Blender 渲染方塊模型，顏色取自 MaterialRegistry.cpp 的 GMatColors，64×64）","50 ／ 50 材質","dir","圖示已有，但程式還沒有使用處"],
+ ["S02","狀態","異常狀態圖示 STA_*","狀態列","UAbnormalStatusBarWidget.cpp:27；登記表 StatusIcons","asset/icons/STA_{狀態}.png → /Game/Icons/STA_*","AI","generate_icons.py（486 行起的異常狀態圖示）","24 ／ 54 種狀態","dir","缺約 30 種（飢餓、虛弱、著火、視線遮蔽、失明、內傷等新狀態多半沒有圖示）；要對照狀態清單逐一列"],
+ ["S03","面板","技能面板圖示 SkEd_000～233","節點、刻印、圖騰的圖示","SkEdIcons.cpp:46；登記表 USkEdAssetRegistry","asset/skill-editor-icons/png/SkEd_###.png → /Game/SkEdIcons","AI","scripts/gen-skill-icons.js 產生，已提交進 repo；scripts/import_skill_icons.py 匯入","234","dir","面板找不到貼圖時用文字符號頂替；圖示風格是否要改成外部圖示包由你決定"],
+ ["S04","面板","面板元件底圖 UIB_*","節點、按鈕、埠、磁磚底圖","SkEdUiBase.h:21","asset/skill-editor-ui-bases/UIB_*.png → /Game/SkEdUiBases","AI","scripts/capture-ui-bases.js 從網頁原型截出；scripts/import_ui_bases.py 匯入","14","dir","—"],
+ ["S05","面板","面板 UI 材質 M_UI_*（柔光、圓光、光環、金框、漸層面板、內陰影）","面板的發光與裝飾","SSkEdNode.cpp:1016-1143、SkEdChrome.cpp:246-272","/Game/VFX/M_UI_*","AI","scripts/make_ui_materials.py、scripts/make_ui_glow_material.py（generate_vfx_assets.py 是舊草稿，路徑 /Game/UI/VFX 與程式讀的 /Game/VFX 不同）","約 7","script","電腦端核對 Content 是否都存在；舊草稿腳本是否可刪"],
+ ["S06","世界","地形貼圖／紋理","地形方塊表面","M_Tile_* 都是純色材質","—","NONE","沒有任何貼圖；方塊用純色","0","code","若要像素風貼圖，要決定尺寸（每格幾像素）與圖集或貼圖陣列；見 plan-asset-registry"],
+ ["S07","HUD","HUD、背包、裝備、設定、遊戲流程等介面","介面底圖、邊框、按鈕","UMG 全由 C++ 程式化建立（純色與簡單形狀）；Content 內有 WBP_PlayerHUD.uasset","—","NONE","介面沒有美術素材：純色方塊與文字","0","code","是否要統一的介面皮膚由你決定"],
+ ["S08","HUD","準星、傷害數字、提示圖示","戰鬥與互動回饋","AFloatingDamageActor 等","—","NONE","目前是程式繪製的文字或幾何","0","guess","—"],
+ ["S09","其他","角色頭像、NPC 肖像、對話框立繪","對話介面（M-NPC-5）","UNPCDialogueWidget：純文字","—","NONE","沒有","0","code","要不要有肖像由你決定"],
+ ["S10","其他","標題畫面、載入畫面、世界選擇縮圖、App 圖示","遊戲流程","UGameFlowWidget：程式建立的文字與按鈕","—","NONE","沒有","0","guess","—"],
+ ["S11","其他","字型","全部介面","預設字型（面板網頁原型用 Noto Sans TC，遊戲內未指定）","—","NONE","未匯入任何字型","0","guess","中文字型的授權與大小要決定"]
+];
+// ── 逐項資料（由 scripts/build_asset_table_data.py 從 repo 重算；不要手改這幾塊）──
+// <<AUTO:ITEMS>>
+const ITEMS = [["BlockDirt", "方塊", "AI", "Blender 腳本 gen_block", "AI", "generate_icons.py（像素繪製，已有檔）"], ["BlockStone", "方塊", "AI", "Blender 腳本 gen_block", "AI", "generate_icons.py（像素繪製，已有檔）"], ["BlockWood", "方塊", "AI", "Blender 腳本 gen_block", "AI", "generate_icons.py（像素繪製，已有檔）"], ["BlockSand", "方塊", "AI", "Blender 腳本 gen_block", "AI", "generate_icons.py（像素繪製，已有檔）"], ["BlockAsh", "方塊", "AI", "Blender 腳本 gen_block", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ToolBasicPick", "工具", "AI", "Blender 腳本 gen_pick", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ToolBasicAxe", "工具", "AI", "Blender 腳本 gen_axe", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ToolIronPick", "工具", "AI", "Blender 腳本 gen_pick", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipBasicSword", "裝備", "AI", "Blender 腳本 gen_sword", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipLeatherArmor", "裝備", "AI", "Blender 腳本 gen_armor", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipAmulet", "裝備", "AI", "Blender 腳本 gen_amulet", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreCoal", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreCopperRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreIronRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreGoldRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreMagicCrystal", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentDirt", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentStone", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentSand", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentWood", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentAsh", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentCoal", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentCopper", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentIron", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FragmentMagicCrystal", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "generate_icons.py（像素繪製，已有檔）"], ["WeaponWoodSword", "武器", "AI", "Blender 腳本 gen_sword", "AI", "generate_icons.py（像素繪製，已有檔）"], ["WeaponStoneSword", "武器", "AI", "Blender 腳本 gen_sword", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ToolWoodShovel", "工具", "AI", "Blender 腳本 gen_shovel", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ToolStonePick", "工具", "AI", "Blender 腳本 gen_pick", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipLeatherHelmet", "裝備", "AI", "Blender 腳本 gen_helmet", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipLeatherPants", "裝備", "AI", "Blender 腳本 gen_pants", "AI", "generate_icons.py（像素繪製，已有檔）"], ["EquipLeatherBoots", "裝備", "AI", "Blender 腳本 gen_boots", "AI", "generate_icons.py（像素繪製，已有檔）"], ["MaterialPlank", "素材", "AI", "Blender 腳本 gen_plank", "AI", "generate_icons.py（像素繪製，已有檔）"], ["MaterialStick", "素材", "AI", "Blender 腳本 gen_stick", "AI", "generate_icons.py（像素繪製，已有檔）"], ["PlaceableWoodChest", "可放置物", "AI", "Blender 腳本 gen_chest", "AI", "generate_icons.py（像素繪製，已有檔）"], ["PlaceableWoodWorkbench", "可放置物", "AI", "Blender 腳本 gen_workbench", "AI", "generate_icons.py（像素繪製，已有檔）"], ["ConsumableBerry", "消耗品", "AI", "Blender 腳本 gen_berry", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OakLog", "橡木", "AI", "Blender 腳本 gen_oaklog", "AI", "generate_icons.py（像素繪製，已有檔）"], ["FallenLeaf", "落葉", "AI", "Blender 腳本 gen_fallenleaf", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OakSapling", "橡木", "AI", "Blender 腳本 gen_sapling", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OakFruit", "橡木", "AI", "Blender 腳本 gen_oakfruit", "AI", "generate_icons.py（像素繪製，已有檔）"], ["Weed", "雜草", "AI", "Blender 腳本 gen_weed", "AI", "generate_icons.py（像素繪製，已有檔）"], ["OreTinRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreLeadRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreSilverRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreTungstenRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OrePlatinumRaw", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreDiamond", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreSulfur", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["OreMagnetite", "礦石", "AI", "Blender 腳本 gen_ore", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotCopper", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotTin", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotIron", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotLead", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotSilver", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotTungsten", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotGold", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["IngotPlatinum", "錠", "AI", "Blender 腳本 gen_ingot", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["MaterialCharcoal", "素材", "AI", "Blender 腳本 gen_charcoal", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["MaterialGlass", "素材", "AI", "Blender 腳本 gen_glass", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["MaterialFlint", "素材", "AI", "Blender 腳本 gen_flint", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ToolFlintSteel", "工具", "AI", "Blender 腳本 gen_flintsteel", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ConsumableTorch", "消耗品", "AI", "Blender 腳本 gen_torch", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockObsidian", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockBrick", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockSandstone", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockPermafrost", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockAncientStone", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockGravel", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["PlaceableFurnace", "可放置物", "AI", "Blender 腳本 gen_furnace", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["PlaceableAnvil", "可放置物", "AI", "Blender 腳本 gen_anvil", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ToolIronBucket", "工具", "AI", "Blender 腳本 gen_bucket", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ToolWaterBucket", "工具", "AI", "Blender 腳本 gen_bucket", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ToolLavaBucket", "工具", "AI", "Blender 腳本 gen_bucket", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockSnow", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockRedClay", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockMoss", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockGlowFungus", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["ToolMudBucket", "工具", "AI", "Blender 腳本 gen_bucket", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentTin", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentLead", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentSilver", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentTungsten", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentPlatinum", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentDiamond", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentSulfur", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentMagnetite", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentObsidian", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentBrick", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentSandstone", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentPermafrost", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentAncientStone", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentGravel", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentGlass", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentSnow", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentRedClay", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentMoss", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentGlowFungus", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["MaterialCrystal", "素材", "AI", "Blender 腳本 gen_crystal", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["MaterialSpiderSilk", "素材", "AI", "Blender 腳本 gen_silk", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["BlockLimestone", "方塊", "AI", "Blender 腳本 gen_block", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentCrystal", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"], ["FragmentLimestone", "碎片", "AI", "Blender 腳本 gen_fragment", "AI", "render_icons.py（Blender 渲染造型，已有檔）"]];
+// <<END>>
+// <<AUTO:STATUS>>
+const STATUS = [["Burn", "AI", "generate_icons.py（已有檔）"], ["Suffocation", "AI", "generate_icons.py（已有檔）"], ["Wet", "AI", "generate_icons.py（已有檔）"], ["Frostbite", "AI", "generate_icons.py（已有檔）"], ["Frozen", "AI", "generate_icons.py（已有檔）"], ["Poison", "AI", "generate_icons.py（已有檔）"], ["DarkErosion", "AI", "generate_icons.py（已有檔）"], ["InstantDeath", "AI", "generate_icons.py（已有檔）"], ["Paralysis", "AI", "generate_icons.py（已有檔）"], ["EnergySeal", "AI", "generate_icons.py（已有檔）"], ["SkillSeal", "AI", "generate_icons.py（已有檔）"], ["Bleed", "AI", "generate_icons.py（已有檔）"], ["Petrification", "AI", "generate_icons.py（已有檔）"], ["Dizzy", "AI", "generate_icons.py（已有檔）"], ["Cripple", "AI", "generate_icons.py（已有檔）"], ["Fear", "AI", "generate_icons.py（已有檔）"], ["ExtremeFear", "AI", "generate_icons.py（已有檔）"], ["BadLuck", "AI", "generate_icons.py（已有檔）"], ["MiningFatigue", "AI", "generate_icons.py（已有檔）"], ["OnFire", "NONE", "缺圖示"], ["VisionFog", "NONE", "缺圖示"], ["VisionBlack", "NONE", "缺圖示"], ["Blind", "NONE", "缺圖示"], ["Stagger", "NONE", "缺圖示"], ["Glowing", "NONE", "缺圖示"], ["Wither", "NONE", "缺圖示"], ["Rooted", "NONE", "缺圖示"], ["Dust", "NONE", "缺圖示"], ["Mirror", "NONE", "缺圖示"], ["SuperArmor", "AI", "generate_icons.py（已有檔）"], ["Ethereal", "AI", "generate_icons.py（已有檔）"], ["Invincible", "AI", "generate_icons.py（已有檔）"], ["BasicElemResist", "AI", "generate_icons.py（已有檔）"], ["AdvElemResist", "AI", "generate_icons.py（已有檔）"], ["Seal", "NONE", "缺圖示"], ["MoveBan", "NONE", "缺圖示"], ["AttackBan", "NONE", "缺圖示"], ["Unconscious", "NONE", "缺圖示"], ["Dejection", "NONE", "缺圖示"], ["Decadence", "NONE", "缺圖示"], ["Rage", "NONE", "缺圖示"], ["Madness", "NONE", "缺圖示"], ["Illusion", "NONE", "缺圖示"], ["Weakness", "NONE", "缺圖示"], ["Aging", "NONE", "缺圖示"], ["Curse", "NONE", "缺圖示"], ["Tracked", "NONE", "缺圖示"], ["CritWound", "NONE", "缺圖示"], ["Excitement", "NONE", "缺圖示"], ["Starvation", "NONE", "缺圖示"], ["Limp", "NONE", "缺圖示"], ["HandInjury", "NONE", "缺圖示"], ["Concussion", "NONE", "缺圖示"], ["InternalInjury", "NONE", "缺圖示"]];
+// <<END>>
+// <<AUTO:TERRAIN>>
+const TERRAIN = [["Air", "GEN", "空氣，不需要材質", "—", ""], ["Stone_Cobble", "AI", "repo 內有 M_Tile_Stone.uasset（推測配對）", "PM_Stone_Cobble（精確）", "有 ICO_Mat_Stone_Cobble.png（render_icons.py）"], ["Dirt_Dry", "AI", "repo 內有 M_Tile_Dirt.uasset（推測配對）", "PM_Dirt_Dry（精確）", "有 ICO_Mat_Dirt_Dry.png（render_icons.py）"], ["Grass", "AI", "repo 內有 M_Tile_Grass.uasset（精確）", "PM_Grass（精確）", "有 ICO_Mat_Grass.png（render_icons.py）"], ["Sand", "AI", "repo 內有 M_Tile_Sand.uasset（精確）", "PM_Sand（精確）", "有 ICO_Mat_Sand.png（render_icons.py）"], ["Water", "AI", "repo 內有 M_Tile_Water.uasset（精確）", "PM_Water（精確）", "有 ICO_Mat_Water.png（render_icons.py）"], ["Lava", "AI", "repo 內有 M_Tile_Lava.uasset（精確）", "PM_Lava（精確）", "有 ICO_Mat_Lava.png（render_icons.py）"], ["Wood", "AI", "repo 內有 M_Tile_Wood.uasset（精確）", "PM_Wood（精確）", "有 ICO_Mat_Wood.png（render_icons.py）"], ["Leaves", "AI", "repo 內有 M_Tile_Leaves.uasset（精確）", "PM_Leaves（精確）", "有 ICO_Mat_Leaves.png（render_icons.py）"], ["Ore_Iron", "AI", "repo 內有 M_Tile_Ore_Iron.uasset（精確）", "PM_Ore_Iron（精確）", "有 ICO_Mat_Ore_Iron.png（render_icons.py）"], ["Ore_Gold", "AI", "repo 內有 M_Tile_Ore_Gold.uasset（精確）", "PM_Ore_Gold（精確）", "有 ICO_Mat_Ore_Gold.png（render_icons.py）"], ["Fire", "AI", "repo 內有 M_Tile_Fire.uasset（精確）", "PM_Fire（精確）", "有 ICO_Mat_Fire.png（render_icons.py）"], ["Steam", "AI", "repo 內有 M_Tile_Steam.uasset（精確）", "PM_Steam（精確）", "有 ICO_Mat_Steam.png（render_icons.py）"], ["Ash", "AI", "repo 內有 M_Tile_Ash.uasset（精確）", "PM_Ash（精確）", "有 ICO_Mat_Ash.png（render_icons.py）"], ["Ore_Coal", "AI", "repo 內有 M_Tile_Ore_Coal.uasset（精確）", "PM_Ore_Coal（精確）", "有 ICO_Mat_Ore_Coal.png（render_icons.py）"], ["Ore_Copper", "AI", "repo 內有 M_Tile_Ore_Copper.uasset（精確）", "PM_Ore_Copper（精確）", "有 ICO_Mat_Ore_Copper.png（render_icons.py）"], ["Ore_MagicCrystal", "AI", "repo 內有 M_Tile_Ore_MagicCrystal.uasset（精確）", "PM_Ore_MagicCrystal（精確）", "有 ICO_Mat_Ore_MagicCrystal.png（render_icons.py）"], ["Fixture", "AI", "repo 內有 M_Tile_Fixture.uasset（精確）", "PM_Fixture（精確）", "有 ICO_Mat_Fixture.png（render_icons.py）"], ["FallenLeaf", "AI", "repo 內有 M_Tile_FallenLeaf.uasset（精確）", "PM_FallenLeaf（精確）", "有 ICO_Mat_FallenLeaf.png（render_icons.py）"], ["Ice", "AI", "repo 內有 M_Tile_Ice.uasset（精確）", "PM_Ice（精確）", "有 ICO_Mat_Ice.png（render_icons.py）"], ["Mist", "AI", "repo 內有 M_Tile_Mist.uasset（精確）", "PM_Mist（精確）", "有 ICO_Mat_Mist.png（render_icons.py）"], ["Miasma", "AI", "repo 內有 M_Tile_Miasma.uasset（精確）", "PM_Miasma（精確）", "有 ICO_Mat_Miasma.png（render_icons.py）"], ["Wood_Rotten", "AI", "repo 內有 M_Tile_Wood_Rotten.uasset（精確）", "PM_Wood_Rotten（精確）", "有 ICO_Mat_Wood_Rotten.png（render_icons.py）"], ["Ore_Tin", "AI", "repo 內有 M_Tile_Ore_Tin.uasset（精確）", "PM_Ore_Tin（精確）", "有 ICO_Mat_Ore_Tin.png（render_icons.py）"], ["Ore_Lead", "AI", "repo 內有 M_Tile_Ore_Lead.uasset（精確）", "PM_Ore_Lead（精確）", "有 ICO_Mat_Ore_Lead.png（render_icons.py）"], ["Ore_Silver", "AI", "repo 內有 M_Tile_Ore_Silver.uasset（精確）", "PM_Ore_Silver（精確）", "有 ICO_Mat_Ore_Silver.png（render_icons.py）"], ["Ore_Tungsten", "AI", "repo 內有 M_Tile_Ore_Tungsten.uasset（精確）", "PM_Ore_Tungsten（精確）", "有 ICO_Mat_Ore_Tungsten.png（render_icons.py）"], ["Ore_Platinum", "AI", "repo 內有 M_Tile_Ore_Platinum.uasset（精確）", "PM_Ore_Platinum（精確）", "有 ICO_Mat_Ore_Platinum.png（render_icons.py）"], ["Ore_Diamond", "AI", "repo 內有 M_Tile_Ore_Diamond.uasset（精確）", "PM_Ore_Diamond（精確）", "有 ICO_Mat_Ore_Diamond.png（render_icons.py）"], ["Ore_Sulfur", "AI", "repo 內有 M_Tile_Ore_Sulfur.uasset（精確）", "PM_Ore_Sulfur（精確）", "有 ICO_Mat_Ore_Sulfur.png（render_icons.py）"], ["Ore_Magnetite", "AI", "repo 內有 M_Tile_Ore_Magnetite.uasset（精確）", "PM_Ore_Magnetite（精確）", "有 ICO_Mat_Ore_Magnetite.png（render_icons.py）"], ["Obsidian", "AI", "repo 內有 M_Tile_Obsidian.uasset（精確）", "PM_Obsidian（精確）", "有 ICO_Mat_Obsidian.png（render_icons.py）"], ["Brick", "AI", "repo 內有 M_Tile_Brick.uasset（精確）", "PM_Brick（精確）", "有 ICO_Mat_Brick.png（render_icons.py）"], ["Sandstone", "AI", "repo 內有 M_Tile_Sandstone.uasset（精確）", "PM_Sandstone（精確）", "有 ICO_Mat_Sandstone.png（render_icons.py）"], ["Permafrost", "AI", "repo 內有 M_Tile_Permafrost.uasset（精確）", "PM_Permafrost（精確）", "有 ICO_Mat_Permafrost.png（render_icons.py）"], ["Ancient_Stone", "AI", "repo 內有 M_Tile_Ancient_Stone.uasset（精確）", "PM_Ancient_Stone（精確）", "有 ICO_Mat_Ancient_Stone.png（render_icons.py）"], ["Gravel", "AI", "repo 內有 M_Tile_Gravel.uasset（精確）", "PM_Gravel（精確）", "有 ICO_Mat_Gravel.png（render_icons.py）"], ["Glass", "AI", "repo 內有 M_Tile_Glass.uasset（精確）", "PM_Glass（精確）", "有 ICO_Mat_Glass.png（render_icons.py）"], ["Snow", "AI", "repo 內有 M_Tile_Snow.uasset（精確）", "PM_Snow（精確）", "有 ICO_Mat_Snow.png（render_icons.py）"], ["Red_Clay", "AI", "repo 內有 M_Tile_Red_Clay.uasset（精確）", "PM_Red_Clay（精確）", "有 ICO_Mat_Red_Clay.png（render_icons.py）"], ["Mud", "AI", "repo 內有 M_Tile_Mud.uasset（精確）", "PM_Mud（精確）", "有 ICO_Mat_Mud.png（render_icons.py）"], ["Moss", "AI", "repo 內有 M_Tile_Moss.uasset（精確）", "PM_Moss（精確）", "有 ICO_Mat_Moss.png（render_icons.py）"], ["Glow_Fungus", "AI", "repo 內有 M_Tile_Glow_Fungus.uasset（精確）", "PM_Glow_Fungus（精確）", "有 ICO_Mat_Glow_Fungus.png（render_icons.py）"], ["Water_Still", "AI", "repo 內有 M_Tile_Water_Still.uasset（精確）", "PM_Water（推測配對）", "有 ICO_Mat_Water_Still.png（render_icons.py）"], ["Torch", "AI", "repo 內有 M_Tile_Torch.uasset（精確）", "腳本沒有對應 PM", "有 ICO_Mat_Torch.png（render_icons.py）"], ["Wood_Cherry", "AI", "repo 內有 M_Tile_Wood_Cherry.uasset（精確）", "PM_Wood（推測配對）", "有 ICO_Mat_Wood_Cherry.png（render_icons.py）"], ["Leaves_Cherry", "AI", "repo 內有 M_Tile_Leaves_Cherry.uasset（精確）", "PM_Leaves（推測配對）", "有 ICO_Mat_Leaves_Cherry.png（render_icons.py）"], ["Crystal", "AI", "repo 內有 M_Tile_Crystal.uasset（精確）", "PM_Crystal（精確）", "有 ICO_Mat_Crystal.png（render_icons.py）"], ["Cobweb", "AI", "repo 內有 M_Tile_Cobweb.uasset（精確）", "腳本沒有對應 PM", "有 ICO_Mat_Cobweb.png（render_icons.py）"], ["Stalactite", "AI", "repo 內有 M_Tile_Stalactite.uasset（精確）", "腳本沒有對應 PM", "有 ICO_Mat_Stalactite.png（render_icons.py）"], ["Limestone", "AI", "repo 內有 M_Tile_Limestone.uasset（精確）", "PM_Limestone（精確）", "有 ICO_Mat_Limestone.png（render_icons.py）"]];
+// <<END>>
+// <<AUTO:PANEL_GROUPS>>
+const PANEL_GROUPS = [["mod", "修飾刻印", 87, "mod:attach_element、mod:attach_element:光、mod:attach_element:冰、mod:attach_element:土…"], ["act", "行動（技能因子）", 33, "act_area、act_area:around、act_area:beam、act_area:distant…"], ["calc", "運算", 24, "calc:and、calc:bin、calc:cmp、calc:comp…"], ["mana", "MP 類型", 18, "mana:ao_shu、mana:chao_neng、mana:fa_dao、mana:gai_nian…"], ["flow", "流程", 12, "flow_anchor、flow_broadcast、flow_call、flow_cast…"], ["attr", "屬性", 8, "attr:位置、attr:攻擊力、attr:最大血量、attr:移動速度…"], ["emb", "嵌入", 8, "emb:Branch、emb:Choice、emb:Define、emb:Energy…"], ["cmp", "比較", 6, "cmp:<、cmp:=、cmp:>、cmp:≠…"], ["ui", "介面按鈕", 6, "ui:back、ui:collapse、ui:err、ui:json…"], ["op", "運算符", 4, "op:×、op:÷、op:＋、op:－"], ["rp", "重複", 4, "rp:Count、rp:ForEachNearby、rp:Until、rp:While"], ["sub", "子項", 4, "sub:修飾、sub:分析、sub:流程、sub:行動"], ["tr", "觸發", 4, "tr:FallingEdge、tr:FirstTrue、tr:RisingEdge、tr:WhileTrue"], ["br", "分支", 3, "br:OddEven、br:Random、br:Sequential"], ["comp", "組合", 3, "comp:x、comp:y、comp:z"], ["form", "施放形態", 3, "form:Declare、form:Instant、form:Passive"], ["st", "狀態", 2, "st:施加、st:解除"], ["arms", "武器類別", 1, "arms"], ["count", "次數", 1, "count"], ["dest", "目標", 1, "dest"], ["plus", "加", 1, "plus"], ["radius", "半徑", 1, "radius"]];
+// <<END>>
+// <<AUTO:PANEL_UIB>>
+const PANEL_UIB = ["UIB_Tile", "UIB_TileHover", "UIB_TileLock", "UIB_TileAct", "UIB_TileFlow", "UIB_Btn", "UIB_BtnHover", "UIB_Switch", "UIB_Node", "UIB_NodeCrown", "UIB_Port", "UIB_PortGate", "UIB_TilePress", "UIB_SwitchKnob"];
+// <<END>>
+// <<AUTO:PANEL_UIMAT>>
+const PANEL_UIMAT = ["M_UI_GoldFrame", "M_UI_GradPanel", "M_UI_Halo", "M_UI_InnerShadow", "M_UI_RoundGlow", "M_UI_SoftGlow"];
+// <<END>>
+// <<AUTO:MOBS>>
+const MOBS = [["Humanoid", "所有 NPC（164 種族暫時共用）", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"], ["Beast_Melee", "EEnemyType::Melee 近戰", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"], ["Beast_Ranged", "EEnemyType::Ranged 遠程", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"], ["Beast_Patrol", "EEnemyType::Patrol 巡邏", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"], ["Beast_Heavy", "EEnemyType::Heavy 重裝", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"], ["WhiteBeast", "白獸通用（預留，程式還沒有白獸 Actor）", "AI", "generate_mobs.py（Blender 低多邊形、單色、每部位一根骨頭）", "repo 內有 FBX"]];
+// <<END>>
+// <<AUTO:SCENERY>>
+const SCENERY = [["Rock_Small", "裝飾（群系散布）", "/Game/Decorations/SM_Rock_Small", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Mushroom_Red", "裝飾（群系散布）", "/Game/Decorations/SM_Mushroom_Red", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Cactus", "裝飾（群系散布）", "/Game/Decorations/SM_Cactus", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Crystal_Blue", "裝飾（群系散布）", "/Game/Decorations/SM_Crystal_Blue", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Weed_Grass", "裝飾（群系散布）", "/Game/Decorations/SM_Weed_Grass", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Chest", "可放置物／碎片", "/Game/Placed/SM_Chest", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Workbench", "可放置物／碎片", "/Game/Placed/SM_Workbench", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Furnace", "可放置物／碎片", "/Game/Placed/SM_Furnace", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Anvil", "可放置物／碎片", "/Game/Placed/SM_Anvil", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"], ["Debris", "掉落碎片", "/Game/Placed/SM_Debris", "AI", "generate_scenery.py", "repo 內沒有 FBX（電腦端本機生成）"]];
+// <<END>>
+// 全專案目前沒有的另外一類（先記著，之後需要再開分頁）
+const NOTES = [
+ "音訊（音效、BGM）：asset/audio 目前是空的，程式裡也沒有播放聲音的呼叫；先不列進表格，需要時另開「音訊」分頁。",
+ "特效（Niagara）：目前只列在 3D 分頁的 M22；之後素材變多再獨立。",
+ "地圖與 Blueprint（MainMap、BP_Enemy、BT_Enemy 等）不是美術素材，不列入。"
+];
+
+// ───────────────────────────────────────────────────────────────
+const COLS = ["編號","分類","項目","用在哪","程式落點／登記表","路徑慣例","來源類型","來源細節","數量","依據","缺口與下一步","電腦端核對"];
+let tab = "overview", originFilter = "ALL", q = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function rowsOf(t){ return t === "models" ? MODELS : SPRITES; }
+function count(rows){ const o = {AI:0,EXT:0,NONE:0,GEN:0,UNK:0}; rows.forEach(r => o[r[6]]++); return o; }
+
+function renderNav(){
+  const items = [["overview","總覽"],["models","3D 素材（" + MODELS.length + "）"],["sprites","2D 素材（" + SPRITES.length + "）"],
+    ["items","物品逐項（" + ITEMS.length + "）"],["status","狀態圖示逐項（" + STATUS.length + "）"],["terrain","地形材質逐項（" + TERRAIN.length + "）"],
+    ["mobs","生物與場景模型（" + (MOBS.length + SCENERY.length) + "）"],["panel","技能面板素材"],["howto","欄位說明與更新方式"]];
+  $("#nav").innerHTML = items.map(([id,n]) => `<button data-t="${id}" class="${tab===id?"on":""}">${n}</button>`).join("");
+  $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; originFilter = "ALL"; subFilter = "ALL"; q = ""; render(); });
+}
+
+function legend(){
+  return `<div class="card"><h3>來源類型（每一項只會是其中一種）</h3><table><tbody>${Object.keys(ORIGIN).map(k =>
+    `<tr><td><span class="pill ${k}">${ORIGIN[k].name}</span></td><td>${ORIGIN[k].desc}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function overview(){
+  const m = count(MODELS), s = count(SPRITES);
+  const stat = (label, o) => `<div class="stat"><div class="note">${label}</div>` + Object.keys(ORIGIN).map(k =>
+    `<div><span class="pill ${k}">${ORIGIN[k].name}</span> <b>${o[k]}</b> 項</div>`).join("") + `</div>`;
+  return `<div class="card"><h2>總覽</h2>
+  <p class="note">一列代表「遊戲裡一個用到素材的地方」，不是一個檔案；「數量」欄才是檔案或項目數。數字全部由下面的資料算出，不是手填。</p>
+  <div class="grid">${stat("3D 素材（" + MODELS.length + " 個使用處）", m)}${stat("2D 素材（" + SPRITES.length + " 個使用處）", s)}</div></div>
+  <div class="card"><h3>目前的整體狀況（雲端讀程式與腳本得到，還沒對照實際 Content）</h3><ul>
+  <li><b>已有外部匯入</b>：玩家角色與 4 個動畫（Mixamo，你已確認；原始檔不進 git；下載日期與授權條款還沒有紀錄）、魔劍模型。</li>
+  <li><b>AI 建置（Blender／PIL／腳本）已涵蓋</b>：全部物品模型與圖示、地形材質圖示、生物模型（人型、四種魔獸、白獸）、結構與群系元件（裝飾、放置物、碎片、雜草）、技能面板素材、地形純色材質、物理材質。數量見各分頁；<span class="gap">這些的 uasset 與生成的 FBX／PNG 大多不進 git（由 <code>scripts/rebuild-assets.ps1</code> 重建），Content 是否真的匯入要電腦端核對</span>。</li>
+  <li><b>還沒有資產</b>：玩家其他動作、裝備與手持外觀、材質做成的工具與裝備（公式 ID）、其它生物（四足、鳥、史萊姆、Boss、神寵）、生物動畫、投射物與世界特效、操作臺、音訊、介面美術。</li>
+  <li><b>來源不明</b>：天空與雲。</li>
+  </ul></div>
+  ${legend()}
+  <div class="card"><h3>尚未列入</h3><ul>${NOTES.map(n => "<li>" + n + "</li>").join("")}</ul></div>`;
+}
+
+function table(rows){
+  const f = rows.filter(r => (originFilter === "ALL" || r[6] === originFilter) && (!q || r.join(" ").toLowerCase().includes(q)));
+  const chips = ["ALL", ...Object.keys(ORIGIN)].map(k =>
+    `<span class="chip ${originFilter===k?"on":""}" data-o="${k}">${k==="ALL"?"全部":ORIGIN[k].name}</span>`).join("");
+  const head = COLS.map(c => `<th>${c}</th>`).join("");
+  const body = f.map(r => "<tr>" + r.map((c, i) => {
+    if (i === 6) return `<td><span class="pill ${c}">${ORIGIN[c].name}</span></td>`;
+    if (i === 9) return `<td class="bas">${BASIS[c]}</td>`;
+    if (i === 8) return `<td class="num">${esc(c)}</td>`;
+    return `<td class="${[3,4,5,7,10].includes(i)?"wrap":""}">${esc(c)}</td>`;
+  }).join("") + `<td>未核對</td></tr>`).join("");
+  return `<div class="card"><div class="tools"><input id="q" placeholder="搜尋（項目、路徑、檔名）" value="${esc(q)}">${chips}</div>
+  <p class="note">顯示 ${f.length} ／ ${rows.length} 列。</p><div class="scroll"><table class="main"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+// ── 逐項表：通用 ──
+let subFilter = "ALL";
+function pill(k){ return `<span class="pill ${k}">${ORIGIN[k].name}</span>`; }
+function genericTable(cols, rows, pillCols, chips){
+  const f = rows.filter(r => (subFilter === "ALL" || chips.find(c => c[0] === subFilter)[2](r)) && (!q || r.join(" ").toLowerCase().includes(q)));
+  const chipHtml = [["ALL","全部"], ...chips].map(c => `<span class="chip ${subFilter===c[0]?"on":""}" data-s="${c[0]}">${c[1]}</span>`).join("");
+  return `<div class="card"><div class="tools"><input id="q" placeholder="搜尋" value="${esc(q)}">${chipHtml}</div>
+  <p class="note">顯示 ${f.length} ／ ${rows.length} 列。</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+  f.map(r => "<tr>" + r.map((c, i) => pillCols.includes(i) ? `<td>${pill(c)}</td>` : `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + `</tbody></table></div></div>`;
+}
+function itemsTab(){
+  const n = (i, v) => ITEMS.filter(r => r[i] === v).length;
+  return `<h2>物品逐項（模型與圖示）</h2><p class="note">資料由 <code>scripts/build_asset_table_data.py</code> 從 <code>ItemId.h</code>、<code>generate_models.py</code>、<code>generate_placeholders.py</code>、<code>generate_icons.py</code> 與 <code>asset/icons</code> 重算。模型：AI 建置 ${n(2,"AI")}、外部匯入 ${n(2,"EXT")}、佔位 ${n(2,"NONE")}；圖示：AI 建置 ${n(4,"AI")}、缺 ${n(4,"NONE")}。「AI 建置」指腳本已寫且已有檔／已列入腳本，Content 是否真的匯入要電腦端核對。</p>` +
+  genericTable(["EItemId","類別","模型來源","模型做法","圖示來源","圖示做法"], ITEMS, [2,4], [
+    ["mAI","模型：AI 建置", r => r[2]==="AI"], ["mEXT","模型：外部匯入", r => r[2]==="EXT"], ["mNONE","模型：佔位", r => r[2]==="NONE"],
+    ["iNONE","圖示：缺", r => r[4]==="NONE"], ["iUNK","圖示：來源不明", r => r[4]==="UNK"]]);
+}
+function statusTab(){
+  const miss = STATUS.filter(r => r[1] === "NONE").length;
+  return `<h2>異常狀態圖示逐項</h2><p class="note">共 ${STATUS.length} 種異常狀態（<code>AbnormalStatusId</code>），圖示缺 ${miss} 張。圖示命名慣例 <code>STA_{狀態 Id}</code>；2026-12 新增的飢餓、肢體傷殘等狀態都還沒有圖示。</p>` +
+  genericTable(["狀態 Id","圖示來源","說明"], STATUS, [1], [["miss","缺圖示", r => r[1]==="NONE"], ["has","已有圖示", r => r[1]!=="NONE"]]);
+}
+function terrainTab(){
+  return `<h2>地形材質逐項</h2><p class="note">共 ${TERRAIN.length} 種 <code>EMaterialType</code>。「repo 內有 M_Tile」只代表 repo 提交了該 uasset；實際 Content 以掃描結果為準。名稱配對含「推測配對」（例如 Stone_Cobble 對 M_Tile_Stone），請電腦端核對。全部是純色材質，沒有貼圖。</p>` +
+  genericTable(["EMaterialType","來源","純色材質（M_Tile_*）","物理材質（PM_*）","材質圖示（ICO_Mat_*）"], TERRAIN, [1], [["noTile","repo 內沒有 M_Tile", r => r[2].startsWith("repo 內沒有")], ["noPM","沒有 PM", r => r[3].startsWith("腳本沒有")]]);
+}
+function mobsTab(){
+  return `<h2>生物與場景模型</h2><p class="note">資料由 <code>scripts/build_asset_table_data.py</code> 從 <code>generate_mobs.py</code>、<code>generate_scenery.py</code> 與 repo 內的 FBX 重算。「repo 內有 FBX」只代表 FBX 已提交；匯入成 uasset 的狀態以電腦端掃描為準。</p>
+  <div class="card"><h3>生物（${MOBS.length}）</h3><div class="scroll"><table><thead><tr><th>登記鍵</th><th>給誰用</th><th>來源類型</th><th>來源細節</th><th>repo</th></tr></thead><tbody>${MOBS.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${pill(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("")}</tbody></table></div></div>
+  <div class="card"><h3>結構與群系元件（${SCENERY.length}）</h3><div class="scroll"><table><thead><tr><th>名稱</th><th>用途</th><th>路徑</th><th>來源類型</th><th>來源細節</th><th>repo</th></tr></thead><tbody>${SCENERY.map(r => `<tr><td>SM_${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${pill(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function panelTab(){
+  const tot = PANEL_GROUPS.reduce((a, r) => a + r[2], 0);
+  return `<h2>技能面板素材</h2><div class="card"><h3>面板圖示（SkEd_###.png，共 ${tot} 張）</h3><p class="note">來源：<code>scripts/gen-skill-icons.js</code> 從網頁原型的 SVG 路徑轉成 PNG（白線、透明底、128×128），AI 建置。依 manifest key 的前綴分組。</p>
+  <table><thead><tr><th>前綴</th><th>用途</th><th>張數</th><th>範例 key</th></tr></thead><tbody>${PANEL_GROUPS.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>
+  <div class="card"><h3>面板元件底圖（UIB_*，${PANEL_UIB.length} 張）</h3><p class="note">來源：<code>scripts/ui-bases.json</code> 定義、<code>scripts/capture-ui-bases.js</code> 從網頁原型截圖（AI 建置）。</p><p>${PANEL_UIB.join("、")}</p></div>
+  <div class="card"><h3>面板 UI 材質（M_UI_*，${PANEL_UIMAT.length} 個）</h3><p class="note">來源：<code>scripts/make_ui_materials.py</code>、<code>scripts/make_ui_glow_material.py</code>（AI 建置）。</p><p>${PANEL_UIMAT.join("、")}</p></div>`;
+}
+
+function howto(){
+  return `<div class="card"><h2>欄位說明與更新方式</h2>
+  <table><tbody>
+  <tr><td>編號</td><td>M＝3D（Model），S＝2D（Sprite）；新增列接著編號，不重用已刪除的編號。</td></tr>
+  <tr><td>程式落點／登記表</td><td>程式從哪裡讀這個素材。依 <code>docs/plan-asset-registry.md</code>，C++ 只用 enum／FName 查 DataAsset 登記表（<code>UGameAssetRegistry</code>、<code>USkEdAssetRegistry</code>、<code>UTileMaterialRegistry</code>、<code>UMobMeshRegistry</code>），不寫字串路徑；這欄標出還沒進登記表的地方。</td></tr>
+  <tr><td>來源類型</td><td>見總覽的五種。素材從一種換成另一種（例如佔位被外部模型取代）就改這一欄。</td></tr>
+  <tr><td>依據</td><td>雲端怎麼知道的：<b>讀過程式</b>、<b>讀過腳本</b>、<b>數過檔案</b>（數 repo 裡的檔案）、<b>推測</b>。雲端沒有 UE5，看不到實際 Content，所以所有列的「電腦端核對」現在都是「未核對」。</td></tr>
+  <tr><td>素材檔進不進 git</td><td>設計上<b>不進</b>：匯入後的 .uasset 與大部分生成的 FBX／PNG 由腳本重建（<code>scripts\\rebuild-assets.ps1</code>：Blender 生成 → 匯入 → 登記表）。目前進 git 的有 <code>asset/icons</code>、<code>asset/skill-editor-*</code>、<code>asset/3d/generated_mobs</code> 的 6 個 FBX 與 50 個 VoxelMaterials uasset。所以雲端看到的檔案比電腦端實際有的少。</td></tr>
+  <tr><td>電腦端核對</td><td>電腦端掃描 Content 之後，由雲端把「未核對」改成「已核對：存在／缺」，並補上實際來源檔與數量。</td></tr>
+  </tbody></table></div>
+  <div class="card"><h3>電腦端做一批素材之後怎麼更新</h3><ol>
+  <li>電腦端執行 <code>scripts\\run-editor-python.ps1 scripts\\scan_game_assets.py</code>（不用開 Editor 畫面；草稿，雲端寫的、還沒跑過）。它會列出 <code>/Game</code> 下每個資產的路徑、類型、<b>匯入來源檔名</b>（<code>AssetImportData</code>），輸出 <code>docs/素材記錄/content-scan.json</code>。</li>
+  <li>把 <code>content-scan.json</code> 與新增的素材來源（網址、授權、作者）一起 commit 推上來。</li>
+  <li>雲端讀 <code>content-scan.json</code>，更新本頁資料（來源類型、數量、核對狀態），重新發布 Artifact。判斷規則：匯入來源檔在 <code>asset/3d/generated</code> 或由 <code>generate_*.py</code>／<code>make_*.py</code> 產生的 → AI 建置；來源檔是外部下載的 → 外部匯入（需要你或電腦端補來源與授權）；程式引用但 Content 沒有 → 佔位或缺口。</li>
+  </ol></div>
+  <div class="card"><h3>外部素材的來源與授權紀錄</h3><p class="note">每一項外部匯入要記：來源網址、作者、授權、下載日期。查不到就寫「待確認」，不可留空或猜。授權欄是雲端憑印象寫的，<b>沒有逐條查證</b>，需要你或電腦端對照來源站目前的條款。</p>
+  <div class="scroll"><table><thead><tr><th>素材</th><th>來源</th><th>作者</th><th>授權</th><th>下載日期</th><th>原始檔位置</th></tr></thead><tbody>
+  <tr><td>玩家角色 SK_Player（Ch09_nonPBR.fbx）</td><td>Mixamo（https://www.mixamo.com）；你已確認</td><td>Adobe（Mixamo）</td><td>待確認：我記得是 Adobe 帳號下免費、可用於自己的專案（含商用），但不可把原始檔當素材單獨再散布；未逐條查證</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\characters（不進 git）</td></tr>
+  <tr><td>玩家動畫 4 個（Slow Run、Running、Fast Run、Punching）</td><td>Mixamo；你已確認</td><td>Adobe（Mixamo）</td><td>同上</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\action（不進 git）</td></tr>
+  <tr><td>魔劍 SM_DemonSword（Sword_A）</td><td>Epic 的 Fab（https://www.fab.com）免費素材；你已確認，商品頁網址待確認</td><td>待確認（商品頁上的作者）</td><td>待確認：Fab 免費商品各有各的授權（我印象有標準授權、CC 授權等，未查證），要看那個商品頁</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\real_object\\demon_sword（不進 git）</td></tr>
+  </tbody></table></div><p class="note">原始檔不進 git，這點也符合 Mixamo「不可單獨再散布原始檔」的限制；但打包出去的遊戲含有這些資產，發行前要再確認條款。</p></div>`;
+}
+
+function render(){
+  renderNav();
+  let h = "";
+  if (tab === "overview") h = overview();
+  else if (tab === "models") h = `<h2>3D 素材</h2>` + table(MODELS);
+  else if (tab === "sprites") h = `<h2>2D 素材</h2>` + table(SPRITES);
+  else if (tab === "items") h = itemsTab();
+  else if (tab === "status") h = statusTab();
+  else if (tab === "terrain") h = terrainTab();
+  else if (tab === "mobs") h = mobsTab();
+  else if (tab === "panel") h = panelTab();
+  else h = howto();
+  $("#view").innerHTML = h;
+  const qi = $("#q");
+  if (qi){ qi.oninput = e => { q = e.target.value.toLowerCase(); const p = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p,p); }; }
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => { if (c.dataset.s) subFilter = c.dataset.s; else originFilter = c.dataset.o; render(); });
+}
+render();
+</script>
+</body>
+</html>

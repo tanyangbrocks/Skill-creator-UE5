@@ -92,7 +92,10 @@ namespace WorldScale
     //   重力變強後，墜落傷害另用 ImpactDamage::FallDamage（常數依重力比例換算，墜落高度對傷害的關係不變）。
     constexpr float GravityCmPerSec2   = 3000.f;                               // 30 遊戲單位/s²
     constexpr float JumpHeightUnits    = 1.25f;                                // 遊戲單位
-    constexpr float JumpZVelocityCm    = 866.025f;                             // √(2 × 3000 × 125)
+    constexpr float JumpZVelocityCm    = 866.025f;
+    // 二段跳（2026-12-27）：在空中給 JumpZVelocity × 此倍率的向上速度；最高點 ≈ 一段跳最高點 + 一段跳高 × 倍率²（在一段跳頂點再跳時最高）
+    constexpr float DoubleJumpVelocityMult = 0.9f;
+    constexpr float DoubleJumpApexUnits    = JumpHeightUnits * (1.f + DoubleJumpVelocityMult * DoubleJumpVelocityMult);   // 約 2.26 格                             // √(2 × 3000 × 125)
     // 舊重力（Grain 16 時 980×6.25/30＝204.17 cm/s²）：墜落傷害常數是用它校準的
     constexpr float LegacyGravityCmPerSec2 = 980.f * 6.25f / 30.f;
     // GravityScale（相對 UE 世界重力 980 cm/s²）

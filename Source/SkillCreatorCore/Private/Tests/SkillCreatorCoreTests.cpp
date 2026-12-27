@@ -322,13 +322,20 @@ bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
     TestTrue(TEXT("240 格約 144 點"),
         FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
-    // 墜落專用（2026-12-25 新重力 30 單位/s²）：落下高度 → 傷害的關係與舊重力相同，且與 Grain 無關
+    // 墜落專用（2026-12-27：安全高度 2.5 格，與質量無關；起扣後每格約 11 點（質量 70））
     {
         const float GNew = WorldScale::GravityCmPerSec2 / WorldScale::TileSizeCm;   // tile/s²
-        TestEqual(TEXT("墜落：1.9 單位以內不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(1.8f), GNew)), 0.f);
-        TestTrue(TEXT("墜落：3 單位約 12 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(3.f), GNew)), 11.9f, 1.f));
-        TestTrue(TEXT("墜落：10 單位約 89 點"), FMath::IsNearlyEqual(ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(10.f), GNew)), 88.8f, 1.5f));
-        TestEqual(TEXT("正常跳高 1.25 單位落地不扣血"), ImpactDamage::FallDamage(Mass, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(WorldScale::JumpHeightUnits), GNew)), 0.f);
+        auto FallAt = [&](float M, float Units) { return ImpactDamage::FallDamage(M, ImpactDamage::FallSpeedFromHeight(WorldScale::Units(Units), GNew)); };
+        TestEqual(TEXT("墜落：2.4 格不扣血"), FallAt(Mass, 2.4f), 0.f);
+        TestTrue(TEXT("墜落：3 格約 5.5 點"), FMath::IsNearlyEqual(FallAt(Mass, 3.f), 5.5f, 0.6f));
+        TestTrue(TEXT("墜落：5 格約 27 點"), FMath::IsNearlyEqual(FallAt(Mass, 5.f), 27.4f, 1.f));
+        TestTrue(TEXT("墜落：10 格約 82 點"), FMath::IsNearlyEqual(FallAt(Mass, 10.f), 82.3f, 1.5f));
+        TestEqual(TEXT("正常跳高 1.25 格落地不扣血"), FallAt(Mass, WorldScale::JumpHeightUnits), 0.f);
+        // 二段跳最高點必須低於安全高度，而且任何質量都一樣（裝備變重也不會因為跳躍扣血）
+        TestTrue(TEXT("二段跳最高點 < 安全高度"), WorldScale::DoubleJumpApexUnits < ImpactDamage::FallSafeHeightUnits);
+        for (float M : { 50.f, 70.f, 120.f, 200.f })
+            TestEqual(TEXT("二段跳落地不扣血（各質量）"), FallAt(M, WorldScale::DoubleJumpApexUnits), 0.f);
+        TestTrue(TEXT("超過安全高度：質量越大傷害越大"), FallAt(140.f, 6.f) > FallAt(70.f, 6.f));
     }
     // 質量越大、速度越快，傷害越大
     const float V = ImpactDamage::FallSpeedFromHeight(160.f, G);
@@ -704,6 +711,29 @@ bool FNPCBehaviorRegistryTest::RunTest(const FString&)
         Seen.Add(D.SubtypeId);
         TestTrue(TEXT("半徑 >= 0、血量 > 0"), D.WanderRadiusUnits >= 0.f && D.MaxHp > 0.f);
     }
+    return true;
+}
+
+// 2026-12-27：橡木原木（砍樹掉落）→ 木材 4 個，徒手；木頭方塊顯示「木板」；木炭也吃橡木原木
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRecipeLogToPlankTest, "SkillCreatorCore.Recipe.LogToPlank",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRecipeLogToPlankTest::RunTest(const FString&)
+{
+    const FRecipeEntry* FromLog = nullptr; const FRecipeEntry* FromBlock = nullptr; const FRecipeEntry* CharLog = nullptr;
+    for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+    {
+        if (R.Output == EItemId::MaterialPlank && R.Inputs.Num() == 1)
+        {
+            if (R.Inputs[0].ItemId == EItemId::OakLog) FromLog = &R;
+            if (R.Inputs[0].ItemId == EItemId::BlockWood) FromBlock = &R;
+        }
+        if (R.Output == EItemId::MaterialCharcoal && R.Inputs.Num() == 1 && R.Inputs[0].ItemId == EItemId::OakLog) CharLog = &R;
+    }
+    TestTrue(TEXT("橡木原木 1 → 木材 4，徒手"), FromLog && FromLog->OutputCount == 4 && FromLog->Stations == 0);
+    TestTrue(TEXT("木板方塊 1 → 木材 4 仍在"), FromBlock && FromBlock->OutputCount == 4);
+    TestTrue(TEXT("橡木原木可燒木炭（熔爐）"), CharLog && CharLog->Stations == RecipeStation::Furnace);
+    TestEqual(TEXT("木頭方塊顯示木板"), FItemRegistry::Get(EItemId::BlockWood).DisplayName.ToString(), FString(TEXT("木板")));
+    TestEqual(TEXT("橡木原木名稱不變"), FItemRegistry::Get(EItemId::OakLog).DisplayName.ToString(), FString(TEXT("橡木原木")));
     return true;
 }
 
