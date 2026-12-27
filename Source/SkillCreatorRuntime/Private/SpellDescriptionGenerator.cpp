@@ -19,6 +19,8 @@ FString FSpellDescriptionGenerator::ColorName(uint8 C)
     case EEngraveColor::Yellow:    return TEXT("黃·限制");
     case EEngraveColor::Elemental: return TEXT("元素");
     case EEngraveColor::Law:       return TEXT("法則");
+    case EEngraveColor::Projectile: return TEXT("青·投射物");
+    case EEngraveColor::Technique:  return TEXT("赭·戰技");
     default:                       return TEXT("未知");
     }
 }

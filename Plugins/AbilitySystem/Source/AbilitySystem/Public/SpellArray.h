@@ -35,6 +35,9 @@ enum class EEngraveColor : uint8
     Yellow    UMETA(DisplayName="黃（能力限制）"),    // 能力限制
     Elemental UMETA(DisplayName="元素"),              // 屬性刻印（11 元素）
     Law       UMETA(DisplayName="法則"),              // 法則刻印（時間/空間/造化等）
+    // 2026-12-27 新增（尾端追加）：只對特定動作有效果的修飾刻印類型
+    Projectile UMETA(DisplayName="青（投射物修飾）"),  // 穿透、軌跡記錄、軌跡回播；裝在投射物上才有效果，其他也能裝、只是沒效果
+    Technique  UMETA(DisplayName="赭（戰技修飾）"),    // 戰技專用的修飾；目前還沒有刻印歸這類
 };
 
 // 刻印縮放曲線類型（對應 Godot ScalingType.cs）

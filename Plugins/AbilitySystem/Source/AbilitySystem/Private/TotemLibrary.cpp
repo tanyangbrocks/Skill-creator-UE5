@@ -196,7 +196,6 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         //  穿透＝投射物可穿過的敵人數；固定傷害＝不吃攻擊力／防禦／減傷、吃抗性的固定數字；真實傷害＝全不吃；
         //  暴擊機率＝加在暴擊率上；持續傷害（原連續傷害）、多段攻擊、無視防禦（物理／能量）、無視抗性（各元素與法則）為選單刻印，
         //  各選項是下面迴圈註冊的獨立刻印（編號 white_ignore_def_*、white_ignore_res_*、white_chain_*），由 NodeContent 的選單換回。
-        Add(TEXT("white_pen"),        TEXT("穿透"),     GC::White, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("white_fixed"),      TEXT("固定傷害"), GC::White, SC::Linear,     5.f,  0.f, 2);
         Add(TEXT("white_true"),       TEXT("真實傷害"), GC::White, SC::Linear,     5.f,  0.f, 4);   // 【我補的】成本待確認
         Add(TEXT("white_crit"),       TEXT("暴擊機率"), GC::White, SC::Hyperbolic, 1.5f, 0.f, 3);
@@ -246,8 +245,6 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("blue_condition_trigger"), TEXT("條件觸發"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_no_interrupt"),      TEXT("不可打斷"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_quick_cancel"),      TEXT("快速取消"), GC::Blue, SC::Linear, 0.1f,  0.f, 2);
-        Add(TEXT("blue_track_trail"),       TEXT("軌跡記錄"), GC::Blue, SC::Linear, 0.5f,  1.f, 4);
-        Add(TEXT("blue_track_replay"),      TEXT("軌跡回播"), GC::Blue, SC::Linear, 0.5f,  1.f, 6);
 
         // ── 紅：侵略效果 ── Godot TotemLibrary.cs:106-121
         Add(TEXT("red_stun"),           TEXT("暈眩機率"),     GC::Red, SC::Hyperbolic, 2.0f, 0.f, 4);
@@ -303,6 +300,11 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("yellow_range"),         TEXT("射程限制"),   GC::Yellow, SC::Linear, 1.f, 0.f, 4, true);
         Add(TEXT("yellow_hp_cost"),       TEXT("HP代價"),     GC::Yellow, SC::Linear, 2.f, 5.f, 8, true);
         Add(TEXT("yellow_use_condition"), TEXT("使用條件"),   GC::Yellow, SC::Linear, 1.f, 0.f, 6, true);
+        // ── 投射物修飾（2026-12-27 新類型）：裝在投射物上才有效果，裝在別處可以、只是沒效果 ──
+        Add(TEXT("white_pen"),          TEXT("穿透"),     GC::Projectile, SC::Linear,     1.f,  0.f, 2);
+        Add(TEXT("blue_track_trail"),   TEXT("軌跡記錄"), GC::Projectile, SC::Linear,     0.5f, 1.f, 4);
+        Add(TEXT("blue_track_replay"),  TEXT("軌跡回播"), GC::Projectile, SC::Linear,     0.5f, 1.f, 6);
+        // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
         for (const FOptionValue& St : FTotemLibrary::NegativeCostStatuses())   // 負面代價：選單＝給自己附加哪個異常狀態，點數＝持續秒數
         {
             Add(*FString::Printf(TEXT("yellow_negative_cost_%s"), *St.Option.ToString()),
