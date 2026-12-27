@@ -4,6 +4,7 @@
 #include "SkillChant.h"
 #include "NodeContent.h"
 #include "SpellSlotSync.h"
+#include "SpellCompiler.h"
 #include "TotemLibrary.h"
 
 // 詠唱刻印的純邏輯：點數、檢查、比對、文字貫穿降階與重建插槽（docs/plan-chant-engraving.md）
@@ -65,16 +66,29 @@ bool FSkillChantLoweringTest::RunTest(const FString&)
     FSpellArray Spell;
     Spell.SetBlocks(MoveTemp(Low.Blocks));
     FSpellSlotSync::SyncSlotsFromBlocksDeep(Spell);
+    // 詠唱在動作之前（執行到動作前才問）→ 重建插槽時前面沒有圖騰，歸全域刻印；文字與當場算的點數都要在
     bool bFound = false;
-    for (const FSpellSlot& S : Spell.Slots)
-        for (const FEngraveData& Eng : S.LocalEngravings)
-            if (Eng.EngraveId == TEXT("yellow_chant_type"))
-            {
-                bFound = true;
-                TestEqual(TEXT("文字貫穿到刻印"), Eng.ChantText, FString(TEXT("火焰之矛")));
-                TestEqual(TEXT("點數由文字當場算（忽略畫面上存的 99）"), Eng.Points, 2);
-            }
-    TestTrue(TEXT("詠唱成為劍技插槽的局部刻印"), bFound);
+    for (const FEngraveData& Eng : Spell.GlobalEngravings)
+        if (Eng.EngraveId == TEXT("yellow_chant_type"))
+        {
+            bFound = true;
+            TestEqual(TEXT("文字貫穿到刻印"), Eng.ChantText, FString(TEXT("火焰之矛")));
+            TestEqual(TEXT("點數由文字當場算（忽略畫面上存的 99）"), Eng.Points, 2);
+        }
+    TestTrue(TEXT("詠唱刻印有留下來"), bFound);
+
+    // 編譯：ChantWait 要排在叫出劍技動作（InvokeTotem）之前
+    TMap<FName, FName> SlotMap;
+    for (int32 i = 0; i < Spell.Slots.Num(); ++i) SlotMap.Add(Spell.Slots[i].TotemId, FName(*FString::Printf(TEXT("slot_%d"), i)));
+    const TArray<FInstruction> Code = FSpellCompiler::Compile(*Spell.Blocks, SlotMap);
+    int32 ChantAt = INDEX_NONE, InvokeAt = INDEX_NONE;
+    for (int32 i = 0; i < Code.Num(); ++i)
+    {
+        if (Code[i].OpCode == EOpCode::ChantWait && ChantAt == INDEX_NONE) ChantAt = i;
+        if (Code[i].OpCode == EOpCode::InvokeTotem && InvokeAt == INDEX_NONE) InvokeAt = i;
+    }
+    TestTrue(TEXT("編出了 ChantWait"), ChantAt != INDEX_NONE);
+    TestTrue(TEXT("詠唱在動作之前"), InvokeAt == INDEX_NONE || ChantAt < InvokeAt);
 
     // 沒填咒語要報錯
     FSpellGraphContents C2;

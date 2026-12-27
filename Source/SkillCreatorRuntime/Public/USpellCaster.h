@@ -108,27 +108,17 @@ public:
     static void CollectChants(const FSpellArray& Spell, TArray<FChantReq>& Out);
     // 技能欄位 → 施放用的按鍵組合（U、I、O、P 的組合；對應 ASkillCreatorCharacter 的施放判斷）
     static void SkillKeysForSlot(int32 SlotIndex, TArray<FKey>& Out);
-    bool IsChanting() const { return PendingChant.IsValid(); }
+    bool IsChanting() const { return ChantWidget.IsValid(); }
     // 取消詠唱（長按取消、被打斷）：技能直接取消，不退 MP
     void CancelChant(const FString& Why);
 
 private:
-    // 詠唱進行中的施放：MP 已扣、技能還沒生效；詠唱全部通過才繼續，取消就丟掉（不退 MP）
-    struct FPendingChantCast
-    {
-        FSpellArray Spell;
-        TArray<FInstruction> Code;
-        int32 StageNo = 1;
-        float MpCost = 0.f;
-        TArray<FChantReq> Chants;
-        int32 Index = 0;
-    };
-    TSharedPtr<FPendingChantCast> PendingChant;
+    // 詠唱（2026-12-27）：執行到詠唱刻印才問。VM 遇到 ChantWait 就停在 WaitingChant，每幀在 Tick 輪詢、彈出視窗；
+    // 通過 → ResolveChant(true) 繼續；取消 → ResolveChant(false) 移除該執行（不退 MP）。
     TWeakObjectPtr<class UChantInputWidget> ChantWidget;
     int32 LastCastSlotIndex = -1;
-    void BeginChant(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float MpCost, const TArray<FChantReq>& Chants);
-    void AskNextChant();
-    // 詠唱通過後（或沒有詠唱）真正施放技能效果：後段、投射物、接觸、直接施放
+    void PollChant();
+    // 真正施放技能效果：後段、投射物、接觸、直接施放
     bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
     APlayerController* GetOwnerPlayerController() const;
 

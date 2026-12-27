@@ -18,7 +18,43 @@ void FSpellRunner::Submit(TUniquePtr<FExecutionContext> Ctx, float MpCost)
 
 void FSpellRunner::PruneAll()
 {
+    ChantCtx = nullptr;
     ActiveContexts.Empty();
+}
+
+bool FSpellRunner::PopChantRequest(FChantRequest& Out)
+{
+    if (ChantCtx) return false;   // 一次只問一個
+    for (FActiveEntry& E : ActiveContexts)
+    {
+        if (!E.Ctx || E.Ctx->State != EExecutionState::WaitingChant || E.Ctx->bChantAsked) continue;
+        E.Ctx->bChantAsked = true;
+        ChantCtx = E.Ctx.Get();
+        Out.Mode = E.Ctx->PendingChantMode;
+        Out.Text = E.Ctx->PendingChantText;
+        Out.OwnerTag = E.Ctx->OwnerTag;
+        return true;
+    }
+    return false;
+}
+
+void FSpellRunner::ResolveChant(bool bSuccess)
+{
+    FExecutionContext* Target = ChantCtx;
+    ChantCtx = nullptr;
+    if (!Target) return;
+    for (int32 i = 0; i < ActiveContexts.Num(); ++i)
+    {
+        if (ActiveContexts[i].Ctx.Get() != Target) continue;
+        if (bSuccess)
+        {
+            Target->State = EExecutionState::Running;
+            Target->bChantAsked = false;
+            ++Target->PC;   // 跳過詠唱這條指令
+        }
+        else ActiveContexts.RemoveAt(i);   // 取消：整個執行直接移除，不退 MP
+        return;
+    }
 }
 
 int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
@@ -27,6 +63,7 @@ int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
     for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
     {
         if (!ActiveContexts[i].Ctx || ActiveContexts[i].Ctx->OwnerTag != Tag) continue;
+        if (ActiveContexts[i].Ctx.Get() == ChantCtx) ChantCtx = nullptr;
         if (bRefund && ActiveContexts[i].MpCost > 0.f && OnMpRefund) OnMpRefund(ActiveContexts[i].MpCost);
         ActiveContexts.RemoveAt(i);
         ++Removed;
@@ -51,6 +88,7 @@ void FSpellRunner::PruneAfter(float MaxAgeSeconds)
             // C-5 修正：退還已扣除 MP（對應 Godot SpellRunner.cs:118 s.Player.Mp += s.MpCost）
             if (ActiveContexts[i].MpCost > 0.f && OnMpRefund)
                 OnMpRefund(ActiveContexts[i].MpCost);
+            if (ActiveContexts[i].Ctx.Get() == ChantCtx) ChantCtx = nullptr;
             ActiveContexts.RemoveAt(i);
         }
     }
@@ -74,7 +112,12 @@ void FSpellRunner::Tick(float DeltaTime)
         ActiveContexts[i].ElapsedTime += DeltaTime;
         Advance(ActiveContexts[i], DeltaTime);
         if (ActiveContexts[i].Ctx->IsFinished())
-            ActiveContexts.RemoveAt(i);
+        {
+            TFunction<void()> Done = MoveTemp(ActiveContexts[i].Ctx->OnFinished);   // 先取出再移除；回呼可能提交新的執行
+            if (ActiveContexts[i].Ctx->State == EExecutionState::Completed && Done) Done();
+            if (ActiveContexts.IsValidIndex(i) && ActiveContexts[i].Ctx && ActiveContexts[i].Ctx->IsFinished())
+                ActiveContexts.RemoveAt(i);
+        }
     }
 }
 
@@ -96,6 +139,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
             Ctx.State == EExecutionState::WaitingFrames      ||
             Ctx.State == EExecutionState::WaitingSignal      ||
             Ctx.State == EExecutionState::WaitingChoice      ||
+            Ctx.State == EExecutionState::WaitingChant       ||
             Ctx.State == EExecutionState::WaitingCondition   ||
             Ctx.State == EExecutionState::WaitingRisingEdge  ||
             Ctx.State == EExecutionState::WaitingFallingEdge) break;

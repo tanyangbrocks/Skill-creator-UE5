@@ -1,4 +1,5 @@
 #include "SpellCompiler.h"
+#include "SkillChant.h"
 #include "BlockType.h"
 #include "NumExpr.h"
 
@@ -506,8 +507,19 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         // ── 純 UI 積木（不產生指令）──────────────────────────────
         case EBlockType::Discard:
         case EBlockType::EffectLabel:
-        case EBlockType::Engraving:
             break;
+        // 刻印積木：多半是設計時標記；詠唱刻印要在「執行到這裡」才要求詠唱（2026-12-27），所以編成 ChantWait
+        case EBlockType::Engraving:
+        {
+            FEngravingBlockArgs EA; ReadArgs(Block, EA);
+            SkillChant::EMode ChantMode;
+            if (SkillChant::ModeFromEngraveId(EA.EngraveId, ChantMode) && !EA.Text.IsEmpty())
+            {
+                FChantWaitArgs W; W.Mode = (uint8)ChantMode; W.Text = EA.Text;
+                Code.Add(MakeI(EOpCode::ChantWait, W));
+            }
+            break;
+        }
 
         // ── If / Evaluate（條件分支）──────────────────────────────
         case EBlockType::If:

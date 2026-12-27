@@ -119,6 +119,7 @@ namespace
             const FActionEntry& A = C.Actions[a];
             const FString Where = FString::Printf(TEXT("第 %d 個動作"), a + 1);
             const int32 Before = P.Blocks.Num();
+            int32 ChantInserted = 0;   // 詠唱刻印要排在動作之前，記下插入了幾個
             bool bOk = true;
 
             if (!A.MergedId.IsNone() || !A.LegacyActionId.IsNone())
@@ -204,7 +205,10 @@ namespace
                         bOk = false;
                         continue;
                     }
-                    P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
+                    if (SkillChant::IsChantEngraveId(LegacyId))
+                        P.Blocks.Insert(BlockWithArgs(EBlockType::Engraving, EA), Before + ChantInserted++);   // 詠唱在動作之前：執行到這個動作前先問
+                    else
+                        P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
             }
             if (!bOk) P.Blocks.SetNum(Before);   // 有問題的動作整個不輸出

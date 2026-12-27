@@ -142,13 +142,13 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) return false;
 
     // 詠唱進行中：不能同時放別的技能
-    if (PendingChant.IsValid()) return false;
-    // 詠唱（只在新的一串開始時要求）：發聲詠唱需要語音辨識引擎（階段 B 才接），沒有就不能放（還沒扣 MP）
-    TArray<FChantReq> Chants;
+    if (ChantWidget.IsValid()) return false;
+    TArray<FChantReq> GateChants;
+    // 發聲詠唱需要語音辨識引擎（階段 B 才接），沒有就不能放（還沒扣 MP）；輸入詠唱則是執行到刻印才問（VM 的 ChantWait）
     if (bNewSession && IsPlayerCaster())
     {
-        CollectChants(Spell, Chants);
-        for (const FChantReq& C : Chants)
+        CollectChants(Spell, GateChants);
+        for (const FChantReq& C : GateChants)
             if (C.Mode == SkillChant::EMode::Voice)
             {
                 UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("這台電腦還不能發聲詠唱（語音辨識還沒接上）"));
@@ -196,11 +196,34 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
 
-    // 詠唱：MP 已扣；輸入詠唱全部通過才真正放出效果，長按取消就直接取消（不退 MP）
-    if (Chants.Num() > 0)
+    // 投射物容器不經過虛擬機：有詠唱刻印時，先跑一個只含詠唱的小執行，問完才放出投射物（2026-12-27）。
+    // 其他容器的詠唱刻印在虛擬機裡「執行到刻印的位置」才問。
+    if (StageNo == 1 && Spell.Container == EContainerType::Projectile && GateChants.Num() > 0)
     {
-        BeginChant(Spell, Code, StageNo, TotalMpCost, Chants);
-        return true;
+        TArray<TUniquePtr<FBlockNode>> GateBlocks;
+        for (const FChantReq& C : GateChants)
+        {
+            FEngravingBlockArgs EA;
+            EA.EngraveId = (C.Mode == SkillChant::EMode::Voice) ? FName(TEXT("yellow_chant_voice")) : FName(TEXT("yellow_chant_type"));
+            EA.Text = C.Text;
+            TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
+            B->Type = EBlockType::Engraving;
+            B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FEngravingBlockArgs>(EA));
+            GateBlocks.Add(MoveTemp(B));
+        }
+        const TArray<FInstruction> GateCode = FSpellCompiler::Compile(GateBlocks, TMap<FName, FName>());
+        if (TUniquePtr<FExecutionContext> Gate = BuildContext(Spell, GateCode))
+        {
+            TWeakObjectPtr<USpellCaster> WeakThis(this);
+            const TSharedRef<FSpellArray> SpellCopy = MakeShared<FSpellArray>(Spell);
+            const TSharedRef<TArray<FInstruction>> CodeCopy = MakeShared<TArray<FInstruction>>(Code);
+            Gate->OnFinished = [WeakThis, SpellCopy, CodeCopy, StageNo, TotalMpCost]()
+            {
+                if (USpellCaster* Self = WeakThis.Get()) Self->ExecuteCastEffects(*SpellCopy, *CodeCopy, StageNo, TotalMpCost);
+            };
+            Runner.Submit(MoveTemp(Gate), 0.f);
+            return true;
+        }
     }
     return ExecuteCastEffects(Spell, Code, StageNo, TotalMpCost);
 }
@@ -348,52 +371,37 @@ APlayerController* USpellCaster::GetOwnerPlayerController() const
     return GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 }
 
-void USpellCaster::BeginChant(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float MpCost, const TArray<FChantReq>& Chants)
+void USpellCaster::PollChant()
 {
-    PendingChant = MakeShared<FPendingChantCast>();
-    PendingChant->Spell = Spell;
-    PendingChant->Code = Code;
-    PendingChant->StageNo = StageNo;
-    PendingChant->MpCost = MpCost;
-    PendingChant->Chants = Chants;
-    PendingChant->Index = 0;
-    AskNextChant();
-}
-
-void USpellCaster::AskNextChant()
-{
-    if (!PendingChant.IsValid()) return;
-    if (PendingChant->Index >= PendingChant->Chants.Num())
+    if (ChantWidget.IsValid()) return;   // 已經有一個在問
+    FSpellRunner::FChantRequest Req;
+    if (!Runner.PopChantRequest(Req)) return;
+    if (Req.Mode != (uint8)SkillChant::EMode::Type)
     {
-        // 全部通過：真正放出技能效果
-        const TSharedPtr<FPendingChantCast> Done = PendingChant;
-        PendingChant.Reset();
-        ExecuteCastEffects(Done->Spell, Done->Code, Done->StageNo, Done->MpCost);
+        // 發聲詠唱：施放前已擋（沒有辨識引擎）；萬一走到這裡就取消，不卡住
+        UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("這台電腦還不能發聲詠唱（語音辨識還沒接上）"));
+        Runner.ResolveChant(false);
         return;
     }
-    const FChantReq& Req = PendingChant->Chants[PendingChant->Index];
     TArray<FKey> Keys;
     SkillKeysForSlot(LastCastSlotIndex, Keys);
     TWeakObjectPtr<USpellCaster> WeakThis(this);
-    const FString Title = FString::Printf(TEXT("詠唱（%d/%d）：請輸入咒語"), PendingChant->Index + 1, PendingChant->Chants.Num());
-    UChantInputWidget* W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), Title, Req.Text, Keys,
+    UChantInputWidget* W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), TEXT("詠唱：請輸入咒語"), Req.Text, Keys,
         [WeakThis](bool bSuccess)
         {
             USpellCaster* Self = WeakThis.Get();
-            if (!Self || !Self->PendingChant.IsValid()) return;
-            if (bSuccess) { ++Self->PendingChant->Index; Self->AskNextChant(); }
-            else { Self->PendingChant.Reset(); Self->ChantWidget.Reset(); }   // 長按取消：技能直接取消，不退 MP
+            if (!Self) return;
+            Self->ChantWidget.Reset();
+            Self->Runner.ResolveChant(bSuccess);   // 通過：繼續執行；取消：整個執行移除，不退 MP
         });
     ChantWidget = W;
-    if (!W) PendingChant.Reset();   // 開不起視窗（沒有玩家控制器）：取消這次施放
+    if (!W) Runner.ResolveChant(false);   // 開不起視窗（沒有玩家控制器）：取消
 }
 
 void USpellCaster::CancelChant(const FString& Why)
 {
-    if (!PendingChant.IsValid()) return;
-    PendingChant.Reset();   // 先清掉，視窗的回呼就不會再處理
-    if (UChantInputWidget* W = ChantWidget.Get()) W->CancelBy(Why);
-    ChantWidget.Reset();
+    if (UChantInputWidget* W = ChantWidget.Get()) W->CancelBy(Why);   // 視窗的回呼會呼叫 ResolveChant(false)
+    else if (Runner.IsChantPending()) Runner.ResolveChant(false);
 }
 
 void USpellCaster::SwitchSlot(int32 Idx)
@@ -1436,7 +1444,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         bInterruptPending = false;
         if (!IsCastingNoInterrupt())
         {
-            if (PendingChant.IsValid()) CancelChant(TEXT("詠唱被打斷了"));
+            if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
             Runner.PruneAll();   // 不退 MP
             for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
                 if (KV.Value.Stage.IsActive()) { KV.Value.Stage.Current = 0; OnSkillSessionEnded(KV.Value); }
@@ -1461,6 +1469,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
 
     SpellHost::ClearSignalsForNewFrame();
     Runner.Tick(DeltaTime);
+    PollChant();   // 有執行停在詠唱刻印：彈出詠唱視窗（2026-12-27）
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -1555,7 +1564,6 @@ void USpellCaster::NotifyInterrupted()
 
 bool USpellCaster::IsCastingNoInterrupt() const
 {
-    if (PendingChant.IsValid() && PendingChant->Spell.ModifyConfig.bNoInterrupt) return true;
     for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
         if (KV.Value.Cfg.bNoInterrupt && (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0)) return true;
     return false;
@@ -1639,6 +1647,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
     Ctx->Globals = GetSharedGlobalState();
     Ctx->OwnerTag = FName(*SkillKeyOf(Spell));   // 這個執行屬於哪個技能（快速取消、不可打斷用）
+    if (IsPlayerCaster()) Ctx->RequestChantFn = []() {};   // 玩家的執行遇到詠唱刻印要停下來問（Tick 輪詢）；NPC 沒設＝直接放行
 
     // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
     const FSpellHostEnv Env = MakeHostEnv();
