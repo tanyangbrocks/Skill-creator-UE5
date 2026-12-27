@@ -162,7 +162,8 @@ void ASkillCreatorCharacter::BeginPlay()
             {
                 const FVector P = GetActorLocation();
                 const float R = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
-                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs Player=(%.0f,%.0f,%.0f) Radius=%.0f"), Delay, P.X, P.Y, P.Z, R);
+                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs Player=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 Radius=%.0f公分＝%.1f格（UE 世界座標：X 東西、Y 南北、Z 高度；1 格＝100 公分）"),
+                    Delay, P.X, P.Y, P.Z, P.X / 100.f, P.Y / 100.f, P.Z / 100.f, R, R / 100.f);
                 int32 N = 0;
                 for (TActorIterator<AActor> It(GetWorld()); It; ++It)
                 {
@@ -177,9 +178,10 @@ void ASkillCreatorCharacter::BeginPlay()
                         const FString MeshName = Cast<UStaticMeshComponent>(C) && Cast<UStaticMeshComponent>(C)->GetStaticMesh()
                             ? Cast<UStaticMeshComponent>(C)->GetStaticMesh()->GetPathName() : TEXT("-");
                         if (MeshName == TEXT("-") && !Cast<USkeletalMeshComponent>(C)) continue;  // 只列有網格的
-                        UE_LOG(LogTemp, Warning, TEXT("[FloatDiag]   %s / %s / %s mesh=%s loc=(%.0f,%.0f,%.0f) dist=%.0f dZ=%.0f scale=%s"),
+                        UE_LOG(LogTemp, Warning, TEXT("[FloatDiag]   %s / %s / %s mesh=%s loc=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 dist=%.0f公分＝%.2f格 dZ=%.0f公分＝%.2f格 scale=%s"),
                             *A->GetClass()->GetName(), *A->GetName(), *C->GetName(), *MeshName,
-                            L.X, L.Y, L.Z, FVector::Dist(L, P), L.Z - P.Z, *C->GetComponentScale().ToString());
+                            L.X, L.Y, L.Z, L.X / 100.f, L.Y / 100.f, L.Z / 100.f,
+                            FVector::Dist(L, P), FVector::Dist(L, P) / 100.f, L.Z - P.Z, (L.Z - P.Z) / 100.f, *C->GetComponentScale().ToString());
                         ++N;
                     }
                 }
