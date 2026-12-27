@@ -65,8 +65,8 @@ const BASIS = { code: "讀過程式", script: "讀過腳本", guess: "推測", d
 // 「電腦端核對」欄由 coreState 另外對照（現在全部「未核對」）
 // ───────────────────────────────────────────────────────────────
 const MODELS = [
- ["M01","角色","玩家角色模型 SK_Player","玩家身體（第三人稱）","ASkillCreatorCharacter.cpp:149；登記表 UGameAssetRegistry.PlayerMesh","/Game/Characters/Player/SK_Player","EXT","import_assets.py 匯入：原始檔 C:\\SkillCreatorUE5\\asset\\3d\\characters\\Ch09_nonPBR.fbx（不進 git；Ch09 是 Mixamo 角色命名慣例，來源與授權待你確認）","1","code","確認 Content 是否有此資產；記錄來源網址與授權"],
- ["M02","角色","玩家動畫（走、跑、快跑、揮拳）","玩家移動與近戰","ASkillCreatorCharacter.cpp:160-163；登記表 PlayerAnims","/Game/Characters/Player/Anim/AS_Walk、AS_Run、AS_FastRun、AS_Punch","EXT","import_assets.py：asset/3d/action 的 Slow Run／Running／Fast Run／Punching.fbx（電腦端文件稱 Mixamo 動作；原始檔不進 git；授權待確認）","4","code","同上"],
+ ["M01","角色","玩家角色模型 SK_Player","玩家身體（第三人稱）","ASkillCreatorCharacter.cpp:149；登記表 UGameAssetRegistry.PlayerMesh","/Game/Characters/Player/SK_Player","EXT","import_assets.py 匯入：原始檔 C:\\SkillCreatorUE5\\asset\\3d\\characters\\Ch09_nonPBR.fbx（不進 git；你確認是 Mixamo；見「欄位說明」的外部素材紀錄）","1","code","確認 Content 是否有此資產；補下載日期與授權條款"],
+ ["M02","角色","玩家動畫（走、跑、快跑、揮拳）","玩家移動與近戰","ASkillCreatorCharacter.cpp:160-163；登記表 PlayerAnims","/Game/Characters/Player/Anim/AS_Walk、AS_Run、AS_FastRun、AS_Punch","EXT","import_assets.py：asset/3d/action 的 Slow Run／Running／Fast Run／Punching.fbx（你確認是 Mixamo；原始檔不進 git；見外部素材紀錄）","4","code","同上"],
  ["M03","角色","玩家其他動作","待機、跳躍、落下、蹲、滑鏟、翻滾、游泳、涉水、受傷、死亡、施法、吃東西","程式只載入上面 4 個動畫，沒有找到其他動畫的載入","—","NONE","目前沒有這些動畫（遊戲內只有跑與揮拳）","0 ／ 約 13 種","code","動作清單要你決定要做哪些；之後依 plan-asset-registry 的動畫代號登記"],
  ["M04","角色","裝備外觀（頭盔、鎧甲、褲子、鞋子、飾品穿在身上）","玩家與 NPC 穿裝備的外觀","全專案找不到把裝備模型掛到角色骨架的程式（無 AttachToComponent）","—","NONE","裝備只有數值，角色身上看不到","0","code","需要插槽（Socket）設計與裝備模型；先決定是換整套骨架網格還是掛件"],
  ["M05","角色","手持武器與工具外觀","玩家手上拿的劍、鎬、斧、火把…","同上，沒有找到把手持物掛到手上的程式（推測；需電腦端實機確認）","—","NONE","手上看不到持有的物品","0","guess","電腦端確認；需要手部 Socket 與手持姿勢動畫"],
@@ -165,7 +165,7 @@ function overview(){
   <p class="note">一列代表「遊戲裡一個用到素材的地方」，不是一個檔案；「數量」欄才是檔案或項目數。數字全部由下面的資料算出，不是手填。</p>
   <div class="grid">${stat("3D 素材（" + MODELS.length + " 個使用處）", m)}${stat("2D 素材（" + SPRITES.length + " 個使用處）", s)}</div></div>
   <div class="card"><h3>目前的整體狀況（雲端讀程式與腳本得到，還沒對照實際 Content）</h3><ul>
-  <li><b>已有外部匯入</b>：玩家角色與 4 個動畫（電腦端文件稱 Mixamo；原始檔不進 git，來源與授權還沒有紀錄）、魔劍模型。</li>
+  <li><b>已有外部匯入</b>：玩家角色與 4 個動畫（Mixamo，你已確認；原始檔不進 git；下載日期與授權條款還沒有紀錄）、魔劍模型。</li>
   <li><b>AI 建置（Blender／PIL／腳本）已涵蓋</b>：全部物品模型與圖示、地形材質圖示、生物模型（人型、四種魔獸、白獸）、結構與群系元件（裝飾、放置物、碎片、雜草）、技能面板素材、地形純色材質、物理材質。數量見各分頁；<span class="gap">這些的 uasset 與生成的 FBX／PNG 大多不進 git（由 <code>scripts/rebuild-assets.ps1</code> 重建），Content 是否真的匯入要電腦端核對</span>。</li>
   <li><b>還沒有資產</b>：玩家其他動作、裝備與手持外觀、材質做成的工具與裝備（公式 ID）、其它生物（四足、鳥、史萊姆、Boss、神寵）、生物動畫、投射物與世界特效、操作臺、音訊、介面美術。</li>
   <li><b>來源不明</b>：天空與雲。</li>
@@ -243,7 +243,12 @@ function howto(){
   <li>把 <code>content-scan.json</code> 與新增的素材來源（網址、授權、作者）一起 commit 推上來。</li>
   <li>雲端讀 <code>content-scan.json</code>，更新本頁資料（來源類型、數量、核對狀態），重新發布 Artifact。判斷規則：匯入來源檔在 <code>asset/3d/generated</code> 或由 <code>generate_*.py</code>／<code>make_*.py</code> 產生的 → AI 建置；來源檔是外部下載的 → 外部匯入（需要你或電腦端補來源與授權）；程式引用但 Content 沒有 → 佔位或缺口。</li>
   </ol></div>
-  <div class="card"><h3>外部素材的授權紀錄（之後填）</h3><p class="note">外部匯入的每一項要記錄：來源網址、作者、授權（例如 CC0、CC BY 需署名）、下載日期。現在只有疑似 Mixamo 的角色與動畫、以及一個劍模型，來源與授權都還沒有紀錄。</p></div>`;
+  <div class="card"><h3>外部素材的來源與授權紀錄</h3><p class="note">每一項外部匯入要記：來源網址、作者、授權、下載日期。查不到就寫「待確認」，不可留空或猜。授權欄是雲端憑印象寫的，<b>沒有逐條查證</b>，需要你或電腦端對照來源站目前的條款。</p>
+  <div class="scroll"><table><thead><tr><th>素材</th><th>來源</th><th>作者</th><th>授權</th><th>下載日期</th><th>原始檔位置</th></tr></thead><tbody>
+  <tr><td>玩家角色 SK_Player（Ch09_nonPBR.fbx）</td><td>Mixamo（https://www.mixamo.com）；你已確認</td><td>Adobe（Mixamo）</td><td>待確認：我記得是 Adobe 帳號下免費、可用於自己的專案（含商用），但不可把原始檔當素材單獨再散布；未逐條查證</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\characters（不進 git）</td></tr>
+  <tr><td>玩家動畫 4 個（Slow Run、Running、Fast Run、Punching）</td><td>Mixamo；你已確認</td><td>Adobe（Mixamo）</td><td>同上</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\action（不進 git）</td></tr>
+  <tr><td>魔劍 SM_DemonSword（Sword_A）</td><td>待確認（你還沒說）</td><td>待確認</td><td>待確認</td><td>待確認</td><td>C:\\SkillCreatorUE5\\asset\\3d\\real_object\\demon_sword（不進 git）</td></tr>
+  </tbody></table></div><p class="note">原始檔不進 git，這點也符合 Mixamo「不可單獨再散布原始檔」的限制；但打包出去的遊戲含有這些資產，發行前要再確認條款。</p></div>`;
 }
 
 function render(){
