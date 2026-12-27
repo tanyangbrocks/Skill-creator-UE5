@@ -22,6 +22,9 @@ public:
 
     void Refresh(const UEquipmentComponent* Equip);
 
+    // 滑鼠目前在哪個裝備欄格子上（拖曳裝備用；沒有回 NAME_None）
+    FName GetSlotUnderMouse() const;
+
 protected:
     virtual void NativeOnInitialized() override;
 

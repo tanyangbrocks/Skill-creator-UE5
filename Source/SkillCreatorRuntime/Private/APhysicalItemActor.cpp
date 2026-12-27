@@ -43,18 +43,15 @@ void APhysicalItemActor::BeginPlay()
     CachedVoxelWorld = AVoxelWorldActor::FindInWorld(GetWorld());
 }
 
-void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVelocityCms)
+UStaticMesh* APhysicalItemActor::ResolveItemDisplayMesh(EItemId InItemId, bool& bOutNeedBasicShapeScale)
 {
-    ItemId = InItemId;
-    Count  = InCount;
-
-    // ── 展示 Mesh 三層 fallback ─────────────────────────────────────────
-    // 1. FItemData::MeshPath（明確設定，最優先）
+    // ── 展示 Mesh 三層 fallback（實體物品與掉落物共用，2026-12-27）──────────
+    // 1. 素材登記表 → FItemData::MeshPath（明確設定，最優先）
     // 2. 慣例路徑 /Game/Items/SM_{EnumName}（generate_placeholders.py 產生，可被真實 FBX 覆蓋）
     // 3. Engine BasicShape（Cube/Cylinder/Sphere，依物品分類，確保絕對不空）
     const FItemData& Data = FItemRegistry::Get(InItemId);
     UStaticMesh* Mesh = nullptr;
-    bool bNeedBasicShapeScale = false;
+    bOutNeedBasicShapeScale = false;
 
     // 先查素材登記表（docs/plan-asset-registry.md AR-E）；查不到才走 MeshPath、慣例路徑、基本形狀
     if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get())
@@ -93,8 +90,18 @@ void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVe
             FallbackPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 
         Mesh = LoadObject<UStaticMesh>(nullptr, FallbackPath);
-        bNeedBasicShapeScale = (Mesh != nullptr);
+        bOutNeedBasicShapeScale = (Mesh != nullptr);
     }
+    return Mesh;
+}
+
+void APhysicalItemActor::Init(EItemId InItemId, int32 InCount, FVector InitialVelocityCms)
+{
+    ItemId = InItemId;
+    Count  = InCount;
+
+    bool bNeedBasicShapeScale = false;
+    UStaticMesh* Mesh = ResolveItemDisplayMesh(InItemId, bNeedBasicShapeScale);
 
     // 縮放必須在 SetStaticMesh 前決定，確保 Init() 重複呼叫時不殘留舊縮放
     MeshComp->SetRelativeScale3D(bNeedBasicShapeScale

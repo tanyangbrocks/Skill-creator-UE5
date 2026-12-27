@@ -1,4 +1,5 @@
 #include "ADroppedItemActor.h"
+#include "APhysicalItemActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -19,6 +20,17 @@ void ADroppedItemActor::Init(EItemId InId, int32 InCount)
     ItemId = InId;
     Count  = FMath::Max(1, InCount);
     Age    = 0.f;
+
+    // 掉落物顯示該物品「實體物品」模型的縮小版（2026-12-27）：模型與實體物品共用同一個查找
+    constexpr float DropScaleVsPhysical = 0.6f;   // 【我補的】掉落物是實體物品的 60% 大小
+    bool bBasicShape = false;
+    UStaticMesh* Mesh = APhysicalItemActor::ResolveItemDisplayMesh(InId, bBasicShape);
+    if (Mesh)
+    {
+        MeshComp->SetStaticMesh(Mesh);
+        const float Base = bBasicShape ? (6.25f * 1.5f / 100.f) : 1.f;   // 與 APhysicalItemActor::Init 相同的基準
+        MeshComp->SetRelativeScale3D(FVector(Base * DropScaleVsPhysical));
+    }
 }
 
 bool ADroppedItemActor::CanPickup(FVector PlayerWorldPos) const

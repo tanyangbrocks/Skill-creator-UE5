@@ -82,6 +82,25 @@ void UEquipmentWidget::NativeOnInitialized()
     TooltipPanel->AddChild(TooltipText);
 }
 
+FName UEquipmentWidget::GetSlotUnderMouse() const
+{
+    APlayerController* PC = GetOwningPlayer();
+    if (!PC || !IsVisible()) return NAME_None;
+    float MX, MY;
+    PC->GetMousePosition(MX, MY);
+    const FVector2D MousePos(MX, MY);
+    for (const TObjectPtr<UEquipmentSlotWidget>& W : SlotWidgets)
+    {
+        if (!W) continue;
+        const FGeometry Geo = W->GetCachedGeometry();
+        const FVector2D Local = Geo.AbsoluteToLocal(MousePos);
+        const FVector2D Size  = Geo.GetLocalSize();
+        if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y)
+            return W->GetSlotId();
+    }
+    return NAME_None;
+}
+
 void UEquipmentWidget::Refresh(const UEquipmentComponent* Equip)
 {
     if (!Equip) return;

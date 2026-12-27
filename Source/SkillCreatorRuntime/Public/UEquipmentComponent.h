@@ -39,6 +39,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Equipment")
     bool TryEquip(UInventoryComponent* Inv, int32 HotbarIndex);
 
+    // 拖曳裝備到指定欄位（2026-12-27）：物品的裝備欄位必須等於 SlotId 才裝；原本有裝備就換下退回背包
+    bool TryEquipToSlot(UInventoryComponent* Inv, int32 HotbarIndex, FName SlotId);
+
     // 卸下裝備退回背包
     UFUNCTION(BlueprintCallable, Category="Equipment")
     bool TryUnequip(UInventoryComponent* Inv, FName SlotId);

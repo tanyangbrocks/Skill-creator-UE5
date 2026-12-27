@@ -19,6 +19,10 @@ public:
     // 初始化（由投擲邏輯或 G-9 呼叫）
     void Init(EItemId InItemId, int32 InCount, FVector InitialVelocityCms = FVector::ZeroVector);
 
+    // 實體物品與掉落物共用的展示模型查找（素材登記表→MeshPath→慣例路徑→基本形狀）；
+    // bOutNeedBasicShapeScale＝找不到真模型、退回 100cm 基本形狀（呼叫端要縮小）
+    static UStaticMesh* ResolveItemDisplayMesh(EItemId InItemId, bool& bOutNeedBasicShapeScale);
+
     // IPhysicalPickable
     float   GetMass()            const override;
     EItemId GetInventoryItemId() const override { return ItemId; }

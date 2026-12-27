@@ -61,6 +61,13 @@ bool UEquipmentComponent::TryEquip(UInventoryComponent* Inv, int32 HotbarIndex)
     return true;
 }
 
+bool UEquipmentComponent::TryEquipToSlot(UInventoryComponent* Inv, int32 HotbarIndex, FName SlotId)
+{
+    if (!Inv || !Inv->Slots.IsValidIndex(HotbarIndex) || Inv->Slots[HotbarIndex].IsEmpty()) return false;
+    if (FItemRegistry::Get(Inv->Slots[HotbarIndex].ItemId).EquipSlot != SlotId) return false;   // 不是這個欄位的裝備
+    return TryEquip(Inv, HotbarIndex);
+}
+
 bool UEquipmentComponent::TryUnequip(UInventoryComponent* Inv, FName SlotId)
 {
     EItemId Equipped = GetEquipped(SlotId);

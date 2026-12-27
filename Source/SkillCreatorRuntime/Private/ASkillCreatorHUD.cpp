@@ -12,6 +12,7 @@
 #include "UCharacterStateComponent.h"
 #include "UInventoryComponent.h"
 #include "UEquipmentComponent.h"
+#include "Engine/Engine.h"
 #include "UPlayerPanelWidget.h"
 #include "UPlayerSettingsWidget.h"
 #include "UShapeMenuWidget.h"
@@ -516,6 +517,26 @@ void ASkillCreatorHUD::BeginPlay()
                     EquipmentPanel->Refresh(Char->EquipmentComp);
                     if (InventoryPanel) InventoryPanel->Refresh(Char->InventoryComp);
                 }
+            });
+    }
+
+    // 拖曳裝備到裝備欄格子（2026-12-27）：物品的裝備欄位要等於目標格才裝，原本有裝備就換下退回背包
+    if (InventoryPanel && EquipmentPanel)
+    {
+        InventoryPanel->SetEquipTarget(EquipmentPanel);
+        InventoryPanel->OnEquipDropRequested.BindLambda(
+            [this](int32 Idx, FName SlotId)
+            {
+                ASkillCreatorCharacter* Char = GetOwningPlayerController()
+                    ? Cast<ASkillCreatorCharacter>(GetOwningPlayerController()->GetPawn()) : nullptr;
+                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) return;
+                if (Char->EquipmentComp->TryEquipToSlot(Char->InventoryComp, Idx, SlotId))
+                {
+                    InventoryPanel->Refresh(Char->InventoryComp);
+                    EquipmentPanel->Refresh(Char->EquipmentComp);
+                }
+                else if (GEngine)
+                    GEngine->AddOnScreenDebugMessage(9904, 2.f, FColor::Yellow, TEXT("這件物品不能裝在那個欄位"));
             });
     }
 

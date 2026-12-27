@@ -29,6 +29,10 @@ public:
     TDelegate<void(int32 SrcSlot, int32 DstSlot)> OnCrossSwapRequested;
     void SetPairedWidget(UInventoryWidget* Other) { PairedWidget = Other; }
 
+    // 2026-12-27：把背包的裝備拖到裝備欄格子上（SetEquipTarget 設定後，drop 在背包範圍外、落在裝備欄某格時觸發）
+    TDelegate<void(int32 SrcSlot, FName EquipSlotId)> OnEquipDropRequested;
+    void SetEquipTarget(class UEquipmentWidget* Target) { EquipTarget = Target; }
+
     void Refresh(const UInventoryComponent* Inv);
 
     // 顯示懸停提示（由 ASkillCreatorHUD 控制）
@@ -63,6 +67,7 @@ private:
     int32 CachedActiveIdx = 0;
 
     TWeakObjectPtr<UInventoryWidget> PairedWidget;
+    TWeakObjectPtr<class UEquipmentWidget> EquipTarget;
 
     // 圖示貼圖快取：首次載入後保存結果（含 nullptr=查過沒找到），避免每幀 LoadObject
     UPROPERTY()
