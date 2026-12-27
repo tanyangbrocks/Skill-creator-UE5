@@ -795,4 +795,29 @@ bool FDropTableTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeatherChainTest, "SkillCreatorCore.Recipe.LeatherChain",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FLeatherChainTest::RunTest(const FString&)
+{
+    auto Need = [](EItemId Out, EItemId In, int32 N) {
+        for (const FRecipeEntry& R : FRecipeRegistry::GetAll())
+            if (R.Output == Out) for (const FRecipeInput& I : R.Inputs) if (I.ItemId == In && I.Count == N) return true;
+        return false;
+    };
+    TestTrue(TEXT("2 獸皮 → 皮革"), Need(EItemId::MaterialLeather, EItemId::MaterialHide, 2));
+    TestTrue(TEXT("皮頭盔 5 皮革"), Need(EItemId::EquipLeatherHelmet, EItemId::MaterialLeather, 5));
+    TestTrue(TEXT("皮鎧甲 8 皮革"), Need(EItemId::EquipLeatherArmor,  EItemId::MaterialLeather, 8));
+    TestTrue(TEXT("皮褲 7 皮革"),   Need(EItemId::EquipLeatherPants,  EItemId::MaterialLeather, 7));
+    TestTrue(TEXT("皮靴 4 皮革"),   Need(EItemId::EquipLeatherBoots,  EItemId::MaterialLeather, 4));
+    // 獸皮來源：每種戰鬥型態都可能掉；牛、馬直接掉皮革
+    FRandomStream Rng(777);
+    auto Drops = [&](const TCHAR* Table, EItemId Item) { for (int32 I = 0; I < 400; ++I) for (const FRolledDrop& R : FDropTableRegistry::Roll(Table, Rng)) if (R.Item == Item) return true; return false; };
+    for (const TCHAR* T : { TEXT("enemy_melee"), TEXT("enemy_ranged"), TEXT("enemy_patrol"), TEXT("enemy_heavy") })
+        TestTrue(*FString::Printf(TEXT("%s 會掉獸皮"), T), Drops(T, EItemId::MaterialHide));
+    TestTrue(TEXT("野牛掉皮革"), Drops(TEXT("beast_wild_ox"), EItemId::MaterialLeather));
+    TestTrue(TEXT("野馬掉皮革"), Drops(TEXT("beast_wild_horse"), EItemId::MaterialLeather));
+    TestFalse(TEXT("野牛不掉獸皮"), Drops(TEXT("beast_wild_ox"), EItemId::MaterialHide));
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

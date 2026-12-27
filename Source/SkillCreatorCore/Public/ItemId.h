@@ -108,6 +108,10 @@ enum class EItemId : uint16
     ConsumableBomb,     // 炸藥（火藥＋繩；左鍵丟出，3 秒後小爆炸）
     BlockCrystalLamp,   // 魔晶燈（水晶＋玻璃；亮度 15 的發光方塊）
 
+    // ── 2026-12-27 G2 獸皮與皮革（皮革裝備的來源）──
+    MaterialHide,       // 獸皮（魔獸掉落）
+    MaterialLeather,    // 皮革（2 獸皮；牛、馬等直接掉）
+
     COUNT UMETA(Hidden),
 };
 

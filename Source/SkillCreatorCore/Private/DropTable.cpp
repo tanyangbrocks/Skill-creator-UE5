@@ -7,10 +7,15 @@ static TArray<FDropTableDef> BuildDropTables()
     auto E = [](EItemId Item, int32 Min, int32 Max, float Chance) { FDropEntry X; X.Item = Item; X.MinCount = Min; X.MaxCount = Max; X.Chance = Chance; return X; };
 
     // ── 敵人（戰鬥型態）：現在只有「腳下碎片」相容行為＋重裝的魔晶；獸皮（G2）、銅錢（貨幣）有了物品 Id 再追加 ──
-    { FDropTableDef& D = Add(TEXT("enemy_melee"));  D.bDropFootFragment = true; }
-    { FDropTableDef& D = Add(TEXT("enemy_ranged")); D.bDropFootFragment = true; }
-    { FDropTableDef& D = Add(TEXT("enemy_patrol")); D.bDropFootFragment = true; }
-    { FDropTableDef& D = Add(TEXT("enemy_heavy"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 1, 0.05f)); }   // 【我補的】魔晶 5%
+    // 獸皮機率與數量（G2，【我補的】）：近戰 60%×1、遠程 40%×1、巡邏 50%×1、重裝 100%×2～3
+    { FDropTableDef& D = Add(TEXT("enemy_melee"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.6f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_ranged")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.4f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_patrol")); D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 1, 1, 0.5f)); }
+    { FDropTableDef& D = Add(TEXT("enemy_heavy"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::MaterialHide, 2, 3, 1.f)); D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 1, 0.05f)); }   // 魔晶 5%
+
+    // ── 牛、馬（你定：直接掉皮革；數值取自 docs/設定-白獸.md 的野牛、野馬）。生物還沒有實體，表先備好；Id 之後隨生物資料指定 ──
+    { FDropTableDef& D = Add(TEXT("beast_wild_ox"));    D.Entries.Add(E(EItemId::MaterialLeather, 3, 3, 0.8f)); }
+    { FDropTableDef& D = Add(TEXT("beast_wild_horse")); D.Entries.Add(E(EItemId::MaterialLeather, 2, 2, 0.6f)); }
 
     // ── 寶箱（三級；還沒有任何程式生成箱子，表先備好；護符 25% 等待 G3；銅錢等貨幣待加）──
     { FDropTableDef& D = Add(TEXT("chest_village"));
@@ -19,7 +24,8 @@ static TArray<FDropTableDef> BuildDropTables()
       D.Entries.Add(E(EItemId::ToolBasicPick, 1, 1, 0.10f)); }                 // 【我補的】10% 工具
     { FDropTableDef& D = Add(TEXT("chest_citystate"));
       D.Entries.Add(E(EItemId::IngotIron, 1, 4, 1.f));
-      D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.05f)); }                   // 【我補的】5% 護符；皮革待 G2
+      D.Entries.Add(E(EItemId::MaterialLeather, 1, 3, 0.6f));                  // 【我補的】
+      D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.05f)); }                   // 【我補的】5% 護符
     { FDropTableDef& D = Add(TEXT("chest_liberation"));
       D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 3, 1.f));
       D.Entries.Add(E(EItemId::IngotIron, 2, 6, 1.f));

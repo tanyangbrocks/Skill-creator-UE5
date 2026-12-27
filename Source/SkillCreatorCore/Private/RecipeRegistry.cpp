@@ -38,6 +38,12 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     Add(EItemId::MaterialGunpowder, 2, { In(EItemId::OreSulfur, 2), In(EItemId::MaterialCharcoal, 1) }, true);
     Add(EItemId::ConsumableBomb,    1, { In(EItemId::MaterialGunpowder, 2), In(EItemId::MaterialRope, 1) }, true);       // 繩索當引信
     Add(EItemId::ConsumableBomb,    1, { In(EItemId::MaterialGunpowder, 2), In(EItemId::MaterialGrassRope, 2) }, true);  // 草繩較細，要 2 條
+    // G2 皮革：2 獸皮 → 1 皮革（徒手；之後有曬皮架再搬）；皮裝備用量沿用整套 5／8／7／4（工作臺）
+    Add(EItemId::MaterialLeather,   1, { In(EItemId::MaterialHide, 2) }, false);
+    Add(EItemId::EquipLeatherHelmet, 1, { In(EItemId::MaterialLeather, 5) }, true);
+    Add(EItemId::EquipLeatherArmor,  1, { In(EItemId::MaterialLeather, 8) }, true);
+    Add(EItemId::EquipLeatherPants,  1, { In(EItemId::MaterialLeather, 7) }, true);
+    Add(EItemId::EquipLeatherBoots,  1, { In(EItemId::MaterialLeather, 4) }, true);
     Add(EItemId::BlockCrystalLamp,  1, { In(EItemId::MaterialCrystal, 1), In(EItemId::MaterialGlass, 1) }, true);
 
     // 碎片合成原材質（100 碎片 → 1 方塊/礦石；plan-mining-placement.md §R-5）

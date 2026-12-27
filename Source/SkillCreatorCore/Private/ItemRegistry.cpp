@@ -223,6 +223,8 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
     Set(MakeMat(EItemId::MaterialBottle,      INVTEXT("玻璃瓶")));     SetMass(EItemId::MaterialBottle, 0.2f);
     Set(MakeMat(EItemId::MaterialGunpowder,   INVTEXT("火藥")));       SetMass(EItemId::MaterialGunpowder, 0.1f);
     { FItemData Bomb = MakeConsumable(EItemId::ConsumableBomb, INVTEXT("炸藥")); Bomb.Mass = 0.5f; Set(MoveTemp(Bomb)); }   // 左鍵丟出，3 秒後小爆炸
+    Set(MakeMat(EItemId::MaterialHide,        INVTEXT("獸皮")));       SetMass(EItemId::MaterialHide, 0.5f);
+    Set(MakeMat(EItemId::MaterialLeather,     INVTEXT("皮革")));       SetMass(EItemId::MaterialLeather, 0.3f);
     Set(MakeBlock(EItemId::BlockCrystalLamp,  INVTEXT("魔晶燈"),     EMaterialType::Crystal_Lamp));  SetMass(EItemId::BlockCrystalLamp, 2.6f);
     Set(MakeMat(EItemId::FragmentLimestone,   INVTEXT("石灰岩碎片")));
     // 新材質碎片（不可放置的合成原料；100 個合回 1 個，見 RecipeRegistry）
