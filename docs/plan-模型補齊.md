@@ -67,6 +67,14 @@
 
 **出生點浮空方塊（B）現況**：尚未證實。已排除：`AVoxelWorldActor` 的 `HighlightMesh`（預設隱藏，只在採掘時顯示）與兩處 `DrawDebugBox`（只在瞄準時畫，生命 0.05 秒）。**推測**嫌疑最大的是出生點附近生成的敵人 Cube（`ABeastCharacter`，格子 pawn，靠 `ApplyGravity` 落地）：若生成時下方區塊尚未載入，會停在空中。取得證據需要新的遊戲 log／截圖（目前 `Packaged` 內的 log 只到 12/25，沒有這個症狀）。
 
+## 六之二、結構／群系元件補齊進度（2026-12-27，加碼版：含碎片與雜草）
+
+- 已生成：`asset/3d/generated_scenery/SM_*.fbx` 共 10 個（`generate_scenery.py`；Blender 5.1 的 FBX 匯出不接受 `NORMALS_ONLY`，這支腳本改用 `FACE`，`generate_models.py` 因此會退回 OBJ，那是物品 session 的事）。
+- 程式已寫（**未編譯**）：四個可放置物各自載入 `/Game/Placed/SM_Chest|Workbench|Furnace|Anvil`（載不到退回 Cube）；碎片載 `/Game/Placed/SM_Debris`；雜草載 `/Game/Decorations/SM_Weed_Grass`；裝飾 5 件走原本的路徑。
+- 診斷：`ASkillCreatorCharacter::BeginPlay` 新增 `[FloatDiag]`（出生後 3／8／20 秒列周圍 40 格內所有帶網格元件，含類別、網格、座標、高度差）。
+- **電腦端待辦（需整個專案一次一個行程）**：Build（改了 .h，關 Editor 一般 Build）→ `scripts\run-editor-python.ps1 import_scenery.py` → 打包 → 開遊戲後 `grep "\[FloatDiag\]" SkillCreatorUE5.log`，把結果貼回，我再判斷浮空方塊來源。
+- 我沒有編譯或打包：這個工作樹沒有 Intermediate／Content，且偵測到另一個 `dotnet` 行程，不確定是否有人在編譯。
+
 ## 七、已做的小改動
 
 - 玩家網格偏轉改為 -180 度（`ASkillCreatorCharacter.cpp` 建構函式）。推算：`ACharacter` 預設 -90 度，Ch09 原生朝 -X，所以現在朝右；要朝前總偏轉需 -180 度。**未編譯、未看畫面**；若方向反了，把 -180 改成 0。

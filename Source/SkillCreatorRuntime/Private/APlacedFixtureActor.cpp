@@ -31,6 +31,20 @@ APlacedFixtureActor::APlacedFixtureActor()
     InventoryComp = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
 }
 
+// ── 各造型（generate_scenery.py → import_scenery.py 匯入到 /Game/Placed）；
+//    載入失敗時保持基底的 Cube 備援。網格以 1 格見方製作、中心為樞紐，縮放沿用基底設定。
+#define FIXTURE_CTOR(Cls, Path) \
+Cls::Cls() \
+{ \
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(TEXT(Path)); \
+    if (Finder.Succeeded()) MeshComp->SetStaticMesh(Finder.Object); \
+}
+FIXTURE_CTOR(AChestActor,     "/Game/Placed/SM_Chest.SM_Chest")
+FIXTURE_CTOR(AWorkbenchActor, "/Game/Placed/SM_Workbench.SM_Workbench")
+FIXTURE_CTOR(AFurnaceActor,   "/Game/Placed/SM_Furnace.SM_Furnace")
+FIXTURE_CTOR(AAnvilActor,     "/Game/Placed/SM_Anvil.SM_Anvil")
+#undef FIXTURE_CTOR
+
 void APlacedFixtureActor::Interact_Implementation(ASkillCreatorCharacter* /*Player*/)
 {
     // base 預設無動作，子類覆寫

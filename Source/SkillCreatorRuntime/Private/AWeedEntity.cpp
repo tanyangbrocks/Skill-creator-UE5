@@ -26,6 +26,19 @@ AWeedEntity::AWeedEntity()
         MeshComp->SetRelativeScale3D(FVector(S, S, S));
         MeshComp->SetRelativeLocation(FVector(0.f, 0.f, TileSize * 0.2f));
     }
+
+    // 雜草造型（generate_scenery.py，與裝飾共用 SM_Weed_Grass；原點在底面中心、約 0.4 格高）：
+    // 有的話取代 Plane，改成直立、約 0.5 格寬的草叢；沒有就沿用上面的 Plane 佔位
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> WeedFinder(
+        TEXT("/Game/Decorations/SM_Weed_Grass.SM_Weed_Grass"));
+    if (WeedFinder.Succeeded())
+    {
+        MeshComp->SetStaticMesh(WeedFinder.Object);
+        const float S = WorldScale::Units(0.5f) * WorldScale::TileSizeCm / 100.f;
+        MeshComp->SetRelativeRotation(FRotator::ZeroRotator);
+        MeshComp->SetRelativeScale3D(FVector(S));
+        MeshComp->SetRelativeLocation(FVector::ZeroVector);
+    }
 }
 
 void AWeedEntity::Tick(float DeltaTime)
