@@ -422,3 +422,5 @@ void UInventoryWidget::HideFloatTooltip()
 {
     if (TooltipPanel) TooltipPanel->SetVisibility(ESlateVisibility::Hidden);
 }
+
+void UInventoryWidget::SetEquipTarget(UEquipmentWidget* Target) { EquipTarget = Target; }

@@ -31,7 +31,7 @@ public:
 
     // 2026-12-27：把背包的裝備拖到裝備欄格子上（SetEquipTarget 設定後，drop 在背包範圍外、落在裝備欄某格時觸發）
     TDelegate<void(int32 SrcSlot, FName EquipSlotId)> OnEquipDropRequested;
-    void SetEquipTarget(class UEquipmentWidget* Target) { EquipTarget = Target; }
+    void SetEquipTarget(class UEquipmentWidget* Target);   // 實作在 .cpp（標頭裡 UEquipmentWidget 只有前置宣告，不能對 TWeakObjectPtr 賦值）
 
     void Refresh(const UInventoryComponent* Inv);
 
