@@ -86,6 +86,8 @@ void ANPCCharacter::BeginPlay()
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);
     if (SurvivalComp) SurvivalComp->Bind(this, [this](float Dmg) { ApplySurvivalDamage(Dmg); });
 
+    ApplyMeshFromRegistry();   // 身分（種族）還沒好之前先用通用人型，不留空模型；身分到手後會再換
+
     CachedVoxelWorld = AVoxelWorldActor::FindInWorld(GetWorld());
     for (TActorIterator<AEnemyManager> It(GetWorld()); It; ++It) { CachedEnemyMgr = *It; break; }
 
@@ -151,7 +153,9 @@ void ANPCCharacter::ApplyMeshFromRegistry()
     // 「Registry 找不到 fallback 到 VoxelMaterial」同一個容錯精神——這裡沒有預設骨架網格
     // 可以 fallback（專案目前完全沒有任何骨骼模型資產，見 docs/plan-base-npc-system.md
     // §四「附帶發現」），所以只能保持不可見，等真正的模型資產進來再生效。
-    const FMobMeshResolved Resolved = FMobMeshRegistry::Find(Identity.RaceId);
+    FMobMeshResolved Resolved = FMobMeshRegistry::Find(Identity.RaceId);
+    // 這個種族沒有自己的登記：退到通用人型（docs/plan-模型補齊.md），NPC 不會是空模型
+    if (!Resolved.IsValid()) Resolved = FMobMeshRegistry::Find(TEXT("Humanoid"));
     if (!Resolved.IsValid() || !MeshComp) return;
 
     MeshComp->SetSkeletalMesh(Resolved.Mesh);
