@@ -8,6 +8,8 @@
 #include "ElementType.h"
 #include "GridPos.h"
 #include "SpellRunner.h"
+#include "ISpellCasterHost.h"
+#include "ICombatant.h"
 #include "USpellCaster.generated.h"
 
 class ASkillCreatorCharacter;
@@ -32,6 +34,8 @@ public:
     // 嘗試施放技能。Spell = 技能整構 metadata，Code = SpellCompiler 輸出。
     // 回傳 false 表示 MP 不足或仍在冷卻中。
     bool TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code);
+    // 把技能整構的積木樹編成指令（沒有積木＝空陣列）；玩家 TryCastSlot 與 NPC 共用（2026-12-27 施法器解耦 步驟 4）
+    static TArray<FInstruction> CompileSpell(const FSpellArray& Spell);
 
     virtual void TickComponent(float DeltaTime, ELevelTick TickType,
         FActorComponentTickFunction* ThisTickFunction) override;
@@ -68,6 +72,15 @@ private:
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
 
     ASkillCreatorCharacter* GetOwnerCharacter() const;
+public:
+    // 施法者介面（施法器解耦 步驟 2）：玩家身上預設取 owner（ASkillCreatorCharacter 實作 ISpellCasterHost）；
+    // NPC 等其他施法者用 SetHost() 指定（步驟 4）。技能施放層一律透過它存取施法者，不再直接認玩家類別。
+    ISpellCasterHost* GetHost() const;
+    void SetHost(ISpellCasterHost* InHost) { HostPtr = InHost; }
+    bool IsPlayerCaster() const { const ICombatant* C = GetHostCombatant(); return C && C->GetCreatureKind() == ECreatureKind::Player; }   // 戰鬥統計只算玩家的施法
+    ICombatant* GetHostCombatant() const { ISpellCasterHost* H = GetHost(); return H ? &H->HostCombatant() : nullptr; }
+private:
+    ISpellCasterHost* HostPtr = nullptr;
     // 動作需要的武器類別有沒有持有（沒要求的動作一律 true）；沒持有時該步驟不執行
     bool HoldsRequiredWeapon(const FString& ActionId) const;
 

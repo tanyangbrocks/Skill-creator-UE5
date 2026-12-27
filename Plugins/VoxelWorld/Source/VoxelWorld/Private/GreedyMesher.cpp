@@ -152,7 +152,8 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         for (int32 cz = -1; cz <= Nd[2]; ++cz)
         {
             // 這格涵蓋的 tile（外圈超出資料的部分夾到最近的鄰居 tile）
-            uint8 Mats[64]; uint8 Cnts[64]; uint8 Vars[64]; int32 NM = 0; int32 Opaque = 0, Total = 0;
+            uint8 Mats[64]; int32 Cnts[64]; uint8 Vars[64];   // Cnts 用 int32：一格併 Step³ 個 tile，Step≥7 時 8 位元會溢位（審查-距離單位 §20.2）
+            int32 NM = 0; int32 Opaque = 0, Total = 0;
             for (int32 ox = 0; ox < Step; ++ox)
             for (int32 oy = 0; oy < Step; ++oy)
             for (int32 oz = 0; oz < Step; ++oz)

@@ -20,9 +20,10 @@
 #include "ElementType.h"
 #include "ExecutionContext.h"
 #include "SpellRunner.h"
+#include "ISpellCasterHost.h"
 
 class UWorld;
-class ASkillCreatorCharacter;
+class AActor;
 class AEnemyManager;
 class AVoxelWorldActor;
 class FTileWorld3D;
@@ -31,7 +32,9 @@ class FTileWorld3D;
 // 敵人管理器與世界用 getter，維持原本「呼叫當下才取 CachedXxx」的行為。
 struct FSpellHostEnv
 {
-    TWeakObjectPtr<ASkillCreatorCharacter> Char;
+    TWeakObjectPtr<AActor>                 Actor;                 // 施法者 Actor（只用來判斷還活著，避免懸空）
+    ISpellCasterHost*                      Host = nullptr;        // 施法者介面（玩家、NPC 都實作）
+    ISpellCasterHost* GetHost() const { return Actor.IsValid() ? Host : nullptr; }
     TWeakObjectPtr<UWorld>                 World;
     FTileWorld3D*                          TileWorld = nullptr;   // 可為 null（世界尚未載入）
     TFunction<AEnemyManager*()>            GetEnemyMgr;

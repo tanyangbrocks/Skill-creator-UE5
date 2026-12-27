@@ -1,6 +1,5 @@
 #include "SpellHost.h"
 #include "ICombatant.h"
-#include "ASkillCreatorCharacter.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
@@ -19,7 +18,9 @@ namespace
 void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
 {
     FTileWorld3D* TW = Env.TileWorld;
-    TWeakObjectPtr<ASkillCreatorCharacter> WeakChar = Env.Char;
+    TWeakObjectPtr<AActor> WeakActor = Env.Actor;
+    ISpellCasterHost* HostPtr = Env.Host;
+    auto GetHostFn = [WeakActor, HostPtr]() -> ISpellCasterHost* { return WeakActor.IsValid() ? HostPtr : nullptr; };
     TSharedRef<FAnchorState> Anchor = MakeShared<FAnchorState>();
 
     Ctx.RaycastQuery = [TW](FVector Start, FVector Dir, float Dist) -> FRaycastResult
@@ -35,12 +36,12 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         return Out;
     };
 
-    Ctx.FocalPointQuery = [WeakChar]() -> FVector
+    Ctx.FocalPointQuery = [GetHostFn]() -> FVector
     {
-        ASkillCreatorCharacter* Char = WeakChar.Get();
-        if (!Char) return FVector::ZeroVector;
-        FVector Fwd = Char->GetActorForwardVector();
-        FGridPos CP = Char->GetPosition();
+        ISpellCasterHost* Host = GetHostFn();
+        if (!Host) return FVector::ZeroVector;
+        FVector Fwd = Host->HostForward();
+        FGridPos CP = Host->HostCombatant().GetPosition();
         return GridToVec(FGridPos(
             CP.X + FMath::RoundToInt(Fwd.X * WorldScale::Units(5.f)),   // 預設焦點：前方 5 格（原 5 tile）
             CP.Y + FMath::RoundToInt(Fwd.Y * WorldScale::Units(5.f)),
@@ -48,11 +49,11 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         ));
     };
 
-    Ctx.AnchorAction = [TW, WeakChar, Anchor](int32 Radius)
+    Ctx.AnchorAction = [TW, GetHostFn, Anchor](int32 Radius)
     {
-        ASkillCreatorCharacter* Char = WeakChar.Get();
-        if (!TW || !Char) return;
-        FGridPos CP = Char->GetPosition();
+        ISpellCasterHost* Host = GetHostFn();
+        if (!TW || !Host) return;
+        FGridPos CP = Host->HostCombatant().GetPosition();
         // 節點的錨點半徑是格；快照整個方盒要複製所有格子，上限 4 格見方的一半（半徑 4 格＝約 210 萬格，Grain 16）
         Radius = FMath::Min(Radius * WorldScale::GrainCurrent, WorldScale::UnitsI(4.f));
         Anchor->Min   = FIntVector(CP.X - Radius, CP.Y - Radius, CP.Z - Radius);
@@ -62,13 +63,13 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     };
 
     // 瞬移到指定座標（P1.5）。目標格不是空氣時忽略，避免卡進牆內；維持角色目前的 Y（2.5D 深度）。
-    Ctx.MoveSelfToFn = [TW, WeakChar](FVector Target)
+    Ctx.MoveSelfToFn = [TW, GetHostFn](FVector Target)
     {
-        ASkillCreatorCharacter* Char = WeakChar.Get();
-        if (!Char) return;
+        ISpellCasterHost* Host = GetHostFn();
+        if (!Host) return;
         const FGridPos G = VecToGrid(Target);
         if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) return;
-        Char->TeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Char->GetActorRotation());   // tile 座標換成世界座標（原本直接當公分用）
+        Host->HostTeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Host->HostRotation());   // tile 座標換成世界座標（原本直接當公分用）
     };
 
     Ctx.RollbackAction = [TW, Anchor]()

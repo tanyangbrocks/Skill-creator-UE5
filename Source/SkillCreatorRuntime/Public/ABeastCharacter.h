@@ -165,6 +165,14 @@ public:
     virtual FCharacterStats&       GetStats()       override { return Stats; }
     virtual const FCharacterStats& GetStats() const override { return Stats; }
     virtual bool                   IsHostile()      const override { return Hostility == EHostility::Hostile; }
+    virtual float                  GetEntityMp()    const override { return Mp; }
+    virtual float                  GetEntityMaxMp() const override { return MaxMp; }
+    // 技能強制位移（原 SpellHostEntity.cpp 的 MoveEntity 做法：直接設格座標與 Actor 位置）
+    virtual void                   ForceMoveToTile(FGridPos NewPos) override
+    {
+        GridPosition = NewPos;
+        SetActorLocation(FVector((float)NewPos.X, (float)NewPos.Y, (float)NewPos.Z));
+    }
     virtual bool                   OccupiesTile(FGridPos Pos) const override;
     virtual FBodyBoxTile           GetBodyBoxTile() const override;
     virtual const FBodyPartTable&  GetBodyPartTable() const override;           // 人型表依體型縮放（一般 1×1 格、重型 2×2 格）             // 身體部位用（位置＝腳下那格，身體往上長）

@@ -51,3 +51,11 @@
 - 行為刻意維持不變，差異只有一點：轉接層改以 `TWeakObjectPtr` 持有角色與世界，物件已銷毀時改為安全略過（原本是直接使用原始指標）。
 - `USpellCaster.cpp` 剩下的主要是本遊戲專用的圖騰執行（`ExecuteArea`、`ExecuteProjectileTotem`…），屬於「遊戲內容」而非通用轉接層，不在 S6 範圍；節點化計畫（`plan-skill-node-graph.md`）會再改動它。
 - 新增 `.cpp`／`.h` 檔案；`SpellHost.h` 的位置在 `Private/`，不對外公開。
+
+## 四、施法者契約（2026-12-27，施法器解耦 步驟 1～2 之後）
+
+- 轉接層與 `USpellCaster` 不再認識玩家類別：`FSpellHostEnv` 持有 `TWeakObjectPtr<AActor> Actor` 與 `ISpellCasterHost* Host`（`GetHost()` 以 Actor 有效性判斷，已銷毀時回 nullptr）。
+- `ISpellCasterHost`（`Source/SkillCreatorRuntime/Public/ISpellCasterHost.h`，純 C++ 介面）包含：Actor／戰鬥者、朝向與瞄準、等級、能量封印、原子扣法力與退還、HP／MP 查詢、自損、傳送與設位置、ActionBus、武器元素、背包、GAS 元件。玩家 `ASkillCreatorCharacter` 與 NPC `ANPCCharacter` 各自實作；換遊戲時只要替自己的角色實作這個介面。
+- 敵人不再由 `AEnemyManager` 遍歷，一律是 `UCombatantRegistrySubsystem::GetAllHostileTo(施法者)`；敵對判定是 `ICombatant::IsHostileTo`（勢力關係表優先，其次玩家／敵對標記的預設規則）。
+- 戰鬥統計（`UCombatStateSubsystem`）只算玩家施法者。
+- 已知限制：`SpellHost::ClearSignalsForNewFrame` 是全域的，多個施法者同幀 tick 會多次清除。

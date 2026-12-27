@@ -1584,10 +1584,21 @@ void AVoxelWorldActor::HideLoadingOverlay()
 // ============================================================
 namespace
 {
-    constexpr int32 LodStepL1 = 2;            // 中圈：每幾個 tile 併成一格
-    constexpr int32 LodFarPatch = 192;        // 遠圈：每塊邊長（tile）
-    constexpr int32 LodFarStep  = 8;          // 遠圈：每幾個 tile 一格
-    constexpr int32 LodFarDrop  = 4;          // 遠圈整體往下沉的 tile 數（避免與中圈共面閃爍）
+    // 四個分級常數改成「以格為單位的設計值」再換成 tile（docs/審查-距離單位.md §20.1），隨 Grain 縮放。
+    // Grain 6 算出來與舊的寫死值完全相同（2／192／8／4），所以現有視覺與效能不變；Grain 改變時才會跟著變。
+    // 設計值：中圈每 1/3 格併一格；遠圈每 4/3 格一格、每塊約 32 格見方、整體下沉 2/3 格。
+    constexpr int32 LodDivisorNear(int32 Size, int32 Target)   // ≤ Target 的最大因數（中圈步長必須整除 chunk 邊長）
+    {
+        for (int32 D = Target; D > 1; --D) if (Size % D == 0) return D;
+        return 1;
+    }
+    constexpr int32 LodMax1(int32 V) { return V > 1 ? V : 1; }
+    constexpr int32 LodStepL1   = LodDivisorNear(WorldScale::ChunkSize, LodMax1((WorldScale::GrainCurrent + 1) / 3));   // 中圈：每幾個 tile 併成一格（Grain 6＝2）
+    constexpr int32 LodFarStep  = LodMax1((WorldScale::GrainCurrent * 4 + 1) / 3);                                       // 遠圈：每幾個 tile 一格（Grain 6＝8）
+    constexpr int32 LodFarPatch = LodFarStep * LodMax1((32 * WorldScale::GrainCurrent + LodFarStep / 2) / LodFarStep);   // 遠圈：每塊邊長（tile），必須是 LodFarStep 的整數倍（Grain 6＝192）
+    constexpr int32 LodFarDrop  = LodMax1((WorldScale::GrainCurrent * 2 + 1) / 3);                                       // 遠圈整體往下沉的 tile 數（避免與中圈共面閃爍；Grain 6＝4）
+    static_assert(WorldScale::ChunkSize % LodStepL1 == 0, "中圈步長必須整除 chunk 邊長");
+    static_assert(LodFarPatch % LodFarStep == 0, "遠圈每塊邊長必須是步長的整數倍");
     constexpr float LodEnterUnits = 52.f;     // 柱距玩家超過幾格改用中圈（進入）
     constexpr float LodLeaveUnits = 44.f;     // 小於幾格改回近圈（離開，與進入差 8 格形成遲滯）
     constexpr float LodFarOuterUnits = 192.f; // 遠圈最遠距離（格）

@@ -54,6 +54,18 @@ private:
     float SpawnTimer = 0.f;
     int32 NextNPCSerial = 1;
 
+    // 預先生成池（M-NPC-7，2026-12-26）：LLM 生成身分很慢（數秒～數十秒），所以在背景一個一個先生好、存檔，
+    // 生成 NPC 時直接領一個已備好的 Id（LoadOrGenerate 此時直接讀回存檔，不用等）。
+    // 池空了就退回舊做法（現場生成）。池裡每個 Id 記著它是哪個子類。
+    struct FPooledId { FName Id; FName SubtypeId; };
+    TArray<FPooledId> ReadyPool;
+    bool  bPoolGenerating = false;
+    int32 NextPoolSerial  = 1;
+public:
+    static constexpr int32 PoolTarget = 3;   // 【我補的】池裡保持幾個
+private:
+    void TopUpPool();
+
     UPROPERTY() TArray<TObjectPtr<ANPCCharacter>> SpawnedNPCs;
     UPROPERTY() TObjectPtr<AVoxelWorldActor> CachedVoxelWorld;
 

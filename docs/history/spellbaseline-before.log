@@ -1,0 +1,16 @@
+[SpellBaseline] begin cases=7 level=1 pos=(0,65,0)
+[SpellBaseline] case=projectile_fire cast=1 cost=8.00 ap=18 mp(mo_fa)Δ=-8.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=projectile_fire after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=contact_thunder cast=1 cost=10.00 ap=16 mp(mo_fa)Δ=-10.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=contact_thunder after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=projectile_wind cast=1 cost=6.00 ap=16 mp(mo_fa)Δ=-6.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=projectile_wind after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=refuse_no_mana cast=0 cost=8.00 ap=18 mp(mo_fa)Δ=0.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=refuse_no_mana after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=refuse_level_cap cast=0 cost=8.00 ap=10007 mp(mo_fa)Δ=0.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=refuse_level_cap after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=two_mana_types cast=1 cost=10.00 ap=36 mp(mo_fa)Δ=-5.00 mp(wu_dao)Δ=-5.00 targetHpBefore=50.0
+[SpellBaseline] case=two_mana_types after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] case=direct_cast_no_blocks cast=1 cost=8.00 ap=18 mp(mo_fa)Δ=-8.00 mp(wu_dao)Δ=0.00 targetHpBefore=50.0
+[SpellBaseline] case=direct_cast_no_blocks after targetHp=50.0 hpDelta=0.0
+[SpellBaseline] end

@@ -1,23 +1,22 @@
 #include "SpellHost.h"
 #include "ICombatant.h"
-#include "ASkillCreatorCharacter.h"
 #include "UCombatStateSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
 void SpellHost::BindStats(FExecutionContext& Ctx, const FSpellHostEnv& Env)
 {
-    TWeakObjectPtr<ASkillCreatorCharacter> WeakChar = Env.Char;
+    const FSpellHostEnv EnvCopy = Env;
     TWeakObjectPtr<UWorld> WeakWorld = Env.World;
 
-    Ctx.PlayerStatsQuery = [WeakChar](FName Key) -> float
+    Ctx.PlayerStatsQuery = [EnvCopy](FName Key) -> float
     {
-        ASkillCreatorCharacter* Char = WeakChar.Get();
-        if (!Char) return 0.f;
-        if (Key == "hp")    return Char->CurrentHp;
-        if (Key == "mp")    return Char->CurrentMp;
-        if (Key == "hpPct") return Char->Stats.MaxHpBase > 0.f ? Char->CurrentHp / Char->Stats.MaxHpBase : 0.f;
-        if (Key == "mpPct") return Char->GetMaxMp() > 0.f ? Char->CurrentMp / Char->GetMaxMp() : 0.f;
+        ISpellCasterHost* Host = EnvCopy.GetHost();
+        if (!Host) return 0.f;
+        if (Key == "hp")    return Host->HostGetHp();
+        if (Key == "mp")    return Host->HostGetMp();
+        if (Key == "hpPct") return Host->HostGetMaxHpBase() > 0.f ? Host->HostGetHp() / Host->HostGetMaxHpBase() : 0.f;
+        if (Key == "mpPct") return Host->HostGetMaxMp() > 0.f ? Host->HostGetMp() / Host->HostGetMaxMp() : 0.f;
         return 0.f;
     };
 
@@ -48,14 +47,6 @@ void SpellHost::BindStats(FExecutionContext& Ctx, const FSpellHostEnv& Env)
 // C-5 修正：PruneAfter 清除時退還已扣除 MP（對應 Godot SpellRunner.cs:118）
 void SpellHost::RefundMp(const FSpellHostEnv& Env, float MpAmount)
 {
-    ASkillCreatorCharacter* RefChar = Env.Char.Get();
-    if (!RefChar) return;
-    if (RefChar->ActiveManaSlots.Num() > 0)
-    {
-        FManaSlot& Slot = RefChar->ActiveManaSlots[0];
-        Slot.Current = FMath::Min(Slot.Max, Slot.Current + MpAmount);
-        RefChar->CurrentMp = Slot.Current;
-    }
-    else
-        RefChar->CurrentMp = FMath::Min(100.f, RefChar->CurrentMp + MpAmount);
+    if (ISpellCasterHost* Host = Env.GetHost())
+        Host->HostRefundMana(MpAmount);
 }
