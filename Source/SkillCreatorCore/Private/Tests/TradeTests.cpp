@@ -6,6 +6,7 @@
 #include "Trade.h"
 #include "NPCInteract.h"
 #include "Quest.h"
+#include "DeathRules.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurrencyTest, "SkillCreatorCore.Trade.Currency",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -270,6 +271,28 @@ bool FNPCSocialTest::RunTest(const FString&)
     TestEqual(TEXT("錢袋剩銅錢 9,500"), W.TotalVP(), (int64)9500);
     TestEqual(TEXT("泰克幣沒了"), W.CountOf(EItemId::CoinTech), 0);
     FWallet E; TestFalse(TEXT("沒錢可換"), Exchange::ConvertAll(E, TEXT("copper"), TEXT("r"), 0).bOk);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShopHoursTest, "SkillCreatorCore.Trade.Hours",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FShopHoursTest::RunTest(const FString&)
+{
+    TestTrue(TEXT("06:00 營業"), TradePrice::IsOpen(6.f, 20.f, 6.f));
+    TestTrue(TEXT("12:00 營業"), TradePrice::IsOpen(6.f, 20.f, 12.f));
+    TestFalse(TEXT("20:00 收攤"), TradePrice::IsOpen(6.f, 20.f, 20.f));
+    TestFalse(TEXT("03:00 沒營業"), TradePrice::IsOpen(6.f, 20.f, 3.f));
+    TestTrue(TEXT("跨午夜 18:00～04:00：23:00 營業"), TradePrice::IsOpen(18.f, 4.f, 23.f));
+    TestTrue(TEXT("跨午夜：02:00 營業"), TradePrice::IsOpen(18.f, 4.f, 2.f));
+    TestFalse(TEXT("跨午夜：12:00 沒營業"), TradePrice::IsOpen(18.f, 4.f, 12.f));
+    TestTrue(TEXT("Open＝Close＝全天"), TradePrice::IsOpen(0.f, 0.f, 3.f));
+    TestEqual(TEXT("營業時間文字"), TradePrice::HoursText(6.f, 20.f), FString(TEXT("06:00～20:00")));
+    TestEqual(TEXT("預設商人 06～20"), FMerchantRegistry::Find(TEXT("CartMerchant"))->OpenHour, 6.f);
+    TestTrue(TEXT("個人交易全天"), FMerchantRegistry::Personal().OpenHour == FMerchantRegistry::Personal().CloseHour);
+    NPCMenu::FContext C; C.bShopClosed = true; C.ShopHoursText = TEXT("06:00～20:00");
+    TestFalse(TEXT("收攤時交易灰色"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
+    TestTrue(TEXT("收攤時仍可對話"), NPCMenu::Availability(TEXT("Talk"), C).bEnabled);
+    TestEqual(TEXT("死亡預設不掉錢"), FDeathRulesRegistry::Current().MoneyDropFraction, 0.f);
     return true;
 }
 

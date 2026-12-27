@@ -5,6 +5,8 @@
 #include "UTradeWidget.h"
 #include "UCallbackButton.h"
 #include "NPCInteract.h"
+#include "Trade.h"
+#include "UGameClockSubsystem.h"
 #include "UQuestSubsystem.h"
 #include "Quest.h"
 #include "SlateBrushHelpers.h"
@@ -131,6 +133,13 @@ void UNPCMenuWidget::Rebuild()
     Ctx.bUnconscious = N->bUnconscious;
     Ctx.Affection = N->GetAffection();
     Ctx.bGivesQuests = N->Behavior.bGivesQuests;
+    if (!N->Behavior.MerchantId.IsNone())   // 商人才有營業時間（資料個別調）
+        if (const FMerchantDef* MD = FMerchantRegistry::Find(N->Behavior.MerchantId))
+        {
+            const float Hour = static_cast<float>((N->GetGameClockTicks() % UGameClockSubsystem::TicksPerDay)) / UGameClockSubsystem::TicksPerHour;
+            Ctx.bShopClosed = !TradePrice::IsOpen(MD->OpenHour, MD->CloseHour, Hour);
+            Ctx.ShopHoursText = TradePrice::HoursText(MD->OpenHour, MD->CloseHour);
+        }
 
     for (const FName& Id : N->Behavior.MenuOptions)   // 順序＝資料裡的順序
     {

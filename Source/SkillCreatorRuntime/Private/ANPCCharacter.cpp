@@ -731,6 +731,14 @@ void ANPCCharacter::Interact_Implementation(ASkillCreatorCharacter* Player)
 }
 
 // ── 社交動作（切磋、威脅、探查）──────────────────────────────────────────────
+int64 ANPCCharacter::GetGameClockTicks() const
+{
+    if (const UGameInstance* GI = GetGameInstance())
+        if (const UGameClockSubsystem* Clock = GI->GetSubsystem<UGameClockSubsystem>())
+            return Clock->TotalTicks;
+    return 0;
+}
+
 int64 ANPCCharacter::GetGameDay() const
 {
     if (const UGameInstance* GI = GetGameInstance())

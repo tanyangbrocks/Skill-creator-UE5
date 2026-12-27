@@ -29,6 +29,9 @@ struct SKILLCREATORCORE_API FMerchantDef
     FName  PersonalityId   = TEXT("plain");   // 話術性格（FHaggleLines 的 key）
     FName  CurrencyId      = TEXT("copper");  // 偏好貨幣（標價與找零用）
     TArray<FName> BuyCategories;        // 收購哪些類別；空＝全收（個人交易用「需求」另算）
+    // 營業時間（你定：預設 06:00～20:00，但每個商人個別調、不寫死）；Close ＜ Open 代表跨午夜；Open＝Close＝全天營業。個人交易（沒有商人資料的 NPC）不受限
+    float  OpenHour        = 6.f;
+    float  CloseHour       = 20.f;
     float  CashFactor      = 0.5f;      // 初始現金＝庫存總價值 × 此值
     float  SpecialSlotChance = 0.15f;   // 有特殊物品的機率
     TArray<FNPCLoadoutPick> StockPicks; // 販售池（沿用 NPC 隨機池）
@@ -44,6 +47,9 @@ struct SKILLCREATORCORE_API FMerchantRegistry
 
 namespace TradePrice
 {
+    // 現在（HourOfDay：0～24）這個商人有沒有營業
+    SKILLCREATORCORE_API bool IsOpen(float OpenHour, float CloseHour, float HourOfDay);
+    SKILLCREATORCORE_API FString HoursText(float OpenHour, float CloseHour);   // 例如「06:00～20:00」
     // 玩家買：ceil(Base × Region × Markup × Relation × Event)
     SKILLCREATORCORE_API int64 BuyPrice(int64 Base, float Markup, float Affection, float Region = 1.f, float Event = 1.f);
     // 玩家賣：floor(Base × Region × BuyBack × Relation × Event × Saturation)

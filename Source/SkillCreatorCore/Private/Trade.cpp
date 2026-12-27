@@ -107,12 +107,27 @@ const FMerchantDef& FMerchantRegistry::Personal()
     {
         FMerchantDef D; D.Id = TEXT("Personal"); D.StockSlots = 30; D.Markup = 1.6f; D.BuyBack = 0.3f;
         D.MaxDiscount = 0.15f; D.MaxBuyBonus = 0.10f; D.CashFactor = 0.5f;
+        D.OpenHour = 0.f; D.CloseHour = 0.f;   // 個人交易不受營業時間限制
         return D;
     }();
     return P;
 }
 
 // ── 價格公式 ───────────────────────────────────────────────────────────────
+bool TradePrice::IsOpen(float Open, float Close, float Hour)
+{
+    if (FMath::IsNearlyEqual(Open, Close)) return true;                 // 全天
+    if (Open < Close) return Hour >= Open && Hour < Close;
+    return Hour >= Open || Hour < Close;                                // 跨午夜（例如 18:00～04:00）
+}
+
+FString TradePrice::HoursText(float Open, float Close)
+{
+    if (FMath::IsNearlyEqual(Open, Close)) return TEXT("全天營業");
+    auto Fmt = [](float H) { const int32 M = FMath::RoundToInt(H * 60.f) % 1440; return FString::Printf(TEXT("%02d:%02d"), M / 60, M % 60); };
+    return Fmt(Open) + TEXT("～") + Fmt(Close);
+}
+
 float TradePrice::RelationFactor(float Affection)
 {
     if (Affection <= -50.f) return -1.f;

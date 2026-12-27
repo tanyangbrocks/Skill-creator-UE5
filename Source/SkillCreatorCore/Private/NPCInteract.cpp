@@ -45,6 +45,7 @@ NPCMenu::FAvail NPCMenu::Availability(FName Id, const FContext& C)
     if (Id == TEXT("Trade"))
     {
         if (C.bOccupiedMerchant) return No(TEXT("城邦被占領，商人不營業"));
+        if (C.bShopClosed) { A.bEnabled = false; A.Reason = FText::FromString(FString::Printf(TEXT("已收攤（營業時間 %s）"), *C.ShopHoursText)); return A; }
         if (C.Affection <= -50.f) return No(TEXT("不想跟你做生意"));
     }
     return A;

@@ -267,7 +267,8 @@ public:
     float GetAffection() const { return Stats.Affection; }
     void  AddAffection(float Delta) { Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f); }
     int32 GetNpcLevel() const { return GetSpellLevel(); }   // NPC 等級：身份優先，查不到用行為資料
-    int64 GetGameDay() const;                                // 目前遊戲日（1 遊戲日＝24 現實分鐘）
+    int64 GetGameDay() const;
+    int64 GetGameClockTicks() const;                         // 世界累積 tick（算幾點用）                                // 目前遊戲日（1 遊戲日＝24 現實分鐘）
 
     // 切磋：回傳 NPC 的回應話；同意時開始（HP 降到 20% 就結束，不會死、不記恨）
     FString TrySpar(ASkillCreatorCharacter* Player, bool& bOutStarted);
