@@ -707,6 +707,10 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     EMaterialType Mat = static_cast<EMaterialType>(Cell.MaterialID);
     const FMaterialData& D = FMaterialRegistry::Get(Mat);
 
+    // 2026-12-27：靜水（Water_Still，流速 0）不流動，只在「旁邊被挖開／被流動水碰到」時由 WakeStillWaterAround 變回流動水。
+    // 之前流速 0 被夾成 0.001 → SkipN＝1000，靜水每 1000 幀就當流動水動一次，整片湖／海被一格一格擠散成「一堆散落的水 tile」。
+    if (Mat == EMaterialType::Water_Still) return;
+
     // P-6: LiquidFlowSpeed — 資料驅動幀跳過（原 Lava Frame%3 改由 FlowSpeed=0.333 控制）
     // G-3a 對齊：Lava FlowSpeed=0.333 → SkipN=3，行為不變（Godot TileWorld3D.cs:265）
     int32 SkipN = FMath::Max(1, FMath::RoundToInt(1.f / FMath::Max(0.001f, D.LiquidFlowSpeed)));
