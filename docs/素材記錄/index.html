@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蒼究素材記錄表</title>
+<meta name="claude:search" content="技能創造遊戲的素材記錄表。列出遊戲裡所有用到 3D 與 2D 素材的地方，標出每項是 AI 建置、外部匯入、佔位或無資產，以及數量、程式落點與缺口。可依來源類型篩選與搜尋，是素材盤點與更新用的表格。">
+<style>
+:root{--bg:#f4f6f5;--panel:#fff;--ink:#1d2b2e;--muted:#5d6f72;--line:#d5dedc;--accent:#2b6b70;
+--ai:#6b4fc2;--ext:#1f7a4d;--none:#b4541c;--gen:#2b6b70;--unk:#8a6d00}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 "Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:16px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--muted);font-size:13px}
+nav{display:flex;gap:6px;padding:10px 22px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{padding:18px 22px;max-width:1500px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.card h2,.card h3{margin:0 0 8px;font-size:16px}
+.note{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input{padding:6px 10px;border:1px solid var(--line);border-radius:6px;min-width:220px;font:inherit}
+.chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#eaf0ee;position:sticky;top:0;font-size:13px}
+table.main{min-width:2100px}
+td,th{min-width:64px}
+td.wrap{min-width:230px}
+td.num,td.bas{white-space:nowrap}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;color:#fff;white-space:nowrap}
+.pill.AI{background:var(--ai)}.pill.EXT{background:var(--ext)}.pill.NONE{background:var(--none)}.pill.GEN{background:var(--gen)}.pill.UNK{background:var(--unk)}
+.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
+.stat b{font-size:22px}
+code{background:#eef2f1;padding:1px 5px;border-radius:4px;font-size:12px}
+.gap{color:var(--none)}
+</style>
+</head>
+<body>
+<header>
+<h1>蒼究素材記錄表</h1>
+<p>遊戲裡所有用到「3D 素材」與「2D 素材」的地方，以及每一項現在是 AI 建置、外部匯入，還是還沒有資產（佔位）。資料內嵌在這個檔案（<code>docs/素材記錄/index.html</code>），之後電腦端做完一批素材，由雲端依電腦端的掃描結果更新。</p>
+</header>
+<nav id="nav"></nav>
+<main id="view"></main>
+
+<script>
+// ───────────────────────────────────────────────────────────────
+// 來源類型（每一列只能選一個）
+const ORIGIN = {
+  AI:   { name: "AI 建置",           desc: "由 AI 寫的腳本程式化產生（Blender 腳本、PIL 繪圖、Python 建材質、JS 產圖示等）" },
+  EXT:  { name: "外部匯入",          desc: "從外部下載或取得的現成資產匯入（例如 Mixamo、素材站）" },
+  NONE: { name: "佔位／無資產",      desc: "目前完全沒有資產：程式用引擎基本形狀頂著，或根本沒有東西" },
+  GEN:  { name: "程式生成（不需素材）", desc: "由程式直接算出來的幾何或顏色（體素地形、結構蓋章等），本來就不需要匯入素材" },
+  UNK:  { name: "來源不明（待確認）", desc: "程式引用了這個資產，但在 repo 裡找不到產生或匯入它的腳本，要電腦端看 Content 才知道" }
+};
+// 依據：雲端怎麼知道的
+const BASIS = { code: "讀過程式", script: "讀過腳本", guess: "推測", dir: "數過檔案" };
+// 欄位：id, 分類, 項目, 用在哪, 程式落點／登記表, 路徑慣例, 來源類型, 來源細節, 數量, 依據, 缺口與下一步
+// 「電腦端核對」欄由 coreState 另外對照（現在全部「未核對」）
+// ───────────────────────────────────────────────────────────────
+const MODELS = [
+ ["M01","角色","玩家角色模型 SK_Player","玩家身體（第三人稱）","ASkillCreatorCharacter.cpp:149；登記表 UGameAssetRegistry.PlayerMesh","/Game/Characters/Player/SK_Player","EXT","匯入腳本 import_assets.py：來源檔 Ch09_nonPBR.fbx（Ch09 是 Mixamo 角色的命名慣例；實際來源與授權待電腦端與你確認）","1","code","確認 Content 是否有此資產；記錄來源網址與授權"],
+ ["M02","角色","玩家動畫（走、跑、快跑、揮拳）","玩家移動與近戰","ASkillCreatorCharacter.cpp:160-163；登記表 PlayerAnims","/Game/Characters/Player/Anim/AS_Walk、AS_Run、AS_FastRun、AS_Punch","EXT","import_assets.py：Slow Run／Running／Fast Run／Punching.fbx（動作名稱是 Mixamo 慣例；來源與授權待確認）","4","code","同上"],
+ ["M03","角色","玩家其他動作","待機、跳躍、落下、蹲、滑鏟、翻滾、游泳、涉水、受傷、死亡、施法、吃東西","程式只載入上面 4 個動畫，沒有找到其他動畫的載入","—","NONE","目前沒有這些動畫（遊戲內只有跑與揮拳）","0 ／ 約 13 種","code","動作清單要你決定要做哪些；之後依 plan-asset-registry 的動畫代號登記"],
+ ["M04","角色","裝備外觀（頭盔、鎧甲、褲子、鞋子、飾品穿在身上）","玩家與 NPC 穿裝備的外觀","全專案找不到把裝備模型掛到角色骨架的程式（無 AttachToComponent）","—","NONE","裝備只有數值，角色身上看不到","0","code","需要插槽（Socket）設計與裝備模型；先決定是換整套骨架網格還是掛件"],
+ ["M05","角色","手持武器與工具外觀","玩家手上拿的劍、鎬、斧、火把…","同上，沒有找到把手持物掛到手上的程式（推測；需電腦端實機確認）","—","NONE","手上看不到持有的物品","0","guess","電腦端確認；需要手部 Socket 與手持姿勢動畫"],
+ ["M06","角色","鏡像假身 AMirrorImageActor","技能產生的分身","AMirrorImageActor.cpp：複製玩家的骨架網格","—","GEN","沿用玩家模型，不需要獨立資產","—","code","—"],
+ ["M07","物品","物品模型：Blender 腳本涵蓋的 39 項","掉落物（APhysicalItemActor）、之後的手持外觀","APhysicalItemActor::Init 三層：MeshPath → /Game/Items/SM_{EItemId} → 基本形狀；登記表 ItemMeshes","/Game/Items/SM_{EItemId 名稱}","AI","generate_models.py（Blender 5.1 headless，低多邊形：劍、斧、鎬、鏟、頭盔、鎧甲、褲子、護符、方塊、礦石、碎片、木棍…）→ asset/3d/generated/SM_*.fbx → import_assets.py。腳本已寫；有沒有真的跑過、匯入過，要電腦端核對 Content","39","script","電腦端核對 /Game/Items 是否已有這些資產；沒有就執行腳本"],
+ ["M08","物品","物品模型：WeaponWoodSword（木劍）","同上","ItemRegistry.cpp:130 的 MeshPath","/Game/Weapons/DemonSword/SM_DemonSword","EXT","import_assets.py：Sword_A 靜態網格（來源與授權待確認）；generate_models.py 刻意跳過它","1","code","記錄來源與授權；名稱 DemonSword 與木劍不符，要不要換"],
+ ["M09","物品","物品模型：腳本沒涵蓋的 18 項","同上","退回引擎基本形狀（方塊／圓柱／球，依物品旗標選）；generate_placeholders.py 可建佔位資產","/Game/Items/SM_*（若佔位已建）","NONE","EquipBasicSword、WeaponStoneSword、OreTinRaw、IngotCopper、MaterialCharcoal、MaterialGlass、MaterialFlint、ToolFlintSteel、ConsumableTorch、BlockObsidian、PlaceableFurnace、PlaceableAnvil、ToolIronBucket、BlockSnow、FragmentTin、FragmentObsidian、FragmentSnow、MaterialCrystal","18","script","先補 generate_models.py 的 ITEMS（新增 EItemId 要同步），或由你提供外部模型"],
+ ["M10","生物","敵人／野獸（近戰、遠程、巡邏、重裝）","地面敵人","ABeastCharacter.cpp:40：引擎 /Engine/BasicShapes/Cube","—","NONE","四種敵人類型共用引擎方塊（Content 有 BP_Enemy，內容沒讀過）","0 ／ 4 類型","code","需要怪物骨架或模型；其它生物（四足、鳥、史萊姆、白獸、Boss）見 M12"],
+ ["M11","生物","NPC 模型（依種族）","NPC 外觀","UMobMeshRegistry：資料表 /Game/Data/DT_MobMeshRegistry，以 RaceId 查；找不到就保持不可見（ANPCCharacter::ApplyMeshFromRegistry 註解：專案沒有任何骨骼模型資產）","/Game/Data/DT_MobMeshRegistry 的列","NONE","種族登記 164 種，沒有任何一種有模型","0 ／ 164 種族","code","要決定 NPC 是共用幾套人型基底，還是每種族一個；電腦端核對資料表有沒有列"],
+ ["M12","生物","其他生物（神寵、史萊姆、鳥類、白獸、Boss、召喚物）","設定集裡規劃的生物","—","—","NONE","全部沒有資產","0","guess","依你之後的生物設定展開"],
+ ["M13","放置物","可放置物（寶箱、工作臺、熔爐、鐵砧…）","放在世界裡的互動物","APlacedFixtureActor.cpp:22：引擎方塊","—","NONE","全部共用同一個引擎方塊；操作臺（丹爐、蒲團、煉金桌、基因改造儀、火爐）也還沒有","0","code","每種放置物需要自己的模型與尺寸（尺寸要遵守格單位）"],
+ ["M14","放置物","碎屑 ADebrisActor","方塊破壞時飛散的碎塊","ADebrisActor.cpp:20：引擎球","—","NONE","引擎球","0","code","可以維持程式生成的小方塊，不一定要素材"],
+ ["M15","世界","雜草實體 AWeedEntity","可拾取的雜草","AWeedEntity.cpp:19：引擎平面","—","NONE","引擎平面","0","code","需要雜草模型或交叉面片"],
+ ["M16","世界","世界裝飾（岩石、紅蘑菇、仙人掌、藍水晶、草叢）","地表散布的裝飾","DecorationRegistry.cpp:24-74","/Game/Decorations/SM_Rock_Small、SM_Mushroom_Red、SM_Cactus、SM_Crystal_Blue、SM_Weed_Grass","UNK","程式引用 5 個資產，但 repo 裡沒有任何生成或匯入它們的腳本","5","code","電腦端核對 Content；不存在就列為缺口"],
+ ["M17","世界","體素地形材質 M_Tile_*","方塊地形外觀（純色材質）","DA_TileMaterialRegistry（AVoxelWorldActor.cpp:306）；M_Voxel 為後備","/Game/VoxelMaterials/M_Tile_*","AI","generate_tile_materials.py：依 C++ 顏色表為登記表缺的材質建純色不透明材質。原本登記表的前 17 格建立方式待核對（可能是你在 Editor 手建）","50 檔（Content 內）","script","全部是純色；沒有貼圖、法線；半透明（玻璃、水晶、蛛網）要另外改混合模式"],
+ ["M18","世界","物理材質 PM_*","碰撞彈性與摩擦","AVoxelWorldActor.cpp:318；MaterialRegistry.cpp:411","/Game/PhysicalMaterials/PM_*","AI","generate_physical_materials.py","約 45 項","script","—"],
+ ["M19","世界","地形與遠景地形、結構蓋章","體素地形、遠景輪廓、城邦等結構","MapGenerator3D、FarTerrainMesher、StructureTemplate","—","GEN","全由程式生成；遠景方塊用結構資料的 FarMat／FarColor 純色","—","code","結構內部的家具、裝飾、居民外觀沒有任何資產（見 M13、M11）"],
+ ["M20","世界","天空與雲","天空盒、雲層","ASkyController（雲色、雲量、雲速由設定驅動）","—","UNK","程式只有參數；天空與雲使用的材質或貼圖在程式裡沒找到","?","guess","電腦端確認使用哪個天空資產"],
+ ["M21","特效","技能投射物外觀","投射物飛行時看到的東西","ABaseProjectile／ASpellProjectile：沒有指定任何模型","—","NONE","看不到模型（推測用除錯繪製）","0","code","需要投射物模型或粒子"],
+ ["M22","特效","世界特效（命中、爆炸、火焰、水花、元素附著、領域、天氣粒子）","技能與環境效果","全專案找不到 Niagara／粒子系統的引用","—","NONE","全部沒有；火、水等目前只靠體素方塊變化","0","code","依 plan-asset-registry 的 UEffectRegistry 規劃；特效在 UE 內用 Niagara 做，不找外部檔"],
+ ["M23","特效","召喚物、傳送陣、載具、領域視覺","設定中的召喚類技能因子","—","—","NONE","全部沒有","0","guess","等設計展開"]
+];
+const SPRITES = [
+ ["S01","物品","物品圖示 ICO_*","背包、熱鍵欄、配方","UInventoryWidget.cpp:40；登記表 ItemIcons","asset/icons/ICO_{EItemId}.png → /Game/Icons/ICO_{名稱}","AI","generate_icons.py（PIL 繪製的 64×64 像素風，黑底）→ import_icons.py","42 ／ 58 項物品","dir","缺 16 項：OreTinRaw、IngotCopper、MaterialCharcoal、MaterialGlass、MaterialFlint、ToolFlintSteel、ConsumableTorch、BlockObsidian、PlaceableFurnace、PlaceableAnvil、ToolIronBucket、BlockSnow、FragmentTin、FragmentObsidian、FragmentSnow、MaterialCrystal"],
+ ["S02","狀態","異常狀態圖示 STA_*","狀態列","UAbnormalStatusBarWidget.cpp:27；登記表 StatusIcons","asset/icons/STA_{狀態}.png → /Game/Icons/STA_*","AI","generate_icons.py（486 行起的異常狀態圖示）","24 ／ 54 種狀態","dir","缺約 30 種（飢餓、虛弱、著火、視線遮蔽、失明、內傷等新狀態多半沒有圖示）；要對照狀態清單逐一列"],
+ ["S03","面板","技能面板圖示 SkEd_000～233","節點、刻印、圖騰的圖示","SkEdIcons.cpp:46；登記表 USkEdAssetRegistry","asset/skill-editor-icons/png/SkEd_###.png → /Game/SkEdIcons","AI","scripts/gen-skill-icons.js 產生，已提交進 repo；scripts/import_skill_icons.py 匯入","234","dir","面板找不到貼圖時用文字符號頂替；圖示風格是否要改成外部圖示包由你決定"],
+ ["S04","面板","面板元件底圖 UIB_*","節點、按鈕、埠、磁磚底圖","SkEdUiBase.h:21","asset/skill-editor-ui-bases/UIB_*.png → /Game/SkEdUiBases","AI","scripts/capture-ui-bases.js 從網頁原型截出；scripts/import_ui_bases.py 匯入","14","dir","—"],
+ ["S05","面板","面板 UI 材質 M_UI_*（柔光、圓光、光環、金框、漸層面板、內陰影）","面板的發光與裝飾","SSkEdNode.cpp:1016-1143、SkEdChrome.cpp:246-272","/Game/VFX/M_UI_*","AI","scripts/make_ui_materials.py、scripts/make_ui_glow_material.py（generate_vfx_assets.py 是舊草稿，路徑 /Game/UI/VFX 與程式讀的 /Game/VFX 不同）","約 7","script","電腦端核對 Content 是否都存在；舊草稿腳本是否可刪"],
+ ["S06","世界","地形貼圖／紋理","地形方塊表面","M_Tile_* 都是純色材質","—","NONE","沒有任何貼圖；方塊用純色","0","code","若要像素風貼圖，要決定尺寸（每格幾像素）與圖集或貼圖陣列；見 plan-asset-registry"],
+ ["S07","HUD","HUD、背包、裝備、設定、遊戲流程等介面","介面底圖、邊框、按鈕","UMG 全由 C++ 程式化建立（純色與簡單形狀）；Content 內有 WBP_PlayerHUD.uasset","—","NONE","介面沒有美術素材：純色方塊與文字","0","code","是否要統一的介面皮膚由你決定"],
+ ["S08","HUD","準星、傷害數字、提示圖示","戰鬥與互動回饋","AFloatingDamageActor 等","—","NONE","目前是程式繪製的文字或幾何","0","guess","—"],
+ ["S09","其他","角色頭像、NPC 肖像、對話框立繪","對話介面（M-NPC-5）","UNPCDialogueWidget：純文字","—","NONE","沒有","0","code","要不要有肖像由你決定"],
+ ["S10","其他","標題畫面、載入畫面、世界選擇縮圖、App 圖示","遊戲流程","UGameFlowWidget：程式建立的文字與按鈕","—","NONE","沒有","0","guess","—"],
+ ["S11","其他","字型","全部介面","預設字型（面板網頁原型用 Noto Sans TC，遊戲內未指定）","—","NONE","未匯入任何字型","0","guess","中文字型的授權與大小要決定"]
+];
+// 全專案目前沒有的另外一類（先記著，之後需要再開分頁）
+const NOTES = [
+ "音訊（音效、BGM）：asset/audio 目前是空的，程式裡也沒有播放聲音的呼叫；先不列進表格，需要時另開「音訊」分頁。",
+ "特效（Niagara）：目前只列在 3D 分頁的 M22；之後素材變多再獨立。",
+ "地圖與 Blueprint（MainMap、BP_Enemy、BT_Enemy 等）不是美術素材，不列入。"
+];
+
+// ───────────────────────────────────────────────────────────────
+const COLS = ["編號","分類","項目","用在哪","程式落點／登記表","路徑慣例","來源類型","來源細節","數量","依據","缺口與下一步","電腦端核對"];
+let tab = "overview", originFilter = "ALL", q = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function rowsOf(t){ return t === "models" ? MODELS : SPRITES; }
+function count(rows){ const o = {AI:0,EXT:0,NONE:0,GEN:0,UNK:0}; rows.forEach(r => o[r[6]]++); return o; }
+
+function renderNav(){
+  const items = [["overview","總覽"],["models","3D 素材（" + MODELS.length + "）"],["sprites","2D 素材（" + SPRITES.length + "）"],["howto","欄位說明與更新方式"]];
+  $("#nav").innerHTML = items.map(([id,n]) => `<button data-t="${id}" class="${tab===id?"on":""}">${n}</button>`).join("");
+  $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; originFilter = "ALL"; q = ""; render(); });
+}
+
+function legend(){
+  return `<div class="card"><h3>來源類型（每一項只會是其中一種）</h3><table><tbody>${Object.keys(ORIGIN).map(k =>
+    `<tr><td><span class="pill ${k}">${ORIGIN[k].name}</span></td><td>${ORIGIN[k].desc}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function overview(){
+  const m = count(MODELS), s = count(SPRITES);
+  const stat = (label, o) => `<div class="stat"><div class="note">${label}</div>` + Object.keys(ORIGIN).map(k =>
+    `<div><span class="pill ${k}">${ORIGIN[k].name}</span> <b>${o[k]}</b> 項</div>`).join("") + `</div>`;
+  return `<div class="card"><h2>總覽</h2>
+  <p class="note">一列代表「遊戲裡一個用到素材的地方」，不是一個檔案；「數量」欄才是檔案或項目數。數字全部由下面的資料算出，不是手填。</p>
+  <div class="grid">${stat("3D 素材（" + MODELS.length + " 個使用處）", m)}${stat("2D 素材（" + SPRITES.length + " 個使用處）", s)}</div></div>
+  <div class="card"><h3>目前的整體狀況（雲端讀程式與腳本得到，還沒對照實際 Content）</h3><ul>
+  <li><b>已有外部匯入</b>：只有玩家角色與 4 個動畫（疑似 Mixamo），以及一把劍的模型。</li>
+  <li><b>AI 建置的主力</b>：物品圖示、異常狀態圖示、技能面板圖示、面板底圖、面板 UI 材質、地形純色材質、物理材質，以及物品低多邊形模型腳本（數量見各分頁）（<span class="gap">是否真的已匯入 Content 要電腦端核對</span>）。</li>
+  <li><b>完全沒有資產</b>：敵人與 NPC 外觀、裝備與手持外觀、放置物、特效與投射物、音訊、介面美術。</li>
+  <li><b>來源不明</b>：世界裝飾、天空與雲，repo 裡找不到產生它們的腳本。</li>
+  </ul></div>
+  ${legend()}
+  <div class="card"><h3>尚未列入</h3><ul>${NOTES.map(n => "<li>" + n + "</li>").join("")}</ul></div>`;
+}
+
+function table(rows){
+  const f = rows.filter(r => (originFilter === "ALL" || r[6] === originFilter) && (!q || r.join(" ").toLowerCase().includes(q)));
+  const chips = ["ALL", ...Object.keys(ORIGIN)].map(k =>
+    `<span class="chip ${originFilter===k?"on":""}" data-o="${k}">${k==="ALL"?"全部":ORIGIN[k].name}</span>`).join("");
+  const head = COLS.map(c => `<th>${c}</th>`).join("");
+  const body = f.map(r => "<tr>" + r.map((c, i) => {
+    if (i === 6) return `<td><span class="pill ${c}">${ORIGIN[c].name}</span></td>`;
+    if (i === 9) return `<td class="bas">${BASIS[c]}</td>`;
+    if (i === 8) return `<td class="num">${esc(c)}</td>`;
+    return `<td class="${[3,4,5,7,10].includes(i)?"wrap":""}">${esc(c)}</td>`;
+  }).join("") + `<td>未核對</td></tr>`).join("");
+  return `<div class="card"><div class="tools"><input id="q" placeholder="搜尋（項目、路徑、檔名）" value="${esc(q)}">${chips}</div>
+  <p class="note">顯示 ${f.length} ／ ${rows.length} 列。</p><div class="scroll"><table class="main"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+function howto(){
+  return `<div class="card"><h2>欄位說明與更新方式</h2>
+  <table><tbody>
+  <tr><td>編號</td><td>M＝3D（Model），S＝2D（Sprite）；新增列接著編號，不重用已刪除的編號。</td></tr>
+  <tr><td>程式落點／登記表</td><td>程式從哪裡讀這個素材。依 <code>docs/plan-asset-registry.md</code>，C++ 只用 enum／FName 查 DataAsset 登記表（<code>UGameAssetRegistry</code>、<code>USkEdAssetRegistry</code>、<code>UTileMaterialRegistry</code>、<code>UMobMeshRegistry</code>），不寫字串路徑；這欄標出還沒進登記表的地方。</td></tr>
+  <tr><td>來源類型</td><td>見總覽的五種。素材從一種換成另一種（例如佔位被外部模型取代）就改這一欄。</td></tr>
+  <tr><td>依據</td><td>雲端怎麼知道的：<b>讀過程式</b>、<b>讀過腳本</b>、<b>數過檔案</b>（數 repo 裡的檔案）、<b>推測</b>。雲端沒有 UE5，看不到實際 Content，所以所有列的「電腦端核對」現在都是「未核對」。</td></tr>
+  <tr><td>電腦端核對</td><td>電腦端掃描 Content 之後，由雲端把「未核對」改成「已核對：存在／缺」，並補上實際來源檔與數量。</td></tr>
+  </tbody></table></div>
+  <div class="card"><h3>電腦端做一批素材之後怎麼更新</h3><ol>
+  <li>電腦端執行 <code>scripts\\run-editor-python.ps1 scripts\\scan_game_assets.py</code>（不用開 Editor 畫面；草稿，雲端寫的、還沒跑過）。它會列出 <code>/Game</code> 下每個資產的路徑、類型、<b>匯入來源檔名</b>（<code>AssetImportData</code>），輸出 <code>docs/素材記錄/content-scan.json</code>。</li>
+  <li>把 <code>content-scan.json</code> 與新增的素材來源（網址、授權、作者）一起 commit 推上來。</li>
+  <li>雲端讀 <code>content-scan.json</code>，更新本頁資料（來源類型、數量、核對狀態），重新發布 Artifact。判斷規則：匯入來源檔在 <code>asset/3d/generated</code> 或由 <code>generate_*.py</code>／<code>make_*.py</code> 產生的 → AI 建置；來源檔是外部下載的 → 外部匯入（需要你或電腦端補來源與授權）；程式引用但 Content 沒有 → 佔位或缺口。</li>
+  </ol></div>
+  <div class="card"><h3>外部素材的授權紀錄（之後填）</h3><p class="note">外部匯入的每一項要記錄：來源網址、作者、授權（例如 CC0、CC BY 需署名）、下載日期。現在只有疑似 Mixamo 的角色與動畫、以及一個劍模型，來源與授權都還沒有紀錄。</p></div>`;
+}
+
+function render(){
+  renderNav();
+  let h = "";
+  if (tab === "overview") h = overview();
+  else if (tab === "models") h = `<h2>3D 素材</h2>` + table(MODELS);
+  else if (tab === "sprites") h = `<h2>2D 素材</h2>` + table(SPRITES);
+  else h = howto();
+  $("#view").innerHTML = h;
+  const qi = $("#q");
+  if (qi){ qi.oninput = e => { q = e.target.value.toLowerCase(); const p = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p,p); }; }
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => { originFilter = c.dataset.o; render(); });
+}
+render();
+</script>
+</body>
+</html>
