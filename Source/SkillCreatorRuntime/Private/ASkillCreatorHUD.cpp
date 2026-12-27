@@ -524,6 +524,19 @@ void ASkillCreatorHUD::BeginPlay()
     if (InventoryPanel && EquipmentPanel)
     {
         InventoryPanel->SetEquipTarget(EquipmentPanel);
+        EquipmentPanel->SetInventoryTarget(InventoryPanel);
+        EquipmentPanel->OnUnequipDropRequested.BindLambda(
+            [this](FName SlotId, int32 BagIdx)
+            {
+                ASkillCreatorCharacter* Char = GetOwningPlayerController()
+                    ? Cast<ASkillCreatorCharacter>(GetOwningPlayerController()->GetPawn()) : nullptr;
+                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) return;
+                if (Char->EquipmentComp->TryUnequipToBagSlot(Char->InventoryComp, SlotId, BagIdx))
+                {
+                    InventoryPanel->Refresh(Char->InventoryComp);
+                    EquipmentPanel->Refresh(Char->EquipmentComp);
+                }
+            });
         InventoryPanel->OnEquipDropRequested.BindLambda(
             [this](int32 Idx, FName SlotId)
             {

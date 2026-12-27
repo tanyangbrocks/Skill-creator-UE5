@@ -1,6 +1,9 @@
 #include "UEquipmentWidget.h"
 #include "UEquipmentComponent.h"
 #include "UEquipmentSlotWidget.h"
+#include "UInventoryWidget.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
 #include "EquipmentSlot.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
@@ -67,6 +70,18 @@ void UEquipmentWidget::NativeOnInitialized()
         SlotWidgets.Add(SlotW);
     }
 
+    // 拖曳圖示（從裝備欄拖回背包時跟著滑鼠）
+    DragIcon = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("EquipDragIcon"));
+    DragIcon->SetBrush(MakeSolidBrush(FLinearColor(0.85f, 0.75f, 0.15f, 0.7f)));
+    DragIcon->SetPadding(FMargin(0.f));
+    DragIcon->SetVisibility(ESlateVisibility::Hidden);
+    Root->AddChild(DragIcon);
+    if (UCanvasPanelSlot* DS = Cast<UCanvasPanelSlot>(DragIcon->Slot))
+    {
+        DS->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+        DS->SetSize(FVector2D(30.f, 30.f));
+    }
+
     // Tooltip（目前僅保留容器，內容由 Refresh 之外的 hover 邏輯後續填，跟原版行為一致先佔位）
     TooltipPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Tooltip"));
     TooltipPanel->SetBrush(MakeSolidBrush(FLinearColor(0.05f, 0.05f, 0.12f, 0.95f)));
@@ -106,6 +121,50 @@ void UEquipmentWidget::Refresh(const UEquipmentComponent* Equip)
     if (!Equip) return;
     const TArray<FEquipmentSlotDef>& Defs = FEquipmentSlotRegistry::GetAll();
     for (int32 i = 0; i < Defs.Num() && i < SlotWidgets.Num(); ++i)
+    {
+        CachedEquipped.Add(Defs[i].Id, Equip->GetEquipped(Defs[i].Id));
         if (SlotWidgets[i])
             SlotWidgets[i]->Refresh(Equip->GetEquipped(Defs[i].Id));
+    }
+}
+
+void UEquipmentWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+    APlayerController* PC = GetOwningPlayer();
+    if (!PC) return;
+
+    // 用 Slate 的滑鼠按鍵狀態輪詢（按鈕會吃掉按下事件，面板收不到）
+    const bool bDown = FSlateApplication::IsInitialized() && FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);
+    float MX, MY; PC->GetMousePosition(MX, MY);
+    const FVector2D Mouse(MX, MY);
+
+    if (bDown && !bWasMouseDown && DragSlot.IsNone())
+    {
+        const FName Under = GetSlotUnderMouse();
+        const EItemId* Eq = Under.IsNone() ? nullptr : CachedEquipped.Find(Under);
+        if (Eq && *Eq != EItemId::None) { DragSlot = Under; DragStartPos = Mouse; bDragActive = false; }
+    }
+    if (!DragSlot.IsNone())
+    {
+        if (!bDragActive && FVector2D::Distance(Mouse, DragStartPos) > 6.f)
+        {
+            bDragActive = true;
+            if (DragIcon) DragIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+        if (bDragActive && DragIcon)
+            if (UCanvasPanelSlot* DS = Cast<UCanvasPanelSlot>(DragIcon->Slot))
+                DS->SetPosition(Mouse - FVector2D(15.f, 15.f));
+        if (!bDown)
+        {
+            if (bDragActive && InventoryTarget.IsValid())
+            {
+                const int32 Idx = InventoryTarget->GetSlotUnderMouse();
+                if (Idx >= 0) OnUnequipDropRequested.ExecuteIfBound(DragSlot, Idx);
+            }
+            if (DragIcon) DragIcon->SetVisibility(ESlateVisibility::Hidden);
+            DragSlot = NAME_None; bDragActive = false;
+        }
+    }
+    bWasMouseDown = bDown;
 }

@@ -68,6 +68,30 @@ bool UEquipmentComponent::TryEquipToSlot(UInventoryComponent* Inv, int32 HotbarI
     return TryEquip(Inv, HotbarIndex);
 }
 
+bool UEquipmentComponent::TryUnequipToBagSlot(UInventoryComponent* Inv, FName SlotId, int32 BagIndex)
+{
+    const EItemId Equipped = GetEquipped(SlotId);
+    if (!Inv || Equipped == EItemId::None) return false;
+    if (!Inv->Slots.IsValidIndex(BagIndex)) return TryUnequip(Inv, SlotId);
+
+    FItemStack& Dst = Inv->Slots[BagIndex];
+    if (Dst.IsEmpty())
+    {
+        Dst = FItemStack(Equipped, 1);
+        EquippedBySlot.Add(SlotId, EItemId::None);
+        return true;
+    }
+    // 目標格是同欄位的裝備：互換（背包的上身，身上的進那一格）
+    if (FItemRegistry::Get(Dst.ItemId).EquipSlot == SlotId && Dst.Count == 1)
+    {
+        const EItemId Incoming = Dst.ItemId;
+        Dst = FItemStack(Equipped, 1);
+        EquippedBySlot.Add(SlotId, Incoming);
+        return true;
+    }
+    return TryUnequip(Inv, SlotId);   // 放不進那一格：退回背包第一個空格
+}
+
 bool UEquipmentComponent::TryUnequip(UInventoryComponent* Inv, FName SlotId)
 {
     EItemId Equipped = GetEquipped(SlotId);
