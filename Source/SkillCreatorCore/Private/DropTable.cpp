@@ -1,0 +1,68 @@
+#include "DropTable.h"
+
+static TArray<FDropTableDef> BuildDropTables()
+{
+    TArray<FDropTableDef> Out;
+    auto Add = [&Out](const TCHAR* Id) -> FDropTableDef& { FDropTableDef& D = Out.AddDefaulted_GetRef(); D.Id = FName(Id); return D; };
+    auto E = [](EItemId Item, int32 Min, int32 Max, float Chance) { FDropEntry X; X.Item = Item; X.MinCount = Min; X.MaxCount = Max; X.Chance = Chance; return X; };
+
+    // ── 敵人（戰鬥型態）：現在只有「腳下碎片」相容行為＋重裝的魔晶；獸皮（G2）、銅錢（貨幣）有了物品 Id 再追加 ──
+    { FDropTableDef& D = Add(TEXT("enemy_melee"));  D.bDropFootFragment = true; }
+    { FDropTableDef& D = Add(TEXT("enemy_ranged")); D.bDropFootFragment = true; }
+    { FDropTableDef& D = Add(TEXT("enemy_patrol")); D.bDropFootFragment = true; }
+    { FDropTableDef& D = Add(TEXT("enemy_heavy"));  D.bDropFootFragment = true; D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 1, 0.05f)); }   // 【我補的】魔晶 5%
+
+    // ── 寶箱（三級；還沒有任何程式生成箱子，表先備好；護符 25% 等待 G3；銅錢等貨幣待加）──
+    { FDropTableDef& D = Add(TEXT("chest_village"));
+      D.Entries.Add(E(EItemId::MaterialStick, 1, 3, 1.f));
+      D.Entries.Add(E(EItemId::ConsumableBerry, 2, 5, 1.f));
+      D.Entries.Add(E(EItemId::ToolBasicPick, 1, 1, 0.10f)); }                 // 【我補的】10% 工具
+    { FDropTableDef& D = Add(TEXT("chest_citystate"));
+      D.Entries.Add(E(EItemId::IngotIron, 1, 4, 1.f));
+      D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.05f)); }                   // 【我補的】5% 護符；皮革待 G2
+    { FDropTableDef& D = Add(TEXT("chest_liberation"));
+      D.Entries.Add(E(EItemId::OreMagicCrystal, 1, 3, 1.f));
+      D.Entries.Add(E(EItemId::IngotIron, 2, 6, 1.f));
+      D.Entries.Add(E(EItemId::EquipAmulet, 1, 1, 0.25f)); }                   // 【我補的】護符 25%
+    return Out;
+}
+
+const TArray<FDropTableDef>& FDropTableRegistry::All()
+{
+    static const TArray<FDropTableDef> Tables = BuildDropTables();
+    return Tables;
+}
+
+const FDropTableDef* FDropTableRegistry::Find(FName Id)
+{
+    for (const FDropTableDef& D : All()) if (D.Id == Id) return &D;
+    return nullptr;
+}
+
+TArray<FRolledDrop> FDropTableRegistry::Roll(FName TableId, FRandomStream& Rng)
+{
+    TArray<FRolledDrop> Out;
+    const FDropTableDef* T = Find(TableId);
+    if (!T) return Out;
+    for (const FDropEntry& E : T->Entries)
+    {
+        if (E.Item == EItemId::None || E.MaxCount <= 0) continue;
+        if (E.Chance < 1.f && Rng.FRand() >= E.Chance) continue;
+        const int32 Lo = FMath::Max(1, E.MinCount), Hi = FMath::Max(Lo, E.MaxCount);
+        FRolledDrop R; R.Item = E.Item; R.Count = Rng.RandRange(Lo, Hi);
+        Out.Add(R);
+    }
+    return Out;
+}
+
+FName FDropTableRegistry::EnemyTableId(int32 EnemyTypeIndex)
+{
+    switch (EnemyTypeIndex)
+    {
+    case 0: return TEXT("enemy_melee");
+    case 1: return TEXT("enemy_ranged");
+    case 2: return TEXT("enemy_patrol");
+    case 3: return TEXT("enemy_heavy");
+    default: return NAME_None;
+    }
+}
