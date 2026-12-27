@@ -61,3 +61,6 @@ NPC 持有 `Goods`（FItemStack 陣列，格數由 Behavior 決定）；`GiveGoo
 - 玩家生存規則搬進 `USurvivalComponent` 是對既有玩家程式的重構（吃東西、氧氣、飢餓、虛弱、泡水）：Build 後請電腦端用既有測試與實機各吃一次、潛水一次，確認行為與之前一致。
 - 順手修了 `UEquipmentComponent::TryEquip` 的一個疑似問題：Consume 之後才讀槽位的 ItemId（槽位若剛好清空會裝上 None），改成先記下。
 - `TryAdd` 回傳的是「實際放進去的數量」（已據此寫）。
+
+## 十一、互動選單與交易（2026-12-27 你加入；設計在 `docs/設定-貨幣與交易.md` 第十一、十二節）
+- 右鍵 NPC 不再直接開對話，改開選項面板（對話、交易、任務、送禮…；選項是 `FNPCBehaviorDef::MenuOptions` 資料）；每個 NPC 都有「交易」（沒有商人資料就走個人交易）；交易有砍價。**尚未實作**，等貨幣與交易系統開工時一併做。
