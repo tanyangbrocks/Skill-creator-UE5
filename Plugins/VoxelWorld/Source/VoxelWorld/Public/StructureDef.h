@@ -47,8 +47,8 @@ struct VOXELWORLD_API FStructureDef
     int32           GuaranteeRelaxFactor = 1;    // 保證找不到合格位置時，把 MaxHeightDelta 放寬幾倍再試
 
     // ── 尺寸 ──
-    int32           RadiusMin = 16, RadiusMax = 16;   // 占地半徑（格）
-    int32           HalfHeight = 8;                   // 占地垂直半高（格）
+    int32           RadiusMin = 16, RadiusMax = 16;   // 占地半徑（tile，不是格；Grain 6 時 6 tile＝1 格。2026-12-27 更正，原註解誤寫「格」）
+    int32           HalfHeight = 8;                   // 占地垂直半高（tile，同上）
 
     // ── 數量與機率 ──
     int32           RegionMin = 0, RegionMax = 1;     // 每個區域（1024×1024 格）的數量下限／上限

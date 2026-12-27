@@ -7,7 +7,7 @@ make_skedit_registry.py — 建立並填滿面板素材登記表 /Game/SkEdAsset
 """
 import re, unreal
 
-REPO = r'C:\SkillCreatorUE5\_split'
+REPO = unreal.Paths.project_dir().rstrip('/\\')   # 以執行的專案為準（2026-12-27：原本寫死 _split）
 MANIFEST = REPO + r'\Plugins\SkillEditorUI\Source\SkillEditorUI\Private\UI\SkEdIconManifest.inc'
 DEST_DIR, DEST_NAME = '/Game/SkEdAssets', 'DA_SkEdAssetRegistry'
 PATH = DEST_DIR + '/' + DEST_NAME

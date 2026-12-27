@@ -19,9 +19,9 @@ FSkillGraphics::FState FSkillGraphics::PresetState(int32 Preset)
     FState S; S.Preset = Preset;
     switch (Preset)
     {
-    case Low:  S.RenderScale = 0.6f; S.bTSR = false; S.bShadows = false; S.bClouds = false; break;
-    case Mid:  S.RenderScale = 0.8f; S.bTSR = true;  S.bShadows = true;  break;
-    default:   S.RenderScale = 1.0f; S.bTSR = true;  S.bShadows = true;  break;
+    case Low:  S.RenderScale = 0.6f; S.bTSR = false; S.bShadows = false; S.bClouds = false; S.FarUnits = 120.f; break;
+    case Mid:  S.RenderScale = 0.8f; S.bTSR = true;  S.bShadows = true;  S.FarUnits = 160.f; break;
+    default:   S.RenderScale = 1.0f; S.bTSR = true;  S.bShadows = true;  S.FarUnits = 192.f; break;
     }
     return S;
 }
@@ -42,6 +42,10 @@ FSkillGraphics::FState FSkillGraphics::Load()
     if (GConfig->GetBool(Sec, TEXT("TSR"), T, GGameUserSettingsIni)) S.bTSR = T;
     if (GConfig->GetBool(Sec, TEXT("Shadows"), Sh, GGameUserSettingsIni)) S.bShadows = Sh;
     if (GConfig->GetBool(Sec, TEXT("Clouds"), Cl, GGameUserSettingsIni)) S.bClouds = Cl;
+    // 遠景距離：舊存檔沒有這個欄位 → 依預設檔補（Low／Mid／High 各有自己的值），自訂則用高
+    float Far = PresetState(S.Preset <= High ? S.Preset : High).FarUnits;
+    GConfig->GetFloat(Sec, TEXT("FarUnits"), Far, GGameUserSettingsIni);
+    S.FarUnits = FMath::Clamp(Far, 100.f, 192.f);
     return S;
 }
 
@@ -54,6 +58,7 @@ void FSkillGraphics::Save(const FState& S)
     GConfig->SetBool(Sec, TEXT("TSR"), S.bTSR, GGameUserSettingsIni);
     GConfig->SetBool(Sec, TEXT("Shadows"), S.bShadows, GGameUserSettingsIni);
     GConfig->SetBool(Sec, TEXT("Clouds"), S.bClouds, GGameUserSettingsIni);
+    GConfig->SetFloat(Sec, TEXT("FarUnits"), S.FarUnits, GGameUserSettingsIni);
     GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -63,7 +68,8 @@ void FSkillGraphics::Apply(const FState& S)
     SetCV(TEXT("r.AntiAliasingMethod"), S.bTSR ? 4.f : 1.f);   // 4＝TSR、1＝FXAA
     SetCV(TEXT("r.ShadowQuality"), S.bShadows ? 3.f : 0.f);
     SetCV(TEXT("r.VolumetricCloud"), S.bClouds ? 1.f : 0.f);
-    UE_LOG(LogTemp, Log, TEXT("[GfxSettings] 套用：預設檔=%d 算繪解析度=%.0f%% TSR=%d 陰影=%d 體積雲=%d"), S.Preset, S.RenderScale * 100.f, (int32)S.bTSR, (int32)S.bShadows, (int32)S.bClouds);
+    SetCV(TEXT("sc.FarViewUnits"), FMath::Clamp(S.FarUnits, 100.f, 192.f));   // 由 VoxelWorld 的遠景分級讀取
+    UE_LOG(LogTemp, Log, TEXT("[GfxSettings] 套用：預設檔=%d 算繪解析度=%.0f%% TSR=%d 陰影=%d 體積雲=%d 遠景=%.0f格"), S.Preset, S.RenderScale * 100.f, (int32)S.bTSR, (int32)S.bShadows, (int32)S.bClouds, S.FarUnits);
 }
 
 bool FSkillGraphics::IsWeakGpu(FString* OutName)

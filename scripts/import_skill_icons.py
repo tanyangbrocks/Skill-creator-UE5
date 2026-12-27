@@ -7,7 +7,7 @@ import_skill_icons.py — 把面板圖示 PNG 匯入 UE5 的 /Game/SkEdIcons/（
 """
 import unreal, os
 
-ICON_DIR = r'C:\SkillCreatorUE5\asset\skill-editor-icons\png'
+ICON_DIR = os.path.join(unreal.Paths.project_dir(), 'asset', 'skill-editor-icons', 'png')   # 以執行的專案為準（2026-12-27：原本寫死根目錄）
 DEST = '/Game/SkEdIcons'
 
 if not os.path.isdir(ICON_DIR):
