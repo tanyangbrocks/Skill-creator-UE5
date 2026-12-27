@@ -23,6 +23,8 @@
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
 #include "UQuestLogWidget.h"
+#include "UMapWidget.h"
+#include "UMapComponent.h"
 #include "UDebugPaintWidget.h"
 #include "UChestWidget.h"
 #include "UCraftingPanelWidget.h"
@@ -109,6 +111,38 @@ void ASkillCreatorHUD::TogglePlayerPanel()
             {
                 GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
             }
+        }
+    }
+}
+
+void ASkillCreatorHUD::ToggleMap()
+{
+    if (!MapPanel) return;
+    APlayerController* PC = GetOwningPlayerController();
+    const bool bWasVisible = MapPanel->GetVisibility() == ESlateVisibility::Visible;
+    if (!bWasVisible)
+    {
+        if (ASkillCreatorCharacter* Char = PC ? Cast<ASkillCreatorCharacter>(PC->GetPawn()) : nullptr)
+            MapPanel->Bind(Char->MapComp);
+        MapPanel->SetVisibility(ESlateVisibility::Visible);
+        if (PC)
+        {
+            // 與其他面板相同：UI 專用輸入模式（游標出現、按鈕收得到點擊）；再按 M 由 PanelKeyForwarder 轉送到這裡關閉
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            UISettings.SetWidgetToFocus(MapPanel->TakeWidget());
+            PC->SetInputMode(UISettings);
+            PC->SetShowMouseCursor(true);
+        }
+    }
+    else
+    {
+        MapPanel->SetVisibility(ESlateVisibility::Collapsed);
+        if (PC)
+        {
+            PC->SetShowMouseCursor(false);
+            PC->SetInputMode(FInputModeGameOnly());
+            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport()) GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
         }
     }
 }
@@ -327,7 +361,7 @@ public:
         }
         if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
         const FKey K = E.GetKey();
-        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G) return false;   // 開關面板用到的鍵
+        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G && K != EKeys::M) return false;   // 開關面板用到的鍵
         if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
         {
             const FName Type = Focus->GetType();
@@ -343,6 +377,7 @@ public:
         else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
         else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel) || IsVis(Hud->QuestLogPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
         else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
+        else if (K == EKeys::M && IsVis(Hud->MapPanel))                       { Hud->ToggleMap();                    bHandled = true; }
         UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
         if (!bHandled) return false;
         return true;
@@ -357,7 +392,7 @@ private:
 bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
 {
     auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
-    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel);
+    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel) || Open(MapPanel);
 }
 
 void ASkillCreatorHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -525,6 +560,9 @@ void ASkillCreatorHUD::BeginPlay()
                 }
             });
     }
+
+    // 地圖（HUD 面板；UI 專用輸入模式、游標、再按 M 由按鍵轉送器關閉）
+    MapPanel = CreatePanel<UMapWidget>();
 
     // 任務日誌（第三個面板）與追蹤條
     QuestLogPanel = CreatePanel<UQuestLogWidget>();

@@ -44,6 +44,7 @@ struct SKILLCREATORRUNTIME_API FCharacterSaveData
     UPROPERTY() FIntVector  BedSpawnTile   = FIntVector(0, 0, 0);
     UPROPERTY() FString     BedSpawnWorldId;
     UPROPERTY() int32       BedSpawnGrain  = 0;
+    UPROPERTY() TArray<FString>     MapMarkers;       // 使用者在地圖上加的標記（2026-12-27）
     UPROPERTY() TArray<FString>     MapExplored;      // 地圖探索格（"x,z,color"；2026-12-27）
     UPROPERTY() TArray<FString>     QuestStates;      // 任務（Quest::Serialize 字串；2026-12-27）
     UPROPERTY() TMap<FName, int32>  WalletCounts;      // 錢袋：面額 Id（FName）→ 數量（2026-12-27）
