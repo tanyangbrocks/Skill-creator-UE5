@@ -54,10 +54,12 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "IInteractable.h"
 #include "ICollectible.h"
 #include "AWeedEntity.h"
+#include "AWorldUnit.h"
 #include "AForageEntity.h"
 #include "UWalletComponent.h"
 #include "UQuestSubsystem.h"
 #include "USleepOverlayWidget.h"
+#include "ASkillCreatorGameMode.h"
 #include "UGameClockSubsystem.h"
 #include "Engine/Engine.h"
 #include "Currency.h"
@@ -390,6 +392,10 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
     FGridPos Pos = GetPosition();
     OutData.TilePosition = FIntVector(Pos.X, Pos.Y, Pos.Z);
     OutData.TileGrain    = WorldScale::GrainCurrent;
+    OutData.bHasBedSpawn = bHasBedSpawn;
+    OutData.BedSpawnTile = BedSpawnTile;
+    OutData.BedSpawnWorldId = BedSpawnWorldId;
+    OutData.BedSpawnGrain = WorldScale::GrainCurrent;
 
     if (InventoryComp)
     {
@@ -414,15 +420,43 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
         OutData.SpellGroupJson = FSpellSaveSystem::SaveGroupToString(SpellCasterComp->SpellGroups);
 }
 
+// ── 床的重生點 ──────────────────────────────────────────────────────────────
+void ASkillCreatorCharacter::SetBedSpawn(const FIntVector& BedTile)
+{
+    bHasBedSpawn = true;
+    BedSpawnTile = BedTile;
+    BedSpawnWorldId = FString();
+    if (const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr)
+        BedSpawnWorldId = GM->GetCurrentWorldSave().Id;
+    if (GEngine) GEngine->AddOnScreenDebugMessage(9922, 3.f, FColor::Green, TEXT("已設定重生點（死亡後會在這張床旁重生）"));
+}
+
+bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
+{
+    if (!bHasBedSpawn) return false;
+    const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr;
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    const bool bSameWorld = GM && !BedSpawnWorldId.IsEmpty() && GM->GetCurrentWorldSave().Id == BedSpawnWorldId;
+    // 床還在嗎（床是 Fixture 格）；不在就失效
+    if (!bSameWorld || !TW || TW->GetTile(BedSpawnTile.X, BedSpawnTile.Y, BedSpawnTile.Z) != EMaterialType::Fixture)
+    {
+        bHasBedSpawn = false;
+        if (GEngine) GEngine->AddOnScreenDebugMessage(9923, 4.f, FColor::Yellow, TEXT("你的床不見了，改在世界出生點重生"));
+        return false;
+    }
+    OutTile = FGridPos(BedSpawnTile.X, BedSpawnTile.Y - 1, BedSpawnTile.Z);   // UE5 的 Y 增大＝向下，所以 −1 是床上方一格
+    return true;
+}
+
 // ── 睡眠 ───────────────────────────────────────────────────────────────────
-bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed)
+bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
 {
     if (bSleeping || !IsAlive() || !GetWorld()) return false;
     UGameClockSubsystem* Clock = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
     if (!Clock) return false;
     if (Clock->IsDay())
     {
-        if (GEngine) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Yellow, TEXT("現在睡不著（夜晚 19:30～04:30 才能睡）"));
+        if (GEngine && !bSilentIfDay) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Yellow, TEXT("現在睡不著（夜晚 19:30～04:30 才能睡）"));
         return false;
     }
     // 附近有敵人睡不著（20 格內）
@@ -496,6 +530,8 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         InventoryComp->Slots.SetNum(UInventoryComponent::TotalSize);
         InventoryComp->OffhandSlot = Data.OffhandSlot;
         if (WalletComp) WalletComp->ApplySave(Data.WalletCounts);
+        bHasBedSpawn = Data.bHasBedSpawn && Data.BedSpawnGrain == WorldScale::GrainCurrent;   // Grain 不同＝座標失效
+        BedSpawnTile = Data.BedSpawnTile; BedSpawnWorldId = Data.BedSpawnWorldId;
         if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->ApplySave(Data.QuestStates);
 
         // 新角色出生贈送（G3，2026-12-27）：背包、副手全空且從沒進過任何世界＝新角色，照 start_new_character 表給物品（資料在 DropTable.cpp）
@@ -2333,8 +2369,9 @@ void ASkillCreatorCharacter::OnPlace()
         if (!FPlacementValidator::CanPlace(*TW, { PlaceCenter }, EMaterialType::Fixture, &Registry)) return;
 
         const FVector SpawnLoc = WorldScale::TileToWorld(CenterGrid, TW->Height);
-        if (GetWorld()->SpawnActor<AActor>(Data.PlaceAsActor, FTransform(SpawnLoc)))
+        if (AActor* Placed = GetWorld()->SpawnActor<AActor>(Data.PlaceAsActor, FTransform(SpawnLoc)))
         {
+            if (AWorldUnit* Unit = Cast<AWorldUnit>(Placed)) Unit->AnchorTile = PlaceCenter;   // 記下所在格（床的重生點要用）
             // Fixture：純粹標記占用，不可採、不影響 Greedy Meshing（Actor 自己有 mesh）
             TW->SetTile(PlaceCenter.X, PlaceCenter.Y, PlaceCenter.Z, EMaterialType::Fixture);
 

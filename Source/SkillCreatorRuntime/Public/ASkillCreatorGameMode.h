@@ -26,6 +26,7 @@ public:
 
     // UGameFlowWidget 選好角色+世界後呼叫，正式進入遊戲（同一張地圖，不換關卡）
     void StartGameplayWithWorld(const FWorldSaveData& World, const FCharacterSaveData& Character);
+    const FWorldSaveData& GetCurrentWorldSave() const { return CurrentWorldSave; }   // 床的重生點判斷世界用（2026-12-27）
 
 private:
     UPROPERTY()

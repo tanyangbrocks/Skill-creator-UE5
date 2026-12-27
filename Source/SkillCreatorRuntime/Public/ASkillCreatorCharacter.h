@@ -288,8 +288,15 @@ public:
     // 非 UFUNCTION：FCharacterSaveData 未標記 BlueprintType，且目前只有
     // C++ 呼叫端，不需要 Blueprint 曝露。
     // ── 睡眠（2026-12-27；仿泰拉瑞亞）：右鍵床→夜晚才睡得著；睡眠時時間 ×8；畫面提示，按 S 跳到隔天清晨 ──
+    // 床的重生點：右鍵床立刻設定（不用等晚上）；死亡重生時優先回到床邊
+    bool        bHasBedSpawn = false;
+    FIntVector  BedSpawnTile = FIntVector::ZeroValue;   // 床所在格（tile）
+    FString     BedSpawnWorldId;
+    void SetBedSpawn(const FIntVector& BedTile);
+    // 重生位置：有效就回傳 true 並給出床旁格（床上方一格）；床被拆、換世界或 Grain 不同則失效並清掉
+    bool ResolveBedSpawn(FGridPos& OutTile);
     bool bSleeping = false;
-    bool TryStartSleep(AActor* Bed);
+    bool TryStartSleep(AActor* Bed, bool bSilentIfDay = false);   // bSilentIfDay：白天不顯示「睡不著」（床的右鍵白天只設重生點）
     void WakeUp(const FString& Why, bool bSkipNight);
     void TickSleep(float DeltaTime);
     float SleepHpSnapshot = 0.f;

@@ -39,6 +39,11 @@ struct SKILLCREATORRUNTIME_API FCharacterSaveData
     UPROPERTY() TArray<FItemStack>  InventorySlots;   // 30 格背包（對應 UInventoryComponent.Slots）
     UPROPERTY() int32               ActiveHotbar  = 0; // 目前選中熱鍵欄格
     UPROPERTY() FItemStack          OffhandSlot;       // 副手欄（圓形單槽，` 鍵切換）
+    // 床的重生點（2026-12-27）：對床按右鍵設定；只在設定當時的世界與 Grain 下有意義
+    UPROPERTY() bool        bHasBedSpawn   = false;
+    UPROPERTY() FIntVector  BedSpawnTile   = FIntVector(0, 0, 0);
+    UPROPERTY() FString     BedSpawnWorldId;
+    UPROPERTY() int32       BedSpawnGrain  = 0;
     UPROPERTY() TArray<FString>     QuestStates;      // 任務（Quest::Serialize 字串；2026-12-27）
     UPROPERTY() TMap<FName, int32>  WalletCounts;      // 錢袋：面額 Id（FName）→ 數量（2026-12-27）
     UPROPERTY() TMap<FName, float>  ManaCurrents;      // ManaTypeKey → 目前法力值

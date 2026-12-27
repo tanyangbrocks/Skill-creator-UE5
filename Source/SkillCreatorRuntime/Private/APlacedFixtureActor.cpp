@@ -136,12 +136,14 @@ ABedActor::ABedActor()
 
 void ABedActor::Interact_Implementation(ASkillCreatorCharacter* Player)
 {
-    if (Player) Player->TryStartSleep(this);
+    if (!Player) return;
+    Player->SetBedSpawn(AnchorTile);       // 對床按一下右鍵就設定重生點，不用等晚上
+    Player->TryStartSleep(this, /*bSilentIfDay=*/true);   // 夜晚且附近沒有敵人才會真的睡；白天只設重生點
 }
 
 FText ABedActor::GetInteractPrompt_Implementation() const
 {
-    return FText::FromString(TEXT("右鍵：睡覺（夜晚）"));
+    return FText::FromString(TEXT("右鍵：設為重生點（夜晚會睡覺）"));
 }
 
 void FItemRegistryPlaceableActors::RegisterAll()
