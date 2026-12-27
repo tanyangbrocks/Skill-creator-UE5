@@ -268,6 +268,29 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     C.MarkDirty(LC.X, LC.Y, LC.Z);
     DirtyChunks.Add(CC);
     MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
+    // [DigDiag] 挖開（變成空氣）時記下位置與是否在 chunk／大區塊邊界，供查「旁邊側面透明」；每 3 秒最多 12 筆，避免爆炸時洗版
+    if (Mat == EMaterialType::Air)
+    {
+        static double WinStart = 0.0; static int32 WinCount = 0;
+        const double Now = FPlatformTime::Seconds();
+        if (Now - WinStart > 3.0) { WinStart = Now; WinCount = 0; }
+        if (WinCount++ < 12)
+        {
+            constexpr int32 CS = FChunk3D::Size;
+            const int32 Mult = WorldScale::MegaChunkMult;
+            const auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
+            const FIntVector MC(FloorDiv(CC.X, Mult), FloorDiv(CC.Y, Mult), FloorDiv(CC.Z, Mult));
+            const bool bChunkEdge = LC.X == 0 || LC.X == CS-1 || LC.Y == 0 || LC.Y == CS-1 || LC.Z == 0 || LC.Z == CS-1;
+            const int32 InMcX = (CC.X - MC.X * Mult) * CS + LC.X, InMcY = (CC.Y - MC.Y * Mult) * CS + LC.Y, InMcZ = (CC.Z - MC.Z * Mult) * CS + LC.Z;
+            const int32 McSide = Mult * CS;
+            const bool bMcEdge = InMcX == 0 || InMcX == McSide-1 || InMcY == 0 || InMcY == McSide-1 || InMcZ == 0 || InMcZ == McSide-1;
+            UE_LOG(LogTemp, Log, TEXT("[DigDiag] 挖開 tile(%d,%d,%d)（X東西 Y向下 Z南北）｜chunk(%d,%d,%d) 區內(%d,%d,%d) 在chunk邊界=%d｜大區塊(%d,%d,%d) 區內(%d,%d,%d) 在大區塊邊界=%d｜隔壁chunk已載入(-X,+X,-Y,+Y,-Z,+Z)=%d%d%d%d%d%d"),
+                x, y, z, CC.X, CC.Y, CC.Z, LC.X, LC.Y, LC.Z, bChunkEdge ? 1 : 0, MC.X, MC.Y, MC.Z, InMcX, InMcY, InMcZ, bMcEdge ? 1 : 0,
+                Chunks.Contains(CC + FIntVector(-1,0,0)) ? 1 : 0, Chunks.Contains(CC + FIntVector(1,0,0)) ? 1 : 0,
+                Chunks.Contains(CC + FIntVector(0,-1,0)) ? 1 : 0, Chunks.Contains(CC + FIntVector(0,1,0)) ? 1 : 0,
+                Chunks.Contains(CC + FIntVector(0,0,-1)) ? 1 : 0, Chunks.Contains(CC + FIntVector(0,0,1)) ? 1 : 0);
+        }
+    }
     // 這一格不再是固體（挖開、燒掉、換成流體／氣體）→ 旁邊的靜水醒來
     if (FMaterialRegistry::Get(Mat).Physics != EPhysicsCategory::Static)
         WakeStillWaterAround(x, y, z);
@@ -321,12 +344,20 @@ bool FTileWorld3D::IsOccupied(int32 x, int32 y, int32 z) const
 void FTileWorld3D::MarkNeighborsDirty(FIntVector CC, int32 lx, int32 ly, int32 lz)
 {
     constexpr int32 S = FChunk3D::Size;
-    if (lx == 0)   PendingNeighborDirty.Add(CC + FIntVector(-1, 0, 0));
-    if (lx == S-1) PendingNeighborDirty.Add(CC + FIntVector( 1, 0, 0));
-    if (ly == 0)   PendingNeighborDirty.Add(CC + FIntVector( 0,-1, 0));
-    if (ly == S-1) PendingNeighborDirty.Add(CC + FIntVector( 0, 1, 0));
-    if (lz == 0)   PendingNeighborDirty.Add(CC + FIntVector( 0, 0,-1));
-    if (lz == S-1) PendingNeighborDirty.Add(CC + FIntVector( 0, 0, 1));
+    // 2026-12-27：除了排進 CA 髒集合，也要讓相鄰 chunk 重建網格。網格掃描只看 bMeshNeedsRebuild，
+    // FlagMeshRebuild 先前從沒被呼叫過，所以挖在 chunk 邊界時，隔壁 chunk（可能屬於另一個大區塊）
+    // 露出來的側面不會補上，看起來是透明的。
+    auto AddNbr = [this](const FIntVector& N)
+    {
+        PendingNeighborDirty.Add(N);
+        if (FChunk3D** Found = Chunks.Find(N)) if (*Found) (*Found)->FlagMeshRebuild();
+    };
+    if (lx == 0)   AddNbr(CC + FIntVector(-1, 0, 0));
+    if (lx == S-1) AddNbr(CC + FIntVector( 1, 0, 0));
+    if (ly == 0)   AddNbr(CC + FIntVector( 0,-1, 0));
+    if (ly == S-1) AddNbr(CC + FIntVector( 0, 1, 0));
+    if (lz == 0)   AddNbr(CC + FIntVector( 0, 0,-1));
+    if (lz == S-1) AddNbr(CC + FIntVector( 0, 0, 1));
 }
 
 void FTileWorld3D::FlushNeighborDirty()

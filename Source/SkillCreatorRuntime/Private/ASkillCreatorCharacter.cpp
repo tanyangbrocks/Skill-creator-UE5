@@ -57,6 +57,7 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "UMapComponent.h"
 #include "UAfterimageFXComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "UGameAssetRegistry.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -443,10 +444,26 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
     OnHpChanged.Broadcast(CurrentHp);
 }
 
+// 出拳動畫是否還在播（2026-12-27：J 放開時 ReleaseAttack 會立刻把動畫換回走路，出拳只剩一瞬間，所以要讓它播完）
+static bool IsPunchAnimPlaying(USkeletalMeshComponent* Mesh, UAnimSequence* Punch)
+{
+    if (!Mesh || !Punch) return false;
+    UAnimSingleNodeInstance* SN = Mesh->GetSingleNodeInstance();
+    return SN && SN->GetAnimationAsset() == Punch && SN->IsPlaying();
+}
+
 void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+
+    // 出拳播完後回到移動動畫（出拳期間 ApplyLocomotionAnim 不會覆蓋）
+    {
+        static bool bWasPunching = false;
+        const bool bPunching = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
+        if (bWasPunching && !bPunching) ApplyLocomotionAnim();
+        bWasPunching = bPunching;
+    }
 
     // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
     {
@@ -2574,6 +2591,7 @@ void ASkillCreatorCharacter::CancelAttack()
 void ASkillCreatorCharacter::ApplyLocomotionAnim()
 {
     if (!GetMesh()) return;
+    if (IsPunchAnimPlaying(GetMesh(), Anim_Punch)) return;   // 出拳還沒播完，不要蓋掉
     UAnimSequence* Seq = IsSuperSprinting() ? Anim_FastRun
                        : (MovementState == EPlayerMovementState::Sprinting) ? Anim_Run
                        : Anim_Walk;

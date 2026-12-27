@@ -21,6 +21,8 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
     // 對應 origin text setting/base item system.txt §加工列表（規格原文「1根木棍、2個木材
     // 可加工為1把木劍」重複寫了兩次，已去重）
     Add(EItemId::MaterialPlank, 4, { In(EItemId::BlockWood, 1) }, false);
+    // 【我補的，待確認】橡木原木 1 → 木板 4（比照木塊配方）。規格只寫了木塊→木板，原木是 UE 端新增的物品，原本沒有任何配方。
+    Add(EItemId::MaterialPlank, 4, { In(EItemId::OakLog, 1) }, false);
     Add(EItemId::MaterialStick, 4, { In(EItemId::MaterialPlank, 1) }, false);
     Add(EItemId::PlaceableWoodWorkbench, 1, { In(EItemId::MaterialPlank, 4) }, false);
     Add(EItemId::WeaponWoodSword, 1, { In(EItemId::MaterialStick, 1), In(EItemId::MaterialPlank, 2) }, true);

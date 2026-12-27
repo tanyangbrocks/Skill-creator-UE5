@@ -1059,6 +1059,31 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             }
     }
 
+    // [HitchDiag] 單幀超過 250ms 的「卡頓幀」：記下是哪個執行緒慢、當時的網格工作量與記憶體，用來分辨
+    // 算繪執行緒（網格上傳、PSO、貼圖串流）還是遊戲執行緒。2026-12-27 加（log 顯示卡頓幀算繪執行緒 610ms、遊戲執行緒 26ms）。
+    // 每 2 秒最多一筆，避免連續慢幀洗版。
+    {
+        static double LastHitchLog = 0.0;
+        const double HNow = FPlatformTime::Seconds();
+        if (DeltaTime > 0.25f && HNow - LastHitchLog > 2.0 && !CreatedMegaChunks.IsEmpty())
+        {
+            LastHitchLog = HNow;
+            const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
+            int32 TotalMeshComps = 0, HiddenMeshComps = 0;
+            for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats) { (void)KV; ++TotalMeshComps; }
+            UE_LOG(LogTemp, Warning, TEXT("[HitchDiag] 卡頓幀 影格間隔=%.0fms｜上一幀引擎計時 遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f｜背景網格工作=%d 已建大區塊=%d 繪製統計大區塊=%d 隱藏深層=%d｜活動chunk=%d｜PSO 預編譯剩餘=%u｜可用實體記憶體=%.0fMB 已用實體=%.0fMB 已用虛擬=%.0fMB｜幀序號=%llu"),
+                DeltaTime * 1000.f,
+                FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+                FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
+                MeshJobs.Num(), CreatedMegaChunks.Num(), TotalMeshComps, GHiddenLayerMCs.Num(),
+                TileWorld.GetActiveChunks().Num(),
+                FShaderPipelineCache::NumPrecompilesRemaining(),
+                Mem.AvailablePhysical / 1048576.0, Mem.UsedPhysical / 1048576.0, Mem.UsedVirtual / 1048576.0,
+                (uint64)GFrameCounter);
+            (void)HiddenMeshComps;
+        }
+    }
+
     // 診斷（地形不可見調查）：每 3 秒記錄玩家腳下實際踩的是什麼、RMC 邊界與可見性。
     {
         static double LastDiagTime = 0.0;

@@ -7,6 +7,10 @@
 #include "UCharacterStateComponent.h"
 #include "ItemStack.h"
 #include "ItemRegistry.h"
+#include "Engine/Texture2D.h"
+#include "UGameAssetRegistry.h"
+#include "UObject/Class.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -901,6 +905,27 @@ void UPlayerHUDWidget::UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int3
         OnActiveSlotChanged(ActiveIdx);
 }
 
+// 熱鍵欄圖示：先查素材登記表，再退回慣例路徑 /Game/Icons/ICO_{名稱}；結果快取（含「查不到」）。
+// 2026-12-27：先前熱鍵欄只畫純色塊，背包有圖示、熱鍵欄沒有。
+static UTexture2D* HotbarIconFor(EItemId Id)
+{
+    static TMap<EItemId, TStrongObjectPtr<UTexture2D>> Cache;
+    if (Id == EItemId::None) return nullptr;
+    if (const TStrongObjectPtr<UTexture2D>* Hit = Cache.Find(Id)) return Hit->Get();
+    UTexture2D* Tex = nullptr;
+    if (const UEnum* E = StaticEnum<EItemId>())
+    {
+        const FString Name = E->GetNameStringByValue((int64)Id);
+        if (!Name.IsEmpty() && Name != TEXT("None"))
+        {
+            if (const UGameAssetRegistry* Reg = UGameAssetRegistry::Get()) Tex = Reg->ResolveItemIcon(FName(*Name));
+            if (!Tex) Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Icons/ICO_%s.ICO_%s"), *Name, *Name));
+        }
+    }
+    Cache.Add(Id, TStrongObjectPtr<UTexture2D>(Tex));
+    return Tex;
+}
+
 void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 ActiveIdx)
 {
     // Bug 修復：迴圈不以 Slots.Num() 為上限——新角色 Slots 為空陣列，
@@ -928,9 +953,24 @@ void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 A
 
         const FItemStack& Stack = Slots.IsValidIndex(i) ? Slots[i] : FItemStack::Empty();
         if (ItemIconBorders[i])
-            ItemIconBorders[i]->SetBrush(MakeSolidBrush(Stack.IsEmpty()
-                ? FLinearColor(0.18f, 0.18f, 0.22f)
-                : ItemIconColor(Stack.ItemId)));
+        {
+            UTexture2D* IconTex = Stack.IsEmpty() ? nullptr : HotbarIconFor(Stack.ItemId);
+            if (IconTex)
+            {
+                FSlateBrush IconBrush;
+                IconBrush.SetResourceObject(IconTex);
+                IconBrush.ImageSize = FVector2D(36.f, 36.f);
+                IconBrush.DrawAs = ESlateBrushDrawType::Image;
+                IconBrush.TintColor = FSlateColor(FLinearColor::White);
+                ItemIconBorders[i]->SetBrush(IconBrush);
+            }
+            else
+            {
+                ItemIconBorders[i]->SetBrush(MakeSolidBrush(Stack.IsEmpty()
+                    ? FLinearColor(0.18f, 0.18f, 0.22f)
+                    : ItemIconColor(Stack.ItemId)));
+            }
+        }
 
         if (ItemCountLabels[i])
             ItemCountLabels[i]->SetText(Stack.IsEmpty()

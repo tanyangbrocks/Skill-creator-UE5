@@ -32,6 +32,19 @@ static constexpr int32 GMaxGroups     =   5;
 
 // ─── 工具 ────────────────────────────────────────────────────────────────────
 
+// 2026-12-27：新技能面板（節點圖）存出來的技能沒有舊式插槽（Slots 為空），FSpellArray::IsValid() 會判定為空，
+// 以致儲存後列表不顯示。節點圖技能只要有名稱和圖檔就算「有技能」；能不能施放另外看積木樹。
+static bool SpellPresent(const FSpellArray& S)
+{
+    return S.IsValid() || (!S.Name.IsEmpty() && S.HasGraphDoc());
+}
+static FString SpellProse(const FSpellArray& S)
+{
+    if (S.IsValid()) return FSpellDescriptionGenerator::GenerateProse(S);
+    const bool bCastable = S.Blocks.IsValid() && !S.Blocks->IsEmpty();
+    return bCastable ? TEXT("節點圖技能") : TEXT("節點圖技能（圖已存，但還不能施放：圖有缺漏，例如缺條件刻印）");
+}
+
 ASkillCreatorCharacter* USpellListWidget::GetOwnerCharacter() const
 {
     APlayerController* PC = GetOwningPlayer();
@@ -48,7 +61,7 @@ int32 USpellListWidget::CountActiveNamed(const FSpellLoadout& Loadout) const
 {
     int32 Count = 0;
     for (int32 i = 0; i < FSpellLoadout::MaxSlots; ++i)
-        if (Loadout.Slots.IsValidIndex(i) && Loadout.Slots[i].IsValid()) ++Count;
+        if (Loadout.Slots.IsValidIndex(i) && SpellPresent(Loadout.Slots[i])) ++Count;
     return Count;
 }
 
@@ -346,9 +359,9 @@ void USpellListWidget::RebuildCircles()
     {
         if (!Loadout.Slots.IsValidIndex(i)) continue;
         const FSpellArray& Spell = Loadout.Slots[i];
-        if (!Spell.IsValid()) continue;
+        if (!SpellPresent(Spell)) continue;
 
-        FString Prose   = FSpellDescriptionGenerator::GenerateProse(Spell);
+        FString Prose   = SpellProse(Spell);
         FString TipText = FString::Printf(TEXT("%s\n\n%s"), *Spell.Name, *Prose);
 
         USpellCircleWidget* Circle = CreateWidget<USpellCircleWidget>(
@@ -448,7 +461,7 @@ void USpellListWidget::RefreshSpellList()
         if (Loadout.Slots.IsValidIndex(i))
         {
             const FSpellArray& S = Loadout.Slots[i];
-            Info.bIsEmpty   = !S.IsValid();
+            Info.bIsEmpty   = !SpellPresent(S);
             Info.bIsPassive = S.IsPassive();
             if (!Info.bIsEmpty)
             {

@@ -102,7 +102,7 @@ void ASkillCreatorHUD::TogglePlayerPanel()
             PC->SetInputMode(FInputModeGameOnly());
             if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
             {
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+                GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
             }
         }
     }
@@ -155,7 +155,7 @@ void ASkillCreatorHUD::ApplyModalInputMode()
         PC->SetShowMouseCursor(false);
         PC->SetInputMode(FInputModeGameOnly());
         if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
     }
 }
 void ASkillCreatorHUD::ToggleSpellGroup()
@@ -174,7 +174,7 @@ void ASkillCreatorHUD::ToggleSpellGroup()
         }
         if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
         {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
         }
     }
     else
@@ -210,7 +210,7 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
         }
         if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
         {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CaptureDuringMouseDown);
+            GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
         }
     }
     else
