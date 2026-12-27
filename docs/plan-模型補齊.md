@@ -48,9 +48,24 @@
 - 生物造型要不要有顏色區分（我的預設：每種一個主色，不貼圖）。
 - 結構／群系元件要補到什麼程度（盤點結果出來後再問）。
 
-## 六、盤點結果
+## 六、盤點結果（2026-12-27，結構／群系元件；腳本掃 `Source`、`Plugins` 的 `/Game/...` 路徑並比對 `Content/`）
 
-（尚未做。）
+**查證**（讀原始碼＋比對檔案是否存在）：
+
+結構本體（`StructureRegistry`）是體素模板，無網格參照，不缺。群系／裝飾缺的是下列非體素東西：
+
+1. **裝飾 5 件，Content 下完全沒有 `/Game/Decorations/`**（`DecorationRegistry.cpp:24–74`）：`SM_Rock_Small`（草地／乾土）、`SM_Mushroom_Red`（草地）、`SM_Cactus`（沙地）、`SM_Crystal_Blue`（石地）、`SM_Weed_Grass`（元素反應紮根用）。`UDecorationSubsystem.cpp:180` 載不到時靜默略過，所以現況是「群系裡根本沒有這些裝飾」，不會出現怪方塊。
+2. **可放置物件 4 種共用同一個 Cube**：`AChestActor`、`AWorkbenchActor`、`AFurnaceActor`、`AAnvilActor` 都繼承 `APlacedFixtureActor`，網格是引擎 `BasicShapes/Cube` 縮成 1 格（`APlacedFixtureActor.cpp:22`），四種長得一樣。
+3. **掉落碎片 `ADebrisActor`**：引擎 Sphere（`ADebrisActor.cpp:19`），可接受，是否要換成碎塊造型待決定。
+4. **`AWeedEntity`**：用引擎 Plane 貼在地面（`AWeedEntity.cpp:18`），算有造型但很陽春，依賴 `SM_Weed_Grass` 的決定。
+5. **生物 `ABeastCharacter`**（敵人）：整隻是 Cube 縮成 1 格＋依類型上色（`ABeastCharacter.cpp:40`）；`UMobMeshRegistry` 的資料表 `/Game/Data/DT_MobMeshRegistry` 不存在。屬生物 session 範圍，這裡只記錄。
+6. 其餘 MISS 項目（`DA_GameAssetRegistry`、`DA_SkEdAssetRegistry`、`/Game/VFX/M_UI_*` 材質、`GE_%s`）不屬 3D 模型：UI 特效材質與資料表，各有程式端備援，列在此處供使用者知道，不在本任務補。
+
+**可補的項目建議（待使用者決定補到什麼程度）**：
+- 最低：裝飾 5 件（Blender 佔位 FBX，輸出 `asset/3d/generated_scenery/`）＋熔爐／鐵砧／木寶箱／工作臺 4 個可放置物各自造型（改程式讓它們用 `/Game/Placed/SM_*`，缺才退回 Cube）。
+- 加碼：碎片造型、雜草。
+
+**出生點浮空方塊（B）現況**：尚未證實。已排除：`AVoxelWorldActor` 的 `HighlightMesh`（預設隱藏，只在採掘時顯示）與兩處 `DrawDebugBox`（只在瞄準時畫，生命 0.05 秒）。**推測**嫌疑最大的是出生點附近生成的敵人 Cube（`ABeastCharacter`，格子 pawn，靠 `ApplyGravity` 落地）：若生成時下方區塊尚未載入，會停在空中。取得證據需要新的遊戲 log／截圖（目前 `Packaged` 內的 log 只到 12/25，沒有這個症狀）。
 
 ## 七、已做的小改動
 
