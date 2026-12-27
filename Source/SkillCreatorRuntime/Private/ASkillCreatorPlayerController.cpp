@@ -30,6 +30,7 @@
 #include "SpellSaveSystem.h"
 #include "SpellMigrator.h"
 #include "NodeContent.h"
+#include "SpellSlotSync.h"
 #include "HAL/IConsoleManager.h"
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
@@ -338,6 +339,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             if (Low.Ok() && Low.Blocks.Num() > 0)
             {
                 Spell.SetBlocks(MoveTemp(Low.Blocks));
+                // 對應 Godot AbilityEditorUI.SyncSlotsFromBlocks（cs:1134-1199）：由積木樹重建 Slots／全域刻印／Container。
+                // 編譯器處理 Totem 積木時要靠 Slots 建 TotemSlotMap 才會產生 InvokeTotem；漏了這步，圖技能會編出 0 條指令（2026-12-27 [CastDiag] 指令數=0）。
+                FSpellSlotSync::SyncSlotsFromBlocks(Spell);
                 UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
                     NSlot + 1, *Name, OldBlocks, Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0, Spell.IsValid() ? 1 : 0, Spell.Slots.Num(), Spell.GraphDocJson.Len());
             }

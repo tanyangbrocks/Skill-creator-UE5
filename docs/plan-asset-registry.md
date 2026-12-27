@@ -339,8 +339,8 @@ if (!Registry->Validate(Errors))
 
 - [ ] 面板登記表編譯並驗證（見 5-4）：`USkEdAssetRegistry`、`make_skedit_registry.py`、圖示與底圖先查表（2026-12-26 進度：面板編譯 0 錯誤 0 警告、登記表建成〔圖示 234、底圖 14〕；尚缺：用截圖確認畫面真的由登記表帶出）
 - [ ] 登記表查詢加「資源包資料夾」一層（Phase B2），先支援面板圖示與底圖的 PNG 覆蓋
-- [ ] 物品模型與物品圖示納入登記表（2026-12-26 進度：程式已改成先查 `UGameAssetRegistry` 再退回舊路徑，資產尚未建出；登記表由腳本自動掃資料夾產生，C++ 只查表；與 `CLAUDE.md` 擴充速查的慣例路徑做法有出入，改動前須使用者同意）
-- [ ] 玩家角色骨架與 4 個動畫（`ASkillCreatorCharacter.cpp` 目前寫死路徑）補一張登記表（2026-12-26 進度：`UGameAssetRegistry` 與查表程式已寫、主專案編譯通過；尚缺：`DA_GameAssetRegistry` 資產尚未建出、未實機驗證）
+- [ ] 物品模型與物品圖示納入登記表（2026-12-26 進度：程式已改成先查 `UGameAssetRegistry` 再退回舊路徑，2026-12-27 補：`DA_GameAssetRegistry` 已由 `make_game_asset_registry.py` 建出並填入物品模型 113、物品圖示 164、狀態圖示 24，與資料夾檔數一致，該資產 2026-12-26 17:35 已建立、2026-12-27 22:20 重跑腳本重填（打包 #10 完成於 21:47，當下表內容未確認），尚未實機驗證是查表還是退回舊路徑；登記表由腳本自動掃資料夾產生，C++ 只查表；與 `CLAUDE.md` 擴充速查的慣例路徑做法有出入，改動前須使用者同意）
+- [ ] 玩家角色骨架與 4 個動畫（`ASkillCreatorCharacter.cpp` 目前寫死路徑）補一張登記表（2026-12-26 進度：`UGameAssetRegistry` 與查表程式已寫、主專案編譯通過；2026-12-27 補：`DA_GameAssetRegistry` 已建出，玩家骨架與 4 個動畫已填入（`ASkillCreatorCharacter.cpp:210` 查表）；尚缺：未打包、未實機驗證是查表還是退回舊路徑）
 - [ ] 音效散檔、pak 掛載（AR-D）、地形方塊貼圖陣列：之後再決定
 
 ---

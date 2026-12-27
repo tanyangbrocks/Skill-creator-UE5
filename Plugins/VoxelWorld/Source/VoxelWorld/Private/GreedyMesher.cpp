@@ -1,6 +1,6 @@
+#include "GreedyMesher.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "GreedyMesher.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
 #include "MaterialRegistry.h"
