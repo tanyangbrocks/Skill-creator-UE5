@@ -202,17 +202,10 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
     if (bCurrentlyVisible)
     {
         CraftingPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC)
-        {
-            PC->SetShowMouseCursor(false);
-            // Bug 3 修復：關閉時必須重設回 GameOnly，否則 GameAndUI 殘留讓滑鼠不被
-            // viewport 捕捉，滑鼠移動無法驅動鏡頭旋轉，準心感覺「飄走」。
-            PC->SetInputMode(FInputModeGameOnly());
-        }
-        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-        {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
-        }
+        // Bug 3 修復：全部面板都關了才重設回 GameOnly（否則滑鼠不被 viewport 捕捉、鏡頭轉不動）。
+        // 2026-12-27：加工面板可以和背包（R）同時開，所以關掉其中一個時，另一個還開著就要維持「只給介面」輸入模式，
+        // 統一交給 ApplyModalInputMode 判斷。
+        ApplyModalInputMode();
     }
     else
     {
@@ -356,9 +349,10 @@ public:
         bool bHandled = false;
         if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
         else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
-        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
+        // 2026-12-27：看加工列表時也能開／關 R 背包，看背包時也能開／關加工列表，兩者可同時開著、互不擋住
+        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel) || IsVis(Hud->CraftingPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
         else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
-        else if (K == EKeys::LeftShift && IsVis(Hud->CraftingPanel))          { Hud->ToggleCraftingPanel();          bHandled = true; }   // 加工選單：再按 Shift 收起（面板開著是只給介面模式，Shift 到不了玩家控制器）
+        else if (K == EKeys::LeftShift && (IsVis(Hud->CraftingPanel) || IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleCraftingPanel();          bHandled = true; }   // 加工選單：再按 Shift 收起（面板開著是只給介面模式，Shift 到不了玩家控制器）
         UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
         if (!bHandled) return false;
         return true;

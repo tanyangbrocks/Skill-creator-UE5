@@ -2,7 +2,9 @@
 #include "ItemRegistry.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/Image.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/SizeBox.h"
 #include "SlateBrushHelpers.h"
 #include "UGameAssetRegistry.h"
@@ -31,29 +33,29 @@ static UTexture2D* CraftIconFor(EItemId Id)
     return Tex;
 }
 
-static void ApplyCraftIcon(UBorder* B, EItemId Id)
+static void ApplyCraftIcon(UImage* Img, EItemId Id)
 {
-    if (!B) return;
+    if (!Img) return;
+    FSlateBrush Brush;
     if (UTexture2D* Tex = CraftIconFor(Id))
     {
-        FSlateBrush Brush;
         Brush.SetResourceObject(Tex);
-        Brush.ImageSize = FVector2D(36.f, 36.f);
+        Brush.ImageSize = FVector2D(32.f, 32.f);
         Brush.DrawAs = ESlateBrushDrawType::Image;
         Brush.TintColor = FSlateColor(FLinearColor::White);
-        B->SetBrush(Brush);
     }
     else
     {
-        B->SetBrush(MakeSolidBrush(FLinearColor(0.85f, 0.75f, 0.15f)));   // 沒有圖示才用黃色佔位
+        Brush = MakeSolidBrush(FLinearColor(0.85f, 0.75f, 0.15f));   // 沒有圖示才用黃色佔位
     }
+    Img->SetBrush(Brush);
 }
 
 void UCraftingCardWidget::Setup(EItemId InItemId, TFunction<void(EItemId)> InOnClicked)
 {
     ItemId    = InItemId;
     OnClicked = MoveTemp(InOnClicked);
-    ApplyCraftIcon(IconBorder, InItemId);
+    ApplyCraftIcon(IconImage, InItemId);
     UE_LOG(LogTemp, Log, TEXT("[CraftIconDiag] 加工卡片 item=%d 圖示=%s"), (int32)InItemId, CraftIconFor(InItemId) ? TEXT("有") : TEXT("無（黃點佔位）"));
 }
 
@@ -68,14 +70,23 @@ void UCraftingCardWidget::NativeOnInitialized()
     SizeBox->SetHeightOverride(CardS);
     WidgetTree->RootWidget = SizeBox;
 
+    // 2026-12-27：原本「按鈕裡放一個 Border 當圖示」，加工列表裡只看到一堆咖啡色點（同一個物品在背包和熱鍵欄圖示都正常）。
+    // 改成：按鈕自己畫深色底（滑過變亮），裡面放一個 Image 顯示圖示；按鈕樣式明確指定，不吃預設樣式。
     UButton* Btn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+    FButtonStyle Style;
+    Style.SetNormal(MakeSolidBrush(FLinearColor(0.10f, 0.12f, 0.16f, 0.95f)));
+    Style.SetHovered(MakeSolidBrush(FLinearColor(0.22f, 0.26f, 0.34f, 0.95f)));
+    Style.SetPressed(MakeSolidBrush(FLinearColor(0.32f, 0.36f, 0.46f, 0.95f)));
+    Style.SetNormalPadding(FMargin(0.f));
+    Style.SetPressedPadding(FMargin(0.f));
+    Btn->SetStyle(Style);
     Btn->OnClicked.AddDynamic(this, &UCraftingCardWidget::HandleClicked);
     SizeBox->AddChild(Btn);
 
-    IconBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    IconBorder->SetBrush(MakeSolidBrush(FLinearColor(0.85f, 0.75f, 0.15f)));
-    IconBorder->SetPadding(FMargin(2.f));
-    Btn->AddChild(IconBorder);
+    IconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+    IconImage->SetDesiredSizeOverride(FVector2D(32.f, 32.f));
+    Btn->AddChild(IconImage);
+    if (UPanelSlot* S = IconImage->Slot) { if (UButtonSlot* BS = Cast<UButtonSlot>(S)) { BS->SetPadding(FMargin(4.f)); BS->SetHorizontalAlignment(HAlign_Center); BS->SetVerticalAlignment(VAlign_Center); } }
 }
 
 bool UCraftingCardWidget::IsUnderMouse() const

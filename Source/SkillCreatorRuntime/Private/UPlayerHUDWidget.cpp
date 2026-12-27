@@ -1319,3 +1319,16 @@ void UPlayerHUDWidget::UpdateAbnormalStatusBar(const TArray<FStatusDisplaySnapsh
 {
     if (AbnormalStatusBar) AbnormalStatusBar->UpdateStatuses(Snaps);
 }
+
+int32 UPlayerHUDWidget::GetHotbarSlotAtScreenPos(const FVector2D& ScreenPos) const
+{
+    for (int32 i = 0; i < ItemSlotBorders.Num() && i < 10; ++i)
+    {
+        if (!ItemSlotBorders[i]) continue;
+        const FGeometry G = ItemSlotBorders[i]->GetCachedGeometry();
+        const FVector2D Local = G.AbsoluteToLocal(ScreenPos);
+        const FVector2D Size  = G.GetLocalSize();
+        if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y) return i;
+    }
+    return -1;
+}

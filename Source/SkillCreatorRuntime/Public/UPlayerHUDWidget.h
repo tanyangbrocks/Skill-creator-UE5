@@ -31,6 +31,10 @@ class SKILLCREATORRUNTIME_API UPlayerHUDWidget : public UUserWidget
     GENERATED_BODY()
 
 public:
+    // 2026-12-27：畫面下方熱鍵欄「滑鼠底下是第幾格」（0～9；沒有則 -1）。背包面板（R）開著時，
+    // 背包與這條熱鍵欄之間可以互相拖曳換位，由 UInventoryWidget 呼叫。
+    int32 GetHotbarSlotAtScreenPos(const FVector2D& ScreenPos) const;
+
     // ── 基本血魔（向後相容）──────────────────────────────────────────
     UPROPERTY(BlueprintReadOnly, Category="HUD|HP") float HpPercent    = 1.f;
     UPROPERTY(BlueprintReadOnly, Category="HUD|HP") FText HpText;

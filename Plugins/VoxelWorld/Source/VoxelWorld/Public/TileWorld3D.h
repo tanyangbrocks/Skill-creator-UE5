@@ -166,7 +166,9 @@ private:
     bool IsUpdated(int32 x, int32 y, int32 z) const;
     void MarkUpdated(int32 x, int32 y, int32 z);
     bool IsOccupied(int32 x, int32 y, int32 z) const;
-    void MarkNeighborsDirty(FIntVector CC, int32 lx, int32 ly, int32 lz);
+    // bFlagNeighborMesh：true 時相鄰 chunk 的「網格」也標記重建（只給 SetTile＝玩家／遊戲邏輯的明確改動用）；
+    // CA 模擬內部寫入（WriteCell）不要標，否則水流等持續變動會讓邊界網格不停重建（2026-12-27 載入畫面卡住的原因推測）。
+    void MarkNeighborsDirty(FIntVector CC, int32 lx, int32 ly, int32 lz, bool bFlagNeighborMesh = false);
 
     // --- GPU CA（M-10 Phase 3）：每幀對目前 GPU zone 做一次完整 Upload→Simulate→Download ---
     void TickGpuZone();

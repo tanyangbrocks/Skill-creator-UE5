@@ -6,6 +6,7 @@
 
 class UBorder;
 class UButton;
+class UImage;
 
 // 單一加工物方形圖卡（docs/plan-item-crafting-system.md §八 UI 設計）。
 // 點擊用 TFunction（同 UEquipmentSlotWidget/UParamControlWidgets 系列既有慣例）。
@@ -25,7 +26,7 @@ protected:
 
 private:
     EItemId ItemId = EItemId::None;
-    TObjectPtr<UBorder> IconBorder;
+    TObjectPtr<UImage> IconImage;
     TFunction<void(EItemId)> OnClicked;
 
     UFUNCTION() void HandleClicked();

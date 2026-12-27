@@ -14,6 +14,8 @@
 #include "SlateBrushHelpers.h"
 #include "Engine/Texture2D.h"
 #include "UGameAssetRegistry.h"
+#include "ASkillCreatorHUD.h"
+#include "UPlayerHUDWidget.h"
 #include "UObject/Class.h"
 
 // ── 圖示貼圖快取（慣例路徑 /Game/Icons/ICO_{EnumName}）──────────────────────
@@ -274,11 +276,24 @@ void UInventoryWidget::NativeTick(const FGeometry& Geo, float Delta)
 
 // ── 滑鼠事件（拖曳起點 + 終點）────────────────────────────────────────────
 
+// 畫面下方那條熱鍵欄（HUD）滑鼠底下的格子；對應物品欄 0～9 格。面板開著時才用。
+static int32 HudHotbarSlotUnderMouse(const UUserWidget* Self)
+{
+    APlayerController* PC = Self ? Self->GetOwningPlayer() : nullptr;
+    if (!PC) return -1;
+    const ASkillCreatorHUD* Hud = PC->GetHUD<ASkillCreatorHUD>();
+    if (!Hud || !Hud->HUDWidget) return -1;
+    float MX, MY;
+    if (!PC->GetMousePosition(MX, MY)) return -1;
+    return Hud->HUDWidget->GetHotbarSlotAtScreenPos(FVector2D(MX, MY));
+}
+
 FReply UInventoryWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& Ev)
 {
     if (Ev.GetEffectingButton() == EKeys::LeftMouseButton)
     {
         int32 Src = GetSlotUnderMouse();
+        if (Src < 0) Src = HudHotbarSlotUnderMouse(this);   // 從畫面下方熱鍵欄起拖
         if (Src >= 0)
         {
             DragSrcSlot = Src;
@@ -316,6 +331,7 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPoin
         if (DragFloatIcon) DragFloatIcon->SetVisibility(ESlateVisibility::Hidden);
 
         int32 Dst = GetSlotUnderMouse();
+        if (Dst < 0) Dst = HudHotbarSlotUnderMouse(this);   // 放到畫面下方熱鍵欄
         if (Dst >= 0 && Dst != DragSrcSlot)
             OnSlotSwapRequested.ExecuteIfBound(DragSrcSlot, Dst);
         else if (Dst == DragSrcSlot && !CachedSlots[DragSrcSlot].IsEmpty())

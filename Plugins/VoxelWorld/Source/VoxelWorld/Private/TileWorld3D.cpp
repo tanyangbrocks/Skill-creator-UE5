@@ -267,7 +267,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
     Cell.Flags      = 0;
     C.MarkDirty(LC.X, LC.Y, LC.Z);
     DirtyChunks.Add(CC);
-    MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
+    MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z, true);   // SetTile＝玩家／遊戲邏輯的明確改動：相鄰 chunk 網格也要重建
     // [DigDiag] 挖開（變成空氣）時記下位置與是否在 chunk／大區塊邊界，供查「旁邊側面透明」；每 3 秒最多 12 筆，避免爆炸時洗版
     if (Mat == EMaterialType::Air)
     {
@@ -341,16 +341,16 @@ bool FTileWorld3D::IsOccupied(int32 x, int32 y, int32 z) const
     return OccupiedCells.Contains(FIntVector(x, y, z));
 }
 
-void FTileWorld3D::MarkNeighborsDirty(FIntVector CC, int32 lx, int32 ly, int32 lz)
+void FTileWorld3D::MarkNeighborsDirty(FIntVector CC, int32 lx, int32 ly, int32 lz, bool bFlagNeighborMesh)
 {
     constexpr int32 S = FChunk3D::Size;
     // 2026-12-27：除了排進 CA 髒集合，也要讓相鄰 chunk 重建網格。網格掃描只看 bMeshNeedsRebuild，
     // FlagMeshRebuild 先前從沒被呼叫過，所以挖在 chunk 邊界時，隔壁 chunk（可能屬於另一個大區塊）
     // 露出來的側面不會補上，看起來是透明的。
-    auto AddNbr = [this](const FIntVector& N)
+    auto AddNbr = [this, bFlagNeighborMesh](const FIntVector& N)
     {
         PendingNeighborDirty.Add(N);
-        if (FChunk3D** Found = Chunks.Find(N)) if (*Found) (*Found)->FlagMeshRebuild();
+        if (bFlagNeighborMesh) if (FChunk3D** Found = Chunks.Find(N)) if (*Found) (*Found)->FlagMeshRebuild();
     };
     if (lx == 0)   AddNbr(CC + FIntVector(-1, 0, 0));
     if (lx == S-1) AddNbr(CC + FIntVector( 1, 0, 0));
