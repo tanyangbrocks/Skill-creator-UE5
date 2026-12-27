@@ -1,7 +1,7 @@
 # import_scenery.py — 匯入 generate_scenery.py 的 FBX。裝飾→/Game/Decorations；可放置物與碎片→/Game/Placed
 # 執行：scripts\run-editor-python.ps1 import_scenery.py
 import unreal, os
-BASE = r'C:\SkillCreatorUE5\asset\3d\generated_scenery'
+BASE = os.path.join(unreal.Paths.project_dir(), 'asset', '3d', 'generated_scenery')   # 以執行的專案為準
 DECO = {'Rock_Small', 'Mushroom_Red', 'Cactus', 'Crystal_Blue', 'Weed_Grass'}
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 tasks = []

@@ -21,7 +21,7 @@ import unreal
 try:
     PROJ = os.environ.get("MOB_SRC_ROOT") or os.path.dirname(os.path.abspath(__file__))
 except NameError:
-    PROJ = os.environ.get("MOB_SRC_ROOT") or r"C:\SkillCreatorUE5\.claude\worktrees\great-golick-5d0eee"
+    PROJ = os.environ.get("MOB_SRC_ROOT") or unreal.Paths.project_dir()
 FBX_DIR = os.path.join(PROJ, "asset", "3d", "generated_mobs")
 MESH_DIR = "/Game/Mobs"
 TABLE_DIR = "/Game/Data"

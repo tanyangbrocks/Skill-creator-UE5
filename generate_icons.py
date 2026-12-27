@@ -18,7 +18,7 @@ Next:   在 UE5 Editor 直接 Import 這些 PNG 作為 Texture2D，
 from PIL import Image, ImageDraw, ImageFilter
 import os, math
 
-OUT_DIR = r"C:\SkillCreatorUE5\asset\icons"
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "asset", "icons")   # 以本 repo 為準
 os.makedirs(OUT_DIR, exist_ok=True)
 
 SIZE   = 64

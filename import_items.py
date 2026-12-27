@@ -5,7 +5,8 @@ import_items.py — 只匯入 asset/3d/generated/ 的 SM_*（/Game/Items/），�
 只產「引擎裡還沒有」的名稱。
 """
 import unreal
-BASE = r'C:\SkillCreatorUE5\asset\3d'
+import os
+BASE = os.path.join(unreal.Paths.project_dir(), 'asset', '3d')   # 以執行的專案為準
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 import os as _os
 

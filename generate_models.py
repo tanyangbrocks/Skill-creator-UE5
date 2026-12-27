@@ -12,13 +12,14 @@ Already-exists items are skipped; delete the file to regenerate.
 """
 import bpy, bmesh, os, math
 
-OUTPUT_DIR = r"C:\SkillCreatorUE5\asset\3d\generated"
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.join(HERE, "asset", "3d", "generated")   # 以本 repo 為準
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # 已匯入引擎的物品模型目錄：存在 SM_{名稱}.uasset 就不重生（保護既有 41 個）。可用環境變數 ITEM_CONTENT_DIRS 覆寫（以 ; 分隔）
 IMPORTED_DIRS = [d for d in os.environ.get(
     'ITEM_CONTENT_DIRS',
-    r'C:\SkillCreatorUE5\_main59\Content\Items;C:\SkillCreatorUE5\Content\Items').split(';') if d]
+    os.path.join(HERE, 'Content', 'Items')).split(';') if d]
 
 SKIP = set()   # 2026-12-27：木劍改用自己的佔位模型（原借用 SM_DemonSword，已在 ItemRegistry.cpp 移除）
 
