@@ -116,28 +116,16 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocke
     if (Tiles.Num() == 0) { HideHighlight(); return; }
     if (!HighlightMesh) return;
 
-    // Tiles[0]＝準心瞄準的中心格：沿用原本單格 Cube mesh + 青色線框
-    const FVector Center = WorldScale::TileToWorld(Tiles[0], TileWorld.Height);
-    const float S = WorldScale::TileSizeCm / 100.f;
-    HighlightMesh->SetWorldScale3D(FVector(S + 0.02f));
-    HighlightMesh->SetWorldLocation(Center);
-    HighlightMesh->SetVisibility(true);
+    // 2026-12-27 使用者要求：tile 大小的中心格提示不顯示，它的變色機制（青色＝可採、紅色＝力不夠）改套到「對齊格線的整個採掘範圍」外框上。
+    // 以前外框只在範圍超過 1 個 tile 時才畫、且固定黃色；現在一律畫，顏色 青／紅。
+    HighlightMesh->SetVisibility(false);
 
-    const float Half = WorldScale::TileSizeCm * 0.5f + 0.5f;
-    DrawDebugBox(GetWorld(), Center, FVector(Half), FQuat::Identity,
-                 bBlocked ? FColor::Red : FColor::Cyan, false, 0.05f, 0, 1.5f);
-
-    // 整次採掘的影響範圍外接框（黃色）：對全部 tile 算 world-space bounding box，
-    // 概括這次按下去會挖掉的整個體積，不是只有中心那 1 格
-    if (Tiles.Num() > 1)
-    {
-        FBox Bounds(ForceInit);
-        for (const FGridPos& T : Tiles)
-            Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
-        const FVector Margin(WorldScale::TileSizeCm * 0.5f);
-        DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
-                     FQuat::Identity, bBlocked ? FColor::Red : FColor::Yellow, false, 0.05f, 0, 2.f);
-    }
+    FBox Bounds(ForceInit);
+    for (const FGridPos& T : Tiles)
+        Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
+    const FVector Margin(WorldScale::TileSizeCm * 0.5f);
+    DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
+                 FQuat::Identity, bBlocked ? FColor::Red : FColor::Cyan, false, 0.05f, 0, 2.f);
 }
 
 void AVoxelWorldActor::HideHighlight()

@@ -115,14 +115,27 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (CooldownRemaining > 0.f) return false;
 
     ISpellCasterHost* Host = GetHost();
-    if (!Host || !Host->HostCombatant().IsAlive()) return false;
+    if (!Host || !Host->HostCombatant().IsAlive())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：沒有施法者或已死亡 host=%d"), Host ? 1 : 0);
+        return false;
+    }
+    const bool bDiag = IsPlayerCaster();   // 只記玩家（NPC 不洗版）
 
     // 2026-06-19 稽核發現：ExceedsLevelCap() 寫對了但從未在施法路徑被呼叫，玩家可無視
     // 能力點上限亂施法。對應 Godot SpellCaster.TryCast() 的等級上限拒放檢查。
-    if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel())) return false;
+    if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel()))
+    {
+        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：技能「%s」超過等級上限（玩家等級 %d）"), *Spell.Name, Host->HostLevel());
+        return false;
+    }
 
     // Phase C-2：能量封印 → 無法消耗任何 MP（施法本身也取消）
-    if (Host->HostCannotUseMana()) return false;
+    if (Host->HostCannotUseMana())
+    {
+        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：能量封印，不能消耗法力"));
+        return false;
+    }
 
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
@@ -130,7 +143,12 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     const TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
-    if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
+    if (!Host->HostTryConsumeMana(CostByType, TotalMpCost))
+    {
+        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：法力不足（需要 %.1f，技能「%s」，法力類型 %d 種）"), TotalMpCost, *Spell.Name, CostByType.Num());
+        return false;
+    }
+    if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 扣法力成功：技能「%s」花費 %.1f｜容器=%d｜指令數=%d｜冷卻=%.2f 秒"), *Spell.Name, TotalMpCost, (int32)Spell.Container, Code.Num(), FMath::Max(GlobalCooldown, Spell.CastDelay));
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
@@ -224,7 +242,12 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // ExecuteSummonContainer 已知 TODO-STUB：容器類型存在但行為等同直接施放，召喚物 AI
     // 本體延遲至 W-11；顯式列出三個 case 避免被誤判為遺漏，詳見 docs/audit-round3-2026-06-19.md B-5）
     auto Ctx = BuildContext(Spell, Code);
-    if (!Ctx) return false;
+    if (!Ctx)
+    {
+        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：建立執行情境失敗（法力已扣，技能「%s」指令數=%d）"), *Spell.Name, Code.Num());
+        return false;
+    }
+    if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 已提交給虛擬機執行：技能「%s」指令數=%d（沒有指令＝不會有任何效果）"), *Spell.Name, Code.Num());
     Runner.Submit(MoveTemp(Ctx), TotalMpCost);  // C-5：記錄 MpCost 供 PruneAfter 退還
     return true;
 }
@@ -248,6 +271,18 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
     if (!L.Slots.IsValidIndex(SlotIndex)) return;
     SwitchSlot(SlotIndex);
     const FSpellArray& Spell = L.Slots[SlotIndex];
+
+    // 按鍵每幀都會進來（長按期間冷卻中也會），所以只在「這個槽位有技能、且不是冷卻中」時才記，並節流 0.5 秒
+    static double LastCastLog = 0.0;
+    const double CNow = FPlatformTime::Seconds();
+    const bool bHasSpell = !Spell.Name.IsEmpty() || Spell.Blocks.IsValid();
+    if (IsPlayerCaster() && CooldownRemaining <= 0.f && CNow - LastCastLog > 0.5)
+    {
+        LastCastLog = CNow;
+        UE_LOG(LogTemp, Log, TEXT("[CastDiag] 按下施放鍵：槽位=%d 技能名稱=「%s」積木樹=%d 舊插槽數=%d 有節點圖=%d｜MP=%s"),
+            SlotIndex, *Spell.Name, Spell.Blocks.IsValid() && !Spell.Blocks->IsEmpty() ? 1 : 0, Spell.Slots.Num(), Spell.HasGraphDoc() ? 1 : 0,
+            bHasSpell ? TEXT("見下一行") : TEXT("此槽位沒有技能"));
+    }
 
     TryCast(Spell, CompileSpell(Spell));
 }

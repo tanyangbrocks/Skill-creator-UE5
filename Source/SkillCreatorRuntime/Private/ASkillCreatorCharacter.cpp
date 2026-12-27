@@ -2048,7 +2048,16 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
         if (!FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP) || Blocked * 100 > Total)
         {
             bHighlightBlocked = true;
-            return { Target };
+            // 2026-12-27：紅框也要框出整個對齊格線的範圍（不是只有中心 tile），所以把形狀內的非空格一併回傳
+            TArray<FGridPos> BlockedOut;
+            BlockedOut.Add(Target);
+            for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(ChkShape, ChkRadius, FIntVector(Target.X, Target.Y, Target.Z)))
+            {
+                if (Off == FIntVector::ZeroValue) continue;
+                const FGridPos P(Target.X + Off.X, Target.Y + Off.Y, Target.Z + Off.Z);
+                if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air) BlockedOut.Add(P);
+            }
+            return BlockedOut;
         }
     }
 
