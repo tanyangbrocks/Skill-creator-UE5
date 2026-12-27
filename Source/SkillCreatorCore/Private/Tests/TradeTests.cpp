@@ -4,6 +4,7 @@
 #include "Misc/AutomationTest.h"
 #include "Currency.h"
 #include "Trade.h"
+#include "NPCInteract.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurrencyTest, "SkillCreatorCore.Trade.Currency",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -118,6 +119,64 @@ bool FHaggleTest::RunTest(const FString&)
     TestEqual(TEXT("好感 ≤−20 減半"), EffectiveRate(0.25f, -30.f, 0.f), 0.125f);
     TestEqual(TEXT("上限 50%"), EffectiveRate(0.45f, 60.f, 1000.f), 0.5f);
     TestFalse(TEXT("每種回應都有話"), Lines(TEXT("plain"), EReply::Accept).IsEmpty() || Lines(TEXT("no_such"), EReply::Insult).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNPCInteractTest, "SkillCreatorCore.NPC.Interact",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FNPCInteractTest::RunTest(const FString&)
+{
+    // 選單：順序與未開放項
+    const TArray<FNPCMenuOptionDef>& O = NPCMenu::AllOptions();
+    TestEqual(TEXT("10 個選項"), O.Num(), 10);
+    TestTrue(TEXT("順序：對話、交易…離開"), O[0].Id == FName(TEXT("Talk")) && O[1].Id == FName(TEXT("Trade")) && O[9].Id == FName(TEXT("Leave")));
+    NPCMenu::FContext C;
+    TestTrue(TEXT("平常可交易"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
+    TestFalse(TEXT("任務尚未開放"), NPCMenu::Availability(TEXT("Quest"), C).bEnabled);
+    C.bHostileOrFleeing = true;
+    TestFalse(TEXT("敵對時不能對話"), NPCMenu::Availability(TEXT("Talk"), C).bEnabled);
+    TestTrue(TEXT("敵對時仍可離開"), NPCMenu::Availability(TEXT("Leave"), C).bEnabled);
+    C = NPCMenu::FContext(); C.bUnconscious = true;
+    TestTrue(TEXT("昏迷者仍可按切磋"), NPCMenu::Availability(TEXT("Spar"), C).bEnabled);
+    TestFalse(TEXT("昏迷者不能交易"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
+    C = NPCMenu::FContext(); C.Affection = -60.f;
+    TestFalse(TEXT("好感≤−50 交易灰色"), NPCMenu::Availability(TEXT("Trade"), C).bEnabled);
+
+    // 切磋
+    Spar::FContext S; S.Willingness = 1.f;
+    TestEqual(TEXT("願意＝同意"), (int32)Spar::Decide(S), (int32)Spar::EReply::Accept);
+    S.bUnconscious = true; TestEqual(TEXT("昏迷者沉默"), (int32)Spar::Decide(S), (int32)Spar::EReply::Silent);
+    TestEqual(TEXT("昏迷者只回……"), Spar::Line(Spar::EReply::Silent, 3), FString(TEXT("……")));
+    S = Spar::FContext(); S.Willingness = 1.f; S.Affection = -1.f;
+    TestEqual(TEXT("好感<0 婉拒"), (int32)Spar::Decide(S), (int32)Spar::EReply::RefuseAffection);
+    S = Spar::FContext(); S.Willingness = 1.f; S.HpFraction = 0.4f;
+    TestEqual(TEXT("HP<50% 婉拒"), (int32)Spar::Decide(S), (int32)Spar::EReply::RefuseHurt);
+    S = Spar::FContext(); S.Willingness = 1.f; S.bHungryOrThirsty = true;
+    TestEqual(TEXT("餓渴婉拒"), (int32)Spar::Decide(S), (int32)Spar::EReply::RefuseNeeds);
+    S = Spar::FContext(); S.Willingness = 0.f;
+    TestEqual(TEXT("意願 0 一定不願意"), (int32)Spar::Decide(S), (int32)Spar::EReply::RefuseUnwilling);
+    S = Spar::FContext(); S.Willingness = 0.5f; S.Seed = 77;
+    TestEqual(TEXT("確定性"), (int32)Spar::Decide(S), (int32)Spar::Decide(S));
+
+    // 威脅：膽量 0.5 → 門檻 2
+    TestEqual(TEXT("威懾差：等級 10＋武器 2＋氣質 20/10 − NPC 5 ＝ 9"), Threaten::Margin(10, true, 20.f, 5), 9.f);
+    TestEqual(TEXT("差 7 ≥ 門檻+5 屈服"), (int32)Threaten::Evaluate(7.f, 0.5f).Outcome, (int32)Threaten::EOutcome::Yield);
+    TestEqual(TEXT("屈服交出 20% 好感 −10"), Threaten::Evaluate(7.f, 0.5f).YieldCashFraction, 0.2f);
+    TestEqual(TEXT("差 3 嚇退"), (int32)Threaten::Evaluate(3.f, 0.5f).Outcome, (int32)Threaten::EOutcome::Retreat);
+    TestEqual(TEXT("嚇退逃 30 秒"), Threaten::Evaluate(3.f, 0.5f).FleeSeconds, 30.f);
+    TestEqual(TEXT("差 −2 不屑"), (int32)Threaten::Evaluate(-2.f, 0.5f).Outcome, (int32)Threaten::EOutcome::Scoff);
+    TestEqual(TEXT("差 −10 激怒"), (int32)Threaten::Evaluate(-10.f, 0.5f).Outcome, (int32)Threaten::EOutcome::Enraged);
+    TestEqual(TEXT("激怒好感 −20"), Threaten::Evaluate(-10.f, 0.5f).AffectionDelta, -20);
+    TestEqual(TEXT("膽量極高且高等級＝不屑"), (int32)Threaten::Evaluate(20.f, 0.95f).Outcome, (int32)Threaten::EOutcome::Scoff);
+    TestEqual(TEXT("膽量極高且低等級＝激怒"), (int32)Threaten::Evaluate(-1.f, 0.95f).Outcome, (int32)Threaten::EOutcome::Enraged);
+
+    // 探查
+    TestEqual(TEXT("洞察<隱密：只得第 1 層且被察覺"), Inspect::Resolve(0.f, 5.f).Layers, 1);
+    TestTrue(TEXT("被察覺"), Inspect::Resolve(0.f, 5.f).bNoticed);
+    TestEqual(TEXT("洞察＝隱密：第 2 層"), Inspect::Resolve(5.f, 5.f).Layers, 2);
+    TestEqual(TEXT("＋20：第 3 層"), Inspect::Resolve(25.f, 5.f).Layers, 3);
+    TestEqual(TEXT("＋40：第 4 層"), Inspect::Resolve(45.f, 5.f).Layers, 4);
+    TestFalse(TEXT("夠高不會被察覺"), Inspect::Resolve(45.f, 5.f).bNoticed);
     return true;
 }
 

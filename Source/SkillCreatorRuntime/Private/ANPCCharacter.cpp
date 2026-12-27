@@ -29,12 +29,17 @@
 #include "ASkillCreatorCharacter.h"
 #include "UInventoryComponent.h"
 #include "UNPCDialogueWidget.h"
+#include "UNPCMenuWidget.h"
 #include "UCharacterStateComponent.h"
 #include "USurvivalComponent.h"
 #include "UEquipmentComponent.h"
 #include "ItemRegistry.h"
 #include "MaterialRegistry.h"
 #include "NPCSpellTemplates.h"
+#include "NPCInteract.h"
+#include "Trade.h"
+#include "UGameClockSubsystem.h"
+#include "Currency.h"
 #include "SpellDescriptionGenerator.h"
 #include "AbilityPointCalculator.h"
 #include "ASpellProjectile.h"
@@ -208,7 +213,11 @@ void ANPCCharacter::TakeDamageAmount(float Amount, bool bReact)
 {
     if (!IsAlive()) return;
     Amount = ActionBus.DispatchPlayerDamage(Amount);  // 傷害護盾/DeathGuard 攔截
-    Hp = FMath::Max(0.f, Hp - Amount);
+    {
+        // 切磋中不會死：HP 最低停在 20%（2026-12-27）
+        const float SparFloor = bSparring ? MaxHp * Spar::EndHpFraction : 0.f;
+        Hp = Hp > SparFloor ? FMath::Max(SparFloor, Hp - Amount) : Hp;
+    }
     if (Amount <= 0.f) return;
 
     AFloatingDamageActor::Spawn(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 50.f), Amount);
@@ -219,6 +228,7 @@ void ANPCCharacter::TakeDamageAmount(float Amount, bool bReact)
     // docs/plan-base-npc-system.md §五「反擊後的恢復」
     EndTalk();   // 受傷即結束對話
     if (SurvivalComp && SurvivalComp->bEating) SurvivalComp->CancelEat(nullptr);   // 吃到一半被打斷
+    if (bSparring) return;   // 切磋中被打不算「被攻擊」，不轉敵對也不逃跑
     switch (Behavior.OnHurt)
     {
     case ENPCHurtReaction::Fight:
@@ -300,6 +310,14 @@ void ANPCCharacter::ApplyLoadout(FName NPCId)
         }
     }
 
+    // 商人初始現金＝庫存總價值 × CashFactor（2026-12-27；不夠就只收付得起的）
+    if (WalletComp && !Behavior.MerchantId.IsNone() && InventoryComp)
+        if (const FMerchantDef* MD = FMerchantRegistry::Find(Behavior.MerchantId))
+        {
+            int64 Stock = 0;
+            for (const FItemStack& S : InventoryComp->Slots) if (!S.IsEmpty()) Stock += ItemPrice::BaseVP(S.ItemId) * S.Count;
+            WalletComp->Wallet.AddVP(TradePrice::InitialCash(Stock, MD->CashFactor));
+        }
     // 隨身現金（個人交易用，2026-12-27）：【我補的】20～120 VP 的銅錢；同一個 NPC 每次一樣（用同一個種子）
     if (WalletComp && WalletComp->TotalVP() == 0)
         WalletComp->Wallet.AddVP(Rng.RandRange(20, 120));
@@ -600,7 +618,19 @@ void ANPCCharacter::Tick(float DeltaTime)
 
     if (PerceptionComp) PerceptionComp->TickPerception(DeltaTime, GridPosition);
 
-    if (Disposition == ENPCDisposition::Hostile)
+    if (InspectCooldown > 0.f) InspectCooldown -= DeltaTime;
+    // 切磋監看（2026-12-27）：HP 降到 20%＝NPC 認輸；玩家 HP 降到 20%＝NPC 收手；夥伴不見、太遠＝無輸贏結束
+    if (bSparring)
+    {
+        ASkillCreatorCharacter* SP = SparPartner.Get();
+        if (!SP || !SP->IsAlive() || static_cast<float>(GridPosition.EuclideanDistance(SP->GetPosition())) > WorldScale::Units(20.f))
+            EndSpar(false, false);
+        else if (Hp <= MaxHp * Spar::EndHpFraction + KINDA_SMALL_NUMBER)
+            EndSpar(true, false);
+        else if (SP->CurrentHp <= SP->GetMaxHp() * Spar::EndHpFraction + KINDA_SMALL_NUMBER)
+            EndSpar(false, true);
+    }
+    if (Disposition == ENPCDisposition::Hostile && !bSparring)
     {
         HostileCooldownRemaining -= DeltaTime;
         if (HostileCooldownRemaining <= 0.f)
@@ -678,7 +708,141 @@ void ANPCCharacter::Interact_Implementation(ASkillCreatorCharacter* Player)
     if (!Player || !IsAlive() || !Behavior.bInteractable) return;
     if (GetNPCState() == ENPCState::Combat || GetNPCState() == ENPCState::Flee) return;   // 敵對或逃跑中不接受對話
     BeginTalk(Player);
-    UNPCDialogueWidget::Open(Player, this);
+    UNPCMenuWidget::Open(Player, this);   // 2026-12-27：先開選項面板（對話、交易、探查…），「對話」才開對話框
+}
+
+// ── 社交動作（切磋、威脅、探查）──────────────────────────────────────────────
+int64 ANPCCharacter::GetGameDay() const
+{
+    if (const UGameInstance* GI = GetGameInstance())
+        if (const UGameClockSubsystem* Clock = GI->GetSubsystem<UGameClockSubsystem>())
+            return Clock->TotalTicks / UGameClockSubsystem::TicksPerDay;
+    return 0;
+}
+
+FString ANPCCharacter::TrySpar(ASkillCreatorCharacter* Player, bool& bOutStarted)
+{
+    bOutStarted = false;
+    if (!Player) return FString();
+    Spar::FContext Ctx;
+    Ctx.bUnconscious = bUnconscious;
+    Ctx.Affection    = GetAffection();
+    Ctx.HpFraction   = MaxHp > 0.f ? Hp / MaxHp : 0.f;
+    Ctx.bHungryOrThirsty = bWantsEat || bWantsDrink;
+    Ctx.Willingness  = Behavior.SparWillingness;
+    Ctx.Seed         = FCrc::StrCrc32(*Identity.NPCId.ToString()) + static_cast<uint32>(GetGameDay());
+    const Spar::EReply R = Spar::Decide(Ctx);
+    const FString Line = Spar::Line(R, Ctx.Seed);
+    if (R != Spar::EReply::Accept) return Line;
+
+    bSparring = true;
+    SparPartner = Player;
+    SparDamageMult = Behavior.SparWillingness < 0.3f ? Spar::NonFighterDamageMult : 1.f;   // 不會戰鬥者徒手低傷害
+    Disposition = ENPCDisposition::Hostile;
+    HostileCooldownRemaining = 3600.f;   // 切磋期間不會因冷卻結束，由 EndSpar 收尾
+    bOutStarted = true;
+    return Line;
+}
+
+void ANPCCharacter::EndSpar(bool bNpcLost, bool bPlayerLost)
+{
+    if (!bSparring) return;
+    bSparring = false;
+    Disposition = ENPCDisposition::Neutral;
+    HostileCooldownRemaining = 0.f;
+    ASkillCreatorCharacter* P = SparPartner.Get();
+    SparPartner.Reset();
+    if (!P) return;
+    if (bNpcLost || bPlayerLost)
+    {
+        const int64 Day = GetGameDay();
+        if (SparRewardDay != Day) { SparRewardDay = Day; SparRewardCount = 0; }
+        if (SparRewardCount < Spar::AffectionRewardsPerDay)
+        {
+            ++SparRewardCount;
+            AddAffection(bNpcLost ? Spar::WinAffection : Spar::LoseAffection);
+        }
+        if (bNpcLost) P->GainXp(Spar::XpPerNpcLevel * static_cast<float>(GetNpcLevel()));
+    }
+    if (GEngine)
+        GEngine->AddOnScreenDebugMessage(9910, 3.f, FColor::Cyan,
+            bNpcLost ? TEXT("切磋結束：我輸了，好身手！") : (bPlayerLost ? TEXT("切磋結束：承讓了。") : TEXT("切磋結束")));
+}
+
+FString ANPCCharacter::DoThreaten(ASkillCreatorCharacter* Player)
+{
+    if (!Player) return FString();
+    const int64 Day = GetGameDay();
+    const uint32 Seed = FCrc::StrCrc32(*Identity.NPCId.ToString()) + static_cast<uint32>(Day);
+    if (ThreatenedDay == Day) return TEXT("你已經威脅過我了，別再來！");
+    const bool bWeapon = Player->InventoryComp && FItemRegistry::Get(Player->InventoryComp->GetActiveItem().ItemId).bIsWeapon;
+    const float Margin = Threaten::Margin(Player->Level, bWeapon, Player->GetStats().Temperament, GetNpcLevel());
+    const Threaten::FResult R = Threaten::Evaluate(Margin, Behavior.Courage);
+    ThreatenedDay = Day;
+    AddAffection(static_cast<float>(R.AffectionDelta));
+    FString Extra;
+    switch (R.Outcome)
+    {
+    case Threaten::EOutcome::Yield:
+    {
+        const bool bMerchant = !Behavior.MerchantId.IsNone();
+        if (bMerchant) { TradeDiscountDay = Day; Extra = TEXT("（本日商品打七折）"); break; }
+        // 交出錢袋的 20%，錢袋沒錢才交一件背包物品
+        UWalletComponent* PW = Player->WalletComp.Get();
+        const int64 Cash = WalletComp ? WalletComp->TotalVP() : 0;
+        const int64 Take = static_cast<int64>(static_cast<double>(Cash) * R.YieldCashFraction);
+        if (PW && Take > 0 && WalletPay::Pay(WalletComp->Wallet, PW->Wallet, Take).bOk)
+        { Extra = FString::Printf(TEXT("（交出 %s）"), *FCurrencyRegistry::Describe(Take)); break; }
+        if (InventoryComp)
+            for (int32 i = 0; i < InventoryComp->Slots.Num(); ++i)
+                if (!InventoryComp->Slots[i].IsEmpty() && GiveGoodsTo(Player, InventoryComp->Slots[i].ItemId, 1) > 0)
+                { Extra = TEXT("（交出一件物品）"); break; }
+        break;
+    }
+    case Threaten::EOutcome::Retreat: FleeRemaining = R.FleeSeconds; EndTalk(); break;
+    case Threaten::EOutcome::Enraged: Disposition = ENPCDisposition::Hostile; HostileCooldownRemaining = HostileCooldownDuration; EndTalk(); break;
+    default: break;
+    }
+    return Threaten::Line(R.Outcome, Seed) + Extra;
+}
+
+FString ANPCCharacter::DoInspect(ASkillCreatorCharacter* Player, bool& bOutOk)
+{
+    bOutOk = false;
+    if (!Player) return FString();
+    if (InspectCooldown > 0.f) return TEXT("（精神力還沒恢復，稍等一下）");
+    if (Player->CurrentMp < Inspect::MpCost) return TEXT("（精神力不夠）");
+    Player->CurrentMp -= Inspect::MpCost;
+    InspectCooldown = Inspect::CooldownSec;
+    bOutOk = true;
+
+    const Inspect::FResult R = Inspect::Resolve(Player->GetStats().Insight, Behavior.Stealth);
+    if (R.bNoticed) AddAffection(-5.f);
+    FString Out;
+    Out += FString::Printf(TEXT("【基本】%s　身份：%s　等級：%d\n態度：%s　好感：%d\n"),
+        *Identity.Name, *Identity.Role, GetNpcLevel(),
+        Disposition == ENPCDisposition::Hostile ? TEXT("敵對") : (GetAffection() >= 20.f ? TEXT("友善") : TEXT("中立")), FMath::RoundToInt(GetAffection()));
+    if (R.bNoticed) { Out += TEXT("（對方察覺了你的探查：「你在看什麼？」）\n"); return Out; }
+    if (R.Layers >= 2)
+    {
+        const int64 Cash = WalletComp ? WalletComp->TotalVP() : 0;
+        Out += FString::Printf(TEXT("【狀態】HP %d%%　MP %d%%　財富：%s\n"),
+            MaxHp > 0.f ? FMath::RoundToInt(Hp / MaxHp * 100.f) : 0, MaxMp > 0.f ? FMath::RoundToInt(Mp / MaxMp * 100.f) : 0,
+            Cash < 50 ? TEXT("很窮") : (Cash < 500 ? TEXT("普通") : TEXT("富裕")));
+    }
+    if (R.Layers >= 3)
+    {
+        Out += TEXT("【裝備與物品】");
+        bool bAny = false;
+        if (EquipmentComp) for (const TPair<FName, EItemId>& P : EquipmentComp->EquippedBySlot)
+            if (P.Value != EItemId::None) { Out += FItemRegistry::Get(P.Value).DisplayName.ToString() + TEXT("、"); bAny = true; }
+        if (InventoryComp) for (const FItemStack& S : InventoryComp->Slots)
+            if (!S.IsEmpty()) { Out += FString::Printf(TEXT("%s×%d、"), *FItemRegistry::Get(S.ItemId).DisplayName.ToString(), S.Count); bAny = true; }
+        Out += bAny ? TEXT("\n") : TEXT("（空）\n");
+    }
+    if (R.Layers >= 4) Out += TEXT("【技能構成】") + (Spells.IsEmpty() ? FString(TEXT("沒有技能")) : DescribeSpells()) + TEXT("\n");
+    else if (R.Layers >= 2) Out += TEXT("（還看不透更深的資訊）\n");
+    return Out;
 }
 
 void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)

@@ -262,6 +262,37 @@ public:
     // 生存傷害（飢餓、口渴、窒息等持續傷害）：只扣血，不觸發「被攻擊」的反應
     void    ApplySurvivalDamage(float Amount);
 
+    // ── 互動選單的社交動作（2026-12-27；docs/設定-貨幣與交易.md §十二）──────────────────
+    // 好感度：用 Stats.Affection 當「這個 NPC 對玩家的好感」（每個 NPC 一個值）
+    float GetAffection() const { return Stats.Affection; }
+    void  AddAffection(float Delta) { Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f); }
+    int32 GetNpcLevel() const { return GetSpellLevel(); }   // NPC 等級：身份優先，查不到用行為資料
+    int64 GetGameDay() const;                                // 目前遊戲日（1 遊戲日＝24 現實分鐘）
+
+    // 切磋：回傳 NPC 的回應話；同意時開始（HP 降到 20% 就結束，不會死、不記恨）
+    FString TrySpar(ASkillCreatorCharacter* Player, bool& bOutStarted);
+    void    EndSpar(bool bNpcLost, bool bPlayerLost);
+    bool    bSparring = false;
+    float   SparDamageMult = 1.f;          // 不會戰鬥者（商人、兒童）同意時 ×0.3
+    TWeakObjectPtr<ASkillCreatorCharacter> SparPartner;
+    int64   SparRewardDay = -1; int32 SparRewardCount = 0;   // 每遊戲日前 3 次給好感
+
+    // 威脅：回傳 NPC 的話與結果說明
+    FString DoThreaten(ASkillCreatorCharacter* Player);
+    int64   ThreatenedDay = -1;            // 本日已被威脅過
+    int64   TradeDiscountDay = -1;         // 商人屈服＝本日商品 −30%（等於今天就套用）
+
+    // 探查：回傳資訊卡文字（含被察覺時的提示）；消耗玩家 MP，NPC 冷卻
+    FString DoInspect(ASkillCreatorCharacter* Player, bool& bOutOk);
+    float   InspectCooldown = 0.f;
+
+    // 交易的每日狀態（2026-12-27）：砍價次數、被鎖定的商品、今天向這個 NPC 賣過幾件（飽和度）
+    int64   TradeStateDay = -1;
+    TMap<int32, int32> HaggleAttempts;   // key＝ItemId×2＋方向（0 買、1 賣）
+    TSet<int32>        HaggleLocked;
+    TMap<EItemId, int32> SoldToNpc;
+    void    RefreshTradeStateDay() { const int64 D = GetGameDay(); if (D != TradeStateDay) { TradeStateDay = D; HaggleAttempts.Reset(); HaggleLocked.Reset(); SoldToNpc.Reset(); } }
+
     void BeginTalk(ASkillCreatorCharacter* Player);
     void EndTalk();
 
