@@ -68,6 +68,9 @@ class VOXELWORLD_API AVoxelWorldActor : public AActor
 public:
     AVoxelWorldActor();
 
+    /** 重生用：重新凍結玩家，沿用開局的「等腳下地形載完才放行」流程（Tick 內的 bHoldingPlayer 邏輯）。 */
+    void HoldPlayerUntilTerrainReady() { bHoldingPlayer = true; HoldPlayerStartSec = -1.0; }
+
     // ── World settings ─────────────────────────────────────────────
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
     int32 WorldSeed = 12345;

@@ -2168,8 +2168,14 @@ void ASkillCreatorCharacter::OnPlace()
     const FVector TileStart = WorldScale::WorldToTileF(CamLoc, TW->Height);
     const FVector VoxDir    = WorldScale::DirToVoxel(CamRot.Vector());
 
-    FRaycastResult3D Hit = TW->Raycast(TileStart, VoxDir, 10.f);
-    if (!Hit.bHit) return;
+    // 2026-12-27：射線距離原本寫死 10 tile（Grain 6 時只有約 1.7 格，指到稍遠的面就「放不了」且沒有任何提示；
+    // 挖掘用的是 MiningRangeTiles）。改成跟挖掘同一個距離。後面還有逐格的距離檢查。
+    FRaycastResult3D Hit = TW->Raycast(TileStart, VoxDir, static_cast<float>(WorldScale::MiningRangeTiles));
+    if (!Hit.bHit)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：射線沒命中任何格子（射線距離 %d tile＝%.1f 格）"), WorldScale::MiningRangeTiles, WorldScale::MiningRangeTiles / static_cast<float>(WorldScale::GrainCurrent));
+        return;
+    }
 
     // K-12：F1 畫筆模式——右鍵清除（設為 Air），不消耗物品/不走放置驗證
     if (bDebugPaintEnabled)
@@ -2230,8 +2236,12 @@ void ASkillCreatorCharacter::OnPlace()
         return;
     }
 
-    if (!Data.bIsPlaceable) return;
-    if (Data.PlaceAs == EMaterialType::Air && Data.PlaceAsActor == nullptr) return;
+    if (!Data.bIsPlaceable || (Data.PlaceAs == EMaterialType::Air && Data.PlaceAsActor == nullptr))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：手上物品 id=%d 不可放置（bIsPlaceable=%d PlaceAs=%d 有放置Actor=%d）"),
+            (int32)Stack.ItemId, Data.bIsPlaceable ? 1 : 0, (int32)Data.PlaceAs, Data.PlaceAsActor ? 1 : 0);
+        return;
+    }
 
     // 放置中心 = 命中面法線方向的相鄰格（對應 Main.cs:1262 MouseGridPos + MouseFaceNormal）
     const FIntVector PlaceCenter = Hit.HitCell + Hit.FaceNormal;
@@ -2273,28 +2283,33 @@ void ASkillCreatorCharacter::OnPlace()
     }
 
     TArray<FIntVector> PlacedTiles;
+    int32 SkipOccupied = 0, SkipRange = 0, SkipInvalid = 0, Tried = 0;
     for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, PlaceCenter))
     {
         const FIntVector P = PlaceCenter + Off;
         const FGridPos PGrid(P.X, P.Y, P.Z);
+        ++Tried;
 
         // 玩家/敵人佔用格不可放置（對應 Main.cs:1270 !OccupiedByEntity(p)）
-        if (IsTileOccupiedByEntity(P))
-            continue;
+        if (IsTileOccupiedByEntity(P)) { ++SkipOccupied; continue; }
 
         // 每格距離限制（對應 Main.cs:1271 _player.Position.DistanceTo(p) <= MiningRange）
-        if (PlayerPos.EuclideanDistance(PGrid) > static_cast<float>(WorldScale::MiningRangeTiles))
-            continue;
+        if (PlayerPos.EuclideanDistance(PGrid) > static_cast<float>(WorldScale::MiningRangeTiles)) { ++SkipRange; continue; }
 
         // 每格放置合法性（對應 Main.cs:1272 PlacementValidator.CanPlace；K-5：補上 Registry
         // 避免疊放到既有 PlacedUnit 上）
-        if (!FPlacementValidator::CanPlace(*TW, { P }, Data.PlaceAs, &Registry))
-            continue;
+        if (!FPlacementValidator::CanPlace(*TW, { P }, Data.PlaceAs, &Registry)) { ++SkipInvalid; continue; }
 
         TW->SetTile(P.X, P.Y, P.Z, Data.PlaceAs);
         PlacedTiles.Add(P);
     }
 
+    if (PlacedTiles.Num() == 0)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：命中格(%d,%d,%d) 法線(%d,%d,%d) 放置中心(%d,%d,%d)｜形狀格數=%d 被玩家或敵人佔用=%d 超出距離=%d 不合法(CanPlace)=%d｜物品 id=%d 材質=%d"),
+            Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, Hit.FaceNormal.X, Hit.FaceNormal.Y, Hit.FaceNormal.Z,
+            PlaceCenter.X, PlaceCenter.Y, PlaceCenter.Z, Tried, SkipOccupied, SkipRange, SkipInvalid, (int32)Stack.ItemId, (int32)Data.PlaceAs);
+    }
     if (PlacedTiles.Num() > 0)
     {
         // K-5：登記為一個 PlacedUnit，供之後「完美移除」整體判定（對應 Main.cs:1280）

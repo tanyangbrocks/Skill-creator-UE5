@@ -16,6 +16,9 @@
 #include "FlowSaveSystem.h"
 #include "TimerManager.h"
 #include "WorldScale.h"
+#include "USpecialStatusComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/World.h"
 #include "GridPos.h"
 #include "SpellBaseline.h"
 #include "Misc/CommandLine.h"
@@ -322,14 +325,36 @@ void ASkillCreatorGameMode::OnRespawnRequested()
         for (FManaSlot& Slot : Char->ActiveManaSlots)
             Slot.Current = Slot.Max;
 
+        // 2026-12-27：回報「重生後被傳到會立刻再死一次的點」。原本只回血、傳送，沒有處理下列幾件事，
+        // 任何一件都可能讓人剛重生就又死：
+        //  ①帶著死前的速度（下落中死亡會帶著高速落地，吃墜落傷害）；
+        //  ②死前身上的異常狀態（燃燒、中毒、流血…）還在，回滿血後又被扣光；
+        //  ③出生點附近的地形可能已被串流清掉（玩家死在遠處），傳過去沒有碰撞，一路掉進虛空；
+        //  ④沒有任何重生保護。
+        const FVector VelBefore = Char->GetVelocity();
+        const FVector LocBefore = Char->GetActorLocation();
+        if (Char->SpecialStatusComp) Char->SpecialStatusComp->ClearAll();
+        if (UCharacterMovementComponent* CMC = Char->GetCharacterMovement())
+        {
+            CMC->StopMovementImmediately();
+            CMC->Velocity = FVector::ZeroVector;
+        }
+        Char->ActionBus.RegisterFilter(TEXT("DamageShield"), TEXT("Cancel"), false, 4.f, 0.f);   // 4 秒重生保護（數值我補的，待確認）
+
         // 傳送到出生點
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
         {
             const FIntVector ST = CurrentWorldSave.PlayerSpawn;
             const float FeetAlignOffset = WorldScale::CapsuleHalfHeight - WorldScale::TileSizeCm;
-            Char->SetActorLocation(WorldScale::TileToWorld(
-                FGridPos(ST.X, ST.Y, ST.Z), VW->WorldHeight)
-                + FVector(0.f, 0.f, FeetAlignOffset));
+            const FVector Dest = WorldScale::TileToWorld(FGridPos(ST.X, ST.Y, ST.Z), VW->WorldHeight)
+                + FVector(0.f, 0.f, FeetAlignOffset);
+            Char->SetActorLocation(Dest);
+            UE_LOG(LogTemp, Log, TEXT("[RespawnDiag] 重生：死亡位置=(%.0f,%.0f,%.0f)公分 死前速度=(%.0f,%.0f,%.0f) 出生tile=(%d,%d,%d)（X東西 Y向下 Z南北）→ 傳送到=(%.0f,%.0f,%.0f)公分（X東西 Y南北 Z向上），距死亡處 %.0f 公分；已清異常狀態、速度歸零、4 秒保護"),
+                LocBefore.X, LocBefore.Y, LocBefore.Z, VelBefore.X, VelBefore.Y, VelBefore.Z, ST.X, ST.Y, ST.Z, Dest.X, Dest.Y, Dest.Z,
+                FVector::Dist(LocBefore, Dest));
+
+            // 沿用開局機制：凍結玩家，等腳下整條垂直柱的地形載完才放行，並依地形資料抬到地表上方
+            VW->HoldPlayerUntilTerrainReady();
         }
     }
 

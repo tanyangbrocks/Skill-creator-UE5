@@ -1428,6 +1428,28 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     static const int32 CmdApplyCap = []{ int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("-ApplyCap="), V); return V; }();
     static const int32 CmdMaxJobs  = []{ int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("-MaxJobs="), V); return V; }();
     const int32 ApplyCap = CmdApplyCap > 0 ? CmdApplyCap : (bFast ? 16 : (DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4));
+    // 2026-12-27：玩家附近（±1 大區塊）剛挖開／放置後的重建要優先：
+    // 先前所有完成的網格不分遠近、依陣列順序每幀只套 1～4 個，幀率低時玩家挖開後要等好幾秒才補上側面，
+    // 看起來「旁邊的面是透明的」（JobStat 派工→套用延遲最長 8.8 秒）。近處的不佔每幀名額，最多額外套 3 個。
+    {
+        const int32 NMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), NMY = MegaFloorDiv(PCY, WorldScale::MegaChunkMult), NMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
+        int32 NearApplied = 0;
+        for (int32 i = 0; i < MeshJobs.Num() && NearApplied < 3; )
+        {
+            const FIntVector& MC = MeshJobs[i].MC;
+            const bool bNear = FMath::Abs(MC.X - NMX) <= 1 && FMath::Abs(MC.Y - NMY) <= 1 && FMath::Abs(MC.Z - NMZ) <= 1;
+            if (bNear && MeshJobs[i].Fut.IsReady())
+            {
+                FVoxelMeshJobResult Res = MeshJobs[i].Fut.Get();
+                const FIntVector DoneMC = MeshJobs[i].MC;
+                MeshJobs.RemoveAtSwap(i);
+                MCInFlight.Remove(DoneMC);
+                ApplyMegaChunkMesh(DoneMC, MoveTemp(Res));
+                ++NearApplied; ++GApplyTotal;
+            }
+            else ++i;
+        }
+    }
     for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < ApplyCap; )
     {
         if (MeshJobs[i].Fut.IsReady())
@@ -1497,7 +1519,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     for (const FIntVector& MC : SortedDirty)
     {
         if (MCInFlight.Contains(MC)) continue;
-        if (MeshJobs.Num() >= (CmdMaxJobs > 0 ? CmdMaxJobs : (bFast ? 16 : 8))) break;   // 同時最多 8 個背景工作（載入時 16）
+        {
+            // 同時最多 8 個背景工作（載入時 16）；玩家附近（±1 大區塊）的重建可多佔 3 個名額，不被遠處串流擠到後面
+            const int32 JobCap = CmdMaxJobs > 0 ? CmdMaxJobs : (bFast ? 16 : 8);
+            const bool bNearMC = FMath::Abs(MC.X - PlayerMCX) <= 1 && FMath::Abs(MC.Y - PlayerMCY) <= 1 && FMath::Abs(MC.Z - PlayerMCZ) <= 1;
+            if (MeshJobs.Num() >= JobCap + (bNearMC ? 3 : 0)) break;
+        }
         if (const double* Last = MCLastRebuildTime.Find(MC))
             if (NowSec - *Last < 0.5) continue;
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;

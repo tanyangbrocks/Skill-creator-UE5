@@ -453,7 +453,12 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
         bPlayerPanelWasOpenBefore = false;
         if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
             if (HUD->PlayerPanel)
+            {
                 HUD->PlayerPanel->SetVisibility(ESlateVisibility::Visible);
+                // 2026-12-27：技能列表只在「切換到技能創建空間分頁」時刷新，編輯器關閉後若面板本來就停在這一頁，
+                // 列表不會更新，剛儲存的技能看起來沒出現。關閉編輯器時主動刷新一次。
+                if (USpellListWidget* SL = HUD->PlayerPanel->GetSpellListWidget()) SL->RefreshSpellList();
+            }
     }
 
     if (bRestorePanel)
