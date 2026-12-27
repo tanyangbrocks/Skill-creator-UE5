@@ -35,4 +35,5 @@ protected:
     virtual void NativeOnInitialized() override;
 private:
     UPROPERTY() TObjectPtr<UTextBlock> Lines;
+    UPROPERTY() TObjectPtr<UTextBlock> WalletLine;   // 錢袋顯示（右上角）
 };

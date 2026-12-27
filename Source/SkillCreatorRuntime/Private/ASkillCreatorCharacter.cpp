@@ -286,6 +286,10 @@ void ASkillCreatorCharacter::RebindWorldSystems()
         {
             UWorld* W = WeakWorld.Get();
             if (!W) return;
+            // 任務：挖掘事件（Gather 目標；只算採掘，不算爆炸等）
+            if (Reason == EDestroyReason::Mining || Reason == EDestroyReason::ShapeMining)
+                if (UQuestSubsystem* QS = UQuestSubsystem::Get(W))
+                    if (const UEnum* E = StaticEnum<EMaterialType>()) QS->NotifyGather(FName(*E->GetNameStringByValue(static_cast<int64>(OldMat))));
 
             // K-5：任何方式摧毀的格子都要通知 Registry（不限完美移除路徑），
             // 對應 Godot Main.cs:404-407 全域 OnTileDestroyed → NotifyDestroyed

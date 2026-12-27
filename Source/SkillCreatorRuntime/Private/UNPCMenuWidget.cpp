@@ -257,7 +257,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
         // ③ 產生今天的委託（同一天同一個 NPC 發同一個任務）
         const int64 Day = N->GetGameDay();
         const int32 Tier = FMath::Clamp(1 + P->Level / 10, 1, 5);
-        FQuestInstance Offer = Quest::Generate(Giver, Day, Tier);
+        FQuestInstance Offer = Quest::Generate(Giver, Day, Tier, FIntVector(N->GridPosition.X, N->GridPosition.Y, N->GridPosition.Z));
         if (const FQuestInstance* Old = QS->Find(Offer.Id))
             if (Old->State != EQuestState::Abandoned) { SetMessage(TEXT("今天沒有新的委託了，明天再來吧。")); return; }
         QS->PendingOffer = Offer; QS->bHasOffer = true;

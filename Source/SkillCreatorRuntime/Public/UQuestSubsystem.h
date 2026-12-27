@@ -31,6 +31,9 @@ public:
     bool SetTracked(FName Id, bool bTrack);   // 超過 3 個回 false
 
     void NotifyKill(FName HuntTarget);        // 擊殺事件（melee／ranged／patrol／heavy）
+    void NotifyGather(FName MaterialName);    // 挖掉一格地形材質（EMaterialType 名稱，如 Ore_Iron）
+    void NotifyCraft(EItemId Item, int32 Count);   // 合成完成
+    void UpdateReach(const FIntVector& PlayerTile); // 到達判定（每 0.5 秒由追蹤條呼叫）
     void ExpireOverdue(int64 NowTick);        // 超過時限＝失敗
 
     // 交付：Collect 從背包扣；發獎（錢袋、經驗、發布者好感）。回傳是否成功與訊息

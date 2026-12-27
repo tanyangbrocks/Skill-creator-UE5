@@ -67,6 +67,7 @@ def item_main_color(name, matcol):
             return tuple(min(1.0, x * 1.15) for x in c) if name.startswith('Ingot') else c
     return {'MaterialCharcoal': (0.14, 0.14, 0.16), 'MaterialFlint': (0.36, 0.38, 0.42),
             'MaterialSpiderSilk': (0.93, 0.93, 0.93), 'WeaponWoodSword': WOOD,
+            'PlaceableBed': (0.62, 0.30, 0.25),
             'CoinCopper1': (0.72, 0.45, 0.25), 'CoinCopper2': (0.80, 0.50, 0.28), 'CoinCopper3': (0.90, 0.58, 0.30),
             'CoinMana1': (0.95, 0.95, 0.95), 'CoinMana2': (0.4, 0.9, 0.5), 'CoinMana3': (0.35, 0.55, 1.0), 'CoinMana4': (0.7, 0.4, 0.95), 'CoinMana5': (0.95, 0.3, 0.3),
             'CoinSpirit1': (0.75, 0.9, 0.95), 'CoinSpirit2': (0.6, 0.85, 0.95), 'CoinSpirit3': (0.45, 0.8, 0.95), 'CoinSpirit4': (0.9, 0.95, 1.0), 'CoinTech': (0.85, 0.8, 0.4),

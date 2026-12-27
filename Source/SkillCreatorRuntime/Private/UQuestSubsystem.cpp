@@ -5,6 +5,7 @@
 #include "UWalletComponent.h"
 #include "UGameClockSubsystem.h"
 #include "Currency.h"
+#include "WorldScale.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -77,6 +78,43 @@ void UQuestSubsystem::NotifyKill(FName Target)
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)
             if (Q.Objectives[i].Type == TEXT("Hunt") && Q.Objectives[i].Target == Target && Q.Progress.IsValidIndex(i))
                 Q.Progress[i] = FMath::Min(Q.Progress[i] + 1, Q.Objectives[i].Count);
+    }
+}
+
+void UQuestSubsystem::NotifyGather(FName Mat)
+{
+    for (FQuestInstance& Q : Quests)
+    {
+        if (Q.State != EQuestState::Active) continue;
+        for (int32 i = 0; i < Q.Objectives.Num(); ++i)
+            if (Q.Objectives[i].Type == TEXT("Gather") && Q.Objectives[i].Target == Mat && Q.Progress.IsValidIndex(i))
+                Q.Progress[i] = FMath::Min(Q.Progress[i] + 1, Q.Objectives[i].Count);
+    }
+}
+
+void UQuestSubsystem::NotifyCraft(EItemId Item, int32 Count)
+{
+    for (FQuestInstance& Q : Quests)
+    {
+        if (Q.State != EQuestState::Active) continue;
+        for (int32 i = 0; i < Q.Objectives.Num(); ++i)
+            if (Q.Objectives[i].Type == TEXT("Craft") && Q.Objectives[i].Item == Item && Q.Progress.IsValidIndex(i))
+                Q.Progress[i] = FMath::Min(Q.Progress[i] + Count, Q.Objectives[i].Count);
+    }
+}
+
+void UQuestSubsystem::UpdateReach(const FIntVector& P)
+{
+    const float R = WorldScale::Units(Quest::ReachRadiusUnits);
+    for (FQuestInstance& Q : Quests)
+    {
+        if (Q.State != EQuestState::Active) continue;
+        for (int32 i = 0; i < Q.Objectives.Num(); ++i)
+        {
+            if (Q.Objectives[i].Type != TEXT("Reach") || !Q.Progress.IsValidIndex(i) || Q.Progress[i] >= 1) continue;
+            const float Dx = static_cast<float>(P.X - Q.Objectives[i].Pos.X), Dz = static_cast<float>(P.Z - Q.Objectives[i].Pos.Z);
+            if (Dx * Dx + Dz * Dz <= R * R) Q.Progress[i] = 1;
+        }
     }
 }
 

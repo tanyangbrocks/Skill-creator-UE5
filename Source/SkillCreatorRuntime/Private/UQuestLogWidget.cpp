@@ -1,6 +1,9 @@
 #include "UQuestLogWidget.h"
 #include "UQuestSubsystem.h"
 #include "UGameClockSubsystem.h"
+#include "UWalletComponent.h"
+#include "Currency.h"
+#include "WorldScale.h"
 #include "ASkillCreatorCharacter.h"
 #include "UCallbackButton.h"
 #include "ItemRegistry.h"
@@ -141,8 +144,18 @@ void UQuestTrackerWidget::NativeOnInitialized()
     {
         S->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
         S->SetAlignment(FVector2D(1.f, 0.f));
-        S->SetPosition(FVector2D(-20.f, 260.f));
+        S->SetPosition(FVector2D(-20.f, 290.f));
         S->SetSize(FVector2D(300.f, 100.f));
+    }
+    WalletLine = QText(WidgetTree, TEXT(""), 14, FLinearColor(0.95f, 0.85f, 0.45f));
+    WalletLine->SetJustification(ETextJustify::Right);
+    Root->AddChild(WalletLine);
+    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(WalletLine->Slot))
+    {
+        S->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+        S->SetAlignment(FVector2D(1.f, 0.f));
+        S->SetPosition(FVector2D(-20.f, 262.f));
+        S->SetSize(FVector2D(300.f, 24.f));
     }
 }
 
@@ -150,7 +163,10 @@ void UQuestTrackerWidget::Refresh()
 {
     UQuestSubsystem* QS = UQuestSubsystem::Get(this);
     ASkillCreatorCharacter* P = GetOwningPlayer() ? Cast<ASkillCreatorCharacter>(GetOwningPlayer()->GetPawn()) : nullptr;
+    if (WalletLine && P && P->WalletComp)   // 錢袋顯示：大額用高階面額顯示（沒有錢就顯示 0）
+        WalletLine->SetText(FText::FromString(TEXT("錢：") + FCurrencyRegistry::Describe(P->WalletComp->TotalVP())));
     if (!QS || !Lines) return;
+    if (P) QS->UpdateReach(FIntVector(P->GetPosition().X, P->GetPosition().Y, P->GetPosition().Z));
     auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
     FString Out; bool bAnyDone = false;
     for (const FQuestInstance& Q : QS->Quests)
@@ -162,8 +178,12 @@ void UQuestTrackerWidget::Refresh()
         {
             const FQuestObjective& O = Q.Objectives[i];
             const int32 Have = O.Type == TEXT("Collect") ? FMath::Min(Bag(O.Item), O.Count) : (Q.Progress.IsValidIndex(i) ? Q.Progress[i] : 0);
-            const FString Name = O.Type == TEXT("Collect") ? FItemRegistry::Get(O.Item).DisplayName.ToString() : Quest::TargetName(O.Target);
-            Out += FString::Printf(TEXT("%s %s %d/%d%s\n"), O.Type == TEXT("Collect") ? TEXT("收集") : TEXT("擊敗"), *Name, Have, O.Count, bDone ? TEXT("（可交付）") : TEXT(""));
+            FString Verb = TEXT("擊敗"), Name = Quest::TargetName(O.Target);
+            if (O.Type == TEXT("Collect")) { Verb = TEXT("收集"); Name = FItemRegistry::Get(O.Item).DisplayName.ToString(); }
+            else if (O.Type == TEXT("Craft")) { Verb = TEXT("合成"); Name = FItemRegistry::Get(O.Item).DisplayName.ToString(); }
+            else if (O.Type == TEXT("Gather")) Verb = TEXT("挖掘");
+            else if (O.Type == TEXT("Reach")) { Verb = TEXT("前往"); Name = FString::Printf(TEXT("（%d, %d）"), FMath::RoundToInt(O.Pos.X / FMath::Max(1.f, WorldScale::Units(1.f))), FMath::RoundToInt(O.Pos.Z / FMath::Max(1.f, WorldScale::Units(1.f)))); }
+            Out += FString::Printf(TEXT("%s %s %d/%d%s\n"), *Verb, *Name, Have, O.Count, bDone ? TEXT("（可交付）") : TEXT(""));
         }
     }
     Lines->SetText(FText::FromString(Out));

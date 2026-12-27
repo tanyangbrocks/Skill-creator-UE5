@@ -1,4 +1,5 @@
 #include "UCraftingPanelWidget.h"
+#include "UQuestSubsystem.h"
 #include "UCraftingCardWidget.h"
 #include "UInventoryComponent.h"
 #include "RecipeRegistry.h"
@@ -133,6 +134,7 @@ void UCraftingPanelWidget::OnCardClicked(EItemId Output)
         ConsumeFromPools(In.ItemId, In.Count);
 
     P->TryAdd(Recipe->Output, Recipe->OutputCount);
+    if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->NotifyCraft(Recipe->Output, Recipe->OutputCount);   // 任務：合成事件
 
     // 觸發即時重算（玩家手上消耗品數量已變，下一次 RefreshCraftable 自然會用新池子重算；
     // 這裡先用目前快取的 Inv 立即重算一次，避免畫面要等下一個 Tick 才更新）

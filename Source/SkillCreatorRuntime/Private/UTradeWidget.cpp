@@ -145,6 +145,21 @@ void UTradeWidget::NativeOnInitialized()
     AddBtn(TEXT("還價"), [this]() { OnHaggleClicked(); });
     AddBtn(TEXT("離開"), [this]() { CloseCurrent(); });
 
+    // 兌換（商人才有；手續費 5%，匯率每 3 遊戲日浮動 ±3%）：把錢袋裡其他貨幣全換成選的貨幣
+    UHorizontalBox* Ex = WidgetTree->ConstructWidget<UHorizontalBox>();
+    Col->AddChildToVerticalBox(Ex)->SetPadding(FMargin(0.f, 2.f));
+    Ex->AddChildToHorizontalBox(MakeTradeText(WidgetTree, TEXT("兌換（手續費 5%）→ 全換成："), 14, FLinearColor(0.8f, 0.8f, 0.85f)));
+    const TCHAR* Cur[] = { TEXT("copper"), TEXT("mana"), TEXT("spirit"), TEXT("tech") };
+    const TCHAR* CurName[] = { TEXT("銅錢"), TEXT("魔晶"), TEXT("靈石"), TEXT("泰克幣") };
+    for (int32 i = 0; i < 4; ++i)
+    {
+        UCallbackButton* B = WidgetTree->ConstructWidget<UCallbackButton>();
+        B->AddChild(MakeTradeText(WidgetTree, CurName[i], 14, FLinearColor::White));
+        const FName C(Cur[i]);
+        B->Init([this, C]() { OnExchange(C); });
+        Ex->AddChildToHorizontalBox(B)->SetPadding(FMargin(3.f, 0.f));
+    }
+
     UHorizontalBox* Haggle = WidgetTree->ConstructWidget<UHorizontalBox>();
     Col->AddChildToVerticalBox(Haggle);
     Haggle->AddChildToHorizontalBox(MakeTradeText(WidgetTree, TEXT("我出的總價（VP，最小銅錢單位）："), 14, FLinearColor(0.8f, 0.8f, 0.85f)));
@@ -278,7 +293,9 @@ void UTradeWidget::RebuildLists()
     if (WalletText && P->WalletComp)
         WalletText->SetText(FText::FromString(FString::Printf(TEXT("我的錢：%s　　對方的錢：%s"),
             *FCurrencyRegistry::Describe(P->WalletComp->TotalVP(), Def().CurrencyId),
-            *FCurrencyRegistry::Describe(N->WalletComp ? N->WalletComp->TotalVP() : 0, Def().CurrencyId))));
+            *FCurrencyRegistry::Describe(N->WalletComp ? N->WalletComp->TotalVP() : 0, Def().CurrencyId))
+            + FString::Printf(TEXT("\n今日匯率：1 魔晶白 ≈ %.0f 銅錢小、1 靈石(下) ≈ %.0f 銅錢小"),
+                Exchange::ValueInCopper(EItemId::CoinMana1, TEXT("default"), N->GetGameDay()), Exchange::ValueInCopper(EItemId::CoinSpirit1, TEXT("default"), N->GetGameDay()))));
     RefreshDetail();
 }
 
@@ -413,6 +430,18 @@ void UTradeWidget::OnOfferClicked()
         SetMessage(Line, FLinearColor(1.f, 0.7f, 0.6f));
         break;
     }
+}
+
+void UTradeWidget::OnExchange(FName ToCurrency)
+{
+    ANPCCharacter* N = NPC.Get();
+    ASkillCreatorCharacter* P = Player.Get();
+    if (!N || !P || !P->WalletComp) return;
+    if (N->Behavior.MerchantId.IsNone()) { SetMessage(TEXT("只有商人才幫人兌換錢。")); return; }
+    const Exchange::FResult R = Exchange::ConvertAll(P->WalletComp->Wallet, ToCurrency, TEXT("default"), N->GetGameDay());
+    if (!R.bOk) { SetMessage(R.Reason.ToString(), FLinearColor(1.f, 0.7f, 0.6f)); return; }
+    SetMessage(FString::Printf(TEXT("兌換完成：價值約 %lld VP 的貨幣換成 %s。"), R.FromVP, *FCurrencyRegistry::Describe(R.ToVP, ToCurrency)), FLinearColor(0.7f, 1.f, 0.7f));
+    RebuildLists();
 }
 
 void UTradeWidget::OnAcceptCounter()

@@ -69,5 +69,6 @@ private:
     void OnHaggleClicked();
     void OnOfferClicked();
     void OnAcceptCounter();
+    void OnExchange(FName ToCurrency);
     void ReleaseInput();
 };
