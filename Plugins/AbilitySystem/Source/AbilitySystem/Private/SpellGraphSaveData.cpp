@@ -24,6 +24,7 @@ FSpellGraphSaveData FSpellGraphSaveData::FromGraph(const FSpellGraph& Graph)
         S.KindOrdinal       = (uint8)N.Kind;
         S.ManaTypes         = N.ManaTypes;
         S.Name              = N.Name;
+        S.Stage             = N.Stage;
         S.StructureOrdinal  = (uint8)N.Structure;
         S.IfTriggerOrdinal  = (uint8)N.IfTrigger;
         S.RepeatModeOrdinal = (uint8)N.RepeatMode;
@@ -70,7 +71,7 @@ bool FSpellGraphSaveData::ToGraph(const FSpellGraphSaveData& Data, FSpellGraph& 
             return Fail(OutError, FString::Printf(TEXT("節點 Id %d 重複"), S.Id));
         SeenIds.Add(S.Id);
         if (S.KindOrdinal       > (uint8)EGraphNodeKind::Structure) return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的圖騰種類序號 %d"), S.Id, (int32)S.KindOrdinal));
-        if (S.StructureOrdinal  > (uint8)EStructureKind::Require)   return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的結構種類序號 %d"), S.Id, (int32)S.StructureOrdinal));
+        if (S.StructureOrdinal  > (uint8)EStructureKind::Modify)    return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的結構種類序號 %d"), S.Id, (int32)S.StructureOrdinal));
         if (S.IfTriggerOrdinal  > (uint8)EIfTrigger::FirstTrue)     return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的觸發方式序號 %d"), S.Id, (int32)S.IfTriggerOrdinal));
         if (S.RepeatModeOrdinal > (uint8)ERepeatMode::ForEachNearby)return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的重複模式序號 %d"), S.Id, (int32)S.RepeatModeOrdinal));
         if (S.BranchModeOrdinal > (uint8)EBranchMode::OddEven)      return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的分流模式序號 %d"), S.Id, (int32)S.BranchModeOrdinal));
@@ -80,6 +81,7 @@ bool FSpellGraphSaveData::ToGraph(const FSpellGraphSaveData& Data, FSpellGraph& 
         N.Kind        = (EGraphNodeKind)S.KindOrdinal;
         N.ManaTypes   = S.ManaTypes;
         N.Name        = S.Name;
+        N.Stage       = S.Stage;
         N.Structure   = (EStructureKind)S.StructureOrdinal;
         N.IfTrigger   = (EIfTrigger)S.IfTriggerOrdinal;
         N.RepeatMode  = (ERepeatMode)S.RepeatModeOrdinal;

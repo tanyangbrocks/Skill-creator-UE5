@@ -99,6 +99,7 @@ FNodeContentSaveData FNodeContentSaveData::FromContents(const FSpellGraphContent
         S.QueryVar   = C.QueryVar;
         S.MpCost     = C.MpCost;
         S.GlobalMods = CsSaveMods(C.GlobalMods);
+        S.ModifyMods = CsSaveMods(C.ModifyMods);
         for (const FActionEntry& A : C.Actions)
         {
             FActionSave AS;
@@ -138,6 +139,7 @@ bool FNodeContentSaveData::ToContents(const FNodeContentSaveData& Data, FSpellGr
         C.QueryVar   = S.QueryVar;
         C.MpCost     = S.MpCost;
         C.GlobalMods = CsLoadMods(S.GlobalMods);
+        C.ModifyMods = CsLoadMods(S.ModifyMods);
         for (int32 a = 0; a < S.Actions.Num(); ++a)
         {
             const FActionSave& AS = S.Actions[a];

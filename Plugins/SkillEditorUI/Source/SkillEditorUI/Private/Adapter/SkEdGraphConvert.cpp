@@ -33,6 +33,7 @@ namespace SkEd
 			if (S == "Execute") { Out = EStructureKind::Execute; return true; }
 			if (S == "Choice") { Out = EStructureKind::Choice; return true; }
 			if (S == "Require") { Out = EStructureKind::Require; return true; }
+			if (S == "Modify") { Out = EStructureKind::Modify; return true; }
 			return false;
 		}
 		const char* StructureToString(EStructureKind K)
@@ -44,6 +45,7 @@ namespace SkEd
 			case EStructureKind::Branch: return "Branch";
 			case EStructureKind::Choice: return "Choice";
 			case EStructureKind::Require: return "Require";
+			case EStructureKind::Modify: return "Modify";
 			default: return "Execute";
 			}
 		}

@@ -75,6 +75,8 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
         {
         case EStructureKind::Require:
             break;   // 只會出現在門檻埠，不會在鏈上；由 LowerGuard／LowerDefine 處理
+        case EStructureKind::Modify:
+            break;   // 只會出現在改造埠，不會在鏈上；內容由 FNodeContentLowering::ReadModifyConfig 讀成技能設定，不輸出積木
         case EStructureKind::Choice:
         {
             TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::ChoiceGate);

@@ -175,6 +175,12 @@ namespace
                         bOk = false;
                         continue;
                     }
+                    if (SkillModify::IsModifyEngraveId(LegacyId))
+                    {
+                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：「%s」是改造刻印，只能放在「改造」圖騰裡"), *Where, *LegacyId.ToString())));
+                        bOk = false;
+                        continue;
+                    }
                     FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
@@ -211,6 +217,11 @@ const TArray<FName>& FNodeContentLowering::ChainPowerOptions()
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::ChainPowers()) O.Add(I.Option); return O; }();
     return V;
 }
+const TArray<FName>& FNodeContentLowering::StageWindowOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StageWindows()) O.Add(I.Option); return O; }();
+    return V;
+}
 const TArray<FName>& FNodeContentLowering::SkillTransferOptions() { return FTotemLibrary::SkillTransferOptions(); }
 const TArray<FName>& FNodeContentLowering::RedDotRateOptions()
 {
@@ -236,6 +247,7 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
     if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
     if (MergedId == TEXT("red_skill"))         return SkillTransferOptions();
+    if (MergedId == TEXT("blue_multi"))        return StageWindowOptions();
     if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
     if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
     return Empty;
@@ -341,7 +353,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
     else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
-          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost")
+          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
@@ -421,6 +433,14 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
             Copy.Points = FMath::RoundToInt(M.Points);
             Total += Copy.TotalAbilityPointCost();
         }
+        for (const FModifierEntry& M : KV.Value.ModifyMods)   // 改造圖騰裡的改造刻印
+        {
+            FName Id; FString Err;
+            if (!ResolveModifier(M, Id, Err)) continue;
+            FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
+            Copy.Points = FMath::RoundToInt(M.Points);
+            Total += Copy.TotalAbilityPointCost();
+        }
     }
     return Total;
 }
@@ -493,7 +513,68 @@ FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, c
         }
         R.Payloads.Add(N.Id, MoveTemp(P));
     }
+
+    // ── 「改造」圖騰與「段」的檢查（2026-12-27）──
+    const FSkillModifyConfig Cfg = ReadModifyConfig(Graph, Contents);
+    for (const FGraphNode& N : Graph.Nodes)
+    {
+        if (N.Kind == EGraphNodeKind::Structure && N.Structure == EStructureKind::Modify)
+        {
+            if (const FNodeContent* C = Contents.Find(N.Id))
+                for (const FModifierEntry& M : C->ModifyMods)
+                {
+                    FName LegacyId; FString Err;
+                    if (!ResolveModifier(M, LegacyId, Err))
+                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造：%s"), *Err)));
+                    else if (!SkillModify::IsModifyEngraveId(LegacyId))
+                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消），不能放「%s」"), *LegacyId.ToString())));
+                }
+            // 改造圖騰只對能量圖騰有作用；掛在定義圖騰上目前不支援（警告）
+            int32 OwnerId = Graph.FindParent(N.Id);
+            const FGraphNode* Owner = Graph.Find(OwnerId);
+            if (Owner && Owner->Kind == EGraphNodeKind::Define)
+            {
+                FGraphIssue W = ContentIssue(N.Id, TEXT("定義圖騰上的改造目前不支援，只有能量圖騰的改造會生效"));
+                W.Severity = EGraphIssueSeverity::Warning;
+                R.Issues.Add(W);
+            }
+        }
+        if (N.Kind == EGraphNodeKind::Define && N.Stage >= 2)
+        {
+            FGraphIssue W = ContentIssue(N.Id, FString::Printf(TEXT("定義圖騰標了第 %d 段，但技能沒有那麼多段（多段發動的段數是 %d），這一段只能被「呼叫」進入"), N.Stage, Cfg.Stages));
+            W.Severity = EGraphIssueSeverity::Warning;
+            if (N.Stage > Cfg.Stages) R.Issues.Add(W);
+        }
+    }
     return R;
+}
+
+FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Graph, const FSpellGraphContents& Contents)
+{
+    FSkillModifyConfig Cfg;
+    const int32 ModId = Graph.FindModify(Graph.EntryNodeId);
+    const FNodeContent* C = ModId != INDEX_NONE ? Contents.Find(ModId) : nullptr;
+    if (!C) return Cfg;
+    for (const FModifierEntry& M : C->ModifyMods)
+    {
+        FName LegacyId; FString Err;
+        if (!ResolveModifier(M, LegacyId, Err)) continue;
+        const FEngraveData* Tpl = FTotemLibrary::FindEngraving(LegacyId);
+        if (!Tpl) continue;
+        FEngraveData Copy = *Tpl;
+        Copy.Points = FMath::RoundToInt(M.Points);
+        const int32 Value = FMath::FloorToInt(Copy.CalculateEffect() + 0.0001f);
+        const FString S = LegacyId.ToString();
+        if (S.StartsWith(TEXT("blue_multi")))
+        {
+            Cfg.Stages         = FMath::Max(1, Value);                       // 點數＝段數
+            Cfg.StageWindowSec = FTotemLibrary::OptionValueOf(FTotemLibrary::StageWindows(), M.Option, 0.f);
+        }
+        else if (S == TEXT("blue_chargeable"))    Cfg.MaxCharges   = FMath::Max(1, Value);   // 點數＝次數上限
+        else if (S == TEXT("blue_no_interrupt"))  Cfg.bNoInterrupt = true;
+        else if (S == TEXT("blue_quick_cancel"))  Cfg.bQuickCancel = true;
+    }
+    return Cfg;
 }
 
 static FLowerResult Merge(FContentLowerResult& CR, FLowerResult Lowered)

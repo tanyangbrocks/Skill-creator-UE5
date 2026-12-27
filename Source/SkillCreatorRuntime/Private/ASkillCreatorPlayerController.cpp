@@ -333,6 +333,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             Spell.Name = Name;
             Spell.GraphDocJson = FSpellSaveSystem::SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(G, C));
             Spell.GraphLayoutJson = Layout;
+            Spell.ModifyConfig = FNodeContentLowering::ReadModifyConfig(G, C);   // 「改造」圖騰：多段、次數上限、不可打斷、快速取消
 
             FLowerResult Low = FNodeContentLowering::LowerEntry(G, C);
             if (Low.Ok() && Low.Blocks.Num() > 0)

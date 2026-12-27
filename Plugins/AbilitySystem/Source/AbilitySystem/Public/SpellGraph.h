@@ -26,7 +26,8 @@ enum class EGraphNodeKind : uint8 { Energy, Define, Structure };
 // 序號只能在尾端追加（存檔以序號儲存）。
 //   Choice（選擇）：玩家在執行中挑一支效果；埠同分流（Arm0…＋After）。降階為 ChoiceGate、編譯為 ChoiceJump（等待選擇狀態，P1.5 項目 9），已支援（測試：VmExtensionTests）。
 //   Require（使用條件）：只能接在能量／定義圖騰的「門檻」埠，自己沒有輸出埠；一個條件欄位（內容放在載荷的 Cond／CondExpr）。
-enum class EStructureKind : uint8 { If, Repeat, Branch, Execute, Choice, Require };
+//   Modify（改造）：只能接在能量／定義圖騰的「改造」埠，自己沒有輸出埠；裡面放改造刻印（多段發動、可儲存式、不可打斷、快速取消，內容放在載荷之外的 FNodeContent::ModifyMods）。
+enum class EStructureKind : uint8 { If, Repeat, Branch, Execute, Choice, Require, Modify };
 
 // 「如果」的觸發方式（取代原本的如果／條件剛成立／條件剛結束／條件首次成立）
 enum class EIfTrigger : uint8 { WhileTrue, RisingEdge, FallingEdge, FirstTrue };
@@ -43,6 +44,7 @@ namespace SpellGraphPorts
     inline const FName& Then()  { static const FName N(TEXT("Then"));  return N; }   // 如果：成立
     inline const FName& Else()  { static const FName N(TEXT("Else"));  return N; }   // 如果：不成立
     inline const FName& Gate()  { static const FName N(TEXT("Gate"));  return N; }   // 能量／定義圖騰右側的「門檻」埠，只接使用條件
+    inline const FName& Modify() { static const FName N(TEXT("Modify")); return N; }   // 能量／定義圖騰的「改造」埠，只接改造圖騰
     inline const FName& After() { static const FName N(TEXT("After")); return N; }   // 結構圖騰做完之後
     inline FName Arm(int32 Index) { return FName(*FString::Printf(TEXT("Arm%d"), Index)); }  // 分流的第 N 支
 }
@@ -60,6 +62,9 @@ struct FGraphNode
 
     // Define：名稱（同一圖內不可重複）
     FName Name;
+
+    // Define：第幾段（多段發動；0＝不是段）。被改造的那串是第 1 段，所以段從 2 起算
+    int32 Stage = 0;
 
     // Structure
     EStructureKind Structure   = EStructureKind::Execute;
@@ -142,6 +147,13 @@ struct ABILITYSYSTEM_API FSpellGraph
         const FGraphNode* N = Find(OwnerId);
         const int32* G = N ? N->Ports.Find(SpellGraphPorts::Gate()) : nullptr;
         return G ? *G : (int32)INDEX_NONE;
+    }
+    // 能量／定義圖騰的改造圖騰節點 Id（改造埠上的那個）；沒有則 INDEX_NONE
+    int32 FindModify(int32 OwnerId) const
+    {
+        const FGraphNode* N = Find(OwnerId);
+        const int32* M = N ? N->Ports.Find(SpellGraphPorts::Modify()) : nullptr;
+        return M ? *M : (int32)INDEX_NONE;
     }
     FGraphNode*       Find(int32 Id);
     const FGraphNode* Find(int32 Id) const;

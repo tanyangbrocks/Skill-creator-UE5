@@ -89,6 +89,13 @@ const TArray<FOptionValue>& FTotemLibrary::RedDotRates()
         { FName(TEXT("r2")), TEXT("2"), 2.f }, { FName(TEXT("r3")), TEXT("3"), 3.f }, { FName(TEXT("r5")), TEXT("5"), 5.f } };
     return V;
 }
+const TArray<FOptionValue>& FTotemLibrary::StageWindows()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("w0")), TEXT("不限時"), 0.f }, { FName(TEXT("w1")), TEXT("1 秒"), 1.f }, { FName(TEXT("w2")), TEXT("2 秒"), 2.f },
+        { FName(TEXT("w3")), TEXT("3 秒"), 3.f }, { FName(TEXT("w5")), TEXT("5 秒"), 5.f }, { FName(TEXT("w10")), TEXT("10 秒"), 10.f } };
+    return V;
+}
 const TArray<FName>& FTotemLibrary::SkillTransferOptions()
 {
     static const TArray<FName> V = { FName(TEXT("steal")), FName(TEXT("copy")) };
@@ -229,8 +236,13 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 
         // ── 藍：技能因子改造 ── Godot TotemLibrary.cs:95-103
         // （blue_passive/blue_switch_mode 已於 Godot 移至被動技能因子層，不在此列）
-        Add(TEXT("blue_multi"),             TEXT("多段發動"), GC::Blue, SC::Linear, 1.f,   1.f, 5);
-        Add(TEXT("blue_chargeable"),        TEXT("可儲存式"), GC::Blue, SC::Linear, 0.5f,  1.f, 5);
+        // 改造刻印（只能放在「改造」圖騰）：多段發動＝選單（等下一次按鍵的時間限制）＋點數＝段數；可儲存式＝點數＝次數上限
+        for (const FOptionValue& W : FTotemLibrary::StageWindows())
+        {
+            Add(*FString::Printf(TEXT("blue_multi_%s"), *W.Option.ToString()),
+                *FString::Printf(TEXT("多段發動：%s"), *W.Label), GC::Blue, SC::Linear, 1.f, 0.f, 5);
+        }
+        Add(TEXT("blue_chargeable"),        TEXT("可儲存式"), GC::Blue, SC::Linear, 1.f,   0.f, 5);
         Add(TEXT("blue_condition_trigger"), TEXT("條件觸發"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_no_interrupt"),      TEXT("不可打斷"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_quick_cancel"),      TEXT("快速取消"), GC::Blue, SC::Linear, 0.1f,  0.f, 2);

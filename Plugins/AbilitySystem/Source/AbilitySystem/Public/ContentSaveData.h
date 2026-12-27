@@ -79,6 +79,7 @@ struct ABILITYSYSTEM_API FNodeContentSave
     UPROPERTY() float MpCost = 0.f;
     UPROPERTY() TArray<FActionSave> Actions;
     UPROPERTY() TArray<FModifierSave> GlobalMods;
+    UPROPERTY() TArray<FModifierSave> ModifyMods;   // 改造圖騰裡的改造刻印（2026-12-27；舊存檔沒有這欄，讀回來是空）
 };
 
 USTRUCT()

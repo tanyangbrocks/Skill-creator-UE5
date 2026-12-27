@@ -200,6 +200,7 @@ namespace
         if (Id == TEXT("white_ignore_def"))       return TEXT("無視防禦（現為選單刻印，需手動重加並選物理或能量）");
         if (Id == TEXT("white_ignore_res"))       return TEXT("無視抗性（現為選單刻印，需手動重加並選元素或法則）");
         if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為選單刻印，需手動重加）");
+        if (Id == TEXT("blue_multi"))             return TEXT("多段發動（現為「改造」圖騰裡的改造刻印，需手動重加；原本重複施放的執行內容已移除）");
         if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");
         if (Id == TEXT("red_dot"))                return TEXT("持續傷害（現為選單刻印，需手動重加並選持續秒數）");
         if (Id == TEXT("yellow_negative_cost"))   return TEXT("負面代價（現為選單刻印，需手動重加並選異常狀態）");
@@ -224,7 +225,7 @@ namespace
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("yellow_negative_cost_") })
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

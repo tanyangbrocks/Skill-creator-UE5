@@ -412,7 +412,6 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
     {
         const FName& Id = E.EngraveId;
         if      (Id == "white_dmg")     M.DmgBonus  = E.CalculateEffect();
-        else if (Id == "blue_multi")    M.Multi     = FMath::Max(1, (int32)E.CalculateEffect());
         else if (Id == "elem_fire")     M.bFire     = true;
         else if (Id == "elem_water")    M.bWater    = true;
         else if (Id == "elem_ice")      M.bIce      = true;
@@ -979,8 +978,8 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
     const int32 SlashOfs = (bAtHitPoint ? 0 : 4) * G;              // Godot: slashOfs（格）
     const FName TotemId  = Slot.TotemId;
 
-    for (int32 Rep = 0; Rep < M.Multi; ++Rep)  // Godot: for (rep=0; rep<m.Multi; rep++)（blue_multi 刻印）
     {
+        constexpr int32 Rep = 0;   // 多段發動已移到「改造」圖騰（docs/plan-modify-totem.md），舊的「整個技能重複施放」移除（2026-12-27）
         // ── 新武技技能因子（Design B）────────────────────────────
         if (TotemId == "technique_sword")
         {

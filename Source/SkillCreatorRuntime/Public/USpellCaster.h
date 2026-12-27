@@ -98,7 +98,6 @@ private:
     struct FSpellMods
     {
         float DmgBonus  = 0.f;
-        int32 Multi     = 1;
         bool  bFire = false, bWater = false, bIce = false, bThunder = false;
         // 2026-12-24 補：風、光、暗、毒的圖騰修飾旗標（元素附著、傷害元素與克制已接；各元素的命中效果另做）
         bool  bWind = false, bLight = false, bDark = false, bPoison = false;

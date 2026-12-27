@@ -37,6 +37,7 @@ struct ABILITYSYSTEM_API FGraphNodeSave
     UPROPERTY() TArray<FGraphLinkSave> Links;     // 依埠名排序（輸出穩定，便於比對差異）
     UPROPERTY() TArray<FName> ManaTypes;
     UPROPERTY() FName Name;
+    UPROPERTY() int32 Stage = 0;                  // 定義圖騰：第幾段（0＝不是段）；舊存檔沒有這欄，讀回來是 0
     UPROPERTY() uint8 StructureOrdinal  = 0;      // EStructureKind
     UPROPERTY() uint8 IfTriggerOrdinal  = 0;      // EIfTrigger
     UPROPERTY() uint8 RepeatModeOrdinal = 0;      // ERepeatMode
