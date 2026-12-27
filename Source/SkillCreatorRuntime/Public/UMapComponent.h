@@ -41,6 +41,10 @@ public:
     FIntPoint PixelToTile(const FVector2D& PixelInTex) const;   // 貼圖像素（0～255）→ tile（X,Z）
     int32 CellTilesPublic() const { return CellTiles(); }
 
+private:
+    void RenderTo(UTexture2D* Tex, int32 Size, int32 InViewCells, const FIntPoint& Center, bool bMini) const;
+public:
+
     // 以「格」為單位的探索格（每個探索格＝2 格見方）；值＝顏色（BGRA 打包）。數值皆【我補的，待確認】
     TMap<FIntPoint, uint32> Explored;
     static constexpr int32   WindowCells       = 256;   // 地圖視窗 256×256 個探索格（約 512×512 格）
@@ -51,12 +55,25 @@ public:
     void RevealAround(const FIntPoint& PlayerTileXZ);
     // 把目前視窗畫進貼圖（供 UMapWidget 呼叫）；回傳玩家所在的探索格
     FIntPoint Paint(UTexture2D* Tex) const;
+    // 小地圖（HUD 右上角）：以玩家為中心、固定縮放的即時視圖，圓形遮罩；Tex 為正方形（例如 80×80）
+    void PaintMini(UTexture2D* Tex, int32 Size) const;
+    static constexpr int32 MiniViewCells = 40;   // 小地圖一邊顯示 40 個探索格（約 80 格）
+
+    // 拖曳平移（單位：探索格）：地圖中心＝玩家＋Pan；按「回到我的位置」歸零
+    FVector2D PanCells = FVector2D::ZeroVector;
+    void ResetPan() { PanCells = FVector2D::ZeroVector; }
 
     // 存檔：探索格存成「x,z,color」字串陣列（量大時之後可改壓縮）
     void FillSave(TArray<FString>& Out) const;
     void ApplySave(const TArray<FString>& In);
     void FillMarkerSave(TArray<FString>& Out) const;
     void ApplyMarkerSave(const TArray<FString>& In);
+
+    // 地圖存檔（2026-12-27 你定：存進「地圖（世界）存檔」，不存角色）：{WorldDir}/map.dat；探索格與使用者標記都在裡面。
+    // 沒有變動就不寫檔（探索新格子或標記增減才算變動）。換世界讀檔時整份取代（沒有檔案＝空白地圖）。
+    bool SaveToWorldDir(const FString& WorldDir);
+    bool LoadFromWorldDir(const FString& WorldDir);
+    bool bMapDirty = false;
 
 private:
     float RevealTimer = 0.f;

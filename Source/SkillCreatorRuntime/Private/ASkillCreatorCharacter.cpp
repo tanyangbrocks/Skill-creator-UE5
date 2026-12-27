@@ -402,7 +402,6 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
         OutData.InventorySlots = InventoryComp->Slots;
         if (WalletComp) WalletComp->FillSave(OutData.WalletCounts);
         if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->FillSave(OutData.QuestStates);
-        if (MapComp) { MapComp->FillSave(OutData.MapExplored); MapComp->FillMarkerSave(OutData.MapMarkers); }
         OutData.OffhandSlot    = InventoryComp->OffhandSlot;
     }
 
@@ -534,7 +533,6 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         bHasBedSpawn = Data.bHasBedSpawn && Data.BedSpawnGrain == WorldScale::GrainCurrent;   // Grain 不同＝座標失效
         BedSpawnTile = Data.BedSpawnTile; BedSpawnWorldId = Data.BedSpawnWorldId;
         if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->ApplySave(Data.QuestStates);
-        if (MapComp) { MapComp->ApplySave(Data.MapExplored); MapComp->ApplyMarkerSave(Data.MapMarkers); }
 
         // 新角色出生贈送（G3，2026-12-27）：背包、副手全空且從沒進過任何世界＝新角色，照 start_new_character 表給物品（資料在 DropTable.cpp）
         bool bAllEmpty = InventoryComp->OffhandSlot.IsEmpty();

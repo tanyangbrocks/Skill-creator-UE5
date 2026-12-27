@@ -745,6 +745,7 @@ void ASkillCreatorHUD::DrawHUD()
     {
         QuestRefreshAccum = 0.f;
         if (QuestTracker) QuestTracker->Refresh();
+        if (HUDWidget && Char->MapComp) HUDWidget->UpdateMinimap(Char->MapComp);   // 右上角小地圖即時顯示地圖中心區域
         if (QuestLogPanel && QuestLogPanel->GetVisibility() == ESlateVisibility::Visible) QuestLogPanel->Refresh();
     }
 

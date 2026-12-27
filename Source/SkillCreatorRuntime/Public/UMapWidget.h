@@ -24,6 +24,9 @@ protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeTick(const FGeometry& Geo, float Delta) override;
     virtual FReply NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& Ev) override;
+    virtual FReply NativeOnMouseButtonUp(const FGeometry& Geo, const FPointerEvent& Ev) override;
+    virtual FReply NativeOnMouseMove(const FGeometry& Geo, const FPointerEvent& Ev) override;
+    virtual void   NativeOnMouseLeave(const FPointerEvent& Ev) override;
     virtual FReply NativeOnMouseWheel(const FGeometry& Geo, const FPointerEvent& Ev) override;
     virtual FReply NativeOnKeyDown(const FGeometry& Geo, const FKeyEvent& Key) override;
 
@@ -37,6 +40,9 @@ private:
     TWeakObjectPtr<UMapComponent> Comp;
     float Accum = 99.f;
     bool  bPlacing = false;      // 新增標記模式：點地圖放一個
+    bool  bDragging = false;     // 左鍵拖曳平移中
+    FVector2D DragLast = FVector2D::ZeroVector;
+    UPROPERTY() TObjectPtr<class UVerticalBox> MarkerMenu;   // 「新增標記」展開的選單（名稱輸入框在上、類型清單在下）
     int32 PlaceType = 0;         // 選的圖樣
 
     bool  MouseToTile(const FGeometry& Geo, const FVector2D& ScreenPos, FIntPoint& OutTile, FVector2D& OutPx) const;

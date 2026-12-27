@@ -6,6 +6,7 @@
 #include "AVoxelWorldActor.h"
 #include "AMobSpawnController.h"
 #include "ANPCSpawnController.h"
+#include "UMapComponent.h"
 #include "AEnemy.h"
 #include "AEnemyManager.h"
 #include "UDroppedItemManager.h"
@@ -191,6 +192,7 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
         {
             Char->RebindWorldSystems();
             Char->ApplyCharacterSaveData(Character);
+            if (Char->MapComp) Char->MapComp->LoadFromWorldDir(World.WorldDir.IsEmpty() ? FFlowSaveSystem::WorldRoot(World.Id) : World.WorldDir);   // 地圖是世界的，不是角色的
 
             // 角色自己的存檔位置優先（回流玩家，FillSaveData 寫入的 TilePosition）；
             // 沒有（新角色 / 新世界）則退回世界出生點，避免一律落在關卡 PlayerStart。
@@ -283,6 +285,10 @@ void ASkillCreatorGameMode::PerformSave()
         CurrentWorldSave.ElapsedTicks = Clock->TotalTicks;
 
     FFlowSaveSystem::SaveCharacter(CurrentCharacterSave);
+    // 地圖（探索格與標記）存進世界存檔目錄，不存角色（2026-12-27）
+    if (APlayerController* MPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+        if (ASkillCreatorCharacter* MChar = Cast<ASkillCreatorCharacter>(MPC->GetPawn()))
+            if (MChar->MapComp) MChar->MapComp->SaveToWorldDir(CurrentWorldSave.WorldDir.IsEmpty() ? FFlowSaveSystem::WorldRoot(CurrentWorldSave.Id) : CurrentWorldSave.WorldDir);
 
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
         FFlowSaveSystem::SaveAll(*VW->GetTileWorld(), CurrentWorldSave);

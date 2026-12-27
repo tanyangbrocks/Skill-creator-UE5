@@ -22,6 +22,9 @@
 #include "Components/SizeBox.h"
 #include "Styling/SlateTypes.h"
 #include "SlateBrushHelpers.h"
+#include "Components/Image.h"
+#include "Engine/Texture2D.h"
+#include "UMapComponent.h"
 
 // ── Static layout helper ──────────────────────────────────────────────────
 
@@ -722,7 +725,20 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     Pin(Circle, { -90.f, 10.f }, { 80.f, 80.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
 
-    // 「地圖」提示文字（居中）
+    // 小地圖內容：動態貼圖（圓形遮罩由 UMapComponent::PaintMini 畫進貼圖，圓外透明）
+    MinimapTex = UTexture2D::CreateTransient(MinimapPx, MinimapPx, PF_B8G8R8A8);
+    MinimapTex->Filter = TF_Nearest;
+    MinimapTex->NeverStream = true;
+    MinimapTex->UpdateResource();
+    MinimapImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("MinimapImage"));
+    {
+        FSlateBrush ImgBrush; ImgBrush.SetResourceObject(MinimapTex); ImgBrush.ImageSize = FVector2D(MinimapPx, MinimapPx); ImgBrush.DrawAs = ESlateBrushDrawType::Image;
+        MinimapImage->SetBrush(ImgBrush);
+    }
+    Root->AddChild(MinimapImage);
+    Pin(MinimapImage, { -90.f, 10.f }, { 80.f, 80.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
+
+    // 「地圖」提示文字（居中；小地圖有內容後只是底層，被貼圖蓋住）
     UTextBlock* MapLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MinimapLabel"));
     {
         FSlateFontInfo F = MapLbl->GetFont(); F.Size = 10; MapLbl->SetFont(F);
@@ -1278,4 +1294,9 @@ void UPlayerHUDWidget::UpdateVisionOverlay(bool bFog, int32 BlackLayers, bool bB
 void UPlayerHUDWidget::UpdateAbnormalStatusBar(const TArray<FStatusDisplaySnapshot>& Snaps)
 {
     if (AbnormalStatusBar) AbnormalStatusBar->UpdateStatuses(Snaps);
+}
+
+void UPlayerHUDWidget::UpdateMinimap(UMapComponent* Map)
+{
+    if (Map && MinimapTex) Map->PaintMini(MinimapTex, MinimapPx);
 }
