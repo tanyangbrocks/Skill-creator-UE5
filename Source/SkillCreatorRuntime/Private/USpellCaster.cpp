@@ -29,10 +29,12 @@
 #include "TotemLibrary.h"
 #include "SpellCompiler.h"
 #include "SpellSaveSystem.h"
+#include "UChantInputWidget.h"
 #include "NodeContent.h"
 #include "ContentSaveData.h"
 #include "SafetyGuard.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 
 // 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
 #include "SpellHost/SpellHost.h"
@@ -139,6 +141,21 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (bNewSession && St.GatherPct >= 0.f && St.GatherPct < 1.f) return false;
     if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) return false;
 
+    // 詠唱進行中：不能同時放別的技能
+    if (PendingChant.IsValid()) return false;
+    // 詠唱（只在新的一串開始時要求）：發聲詠唱需要語音辨識引擎（階段 B 才接），沒有就不能放（還沒扣 MP）
+    TArray<FChantReq> Chants;
+    if (bNewSession && IsPlayerCaster())
+    {
+        CollectChants(Spell, Chants);
+        for (const FChantReq& C : Chants)
+            if (C.Mode == SkillChant::EMode::Voice)
+            {
+                UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("這台電腦還不能發聲詠唱（語音辨識還沒接上）"));
+                return false;
+            }
+    }
+
     // 2026-06-19 稽核發現：ExceedsLevelCap() 寫對了但從未在施法路徑被呼叫，玩家可無視
     // 能力點上限亂施法。對應 Godot SpellCaster.TryCast() 的等級上限拒放檢查。
     if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel())) return false;
@@ -165,8 +182,8 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // 負面代價：施放時給自己附加選單選的異常狀態，持續秒數＝點數
     if (YellowMods.SelfStatuses.Num() > 0)
         if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
-            for (const TPair<FName, float>& St : YellowMods.SelfStatuses)
-                if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(St.Key, St.Value))
+            for (const TPair<FName, float>& SelfSt : YellowMods.SelfStatuses)
+                if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(SelfSt.Key, SelfSt.Value))
                     Own->ApplyStatus(MoveTemp(Eff), Host->HostCombatant().AsElementalTarget());
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
@@ -179,6 +196,19 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
 
+    // 詠唱：MP 已扣；輸入詠唱全部通過才真正放出效果，長按取消就直接取消（不退 MP）
+    if (Chants.Num() > 0)
+    {
+        BeginChant(Spell, Code, StageNo, TotalMpCost, Chants);
+        return true;
+    }
+    return ExecuteCastEffects(Spell, Code, StageNo, TotalMpCost);
+}
+
+bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost)
+{
+    ISpellCasterHost* Host = GetHost();
+    if (!Host) return false;
     // ── 後段（第 2 段起）：另開執行，跑標了該段的定義圖騰 ──
     if (StageNo >= 2)
     {
@@ -278,6 +308,94 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     return true;
 }
 
+void USpellCaster::CollectChants(const FSpellArray& Spell, TArray<FChantReq>& Out)
+{
+    auto Add = [&Out](const FEngraveData& E)
+    {
+        SkillChant::EMode Mode;
+        if (SkillChant::ModeFromEngraveId(E.EngraveId, Mode) && !E.ChantText.IsEmpty())
+        {
+            FChantReq R; R.Mode = Mode; R.Text = E.ChantText; Out.Add(R);
+        }
+    };
+    for (const FEngraveData& E : Spell.GlobalEngravings) Add(E);
+    for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Add(E);
+}
+
+void USpellCaster::SkillKeysForSlot(int32 Slot, TArray<FKey>& Out)
+{
+    // 對應 ASkillCreatorCharacter 的施放判斷：槽 0～3＝U、I、O、P；4～6＝UI、IO、OP；7～8＝UIO、IOP；9＝UIOP
+    Out.Reset();
+    switch (Slot)
+    {
+    case 0: Out = { EKeys::U }; break;
+    case 1: Out = { EKeys::I }; break;
+    case 2: Out = { EKeys::O }; break;
+    case 3: Out = { EKeys::P }; break;
+    case 4: Out = { EKeys::U, EKeys::I }; break;
+    case 5: Out = { EKeys::I, EKeys::O }; break;
+    case 6: Out = { EKeys::O, EKeys::P }; break;
+    case 7: Out = { EKeys::U, EKeys::I, EKeys::O }; break;
+    case 8: Out = { EKeys::I, EKeys::O, EKeys::P }; break;
+    case 9: Out = { EKeys::U, EKeys::I, EKeys::O, EKeys::P }; break;
+    default: break;
+    }
+}
+
+APlayerController* USpellCaster::GetOwnerPlayerController() const
+{
+    if (const APawn* Pawn = Cast<APawn>(GetOwner())) return Cast<APlayerController>(Pawn->GetController());
+    return GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+}
+
+void USpellCaster::BeginChant(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float MpCost, const TArray<FChantReq>& Chants)
+{
+    PendingChant = MakeShared<FPendingChantCast>();
+    PendingChant->Spell = Spell;
+    PendingChant->Code = Code;
+    PendingChant->StageNo = StageNo;
+    PendingChant->MpCost = MpCost;
+    PendingChant->Chants = Chants;
+    PendingChant->Index = 0;
+    AskNextChant();
+}
+
+void USpellCaster::AskNextChant()
+{
+    if (!PendingChant.IsValid()) return;
+    if (PendingChant->Index >= PendingChant->Chants.Num())
+    {
+        // 全部通過：真正放出技能效果
+        const TSharedPtr<FPendingChantCast> Done = PendingChant;
+        PendingChant.Reset();
+        ExecuteCastEffects(Done->Spell, Done->Code, Done->StageNo, Done->MpCost);
+        return;
+    }
+    const FChantReq& Req = PendingChant->Chants[PendingChant->Index];
+    TArray<FKey> Keys;
+    SkillKeysForSlot(LastCastSlotIndex, Keys);
+    TWeakObjectPtr<USpellCaster> WeakThis(this);
+    const FString Title = FString::Printf(TEXT("詠唱（%d/%d）：請輸入咒語"), PendingChant->Index + 1, PendingChant->Chants.Num());
+    UChantInputWidget* W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), Title, Req.Text, Keys,
+        [WeakThis](bool bSuccess)
+        {
+            USpellCaster* Self = WeakThis.Get();
+            if (!Self || !Self->PendingChant.IsValid()) return;
+            if (bSuccess) { ++Self->PendingChant->Index; Self->AskNextChant(); }
+            else { Self->PendingChant.Reset(); Self->ChantWidget.Reset(); }   // 長按取消：技能直接取消，不退 MP
+        });
+    ChantWidget = W;
+    if (!W) PendingChant.Reset();   // 開不起視窗（沒有玩家控制器）：取消這次施放
+}
+
+void USpellCaster::CancelChant(const FString& Why)
+{
+    if (!PendingChant.IsValid()) return;
+    PendingChant.Reset();   // 先清掉，視窗的回呼就不會再處理
+    if (UChantInputWidget* W = ChantWidget.Get()) W->CancelBy(Why);
+    ChantWidget.Reset();
+}
+
 void USpellCaster::SwitchSlot(int32 Idx)
 {
     SpellGroups.GetActiveLoadout().ActiveIndex =
@@ -298,6 +416,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
     SwitchSlot(SlotIndex);
     const FSpellArray& Spell = L.Slots[SlotIndex];
 
+    LastCastSlotIndex = SlotIndex;
     TryCast(Spell, CompileSpell(Spell));
 }
 
@@ -1317,6 +1436,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         bInterruptPending = false;
         if (!IsCastingNoInterrupt())
         {
+            if (PendingChant.IsValid()) CancelChant(TEXT("詠唱被打斷了"));
             Runner.PruneAll();   // 不退 MP
             for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
                 if (KV.Value.Stage.IsActive()) { KV.Value.Stage.Current = 0; OnSkillSessionEnded(KV.Value); }
@@ -1435,6 +1555,7 @@ void USpellCaster::NotifyInterrupted()
 
 bool USpellCaster::IsCastingNoInterrupt() const
 {
+    if (PendingChant.IsValid() && PendingChant->Spell.ModifyConfig.bNoInterrupt) return true;
     for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
         if (KV.Value.Cfg.bNoInterrupt && (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0)) return true;
     return false;
@@ -1537,7 +1658,9 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
             FName Key = S.Name.IsNone()
                 ? FName(*FString::Printf(TEXT("slot_%d"), i))
                 : S.Name;
-            SlotLookup->Add(Key, S);
+            FSpellSlot WithGlobals = S;   // 全域刻印也算進每個插槽（面板存的技能，能量圖騰上的修飾是全域刻印）
+            WithGlobals.LocalEngravings.Append(Spell.GlobalEngravings);
+            SlotLookup->Add(Key, WithGlobals);
         }
         TWeakObjectPtr<USpellCaster>     WeakThis(this);
         TWeakObjectPtr<AVoxelWorldActor> WeakVW(CachedVoxelWorld.Get());

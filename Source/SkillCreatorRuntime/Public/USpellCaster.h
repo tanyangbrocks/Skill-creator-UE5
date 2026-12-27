@@ -5,6 +5,8 @@
 #include "SpellArray.h"
 #include "TotemLibrary.h"
 #include "SpellGroup.h"
+#include "SkillChant.h"
+#include "InputCoreTypes.h"
 #include "Instruction.h"
 #include "ElementType.h"
 #include "GridPos.h"
@@ -100,7 +102,36 @@ public:
     void NotifyInterrupted();
     bool IsCastingNoInterrupt() const;
 
+    // ── 詠唱（黃色刻印；docs/plan-chant-engraving.md 階段 A：輸入詠唱）──
+    // 技能的詠唱內容：每個詠唱刻印一筆（模式＋咒語）
+    struct FChantReq { SkillChant::EMode Mode = SkillChant::EMode::Type; FString Text; };
+    static void CollectChants(const FSpellArray& Spell, TArray<FChantReq>& Out);
+    // 技能欄位 → 施放用的按鍵組合（U、I、O、P 的組合；對應 ASkillCreatorCharacter 的施放判斷）
+    static void SkillKeysForSlot(int32 SlotIndex, TArray<FKey>& Out);
+    bool IsChanting() const { return PendingChant.IsValid(); }
+    // 取消詠唱（長按取消、被打斷）：技能直接取消，不退 MP
+    void CancelChant(const FString& Why);
+
 private:
+    // 詠唱進行中的施放：MP 已扣、技能還沒生效；詠唱全部通過才繼續，取消就丟掉（不退 MP）
+    struct FPendingChantCast
+    {
+        FSpellArray Spell;
+        TArray<FInstruction> Code;
+        int32 StageNo = 1;
+        float MpCost = 0.f;
+        TArray<FChantReq> Chants;
+        int32 Index = 0;
+    };
+    TSharedPtr<FPendingChantCast> PendingChant;
+    TWeakObjectPtr<class UChantInputWidget> ChantWidget;
+    int32 LastCastSlotIndex = -1;
+    void BeginChant(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float MpCost, const TArray<FChantReq>& Chants);
+    void AskNextChant();
+    // 詠唱通過後（或沒有詠唱）真正施放技能效果：後段、投射物、接觸、直接施放
+    bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
+    APlayerController* GetOwnerPlayerController() const;
+
     // 定義圖騰編譯結果（由節點圖文件降階再編譯；以文件內容雜湊快取）：定義名稱 → 指令；段 → 定義名稱
     struct FCompiledDefines
     {

@@ -525,8 +525,8 @@ bool FAbilityTest_TotemLibraryCounts::RunTest(const FString&)
     // ＋連續傷害間隔 7 個、連續傷害強度 6 個、無視防禦 2 個、無視抗性 25 個選項刻印、
     // 紅色持續傷害 1 個換成 4 個持續秒數選項（＋3）、拿掉能力封印（−1）
     // 之後又：負面代價 1 個換成 29 個異常狀態選項（＋28）、紅色持續傷害頻率 6 個（＋6）、能力複製／奪取換成技能奪取／複製（±0）→ 192
-    // 多段發動：1 個換成 6 個「時間限制」選項（＋5）→ 197
-    TestEqual(TEXT("AllEngravings 197 筆"), FTotemLibrary::AllEngravings().Num(), 197);
+    // 多段發動：1 個換成 6 個「時間限制」選項（＋5）→ 197；詠唱：輸入詠唱、發聲詠唱（＋2）→ 199
+    TestEqual(TEXT("AllEngravings 199 筆"), FTotemLibrary::AllEngravings().Num(), 199);
     TestEqual(TEXT("ContainerActionIds 8 筆"), FTotemLibrary::ContainerActionIds().Num(), 8);
     TestEqual(TEXT("DefaultActionEngraveId 29 筆"), FTotemLibrary::DefaultActionEngraveId().Num(), 29);
 
