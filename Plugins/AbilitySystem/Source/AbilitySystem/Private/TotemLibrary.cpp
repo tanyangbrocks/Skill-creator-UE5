@@ -62,9 +62,30 @@ TArray<FTotemData>& FTotemLibrary::MutableTotems()
 const TArray<FDotInterval>& FTotemLibrary::DotIntervals()
 {
     static const TArray<FDotInterval> V = {
-        { FName(TEXT("i025")), TEXT("0.25"), 0.25f }, { FName(TEXT("i05")), TEXT("0.5"), 0.5f },
-        { FName(TEXT("i1")),   TEXT("1"),    1.f },   { FName(TEXT("i2")),  TEXT("2"),   2.f } };
+        { FName(TEXT("i01")),  TEXT("0.1"),  0.1f }, { FName(TEXT("i025")), TEXT("0.25"), 0.25f },
+        { FName(TEXT("i05")),  TEXT("0.5"),  0.5f }, { FName(TEXT("i1")),   TEXT("1"),    1.f },
+        { FName(TEXT("i2")),   TEXT("2"),    2.f },  { FName(TEXT("i3")),   TEXT("3"),    3.f },
+        { FName(TEXT("i5")),   TEXT("5"),    5.f } };
     return V;
+}
+const TArray<FOptionValue>& FTotemLibrary::ChainPowers()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("p10")), TEXT("10%"), 0.1f }, { FName(TEXT("p20")), TEXT("20%"), 0.2f }, { FName(TEXT("p30")), TEXT("30%"), 0.3f },
+        { FName(TEXT("p50")), TEXT("50%"), 0.5f }, { FName(TEXT("p75")), TEXT("75%"), 0.75f }, { FName(TEXT("p100")), TEXT("100%"), 1.f } };
+    return V;
+}
+const TArray<FOptionValue>& FTotemLibrary::RedDotDurations()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("d3")), TEXT("3"), 3.f }, { FName(TEXT("d5")), TEXT("5"), 5.f },
+        { FName(TEXT("d10")), TEXT("10"), 10.f }, { FName(TEXT("d15")), TEXT("15"), 15.f } };
+    return V;
+}
+float FTotemLibrary::OptionValueOf(const TArray<FOptionValue>& Table, FName Option, float Default)
+{
+    for (const FOptionValue& O : Table) if (O.Option == Option) return O.Value;
+    return Default;
 }
 const TArray<FName>& FTotemLibrary::IgnoreDefOptions()
 {
@@ -139,16 +160,21 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 2026-12-27 白色傷害刻印重整（docs/設定-傷害刻印.md；使用者定案）：
         //  穿透＝投射物可穿過的敵人數；固定傷害＝不吃攻擊力／防禦／減傷、吃抗性的固定數字；真實傷害＝全不吃；
         //  暴擊機率＝加在暴擊率上；持續傷害（原連續傷害）、多段攻擊、無視防禦（物理／能量）、無視抗性（各元素與法則）為選單刻印，
-        //  各選項是下面迴圈註冊的獨立刻印（編號 white_ignore_def_*、white_ignore_res_*、white_dot_*），由 NodeContent 的選單換回。
+        //  各選項是下面迴圈註冊的獨立刻印（編號 white_ignore_def_*、white_ignore_res_*、white_chain_*），由 NodeContent 的選單換回。
         Add(TEXT("white_pen"),        TEXT("穿透"),     GC::White, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("white_fixed"),      TEXT("固定傷害"), GC::White, SC::Linear,     5.f,  0.f, 2);
         Add(TEXT("white_true"),       TEXT("真實傷害"), GC::White, SC::Linear,     5.f,  0.f, 4);   // 【我補的】成本待確認
         Add(TEXT("white_crit"),       TEXT("暴擊機率"), GC::White, SC::Hyperbolic, 1.5f, 0.f, 3);
         Add(TEXT("white_segments"),   TEXT("多段攻擊"), GC::White, SC::Linear,     1.f,  1.f, 3);   // 段數＝1＋點數；【我補的】成本待確認
-        for (const FDotInterval& I : FTotemLibrary::DotIntervals())   // 持續傷害：點數＝持續秒數（1＋點數），選單＝觸發間隔
+        for (const FDotInterval& I : FTotemLibrary::DotIntervals())   // 連續傷害：點數＝持續秒數（1＋點數），選單＝觸發間隔
         {
-            Add(*FString::Printf(TEXT("white_dot_%s"), *I.Option.ToString()),
-                *FString::Printf(TEXT("持續傷害：每 %s 秒"), *I.Label), GC::White, SC::Linear, 1.f, 1.f, 4);   // 【我補的】成本待確認
+            Add(*FString::Printf(TEXT("white_chain_%s"), *I.Option.ToString()),
+                *FString::Printf(TEXT("連續傷害：每 %s 秒"), *I.Label), GC::White, SC::Linear, 1.f, 1.f, 4);   // 【我補的】成本待確認
+        }
+        for (const FOptionValue& P : FTotemLibrary::ChainPowers())   // 連續傷害強度：每秒傷害佔本次傷害的比例
+        {
+            Add(*FString::Printf(TEXT("white_chain_power_%s"), *P.Option.ToString()),
+                *FString::Printf(TEXT("連續傷害強度：每秒 %s"), *P.Label), GC::White, SC::Linear, 0.f, 0.f, 2);   // 【我補的】成本待確認
         }
         for (const FName& O : FTotemLibrary::IgnoreDefOptions())
         {
@@ -191,8 +217,11 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("red_stack_amplify"),  TEXT("狀態疊加強化"), GC::Red, SC::Linear,     5.f,  0.f, 3);
         Add(TEXT("red_effect_steal"),   TEXT("效果劫奪"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("red_target_replace"), TEXT("目標替代"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 7);
-        Add(TEXT("red_dot"),            TEXT("持續傷害"),     GC::Red, SC::Linear,     2.f,  5.f, 3);
-        Add(TEXT("red_ability_seal"),   TEXT("能力封印"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 7);
+        for (const FOptionValue& D : FTotemLibrary::RedDotDurations())   // 持續傷害（紅，固定傷害型）：選單＝持續秒數，點數＝每跳固定傷害（每秒一跳）
+        {
+            Add(*FString::Printf(TEXT("red_dot_%s"), *D.Option.ToString()),
+                *FString::Printf(TEXT("持續傷害：持續 %s 秒"), *D.Label), GC::Red, SC::Linear, 2.f, 5.f, 3);
+        }
         Add(TEXT("red_ability_copy"),   TEXT("能力複製"),     GC::Red, SC::Hyperbolic, 0.5f, 0.f, 8);
         Add(TEXT("red_ability_steal"),  TEXT("能力奪取"),     GC::Red, SC::Hyperbolic, 0.3f, 0.f, 10);
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);

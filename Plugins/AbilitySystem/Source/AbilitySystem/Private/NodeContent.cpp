@@ -23,7 +23,8 @@ namespace
     {
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
-            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")) };
+            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
+            FName(TEXT("red_ability_seal")) };   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
         return Removed.Contains(Id);
     }
 
@@ -204,6 +205,26 @@ const TArray<FName>& FNodeContentLowering::LawOptions()
     return V;
 }
 
+const TArray<FName>& FNodeContentLowering::ChainPowerOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::ChainPowers()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::RedDotDurationOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotDurations()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
+{
+    static const TArray<FName> Empty;
+    if (MergedId == TEXT("white_chain"))       return DotIntervalOptions();
+    if (MergedId == TEXT("white_chain_power")) return ChainPowerOptions();
+    if (MergedId == TEXT("red_dot"))           return RedDotDurationOptions();
+    if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
+    if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
+    return Empty;
+}
 const TArray<FName>& FNodeContentLowering::IgnoreDefOptions() { return FTotemLibrary::IgnoreDefOptions(); }
 const TArray<FName>& FNodeContentLowering::IgnoreResOptions() { return FTotemLibrary::IgnoreResOptions(); }
 const TArray<FName>& FNodeContentLowering::DotIntervalOptions()
@@ -304,12 +325,11 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
-    else if (Id == TEXT("white_dot") || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
+    else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot")
+          || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
-        const TArray<FName>& Opts = (Id == TEXT("white_ignore_def")) ? FNodeContentLowering::IgnoreDefOptions()
-                                  : (Id == TEXT("white_ignore_res")) ? FNodeContentLowering::IgnoreResOptions()
-                                                                      : FNodeContentLowering::DotIntervalOptions();
+        const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);
         if (!Opts.Contains(M.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值不在選單內"), *Id.ToString()); return false; }
         Id = FName(*(Id.ToString() + TEXT("_") + M.Option.ToString()));
     }

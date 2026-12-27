@@ -212,11 +212,16 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("無視防禦 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     for (const FName& S : FNodeContentLowering::IgnoreResOptions())
         TestTrue(*FString::Printf(TEXT("無視抗性 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::ChainPowerOptions())
+        TestTrue(*FString::Printf(TEXT("連續傷害強度 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain_power"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    for (const FName& S : FNodeContentLowering::RedDotDurationOptions())
+        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_dot"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    TestFalse(TEXT("能力封印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_seal"), 1), Id, Err));
     for (const FName& S : FNodeContentLowering::DotIntervalOptions())
-        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dot"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     TestTrue(TEXT("無視抗性：火 → white_ignore_res_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, TEXT("fire")), Id, Err) && Id == FName(TEXT("white_ignore_res_fire")));
     TestFalse(TEXT("無視防禦沒選單值"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1), Id, Err));
-    TestFalse(TEXT("持續傷害選單值不在選單內"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_dot"), 1, TEXT("i99")), Id, Err));
+    TestFalse(TEXT("持續傷害選單值不在選單內"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, TEXT("i99")), Id, Err));
     TestTrue(TEXT("真實傷害／多段攻擊／固定傷害存在"), FTotemLibrary::FindEngraving(TEXT("white_true")) && FTotemLibrary::FindEngraving(TEXT("white_segments")) && FTotemLibrary::FindEngraving(TEXT("white_fixed")));
     return true;
 }

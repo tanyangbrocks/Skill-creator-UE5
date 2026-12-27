@@ -3,6 +3,7 @@
 #include "WorldScale.h"
 #include "Components/ActorComponent.h"
 #include "SpellArray.h"
+#include "TotemLibrary.h"
 #include "SpellGroup.h"
 #include "Instruction.h"
 #include "ElementType.h"
@@ -101,6 +102,18 @@ private:
         bool  bFire = false, bWater = false, bIce = false, bThunder = false;
         // 2026-12-24 補：風、光、暗、毒的圖騰修飾旗標（元素附著、傷害元素與克制已接；各元素的命中效果另做）
         bool  bWind = false, bLight = false, bDark = false, bPoison = false;
+        bool  bMetal = false, bWood = false, bEarth = false;   // 2026-12-27：金、木、土也接上（附加元素選單的其餘 3 項）
+        // 附加狀態選單（2026-12-27）：命中時對目標呼叫該異常狀態；狀態本身有沒有實作是另一回事。Id＝舊刻印編號，Value＝刻印效果值
+        TArray<TPair<FName, float>> Statuses;
+        TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
+        float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
+        float RedDotTick = 0.f;            // 紅色持續傷害：每跳固定傷害（每秒一跳）
+        float RedDotDuration = 0.f;        // 紅色持續傷害：持續秒數
+        // 黃色限制型（2026-12-27）
+        float CdLimit   = 0.f;             // 冷卻限制：多出的冷卻秒數（每點 5 秒）
+        float MpLimit   = 0.f;             // MP 消耗限制：多耗的 MP 比例（每點 10%）
+        float RangeLimit = 0.f;            // 射程限制：縮短投射物射程的比例（每點 5%，最多 80%）【我補的】
+        float NegCostSec = 0.f;            // 負面代價：施法者承受虛弱的秒數（每點 3 秒）【我補的】
         float PushDist  = 0.f, PullDist  = 0.f;
         float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
         float HpCost    = 0.f;
@@ -130,12 +143,18 @@ private:
     // 並把暴擊／無視防禦／無視抗性交給傷害管線。沒有任何相關刻印時等同直接呼叫 DealSpellDamage。
     void DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                           const FDamageHitLocation& Hit, const FSpellMods& M);
+    // 命中時的附加效果：異常狀態、法則、暈眩／結凍（2026-12-27；原本只讀出持續時間沒套用）
+    void ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M);
+    // 修飾裡的主傷害元素（第一個有的）
+    static ESkillElementType PrimaryElementOf(const FSpellMods& M);
     static void       SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
                                        FGridPos Pos, int32 Radius);
 
     void ApplyGlobalEngravings(const FSpellArray& Spell);
+    // bDealDamage＝true（範圍衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
+    // 基礎傷害 10 ×(1＋傷害增幅)、不分距離衰減【我補的】。投射物命中的 AoE 已經在命中時打過傷害，傳 false。
     void ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
-                                   AVoxelWorldActor* VW);
+                                   AVoxelWorldActor* VW, bool bDealDamage = false, FName ManaKey = NAME_None);
     void ResolveTotem(FName TotemName, const FSpellSlot& Slot,
                       FExecutionContext& Ctx, bool bAtHitPoint, AVoxelWorldActor* VW);
     void DispatchAction(const FString& ActionId, const FSpellSlot& Slot,

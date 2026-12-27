@@ -19,6 +19,7 @@
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
+#include "AbnormalStatusEffects.h"
 #include "ExecutionContext.h"
 #include "MaterialType.h"
 #include "WorldScale.h"
@@ -127,12 +128,19 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
 
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
-    const float TotalMpCost = FAbilityPointCalculator::CalculateMpCost(Spell);
-    const TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
+    // 黃色限制型（2026-12-27）：MP 消耗限制＝多耗 MP（每點 +10%）；冷卻限制＝多一段冷卻（每點 5 秒）；負面代價＝施放後承受虛弱
+    const FSpellMods YellowMods = ReadModsAll(Spell);
+    const float MpMult = 1.f + YellowMods.MpLimit;
+    const float TotalMpCost = FAbilityPointCalculator::CalculateMpCost(Spell) * MpMult;
+    TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
+    if (YellowMods.MpLimit > 0.f) for (TPair<FName, float>& P : CostByType) P.Value *= MpMult;
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
-    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);
+    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) + YellowMods.CdLimit;
+    if (YellowMods.NegCostSec > 0.f)
+        if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
+            Own->ApplyStatus(MakeUnique<FWeaknessStatus>(YellowMods.NegCostSec), Host->HostCombatant().AsElementalTarget());   // 【我補的】負面代價＝虛弱
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
@@ -165,6 +173,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             float Dmg = Proj->BaseDamage;
             const FSpellMods CMods = ReadModsAll(Spell);   // 白色傷害刻印（暴擊、無視防禦／抗性、多段、固定、真實、持續、穿透）
             Proj->PierceRemaining = CMods.Pierce;
+            if (CMods.RangeLimit > 0.f) Proj->MaxRange = FMath::Max(1, (int32)(Proj->MaxRange * (1.f - CMods.RangeLimit)));   // 射程限制
             const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
             FName ManaKey = NAME_None;
@@ -410,10 +419,22 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "elem_poison")   M.bPoison   = true;
         else if (Id == "orange_push")   M.PushDist  = E.CalculateEffect();
         else if (Id == "orange_pull")   M.PullDist  = E.CalculateEffect();
+        else if (Id == "elem_metal")    M.bMetal    = true;
+        else if (Id == "elem_wood")     M.bWood     = true;
+        else if (Id == "elem_earth")    M.bEarth    = true;
         else if (Id == "orange_slow")   M.SlowDur   = E.CalculateEffect();
         else if (Id == "orange_freeze") M.FreezeDur = E.CalculateEffect();
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
+        else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
+              || Id == "red_paralyze" || Id == "red_instakill" || Id == "green_super_armor")
+            M.Statuses.Add(TPair<FName, float>(Id, E.CalculateEffect()));
+        else if (Id.ToString().StartsWith(TEXT("law_")))
+            M.Laws.AddUnique(Id);
+        else if (Id == "yellow_cd")             M.CdLimit    += E.CalculateEffect() * 5.f;
+        else if (Id == "yellow_mp")             M.MpLimit    += E.CalculateEffect() * 0.1f;
+        else if (Id == "yellow_range")          M.RangeLimit  = FMath::Min(0.8f, M.RangeLimit + E.CalculateEffect() * 0.05f);
+        else if (Id == "yellow_negative_cost")  M.NegCostSec += E.CalculateEffect() * 3.f;
         // ── 白色傷害刻印（2026-12-27）──
         else if (Id == "white_crit")     M.CritBonus = FMath::Max(M.CritBonus, E.CalculateEffect());
         else if (Id == "white_fixed")    M.FixedDmg += E.CalculateEffect();
@@ -434,10 +455,19 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 float& R = M.IgnoreRes.FindOrAdd(FName(*S.RightChop(17)));
                 R = FMath::Max(R, E.CalculateEffect());
             }
-            else if (S.StartsWith(TEXT("white_dot_")))
+            else if (S.StartsWith(TEXT("white_chain_power_")))
             {
-                M.DotInterval = FTotemLibrary::DotIntervalSeconds(FName(*S.RightChop(10)));
+                M.ChainPower = FTotemLibrary::OptionValueOf(FTotemLibrary::ChainPowers(), FName(*S.RightChop(18)), FTotemLibrary::DefaultChainPower);
+            }
+            else if (S.StartsWith(TEXT("white_chain_")))
+            {
+                M.DotInterval = FTotemLibrary::DotIntervalSeconds(FName(*S.RightChop(12)));
                 M.DotDuration = FMath::Max(M.DotDuration, E.CalculateEffect());
+            }
+            else if (S.StartsWith(TEXT("red_dot_")))
+            {
+                M.RedDotDuration = FMath::Max(M.RedDotDuration, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotDurations(), FName(*S.RightChop(8))));
+                M.RedDotTick     = FMath::Max(M.RedDotTick, E.CalculateEffect());
             }
         }
     }
@@ -450,6 +480,48 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
     for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
     All.LocalEngravings.Append(Spell.GlobalEngravings);
     return ReadMods(All);
+}
+
+ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
+{
+    return M.bFire ? ESkillElementType::Fire : M.bWater ? ESkillElementType::Water : M.bIce ? ESkillElementType::Ice
+         : M.bThunder ? ESkillElementType::Thunder : M.bWind ? ESkillElementType::Wind : M.bLight ? ESkillElementType::Light
+         : M.bDark ? ESkillElementType::Dark : M.bPoison ? ESkillElementType::Poison : M.bMetal ? ESkillElementType::Metal
+         : M.bWood ? ESkillElementType::Wood : M.bEarth ? ESkillElementType::Earth : ESkillElementType::None;
+}
+
+void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
+{
+    // 附加狀態選單：這裡只負責「命中時呼叫該異常狀態」，狀態本身的效果由 USpecialStatusComponent／各 FAbnormalStatusEffect 實作。
+    // 持續時間／機率／強度都取自刻印效果值（設定集：暈眩、結凍＝持續時間；燒傷、流血＝強度；石化、恐懼、麻痺、即死＝機率）。
+    if (!Target.IsAlive()) return;
+    if (USpecialStatusComponent* SS = Target.GetSpecialStatusComp())
+    {
+        IElementalTarget* ET = Target.AsElementalTarget();
+        if (M.StunDur   > 0.f) SS->ApplyStatus(MakeUnique<FDizzyStatus>(M.StunDur), ET);
+        if (M.FreezeDur > 0.f) SS->ApplyStatus(MakeUnique<FFrozenStatus>(M.FreezeDur), ET);
+        for (const TPair<FName, float>& St : M.Statuses)
+        {
+            const FName Id = St.Key;
+            const float V  = St.Value;
+            const bool bRoll = FMath::FRand() < FMath::Clamp(V, 0.f, 1.f);
+            if      (Id == "red_burn")       SS->ApplyStatus(MakeUnique<FBurnStatus>(3.f, FMath::Max(1.f, V * 2.f)), ET);    // 每跳＝強度×2【我補的】
+            else if (Id == "red_bleed")      SS->ApplyStatus(MakeUnique<FBleedStatus>(3.f, FMath::Max(1.f, V * 2.f)), ET);
+            else if (Id == "red_petrify" && bRoll)   SS->ApplyStatus(MakeUnique<FPetrificationStatus>(), ET);
+            else if (Id == "red_fear" && bRoll)      SS->ApplyStatus(MakeUnique<FFearStatus>(), ET);
+            else if (Id == "red_paralyze" && bRoll)  SS->ApplyStatus(MakeUnique<FParalysisStatus>(), ET);
+            else if (Id == "red_instakill" && bRoll) SS->ApplyStatus(MakeUnique<FInstantDeathStatus>(), ET);
+        }
+    }
+    // 霸體：施法者自己得到（持續時間＝效果值）
+    for (const TPair<FName, float>& St : M.Statuses)
+        if (St.Key == "green_super_armor")
+            if (ISpellCasterHost* Host = GetHost())
+                if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
+                    Own->ApplyStatus(MakeUnique<FSuperarmorStatus>(FMath::Max(1.f, St.Value)), Host->HostCombatant().AsElementalTarget());
+    // 法則：命中時呼叫法則效果。法則本身還沒實作，先留呼叫點與記錄（世界觀相關・之後會調整）
+    for (const FName& Law : M.Laws)
+        UE_LOG(LogTemp, Verbose, TEXT("[SpellCaster] 附加法則 %s 命中 %s：法則效果尚未實作"), *Law.ToString(), *GetNameSafe(Target.AsActor()));
 }
 
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
@@ -477,6 +549,7 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
     FCombatResolver::DealSpellDamage(Target, SegDmg, Elem, ManaKey, GetHostCombatant(), &Hit, &DM);
     if (M.FixedDmg > 0.f) FCombatResolver::DealFixedDamage(Target, M.FixedDmg, Elem, GetHostCombatant(), &DM);
     if (M.TrueDmg  > 0.f) FCombatResolver::DealTrueDamage(Target, M.TrueDmg);
+    ApplyOnHitEffects(Target, M);
 
     UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this);
     if (!Ph) return;
@@ -484,13 +557,31 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
     for (int32 i = 1; i < Segs; ++i)
         Ph->ScheduleAfter(SegmentGapSec * i, [DealLater, SegDmg]() { DealLater(SegDmg); });
 
-    // 持續傷害：每跳傷害＝本次傷害 × 20% × 間隔秒數（每秒約 20% 的原傷害）；【我補的】待確認。每跳走傷害管線（吃防禦與抗性）
+    // 連續傷害（白）：每跳傷害＝本次傷害 × 強度（每秒比例，預設 20%）× 間隔秒數；每跳走傷害管線（吃防禦與抗性）。
+    // 間隔、強度、持續秒數都由玩家調（間隔與強度是選單，持續秒數是點數）
     if (M.DotDuration > 0.f && M.DotInterval > 0.f)
     {
         const int32 Ticks = FMath::Max(1, FMath::FloorToInt(M.DotDuration / M.DotInterval));
-        const float TickDmg = Dmg * 0.2f * M.DotInterval;
+        const float TickDmg = Dmg * M.ChainPower * M.DotInterval;
         for (int32 i = 1; i <= Ticks; ++i)
             Ph->ScheduleAfter(M.DotInterval * i, [DealLater, TickDmg]() { DealLater(TickDmg); });
+    }
+    // 持續傷害（紅）：每秒一跳固定傷害（不吃防禦減傷、吃抗性），持續 RedDotDuration 秒；每跳數字由點數決定
+    if (M.RedDotDuration > 0.f && M.RedDotTick > 0.f)
+    {
+        const int32 Ticks = FMath::Max(1, FMath::FloorToInt(M.RedDotDuration));
+        const float Tick = M.RedDotTick;
+        for (int32 i = 1; i <= Ticks; ++i)
+            Ph->ScheduleAfter((float)i, [WeakSelf, WeakTarget, Elem, DM, Tick]()
+            {
+                USpellCaster* Self = WeakSelf.Get();
+                AActor* A = WeakTarget.Get();
+                UWorld* W = Self ? Self->GetWorld() : nullptr;
+                UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+                ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
+                if (!T || !T->IsAlive()) return;
+                FCombatResolver::DealFixedDamage(*T, Tick, Elem, Self->GetHostCombatant(), &DM);
+            });
     }
 }
 
@@ -529,7 +620,7 @@ void USpellCaster::ApplyGlobalEngravings(const FSpellArray& Spell)
 }
 
 void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
-                                              AVoxelWorldActor* VW)
+                                              AVoxelWorldActor* VW, bool bDealDamage, FName ManaKey)
 {
     // HP 代價是施法者自損換效果（對應 Godot SpellCaster.cs:445 player.TakeDamage(m.HpCost)，
     // "yellow_hp_cost" 刻印的 DisplayName 即「HP代價」），不是對敵人造成傷害。
@@ -587,6 +678,14 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                                         false, nullptr, ETeleportType::TeleportPhysics);   // tile 座標要換成世界座標（原本直接當公分用）
         }
 
+        if (bDealDamage)
+        {
+            constexpr float AreaBaseDamage = 10.f;   // 與投射物／接觸命中的基礎傷害一致
+            const FDamageHitLocation HL = FDamageHitLocation::InArea(FVector(Origin.X, Origin.Y, Origin.Z), NearbyR);
+            DealModdedDamage(*Enemy, AreaBaseDamage * (1.f + Mods.DmgBonus), PrimaryElementOf(Mods), ManaKey, HL, Mods);
+            if (!Enemy->IsAlive()) continue;
+        }
+
         auto ApplyElem = [Enemy, EP, VW](ESkillElementType Elem)
         {
             if (Enemy->GetAuraComp())
@@ -604,6 +703,9 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         if (Mods.bLight)   ApplyElem(ESkillElementType::Light);
         if (Mods.bDark)    ApplyElem(ESkillElementType::Dark);
         if (Mods.bPoison)  ApplyElem(ESkillElementType::Poison);
+        if (Mods.bMetal)   ApplyElem(ESkillElementType::Metal);
+        if (Mods.bWood)    ApplyElem(ESkillElementType::Wood);
+        if (Mods.bEarth)   ApplyElem(ESkillElementType::Earth);
         // HpCost 已在函式開頭套用在施法者身上（自損機制），不對敵人重複套用
         // Slow/Freeze/Stun → W-5 status effects
     }
@@ -762,7 +864,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         }
     }
 
-    ApplyModsToNearbyEnemies(M, Origin, VW);
+    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
 void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
@@ -872,7 +974,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         }
     }
 
-    ApplyModsToNearbyEnemies(M, Origin, VW);
+    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
 void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin,
@@ -890,17 +992,11 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     const FSpellMods M = ReadMods(Slot);
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
+    if (M.RangeLimit > 0.f) Proj->MaxRange = FMath::Max(1, (int32)(Proj->MaxRange * (1.f - M.RangeLimit)));   // 射程限制
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);
     // 傷害元素：取修飾裡第一個有的元素（火、水、冰、雷）；都沒有就走能量傷害（以該插槽的 MP 類型）
-    const ESkillElementType HitElem = M.bFire ? ESkillElementType::Fire
-                                    : M.bWater ? ESkillElementType::Water
-                                    : M.bIce ? ESkillElementType::Ice
-                                    : M.bThunder ? ESkillElementType::Thunder
-                                    : M.bWind ? ESkillElementType::Wind
-                                    : M.bLight ? ESkillElementType::Light
-                                    : M.bDark ? ESkillElementType::Dark
-                                    : M.bPoison ? ESkillElementType::Poison : ESkillElementType::None;
+    const ESkillElementType HitElem = PrimaryElementOf(M);
     const FName HitMana = Slot.ManaTypeKey;
     Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
@@ -931,6 +1027,12 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
             if (M.bDark)    AC->ApplyImmediate(ESkillElementType::Dark,
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
             if (M.bPoison)  AC->ApplyImmediate(ESkillElementType::Poison,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bMetal)   AC->ApplyImmediate(ESkillElementType::Metal,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bWood)    AC->ApplyImmediate(ESkillElementType::Wood,
+                                UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
+            if (M.bEarth)   AC->ApplyImmediate(ESkillElementType::Earth,
                                 UElementalAuraComponent::DefaultAuraDuration, Enemy->AsElementalTarget());
         }
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果

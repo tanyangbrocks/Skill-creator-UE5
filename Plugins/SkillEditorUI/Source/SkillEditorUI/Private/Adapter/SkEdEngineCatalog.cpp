@@ -43,7 +43,9 @@ namespace SkEd
 			if (Id == "attach_status") return "附加狀態";
 			if (Id == "attach_element") return "附加元素";
 			if (Id == "attach_law") return "附加法則";
-			if (Id == "white_dot") return "持續傷害";
+			if (Id == "white_chain") return "連續傷害";
+			if (Id == "white_chain_power") return "連續傷害強度";
+			if (Id == "red_dot") return "持續傷害";
 			if (Id == "white_ignore_def") return "無視防禦";
 			if (Id == "white_ignore_res") return "無視抗性";
 			return "";
@@ -62,7 +64,9 @@ namespace SkEd
 			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
 			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
 			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
-			if (Id == "white_dot") return &FNodeContentLowering::DotIntervalOptions();
+			if (Id == "white_chain") return &FNodeContentLowering::DotIntervalOptions();
+			if (Id == "white_chain_power") return &FNodeContentLowering::ChainPowerOptions();
+			if (Id == "red_dot") return &FNodeContentLowering::RedDotDurationOptions();
 			if (Id == "white_ignore_def") return &FNodeContentLowering::IgnoreDefOptions();
 			if (Id == "white_ignore_res") return &FNodeContentLowering::IgnoreResOptions();
 			return nullptr;
@@ -311,7 +315,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_dot", "white_ignore_def", "white_ignore_res" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "white_ignore_def", "white_ignore_res" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -341,7 +345,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_dot", "white_ignore_def", "white_ignore_res" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "white_ignore_def", "white_ignore_res" })
 		{
 			if (FindMod(MergedId))
 			{
