@@ -464,6 +464,18 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     RecordInjury(Target, PH, Final);
 }
 
+FDamageHitLocation FCombatResolver::MakeMeleeHitAtPoint(const ICombatant& Attacker, const ICombatant& Target, const FVector& WorldPoint, float AttackerFeetWorldZ)
+{
+    const FBodyBoxTile A = Attacker.GetBodyBoxTile();
+    const FBodyBoxTile T = Target.GetBodyBoxTile();
+    if (!A.bValid || !T.bValid) return FDamageHitLocation();
+    // 接觸點高於攻擊者腳底多少 tile（這裡直接用 tile 是因為部位表的高度單位就是 tile；TileSizeCm 隨 Grain 變）
+    const float HeightAboveAttackerFeet = (WorldPoint.Z - AttackerFeetWorldZ) / WorldScale::TileSizeCm;
+    // tile 空間 Y 向下：目標腳底較低（Y 較大）時，同一個世界高度在目標身上較高
+    const float HitHeightOnTarget = FMath::Clamp(HeightAboveAttackerFeet + static_cast<float>(T.FeetTile.Y - A.FeetTile.Y), 0.f, T.HeightTiles);
+    return FDamageHitLocation::AtPoint(FVector(T.FeetTile.X, T.FeetTile.Y - HitHeightOnTarget, T.FeetTile.Z));
+}
+
 FDamageHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad)
 {
     const FBodyBoxTile A = Attacker.GetBodyBoxTile();

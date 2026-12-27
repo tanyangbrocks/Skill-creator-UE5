@@ -62,6 +62,11 @@ struct FCombatResolver
     //   攻擊者或目標沒有身體方盒時回傳 None（不分部位）。
     static FDamageHitLocation MakeMeleeHit(const ICombatant& Attacker, const ICombatant& Target, float PitchUpRad = 0.f);
 
+    // 近戰命中位置（動畫通知判定用，2026-12-27）：命中點由手骨球的實際接觸點決定，不再估高度。
+    //   WorldPoint＝世界座標（cm）；AttackerFeetWorldZ＝攻擊者腳底的世界 Z（cm）；
+    //   水平位置仍取目標身體中心，高度換成「目標腳底以上」後丟進部位表。
+    static FDamageHitLocation MakeMeleeHitAtPoint(const ICombatant& Attacker, const ICombatant& Target, const FVector& WorldPoint, float AttackerFeetWorldZ);
+
     // 從攻擊者實體產生 FAttackerInfo（攻擊力懲罰＋元素集合）；傷害進入點的呼叫端用
     static FAttackerInfo MakeAttackerInfo(const ICombatant& Attacker);
 
