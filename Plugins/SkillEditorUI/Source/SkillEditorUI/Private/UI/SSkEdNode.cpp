@@ -50,6 +50,7 @@ namespace
 		if (S == "Execute") return 0xFF6E50;
 		if (S == "Choice") return 0xD796FF;
 		if (S == "Require") return 0xFFCD5A;
+		if (S == "Modify") return 0xB78CFF;
 		return 0x96BEFF;
 	}
 
@@ -350,7 +351,7 @@ bool SSkEdNode::AcceptsEngraving(bool bAction) const
 	{
 		return false;
 	}
-	return bAction ? N->Structure == "Execute" : (N->Kind == "Energy" || N->Structure == "Execute");
+	return bAction ? N->Structure == "Execute" : (N->Kind == "Energy" || N->Structure == "Execute" || N->Structure == "Modify");
 }
 
 TSharedRef<SWidget> SSkEdNode::BuildBody()
@@ -378,8 +379,18 @@ TSharedRef<SWidget> SSkEdNode::BuildBody()
 	}
 	if (N->Kind == "Define")
 	{
-		return MakeBox(SNew(SSkEdNumBox).Value(Str(N->Name)).Hint(TEXT("定義圖騰名稱（不可重複）")).Width(180.f)
-			.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Name = SkEd::ToStd(V); }); })));
+		// 名稱＋「段」（多段發動：第幾段，從 2 起算；空白或 0＝不是段）
+		return MakeBox(SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SSkEdNumBox).Value(Str(N->Name)).Hint(TEXT("定義圖騰名稱（不可重複）")).Width(180.f)
+					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Name = SkEd::ToStd(V); }); }))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SSkEdNumBox).Value(N->Stage > 0 ? FString::FromInt(N->Stage) : FString()).Hint(TEXT("段（第幾段，從 2 起）")).Width(86.f)
+					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Stage = FMath::Max(0, FCString::Atoi(*V)); }); }))
+			]);
 	}
 	const std::string S = N->Structure;
 	TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
@@ -490,7 +501,33 @@ TSharedRef<SWidget> SSkEdNode::BuildBody()
 	{
 		return MakeBox(Slot('b'));
 	}
+	if (S == "Modify")
+	{
+		return MakeModifyBody();
+	}
 	return SNullWidget::NullWidget;
+}
+
+TSharedRef<SWidget> SSkEdNode::MakeModifyBody()
+{
+	// 改造圖騰：只放改造刻印（多段發動、可儲存式、不可打斷、快速取消）；刻印盒與能量圖騰的全域刻印盒同一套
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	const auto It = Doc->Graph.Contents.find(NodeId);
+	int32 Fi = 0;
+	if (It != Doc->Graph.Contents.end())
+	{
+		for (size_t I = 0; I < It->second.Mods.size(); ++I)
+		{
+			TSharedRef<SWidget> Chip = MakeModChip(-1, static_cast<int32>(I), false);
+			FRowInfo Info; Info.Widget = Chip; Info.FlatIndex = Fi++;
+			Rows.Add(Info);
+			Box->AddSlot().AutoHeight().Padding(0.f, 1.f)[Chip];
+		}
+	}
+	FlatTotal = Fi;
+	TSharedRef<SWidget> Wrapped = SNew(SBox).MinDesiredHeight(26.f)[Box];
+	ExBox = Wrapped;
+	return MakeBox(Wrapped);
 }
 
 TSharedRef<SWidget> SSkEdNode::MakeEnergyBody()

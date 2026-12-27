@@ -50,15 +50,20 @@ namespace SkEd
 		return Copy;
 	}
 
+	bool IsModifyModId(const std::string& Id)
+	{
+		return Id == "blue_multi" || Id == "blue_chargeable" || Id == "blue_no_interrupt" || Id == "blue_quick_cancel";
+	}
+
 	std::vector<std::string> PortsOf(const Node& N)
 	{
 		if (N.Kind == "Energy")
 		{
-			return { "Out", "Gate" };
+			return { "Out", "Gate", "Modify" };
 		}
 		if (N.Kind == "Define")
 		{
-			return { "Body", "Gate" };
+			return { "Body", "Gate", "Modify" };
 		}
 		if (N.Structure == "If")
 		{
@@ -199,6 +204,11 @@ namespace SkEd
 		if ((Port == "Gate") != bIsRequire)
 		{
 			return Port == "Gate" ? "門檻埠只能接「使用條件」" : "「使用條件」只能接在門檻埠";
+		}
+		const bool bIsModify = Child->Structure == "Modify";
+		if ((Port == "Modify") != bIsModify)
+		{
+			return Port == "Modify" ? "改造埠只能接「改造」圖騰" : "「改造」圖騰只能接在改造埠";
 		}
 		if (!bIgnoreExistingParent && Child->Id > 0 && ParentOf(G, Child->Id))
 		{

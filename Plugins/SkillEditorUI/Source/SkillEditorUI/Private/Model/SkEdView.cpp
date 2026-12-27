@@ -151,12 +151,14 @@ namespace SkEd
 		if (N.Structure == "Execute") return "執行";
 		if (N.Structure == "Choice") return "選擇";
 		if (N.Structure == "Require") return "使用條件";
+		if (N.Structure == "Modify") return "改造";
 		return N.Kind;
 	}
 
 	std::string PortLabel(const std::string& Port)
 	{
 		if (Port == "Gate") return "門檻";
+		if (Port == "Modify") return "改造";
 		if (Port == "Then") return "成立";
 		if (Port == "Else") return "不成立";
 		if (Port == "After") return "之後";

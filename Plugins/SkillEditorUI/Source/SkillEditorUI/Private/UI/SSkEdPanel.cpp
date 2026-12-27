@@ -533,6 +533,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			{ TEXT("執行"), TEXT("放動作刻印"), "Structure", "Execute", TEXT("emb:Execute"), 0xFF6E50 },
 			{ TEXT("選擇"), TEXT("玩家選一支"), "Structure", "Choice", TEXT("emb:Choice"), 0xD796FF },
 			{ TEXT("使用條件"), TEXT("接在門檻埠"), "Structure", "Require", TEXT("emb:Require"), 0xFFCD5A },
+			{ TEXT("改造"), TEXT("接在改造埠；放多段發動、可儲存式、不可打斷、快速取消"), "Structure", "Modify", TEXT("emb:Require"), 0xB78CFF },   // 圖示暫用使用條件的，之後補專屬圖示
 		};
 		TArray<TSharedRef<SWidget>> Tiles;
 		for (const FEntry& E : Entries)

@@ -167,6 +167,66 @@ namespace SkEd
 				Issues.push_back({ 'e', 0, "定義圖騰名稱「" + Entry.first + "」重複" });
 			}
 		}
+		// 「改造」圖騰與「段」（2026-12-27）
+		{
+			int Stages = 1;
+			int EntryId = G.Entry;
+			if (const Node* Entry = G.FindNode(EntryId))
+			{
+				auto Mp = Entry->Ports.find("Modify");
+				if (Mp != Entry->Ports.end())
+				{
+					if (const Content* MC = ContentOf(G, Mp->second))
+					{
+						for (const Mod& M : MC->Mods)
+						{
+							if (M.Id == "blue_multi") { Stages = M.Points > 1 ? M.Points : 1; }
+						}
+					}
+				}
+			}
+			std::set<int> SeenStages;
+			for (const Node& N : G.Nodes)
+			{
+				const std::string Tag = "節點 #" + std::to_string(N.Id) + "：";
+				const Content* C = ContentOf(G, N.Id);
+				if (N.Structure == "Modify" && C)
+				{
+					for (const Mod& M : C->Mods)
+					{
+						if (!IsModifyModId(M.Id))
+						{
+							Issues.push_back({ 'e', N.Id, Tag + "改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消）" });
+						}
+					}
+				}
+				else if (C)
+				{
+					bool bBad = false;
+					for (const Mod& M : C->Mods) { bBad = bBad || IsModifyModId(M.Id); }
+					for (const Act& A : C->Actions) { for (const Mod& M : A.Mods) { bBad = bBad || IsModifyModId(M.Id); } }
+					if (bBad)
+					{
+						Issues.push_back({ 'e', N.Id, Tag + "改造刻印只能放在「改造」圖騰裡" });
+					}
+				}
+				if (N.Kind == "Define" && N.Stage != 0)
+				{
+					if (N.Stage < 2)
+					{
+						Issues.push_back({ 'e', N.Id, Tag + "「段」要從第 2 段起算（被改造的那串是第 1 段）" });
+					}
+					else if (!SeenStages.insert(N.Stage).second)
+					{
+						Issues.push_back({ 'e', N.Id, Tag + "第 " + std::to_string(N.Stage) + " 段有不只一個定義圖騰" });
+					}
+					else if (N.Stage > Stages)
+					{
+						Issues.push_back({ 'w', N.Id, Tag + "標了第 " + std::to_string(N.Stage) + " 段，但多段發動的段數只有 " + std::to_string(Stages) + "，這一段只能被「呼叫」進入" });
+					}
+				}
+			}
+		}
 		if (!G.Floats.empty())
 		{
 			Issues.push_back({ 'w', 0, std::to_string(G.Floats.size()) + " 個刻印懸在空中，沒有放進圖騰，不會生效" });
