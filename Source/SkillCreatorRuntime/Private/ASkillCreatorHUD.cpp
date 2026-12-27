@@ -8,6 +8,7 @@
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
+#include "CreatureTypes.h"
 #include "USpellCaster.h"
 #include "UCharacterStateComponent.h"
 #include "UInventoryComponent.h"
@@ -722,6 +723,25 @@ void ASkillCreatorHUD::DrawHUD()
             DrawRect(LockCol, SP.X + S - 5, SP.Y - S,     5.f,    S * 2.f); // 右邊
             DrawRect(LockCol, SP.X - S,     SP.Y - S,     S * 2.f, 5.f);    // 上邊
             DrawRect(LockCol, SP.X - S,     SP.Y + S - 5, S * 2.f, 5.f);    // 下邊
+
+            // 名字與血條（2026-12-27）：名字＝戰鬥型態＋種類（例如「近戰魔獸」），血條在方框上方，顏色隨血量由綠轉紅
+            {
+                const AEnemy* LT = Char->LockedTarget;
+                FString TypeName, KindName;
+                if (const UEnum* ET = StaticEnum<EEnemyType>()) TypeName = ET->GetDisplayNameTextByValue(static_cast<int64>(LT->Type)).ToString();
+                if (const UEnum* EK = StaticEnum<EBeastKind>()) KindName = EK->GetDisplayNameTextByValue(static_cast<int64>(LT->BeastKind)).ToString();
+                const float MaxHpV = FMath::Max(1.f, LT->MaxHp);
+                const float Frac = FMath::Clamp(LT->Hp / MaxHpV, 0.f, 1.f);
+                constexpr float BarW = 120.f, BarH = 10.f;
+                const float BarX = SP.X - BarW * 0.5f, BarY = SP.Y - S - 18.f;
+                DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), BarX - 2.f, BarY - 2.f, BarW + 4.f, BarH + 4.f);   // 外框
+                DrawRect(FLinearColor(0.25f, 0.05f, 0.05f, 0.9f), BarX, BarY, BarW, BarH);                    // 底
+                DrawRect(FLinearColor(1.f - Frac, Frac, 0.15f, 0.95f), BarX, BarY, BarW * Frac, BarH);          // 血量
+                const FString Label = FString::Printf(TEXT("%s%s　%d / %d"), *TypeName, *KindName, FMath::CeilToInt(LT->Hp), FMath::RoundToInt(MaxHpV));
+                float TW = 0.f, TH = 0.f;
+                GetTextSize(Label, TW, TH, GEngine->GetSmallFont(), 1.1f);
+                DrawText(Label, FColor::White, SP.X - TW * 0.5f, BarY - TH - 4.f, GEngine->GetSmallFont(), 1.1f);
+            }
         }
     }
 
