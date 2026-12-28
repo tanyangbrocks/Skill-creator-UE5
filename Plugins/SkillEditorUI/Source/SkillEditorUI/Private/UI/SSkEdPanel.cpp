@@ -632,7 +632,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		static const FKindDef Kinds[] = {
 			{ "technique", TEXT("戰技修飾"), 0xC98A4B, TEXT("技") }, { "projectile", TEXT("投射物修飾"), 0x35D6C4, TEXT("射") },
 			{ "zone", TEXT("領域修飾"), 0x4FA3E8, TEXT("域") }, { "summon", TEXT("召喚物修飾"), 0x8FCB5A, TEXT("召") },
-			{ "mark", TEXT("標記修飾"), 0xE06FA0, TEXT("標") } };
+			{ "mark", TEXT("標記修飾"), 0xE06FA0, TEXT("標") }, { "form", TEXT("型態修飾"), 0xD9B24A, TEXT("型") } };
 		for (const FKindDef& K : Kinds)
 		{
 			TArray<TSharedRef<SWidget>> Tiles;
