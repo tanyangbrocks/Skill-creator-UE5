@@ -26,7 +26,11 @@ const UI_EXTRA = {
   'ui:warn': '<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>',
 };
 for (const [k, v] of Object.entries(UI_EXTRA)) all[k] = v;
-const keys = Object.keys(all).filter(k => !(k in UI_EXTRA)).sort().concat(Object.keys(UI_EXTRA));
+// 雲端後來補的圖示（scripts/skill-icons-extra.json）：編號接在最後，不動既有圖；值以 = 開頭表示沿用另一個 key 的圖
+const EXTRA = JSON.parse(fs.readFileSync(path.join(__dirname, 'skill-icons-extra.json'), 'utf8'));
+const extraKeys = Object.keys(EXTRA).filter(k => !k.startsWith('_') && !(k in all));
+for (const k of extraKeys) { const v = EXTRA[k]; all[k] = v.startsWith('=') ? all[v.slice(1)] : v; if (!all[k]) throw new Error('沒有圖可沿用：' + k + ' ← ' + v); }
+const keys = Object.keys(all).filter(k => !(k in UI_EXTRA) && !extraKeys.includes(k)).sort().concat(Object.keys(UI_EXTRA)).concat(extraKeys);
 const outDir = path.join(root, 'asset/skill-editor-icons');
 fs.mkdirSync(path.join(outDir, 'png'), { recursive: true });
 const manifest = {};
