@@ -639,7 +639,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			for (const std::string& Id : D->Catalog.ModIds())
 			{
 				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
-				if (!Def || SkEd::SpecialModKind(Id) != K.Kind) continue;
+				if (!Def || SkEd::Style::SpecialModKind(Id) != K.Kind) continue;
 				const int Need = ModNeedLevel(Def);
 				const bool bLocked = D->IsLocked(Need);
 				int Pt = Def->Ap;
@@ -680,7 +680,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			for (const std::string& Id : D->Catalog.ModIds())
 			{
 				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
-				if (!Def || GroupOf(Id) != G || !SkEd::SpecialModKind(Id).empty())
+				if (!Def || GroupOf(Id) != G || !SkEd::Style::SpecialModKind(Id).empty())
 				{
 					continue;
 				}
