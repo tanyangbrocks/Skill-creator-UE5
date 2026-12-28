@@ -2303,7 +2303,7 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
             ANPCCharacter* N = *It;
             if (!N->IsAlive() || !N->Behavior.bInteractable) continue;
             if (FVector::Dist(N->GetActorLocation(), GetActorLocation()) > PlayerRange) continue;
-            const float HH = N->GetCapsuleComponent() ? N->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : WorldScale::CapsuleHalfHeight;
+            const float HH = WorldScale::CapsuleHalfHeight;   // NPC 是 APawn、沒有膠囊元件：用與玩家相同的身高
             for (int32 k = 0; k <= 4; ++k)
             {
                 const FVector P = N->GetActorLocation() + FVector(0.f, 0.f, HH * (k - 2) / 2.f);
@@ -2360,10 +2360,11 @@ void ASkillCreatorCharacter::OnPlace()
             const float DPlayer = FVector::Dist(N->GetActorLocation(), GetActorLocation());
             if (DPlayer > 2000.f) continue;
             ++Listed;
-            UE_LOG(LogTemp, Log, TEXT("[InteractDiag]   NPC %s 名稱=「%s」位置=(%.0f,%.0f,%.0f)｜離玩家 %.0f公分 沿視線 %.0f 偏離視線 %.0f｜活著=%d 可互動=%d 狀態=%d 敵意=%d 網格=%d 膠囊碰撞=%d"),
+            UE_LOG(LogTemp, Log, TEXT("[InteractDiag]   NPC %s 名稱=「%s」位置=(%.0f,%.0f,%.0f)｜離玩家 %.0f公分 沿視線 %.0f 偏離視線 %.0f｜活著=%d 可互動=%d 狀態=%d 敵意=%d 網格=%d 根元件碰撞=%d"),
                    *N->GetName(), *N->Identity.Name, N->GetActorLocation().X, N->GetActorLocation().Y, N->GetActorLocation().Z,
                    DPlayer, Along, Perp, N->IsAlive() ? 1 : 0, N->Behavior.bInteractable ? 1 : 0, (int32)N->GetNPCState(), (int32)N->Disposition,
-                   (N->GetMesh() && N->GetMesh()->GetSkeletalMeshAsset()) ? 1 : 0, N->GetCapsuleComponent() ? (int32)N->GetCapsuleComponent()->GetCollisionEnabled() : -1);
+                   (N->MeshComp && N->MeshComp->GetSkeletalMeshAsset()) ? 1 : 0,
+                   Cast<UPrimitiveComponent>(N->GetRootComponent()) ? (int32)Cast<UPrimitiveComponent>(N->GetRootComponent())->GetCollisionEnabled() : -1);
         }
         FHitResult H;
         FCollisionQueryParams Pm(SCENE_QUERY_STAT(InteractDiagTrace), false, this);
