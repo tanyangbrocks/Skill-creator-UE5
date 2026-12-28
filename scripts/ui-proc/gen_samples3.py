@@ -100,7 +100,7 @@ def make_bases():
     for k, a in B.items(): g.save(a, k + '.png')
     return B
 
-def brushify(a, rng, S=2):
+def brushify(a, rng, S=2, scale=1.0, thick=1.0):
     """把等寬線條重新「下筆」：抽骨架中線→兩端變細、中段隨機輕重→邊緣飛白。回傳新的 alpha（同尺寸）。"""
     from skimage.morphology import skeletonize
     from skimage.graph import MCP_Geometric
@@ -110,7 +110,7 @@ def brushify(a, rng, S=2):
     edt = distance_transform_edt(m)
     sk = skeletonize(m)
     if not sk.any(): return a
-    r0 = float(np.median(edt[sk])) * 1.05
+    r0 = float(np.median(edt[sk])) * 1.05 * thick
     nb = convolve(sk.astype(int), np.ones((3, 3), int), mode='constant') - 1
     ends = np.argwhere(sk & (nb == 1))
     cost = np.where(sk, 1.0, np.inf)
@@ -119,11 +119,11 @@ def brushify(a, rng, S=2):
     else:
         de = np.full((H, W), 99.0)
     # 低頻起伏（筆壓）
-    lf = gaussian_filter(rng.random((H, W)), 6); lf = (lf - lf.min()) / (lf.max() - lf.min() + 1e-9)
+    lf = gaussian_filter(rng.random((H, W)), 6 * scale); lf = (lf - lf.min()) / (lf.max() - lf.min() + 1e-9)
     ys, xs = np.nonzero(sk)
     acc = np.zeros((H * S, W * S)); yy, xx = np.mgrid[0:H * S, 0:W * S]
     for y, x in zip(ys, xs):
-        t = min(1.0, de[y, x] / 5.0); taper = 0.58 + 0.42 * (t * t * (3 - 2 * t))
+        t = min(1.0, de[y, x] / (5.0 * scale)); taper = 0.58 + 0.42 * (t * t * (3 - 2 * t))
         r = r0 * taper * (0.82 + 0.4 * lf[y, x]) * S
         cx, cy = (x + 0.5) * S, (y + 0.5) * S; R = int(r + 2)
         y0, y1, x0, x1 = max(int(cy) - R, 0), min(int(cy) + R + 1, H * S), max(int(cx) - R, 0), min(int(cx) + R + 1, W * S)
@@ -131,8 +131,8 @@ def brushify(a, rng, S=2):
         acc[y0:y1, x0:x1] = np.maximum(acc[y0:y1, x0:x1], np.clip(r - d + 0.5, 0, 1))
     b = np.asarray(Image.fromarray((acc * 255).astype('uint8')).resize((W, H), Image.LANCZOS)).astype(float) / 255
     # 邊緣飛白：靠近邊緣處依噪聲挖缺口
-    e2 = distance_transform_edt(b > 0.5); edge = np.clip(1 - e2 / 1.6, 0, 1)
-    nz = gaussian_filter(rng.random((H, W)), 1.5); nz = (nz - nz.min()) / (nz.max() - nz.min() + 1e-9)
+    e2 = distance_transform_edt(b > 0.5); edge = np.clip(1 - e2 / (1.6 * scale), 0, 1)
+    nz = gaussian_filter(rng.random((H, W)), 1.5 * scale); nz = (nz - nz.min()) / (nz.max() - nz.min() + 1e-9)
     return np.clip(b * (1 - edge * np.clip((nz - 0.55) * 2.5, 0, 1) * 0.5), 0, 1)
 
 def make_icons():
