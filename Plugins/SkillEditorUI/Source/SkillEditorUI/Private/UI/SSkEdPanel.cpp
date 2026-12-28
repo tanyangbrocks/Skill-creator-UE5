@@ -625,6 +625,53 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
+	if (EngraveSub == 5)
+	{
+		// 特殊修飾（2026-12-28）：戰技／投射物／領域／召喚物／標記，各一個手風琴；沒有刻印的種類顯示空列
+		struct FKindDef { const char* Kind; const TCHAR* Name; uint32 Rgb; const TCHAR* Glyph; };
+		static const FKindDef Kinds[] = {
+			{ "technique", TEXT("戰技修飾"), 0xC98A4B, TEXT("技") }, { "projectile", TEXT("投射物修飾"), 0x35D6C4, TEXT("射") },
+			{ "zone", TEXT("領域修飾"), 0x4FA3E8, TEXT("域") }, { "summon", TEXT("召喚物修飾"), 0x8FCB5A, TEXT("召") },
+			{ "mark", TEXT("標記修飾"), 0xE06FA0, TEXT("標") } };
+		for (const FKindDef& K : Kinds)
+		{
+			TArray<TSharedRef<SWidget>> Tiles;
+			for (const std::string& Id : D->Catalog.ModIds())
+			{
+				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
+				if (!Def || SkEd::SpecialModKind(Id) != K.Kind) continue;
+				const int Need = ModNeedLevel(Def);
+				const bool bLocked = D->IsLocked(Need);
+				int Pt = Def->Ap;
+				if (!Def->Options.empty())
+				{
+					Pt = Def->Options.front().Ap;
+					for (const SkEd::CatalogOption& O : Def->Options) Pt = std::min(Pt, O.Ap);
+				}
+				FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）"))) + FString::Printf(TEXT("\n%s%dpt"), Def->bRestriction ? TEXT("+") : TEXT(""), Pt);
+				if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
+				if (bLocked) Tip += TEXT("\n玩家等級不足");
+				const FString Label = PanelText(Def->Name);
+				const std::string ItemId = Id;
+				Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(K.Rgb).Label(Label).Tip(Tip)
+					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(K.Glyph).bLocked(bLocked)
+					.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(false, ItemId); }))
+					.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
+					{
+						TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Mod, "", ItemId, 0, Label);
+						Op->Begin(D);
+						return Op;
+					})));
+			}
+			if (Tiles.Num() == 0)
+			{
+				Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(K.Rgb).Label(TEXT("（尚無刻印）")).Tip(FString(K.Name) + TEXT("\n目前還沒有刻印")).Glyph(K.Glyph).bLocked(true));
+			}
+			Box->AddSlot().AutoHeight()[Accordion(K.Name, K.Name, K.Rgb, Tiles, Grid)];
+		}
+		return Box;
+	}
+
 	if (EngraveSub == 2)
 	{
 		for (int G = 0; G < 7; ++G)
@@ -633,7 +680,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			for (const std::string& Id : D->Catalog.ModIds())
 			{
 				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
-				if (!Def || GroupOf(Id) != G)
+				if (!Def || GroupOf(Id) != G || !SkEd::SpecialModKind(Id).empty())
 				{
 					continue;
 				}
@@ -1184,14 +1231,18 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 	// 子分頁圓鈕（行動／流程／修飾／分析／改造）：在左面板右緣外側直排
 	TSharedRef<SVerticalBox> Chips = SNew(SVerticalBox);
 	{
-		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("修飾"), TEXT("分析"), TEXT("改造") };
-		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A, 0xB78CFF };
-		for (int32 I = 0; I < 5; ++I)
+		// 索引：0 行動、1 流程、2 通用修飾、3 分析、4 改造、5 特殊修飾；顯示順序把「特殊」排在「通用」後面
+		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("通用"), TEXT("分析"), TEXT("改造"), TEXT("特殊") };
+		const TCHAR* Tips[] = { TEXT("行動"), TEXT("流程"), TEXT("通用修飾"), TEXT("分析"), TEXT("改造"), TEXT("特殊修飾") };
+		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A, 0xB78CFF, 0x4FA3E8 };
+		static const int32 Order[] = { 0, 1, 2, 5, 3, 4 };
+		for (int32 Pos = 0; Pos < 6; ++Pos)
 		{
+			const int32 I = Order[Pos];
 			Chips->AddSlot().AutoHeight().Padding(6.f, 0.f, 0.f, 8.f)
 				[
 					SNew(SSkEdIcon).Key(FString(TEXT("sub:")) + Names[I]).Glyph(Names[I]).Size(34.f).Ring(Cols[I]).Inner(Cols[I]).Outer(0x0B1640).IconRgb(Cols[I])
-						.bOn_Lambda([this, I]() { return EngraveSub == I; }).Tip(Names[I])
+						.bOn_Lambda([this, I]() { return EngraveSub == I; }).Tip(Tips[I])
 						.OnClicked(FSimpleDelegate::CreateLambda([this, I]() { if (EngraveSub != I) { StartPaletteSwitch(I > EngraveSub ? 1 : -1); } EngraveSub = I; MarkPaletteDirty(); }))
 				];
 		}

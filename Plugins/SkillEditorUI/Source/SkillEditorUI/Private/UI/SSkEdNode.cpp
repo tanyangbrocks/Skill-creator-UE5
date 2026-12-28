@@ -958,7 +958,7 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 	else if (A.Id == "flow_broadcast") TextParam(TEXT("訊號名稱"), 100.f);
 	else if (A.Id == "flow_anchor" || A.Id == "flow_rewind") TextParam(TEXT("錨點名稱"), 100.f);
 	else if (A.Id == "flow_cast") TextParam(TEXT("技能名稱"), 100.f);
-	else if (A.Id == "flow_call")
+	else if (A.Id == "flow_call" || A.Id == "act_zone")   // 領域容器的效果也是挑一個定義圖騰（2026-12-28）
 	{
 		const std::vector<std::string> Defs = SkEd::DefineNames(Doc->Graph);
 		if (Defs.empty())

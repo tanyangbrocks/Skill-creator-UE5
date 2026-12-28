@@ -333,6 +333,41 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         St.Params.Add(TEXT("duration"), TEXT("9999"));
         TestFalse(TEXT("持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(St, Id, Err));
     }
+    {   // 領域修飾（天藍）：範圍／位置／存續／對象／觸發／持續封鎖；數字參數有預設與範圍
+        for (const TCHAR* ZId : { TEXT("zone_range"), TEXT("zone_anchor"), TEXT("zone_lifetime"), TEXT("zone_target"), TEXT("zone_trigger"), TEXT("zone_block") })
+        {
+            FModifierEntry Z = Mod(ZId, 0);
+            TestTrue(*FString::Printf(TEXT("%s 預設可解析"), ZId), FNodeContentLowering::ResolveModifier(Z, Id, Err) && Id == NcNm(ZId));
+            const FEngraveData* ZD = FTotemLibrary::FindEngraving(ZId);
+            TestTrue(*FString::Printf(TEXT("%s 是領域修飾色的修飾刻印"), ZId), ZD && ZD->Category == EEngraveCategory::Modifier && ZD->Color == EEngraveColor::Zone);
+        }
+        FModifierEntry Rg = Mod(TEXT("zone_range"), 0); Rg.Params.Add(TEXT("radius"), TEXT("100"));
+        TestFalse(TEXT("領域半徑超過 60 格：失敗"), FNodeContentLowering::ResolveModifier(Rg, Id, Err));
+        FEngraveData LD = *FTotemLibrary::FindEngraving(TEXT("zone_lifetime"));
+        const int32 TimedCost = LD.TotalAbilityPointCost();
+        LD.Params.Add(TEXT("mode"), TEXT("toggle"));
+        TestEqual(TEXT("領域存續改開關：+2"), LD.TotalAbilityPointCost(), TimedCost + 2);
+        FEngraveData BD = *FTotemLibrary::FindEngraving(TEXT("zone_block")); BD.Points = 3;
+        TestEqual(TEXT("持續封鎖（所有技能）：基礎 6＋4＋優先級加成 3"), BD.TotalAbilityPointCost(), 13);
+        BD.Params.Add(TEXT("block"), TEXT("fire"));
+        TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
+    }
+    {   // 領域動作：沒選定義圖騰就是問題；選了就把名稱放進動作刻印的 Text
+        const FName ZoneAct = NcNm(TEXT("act_zone"));
+        const FEngraveData* AD = FTotemLibrary::FindEngraving(ZoneAct);
+        TestTrue(TEXT("act_zone 是動作刻印"), AD && AD->Category == EEngraveCategory::Action);
+        bool bMapped = false;
+        for (const TPair<FName, FName>& KV : FTotemLibrary::DefaultActionEngraveId()) if (KV.Value == ZoneAct) bMapped = KV.Key == FName(TEXT("domain_zone"));
+        TestTrue(TEXT("領域圖騰 domain_zone 對應 act_zone"), bMapped);
+        FSpellGraph G; FSpellGraphContents C;
+        FActionEntry A = LegacyAction(TEXT("act_zone"));
+        MakeExec(G, C, { A });
+        TestFalse(TEXT("領域沒選定義圖騰：有問題"), FNodeContentLowering::ToPayloads(G, C).Ok());
+        A.DefineName = NcNm(TEXT("雷霆場"));
+        FSpellGraph G2; FSpellGraphContents C2;
+        MakeExec(G2, C2, { A });
+        TestTrue(TEXT("領域選了定義圖騰：沒有問題"), FNodeContentLowering::ToPayloads(G2, C2).Ok());
+    }
     return true;
 }
 

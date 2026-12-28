@@ -54,7 +54,7 @@ namespace
                 const FActionEntry& P = X.Actions[i];
                 const FActionEntry& Q = Y->Actions[i];
                 if (!CsSameExpr(P.Expr, Q.Expr) || P.LegacyActionId != Q.LegacyActionId || P.MergedId != Q.MergedId ||
-                    P.Option != Q.Option || P.ManaTypeKey != Q.ManaTypeKey || !CsSameMods(P.Mods, Q.Mods)) return false;
+                    P.Option != Q.Option || P.DefineName != Q.DefineName || P.ManaTypeKey != Q.ManaTypeKey || !CsSameMods(P.Mods, Q.Mods)) return false;
             }
         }
         return true;
@@ -111,6 +111,10 @@ namespace
         }
         {
             FActionEntry A; A.LegacyActionId = FName(TEXT("act_dash"));
+            XC.Actions.Add(A);
+        }
+        {
+            FActionEntry A; A.LegacyActionId = FName(TEXT("act_zone")); A.DefineName = FName(TEXT("雷霆場"));   // 領域容器：定義圖騰名稱要存得回來
             XC.Actions.Add(A);
         }
     }

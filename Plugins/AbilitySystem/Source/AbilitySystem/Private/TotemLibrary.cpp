@@ -54,6 +54,8 @@ TArray<FTotemData>& FTotemLibrary::MutableTotems()
         Add(TEXT("domain_barrier"), TEXT("結界"),     ETotemType::Domain, 20, 50);
         Add(TEXT("domain_terrain"), TEXT("地形改造"), ETotemType::Domain, 25, 50);
         Add(TEXT("domain_weather"), TEXT("天候操控"), ETotemType::Domain, 30, 50);
+        // 領域容器（2026-12-28，docs/plan-zone-container.md）：取代上面三個專用領域；效果由「定義圖騰」定義，設定走領域修飾。基礎點數與 LV 沿用 20～30／LV50（你同意的預設）
+        Add(TEXT("domain_zone"), TEXT("領域"), ETotemType::Domain, 25, 50);
         return T;
     }();
     return Data;
@@ -260,6 +262,14 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 技能無效化（原「無效化」，2026-12-28 你定名；連鎖系統用；設計稿 §11.4「無效化」要指定範圍，範圍越廣越貴）：這個技能結算時，把堆疊裡別人還沒結算的層無效化。
         // 參數：範圍＝緊鄰的上一層（預設）／對方所有層（+4，不含自己的）。沒有點數欄。成本是我補的，待確認
         Add(TEXT("red_negate"),         TEXT("技能無效化"),   GC::Red, SC::Linear, 0.f, 1.f, 6);
+        // ── 領域修飾（天藍，2026-12-28；全部是「我補的」數值，待確認；參數宣告在 EngraveParams.cpp）──
+        // 只對〔領域〕動作有效，裝在別的動作上沒有效果。範圍／存續／觸發間隔是數字參數（不是點數），點數欄只有持續封鎖有（＝優先級加成）。
+        Add(TEXT("zone_range"),    TEXT("領域範圍"),   GC::Zone, SC::Linear, 0.f, 0.f, 2);
+        Add(TEXT("zone_anchor"),   TEXT("領域位置"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
+        Add(TEXT("zone_lifetime"), TEXT("領域存續"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
+        Add(TEXT("zone_target"),   TEXT("領域對象"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
+        Add(TEXT("zone_trigger"),  TEXT("領域觸發"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
+        Add(TEXT("zone_block"),    TEXT("持續封鎖"),   GC::Zone, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
@@ -357,6 +367,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_domain_barrier"),      TEXT("結界領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_zone"),                TEXT("領域發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);   // 領域容器：定義圖騰名稱存在 ChantText
 
         // ── 法則（14 種，LV 50/65/80/100 解鎖）── Godot TotemLibrary.cs:199-212
         Add(TEXT("law_time"),      TEXT("時間"), GC::Law, SC::Hyperbolic, 0.5f, 0.f, 15, false, 50);
@@ -424,6 +435,7 @@ TMap<FName, FName>& FTotemLibrary::MutableDefaultActionEngraveId()
         { TEXT("domain_barrier"),      TEXT("act_domain_barrier") },
         { TEXT("domain_terrain"),      TEXT("act_domain_terrain") },
         { TEXT("domain_weather"),      TEXT("act_domain_weather") },
+        { TEXT("domain_zone"),         TEXT("act_zone") },
     };
     return Map;
 }

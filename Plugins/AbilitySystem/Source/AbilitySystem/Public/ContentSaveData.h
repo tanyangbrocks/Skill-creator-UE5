@@ -66,6 +66,7 @@ struct ABILITYSYSTEM_API FActionSave
     UPROPERTY() FName MergedId;
     UPROPERTY() FName Option;
     UPROPERTY() FName ManaTypeKey;
+    UPROPERTY() FName DefineName;   // 容器動作（領域）選的定義圖騰名稱；舊存檔沒有這欄
     UPROPERTY() TArray<FModifierSave> Mods;
 };
 
