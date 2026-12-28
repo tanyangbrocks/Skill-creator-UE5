@@ -46,3 +46,10 @@ Super Shout Showdown 建議 6 GB 顯存，推測它走的是 GPU；但那是以�
 - **設定項**：「語音辨識使用 GPU」（預設開、自動偵測）；玩家可以手動關掉。
 - **算繪資源的注意**：辨識搬去 GPU 能減少 CPU 負擔（對算繪執行緒有利），但 GPU 本身要同時畫畫面，辨識的短暫時間可能讓畫面幀時間變長。建議：①只在玩家真的在講話時推論（先靠靜音偵測，不是持續辨識）；②推論放在背景執行緒，不佔用算繪與遊戲執行緒；③電腦端實測「辨識前後的幀時間」，若明顯變差，GPU 上改用 `base` 模型或限制一次只處理一段語音；④必要時降低辨識期間的畫質或讓辨識在載入畫面／對話中進行。
 - **測試**：有 NVIDIA 卡、沒有 NVIDIA 卡（AMD／內顯）、驅動太舊、顯存不足四種環境各驗證一次會不會正確退回 CPU；量測各環境的辨識延遲與幀時間。
+
+## 七、實作狀態（2026-12-28，電腦端）
+- [x] 已寫（**未編譯、未跑測試**）：`FWhisperRecognizer`（收音、VAD、手動停止、背景推論、後端選擇與退回 CPU、`[SpeechDiag]` log）、自動註冊、`Build.cs` 相依與 RuntimeDependencies、自動測試 `SkillCreator.Speech.Whisper.Transcribe`。
+- [x] CPU 版 whisper.cpp v1.9.6 DLL（`ThirdParty/Whisper/bin/cpu`，需 AVX2）與模型（`Models/whisper`，不進 git）。
+- [ ] 未做：CUDA 版、Vulkan 版函式庫（缺 CUDA Toolkit／Vulkan SDK，這台只有 Intel 內顯）；放進 `bin/cuda`、`bin/vulkan` 即自動啟用。
+- [ ] 未驗證：編譯 0 錯誤 0 警告、單元測試、NPC 對話與發聲詠唱實測、麥克風拔掉／無模型的提示、GPU／CPU 延遲與幀時間、打包時模型與 DLL 是否被複製。
+- 未做：「語音辨識使用 GPU」的遊戲內設定介面（目前只有 `DefaultGame.ini [Speech] UseGpu`）；授權文字還沒放進遊戲致謝。

@@ -1,12 +1,21 @@
 #include "USpeechSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "WhisperRecognizer.h"
+#include "Misc/CommandLine.h"
 
 USpeechSubsystem* USpeechSubsystem::Get(const UObject* WorldContext)
 {
     const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
     UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
     return GI ? GI->GetSubsystem<USpeechSubsystem>() : nullptr;
+}
+
+void USpeechSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    if (IsRunningDedicatedServer() || IsRunningCommandlet()) return;   // 沒有麥克風也不需要語音
+    RegisterRecognizer(MakeShared<FWhisperRecognizer>());
 }
 
 bool USpeechSubsystem::IsVoiceAvailable(FString& OutWhyNot) const

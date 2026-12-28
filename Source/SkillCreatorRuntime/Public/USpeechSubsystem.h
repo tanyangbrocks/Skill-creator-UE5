@@ -56,6 +56,9 @@ class SKILLCREATORRUNTIME_API USpeechSubsystem : public UGameInstanceSubsystem
 public:
     static USpeechSubsystem* Get(const UObject* WorldContext);
 
+    // 啟動時註冊離線 Whisper 後端（沒有麥克風／模型時 IsAvailable 會回報原因，語音功能自動關閉）
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
     // 後端在啟動時註冊（之後也可替換）；傳 nullptr 取消
     void RegisterRecognizer(TSharedPtr<ISpeechRecognizer> InRecognizer) { Recognizer = MoveTemp(InRecognizer); }
     bool HasRecognizer() const { return Recognizer.IsValid(); }
