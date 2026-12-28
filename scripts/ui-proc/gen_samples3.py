@@ -1,0 +1,115 @@
+# 技能編輯器現有底圖（14 張）與圖示（267 張）的 A 風格樣張。尺寸與檔名和現有檔相同，方便日後直接替換比對。
+# 用法：python scripts/ui-proc/gen_samples3.py
+import sys, os, math, glob, json
+sys.path.insert(0, os.path.dirname(__file__))
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from scipy.ndimage import gaussian_filter
+import gen_samples as g
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
+OUTB = os.path.join(g.OUT, 'editor-bases'); OUTI = os.path.join(g.OUT, 'editor-icons')
+os.makedirs(OUTB, exist_ok=True); os.makedirs(OUTI, exist_ok=True)
+def rgba(c, a=255): return tuple(int(v) for v in c) if len(c) == 4 else tuple(int(v) for v in c) + (a,)
+
+def card(W, H, pad, radius, top, bot, edge, glow, glow_a=150, edge_w=3, curl=0, inner=None, K=3):
+    """透明底的圓角卡：垂直漸層半透明填色＋細邊＋外光暈＋（可選）右上如意雲。pad＝外擴容納光暈。"""
+    w, h = W - 2 * pad, H - 2 * pad
+    N = (W * K, H * K)
+    base = Image.new('RGBA', N, (0, 0, 0, 0))
+    gl = Image.new('RGBA', N, (0, 0, 0, 0)); ImageDraw.Draw(gl).rounded_rectangle([pad * K, pad * K, (W - pad) * K, (H - pad) * K], radius=radius * K, outline=rgba(glow, glow_a), width=int(6 * K))
+    base.alpha_composite(gl.filter(ImageFilter.GaussianBlur(max(2, pad * 0.55) * K)))
+    # 漸層填色
+    grad = np.zeros((N[1], N[0], 4)); yy = np.linspace(0, 1, N[1])[:, None]
+    for i in range(3): grad[..., i] = (top[i] * (1 - yy) + bot[i] * yy) / 255
+    grad[..., 3] = (top[3] * (1 - yy) + bot[3] * yy) / 255
+    mask = Image.new('L', N, 0); ImageDraw.Draw(mask).rounded_rectangle([pad * K, pad * K, (W - pad) * K, (H - pad) * K], radius=radius * K, fill=255)
+    gimg = Image.fromarray((grad * 255).astype('uint8'), 'RGBA'); gimg.putalpha(Image.fromarray((np.asarray(mask) / 255 * np.asarray(gimg)[..., 3]).astype('uint8')))
+    base.alpha_composite(gimg)
+    d = ImageDraw.Draw(base)
+    d.rounded_rectangle([pad * K, pad * K, (W - pad) * K, (H - pad) * K], radius=radius * K, outline=rgba(edge), width=int(edge_w * K))
+    if inner is not None:
+        q = pad + edge_w + 3
+        d.rounded_rectangle([q * K, q * K, (W - q) * K, (H - q) * K], radius=max(2, radius - edge_w - 3) * K, outline=rgba(inner, 110), width=int(1.2 * K))
+    if curl: g.curl(d, (W - pad - 6) * K, (pad + 4) * K, curl, K)
+    return np.asarray(base.resize((W, H), Image.LANCZOS)).astype(float) / 255
+
+MAGc, ORGc, LITc, VIOc = (194, 45, 157), (255, 153, 79), (255, 226, 181), (120, 90, 255)
+DARK = (14, 12, 60); PURP = (46, 30, 120)
+
+def circle(S, ring, core, glow, ring_w=7):
+    K = 4; N = S * K; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); c = N // 2
+    gl = Image.new('RGBA', (N, N), (0, 0, 0, 0)); ImageDraw.Draw(gl).ellipse([10 * K, 10 * K, N - 10 * K, N - 10 * K], outline=rgba(glow, 190), width=7 * K)
+    im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(7 * K)))
+    d = ImageDraw.Draw(im); r = c - 14 * K
+    d.ellipse([c - r, c - r, c + r, c + r], fill=rgba(DARK, 210), outline=rgba(ring), width=ring_w * K // 2)
+    r2 = r - 10 * K; d.ellipse([c - r2, c - r2, c + r2, c + r2], outline=rgba(VIOc, 150), width=K)
+    r3 = r // 3; cg = Image.new('RGBA', (N, N), (0, 0, 0, 0)); ImageDraw.Draw(cg).ellipse([c - r3, c - r3, c + r3, c + r3], fill=rgba(core, 255))
+    im.alpha_composite(cg.filter(ImageFilter.GaussianBlur(5 * K))); d.ellipse([c - r3 // 2, c - r3 // 2, c + r3 // 2, c + r3 // 2], fill=rgba(LITc))
+    return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(float) / 255
+
+def crown(W=96, H=48):
+    K = 6; im = Image.new('RGBA', (W * K, H * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cx = W * K // 2; y = H * K * 0.62
+    d.line([(8 * K, y), (cx - 14 * K, y)], fill=rgba(ORGc, 230), width=int(1.8 * K)); d.line([(cx + 14 * K, y), ((W - 8) * K, y)], fill=rgba(ORGc, 230), width=int(1.8 * K))
+    r = 12 * K; d.polygon([(cx, y - r), (cx + r * 0.8, y), (cx, y + r), (cx - r * 0.8, y)], fill=rgba(LITc), outline=rgba(ORGc), width=int(1.4 * K))
+    gl = im.filter(ImageFilter.GaussianBlur(5 * K)); out = Image.new('RGBA', im.size, (0, 0, 0, 0)); out.alpha_composite(gl); out.alpha_composite(im)
+    return np.asarray(out.resize((W, H), Image.LANCZOS)).astype(float) / 255
+
+def make_bases():
+    B = {}
+    B['UIB_Btn'] = card(144, 60, 4, 26, (60, 40, 140, 150), (28, 20, 90, 190), (225, 120, 175, 235), MAGc, 120, 3)
+    B['UIB_BtnHover'] = card(144, 60, 4, 26, (95, 55, 170, 190), (50, 30, 120, 210), (255, 170, 110, 255), ORGc, 170, 3)
+    B['UIB_Node'] = card(504, 264, 12, 40, (40, 28, 112, 175), (18, 14, 70, 205), (215, 110, 190, 240), VIOc, 150, 3, curl=44, inner=VIOc)
+    B['UIB_NodeCrown'] = crown()
+    B['UIB_Port'] = circle(92, (225, 120, 175), (120, 190, 255), (150, 120, 255))
+    B['UIB_PortGate'] = circle(92, (255, 170, 100), ORGc, ORGc)
+    B['UIB_Switch'] = card(768, 128, 24, 40, (16, 12, 60, 190), (30, 20, 90, 200), (150, 110, 230, 230), VIOc, 90, 3)
+    B['UIB_SwitchKnob'] = card(376, 88, 12, 30, (255, 190, 130, 235), (214, 100, 140, 240), (255, 226, 181, 255), ORGc, 190, 3)
+    tile = dict(pad=16, radius=26)
+    B['UIB_Tile'] = card(224, 224, top=(52, 36, 128, 170), bot=(24, 18, 84, 200), edge=(215, 110, 190, 235), glow=VIOc, glow_a=110, curl=34, **tile)
+    B['UIB_TileHover'] = card(224, 224, top=(88, 52, 165, 205), bot=(46, 30, 118, 225), edge=(255, 170, 110, 255), glow=ORGc, glow_a=190, curl=34, **tile)
+    B['UIB_TileLock'] = card(224, 224, top=(30, 26, 60, 190), bot=(18, 16, 44, 210), edge=(110, 100, 150, 200), glow=(80, 70, 130), glow_a=60, curl=0, **tile)
+    B['UIB_TileAct'] = card(224, 224, top=(196, 56, 120, 210), bot=(255, 130, 70, 225), edge=(255, 214, 160, 255), glow=ORGc, glow_a=170, curl=34, **tile)
+    B['UIB_TileFlow'] = card(224, 224, top=(60, 70, 190, 205), bot=(120, 60, 200, 225), edge=(170, 190, 255, 255), glow=VIOc, glow_a=170, curl=34, **tile)
+    B['UIB_TilePress'] = card(224, 224, top=(20, 14, 64, 215), bot=(40, 26, 100, 200), edge=(190, 90, 160, 230), glow=MAGc, glow_a=70, curl=34, **tile)
+    for k, a in B.items(): g.save(a, k + '.png')
+    return B
+
+def make_icons():
+    fs = sorted(glob.glob(os.path.join(ROOT, 'asset', 'skill-editor-icons', 'png', '*.png')))
+    for f in fs:
+        im = np.asarray(Image.open(f).convert('RGBA')).astype(float) / 255
+        a = im[..., 3]; H, W = a.shape
+        y = np.linspace(0, 1, H)[:, None]
+        col = np.array(LITc) / 255 * (1 - y)[..., None] + np.array(ORGc) / 255 * y[..., None]
+        col = col * np.ones((H, W, 3))
+        halo = gaussian_filter(a, 4.0); wide = gaussian_filter(a, 9.0)
+        # 暗描邊（亮背景也讀得到）→ 洋紅暈 → 本體
+        out = np.zeros((H, W, 4))
+        out = g_over(out, np.dstack([np.broadcast_to(np.array(MAGc) / 255, (H, W, 3)), np.clip(wide * 0.9, 0, 1)]))
+        out = g_over(out, np.dstack([np.broadcast_to(np.array(DARK) / 255, (H, W, 3)), np.clip(halo * 1.2, 0, 1) * 0.7]))
+        out = g_over(out, np.dstack([col, a]))
+        g.save(out, os.path.join('editor-icons', os.path.basename(f)))
+    return fs
+
+def g_over(base, top):
+    a = top[..., 3:4]; ba = base[..., 3:4]; oa = a + ba * (1 - a)
+    return np.dstack([(top[..., :3] * a + base[..., :3] * ba * (1 - a)) / np.maximum(oa, 1e-6), oa])
+
+if __name__ == '__main__':
+    B = {}
+    # make_bases 寫到 editor-bases
+    g.OUT = OUTB; B = make_bases()
+    g.OUT = os.path.join(OUTI, '..'); fs = make_icons()
+    g.OUT = OUTB.rsplit(os.sep, 1)[0]
+    # 預覽：底圖並排＋圖示總表（深藍底）
+    P = Image.new('RGBA', (1600, 820), (10, 14, 50, 255)); x = y = 10; rh = 0
+    for k, a in B.items():
+        im = Image.fromarray((a * 255).astype('uint8'), 'RGBA')
+        if x + im.width > 1590: x = 10; y += rh + 10; rh = 0
+        P.alpha_composite(im, (x, y)); x += im.width + 10; rh = max(rh, im.height)
+    P.convert('RGB').save(os.path.join(g.OUT, '_preview_editor-bases.png'))
+    S = 96; cols = 11; rows = (len(fs) + cols - 1) // cols; sh = Image.new('RGBA', (cols * S, rows * S), (10, 14, 50, 255))
+    for i, f in enumerate(fs):
+        t = Image.open(os.path.join(OUTI, os.path.basename(f))).resize((S - 8, S - 8)); sh.alpha_composite(t, ((i % cols) * S + 4, (i // cols) * S + 4))
+    sh.convert('RGB').save(os.path.join(g.OUT, '_preview_editor-icons.png')); print('done', len(fs))
