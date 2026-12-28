@@ -368,7 +368,7 @@ void USpecialStatusComponent::RecalcAggregates()
     bool bBasicRes = false, bAdvRes = false, bNoNear = false, bNoHeal = false;
     float JumpPen = 0.f, ThrowPen = 0.f, MaxHpPen = 0.f, HealPen = 0.f;
     bool bNoSprintRoll = false, bNoGuard = false;
-    bool bDeflect = false, bStealth = false, bFlight = false;
+    bool bDeflect = false, bStealth = false, bFlight = false, bFocus = false;
     float Flow = 0.f, Thorns = 0.f, Steal = 0.f, Absorb[3] = { 0.f, 0.f, 0.f };
 
     if (ElementalAura)
@@ -411,6 +411,7 @@ void USpecialStatusComponent::RecalcAggregates()
         bDeflect |= E->GetDeflects();
         bStealth |= E->GetStealthed();
         bFlight  |= E->GetGrantsFlight();
+        bFocus   |= E->GetProtectsCasting();
         Flow     += E->GetTimeFlowBonus();
         Thorns   += E->GetThornsRatio();
         Steal    += E->GetLifestealRatio();
@@ -427,6 +428,7 @@ void USpecialStatusComponent::RecalcAggregates()
     bDeflects      = bDeflect;
     bStealthed     = bStealth;
     bGrantsFlight  = bFlight;
+    bProtectsCasting = bFocus;
     TimeFlowBonus  = Flow;
     ThornsRatio    = FMath::Min(1.f, Thorns);
     LifestealRatio = FMath::Min(1.f, Steal);

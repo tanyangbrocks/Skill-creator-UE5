@@ -108,7 +108,8 @@ public:
     // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
     bool GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const;
     // 被打斷（擊退、硬直）：取消執行中的技能，不退 MP；有「不可打斷」的技能施放中則完全不受影響
-    void NotifyInterrupted();
+    // bFromDamage＝這次打斷是「受傷造成的」（蓄力攻擊的擊退）：身上有〔專注〕就不理會；控制類狀態與〔打斷〕刻印傳 false
+    void NotifyInterrupted(bool bFromDamage = false);
     bool IsCastingNoInterrupt() const;
 
     // ── 詠唱（黃色刻印；docs/plan-chant-engraving.md 階段 A：輸入詠唱）──

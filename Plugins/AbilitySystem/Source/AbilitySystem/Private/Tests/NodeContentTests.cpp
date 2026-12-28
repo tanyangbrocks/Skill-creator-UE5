@@ -363,7 +363,7 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
     {   // 增益選單新增四項、吸收／反傷／吸血（2026-12-28）
-        TestEqual(TEXT("增益選單 6 項"), FNodeContentLowering::BuffOptions().Num(), 6);
+        TestEqual(TEXT("增益選單 7 項"), FNodeContentLowering::BuffOptions().Num(), 7);
         for (const FName& O : FNodeContentLowering::BuffOptions())
             TestTrue(*FString::Printf(TEXT("增益 %s 可解析成存在的刻印"), *O.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
         TestTrue(TEXT("飛翔 → green_flight"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")), Id, Err) && Id == FName(TEXT("green_flight")));

@@ -350,6 +350,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
                 else if (B.Key == AbnormalStatusId::Stealth)   Own->ApplyStatus(MakeUnique<FStealthStatus>(B.Value), OwnT);
                 else if (B.Key == AbnormalStatusId::TimeHaste) Own->ApplyStatus(MakeUnique<FTimeHasteStatus>(B.Value), OwnT);
                 else if (B.Key == AbnormalStatusId::Flight)    Own->ApplyStatus(MakeUnique<FFlightStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::Focus)     Own->ApplyStatus(MakeUnique<FFocusStatus>(B.Value), OwnT);
             }
             for (const FSpellMods::FRatioBuff& B : Fx.Absorbs)        Own->ApplyStatus(MakeUnique<FAbsorbStatus>(B.Mode, B.Ratio, B.Sec), OwnT);
             for (const FSpellMods::FRatioBuff& B : Fx.ThornsBuffs)    Own->ApplyStatus(MakeUnique<FThornsStatus>(B.Ratio, B.Sec), OwnT);
@@ -796,14 +797,14 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_combo_break") M.bInterrupt = true;
         else if (Id == "mark_duration") { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkDuration = FEngraveParams::GetNumber(*PS, E.Params, TEXT("seconds")); }
         else if (Id == "mark_stacks")   { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkStacks = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("stacks"))), 1, MaxMarkStacksPerTarget); }
-        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight")
+        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight" || Id == "green_focus")
         {
             // 〔附加增益〕選單的新選項：持續秒數＝刻印的 duration 參數（0＝各增益的預設：偏折 6、隱匿 10、加速時流 5、飛翔 10）
             float D = 0.f;
             if (const FString* Dv = E.Params.Find(TEXT("duration"))) D = FMath::Clamp(FCString::Atof(**Dv), 0.f, 600.f);
-            if (D <= 0.f) D = (Id == "green_deflect") ? 6.f : (Id == "green_time_haste") ? 5.f : 10.f;
+            if (D <= 0.f) D = (Id == "green_deflect") ? 6.f : (Id == "green_time_haste") ? 5.f : (Id == "green_focus") ? 8.f : 10.f;
             const FName StatusId = (Id == "green_deflect") ? AbnormalStatusId::Deflect : (Id == "green_stealth") ? AbnormalStatusId::Stealth
-                                 : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : AbnormalStatusId::Flight;
+                                 : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : (Id == "green_focus") ? AbnormalStatusId::Focus : AbnormalStatusId::Flight;
             M.SelfBuffs.Add(TPair<FName, float>(StatusId, D));
         }
         else if (Id == "green_absorb" || Id == "green_thorns" || Id == "green_lifesteal")
@@ -2071,8 +2072,12 @@ bool USpellCaster::GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurren
     return true;
 }
 
-void USpellCaster::NotifyInterrupted()
+void USpellCaster::NotifyInterrupted(bool bFromDamage)
 {
+    if (bFromDamage)
+        if (ICombatant* Me = GetHostCombatant())
+            if (USpecialStatusComponent* SS = Me->GetSpecialStatusComp())
+                if (SS->bProtectsCasting) return;   // 專注：受傷造成的打斷不理會
     bInterruptPending = true;   // 下一次 Tick 處理（現在可能正在 Runner 迴圈裡）
     // 連鎖堆疊裡自己的層要「立刻」取消：對方的層可能正在結算中（同一個結算迴圈裡，晚一點取消就已經結算完了）。不可打斷擋得住
     if (!IsCastingNoInterrupt())

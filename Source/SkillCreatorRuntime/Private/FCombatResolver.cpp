@@ -322,7 +322,7 @@ float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& 
     const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
-    if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted();   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
+    if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted(/*bFromDamage=*/true);   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
     return D;
 }
 
