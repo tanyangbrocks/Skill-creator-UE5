@@ -64,6 +64,8 @@ class ABILITYSYSTEM_API FZoneRules
 public:
     // 技能帶的元素／法則 Id（小寫，例如 fire、time）：由刻印編號 elem_／law_ 去掉前綴
     static TArray<FName> SkillKeysFromEngraveIds(const TArray<FName>& EngraveIds);
+    // 技能用到的 MP 類型：每個綁了 MP 類型的因子一個 "mp:<key>"；有 MP 消耗再加 "mp_any"（對應封鎖對象「所有 MP」）
+    static TArray<FName> MpKeysFromSpell(const FSpellArray& Spell);
     // 封鎖規則的 Key 是否涵蓋這個技能
     static bool KeyCovers(FName RuleKey, const TArray<FName>& SkillKeys);
     // 這條規則有沒有被壓制：別的擁有者有一條優先級更高、或同級但更晚生效的規則（被壓制的不消失，壓制解除就恢復）

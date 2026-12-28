@@ -1,9 +1,28 @@
 #include "EngraveParams.h"
 #include "TotemLibrary.h"
+#include "ManaTypeRegistry.h"
 
 namespace
 {
     using EK = EEngraveParamKind;
+
+    // 持續封鎖：封鎖哪一類技能（2026-12-28）——所有技能（+4）、所有 MP（+4：只要用到 MP 的技能）、某一種 MP 類型（+2，由登記表列出）、某個元素或法則；點數＝優先級加成。
+    // MP 類型的選項來自 FManaTypeRegistry（遊戲端啟動時才註冊），所以登記表的內容變了就重建（見 Find）。成本是我補的，待確認
+    FEngraveParamSet BuildZoneBlock()
+    {
+        FEngraveParamSet S;
+        TArray<FEngraveParamOption> Opts;
+        Opts.Add({ FName(TEXT("all")), TEXT("所有技能"), 4 });
+        Opts.Add({ FName(TEXT("mp_all")), TEXT("所有 MP（用到 MP 的技能）"), 4 });
+        for (const FManaType* MT : FManaTypeRegistry::Get().GetSortedForHud())
+            if (MT) Opts.Add({ FName(*(TEXT("mp:") + MT->Key.ToString())), FString::Printf(TEXT("MP：%s"), *MT->DisplayName.ToString()), 2 });
+        for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+        FEngraveParamDef D; D.Key = TEXT("block"); D.Label = TEXT("封鎖"); D.Kind = EEngraveParamKind::Menu; D.Options = MoveTemp(Opts); D.DefaultOption = TEXT("all");
+        S.Defs.Add(D);
+        FEngraveParamDef P; P.Key = TEXT("points"); P.Label = TEXT("優先級加成"); P.Kind = EEngraveParamKind::Number; P.bIsPoints = true; P.Min = 0.f; P.Max = 10.f; P.Default = 0.f;
+        S.Defs.Add(P);
+        return S;
+    }
 
     TMap<FName, FEngraveParamSet> BuildTable()
     {
@@ -181,14 +200,7 @@ namespace
             S.Defs.Add(MakeNum(TEXT("interval"), TEXT("間隔（秒）"), 0.25f, 60.f, 1.f, TEXT("when"), TEXT("tick")));
             T.Add(TEXT("zone_trigger"), MoveTemp(S));
         }
-        {   // 持續封鎖：封鎖領域內的人施放哪類技能（全部／某元素／某法則）；點數＝優先級加成（領域優先級不高於技能優先級時封不住）
-            FEngraveParamSet S;
-            TArray<FEngraveParamOption> Opts; Opts.Add({ FName(TEXT("all")), TEXT("所有技能"), 4 });
-            for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
-            S.Defs.Add(MakeMenu(TEXT("block"), TEXT("封鎖"), MoveTemp(Opts), TEXT("all")));
-            S.Defs.Add(MakePoints(TEXT("優先級加成"), 0.f, 10.f, 0.f));
-            T.Add(TEXT("zone_block"), MoveTemp(S));
-        }
+        T.Add(TEXT("zone_block"), BuildZoneBlock());
         {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
             FEngraveParamSet S;
             FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
@@ -198,15 +210,22 @@ namespace
         return T;
     }
 
-    const TMap<FName, FEngraveParamSet>& Table()
+    TMap<FName, FEngraveParamSet>& Table()
     {
-        static const TMap<FName, FEngraveParamSet> T = BuildTable();
+        static TMap<FName, FEngraveParamSet> T = BuildTable();   // 非 const：持續封鎖的 MP 選單會在登記表變動時重建（見 Find）
         return T;
     }
 }
 
 const FEngraveParamSet* FEngraveParams::Find(FName EngraveId)
 {
+    if (EngraveId == FName(TEXT("zone_block")))
+    {
+        // MP 類型登記表內容變了（遊戲端啟動後才註冊）就重建選單
+        static int32 LastMpCount = -1;
+        const int32 N = FManaTypeRegistry::Get().GetAll().Num();
+        if (N != LastMpCount) { LastMpCount = N; Table().Add(EngraveId, BuildZoneBlock()); }
+    }
     return Table().Find(EngraveId);
 }
 

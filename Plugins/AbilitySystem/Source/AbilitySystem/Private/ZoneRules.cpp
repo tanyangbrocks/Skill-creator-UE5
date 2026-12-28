@@ -69,9 +69,19 @@ TArray<FName> FZoneRules::SkillKeysFromEngraveIds(const TArray<FName>& EngraveId
     return Keys;
 }
 
+TArray<FName> FZoneRules::MpKeysFromSpell(const FSpellArray& Spell)
+{
+    TArray<FName> Keys;
+    for (const FSpellSlot& S : Spell.Slots)
+        if (!S.ManaTypeKey.IsNone()) Keys.AddUnique(FName(*(TEXT("mp:") + S.ManaTypeKey.ToString())));
+    if (Spell.BaseMpCost > 0.f) Keys.AddUnique(FName(TEXT("mp_any")));
+    return Keys;
+}
+
 bool FZoneRules::KeyCovers(FName RuleKey, const TArray<FName>& SkillKeys)
 {
     if (RuleKey.IsNone()) return false;
+    if (RuleKey == FName(TEXT("mp_all"))) return SkillKeys.Contains(FName(TEXT("mp_any")));
     return RuleKey == FName(TEXT("all")) || SkillKeys.Contains(RuleKey);
 }
 

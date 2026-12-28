@@ -102,6 +102,14 @@ bool FZoneRulesBlockTest::RunTest(const FString&)
         TestTrue(TEXT("取出 fire、time，重複與其他刻印不算"), K.Num() == 2 && K.Contains(FName(TEXT("fire"))) && K.Contains(FName(TEXT("time"))));
         TestTrue(TEXT("all 涵蓋沒有元素的技能；fire 不涵蓋沒元素的技能"), FZoneRules::KeyCovers(TEXT("all"), {}) && !FZoneRules::KeyCovers(TEXT("fire"), {}) && FZoneRules::KeyCovers(TEXT("fire"), K));
     }
+    {   // 封鎖 MP：所有 MP、某一種 MP 類型
+        FSpellArray Sp; Sp.BaseMpCost = 5.f; FSpellSlot S1; S1.ManaTypeKey = TEXT("mo_fa"); Sp.Slots.Add(S1);
+        const TArray<FName> K = FZoneRules::MpKeysFromSpell(Sp);
+        TestTrue(TEXT("技能用魔法：mp:mo_fa、mp_any"), K.Contains(FName(TEXT("mp:mo_fa"))) && K.Contains(FName(TEXT("mp_any"))));
+        TestTrue(TEXT("所有 MP 涵蓋用到 MP 的技能；某一種 MP 只涵蓋用那種的"),
+            FZoneRules::KeyCovers(TEXT("mp_all"), K) && FZoneRules::KeyCovers(TEXT("mp:mo_fa"), K) && !FZoneRules::KeyCovers(TEXT("mp:wu_dao"), K));
+        TestFalse(TEXT("沒有 MP 消耗的技能不被「所有 MP」涵蓋"), FZoneRules::KeyCovers(TEXT("mp_all"), {}));
+    }
     {   // 優先級：技能優先級「不高於」領域才被擋（設計稿 §11.3）
         const TArray<FZoneBlockRule> R = { Rule(1, 1, 2, TEXT("fire")) };
         const TArray<FName> Fire = { FName(TEXT("fire")) };

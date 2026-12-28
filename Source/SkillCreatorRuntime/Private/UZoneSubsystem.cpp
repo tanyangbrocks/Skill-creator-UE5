@@ -148,7 +148,7 @@ bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>
     if (Hit == INDEX_NONE) return false;
     const FZone& Z = *Src[Hit];
     OutWhy = FString::Printf(TEXT("領域封鎖：%s的「%s」封鎖了%s"), Z.OwnerActor.IsValid() ? *Z.OwnerActor->GetName() : TEXT("?"),
-                             Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"), Z.State.Config.BlockKey == FName(TEXT("all")) ? TEXT("所有技能") : *Z.State.Config.BlockKey.ToString());
+                             Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"), Z.State.Config.BlockKey == FName(TEXT("all")) ? TEXT("所有技能") : Z.State.Config.BlockKey == FName(TEXT("mp_all")) ? TEXT("所有 MP") : *Z.State.Config.BlockKey.ToString());
     return true;
 }
 
@@ -169,7 +169,7 @@ TArray<UZoneSubsystem::FZoneInfo> UZoneSubsystem::GetZonesAffecting(const IComba
         I.TimeLeft = Z.State.Config.Life == EZoneLife::Timed ? FMath::Max(0.f, Z.State.Remaining) : -1.f;
         if (!Z.State.Config.BlockKey.IsNone())
         {
-            I.BlockText = Z.State.Config.BlockKey == FName(TEXT("all")) ? FString(TEXT("封鎖所有技能")) : FString::Printf(TEXT("封鎖 %s"), *Z.State.Config.BlockKey.ToString());
+            I.BlockText = Z.State.Config.BlockKey == FName(TEXT("all")) ? FString(TEXT("封鎖所有技能")) : Z.State.Config.BlockKey == FName(TEXT("mp_all")) ? FString(TEXT("封鎖所有 MP")) : FString::Printf(TEXT("封鎖 %s"), *Z.State.Config.BlockKey.ToString());
             if (!I.bMine)
             {
                 FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey;
