@@ -76,6 +76,8 @@ public:
         FName Tag;                   // 這個技能的執行標記（FExecutionContext::OwnerTag）
         float GatherPct = -1.f;      // 集氣進度 0～1（要集齊能量才能發動的技能由外部系統更新）；< 0＝這個技能沒有集氣
         bool  bInit = false;
+        bool  bToggledOn = false;            // 開關切換：目前是開著的（只是記號，真正有沒有在跑看 Runner）
+        bool  bToggleDefaultApplied = false; // 開關切換：「預設開啟」已經處理過（只在裝備後第一次自動開，之後交給玩家）
         // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
         bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
     };
@@ -119,12 +121,20 @@ private:
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放
-    // 宣告型技能的宣告窗口（2026-12-28）：施放（已扣 MP）後先等 DeclareWindowSec 秒才放出效果；窗口內施法者移速 −30%，
-    // 被擊退或被〔打斷〕打斷就取消（不退 MP），進入 DeclareInterruptCooldown 秒短冷卻。只有發動類型明確是「宣告型」的技能有窗口；
+    // 宣告型技能的宣告窗口（2026-12-28）：施放（已扣 MP）後先等宣告窗口（改造設定 DeclareWindowSec，預設 0.5 秒）才放出效果；窗口內不降移速，
+    // 被擊退或被〔打斷〕打斷就取消（不退 MP），進入 DeclareInterruptCooldown 秒短冷卻。窗口長度由改造刻印〔宣告窗口〕決定（預設 0.5 秒），窗口期間不降移速（你 2026-12-28 決定）。只有發動類型明確是「宣告型」的技能有窗口；
     // 即時型、持續型、沒標發動類型的（例如 NPC 範本）沒有。連鎖反制（對手在窗口內加入連鎖堆疊）是另一個大系統，還沒做。
-    static constexpr float DeclareWindowSec          = 0.5f;   // 【我補的】設計稿標準區間 0.3～0.7 秒；玩家自訂窗口長度（限制換點）之後再做
     static constexpr float DeclareInterruptCooldown  = 1.0f;   // 【我補的】設計稿只寫「短暫冷卻」
     float DeclareRemaining = 0.f;
+    float ToggleDefaultTimer = 0.f;
+    // 附加標記：命中時在目標身上跑一個定義圖騰的執行（跟著目標移動、可疊加；沒做重複就只跑一次）
+    struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; };
+    TArray<FMarkRun> MarkRuns;
+    int32 MarkSerial = 0;
+    static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
+    TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）
+    void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell);
+    void TickMarks();
     // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
     bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants);
     bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
@@ -189,6 +199,9 @@ private:
         TArray<TPair<FName, float>> Statuses;
         // 附加狀態持續時間（2026-12-28）：狀態選單值（Stun、Burn…Slow）→ 秒數；有設就用，沒設用各狀態自己的預設
         TMap<FName, float> StatusTime;
+        // 附加標記（2026-12-28）：定義圖騰名稱；命中時在目標身上開始執行該定義圖騰。OwnerSpell＝所屬技能（ReadModsAll 才填，其餘用最近一次施放的技能）
+        TArray<FName> Marks;
+        TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
         float RedDotTick = 0.f;            // 紅色持續傷害：每跳固定傷害（每秒一跳）

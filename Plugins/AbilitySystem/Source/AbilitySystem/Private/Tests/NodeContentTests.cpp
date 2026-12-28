@@ -559,6 +559,16 @@ bool FNodeContentTest_AttachState::RunTest(const FString&)
     TestTrue(TEXT("無敵 → green_invincible"), Id == FName(TEXT("green_invincible")));
     TestFalse(TEXT("不在選單的值：失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Nope")), Id, Err));
     TestTrue(TEXT("減速 → red_slow"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 3.f, TEXT("Slow")), Id, Err) && Id == FName(TEXT("red_slow")));
+    for (const FName& S : FNodeContentLowering::DeclareWindowOptions())
+        TestTrue(*FString::Printf(TEXT("宣告窗口 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("blue_declare_window"), 2.f, *S.ToString()), Id, Err) && SkillModify::IsModifyEngraveId(Id));
+    for (const FName& S : FNodeContentLowering::ToggleOptions())
+        TestTrue(*FString::Printf(TEXT("開關切換 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("blue_toggle"), 1.f, *S.ToString()), Id, Err) && SkillModify::IsModifyEngraveId(Id));
+    {
+        FEngraveData Short = *FTotemLibrary::FindEngraving(TEXT("blue_declare_window_short")); Short.Points = 4;
+        FEngraveData Long  = *FTotemLibrary::FindEngraving(TEXT("blue_declare_window_long"));  Long.Points = 5;
+        TestTrue(TEXT("縮短 4 點＝0.3 秒"), FMath::IsNearlyEqual(Short.CalculateEffect(), 0.3f, 0.001f));
+        TestTrue(TEXT("拉長 5 點＝1.0 秒，且是返還點數"), FMath::IsNearlyEqual(Long.CalculateEffect(), 1.0f, 0.001f) && Long.TotalAbilityPointCost() < 0);
+    }
     TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
     TestEqual(TEXT("附加狀態持續時間選單 10 項（不含即死）"), FNodeContentLowering::StatusTimeOptions().Num(), 10);
     for (const FName& S : FNodeContentLowering::StatusTimeOptions())

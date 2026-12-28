@@ -747,6 +747,26 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 					]
 			];
 	}
+	else if (M.Id == "green_mark")
+	{
+		// 附加標記：選同一技能內的定義圖騰（跟〔呼叫〕一樣，定義出來選單就會出現）；名稱存在 Text
+		const std::vector<std::string> Defs = SkEd::DefineNames(Doc->Graph);
+		if (Defs.empty())
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("尚無定義圖騰"))).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
+		}
+		else
+		{
+			TArray<FSkEdPickItem> Names;
+			FSkEdPickItem None; None.Value = TEXT(""); None.Label = TEXT("（未選）"); None.IconKey = TEXT("flow_call"); Names.Add(None);
+			for (const std::string& Nm : Defs) { FSkEdPickItem P; P.Value = Str(Nm); P.Label = Str(Nm); P.IconKey = TEXT("flow_call"); Names.Add(P); }
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SSkEdIconSelect).Items(Names).Current(Str(M.Text)).Size(22.f).Ring(Col)
+						.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(V2); }); }))
+				];
+		}
+	}
 	else
 	H->AddSlot().AutoWidth().VAlign(VAlign_Center)
 		[

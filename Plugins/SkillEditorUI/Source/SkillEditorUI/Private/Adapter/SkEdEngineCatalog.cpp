@@ -48,6 +48,8 @@ namespace SkEd
 			if (Id == "red_dot") return "持續傷害";
 			if (Id == "red_dot_rate") return "持續傷害頻率";
 			if (Id == "attach_status_time") return "附加狀態持續時間";
+			if (Id == "blue_declare_window") return "宣告窗口";
+			if (Id == "blue_toggle") return "開關切換";
 			if (Id == "green_heal") return "單次回復";
 			if (Id == "green_hot") return "持續回復";
 			if (Id == "green_hot_rate") return "持續回復頻率";
@@ -80,6 +82,8 @@ namespace SkEd
 			if (Id == "green_heal" || Id == "green_hot") return &FNodeContentLowering::HealKindOptions();
 			if (Id == "green_hot_rate") return &FNodeContentLowering::RedDotRateOptions();
 			if (Id == "attach_status_time") return &FNodeContentLowering::StatusTimeOptions();
+			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
+			if (Id == "blue_toggle") return &FNodeContentLowering::ToggleOptions();
 			if (Id == "blue_multi") return &FNodeContentLowering::StageWindowOptions();
 			if (Id == "yellow_chant") return &FTotemLibrary::ChantModeOptions();
 			if (Id == "red_skill") return &FNodeContentLowering::SkillTransferOptions();
@@ -313,7 +317,7 @@ namespace SkEd
 	std::vector<std::string> FSkEdEngineCatalog::ActionIds() const
 	{
 		static const char* const Ordered[] = {
-			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous", "act_passive_switch",
+			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
 			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_domain_barrier", "act_domain_terrain", "act_domain_weather",
 			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end" };
@@ -332,7 +336,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time", "blue_declare_window", "blue_toggle" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -362,7 +366,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time", "blue_declare_window", "blue_toggle" })
 		{
 			if (FindMod(MergedId))
 			{

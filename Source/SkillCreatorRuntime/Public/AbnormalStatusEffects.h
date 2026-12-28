@@ -37,7 +37,6 @@ namespace AbnormalStatusId
     static const FName Rooted        = TEXT("Rooted");       // 紮根（行動封鎖、技能可用；被火傷或單次大傷害解除）
     static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
     static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
-    static const FName Declaring     = TEXT("Declaring");     // 宣告中（2026-12-28；宣告型技能的宣告窗口，移速 −30%）
     static const FName Slow          = TEXT("Slow");          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
@@ -368,16 +367,6 @@ public:
     float GetAttackPenalty()      const override { return 0.1f; }
     float GetSpeedPenalty()       const override { return 0.1f; }
     float GetAttackSpeedPenalty() const override { return 0.1f; }
-};
-
-// 宣告中（2026-12-28；docs/plan-ability-system.md §11.6「宣告型：蓄力中移速降低 30%、可被打斷」；施法者自己的狀態，窗口結束或被打斷就移除）
-class FDeclaringStatus final : public FAbnormalStatusEffect
-{
-public:
-    explicit FDeclaringStatus(float Duration = 0.5f) { RemainingDuration = Duration; }
-    FName GetStatusId()    const override { return AbnormalStatusId::Declaring; }
-    FText GetDisplayName() const override { return FText::FromString(TEXT("宣告中")); }
-    float GetSpeedPenalty() const override { return 0.3f; }
 };
 
 // 減速（2026-12-28 使用者定案；取代舊的〔減速〕刻印）：可疊 10 層，每層移動速度 −10%，預設持續 5 秒（附加時可設定秒數）

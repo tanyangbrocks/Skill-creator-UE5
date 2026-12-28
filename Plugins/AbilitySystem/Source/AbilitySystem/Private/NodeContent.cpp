@@ -26,6 +26,11 @@ namespace
             Out.Text = M.Text.TrimStartAndEnd();
             Out.Points = (float)SkillChant::PointsFor(Mode, Out.Text);
         }
+        else if (LegacyId == TEXT("green_mark"))
+        {
+            Out.Text = M.Text.TrimStartAndEnd();   // 附加標記：Text＝定義圖騰的名稱（沿用咒語文字的欄位傳到執行端）
+            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒選定義圖騰"); return false; }
+        }
         return true;
     }
 
@@ -259,6 +264,16 @@ const TArray<FName>& FNodeContentLowering::NegativeCostOptions()
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::NegativeCostStatuses()) O.Add(I.Option); return O; }();
     return V;
 }
+const TArray<FName>& FNodeContentLowering::DeclareWindowOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("short")), FName(TEXT("long")) };
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::ToggleOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("on")), FName(TEXT("off")) };
+    return V;
+}
 const TArray<FName>& FNodeContentLowering::StatusTimeOptions()
 {
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StatusTimeKinds()) O.Add(I.Option); return O; }();
@@ -289,6 +304,8 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("green_heal") || MergedId == TEXT("green_hot")) return HealKindOptions();
     if (MergedId == TEXT("green_hot_rate"))    return RedDotRateOptions();
     if (MergedId == TEXT("attach_status_time")) return StatusTimeOptions();
+    if (MergedId == TEXT("blue_declare_window")) return DeclareWindowOptions();
+    if (MergedId == TEXT("blue_toggle"))        return ToggleOptions();
     if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
     return Empty;
 }
@@ -396,7 +413,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
           || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res")
-          || Id == TEXT("green_heal") || Id == TEXT("green_hot") || Id == TEXT("green_hot_rate") || Id == TEXT("attach_status_time"))
+          || Id == TEXT("green_heal") || Id == TEXT("green_hot") || Id == TEXT("green_hot_rate") || Id == TEXT("attach_status_time")
+          || Id == TEXT("blue_declare_window") || Id == TEXT("blue_toggle"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
         const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);
@@ -569,7 +587,15 @@ FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, c
                     if (!ResolveModifier(M, LegacyId, Err))
                         R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造：%s"), *Err)));
                     else if (!SkillModify::IsModifyEngraveId(LegacyId))
-                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消），不能放「%s」"), *LegacyId.ToString())));
+                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消、宣告窗口、開關切換），不能放「%s」"), *LegacyId.ToString())));
+                    else if (LegacyId.ToString().StartsWith(TEXT("blue_toggle")) && Graph.Form != ESpellForm::Passive)
+                        R.Issues.Add(ContentIssue(N.Id, TEXT("「開關切換」只能用在被動技能（先把技能的形態設成被動）")));
+                    else if (LegacyId.ToString().StartsWith(TEXT("blue_declare_window")) && Graph.Form != ESpellForm::Declare)
+                    {
+                        FGraphIssue W = ContentIssue(N.Id, TEXT("「宣告窗口」只對宣告型技能有作用（目前技能不是宣告型）"));
+                        W.Severity = EGraphIssueSeverity::Warning;
+                        R.Issues.Add(W);
+                    }
                 }
             // 改造圖騰只對能量圖騰有作用；掛在定義圖騰上目前不支援（警告）
             int32 OwnerId = Graph.FindParent(N.Id);
@@ -615,6 +641,9 @@ FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Gra
         else if (S == TEXT("blue_chargeable"))    Cfg.MaxCharges   = FMath::Max(1, Value);   // 點數＝次數上限
         else if (S == TEXT("blue_no_interrupt"))  Cfg.bNoInterrupt = true;
         else if (S == TEXT("blue_quick_cancel"))  Cfg.bQuickCancel = true;
+        else if (S.StartsWith(TEXT("blue_declare_window")))
+            Cfg.DeclareWindowSec = FMath::Clamp(Copy.CalculateEffect(), 0.05f, 3.f);   // 縮短：0.5−0.05×點；拉長：0.5＋0.1×點
+        else if (S.StartsWith(TEXT("blue_toggle"))) { Cfg.bToggle = true; Cfg.bToggleDefaultOn = (S == TEXT("blue_toggle_on")); }
     }
     return Cfg;
 }

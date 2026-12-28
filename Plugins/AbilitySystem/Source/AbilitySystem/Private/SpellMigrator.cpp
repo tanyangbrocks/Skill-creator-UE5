@@ -228,7 +228,7 @@ namespace
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("attach_status_time_"), TEXT("green_hot_rate_"), TEXT("green_hot_"), TEXT("green_heal_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("attach_status_time_"), TEXT("blue_declare_window_"), TEXT("blue_toggle_"), TEXT("green_hot_rate_"), TEXT("green_hot_"), TEXT("green_heal_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

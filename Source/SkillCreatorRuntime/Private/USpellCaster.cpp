@@ -138,6 +138,13 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         Runner.PruneByTag(St.Tag, /*bRefund=*/false);
         return true;
     }
+    // 開關切換（只有被動技能）：開著時再按一次就關閉（不退 MP）；關著時往下走＝開啟
+    if (St.Cfg.bToggle && Runner.CountByTag(St.Tag) > 0)
+    {
+        Runner.PruneByTag(St.Tag, /*bRefund=*/false);
+        St.bToggledOn = false;
+        return true;
+    }
     // 新的一串（不是接著上一段）：有次數儲存的技能要有次數才能開始；有集氣的要集滿
     const bool bNewSession = !St.Stage.IsActive();
     if (bNewSession && St.GatherPct >= 0.f && St.GatherPct < 1.f) return false;
@@ -180,6 +187,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
+    if (St.Cfg.bToggle) St.bToggledOn = true;
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
     // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
     const int32 StageNo = St.Stage.Press();
@@ -197,6 +205,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     for (const FSpellMods::FHeal& H : YellowMods.Hots)  ScheduleHot(H, YellowMods.HotDuration, YellowMods.HotInterval);
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
+    CurrentCastSpell   = MakeShared<FSpellArray>(Spell);
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
     CurrentCastMana    = NAME_None;
     for (const FName& K : Spell.GetUsedManaTypes()) { CurrentCastMana = K; break; }
@@ -210,7 +219,8 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (StageNo == 1 && Spell.ActivationType == EAbilityActivationType::Declare)
     {
         TArray<TUniquePtr<FBlockNode>> WaitBlocks;
-        FWaitArgs WA; WA.Duration = FNumRef::Lit(DeclareWindowSec);
+        const float Window_Sec = FMath::Clamp(St.Cfg.DeclareWindowSec, 0.05f, 3.f);   // 玩家用〔宣告窗口〕改造刻印自訂；沒設＝0.5 秒
+        FWaitArgs WA; WA.Duration = FNumRef::Lit(Window_Sec);
         TUniquePtr<FBlockNode> WB = MakeUnique<FBlockNode>();
         WB->Type = EBlockType::Wait;
         WB->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FWaitArgs>(WA));
@@ -227,14 +237,9 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 USpellCaster* Self = WeakThis.Get();
                 if (!Self) return;
                 Self->DeclareRemaining = 0.f;
-                if (ISpellCasterHost* H = Self->GetHost())
-                    if (USpecialStatusComponent* SS = H->HostCombatant().GetSpecialStatusComp())
-                        SS->RemoveStatus(AbnormalStatusId::Declaring, H->HostCombatant().AsElementalTarget());
                 Self->FinishCast(*SpellCopy, *CodeCopy, StageNo, TotalMpCost, *ChantCopy);
             };
-            DeclareRemaining = DeclareWindowSec;
-            if (USpecialStatusComponent* SS = Host->HostCombatant().GetSpecialStatusComp())
-                SS->ApplyStatus(MakeUnique<FDeclaringStatus>(DeclareWindowSec), Host->HostCombatant().AsElementalTarget());
+            DeclareRemaining = Window_Sec;
             Runner.Submit(MoveTemp(Window), 0.f);
             return true;
         }
@@ -646,6 +651,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_mark")      { if (!E.ChantText.IsEmpty()) M.Marks.AddUnique(FName(*E.ChantText)); }
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
         else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
@@ -735,7 +741,9 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
     FSpellSlot All;
     for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
     All.LocalEngravings.Append(Spell.GlobalEngravings);
-    return ReadMods(All);
+    FSpellMods M = ReadMods(All);
+    if (M.Marks.Num() > 0) M.OwnerSpell = MakeShared<FSpellArray>(Spell);   // 只有有標記的才複製（HUD 每幀會讀）
+    return M;
 }
 
 TUniquePtr<FAbnormalStatusEffect> USpellCaster::MakeStatusById(FName Id, float D)
@@ -816,6 +824,46 @@ ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
          : M.bWood ? ESkillElementType::Wood : M.bEarth ? ESkillElementType::Earth : ESkillElementType::None;
 }
 
+void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell)
+{
+    AActor* TA = Target.AsActor();
+    if (!TA || !Target.IsAlive()) return;
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+    const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
+    if (!Code || Code->IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Mark] 技能「%s」找不到定義圖騰「%s」（或內容是空的），標記沒有效果"), *Spell.Name, *DefineName.ToString());
+        return;
+    }
+    int32 Same = 0;
+    for (const FMarkRun& R : MarkRuns) if (R.Target.Get() == TA && R.Define == DefineName) ++Same;
+    if (Same >= MaxMarkStacksPerTarget) return;
+    TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
+    if (!Ctx) return;
+    const FName Tag(*FString::Printf(TEXT("mark_%d"), ++MarkSerial));
+    Ctx->OwnerTag = Tag;
+    Ctx->DefineDepth = 1;
+    Ctx->FixedOrigin = GridToVec(Target.GetPosition());   // 之後每幀跟著目標（TickMarks）
+    Runner.Submit(MoveTemp(Ctx), 0.f);
+    FMarkRun Run; Run.Tag = Tag; Run.Target = TA; Run.Define = DefineName;
+    MarkRuns.Add(Run);
+}
+
+void USpellCaster::TickMarks()
+{
+    if (MarkRuns.IsEmpty()) return;
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    for (int32 i = MarkRuns.Num() - 1; i >= 0; --i)
+    {
+        FExecutionContext* Ctx = Runner.FindByTag(MarkRuns[i].Tag);
+        if (!Ctx) { MarkRuns.RemoveAt(i); continue; }   // 定義圖騰跑完了
+        AActor* A = MarkRuns[i].Target.Get();
+        ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
+        if (!T || !T->IsAlive()) { Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }   // 目標沒了，標記跟著消失
+        Ctx->FixedOrigin = GridToVec(T->GetPosition());   // 跟著目標移動
+    }
+}
+
 void USpellCaster::ApplyHeal(FName Kind, float Amount)
 {
     ISpellCasterHost* Host = GetHost();
@@ -854,6 +902,12 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
     // 附加狀態選單：這裡只負責「命中時呼叫該異常狀態」，狀態本身的效果由 USpecialStatusComponent／各 FAbnormalStatusEffect 實作。
     // 持續時間／機率／強度都取自刻印效果值（設定集：暈眩、結凍＝持續時間；燒傷、流血＝強度；石化、恐懼、麻痺、即死＝機率）。
     if (!Target.IsAlive()) return;
+    // 附加標記：命中的當下開始執行選定的定義圖騰，附在目標身上
+    for (const FName& Def : M.Marks)
+    {
+        const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
+        if (Owner.IsValid()) StartMark(Target, Def, *Owner);
+    }
     // 打斷：對方正在放的技能（含宣告型的宣告、詠唱）被打斷；「不可打斷」的施放中技能擋得住（NotifyInterrupted 在對方下一次 Tick 才判斷）
     if (M.bInterrupt && Target.AsActor())
         if (USpellCaster* TargetCaster = Target.AsActor()->FindComponentByClass<USpellCaster>())
@@ -1582,13 +1636,33 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
             {
                 DeclareRemaining = 0.f;
                 CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
-                if (ISpellCasterHost* H = GetHost())
-                    if (USpecialStatusComponent* SS = H->HostCombatant().GetSpecialStatusComp())
-                        SS->RemoveStatus(AbnormalStatusId::Declaring, H->HostCombatant().AsElementalTarget());
             }
-            Runner.PruneAll();   // 不退 MP
+            TSet<FName> KeepToggled;   // 開著的開關切換被動技能不會被擊退關掉
+            for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
+                if (KV.Value.Cfg.bToggle && Runner.CountByTag(KV.Value.Tag) > 0) KeepToggled.Add(KV.Value.Tag);
+            for (const FMarkRun& R : MarkRuns) KeepToggled.Add(R.Tag);   // 附在別人身上的標記不因為自己被擊退而消失
+            Runner.PruneExceptTags(KeepToggled);   // 不退 MP
             for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
                 if (KV.Value.Stage.IsActive()) { KV.Value.Stage.Current = 0; OnSkillSessionEnded(KV.Value); }
+        }
+    }
+    TickMarks();
+    // 開關切換的「預設開啟」：裝備中的被動技能在載入或換組後自動開始一次（每 0.5 秒檢查；MP 不夠就下次再試）
+    ToggleDefaultTimer -= DeltaTime;
+    if (ToggleDefaultTimer <= 0.f)
+    {
+        ToggleDefaultTimer = 0.5f;
+        if (ISpellCasterHost* H = GetHost())
+        if (H->HostCombatant().IsAlive())
+        {
+            FSpellLoadout& Lo = SpellGroups.GetActiveLoadout();
+            for (const FSpellArray& Sp : Lo.Slots)
+            {
+                if (!Sp.IsValid() || !Sp.ModifyConfig.bToggle || !Sp.ModifyConfig.bToggleDefaultOn) continue;
+                FSkillRuntimeState& Ts = GetSkillState(Sp, ReadModsAll(Sp).CdLimit);
+                if (Ts.bToggleDefaultApplied) continue;
+                if (Runner.CountByTag(Ts.Tag) > 0 || TryCast(Sp, CompileSpell(Sp))) Ts.bToggleDefaultApplied = true;
+            }
         }
     }
     // 每個技能的按鍵進度逾時與次數回復

@@ -267,6 +267,13 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("blue_condition_trigger"), TEXT("條件觸發"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_no_interrupt"),      TEXT("不可打斷"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
         Add(TEXT("blue_quick_cancel"),      TEXT("快速取消"), GC::Blue, SC::Linear, 0.1f,  0.f, 2);
+        // 宣告窗口（2026-12-28 你定案：窗口長度要能讓玩家自訂；選單＝縮短／拉長，點數＝調整量）：
+        //  縮短＝窗口 0.5 秒起每點縮 0.05 秒（最短 0.05），點數花掉（越短越難被反制，越貴）；拉長＝每點加 0.1 秒（最長 3 秒），點數返還（限制型）。【數字是我補的，待確認】
+        Add(TEXT("blue_declare_window_short"), TEXT("宣告窗口：縮短"), GC::Blue, SC::Linear, -0.05f, 0.5f, 0);
+        Add(TEXT("blue_declare_window_long"),  TEXT("宣告窗口：拉長"), GC::Blue, SC::Linear,  0.1f,  0.5f, 0, true);
+        // 開關切換（2026-12-28 你定案；原被動的「開關式」動作刻印移到這裡）：只能放在改造圖騰、技能必須是被動；按一下鍵打開、再按一下關閉；選單＝預設開啟／預設關閉
+        Add(TEXT("blue_toggle_on"),   TEXT("開關切換：預設開啟"), GC::Blue, SC::Linear, 0.f, 1.f, 2);
+        Add(TEXT("blue_toggle_off"),  TEXT("開關切換：預設關閉"), GC::Blue, SC::Linear, 0.f, 1.f, 2);
 
         // ── 紅：侵略效果 ── Godot TotemLibrary.cs:106-121
         Add(TEXT("red_stun"),           TEXT("暈眩機率"),     GC::Red, SC::Hyperbolic, 2.0f, 0.f, 4);
@@ -324,6 +331,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_lifesteal"),     TEXT("吸血"),     GC::Green, SC::Hyperbolic, 1.0f, 0.f,  5);
         Add(TEXT("green_invincible"),    TEXT("無敵"),     GC::Green, SC::Linear,     0.f,  1.f,  10);
         Add(TEXT("green_super_armor"),   TEXT("霸體"),     GC::Green, SC::Linear,     0.f,  1.f,  7);
+        // 附加標記（2026-12-28 你定案規則）：選一個同一技能內的定義圖騰（名稱存在刻印文字），命中的當下就開始執行它，跟著目標移動，可疊加；沒做重複就只跑一次
         Add(TEXT("green_mark"),          TEXT("附加標記"), GC::Green, SC::Linear,     0.f,  1.f,  3);
 
         // ── 紫：額外操作 ── Godot TotemLibrary.cs:138-142
