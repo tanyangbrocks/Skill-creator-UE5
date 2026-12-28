@@ -86,6 +86,9 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     // 分池法力：空＝單池（用上面的 MaxMp／MpRegenPerSec，MP 類型只決定傷害防禦類型）；有內容＝每種 MP 類型各自一池，
     // 技能依各類型的消耗分別從對應池扣，缺任何一池就放不出來。此時 MaxMp 不再使用，Mp／MaxMp 只是各池加總（給 AI 與查詢用）。
     TArray<FNPCManaPoolDef> ManaPools;
+    // 連鎖反制（2026-12-28；docs/plan-chain-system.md §六）：看到敵對的玩家宣告了宣告型技能，反應多久、有多大機率連鎖。【數值我補的，待確認】
+    float            ChainReactionSec   = 0.35f;   // 看到對方的層之後多久才出手（秒，實際隨機 ×0.8～1.4；窗口比這短就來不及）
+    float            ChainChance        = 0.5f;    // 每次有機會時連鎖的機率（0＝不連鎖）
     float            SpellRangeUnits    = 10.f;    // 敵對時在這個距離（格）內就會施放技能（投射物）
     // 互動選單與社交（2026-12-27；docs/設定-貨幣與交易.md §十二）【數值我補的，待確認】
     TArray<FName>    MenuOptions        = { TEXT("Talk"), TEXT("Trade"), TEXT("Quest"), TEXT("Gift"), TEXT("Inspect"), TEXT("Spar"), TEXT("Threaten"), TEXT("Steal"), TEXT("Recruit"), TEXT("Info"), TEXT("Leave") };

@@ -61,6 +61,8 @@ public:
 
     // 選中 SlotIndex 並嘗試施放（M-9 接 SpellCompiler；M-5 空 Code）
     void TryCastSlot(int32 SlotIndex);
+    // 這個技能帶不帶〔無效化〕（連鎖）；NPC 的連鎖反制 AI 用它挑「能反制的」技能
+    static bool CanNegateChain(const FSpellArray& Spell);
 
     // 取消所有執行中的技能整構（對應 plan-player-actions.md H 鍵）
     void CancelAll() { Runner.PruneAll(); }

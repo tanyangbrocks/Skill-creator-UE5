@@ -1859,6 +1859,11 @@ bool USpellCaster::IsCastingNoInterrupt() const
     return false;
 }
 
+bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
+{
+    return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
+}
+
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
 {
     TArray<FName> Ids;
