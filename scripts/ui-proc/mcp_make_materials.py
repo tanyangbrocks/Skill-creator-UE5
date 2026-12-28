@@ -5,7 +5,7 @@ P = '/Game/VFX/'
 M = 'EditorToolset.MaterialToolset'
 O = 'EditorToolset.ObjectToolset'
 
-async def mk(name, code, scalars, vectors):
+async def mk(name, code, scalars, vectors, textures=()):
     """scalars: [(名稱, 預設)], vectors: [(名稱, (r,g,b))]；Custom 輸入順序為 UV、T、再依序 scalars、vectors。"""
     path = P + name + '.' + name
     mat = {'refPath': path}
@@ -30,6 +30,10 @@ async def mk(name, code, scalars, vectors):
     for n, c in vectors:
         e = await add('MaterialExpressionVectorParameter', -500, y); y += 120
         await call_tool(O + '.SetProperties', instance={'refPath': e}, values=json.dumps({'ParameterName': n, 'DefaultValue': {'R': c[0], 'G': c[1], 'B': c[2], 'A': 1.0}}))
+        ins.append((n, e))
+    for n, tp in textures:
+        e = await add('MaterialExpressionTextureObjectParameter', -500, y); y += 120
+        await call_tool(O + '.SetProperties', instance={'refPath': e}, values=json.dumps({'ParameterName': n, 'Texture': {'refPath': tp}}))
         ins.append((n, e))
     await call_tool(O + '.SetProperties', instance={'refPath': custom}, values=json.dumps({'Description': name, 'OutputType': 'CMOT_Float4', 'Code': code}))
     await call_tool(O + '.SetProperties', instance={'refPath': custom}, values='{"Inputs":[]}')
@@ -126,8 +130,8 @@ a = max(a, inside * mid * 0.95);
 return float4(lerp(col * 0.35, col, saturate(lq + mid)), a);
 '''
 
-out = {}
-out['mp'] = await mk('M_UI_MpArc', MP, [('Fill', 0.7)], [])
-out['surv'] = await mk('M_UI_SurvivalFill', SURV, [('Fill', 0.6), ('Aspect', 7.0)], [('Tint', (0.75, 0.9, 0.2))])
-out['temp'] = await mk('M_UI_SurvivalTemp', TEMP, [('Temp', 0.3), ('Aspect', 7.0)], [('Hot', (1.0, 0.55, 0.2)), ('Cold', (0.25, 0.55, 1.0))])
-out
+if globals().get('BUILD_HUD', True):
+    out = {}
+    out['mp'] = await mk('M_UI_MpArc', MP, [('Fill', 0.7)], [])
+    out['surv'] = await mk('M_UI_SurvivalFill', SURV, [('Fill', 0.6), ('Aspect', 7.0)], [('Tint', (0.75, 0.9, 0.2))])
+    out['temp'] = await mk('M_UI_SurvivalTemp', TEMP, [('Temp', 0.3), ('Aspect', 7.0)], [('Hot', (1.0, 0.55, 0.2)), ('Cold', (0.25, 0.55, 1.0))])
