@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-14_personal-panel",
+  "item": "T 面板：個人資訊",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: IN-GAME PERSONAL / T PANEL visual design. Retain original four top tabs 個人資訊面板 / 職業能力 / 技能創建空間 / 內部空間, upper-right 引導 / 圖鑑 / 設定. Original left info lists character stats grouped 生命/法力, 戰鬥, 防禦, 機動, 裝備, 天賦; HP100 MP100, HP回復0.0/s MP回復8.0/s, 爆率5%, 爆傷倍率x1.5, 移速x1.00 攻速x1.00, 命中100%, seven base stats 50. Preserve these as available, don't invent inventory/items/portraits/stat radar. Large original unused area remains empty elegant translucent dark energy space with a few quiet geometry forms. Fill no fake feature content. Replace solid white giant sheet with light nonphysical deep-indigo veil; retain visible real voxel world at screen margins / subtly through veil. Strong readability, small upper-right ruyi on stat cluster and header, faint mesh, edge-only small wisps, restrained glow.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/14_personal-panel.webp",
+  "reference_images": [
+    "../../sources/14_personal-panel.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+  "source_generated_filename": "exec-ca668ea5-e580-4f96-902c-86df475b4573.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-29",
+  "latest_correction": "T面板包含個人資訊、職業能力、技能創建空間、內部空間，明確用A；HUD/地圖/NPC/小彈窗用B。HUD採v2及三張局部細節，不用舊平紅HP、純色生存條或未換框左面板。",
+  "images": [
+    {
+      "id": "A_open-dream",
+      "style": "Style A",
+      "image": "styles/A/A_open-dream.png",
+      "metadata": "styles/A/A_open-dream.json",
+      "source": null,
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+    },
+    {
+      "id": "A_cloud-ink",
+      "style": "Style A",
+      "image": "styles/A/A_cloud-ink.png",
+      "metadata": "styles/A/A_cloud-ink.json",
+      "source": null,
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+    },
+    {
+      "id": "A_editor-basis",
+      "style": "Style A",
+      "image": "styles/A/A_editor-basis.png",
+      "metadata": "styles/A/A_editor-basis.json",
+      "source": null,
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+    },
+    {
+      "id": "A_01_title",
+      "style": "Style A",
+      "image": "styles/A/A_01_title.png",
+      "metadata": "styles/A/A_01_title.json",
+      "source": "sources/01_title.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_02_character-select",
+      "style": "Style A",
+      "image": "styles/A/A_02_character-select.png",
+      "metadata": "styles/A/A_02_character-select.json",
+      "source": "sources/02_character-select.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_03_character-delete",
+      "style": "Style A",
+      "image": "styles/A/A_03_character-delete.png",
+      "metadata": "styles/A/A_03_character-delete.json",
+      "source": "sources/03_character-delete.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_05_character-review",
+      "style": "Style A",
+      "image": "styles/A/A_05_character-review.png",
+      "metadata": "styles/A/A_05_character-review.json",
+      "source": "sources/05_character-review.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_07_world-create",
+      "style": "Style A",
+      "image": "styles/A/A_07_world-create.png",
+      "metadata": "styles/A/A_07_world-create.json",
+      "source": "sources/07_world-create.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_08_world-generating",
+      "style": "Style A",
+      "image": "styles/A/A_08_world-generating.png",
+      "metadata": "styles/A/A_08_world-generating.json",
+      "source": "sources/08_world-generating.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_14_personal-panel",
+      "style": "Style A",
+      "image": "styles/A/A_14_personal-panel.png",
+      "metadata": "styles/A/A_14_personal-panel.json",
+      "source": "sources/14_personal-panel.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_15_skill-space",
+      "style": "Style A",
+      "image": "styles/A/A_15_skill-space.png",
+      "metadata": "styles/A/A_15_skill-space.json",
+      "source": "sources/15_skill-space.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "A_17_energy-picker",
+      "style": "Style A",
+      "image": "styles/A/A_17_energy-picker.png",
+      "metadata": "styles/A/A_17_energy-picker.json",
+      "source": "sources/17_energy-picker.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "B_10_hud-explore",
+      "style": "Style B",
+      "image": "styles/B/B_10_hud-explore.png",
+      "metadata": "styles/B/B_10_hud-explore.json",
+      "source": "sources/10_hud-explore.png",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "status": "superseded_reference_only",
+      "superseded_by": "B_10_hud-explore_v2"
+    },
+    {
+      "id": "B_12_shape",
+      "style": "Style B",
+      "image": "styles/B/B_12_shape.png",
+      "metadata": "styles/B/B_12_shape.json",
+      "source": "sources/12_shape.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "B_13_map",
+      "style": "Style B",
+      "image": "styles/B/B_13_map.png",
+      "metadata": "styles/B/B_13_map.json",
+      "source": "sources/13_map.webp",
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+    },
+    {
+      "id": "B_NPC_basis",
+      "style": "Style B",
+      "image": "styles/B/B_NPC_basis.png",
+      "metadata": "styles/B/B_NPC_basis.json",
+      "source": null,
+      "approval_status": "使用者明確說此版可當Style B；未宣稱每個文字、控制項與尺寸都已驗收"
+    },
+    {
+      "id": "B_detail_HP-MP_v1",
+      "style": "Style B",
+      "image": "styles/B/B_detail_HP-MP_v1.png",
+      "metadata": "styles/B/B_detail_HP-MP_v1.json",
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+    },
+    {
+      "id": "B_detail_survival_v1",
+      "style": "Style B",
+      "image": "styles/B/B_detail_survival_v1.png",
+      "metadata": "styles/B/B_detail_survival_v1.json",
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+    },
+    {
+      "id": "B_detail_left-panel_v1",
+      "style": "Style B",
+      "image": "styles/B/B_detail_left-panel_v1.png",
+      "metadata": "styles/B/B_detail_left-panel_v1.json",
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+    },
+    {
+      "id": "B_10_hud-explore_v2",
+      "style": "Style B",
+      "image": "styles/B/B_10_hud-explore_v2.png",
+      "metadata": "styles/B/B_10_hud-explore_v2.json",
+      "approval_status": "已依最新要求生成，待使用者審閱"
+    }
+  ],
+  "excluded": [
+    "誤生成B版個人資訊T面板",
+    "誤生成B版技能創建空間T面板",
+    "舊Style A的主世界HUD/地圖/形狀面板/NPC試套",
+    "過厚銅框Style B早期試稿"
+  ]
+}

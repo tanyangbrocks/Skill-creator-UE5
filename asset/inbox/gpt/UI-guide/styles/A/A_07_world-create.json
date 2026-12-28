@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-07_world-create",
+  "item": "創建世界",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Preserve heading 創建世界, 返回 under heading, 世界名稱 input with 新世界, 種子碼 input placeholder 留空則隨機生成, bottom-right 確認創建世界 fully visible and uncropped. Fine projected fields and small top-right ruyi curls. Preserve simple two-field screen, no invented difficulty / biome settings. Dark central breathing space, mist at edges, suspended abstract geometry.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/07_world-create.webp",
+  "reference_images": [
+    "../../sources/07_world-create.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+  "source_generated_filename": "exec-0792df09-c5e9-40d1-8468-103aff6d60cf.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

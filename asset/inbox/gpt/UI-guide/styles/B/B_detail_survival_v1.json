@@ -1,0 +1,37 @@
+{
+  "task": "B_detail_survival_v1",
+  "item": "五條獨立框生存能量槽局部",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create a SINGLE CLOSE-UP GAME UI COMPONENT concept, isolated on genuine TRANSPARENT BACKGROUND, no game scenery, no background gradient, no comparison sheet. STYLE B: exquisite lightweight aged handmade arcane artifact with incomprehensibly advanced energy geometry. Very slender satin aged bronze / warm palladium-copper physical segmented openwork frame, finely chased microengraving, gentle worn edge highlights, delicate incised upper-right RUYI CLOUD gesture. NOT chunky medal, heavy ornate gold, plastic neon rim or thick shadow. A thin independent inner geometric light layer, faint projected grid and small energy bridges across structural gaps make advanced technology visible. Main colors midnight indigo/violet membranes, warm peach-orange micro accents, subtle pale cyan-white technology. Fine craft and energy both clearly visible, practical readable game interface, frontal view, entire component uncropped including all glow. INPUT1 supplies current overall HUD context and placement only, INPUT2 supplies APPROVED material/geometry style only; do not copy NPC radial menu or labels. TASK: Exactly FIVE SLENDER VERTICAL SURVIVAL GAUGES side-by-side, each with ITS OWN COMPLETELY SEPARATE thin physical rectangular rounded frame, open transparent gaps between gauges, NO shared outer box, NO common bottom rail. All same height and slender width, ample space for tiny distinct labels under each gauge. Left to right labels 溫度 / 飢餓 / 口渴 / 氧氣 / 體力. Internal fill is visibly contained SEMI-TRANSPARENT LIVING ENERGY with fine drifting strands, sparse small particles, a quiet luminous fill boundary. Not flat solid-color bars, not physical glass liquid tubes, not five duplicated lightning effects. First TEMPERATURE is BIPOLAR: precise center reference mark, dark upper half reserved for heat, a short blue energy plume extends DOWNWARD from midpoint into cool half only; no bottom-up fill, no simultaneous full red and full blue fill. Other four ordinary gauges fill UPWARD FROM BOTTOM: hunger lime-green energy at 65%, thirst cyan watery-energy strands at 80%, oxygen periwinkle-blue airy light at 55%, stamina amber-orange pulsing threads at 85%. Preserve distinct semantic colors; add only sparse purple fine technological lines if needed. Individual very small carved upper-right ruyi flourishes, delicate segmented rims and subtle inner grid. Fill strongly visible but not overbloomed. Show each top empty capacity dark translucent, filled amount clear. Portrait-shaped compact gauge cluster, not wide landscape dashboard. Fine labels outside not across glowing fills. Transparent background and gaps. This is an energy-style visualization of existing five values, no new functions.",
+  "style_ref": "../../STYLE-B.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "獨立局部美術示意；有alpha通道，未拆框/填充/遮罩；動態效果尚未實作。",
+  "source": null,
+  "reference_images": [
+    "B_10_hud-explore.png",
+    "B_NPC_basis.png"
+  ],
+  "dimensions": [
+    1312,
+    1199
+  ],
+  "mode": "RGBA",
+  "sha256": "118bbdd4a004139de3a42e9340ef0659a2ecf34ba3106928ff7b878aec0b3931",
+  "source_generated_filename": "exec-4e394f8d-2b9d-40b1-90cd-bf63682f7599.png",
+  "style": "Style B",
+  "generation_arguments": {
+    "transparent_background": true
+  },
+  "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。",
+  "alpha_validation": {
+    "range": [
+      0,
+      255
+    ],
+    "fully_transparent_pixels": 511567,
+    "partial_alpha_pixels": 1061456,
+    "center_alpha": 253
+  }
+}

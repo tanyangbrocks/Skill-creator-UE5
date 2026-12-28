@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-01_title",
+  "item": "啟動畫面",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Preserve the central SkillCreator title and single 進入遊戲 button. Create an epic but spacious opening screen. Center a refined SkillCreator logotype with a faint immense impossible geometric energy construction behind it, evocative drifting geometry, asymmetrical orange ink cloud curls around lower edges, white mist only top/bottom/right, rich magenta gradients. Single clear button beneath title with small right-upper ruyi cloud flourish, fine projected mesh surface. No extra menu items or character artwork.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/01_title.webp",
+  "reference_images": [
+    "../../sources/01_title.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "4159b0305738c2ca2500c9461c2d792960d8fde9c2abfed3c5e87265daa98adf",
+  "source_generated_filename": "exec-598e6871-d952-4a29-9374-3d0c2f1f21a2.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

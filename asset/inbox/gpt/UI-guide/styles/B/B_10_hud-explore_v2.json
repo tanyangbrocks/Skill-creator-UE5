@@ -1,0 +1,25 @@
+{
+  "prompt": "Produce ONE full-screen GAME HUD INTEGRATION MOCKUP. Reference1 gives exact world, character, camera and layout from current Style B HUD. Reference2 is the NEW HP/MP GAUGE, reference3 NEW FIVE SURVIVAL BARS, reference4 NEW LEFT PANEL. Replace ONLY these three areas, carefully reuse their distinctive design and material. Keep original daylight green stepped voxel landscape, blocky tree and small red-cap avatar unchanged; no invented scenery or characters. Upper-left gauge: scale reference2 down to practical ~110px screen equivalent (roughly 8% screen width), inner realistic crimson BLOOD liquid with visibly wavy horizontal free surface and ripple at about 65% capacity; OUTER distinct blue-violet LIGHTNING/PLASMA MP annulus, about 75% occupied arc and a dark empty arc; thin delicately engraved segmented Style B physical rim and small ruyi top-right, no oversized dial or huge halo. Lower-left five separate vertical gauges from reference3, NO shared frame or rail, each ~80-100px screen height equivalent, very slender, distinct individual artifact edges: left-to-right 溫度 飢餓 口渴 氧氣 體力. Temperature uses CENTER reference and a SHORT COOL-BLUE plume downward from midpoint; other four have lime-green/cyan/periwinkle/amber living energy rising from bottom, distinct fill amounts. Fine label type beneath each; no blurry giant labels. LEFT MID-SCREEN old blank unframed dark rectangle is now explicitly REPLACED by reference4 Style B SIDE PANEL: slender physical bronze segmented frame, small upper-right ruyi, warm seam nodes and subtle interior cyan-violet projection lattice at corners, very translucent indigo interior through which world remains visible, blank content area because purpose/data not confirmed, NO invented quest/portrait. Keep panel same approximate original bounds, no huge expansion. All three components must clearly show Style B rather than leaving any flat placeholder unstyled. Keep existing top-right minimap/date, currency, bottom TEN slots 1 2 3 4 5 6 7 8 9 0 and XP, right-bottom circular skill group1, small central crosshair. Style B fine craftsmanship, warm worn metal edge highlights not solid gold neon, energy restrained to contents, quiet geometry at structural edges; no whole-scene color overlay or decorative fog. Game world at least80% unobstructed, crisp readable UI, no change to functional mappings; bottom hint can remain unobtrusive and should not introduce new bindings. Full scene one screenshot, no component comparison board, no labels naming references. Reproduce references as faithfully as reasonable in a generated visual mockup, static not animated.",
+  "task": "B-HUD-integrated-v2",
+  "item": "Style B HUD三處更新整合示意",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "style": "Style B",
+  "style_ref": "../../STYLE-B.md",
+  "license_note": "待確認：未查證當期工具商用條款。",
+  "reference_images": [
+    "B_10_hud-explore.png",
+    "B_detail_HP-MP_v1.png",
+    "B_detail_survival_v1.png",
+    "B_detail_left-panel_v1.png"
+  ],
+  "notes": "完整HUD布局與比例參考，局部細節以獨立近圖為準；小字及資料不作程式規格，動態尚未實作。",
+  "approval_status": "已依最新要求生成，待使用者審閱",
+  "sha256": "f6952915a22eeb36b9b09f814517fa12c772907812d26bfd82e0ff40439fb76b",
+  "dimensions": [
+    1585,
+    992
+  ],
+  "mode": "RGB"
+}

@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-15_skill-space",
+  "item": "T 面板：技能創建空間",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: IN-GAME large T-panel with same top tabs and 引導 圖鑑 設定. Active 技能創建空間. Subheading 技能創建空間 and FIVE group selectors 1 2 3 4 5, first selected. Small instruction 點擊圓球編輯技能 E 關閉. Preserve a single empty ADD SKILL ORB on LEFT, plus at center, not a completed skill tree; ethereal precision spherical field with faint curved holographic grid, small upper-right ruyi curl. Footer 主動上限10 被動上限20. Large unused space open and quiet; no invented saved skills. Original voxel world faint at margins. Consistent blue-magenta-orange, clear top navigation.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/15_skill-space.webp",
+  "reference_images": [
+    "../../sources/15_skill-space.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+  "source_generated_filename": "exec-04f35197-7f28-4a0e-bd75-73c8e82cceb7.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}
