@@ -19,6 +19,7 @@ namespace
     {
         Out.EngraveId = LegacyId;
         Out.Points = M.Points;
+        Out.Params = M.Params;   // 多參數刻印（2026-12-28）
         SkillChant::EMode Mode;
         if (SkillChant::ModeFromEngraveId(LegacyId, Mode))
         {
@@ -45,7 +46,8 @@ namespace
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
             FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
-            FName(TEXT("red_ability_seal")), FName(TEXT("red_effect_steal")), FName(TEXT("green_heal")), FName(TEXT("orange_slow")),
+            FName(TEXT("red_ability_seal")), FName(TEXT("red_effect_steal")), FName(TEXT("orange_slow")),
+            FName(TEXT("green_hot")), FName(TEXT("green_hot_duration")),   // 持續回復已併入〔回復〕green_heal 的「模式」參數（2026-12-28）
             FName(TEXT("red_ability_copy")), FName(TEXT("red_ability_steal")) };   // 舊編號：改為〔技能（奪取／複製）〕選單刻印 red_skill   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
         return Removed.Contains(Id);
     }
@@ -279,11 +281,6 @@ const TArray<FName>& FNodeContentLowering::StatusTimeOptions()
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StatusTimeKinds()) O.Add(I.Option); return O; }();
     return V;
 }
-const TArray<FName>& FNodeContentLowering::HealKindOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::HealKinds()) O.Add(I.Option); return O; }();
-    return V;
-}
 const TArray<FName>& FNodeContentLowering::RedDotDurationOptions()
 {
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotDurations()) O.Add(I.Option); return O; }();
@@ -301,8 +298,6 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("yellow_chant"))      return FTotemLibrary::ChantModeOptions();
     if (MergedId == TEXT("blue_multi"))        return StageWindowOptions();
     if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
-    if (MergedId == TEXT("green_heal") || MergedId == TEXT("green_hot")) return HealKindOptions();
-    if (MergedId == TEXT("green_hot_rate"))    return RedDotRateOptions();
     if (MergedId == TEXT("attach_status_time")) return StatusTimeOptions();
     if (MergedId == TEXT("blue_declare_window")) return DeclareWindowOptions();
     if (MergedId == TEXT("blue_toggle"))        return ToggleOptions();
@@ -413,7 +408,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
           || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res")
-          || Id == TEXT("green_heal") || Id == TEXT("green_hot") || Id == TEXT("green_hot_rate") || Id == TEXT("attach_status_time")
+          || Id == TEXT("attach_status_time")
           || Id == TEXT("blue_declare_window") || Id == TEXT("blue_toggle"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
@@ -438,6 +433,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         OutError = FString::Printf(TEXT("找不到修飾刻印「%s」"), *Id.ToString());
         return false;
     }
+    // 多參數刻印：檢查參數值（選單在選項內、數字在範圍內）
+    if (FEngraveParams::Find(Id) && !FEngraveParams::Validate(Id, M.Params, M.Points, OutError)) return false;
     OutLegacyId = Id;
     return true;
 }
@@ -473,6 +470,7 @@ int32 FNodeContentLowering::ActionPoints(const FActionEntry& A)
         if (!ResolveModifier(M, Id, Err)) continue;
         FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
         Copy.Points = FMath::RoundToInt(M.Points);
+        Copy.Params = M.Params;
         Total += Copy.TotalAbilityPointCost();
     }
     return Total;
@@ -491,6 +489,7 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
             if (!ResolveModifier(M, Id, Err)) continue;
             FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
             Copy.Points = FMath::RoundToInt(M.Points);
+        Copy.Params = M.Params;
             Total += Copy.TotalAbilityPointCost();
         }
         for (const FModifierEntry& M : KV.Value.ModifyMods)   // 改造圖騰裡的改造刻印
@@ -499,6 +498,7 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
             if (!ResolveModifier(M, Id, Err)) continue;
             FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
             Copy.Points = FMath::RoundToInt(M.Points);
+        Copy.Params = M.Params;
             Total += Copy.TotalAbilityPointCost();
         }
     }
@@ -631,6 +631,7 @@ FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Gra
         if (!Tpl) continue;
         FEngraveData Copy = *Tpl;
         Copy.Points = FMath::RoundToInt(M.Points);
+        Copy.Params = M.Params;
         const int32 Value = FMath::FloorToInt(Copy.CalculateEffect() + 0.0001f);
         const FString S = LegacyId.ToString();
         if (S.StartsWith(TEXT("blue_multi")))

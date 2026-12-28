@@ -33,6 +33,7 @@ struct FModifierEntry
     FName Option;
     float Points = 0.f;
     FString Text;   // 詠唱刻印（yellow_chant）的咒語文字；其他刻印為空（2026-12-27）
+    TMap<FName, FString> Params;   // 多參數刻印的參數值（FEngraveParams；2026-12-28）；舊式刻印為空
 };
 
 struct FActionEntry
@@ -96,7 +97,6 @@ public:
     static const TArray<FName>& DeclareWindowOptions();   // 宣告窗口 blue_declare_window：short（縮短）／long（拉長）；點數＝調整量
     static const TArray<FName>& ToggleOptions();          // 開關切換 blue_toggle：on（預設開啟）／off（預設關閉）
     static const TArray<FName>& StatusTimeOptions();      // 附加狀態持續時間 attach_status_time：可設定秒數的狀態（Stun…Slow，不含即死）
-    static const TArray<FName>& HealKindOptions();        // 單次回復 green_heal／持續回復 green_hot：max_hp…fixed_sp 九項
     static const TArray<FName>& RedDotDurationOptions();  // 紅色持續傷害 red_dot：d3／d5／d10／d15（秒）
     static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這幾個回傳空）
     static const TArray<FName>& IgnoreDefOptions();

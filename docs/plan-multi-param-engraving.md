@@ -31,14 +31,14 @@
 
 ## 三、兩步做
 
-### 步驟 1：加通用參數機制，不動現有刻印；用「持續回復」一個刻印驗證
+### 步驟 1：加通用參數機制，不動現有刻印；用〔回復〕一個刻印驗證（2026-12-28 已寫完，**未編譯未實測**；只剩 1-7 電腦端驗證）
 
-- [ ] 1-1 定義 `FEngraveParamDef`（種類、名稱、選項、上下限）與 `FEngraveDef::Params`（`FTotemLibrary` 查詢用；放在 AbilitySystem，純資料）。
-- [ ] 1-2 存檔與傳遞：`FModifierEntry`、`FModifierSave`、`FEngravingBlockArgs`、`FEngraveData` 各加一個 `Params` 欄位（**保留**舊的 Option／Points／Text，兩套並存）；面板自己的 `SkEd::Mod` 加 `Params`，版面檔與轉換同步。
-- [ ] 1-3 能力點：`FEngraveData::TotalAbilityPointCost` 加「有宣告參數時」的算法分支；舊刻印走原本分支，結果不變。
-- [ ] 1-4 面板：通用參數元件（選單、數字、文字、定義選單），只有宣告了參數的刻印才用。
-- [ ] 1-5 示範：把「單次回復／持續回復」合併成一個刻印〔回復〕——參數：模式（單次／持續）、種類（九項）、數量、持續時間、頻率；原本 `green_heal_*`、`green_hot_*`、`green_hot_duration`、`green_hot_rate_*`（共 25 列）刪掉，換成 1 列。`ReadMods` 改從參數讀。
-- [ ] 1-6 測試：`AbilitySystem.*` 加參數存取、能力點、降階的測試；刻印總數測試改數字；面板模型測試。
+- [x] 1-1 定義 `FEngraveParamDef`（種類、名稱、選項、上下限）與 `FEngraveDef::Params`（`FTotemLibrary` 查詢用；放在 AbilitySystem，純資料）。
+- [x] 1-2 存檔與傳遞：`FModifierEntry`、`FModifierSave`、`FEngravingBlockArgs`、`FEngraveData` 各加一個 `Params` 欄位（**保留**舊的 Option／Points／Text，兩套並存）；面板自己的 `SkEd::Mod` 加 `Params`，版面檔與轉換同步。
+- [x] 1-3 能力點：`FEngraveData::TotalAbilityPointCost` 加「有宣告參數時」的算法分支；舊刻印走原本分支，結果不變。
+- [x] 1-4 面板：通用參數元件（選單、數字、文字、定義選單），只有宣告了參數的刻印才用。
+- [x] 1-5 示範：把「單次回復／持續回復」合併成一個刻印〔回復〕——參數：模式（單次／持續）、種類（九項）、數量、持續時間、頻率；原本 `green_heal_*`、`green_hot_*`、`green_hot_duration`、`green_hot_rate_*`（共 25 列）刪掉，換成 1 列。`ReadMods` 改從參數讀。
+- [x] 1-6 測試：`AbilitySystem.*` 加參數存取、能力點、降階的測試；刻印總數測試改數字；面板模型測試。
 - [ ] 1-7 電腦端 Build、跑測試、實機看面板的通用元件。**通過再做步驟 2**。
 
 ### 步驟 2：把其餘多刻印搭配的搬過去，刪掉多餘的選項列
@@ -79,3 +79,13 @@
 | 頻率 | 選單（只有「持續」模式） | 每 0.25／0.5／1／2／3／5 秒，沒選預設 1 秒（現行六檔） |
 
 能力點：沿用現行合計——單次 2 點；持續＝2＋3（現行持續回復 3、持續時間 1、頻率 1 加起來比單次多 3 點）。這些成本本來就是我補的，待你確認。
+
+## 六、步驟 1 實作紀錄（2026-12-28，未編譯）
+
+- 參數宣告：`Public/EngraveParams.h`、`Private/EngraveParams.cpp`（`FEngraveParams::Find／GetMenu／GetNumber／IsActive／ExtraCost／Validate`）。目前只有 `green_heal` 宣告了參數。
+- 資料欄位 `Params`（`TMap<FName, FString>`）已加在：`FModifierEntry`、`FModifierSave`（存檔）、`FEngravingBlockArgs`、`FEngraveData`、面板的 `SkEd::Mod`（含版面檔 JSON 的 `prm`）；舊欄位 Option／Points／Text 並存。
+- 能力點：`FEngraveData::TotalAbilityPointCost` 加上選單選項的額外成本；`NodeContent` 的點數加總與面板 `ModAp` 同步。
+- 面板：`SSkEdNode::MakeModChip` 有「有宣告參數就自動畫」的分支（選單、數字、定義圖騰；ShowWhen 不成立的不畫）；節點簽章納入 Text 與 Params。
+- 〔回復〕：刻印列 25→1（`green_heal`），舊的 `green_heal_*`、`green_hot_*`、`green_hot_duration`、`green_hot_rate_*` 與 `HealKindOptions`、合併清單中的登記都刪了；`USpellCaster::ReadMods` 改讀參數；舊的 `green_hot`／`green_hot_duration` 編號列入「已移除」。刻印總數 213。
+- 測試：`NodeContentTests`（參數、驗證、能力點）、`SkEdModelTests`（多參數能力點與 ShowWhen）、`SkEdOpsTests`（版面檔參數還原）、`AbilitySystemTests`（213）。
+- 還沒做／限制：文字參數（Text）的通用畫面還沒有（詠唱與標記仍用舊分支）；百分比種類的上限 100 只在執行端夾住，面板沒有依種類改上限；〔回復〕的選單圖示暫用刻印本身的圖示 key。

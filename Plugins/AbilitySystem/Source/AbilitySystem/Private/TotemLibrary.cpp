@@ -309,21 +309,10 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 
         // ── 綠：輔助效果 ── Godot TotemLibrary.cs:124-135
         Add(TEXT("green_shield"),        TEXT("護盾值"),   GC::Green, SC::Linear,     10.f, 50.f, 3);
-        // 單次回復／持續回復（2026-12-28 使用者定案）：九項選單；點數＝玩家填的數字（百分比或固定值）。
-        // 持續回復多兩個刻印：持續時間（點數＝秒）、回復頻率（選單＝每幾秒一次）。【成本是我補的，待確認】
-        for (const FOptionValue& K : FTotemLibrary::HealKinds())
-        {
-            Add(*FString::Printf(TEXT("green_heal_%s"), *K.Option.ToString()),
-                *FString::Printf(TEXT("單次回復：%s"), *K.Label), GC::Green, SC::Linear, 1.f, 0.f, 2);
-            Add(*FString::Printf(TEXT("green_hot_%s"), *K.Option.ToString()),
-                *FString::Printf(TEXT("持續回復：%s"), *K.Label), GC::Green, SC::Linear, 1.f, 0.f, 3);
-        }
-        Add(TEXT("green_hot_duration"),  TEXT("持續回復：持續時間（秒）"), GC::Green, SC::Linear, 1.f, 0.f, 1);
-        for (const FOptionValue& R : FTotemLibrary::RedDotRates())
-        {
-            Add(*FString::Printf(TEXT("green_hot_rate_%s"), *R.Option.ToString()),
-                *FString::Printf(TEXT("持續回復頻率：每 %s 秒"), *R.Label), GC::Green, SC::Linear, 0.f, 0.f, 1);
-        }
+        // 回復（2026-12-28 你定案：單次與持續合成一個；多參數刻印的第一個示範，參數宣告在 EngraveParams.cpp）：
+        // 模式（單次／持續）、種類（九項）、數量（＝點數）、持續秒數與頻率（只有持續模式）。基礎成本 2；持續模式額外 +3。
+        // 效果值＝點數（Linear 1,0）。成本是我補的，待確認。
+        Add(TEXT("green_heal"),          TEXT("回復"),     GC::Green, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);

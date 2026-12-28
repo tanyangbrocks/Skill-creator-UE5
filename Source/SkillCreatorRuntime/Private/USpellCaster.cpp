@@ -651,6 +651,22 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_heal")
+        {
+            // 回復（多參數刻印）：模式、種類、數量（＝點數）、持續秒數與頻率（只有持續模式）
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FHeal H; H.Kind = FEngraveParams::GetMenu(*PS, E.Params, TEXT("kind")); H.Amount = E.CalculateEffect();
+                if (FEngraveParams::GetMenu(*PS, E.Params, TEXT("mode")) == TEXT("hot"))
+                {
+                    M.Hots.Add(H);
+                    M.HotDuration = FMath::Max(M.HotDuration, FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration")));
+                    const FName Rate = FEngraveParams::GetMenu(*PS, E.Params, TEXT("rate"));
+                    M.HotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), Rate, 1.f));
+                }
+                else M.Heals.Add(H);
+            }
+        }
         else if (Id == "green_mark")      { if (!E.ChantText.IsEmpty()) M.Marks.AddUnique(FName(*E.ChantText)); }
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
@@ -674,24 +690,6 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
             if (S.StartsWith(TEXT("attach_status_time_")))
             {
                 M.StatusTime.Add(FName(*S.RightChop(19)), FMath::Max(0.1f, E.CalculateEffect()));
-            }
-            else if (S.StartsWith(TEXT("green_heal_")))
-            {
-                FSpellMods::FHeal H; H.Kind = FName(*S.RightChop(11)); H.Amount = E.CalculateEffect();
-                M.Heals.Add(H);
-            }
-            else if (S.StartsWith(TEXT("green_hot_rate_")))
-            {
-                M.HotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), FName(*S.RightChop(15)), 1.f));
-            }
-            else if (Id == "green_hot_duration")
-            {
-                M.HotDuration = FMath::Max(M.HotDuration, E.CalculateEffect());
-            }
-            else if (S.StartsWith(TEXT("green_hot_")))
-            {
-                FSpellMods::FHeal H; H.Kind = FName(*S.RightChop(10)); H.Amount = E.CalculateEffect();
-                M.Hots.Add(H);
             }
             else if (S.StartsWith(TEXT("white_ignore_def_")))
             {

@@ -54,6 +54,7 @@ struct ABILITYSYSTEM_API FModifierSave
     UPROPERTY() FName Option;
     UPROPERTY() float Points = 0.f;
     UPROPERTY() FString Text;   // 詠唱刻印的咒語文字；舊存檔沒有這欄，讀回來是空
+    UPROPERTY() TMap<FName, FString> Params;   // 多參數刻印的參數值（2026-12-28）；舊存檔沒有這欄
 };
 
 USTRUCT()

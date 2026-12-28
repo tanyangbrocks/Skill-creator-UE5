@@ -1,4 +1,5 @@
 #pragma once
+#include "EngraveParams.h"
 #include "CoreMinimal.h"
 #include "ManaType.h"
 #include "FBlockNode.h"
@@ -119,6 +120,8 @@ struct FEngraveData
     UPROPERTY(EditAnywhere) bool             bIsRestriction = false;
     // 詠唱刻印（yellow_chant_*）的咒語文字；其他刻印是空的（2026-12-27）
     UPROPERTY(EditAnywhere) FString          ChantText;
+    // 多參數刻印的參數值（docs/plan-multi-param-engraving.md；參數宣告在 FEngraveParams）；舊式刻印是空的（2026-12-28）
+    UPROPERTY(EditAnywhere) TMap<FName, FString> Params;
 
     // 根據投入點計算效果值：Hyperbolic=1-1/(1+a*x)，Linear=base+x*k（對應 Godot EngraveData.cs:44-49）
     float CalculateEffect() const
@@ -134,7 +137,8 @@ struct FEngraveData
     // 總能力點影響：限制型為負（回收），普通為正（消耗）（對應 Godot EngraveData.cs:39-41）
     int32 TotalAbilityPointCost() const
     {
-        return bIsRestriction ? -(BaseCost + Points) : (BaseCost + Points);
+        const int32 Extra = Params.IsEmpty() ? 0 : FEngraveParams::ExtraCost(EngraveId, Params);   // 多參數刻印：選單選項的額外成本
+        return bIsRestriction ? -(BaseCost + Points + Extra) : (BaseCost + Points + Extra);
     }
 };
 

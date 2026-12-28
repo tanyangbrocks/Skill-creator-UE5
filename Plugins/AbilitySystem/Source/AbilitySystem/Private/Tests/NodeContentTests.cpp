@@ -227,16 +227,40 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
     for (const FName& S : FTotemLibrary::ChantModeOptions())
         TestTrue(*FString::Printf(TEXT("詠唱 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("yellow_chant"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     TestFalse(TEXT("能力封印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_seal"), 1), Id, Err));
-    // 2026-12-28：單次回復／持續回復各九項、持續回復頻率；效果劫奪與舊回復效果已移除；打斷、反彈、追蹤仍在
-    TestEqual(TEXT("回復選單九項"), FNodeContentLowering::HealKindOptions().Num(), 9);
-    for (const FName& S : FNodeContentLowering::HealKindOptions())
+    // 2026-12-28：回復合成一個多參數刻印 green_heal（模式、種類、數量＝點數、持續秒數、頻率）
     {
-        TestTrue(*FString::Printf(TEXT("單次回復 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_heal"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-        TestTrue(*FString::Printf(TEXT("持續回復 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+        const FEngraveParamSet* PS = FEngraveParams::Find(TEXT("green_heal"));
+        TestTrue(TEXT("回復有宣告參數"), PS != nullptr);
+        if (PS)
+        {
+            TestEqual(TEXT("回復種類九項"), PS->FindDef(TEXT("kind")) ? PS->FindDef(TEXT("kind"))->Options.Num() : 0, 9);
+            TMap<FName, FString> P;
+            TestTrue(TEXT("預設是單次回復"), FEngraveParams::GetMenu(*PS, P, TEXT("mode")) == FName(TEXT("once")));
+            TestEqual(TEXT("單次：額外成本 0"), FEngraveParams::ExtraCost(TEXT("green_heal"), P), 0);
+            const FEngraveParamDef* Dur = PS->FindDef(TEXT("duration"));
+            TestTrue(TEXT("單次時持續秒數不生效"), Dur && !FEngraveParams::IsActive(*PS, *Dur, P));
+            P.Add(TEXT("mode"), TEXT("hot"));
+            TestTrue(TEXT("持續時持續秒數生效"), Dur && FEngraveParams::IsActive(*PS, *Dur, P));
+            TestEqual(TEXT("持續：額外成本 3"), FEngraveParams::ExtraCost(TEXT("green_heal"), P), 3);
+            TestTrue(TEXT("預設持續 5 秒"), FMath::IsNearlyEqual(FEngraveParams::GetNumber(*PS, P, TEXT("duration")), 5.f));
+            P.Add(TEXT("duration"), TEXT("999"));
+            TestTrue(TEXT("持續秒數超過 60 夾在 60"), FMath::IsNearlyEqual(FEngraveParams::GetNumber(*PS, P, TEXT("duration")), 60.f));
+            FString VErr;
+            TestFalse(TEXT("持續秒數超過範圍：驗證失敗"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            P.Add(TEXT("duration"), TEXT("8"));
+            P.Add(TEXT("kind"), TEXT("nope"));
+            TestFalse(TEXT("種類不在選單：驗證失敗"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            P.Add(TEXT("kind"), TEXT("lost_hp"));
+            TestTrue(TEXT("合法的持續回復：驗證通過"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            FModifierEntry HM = Mod(TEXT("green_heal"), 10.f); HM.Params = P;
+            TestTrue(TEXT("回復可解析"), FNodeContentLowering::ResolveModifier(HM, Id, Err) && Id == FName(TEXT("green_heal")));
+            FEngraveData HD = *FTotemLibrary::FindEngraving(TEXT("green_heal")); HD.Points = 10; HD.Params = P;
+            TestEqual(TEXT("持續回復 10 點的能力點＝基礎 2＋點數 10＋額外 3"), HD.TotalAbilityPointCost(), 15);
+            HD.Params.Empty();
+            TestEqual(TEXT("單次回復 10 點＝2＋10"), HD.TotalAbilityPointCost(), 12);
+        }
+        TestFalse(TEXT("持續回復舊編號已不能用"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot"), 1.f), Id, Err));
     }
-    for (const FName& S : FNodeContentLowering::RedDotRateOptions())
-        TestTrue(*FString::Printf(TEXT("持續回復頻率 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot_rate"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    TestTrue(TEXT("持續回復持續時間是普通刻印"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot_duration"), 5), Id, Err));
     TestFalse(TEXT("效果劫奪已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_effect_steal"), 1), Id, Err));
     TestFalse(TEXT("舊回復效果已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_heal"), 1), Id, Err));
     TestTrue(TEXT("打斷／反彈／追蹤"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_combo_break"), 1), Id, Err)

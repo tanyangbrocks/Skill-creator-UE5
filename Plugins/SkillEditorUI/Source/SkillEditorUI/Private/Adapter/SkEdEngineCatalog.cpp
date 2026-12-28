@@ -3,6 +3,7 @@
 #include "SkEdStrings.h"
 
 #include "Engraving.h"
+#include "EngraveParams.h"
 #include "ManaTypeRegistry.h"
 #include "NodeContent.h"
 #include "SpellArray.h"
@@ -50,9 +51,6 @@ namespace SkEd
 			if (Id == "attach_status_time") return "附加狀態持續時間";
 			if (Id == "blue_declare_window") return "宣告窗口";
 			if (Id == "blue_toggle") return "開關切換";
-			if (Id == "green_heal") return "單次回復";
-			if (Id == "green_hot") return "持續回復";
-			if (Id == "green_hot_rate") return "持續回復頻率";
 			if (Id == "blue_multi") return "多段發動";
 			if (Id == "yellow_chant") return "詠唱";
 			if (Id == "red_skill") return "技能（奪取／複製）";
@@ -79,8 +77,6 @@ namespace SkEd
 			if (Id == "white_chain_power") return &FNodeContentLowering::ChainPowerOptions();
 			if (Id == "red_dot") return &FNodeContentLowering::RedDotDurationOptions();
 			if (Id == "red_dot_rate") return &FNodeContentLowering::RedDotRateOptions();
-			if (Id == "green_heal" || Id == "green_hot") return &FNodeContentLowering::HealKindOptions();
-			if (Id == "green_hot_rate") return &FNodeContentLowering::RedDotRateOptions();
 			if (Id == "attach_status_time") return &FNodeContentLowering::StatusTimeOptions();
 			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
 			if (Id == "blue_toggle") return &FNodeContentLowering::ToggleOptions();
@@ -281,6 +277,25 @@ namespace SkEd
 				Result.Name = ToStd(Engrave->DisplayName);
 				Result.Ap = Engrave->BaseCost;
 				Result.bRestriction = Engrave->bIsRestriction;
+				if (const FEngraveParamSet* PS = FEngraveParams::Find(Engrave->EngraveId))   // 多參數刻印：把參數宣告轉成面板用的目錄
+				{
+					for (const FEngraveParamDef& D : PS->Defs)
+					{
+						CatalogParam P;
+						P.Key = ToStd(D.Key); P.Label = ToStd(D.Label);
+						P.Kind = D.Kind == EEngraveParamKind::Menu ? 0 : D.Kind == EEngraveParamKind::Number ? 1 : D.Kind == EEngraveParamKind::Text ? 2 : 3;
+						for (const FEngraveParamOption& O : D.Options)
+						{
+							CatalogOption CO; CO.Value = ToStd(O.Id); CO.Name = ToStd(O.Label); CO.Ap = O.ExtraCost;
+							P.Options.push_back(CO);
+						}
+						P.DefaultOption = D.DefaultOption.IsNone() ? std::string() : ToStd(D.DefaultOption);
+						P.Min = D.Min; P.Max = D.Max; P.Default = D.Default; P.bIsPoints = D.bIsPoints;
+						P.ShowWhenKey = D.ShowWhenKey.IsNone() ? std::string() : ToStd(D.ShowWhenKey);
+						P.ShowWhenValue = D.ShowWhenValue.IsNone() ? std::string() : ToStd(D.ShowWhenValue);
+						Result.Params.push_back(P);
+					}
+				}
 				bFound = true;
 			}
 		}
@@ -336,7 +351,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time", "blue_declare_window", "blue_toggle" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "attach_status_time", "blue_declare_window", "blue_toggle" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -366,7 +381,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "attach_status_time" })
 		{
 			if (FindMod(MergedId))
 			{

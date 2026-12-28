@@ -29,12 +29,25 @@ namespace SkEd
 		bool bFlow = false;     // 流程刻印：不吃修飾（修飾會歸給前一個動作）
 		std::vector<CatalogOption> Options;
 	};
+	// 多參數刻印的一個參數（2026-12-28；從引擎的 FEngraveParamDef 轉來）
+	struct CatalogParam
+	{
+		std::string Key;
+		std::string Label;
+		int Kind = 0;                 // 0 選單、1 數字、2 文字、3 定義圖騰
+		std::vector<CatalogOption> Options;   // 選單：Value＝選項 Id，Name＝名稱，Ap＝額外成本
+		std::string DefaultOption;    // 選單預設（空＝第一項）
+		float Min = 0.f, Max = 0.f, Default = 0.f;
+		bool bIsPoints = false;       // 數字：綁到 Points
+		std::string ShowWhenKey, ShowWhenValue;   // 只有另一個參數等於某值時才顯示與生效
+	};
 	struct CatalogMod
 	{
 		std::string Name;
 		int Ap = 0;
 		bool bRestriction = false;   // 限制類修飾：能力點為負
 		std::vector<CatalogOption> Options;
+		std::vector<CatalogParam> Params;   // 多參數刻印（有的話用參數畫面，不走 Options）
 	};
 	class ISkEdCatalog
 	{
@@ -58,6 +71,7 @@ namespace SkEd
 		std::string Option;
 		int Points = 1;
 		std::string Text;   // 詠唱刻印（yellow_chant）的咒語文字（UTF-8）；其他刻印為空
+		std::map<std::string, std::string> Params;   // 多參數刻印的參數值（2026-12-28）；沒有的用目錄宣告的預設值
 		int GridX = -1;   // 動作右邊／下面的格子座標；-1 表示尚未指定（自動排）
 		int GridY = -1;
 	};
@@ -138,6 +152,9 @@ namespace SkEd
 
 	// ── 能力點 ──
 	int ModAp(const Mod& M, const ISkEdCatalog& Catalog);
+	// 多參數：目前選的選單值（沒填用預設）、這個參數有沒有生效（ShowWhen）
+	std::string ParamMenuValue(const CatalogMod& Def, const Mod& M, const CatalogParam& P);
+	bool ParamActive(const CatalogMod& Def, const Mod& M, const CatalogParam& P);
 	int ActionAp(const Act& A, const ISkEdCatalog& Catalog);
 	int NodeAp(const Graph& G, const Node& N, const ISkEdCatalog& Catalog);
 	int TotalAp(const Graph& G, const ISkEdCatalog& Catalog);

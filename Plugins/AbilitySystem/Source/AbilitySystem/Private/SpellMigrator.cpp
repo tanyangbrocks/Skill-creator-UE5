@@ -203,7 +203,7 @@ namespace
         if (Id == TEXT("blue_multi"))             return TEXT("多段發動（現為「改造」圖騰裡的改造刻印，需手動重加；原本重複施放的執行內容已移除）");
         if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");
         if (Id == TEXT("red_effect_steal"))       return TEXT("效果劫奪（已移除）");
-        if (Id == TEXT("green_heal"))             return TEXT("回復效果（改為「單次回復」「持續回復」選單刻印，需手動重加並選回復種類）");
+        if (Id == TEXT("green_hot"))              return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）");
         if (Id == TEXT("red_dot"))                return TEXT("持續傷害（現為選單刻印，需手動重加並選持續秒數）");
         if (Id == TEXT("yellow_negative_cost"))   return TEXT("負面代價（現為選單刻印，需手動重加並選異常狀態）");
         return nullptr;
@@ -228,7 +228,7 @@ namespace
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("attach_status_time_"), TEXT("blue_declare_window_"), TEXT("blue_toggle_"), TEXT("green_hot_rate_"), TEXT("green_hot_"), TEXT("green_heal_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("attach_status_time_"), TEXT("blue_declare_window_"), TEXT("blue_toggle_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

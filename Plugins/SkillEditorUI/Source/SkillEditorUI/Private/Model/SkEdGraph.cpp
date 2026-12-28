@@ -245,8 +245,34 @@ namespace SkEd
 				Base = Opt.Ap;
 			}
 		}
+		for (const CatalogParam& P : Def->Params)   // 多參數：選單選項的額外成本（只算有生效的）
+		{
+			if (P.Kind != 0 || !ParamActive(*Def, M, P)) continue;
+			const std::string Sel = ParamMenuValue(*Def, M, P);
+			for (const CatalogOption& Opt : P.Options) if (Opt.Value == Sel) Base += Opt.Ap;
+		}
 		const int Total = Base + M.Points;
 		return Def->bRestriction ? -Total : Total;
+	}
+
+	std::string ParamMenuValue(const CatalogMod& Def, const Mod& M, const CatalogParam& P)
+	{
+		(void)Def;
+		const auto It = M.Params.find(P.Key);
+		if (It != M.Params.end())
+		{
+			for (const CatalogOption& Opt : P.Options) if (Opt.Value == It->second) return It->second;
+		}
+		if (!P.DefaultOption.empty()) return P.DefaultOption;
+		return P.Options.empty() ? std::string() : P.Options.front().Value;
+	}
+
+	bool ParamActive(const CatalogMod& Def, const Mod& M, const CatalogParam& P)
+	{
+		if (P.ShowWhenKey.empty()) return true;
+		for (const CatalogParam& Q : Def.Params)
+			if (Q.Key == P.ShowWhenKey) return ParamMenuValue(Def, M, Q) == P.ShowWhenValue;
+		return true;
 	}
 
 	int ActionAp(const Act& A, const ISkEdCatalog& Catalog)

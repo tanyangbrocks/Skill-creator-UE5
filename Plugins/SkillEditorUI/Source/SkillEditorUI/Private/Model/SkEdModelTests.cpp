@@ -170,6 +170,17 @@ namespace SkEd
 			Cd.Id = "yellow_cd";
 			Cd.Points = 1;
 			R.Check(ModAp(Cd, Catalog) == -4, "能力點：限制類修飾為負值");
+			{   // 多參數刻印：選單選項的額外成本、ShowWhen
+				Mod Heal; Heal.Id = "green_heal"; Heal.Points = 10;
+				R.Check(ModAp(Heal, Catalog) == 12, "多參數：預設單次＝基礎 2 ＋ 點數 10");
+				const CatalogMod* HD = Catalog.FindMod("green_heal");
+				R.Check(HD && !ParamActive(*HD, Heal, HD->Params[2]), "多參數：單次時持續秒數不生效");
+				Heal.Params["mode"] = "hot";
+				R.Check(ModAp(Heal, Catalog) == 15, "多參數：持續模式多 3 點");
+				R.Check(HD && ParamActive(*HD, Heal, HD->Params[2]) && ParamMenuValue(*HD, Heal, HD->Params[0]) == "hot", "多參數：持續時持續秒數生效");
+				Heal.Params["mode"] = "亂寫";
+				R.Check(ParamMenuValue(*HD, Heal, HD->Params[0]) == "once", "多參數：選單值不在選項內就用預設");
+			}
 			Mod Fire;
 			Fire.Id = "attach_element";
 			Fire.Option = "火";
