@@ -10,12 +10,13 @@ namespace
 void FManaPriority::LoadDefaults()
 {
     Loaded() = true;
-    // 世界觀相關・之後會調整：18 種 MP 類型（對應見 docs/設定-能量層次.md）；沒列的（技能、職業、超能、概念、尋能、詭道）＝未定
+    // 世界觀相關・之後會調整：18 種 MP 類型（對應見 docs/設定-能量層次.md）；層次數字是相對高低（法則控制優先權：尋能＞神力＞概念＞星能）
     static const TPair<const TCHAR*, int32> Defaults[] = {
-        { TEXT("wu_dao"), 1 }, { TEXT("fa_dao"), 1 },
+        { TEXT("wu_dao"), 1 }, { TEXT("fa_dao"), 1 }, { TEXT("gui_dao"), 1 }, { TEXT("ji_neng"), 1 }, { TEXT("zhi_ye"), 1 }, { TEXT("chao_neng"), 1 },
         { TEXT("xian_dao"), 2 }, { TEXT("yi_dao"), 2 }, { TEXT("hun_dao"), 2 },
         { TEXT("mo_fa"), 2 }, { TEXT("yao_li"), 2 }, { TEXT("shen_sheng"), 2 }, { TEXT("yuan_neng"), 2 },
-        { TEXT("ao_shu"), 3 }, { TEXT("xing_neng"), 4 }, { TEXT("shen_li"), 5 } };
+        { TEXT("ao_shu"), 3 }, { TEXT("xing_neng"), 4 },
+        { TEXT("gai_nian"), 5 }, { TEXT("shen_li"), 6 }, { TEXT("xun_neng"), 7 } };   // 概念 < 神力 < 尋能：照「法則控制優先權」尋能＞神力＞概念＞星能
     Table().Reset();
     for (const auto& D : Defaults) Table().Add(FName(D.Key), D.Value);
 }

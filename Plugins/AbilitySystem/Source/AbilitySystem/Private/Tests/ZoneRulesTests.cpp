@@ -127,9 +127,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneManaPriorityTest, "AbilitySystem.Zone.Mana
 bool FZoneManaPriorityTest::RunTest(const FString&)
 {
     FManaPriority::LoadDefaults();
-    TestTrue(TEXT("預設層次：武道 1、仙道 2、奧術 3、星能 4、神力 5；沒定的 0"),
+    TestTrue(TEXT("預設層次：武道 1、仙道 2、奧術 3、星能 4、概念 5、神力 6、尋能 7"),
         FManaPriority::Of(TEXT("wu_dao")) == 1 && FManaPriority::Of(TEXT("fa_dao")) == 1 && FManaPriority::Of(TEXT("xian_dao")) == 2 && FManaPriority::Of(TEXT("mo_fa")) == 2
-        && FManaPriority::Of(TEXT("ao_shu")) == 3 && FManaPriority::Of(TEXT("xing_neng")) == 4 && FManaPriority::Of(TEXT("shen_li")) == 5 && FManaPriority::Of(TEXT("ji_neng")) == 0);
+        && FManaPriority::Of(TEXT("ao_shu")) == 3 && FManaPriority::Of(TEXT("xing_neng")) == 4 && FManaPriority::Of(TEXT("gai_nian")) == 5 && FManaPriority::Of(TEXT("shen_li")) == 6 && FManaPriority::Of(TEXT("xun_neng")) == 7 && FManaPriority::Of(TEXT("gui_dao")) == 1 && FManaPriority::Of(TEXT("ji_neng")) == 1);
     TestEqual(TEXT("多個 MP 類型混用取最高層"), FManaPriority::MaxOf({ FName(TEXT("wu_dao")), FName(TEXT("ao_shu")), FName(TEXT("mo_fa")) }), 3);
     TestEqual(TEXT("沒有 MP 類型＝0"), FManaPriority::MaxOf({}), 0);
     FManaPriority::Reset();

@@ -7,12 +7,12 @@ void SkillCreatorSkillContent::RegisterManaTypes()
     // 已註冊過則略過（避免重複呼叫，例如 Editor 模組熱重載）
     if (Reg.GetAll().Num() > 0) return;
 
-    // ── 修煉六道 ──────────────────────────────────────────────
-    Reg.Register({ 1,  FName("wu_dao"),     FText::FromString(TEXT("武道")),   EManaRootGroup::Cultivation, false, 1  });
-    Reg.Register({ 2,  FName("xian_dao"),   FText::FromString(TEXT("仙道")),   EManaRootGroup::Cultivation, false, 2  });
-    Reg.Register({ 3,  FName("fa_dao"),     FText::FromString(TEXT("法道")),   EManaRootGroup::Cultivation, false, 3  });
-    Reg.Register({ 4,  FName("yi_dao"),     FText::FromString(TEXT("意道")),   EManaRootGroup::Cultivation, false, 4  });
-    Reg.Register({ 5,  FName("hun_dao"),    FText::FromString(TEXT("魂道")),   EManaRootGroup::Cultivation, false, 5  });
+    // ── 修煉六道（MP 類型顯示的是各道使用的能量：武道＝真氣、仙道＝靈力、法道＝精神力、意道＝意念、魂道＝魂力；詭道沒有固定能量，維持原名；key 不變，2026-12-28）──────────────────────────────────────────────
+    Reg.Register({ 1,  FName("wu_dao"),     FText::FromString(TEXT("真氣")),   EManaRootGroup::Cultivation, false, 1  });
+    Reg.Register({ 2,  FName("xian_dao"),   FText::FromString(TEXT("靈力")),   EManaRootGroup::Cultivation, false, 2  });
+    Reg.Register({ 3,  FName("fa_dao"),     FText::FromString(TEXT("精神力")),   EManaRootGroup::Cultivation, false, 3  });
+    Reg.Register({ 4,  FName("yi_dao"),     FText::FromString(TEXT("意念")),   EManaRootGroup::Cultivation, false, 4  });
+    Reg.Register({ 5,  FName("hun_dao"),    FText::FromString(TEXT("魂力")),   EManaRootGroup::Cultivation, false, 5  });
     Reg.Register({ 6,  FName("gui_dao"),    FText::FromString(TEXT("詭道")),   EManaRootGroup::Cultivation, false, 6  });
     // ── 支配六法 ──────────────────────────────────────────────
     Reg.Register({ 7,  FName("mo_fa"),      FText::FromString(TEXT("魔法")),   EManaRootGroup::Domination,  false, 7  });

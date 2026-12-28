@@ -13,11 +13,11 @@ namespace
 		if (Reg.GetAll().Num() > 0) return;
 		struct FRow { int32 Id; const TCHAR* Key; const TCHAR* Name; EManaRootGroup Group; };
 		static const FRow Rows[] = {
-			{ 1,  TEXT("wu_dao"),     TEXT("武道"),   EManaRootGroup::Cultivation },
-			{ 2,  TEXT("xian_dao"),   TEXT("仙道"),   EManaRootGroup::Cultivation },
-			{ 3,  TEXT("fa_dao"),     TEXT("法道"),   EManaRootGroup::Cultivation },
-			{ 4,  TEXT("yi_dao"),     TEXT("意道"),   EManaRootGroup::Cultivation },
-			{ 5,  TEXT("hun_dao"),    TEXT("魂道"),   EManaRootGroup::Cultivation },
+			{ 1,  TEXT("wu_dao"),     TEXT("真氣"),   EManaRootGroup::Cultivation },
+			{ 2,  TEXT("xian_dao"),   TEXT("靈力"),   EManaRootGroup::Cultivation },
+			{ 3,  TEXT("fa_dao"),     TEXT("精神力"),   EManaRootGroup::Cultivation },
+			{ 4,  TEXT("yi_dao"),     TEXT("意念"),   EManaRootGroup::Cultivation },
+			{ 5,  TEXT("hun_dao"),    TEXT("魂力"),   EManaRootGroup::Cultivation },
 			{ 6,  TEXT("gui_dao"),    TEXT("詭道"),   EManaRootGroup::Cultivation },
 			{ 7,  TEXT("mo_fa"),      TEXT("魔法"),   EManaRootGroup::Domination },
 			{ 8,  TEXT("yao_li"),     TEXT("妖力"),   EManaRootGroup::Domination },

@@ -89,7 +89,7 @@ namespace SkEd
 		std::string ManaName(const std::string& Key) const override
 		{
 			if (Key == "mo_fa") return "魔法";
-			if (Key == "wu_dao") return "武道";
+			if (Key == "wu_dao") return "真氣";
 			return Key;
 		}
 		std::vector<std::string> ManaIds() const override { return { "mo_fa", "wu_dao", "x1", "x2" }; }
