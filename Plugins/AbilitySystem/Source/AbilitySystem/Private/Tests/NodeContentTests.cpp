@@ -302,6 +302,16 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         const FEngraveData* RD = FTotemLibrary::FindEngraving(RId);
         TestTrue(*FString::Printf(TEXT("%s 是改造類刻印（獨立一類）"), RId), RD && RD->Category == EEngraveCategory::Remodel && SkillModify::IsModifyEngraveId(RD->EngraveId));
     }
+    {   // 連鎖用的〔無效化〕：範圍選單（最上面一層／對方所有層 +4），沒有點數欄
+        FModifierEntry Ng = Mod(TEXT("red_negate"), 5);
+        TestTrue(TEXT("無效化預設可解析"), FNodeContentLowering::ResolveModifier(Ng, Id, Err) && Id == FName(TEXT("red_negate")));
+        FEngraveData ND = *FTotemLibrary::FindEngraving(TEXT("red_negate")); ND.Points = 5;
+        TestEqual(TEXT("無效化最上面一層：基礎 6，點數不計"), ND.TotalAbilityPointCost(), 6);
+        ND.Params.Add(TEXT("scope"), TEXT("all"));
+        TestEqual(TEXT("無效化對方所有層：6＋4"), ND.TotalAbilityPointCost(), 10);
+        Ng.Params.Add(TEXT("scope"), TEXT("nope"));
+        TestFalse(TEXT("範圍不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+    }
     TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
     // 附加狀態的持續秒數：附加狀態自己的參數（0＝預設），範圍 0～600
     {

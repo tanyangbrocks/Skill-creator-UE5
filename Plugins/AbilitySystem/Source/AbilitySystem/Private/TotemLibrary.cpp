@@ -257,6 +257,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("red_dot"),            TEXT("持續傷害"),     GC::Red, SC::Linear, 2.f, 5.f, 3);
         // 技能（奪取／複製）：參數＝奪取或複製（奪取 +2 點）；點數＝成功機率（每點 1%，上限 100）
         Add(TEXT("red_skill"),          TEXT("技能（奪取／複製）"), GC::Red, SC::Linear, 0.01f, 0.f, 8);
+        // 無效化（2026-12-28，連鎖系統用；設計稿 §11.4「無效化」要指定範圍，範圍越廣越貴）：這個技能結算時，把堆疊裡別人還沒結算的層無效化。
+        // 參數：範圍＝最上面一層（預設）／對方所有層（+4）。沒有點數欄。成本是我補的，待確認
+        Add(TEXT("red_negate"),         TEXT("無效化"),       GC::Red, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);

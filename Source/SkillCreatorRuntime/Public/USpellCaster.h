@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "ChainStack.h"
 #include "WorldScale.h"
 #include "Components/ActorComponent.h"
 #include "SpellArray.h"
@@ -128,6 +129,7 @@ private:
     // 即時型、持續型、沒標發動類型的（例如 NPC 範本）沒有。連鎖反制（對手在窗口內加入連鎖堆疊）是另一個大系統，還沒做。
     static constexpr float DeclareInterruptCooldown  = 1.0f;   // 【我補的】設計稿只寫「短暫冷卻」
     float DeclareRemaining = 0.f;
+    bool  bChainLayerCancelled = false;   // 被打斷時自己在連鎖堆疊裡的層被取消了（下一個 Tick 補上短冷卻）
     float ToggleDefaultTimer = 0.f;
     // 附加標記：命中時在目標身上跑一個定義圖騰的執行（跟著目標移動、可疊加；沒做重複就只跑一次）
     struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; };
@@ -138,7 +140,10 @@ private:
     void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell);
     void TickMarks();
     // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
-    bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants);
+    bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants,
+                    class FChainStack* ChainStack = nullptr, int32 ChainIndex = -1);
+    // 技能優先級（連鎖：法則等級 > 屬性複合 > 單一屬性 > 無）；見 ChainPriority
+    static int32 ChainPriorityOf(const FSpellArray& Spell);
     bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
     APlayerController* GetOwnerPlayerController() const;
 
@@ -240,7 +245,8 @@ private:
         TArray<FHeal> Heals;               // 單次回復
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
-        float HotInterval = 1.f;           // 持續回復：每幾秒一次（沒選預設 1 秒）
+        float HotInterval = 1.f;
+        FChainStack::ENegateScope NegateScope = FChainStack::ENegateScope::None;   // 無效化（連鎖）：結算時把別人的層無效化           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const
         {
             FSpellDamageMods D;
