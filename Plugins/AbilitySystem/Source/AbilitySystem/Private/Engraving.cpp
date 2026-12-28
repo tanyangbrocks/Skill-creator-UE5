@@ -130,6 +130,9 @@ namespace
         D.Add(FlowDef(TEXT("loop_break"), TEXT("跳出迴圈"), {}));
         D.Add(FlowDef(TEXT("loop_continue"), TEXT("繼續下一輪"), {}));
         D.Add(FlowDef(TEXT("terminate"), TEXT("終止技能"), {}));
+        // 子彈操控、第一人稱射擊（2026-12-28 你要求先放進流程刻印，不再是修飾刻印）：現在沒有執行端效果（降階成空操作）
+        D.Add(FlowDef(TEXT("bullet_control"), TEXT("子彈操控"), {}));
+        D.Add(FlowDef(TEXT("fps_shoot"), TEXT("第一人稱射擊"), {}));
         return D;
     }
 }
@@ -993,6 +996,10 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         A.SpellName = OptionOf(N, *D, FName(TEXT("spell")));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeSpell, A));
         return true;
+    }
+    if (N.DefId == TEXT("bullet_control") || N.DefId == TEXT("fps_shoot"))
+    {
+        return true;   // 還沒有執行端效果：不產生指令（放了不會報錯，也不會有作用）
     }
     if (N.DefId == TEXT("terminate"))
     {
