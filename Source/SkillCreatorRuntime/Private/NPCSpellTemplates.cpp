@@ -15,6 +15,7 @@ namespace
         S.Name = Name;
         S.Container = Container;
         S.BaseMpCost = BaseMp;
+        S.ActivationType = EAbilityActivationType::Declare;   // 2026-12-28 你決定：NPC 範本技能都是宣告型（進連鎖、有宣告窗口；MP 乘數 ×1.0，和原本的未指定相同）
         S.CastDelay = CastDelay;
 
         FSpellSlot Slot;
