@@ -57,6 +57,16 @@ void FSpellRunner::ResolveChant(bool bSuccess)
     }
 }
 
+void FSpellRunner::PruneExceptTags(const TSet<FName>& KeepTags)
+{
+    for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
+    {
+        if (ActiveContexts[i].Ctx && KeepTags.Contains(ActiveContexts[i].Ctx->OwnerTag)) continue;
+        if (ActiveContexts[i].Ctx.Get() == ChantCtx) ChantCtx = nullptr;
+        ActiveContexts.RemoveAt(i);
+    }
+}
+
 int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
 {
     int32 Removed = 0;
@@ -69,6 +79,13 @@ int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
         ++Removed;
     }
     return Removed;
+}
+
+FExecutionContext* FSpellRunner::FindByTag(FName Tag) const
+{
+    for (const FActiveEntry& E : ActiveContexts)
+        if (E.Ctx && E.Ctx->OwnerTag == Tag && !E.Ctx->IsFinished()) return E.Ctx.Get();
+    return nullptr;
 }
 
 int32 FSpellRunner::CountByTag(FName Tag) const

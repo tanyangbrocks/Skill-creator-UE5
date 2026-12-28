@@ -107,6 +107,7 @@ struct FSpellSlotSync
                     NewEngrave.bIsGlobal = true;
                     NewEngrave.Points    = (int32)Args->Points;
                     NewEngrave.ChantText = Args->Text;
+                    NewEngrave.Params    = Args->Params;
                     Spell.GlobalEngravings.Add(MoveTemp(NewEngrave));
                 }
             }
@@ -170,6 +171,7 @@ struct FSpellSlotSync
                             FEngraveData E = *Template;
                             E.Points    = (int32)Args->Points;
                             E.ChantText = Args->Text;
+                            E.Params    = Args->Params;
                             if (Spell.Slots.IsValidIndex(Last)) { E.bIsGlobal = false; Spell.Slots[Last].LocalEngravings.Add(MoveTemp(E)); }
                             else                                { E.bIsGlobal = true;  Spell.GlobalEngravings.Add(MoveTemp(E)); }
                         }

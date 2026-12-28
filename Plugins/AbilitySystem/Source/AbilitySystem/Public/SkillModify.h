@@ -18,9 +18,12 @@ struct ABILITYSYSTEM_API FSkillModifyConfig
     UPROPERTY() int32 MaxCharges      = 1;     // 可儲存式：可存放的次數上限（1＝一般技能）
     UPROPERTY() bool  bNoInterrupt    = false; // 不可打斷：宣告與執行期間，擊退與硬直打斷不了（等於霸體）
     UPROPERTY() bool  bQuickCancel    = false; // 快速取消：施放途中再按一次該技能鍵就取消後面的施放，不退 MP
+    UPROPERTY() float DeclareWindowSec = 0.5f; // 宣告型的宣告窗口長度（秒）；預設 0.5（設計稿標準區間 0.3～0.7）；玩家用〔宣告窗口〕改造刻印縮短或拉長
+    UPROPERTY() bool  bToggle          = false; // 開關切換（只有被動技能）：按一下鍵打開、再按一下關閉
+    UPROPERTY() bool  bToggleDefaultOn = false; // 開關切換：預設開啟（裝備、載入後自動開始）；false＝預設關閉
 
     bool IsMultiStage() const { return Stages > 1; }
-    bool IsDefault() const { return Stages <= 1 && MaxCharges <= 1 && !bNoInterrupt && !bQuickCancel; }
+    bool IsDefault() const { return Stages <= 1 && MaxCharges <= 1 && !bNoInterrupt && !bQuickCancel && !bToggle && FMath::IsNearlyEqual(DeclareWindowSec, 0.5f); }
 };
 
 namespace SkillModify
@@ -30,7 +33,8 @@ namespace SkillModify
     {
         const FString S = Id.ToString();
         return S.StartsWith(TEXT("blue_multi")) || S == TEXT("blue_chargeable")
-            || S == TEXT("blue_no_interrupt") || S == TEXT("blue_quick_cancel");
+            || S == TEXT("blue_no_interrupt") || S == TEXT("blue_quick_cancel")
+            || S.StartsWith(TEXT("blue_declare_window")) || S.StartsWith(TEXT("blue_toggle"));
     }
 }
 

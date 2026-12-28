@@ -89,6 +89,14 @@ const TArray<FOptionValue>& FTotemLibrary::RedDotRates()
         { FName(TEXT("r2")), TEXT("2"), 2.f }, { FName(TEXT("r3")), TEXT("3"), 3.f }, { FName(TEXT("r5")), TEXT("5"), 5.f } };
     return V;
 }
+const TArray<FOptionValue>& FTotemLibrary::HealKinds()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("max_hp")),   TEXT("最大生命值 %"),   1.f }, { FName(TEXT("max_mp")),   TEXT("最大MP %"),   1.f }, { FName(TEXT("max_sp")),   TEXT("最大體力 %"),   1.f },
+        { FName(TEXT("lost_hp")),  TEXT("已失去生命值 %"), 1.f }, { FName(TEXT("lost_mp")),  TEXT("已失去MP %"), 1.f }, { FName(TEXT("lost_sp")),  TEXT("已失去體力 %"), 1.f },
+        { FName(TEXT("fixed_hp")), TEXT("固定生命值"),     0.f }, { FName(TEXT("fixed_mp")), TEXT("固定MP"),     0.f }, { FName(TEXT("fixed_sp")), TEXT("固定體力"),     0.f } };
+    return V;
+}
 const TArray<FOptionValue>& FTotemLibrary::StageWindows()
 {
     static const TArray<FOptionValue> V = {
@@ -116,7 +124,7 @@ const TArray<FOptionValue>& FTotemLibrary::NegativeCostStatuses()
         { FName(TEXT("Paralysis")), TEXT("麻痺"), 0.f }, { FName(TEXT("EnergySeal")), TEXT("能量封印"), 0.f }, { FName(TEXT("SkillSeal")), TEXT("封技"), 0.f },
         { FName(TEXT("Bleed")), TEXT("流血"), 0.f }, { FName(TEXT("Petrification")), TEXT("石化"), 0.f }, { FName(TEXT("Dizzy")), TEXT("暈眩"), 0.f },
         { FName(TEXT("Cripple")), TEXT("癱瘓"), 0.f }, { FName(TEXT("Fear")), TEXT("恐懼"), 0.f }, { FName(TEXT("ExtremeFear")), TEXT("極度恐懼"), 0.f },
-        { FName(TEXT("BadLuck")), TEXT("噩運"), 0.f }, { FName(TEXT("MiningFatigue")), TEXT("採掘疲勞"), 0.f }, { FName(TEXT("Weakness")), TEXT("虛弱"), 0.f },
+        { FName(TEXT("BadLuck")), TEXT("噩運"), 0.f }, { FName(TEXT("MiningFatigue")), TEXT("採掘疲勞"), 0.f }, { FName(TEXT("Weakness")), TEXT("虛弱"), 0.f }, { FName(TEXT("Slow")), TEXT("減速"), 0.f },
         { FName(TEXT("OnFire")), TEXT("著火"), 0.f }, { FName(TEXT("VisionFog")), TEXT("視線遮蔽：霧"), 0.f }, { FName(TEXT("VisionBlack")), TEXT("視線遮蔽：黑"), 0.f },
         { FName(TEXT("Blind")), TEXT("失明"), 0.f }, { FName(TEXT("Stagger")), TEXT("硬直"), 0.f }, { FName(TEXT("Wither")), TEXT("凋零"), 0.f },
         { FName(TEXT("Dust")), TEXT("沙塵"), 0.f }, { FName(TEXT("Rooted")), TEXT("紮根"), 0.f } };
@@ -205,30 +213,15 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("white_true"),       TEXT("真實傷害"), GC::White, SC::Linear,     5.f,  0.f, 4);   // 【我補的】成本待確認
         Add(TEXT("white_crit"),       TEXT("暴擊機率"), GC::White, SC::Hyperbolic, 1.5f, 0.f, 3);
         Add(TEXT("white_segments"),   TEXT("多段攻擊"), GC::White, SC::Linear,     1.f,  1.f, 3);   // 段數＝1＋點數；【我補的】成本待確認
-        for (const FDotInterval& I : FTotemLibrary::DotIntervals())   // 連續傷害：點數＝持續秒數（1＋點數），選單＝觸發間隔
-        {
-            Add(*FString::Printf(TEXT("white_chain_%s"), *I.Option.ToString()),
-                *FString::Printf(TEXT("連續傷害：每 %s 秒"), *I.Label), GC::White, SC::Linear, 1.f, 1.f, 4);   // 【我補的】成本待確認
-        }
-        for (const FOptionValue& P : FTotemLibrary::ChainPowers())   // 連續傷害強度：每秒傷害佔本次傷害的比例
-        {
-            Add(*FString::Printf(TEXT("white_chain_power_%s"), *P.Option.ToString()),
-                *FString::Printf(TEXT("連續傷害強度：每秒 %s"), *P.Label), GC::White, SC::Linear, 0.f, 0.f, 2);   // 【我補的】成本待確認
-        }
-        for (const FName& O : FTotemLibrary::IgnoreDefOptions())
-        {
-            Add(*FString::Printf(TEXT("white_ignore_def_%s"), *O.ToString()),
-                *FString::Printf(TEXT("無視防禦：%s"), *FTotemLibrary::IgnoreOptionLabel(O)), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
-        }
-        for (const FName& O : FTotemLibrary::IgnoreResOptions())
-        {
-            Add(*FString::Printf(TEXT("white_ignore_res_%s"), *O.ToString()),
-                *FString::Printf(TEXT("無視抗性：%s"), *FTotemLibrary::IgnoreOptionLabel(O)), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
-        }
+        // 多參數刻印（2026-12-28 步驟 2；參數宣告在 EngraveParams.cpp）：
+        //  連續傷害＝點數是持續秒數（1＋點數）、參數是觸發間隔與強度；無視防禦／抗性＝參數是物理或能量、哪個元素或法則。
+        Add(TEXT("white_chain"),      TEXT("連續傷害"), GC::White, SC::Linear,     1.f,  1.f, 4);   // 【我補的】成本待確認（原本強度另有一個刻印 +2，現在併進來沒另外加）
+        Add(TEXT("white_ignore_def"), TEXT("無視防禦"), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
+        Add(TEXT("white_ignore_res"), TEXT("無視抗性"), GC::White, SC::Hyperbolic, 0.8f, 0.f, 5);
 
         // ── 橙：控制型 ── Godot TotemLibrary.cs:83-92
         Add(TEXT("orange_push"),        TEXT("擊退"),     GC::Orange, SC::Linear,     1.f, 1.f, 3);
-        Add(TEXT("orange_slow"),        TEXT("減速"),     GC::Orange, SC::Hyperbolic, 1.0f, 0.f, 3);
+        // 減速刻印已拿掉（2026-12-28）：改成異常狀態〔減速〕，由〔附加狀態〕選單附加（red_slow 是它在選單後面的舊式編號）
         Add(TEXT("orange_freeze"),      TEXT("凍結機率"), GC::Orange, SC::Hyperbolic, 2.0f, 0.f, 4);
         Add(TEXT("orange_pull"),        TEXT("牽引"),     GC::Orange, SC::Linear,     1.f, 0.f, 3);
         Add(TEXT("orange_levitate"),    TEXT("浮力"),     GC::Orange, SC::Linear,     1.f, 0.f, 4);
@@ -241,37 +234,30 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // ── 藍：技能因子改造 ── Godot TotemLibrary.cs:95-103
         // （blue_passive/blue_switch_mode 已於 Godot 移至被動技能因子層，不在此列）
         // 改造刻印（只能放在「改造」圖騰）：多段發動＝選單（等下一次按鍵的時間限制）＋點數＝段數；可儲存式＝點數＝次數上限
-        for (const FOptionValue& W : FTotemLibrary::StageWindows())
-        {
-            Add(*FString::Printf(TEXT("blue_multi_%s"), *W.Option.ToString()),
-                *FString::Printf(TEXT("多段發動：%s"), *W.Label), GC::Blue, SC::Linear, 1.f, 0.f, 5);
-        }
-        Add(TEXT("blue_chargeable"),        TEXT("可儲存式"), GC::Blue, SC::Linear, 1.f,   0.f, 5);
+        Add(TEXT("blue_multi"),             TEXT("多段發動"), GC::Blue, SC::Linear, 1.f,   0.f, 5, false, 0, NAME_None, EEngraveCategory::Remodel);   // 參數：等下一次按鍵的時間限制；點數＝段數
+        Add(TEXT("blue_chargeable"),        TEXT("可儲存式"), GC::Blue, SC::Linear, 1.f,   0.f, 5, false, 0, NAME_None, EEngraveCategory::Remodel);
         Add(TEXT("blue_condition_trigger"), TEXT("條件觸發"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
-        Add(TEXT("blue_no_interrupt"),      TEXT("不可打斷"), GC::Blue, SC::Linear, 0.f,   1.f, 4);
-        Add(TEXT("blue_quick_cancel"),      TEXT("快速取消"), GC::Blue, SC::Linear, 0.1f,  0.f, 2);
+        Add(TEXT("blue_no_interrupt"),      TEXT("不可打斷"), GC::Blue, SC::Linear, 0.f,   1.f, 4, false, 0, NAME_None, EEngraveCategory::Remodel);
+        Add(TEXT("blue_quick_cancel"),      TEXT("快速取消"), GC::Blue, SC::Linear, 0.1f,  0.f, 2, false, 0, NAME_None, EEngraveCategory::Remodel);
+        // 宣告窗口（2026-12-28 你定案：窗口長度要能讓玩家自訂；選單＝縮短／拉長，點數＝調整量）：
+        //  縮短＝窗口 0.5 秒起每點縮 0.05 秒（最短 0.05），點數花掉（越短越難被反制，越貴）；拉長＝每點加 0.1 秒（最長 3 秒），點數返還（限制型）。【數字是我補的，待確認】
+        Add(TEXT("blue_declare_window_short"), TEXT("宣告窗口：縮短"), GC::Blue, SC::Linear, -0.05f, 0.5f, 0, false, 0, NAME_None, EEngraveCategory::Remodel);
+        Add(TEXT("blue_declare_window_long"),  TEXT("宣告窗口：拉長"), GC::Blue, SC::Linear,  0.1f,  0.5f, 0, true, 0, NAME_None, EEngraveCategory::Remodel);
+        // 開關切換（2026-12-28 你定案；原被動的「開關式」動作刻印移到這裡）：只能放在改造圖騰、技能必須是被動；按一下鍵打開、再按一下關閉；選單＝預設開啟／預設關閉
+        Add(TEXT("blue_toggle"),      TEXT("開關切換"), GC::Blue, SC::Linear, 0.f, 1.f, 2, false, 0, NAME_None, EEngraveCategory::Remodel);   // 參數：預設開啟／預設關閉
 
         // ── 紅：侵略效果 ── Godot TotemLibrary.cs:106-121
         Add(TEXT("red_stun"),           TEXT("暈眩機率"),     GC::Red, SC::Hyperbolic, 2.0f, 0.f, 4);
         Add(TEXT("red_instakill"),      TEXT("瞬殺機率"),     GC::Red, SC::Hyperbolic, 0.1f, 0.f, 8);
-        Add(TEXT("red_combo_break"),    TEXT("斷招"),         GC::Red, SC::Hyperbolic, 1.5f, 0.f, 4);
+        Add(TEXT("red_combo_break"),    TEXT("打斷"),         GC::Red, SC::Linear,     0.f,  1.f, 4);   // 讓這個技能的攻擊打斷對方的技能或宣告型技能的宣告；會被不可打斷擋住
         Add(TEXT("red_sense_deprive"),  TEXT("感官剝奪"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 5);
         Add(TEXT("red_stack_amplify"),  TEXT("狀態疊加強化"), GC::Red, SC::Linear,     5.f,  0.f, 3);
-        Add(TEXT("red_effect_steal"),   TEXT("效果劫奪"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("red_target_replace"), TEXT("目標替代"),     GC::Red, SC::Hyperbolic, 1.0f, 0.f, 7);
-        for (const FOptionValue& D : FTotemLibrary::RedDotDurations())   // 持續傷害（紅，固定傷害型）：選單＝持續秒數，點數＝每跳固定傷害（每秒一跳）
-        {
-            Add(*FString::Printf(TEXT("red_dot_%s"), *D.Option.ToString()),
-                *FString::Printf(TEXT("持續傷害：持續 %s 秒"), *D.Label), GC::Red, SC::Linear, 2.f, 5.f, 3);
-        }
-        // 技能（奪取／複製）：選單選奪取或複製，點數＝成功機率（每點 1%，玩家直接填，上限 100）
-        Add(TEXT("red_skill_steal"),    TEXT("技能奪取"),     GC::Red, SC::Linear, 0.01f, 0.f, 10);
-        Add(TEXT("red_skill_copy"),     TEXT("技能複製"),     GC::Red, SC::Linear, 0.01f, 0.f, 8);
-        for (const FOptionValue& R : FTotemLibrary::RedDotRates())   // 持續傷害頻率（紅）：每幾秒一跳
-        {
-            Add(*FString::Printf(TEXT("red_dot_rate_%s"), *R.Option.ToString()),
-                *FString::Printf(TEXT("持續傷害頻率：每 %s 秒"), *R.Label), GC::Red, SC::Linear, 0.f, 0.f, 1);   // 【我補的】成本待確認
-        }
+        // 持續傷害（紅，固定傷害型）：參數＝持續秒數、頻率；點數＝每跳固定傷害加點（5＋2×點）
+        Add(TEXT("red_dot"),            TEXT("持續傷害"),     GC::Red, SC::Linear, 2.f, 5.f, 3);
+        // 技能（奪取／複製）：參數＝奪取或複製（奪取 +2 點）；點數＝成功機率（每點 1%，上限 100）
+        Add(TEXT("red_skill"),          TEXT("技能（奪取／複製）"), GC::Red, SC::Linear, 0.01f, 0.f, 8);
+        Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_petrify"),        TEXT("石化"),         GC::Red, SC::Hyperbolic, 1.5f, 0.f, 6);
@@ -280,16 +266,18 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 
         // ── 綠：輔助效果 ── Godot TotemLibrary.cs:124-135
         Add(TEXT("green_shield"),        TEXT("護盾值"),   GC::Green, SC::Linear,     10.f, 50.f, 3);
-        Add(TEXT("green_heal"),          TEXT("回復效果"), GC::Green, SC::Linear,     5.f,  20.f, 2);
+        // 回復（2026-12-28 你定案：單次與持續合成一個；多參數刻印的第一個示範，參數宣告在 EngraveParams.cpp）：
+        // 模式（單次／持續）、種類（九項）、數量（＝點數）、持續秒數與頻率（只有持續模式）。基礎成本 2；持續模式額外 +3。
+        // 效果值＝點數（Linear 1,0）。成本是我補的，待確認。
+        Add(TEXT("green_heal"),          TEXT("回復"),     GC::Green, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);
         Add(TEXT("green_evasion"),       TEXT("閃避強化"), GC::Green, SC::Hyperbolic, 1.0f, 0.f,  4);
         Add(TEXT("green_lifesteal"),     TEXT("吸血"),     GC::Green, SC::Hyperbolic, 1.0f, 0.f,  5);
-        Add(TEXT("green_reflect"),       TEXT("反彈"),     GC::Green, SC::Hyperbolic, 1.0f, 0.f,  6);
         Add(TEXT("green_invincible"),    TEXT("無敵"),     GC::Green, SC::Linear,     0.f,  1.f,  10);
         Add(TEXT("green_super_armor"),   TEXT("霸體"),     GC::Green, SC::Linear,     0.f,  1.f,  7);
-        Add(TEXT("green_tracking"),      TEXT("追蹤"),     GC::Green, SC::Hyperbolic, 0.8f, 0.f,  5);
+        // 附加標記（2026-12-28 你定案規則）：選一個同一技能內的定義圖騰（名稱存在刻印文字），命中的當下就開始執行它，跟著目標移動，可疊加；沒做重複就只跑一次
         Add(TEXT("green_mark"),          TEXT("附加標記"), GC::Green, SC::Linear,     0.f,  1.f,  3);
 
         // ── 紫：額外操作 ── Godot TotemLibrary.cs:138-142
@@ -309,15 +297,15 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("white_pen"),          TEXT("穿透"),     GC::Projectile, SC::Linear,     1.f,  0.f, 2);
         Add(TEXT("blue_track_trail"),   TEXT("軌跡記錄"), GC::Projectile, SC::Linear,     0.5f, 1.f, 4);
         Add(TEXT("blue_track_replay"),  TEXT("軌跡回播"), GC::Projectile, SC::Linear,     0.5f, 1.f, 6);
+        // 反彈：投射物碰到固定材質、放置物、會撞上的實體時反彈，點數＝可反彈次數；追蹤：自動追蹤附近的敵對實體，點數＝追蹤強度（轉向速度）。【成本是我補的，待確認】
+        Add(TEXT("green_reflect"),      TEXT("反彈"),     GC::Projectile, SC::Linear,     1.f,  0.f, 4);
+        Add(TEXT("green_tracking"),     TEXT("追蹤"),     GC::Projectile, SC::Linear,     1.f,  0.f, 5);
         // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
         // 詠唱（限制型）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
         Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
         Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
-        for (const FOptionValue& St : FTotemLibrary::NegativeCostStatuses())   // 負面代價：選單＝給自己附加哪個異常狀態，點數＝持續秒數
-        {
-            Add(*FString::Printf(TEXT("yellow_negative_cost_%s"), *St.Option.ToString()),
-                *FString::Printf(TEXT("負面代價：%s"), *St.Label), GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
-        }
+        // 負面代價：參數＝給自己附加哪個異常狀態；點數＝持續秒數
+        Add(TEXT("yellow_negative_cost"), TEXT("負面代價"), GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
 
         // ── 屬性（元素，11 種）── Godot TotemLibrary.cs:153-163
         Add(TEXT("elem_metal"),   TEXT("金屬性"), GC::Elemental, SC::Hyperbolic, 0.8f, 0.f, 4, false, 0, FName(TEXT("Metal")));

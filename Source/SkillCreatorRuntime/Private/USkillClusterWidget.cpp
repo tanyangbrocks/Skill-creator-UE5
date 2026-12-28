@@ -114,7 +114,8 @@ int32 USkillClusterWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
         const FVector2f C = Pos[i] + Shift;
         const bool bCd = T.CooldownRemaining > 0.f;
         const bool bDim = !T.bUsable || bCd;
-        const float A = bDim ? 0.38f : 1.f;   // 不能用就變暗
+        const bool bToggleOff = T.bToggle && !T.bToggleOn && !bDim;
+        const float A = bDim ? 0.38f : (bToggleOff ? 0.68f : 1.f);   // 不能用就變暗；開關切換的關閉狀態只稍微變暗（比冷卻亮）
         int32 L = Base + 1;
 
         DrawDisc(L++, C, TileR + 1.5f, FLinearColor(0.f, 0.f, 0.f, 0.55f * A));                       // 外緣陰影
@@ -152,7 +153,7 @@ int32 USkillClusterWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
         }
 
         // 分段進行中（不是最後一段）：外圍旋轉光環
-        if (T.bStageRing)
+        if (T.bStageRing || (T.bToggle && T.bToggleOn))   // 分段進行中、或開關切換開著：同一個旋轉光環
         {
             const float Rot = (float)FMath::Fmod(Now * 3.2, 2.0 * PI);
             for (int32 k = 0; k < 3; ++k)

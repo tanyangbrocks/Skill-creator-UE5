@@ -37,6 +37,7 @@ namespace AbnormalStatusId
     static const FName Rooted        = TEXT("Rooted");       // 紮根（行動封鎖、技能可用；被火傷或單次大傷害解除）
     static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
     static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
+    static const FName Slow          = TEXT("Slow");          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -366,6 +367,20 @@ public:
     float GetAttackPenalty()      const override { return 0.1f; }
     float GetSpeedPenalty()       const override { return 0.1f; }
     float GetAttackSpeedPenalty() const override { return 0.1f; }
+};
+
+// 減速（2026-12-28 使用者定案；取代舊的〔減速〕刻印）：可疊 10 層，每層移動速度 −10%，預設持續 5 秒（附加時可設定秒數）
+class FSlowStatus final : public FAbnormalStatusEffect
+{
+    int32 MaxStacksVal;
+public:
+    explicit FSlowStatus(float Duration = 5.f, int32 MaxS = 10)
+        : MaxStacksVal(MaxS) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Slow; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("減速")); }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return MaxStacksVal; }
+    float GetSpeedPenalty() const override { return 0.1f; }
 };
 
 // 極度恐懼（不可疊，恐懼疊滿時由 Component 觸發，恐懼降層時由 Component 移除）

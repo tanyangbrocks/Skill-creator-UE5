@@ -197,13 +197,12 @@ namespace
         if (Id == TEXT("orange_prop_change"))     return TEXT("性質改造");
         if (Id == TEXT("yellow_use_condition"))   return TEXT("使用條件（現為結構圖騰，需手動重加）");
         if (Id == TEXT("purple_discover"))        return TEXT("選擇型效果（現為結構圖騰，需手動重加）");
-        if (Id == TEXT("white_ignore_def"))       return TEXT("無視防禦（現為選單刻印，需手動重加並選物理或能量）");
-        if (Id == TEXT("white_ignore_res"))       return TEXT("無視抗性（現為選單刻印，需手動重加並選元素或法則）");
         if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為選單刻印，需手動重加）");
-        if (Id == TEXT("blue_multi"))             return TEXT("多段發動（現為「改造」圖騰裡的改造刻印，需手動重加；原本重複施放的執行內容已移除）");
         if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");
-        if (Id == TEXT("red_dot"))                return TEXT("持續傷害（現為選單刻印，需手動重加並選持續秒數）");
-        if (Id == TEXT("yellow_negative_cost"))   return TEXT("負面代價（現為選單刻印，需手動重加並選異常狀態）");
+        if (Id == TEXT("red_effect_steal"))       return TEXT("效果劫奪（已移除）");
+        if (Id == TEXT("red_ability_steal"))      return TEXT("能力奪取（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
+        if (Id == TEXT("red_ability_copy"))       return TEXT("能力複製（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
+        if (Id == TEXT("green_hot"))              return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）");
         return nullptr;
     }
 
@@ -215,17 +214,16 @@ namespace
             { FName(TEXT("red_bleed")), FName(TEXT("Bleed")) },       { FName(TEXT("red_petrify")), FName(TEXT("Petrify")) },
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
-            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) } };
+            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) },
+            { FName(TEXT("orange_slow")), FName(TEXT("Slow")) } };   // 舊的〔減速〕刻印：改成〔附加狀態〕選單的減速
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
-        if (Id == TEXT("red_ability_steal")) { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("steal")); return true; }
-        if (Id == TEXT("red_ability_copy"))  { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("copy"));  return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
         {
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
+        for (const TCHAR* Prefix : { TEXT("blue_declare_window_"), TEXT("yellow_chant_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

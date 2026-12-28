@@ -645,6 +645,7 @@ void ASkillCreatorHUD::DrawHUD()
             T.bUsable = St.bUsable; T.bActive = bActive;
             T.CooldownRemaining = St.CooldownRemaining; T.GatherPct = St.GatherPct;
             T.Charges = St.Charges; T.MaxCharges = St.MaxCharges; T.bStageRing = St.bStageRing;
+            T.bToggle = St.bToggle; T.bToggleOn = St.bToggleOn;
             Tiles.Add(T);
         };
         for (int32 i = 0; i < L.Slots.Num(); ++i) AddTile(L.Slots[i], i == L.ActiveIndex);

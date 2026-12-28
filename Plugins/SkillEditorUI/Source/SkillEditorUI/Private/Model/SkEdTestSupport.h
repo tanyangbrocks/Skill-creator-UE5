@@ -62,6 +62,19 @@ namespace SkEd
 			Element.Name = "附加元素";
 			Element.Options = { { "火", "火", 4, 1 }, { "水", "水", 4, 1 }, { "雷", "雷", 6, 40 } };
 			Mods["attach_element"] = Element;
+			// 多參數刻印（測試用，仿〔回復〕）：模式（單次／持續 +3）、數量（點數）、持續秒數（只有持續模式）
+			CatalogMod Heal;
+			Heal.Name = "回復";
+			Heal.Ap = 2;
+			{
+				CatalogParam Mode; Mode.Key = "mode"; Mode.Label = "模式"; Mode.Kind = 0; Mode.DefaultOption = "once";
+				Mode.Options = { { "once", "單次", 0, 1 }, { "hot", "持續", 3, 1 } };
+				CatalogParam Amt; Amt.Key = "amount"; Amt.Label = "數量"; Amt.Kind = 1; Amt.bIsPoints = true; Amt.Min = 1.f; Amt.Max = 9999.f; Amt.Default = 10.f;
+				CatalogParam Dur; Dur.Key = "duration"; Dur.Label = "持續秒數"; Dur.Kind = 1; Dur.Min = 1.f; Dur.Max = 60.f; Dur.Default = 5.f;
+				Dur.ShowWhenKey = "mode"; Dur.ShowWhenValue = "hot";
+				Heal.Params = { Mode, Amt, Dur };
+			}
+			Mods["green_heal"] = Heal;
 		}
 		const CatalogAction* FindAction(const std::string& Id) const override
 		{

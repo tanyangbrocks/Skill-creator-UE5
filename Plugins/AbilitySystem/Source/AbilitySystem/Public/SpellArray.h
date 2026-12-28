@@ -1,4 +1,5 @@
 #pragma once
+#include "EngraveParams.h"
 #include "CoreMinimal.h"
 #include "ManaType.h"
 #include "FBlockNode.h"
@@ -70,6 +71,7 @@ enum class EEngraveCategory : uint8
 {
     Modifier  UMETA(DisplayName="修飾"),   // white_/blue_/elem_/orange_/red_/yellow_
     Action    UMETA(DisplayName="行動"),   // act_* 刻印：決定效果類型
+    Remodel   UMETA(DisplayName="改造"),   // 改造類刻印（2026-12-28 獨立成一類，和運算刻印同級）：只能放在改造圖騰；blue_multi／blue_chargeable／blue_no_interrupt／blue_quick_cancel／blue_declare_window／blue_toggle。序號只能尾端追加
 };
 
 // 刻印觸發時機（對應 Godot EngraveColor.cs:22 — EngraveTrigger { OnCast, OnHit, OnTick, OnExpire }）
@@ -118,6 +120,8 @@ struct FEngraveData
     UPROPERTY(EditAnywhere) bool             bIsRestriction = false;
     // 詠唱刻印（yellow_chant_*）的咒語文字；其他刻印是空的（2026-12-27）
     UPROPERTY(EditAnywhere) FString          ChantText;
+    // 多參數刻印的參數值（docs/plan-multi-param-engraving.md；參數宣告在 FEngraveParams）；舊式刻印是空的（2026-12-28）
+    UPROPERTY(EditAnywhere) TMap<FName, FString> Params;
 
     // 根據投入點計算效果值：Hyperbolic=1-1/(1+a*x)，Linear=base+x*k（對應 Godot EngraveData.cs:44-49）
     float CalculateEffect() const
@@ -133,7 +137,9 @@ struct FEngraveData
     // 總能力點影響：限制型為負（回收），普通為正（消耗）（對應 Godot EngraveData.cs:39-41）
     int32 TotalAbilityPointCost() const
     {
-        return bIsRestriction ? -(BaseCost + Points) : (BaseCost + Points);
+        const int32 Extra = Params.IsEmpty() ? 0 : FEngraveParams::ExtraCost(EngraveId, Params);   // 多參數刻印：選單選項的額外成本
+        const int32 Pts = FEngraveParams::UsesPoints(EngraveId) ? Points : 0;                       // 沒有點數欄的多參數刻印（開關切換）不計點
+        return bIsRestriction ? -(BaseCost + Pts + Extra) : (BaseCost + Pts + Extra);
     }
 };
 

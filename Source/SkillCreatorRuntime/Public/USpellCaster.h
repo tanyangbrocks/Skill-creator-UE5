@@ -76,6 +76,8 @@ public:
         FName Tag;                   // 這個技能的執行標記（FExecutionContext::OwnerTag）
         float GatherPct = -1.f;      // 集氣進度 0～1（要集齊能量才能發動的技能由外部系統更新）；< 0＝這個技能沒有集氣
         bool  bInit = false;
+        bool  bToggledOn = false;            // 開關切換：目前是開著的（只是記號，真正有沒有在跑看 Runner）
+        bool  bToggleDefaultApplied = false; // 開關切換：「預設開啟」已經處理過（只在裝備後第一次自動開，之後交給玩家）
         // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
         bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
     };
@@ -94,6 +96,8 @@ public:
         float GatherPct = -1.f;
         int32 Charges = 1, MaxCharges = 1;
         bool  bStageRing = false;
+        bool  bToggle = false;     // 開關切換技能
+        bool  bToggleOn = false;   // 目前是開著的（被動正在跑）
     };
     void GetSkillTileState(const FSpellArray& Spell, FSkillTileState& Out) const;
     // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
@@ -119,6 +123,22 @@ private:
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放
+    // 宣告型技能的宣告窗口（2026-12-28）：施放（已扣 MP）後先等宣告窗口（改造設定 DeclareWindowSec，預設 0.5 秒）才放出效果；窗口內不降移速，
+    // 被擊退或被〔打斷〕打斷就取消（不退 MP），進入 DeclareInterruptCooldown 秒短冷卻。窗口長度由改造刻印〔宣告窗口〕決定（預設 0.5 秒），窗口期間不降移速（你 2026-12-28 決定）。只有發動類型明確是「宣告型」的技能有窗口；
+    // 即時型、持續型、沒標發動類型的（例如 NPC 範本）沒有。連鎖反制（對手在窗口內加入連鎖堆疊）是另一個大系統，還沒做。
+    static constexpr float DeclareInterruptCooldown  = 1.0f;   // 【我補的】設計稿只寫「短暫冷卻」
+    float DeclareRemaining = 0.f;
+    float ToggleDefaultTimer = 0.f;
+    // 附加標記：命中時在目標身上跑一個定義圖騰的執行（跟著目標移動、可疊加；沒做重複就只跑一次）
+    struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; };
+    TArray<FMarkRun> MarkRuns;
+    int32 MarkSerial = 0;
+    static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
+    TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）
+    void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell);
+    void TickMarks();
+    // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
+    bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants);
     bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
     APlayerController* GetOwnerPlayerController() const;
 
@@ -179,6 +199,11 @@ private:
         bool  bMetal = false, bWood = false, bEarth = false;   // 2026-12-27：金、木、土也接上（附加元素選單的其餘 3 項）
         // 附加狀態選單（2026-12-27）：命中時對目標呼叫該異常狀態；狀態本身有沒有實作是另一回事。Id＝舊刻印編號，Value＝刻印效果值
         TArray<TPair<FName, float>> Statuses;
+        // 附加狀態持續時間（2026-12-28）：狀態選單值（Stun、Burn…Slow）→ 秒數；有設就用，沒設用各狀態自己的預設
+        TMap<FName, float> StatusTime;
+        // 附加標記（2026-12-28）：定義圖騰名稱；命中時在目標身上開始執行該定義圖騰。OwnerSpell＝所屬技能（ReadModsAll 才填，其餘用最近一次施放的技能）
+        TArray<FName> Marks;
+        TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
         float RedDotTick = 0.f;            // 紅色持續傷害：每跳固定傷害（每秒一跳）
@@ -194,7 +219,7 @@ private:
         struct FSkillTransfer { bool bSteal = true; float Chance = 0.f; };
         TArray<FSkillTransfer> SkillTransfers;
         float PushDist  = 0.f, PullDist  = 0.f;
-        float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
+        float FreezeDur = 0.f, StunDur = 0.f;   // 減速刻印已改成異常狀態〔減速〕（Statuses 的 red_slow）
         float HpCost    = 0.f;
         // 2026-12-27 白色傷害刻印（docs/設定-傷害刻印.md）
         float CritBonus       = 0.f;       // 暴擊機率（加在暴擊率上）
@@ -207,6 +232,15 @@ private:
         int32 Segments  = 1;               // 多段攻擊：段數
         float DotDuration = 0.f;           // 持續傷害：持續秒數（0＝沒有）
         float DotInterval = 1.f;           // 持續傷害：觸發間隔（秒）
+        // 2026-12-28 綠色與紅色
+        bool  bInterrupt = false;          // 打斷（原斷招）：這個技能的攻擊命中時打斷對方的技能；會被對方的「不可打斷」擋住
+        int32 Bounces    = 0;              // 反彈（投射物修飾）：可反彈次數
+        float Homing     = 0.f;            // 追蹤（投射物修飾）：追蹤強度（點數）
+        struct FHeal { FName Kind; float Amount = 0.f; };   // Kind＝max_hp…fixed_sp（FTotemLibrary::HealKinds）；Amount＝玩家填的數字
+        TArray<FHeal> Heals;               // 單次回復
+        TArray<FHeal> Hots;                // 持續回復
+        float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
+        float HotInterval = 1.f;           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const
         {
             FSpellDamageMods D;
@@ -226,6 +260,10 @@ private:
     static constexpr float SpellBaseDamage = 10.f;
     // 異常狀態 Id → 狀態實例（持續秒數＝Duration；沒有持續秒數的狀態忽略它）；不認得的 Id 回傳空
     static TUniquePtr<class FAbnormalStatusEffect> MakeStatusById(FName StatusId, float Duration);
+    // 回復：Kind＝<max|lost|fixed>_<hp|mp|sp>。max／lost 的 Amount 是百分比（0～100），fixed 是數字；回復對象是施法者自己
+    void ApplyHeal(FName Kind, float Amount);
+    // 持續回復：每 Interval 秒回復一次，共 floor(Duration/Interval) 次；施法者沒了就停
+    void ScheduleHot(const FSpellMods::FHeal& H, float Duration, float Interval);
     // 技能奪取／複製：對 NPC 目標，依機率從它的技能裡隨機取一個放進施法者（玩家）的第一個空欄位
     void TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance);
     // 命中時的附加效果：異常狀態、法則、暈眩／結凍（2026-12-27；原本只讀出持續時間沒套用）

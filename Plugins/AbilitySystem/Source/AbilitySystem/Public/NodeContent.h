@@ -33,6 +33,7 @@ struct FModifierEntry
     FName Option;
     float Points = 0.f;
     FString Text;   // 詠唱刻印（yellow_chant）的咒語文字；其他刻印為空（2026-12-27）
+    TMap<FName, FString> Params;   // 多參數刻印的參數值（FEngraveParams；2026-12-28）；舊式刻印為空
 };
 
 struct FActionEntry
@@ -85,18 +86,10 @@ public:
     // 合併刻印的選單
     static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）
     static const TArray<FName>& ElementOptions();   // metal, wood, water, fire, earth, ice, wind, light, dark, thunder, poison
-    // 白色傷害刻印的選單（2026-12-27）：〔持續傷害〕white_chain（觸發間隔 i025／i05／i1／i2）、〔無視防禦〕white_ignore_def（physical／energy）、
-    // 〔無視抗性〕white_ignore_res（11 種元素＋14 種法則）。降階時換回 white_chain_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。
-    static const TArray<FName>& DotIntervalOptions();     // 連續傷害 white_chain 的觸發間隔：i01／i025／i05／i1／i2／i3／i5
-    static const TArray<FName>& ChainPowerOptions();      // 連續傷害強度 white_chain_power：p10…p100
-    static const TArray<FName>& StageWindowOptions();     // 多段發動 blue_multi：w0（不限時）、w1…w10（等下一次按鍵的秒數）
-    static const TArray<FName>& SkillTransferOptions();   // 技能（奪取／複製）red_skill：steal／copy；點數＝成功機率 %
-    static const TArray<FName>& RedDotRateOptions();      // 紅色持續傷害頻率 red_dot_rate：r025…r5（每幾秒一跳）
-    static const TArray<FName>& NegativeCostOptions();    // 負面代價 yellow_negative_cost：所有負面異常狀態 Id
-    static const TArray<FName>& RedDotDurationOptions();  // 紅色持續傷害 red_dot：d3／d5／d10／d15（秒）
-    static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這幾個回傳空）
-    static const TArray<FName>& IgnoreDefOptions();
-    static const TArray<FName>& IgnoreResOptions();
+    // 還用選單換回舊編號的合併刻印：〔詠唱〕yellow_chant（輸入／發聲）、〔宣告窗口〕blue_declare_window（縮短／拉長，限制型與否不同）。
+    // 其餘（連續傷害、持續傷害、無視防禦／抗性、技能奪取／複製、負面代價、多段發動、開關切換）已改成多參數刻印（EngraveParams.h）。
+    static const TArray<FName>& DeclareWindowOptions();   // 宣告窗口 blue_declare_window：short（縮短）／long（拉長）；點數＝調整量
+    static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這兩個回傳空）
     static const TArray<FName>& LawOptions();       // time, space, genesis, causality, cycle, life_death, soul, yin_yang, extreme, infinite, create, dimension, world, chaos
 
     // 合併後的動作刻印選單（各自對應舊的 act_<家族>_<選單值>）

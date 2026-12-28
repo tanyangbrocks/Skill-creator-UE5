@@ -39,6 +39,10 @@ public:
     virtual float        HostGetMaxMp() const = 0;
     virtual float        HostGetMaxHpBase() const = 0;           // PlayerStatsQuery 的 hpPct 分母（SpellHostStats.cpp:19，用基礎最大生命）
     virtual void         HostTakeSelfDamage(float Amount) = 0;    // 技能的 HP 代價（:479）
+    // 體力（單次／持續回復用）。沒有體力的施法者（NPC）維持預設：最大值 0、回復不做事（2026-12-28）
+    virtual float        HostGetStamina() const { return 0.f; }
+    virtual float        HostGetMaxStamina() const { return 0.f; }
+    virtual void         HostRestoreStamina(float Amount) {}
 
     // 位移
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) = 0;   // :939、SpellHostSpatial.cpp:71

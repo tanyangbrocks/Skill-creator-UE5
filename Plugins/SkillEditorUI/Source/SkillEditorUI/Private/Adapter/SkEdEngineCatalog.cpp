@@ -3,6 +3,7 @@
 #include "SkEdStrings.h"
 
 #include "Engraving.h"
+#include "EngraveParams.h"
 #include "ManaTypeRegistry.h"
 #include "NodeContent.h"
 #include "SpellArray.h"
@@ -29,6 +30,29 @@ namespace SkEd
 			{ "flow_cast", "cast_spell" },
 		};
 
+		// 多參數刻印：把參數宣告（引擎的 FEngraveParamDef）轉成面板用的目錄
+		void AddParams(FName EngraveId, CatalogMod& Out)
+		{
+			const FEngraveParamSet* PS = FEngraveParams::Find(EngraveId);
+			if (!PS) return;
+			for (const FEngraveParamDef& D : PS->Defs)
+			{
+				CatalogParam P;
+				P.Key = ToStd(D.Key); P.Label = ToStd(D.Label);
+				P.Kind = D.Kind == EEngraveParamKind::Menu ? 0 : D.Kind == EEngraveParamKind::Number ? 1 : D.Kind == EEngraveParamKind::Text ? 2 : 3;
+				for (const FEngraveParamOption& O : D.Options)
+				{
+					CatalogOption CO; CO.Value = ToStd(O.Id); CO.Name = ToStd(O.Label); CO.Ap = O.ExtraCost;
+					P.Options.push_back(CO);
+				}
+				P.DefaultOption = D.DefaultOption.IsNone() ? std::string() : ToStd(D.DefaultOption);
+				P.Min = D.Min; P.Max = D.Max; P.Default = D.Default; P.bIsPoints = D.bIsPoints;
+				P.ShowWhenKey = D.ShowWhenKey.IsNone() ? std::string() : ToStd(D.ShowWhenKey);
+				P.ShowWhenValue = D.ShowWhenValue.IsNone() ? std::string() : ToStd(D.ShowWhenValue);
+				Out.Params.push_back(P);
+			}
+		}
+
 		// 編輯器清單上顯示的合併動作名稱（引擎的刻印只有各選項的名稱）
 		const char* MergedActionName(const std::string& Id)
 		{
@@ -43,16 +67,8 @@ namespace SkEd
 			if (Id == "attach_status") return "附加狀態";
 			if (Id == "attach_element") return "附加元素";
 			if (Id == "attach_law") return "附加法則";
-			if (Id == "white_chain") return "連續傷害";
-			if (Id == "white_chain_power") return "連續傷害強度";
-			if (Id == "red_dot") return "持續傷害";
-			if (Id == "red_dot_rate") return "持續傷害頻率";
-			if (Id == "blue_multi") return "多段發動";
+			if (Id == "blue_declare_window") return "宣告窗口";
 			if (Id == "yellow_chant") return "詠唱";
-			if (Id == "red_skill") return "技能（奪取／複製）";
-			if (Id == "yellow_negative_cost") return "負面代價";
-			if (Id == "white_ignore_def") return "無視防禦";
-			if (Id == "white_ignore_res") return "無視抗性";
 			return "";
 		}
 
@@ -69,16 +85,8 @@ namespace SkEd
 			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
 			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
 			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
-			if (Id == "white_chain") return &FNodeContentLowering::DotIntervalOptions();
-			if (Id == "white_chain_power") return &FNodeContentLowering::ChainPowerOptions();
-			if (Id == "red_dot") return &FNodeContentLowering::RedDotDurationOptions();
-			if (Id == "red_dot_rate") return &FNodeContentLowering::RedDotRateOptions();
-			if (Id == "blue_multi") return &FNodeContentLowering::StageWindowOptions();
+			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
 			if (Id == "yellow_chant") return &FTotemLibrary::ChantModeOptions();
-			if (Id == "red_skill") return &FNodeContentLowering::SkillTransferOptions();
-			if (Id == "yellow_negative_cost") return &FNodeContentLowering::NegativeCostOptions();
-			if (Id == "white_ignore_def") return &FNodeContentLowering::IgnoreDefOptions();
-			if (Id == "white_ignore_res") return &FNodeContentLowering::IgnoreResOptions();
 			return nullptr;
 		}
 
@@ -193,6 +201,7 @@ namespace SkEd
 				Opt.Level = ActionLevel(LegacyId);
 				Result.Options.push_back(Opt);
 			}
+			AddParams(ToFName(Id), Result);   // 合併選單刻印多出來的參數（附加狀態的持續秒數）
 			bFound = !Result.Options.empty();
 		}
 		else
@@ -265,11 +274,12 @@ namespace SkEd
 			Entry.Id = ToFName(Id);
 			FName LegacyId;
 			FString Error;
-			if (Engrave && Engrave->Category == EEngraveCategory::Modifier && FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error))
+			if (Engrave && (Engrave->Category == EEngraveCategory::Modifier || Engrave->Category == EEngraveCategory::Remodel) && FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error))
 			{
 				Result.Name = ToStd(Engrave->DisplayName);
 				Result.Ap = Engrave->BaseCost;
 				Result.bRestriction = Engrave->bIsRestriction;
+				AddParams(Engrave->EngraveId, Result);
 				bFound = true;
 			}
 		}
@@ -306,7 +316,7 @@ namespace SkEd
 	std::vector<std::string> FSkEdEngineCatalog::ActionIds() const
 	{
 		static const char* const Ordered[] = {
-			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous", "act_passive_switch",
+			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
 			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_domain_barrier", "act_domain_terrain", "act_domain_weather",
 			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end" };
@@ -325,7 +335,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "yellow_chant", "blue_declare_window" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -355,13 +365,44 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "yellow_chant" })
 		{
 			if (FindMod(MergedId))
 			{
 				Ids.push_back(MergedId);
 			}
 		}
+		return Ids;
+	}
+
+	std::vector<std::string> FSkEdEngineCatalog::RemodelIds() const
+	{
+		// 改造類刻印：合併選單刻印（多段發動、宣告窗口、開關切換）取代展開的各選項列，其餘（可儲存式、不可打斷、快速取消）單獨列出
+		static const char* const RemodelMerged[] = { "blue_declare_window" };
+		TSet<FName> Hidden;
+		for (const char* MergedId : RemodelMerged)
+		{
+			if (const TArray<FName>* Options = MergedModOptions(MergedId))
+			{
+				for (const FName& Option : *Options)
+				{
+					FModifierEntry Entry;
+					Entry.Id = ToFName(MergedId);
+					Entry.Option = Option;
+					FName LegacyId;
+					FString Error;
+					if (FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error)) Hidden.Add(LegacyId);
+				}
+			}
+		}
+		std::vector<std::string> Ids;
+		for (const FEngraveData& Engrave : FTotemLibrary::AllEngravings())
+		{
+			if (Engrave.Category != EEngraveCategory::Remodel || Hidden.Contains(Engrave.EngraveId)) continue;
+			if (FindMod(ToStd(Engrave.EngraveId))) Ids.push_back(ToStd(Engrave.EngraveId));
+		}
+		for (const char* MergedId : RemodelMerged)
+			if (FindMod(MergedId)) Ids.push_back(MergedId);
 		return Ids;
 	}
 }

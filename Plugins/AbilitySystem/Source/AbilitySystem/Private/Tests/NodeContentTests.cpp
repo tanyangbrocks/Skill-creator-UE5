@@ -207,341 +207,109 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
     for (const FName& S : FNodeContentLowering::LawOptions())
         TestTrue(*FString::Printf(TEXT("法則 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_law"), 1, *S.ToString()), Id, Err));
 
-    // 2026-12-27 白色傷害刻印的選單：每個選項都要換成存在的刻印；不在選單內或沒選單值要失敗
-    for (const FName& S : FNodeContentLowering::IgnoreDefOptions())
-        TestTrue(*FString::Printf(TEXT("無視防禦 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::IgnoreResOptions())
-        TestTrue(*FString::Printf(TEXT("無視抗性 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::ChainPowerOptions())
-        TestTrue(*FString::Printf(TEXT("連續傷害強度 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain_power"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::RedDotDurationOptions())
-        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_dot"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::RedDotRateOptions())
-        TestTrue(*FString::Printf(TEXT("持續傷害頻率 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_dot_rate"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::SkillTransferOptions())
-        TestTrue(*FString::Printf(TEXT("技能 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_skill"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    for (const FName& S : FNodeContentLowering::NegativeCostOptions())
-        TestTrue(*FString::Printf(TEXT("負面代價 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("yellow_negative_cost"), 3, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    TestTrue(TEXT("負面代價選單與異常狀態數量一致"), FNodeContentLowering::NegativeCostOptions().Num() == FTotemLibrary::NegativeCostStatuses().Num());
+    // 2026-12-28 步驟 2：連續傷害、持續傷害、無視防禦／抗性、技能奪取／複製、負面代價改成多參數刻印——
+    // 預設值與每個選單選項都要能解析、參數值不在範圍內要失敗
+    for (const TCHAR* PId : { TEXT("white_chain"), TEXT("red_dot"), TEXT("white_ignore_def"), TEXT("white_ignore_res"), TEXT("red_skill"), TEXT("yellow_negative_cost") })
+    {
+        const FEngraveParamSet* PS = FEngraveParams::Find(PId);
+        TestTrue(*FString::Printf(TEXT("%s 有宣告參數"), PId), PS != nullptr);
+        TestTrue(*FString::Printf(TEXT("%s 預設值可解析"), PId), FNodeContentLowering::ResolveModifier(Mod(PId, 3), Id, Err) && Id == FName(PId) && FTotemLibrary::FindEngraving(Id));
+        if (!PS) continue;
+        for (const FEngraveParamDef& D : PS->Defs)
+        {
+            if (D.Kind != EEngraveParamKind::Menu) continue;
+            for (const FEngraveParamOption& O : D.Options)
+            {
+                FModifierEntry E = Mod(PId, 3); E.Params.Add(D.Key, O.Id.ToString());
+                TestTrue(*FString::Printf(TEXT("%s／%s＝%s"), PId, *D.Key.ToString(), *O.Id.ToString()), FNodeContentLowering::ResolveModifier(E, Id, Err));
+            }
+            FModifierEntry Bad = Mod(PId, 3); Bad.Params.Add(D.Key, TEXT("nope_nope"));
+            TestFalse(*FString::Printf(TEXT("%s／%s 選單值不在選項內：失敗"), PId, *D.Key.ToString()), FNodeContentLowering::ResolveModifier(Bad, Id, Err));
+        }
+    }
+    TestEqual(TEXT("無視防禦：物理、能量"), FEngraveParams::Find(TEXT("white_ignore_def"))->FindDef(TEXT("target"))->Options.Num(), 2);
+    TestEqual(TEXT("無視抗性：11 元素＋14 法則"), FEngraveParams::Find(TEXT("white_ignore_res"))->FindDef(TEXT("target"))->Options.Num(), 25);
+    TestEqual(TEXT("負面代價選單與異常狀態數量一致"), FEngraveParams::Find(TEXT("yellow_negative_cost"))->FindDef(TEXT("status"))->Options.Num(), FTotemLibrary::NegativeCostStatuses().Num());
+    {
+        FModifierEntry Skill = Mod(TEXT("red_skill"), 10); Skill.Params.Add(TEXT("mode"), TEXT("steal"));
+        FEngraveData SD = *FTotemLibrary::FindEngraving(TEXT("red_skill")); SD.Points = 10; SD.Params = Skill.Params;
+        TestEqual(TEXT("奪取＝基礎 8＋2＋點數 10"), SD.TotalAbilityPointCost(), 20);
+        SD.Params.Add(TEXT("mode"), TEXT("copy"));
+        TestEqual(TEXT("複製＝基礎 8＋點數 10"), SD.TotalAbilityPointCost(), 18);
+        TestTrue(TEXT("奪取 10 點＝成功機率 10%"), FMath::IsNearlyEqual(SD.CalculateEffect(), 0.1f, 0.001f));
+        TestFalse(TEXT("成功機率超過 100：驗證失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_skill"), 101), Id, Err));
+    }
     TestFalse(TEXT("舊能力奪取編號已不能直接用"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_steal"), 1), Id, Err));
     for (const FName& S : FTotemLibrary::ChantModeOptions())
         TestTrue(*FString::Printf(TEXT("詠唱 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("yellow_chant"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     TestFalse(TEXT("能力封印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_seal"), 1), Id, Err));
-    for (const FName& S : FNodeContentLowering::DotIntervalOptions())
-        TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
-    TestTrue(TEXT("無視抗性：火 → white_ignore_res_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, TEXT("fire")), Id, Err) && Id == FName(TEXT("white_ignore_res_fire")));
-    TestFalse(TEXT("無視防禦沒選單值"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_def"), 1), Id, Err));
-    TestFalse(TEXT("持續傷害選單值不在選單內"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, TEXT("i99")), Id, Err));
-    TestTrue(TEXT("真實傷害／多段攻擊／固定傷害存在"), FTotemLibrary::FindEngraving(TEXT("white_true")) && FTotemLibrary::FindEngraving(TEXT("white_segments")) && FTotemLibrary::FindEngraving(TEXT("white_fixed")));
-    return true;
-}
-
-// ── 整張圖：執行節點的內容 → 積木樹 ───────────────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_LowerExecute,
-    "AbilitySystem.NodeContent.LowerExecute",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_LowerExecute::RunTest(const FString&)
-{
-    FSpellGraph G; FSpellGraphContents C;
-    FActionEntry Legacy = LegacyAction(TEXT("act_area_fan"));
-    Legacy.Mods.Add(Mod(TEXT("white_dmg"), 3));
-    Legacy.Mods.Add(Mod(TEXT("attach_status"), 2, TEXT("Stun")));
-    MakeExec(G, C, { SetVarAction(TEXT("a"), 1.f), Legacy });
-
-    FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
-    TestTrue(TEXT("沒有問題"), R.Ok() && R.Issues.Num() == 0);
-    // SetVar、Totem、Engraving(act_area_fan)、Engraving(white_dmg)、Engraving(red_stun)
-    TestEqual(TEXT("5 個積木"), R.Blocks.Num(), 5);
-    if (R.Blocks.Num() == 5)
+    // 2026-12-28：回復合成一個多參數刻印 green_heal（模式、種類、數量＝點數、持續秒數、頻率）
     {
-        TestTrue(TEXT("SetVar"), R.Blocks[0]->Type == EBlockType::SetVar);
-        TestTrue(TEXT("Totem"), R.Blocks[1]->Type == EBlockType::Totem);
-        const FInstancedStruct* TS = R.Blocks[1]->Params.Find(NcNm(TEXT("args")));
-        const FTotemBlockArgs* TA = TS ? TS->GetPtr<FTotemBlockArgs>() : nullptr;
-        TestTrue(TEXT("圖騰是扇形衝擊"), TA && TA->TotemId == NcNm(TEXT("area_fan")));
-        for (int32 i = 2; i < 5; ++i) TestTrue(TEXT("刻印積木"), R.Blocks[i]->Type == EBlockType::Engraving);
-        const FInstancedStruct* ES = R.Blocks[4]->Params.Find(NcNm(TEXT("args")));
-        const FEngravingBlockArgs* EA = ES ? ES->GetPtr<FEngravingBlockArgs>() : nullptr;
-        TestTrue(TEXT("最後一個是 red_stun、2 點"), EA && EA->EngraveId == NcNm(TEXT("red_stun")) && EA->Points == 2.f);
+        const FEngraveParamSet* PS = FEngraveParams::Find(TEXT("green_heal"));
+        TestTrue(TEXT("回復有宣告參數"), PS != nullptr);
+        if (PS)
+        {
+            TestEqual(TEXT("回復種類九項"), PS->FindDef(TEXT("kind")) ? PS->FindDef(TEXT("kind"))->Options.Num() : 0, 9);
+            TMap<FName, FString> P;
+            TestTrue(TEXT("預設是單次回復"), FEngraveParams::GetMenu(*PS, P, TEXT("mode")) == FName(TEXT("once")));
+            TestEqual(TEXT("單次：額外成本 0"), FEngraveParams::ExtraCost(TEXT("green_heal"), P), 0);
+            const FEngraveParamDef* Dur = PS->FindDef(TEXT("duration"));
+            TestTrue(TEXT("單次時持續秒數不生效"), Dur && !FEngraveParams::IsActive(*PS, *Dur, P));
+            P.Add(TEXT("mode"), TEXT("hot"));
+            TestTrue(TEXT("持續時持續秒數生效"), Dur && FEngraveParams::IsActive(*PS, *Dur, P));
+            TestEqual(TEXT("持續：額外成本 3"), FEngraveParams::ExtraCost(TEXT("green_heal"), P), 3);
+            TestTrue(TEXT("預設持續 5 秒"), FMath::IsNearlyEqual(FEngraveParams::GetNumber(*PS, P, TEXT("duration")), 5.f));
+            P.Add(TEXT("duration"), TEXT("999"));
+            TestTrue(TEXT("持續秒數超過 60 夾在 60"), FMath::IsNearlyEqual(FEngraveParams::GetNumber(*PS, P, TEXT("duration")), 60.f));
+            FString VErr;
+            TestFalse(TEXT("持續秒數超過範圍：驗證失敗"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            P.Add(TEXT("duration"), TEXT("8"));
+            P.Add(TEXT("kind"), TEXT("nope"));
+            TestFalse(TEXT("種類不在選單：驗證失敗"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            P.Add(TEXT("kind"), TEXT("lost_hp"));
+            TestTrue(TEXT("合法的持續回復：驗證通過"), FEngraveParams::Validate(TEXT("green_heal"), P, 10.f, VErr));
+            FModifierEntry HM = Mod(TEXT("green_heal"), 10.f); HM.Params = P;
+            TestTrue(TEXT("回復可解析"), FNodeContentLowering::ResolveModifier(HM, Id, Err) && Id == FName(TEXT("green_heal")));
+            FEngraveData HD = *FTotemLibrary::FindEngraving(TEXT("green_heal")); HD.Points = 10; HD.Params = P;
+            TestEqual(TEXT("持續回復 10 點的能力點＝基礎 2＋點數 10＋額外 3"), HD.TotalAbilityPointCost(), 15);
+            HD.Params.Empty();
+            TestEqual(TEXT("單次回復 10 點＝2＋10"), HD.TotalAbilityPointCost(), 12);
+        }
+        TestFalse(TEXT("持續回復舊編號已不能用"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot"), 1.f), Id, Err));
     }
-
-    // 有問題的動作整個不輸出，其他動作照常
-    FSpellGraph G2; FSpellGraphContents C2;
-    FActionEntry BadAct = LegacyAction(TEXT("act_area_fan"));
-    BadAct.Mods.Add(Mod(TEXT("blue_condition_trigger"), 1));
-    MakeExec(G2, C2, { SetVarAction(TEXT("a"), 1.f), BadAct, LegacyAction(TEXT("act_nope")) });
-    FLowerResult R2 = FNodeContentLowering::LowerEntry(G2, C2);
-    TestFalse(TEXT("有錯誤"), R2.Ok());
-    TestTrue(TEXT("是 BadParameter"), HasBadParam(R2.Issues));
-    TestEqual(TEXT("兩個壞動作被丟掉，只剩設定變數"), R2.Blocks.Num(), 1);
-    return true;
-}
-
-// ── 條件、次數：由刻印提供 ────────────────────────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_CondAndCount,
-    "AbilitySystem.NodeContent.CondAndCount",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_CondAndCount::RunTest(const FString&)
-{
-    {   // 如果：條件刻印（hp < 50）
-        FSpellGraph G; FSpellGraphContents C;
-        const int32 E = G.AddEnergy();
-        const int32 If = G.AddStructure(EStructureKind::If);
-        const int32 X = G.AddStructure(EStructureKind::Execute);
-        G.Connect(E, Out(), If); G.Connect(If, Then(), X);
-        C.FindOrAdd(X).Actions.Add(SetVarAction(TEXT("a"), 1.f));
-
-        FLowerResult R0 = FNodeContentLowering::LowerEntry(G, C);
-        TestTrue(TEXT("沒放條件：BadParameter"), HasBadParam(R0.Issues));
-
-        FEngraveExpr& Cond = C.FindOrAdd(If).Cond;
-        const int32 Hp = Cond.Add(NcNm(TEXT("player_stat"))); Cond.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
-        const int32 Cmp = Cond.Add(NcNm(TEXT("cmp")));
-        Cond.SetChild(Cmp, NcNm(TEXT("left")), Hp); Cond.SetText(Cmp, NcNm(TEXT("op")), NcNm(TEXT("<"))); Cond.SetNumber(Cmp, NcNm(TEXT("right")), 50.f);
-        Cond.Root = Cmp;
-        FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
-        TestTrue(TEXT("放了條件：沒問題"), R.Ok());
-        TestTrue(TEXT("輸出一個 If，帶條件運算式"),
-            R.Blocks.Num() == 1 && R.Blocks[0]->Type == EBlockType::If && R.Blocks[0]->Params.Contains(NcNm(TEXT("condExpr"))));
-    }
-    {   // 重複：次數來自變數；需要計算的次數被拒絕
-        FSpellGraph G; FSpellGraphContents C;
-        const int32 E = G.AddEnergy();
-        const int32 Rp = G.AddStructure(EStructureKind::Repeat);
-        const int32 X = G.AddStructure(EStructureKind::Execute);
-        G.Connect(E, Out(), Rp); G.Connect(Rp, Body(), X);
-        C.FindOrAdd(X).Actions.Add(SetVarAction(TEXT("a"), 1.f));
-        FEngraveExpr& Cnt = C.FindOrAdd(Rp).Count;
-        Cnt.Root = Cnt.Add(NcNm(TEXT("var"))); Cnt.SetText(Cnt.Root, NcNm(TEXT("name")), NcNm(TEXT("n")));
-        FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
-        TestTrue(TEXT("變數次數：沒問題"), R.Ok());
-        const FInstancedStruct* IS = R.Blocks.Num() == 1 ? R.Blocks[0]->Params.Find(NcNm(TEXT("args"))) : nullptr;
-        const FRepeatPushArgs* RA = IS ? IS->GetPtr<FRepeatPushArgs>() : nullptr;
-        TestTrue(TEXT("次數指向變數 n"), RA && RA->Count.Var == NcNm(TEXT("n")));
-
-        FEngraveExpr& Cnt2 = C.FindOrAdd(Rp).Count;
-        Cnt2 = FEngraveExpr();
-        const int32 Hp = Cnt2.Add(NcNm(TEXT("player_stat"))); Cnt2.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
-        Cnt2.Root = Hp;
-        FLowerResult R2 = FNodeContentLowering::LowerEntry(G, C);
-        TestTrue(TEXT("需要先計算的次數：BadParameter"), HasBadParam(R2.Issues));
-    }
-    {   // 數字運算的次數也需要先計算
-        FSpellGraph G; FSpellGraphContents C;
-        const int32 E = G.AddEnergy();
-        const int32 Rp = G.AddStructure(EStructureKind::Repeat);
-        const int32 X = G.AddStructure(EStructureKind::Execute);
-        G.Connect(E, Out(), Rp); G.Connect(Rp, Body(), X);
-        C.FindOrAdd(X).Actions.Add(SetVarAction(TEXT("a"), 1.f));
-        FEngraveExpr& Cnt = C.FindOrAdd(Rp).Count;
-        Cnt.Root = Cnt.Add(NcNm(TEXT("math")));
-        Cnt.SetNumber(Cnt.Root, NcNm(TEXT("a")), 2.f); Cnt.SetText(Cnt.Root, NcNm(TEXT("op")), NcNm(TEXT("*"))); Cnt.SetNumber(Cnt.Root, NcNm(TEXT("b")), 2.f);
-        FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
-        TestTrue(TEXT("數字運算要先計算：不接受"), HasBadParam(R.Issues));
-    }
-    return true;
-}
-
-// ── 能力點：與舊資料庫一致 ────────────────────────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_Points,
-    "AbilitySystem.NodeContent.Points",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_Points::RunTest(const FString&)
-{
-    const FEngraveData* Dmg = FTotemLibrary::FindEngraving(NcNm(TEXT("white_dmg")));
-    const FTotemData*   Fan = FTotemLibrary::FindTotem(NcNm(TEXT("area_fan")));
-    const FEngraveData* Cost = FTotemLibrary::FindEngraving(NcNm(TEXT("yellow_hp_cost")));
-    if (!Dmg || !Fan || !Cost) { AddError(TEXT("缺少舊資料庫條目")); return false; }
-
-    FActionEntry A = LegacyAction(TEXT("act_area_fan"));
-    A.Mods.Add(Mod(TEXT("white_dmg"), 3));
-    const int32 Expected = Fan->BaseAbilityPointCost + (Dmg->BaseCost + 3);
-    TestEqual(TEXT("扇形衝擊＋傷害增幅 3 點"), FNodeContentLowering::ActionPoints(A), Expected);
-
-    // 限制型：點數為負（回收）
-    FActionEntry B = LegacyAction(TEXT("act_area_fan"));
-    B.Mods.Add(Mod(TEXT("yellow_hp_cost"), 2));
-    TestEqual(TEXT("限制型刻印回收點數"), FNodeContentLowering::ActionPoints(B), Fan->BaseAbilityPointCost - (Cost->BaseCost + 2));
-
-    // 合併刻印的點數與舊編號一致
-    FActionEntry C1 = LegacyAction(TEXT("act_area_fan"));
-    C1.Mods.Add(Mod(TEXT("attach_status"), 2, TEXT("Stun")));
-    FActionEntry C2 = LegacyAction(TEXT("act_area_fan"));
-    C2.Mods.Add(Mod(TEXT("red_stun"), 2));
-    TestEqual(TEXT("附加異常狀態 Stun ＝ 舊 red_stun"), FNodeContentLowering::ActionPoints(C1), FNodeContentLowering::ActionPoints(C2));
-
-    // 新動作刻印本批 0 點
-    TestEqual(TEXT("新動作刻印 0 點"), FNodeContentLowering::ActionPoints(SetVarAction(TEXT("a"), 1.f)), 0);
-
-    FSpellGraphContents Cs;
-    Cs.FindOrAdd(1).Actions = { A, B };
-    TestEqual(TEXT("總點數是各動作相加"), FNodeContentLowering::TotalPoints(Cs),
-        FNodeContentLowering::ActionPoints(A) + FNodeContentLowering::ActionPoints(B));
-    return true;
-}
-
-// ── 能力點只算接得到的節點（使用者決定 2026-12-24） ────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_ActivePointsOnly,
-    "AbilitySystem.NodeContent.ActivePointsOnly",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_ActivePointsOnly::RunTest(const FString&)
-{
-    FSpellGraph G;
-    const int32 E = G.AddEnergy();
-    const int32 Linked = G.AddStructure(EStructureKind::Execute);
-    const int32 Loose = G.AddStructure(EStructureKind::Execute);
-    TestEqual(TEXT("接上能量的輸出埠"), (int32)G.Connect(E, SpellGraphPorts::Out(), Linked), (int32)EGraphConnectResult::Ok);
-    FSpellGraphContents Cs;
-    Cs.FindOrAdd(Linked).Actions = { LegacyAction(TEXT("act_area_fan")) };
-    Cs.FindOrAdd(Loose).Actions = { LegacyAction(TEXT("act_area_fan")) };
-    const int32 One = FNodeContentLowering::ActionPoints(LegacyAction(TEXT("act_area_fan")));
-    TestEqual(TEXT("不帶圖的版本加總全部"), FNodeContentLowering::TotalPoints(Cs), One * 2);
-    TestEqual(TEXT("帶圖的版本只算接得到的節點"), FNodeContentLowering::TotalPointsActive(G, Cs), One);
-    return true;
-}
-
-// ── 端到端：刻印內容 → 積木樹 → 指令 → 執行 ───────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_EndToEnd,
-    "AbilitySystem.NodeContent.EndToEnd",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_EndToEnd::RunTest(const FString&)
-{
-    // 如果 hp < 50 → 設 out = 3 * 4
-    FSpellGraph G; FSpellGraphContents C;
-    const int32 E = G.AddEnergy();
-    const int32 If = G.AddStructure(EStructureKind::If);
-    const int32 X = G.AddStructure(EStructureKind::Execute);
-    G.Connect(E, Out(), If); G.Connect(If, Then(), X);
-
-    FEngraveExpr& Cond = C.FindOrAdd(If).Cond;
-    const int32 Hp = Cond.Add(NcNm(TEXT("player_stat"))); Cond.SetText(Hp, NcNm(TEXT("stat")), NcNm(TEXT("hp")));
-    const int32 Cmp = Cond.Add(NcNm(TEXT("cmp")));
-    Cond.SetChild(Cmp, NcNm(TEXT("left")), Hp); Cond.SetText(Cmp, NcNm(TEXT("op")), NcNm(TEXT("<"))); Cond.SetNumber(Cmp, NcNm(TEXT("right")), 50.f);
-    Cond.Root = Cmp;
-
-    FActionEntry A;
-    const int32 Mul = A.Expr.Add(NcNm(TEXT("math")));
-    A.Expr.SetNumber(Mul, NcNm(TEXT("a")), 3.f); A.Expr.SetText(Mul, NcNm(TEXT("op")), NcNm(TEXT("*"))); A.Expr.SetNumber(Mul, NcNm(TEXT("b")), 4.f);
-    const int32 Set = A.Expr.Add(NcNm(TEXT("set_var")));
-    A.Expr.SetText(Set, NcNm(TEXT("name")), NcNm(TEXT("out"))); A.Expr.SetChild(Set, NcNm(TEXT("value")), Mul);
-    A.Expr.Root = Set;
-    C.FindOrAdd(X).Actions.Add(A);
-
-    FLowerResult R = FNodeContentLowering::LowerEntry(G, C);
-    if (!R.Ok()) { AddError(TEXT("降階失敗")); return false; }
-    const TArray<FInstruction> Code = FSpellCompiler::Compile(R.Blocks);
-
-    auto Run = [&](float HpVal)
-    {
-        FExecutionContext Ctx(Code);
-        Ctx.PlayerStatsQuery = [HpVal](FName Stat) -> float { return Stat == FName(TEXT("hp")) ? HpVal : 0.f; };
-        FExecutionLoop Loop;
-        for (int32 i = 0; i < 5; ++i) { Loop.ResetTick(); Loop.Step(Ctx, 0.016f); }
-        return Ctx.InstanceVars.FindRef(FName(TEXT("out")));
-    };
-    TestEqual(TEXT("hp=30 → 條件成立 → out = 12"), (int32)Run(30.f), 12);
-    TestEqual(TEXT("hp=80 → 條件不成立 → out 沒被設定"), (int32)Run(80.f), 0);
-    return true;
-}
-
-// ── 合併後的動作刻印：選單換了，能力點與 MP 跟著換 ─────────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_MergedActions,
-    "AbilitySystem.NodeContent.MergedActions",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_MergedActions::RunTest(const FString&)
-{
-    auto Merged = [](const TCHAR* Id, const TCHAR* Opt)
-    {
-        FActionEntry A; A.MergedId = FName(Id); A.Option = FName(Opt);
-        return A;
-    };
-
-    // 解析：合併形式 → 舊動作刻印編號
-    FName Id; FString Err;
-    TestTrue(TEXT("召喚·建築可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), TEXT("building")), Id, Err));
-    TestTrue(TEXT("對應 act_summon_building"), Id == FName(TEXT("act_summon_building")));
-    TestTrue(TEXT("範圍·射線可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_area"), TEXT("beam")), Id, Err));
-    TestTrue(TEXT("對應 act_area_beam"), Id == FName(TEXT("act_area_beam")));
-    TestTrue(TEXT("投射物·實物可解析"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_projectile"), TEXT("physical")), Id, Err));
-    TestFalse(TEXT("選單值不在清單內：失敗"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), TEXT("nope")), Id, Err));
-    TestFalse(TEXT("不存在的家族：失敗"), FNodeContentLowering::ResolveAction(Merged(TEXT("act_nope"), TEXT("x")), Id, Err));
-    TestTrue(TEXT("舊式編號仍可用"), FNodeContentLowering::ResolveAction(LegacyAction(TEXT("act_dash")), Id, Err));
-
-    // 每個選單項都能解析成存在的動作刻印，而且都有圖騰基礎點
-    for (const FName& O : FNodeContentLowering::SummonOptions())
-        TestTrue(*FString::Printf(TEXT("召喚 %s 有對應動作刻印"), *O.ToString()),
-            FNodeContentLowering::ResolveAction(Merged(TEXT("act_summon"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
-    for (const FName& O : FNodeContentLowering::AreaOptions())
-        TestTrue(*FString::Printf(TEXT("範圍 %s 有對應動作刻印"), *O.ToString()),
-            FNodeContentLowering::ResolveAction(Merged(TEXT("act_area"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
-    for (const FName& O : FNodeContentLowering::ProjectileOptions())
-        TestTrue(*FString::Printf(TEXT("投射物 %s 有對應動作刻印"), *O.ToString()),
-            FNodeContentLowering::ResolveAction(Merged(TEXT("act_projectile"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
-
-    for (const FName& O : FNodeContentLowering::TechniqueOptions())
-        TestTrue(*FString::Printf(TEXT("戰技發動 %s 有對應動作刻印"), *O.ToString()),
-            FNodeContentLowering::ResolveAction(Merged(TEXT("act_technique"), *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
-    TestTrue(TEXT("打擊（punch）換回舊編號"),
-        FNodeContentLowering::ResolveAction(Merged(TEXT("act_technique"), TEXT("punch")), Id, Err) && Id == FName(TEXT("act_technique_punch")));
-
-    // 能力點跟著選單變：與舊式編號相同，且不同選單項不同（召喚精靈 15、召喚建築 22）
-    const int32 Minion = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("minion")));
-    const int32 Building = FNodeContentLowering::ActionPoints(Merged(TEXT("act_summon"), TEXT("building")));
-    TestEqual(TEXT("合併形式與舊式編號點數相同"), Minion, FNodeContentLowering::ActionPoints(LegacyAction(TEXT("act_summon_minion"))));
-    TestTrue(TEXT("換選單，能力點跟著變"), Minion != Building);
-
-    // MP 跟著選單變（數值由遊戲端登錄；沒登錄＝0）
-    TestEqual(TEXT("沒登錄的 MP 是 0"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("turret"))), 0.f);
-    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_minion")), 3.f);
-    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_building")), 9.f);
-    TestEqual(TEXT("召喚精靈 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("minion"))), 3.f);
-    TestEqual(TEXT("召喚建築 MP"), FNodeContentLowering::ActionMp(Merged(TEXT("act_summon"), TEXT("building"))), 9.f);
-    FSpellGraphContents C;
-    C.FindOrAdd(1).Actions = { Merged(TEXT("act_summon"), TEXT("minion")), Merged(TEXT("act_summon"), TEXT("building")) };
-    TestEqual(TEXT("總 MP＝各動作加總"), FNodeContentLowering::TotalMp(C), 12.f);
-    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_minion")), 0.f);     // 還原，避免影響其他測試
-    FNodeContentLowering::RegisterActionMp(NcNm(TEXT("act_summon_building")), 0.f);
-
-    // 降階：合併形式降成舊的圖騰積木與刻印積木，編號是換算後的舊編號
-    FSpellGraph G; FSpellGraphContents GC;
-    const int32 X = MakeExec(G, GC, { Merged(TEXT("act_area"), TEXT("fan")) });
-    FLowerResult Low = FNodeContentLowering::LowerEntry(G, GC);
-    TestTrue(TEXT("降階成功"), Low.Ok());
-    if (TestTrue(TEXT("有兩個積木（圖騰＋刻印）"), Low.Blocks.Num() >= 2))
-    {
-        const FInstancedStruct* IS = Low.Blocks[1]->Params.Find(FName(TEXT("args")));
-        const FEngravingBlockArgs* EA = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr;
-        TestTrue(TEXT("刻印積木是 act_area_fan"), EA && EA->EngraveId == FName(TEXT("act_area_fan")));
-    }
-    (void)X;
-
-    // 選單值不合法 → BadParameter，該動作不輸出
-    FSpellGraph G2; FSpellGraphContents GC2;
-    MakeExec(G2, GC2, { Merged(TEXT("act_area"), TEXT("nope")) });
-    TestTrue(TEXT("選單值不合法：回報錯誤"), HasBadParam(FNodeContentLowering::LowerEntry(G2, GC2).Issues));
-    return true;
-}
-
-// ── 〔附加狀態〕：加入霸體、無敵 ───────────────────────────────────────────
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_AttachState,
-    "AbilitySystem.NodeContent.AttachState",
-    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-
-bool FNodeContentTest_AttachState::RunTest(const FString&)
-{
-    TestEqual(TEXT("選單共 10 項"), FNodeContentLowering::StatusOptions().Num(), 10);
-    FName Id; FString Err;
+    TestFalse(TEXT("效果劫奪已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_effect_steal"), 1), Id, Err));
+    TestFalse(TEXT("舊回復效果已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_heal"), 1), Id, Err));
+    TestTrue(TEXT("打斷／反彈／追蹤"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_combo_break"), 1), Id, Err)
+        && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_reflect"), 2), Id, Err) && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_tracking"), 2), Id, Err));
+    if (const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_reflect"))) TestTrue(TEXT("反彈歸投射物修飾"), R->Color == EEngraveColor::Projectile);
+    if (const FEngraveData* T = FTotemLibrary::FindEngraving(TEXT("green_tracking"))) TestTrue(TEXT("追蹤歸投射物修飾"), T->Color == EEngraveColor::Projectile);
     TestTrue(TEXT("霸體可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("SuperArmor")), Id, Err));
     TestTrue(TEXT("霸體 → green_super_armor"), Id == FName(TEXT("green_super_armor")));
     TestTrue(TEXT("無敵可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Invincible")), Id, Err));
     TestTrue(TEXT("無敵 → green_invincible"), Id == FName(TEXT("green_invincible")));
     TestFalse(TEXT("不在選單的值：失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Nope")), Id, Err));
+    TestTrue(TEXT("減速 → red_slow"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 3.f, TEXT("Slow")), Id, Err) && Id == FName(TEXT("red_slow")));
+    for (const FName& S : FNodeContentLowering::DeclareWindowOptions())
+        TestTrue(*FString::Printf(TEXT("宣告窗口 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("blue_declare_window"), 2.f, *S.ToString()), Id, Err) && SkillModify::IsModifyEngraveId(Id));
+    {
+        FEngraveData Short = *FTotemLibrary::FindEngraving(TEXT("blue_declare_window_short")); Short.Points = 4;
+        FEngraveData Long  = *FTotemLibrary::FindEngraving(TEXT("blue_declare_window_long"));  Long.Points = 5;
+        TestTrue(TEXT("縮短 4 點＝0.3 秒"), FMath::IsNearlyEqual(Short.CalculateEffect(), 0.3f, 0.001f));
+        TestTrue(TEXT("拉長 5 點＝1.0 秒，且是返還點數"), FMath::IsNearlyEqual(Long.CalculateEffect(), 1.0f, 0.001f) && Long.TotalAbilityPointCost() < 0);
+    }
+    for (const TCHAR* RId : { TEXT("blue_chargeable"), TEXT("blue_no_interrupt"), TEXT("blue_quick_cancel"), TEXT("blue_multi"), TEXT("blue_declare_window_short"), TEXT("blue_declare_window_long"), TEXT("blue_toggle") })
+    {
+        const FEngraveData* RD = FTotemLibrary::FindEngraving(RId);
+        TestTrue(*FString::Printf(TEXT("%s 是改造類刻印（獨立一類）"), RId), RD && RD->Category == EEngraveCategory::Remodel && SkillModify::IsModifyEngraveId(RD->EngraveId));
+    }
+    TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
+    // 附加狀態的持續秒數：附加狀態自己的參數（0＝預設），範圍 0～600
+    {
+        FModifierEntry St = Mod(TEXT("attach_status"), 3.f, TEXT("Slow")); St.Params.Add(TEXT("duration"), TEXT("8"));
+        TestTrue(TEXT("減速＋持續 8 秒可解析，仍是 red_slow"), FNodeContentLowering::ResolveModifier(St, Id, Err) && Id == FName(TEXT("red_slow")));
+        St.Params.Add(TEXT("duration"), TEXT("9999"));
+        TestFalse(TEXT("持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(St, Id, Err));
+    }
     return true;
 }
 

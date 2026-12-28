@@ -441,7 +441,7 @@ namespace SkEd
 			SetProp.Entity = MakeSelfEntity();
 			SetProp.Value = MakeBin("×", MakeConst(2.0), MakeConst(3.0));
 			AddFloatingAction(G, SetProp, 320.f, 420.f);
-			AddFloatingMod(G, MakeMod("white_pen", Catalog), 10.f, 20.f);
+			{ Mod PenMod = MakeMod("white_pen", Catalog); PenMod.Params["mode"] = "hot"; PenMod.Params["duration"] = "8"; AddFloatingMod(G, PenMod, 10.f, 20.f); }
 			const std::string Layout = SerializeLayout(G);
 
 			// 模擬「重新載入」：引擎存檔只有圖與內容，沒有座標、格子與懸空刻印
@@ -460,6 +460,7 @@ namespace SkEd
 			R.Check(Fresh.Floats.size() == 3 && Fresh.Floats[0].Type == 'a' && Fresh.Floats[0].Action.Param == Teleport.Param && Fresh.Floats[0].Action.Dest && ExprText(Fresh.Floats[0].Action.Dest.get()) == ExprText(Teleport.Dest.get()) && Fresh.Floats[2].Type == 'm' && Fresh.Floats[2].Modifier.Id == "white_pen", "版面檔：懸空刻印（含帶運算式的目的地、特殊字元）還原");
 			R.Check(Fresh.Floats.size() == 3 && Fresh.Floats[1].Action.Entity && Fresh.Floats[1].Action.Value && ExprText(Fresh.Floats[1].Action.Value.get()) == ExprText(SetProp.Value.get()) && ExprText(Fresh.Floats[1].Action.Entity.get()) == ExprText(SetProp.Entity.get()), "版面檔：懸空動作的值與實體運算式也還原");
 			R.Check(Fresh.NextFloatId == G.NextFloatId, "版面檔：懸空刻印的編號計數也還原");
+			R.Check(Fresh.Floats.size() == 3 && Fresh.Floats[2].Modifier.Params.count("mode") && Fresh.Floats[2].Modifier.Params.at("mode") == "hot" && Fresh.Floats[2].Modifier.Params.at("duration") == "8", "版面檔：多參數刻印的參數值也還原");
 
 			// 圖變了之後的版面檔：節點被刪、動作被換掉 → 略過並警告，不會當掉
 			Graph Changed = CloneGraph(G);

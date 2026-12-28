@@ -14,6 +14,8 @@ struct FSkillTileData
     int32 Charges = 1;             // 可儲存式：目前可用次數
     int32 MaxCharges = 1;          // 可儲存式：上限（> 1 才顯示右上角計數）
     bool  bStageRing = false;      // 分段進行中、還不是最後一段：外圍旋轉光環
+    bool  bToggle = false;         // 開關切換技能
+    bool  bToggleOn = false;       // 開著：外圍旋轉光環（同分段光環）；關著（bToggle 但沒開）：稍微變暗
 };
 
 // 技能 HUD 叢集：所有已儲存且有效的技能（主動、被動）統一顯示在右下角，排列依數量

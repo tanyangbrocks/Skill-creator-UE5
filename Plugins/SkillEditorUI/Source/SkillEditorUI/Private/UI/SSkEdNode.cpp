@@ -79,7 +79,8 @@ namespace
 	{
 		for (const SkEd::Mod& M : Mods)
 		{
-			Out += FString::Printf(TEXT("[m %s|%s|%d|%d|%d]"), *Str(M.Id), *Str(M.Option), M.Points, M.GridX, M.GridY);
+			Out += FString::Printf(TEXT("[m %s|%s|%d|%d|%d|%s]"), *Str(M.Id), *Str(M.Option), M.Points, M.GridX, M.GridY, *Str(M.Text));
+			for (const auto& KV : M.Params) Out += TEXT("{") + Str(KV.first) + TEXT("=") + Str(KV.second) + TEXT("}");   // 多參數刻印：參數變了要重畫（ShowWhen 會讓畫面長度變）
 		}
 	}
 
@@ -786,6 +787,94 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 							]
 					]
 			];
+	}
+	else if (Def && !Def->Params.empty())
+	{
+		// 多參數刻印（docs/plan-multi-param-engraving.md）：依目錄宣告的參數自動畫出選單與輸入框；ShowWhen 不成立的參數不畫
+		for (const SkEd::CatalogParam& P : Def->Params)
+		{
+			if (!SkEd::ParamActive(*Def, M, P)) continue;
+			const std::string Key = P.Key;
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(2.f, 0.f, 2.f, 0.f)
+				[SNew(STextBlock).Text(FText::FromString(Str(P.Label))).Font(Font(10)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
+			if (P.Kind == 0)
+			{
+				TArray<FSkEdPickItem> Items;
+				for (const SkEd::CatalogOption& O : P.Options)
+				{
+					FSkEdPickItem It2; It2.Value = Str(O.Value); It2.Label = Str(O.Name); It2.Sub = O.Ap != 0 ? FString::Printf(TEXT("+%d"), O.Ap) : FString();
+					It2.IconKey = FString(TEXT("mod:")) + Str(M.Id);
+					Items.Add(It2);
+				}
+				H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+					[
+						SNew(SSkEdIconSelect).Items(Items).Current(Str(SkEd::ParamMenuValue(*Def, M, P))).Size(22.f).Ring(Col)
+							.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit, Key](const FString& V2) { Edit([Key, V2](SkEd::Mod& Mm) { Mm.Params[Key] = SkEd::ToStd(V2); }); }))
+					];
+			}
+			else if (P.Kind == 1)
+			{
+				const float Lo = P.Min, Hi = P.Max;
+				const FString Cur = P.bIsPoints ? FString::FromInt(M.Points)
+					: (M.Params.count(P.Key) ? Str(M.Params.at(P.Key)) : FString::SanitizeFloat(P.Default));
+				H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+					[
+						SNew(SSkEdNumBox).Value(Cur).Hint(Str(P.Label)).Width(44.f)
+							.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Edit, Key, Lo, Hi, bPts = P.bIsPoints](const FString& V2)
+							{
+								const float V = FMath::Clamp(FCString::Atof(*V2), Lo, Hi);
+								Edit([Key, V, bPts](SkEd::Mod& Mm)
+								{
+									if (bPts) Mm.Points = FMath::RoundToInt(V);
+									else Mm.Params[Key] = SkEd::ToStd(FString::SanitizeFloat(V));
+								});
+							}))
+					];
+			}
+			else if (P.Kind == 3)
+			{
+				const std::vector<std::string> Defs = SkEd::DefineNames(Doc->Graph);
+				TArray<FSkEdPickItem> Names;
+				FSkEdPickItem None; None.Value = TEXT(""); None.Label = TEXT("（未選）"); None.IconKey = TEXT("flow_call"); Names.Add(None);
+				for (const std::string& Nm : Defs) { FSkEdPickItem Pk; Pk.Value = Str(Nm); Pk.Label = Str(Nm); Pk.IconKey = TEXT("flow_call"); Names.Add(Pk); }
+				H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SSkEdIconSelect).Items(Names).Current(M.Params.count(P.Key) ? Str(M.Params.at(P.Key)) : FString()).Size(22.f).Ring(Col)
+							.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit, Key](const FString& V2) { Edit([Key, V2](SkEd::Mod& Mm) { Mm.Params[Key] = SkEd::ToStd(V2); }); }))
+					];
+			}
+		}
+		// 合併選單刻印（附加狀態）：選單之外還要有自己的點數欄（層數或機率）；多參數刻印的點數欄在參數裡
+		bool bPointsParam = false;
+		for (const SkEd::CatalogParam& P : Def->Params) bPointsParam = bPointsParam || P.bIsPoints;
+		if (!bPointsParam && !Def->Options.empty())
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SSkEdNumBox).Value(FString::FromInt(M.Points)).Hint(TEXT("加點")).Width(38.f)
+						.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Edit](const FString& V2) { const int32 Pn = FMath::Max(0, FCString::Atoi(*V2)); Edit([Pn](SkEd::Mod& Mm) { Mm.Points = Pn; }); }))
+				];
+		}
+	}
+	else if (M.Id == "green_mark")
+	{
+		// 附加標記：選同一技能內的定義圖騰（跟〔呼叫〕一樣，定義出來選單就會出現）；名稱存在 Text
+		const std::vector<std::string> Defs = SkEd::DefineNames(Doc->Graph);
+		if (Defs.empty())
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("尚無定義圖騰"))).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
+		}
+		else
+		{
+			TArray<FSkEdPickItem> Names;
+			FSkEdPickItem None; None.Value = TEXT(""); None.Label = TEXT("（未選）"); None.IconKey = TEXT("flow_call"); Names.Add(None);
+			for (const std::string& Nm : Defs) { FSkEdPickItem P; P.Value = Str(Nm); P.Label = Str(Nm); P.IconKey = TEXT("flow_call"); Names.Add(P); }
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SSkEdIconSelect).Items(Names).Current(Str(M.Text)).Size(22.f).Ring(Col)
+						.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(V2); }); }))
+				];
+		}
 	}
 	else
 	H->AddSlot().AutoWidth().VAlign(VAlign_Center)
