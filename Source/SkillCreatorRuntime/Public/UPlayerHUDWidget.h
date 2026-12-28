@@ -65,6 +65,9 @@ public:
 
     void UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int32 ActiveIdx);
 
+    // 右下角技能 HUD（2026-12-27）：所有已儲存且有效的技能（主動、被動）統一顯示，排列依數量
+    void UpdateSkillCluster(const TArray<struct FSkillTileData>& Tiles);
+
     // 物品熱鍵欄（10 格）
     void UpdateItemHotbar(const TArray<struct FItemStack>& Slots, int32 ActiveIdx);
 
@@ -177,6 +180,7 @@ private:
 
     // ── 形狀指示器（左下角）────────────────────────────────────────
     TObjectPtr<UTextBlock> ShapeLabel = nullptr;
+    TObjectPtr<class USkillClusterWidget> SkillCluster = nullptr;
 
     // ── 準心（中央）────────────────────────────────────────────────
     // (4 個 Border panels 組成 + 形）
@@ -212,6 +216,13 @@ private:
     void BuildLevelHud(UCanvasPanel* Root);
     void BuildManaHud(UCanvasPanel* Root);
     void BuildMinimap(UCanvasPanel* Root);
+public:
+    // 右上角小地圖（2026-12-27）：以玩家為中心的即時視圖（約 80 格見方）、圓形；由 HUD 每 0.5 秒呼叫
+    void UpdateMinimap(class UMapComponent* Map);
+private:
+    UPROPERTY() TObjectPtr<class UImage> MinimapImage;
+    UPROPERTY() TObjectPtr<class UTexture2D> MinimapTex;
+    static constexpr int32 MinimapPx = 80;
     void BuildDeathScreenOverlay(UCanvasPanel* Root);
     void BuildFloatTooltip(UCanvasPanel* Root);
     void BuildBreakthroughLabel(UCanvasPanel* Root);

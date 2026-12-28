@@ -181,6 +181,7 @@ struct FEngravingBlockArgs
 
     UPROPERTY() FName   EngraveId;
     UPROPERTY() float   Points = 0.f;
+    UPROPERTY() FString Text;   // 詠唱刻印的咒語文字（其他刻印為空）
 };
 
 // RepeatPush（推入 RepeatN 迭代次數）
@@ -500,6 +501,15 @@ struct FEdgeTestArgs
     UPROPERTY() uint8          Mode = 0;
     UPROPERTY() int32          TargetPC = 0;
     UPROPERTY() FConditionArgs Cond;
+};
+
+// ChantWait（詠唱刻印：執行到才要求詠唱；2026-12-27）
+USTRUCT()
+struct FChantWaitArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8   Mode = 0;   // 0＝輸入詠唱、1＝發聲詠唱（SkillChant::EMode）
+    UPROPERTY() FString Text;       // 咒語
 };
 
 // SpendMp（被動形態：每次執行到效果時才扣的 MP；P1.5 項目 8）

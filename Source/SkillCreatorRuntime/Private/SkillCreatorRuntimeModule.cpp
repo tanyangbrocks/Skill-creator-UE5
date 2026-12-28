@@ -4,6 +4,7 @@
 #include "ItemId.h"
 #include "APlacedFixtureActor.h"
 #include "SkillCreatorSkillContent.h"
+#include "StallWatchdog.h"
 
 // 2026-06-23：物品系統擴充——FItemData.PlaceAsActor 是泛型 TSubclassOf<AActor>（避免
 // SkillCreatorCore 反過來依賴 SkillCreatorRuntime），實際的 AChestActor/AWorkbenchActor
@@ -14,6 +15,7 @@ class FSkillCreatorRuntimeModule : public FDefaultGameModuleImpl
 {
 public:
     virtual void StartupModule() override;
+    virtual void ShutdownModule() override { StopStallWatchdog(); }
 };
 
 void FSkillCreatorRuntimeModule::StartupModule()
@@ -21,6 +23,7 @@ void FSkillCreatorRuntimeModule::StartupModule()
     FItemRegistryPlaceableActors::RegisterAll();
     // 技能核心不內建 MP 類型：在此註冊（S4）
     SkillCreatorSkillContent::RegisterManaTypes();
+    StartStallWatchdog();   // 凍結／GC／系統負載診斷（[StallDiag] [GcDiag] [SysDiag]）
 }
 
 IMPLEMENT_MODULE(FSkillCreatorRuntimeModule, SkillCreatorRuntime)

@@ -3,6 +3,7 @@
 #include "Engraving.h"
 #include "SpellGraph.h"
 #include "SpellGraphLowering.h"
+#include "SkillModify.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  圖騰節點的刻印內容（docs/plan-skill-node-graph.md P2b）
@@ -31,6 +32,7 @@ struct FModifierEntry
     FName Id;
     FName Option;
     float Points = 0.f;
+    FString Text;   // 詠唱刻印（yellow_chant）的咒語文字；其他刻印為空（2026-12-27）
 };
 
 struct FActionEntry
@@ -53,6 +55,7 @@ struct FNodeContent
     FName        QueryVar;        // 對附近每個：結果變數名
     float        MpCost = 0.f;    // 被動形態的執行圖騰：每次執行扣的 MP（呼叫端已含 ×1.5）
     TArray<FActionEntry> Actions; // 執行
+    TArray<FModifierEntry> ModifyMods; // 「改造」圖騰：改造刻印（多段發動、可儲存式、不可打斷、快速取消）
     TArray<FModifierEntry> GlobalMods; // 只對入口能量圖騰有意義：舊的「全域刻印」（降階時放在積木樹最前面，套用整個技能）
 };
 
@@ -82,6 +85,18 @@ public:
     // 合併刻印的選單
     static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）
     static const TArray<FName>& ElementOptions();   // metal, wood, water, fire, earth, ice, wind, light, dark, thunder, poison
+    // 白色傷害刻印的選單（2026-12-27）：〔持續傷害〕white_chain（觸發間隔 i025／i05／i1／i2）、〔無視防禦〕white_ignore_def（physical／energy）、
+    // 〔無視抗性〕white_ignore_res（11 種元素＋14 種法則）。降階時換回 white_chain_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。
+    static const TArray<FName>& DotIntervalOptions();     // 連續傷害 white_chain 的觸發間隔：i01／i025／i05／i1／i2／i3／i5
+    static const TArray<FName>& ChainPowerOptions();      // 連續傷害強度 white_chain_power：p10…p100
+    static const TArray<FName>& StageWindowOptions();     // 多段發動 blue_multi：w0（不限時）、w1…w10（等下一次按鍵的秒數）
+    static const TArray<FName>& SkillTransferOptions();   // 技能（奪取／複製）red_skill：steal／copy；點數＝成功機率 %
+    static const TArray<FName>& RedDotRateOptions();      // 紅色持續傷害頻率 red_dot_rate：r025…r5（每幾秒一跳）
+    static const TArray<FName>& NegativeCostOptions();    // 負面代價 yellow_negative_cost：所有負面異常狀態 Id
+    static const TArray<FName>& RedDotDurationOptions();  // 紅色持續傷害 red_dot：d3／d5／d10／d15（秒）
+    static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這幾個回傳空）
+    static const TArray<FName>& IgnoreDefOptions();
+    static const TArray<FName>& IgnoreResOptions();
     static const TArray<FName>& LawOptions();       // time, space, genesis, causality, cycle, life_death, soul, yin_yang, extreme, infinite, create, dimension, world, chaos
 
     // 合併後的動作刻印選單（各自對應舊的 act_<家族>_<選單值>）
@@ -98,6 +113,10 @@ public:
     static void  RegisterActionMp(FName LegacyActionId, float Mp);
     static float ActionMp(const FActionEntry& A);
     static float TotalMp(const FSpellGraphContents& Contents);
+
+    // 「改造」圖騰（2026-12-27）：讀入口能量圖騰「改造」埠上的改造圖騰內容，整理成技能設定（多段、次數上限、不可打斷、快速取消）。
+    // 沒有改造圖騰回傳預設值。問題（改造圖騰放了非改造刻印、段超過段數等）由 ToPayloads 回報。
+    static FSkillModifyConfig ReadModifyConfig(const FSpellGraph& Graph, const FSpellGraphContents& Contents);
 
     // 能力點：舊動作刻印＝圖騰基礎點＋動作刻印本身；修飾刻印＝舊刻印的 TotalAbilityPointCost（含限制型為負）。
     // 新動作刻印本批為 0（成本待你決定）。遷移（P2c）用它核對前後總點數一致。

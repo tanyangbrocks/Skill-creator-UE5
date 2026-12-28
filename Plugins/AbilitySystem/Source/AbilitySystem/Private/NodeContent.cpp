@@ -1,5 +1,6 @@
 #include "NodeContent.h"
 #include "TotemLibrary.h"
+#include "SkillChant.h"
 
 namespace
 {
@@ -13,6 +14,21 @@ namespace
         return I;
     }
 
+    // 修飾刻印 → 刻印積木參數。詠唱刻印（yellow_chant_*）的點數由咒語文字當場算出（忽略畫面上存的點數），並檢查內容
+    bool MakeEngravingArgs(const FModifierEntry& M, FName LegacyId, FEngravingBlockArgs& Out, FString& OutErr)
+    {
+        Out.EngraveId = LegacyId;
+        Out.Points = M.Points;
+        SkillChant::EMode Mode;
+        if (SkillChant::ModeFromEngraveId(LegacyId, Mode))
+        {
+            if (!SkillChant::Validate(Mode, M.Text, OutErr)) return false;
+            Out.Text = M.Text.TrimStartAndEnd();
+            Out.Points = (float)SkillChant::PointsFor(Mode, Out.Text);
+        }
+        return true;
+    }
+
     void AddEngraveIssues(TArray<FGraphIssue>& Out, int32 NodeId, const TCHAR* Where, const TArray<FEngraveIssue>& In)
     {
         for (const FEngraveIssue& E : In)
@@ -23,7 +39,9 @@ namespace
     {
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
-            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")) };
+            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
+            FName(TEXT("red_ability_seal")),
+            FName(TEXT("red_ability_copy")), FName(TEXT("red_ability_steal")) };   // 舊編號：改為〔技能（奪取／複製）〕選單刻印 red_skill   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
         return Removed.Contains(Id);
     }
 
@@ -101,6 +119,7 @@ namespace
             const FActionEntry& A = C.Actions[a];
             const FString Where = FString::Printf(TEXT("第 %d 個動作"), a + 1);
             const int32 Before = P.Blocks.Num();
+            int32 ChantInserted = 0;   // 詠唱刻印要排在動作之前，記下插入了幾個
             bool bOk = true;
 
             if (!A.MergedId.IsNone() || !A.LegacyActionId.IsNone())
@@ -173,8 +192,23 @@ namespace
                         bOk = false;
                         continue;
                     }
-                    FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
-                    P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
+                    if (SkillModify::IsModifyEngraveId(LegacyId))
+                    {
+                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：「%s」是改造刻印，只能放在「改造」圖騰裡"), *Where, *LegacyId.ToString())));
+                        bOk = false;
+                        continue;
+                    }
+                    FEngravingBlockArgs EA;
+                    if (!MakeEngravingArgs(M, LegacyId, EA, Err))
+                    {
+                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：%s"), *Where, *Err)));
+                        bOk = false;
+                        continue;
+                    }
+                    if (SkillChant::IsChantEngraveId(LegacyId))
+                        P.Blocks.Insert(BlockWithArgs(EBlockType::Engraving, EA), Before + ChantInserted++);   // 詠唱在動作之前：執行到這個動作前先問
+                    else
+                        P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
             }
             if (!bOk) P.Blocks.SetNum(Before);   // 有問題的動作整個不輸出
@@ -201,6 +235,55 @@ const TArray<FName>& FNodeContentLowering::LawOptions()
     static const TArray<FName> V = { FName(TEXT("time")), FName(TEXT("space")), FName(TEXT("genesis")), FName(TEXT("causality")),
         FName(TEXT("cycle")), FName(TEXT("life_death")), FName(TEXT("soul")), FName(TEXT("yin_yang")), FName(TEXT("extreme")),
         FName(TEXT("infinite")), FName(TEXT("create")), FName(TEXT("dimension")), FName(TEXT("world")), FName(TEXT("chaos")) };
+    return V;
+}
+
+const TArray<FName>& FNodeContentLowering::ChainPowerOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::ChainPowers()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::StageWindowOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StageWindows()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::SkillTransferOptions() { return FTotemLibrary::SkillTransferOptions(); }
+const TArray<FName>& FNodeContentLowering::RedDotRateOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotRates()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::NegativeCostOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::NegativeCostStatuses()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::RedDotDurationOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotDurations()) O.Add(I.Option); return O; }();
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
+{
+    static const TArray<FName> Empty;
+    if (MergedId == TEXT("white_chain"))       return DotIntervalOptions();
+    if (MergedId == TEXT("white_chain_power")) return ChainPowerOptions();
+    if (MergedId == TEXT("red_dot"))           return RedDotDurationOptions();
+    if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
+    if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
+    if (MergedId == TEXT("red_skill"))         return SkillTransferOptions();
+    if (MergedId == TEXT("yellow_chant"))      return FTotemLibrary::ChantModeOptions();
+    if (MergedId == TEXT("blue_multi"))        return StageWindowOptions();
+    if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
+    if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
+    return Empty;
+}
+const TArray<FName>& FNodeContentLowering::IgnoreDefOptions() { return FTotemLibrary::IgnoreDefOptions(); }
+const TArray<FName>& FNodeContentLowering::IgnoreResOptions() { return FTotemLibrary::IgnoreResOptions(); }
+const TArray<FName>& FNodeContentLowering::DotIntervalOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FDotInterval& I : FTotemLibrary::DotIntervals()) O.Add(I.Option); return O; }();
     return V;
 }
 
@@ -296,6 +379,15 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
+    else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
+          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
+          || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res"))
+    {
+        // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
+        const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);
+        if (!Opts.Contains(M.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值不在選單內"), *Id.ToString()); return false; }
+        Id = FName(*(Id.ToString() + TEXT("_") + M.Option.ToString()));
+    }
     else if (Id == TEXT("attach_law"))
     {
         if (!LawOptions().Contains(M.Option)) { OutError = TEXT("「附加法則」的法則不在選單內"); return false; }
@@ -361,6 +453,14 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
         for (const FActionEntry& A : KV.Value.Actions)
             Total += ActionPoints(A);
         for (const FModifierEntry& M : KV.Value.GlobalMods)
+        {
+            FName Id; FString Err;
+            if (!ResolveModifier(M, Id, Err)) continue;
+            FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
+            Copy.Points = FMath::RoundToInt(M.Points);
+            Total += Copy.TotalAbilityPointCost();
+        }
+        for (const FModifierEntry& M : KV.Value.ModifyMods)   // 改造圖騰裡的改造刻印
         {
             FName Id; FString Err;
             if (!ResolveModifier(M, Id, Err)) continue;
@@ -440,7 +540,68 @@ FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, c
         }
         R.Payloads.Add(N.Id, MoveTemp(P));
     }
+
+    // ── 「改造」圖騰與「段」的檢查（2026-12-27）──
+    const FSkillModifyConfig Cfg = ReadModifyConfig(Graph, Contents);
+    for (const FGraphNode& N : Graph.Nodes)
+    {
+        if (N.Kind == EGraphNodeKind::Structure && N.Structure == EStructureKind::Modify)
+        {
+            if (const FNodeContent* C = Contents.Find(N.Id))
+                for (const FModifierEntry& M : C->ModifyMods)
+                {
+                    FName LegacyId; FString Err;
+                    if (!ResolveModifier(M, LegacyId, Err))
+                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造：%s"), *Err)));
+                    else if (!SkillModify::IsModifyEngraveId(LegacyId))
+                        R.Issues.Add(ContentIssue(N.Id, FString::Printf(TEXT("改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消），不能放「%s」"), *LegacyId.ToString())));
+                }
+            // 改造圖騰只對能量圖騰有作用；掛在定義圖騰上目前不支援（警告）
+            int32 OwnerId = Graph.FindParent(N.Id);
+            const FGraphNode* Owner = Graph.Find(OwnerId);
+            if (Owner && Owner->Kind == EGraphNodeKind::Define)
+            {
+                FGraphIssue W = ContentIssue(N.Id, TEXT("定義圖騰上的改造目前不支援，只有能量圖騰的改造會生效"));
+                W.Severity = EGraphIssueSeverity::Warning;
+                R.Issues.Add(W);
+            }
+        }
+        if (N.Kind == EGraphNodeKind::Define && N.Stage >= 2)
+        {
+            FGraphIssue W = ContentIssue(N.Id, FString::Printf(TEXT("定義圖騰標了第 %d 段，但技能沒有那麼多段（多段發動的段數是 %d），這一段只能被「呼叫」進入"), N.Stage, Cfg.Stages));
+            W.Severity = EGraphIssueSeverity::Warning;
+            if (N.Stage > Cfg.Stages) R.Issues.Add(W);
+        }
+    }
     return R;
+}
+
+FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Graph, const FSpellGraphContents& Contents)
+{
+    FSkillModifyConfig Cfg;
+    const int32 ModId = Graph.FindModify(Graph.EntryNodeId);
+    const FNodeContent* C = ModId != INDEX_NONE ? Contents.Find(ModId) : nullptr;
+    if (!C) return Cfg;
+    for (const FModifierEntry& M : C->ModifyMods)
+    {
+        FName LegacyId; FString Err;
+        if (!ResolveModifier(M, LegacyId, Err)) continue;
+        const FEngraveData* Tpl = FTotemLibrary::FindEngraving(LegacyId);
+        if (!Tpl) continue;
+        FEngraveData Copy = *Tpl;
+        Copy.Points = FMath::RoundToInt(M.Points);
+        const int32 Value = FMath::FloorToInt(Copy.CalculateEffect() + 0.0001f);
+        const FString S = LegacyId.ToString();
+        if (S.StartsWith(TEXT("blue_multi")))
+        {
+            Cfg.Stages         = FMath::Max(1, Value);                       // 點數＝段數
+            Cfg.StageWindowSec = FTotemLibrary::OptionValueOf(FTotemLibrary::StageWindows(), M.Option, 0.f);
+        }
+        else if (S == TEXT("blue_chargeable"))    Cfg.MaxCharges   = FMath::Max(1, Value);   // 點數＝次數上限
+        else if (S == TEXT("blue_no_interrupt"))  Cfg.bNoInterrupt = true;
+        else if (S == TEXT("blue_quick_cancel"))  Cfg.bQuickCancel = true;
+    }
+    return Cfg;
 }
 
 static FLowerResult Merge(FContentLowerResult& CR, FLowerResult Lowered)
@@ -466,7 +627,12 @@ FLowerResult FNodeContentLowering::LowerEntry(const FSpellGraph& Graph, const FS
                 Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
                 continue;
             }
-            FEngravingBlockArgs EA; EA.EngraveId = LegacyId; EA.Points = M.Points;
+            FEngravingBlockArgs EA;
+            if (!MakeEngravingArgs(M, LegacyId, EA, Err))
+            {
+                Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
+                continue;
+            }
             TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();
             B->Type = EBlockType::Engraving;
             B->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FEngravingBlockArgs>(EA));

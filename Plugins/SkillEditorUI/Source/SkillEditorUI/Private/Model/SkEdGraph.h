@@ -55,6 +55,7 @@ namespace SkEd
 		std::string Id;
 		std::string Option;
 		int Points = 1;
+		std::string Text;   // 詠唱刻印（yellow_chant）的咒語文字（UTF-8）；其他刻印為空
 		int GridX = -1;   // 動作右邊／下面的格子座標；-1 表示尚未指定（自動排）
 		int GridY = -1;
 	};
@@ -88,6 +89,7 @@ namespace SkEd
 		std::string BranchMode = "Random";
 		int Count = 1;
 		int Arms = 2;
+		int Stage = 0;               // 定義圖騰：第幾段（多段發動；0＝不是段；從 2 起算）
 	};
 	struct Floating
 	{
@@ -118,6 +120,9 @@ namespace SkEd
 	constexpr int MaxManaTypesTotal = 3;      // 整個技能整構的 MP 種類上限（特殊方式可由遊戲加大）
 	constexpr int MinArms = 2;
 	constexpr int MaxArms = 8;
+
+	// 改造刻印（只能放在「改造」圖騰）：多段發動、可儲存式、不可打斷、快速取消（2026-12-27）
+	bool IsModifyModId(const std::string& Id);
 
 	// ── 埠與連線規則 ──
 	std::vector<std::string> PortsOf(const Node& N);

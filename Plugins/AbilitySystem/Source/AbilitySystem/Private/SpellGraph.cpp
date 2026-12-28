@@ -92,10 +92,12 @@ TArray<FName> FSpellGraph::PortsOf(const FGraphNode& Node)
     case EGraphNodeKind::Energy:
         Out.Add(SpellGraphPorts::Out());
         Out.Add(SpellGraphPorts::Gate());
+        Out.Add(SpellGraphPorts::Modify());
         break;
     case EGraphNodeKind::Define:
         Out.Add(SpellGraphPorts::Body());
         Out.Add(SpellGraphPorts::Gate());
+        Out.Add(SpellGraphPorts::Modify());
         break;
     case EGraphNodeKind::Structure:
         switch (Node.Structure)
@@ -115,6 +117,7 @@ TArray<FName> FSpellGraph::PortsOf(const FGraphNode& Node)
             Out.Add(SpellGraphPorts::After());
             break;
         case EStructureKind::Require:
+        case EStructureKind::Modify:
             break;   // 沒有輸出埠
         case EStructureKind::Execute:
             Out.Add(SpellGraphPorts::After());
@@ -167,6 +170,9 @@ EGraphConnectResult FSpellGraph::Connect(int32 ParentId, FName Port, int32 Child
     // 門檻埠只接使用條件，使用條件也只能接門檻埠
     const bool bChildIsRequire = Child->Structure == EStructureKind::Require;
     if ((Port == SpellGraphPorts::Gate()) != bChildIsRequire) return EGraphConnectResult::InvalidPort;
+    // 改造埠只接改造圖騰，改造圖騰也只能接改造埠
+    const bool bChildIsModify = Child->Structure == EStructureKind::Modify;
+    if ((Port == SpellGraphPorts::Modify()) != bChildIsModify) return EGraphConnectResult::InvalidPort;
     if (FindParent(ChildId) != INDEX_NONE) return EGraphConnectResult::ChildAlreadyLinked;
 
     // 環檢查：從 Parent 一路往上游走，若遇到 Child 就會形成環
@@ -279,6 +285,7 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
 
     TSet<FName> AllMana;
     TSet<FName> DefineNames;
+    TSet<int32> DefineStages;
     TMap<int32, int32> IncomingCount;
     for (const FGraphNode& N : Nodes)
     {
@@ -300,6 +307,16 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
                     FString::Printf(TEXT("定義圖騰名稱「%s」重複"), *N.Name.ToString()));
             else
                 DefineNames.Add(N.Name);
+            // 段（多段發動）：從第 2 段起算（被改造的那串是第 1 段），同一張圖內不可重複
+            if (N.Stage != 0)
+            {
+                if (N.Stage < 2)
+                    Add(EGraphIssueCode::BadParameter, Err, N.Id, TEXT("「段」要從第 2 段起算（被改造的那串是第 1 段）"));
+                else if (DefineStages.Contains(N.Stage))
+                    Add(EGraphIssueCode::BadParameter, Err, N.Id, FString::Printf(TEXT("第 %d 段有不只一個定義圖騰"), N.Stage));
+                else
+                    DefineStages.Add(N.Stage);
+            }
             break;
         case EGraphNodeKind::Structure:
             if (N.Structure == EStructureKind::Repeat && N.RepeatMode == ERepeatMode::Count && N.RepeatCount < 1)

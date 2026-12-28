@@ -106,6 +106,7 @@ struct FSpellSlotSync
                     FEngraveData NewEngrave = *Template;
                     NewEngrave.bIsGlobal = true;
                     NewEngrave.Points    = (int32)Args->Points;
+                    NewEngrave.ChantText = Args->Text;
                     Spell.GlobalEngravings.Add(MoveTemp(NewEngrave));
                 }
             }
@@ -115,6 +116,73 @@ struct FSpellSlotSync
         const FTotemBlockArgs* Chosen = ProjectileTotem ? ProjectileTotem
                                        : SummonTotem      ? SummonTotem
                                        : FirstNonPassive;
+        Spell.Container = TotemToContainer(Chosen);
+    }
+
+    // 節點圖面板存圖後用（2026-12-27）：與 SyncSlotsFromBlocks 同樣重建 Slots／GlobalEngravings／Container，但
+    //  ① 遞迴掃描 如果／重複／分流／選擇 裡面的積木（節點圖的動作常在結構圖騰底下，只掃頂層會漏掉）；
+    //  ② 緊接在圖騰積木後面的刻印積木是那個動作的局部刻印（LocalEngravings），最前面（沒有圖騰在前）的是全域刻印。
+    // 沒有這一步，面板存出來的技能沒有插槽，施放時找不到圖騰、刻印也讀不到。
+    static void SyncSlotsFromBlocksDeep(FSpellArray& Spell)
+    {
+        Spell.Slots.Reset();
+        Spell.GlobalEngravings.Reset();
+        if (!Spell.Blocks.IsValid()) return;
+
+        FTotemBlockArgs FirstNonPassive, ProjectileTotem, SummonTotem;
+        bool bFirst = false, bProj = false, bSummon = false;
+
+        TFunction<void(const TArray<TUniquePtr<FBlockNode>>&)> Scan;
+        Scan = [&](const TArray<TUniquePtr<FBlockNode>>& List)
+        {
+            int32 Last = INDEX_NONE;   // 這串積木裡最後一個圖騰插槽的索引
+            for (const TUniquePtr<FBlockNode>& BlockPtr : List)
+            {
+                if (!BlockPtr) continue;
+                const FBlockNode& B = *BlockPtr;
+                if (B.Type == EBlockType::Totem)
+                {
+                    const FInstancedStruct* IS = B.Params.Find(TEXT("args"));
+                    const FTotemBlockArgs* Args = IS ? IS->GetPtr<FTotemBlockArgs>() : nullptr;
+                    if (Args && !Args->TotemId.IsNone())
+                    {
+                        FSpellSlot NewSlot;
+                        NewSlot.TotemId      = Args->TotemId;
+                        NewSlot.TotemType    = Args->TotemType;
+                        NewSlot.ManaTypeKey  = Args->ManaTypeKey;
+                        NewSlot.AbilityPointCost = Args->BaseAbilityPointCost;
+                        const bool bIsCustom = Args->TotemId.ToString().Equals(TEXT("custom"), ESearchCase::IgnoreCase);
+                        NewSlot.Name = (bIsCustom && !Args->CustomName.IsEmpty()) ? FName(*Args->CustomName.ToString()) : NAME_None;
+                        Spell.Slots.Add(NewSlot);
+                        Last = Spell.Slots.Num() - 1;
+                        if (!bFirst && Args->TotemType != ETotemType::Passive) { FirstNonPassive = *Args; bFirst = true; }
+                        if (!bProj && Args->TotemType == ETotemType::Projectile) { ProjectileTotem = *Args; bProj = true; }
+                        if (!bSummon && Args->TotemType == ETotemType::Summon) { SummonTotem = *Args; bSummon = true; }
+                    }
+                }
+                else if (B.Type == EBlockType::Engraving)
+                {
+                    const FInstancedStruct* IS = B.Params.Find(TEXT("args"));
+                    const FEngravingBlockArgs* Args = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr;
+                    if (Args && !Args->EngraveId.IsNone())
+                        if (const FEngraveData* Template = FTotemLibrary::FindEngraving(Args->EngraveId))
+                        {
+                            FEngraveData E = *Template;
+                            E.Points    = (int32)Args->Points;
+                            E.ChantText = Args->Text;
+                            if (Spell.Slots.IsValidIndex(Last)) { E.bIsGlobal = false; Spell.Slots[Last].LocalEngravings.Add(MoveTemp(E)); }
+                            else                                { E.bIsGlobal = true;  Spell.GlobalEngravings.Add(MoveTemp(E)); }
+                        }
+                }
+                Scan(B.ThenBranch);
+                Scan(B.ElseBranch);
+                Scan(B.LoopBody);
+                for (const TArray<TUniquePtr<FBlockNode>>& Arm : B.Arms) Scan(Arm);
+            }
+        };
+        Scan(*Spell.Blocks);
+
+        const FTotemBlockArgs* Chosen = bProj ? &ProjectileTotem : bSummon ? &SummonTotem : bFirst ? &FirstNonPassive : nullptr;
         Spell.Container = TotemToContainer(Chosen);
     }
 

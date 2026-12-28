@@ -55,6 +55,7 @@ private:
 	TSharedRef<SWidget> MakeActionBlock(int32 ActionIndex, int32& InOutFlat);
 	TSharedRef<SWidget> MakeExecuteBox();
 	TSharedRef<SWidget> MakeEnergyBody();
+	TSharedRef<SWidget> MakeModifyBody();   // 改造圖騰：放改造刻印（2026-12-27）
 	void DropModOnCell(const class FSkEdDragOp& Op, int32 ActionIndex, int32 Gx, int32 Gy);
 	FLinearColor GlowBase() const;
 	uint32 GlowRgb() const;

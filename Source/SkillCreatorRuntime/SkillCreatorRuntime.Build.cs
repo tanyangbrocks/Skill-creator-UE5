@@ -11,7 +11,7 @@ public class SkillCreatorRuntime : ModuleRules
             "EnhancedInput", "AIModule", "NavigationSystem",
             "SkillCreatorCore", "AbilitySystem", "SkillEditorUI", "VoxelWorld", "NPCBrain",
             "Json", "JsonUtilities",
-            "UMG", "SlateCore", "Slate"
+            "UMG", "SlateCore", "Slate", "RHI"
         });
 
         // 積木編輯器 overlay（僅 Editor Build 使用）

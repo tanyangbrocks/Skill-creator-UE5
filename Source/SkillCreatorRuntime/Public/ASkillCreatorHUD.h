@@ -53,6 +53,9 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
     TObjectPtr<UEquipmentWidget>  EquipmentPanel;
 
+    UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
+    TObjectPtr<class UMapWidget> MapPanel;
+
     // 任務日誌（R 開背包與裝備欄時的第三個面板）與追蹤條（常駐右側）；2026-12-27
     UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")
     TObjectPtr<class UQuestLogWidget> QuestLogPanel;
@@ -96,6 +99,7 @@ public:
 
     // ── 面板開關 API（PlayerController 呼叫）────────────────────────
     void TogglePlayerPanel();           // T 鍵（原 G 鍵，2026-06-26 改綁，見 plan-physical-item.md G-0）
+    void ToggleMap();                   // M 鍵：地圖（UI 專用輸入模式＋游標；2026-12-27）
     void ToggleInventoryAndEquipment(); // R 鍵：物品欄 + 裝備欄同時開關
     void ToggleShapeMenu();
     void ToggleSpellGroup();

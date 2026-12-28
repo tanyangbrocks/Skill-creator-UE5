@@ -51,6 +51,7 @@ namespace SkEd
 			O.Set("id", JsonValue::MakeString(M.Id));
 			O.Set("opt", JsonValue::MakeString(M.Option));
 			O.Set("pts", JsonValue::MakeNumber(M.Points));
+			if (!M.Text.empty()) O.Set("txt", JsonValue::MakeString(M.Text));
 			O.Set("gx", JsonValue::MakeNumber(M.GridX));
 			O.Set("gy", JsonValue::MakeNumber(M.GridY));
 			return O;
@@ -62,6 +63,7 @@ namespace SkEd
 			M.Id = V.StringOr("id", "");
 			M.Option = V.StringOr("opt", "");
 			M.Points = static_cast<int>(V.NumberOr("pts", 1.0));
+			M.Text = V.StringOr("txt", "");
 			M.GridX = static_cast<int>(V.NumberOr("gx", -1.0));
 			M.GridY = static_cast<int>(V.NumberOr("gy", -1.0));
 			return M;

@@ -207,6 +207,8 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
 
     // 〔選擇〕：等玩家選（ResolveChoice 會把狀態改回 Running）
     if (Ctx.State == EExecutionState::WaitingChoice) return true;
+    // 詠唱：等玩家詠唱（遊戲端通過後把狀態改回 Running 並跳過這條指令；取消就移除整個執行）
+    if (Ctx.State == EExecutionState::WaitingChant) return true;
 
     // OnReceive 訊號
     if (Ctx.State == EExecutionState::WaitingSignal)
@@ -1350,6 +1352,19 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             Ctx.PendingChoiceTargets = A->Targets;
             Ctx.State = EExecutionState::WaitingChoice;
             Ctx.RequestChoiceFn(A->Targets.Num());
+            break;
+        }
+
+        // ── ChantWait：執行到詠唱刻印才要求詠唱（2026-12-27）──────────
+        case EOpCode::ChantWait:
+        {
+            const FChantWaitArgs* A = Instr.Payload.GetPtr<FChantWaitArgs>();
+            if (!A || A->Text.IsEmpty() || !Ctx.RequestChantFn) { ++Ctx.PC; break; }   // 沒有詠唱介面（NPC 等）：放行
+            Ctx.PendingChantMode = A->Mode;
+            Ctx.PendingChantText = A->Text;
+            Ctx.bChantAsked = false;
+            Ctx.State = EExecutionState::WaitingChant;
+            Ctx.RequestChantFn();
             break;
         }
 

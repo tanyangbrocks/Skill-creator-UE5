@@ -824,7 +824,7 @@ void SSkEdCanvas::PaintPorts(FPainter& P) const
 			if (N.Id == HoverPortNode && Port == HoverPortName)
 			{
 				P.Outline(Cd - FVector2D(R + 4.f * Z, R + 4.f * Z), FVector2D((R + 4.f * Z) * 2.0, (R + 4.f * Z) * 2.0), R + 4.f * Z, Rgb(0xFFFFFF, 0.9f), 2.f * Z);
-				const FString Lbl = Port == "Then" ? TEXT("接下一步") : Port == "Else" ? TEXT("否則") : Port == "Gate" ? TEXT("條件") : Port == "Body" ? TEXT("重複內容") : Port.rfind("Arm", 0) == 0 ? TEXT("分支") : TEXT("接孔");
+				const FString Lbl = Port == "Then" ? TEXT("接下一步") : Port == "Else" ? TEXT("否則") : Port == "Gate" ? TEXT("條件") : Port == "Modify" ? TEXT("改造") : Port == "Body" ? TEXT("重複內容") : Port.rfind("Arm", 0) == 0 ? TEXT("分支") : TEXT("接孔");
 				P.Round(Cd + FVector2D(R + 10.f * Z, -10.f * Z), FVector2D(Lbl.Len() * 13.f * Z + 14.f * Z, 20.f * Z), 6.f * Z, Rgb(0x0B1230, 0.92f));
 				P.TextCentered(Cd + FVector2D(R + 10.f * Z + (Lbl.Len() * 13.f * Z + 14.f * Z) * 0.5, 0.f), Lbl, Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFFFFF));
 			}

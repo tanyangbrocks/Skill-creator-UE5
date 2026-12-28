@@ -1,4 +1,5 @@
 ﻿#include "ASkillCreatorPlayerController.h"
+#include "SpellSlotSync.h"
 #include "ASkillCreatorCharacter.h"
 #include "Engine/GameViewportClient.h"
 #include "IPhysicalPickable.h"
@@ -164,7 +165,7 @@ void ASkillCreatorPlayerController::SetupInputComponent()
 
     // 動作快捷鍵
     Bind(EKeys::Q,   &ASkillCreatorPlayerController::OnUsePotion);        // S-6 服用藥水袋
-    Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 鎖敵切換
+    Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 自動鎖定模式開關
     Bind(EKeys::Tab, &ASkillCreatorPlayerController::OnSwitchLockTarget);  // S-3 循環切換目標
     // F 鍵改為 Pressed+Released 雙軸（短按=丟掉落物，長按=投擲；G-8）
     InputComponent->BindKey(EKeys::F, IE_Pressed,  this, &ASkillCreatorPlayerController::OnDropPressed);
@@ -334,14 +335,13 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             Spell.Name = Name;
             Spell.GraphDocJson = FSpellSaveSystem::SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(G, C));
             Spell.GraphLayoutJson = Layout;
+            Spell.ModifyConfig = FNodeContentLowering::ReadModifyConfig(G, C);   // 「改造」圖騰：多段、次數上限、不可打斷、快速取消
 
             FLowerResult Low = FNodeContentLowering::LowerEntry(G, C);
             if (Low.Ok() && Low.Blocks.Num() > 0)
             {
                 Spell.SetBlocks(MoveTemp(Low.Blocks));
-                // 對應 Godot AbilityEditorUI.SyncSlotsFromBlocks（cs:1134-1199）：由積木樹重建 Slots／全域刻印／Container。
-                // 編譯器處理 Totem 積木時要靠 Slots 建 TotemSlotMap 才會產生 InvokeTotem；漏了這步，圖技能會編出 0 條指令（2026-12-27 [CastDiag] 指令數=0）。
-                FSpellSlotSync::SyncSlotsFromBlocks(Spell);
+                FSpellSlotSync::SyncSlotsFromBlocksDeep(Spell);   // 重建插槽與刻印（含結構圖騰裡的動作與緊接動作後的修飾刻印）
                 UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
                     NSlot + 1, *Name, OldBlocks, Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0, Spell.IsValid() ? 1 : 0, Spell.Slots.Num(), Spell.GraphDocJson.Len());
             }
@@ -600,7 +600,7 @@ void ASkillCreatorPlayerController::OnUsePotion()
 void ASkillCreatorPlayerController::OnToggleLockTarget()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (Char) Char->TryToggleLockTarget();
+    if (Char) Char->ToggleAutoLockMode();   // E＝開關自動鎖定模式（預設關閉）
 }
 
 void ASkillCreatorPlayerController::OnSwitchLockTarget()

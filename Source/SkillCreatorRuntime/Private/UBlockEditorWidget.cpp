@@ -79,6 +79,8 @@ static FLinearColor EngraveClrOf(EEngraveColor C)
         case EEngraveColor::Black:     return FLinearColor(0.68f, 0.48f, 0.88f);
         case EEngraveColor::Elemental: return FLinearColor(1.00f, 0.78f, 0.25f);
         case EEngraveColor::Law:       return FLinearColor(0.78f, 0.78f, 0.95f);
+        case EEngraveColor::Projectile: return FLinearColor(0.21f, 0.84f, 0.77f);
+        case EEngraveColor::Technique:  return FLinearColor(0.85f, 0.53f, 0.35f);
         default:                       return FLinearColor::White;
     }
 }

@@ -126,4 +126,7 @@ enum class EOpCode : uint8
     VecFacingFromEntityVar,  // 實體變數所指實體的面向向量 → 向量變數（FEntityVarArgs；讀 FEntityInfo::Facing）
     LoopBreak,               // 跳出最內層迴圈（FLoopBreakArgs：先依 Kind 清掉迴圈狀態再跳到 TargetPC）
     LoopContinue,            // 繼續下一輪：只是編譯器用的占位，編譯後會被改成跳轉；萬一沒被改到就等於空操作
+
+    // 2026-12-27：詠唱刻印。執行到這個刻印才要求玩家詠唱（FChantWaitArgs）；進入 WaitingChant，由遊戲端處理後才繼續（通過）或結束（取消）
+    ChantWait,
 };

@@ -64,7 +64,7 @@ namespace
         TArray<FModifierSave> Out;
         for (const FModifierEntry& M : In)
         {
-            FModifierSave S; S.Id = M.Id; S.Option = M.Option; S.Points = M.Points;
+            FModifierSave S; S.Id = M.Id; S.Option = M.Option; S.Points = M.Points; S.Text = M.Text;
             Out.Add(S);
         }
         return Out;
@@ -75,7 +75,7 @@ namespace
         TArray<FModifierEntry> Out;
         for (const FModifierSave& S : In)
         {
-            FModifierEntry M; M.Id = S.Id; M.Option = S.Option; M.Points = S.Points;
+            FModifierEntry M; M.Id = S.Id; M.Option = S.Option; M.Points = S.Points; M.Text = S.Text;
             Out.Add(M);
         }
         return Out;
@@ -99,6 +99,7 @@ FNodeContentSaveData FNodeContentSaveData::FromContents(const FSpellGraphContent
         S.QueryVar   = C.QueryVar;
         S.MpCost     = C.MpCost;
         S.GlobalMods = CsSaveMods(C.GlobalMods);
+        S.ModifyMods = CsSaveMods(C.ModifyMods);
         for (const FActionEntry& A : C.Actions)
         {
             FActionSave AS;
@@ -138,6 +139,7 @@ bool FNodeContentSaveData::ToContents(const FNodeContentSaveData& Data, FSpellGr
         C.QueryVar   = S.QueryVar;
         C.MpCost     = S.MpCost;
         C.GlobalMods = CsLoadMods(S.GlobalMods);
+        C.ModifyMods = CsLoadMods(S.ModifyMods);
         for (int32 a = 0; a < S.Actions.Num(); ++a)
         {
             const FActionSave& AS = S.Actions[a];

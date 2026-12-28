@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "ManaType.h"
 #include "FBlockNode.h"
+#include "SkillModify.h"
 #include "SpellArray.generated.h"
 
 // 容器施放方式（對應 Godot ContainerType.cs）
@@ -34,6 +35,9 @@ enum class EEngraveColor : uint8
     Yellow    UMETA(DisplayName="黃（能力限制）"),    // 能力限制
     Elemental UMETA(DisplayName="元素"),              // 屬性刻印（11 元素）
     Law       UMETA(DisplayName="法則"),              // 法則刻印（時間/空間/造化等）
+    // 2026-12-27 新增（尾端追加）：只對特定動作有效果的修飾刻印類型
+    Projectile UMETA(DisplayName="青（投射物修飾）"),  // 穿透、軌跡記錄、軌跡回播；裝在投射物上才有效果，其他也能裝、只是沒效果
+    Technique  UMETA(DisplayName="赭（戰技修飾）"),    // 戰技專用的修飾；目前還沒有刻印歸這類
 };
 
 // 刻印縮放曲線類型（對應 Godot ScalingType.cs）
@@ -112,6 +116,8 @@ struct FEngraveData
     UPROPERTY(EditAnywhere) FName            Element     = NAME_None;
     // 是否為限制型（黃色）：加入後回收能力點而非消耗（對應 Godot IsRestriction）
     UPROPERTY(EditAnywhere) bool             bIsRestriction = false;
+    // 詠唱刻印（yellow_chant_*）的咒語文字；其他刻印是空的（2026-12-27）
+    UPROPERTY(EditAnywhere) FString          ChantText;
 
     // 根據投入點計算效果值：Hyperbolic=1-1/(1+a*x)，Linear=base+x*k（對應 Godot EngraveData.cs:44-49）
     float CalculateEffect() const
@@ -246,6 +252,8 @@ struct FSpellArray
     // 空字串＝這個技能還是舊模型（插槽＋積木），行為與以前完全相同；舊存檔沒有這個欄位，讀入就是空字串。
     // ⚠ 目前只是存放處：編譯與施放還沒有讀它（接線排在新編輯器之後），所以填了也不會影響技能行為。
     UPROPERTY() FString GraphDocJson;
+    // 「改造」圖騰的結果（多段、可儲存次數、不可打斷、快速取消）；沒有改造圖騰時是預設值。存圖時由 FNodeContentLowering::ReadModifyConfig 填
+    UPROPERTY() FSkillModifyConfig ModifyConfig;
     // 新面板（SkillEditorUI）的版面側檔（節點座標等，JSON 文字）；空字串＝沒有，面板自動排版。2026-12-26 追加。
     UPROPERTY() FString GraphLayoutJson;
     bool HasGraphDoc() const { return !GraphDocJson.IsEmpty(); }

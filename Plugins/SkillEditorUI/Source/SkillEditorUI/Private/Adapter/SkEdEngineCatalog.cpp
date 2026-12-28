@@ -43,6 +43,16 @@ namespace SkEd
 			if (Id == "attach_status") return "附加狀態";
 			if (Id == "attach_element") return "附加元素";
 			if (Id == "attach_law") return "附加法則";
+			if (Id == "white_chain") return "連續傷害";
+			if (Id == "white_chain_power") return "連續傷害強度";
+			if (Id == "red_dot") return "持續傷害";
+			if (Id == "red_dot_rate") return "持續傷害頻率";
+			if (Id == "blue_multi") return "多段發動";
+			if (Id == "yellow_chant") return "詠唱";
+			if (Id == "red_skill") return "技能（奪取／複製）";
+			if (Id == "yellow_negative_cost") return "負面代價";
+			if (Id == "white_ignore_def") return "無視防禦";
+			if (Id == "white_ignore_res") return "無視抗性";
 			return "";
 		}
 
@@ -59,6 +69,16 @@ namespace SkEd
 			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
 			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
 			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
+			if (Id == "white_chain") return &FNodeContentLowering::DotIntervalOptions();
+			if (Id == "white_chain_power") return &FNodeContentLowering::ChainPowerOptions();
+			if (Id == "red_dot") return &FNodeContentLowering::RedDotDurationOptions();
+			if (Id == "red_dot_rate") return &FNodeContentLowering::RedDotRateOptions();
+			if (Id == "blue_multi") return &FNodeContentLowering::StageWindowOptions();
+			if (Id == "yellow_chant") return &FTotemLibrary::ChantModeOptions();
+			if (Id == "red_skill") return &FNodeContentLowering::SkillTransferOptions();
+			if (Id == "yellow_negative_cost") return &FNodeContentLowering::NegativeCostOptions();
+			if (Id == "white_ignore_def") return &FNodeContentLowering::IgnoreDefOptions();
+			if (Id == "white_ignore_res") return &FNodeContentLowering::IgnoreResOptions();
 			return nullptr;
 		}
 
@@ -305,7 +325,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -335,7 +355,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res" })
 		{
 			if (FindMod(MergedId))
 			{

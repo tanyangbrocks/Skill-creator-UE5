@@ -167,6 +167,8 @@ public:
     int32 GetAttackRange()      const;
     int32 GetDetectRange()      const;
     float GetXpReward()         const;
+    // 顯示名字：Boss／命名魔獸才有（【首領】吞噬者格羅姆）；一般魔獸回空字串。名字以實體名為種子隨機組合（資料池在 NPCNaming.cpp）
+    FString GetDisplayLabel() const;
 
     // ── ICombatant ────────────────────────────────────────────────
     virtual FCharacterStats&       GetStats()       override { return Stats; }

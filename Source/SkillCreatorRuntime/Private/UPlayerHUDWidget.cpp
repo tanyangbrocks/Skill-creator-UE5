@@ -1,5 +1,6 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
+#include "USkillClusterWidget.h"
 #include "UAbnormalStatusBarWidget.h"
 #include "UVisionOverlayWidget.h"
 #include "UGameClockSubsystem.h"
@@ -26,6 +27,9 @@
 #include "Components/SizeBox.h"
 #include "Styling/SlateTypes.h"
 #include "SlateBrushHelpers.h"
+#include "Components/Image.h"
+#include "Engine/Texture2D.h"
+#include "UMapComponent.h"
 
 // ── Static layout helper ──────────────────────────────────────────────────
 
@@ -233,6 +237,12 @@ void UPlayerHUDWidget::NativeOnInitialized()
     Root->AddChild(ShapeLabel);
     PinBL(ShapeLabel, { 106.f, -155.f }, { 160.f, 14.f });
     SetActiveShape(EPlacementShape::Cube, 1.f);
+
+    // ⑨b 右下角技能 HUD（NativePaint 程式化繪製）
+    SkillCluster = WidgetTree->ConstructWidget<USkillClusterWidget>(USkillClusterWidget::StaticClass(), TEXT("SkillCluster"));
+    SkillCluster->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Root->AddChild(SkillCluster);
+    Pin(SkillCluster, { 0.f, 0.f }, { 520.f, 520.f }, FAnchors(1.f, 1.f, 1.f, 1.f), { 1.f, 1.f });
 
     // ⑩ 提示文字（底部中央）
     BuildHintLabel(Root);
@@ -726,7 +736,20 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     Pin(Circle, { -90.f, 10.f }, { 80.f, 80.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
 
-    // 「地圖」提示文字（居中）
+    // 小地圖內容：動態貼圖（圓形遮罩由 UMapComponent::PaintMini 畫進貼圖，圓外透明）
+    MinimapTex = UTexture2D::CreateTransient(MinimapPx, MinimapPx, PF_B8G8R8A8);
+    MinimapTex->Filter = TF_Nearest;
+    MinimapTex->NeverStream = true;
+    MinimapTex->UpdateResource();
+    MinimapImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("MinimapImage"));
+    {
+        FSlateBrush ImgBrush; ImgBrush.SetResourceObject(MinimapTex); ImgBrush.ImageSize = FVector2D(MinimapPx, MinimapPx); ImgBrush.DrawAs = ESlateBrushDrawType::Image;
+        MinimapImage->SetBrush(ImgBrush);
+    }
+    Root->AddChild(MinimapImage);
+    Pin(MinimapImage, { -90.f, 10.f }, { 80.f, 80.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
+
+    // 「地圖」提示文字（居中；小地圖有內容後只是底層，被貼圖蓋住）
     UTextBlock* MapLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MinimapLabel"));
     {
         FSlateFontInfo F = MapLbl->GetFont(); F.Size = 10; MapLbl->SetFont(F);
@@ -924,6 +947,11 @@ static UTexture2D* HotbarIconFor(EItemId Id)
     }
     Cache.Add(Id, TStrongObjectPtr<UTexture2D>(Tex));
     return Tex;
+}
+
+void UPlayerHUDWidget::UpdateSkillCluster(const TArray<FSkillTileData>& Tiles)
+{
+    if (SkillCluster) SkillCluster->SetTiles(Tiles);
 }
 
 void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 ActiveIdx)
@@ -1331,4 +1359,9 @@ int32 UPlayerHUDWidget::GetHotbarSlotAtScreenPos(const FVector2D& ScreenPos) con
         if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y) return i;
     }
     return -1;
+}
+
+void UPlayerHUDWidget::UpdateMinimap(UMapComponent* Map)
+{
+    if (Map && MinimapTex) Map->PaintMini(MinimapTex, MinimapPx);
 }

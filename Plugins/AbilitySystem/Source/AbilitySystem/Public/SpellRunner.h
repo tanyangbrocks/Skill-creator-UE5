@@ -27,6 +27,18 @@ public:
     // ── 清除所有執行中的技能整構
     void PruneAll();
 
+    // 詠唱（2026-12-27）：執行到詠唱刻印的執行會進入 WaitingChant。遊戲端每幀來問有沒有人在等，彈出詠唱介面；
+    // 通過就 ResolveChant(true)（接著執行），取消就 ResolveChant(false)（整個執行直接移除，不退 MP）。
+    struct FChantRequest { uint8 Mode = 0; FString Text; FName OwnerTag; };
+    bool PopChantRequest(FChantRequest& Out);
+    void ResolveChant(bool bSuccess);
+    bool IsChantPending() const { return ChantCtx != nullptr; }
+
+    // 只清除屬於某個技能（Ctx.OwnerTag）的執行；bRefund＝是否退還已扣的 MP（快速取消與被打斷都不退）。回傳清掉幾個
+    int32 PruneByTag(FName Tag, bool bRefund = false);
+    // 某個技能目前有幾個執行中
+    int32 CountByTag(FName Tag) const;
+
     // ── 清除已執行超過 MaxAgeSeconds 的技能整構（對應 Godot SpellRunner.PruneAfter）
     void PruneAfter(float MaxAgeSeconds);
 
@@ -54,6 +66,7 @@ private:
     };
 
     TArray<FActiveEntry>       ActiveContexts;
+    FExecutionContext*         ChantCtx = nullptr;   // 正在詠唱中的執行（只用來比對，不擁有）
     TUniquePtr<FExecutionLoop> Loop;
 
     void Advance(FActiveEntry& Entry, float DeltaTime);

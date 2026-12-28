@@ -3,7 +3,10 @@
 #include "WorldScale.h"
 #include "Components/ActorComponent.h"
 #include "SpellArray.h"
+#include "TotemLibrary.h"
 #include "SpellGroup.h"
+#include "SkillChant.h"
+#include "InputCoreTypes.h"
 #include "Instruction.h"
 #include "ElementType.h"
 #include "GridPos.h"
@@ -61,7 +64,80 @@ public:
     // 取消所有執行中的技能整構（對應 plan-player-actions.md H 鍵）
     void CancelAll() { Runner.PruneAll(); }
 
+    // ── 「改造」圖騰：每個技能自己的狀態（docs/plan-modify-totem.md，2026-12-27）──
+    // 技能以「名稱＋圖文件內容雜湊」辨認；狀態包含次數儲存器、多段按鍵進度、各自的冷卻（次數回復）計時。
+    struct FSkillRuntimeState
+    {
+        FSkillModifyConfig Cfg;
+        FSkillChargeTracker Charges;
+        FSkillStageTracker  Stage;
+        float RegainSeconds = 0.f;   // 次數回復所需的冷卻秒數（冷卻限制刻印；0＝沒有冷卻）
+        float RegainTimer   = 0.f;   // 倒數中的回復計時；0＝沒在算
+        FName Tag;                   // 這個技能的執行標記（FExecutionContext::OwnerTag）
+        float GatherPct = -1.f;      // 集氣進度 0～1（要集齊能量才能發動的技能由外部系統更新）；< 0＝這個技能沒有集氣
+        bool  bInit = false;
+        // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
+        bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
+    };
+    static FString SkillKeyOf(const FSpellArray& Spell);
+    // 取得（必要時建立）這個技能的狀態；CdSeconds＝冷卻限制刻印帶來的冷卻秒數
+    FSkillRuntimeState& GetSkillState(const FSpellArray& Spell, float CdSeconds);
+    // 外部系統給某個技能「多一次可用機會」（例如集齊能量）：次數＋1，最多到上限。程式不管次數是怎麼來的
+    bool GrantSkillCharge(const FSpellArray& Spell);
+    // 集氣：外部系統更新這個技能的集氣進度（0～1）；未集滿不能發動，發動後歸零。傳負值＝取消集氣
+    void SetSkillGatherProgress(const FSpellArray& Spell, float Pct);
+    // 右下角技能 HUD 用：這個技能現在的顯示狀態（能不能用、冷卻、集氣、次數、分段光環）
+    struct FSkillTileState
+    {
+        bool  bUsable = true;
+        float CooldownRemaining = 0.f;
+        float GatherPct = -1.f;
+        int32 Charges = 1, MaxCharges = 1;
+        bool  bStageRing = false;
+    };
+    void GetSkillTileState(const FSpellArray& Spell, FSkillTileState& Out) const;
+    // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
+    bool GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const;
+    // 被打斷（擊退、硬直）：取消執行中的技能，不退 MP；有「不可打斷」的技能施放中則完全不受影響
+    void NotifyInterrupted();
+    bool IsCastingNoInterrupt() const;
+
+    // ── 詠唱（黃色刻印；docs/plan-chant-engraving.md 階段 A：輸入詠唱）──
+    // 技能的詠唱內容：每個詠唱刻印一筆（模式＋咒語）
+    struct FChantReq { SkillChant::EMode Mode = SkillChant::EMode::Type; FString Text; };
+    static void CollectChants(const FSpellArray& Spell, TArray<FChantReq>& Out);
+    // 技能欄位 → 施放用的按鍵組合（U、I、O、P 的組合；對應 ASkillCreatorCharacter 的施放判斷）
+    static void SkillKeysForSlot(int32 SlotIndex, TArray<FKey>& Out);
+    bool IsChanting() const { return ChantWidget.IsValid(); }
+    // 取消詠唱（長按取消、被打斷）：技能直接取消，不退 MP
+    void CancelChant(const FString& Why);
+
 private:
+    // 詠唱（2026-12-27）：執行到詠唱刻印才問。VM 遇到 ChantWait 就停在 WaitingChant，每幀在 Tick 輪詢、彈出視窗；
+    // 通過 → ResolveChant(true) 繼續；取消 → ResolveChant(false) 移除該執行（不退 MP）。
+    TWeakObjectPtr<class UChantInputWidget> ChantWidget;
+    int32 LastCastSlotIndex = -1;
+    void PollChant();
+    // 真正施放技能效果：後段、投射物、接觸、直接施放
+    bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
+    APlayerController* GetOwnerPlayerController() const;
+
+    // 定義圖騰編譯結果（由節點圖文件降階再編譯；以文件內容雜湊快取）：定義名稱 → 指令；段 → 定義名稱
+    struct FCompiledDefines
+    {
+        TMap<FName, TArray<FInstruction>> Code;
+        TMap<int32, FName> StageToDefine;
+    };
+    TSharedPtr<const FCompiledDefines> GetDefines(const FSpellArray& Spell);
+    // 另開一個執行跑定義圖騰（呼叫定義、後段）。回傳是否成功開始
+    bool RunDefine(const FSpellArray& Spell, FName DefineName, int32 ParentDepth, float MpCost);
+    // InvokeTotem 找不到圖騰插槽時，試著當成定義圖騰呼叫
+    bool HandleDefineCall(const FSpellArray& Spell, FName DefineName, FExecutionContext& Caller);
+    void OnSkillSessionEnded(FSkillRuntimeState& S);
+    TMap<FString, FSkillRuntimeState> SkillStates;
+    TMap<uint32, TSharedPtr<FCompiledDefines>> DefineCache;
+    bool bInterruptPending = false;
+
     FSpellRunner Runner;
     float        CooldownRemaining = 0.f;
     // 目前這次施放的主元素與 MP 類型：VM 回報實體傷害時走傷害管線用（2026-12-24）
@@ -97,22 +173,73 @@ private:
     struct FSpellMods
     {
         float DmgBonus  = 0.f;
-        int32 Multi     = 1;
         bool  bFire = false, bWater = false, bIce = false, bThunder = false;
         // 2026-12-24 補：風、光、暗、毒的圖騰修飾旗標（元素附著、傷害元素與克制已接；各元素的命中效果另做）
         bool  bWind = false, bLight = false, bDark = false, bPoison = false;
+        bool  bMetal = false, bWood = false, bEarth = false;   // 2026-12-27：金、木、土也接上（附加元素選單的其餘 3 項）
+        // 附加狀態選單（2026-12-27）：命中時對目標呼叫該異常狀態；狀態本身有沒有實作是另一回事。Id＝舊刻印編號，Value＝刻印效果值
+        TArray<TPair<FName, float>> Statuses;
+        TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
+        float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
+        float RedDotTick = 0.f;            // 紅色持續傷害：每跳固定傷害（每秒一跳）
+        float RedDotDuration = 0.f;        // 紅色持續傷害：持續秒數
+        // 黃色限制型（2026-12-27）
+        float CdLimit   = 0.f;             // 冷卻限制：多出的冷卻秒數（每點 5 秒）
+        float MpLimit   = 0.f;             // MP 消耗限制：多耗的 MP 比例（每點 10%）
+        float RangeLimit = 0.f;            // 射程限制：縮短投射物射程的比例（每點 5%，最多 80%）【我補的】
+        TArray<TPair<FName, float>> SelfStatuses;   // 負面代價：施放時給自己附加的異常狀態（Id、持續秒數＝點數）
+        // 紅色持續傷害的觸發間隔（秒；〔持續傷害頻率〕選單，沒放＝1 秒）
+        float RedDotInterval = 1.f;
+        // 技能（奪取／複製）：每個刻印一筆（bSteal＝奪取，Chance＝成功機率 0～1，點數每點 1%）
+        struct FSkillTransfer { bool bSteal = true; float Chance = 0.f; };
+        TArray<FSkillTransfer> SkillTransfers;
         float PushDist  = 0.f, PullDist  = 0.f;
         float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
         float HpCost    = 0.f;
+        // 2026-12-27 白色傷害刻印（docs/設定-傷害刻印.md）
+        float CritBonus       = 0.f;       // 暴擊機率（加在暴擊率上）
+        float IgnorePhysDef   = 0.f;       // 無視防禦：物理（比例 0～1）
+        float IgnoreEnergyDef = 0.f;       // 無視防禦：能量
+        TMap<FName, float> IgnoreRes;      // 無視抗性：元素／法則 Id → 比例
+        float FixedDmg  = 0.f;             // 固定傷害（吃抗性）
+        float TrueDmg   = 0.f;             // 真實傷害（全不吃）
+        int32 Pierce    = 0;               // 穿透：投射物可穿過的敵人數
+        int32 Segments  = 1;               // 多段攻擊：段數
+        float DotDuration = 0.f;           // 持續傷害：持續秒數（0＝沒有）
+        float DotInterval = 1.f;           // 持續傷害：觸發間隔（秒）
+        FSpellDamageMods ToDamageMods() const
+        {
+            FSpellDamageMods D;
+            D.CritRateBonus = CritBonus; D.IgnorePhysDef = IgnorePhysDef; D.IgnoreEnergyDef = IgnoreEnergyDef; D.IgnoreRes = IgnoreRes;
+            return D;
+        }
     };
 
     static FSpellMods ReadMods(const FSpellSlot& Slot);
+    // 整個技能的修飾（所有插槽的局部刻印＋全域刻印合併後讀取）：容器投射物與接觸命中沒有「圖騰插槽」時用
+    static FSpellMods ReadModsAll(const FSpellArray& Spell);
+    // 技能傷害統一入口（2026-12-27）：依修飾做多段攻擊（段數均分傷害、每段 0.1 秒）、固定傷害、真實傷害、持續傷害，
+    // 並把暴擊／無視防禦／無視抗性交給傷害管線。沒有任何相關刻印時等同直接呼叫 DealSpellDamage。
+    void DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
+                          const FDamageHitLocation& Hit, const FSpellMods& M);
+    // 範圍衝擊與武技的基礎傷害：沿用投射物與接觸命中現有的基礎傷害，不另外設計（使用者 2026-12-27）
+    static constexpr float SpellBaseDamage = 10.f;
+    // 異常狀態 Id → 狀態實例（持續秒數＝Duration；沒有持續秒數的狀態忽略它）；不認得的 Id 回傳空
+    static TUniquePtr<class FAbnormalStatusEffect> MakeStatusById(FName StatusId, float Duration);
+    // 技能奪取／複製：對 NPC 目標，依機率從它的技能裡隨機取一個放進施法者（玩家）的第一個空欄位
+    void TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance);
+    // 命中時的附加效果：異常狀態、法則、暈眩／結凍（2026-12-27；原本只讀出持續時間沒套用）
+    void ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M);
+    // 修飾裡的主傷害元素（第一個有的）
+    static ESkillElementType PrimaryElementOf(const FSpellMods& M);
     static void       SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
                                        FGridPos Pos, int32 Radius);
 
     void ApplyGlobalEngravings(const FSpellArray& Spell);
+    // bDealDamage＝true（範圍衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
+    // 基礎傷害 10 ×(1＋傷害增幅)、不分距離衰減【我補的】。投射物命中的 AoE 已經在命中時打過傷害，傳 false。
     void ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
-                                   AVoxelWorldActor* VW);
+                                   AVoxelWorldActor* VW, bool bDealDamage = false, FName ManaKey = NAME_None);
     void ResolveTotem(FName TotemName, const FSpellSlot& Slot,
                       FExecutionContext& Ctx, bool bAtHitPoint, AVoxelWorldActor* VW);
     void DispatchAction(const FString& ActionId, const FSpellSlot& Slot,

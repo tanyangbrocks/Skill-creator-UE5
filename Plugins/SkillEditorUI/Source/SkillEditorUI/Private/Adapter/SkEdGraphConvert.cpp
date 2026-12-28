@@ -33,6 +33,7 @@ namespace SkEd
 			if (S == "Execute") { Out = EStructureKind::Execute; return true; }
 			if (S == "Choice") { Out = EStructureKind::Choice; return true; }
 			if (S == "Require") { Out = EStructureKind::Require; return true; }
+			if (S == "Modify") { Out = EStructureKind::Modify; return true; }
 			return false;
 		}
 		const char* StructureToString(EStructureKind K)
@@ -44,6 +45,7 @@ namespace SkEd
 			case EStructureKind::Branch: return "Branch";
 			case EStructureKind::Choice: return "Choice";
 			case EStructureKind::Require: return "Require";
+			case EStructureKind::Modify: return "Modify";
 			default: return "Execute";
 			}
 		}
@@ -120,6 +122,7 @@ namespace SkEd
 			E.Id = ToFName(M.Id);
 			E.Option = ToFName(M.Option);
 			E.Points = static_cast<float>(M.Points);
+			E.Text = ToFString(M.Text);
 			return E;
 		}
 		Mod EntryToMod(const FModifierEntry& E)
@@ -128,6 +131,7 @@ namespace SkEd
 			M.Id = ToStd(E.Id);
 			M.Option = E.Option.IsNone() ? std::string() : ToStd(E.Option);
 			M.Points = static_cast<int>(E.Points + 0.5f);
+			M.Text = ToStd(E.Text);
 			return M;
 		}
 
@@ -333,6 +337,7 @@ namespace SkEd
 				Out.ManaTypes.Add(ToFName(Key));
 			}
 			Out.Name = N.Name.empty() ? NAME_None : ToFName(N.Name);
+			Out.Stage = N.Stage;
 			Out.IfTrigger = TriggerToEnum(N.Trigger);
 			Out.RepeatMode = RepeatToEnum(N.Mode);
 			Out.RepeatCount = N.Count;
@@ -379,6 +384,14 @@ namespace SkEd
 						Out.GlobalMods.Add(ModToEntry(M));
 					}
 				}
+				else if (N.Structure == "Modify")
+				{
+					// 改造圖騰：裡面的改造刻印存成 ModifyMods（2026-12-27）
+					for (const Mod& M : C.Mods)
+					{
+						Out.ModifyMods.Add(ModToEntry(M));
+					}
+				}
 				else
 				{
 					// 執行節點最前面的修飾沒有作用對象：畫面灰顯、不計點、不判定（使用者決定 2026-12-24），所以不存進引擎資料
@@ -416,6 +429,7 @@ namespace SkEd
 				Out.Mana.push_back(ToStd(Key));
 			}
 			Out.Name = N.Name.IsNone() ? std::string() : ToStd(N.Name);
+			Out.Stage = N.Stage;
 			Out.Trigger = TriggerToString(N.IfTrigger);
 			Out.Mode = RepeatToString(N.RepeatMode);
 			Out.Count = N.RepeatCount;
@@ -549,6 +563,10 @@ namespace SkEd
 			for (const FModifierEntry& M : In.GlobalMods)
 			{
 				C.Mods.push_back(EntryToMod(M));
+			}
+			for (const FModifierEntry& M : In.ModifyMods)
+			{
+				C.Mods.push_back(EntryToMod(M));   // 改造圖騰的改造刻印：畫面上放在該節點的刻印盒（Content.Mods）
 			}
 			for (const FString& E : Errors)
 			{

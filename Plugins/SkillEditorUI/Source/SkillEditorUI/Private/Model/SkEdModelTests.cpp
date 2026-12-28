@@ -106,6 +106,20 @@ namespace SkEd
 			R.Check(LinkError(G, Energy, "Gate", Require).empty(), "連線：門檻埠接使用條件 → 允許");
 			R.Check(!LinkError(G, Energy, "Gate", ExecA, true).empty(), "連線：門檻埠接執行 → 拒絕");
 			R.Check(!LinkError(G, ExecC, "After", Require).empty(), "連線：使用條件接在一般埠 → 拒絕");
+			// 「改造」圖騰（2026-12-27）
+			const int ModifyId = TestAddNode(G, "Structure", "Modify", 0.f, 0.f).Id;
+			Energy = G.FindNode(G.Entry);
+			If = G.FindNode(IfId);
+			ExecA = G.FindNode(AId);
+			ExecC = G.FindNode(CId);
+			Require = G.FindNode(RequireId);
+			const Node* ModifyNode = G.FindNode(ModifyId);
+			R.Check(LinkError(G, Energy, "Modify", ModifyNode).empty(), "連線：改造埠接改造圖騰 → 允許");
+			R.Check(!LinkError(G, Energy, "Modify", ExecA, true).empty(), "連線：改造埠接執行 → 拒絕");
+			R.Check(!LinkError(G, Energy, "Modify", Require, true).empty(), "連線：改造埠接使用條件 → 拒絕");
+			R.Check(!LinkError(G, Energy, "Gate", ModifyNode, true).empty(), "連線：門檻埠接改造圖騰 → 拒絕");
+			R.Check(!LinkError(G, ExecC, "After", ModifyNode).empty(), "連線：改造圖騰接在一般埠 → 拒絕");
+			R.Check(PortsOf(*ModifyNode).empty() && IsModifyModId("blue_multi") && !IsModifyModId("white_dmg"), "改造：改造圖騰沒有輸出埠、改造刻印判斷");
 			R.Check(!LinkError(G, If, "Then", If).empty(), "連線：不能連到自己");
 			R.Check(!LinkError(G, If, "Then", ExecC).empty(), "連線：埠已接別的節點 → 拒絕");
 			R.Check(!LinkError(G, ExecC, "After", ExecA).empty(), "連線：節點已有上游 → 拒絕");

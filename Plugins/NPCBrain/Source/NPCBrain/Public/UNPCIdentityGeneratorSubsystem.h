@@ -28,6 +28,8 @@ public:
 private:
 	void RequestGeneration(FName NPCId, FName SubtypeId, FOnIdentityReady OnReady);
 	void ParseAndSave(FName NPCId, FName SubtypeId, FName RaceId, const FString& LlmResponseJson, FOnIdentityReady OnReady);
+	// 沒有大腦或生成失敗時的備援身份（隨機種族、組合名字、子類身份名稱）；2026-12-27
+	void MakeFallbackIdentity(FName NPCId, FName SubtypeId, FOnIdentityReady OnReady);
 
 	// 從 FRaceRegistry 全部體系裡隨機抽一個種族（不再讓 LLM 自由發明種族名稱）
 	static FName PickRandomRaceId();

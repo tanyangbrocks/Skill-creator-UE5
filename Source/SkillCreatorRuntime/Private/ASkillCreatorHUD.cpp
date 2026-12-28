@@ -1,4 +1,5 @@
 #include "ASkillCreatorHUD.h"
+#include "USkillClusterWidget.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputKeyEventArgs.h"
@@ -8,6 +9,9 @@
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
+#include "EngineUtils.h"
+#include "ANPCCharacter.h"
+#include "CreatureTypes.h"
 #include "USpellCaster.h"
 #include "UCharacterStateComponent.h"
 #include "UInventoryComponent.h"
@@ -20,6 +24,8 @@
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
 #include "UQuestLogWidget.h"
+#include "UMapWidget.h"
+#include "UMapComponent.h"
 #include "UDebugPaintWidget.h"
 #include "UChestWidget.h"
 #include "UCraftingPanelWidget.h"
@@ -98,15 +104,34 @@ void ASkillCreatorHUD::TogglePlayerPanel()
     else
     {
         PlayerPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (APlayerController* PC = GetOwningPlayerController())
+        ApplyModalInputMode();   // 其他面板還開著就維持「遊戲加介面」，都關了才回到只給遊戲
+    }
+}
+
+void ASkillCreatorHUD::ToggleMap()
+{
+    if (!MapPanel) return;
+    APlayerController* PC = GetOwningPlayerController();
+    const bool bWasVisible = MapPanel->GetVisibility() == ESlateVisibility::Visible;
+    if (!bWasVisible)
+    {
+        if (ASkillCreatorCharacter* Char = PC ? Cast<ASkillCreatorCharacter>(PC->GetPawn()) : nullptr)
+            MapPanel->Bind(Char->MapComp);
+        MapPanel->SetVisibility(ESlateVisibility::Visible);
+        if (PC)
         {
-            PC->SetShowMouseCursor(false);
-            PC->SetInputMode(FInputModeGameOnly());
-            if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-            {
-                GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
-            }
+            // 與其他面板相同：UI 專用輸入模式（游標出現、按鈕收得到點擊）；再按 M 由 PanelKeyForwarder 轉送到這裡關閉
+            FInputModeUIOnly UISettings;
+            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            UISettings.SetWidgetToFocus(MapPanel->TakeWidget());
+            PC->SetInputMode(UISettings);
+            PC->SetShowMouseCursor(true);
         }
+    }
+    else
+    {
+        MapPanel->SetVisibility(ESlateVisibility::Collapsed);
+        ApplyModalInputMode();
     }
 }
 
@@ -143,15 +168,39 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 
 void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel); ApplyModalInputMode(); }
 
+// 2026-12-28 使用者決定的輸入規則：
+//  ‧全螢幕面板（T 玩家面板、M 地圖）：只給介面（擋鍵盤、不能走路與轉視角），游標出現。
+//  ‧其他面板（R 背包與裝備、V 技能組、N 形狀選單、Shift 加工、Y 藥水袋）：遊戲加介面——游標出現、能點面板，
+//    鍵盤照常到玩家控制器（能走路、再按同一個鍵就能關），但滑鼠移動不轉鏡頭（暫停視角輸入）。
+//  ‧沒有面板開著：只給遊戲、游標隱藏、滑鼠鎖定轉鏡頭。
 void ASkillCreatorHUD::ApplyModalInputMode()
 {
     APlayerController* PC = GetOwningPlayerController();
     if (!PC) return;
-    if (IsAnyModalPanelOpen())
+    auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
+    const bool bFullscreen = IsAnyModalPanelOpen();
+    const bool bCursorPanel = Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(QuestLogPanel)
+                           || Open(ShapeMenuPanel) || Open(CraftingPanel);
+
+    // 視角輸入暫停是「計數」型（SetIgnoreLookInput 累加），用旗標確保只加減自己加的那一次，不影響死亡等其他系統
+    static bool bLookIgnoredByPanel = false;
+    const bool bWantLookIgnored = bCursorPanel && !bFullscreen;
+    if (bWantLookIgnored && !bLookIgnoredByPanel) { PC->SetIgnoreLookInput(true);  bLookIgnoredByPanel = true; }
+    if (!bWantLookIgnored && bLookIgnoredByPanel) { PC->SetIgnoreLookInput(false); bLookIgnoredByPanel = false; }
+
+    if (bFullscreen)
     {
         FInputModeUIOnly UISettings;
         UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         PC->SetInputMode(UISettings);
+        PC->SetShowMouseCursor(true);
+    }
+    else if (bCursorPanel)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        PC->SetInputMode(Mode);
         PC->SetShowMouseCursor(true);
     }
     else
@@ -166,32 +215,9 @@ void ASkillCreatorHUD::ToggleSpellGroup()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!SpellGroupPanel) return;
-    APlayerController* PC = GetOwningPlayerController();
     const bool bCurrentlyVisible = SpellGroupPanel->GetVisibility() == ESlateVisibility::Visible;
-    if (bCurrentlyVisible)
-    {
-        SpellGroupPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (PC)
-        {
-            PC->SetShowMouseCursor(false);
-            PC->SetInputMode(FInputModeGameOnly());
-        }
-        if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
-        {
-            GVC->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
-        }
-    }
-    else
-    {
-        SpellGroupPanel->SetVisibility(ESlateVisibility::Visible);
-        if (PC)
-        {
-            FInputModeUIOnly UISettings;
-            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-            PC->SetInputMode(UISettings);
-            PC->SetShowMouseCursor(true);
-        }
-    }
+    SpellGroupPanel->SetVisibility(bCurrentlyVisible ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    ApplyModalInputMode();   // 輸入模式統一由這裡決定（V 面板不擋鍵盤、不轉鏡頭）
 }
 void ASkillCreatorHUD::ToggleInventory()       { TogglePanel(InventoryPanel);      }
 void ASkillCreatorHUD::ToggleEquipment()       { TogglePanel(EquipmentPanel);      }
@@ -200,27 +226,10 @@ void ASkillCreatorHUD::ToggleDebugPaint()      { TogglePanel(DebugPaintPanel);  
 void ASkillCreatorHUD::ToggleCraftingPanel()
 {
     if (!CraftingPanel) return;
-    APlayerController* PC = GetOwningPlayerController();
     const bool bCurrentlyVisible = CraftingPanel->GetVisibility() == ESlateVisibility::Visible;
-    if (bCurrentlyVisible)
-    {
-        CraftingPanel->SetVisibility(ESlateVisibility::Collapsed);
-        // Bug 3 修復：全部面板都關了才重設回 GameOnly（否則滑鼠不被 viewport 捕捉、鏡頭轉不動）。
-        // 2026-12-27：加工面板可以和背包（R）同時開，所以關掉其中一個時，另一個還開著就要維持「只給介面」輸入模式，
-        // 統一交給 ApplyModalInputMode 判斷。
-        ApplyModalInputMode();
-    }
-    else
-    {
-        CraftingPanel->SetVisibility(ESlateVisibility::Visible);
-        if (PC)
-        {
-            FInputModeUIOnly UISettings;
-            UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-            PC->SetInputMode(UISettings);
-            PC->SetShowMouseCursor(true);
-        }
-    }
+    CraftingPanel->SetVisibility(bCurrentlyVisible ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    // 2026-12-27：加工面板可以和背包（R）同時開；輸入模式統一交給 ApplyModalInputMode 判斷
+    ApplyModalInputMode();
 }
 
 void ASkillCreatorHUD::OpenChest(AChestActor* Chest)
@@ -259,7 +268,7 @@ void ASkillCreatorHUD::CloseChest()
 }
 
 // ── 面板開著時，只把開關面板的按鍵轉給玩家控制器 ─────────────
-// 面板用「只給介面」輸入模式（開著時不能走路、不能轉視角），代價是 T/V/R/N 到不了玩家控制器，
+// 全螢幕面板（T、M）用「只給介面」輸入模式（開著時不能走路、不能轉視角），代價是 T/M 到不了玩家控制器，
 // 再按一次關不掉。這裡在 Slate 前置處理器攔這幾個鍵，轉成遊戲輸入事件；輸入框有焦點時不攔。
 class FPanelKeyForwarder : public IInputProcessor
 {
@@ -338,7 +347,7 @@ public:
         }
         if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
         const FKey K = E.GetKey();
-        if (K != EKeys::T && K != EKeys::V && K != EKeys::R && K != EKeys::N && K != EKeys::G && K != EKeys::LeftShift) return false;   // 開關面板用到的鍵
+        if (K != EKeys::T && K != EKeys::G && K != EKeys::M) return false;   // 開關面板用到的鍵
         if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
         {
             const FName Type = Focus->GetType();
@@ -351,11 +360,7 @@ public:
         auto IsVis = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
         bool bHandled = false;
         if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
-        else if (K == EKeys::V && IsVis(Hud->SpellGroupPanel))                { Hud->ToggleSpellGroup();             bHandled = true; }
-        // 2026-12-27：看加工列表／任務日誌時也能開／關 R 背包，看背包時也能開／關加工列表，兩者可同時開著、互不擋住
-        else if (K == EKeys::R && (IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel) || IsVis(Hud->CraftingPanel) || IsVis(Hud->QuestLogPanel))) { Hud->ToggleInventoryAndEquipment(); bHandled = true; }
-        else if (K == EKeys::N && IsVis(Hud->ShapeMenuPanel))                 { Hud->ToggleShapeMenu();              bHandled = true; }
-        else if (K == EKeys::LeftShift && (IsVis(Hud->CraftingPanel) || IsVis(Hud->InventoryPanel) || IsVis(Hud->EquipmentPanel))) { Hud->ToggleCraftingPanel();          bHandled = true; }   // 加工選單：再按 Shift 收起（面板開著是只給介面模式，Shift 到不了玩家控制器）
+        else if (K == EKeys::M && IsVis(Hud->MapPanel))                       { Hud->ToggleMap();                    bHandled = true; }
         UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
         if (!bHandled) return false;
         return true;
@@ -370,7 +375,7 @@ private:
 bool ASkillCreatorHUD::IsAnyModalPanelOpen() const
 {
     auto Open = [](const UWidget* W) { return W && W->GetVisibility() == ESlateVisibility::Visible; };
-    return Open(PlayerPanel) || Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(ShapeMenuPanel) || Open(CraftingPanel);
+    return Open(PlayerPanel) || Open(MapPanel);   // 只有全螢幕面板（T、M）算「擋鍵盤」；其他面板見 ApplyModalInputMode
 }
 
 void ASkillCreatorHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -539,6 +544,9 @@ void ASkillCreatorHUD::BeginPlay()
             });
     }
 
+    // 地圖（HUD 面板；UI 專用輸入模式、游標、再按 M 由按鍵轉送器關閉）
+    MapPanel = CreatePanel<UMapWidget>();
+
     // 任務日誌（第三個面板）與追蹤條
     QuestLogPanel = CreatePanel<UQuestLogWidget>();
     QuestTracker  = CreatePanel<UQuestTrackerWidget>();
@@ -624,6 +632,24 @@ void ASkillCreatorHUD::DrawHUD()
     {
         const FSpellLoadout& L = Char->SpellCasterComp->SpellGroups.GetActiveLoadout();
         HUDWidget->UpdateSpellHotBar(L.Slots, L.ActiveIndex);
+
+        // 右下角技能 HUD：目前這組所有已儲存且有效的技能（主動欄位在前、被動在後，即技能頁面的順序）
+        TArray<FSkillTileData> Tiles;
+        auto AddTile = [&](const FSpellArray& S, bool bActive)
+        {
+            if (!S.IsValid()) return;
+            USpellCaster::FSkillTileState St;
+            Char->SpellCasterComp->GetSkillTileState(S, St);
+            FSkillTileData T;
+            T.Label = S.Name.IsEmpty() ? FString(TEXT("技")) : S.Name;
+            T.bUsable = St.bUsable; T.bActive = bActive;
+            T.CooldownRemaining = St.CooldownRemaining; T.GatherPct = St.GatherPct;
+            T.Charges = St.Charges; T.MaxCharges = St.MaxCharges; T.bStageRing = St.bStageRing;
+            Tiles.Add(T);
+        };
+        for (int32 i = 0; i < L.Slots.Num(); ++i) AddTile(L.Slots[i], i == L.ActiveIndex);
+        for (const FSpellArray& P : L.PassiveSpells) AddTile(P, false);
+        HUDWidget->UpdateSkillCluster(Tiles);
     }
 
     // ── 副手欄 + 物品熱鍵欄 + 拿取槽 ───────────────────────────────
@@ -720,10 +746,55 @@ void ASkillCreatorHUD::DrawHUD()
     {
         QuestRefreshAccum = 0.f;
         if (QuestTracker) QuestTracker->Refresh();
+        if (HUDWidget && Char->MapComp) HUDWidget->UpdateMinimap(Char->MapComp);   // 右上角小地圖即時顯示地圖中心區域
         if (QuestLogPanel && QuestLogPanel->GetVisibility() == ESlateVisibility::Visible) QuestLogPanel->Refresh();
     }
 
     // SpellListPanel 不在 DrawHUD 每幀刷新；RefreshSpellList 只在面板開啟和切換組別時呼叫。
+
+    // ── NPC／Boss 名字（2026-12-27）：頭上顯示【身份】名字，任何情況下都顯示（只受 40 格遠近限制；鎖定中的目標由鎖定框顯示名字）──
+    if (UWorld* NW = GetWorld())
+    {
+        const float NameRangeCm = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
+        auto DrawPlate = [&](const AActor* A, const FString& Text, const FColor& Col, float HeadCm)
+        {
+            if (Text.IsEmpty() || !A) return;
+            if (FVector::Dist(A->GetActorLocation(), Char->GetActorLocation()) > NameRangeCm) return;
+            FVector2D SP;
+            if (!PC->ProjectWorldLocationToScreen(A->GetActorLocation() + FVector(0.f, 0.f, HeadCm), SP, true)) return;
+            float TW = 0.f, TH = 0.f;
+            GetTextSize(Text, TW, TH, GEngine->GetSmallFont(), 1.1f);
+            DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), SP.X - TW * 0.5f - 4.f, SP.Y - TH - 2.f, TW + 8.f, TH + 4.f);   // 底色，背景亮也看得清
+            DrawText(Text, Col, SP.X - TW * 0.5f, SP.Y - TH, GEngine->GetSmallFont(), 1.1f);
+        };
+        for (TActorIterator<ANPCCharacter> It(NW); It; ++It)
+        {
+            const ANPCCharacter* N = *It;
+            if (!N || !N->IsAlive()) continue;
+            FColor Col = FColor::White;
+            if (N->bUnconscious) Col = FColor(170, 170, 170);
+            else if (N->Disposition == ENPCDisposition::Hostile) Col = FColor(255, 120, 120);
+            else if (!N->Behavior.MerchantId.IsNone()) Col = FColor(255, 215, 90);
+            else if (N->bCompanion) Col = FColor(130, 230, 255);   // 同行者
+            DrawPlate(N, N->GetDisplayLabel(), Col, WorldScale::GeCm(1.5f));
+        }
+        for (TActorIterator<AEnemy> It(NW); It; ++It)
+        {
+            const AEnemy* E = *It;
+            if (!E || !E->IsAlive() || E == Char->LockedTarget) continue;   // 鎖定中的由鎖定框顯示
+            DrawPlate(E, E->GetDisplayLabel(), E->Category == ESpawnCategory::Boss ? FColor(255, 90, 60) : FColor(255, 170, 90), WorldScale::GeCm(1.8f));
+        }
+    }
+
+    // 自動鎖定模式開著時，畫面上方中間顯示小提示（目標還沒鎖上也看得到模式開著）
+    if (Char->bAutoLockMode)
+    {
+        const FString Tip = Char->LockedTarget ? TEXT("自動鎖定中") : TEXT("自動鎖定：搜尋目標…");
+        float TW = 0.f, TH = 0.f;
+        GetTextSize(Tip, TW, TH, GEngine->GetSmallFont(), 1.1f);
+        const float CW = Canvas ? Canvas.Get()->SizeX : 1280.f;
+        DrawText(Tip, FColor(255, 90, 90), CW * 0.5f - TW * 0.5f, 54.f, GEngine->GetSmallFont(), 1.1f);
+    }
 
     // ── S-3：鎖敵指示器（紅色方框跟隨鎖定目標）────────────────────────
     if (Char->LockedTarget && Char->LockedTarget->IsAlive())
@@ -738,6 +809,26 @@ void ASkillCreatorHUD::DrawHUD()
             DrawRect(LockCol, SP.X + S - 5, SP.Y - S,     5.f,    S * 2.f); // 右邊
             DrawRect(LockCol, SP.X - S,     SP.Y - S,     S * 2.f, 5.f);    // 上邊
             DrawRect(LockCol, SP.X - S,     SP.Y + S - 5, S * 2.f, 5.f);    // 下邊
+
+            // 名字與血條（2026-12-27）：名字＝戰鬥型態＋種類（例如「近戰魔獸」），血條在方框上方，顏色隨血量由綠轉紅
+            {
+                const AEnemy* LT = Char->LockedTarget;
+                FString TypeName, KindName;
+                if (const UEnum* ET = StaticEnum<EEnemyType>()) TypeName = ET->GetDisplayNameTextByValue(static_cast<int64>(LT->Type)).ToString();
+                if (const UEnum* EK = StaticEnum<EBeastKind>()) KindName = EK->GetDisplayNameTextByValue(static_cast<int64>(LT->BeastKind)).ToString();
+                const float MaxHpV = FMath::Max(1.f, LT->MaxHp);
+                const float Frac = FMath::Clamp(LT->Hp / MaxHpV, 0.f, 1.f);
+                constexpr float BarW = 120.f, BarH = 10.f;
+                const float BarX = SP.X - BarW * 0.5f, BarY = SP.Y - S - 18.f;
+                DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), BarX - 2.f, BarY - 2.f, BarW + 4.f, BarH + 4.f);   // 外框
+                DrawRect(FLinearColor(0.25f, 0.05f, 0.05f, 0.9f), BarX, BarY, BarW, BarH);                    // 底
+                DrawRect(FLinearColor(1.f - Frac, Frac, 0.15f, 0.95f), BarX, BarY, BarW * Frac, BarH);          // 血量
+                const FString Given = LT->GetDisplayLabel();   // Boss／命名魔獸有名字就用名字
+                const FString Label = FString::Printf(TEXT("%s　%d / %d"), Given.IsEmpty() ? *(TypeName + KindName) : *Given, FMath::CeilToInt(LT->Hp), FMath::RoundToInt(MaxHpV));
+                float TW = 0.f, TH = 0.f;
+                GetTextSize(Label, TW, TH, GEngine->GetSmallFont(), 1.1f);
+                DrawText(Label, FColor::White, SP.X - TW * 0.5f, BarY - TH - 4.f, GEngine->GetSmallFont(), 1.1f);
+            }
         }
     }
 

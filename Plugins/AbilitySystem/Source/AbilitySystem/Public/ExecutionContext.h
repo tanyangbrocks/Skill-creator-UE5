@@ -15,6 +15,7 @@ enum class EExecutionState : uint8
     WaitingFallingEdge,
     Completed,
     Fizzled,            // 目標消失或 While 超限（MP 不退還）
+    WaitingChant,       // 詠唱刻印：等玩家詠唱（2026-12-27；序號只能尾端追加）；遊戲端通過後恢復，取消就結束
 };
 
 // ── 實體快照（純 POD，可在背景執行緒讀取）────────────────────────
@@ -176,6 +177,19 @@ public:
     TSet<FName> HitTotems;
     TSet<FName> DoneTotems;
     TSet<FName> FizzledTotems;
+
+    // 「改造」圖騰（2026-12-27）：定義圖騰被呼叫時另開的執行，DefineDepth 是呼叫深度（防止互相呼叫無限展開）；
+    // OwnerTag 標記這個執行屬於哪個技能（快速取消、不可打斷用，由遊戲端填）
+    int32 DefineDepth = 0;
+    FName OwnerTag;
+
+    // 詠唱（ChantWait 指令填入；遊戲端的 SpellRunner 輪詢後彈出詠唱介面）。RequestChantFn 沒設（例如 NPC）就直接放行
+    TFunction<void()> RequestChantFn;
+    // 這個執行正常跑完時呼叫一次（被取消、被清除不會呼叫）。遊戲端用來「先詠唱、通過後再放效果」（投射物容器沒有經過虛擬機）
+    TFunction<void()> OnFinished;
+    uint8   PendingChantMode = 0;
+    FString PendingChantText;
+    bool    bChantAsked = false;
 
     // ── 待執行的 Invoke（SpellRunner 在 Step 後消費）─────────────
     FName PendingInvokeSpell;
