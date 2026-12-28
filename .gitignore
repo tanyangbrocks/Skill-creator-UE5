@@ -53,3 +53,4 @@ Tools/
 
 # 宿主專案的外掛連結（Junction 指向 repo 的 Plugins/，不可進版本控制，否則會重複記錄）
 Hosts/*/Plugins/
+Models/
