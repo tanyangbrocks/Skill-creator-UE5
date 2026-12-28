@@ -101,19 +101,34 @@ def make_bases():
     return B
 
 def make_icons():
+    """霓虹墨光質感：筆畫中線最亮（近白桃），向邊緣轉橘紅，外圍橘暈再疊洋紅暈；邊緣加一點顆粒。"""
+    from scipy.ndimage import distance_transform_edt
     fs = sorted(glob.glob(os.path.join(ROOT, 'asset', 'skill-editor-icons', 'png', '*.png')))
+    rng = np.random.default_rng(1)
     for f in fs:
-        im = np.asarray(Image.open(f).convert('RGBA')).astype(float) / 255
+        src = Image.open(f).convert('RGBA'); Wd, Hd = src.size
+        sm = src.resize((int(Wd * 0.78), int(Hd * 0.78)), Image.LANCZOS)  # 縮小置中，留位給光暈，避免被圖框裁出方塊邊
+        canvas = Image.new('RGBA', (Wd, Hd), (0, 0, 0, 0)); canvas.paste(sm, ((Wd - sm.width) // 2, (Hd - sm.height) // 2))
+        im = np.asarray(canvas).astype(float) / 255
         a = im[..., 3]; H, W = a.shape
+        m = a > 0.5
+        dist = distance_transform_edt(m)
+        mx = max(dist.max(), 1e-3); center = np.clip(dist / mx, 0, 1) ** 0.6  # 1＝中線
         y = np.linspace(0, 1, H)[:, None]
-        col = np.array(LITc) / 255 * (1 - y)[..., None] + np.array(ORGc) / 255 * y[..., None]
-        col = col * np.ones((H, W, 3))
-        halo = gaussian_filter(a, 4.0); wide = gaussian_filter(a, 9.0)
-        # 暗描邊（亮背景也讀得到）→ 洋紅暈 → 本體
+        edge_col = np.array([255, 96, 60]) / 255 * (1 - y)[..., None] + np.array([232, 60, 130]) / 255 * y[..., None]
+        mid_col = np.array([255, 170, 90]) / 255
+        core_col = np.array([255, 244, 220]) / 255
+        c = center[..., None]
+        col = np.where(c < 0.55, edge_col * (1 - c / 0.55) + mid_col * (c / 0.55), mid_col * (1 - (c - 0.55) / 0.45) + core_col * ((c - 0.55) / 0.45))
+        # 邊緣顆粒（飛白感）：只在筆畫邊緣微擾 alpha
+        noise = gaussian_filter(rng.random((H, W)), 0.8); noise = (noise - noise.min()) / (noise.max() - noise.min())
+        aa = np.clip(a * (0.85 + 0.3 * noise * (1 - center)), 0, 1)
+        g1 = gaussian_filter(aa, 2.2); g2 = gaussian_filter(aa, 6.5); g3 = gaussian_filter(aa, 12)
         out = np.zeros((H, W, 4))
-        out = g_over(out, np.dstack([np.broadcast_to(np.array(MAGc) / 255, (H, W, 3)), np.clip(wide * 0.9, 0, 1)]))
-        out = g_over(out, np.dstack([np.broadcast_to(np.array(DARK) / 255, (H, W, 3)), np.clip(halo * 1.2, 0, 1) * 0.7]))
-        out = g_over(out, np.dstack([col, a]))
+        out = g_over(out, np.dstack([np.broadcast_to(np.array(MAGc) / 255, (H, W, 3)), np.clip(g3 * 0.75, 0, 1)]))
+        out = g_over(out, np.dstack([np.broadcast_to(np.array([255, 120, 60]) / 255, (H, W, 3)), np.clip(g2 * 0.9, 0, 1)]))
+        out = g_over(out, np.dstack([np.broadcast_to(np.array([255, 150, 80]) / 255, (H, W, 3)), np.clip(g1 * 0.8, 0, 1)]))
+        out = g_over(out, np.dstack([col, aa]))
         g.save(out, os.path.join('editor-icons', os.path.basename(f)))
     return fs
 
