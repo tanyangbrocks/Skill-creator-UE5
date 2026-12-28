@@ -182,6 +182,13 @@ public:
     void SetHost(ISpellCasterHost* InHost) { HostPtr = InHost; }
     bool IsPlayerCaster() const { const ICombatant* C = GetHostCombatant(); return C && C->GetCreatureKind() == ECreatureKind::Player; }   // 戰鬥統計只算玩家的施法
     ICombatant* GetHostCombatant() const { ISpellCasterHost* H = GetHost(); return H ? &H->HostCombatant() : nullptr; }
+
+    // 容器事件（領域 P2，docs/plan-zone-container.md）：對事件對象執行一次定義圖騰——原點＝事件對象的位置，
+    // 「目前對象」＝事件對象（ForEach 目前實體的同一欄），所以定義裡的〔附加狀態〕等動作會作用在它身上。
+    // 回傳是否開始執行。對象身上的實體查詢（EntityByIdFn）目前只找得到對施法者敵對的實體。
+    bool RunDefineForEvent(const FSpellArray& Spell, FName DefineName, ICombatant& EventEntity);
+    // 領域的 MP 維持費：成功扣到回傳 true；不夠（或被封印能量）回傳 false，領域會消失
+    bool PayZoneUpkeep(float Mp);
 private:
     ISpellCasterHost* HostPtr = nullptr;
     // 動作需要的武器類別有沒有持有（沒要求的動作一律 true）；沒持有時該步驟不執行
@@ -302,6 +309,8 @@ private:
                               AVoxelWorldActor* VW);
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
+    void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
+    int32 ZoneEventSerial = 0;
 
     // 轉接層（Private/SpellHost/）需要的世界物件
     FSpellHostEnv MakeHostEnv() const;

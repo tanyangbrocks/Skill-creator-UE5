@@ -2,6 +2,8 @@
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UChainSubsystem.h"
+#include "UZoneSubsystem.h"
+#include "ZoneRules.h"
 #include "UPhenomenonSubsystem.h"
 #include "Knockback.h"
 #include "ICombatant.h"
@@ -924,6 +926,58 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     MarkRuns.Add(Run);
 }
 
+bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName, ICombatant& EventEntity)
+{
+    AActor* EA = EventEntity.AsActor();
+    if (!EA || !EventEntity.IsAlive()) return false;
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+    const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
+    if (!Code || Code->IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Zone] 技能「%s」找不到定義圖騰「%s」（或內容是空的），領域事件沒有效果"), *Spell.Name, *DefineName.ToString());
+        return false;
+    }
+    TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
+    if (!Ctx) return false;
+    Ctx->OwnerTag = FName(*FString::Printf(TEXT("zone_ev_%d"), ++ZoneEventSerial));
+    Ctx->DefineDepth = 1;
+    const FVector Pos = GridToVec(EventEntity.GetPosition());
+    Ctx->FixedOrigin = Pos;
+    Ctx->CurrentIterEntity = FEntityInfo{ EventEntity.AsElementalTarget()->GetEntityId(), Pos, EventEntity.GetHp(), EventEntity.GetMaxHp(),
+                                          EventEntity.GetEntityMp(), EventEntity.GetEntityMaxMp() };
+    Runner.Submit(MoveTemp(Ctx), 0.f);
+    return true;
+}
+
+bool USpellCaster::PayZoneUpkeep(float Mp)
+{
+    ISpellCasterHost* Host = GetHost();
+    if (!Host || Host->HostCannotUseMana()) return false;
+    return Host->HostTryConsumeMana(TMap<FName, float>(), Mp);
+}
+
+void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
+{
+    // 領域是容器：設定來自領域修飾（沒放就用預設），效果是動作上選的定義圖騰（名稱存在 act_zone 刻印的 ChantText）。
+    // 生效後是世界規則，不進連鎖；放領域這一步已經走過宣告窗口、連鎖與技能無效化。
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ISpellCasterHost* Host = GetHost();
+    if (!Zones || !Host || !CurrentCastSpell.IsValid()) return;
+    FName Define;
+    for (const FEngraveData& E : Slot.LocalEngravings)
+        if (E.EngraveId == FName(TEXT("act_zone")) && !E.ChantText.IsEmpty()) Define = FName(*E.ChantText);
+    const FZoneConfig Cfg = FZoneConfig::FromEngravings(Slot.LocalEngravings);
+    AActor* Anchor = nullptr;
+    if (Cfg.Anchor == EZoneAnchor::Target)
+    {
+        UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        if (ICombatant* T = Reg ? Reg->FindAnyAt(Origin, &Host->HostCombatant()) : nullptr) Anchor = T->AsActor();
+    }
+    FGridPos Center = Origin;
+    if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor);
+}
+
 void USpellCaster::TickMarks()
 {
     if (MarkRuns.IsEmpty()) return;
@@ -1286,6 +1340,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteDisplacement(ActionId, Slot, VW);
     else if (ActionId == "act_summon_entity")
         ExecuteSummon(Slot, Origin, VW);
+    else if (ActionId == "act_zone")
+        ExecuteZone(Slot, Origin);
     else if (ActionId == "act_domain_activate")
         ExecuteDomain(Slot, Origin, VW);
     // act_passive_tick → no-op on OnCast
