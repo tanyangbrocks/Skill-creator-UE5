@@ -95,6 +95,22 @@ bool FChainStackNegateTest::RunTest(const FString&)
         S.CloseAndResolve();
         TestTrue(TEXT("同一個人的層不互相無效"), Log.Contains(TEXT("自己的底層")) && Log.Contains(TEXT("自己的上層")));
     }
+    {   // 緊鄰的一層：上一層是自己的，就沒有作用，不往更下面找（2026-12-28 你定案）
+        TArray<FString> Log; FChainStack S;
+        S.Declare(MakeLayer(2, 0, 0.5f, Log, TEXT("敵人底層")));
+        S.Declare(MakeLayer(1, 0, 0.5f, Log, TEXT("自己中層")));
+        S.Declare(MakeLayer(1, 0, 0.5f, Log, TEXT("自己頂層"), ES::Top));
+        S.CloseAndResolve();
+        TestTrue(TEXT("緊鄰的是自己的層：沒有無效任何層，敵人底層照常結算"), Log.Contains(TEXT("敵人底層")) && Log.Contains(TEXT("自己中層")) && !Log.Contains(TEXT("敵人底層(無效)")));
+    }
+    {   // 緊鄰的一層已經被無效：不往下找
+        TArray<FString> Log; FChainStack S;
+        S.Declare(MakeLayer(2, 0, 0.5f, Log, TEXT("敵人底層")));
+        S.Declare(MakeLayer(2, 0, 0.5f, Log, TEXT("敵人上層")));
+        const int32 N1 = S.NegateBelow(S.Depth(), 1, ES::Top);
+        const int32 N2 = S.NegateBelow(S.Depth(), 1, ES::Top);
+        TestTrue(TEXT("第一次無效緊鄰的上層，第二次它已經無效，不往下找"), N1 == 1 && N2 == 0);
+    }
     {   // 即時型：沒有層，直接用 Depth 當 AboveIndex 無效化頂端
         TArray<FString> Log; FChainStack S;
         S.Declare(MakeLayer(1, 0, 0.5f, Log, TEXT("A")));
