@@ -339,6 +339,11 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    if (!Fx.TempBoosts.IsEmpty())   // 臨時強化：結算時給施法者自己
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const FSpellMods::FTempBoost& B : Fx.TempBoosts)
+                    Own->ApplyStatus(MakeUnique<FTempBoostStatus>(B.Attr, B.Pct, B.Sec), H->HostCombatant().AsElementalTarget());
     if (Fx.ZoneResistSec > 0.f)   // 抵擋領域：結算時給自己；MP 類型優先級取技能所有因子裡最高的
         if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
             if (ISpellCasterHost* H = GetHost())
@@ -773,6 +778,17 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_combo_break") M.bInterrupt = true;
         else if (Id == "mark_duration") { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkDuration = FEngraveParams::GetNumber(*PS, E.Params, TEXT("seconds")); }
         else if (Id == "mark_stacks")   { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkStacks = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("stacks"))), 1, MaxMarkStacksPerTarget); }
+        else if (Id == "green_temp_boost")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FTempBoost B;
+                B.Attr = FEngraveParams::GetMenu(*PS, E.Params, TEXT("attr"));
+                B.Pct  = FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")) / 100.f;
+                B.Sec  = FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration"));
+                if (!B.Attr.IsNone() && B.Pct > 0.f && B.Sec > 0.f) M.TempBoosts.Add(B);
+            }
+        }
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
         else if (Id == "green_immunity")
         {

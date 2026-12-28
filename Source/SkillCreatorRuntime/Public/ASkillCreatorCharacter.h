@@ -377,6 +377,7 @@ public:
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }
+    virtual FCharacterStats* GetStatsMutable() override { return &Stats; }   // 臨時強化用
     virtual void  TakeDirectDamage(float Amount)   override;
     virtual void  ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 

@@ -133,6 +133,16 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 臨時強化（綠）：屬性、增加百分比、持續秒數；沒有點數欄
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("attr"), TEXT("屬性"), {
+                { FName(TEXT("crit_rate")), TEXT("暴擊率"), 2 }, { FName(TEXT("crit_dmg")), TEXT("暴擊傷害倍率"), 2 },
+                { FName(TEXT("phys_def")), TEXT("物理防禦"), 1 }, { FName(TEXT("energy_def")), TEXT("能量防禦"), 1 },
+                { FName(TEXT("hit_rate")), TEXT("命中率"), 1 }, { FName(TEXT("power")), TEXT("力量（物理攻擊力）"), 1 } }, TEXT("crit_rate")));
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("增加（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_temp_boost"), MoveTemp(S));
+        }
         {   // 抵擋領域（綠）：只有點數＝持續秒數
             FEngraveParamSet S;
             S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));

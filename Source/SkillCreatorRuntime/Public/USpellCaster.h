@@ -226,6 +226,9 @@ private:
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
+        // 臨時強化（綠）：(屬性鍵, 增加比例 0～1, 持續秒數)；結算時給施法者自己
+        struct FTempBoost { FName Attr; float Pct = 0.f; float Sec = 0.f; };
+        TArray<FTempBoost> TempBoosts;
         // 無效化堆疊外的範圍（2026-12-28）：next 對方的下一次攻擊／held 對方正在持續的所有能力／held_elem 某屬性的（HeldKey）；None＝沒有
         FName OutOfStackScope; FName HeldKey;
         // 標記修飾：存續秒數（0＝到目標死亡）與疊層上限

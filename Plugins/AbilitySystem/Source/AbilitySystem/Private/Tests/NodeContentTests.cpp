@@ -362,6 +362,22 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         BD.Params.Add(TEXT("block"), TEXT("fire"));
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
+    {   // 臨時強化（綠）：屬性選單＋百分比＋持續秒數
+        FModifierEntry Tb = Mod(TEXT("green_temp_boost"), 0);
+        TestTrue(TEXT("臨時強化預設可解析"), FNodeContentLowering::ResolveModifier(Tb, Id, Err) && Id == FName(TEXT("green_temp_boost")));
+        const FEngraveData* TD = FTotemLibrary::FindEngraving(TEXT("green_temp_boost"));
+        TestTrue(TEXT("臨時強化是綠色修飾刻印"), TD && TD->Category == EEngraveCategory::Modifier && TD->Color == EEngraveColor::Green);
+        FEngraveData TC = *TD;
+        TestEqual(TEXT("暴擊率（預設）：基礎 5＋2"), TC.TotalAbilityPointCost(), 7);
+        TC.Params.Add(TEXT("attr"), TEXT("phys_def"));
+        TestEqual(TEXT("物理防禦：5＋1"), TC.TotalAbilityPointCost(), 6);
+        Tb.Params.Add(TEXT("attr"), TEXT("nope"));
+        TestFalse(TEXT("屬性不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+        Tb.Params.Add(TEXT("attr"), TEXT("power")); Tb.Params.Add(TEXT("percent"), TEXT("101"));
+        TestFalse(TEXT("百分比超過 100：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+        Tb.Params.Add(TEXT("percent"), TEXT("50")); Tb.Params.Add(TEXT("duration"), TEXT("0"));
+        TestFalse(TEXT("持續秒數 0：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+    }
     {   // 入口的〔使用條件〕：沒有門檻就沒有要評估的條件
         FSpellGraph G; FSpellGraphContents C;
         MakeExec(G, C, { SetVarAction(TEXT("x"), 1.f) });

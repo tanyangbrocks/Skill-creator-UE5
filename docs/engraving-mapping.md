@@ -61,7 +61,7 @@
 | `green_death_replace` | 死亡替代 | Green | Hyperbolic | 8 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |
 | `green_dmg_to_heal` | 傷害轉治療 | Green | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `green_observe` | 觀測強化 | Green | Linear | 2 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
-| `green_evasion` | 閃避強化 | Green | Hyperbolic | 4 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
+| ~~`green_evasion`~~ | ~~閃避強化~~ | — | — | — | — | **已移除**（2026-12-28，使用者決定；由〔臨時強化〕取代） | — | — |
 | `green_lifesteal` | 吸血 | Green | Hyperbolic | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `green_reflect` | 反彈 | Green | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `green_invincible` | 無敵 | Green | Linear | 10 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |

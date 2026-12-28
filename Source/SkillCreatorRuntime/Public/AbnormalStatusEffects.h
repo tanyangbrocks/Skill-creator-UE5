@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "SpecialStatusTypes.h"
+#include "CharacterStats.h"
 #include "ElementType.h"
 
 // ── 全部異常狀態 ID 常數（含暫不實作的佔位）─────────────────────────────────
@@ -404,6 +405,41 @@ public:
     bool  IsStackable()    const override { return true; }
     int32 GetMaxStacks()   const override { return 3; }
     uint8 GetImmunityMask() const override { return Mask; }
+};
+
+// 臨時強化（2026-12-28 你定案，綠色修飾〔臨時強化〕；正面）：持續期間內，某個戰鬥屬性增加指定的百分比（以套用當下的數值為基準），到期還原。
+// 每個屬性各自一個狀態（再次套用同屬性＝只刷新持續時間，不疊第二層）。基準是 0 的屬性（例如沒有防禦的人加物理防禦）不會有效果。
+// 屬性鍵：crit_rate 暴擊率、crit_dmg 暴擊傷害倍率、phys_def 物理防禦、energy_def 能量防禦、hit_rate 命中率、power 力量（物理攻擊力；目前只有 NPC、野獸的普通攻擊吃它）
+class FTempBoostStatus final : public FAbnormalStatusEffect
+{
+    FName AttrKey; float Pct; float Applied = 0.f;
+public:
+    FTempBoostStatus(FName InAttr, float InPct, float Duration) : AttrKey(InAttr), Pct(InPct) { RemainingDuration = Duration; }
+    static float* FieldOf(FCharacterStats& S, FName Key)
+    {
+        if (Key == TEXT("crit_rate"))   return &S.CritRate;
+        if (Key == TEXT("crit_dmg"))    return &S.CritDmgMult;
+        if (Key == TEXT("phys_def"))    return &S.PhysicalDefense;
+        if (Key == TEXT("energy_def"))  return &S.EnergyDefense;
+        if (Key == TEXT("hit_rate"))    return &S.HitRate;
+        if (Key == TEXT("power"))       return &S.Power;
+        return nullptr;
+    }
+    FName GetStatusId()    const override { return FName(*(FString(TEXT("TempBoost_")) + AttrKey.ToString())); }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("臨時強化")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    void OnApply(IElementalTarget* Target) override
+    {
+        if (FCharacterStats* S = Target ? Target->GetStatsMutable() : nullptr)
+            if (float* F = FieldOf(*S, AttrKey)) { Applied = *F * Pct; *F += Applied; }
+    }
+    void OnRemove(IElementalTarget* Target) override
+    {
+        if (Applied == 0.f) return;
+        if (FCharacterStats* S = Target ? Target->GetStatsMutable() : nullptr)
+            if (float* F = FieldOf(*S, AttrKey)) *F -= Applied;
+        Applied = 0.f;
+    }
 };
 
 // 減速（2026-12-28 使用者定案；取代舊的〔減速〕刻印）：可疊 10 層，每層移動速度 −10%，預設持續 5 秒（附加時可設定秒數）

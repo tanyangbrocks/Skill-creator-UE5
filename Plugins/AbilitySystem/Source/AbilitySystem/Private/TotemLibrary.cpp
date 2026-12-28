@@ -291,12 +291,14 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 控制類與減益類由我分類（見 AbnormalStatusEffects.h 的 AbnormalStatusClass）；暫時重傷（跛行、手傷…）是傷害的後果，不算在內。成本 6、免疫所有 +4 是我補的
         // 抵擋領域（綠，2026-12-28 你定案）：持續期間內不受領域效果影響（事件、持續封鎖都不算）；點數＝持續秒數；
         // 該技能的 MP 類型優先級要至少等於對方領域的 MP 類型優先級，否則對那個領域沒作用。成本 6 是我補的，待確認
+        // 臨時強化（綠，2026-12-28 你定案）：選一個戰鬥屬性，輸入增加幾%（以套用當下的數值為基準），持續一段時間後還原；結算時給自己。
+        // 參數：屬性（選單）、百分比（1～100，預設 20）、持續秒數（1～600，預設 10——你只說了「臨時」，秒數是我補的）。成本是我補的，待確認
+        Add(TEXT("green_temp_boost"),    TEXT("臨時強化"), GC::Green, SC::Linear, 0.f, 0.f, 5);
         Add(TEXT("green_zone_resist"),   TEXT("抵擋領域"), GC::Green, SC::Linear,     1.f,  0.f, 6);
         Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);
-        Add(TEXT("green_evasion"),       TEXT("閃避強化"), GC::Green, SC::Hyperbolic, 1.0f, 0.f,  4);
         Add(TEXT("green_lifesteal"),     TEXT("吸血"),     GC::Green, SC::Hyperbolic, 1.0f, 0.f,  5);
         Add(TEXT("green_invincible"),    TEXT("無敵"),     GC::Green, SC::Linear,     0.f,  1.f,  10);
         Add(TEXT("green_super_armor"),   TEXT("霸體"),     GC::Green, SC::Linear,     0.f,  1.f,  7);
