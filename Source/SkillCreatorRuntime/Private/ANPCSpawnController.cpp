@@ -162,8 +162,22 @@ bool ANPCSpawnController::TryFindSpawnPos(const FGridPos& Player, FGridPos& OutP
     {
         const float Angle = FMath::FRand() * 2.f * PI;
         const int32 HDist = MinSpawnDist + FMath::RandRange(0, MaxSpawnDist - MinSpawnDist);
-        const int32 TX = FMath::Clamp(Player.X + FMath::RoundToInt(FMath::Cos(Angle) * HDist), 1, W - 2);
-        const int32 TZ = FMath::Clamp(Player.Z + FMath::RoundToInt(FMath::Sin(Angle) * HDist), 1, D - 2);
+        // 無限世界 Width/Depth＝0：Clamp(x, 1, -2) 上下限顛倒，會讓所有 NPC 都落在 tile(1,1)（疊在一起）。只在有邊界時才夾
+        int32 TX = Player.X + FMath::RoundToInt(FMath::Cos(Angle) * HDist);
+        int32 TZ = Player.Z + FMath::RoundToInt(FMath::Sin(Angle) * HDist);
+        if (W > 0) TX = FMath::Clamp(TX, 1, W - 2);
+        if (D > 0) TZ = FMath::Clamp(TZ, 1, D - 2);
+
+        // 與已存在的 NPC 至少隔 MinNpcSeparation 格，不要擠在同一處
+        {
+            bool bTooClose = false;
+            for (const ANPCCharacter* Other : SpawnedNPCs)
+            {
+                if (!IsValid(Other)) continue;
+                if (HorizDist(Other->GetPosition(), FGridPos(TX, 0, TZ)) < MinNpcSeparation) { bTooClose = true; break; }
+            }
+            if (bTooClose) continue;
+        }
 
         // 同 AMobSpawnController::TryFindSpawnPos 的 chunk 載入修復（2026-06-22）：
         // 用 FMapGenerator3D::GetHeightAt() 純函數算地表高度，不依賴 chunk 是否已 streaming 載入。
@@ -190,6 +204,8 @@ bool ANPCSpawnController::TryFindSpawnPos(const FGridPos& Player, FGridPos& OutP
          && TW->GetTile(TX, SurfaceY, TZ) != EMaterialType::Air)
         {
             OutPos = FGridPos(TX, TY, TZ);
+            UE_LOG(LogTemp, Log, TEXT("[NPCSpawnDiag] 找到生成點 tile=(%d,%d,%d) 離玩家 %.1f 格 已有 NPC %d 個（第 %d 次嘗試）"),
+                TX, TY, TZ, HorizDist(Player, OutPos) / (float)WorldScale::GrainCurrent, SpawnedNPCs.Num(), Attempt + 1);
             return true;
         }
     }

@@ -1,5 +1,6 @@
 #include "TileWorld3D.h"
 #include "Misc/Paths.h"
+#include "Async/Async.h"
 #include "HAL/FileManager.h"
 #include "ElementalReactionTable.h"
 #include "CaCellPacking.h"
@@ -15,6 +16,7 @@ FTileWorld3D::FTileWorld3D()
 
 FTileWorld3D::~FTileWorld3D()
 {
+    WaitForAsyncSave();
     ClearAllChunks();
     GpuSim.Release();
 }
@@ -1197,6 +1199,7 @@ void FTileWorld3D::SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldD
     FIntVector CC(cx, cy, cz);
     FChunk3D** Found = Chunks.Find(CC);
     if (!Found || !(*Found)->bNeedsSave) return;
+    WaitForAsyncSave();   // 背景可能正在寫同一個檔案
 
     FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, cx, cy, cz);
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
@@ -1274,8 +1277,57 @@ FChunk3D* FTileWorld3D::EnsureChunkAt(int32 x, int32 y, int32 z)
     return GetOrCreateChunk(WorldToChunk(x, y, z));
 }
 
+void FTileWorld3D::WaitForAsyncSave()
+{
+    if (AsyncSaveFuture.IsValid()) AsyncSaveFuture.Wait();
+    AsyncSaveFuture = TFuture<void>();
+}
+
+void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
+{
+    if (bAsyncSaving) { UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 上一批背景存檔還沒寫完，這次略過")); return; }
+    AsyncSaveFuture = TFuture<void>();
+
+    struct FJob { FIntVector CC; TArray<uint8> Bytes; };
+    TArray<FJob> Jobs;
+    const double T0 = FPlatformTime::Seconds();
+    for (auto& Pair : Chunks)
+    {
+        FChunk3D* C = Pair.Value;
+        if (!C->bNeedsSave) continue;
+        FJob& J = Jobs.AddDefaulted_GetRef();
+        J.CC = Pair.Key;
+        J.Bytes.SetNumUninitialized(sizeof(C->Cells));
+        FMemory::Memcpy(J.Bytes.GetData(), C->Cells, sizeof(C->Cells));
+        C->bNeedsSave = false;
+    }
+    if (Jobs.IsEmpty()) return;
+    UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 背景存檔：%d 個區塊（遊戲執行緒只複製資料，花 %.1f 毫秒）"), Jobs.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
+
+    bAsyncSaving = true;
+    FThreadSafeBool* Flag = &bAsyncSaving;
+    AsyncSaveFuture = Async(EAsyncExecution::ThreadPool, [Jobs = MoveTemp(Jobs), WorldDir, Flag]()
+    {
+        const double B0 = FPlatformTime::Seconds();
+        IFileManager::Get().MakeDirectory(*(WorldDir / TEXT("chunks")), true);
+        for (const FJob& J : Jobs)
+        {
+            const FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, J.CC.X, J.CC.Y, J.CC.Z);
+            TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileWriter(*Path));
+            if (!Ar) continue;
+            uint32 Magic = 0x434B3344u; uint8 Ver = 3;
+            int32 Grain = WorldScale::GrainCurrent, K = WorldScale::ChunkUnits;
+            *Ar << Magic << Ver << Grain << K;
+            Ar->Serialize(const_cast<uint8*>(J.Bytes.GetData()), J.Bytes.Num());
+        }
+        UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 背景存檔完成：%d 個區塊，花 %.1f 秒"), Jobs.Num(), FPlatformTime::Seconds() - B0);
+        *Flag = false;
+    });
+}
+
 void FTileWorld3D::SaveDirtyChunks(const FString& WorldDir)
 {
+    WaitForAsyncSave();
     for (auto& Pair : Chunks)
         if (Pair.Value->bNeedsSave)
             SaveChunk(Pair.Key.X, Pair.Key.Y, Pair.Key.Z, WorldDir);

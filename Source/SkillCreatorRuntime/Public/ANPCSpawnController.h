@@ -34,6 +34,7 @@ public:
     static constexpr int32 DespawnHardDist = 128 * WorldScale::GrainCurrent;
     static constexpr int32 DespawnSoftDist = 96 * WorldScale::GrainCurrent;
     static constexpr int32 MaxActiveNPCs   = 4;
+    static constexpr int32 MinNpcSeparation = 12 * WorldScale::GrainCurrent;   // NPC 之間至少隔 12 格
     static constexpr float BaseInterval    = 30.f; // NPC 比敵人稀疏，間隔拉長
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Spawn")

@@ -64,7 +64,7 @@ struct SKILLCREATORCORE_API FNPCBehaviorDef
     // 互動（右鍵）
     bool             bInteractable      = true;
     FName            InteractKind       = TEXT("Talk");   // Talk（對話）／Trade（交易）／Quest（任務）…；目前只有 Talk 有介面
-    float            TalkRangeUnits     = 3.f;     // 對話中玩家離開超過這個距離（格）就自動結束
+    float            TalkRangeUnits     = 8.f;     // 對話中玩家離開超過這個距離（格）就自動結束；必須大於玩家的互動距離（6 格），否則在 3～6 格外開啟的對話會立刻被結束（2026-12-28）
     // 初始狀態與物品
     bool             bStartsUnconscious = false;   // 昏迷者：出生就昏迷（不遊蕩、不反應，仍可互動）
     int32            GoodsSlots         = 0;       // 持有物品格數（商人才有）；0＝沒有物品欄

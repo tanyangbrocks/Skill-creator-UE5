@@ -5,6 +5,8 @@
 #include "WorldSaveData.h"
 #include "WorldScale.h"
 #include "Misc/Paths.h"
+#include "Async/Async.h"
+#include "Misc/DateTime.h"
 #include "Misc/Guid.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
@@ -19,12 +21,13 @@ FString FFlowSaveSystem::MetaPath(const FString& WorldDir)
     return WorldDir / TEXT("world.meta");
 }
 
-bool FFlowSaveSystem::SaveAll(FTileWorld3D& World, const FWorldSaveData& WorldMeta)
+bool FFlowSaveSystem::SaveAll(FTileWorld3D& World, const FWorldSaveData& WorldMeta, bool bAsyncChunks)
 {
     const FString& Dir = WorldMeta.WorldDir;
     if (Dir.IsEmpty()) return false;
 
-    World.SaveDirtyChunks(Dir);
+    if (bAsyncChunks) World.SaveDirtyChunksAsync(Dir);
+    else World.SaveDirtyChunks(Dir);
     WorldMeta.SaveMeta(MetaPath(Dir));
     return true;
 }
@@ -70,7 +73,16 @@ bool FFlowSaveSystem::DeleteWorld(const FString& WorldId)
 {
     const FString Dir = WorldRoot(WorldId);
     if (!IFileManager::Get().DirectoryExists(*Dir)) return false;
-    return IFileManager::Get().DeleteDirectory(*Dir, false, true);
+    // 幾千個區塊檔同步刪除會讓畫面凍結數秒～十幾秒：先改名移出世界清單，實際刪除交給背景執行緒
+    const FString Trash = FPaths::ProjectSavedDir() / TEXT("WorldsTrash") / FString::Printf(TEXT("%s_%lld"), *WorldId, FDateTime::UtcNow().GetTicks());
+    IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / TEXT("WorldsTrash")), true);
+    if (!IFileManager::Get().Move(*Trash, *Dir, true, true, false, true))
+        return IFileManager::Get().DeleteDirectory(*Dir, false, true);   // 搬不動才同步刪
+    Async(EAsyncExecution::ThreadPool, []()
+    {
+        IFileManager::Get().DeleteDirectory(*(FPaths::ProjectSavedDir() / TEXT("WorldsTrash")), false, true);
+    });
+    return true;
 }
 
 void FFlowSaveSystem::PregenerateSpawnArea(FTileWorld3D& World, FMapGenerator3D& Gen, FWorldSaveData& WorldMeta)
@@ -122,7 +134,7 @@ void FFlowSaveSystem::FinishPregenerateSpawnArea(FTileWorld3D& World, FWorldSave
     UE_LOG(LogTemp, Log, TEXT("[FlowSave] FinishPregenerate: WorldDir=%s ActiveChunks=%d DirtyChunks=%d"),
         *WorldMeta.WorldDir, World.GetActiveChunks().Num(), DirtyCount);
 
-    World.SaveDirtyChunks(WorldMeta.WorldDir);
+    World.SaveDirtyChunksAsync(WorldMeta.WorldDir);   // 背景寫檔，不卡畫面
 
     WorldMeta.bIsFirstEnter = false;
     WorldMeta.SaveMeta(MetaPath(WorldMeta.WorldDir));

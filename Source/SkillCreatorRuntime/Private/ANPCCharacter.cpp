@@ -1116,6 +1116,10 @@ void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)
 void ANPCCharacter::EndTalk()
 {
     if (!bTalking) return;
+    UE_LOG(LogTemp, Warning, TEXT("[NPCUiDiag] 結束對話：NPC=%s 玩家距離=%.1f 格 對話距離上限=%.1f 格 傷害後=%d"),
+        *GetName(), TalkPartner.IsValid() ? static_cast<float>(GridPosition.EuclideanDistance(TalkPartner->GetPosition())) / WorldScale::GrainCurrent : -1.f,
+        Behavior.TalkRangeUnits, 0);
+    FDebug::DumpStackTraceToLog(TEXT("[NPCUiDiag] EndTalk 呼叫堆疊"), ELogVerbosity::Warning);
     bTalking = false;
     TalkPartner.Reset();
     OnTalkEnded.Broadcast();

@@ -28,6 +28,7 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock>   TitleText;
     UPROPERTY() TObjectPtr<UVerticalBox> ButtonBox;
     UPROPERTY() TObjectPtr<UTextBlock>   MessageText;
+    UPROPERTY() TObjectPtr<UVerticalBox> ConfirmBox;   // 委託的「接受／拒絕」按鈕
 
     TWeakObjectPtr<ANPCCharacter> NPC;
     TWeakObjectPtr<ASkillCreatorCharacter> Player;
@@ -38,4 +39,6 @@ private:
     void HandleOption(FName OptionId);
     void SetMessage(const FString& Text, const FLinearColor& Color = FLinearColor(0.95f, 0.92f, 0.8f));
     void ReleaseInput();
+    void ShowOfferButtons();    // 有待接受的委託時顯示「接受委託」「拒絕」
+    void ClearOfferButtons();
 };

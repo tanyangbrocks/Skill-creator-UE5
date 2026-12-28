@@ -254,7 +254,7 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
     GetWorldTimerManager().SetTimer(
         PeriodicSaveHandle,
         this,
-        &ASkillCreatorGameMode::PerformSave,
+        &ASkillCreatorGameMode::PeriodicSave,
         30.f,
         /*bLoop=*/true);
 }
@@ -267,6 +267,13 @@ void ASkillCreatorGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
         PerformSave();
 
     Super::EndPlay(EndPlayReason);
+}
+
+void ASkillCreatorGameMode::PeriodicSave()
+{
+    bSaveChunksAsync = true;   // 週期存檔：區塊在背景寫，避免遊戲凍結
+    PerformSave();
+    bSaveChunksAsync = false;
 }
 
 void ASkillCreatorGameMode::PerformSave()
@@ -294,7 +301,7 @@ void ASkillCreatorGameMode::PerformSave()
             if (MChar->MapComp) MChar->MapComp->SaveToWorldDir(CurrentWorldSave.WorldDir.IsEmpty() ? FFlowSaveSystem::WorldRoot(CurrentWorldSave.Id) : CurrentWorldSave.WorldDir);
 
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld()))
-        FFlowSaveSystem::SaveAll(*VW->GetTileWorld(), CurrentWorldSave);
+        FFlowSaveSystem::SaveAll(*VW->GetTileWorld(), CurrentWorldSave, bSaveChunksAsync);
 }
 
 void ASkillCreatorGameMode::OnPlayerDied()

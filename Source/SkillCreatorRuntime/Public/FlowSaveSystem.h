@@ -18,7 +18,7 @@ public:
     // independent of any world (see character roster section below) and is
     // saved separately via SaveCharacter().
     // WorldMeta.WorldDir must be set to the target save directory.
-    static bool SaveAll(FTileWorld3D& World, const FWorldSaveData& WorldMeta);
+    static bool SaveAll(FTileWorld3D& World, const FWorldSaveData& WorldMeta, bool bAsyncChunks = false);
 
     // Load world meta from disk (chunks load lazily as player moves).
     static bool LoadWorldMeta(const FString& WorldDir, FWorldSaveData& Out);

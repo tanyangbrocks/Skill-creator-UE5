@@ -465,6 +465,7 @@ void USpellCaster::PollChant()
         USpellCaster* Self = WeakThis.Get();
         if (!Self) return;
         Self->ChantWidget.Reset();
+        if (const UWorld* W = Self->GetWorld()) Self->LastChantEndTime = W->GetTimeSeconds();
         Self->Runner.ResolveChant(bSuccess);   // 通過：繼續執行；取消：整個執行移除，不退 MP
     };
     UChantInputWidget* W = nullptr;
@@ -507,6 +508,16 @@ void USpellCaster::CycleSlot(int32 Delta)
 
 void USpellCaster::TryCastSlot(int32 SlotIndex)
 {
+    // 詠唱視窗剛結束（通過或取消）：切回遊戲輸入時還按著的鍵會被當成新的按下，不能因此又開一次詠唱
+    if (ChantWidget.IsValid()) return;
+    if (const UWorld* W0 = GetWorld())
+    {
+        if (W0->GetTimeSeconds() - LastChantEndTime < 0.5)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 詠唱剛結束 %.2f 秒，忽略這次按鍵（避免重複彈出輸入框）"), W0->GetTimeSeconds() - LastChantEndTime);
+            return;
+        }
+    }
     FSpellLoadout& L = SpellGroups.GetActiveLoadout();
     if (!L.Slots.IsValidIndex(SlotIndex)) return;
     SwitchSlot(SlotIndex);

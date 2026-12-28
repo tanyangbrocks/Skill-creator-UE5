@@ -43,6 +43,8 @@ private:
     // UFUNCTION 供 OnCharacterDied（DYNAMIC_MULTICAST）AddDynamic 綁定
     UFUNCTION()
     void PerformSave();
+    void PeriodicSave();           // 週期自動存檔（區塊在背景寫檔）
+    bool bSaveChunksAsync = false;
 
     // 玩家死亡：凍結遊戲 + 顯示死亡遮罩（D-2/D-4，對應 Godot Main.cs:971-979）
     UFUNCTION()

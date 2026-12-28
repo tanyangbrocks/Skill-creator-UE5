@@ -4,6 +4,8 @@
 #include "MaterialRegistry.h"
 #include "CaGpuSimulator.h"
 #include "WorldTypes.h"
+#include "HAL/ThreadSafeBool.h"
+#include "Async/Future.h"
 
 struct FRaycastResult3D
 {
@@ -128,6 +130,15 @@ public:
     bool       ApplyLoadedChunk(int32 cx, int32 cy, int32 cz, const TArray<uint8>& Cells);
     void       SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldDir);
     void       SaveDirtyChunks(const FString& WorldDir);
+    // 週期自動存檔用：在遊戲執行緒只複製資料，檔案寫入交給背景執行緒（避免數秒～數十秒的凍結）。
+    // 上一批還沒寫完就直接略過這次（下次再存）。結束遊戲、卸載世界用同步的 SaveDirtyChunks。
+    void       SaveDirtyChunksAsync(const FString& WorldDir);
+    void       WaitForAsyncSave();
+    bool       IsAsyncSaving() const { return bAsyncSaving; }
+private:
+    FThreadSafeBool bAsyncSaving = false;
+    TFuture<void>   AsyncSaveFuture;
+public:
     TArray<FIntVector> EvictFarChunks(int32 cx, int32 cy, int32 cz, int32 KeepRadius, const FString& WorldDir);
 
     // 2026-06-23：切換到不同世界時呼叫（AVoxelWorldActor::ReinitializeForWorld）——刪除

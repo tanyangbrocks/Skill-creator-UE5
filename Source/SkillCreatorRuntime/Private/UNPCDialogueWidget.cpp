@@ -39,6 +39,7 @@ UNPCDialogueWidget* UNPCDialogueWidget::Open(ASkillCreatorCharacter* Player, ANP
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     if (W->InputBox) Mode.SetWidgetToFocus(W->InputBox->TakeWidget());
     PC->SetInputMode(Mode);
+    UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 開啟對話視窗：NPC=%s 對話中=%d 游標=%d 輸入框=%d"), *NPC->GetName(), (int32)NPC->bTalking, (int32)PC->bShowMouseCursor, W->InputBox ? 1 : 0);
     if (UGameViewportClient* GVC = W->GetWorld() ? W->GetWorld()->GetGameViewport() : nullptr)
         GVC->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);   // 同 HUD 面板：否則按鈕收不到 mouse-up
     return W;
@@ -169,6 +170,7 @@ void UNPCDialogueWidget::HandleReply(const FString& Dialogue, const FString& /*E
 void UNPCDialogueWidget::HandleTalkEnded()
 {
     // NPC 端結束（走太遠、受傷、死亡）：關閉介面
+    UE_LOG(LogTemp, Warning, TEXT("[NPCUiDiag] 對話視窗因 NPC 結束對話而關閉"));
     ReleaseInput();
     if (IsInViewport()) RemoveFromParent();
     if (Current.Get() == this) Current.Reset();

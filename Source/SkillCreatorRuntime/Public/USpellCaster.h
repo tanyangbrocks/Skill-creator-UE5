@@ -120,6 +120,7 @@ private:
     // 詠唱（2026-12-27）：執行到詠唱刻印才問。VM 遇到 ChantWait 就停在 WaitingChant，每幀在 Tick 輪詢、彈出視窗；
     // 通過 → ResolveChant(true) 繼續；取消 → ResolveChant(false) 移除該執行（不退 MP）。
     TWeakObjectPtr<class UChantInputWidget> ChantWidget;
+    double LastChantEndTime = -1000.0;   // 詠唱視窗上次結束的時間（切換輸入模式會讓還按著的鍵再觸發一次，結束後短時間內忽略）
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放

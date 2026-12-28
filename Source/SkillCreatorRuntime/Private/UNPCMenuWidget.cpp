@@ -100,6 +100,9 @@ void UNPCMenuWidget::NativeOnInitialized()
     MessageText = MakeMenuText(WidgetTree, TEXT(""), 14, FLinearColor(0.95f, 0.92f, 0.8f));
     Col->AddChildToVerticalBox(MessageText)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 
+    ConfirmBox = WidgetTree->ConstructWidget<UVerticalBox>();
+    Col->AddChildToVerticalBox(ConfirmBox)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+
     SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
     SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
 }
@@ -158,6 +161,44 @@ void UNPCMenuWidget::Rebuild()
     }
 }
 
+void UNPCMenuWidget::ClearOfferButtons()
+{
+    if (ConfirmBox) ConfirmBox->ClearChildren();
+}
+
+void UNPCMenuWidget::ShowOfferButtons()
+{
+    if (!ConfirmBox) return;
+    ConfirmBox->ClearChildren();
+    auto AddBtn = [this](const FString& Label, const FLinearColor& Col, TFunction<void()> Fn)
+    {
+        UCallbackButton* Btn = WidgetTree->ConstructWidget<UCallbackButton>();
+        Btn->AddChild(MakeMenuText(WidgetTree, Label, 16, Col));
+        Btn->Init(MoveTemp(Fn));
+        ConfirmBox->AddChildToVerticalBox(Btn)->SetPadding(FMargin(0.f, 2.f));
+    };
+    AddBtn(TEXT("接受委託"), FLinearColor(0.7f, 1.f, 0.7f), [this]()
+    {
+        ANPCCharacter* N = NPC.Get(); ASkillCreatorCharacter* P = Player.Get();
+        UQuestSubsystem* QS = UQuestSubsystem::Get(this);
+        if (!N || !P || !QS || !QS->bHasOffer || QS->PendingOffer.GiverId != N->Identity.NPCId) { ClearOfferButtons(); return; }
+        auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
+        const FQuestInstance Offer = QS->PendingOffer;
+        if (QS->Accept(Offer, QS->NowTick())) SetMessage(TEXT("已接取任務：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.7f, 1.f, 0.7f));
+        else SetMessage(TEXT("這個委託你已經接過了。"));
+        QS->bHasOffer = false;
+        ClearOfferButtons();
+        UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 按下「接受委託」"));
+    });
+    AddBtn(TEXT("拒絕"), FLinearColor(1.f, 0.8f, 0.6f), [this]()
+    {
+        if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->bHasOffer = false;
+        SetMessage(TEXT("好吧，需要的話再來找我。"));
+        ClearOfferButtons();
+        UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 按下「拒絕委託」"));
+    });
+}
+
 void UNPCMenuWidget::SetMessage(const FString& Text, const FLinearColor& Color)
 {
     if (!MessageText) return;
@@ -169,7 +210,9 @@ void UNPCMenuWidget::HandleOption(FName Id)
 {
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
+    UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 選單選項「%s」 NPC=%s 對話中=%d"), *Id.ToString(), N ? *N->GetName() : TEXT("無"), N ? (int32)N->bTalking : -1);
     if (!N || !P) { CloseCurrent(); return; }
+    if (Id != TEXT("Quest")) ClearOfferButtons();
 
     if (Id == TEXT("Leave")) { CloseCurrent(); return; }
     if (Id == TEXT("Talk"))
@@ -255,12 +298,11 @@ void UNPCMenuWidget::HandleOption(FName Id)
             else SetMessage(TEXT("還沒完成：\n") + Quest::Describe(*Active, Bag), FLinearColor(1.f, 0.9f, 0.6f));
             return;
         }
-        // ② 有邀約（上一次按「任務」看過）：這次按＝接受
+        // ② 有邀約（上一次按「任務」看過）：重新顯示內容與按鈕（接受要按「接受委託」，不是再按一次）
         if (QS->bHasOffer && QS->PendingOffer.GiverId == Giver)
         {
-            const FQuestInstance Offer = QS->PendingOffer;
-            if (QS->Accept(Offer, QS->NowTick())) SetMessage(TEXT("已接取任務：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.7f, 1.f, 0.7f));
-            else SetMessage(TEXT("這個委託你已經接過了。"));
+            SetMessage(TEXT("我有個委託：\n") + Quest::Describe(QS->PendingOffer, Bag), FLinearColor(0.85f, 0.95f, 1.f));
+            ShowOfferButtons();
             return;
         }
         // ③ 產生今天的委託（同一天同一個 NPC 發同一個任務）
@@ -270,7 +312,8 @@ void UNPCMenuWidget::HandleOption(FName Id)
         if (const FQuestInstance* Old = QS->Find(Offer.Id))
             if (Old->State != EQuestState::Abandoned) { SetMessage(TEXT("今天沒有新的委託了，明天再來吧。")); return; }
         QS->PendingOffer = Offer; QS->bHasOffer = true;
-        SetMessage(TEXT("我有個委託：\n") + Quest::Describe(Offer, Bag) + TEXT("\n\n（再按一次「任務」接受）"), FLinearColor(0.85f, 0.95f, 1.f));
+        SetMessage(TEXT("我有個委託：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.85f, 0.95f, 1.f));
+        ShowOfferButtons();
         return;
     }
     SetMessage(TEXT("（尚未開放）"), FLinearColor(0.7f, 0.7f, 0.75f));
