@@ -267,3 +267,4 @@
 	{ "sub:特殊", "SkEd_265" },
 	{ "sub:改造", "SkEd_266" },
 	{ "mod:attach_buff:專注", "SkEd_267" },
+	{ "mod:green_reflect_atk", "SkEd_268" },

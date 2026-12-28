@@ -377,6 +377,19 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         FModifierEntry Ab = Mod(TEXT("green_absorb"), 0); Ab.Params.Add(TEXT("mode"), TEXT("nope"));
         TestFalse(TEXT("吸收的轉換對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ab, Id, Err));
     }
+    {   // 反射攻擊（綠，原橙色空刻印）：移到綠色，選單三項＋持續秒數
+        TestTrue(TEXT("橙色的反射攻擊已移除"), FTotemLibrary::FindEngraving(TEXT("orange_reflect_atk")) == nullptr);
+        const FEngraveData* RD = FTotemLibrary::FindEngraving(TEXT("green_reflect_atk"));
+        TestTrue(TEXT("綠色反射攻擊是修飾刻印"), RD && RD->Category == EEngraveCategory::Modifier && RD->Color == EEngraveColor::Green);
+        FModifierEntry Rf = Mod(TEXT("green_reflect_atk"), 0);
+        TestTrue(TEXT("預設可解析"), FNodeContentLowering::ResolveModifier(Rf, Id, Err) && Id == FName(TEXT("green_reflect_atk")));
+        FEngraveData RC = *RD; RC.Params.Add(TEXT("mode"), TEXT("both"));
+        TestEqual(TEXT("兩者：基礎 6＋2"), RC.TotalAbilityPointCost(), 8);
+        Rf.Params.Add(TEXT("mode"), TEXT("nope"));
+        TestFalse(TEXT("對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Rf, Id, Err));
+        Rf.Params.Add(TEXT("mode"), TEXT("technique")); Rf.Params.Add(TEXT("duration"), TEXT("0"));
+        TestFalse(TEXT("持續秒數 0：失敗"), FNodeContentLowering::ResolveModifier(Rf, Id, Err));
+    }
     {   // 臨時強化（綠）：屬性選單＋百分比＋持續秒數
         FModifierEntry Tb = Mod(TEXT("green_temp_boost"), 0);
         TestTrue(TEXT("臨時強化預設可解析"), FNodeContentLowering::ResolveModifier(Tb, Id, Err) && Id == FName(TEXT("green_temp_boost")));

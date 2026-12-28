@@ -235,6 +235,7 @@ private:
         // 吸收（模式 0 護盾／1 生命／2 MP, 比例, 秒數）、反傷與吸血（比例, 秒數）：結算時給施法者自己
         struct FRatioBuff { uint8 Mode = 0; float Ratio = 0.f; float Sec = 0.f; };
         TArray<FRatioBuff> Absorbs, ThornsBuffs, LifestealBuffs;
+        TArray<FRatioBuff> Reflects;   // 反射攻擊：Mode＝位元（1 投射物、2 戰技）
         // 無效化堆疊外的範圍（2026-12-28）：next 對方的下一次攻擊／held 對方正在持續的所有能力／held_elem 某屬性的（HeldKey）；None＝沒有
         FName OutOfStackScope; FName HeldKey;
         // 標記修飾：存續秒數（0＝到目標死亡）與疊層上限
@@ -333,6 +334,7 @@ private:
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
     // 無效化堆疊外的範圍
+    bool  bInTechnique = false, bReflectingTechnique = false;   // 反射攻擊（戰技）：戰技執行中、正在反彈中（避免無限反彈）
     float NextAttackNegateLeft = 0.f;          // >0：下一次會造成傷害的技能直接失敗
     static constexpr float NextAttackNegateSec = 10.f;   // 【我補的】旗標沒用到就消失的秒數
     static bool SpellDealsDamage(const FSpellArray& Spell);

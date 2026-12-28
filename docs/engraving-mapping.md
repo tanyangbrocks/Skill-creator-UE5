@@ -31,7 +31,7 @@
 | `orange_pos_swap` | 位置交換 | Orange | Linear | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `orange_rand_tp` | 隨機傳送 | Orange | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `orange_prop_change` | 性質改造 | Orange | Linear | 7 | — | **無**（只在資料庫，執行端未引用） | **不做**（先不納入新模型） | — |
-| `orange_reflect_atk` | 反射攻擊 | Orange | Hyperbolic | 6 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
+| ~~`orange_reflect_atk`~~ → `green_reflect_atk` | 反射攻擊 | Green | Linear | 6 | — | 2026-12-28 搬到綠色並接上執行端（見設定集） | 修飾刻印 | — |
 | `orange_charm` | 操控 | Orange | Hyperbolic | 8 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |
 | `blue_multi` | 多段發動 | Blue | Linear | 5 | — | 有（`USpellCaster.cpp` 以編號處理） | 修飾刻印 | — |
 | `blue_chargeable` | 可儲存式 | Blue | Linear | 5 | — | **無**（只在資料庫，執行端未引用） | 修飾刻印 | — |

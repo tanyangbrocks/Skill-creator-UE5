@@ -352,6 +352,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
                 else if (B.Key == AbnormalStatusId::Flight)    Own->ApplyStatus(MakeUnique<FFlightStatus>(B.Value), OwnT);
                 else if (B.Key == AbnormalStatusId::Focus)     Own->ApplyStatus(MakeUnique<FFocusStatus>(B.Value), OwnT);
             }
+            for (const FSpellMods::FRatioBuff& B : Fx.Reflects)       Own->ApplyStatus(MakeUnique<FReflectAttackStatus>(B.Mode, B.Sec), OwnT);
             for (const FSpellMods::FRatioBuff& B : Fx.Absorbs)        Own->ApplyStatus(MakeUnique<FAbsorbStatus>(B.Mode, B.Ratio, B.Sec), OwnT);
             for (const FSpellMods::FRatioBuff& B : Fx.ThornsBuffs)    Own->ApplyStatus(MakeUnique<FThornsStatus>(B.Ratio, B.Sec), OwnT);
             for (const FSpellMods::FRatioBuff& B : Fx.LifestealBuffs) Own->ApplyStatus(MakeUnique<FLifestealStatus>(B.Ratio, B.Sec), OwnT);
@@ -807,6 +808,17 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                                  : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : (Id == "green_focus") ? AbnormalStatusId::Focus : AbnormalStatusId::Flight;
             M.SelfBuffs.Add(TPair<FName, float>(StatusId, D));
         }
+        else if (Id == "green_reflect_atk")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FRatioBuff B;
+                const FName Mode = FEngraveParams::GetMenu(*PS, E.Params, TEXT("mode"));
+                B.Mode = Mode == TEXT("both") ? 3 : (Mode == TEXT("technique") ? 2 : 1);
+                B.Sec = FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration"));
+                if (B.Sec > 0.f) M.Reflects.Add(B);
+            }
+        }
         else if (Id == "green_absorb" || Id == "green_thorns" || Id == "green_lifesteal")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -1243,6 +1255,18 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 反射攻擊（戰技）：打到有這個增益的目標，傷害與效果直接改打攻擊者（自己）；不會連環反彈
+    if (bInTechnique && !bReflectingTechnique)
+        if (USpecialStatusComponent* TS = Target.GetSpecialStatusComp())
+            if (TS->bReflectsTechniques)
+                if (ICombatant* Me = GetHostCombatant())
+                    if (Me != &Target)
+                    {
+                        bReflectingTechnique = true;
+                        DealModdedDamage(*Me, Dmg, Elem, ManaKey, Hit, M);
+                        bReflectingTechnique = false;
+                        return;
+                    }
     const FSpellDamageMods DM = M.ToDamageMods();
     const int32 Segs = FMath::Max(1, M.Segments);
     const float SegDmg = Dmg / (float)Segs;    // 多段攻擊：攻擊力均分；每段各自走完整傷害管線（命中、暴擊分開判定）
@@ -1479,6 +1503,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     if (!HoldsRequiredWeapon(ActionId)) return;
+    struct FTechniqueScope { bool& F; bool Old; FTechniqueScope(bool& InF, bool On) : F(InF), Old(InF) { F = On || Old; } ~FTechniqueScope() { F = Old; } }
+        TechScope(bInTechnique, ActionId.StartsWith(TEXT("act_technique")));   // 戰技執行期間，反射攻擊（戰技）才會生效
     if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
         ActionId == "act_area_distant"|| ActionId == "act_area_beam")
         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);

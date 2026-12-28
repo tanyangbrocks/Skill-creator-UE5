@@ -144,11 +144,13 @@ bool ASpellProjectile::TryDeflect(ICombatant* Target, bool bFlipOwner)
     if (!Target) return false;
     USpecialStatusComponent* SS = Target->GetSpecialStatusComp();
     AActor* TA = Target->AsActor();
-    if (!SS || !SS->bDeflects || !TA) return false;
-    // 正前方 120°（半角 60°）：用世界座標的水平向量判斷
-    FVector Fwd = TA->GetActorForwardVector(); Fwd.Z = 0.f; Fwd = Fwd.GetSafeNormal();
-    FVector ToProj = GetActorLocation() - TA->GetActorLocation(); ToProj.Z = 0.f; ToProj = ToProj.GetSafeNormal();
-    if (FVector::DotProduct(Fwd, ToProj) < 0.5f) return false;
+    if (!SS || !TA || !(SS->bDeflects || SS->bReflectsProjectiles)) return false;
+    if (!SS->bReflectsProjectiles)   // 反射攻擊（投射物）任何方向都彈回去；偏折護盾只管正前方 120°（半角 60°）：用世界座標的水平向量判斷
+    {
+        FVector Fwd = TA->GetActorForwardVector(); Fwd.Z = 0.f; Fwd = Fwd.GetSafeNormal();
+        FVector ToProj = GetActorLocation() - TA->GetActorLocation(); ToProj.Z = 0.f; ToProj = ToProj.GetSafeNormal();
+        if (FVector::DotProduct(Fwd, ToProj) < 0.5f) return false;
+    }
     TileDir = -TileDir;   // 反射方向
     FloatPos = FVector((float)CurrentPos.X, (float)CurrentPos.Y, (float)CurrentPos.Z);
     bMoveCancelled = true;
