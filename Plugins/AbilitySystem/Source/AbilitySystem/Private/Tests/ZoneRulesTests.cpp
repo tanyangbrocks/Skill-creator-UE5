@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "ZoneRules.h"
 #include "TotemLibrary.h"
+#include "ManaPriority.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -118,6 +119,23 @@ bool FZoneRulesBlockTest::RunTest(const FString&)
         R = { Rule(1, 1, 2, TEXT("fire")), Rule(1, 2, 5, TEXT("water")) };
         TestFalse(TEXT("同一個擁有者的領域不互相壓制"), FZoneRules::IsSuppressed(R, 0));
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneManaPriorityTest, "AbilitySystem.Zone.ManaPriority",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FZoneManaPriorityTest::RunTest(const FString&)
+{
+    FManaPriority::Reset();
+    TestTrue(TEXT("沒有資料：所有 MP 類型都是 0，彼此至少相等"), FManaPriority::Of(TEXT("mo_fa")) == 0 && FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao"))));
+    FManaPriority::Set(TEXT("wu_dao"), 3);
+    TestTrue(TEXT("低的解不了高的，同級與更高可以"), !FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao")))
+        && FManaPriority::AtLeast(FManaPriority::Of(TEXT("wu_dao")), FManaPriority::Of(TEXT("wu_dao"))) && FManaPriority::AtLeast(5, FManaPriority::Of(TEXT("wu_dao"))));
+    FManaPriority::Reset();
+    const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_zone_resist"));
+    TestTrue(TEXT("抵擋領域是綠色修飾刻印"), R && R->Category == EEngraveCategory::Modifier && R->Color == EEngraveColor::Green);
+    const FEngraveData* D = FTotemLibrary::FindEngraving(TEXT("act_zone_dispel"));
+    TestTrue(TEXT("解除領域是動作刻印，領域圖騰 domain_dispel 對應它"), D && D->Category == EEngraveCategory::Action && FTotemLibrary::DefaultActionEngraveId().FindRef(TEXT("domain_dispel")) == FName(TEXT("act_zone_dispel")));
     return true;
 }
 

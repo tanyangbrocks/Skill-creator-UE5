@@ -56,6 +56,7 @@ TArray<FTotemData>& FTotemLibrary::MutableTotems()
         Add(TEXT("domain_weather"), TEXT("天候操控"), ETotemType::Domain, 30, 50);
         // 領域容器（2026-12-28，docs/plan-zone-container.md）：取代上面三個專用領域；效果由「定義圖騰」定義，設定走領域修飾。基礎點數與 LV 沿用 20～30／LV50（你同意的預設）
         Add(TEXT("domain_zone"), TEXT("領域"), ETotemType::Domain, 25, 50);
+        Add(TEXT("domain_dispel"), TEXT("解除領域"), ETotemType::Domain, 15, 50);   // 破除自己所在的領域；MP 類型優先級要至少等於對方（2026-12-28；基礎 15 點是我補的）
         return T;
     }();
     return Data;
@@ -285,6 +286,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_heal"),          TEXT("回復"),     GC::Green, SC::Linear,     1.f,  0.f, 2);
         // 免疫異常狀態（2026-12-28 你要求）：選單＝免疫控制類／減益類／所有異常狀態；點數＝持續秒數。對施法者自己，結算時生效。
         // 控制類與減益類由我分類（見 AbnormalStatusEffects.h 的 AbnormalStatusClass）；暫時重傷（跛行、手傷…）是傷害的後果，不算在內。成本 6、免疫所有 +4 是我補的
+        // 抵擋領域（綠，2026-12-28 你定案）：持續期間內不受領域效果影響（事件、持續封鎖都不算）；點數＝持續秒數；
+        // 該技能的 MP 類型優先級要至少等於對方領域的 MP 類型優先級，否則對那個領域沒作用。成本 6 是我補的，待確認
+        Add(TEXT("green_zone_resist"),   TEXT("抵擋領域"), GC::Green, SC::Linear,     1.f,  0.f, 6);
         Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
@@ -367,6 +371,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_domain_barrier"),      TEXT("結界領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_zone_dispel"),         TEXT("解除領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_zone"),                TEXT("領域發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);   // 領域容器：定義圖騰名稱存在 ChantText
 
         // ── 法則（14 種，LV 50/65/80/100 解鎖）── Godot TotemLibrary.cs:199-212
@@ -436,6 +441,7 @@ TMap<FName, FName>& FTotemLibrary::MutableDefaultActionEngraveId()
         { TEXT("domain_terrain"),      TEXT("act_domain_terrain") },
         { TEXT("domain_weather"),      TEXT("act_domain_weather") },
         { TEXT("domain_zone"),         TEXT("act_zone") },
+        { TEXT("domain_dispel"),       TEXT("act_zone_dispel") },
     };
     return Map;
 }

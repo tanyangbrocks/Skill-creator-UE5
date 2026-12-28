@@ -114,6 +114,11 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 抵擋領域（綠）：只有點數＝持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("green_zone_resist"), MoveTemp(S));
+        }
         {   // 免疫異常狀態（綠）：免疫哪一類；點數＝持續秒數
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("免疫"), { { FName(TEXT("control")), TEXT("控制類異常狀態"), 0 }, { FName(TEXT("debuff")), TEXT("減益類異常狀態"), 0 }, { FName(TEXT("all")), TEXT("所有異常狀態"), 4 } }, TEXT("control")));

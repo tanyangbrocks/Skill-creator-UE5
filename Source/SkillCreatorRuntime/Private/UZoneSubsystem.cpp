@@ -4,6 +4,7 @@
 #include "ISpellCasterHost.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "SpellArray.h"
+#include "ManaPriority.h"
 #include "WorldScale.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -14,7 +15,7 @@ UZoneSubsystem* UZoneSubsystem::Get(const UObject* WorldContext)
     return W ? W->GetSubsystem<UZoneSubsystem>() : nullptr;
 }
 
-void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor, int32 SpellPriority)
+void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor, int32 SpellPriority, int32 ManaPrio)
 {
     ISpellCasterHost* Host = Caster ? Caster->GetHost() : nullptr;
     AActor* Owner = Host ? Host->HostActor() : nullptr;
@@ -52,9 +53,40 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
     Z.Caster = Caster; Z.OwnerActor = Owner; Z.AnchorActor = AnchorActor; Z.Spell = Spell; Z.Define = Define; Z.Key = Key;
     Z.Center = Center; Z.State.Init(Cfg); Z.Serial = ++SerialCounter;
     Z.Priority = SpellPriority + Cfg.PriorityBonus;
+    Z.ManaPrio = ManaPrio;
     Zones.Add(MoveTemp(Z));
     UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」生成領域：半徑 %.0f 格、定義「%s」、%s；目前共 %d 個"), *Spell->Name, Cfg.RadiusUnits, *Define.ToString(),
            Cfg.Life == EZoneLife::Timed ? TEXT("限時") : Cfg.Life == EZoneLife::Toggle ? TEXT("開關") : TEXT("扣 MP 維持"), Zones.Num());
+}
+
+int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
+{
+    int32 N = 0;
+    for (int32 i = Zones.Num() - 1; i >= 0; --i)
+        // 「所在的領域」只看位置（不管領域的對象設定：自己放的、只對友方的也能解）
+        const FGridPos P = Caster.GetPosition();
+        const float R = Zones[i].State.Config.RadiusUnits * WorldScale::GrainCurrent;
+        const float Dx = float(P.X - Zones[i].Center.X), Dz = float(P.Z - Zones[i].Center.Z);
+        if (Dx * Dx + Dz * Dz <= R * R && FManaPriority::AtLeast(MyManaPrio, Zones[i].ManaPrio))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域被解除"), Zones[i].Spell.IsValid() ? *Zones[i].Spell->Name : TEXT("?"));
+            Zones.RemoveAt(i); ++N;
+        }
+    return N;
+}
+
+void UZoneSubsystem::GrantResist(AActor* Who, float Seconds, int32 ManaPrio)
+{
+    if (!Who || Seconds <= 0.f) return;
+    FResist& R = Resists.FindOrAdd(Who);
+    R.Remaining = FMath::Max(R.Remaining, Seconds);
+    R.ManaPrio = FMath::Max(R.ManaPrio, ManaPrio);
+}
+
+bool UZoneSubsystem::IsResisting(const AActor* Who, int32 ZoneManaPrio) const
+{
+    const FResist* R = Who ? Resists.Find(const_cast<AActor*>(Who)) : nullptr;
+    return R && R->Remaining > 0.f && FManaPriority::AtLeast(R->ManaPrio, ZoneManaPrio);
 }
 
 bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bIncludeOwn) const
@@ -73,6 +105,7 @@ bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bInclude
     case EZoneTargets::Self:  bOk = bIsOwner; break;
     }
     if (!bOk) return false;
+    if (!bIsOwner && IsResisting(const_cast<ICombatant&>(Who).AsActor(), Z.ManaPrio)) return false;   // 抵擋領域
     const FGridPos P = Who.GetPosition();
     const float R = Z.State.Config.RadiusUnits * WorldScale::GrainCurrent;
     const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
@@ -130,6 +163,11 @@ TArray<UZoneSubsystem::FZoneInfo> UZoneSubsystem::GetZonesAffecting(const IComba
 void UZoneSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    for (auto It = Resists.CreateIterator(); It; ++It)
+    {
+        It->Value.Remaining -= DeltaTime;
+        if (It->Value.Remaining <= 0.f || !It->Key.IsValid()) It.RemoveCurrent();
+    }
     if (Zones.IsEmpty()) return;
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
@@ -173,6 +211,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
             case EZoneTargets::Self:  bOk = bIsOwner; break;
             }
             if (!bOk) continue;
+            if (!bIsOwner && IsResisting(C->AsActor(), Z.ManaPrio)) continue;   // 抵擋領域
             const FGridPos P = C->GetPosition();
             const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
             if (Dx * Dx + Dz * Dz > RadiusTiles * RadiusTiles) continue;

@@ -219,6 +219,8 @@ private:
         TArray<FName> Marks;
         // 容器的定義圖騰（領域 P4）：投射物／範圍衝擊動作上選的定義；每個被命中的對象各執行一次（目前對象＝它）。空＝沒選
         FName HitDefine;
+        // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
+        float ZoneResistSec = 0.f;
         TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
@@ -312,6 +314,7 @@ private:
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
+    void ExecuteZoneDispel(const FSpellSlot& Slot);   // 解除領域：破除所在的領域（MP 類型優先級要至少等於對方）
     bool IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const;   // 持續封鎖：人在別人的封鎖領域裡放不出這個技能   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
     int32 ZoneEventSerial = 0;
 

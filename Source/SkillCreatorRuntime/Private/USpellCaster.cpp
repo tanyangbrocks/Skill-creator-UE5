@@ -4,6 +4,7 @@
 #include "UChainSubsystem.h"
 #include "UZoneSubsystem.h"
 #include "ZoneRules.h"
+#include "ManaPriority.h"
 #include "UPhenomenonSubsystem.h"
 #include "Knockback.h"
 #include "ICombatant.h"
@@ -310,6 +311,14 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    if (Fx.ZoneResistSec > 0.f)   // 抵擋領域：結算時給自己；MP 類型優先級取技能所有因子裡最高的
+        if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
+            if (ISpellCasterHost* H = GetHost())
+            {
+                int32 Prio = 0;
+                for (const FSpellSlot& Sl : Spell.Slots) Prio = FMath::Max(Prio, FManaPriority::Of(Sl.ManaTypeKey));
+                ZS->GrantResist(H->HostActor(), Fx.ZoneResistSec, Prio);
+            }
     if (Fx.NegateScope != FChainStack::ENegateScope::None)
     {
         // 無效化：宣告型從自己這一層往下找；即時型（沒有層）對現在開著的堆疊整個往下找（「即時型不可被連鎖，但可以連鎖別人」）
@@ -726,6 +735,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
         else if (Id == "green_immunity")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -989,7 +999,16 @@ void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
     }
     FGridPos Center = Origin;
     if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
-    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell));
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell), FManaPriority::Of(Slot.ManaTypeKey));
+}
+
+void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
+{
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ICombatant* Me = GetHostCombatant();
+    if (!Zones || !Me) return;
+    const int32 N = Zones->DispelAt(*Me, FManaPriority::Of(Slot.ManaTypeKey));
+    UE_LOG(LogTemp, Log, TEXT("[Zone] 解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
 }
 
 void USpellCaster::TickMarks()
@@ -1362,6 +1381,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteSummon(Slot, Origin, VW);
     else if (ActionId == "act_zone")
         ExecuteZone(Slot, Origin);
+    else if (ActionId == "act_zone_dispel")
+        ExecuteZoneDispel(Slot);
     else if (ActionId == "act_domain_activate")
         ExecuteDomain(Slot, Origin, VW);
     // act_passive_tick → no-op on OnCast

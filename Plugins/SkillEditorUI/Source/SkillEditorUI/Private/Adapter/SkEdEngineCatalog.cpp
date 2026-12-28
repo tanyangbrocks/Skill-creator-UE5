@@ -320,7 +320,7 @@ namespace SkEd
 		static const char* const Ordered[] = {
 			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
-			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone",
+			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone", "act_zone_dispel",
 			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end", "flow_call", "flow_cast", "flow_bullet", "flow_fps" };
 		std::vector<std::string> Ids;
 		for (const char* Id : Ordered)
