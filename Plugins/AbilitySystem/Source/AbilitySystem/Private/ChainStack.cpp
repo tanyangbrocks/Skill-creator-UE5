@@ -116,7 +116,7 @@ int32 ChainPriority::ElementTierOf(const TArray<FName>& EngraveIds)
 {
     TSet<FName> Elements;
     for (const FName& Id : EngraveIds) if (Id.ToString().StartsWith(TEXT("elem_"))) Elements.Add(Id);
-    return Elements.Num() >= 2 ? 2 : (Elements.Num() == 1 ? 1 : 0);
+    return Elements.Num() >= 1 ? 1 : 0;   // 有元素＞沒元素；兩種以上不大於一種（2026-12-28 你定案）
 }
 
 int32 ChainPriority::Compose(int32 LawTier, int32 ManaLayer, int32 ElementTier)

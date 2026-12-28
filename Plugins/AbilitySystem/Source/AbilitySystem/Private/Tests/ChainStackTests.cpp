@@ -178,12 +178,12 @@ bool FChainPriorityComposeTest::RunTest(const FString&)
     const TArray<FName> Create = { FName(TEXT("law_create")) };
     const TArray<FName> Plain = { FName(TEXT("elem_fire")), FName(TEXT("elem_ice")) };
     TestEqual(TEXT("法則等級取最高；元素不管有沒有法則都算"), LawTierOf(Time), 5);
-    TestEqual(TEXT("兩種元素 → 2；一種 → 1"), ElementTierOf(Plain) * 10 + ElementTierOf(Time), 21);
+    TestTrue(TEXT("有元素 1；兩種以上也是 1（不大於一種）；沒有 0"), ElementTierOf(Plain) == 1 && ElementTierOf(Time) == 1 && ElementTierOf(Create) == 0);
     // 有法則就大過所有能量層次：最低 MP 的基軸法則技能 > 最高 MP（第 7 層）的無法則技能
-    TestTrue(TEXT("基軸法則（MP 1）＞ 沒法則（MP 7）"), Compose(5, 1, 0) > Compose(0, 7, 2));
+    TestTrue(TEXT("基軸法則（MP 1）＞ 沒法則（MP 7）"), Compose(5, 1, 0) > Compose(0, 7, 1));
     TestTrue(TEXT("根源法則（MP 1）＞ 基軸法則（MP 7）"), Compose(LawTierOf(Create), 1, 0) > Compose(LawTierOf(Time), 7, 1));
-    TestTrue(TEXT("同階法則：MP 層次高的大"), Compose(5, 3, 0) > Compose(5, 2, 2));
-    TestTrue(TEXT("都沒法則：MP 層次高的大，屬性只在 MP 同層時才比"), Compose(0, 3, 0) > Compose(0, 2, 2) && Compose(0, 2, 2) > Compose(0, 2, 1));
+    TestTrue(TEXT("同階法則：MP 層次高的大"), Compose(5, 3, 0) > Compose(5, 2, 1));
+    TestTrue(TEXT("都沒法則：MP 層次高的大，屬性只在 MP 同層時才比"), Compose(0, 3, 0) > Compose(0, 2, 1) && Compose(0, 2, 1) > Compose(0, 2, 0));
     return true;
 }
 
