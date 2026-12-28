@@ -1,0 +1,40 @@
+{
+  "task": "Style-A-icon-trial-3",
+  "item": "能量圖騰",
+  "icon_id": "SkEd_083",
+  "key": "emb:Energy",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE isolated premium game UI ICON, not a full UI screen. Reference1 supplies the icon's REQUIRED SYMBOL AND SILHOUETTE only, reference2 supplies STYLE A aesthetics only. TRUE TRANSPARENT background, no colored backdrop, no magenta cloud or opaque blob. No circular badge, no border, no panel, no text, no labels. Square output, intended final delivery512x512, single centered symbol occupies about70% of width and height, generous transparent margins for no clipped edges. STYLE A: refined magical peach-orange light sculpted into calligraphic energy, near-ivory narrow highlight, amber-orange body, controlled orange-red and slight magenta edging. Give convincing modeled DEPTH and specular luminous planes WITHIN the symbol itself, graceful taper and a little fine dry-brush character, not a flat outlined tube, not melted plastic, not metallic gold object. Mostly clear strong simple silhouette; avoid over-detail so remains readable at64x64. Main subject self-emissive, but DO NOT bake a large external bloom or colored fog: only extremely tight edge softness, broad outer glow will be added by engine. No extra magic rings, orbitals, wisps or decorative stars except those required by the actual symbol. Transparent holes must remain transparent. Preserve recognizable original topology, improve form, material and artistic quality, not a new unrelated emblem. Render entire uncropped symbol on genuine alpha. TASK: Energy totem: ONE bold upright diagonal ZIGZAG LIGHTNING BOLT matching reference1. Sharp upper and lower tapered tips, two clear angular bends with open notches, slight calligraphic bevel variation. No flame replacing the bolt, no surrounding lightning branches. Elegant solid luminous body with dimensional surfaces, warm white/peach highlight and orange-red edges.",
+  "style_ref": "../UI-guide/STYLE-A.md",
+  "license_note": "待確認：尚未查證當期工具條款。",
+  "notes": "三張試做樣本之一，待使用者比較；有體積與亮面，但仍偏光滑、水墨筆觸較少。外暈僅保留生成邊緣，較大光暈建議由引擎另加，未實機驗證。",
+  "source_task_branch": "merge-trial",
+  "source_task_commit": "75db3f4",
+  "source_shape_reference": "asset/ui-proc-samples/hero-ref/SkEd_083_ref.png",
+  "generated_original_filename": "exec-b067585d-1499-4e2d-a351-a35e9bc68044.png",
+  "generated_original_sha256": "844a1410a86b5f009c6ced832a06f570555d0a2c3b52da65e5026c4cf3246010",
+  "processing": "ImageMagick僅等比縮放至448×448並置中於512×512透明畫布，保留額外安全邊；未重繪或手動修形。",
+  "validation": {
+    "mode": "RGBA",
+    "dimensions": [
+      512,
+      512
+    ],
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent_pixels": 230479,
+    "partial_alpha_pixels": 31656,
+    "main_alpha128_bbox": [
+      145,
+      70,
+      365,
+      441
+    ]
+  },
+  "sha256": "2675956f69d9041601737d72f45cfa63501129244b1a46795f9ee313ceefc1e3",
+  "status": "已生成與目視檢查；待使用者審閱，未驗收、未整合"
+}

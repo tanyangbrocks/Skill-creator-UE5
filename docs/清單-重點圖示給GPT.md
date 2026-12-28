@@ -122,3 +122,41 @@ mod 的其他類（藍、綠、橘修飾等）、calc、cmp、op、comp、flow�
 - 檔名用本表的編號，例如 `SkEd_031_v1.png`，附同名 `.json`（task、item、tool、date、完整 prompt、style_ref、license_note）。
 - 先交第一優先 26 個，使用者看過質感再決定是否做第二、第三優先。
 - 光暈是否畫進圖，或交給程式疊加，要先與 GPT 說明：建議圖內只含發光的主體，外暈由程式加，這樣縮放時不會糊。
+
+## 進度更新（2026-12-29）
+
+三張代表樣張（能量圖騰、魔法、仙道）已由 GPT 交付，放在 `asset/inbox/gpt/UI-icon-trial/`，**待使用者驗收**，尚未決定採用。電腦端用腳本做了同樣三張的對照（`asset/ui-proc-samples/lit-trial/`），評估見 `docs/紀錄-介面素材製作過程.md`：腳本可達約六成質感，輪廓與流光方向做不到。
+
+### 剩下建議交給 GPT 的（輪廓需要重畫，共 10 個）
+- SkEd_103　mana:ao_shu　奧術
+- SkEd_104　mana:chao_neng　超能
+- SkEd_105　mana:fa_dao　法道
+- SkEd_107　mana:gui_dao　詭道
+- SkEd_108　mana:hun_dao　魂道
+- SkEd_111　mana:shen_li　神力
+- SkEd_115　mana:xing_neng　星能
+- SkEd_117　mana:yao_li　妖力
+- SkEd_118　mana:yi_dao　意道
+- SkEd_119　mana:yuan_neng　源能
+
+### 第一優先裡改用腳本批次做（13 個，輪廓是幾何符號，腳本打光就夠）
+- SkEd_080　emb:Branch　分流
+- SkEd_081　emb:Choice　選擇
+- SkEd_082　emb:Define　定義圖騰
+- SkEd_084　emb:Execute　執行
+- SkEd_085　emb:If　如果
+- SkEd_086　emb:Repeat　重複
+- SkEd_087　emb:Require　使用條件
+- SkEd_106　mana:gai_nian　概念
+- SkEd_109　mana:ji_neng　技能
+- SkEd_112　mana:shen_sheng　神聖力
+- SkEd_113　mana:wu_dao　武道
+- SkEd_116　mana:xun_neng　導能
+- SkEd_120　mana:zhi_ye　職業
+
+### 第二、第三優先
+動作類型 35 個、元素／異常狀態／法則 35 個，預設全部先用腳本做；看過腳本成果後，再從中挑輪廓特別要緊的送 GPT。清單見上方原表。
+
+### 全部交付前還需決定
+- GPT 三張是否採用，或要增加筆觸、調亮度。
+- 既有圖示若靠純白貼圖在執行期染色，不能直接換成彩圖；整合端要先核對。

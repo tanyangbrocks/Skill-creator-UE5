@@ -1,0 +1,40 @@
+{
+  "task": "Style-A-icon-trial-3",
+  "item": "魔法",
+  "icon_id": "SkEd_110",
+  "key": "mana:mo_fa",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE isolated premium game UI ICON, not a full UI screen. Reference1 supplies the icon's REQUIRED SYMBOL AND SILHOUETTE only, reference2 supplies STYLE A aesthetics only. TRUE TRANSPARENT background, no colored backdrop, no magenta cloud or opaque blob. No circular badge, no border, no panel, no text, no labels. Square output, intended final delivery512x512, single centered symbol occupies about70% of width and height, generous transparent margins for no clipped edges. STYLE A: refined magical peach-orange light sculpted into calligraphic energy, near-ivory narrow highlight, amber-orange body, controlled orange-red and slight magenta edging. Give convincing modeled DEPTH and specular luminous planes WITHIN the symbol itself, graceful taper and a little fine dry-brush character, not a flat outlined tube, not melted plastic, not metallic gold object. Mostly clear strong simple silhouette; avoid over-detail so remains readable at64x64. Main subject self-emissive, but DO NOT bake a large external bloom or colored fog: only extremely tight edge softness, broad outer glow will be added by engine. No extra magic rings, orbitals, wisps or decorative stars except those required by the actual symbol. Transparent holes must remain transparent. Preserve recognizable original topology, improve form, material and artistic quality, not a new unrelated emblem. Render entire uncropped symbol on genuine alpha. TASK: Magic energy: a short slender diagonal MAGIC WAND ascending bottom-left toward upper-right with THREE separate four-point SPARKLES clustered near wand tip. Preserve reference arrangement and recognizable wand, sparkling points varied size. Wand is sculpted flowing peach-orange energy with narrow light ridge, three sparkling shapes clean and dimensional. No hat, wizard, hand, staff handle ornament, or extra orbit circles. Exactly three sparkles, not a shower of particles.",
+  "style_ref": "../UI-guide/STYLE-A.md",
+  "license_note": "待確認：尚未查證當期工具條款。",
+  "notes": "三張試做樣本之一，待使用者比較；有體積與亮面，但仍偏光滑、水墨筆觸較少。外暈僅保留生成邊緣，較大光暈建議由引擎另加，未實機驗證。",
+  "source_task_branch": "merge-trial",
+  "source_task_commit": "75db3f4",
+  "source_shape_reference": "asset/ui-proc-samples/hero-ref/SkEd_110_ref.png",
+  "generated_original_filename": "exec-dc6400ca-eded-4256-b686-dd33e5e73cc0.png",
+  "generated_original_sha256": "85f48b9a0d70f37ca39b99706705a25438c25936278812b41ab44fe943df831c",
+  "processing": "ImageMagick僅等比縮放至448×448並置中於512×512透明畫布，保留額外安全邊；未重繪或手動修形。",
+  "validation": {
+    "mode": "RGBA",
+    "dimensions": [
+      512,
+      512
+    ],
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent_pixels": 241155,
+    "partial_alpha_pixels": 20985,
+    "main_alpha128_bbox": [
+      124,
+      99,
+      385,
+      396
+    ]
+  },
+  "sha256": "0d6d561fc75556dd3ad839e3a693ce4dc6c9981fce73fbe9dcfc6689e06879b9",
+  "status": "已生成與目視檢查；待使用者審閱，未驗收、未整合"
+}
