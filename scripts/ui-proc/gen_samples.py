@@ -14,39 +14,42 @@ LIT = np.array([255, 226, 181]) / 255; MISTC = np.array([216, 222, 239]) / 255
 def save(arr, name):
     Image.fromarray((np.clip(arr, 0, 1) * 255).astype('uint8'), 'RGBA').save(os.path.join(OUT, name))
 
-def fbm(shape, octs, base, rng):
+def fbm(shape, octs, base, rng, tile=False):
     out = np.zeros(shape); amp = 1; tot = 0
     for o in range(octs):
         gy = base * 2 ** o + 2; gx = max(2, int(gy * shape[1] / shape[0]) + 2)
         n = rng.random((gy, gx))
         yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
-        c = map_coordinates(n, [yy / shape[0] * (gy - 1), xx / shape[1] * (gx - 1)], order=3, mode='reflect')
+        if tile:
+            c = map_coordinates(n, [yy / shape[0] * gy, xx / shape[1] * gx], order=3, mode='grid-wrap')
+        else:
+            c = map_coordinates(n, [yy / shape[0] * (gy - 1), xx / shape[1] * (gx - 1)], order=3, mode='reflect')
         out += c * amp; tot += amp; amp *= .5
     out /= tot
     return (out - out.min()) / (out.max() - out.min())
 
 # ---------- 如意雲筆勢（飛白） ----------
-def ruyi_path(variant):
-    # 長弧＋收尾卷渦，用樣條串成一條連續中心線
-    pts = [(40, 430), (180, 400), (330, 340), (480, 300), (620, 295), (730, 320)]
-    cx, cy = 800, 330
-    for k in range(0, 31):
-        a = -math.pi * 0.35 + k * 0.23 * (1 if variant != 2 else 1)
-        r = 78 * (1 - k / 34) ** 1.1
-        pts.append((cx + r * math.cos(a) * 0.9, cy + r * math.sin(a)))
-    p = np.array(pts, float)
-    tck, _ = splprep([p[:, 0], p[:, 1]], s=len(p) * 6)
-    u = np.linspace(0, 1, 2400)
-    x, y = splev(u, tck)
-    return np.stack([x, y], 1)
+def ruyi_path(variant, W=1024, H=620):
+    # 以「航向積分」生成：先一段平緩 S 彎，再曲率漸增收成螺旋，所以接合處天然連續
+    n = 4000; L = 1250.0; u = np.linspace(0, 1, n); ds = L / n
+    cut = [0.70, 0.66, 0.74][variant % 3]
+    k = np.where(u < cut, 0.0010 * np.sin(2 * math.pi * u / cut * (1.0 + 0.15 * variant)) * 0.6 - 0.0004,
+                 -(0.004 + 0.046 * np.clip((u - cut) / (1 - cut), 0, 1) ** 2.5))
+    th = -0.42 + np.cumsum(k) * ds
+    x = np.cumsum(np.cos(th)) * ds; y = np.cumsum(np.sin(th)) * ds
+    P = np.stack([x, y], 1)
+    mn, mx = P.min(0), P.max(0); sc = min((W - 120) / (mx[0] - mn[0]), (H - 120) / (mx[1] - mn[1]))
+    P = (P - (mn + mx) / 2) * sc + np.array([W / 2, H / 2])
+    return P, u, cut
 
-def ruyi(seed, W=1024, H=560, variant=0):
+def ruyi(seed, W=1024, H=620, variant=0):
     rng = np.random.default_rng(seed)
-    path = ruyi_path(variant)
+    path, uu0, cut = ruyi_path(variant, W, H)
     seg = np.hypot(*np.diff(path, axis=0).T); s = np.concatenate([[0], np.cumsum(seg)]); L = s[-1]
     t = s / L
-    wid = 3 + 30 * np.sin(np.pi * np.clip(t / 0.82, 0, 1)) ** 0.7
-    wid = np.where(t > 0.82, np.maximum(2.5, 3 + 30 * (1 - (t - 0.82) / 0.18) * 0.35), wid)
+    x1 = np.clip((uu0 - cut) / (1 - cut), 0, 1)
+    wid = np.where(uu0 < cut, 3 + 46 * np.sin(np.pi * np.clip(uu0 / cut, 0, 1) * 0.9 + 0.05) ** 0.8, 4 + 20 * (1 - x1) ** 1.3)
+    wid = np.maximum(wid, 3)
     tan = np.gradient(path, axis=0); tan /= np.linalg.norm(tan, axis=1, keepdims=True) + 1e-9
     yy, xx = np.mgrid[0:H, 0:W]
     P = np.stack([xx.ravel(), yy.ravel()], 1).astype(float)
@@ -65,15 +68,15 @@ def ruyi(seed, W=1024, H=560, variant=0):
     stripes = map_coordinates(F, [vv, uu], order=1) * 0.65 + map_coordinates(F2, [vv, uu], order=1) * 0.35
     tail = (u / L) ** 1.5
     edge = np.clip(d / np.maximum(w, 1), 0, 1)
-    thresh = 0.18 + 0.55 * edge ** 1.5 + 0.25 * tail
-    dry = np.clip((stripes - thresh) * 7 + 0.5, 0, 1)
-    dry = np.maximum(dry, (1 - edge) ** 2 * 0.85)  # 中心實、邊緣破
+    thresh = 0.12 + 0.62 * edge ** 1.2 + 0.3 * tail
+    dry = np.clip((stripes - thresh) * 11 + 0.5, 0, 1)
+    dry = np.maximum(dry, (1 - edge) ** 3 * 0.9)  # 中心實、邊緣破
     a = np.clip(body ** 0.5 * dry, 0, 1)
     a *= np.clip(gaussian_filter(rng.random((H, W)), 0.7) * 0.5 + 0.75, 0, 1)  # 顆粒
-    core = np.clip((1 - edge) * 1.3, 0, 1)
+    core = np.clip((1 - edge) * 1.6 - 0.45, 0, 1)
     ut = (u / L)[..., None]
     col = MAG * (1 - ut) * 0.9 + ORG * (0.25 + ut * 0.75)
-    col = col * (1 - core[..., None] * 0.7) + LIT * core[..., None] * 0.7
+    col = col * (1 - core[..., None] * 0.8) + LIT * core[..., None] * 0.8
     glow = gaussian_filter(a, 14)
     A = np.clip(a + glow * 0.45, 0, 1)
     colg = (col * a[..., None] + ORG * glow[..., None] * 0.55) / np.maximum(a + glow * 0.55, 1e-3)[..., None]
@@ -82,95 +85,101 @@ def ruyi(seed, W=1024, H=560, variant=0):
 # ---------- 霧 ----------
 def mist(seed, W=2048, H=512):
     rng = np.random.default_rng(seed)
-    m = fbm((H, W), 6, 3, rng)
-    # 左右可接：與自身水平位移 W/2 的鏡像混合
-    m = np.concatenate([m, m[:, ::-1]], 1)[:, W // 2: W // 2 + W]
+    m = fbm((H, W), 6, 3, rng, tile=True)  # 週期噪聲，左右真正無縫
     g = np.linspace(1, 0, H)[:, None] ** 1.6
     a = np.clip((m - 0.32) * 2.4, 0, 1) * g
     return np.dstack([np.broadcast_to(MISTC, (H, W, 3)), a])
 
-# ---------- 幾何（多面體、橢圓軌道、投影網格） ----------
-def geo_sheet(seed, S=1024):
-    K = 3; img = Image.new('RGBA', (S * K, S * K), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+# ---------- 幾何（多面體、橢圓軌道、投影網格、星座） ----------
+def geo_sheet(seed, S=2048):
+    K = 2; N = S * K; img = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     rng = np.random.default_rng(seed)
-    def L(p, q, c=(255, 153, 79, 200), w=3): d.line([p, q], fill=c, width=w)
+    def L(p, q, c, w): d.line([p, q], fill=c, width=int(w * K))
+    def dot(p, r, c=(255, 226, 181, 255)): d.ellipse([p[0] - r * K, p[1] - r * K, p[0] + r * K, p[1] + r * K], fill=c)
     def poly(cx, cy, r, kind, rot):
         if kind == 'oct': V = [(0, -1, 0), (0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)]; E = [(0, i) for i in (2, 3, 4, 5)] + [(1, i) for i in (2, 3, 4, 5)] + [(2, 4), (4, 3), (3, 5), (5, 2)]
         elif kind == 'tet': V = [(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)]; E = [(i, j) for i in range(4) for j in range(i + 1, 4)]
-        else: V = [(0, -1.3, 0), (0, 1.3, 0), (1, 0, 0), (-1, 0, 0)]; E = [(0, 2), (0, 3), (1, 2), (1, 3), (2, 3), (0, 1)]
+        else: V = [(0, -1.5, 0), (0, 1.5, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)]; E = [(0, i) for i in (2, 3, 4, 5)] + [(1, i) for i in (2, 3, 4, 5)] + [(2, 4), (4, 3), (3, 5), (5, 2)]
         a, b = rot; ca, sa, cb, sb = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
         pts = []
         for x, y, z in V:
-            x, z = x * ca - z * sa, x * sa + z * ca; y, z = y * cb - z * sb, y * cb * 0 + y * sb + z * cb
-            pts.append((cx + x * r * K, cy + y * r * K))
-        for i, j in E: L(pts[i], pts[j], (255, 153, 79, 230), 3 * K // 2)
-        for p in pts: d.ellipse([p[0] - 4 * K, p[1] - 4 * K, p[0] + 4 * K, p[1] + 4 * K], fill=(255, 226, 181, 255))
-    poly(300 * K, 300 * K, 150, 'oct', (0.6, 0.5)); poly(1.55 * 1024 * K / K * K // 1, 280 * K, 110, 'tet', (0.3, 0.8))
-    poly(2.5 * 1024 * K / K // 1 * K // 1 if False else 2560, 300 * K, 130, 'rho', (0.9, 0.3))
-    # 橢圓軌道
-    for (cx, cy, rx, ry, rot) in [(800 * K, 1000 * K, 260, 70, -0.35), (1700 * K, 1100 * K, 180, 50, 0.25)]:
-        pts = [(cx + rx * K * math.cos(a) * math.cos(rot) - ry * K * math.sin(a) * math.sin(rot), cy + rx * K * math.cos(a) * math.sin(rot) + ry * K * math.sin(a) * math.cos(rot)) for a in np.linspace(0, 2 * math.pi, 120)]
+            x, z = x * ca - z * sa, x * sa + z * ca; y, z = y * cb - z * sb, y * sb + z * cb
+            pts.append((cx * K + x * r * K, cy * K + y * r * K))
+        # 光暈層
+        for i, j in E: L(pts[i], pts[j], (194, 45, 157, 90), 12)
+        for i, j in E: L(pts[i], pts[j], (255, 153, 79, 255), 3.5)
+        for p in pts: dot(p, 7)
+    poly(520, 520, 300, 'oct', (0.6, 0.5)); poly(1480, 430, 220, 'tet', (0.3, 0.8)); poly(1650, 900, 190, 'rho', (0.9, 0.3)); poly(1050, 850, 120, 'tet', (1.2, 0.4))
+    for (cx, cy, rx, ry, rot) in [(700, 1250, 520, 120, -0.30), (1500, 1330, 380, 90, 0.22), (1050, 520, 260, 60, 0.5)]:
+        pts = [(cx * K + rx * K * math.cos(a) * math.cos(rot) - ry * K * math.sin(a) * math.sin(rot), cy * K + rx * K * math.cos(a) * math.sin(rot) + ry * K * math.sin(a) * math.cos(rot)) for a in np.linspace(0, 2 * math.pi, 200)]
         for i in range(len(pts) - 1):
-            if i % 14 < 10: L(pts[i], pts[i + 1], (200, 120, 230, 180), 2 * K // 2)
-    # 星座連線
-    for _ in range(3):
-        n = rng.integers(4, 7); x0, y0 = rng.integers(200, 2600), rng.integers(1700, 2800)
-        P = [(x0, y0)]
-        for _ in range(n - 1): P.append((P[-1][0] + rng.integers(-300, 300), P[-1][1] + rng.integers(-200, 200)))
-        for i in range(len(P) - 1): L(P[i], P[i + 1], (255, 200, 150, 120), 2)
-        for p in P: d.ellipse([p[0] - 7, p[1] - 7, p[0] + 7, p[1] + 7], fill=(255, 226, 181, 255))
-    # 投影網格（透視後的波浪曲面）
-    gx0, gy0 = 200, 1500
-    for i in range(24):
-        pts = []
-        for j in range(60):
-            u = j / 59; v = i / 23
-            x = gx0 + u * 1800 + v * 250; y = gy0 + v * 260 + math.sin(u * 6 + v * 2) * 70 - u * 120
-            pts.append((x, y))
-        for k in range(len(pts) - 1): L(pts[k], pts[k + 1], (194, 100, 230, int(70 + 80 * i / 23)), 2)
-    for j in range(0, 60, 3):
-        pts = []
-        for i in range(24):
-            u = j / 59; v = i / 23
-            pts.append((gx0 + u * 1800 + v * 250, gy0 + v * 260 + math.sin(u * 6 + v * 2) * 70 - u * 120))
-        for k in range(len(pts) - 1): L(pts[k], pts[k + 1], (194, 100, 230, 90), 2)
-    img = img.resize((S * K // 2, S * K // 2), Image.LANCZOS)
+            if i % 16 < 11: L(pts[i], pts[i + 1], (210, 130, 240, 220), 3)
+        dot(pts[40], 8, (255, 226, 181, 255))
+    for _ in range(4):
+        n = int(rng.integers(5, 9)); P = [(int(rng.integers(150, 1900)), int(rng.integers(1500, 1950)))]
+        for _ in range(n - 1): P.append((P[-1][0] + int(rng.integers(-260, 260)), int(np.clip(P[-1][1] + rng.integers(-160, 160), 1400, 1980))))
+        for i in range(len(P) - 1): L((P[i][0] * K, P[i][1] * K), (P[i + 1][0] * K, P[i + 1][1] * K), (255, 200, 150, 170), 2.5)
+        for p in P: dot((p[0] * K, p[1] * K), 6)
+    # 投影網格：透視波浪曲面，近處線粗亮、遠處細淡
+    for i in range(34):
+        v = i / 33; pts = []
+        for j in range(90):
+            u = j / 89
+            x = 60 + u * 1900 + v * 120; y = 1100 + v * 330 + math.sin(u * 7 + v * 2.4) * (60 + 60 * v) - u * 140
+            pts.append((x * K, y * K))
+        for k in range(len(pts) - 1): L(pts[k], pts[k + 1], (200, 110, 240, int(90 + 150 * v)), 1.5 + 2 * v)
+    for j in range(0, 90, 3):
+        u = j / 89; pts = []
+        for i in range(34):
+            v = i / 33
+            pts.append(((60 + u * 1900 + v * 120) * K, (1100 + v * 330 + math.sin(u * 7 + v * 2.4) * (60 + 60 * v) - u * 140) * K))
+        for k in range(len(pts) - 1): L(pts[k], pts[k + 1], (200, 110, 240, 150), 2)
+    img = img.resize((S, S), Image.LANCZOS)
     a = np.asarray(img).astype(float) / 255
-    ga = gaussian_filter(a[..., 3], 6)
-    a[..., 3] = np.clip(a[..., 3] + ga * 0.5, 0, 1)
+    a[..., 3] = np.clip(a[..., 3] + gaussian_filter(a[..., 3], 8) * 0.6, 0, 1)
     return a
 
 # ---------- B 薄框（九宮格底圖：外框＋內線＋右上小如意雲，中央透空） ----------
+def curl(draw, ox, oy, size, K, col=(255, 176, 105, 255), flip=False):
+    """如意雲小卷：先平行於框邊一段，再收成螺旋，線寬漸細。"""
+    pts = []
+    for k in range(40): pts.append((-size * (1 - k / 40) * 1.2, 0.0))
+    ang0 = math.pi / 2
+    for k in range(80):
+        a = ang0 - k * 0.115; r = size * 0.55 * (1 - k / 90)
+        pts.append((r * math.cos(a) * -1 + 0 * k, -size * 0.55 + r * math.sin(a) * -1 + size * 0.55 * 0))
+    P = np.array(pts); 
+    # 平滑接合：螺旋起點接到直段終點
+    P[40:, 0] += P[39, 0] - P[40, 0]; P[40:, 1] += P[39, 1] - P[40, 1]
+    for k in range(len(P)):
+        w = max(1.2, 4.2 * (1 - k / len(P)) ** 0.8) * K
+        x, y = ox + P[k, 0] * K, oy + P[k, 1] * K
+        draw.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=col)
+
 def frame_nine(S=256, margin=48, seed=3):
     K = 4; N = S * K
-    img = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    bronze = [(214, 178, 120, 255), (150, 112, 70, 255)]
-    def rrect(inset, w, col, r):
-        d.rounded_rectangle([inset * K, inset * K, N - inset * K, N - inset * K], radius=r * K, outline=col, width=int(w * K))
-    # 光暈底
+    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    from PIL import ImageFilter
     glow = Image.new('RGBA', (N, N), (0, 0, 0, 0)); gd = ImageDraw.Draw(glow)
-    gd.rounded_rectangle([8 * K, 8 * K, N - 8 * K, N - 8 * K], radius=14 * K, outline=(120, 90, 255, 160), width=10 * K)
-    glow = glow.filter(__import__('PIL.ImageFilter', fromlist=['x']).GaussianBlur(9 * K))
-    img.alpha_composite(glow)
-    # 中央透空，略帶藍紫膜（邊緣漸層）
+    gd.rounded_rectangle([8 * K, 8 * K, N - 8 * K, N - 8 * K], radius=14 * K, outline=(120, 90, 255, 170), width=8 * K)
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(7 * K)))
+    # 內緣淡膜：只在框內側約 16px 內，中央完全透空
     film = np.zeros((N, N, 4)); yy, xx = np.mgrid[0:N, 0:N]
-    dist = np.minimum.reduce([xx, yy, N - 1 - xx, N - 1 - yy]) / (margin * K * 1.8)
-    film[..., 0] = 60 / 255; film[..., 1] = 50 / 255; film[..., 2] = 160 / 255; film[..., 3] = np.clip(1 - dist, 0, 1) * 0.45
+    dist = np.minimum.reduce([xx, yy, N - 1 - xx, N - 1 - yy]) / K
+    film[..., 0] = 70 / 255; film[..., 1] = 60 / 255; film[..., 2] = 190 / 255
+    film[..., 3] = np.clip(1 - (dist - 10) / 22, 0, 1) * (dist > 10) * 0.35
     img.alpha_composite(Image.fromarray((film * 255).astype('uint8'), 'RGBA'))
     d = ImageDraw.Draw(img)
-    rrect(6, 3, bronze[0], 12); rrect(10, 1.4, (255, 226, 181, 210), 9); rrect(15, 1.2, (150, 120, 255, 200), 6)
-    # 邊中點小菱形
+    def rrect(inset, w, col, r): d.rounded_rectangle([inset * K, inset * K, N - inset * K, N - inset * K], radius=r * K, outline=col, width=int(w * K))
+    rrect(6, 3, (214, 178, 120, 255), 12); rrect(10.5, 1.2, (255, 226, 181, 220), 9); rrect(15, 1.1, (150, 120, 255, 200), 6)
     for cx, cy in [(N // 2, 6 * K), (N // 2, N - 6 * K), (6 * K, N // 2), (N - 6 * K, N // 2)]:
         r = 5 * K; d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=(255, 226, 181, 255))
-    # 右上小如意雲（細線螺旋）
-    cx, cy = N - 26 * K, 10 * K
-    pts = []
-    for k in range(0, 90):
-        a = k * 0.16; r = (14 - k * 0.14) * K
-        pts.append((cx - 24 * K + k * 0.35 * K + r * math.cos(a) * 0.0 + r * math.cos(a), cy + r * math.sin(a) - 2 * K))
-    pts = [(x, y) for x, y in pts]
-    for i in range(len(pts) - 1): d.line([pts[i], pts[i + 1]], fill=(255, 190, 120, 255), width=int(2.2 * K))
-    # 外框角隙（鏤空缺口）
+    # 三個角：短的加粗角托；右上：如意雲小卷
+    for (cx, cy, sx, sy) in [(6, 6, 1, 1), (6, S - 6, 1, -1), (S - 6, S - 6, -1, -1)]:
+        x0, y0 = cx * K, cy * K
+        d.line([(x0 + sx * 12 * K, y0 + sy * 19 * K), (x0 + sx * 19 * K, y0 + sy * 19 * K), (x0 + sx * 19 * K, y0 + sy * 12 * K)], fill=(255, 226, 181, 230), width=int(1.6 * K))
+        d.ellipse([x0 + sx * 19 * K - 2.5 * K, y0 + sy * 19 * K - 2.5 * K, x0 + sx * 19 * K + 2.5 * K, y0 + sy * 19 * K + 2.5 * K], fill=(255, 190, 120, 255))
+    curl(d, N - 10 * K, 11 * K, 26, K)
     img = img.resize((S, S), Image.LANCZOS)
     return np.asarray(img).astype(float) / 255
 
