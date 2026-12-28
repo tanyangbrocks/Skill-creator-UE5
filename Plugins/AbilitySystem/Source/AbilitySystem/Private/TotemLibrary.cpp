@@ -281,11 +281,12 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_mark"),          TEXT("附加標記"), GC::Green, SC::Linear,     0.f,  1.f,  3);
 
         // ── 紫：額外操作 ── Godot TotemLibrary.cs:138-142
+        // 額外操作整類是返還點數的限制型（2026-12-28 你定案：和黃色限制一樣可以增加點數）；成本欄位的數字改當作「返還的基礎點數」，待你確認要不要調
         Add(TEXT("purple_discover"),    TEXT("選擇型效果"),     GC::Purple, SC::Linear, 0.f,  2.f, 5);
-        Add(TEXT("purple_rhythm"),      TEXT("節奏輸入加強"),   GC::Purple, SC::Linear, 0.5f, 1.f, 4);
-        Add(TEXT("purple_puzzle"),      TEXT("謎題挑戰"),       GC::Purple, SC::Linear, 0.f,  1.f, 6);
-        Add(TEXT("purple_bullet_ctrl"), TEXT("子彈操控"),       GC::Purple, SC::Linear, 0.f,  1.f, 7);
-        Add(TEXT("purple_fps"),         TEXT("第一人稱射擊"),   GC::Purple, SC::Linear, 0.f,  1.f, 8);
+        Add(TEXT("purple_rhythm"),      TEXT("節奏輸入加強"),   GC::Purple, SC::Linear, 0.5f, 1.f, 4, true);
+        Add(TEXT("purple_puzzle"),      TEXT("謎題挑戰"),       GC::Purple, SC::Linear, 0.f,  1.f, 6, true);
+        Add(TEXT("purple_bullet_ctrl"), TEXT("子彈操控"),       GC::Purple, SC::Linear, 0.f,  1.f, 7, true);
+        Add(TEXT("purple_fps"),         TEXT("第一人稱射擊"),   GC::Purple, SC::Linear, 0.f,  1.f, 8, true);
 
         // ── 黃：能力限制（IsRestriction=true）── Godot TotemLibrary.cs:145-150
         Add(TEXT("yellow_cd"),            TEXT("冷卻限制"),   GC::Yellow, SC::Linear, 1.f, 0.f, 5, true);
