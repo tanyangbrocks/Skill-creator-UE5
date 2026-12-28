@@ -80,6 +80,8 @@ public:
 
     // 便利函式：內容 → 載荷 → 積木樹。Issues 合併兩階段的問題。
     static FLowerResult LowerEntry(const FSpellGraph& Graph, const FSpellGraphContents& Contents);
+    // 入口能量圖騰的〔使用條件〕（門檻）：有就填 OutExpr 並回傳 true；施放端在扣 MP 之前用 CompileGuard／EvaluateGuard 評估
+    static bool LowerEntryGuard(const FSpellGraph& Graph, const FSpellGraphContents& Contents, FCondExpr& OutExpr);
     static FLowerResult LowerDefine(const FSpellGraph& Graph, const FSpellGraphContents& Contents, int32 DefineId);
 
     // 修飾刻印 → 舊刻印編號（合併刻印換回舊編號）。找不到或不允許時回傳 false 並說明原因。

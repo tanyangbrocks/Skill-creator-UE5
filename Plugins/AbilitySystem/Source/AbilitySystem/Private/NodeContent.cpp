@@ -609,6 +609,13 @@ static FLowerResult Merge(FContentLowerResult& CR, FLowerResult Lowered)
     return Lowered;
 }
 
+bool FNodeContentLowering::LowerEntryGuard(const FSpellGraph& Graph, const FSpellGraphContents& Contents, FCondExpr& OutExpr)
+{
+    const FContentLowerResult CR = ToPayloads(Graph, Contents);
+    if (!CR.Ok()) return false;   // 內容有問題的圖不評估門檻（降階本身會回報問題，也不會被施放）
+    return FSpellGraphLowering::LowerGuard(Graph, CR.Payloads, Graph.EntryNodeId, OutExpr);
+}
+
 FLowerResult FNodeContentLowering::LowerEntry(const FSpellGraph& Graph, const FSpellGraphContents& Contents)
 {
     FContentLowerResult CR = ToPayloads(Graph, Contents);

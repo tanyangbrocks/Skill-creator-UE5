@@ -32,6 +32,7 @@
 #include "AbilityPointCalculator.h"
 #include "TotemLibrary.h"
 #include "SpellCompiler.h"
+#include "ExecutionLoop.h"
 #include "SpellSaveSystem.h"
 #include "UChantInputWidget.h"
 #include "USpeechSubsystem.h"
@@ -188,6 +189,17 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // Phase C-2：能量封印 → 無法消耗任何 MP（施法本身也取消）
     if (Host->HostCannotUseMana()) return false;
 
+    // 〔使用條件〕（結構圖騰，入口能量圖騰的門檻）：扣 MP 之前先評估，不符就放不出來（和「如果」不同：「如果」在已扣 MP 後才判斷）
+    if (bNewSession)
+        if (const TSharedPtr<const FCompiledDefines> Gate = GetDefines(Spell))
+            if (Gate->bHasGuard)
+                if (TUniquePtr<FExecutionContext> GuardCtx = BuildContext(Spell, Gate->GuardCode))
+                    if (!FExecutionLoop::EvaluateGuard(*GuardCtx))
+                    {
+                        UE_LOG(LogTemp, Log, TEXT("[Guard] %s 放不出「%s」：使用條件不符"), *GetNameSafe(Host->HostActor()), *Spell.Name);
+                        if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("使用條件不符"));
+                        return false;   // 還沒扣 MP
+                    }
     // 被〔技能無效化：對方的下一次攻擊〕盯上：下一次會造成傷害的技能直接失敗（不扣 MP、短冷卻）
     if (bNewSession && NextAttackNegateLeft > 0.f && SpellDealsDamage(Spell))
     {
@@ -2106,6 +2118,12 @@ TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const 
     FSpellGraphDocSaveData Doc; FSpellGraph G; FSpellGraphContents C; FString Err;
     if (FSpellSaveSystem::LoadGraphDocFromString(Spell.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, G, C, &Err))
     {
+        FCondExpr GuardExpr;
+        if (FNodeContentLowering::LowerEntryGuard(G, C, GuardExpr))
+        {
+            Out->GuardCode = FSpellCompiler::CompileGuard(GuardExpr);
+            Out->bHasGuard = !Out->GuardCode.IsEmpty();
+        }
         for (const FGraphNode& N : G.Nodes)
         {
             if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) continue;

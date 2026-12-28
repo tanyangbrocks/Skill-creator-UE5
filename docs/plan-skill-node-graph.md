@@ -581,7 +581,7 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 - 圖模型：`EStructureKind` 追加 `Choice`、`Require`（序號 4、5）；能量／定義圖騰新增「門檻」埠（`Gate`）；門檻埠只接使用條件，使用條件只能接門檻埠且沒有輸出埠；每個圖騰最多一個。存檔序號範圍檢查跟著放寬。
 - 定義圖騰：`LowerDefine` 以一個「如果」包住 Body，條件不符就整段略過（不需要新增 `Return` 指令）。
 - 能量圖騰：`FSpellGraphLowering::LowerGuard` 取出條件，`FSpellCompiler::CompileGuard` 編成獨立片段，`FExecutionLoop::EvaluateGuard` 執行並回傳是否通過（沒跑完或條件不合法一律當不通過）。
-- **尚未接進遊戲的施放流程**：`USpellCaster::TryCast` 目前吃的是舊積木樹，沒有節點圖，所以「扣 MP 之前先評估門檻」要等節點圖成為施放來源（P3）才能接。核心的評估函式與測試已就緒。
+- **（2026-12-28 已接進 `TryCast`，未編譯：`GetDefines` 編譯入口門檻，`TryCast` 在持續封鎖前、扣 MP 前評估，不符就放不出來並提示「使用條件不符」）** 以下是當時的舊說明：`USpellCaster::TryCast` 目前吃的是舊積木樹，沒有節點圖，所以「扣 MP 之前先評估門檻」要等節點圖成為施放來源（P3）才能接。核心的評估函式與測試已就緒。
 - 〔選擇〕：圖模型有 `Choice` 圖騰與埠，降階暫時回報不支援，等項目 9。
 
 **進度（項目 9 選擇，2026-12-23）**：已寫完並推上，**尚未在 UE 編譯**。

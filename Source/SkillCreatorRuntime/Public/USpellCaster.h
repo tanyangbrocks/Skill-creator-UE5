@@ -156,6 +156,9 @@ private:
     {
         TMap<FName, TArray<FInstruction>> Code;
         TMap<int32, FName> StageToDefine;
+        // 入口能量圖騰的〔使用條件〕：施放前（扣 MP 之前）先評估；不符就放不出來。沒有門檻＝bHasGuard 為 false
+        bool bHasGuard = false;
+        TArray<FInstruction> GuardCode;
     };
     TSharedPtr<const FCompiledDefines> GetDefines(const FSpellArray& Spell);
     // 另開一個執行跑定義圖騰（呼叫定義、後段）。回傳是否成功開始

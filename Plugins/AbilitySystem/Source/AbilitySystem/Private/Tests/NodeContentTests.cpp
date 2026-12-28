@@ -352,6 +352,12 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         BD.Params.Add(TEXT("block"), TEXT("fire"));
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
+    {   // 入口的〔使用條件〕：沒有門檻就沒有要評估的條件
+        FSpellGraph G; FSpellGraphContents C;
+        MakeExec(G, C, { SetVarAction(TEXT("x"), 1.f) });
+        FCondExpr Guard;
+        TestFalse(TEXT("入口沒有接使用條件：LowerEntryGuard 回傳 false"), FNodeContentLowering::LowerEntryGuard(G, C, Guard));
+    }
     {   // 技能無效化的堆疊外範圍（2026-12-28）：成本 +3／+5／+3；屬性只有選 held_elem 才算
         FEngraveData ND = *FTotemLibrary::FindEngraving(TEXT("red_negate"));
         ND.Params.Add(TEXT("scope"), TEXT("next"));
