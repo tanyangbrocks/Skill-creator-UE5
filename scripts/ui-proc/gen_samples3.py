@@ -37,6 +37,28 @@ def card(W, H, pad, radius, top, bot, edge, glow, glow_a=150, edge_w=3, curl=0, 
 MAGc, ORGc, LITc, VIOc = (194, 45, 157), (255, 153, 79), (255, 226, 181), (120, 90, 255)
 DARK = (14, 12, 60); PURP = (46, 30, 120)
 
+def grid_overlay(W, H, pad, radius, K=2):
+    """節點內部的投影網格：緯線隨曲面起伏，經線收向右端，邊緣淡出，並有幾處斷開。"""
+    N = (W * K, H * K); im = Image.new('RGBA', N, (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    x0, x1, y0, y1 = pad + 8, W - pad - 8, pad + 8, H - pad - 8
+    rng = np.random.default_rng(5)
+    for i in range(14):
+        v = i / 13; pts = []
+        for j in range(60):
+            u = j / 59; x = x0 + u * (x1 - x0); y = y0 + v * (y1 - y0) + math.sin(u * 5 + v * 2) * (H * 0.05) * (1 - abs(v - 0.5))
+            pts.append((x * K, y * K))
+        for k in range(len(pts) - 1):
+            if rng.random() > 0.08: d.line([pts[k], pts[k + 1]], fill=(200, 170, 255, int(60 * (1 - abs(v - 0.5) * 1.2))), width=K)
+    for j in range(0, 40):
+        u = j / 39; pts = []
+        for i in range(14):
+            v = i / 13; x = x0 + u * (x1 - x0) + (v - 0.5) * (1 - u) * 40; y = y0 + v * (y1 - y0) + math.sin(u * 5 + v * 2) * (H * 0.05) * (1 - abs(v - 0.5))
+            pts.append((x * K, y * K))
+        for k in range(len(pts) - 1): d.line([pts[k], pts[k + 1]], fill=(200, 170, 255, int(46 * (1 - abs(u - 0.5) * 1.3))), width=K)
+    m = Image.new('L', N, 0); ImageDraw.Draw(m).rounded_rectangle([pad * K, pad * K, (W - pad) * K, (H - pad) * K], radius=radius * K, fill=255)
+    a = np.asarray(im).astype(float); a[..., 3] *= np.asarray(m) / 255
+    return np.asarray(Image.fromarray(a.astype('uint8'), 'RGBA').resize((W, H), Image.LANCZOS)).astype(float) / 255
+
 def circle(S, ring, core, glow, ring_w=7):
     K = 4; N = S * K; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); c = N // 2
     gl = Image.new('RGBA', (N, N), (0, 0, 0, 0)); ImageDraw.Draw(gl).ellipse([10 * K, 10 * K, N - 10 * K, N - 10 * K], outline=rgba(glow, 190), width=7 * K)
@@ -44,6 +66,8 @@ def circle(S, ring, core, glow, ring_w=7):
     d = ImageDraw.Draw(im); r = c - 14 * K
     d.ellipse([c - r, c - r, c + r, c + r], fill=rgba(DARK, 210), outline=rgba(ring), width=ring_w * K // 2)
     r2 = r - 10 * K; d.ellipse([c - r2, c - r2, c + r2, c + r2], outline=rgba(VIOc, 150), width=K)
+    for ang in (0, 90, 180, 270):
+        a = math.radians(ang); d.line([(c + (r + 1 * K) * math.cos(a), c + (r + 1 * K) * math.sin(a)), (c + (r + 9 * K) * math.cos(a), c + (r + 9 * K) * math.sin(a))], fill=rgba(ring, 200), width=K)
     r3 = r // 3; cg = Image.new('RGBA', (N, N), (0, 0, 0, 0)); ImageDraw.Draw(cg).ellipse([c - r3, c - r3, c + r3, c + r3], fill=rgba(core, 255))
     im.alpha_composite(cg.filter(ImageFilter.GaussianBlur(5 * K))); d.ellipse([c - r3 // 2, c - r3 // 2, c + r3 // 2, c + r3 // 2], fill=rgba(LITc))
     return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(float) / 255
@@ -59,19 +83,20 @@ def make_bases():
     B = {}
     B['UIB_Btn'] = card(144, 60, 4, 26, (60, 40, 140, 150), (28, 20, 90, 190), (225, 120, 175, 235), MAGc, 120, 3)
     B['UIB_BtnHover'] = card(144, 60, 4, 26, (95, 55, 170, 190), (50, 30, 120, 210), (255, 170, 110, 255), ORGc, 170, 3)
-    B['UIB_Node'] = card(504, 264, 12, 40, (40, 28, 112, 175), (18, 14, 70, 205), (215, 110, 190, 240), VIOc, 150, 3, curl=44, inner=VIOc)
+    B['UIB_Node'] = card(504, 264, 12, 64, (62, 40, 150, 165), (30, 20, 100, 190), (255, 170, 120, 235), VIOc, 160, 2.5, curl=44, inner=VIOc)
+    B['UIB_Node'] = g_over(B['UIB_Node'], grid_overlay(504, 264, 12, 64))
     B['UIB_NodeCrown'] = crown()
     B['UIB_Port'] = circle(92, (225, 120, 175), (120, 190, 255), (150, 120, 255))
     B['UIB_PortGate'] = circle(92, (255, 170, 100), ORGc, ORGc)
     B['UIB_Switch'] = card(768, 128, 24, 40, (16, 12, 60, 190), (30, 20, 90, 200), (150, 110, 230, 230), VIOc, 90, 3)
     B['UIB_SwitchKnob'] = card(376, 88, 12, 30, (255, 190, 130, 235), (214, 100, 140, 240), (255, 226, 181, 255), ORGc, 190, 3)
     tile = dict(pad=16, radius=26)
-    B['UIB_Tile'] = card(224, 224, top=(52, 36, 128, 170), bot=(24, 18, 84, 200), edge=(215, 110, 190, 235), glow=VIOc, glow_a=110, curl=34, **tile)
-    B['UIB_TileHover'] = card(224, 224, top=(88, 52, 165, 205), bot=(46, 30, 118, 225), edge=(255, 170, 110, 255), glow=ORGc, glow_a=190, curl=34, **tile)
+    B['UIB_Tile'] = card(224, 224, top=(30, 24, 96, 190), bot=(16, 14, 66, 215), edge=(150, 120, 235, 235), glow=VIOc, glow_a=110, curl=34, **tile)
+    B['UIB_TileHover'] = card(224, 224, top=(46, 32, 120, 205), bot=(24, 18, 84, 225), edge=(255, 160, 100, 255), glow=ORGc, glow_a=210, curl=34, **tile)
     B['UIB_TileLock'] = card(224, 224, top=(30, 26, 60, 190), bot=(18, 16, 44, 210), edge=(110, 100, 150, 200), glow=(80, 70, 130), glow_a=60, curl=0, **tile)
-    B['UIB_TileAct'] = card(224, 224, top=(196, 56, 120, 210), bot=(255, 130, 70, 225), edge=(255, 214, 160, 255), glow=ORGc, glow_a=170, curl=34, **tile)
-    B['UIB_TileFlow'] = card(224, 224, top=(60, 70, 190, 205), bot=(120, 60, 200, 225), edge=(170, 190, 255, 255), glow=VIOc, glow_a=170, curl=34, **tile)
-    B['UIB_TilePress'] = card(224, 224, top=(20, 14, 64, 215), bot=(40, 26, 100, 200), edge=(190, 90, 160, 230), glow=MAGc, glow_a=70, curl=34, **tile)
+    B['UIB_TileAct'] = card(224, 224, top=(84, 30, 96, 205), bot=(56, 22, 80, 225), edge=(255, 140, 90, 255), glow=ORGc, glow_a=150, curl=34, **tile)
+    B['UIB_TileFlow'] = card(224, 224, top=(30, 38, 132, 205), bot=(24, 22, 92, 225), edge=(140, 170, 255, 255), glow=VIOc, glow_a=150, curl=34, **tile)
+    B['UIB_TilePress'] = card(224, 224, top=(10, 8, 44, 225), bot=(26, 18, 80, 205), edge=(200, 100, 170, 235), glow=MAGc, glow_a=80, curl=34, **tile)
     for k, a in B.items(): g.save(a, k + '.png')
     return B
 

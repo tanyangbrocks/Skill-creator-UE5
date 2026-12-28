@@ -152,7 +152,8 @@ def curl(draw, ox, oy, size, K, col=(255, 176, 105, 255), flip=False):
     # 平滑接合：螺旋起點接到直段終點
     P[40:, 0] += P[39, 0] - P[40, 0]; P[40:, 1] += P[39, 1] - P[40, 1]
     for k in range(len(P)):
-        w = max(1.2, 4.2 * (1 - k / len(P)) ** 0.8) * K
+        if k < 40: w = (1.0 + 3.2 * (k / 40) ** 0.9) * K          # 尾段：由細漸粗
+        else: w = max(1.1, 4.2 * (1 - (k - 40) / 82) ** 0.8) * K  # 卷渦：由粗漸細
         x, y = ox + P[k, 0] * K, oy + P[k, 1] * K
         draw.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=col)
 
