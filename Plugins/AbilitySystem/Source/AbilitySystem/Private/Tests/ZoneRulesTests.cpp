@@ -126,12 +126,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneManaPriorityTest, "AbilitySystem.Zone.Mana
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FZoneManaPriorityTest::RunTest(const FString&)
 {
+    FManaPriority::LoadDefaults();
+    TestTrue(TEXT("預設層次：武道 1、仙道 2、奧術 3、星能 4、神力 5；沒定的 0"),
+        FManaPriority::Of(TEXT("wu_dao")) == 1 && FManaPriority::Of(TEXT("fa_dao")) == 1 && FManaPriority::Of(TEXT("xian_dao")) == 2 && FManaPriority::Of(TEXT("mo_fa")) == 2
+        && FManaPriority::Of(TEXT("ao_shu")) == 3 && FManaPriority::Of(TEXT("xing_neng")) == 4 && FManaPriority::Of(TEXT("shen_li")) == 5 && FManaPriority::Of(TEXT("ji_neng")) == 0);
+    TestEqual(TEXT("多個 MP 類型混用取最高層"), FManaPriority::MaxOf({ FName(TEXT("wu_dao")), FName(TEXT("ao_shu")), FName(TEXT("mo_fa")) }), 3);
+    TestEqual(TEXT("沒有 MP 類型＝0"), FManaPriority::MaxOf({}), 0);
     FManaPriority::Reset();
-    TestTrue(TEXT("沒有資料：所有 MP 類型都是 0，彼此至少相等"), FManaPriority::Of(TEXT("mo_fa")) == 0 && FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao"))));
+    TestTrue(TEXT("清空後沒有資料：所有 MP 類型都是 0，彼此至少相等"), FManaPriority::Of(TEXT("mo_fa")) == 0 && FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao"))));
     FManaPriority::Set(TEXT("wu_dao"), 3);
     TestTrue(TEXT("低的解不了高的，同級與更高可以"), !FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao")))
         && FManaPriority::AtLeast(FManaPriority::Of(TEXT("wu_dao")), FManaPriority::Of(TEXT("wu_dao"))) && FManaPriority::AtLeast(5, FManaPriority::Of(TEXT("wu_dao"))));
-    FManaPriority::Reset();
+    FManaPriority::LoadDefaults();
     const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_zone_resist"));
     TestTrue(TEXT("抵擋領域是綠色修飾刻印"), R && R->Category == EEngraveCategory::Modifier && R->Color == EEngraveColor::Green);
     const FEngraveData* D = FTotemLibrary::FindEngraving(TEXT("act_zone_dispel"));

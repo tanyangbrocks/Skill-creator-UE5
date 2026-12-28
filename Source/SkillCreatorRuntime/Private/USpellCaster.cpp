@@ -315,9 +315,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
         if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
             if (ISpellCasterHost* H = GetHost())
             {
-                int32 Prio = 0;
-                for (const FSpellSlot& Sl : Spell.Slots) Prio = FMath::Max(Prio, FManaPriority::Of(Sl.ManaTypeKey));
-                ZS->GrantResist(H->HostActor(), Fx.ZoneResistSec, Prio);
+                ZS->GrantResist(H->HostActor(), Fx.ZoneResistSec, SpellManaPrio(Spell));
             }
     if (Fx.NegateScope != FChainStack::ENegateScope::None)
     {
@@ -999,7 +997,7 @@ void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
     }
     FGridPos Center = Origin;
     if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
-    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell), FManaPriority::Of(Slot.ManaTypeKey));
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell), SpellManaPrio(*CurrentCastSpell));
 }
 
 void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
@@ -1007,7 +1005,8 @@ void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
     UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
     ICombatant* Me = GetHostCombatant();
     if (!Zones || !Me) return;
-    const int32 N = Zones->DispelAt(*Me, FManaPriority::Of(Slot.ManaTypeKey));
+    // 多個 MP 類型混用的技能，判定時取最高層（2026-12-28 你定案）
+    const int32 N = Zones->DispelAt(*Me, CurrentCastSpell.IsValid() ? SpellManaPrio(*CurrentCastSpell) : FManaPriority::Of(Slot.ManaTypeKey));
     UE_LOG(LogTemp, Log, TEXT("[Zone] 解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
 }
 
@@ -1975,6 +1974,13 @@ bool USpellCaster::IsCastingNoInterrupt() const
 bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
 {
     return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
+}
+
+int32 USpellCaster::SpellManaPrio(const FSpellArray& Spell)
+{
+    TArray<FName> Keys;
+    for (const FSpellSlot& S : Spell.Slots) if (!S.ManaTypeKey.IsNone()) Keys.Add(S.ManaTypeKey);
+    return FManaPriority::MaxOf(Keys);
 }
 
 bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const

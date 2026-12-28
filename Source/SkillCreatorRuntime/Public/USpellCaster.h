@@ -314,6 +314,7 @@ private:
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
+    static int32 SpellManaPrio(const FSpellArray& Spell);   // 技能所有因子的 MP 類型優先級，取最高層
     void ExecuteZoneDispel(const FSpellSlot& Slot);   // 解除領域：破除所在的領域（MP 類型優先級要至少等於對方）
     bool IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const;   // 持續封鎖：人在別人的封鎖領域裡放不出這個技能   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
     int32 ZoneEventSerial = 0;
