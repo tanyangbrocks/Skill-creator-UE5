@@ -216,9 +216,10 @@ namespace
             { FName(TEXT("red_bleed")), FName(TEXT("Bleed")) },       { FName(TEXT("red_petrify")), FName(TEXT("Petrify")) },
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
-            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) },
             { FName(TEXT("orange_slow")), FName(TEXT("Slow")) } };   // 舊的〔減速〕刻印：改成〔附加狀態〕選單的減速
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
+        if (Id == TEXT("green_super_armor")) { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("SuperArmor")); return true; }   // 霸體、無敵歸〔附加增益〕（2026-12-28）
+        if (Id == TEXT("green_invincible"))  { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("Invincible")); return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
         {

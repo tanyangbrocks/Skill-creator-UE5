@@ -283,6 +283,16 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_reflect"), 2), Id, Err) && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_tracking"), 2), Id, Err));
     if (const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_reflect"))) TestTrue(TEXT("反彈歸投射物修飾"), R->Color == EEngraveColor::Projectile);
     if (const FEngraveData* T = FTotemLibrary::FindEngraving(TEXT("green_tracking"))) TestTrue(TEXT("追蹤歸投射物修飾"), T->Color == EEngraveColor::Projectile);
+    {   // 附加增益（2026-12-28）：霸體、無敵從附加狀態的選單移過來；舊存檔的 attach_status＋霸體／無敵仍可解析
+        TestFalse(TEXT("附加狀態選單沒有霸體"), FNodeContentLowering::StatusOptions().Contains(FName(TEXT("SuperArmor"))));
+        TestFalse(TEXT("附加狀態選單沒有無敵"), FNodeContentLowering::StatusOptions().Contains(FName(TEXT("Invincible"))));
+        TestEqual(TEXT("增益選單 2 項"), FNodeContentLowering::BuffOptions().Num(), 2);
+        TestTrue(TEXT("增益：霸體 → green_super_armor"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("SuperArmor")), Id, Err) && Id == FName(TEXT("green_super_armor")));
+        TestTrue(TEXT("增益：無敵 → green_invincible"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")), Id, Err) && Id == FName(TEXT("green_invincible")));
+        TestFalse(TEXT("增益：不在選單的值失敗（狀態不能放進增益）"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Stun")), Id, Err));
+        FModifierEntry Bd = Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")); Bd.Params.Add(TEXT("duration"), TEXT("9999"));
+        TestFalse(TEXT("增益持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(Bd, Id, Err));
+    }
     TestTrue(TEXT("霸體可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("SuperArmor")), Id, Err));
     TestTrue(TEXT("霸體 → green_super_armor"), Id == FName(TEXT("green_super_armor")));
     TestTrue(TEXT("無敵可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Invincible")), Id, Err));

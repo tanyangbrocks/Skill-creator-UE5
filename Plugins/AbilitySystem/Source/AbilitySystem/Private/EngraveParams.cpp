@@ -207,6 +207,12 @@ namespace
             S.Defs.Add(D);
             T.Add(TEXT("attach_status"), MoveTemp(S));
         }
+        {   // 附加增益：同樣多一個持續秒數（0＝用各增益的預設）
+            FEngraveParamSet S;
+            FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
+            S.Defs.Add(D);
+            T.Add(TEXT("attach_buff"), MoveTemp(S));
+        }
         return T;
     }
 

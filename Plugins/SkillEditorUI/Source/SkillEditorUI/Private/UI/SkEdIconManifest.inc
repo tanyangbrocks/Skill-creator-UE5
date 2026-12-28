@@ -157,6 +157,8 @@
 	{ "mod:attach_status:石化", "SkEd_155" },
 	{ "mod:attach_status:結凍", "SkEd_156" },
 	{ "mod:attach_status:霸體", "SkEd_157" },
+	{ "mod:attach_buff:無敵", "SkEd_153" },   // 附加增益沿用原本附加狀態的圖示（2026-12-28）
+	{ "mod:attach_buff:霸體", "SkEd_157" },
 	{ "mod:attach_status:麻痺", "SkEd_158" },
 	{ "mod:blue_chargeable", "SkEd_159" },
 	{ "mod:blue_multi", "SkEd_160" },

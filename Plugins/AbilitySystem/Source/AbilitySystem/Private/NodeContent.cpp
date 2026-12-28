@@ -233,7 +233,12 @@ const TArray<FName>& FNodeContentLowering::StatusOptions()
 {
     static const TArray<FName> V = { FName(TEXT("Stun")), FName(TEXT("Burn")), FName(TEXT("Bleed")), FName(TEXT("Petrify")),
         FName(TEXT("Fear")), FName(TEXT("Paralysis")), FName(TEXT("Frozen")), FName(TEXT("InstantDeath")),
-        FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Slow")) };
+        FName(TEXT("Slow")) };   // 2026-12-28：霸體、無敵這類正面狀態移到〔附加增益〕（BuffOptions）
+    return V;
+}
+const TArray<FName>& FNodeContentLowering::BuffOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")) };
     return V;
 }
 const TArray<FName>& FNodeContentLowering::ElementOptions()
@@ -345,7 +350,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     if (FEngraveParams::Find(M.Id) && !FEngraveParams::Validate(M.Id, M.Params, M.Points, OutError)) return false;
     if (Id == TEXT("attach_status"))
     {
-        if (!StatusOptions().Contains(M.Option)) { OutError = TEXT("「附加異常狀態」的狀態不在選單內"); return false; }
+        // 舊存檔的 attach_status＋霸體／無敵仍可解析（現在歸〔附加增益〕）
+        if (!StatusOptions().Contains(M.Option) && !BuffOptions().Contains(M.Option)) { OutError = TEXT("「附加異常狀態」的狀態不在選單內"); return false; }
         static const TMap<FName, FName> Map = {
             { FName(TEXT("Stun")), FName(TEXT("red_stun")) },         { FName(TEXT("Burn")), FName(TEXT("red_burn")) },
             { FName(TEXT("Bleed")), FName(TEXT("red_bleed")) },       { FName(TEXT("Petrify")), FName(TEXT("red_petrify")) },
@@ -354,6 +360,11 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
             { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) },
             { FName(TEXT("Slow")), FName(TEXT("red_slow")) } };
         Id = Map.FindRef(M.Option);
+    }
+    else if (Id == TEXT("attach_buff"))
+    {
+        if (!BuffOptions().Contains(M.Option)) { OutError = TEXT("「附加增益」的增益不在選單內"); return false; }
+        Id = (M.Option == TEXT("SuperArmor")) ? FName(TEXT("green_super_armor")) : FName(TEXT("green_invincible"));
     }
     else if (Id == TEXT("attach_element"))
     {

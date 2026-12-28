@@ -131,6 +131,8 @@ namespace SkEd
 			Mod M;
 			M.Id = ToStd(E.Id);
 			M.Option = E.Option.IsNone() ? std::string() : ToStd(E.Option);
+			// 舊存檔的〔附加狀態〕霸體／無敵 → 〔附加增益〕（2026-12-28 正面狀態分出來）
+			if (M.Id == "attach_status" && (M.Option == "SuperArmor" || M.Option == "Invincible")) M.Id = "attach_buff";
 			M.Points = static_cast<int>(E.Points + 0.5f);
 			M.Text = ToStd(E.Text);
 			for (const TPair<FName, FString>& KV : E.Params) M.Params[ToStd(KV.Key)] = ToStd(KV.Value);

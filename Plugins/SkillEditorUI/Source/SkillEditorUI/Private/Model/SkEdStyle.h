@@ -85,6 +85,7 @@ namespace SkEd
 			if (Has("white_")) return 0xFF4F9A;
 			if (Has("orange_")) return 0xFF9A3C;
 			if (Has("blue_")) return 0x5A8DFF;
+			if (Has("attach_buff")) return 0x5FCF8F;   // 附加增益歸綠色輔助
 			if (Has("red_") || Has("attach_")) return 0xFF5A5A;
 			if (Has("green_")) return 0x5FCF8F;
 			if (Has("purple_")) return 0xB07AFF;
