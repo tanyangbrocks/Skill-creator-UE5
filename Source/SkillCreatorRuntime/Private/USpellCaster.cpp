@@ -1752,6 +1752,10 @@ void USpellCaster::GetSkillTileState(const FSpellArray& Spell, FSkillTileState& 
         }
         if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel())) bUsable = false;
     }
+    // 開關切換：開著＝照常（而且隨時能關，不看 MP）；關著＝HUD 稍微變暗
+    Out.bToggle   = Cfg.bToggle;
+    Out.bToggleOn = Cfg.bToggle && S && Runner.CountByTag(S->Tag) > 0;
+    if (Out.bToggleOn) bUsable = true;
     Out.bUsable = bUsable;
 }
 

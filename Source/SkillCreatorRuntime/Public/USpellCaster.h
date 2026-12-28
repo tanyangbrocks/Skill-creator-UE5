@@ -96,6 +96,8 @@ public:
         float GatherPct = -1.f;
         int32 Charges = 1, MaxCharges = 1;
         bool  bStageRing = false;
+        bool  bToggle = false;     // 開關切換技能
+        bool  bToggleOn = false;   // 目前是開著的（被動正在跑）
     };
     void GetSkillTileState(const FSpellArray& Spell, FSkillTileState& Out) const;
     // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
