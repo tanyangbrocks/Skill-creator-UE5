@@ -55,7 +55,7 @@ struct FZoneBlockRule
 {
     uint64 OwnerKey = 0;     // 領域擁有者
     int32  Serial = 0;       // 生效順序（越大越晚）
-    int32  Priority = 0;     // 領域優先級＝放出它的技能的優先級＋優先級加成
+    int32  Priority = 0;     // 領域優先級＝放出它的技能的合併優先級（法則＞MP 層次＞屬性）＋優先級加成（只在前面平手時有用）
     FName  Key;              // "all"＝所有技能；"mp_all"／"mp:<key>"＝封鎖 MP；否則是元素／法則 Id
     int32  ManaPrio = 0;     // 放出這個領域的技能的 MP 類型優先級（封鎖 MP 時用它比較）
 };

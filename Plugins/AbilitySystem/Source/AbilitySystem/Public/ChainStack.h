@@ -97,4 +97,10 @@ namespace ChainPriority
     ABILITYSYSTEM_API int32 LawTier(FName LawId);
     // 一組刻印編號（law_*、elem_*）算出優先級：有法則取最高的法則等級；沒有法則：兩種以上屬性＝2、一種＝1、沒有＝0
     ABILITYSYSTEM_API int32 FromEngraveIds(const TArray<FName>& EngraveIds);
+
+    // ── 合併優先級（2026-12-28 你定案）：法則比所有能量層次都大；同階法則或都沒法則才看能量（MP）層次；最後才看屬性（複合＞單一＞無） ──
+    // 連鎖壓制、持續封鎖、領域優先級都用這個合併後的數字（領域的「優先級加成」點數也加在這裡，只在前面都平手時有用）。
+    ABILITYSYSTEM_API int32 LawTierOf(const TArray<FName>& EngraveIds);       // 最高法則等級，沒有法則 0
+    ABILITYSYSTEM_API int32 ElementTierOf(const TArray<FName>& EngraveIds);   // 兩種以上元素 2、一種 1、沒有 0（不管有沒有法則）
+    ABILITYSYSTEM_API int32 Compose(int32 LawTier, int32 ManaLayer, int32 ElementTier);   // 法則×10000＋MP 層次×100＋屬性
 }

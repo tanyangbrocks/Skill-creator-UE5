@@ -2099,7 +2099,7 @@ bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) co
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
     TArray<FName> Keys = FZoneRules::SkillKeysFromEngraveIds(Ids);
     Keys.Append(FZoneRules::MpKeysFromSpell(Spell));
-    return Zones->IsCastBlocked(*Me, Keys, ChainPriority::FromEngraveIds(Ids), SpellManaPrio(Spell), OutWhy);
+    return Zones->IsCastBlocked(*Me, Keys, ChainPriority::Compose(ChainPriority::LawTierOf(Ids), SpellManaPrio(Spell), ChainPriority::ElementTierOf(Ids)), SpellManaPrio(Spell), OutWhy);
 }
 
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
@@ -2107,7 +2107,8 @@ int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
     TArray<FName> Ids;
     for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
-    return ChainPriority::FromEngraveIds(Ids);
+    // 合併優先級：法則 > MP 層次 > 屬性（2026-12-28 你定案）
+    return ChainPriority::Compose(ChainPriority::LawTierOf(Ids), SpellManaPrio(Spell), ChainPriority::ElementTierOf(Ids));
 }
 
 TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const FSpellArray& Spell)
