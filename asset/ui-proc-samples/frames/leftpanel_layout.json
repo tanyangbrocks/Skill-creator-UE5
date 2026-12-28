@@ -1,0 +1,35 @@
+{
+ "source": "B_detail_left-panel_v1.png",
+ "size": [
+  1049,
+  1499
+ ],
+ "holes": [
+  {
+   "id": "hole1",
+   "kind": "rect",
+   "area_px": 925135,
+   "bbox_px": [
+    110,
+    142,
+    803,
+    1206
+   ],
+   "center_px": [
+    509.6,
+    745.6
+   ],
+   "bbox_norm": [
+    0.1049,
+    0.0947,
+    0.7655,
+    0.8045
+   ],
+   "center_norm": [
+    0.4858,
+    0.4974
+   ],
+   "aspect_h_over_w": 1.502
+  }
+ ]
+}

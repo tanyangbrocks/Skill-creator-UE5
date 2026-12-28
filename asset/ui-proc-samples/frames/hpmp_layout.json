@@ -1,0 +1,65 @@
+{
+ "source": "B_detail_HP-MP_v1.png",
+ "size": [
+  1254,
+  1254
+ ],
+ "holes": [
+  {
+   "id": "hole1",
+   "kind": "annulus",
+   "area_px": 269664,
+   "bbox_px": [
+    143,
+    144,
+    960,
+    953
+   ],
+   "center_px": [
+    624.2,
+    631.5
+   ],
+   "bbox_norm": [
+    0.114,
+    0.1148,
+    0.7656,
+    0.76
+   ],
+   "center_norm": [
+    0.4978,
+    0.5036
+   ],
+   "inner_radius_px": 353.185609538326,
+   "outer_radius_px": 489.3097096102567,
+   "inner_radius_norm_of_width": 0.2816,
+   "outer_radius_norm_of_width": 0.3902
+  },
+  {
+   "id": "hole2",
+   "kind": "circle",
+   "area_px": 397251,
+   "bbox_px": [
+    260,
+    257,
+    720,
+    711
+   ],
+   "center_px": [
+    620.5,
+    612.0
+   ],
+   "bbox_norm": [
+    0.2073,
+    0.2049,
+    0.5742,
+    0.567
+   ],
+   "center_norm": [
+    0.4948,
+    0.488
+   ],
+   "radius_px": 355.59657000088885,
+   "radius_norm_of_width": 0.2836
+  }
+ ]
+}
