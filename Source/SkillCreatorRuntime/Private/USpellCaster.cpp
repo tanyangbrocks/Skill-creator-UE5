@@ -2099,7 +2099,7 @@ bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) co
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
     TArray<FName> Keys = FZoneRules::SkillKeysFromEngraveIds(Ids);
     Keys.Append(FZoneRules::MpKeysFromSpell(Spell));
-    return Zones->IsCastBlocked(*Me, Keys, ChainPriority::FromEngraveIds(Ids), OutWhy);
+    return Zones->IsCastBlocked(*Me, Keys, ChainPriority::FromEngraveIds(Ids), SpellManaPrio(Spell), OutWhy);
 }
 
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)

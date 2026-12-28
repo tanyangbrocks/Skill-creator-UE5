@@ -56,7 +56,8 @@ struct FZoneBlockRule
     uint64 OwnerKey = 0;     // 領域擁有者
     int32  Serial = 0;       // 生效順序（越大越晚）
     int32  Priority = 0;     // 領域優先級＝放出它的技能的優先級＋優先級加成
-    FName  Key;              // "all"＝所有技能；否則是元素／法則 Id
+    FName  Key;              // "all"＝所有技能；"mp_all"／"mp:<key>"＝封鎖 MP；否則是元素／法則 Id
+    int32  ManaPrio = 0;     // 放出這個領域的技能的 MP 類型優先級（封鎖 MP 時用它比較）
 };
 
 class ABILITYSYSTEM_API FZoneRules
@@ -71,7 +72,10 @@ public:
     // 這條規則有沒有被壓制：別的擁有者有一條優先級更高、或同級但更晚生效的規則（被壓制的不消失，壓制解除就恢復）
     static bool IsSuppressed(const TArray<FZoneBlockRule>& Rules, int32 Index);
     // 技能被哪一條規則擋住（INDEX_NONE＝沒被擋）：規則沒被壓制、涵蓋這個技能、而且技能優先級「不高於」領域優先級
-    static int32 FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority);
+    // 封鎖 MP（Key 是 mp_all 或 mp:<key>）改比 MP 類型優先級（2026-12-28 你定案）：領域者釋放領域所用的 MP 優先級至少等於對象欲放技能所用的（取最高層），就封得住；
+    // 其他封鎖（所有技能、元素、法則）仍比技能優先級。
+    static int32 FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority, int32 SkillManaPrio = 0);
+    static bool  IsMpKey(FName RuleKey);
 
     static constexpr int32 MaxTargetsPerTrigger = 20;   // 每次觸發最多對幾個目標執行（超過的下次輪流）【我補的】
     static constexpr int32 MaxTickRunsPerStep   = 4;    // 一幀最多補跑幾個間隔（避免卡頓後一次爆發）

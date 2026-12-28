@@ -1,5 +1,6 @@
 #include "ZoneRules.h"
 #include "EngraveParams.h"
+#include "ManaPriority.h"
 
 namespace
 {
@@ -97,12 +98,18 @@ bool FZoneRules::IsSuppressed(const TArray<FZoneBlockRule>& Rules, int32 Index)
     return false;
 }
 
-int32 FZoneRules::FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority)
+bool FZoneRules::IsMpKey(FName RuleKey)
+{
+    return RuleKey == FName(TEXT("mp_all")) || RuleKey.ToString().StartsWith(TEXT("mp:"));
+}
+
+int32 FZoneRules::FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority, int32 SkillManaPrio)
 {
     int32 Best = INDEX_NONE;
     for (int32 i = 0; i < Rules.Num(); ++i)
     {
-        if (!KeyCovers(Rules[i].Key, SkillKeys) || SkillPriority > Rules[i].Priority || IsSuppressed(Rules, i)) continue;
+        if (!KeyCovers(Rules[i].Key, SkillKeys) || IsSuppressed(Rules, i)) continue;
+        if (IsMpKey(Rules[i].Key) ? !FManaPriority::AtLeast(Rules[i].ManaPrio, SkillManaPrio) : SkillPriority > Rules[i].Priority) continue;
         if (Best == INDEX_NONE || Rules[i].Priority > Rules[Best].Priority) Best = i;   // 回報優先級最高的那條（提示用）
     }
     return Best;

@@ -110,6 +110,15 @@ bool FZoneRulesBlockTest::RunTest(const FString&)
             FZoneRules::KeyCovers(TEXT("mp_all"), K) && FZoneRules::KeyCovers(TEXT("mp:mo_fa"), K) && !FZoneRules::KeyCovers(TEXT("mp:wu_dao"), K));
         TestFalse(TEXT("沒有 MP 消耗的技能不被「所有 MP」涵蓋"), FZoneRules::KeyCovers(TEXT("mp_all"), {}));
     }
+    {   // 封鎖 MP 改比 MP 類型優先級：領域者的 MP 至少等於對象技能的 MP 才封得住；技能優先級不影響
+        FZoneBlockRule R; R.OwnerKey = 1; R.Serial = 1; R.Priority = 0; R.Key = TEXT("mp_all"); R.ManaPrio = 2;
+        const TArray<FZoneBlockRule> Rules = { R };
+        const TArray<FName> K = { FName(TEXT("mp_any")) };
+        TestEqual(TEXT("領域 MP 2 封得住 MP 2 的技能（技能優先級再高也一樣）"), FZoneRules::FindBlocking(Rules, K, 9, 2), 0);
+        TestEqual(TEXT("封得住 MP 1 的技能"), FZoneRules::FindBlocking(Rules, K, 9, 1), 0);
+        TestEqual(TEXT("封不住 MP 3 的技能"), FZoneRules::FindBlocking(Rules, K, 0, 3), INDEX_NONE);
+        TestTrue(TEXT("mp 開頭的 Key 才算封鎖 MP"), FZoneRules::IsMpKey(TEXT("mp:mo_fa")) && FZoneRules::IsMpKey(TEXT("mp_all")) && !FZoneRules::IsMpKey(TEXT("fire")) && !FZoneRules::IsMpKey(TEXT("all")));
+    }
     {   // 優先級：技能優先級「不高於」領域才被擋（設計稿 §11.3）
         const TArray<FZoneBlockRule> R = { Rule(1, 1, 2, TEXT("fire")) };
         const TArray<FName> Fire = { FName(TEXT("fire")) };

@@ -134,17 +134,17 @@ bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bInclude
     return Dx * Dx + Dz * Dz <= R * R;
 }
 
-bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, FString& OutWhy) const
+bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, int32 SkillManaPrio, FString& OutWhy) const
 {
     // 先蒐集「蓋在這個人身上」的封鎖規則（含別人的領域之間的壓制判斷用）；自己的領域不擋自己
     TArray<FZoneBlockRule> Rules; TArray<const FZone*> Src;
     for (const FZone& Z : Zones)
     {
         if (Z.State.Config.BlockKey.IsNone() || !Covers(Z, Caster, false)) continue;
-        FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey;
+        FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey; R.ManaPrio = Z.ManaPrio;
         Rules.Add(R); Src.Add(&Z);
     }
-    const int32 Hit = FZoneRules::FindBlocking(Rules, SkillKeys, SkillPriority);
+    const int32 Hit = FZoneRules::FindBlocking(Rules, SkillKeys, SkillPriority, SkillManaPrio);
     if (Hit == INDEX_NONE) return false;
     const FZone& Z = *Src[Hit];
     OutWhy = FString::Printf(TEXT("領域封鎖：%s的「%s」封鎖了%s"), Z.OwnerActor.IsValid() ? *Z.OwnerActor->GetName() : TEXT("?"),

@@ -35,7 +35,7 @@ public:
 
     // 持續封鎖：這個人現在能不能放這個技能。被擋住回傳 true，OutWhy 寫原因（給玩家看的提示）。只擋新的發動。
     // 自己的領域不擋自己；領域之間的衝突見 FZoneRules::IsSuppressed。
-    bool IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, FString& OutWhy) const;
+    bool IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, int32 SkillManaPrio, FString& OutWhy) const;
 
     // 領域資訊 UI：現在影響這個人的領域（範圍內、對象符合；包含自己的）
     struct FZoneInfo
