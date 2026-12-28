@@ -122,7 +122,7 @@ AI 出初稿 → 我們的腳本整理成遊戲能用 → 電腦端自動匯入 
 ### 關於 CLAUDE.md 與給 GPT 的指示檔（2026-12-28）
 
 - **GPT 不會讀 `CLAUDE.md`**（那是 Claude Code 的慣例）。給 GPT 的指示放在：`docs/給GPT-素材任務.md`（完整說明）與 `asset/inbox/gpt/AGENTS.md`（短版，放在收件匣資料夾裡；據我所知 OpenAI 的 Codex 會讀 `AGENTS.md`，ChatGPT 對話則要你自己貼或讓它讀，我沒有查證）。
-- **`CLAUDE.md` 要不要改**：給 Claude 的部分，我建議**加一小段**（3～5 行）：「`asset/inbox/gpt/` 是素材收件匣，不要手動改收件匣裡的素材；驗收通過才搬進 `asset/icons/` 等正式資料夾；搬進去要同一個 commit 更新素材記錄表」，讓之後任何 Claude session 都遵守同一套規則。依你定的規則，改 `CLAUDE.md` 要你同意兩次，我**還沒改**，等你說。
+- **`CLAUDE.md` 要不要改**：給 Claude 的部分，我建議**加一小段**（3～5 行）：「`asset/inbox/gpt/` 是素材收件匣，不要手動改收件匣裡的素材；驗收通過才搬進 `asset/icons/` 等正式資料夾；搬進去要同一個 commit 更新素材記錄表」，讓之後任何 Claude session 都遵守同一套規則。**2026-12-28 你同意兩次，已加進 `CLAUDE.md`**（新增「素材收件匣」一節，放在「修改 CLAUDE.md」規則之前，沒動其他內容）。
 
 ## 六、分階段勾選
 
