@@ -120,5 +120,5 @@ mod 的其他類（藍、綠、橘修飾等）、calc、cmp、op、comp、flow�
 - Style A（見 `asset/inbox/gpt/UI-guide/STYLE-A.md`）。
 - 單一圖示一張、透明底 PNG、無文字、無外框；512×512，主體約占 70%，四周留光暈空間。
 - 檔名用本表的編號，例如 `SkEd_031_v1.png`，附同名 `.json`（task、item、tool、date、完整 prompt、style_ref、license_note）。
-- 先交第一優先 27 個，使用者看過質感再決定是否做第二、第三優先。
+- 先交第一優先 26 個，使用者看過質感再決定是否做第二、第三優先。
 - 光暈是否畫進圖，或交給程式疊加，要先與 GPT 說明：建議圖內只含發光的主體，外暈由程式加，這樣縮放時不會糊。
