@@ -101,4 +101,5 @@ struct FKnockbackSpec
     FVector2D Dir = FVector2D(1.0, 0.0);   // 水平方向（格座標 X、Z）；不必是單位向量
     float     ForceLevel  = 0.f;           // 擊退力 P（格）
     float     UpwardCoef  = 0.f;           // 上揚係數（爆炸類 0.25，其餘 0）
+    bool      bInterruptsCasting = false;  // 會不會打斷對方施放中的技能（2026-12-28：只有蓄力攻擊會；重攻擊與一般擊退不會）
 };

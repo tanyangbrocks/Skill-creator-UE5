@@ -1,4 +1,5 @@
 #include "USpecialStatusComponent.h"
+#include "USpellCaster.h"
 #include "UElementalAuraComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "AbilitySystemComponent.h"
@@ -73,6 +74,16 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
                                           IElementalTarget* Target)
 {
     if (!Effect) return;
+    // 免疫異常狀態（2026-12-28）：身上有對應類別的免疫，這個負面狀態就加不上去
+    {
+        const uint8 Need = AbnormalStatusClass::MaskOf(AbnormalStatusClass::Of(Effect->GetStatusId(), Effect->GetPolarity() == EAbnormalPolarity::Negative));
+        if (Need != 0)
+        {
+            uint8 Have = 0;
+            for (const auto& E : ActiveEffects) Have |= E->GetImmunityMask();
+            if ((Have & Need) != 0) return;
+        }
+    }
     IElementalTarget* T  = Target ? Target : CachedTarget;
     const FName Id       = Effect->GetStatusId();
     const bool bStack    = Effect->IsStackable();
@@ -115,8 +126,13 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
         if (UAbilitySystemComponent* ASC = FindASC(GetOwner()))
             if (LooseTag.IsValid()) ASC->AddLooseGameplayTag(LooseTag);
     }
+    // 會封鎖技能的控制類狀態（暈眩、結凍、石化…）加上去時，打斷施放中的技能（2026-12-28：擊退與重攻擊不再打斷，這類與蓄力攻擊仍會）；霸體與〔不可打斷〕擋得住（NotifyInterrupted 會判斷）
+    const bool bInterrupts = Effect->GetCannotCastSkills() && !bHasSuperArmor;
     ActiveEffects.Add(MoveTemp(Effect));
     RecalcAggregates();
+    if (bInterrupts)
+        if (AActor* Own = GetOwner())
+            if (USpellCaster* Caster = Own->FindComponentByClass<USpellCaster>()) Caster->NotifyInterrupted();
 }
 
 void USpecialStatusComponent::RemoveStatus(FName StatusId, IElementalTarget* Target)

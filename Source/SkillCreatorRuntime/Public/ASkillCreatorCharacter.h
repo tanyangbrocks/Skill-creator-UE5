@@ -428,7 +428,7 @@ private:
     float   KnockElapsed  = 0.f;
     float   KnockDone     = 0.f;                   // 已換算過的位移（格）
     void    TickKnockback(float DeltaTime);
-    void    ApplyMeleeKnockback(ICombatant* Target, float P);
+    void    ApplyMeleeKnockback(ICombatant* Target, float P, bool bInterrupts = false);   // bInterrupts：蓄力攻擊才會打斷對方施放中的技能
     virtual void RestoreHp(float Amount) override
     {
         if (CurrentHp <= 0.f) return;

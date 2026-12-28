@@ -248,6 +248,7 @@ private:
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
         float HotInterval = 1.f;
+        TArray<TPair<uint8, float>> Immunities;   // 免疫異常狀態：(類別位元 1 控制／2 減益／3 全部, 持續秒數)；結算時給施法者自己
         FChainStack::ENegateScope NegateScope = FChainStack::ENegateScope::None;   // 無效化（連鎖）：結算時把別人的層無效化           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const
         {

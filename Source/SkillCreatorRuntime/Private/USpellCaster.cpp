@@ -214,6 +214,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             for (const TPair<FName, float>& SelfSt : YellowMods.SelfStatuses)
                 if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(SelfSt.Key, SelfSt.Value))
                     Own->ApplyStatus(MoveTemp(Eff), Host->HostCombatant().AsElementalTarget());
+    bInterruptPending = false;   // 負面代價給自己的控制類狀態（暈眩、結凍…）不算被打斷，不然技能一施放就把自己取消了
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
     CurrentCastSpell   = MakeShared<FSpellArray>(Spell);
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
@@ -249,6 +250,8 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             };
             L.OnCancelled = [WeakThis, SpellCopy](bool bSuppressed)
             {
+                if (USpellCaster* Self = WeakThis.Get())
+                    if (!bSuppressed) Self->CooldownRemaining = FMath::Max(Self->CooldownRemaining, DeclareInterruptCooldown);   // 被技能無效化（或打斷）：發動失敗，短冷卻（2026-12-28）
                 if (USpellCaster* Self = WeakThis.Get())
                     UE_LOG(LogTemp, Log, TEXT("[Chain] %s 的「%s」%s，沒有結算（MP 不退）"), *GetNameSafe(Self->GetOwner()), *SpellCopy->Name, bSuppressed ? TEXT("被更高優先級的能力壓制") : TEXT("被無效化或打斷"));
             };
@@ -288,6 +291,11 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
     for (const FSpellMods::FHeal& H : Fx.Heals) ApplyHeal(H.Kind, H.Amount);
     for (const FSpellMods::FHeal& H : Fx.Hots)  ScheduleHot(H, Fx.HotDuration, Fx.HotInterval);
     ApplyGlobalEngravings(Spell);
+    if (!Fx.Immunities.IsEmpty())   // 免疫異常狀態：結算時給施法者自己
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const TPair<uint8, float>& Im : Fx.Immunities)
+                    Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
     if (Fx.NegateScope != FChainStack::ENegateScope::None)
     {
         // 無效化：宣告型從自己這一層往下找；即時型（沒有層）對現在開著的堆疊整個往下找（「即時型不可被連鎖，但可以連鎖別人」）
@@ -704,6 +712,14 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_immunity")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                const FName Sc = FEngraveParams::GetMenu(*PS, E.Params, TEXT("scope"));
+                M.Immunities.Add(TPair<uint8, float>(Sc == TEXT("all") ? 3 : (Sc == TEXT("debuff") ? 2 : 1), FMath::Max(1.f, E.CalculateEffect())));
+            }
+        }
         else if (Id == "red_negate")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))

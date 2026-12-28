@@ -257,9 +257,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("red_dot"),            TEXT("持續傷害"),     GC::Red, SC::Linear, 2.f, 5.f, 3);
         // 技能（奪取／複製）：參數＝奪取或複製（奪取 +2 點）；點數＝成功機率（每點 1%，上限 100）
         Add(TEXT("red_skill"),          TEXT("技能（奪取／複製）"), GC::Red, SC::Linear, 0.01f, 0.f, 8);
-        // 無效化（2026-12-28，連鎖系統用；設計稿 §11.4「無效化」要指定範圍，範圍越廣越貴）：這個技能結算時，把堆疊裡別人還沒結算的層無效化。
+        // 技能無效化（原「無效化」，2026-12-28 你定名；連鎖系統用；設計稿 §11.4「無效化」要指定範圍，範圍越廣越貴）：這個技能結算時，把堆疊裡別人還沒結算的層無效化。
         // 參數：範圍＝最上面一層（預設）／對方所有層（+4）。沒有點數欄。成本是我補的，待確認
-        Add(TEXT("red_negate"),         TEXT("無效化"),       GC::Red, SC::Linear, 0.f, 1.f, 6);
+        Add(TEXT("red_negate"),         TEXT("技能無效化"),   GC::Red, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
@@ -273,6 +273,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 模式（單次／持續）、種類（九項）、數量（＝點數）、持續秒數與頻率（只有持續模式）。基礎成本 2；持續模式額外 +3。
         // 效果值＝點數（Linear 1,0）。成本是我補的，待確認。
         Add(TEXT("green_heal"),          TEXT("回復"),     GC::Green, SC::Linear,     1.f,  0.f, 2);
+        // 免疫異常狀態（2026-12-28 你要求）：選單＝免疫控制類／減益類／所有異常狀態；點數＝持續秒數。對施法者自己，結算時生效。
+        // 控制類與減益類由我分類（見 AbnormalStatusEffects.h 的 AbnormalStatusClass）；暫時重傷（跛行、手傷…）是傷害的後果，不算在內。成本 6、免疫所有 +4 是我補的
+        Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);

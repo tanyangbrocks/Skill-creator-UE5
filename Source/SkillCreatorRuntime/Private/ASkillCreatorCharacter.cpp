@@ -2703,7 +2703,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
                 FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
             E->TakePhysicalDamage(PhysAtk, &Stats, nullptr, &HitInfo);
                 if (Sub) Sub->OnPlayerDealtDamage(PhysAtk);
-                ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio));   // 蓄力攻擊擊退 3~12 格
+                ApplyMeleeKnockback(E, Knockback::ChargedAttackP(ChargeRatio), /*bInterrupts=*/true);   // 蓄力攻擊擊退 3~12 格
                 OnAttackHit.Broadcast(EAttackType::Charged, E);
             }
         }
@@ -2712,7 +2712,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
 }
 
 // 近戰擊退：方向＝由玩家指向目標（水平），擊退力 P 走通用公式（質量、抗擊退、霸體）。
-void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P)
+void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P, bool bInterrupts)
 {
     if (!Target || P <= 0.f || !Target->IsAlive()) return;
     AActor* TA = Target->AsActor();
@@ -2721,6 +2721,7 @@ void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P)
     FKnockbackSpec Spec;
     Spec.Dir = FVector2D(D.X, D.Y);              // 世界 X→格座標 X、世界 Y→格座標 Z
     Spec.ForceLevel = P;
+    Spec.bInterruptsCasting = bInterrupts;
     FCombatResolver::ApplyKnockback(*Target, Spec);
 }
 

@@ -37,7 +37,8 @@ namespace AbnormalStatusId
     static const FName Rooted        = TEXT("Rooted");       // 紮根（行動封鎖、技能可用；被火傷或單次大傷害解除）
     static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
     static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
-    static const FName Slow          = TEXT("Slow");          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
+    static const FName Slow          = TEXT("Slow");
+    static const FName Immunity      = TEXT("Immunity");      // 免疫異常狀態（2026-12-28；正面）          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
     static const FName Ethereal        = TEXT("Ethereal");
@@ -367,6 +368,42 @@ public:
     float GetAttackPenalty()      const override { return 0.1f; }
     float GetSpeedPenalty()       const override { return 0.1f; }
     float GetAttackSpeedPenalty() const override { return 0.1f; }
+};
+
+// ── 異常狀態分類（2026-12-28；〔免疫異常狀態〕用，分類是我先分的、待你確認）──
+//  控制類：行動或技能被封鎖、被強制的狀態（暈眩、結凍、石化、麻痺、癱瘓、極度恐懼、紮根、硬直、封技、能量封印）
+//  減益類：其餘負面狀態（燒傷、流血、中毒、潮濕、凍傷、暗蝕、窒息、飢餓、恐懼、噩運、採掘疲勞、虛弱、著火、霧／黑、失明、凋零、沙塵、減速、即死…）
+//  暫時重傷（跛行、手傷、腦震盪、內傷）是傷害的後果，不受免疫影響；正面狀態不受影響
+namespace AbnormalStatusClass
+{
+    enum class EClass : uint8 { Control, Debuff, Injury, None };
+    inline EClass Of(FName Id, bool bNegative)
+    {
+        if (!bNegative) return EClass::None;
+        static const TSet<FName> Control = {
+            AbnormalStatusId::Dizzy, AbnormalStatusId::Frozen, AbnormalStatusId::Petrification, AbnormalStatusId::Paralysis, AbnormalStatusId::Cripple,
+            AbnormalStatusId::ExtremeFear, AbnormalStatusId::Rooted, AbnormalStatusId::Stagger, AbnormalStatusId::SkillSeal, AbnormalStatusId::EnergySeal };
+        static const TSet<FName> Injury = { AbnormalStatusId::Limp, AbnormalStatusId::HandInjury, AbnormalStatusId::Concussion, AbnormalStatusId::InternalInjury };
+        if (Control.Contains(Id)) return EClass::Control;
+        if (Injury.Contains(Id))  return EClass::Injury;
+        return EClass::Debuff;
+    }
+    inline uint8 MaskOf(EClass C) { return C == EClass::Control ? 1 : (C == EClass::Debuff ? 2 : 0); }
+}
+
+// 免疫異常狀態（正面）：持續期間內，施法者身上不會被加上對應類別的負面異常狀態（Mask 位元 1＝控制類、2＝減益類；全部＝3）。
+// 可疊：不同範圍各自一層，各自計時。
+class FImmunityStatus final : public FAbnormalStatusEffect
+{
+    uint8 Mask;
+public:
+    explicit FImmunityStatus(uint8 InMask, float Duration) : Mask(InMask) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Immunity; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("免疫異常狀態")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return 3; }
+    uint8 GetImmunityMask() const override { return Mask; }
 };
 
 // 減速（2026-12-28 使用者定案；取代舊的〔減速〕刻印）：可疊 10 層，每層移動速度 −10%，預設持續 5 秒（附加時可設定秒數）
