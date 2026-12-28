@@ -217,6 +217,8 @@ private:
         TMap<FName, float> StatusTime;
         // 附加標記（2026-12-28）：定義圖騰名稱；命中時在目標身上開始執行該定義圖騰。OwnerSpell＝所屬技能（ReadModsAll 才填，其餘用最近一次施放的技能）
         TArray<FName> Marks;
+        // 容器的定義圖騰（領域 P4）：投射物／範圍衝擊動作上選的定義；每個被命中的對象各執行一次（目前對象＝它）。空＝沒選
+        FName HitDefine;
         TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例

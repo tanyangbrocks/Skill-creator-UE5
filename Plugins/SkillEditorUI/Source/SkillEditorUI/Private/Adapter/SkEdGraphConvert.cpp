@@ -296,6 +296,7 @@ namespace SkEd
 			{
 				Out.MergedId = ToFName(A.Id);
 				Out.Option = ToFName(A.Option);
+				if ((A.Id == "act_projectile" || A.Id == "act_area") && !A.Param.empty()) Out.DefineName = ToFName(A.Param);   // 容器動作：命中／爆發時對對象執行的定義圖騰
 				return true;
 			}
 			Out.LegacyActionId = ToFName(A.Id);
@@ -539,6 +540,7 @@ namespace SkEd
 				{
 					A.Id = ToStd(Entry.MergedId);
 					A.Option = ToStd(Entry.Option);
+					if (!Entry.DefineName.IsNone()) A.Param = ToStd(Entry.DefineName);
 				}
 				else
 				{

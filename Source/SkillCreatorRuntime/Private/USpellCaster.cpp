@@ -758,6 +758,8 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 else M.Heals.Add(H);
             }
         }
+        else if (E.Category == EEngraveCategory::Action && !E.ChantText.IsEmpty() && (Id.ToString().StartsWith(TEXT("act_projectile")) || Id.ToString().StartsWith(TEXT("act_area"))))
+            M.HitDefine = FName(*E.ChantText);   // 容器動作選的定義圖騰（act_zone 另有自己的路徑，不在這裡）
         else if (Id == "green_mark")      { if (!E.ChantText.IsEmpty()) M.Marks.AddUnique(FName(*E.ChantText)); }
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
@@ -831,7 +833,7 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
     for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
     All.LocalEngravings.Append(Spell.GlobalEngravings);
     FSpellMods M = ReadMods(All);
-    if (M.Marks.Num() > 0) M.OwnerSpell = MakeShared<FSpellArray>(Spell);   // 只有有標記的才複製（HUD 每幀會讀）
+    if (M.Marks.Num() > 0 || !M.HitDefine.IsNone()) M.OwnerSpell = MakeShared<FSpellArray>(Spell);   // 只有有標記的才複製（HUD 每幀會讀）
     return M;
 }
 
@@ -1048,6 +1050,12 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
     {
         const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
         if (Owner.IsValid()) StartMark(Target, Def, *Owner);
+    }
+    // 容器事件（投射物命中、範圍衝擊爆發）：對被命中的對象執行動作上選的定義圖騰
+    if (!M.HitDefine.IsNone())
+    {
+        const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
+        if (Owner.IsValid()) RunDefineForEvent(*Owner, M.HitDefine, Target);
     }
     // 打斷：對方正在放的技能（含宣告型的宣告、詠唱）被打斷；「不可打斷」的施放中技能擋得住（NotifyInterrupted 在對方下一次 Tick 才判斷）
     if (M.bInterrupt && Target.AsActor())
