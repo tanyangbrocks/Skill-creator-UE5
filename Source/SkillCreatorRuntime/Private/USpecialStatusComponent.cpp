@@ -127,7 +127,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
             if (LooseTag.IsValid()) ASC->AddLooseGameplayTag(LooseTag);
     }
     // 會封鎖技能的控制類狀態（暈眩、結凍、石化…）加上去時，打斷施放中的技能（2026-12-28：擊退與重攻擊不再打斷，這類與蓄力攻擊仍會）；霸體與〔不可打斷〕擋得住（NotifyInterrupted 會判斷）
-    const bool bInterrupts = Effect->GetCannotCastSkills() && !bHasSuperArmor;
+    const bool bInterrupts = Effect->GetCannotCastSkills() && !bHasSuperArmor && Id != AbnormalStatusId::Stagger;   // 硬直是被擊退時附加的，擊退不打斷技能，所以硬直也不打斷
     ActiveEffects.Add(MoveTemp(Effect));
     RecalcAggregates();
     if (bInterrupts)
