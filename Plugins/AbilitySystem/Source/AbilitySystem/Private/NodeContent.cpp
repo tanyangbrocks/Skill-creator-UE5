@@ -156,7 +156,13 @@ namespace
                     TA.bActInserted = true;
                     TA.ManaTypeKey = A.ManaTypeKey;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Totem, TA));
+                    if (ActId == FName(TEXT("act_zone")) && A.DefineName.IsNone())
+                    {
+                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：領域還沒有選定義圖騰（領域裡發生的事由定義圖騰決定）"), *Where)));
+                        bOk = false;
+                    }
                     FEngravingBlockArgs EA; EA.EngraveId = ActId; EA.Points = 0.f;
+                    if (!A.DefineName.IsNone()) EA.Text = A.DefineName.ToString();   // 容器動作（領域）：定義圖騰名稱走 Text → ChantText
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
                 }
             }

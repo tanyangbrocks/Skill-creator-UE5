@@ -57,13 +57,13 @@ int32 FChainStack::NegateBelow(int32 AboveIndex, uint64 CasterKey, ENegateScope 
 {
     if (Scope == ENegateScope::None) return 0;
     int32 Count = 0;
-    for (int32 i = FMath::Min(AboveIndex, Layers.Num()) - 1; i >= 0; --i)
+    const int32 Start = FMath::Min(AboveIndex, Layers.Num()) - 1;
+    for (int32 i = Start; i >= 0; --i)
     {
         FChainLayer& L = Layers[i];
-        if (L.OwnerKey == CasterKey || L.bResolved || L.bNegated || L.bSuppressed) continue;
-        CancelLayer(L, false);
-        ++Count;
-        if (Scope == ENegateScope::Top) break;
+        const bool bValid = !(L.OwnerKey == CasterKey || L.bResolved || L.bNegated || L.bSuppressed);
+        if (bValid) { CancelLayer(L, false); ++Count; }
+        if (Scope == ENegateScope::Top) break;   // 只看緊鄰的一層，不往更下面找
     }
     return Count;
 }

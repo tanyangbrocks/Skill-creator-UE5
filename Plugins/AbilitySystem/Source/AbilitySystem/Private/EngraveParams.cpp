@@ -122,8 +122,48 @@ namespace
         }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
-            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), { { FName(TEXT("top")), TEXT("最上面一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 } }, TEXT("top")));
+            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), { { FName(TEXT("top")), TEXT("緊鄰的上一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 } }, TEXT("top")));
             T.Add(TEXT("red_negate"), MoveTemp(S));
+        }
+        // ════ 領域修飾（2026-12-28，docs/plan-zone-container.md；數值都是我補的，待確認）════
+        auto MakeNum = [](const TCHAR* Key, const TCHAR* Label, float Min, float Max, float Default, FName WhenKey = NAME_None, FName WhenValue = NAME_None) -> FEngraveParamDef
+        {
+            FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Number; D.Min = Min; D.Max = Max; D.Default = Default; D.ShowWhenKey = WhenKey; D.ShowWhenValue = WhenValue; return D;
+        };
+        {   // 領域範圍：半徑（格，隨 Grain 縮放）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("radius"), TEXT("半徑（格）"), 1.f, 60.f, 8.f));
+            T.Add(TEXT("zone_range"), MoveTemp(S));
+        }
+        {   // 領域位置：生成在施放點／施放者身上跟著走（+1）／鎖定目標跟著走（+2）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("anchor"), TEXT("位置"), { { FName(TEXT("place")), TEXT("固定在施放位置"), 0 }, { FName(TEXT("caster")), TEXT("跟著施放者"), 1 }, { FName(TEXT("target")), TEXT("跟著目標"), 2 } }, TEXT("place")));
+            T.Add(TEXT("zone_anchor"), MoveTemp(S));
+        }
+        {   // 領域存續：限時（秒）／開關（再按一次解除，+2）／持續扣 MP（+2；沒 MP 就消失）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("存續"), { { FName(TEXT("timed")), TEXT("限時"), 0 }, { FName(TEXT("toggle")), TEXT("開關（再按一次解除）"), 2 }, { FName(TEXT("mp")), TEXT("持續扣 MP（沒有就消失）"), 2 } }, TEXT("timed")));
+            S.Defs.Add(MakeNum(TEXT("seconds"), TEXT("秒數"), 1.f, 600.f, 10.f, TEXT("mode"), TEXT("timed")));
+            T.Add(TEXT("zone_lifetime"), MoveTemp(S));
+        }
+        {   // 領域對象：哪些實體算「領域事件的對象」
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), { { FName(TEXT("enemy")), TEXT("敵人"), 0 }, { FName(TEXT("ally")), TEXT("友方"), 0 }, { FName(TEXT("all")), TEXT("所有實體"), 1 }, { FName(TEXT("self")), TEXT("只有施放者"), 0 } }, TEXT("enemy")));
+            T.Add(TEXT("zone_target"), MoveTemp(S));
+        }
+        {   // 領域觸發：每隔幾秒對範圍內每個對象執行一次／進入時／離開時
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("when"), TEXT("觸發"), { { FName(TEXT("tick")), TEXT("每隔一段時間"), 0 }, { FName(TEXT("enter")), TEXT("進入時"), 0 }, { FName(TEXT("exit")), TEXT("離開時"), 0 } }, TEXT("tick")));
+            S.Defs.Add(MakeNum(TEXT("interval"), TEXT("間隔（秒）"), 0.25f, 60.f, 1.f, TEXT("when"), TEXT("tick")));
+            T.Add(TEXT("zone_trigger"), MoveTemp(S));
+        }
+        {   // 持續封鎖：封鎖領域內的人施放哪類技能（全部／某元素／某法則）；點數＝優先級加成（領域優先級不高於技能優先級時封不住）
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Opts; Opts.Add({ FName(TEXT("all")), TEXT("所有技能"), 4 });
+            for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+            S.Defs.Add(MakeMenu(TEXT("block"), TEXT("封鎖"), MoveTemp(Opts), TEXT("all")));
+            S.Defs.Add(MakePoints(TEXT("優先級加成"), 0.f, 10.f, 0.f));
+            T.Add(TEXT("zone_block"), MoveTemp(S));
         }
         {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
             FEngraveParamSet S;

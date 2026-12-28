@@ -44,6 +44,7 @@ struct FActionEntry
     // 選單換了，圖騰基礎能力點、等級門檻、MP 消耗都跟著換（依選單項查舊動作刻印與圖騰庫）。MergedId 非空時優先。
     FName        MergedId;
     FName        Option;
+    FName        DefineName;      // 容器動作（領域 act_zone…）：要對容器事件執行的定義圖騰名稱（2026-12-28）；空＝未選
     FName        ManaTypeKey;     // 舊動作刻印：此圖騰插槽注入的 MP 類型（遷移自舊存檔時帶入；None＝未指定）
     TArray<FModifierEntry> Mods;
 };

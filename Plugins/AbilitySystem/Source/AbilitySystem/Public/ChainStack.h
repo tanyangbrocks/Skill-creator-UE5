@@ -65,8 +65,9 @@ public:
 
     // ── 無效化 ──
     enum class ENegateScope : uint8 { None, Top, AllOpponent };
-    // 從 AboveIndex 往下（不含它自己；AboveIndex＝Depth() 表示整個堆疊）找「別人」的層並無效化：
-    //  Top＝最靠近的那一層；AllOpponent＝所有別人的層。已結算與已被無效的不算。回傳無效了幾層
+    // 從 AboveIndex 往下（不含它自己；AboveIndex＝Depth() 表示整個堆疊）無效化「別人」的層：
+    //  Top＝只看緊鄰的上一層（AboveIndex−1）：是別人的、還沒結算也沒被無效，才無效；是自己的或已經無效就沒有作用（2026-12-28 你定案：緊鄰的一層）；
+    //  AllOpponent＝所有別人的層（不含自己的）。已結算與已被無效的不算。回傳無效了幾層
     int32 NegateBelow(int32 AboveIndex, uint64 CasterKey, ENegateScope Scope);
     // 指定擁有者的所有還沒結算的層被取消（被打斷）；回傳取消了幾層
     int32 CancelOwner(uint64 OwnerKey);

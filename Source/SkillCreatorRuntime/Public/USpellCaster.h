@@ -183,6 +183,13 @@ public:
     void SetHost(ISpellCasterHost* InHost) { HostPtr = InHost; }
     bool IsPlayerCaster() const { const ICombatant* C = GetHostCombatant(); return C && C->GetCreatureKind() == ECreatureKind::Player; }   // 戰鬥統計只算玩家的施法
     ICombatant* GetHostCombatant() const { ISpellCasterHost* H = GetHost(); return H ? &H->HostCombatant() : nullptr; }
+
+    // 容器事件（領域 P2，docs/plan-zone-container.md）：對事件對象執行一次定義圖騰——原點＝事件對象的位置，
+    // 「目前對象」＝事件對象（ForEach 目前實體的同一欄），所以定義裡的〔附加狀態〕等動作會作用在它身上。
+    // 回傳是否開始執行。對象身上的實體查詢（EntityByIdFn）目前只找得到對施法者敵對的實體。
+    bool RunDefineForEvent(const FSpellArray& Spell, FName DefineName, ICombatant& EventEntity);
+    // 領域的 MP 維持費：成功扣到回傳 true；不夠（或被封印能量）回傳 false，領域會消失
+    bool PayZoneUpkeep(float Mp);
 private:
     ISpellCasterHost* HostPtr = nullptr;
     // 動作需要的武器類別有沒有持有（沒要求的動作一律 true）；沒持有時該步驟不執行
@@ -211,6 +218,8 @@ private:
         TMap<FName, float> StatusTime;
         // 附加標記（2026-12-28）：定義圖騰名稱；命中時在目標身上開始執行該定義圖騰。OwnerSpell＝所屬技能（ReadModsAll 才填，其餘用最近一次施放的技能）
         TArray<FName> Marks;
+        // 容器的定義圖騰（領域 P4）：投射物／範圍衝擊動作上選的定義；每個被命中的對象各執行一次（目前對象＝它）。空＝沒選
+        FName HitDefine;
         TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
@@ -303,6 +312,9 @@ private:
                               AVoxelWorldActor* VW);
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
+    void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
+    bool IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const;   // 持續封鎖：人在別人的封鎖領域裡放不出這個技能   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
+    int32 ZoneEventSerial = 0;
 
     // 轉接層（Private/SpellHost/）需要的世界物件
     FSpellHostEnv MakeHostEnv() const;

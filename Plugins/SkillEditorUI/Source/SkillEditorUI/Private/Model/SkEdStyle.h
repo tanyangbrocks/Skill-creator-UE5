@@ -57,12 +57,28 @@ namespace SkEd
 			return Table;
 		}
 
+		// 特殊修飾的種類（2026-12-28）：回傳 "technique"／"projectile"／"zone"／"summon"／"mark"，一般修飾回傳空字串
+		inline std::string SpecialModKind(const std::string& ModId)
+		{
+			auto Has = [&ModId](const char* Prefix) { return ModId.rfind(Prefix, 0) == 0; };
+			if (ModId == "white_pen" || ModId == "green_reflect" || ModId == "green_tracking" || Has("blue_track_")) return "projectile";
+			if (Has("tech_")) return "technique";
+			if (Has("zone_")) return "zone";
+			if (Has("summon_")) return "summon";
+			if (Has("mark_")) return "mark";
+			return "";
+		}
+
 		// 修飾 id 的前綴決定顏色（與原型的 modColor 相同；attach_* 歸紅色侵略類）
 		inline uint32_t ModColor(const std::string& ModId)
 		{
 			auto Has = [&ModId](const char* Prefix) { return ModId.rfind(Prefix, 0) == 0; };
 			// 投射物修飾（青）：穿透、軌跡記錄、軌跡回播、反彈、追蹤；戰技修飾（赭）目前沒有刻印（2026-12-27）
 			if (ModId == "white_pen" || ModId == "green_reflect" || ModId == "green_tracking" || Has("blue_track_")) return 0x35D6C4;
+			if (Has("tech_")) return 0xC98A4B;     // 戰技修飾（赭）
+			if (Has("zone_")) return 0x4FA3E8;     // 領域修飾（天藍）
+			if (Has("summon_")) return 0x8FCB5A;   // 召喚物修飾（草綠）
+			if (Has("mark_")) return 0xE06FA0;     // 標記修飾（粉）
 			if (Has("yellow_chant")) return 0xB07AFF;   // 詠唱歸紫色額外操作（2026-12-28；編號仍是 yellow_chant）
 			if (Has("white_")) return 0xFF4F9A;
 			if (Has("orange_")) return 0xFF9A3C;

@@ -2,6 +2,8 @@
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UChainSubsystem.h"
+#include "UZoneSubsystem.h"
+#include "ZoneRules.h"
 #include "UPhenomenonSubsystem.h"
 #include "Knockback.h"
 #include "ICombatant.h"
@@ -191,6 +193,18 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     {
         if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：能量封印，不能消耗法力"));
         return false;
+    }
+
+    // 持續封鎖（領域修飾，設計稿 §11.3）：人在別人的封鎖領域裡、技能的元素或法則被封鎖、技能優先級不高於領域，就放不出來（還沒扣 MP、不進連鎖）。只擋新的發動
+    if (bNewSession)
+    {
+        FString BlockWhy;
+        if (IsBlockedByZone(Spell, BlockWhy))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Zone] %s 放不出「%s」：%s"), *GetNameSafe(Host->HostActor()), *Spell.Name, *BlockWhy);
+            if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), BlockWhy);
+            return false;
+        }
     }
 
     // 宣告型：連鎖堆疊結算中或已達深度上限就不能宣告（還沒扣 MP）；太遠就不加入連鎖，照一般宣告窗口蓄力
@@ -793,6 +807,8 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 else M.Heals.Add(H);
             }
         }
+        else if (E.Category == EEngraveCategory::Action && !E.ChantText.IsEmpty() && (Id.ToString().StartsWith(TEXT("act_projectile")) || Id.ToString().StartsWith(TEXT("act_area"))))
+            M.HitDefine = FName(*E.ChantText);   // 容器動作選的定義圖騰（act_zone 另有自己的路徑，不在這裡）
         else if (Id == "green_mark")      { if (!E.ChantText.IsEmpty()) M.Marks.AddUnique(FName(*E.ChantText)); }
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
@@ -866,7 +882,7 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
     for (const FSpellSlot& S : Spell.Slots) All.LocalEngravings.Append(S.LocalEngravings);
     All.LocalEngravings.Append(Spell.GlobalEngravings);
     FSpellMods M = ReadMods(All);
-    if (M.Marks.Num() > 0) M.OwnerSpell = MakeShared<FSpellArray>(Spell);   // 只有有標記的才複製（HUD 每幀會讀）
+    if (M.Marks.Num() > 0 || !M.HitDefine.IsNone()) M.OwnerSpell = MakeShared<FSpellArray>(Spell);   // 只有有標記的才複製（HUD 每幀會讀）
     return M;
 }
 
@@ -973,6 +989,58 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     MarkRuns.Add(Run);
 }
 
+bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName, ICombatant& EventEntity)
+{
+    AActor* EA = EventEntity.AsActor();
+    if (!EA || !EventEntity.IsAlive()) return false;
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
+    const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
+    if (!Code || Code->IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Zone] 技能「%s」找不到定義圖騰「%s」（或內容是空的），領域事件沒有效果"), *Spell.Name, *DefineName.ToString());
+        return false;
+    }
+    TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
+    if (!Ctx) return false;
+    Ctx->OwnerTag = FName(*FString::Printf(TEXT("zone_ev_%d"), ++ZoneEventSerial));
+    Ctx->DefineDepth = 1;
+    const FVector Pos = GridToVec(EventEntity.GetPosition());
+    Ctx->FixedOrigin = Pos;
+    Ctx->CurrentIterEntity = FEntityInfo{ EventEntity.AsElementalTarget()->GetEntityId(), Pos, EventEntity.GetHp(), EventEntity.GetMaxHp(),
+                                          EventEntity.GetEntityMp(), EventEntity.GetEntityMaxMp() };
+    Runner.Submit(MoveTemp(Ctx), 0.f);
+    return true;
+}
+
+bool USpellCaster::PayZoneUpkeep(float Mp)
+{
+    ISpellCasterHost* Host = GetHost();
+    if (!Host || Host->HostCannotUseMana()) return false;
+    return Host->HostTryConsumeMana(TMap<FName, float>(), Mp);
+}
+
+void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
+{
+    // 領域是容器：設定來自領域修飾（沒放就用預設），效果是動作上選的定義圖騰（名稱存在 act_zone 刻印的 ChantText）。
+    // 生效後是世界規則，不進連鎖；放領域這一步已經走過宣告窗口、連鎖與技能無效化。
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ISpellCasterHost* Host = GetHost();
+    if (!Zones || !Host || !CurrentCastSpell.IsValid()) return;
+    FName Define;
+    for (const FEngraveData& E : Slot.LocalEngravings)
+        if (E.EngraveId == FName(TEXT("act_zone")) && !E.ChantText.IsEmpty()) Define = FName(*E.ChantText);
+    const FZoneConfig Cfg = FZoneConfig::FromEngravings(Slot.LocalEngravings);
+    AActor* Anchor = nullptr;
+    if (Cfg.Anchor == EZoneAnchor::Target)
+    {
+        UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+        if (ICombatant* T = Reg ? Reg->FindAnyAt(Origin, &Host->HostCombatant()) : nullptr) Anchor = T->AsActor();
+    }
+    FGridPos Center = Origin;
+    if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell));
+}
+
 void USpellCaster::TickMarks()
 {
     if (MarkRuns.IsEmpty()) return;
@@ -1031,6 +1099,12 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
     {
         const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
         if (Owner.IsValid()) StartMark(Target, Def, *Owner);
+    }
+    // 容器事件（投射物命中、範圍衝擊爆發）：對被命中的對象執行動作上選的定義圖騰
+    if (!M.HitDefine.IsNone())
+    {
+        const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
+        if (Owner.IsValid()) RunDefineForEvent(*Owner, M.HitDefine, Target);
     }
     // 打斷：對方正在放的技能（含宣告型的宣告、詠唱）被打斷；「不可打斷」的施放中技能擋得住（NotifyInterrupted 在對方下一次 Tick 才判斷）
     if (M.bInterrupt && Target.AsActor())
@@ -1352,6 +1426,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteDisplacement(ActionId, Slot, VW);
     else if (ActionId == "act_summon_entity")
         ExecuteSummon(Slot, Origin, VW);
+    else if (ActionId == "act_zone")
+        ExecuteZone(Slot, Origin);
     else if (ActionId == "act_domain_activate")
         ExecuteDomain(Slot, Origin, VW);
     // act_passive_tick → no-op on OnCast
@@ -1944,6 +2020,17 @@ bool USpellCaster::IsCastingNoInterrupt() const
 bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
 {
     return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
+}
+
+bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const
+{
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ICombatant* Me = GetHostCombatant();
+    if (!Zones || !Me) return false;
+    TArray<FName> Ids;
+    for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
+    for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
+    return Zones->IsCastBlocked(*Me, FZoneRules::SkillKeysFromEngraveIds(Ids), ChainPriority::FromEngraveIds(Ids), OutWhy);
 }
 
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)

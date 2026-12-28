@@ -105,6 +105,7 @@ FNodeContentSaveData FNodeContentSaveData::FromContents(const FSpellGraphContent
             FActionSave AS;
             AS.Expr           = CsSaveExpr(A.Expr);
             AS.LegacyActionId = A.LegacyActionId;
+            AS.DefineName = A.DefineName;
             AS.MergedId       = A.MergedId;
             AS.Option         = A.Option;
             AS.ManaTypeKey    = A.ManaTypeKey;
@@ -146,6 +147,7 @@ bool FNodeContentSaveData::ToContents(const FNodeContentSaveData& Data, FSpellGr
             FActionEntry A;
             if (!CsLoadExpr(AS.Expr, A.Expr, FString::Printf(TEXT("%s第 %d 個動作"), *Node, a + 1), OutError)) return false;
             A.LegacyActionId = AS.LegacyActionId;
+            A.DefineName = AS.DefineName;
             A.MergedId       = AS.MergedId;
             A.Option         = AS.Option;
             A.ManaTypeKey    = AS.ManaTypeKey;

@@ -296,9 +296,11 @@ namespace SkEd
 			{
 				Out.MergedId = ToFName(A.Id);
 				Out.Option = ToFName(A.Option);
+				if ((A.Id == "act_projectile" || A.Id == "act_area") && !A.Param.empty()) Out.DefineName = ToFName(A.Param);   // 容器動作：命中／爆發時對對象執行的定義圖騰
 				return true;
 			}
 			Out.LegacyActionId = ToFName(A.Id);
+			if (A.Id == "act_zone") Out.DefineName = ToFName(A.Param);   // 領域容器：選的定義圖騰名稱
 			return true;
 		}
 	}
@@ -538,12 +540,14 @@ namespace SkEd
 				{
 					A.Id = ToStd(Entry.MergedId);
 					A.Option = ToStd(Entry.Option);
+					if (!Entry.DefineName.IsNone()) A.Param = ToStd(Entry.DefineName);
 				}
 				else
 				{
 					// 舊存檔可能直接用舊動作刻印編號（例如 act_area_fan）；換成合併形式（act_area＋fan）
 					const std::string Legacy = ToStd(Entry.LegacyActionId);
 					A.Id = Legacy;
+					if (!Entry.DefineName.IsNone()) A.Param = ToStd(Entry.DefineName);
 					for (const char* Family : { "act_summon", "act_area", "act_projectile", "act_technique" })
 					{
 						const std::string Prefix = std::string(Family) + "_";
