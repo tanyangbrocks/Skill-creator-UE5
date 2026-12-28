@@ -229,6 +229,11 @@ private:
         // 臨時強化（綠）：(屬性鍵, 增加比例 0～1, 持續秒數)；結算時給施法者自己
         struct FTempBoost { FName Attr; float Pct = 0.f; float Sec = 0.f; };
         TArray<FTempBoost> TempBoosts;
+        // 增益（偏折護盾、隱匿、加速時流、飛翔）：(狀態 Id, 持續秒數)；結算時給施法者自己
+        TArray<TPair<FName, float>> SelfBuffs;
+        // 吸收（模式 0 護盾／1 生命／2 MP, 比例, 秒數）、反傷與吸血（比例, 秒數）：結算時給施法者自己
+        struct FRatioBuff { uint8 Mode = 0; float Ratio = 0.f; float Sec = 0.f; };
+        TArray<FRatioBuff> Absorbs, ThornsBuffs, LifestealBuffs;
         // 無效化堆疊外的範圍（2026-12-28）：next 對方的下一次攻擊／held 對方正在持續的所有能力／held_elem 某屬性的（HeldKey）；None＝沒有
         FName OutOfStackScope; FName HeldKey;
         // 標記修飾：存續秒數（0＝到目標死亡）與疊層上限

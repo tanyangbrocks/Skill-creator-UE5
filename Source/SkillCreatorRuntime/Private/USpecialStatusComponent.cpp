@@ -240,8 +240,10 @@ void USpecialStatusComponent::ProcessEffects(float DeltaTime)
     UAbilitySystemComponent* ASC = FindASC(GetOwner());
     for (int32 i = ActiveEffects.Num() - 1; i >= 0; --i)
     {
-        ActiveEffects[i]->OnProcess(DeltaTime, CachedTarget);
-        ActiveEffects[i]->RemainingDuration -= DeltaTime;
+        // 加速時流：自己身上其他狀態的計時流速 ×(1＋加成)；加速時流自己照真實時間
+        const float EffDt = ActiveEffects[i]->GetTimeFlowBonus() > 0.f ? DeltaTime : DeltaTime * (1.f + TimeFlowBonus);
+        ActiveEffects[i]->OnProcess(EffDt, CachedTarget);
+        ActiveEffects[i]->RemainingDuration -= EffDt;
         if (ActiveEffects[i]->RemainingDuration <= 0.f)
         {
             const FName ExpiredId       = ActiveEffects[i]->GetStatusId();
@@ -366,6 +368,8 @@ void USpecialStatusComponent::RecalcAggregates()
     bool bBasicRes = false, bAdvRes = false, bNoNear = false, bNoHeal = false;
     float JumpPen = 0.f, ThrowPen = 0.f, MaxHpPen = 0.f, HealPen = 0.f;
     bool bNoSprintRoll = false, bNoGuard = false;
+    bool bDeflect = false, bStealth = false, bFlight = false;
+    float Flow = 0.f, Thorns = 0.f, Steal = 0.f, Absorb[3] = { 0.f, 0.f, 0.f };
 
     if (ElementalAura)
     {
@@ -404,6 +408,13 @@ void USpecialStatusComponent::RecalcAggregates()
         HealPen     += E->GetHealingPenalty();
         bNoSprintRoll |= E->GetBlocksSprintRoll();
         bNoGuard      |= E->GetBlocksGuard();
+        bDeflect |= E->GetDeflects();
+        bStealth |= E->GetStealthed();
+        bFlight  |= E->GetGrantsFlight();
+        Flow     += E->GetTimeFlowBonus();
+        Thorns   += E->GetThornsRatio();
+        Steal    += E->GetLifestealRatio();
+        for (uint8 m = 0; m < 3; ++m) Absorb[m] += E->GetAbsorbRatio(m);
     }
 
     // 霸體覆蓋所有行動/技能封鎖
@@ -413,6 +424,13 @@ void USpecialStatusComponent::RecalcAggregates()
         bNoSkills = false;
     }
 
+    bDeflects      = bDeflect;
+    bStealthed     = bStealth;
+    bGrantsFlight  = bFlight;
+    TimeFlowBonus  = Flow;
+    ThornsRatio    = FMath::Min(1.f, Thorns);
+    LifestealRatio = FMath::Min(1.f, Steal);
+    for (uint8 m = 0; m < 3; ++m) AbsorbRatio[m] = FMath::Min(1.f, Absorb[m]);
     TotalSpeedPenalty       = Spd;
     TotalDamageTakenBonus   = DmgBonus;
     TotalDefensePenalty     = FMath::Min(1.f, DefPen);

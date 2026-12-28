@@ -39,6 +39,14 @@ namespace AbnormalStatusId
     static const FName Dust          = TEXT("Dust");          // 沙塵（命中率 −30%）
     static const FName Mirror        = TEXT("Mirror");        // 鏡像（正面；幻象反應）
     static const FName Slow          = TEXT("Slow");
+    // 增益（2026-12-28；尾端追加）
+    static const FName Deflect       = TEXT("Deflect");       // 偏折護盾
+    static const FName Stealth       = TEXT("Stealth");       // 隱匿
+    static const FName TimeHaste     = TEXT("TimeHaste");     // 加速時流
+    static const FName Flight        = TEXT("Flight");        // 飛翔
+    static const FName Absorb        = TEXT("Absorb");        // 吸收（護盾／生命／MP 三種各自一個）
+    static const FName Thorns        = TEXT("Thorns");        // 反傷
+    static const FName Lifesteal     = TEXT("Lifesteal");     // 吸血
     static const FName Immunity      = TEXT("Immunity");      // 免疫異常狀態（2026-12-28；正面）          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
@@ -405,6 +413,81 @@ public:
     bool  IsStackable()    const override { return true; }
     int32 GetMaxStacks()   const override { return 3; }
     uint8 GetImmunityMask() const override { return Mask; }
+};
+
+// ── 增益（2026-12-28 你定案；docs/設定-增益狀態.md）──────────────────────────────
+// 偏折護盾：預設 6 秒；正前方 120° 內的投射物被偏折（反射方向，不造成傷害）；範圍衝擊與近戰不受影響；不疊
+class FDeflectStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FDeflectStatus(float Duration = 6.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Deflect; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("偏折護盾")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  GetDeflects()    const override { return true; }
+};
+// 隱匿：預設 10 秒；偵測距離縮到 1/4；自己出手（會造成傷害的技能）或受傷就解除；不疊
+class FStealthStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FStealthStatus(float Duration = 10.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Stealth; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("隱匿")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  GetStealthed()   const override { return true; }
+};
+// 加速時流：預設 5 秒；自己的計時（技能冷卻、其他狀態的倒數）流速 ×1.5；MP 消耗不變；不疊。自己的倒數照真實時間
+class FTimeHasteStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FTimeHasteStatus(float Duration = 5.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::TimeHaste; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("加速時流")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    float GetTimeFlowBonus() const override { return 0.5f; }
+};
+// 飛翔：預設 10 秒；期間可以進行飛行；時間到若還在飛就落下。原本就能飛的實體沒有效果；不疊
+class FFlightStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FFlightStatus(float Duration = 10.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Flight; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("飛翔")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  GetGrantsFlight() const override { return true; }
+};
+// 反傷（綠色修飾〔反傷〕）：期間內，受到傷害的 Ratio 反彈給攻擊者（真實傷害，不會再被反傷）；不疊（再套用刷新時間）
+class FThornsStatus final : public FAbnormalStatusEffect
+{
+    float Ratio;
+public:
+    FThornsStatus(float InRatio, float Duration) : Ratio(InRatio) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Thorns; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("反傷")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    float GetThornsRatio() const override { return Ratio; }
+};
+// 吸血（綠色修飾〔吸血〕）：期間內，造成傷害的 Ratio 轉成自己的生命
+class FLifestealStatus final : public FAbnormalStatusEffect
+{
+    float Ratio;
+public:
+    FLifestealStatus(float InRatio, float Duration) : Ratio(InRatio) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Lifesteal; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("吸血")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    float GetLifestealRatio() const override { return Ratio; }
+};
+// 吸收（綠色修飾〔吸收〕）：期間內，受到傷害的 Ratio 轉成護盾（Mode 0）／生命（1）／MP（2）；三種模式各自一個狀態
+class FAbsorbStatus final : public FAbnormalStatusEffect
+{
+    uint8 Mode; float Ratio;
+public:
+    FAbsorbStatus(uint8 InMode, float InRatio, float Duration) : Mode(InMode), Ratio(InRatio) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return FName(*(FString(TEXT("Absorb_")) + FString::FromInt(Mode))); }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("吸收")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    float GetAbsorbRatio(uint8 M) const override { return M == Mode ? Ratio : 0.f; }
 };
 
 // 臨時強化（2026-12-28 你定案，綠色修飾〔臨時強化〕；正面）：持續期間內，某個戰鬥屬性增加指定的百分比（以套用當下的數值為基準），到期還原。

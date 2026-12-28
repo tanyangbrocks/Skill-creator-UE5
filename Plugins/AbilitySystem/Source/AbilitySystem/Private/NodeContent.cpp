@@ -238,7 +238,7 @@ const TArray<FName>& FNodeContentLowering::StatusOptions()
 }
 const TArray<FName>& FNodeContentLowering::BuffOptions()
 {
-    static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")) };
+    static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Deflect")), FName(TEXT("Stealth")), FName(TEXT("TimeHaste")), FName(TEXT("Flight")) };
     return V;
 }
 const TArray<FName>& FNodeContentLowering::ElementOptions()
@@ -364,7 +364,11 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     else if (Id == TEXT("attach_buff"))
     {
         if (!BuffOptions().Contains(M.Option)) { OutError = TEXT("「附加增益」的增益不在選單內"); return false; }
-        Id = (M.Option == TEXT("SuperArmor")) ? FName(TEXT("green_super_armor")) : FName(TEXT("green_invincible"));
+        static const TMap<FName, FName> BuffMap = {
+            { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) },
+            { FName(TEXT("Deflect")), FName(TEXT("green_deflect")) },        { FName(TEXT("Stealth")), FName(TEXT("green_stealth")) },
+            { FName(TEXT("TimeHaste")), FName(TEXT("green_time_haste")) },   { FName(TEXT("Flight")), FName(TEXT("green_flight")) } };
+        Id = BuffMap.FindRef(M.Option);
     }
     else if (Id == TEXT("attach_element"))
     {

@@ -749,7 +749,8 @@ void ANPCCharacter::Tick(float DeltaTime)
     {
         for (TActorIterator<ASkillCreatorCharacter> It(GetWorld()); It; ++It)
         {
-            if (It->IsAlive() && static_cast<float>(GridPosition.EuclideanDistance(It->GetPosition())) <= WorldScale::Units(Behavior.AggroRangeUnits))
+            const float StealthMult = (It->GetSpecialStatusComp() && It->GetSpecialStatusComp()->bStealthed) ? 0.25f : 1.f;   // 隱匿：偵測距離 1/4（2026-12-28）
+            if (It->IsAlive() && static_cast<float>(GridPosition.EuclideanDistance(It->GetPosition())) <= WorldScale::Units(Behavior.AggroRangeUnits) * StealthMult)
             {
                 Disposition = ENPCDisposition::Hostile;
                 HostileCooldownRemaining = HostileCooldownDuration;

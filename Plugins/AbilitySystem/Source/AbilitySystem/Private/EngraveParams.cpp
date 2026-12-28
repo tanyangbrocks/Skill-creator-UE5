@@ -133,6 +133,25 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 吸收（綠）：受到傷害轉成護盾／生命／MP；百分比；持續秒數（我補的）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("轉成"), { { FName(TEXT("shield")), TEXT("護盾"), 0 }, { FName(TEXT("hp")), TEXT("生命"), 0 }, { FName(TEXT("mp")), TEXT("MP"), 0 } }, TEXT("shield")));
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("受到傷害的（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_absorb"), MoveTemp(S));
+        }
+        {   // 反傷（綠）：幾秒內反彈受到傷害的幾 %
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("反彈受到傷害的（%）"), 1.f, 100.f, 30.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 8.f));
+            T.Add(TEXT("green_thorns"), MoveTemp(S));
+        }
+        {   // 吸血（綠，原本的空刻印）：幾秒內把造成傷害的幾 % 轉成生命
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("造成傷害轉成生命（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_lifesteal"), MoveTemp(S));
+        }
         {   // 臨時強化（綠）：屬性、增加百分比、持續秒數；沒有點數欄
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("attr"), TEXT("屬性"), {

@@ -45,6 +45,14 @@ public:
     float TotalLuckPenalty         = 0.f;   // 幸運值懲罰加總
     float TotalMiningSpeedPenalty  = 0.f;   // 採掘速度懲罰，已 clamp [0,0.9]
     // 正面
+    // 增益聚合（2026-12-28）
+    bool  bDeflects        = false;   // 偏折護盾
+    bool  bStealthed       = false;   // 隱匿
+    bool  bGrantsFlight    = false;   // 飛翔：允許飛行
+    float TimeFlowBonus    = 0.f;     // 加速時流：自己的計時流速加成（0.5＝×1.5）
+    float ThornsRatio      = 0.f;     // 反傷比例（多個取加總，上限 1）
+    float LifestealRatio   = 0.f;     // 吸血比例（加總，上限 1）
+    float AbsorbRatio[3]   = { 0.f, 0.f, 0.f };   // 吸收：護盾／生命／MP（各自加總，上限 1）
     float TotalAttackBonus         = 0.f;   // 攻擊增益（正面狀態）
     float TotalDefenseBonus        = 0.f;   // 防禦增益（正面狀態）
     bool  bHasSuperArmor           = false; // 霸體：蓋掉所有行動/技能封鎖

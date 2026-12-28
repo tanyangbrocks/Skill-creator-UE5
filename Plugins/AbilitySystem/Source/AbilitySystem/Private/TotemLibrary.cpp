@@ -293,6 +293,14 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 該技能的 MP 類型優先級要至少等於對方領域的 MP 類型優先級，否則對那個領域沒作用。成本 6 是我補的，待確認
         // 臨時強化（綠，2026-12-28 你定案）：選一個戰鬥屬性，輸入增加幾%（以套用當下的數值為基準），持續一段時間後還原；結算時給自己。
         // 參數：屬性（選單）、百分比（1～100，預設 20）、持續秒數（1～600，預設 10——你只說了「臨時」，秒數是我補的）。成本是我補的，待確認
+        // ── 增益（2026-12-28 你採用；〔附加增益〕選單的新選項，docs/設定-增益狀態.md）：成本是我補的，待確認 ──
+        Add(TEXT("green_deflect"),       TEXT("偏折護盾"), GC::Green, SC::Linear, 0.f, 0.f, 6);
+        Add(TEXT("green_stealth"),       TEXT("隱匿"),     GC::Green, SC::Linear, 0.f, 0.f, 7);
+        Add(TEXT("green_time_haste"),    TEXT("加速時流"), GC::Green, SC::Linear, 0.f, 0.f, 8);
+        Add(TEXT("green_flight"),        TEXT("飛翔"),     GC::Green, SC::Linear, 0.f, 0.f, 8);
+        // 吸收／反傷（吸血已有 green_lifesteal 空刻印，這次接上執行端）：多參數，沒有點數欄；持續秒數是我補的（你只說了百分比）
+        Add(TEXT("green_absorb"),        TEXT("吸收"),     GC::Green, SC::Linear, 0.f, 0.f, 6);
+        Add(TEXT("green_thorns"),        TEXT("反傷"),     GC::Green, SC::Linear, 0.f, 0.f, 5);
         Add(TEXT("green_temp_boost"),    TEXT("臨時強化"), GC::Green, SC::Linear, 0.f, 0.f, 5);
         Add(TEXT("green_zone_resist"),   TEXT("抵擋領域"), GC::Green, SC::Linear,     1.f,  0.f, 6);
         Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);

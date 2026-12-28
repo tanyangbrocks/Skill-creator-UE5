@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ElementType.h"
+#include "UObject/WeakObjectPtrTemplates.h"
+class AActor;
 
 // 攻擊者資訊（2026-12-24；傷害管線簽章新增的尾端選用參數）
 // 由 FCombatResolver::MakeAttackerInfo 從攻擊者實體填入；沒有攻擊者實體的傷害（環境火、持續傷害 DoT 等）傳 nullptr，
@@ -45,4 +47,5 @@ struct FAttackerInfo
     float HitRatePenalty = 0.f;      // 命中率懲罰（沙塵）；只影響物理傷害的命中判定
     TArray<ESkillElementType> Elements;
     FDamageHitLocation Hit;                // 命中位置（選用）；沒有＝不分部位
+    TWeakObjectPtr<AActor> SourceActor;    // 攻擊者（反傷、吸血用；沒有＝不知道是誰）
 };

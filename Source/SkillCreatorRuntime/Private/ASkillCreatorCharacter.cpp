@@ -577,6 +577,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+    if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
     {
@@ -1671,8 +1672,14 @@ void ASkillCreatorCharacter::EndSprint()
     }
 }
 
+bool ASkillCreatorCharacter::CanFly() const
+{
+    return bNaturalFlight || (SpecialStatusComp && SpecialStatusComp->bGrantsFlight);
+}
+
 void ASkillCreatorCharacter::ToggleFlight()
 {
+    if (!IsFlying() && !CanFly()) return;   // 不能飛（沒有〔飛翔〕增益）
     if (IsFlying())
     {
         MovementState = EPlayerMovementState::Grounded;

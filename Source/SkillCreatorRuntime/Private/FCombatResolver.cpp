@@ -12,6 +12,7 @@
 #include "Knockback.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "USpellCaster.h"
+#include "ISpellCasterHost.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
@@ -36,13 +37,41 @@ static bool IsTargetInWater(ICombatant& Target)
 }
 
 // 受傷後通知（2026-12-25）：紮根（Rooted）被火元素傷害或單次傷害 ≥ 最大生命 20% 解除
-static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem)
+// 2026-12-28 增益：隱匿受傷解除；吸收（受到傷害的一部分轉成護盾／生命／MP）；反傷（反彈給攻擊者）；攻擊者的吸血（造成傷害轉成生命）。
+// SourceActor＝攻擊者（沒有資料傳 nullptr，反傷與吸血就不會觸發）
+static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem, AActor* SourceActor = nullptr)
 {
     if (Final <= 0.f) return;
-    USpecialStatusComponent* SS = T.GetSpecialStatusComp();
-    if (!SS || !SS->HasStatus(AbnormalStatusId::Rooted)) return;
-    if (Elem == ESkillElementType::Fire || Final >= T.GetMaxHp() * Phenomenon::RootBreakHpRatio)
-        SS->RemoveStatus(AbnormalStatusId::Rooted, T.AsElementalTarget());
+    UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (USpecialStatusComponent* SS = T.GetSpecialStatusComp())
+    {
+        if (SS->bStealthed) SS->RemoveStatus(AbnormalStatusId::Stealth, T.AsElementalTarget());   // 隱匿：受傷解除
+        // 吸收：0 護盾（沿用 ActionBus 的 DamageShield 濾鏡）、1 生命、2 MP
+        if (AActor* Own = T.AsActor())
+        {
+            if (SS->AbsorbRatio[1] > 0.f) T.RestoreHp(Final * SS->AbsorbRatio[1]);
+            if (SS->AbsorbRatio[0] > 0.f || SS->AbsorbRatio[2] > 0.f)
+                if (USpellCaster* SC = Own->FindComponentByClass<USpellCaster>())
+                    if (ISpellCasterHost* Host = SC->GetHost())
+                    {
+                        if (SS->AbsorbRatio[2] > 0.f) Host->HostRefundMana(Final * SS->AbsorbRatio[2]);
+                        if (SS->AbsorbRatio[0] > 0.f) Host->HostActionBus().RegisterFilter("DamageShield", "Cancel", false, Final * SS->AbsorbRatio[0], 0.f);
+                    }
+        }
+        // 反傷：反彈給攻擊者（真實傷害；反彈的傷害不帶攻擊者，所以不會再被反傷、吸血）
+        if (SS->ThornsRatio > 0.f && SourceActor && Reg)
+            if (ICombatant* Src = Reg->FindByActor(SourceActor))
+                if (Src != &T && Src->IsAlive()) FCombatResolver::DealTrueDamage(*Src, Final * SS->ThornsRatio);
+        if (SS->HasStatus(AbnormalStatusId::Rooted) && (Elem == ESkillElementType::Fire || Final >= T.GetMaxHp() * Phenomenon::RootBreakHpRatio))
+            SS->RemoveStatus(AbnormalStatusId::Rooted, T.AsElementalTarget());
+    }
+    // 攻擊者的吸血：造成傷害的一部分轉成自己的生命
+    if (SourceActor && Reg)
+        if (ICombatant* Src = Reg->FindByActor(SourceActor))
+            if (Src != &T && Src->IsAlive())
+                if (USpecialStatusComponent* SrcSS = Src->GetSpecialStatusComp())
+                    if (SrcSS->LifestealRatio > 0.f) Src->RestoreHp(Final * SrcSS->LifestealRatio);
 }
 
 // ── 身體部位（2026-12-26；docs/設定-身體部位.md）─────────────────────────────
@@ -172,6 +201,7 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
     FAttackerInfo Info;
     Info.AttackPenalty = Attacker.GetStatusAttackPenalty();
     Info.HitRatePenalty = Attacker.GetStatusHitRatePenalty();
+    Info.SourceActor = const_cast<ICombatant&>(Attacker).AsActor();
     if (const UElementalAuraComponent* Aura = Attacker.GetAuraComp())
         Aura->GetElementSet(Info.Elements);
     return Info;
@@ -376,7 +406,7 @@ void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillEl
     const float Final = Amount * (1.f - Resistance);
     if (Final <= 0.f) return;
     Target.ApplyFinalDamage(Final);
-    NotifyDamageTaken(Target, Final, Elem);
+    NotifyDamageTaken(Target, Final, Elem, Caster ? const_cast<ICombatant*>(Caster)->AsActor() : nullptr);
 }
 
 bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FCharacterStats* Atk,
@@ -415,7 +445,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
     Target.ApplyFinalDamage(Final);
-    NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
     return true;
 }
@@ -443,7 +473,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
     Target.ApplyFinalDamage(Final);
-    NotifyDamageTaken(Target, Final, ESkillElementType::None);
+    NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
 }
 
@@ -506,7 +536,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     Final = FMath::Max(0.f, Final);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
     Target.ApplyFinalDamage(Final);
-    NotifyDamageTaken(Target, Final, Elem);
+    NotifyDamageTaken(Target, Final, Elem, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
 }
 

@@ -339,6 +339,24 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    // 增益、吸收、反傷、吸血：結算時給施法者自己（2026-12-28）
+    if (ISpellCasterHost* BH = GetHost())
+        if (USpecialStatusComponent* Own = BH->HostCombatant().GetSpecialStatusComp())
+        {
+            IElementalTarget* OwnT = BH->HostCombatant().AsElementalTarget();
+            for (const TPair<FName, float>& B : Fx.SelfBuffs)
+            {
+                if (B.Key == AbnormalStatusId::Deflect)        Own->ApplyStatus(MakeUnique<FDeflectStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::Stealth)   Own->ApplyStatus(MakeUnique<FStealthStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::TimeHaste) Own->ApplyStatus(MakeUnique<FTimeHasteStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::Flight)    Own->ApplyStatus(MakeUnique<FFlightStatus>(B.Value), OwnT);
+            }
+            for (const FSpellMods::FRatioBuff& B : Fx.Absorbs)        Own->ApplyStatus(MakeUnique<FAbsorbStatus>(B.Mode, B.Ratio, B.Sec), OwnT);
+            for (const FSpellMods::FRatioBuff& B : Fx.ThornsBuffs)    Own->ApplyStatus(MakeUnique<FThornsStatus>(B.Ratio, B.Sec), OwnT);
+            for (const FSpellMods::FRatioBuff& B : Fx.LifestealBuffs) Own->ApplyStatus(MakeUnique<FLifestealStatus>(B.Ratio, B.Sec), OwnT);
+            // 隱匿：自己出手（會造成傷害的技能）就解除
+            if (Own->bStealthed && SpellDealsDamage(Spell)) Own->RemoveStatus(AbnormalStatusId::Stealth, OwnT);
+        }
     if (!Fx.TempBoosts.IsEmpty())   // 臨時強化：結算時給施法者自己
         if (ISpellCasterHost* H = GetHost())
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
@@ -778,6 +796,36 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_combo_break") M.bInterrupt = true;
         else if (Id == "mark_duration") { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkDuration = FEngraveParams::GetNumber(*PS, E.Params, TEXT("seconds")); }
         else if (Id == "mark_stacks")   { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkStacks = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("stacks"))), 1, MaxMarkStacksPerTarget); }
+        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight")
+        {
+            // 〔附加增益〕選單的新選項：持續秒數＝刻印的 duration 參數（0＝各增益的預設：偏折 6、隱匿 10、加速時流 5、飛翔 10）
+            float D = 0.f;
+            if (const FString* Dv = E.Params.Find(TEXT("duration"))) D = FMath::Clamp(FCString::Atof(**Dv), 0.f, 600.f);
+            if (D <= 0.f) D = (Id == "green_deflect") ? 6.f : (Id == "green_time_haste") ? 5.f : 10.f;
+            const FName StatusId = (Id == "green_deflect") ? AbnormalStatusId::Deflect : (Id == "green_stealth") ? AbnormalStatusId::Stealth
+                                 : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : AbnormalStatusId::Flight;
+            M.SelfBuffs.Add(TPair<FName, float>(StatusId, D));
+        }
+        else if (Id == "green_absorb" || Id == "green_thorns" || Id == "green_lifesteal")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FRatioBuff B;
+                B.Ratio = FMath::Clamp(FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")), 0.f, 100.f) / 100.f;
+                B.Sec   = FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration"));
+                if (B.Ratio > 0.f && B.Sec > 0.f)
+                {
+                    if (Id == "green_absorb")
+                    {
+                        const FName Mode = FEngraveParams::GetMenu(*PS, E.Params, TEXT("mode"));
+                        B.Mode = Mode == TEXT("mp") ? 2 : (Mode == TEXT("hp") ? 1 : 0);
+                        M.Absorbs.Add(B);
+                    }
+                    else if (Id == "green_thorns") M.ThornsBuffs.Add(B);
+                    else                           M.LifestealBuffs.Add(B);
+                }
+            }
+        }
         else if (Id == "green_temp_boost")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -1860,7 +1908,12 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     if (CooldownRemaining > 0.f)
-        CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
+        {
+            // 加速時流：自己的冷卻倒數流速 ×(1＋加成)
+            float Flow = 1.f;
+            if (ICombatant* Me = GetHostCombatant()) if (USpecialStatusComponent* SS = Me->GetSpecialStatusComp()) Flow += SS->TimeFlowBonus;
+            CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime * Flow);
+        }
     if (DeclareRemaining > 0.f)
         DeclareRemaining = FMath::Max(0.f, DeclareRemaining - DeltaTime);
 

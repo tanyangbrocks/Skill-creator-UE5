@@ -362,6 +362,21 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         BD.Params.Add(TEXT("block"), TEXT("fire"));
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
+    {   // 增益選單新增四項、吸收／反傷／吸血（2026-12-28）
+        TestEqual(TEXT("增益選單 6 項"), FNodeContentLowering::BuffOptions().Num(), 6);
+        for (const FName& O : FNodeContentLowering::BuffOptions())
+            TestTrue(*FString::Printf(TEXT("增益 %s 可解析成存在的刻印"), *O.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+        TestTrue(TEXT("飛翔 → green_flight"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")), Id, Err) && Id == FName(TEXT("green_flight")));
+        for (const TCHAR* RId : { TEXT("green_absorb"), TEXT("green_thorns"), TEXT("green_lifesteal") })
+        {
+            FModifierEntry R = Mod(RId, 0);
+            TestTrue(*FString::Printf(TEXT("%s 預設可解析"), RId), FNodeContentLowering::ResolveModifier(R, Id, Err) && Id == FName(RId));
+            R.Params.Add(TEXT("percent"), TEXT("101"));
+            TestFalse(*FString::Printf(TEXT("%s 百分比超過 100：失敗"), RId), FNodeContentLowering::ResolveModifier(R, Id, Err));
+        }
+        FModifierEntry Ab = Mod(TEXT("green_absorb"), 0); Ab.Params.Add(TEXT("mode"), TEXT("nope"));
+        TestFalse(TEXT("吸收的轉換對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ab, Id, Err));
+    }
     {   // 臨時強化（綠）：屬性選單＋百分比＋持續秒數
         FModifierEntry Tb = Mod(TEXT("green_temp_boost"), 0);
         TestTrue(TEXT("臨時強化預設可解析"), FNodeContentLowering::ResolveModifier(Tb, Id, Err) && Id == FName(TEXT("green_temp_boost")));
