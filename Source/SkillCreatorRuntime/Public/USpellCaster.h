@@ -309,7 +309,8 @@ private:
                               AVoxelWorldActor* VW);
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
-    void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
+    void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
+    bool IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const;   // 持續封鎖：人在別人的封鎖領域裡放不出這個技能   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem
     int32 ZoneEventSerial = 0;
 
     // 轉接層（Private/SpellHost/）需要的世界物件

@@ -6,6 +6,7 @@
 #include "UZoneSubsystem.generated.h"
 
 class AActor;
+class ICombatant;
 class USpellCaster;
 struct FSpellArray;
 
@@ -22,7 +23,20 @@ public:
 
     // 放一個領域。同一位擁有者、同一個技能、同一個定義＝已經有就刷新壽命（開關式則是再按一次解除）。
     // 超過每位擁有者 3 個／世界 32 個時，擠掉最舊的。AnchorActor 只有「跟著目標」才用。
-    void SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor);
+    void SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor, int32 SpellPriority);
+
+    // 持續封鎖：這個人現在能不能放這個技能。被擋住回傳 true，OutWhy 寫原因（給玩家看的提示）。只擋新的發動。
+    // 自己的領域不擋自己；領域之間的衝突見 FZoneRules::IsSuppressed。
+    bool IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, FString& OutWhy) const;
+
+    // 領域資訊 UI：現在影響這個人的領域（範圍內、對象符合；包含自己的）
+    struct FZoneInfo
+    {
+        FString SpellName, OwnerName, BlockText;
+        float   TimeLeft = -1.f;   // <0＝不是限時
+        bool    bMine = false, bBlockSuppressed = false;
+    };
+    TArray<FZoneInfo> GetZonesAffecting(const ICombatant& Who) const;
 
     int32 NumZones() const { return Zones.Num(); }
 
@@ -42,7 +56,9 @@ private:
         FZoneState                   State;
         float                        UpkeepAccum = 0.f;   // Life＝Mp：累積到 1 秒就扣一次維持費
         int32                        Serial = 0;
+        int32                        Priority = 0;        // 放出它的技能的優先級＋持續封鎖的加成
     };
+    bool Covers(const FZone& Z, const ICombatant& Who, bool bIncludeOwn) const;   // 這個人是不是在這個領域的範圍內、而且是領域的對象
     TArray<FZone> Zones;
     int32 SerialCounter = 0;
 };

@@ -50,9 +50,27 @@ struct ABILITYSYSTEM_API FZoneState
     void Init(const FZoneConfig& C) { Config = C; Remaining = C.Seconds; TickAccum = 0.f; RotateCursor = 0; Members.Reset(); }
 };
 
+// 持續封鎖（設計稿 §11.3）：一個「蓋在某個人身上的」封鎖規則（呼叫端先篩好：在範圍內、對象符合、不是自己的領域）
+struct FZoneBlockRule
+{
+    uint64 OwnerKey = 0;     // 領域擁有者
+    int32  Serial = 0;       // 生效順序（越大越晚）
+    int32  Priority = 0;     // 領域優先級＝放出它的技能的優先級＋優先級加成
+    FName  Key;              // "all"＝所有技能；否則是元素／法則 Id
+};
+
 class ABILITYSYSTEM_API FZoneRules
 {
 public:
+    // 技能帶的元素／法則 Id（小寫，例如 fire、time）：由刻印編號 elem_／law_ 去掉前綴
+    static TArray<FName> SkillKeysFromEngraveIds(const TArray<FName>& EngraveIds);
+    // 封鎖規則的 Key 是否涵蓋這個技能
+    static bool KeyCovers(FName RuleKey, const TArray<FName>& SkillKeys);
+    // 這條規則有沒有被壓制：別的擁有者有一條優先級更高、或同級但更晚生效的規則（被壓制的不消失，壓制解除就恢復）
+    static bool IsSuppressed(const TArray<FZoneBlockRule>& Rules, int32 Index);
+    // 技能被哪一條規則擋住（INDEX_NONE＝沒被擋）：規則沒被壓制、涵蓋這個技能、而且技能優先級「不高於」領域優先級
+    static int32 FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority);
+
     static constexpr int32 MaxTargetsPerTrigger = 20;   // 每次觸發最多對幾個目標執行（超過的下次輪流）【我補的】
     static constexpr int32 MaxTickRunsPerStep   = 4;    // 一幀最多補跑幾個間隔（避免卡頓後一次爆發）
     static constexpr int32 MaxZonesPerOwner     = 3;    // 每位擁有者同時最多幾個領域【我補的】

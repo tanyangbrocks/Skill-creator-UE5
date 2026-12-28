@@ -180,6 +180,18 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // Phase C-2：能量封印 → 無法消耗任何 MP（施法本身也取消）
     if (Host->HostCannotUseMana()) return false;
 
+    // 持續封鎖（領域修飾，設計稿 §11.3）：人在別人的封鎖領域裡、技能的元素或法則被封鎖、技能優先級不高於領域，就放不出來（還沒扣 MP、不進連鎖）。只擋新的發動
+    if (bNewSession)
+    {
+        FString BlockWhy;
+        if (IsBlockedByZone(Spell, BlockWhy))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Zone] %s 放不出「%s」：%s"), *GetNameSafe(Host->HostActor()), *Spell.Name, *BlockWhy);
+            if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), BlockWhy);
+            return false;
+        }
+    }
+
     // 宣告型：連鎖堆疊結算中或已達深度上限就不能宣告（還沒扣 MP）；太遠就不加入連鎖，照一般宣告窗口蓄力
     UChainSubsystem::EJoin JoinState = UChainSubsystem::EJoin::Open;
     UChainSubsystem* Chain = (bNewSession && Spell.ActivationType == EAbilityActivationType::Declare) ? UChainSubsystem::Get(this) : nullptr;
@@ -975,7 +987,7 @@ void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
     }
     FGridPos Center = Origin;
     if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
-    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor);
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell));
 }
 
 void USpellCaster::TickMarks()
@@ -1934,6 +1946,17 @@ bool USpellCaster::IsCastingNoInterrupt() const
 bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
 {
     return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
+}
+
+bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const
+{
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ICombatant* Me = GetHostCombatant();
+    if (!Zones || !Me) return false;
+    TArray<FName> Ids;
+    for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
+    for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
+    return Zones->IsCastBlocked(*Me, FZoneRules::SkillKeysFromEngraveIds(Ids), ChainPriority::FromEngraveIds(Ids), OutWhy);
 }
 
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)

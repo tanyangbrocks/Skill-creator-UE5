@@ -91,4 +91,34 @@ bool FZoneRulesStepTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneRulesBlockTest, "AbilitySystem.Zone.Block",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FZoneRulesBlockTest::RunTest(const FString&)
+{
+    auto Rule = [](uint64 Owner, int32 Serial, int32 Prio, const TCHAR* Key) { FZoneBlockRule R; R.OwnerKey = Owner; R.Serial = Serial; R.Priority = Prio; R.Key = FName(Key); return R; };
+    {   // 技能的元素／法則 Id
+        const TArray<FName> K = FZoneRules::SkillKeysFromEngraveIds({ TEXT("elem_fire"), TEXT("law_time"), TEXT("white_dmg"), TEXT("elem_fire") });
+        TestTrue(TEXT("取出 fire、time，重複與其他刻印不算"), K.Num() == 2 && K.Contains(FName(TEXT("fire"))) && K.Contains(FName(TEXT("time"))));
+        TestTrue(TEXT("all 涵蓋沒有元素的技能；fire 不涵蓋沒元素的技能"), FZoneRules::KeyCovers(TEXT("all"), {}) && !FZoneRules::KeyCovers(TEXT("fire"), {}) && FZoneRules::KeyCovers(TEXT("fire"), K));
+    }
+    {   // 優先級：技能優先級「不高於」領域才被擋（設計稿 §11.3）
+        const TArray<FZoneBlockRule> R = { Rule(1, 1, 2, TEXT("fire")) };
+        const TArray<FName> Fire = { FName(TEXT("fire")) };
+        TestEqual(TEXT("優先級 1 的火技能被優先級 2 的領域擋住"), FZoneRules::FindBlocking(R, Fire, 1), 0);
+        TestEqual(TEXT("同級也擋（不高於）"), FZoneRules::FindBlocking(R, Fire, 2), 0);
+        TestEqual(TEXT("更高優先級無視封鎖"), FZoneRules::FindBlocking(R, Fire, 3), INDEX_NONE);
+        TestEqual(TEXT("水技能不在封鎖對象裡"), FZoneRules::FindBlocking(R, { FName(TEXT("water")) }, 1), INDEX_NONE);
+    }
+    {   // 領域對領域：高的壓制低的、同級後生效的優先、同一個人的不互相壓制
+        TArray<FZoneBlockRule> R = { Rule(1, 1, 2, TEXT("fire")), Rule(2, 2, 3, TEXT("all")) };
+        TestTrue(TEXT("優先級高的壓制低的"), FZoneRules::IsSuppressed(R, 0) && !FZoneRules::IsSuppressed(R, 1));
+        TestEqual(TEXT("被壓制的封鎖不生效，只剩 all"), FZoneRules::FindBlocking(R, { FName(TEXT("fire")) }, 1), 1);
+        R = { Rule(1, 1, 2, TEXT("fire")), Rule(2, 2, 2, TEXT("fire")) };
+        TestTrue(TEXT("同級：後生效的壓制先生效的"), FZoneRules::IsSuppressed(R, 0) && !FZoneRules::IsSuppressed(R, 1));
+        R = { Rule(1, 1, 2, TEXT("fire")), Rule(1, 2, 5, TEXT("water")) };
+        TestFalse(TEXT("同一個擁有者的領域不互相壓制"), FZoneRules::IsSuppressed(R, 0));
+    }
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

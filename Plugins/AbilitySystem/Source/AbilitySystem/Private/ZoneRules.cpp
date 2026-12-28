@@ -57,6 +57,47 @@ FZoneConfig FZoneConfig::FromEngravings(const TArray<FEngraveData>& Engravings)
     return C;
 }
 
+TArray<FName> FZoneRules::SkillKeysFromEngraveIds(const TArray<FName>& EngraveIds)
+{
+    TArray<FName> Keys;
+    for (const FName& Id : EngraveIds)
+    {
+        const FString S = Id.ToString();
+        if (S.StartsWith(TEXT("elem_"))) Keys.AddUnique(FName(*S.RightChop(5)));
+        else if (S.StartsWith(TEXT("law_"))) Keys.AddUnique(FName(*S.RightChop(4)));
+    }
+    return Keys;
+}
+
+bool FZoneRules::KeyCovers(FName RuleKey, const TArray<FName>& SkillKeys)
+{
+    if (RuleKey.IsNone()) return false;
+    return RuleKey == FName(TEXT("all")) || SkillKeys.Contains(RuleKey);
+}
+
+bool FZoneRules::IsSuppressed(const TArray<FZoneBlockRule>& Rules, int32 Index)
+{
+    if (!Rules.IsValidIndex(Index)) return false;
+    const FZoneBlockRule& R = Rules[Index];
+    for (int32 j = 0; j < Rules.Num(); ++j)
+    {
+        if (j == Index || Rules[j].OwnerKey == R.OwnerKey) continue;   // 同一個人的領域彼此不壓制
+        if (Rules[j].Priority > R.Priority || (Rules[j].Priority == R.Priority && Rules[j].Serial > R.Serial)) return true;
+    }
+    return false;
+}
+
+int32 FZoneRules::FindBlocking(const TArray<FZoneBlockRule>& Rules, const TArray<FName>& SkillKeys, int32 SkillPriority)
+{
+    int32 Best = INDEX_NONE;
+    for (int32 i = 0; i < Rules.Num(); ++i)
+    {
+        if (!KeyCovers(Rules[i].Key, SkillKeys) || SkillPriority > Rules[i].Priority || IsSuppressed(Rules, i)) continue;
+        if (Best == INDEX_NONE || Rules[i].Priority > Rules[Best].Priority) Best = i;   // 回報優先級最高的那條（提示用）
+    }
+    return Best;
+}
+
 bool FZoneRules::Step(FZoneState& S, float Dt, const TArray<int32>& Inside, FZoneEvents& Out)
 {
     const FZoneConfig& C = S.Config;
