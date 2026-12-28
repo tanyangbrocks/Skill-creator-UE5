@@ -75,6 +75,28 @@ int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
     return N;
 }
 
+int32 UZoneSubsystem::RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 MyManaPrio)
+{
+    int32 N = 0;
+    for (int32 i = Zones.Num() - 1; i >= 0; --i)
+    {
+        const FZone& Z = Zones[i];
+        if (Z.OwnerActor.Get() != Owner || !FManaPriority::AtLeast(MyManaPrio, Z.ManaPrio)) continue;
+        if (!KeyFilter.IsNone())
+        {
+            TArray<FName> Ids;
+            if (Z.Spell.IsValid())
+            {
+                for (const FSpellSlot& S : Z.Spell->Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
+                for (const FEngraveData& E : Z.Spell->GlobalEngravings) Ids.Add(E.EngraveId);
+            }
+            if (!FZoneRules::SkillKeysFromEngraveIds(Ids).Contains(KeyFilter)) continue;
+        }
+        Zones.RemoveAt(i); ++N;
+    }
+    return N;
+}
+
 void UZoneSubsystem::GrantResist(AActor* Who, float Seconds, int32 ManaPrio)
 {
     if (!Who || Seconds <= 0.f) return;

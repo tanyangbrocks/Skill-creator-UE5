@@ -80,6 +80,8 @@ public:
         float GatherPct = -1.f;      // 集氣進度 0～1（要集齊能量才能發動的技能由外部系統更新）；< 0＝這個技能沒有集氣
         bool  bInit = false;
         bool  bToggledOn = false;            // 開關切換：目前是開著的（只是記號，真正有沒有在跑看 Runner）
+        TArray<FName> Keys;                  // 這個技能的元素／法則 Id（取消「某屬性持續能力」用）
+        bool  bSustained = false;            // 被動、開關或持續生效型：算「正在持續的能力」
         bool  bToggleDefaultApplied = false; // 開關切換：「預設開啟」已經處理過（只在裝備後第一次自動開，之後交給玩家）
         // 次數儲存器是否生效：可儲存、或有冷卻（有冷卻的普通技能＝最多存 1 次）
         bool UsesCharges() const { return Cfg.MaxCharges > 1 || RegainSeconds > 0.f; }
@@ -134,12 +136,12 @@ private:
     bool  bChainLayerCancelled = false;   // 被打斷時自己在連鎖堆疊裡的層被取消了（下一個 Tick 補上短冷卻）
     float ToggleDefaultTimer = 0.f;
     // 附加標記：命中時在目標身上跑一個定義圖騰的執行（跟著目標移動、可疊加；沒做重複就只跑一次）
-    struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; };
+    struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; float TimeLeft = -1.f; };   // TimeLeft<0＝不限時
     TArray<FMarkRun> MarkRuns;
     int32 MarkSerial = 0;
     static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
     TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）
-    void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell);
+    void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell, float Duration = 0.f, int32 MaxStacks = MaxMarkStacksPerTarget);
     void TickMarks();
     // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
     bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants,
@@ -221,6 +223,10 @@ private:
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
+        // 無效化堆疊外的範圍（2026-12-28）：next 對方的下一次攻擊／held 對方正在持續的所有能力／held_elem 某屬性的（HeldKey）；None＝沒有
+        FName OutOfStackScope; FName HeldKey;
+        // 標記修飾：存續秒數（0＝到目標死亡）與疊層上限
+        float MarkDuration = 0.f; int32 MarkStacks = 10;
         TSharedPtr<const FSpellArray> OwnerSpell;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
@@ -314,6 +320,12 @@ private:
     void ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
+    // 無效化堆疊外的範圍
+    float NextAttackNegateLeft = 0.f;          // >0：下一次會造成傷害的技能直接失敗
+    static constexpr float NextAttackNegateSec = 10.f;   // 【我補的】旗標沒用到就消失的秒數
+    static bool SpellDealsDamage(const FSpellArray& Spell);
+    void CancelSustained(FName KeyFilter);     // 取消正在持續的能力（開關、被動、持續生效型）；KeyFilter 非空＝只取消帶該元素／法則的
+    void ApplyOutOfStackNegate(const FSpellMods& Fx, class FChainStack& Stk, int32 Idx, const FSpellArray& Spell);
     static int32 SpellManaPrio(const FSpellArray& Spell);   // 技能所有因子的 MP 類型優先級，取最高層
     void ExecuteZoneDispel(const FSpellSlot& Slot);   // 解除領域：破除所在的領域（MP 類型優先級要至少等於對方）
     bool IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const;   // 持續封鎖：人在別人的封鎖領域裡放不出這個技能   // 領域容器（act_zone）：讀領域修飾，交給 UZoneSubsystem

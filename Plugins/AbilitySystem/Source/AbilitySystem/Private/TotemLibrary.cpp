@@ -265,6 +265,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("red_negate"),         TEXT("技能無效化"),   GC::Red, SC::Linear, 0.f, 1.f, 6);
         // ── 領域修飾（天藍，2026-12-28；全部是「我補的」數值，待確認；參數宣告在 EngraveParams.cpp）──
         // 只對〔領域〕動作有效，裝在別的動作上沒有效果。範圍／存續／觸發間隔是數字參數（不是點數），點數欄只有持續封鎖有（＝優先級加成）。
+        // ── 標記修飾（粉，2026-12-28 你同意先做這兩個；我補的成本，待確認）：只對〔附加標記〕有效 ──
+        Add(TEXT("mark_duration"), TEXT("標記存續"), GC::Mark, SC::Linear, 0.f, 0.f, 1);
+        Add(TEXT("mark_stacks"),   TEXT("標記疊層"), GC::Mark, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_range"),    TEXT("領域範圍"),   GC::Zone, SC::Linear, 0.f, 0.f, 2);
         Add(TEXT("zone_anchor"),   TEXT("領域位置"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_lifetime"), TEXT("領域存續"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);

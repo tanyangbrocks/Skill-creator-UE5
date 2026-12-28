@@ -127,7 +127,16 @@ namespace
         }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
-            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), { { FName(TEXT("top")), TEXT("緊鄰的上一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 } }, TEXT("top")));
+            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {
+                { FName(TEXT("top")), TEXT("緊鄰的上一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 },
+                { FName(TEXT("next")), TEXT("對方的下一次攻擊"), 3 },                 // 2026-12-28 你同意：堆疊外的三種範圍（成本是我補的）
+                { FName(TEXT("held")), TEXT("對方正在持續的所有能力"), 5 },
+                { FName(TEXT("held_elem")), TEXT("對方正在持續的某屬性能力"), 3 } }, TEXT("top")));
+            {   // 只有選「某屬性」才顯示：元素或法則
+                FEngraveParamDef E; E.Key = TEXT("element"); E.Label = TEXT("屬性"); E.Kind = EK::Menu; E.ShowWhenKey = TEXT("scope"); E.ShowWhenValue = TEXT("held_elem");
+                for (const FName& O : FTotemLibrary::IgnoreResOptions()) E.Options.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+                S.Defs.Add(E);
+            }
             T.Add(TEXT("red_negate"), MoveTemp(S));
         }
         // ════ 領域修飾（2026-12-28，docs/plan-zone-container.md；數值都是我補的，待確認）════
@@ -135,6 +144,16 @@ namespace
         {
             FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Number; D.Min = Min; D.Max = Max; D.Default = Default; D.ShowWhenKey = WhenKey; D.ShowWhenValue = WhenValue; return D;
         };
+        {   // 標記存續（標記修飾）：秒數，0＝一直到目標死亡
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("seconds"), TEXT("存續秒數（0＝到目標死亡）"), 0.f, 600.f, 0.f));
+            T.Add(TEXT("mark_duration"), MoveTemp(S));
+        }
+        {   // 標記疊層上限：同一目標、同一個定義最多疊幾個
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("stacks"), TEXT("最多疊幾層"), 1.f, 10.f, 10.f));
+            T.Add(TEXT("mark_stacks"), MoveTemp(S));
+        }
         {   // 領域範圍：半徑（格，隨 Grain 縮放）
             FEngraveParamSet S;
             S.Defs.Add(MakeNum(TEXT("radius"), TEXT("半徑（格）"), 1.f, 60.f, 8.f));

@@ -27,6 +27,8 @@ public:
 
     // 解除領域：破除施法者現在所在的所有領域（含自己的）中，MP 類型優先級不高於 MyManaPrio 的；回傳破除了幾個
     int32 DispelAt(const ICombatant& Caster, int32 MyManaPrio);
+    // 取消某擁有者的領域（技能無效化的「對方正在持續的能力」用）：KeyFilter 非空＝只取消帶該元素／法則的；MP 類型優先級不夠的不取消
+    int32 RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 MyManaPrio);
     // 抵擋領域：這個人在期間內不受 MP 類型優先級不高於 ManaPrio 的領域影響（事件、持續封鎖都不算）
     void GrantResist(AActor* Who, float Seconds, int32 ManaPrio);
     bool IsResisting(const AActor* Who, int32 ZoneManaPrio) const;

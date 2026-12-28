@@ -352,6 +352,26 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         BD.Params.Add(TEXT("block"), TEXT("fire"));
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
+    {   // 技能無效化的堆疊外範圍（2026-12-28）：成本 +3／+5／+3；屬性只有選 held_elem 才算
+        FEngraveData ND = *FTotemLibrary::FindEngraving(TEXT("red_negate"));
+        ND.Params.Add(TEXT("scope"), TEXT("next"));
+        TestEqual(TEXT("對方的下一次攻擊：6＋3"), ND.TotalAbilityPointCost(), 9);
+        ND.Params.Add(TEXT("scope"), TEXT("held"));
+        TestEqual(TEXT("對方正在持續的所有能力：6＋5"), ND.TotalAbilityPointCost(), 11);
+        ND.Params.Add(TEXT("scope"), TEXT("held_elem")); ND.Params.Add(TEXT("element"), TEXT("fire"));
+        TestEqual(TEXT("某屬性：6＋3"), ND.TotalAbilityPointCost(), 9);
+        FModifierEntry Ng = Mod(TEXT("red_negate"), 0); Ng.Params.Add(TEXT("scope"), TEXT("held_elem")); Ng.Params.Add(TEXT("element"), TEXT("nope"));
+        TestFalse(TEXT("屬性不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+        Ng.Params.Add(TEXT("element"), TEXT("time"));
+        TestTrue(TEXT("法則 time 可以"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+        for (const TCHAR* MId : { TEXT("mark_duration"), TEXT("mark_stacks") })
+        {
+            const FEngraveData* MD = FTotemLibrary::FindEngraving(MId);
+            TestTrue(*FString::Printf(TEXT("%s 是標記修飾色的修飾刻印"), MId), MD && MD->Category == EEngraveCategory::Modifier && MD->Color == EEngraveColor::Mark);
+        }
+        FModifierEntry Mk = Mod(TEXT("mark_stacks"), 0); Mk.Params.Add(TEXT("stacks"), TEXT("11"));
+        TestFalse(TEXT("標記疊層超過 10：失敗"), FNodeContentLowering::ResolveModifier(Mk, Id, Err));
+    }
     {   // 領域動作：沒選定義圖騰就是問題；選了就把名稱放進動作刻印的 Text
         const FName ZoneAct = NcNm(TEXT("act_zone"));
         const FEngraveData* AD = FTotemLibrary::FindEngraving(ZoneAct);
