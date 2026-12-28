@@ -804,6 +804,17 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 					];
 			}
 		}
+		// 合併選單刻印（附加狀態）：選單之外還要有自己的點數欄（層數或機率）；多參數刻印的點數欄在參數裡
+		bool bPointsParam = false;
+		for (const SkEd::CatalogParam& P : Def->Params) bPointsParam = bPointsParam || P.bIsPoints;
+		if (!bPointsParam && !Def->Options.empty())
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SSkEdNumBox).Value(FString::FromInt(M.Points)).Hint(TEXT("加點")).Width(38.f)
+						.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Edit](const FString& V2) { const int32 Pn = FMath::Max(0, FCString::Atoi(*V2)); Edit([Pn](SkEd::Mod& Mm) { Mm.Points = Pn; }); }))
+				];
+		}
 	}
 	else if (M.Id == "green_mark")
 	{

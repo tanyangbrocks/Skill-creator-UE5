@@ -40,6 +40,86 @@ namespace
             }
             T.Add(TEXT("green_heal"), MoveTemp(S));
         }
+
+        // ════ 步驟 2（2026-12-28）：其餘多刻印搭配的搬進來 ════
+        auto MakeMenu = [](const TCHAR* Key, const TCHAR* Label, TArray<FEngraveParamOption> Opts, FName Default = NAME_None) -> FEngraveParamDef
+        {
+            FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Menu; D.Options = MoveTemp(Opts); D.DefaultOption = Default; return D;
+        };
+        auto MakePoints = [](const TCHAR* Label, float Min, float Max, float Default) -> FEngraveParamDef
+        {
+            FEngraveParamDef D; D.Key = TEXT("points"); D.Label = Label; D.Kind = EK::Number; D.bIsPoints = true; D.Min = Min; D.Max = Max; D.Default = Default; return D;
+        };
+
+        {   // 持續傷害（紅）：持續秒數、頻率、點數＝每跳固定傷害加點（原〔持續傷害〕＋〔持續傷害頻率〕）
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Dur; for (const FOptionValue& V : FTotemLibrary::RedDotDurations()) Dur.Add({ V.Option, FString::Printf(TEXT("%s 秒"), *V.Label), 0 });
+            TArray<FEngraveParamOption> Rate; for (const FOptionValue& R : FTotemLibrary::RedDotRates()) Rate.Add({ R.Option, FString::Printf(TEXT("每 %s 秒"), *R.Label), 0 });
+            S.Defs.Add(MakeMenu(TEXT("duration"), TEXT("持續"), Dur));
+            S.Defs.Add(MakeMenu(TEXT("rate"), TEXT("頻率"), Rate, TEXT("r1")));
+            S.Defs.Add(MakePoints(TEXT("每跳傷害加點"), 0.f, 999.f, 1.f));
+            T.Add(TEXT("red_dot"), MoveTemp(S));
+        }
+        {   // 連續傷害（白）：觸發間隔、強度、點數＝持續秒數加點（原〔連續傷害〕＋〔連續傷害強度〕）
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Iv; for (const FDotInterval& I : FTotemLibrary::DotIntervals()) Iv.Add({ I.Option, FString::Printf(TEXT("每 %s 秒"), *I.Label), 0 });
+            TArray<FEngraveParamOption> Pw; FName PwDefault = NAME_None; float Best = 1e9f;
+            for (const FOptionValue& P : FTotemLibrary::ChainPowers())
+            {
+                Pw.Add({ P.Option, FString::Printf(TEXT("每秒 %s"), *P.Label), 0 });
+                const float Diff = FMath::Abs(P.Value - FTotemLibrary::DefaultChainPower);
+                if (Diff < Best) { Best = Diff; PwDefault = P.Option; }
+            }
+            S.Defs.Add(MakeMenu(TEXT("interval"), TEXT("間隔"), Iv, TEXT("i1")));
+            S.Defs.Add(MakeMenu(TEXT("power"), TEXT("強度"), Pw, PwDefault));
+            S.Defs.Add(MakePoints(TEXT("持續秒數加點"), 0.f, 60.f, 1.f));
+            T.Add(TEXT("white_chain"), MoveTemp(S));
+        }
+        {   // 無視防禦（白）：物理或能量
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Opts; for (const FName& O : FTotemLibrary::IgnoreDefOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+            S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), Opts));
+            S.Defs.Add(MakePoints(TEXT("加點"), 0.f, 999.f, 1.f));
+            T.Add(TEXT("white_ignore_def"), MoveTemp(S));
+        }
+        {   // 無視抗性（白）：11 種元素與 14 種法則
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Opts; for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+            S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), Opts));
+            S.Defs.Add(MakePoints(TEXT("加點"), 0.f, 999.f, 1.f));
+            T.Add(TEXT("white_ignore_res"), MoveTemp(S));
+        }
+        {   // 技能（奪取／複製）（紅）：奪取比複製多 2 點（原本 10 與 8）；點數＝成功機率 %
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("方式"), { { FName(TEXT("steal")), TEXT("奪取"), 2 }, { FName(TEXT("copy")), TEXT("複製"), 0 } }));
+            S.Defs.Add(MakePoints(TEXT("成功機率 %"), 1.f, 100.f, 10.f));
+            T.Add(TEXT("red_skill"), MoveTemp(S));
+        }
+        {   // 負面代價（黃）：給自己附加的異常狀態；點數＝持續秒數
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Opts; for (const FOptionValue& St : FTotemLibrary::NegativeCostStatuses()) Opts.Add({ St.Option, St.Label, 0 });
+            S.Defs.Add(MakeMenu(TEXT("status"), TEXT("異常狀態"), Opts));
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("yellow_negative_cost"), MoveTemp(S));
+        }
+        {   // 多段發動（改造）：等下一次按鍵的時間限制；點數＝段數
+            FEngraveParamSet S;
+            TArray<FEngraveParamOption> Opts; for (const FOptionValue& W : FTotemLibrary::StageWindows()) Opts.Add({ W.Option, W.Label, 0 });
+            S.Defs.Add(MakeMenu(TEXT("window"), TEXT("按鍵時限"), Opts, TEXT("w0")));
+            S.Defs.Add(MakePoints(TEXT("段數"), 1.f, 10.f, 2.f));
+            T.Add(TEXT("blue_multi"), MoveTemp(S));
+        }
+        {   // 開關切換（改造）：預設開啟／預設關閉；沒有點數欄
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
+            T.Add(TEXT("blue_toggle"), MoveTemp(S));
+        }
+        {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
+            FEngraveParamSet S;
+            FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
+            S.Defs.Add(D);
+            T.Add(TEXT("attach_status"), MoveTemp(S));
+        }
         return T;
     }
 
@@ -121,4 +201,12 @@ bool FEngraveParams::Validate(FName EngraveId, const TMap<FName, FString>& P, fl
         }
     }
     return true;
+}
+
+bool FEngraveParams::UsesPoints(FName EngraveId)
+{
+    const FEngraveParamSet* Set = Find(EngraveId);
+    if (!Set) return true;   // 沒宣告參數的舊式刻印都用點數
+    if (Set->Defs.ContainsByPredicate([](const FEngraveParamDef& D) { return D.bIsPoints; })) return true;
+    return false;
 }

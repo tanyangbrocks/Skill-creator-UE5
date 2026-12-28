@@ -62,6 +62,9 @@ public:
     // 這個參數現在有沒有生效（ShowWhen 條件）
     static bool  IsActive(const FEngraveParamSet& Set, const FEngraveParamDef& D, const TMap<FName, FString>& P);
 
+    // 這個刻印有沒有「點數」可以加：沒宣告參數＝有；宣告了參數但沒有標點數的（例如開關切換）＝沒有，Points 不計成本
+    static bool  UsesPoints(FName EngraveId);
+
     // 選單選項帶來的額外能力點（只算有生效的參數）；沒有參數的刻印回傳 0
     static int32 ExtraCost(FName EngraveId, const TMap<FName, FString>& P);
 

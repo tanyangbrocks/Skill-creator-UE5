@@ -43,8 +43,6 @@ public:
     // 回復（單次回復 green_heal／持續回復 green_hot）的九項選單：最大／已失去（百分比）×固定（數字）× 生命值／MP／體力。
     // Option＝<max|lost|fixed>_<hp|mp|sp>；Value＝1 表示輸入的是百分比（最大、已失去），0 表示固定數字。點數＝玩家填的數字。
     static const TArray<FOptionValue>& HealKinds();
-    // 附加狀態持續時間（attach_status_time）的選單：可以在附加時設定持續秒數的狀態（Option＝附加狀態選單的值，Label＝名稱）；點數＝秒數
-    static const TArray<FOptionValue>& StatusTimeKinds();
     static float OptionValueOf(const TArray<FOptionValue>& Table, FName Option, float Default = 0.f);
     // ── 白色傷害刻印的選單（2026-12-27；〔持續傷害〕〔無視防禦〕〔無視抗性〕）──
     // 各選項在 AllEngravings() 是獨立刻印：white_chain_<選項>、white_ignore_def_<選項>、white_ignore_res_<選項>。

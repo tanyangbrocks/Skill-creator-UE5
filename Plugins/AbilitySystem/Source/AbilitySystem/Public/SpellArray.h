@@ -138,7 +138,8 @@ struct FEngraveData
     int32 TotalAbilityPointCost() const
     {
         const int32 Extra = Params.IsEmpty() ? 0 : FEngraveParams::ExtraCost(EngraveId, Params);   // 多參數刻印：選單選項的額外成本
-        return bIsRestriction ? -(BaseCost + Points + Extra) : (BaseCost + Points + Extra);
+        const int32 Pts = FEngraveParams::UsesPoints(EngraveId) ? Points : 0;                       // 沒有點數欄的多參數刻印（開關切換）不計點
+        return bIsRestriction ? -(BaseCost + Pts + Extra) : (BaseCost + Pts + Extra);
     }
 };
 

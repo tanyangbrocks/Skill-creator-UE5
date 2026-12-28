@@ -251,7 +251,9 @@ namespace SkEd
 			const std::string Sel = ParamMenuValue(*Def, M, P);
 			for (const CatalogOption& Opt : P.Options) if (Opt.Value == Sel) Base += Opt.Ap;
 		}
-		const int Total = Base + M.Points;
+		bool bUsesPoints = Def->Params.empty() || !Def->Options.empty();   // 沒有點數欄的多參數刻印（開關切換）不計點
+		for (const CatalogParam& P : Def->Params) bUsesPoints = bUsesPoints || P.bIsPoints;
+		const int Total = Base + (bUsesPoints ? M.Points : 0);
 		return Def->bRestriction ? -Total : Total;
 	}
 

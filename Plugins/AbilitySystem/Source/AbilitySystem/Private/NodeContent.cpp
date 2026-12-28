@@ -245,71 +245,18 @@ const TArray<FName>& FNodeContentLowering::LawOptions()
     return V;
 }
 
-const TArray<FName>& FNodeContentLowering::ChainPowerOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::ChainPowers()) O.Add(I.Option); return O; }();
-    return V;
-}
-const TArray<FName>& FNodeContentLowering::StageWindowOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StageWindows()) O.Add(I.Option); return O; }();
-    return V;
-}
-const TArray<FName>& FNodeContentLowering::SkillTransferOptions() { return FTotemLibrary::SkillTransferOptions(); }
-const TArray<FName>& FNodeContentLowering::RedDotRateOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotRates()) O.Add(I.Option); return O; }();
-    return V;
-}
-const TArray<FName>& FNodeContentLowering::NegativeCostOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::NegativeCostStatuses()) O.Add(I.Option); return O; }();
-    return V;
-}
 const TArray<FName>& FNodeContentLowering::DeclareWindowOptions()
 {
     static const TArray<FName> V = { FName(TEXT("short")), FName(TEXT("long")) };
     return V;
 }
-const TArray<FName>& FNodeContentLowering::ToggleOptions()
-{
-    static const TArray<FName> V = { FName(TEXT("on")), FName(TEXT("off")) };
-    return V;
-}
-const TArray<FName>& FNodeContentLowering::StatusTimeOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StatusTimeKinds()) O.Add(I.Option); return O; }();
-    return V;
-}
-const TArray<FName>& FNodeContentLowering::RedDotDurationOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::RedDotDurations()) O.Add(I.Option); return O; }();
-    return V;
-}
+// 還在用「選單換回舊編號」的合併刻印（多參數化之後只剩這兩個：詠唱要靠舊編號分輸入／發聲，宣告窗口縮短／拉長是限制型與否不同）
 const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
 {
     static const TArray<FName> Empty;
-    if (MergedId == TEXT("white_chain"))       return DotIntervalOptions();
-    if (MergedId == TEXT("white_chain_power")) return ChainPowerOptions();
-    if (MergedId == TEXT("red_dot"))           return RedDotDurationOptions();
-    if (MergedId == TEXT("white_ignore_def"))  return IgnoreDefOptions();
-    if (MergedId == TEXT("white_ignore_res"))  return IgnoreResOptions();
-    if (MergedId == TEXT("red_skill"))         return SkillTransferOptions();
-    if (MergedId == TEXT("yellow_chant"))      return FTotemLibrary::ChantModeOptions();
-    if (MergedId == TEXT("blue_multi"))        return StageWindowOptions();
-    if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
-    if (MergedId == TEXT("attach_status_time")) return StatusTimeOptions();
+    if (MergedId == TEXT("yellow_chant"))        return FTotemLibrary::ChantModeOptions();
     if (MergedId == TEXT("blue_declare_window")) return DeclareWindowOptions();
-    if (MergedId == TEXT("blue_toggle"))        return ToggleOptions();
-    if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
     return Empty;
-}
-const TArray<FName>& FNodeContentLowering::IgnoreDefOptions() { return FTotemLibrary::IgnoreDefOptions(); }
-const TArray<FName>& FNodeContentLowering::IgnoreResOptions() { return FTotemLibrary::IgnoreResOptions(); }
-const TArray<FName>& FNodeContentLowering::DotIntervalOptions()
-{
-    static const TArray<FName> V = []{ TArray<FName> O; for (const FDotInterval& I : FTotemLibrary::DotIntervals()) O.Add(I.Option); return O; }();
-    return V;
 }
 
 const TArray<FName>& FNodeContentLowering::SummonOptions()
@@ -388,6 +335,8 @@ float FNodeContentLowering::TotalMp(const FSpellGraphContents& Contents)
 bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLegacyId, FString& OutError)
 {
     FName Id = M.Id;
+    // 多參數刻印（含合併選單刻印多出來的參數，例如附加狀態的持續秒數）：先檢查參數值
+    if (FEngraveParams::Find(M.Id) && !FEngraveParams::Validate(M.Id, M.Params, M.Points, OutError)) return false;
     if (Id == TEXT("attach_status"))
     {
         if (!StatusOptions().Contains(M.Option)) { OutError = TEXT("「附加異常狀態」的狀態不在選單內"); return false; }
@@ -405,11 +354,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
-    else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
-          || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
-          || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res")
-          || Id == TEXT("attach_status_time")
-          || Id == TEXT("blue_declare_window") || Id == TEXT("blue_toggle"))
+    else if (Id == TEXT("yellow_chant") || Id == TEXT("blue_declare_window"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
         const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);
@@ -433,8 +378,6 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         OutError = FString::Printf(TEXT("找不到修飾刻印「%s」"), *Id.ToString());
         return false;
     }
-    // 多參數刻印：檢查參數值（選單在選項內、數字在範圍內）
-    if (FEngraveParams::Find(Id) && !FEngraveParams::Validate(Id, M.Params, M.Points, OutError)) return false;
     OutLegacyId = Id;
     return true;
 }
@@ -634,17 +577,22 @@ FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Gra
         Copy.Params = M.Params;
         const int32 Value = FMath::FloorToInt(Copy.CalculateEffect() + 0.0001f);
         const FString S = LegacyId.ToString();
-        if (S.StartsWith(TEXT("blue_multi")))
+        if (S == TEXT("blue_multi"))
         {
-            Cfg.Stages         = FMath::Max(1, Value);                       // 點數＝段數
-            Cfg.StageWindowSec = FTotemLibrary::OptionValueOf(FTotemLibrary::StageWindows(), M.Option, 0.f);
+            Cfg.Stages = FMath::Max(1, Value);   // 點數＝段數
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(LegacyId))
+                Cfg.StageWindowSec = FTotemLibrary::OptionValueOf(FTotemLibrary::StageWindows(), FEngraveParams::GetMenu(*PS, M.Params, TEXT("window")), 0.f);
         }
         else if (S == TEXT("blue_chargeable"))    Cfg.MaxCharges   = FMath::Max(1, Value);   // 點數＝次數上限
         else if (S == TEXT("blue_no_interrupt"))  Cfg.bNoInterrupt = true;
         else if (S == TEXT("blue_quick_cancel"))  Cfg.bQuickCancel = true;
         else if (S.StartsWith(TEXT("blue_declare_window")))
             Cfg.DeclareWindowSec = FMath::Clamp(Copy.CalculateEffect(), 0.05f, 3.f);   // 縮短：0.5−0.05×點；拉長：0.5＋0.1×點
-        else if (S.StartsWith(TEXT("blue_toggle"))) { Cfg.bToggle = true; Cfg.bToggleDefaultOn = (S == TEXT("blue_toggle_on")); }
+        else if (S == TEXT("blue_toggle"))
+        {
+            Cfg.bToggle = true;
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(LegacyId)) Cfg.bToggleDefaultOn = (FEngraveParams::GetMenu(*PS, M.Params, TEXT("default")) == TEXT("on"));
+        }
     }
     return Cfg;
 }

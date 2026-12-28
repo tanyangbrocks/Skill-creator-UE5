@@ -16,6 +16,12 @@ namespace
         FModifierEntry M; M.Id = FName(Id); M.Points = Points; M.Option = FName(Option);
         return M;
     }
+    // 多參數的改造刻印（多段發動的時間限制、開關切換的預設）：參數存在 Params
+    FModifierEntry MParam(const TCHAR* Id, float Points, const TCHAR* Key, const TCHAR* Value)
+    {
+        FModifierEntry M; M.Id = FName(Id); M.Points = Points; M.Params.Add(FName(Key), Value);
+        return M;
+    }
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FModifyTotemGraphTest, "AbilitySystem.ModifyTotem.Graph",
@@ -72,7 +78,7 @@ bool FModifyTotemConfigTest::RunTest(const FString&)
     TestTrue(TEXT("沒放刻印：預設設定"), FNodeContentLowering::ReadModifyConfig(G, C).IsDefault());
 
     FNodeContent& MC = C.FindOrAdd(M);
-    MC.ModifyMods = { MMod(TEXT("blue_multi"), 3, TEXT("w3")), MMod(TEXT("blue_chargeable"), 4), MMod(TEXT("blue_no_interrupt"), 0), MMod(TEXT("blue_quick_cancel"), 0) };
+    MC.ModifyMods = { MParam(TEXT("blue_multi"), 3, TEXT("window"), TEXT("w3")), MMod(TEXT("blue_chargeable"), 4), MMod(TEXT("blue_no_interrupt"), 0), MMod(TEXT("blue_quick_cancel"), 0) };
     const FSkillModifyConfig Cfg = FNodeContentLowering::ReadModifyConfig(G, C);
     TestEqual(TEXT("段數＝點數"), Cfg.Stages, 3);
     TestEqual(TEXT("時間限制 3 秒"), Cfg.StageWindowSec, 3.f);
@@ -103,11 +109,27 @@ bool FModifyTotemConfigTest::RunTest(const FString&)
     TestEqual(TEXT("改造刻印保留"), Back.FindChecked(M).ModifyMods.Num(), 4);
     TestEqual(TEXT("設定相同"), FNodeContentLowering::ReadModifyConfig(G, Back).Stages, 3);
 
-    // 選單：每個時間限制選項都要能解析
-    for (const FName& O : FNodeContentLowering::StageWindowOptions())
+    // 多段發動的時間限制選單：每個選項都要能解析
+    if (const FEngraveParamSet* PS = FEngraveParams::Find(TEXT("blue_multi")))
+        if (const FEngraveParamDef* Win = PS->FindDef(TEXT("window")))
+            for (const FEngraveParamOption& O : Win->Options)
+            {
+                FName Id; FString E1;
+                TestTrue(*FString::Printf(TEXT("多段發動 %s"), *O.Id.ToString()), FNodeContentLowering::ResolveModifier(MParam(TEXT("blue_multi"), 2, TEXT("window"), *O.Id.ToString()), Id, E1) && Id == FName(TEXT("blue_multi")));
+            }
+    // 開關切換：預設開啟／關閉由參數決定
     {
-        FName Id; FString E1;
-        TestTrue(*FString::Printf(TEXT("多段發動 %s"), *O.ToString()), FNodeContentLowering::ResolveModifier(MMod(TEXT("blue_multi"), 2, *O.ToString()), Id, E1) && FTotemLibrary::FindEngraving(Id));
+        FSpellGraph G4; FSpellGraphContents C4;
+        const int32 E4 = G4.AddEnergy(); const int32 M4 = G4.AddStructure(EStructureKind::Modify);
+        G4.Connect(E4, SpellGraphPorts::Modify(), M4);
+        C4.FindOrAdd(M4).ModifyMods = { MParam(TEXT("blue_toggle"), 0, TEXT("default"), TEXT("on")) };
+        const FSkillModifyConfig T1 = FNodeContentLowering::ReadModifyConfig(G4, C4);
+        TestTrue(TEXT("開關切換：預設開啟"), T1.bToggle && T1.bToggleDefaultOn);
+        C4.FindOrAdd(M4).ModifyMods = { MParam(TEXT("blue_toggle"), 0, TEXT("default"), TEXT("off")) };
+        const FSkillModifyConfig T2 = FNodeContentLowering::ReadModifyConfig(G4, C4);
+        TestTrue(TEXT("開關切換：預設關閉"), T2.bToggle && !T2.bToggleDefaultOn);
+        FEngraveData TD = *FTotemLibrary::FindEngraving(TEXT("blue_toggle")); TD.Points = 7;
+        TestEqual(TEXT("開關切換沒有點數欄：點數不計成本（基礎 2）"), TD.TotalAbilityPointCost(), 2);
     }
     return true;
 }

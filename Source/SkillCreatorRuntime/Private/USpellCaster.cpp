@@ -686,49 +686,49 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "white_segments") M.Segments  = FMath::Max(M.Segments, (int32)E.CalculateEffect());
         else
         {
-            const FString S = Id.ToString();
-            if (S.StartsWith(TEXT("attach_status_time_")))
+            const FEngraveParamSet* PS = FEngraveParams::Find(Id);   // 多參數刻印（EngraveParams.cpp）
+            if (Id == "white_ignore_def" && PS)
             {
-                M.StatusTime.Add(FName(*S.RightChop(19)), FMath::Max(0.1f, E.CalculateEffect()));
+                const FName T = FEngraveParams::GetMenu(*PS, E.Params, TEXT("target"));
+                if (T == TEXT("physical")) M.IgnorePhysDef   = FMath::Max(M.IgnorePhysDef,   E.CalculateEffect());
+                if (T == TEXT("energy"))   M.IgnoreEnergyDef = FMath::Max(M.IgnoreEnergyDef, E.CalculateEffect());
             }
-            else if (S.StartsWith(TEXT("white_ignore_def_")))
+            else if (Id == "white_ignore_res" && PS)
             {
-                const FString Opt = S.RightChop(17);
-                if (Opt == TEXT("physical")) M.IgnorePhysDef   = FMath::Max(M.IgnorePhysDef,   E.CalculateEffect());
-                if (Opt == TEXT("energy"))   M.IgnoreEnergyDef = FMath::Max(M.IgnoreEnergyDef, E.CalculateEffect());
-            }
-            else if (S.StartsWith(TEXT("white_ignore_res_")))
-            {
-                float& R = M.IgnoreRes.FindOrAdd(FName(*S.RightChop(17)));
+                float& R = M.IgnoreRes.FindOrAdd(FEngraveParams::GetMenu(*PS, E.Params, TEXT("target")));
                 R = FMath::Max(R, E.CalculateEffect());
             }
-            else if (S.StartsWith(TEXT("white_chain_power_")))
+            else if (Id == "white_chain" && PS)
             {
-                M.ChainPower = FTotemLibrary::OptionValueOf(FTotemLibrary::ChainPowers(), FName(*S.RightChop(18)), FTotemLibrary::DefaultChainPower);
-            }
-            else if (S.StartsWith(TEXT("white_chain_")))
-            {
-                M.DotInterval = FTotemLibrary::DotIntervalSeconds(FName(*S.RightChop(12)));
+                M.ChainPower  = FTotemLibrary::OptionValueOf(FTotemLibrary::ChainPowers(), FEngraveParams::GetMenu(*PS, E.Params, TEXT("power")), FTotemLibrary::DefaultChainPower);
+                M.DotInterval = FTotemLibrary::DotIntervalSeconds(FEngraveParams::GetMenu(*PS, E.Params, TEXT("interval")));
                 M.DotDuration = FMath::Max(M.DotDuration, E.CalculateEffect());
             }
-            else if (S.StartsWith(TEXT("red_dot_rate_")))
+            else if (Id == "yellow_negative_cost" && PS)
             {
-                M.RedDotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), FName(*S.RightChop(13)), 1.f));
+                M.SelfStatuses.Add(TPair<FName, float>(FEngraveParams::GetMenu(*PS, E.Params, TEXT("status")), FMath::Max(1.f, E.CalculateEffect())));
             }
-            else if (S.StartsWith(TEXT("yellow_negative_cost_")))
+            else if (Id == "red_skill" && PS)
             {
-                M.SelfStatuses.Add(TPair<FName, float>(FName(*S.RightChop(21)), FMath::Max(1.f, E.CalculateEffect())));
-            }
-            else if (Id == "red_skill_steal" || Id == "red_skill_copy")
-            {
-                FSpellMods::FSkillTransfer T; T.bSteal = (Id == "red_skill_steal"); T.Chance = FMath::Clamp(E.CalculateEffect(), 0.f, 1.f);
+                FSpellMods::FSkillTransfer T; T.bSteal = (FEngraveParams::GetMenu(*PS, E.Params, TEXT("mode")) == TEXT("steal")); T.Chance = FMath::Clamp(E.CalculateEffect(), 0.f, 1.f);
                 M.SkillTransfers.Add(T);
             }
-            else if (S.StartsWith(TEXT("red_dot_")))
+            else if (Id == "red_dot" && PS)
             {
-                M.RedDotDuration = FMath::Max(M.RedDotDuration, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotDurations(), FName(*S.RightChop(8))));
+                M.RedDotDuration = FMath::Max(M.RedDotDuration, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotDurations(), FEngraveParams::GetMenu(*PS, E.Params, TEXT("duration"))));
+                M.RedDotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), FEngraveParams::GetMenu(*PS, E.Params, TEXT("rate")), 1.f));
                 M.RedDotTick     = FMath::Max(M.RedDotTick, E.CalculateEffect());
             }
+        }
+        // 附加狀態的持續秒數（多參數：duration；0＝用各狀態的預設）：附加狀態降階後的舊編號刻印帶著 Params
+        if (const FString* Dv = E.Params.Find(TEXT("duration")))
+        {
+            static const TMap<FName, FName> StatusOfLegacy = {
+                { TEXT("red_stun"), TEXT("Stun") }, { TEXT("red_burn"), TEXT("Burn") }, { TEXT("red_bleed"), TEXT("Bleed") }, { TEXT("red_petrify"), TEXT("Petrify") },
+                { TEXT("red_fear"), TEXT("Fear") }, { TEXT("red_paralyze"), TEXT("Paralysis") }, { TEXT("orange_freeze"), TEXT("Frozen") },
+                { TEXT("green_super_armor"), TEXT("SuperArmor") }, { TEXT("green_invincible"), TEXT("Invincible") }, { TEXT("red_slow"), TEXT("Slow") } };
+            const float D = FCString::Atof(**Dv);
+            if (D > 0.f) if (const FName* Opt = StatusOfLegacy.Find(Id)) M.StatusTime.Add(*Opt, FMath::Min(D, 600.f));
         }
     }
     return M;
