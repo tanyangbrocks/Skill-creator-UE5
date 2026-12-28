@@ -61,6 +61,10 @@ namespace
         }
 
         // ════ 步驟 2（2026-12-28）：其餘多刻印搭配的搬進來 ════
+        auto MakeNum = [](const TCHAR* Key, const TCHAR* Label, float Min, float Max, float Default, FName WhenKey = NAME_None, FName WhenValue = NAME_None) -> FEngraveParamDef
+        {
+            FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Number; D.Min = Min; D.Max = Max; D.Default = Default; D.ShowWhenKey = WhenKey; D.ShowWhenValue = WhenValue; return D;
+        };
         auto MakeMenu = [](const TCHAR* Key, const TCHAR* Label, TArray<FEngraveParamOption> Opts, FName Default = NAME_None) -> FEngraveParamDef
         {
             FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Menu; D.Options = MoveTemp(Opts); D.DefaultOption = Default; return D;
@@ -188,10 +192,6 @@ namespace
             T.Add(TEXT("red_negate"), MoveTemp(S));
         }
         // ════ 領域修飾（2026-12-28，docs/plan-zone-container.md；數值都是我補的，待確認）════
-        auto MakeNum = [](const TCHAR* Key, const TCHAR* Label, float Min, float Max, float Default, FName WhenKey = NAME_None, FName WhenValue = NAME_None) -> FEngraveParamDef
-        {
-            FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Number; D.Min = Min; D.Max = Max; D.Default = Default; D.ShowWhenKey = WhenKey; D.ShowWhenValue = WhenValue; return D;
-        };
         {   // 標記存續（標記修飾）：秒數，0＝一直到目標死亡
             FEngraveParamSet S;
             S.Defs.Add(MakeNum(TEXT("seconds"), TEXT("存續秒數（0＝到目標死亡）"), 0.f, 600.f, 0.f));

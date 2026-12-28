@@ -63,6 +63,7 @@ int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
 {
     int32 N = 0;
     for (int32 i = Zones.Num() - 1; i >= 0; --i)
+    {
         // 「所在的領域」只看位置（不管領域的對象設定：自己放的、只對友方的也能解）
         const FGridPos P = Caster.GetPosition();
         const float R = Zones[i].State.Config.RadiusUnits * WorldScale::GrainCurrent;
@@ -72,6 +73,7 @@ int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
             UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域被解除"), Zones[i].Spell.IsValid() ? *Zones[i].Spell->Name : TEXT("?"));
             Zones.RemoveAt(i); ++N;
         }
+    }
     return N;
 }
 

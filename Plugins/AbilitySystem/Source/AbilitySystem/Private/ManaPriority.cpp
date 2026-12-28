@@ -3,7 +3,7 @@
 namespace
 {
     bool& Loaded() { static bool b = false; return b; }
-    TMap<FName, int32>& Table() { static TMap<FName, int32> T; return T; }
+    TMap<FName, int32>& MpTable() { static TMap<FName, int32> T; return T; }
     void EnsureLoaded() { if (!Loaded()) { Loaded() = true; FManaPriority::LoadDefaults(); } }
 }
 
@@ -17,8 +17,8 @@ void FManaPriority::LoadDefaults()
         { TEXT("mo_fa"), 2 }, { TEXT("yao_li"), 2 }, { TEXT("shen_sheng"), 2 }, { TEXT("yuan_neng"), 2 },
         { TEXT("ao_shu"), 3 }, { TEXT("xing_neng"), 4 },
         { TEXT("gai_nian"), 5 }, { TEXT("shen_li"), 6 }, { TEXT("xun_neng"), 7 } };   // 概念 < 神力 < 尋能：照「法則控制優先權」尋能＞神力＞概念＞星能
-    Table().Reset();
-    for (const auto& D : Defaults) Table().Add(FName(D.Key), D.Value);
+    MpTable().Reset();
+    for (const auto& D : Defaults) MpTable().Add(FName(D.Key), D.Value);
 }
 
 int32 FManaPriority::MaxOf(const TArray<FName>& ManaKeys)
@@ -32,8 +32,8 @@ int32 FManaPriority::Of(FName ManaKey)
 {
     if (ManaKey.IsNone()) return 0;
     EnsureLoaded();
-    const int32* P = Table().Find(ManaKey);
+    const int32* P = MpTable().Find(ManaKey);
     return P ? *P : 0;
 }
-void FManaPriority::Set(FName ManaKey, int32 Priority) { EnsureLoaded(); if (!ManaKey.IsNone()) Table().Add(ManaKey, Priority); }
-void FManaPriority::Reset() { Loaded() = true; Table().Reset(); }
+void FManaPriority::Set(FName ManaKey, int32 Priority) { EnsureLoaded(); if (!ManaKey.IsNone()) MpTable().Add(ManaKey, Priority); }
+void FManaPriority::Reset() { Loaded() = true; MpTable().Reset(); }

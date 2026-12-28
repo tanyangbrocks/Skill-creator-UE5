@@ -450,7 +450,9 @@ private:
         CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + FMath::Max(0.f, Amount) * HealingMultiplier());   // 內傷：回血效果 −50%
         OnHpChanged.Broadcast(CurrentHp);
     }
+public:
     virtual USpecialStatusComponent* GetSpecialStatusComp() const override { return SpecialStatusComp; }
+private:
     virtual bool IsNearDeathProtectionDisabled() const override;
     virtual bool HasMagneticItem() const override;
     virtual float GetEquipmentPhysicalDefense() const override;

@@ -1,5 +1,5 @@
-#include "USpecialStatusComponent.h"
 #include "UBTTask_MoveOnGrid.h"
+#include "USpecialStatusComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "AIController.h"
 #include "ABeastCharacter.h"
