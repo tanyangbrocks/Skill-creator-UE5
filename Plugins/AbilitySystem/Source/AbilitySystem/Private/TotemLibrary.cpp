@@ -301,9 +301,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_reflect"),      TEXT("反彈"),     GC::Projectile, SC::Linear,     1.f,  0.f, 4);
         Add(TEXT("green_tracking"),     TEXT("追蹤"),     GC::Projectile, SC::Linear,     1.f,  0.f, 5);
         // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
-        // 詠唱（限制型）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
-        Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
-        Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
+        // 詠唱（2026-12-28 移到紫色「額外操作」；仍是限制型＝返還點數；編號沿用 yellow_chant_*，避免動到存檔與詠唱邏輯）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
+        Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Purple, SC::Linear, 1.f, 0.f, 2, true);
+        Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Purple, SC::Linear, 1.f, 0.f, 2, true);
         // 負面代價：參數＝給自己附加哪個異常狀態；點數＝持續秒數
         Add(TEXT("yellow_negative_cost"), TEXT("負面代價"), GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
 
