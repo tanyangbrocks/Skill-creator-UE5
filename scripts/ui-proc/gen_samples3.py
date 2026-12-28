@@ -100,6 +100,41 @@ def make_bases():
     for k, a in B.items(): g.save(a, k + '.png')
     return B
 
+def brushify(a, rng, S=2):
+    """把等寬線條重新「下筆」：抽骨架中線→兩端變細、中段隨機輕重→邊緣飛白。回傳新的 alpha（同尺寸）。"""
+    from skimage.morphology import skeletonize
+    from skimage.graph import MCP_Geometric
+    from scipy.ndimage import distance_transform_edt, convolve
+    H, W = a.shape; m = a > 0.5
+    if not m.any(): return a
+    edt = distance_transform_edt(m)
+    sk = skeletonize(m)
+    if not sk.any(): return a
+    r0 = float(np.median(edt[sk])) * 1.05
+    nb = convolve(sk.astype(int), np.ones((3, 3), int), mode='constant') - 1
+    ends = np.argwhere(sk & (nb == 1))
+    cost = np.where(sk, 1.0, np.inf)
+    if len(ends):
+        mcp = MCP_Geometric(cost); de, _ = mcp.find_costs([tuple(e) for e in ends]); de = np.where(np.isfinite(de), de, 99.0)
+    else:
+        de = np.full((H, W), 99.0)
+    # 低頻起伏（筆壓）
+    lf = gaussian_filter(rng.random((H, W)), 6); lf = (lf - lf.min()) / (lf.max() - lf.min() + 1e-9)
+    ys, xs = np.nonzero(sk)
+    acc = np.zeros((H * S, W * S)); yy, xx = np.mgrid[0:H * S, 0:W * S]
+    for y, x in zip(ys, xs):
+        t = min(1.0, de[y, x] / 5.0); taper = 0.58 + 0.42 * (t * t * (3 - 2 * t))
+        r = r0 * taper * (0.82 + 0.4 * lf[y, x]) * S
+        cx, cy = (x + 0.5) * S, (y + 0.5) * S; R = int(r + 2)
+        y0, y1, x0, x1 = max(int(cy) - R, 0), min(int(cy) + R + 1, H * S), max(int(cx) - R, 0), min(int(cx) + R + 1, W * S)
+        d = np.hypot(xx[y0:y1, x0:x1] - cx, yy[y0:y1, x0:x1] - cy)
+        acc[y0:y1, x0:x1] = np.maximum(acc[y0:y1, x0:x1], np.clip(r - d + 0.5, 0, 1))
+    b = np.asarray(Image.fromarray((acc * 255).astype('uint8')).resize((W, H), Image.LANCZOS)).astype(float) / 255
+    # 邊緣飛白：靠近邊緣處依噪聲挖缺口
+    e2 = distance_transform_edt(b > 0.5); edge = np.clip(1 - e2 / 1.6, 0, 1)
+    nz = gaussian_filter(rng.random((H, W)), 1.5); nz = (nz - nz.min()) / (nz.max() - nz.min() + 1e-9)
+    return np.clip(b * (1 - edge * np.clip((nz - 0.55) * 2.5, 0, 1) * 0.5), 0, 1)
+
 def make_icons():
     """霓虹墨光質感：筆畫中線最亮（近白桃），向邊緣轉橘紅，外圍橘暈再疊洋紅暈；邊緣加一點顆粒。"""
     from scipy.ndimage import distance_transform_edt
@@ -110,7 +145,7 @@ def make_icons():
         sm = src.resize((int(Wd * 0.78), int(Hd * 0.78)), Image.LANCZOS)  # 縮小置中，留位給光暈，避免被圖框裁出方塊邊
         canvas = Image.new('RGBA', (Wd, Hd), (0, 0, 0, 0)); canvas.paste(sm, ((Wd - sm.width) // 2, (Hd - sm.height) // 2))
         im = np.asarray(canvas).astype(float) / 255
-        a = im[..., 3]; H, W = a.shape
+        a = brushify(im[..., 3], rng); H, W = a.shape
         m = a > 0.5
         dist = distance_transform_edt(m)
         mx = max(dist.max(), 1e-3); center = np.clip(dist / mx, 0, 1) ** 0.6  # 1＝中線
