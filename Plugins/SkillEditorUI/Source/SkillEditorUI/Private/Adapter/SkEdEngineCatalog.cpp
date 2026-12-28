@@ -31,7 +31,8 @@ namespace SkEd
 		};
 
 		// 多參數刻印：把參數宣告（引擎的 FEngraveParamDef）轉成面板用的目錄
-		void AddParams(FName EngraveId, CatalogMod& Out)
+		template <typename TCatalogEntry>
+		void AddParams(FName EngraveId, TCatalogEntry& Out)
 		{
 			const FEngraveParamSet* PS = FEngraveParams::Find(EngraveId);
 			if (!PS) return;

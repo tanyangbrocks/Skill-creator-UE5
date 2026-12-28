@@ -21,14 +21,6 @@ namespace SkEd
 		int Ap = 0;
 		int Level = 1;          // 解鎖所需玩家等級
 	};
-	struct CatalogAction
-	{
-		std::string Name;
-		int Ap = 0;
-		int Level = 1;
-		bool bFlow = false;     // 流程刻印：不吃修飾（修飾會歸給前一個動作）
-		std::vector<CatalogOption> Options;
-	};
 	// 多參數刻印的一個參數（2026-12-28；從引擎的 FEngraveParamDef 轉來）
 	struct CatalogParam
 	{
@@ -40,6 +32,15 @@ namespace SkEd
 		float Min = 0.f, Max = 0.f, Default = 0.f;
 		bool bIsPoints = false;       // 數字：綁到 Points
 		std::string ShowWhenKey, ShowWhenValue;   // 只有另一個參數等於某值時才顯示與生效
+	};
+	struct CatalogAction
+	{
+		std::string Name;
+		int Ap = 0;
+		int Level = 1;
+		bool bFlow = false;     // 流程刻印：不吃修飾（修飾會歸給前一個動作）
+		std::vector<CatalogOption> Options;
+		std::vector<struct CatalogParam> Params;   // 合併選單動作附帶的多參數（例如附加狀態的持續秒數）
 	};
 	struct CatalogMod
 	{
