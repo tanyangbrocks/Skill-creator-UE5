@@ -32,6 +32,13 @@ public:
     int32 Declare(AActor* Owner, FChainLayer Layer);
 
     FChainStack& GetStack() { return Stack; }
+    const FChainStack& GetStack() const { return Stack; }
+
+    // 連鎖 UI 用：剛剛每一層的結果，顯示幾秒後消失
+    struct FResultLine { FString Text; EChainOutcome Outcome = EChainOutcome::Resolved; bool bOwnerIsPlayer = false; float TimeLeft = 0.f; };
+    static constexpr float ResultShowSec = 3.f;
+    const TArray<FResultLine>& GetResults() const { return Results; }
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     static uint64 KeyOf(const AActor* A) { return A ? static_cast<uint64>(A->GetUniqueID()) : 0ull; }
 
     virtual void Tick(float DeltaTime) override;
@@ -39,5 +46,6 @@ public:
 
 private:
     FChainStack Stack;
+    TArray<FResultLine> Results;
     TArray<TWeakObjectPtr<AActor>> Participants;   // 這個堆疊裡每一層的宣告者（範圍判斷用）
 };

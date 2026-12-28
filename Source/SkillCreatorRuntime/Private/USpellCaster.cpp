@@ -238,6 +238,9 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             FChainLayer L;
             L.OwnerKey  = UChainSubsystem::KeyOf(Host->HostActor());
             L.Label     = SkillKeyOf(Spell);
+            L.DisplayName = Spell.Name.IsEmpty() ? FString(TEXT("（未命名技能）")) : Spell.Name;
+            L.bOwnerIsPlayer = IsPlayerCaster();
+            L.OwnerName = L.bOwnerIsPlayer ? FString(TEXT("你")) : GetNameSafe(Host->HostActor());
             L.Priority  = ChainPriorityOf(Spell);
             L.WindowSec = Window_Sec;
             L.Resolve = [WeakThis, SpellCopy, CodeCopy, ChantCopy, StageNo, TotalMpCost](FChainStack& Stack, int32 Index)

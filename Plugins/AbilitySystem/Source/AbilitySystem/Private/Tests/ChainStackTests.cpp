@@ -44,6 +44,27 @@ bool FChainStackBasicTest::RunTest(const FString&)
     return true;
 }
 
+// 連鎖 UI 用的結果回報：每一層最後是結算、被無效或被壓制，都要通知一次
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChainStackOutcomeTest, "AbilitySystem.Chain.Outcome",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FChainStackOutcomeTest::RunTest(const FString&)
+{
+    TArray<FString> Log, Out;
+    FChainStack S;
+    S.OnLayerFinished = [&Out](const FChainLayer& L, EChainOutcome O)
+    {
+        Out.Add(L.Label + (O == EChainOutcome::Resolved ? TEXT(":結算") : (O == EChainOutcome::Negated ? TEXT(":無效") : TEXT(":壓制"))));
+    };
+    S.Declare(MakeLayer(1, 1, 0.5f, Log, TEXT("低")));
+    S.Declare(MakeLayer(2, 5, 0.8f, Log, TEXT("高")));
+    TestTrue(TEXT("窗口總長是最後宣告那一層的"), FMath::IsNearlyEqual(S.WindowTotal(), 0.8f));
+    S.Tick(0.3f);
+    TestTrue(TEXT("剩餘窗口"), FMath::IsNearlyEqual(S.WindowRemaining(), 0.5f, 0.001f));
+    S.CloseAndResolve();
+    TestTrue(TEXT("低被壓制、高結算，各通知一次"), Out.Num() == 2 && Out.Contains(TEXT("低:壓制")) && Out.Contains(TEXT("高:結算")));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChainStackNegateTest, "AbilitySystem.Chain.Negate",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FChainStackNegateTest::RunTest(const FString&)

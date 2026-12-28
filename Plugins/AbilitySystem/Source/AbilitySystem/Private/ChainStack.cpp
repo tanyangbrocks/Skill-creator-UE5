@@ -6,6 +6,7 @@ int32 FChainStack::Declare(FChainLayer Layer)
     Layer.Id = NextId++;
     Layer.bResolved = false;
     Timer = FMath::Max(0.f, Layer.WindowSec);   // 每次有新層加入，窗口重新計時
+    CurrentWindow = Timer;
     const int32 Id = Layer.Id;
     Layers.Add(MoveTemp(Layer));
     return Id;
@@ -28,6 +29,7 @@ void FChainStack::CancelLayer(FChainLayer& L, bool bSuppressed)
     if (L.bNegated || L.bSuppressed || L.bResolved) return;
     if (bSuppressed) L.bSuppressed = true; else L.bNegated = true;
     if (L.OnCancelled) L.OnCancelled(bSuppressed);
+    if (OnLayerFinished) OnLayerFinished(L, bSuppressed ? EChainOutcome::Suppressed : EChainOutcome::Negated);
 }
 
 void FChainStack::Resolve()
@@ -44,6 +46,7 @@ void FChainStack::Resolve()
         if (L.bNegated || L.bSuppressed) continue;   // 被無效的層仍在堆疊裡，只是跳過
         L.bResolved = true;
         if (L.Resolve) L.Resolve(*this, i);
+        if (OnLayerFinished) OnLayerFinished(L, EChainOutcome::Resolved);
     }
     Layers.Reset();
     Timer = 0.f;

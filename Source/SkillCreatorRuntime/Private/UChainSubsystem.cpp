@@ -21,6 +21,20 @@ UChainSubsystem::EJoin UChainSubsystem::CanJoin(const AActor* Caster) const
     return Stack.CanDeclare() ? EJoin::Join : EJoin::Refuse;
 }
 
+void UChainSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    Stack.OnLayerFinished = [this](const FChainLayer& L, EChainOutcome Out)
+    {
+        FResultLine R;
+        R.Outcome = Out; R.bOwnerIsPlayer = L.bOwnerIsPlayer; R.TimeLeft = ResultShowSec;
+        const TCHAR* What = Out == EChainOutcome::Resolved ? TEXT("結算") : (Out == EChainOutcome::Negated ? TEXT("被無效化或打斷") : TEXT("被更高優先級壓制"));
+        R.Text = FString::Printf(TEXT("%s的「%s」%s"), *L.OwnerName, *L.DisplayName, What);
+        Results.Add(R);
+        if (Results.Num() > 8) Results.RemoveAt(0);
+    };
+}
+
 int32 UChainSubsystem::Declare(AActor* Owner, FChainLayer Layer)
 {
     const bool bWasOpen = Stack.IsOpen();
@@ -35,6 +49,11 @@ int32 UChainSubsystem::Declare(AActor* Owner, FChainLayer Layer)
 void UChainSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    for (int32 i = Results.Num() - 1; i >= 0; --i)
+    {
+        Results[i].TimeLeft -= DeltaTime;
+        if (Results[i].TimeLeft <= 0.f) Results.RemoveAt(i);
+    }
     if (!Stack.IsOpen()) return;
     const int32 Before = Stack.Depth();
     Stack.Tick(DeltaTime);

@@ -17,7 +17,10 @@ struct FChainLayer
 {
     int32   Id = 0;                 // 由堆疊配發
     uint64  OwnerKey = 0;           // 誰宣告的（遊戲端給，例如 Actor 的唯一編號）
-    FString Label;                  // 技能名稱（記錄、提示用）
+    FString Label;                  // 技能的唯一標籤（SkillKeyOf；不可打斷判斷用）
+    FString DisplayName;            // 給玩家看的技能名稱（連鎖 UI）
+    FString OwnerName;              // 宣告者的名字（連鎖 UI）
+    bool    bOwnerIsPlayer = false; // 宣告者是不是玩家（連鎖 UI 分「你」與「對方」）
     int32   Priority = 0;           // 優先級（見 FChainPriority）
     float   WindowSec = 0.5f;       // 這一層加入後雙方可以再連鎖的時間
     bool    bNegated = false;       // 被無效化：結算時跳過
@@ -29,9 +32,16 @@ struct FChainLayer
     TFunction<void(bool bSuppressed)> OnCancelled;
 };
 
+// 一層的最後結果（連鎖 UI 顯示用）
+enum class EChainOutcome : uint8 { Resolved, Negated, Suppressed };
+
 class ABILITYSYSTEM_API FChainStack
 {
 public:
+    // 每一層有了最後結果（結算、被無效／打斷、被壓制）時呼叫；連鎖 UI 用它記錄「剛剛發生了什麼」
+    TFunction<void(const FChainLayer&, EChainOutcome)> OnLayerFinished;
+    // 目前這一輪窗口的總長（最後宣告那一層的 WindowSec）；UI 的時間條用 WindowRemaining()／WindowTotal()
+    float WindowTotal() const { return CurrentWindow; }
     // 深度上限：純系統機制，玩家的技能改不了（設計稿「數值待調整」；我補的初值）
     static constexpr int32 MaxDepth = 8;
 
@@ -73,6 +83,7 @@ private:
 
     TArray<FChainLayer> Layers;
     float Timer = 0.f;
+    float CurrentWindow = 0.f;
     int32 NextId = 1;
     bool bResolving = false;
 };

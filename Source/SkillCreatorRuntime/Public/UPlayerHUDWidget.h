@@ -177,6 +177,7 @@ private:
     // ── 形狀指示器（左下角）────────────────────────────────────────
     TObjectPtr<UTextBlock> ShapeLabel = nullptr;
     TObjectPtr<class USkillClusterWidget> SkillCluster = nullptr;
+    UPROPERTY() TObjectPtr<class UChainStackWidget> ChainStackUI = nullptr;   // 連鎖 UI
 
     // ── 準心（中央）────────────────────────────────────────────────
     // (4 個 Border panels 組成 + 形）
