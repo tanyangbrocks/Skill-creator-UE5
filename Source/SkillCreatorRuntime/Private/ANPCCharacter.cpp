@@ -1,4 +1,6 @@
 #include "ANPCCharacter.h"
+#include "UChainSubsystem.h"
+#include "USpellCaster.h"
 #include "UWalletComponent.h"
 #include "ImpactDamage.h"
 #include "AbilitySystemComponent.h"
@@ -501,6 +503,58 @@ bool ANPCCharacter::TryAutoCast(ASkillCreatorCharacter* Target)
     return false;
 }
 
+void ANPCCharacter::TickChainReaction(float DeltaTime)
+{
+    UChainSubsystem* CS = UChainSubsystem::Get(this);
+    if (!CS || Spells.IsEmpty() || Behavior.ChainChance <= 0.f || !IsAlive() || bUnconscious || bSparring
+        || Disposition != ENPCDisposition::Hostile || !CS->GetStack().IsOpen())
+    {
+        ChainSeenLayerId = 0; bChainRolled = false;   // 沒有連鎖可以反應：下次看到新的層重新計
+        return;
+    }
+    const FChainStack& Stack = CS->GetStack();
+    const FChainLayer& Top = Stack.GetLayers().Last();
+    if (!Top.bOwnerIsPlayer) return;               // 只反應玩家宣告的層（NPC 之間不互相連鎖）
+    if (Top.Id != ChainSeenLayerId)                // 新的一層：開始計反應時間
+    {
+        ChainSeenLayerId = Top.Id;
+        bChainRolled = false;
+        ChainReactTimer = FMath::Max(0.f, Behavior.ChainReactionSec) * FMath::FRandRange(0.8f, 1.4f);
+    }
+    if (bChainRolled) return;
+    ChainReactTimer -= DeltaTime;
+    if (ChainReactTimer > 0.f) return;
+    bChainRolled = true;
+    if (FMath::FRand() >= Behavior.ChainChance) return;
+    // 找出宣告的那個玩家
+    ASkillCreatorCharacter* Opp = nullptr;
+    for (TActorIterator<ASkillCreatorCharacter> It(GetWorld()); It; ++It)
+        if (It->IsAlive() && UChainSubsystem::KeyOf(*It) == Top.OwnerKey) { Opp = *It; break; }
+    if (!Opp) return;
+    const bool bOk = TryChainReaction(Opp);
+    UE_LOG(LogTemp, Log, TEXT("[NPCChain] %s 看到「%s」（堆疊 %d 層，窗口剩 %.2f 秒）：%s"), *GetName(), *Top.DisplayName, Stack.Depth(), Stack.WindowRemaining(), bOk ? TEXT("連鎖了") : TEXT("沒有可用的反制（沒法力、冷卻、太遠或沒有宣告型／無效化技能）"));
+}
+
+bool ANPCCharacter::TryChainReaction(ASkillCreatorCharacter* Opponent)
+{
+    // 優先帶〔無效化〕的技能，其次宣告型技能；法力、冷卻、距離交給 TryCastSpell 判斷
+    TArray<int32> Negators, Declarers;
+    for (int32 i = 0; i < Spells.Num(); ++i)
+    {
+        if (!Spells[i].IsValid()) continue;
+        if (USpellCaster::CanNegateChain(Spells[i])) Negators.Add(i);
+        else if (Spells[i].ActivationType == EAbilityActivationType::Declare) Declarers.Add(i);
+    }
+    for (const TArray<int32>* Group : { &Negators, &Declarers })
+    {
+        if (Group->IsEmpty()) continue;
+        const int32 Start = FMath::RandRange(0, Group->Num() - 1);
+        for (int32 k = 0; k < Group->Num(); ++k)
+            if (TryCastSpell((*Group)[(Start + k) % Group->Num()], Opponent)) return true;
+    }
+    return false;
+}
+
 void ANPCCharacter::ApplySurvivalDamage(float Amount)
 {
     if (!IsAlive() || Amount <= 0.f) return;
@@ -661,6 +715,7 @@ void ANPCCharacter::Tick(float DeltaTime)
     if (LastAttackerRemaining > 0.f) LastAttackerRemaining -= DeltaTime;
     if (FleeRemaining > 0.f) FleeRemaining -= DeltaTime;
     if (SpellCooldown > 0.f) SpellCooldown -= DeltaTime;
+    TickChainReaction(DeltaTime);
     if (Behavior.ManaPools.IsEmpty())
     {
         if (Mp < MaxMp) Mp = FMath::Min(MaxMp, Mp + Behavior.MpRegenPerSec * DeltaTime);

@@ -284,7 +284,7 @@ bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, con
 float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)
 {
     if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
-    // 「改造」圖騰的〔不可打斷〕：技能施放中等於霸體，擊退與硬直都打斷不了；沒有不可打斷的施放中技能，被擊退就打斷施放（不退 MP）
+    // 「改造」圖騰的〔不可打斷〕：技能施放中等於霸體，擊退與硬直都打斷不了；被擊退只有「蓄力攻擊」會打斷施放（2026-12-28 起重攻擊與一般擊退不會；不退 MP）
     USpellCaster* Caster = Target.AsActor() ? Target.AsActor()->FindComponentByClass<USpellCaster>() : nullptr;
     if (Caster && Caster->IsCastingNoInterrupt()) return 0.f;
     const FCharacterStats& S = Target.GetStats();
@@ -292,7 +292,7 @@ float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& 
     const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
-    if (Caster) Caster->NotifyInterrupted();
+    if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted();   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
     return D;
 }
 

@@ -45,7 +45,7 @@ namespace
     {
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
-            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
+            FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")), FName(TEXT("purple_bullet_ctrl")), FName(TEXT("purple_fps")),
             FName(TEXT("red_ability_seal")), FName(TEXT("red_effect_steal")), FName(TEXT("orange_slow")),
             FName(TEXT("green_hot")), FName(TEXT("green_hot_duration")),   // 持續回復已併入〔回復〕green_heal 的「模式」參數（2026-12-28）
             FName(TEXT("red_ability_copy")), FName(TEXT("red_ability_steal")) };   // 舊編號：改為〔技能（奪取／複製）〕選單刻印 red_skill   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）

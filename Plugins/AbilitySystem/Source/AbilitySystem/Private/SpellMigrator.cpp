@@ -196,6 +196,8 @@ namespace
         if (Id == TEXT("blue_condition_trigger")) return TEXT("條件觸發");
         if (Id == TEXT("orange_prop_change"))     return TEXT("性質改造");
         if (Id == TEXT("yellow_use_condition"))   return TEXT("使用條件（現為結構圖騰，需手動重加）");
+        if (Id == TEXT("purple_bullet_ctrl"))     return TEXT("子彈操控（現為流程刻印，需手動重加）");
+        if (Id == TEXT("purple_fps"))             return TEXT("第一人稱射擊（現為流程刻印，需手動重加）");
         if (Id == TEXT("purple_discover"))        return TEXT("選擇型效果（現為結構圖騰，需手動重加）");
         if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為選單刻印，需手動重加）");
         if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");

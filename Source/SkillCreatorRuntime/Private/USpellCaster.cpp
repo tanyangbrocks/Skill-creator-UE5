@@ -1,6 +1,7 @@
 #include "USpellCaster.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "UChainSubsystem.h"
 #include "UPhenomenonSubsystem.h"
 #include "Knockback.h"
 #include "ICombatant.h"
@@ -125,7 +126,7 @@ ISpellCasterHost* USpellCaster::GetHost() const
 bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code)
 {
     if (CooldownRemaining > 0.f) return false;
-    if (DeclareRemaining > 0.f) return false;   // 宣告窗口中（蓄力）不能再放別的技能
+    if (DeclareRemaining > 0.f) return false;   // 沒加入連鎖、自己蓄力的宣告窗口（超出連鎖範圍時）中不能再放別的技能
 
     ISpellCasterHost* Host = GetHost();
     if (!Host || !Host->HostCombatant().IsAlive())
@@ -192,6 +193,19 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         return false;
     }
 
+    // 宣告型：連鎖堆疊結算中或已達深度上限就不能宣告（還沒扣 MP）；太遠就不加入連鎖，照一般宣告窗口蓄力
+    UChainSubsystem::EJoin JoinState = UChainSubsystem::EJoin::Open;
+    UChainSubsystem* Chain = (bNewSession && Spell.ActivationType == EAbilityActivationType::Declare) ? UChainSubsystem::Get(this) : nullptr;
+    if (Chain)
+    {
+        JoinState = Chain->CanJoin(Host->HostActor());
+        if (JoinState == UChainSubsystem::EJoin::Refuse)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Chain] %s 不能宣告「%s」：連鎖結算中或已達上限（%d 層）"), *GetNameSafe(Host->HostActor()), *Spell.Name, FChainStack::MaxDepth);
+            return false;
+        }
+    }
+
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
     // 黃色限制型（2026-12-27）：MP 消耗限制＝多耗 MP（每點 +10%）；冷卻限制＝多一段冷卻（每點 5 秒）；負面代價＝施放後承受虛弱
@@ -220,10 +234,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             for (const TPair<FName, float>& SelfSt : YellowMods.SelfStatuses)
                 if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(SelfSt.Key, SelfSt.Value))
                     Own->ApplyStatus(MoveTemp(Eff), Host->HostCombatant().AsElementalTarget());
-    // 綠色回復（2026-12-28）：單次回復立刻生效；持續回復排程
-    for (const FSpellMods::FHeal& H : YellowMods.Heals) ApplyHeal(H.Kind, H.Amount);
-    for (const FSpellMods::FHeal& H : YellowMods.Hots)  ScheduleHot(H, YellowMods.HotDuration, YellowMods.HotInterval);
-    ApplyGlobalEngravings(Spell);
+    bInterruptPending = false;   // 負面代價給自己的控制類狀態（暈眩、結凍…）不算被打斷，不然技能一施放就把自己取消了
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
     CurrentCastSpell   = MakeShared<FSpellArray>(Spell);
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
@@ -235,11 +246,41 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
 
-    // 宣告型：先等宣告窗口（只有一串的第一下；分段技能後面的段直接放）
+    // 宣告型：進入連鎖堆疊（只有一串的第一下；分段技能後面的段直接放）。窗口內任何人都可以再宣告一層，窗口到期後由頂端往底部結算
     if (StageNo == 1 && Spell.ActivationType == EAbilityActivationType::Declare)
     {
-        TArray<TUniquePtr<FBlockNode>> WaitBlocks;
         const float Window_Sec = FMath::Clamp(St.Cfg.DeclareWindowSec, 0.05f, 3.f);   // 玩家用〔宣告窗口〕改造刻印自訂；沒設＝0.5 秒
+        TWeakObjectPtr<USpellCaster> WeakThis(this);
+        const TSharedRef<FSpellArray> SpellCopy = MakeShared<FSpellArray>(Spell);
+        const TSharedRef<TArray<FInstruction>> CodeCopy = MakeShared<TArray<FInstruction>>(Code);
+        const TSharedRef<TArray<FChantReq>> ChantCopy = MakeShared<TArray<FChantReq>>(GateChants);
+        if (Chain && JoinState != UChainSubsystem::EJoin::OutOfRange)
+        {
+            FChainLayer L;
+            L.OwnerKey  = UChainSubsystem::KeyOf(Host->HostActor());
+            L.Label     = SkillKeyOf(Spell);
+            L.DisplayName = Spell.Name.IsEmpty() ? FString(TEXT("（未命名技能）")) : Spell.Name;
+            L.bOwnerIsPlayer = IsPlayerCaster();
+            L.OwnerName = L.bOwnerIsPlayer ? FString(TEXT("你")) : GetNameSafe(Host->HostActor());
+            L.Priority  = ChainPriorityOf(Spell);
+            L.WindowSec = Window_Sec;
+            L.Resolve = [WeakThis, SpellCopy, CodeCopy, ChantCopy, StageNo, TotalMpCost](FChainStack& Stack, int32 Index)
+            {
+                if (USpellCaster* Self = WeakThis.Get()) Self->FinishCast(*SpellCopy, *CodeCopy, StageNo, TotalMpCost, *ChantCopy, &Stack, Index);
+            };
+            L.OnCancelled = [WeakThis, SpellCopy](bool bSuppressed)
+            {
+                if (USpellCaster* Self = WeakThis.Get())
+                    if (!bSuppressed) Self->CooldownRemaining = FMath::Max(Self->CooldownRemaining, DeclareInterruptCooldown);   // 被技能無效化（或打斷）：發動失敗，短冷卻（2026-12-28）
+                if (USpellCaster* Self = WeakThis.Get())
+                    UE_LOG(LogTemp, Log, TEXT("[Chain] %s 的「%s」%s，沒有結算（MP 不退）"), *GetNameSafe(Self->GetOwner()), *SpellCopy->Name, bSuppressed ? TEXT("被更高優先級的能力壓制") : TEXT("被無效化或打斷"));
+            };
+            if (Chain->Declare(Host->HostActor(), MoveTemp(L)) != INDEX_NONE) return true;
+            UE_LOG(LogTemp, Warning, TEXT("[Chain] 宣告被拒（已扣 MP）：%s"), *Spell.Name);
+            return true;
+        }
+        // 超出連鎖範圍：沿用單獨的宣告窗口（等待後直接放出效果）
+        TArray<TUniquePtr<FBlockNode>> WaitBlocks;
         FWaitArgs WA; WA.Duration = FNumRef::Lit(Window_Sec);
         TUniquePtr<FBlockNode> WB = MakeUnique<FBlockNode>();
         WB->Type = EBlockType::Wait;
@@ -248,10 +289,6 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         const TArray<FInstruction> WaitCode = FSpellCompiler::Compile(WaitBlocks, TMap<FName, FName>());
         if (TUniquePtr<FExecutionContext> Window = BuildContext(Spell, WaitCode))
         {
-            TWeakObjectPtr<USpellCaster> WeakThis(this);
-            const TSharedRef<FSpellArray> SpellCopy = MakeShared<FSpellArray>(Spell);
-            const TSharedRef<TArray<FInstruction>> CodeCopy = MakeShared<TArray<FInstruction>>(Code);
-            const TSharedRef<TArray<FChantReq>> ChantCopy = MakeShared<TArray<FChantReq>>(GateChants);
             Window->OnFinished = [WeakThis, SpellCopy, CodeCopy, ChantCopy, StageNo, TotalMpCost]()
             {
                 USpellCaster* Self = WeakThis.Get();
@@ -267,8 +304,32 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     return FinishCast(Spell, Code, StageNo, TotalMpCost, GateChants);
 }
 
-bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants)
+bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants, FChainStack* ChainStack, int32 ChainIndex)
 {
+    // 結算時才生效的效果（宣告型技能被無效化或打斷就不會有）：回復、全域刻印、無效化
+    const FSpellMods Fx = ReadModsAll(Spell);
+    for (const FSpellMods::FHeal& H : Fx.Heals) ApplyHeal(H.Kind, H.Amount);
+    for (const FSpellMods::FHeal& H : Fx.Hots)  ScheduleHot(H, Fx.HotDuration, Fx.HotInterval);
+    ApplyGlobalEngravings(Spell);
+    if (!Fx.Immunities.IsEmpty())   // 免疫異常狀態：結算時給施法者自己
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const TPair<uint8, float>& Im : Fx.Immunities)
+                    Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    if (Fx.NegateScope != FChainStack::ENegateScope::None)
+    {
+        // 無效化：宣告型從自己這一層往下找；即時型（沒有層）對現在開著的堆疊整個往下找（「即時型不可被連鎖，但可以連鎖別人」）
+        FChainStack* Stk = ChainStack;
+        int32 Idx = ChainIndex;
+        if (!Stk)
+            if (UChainSubsystem* CS = UChainSubsystem::Get(this))
+                if (CS->GetStack().IsOpen()) { Stk = &CS->GetStack(); Idx = Stk->Depth(); }
+        if (Stk)
+        {
+            const int32 N = Stk->NegateBelow(Idx, UChainSubsystem::KeyOf(GetOwner()), Fx.NegateScope);
+            UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化結算：無效了 %d 層"), *Spell.Name, N);
+        }
+    }
     // 投射物容器不經過虛擬機：有詠唱刻印時，先跑一個只含詠唱的小執行，問完才放出投射物（2026-12-27）。
     // 其他容器的詠唱刻印在虛擬機裡「執行到刻印的位置」才問。
     if (StageNo == 1 && Spell.Container == EContainerType::Projectile && GateChants.Num() > 0)
@@ -700,6 +761,22 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_immunity")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                const FName Sc = FEngraveParams::GetMenu(*PS, E.Params, TEXT("scope"));
+                M.Immunities.Add(TPair<uint8, float>(Sc == TEXT("all") ? 3 : (Sc == TEXT("debuff") ? 2 : 1), FMath::Max(1.f, E.CalculateEffect())));
+            }
+        }
+        else if (Id == "red_negate")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                const FChainStack::ENegateScope Sc = (FEngraveParams::GetMenu(*PS, E.Params, TEXT("scope")) == TEXT("all")) ? FChainStack::ENegateScope::AllOpponent : FChainStack::ENegateScope::Top;
+                if (Sc == FChainStack::ENegateScope::AllOpponent || M.NegateScope == FChainStack::ENegateScope::None) M.NegateScope = Sc;
+            }
+        }
         else if (Id == "green_heal")
         {
             // 回復（多參數刻印）：模式、種類、數量（＝點數）、持續秒數與頻率（只有持續模式）
@@ -1696,7 +1773,9 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         if (!IsCastingNoInterrupt())
         {
             if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
-            if (DeclareRemaining > 0.f)   // 宣告窗口被打斷：不退 MP，進入短冷卻，移速懲罰解除
+            const bool bDeclareCancelled = bChainLayerCancelled;   // 連鎖堆疊裡自己的層在 NotifyInterrupted 當下已取消（不退 MP）
+            bChainLayerCancelled = false;
+            if (DeclareRemaining > 0.f || bDeclareCancelled)   // 宣告窗口被打斷：不退 MP，進入短冷卻
             {
                 DeclareRemaining = 0.f;
                 CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
@@ -1843,13 +1922,36 @@ bool USpellCaster::GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurren
 void USpellCaster::NotifyInterrupted()
 {
     bInterruptPending = true;   // 下一次 Tick 處理（現在可能正在 Runner 迴圈裡）
+    // 連鎖堆疊裡自己的層要「立刻」取消：對方的層可能正在結算中（同一個結算迴圈裡，晚一點取消就已經結算完了）。不可打斷擋得住
+    if (!IsCastingNoInterrupt())
+        if (UChainSubsystem* CS = UChainSubsystem::Get(this))
+            if (CS->GetStack().CancelOwner(UChainSubsystem::KeyOf(GetOwner())) > 0) bChainLayerCancelled = true;
 }
 
 bool USpellCaster::IsCastingNoInterrupt() const
 {
+    const UChainSubsystem* CS = UChainSubsystem::Get(this);
+    const uint64 Me = UChainSubsystem::KeyOf(GetOwner());
     for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
-        if (KV.Value.Cfg.bNoInterrupt && (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0)) return true;
+    {
+        if (!KV.Value.Cfg.bNoInterrupt) continue;
+        if (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0) return true;
+        if (CS && const_cast<UChainSubsystem*>(CS)->GetStack().HasPendingLabel(Me, KV.Key)) return true;   // 宣告窗口（連鎖堆疊裡的層）也算施放中
+    }
     return false;
+}
+
+bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
+{
+    return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
+}
+
+int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
+{
+    TArray<FName> Ids;
+    for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
+    for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
+    return ChainPriority::FromEngraveIds(Ids);
 }
 
 TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const FSpellArray& Spell)

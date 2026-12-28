@@ -1,6 +1,7 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
 #include "USkillClusterWidget.h"
+#include "UChainStackWidget.h"
 #include "UAbnormalStatusBarWidget.h"
 #include "UVisionOverlayWidget.h"
 #include "UGameClockSubsystem.h"
@@ -243,6 +244,12 @@ void UPlayerHUDWidget::NativeOnInitialized()
     SkillCluster->SetVisibility(ESlateVisibility::HitTestInvisible);
     Root->AddChild(SkillCluster);
     Pin(SkillCluster, { 0.f, 0.f }, { 520.f, 520.f }, FAnchors(1.f, 1.f, 1.f, 1.f), { 1.f, 1.f });
+
+    // ⑨c 連鎖 UI（上方中央；NativePaint 程式化繪製，直接讀 UChainSubsystem，沒有連鎖時什麼都不畫）
+    ChainStackUI = WidgetTree->ConstructWidget<UChainStackWidget>(UChainStackWidget::StaticClass(), TEXT("ChainStackUI"));
+    ChainStackUI->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Root->AddChild(ChainStackUI);
+    Pin(ChainStackUI, { 0.f, 96.f }, { 440.f, 320.f }, FAnchors(0.5f, 0.f, 0.5f, 0.f), { 0.5f, 0.f });
 
     // ⑩ 提示文字（底部中央）
     BuildHintLabel(Root);

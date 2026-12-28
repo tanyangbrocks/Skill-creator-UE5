@@ -257,6 +257,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("red_dot"),            TEXT("持續傷害"),     GC::Red, SC::Linear, 2.f, 5.f, 3);
         // 技能（奪取／複製）：參數＝奪取或複製（奪取 +2 點）；點數＝成功機率（每點 1%，上限 100）
         Add(TEXT("red_skill"),          TEXT("技能（奪取／複製）"), GC::Red, SC::Linear, 0.01f, 0.f, 8);
+        // 技能無效化（原「無效化」，2026-12-28 你定名；連鎖系統用；設計稿 §11.4「無效化」要指定範圍，範圍越廣越貴）：這個技能結算時，把堆疊裡別人還沒結算的層無效化。
+        // 參數：範圍＝最上面一層（預設）／對方所有層（+4）。沒有點數欄。成本是我補的，待確認
+        Add(TEXT("red_negate"),         TEXT("技能無效化"),   GC::Red, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
@@ -270,6 +273,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 模式（單次／持續）、種類（九項）、數量（＝點數）、持續秒數與頻率（只有持續模式）。基礎成本 2；持續模式額外 +3。
         // 效果值＝點數（Linear 1,0）。成本是我補的，待確認。
         Add(TEXT("green_heal"),          TEXT("回復"),     GC::Green, SC::Linear,     1.f,  0.f, 2);
+        // 免疫異常狀態（2026-12-28 你要求）：選單＝免疫控制類／減益類／所有異常狀態；點數＝持續秒數。對施法者自己，結算時生效。
+        // 控制類與減益類由我分類（見 AbnormalStatusEffects.h 的 AbnormalStatusClass）；暫時重傷（跛行、手傷…）是傷害的後果，不算在內。成本 6、免疫所有 +4 是我補的
+        Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);
@@ -281,11 +287,11 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_mark"),          TEXT("附加標記"), GC::Green, SC::Linear,     0.f,  1.f,  3);
 
         // ── 紫：額外操作 ── Godot TotemLibrary.cs:138-142
+        // 額外操作整類是返還點數的限制型（2026-12-28 你定案：和黃色限制一樣可以增加點數）；成本欄位的數字改當作「返還的基礎點數」，待你確認要不要調
         Add(TEXT("purple_discover"),    TEXT("選擇型效果"),     GC::Purple, SC::Linear, 0.f,  2.f, 5);
-        Add(TEXT("purple_rhythm"),      TEXT("節奏輸入加強"),   GC::Purple, SC::Linear, 0.5f, 1.f, 4);
-        Add(TEXT("purple_puzzle"),      TEXT("謎題挑戰"),       GC::Purple, SC::Linear, 0.f,  1.f, 6);
-        Add(TEXT("purple_bullet_ctrl"), TEXT("子彈操控"),       GC::Purple, SC::Linear, 0.f,  1.f, 7);
-        Add(TEXT("purple_fps"),         TEXT("第一人稱射擊"),   GC::Purple, SC::Linear, 0.f,  1.f, 8);
+        Add(TEXT("purple_rhythm"),      TEXT("節奏輸入加強"),   GC::Purple, SC::Linear, 0.5f, 1.f, 4, true);
+        Add(TEXT("purple_puzzle"),      TEXT("謎題挑戰"),       GC::Purple, SC::Linear, 0.f,  1.f, 6, true);
+        // 子彈操控、第一人稱射擊已改成流程刻印（Engraving.cpp：bullet_control、fps_shoot），不再是修飾刻印（2026-12-28）
 
         // ── 黃：能力限制（IsRestriction=true）── Godot TotemLibrary.cs:145-150
         Add(TEXT("yellow_cd"),            TEXT("冷卻限制"),   GC::Yellow, SC::Linear, 1.f, 0.f, 5, true);
@@ -301,9 +307,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_reflect"),      TEXT("反彈"),     GC::Projectile, SC::Linear,     1.f,  0.f, 4);
         Add(TEXT("green_tracking"),     TEXT("追蹤"),     GC::Projectile, SC::Linear,     1.f,  0.f, 5);
         // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
-        // 詠唱（限制型）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
-        Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
-        Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Yellow, SC::Linear, 1.f, 0.f, 2, true);
+        // 詠唱（2026-12-28 移到紫色「額外操作」；仍是限制型＝返還點數；編號沿用 yellow_chant_*，避免動到存檔與詠唱邏輯）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
+        Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Purple, SC::Linear, 1.f, 0.f, 2, true);
+        Add(TEXT("yellow_chant_voice"), TEXT("發聲詠唱"), GC::Purple, SC::Linear, 1.f, 0.f, 2, true);
         // 負面代價：參數＝給自己附加哪個異常狀態；點數＝持續秒數
         Add(TEXT("yellow_negative_cost"), TEXT("負面代價"), GC::Yellow, SC::Linear, 1.f, 0.f, 7, true);
 

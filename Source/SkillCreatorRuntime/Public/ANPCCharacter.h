@@ -255,6 +255,13 @@ public:
     bool  TryCastSpell(int32 Index, ASkillCreatorCharacter* Target);
     // 敵對時自動挑一個此刻可施放的技能施放；施放了回傳 true
     bool  TryAutoCast(ASkillCreatorCharacter* Target);
+    // 連鎖反制 AI（2026-12-28）：敵對狀態下，看到玩家宣告了宣告型技能（連鎖堆疊開著、頂層是玩家的），
+    // 反應一小段時間後依機率用自己的技能連鎖——優先帶〔無效化〕的，其次是宣告型技能。數值在 Behavior.ChainReactionSec／ChainChance
+    void  TickChainReaction(float DeltaTime);
+    bool  TryChainReaction(ASkillCreatorCharacter* Opponent);
+    int32 ChainSeenLayerId = 0;       // 上次看到的堆疊頂層編號（換層就重新計反應時間）
+    float ChainReactTimer  = 0.f;
+    bool  bChainRolled     = false;   // 這一層已經擲過骰子
     // 手持武器的攻擊倍率與元素（熱鍵欄目前選中的物品；不是武器＝1.0、無元素）
     float GetWeaponAtkMult() const;
     ESkillElementType GetWeaponElement() const;

@@ -114,6 +114,17 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 免疫異常狀態（綠）：免疫哪一類；點數＝持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("免疫"), { { FName(TEXT("control")), TEXT("控制類異常狀態"), 0 }, { FName(TEXT("debuff")), TEXT("減益類異常狀態"), 0 }, { FName(TEXT("all")), TEXT("所有異常狀態"), 4 } }, TEXT("control")));
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("green_immunity"), MoveTemp(S));
+        }
+        {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), { { FName(TEXT("top")), TEXT("最上面一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 } }, TEXT("top")));
+            T.Add(TEXT("red_negate"), MoveTemp(S));
+        }
         {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
             FEngraveParamSet S;
             FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;

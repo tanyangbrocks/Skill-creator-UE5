@@ -302,6 +302,29 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         const FEngraveData* RD = FTotemLibrary::FindEngraving(RId);
         TestTrue(*FString::Printf(TEXT("%s 是改造類刻印（獨立一類）"), RId), RD && RD->Category == EEngraveCategory::Remodel && SkillModify::IsModifyEngraveId(RD->EngraveId));
     }
+    {   // 連鎖用的〔無效化〕：範圍選單（最上面一層／對方所有層 +4），沒有點數欄
+        FModifierEntry Ng = Mod(TEXT("red_negate"), 5);
+        TestTrue(TEXT("無效化預設可解析"), FNodeContentLowering::ResolveModifier(Ng, Id, Err) && Id == FName(TEXT("red_negate")));
+        FEngraveData ND = *FTotemLibrary::FindEngraving(TEXT("red_negate")); ND.Points = 5;
+        TestEqual(TEXT("無效化最上面一層：基礎 6，點數不計"), ND.TotalAbilityPointCost(), 6);
+        ND.Params.Add(TEXT("scope"), TEXT("all"));
+        TestEqual(TEXT("無效化對方所有層：6＋4"), ND.TotalAbilityPointCost(), 10);
+        Ng.Params.Add(TEXT("scope"), TEXT("nope"));
+        TestFalse(TEXT("範圍不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+    }
+    {   // 免疫異常狀態：免疫哪一類（控制／減益／全部 +4），點數＝持續秒數 1～600
+        FModifierEntry Im = Mod(TEXT("green_immunity"), 5);
+        TestTrue(TEXT("免疫預設可解析"), FNodeContentLowering::ResolveModifier(Im, Id, Err) && Id == FName(TEXT("green_immunity")));
+        FEngraveData ID = *FTotemLibrary::FindEngraving(TEXT("green_immunity")); ID.Points = 5;
+        TestEqual(TEXT("免疫控制類 5 秒＝基礎 6＋點數 5"), ID.TotalAbilityPointCost(), 11);
+        ID.Params.Add(TEXT("scope"), TEXT("all"));
+        TestEqual(TEXT("免疫所有異常狀態再 +4"), ID.TotalAbilityPointCost(), 15);
+        TestTrue(TEXT("持續秒數＝點數"), FMath::IsNearlyEqual(ID.CalculateEffect(), 5.f));
+        Im.Params.Add(TEXT("scope"), TEXT("nope"));
+        TestFalse(TEXT("範圍不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Im, Id, Err));
+        FModifierEntry Zero = Mod(TEXT("green_immunity"), 0);
+        TestFalse(TEXT("持續秒數 0：失敗"), FNodeContentLowering::ResolveModifier(Zero, Id, Err));
+    }
     TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
     // 附加狀態的持續秒數：附加狀態自己的參數（0＝預設），範圍 0～600
     {

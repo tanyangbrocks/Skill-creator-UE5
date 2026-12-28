@@ -54,6 +54,7 @@ public:
     virtual float GetSpeedPenalty()              const { return 0.f;  }
     virtual bool  GetImmobilizes()               const { return false; }  // 無法進行任何基礎動作
     virtual bool  GetCannotCastSkills()          const { return false; }  // 無法施放技能（含被動）
+    virtual uint8 GetImmunityMask()              const { return 0; }      // 免疫異常狀態（2026-12-28）：位元 1＝控制類、2＝減益類；只有 FImmunityStatus 會填
     virtual bool  GetCannotUseMP()               const { return false; }  // 所有 MP 鎖住
     virtual float GetDamageTakenBonus()          const { return 0.f;  }  // >0 = 多受傷
     virtual float GetDefensePenalty()            const { return 0.f;  }  // [0,1]；1 = 完全移除（只作用於物理防禦）
