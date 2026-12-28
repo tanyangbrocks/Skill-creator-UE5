@@ -15,6 +15,9 @@ struct FSpeechListenParams
 {
     FString LanguageId;        // 要辨識的語言（BCP-47，例如 zh-TW、ja-JP、en-US）；空字串＝讓引擎自動判斷
     float   MaxSeconds = 8.f;  // 最久聽幾秒（沒人講話也會結束）
+    // true＝手動結束（NPC 語音打字）：不用靜音偵測自動結束，一直錄音到玩家呼叫 StopListening（再按一次麥克風鍵），
+    // 之後才把整段錄音轉成文字；MaxSeconds 當上限（到了也自動結束）。false＝說完停頓一下就自動結束（發聲詠唱）。
+    bool    bManualStop = false;
     FString HintText;          // 預期的內容（發聲詠唱的咒語）：引擎可以拿來提高辨識準確度（例如 Whisper 的 initial prompt）
 };
 
@@ -39,7 +42,8 @@ public:
     virtual TArray<FString> SupportedLanguageIds() const = 0;
     // 開始聽一段話。結果在主執行緒用 OnResult 回報一次；同時只會有一個聆聽
     virtual void Listen(const FSpeechListenParams& Params, TFunction<void(const FSpeechResult&)> OnResult) = 0;
-    // 提早結束或取消目前的聆聽（OnResult 仍會收到結果，bOk=false 或已聽到的部分）
+    // 結束目前的錄音：bManualStop 模式下，這才開始把整段錄音轉成文字，轉完用 OnResult 回報；
+    // 其他模式＝提早結束（OnResult 收到已聽到的部分，沒聽到則 bOk=false）。沒有在聽時不做事
     virtual void StopListening() = 0;
     // 目前的麥克風音量 0～1（給介面畫音量條；不支援回傳 0）
     virtual float GetInputLevel() const { return 0.f; }

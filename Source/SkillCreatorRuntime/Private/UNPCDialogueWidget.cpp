@@ -102,7 +102,8 @@ void UNPCDialogueWidget::NativeOnInitialized()
 
     // 語音打字：按「語音」開麥克風，把聽到的話填進輸入框（還要自己按送出；語音辨識沒接上時按了會說明原因）
     MicButton = WidgetTree->ConstructWidget<UButton>();
-    MicButton->AddChild(MakeText(WidgetTree, TEXT("語音"), 16, FLinearColor::White));
+    MicLabel = MakeText(WidgetTree, TEXT("語音"), 16, FLinearColor::White);
+    MicButton->AddChild(MicLabel);
     MicButton->OnClicked.AddDynamic(this, &UNPCDialogueWidget::OnMicClicked);
     Row->AddChildToHorizontalBox(MicButton)->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
 
@@ -184,23 +185,39 @@ void UNPCDialogueWidget::ReleaseInput()
 
 void UNPCDialogueWidget::OnMicClicked()
 {
+    // 按一下麥克風鍵開始說話，再按一次才把這段語音轉成文字填進輸入框（還要自己按送出）
     USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
+    if (bListening)
+    {
+        // 第二次按：結束錄音，開始辨識
+        bTranscribing = true;
+        bListening = false;
+        MicLabel->SetText(FText::FromString(TEXT("辨識中…")));
+        InputBox->SetHintText(FText::FromString(TEXT("正在把語音轉成文字…")));
+        if (Speech) Speech->StopListening();
+        return;
+    }
+    if (bTranscribing) return;   // 還在辨識上一段
     FString Why;
     if (!Speech || !Speech->IsVoiceAvailable(Why))
     {
         AppendLine(TEXT("系統"), Why.IsEmpty() ? FString(TEXT("語音還不能用")) : Why, FLinearColor(0.9f, 0.7f, 0.4f));
         return;
     }
-    if (bListening) { Speech->StopListening(); return; }   // 再按一次＝提早結束
     bListening = true;
-    InputBox->SetHintText(FText::FromString(TEXT("正在聽…請說話（再按一次「語音」結束）")));
+    MicLabel->SetText(FText::FromString(TEXT("停止")));
+    InputBox->SetHintText(FText::FromString(TEXT("錄音中…請說話，說完再按一次「停止」才會轉成文字")));
     TWeakObjectPtr<UNPCDialogueWidget> Weak(this);
     FSpeechListenParams P;   // 語言：遊戲語言（USpeechSubsystem::GameLanguageId；空＝自動判斷）
+    P.bManualStop = true;    // 不用靜音自動結束；玩家再按一次才結束並轉文字
+    P.MaxSeconds = 60.f;     // 上限；到了也自動結束
     Speech->Listen(P, [Weak](const FSpeechResult& R)
     {
         UNPCDialogueWidget* S = Weak.Get();
         if (!S) return;
         S->bListening = false;
+        S->bTranscribing = false;
+        S->MicLabel->SetText(FText::FromString(TEXT("語音")));
         S->InputBox->SetHintText(FText::FromString(TEXT("輸入想說的話，Enter 送出，Esc 離開")));
         if (R.bOk && !R.Text.IsEmpty()) S->InputBox->SetText(FText::FromString(R.Text));
         else S->AppendLine(TEXT("系統"), R.Error.IsEmpty() ? FString(TEXT("沒聽到聲音")) : R.Error, FLinearColor(0.9f, 0.7f, 0.4f));

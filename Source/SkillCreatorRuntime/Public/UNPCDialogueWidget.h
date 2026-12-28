@@ -37,7 +37,9 @@ private:
     UPROPERTY() TObjectPtr<UEditableText> InputBox;
     UPROPERTY() TObjectPtr<UButton>       SendButton;
     UPROPERTY() TObjectPtr<UButton>       MicButton;   // 語音打字
-    bool bListening = false;
+    UPROPERTY() TObjectPtr<UTextBlock>    MicLabel;
+    bool bListening = false;      // 錄音中
+    bool bTranscribing = false;   // 已按停止、辨識中
     UPROPERTY() TObjectPtr<UButton>       CloseButton;
 
     TWeakObjectPtr<ANPCCharacter> NPC;
