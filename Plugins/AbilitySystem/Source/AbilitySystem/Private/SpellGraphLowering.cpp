@@ -31,6 +31,21 @@ namespace
     }
 }
 
+namespace
+{
+    // 圖騰自己持有的動作（執行；2026-12-28 起重複、分流、選擇也有）降階後的積木，依序加進 Out
+    void EmitOwnBlocks(const FGraphPayload& P, int32 NodeId, TArray<TUniquePtr<FBlockNode>>& Out)
+    {
+        for (const FGraphBlock& GB : P.Blocks)
+        {
+            TUniquePtr<FBlockNode> B = MakeBlock(GB.Type);
+            B->Params = GB.Params;
+            B->SourceNodeId = NodeId;
+            Out.Add(MoveTemp(B));
+        }
+    }
+}
+
 bool FSpellGraphLowering::InvertCondition(const FConditionArgs& In, FConditionArgs& Out)
 {
     if (In.Type != EConditionType::Compare) return false;
@@ -79,6 +94,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             break;   // 只會出現在改造埠，不會在鏈上；內容由 FNodeContentLowering::ReadModifyConfig 讀成技能設定，不輸出積木
         case EStructureKind::Choice:
         {
+            EmitOwnBlocks(*P, Id, Out);   // 圖騰內的動作先執行，再依選擇規則進各支
             TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::ChoiceGate);
             B->Arms.SetNum(N->BranchArms);
             for (int32 i = 0; i < N->BranchArms; ++i)
@@ -180,6 +196,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 if (B)
                 {
                     B->SourceNodeId = Id;
+                    EmitOwnBlocks(*P, Id, B->LoopBody);   // 圖騰內的動作是每一輪的本體，之後才是本體埠接的鏈
                     LowerPort(Graph, Payloads, *N, Body(), B->LoopBody, Issues, Visited);
                     Out.Add(MoveTemp(B));
                 }
@@ -187,6 +204,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             break;
 
         case EStructureKind::Branch:
+            EmitOwnBlocks(*P, Id, Out);   // 圖騰內的動作先執行，再依分流規則進各支
             if (N->BranchMode == EBranchMode::OddEven && N->BranchArms != 2)
             {
                 AddUnsupported(Issues, Id, TEXT("「單雙交替」的分流只能有 2 支"));

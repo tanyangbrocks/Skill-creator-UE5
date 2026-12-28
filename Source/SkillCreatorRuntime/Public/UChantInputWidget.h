@@ -10,7 +10,7 @@ class UBorder;
 class FChantKeyWatcher;
 
 // 詠唱輸入視窗（輸入詠唱；docs/plan-chant-engraving.md，2026-12-27）。
-// 技能執行到詠唱時彈出：玩家要輸入對應的咒語才能繼續；暫時接管鍵盤（輸入框取得焦點），不特別處理游標。
+// 技能執行到詠唱時彈出：玩家要輸入對應的咒語才能繼續；暫時接管鍵盤（輸入框自動取得焦點、游標不出現、不用先點輸入框）。
 // 長按「該技能用的按鍵」就取消：技能直接取消、不退 MP，取消當下跳出提示。
 // 純 C++ 程式化建構，不需要 WBP。
 UCLASS()
@@ -59,6 +59,9 @@ private:
     TFunction<void(bool)> OnDone;
     TSharedPtr<FChantKeyWatcher> Watcher;
     bool bFinished = false;
+    bool bWantFocus = false;     // 輸入詠唱：持續要求輸入框拿到鍵盤焦點（不需要玩家點一下）
+    bool bFocusLogged = false;
+    int32 FocusTries = 0;
     float CloseTimer = -1.f;   // > 0＝顯示完提示後自動關掉的倒數
     TWeakObjectPtr<APlayerController> OwnerPC;
 };

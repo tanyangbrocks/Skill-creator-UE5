@@ -354,10 +354,50 @@ bool SSkEdNode::AcceptsEngraving(bool bAction) const
 	{
 		return false;
 	}
-	return bAction ? N->Structure == "Execute" : (N->Kind == "Energy" || N->Structure == "Execute" || N->Structure == "Modify");
+	// 修飾刻印大類別可放進所有圖騰（2026-12-28 使用者更正）；沒有動作可修飾的圖騰上會灰顯（不計點、不生效）。定義圖騰沒有刻印盒。
+	const bool bHolds = N->Structure == "Execute" || N->Structure == "Repeat" || N->Structure == "Branch" || N->Structure == "Choice";
+	return bAction ? bHolds : (N->Kind != "Define");
 }
 
 TSharedRef<SWidget> SSkEdNode::BuildBody()
+{
+	TSharedRef<SWidget> Core = BuildBodyCore();
+	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
+	// 條件、重複、分流、選擇、使用條件圖騰：本體下面多一個修飾刻印盒（能量／執行／改造已有自己的）。
+	// 這些圖騰自己沒有動作，所以裡面的修飾刻印灰顯，滑過會說明要掛到動作後面才有效。
+	if (N && (N->Structure == "Repeat" || N->Structure == "Branch" || N->Structure == "Choice"))
+	{
+		// 包了一層語句的執行：本體（模式、次數、支數）下面接著與執行圖騰相同的動作區；動作先執行，再依圖騰規則走下去
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Core]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[MakeExecuteBox()];
+	}
+	if (N && N->Kind != "Energy" && N->Kind != "Define" && N->Structure != "Execute" && N->Structure != "Modify")
+	{
+		TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+		const auto It = Doc->Graph.Contents.find(NodeId);
+		int32 Fi = 0;
+		if (It != Doc->Graph.Contents.end())
+		{
+			for (size_t I = 0; I < It->second.Mods.size(); ++I)
+			{
+				TSharedRef<SWidget> Chip = MakeModChip(-1, static_cast<int32>(I), true);
+				FRowInfo Info; Info.Widget = Chip; Info.FlatIndex = Fi++;
+				Rows.Add(Info);
+				Box->AddSlot().AutoHeight().Padding(0.f, 1.f)[Chip];
+			}
+		}
+		FlatTotal = Fi;
+		TSharedRef<SWidget> Wrapped = SNew(SBox).MinDesiredHeight(22.f)[Box];
+		ExBox = Wrapped;
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Core]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[Wrapped];
+	}
+	return Core;
+}
+
+TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 {
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)

@@ -538,6 +538,11 @@ FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, c
             P.MpCost = C->MpCost;
             LowerActions(*C, N.Id, P, R.Issues);
         }
+        else if (N.Structure == EStructureKind::Repeat || N.Structure == EStructureKind::Branch || N.Structure == EStructureKind::Choice)
+        {
+            // 2026-12-28：重複、分流、選擇＝包了一層語句的執行，圖騰內可以直接放動作（docs/plan-statement-execute.md）
+            LowerActions(*C, N.Id, P, R.Issues);
+        }
         R.Payloads.Add(N.Id, MoveTemp(P));
     }
 

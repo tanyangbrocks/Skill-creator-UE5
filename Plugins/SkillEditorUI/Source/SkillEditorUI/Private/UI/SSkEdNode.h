@@ -48,6 +48,7 @@ private:
 	void Rebuild();
 	FString Signature() const;
 	TSharedRef<SWidget> BuildBody();
+	TSharedRef<SWidget> BuildBodyCore();
 	TSharedRef<SWidget> BuildManaMenu();
 	TSharedPtr<class SMenuAnchor> ManaAnchor;   // 開在節點右緣外 14px、上緣 −6px（原型 mmenu 位置）
 	TSharedRef<SWidget> MakeBox(const TSharedRef<SWidget>& Inner) const;                 // 節點裡的「edit」小盒（深色底、細邊）

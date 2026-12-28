@@ -267,7 +267,7 @@ namespace SkEd
 					Issues.push_back({ 'w', N.Id, Tag + Message });
 				}
 			}
-			if (bActive && N.Structure == "Execute" && C)
+			if (bActive && (N.Structure == "Execute" || N.Structure == "Repeat" || N.Structure == "Branch" || N.Structure == "Choice") && C)
 			{
 				for (const Act& A : C->Actions)
 				{

@@ -196,6 +196,12 @@ namespace SkEd
 		return M;
 	}
 
+	// 能放動作刻印的圖騰：執行，以及包了一層語句的重複、分流、選擇（2026-12-28，docs/plan-statement-execute.md）
+	bool HoldsActions(const Node& N)
+	{
+		return N.Structure == "Execute" || N.Structure == "Repeat" || N.Structure == "Branch" || N.Structure == "Choice";
+	}
+
 	std::vector<FlatItem> FlattenContent(const Content& C)
 	{
 		std::vector<FlatItem> Items;
@@ -256,9 +262,9 @@ namespace SkEd
 	OpResult InsertAction(Graph& G, int NodeId, const Act& Action, int FlatIndex, const ISkEdCatalog& Catalog)
 	{
 		Node* N = G.FindNode(NodeId);
-		if (!N || N->Structure != "Execute")
+		if (!N || !HoldsActions(*N))
 		{
-			return OpResult::Fail("動作與流程刻印要放在「執行」節點上");
+			return OpResult::Fail("動作與流程刻印要放在「執行」「重複」「分流」「選擇」圖騰上");
 		}
 		Content& C = G.Contents[NodeId];
 		std::vector<FlatItem> Items = FlattenContent(C);
@@ -297,14 +303,16 @@ namespace SkEd
 		M.GridX = -1;
 		M.GridY = -1;
 		Content& C = G.Contents[NodeId];
-		if (N->Kind == "Energy")
+		// 2026-12-28 使用者更正：「修飾刻印」這個大類別可以放進所有圖騰；只有更細的子類別才限制（例如改造刻印只能進改造圖騰）。
+		// 動作以外的圖騰（能量、改造、條件、重複、分流…）一律收進該節點自己的刻印盒；定義圖騰沒有刻印盒。
+		if (N->Kind != "Define" && !HoldsActions(*N))
 		{
 			const int Size = static_cast<int>(C.Mods.size());
 			const int At = FlatIndex < 0 ? Size : std::min(FlatIndex, Size);
 			C.Mods.insert(C.Mods.begin() + At, M);
 			return OpResult::Ok();
 		}
-		if (N->Structure == "Execute")
+		if (HoldsActions(*N))
 		{
 			std::vector<FlatItem> Items = FlattenContent(C);
 			const int At = FlatIndex < 0 ? static_cast<int>(Items.size()) : std::min(FlatIndex, static_cast<int>(Items.size()));
@@ -314,7 +322,7 @@ namespace SkEd
 			UnflattenContent(C, Items, Catalog);
 			return OpResult::Ok();
 		}
-		return OpResult::Fail("修飾刻印要放在「執行」或「能量圖騰」節點上");
+		return OpResult::Fail("定義圖騰上不能放修飾刻印");
 	}
 
 	bool IsCellFree(const Act& Action, int GridX, int GridY)
@@ -418,13 +426,13 @@ namespace SkEd
 		// 先檢查目的地收不收：動作只能放執行節點
 		for (const FlatItem& Item : Moved)
 		{
-			if (Item.bAction && Dst->Structure != "Execute")
+			if (Item.bAction && !HoldsActions(*Dst))
 			{
-				return OpResult::Fail("動作與流程刻印要放在「執行」節點上");
+				return OpResult::Fail("動作與流程刻印要放在「執行」「重複」「分流」「選擇」圖騰上");
 			}
-			if (!Item.bAction && Dst->Kind != "Energy" && Dst->Structure != "Execute")
+			if (!Item.bAction && Dst->Kind == "Define")
 			{
-				return OpResult::Fail("修飾刻印要放在「執行」或「能量圖騰」節點上");
+				return OpResult::Fail("定義圖騰上不能放修飾刻印");
 			}
 		}
 		UnflattenContent(SrcContent, SrcItems, Catalog);

@@ -2287,24 +2287,34 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
     if (bHit && Hit.GetActor() && Hit.GetActor()->GetClass()->ImplementsInterface(UInteractable::StaticClass()))
         Found = Hit.GetActor();
 
-    // NPC 後備判定（2026-12-26）：NPC 是 APawn、沒有保證會被 Visibility 射線打到，
-    // 所以改成「視線射線離 NPC 身體中心的最近距離 ≤ 0.75 格、且在互動範圍內」就算對準。
+    // NPC 後備判定（2026-12-26；2026-12-28 修正）：NPC 是 APawn、沒有保證會被 Visibility 射線打到（目前 NPC 網格是空的，
+    // 只有膠囊），所以改成「視線射線離 NPC 膠囊中軸線（腳到頭）的最近距離 ≤ 判定半徑」就算對準。
+    // 舊版只量「膠囊中心再往上抬半個身高」那一點，且射程從鏡頭算起、半徑只有 0.75 格：瞄身體下半或 NPC 擠在一起時全部落空。
+    // 現在：沿中軸線取多個取樣點；射程＝互動距離＋鏡頭臂長（鏡頭在玩家後方），並另外要求玩家本人離 NPC 不超過互動距離＋1 格。
     if (!Found)
     {
         const FVector Dir = CamRot.Vector();
-        const float HitRadius = WorldScale::Units(0.75f) * WorldScale::TileSizeCm;
-        float BestAlong = RangeCm;
+        const float HitRadius = FMath::Max(WorldScale::Units(0.75f) * WorldScale::TileSizeCm, 75.f);
+        const float CamRange  = RangeCm + WorldScale::CameraArmLength;
+        const float PlayerRange = RangeCm + WorldScale::Units(1.f) * WorldScale::TileSizeCm;
+        float BestAlong = CamRange;
         for (TActorIterator<ANPCCharacter> It(GetWorld()); It; ++It)
         {
             ANPCCharacter* N = *It;
             if (!N->IsAlive() || !N->Behavior.bInteractable) continue;
-            const FVector Center = N->GetActorLocation() + FVector(0.f, 0.f, WorldScale::CapsuleHalfHeight);
-            const FVector ToN = Center - CamLoc;
-            const float Along = FVector::DotProduct(ToN, Dir);
-            if (Along < 0.f || Along > BestAlong) continue;
-            if ((ToN - Dir * Along).Size() > HitRadius) continue;
-            BestAlong = Along;
-            Found = N;
+            if (FVector::Dist(N->GetActorLocation(), GetActorLocation()) > PlayerRange) continue;
+            const float HH = N->GetCapsuleComponent() ? N->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : WorldScale::CapsuleHalfHeight;
+            for (int32 k = 0; k <= 4; ++k)
+            {
+                const FVector P = N->GetActorLocation() + FVector(0.f, 0.f, HH * (k - 2) / 2.f);
+                const FVector ToN = P - CamLoc;
+                const float Along = FVector::DotProduct(ToN, Dir);
+                if (Along < 0.f || Along > BestAlong) continue;
+                if ((ToN - Dir * Along).Size() > HitRadius) continue;
+                BestAlong = Along;
+                Found = N;
+                break;
+            }
         }
     }
 
@@ -2327,8 +2337,38 @@ void ASkillCreatorCharacter::OnPlace()
     // IInteractable Actor（寶箱/工作臺）時，右鍵＝互動，不繼續走放置流程。
     if (AActor* Interactable = CachedInteractable.Get())
     {
+        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
         IInteractable::Execute_Interact(Interactable, this);
         return;
+    }
+    // 沒對準任何可互動目標：列出附近 NPC 的狀態，方便判斷「為什麼點不到」（座標＝UE 世界公分，也印格；X東西 Y南北 Z高）
+    {
+        FVector CamLoc; FRotator CamRot;
+        PC->GetPlayerViewPoint(CamLoc, CamRot);
+        const FVector Dir = CamRot.Vector();
+        const float Range = static_cast<float>(WorldScale::InteractRangeTiles) * WorldScale::TileSizeCm;
+        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵沒有互動目標：玩家=(%.0f,%.0f,%.0f)公分 鏡頭=(%.0f,%.0f,%.0f) 視線=(%.2f,%.2f,%.2f) 互動距離=%.0f公分＝%.1f格 吃東西中=%d"),
+               GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z, CamLoc.X, CamLoc.Y, CamLoc.Z, Dir.X, Dir.Y, Dir.Z,
+               Range, Range / (WorldScale::TileSizeCm * WorldScale::GrainCurrent), bEating ? 1 : 0);
+        int32 Listed = 0;
+        for (TActorIterator<ANPCCharacter> It(GetWorld()); It && Listed < 8; ++It)
+        {
+            ANPCCharacter* N = *It;
+            const FVector ToN = N->GetActorLocation() - CamLoc;
+            const float Along = FVector::DotProduct(ToN, Dir);
+            const float Perp = (ToN - Dir * Along).Size();
+            const float DPlayer = FVector::Dist(N->GetActorLocation(), GetActorLocation());
+            if (DPlayer > 2000.f) continue;
+            ++Listed;
+            UE_LOG(LogTemp, Log, TEXT("[InteractDiag]   NPC %s 名稱=「%s」位置=(%.0f,%.0f,%.0f)｜離玩家 %.0f公分 沿視線 %.0f 偏離視線 %.0f｜活著=%d 可互動=%d 狀態=%d 敵意=%d 網格=%d 膠囊碰撞=%d"),
+                   *N->GetName(), *N->Identity.Name, N->GetActorLocation().X, N->GetActorLocation().Y, N->GetActorLocation().Z,
+                   DPlayer, Along, Perp, N->IsAlive() ? 1 : 0, N->Behavior.bInteractable ? 1 : 0, (int32)N->GetNPCState(), (int32)N->Disposition,
+                   (N->GetMesh() && N->GetMesh()->GetSkeletalMeshAsset()) ? 1 : 0, N->GetCapsuleComponent() ? (int32)N->GetCapsuleComponent()->GetCollisionEnabled() : -1);
+        }
+        FHitResult H;
+        FCollisionQueryParams Pm(SCENE_QUERY_STAT(InteractDiagTrace), false, this);
+        const bool bH = GetWorld()->LineTraceSingleByChannel(H, CamLoc, CamLoc + Dir * (Range + WorldScale::CameraArmLength), ECC_Visibility, Pm);
+        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 視線射線（Visibility）命中=%d 對象=%s 距離=%.0f 附近NPC數=%d"), bH ? 1 : 0, bH && H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"), bH ? H.Distance : -1.f, Listed);
     }
 
     if (!CachedVoxelWorld || !InventoryComp) return;
