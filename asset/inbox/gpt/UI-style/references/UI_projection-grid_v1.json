@@ -1,0 +1,24 @@
+{
+  "task": "UI-style-reference",
+  "item": "UI_projection-grid_v1",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Make a TARGETED REFINEMENT of the supplied approved Chinese ink / advanced-energy fantasy skill-editor mockup. Preserve existing composition, layout, all Chinese labels, color palette ultramarine-indigo with magenta and orange, node positions, left library, right summary, bottom save button, straight laser-electric node connections, sparse floating futuristic geometry. Only three changes: (1) Add a SUBTLE HOLOGRAPHIC PROJECTION GRID INSIDE EACH CENTRAL SKILL NODE BODY. Very fine translucent blue-violet or peach-blue mesh lines conform to the spectral elongated node fields, with a few gently curved wireframe latitude/longitude lines around circular energy cores, slight interrupted grid segments and fading patches suggesting projected virtual surfaces. Grid is visible enough to perceive on node surfaces but low contrast behind text and input chips, never covering letters or overwhelming emblems. Not a big background grid, not physical woven texture, not dense circuitry. Preserve nonphysical translucent energy-field quality and delicate segmented contours. (2) CONSISTENT RUYI CLOUD-CURL POSITION: each of the six central functional node fields has ONE small Chinese ruyi hooked cloud brush flourish anchored at its TOP-RIGHT corner. Each of the eight left library totem tiles ALSO has ONE matching small cloud flourish anchored at its TOP-RIGHT corner. All are consistent in scale and visual vocabulary, warm orange-peach ink gestures with a little feibai granularity and lively taper. Remove the inconsistent bottom-left or bottom-right node/tile flourishes from reference, relocate them to top-right. Do not turn them into large horns or solid metal ornaments. Keep other major outer background cloud strokes. (3) RESTORE LAYERED PEARLY WHITE INK MIST at TOP margin below toolbar, BOTTOM along outer canvas edges and FAR RIGHT behind summary, creating atmospheric Chinese shanshui veils and distant soft cool-white haze. Clearly more white mist than reference, concentrated at edges. Maintain CENTRAL NODE WORKSPACE DARK, CLEAR and mist-free, especially gaps immediately around node text and laser connections; floating precision geometric fragments remain visible there. Right mist very low contrast for text readability, bottom mist may weave behind warm orange cloud curls. Brush textures visible in large orange/magenta cloud strokes. Preserve rigorously straight laser-beam connections with small adjacent lightning sparks, no curved cables. Same readable full-screen game interface, traditional Chinese typography, strong visual hierarchy, no added windows or layout redesign. Full bleed 16:9.",
+  "style_ref": "../interface-style-spec.md v1",
+  "license_note": "待確認：尚未查證當期 OpenAI 條款；不能以本檔聲稱已取得獨占權或已完成商用審查。",
+  "notes": "最新介面投影網格、右上角雲紋與邊緣白霧版本；僅供美術參考，非可直接使用的 UI 素材。",
+  "source_generated_filename": "exec-8f178985-3c96-4f34-a0cd-33a20add95da.png",
+  "dimensions": [
+    1672,
+    941
+  ],
+  "mode": "RGB",
+  "sha256": "9e78a56f55cdd890591942c1e9ffe22c488997158ef6d10c967f0306df736247",
+  "processing": "原始 PNG 直接複製，未修改影像",
+  "generation_arguments": {
+    "transparent_background": false,
+    "num_last_images_to_include": 1
+  },
+  "reference_input_note": "原生成為編輯：使用當時對話最近一張圖；完整演進鏈不在本交付內，提示詞及本包補充參考可用於理解，不能保證逐像素重生。"
+}
