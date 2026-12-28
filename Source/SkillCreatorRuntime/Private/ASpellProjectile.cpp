@@ -8,6 +8,8 @@
 #include "AMirrorImageActor.h"
 #include "WorldScale.h"
 #include "GameFramework/PlayerController.h"
+#include "TileWorld3D.h"
+#include "MaterialType.h"
 
 ASpellProjectile::ASpellProjectile()
 {
@@ -72,6 +74,105 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
                 Destroy();
                 return;
             }
+            // 反彈：撞上非敵對、非施法者的實體（中立 NPC、路人…）就彈回去
+            if (BouncesRemaining > 0 && CasterC)
+            {
+                ICombatant* Other = Reg->FindAnyAt(NewTile, CasterC);
+                if (Other && Other->IsAlive() && Other->AsActor() != CasterActor.Get())
+                {
+                    BounceOffEntity();
+                    return;
+                }
+            }
         }
     }
+}
+
+bool ASpellProjectile::IsSolidTile(const FGridPos& P) const
+{
+    if (!VoxelWorld) return false;
+    FTileWorld3D* TW = VoxelWorld->GetTileWorld();
+    return TW && TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air;
+}
+
+void ASpellProjectile::OnHitSolidTile(FGridPos TilePos)
+{
+    if (BouncesRemaining > 0 && BounceOffSolid(TilePos))
+    {
+        --BouncesRemaining;
+        return;
+    }
+    Destroy();
+}
+
+// 撞上實心 tile：這一步有變動的軸裡，單獨走那一軸就會撞牆的，把那一軸的方向反過來（平面反射）；
+// 斜角（單軸都不撞、合起來才撞）就整個反向。反彈後從目前所在的 tile 重新出發。
+bool ASpellProjectile::BounceOffSolid(const FGridPos& HitTile)
+{
+    const int32 Delta[3] = { HitTile.X - CurrentPos.X, HitTile.Y - CurrentPos.Y, HitTile.Z - CurrentPos.Z };
+    bool bFlip[3] = { false, false, false };
+    bool bAny = false;
+    for (int32 A = 0; A < 3; ++A)
+    {
+        if (Delta[A] == 0) continue;
+        FGridPos Probe = CurrentPos;
+        if (A == 0) Probe.X = HitTile.X; else if (A == 1) Probe.Y = HitTile.Y; else Probe.Z = HitTile.Z;
+        if (IsSolidTile(Probe)) { bFlip[A] = true; bAny = true; }
+    }
+    if (!bAny)
+        for (int32 A = 0; A < 3; ++A) if (Delta[A] != 0) { bFlip[A] = true; bAny = true; }
+    if (!bAny) return false;   // 沒位移卻撞上（不該發生）：照一般撞牆處理
+    if (bFlip[0]) TileDir.X = -TileDir.X;
+    if (bFlip[1]) TileDir.Y = -TileDir.Y;
+    if (bFlip[2]) TileDir.Z = -TileDir.Z;
+    FloatPos = FVector((float)CurrentPos.X, (float)CurrentPos.Y, (float)CurrentPos.Z);
+    ++TilesTravelled;   // 反彈也算飛行距離，射程到了照樣消失（也避免卡在縫裡無限彈）
+    return true;
+}
+
+// 撞上實體：把行進方向最大的那一軸反過來
+void ASpellProjectile::BounceOffEntity()
+{
+    --BouncesRemaining;
+    const float AX = FMath::Abs(TileDir.X), AY = FMath::Abs(TileDir.Y), AZ = FMath::Abs(TileDir.Z);
+    if (AX >= AY && AX >= AZ) TileDir.X = -TileDir.X;
+    else if (AY >= AZ)        TileDir.Y = -TileDir.Y;
+    else                      TileDir.Z = -TileDir.Z;
+    FloatPos = FVector((float)CurrentPos.X, (float)CurrentPos.Y, (float)CurrentPos.Z);
+    bMoveCancelled = true;
+}
+
+// 追蹤：每 0.1 秒找一次最近的敵對實體（8 格內），每走一格把方向往目標偏一點
+void ASpellProjectile::OnBeforeStep()
+{
+    if (HomingStrength <= 0.f) return;
+    UWorld* W = GetWorld();
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Reg) return;
+    ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
+    RetargetTimer -= MoveInterval;
+    if (!HomingTarget.IsValid() || RetargetTimer <= 0.f)
+    {
+        RetargetTimer = 0.1f;
+        const float R = WorldScale::Units(8.f);   // 【我補的】偵測範圍 8 格
+        float BestSq = R * R;
+        AActor* Best = nullptr;
+        const TArray<ICombatant*> Cands = CasterC ? Reg->GetAllHostileTo(*CasterC) : Reg->GetAllHostile();
+        for (ICombatant* C : Cands)
+        {
+            if (!C || !C->IsAlive() || !C->AsActor()) continue;
+            if (PiercedActors.Contains(C->AsActor())) continue;   // 剛穿過的不再追
+            const FGridPos P = C->GetPosition();
+            const float Sq = FVector::DistSquared(FloatPos, FVector((float)P.X, (float)P.Y, (float)P.Z));
+            if (Sq < BestSq) { BestSq = Sq; Best = C->AsActor(); }
+        }
+        HomingTarget = Best;
+    }
+    ICombatant* T = HomingTarget.IsValid() ? Reg->FindByActor(HomingTarget.Get()) : nullptr;
+    if (!T || !T->IsAlive()) { HomingTarget.Reset(); return; }
+    const FGridPos P = T->GetPosition();
+    const FVector To = FVector((float)P.X, (float)P.Y, (float)P.Z) - FloatPos;
+    if (To.SizeSquared() < 1.f) return;
+    const float Turn = 1.f - FMath::Exp(-HomingStrength * 2.f * MoveInterval);
+    TileDir = (TileDir + (To.GetSafeNormal() - TileDir) * Turn).GetSafeNormal();
 }

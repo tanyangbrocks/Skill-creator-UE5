@@ -191,6 +191,9 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             for (const TPair<FName, float>& SelfSt : YellowMods.SelfStatuses)
                 if (TUniquePtr<FAbnormalStatusEffect> Eff = MakeStatusById(SelfSt.Key, SelfSt.Value))
                     Own->ApplyStatus(MoveTemp(Eff), Host->HostCombatant().AsElementalTarget());
+    // 綠色回復（2026-12-28）：單次回復立刻生效；持續回復排程
+    for (const FSpellMods::FHeal& H : YellowMods.Heals) ApplyHeal(H.Kind, H.Amount);
+    for (const FSpellMods::FHeal& H : YellowMods.Hots)  ScheduleHot(H, YellowMods.HotDuration, YellowMods.HotInterval);
     ApplyGlobalEngravings(Spell);
     // 記下這次施放的主元素與 MP 類型，供 VM 回報實體傷害時走傷害管線用（連續施放時以最近一次為準）
     CurrentCastElement = SkillElement::FromId(Spell.PrimaryElement());
@@ -269,6 +272,8 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
             float Dmg = Proj->BaseDamage;
             const FSpellMods CMods = ReadModsAll(Spell);   // 白色傷害刻印（暴擊、無視防禦／抗性、多段、固定、真實、持續、穿透）
             Proj->PierceRemaining = CMods.Pierce;
+            Proj->BouncesRemaining = CMods.Bounces;   // 反彈、追蹤：投射物修飾，只有投射物上的刻印有效果（2026-12-28）
+            Proj->HomingStrength   = CMods.Homing;
             if (CMods.RangeLimit > 0.f) Proj->MaxRange = FMath::Max(1, (int32)(Proj->MaxRange * (1.f - CMods.RangeLimit)));   // 射程限制
             const ESkillElementType Elem = SkillElement::FromId(Spell.PrimaryElement());
             TWeakObjectPtr<USpellCaster> WeakThis(this);
@@ -602,6 +607,9 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "orange_freeze") M.FreezeDur = E.CalculateEffect();
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
+        else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
+        else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
         else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
               || Id == "red_paralyze" || Id == "red_instakill" || Id == "green_super_armor")
             M.Statuses.Add(TPair<FName, float>(Id, E.CalculateEffect()));
@@ -619,7 +627,25 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else
         {
             const FString S = Id.ToString();
-            if (S.StartsWith(TEXT("white_ignore_def_")))
+            if (S.StartsWith(TEXT("green_heal_")))
+            {
+                FSpellMods::FHeal H; H.Kind = FName(*S.RightChop(11)); H.Amount = E.CalculateEffect();
+                M.Heals.Add(H);
+            }
+            else if (S.StartsWith(TEXT("green_hot_rate_")))
+            {
+                M.HotInterval = FMath::Max(0.05f, FTotemLibrary::OptionValueOf(FTotemLibrary::RedDotRates(), FName(*S.RightChop(15)), 1.f));
+            }
+            else if (Id == "green_hot_duration")
+            {
+                M.HotDuration = FMath::Max(M.HotDuration, E.CalculateEffect());
+            }
+            else if (S.StartsWith(TEXT("green_hot_")))
+            {
+                FSpellMods::FHeal H; H.Kind = FName(*S.RightChop(10)); H.Amount = E.CalculateEffect();
+                M.Hots.Add(H);
+            }
+            else if (S.StartsWith(TEXT("white_ignore_def_")))
             {
                 const FString Opt = S.RightChop(17);
                 if (Opt == TEXT("physical")) M.IgnorePhysDef   = FMath::Max(M.IgnorePhysDef,   E.CalculateEffect());
@@ -747,11 +773,48 @@ ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
          : M.bWood ? ESkillElementType::Wood : M.bEarth ? ESkillElementType::Earth : ESkillElementType::None;
 }
 
+void USpellCaster::ApplyHeal(FName Kind, float Amount)
+{
+    ISpellCasterHost* Host = GetHost();
+    if (!Host) return;
+    FString Mode, Res;
+    if (!Kind.ToString().Split(TEXT("_"), &Mode, &Res)) return;
+    float Cur = 0.f, Max = 0.f;
+    if      (Res == TEXT("hp")) { Cur = Host->HostCombatant().GetHp(); Max = Host->HostCombatant().GetMaxHp(); }
+    else if (Res == TEXT("mp")) { Cur = Host->HostGetMp();             Max = Host->HostGetMaxMp(); }
+    else if (Res == TEXT("sp")) { Cur = Host->HostGetStamina();        Max = Host->HostGetMaxStamina(); }
+    else return;
+    float Heal = 0.f;
+    if      (Mode == TEXT("max"))   Heal = Max * FMath::Clamp(Amount, 0.f, 100.f) / 100.f;
+    else if (Mode == TEXT("lost"))  Heal = FMath::Max(0.f, Max - Cur) * FMath::Clamp(Amount, 0.f, 100.f) / 100.f;
+    else if (Mode == TEXT("fixed")) Heal = FMath::Max(0.f, Amount);
+    else return;
+    if (Heal <= 0.f) return;
+    if      (Res == TEXT("hp")) Host->HostCombatant().RestoreHp(Heal);   // 內傷、飢餓的回血懲罰由 RestoreHp 自己處理
+    else if (Res == TEXT("mp")) Host->HostRefundMana(Heal);
+    else                        Host->HostRestoreStamina(Heal);
+}
+
+void USpellCaster::ScheduleHot(const FSpellMods::FHeal& H, float Duration, float Interval)
+{
+    UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this);
+    if (!Ph || Interval <= 0.f) return;
+    if (Duration <= 0.f) Duration = 5.f;   // 沒填持續時間：預設 5 秒【我補的】
+    const int32 Ticks = FMath::Max(1, FMath::FloorToInt(Duration / Interval));
+    TWeakObjectPtr<USpellCaster> WeakSelf(this);
+    for (int32 i = 1; i <= Ticks; ++i)
+        Ph->ScheduleAfter(Interval * i, [WeakSelf, H]() { if (USpellCaster* S = WeakSelf.Get()) S->ApplyHeal(H.Kind, H.Amount); });
+}
+
 void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 {
     // 附加狀態選單：這裡只負責「命中時呼叫該異常狀態」，狀態本身的效果由 USpecialStatusComponent／各 FAbnormalStatusEffect 實作。
     // 持續時間／機率／強度都取自刻印效果值（設定集：暈眩、結凍＝持續時間；燒傷、流血＝強度；石化、恐懼、麻痺、即死＝機率）。
     if (!Target.IsAlive()) return;
+    // 打斷：對方正在放的技能（含宣告型的宣告、詠唱）被打斷；「不可打斷」的施放中技能擋得住（NotifyInterrupted 在對方下一次 Tick 才判斷）
+    if (M.bInterrupt && Target.AsActor())
+        if (USpellCaster* TargetCaster = Target.AsActor()->FindComponentByClass<USpellCaster>())
+            TargetCaster->NotifyInterrupted();
     if (USpecialStatusComponent* SS = Target.GetSpecialStatusComp())
     {
         IElementalTarget* ET = Target.AsElementalTarget();
@@ -1253,6 +1316,8 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     const FSpellMods M = ReadMods(Slot);
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
+    Proj->BouncesRemaining = M.Bounces; // 反彈、追蹤同為投射物修飾（2026-12-28）
+    Proj->HomingStrength   = M.Homing;
     if (M.RangeLimit > 0.f) Proj->MaxRange = FMath::Max(1, (int32)(Proj->MaxRange * (1.f - M.RangeLimit)));   // 射程限制
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);

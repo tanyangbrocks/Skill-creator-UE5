@@ -3093,6 +3093,10 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
     return true;
 }
 
+float ASkillCreatorCharacter::HostGetStamina() const { return StateComp ? StateComp->Stamina : 0.f; }
+float ASkillCreatorCharacter::HostGetMaxStamina() const { return UCharacterStateComponent::MaxStamina; }
+void ASkillCreatorCharacter::HostRestoreStamina(float Amount) { if (StateComp) StateComp->RestoreStamina(FMath::Max(0.f, Amount)); }
+
 void ASkillCreatorCharacter::HostRefundMana(float Amount)
 {
     // SpellHostStats.cpp:50-61 的 RefundMp

@@ -227,6 +227,22 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
     for (const FName& S : FTotemLibrary::ChantModeOptions())
         TestTrue(*FString::Printf(TEXT("詠唱 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("yellow_chant"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     TestFalse(TEXT("能力封印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_ability_seal"), 1), Id, Err));
+    // 2026-12-28：單次回復／持續回復各九項、持續回復頻率；效果劫奪與舊回復效果已移除；打斷、反彈、追蹤仍在
+    TestEqual(TEXT("回復選單九項"), FNodeContentLowering::HealKindOptions().Num(), 9);
+    for (const FName& S : FNodeContentLowering::HealKindOptions())
+    {
+        TestTrue(*FString::Printf(TEXT("單次回復 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_heal"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+        TestTrue(*FString::Printf(TEXT("持續回復 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot"), 10, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    }
+    for (const FName& S : FNodeContentLowering::RedDotRateOptions())
+        TestTrue(*FString::Printf(TEXT("持續回復頻率 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot_rate"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+    TestTrue(TEXT("持續回復持續時間是普通刻印"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_hot_duration"), 5), Id, Err));
+    TestFalse(TEXT("效果劫奪已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_effect_steal"), 1), Id, Err));
+    TestFalse(TEXT("舊回復效果已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("green_heal"), 1), Id, Err));
+    TestTrue(TEXT("打斷／反彈／追蹤"), FNodeContentLowering::ResolveModifier(Mod(TEXT("red_combo_break"), 1), Id, Err)
+        && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_reflect"), 2), Id, Err) && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_tracking"), 2), Id, Err));
+    if (const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_reflect"))) TestTrue(TEXT("反彈歸投射物修飾"), R->Color == EEngraveColor::Projectile);
+    if (const FEngraveData* T = FTotemLibrary::FindEngraving(TEXT("green_tracking"))) TestTrue(TEXT("追蹤歸投射物修飾"), T->Color == EEngraveColor::Projectile);
     for (const FName& S : FNodeContentLowering::DotIntervalOptions())
         TestTrue(*FString::Printf(TEXT("持續傷害 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_chain"), 1, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
     TestTrue(TEXT("無視抗性：火 → white_ignore_res_fire"), FNodeContentLowering::ResolveModifier(Mod(TEXT("white_ignore_res"), 1, TEXT("fire")), Id, Err) && Id == FName(TEXT("white_ignore_res_fire")));

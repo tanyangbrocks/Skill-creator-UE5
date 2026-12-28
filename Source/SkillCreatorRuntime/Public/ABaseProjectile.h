@@ -34,6 +34,11 @@ protected:
     // 移動到新 tile 時呼叫（子類實作生物命中偵測；命中時呼叫 Destroy()）
     virtual void OnTileEntered(FGridPos NewTile) {}
 
+    // 每次嘗試前進一格之前呼叫（子類可在這裡轉向，例如追蹤；2026-12-28）
+    virtual void OnBeforeStep() {}
+    // 子類在 OnTileEntered 裡把它設成 true＝這一步取消（子類已自行改了方向與位置，例如撞到實體反彈），基底不再前進也不做 tile 碰撞
+    bool bMoveCancelled = false;
+
     // 命中實心 tile 時呼叫（預設 Destroy()；子類可覆寫做 CA 爆炸等後處理）
     virtual void OnHitSolidTile(FGridPos TilePos) { Destroy(); }
 

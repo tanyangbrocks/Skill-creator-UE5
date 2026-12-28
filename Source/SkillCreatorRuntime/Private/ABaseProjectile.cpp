@@ -38,6 +38,7 @@ void ABaseProjectile::AdvanceOneTile()
         return;
     }
 
+    OnBeforeStep();
     FloatPos += TileDir;
 
     FGridPos NextPos(
@@ -56,6 +57,12 @@ void ABaseProjectile::AdvanceOneTile()
     // ① 子類先做生物/玩家命中偵測；命中時 Destroy() 後跳出
     OnTileEntered(NextPos);
     if (!IsValid(this)) return;
+    if (bMoveCancelled)
+    {
+        bMoveCancelled = false;
+        ++TilesTravelled;   // 反彈也算飛行距離，射程到了照樣消失
+        return;
+    }
 
     // ② 再檢查實心 tile 碰撞
     if (VoxelWorld)

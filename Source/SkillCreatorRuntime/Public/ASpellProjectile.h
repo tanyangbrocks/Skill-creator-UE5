@@ -30,6 +30,11 @@ public:
     // 穿透（刻印〔穿透〕，2026-12-27）：還能再穿過幾個敵人；> 0 時命中後不消失、數字減一。已穿過的敵人在身體離開前不會重複命中。
     int32 PierceRemaining = 0;
     TSet<TWeakObjectPtr<AActor>> PiercedActors;
+    // 反彈（刻印〔反彈〕，投射物修飾，2026-12-28）：還能再反彈幾次。碰到固定材質（含放置物，它們也是實心 tile）、會撞上的非敵對實體時反彈；
+    // 命中敵人照常造成傷害並消失（或穿透）。次數用完後撞上實心 tile 才消失。
+    int32 BouncesRemaining = 0;
+    // 追蹤（刻印〔追蹤〕，投射物修飾，2026-12-28）：> 0 時自動追蹤附近最近的敵對實體；數字越大轉向越快（【我補的】轉向速率＝強度×2／秒）
+    float HomingStrength = 0.f;
     // 施法者（USpellCaster 設定）：有設就以「對施法者敵對」判定命中，沒設維持舊的 IsHostile()（2026-12-27 施法器解耦 步驟 4）
     TWeakObjectPtr<AActor> CasterActor;
 
@@ -47,4 +52,13 @@ public:
 protected:
     // ABaseProjectile interface
     virtual void OnTileEntered(FGridPos NewTile) override;
+    virtual void OnHitSolidTile(FGridPos TilePos) override;
+    virtual void OnBeforeStep() override;
+
+private:
+    bool IsSolidTile(const FGridPos& P) const;
+    bool BounceOffSolid(const FGridPos& HitTile);
+    void BounceOffEntity();
+    TWeakObjectPtr<AActor> HomingTarget;
+    float RetargetTimer = 0.f;
 };

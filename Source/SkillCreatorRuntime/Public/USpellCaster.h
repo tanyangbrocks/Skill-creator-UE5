@@ -207,6 +207,15 @@ private:
         int32 Segments  = 1;               // 多段攻擊：段數
         float DotDuration = 0.f;           // 持續傷害：持續秒數（0＝沒有）
         float DotInterval = 1.f;           // 持續傷害：觸發間隔（秒）
+        // 2026-12-28 綠色與紅色
+        bool  bInterrupt = false;          // 打斷（原斷招）：這個技能的攻擊命中時打斷對方的技能；會被對方的「不可打斷」擋住
+        int32 Bounces    = 0;              // 反彈（投射物修飾）：可反彈次數
+        float Homing     = 0.f;            // 追蹤（投射物修飾）：追蹤強度（點數）
+        struct FHeal { FName Kind; float Amount = 0.f; };   // Kind＝max_hp…fixed_sp（FTotemLibrary::HealKinds）；Amount＝玩家填的數字
+        TArray<FHeal> Heals;               // 單次回復
+        TArray<FHeal> Hots;                // 持續回復
+        float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
+        float HotInterval = 1.f;           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const
         {
             FSpellDamageMods D;
@@ -226,6 +235,10 @@ private:
     static constexpr float SpellBaseDamage = 10.f;
     // 異常狀態 Id → 狀態實例（持續秒數＝Duration；沒有持續秒數的狀態忽略它）；不認得的 Id 回傳空
     static TUniquePtr<class FAbnormalStatusEffect> MakeStatusById(FName StatusId, float Duration);
+    // 回復：Kind＝<max|lost|fixed>_<hp|mp|sp>。max／lost 的 Amount 是百分比（0～100），fixed 是數字；回復對象是施法者自己
+    void ApplyHeal(FName Kind, float Amount);
+    // 持續回復：每 Interval 秒回復一次，共 floor(Duration/Interval) 次；施法者沒了就停
+    void ScheduleHot(const FSpellMods::FHeal& H, float Duration, float Interval);
     // 技能奪取／複製：對 NPC 目標，依機率從它的技能裡隨機取一個放進施法者（玩家）的第一個空欄位
     void TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance);
     // 命中時的附加效果：異常狀態、法則、暈眩／結凍（2026-12-27；原本只讀出持續時間沒套用）

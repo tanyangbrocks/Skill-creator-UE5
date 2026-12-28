@@ -61,8 +61,8 @@ namespace SkEd
 		inline uint32_t ModColor(const std::string& ModId)
 		{
 			auto Has = [&ModId](const char* Prefix) { return ModId.rfind(Prefix, 0) == 0; };
-			// 投射物修飾（青）：穿透、軌跡記錄、軌跡回播；戰技修飾（赭）目前沒有刻印（2026-12-27）
-			if (ModId == "white_pen" || Has("blue_track_")) return 0x35D6C4;
+			// 投射物修飾（青）：穿透、軌跡記錄、軌跡回播、反彈、追蹤；戰技修飾（赭）目前沒有刻印（2026-12-27）
+			if (ModId == "white_pen" || ModId == "green_reflect" || ModId == "green_tracking" || Has("blue_track_")) return 0x35D6C4;
 			if (Has("white_")) return 0xFF4F9A;
 			if (Has("orange_")) return 0xFF9A3C;
 			if (Has("blue_")) return 0x5A8DFF;
