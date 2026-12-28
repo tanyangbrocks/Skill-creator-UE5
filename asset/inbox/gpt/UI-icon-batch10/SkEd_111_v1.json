@@ -1,0 +1,43 @@
+{
+  "task": "UI-icon-batch10",
+  "item": {
+    "id": "SkEd_111",
+    "key": "mana:shen_li",
+    "name": "神力"
+  },
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Redraw the provided icon silhouette as a polished original fantasy game UI energy glyph, Style A. Match the second reference's luminous amber-peach flowing energy material, bright ivory ridges, orange shaded volume, subtle sculptural depth and elegant handmade taper. Main motif only; no outer frame, no badge, no text, no background, no particles, no broad bloom or drop shadow. Preserve recognizable topology from first reference but refine crude strokes. Ignore ALL magenta/black backgrounds and halos in the reference. Transparent PNG with genuine clean alpha; no colored matte/key/background residue. Square image, centered motif approximately 70% canvas width/height, generous clear padding, readable at small sizes. Subject: A hollow circular sun center surrounded by exactly eight detached tapered rays.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-A.md",
+    "asset/inbox/gpt/UI-icon-trial/SkEd_083_v1.png",
+    "origin/merge-trial:asset/ui-proc-samples/hero-ref/SkEd_111_ref.png"
+  ],
+  "license_note": "AI 生成；專案提供參考輪廓。工具版本及授權條款待確認。",
+  "notes": {
+    "task_commit": "10763a1",
+    "source": "exec-d10ff9ad-173c-440d-848b-acd045d82eb4.png",
+    "status": "待使用者驗收；未整合引擎",
+    "processing": "專案 clean_matte.py 清理透明殘色；依 alpha>=40 的主體範圍裁切，ImageMagick 等比縮至358px、置中512px；alpha=0像素RGB歸零。原始生成檔另存不覆蓋。",
+    "qa": {
+      "id": 111,
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "alpha_zero_rgb_nonzero": 0,
+      "bbox": [
+        81,
+        77,
+        431,
+        435
+      ],
+      "matte_cleanup_counts": [
+        18941,
+        5226,
+        35796
+      ]
+    }
+  }
+}

@@ -1,0 +1,202 @@
+[
+  {
+    "id": 103,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      93,
+      77,
+      419,
+      435
+    ],
+    "matte_cleanup_counts": [
+      9877,
+      3359,
+      21967
+    ]
+  },
+  {
+    "id": 104,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      154,
+      77,
+      358,
+      435
+    ],
+    "matte_cleanup_counts": [
+      3154,
+      2677,
+      12483
+    ]
+  },
+  {
+    "id": 105,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      108,
+      77,
+      404,
+      435
+    ],
+    "matte_cleanup_counts": [
+      144632,
+      1316,
+      155164
+    ]
+  },
+  {
+    "id": 107,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      77,
+      99,
+      435,
+      413
+    ],
+    "matte_cleanup_counts": [
+      3581,
+      2651,
+      12830
+    ]
+  },
+  {
+    "id": 108,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      102,
+      77,
+      409,
+      435
+    ],
+    "matte_cleanup_counts": [
+      7420,
+      2357,
+      18147
+    ]
+  },
+  {
+    "id": 111,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      81,
+      77,
+      431,
+      435
+    ],
+    "matte_cleanup_counts": [
+      18941,
+      5226,
+      35796
+    ]
+  },
+  {
+    "id": 115,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      77,
+      86,
+      435,
+      426
+    ],
+    "matte_cleanup_counts": [
+      6664,
+      2784,
+      16409
+    ]
+  },
+  {
+    "id": 117,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      81,
+      77,
+      430,
+      435
+    ],
+    "matte_cleanup_counts": [
+      22335,
+      2404,
+      31583
+    ]
+  },
+  {
+    "id": 118,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      77,
+      135,
+      435,
+      376
+    ],
+    "matte_cleanup_counts": [
+      15669,
+      3560,
+      24784
+    ]
+  },
+  {
+    "id": 119,
+    "size": [
+      512,
+      512
+    ],
+    "mode": "RGBA",
+    "alpha_zero_rgb_nonzero": 0,
+    "bbox": [
+      115,
+      77,
+      396,
+      435
+    ],
+    "matte_cleanup_counts": [
+      3056,
+      2361,
+      11962
+    ]
+  }
+]
