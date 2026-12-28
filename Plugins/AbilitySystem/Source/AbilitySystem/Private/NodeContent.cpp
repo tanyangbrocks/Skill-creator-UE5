@@ -40,7 +40,7 @@ namespace
         static const TSet<FName> Removed = {
             FName(TEXT("blue_condition_trigger")), FName(TEXT("orange_prop_change")),
             FName(TEXT("yellow_use_condition")),   FName(TEXT("purple_discover")),
-            FName(TEXT("red_ability_seal")), FName(TEXT("red_effect_steal")), FName(TEXT("green_heal")),
+            FName(TEXT("red_ability_seal")), FName(TEXT("red_effect_steal")), FName(TEXT("green_heal")), FName(TEXT("orange_slow")),
             FName(TEXT("red_ability_copy")), FName(TEXT("red_ability_steal")) };   // 舊編號：改為〔技能（奪取／複製）〕選單刻印 red_skill   // 能力封印：已有「封技」「能量封印」異常狀態，刻印拿掉（2026-12-27）
         return Removed.Contains(Id);
     }
@@ -220,7 +220,7 @@ const TArray<FName>& FNodeContentLowering::StatusOptions()
 {
     static const TArray<FName> V = { FName(TEXT("Stun")), FName(TEXT("Burn")), FName(TEXT("Bleed")), FName(TEXT("Petrify")),
         FName(TEXT("Fear")), FName(TEXT("Paralysis")), FName(TEXT("Frozen")), FName(TEXT("InstantDeath")),
-        FName(TEXT("SuperArmor")), FName(TEXT("Invincible")) };
+        FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Slow")) };
     return V;
 }
 const TArray<FName>& FNodeContentLowering::ElementOptions()
@@ -259,6 +259,11 @@ const TArray<FName>& FNodeContentLowering::NegativeCostOptions()
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::NegativeCostStatuses()) O.Add(I.Option); return O; }();
     return V;
 }
+const TArray<FName>& FNodeContentLowering::StatusTimeOptions()
+{
+    static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::StatusTimeKinds()) O.Add(I.Option); return O; }();
+    return V;
+}
 const TArray<FName>& FNodeContentLowering::HealKindOptions()
 {
     static const TArray<FName> V = []{ TArray<FName> O; for (const FOptionValue& I : FTotemLibrary::HealKinds()) O.Add(I.Option); return O; }();
@@ -283,6 +288,7 @@ const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
     if (MergedId == TEXT("red_dot_rate"))      return RedDotRateOptions();
     if (MergedId == TEXT("green_heal") || MergedId == TEXT("green_hot")) return HealKindOptions();
     if (MergedId == TEXT("green_hot_rate"))    return RedDotRateOptions();
+    if (MergedId == TEXT("attach_status_time")) return StatusTimeOptions();
     if (MergedId == TEXT("yellow_negative_cost")) return NegativeCostOptions();
     return Empty;
 }
@@ -378,7 +384,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
             { FName(TEXT("Bleed")), FName(TEXT("red_bleed")) },       { FName(TEXT("Petrify")), FName(TEXT("red_petrify")) },
             { FName(TEXT("Fear")), FName(TEXT("red_fear")) },         { FName(TEXT("Paralysis")), FName(TEXT("red_paralyze")) },
             { FName(TEXT("Frozen")), FName(TEXT("orange_freeze")) },  { FName(TEXT("InstantDeath")), FName(TEXT("red_instakill")) },
-            { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) } };
+            { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) },
+            { FName(TEXT("Slow")), FName(TEXT("red_slow")) } };
         Id = Map.FindRef(M.Option);
     }
     else if (Id == TEXT("attach_element"))
@@ -389,7 +396,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     else if (Id == TEXT("white_chain") || Id == TEXT("white_chain_power") || Id == TEXT("red_dot") || Id == TEXT("red_dot_rate")
           || Id == TEXT("red_skill") || Id == TEXT("yellow_negative_cost") || Id == TEXT("blue_multi") || Id == TEXT("yellow_chant")
           || Id == TEXT("white_ignore_def") || Id == TEXT("white_ignore_res")
-          || Id == TEXT("green_heal") || Id == TEXT("green_hot") || Id == TEXT("green_hot_rate"))
+          || Id == TEXT("green_heal") || Id == TEXT("green_hot") || Id == TEXT("green_hot_rate") || Id == TEXT("attach_status_time"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
         const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);

@@ -217,7 +217,8 @@ namespace
             { FName(TEXT("red_bleed")), FName(TEXT("Bleed")) },       { FName(TEXT("red_petrify")), FName(TEXT("Petrify")) },
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
-            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) } };
+            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) },
+            { FName(TEXT("orange_slow")), FName(TEXT("Slow")) } };   // 舊的〔減速〕刻印：改成〔附加狀態〕選單的減速
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
         if (Id == TEXT("red_ability_steal")) { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("steal")); return true; }
         if (Id == TEXT("red_ability_copy"))  { OutId = FName(TEXT("red_skill")); OutOption = FName(TEXT("copy"));  return true; }
@@ -227,7 +228,7 @@ namespace
             const FName Opt(*Str.RightChop(5));
             if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
-        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("green_hot_rate_"), TEXT("green_hot_"), TEXT("green_heal_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
+        for (const TCHAR* Prefix : { TEXT("white_ignore_def_"), TEXT("white_ignore_res_"), TEXT("white_chain_power_"), TEXT("white_chain_"), TEXT("red_dot_rate_"), TEXT("red_dot_"), TEXT("attach_status_time_"), TEXT("green_hot_rate_"), TEXT("green_hot_"), TEXT("green_heal_"), TEXT("yellow_negative_cost_"), TEXT("blue_multi_"), TEXT("yellow_chant_") })
         {
             if (!Str.StartsWith(Prefix)) continue;
             const FString P(Prefix);

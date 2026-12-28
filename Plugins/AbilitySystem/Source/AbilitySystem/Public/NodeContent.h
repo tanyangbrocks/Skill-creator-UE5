@@ -93,6 +93,7 @@ public:
     static const TArray<FName>& SkillTransferOptions();   // 技能（奪取／複製）red_skill：steal／copy；點數＝成功機率 %
     static const TArray<FName>& RedDotRateOptions();      // 紅色持續傷害頻率 red_dot_rate：r025…r5（每幾秒一跳）
     static const TArray<FName>& NegativeCostOptions();    // 負面代價 yellow_negative_cost：所有負面異常狀態 Id
+    static const TArray<FName>& StatusTimeOptions();      // 附加狀態持續時間 attach_status_time：可設定秒數的狀態（Stun…Slow，不含即死）
     static const TArray<FName>& HealKindOptions();        // 單次回復 green_heal／持續回復 green_hot：max_hp…fixed_sp 九項
     static const TArray<FName>& RedDotDurationOptions();  // 紅色持續傷害 red_dot：d3／d5／d10／d15（秒）
     static const TArray<FName>& WhiteMenuOptions(FName MergedId);   // 依合併刻印編號取選單（不是這幾個回傳空）

@@ -123,6 +123,7 @@ ISpellCasterHost* USpellCaster::GetHost() const
 bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code)
 {
     if (CooldownRemaining > 0.f) return false;
+    if (DeclareRemaining > 0.f) return false;   // 宣告窗口中（蓄力）不能再放別的技能
 
     ISpellCasterHost* Host = GetHost();
     if (!Host || !Host->HostCombatant().IsAlive()) return false;
@@ -205,6 +206,44 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
 
+    // 宣告型：先等宣告窗口（只有一串的第一下；分段技能後面的段直接放）
+    if (StageNo == 1 && Spell.ActivationType == EAbilityActivationType::Declare)
+    {
+        TArray<TUniquePtr<FBlockNode>> WaitBlocks;
+        FWaitArgs WA; WA.Duration = FNumRef::Lit(DeclareWindowSec);
+        TUniquePtr<FBlockNode> WB = MakeUnique<FBlockNode>();
+        WB->Type = EBlockType::Wait;
+        WB->Params.Add(FName(TEXT("args")), FInstancedStruct::Make<FWaitArgs>(WA));
+        WaitBlocks.Add(MoveTemp(WB));
+        const TArray<FInstruction> WaitCode = FSpellCompiler::Compile(WaitBlocks, TMap<FName, FName>());
+        if (TUniquePtr<FExecutionContext> Window = BuildContext(Spell, WaitCode))
+        {
+            TWeakObjectPtr<USpellCaster> WeakThis(this);
+            const TSharedRef<FSpellArray> SpellCopy = MakeShared<FSpellArray>(Spell);
+            const TSharedRef<TArray<FInstruction>> CodeCopy = MakeShared<TArray<FInstruction>>(Code);
+            const TSharedRef<TArray<FChantReq>> ChantCopy = MakeShared<TArray<FChantReq>>(GateChants);
+            Window->OnFinished = [WeakThis, SpellCopy, CodeCopy, ChantCopy, StageNo, TotalMpCost]()
+            {
+                USpellCaster* Self = WeakThis.Get();
+                if (!Self) return;
+                Self->DeclareRemaining = 0.f;
+                if (ISpellCasterHost* H = Self->GetHost())
+                    if (USpecialStatusComponent* SS = H->HostCombatant().GetSpecialStatusComp())
+                        SS->RemoveStatus(AbnormalStatusId::Declaring, H->HostCombatant().AsElementalTarget());
+                Self->FinishCast(*SpellCopy, *CodeCopy, StageNo, TotalMpCost, *ChantCopy);
+            };
+            DeclareRemaining = DeclareWindowSec;
+            if (USpecialStatusComponent* SS = Host->HostCombatant().GetSpecialStatusComp())
+                SS->ApplyStatus(MakeUnique<FDeclaringStatus>(DeclareWindowSec), Host->HostCombatant().AsElementalTarget());
+            Runner.Submit(MoveTemp(Window), 0.f);
+            return true;
+        }
+    }
+    return FinishCast(Spell, Code, StageNo, TotalMpCost, GateChants);
+}
+
+bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants)
+{
     // 投射物容器不經過虛擬機：有詠唱刻印時，先跑一個只含詠唱的小執行，問完才放出投射物（2026-12-27）。
     // 其他容器的詠唱刻印在虛擬機裡「執行到刻印的位置」才問。
     if (StageNo == 1 && Spell.Container == EContainerType::Projectile && GateChants.Num() > 0)
@@ -603,7 +642,6 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "elem_metal")    M.bMetal    = true;
         else if (Id == "elem_wood")     M.bWood     = true;
         else if (Id == "elem_earth")    M.bEarth    = true;
-        else if (Id == "orange_slow")   M.SlowDur   = E.CalculateEffect();
         else if (Id == "orange_freeze") M.FreezeDur = E.CalculateEffect();
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
@@ -611,7 +649,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
         else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
-              || Id == "red_paralyze" || Id == "red_instakill" || Id == "green_super_armor")
+              || Id == "red_paralyze" || Id == "red_instakill" || Id == "green_super_armor" || Id == "green_invincible" || Id == "red_slow")
             M.Statuses.Add(TPair<FName, float>(Id, E.CalculateEffect()));
         else if (Id.ToString().StartsWith(TEXT("law_")))
             M.Laws.AddUnique(Id);
@@ -627,7 +665,11 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else
         {
             const FString S = Id.ToString();
-            if (S.StartsWith(TEXT("green_heal_")))
+            if (S.StartsWith(TEXT("attach_status_time_")))
+            {
+                M.StatusTime.Add(FName(*S.RightChop(19)), FMath::Max(0.1f, E.CalculateEffect()));
+            }
+            else if (S.StartsWith(TEXT("green_heal_")))
             {
                 FSpellMods::FHeal H; H.Kind = FName(*S.RightChop(11)); H.Amount = E.CalculateEffect();
                 M.Heals.Add(H);
@@ -728,6 +770,7 @@ TUniquePtr<FAbnormalStatusEffect> USpellCaster::MakeStatusById(FName Id, float D
     if (Id == AbnormalStatusId::Wither)        return MakeUnique<FWitherStatus>(D);
     if (Id == AbnormalStatusId::Dust)          return MakeUnique<FDustStatus>(D);
     if (Id == AbnormalStatusId::Rooted)        return MakeUnique<FRootedStatus>(D);
+    if (Id == AbnormalStatusId::Slow)          return MakeUnique<FSlowStatus>(D);
     return nullptr;
 }
 
@@ -818,29 +861,39 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
     if (USpecialStatusComponent* SS = Target.GetSpecialStatusComp())
     {
         IElementalTarget* ET = Target.AsElementalTarget();
-        if (M.StunDur   > 0.f) SS->ApplyStatus(MakeUnique<FDizzyStatus>(M.StunDur), ET);
-        if (M.FreezeDur > 0.f) SS->ApplyStatus(MakeUnique<FFrozenStatus>(M.FreezeDur), ET);
+        // 持續秒數：附加時有設〔附加狀態持續時間〕就用，沒設用各狀態自己的預設（暈眩、結凍沿用刻印效果值當秒數）
+        auto Dur = [&M](const TCHAR* Opt, float Fallback) { const float* T = M.StatusTime.Find(FName(Opt)); return T ? *T : Fallback; };
+        auto Has = [&M](const TCHAR* Opt) { return M.StatusTime.Contains(FName(Opt)); };
+        if (M.StunDur   > 0.f) SS->ApplyStatus(MakeUnique<FDizzyStatus>(Dur(TEXT("Stun"), M.StunDur)), ET);
+        if (M.FreezeDur > 0.f) SS->ApplyStatus(MakeUnique<FFrozenStatus>(Dur(TEXT("Frozen"), M.FreezeDur)), ET);
         for (const TPair<FName, float>& St : M.Statuses)
         {
             const FName Id = St.Key;
             const float V  = St.Value;
             const bool bRoll = FMath::FRand() < FMath::Clamp(V, 0.f, 1.f);
-            // 燒傷、流血：用異常狀態自己的數值（持續時間與每跳傷害），刻印的強度只決定疊幾層（上限是狀態自己的層數上限）
+            // 燒傷、流血、減速：層數＝刻印效果值（1～10），持續時間用狀態預設或〔附加狀態持續時間〕
             const int32 Layers = FMath::Clamp(FMath::RoundToInt(V), 1, 10);
-            if      (Id == "red_burn")       { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(MakeUnique<FBurnStatus>(), ET); }
-            else if (Id == "red_bleed")      { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(MakeUnique<FBleedStatus>(), ET); }
-            else if (Id == "red_petrify" && bRoll)   SS->ApplyStatus(MakeUnique<FPetrificationStatus>(), ET);
-            else if (Id == "red_fear" && bRoll)      SS->ApplyStatus(MakeUnique<FFearStatus>(), ET);
-            else if (Id == "red_paralyze" && bRoll)  SS->ApplyStatus(MakeUnique<FParalysisStatus>(), ET);
+            if      (Id == "red_burn")       { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(Has(TEXT("Burn"))  ? MakeUnique<FBurnStatus>(Dur(TEXT("Burn"), 3.f))   : MakeUnique<FBurnStatus>(), ET); }
+            else if (Id == "red_bleed")      { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(Has(TEXT("Bleed")) ? MakeUnique<FBleedStatus>(Dur(TEXT("Bleed"), 3.f)) : MakeUnique<FBleedStatus>(), ET); }
+            else if (Id == "red_slow")       { for (int32 L = 0; L < Layers; ++L) SS->ApplyStatus(MakeUnique<FSlowStatus>(Dur(TEXT("Slow"), 5.f)), ET); }
+            else if (Id == "red_petrify" && bRoll)   SS->ApplyStatus(Has(TEXT("Petrify"))   ? MakeUnique<FPetrificationStatus>(Dur(TEXT("Petrify"), 3.f)) : MakeUnique<FPetrificationStatus>(), ET);
+            else if (Id == "red_fear" && bRoll)      SS->ApplyStatus(Has(TEXT("Fear"))      ? MakeUnique<FFearStatus>(Dur(TEXT("Fear"), 3.f))           : MakeUnique<FFearStatus>(), ET);
+            else if (Id == "red_paralyze" && bRoll)  SS->ApplyStatus(Has(TEXT("Paralysis")) ? MakeUnique<FParalysisStatus>(Dur(TEXT("Paralysis"), 3.f))   : MakeUnique<FParalysisStatus>(), ET);
             else if (Id == "red_instakill" && bRoll) SS->ApplyStatus(MakeUnique<FInstantDeathStatus>(), ET);
         }
     }
-    // 霸體：施法者自己得到（持續時間＝效果值）
+    // 霸體、無敵：施法者自己得到（持續時間＝〔附加狀態持續時間〕，沒設用刻印效果值，至少 1 秒）
     for (const TPair<FName, float>& St : M.Statuses)
-        if (St.Key == "green_super_armor")
+        if (St.Key == "green_super_armor" || St.Key == "green_invincible")
             if (ISpellCasterHost* Host = GetHost())
                 if (USpecialStatusComponent* Own = Host->HostCombatant().GetSpecialStatusComp())
-                    Own->ApplyStatus(MakeUnique<FSuperarmorStatus>(FMath::Max(1.f, St.Value)), Host->HostCombatant().AsElementalTarget());
+                {
+                    const bool bArmor = (St.Key == "green_super_armor");
+                    const float* T = M.StatusTime.Find(FName(bArmor ? TEXT("SuperArmor") : TEXT("Invincible")));
+                    const float D = T ? *T : FMath::Max(1.f, St.Value);
+                    if (bArmor) Own->ApplyStatus(MakeUnique<FSuperarmorStatus>(D), Host->HostCombatant().AsElementalTarget());
+                    else        Own->ApplyStatus(MakeUnique<FInvincibleStatus>(D), Host->HostCombatant().AsElementalTarget());
+                }
     // 技能奪取／複製
     for (const FSpellMods::FSkillTransfer& T : M.SkillTransfers)
         TrySkillTransfer(Target, T.bSteal, T.Chance);
@@ -1515,6 +1568,8 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
 
     if (CooldownRemaining > 0.f)
         CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
+    if (DeclareRemaining > 0.f)
+        DeclareRemaining = FMath::Max(0.f, DeclareRemaining - DeltaTime);
 
     // 被打斷：在 Runner 推進之前處理，避免在執行迴圈中途清掉執行中的技能
     if (bInterruptPending)
@@ -1523,6 +1578,14 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         if (!IsCastingNoInterrupt())
         {
             if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
+            if (DeclareRemaining > 0.f)   // 宣告窗口被打斷：不退 MP，進入短冷卻，移速懲罰解除
+            {
+                DeclareRemaining = 0.f;
+                CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
+                if (ISpellCasterHost* H = GetHost())
+                    if (USpecialStatusComponent* SS = H->HostCombatant().GetSpecialStatusComp())
+                        SS->RemoveStatus(AbnormalStatusId::Declaring, H->HostCombatant().AsElementalTarget());
+            }
             Runner.PruneAll();   // 不退 MP
             for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
                 if (KV.Value.Stage.IsActive()) { KV.Value.Stage.Current = 0; OnSkillSessionEnded(KV.Value); }

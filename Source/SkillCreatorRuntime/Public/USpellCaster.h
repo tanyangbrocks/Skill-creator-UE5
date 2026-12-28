@@ -119,6 +119,14 @@ private:
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放
+    // 宣告型技能的宣告窗口（2026-12-28）：施放（已扣 MP）後先等 DeclareWindowSec 秒才放出效果；窗口內施法者移速 −30%，
+    // 被擊退或被〔打斷〕打斷就取消（不退 MP），進入 DeclareInterruptCooldown 秒短冷卻。只有發動類型明確是「宣告型」的技能有窗口；
+    // 即時型、持續型、沒標發動類型的（例如 NPC 範本）沒有。連鎖反制（對手在窗口內加入連鎖堆疊）是另一個大系統，還沒做。
+    static constexpr float DeclareWindowSec          = 0.5f;   // 【我補的】設計稿標準區間 0.3～0.7 秒；玩家自訂窗口長度（限制換點）之後再做
+    static constexpr float DeclareInterruptCooldown  = 1.0f;   // 【我補的】設計稿只寫「短暫冷卻」
+    float DeclareRemaining = 0.f;
+    // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
+    bool FinishCast(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost, const TArray<FChantReq>& GateChants);
     bool ExecuteCastEffects(const FSpellArray& Spell, const TArray<FInstruction>& Code, int32 StageNo, float TotalMpCost);
     APlayerController* GetOwnerPlayerController() const;
 
@@ -179,6 +187,8 @@ private:
         bool  bMetal = false, bWood = false, bEarth = false;   // 2026-12-27：金、木、土也接上（附加元素選單的其餘 3 項）
         // 附加狀態選單（2026-12-27）：命中時對目標呼叫該異常狀態；狀態本身有沒有實作是另一回事。Id＝舊刻印編號，Value＝刻印效果值
         TArray<TPair<FName, float>> Statuses;
+        // 附加狀態持續時間（2026-12-28）：狀態選單值（Stun、Burn…Slow）→ 秒數；有設就用，沒設用各狀態自己的預設
+        TMap<FName, float> StatusTime;
         TArray<FName> Laws;                // 附加法則：命中時呼叫法則效果（法則本身尚未實作，目前只記 log）
         float ChainPower = FTotemLibrary::DefaultChainPower;   // 連續傷害強度：每秒傷害佔本次傷害的比例
         float RedDotTick = 0.f;            // 紅色持續傷害：每跳固定傷害（每秒一跳）
@@ -194,7 +204,7 @@ private:
         struct FSkillTransfer { bool bSteal = true; float Chance = 0.f; };
         TArray<FSkillTransfer> SkillTransfers;
         float PushDist  = 0.f, PullDist  = 0.f;
-        float SlowDur   = 0.f, FreezeDur = 0.f, StunDur = 0.f;
+        float FreezeDur = 0.f, StunDur = 0.f;   // 減速刻印已改成異常狀態〔減速〕（Statuses 的 red_slow）
         float HpCost    = 0.f;
         // 2026-12-27 白色傷害刻印（docs/設定-傷害刻印.md）
         float CritBonus       = 0.f;       // 暴擊機率（加在暴擊率上）

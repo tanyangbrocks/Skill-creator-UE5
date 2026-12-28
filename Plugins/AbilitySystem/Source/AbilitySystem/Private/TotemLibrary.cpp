@@ -97,6 +97,15 @@ const TArray<FOptionValue>& FTotemLibrary::HealKinds()
         { FName(TEXT("fixed_hp")), TEXT("固定生命值"),     0.f }, { FName(TEXT("fixed_mp")), TEXT("固定MP"),     0.f }, { FName(TEXT("fixed_sp")), TEXT("固定體力"),     0.f } };
     return V;
 }
+const TArray<FOptionValue>& FTotemLibrary::StatusTimeKinds()
+{
+    static const TArray<FOptionValue> V = {
+        { FName(TEXT("Stun")), TEXT("暈眩"), 0.f }, { FName(TEXT("Burn")), TEXT("燒傷"), 0.f }, { FName(TEXT("Bleed")), TEXT("流血"), 0.f },
+        { FName(TEXT("Petrify")), TEXT("石化"), 0.f }, { FName(TEXT("Fear")), TEXT("恐懼"), 0.f }, { FName(TEXT("Paralysis")), TEXT("麻痺"), 0.f },
+        { FName(TEXT("Frozen")), TEXT("結凍"), 0.f }, { FName(TEXT("SuperArmor")), TEXT("霸體"), 0.f }, { FName(TEXT("Invincible")), TEXT("無敵"), 0.f },
+        { FName(TEXT("Slow")), TEXT("減速"), 0.f } };   // 即死沒有持續時間
+    return V;
+}
 const TArray<FOptionValue>& FTotemLibrary::StageWindows()
 {
     static const TArray<FOptionValue> V = {
@@ -124,7 +133,7 @@ const TArray<FOptionValue>& FTotemLibrary::NegativeCostStatuses()
         { FName(TEXT("Paralysis")), TEXT("麻痺"), 0.f }, { FName(TEXT("EnergySeal")), TEXT("能量封印"), 0.f }, { FName(TEXT("SkillSeal")), TEXT("封技"), 0.f },
         { FName(TEXT("Bleed")), TEXT("流血"), 0.f }, { FName(TEXT("Petrification")), TEXT("石化"), 0.f }, { FName(TEXT("Dizzy")), TEXT("暈眩"), 0.f },
         { FName(TEXT("Cripple")), TEXT("癱瘓"), 0.f }, { FName(TEXT("Fear")), TEXT("恐懼"), 0.f }, { FName(TEXT("ExtremeFear")), TEXT("極度恐懼"), 0.f },
-        { FName(TEXT("BadLuck")), TEXT("噩運"), 0.f }, { FName(TEXT("MiningFatigue")), TEXT("採掘疲勞"), 0.f }, { FName(TEXT("Weakness")), TEXT("虛弱"), 0.f },
+        { FName(TEXT("BadLuck")), TEXT("噩運"), 0.f }, { FName(TEXT("MiningFatigue")), TEXT("採掘疲勞"), 0.f }, { FName(TEXT("Weakness")), TEXT("虛弱"), 0.f }, { FName(TEXT("Slow")), TEXT("減速"), 0.f },
         { FName(TEXT("OnFire")), TEXT("著火"), 0.f }, { FName(TEXT("VisionFog")), TEXT("視線遮蔽：霧"), 0.f }, { FName(TEXT("VisionBlack")), TEXT("視線遮蔽：黑"), 0.f },
         { FName(TEXT("Blind")), TEXT("失明"), 0.f }, { FName(TEXT("Stagger")), TEXT("硬直"), 0.f }, { FName(TEXT("Wither")), TEXT("凋零"), 0.f },
         { FName(TEXT("Dust")), TEXT("沙塵"), 0.f }, { FName(TEXT("Rooted")), TEXT("紮根"), 0.f } };
@@ -236,7 +245,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
 
         // ── 橙：控制型 ── Godot TotemLibrary.cs:83-92
         Add(TEXT("orange_push"),        TEXT("擊退"),     GC::Orange, SC::Linear,     1.f, 1.f, 3);
-        Add(TEXT("orange_slow"),        TEXT("減速"),     GC::Orange, SC::Hyperbolic, 1.0f, 0.f, 3);
+        // 減速刻印已拿掉（2026-12-28）：改成異常狀態〔減速〕，由〔附加狀態〕選單附加（red_slow 是它在選單後面的舊式編號）
         Add(TEXT("orange_freeze"),      TEXT("凍結機率"), GC::Orange, SC::Hyperbolic, 2.0f, 0.f, 4);
         Add(TEXT("orange_pull"),        TEXT("牽引"),     GC::Orange, SC::Linear,     1.f, 0.f, 3);
         Add(TEXT("orange_levitate"),    TEXT("浮力"),     GC::Orange, SC::Linear,     1.f, 0.f, 4);
@@ -278,6 +287,12 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         {
             Add(*FString::Printf(TEXT("red_dot_rate_%s"), *R.Option.ToString()),
                 *FString::Printf(TEXT("持續傷害頻率：每 %s 秒"), *R.Label), GC::Red, SC::Linear, 0.f, 0.f, 1);   // 【我補的】成本待確認
+        }
+        Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
+        for (const FOptionValue& K : FTotemLibrary::StatusTimeKinds())   // 附加狀態持續時間：選單＝哪個狀態，點數＝秒數
+        {
+            Add(*FString::Printf(TEXT("attach_status_time_%s"), *K.Option.ToString()),
+                *FString::Printf(TEXT("附加狀態持續時間：%s"), *K.Label), GC::Red, SC::Linear, 1.f, 0.f, 1);   // 【我補的】成本待確認
         }
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
         Add(TEXT("red_bleed"),          TEXT("流血"),         GC::Red, SC::Linear,     1.f,  0.f, 3);

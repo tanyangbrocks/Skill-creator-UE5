@@ -551,13 +551,21 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNodeContentTest_AttachState,
 
 bool FNodeContentTest_AttachState::RunTest(const FString&)
 {
-    TestEqual(TEXT("選單共 10 項"), FNodeContentLowering::StatusOptions().Num(), 10);
+    TestEqual(TEXT("選單共 11 項（2026-12-28 加入減速）"), FNodeContentLowering::StatusOptions().Num(), 11);
     FName Id; FString Err;
     TestTrue(TEXT("霸體可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("SuperArmor")), Id, Err));
     TestTrue(TEXT("霸體 → green_super_armor"), Id == FName(TEXT("green_super_armor")));
     TestTrue(TEXT("無敵可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Invincible")), Id, Err));
     TestTrue(TEXT("無敵 → green_invincible"), Id == FName(TEXT("green_invincible")));
     TestFalse(TEXT("不在選單的值：失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Nope")), Id, Err));
+    TestTrue(TEXT("減速 → red_slow"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 3.f, TEXT("Slow")), Id, Err) && Id == FName(TEXT("red_slow")));
+    TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
+    TestEqual(TEXT("附加狀態持續時間選單 10 項（不含即死）"), FNodeContentLowering::StatusTimeOptions().Num(), 10);
+    for (const FName& S : FNodeContentLowering::StatusTimeOptions())
+    {
+        TestTrue(*FString::Printf(TEXT("附加狀態持續時間 %s"), *S.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status_time"), 4.f, *S.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id));
+        TestTrue(*FString::Printf(TEXT("狀態 %s 在附加狀態選單內"), *S.ToString()), FNodeContentLowering::StatusOptions().Contains(S));
+    }
     return true;
 }
 

@@ -47,6 +47,7 @@ namespace SkEd
 			if (Id == "white_chain_power") return "連續傷害強度";
 			if (Id == "red_dot") return "持續傷害";
 			if (Id == "red_dot_rate") return "持續傷害頻率";
+			if (Id == "attach_status_time") return "附加狀態持續時間";
 			if (Id == "green_heal") return "單次回復";
 			if (Id == "green_hot") return "持續回復";
 			if (Id == "green_hot_rate") return "持續回復頻率";
@@ -78,6 +79,7 @@ namespace SkEd
 			if (Id == "red_dot_rate") return &FNodeContentLowering::RedDotRateOptions();
 			if (Id == "green_heal" || Id == "green_hot") return &FNodeContentLowering::HealKindOptions();
 			if (Id == "green_hot_rate") return &FNodeContentLowering::RedDotRateOptions();
+			if (Id == "attach_status_time") return &FNodeContentLowering::StatusTimeOptions();
 			if (Id == "blue_multi") return &FNodeContentLowering::StageWindowOptions();
 			if (Id == "yellow_chant") return &FTotemLibrary::ChantModeOptions();
 			if (Id == "red_skill") return &FNodeContentLowering::SkillTransferOptions();
@@ -330,7 +332,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -360,7 +362,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
 		{
 			if (FindMod(MergedId))
 			{
