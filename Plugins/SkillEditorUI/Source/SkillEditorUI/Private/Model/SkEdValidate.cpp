@@ -196,7 +196,7 @@ namespace SkEd
 					{
 						if (!IsModifyModId(M.Id))
 						{
-							Issues.push_back({ 'e', N.Id, Tag + "改造圖騰只能放改造刻印（多段發動、可儲存式、不可打斷、快速取消）" });
+							Issues.push_back({ 'e', N.Id, Tag + "改造圖騰只能放改造類刻印（多段發動、可儲存式、不可打斷、快速取消、宣告窗口、開關切換）" });
 						}
 					}
 				}

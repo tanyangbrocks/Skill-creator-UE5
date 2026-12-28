@@ -52,7 +52,7 @@ namespace SkEd
 
 	bool IsModifyModId(const std::string& Id)
 	{
-		return Id == "blue_multi" || Id == "blue_chargeable" || Id == "blue_no_interrupt" || Id == "blue_quick_cancel";
+		return Id == "blue_multi" || Id == "blue_chargeable" || Id == "blue_no_interrupt" || Id == "blue_quick_cancel" || Id == "blue_declare_window" || Id == "blue_toggle";
 	}
 
 	std::vector<std::string> PortsOf(const Node& N)

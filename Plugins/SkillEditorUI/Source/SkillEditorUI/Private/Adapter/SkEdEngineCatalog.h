@@ -19,6 +19,7 @@ namespace SkEd
 		virtual std::vector<std::string> ManaIds() const override;
 		virtual std::vector<std::string> ActionIds() const override;
 		virtual std::vector<std::string> ModIds() const override;
+		virtual std::vector<std::string> RemodelIds() const override;
 
 		// 編輯器的流程刻印 id（flow_*）⇄ 引擎刻印註冊表的 id（set_var…）；沒有對應的回傳空字串
 		static std::string FlowToEngineId(const std::string& EditorId);

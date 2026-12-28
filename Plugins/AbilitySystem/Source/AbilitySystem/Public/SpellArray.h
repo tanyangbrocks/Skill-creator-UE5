@@ -70,6 +70,7 @@ enum class EEngraveCategory : uint8
 {
     Modifier  UMETA(DisplayName="修飾"),   // white_/blue_/elem_/orange_/red_/yellow_
     Action    UMETA(DisplayName="行動"),   // act_* 刻印：決定效果類型
+    Remodel   UMETA(DisplayName="改造"),   // 改造類刻印（2026-12-28 獨立成一類，和運算刻印同級）：只能放在改造圖騰；blue_multi／blue_chargeable／blue_no_interrupt／blue_quick_cancel／blue_declare_window／blue_toggle。序號只能尾端追加
 };
 
 // 刻印觸發時機（對應 Godot EngraveColor.cs:22 — EngraveTrigger { OnCast, OnHit, OnTick, OnExpire }）

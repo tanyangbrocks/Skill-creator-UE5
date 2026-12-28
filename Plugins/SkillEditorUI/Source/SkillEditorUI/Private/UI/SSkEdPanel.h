@@ -78,7 +78,7 @@ private:
 	bool bLeftCollapsed = false;
 	bool bJsonOpen = false;
 	int32 PaletteTab = 0;      // 0 圖騰、1 刻印
-	int32 EngraveSub = 0;      // 0 行動、1 流程、2 修飾、3 分析
+	int32 EngraveSub = 0;      // 0 行動、1 流程、2 修飾、3 分析、4 改造（改造類刻印）
 	TSet<FString> OpenGroups;  // 手風琴展開的群組
 	int32 ToastSignature = 0;
 	int32 DiceSeed = 1;

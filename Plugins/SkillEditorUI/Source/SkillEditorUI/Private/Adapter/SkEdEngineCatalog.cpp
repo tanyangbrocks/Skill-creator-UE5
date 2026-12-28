@@ -276,7 +276,7 @@ namespace SkEd
 			Entry.Id = ToFName(Id);
 			FName LegacyId;
 			FString Error;
-			if (Engrave && Engrave->Category == EEngraveCategory::Modifier && FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error))
+			if (Engrave && (Engrave->Category == EEngraveCategory::Modifier || Engrave->Category == EEngraveCategory::Remodel) && FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error))
 			{
 				Result.Name = ToStd(Engrave->DisplayName);
 				Result.Ap = Engrave->BaseCost;
@@ -366,13 +366,44 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "blue_multi", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time", "blue_declare_window", "blue_toggle" })
+		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "white_chain", "white_chain_power", "red_dot", "red_dot_rate", "yellow_chant", "red_skill", "yellow_negative_cost", "white_ignore_def", "white_ignore_res", "green_heal", "green_hot", "green_hot_rate", "attach_status_time" })
 		{
 			if (FindMod(MergedId))
 			{
 				Ids.push_back(MergedId);
 			}
 		}
+		return Ids;
+	}
+
+	std::vector<std::string> FSkEdEngineCatalog::RemodelIds() const
+	{
+		// 改造類刻印：合併選單刻印（多段發動、宣告窗口、開關切換）取代展開的各選項列，其餘（可儲存式、不可打斷、快速取消）單獨列出
+		static const char* const RemodelMerged[] = { "blue_multi", "blue_declare_window", "blue_toggle" };
+		TSet<FName> Hidden;
+		for (const char* MergedId : RemodelMerged)
+		{
+			if (const TArray<FName>* Options = MergedModOptions(MergedId))
+			{
+				for (const FName& Option : *Options)
+				{
+					FModifierEntry Entry;
+					Entry.Id = ToFName(MergedId);
+					Entry.Option = Option;
+					FName LegacyId;
+					FString Error;
+					if (FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error)) Hidden.Add(LegacyId);
+				}
+			}
+		}
+		std::vector<std::string> Ids;
+		for (const FEngraveData& Engrave : FTotemLibrary::AllEngravings())
+		{
+			if (Engrave.Category != EEngraveCategory::Remodel || Hidden.Contains(Engrave.EngraveId)) continue;
+			if (FindMod(ToStd(Engrave.EngraveId))) Ids.push_back(ToStd(Engrave.EngraveId));
+		}
+		for (const char* MergedId : RemodelMerged)
+			if (FindMod(MergedId)) Ids.push_back(MergedId);
 		return Ids;
 	}
 }

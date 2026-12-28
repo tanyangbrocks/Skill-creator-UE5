@@ -569,6 +569,11 @@ bool FNodeContentTest_AttachState::RunTest(const FString&)
         TestTrue(TEXT("縮短 4 點＝0.3 秒"), FMath::IsNearlyEqual(Short.CalculateEffect(), 0.3f, 0.001f));
         TestTrue(TEXT("拉長 5 點＝1.0 秒，且是返還點數"), FMath::IsNearlyEqual(Long.CalculateEffect(), 1.0f, 0.001f) && Long.TotalAbilityPointCost() < 0);
     }
+    for (const TCHAR* RId : { TEXT("blue_chargeable"), TEXT("blue_no_interrupt"), TEXT("blue_quick_cancel"), TEXT("blue_multi_w3"), TEXT("blue_declare_window_short"), TEXT("blue_declare_window_long"), TEXT("blue_toggle_on"), TEXT("blue_toggle_off") })
+    {
+        const FEngraveData* RD = FTotemLibrary::FindEngraving(RId);
+        TestTrue(*FString::Printf(TEXT("%s 是改造類刻印（獨立一類）"), RId), RD && RD->Category == EEngraveCategory::Remodel && SkillModify::IsModifyEngraveId(RD->EngraveId));
+    }
     TestFalse(TEXT("舊減速刻印已移除"), FNodeContentLowering::ResolveModifier(Mod(TEXT("orange_slow"), 1.f), Id, Err));
     TestEqual(TEXT("附加狀態持續時間選單 10 項（不含即死）"), FNodeContentLowering::StatusTimeOptions().Num(), 10);
     for (const FName& S : FNodeContentLowering::StatusTimeOptions())

@@ -47,6 +47,8 @@ namespace SkEd
 		// 清單用：所有可用的動作／修飾 id（已排除引擎不允許或已被合併刻印取代的項目）
 		virtual std::vector<std::string> ActionIds() const = 0;
 		virtual std::vector<std::string> ModIds() const = 0;
+		// 改造類刻印（2026-12-28 獨立成一類，和運算刻印同級）：只能放在改造圖騰；預設沒有（測試用目錄）
+		virtual std::vector<std::string> RemodelIds() const { return {}; }
 	};
 
 	// ── 資料模型 ──

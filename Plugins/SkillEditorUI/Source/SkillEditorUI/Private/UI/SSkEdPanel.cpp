@@ -589,6 +589,41 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
+	if (EngraveSub == 4)
+	{
+		// 改造類刻印（2026-12-28 獨立成一類，和運算刻印同級）：只能放在「改造」圖騰
+		TArray<TSharedRef<SWidget>> Tiles;
+		for (const std::string& Id : D->Catalog.RemodelIds())
+		{
+			const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
+			if (!Def) continue;
+			const int Need = ModNeedLevel(Def);
+			const bool bLocked = D->IsLocked(Need);
+			int Pt = Def->Ap;
+			if (!Def->Options.empty())
+			{
+				Pt = Def->Options.front().Ap;
+				for (const SkEd::CatalogOption& O : Def->Options) Pt = std::min(Pt, O.Ap);
+			}
+			FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）"))) + FString::Printf(TEXT("\n%s%dpt\n只能放在「改造」圖騰"), Def->bRestriction ? TEXT("+") : TEXT(""), Pt);
+			if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
+			if (bLocked) Tip += TEXT("\n玩家等級不足");
+			const FString Label = PanelText(Def->Name);
+			const std::string ItemId = Id;
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(0xB78CFF).Label(Label).Tip(Tip)
+				.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(TEXT("改")).bLocked(bLocked)
+				.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(false, ItemId); }))
+				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
+				{
+					TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Mod, "", ItemId, 0, Label);
+					Op->Begin(D);
+					return Op;
+				})));
+		}
+		if (Tiles.Num() > 0) Box->AddSlot().AutoHeight()[Accordion(TEXT("改造類"), TEXT("改造類刻印"), 0xB78CFF, Tiles, Grid)];
+		return Box;
+	}
+
 	if (EngraveSub == 2)
 	{
 		for (int G = 0; G < 7; ++G)
@@ -1145,12 +1180,12 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 			{ FDialogButton(TEXT("取消"), nullptr), FDialogButton(TEXT("確定清空"), [this]() { Doc->ClearAll(); }) });
 	};
 
-	// 子分頁圓鈕（行動／流程／修飾／分析）：在左面板右緣外側直排
+	// 子分頁圓鈕（行動／流程／修飾／分析／改造）：在左面板右緣外側直排
 	TSharedRef<SVerticalBox> Chips = SNew(SVerticalBox);
 	{
-		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("修飾"), TEXT("分析") };
-		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A };
-		for (int32 I = 0; I < 4; ++I)
+		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("修飾"), TEXT("分析"), TEXT("改造") };
+		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A, 0xB78CFF };
+		for (int32 I = 0; I < 5; ++I)
 		{
 			Chips->AddSlot().AutoHeight().Padding(6.f, 0.f, 0.f, 8.f)
 				[
