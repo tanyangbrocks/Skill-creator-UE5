@@ -68,6 +68,7 @@ namespace SkEd
 		const char* MergedModName(const std::string& Id)
 		{
 			if (Id == "attach_status") return "附加狀態";
+			if (Id == "attach_buff") return "附加增益";
 			if (Id == "attach_element") return "附加元素";
 			if (Id == "attach_law") return "附加法則";
 			if (Id == "blue_declare_window") return "宣告窗口";
@@ -86,6 +87,7 @@ namespace SkEd
 		const TArray<FName>* MergedModOptions(const std::string& Id)
 		{
 			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
+			if (Id == "attach_buff") return &FNodeContentLowering::BuffOptions();
 			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
 			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
 			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
@@ -321,7 +323,7 @@ namespace SkEd
 		static const char* const Ordered[] = {
 			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
-			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone",
+			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone", "act_zone_dispel",
 			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end", "flow_call", "flow_cast", "flow_bullet", "flow_fps" };
 		std::vector<std::string> Ids;
 		for (const char* Id : Ordered)
@@ -338,7 +340,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "yellow_chant", "blue_declare_window" })
+		for (const char* MergedId : { "attach_status", "attach_buff", "attach_element", "attach_law", "yellow_chant", "blue_declare_window" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -368,7 +370,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_element", "attach_law", "yellow_chant" })
+		for (const char* MergedId : { "attach_status", "attach_buff", "attach_element", "attach_law", "yellow_chant" })
 		{
 			if (FindMod(MergedId))
 			{

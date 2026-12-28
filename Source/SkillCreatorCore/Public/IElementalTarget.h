@@ -25,4 +25,6 @@ public:
     virtual void  ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) {}
     // 2026-12-25：身上有「凋零」狀態時，週期傷害不再有「瀕死停止」（都可能致死）。預設 false，角色類別覆寫。
     virtual bool  IsNearDeathProtectionDisabled() const { return false; }
+    // 臨時強化（2026-12-28）：給狀態暫時改數值用；角色類別回傳自己的 FCharacterStats，沒有數值的回傳 nullptr
+    virtual FCharacterStats* GetStatsMutable() { return nullptr; }
 };

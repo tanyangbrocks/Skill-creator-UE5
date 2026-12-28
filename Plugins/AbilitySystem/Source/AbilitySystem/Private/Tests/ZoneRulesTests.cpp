@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "ZoneRules.h"
 #include "TotemLibrary.h"
+#include "ManaPriority.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -101,6 +102,23 @@ bool FZoneRulesBlockTest::RunTest(const FString&)
         TestTrue(TEXT("取出 fire、time，重複與其他刻印不算"), K.Num() == 2 && K.Contains(FName(TEXT("fire"))) && K.Contains(FName(TEXT("time"))));
         TestTrue(TEXT("all 涵蓋沒有元素的技能；fire 不涵蓋沒元素的技能"), FZoneRules::KeyCovers(TEXT("all"), {}) && !FZoneRules::KeyCovers(TEXT("fire"), {}) && FZoneRules::KeyCovers(TEXT("fire"), K));
     }
+    {   // 封鎖 MP：所有 MP、某一種 MP 類型
+        FSpellArray Sp; Sp.BaseMpCost = 5.f; FSpellSlot S1; S1.ManaTypeKey = TEXT("mo_fa"); Sp.Slots.Add(S1);
+        const TArray<FName> K = FZoneRules::MpKeysFromSpell(Sp);
+        TestTrue(TEXT("技能用魔法：mp:mo_fa、mp_any"), K.Contains(FName(TEXT("mp:mo_fa"))) && K.Contains(FName(TEXT("mp_any"))));
+        TestTrue(TEXT("所有 MP 涵蓋用到 MP 的技能；某一種 MP 只涵蓋用那種的"),
+            FZoneRules::KeyCovers(TEXT("mp_all"), K) && FZoneRules::KeyCovers(TEXT("mp:mo_fa"), K) && !FZoneRules::KeyCovers(TEXT("mp:wu_dao"), K));
+        TestFalse(TEXT("沒有 MP 消耗的技能不被「所有 MP」涵蓋"), FZoneRules::KeyCovers(TEXT("mp_all"), {}));
+    }
+    {   // 封鎖 MP 改比 MP 類型優先級：領域者的 MP 至少等於對象技能的 MP 才封得住；技能優先級不影響
+        FZoneBlockRule R; R.OwnerKey = 1; R.Serial = 1; R.Priority = 0; R.Key = TEXT("mp_all"); R.ManaPrio = 2;
+        const TArray<FZoneBlockRule> Rules = { R };
+        const TArray<FName> K = { FName(TEXT("mp_any")) };
+        TestEqual(TEXT("領域 MP 2 封得住 MP 2 的技能（技能優先級再高也一樣）"), FZoneRules::FindBlocking(Rules, K, 9, 2), 0);
+        TestEqual(TEXT("封得住 MP 1 的技能"), FZoneRules::FindBlocking(Rules, K, 9, 1), 0);
+        TestEqual(TEXT("封不住 MP 3 的技能"), FZoneRules::FindBlocking(Rules, K, 0, 3), INDEX_NONE);
+        TestTrue(TEXT("mp 開頭的 Key 才算封鎖 MP"), FZoneRules::IsMpKey(TEXT("mp:mo_fa")) && FZoneRules::IsMpKey(TEXT("mp_all")) && !FZoneRules::IsMpKey(TEXT("fire")) && !FZoneRules::IsMpKey(TEXT("all")));
+    }
     {   // 優先級：技能優先級「不高於」領域才被擋（設計稿 §11.3）
         const TArray<FZoneBlockRule> R = { Rule(1, 1, 2, TEXT("fire")) };
         const TArray<FName> Fire = { FName(TEXT("fire")) };
@@ -118,6 +136,29 @@ bool FZoneRulesBlockTest::RunTest(const FString&)
         R = { Rule(1, 1, 2, TEXT("fire")), Rule(1, 2, 5, TEXT("water")) };
         TestFalse(TEXT("同一個擁有者的領域不互相壓制"), FZoneRules::IsSuppressed(R, 0));
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneManaPriorityTest, "AbilitySystem.Zone.ManaPriority",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FZoneManaPriorityTest::RunTest(const FString&)
+{
+    FManaPriority::LoadDefaults();
+    TestTrue(TEXT("預設層次：武道 1、仙道 2、奧術 3、星能 4、概念 5、神力 6、尋能 7"),
+        FManaPriority::Of(TEXT("wu_dao")) == 1 && FManaPriority::Of(TEXT("fa_dao")) == 1 && FManaPriority::Of(TEXT("xian_dao")) == 2 && FManaPriority::Of(TEXT("mo_fa")) == 2
+        && FManaPriority::Of(TEXT("ao_shu")) == 3 && FManaPriority::Of(TEXT("xing_neng")) == 4 && FManaPriority::Of(TEXT("gai_nian")) == 5 && FManaPriority::Of(TEXT("shen_li")) == 6 && FManaPriority::Of(TEXT("xun_neng")) == 7 && FManaPriority::Of(TEXT("gui_dao")) == 1 && FManaPriority::Of(TEXT("ji_neng")) == 1);
+    TestEqual(TEXT("多個 MP 類型混用取最高層"), FManaPriority::MaxOf({ FName(TEXT("wu_dao")), FName(TEXT("ao_shu")), FName(TEXT("mo_fa")) }), 3);
+    TestEqual(TEXT("沒有 MP 類型＝0"), FManaPriority::MaxOf({}), 0);
+    FManaPriority::Reset();
+    TestTrue(TEXT("清空後沒有資料：所有 MP 類型都是 0，彼此至少相等"), FManaPriority::Of(TEXT("mo_fa")) == 0 && FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao"))));
+    FManaPriority::Set(TEXT("wu_dao"), 3);
+    TestTrue(TEXT("低的解不了高的，同級與更高可以"), !FManaPriority::AtLeast(FManaPriority::Of(TEXT("mo_fa")), FManaPriority::Of(TEXT("wu_dao")))
+        && FManaPriority::AtLeast(FManaPriority::Of(TEXT("wu_dao")), FManaPriority::Of(TEXT("wu_dao"))) && FManaPriority::AtLeast(5, FManaPriority::Of(TEXT("wu_dao"))));
+    FManaPriority::LoadDefaults();
+    const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_zone_resist"));
+    TestTrue(TEXT("抵擋領域是綠色修飾刻印"), R && R->Category == EEngraveCategory::Modifier && R->Color == EEngraveColor::Green);
+    const FEngraveData* D = FTotemLibrary::FindEngraving(TEXT("act_zone_dispel"));
+    TestTrue(TEXT("解除領域是動作刻印，領域圖騰 domain_dispel 對應它"), D && D->Category == EEngraveCategory::Action && FTotemLibrary::DefaultActionEngraveId().FindRef(TEXT("domain_dispel")) == FName(TEXT("act_zone_dispel")));
     return true;
 }
 

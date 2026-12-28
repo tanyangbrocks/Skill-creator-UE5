@@ -1,9 +1,28 @@
 #include "EngraveParams.h"
 #include "TotemLibrary.h"
+#include "ManaTypeRegistry.h"
 
 namespace
 {
     using EK = EEngraveParamKind;
+
+    // 持續封鎖：封鎖哪一類技能（2026-12-28）——所有技能（+4）、所有 MP（+4：只要用到 MP 的技能）、某一種 MP 類型（+2，由登記表列出）、某個元素或法則；點數＝優先級加成。
+    // MP 類型的選項來自 FManaTypeRegistry（遊戲端啟動時才註冊），所以登記表的內容變了就重建（見 Find）。成本是我補的，待確認
+    FEngraveParamSet BuildZoneBlock()
+    {
+        FEngraveParamSet S;
+        TArray<FEngraveParamOption> Opts;
+        Opts.Add({ FName(TEXT("all")), TEXT("所有技能"), 4 });
+        Opts.Add({ FName(TEXT("mp_all")), TEXT("所有 MP（用到 MP 的技能）"), 4 });
+        for (const FManaType* MT : FManaTypeRegistry::Get().GetSortedForHud())
+            if (MT) Opts.Add({ FName(*(TEXT("mp:") + MT->Key.ToString())), FString::Printf(TEXT("MP：%s"), *MT->DisplayName.ToString()), 2 });
+        for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+        FEngraveParamDef D; D.Key = TEXT("block"); D.Label = TEXT("封鎖"); D.Kind = EEngraveParamKind::Menu; D.Options = MoveTemp(Opts); D.DefaultOption = TEXT("all");
+        S.Defs.Add(D);
+        FEngraveParamDef P; P.Key = TEXT("points"); P.Label = TEXT("優先級加成"); P.Kind = EEngraveParamKind::Number; P.bIsPoints = true; P.Min = 0.f; P.Max = 10.f; P.Default = 0.f;
+        S.Defs.Add(P);
+        return S;
+    }
 
     TMap<FName, FEngraveParamSet> BuildTable()
     {
@@ -114,6 +133,40 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 吸收（綠）：受到傷害轉成護盾／生命／MP；百分比；持續秒數（我補的）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("轉成"), { { FName(TEXT("shield")), TEXT("護盾"), 0 }, { FName(TEXT("hp")), TEXT("生命"), 0 }, { FName(TEXT("mp")), TEXT("MP"), 0 } }, TEXT("shield")));
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("受到傷害的（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_absorb"), MoveTemp(S));
+        }
+        {   // 反傷（綠）：幾秒內反彈受到傷害的幾 %
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("反彈受到傷害的（%）"), 1.f, 100.f, 30.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 8.f));
+            T.Add(TEXT("green_thorns"), MoveTemp(S));
+        }
+        {   // 吸血（綠，原本的空刻印）：幾秒內把造成傷害的幾 % 轉成生命
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("造成傷害轉成生命（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_lifesteal"), MoveTemp(S));
+        }
+        {   // 臨時強化（綠）：屬性、增加百分比、持續秒數；沒有點數欄
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("attr"), TEXT("屬性"), {
+                { FName(TEXT("crit_rate")), TEXT("暴擊率"), 2 }, { FName(TEXT("crit_dmg")), TEXT("暴擊傷害倍率"), 2 },
+                { FName(TEXT("phys_def")), TEXT("物理防禦"), 1 }, { FName(TEXT("energy_def")), TEXT("能量防禦"), 1 },
+                { FName(TEXT("hit_rate")), TEXT("命中率"), 1 }, { FName(TEXT("power")), TEXT("力量（物理攻擊力）"), 1 } }, TEXT("crit_rate")));
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("增加（%）"), 1.f, 100.f, 20.f));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 10.f));
+            T.Add(TEXT("green_temp_boost"), MoveTemp(S));
+        }
+        {   // 抵擋領域（綠）：只有點數＝持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("green_zone_resist"), MoveTemp(S));
+        }
         {   // 免疫異常狀態（綠）：免疫哪一類；點數＝持續秒數
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("免疫"), { { FName(TEXT("control")), TEXT("控制類異常狀態"), 0 }, { FName(TEXT("debuff")), TEXT("減益類異常狀態"), 0 }, { FName(TEXT("all")), TEXT("所有異常狀態"), 4 } }, TEXT("control")));
@@ -122,7 +175,16 @@ namespace
         }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
-            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), { { FName(TEXT("top")), TEXT("緊鄰的上一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 } }, TEXT("top")));
+            S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {
+                { FName(TEXT("top")), TEXT("緊鄰的上一層"), 0 }, { FName(TEXT("all")), TEXT("對方所有層"), 4 },
+                { FName(TEXT("next")), TEXT("對方的下一次攻擊"), 3 },                 // 2026-12-28 你同意：堆疊外的三種範圍（成本是我補的）
+                { FName(TEXT("held")), TEXT("對方正在持續的所有能力"), 5 },
+                { FName(TEXT("held_elem")), TEXT("對方正在持續的某屬性能力"), 3 } }, TEXT("top")));
+            {   // 只有選「某屬性」才顯示：元素或法則
+                FEngraveParamDef E; E.Key = TEXT("element"); E.Label = TEXT("屬性"); E.Kind = EK::Menu; E.ShowWhenKey = TEXT("scope"); E.ShowWhenValue = TEXT("held_elem");
+                for (const FName& O : FTotemLibrary::IgnoreResOptions()) E.Options.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
+                S.Defs.Add(E);
+            }
             T.Add(TEXT("red_negate"), MoveTemp(S));
         }
         // ════ 領域修飾（2026-12-28，docs/plan-zone-container.md；數值都是我補的，待確認）════
@@ -130,6 +192,16 @@ namespace
         {
             FEngraveParamDef D; D.Key = Key; D.Label = Label; D.Kind = EK::Number; D.Min = Min; D.Max = Max; D.Default = Default; D.ShowWhenKey = WhenKey; D.ShowWhenValue = WhenValue; return D;
         };
+        {   // 標記存續（標記修飾）：秒數，0＝一直到目標死亡
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("seconds"), TEXT("存續秒數（0＝到目標死亡）"), 0.f, 600.f, 0.f));
+            T.Add(TEXT("mark_duration"), MoveTemp(S));
+        }
+        {   // 標記疊層上限：同一目標、同一個定義最多疊幾個
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("stacks"), TEXT("最多疊幾層"), 1.f, 10.f, 10.f));
+            T.Add(TEXT("mark_stacks"), MoveTemp(S));
+        }
         {   // 領域範圍：半徑（格，隨 Grain 縮放）
             FEngraveParamSet S;
             S.Defs.Add(MakeNum(TEXT("radius"), TEXT("半徑（格）"), 1.f, 60.f, 8.f));
@@ -157,32 +229,38 @@ namespace
             S.Defs.Add(MakeNum(TEXT("interval"), TEXT("間隔（秒）"), 0.25f, 60.f, 1.f, TEXT("when"), TEXT("tick")));
             T.Add(TEXT("zone_trigger"), MoveTemp(S));
         }
-        {   // 持續封鎖：封鎖領域內的人施放哪類技能（全部／某元素／某法則）；點數＝優先級加成（領域優先級不高於技能優先級時封不住）
-            FEngraveParamSet S;
-            TArray<FEngraveParamOption> Opts; Opts.Add({ FName(TEXT("all")), TEXT("所有技能"), 4 });
-            for (const FName& O : FTotemLibrary::IgnoreResOptions()) Opts.Add({ O, FTotemLibrary::IgnoreOptionLabel(O), 0 });
-            S.Defs.Add(MakeMenu(TEXT("block"), TEXT("封鎖"), MoveTemp(Opts), TEXT("all")));
-            S.Defs.Add(MakePoints(TEXT("優先級加成"), 0.f, 10.f, 0.f));
-            T.Add(TEXT("zone_block"), MoveTemp(S));
-        }
+        T.Add(TEXT("zone_block"), BuildZoneBlock());
         {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
             FEngraveParamSet S;
             FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
             S.Defs.Add(D);
             T.Add(TEXT("attach_status"), MoveTemp(S));
         }
+        {   // 附加增益：同樣多一個持續秒數（0＝用各增益的預設）
+            FEngraveParamSet S;
+            FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
+            S.Defs.Add(D);
+            T.Add(TEXT("attach_buff"), MoveTemp(S));
+        }
         return T;
     }
 
-    const TMap<FName, FEngraveParamSet>& Table()
+    TMap<FName, FEngraveParamSet>& Table()
     {
-        static const TMap<FName, FEngraveParamSet> T = BuildTable();
+        static TMap<FName, FEngraveParamSet> T = BuildTable();   // 非 const：持續封鎖的 MP 選單會在登記表變動時重建（見 Find）
         return T;
     }
 }
 
 const FEngraveParamSet* FEngraveParams::Find(FName EngraveId)
 {
+    if (EngraveId == FName(TEXT("zone_block")))
+    {
+        // MP 類型登記表內容變了（遊戲端啟動後才註冊）就重建選單
+        static int32 LastMpCount = -1;
+        const int32 N = FManaTypeRegistry::Get().GetAll().Num();
+        if (N != LastMpCount) { LastMpCount = N; Table().Add(EngraveId, BuildZoneBlock()); }
+    }
     return Table().Find(EngraveId);
 }
 

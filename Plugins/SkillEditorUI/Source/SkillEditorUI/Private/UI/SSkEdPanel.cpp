@@ -92,6 +92,7 @@ namespace
 		{ "yellow_", TEXT("限制"), 0xFFD84A } };
 	int GroupOf(const std::string& ModId)
 	{
+		if (ModId.rfind("attach_buff", 0) == 0) return 4;   // 附加增益歸輔助（綠）
 		if (ModId.rfind("attach_", 0) == 0) return 3;   // 附加狀態／元素／法則歸侵略
 		if (ModId.rfind("yellow_chant", 0) == 0) return 5;   // 詠唱歸額外操作（2026-12-28；編號仍是 yellow_chant）
 		for (int I = 0; I < 7; ++I) if (ModId.rfind(Groups[I].Prefix, 0) == 0) return I;
@@ -632,7 +633,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		static const FKindDef Kinds[] = {
 			{ "technique", TEXT("戰技修飾"), 0xC98A4B, TEXT("技") }, { "projectile", TEXT("投射物修飾"), 0x35D6C4, TEXT("射") },
 			{ "zone", TEXT("領域修飾"), 0x4FA3E8, TEXT("域") }, { "summon", TEXT("召喚物修飾"), 0x8FCB5A, TEXT("召") },
-			{ "mark", TEXT("標記修飾"), 0xE06FA0, TEXT("標") } };
+			{ "mark", TEXT("標記修飾"), 0xE06FA0, TEXT("標") }, { "form", TEXT("型態修飾"), 0xD9B24A, TEXT("型") } };
 		for (const FKindDef& K : Kinds)
 		{
 			TArray<TSharedRef<SWidget>> Tiles;

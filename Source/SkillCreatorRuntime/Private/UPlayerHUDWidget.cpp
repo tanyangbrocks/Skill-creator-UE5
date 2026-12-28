@@ -91,15 +91,15 @@ FLinearColor UPlayerHUDWidget::ManaColor(FName Key)
 FString UPlayerHUDWidget::ManaAbbrev(FName Key)
 {
     static const TMap<FName, FString> Map = {
-        { "wu_dao",     TEXT("武") }, { "xian_dao",   TEXT("仙") },
-        { "fa_dao",     TEXT("法") }, { "yi_dao",     TEXT("醫") },
-        { "hun_dao",    TEXT("魂") }, { "gui_dao",    TEXT("鬼") },
+        { "wu_dao",     TEXT("真") }, { "xian_dao",   TEXT("靈") },
+        { "fa_dao",     TEXT("精") }, { "yi_dao",     TEXT("意") },
+        { "hun_dao",    TEXT("魂") }, { "gui_dao",    TEXT("詭") },
         { "mo_fa",      TEXT("魔") }, { "yao_li",     TEXT("妖") },
         { "ao_shu",     TEXT("奧") }, { "shen_sheng", TEXT("聖") },
         { "yuan_neng",  TEXT("源") }, { "xing_neng",  TEXT("星") },
-        { "ji_neng",    TEXT("機") }, { "zhi_ye",     TEXT("智") },
+        { "ji_neng",    TEXT("技") }, { "zhi_ye",     TEXT("職") },
         { "chao_neng",  TEXT("超") }, { "shen_li",    TEXT("神") },
-        { "gai_nian",   TEXT("念") }, { "xun_neng",   TEXT("循") },
+        { "gai_nian",   TEXT("概") }, { "xun_neng",   TEXT("尋") },
     };
     const FString* Found = Map.Find(Key);
     return Found ? *Found : Key.ToString().Left(1);

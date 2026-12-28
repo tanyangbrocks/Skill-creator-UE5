@@ -4,6 +4,7 @@
 #include "UChainSubsystem.h"
 #include "UZoneSubsystem.h"
 #include "ZoneRules.h"
+#include "ManaPriority.h"
 #include "UPhenomenonSubsystem.h"
 #include "Knockback.h"
 #include "ICombatant.h"
@@ -31,6 +32,7 @@
 #include "AbilityPointCalculator.h"
 #include "TotemLibrary.h"
 #include "SpellCompiler.h"
+#include "ExecutionLoop.h"
 #include "SpellSaveSystem.h"
 #include "UChantInputWidget.h"
 #include "USpeechSubsystem.h"
@@ -141,6 +143,13 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // ── 「改造」圖騰（2026-12-27）：每個技能自己的狀態 ──
     const FSpellMods YellowMods = ReadModsAll(Spell);
     FSkillRuntimeState& St = GetSkillState(Spell, YellowMods.CdLimit);
+    {   // 取消「正在持續的能力」要用：這個技能算不算持續型、帶哪些元素／法則
+        TArray<FName> Ids;
+        for (const FSpellSlot& Sl : Spell.Slots) for (const FEngraveData& E : Sl.LocalEngravings) Ids.Add(E.EngraveId);
+        for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
+        St.Keys = FZoneRules::SkillKeysFromEngraveIds(Ids);
+        St.bSustained = Spell.IsPassive() || St.Cfg.bToggle || Spell.ActivationType == EAbilityActivationType::Sustained;
+    }
     // 快速取消：這個技能還在執行時再按一次，立刻取消後面的施放，不退 MP。分段技能只有最後一段進行中（整串已按完）才有作用，
     // 前面的段再按是「進下一段」
     if (St.Cfg.bQuickCancel && !St.Stage.IsActive() && Runner.CountByTag(St.Tag) > 0)
@@ -195,6 +204,26 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         return false;
     }
 
+    // 〔使用條件〕（結構圖騰，入口能量圖騰的門檻）：扣 MP 之前先評估，不符就放不出來（和「如果」不同：「如果」在已扣 MP 後才判斷）
+    if (bNewSession)
+        if (const TSharedPtr<const FCompiledDefines> Gate = GetDefines(Spell))
+            if (Gate->bHasGuard)
+                if (TUniquePtr<FExecutionContext> GuardCtx = BuildContext(Spell, Gate->GuardCode))
+                    if (!FExecutionLoop::EvaluateGuard(*GuardCtx))
+                    {
+                        UE_LOG(LogTemp, Log, TEXT("[Guard] %s 放不出「%s」：使用條件不符"), *GetNameSafe(Host->HostActor()), *Spell.Name);
+                        if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("使用條件不符"));
+                        return false;   // 還沒扣 MP
+                    }
+    // 被〔技能無效化：對方的下一次攻擊〕盯上：下一次會造成傷害的技能直接失敗（不扣 MP、短冷卻）
+    if (bNewSession && NextAttackNegateLeft > 0.f && SpellDealsDamage(Spell))
+    {
+        NextAttackNegateLeft = 0.f;
+        CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
+        UE_LOG(LogTemp, Log, TEXT("[Chain] %s 的「%s」被無效化（下一次攻擊）"), *GetNameSafe(Host->HostActor()), *Spell.Name);
+        if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("你的攻擊被無效化了"));
+        return false;
+    }
     // 持續封鎖（領域修飾，設計稿 §11.3）：人在別人的封鎖領域裡、技能的元素或法則被封鎖、技能優先級不高於領域，就放不出來（還沒扣 MP、不進連鎖）。只擋新的發動
     if (bNewSession)
     {
@@ -330,6 +359,45 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    // 增益、吸收、反傷、吸血：結算時給施法者自己（2026-12-28）
+    if (ISpellCasterHost* BH = GetHost())
+        if (USpecialStatusComponent* Own = BH->HostCombatant().GetSpecialStatusComp())
+        {
+            IElementalTarget* OwnT = BH->HostCombatant().AsElementalTarget();
+            for (const TPair<FName, float>& B : Fx.SelfBuffs)
+            {
+                if (B.Key == AbnormalStatusId::Deflect)        Own->ApplyStatus(MakeUnique<FDeflectStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::Stealth)   Own->ApplyStatus(MakeUnique<FStealthStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::TimeHaste) Own->ApplyStatus(MakeUnique<FTimeHasteStatus>(B.Value), OwnT);
+                else if (B.Key == AbnormalStatusId::Flight)    Own->ApplyStatus(MakeUnique<FFlightStatus>(B.Value), OwnT);
+            }
+            for (const FSpellMods::FRatioBuff& B : Fx.Absorbs)        Own->ApplyStatus(MakeUnique<FAbsorbStatus>(B.Mode, B.Ratio, B.Sec), OwnT);
+            for (const FSpellMods::FRatioBuff& B : Fx.ThornsBuffs)    Own->ApplyStatus(MakeUnique<FThornsStatus>(B.Ratio, B.Sec), OwnT);
+            for (const FSpellMods::FRatioBuff& B : Fx.LifestealBuffs) Own->ApplyStatus(MakeUnique<FLifestealStatus>(B.Ratio, B.Sec), OwnT);
+            // 隱匿：自己出手（會造成傷害的技能）就解除
+            if (Own->bStealthed && SpellDealsDamage(Spell)) Own->RemoveStatus(AbnormalStatusId::Stealth, OwnT);
+        }
+    if (!Fx.TempBoosts.IsEmpty())   // 臨時強化：結算時給施法者自己
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const FSpellMods::FTempBoost& B : Fx.TempBoosts)
+                    Own->ApplyStatus(MakeUnique<FTempBoostStatus>(B.Attr, B.Pct, B.Sec), H->HostCombatant().AsElementalTarget());
+    if (Fx.ZoneResistSec > 0.f)   // 抵擋領域：結算時給自己；MP 類型優先級取技能所有因子裡最高的
+        if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
+            if (ISpellCasterHost* H = GetHost())
+            {
+                ZS->GrantResist(H->HostActor(), Fx.ZoneResistSec, SpellManaPrio(Spell));
+            }
+    if (!Fx.OutOfStackScope.IsNone())
+    {
+        FChainStack* Stk = ChainStack;
+        int32 Idx = ChainIndex;
+        if (!Stk)
+            if (UChainSubsystem* CS = UChainSubsystem::Get(this))
+                if (CS->GetStack().IsOpen()) { Stk = &CS->GetStack(); Idx = Stk->Depth(); }
+        if (Stk) ApplyOutOfStackNegate(Fx, *Stk, Idx, Spell);
+        else UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化沒有對象（現在沒有開著的連鎖）"), *Spell.Name);
+    }
     if (Fx.NegateScope != FChainStack::ENegateScope::None)
     {
         // 無效化：宣告型從自己這一層往下找；即時型（沒有層）對現在開著的堆疊整個往下找（「即時型不可被連鎖，但可以連鎖別人」）
@@ -775,6 +843,50 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_stun")      M.StunDur   = E.CalculateEffect();
         else if (Id == "yellow_hp_cost") M.HpCost   = E.CalculateEffect();
         else if (Id == "red_combo_break") M.bInterrupt = true;
+        else if (Id == "mark_duration") { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkDuration = FEngraveParams::GetNumber(*PS, E.Params, TEXT("seconds")); }
+        else if (Id == "mark_stacks")   { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkStacks = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("stacks"))), 1, MaxMarkStacksPerTarget); }
+        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight")
+        {
+            // 〔附加增益〕選單的新選項：持續秒數＝刻印的 duration 參數（0＝各增益的預設：偏折 6、隱匿 10、加速時流 5、飛翔 10）
+            float D = 0.f;
+            if (const FString* Dv = E.Params.Find(TEXT("duration"))) D = FMath::Clamp(FCString::Atof(**Dv), 0.f, 600.f);
+            if (D <= 0.f) D = (Id == "green_deflect") ? 6.f : (Id == "green_time_haste") ? 5.f : 10.f;
+            const FName StatusId = (Id == "green_deflect") ? AbnormalStatusId::Deflect : (Id == "green_stealth") ? AbnormalStatusId::Stealth
+                                 : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : AbnormalStatusId::Flight;
+            M.SelfBuffs.Add(TPair<FName, float>(StatusId, D));
+        }
+        else if (Id == "green_absorb" || Id == "green_thorns" || Id == "green_lifesteal")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FRatioBuff B;
+                B.Ratio = FMath::Clamp(FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")), 0.f, 100.f) / 100.f;
+                B.Sec   = FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration"));
+                if (B.Ratio > 0.f && B.Sec > 0.f)
+                {
+                    if (Id == "green_absorb")
+                    {
+                        const FName Mode = FEngraveParams::GetMenu(*PS, E.Params, TEXT("mode"));
+                        B.Mode = Mode == TEXT("mp") ? 2 : (Mode == TEXT("hp") ? 1 : 0);
+                        M.Absorbs.Add(B);
+                    }
+                    else if (Id == "green_thorns") M.ThornsBuffs.Add(B);
+                    else                           M.LifestealBuffs.Add(B);
+                }
+            }
+        }
+        else if (Id == "green_temp_boost")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                FSpellMods::FTempBoost B;
+                B.Attr = FEngraveParams::GetMenu(*PS, E.Params, TEXT("attr"));
+                B.Pct  = FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")) / 100.f;
+                B.Sec  = FEngraveParams::GetNumber(*PS, E.Params, TEXT("duration"));
+                if (!B.Attr.IsNone() && B.Pct > 0.f && B.Sec > 0.f) M.TempBoosts.Add(B);
+            }
+        }
+        else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
         else if (Id == "green_immunity")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -789,6 +901,13 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
             {
                 const FChainStack::ENegateScope Sc = (FEngraveParams::GetMenu(*PS, E.Params, TEXT("scope")) == TEXT("all")) ? FChainStack::ENegateScope::AllOpponent : FChainStack::ENegateScope::Top;
                 if (Sc == FChainStack::ENegateScope::AllOpponent || M.NegateScope == FChainStack::ENegateScope::None) M.NegateScope = Sc;
+                const FName Raw = FEngraveParams::GetMenu(*PS, E.Params, TEXT("scope"));
+                if (Raw == TEXT("next") || Raw == TEXT("held") || Raw == TEXT("held_elem"))
+                {
+                    M.OutOfStackScope = Raw;
+                    M.HeldKey = Raw == TEXT("held_elem") ? FEngraveParams::GetMenu(*PS, E.Params, TEXT("element")) : NAME_None;
+                    M.NegateScope = FChainStack::ENegateScope::None;   // 堆疊外的範圍不動堆疊裡的層
+                }
             }
         }
         else if (Id == "green_heal")
@@ -964,7 +1083,7 @@ ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
          : M.bWood ? ESkillElementType::Wood : M.bEarth ? ESkillElementType::Earth : ESkillElementType::None;
 }
 
-void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell)
+void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell, float Duration, int32 MaxStacks)
 {
     AActor* TA = Target.AsActor();
     if (!TA || !Target.IsAlive()) return;
@@ -977,7 +1096,7 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     }
     int32 Same = 0;
     for (const FMarkRun& R : MarkRuns) if (R.Target.Get() == TA && R.Define == DefineName) ++Same;
-    if (Same >= MaxMarkStacksPerTarget) return;
+    if (Same >= FMath::Clamp(MaxStacks, 1, MaxMarkStacksPerTarget)) return;
     TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
     if (!Ctx) return;
     const FName Tag(*FString::Printf(TEXT("mark_%d"), ++MarkSerial));
@@ -985,7 +1104,7 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     Ctx->DefineDepth = 1;
     Ctx->FixedOrigin = GridToVec(Target.GetPosition());   // 之後每幀跟著目標（TickMarks）
     Runner.Submit(MoveTemp(Ctx), 0.f);
-    FMarkRun Run; Run.Tag = Tag; Run.Target = TA; Run.Define = DefineName;
+    FMarkRun Run; Run.Tag = Tag; Run.Target = TA; Run.Define = DefineName; Run.TimeLeft = Duration > 0.f ? Duration : -1.f;
     MarkRuns.Add(Run);
 }
 
@@ -1038,7 +1157,17 @@ void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
     }
     FGridPos Center = Origin;
     if (Cfg.Anchor == EZoneAnchor::Caster) Center = Host->HostCombatant().GetPosition();
-    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell));
+    Zones->SpawnOrToggle(this, CurrentCastSpell, Define, Cfg, Center, Anchor, ChainPriorityOf(*CurrentCastSpell), SpellManaPrio(*CurrentCastSpell));
+}
+
+void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
+{
+    UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
+    ICombatant* Me = GetHostCombatant();
+    if (!Zones || !Me) return;
+    // 多個 MP 類型混用的技能，判定時取最高層（2026-12-28 你定案）
+    const int32 N = Zones->DispelAt(*Me, CurrentCastSpell.IsValid() ? SpellManaPrio(*CurrentCastSpell) : FManaPriority::Of(Slot.ManaTypeKey));
+    UE_LOG(LogTemp, Log, TEXT("[Zone] 解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
 }
 
 void USpellCaster::TickMarks()
@@ -1052,6 +1181,11 @@ void USpellCaster::TickMarks()
         AActor* A = MarkRuns[i].Target.Get();
         ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
         if (!T || !T->IsAlive()) { Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }   // 目標沒了，標記跟著消失
+        if (MarkRuns[i].TimeLeft >= 0.f)
+        {
+            MarkRuns[i].TimeLeft -= GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
+            if (MarkRuns[i].TimeLeft <= 0.f) { Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }   // 標記存續到了
+        }
         Ctx->FixedOrigin = GridToVec(T->GetPosition());   // 跟著目標移動
     }
 }
@@ -1098,7 +1232,7 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
     for (const FName& Def : M.Marks)
     {
         const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
-        if (Owner.IsValid()) StartMark(Target, Def, *Owner);
+        if (Owner.IsValid()) StartMark(Target, Def, *Owner, M.MarkDuration, M.MarkStacks);
     }
     // 容器事件（投射物命中、範圍衝擊爆發）：對被命中的對象執行動作上選的定義圖騰
     if (!M.HitDefine.IsNone())
@@ -1428,6 +1562,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteSummon(Slot, Origin, VW);
     else if (ActionId == "act_zone")
         ExecuteZone(Slot, Origin);
+    else if (ActionId == "act_zone_dispel")
+        ExecuteZoneDispel(Slot);
     else if (ActionId == "act_domain_activate")
         ExecuteDomain(Slot, Origin, VW);
     // act_passive_tick → no-op on OnCast
@@ -1838,7 +1974,12 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     if (CooldownRemaining > 0.f)
-        CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime);
+        {
+            // 加速時流：自己的冷卻倒數流速 ×(1＋加成)
+            float Flow = 1.f;
+            if (ICombatant* Me = GetHostCombatant()) if (USpecialStatusComponent* SS = Me->GetSpecialStatusComp()) Flow += SS->TimeFlowBonus;
+            CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaTime * Flow);
+        }
     if (DeclareRemaining > 0.f)
         DeclareRemaining = FMath::Max(0.f, DeclareRemaining - DeltaTime);
 
@@ -1866,6 +2007,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         }
     }
     TickMarks();
+    if (NextAttackNegateLeft > 0.f) NextAttackNegateLeft = FMath::Max(0.f, NextAttackNegateLeft - DeltaTime);
     // 開關切換的「預設開啟」：裝備中的被動技能在載入或換組後自動開始一次（每 0.5 秒檢查；MP 不夠就下次再試）
     ToggleDefaultTimer -= DeltaTime;
     if (ToggleDefaultTimer <= 0.f)
@@ -2022,6 +2164,66 @@ bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
     return ReadModsAll(Spell).NegateScope != FChainStack::ENegateScope::None;
 }
 
+bool USpellCaster::SpellDealsDamage(const FSpellArray& Spell)
+{
+    // 會造成傷害：投射物容器，或有投射物／範圍衝擊／戰技動作
+    if (Spell.Container == EContainerType::Projectile) return true;
+    for (const FSpellSlot& S : Spell.Slots)
+        for (const FEngraveData& E : S.LocalEngravings)
+        {
+            if (E.Category != EEngraveCategory::Action) continue;
+            const FString Id = E.EngraveId.ToString();
+            if (Id.StartsWith(TEXT("act_projectile")) || Id.StartsWith(TEXT("act_area")) || Id.StartsWith(TEXT("act_technique"))) return true;
+        }
+    return false;
+}
+
+void USpellCaster::CancelSustained(FName KeyFilter)
+{
+    for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
+    {
+        FSkillRuntimeState& S = KV.Value;
+        if (!S.bSustained || Runner.CountByTag(S.Tag) == 0) continue;
+        if (!KeyFilter.IsNone() && !S.Keys.Contains(KeyFilter)) continue;
+        Runner.PruneByTag(S.Tag, /*bRefund=*/false);   // 不退 MP
+        S.bToggledOn = false;
+    }
+}
+
+void USpellCaster::ApplyOutOfStackNegate(const FSpellMods& Fx, FChainStack& Stk, int32 Idx, const FSpellArray& Spell)
+{
+    // 對象：堆疊裡自己這一層下面、最靠近的「別人的、還沒被無效」的那一層的擁有者
+    const uint64 MyKey = UChainSubsystem::KeyOf(GetOwner());
+    uint64 OppKey = 0;
+    const TArray<FChainLayer>& Layers = Stk.GetLayers();
+    for (int32 i = FMath::Min(Idx, Layers.Num()) - 1; i >= 0; --i)
+        if (Layers[i].OwnerKey != MyKey && !Layers[i].bNegated) { OppKey = Layers[i].OwnerKey; break; }
+    UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* Opp = nullptr;
+    if (OppKey != 0 && Reg)
+        for (ICombatant* C : Reg->GetAllAlive()) if (C && C->AsActor() && UChainSubsystem::KeyOf(C->AsActor()) == OppKey) { Opp = C; break; }
+    if (!Opp) { UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化找不到對方"), *Spell.Name); return; }
+    USpellCaster* OppCaster = Opp->AsActor()->FindComponentByClass<USpellCaster>();
+    if (Fx.OutOfStackScope == TEXT("next"))
+    {
+        if (OppCaster) OppCaster->NextAttackNegateLeft = NextAttackNegateSec;
+        UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」：對方的下一次攻擊會被無效化（%.0f 秒內）"), *Spell.Name, NextAttackNegateSec);
+        return;
+    }
+    // held／held_elem：取消對方正在持續的能力（開關、被動、持續生效型）與持續中的領域（領域要我方 MP 類型優先級至少等於它）
+    if (OppCaster) OppCaster->CancelSustained(Fx.HeldKey);
+    if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
+        ZS->RemoveOwnedBy(Opp->AsActor(), Fx.HeldKey, SpellManaPrio(Spell));
+    UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」：取消對方正在持續的%s能力"), *Spell.Name, Fx.HeldKey.IsNone() ? TEXT("所有") : *Fx.HeldKey.ToString());
+}
+
+int32 USpellCaster::SpellManaPrio(const FSpellArray& Spell)
+{
+    TArray<FName> Keys;
+    for (const FSpellSlot& S : Spell.Slots) if (!S.ManaTypeKey.IsNone()) Keys.Add(S.ManaTypeKey);
+    return FManaPriority::MaxOf(Keys);
+}
+
 bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) const
 {
     UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
@@ -2030,7 +2232,9 @@ bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) co
     TArray<FName> Ids;
     for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
-    return Zones->IsCastBlocked(*Me, FZoneRules::SkillKeysFromEngraveIds(Ids), ChainPriority::FromEngraveIds(Ids), OutWhy);
+    TArray<FName> Keys = FZoneRules::SkillKeysFromEngraveIds(Ids);
+    Keys.Append(FZoneRules::MpKeysFromSpell(Spell));
+    return Zones->IsCastBlocked(*Me, Keys, ChainPriority::Compose(ChainPriority::LawTierOf(Ids), SpellManaPrio(Spell), ChainPriority::ElementTierOf(Ids)), SpellManaPrio(Spell), OutWhy);
 }
 
 int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
@@ -2038,7 +2242,8 @@ int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
     TArray<FName> Ids;
     for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
-    return ChainPriority::FromEngraveIds(Ids);
+    // 合併優先級：法則 > MP 層次 > 屬性（2026-12-28 你定案）
+    return ChainPriority::Compose(ChainPriority::LawTierOf(Ids), SpellManaPrio(Spell), ChainPriority::ElementTierOf(Ids));
 }
 
 TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const FSpellArray& Spell)
@@ -2051,6 +2256,12 @@ TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const 
     FSpellGraphDocSaveData Doc; FSpellGraph G; FSpellGraphContents C; FString Err;
     if (FSpellSaveSystem::LoadGraphDocFromString(Spell.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, G, C, &Err))
     {
+        FCondExpr GuardExpr;
+        if (FNodeContentLowering::LowerEntryGuard(G, C, GuardExpr))
+        {
+            Out->GuardCode = FSpellCompiler::CompileGuard(GuardExpr);
+            Out->bHasGuard = !Out->GuardCode.IsEmpty();
+        }
         for (const FGraphNode& N : G.Nodes)
         {
             if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) continue;

@@ -204,6 +204,7 @@ namespace
         if (Id == TEXT("red_effect_steal"))       return TEXT("效果劫奪（已移除）");
         if (Id == TEXT("red_ability_steal"))      return TEXT("能力奪取（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
         if (Id == TEXT("red_ability_copy"))       return TEXT("能力複製（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
+        if (Id == TEXT("green_evasion"))          return TEXT("閃避強化（已移除；要提高閃避請用〔臨時強化〕）");
         if (Id == TEXT("green_hot"))              return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）");
         return nullptr;
     }
@@ -216,9 +217,10 @@ namespace
             { FName(TEXT("red_bleed")), FName(TEXT("Bleed")) },       { FName(TEXT("red_petrify")), FName(TEXT("Petrify")) },
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
-            { FName(TEXT("green_super_armor")), FName(TEXT("SuperArmor")) }, { FName(TEXT("green_invincible")), FName(TEXT("Invincible")) },
             { FName(TEXT("orange_slow")), FName(TEXT("Slow")) } };   // 舊的〔減速〕刻印：改成〔附加狀態〕選單的減速
         if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
+        if (Id == TEXT("green_super_armor")) { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("SuperArmor")); return true; }   // 霸體、無敵歸〔附加增益〕（2026-12-28）
+        if (Id == TEXT("green_invincible"))  { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("Invincible")); return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
         {

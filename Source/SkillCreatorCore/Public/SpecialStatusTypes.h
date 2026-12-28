@@ -81,6 +81,14 @@ public:
     virtual float GetThrowPenalty()              const { return 0.f;  }  // 投擲距離懲罰 [0,1]（手傷）
     virtual float GetMaxHpPenalty()              const { return 0.f;  }  // 最大生命懲罰 [0,1]（內傷）
     virtual float GetHealingPenalty()            const { return 0.f;  }  // 回血效果懲罰 [0,1]（內傷）
+    // 增益（2026-12-28）
+    virtual bool  GetDeflects()                  const { return false; } // 偏折護盾：正前方 120° 內的投射物被偏折
+    virtual bool  GetStealthed()                 const { return false; } // 隱匿：偵測距離縮到 1/4；自己出手或受傷就解除
+    virtual float GetTimeFlowBonus()             const { return 0.f;  }  // 加速時流：自己的計時流速加成（0.5＝×1.5）
+    virtual bool  GetGrantsFlight()              const { return false; } // 飛翔：允許進行飛行
+    virtual float GetThornsRatio()               const { return 0.f;  }  // 反傷：受到傷害的這個比例反彈給攻擊者
+    virtual float GetLifestealRatio()            const { return 0.f;  }  // 吸血：造成傷害的這個比例轉成生命
+    virtual float GetAbsorbRatio(uint8 /*Mode*/) const { return 0.f;  }  // 吸收：Mode 0 護盾、1 生命、2 MP；受到傷害的這個比例轉成它
 
     // ── 快照支援 ──────────────────────────────────────────────────────────
     virtual float GetAccumulatedState()            const { return 0.f; }

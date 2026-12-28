@@ -59,6 +59,8 @@ private:
     bool IsSolidTile(const FGridPos& P) const;
     bool BounceOffSolid(const FGridPos& HitTile);
     void BounceOffEntity();
+    // 偏折護盾（2026-12-28）：目標有偏折護盾，且投射物在它正前方 120° 內，就把投射物彈回去（不造成傷害）。bFlipOwner＝偏折後換成目標的，可打到原發射者
+    bool TryDeflect(class ICombatant* Target, bool bFlipOwner);
     TWeakObjectPtr<AActor> HomingTarget;
     float RetargetTimer = 0.f;
 };

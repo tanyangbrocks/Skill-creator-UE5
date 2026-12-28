@@ -1,3 +1,4 @@
+#include "USpecialStatusComponent.h"
 #include "UBTTask_MoveOnGrid.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "AIController.h"
@@ -49,7 +50,8 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     // 等 per-type stat 反映，不需要分支）。
     const int32 Dist = FMath::Abs(Goal.X - Start.X) + FMath::Abs(Goal.Y - Start.Y) + FMath::Abs(Goal.Z - Start.Z);
     const int32 AttackRange = Enemy->GetAttackRange();
-    const int32 DetectRange = Enemy->GetDetectRange();
+    int32 DetectRange = Enemy->GetDetectRange();
+    if (USpecialStatusComponent* PlayerSS = Player->GetSpecialStatusComp()) if (PlayerSS->bStealthed) DetectRange = FMath::Max(1, DetectRange / 4);   // 隱匿：偵測距離縮到 1/4（2026-12-28）
 
     if (Dist <= AttackRange)
         return EBTNodeResult::Succeeded;  // 已進入攻擊距離，交給 Attack 節點，本節點不移動

@@ -589,6 +589,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+    if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 出拳播完後回到移動動畫（出拳期間 ApplyLocomotionAnim 不會覆蓋）
     {
@@ -1710,8 +1711,14 @@ void ASkillCreatorCharacter::EndSprint()
     }
 }
 
+bool ASkillCreatorCharacter::CanFly() const
+{
+    return bNaturalFlight || (SpecialStatusComp && SpecialStatusComp->bGrantsFlight);
+}
+
 void ASkillCreatorCharacter::ToggleFlight()
 {
+    if (!IsFlying() && !CanFly()) return;   // 不能飛（沒有〔飛翔〕增益）
     if (IsFlying())
     {
         MovementState = EPlayerMovementState::Grounded;

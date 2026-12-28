@@ -148,6 +148,10 @@ public:
     void EndSprint();
     // K（空中）：進入/退出飛行（MOVE_Flying，重力=0）
     void ToggleFlight();
+    // 飛行資格（2026-12-28）：原本就能飛（bNaturalFlight，目前預設開，維持原本玩家隨時可以按 K 飛的測試行為）或身上有〔飛翔〕增益
+    // 要讓玩家平常不能飛、只能靠〔飛翔〕：把 bNaturalFlight 改成 false（待你決定）
+    UPROPERTY(EditAnywhere, Category="Movement") bool bNaturalFlight = true;
+    bool CanFly() const;
     // X（飛行中 or 空中）：取消飛行 / 快速墜落；地面：蹲/翻滾/滑鏟
     void FlyDown();
     void StartFastFall();
@@ -386,6 +390,7 @@ public:
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return -1; }
+    virtual FCharacterStats* GetStatsMutable() override { return &Stats; }   // 臨時強化用
     virtual void  TakeDirectDamage(float Amount)   override;
     virtual void  ApplyElementalAuraImmediate(ESkillElementType Elem, float Duration) override;
 

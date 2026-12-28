@@ -43,6 +43,7 @@ enum class EEngraveColor : uint8
     Zone       UMETA(DisplayName="天藍（領域修飾）"),  // 領域容器的設定（範圍、存續、觸發、持續規則封鎖…）
     Summon     UMETA(DisplayName="草綠（召喚物修飾）"), // 召喚物專用的修飾；目前還沒有刻印歸這類
     Mark       UMETA(DisplayName="粉（標記修飾）"),    // 標記專用的修飾；目前還沒有刻印歸這類
+    Form       UMETA(DisplayName="金（型態修飾）"),    // 型態專用的修飾（2026-12-28 新增分頁）；目前還沒有刻印歸這類
 };
 
 // 刻印縮放曲線類型（對應 Godot ScalingType.cs）

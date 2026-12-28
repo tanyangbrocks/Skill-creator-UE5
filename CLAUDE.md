@@ -98,6 +98,12 @@ C++ 只用型別安全的索引（enum／`FName`）查表，不在邏輯裡寫�
 - 「電腦端核對」欄以 `scripts\run-editor-python.ps1 scripts\scan_game_assets.py` 產生的 `docs/素材記錄/content-scan.json` 為準；沒掃描過的一律標「未核對」，不可憑腳本存在就標成已存在。
 - 改完重新發布 Artifact，並說「更新了 artifact」。
 
+### 🔴 素材收件匣（2026-12-28 使用者要求，兩次同意）
+`asset/inbox/gpt/` 是 GPT 交素材的收件匣（流程見 `docs/plan-ai-assets-trial.md` §七、§八，任務狀態見該資料夾的 `QUEUE.md`）：
+- 不要手動改收件匣裡的素材；驗收通過才搬進 `asset/icons/` 等正式資料夾，搬進去要在同一個 commit 更新素材記錄表。
+- 來源不明或沒有說明檔（`.json`）的素材不收；查不到的授權寫「待確認」。
+- 風格以 `asset/inbox/gpt/style-guide.md` 為準。
+
 ### 🔴 修改 `CLAUDE.md` 要先經使用者同意，且要再次確認（2026-12-26 使用者要求；範圍只限 `CLAUDE.md`）
 修改 `CLAUDE.md` 的行為，都必須**先說明要改什麼**，得到使用者明確同意，**動手前再確認一次**，才能修改。不可以自己隨意修改，也不能把「順手同步」當成理由。
 同一件事先前同意過，不代表這次可以改。

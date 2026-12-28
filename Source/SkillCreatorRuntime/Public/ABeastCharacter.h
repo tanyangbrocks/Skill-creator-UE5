@@ -248,6 +248,7 @@ public:
 
     // ── IElementalTarget ──────────────────────────────────────────
     virtual int32 GetEntityId()              const override { return UniqueId; }
+    virtual FCharacterStats* GetStatsMutable() override { return &Stats; }   // 臨時強化用
     virtual void  TakeDirectDamage(float Amount)   override { TakeDamageAmount(Amount); }
 
     // I-9：Patrol 巡邏方向

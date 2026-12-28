@@ -4,6 +4,7 @@
 #include "ISpellCasterHost.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "SpellArray.h"
+#include "ManaPriority.h"
 #include "WorldScale.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -14,7 +15,7 @@ UZoneSubsystem* UZoneSubsystem::Get(const UObject* WorldContext)
     return W ? W->GetSubsystem<UZoneSubsystem>() : nullptr;
 }
 
-void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor, int32 SpellPriority)
+void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray> Spell, FName Define, const FZoneConfig& Cfg, FGridPos Center, AActor* AnchorActor, int32 SpellPriority, int32 ManaPrio)
 {
     ISpellCasterHost* Host = Caster ? Caster->GetHost() : nullptr;
     AActor* Owner = Host ? Host->HostActor() : nullptr;
@@ -52,9 +53,62 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
     Z.Caster = Caster; Z.OwnerActor = Owner; Z.AnchorActor = AnchorActor; Z.Spell = Spell; Z.Define = Define; Z.Key = Key;
     Z.Center = Center; Z.State.Init(Cfg); Z.Serial = ++SerialCounter;
     Z.Priority = SpellPriority + Cfg.PriorityBonus;
+    Z.ManaPrio = ManaPrio;
     Zones.Add(MoveTemp(Z));
     UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」生成領域：半徑 %.0f 格、定義「%s」、%s；目前共 %d 個"), *Spell->Name, Cfg.RadiusUnits, *Define.ToString(),
            Cfg.Life == EZoneLife::Timed ? TEXT("限時") : Cfg.Life == EZoneLife::Toggle ? TEXT("開關") : TEXT("扣 MP 維持"), Zones.Num());
+}
+
+int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
+{
+    int32 N = 0;
+    for (int32 i = Zones.Num() - 1; i >= 0; --i)
+        // 「所在的領域」只看位置（不管領域的對象設定：自己放的、只對友方的也能解）
+        const FGridPos P = Caster.GetPosition();
+        const float R = Zones[i].State.Config.RadiusUnits * WorldScale::GrainCurrent;
+        const float Dx = float(P.X - Zones[i].Center.X), Dz = float(P.Z - Zones[i].Center.Z);
+        if (Dx * Dx + Dz * Dz <= R * R && FManaPriority::AtLeast(MyManaPrio, Zones[i].ManaPrio))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域被解除"), Zones[i].Spell.IsValid() ? *Zones[i].Spell->Name : TEXT("?"));
+            Zones.RemoveAt(i); ++N;
+        }
+    return N;
+}
+
+int32 UZoneSubsystem::RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 MyManaPrio)
+{
+    int32 N = 0;
+    for (int32 i = Zones.Num() - 1; i >= 0; --i)
+    {
+        const FZone& Z = Zones[i];
+        if (Z.OwnerActor.Get() != Owner || !FManaPriority::AtLeast(MyManaPrio, Z.ManaPrio)) continue;
+        if (!KeyFilter.IsNone())
+        {
+            TArray<FName> Ids;
+            if (Z.Spell.IsValid())
+            {
+                for (const FSpellSlot& S : Z.Spell->Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
+                for (const FEngraveData& E : Z.Spell->GlobalEngravings) Ids.Add(E.EngraveId);
+            }
+            if (!FZoneRules::SkillKeysFromEngraveIds(Ids).Contains(KeyFilter)) continue;
+        }
+        Zones.RemoveAt(i); ++N;
+    }
+    return N;
+}
+
+void UZoneSubsystem::GrantResist(AActor* Who, float Seconds, int32 ManaPrio)
+{
+    if (!Who || Seconds <= 0.f) return;
+    FResist& R = Resists.FindOrAdd(Who);
+    R.Remaining = FMath::Max(R.Remaining, Seconds);
+    R.ManaPrio = FMath::Max(R.ManaPrio, ManaPrio);
+}
+
+bool UZoneSubsystem::IsResisting(const AActor* Who, int32 ZoneManaPrio) const
+{
+    const FResist* R = Who ? Resists.Find(const_cast<AActor*>(Who)) : nullptr;
+    return R && R->Remaining > 0.f && FManaPriority::AtLeast(R->ManaPrio, ZoneManaPrio);
 }
 
 bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bIncludeOwn) const
@@ -73,27 +127,28 @@ bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bInclude
     case EZoneTargets::Self:  bOk = bIsOwner; break;
     }
     if (!bOk) return false;
+    if (!bIsOwner && IsResisting(const_cast<ICombatant&>(Who).AsActor(), Z.ManaPrio)) return false;   // 抵擋領域
     const FGridPos P = Who.GetPosition();
     const float R = Z.State.Config.RadiusUnits * WorldScale::GrainCurrent;
     const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
     return Dx * Dx + Dz * Dz <= R * R;
 }
 
-bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, FString& OutWhy) const
+bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>& SkillKeys, int32 SkillPriority, int32 SkillManaPrio, FString& OutWhy) const
 {
     // 先蒐集「蓋在這個人身上」的封鎖規則（含別人的領域之間的壓制判斷用）；自己的領域不擋自己
     TArray<FZoneBlockRule> Rules; TArray<const FZone*> Src;
     for (const FZone& Z : Zones)
     {
         if (Z.State.Config.BlockKey.IsNone() || !Covers(Z, Caster, false)) continue;
-        FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey;
+        FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey; R.ManaPrio = Z.ManaPrio;
         Rules.Add(R); Src.Add(&Z);
     }
-    const int32 Hit = FZoneRules::FindBlocking(Rules, SkillKeys, SkillPriority);
+    const int32 Hit = FZoneRules::FindBlocking(Rules, SkillKeys, SkillPriority, SkillManaPrio);
     if (Hit == INDEX_NONE) return false;
     const FZone& Z = *Src[Hit];
     OutWhy = FString::Printf(TEXT("領域封鎖：%s的「%s」封鎖了%s"), Z.OwnerActor.IsValid() ? *Z.OwnerActor->GetName() : TEXT("?"),
-                             Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"), Z.State.Config.BlockKey == FName(TEXT("all")) ? TEXT("所有技能") : *Z.State.Config.BlockKey.ToString());
+                             Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"), Z.State.Config.BlockKey == FName(TEXT("all")) ? TEXT("所有技能") : Z.State.Config.BlockKey == FName(TEXT("mp_all")) ? TEXT("所有 MP") : *Z.State.Config.BlockKey.ToString());
     return true;
 }
 
@@ -114,7 +169,7 @@ TArray<UZoneSubsystem::FZoneInfo> UZoneSubsystem::GetZonesAffecting(const IComba
         I.TimeLeft = Z.State.Config.Life == EZoneLife::Timed ? FMath::Max(0.f, Z.State.Remaining) : -1.f;
         if (!Z.State.Config.BlockKey.IsNone())
         {
-            I.BlockText = Z.State.Config.BlockKey == FName(TEXT("all")) ? FString(TEXT("封鎖所有技能")) : FString::Printf(TEXT("封鎖 %s"), *Z.State.Config.BlockKey.ToString());
+            I.BlockText = Z.State.Config.BlockKey == FName(TEXT("all")) ? FString(TEXT("封鎖所有技能")) : Z.State.Config.BlockKey == FName(TEXT("mp_all")) ? FString(TEXT("封鎖所有 MP")) : FString::Printf(TEXT("封鎖 %s"), *Z.State.Config.BlockKey.ToString());
             if (!I.bMine)
             {
                 FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey;
@@ -130,6 +185,11 @@ TArray<UZoneSubsystem::FZoneInfo> UZoneSubsystem::GetZonesAffecting(const IComba
 void UZoneSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    for (auto It = Resists.CreateIterator(); It; ++It)
+    {
+        It->Value.Remaining -= DeltaTime;
+        if (It->Value.Remaining <= 0.f || !It->Key.IsValid()) It.RemoveCurrent();
+    }
     if (Zones.IsEmpty()) return;
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
@@ -173,6 +233,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
             case EZoneTargets::Self:  bOk = bIsOwner; break;
             }
             if (!bOk) continue;
+            if (!bIsOwner && IsResisting(C->AsActor(), Z.ManaPrio)) continue;   // 抵擋領域
             const FGridPos P = C->GetPosition();
             const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
             if (Dx * Dx + Dz * Dz > RadiusTiles * RadiusTiles) continue;

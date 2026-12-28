@@ -68,6 +68,7 @@ namespace
 		if (ModId.rfind("white_", 0) == 0) return TEXT("⚔");
 		if (ModId.rfind("orange_", 0) == 0) return TEXT("⛓");
 		if (ModId.rfind("blue_", 0) == 0) return TEXT("⚙");
+		if (ModId.rfind("attach_buff", 0) == 0) return TEXT("❦");   // 輔助
 		if (ModId.rfind("red_", 0) == 0 || ModId.rfind("attach_", 0) == 0) return TEXT("☠");
 		if (ModId.rfind("green_", 0) == 0) return TEXT("❦");
 		if (ModId.rfind("purple_", 0) == 0) return TEXT("✦");

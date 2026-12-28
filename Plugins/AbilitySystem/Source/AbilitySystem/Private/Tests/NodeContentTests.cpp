@@ -283,6 +283,16 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_reflect"), 2), Id, Err) && FNodeContentLowering::ResolveModifier(Mod(TEXT("green_tracking"), 2), Id, Err));
     if (const FEngraveData* R = FTotemLibrary::FindEngraving(TEXT("green_reflect"))) TestTrue(TEXT("反彈歸投射物修飾"), R->Color == EEngraveColor::Projectile);
     if (const FEngraveData* T = FTotemLibrary::FindEngraving(TEXT("green_tracking"))) TestTrue(TEXT("追蹤歸投射物修飾"), T->Color == EEngraveColor::Projectile);
+    {   // 附加增益（2026-12-28）：霸體、無敵從附加狀態的選單移過來；舊存檔的 attach_status＋霸體／無敵仍可解析
+        TestFalse(TEXT("附加狀態選單沒有霸體"), FNodeContentLowering::StatusOptions().Contains(FName(TEXT("SuperArmor"))));
+        TestFalse(TEXT("附加狀態選單沒有無敵"), FNodeContentLowering::StatusOptions().Contains(FName(TEXT("Invincible"))));
+        TestEqual(TEXT("增益選單 2 項"), FNodeContentLowering::BuffOptions().Num(), 2);
+        TestTrue(TEXT("增益：霸體 → green_super_armor"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("SuperArmor")), Id, Err) && Id == FName(TEXT("green_super_armor")));
+        TestTrue(TEXT("增益：無敵 → green_invincible"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")), Id, Err) && Id == FName(TEXT("green_invincible")));
+        TestFalse(TEXT("增益：不在選單的值失敗（狀態不能放進增益）"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Stun")), Id, Err));
+        FModifierEntry Bd = Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")); Bd.Params.Add(TEXT("duration"), TEXT("9999"));
+        TestFalse(TEXT("增益持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(Bd, Id, Err));
+    }
     TestTrue(TEXT("霸體可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("SuperArmor")), Id, Err));
     TestTrue(TEXT("霸體 → green_super_armor"), Id == FName(TEXT("green_super_armor")));
     TestTrue(TEXT("無敵可解析"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_status"), 2.f, TEXT("Invincible")), Id, Err));
@@ -351,6 +361,63 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestEqual(TEXT("持續封鎖（所有技能）：基礎 6＋4＋優先級加成 3"), BD.TotalAbilityPointCost(), 13);
         BD.Params.Add(TEXT("block"), TEXT("fire"));
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
+    }
+    {   // 增益選單新增四項、吸收／反傷／吸血（2026-12-28）
+        TestEqual(TEXT("增益選單 6 項"), FNodeContentLowering::BuffOptions().Num(), 6);
+        for (const FName& O : FNodeContentLowering::BuffOptions())
+            TestTrue(*FString::Printf(TEXT("增益 %s 可解析成存在的刻印"), *O.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
+        TestTrue(TEXT("飛翔 → green_flight"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")), Id, Err) && Id == FName(TEXT("green_flight")));
+        for (const TCHAR* RId : { TEXT("green_absorb"), TEXT("green_thorns"), TEXT("green_lifesteal") })
+        {
+            FModifierEntry R = Mod(RId, 0);
+            TestTrue(*FString::Printf(TEXT("%s 預設可解析"), RId), FNodeContentLowering::ResolveModifier(R, Id, Err) && Id == FName(RId));
+            R.Params.Add(TEXT("percent"), TEXT("101"));
+            TestFalse(*FString::Printf(TEXT("%s 百分比超過 100：失敗"), RId), FNodeContentLowering::ResolveModifier(R, Id, Err));
+        }
+        FModifierEntry Ab = Mod(TEXT("green_absorb"), 0); Ab.Params.Add(TEXT("mode"), TEXT("nope"));
+        TestFalse(TEXT("吸收的轉換對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ab, Id, Err));
+    }
+    {   // 臨時強化（綠）：屬性選單＋百分比＋持續秒數
+        FModifierEntry Tb = Mod(TEXT("green_temp_boost"), 0);
+        TestTrue(TEXT("臨時強化預設可解析"), FNodeContentLowering::ResolveModifier(Tb, Id, Err) && Id == FName(TEXT("green_temp_boost")));
+        const FEngraveData* TD = FTotemLibrary::FindEngraving(TEXT("green_temp_boost"));
+        TestTrue(TEXT("臨時強化是綠色修飾刻印"), TD && TD->Category == EEngraveCategory::Modifier && TD->Color == EEngraveColor::Green);
+        FEngraveData TC = *TD;
+        TestEqual(TEXT("暴擊率（預設）：基礎 5＋2"), TC.TotalAbilityPointCost(), 7);
+        TC.Params.Add(TEXT("attr"), TEXT("phys_def"));
+        TestEqual(TEXT("物理防禦：5＋1"), TC.TotalAbilityPointCost(), 6);
+        Tb.Params.Add(TEXT("attr"), TEXT("nope"));
+        TestFalse(TEXT("屬性不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+        Tb.Params.Add(TEXT("attr"), TEXT("power")); Tb.Params.Add(TEXT("percent"), TEXT("101"));
+        TestFalse(TEXT("百分比超過 100：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+        Tb.Params.Add(TEXT("percent"), TEXT("50")); Tb.Params.Add(TEXT("duration"), TEXT("0"));
+        TestFalse(TEXT("持續秒數 0：失敗"), FNodeContentLowering::ResolveModifier(Tb, Id, Err));
+    }
+    {   // 入口的〔使用條件〕：沒有門檻就沒有要評估的條件
+        FSpellGraph G; FSpellGraphContents C;
+        MakeExec(G, C, { SetVarAction(TEXT("x"), 1.f) });
+        FCondExpr Guard;
+        TestFalse(TEXT("入口沒有接使用條件：LowerEntryGuard 回傳 false"), FNodeContentLowering::LowerEntryGuard(G, C, Guard));
+    }
+    {   // 技能無效化的堆疊外範圍（2026-12-28）：成本 +3／+5／+3；屬性只有選 held_elem 才算
+        FEngraveData ND = *FTotemLibrary::FindEngraving(TEXT("red_negate"));
+        ND.Params.Add(TEXT("scope"), TEXT("next"));
+        TestEqual(TEXT("對方的下一次攻擊：6＋3"), ND.TotalAbilityPointCost(), 9);
+        ND.Params.Add(TEXT("scope"), TEXT("held"));
+        TestEqual(TEXT("對方正在持續的所有能力：6＋5"), ND.TotalAbilityPointCost(), 11);
+        ND.Params.Add(TEXT("scope"), TEXT("held_elem")); ND.Params.Add(TEXT("element"), TEXT("fire"));
+        TestEqual(TEXT("某屬性：6＋3"), ND.TotalAbilityPointCost(), 9);
+        FModifierEntry Ng = Mod(TEXT("red_negate"), 0); Ng.Params.Add(TEXT("scope"), TEXT("held_elem")); Ng.Params.Add(TEXT("element"), TEXT("nope"));
+        TestFalse(TEXT("屬性不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+        Ng.Params.Add(TEXT("element"), TEXT("time"));
+        TestTrue(TEXT("法則 time 可以"), FNodeContentLowering::ResolveModifier(Ng, Id, Err));
+        for (const TCHAR* MId : { TEXT("mark_duration"), TEXT("mark_stacks") })
+        {
+            const FEngraveData* MD = FTotemLibrary::FindEngraving(MId);
+            TestTrue(*FString::Printf(TEXT("%s 是標記修飾色的修飾刻印"), MId), MD && MD->Category == EEngraveCategory::Modifier && MD->Color == EEngraveColor::Mark);
+        }
+        FModifierEntry Mk = Mod(TEXT("mark_stacks"), 0); Mk.Params.Add(TEXT("stacks"), TEXT("11"));
+        TestFalse(TEXT("標記疊層超過 10：失敗"), FNodeContentLowering::ResolveModifier(Mk, Id, Err));
     }
     {   // 領域動作：沒選定義圖騰就是問題；選了就把名稱放進動作刻印的 Text
         const FName ZoneAct = NcNm(TEXT("act_zone"));

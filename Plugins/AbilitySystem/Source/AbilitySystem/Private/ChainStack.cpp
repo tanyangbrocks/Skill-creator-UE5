@@ -101,6 +101,29 @@ int32 ChainPriority::LawTier(FName LawId)
     return T ? *T : 0;
 }
 
+int32 ChainPriority::LawTierOf(const TArray<FName>& EngraveIds)
+{
+    int32 Best = 0;
+    for (const FName& Id : EngraveIds)
+    {
+        const FString S = Id.ToString();
+        if (S.StartsWith(TEXT("law_"))) Best = FMath::Max(Best, LawTier(FName(*S.RightChop(4))));
+    }
+    return Best;
+}
+
+int32 ChainPriority::ElementTierOf(const TArray<FName>& EngraveIds)
+{
+    TSet<FName> Elements;
+    for (const FName& Id : EngraveIds) if (Id.ToString().StartsWith(TEXT("elem_"))) Elements.Add(Id);
+    return Elements.Num() >= 1 ? 1 : 0;   // 有元素＞沒元素；兩種以上不大於一種（2026-12-28 你定案）
+}
+
+int32 ChainPriority::Compose(int32 LawTier, int32 ManaLayer, int32 ElementTier)
+{
+    return LawTier * 10000 + FMath::Clamp(ManaLayer, 0, 99) * 100 + FMath::Clamp(ElementTier, 0, 99);
+}
+
 int32 ChainPriority::FromEngraveIds(const TArray<FName>& EngraveIds)
 {
     int32 BestLaw = 0;

@@ -66,6 +66,7 @@ namespace SkEd
 			if (Has("zone_")) return "zone";
 			if (Has("summon_")) return "summon";
 			if (Has("mark_")) return "mark";
+			if (Has("form_")) return "form";
 			return "";
 		}
 
@@ -79,10 +80,12 @@ namespace SkEd
 			if (Has("zone_")) return 0x4FA3E8;     // 領域修飾（天藍）
 			if (Has("summon_")) return 0x8FCB5A;   // 召喚物修飾（草綠）
 			if (Has("mark_")) return 0xE06FA0;     // 標記修飾（粉）
+			if (Has("form_")) return 0xD9B24A;     // 型態修飾（金）
 			if (Has("yellow_chant")) return 0xB07AFF;   // 詠唱歸紫色額外操作（2026-12-28；編號仍是 yellow_chant）
 			if (Has("white_")) return 0xFF4F9A;
 			if (Has("orange_")) return 0xFF9A3C;
 			if (Has("blue_")) return 0x5A8DFF;
+			if (Has("attach_buff")) return 0x5FCF8F;   // 附加增益歸綠色輔助
 			if (Has("red_") || Has("attach_")) return 0xFF5A5A;
 			if (Has("green_")) return 0x5FCF8F;
 			if (Has("purple_")) return 0xB07AFF;

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蒼究能量層次表</title>
+<meta name="claude:search" content="蒼究世界觀的能量層次表：把單一能量與三張複合能量表（九種修煉同源、十五種支配同源、二十九種異源）的所有名稱，依顏色分成四層（最弱、第二層黑字、第三層橙色、最高層紅色）。四欄並排，每欄分單一能量與各表的複合能量，另有待確認事項。也可叫能量優先級、MP 類型層次。">
+<style>
+:root{--bg:#10131c;--card:#181d2b;--ink:#e6e9f2;--mut:#9aa3ba;--l1:#8fa0b8;--l2:#c9cfdd;--l3:#f0983c;--l4:#ee5a52}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;padding:20px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 18px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;align-items:start}
+.col{background:var(--card);border-radius:10px;padding:14px;border-top:4px solid var(--c)}
+.col h2{margin:0;font-size:17px;color:var(--c)}
+.col .rule{color:var(--mut);font-size:12px;margin:2px 0 10px}
+.grp{margin:10px 0 4px;font-size:12px;color:var(--mut);letter-spacing:.05em}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--c);color:var(--c);border-radius:6px;padding:1px 8px;font-size:14px}
+.chip.single{background:var(--c);color:#10131c;font-weight:700}
+.chip.q{border-style:dashed}
+.empty{color:var(--mut);font-size:13px}
+.count{float:right;color:var(--mut);font-size:12px;font-weight:400}
+.note{background:var(--card);border-radius:10px;padding:14px;margin-top:14px;font-size:14px}
+.note h3{margin:0 0 6px;font-size:15px}
+.note ul{margin:0;padding-left:20px}
+.note li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>蒼究能量層次表</h1>
+<p class="sub">依你 2026-12-28 的定案：武道、精神力最弱；其餘黑字第二層（魂力、靈力你指定也放這層）；橙色第三層；紅色最高層。名稱與顏色來自世界觀三張複合能量表。實心＝單一能量，空心＝複合能量，</p>
+<div class="grid" id="grid"></div>
+<div class="note"><h3>MP 類型（18 種）對到層次</h3><div id="mp"></div></div>
+<div class="note"><h3>待確認</h3><ul id="todo"></ul></div>
+<script>
+const LAYERS=[
+ {n:"第一層（最弱）",c:"var(--l1)",rule:"武道、精神力；詭道、技能、職業、超能也放這層（技能、職業、超能目前還沒有任何東西）",
+  singles:["武道（真氣）","精神力（精神）","詭道","技能","職業","超能"],
+  tables:[]},
+ {n:"第二層",c:"var(--l2)",rule:"其餘黑字",
+  singles:["魔法","妖力","神聖","源能","意念","魂力","靈力"],
+  tables:[["支配同源（15 種裡的 3 種）",["妖魔","虛能","妖源"]],
+          ["修煉同源（9 種裡的 3 種）",["霸氣","氣子","精子"]],
+          ["異源（29 種裡的 14 種）",["鬥氣","咒術","子魔","妖罡","妖靈","妖念","妖魂","子妖","奧子","源氣","靈源","羅源","陰源","子源"]]]},
+ {n:"第三層",c:"var(--l3)",rule:"橙色",
+  singles:["奧術"],
+  tables:[["支配同源（15 種裡的 7 種）",["幻極","制","妖奧","妖聖","永樂","源軸","達界"]],
+          ["修煉同源（9 種裡的 6 種）",["仙武","仙御","魂天","靈子","魂神","子魂"]],
+          ["異源（29 種裡的 10 種）",["䵻龗","祈術","奧勒","異虛","宙法","卍照","相","元","聲望","混"]]]},
+ {n:"第四層（最高）",c:"var(--l4)",rule:"紅色",
+  singles:["星能"],
+  tables:[["支配同源（15 種裡的 5 種）",["星魔","星妖","星奧","星聖","星源"]],
+          ["異源（29 種裡的 5 種）",["星氣","星靈","星神","星魂","星子"]]]},
+ {n:"第五層（概念）",c:"#d9c36a",rule:"法則控制優先權第 4",singles:["概念"],tables:[]},
+ {n:"第六層（神力）",c:"#f5d76e",rule:"你定案：神力單獨一層；法則控制優先權第 2",singles:["神力"],tables:[]},
+ {n:"第七層（尋能）",c:"#ffffff",rule:"法則控制優先權第 1",singles:["尋能"],tables:[]}
+];
+const g=document.getElementById('grid');
+for(const L of LAYERS){
+  const total=L.singles.length+L.tables.reduce((a,t)=>a+t[1].length,0);
+  let h=`<section class="col" style="--c:${L.c}"><h2>${L.n}<span class="count">${total} 項</span></h2><div class="rule">${L.rule}</div>`;
+  h+=`<div class="grp">單一能量（${L.singles.length}）</div><div class="chips">`+L.singles.map(s=>`<span class="chip single">${s}</span>`).join('')+`</div>`;
+  if(!L.tables.length) h+=`<div class="grp">複合能量</div><div class="empty">這一層沒有複合能量（三張表的複合名稱沒有最弱層的顏色）</div>`;
+  for(const [t,items] of L.tables){
+    h+=`<div class="grp">${t}</div><div class="chips">`+items.map(s=>s.endsWith('?')?`<span class="chip q">${s.slice(0,-1)}</span>`:`<span class="chip">${s}</span>`).join('')+`</div>`;
+  }
+  g.insertAdjacentHTML('beforeend',h+'</section>');
+}
+const MP=[
+ ["修煉六道","武道（真氣）",1],["修煉六道","法道（精神力）",1],["修煉六道","仙道（靈力）",2],["修煉六道","意道（意念）",2],["修煉六道","魂道（魂力）",2],["修煉六道","詭道（圖騰）",1],
+ ["支配六法","魔法",2],["支配六法","妖力",2],["支配六法","神聖力",2],["支配六法","源能",2],["支配六法","奧術",3],["支配六法","星能",4],
+ ["世界六意","技能",1],["世界六意","職業",1],["世界六意","超能",1],["世界六意","概念",5],["世界六意","神力",6],["世界六意","尋能",7]];
+document.getElementById('mp').innerHTML='<p class="sub">MP 類型是能量本身，不是「道」：武道用真氣、仙道用靈力、法道用精神力、意道用意念、魂道用魂力（設定檔各道第一行有寫）。概念、神力、尋能照設定的「法則控制優先權」（尋能＞神力＞概念＞星能）排在星能之上。畫面上的 MP 名稱已改成能量名（真氣、靈力、精神力、意念、魂力）。</p><div class="chips">'+MP.map(([g,n,l])=>`<span class="chip${l?'':' q'}" style="--c:${l?['','var(--l1)','var(--l2)','var(--l3)','var(--l4)','#d9c36a','#f5d76e','#ffffff'][l]:'var(--mut)'}">${n}：${l?'第'+l+'層':'未定'}</span>`).join('')+'</div>';
+const TODO=[
+ "概念、神力、尋能的先後是我照「法則控制優先權」排的（尋能＞神力＞概念＞星能）：神力因此變成第六層，不是第五層；若你要神力維持第五，概念就和星能同層。",
+ "法則控制優先權裡的「願」「超格技能」「神話種族」不是 MP 類型，沒有列入。",
+ "詭道沒有固定能量，畫面上仍顯示「詭道」。",
+ "同層次的能量，設定寫「再比輸出量、掌控度」——這部分先不做。"
+];
+document.getElementById('todo').innerHTML=TODO.map(t=>`<li>${t}</li>`).join('');
+</script>
+</body>
+</html>

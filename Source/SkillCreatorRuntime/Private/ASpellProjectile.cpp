@@ -5,6 +5,7 @@
 #include "ICombatant.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "FCombatResolver.h"
+#include "USpecialStatusComponent.h"
 #include "AMirrorImageActor.h"
 #include "WorldScale.h"
 #include "GameFramework/PlayerController.h"
@@ -27,6 +28,12 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
     if (PlayerTarget.IsValid() && PlayerTarget->IsAlive()
         && PlayerTarget->OccupiesTile(NewTile))   // 身體方盒（原本只認中心那 1 個 tile）
     {
+        if (TryDeflect(PlayerTarget.Get(), /*bFlipOwner=*/false))   // 偏折護盾：彈開，不造成傷害（彈回去的不會再打玩家）
+        {
+            PlayerTarget.Reset();
+            OnHitPlayer = nullptr;
+            return;
+        }
         if (OnHitPlayer)   // NPC 技能：由發射者決定怎麼打（元素／能量傷害管線）
         {
             OnHitPlayer(PlayerTarget.Get(), NewTile);
@@ -64,6 +71,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
             {
                 AActor* HitActor = Hit->AsActor();
                 if (HitActor && PiercedActors.Contains(HitActor)) return;   // 已穿過的敵人，身體還沒離開
+                if (TryDeflect(Hit, /*bFlipOwner=*/true)) return;            // 偏折護盾：彈回去，不造成傷害
                 if (OnHitEnemy) OnHitEnemy(Hit, NewTile);
                 if (PierceRemaining > 0)
                 {
@@ -131,6 +139,23 @@ bool ASpellProjectile::BounceOffSolid(const FGridPos& HitTile)
 }
 
 // 撞上實體：把行進方向最大的那一軸反過來
+bool ASpellProjectile::TryDeflect(ICombatant* Target, bool bFlipOwner)
+{
+    if (!Target) return false;
+    USpecialStatusComponent* SS = Target->GetSpecialStatusComp();
+    AActor* TA = Target->AsActor();
+    if (!SS || !SS->bDeflects || !TA) return false;
+    // 正前方 120°（半角 60°）：用世界座標的水平向量判斷
+    FVector Fwd = TA->GetActorForwardVector(); Fwd.Z = 0.f; Fwd = Fwd.GetSafeNormal();
+    FVector ToProj = GetActorLocation() - TA->GetActorLocation(); ToProj.Z = 0.f; ToProj = ToProj.GetSafeNormal();
+    if (FVector::DotProduct(Fwd, ToProj) < 0.5f) return false;
+    TileDir = -TileDir;   // 反射方向
+    FloatPos = FVector((float)CurrentPos.X, (float)CurrentPos.Y, (float)CurrentPos.Z);
+    bMoveCancelled = true;
+    if (bFlipOwner) CasterActor = TA;
+    return true;
+}
+
 void ASpellProjectile::BounceOffEntity()
 {
     --BouncesRemaining;

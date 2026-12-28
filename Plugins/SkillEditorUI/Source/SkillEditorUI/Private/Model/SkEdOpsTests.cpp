@@ -476,7 +476,8 @@ namespace SkEd
 		void TestStyle(FRecorder& R)
 		{
 			R.Check(Style::ModColor("white_dmg") == 0xFF4F9A && Style::ModColor("attach_status") == 0xFF5A5A && Style::ModColor("yellow_cd") == 0xFFD84A, "樣式：修飾顏色依前綴決定（attach_ 與 red_ 同色）");
-			R.Check(Style::SpecialModKind("white_pen") == "projectile" && Style::SpecialModKind("zone_range") == "zone" && Style::SpecialModKind("tech_x") == "technique" && Style::SpecialModKind("summon_x") == "summon" && Style::SpecialModKind("mark_x") == "mark" && Style::SpecialModKind("white_dmg").empty(), "樣式：特殊修飾依 id 分五種，一般修飾回傳空");
+			R.Check(Style::SpecialModKind("white_pen") == "projectile" && Style::SpecialModKind("zone_range") == "zone" && Style::SpecialModKind("tech_x") == "technique" && Style::SpecialModKind("summon_x") == "summon" && Style::SpecialModKind("mark_x") == "mark" && Style::SpecialModKind("form_x") == "form" && Style::SpecialModKind("white_dmg").empty(), "樣式：特殊修飾依 id 分五種，一般修飾回傳空");
+			R.Check(Style::ModColor("attach_buff") == 0x5FCF8F, "樣式：附加增益綠色（不跟附加狀態同紅）");
 			R.Check(Style::ModColor("zone_range") == 0x4FA3E8 && Style::ModColor("white_pen") == 0x35D6C4, "樣式：領域修飾天藍、投射物修飾青");
 			R.Check(Style::ManaColors().size() == 18 && Style::ManaColor("wu_dao") == 0xFF785A && Style::ManaColor("nope") == 0xFFDC8C, "樣式：18 種 MP 顏色，找不到時用預設淡金色");
 			R.Check(Style::GroupColors().size() == 14, "樣式：14 個分組顏色");
