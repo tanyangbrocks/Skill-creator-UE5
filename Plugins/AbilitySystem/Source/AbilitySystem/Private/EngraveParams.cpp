@@ -246,6 +246,9 @@ namespace
             FEngraveParamSet S;
             FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
             S.Defs.Add(D);
+            // 對象與範圍（2026-12-28 你定案：增益可給自己與非敵對實體）：自己（預設）／周圍非敵對實體（不含自己）／自己與周圍非敵對實體；範圍（格）只有選周圍時才有用
+            S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), { { FName(TEXT("self")), TEXT("自己"), 0 }, { FName(TEXT("allies")), TEXT("周圍非敵對實體"), 2 }, { FName(TEXT("self_allies")), TEXT("自己與周圍非敵對實體"), 3 } }, TEXT("self")));
+            { FEngraveParamDef R; R.Key = TEXT("radius"); R.Label = TEXT("周圍範圍（格；對象選周圍才有用）"); R.Kind = EK::Number; R.Min = 1.f; R.Max = 60.f; R.Default = 8.f; S.Defs.Add(R); }
             T.Add(TEXT("attach_buff"), MoveTemp(S));
         }
         return T;

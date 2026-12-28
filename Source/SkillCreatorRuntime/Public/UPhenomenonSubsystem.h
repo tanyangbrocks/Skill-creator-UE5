@@ -56,7 +56,8 @@ public:
     // 技能爆炸（原本散在 USpellCaster 的 TW->Explode＋擊退）：自訂半徑，只做地形（門檻）、掉落物與群體擊退，不算現象傷害
     // （技能傷害走既有的 DealSpellDamage）。強度依半徑分級。
     //   KnockbackRadiusTiles ≤ 0＝與地形同一個半徑。
-    void SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward = 0.f, float KnockbackRadiusTiles = 0.f);
+    void SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward = 0.f, float KnockbackRadiusTiles = 0.f,
+                        const TArray<class ICombatant*>* SkipKnockback = nullptr);   // SkipKnockback：這些實體不吃擊退（反射攻擊〔戰技〕的目標，擊退改反彈給施放者）
 
     // 落雷：落點 3 格內的所有實體受雷傷＋麻痺（水中雷傷 ×2 由傷害管線處理）。回傳被擊中的數量。
     int32 LightningStrike(FGridPos Pos, float Damage = Phenomenon::LightningDamage,

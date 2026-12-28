@@ -290,6 +290,12 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestTrue(TEXT("增益：霸體 → green_super_armor"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("SuperArmor")), Id, Err) && Id == FName(TEXT("green_super_armor")));
         TestTrue(TEXT("增益：無敵 → green_invincible"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")), Id, Err) && Id == FName(TEXT("green_invincible")));
         TestFalse(TEXT("增益：不在選單的值失敗（狀態不能放進增益）"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Stun")), Id, Err));
+        FModifierEntry Tg = Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")); Tg.Params.Add(TEXT("target"), TEXT("self_allies")); Tg.Params.Add(TEXT("radius"), TEXT("12"));
+        TestTrue(TEXT("增益對象選「自己與周圍非敵對實體」、範圍 12 格可解析"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
+        Tg.Params.Add(TEXT("target"), TEXT("enemies"));
+        TestFalse(TEXT("增益對象不能選敵人"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
+        Tg.Params.Add(TEXT("target"), TEXT("allies")); Tg.Params.Add(TEXT("radius"), TEXT("61"));
+        TestFalse(TEXT("增益周圍範圍超過 60 格：失敗"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
         FModifierEntry Bd = Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")); Bd.Params.Add(TEXT("duration"), TEXT("9999"));
         TestFalse(TEXT("增益持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(Bd, Id, Err));
     }

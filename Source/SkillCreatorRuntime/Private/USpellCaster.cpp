@@ -3,6 +3,7 @@
 #include "UCombatantRegistrySubsystem.h"
 #include "UChainSubsystem.h"
 #include "UZoneSubsystem.h"
+#include "BuffFactory.h"
 #include "ZoneRules.h"
 #include "ManaPriority.h"
 #include "UPhenomenonSubsystem.h"
@@ -108,10 +109,10 @@ void USpellCaster::BeginPlay()
 
 // 技能爆炸（2026-12-25 收攏到現象系統 UPhenomenonSubsystem::SpellExplosion）：地形（吃材質抗爆門檻）＋掉落物＋群體擊退。
 // KR＝擊退半徑（0＝與地形同一個半徑）。
-static void SpellBlast(UWorld* World, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f)
+static void SpellBlast(UWorld* World, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f, const TArray<ICombatant*>* SkipKnockback = nullptr)
 {
     if (UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(World))
-        Ph->SpellExplosion(Center, Radius, P, Upward, KR);
+        Ph->SpellExplosion(Center, Radius, P, Upward, KR, SkipKnockback);
 }
 
 ASkillCreatorCharacter* USpellCaster::GetOwnerCharacter() const
@@ -344,13 +345,23 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
         if (USpecialStatusComponent* Own = BH->HostCombatant().GetSpecialStatusComp())
         {
             IElementalTarget* OwnT = BH->HostCombatant().AsElementalTarget();
-            for (const TPair<FName, float>& B : Fx.SelfBuffs)
+            // 增益（可給自己與非敵對實體，統一走 BuffFactory）：周圍＝施放者水平距離 RadiusUnits 格內、對施放者不敵對的活著的實體
+            UCombatantRegistrySubsystem* BReg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+            for (const FSpellMods::FBuffReq& B : Fx.SelfBuffs)
             {
-                if (B.Key == AbnormalStatusId::Deflect)        Own->ApplyStatus(MakeUnique<FDeflectStatus>(B.Value), OwnT);
-                else if (B.Key == AbnormalStatusId::Stealth)   Own->ApplyStatus(MakeUnique<FStealthStatus>(B.Value), OwnT);
-                else if (B.Key == AbnormalStatusId::TimeHaste) Own->ApplyStatus(MakeUnique<FTimeHasteStatus>(B.Value), OwnT);
-                else if (B.Key == AbnormalStatusId::Flight)    Own->ApplyStatus(MakeUnique<FFlightStatus>(B.Value), OwnT);
-                else if (B.Key == AbnormalStatusId::Focus)     Own->ApplyStatus(MakeUnique<FFocusStatus>(B.Value), OwnT);
+                ICombatant& Me = BH->HostCombatant();
+                if (B.Target == 0 || B.Target == 2) BuffFactory::ApplyTo(Me, &Me, B.Status, B.Sec);
+                if ((B.Target == 1 || B.Target == 2) && BReg)
+                {
+                    const float RTiles = WorldScale::Units(B.RadiusUnits);
+                    const FGridPos MyPos = Me.GetPosition();
+                    for (ICombatant* C : BReg->GetAllAlive())
+                    {
+                        if (!C || C == &Me || Me.IsHostileTo(*C)) continue;
+                        const float Dx = float(C->GetPosition().X - MyPos.X), Dz = float(C->GetPosition().Z - MyPos.Z);
+                        if (Dx * Dx + Dz * Dz <= RTiles * RTiles) BuffFactory::ApplyTo(*C, &Me, B.Status, B.Sec);
+                    }
+                }
             }
             for (const FSpellMods::FRatioBuff& B : Fx.Reflects)       Own->ApplyStatus(MakeUnique<FReflectAttackStatus>(B.Mode, B.Sec), OwnT);
             for (const FSpellMods::FRatioBuff& B : Fx.Absorbs)        Own->ApplyStatus(MakeUnique<FAbsorbStatus>(B.Mode, B.Ratio, B.Sec), OwnT);
@@ -798,15 +809,22 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "red_combo_break") M.bInterrupt = true;
         else if (Id == "mark_duration") { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkDuration = FEngraveParams::GetNumber(*PS, E.Params, TEXT("seconds")); }
         else if (Id == "mark_stacks")   { if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) M.MarkStacks = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("stacks"))), 1, MaxMarkStacksPerTarget); }
-        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight" || Id == "green_focus")
+        else if (Id == "green_deflect" || Id == "green_stealth" || Id == "green_time_haste" || Id == "green_flight" || Id == "green_focus"
+              || Id == "green_super_armor" || Id == "green_invincible")
         {
-            // 〔附加增益〕選單的新選項：持續秒數＝刻印的 duration 參數（0＝各增益的預設：偏折 6、隱匿 10、加速時流 5、飛翔 10）
+            // 〔附加增益〕選單的各項（2026-12-28）：持續秒數＝刻印的 duration 參數（0＝預設；霸體、無敵沿用原本的「效果值」至少 1 秒）；
+            // 對象與範圍＝target、radius 參數（自己／周圍非敵對實體／兩者）
+            FSpellMods::FBuffReq B;
             float D = 0.f;
             if (const FString* Dv = E.Params.Find(TEXT("duration"))) D = FMath::Clamp(FCString::Atof(**Dv), 0.f, 600.f);
-            if (D <= 0.f) D = (Id == "green_deflect") ? 6.f : (Id == "green_time_haste") ? 5.f : (Id == "green_focus") ? 8.f : 10.f;
-            const FName StatusId = (Id == "green_deflect") ? AbnormalStatusId::Deflect : (Id == "green_stealth") ? AbnormalStatusId::Stealth
-                                 : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : (Id == "green_focus") ? AbnormalStatusId::Focus : AbnormalStatusId::Flight;
-            M.SelfBuffs.Add(TPair<FName, float>(StatusId, D));
+            B.Status = (Id == "green_deflect") ? AbnormalStatusId::Deflect : (Id == "green_stealth") ? AbnormalStatusId::Stealth
+                     : (Id == "green_time_haste") ? AbnormalStatusId::TimeHaste : (Id == "green_focus") ? AbnormalStatusId::Focus
+                     : (Id == "green_flight") ? AbnormalStatusId::Flight : (Id == "green_super_armor") ? AbnormalStatusId::SuperArmor : AbnormalStatusId::Invincible;
+            if (D <= 0.f && (Id == "green_super_armor" || Id == "green_invincible")) D = FMath::Max(1.f, E.CalculateEffect());
+            B.Sec = D;   // 0＝各增益的預設（BuffFactory）
+            if (const FString* Tv = E.Params.Find(TEXT("target"))) B.Target = (*Tv == TEXT("allies")) ? 1 : (*Tv == TEXT("self_allies")) ? 2 : 0;
+            if (const FString* Rv = E.Params.Find(TEXT("radius"))) B.RadiusUnits = FMath::Clamp(FCString::Atof(**Rv), 1.f, 60.f);
+            M.SelfBuffs.Add(B);
         }
         else if (Id == "green_reflect_atk")
         {
@@ -896,7 +914,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
         else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
         else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
-              || Id == "red_paralyze" || Id == "red_instakill" || Id == "green_super_armor" || Id == "green_invincible" || Id == "red_slow")
+              || Id == "red_paralyze" || Id == "red_instakill" || Id == "red_slow")
             M.Statuses.Add(TPair<FName, float>(Id, E.CalculateEffect()));
         else if (Id.ToString().StartsWith(TEXT("law_")))
             M.Laws.AddUnique(Id);
@@ -1612,6 +1630,35 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
     ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
+void USpellCaster::TechniqueBlast(FGridPos Center, int32 Radius, float P, float Upward, float KR)
+{
+    UWorld* W = GetWorld();
+    ICombatant* Me = GetHostCombatant();
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    TArray<ICombatant*> Reflectors;
+    const float KRTiles = KR > 0.f ? KR : static_cast<float>(Radius);
+    if (Me && Reg)
+        for (ICombatant* C : Reg->GetAllHostile())
+        {
+            USpecialStatusComponent* SS = C ? C->GetSpecialStatusComp() : nullptr;
+            if (!SS || !SS->bReflectsTechniques || !C->IsAlive()) continue;
+            const FGridPos Q = C->GetPosition();
+            const float Dx = float(Q.X - Center.X), Dy = float(Q.Y - Center.Y), Dz = float(Q.Z - Center.Z);
+            if (FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz) <= KRTiles) Reflectors.Add(C);
+        }
+    SpellBlast(W, Center, Radius, P, Upward, KR, Reflectors.IsEmpty() ? nullptr : &Reflectors);
+    // 反射攻擊（戰技）：這些目標沒被推開，改把同樣的擊退反彈給施放者（以那個目標為中心，把施放者推離）
+    if (P > 0.f)
+        for (ICombatant* C : Reflectors)
+        {
+            FKnockbackSpec Spec; Spec.ForceLevel = P; Spec.UpwardCoef = Upward;
+            const FGridPos Q = C->GetPosition(), M = Me->GetPosition();
+            const float Dx = float(M.X - Q.X), Dy = float(M.Y - Q.Y), Dz = float(M.Z - Q.Z);
+            const float Dist = FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
+            FCombatResolver::ApplyGroupKnockback(TArray<ICombatant*>{ Me }, Q, FMath::Max(KRTiles, Dist + 1.f), Spec);
+        }
+}
+
 void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
                                      bool bAtHitPoint, AVoxelWorldActor* VW)
 {
@@ -1642,7 +1689,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            SpellBlast(GetWorld(), Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            TechniqueBlast(Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
@@ -1651,7 +1698,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             const int32 PunchR = FMath::Max(1, R - G);
             const int32 Ofs    = ((bAtHitPoint ? 0 : 2) + Rep * 2) * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            SpellBlast(GetWorld(), Hit, PunchR, Knockback::TechniqueP, 0.f, FMath::Max(PunchR, 4 * G));
+            TechniqueBlast(Hit, PunchR, Knockback::TechniqueP, 0.f, FMath::Max(PunchR, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, PunchR);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, PunchR);
         }
@@ -1660,14 +1707,14 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             // TODO-STUB：防禦/反擊，暫以前方衝擊波佔位（對應 Godot SpellCaster.cs:755-759 同註解）
             const int32 Ofs = SlashOfs + Rep * 2 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            SpellBlast(GetWorld(), Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
+            TechniqueBlast(Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
         }
         // ── 舊武技技能因子（向後相容）────────────────────────────
         else if (TotemId == "technique_slash")
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            SpellBlast(GetWorld(), Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            TechniqueBlast(Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
@@ -1687,7 +1734,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         {
             const int32 Ar = R + (2 + Rep) * G;
             FGridPos Center(Origin.X + FX*Rep*2*G, Origin.Y, Origin.Z + FZ*Rep*2*G);
-            SpellBlast(GetWorld(), Center, Ar, Knockback::TechniqueP, 0.f, FMath::Max(Ar, 4 * G));
+            TechniqueBlast(Center, Ar, Knockback::TechniqueP, 0.f, FMath::Max(Ar, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Center, Ar);
             if (M.bWater) SpawnEffectTiles(VW, "water", Center, Ar);
             if (!M.bWater && !M.bIce)
@@ -1714,7 +1761,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             {
                 const int32 Ofs = (3 + c * 3) * G;
                 FGridPos Cp(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-                SpellBlast(GetWorld(), Cp, FMath::Max(1, R - c * G), Knockback::TechniqueP, 0.f, FMath::Max(R - c * G, 4 * G));
+                TechniqueBlast(Cp, FMath::Max(1, R - c * G), Knockback::TechniqueP, 0.f, FMath::Max(R - c * G, 4 * G));
             }
         }
     }
