@@ -1,0 +1,24 @@
+{
+  "reference_specs": 21,
+  "element_cards": 503,
+  "functional_variant_specs": 7,
+  "errors": [],
+  "checks": [
+    "reference SHA256",
+    "every supplied PNG mapped by hash",
+    "per-item required fields",
+    "IDs and coordinate sync",
+    "SVG references",
+    "functional-source hashes",
+    "exact material aliases and unchanged material bytes",
+    "current authored Markdown links"
+  ],
+  "not_checked": [
+    "pixel contour measurements",
+    "live repo commit and missing docs",
+    "final font and hit rect",
+    "whole-page actual assembly",
+    "UE/dynamic/Mip/performance/interaction",
+    "HTML browser execution"
+  ]
+}

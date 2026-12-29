@@ -1,0 +1,24 @@
+{
+  "task": "UI-style-reference",
+  "item": "STYLE_cloud-ink_v1",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Edit and deepen the latest supplied ultramarine-magenta-orange mystical geometry artwork. Preserve its successful palette, five floating emblem nodes including central flame, precise delicate peach-orange linework, subtle translucent spherical main-node envelope, sparse futuristic geometric fragments and understated constellation mountain ridges. Preserve open central background and dramatic deep blue depth. The requested improvement is MUCH STRONGER CHINESE INK / XIANXIA CLOUD BRUSHWORK and mist, integrated elegantly. Introduce expressive CURLING AUSPICIOUS CLOUD STROKES, recognizably Chinese xiangyun / ruyi cloud-scroll / somersault-cloud shapes: bold sweeping C-shaped hooks, curling S-shaped trails, expanding spiral curls and hooked returning brush tips. Draw them as alive hand-painted energy-cloud gestures with broad-to-narrow brush pressure, visible coarse pigment granulation, dry broken-bristle feibai, soft wet ink blooms and ragged edges. NOT smooth vector ornamental spirals, NOT ornate gold metal trim, NOT just silk wisps. Orange / apricot glowing pigment forms a few major sweeping cloud curls around the lower and lateral edges, mingling with magenta and ultramarine colored ink. Some cloud brushwork should be softer and pale, like white pigment dissolving into blue. Add distinctly SHANSHUI WHITE MIST: layered translucent milky pearl-white and cool blue-grey fog banks, subtle luminous pale mist pools and wisps, floating and curling between distant star-ridge suggestions, staggered depths, foreground mist fading at lower edges. Mist occupies only selected regions (lower third and distant mid-background), leaving broad deep ultramarine negative space so the image remains mysterious and richly dark, NOT an overall pale lavender wash. Atmosphere evokes Chinese ink landscape breathing space without literal masses of mountains, scenery or horizon. Include a small number of rich soft ink curls crossing from a sharp dry brush edge into a diffuse mist bloom, make these transitions tactile and organic. Main skill-node outlines and central emblems must remain clean, thin, precise, elegant and readily visible against quieter areas; do NOT wrap all nodes in busy cloud decoration and do NOT cover them with fog. Contrast coarse ancient Chinese cloud-brush gesture with impossible immaculate futuristic geometry. Sparse light dust particles are carried by fog currents. Stronger Chinese aesthetic than the reference, with dreamlike epic fantasy, cinematic light, refined original game art direction. Aesthetic exploration only, no UX layout decisions. Full bleed widescreen 16:9, no added text.",
+  "style_ref": "../interface-style-spec.md v1",
+  "license_note": "待確認：尚未查證當期 OpenAI 條款；不能以本檔聲稱已取得獨占權或已完成商用審查。",
+  "notes": "使用者明確稱讚的祥雲與白霧風格圖；僅供美術參考，非可直接使用的 UI 素材。",
+  "source_generated_filename": "exec-c98670ff-fd0f-4485-942d-cb249d2cdac7.png",
+  "dimensions": [
+    1672,
+    941
+  ],
+  "mode": "RGB",
+  "sha256": "727d10890aa880f8e789669bf15bf13fe7e7db79b7ddd29f65842008de4fac3a",
+  "processing": "原始 PNG 直接複製，未修改影像",
+  "generation_arguments": {
+    "transparent_background": false,
+    "num_last_images_to_include": 1
+  },
+  "reference_input_note": "原生成為編輯：使用當時對話最近一張圖；完整演進鏈不在本交付內，提示詞及本包補充參考可用於理解，不能保證逐像素重生。"
+}

@@ -1,0 +1,56 @@
+{
+  "task": "UI-parts-A",
+  "item": "A_top_mist_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "One isolated extremely wide shallow top-edge mist brush overlay for Style A fantasy game UI. Transparent background PNG, no backdrop. Delicate pale blue-grey white Chinese landscape ink mist, lilac undertones, whisper-thin ruyi cloud curled brush forms, visibly soft translucent edge and fine dry-brush grain. Horizontal aspect 2048:360, almost six to one. Thin ribbon flowing along upper border and fading gently downward, center very light, no thick cotton cloud. No orange, no frames, no symbols, no text, no stars or particles, no mountains. Entire ribbon visible with margin. Match ONLY white mist material in reference, exclude all rest.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-A.md",
+    "asset/inbox/gpt/UI-guide/styles/A/A_cloud-ink.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-21e14dac-1d37-42a8-9e32-d24900339642.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。",
+    "qa": {
+      "file": "A_top_mist_v1.png",
+      "source_size": [
+        2171,
+        724
+      ],
+      "output_size": [
+        2048,
+        360
+      ],
+      "source_core_pixels": 16751,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        0,
+        62,
+        2048,
+        297
+      ],
+      "center_alpha": 56,
+      "matte_clean_counts": [
+        3,
+        0,
+        3
+      ],
+      "source_crop": [
+        0,
+        22,
+        2171,
+        271
+      ],
+      "resize_target": [
+        2048,
+        360
+      ],
+      "alpha_verified": true,
+      "engine_verified": false
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "A09_orb_ring_600_v2",
+  "source": "sources/A09_orb_ring_600_v2.png",
+  "asset": "assets/A09_orb_ring_600_v2.png",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "output_size": [
+    600,
+    600
+  ],
+  "source_sha256": "26e373391253b00596b5273a9c45b955ad2b939af1be3a0cacd293a0f420c506",
+  "source_unmodified": true,
+  "registration": {
+    "source_center": [
+      622.4407246186253,
+      623.9819960136144
+    ],
+    "source_radius": 457.744736497218,
+    "method": "亮橙核心像素最小平方圓擬合",
+    "target_center": [
+      300,
+      300
+    ],
+    "target_core_radius": 240,
+    "scale": 0.5243096880513417
+  },
+  "alpha_export": {
+    "source_noise_smoothstep": [
+      8,
+      24
+    ],
+    "inner_zero_radius": 218,
+    "inner_fade_end_radius": 228,
+    "outer_fade_start_radius": 264,
+    "outer_zero_radius": 280,
+    "keep_largest_alpha_component": true,
+    "transparent_RGB_zero": true
+  },
+  "alpha_cleanup_result": {
+    "alpha_components_before": 1,
+    "removed_disconnected_pixels": 0,
+    "alpha_components_after": 1
+  },
+  "asset_sha256": "5b63772e50fddfda5d998b23685a7c69e4b1ee0d154f909474ddf9d87174974a",
+  "qa": {
+    "size": [
+      600,
+      600
+    ],
+    "edge_alpha_max": 0,
+    "alpha0_RGB_nonzero_pixels": 0,
+    "alpha_connected_components_4": 1,
+    "inner_disk_alpha_max": 0,
+    "outside_radius280_alpha_max": 0
+  },
+  "prompt": "Edit the supplied previous orb ring into ONE CLEAN THIN CIRCULAR GLOW RING ONLY. True transparent background and exactly empty transparent central aperture. REMOVE ALL orbital arcs, dots, spokes, stars, lattice, huge purple fog, inward color speckles and other decorations. Perfect front-on circle centered on square canvas. Structural circle diameter around80% canvas width, thin orange-peach incandescent core with subtle smooth magenta gradient along circumference. Ring core thickness about0.6% canvas width, soft controlled bloom contained within 4% canvas width of rim. At least6% outer safety margin, fully transparent at all canvas edges. Interior clear hole diameter at least72% canvas width, alpha zero with no colored or black fill. NO residual pink/magenta matte grains or noise around inner edge or empty region. No plus, text or backdrop. Final delivery will be600 square. One restrained precise thin ring, no bright focal flare. Keep all glow entirely within canvas.",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "source_metadata": "sources/A09_orb_ring_600_v2.json"
+}

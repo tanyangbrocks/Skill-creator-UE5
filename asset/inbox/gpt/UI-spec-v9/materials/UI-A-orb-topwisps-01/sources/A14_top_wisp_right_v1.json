@@ -1,0 +1,43 @@
+{
+  "task": "UI-A-orb-topwisps-01",
+  "item": "A14_top_wisp_right_v1",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "ONE isolated THIN top-right orange-magenta-purple ink WISP on actual transparent background. Reference top right corner. Long fine irregular stroke enters from LEFT as a taper, then bends into a small asymmetrical open ruyi curl at RIGHT with an upward flick. Distinct from a mirror of a left wisp: smaller secondary hook on underside and a different long shallow curve. Restrained peach-orange luminous ridge over transparent magenta/purple dry-ink brush texture. Very low height approximately8:1, one connected object, no thick cloud body or evenly spaced ripples. No text/background/frame, white paper, separate variants, stars or broad bloom. Glow inside safe margins.",
+  "referenced_image": "references/A_15_skill-space.png",
+  "processing": "原圖保留；非藝術重畫。雲絲只取固定裁切；球環顯示280縮圖另匯出。",
+  "qa": {
+    "id": "A14_top_wisp_right_v1",
+    "source": "sources/A14_top_wisp_right_v1.png",
+    "asset": "assets/A14_top_wisp_right_v1.png",
+    "source_size": [
+      2172,
+      724
+    ],
+    "crop_xywh": [
+      0,
+      218,
+      2172,
+      272
+    ],
+    "size": [
+      2172,
+      272
+    ],
+    "alpha_range": [
+      0,
+      251
+    ],
+    "alpha_bbox_ge16": [
+      61,
+      260,
+      2114,
+      449
+    ],
+    "crop_loss_alpha_ge16": 0,
+    "source_sha256": "401b32b86a77d6c3d4b15f46416f6d7aea4a5bf1580a61b59e8d4136935c2891",
+    "status": "候選；待UE測試",
+    "prompt": "ONE isolated THIN top-right orange-magenta-purple ink WISP on actual transparent background. Reference top right corner. Long fine irregular stroke enters from LEFT as a taper, then bends into a small asymmetrical open ruyi curl at RIGHT with an upward flick. Distinct from a mirror of a left wisp: smaller secondary hook on underside and a different long shallow curve. Restrained peach-orange luminous ridge over transparent magenta/purple dry-ink brush texture. Very low height approximately8:1, one connected object, no thick cloud body or evenly spaced ripples. No text/background/frame, white paper, separate variants, stars or broad bloom. Glow inside safe margins.",
+    "requested_transparency": true
+  }
+}

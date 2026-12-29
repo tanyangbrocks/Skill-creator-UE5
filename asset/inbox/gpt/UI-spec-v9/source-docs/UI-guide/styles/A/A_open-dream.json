@@ -1,0 +1,24 @@
+{
+  "task": "UI-style-reference",
+  "item": "STYLE_open-dream_v1",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-28",
+  "prompt": "Create one stunning widescreen game art-direction concept image for an original fantasy ability creation space. This is a visual aesthetic exploration ONLY, not a UX proposal or functional diagram. Full bleed dream / consciousness space combined with sophisticated abstract art. Rich ULTRAMARINE BLUE base flowing through deep indigo, localized saturated MAGENTA fields and warm luminous ORANGE accents; cinematic chiaroscuro, emotionally rich and dramatic, colorful not gloomy, exquisite controlled saturation. Large areas of atmospheric gradient and spacious negative space, drifting fine particles and a few blurred distant luminous dust motes, layered soft volumetric veils, a restrained painterly abstract quality, NOT outer space stars, no planets or galaxy. The central background is OPEN: absolutely no solid backboard, no enclosing window, no metal frame, no desktop application panels, no parchment, no physical tablets. Floating across this space are five or six ethereal skill nodes, visually connected with a few delicate flowing orange-white energy filaments. Nodes look like precise mysterious geometric ENERGY DISCS / ARCANE LIGHT CONSTRUCTIONS, with small luminous cores, thin incomplete concentric rings, geometric intersections, delicate paths, restrained diagrammatic geometry, occasional subtle sphere-like light depth. They are visibly NONPHYSICAL: translucent planes of light, interrupted disappearing outlines, no solid rectangular card body, no heavy opaque surfaces, no bevelled boxes, no thick borders. Main nodes are reasonably large and visually distinct with a clear simple abstract emblem at center, warm white or peach-orange geometry, occasional magenta accents. Avoid busy ornate magic seals; each node composed from a small number of deliberate elegant geometric strokes. Do not create circles densely packed with unreadable glyphs. One selected node has gently intensified warm orange rim, no excessive bloom. Use asymmetrical balanced composition with nodes at differing positions on one visually coherent screen, generous spacing and comfortable visual hierarchy, background quiet behind nodes and more expressive at edges. Hints of minimal floating tool symbols near screen edges may exist, also drawn in thin light, but NO proposed controls, numeric fields, inspector, or interaction layouts. Tiny restrained title 'ABILITY ATELIER' at top left in elegant contemporary typography. Convey: an artist composing supernatural abilities in their own vivid dream-space; geometric mysticism meets contemporary fantasy. No cyberpunk circuit patterns or neon city aesthetic, no gold medieval ornament, no sci-fi holographic dashboard, no photographic physical objects. Sophisticated premium game art direction, exceptionally beautiful color transitions, precisely resolved fine linework, compelling dreamy atmosphere. Landscape 16:9.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：尚未查證當期 OpenAI 條款；不能以本檔聲稱已取得獨占權或已完成商用審查。",
+  "notes": "最早認可的開放夢境、線條與配色方案；僅供美術參考，非可直接使用的 UI 素材。",
+  "source_generated_filename": "exec-251797d8-2cb1-4d19-9697-232b25bcb905.png",
+  "dimensions": [
+    1672,
+    941
+  ],
+  "mode": "RGB",
+  "sha256": "96a2e6147df0d5cecb218d4798fcf37c000302244d2d2091611444bf14bba03a",
+  "processing": "原始 PNG 直接複製，未修改影像",
+  "generation_arguments": {
+    "transparent_background": false
+  },
+  "style": "Style A",
+  "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+}

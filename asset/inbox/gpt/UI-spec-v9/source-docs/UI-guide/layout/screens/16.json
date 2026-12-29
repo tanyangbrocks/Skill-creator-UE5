@@ -1,0 +1,825 @@
+{
+  "id": "16",
+  "name": "編輯器錯誤狀態",
+  "style": "A",
+  "reference": "styles/A/A_17_energy-picker.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "toolbar",
+      "label": "編輯器頂列",
+      "parent": "root",
+      "rect": [
+        0,
+        48,
+        1920,
+        72
+      ],
+      "kind": "container",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "back",
+      "label": "返回",
+      "parent": "toolbar",
+      "rect": [
+        16,
+        12,
+        56,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "skill_name",
+      "label": "技能整構名稱",
+      "parent": "toolbar",
+      "rect": [
+        88,
+        12,
+        320,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "name_help",
+      "label": "名稱說明",
+      "parent": "toolbar",
+      "rect": [
+        420,
+        12,
+        52,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "energy_mode",
+      "label": "能量模式",
+      "parent": "toolbar",
+      "rect": [
+        600,
+        0,
+        72,
+        72
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "undo",
+      "label": "復原",
+      "parent": "toolbar",
+      "rect": [
+        952,
+        12,
+        56,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "redo",
+      "label": "重做",
+      "parent": "toolbar",
+      "rect": [
+        1016,
+        12,
+        56,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "stages",
+      "label": "階段指示",
+      "parent": "toolbar",
+      "rect": [
+        1112,
+        16,
+        144,
+        36
+      ],
+      "kind": "data_visual",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "examples",
+      "label": "範例",
+      "parent": "toolbar",
+      "rect": [
+        1260,
+        12,
+        100,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "example_help",
+      "label": "範例說明",
+      "parent": "toolbar",
+      "rect": [
+        1372,
+        12,
+        52,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "palette",
+      "label": "左側圖騰庫",
+      "parent": "root",
+      "rect": [
+        0,
+        132,
+        400,
+        988
+      ],
+      "kind": "container",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "palette_tab_0",
+      "label": "圖騰",
+      "parent": "palette",
+      "rect": [
+        24,
+        16,
+        176,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "palette_tab_1",
+      "label": "刻印",
+      "parent": "palette",
+      "rect": [
+        200,
+        16,
+        176,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "collapse",
+      "label": "折疊圖騰庫",
+      "parent": "root",
+      "rect": [
+        400,
+        142,
+        32,
+        72
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "node_canvas",
+      "label": "節點編輯視野",
+      "parent": "root",
+      "rect": [
+        432,
+        144,
+        1000,
+        880
+      ],
+      "kind": "container",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "summary",
+      "label": "右側摘要區",
+      "parent": "root",
+      "rect": [
+        1448,
+        64,
+        448,
+        960
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "point_circle",
+      "label": "能力點",
+      "parent": "summary",
+      "rect": [
+        160,
+        0,
+        144,
+        144
+      ],
+      "kind": "data_visual",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "max_level",
+      "label": "最高解鎖",
+      "parent": "summary",
+      "rect": [
+        80,
+        148,
+        288,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "mp_label",
+      "label": "MP消耗",
+      "parent": "summary",
+      "rect": [
+        16,
+        224,
+        248,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "mp",
+      "label": "MP值",
+      "parent": "summary",
+      "rect": [
+        304,
+        224,
+        128,
+        44
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "status",
+      "label": "成功或錯誤訊息",
+      "parent": "summary",
+      "rect": [
+        16,
+        284,
+        416,
+        72
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "summary_heading",
+      "label": "技能整構摘要",
+      "parent": "summary",
+      "rect": [
+        16,
+        376,
+        416,
+        48
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "summary_text",
+      "label": "摘要內容",
+      "parent": "summary",
+      "rect": [
+        16,
+        440,
+        416,
+        420
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "reset",
+      "label": "重置視角",
+      "parent": "root",
+      "rect": [
+        432,
+        1080,
+        176,
+        48
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "zoom",
+      "label": "縮放值",
+      "parent": "root",
+      "rect": [
+        624,
+        1080,
+        120,
+        48
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "delete",
+      "label": "刪除區：保留原入口",
+      "parent": "root",
+      "rect": [
+        1320,
+        1040,
+        100,
+        100
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "save",
+      "label": "儲存技能整構",
+      "parent": "root",
+      "rect": [
+        1448,
+        1060,
+        448,
+        72
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "totem_0",
+      "label": "能量圖騰",
+      "parent": "palette",
+      "rect": [
+        32,
+        120,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_1",
+      "label": "定義圖騰",
+      "parent": "palette",
+      "rect": [
+        216,
+        120,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_2",
+      "label": "如果",
+      "parent": "palette",
+      "rect": [
+        32,
+        296,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_3",
+      "label": "重複",
+      "parent": "palette",
+      "rect": [
+        216,
+        296,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_4",
+      "label": "分流",
+      "parent": "palette",
+      "rect": [
+        32,
+        472,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_5",
+      "label": "執行",
+      "parent": "palette",
+      "rect": [
+        216,
+        472,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_6",
+      "label": "選擇",
+      "parent": "palette",
+      "rect": [
+        32,
+        648,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_7",
+      "label": "使用條件",
+      "parent": "palette",
+      "rect": [
+        216,
+        648,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "totem_8",
+      "label": "改造",
+      "parent": "palette",
+      "rect": [
+        32,
+        824,
+        160,
+        144
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.totem-card"
+    },
+    {
+      "id": "node_energy",
+      "label": "能量節點範例",
+      "parent": "node_canvas",
+      "rect": [
+        250,
+        250,
+        320,
+        240
+      ],
+      "kind": "node",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.node"
+    },
+    {
+      "id": "node_execute",
+      "label": "執行節點範例",
+      "parent": "node_canvas",
+      "rect": [
+        250,
+        580,
+        320,
+        160
+      ],
+      "kind": "node",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "component": "A.node"
+    }
+  ],
+  "notes": [
+    "能量選單收起。節點位置僅示例fixture，不覆寫使用者已存節點座標或拓撲。狀態顯示原缺MP警告。"
+  ]
+}

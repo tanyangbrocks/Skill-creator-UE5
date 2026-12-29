@@ -1,0 +1,301 @@
+{
+  "id": "05",
+  "name": "創角資訊確認",
+  "style": "A",
+  "reference": "styles/A/A_05_character-review.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "heading",
+      "label": "11. 最終角色資訊確認",
+      "parent": "root",
+      "rect": [
+        32,
+        24,
+        1000,
+        56
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "row_0",
+      "label": "角色名稱",
+      "parent": "root",
+      "rect": [
+        48,
+        140,
+        1520,
+        60
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "edit_0",
+      "label": "編輯",
+      "parent": "root",
+      "rect": [
+        1696,
+        140,
+        152,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "row_1",
+      "label": "創建能力點",
+      "parent": "root",
+      "rect": [
+        48,
+        216,
+        1520,
+        60
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "edit_1",
+      "label": "編輯",
+      "parent": "root",
+      "rect": [
+        1696,
+        216,
+        152,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "row_2",
+      "label": "種族",
+      "parent": "root",
+      "rect": [
+        48,
+        292,
+        1520,
+        60
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "edit_2",
+      "label": "編輯",
+      "parent": "root",
+      "rect": [
+        1696,
+        292,
+        152,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "row_3",
+      "label": "基礎能力點",
+      "parent": "root",
+      "rect": [
+        48,
+        368,
+        1520,
+        60
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "edit_3",
+      "label": "編輯",
+      "parent": "root",
+      "rect": [
+        1696,
+        368,
+        152,
+        56
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "restart",
+      "label": "重新建立",
+      "parent": "root",
+      "rect": [
+        32,
+        1096,
+        240,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "create",
+      "label": "確定創建",
+      "parent": "root",
+      "rect": [
+        1600,
+        1096,
+        280,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    }
+  ],
+  "notes": [
+    "基礎能力長列可在自己的60高區域換兩行；資料不從生成圖OCR取值。"
+  ]
+}

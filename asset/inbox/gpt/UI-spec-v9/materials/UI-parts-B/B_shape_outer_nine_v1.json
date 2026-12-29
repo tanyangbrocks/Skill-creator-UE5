@@ -1,0 +1,44 @@
+{
+  "task": "UI-parts-B",
+  "item": "B_shape_outer_nine_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE isolated production UI component, based on reference Style B: very thin satin aged warm bronze, delicate handmade engraved detailing, slight edge wear, segmented precision geometry and faint blue-violet inlay confined to metal seams. Small elegant ruyi cloud flourish at upper right. Lightweight exquisite ancient artifact fused with incomprehensible future precision, never thick armor or steampunk. Orthographic front view, no perspective, no shadow. Actual transparent PNG. All holes truly empty alpha zero: absolutely no membrane, grid, energy fill, portraits, text, numerals, icons, scene background, or glow layer. Neutral metallic colors, do NOT bake orange energy or selection bloom. Keep decoration inside frame strokes and away from holes. Generous transparent margin, centered. Redraw supplied portrait tool panel as OUTER PERIMETER ONLY. Preserve slender segmented bronze perimeter, small top floating diamond, thin upper-right ruyi cloud and small bottom central diamond. REMOVE both internal pill buttons. Entire interior genuinely empty alpha zero. No dividers, no grids, no fill. Very simple straight vertical repeatable rails, corners fixed. Portrait overall aspect 306:426, small top ornaments confined top 18% area. No other controls.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-B.md",
+    "asset/inbox/gpt/UI-guide/styles/B/B_12_shape.png"
+  ],
+  "license_note": "AI生成；工具版本及商用授權待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "九宮格外框輔助候選，靜態拉伸另驗證",
+    "source_file": "exec-65a017aa-af9b-4631-a9d3-b4aaeee9d8ca.png",
+    "processing": "既有clean_matte清理，裁切、等比縮放透明置中，alpha=0 RGB歸零；成品非原生尺寸。；B框alpha<=3殘點歸零。",
+    "qa": {
+      "file": "B_shape_outer_nine_v1.png",
+      "source_size": [
+        1062,
+        1480
+      ],
+      "output_size": [
+        612,
+        852
+      ],
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        60,
+        43,
+        552,
+        809
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        8904,
+        1037,
+        10249
+      ],
+      "alpha_verified": true,
+      "engine_verified": false
+    }
+  }
+}

@@ -1,0 +1,306 @@
+{
+  "task": "UI-A-orb-topwisps-01",
+  "new_designs": 6,
+  "imagegen_calls": 5,
+  "vector_designs": 1,
+  "entries": [
+    {
+      "id": "A09_orb_ring_v1",
+      "source": "sources/A09_orb_ring_v1.png",
+      "asset": "assets/A09_orb_ring_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "crop_xywh": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "size": [
+        1254,
+        1254
+      ],
+      "alpha_range": [
+        0,
+        253
+      ],
+      "alpha_bbox_ge16": [
+        64,
+        80,
+        1178,
+        1167
+      ],
+      "crop_loss_alpha_ge16": 0,
+      "source_sha256": "bdb146e8b0660e667675ffd6dee828948828fa466990df4068247787ce24a055",
+      "status": "候選；待UE測試",
+      "ring_registration": {
+        "source_center_xy": [
+          616.8820976610788,
+          626.6695992248201
+        ],
+        "source_radius": 442.4048823555615,
+        "method": "亮橙線像素閾值後最小平方圓擬合；非人工核准精確輪廓",
+        "fit_samples": 23648,
+        "display_canvas": [
+          280,
+          280
+        ],
+        "display_center_xy": [
+          137.74081925446734,
+          139.92622630219267
+        ],
+        "display_radius": 98.78258936168837
+      },
+      "alpha_safety": {
+        "max_outermost_edge_alpha": 1,
+        "bright_glow_hits_edge_ge16": false,
+        "max_center_disk_alpha_radius_0_32width": 7,
+        "note": "中心主體透明；極淡alpha噪點仍可能存在，沿用已有效的UE低alpha門檻。"
+      },
+      "prompt": "ONE isolated circular ENERGY RING for an add-skill orb, actual transparent background and wholly transparent central hole. Reference Style A orb only. Front-on perfect circle, very fine bright orange-peach core rim grading into magenta/violet delicate wispy outer corona and geometric faint orbit arcs. Ethereal projected energy, no physical metal/glass, no clouds over center, no icon or plus, no text. Ring center exactly canvas center; structural rim diameter approximately 78% of square canvas, inner clear hole diameter at least72%. OUTER GLOW COMPLETELY INSIDE canvas, fade fully before edges, at least5% empty transparent safety margin all around. Genuinely alpha zero center, not a dark purple disc. No off-axis oval perspective, no star badge. Native requested square 1024, final UI display280 square including glow. Keep restrained near-continuous rim, depth from subtle light not a huge flare.",
+      "requested_transparency": true,
+      "display_asset": "assets/A09_orb_ring_display280.png",
+      "asset_sha256": "2ec25faa73b575e3213c0a107d3411ebf59dfd8ca5209457f25b522032281577",
+      "display_280_edge_alpha_max": 1
+    },
+    {
+      "id": "A10_orb_purple_flow_v1",
+      "source": "sources/A10_orb_purple_flow_v1.png",
+      "asset": "assets/A10_orb_purple_flow_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "crop_xywh": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "size": [
+        1254,
+        1254
+      ],
+      "alpha_range": [
+        255,
+        255
+      ],
+      "alpha_bbox_ge16": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "crop_loss_alpha_ge16": 0,
+      "source_sha256": "b4a1bbb0882fd0a9da95becc674ccbecbffa2b91909f2b3014ab8be0b1d104cb",
+      "status": "候選；待UE測試",
+      "native_repeat_test": {
+        "left_right_exact": false,
+        "top_bottom_exact": false,
+        "left_right_rgb_MAE": 3.8660287081339715,
+        "top_bottom_rgb_MAE": 3.9021796916533757,
+        "status": "原生紋理非精確XY無縫；提供四採樣週期混合材質與離線渲染證據，不修改原圖"
+      },
+      "prompt": "ONE square seamless tiling MATERIAL texture for the INSIDE of a fantasy energy orb. Deep violet, indigo-purple and muted magenta fluid silk/ink currents, delicate curved flowing filaments and soft layered translucence impression. NO sphere silhouette, no circular rim, no plus or text, no scene, stars, cloud corners, hard center vortex, centered logo, or giant bright focal spot. Flat evenly distributed abstract continuous purple flow field, suitable to clip inside a circle and animate by UV distortion. Opposite edges left/right AND top/bottom must match for seamless XY tiling; carry filaments THROUGH boundaries. Entire square filled as a DATA/COLOUR material texture, not a transparent UI scene; no navy rectangle border or vignette. Soft subtle contrast so white plus remains readable. Target1024 square. Must be usable over full UV domain.",
+      "requested_transparency": false,
+      "material_proof": "proofs/flow-periodic-material-output.png",
+      "periodic_baked_asset": "assets/A10_orb_flow_periodic512.png",
+      "periodic_baked_size": [
+        512,
+        512
+      ],
+      "periodic_baked_method": "原圖四採樣週期混合材質離線輸出；linear RGB混合後轉回sRGB，非原生／非再次生圖。",
+      "asset_sha256": "a3c9818652a43f3454f8d30192dc3c66743fb9d0803ac70a6c83329ce67f932d",
+      "baked_repeat_test": {
+        "size": [
+          512,
+          512
+        ],
+        "left_right_RGBA_exact": true,
+        "top_bottom_RGBA_exact": true,
+        "note": "端點一致不等於UE動態／Mip已驗收"
+      }
+    },
+    {
+      "id": "A11_plus_v1",
+      "asset": "assets/A11_plus_v1.png",
+      "svg": "assets/A11_plus_v1.svg",
+      "size": [
+        64,
+        64
+      ],
+      "method": "精確向量、非imagegen",
+      "glyph_bbox_xywh": [
+        16,
+        16,
+        32,
+        32
+      ],
+      "glyph_center_xy": [
+        32,
+        32
+      ],
+      "display_canvas": [
+        48,
+        48
+      ],
+      "display_glyph_size": [
+        24,
+        24
+      ],
+      "status": "獨立透明符號；待UE可讀性確認",
+      "asset_sha256": "be1b875caf3b2925e772f5b2ec49d46453061df6d45fb17f24ab1cc66cdcc89a"
+    },
+    {
+      "id": "A12_top_wisp_left_v1",
+      "source": "sources/A12_top_wisp_left_v1.png",
+      "asset": "assets/A12_top_wisp_left_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "crop_xywh": [
+        0,
+        232,
+        2172,
+        272
+      ],
+      "size": [
+        2172,
+        272
+      ],
+      "alpha_range": [
+        0,
+        252
+      ],
+      "alpha_bbox_ge16": [
+        55,
+        307,
+        2096,
+        428
+      ],
+      "crop_loss_alpha_ge16": 0,
+      "source_sha256": "808b2db7504ecc5b42840e65065f482be226fd5a2ffd72741f45b1556b0e3fe6",
+      "status": "候選；待UE測試",
+      "prompt": "ONE isolated THIN horizontal orange-magenta-purple Chinese ink cloud WISP, actual transparent background, no scene/text/frame. Reference page top left corner. Delicate orange-peach fine ridge with magenta/purple feibai ink below; a small shallow ruyi curl at LEFT, long uneven fine taper flowing toward RIGHT. Very low vertical amplitude, thin flowing brushstroke, not a thick wave rope or a complete two-ended decorative border. Horizontal composition about8:1 for top edge; independent ONE object, generous transparent margins. Not a repeat tile; free tapered ends, no fixed page background. No white paper scraps or detached clouds. All glow inside canvas.",
+      "requested_transparency": true,
+      "asset_sha256": "354ce9459c301783e000e513cb853a54f3970dfcc0b0d0b1b90c5ca13e166a5f"
+    },
+    {
+      "id": "A13_top_wisp_middle_v1",
+      "source": "sources/A13_top_wisp_middle_v1.png",
+      "asset": "assets/A13_top_wisp_middle_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "crop_xywh": [
+        0,
+        228,
+        2172,
+        272
+      ],
+      "size": [
+        2172,
+        272
+      ],
+      "alpha_range": [
+        0,
+        249
+      ],
+      "alpha_bbox_ge16": [
+        56,
+        297,
+        2136,
+        431
+      ],
+      "crop_loss_alpha_ge16": 0,
+      "source_sha256": "4e3d7234f019f00a3c1e4dd468d2f53760c759b6c7f20ec2677b18e8d92d6921",
+      "status": "候選；待UE測試",
+      "prompt": "ONE isolated THIN horizontal orange-magenta-purple ink CLOUD FILAMENT, actual transparent background. Reference top edge. A LONG mostly quiet horizontal stroke with unequal delicate branching wisps and ONE shallow rising brush arc near two-thirds width, both ends taper naturally. NO terminal spiral heads and no repeated sine-wave coils. Warm orange narrow ridge, magenta and purple faint dry-brush grain, sparse feibai, no white haze. Very slender approximately8:1 overall gesture, separate reusable layer, no page/frame/text/stars. Keep all luminous fringe within transparent canvas, not clipped.",
+      "requested_transparency": true,
+      "asset_sha256": "5d19c6b420b80a85424ce4cc868f9193c37db7b044a76402fd1bb767e92c555d"
+    },
+    {
+      "id": "A14_top_wisp_right_v1",
+      "source": "sources/A14_top_wisp_right_v1.png",
+      "asset": "assets/A14_top_wisp_right_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "crop_xywh": [
+        0,
+        218,
+        2172,
+        272
+      ],
+      "size": [
+        2172,
+        272
+      ],
+      "alpha_range": [
+        0,
+        251
+      ],
+      "alpha_bbox_ge16": [
+        61,
+        260,
+        2114,
+        449
+      ],
+      "crop_loss_alpha_ge16": 0,
+      "source_sha256": "401b32b86a77d6c3d4b15f46416f6d7aea4a5bf1580a61b59e8d4136935c2891",
+      "status": "候選；待UE測試",
+      "prompt": "ONE isolated THIN top-right orange-magenta-purple ink WISP on actual transparent background. Reference top right corner. Long fine irregular stroke enters from LEFT as a taper, then bends into a small asymmetrical open ruyi curl at RIGHT with an upward flick. Distinct from a mirror of a left wisp: smaller secondary hook on underside and a different long shallow curve. Restrained peach-orange luminous ridge over transparent magenta/purple dry-ink brush texture. Very low height approximately8:1, one connected object, no thick cloud body or evenly spaced ripples. No text/background/frame, white paper, separate variants, stars or broad bloom. Glow inside safe margins.",
+      "requested_transparency": true,
+      "asset_sha256": "e1c6a616391817c6268f6a550a5ebf5dc4a0b1df704fb83490960c73749b579b"
+    }
+  ],
+  "A06": "沿用StyleA_A06_Node_Frame_v2.zip，不重複生成；先UE測該版",
+  "scope": "只新增環框、內紋、加號與三條上緣雲絲。不是整頁介面完成。",
+  "orb_assembly": {
+    "canvas": [
+      280,
+      280
+    ],
+    "ring_rect": [
+      0,
+      0,
+      280,
+      280
+    ],
+    "center": [
+      137.74081925446734,
+      139.92622630219267
+    ],
+    "flow_circle_radius": 96.78258936168837,
+    "plus_rect": [
+      113.74081925446734,
+      115.92622630219267,
+      48,
+      48
+    ],
+    "plus_visible_glyph": [
+      24,
+      24
+    ],
+    "layer_order": [
+      "flow clipped to circle",
+      "ring",
+      "plus"
+    ],
+    "phase_note": "用週期混合材質輸出作靜態內紋示例；未跑UV動畫",
+    "proof": "proofs/orb_composite_280.png"
+  },
+  "proofs_visually_checked": [
+    "01-orb-assembly",
+    "02-flow-tiling",
+    "03-wisps",
+    "04-wisp-placement"
+  ],
+  "UE_tested": false,
+  "animation_tested": false
+}

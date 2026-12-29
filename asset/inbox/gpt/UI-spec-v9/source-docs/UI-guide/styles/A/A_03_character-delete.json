@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-03_character-delete",
+  "item": "刪除角色確認",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Same character-selection screen behind dim overlay, one CENTERED confirmation dialog. Preserve text 確定要刪除角色「旅者」嗎？ and 此操作無法復原。 Two buttons 取消 and 確定刪除. Destructive confirm is clearly red-coral warning, not confused with orange decoration. Dialog spectral translucent deep indigo surface, restrained fine geometry and upper-right ink ruyi curl. Clear text. Do not add a giant mystical orb or change dialog function.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/03_character-delete.webp",
+  "reference_images": [
+    "../../sources/03_character-delete.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "a65db7e4a01bec16ff9972835ac7da86304f5ee683941c7a59eabb9f6a4cea07",
+  "source_generated_filename": "exec-e5b31a8e-c8ee-4aa2-99d3-944d20373199.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

@@ -1,0 +1,100 @@
+{
+  "key": "A02_HEAD",
+  "title": "舊左捲頭素材參考",
+  "src": "../UI-A-UE-revision-02/references/A02_left_v1_UE-tested.png",
+  "role": "素材參考／已在UE接合測過",
+  "overview": "單一左端迴旋雲頭與向右接頸，透明畫布內只一件彩墨。",
+  "regions": {
+    "上部": "上側有短橘脊與紫紅散筆，捲頭朝內回旋。",
+    "主體": "左端有體積和筆壓，頸部逐漸變細向右伸出；中心透明留白保留。",
+    "下部／周邊": "下側飛白碎筆和紫色暈開，右邊接頸需與雲身在同一高度。"
+  },
+  "motion": "固定雲頭與UV流動雲身分層，頭不隨UV跑；新版右頭用A08，非鏡射此圖。",
+  "limits": "這張是固定裁切參考，不是新生成；UE接合成立記錄保留，不等於可接任意雲身。",
+  "elements": [
+    {
+      "id": "head",
+      "name": "左端捲頭",
+      "box1000": [
+        0,
+        0,
+        630,
+        1000
+      ],
+      "family": "A.ink",
+      "detail": "左端迴旋勾轉，橘桃主脊、洋紅外緣、紫尾，飛白保留。",
+      "material_override": "A02_cloud_head_left_v1，實際檔名見materials清單",
+      "binding": "隨原圖同一等比面板變換；未批准重排",
+      "text": null,
+      "relation": null,
+      "number": 1,
+      "reference_region_xywh": [
+        0.0,
+        0.0,
+        1102.5,
+        500.0
+      ],
+      "coordinate_source": "人工目視區域標定，非像素輪廓擬合、非Widget配置",
+      "resolved": {
+        "shape": "有筆壓、迴旋、勾轉、飛白與收鋒的單段彩墨",
+        "color": "橙桃亮脊→洋紅邊→紫色尾；亮部集中於轉折",
+        "texture": "粗細不均、有斷裂顆粒和毛邊的墨筆，非金屬雕花",
+        "layers": "通常在內容後；跨框段單獨前景並避讓文字",
+        "material": "A02_cloud_head_left_v1，實際檔名見materials清單",
+        "hit": "不命中",
+        "state": "圖中預設狀態；未展示狀態讀現行程式，新增視覺方案另提",
+        "geometry": "左端迴旋勾轉，橘桃主脊、洋紅外緣、紫尾，飛白保留。",
+        "local_layers": "通常在內容後；跨框段單獨前景並避讓文字",
+        "text": "文字／符號獨立圖層；本項不含獨立文案；組合項的文字另見內部結構。字型檔未提供，保留現行合法繁中字型；示意生成字不作字型識別。",
+        "runtime_geometry": "本表區域用來找原圖；正式draw rect、結構bbox、命中區及字型需依素材／程式另標定，不把區域框直接匯入遊戲。",
+        "status": "本輪已對參考圖補寫說明及人工區域標記；未完成逐像素定標／實際整頁組裝／UE驗收。",
+        "binding": "隨原圖同一等比面板變換；未批准重排"
+      }
+    },
+    {
+      "id": "neck",
+      "name": "向右接頸",
+      "box1000": [
+        480,
+        100,
+        520,
+        900
+      ],
+      "family": "A.ink",
+      "detail": "右側頸部朝水平延伸；本區僅標接合檢查範圍，不宣稱實際alpha佔滿；需從素材manifest取配準。",
+      "material_override": "原manifest固定crop；使用assets不再裁兩次",
+      "binding": "隨原圖同一等比面板變換；未批准重排",
+      "text": null,
+      "relation": null,
+      "number": 2,
+      "reference_region_xywh": [
+        840.0,
+        50.0,
+        910.0,
+        450.0
+      ],
+      "coordinate_source": "人工目視區域標定，非像素輪廓擬合、非Widget配置",
+      "resolved": {
+        "shape": "有筆壓、迴旋、勾轉、飛白與收鋒的單段彩墨",
+        "color": "橙桃亮脊→洋紅邊→紫色尾；亮部集中於轉折",
+        "texture": "粗細不均、有斷裂顆粒和毛邊的墨筆，非金屬雕花",
+        "layers": "通常在內容後；跨框段單獨前景並避讓文字",
+        "material": "原manifest固定crop；使用assets不再裁兩次",
+        "hit": "不命中",
+        "state": "圖中預設狀態；未展示狀態讀現行程式，新增視覺方案另提",
+        "geometry": "右側頸部朝水平延伸；本區僅標接合檢查範圍，不宣稱實際alpha佔滿；需從素材manifest取配準。",
+        "local_layers": "通常在內容後；跨框段單獨前景並避讓文字",
+        "text": "文字／符號獨立圖層；本項不含獨立文案；組合項的文字另見內部結構。字型檔未提供，保留現行合法繁中字型；示意生成字不作字型識別。",
+        "runtime_geometry": "本表區域用來找原圖；正式draw rect、結構bbox、命中區及字型需依素材／程式另標定，不把區域框直接匯入遊戲。",
+        "status": "本輪已對參考圖補寫說明及人工區域標記；未完成逐像素定標／實際整頁組裝／UE驗收。",
+        "binding": "隨原圖同一等比面板變換；未批准重排"
+      }
+    }
+  ],
+  "reference": "references/A02_left_v1_UE-tested.png",
+  "native_size": [
+    1750,
+    500
+  ],
+  "sha256": "0664ad63bf1c33aa5d685a8ff1edc5f6dc92558ceee4c7e967c3b41d3a86599e"
+}

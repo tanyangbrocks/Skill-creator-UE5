@@ -1,0 +1,56 @@
+{
+  "task": "UI-parts-A",
+  "item": "A_corner_left_1_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Extract and redraw ONE isolated Style A decorative overlay inspired by reference, genuine transparent PNG. Rich magenta/violet and luminous peach orange, Chinese ink granules, dry-brush flying-white gaps, rough bristle streaks and exquisite ruyi-cloud curled brush gestures. Ethereal painted light with pressure variation, NOT glossy plastic or metal scrollwork, NOT smooth vector curves. Retain intentional subtle semitransparency and soft pigment edges. No solid navy backdrop, no rectangular background, no text, no numbers, no UI panels or characters. No loose particles, animated effects, energy fill or active selection glow. Ornament only. Render requested wide canvas with safe clear padding, whole brushwork visible, all empty areas alpha zero, no chroma-key residue. BOTTOM LEFT corner decorative Chinese ink flame-cloud brush flourish. Variant 1: one broad sweeping ruyi curl with a long low taper. Composition concentrated at the left and bottom edges, sweeping inward but top and opposite half mostly transparent. Wide 2:1 composition, requested 2048x1024.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-A.md",
+    "asset/inbox/gpt/UI-guide/styles/A/A_cloud-ink.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-8992c9a4-aa1a-408d-8f97-193d88160141.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。",
+    "qa": {
+      "file": "A_corner_left_1_v1.png",
+      "source_size": [
+        1774,
+        887
+      ],
+      "output_size": [
+        2048,
+        1024
+      ],
+      "source_core_pixels": 309967,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        41,
+        39,
+        2005,
+        969
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        11821,
+        160,
+        12210
+      ],
+      "source_crop": [
+        0,
+        0,
+        1774,
+        887
+      ],
+      "resize_target": [
+        1966,
+        983
+      ],
+      "alpha_verified": true,
+      "engine_verified": false
+    }
+  }
+}

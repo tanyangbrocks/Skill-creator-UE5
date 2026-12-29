@@ -1,0 +1,67 @@
+{
+  "task": "UI-A-orb-topwisps-01",
+  "item": "A09_orb_ring_v1",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "ONE isolated circular ENERGY RING for an add-skill orb, actual transparent background and wholly transparent central hole. Reference Style A orb only. Front-on perfect circle, very fine bright orange-peach core rim grading into magenta/violet delicate wispy outer corona and geometric faint orbit arcs. Ethereal projected energy, no physical metal/glass, no clouds over center, no icon or plus, no text. Ring center exactly canvas center; structural rim diameter approximately 78% of square canvas, inner clear hole diameter at least72%. OUTER GLOW COMPLETELY INSIDE canvas, fade fully before edges, at least5% empty transparent safety margin all around. Genuinely alpha zero center, not a dark purple disc. No off-axis oval perspective, no star badge. Native requested square 1024, final UI display280 square including glow. Keep restrained near-continuous rim, depth from subtle light not a huge flare.",
+  "referenced_image": "references/A_15_skill-space.png",
+  "processing": "原圖保留；非藝術重畫。雲絲只取固定裁切；球環顯示280縮圖另匯出。",
+  "qa": {
+    "id": "A09_orb_ring_v1",
+    "source": "sources/A09_orb_ring_v1.png",
+    "asset": "assets/A09_orb_ring_v1.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "crop_xywh": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha_range": [
+      0,
+      253
+    ],
+    "alpha_bbox_ge16": [
+      64,
+      80,
+      1178,
+      1167
+    ],
+    "crop_loss_alpha_ge16": 0,
+    "source_sha256": "bdb146e8b0660e667675ffd6dee828948828fa466990df4068247787ce24a055",
+    "status": "候選；待UE測試",
+    "ring_registration": {
+      "source_center_xy": [
+        616.8820976610788,
+        626.6695992248201
+      ],
+      "source_radius": 442.4048823555615,
+      "method": "亮橙線像素閾值後最小平方圓擬合；非人工核准精確輪廓",
+      "fit_samples": 23648,
+      "display_canvas": [
+        280,
+        280
+      ],
+      "display_center_xy": [
+        137.74081925446734,
+        139.92622630219267
+      ],
+      "display_radius": 98.78258936168837
+    },
+    "alpha_safety": {
+      "max_outermost_edge_alpha": 1,
+      "bright_glow_hits_edge_ge16": false,
+      "max_center_disk_alpha_radius_0_32width": 7,
+      "note": "中心主體透明；極淡alpha噪點仍可能存在，沿用已有效的UE低alpha門檻。"
+    },
+    "prompt": "ONE isolated circular ENERGY RING for an add-skill orb, actual transparent background and wholly transparent central hole. Reference Style A orb only. Front-on perfect circle, very fine bright orange-peach core rim grading into magenta/violet delicate wispy outer corona and geometric faint orbit arcs. Ethereal projected energy, no physical metal/glass, no clouds over center, no icon or plus, no text. Ring center exactly canvas center; structural rim diameter approximately 78% of square canvas, inner clear hole diameter at least72%. OUTER GLOW COMPLETELY INSIDE canvas, fade fully before edges, at least5% empty transparent safety margin all around. Genuinely alpha zero center, not a dark purple disc. No off-axis oval perspective, no star badge. Native requested square 1024, final UI display280 square including glow. Keep restrained near-continuous rim, depth from subtle light not a huge flare.",
+    "requested_transparency": true
+  }
+}

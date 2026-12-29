@@ -1,0 +1,17 @@
+{
+  "A01_cloud_body_v2": "materials/UI-A-UE-revision-02/assets/A01_cloud_body_v2.png",
+  "A02_cloud_head_left_v1": "materials/UI-A-representatives-01/assets/A02_cloud_head_left.png",
+  "A03_mist_strip_v1": "materials/UI-A-representatives-01/assets/A03_mist_tile.png",
+  "A05_small_ruyi_v1": "materials/UI-A-representatives-01/assets/A05_ruyi_corner.png",
+  "A06_node_frame_v2": "materials/UI-A-A06-revision-02/assets/A06_node_frame_v2.png",
+  "A07_v2": "materials/UI-A-UE-revision-02/assets/A07_button_primary_v2.png",
+  "A08": "materials/UI-A-UE-revision-02/assets/A08_cloud_head_right_v1.png",
+  "A09": "materials/UI-A-orb-600-revision-02/assets/A09_orb_ring_600_v2.png",
+  "A10": "materials/UI-A-orb-600-revision-02/assets/A10_orb_interior_circle_600_v2.png",
+  "A11": "materials/UI-A-orb-600-revision-02/assets/A11_plus_128_v2.png",
+  "A12": "materials/UI-A-orb-topwisps-01/assets/A12_top_wisp_left_v1.png",
+  "A13": "materials/UI-A-orb-topwisps-01/assets/A13_top_wisp_middle_v1.png",
+  "A14": "materials/UI-A-orb-topwisps-01/assets/A14_top_wisp_right_v1.png",
+  "B_npc_button_normal": "materials/UI-parts-B/B_npc_button_normal_v1.png",
+  "A_title_emblem_v1": "materials/UI-parts-A/A_title_emblem_v1.png"
+}

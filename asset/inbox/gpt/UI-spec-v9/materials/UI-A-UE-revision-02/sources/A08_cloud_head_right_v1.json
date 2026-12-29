@@ -1,0 +1,45 @@
+{
+  "task": "UI-A-UE-revision-02",
+  "item": "A08_cloud_head_right_v1",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "Create ONE RIGHT terminal ruyi cloud head component on genuine transparent background. Reference1 is NEW thick irregular cloud body: match its orange-magenta-purple paint and substantial neck thickness. Reference2 is OLD LEFT head, use only palette and family; do NOT mirror or duplicate its silhouette. This RIGHT head must be DISTINCT: a broad low curling fan sweeping upward at far right into an open double-lobed ruyi turn, with a small trailing lower hook, NOT a single giant round inward spiral. The broad attachment neck enters from LEFT image boundary at midheight, with similar visual thickness and orange/magenta/purple cross-section as reference1 body, and flows into the right terminal. Rich dry ink grain, feibai broken strokes, asymmetric top/bottom, no regular wave repetition. Horizontal component approx2.5:1, fully empty surrounding alpha, no text or scene or white paper scraps or border. One connected shape. Leave right curl complete with margin. The neck at left must not taper to a thin tip or end before the boundary.",
+  "referenced_image_paths_at_generation": [
+    "/workspace/scratch/a417464251ba/generated_images/exec-aeee44ef-2ea0-4e63-aefb-c453f5c125ce.png",
+    "/workspace/scratch/a417464251ba/rep7/asset/inbox/gpt/UI-A-representatives-01/assets/A02_cloud_head_left.png"
+  ],
+  "notes": {
+    "id": "A08_cloud_head_right_v1",
+    "source": "sources/A08_cloud_head_right_v1.png",
+    "asset": "assets/A08_cloud_head_right_v1.png",
+    "source_size": [
+      1983,
+      793
+    ],
+    "crop_xywh": [
+      0,
+      24,
+      1970,
+      724
+    ],
+    "size": [
+      1970,
+      724
+    ],
+    "source_sha256": "b81a2c17aa11aca859757b460361dc73dbba939527f8a1feb391b28720c7bf2c",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "crop_lost_alpha_ge16_pixels": 0,
+    "status": "本輪新候選，待UE實測",
+    "left_neck_alpha40": {
+      "top": 310,
+      "bottom": 595,
+      "height": 286,
+      "mid": 452.5
+    },
+    "right_neck_alpha40": null
+  },
+  "processing": "原圖保留；僅固定裁切供UI取樣，不去背重畫、不補接、不調色。"
+}

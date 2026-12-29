@@ -1,0 +1,55 @@
+{
+  "task": "UI-A-representatives-01",
+  "item": "A06_node_short",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Create exactly ONE isolated reusable game UI material/component on ACTUAL TRANSPARENT BACKGROUND. No text, letters, numbers, scene, navy/black background, checkerboard drawing, sheet of variants, multiple separate objects, metal or stone. References are STYLE ONLY: Chinese ruyi ink-cloud gestures, dry-brush grain, feibai broken brush texture, orange-peach luminous ridges, magenta and deep purple flowing ink, precision mystical geometry. It must remain light, ethereal and nonphysical, not a heavy golden artifact or solid glass capsule. Keep decorative beauty controlled and production-friendly. ONE short horizontal skill node BODY, approximately 2:1 canvas, orthographic straight-on. This is an ethereal projected light field, fine orange-peach boundary and faint purple/magenta volumetric edge, NOT a physical frame, metal or opaque glass. Rounded oblong with subtle angular right tip, generous genuinely transparent empty center for program-generated text/parameters. Omit icon, circle badge, ports, grid, cloud flourish and selection halo; these will be separate program/material layers. Do not put ornaments in corners. Even top/bottom straight central spans useful for nine-slicing; keep shape design in end caps. Tiny restrained edge bloom outside only.",
+  "style_ref": [
+    "references/A_cloud-ink.png",
+    "references/A_editor-basis.png"
+  ],
+  "license_note": "AI生成；實際工具條款由使用端核對，未宣稱外部字型／工具授權已驗證",
+  "notes": {
+    "generation_revision": 1,
+    "processing": "原圖保留；assets僅按固定source crop取樣，不重繪／調色／補接／放大；A04另匯出R8資料通道，不改原圖。",
+    "qa": {
+      "size": [
+        1774,
+        887
+      ],
+      "mode": "RGBA",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "alpha_zero_pixels": 1091228,
+      "low_alpha_1_to_7_pixels": 221597,
+      "alpha_bbox_16_xyxy": [
+        116,
+        215,
+        1653,
+        680
+      ],
+      "alpha_bbox_40_xyxy": [
+        128,
+        223,
+        1646,
+        670
+      ],
+      "sha256": "a0573a432520b625315a346041fcd427fbb3cba5d4ef095662d7f6b9afa4f7cb",
+      "engine_verified": false,
+      "crop_loss_alpha_ge16_pixels": 0
+    },
+    "status": "候選；待使用者與引擎驗收",
+    "previous_raw_source_if_regenerated": null,
+    "fixed_source_crop_xywh": [
+      80,
+      180,
+      1630,
+      540
+    ],
+    "asset_sha256": "e5461bbfac66e0afa934563f320b967d3fe70d071312a78687130096449368e6",
+    "data_exports": {}
+  },
+  "referenced_images": [
+    "references/A_editor-basis.png"
+  ]
+}

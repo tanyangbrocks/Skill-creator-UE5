@@ -1,0 +1,27 @@
+{
+  "task": "UI-expansion-B_10_hud-explore",
+  "item": "遊戲 HUD：探索 Style B",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen GAME UI RESKIN. FIRST INPUT is original actual screenshot: retain game world, avatar, camera, actual contents, controls, labels and broad placement. SECOND INPUT is the USER-APPROVED STYLE B MATERIAL reference ONLY: do NOT copy NPC radial layout to other screens. Style B: exquisite LIGHTWEIGHT HANDCRAFTED AGED ARCANE ARTIFACT + incomprehensibly advanced energy technology. Slender satin aged bronze/palladium-copper PHYSICAL OPENWORK FRAMES, fine hand-chased engraving, tiny worn edges, sparse dark-blue enamel inlay. NOT thick coins, gold armor, chunky cast scrolls or heavy shadows. Physical structure reads from tiny bevel and daylight highlight, not continuous neon. Thin finely carved RUYI CLOUD gesture at UPPER RIGHT of relevant controls. Frames sometimes divided into precise segments, with tiny energy bridges across gaps; a thin independent geometric light plane/ring hovering just inside structure. Interior is hollow or semitransparent indigo-violet ENERGY MEMBRANE with very fine curved projection grid, traces of magenta, localized orange energy. Retain text contrast using local indigo backing where necessary, not solid large physical plates. A few small precise geometric details attached to frame only; NOT free-floating geometry across gameplay. Keep icons and Traditional Chinese crisp. No global blue/magenta dream backdrop, no full-screen white fog or orange swirls, no invented terrain or characters, no layout redesign. HUD uses only extremely compact delicate frames. User approved Style B overall, this is a new component application awaiting review. TASK: EXPLORATION HUD. Keep original bright green stepped voxel ground, block tree, small red-cap character and camera. Rebuild top-left health/mana gauge with thin finely engraved physical rim, red HP core and blue MP ring, tiny independent projected subdivisions; small ruyi in upper-right. Top-right minimap thin real rim and minimal hovering inner ticks, date/time and currency readable. Bottom exactly TEN hotbar slots labeled 1 2 3 4 5 6 7 8 9 0, XP above; slender shared engraved rail plus small individual physical corners, semitransparent indigo interiors, first selected with localized orange seam. Include active skill-group small circular 1 indicator bottom-right matching rim style, so covers both supplied HUD states. Preserve lower-left survival meters with distinct colors and actual original text where legible, preserve quiet left contextual hint pane if present. No giant empty decorative plaque, no new quest text. Crosshair small. Over 80% world unobstructed. Do not restyle terrain. Material appears delicate and naturally lit against daylight.",
+  "style_ref": "../../STYLE-B.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/10_hud-explore.png",
+  "reference_images": [
+    "../../sources/10_hud-explore.png",
+    "../B/B_NPC_basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "f8afcc9b0bb4551d36c9245e8698e3709051f7e7bc57f14149324076642003a8",
+  "source_generated_filename": "exec-09d7aa1c-96de-481d-a808-d468127d86de.png",
+  "style": "Style B",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "status": "superseded_reference_only",
+  "superseded_by": "B_10_hud-explore_v2.png"
+}

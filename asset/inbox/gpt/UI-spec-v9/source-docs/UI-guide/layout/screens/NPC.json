@@ -1,0 +1,867 @@
+{
+  "id": "NPC",
+  "name": "NPC圓點互動",
+  "style": "B",
+  "reference": "styles/B/B_NPC_basis.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "hpmp",
+      "label": "HP血液／MP環",
+      "parent": "root",
+      "rect": [
+        12,
+        8,
+        192,
+        192
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "counter",
+      "label": "原計數",
+      "parent": "root",
+      "rect": [
+        16,
+        208,
+        80,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "left_panel",
+      "label": "左側原面板",
+      "parent": "root",
+      "rect": [
+        64,
+        410,
+        230,
+        342
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "minimap",
+      "label": "小地圖",
+      "parent": "root",
+      "rect": [
+        1740,
+        16,
+        124,
+        124
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "clock",
+      "label": "世界日期時間",
+      "parent": "root",
+      "rect": [
+        1410,
+        16,
+        330,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "money",
+      "label": "金錢",
+      "parent": "root",
+      "rect": [
+        1790,
+        284,
+        114,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "crosshair",
+      "label": "準星",
+      "parent": "root",
+      "rect": [
+        948,
+        588,
+        24,
+        24
+      ],
+      "kind": "data_visual",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival",
+      "label": "五槽配置範圍",
+      "parent": "root",
+      "rect": [
+        16,
+        910,
+        340,
+        252
+      ],
+      "kind": "container",
+      "z": 35,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "xp",
+      "label": "經驗值條",
+      "parent": "root",
+      "rect": [
+        640,
+        1024,
+        672,
+        20
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "hotbar",
+      "label": "快捷欄範圍",
+      "parent": "root",
+      "rect": [
+        560,
+        1048,
+        816,
+        80
+      ],
+      "kind": "container",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "key_help",
+      "label": "原有快捷鍵說明",
+      "parent": "root",
+      "rect": [
+        560,
+        1144,
+        816,
+        40
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "active_group",
+      "label": "技能組圓章",
+      "parent": "root",
+      "rect": [
+        1820,
+        1090,
+        76,
+        76
+      ],
+      "kind": "data_visual",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_0",
+      "label": "溫度",
+      "parent": "survival",
+      "rect": [
+        0,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_1",
+      "label": "飢餓",
+      "parent": "survival",
+      "rect": [
+        68,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_2",
+      "label": "口渴",
+      "parent": "survival",
+      "rect": [
+        136,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_3",
+      "label": "氧氣",
+      "parent": "survival",
+      "rect": [
+        204,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_4",
+      "label": "體力",
+      "parent": "survival",
+      "rect": [
+        272,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "hotkey_0",
+      "label": "1",
+      "parent": "hotbar",
+      "rect": [
+        72,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_1",
+      "label": "2",
+      "parent": "hotbar",
+      "rect": [
+        139,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_2",
+      "label": "3",
+      "parent": "hotbar",
+      "rect": [
+        206,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_3",
+      "label": "4",
+      "parent": "hotbar",
+      "rect": [
+        273,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_4",
+      "label": "5",
+      "parent": "hotbar",
+      "rect": [
+        340,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_5",
+      "label": "6",
+      "parent": "hotbar",
+      "rect": [
+        407,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_6",
+      "label": "7",
+      "parent": "hotbar",
+      "rect": [
+        474,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_7",
+      "label": "8",
+      "parent": "hotbar",
+      "rect": [
+        541,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_8",
+      "label": "9",
+      "parent": "hotbar",
+      "rect": [
+        608,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_9",
+      "label": "0",
+      "parent": "hotbar",
+      "rect": [
+        675,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "npc_layer",
+      "label": "NPC互動範圍",
+      "parent": "root",
+      "rect": [
+        560,
+        160,
+        800,
+        860
+      ],
+      "kind": "container",
+      "z": 70,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "npc_center",
+      "label": "NPC中央圓",
+      "parent": "npc_layer",
+      "rect": [
+        195,
+        225,
+        410,
+        410
+      ],
+      "kind": "container",
+      "z": 80,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false,
+      "shape": "circle"
+    },
+    {
+      "id": "npc_name",
+      "label": "NPC身分",
+      "parent": "npc_center",
+      "rect": [
+        32,
+        278,
+        346,
+        52
+      ],
+      "kind": "text",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "npc_portrait",
+      "label": "抽象人形佔位／真NPC內容",
+      "parent": "npc_center",
+      "rect": [
+        100,
+        64,
+        210,
+        190
+      ],
+      "kind": "data_visual",
+      "z": 90,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "npc_orbit",
+      "label": "環形裝飾",
+      "parent": "npc_layer",
+      "rect": [
+        60,
+        90,
+        680,
+        680
+      ],
+      "kind": "decoration",
+      "z": 75,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "npc_action_0",
+      "label": "對話",
+      "parent": "npc_layer",
+      "rect": [
+        334.0,
+        54.0,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_1",
+      "label": "交易",
+      "parent": "npc_layer",
+      "rect": [
+        501.6,
+        103.21,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_2",
+      "label": "任務",
+      "parent": "npc_layer",
+      "rect": [
+        615.99,
+        235.22,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "disabled",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_3",
+      "label": "送禮",
+      "parent": "npc_layer",
+      "rect": [
+        640.84,
+        408.12,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_4",
+      "label": "探查",
+      "parent": "npc_layer",
+      "rect": [
+        568.28,
+        567.01,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_5",
+      "label": "切磋",
+      "parent": "npc_layer",
+      "rect": [
+        421.34,
+        661.44,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_6",
+      "label": "威脅",
+      "parent": "npc_layer",
+      "rect": [
+        246.66,
+        661.44,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_7",
+      "label": "偷竊",
+      "parent": "npc_layer",
+      "rect": [
+        99.72,
+        567.01,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_8",
+      "label": "邀請同行",
+      "parent": "npc_layer",
+      "rect": [
+        27.16,
+        408.12,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_9",
+      "label": "打聽消息",
+      "parent": "npc_layer",
+      "rect": [
+        52.01,
+        235.22,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    },
+    {
+      "id": "npc_action_10",
+      "label": "離開",
+      "parent": "npc_layer",
+      "rect": [
+        166.4,
+        103.21,
+        132,
+        132
+      ],
+      "kind": "control",
+      "z": 100,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle",
+      "state": "normal",
+      "component": "B.npc-button"
+    }
+  ],
+  "notes": [
+    "十一圓點位置公式固定；文字最多兩行；任務停用。原對話功能與順序若現行程式不同先核對，不擅自改綁定。"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "task": "UI-A-orb-topwisps-01",
+  "item": "A10_orb_purple_flow_v1",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "ONE square seamless tiling MATERIAL texture for the INSIDE of a fantasy energy orb. Deep violet, indigo-purple and muted magenta fluid silk/ink currents, delicate curved flowing filaments and soft layered translucence impression. NO sphere silhouette, no circular rim, no plus or text, no scene, stars, cloud corners, hard center vortex, centered logo, or giant bright focal spot. Flat evenly distributed abstract continuous purple flow field, suitable to clip inside a circle and animate by UV distortion. Opposite edges left/right AND top/bottom must match for seamless XY tiling; carry filaments THROUGH boundaries. Entire square filled as a DATA/COLOUR material texture, not a transparent UI scene; no navy rectangle border or vignette. Soft subtle contrast so white plus remains readable. Target1024 square. Must be usable over full UV domain.",
+  "referenced_image": "references/A_15_skill-space.png",
+  "processing": "原圖保留；非藝術重畫。雲絲只取固定裁切；球環顯示280縮圖另匯出。",
+  "qa": {
+    "id": "A10_orb_purple_flow_v1",
+    "source": "sources/A10_orb_purple_flow_v1.png",
+    "asset": "assets/A10_orb_purple_flow_v1.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "crop_xywh": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha_range": [
+      255,
+      255
+    ],
+    "alpha_bbox_ge16": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "crop_loss_alpha_ge16": 0,
+    "source_sha256": "b4a1bbb0882fd0a9da95becc674ccbecbffa2b91909f2b3014ab8be0b1d104cb",
+    "status": "候選；待UE測試",
+    "native_repeat_test": {
+      "left_right_exact": false,
+      "top_bottom_exact": false,
+      "left_right_rgb_MAE": 3.8660287081339715,
+      "top_bottom_rgb_MAE": 3.9021796916533757,
+      "status": "原生紋理非精確XY無縫；提供四採樣週期混合材質與離線渲染證據，不修改原圖"
+    },
+    "prompt": "ONE square seamless tiling MATERIAL texture for the INSIDE of a fantasy energy orb. Deep violet, indigo-purple and muted magenta fluid silk/ink currents, delicate curved flowing filaments and soft layered translucence impression. NO sphere silhouette, no circular rim, no plus or text, no scene, stars, cloud corners, hard center vortex, centered logo, or giant bright focal spot. Flat evenly distributed abstract continuous purple flow field, suitable to clip inside a circle and animate by UV distortion. Opposite edges left/right AND top/bottom must match for seamless XY tiling; carry filaments THROUGH boundaries. Entire square filled as a DATA/COLOUR material texture, not a transparent UI scene; no navy rectangle border or vignette. Soft subtle contrast so white plus remains readable. Target1024 square. Must be usable over full UV domain.",
+    "requested_transparency": false
+  }
+}

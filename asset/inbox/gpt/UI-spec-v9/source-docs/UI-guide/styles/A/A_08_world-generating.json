@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-08_world-generating",
+  "item": "生成世界進度",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Preserve world-generation overlay, centered 正在生成世界「新世界」…（16 / 999 區塊）, smaller 請稍候，正在為您的世界生成地形…, real horizontal progress bar with tiny 16/999 fill (about 1.6 percent). No false 50 percent completion. Dim world-creation form behind. Fine laser-straight progress core and small geometry assembly motif above or behind it, orange ink energy on edges. Do not cover progress text with effects.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/08_world-generating.webp",
+  "reference_images": [
+    "../../sources/08_world-generating.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "2a6f0fe95ffde72879bf79a4686ad077ba5f810ad986ac9ae498b883032114db",
+  "source_generated_filename": "exec-5379029e-e23d-462b-8745-42b73bfef6ec.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

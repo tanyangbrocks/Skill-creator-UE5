@@ -1,0 +1,71 @@
+{
+  "designs": 3,
+  "imagegen_calls": 2,
+  "vector_designs": 1,
+  "assets": {
+    "A09_orb_ring_600_v2": {
+      "size": [
+        600,
+        600
+      ],
+      "edge_alpha_max": 0,
+      "alpha0_RGB_nonzero_pixels": 0,
+      "alpha_connected_components_4": 1,
+      "inner_disk_alpha_max": 0,
+      "outside_radius280_alpha_max": 0
+    },
+    "A10_orb_interior_circle_600_v2": {
+      "size": [
+        600,
+        600
+      ],
+      "edge_alpha_max": 0,
+      "alpha0_RGB_nonzero_pixels": 0,
+      "alpha_connected_components_4": 1,
+      "outside_radius242_alpha_max": 0
+    },
+    "A11_plus_128_v2": {
+      "size": [
+        128,
+        128
+      ],
+      "edge_alpha_max": 0,
+      "alpha0_RGB_nonzero_pixels": 0,
+      "alpha_connected_components_4": 1,
+      "core_bbox_xywh": [
+        32,
+        32,
+        64,
+        64
+      ],
+      "core_quarter_turn_exact": true,
+      "glow_alpha_quarter_turn_max_rounding_difference": 1
+    }
+  },
+  "rim_diameters": [
+    280,
+    140
+  ],
+  "proof_canvas_sizes": [
+    [
+      350,
+      350
+    ],
+    [
+      175,
+      175
+    ]
+  ],
+  "rotation_angles_checked": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    90,
+    135,
+    225
+  ],
+  "analytical_support": "圓形alpha半徑242外為0，固定中心旋轉保持半徑；UV扭曲需固定外圓遮罩。",
+  "UE_tested": false
+}

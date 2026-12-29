@@ -1,0 +1,72 @@
+{
+  "task": "UI-A-UE-revision-02",
+  "item": "A07_button_primary_v2",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "Create ONE production main-button OUTLINE on actual transparent background, no text, icons, background, white paper, cloud curls or detached objects. Style A: ethereal fine peach-orange line with restrained magenta/purple secondary line, nonphysical and extremely light. The reference is the PREVIOUS failed too-rounded button: replace its semicircular endcaps and thick flare with a LONG LOW RECTANGLE, straight vertical end walls, small 6%-of-height corner radius, long horizontal top/bottom straight spans. No pill/ellipse/capsule. Source art target ratio5:1. Final intended button is height72 and width220 or360: end decoration envelopes must be <=43 pixels high at this display height (<=60% of72), confined to middle half of each side; ideally no end ornaments at all except a tiny thin seam. Top/bottom edge thickness <2% height, absolutely no wide glow bands. Center COMPLETELY TRANSPARENT and unobstructed: safe text area 24px top to48px bottom, extends across middle width. Keep endcaps minimal so fixed source margins can be <=10% of source height. Thin gently lit outline only, subtle tiny edge texture not big painterly cloud mass. Leave transparent margin, useful for nine-slicing; all sidewall structure stays inside canvas.",
+  "referenced_image_paths_at_generation": [
+    "/workspace/scratch/a417464251ba/rep7/asset/inbox/gpt/UI-A-representatives-01/assets/A07_button_primary.png"
+  ],
+  "notes": {
+    "id": "A07_button_primary_v2",
+    "source": "sources/A07_button_primary_v2.png",
+    "asset": "assets/A07_button_primary_v2.png",
+    "source_size": [
+      2172,
+      724
+    ],
+    "crop_xywh": [
+      26,
+      212,
+      2120,
+      300
+    ],
+    "size": [
+      2120,
+      300
+    ],
+    "source_sha256": "a1cb8adcafe2ba6b086bc25b7bbcccd944dbbb0f9f498fc818cff11513e36fdc",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "crop_lost_alpha_ge16_pixels": 0,
+    "status": "本輪新候選，待UE實測",
+    "nine_slice_LTRB_source_px": [
+      64,
+      44,
+      64,
+      44
+    ],
+    "targets": [
+      [
+        220,
+        72
+      ],
+      [
+        360,
+        72
+      ]
+    ],
+    "text_font_px": 24,
+    "text_safe_target_rects": [
+      [
+        24,
+        24,
+        172,
+        24
+      ],
+      [
+        24,
+        24,
+        312,
+        24
+      ]
+    ],
+    "end_ornament_height_px": 0,
+    "ornament_limit_px": 43.2,
+    "left_neck_alpha40": null,
+    "right_neck_alpha40": null
+  },
+  "processing": "原圖保留；僅固定裁切供UI取樣，不去背重畫、不補接、不調色。"
+}

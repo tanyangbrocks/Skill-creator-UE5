@@ -1,0 +1,137 @@
+{
+  "A.node": {
+    "body": "節點自身內容矩形由既有數據決定；範例僅供比較",
+    "padding": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "halo_outset": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "cloud_box_relative_to_body": [
+      "right-56",
+      "top-18",
+      64,
+      28
+    ],
+    "clip": "網格clip到本體；光暈不裁到本體；文字在光暈之上",
+    "layers": [
+      "本體膜z30",
+      "網格z32",
+      "直線連線z35",
+      "節點輪廓z40",
+      "圖示／文字z50",
+      "雲紋z52",
+      "選中z55"
+    ],
+    "text": {
+      "title": 28,
+      "body": 24,
+      "small": 20
+    },
+    "notes": "不能用會伸縮的整張節點照片代替參數、圖示、端口；缺專用本體素材時使用精確程式輪廓，先驗證幾何"
+  },
+  "A.totem-card": {
+    "size": [
+      160,
+      144
+    ],
+    "icon_rect": [
+      52,
+      20,
+      56,
+      56
+    ],
+    "text_rect": [
+      12,
+      90,
+      136,
+      36
+    ],
+    "cloud_rect": [
+      104,
+      -12,
+      64,
+      28
+    ],
+    "padding": [
+      12,
+      16,
+      12,
+      12
+    ],
+    "halo_outset": [
+      8,
+      8,
+      8,
+      8
+    ]
+  },
+  "A.energy-option": {
+    "size": [
+      100,
+      100
+    ],
+    "icon_rect": [
+      24,
+      6,
+      52,
+      52
+    ],
+    "text_rect": [
+      0,
+      64,
+      100,
+      32
+    ],
+    "text_size": 22,
+    "shape": "圓形圖示+外部文字，不能把整個100方框當厚按鈕"
+  },
+  "B.npc-button": {
+    "target_geometry": "132直徑圓；中心由NPC公式確定",
+    "source": "B_npc_button_normal_v1",
+    "source_structural_circle": {
+      "center": [
+        256,
+        256
+      ],
+      "diameter": 400,
+      "status": "目視初始註冊值；非圓擬合量測，須在對照器核對"
+    },
+    "scale": 0.33,
+    "canvas_draw_size": [
+      168.96,
+      168.96
+    ],
+    "canvas_offset_from_control": [
+      -18.48,
+      -18.48
+    ],
+    "hit": "直徑132圓，不含外透明留白與雲紋",
+    "state_policy": "共用normal影像幾何；hover用額外光層，disabled用同圖透明度，舊重生三態僅參考，避免輪廓跳動"
+  },
+  "A.title-emblem": {
+    "asset": "A_title_emblem_v1",
+    "target_rect": [
+      600,
+      80,
+      720,
+      720
+    ],
+    "fit": "contain",
+    "hit_test": false
+  },
+  "A.icon": {
+    "target_geometry": [
+      52,
+      52
+    ],
+    "alignment": "每圖alpha>=40 bbox等比置中，方法見ASSET-PLACEMENT；僅圖示可採bbox對齊，框與三態不採",
+    "tint": "保留RGB，不乘橙色二次染色"
+  }
+}

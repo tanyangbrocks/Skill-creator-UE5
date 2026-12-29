@@ -1,0 +1,41 @@
+{
+  "id": "A11_plus_128_v2",
+  "asset": "assets/A11_plus_128_v2.png",
+  "svg": "assets/A11_plus_128_v2.svg",
+  "output_size": [
+    128,
+    128
+  ],
+  "method": "精確向量與柔光，無imagegen",
+  "core_bbox": [
+    32,
+    32,
+    64,
+    64
+  ],
+  "core_stroke_width": 4,
+  "center": [
+    64,
+    64
+  ],
+  "four_arm_lengths_from_center": 32,
+  "glow_sigma_source": 2.5,
+  "asset_sha256": "1a853d6d201691e621aa3e3df559319d309507ff1fd4b3e171dedf27878b2d80",
+  "qa": {
+    "size": [
+      128,
+      128
+    ],
+    "edge_alpha_max": 0,
+    "alpha0_RGB_nonzero_pixels": 0,
+    "alpha_connected_components_4": 1,
+    "core_bbox_xywh": [
+      32,
+      32,
+      64,
+      64
+    ],
+    "core_quarter_turn_exact": true,
+    "glow_alpha_quarter_turn_max_rounding_difference": 1
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "task": "UI-A-UE-revision-02",
+  "item": "A01_cloud_body_v2",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "Create ONE reusable horizontal Chinese ink CLOUD BODY material strip on ACTUAL TRANSPARENT background, no text, scene, frame or blue rectangle. Reference 1 is previous failed thin periodic sine rope: REPLACE that regular rhythm, do not copy its repeated waves. Reference 2 is desired painterly ink texture. Desired ratio6:1, target width~2048 height~340, full-width single connected substantial cloud-ink current passing through BOTH image boundaries. Thick irregular broad brush masses, areas 3x thicker than narrow connecting necks, long quiet stretches between unequal organic swells, irregular dry-brush wisps, textured feibai and asymmetrical ruyi eddies. NO repeated uniform sinusoidal zigzags, NO rope, NO evenly spaced coils, NO uniform glowing centerline. Orange-peach warm ridges with magenta and deep purple layered ink, partly translucent, no white fog undercoat. Occupy ~70% of strip height; generous fully transparent top/bottom margins. Left and right boundary cross-sections should match in alpha/density/color/tangent for repeat-X; same vertical center and similar substantial neck thickness at BOTH edges, do not taper to points. Do not put large terminal curl heads in this body. Exact seamlessness requested but preserve irregular thickness rather than a pattern of waves.",
+  "referenced_image_paths_at_generation": [
+    "/workspace/scratch/a417464251ba/rep7/asset/inbox/gpt/UI-A-representatives-01/assets/A01_cloud_body.png",
+    "/workspace/scratch/a417464251ba/ui-delivery/asset/inbox/gpt/UI-guide/styles/A/A_cloud-ink.png"
+  ],
+  "notes": {
+    "id": "A01_cloud_body_v2",
+    "source": "sources/A01_cloud_body_v2.png",
+    "asset": "assets/A01_cloud_body_v2.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "crop_xywh": [
+      0,
+      294,
+      1774,
+      300
+    ],
+    "size": [
+      1774,
+      300
+    ],
+    "source_sha256": "4ece8be00b56dbb6c101a747cf36d1df71bba816df8631d9ec55a5b11ff8a09c",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "crop_lost_alpha_ge16_pixels": 0,
+    "status": "本輪新候選，待UE實測",
+    "repeat_test": {
+      "exact_rgba_match": false,
+      "active_premult_rgb_MAE": 12.299505481204827,
+      "max_alpha_difference": 100
+    },
+    "thickness_alpha40_px": {
+      "p10": 145.0,
+      "p50": 193.0,
+      "p90": 240.0,
+      "min": 98,
+      "max": 255
+    },
+    "left_neck_alpha40": {
+      "top": 60,
+      "bottom": 245,
+      "height": 186,
+      "mid": 152.5
+    },
+    "right_neck_alpha40": {
+      "top": 59,
+      "bottom": 245,
+      "height": 187,
+      "mid": 152.0
+    }
+  },
+  "processing": "原圖保留；僅固定裁切供UI取樣，不去背重畫、不補接、不調色。"
+}

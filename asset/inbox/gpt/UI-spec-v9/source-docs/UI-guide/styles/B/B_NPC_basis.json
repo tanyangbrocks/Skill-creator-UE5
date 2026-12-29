@@ -1,0 +1,19 @@
+{
+  "prompt": "Refine supplied STYLE B NPC radial UI mockup, preserve exact layout, all 11 outer round options, central circular NPC identity, Traditional Chinese labels and original daylight green voxel background. User feedback: handmade artifact needs MUCH MORE DELICATE craftsmanship, MUCH LIGHTER visual weight, and VISIBLE INCOMPREHENSIBLY ADVANCED TECHNOLOGY. Transform thick bronze medal rims into elegant fine openwork artifact structures. Reduce bronze frame width/thickness at least by half; remove chunky raised cloud curls, heavy jewels, thick name plaque and strong black drop shadows. Keep tactile physical rim: slender aged satin copper / warm palladium bronze with very fine hand-chased hairline engraving, soft polished worn edges and microtool marks; understated age, no coarse corrosion or dirt. Small upper-right ruyi cloud motif is a delicately pierced / incised tapering flourish, NOT fat cast gold decoration. Material craftsmanship should feel like fine ancient astronomical instrument or exquisite ritual instrument, not heavy coins, armor or machinery. Introduce unmistakable mysterious FUTURE TECHNOLOGY integrated into the physical structure: segment physical rim into several precisely cut floating arc pieces with narrow OPEN GAPS; across selected gaps tiny short straight energy filaments bridge them. A second ultrathin geometric light ring HOVERS independently slightly inside or above the physical rim, visibly separated from it; interrupted regular subdivisions and mathematically precise fine intersections. A FEW small impossible rotating wireframe forms and semi-transparent folded holographic planes emerge close to central instrument and between some outer buttons, never clutter labels. Within the central hollow aperture, display a delicate CURVED PROJECTION LATTICE partly dissolving, a suspended small light core with subtly misaligned orbital planes around person silhouette, conveying incomprehensible energy-field manipulation. Optional pale cyan-white technological micro-lines contrast orange-peach warm artifact inlays; restrained violet-magenta fields preserve previous fantasy family. Central disc should be clearly SEMITRANSPARENT / OPEN with green world visible through quiet portions. No big opaque body. Outer button centers lightweight translucent indigo energy membranes with crisp offwhite icons/labels, very faint projected mesh. Avoid dense generic HUD circuitry, digital numbers or text, cyberpunk cyan dashboards, steampunk gears, screws everywhere, giant neon outlines. Orange energy localized at selected TALK button and small seams, no continuous burning halo. Slender central name bridge transparent-backed fine frame with text 莉亞（游蕩詩人）, not opaque metal bar. Exactly 11 surrounding actions preserved around ring: 對話,交易,任務(沒有任務 disabled),送禮,探查,切磋,威脅,偷竊,邀請同行,打聽消息,離開. Do not add or remove functions. All outer options remain genuinely ROUND, central node round. No full-screen haze or new scene, no new character portrait, no layout redesign. Keep HUD peripheral unchanged. Aim: exquisite airy handcrafted ancient artifact with impossible precision energy technologies integrated in its structure. Strong enough geometry to visibly read as technology, subtle enough to stay refined fantasy. Single full-screen game UI mockup.",
+  "input_reference_note": "對前一張厚銅Style B NPC試稿進行編輯；完整演進鏈留在原對話，這張為使用者選定Style B基準。",
+  "task": "Style-B-approved-basis",
+  "item": "NPC圓節點放射式面板 Style B基準",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "style": "Style B",
+  "style_ref": "../../STYLE-B.md",
+  "approval_status": "使用者明確說此版可當Style B；未宣稱每個文字、控制項與尺寸都已驗收",
+  "license_note": "待確認：當期工具條款未查證。",
+  "notes": "薄分段法器框、細工、半透明投影、懸浮內環、特殊幾何；作為Style B外觀基準。",
+  "sha256": "2ac2640f5c6cfa20caf24cfe6730b9ca01e6809e14f033b3bccafb96c416a605",
+  "dimensions": [
+    1586,
+    992
+  ]
+}

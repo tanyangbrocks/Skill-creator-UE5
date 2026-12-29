@@ -1,0 +1,529 @@
+{
+  "id": "19",
+  "name": "HUD帶技能組圓章",
+  "style": "B",
+  "reference": "styles/B/B_10_hud-explore_v2.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "hpmp",
+      "label": "HP血液／MP環",
+      "parent": "root",
+      "rect": [
+        12,
+        8,
+        192,
+        192
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "counter",
+      "label": "原計數",
+      "parent": "root",
+      "rect": [
+        16,
+        208,
+        80,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "left_panel",
+      "label": "左側原面板",
+      "parent": "root",
+      "rect": [
+        64,
+        410,
+        230,
+        342
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "minimap",
+      "label": "小地圖",
+      "parent": "root",
+      "rect": [
+        1740,
+        16,
+        124,
+        124
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "clock",
+      "label": "世界日期時間",
+      "parent": "root",
+      "rect": [
+        1410,
+        16,
+        330,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "money",
+      "label": "金錢",
+      "parent": "root",
+      "rect": [
+        1790,
+        284,
+        114,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "crosshair",
+      "label": "準星",
+      "parent": "root",
+      "rect": [
+        948,
+        588,
+        24,
+        24
+      ],
+      "kind": "data_visual",
+      "z": 45,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival",
+      "label": "五槽配置範圍",
+      "parent": "root",
+      "rect": [
+        16,
+        910,
+        340,
+        252
+      ],
+      "kind": "container",
+      "z": 35,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "xp",
+      "label": "經驗值條",
+      "parent": "root",
+      "rect": [
+        640,
+        1024,
+        672,
+        20
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "hotbar",
+      "label": "快捷欄範圍",
+      "parent": "root",
+      "rect": [
+        560,
+        1048,
+        816,
+        80
+      ],
+      "kind": "container",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "key_help",
+      "label": "原有快捷鍵說明",
+      "parent": "root",
+      "rect": [
+        560,
+        1144,
+        816,
+        40
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "active_group",
+      "label": "技能組圓章",
+      "parent": "root",
+      "rect": [
+        1820,
+        1090,
+        76,
+        76
+      ],
+      "kind": "data_visual",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_0",
+      "label": "溫度",
+      "parent": "survival",
+      "rect": [
+        0,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_1",
+      "label": "飢餓",
+      "parent": "survival",
+      "rect": [
+        68,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_2",
+      "label": "口渴",
+      "parent": "survival",
+      "rect": [
+        136,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_3",
+      "label": "氧氣",
+      "parent": "survival",
+      "rect": [
+        204,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "survival_4",
+      "label": "體力",
+      "parent": "survival",
+      "rect": [
+        272,
+        0,
+        60,
+        252
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "hotkey_0",
+      "label": "1",
+      "parent": "hotbar",
+      "rect": [
+        72,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_1",
+      "label": "2",
+      "parent": "hotbar",
+      "rect": [
+        139,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_2",
+      "label": "3",
+      "parent": "hotbar",
+      "rect": [
+        206,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_3",
+      "label": "4",
+      "parent": "hotbar",
+      "rect": [
+        273,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_4",
+      "label": "5",
+      "parent": "hotbar",
+      "rect": [
+        340,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_5",
+      "label": "6",
+      "parent": "hotbar",
+      "rect": [
+        407,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_6",
+      "label": "7",
+      "parent": "hotbar",
+      "rect": [
+        474,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_7",
+      "label": "8",
+      "parent": "hotbar",
+      "rect": [
+        541,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_8",
+      "label": "9",
+      "parent": "hotbar",
+      "rect": [
+        608,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "hotkey_9",
+      "label": "0",
+      "parent": "hotbar",
+      "rect": [
+        675,
+        4,
+        64,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    }
+  ],
+  "notes": [
+    "與10共用，active_group綁目前組號，不重做另一套HUD。"
+  ]
+}

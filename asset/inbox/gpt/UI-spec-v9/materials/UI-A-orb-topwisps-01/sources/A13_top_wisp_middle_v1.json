@@ -1,0 +1,43 @@
+{
+  "task": "UI-A-orb-topwisps-01",
+  "item": "A13_top_wisp_middle_v1",
+  "date": "2026-12-29",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "prompt": "ONE isolated THIN horizontal orange-magenta-purple ink CLOUD FILAMENT, actual transparent background. Reference top edge. A LONG mostly quiet horizontal stroke with unequal delicate branching wisps and ONE shallow rising brush arc near two-thirds width, both ends taper naturally. NO terminal spiral heads and no repeated sine-wave coils. Warm orange narrow ridge, magenta and purple faint dry-brush grain, sparse feibai, no white haze. Very slender approximately8:1 overall gesture, separate reusable layer, no page/frame/text/stars. Keep all luminous fringe within transparent canvas, not clipped.",
+  "referenced_image": "references/A_15_skill-space.png",
+  "processing": "原圖保留；非藝術重畫。雲絲只取固定裁切；球環顯示280縮圖另匯出。",
+  "qa": {
+    "id": "A13_top_wisp_middle_v1",
+    "source": "sources/A13_top_wisp_middle_v1.png",
+    "asset": "assets/A13_top_wisp_middle_v1.png",
+    "source_size": [
+      2172,
+      724
+    ],
+    "crop_xywh": [
+      0,
+      228,
+      2172,
+      272
+    ],
+    "size": [
+      2172,
+      272
+    ],
+    "alpha_range": [
+      0,
+      249
+    ],
+    "alpha_bbox_ge16": [
+      56,
+      297,
+      2136,
+      431
+    ],
+    "crop_loss_alpha_ge16": 0,
+    "source_sha256": "4e3d7234f019f00a3c1e4dd468d2f53760c759b6c7f20ec2677b18e8d92d6921",
+    "status": "候選；待UE測試",
+    "prompt": "ONE isolated THIN horizontal orange-magenta-purple ink CLOUD FILAMENT, actual transparent background. Reference top edge. A LONG mostly quiet horizontal stroke with unequal delicate branching wisps and ONE shallow rising brush arc near two-thirds width, both ends taper naturally. NO terminal spiral heads and no repeated sine-wave coils. Warm orange narrow ridge, magenta and purple faint dry-brush grain, sparse feibai, no white haze. Very slender approximately8:1 overall gesture, separate reusable layer, no page/frame/text/stars. Keep all luminous fringe within transparent canvas, not clipped.",
+    "requested_transparency": true
+  }
+}

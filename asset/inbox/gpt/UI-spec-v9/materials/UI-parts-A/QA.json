@@ -1,0 +1,298 @@
+[
+  {
+    "file": "A_corner_left_1_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 309967,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      41,
+      39,
+      2005,
+      969
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      11821,
+      160,
+      12210
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_corner_left_2_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 212990,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      60,
+      60,
+      1942,
+      1003
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      4734,
+      12,
+      4754
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_corner_left_3_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 126436,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      54,
+      141,
+      1903,
+      974
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      3743,
+      11,
+      3760
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_corner_right_1_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 257358,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      94,
+      77,
+      1992,
+      1003
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      6178,
+      40,
+      6341
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_corner_right_2_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 240663,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      41,
+      43,
+      2007,
+      1003
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      8071,
+      64,
+      8279
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_corner_right_3_v1.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "output_size": [
+      2048,
+      1024
+    ],
+    "source_core_pixels": 145098,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      58,
+      83,
+      2007,
+      970
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      4139,
+      20,
+      4163
+    ],
+    "source_crop": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "resize_target": [
+      1966,
+      983
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_top_mist_v1.png",
+    "source_size": [
+      2171,
+      724
+    ],
+    "output_size": [
+      2048,
+      360
+    ],
+    "source_core_pixels": 16751,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      0,
+      62,
+      2048,
+      297
+    ],
+    "center_alpha": 56,
+    "matte_clean_counts": [
+      3,
+      0,
+      3
+    ],
+    "source_crop": [
+      0,
+      22,
+      2171,
+      271
+    ],
+    "resize_target": [
+      2048,
+      360
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  },
+  {
+    "file": "A_title_emblem_v1.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "output_size": [
+      2048,
+      2048
+    ],
+    "source_core_pixels": 81245,
+    "alpha_zero_rgb_nonzero": 0,
+    "visible_bbox": [
+      41,
+      81,
+      2007,
+      2007
+    ],
+    "center_alpha": 0,
+    "matte_clean_counts": [
+      38220,
+      24,
+      38251
+    ],
+    "source_crop": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "resize_target": [
+      1966,
+      1966
+    ],
+    "alpha_verified": true,
+    "engine_verified": false
+  }
+]

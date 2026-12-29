@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "size": [
+        360,
+        120
+      ],
+      "inner_max_alpha": 0,
+      "top_line_columns_below_alpha16": 0,
+      "bottom_line_columns_below_alpha16": 0,
+      "inner_opaque_black_pixels": 0
+    },
+    {
+      "size": [
+        560,
+        120
+      ],
+      "inner_max_alpha": 0,
+      "top_line_columns_below_alpha16": 0,
+      "bottom_line_columns_below_alpha16": 0,
+      "inner_opaque_black_pixels": 0
+    }
+  ],
+  "UE_tested": false,
+  "motion_tested": false,
+  "imagegen_calls": 1
+}

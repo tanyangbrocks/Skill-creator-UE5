@@ -1,0 +1,68 @@
+{
+  "B_npc_button_disabled_v1.png": {
+    "inner_disk_max_alpha": 0
+  },
+  "B_shape_outer_nine_v1.png": {
+    "inner_content_max_alpha": 0
+  },
+  "B_map_outer_nine_v1.png": {
+    "inner_content_max_alpha": 0
+  },
+  "B_shape_frame_v1.png": {
+    "inner_content_max_alpha": 0,
+    "holes": [
+      {
+        "xy": [
+          180,
+          238
+        ],
+        "patch_max_alpha": 0
+      },
+      {
+        "xy": [
+          400,
+          238
+        ],
+        "patch_max_alpha": 0
+      }
+    ]
+  },
+  "B_npc_button_hover_v1.png": {
+    "inner_disk_max_alpha": 0
+  },
+  "B_npc_button_normal_v1.png": {
+    "inner_disk_max_alpha": 0
+  },
+  "B_npc_center_frame_v1.png": {
+    "inner_disk_max_alpha": 0
+  },
+  "B_npc_orbit_decoration_v2.png": {
+    "inner_disk_max_alpha": 0
+  },
+  "B_map_frame_v1.png": {
+    "inner_content_max_alpha": 0,
+    "holes": [
+      {
+        "xy": [
+          620,
+          1102
+        ],
+        "patch_max_alpha": 0
+      },
+      {
+        "xy": [
+          1080,
+          1102
+        ],
+        "patch_max_alpha": 0
+      },
+      {
+        "xy": [
+          861,
+          170
+        ],
+        "patch_max_alpha": 0
+      }
+    ]
+  }
+}

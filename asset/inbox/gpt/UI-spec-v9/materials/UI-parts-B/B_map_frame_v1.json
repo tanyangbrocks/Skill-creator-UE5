@@ -1,0 +1,57 @@
+{
+  "task": "UI-parts-B",
+  "item": "B_map_frame_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE isolated production UI component, based on reference Style B: very thin satin aged warm bronze, delicate handmade engraved detailing, slight edge wear, segmented precision geometry and faint blue-violet inlay confined to metal seams. Small elegant ruyi cloud flourish at upper right. Lightweight exquisite ancient artifact fused with incomprehensible future precision, never thick armor or steampunk. Orthographic front view, no perspective, no shadow. Actual transparent PNG. All holes truly empty alpha zero: absolutely no membrane, grid, energy fill, portraits, text, numerals, icons, scene background, or glow layer. Neutral metallic colors, do NOT bake orange energy or selection bloom. Keep decoration inside frame strokes and away from holes. Generous transparent margin, centered. Landscape map window frame, overall rectangle aspect 861:647. Thin straight stretchable edge rails, fixed detailed corners, upper right ruyi. One thin header divider at 10% frame height, footer divider at 82%. Exactly TWO empty rounded-rectangle button outlines in footer. Header/footer/main viewing area ALL transparent. No central dot, no map, no symbols. Edge middle runs plain repeating tiny engraving suitable nine-slice. Output landscape high resolution at least 1722x1294 requested. Absolutely remove all screen content from reference; only outlined frame structure.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-B.md",
+    "asset/inbox/gpt/UI-guide/styles/B/B_13_map.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-f3d06198-19a8-4503-af29-6b8b04ed6fb6.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。；B框alpha<=3殘點歸零。",
+    "qa": {
+      "file": "B_map_frame_v1.png",
+      "source_size": [
+        1447,
+        1087
+      ],
+      "output_size": [
+        1722,
+        1294
+      ],
+      "source_core_pixels": 82215,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        86,
+        69,
+        1635,
+        1224
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        75998,
+        987,
+        77347
+      ],
+      "source_crop": [
+        91,
+        58,
+        1366,
+        1009
+      ],
+      "resize_target": [
+        1549,
+        1164
+      ],
+      "alpha_verified": true,
+      "engine_verified": false,
+      "hole_probe": "center only; detailed hole probes in QA extra"
+    }
+  }
+}

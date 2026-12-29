@@ -1,0 +1,27 @@
+const fs=require('fs'),path=require('path'),sharp=require('sharp'),R=__dirname,M=JSON.parse(fs.readFileSync(path.join(R,'manifest.json'))),E=Object.fromEntries(M.entries.map(e=>[e.id,e]));
+const image=(f,x,y,w,h,extra='')=>`<image href="data:image/png;base64,${fs.readFileSync(path.join(R,f)).toString('base64')}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" ${extra}/>`;
+const text=(t,x,y,z=22)=>`<text x="${x}" y="${y}" font-family="Noto Sans CJK TC" font-size="${z}" fill="#f5e8d5">${t}</text>`;
+const svg=(s,w,h,bg=true)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${bg?`<rect width="${w}" height="${h}" fill="#0b0823"/>`:''}${s}</svg>`;
+async function out(n,s,w,h,bg=true){const v=svg(s,w,h,bg);fs.writeFileSync(path.join(R,'proofs',n+'.svg'),v);await sharp(Buffer.from(v)).png().toFile(path.join(R,'proofs',n+'.png'))}
+(async()=>{
+for(const e of M.entries){if(!e.source)continue;const [left,top,width,height]=e.crop_xywh;await sharp(path.join(R,e.source)).extract({left,top,width,height}).png().toFile(path.join(R,e.asset))}
+const plus='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M28 16H36V28H48V36H36V48H28V36H16V28H28Z" fill="#FFE3B6"/></svg>';fs.writeFileSync(path.join(R,'assets/A11_plus_v1.svg'),plus);await sharp(Buffer.from(plus)).png().toFile(path.join(R,'assets/A11_plus_v1.png'));
+await sharp(path.join(R,E.A09_orb_ring_v1.asset)).resize(280,280).png().toFile(path.join(R,'assets/A09_orb_ring_display280.png'));E.A09_orb_ring_v1.display_asset='assets/A09_orb_ring_display280.png';
+// Reference execution of a 4-sample periodic material, not an edit of source art.
+const raw=await sharp(path.join(R,E.A10_orb_purple_flow_v1.asset)).ensureAlpha().raw().toBuffer({resolveWithObject:true});const W=raw.info.width,H=raw.info.height,N=512,buf=Buffer.alloc(N*N*4),lut=Array.from({length:256},(_,i)=>{const s=i/255;return s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4)});const frac=x=>x-Math.floor(x),enc=x=>Math.round(255*(x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055));
+function sample(u,v,k){const x=u*(W-1),y=v*(H-1),ix=Math.floor(x),iy=Math.floor(y),jx=Math.min(ix+1,W-1),jy=Math.min(iy+1,H-1),fx=x-ix,fy=y-iy;const f=(xx,yy)=>lut[raw.data[(yy*W+xx)*4+k]];return (1-fy)*((1-fx)*f(ix,iy)+fx*f(jx,iy))+fy*((1-fx)*f(ix,jy)+fx*f(jx,jy))}
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/(N-1),v=y/(N-1),wu=.5+.5*Math.cos(2*Math.PI*u),wv=.5+.5*Math.cos(2*Math.PI*v),p=(y*N+x)*4;for(let k=0;k<3;k++){let a=sample(u,v,k),b=sample(frac(u+.5),v,k),c=sample(u,frac(v+.5),k),d=sample(frac(u+.5),frac(v+.5),k);buf[p+k]=enc(((1-wu)*a+wu*b)*(1-wv)+((1-wu)*c+wu*d)*wv)}buf[p+3]=255}
+await sharp(buf,{raw:{width:N,height:N,channels:4}}).png().toFile(path.join(R,'proofs/flow-periodic-material-output.png'));E.A10_orb_purple_flow_v1.material_proof='proofs/flow-periodic-material-output.png';fs.copyFileSync(path.join(R,'proofs/flow-periodic-material-output.png'),path.join(R,'assets/A10_orb_flow_periodic512.png'));
+const reg=E.A09_orb_ring_v1.ring_registration,[cx,cy]=reg.display_center_xy,rad=reg.display_radius;
+M.orb_assembly={canvas:[280,280],ring_rect:[0,0,280,280],center:[cx,cy],flow_circle_radius:rad-2,plus_rect:[cx-24,cy-24,48,48],plus_visible_glyph:[24,24],layer_order:['flow clipped to circle','ring','plus'],phase_note:'用週期混合材質輸出作靜態內紋示例；未跑UV動畫'};
+const clip=`<defs><clipPath id="orb"><circle cx="${cx}" cy="${cy}" r="${rad-2}"/></clipPath></defs>`;
+const layers=clip+`<g clip-path="url(#orb)">${image('proofs/flow-periodic-material-output.png',cx-rad,cy-rad,rad*2,rad*2)}</g>`+image('assets/A09_orb_ring_display280.png',0,0,280,280)+image(E.A11_plus_v1.asset,cx-24,cy-24,48,48);
+await out('orb_composite_280',layers,280,280,false);M.orb_assembly.proof='proofs/orb_composite_280.png';
+let s=text('280×280實際分層合成',28,38,28)+text('內紋裁圓＋環框＋獨立加號。擬合圓心對齊，包含外暈的畫布固定280。',28,76,18)+image('proofs/orb_composite_280.png',40,110,280,280)+text('原尺寸',40,428,20)+image('proofs/orb_composite_280.png',400,110,560,560)+text('2倍檢視（不是高解析新素材）',400,708,20);await out('01-orb-assembly',s,1020,750);
+s=text('紫色內紋：原始2×2／週期混合材質2×2',24,38,26)+text('原圖沒有精確XY接合；右圖為同原圖的四採樣材質輸出，非重生／改畫素材。',24,76,18);
+for(let side=0;side<2;side++){const f=side?'proofs/flow-periodic-material-output.png':E.A10_orb_purple_flow_v1.asset,ox=30+side*550;for(let y=0;y<2;y++)for(let x=0;x<2;x++)s+=image(f,ox+x*250,110+y*250,250,250);s+=`<path d="M${ox+250} 110V610M${ox} 360H${ox+500}" fill="none" stroke="#67d6cd" stroke-dasharray="3 3"/>`;s+=text(side?'四採樣週期混合':'原始直接Repeat',ox,650,20)}await out('02-flow-tiling',s,1120,700);
+s=text('三條獨立上緣雲絲（非無縫條）',24,38,28)+text('每條取樣約8:1；不要三條同時堆滿頂緣，也不把它們當厚下緣雲帶。',24,76,18);
+for(let i=0;i<3;i++){const e=M.entries[i+3];s+=text(e.id,30,120+i*180,18)+image(e.asset,40,140+i*180,1120,140)}await out('03-wisps',s,1200,720);
+s=text('上緣放置示例：只示範獨立層，不更改整頁布局',24,38,26)+`<rect x="30" y="90" width="1140" height="420" rx="16" fill="#140c34" stroke="#78508f"/>`+image(E.A12_top_wisp_left_v1.asset,30,72,600,75)+image(E.A14_top_wisp_right_v1.asset,570,84,600,75)+text('頁籤與文字安全區（沿用既有資料）',70,198,24)+`<rect x="54" y="156" width="1092" height="68" rx="12" fill="none" stroke="#885c9a"/>`+image(E.A13_top_wisp_middle_v1.asset,150,430,900,112.5);await out('04-wisp-placement',s,1200,570);
+fs.writeFileSync(path.join(R,'manifest.json'),JSON.stringify(M,null,2));console.log('six components, plus vector, 280 orb and 4-sample material proofs rendered')
+})().catch(e=>{console.error(e);process.exit(1)});

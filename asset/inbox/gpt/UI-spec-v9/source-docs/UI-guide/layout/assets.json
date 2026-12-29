@@ -1,0 +1,596 @@
+[
+  {
+    "id": "A_corner_left_1_v1",
+    "path": "../UI-parts-A/A_corner_left_1_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      49,
+      41,
+      1998,
+      955
+    ],
+    "alpha_bbox_threshold40": [
+      49,
+      42,
+      1997,
+      954
+    ],
+    "source_sha256": "cfa4f554f079ba7e85100e861818176d64913c627b2a49fbf1914025335b3cdc",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_corner_left_2_v1",
+    "path": "../UI-parts-A/A_corner_left_2_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      72,
+      94,
+      1922,
+      927
+    ],
+    "alpha_bbox_threshold40": [
+      74,
+      95,
+      1905,
+      927
+    ],
+    "source_sha256": "da3050101b9d89652ef792b90bf27dce684ad95cdb92a0f2f19919addfb725fb",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_corner_left_3_v1",
+    "path": "../UI-parts-A/A_corner_left_3_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      60,
+      415,
+      1899,
+      935
+    ],
+    "alpha_bbox_threshold40": [
+      61,
+      417,
+      1885,
+      933
+    ],
+    "source_sha256": "8df2ea7d287e820836b7cb560a020b2af7f47b9843300860816d4c0649181c6c",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_corner_right_1_v1",
+    "path": "../UI-parts-A/A_corner_right_1_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      97,
+      121,
+      1986,
+      923
+    ],
+    "alpha_bbox_threshold40": [
+      99,
+      122,
+      1984,
+      922
+    ],
+    "source_sha256": "8a95f709845656edb6f8058bff21083767420637313b7bf754e7a16033c540e8",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_corner_right_2_v1",
+    "path": "../UI-parts-A/A_corner_right_2_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      60,
+      53,
+      1994,
+      979
+    ],
+    "alpha_bbox_threshold40": [
+      70,
+      53,
+      1992,
+      977
+    ],
+    "source_sha256": "626be462030def5ea02682a047ccef560484de8fabc91a3f20ff8e4523985572",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_corner_right_3_v1",
+    "path": "../UI-parts-A/A_corner_right_3_v1.png",
+    "size": [
+      2048,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      68,
+      487,
+      2000,
+      960
+    ],
+    "alpha_bbox_threshold40": [
+      77,
+      487,
+      1999,
+      956
+    ],
+    "source_sha256": "867eed3c83236948163977cfc44bb6281801c03d5ccef984976a7c03c6d6158d",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_title_emblem_v1",
+    "path": "../UI-parts-A/A_title_emblem_v1.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "alpha_bbox_threshold8": [
+      54,
+      116,
+      2005,
+      1904
+    ],
+    "alpha_bbox_threshold40": [
+      60,
+      134,
+      1998,
+      1877
+    ],
+    "source_sha256": "53e2c52298d2e18682d7e412ca0c0e253847c8cbc2aca9906857b0dbd691aa66",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "A_top_mist_v1",
+    "path": "../UI-parts-A/A_top_mist_v1.png",
+    "size": [
+      2048,
+      360
+    ],
+    "alpha_bbox_threshold8": [
+      0,
+      65,
+      2048,
+      291
+    ],
+    "alpha_bbox_threshold40": [
+      14,
+      83,
+      2048,
+      257
+    ],
+    "source_sha256": "8ad9b8e139b1f13815fac19355bcdfaf2fa8f3c23242df9aa2da008a91306234",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_map_frame_v1",
+    "path": "../UI-parts-B/B_map_frame_v1.png",
+    "size": [
+      1722,
+      1294
+    ],
+    "alpha_bbox_threshold8": [
+      86,
+      69,
+      1635,
+      1224
+    ],
+    "alpha_bbox_threshold40": [
+      86,
+      69,
+      1635,
+      1224
+    ],
+    "source_sha256": "cae4a5271640c651180496eaad96680631d5ddba4a2ee3ba9a1aee618bd0b1ea",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_map_outer_nine_v1",
+    "path": "../UI-parts-B/B_map_outer_nine_v1.png",
+    "size": [
+      1722,
+      1294
+    ],
+    "alpha_bbox_threshold8": [
+      86,
+      72,
+      1635,
+      1222
+    ],
+    "alpha_bbox_threshold40": [
+      86,
+      72,
+      1635,
+      1222
+    ],
+    "source_sha256": "510d91d487ffe126b388e00b416bfb095c87960f82043acae1d2d673e7430d0b",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_npc_button_disabled_v1",
+    "path": "../UI-parts-B/B_npc_button_disabled_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "alpha_bbox_threshold40": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "source_sha256": "99f0c92c8d55b6827bd20d23dc77a27f0da2bd19da4152438f1c47d99140dba8",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_npc_button_hover_v1",
+    "path": "../UI-parts-B/B_npc_button_hover_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "alpha_bbox_threshold40": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "source_sha256": "d20e297747f64b5b2df88f656eac106c27d963ffd953a57f8de6afec9a8da0ef",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_npc_button_normal_v1",
+    "path": "../UI-parts-B/B_npc_button_normal_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "alpha_bbox_threshold40": [
+      53,
+      51,
+      458,
+      461
+    ],
+    "source_sha256": "a1699e7a6a9f40e3c20d95802f3933abd26d2cf5def6128d30e60ea58e090e99",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_npc_center_frame_v1",
+    "path": "../UI-parts-B/B_npc_center_frame_v1.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "alpha_bbox_threshold8": [
+      51,
+      54,
+      972,
+      969
+    ],
+    "alpha_bbox_threshold40": [
+      51,
+      54,
+      972,
+      969
+    ],
+    "source_sha256": "9017e47ae8a0bcb7a47acc4d58acb4577c0c7099b073b24960f5c618163ac47d",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_npc_orbit_decoration_v2",
+    "path": "../UI-parts-B/B_npc_orbit_decoration_v2.png",
+    "size": [
+      1536,
+      1536
+    ],
+    "alpha_bbox_threshold8": [
+      77,
+      184,
+      1459,
+      1351
+    ],
+    "alpha_bbox_threshold40": [
+      77,
+      184,
+      1459,
+      1351
+    ],
+    "source_sha256": "a2a92bb0bfe009906d14612929b78d3c093e87f833ae0bbdd5337c3720850da8",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_shape_frame_v1",
+    "path": "../UI-parts-B/B_shape_frame_v1.png",
+    "size": [
+      612,
+      852
+    ],
+    "alpha_bbox_threshold8": [
+      55,
+      43,
+      556,
+      809
+    ],
+    "alpha_bbox_threshold40": [
+      55,
+      43,
+      556,
+      809
+    ],
+    "source_sha256": "c384ea7ecf1133da731035d1e325237aae0013052e7df016167657742992853d",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "B_shape_outer_nine_v1",
+    "path": "../UI-parts-B/B_shape_outer_nine_v1.png",
+    "size": [
+      612,
+      852
+    ],
+    "alpha_bbox_threshold8": [
+      60,
+      43,
+      552,
+      809
+    ],
+    "alpha_bbox_threshold40": [
+      60,
+      43,
+      552,
+      809
+    ],
+    "source_sha256": "c768bd6327333c45f9b279463bd8438c4c4bfbaf6f7deff660d19c076faead21",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_103_v1",
+    "path": "../UI-icon-batch10/SkEd_103_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      93,
+      77,
+      419,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      93,
+      77,
+      419,
+      435
+    ],
+    "source_sha256": "a3318ba5380859c8dccf56f7c54fb996e2016fe84565992bd52e8392d3db6957",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_104_v1",
+    "path": "../UI-icon-batch10/SkEd_104_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      154,
+      77,
+      358,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      154,
+      77,
+      358,
+      435
+    ],
+    "source_sha256": "a4e08342383ba76482c6484b075a1776d3fea2dce4085bb7371f1479bfa8f50b",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_105_v1",
+    "path": "../UI-icon-batch10/SkEd_105_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      108,
+      77,
+      404,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      108,
+      77,
+      404,
+      435
+    ],
+    "source_sha256": "29252feaa06a72d792385c2d77f16f04d8c07306ff945d8b720c2a867fa6b508",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_107_v1",
+    "path": "../UI-icon-batch10/SkEd_107_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      77,
+      99,
+      435,
+      413
+    ],
+    "alpha_bbox_threshold40": [
+      77,
+      99,
+      435,
+      413
+    ],
+    "source_sha256": "27b5135d36ca6bd178768864fb44c651709a712bd78d6deeab6685720d5f60cc",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_108_v1",
+    "path": "../UI-icon-batch10/SkEd_108_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      102,
+      77,
+      409,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      102,
+      77,
+      409,
+      435
+    ],
+    "source_sha256": "04959a7726e84074057c7c37b0bf34a1e63dfb8b164021daf8d38fa19d8eaad2",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_111_v1",
+    "path": "../UI-icon-batch10/SkEd_111_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      81,
+      77,
+      431,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      81,
+      77,
+      431,
+      435
+    ],
+    "source_sha256": "05087d5a7cb281cc4b5bc32030c628d1b22f060426404b05eeb9835db9503fb3",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_115_v1",
+    "path": "../UI-icon-batch10/SkEd_115_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      77,
+      86,
+      435,
+      426
+    ],
+    "alpha_bbox_threshold40": [
+      77,
+      86,
+      435,
+      426
+    ],
+    "source_sha256": "f5c4003985dbc2770998fc110d25fdad1f4a9f09c9b936b600f9c06a195ef174",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_117_v1",
+    "path": "../UI-icon-batch10/SkEd_117_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      81,
+      77,
+      430,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      81,
+      77,
+      430,
+      435
+    ],
+    "source_sha256": "0b9b6c7a526414b2d8b0dbf0f41fd7937283281d6c88376b95713a8f82732672",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_118_v1",
+    "path": "../UI-icon-batch10/SkEd_118_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      77,
+      135,
+      435,
+      376
+    ],
+    "alpha_bbox_threshold40": [
+      77,
+      135,
+      435,
+      376
+    ],
+    "source_sha256": "73a7d4940d00174f5295e90e51bbff51b58031b899428b459d99daca60e52f94",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  },
+  {
+    "id": "SkEd_119_v1",
+    "path": "../UI-icon-batch10/SkEd_119_v1.png",
+    "size": [
+      512,
+      512
+    ],
+    "alpha_bbox_threshold8": [
+      115,
+      77,
+      396,
+      435
+    ],
+    "alpha_bbox_threshold40": [
+      115,
+      77,
+      396,
+      435
+    ],
+    "source_sha256": "993959b0ea926abc939669a5e583c0f1b70d70c8bda989e55de8fa648f2491a9",
+    "note": "alpha統計含裝飾，不等於幾何框邊界；不能每次用動態bbox對齊三態"
+  }
+]

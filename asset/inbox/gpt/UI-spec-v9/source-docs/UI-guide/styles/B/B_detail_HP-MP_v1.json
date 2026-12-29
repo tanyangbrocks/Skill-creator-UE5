@@ -1,0 +1,37 @@
+{
+  "task": "B_detail_HP-MP_v1",
+  "item": "HP真實血液／MP閃電環局部",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create a SINGLE CLOSE-UP GAME UI COMPONENT concept, isolated on genuine TRANSPARENT BACKGROUND, no game scenery, no background gradient, no comparison sheet. STYLE B: exquisite lightweight aged handmade arcane artifact with incomprehensibly advanced energy geometry. Very slender satin aged bronze / warm palladium-copper physical segmented openwork frame, finely chased microengraving, gentle worn edge highlights, delicate incised upper-right RUYI CLOUD gesture. NOT chunky medal, heavy ornate gold, plastic neon rim or thick shadow. A thin independent inner geometric light layer, faint projected grid and small energy bridges across structural gaps make advanced technology visible. Main colors midnight indigo/violet membranes, warm peach-orange micro accents, subtle pale cyan-white technology. Fine craft and energy both clearly visible, practical readable game interface, frontal view, entire component uncropped including all glow. INPUT1 supplies current overall HUD context and placement only, INPUT2 supplies APPROVED material/geometry style only; do not copy NPC radial menu or labels. TASK: One ROUND combined HEALTH / MANA HUD gauge, large centered close-up. INNER HP DISC contains realistically rendered deep crimson BLOOD AS LIQUID at about 65 percent capacity: visibly HORIZONTAL FREE SURFACE with broad rolling meniscus wave and small surface ripples, rich ruby/dark-red thickness, reflected light and slight internal swirling, convincing viscous liquid, not red flat fill, red crystal, fire, smoke, or red lightning. Dark empty upper chamber clearly above liquid surface so wave is obvious. No gore, wounds, body parts or spatter: blood is contained entirely inside a clean sealed magical circular aperture. OUTER MP SLOT is a DISTINCT ANNULAR CHANNEL surrounding the HP chamber, separated by a visible fine physical ring; roughly 75 percent of annulus contains living luminous blue-violet ELECTRICAL ENERGY, branching tiny cyan-white LIGHTNING THREADS running tangentially around the ring, denser plasma glow in occupied arc, other 25 percent remains dark clear channel so gauge quantity is legible. No electricity crosses HP liquid or leaves frame wildly. Fine segmented outer frame has delicate hand engraving and tiny upper-right ruyi hook, some floating microticks beyond inner ring, no giant decorative dial. Preserve strong separation red blood center vs blue-electric mana outer annulus. Very fine rim, energy capacity boundaries clear. No big HP MP letters or numerical readout over art. This is STATIC keyframe appearance suggesting rolling blood and moving electric currents; not an animation deliverable. Transparent exterior, no square backplate.",
+  "style_ref": "../../STYLE-B.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "獨立局部美術示意；有alpha通道，未拆框/填充/遮罩；動態效果尚未實作。",
+  "source": null,
+  "reference_images": [
+    "B_10_hud-explore.png",
+    "B_NPC_basis.png"
+  ],
+  "dimensions": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "sha256": "a3ebc33e9d121ed38a653db833cb654836aad56103626011a0efb6f4cfbb0207",
+  "source_generated_filename": "exec-e4685651-8d21-4ced-a50c-fc8527ea8671.png",
+  "style": "Style B",
+  "generation_arguments": {
+    "transparent_background": true
+  },
+  "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。",
+  "alpha_validation": {
+    "range": [
+      0,
+      255
+    ],
+    "fully_transparent_pixels": 662018,
+    "partial_alpha_pixels": 910154,
+    "center_alpha": 252
+  }
+}

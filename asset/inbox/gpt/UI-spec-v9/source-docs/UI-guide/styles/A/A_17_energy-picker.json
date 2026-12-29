@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-17_energy-picker",
+  "item": "技能編輯器：能量類型選擇",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Same full skill-editor family with TWO stacked nodes, selected upper energy node 意道 and lower execution with sword action chips. Left NINE-item library including 改造. Right 8能力點, MP消耗20, 沒有錯誤, summary 意道能量／戰技發動・劍技發動. OPEN MP/ENERGY TYPE PICKER anchored immediately to RIGHT of upper node: THREE columns by SIX rows, same 18 labels and distinct emblems: 武道 仙道 法道 / 意道 魂道 詭道 / 魔法 妖力 奧術 / 神聖力 源能 星能 / 技能 職業 超能 / 神力 概念 導能. Selected 意道 marked clearly. Picker is dark translucent projected energy sheet with subtle mesh and tiny upper-right ruyi curl, not old opaque mustard-yellow block. Existing toolbar, reset, save retained. Straight vertical laser-electric connection between nodes. Open dream background and only edge mist.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/17_energy-picker.webp",
+  "reference_images": [
+    "../../sources/17_energy-picker.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1586,
+    992
+  ],
+  "mode": "RGB",
+  "sha256": "8bdffd59dfde4a5a383f4f9c724da96d46d281b0613319da8991dddd1a8b07bb",
+  "source_generated_filename": "exec-63dd6407-82e3-4ed9-836d-563a3aa748a5.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}

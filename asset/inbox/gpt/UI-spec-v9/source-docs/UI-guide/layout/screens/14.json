@@ -1,0 +1,320 @@
+{
+  "id": "14",
+  "name": "T個人資訊",
+  "style": "A",
+  "reference": "styles/A/A_14_personal-panel.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "t_panel",
+      "label": "T面板A範圍",
+      "parent": "root",
+      "rect": [
+        32,
+        24,
+        1856,
+        1152
+      ],
+      "kind": "container",
+      "z": 20,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "t_header",
+      "label": "T頂部頁籤列",
+      "parent": "t_panel",
+      "rect": [
+        0,
+        0,
+        1856,
+        76
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "tab_0",
+      "label": "個人資訊面板",
+      "parent": "t_header",
+      "rect": [
+        24,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_1",
+      "label": "職業能力",
+      "parent": "t_header",
+      "rect": [
+        276,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_2",
+      "label": "技能創建空間",
+      "parent": "t_header",
+      "rect": [
+        528,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_3",
+      "label": "內部空間",
+      "parent": "t_header",
+      "rect": [
+        780,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_0",
+      "label": "引導",
+      "parent": "t_header",
+      "rect": [
+        1556,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_1",
+      "label": "圖鑑",
+      "parent": "t_header",
+      "rect": [
+        1652,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_2",
+      "label": "設定",
+      "parent": "t_header",
+      "rect": [
+        1748,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "stats_panel",
+      "label": "個人資訊內容框",
+      "parent": "t_panel",
+      "rect": [
+        24,
+        104,
+        344,
+        476
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "stats_text",
+      "label": "既有角色數值",
+      "parent": "stats_panel",
+      "rect": [
+        20,
+        24,
+        304,
+        428
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "reserved",
+      "label": "其餘內容空間，不添功能",
+      "parent": "t_panel",
+      "rect": [
+        392,
+        104,
+        1440,
+        1024
+      ],
+      "kind": "reserved",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    }
+  ],
+  "notes": [
+    "數值區使用垂直捲動以容納完整資料；不縮成不可讀小字。空白區不是新增人物／雷達圖的授權。"
+  ]
+}

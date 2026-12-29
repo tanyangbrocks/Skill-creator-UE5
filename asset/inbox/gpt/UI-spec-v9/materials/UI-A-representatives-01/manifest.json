@@ -1,0 +1,556 @@
+{
+  "task": "UI-A-representatives-01",
+  "designs": 7,
+  "generation_calls": 8,
+  "date": "2026-12-29",
+  "entries": [
+    {
+      "id": "A01_cloud_body",
+      "label": "橫向雲帶",
+      "raw": "sources/A01_cloud_body_v1.png",
+      "asset": "assets/A01_cloud_body.png",
+      "source_crop_xywh": [
+        0,
+        220,
+        2172,
+        272
+      ],
+      "source_size": [
+        2172,
+        724
+      ],
+      "asset_size": [
+        2172,
+        272
+      ],
+      "qa": {
+        "size": [
+          2172,
+          724
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 253,
+        "alpha_zero_pixels": 1258566,
+        "low_alpha_1_to_7_pixels": 68705,
+        "alpha_bbox_16_xyxy": [
+          0,
+          293,
+          2172,
+          418
+        ],
+        "alpha_bbox_40_xyxy": [
+          0,
+          295,
+          2172,
+          415
+        ],
+        "sha256": "29faabf7d8e67fb07110831101607fe54229fc1b6168fa8071c7c2886a285528",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0,
+        "repeatX_edge_test": {
+          "exact_RGBA_equal": false,
+          "active_rows": 109,
+          "active_premult_rgb_MAE_0_255": 16.871019967620075,
+          "max_premult_rgb_error_0_255": 96.46274509803922,
+          "max_alpha_error_0_255": 61,
+          "mirror_boundary_identical_by_mapping": true,
+          "note": "原圖左右非像素一致；Mirror循環邊值相同但方向反轉、重複感仍待接受；不等於原生單向無縫。"
+        }
+      },
+      "status": "Repeat-X未達像素一致；可測Mirror循環替代，非原生無縫驗收通過",
+      "uv_rect": [
+        0,
+        0.30386740331491713,
+        1,
+        0.6795580110497238
+      ],
+      "asset_sha256": "38059fe29bf211ab61d35c20fd65ef81d54724a18b6a448e29048b23be935829"
+    },
+    {
+      "id": "A02_cloud_head_left",
+      "label": "左側捲曲雲頭",
+      "raw": "sources/A02_cloud_head_left_v1.png",
+      "asset": "assets/A02_cloud_head_left.png",
+      "source_crop_xywh": [
+        24,
+        180,
+        1750,
+        500
+      ],
+      "source_size": [
+        1774,
+        887
+      ],
+      "asset_size": [
+        1750,
+        500
+      ],
+      "qa": {
+        "size": [
+          1774,
+          887
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 253,
+        "alpha_zero_pixels": 1252856,
+        "low_alpha_1_to_7_pixels": 41023,
+        "alpha_bbox_16_xyxy": [
+          33,
+          204,
+          1774,
+          659
+        ],
+        "alpha_bbox_40_xyxy": [
+          36,
+          204,
+          1774,
+          657
+        ],
+        "sha256": "441507520a010b609fe9184e56baf4e4f38bff1b072010181c0f853a86f1be0f",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0
+      },
+      "status": "候選；待使用者與引擎驗收",
+      "uv_rect": [
+        0.013528748590755355,
+        0.20293122886133033,
+        1,
+        0.7666290868094702
+      ],
+      "asset_sha256": "0664ad63bf1c33aa5d685a8ff1edc5f6dc92558ceee4c7e967c3b41d3a86599e"
+    },
+    {
+      "id": "A03_mist_tile",
+      "label": "橫向霧條",
+      "raw": "sources/A03_mist_tile_v1.png",
+      "asset": "assets/A03_mist_tile.png",
+      "source_crop_xywh": [
+        0,
+        225,
+        2172,
+        272
+      ],
+      "source_size": [
+        2172,
+        724
+      ],
+      "asset_size": [
+        2172,
+        272
+      ],
+      "qa": {
+        "size": [
+          2172,
+          724
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 235,
+        "alpha_zero_pixels": 1200320,
+        "low_alpha_1_to_7_pixels": 127155,
+        "alpha_bbox_16_xyxy": [
+          0,
+          283,
+          2172,
+          440
+        ],
+        "alpha_bbox_40_xyxy": [
+          0,
+          285,
+          2172,
+          427
+        ],
+        "sha256": "1c09d049230c8d238f70bf8ca6c7e9aad00de310a58087085ccff326adcf4a23",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0,
+        "repeatX_edge_test": {
+          "exact_RGBA_equal": false,
+          "active_rows": 135,
+          "active_premult_rgb_MAE_0_255": 9.059540062938755,
+          "max_premult_rgb_error_0_255": 26.945098039215683,
+          "max_alpha_error_0_255": 32,
+          "mirror_boundary_identical_by_mapping": true,
+          "note": "原圖左右非像素一致；Mirror循環邊值相同但方向反轉、重複感仍待接受；不等於原生單向無縫。"
+        }
+      },
+      "status": "Repeat-X未達像素一致；可測Mirror循環替代，非原生無縫驗收通過",
+      "uv_rect": [
+        0,
+        0.31077348066298344,
+        1,
+        0.68646408839779
+      ],
+      "asset_sha256": "684f600578a2d3e2b8c9474860ba3348de891e7365ed8f6ebef52d114d523c3e"
+    },
+    {
+      "id": "A04_cloud_density",
+      "label": "灰階雲密度圖",
+      "raw": "sources/A04_cloud_density_v1.png",
+      "asset": "assets/A04_cloud_density.png",
+      "source_crop_xywh": [
+        0,
+        222,
+        2172,
+        272
+      ],
+      "source_size": [
+        2172,
+        724
+      ],
+      "asset_size": [
+        2172,
+        272
+      ],
+      "qa": {
+        "size": [
+          2172,
+          724
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 253,
+        "alpha_zero_pixels": 1275582,
+        "low_alpha_1_to_7_pixels": 70609,
+        "alpha_bbox_16_xyxy": [
+          0,
+          291,
+          2172,
+          424
+        ],
+        "alpha_bbox_40_xyxy": [
+          0,
+          296,
+          2172,
+          422
+        ],
+        "sha256": "f7810e01960cf775d154d5e0bf72059c4b664e0773ada4a29c08020a98e03ab3",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0,
+        "repeatX_edge_test": {
+          "exact_RGBA_equal": false,
+          "active_rows": 100,
+          "active_premult_rgb_MAE_0_255": 72.49981699346405,
+          "max_premult_rgb_error_0_255": 163.73333333333335,
+          "max_alpha_error_0_255": 193,
+          "mirror_boundary_identical_by_mapping": true,
+          "note": "原圖左右非像素一致；Mirror循環邊值相同但方向反轉、重複感仍待接受；不等於原生單向無縫。"
+        },
+        "visible_rgb_channel_spread_max": 32
+      },
+      "status": "Repeat-X未達像素一致；可測Mirror循環替代，非原生無縫驗收通過",
+      "uv_rect": [
+        0,
+        0.30662983425414364,
+        1,
+        0.6823204419889503
+      ],
+      "density_channel": "讀取dot(RGB,[.2126,.7152,.0722])*Alpha；資料圖輸出見density-R8.png。此圖不是A01的逐像素配準遮罩，初測請獨立驅動。",
+      "data_asset": "assets/A04_density_R8.png",
+      "data_size": [
+        2172,
+        272
+      ],
+      "data_note": "單通道密度資料，黑=零密度；不是畫面背景。linear luminance(RGB)*Alpha，sRGB=false，直接讀R不可再乘Alpha。",
+      "grayscale_alpha_asset": "assets/A04_density_RGBA.png",
+      "grayscale_alpha_note": "精確灰階RGB，保留原alpha，僅資料通道轉換；與原生成RGBA分開保存。",
+      "asset_sha256": "548bffe1d1ab2f569ba7b6254d87e7ddb8a509f0c3dc18ce7f05f1bcf8ac5d54",
+      "data_asset_info": {
+        "size": [
+          2172,
+          272
+        ],
+        "mode": "L",
+        "sha256": "6f3296d3562e8cb69a1e0c8a23aa016f110009d0e40fa6b4383a5ab8034ba2a2"
+      },
+      "grayscale_alpha_asset_info": {
+        "size": [
+          2172,
+          272
+        ],
+        "mode": "RGBA",
+        "sha256": "1d221c4406daf43989d6ee20907c4155c2483045a605a219b1aa5822b3ce8f22"
+      }
+    },
+    {
+      "id": "A05_ruyi_corner",
+      "label": "右上小如意雲紋",
+      "raw": "sources/A05_ruyi_corner_v2.png",
+      "asset": "assets/A05_ruyi_corner.png",
+      "source_crop_xywh": [
+        112,
+        180,
+        1620,
+        485
+      ],
+      "source_size": [
+        1894,
+        830
+      ],
+      "asset_size": [
+        1620,
+        485
+      ],
+      "qa": {
+        "size": [
+          1894,
+          830
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 255,
+        "alpha_zero_pixels": 1369260,
+        "low_alpha_1_to_7_pixels": 21619,
+        "alpha_bbox_16_xyxy": [
+          138,
+          197,
+          1708,
+          642
+        ],
+        "alpha_bbox_40_xyxy": [
+          139,
+          198,
+          1707,
+          642
+        ],
+        "sha256": "fd3212656d61510f1062de1cc7de2a3fa325089dfda52845029df96e27f57e47",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0
+      },
+      "status": "候選；待使用者與引擎驗收",
+      "uv_rect": [
+        0.059134107708553325,
+        0.21686746987951808,
+        0.914466737064414,
+        0.8012048192771084
+      ],
+      "proof_targets": [
+        [
+          64,
+          28
+        ],
+        [
+          96,
+          42
+        ],
+        [
+          128,
+          56
+        ]
+      ],
+      "asset_sha256": "3f4473c1b13c684a52bba287c86b294ea96831b25d78fa7b96919f33959a9e90"
+    },
+    {
+      "id": "A06_node_short",
+      "label": "短節點本體",
+      "raw": "sources/A06_node_short_v1.png",
+      "asset": "assets/A06_node_short.png",
+      "source_crop_xywh": [
+        80,
+        180,
+        1630,
+        540
+      ],
+      "source_size": [
+        1774,
+        887
+      ],
+      "asset_size": [
+        1630,
+        540
+      ],
+      "qa": {
+        "size": [
+          1774,
+          887
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 253,
+        "alpha_zero_pixels": 1091228,
+        "low_alpha_1_to_7_pixels": 221597,
+        "alpha_bbox_16_xyxy": [
+          116,
+          215,
+          1653,
+          680
+        ],
+        "alpha_bbox_40_xyxy": [
+          128,
+          223,
+          1646,
+          670
+        ],
+        "sha256": "a0573a432520b625315a346041fcd427fbb3cba5d4ef095662d7f6b9afa4f7cb",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0
+      },
+      "status": "候選；待使用者與引擎驗收",
+      "uv_rect": [
+        0.04509582863585118,
+        0.20293122886133033,
+        0.963923337091319,
+        0.8117249154453213
+      ],
+      "nine_slice_source_LTRB": [
+        370,
+        140,
+        520,
+        140
+      ],
+      "proof_targets": [
+        [
+          360,
+          120
+        ],
+        [
+          560,
+          120
+        ]
+      ],
+      "proof_slices": [
+        {
+          "target": [
+            360,
+            120
+          ],
+          "path": "proofs/A06_node_short_360x120.png",
+          "q": 0.2222222222222222,
+          "fixed_margins_source": [
+            370,
+            140,
+            520,
+            140
+          ]
+        },
+        {
+          "target": [
+            560,
+            120
+          ],
+          "path": "proofs/A06_node_short_560x120.png",
+          "q": 0.2222222222222222,
+          "fixed_margins_source": [
+            370,
+            140,
+            520,
+            140
+          ]
+        }
+      ],
+      "asset_sha256": "e5461bbfac66e0afa934563f320b967d3fe70d071312a78687130096449368e6"
+    },
+    {
+      "id": "A07_button_primary",
+      "label": "主按鈕底框",
+      "raw": "sources/A07_button_primary_v1.png",
+      "asset": "assets/A07_button_primary.png",
+      "source_crop_xywh": [
+        32,
+        140,
+        2108,
+        450
+      ],
+      "source_size": [
+        2172,
+        724
+      ],
+      "asset_size": [
+        2108,
+        450
+      ],
+      "qa": {
+        "size": [
+          2172,
+          724
+        ],
+        "mode": "RGBA",
+        "alpha_min": 0,
+        "alpha_max": 253,
+        "alpha_zero_pixels": 1223188,
+        "low_alpha_1_to_7_pixels": 131797,
+        "alpha_bbox_16_xyxy": [
+          54,
+          171,
+          2119,
+          557
+        ],
+        "alpha_bbox_40_xyxy": [
+          60,
+          176,
+          2113,
+          550
+        ],
+        "sha256": "aebe37dd978e5aca50c16c126f3cb663e3ea07ced250fe54225ca93ed2784163",
+        "engine_verified": false,
+        "crop_loss_alpha_ge16_pixels": 0
+      },
+      "status": "候選；待使用者與引擎驗收",
+      "uv_rect": [
+        0.014732965009208104,
+        0.19337016574585636,
+        0.9852670349907919,
+        0.8149171270718232
+      ],
+      "nine_slice_source_LTRB": [
+        300,
+        80,
+        300,
+        80
+      ],
+      "proof_targets": [
+        [
+          220,
+          56
+        ],
+        [
+          360,
+          56
+        ]
+      ],
+      "proof_slices": [
+        {
+          "target": [
+            220,
+            56
+          ],
+          "path": "proofs/A07_button_primary_220x56.png",
+          "q": 0.12444444444444444,
+          "fixed_margins_source": [
+            300,
+            80,
+            300,
+            80
+          ]
+        },
+        {
+          "target": [
+            360,
+            56
+          ],
+          "path": "proofs/A07_button_primary_360x56.png",
+          "q": 0.12444444444444444,
+          "fixed_margins_source": [
+            300,
+            80,
+            300,
+            80
+          ]
+        }
+      ],
+      "asset_sha256": "8dd14d45e6076b905c747b9006fcf2eb77fe9591b820884a2cc1b0d103121f70"
+    }
+  ],
+  "scope": "只驗證七個代表素材，不是Style A全套或整頁還原完成",
+  "runtime_defaults": {
+    "color_textures_sRGB": true,
+    "density_R8_sRGB": false,
+    "density_R8_note": "linear luminance times alpha, no additional alpha multiplication",
+    "addressing": "條帶優先試Mirror-X，Y Clamp；單向Repeat-X未通過；UI框ClampXY",
+    "proof_alpha": "靜態樣張沿用來源原alpha；沒有套噪點清理",
+    "suggested_alpha_noise_floor": "實機若有殘點可測smoothstep(8/255,24/255,A)，未套入交付PNG／樣張"
+  },
+  "newly_authored_geometry": "樣張中網格、圓環、細框與文字由程式畫，不是新增生成素材",
+  "source_crop_note": "取樣框約8:1；2172x272原生取樣，非聲稱生成器原生輸出2048x256"
+}

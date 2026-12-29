@@ -1,0 +1,25 @@
+{
+  "task": "UI-expansion-02_character-select",
+  "item": "選擇角色",
+  "tool": "ChatGPT image generation",
+  "tool_version": "待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE full-screen polished visual reskin mockup. Input 1 is the ORIGINAL SCREEN: preserve its actual functions, displayed information and broad placement. Input 2 is the APPROVED STYLE: match its deep ultramarine + magenta + orange glow, textured Chinese ink feibai / curling ruyi brush gestures, precise impossible geometric light, virtual projection mesh, translucent nonphysical fields. No metal, no thick physical frames, no ordinary gold medieval borders, no generic neon cyberpunk dashboard. Readable Traditional Chinese labels. Right-upper small ruyi ink curl on relevant components, particle and glow kept subordinate. Do not copy the STYLE reference's skill-editor layout onto different screens. Do not invent gameplay data or controls. No browser chrome, no outer comparison board, one individual screenshot. TASK: Preserve 選擇角色 heading upper left, one wide selectable row near top with 旅者 LV1, separate delete icon at far right, 創建角色 at bottom left. Vast open central consciousness-space, subtle distant constellation contour and floating precise geometry; no invented character portrait, extra characters, new controls or stats. A thin ethereal list surface with a small ruyi flourish at upper right and very faint projection grid. Delete icon must be a clear trash icon, not the original missing-font replacement symbol.",
+  "style_ref": "../../STYLE-A.md",
+  "license_note": "待確認：未查證當期工具商用條款；使用者提供的截圖作為編輯輸入。",
+  "notes": "風格示意，未經使用者逐張核准；生成文字、數字、排列與場景保真度須比對原圖，不作功能規格。",
+  "source": "../../sources/02_character-select.webp",
+  "reference_images": [
+    "../../sources/02_character-select.webp",
+    "A_editor-basis.png"
+  ],
+  "dimensions": [
+    1588,
+    991
+  ],
+  "mode": "RGB",
+  "sha256": "85c8ae43fdf3166f887fd835e8b05e44d7b23078772795190966d582cf9c77ac",
+  "source_generated_filename": "exec-e5e3dbce-3490-4275-8757-0ce57fa6bf1f.png",
+  "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+  "style": "Style A"
+}
