@@ -38,7 +38,7 @@ void USpellGroupWidget::NativeOnInitialized()
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
     Panel->SetPadding(FMargin(14.f, 10.f));
-    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(90.f, 135.f, 120.f, 75.f), 0.5f, 50.f);
+    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(224.f, 158.f, 224.f, 90.f), 0.4f, 50.f);
     if (Framed != Panel) Panel->SetPadding(FMargin(26.f, 48.f, 30.f, 28.f));
     Root->AddChild(Framed);
     PinCenterGroup(Framed, FVector2D(120.f, 130.f));

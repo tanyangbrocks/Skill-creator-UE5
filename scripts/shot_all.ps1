@@ -33,7 +33,8 @@ function Cmp($game,$refp,$out){
 foreach($it in $list){
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
   $png=Join-Path $OutDir ($it[0]+".png")
-  & "$PSScriptRoot\_shot.ps1" -Out (Resolve-Path $OutDir).Path"\"$($it[0]).png -ExtraArgs $it[1] -Wait $it[2] -Keys $it[3] | Out-Null
+  $full=Join-Path (Resolve-Path $OutDir).Path ($it[0]+".png")
+  & "$PSScriptRoot\_shot.ps1" -Out $full -ExtraArgs $it[1] -Wait $it[2] -Keys $it[3] | Out-Null
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process
   $ok=Test-Path $png
   $refp= if($it[4]){ Join-Path $ref $it[4] } else { "" }
@@ -44,7 +45,8 @@ foreach($it in $list){
 foreach($pg in 0..3){
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
   $n="panel$pg"; $png=Join-Path $OutDir "$n.png"
-  & "$PSScriptRoot\_shot.ps1" -Out (Resolve-Path $OutDir).Path"\$n.png" -ExtraArgs "-AutoStart -PanelPage=$pg -OpenPanel=t" -Wait 140 -Keys @() | Out-Null
+  $full=Join-Path (Resolve-Path $OutDir).Path "$n.png"
+  & "$PSScriptRoot\_shot.ps1" -Out $full -ExtraArgs "-AutoStart -PanelPage=$pg -OpenPanel=t" -Wait 140 -Keys @() | Out-Null
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process
   $refp= if($pg -eq 0){"A\A_14_personal-panel.png"}elseif($pg -eq 2){"A\A_15_skill-space.png"}else{""}
   $ok=Test-Path (Join-Path $OutDir "$n.png")

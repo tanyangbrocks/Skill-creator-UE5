@@ -42,7 +42,7 @@ void UMapWidget::NativeOnInitialized()
     Root->SetBrush(MakeSolidBrush(FLinearColor(0.02f, 0.03f, 0.05f, 0.94f)));
     Root->SetPadding(FMargin(10.f));
     // B 風格地圖外框（GPT 純外框，九宮格；layout.json：邊距 260/240/520/180、透明留邊約 86 px、縮 0.4 倍）
-    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Root, TEXT("B_map_outer_nine_v1"), FVector2D(1722.f, 1294.f), FVector4(260.f, 240.f, 520.f, 180.f), 0.4f, 86.f);
+    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Root, TEXT("B_map_outer_nine_v1"), FVector2D(1722.f, 1294.f), FVector4(203.f, 347.f, 331.f, 247.f), 0.4f, 80.f);
     if (Framed != Root) Root->SetPadding(FMargin(64.f, 72.f, 64.f, 70.f));
     WidgetTree->RootWidget = Framed;
 

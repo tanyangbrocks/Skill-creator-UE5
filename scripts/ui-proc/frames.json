@@ -1,0 +1,98 @@
+{
+ "B_shape_outer_nine_v1": {
+  "size": [
+   612,
+   852
+  ],
+  "visible_bbox": [
+   60,
+   43,
+   552,
+   809
+  ],
+  "inset_ltrb": [
+   60,
+   43,
+   60,
+   43
+  ],
+  "nine_slice_ltrb": [
+   224,
+   158,
+   224,
+   90
+  ],
+  "stretch_x": [
+   224,
+   388
+  ],
+  "stretch_y": [
+   158,
+   762
+  ]
+ },
+ "B_map_outer_nine_v1": {
+  "size": [
+   1722,
+   1294
+  ],
+  "visible_bbox": [
+   86,
+   72,
+   1635,
+   1222
+  ],
+  "inset_ltrb": [
+   86,
+   72,
+   87,
+   72
+  ],
+  "nine_slice_ltrb": [
+   203,
+   347,
+   331,
+   247
+  ],
+  "stretch_x": [
+   203,
+   1391
+  ],
+  "stretch_y": [
+   347,
+   1047
+  ]
+ },
+ "B_npc_center_frame_v1": {
+  "size": [
+   1024,
+   1024
+  ],
+  "visible_bbox": [
+   51,
+   54,
+   972,
+   969
+  ],
+  "inset_ltrb": [
+   51,
+   54,
+   52,
+   55
+  ],
+  "nine_slice_ltrb": [
+   358,
+   359,
+   359,
+   360
+  ],
+  "stretch_x": [
+   358,
+   665
+  ],
+  "stretch_y": [
+   359,
+   664
+  ]
+ }
+}
