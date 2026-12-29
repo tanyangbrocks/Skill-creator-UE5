@@ -1,0 +1,48 @@
+{
+  "scope": "only three approved groups",
+  "font": "Noto Serif TC",
+  "group1": [
+    "orb_grid_600.png",
+    "orb_stars_600.png"
+  ],
+  "group2": [
+    "A20_button_finish_v1.png",
+    "A18_ruyi_tab_upper_v1.png",
+    "A21_outer_corner_v1.png",
+    "A19_ruyi_tab_lower_v1.png"
+  ],
+  "group3": [
+    "membrane_1024x512.png",
+    "grid_periodic_129.png",
+    "contour_1024x512.png"
+  ],
+  "technical_auxiliary": [
+    "membrane_mask_1024x512.png"
+  ],
+  "slice_LTRB": [
+    192,
+    96,
+    192,
+    96
+  ],
+  "star_centers": [
+    [
+      300,
+      60
+    ],
+    [
+      540,
+      300
+    ],
+    [
+      300,
+      540
+    ],
+    [
+      60,
+      300
+    ]
+  ],
+  "grid_recommendation": "fixed; A10 only rotates",
+  "UE_tested": false
+}

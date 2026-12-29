@@ -1,0 +1,84 @@
+[
+  {
+    "id": "A18_ruyi_tab_upper_v1",
+    "path": "/workspace/scratch/a417464251ba/generated_images/exec-9e449e21-c2a4-414f-a1bd-54d0df8df7f6.png",
+    "prompt": "Create ONE isolated tiny game UI ornamental brush flourish, a production sprite on genuinely transparent background. The attached reference is only the palette/Chinese ruyi brush family; simplify MUCH MORE for readability at actual 48-64 pixels wide. Wide 2:1 composition, single object centered with transparent padding. Orange/peach solid confident brush body with a tiny ivory ridge and restrained purple underside, no pink haze. Only ONE simple curl and one short thick tapered tail, large open interior negative space, 2-3 clean broad strokes maximum, no hairlines or dust. At 48px the main stroke should remain about 2-4px thick. No text, no frames, no nodes, no multiple icons, no background, no checkerboard. Do not draw an elaborate large cloud reduced into a blob. SPECIFIC ORIENTATION: upper-right corner flourish for a selected tab. A short horizontal tail enters from the LEFT along the LOWER portion of the sprite, rising into ONE compact inward spiral at the RIGHT UPPER end. Keep a distinct open eye inside the spiral, one very short secondary shoulder at most. The right/up silhouette is the focus.",
+    "processing": {
+      "crop": [
+        211,
+        166,
+        1362,
+        523
+      ],
+      "threshold": 32
+    }
+  },
+  {
+    "id": "A19_ruyi_tab_lower_v1",
+    "path": "/workspace/scratch/a417464251ba/generated_images/exec-c614d6b5-0f6b-435f-a5d2-737fbc83f694.png",
+    "prompt": "Create ONE isolated tiny game UI ornamental brush flourish, a production sprite on genuinely transparent background. The attached reference is only the palette/Chinese ruyi brush family; simplify MUCH MORE for readability at actual 48-64 pixels wide. Wide 2:1 composition, single object centered with transparent padding. Orange/peach solid confident brush body with a tiny ivory ridge and restrained purple underside, no pink haze. Only ONE simple curl and one short thick tapered tail, large open interior negative space, 2-3 clean broad strokes maximum, no hairlines or dust. At 48px the main stroke should remain about 2-4px thick. No text, no frames, no nodes, no multiple icons, no background, no checkerboard. Do not draw an elaborate large cloud reduced into a blob. SPECIFIC ORIENTATION: lower-right corner flourish for a selected tab. A short horizontal stroke enters from the LEFT along the UPPER portion, dips into ONE rounded clockwise curling hook at RIGHT LOWER end, then terminates inward. This is an independent lower-corner gesture, not an elaborate multi-cloud wave.",
+    "processing": {
+      "crop": [
+        336,
+        225,
+        1091,
+        470
+      ],
+      "threshold": 32
+    }
+  },
+  {
+    "id": "A20_button_finish_v1",
+    "path": "/workspace/scratch/a417464251ba/generated_images/exec-dcbe4de1-a9e1-4e77-980f-4137bf3b4a03.png",
+    "prompt": "ONE isolated tiny Chinese ruyi cloud brush finish for the lower edge of a fantasy UI button. Transparent background. Single short horizontal tapered orange brush stroke with ONE small open curl at right end, wide 4:1 silhouette, very simple and legible at 48 pixels wide, broad clean strokes no hairs, peach-orange highlight and restrained purple lower edge. No pink fog, no other decorations, no frame, no text, no background.",
+    "processing": {
+      "crop": [
+        201,
+        222,
+        1762,
+        295
+      ],
+      "threshold": 32
+    }
+  },
+  {
+    "id": "A21_outer_corner_v1",
+    "path": "/workspace/scratch/a417464251ba/generated_images/exec-de48e671-4b22-41d3-ae74-360fdf474bd0.png",
+    "prompt": "ONE isolated tiny Chinese ruyi cloud flourish for the outer right corner of a fantasy game UI button. Transparent background. Compact upright inward curl at right with short diagonal tail sweeping down-left, single open eye, only 2 broad clean strokes, orange peach highlight and purple underside. Clear silhouette readable at 48 pixels wide. No dust, no pink haze, no text, no frame, no other objects.",
+    "processing": {
+      "crop": [
+        311,
+        216,
+        962,
+        601
+      ],
+      "threshold": 32
+    }
+  },
+  {
+    "id": "A22_membrane_source_v1",
+    "path": "/workspace/scratch/a417464251ba/generated_images/exec-0623a77c-1b2b-479a-a4b2-5d7279b65fcf.png",
+    "prompt": "ONE isolated translucent magical projection membrane for fantasy game UI, on truly transparent background. Wide 2:1 horizontal curved sheet, subtle violet and deep purple light gradients with tiny restrained magenta edges, delicate soft volumetric tension and silky curved surface, extremely faint spacious center for future content, no opaque background. Left and right gently rounded symmetric ends, top and bottom middle almost straight. No border outline, no grids, no stars, no cloud curls, no nodes, no icons, no ports, NO text, no buttons. This is only a thin translucent curved energy film layer. Keep complete soft edges inside canvas. Orange magenta purple palette but predominantly deep violet, never pink cloud.",
+    "processing": {
+      "resize": [
+        1024,
+        512
+      ],
+      "alpha_threshold": 32,
+      "alpha_scale": 0.19,
+      "mask": "membrane_mask_1024x512.png",
+      "native_seamless": false
+    }
+  },
+  {
+    "technical_outputs": [
+      "orb_grid_600.png",
+      "orb_stars_600.png",
+      "grid_periodic_129.png",
+      "contour_1024x512.png",
+      "membrane_mask_1024x512.png"
+    ],
+    "method": "SVG rasterization and explicit RGBA construction; sphere strict radius alpha crop; not native generated art",
+    "proofs": "sharp composites of delivered layers; not imagegen"
+  }
+]

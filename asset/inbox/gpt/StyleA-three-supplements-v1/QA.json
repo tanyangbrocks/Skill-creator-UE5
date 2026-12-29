@@ -1,0 +1,50 @@
+{
+  "orb_grid_600.png": {
+    "size": [
+      600,
+      600
+    ],
+    "border_alpha_max": 0,
+    "outside_r238_alpha_max": 0
+  },
+  "orb_stars_600.png": {
+    "size": [
+      600,
+      600
+    ],
+    "border_alpha_max": 0
+  },
+  "grid_edges": {
+    "left_right_RGBA_maxdiff": 0,
+    "top_bottom_RGBA_maxdiff": 0,
+    "period_pixels": 128
+  },
+  "status": "離線檢查完成；UE未驗收",
+  "files": {
+    "reuse/A10_orb_interior_circle_600_v2.png": "8a8a908653c83d408f9452254c14fce7168c2e393f96c8a63d032e0da6082205",
+    "reuse/A09_orb_ring_600_v2.png": "5b63772e50fddfda5d998b23685a7c69e4b1ee0d154f909474ddf9d87174974a",
+    "reuse/A11_plus_128_v2.png": "1a853d6d201691e621aa3e3df559319d309507ff1fd4b3e171dedf27878b2d80",
+    "proofs/membrane_360x120.png": "05422eeea6f10fdddd1a5f8fba4a6bb26fb4dc4a2d96d172462274741e15285d",
+    "proofs/small_finishes_48_64.png": "0946b83eb51933fafa33c67e7a13a574dd39c7058c19c6a43e89ff65ec07d196",
+    "proofs/orb_D140.png": "1fe4b89f465e47f1ffe96c68a753babb7bae21c10d177348ad5c50b31e401424",
+    "proofs/grid_3x3.png": "4d7a017b69cbb33f543a30e41379d89b04dbb86c296d3f122423c7ffb29c6d76",
+    "proofs/membrane_560x120.png": "c1c93949d545423ec31cc9006358651d745f026a2080839ed8a8bf3d411cf472",
+    "proofs/orb_D280.png": "24ec34c234584d445cdd7fb8e1b68737c8df90da6fc2d1a8689db8a19aceed1c",
+    "proofs/membrane_360x240.png": "d3544fae73cc13463550f2c7a841d03749a42be94020963d0b2e75f8e305a691",
+    "sources/A20_button_finish_v1.png": "0c9dc6f99146b1aed590e61650c1f6a49805e3bb389dbf595ffaabb719ce3ef0",
+    "sources/A18_ruyi_tab_upper_v1.png": "a2120b846c1bc5c1c54ff35a9a1bbb2ab0bb7b7322be0286ef4ec4e5030e67f8",
+    "sources/A22_membrane_source_v1.png": "ecf4ac1afaf5d58ea5d720340cbd86a6daae6532f28eedcb2aad3dfafb1d9965",
+    "sources/A21_outer_corner_v1.png": "7bcebd4fd59993bf90bd681017d8091533b258a5ac3087c7b146e87a6fafea62",
+    "sources/A19_ruyi_tab_lower_v1.png": "b6573ce00ba618855b6ba797dfc78f0840ad4fc4f381dfae337c586c4901587c",
+    "assets/A20_button_finish_v1.png": "93c167510c24129a29b459f4bf6557f42938fcc6ff6e2fc1ad643c375ff24c07",
+    "assets/A18_ruyi_tab_upper_v1.png": "0b10732228600f50a9d6296b17e4988a60c4605ad1447edf01bd61776c569deb",
+    "assets/membrane_1024x512.png": "081e616ad2270ee1b0c5f46d74224f8b624e06f84bc4d42c6c07415b2df71285",
+    "assets/membrane_mask_1024x512.png": "8095688444d82b5410fda22c2061883fe0d3c721c5b61a58171f1816026d2c93",
+    "assets/grid_periodic_129.png": "6539f11115fc899117040d31da16572c7b3cf075ace44d7d4b20affefe5a005b",
+    "assets/orb_grid_600.png": "737391687089f0b265bddc7b0dcbb4d732c1167b5b57fdd0991e592ee9a26d98",
+    "assets/orb_stars_600.png": "ce8c2bdd5e6c24ee7f04b0062c99bc100bf3bf9056167bd466035f53ed7d4709",
+    "assets/contour_1024x512.png": "b139971e9e45f12fbbd7bf82ca85dfca3903269a4e6fa1207243107309703a3e",
+    "assets/A21_outer_corner_v1.png": "4e97b8560942d30d6247537aae0cb15903168b4ed906e48b39f2ed0435d73ebe",
+    "assets/A19_ruyi_tab_lower_v1.png": "727d61f4e47043c81dc80800787e30eabcd7dc8898d46eeb6519dc7d49f93833"
+  }
+}
