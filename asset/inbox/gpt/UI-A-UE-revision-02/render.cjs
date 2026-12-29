@@ -1,0 +1,21 @@
+const fs=require('fs'),path=require('path'),sharp=require('sharp');const R=__dirname,M=JSON.parse(fs.readFileSync(path.join(R,'manifest.json')));const [body,head,button]=M.entries;
+const image=(f,x,y,w,h,extra='')=>`<image href="data:image/png;base64,${fs.readFileSync(path.join(R,f)).toString('base64')}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" ${extra}/>`;
+const text=(t,x,y,s=24)=>`<text x="${x}" y="${y}" font-family="Noto Sans CJK TC" font-size="${s}" fill="#f5e8d5">${t}</text>`;
+const svg=(c,w,h,bg=true)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${bg?`<rect width="${w}" height="${h}" fill="#0b0823"/>`:''}${c}</svg>`;
+async function render(n,c,w,h,bg=true){let s=svg(c,w,h,bg);fs.writeFileSync(path.join(R,'proofs',n+'.svg'),s);await sharp(Buffer.from(s)).png().toFile(path.join(R,'proofs',n+'.png'))}
+async function nine(w,h){const [sw,sh]=button.size,[l,t,r,b]=button.nine_slice_LTRB_source_px,q=h/sh,sx=[0,l,sw-r,sw],sy=[0,t,sh-b,sh],dx=[0,l*q,w-r*q,w],dy=[0,t*q,h-b*q,h];let list=[];for(let y=0;y<3;y++)for(let x=0;x<3;x++){const left=Math.round(dx[x]),top=Math.round(dy[y]);list.push({left,top,input:await sharp(path.join(R,button.asset)).extract({left:sx[x],top:sy[y],width:sx[x+1]-sx[x],height:sy[y+1]-sy[y]}).resize(Math.round(dx[x+1])-left,Math.round(dy[y+1])-top).png().toBuffer()})}return sharp({create:{width:w,height:h,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(list).png().toBuffer()}
+(async()=>{
+for(const e of M.entries){const [left,top,width,height]=e.crop_xywh;await sharp(path.join(R,e.source)).extract({left,top,width,height}).png().toFile(path.join(R,e.asset))}
+for(const w of [220,360]){fs.writeFileSync(path.join(R,`proofs/button_${w}x72_frame.png`),await nine(w,72));let c=image(`proofs/button_${w}x72_frame.png`,0,0,w,72)+`<text x="${w/2}" y="44.5" text-anchor="middle" font-family="Noto Sans CJK TC" font-size="24" fill="#f5e8d5">進入遊戲</text>`;await render(`button_${w}x72_text24`,c,w,72,false)}
+let c=text('按鈕實際高度72／字級24',32,40,28)+text('無獨立端部裝飾；基本框線不算裝飾。下列框皆以同份64/44/64/44切片產生。',32,80,18);
+c+=image('proofs/button_220x72_text24.png',40,140,220,72)+image('proofs/button_360x72_text24.png',340,140,360,72)+text('220 × 72',40,248,20)+text('360 × 72',340,248,20);
+c+=`<rect x="64" y="164" width="172" height="24" fill="none" stroke="#6bd6ca" stroke-dasharray="3 3"/><rect x="364" y="164" width="312" height="24" fill="none" stroke="#6bd6ca" stroke-dasharray="3 3"/>`+text('虛線：文字安全區。保留幾何與真文字，不以整張有字圖作按鈕資產。',32,310,18);await render('01-buttons-72',c,800,350);
+c=text('厚雲帶：直接三連 vs 鏡射三連',28,40,28)+text('左右邊界仍非像素一致；建議沿用已實測的Mirror模式再驗證新版。',28,80,19);
+for(let row=0;row<2;row++){let y=140+row*210;c+=text(row?'Mirror-X（A／鏡像A／A）':'Repeat-X原樣',28,y-20,20);for(let i=0;i<3;i++){const x=40+i*400;if(row&&i%2)c+=image(body.asset,0,y,400,400*300/1774,`transform="translate(${x+400},0) scale(-1,1)"`);else c+=image(body.asset,x,y,400,400*300/1774)}for(let x of [440,840])c+=`<line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+82}" stroke="#5ad5d4" stroke-dasharray="3 3"/>`}await render('02-cloud-repeat',c,1280,500);
+// Match visible attachment-neck thickness using measured alpha>=40 cross-sections.
+const qb=600/body.size[0],qh=qb*body.right_neck_alpha40.height/head.left_neck_alpha40.height,bodyY=210,joinY=bodyY+body.right_neck_alpha40.mid*qb,hy=joinY-head.left_neck_alpha40.mid*qh;
+M.attachment_fixture={body_rect:[40,bodyY,600,body.size[1]*qb],right_head_rect:[600,hy,head.size[0]*qh,head.size[1]*qh],body_neck_height:body.right_neck_alpha40.height*qb,head_neck_height:head.left_neck_alpha40.height*qh,note:'以alpha40輪廓高度對齊；40px交疊、未作淡化或顏色補接，非UE結果'};
+c=text('新版厚雲身與獨立右捲頭',28,40,28)+text('接頸依alpha40高度配準，不直接給兩圖相同縮放；左圖保留既有UE通過版本。',28,80,18)+image(body.asset,40,bodyY,600,body.size[1]*qb)+image(head.asset,600,hy,head.size[0]*qh,head.size[1]*qh);
+c+=text('左右造型對照：舊左端／新右端（不是鏡射）',28,430,22)+image('references/A02_left_v1_UE-tested.png',40,470,500,143)+image(head.asset,650,450,500,head.size[1]*500/head.size[0]);await render('03-right-head-join',c,1180,690);
+fs.writeFileSync(path.join(R,'manifest.json'),JSON.stringify(M,null,2));console.log('three assets and 72px button / repeat / neck-alignment proofs rendered')
+})().catch(e=>{console.error(e);process.exit(1)});

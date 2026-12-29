@@ -1,0 +1,45 @@
+{
+  "new_designs": 3,
+  "generation_calls": 3,
+  "crop_matches_source": true,
+  "no_alpha_ge16_crop_loss": true,
+  "button_static_checks": [
+    {
+      "size": [
+        220,
+        72
+      ],
+      "text_linebox": [
+        24,
+        24,
+        172,
+        24
+      ],
+      "max_frame_alpha_in_text_safe_area": 0
+    },
+    {
+      "size": [
+        360,
+        72
+      ],
+      "text_linebox": [
+        24,
+        24,
+        312,
+        24
+      ],
+      "max_frame_alpha_in_text_safe_area": 0
+    }
+  ],
+  "button_end_ornaments_height": 0,
+  "button_ornament_maximum": 43.2,
+  "cloud_native_repeat_exact": false,
+  "old_UE_feedback_recorded_as_user_report": true,
+  "new_UE_tested": false,
+  "not_regenerated": [
+    "A03",
+    "A04",
+    "A05",
+    "A06"
+  ]
+}

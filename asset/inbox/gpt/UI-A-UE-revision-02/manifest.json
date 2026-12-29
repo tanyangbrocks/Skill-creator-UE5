@@ -1,0 +1,216 @@
+{
+  "version": "UE-revision-02",
+  "new_materials": 3,
+  "generation_calls": 3,
+  "entries": [
+    {
+      "id": "A01_cloud_body_v2",
+      "source": "sources/A01_cloud_body_v2.png",
+      "asset": "assets/A01_cloud_body_v2.png",
+      "source_size": [
+        1774,
+        887
+      ],
+      "crop_xywh": [
+        0,
+        294,
+        1774,
+        300
+      ],
+      "size": [
+        1774,
+        300
+      ],
+      "source_sha256": "4ece8be00b56dbb6c101a747cf36d1df71bba816df8631d9ec55a5b11ff8a09c",
+      "alpha_range": [
+        0,
+        255
+      ],
+      "crop_lost_alpha_ge16_pixels": 0,
+      "status": "本輪新候選，待UE實測",
+      "repeat_test": {
+        "exact_rgba_match": false,
+        "active_premult_rgb_MAE": 12.299505481204827,
+        "max_alpha_difference": 100
+      },
+      "thickness_alpha40_px": {
+        "p10": 145,
+        "p50": 193,
+        "p90": 240,
+        "min": 98,
+        "max": 255
+      },
+      "left_neck_alpha40": {
+        "top": 60,
+        "bottom": 245,
+        "height": 186,
+        "mid": 152.5
+      },
+      "right_neck_alpha40": {
+        "top": 59,
+        "bottom": 245,
+        "height": 187,
+        "mid": 152
+      },
+      "asset_sha256": "067d83b40372067083c594816110b12c275de2ed6442ff9dbfdc43481f4ec7a7"
+    },
+    {
+      "id": "A08_cloud_head_right_v1",
+      "source": "sources/A08_cloud_head_right_v1.png",
+      "asset": "assets/A08_cloud_head_right_v1.png",
+      "source_size": [
+        1983,
+        793
+      ],
+      "crop_xywh": [
+        0,
+        24,
+        1970,
+        724
+      ],
+      "size": [
+        1970,
+        724
+      ],
+      "source_sha256": "b81a2c17aa11aca859757b460361dc73dbba939527f8a1feb391b28720c7bf2c",
+      "alpha_range": [
+        0,
+        255
+      ],
+      "crop_lost_alpha_ge16_pixels": 0,
+      "status": "本輪新候選，待UE實測",
+      "left_neck_alpha40": {
+        "top": 310,
+        "bottom": 595,
+        "height": 286,
+        "mid": 452.5
+      },
+      "right_neck_alpha40": null,
+      "asset_sha256": "b053c2a27f3a387cb4d634a5f94afcd08b73a108a5d5557429e8034b2f57b7f2"
+    },
+    {
+      "id": "A07_button_primary_v2",
+      "source": "sources/A07_button_primary_v2.png",
+      "asset": "assets/A07_button_primary_v2.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "crop_xywh": [
+        26,
+        212,
+        2120,
+        300
+      ],
+      "size": [
+        2120,
+        300
+      ],
+      "source_sha256": "a1cb8adcafe2ba6b086bc25b7bbcccd944dbbb0f9f498fc818cff11513e36fdc",
+      "alpha_range": [
+        0,
+        255
+      ],
+      "crop_lost_alpha_ge16_pixels": 0,
+      "status": "本輪新候選，待UE實測",
+      "nine_slice_LTRB_source_px": [
+        64,
+        44,
+        64,
+        44
+      ],
+      "targets": [
+        [
+          220,
+          72
+        ],
+        [
+          360,
+          72
+        ]
+      ],
+      "text_font_px": 24,
+      "text_safe_target_rects": [
+        [
+          24,
+          24,
+          172,
+          24
+        ],
+        [
+          24,
+          24,
+          312,
+          24
+        ]
+      ],
+      "end_ornament_height_px": 0,
+      "ornament_limit_px": 43.2,
+      "left_neck_alpha40": null,
+      "right_neck_alpha40": null,
+      "asset_sha256": "086888ce27e57e7a42b1674d615e7442354463e77a74d7d84049ef64f2b10e1c"
+    }
+  ],
+  "feedback_authority": "使用者轉交的Claude打包版UE實測；本輪不需要先看v6",
+  "prior_UE_results_reported": {
+    "A01_v1": "Mirror+慢UV流動連續，無明顯硬縫；筆勢太細且規律，需改",
+    "A02_left_v1": "接頸成立；缺非鏡像右端",
+    "low_alpha_noise": "UE材質門檻已濾除可見洋紅毛邊",
+    "A07_v1": "高度72端部擠字、變形",
+    "A03_A04_A05_A06": "尚未測，保持原檔，不在本輪重做"
+  },
+  "not_modified": [
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A02_left_v1"
+  ],
+  "scope": "只新增三項及證據，不是Style A全套或改全頁布局",
+  "attachment_fixture": {
+    "body_rect": [
+      40,
+      210,
+      600,
+      101.46561443066517
+    ],
+    "right_head_rect": [
+      600,
+      161.34203451565344,
+      435.6517214465354,
+      160.10753620674703
+    ],
+    "body_neck_height": 63.246899661781285,
+    "head_neck_height": 63.246899661781285,
+    "note": "以alpha40輪廓高度對齊；40px交疊、未作淡化或顏色補接，非UE結果"
+  },
+  "button_static_checks": [
+    {
+      "size": [
+        220,
+        72
+      ],
+      "text_linebox": [
+        24,
+        24,
+        172,
+        24
+      ],
+      "max_frame_alpha_in_text_safe_area": 0
+    },
+    {
+      "size": [
+        360,
+        72
+      ],
+      "text_linebox": [
+        24,
+        24,
+        312,
+        24
+      ],
+      "max_frame_alpha_in_text_safe_area": 0
+    }
+  ],
+  "new_UE_tested": false
+}
