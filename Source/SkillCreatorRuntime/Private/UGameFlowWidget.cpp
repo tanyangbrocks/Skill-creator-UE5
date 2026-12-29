@@ -27,6 +27,8 @@
 #include "Components/ScrollBox.h"
 #include "Components/ProgressBar.h"
 #include "SlateBrushHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "UiStyleAssets.h"
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
@@ -128,27 +130,36 @@ namespace
             }
         }
         // 白霧與雲氣：整頁流動的特效（GPT 示意圖的霧遍佈整頁，貼圖拼不出來），改用 M_UI_MistFlow 兩層反向捲動
-        if (D.bCloud)   // 中段與下緣的雲氣（粉紫）
+        // GPT 代表素材 A03 霧條（橫向無縫，鏡射取樣）：有貼圖就取代舊霧；舊霧留作退路
+        UImage* RepMistTop = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.0f, 0.6f, 0.55f, 0.02f, 0.3f);
+        UImage* RepMistMid = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.2f, -0.5f, 0.35f, 0.02f, 0.7f);
+        if (RepMistTop && RepMistMid)
+        {
+            if (D.bMist) AddLayer(RepMistTop, HAlign_Fill, VAlign_Top);
+            if (D.bCloud) AddLayer(RepMistMid, HAlign_Fill, VAlign_Center, FMargin(0.f, 160.f, 0.f, 0.f));
+        }
+        if (D.bCloud && !RepMistTop)   // 中段與下緣的雲氣（粉紫）
         {
             AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v1"), 1.f, 0.6f, 0.10f, FLinearColor(0.78f, 0.58f, 1.f)), HAlign_Fill, VAlign_Center, FMargin(0.f, 120.f, 0.f, 0.f));
             AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v1"), 1.f, 0.9f, 0.12f, FLinearColor(0.85f, 0.62f, 0.95f)), HAlign_Fill, VAlign_Bottom);
         }
-        if (D.bMist)    // 頂緣白霧
+        if (D.bMist && !RepMistTop)    // 頂緣白霧
             AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v2"), 1.f, 1.0f, 0.14f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
         // GPT 代表素材 v1：流動雲帶（A01，鏡射取樣＋UV 扭曲）＋固定的左捲頭（A02，右側鏡射）；缺貼圖時退回舊的左右雲圖
         bool bRepClouds = false;
         if (D.Left && D.Right)
         {
-            if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v1"), FVector2D(1920.f, 240.f), 1.5f, 1.0f, 1.0f, 0.03f))
+            // v2 雲帶 1774×300：高 260 → 縮放 0.8667；要保持比例，1920 寬內重複 1920×300/(1774×260)＝1.25 次（INTEGRATION.md）
+            if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v2"), FVector2D(1920.f, 260.f), 1.25f, 1.0f, 1.0f, 0.02f))
             {
-                AddLayer(Band, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
+                AddLayer(Band, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 24.f));
+                // 右捲頭 A08（1970×724，接頸高 286）縮放 ＝ 雲身縮放 × 187/286，接頸中心對齊雲帶中心（距底 24+130）
                 UImage* HL = UiStyle::TexImage(Tree, TEXT("A_rep_cloud_head_left_v1"), FVector2D(840.f, 240.f));
-                UImage* HR = UiStyle::TexImage(Tree, TEXT("A_rep_cloud_head_left_v1"), FVector2D(840.f, 240.f));
+                UImage* HR = UiStyle::EdgeFadeImage(Tree, Outer, TEXT("A_rep_cloud_head_right_v1"), FVector2D(1116.f, 410.f), 0.28f, 0.f);
                 if (HL && HR)
                 {
-                    AddLayer(HL, HAlign_Left, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
-                    HR->SetRenderTransformPivot(FVector2D(0.5f, 0.5f)); HR->SetRenderScale(FVector2D(-1.f, 1.f));
-                    AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
+                    AddLayer(HL, HAlign_Left, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 34.f));
+                    AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 0.f));
                     bRepClouds = true;
                 }
             }
@@ -169,6 +180,40 @@ namespace
             if (Em) Em->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, D.EmblemOpacity));
             AddLayer(Em, HAlign_Center, VAlign_Center, FMargin(0.f, 0.f, 0.f, D.EmblemLift));
             Add(Em, 0.f, 6.f, 29.f, 0.7f, 2.5f, 0.025f);
+        }
+
+        if (FParse::Param(FCommandLine::Get(), TEXT("UiRepTest")))   // 代表素材測試：A04 密度雲帶、A05 小雲角三種尺寸、A06 節點框兩種寬度
+        {
+            UVerticalBox* VB = Tree->ConstructWidget<UVerticalBox>();
+            auto Row = [&](UWidget* W, float PadTop = 8.f)
+            {
+                if (!W) return;
+                if (UVerticalBoxSlot* S = VB->AddChildToVerticalBox(W)) { S->SetPadding(FMargin(0.f, PadTop, 0.f, 0.f)); }
+            };
+            Row(UiStyle::DensityInkLayer(Tree, Outer, FVector2D(900.f, 110.f), 1.0f, 1.0f, 1.0f));
+            if (UTexture2D* Ruyi = UiStyle::Tex(TEXT("A_rep_ruyi_corner_v1")))
+            {
+                UHorizontalBox* HB = Tree->ConstructWidget<UHorizontalBox>();
+                for (const FVector2D& Sz : { FVector2D(64.f, 28.f), FVector2D(96.f, 42.f), FVector2D(128.f, 56.f) })
+                {
+                    UImage* I = UiStyle::TexImage(Tree, TEXT("A_rep_ruyi_corner_v1"), Sz);
+                    if (UHorizontalBoxSlot* S = HB->AddChildToHorizontalBox(I)) S->SetPadding(FMargin(0.f, 0.f, 24.f, 0.f));
+                }
+                Row(HB);
+            }
+            for (float W : { 360.f, 560.f })
+            {
+                if (UTexture2D* NodeT = UiStyle::Tex(TEXT("A_rep_node_frame_v2")))
+                {
+                    UImage* N = Tree->ConstructWidget<UImage>();
+                    FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(868.8f, 120.f);   // v2 細框 2172×300，LTRB 64/44/64/44，q=0.4
+                    B.Margin = FMargin(64.f / 2172.f, 44.f / 300.f); B.SetResourceObject(NodeT);
+                    N->SetBrush(B);
+                    USizeBox* SB = Tree->ConstructWidget<USizeBox>(); SB->SetWidthOverride(W); SB->SetHeightOverride(120.f); SB->AddChild(N);
+                    Row(SB);
+                }
+            }
+            AddLayer(VB, HAlign_Left, VAlign_Top, FMargin(30.f, 30.f, 0.f, 0.f));
         }
 
         Content->SetBrush(MakeSolidBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));   // 底色改由最底層提供

@@ -178,6 +178,34 @@ namespace UiStyle
         return Img;
     }
 
+    /** 邊緣淡出的圖（M_UI_EdgeFade）：FadeL／FadeR 為左右淡出佔寬度的比例，用在捲頭接頸，避免硬切邊。找不到材質退回一般貼圖。 */
+    inline UImage* EdgeFadeImage(UWidgetTree* Tree, UObject* Outer, const FName TexKey, FVector2D Size, float FadeL, float FadeR)
+    {
+        UTexture2D* T = Tex(TexKey);
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = T ? MatImage(Tree, Outer, TEXT("M_UI_EdgeFade"), Size, &MID) : nullptr;
+        if (!Img || !MID) return T ? TexImage(Tree, TexKey, Size) : nullptr;
+        MID->SetTextureParameterValue(TEXT("FadeTex"), T);
+        MID->SetScalarParameterValue(TEXT("FadeL"), FadeL);
+        MID->SetScalarParameterValue(TEXT("FadeR"), FadeR);
+        return Img;
+    }
+
+    /** A04 灰階密度圖驅動的雲帶（M_UI_DensityInk）：形狀由密度圖決定，顏色由材質上，邊緣有雜訊擾動。找不到回傳 nullptr。 */
+    inline UImage* DensityInkLayer(UWidgetTree* Tree, UObject* Outer, FVector2D Size, float Repeat, float Speed, float Opacity)
+    {
+        UTexture2D* T = Tex(TEXT("A_rep_density_v1"));
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = T ? MatImage(Tree, Outer, TEXT("M_UI_DensityInk"), Size, &MID) : nullptr;
+        if (!Img || !MID) return nullptr;
+        MID->SetTextureParameterValue(TEXT("DensTex"), T);
+        MID->SetScalarParameterValue(TEXT("Repeat"), Repeat);
+        MID->SetScalarParameterValue(TEXT("Speed"), Speed);
+        MID->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        return Img;
+    }
+
     /** 進度條改用 A 風格軌道／填充貼圖（640×28，左右各 0.04 為不伸展的收邊）。找不到貼圖就不動。 */
     inline void StyleProgressBar(UProgressBar* Bar)
     {
@@ -273,10 +301,10 @@ namespace UiStyle
         St.Pressed = Mk(FLinearColor(0.08f, 0.22f, 0.22f, 0.90f), FLinearColor(1.00f, 0.70f, 0.40f, 1.0f));
         St.Disabled= Mk(FLinearColor(0.10f, 0.12f, 0.14f, 0.50f), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
         // GPT 代表素材 A07 主按鈕框（2108×450，九宮格 LTRB 300/80/300/80）：載得到就優先用（hover 提亮、pressed 壓暗）
-        if (UTexture2D* Prim = UiStyle::Tex(TEXT("A_rep_button_primary_v1")))
+        if (UTexture2D* Prim = UiStyle::Tex(TEXT("A_rep_button_primary_v2")))   // v2：2120×300 細直框，九宮格 LTRB 64/44/64/44，高 72 → q=0.24
         {
-            FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(2108.f, 450.f) * 0.12444f;
-            B.Margin = FMargin(300.f / 2108.f, 80.f / 450.f); B.SetResourceObject(Prim);
+            FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(508.8f, 72.f);
+            B.Margin = FMargin(64.f / 2120.f, 44.f / 300.f); B.SetResourceObject(Prim);
             FSlateBrush Hv = B; Hv.TintColor = FSlateColor(FLinearColor(1.25f, 1.15f, 1.05f, 1.f));
             FSlateBrush Pr = B; Pr.TintColor = FSlateColor(FLinearColor(0.75f, 0.70f, 0.75f, 1.f));
             St.SetNormal(B); St.SetHovered(Hv); St.SetPressed(Pr);
