@@ -238,7 +238,7 @@ const TArray<FName>& FNodeContentLowering::StatusOptions()
 }
 const TArray<FName>& FNodeContentLowering::BuffOptions()
 {
-    static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Deflect")), FName(TEXT("Stealth")), FName(TEXT("TimeHaste")), FName(TEXT("Flight")) };
+    static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Deflect")), FName(TEXT("Stealth")), FName(TEXT("TimeHaste")), FName(TEXT("Flight")), FName(TEXT("Focus")) };
     return V;
 }
 const TArray<FName>& FNodeContentLowering::ElementOptions()
@@ -367,7 +367,8 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
         static const TMap<FName, FName> BuffMap = {
             { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) },
             { FName(TEXT("Deflect")), FName(TEXT("green_deflect")) },        { FName(TEXT("Stealth")), FName(TEXT("green_stealth")) },
-            { FName(TEXT("TimeHaste")), FName(TEXT("green_time_haste")) },   { FName(TEXT("Flight")), FName(TEXT("green_flight")) } };
+            { FName(TEXT("TimeHaste")), FName(TEXT("green_time_haste")) },   { FName(TEXT("Flight")), FName(TEXT("green_flight")) },
+            { FName(TEXT("Focus")), FName(TEXT("green_focus")) } };
         Id = BuffMap.FindRef(M.Option);
     }
     else if (Id == TEXT("attach_element"))

@@ -137,6 +137,12 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("default"), TEXT("預設"), { { FName(TEXT("on")), TEXT("預設開啟"), 0 }, { FName(TEXT("off")), TEXT("預設關閉"), 0 } }, TEXT("off")));
             T.Add(TEXT("blue_toggle"), MoveTemp(S));
         }
+        {   // 反射攻擊（綠）：反射投射物／戰技／兩者；持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("反射"), { { FName(TEXT("projectile")), TEXT("投射物（直接彈回去）"), 0 }, { FName(TEXT("technique")), TEXT("戰技（傷害與效果反彈給攻擊者）"), 0 }, { FName(TEXT("both")), TEXT("兩者"), 2 } }, TEXT("projectile")));
+            S.Defs.Add(MakeNum(TEXT("duration"), TEXT("持續秒數"), 1.f, 600.f, 8.f));
+            T.Add(TEXT("green_reflect_atk"), MoveTemp(S));
+        }
         {   // 吸收（綠）：受到傷害轉成護盾／生命／MP；百分比；持續秒數（我補的）
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("轉成"), { { FName(TEXT("shield")), TEXT("護盾"), 0 }, { FName(TEXT("hp")), TEXT("生命"), 0 }, { FName(TEXT("mp")), TEXT("MP"), 0 } }, TEXT("shield")));
@@ -240,6 +246,9 @@ namespace
             FEngraveParamSet S;
             FEngraveParamDef D; D.Key = TEXT("duration"); D.Label = TEXT("持續秒數（0＝預設）"); D.Kind = EK::Number; D.Min = 0.f; D.Max = 600.f; D.Default = 0.f;
             S.Defs.Add(D);
+            // 對象與範圍（2026-12-28 你定案：增益可給自己與非敵對實體）：自己（預設）／周圍非敵對實體（不含自己）／自己與周圍非敵對實體；範圍（格）只有選周圍時才有用
+            S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), { { FName(TEXT("self")), TEXT("自己"), 0 }, { FName(TEXT("allies")), TEXT("周圍非敵對實體"), 2 }, { FName(TEXT("self_allies")), TEXT("自己與周圍非敵對實體"), 3 } }, TEXT("self")));
+            { FEngraveParamDef R; R.Key = TEXT("radius"); R.Label = TEXT("周圍範圍（格；對象選周圍才有用）"); R.Kind = EK::Number; R.Min = 1.f; R.Max = 60.f; R.Default = 8.f; S.Defs.Add(R); }
             T.Add(TEXT("attach_buff"), MoveTemp(S));
         }
         return T;

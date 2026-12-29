@@ -108,7 +108,8 @@ public:
     // 查詢（HUD 用）：這個技能目前可用次數與上限；沒有狀態回傳 false
     bool GetSkillChargeInfo(const FSpellArray& Spell, int32& OutCurrent, int32& OutMax, int32& OutStage, int32& OutStages) const;
     // 被打斷（擊退、硬直）：取消執行中的技能，不退 MP；有「不可打斷」的技能施放中則完全不受影響
-    void NotifyInterrupted();
+    // bFromDamage＝這次打斷是「受傷造成的」（蓄力攻擊的擊退）：身上有〔專注〕就不理會；控制類狀態與〔打斷〕刻印傳 false
+    void NotifyInterrupted(bool bFromDamage = false);
     bool IsCastingNoInterrupt() const;
 
     // ── 詠唱（黃色刻印；docs/plan-chant-engraving.md 階段 A：輸入詠唱）──
@@ -231,10 +232,13 @@ private:
         struct FTempBoost { FName Attr; float Pct = 0.f; float Sec = 0.f; };
         TArray<FTempBoost> TempBoosts;
         // 增益（偏折護盾、隱匿、加速時流、飛翔）：(狀態 Id, 持續秒數)；結算時給施法者自己
-        TArray<TPair<FName, float>> SelfBuffs;
+        // 目標（Target）：0 自己、1 周圍非敵對實體（不含自己）、2 自己與周圍非敵對；RadiusUnits＝周圍的範圍（格）
+        struct FBuffReq { FName Status; float Sec = 0.f; uint8 Target = 0; float RadiusUnits = 8.f; };
+        TArray<FBuffReq> SelfBuffs;
         // 吸收（模式 0 護盾／1 生命／2 MP, 比例, 秒數）、反傷與吸血（比例, 秒數）：結算時給施法者自己
         struct FRatioBuff { uint8 Mode = 0; float Ratio = 0.f; float Sec = 0.f; };
         TArray<FRatioBuff> Absorbs, ThornsBuffs, LifestealBuffs;
+        TArray<FRatioBuff> Reflects;   // 反射攻擊：Mode＝位元（1 投射物、2 戰技）
         // 無效化堆疊外的範圍（2026-12-28）：next 對方的下一次攻擊／held 對方正在持續的所有能力／held_elem 某屬性的（HeldKey）；None＝沒有
         FName OutOfStackScope; FName HeldKey;
         // 標記修飾：存續秒數（0＝到目標死亡）與疊層上限
@@ -333,6 +337,9 @@ private:
     void ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
     // 無效化堆疊外的範圍
+    // 戰技的衝擊波：有〔反射攻擊（戰技）〕的敵對目標不吃擊退，改把擊退反彈給施放者（推離那個目標）
+    void TechniqueBlast(FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f);
+    bool  bInTechnique = false, bReflectingTechnique = false;   // 反射攻擊（戰技）：戰技執行中、正在反彈中（避免無限反彈）
     float NextAttackNegateLeft = 0.f;          // >0：下一次會造成傷害的技能直接失敗
     static constexpr float NextAttackNegateSec = 10.f;   // 【我補的】旗標沒用到就消失的秒數
     static bool SpellDealsDamage(const FSpellArray& Spell);

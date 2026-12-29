@@ -186,7 +186,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
              Center, Radius, FColor::Orange);
 }
 
-void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles)
+void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles, const TArray<ICombatant*>* SkipKnockback)
 {
     UWorld* W = GetWorld();
     if (!W || RadiusTiles <= 0) return;
@@ -201,7 +201,9 @@ void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, fl
             FKnockbackSpec Spec;
             Spec.ForceLevel = KnockbackP;
             Spec.UpwardCoef = Upward;
-            FCombatResolver::ApplyGroupKnockback(Reg->GetAllHostile(), Center,
+            TArray<ICombatant*> Hostiles = Reg->GetAllHostile();
+            if (SkipKnockback) Hostiles.RemoveAll([SkipKnockback](ICombatant* C) { return SkipKnockback->Contains(C); });
+            FCombatResolver::ApplyGroupKnockback(Hostiles, Center,
                 KnockbackRadiusTiles > 0.f ? KnockbackRadiusTiles : static_cast<float>(RadiusTiles), Spec);
         }
 }

@@ -49,6 +49,9 @@ public:
     bool  bDeflects        = false;   // 偏折護盾
     bool  bStealthed       = false;   // 隱匿
     bool  bGrantsFlight    = false;   // 飛翔：允許飛行
+    bool  bReflectsProjectiles = false;   // 反射攻擊（投射物）
+    bool  bReflectsTechniques  = false;   // 反射攻擊（戰技）
+    bool  bProtectsCasting = false;   // 專注：施法不被受傷造成的打斷打斷
     float TimeFlowBonus    = 0.f;     // 加速時流：自己的計時流速加成（0.5＝×1.5）
     float ThornsRatio      = 0.f;     // 反傷比例（多個取加總，上限 1）
     float LifestealRatio   = 0.f;     // 吸血比例（加總，上限 1）

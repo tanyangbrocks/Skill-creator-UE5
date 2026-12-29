@@ -204,6 +204,7 @@ namespace
         if (Id == TEXT("red_effect_steal"))       return TEXT("效果劫奪（已移除）");
         if (Id == TEXT("red_ability_steal"))      return TEXT("能力奪取（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
         if (Id == TEXT("red_ability_copy"))       return TEXT("能力複製（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
+        if (Id == TEXT("orange_reflect_atk"))     return TEXT("反射攻擊（已搬到綠色〔反射攻擊〕並接上執行端，需手動重加並選反射對象）");
         if (Id == TEXT("green_evasion"))          return TEXT("閃避強化（已移除；要提高閃避請用〔臨時強化〕）");
         if (Id == TEXT("green_hot"))              return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）");
         return nullptr;

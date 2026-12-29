@@ -231,7 +231,6 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("orange_pos_swap"),    TEXT("位置交換"), GC::Orange, SC::Linear,     0.f, 1.f, 6);
         Add(TEXT("orange_rand_tp"),     TEXT("隨機傳送"), GC::Orange, SC::Linear,     1.f, 0.f, 5);
         Add(TEXT("orange_prop_change"), TEXT("性質改造"), GC::Orange, SC::Linear,     0.f, 1.f, 7);
-        Add(TEXT("orange_reflect_atk"), TEXT("反射攻擊"), GC::Orange, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("orange_charm"),       TEXT("操控"),     GC::Orange, SC::Hyperbolic, 0.5f, 0.f, 8);
 
         // ── 藍：技能因子改造 ── Godot TotemLibrary.cs:95-103
@@ -297,6 +296,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_deflect"),       TEXT("偏折護盾"), GC::Green, SC::Linear, 0.f, 0.f, 6);
         Add(TEXT("green_stealth"),       TEXT("隱匿"),     GC::Green, SC::Linear, 0.f, 0.f, 7);
         Add(TEXT("green_time_haste"),    TEXT("加速時流"), GC::Green, SC::Linear, 0.f, 0.f, 8);
+        // 反射攻擊（2026-12-28 你把橙色空刻印〔反射攻擊〕移到綠色並接上）：選反射投射物／戰技／兩者，輸入持續秒數（預設 8 秒是我補的）
+        Add(TEXT("green_reflect_atk"),   TEXT("反射攻擊"), GC::Green, SC::Linear, 0.f, 0.f, 6);
+        Add(TEXT("green_focus"),         TEXT("專注"),     GC::Green, SC::Linear, 0.f, 0.f, 6);
         Add(TEXT("green_flight"),        TEXT("飛翔"),     GC::Green, SC::Linear, 0.f, 0.f, 8);
         // 吸收／反傷（吸血已有 green_lifesteal 空刻印，這次接上執行端）：多參數，沒有點數欄；持續秒數是我補的（你只說了百分比）
         Add(TEXT("green_absorb"),        TEXT("吸收"),     GC::Green, SC::Linear, 0.f, 0.f, 6);

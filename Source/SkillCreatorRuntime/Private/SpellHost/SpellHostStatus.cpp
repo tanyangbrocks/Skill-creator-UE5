@@ -3,6 +3,9 @@
 #include "ActionBus.h"
 #include "AbilitySystemComponent.h"
 #include "UGasEffectRegistry.h"
+#include "BuffFactory.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "Engine/World.h"
 
 void SpellHost::BindStatus(FExecutionContext& Ctx, const FSpellHostEnv& Env, UObject* WorldContext)
 {
@@ -22,6 +25,24 @@ void SpellHost::BindStatus(FExecutionContext& Ctx, const FSpellHostEnv& Env, UOb
     TWeakObjectPtr<UGasEffectRegistry> WeakReg(UGasEffectRegistry::Get(WorldContext));
     Ctx.ApplyStatusFn = [EnvCopy, WeakReg](FName TagLeaf, float Level, int32 EntityId)
     {
+        // 增益（偏折護盾、隱匿、加速時流、飛翔、專注、霸體、無敵）不走 GAS：直接叫出狀態。目標：自己，或迴圈裡的「目前對象」；敵對的不給（2026-12-28）
+        if (BuffFactory::IsBuff(TagLeaf))
+        {
+            ISpellCasterHost* BHost = EnvCopy.GetHost();
+            if (!BHost) return;
+            ICombatant& Me = BHost->HostCombatant();
+            ICombatant* Who = &Me;
+            if (EntityId >= 0)
+            {
+                Who = nullptr;
+                UWorld* BW = EnvCopy.World.Get();
+                if (UCombatantRegistrySubsystem* BReg = BW ? BW->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
+                    for (ICombatant* C : BReg->GetAllAlive())
+                        if (C && C->AsElementalTarget() && C->AsElementalTarget()->GetEntityId() == EntityId) { Who = C; break; }
+            }
+            if (Who) BuffFactory::ApplyTo(*Who, &Me, TagLeaf, BuffFactory::DurationFromLevel(Level));
+            return;
+        }
         UGasEffectRegistry* Reg = WeakReg.Get();
         if (!Reg) return;
 

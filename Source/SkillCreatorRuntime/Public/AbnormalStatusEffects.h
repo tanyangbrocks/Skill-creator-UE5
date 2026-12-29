@@ -44,6 +44,8 @@ namespace AbnormalStatusId
     static const FName Stealth       = TEXT("Stealth");       // 隱匿
     static const FName TimeHaste     = TEXT("TimeHaste");     // 加速時流
     static const FName Flight        = TEXT("Flight");        // 飛翔
+    static const FName ReflectAttack = TEXT("ReflectAttack"); // 反射攻擊（綠色修飾；投射物與戰技各自一個狀態）
+    static const FName Focus         = TEXT("Focus");         // 專注
     static const FName Absorb        = TEXT("Absorb");        // 吸收（護盾／生命／MP 三種各自一個）
     static const FName Thorns        = TEXT("Thorns");        // 反傷
     static const FName Lifesteal     = TEXT("Lifesteal");     // 吸血
@@ -455,6 +457,28 @@ public:
     FText GetDisplayName() const override { return FText::FromString(TEXT("飛翔")); }
     EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
     bool  GetGrantsFlight() const override { return true; }
+};
+// 反射攻擊（綠色修飾〔反射攻擊〕，原橙色；2026-12-28 你定案）：期間內，投射物（Bits 1）直接彈回去、戰技（Bits 2）的傷害與效果反彈給攻擊者
+class FReflectAttackStatus final : public FAbnormalStatusEffect
+{
+    uint8 Bits;   // 1 投射物、2 戰技
+public:
+    FReflectAttackStatus(uint8 InBits, float Duration) : Bits(InBits) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return FName(*(FString(TEXT("ReflectAttack_")) + FString::FromInt(Bits))); }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("反射攻擊")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  GetReflectsProjectiles() const override { return (Bits & 1) != 0; }
+    bool  GetReflectsTechniques()  const override { return (Bits & 2) != 0; }
+};
+// 專注：預設 8 秒；施法與蓄力不會被「受傷造成的打斷」（蓄力攻擊的擊退）打斷；暈眩、結凍等控制類狀態與〔打斷〕刻印仍然有效；不疊。比霸體窄
+class FFocusStatus final : public FAbnormalStatusEffect
+{
+public:
+    explicit FFocusStatus(float Duration = 8.f) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::Focus; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("專注")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  GetProtectsCasting() const override { return true; }
 };
 // 反傷（綠色修飾〔反傷〕）：期間內，受到傷害的 Ratio 反彈給攻擊者（真實傷害，不會再被反傷）；不疊（再套用刷新時間）
 class FThornsStatus final : public FAbnormalStatusEffect

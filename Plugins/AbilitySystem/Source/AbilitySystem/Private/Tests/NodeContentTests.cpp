@@ -290,6 +290,12 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestTrue(TEXT("增益：霸體 → green_super_armor"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("SuperArmor")), Id, Err) && Id == FName(TEXT("green_super_armor")));
         TestTrue(TEXT("增益：無敵 → green_invincible"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")), Id, Err) && Id == FName(TEXT("green_invincible")));
         TestFalse(TEXT("增益：不在選單的值失敗（狀態不能放進增益）"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Stun")), Id, Err));
+        FModifierEntry Tg = Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")); Tg.Params.Add(TEXT("target"), TEXT("self_allies")); Tg.Params.Add(TEXT("radius"), TEXT("12"));
+        TestTrue(TEXT("增益對象選「自己與周圍非敵對實體」、範圍 12 格可解析"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
+        Tg.Params.Add(TEXT("target"), TEXT("enemies"));
+        TestFalse(TEXT("增益對象不能選敵人"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
+        Tg.Params.Add(TEXT("target"), TEXT("allies")); Tg.Params.Add(TEXT("radius"), TEXT("61"));
+        TestFalse(TEXT("增益周圍範圍超過 60 格：失敗"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));
         FModifierEntry Bd = Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")); Bd.Params.Add(TEXT("duration"), TEXT("9999"));
         TestFalse(TEXT("增益持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(Bd, Id, Err));
     }
@@ -363,7 +369,7 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestEqual(TEXT("持續封鎖（單一元素）：基礎 6＋加成 3"), BD.TotalAbilityPointCost(), 9);
     }
     {   // 增益選單新增四項、吸收／反傷／吸血（2026-12-28）
-        TestEqual(TEXT("增益選單 6 項"), FNodeContentLowering::BuffOptions().Num(), 6);
+        TestEqual(TEXT("增益選單 7 項"), FNodeContentLowering::BuffOptions().Num(), 7);
         for (const FName& O : FNodeContentLowering::BuffOptions())
             TestTrue(*FString::Printf(TEXT("增益 %s 可解析成存在的刻印"), *O.ToString()), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, *O.ToString()), Id, Err) && FTotemLibrary::FindEngraving(Id) != nullptr);
         TestTrue(TEXT("飛翔 → green_flight"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")), Id, Err) && Id == FName(TEXT("green_flight")));
@@ -376,6 +382,19 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         }
         FModifierEntry Ab = Mod(TEXT("green_absorb"), 0); Ab.Params.Add(TEXT("mode"), TEXT("nope"));
         TestFalse(TEXT("吸收的轉換對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Ab, Id, Err));
+    }
+    {   // 反射攻擊（綠，原橙色空刻印）：移到綠色，選單三項＋持續秒數
+        TestTrue(TEXT("橙色的反射攻擊已移除"), FTotemLibrary::FindEngraving(TEXT("orange_reflect_atk")) == nullptr);
+        const FEngraveData* RD = FTotemLibrary::FindEngraving(TEXT("green_reflect_atk"));
+        TestTrue(TEXT("綠色反射攻擊是修飾刻印"), RD && RD->Category == EEngraveCategory::Modifier && RD->Color == EEngraveColor::Green);
+        FModifierEntry Rf = Mod(TEXT("green_reflect_atk"), 0);
+        TestTrue(TEXT("預設可解析"), FNodeContentLowering::ResolveModifier(Rf, Id, Err) && Id == FName(TEXT("green_reflect_atk")));
+        FEngraveData RC = *RD; RC.Params.Add(TEXT("mode"), TEXT("both"));
+        TestEqual(TEXT("兩者：基礎 6＋2"), RC.TotalAbilityPointCost(), 8);
+        Rf.Params.Add(TEXT("mode"), TEXT("nope"));
+        TestFalse(TEXT("對象不在選單內：失敗"), FNodeContentLowering::ResolveModifier(Rf, Id, Err));
+        Rf.Params.Add(TEXT("mode"), TEXT("technique")); Rf.Params.Add(TEXT("duration"), TEXT("0"));
+        TestFalse(TEXT("持續秒數 0：失敗"), FNodeContentLowering::ResolveModifier(Rf, Id, Err));
     }
     {   // 臨時強化（綠）：屬性選單＋百分比＋持續秒數
         FModifierEntry Tb = Mod(TEXT("green_temp_boost"), 0);
