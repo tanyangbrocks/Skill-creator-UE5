@@ -7,6 +7,9 @@
 #include "EquipmentSlot.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -41,6 +44,7 @@ void UEquipmentWidget::NativeOnInitialized()
         S->SetSize(FVector2D(PanelW, PanelH));
         S->SetAlignment(FVector2D::ZeroVector);
     }
+    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
 
     UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EquipContent"));
     Panel->AddChild(Content);

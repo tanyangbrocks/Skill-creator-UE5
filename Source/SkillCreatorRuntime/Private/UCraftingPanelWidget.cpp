@@ -14,6 +14,8 @@
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "SlateBrushHelpers.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
 
 void UCraftingPanelWidget::NativeOnInitialized()
 {
@@ -21,7 +23,11 @@ void UCraftingPanelWidget::NativeOnInitialized()
 
     // Shift 展開的完整加工面板：可捲動圖卡列表，預設 Collapsed，由 ASkillCreatorHUD::ToggleCraftingPanel 控制。
     // 位置在提示圖卡（x=10, 44px 寬）右側（x=60），垂直置中。
-    constexpr float PanelW = 200.f, PanelH = 280.f;
+    // GPT 左側面板框（leftpanel_frame 1049×1499）顯示 340×486；孔洞（來源 110,142–803,1206）換算後 = 內容區 224×345，距框左上 (35.6,46)
+    constexpr float FrameW = 340.f, FrameH = 486.f;
+    constexpr float PanelW = 224.f, PanelH = 345.f;
+    constexpr float FrameX = 30.f, FrameY = -243.f;
+    constexpr float HoleX = 35.6f, HoleY = 46.f;
 
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
@@ -33,13 +39,28 @@ void UCraftingPanelWidget::NativeOnInitialized()
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         S->SetAnchors(FAnchors(0.f, 0.5f, 0.f, 0.5f));
-        S->SetPosition(FVector2D(60.f, -PanelH * 0.5f));
+        S->SetPosition(FVector2D(FrameX + HoleX, FrameY + HoleY));
         S->SetSize(FVector2D(PanelW, PanelH));
         S->SetAlignment(FVector2D::ZeroVector);
     }
 
     UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
     Panel->AddChild(Scroll);
+
+    // 外框畫在內容之上（框的孔洞是透明的，不擋點擊）
+    if (UImage* Frame = UiStyle::TexImage(WidgetTree, TEXT("B_leftpanel_frame_v1"), FVector2D(FrameW, FrameH)))
+    {
+        Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Frame);
+        if (UCanvasPanelSlot* FS = Cast<UCanvasPanelSlot>(Frame->Slot))
+        {
+            FS->SetAnchors(FAnchors(0.f, 0.5f, 0.f, 0.5f));
+            FS->SetPosition(FVector2D(FrameX, FrameY));
+            FS->SetSize(FVector2D(FrameW, FrameH));
+            FS->SetAlignment(FVector2D::ZeroVector);
+            FS->SetZOrder(5);
+        }
+    }
 
     Grid = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass());
     Grid->SetExplicitWrapSize(true);

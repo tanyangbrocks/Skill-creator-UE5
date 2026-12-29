@@ -41,14 +41,14 @@ void USpellCircleWidget::SetupSpell(const FString& SpellName,
     OnUnhoverCallback  = MoveTemp(InOnUnhover);
 
     // Godot SpellListUI.cs:385-392 顏色定義
-    FLinearColor BgNorm   = bIsOverLimit ? FLinearColor(0.05f,0.05f,0.05f,1.f) : FLinearColor(0.05f,0.08f,0.18f,1.f);
-    FLinearColor BgHover  = bIsOverLimit ? FLinearColor(0.10f,0.10f,0.10f,1.f) : FLinearColor(0.10f,0.16f,0.34f,1.f);
+    FLinearColor BgNorm   = bIsOverLimit ? FLinearColor(0.05f,0.05f,0.05f,1.f) : FLinearColor(0.16f,0.09f,0.34f,0.55f);
+    FLinearColor BgHover  = bIsOverLimit ? FLinearColor(0.10f,0.10f,0.10f,1.f) : FLinearColor(0.26f,0.14f,0.50f,0.70f);
     FLinearColor BrdNorm  = bIsOverLimit ? FLinearColor(0.25f,0.25f,0.25f,1.f)
-                          : bIsPassive   ? FLinearColor(0.15f,0.88f,0.75f,1.f)
-                                         : FLinearColor(0.30f,0.58f,1.00f,1.f);
+                          : bIsPassive   ? FLinearColor(0.80f,0.55f,1.00f,1.f)
+                                         : FLinearColor(1.00f,0.62f,0.45f,1.f);
     FLinearColor BrdHover = bIsOverLimit ? FLinearColor(0.35f,0.35f,0.35f,1.f)
-                          : bIsPassive   ? FLinearColor(0.28f,1.00f,0.88f,1.f)
-                                         : FLinearColor(0.55f,0.78f,1.00f,1.f);
+                          : bIsPassive   ? FLinearColor(0.92f,0.72f,1.00f,1.f)
+                                         : FLinearColor(1.00f,0.86f,0.66f,1.f);
 
     FButtonStyle Style;
     Style.Normal  = MakeRoundedBrush(BgNorm,  BrdNorm,  5.f);
@@ -88,9 +88,9 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
     OnClickCallback = MoveTemp(InOnClicked);
 
     FButtonStyle Style;
-    Style.Normal  = MakeRoundedBrush(FLinearColor(0.10f,0.18f,0.10f,1.f), FLinearColor(0.30f,0.70f,0.30f,1.f), 2.f);
-    Style.Hovered = MakeRoundedBrush(FLinearColor(0.16f,0.26f,0.16f,1.f), FLinearColor(0.45f,0.90f,0.45f,1.f), 3.f);
-    Style.Pressed = MakeRoundedBrush(FLinearColor(0.08f,0.14f,0.08f,1.f), FLinearColor(0.28f,0.65f,0.28f,1.f), 2.f);
+    Style.Normal  = MakeRoundedBrush(FLinearColor(0.16f,0.09f,0.30f,0.50f), FLinearColor(1.00f,0.62f,0.45f,1.f), 2.f);
+    Style.Hovered = MakeRoundedBrush(FLinearColor(0.26f,0.14f,0.46f,0.65f), FLinearColor(1.00f,0.86f,0.66f,1.f), 3.f);
+    Style.Pressed = MakeRoundedBrush(FLinearColor(0.10f,0.06f,0.20f,0.60f), FLinearColor(0.90f,0.50f,0.35f,1.f), 2.f);
 
     CircleBtn = WidgetTree->ConstructWidget<UButton>();
     CircleBtn->SetStyle(Style);
@@ -100,7 +100,7 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
     Lbl->SetText(FText::FromString(TEXT("+")));
     Lbl->SetJustification(ETextJustify::Center);
     FSlateFontInfo F = Lbl->GetFont(); F.Size = 28; Lbl->SetFont(F);
-    Lbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 1.0f, 0.5f)));
+    Lbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.65f)));
     CircleBtn->AddChild(Lbl);
 
     USizeBox* SBox = WidgetTree->ConstructWidget<USizeBox>();

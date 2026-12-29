@@ -15,6 +15,17 @@ class FTileWorld3D;
 class FMapGenerator3D;
 class UPlayerCreateWidget;
 
+// A 風格畫面裝飾層的慢速漂移（GPT 指示：慢速雲氣、輕微幾何漂移）。由 DecorateScreen 登記、NativeTick 更新 RenderTransform。
+struct FDecorDrift
+{
+    TWeakObjectPtr<UWidget> W;
+    float AmpX = 0.f, AmpY = 0.f;     // 位移幅度（像素）
+    float PeriodSec = 20.f;           // 一個來回週期
+    float Phase = 0.f;                // 相位（弧度），讓各層不同步
+    float RotDeg = 0.f;               // 旋轉擺幅（度）
+    float ScaleAmp = 0.f;             // 縮放呼吸幅度（比例）
+};
+
 USTRUCT(BlueprintType)
 struct FWorldSaveInfo
 {
@@ -165,6 +176,8 @@ private:
 
     void BuildLayout();
     UWidget* BuildTitleScreen();
+    TArray<FDecorDrift> DriftLayers;
+    float DriftTime = 0.f;
     UWidget* BuildCharSelectScreen();
     UWidget* BuildWorldSelectScreen();
     UWidget* BuildWorldCreateScreen();

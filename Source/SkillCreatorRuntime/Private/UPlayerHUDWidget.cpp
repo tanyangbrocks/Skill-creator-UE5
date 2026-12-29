@@ -654,6 +654,14 @@ void UPlayerHUDWidget::BuildLevelHud(UCanvasPanel* Root)
     // anchor(0.5, 1)、alignment(0.5, 1)：widget 底部中心對齊 offset 點
     UBorder* XpBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("XpBg"));
     XpBg->SetBrush(MakeSolidBrush(FLinearColor(0.12f, 0.12f, 0.18f)));
+    auto XpBrush = [](const TCHAR* Key) -> TOptional<FSlateBrush>
+    {
+        UTexture2D* T = UiStyle::Tex(Key);
+        if (!T) return {};
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(640.f, 28.f);
+        B.Margin = FMargin(0.04f, 0.f); B.SetResourceObject(T); return B;
+    };
+    if (TOptional<FSlateBrush> B = XpBrush(TEXT("A_progress_track_v1"))) XpBg->SetBrush(B.GetValue());
     XpBg->SetPadding(FMargin(0.f));
     Root->AddChild(XpBg);
     Pin(XpBg, { 0.f, -136.f }, { XpBarMaxWidth, 14.f },
@@ -662,6 +670,7 @@ void UPlayerHUDWidget::BuildLevelHud(UCanvasPanel* Root)
     // XP 填充（同位置，初始寬度 0）
     XpBarFill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("XpFill"));
     XpBarFill->SetBrush(MakeSolidBrush(FLinearColor(0.25f, 0.65f, 0.95f)));
+    if (TOptional<FSlateBrush> B = XpBrush(TEXT("A_progress_fill_v1"))) XpBarFill->SetBrush(B.GetValue());
     XpBarFill->SetPadding(FMargin(0.f));
     Root->AddChild(XpBarFill);
     Pin(XpBarFill, { 0.f, -136.f }, { 0.f, 14.f },
@@ -784,16 +793,23 @@ void UPlayerHUDWidget::BuildHintLabel(UCanvasPanel* Root)
 
 void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
 {
+    // 日期時間底板（B 範本 clock_frame 420×64 → 300×46，右緣距邊 92）
+    if (UImage* Plate = UiStyle::TexImage(WidgetTree, TEXT("B_clock_frame_v1"), FVector2D(300.f, 46.f)))
+    {
+        Plate->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Plate);
+        Pin(Plate, { -182.f, 2.f }, { 300.f, 46.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
+    }
     ClockText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ClockText"));
     {
         FSlateFontInfo F = ClockText->GetFont(); F.Size = 12; ClockText->SetFont(F);
     }
     ClockText->SetColorAndOpacity(FSlateColor(FLinearColor(0.90f, 0.88f, 0.75f)));
-    ClockText->SetJustification(ETextJustify::Right);
+    ClockText->SetJustification(ETextJustify::Center);
     ClockText->SetText(FText::FromString(TEXT("蒼和5000年 01月01日 00：00 星期一")));
     Root->AddChild(ClockText);
     // 右上角，距右邊 10px，距頂 10px；小地圖佔位圓建後右移 ≈ 100px
-    Pin(ClockText, { -100.f, 10.f }, { 280.f, 18.f },
+    Pin(ClockText, { -192.f, 16.f }, { 280.f, 18.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
 }
 
@@ -826,6 +842,13 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     }
     Root->AddChild(MinimapImage);
     Pin(MinimapImage, { -90.f, 10.f }, { 80.f, 80.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
+    // 小地圖外環（B 範本 ring_frame）：小地圖圓心在距右緣 130、距頂 50，96 見方
+    if (UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("B_ring_frame_v1"), FVector2D(96.f, 96.f)))
+    {
+        Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Ring);
+        Pin(Ring, { -130.f, 50.f }, { 96.f, 96.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(0.5f, 0.5f));
+    }
 
     // 「地圖」提示文字（居中；小地圖有內容後只是底層，被貼圖蓋住）
     UTextBlock* MapLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MinimapLabel"));
@@ -1044,6 +1067,16 @@ void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 A
         {
             // 對應 Godot RefreshHotbar() BorderColor=(0.95,0.80,0.20) + BorderWidth=2 for active slot。
             FSlateBrush Brush;
+            // B 範本槽框（slot_normal／slot_selected）；載不到才用舊的程式框
+            if (UTexture2D* SlotTex = UiStyle::Tex(bActive ? TEXT("B_slot_selected_v1") : TEXT("B_slot_normal_v1")))
+            {
+                Brush.DrawAs = ESlateBrushDrawType::Image;
+                Brush.ImageSize = FVector2D(48.f, 48.f);
+                Brush.SetResourceObject(SlotTex);
+                Brush.TintColor = FSlateColor(FLinearColor::White);
+            }
+            else
+            {
             Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
             Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
             Brush.OutlineSettings.CornerRadii  = FVector4(0, 0, 0, 0);
@@ -1054,6 +1087,7 @@ void UPlayerHUDWidget::UpdateItemHotbar(const TArray<FItemStack>& Slots, int32 A
                 ? FLinearColor(0.95f, 0.80f, 0.20f)
                 : FLinearColor(0.22f, 0.22f, 0.30f));
             Brush.OutlineSettings.Width = bActive ? 2.f : 0.f;
+            }
             ItemSlotBorders[i]->SetBrush(Brush);
         }
 
@@ -1418,7 +1452,14 @@ void UPlayerHUDWidget::BuildHpMpCircle(UCanvasPanel* Root)
         UHpMpCircleWidget::StaticClass());
     if (!HpMpCircle) return;
     Root->AddChild(HpMpCircle);
-    Pin(HpMpCircle, { 10.f, 10.f }, { 120.f, 120.f });
+    // 圓心 (84,84)；GPT 的 HP/MP 圓環框（hpmp_frame）依孔洞半徑換算：血球半徑 44 → 框 155×155，法力環中線 52 剛好落在雙環之間
+    Pin(HpMpCircle, { 24.f, 24.f }, { 120.f, 120.f });
+    if (UImage* F = UiStyle::TexImage(WidgetTree, TEXT("B_hpmp_frame_v1"), FVector2D(155.f, 155.f)))
+    {
+        F->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(F);
+        Pin(F, { 84.f - 77.5f, 84.f - 77.5f }, { 155.f, 155.f });
+    }
 }
 
 // ── Phase 4 新增：異常狀態圖示列 ─────────────────────────────────────────────

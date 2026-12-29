@@ -3,6 +3,9 @@
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "ItemData.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Components/CanvasPanel.h"
@@ -111,6 +114,7 @@ void UInventoryWidget::NativeOnInitialized()
         S->SetSize(FVector2D(PanelW, PanelH));
         S->SetAlignment(FVector2D::ZeroVector);
     }
+    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
 
     // UBorder 只能有一個子節點；內層 UCanvasPanel 承載所有可定位子元素
     UCanvasPanel* Content = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("InvContent"));

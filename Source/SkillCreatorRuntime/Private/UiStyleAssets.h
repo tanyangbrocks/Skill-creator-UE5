@@ -15,6 +15,10 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Fonts/CompositeFont.h"
 #include "Components/Overlay.h"
+#include "Components/ProgressBar.h"
+#include "Styling/SlateTypes.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/OverlaySlot.h"
 
 namespace UiStyle
@@ -102,6 +106,89 @@ namespace UiStyle
         return O;
     }
 
+    /**
+     * 整頁流動的霧／雲（特效，不是貼圖拼貼）：M_UI_MistFlow 以兩層反向捲動的 MistTex 取樣；
+     * MistKey 為 A_mist_v1／A_mist_v2 等貼圖，Tint 控制色（白＝霧、粉紫＝雲氣）。找不到材質回傳 nullptr。
+     */
+    inline UImage* MistLayer(UWidgetTree* Tree, UObject* Outer, const FName MistKey, float Tile, float Speed, float Opacity, const FLinearColor& Tint)
+    {
+        // 霧貼圖是約 5.7:1 的橫帶：做成 1920×337 的橫條（上／中／下各放一條），整頁拉伸會變成直條紋
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = MatImage(Tree, Outer, TEXT("M_UI_MistFlow"), FVector2D(1920.f, 337.f), &MID);
+        if (!Img || !MID) return nullptr;
+        if (UTexture2D* T = Tex(MistKey)) MID->SetTextureParameterValue(TEXT("MistTex"), T);
+        MID->SetScalarParameterValue(TEXT("Tile"), Tile);
+        MID->SetScalarParameterValue(TEXT("Speed"), Speed);
+        MID->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+        MID->SetVectorParameterValue(TEXT("Tint"), Tint);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        return Img;
+    }
+
+    /**
+     * 橘色水墨雲（流動特效）：M_UI_RuyiFlow 以雲圖本身當 RuyiTex，雲上有一道緩慢掃過的光與脈動，
+     * 搭配呼叫端的 RenderTransform 漂移。找不到材質或貼圖時回傳 nullptr（呼叫端可退回靜態貼圖）。
+     */
+    inline UImage* RuyiLayer(UWidgetTree* Tree, UObject* Outer, const FName TexKey, FVector2D Size, float Speed, float Glow)
+    {
+        UTexture2D* T = Tex(TexKey);
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = T ? MatImage(Tree, Outer, TEXT("M_UI_RuyiFlow"), Size, &MID) : nullptr;
+        if (!Img || !MID) return T ? TexImage(Tree, TexKey, Size) : nullptr;
+        MID->SetTextureParameterValue(TEXT("RuyiTex"), T);
+        MID->SetScalarParameterValue(TEXT("Speed"), Speed);
+        MID->SetScalarParameterValue(TEXT("Glow"), Glow);
+        MID->SetScalarParameterValue(TEXT("Warp"), 0.045f);   // UV 噪聲扭曲幅度：雲邊緣會翻捲變形
+        MID->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.78f, 0.55f));
+        return Img;
+    }
+
+    /** 進度條改用 A 風格軌道／填充貼圖（640×28，左右各 0.04 為不伸展的收邊）。找不到貼圖就不動。 */
+    inline void StyleProgressBar(UProgressBar* Bar)
+    {
+        UTexture2D* Track = Tex(TEXT("A_progress_track_v1"));
+        UTexture2D* Fill = Tex(TEXT("A_progress_fill_v1"));
+        if (!Bar || !Track || !Fill) return;
+        auto Make = [](UTexture2D* T)
+        {
+            FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(640.f, 28.f);
+            B.Margin = FMargin(0.04f, 0.f); B.SetResourceObject(T); return B;
+        };
+        FProgressBarStyle St = Bar->GetWidgetStyle();
+        St.BackgroundImage = Make(Track);
+        St.FillImage = Make(Fill);
+        Bar->SetWidgetStyle(St);
+        Bar->SetFillColorAndOpacity(FLinearColor::White);
+    }
+
+    /**
+     * 在 CanvasPanel 內、Panel 的同位置同大小加一層「九宮格外框」（B 範本 frame_nine，不擋點擊）。
+     * Panel 必須已在 Root 內且用 CanvasPanelSlot 定位。找不到貼圖就什麼都不做。
+     */
+    inline void AddPanelFrame(UWidgetTree* Tree, UCanvasPanel* Root, UWidget* Panel, const FName Key = TEXT("B_frame_nine_v1"))
+    {
+        UTexture2D* T = Tex(Key);
+        UCanvasPanelSlot* PS = Panel ? Cast<UCanvasPanelSlot>(Panel->Slot) : nullptr;
+        if (!T || !Tree || !Root || !PS) return;
+        FSlateBrush B;
+        B.DrawAs = ESlateBrushDrawType::Box;
+        B.Margin = FMargin(0.10f);
+        B.ImageSize = FVector2D(256.f, 256.f);
+        B.SetResourceObject(T);
+        UImage* Img = Tree->ConstructWidget<UImage>();
+        Img->SetBrush(B);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Img);
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Img->Slot))
+        {
+            S->SetAnchors(PS->GetAnchors());
+            S->SetPosition(PS->GetPosition());
+            S->SetSize(PS->GetSize());
+            S->SetAlignment(PS->GetAlignment());
+            S->SetZOrder(PS->GetZOrder() + 1);
+        }
+    }
+
     /** 宋體（思源宋體 TC Medium，OFL 1.1；/Game/UI/Fonts/FF_NotoSerifTC，由 scripts/ui-proc/import_font.py 匯入）。找不到就回傳預設字型。
      *  UFontFace 不能直接丟給 FSlateFontInfo（會整段顯示缺字框），要包成 FCompositeFont。 */
     inline FSlateFontInfo SerifFont(int32 Size, const FSlateFontInfo& Fallback)
@@ -137,11 +224,20 @@ namespace UiStyle
             B.OutlineSettings.Width = 1.5f;
             return B;
         };
+        // GPT 的膠囊按鈕（A_button_pill_normal／hover／pressed，256×64）：載得到就用貼圖，否則維持程式畫的圓角框
+        auto Pill = [](const TCHAR* Key, FSlateBrush& Out) -> bool
+        {
+            UTexture2D* T = UiStyle::Tex(Key);
+            if (!T) return false;
+            Out = FSlateBrush(); Out.DrawAs = ESlateBrushDrawType::Box; Out.ImageSize = FVector2D(256.f, 64.f);
+            Out.Margin = FMargin(0.30f, 0.45f); Out.SetResourceObject(T); return true;
+        };
         FButtonStyle St;
         St.Normal  = Mk(FLinearColor(0.12f, 0.30f, 0.30f, 0.70f), FLinearColor(0.95f, 0.65f, 0.35f, 0.9f));
         St.Hovered = Mk(FLinearColor(0.16f, 0.40f, 0.38f, 0.85f), FLinearColor(1.00f, 0.80f, 0.50f, 1.0f));
         St.Pressed = Mk(FLinearColor(0.08f, 0.22f, 0.22f, 0.90f), FLinearColor(1.00f, 0.70f, 0.40f, 1.0f));
         St.Disabled= Mk(FLinearColor(0.10f, 0.12f, 0.14f, 0.50f), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
+        { FSlateBrush B; if (Pill(TEXT("A_button_pill_normal_v1"), B)) St.SetNormal(B); if (Pill(TEXT("A_button_pill_hover_v1"), B)) St.SetHovered(B); if (Pill(TEXT("A_button_pill_pressed_v1"), B)) St.SetPressed(B); }
         St.NormalPadding = FMargin(0.f);
         St.PressedPadding = FMargin(0.f, 1.f, 0.f, 0.f);
         return St;

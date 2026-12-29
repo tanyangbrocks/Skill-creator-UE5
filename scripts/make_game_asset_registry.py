@@ -46,7 +46,7 @@ reg.set_editor_property('item_icons', item_icons)
 reg.set_editor_property('status_icons', status_icons)
 
 ui_tex = {}
-for f in ('/Game/UI/StyleA/Parts', '/Game/UI/StyleB/Parts'):
+for f in ('/Game/UI/StyleA', '/Game/UI/StyleB', '/Game/UI/StyleA/Parts', '/Game/UI/StyleB/Parts'):   # 根目錄的程式生成範本與 A 零件也登記（Parts 內同名者優先）
     ui_tex.update(scan(f, ''))
 ui_tex = {k: v for k, v in ui_tex.items() if isinstance(v, unreal.Texture2D)}
 ui_mat = scan('/Game/VFX', 'M_UI_')

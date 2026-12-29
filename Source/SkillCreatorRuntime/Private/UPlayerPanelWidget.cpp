@@ -20,18 +20,20 @@
 #include "Components/Spacer.h"
 #include "Components/SizeBox.h"
 #include "Blueprint/WidgetTree.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
 #include "Blueprint/UserWidget.h"
 
 // ── 色彩常數 ─────────────────────────────────────────────────────────────────
-static const FLinearColor kPanelBg      { 0.96f, 0.97f, 1.00f, 0.98f };
-static const FLinearColor kHeaderBg     { 0.92f, 0.94f, 0.98f, 1.00f };
-static const FLinearColor kTabActive    { 0.18f, 0.37f, 0.72f, 1.00f };
-static const FLinearColor kTabInactive  { 0.60f, 0.60f, 0.65f, 1.00f };
-static const FLinearColor kUnderlineOn  { 0.18f, 0.37f, 0.72f, 1.00f };
+static const FLinearColor kPanelBg      { 0.06f, 0.04f, 0.17f, 0.97f };   // A 風格：深紫夜空
+static const FLinearColor kHeaderBg     { 0.10f, 0.07f, 0.24f, 0.85f };
+static const FLinearColor kTabActive    { 1.00f, 0.84f, 0.66f, 1.00f };
+static const FLinearColor kTabInactive  { 0.72f, 0.68f, 0.88f, 1.00f };
+static const FLinearColor kUnderlineOn  { 1.00f, 0.58f, 0.30f, 1.00f };
 static const FLinearColor kUnderlineOff { 0.00f, 0.00f, 0.00f, 0.00f };
-static const FLinearColor kCircleBg     { 0.22f, 0.42f, 0.78f, 1.00f };
-static const FLinearColor kDivider      { 0.20f, 0.37f, 0.72f, 1.00f };
-static const FLinearColor kContentBg    { 1.00f, 1.00f, 1.00f, 1.00f };
+static const FLinearColor kCircleBg     { 0.20f, 0.14f, 0.40f, 1.00f };
+static const FLinearColor kDivider      { 0.95f, 0.55f, 0.35f, 0.70f };
+static const FLinearColor kContentBg    { 0.05f, 0.04f, 0.14f, 0.60f };
 
 // ── NativeOnInitialized ────────────────────────────────────────────────────
 
@@ -60,6 +62,28 @@ void UPlayerPanelWidget::BuildLayout()
         CSlot->SetAnchors(FAnchors(0.02f, 0.02f, 0.98f, 0.98f));
         CSlot->SetOffsets(FMargin(0.f));
         CSlot->SetAlignment(FVector2D::ZeroVector);
+    }
+
+    // A 風格裝飾（GPT A_14 示意圖）：薄霧、左下／右下水墨雲、飄散幾何；全部不擋點擊，畫在內容之上
+    {
+        auto AddDeco = [&](UWidget* W, FAnchors A, FVector2D Pos, FVector2D Size, FVector2D Align)
+        {
+            if (!W) return;
+            W->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (auto* S = Cast<UCanvasPanelSlot>(Root->AddChild(W)))
+            { S->SetAnchors(A); S->SetPosition(Pos); S->SetSize(Size); S->SetAlignment(Align); S->SetZOrder(2); }
+        };
+        // 整頁流動的霧（特效）：蓋滿面板區（與 BG 同範圍）
+        // 上、下各一條流動霧（霧貼圖是橫帶；高 337 佔面板上下緣）
+        {
+            UImage* Top = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.18f, FLinearColor(0.92f, 0.90f, 1.f));
+            AddDeco(Top, FAnchors(0.02f, 0.02f, 0.98f, 0.02f), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 0.f));
+            UImage* Bot = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.18f, FLinearColor(0.85f, 0.62f, 0.95f));
+            AddDeco(Bot, FAnchors(0.02f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
+            for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
+        }
+        AddDeco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_3_v1"), FVector2D(640.f, 320.f), 0.9f, 1.1f), FAnchors(0.02f, 0.98f, 0.02f, 0.98f), FVector2D(0.f, 0.f), FVector2D(640.f, 320.f), FVector2D(0.f, 1.f));
+        AddDeco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_right_1_v1"), FVector2D(760.f, 380.f), 0.7f, 1.3f), FAnchors(0.98f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(760.f, 380.f), FVector2D(1.f, 1.f));
     }
 
     // 主 VBox（填滿 BG）
@@ -181,9 +205,9 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         BS.Normal.DrawAs  = ESlateBrushDrawType::Box;
         BS.Normal.TintColor = FSlateColor(kCircleBg);
         BS.Hovered.DrawAs = ESlateBrushDrawType::Box;
-        BS.Hovered.TintColor = FSlateColor(FLinearColor(0.30f, 0.52f, 0.90f));
+        BS.Hovered.TintColor = FSlateColor(FLinearColor(0.36f, 0.26f, 0.60f));
         BS.Pressed.DrawAs = ESlateBrushDrawType::Box;
-        BS.Pressed.TintColor = FSlateColor(FLinearColor(0.15f, 0.30f, 0.60f));
+        BS.Pressed.TintColor = FSlateColor(FLinearColor(0.14f, 0.10f, 0.30f));
         Btn->SetStyle(BS);
         switch (j)
         {
@@ -258,7 +282,7 @@ void UPlayerPanelWidget::BuildPageHeader(UVerticalBox* Root)
     PageTitle = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
     PageTitle->SetText(FText::FromString(TEXT("")));
     FSlateFontInfo TF = PageTitle->GetFont(); TF.Size = 18; PageTitle->SetFont(TF);
-    PageTitle->SetColorAndOpacity(FSlateColor(FLinearColor(0.1f, 0.1f, 0.2f)));
+    PageTitle->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.90f, 0.78f)));
     {
         auto* HS = Cast<UHorizontalBoxSlot>(HBox->AddChild(PageTitle));
         if (HS) { HS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); HS->SetVerticalAlignment(VAlign_Center); }

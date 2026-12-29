@@ -92,11 +92,22 @@ namespace
         bool bMist = false;              // 頂緣薄霧
         bool bCloud = false;             // 雲漂移
         bool bGeo = true;                // 飄散幾何
+        FVector2D LeftSize  = FVector2D(900.f, 450.f);
+        FVector2D RightSize = FVector2D(900.f, 450.f);
+        FVector2D EmblemSize = FVector2D(420.f, 420.f);
+        float EmblemLift = 360.f;        // 徽記中心往上抬的距離（Padding.Bottom）
+        float EmblemOpacity = 1.f;
     };
 
-    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D)
+    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift)
     {
         UOverlay* Stack = Tree->ConstructWidget<UOverlay>();
+        auto Add = [&](UWidget* W, float AX, float AY, float Period, float Phase, float Rot, float Sc)
+        {
+            if (!W) return;
+            FDecorDrift Dr; Dr.W = W; Dr.AmpX = AX; Dr.AmpY = AY; Dr.PeriodSec = Period; Dr.Phase = Phase; Dr.RotDeg = Rot; Dr.ScaleAmp = Sc;
+            Drift.Add(Dr);
+        };
         auto AddLayer = [&](UWidget* W, EHorizontalAlignment H, EVerticalAlignment V, FMargin Pad = FMargin(0.f))
         {
             if (!W) return;
@@ -104,7 +115,7 @@ namespace
             if (UOverlaySlot* S = Stack->AddChildToOverlay(W)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); S->SetPadding(Pad); }
         };
         UBorder* Solid = Tree->ConstructWidget<UBorder>();
-        Solid->SetBrush(MakeSolidBrush(FLinearColor(0.035f, 0.025f, 0.11f, 1.f)));
+        Solid->SetBrush(MakeSolidBrush(FLinearColor(0.020f, 0.012f, 0.075f, 1.f)));
         AddLayer(Solid, HAlign_Fill, VAlign_Fill);
 
         if (D.bGeo)
@@ -116,28 +127,31 @@ namespace
                 AddLayer(Img, HAlign_Fill, VAlign_Fill);
             }
         }
-        if (D.bCloud)
+        // 白霧與雲氣：整頁流動的特效（GPT 示意圖的霧遍佈整頁，貼圖拼不出來），改用 M_UI_MistFlow 兩層反向捲動
+        if (D.bCloud)   // 中段與下緣的雲氣（粉紫）
         {
-            UMaterialInstanceDynamic* MID = nullptr;
-            if (UImage* Img = UiStyle::MatImage(Tree, Outer, TEXT("M_UI_CloudDrift"), FVector2D(1920.f, 320.f), &MID))
-            {
-                // 如意雲筆勢是一整條長筆畫，鋪滿畫面會被拉成巨大橘色斜線；只放底部一條帶並調淡
-                if (MID) MID->SetScalarParameterValue(TEXT("Opacity"), 0.35f);
-                AddLayer(Img, HAlign_Fill, VAlign_Bottom);
-            }
+            AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v1"), 1.f, 0.6f, 0.10f, FLinearColor(0.78f, 0.58f, 1.f)), HAlign_Fill, VAlign_Center, FMargin(0.f, 120.f, 0.f, 0.f));
+            AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v1"), 1.f, 0.9f, 0.12f, FLinearColor(0.85f, 0.62f, 0.95f)), HAlign_Fill, VAlign_Bottom);
         }
-        if (D.bMist)
-        {
-            UImage* Mist = UiStyle::TexImage(Tree, TEXT("A_top_mist_v1"), FVector2D(1920.f, 337.f));
-            if (Mist) Mist->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.35f));   // GPT 說明：霧帶交付時 alpha 要乘 0.35
-            AddLayer(Mist, HAlign_Fill, VAlign_Top);
-        }
+        if (D.bMist)    // 頂緣白霧
+            AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v2"), 1.f, 1.0f, 0.14f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
         if (D.Left)
-            AddLayer(UiStyle::TexImage(Tree, FName(D.Left), FVector2D(900.f, 450.f)), HAlign_Left, VAlign_Bottom);
+        {
+            UImage* L = UiStyle::RuyiLayer(Tree, Outer, FName(D.Left), D.LeftSize, 0.9f, 1.1f);
+            AddLayer(L, HAlign_Left, VAlign_Bottom); Add(L, 14.f, 7.f, 17.f, 0.f, 0.5f, 0.012f);
+        }
         if (D.Right)
-            AddLayer(UiStyle::TexImage(Tree, FName(D.Right), FVector2D(900.f, 450.f)), HAlign_Right, VAlign_Bottom);
+        {
+            UImage* Rg = UiStyle::RuyiLayer(Tree, Outer, FName(D.Right), D.RightSize, 0.7f, 1.3f);
+            AddLayer(Rg, HAlign_Right, VAlign_Bottom); Add(Rg, 20.f, 9.f, 23.f, 2.1f, 0.4f, 0.015f);
+        }
         if (D.bEmblem)
-            AddLayer(UiStyle::TexImage(Tree, TEXT("A_title_emblem_v1"), FVector2D(420.f, 420.f)), HAlign_Center, VAlign_Center, FMargin(0.f, 0.f, 0.f, 360.f));
+        {
+            UImage* Em = UiStyle::TexImage(Tree, TEXT("A_title_emblem_v1"), D.EmblemSize);
+            if (Em) Em->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, D.EmblemOpacity));
+            AddLayer(Em, HAlign_Center, VAlign_Center, FMargin(0.f, 0.f, 0.f, D.EmblemLift));
+            Add(Em, 0.f, 6.f, 29.f, 0.7f, 2.5f, 0.025f);
+        }
 
         Content->SetBrush(MakeSolidBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));   // 底色改由最底層提供
         AddLayer(Content, HAlign_Fill, VAlign_Fill);
@@ -203,13 +217,13 @@ void UGameFlowWidget::BuildLayout()
         S->SetVerticalAlignment(VAlign_Center);
     }
 
-    WorldGenLoadingLabel = MakeTitleLabel(WidgetTree, TEXT("正在生成世界…"), 28, FLinearColor(0.80f, 0.95f, 0.68f));
+    WorldGenLoadingLabel = MakeTitleLabel(WidgetTree, TEXT("正在生成世界…"), 28, FLinearColor(1.f, 0.90f, 0.74f));
     WorldGenLoadingLabel->SetJustification(ETextJustify::Center);
     LoadingStack->AddChildToVerticalBox(WorldGenLoadingLabel);
 
     UTextBlock* GenSubLbl = WidgetTree->ConstructWidget<UTextBlock>();
     GenSubLbl->SetText(FText::FromString(TEXT("請稍候，正在為您的世界生成地形…")));
-    GenSubLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.60f, 0.60f)));
+    GenSubLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.74f, 0.92f)));
     GenSubLbl->SetJustification(ETextJustify::Center);
     if (UVerticalBoxSlot* S = LoadingStack->AddChildToVerticalBox(GenSubLbl))
         S->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
@@ -228,10 +242,11 @@ void UGameFlowWidget::BuildLayout()
         S->SetPadding(FMargin(0.f, 16.f, 0.f, 0.f));
         S->SetHorizontalAlignment(HAlign_Center);
     }
+    UiStyle::StyleProgressBar(GenProgressBar);
     WorldGenProgressBar = GenProgressBar;
 
     LoadingBg->SetBrush(MakeSolidBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));   // 底色改由裝飾層的 A 風格背景提供（畫面 08）
-    WorldGenLoadingOverlay = DecorateScreen(WidgetTree, this, LoadingBg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true });
+    WorldGenLoadingOverlay = DecorateScreen(WidgetTree, this, LoadingBg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers);
     if (UOverlaySlot* S = ScreenStack->AddChildToOverlay(WorldGenLoadingOverlay))
     {
         S->SetHorizontalAlignment(HAlign_Fill);
@@ -289,6 +304,18 @@ void UGameFlowWidget::BuildLayout()
 
 // ── 標題畫面（對應 Godot BuildTitleScreen，GameFlowUI.cs:155-177）─────────────────
 
+// 封面：GPT 指示「不對稱」的橘色水墨雲紋捲在下緣——左小右大、用不同造型（left_2＋right_1），中央大幾何徽記淡淡襯在字標後；不放雲帶材質。
+static FScreenDecor FTitleDecor()
+{
+    FScreenDecor D{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), true, true, true, true };
+    D.LeftSize = FVector2D(1000.f, 500.f);     // v5 規格：左右筆勢各占下緣半邊（960 寬），兩團尾端在中央接成一條
+    D.RightSize = FVector2D(1000.f, 500.f);
+    D.EmblemSize = FVector2D(720.f, 720.f);   // v5 規格 emblem 720x720，位置 (600,80)，中心距頂 440/1200
+    D.EmblemLift = 140.f;
+    D.EmblemOpacity = 0.55f;
+    return D;
+}
+
 UWidget* UGameFlowWidget::BuildTitleScreen()
 {
     UBorder* Bg = WidgetTree->ConstructWidget<UBorder>();
@@ -303,32 +330,32 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
 
     UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("SkillCreator"), 64, FLinearColor(0.92f, 0.86f, 0.55f));
     Title->SetJustification(ETextJustify::Center);
-    Title->SetFont(UiStyle::SerifFont(64, Title->GetFont()));
+    Title->SetFont(UiStyle::SerifFont(84, Title->GetFont()));
     Title->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.93f, 0.80f)));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(Title))
         S->SetHorizontalAlignment(HAlign_Center);
 
     USizeBox* Spacer = WidgetTree->ConstructWidget<USizeBox>();
-    Spacer->SetHeightOverride(48.f);
+    Spacer->SetHeightOverride(64.f);
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
     EnterBtn->SetStyle(UiStyle::EnergyButtonStyle());
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
-    EnterTxt->SetFont(UiStyle::SerifFont(22, EnterTxt->GetFont()));
+    EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
     EnterTxt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
     EnterBtn->AddChild(EnterTxt);
     EnterBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(200.f);
-    BtnSize->SetHeightOverride(52.f);
+    BtnSize->SetWidthOverride(330.f);
+    BtnSize->SetHeightOverride(72.f);
     BtnSize->SetContent(EnterBtn);
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_1_v1"), true, true, true, true });
+    return DecorateScreen(WidgetTree, this, Bg, FTitleDecor(), DriftLayers);
 }
 
 // ── 角色選擇畫面（對應 Godot BuildCharSelectScreen，GameFlowUI.cs:181-202）──────────
@@ -373,7 +400,7 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
         S->SetPadding(FMargin(20.f, 8.f, 0.f, 16.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true });
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true }, DriftLayers);
 }
 
 // ── 世界選擇畫面（對應 Godot BuildWorldSelectScreen，GameFlowUI.cs:307-338）─────────
@@ -430,7 +457,7 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
         S->SetPadding(FMargin(20.f, 8.f, 0.f, 16.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true });
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true }, DriftLayers);
 }
 
 // ── 世界創建畫面（對應 Godot BuildWorldCreateScreen，GameFlowUI.cs:403-481）─────────
@@ -510,7 +537,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
         S->SetPadding(FMargin(0.f, 0.f, 20.f, 0.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true });
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers);
 }
 
 void UGameFlowWidget::ShowScreen(UWidget* Target)
@@ -542,6 +569,18 @@ void UGameFlowWidget::NativeOnInitialized()
 void UGameFlowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+
+    // 裝飾層慢速漂移（只動 RenderTransform，不影響版面與點擊）
+    DriftTime += InDeltaTime;
+    for (const FDecorDrift& Dr : DriftLayers)
+    {
+        UWidget* W = Dr.W.Get();
+        if (!W) continue;
+        const float T = 2.f * PI * DriftTime / FMath::Max(Dr.PeriodSec, 1.f) + Dr.Phase;
+        W->SetRenderTranslation(FVector2D(FMath::Sin(T) * Dr.AmpX, FMath::Cos(T * 0.8f) * Dr.AmpY));
+        if (Dr.RotDeg != 0.f) W->SetRenderTransformAngle(FMath::Sin(T * 0.7f) * Dr.RotDeg);
+        if (Dr.ScaleAmp != 0.f) { const float Sc = 1.f + FMath::Sin(T * 0.9f) * Dr.ScaleAmp; W->SetRenderScale(FVector2D(Sc, Sc)); }
+    }
     if (bIsGeneratingWorld)
         PollWorldGeneration();
 }

@@ -22,6 +22,8 @@
 #include "UCombatStateSubsystem.h"
 #include "UGameClockSubsystem.h"
 #include "AVoxelWorldActor.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/LightComponent.h"
 #include "TileWorld3D.h"
 #include "AEnemyManager.h"
 #include "ExecutionContext.h"
@@ -589,6 +591,40 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+    // [SurfaceDiag]（診斷，確認地面實際材質後再評估移除）每 6 秒：玩家腳下與水平 ±10／±30／±60 tile 處「往下找到的第一個非空氣 tile」的材質，
+    // 同時印主光源俯角與強度、天光強度，讓「材質」與「光線」兩邊能對照（tile 座標軸向：X 東西、Y 深度向下、Z 南北）。
+    {
+        static double GSurfDiagTime = 0.0;
+        const double SNow = FPlatformTime::Seconds();
+        if (SNow - GSurfDiagTime > 6.0 && CachedVoxelWorld && CachedVoxelWorld->GetTileWorld())
+        {
+            GSurfDiagTime = SNow;
+            FTileWorld3D* STW = CachedVoxelWorld->GetTileWorld();
+            const FGridPos SP = WorldScale::WorldToTile(GetActorLocation(), STW->Height);
+            const UEnum* SE = StaticEnum<EMaterialType>();
+            FString Out;
+            const int32 Offs[7][2] = { {0,0}, {10,0}, {-10,0}, {0,10}, {0,-10}, {30,30}, {-60,-60} };
+            for (const auto& O : Offs)
+            {
+                int32 Found = -1; FString Nm = TEXT("無");
+                for (int32 Dy = -8; Dy < 200; ++Dy)
+                {
+                    const EMaterialType M = STW->GetTile(SP.X + O[0], SP.Y + Dy, SP.Z + O[1]);
+                    if (M != EMaterialType::Air) { Found = Dy; Nm = SE ? SE->GetNameStringByValue((int64)M) : FString::FromInt((int32)M); break; }
+                }
+                Out += FString::Printf(TEXT(" (%+d,%+d):%s@dy%d"), O[0], O[1], *Nm, Found);
+            }
+            FString Light = TEXT("無主光源");
+            for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+            {
+                const ULightComponent* LC = It->GetLightComponent();
+                Light = FString::Printf(TEXT("主光 俯角=%.1f 強度=%.2f 顏色=(%d,%d,%d)"), It->GetActorRotation().Pitch, LC ? LC->Intensity : -1.f,
+                    LC ? LC->LightColor.R : 0, LC ? LC->LightColor.G : 0, LC ? LC->LightColor.B : 0);
+                break;
+            }
+            UE_LOG(LogTemp, Log, TEXT("[SurfaceDiag] 玩家tile(%d,%d,%d) 腳下與周圍地表材質:%s | %s"), SP.X, SP.Y, SP.Z, *Out, *Light);
+        }
+    }
     if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 出拳播完後回到移動動畫（出拳期間 ApplyLocomotionAnim 不會覆蓋）
@@ -2302,7 +2338,11 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
     {
         const FVector Dir = CamRot.Vector();
         const float HitRadius = FMath::Max(WorldScale::Units(0.75f) * WorldScale::TileSizeCm, 75.f);
-        const float CamRange  = RangeCm + WorldScale::CameraArmLength;
+        // 2026-12-29：鏡頭到玩家的實際距離會依視角模式（Tab 四種）變動，不等於固定的 CameraArmLength。
+        // 實測 log：NPC 離玩家 500 公分、偏離視線僅 17，但沿視線 1118 公分（鏡頭離玩家約 660 公分）> 舊射程 900，被誤判為太遠。
+        // 射程改成「互動距離＋鏡頭到玩家的實際距離」，玩家本人離 NPC 的距離仍由 PlayerRange 限制。
+        const float CamToPlayer = FVector::Dist(CamLoc, GetActorLocation());
+        const float CamRange  = RangeCm + FMath::Max(WorldScale::CameraArmLength, CamToPlayer);
         const float PlayerRange = RangeCm + WorldScale::Units(1.f) * WorldScale::TileSizeCm;
         float BestAlong = CamRange;
         for (TActorIterator<ANPCCharacter> It(GetWorld()); It; ++It)

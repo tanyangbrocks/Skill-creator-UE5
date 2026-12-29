@@ -18,6 +18,8 @@
 #include "Components/Button.h"
 #include "Components/EditableText.h"
 #include "SlateBrushHelpers.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
 
 static const FName StatKeys[] = { TEXT("Physique"), TEXT("Strength"), TEXT("Endurance"),
                                    TEXT("Agility"), TEXT("Intellect"), TEXT("Charisma"), TEXT("Luck") };
@@ -47,11 +49,28 @@ void UPlayerCreateWidget::NativeOnInitialized()
 void UPlayerCreateWidget::BuildLayout()
 {
     UBorder* Background = WidgetTree->ConstructWidget<UBorder>();
-    Background->SetBrush(MakeSolidBrush(FLinearColor(0.08f, 0.08f, 0.10f, 1.f)));
+    Background->SetBrush(MakeSolidBrush(FLinearColor(0.035f, 0.025f, 0.11f, 1.f)));   // A 風格深紫夜空
     WidgetTree->RootWidget = Background;
 
     UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
     Background->SetContent(Root);
+
+    // A 風格裝飾（GPT A_04 角色建立）：飄散幾何、頂緣薄霧、下緣不對稱水墨雲（不擋點擊，畫在內容之下）
+    {
+        auto Deco = [&](UWidget* W, EHorizontalAlignment H, EVerticalAlignment V)
+        {
+            if (!W) return;
+            W->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (UOverlaySlot* S = Root->AddChildToOverlay(W)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); }
+        };
+        UMaterialInstanceDynamic* GeoMID = nullptr;
+        if (UImage* Geo = UiStyle::MatImage(WidgetTree, this, TEXT("M_UI_GeoDrift"), FVector2D(1920.f, 1080.f), &GeoMID))
+        { if (GeoMID) GeoMID->SetScalarParameterValue(TEXT("Aspect"), 1.78f); Deco(Geo, HAlign_Fill, VAlign_Fill); }
+        Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.22f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
+        Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.20f, FLinearColor(0.85f, 0.62f, 0.95f)), HAlign_Fill, VAlign_Bottom);
+        Deco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_2_v1"), FVector2D(700.f, 350.f), 0.9f, 1.1f), HAlign_Left, VAlign_Bottom);
+        Deco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_right_3_v1"), FVector2D(860.f, 430.f), 0.7f, 1.3f), HAlign_Right, VAlign_Bottom);
+    }
 
     UVerticalBox* MainStack = WidgetTree->ConstructWidget<UVerticalBox>();
     if (UOverlaySlot* S = Root->AddChildToOverlay(MainStack))

@@ -8,6 +8,9 @@
 #include "UCallbackButton.h"
 #include "ItemRegistry.h"
 #include "SlateBrushHelpers.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
@@ -47,6 +50,7 @@ void UQuestLogWidget::NativeOnInitialized()
         S->SetPosition(FVector2D(20.f, 120.f));
         S->SetSize(FVector2D(340.f, 440.f));
     }
+    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
     UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>();
     Panel->SetContent(Col);
     Header = QText(WidgetTree, TEXT("任務日誌"), 14, FLinearColor(0.85f, 0.95f, 0.8f));

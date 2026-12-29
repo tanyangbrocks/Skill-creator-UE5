@@ -86,7 +86,7 @@ void USpellListWidget::BuildLayout()
     // ── 整體背景 + 主 VBox ────────────────────────────────────────────────────
     // 對應 Godot SpellListUI.cs:64-71 ColorRect bg(0.08,0.08,0.12,0.97) + VBoxContainer
     UBorder* MainBg = WidgetTree->ConstructWidget<UBorder>();
-    MainBg->SetBrush(MakeSolidBrush(FLinearColor(0.08f, 0.08f, 0.12f, 0.97f)));
+    MainBg->SetBrush(MakeSolidBrush(FLinearColor(0.05f, 0.04f, 0.15f, 0.55f)));
     MainBg->SetPadding(FMargin(0.f));
     RootCanvas->AddChild(MainBg);
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(MainBg->Slot))
@@ -101,7 +101,7 @@ void USpellListWidget::BuildLayout()
     // ── 標題列（Header）──────────────────────────────────────────────────────
     // 對應 Godot SpellListUI.cs:73-122 header PanelContainer + HBoxContainer
     UBorder* Header = WidgetTree->ConstructWidget<UBorder>();
-    Header->SetBrush(MakeSolidBrush(FLinearColor(0.12f, 0.12f, 0.18f, 1.f)));
+    Header->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.07f, 0.24f, 0.70f)));
     Header->SetPadding(FMargin(0.f));
     {
         USizeBox* HeaderSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -147,12 +147,12 @@ void USpellListWidget::BuildLayout()
         for (int32 gi = 0; gi < GMaxGroups; ++gi)
         {
             UButton* Dot = WidgetTree->ConstructWidget<UButton>();
-            Dot->SetBackgroundColor(FLinearColor(0.18f, 0.18f, 0.22f, 1.f)); // 預設灰（非作用中）
+            Dot->SetBackgroundColor(FLinearColor(0.16f, 0.12f, 0.30f, 1.f)); // 預設灰（非作用中）
 
             UTextBlock* Num = WidgetTree->ConstructWidget<UTextBlock>();
             Num->SetText(FText::FromString(FString::FromInt(gi + 1)));
             FSlateFontInfo NF = Num->GetFont(); NF.Size = 13; Num->SetFont(NF);
-            Num->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.75f, 0.85f)));
+            Num->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.90f, 0.78f)));
             Dot->AddChild(Num);
 
             // AddDynamic 是巨集，不能用陣列變數（會把 "GroupHandlers[gi]" 當字面字串導致 assert）
@@ -214,7 +214,7 @@ void USpellListWidget::BuildLayout()
     // 對應 Godot SpellListUI.cs:124-163
     {
         UBorder* CircleAreaBg = WidgetTree->ConstructWidget<UBorder>();
-        CircleAreaBg->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.14f, 1.f)));
+        CircleAreaBg->SetBrush(MakeSolidBrush(FLinearColor(0.04f, 0.03f, 0.12f, 0.35f)));
         CircleAreaBg->SetPadding(FMargin(0.f));
         if (UVerticalBoxSlot* S = MainVBox->AddChildToVerticalBox(CircleAreaBg))
         {
@@ -255,7 +255,7 @@ void USpellListWidget::BuildLayout()
     // 對應 Godot SpellListUI.cs:166-200
     {
         UBorder* Footer = WidgetTree->ConstructWidget<UBorder>();
-        Footer->SetBrush(MakeSolidBrush(FLinearColor(0.12f, 0.12f, 0.18f, 1.f)));
+        Footer->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.07f, 0.24f, 0.70f)));
         Footer->SetPadding(FMargin(0.f));
 
         USizeBox* FooterSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -321,7 +321,7 @@ void USpellListWidget::BuildLayout()
     // 靠 NativeTick 在 CanvasPanel 內追蹤滑鼠位置
     {
         TooltipPanel = WidgetTree->ConstructWidget<UBorder>();
-        TooltipPanel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.15f, 0.96f)));
+        TooltipPanel->SetBrush(MakeSolidBrush(FLinearColor(0.08f, 0.06f, 0.20f, 0.96f)));
         TooltipPanel->SetPadding(FMargin(12.f, 8.f));
         TooltipPanel->SetVisibility(ESlateVisibility::Hidden);
         RootCanvas->AddChild(TooltipPanel);
@@ -435,8 +435,8 @@ void USpellListWidget::RefreshGroupDots()
         if (!GroupDotButtons.IsValidIndex(gi) || !GroupDotButtons[gi]) continue;
         GroupDotButtons[gi]->SetBackgroundColor(
             gi == Active
-                ? FLinearColor(0.12f, 0.38f, 0.65f, 1.f)  // 亮藍（作用中，對應 Godot Color(0.40,0.85,1.00)）
-                : FLinearColor(0.18f, 0.18f, 0.22f, 1.f)   // 灰（其他，對應 Godot Color(0.55,0.55,0.65)）
+                ? FLinearColor(0.92f, 0.45f, 0.22f, 1.f)  // 亮藍（作用中，對應 Godot Color(0.40,0.85,1.00)）
+                : FLinearColor(0.16f, 0.12f, 0.30f, 1.f)   // 灰（其他，對應 Godot Color(0.55,0.55,0.65)）
         );
     }
 }

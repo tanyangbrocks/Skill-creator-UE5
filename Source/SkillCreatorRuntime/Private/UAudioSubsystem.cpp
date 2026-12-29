@@ -1,0 +1,308 @@
+#include "UAudioSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundAttenuation.h"
+#include "Misc/ConfigCacheIni.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+
+namespace
+{
+    const TCHAR* GAudioSection = TEXT("/Script/SkillCreatorRuntime.AudioSettings");
+
+    bool ParseBus(const FString& S, EAudioBus& Out)
+    {
+        if (S.Equals(TEXT("Music"), ESearchCase::IgnoreCase))   { Out = EAudioBus::Music;   return true; }
+        if (S.Equals(TEXT("Sfx"), ESearchCase::IgnoreCase))     { Out = EAudioBus::Sfx;     return true; }
+        if (S.Equals(TEXT("Ambient"), ESearchCase::IgnoreCase)) { Out = EAudioBus::Ambient; return true; }
+        if (S.Equals(TEXT("Ui"), ESearchCase::IgnoreCase))      { Out = EAudioBus::Ui;      return true; }
+        return false;
+    }
+}
+
+const TCHAR* UAudioSubsystem::BusName(EAudioBus Bus)
+{
+    switch (Bus)
+    {
+    case EAudioBus::Music:   return TEXT("Music");
+    case EAudioBus::Sfx:     return TEXT("Sfx");
+    case EAudioBus::Ambient: return TEXT("Ambient");
+    case EAudioBus::Ui:      return TEXT("Ui");
+    default:                 return TEXT("?");
+    }
+}
+
+void UAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    for (float& V : BusVolumes) V = 1.f;
+    LoadVolumes();
+
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    int32 WithSounds = 0, NullSoft = 0;
+    if (Reg)
+    {
+        for (const TPair<FName, FSoundEntry>& P : Reg->Entries)
+        {
+            if (P.Value.Sounds.Num() > 0) ++WithSounds;
+            for (const TSoftObjectPtr<USoundBase>& S : P.Value.Sounds) if (S.IsNull()) ++NullSoft;
+        }
+    }
+    UE_LOG(LogTemp, Log, TEXT("[Audio] Init registry=%s entries=%d withSounds=%d nullSoftRefs=%d busClasses=%d | vol master=%.2f music=%.2f sfx=%.2f ambient=%.2f ui=%.2f"),
+        Reg ? TEXT("OK") : TEXT("MISSING"), Reg ? Reg->Entries.Num() : 0, WithSounds, NullSoft, Reg ? Reg->BusClasses.Num() : 0,
+        MasterVolume, BusVolumes[0], BusVolumes[1], BusVolumes[2], BusVolumes[3]);
+}
+
+void UAudioSubsystem::Deinitialize()
+{
+    if (MusicComp)     { MusicComp->Stop(); }
+    if (FadingOutComp) { FadingOutComp->Stop(); }
+    MusicComp = nullptr;
+    FadingOutComp = nullptr;
+    Super::Deinitialize();
+}
+
+UAudioSubsystem* UAudioSubsystem::Get(const UObject* WorldCtx)
+{
+    if (!WorldCtx) return nullptr;
+    const UWorld* World = WorldCtx->GetWorld();
+    if (!World) return nullptr;
+    if (UGameInstance* GI = World->GetGameInstance()) return GI->GetSubsystem<UAudioSubsystem>();
+    return nullptr;
+}
+
+float UAudioSubsystem::GetBusVolume(EAudioBus Bus) const
+{
+    return (int32)Bus >= 0 && (int32)Bus < (int32)EAudioBus::Count ? BusVolumes[(int32)Bus] : 1.f;
+}
+
+float UAudioSubsystem::EffectiveVolume(EAudioBus Bus) const
+{
+    return MasterVolume * GetBusVolume(Bus);
+}
+
+void UAudioSubsystem::SetBusVolume(EAudioBus Bus, float Volume01)
+{
+    if ((int32)Bus < 0 || (int32)Bus >= (int32)EAudioBus::Count) return;
+    BusVolumes[(int32)Bus] = FMath::Clamp(Volume01, 0.f, 1.f);
+    SaveVolumes();
+    if (Bus == EAudioBus::Music) ApplyMusicVolume();
+    UE_LOG(LogTemp, Log, TEXT("[Audio] SetBusVolume %s=%.2f"), BusName(Bus), BusVolumes[(int32)Bus]);
+}
+
+void UAudioSubsystem::SetMasterVolume(float Volume01)
+{
+    MasterVolume = FMath::Clamp(Volume01, 0.f, 1.f);
+    SaveVolumes();
+    ApplyMusicVolume();
+    UE_LOG(LogTemp, Log, TEXT("[Audio] SetMasterVolume %.2f"), MasterVolume);
+}
+
+void UAudioSubsystem::ApplyMusicVolume()
+{
+    if (MusicComp && MusicComp->IsPlaying())
+        MusicComp->SetVolumeMultiplier(CurrentMusicBaseVol * EffectiveVolume(EAudioBus::Music));
+}
+
+void UAudioSubsystem::LoadVolumes()
+{
+    float V;
+    if (GConfig->GetFloat(GAudioSection, TEXT("Master"), V, GGameUserSettingsIni)) MasterVolume = FMath::Clamp(V, 0.f, 1.f);
+    for (int32 i = 0; i < (int32)EAudioBus::Count; ++i)
+        if (GConfig->GetFloat(GAudioSection, BusName((EAudioBus)i), V, GGameUserSettingsIni)) BusVolumes[i] = FMath::Clamp(V, 0.f, 1.f);
+}
+
+void UAudioSubsystem::SaveVolumes() const
+{
+    GConfig->SetFloat(GAudioSection, TEXT("Master"), MasterVolume, GGameUserSettingsIni);
+    for (int32 i = 0; i < (int32)EAudioBus::Count; ++i)
+        GConfig->SetFloat(GAudioSection, BusName((EAudioBus)i), BusVolumes[i], GGameUserSettingsIni);
+    GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+USoundBase* UAudioSubsystem::PickSound(FName Id, const FSoundEntry& Entry)
+{
+    TArray<int32> Valid;
+    for (int32 i = 0; i < Entry.Sounds.Num(); ++i) if (!Entry.Sounds[i].IsNull()) Valid.Add(i);
+    if (Valid.Num() == 0)
+    {
+        if (!WarnedIds.Contains(Id)) { WarnedIds.Add(Id); UE_LOG(LogTemp, Warning, TEXT("[Audio] Id=%s 沒有任何音檔（Sounds 空或全為 null）"), *Id.ToString()); }
+        return nullptr;
+    }
+    const int32 Pick = Valid[FMath::RandRange(0, Valid.Num() - 1)];
+    USoundBase* S = Entry.Sounds[Pick].LoadSynchronous();
+    if (!S && !WarnedIds.Contains(Id))
+    {
+        WarnedIds.Add(Id);
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] Id=%s 音檔載入失敗：%s"), *Id.ToString(), *Entry.Sounds[Pick].ToSoftObjectPath().ToString());
+    }
+    return S;
+}
+
+UAudioComponent* UAudioSubsystem::PlayInternal(FName Id, const FVector* Loc)
+{
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
+    if (!Entry)
+    {
+        if (!WarnedIds.Contains(Id)) { WarnedIds.Add(Id); UE_LOG(LogTemp, Warning, TEXT("[Audio] 查不到事件 Id=%s（registry=%s）"), *Id.ToString(), Reg ? TEXT("OK") : TEXT("MISSING")); }
+        return nullptr;
+    }
+    UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+    if (!World) { UE_LOG(LogTemp, Warning, TEXT("[Audio] Id=%s 播放失敗：GameInstance 沒有 World"), *Id.ToString()); return nullptr; }
+
+    const double Now = FPlatformTime::Seconds();
+    if (Entry->MinIntervalSec > 0.f)
+    {
+        if (const double* Last = LastPlayTime.Find(Id))
+        {
+            if (Now - *Last < Entry->MinIntervalSec)
+            {
+                ++SkippedByInterval.FindOrAdd(Id);
+                if (Now - LastSkipLogTime > 3.0)
+                {
+                    LastSkipLogTime = Now;
+                    FString S;
+                    for (const TPair<FName, int32>& P : SkippedByInterval) S += FString::Printf(TEXT(" %s×%d"), *P.Key.ToString(), P.Value);
+                    UE_LOG(LogTemp, Log, TEXT("[Audio] 因 MinInterval 略過累計:%s"), *S);
+                }
+                return nullptr;
+            }
+        }
+        LastPlayTime.Add(Id, Now);
+    }
+
+    USoundBase* Sound = PickSound(Id, *Entry);
+    if (!Sound) return nullptr;
+
+    const float Vol = FMath::FRandRange(FMath::Min(Entry->VolumeMin, Entry->VolumeMax), FMath::Max(Entry->VolumeMin, Entry->VolumeMax)) * EffectiveVolume(Entry->Bus);
+    const float Pitch = FMath::FRandRange(FMath::Min(Entry->PitchMin, Entry->PitchMax), FMath::Max(Entry->PitchMin, Entry->PitchMax));
+
+    UAudioComponent* Comp = nullptr;
+    if (Loc)
+        Comp = UGameplayStatics::SpawnSoundAtLocation(World, Sound, *Loc, FRotator::ZeroRotator, Vol, Pitch, 0.f, Entry->Attenuation.LoadSynchronous());
+    else
+        Comp = UGameplayStatics::SpawnSound2D(World, Sound, Vol, Pitch);
+
+    if (Comp)
+        if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(Entry->Bus))
+            if (USoundClass* C = SC->LoadSynchronous()) Comp->SoundClassOverride = C;
+
+    ++PlayCount;
+    const FString Where = Loc ? FString::Printf(TEXT("at(%.0f,%.0f,%.0f)cm"), Loc->X, Loc->Y, Loc->Z) : FString(TEXT("2D"));
+    UE_LOG(LogTemp, Log, TEXT("[Audio] Play #%d id=%s bus=%s sound=%s vol=%.2f pitch=%.2f %s comp=%s"),
+        PlayCount, *Id.ToString(), BusName(Entry->Bus), *Sound->GetName(), Vol, Pitch, *Where, Comp ? TEXT("OK") : TEXT("NULL"));
+    return Comp;
+}
+
+UAudioComponent* UAudioSubsystem::Play2D(FName Id) { return PlayInternal(Id, nullptr); }
+UAudioComponent* UAudioSubsystem::PlayAt(FName Id, const FVector& Location) { return PlayInternal(Id, &Location); }
+
+void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
+{
+    if (Id == CurrentMusicId && MusicComp && MusicComp->IsPlaying())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic %s 已在播放，略過"), *Id.ToString());
+        return;
+    }
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
+    UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+    if (!Entry || !World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] PlayMusic 失敗 id=%s entry=%s world=%s"), *Id.ToString(), Entry ? TEXT("OK") : TEXT("NONE"), World ? TEXT("OK") : TEXT("NONE"));
+        return;
+    }
+    USoundBase* Sound = PickSound(Id, *Entry);
+    if (!Sound) return;
+
+    // 上一次還在淡出的直接停掉，目前這首改成淡出
+    if (FadingOutComp) { FadingOutComp->Stop(); FadingOutComp = nullptr; }
+    if (MusicComp)
+    {
+        if (FadeSec > 0.f) { MusicComp->FadeOut(FadeSec, 0.f); FadingOutComp = MusicComp; }
+        else MusicComp->Stop();
+        MusicComp = nullptr;
+    }
+
+    CurrentMusicBaseVol = FMath::FRandRange(FMath::Min(Entry->VolumeMin, Entry->VolumeMax), FMath::Max(Entry->VolumeMin, Entry->VolumeMax));
+    const float Vol = CurrentMusicBaseVol * EffectiveVolume(EAudioBus::Music);
+    UAudioComponent* Comp = UGameplayStatics::SpawnSound2D(World, Sound, FadeSec > 0.f ? 0.f : Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
+    if (Comp)
+    {
+        if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
+            if (USoundClass* C = SC->LoadSynchronous()) Comp->SoundClassOverride = C;
+        if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
+    }
+    MusicComp = Comp;
+    CurrentMusicId = Id;
+    UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic id=%s sound=%s vol=%.2f fade=%.1fs comp=%s"), *Id.ToString(), *Sound->GetName(), Vol, FadeSec, Comp ? TEXT("OK") : TEXT("NULL"));
+}
+
+void UAudioSubsystem::StopMusic(float FadeSec)
+{
+    if (!MusicComp) { UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic：目前沒有音樂")); return; }
+    if (FadeSec > 0.f)
+    {
+        if (FadingOutComp) FadingOutComp->Stop();
+        MusicComp->FadeOut(FadeSec, 0.f);
+        FadingOutComp = MusicComp;
+    }
+    else MusicComp->Stop();
+    UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic id=%s fade=%.1fs"), *CurrentMusicId.ToString(), FadeSec);
+    MusicComp = nullptr;
+    CurrentMusicId = NAME_None;
+}
+
+void UAudioSubsystem::LogAllIds() const
+{
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    if (!Reg) { UE_LOG(LogTemp, Warning, TEXT("[Audio] List：registry MISSING")); return; }
+    UE_LOG(LogTemp, Log, TEXT("[Audio] List：共 %d 個 Id"), Reg->Entries.Num());
+    for (const TPair<FName, FSoundEntry>& P : Reg->Entries)
+        UE_LOG(LogTemp, Log, TEXT("[Audio]   %s bus=%s variants=%d interval=%.2f"), *P.Key.ToString(), BusName(P.Value.Bus), P.Value.Sounds.Num(), P.Value.MinIntervalSec);
+}
+
+// ── 測試用主控台指令 ──────────────────────────────────────────────────────────
+namespace
+{
+    UAudioSubsystem* AudioFromWorld(UWorld* W)
+    {
+        if (!W && GEngine)
+            for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.World() && C.World()->IsGameWorld()) { W = C.World(); break; }
+        return UAudioSubsystem::Get(W);
+    }
+
+    FAutoConsoleCommandWithWorldAndArgs GAudioPlay(TEXT("Audio.Play"), TEXT("Audio.Play <事件Id>：播放音效"),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+        { if (UAudioSubsystem* S = AudioFromWorld(W)) { if (A.Num() > 0) S->Play2D(FName(*A[0])); } }));
+
+    FAutoConsoleCommandWithWorldAndArgs GAudioMusic(TEXT("Audio.Music"), TEXT("Audio.Music <事件Id> [淡入秒數]：播放音樂"),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+        { if (UAudioSubsystem* S = AudioFromWorld(W)) { if (A.Num() > 0) S->PlayMusic(FName(*A[0]), A.Num() > 1 ? FCString::Atof(*A[1]) : 2.f); } }));
+
+    FAutoConsoleCommandWithWorldAndArgs GAudioStopMusic(TEXT("Audio.StopMusic"), TEXT("Audio.StopMusic [淡出秒數]"),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+        { if (UAudioSubsystem* S = AudioFromWorld(W)) S->StopMusic(A.Num() > 0 ? FCString::Atof(*A[0]) : 2.f); }));
+
+    FAutoConsoleCommandWithWorldAndArgs GAudioVol(TEXT("Audio.Vol"), TEXT("Audio.Vol <Music|Sfx|Ambient|Ui|Master> <0~1>"),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+        {
+            UAudioSubsystem* S = AudioFromWorld(W);
+            if (!S || A.Num() < 2) return;
+            const float V = FCString::Atof(*A[1]);
+            EAudioBus B;
+            if (A[0].Equals(TEXT("Master"), ESearchCase::IgnoreCase)) S->SetMasterVolume(V);
+            else if (ParseBus(A[0], B)) S->SetBusVolume(B, V);
+            else UE_LOG(LogTemp, Warning, TEXT("[Audio] 不認得匯流排 %s"), *A[0]);
+        }));
+
+    FAutoConsoleCommandWithWorldAndArgs GAudioList(TEXT("Audio.List"), TEXT("Audio.List：列出登記表所有事件 Id"),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+        { if (UAudioSubsystem* S = AudioFromWorld(W)) S->LogAllIds(); }));
+}
