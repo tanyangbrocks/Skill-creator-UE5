@@ -5,6 +5,8 @@
 
 class UCanvasPanel;
 class UBorder;
+class UImage;
+class UWidget;
 class USizeBox;
 class UTextBlock;
 class UButton;
@@ -65,6 +67,8 @@ private:
     UPROPERTY() TObjectPtr<USizeBox>       NormalHeaderBox = nullptr; // 控高度 + 顯示/隱藏
     UPROPERTY() TArray<TObjectPtr<UButton>>    TabButtons;
     UPROPERTY() TArray<TObjectPtr<UBorder>>    TabUnderlines;
+    UPROPERTY() TArray<TObjectPtr<UWidget>>    Page0Geo;   // A_14 專屬裝飾（只在第 0 頁顯示）
+    UPROPERTY() TArray<TObjectPtr<UImage>>     TabRuyi;   // A_14 第 14 項：選中頁籤右下小雲
 
     // ── 頂部列：子頁模式（返回鍵 + 標題） ──────────────────────────
     UPROPERTY() TObjectPtr<UHorizontalBox> PageHeader    = nullptr;

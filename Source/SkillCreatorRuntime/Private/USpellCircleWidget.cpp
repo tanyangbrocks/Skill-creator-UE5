@@ -3,6 +3,8 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/SizeBox.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Styling/SlateTypes.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -127,25 +129,35 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
     St.Hovered = MakeRoundedBrush(FLinearColor(1.f, 0.85f, 0.7f, 0.10f), FLinearColor(0, 0, 0, 0), 0.f, 130.f);
     St.Pressed = MakeRoundedBrush(FLinearColor(1.f, 0.85f, 0.7f, 0.18f), FLinearColor(0, 0, 0, 0), 0.f, 130.f);
     Btn->SetStyle(St);
-    UOverlay* O = WidgetTree->ConstructWidget<UOverlay>();
-    auto Add = [&](UWidget* W)
+    // 用 CanvasPanel 而非 Overlay：Overlay 會把子圖夾進外層 260×260 的 SizeBox，只夾一邊就變橢圓；Canvas 子項固定尺寸、置中，不被夾
+    UCanvasPanel* O = WidgetTree->ConstructWidget<UCanvasPanel>();
+    auto Add = [&](UWidget* W, float Sz)
     {
-        if (UOverlaySlot* S = O->AddChildToOverlay(W)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(W)))
+        { S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f)); S->SetAlignment(FVector2D(0.5f, 0.5f)); S->SetPosition(FVector2D::ZeroVector); S->SetSize(FVector2D(Sz, Sz)); }
     };
     UImage* In = UiStyle::TexImage(WidgetTree, TEXT("A_orb_interior_v2"), FVector2D(Art, Art));
     In->SetVisibility(ESlateVisibility::HitTestInvisible);
     In->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+    In->SetColorAndOpacity(FLinearColor(0.72f, 0.66f, 0.85f, 0.6f));   // 示意圖球內較安靜：降亮度與不透明度
     OrbInterior = In;
-    Add(In);
+    Add(In, Art);
+    // 補充包 v1：細網（環後、固定）；找不到貼圖就略過
+    if (UImage* Grid = UiStyle::TexImage(WidgetTree, TEXT("A_orb_grid_v1"), FVector2D(Art, Art)))
+    { Grid->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Grid, Art); }
     UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_orb_ring_v2"), FVector2D(Art, Art));
     Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Add(Ring);
+    Add(Ring, Art);
+    if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_orb_stars_v1"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
+    { Stars->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Stars, Art); }
     if (bPlus)
     {
-        if (UImage* P = UiStyle::TexImage(WidgetTree, TEXT("A_orb_plus_v2"), FVector2D(Art * 128.f / 600.f * 1.5f, Art * 128.f / 600.f * 1.5f)))
-        { P->SetVisibility(ESlateVisibility::HitTestInvisible); Add(P); }
+        const float Ps = Art * 128.f / 600.f * 1.5f;
+        if (UImage* P = UiStyle::TexImage(WidgetTree, TEXT("A_orb_plus_v2"), FVector2D(Ps, Ps)))
+        { P->SetVisibility(ESlateVisibility::HitTestInvisible); Add(P, Ps); }
     }
-    if (UOverlaySlot* S = O->AddChildToOverlay(Btn)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(Btn)))
+    { S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f)); S->SetOffsets(FMargin(0.f)); }
     return O;
 }
 

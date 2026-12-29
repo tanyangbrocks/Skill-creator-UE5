@@ -269,7 +269,7 @@ namespace UiStyle
                 E.Font = FFontData(Face);
             }
         }
-        if (!Composite.IsValid()) return Fallback;
+        if (!Composite.IsValid()) { FSlateFontInfo F = Fallback; F.Size = Size; return F; }   // 取不到字型：仍套用指定字級，不退回預設的 24
         return FSlateFontInfo(Composite, Size);
     }
 

@@ -25,10 +25,26 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "SlateBrushHelpers.h"
+#include "UiStyleAssets.h"
+#include "UUiGeoDecoWidget.h"
 
 static constexpr float GCircleSize    = 260.f;
 static constexpr float GCircleSpacing =  22.f;
 static constexpr int32 GMaxGroups     =   5;
+
+
+// A_15：1~5 小槽＝圓角小方框；作用中橘邊
+static FButtonStyle DotStyle(bool bActive)
+{
+    FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox;
+    B.TintColor = FSlateColor(bActive ? FLinearColor(1.f, 0.55f, 0.30f, 0.16f) : FLinearColor(0.08f, 0.06f, 0.22f, 0.35f));
+    B.OutlineSettings.CornerRadii = FVector4(8.f, 8.f, 8.f, 8.f);
+    B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+    B.OutlineSettings.Color = FSlateColor(bActive ? FLinearColor(1.f, 0.62f, 0.38f, 1.f) : FLinearColor(0.72f, 0.62f, 0.95f, 0.65f));
+    B.OutlineSettings.Width = 1.3f;
+    FButtonStyle St; St.SetNormal(B); St.SetHovered(B); St.SetPressed(B); St.NormalPadding = FMargin(0.f); St.PressedPadding = FMargin(0.f);
+    return St;
+}
 
 // ─── 工具 ────────────────────────────────────────────────────────────────────
 
@@ -83,10 +99,40 @@ void USpellListWidget::BuildLayout()
     RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>();
     WidgetTree->RootWidget = RootCanvas;
 
+    // A_15 程序幾何（v9 #32 背景大橢球、#36~39 四個菱片、#40 星點）；座標＝1586×992 原圖，換成本頁（第二列以下）的比例
+    {
+        auto PageRect = [](float X, float Y, float W, float H)
+        {
+            const float X0 = 22.2f, Y0 = 86.3f, PW = 1544.8f, PH = 884.9f;
+            return FAnchors((X - X0) / PW, (Y - Y0) / PH, (X + W - X0) / PW, (Y + H - Y0) / PH);
+        };
+        auto AddGeo = [&](UUiGeoDecoWidget::EKind K, FLinearColor C, float Ph, float Sp, float X, float Y, float W, float H)
+        {
+            UUiGeoDecoWidget* D = CreateWidget<UUiGeoDecoWidget>(this, UUiGeoDecoWidget::StaticClass());
+            if (!D) return;
+            D->Setup(K, C, Ph, Sp);
+            RootCanvas->AddChild(D);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(PageRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); }
+        };
+        const FLinearColor Lav(0.70f, 0.55f, 1.f, 0.20f), Peach(1.f, 0.66f, 0.72f, 0.55f), Star(1.f, 0.85f, 0.9f, 0.6f);
+        AddGeo(UUiGeoDecoWidget::Ellipsoid, Lav, 0.f, 0.f, 253.8f, 146.8f, 1283.1f, 734.1f);
+        AddGeo(UUiGeoDecoWidget::Particles, Star, 0.f, 0.f, 53.9f, 163.7f, 1452.8f, 731.1f);
+        AddGeo(UUiGeoDecoWidget::Diamond, Peach, 0.f, 0.3f, 222.f, 263.9f, 46.f, 33.7f);
+        AddGeo(UUiGeoDecoWidget::Sliver, Peach, 1.f, 0.3f, 1378.2f, 178.6f, 68.2f, 54.6f);
+        AddGeo(UUiGeoDecoWidget::Sliver, Peach, 2.f, 0.3f, 1330.7f, 752.9f, 74.5f, 54.6f);
+        {   // #35 底帶細橘線（左 317 寬），在底帶位置
+            UBorder* Ln = WidgetTree->ConstructWidget<UBorder>();
+            Ln->SetBrushColor(FLinearColor(1.f, 0.62f, 0.38f, 0.8f)); Ln->SetVisibility(ESlateVisibility::HitTestInvisible);
+            RootCanvas->AddChild(Ln);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Ln->Slot)) { S->SetAnchors(FAnchors(0.f, 0.992f, 0.205f, 0.992f)); S->SetOffsets(FMargin(0.f, 0.f, 0.f, 1.5f)); }
+        }
+        AddGeo(UUiGeoDecoWidget::Diamond, Peach, 3.f, 0.3f, 226.8f, 794.6f, 42.8f, 28.8f);
+    }
+
     // ── 整體背景 + 主 VBox ────────────────────────────────────────────────────
     // 對應 Godot SpellListUI.cs:64-71 ColorRect bg(0.08,0.08,0.12,0.97) + VBoxContainer
     UBorder* MainBg = WidgetTree->ConstructWidget<UBorder>();
-    MainBg->SetBrush(MakeSolidBrush(FLinearColor(0.05f, 0.04f, 0.15f, 0.55f)));
+    MainBg->SetBrush(MakeSolidBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));   // A_15：底色由面板負責
     MainBg->SetPadding(FMargin(0.f));
     RootCanvas->AddChild(MainBg);
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(MainBg->Slot))
@@ -101,7 +147,7 @@ void USpellListWidget::BuildLayout()
     // ── 標題列（Header）──────────────────────────────────────────────────────
     // 對應 Godot SpellListUI.cs:73-122 header PanelContainer + HBoxContainer
     UBorder* Header = WidgetTree->ConstructWidget<UBorder>();
-    Header->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.07f, 0.24f, 0.70f)));
+    Header->SetBrush(MakeSolidBrush(FLinearColor::FromSRGBColor(FColor(30, 22, 92, 60))));   // A_15：第二列薄帶，近透明
     Header->SetPadding(FMargin(0.f));
     {
         USizeBox* HeaderSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -126,7 +172,7 @@ void USpellListWidget::BuildLayout()
     {
         UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
         Title->SetText(FText::FromString(TEXT("技能創建空間")));
-        FSlateFontInfo F = Title->GetFont(); F.Size = 22; Title->SetFont(F);
+        FSlateFontInfo F = UiStyle::SerifFont(23, Title->GetFont()); Title->SetFont(F);
         Title->SetColorAndOpacity(FSlateColor(FLinearColor::White));
         if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(Title))
             S->SetVerticalAlignment(VAlign_Center);
@@ -147,7 +193,7 @@ void USpellListWidget::BuildLayout()
         for (int32 gi = 0; gi < GMaxGroups; ++gi)
         {
             UButton* Dot = WidgetTree->ConstructWidget<UButton>();
-            Dot->SetBackgroundColor(FLinearColor(0.16f, 0.12f, 0.30f, 1.f)); // 預設灰（非作用中）
+            Dot->SetStyle(DotStyle(false));
 
             UTextBlock* Num = WidgetTree->ConstructWidget<UTextBlock>();
             Num->SetText(FText::FromString(FString::FromInt(gi + 1)));
@@ -196,8 +242,8 @@ void USpellListWidget::BuildLayout()
     {
         UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>();
         Hint->SetText(FText::FromString(TEXT("點擊圓球編輯技能　E 關閉")));
-        FSlateFontInfo HF = Hint->GetFont(); HF.Size = 13; Hint->SetFont(HF);
-        Hint->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.55f, 0.65f)));
+        FSlateFontInfo HF = UiStyle::SerifFont(12, Hint->GetFont()); Hint->SetFont(HF);
+        Hint->SetColorAndOpacity(FSlateColor(FLinearColor(0.88f, 0.84f, 0.98f)));
         if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(Hint))
             S->SetVerticalAlignment(VAlign_Center);
     }
@@ -255,7 +301,7 @@ void USpellListWidget::BuildLayout()
     // 對應 Godot SpellListUI.cs:166-200
     {
         UBorder* Footer = WidgetTree->ConstructWidget<UBorder>();
-        Footer->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.07f, 0.24f, 0.70f)));
+        Footer->SetBrush(MakeSolidBrush(FLinearColor::FromSRGBColor(FColor(30, 22, 92, 60))));
         Footer->SetPadding(FMargin(0.f));
 
         USizeBox* FooterSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -281,8 +327,8 @@ void USpellListWidget::BuildLayout()
             CapLbl->SetText(FText::FromString(
                 FString::Printf(TEXT("主動上限 %d　被動上限 %d"),
                                 FSpellLoadout::MaxSlots, FSpellLoadout::MaxPassiveSlots)));
-            FSlateFontInfo CF = CapLbl->GetFont(); CF.Size = 13; CapLbl->SetFont(CF);
-            CapLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.45f, 0.45f, 0.55f)));
+            FSlateFontInfo CF = UiStyle::SerifFont(15, CapLbl->GetFont()); CapLbl->SetFont(CF);
+            CapLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.88f, 0.84f, 0.98f)));
             if (UHorizontalBoxSlot* S = FootRow->AddChildToHorizontalBox(CapLbl))
                 S->SetVerticalAlignment(VAlign_Center);
         }
@@ -433,11 +479,7 @@ void USpellListWidget::RefreshGroupDots()
     for (int32 gi = 0; gi < GMaxGroups; ++gi)
     {
         if (!GroupDotButtons.IsValidIndex(gi) || !GroupDotButtons[gi]) continue;
-        GroupDotButtons[gi]->SetBackgroundColor(
-            gi == Active
-                ? FLinearColor(0.92f, 0.45f, 0.22f, 1.f)  // 亮藍（作用中，對應 Godot Color(0.40,0.85,1.00)）
-                : FLinearColor(0.16f, 0.12f, 0.30f, 1.f)   // 灰（其他，對應 Godot Color(0.55,0.55,0.65)）
-        );
+        GroupDotButtons[gi]->SetStyle(DotStyle(gi == Active));
     }
 }
 

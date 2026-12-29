@@ -13,6 +13,8 @@ $list=@(
  @("charselect","-Screen=charselect",25,@(),"A\A_02_character-select.png"),
  @("charcreate","-Screen=charcreate",25,@(),"A\A_05_character-review.png"),
  @("worldselect","-Screen=worldselect",25,@(),""),
+ @("panel0","-AutoStart -OpenPanel=t -PanelPage=0",140,@(),"A\A_14_personal-panel.png"),
+ @("panel2","-AutoStart -OpenPanel=t -PanelPage=2",140,@(),"A\A_15_skill-space.png"),
  @("worldcreate","-Screen=worldcreate",25,@(),"A\A_07_world-create.png"),
  @("hud","-AutoStart",120,@(),"B\B_10_hud-explore_v2.png"),
  @("inventory","-AutoStart -OpenPanel=r",140,@(),""),

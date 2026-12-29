@@ -9,6 +9,8 @@
 #include "Components/ScrollBox.h"
 #include "Components/ScrollBoxSlot.h"
 #include "SlateBrushHelpers.h"
+#include "UiStyleAssets.h"
+#include "Components/Image.h"
 
 void UStatsWidget::NativeOnInitialized()
 {
@@ -20,27 +22,47 @@ void UStatsWidget::NativeOnInitialized()
     // 左上角面板（自動高度）
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     {   // A_14：圓角半透明框＋淡橘細邊
-        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor(0.07f, 0.05f, 0.22f, 0.55f));
-        B.OutlineSettings.CornerRadii = FVector4(18.f, 18.f, 18.f, 18.f);
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(10, 9, 44, 215)));
+        B.OutlineSettings.CornerRadii = FVector4(16.f, 16.f, 16.f, 16.f);
         B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-        B.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.4f, 0.45f)); B.OutlineSettings.Width = 1.2f;
+        B.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.55f, 0.50f, 0.85f)); B.OutlineSettings.Width = 1.6f;   // 示意圖：粉橘光邊
         Panel->SetBrush(B);
     }
     Panel->SetPadding(FMargin(18.f, 14.f));
     Root->AddChild(Panel);
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
-        S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
-        S->SetPosition(FVector2D(8.f, 8.f));
-        S->SetSize(FVector2D(440.f, 470.f));
+        // A_14 #18：約五分之一寬（293×376／1586×992）；留在頁面左上
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.2f, 0.44f));
+        S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
         S->SetAutoSize(false);
+    }
+    Panel->SetClipping(EWidgetClipping::ClipToBounds);
+    // #19 右上小雲、#20 右下橘筆（A05 小如意；右下用垂直翻轉）
+    if (UImage* Cl = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(96.f, 40.f)))
+    {
+        Cl->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Cl);
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Cl->Slot))
+        { S->SetAnchors(FAnchors(0.2f, 0.f, 0.2f, 0.f)); S->SetPosition(FVector2D(-72.f, 0.f)); S->SetSize(FVector2D(96.f, 40.f)); S->SetZOrder(3); }
+    }
+    if (UImage* Br = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(70.f, 30.f)))
+    {
+        Br->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Br->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+        Br->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(1.f, -1.f), FVector2D::ZeroVector, 0.f));
+        Root->AddChild(Br);
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Br->Slot))
+        { S->SetAnchors(FAnchors(0.2f, 0.44f, 0.2f, 0.44f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));
     {
         FSlateFontInfo F = ContentLabel->GetFont();
-        F.Size = 13;
+        F = UiStyle::SerifFont(12, F);
         ContentLabel->SetFont(F);
+        ContentLabel->SetAutoWrapText(true);
+        ContentLabel->SetLineHeightPercentage(0.78f);   // 示意圖行距較緊（約 12px／15px）
     }
     ContentLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.85f, 0.90f)));
     Panel->AddChild(ContentLabel);
