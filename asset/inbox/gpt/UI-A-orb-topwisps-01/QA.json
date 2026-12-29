@@ -1,0 +1,27 @@
+{
+  "designs": 6,
+  "imagegen_calls": 5,
+  "vector_plus": 1,
+  "source_crop_pixel_match": true,
+  "crop_loss_alpha_ge16": 0,
+  "ring_display": [
+    280,
+    280
+  ],
+  "ring_display_edge_alpha_max": 1,
+  "raw_ring_inner_alpha_max_radius_0_32width": 7,
+  "plus_bbox": [
+    16,
+    16,
+    32,
+    32
+  ],
+  "raw_flow_XY_exact": false,
+  "periodic_material_bake_XY_exact": {
+    "left_right": true,
+    "top_bottom": true
+  },
+  "UE_tested": false,
+  "animation_tested": false,
+  "A06_regenerated": false
+}

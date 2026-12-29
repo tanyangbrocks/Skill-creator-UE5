@@ -1,0 +1,29 @@
+{
+  "item": "A11_plus_v1",
+  "method": "exact vector, no imagegen",
+  "canvas": [
+    64,
+    64
+  ],
+  "glyph_bbox_xywh": [
+    16,
+    16,
+    32,
+    32
+  ],
+  "glyph_center": [
+    32,
+    32
+  ],
+  "fill": "#FFE3B6",
+  "background": "alpha0",
+  "svg_source": "A11_plus_v1.svg",
+  "display_canvas": [
+    48,
+    48
+  ],
+  "display_glyph_size": [
+    24,
+    24
+  ]
+}
