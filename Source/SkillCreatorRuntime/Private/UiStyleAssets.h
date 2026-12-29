@@ -8,8 +8,12 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Styling/SlateBrush.h"
+#include "Styling/SlateTypes.h"
 #include "Components/Image.h"
 #include "Blueprint/WidgetTree.h"
+#include "Engine/FontFace.h"
+#include "Fonts/SlateFontInfo.h"
+#include "Fonts/CompositeFont.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 
@@ -96,5 +100,50 @@ namespace UiStyle
             S->SetPadding(FMargin(-InsetPx * Scale));
         }
         return O;
+    }
+
+    /** 宋體（思源宋體 TC Medium，OFL 1.1；/Game/UI/Fonts/FF_NotoSerifTC，由 scripts/ui-proc/import_font.py 匯入）。找不到就回傳預設字型。
+     *  UFontFace 不能直接丟給 FSlateFontInfo（會整段顯示缺字框），要包成 FCompositeFont。 */
+    inline FSlateFontInfo SerifFont(int32 Size, const FSlateFontInfo& Fallback)
+    {
+        static TSharedPtr<FStandaloneCompositeFont> Composite;
+        static bool bTried = false;
+        if (!bTried)
+        {
+            bTried = true;
+            if (UFontFace* Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/FF_NotoSerifTC.FF_NotoSerifTC")))
+            {
+                Face->AddToRoot();
+                Composite = MakeShared<FStandaloneCompositeFont>();
+                FTypefaceEntry& E = Composite->DefaultTypeface.Fonts.Emplace_GetRef(FName(TEXT("Default")));
+                E.Font = FFontData(Face);
+            }
+        }
+        if (!Composite.IsValid()) return Fallback;
+        return FSlateFontInfo(Composite, Size);
+    }
+
+    /** GPT 示意圖風格的能量按鈕：半透明青綠底、橘色細邊、圓角（程式畫，不用貼圖）。 */
+    inline FButtonStyle EnergyButtonStyle()
+    {
+        auto Mk = [](FLinearColor Fill, FLinearColor Edge)
+        {
+            FSlateBrush B;
+            B.DrawAs = ESlateBrushDrawType::RoundedBox;
+            B.TintColor = FSlateColor(Fill);
+            B.OutlineSettings.CornerRadii = FVector4(10.f, 10.f, 10.f, 10.f);
+            B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+            B.OutlineSettings.Color = FSlateColor(Edge);
+            B.OutlineSettings.Width = 1.5f;
+            return B;
+        };
+        FButtonStyle St;
+        St.Normal  = Mk(FLinearColor(0.12f, 0.30f, 0.30f, 0.70f), FLinearColor(0.95f, 0.65f, 0.35f, 0.9f));
+        St.Hovered = Mk(FLinearColor(0.16f, 0.40f, 0.38f, 0.85f), FLinearColor(1.00f, 0.80f, 0.50f, 1.0f));
+        St.Pressed = Mk(FLinearColor(0.08f, 0.22f, 0.22f, 0.90f), FLinearColor(1.00f, 0.70f, 0.40f, 1.0f));
+        St.Disabled= Mk(FLinearColor(0.10f, 0.12f, 0.14f, 0.50f), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
+        St.NormalPadding = FMargin(0.f);
+        St.PressedPadding = FMargin(0.f, 1.f, 0.f, 0.f);
+        return St;
     }
 }

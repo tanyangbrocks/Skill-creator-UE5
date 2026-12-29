@@ -303,6 +303,8 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
 
     UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("SkillCreator"), 64, FLinearColor(0.92f, 0.86f, 0.55f));
     Title->SetJustification(ETextJustify::Center);
+    Title->SetFont(UiStyle::SerifFont(64, Title->GetFont()));
+    Title->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.93f, 0.80f)));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(Title))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -311,9 +313,11 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
+    EnterBtn->SetStyle(UiStyle::EnergyButtonStyle());
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
+    EnterTxt->SetFont(UiStyle::SerifFont(22, EnterTxt->GetFont()));
+    EnterTxt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
     EnterBtn->AddChild(EnterTxt);
     EnterBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
 
