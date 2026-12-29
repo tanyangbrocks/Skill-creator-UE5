@@ -8,7 +8,8 @@
       "image": "styles/A/A_open-dream.png",
       "metadata": "styles/A/A_open-dream.json",
       "source": null,
-      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準",
+      "source_sha256": "96a2e6147df0d5cecb218d4798fcf37c000302244d2d2091611444bf14bba03a"
     },
     {
       "id": "A_cloud-ink",
@@ -16,7 +17,8 @@
       "image": "styles/A/A_cloud-ink.png",
       "metadata": "styles/A/A_cloud-ink.json",
       "source": null,
-      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準",
+      "source_sha256": "727d10890aa880f8e789669bf15bf13fe7e7db79b7ddd29f65842008de4fac3a"
     },
     {
       "id": "A_editor-basis",
@@ -24,7 +26,8 @@
       "image": "styles/A/A_editor-basis.png",
       "metadata": "styles/A/A_editor-basis.json",
       "source": null,
-      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準"
+      "approval_status": "已建立Style A的風格依據；個別細節仍以文字要求為準",
+      "source_sha256": "9e78a56f55cdd890591942c1e9ffe22c488997158ef6d10c967f0306df736247"
     },
     {
       "id": "A_01_title",
@@ -32,7 +35,8 @@
       "image": "styles/A/A_01_title.png",
       "metadata": "styles/A/A_01_title.json",
       "source": "sources/01_title.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "4159b0305738c2ca2500c9461c2d792960d8fde9c2abfed3c5e87265daa98adf"
     },
     {
       "id": "A_02_character-select",
@@ -40,7 +44,8 @@
       "image": "styles/A/A_02_character-select.png",
       "metadata": "styles/A/A_02_character-select.json",
       "source": "sources/02_character-select.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "85c8ae43fdf3166f887fd835e8b05e44d7b23078772795190966d582cf9c77ac"
     },
     {
       "id": "A_03_character-delete",
@@ -48,7 +53,8 @@
       "image": "styles/A/A_03_character-delete.png",
       "metadata": "styles/A/A_03_character-delete.json",
       "source": "sources/03_character-delete.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "a65db7e4a01bec16ff9972835ac7da86304f5ee683941c7a59eabb9f6a4cea07"
     },
     {
       "id": "A_05_character-review",
@@ -56,7 +62,8 @@
       "image": "styles/A/A_05_character-review.png",
       "metadata": "styles/A/A_05_character-review.json",
       "source": "sources/05_character-review.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "d42d6ce9112c9e2468b087a97b11dc278f35d70d0065362b58f7a5fcf72a134b"
     },
     {
       "id": "A_07_world-create",
@@ -64,7 +71,8 @@
       "image": "styles/A/A_07_world-create.png",
       "metadata": "styles/A/A_07_world-create.json",
       "source": "sources/07_world-create.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
     },
     {
       "id": "A_08_world-generating",
@@ -72,7 +80,8 @@
       "image": "styles/A/A_08_world-generating.png",
       "metadata": "styles/A/A_08_world-generating.json",
       "source": "sources/08_world-generating.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "2a6f0fe95ffde72879bf79a4686ad077ba5f810ad986ac9ae498b883032114db"
     },
     {
       "id": "A_14_personal-panel",
@@ -80,7 +89,8 @@
       "image": "styles/A/A_14_personal-panel.png",
       "metadata": "styles/A/A_14_personal-panel.json",
       "source": "sources/14_personal-panel.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56"
     },
     {
       "id": "A_15_skill-space",
@@ -88,7 +98,8 @@
       "image": "styles/A/A_15_skill-space.png",
       "metadata": "styles/A/A_15_skill-space.json",
       "source": "sources/15_skill-space.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a"
     },
     {
       "id": "A_17_energy-picker",
@@ -96,7 +107,8 @@
       "image": "styles/A/A_17_energy-picker.png",
       "metadata": "styles/A/A_17_energy-picker.json",
       "source": "sources/17_energy-picker.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "8bdffd59dfde4a5a383f4f9c724da96d46d281b0613319da8991dddd1a8b07bb"
     },
     {
       "id": "B_10_hud-explore",
@@ -106,7 +118,8 @@
       "source": "sources/10_hud-explore.png",
       "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
       "status": "superseded_reference_only",
-      "superseded_by": "B_10_hud-explore_v2"
+      "superseded_by": "B_10_hud-explore_v2",
+      "source_sha256": "f8afcc9b0bb4551d36c9245e8698e3709051f7e7bc57f14149324076642003a8"
     },
     {
       "id": "B_12_shape",
@@ -114,7 +127,8 @@
       "image": "styles/B/B_12_shape.png",
       "metadata": "styles/B/B_12_shape.json",
       "source": "sources/12_shape.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "ef76edf331be86cee5b0253c89627d8ee5a1152ed228274661f1438f787025b5"
     },
     {
       "id": "B_13_map",
@@ -122,7 +136,8 @@
       "image": "styles/B/B_13_map.png",
       "metadata": "styles/B/B_13_map.json",
       "source": "sources/13_map.webp",
-      "approval_status": "風格已定；此畫面延伸示意待逐張審閱"
+      "approval_status": "風格已定；此畫面延伸示意待逐張審閱",
+      "source_sha256": "8330beda505c85c86b6f22e242fb2eff4389a6a425ee0151c96b32660ec85936"
     },
     {
       "id": "B_NPC_basis",
@@ -130,35 +145,40 @@
       "image": "styles/B/B_NPC_basis.png",
       "metadata": "styles/B/B_NPC_basis.json",
       "source": null,
-      "approval_status": "使用者明確說此版可當Style B；未宣稱每個文字、控制項與尺寸都已驗收"
+      "approval_status": "使用者明確說此版可當Style B；未宣稱每個文字、控制項與尺寸都已驗收",
+      "source_sha256": "2ac2640f5c6cfa20caf24cfe6730b9ca01e6809e14f033b3bccafb96c416a605"
     },
     {
       "id": "B_detail_HP-MP_v1",
       "style": "Style B",
       "image": "styles/B/B_detail_HP-MP_v1.png",
       "metadata": "styles/B/B_detail_HP-MP_v1.json",
-      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。",
+      "source_sha256": "a3ebc33e9d121ed38a653db833cb654836aad56103626011a0efb6f4cfbb0207"
     },
     {
       "id": "B_detail_survival_v1",
       "style": "Style B",
       "image": "styles/B/B_detail_survival_v1.png",
       "metadata": "styles/B/B_detail_survival_v1.json",
-      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。",
+      "source_sha256": "118bbdd4a004139de3a42e9340ef0659a2ecf34ba3106928ff7b878aec0b3931"
     },
     {
       "id": "B_detail_left-panel_v1",
       "style": "Style B",
       "image": "styles/B/B_detail_left-panel_v1.png",
       "metadata": "styles/B/B_detail_left-panel_v1.json",
-      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。"
+      "approval_status": "依使用者明確新要求生成，待逐張審閱；不冒稱已批准動畫或可用貼圖。",
+      "source_sha256": "03b0dfc97f393b3d936556e561051c45a37f93d22d8f831ddbde05defd764937"
     },
     {
       "id": "B_10_hud-explore_v2",
       "style": "Style B",
       "image": "styles/B/B_10_hud-explore_v2.png",
       "metadata": "styles/B/B_10_hud-explore_v2.json",
-      "approval_status": "已依最新要求生成，待使用者審閱"
+      "approval_status": "已依最新要求生成，待使用者審閱",
+      "source_sha256": "f6952915a22eeb36b9b09f814517fa12c772907812d26bfd82e0ff40439fb76b"
     }
   ],
   "excluded": [
@@ -166,5 +186,17 @@
     "誤生成B版技能創建空間T面板",
     "舊Style A的主世界HUD/地圖/形狀面板/NPC試套",
     "過厚銅框Style B早期試稿"
+  ],
+  "version": "v5",
+  "revision_focus": "Style A配置與跨session規範；B保留",
+  "layout": "layout/screens.json",
+  "layout_status": "制定的起始配置，非原圖精確量測，未UE驗證",
+  "instructions": "AGENTS.md",
+  "preview": "PREVIEW.html",
+  "source_packages": [
+    "SkillCreatorUE5_UI_Styles_AB_v4.zip",
+    "StyleA_UI_parts_8.zip",
+    "StyleB_UI_parts_9.zip",
+    "StyleA_icons_batch10.zip"
   ]
 }

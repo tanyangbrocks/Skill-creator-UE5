@@ -1,0 +1,473 @@
+{
+  "id": "15",
+  "name": "T技能創建空間",
+  "style": "A",
+  "reference": "styles/A/A_15_skill-space.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "t_panel",
+      "label": "T面板A範圍",
+      "parent": "root",
+      "rect": [
+        32,
+        24,
+        1856,
+        1152
+      ],
+      "kind": "container",
+      "z": 20,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "t_header",
+      "label": "T頂部頁籤列",
+      "parent": "t_panel",
+      "rect": [
+        0,
+        0,
+        1856,
+        76
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "tab_0",
+      "label": "個人資訊面板",
+      "parent": "t_header",
+      "rect": [
+        24,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_1",
+      "label": "職業能力",
+      "parent": "t_header",
+      "rect": [
+        276,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_2",
+      "label": "技能創建空間",
+      "parent": "t_header",
+      "rect": [
+        528,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "tab_3",
+      "label": "內部空間",
+      "parent": "t_header",
+      "rect": [
+        780,
+        12,
+        244,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_0",
+      "label": "引導",
+      "parent": "t_header",
+      "rect": [
+        1556,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_1",
+      "label": "圖鑑",
+      "parent": "t_header",
+      "rect": [
+        1652,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "utility_2",
+      "label": "設定",
+      "parent": "t_header",
+      "rect": [
+        1748,
+        12,
+        88,
+        52
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "space_toolbar",
+      "label": "技能創建子列",
+      "parent": "t_panel",
+      "rect": [
+        16,
+        88,
+        1824,
+        64
+      ],
+      "kind": "container",
+      "z": 30,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "space_label",
+      "label": "技能創建空間",
+      "parent": "space_toolbar",
+      "rect": [
+        16,
+        8,
+        300,
+        48
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "space_help",
+      "label": "點擊圓球編輯技能／E關閉",
+      "parent": "space_toolbar",
+      "rect": [
+        1310,
+        8,
+        490,
+        48
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "space_canvas",
+      "label": "技能球畫布",
+      "parent": "t_panel",
+      "rect": [
+        16,
+        168,
+        1824,
+        912
+      ],
+      "kind": "container",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "add_skill",
+      "label": "新增技能圓球",
+      "parent": "space_canvas",
+      "rect": [
+        32,
+        260,
+        280,
+        280
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "shape": "circle"
+    },
+    {
+      "id": "capacity",
+      "label": "主動／被動上限",
+      "parent": "t_panel",
+      "rect": [
+        32,
+        1096,
+        600,
+        36
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "space_page_0",
+      "label": "1",
+      "parent": "space_toolbar",
+      "rect": [
+        332,
+        12,
+        40,
+        40
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "space_page_1",
+      "label": "2",
+      "parent": "space_toolbar",
+      "rect": [
+        380,
+        12,
+        40,
+        40
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "space_page_2",
+      "label": "3",
+      "parent": "space_toolbar",
+      "rect": [
+        428,
+        12,
+        40,
+        40
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "space_page_3",
+      "label": "4",
+      "parent": "space_toolbar",
+      "rect": [
+        476,
+        12,
+        40,
+        40
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "space_page_4",
+      "label": "5",
+      "parent": "space_toolbar",
+      "rect": [
+        524,
+        12,
+        40,
+        40
+      ],
+      "kind": "control",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    }
+  ],
+  "notes": [
+    "技能球位置其餘依實際資料，不把圖上的單球當固定上限。新增圓球280是點擊控制項，外暈另加24不擴大命中區。"
+  ]
+}

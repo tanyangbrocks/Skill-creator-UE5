@@ -1,133 +1,26 @@
-# SkillCreatorUE5 介面美術總規範｜Style A / Style B
+# SkillCreatorUE5 UI指南 v5｜優先修補Style A配置
 
-版本：v4，2026-12-29（Asia/Taipei）。這是本輪交接的唯一主入口，取代之前分散文件對「風格適用範圍」的描述。文件、完整畫面與局部參考一起閱讀。
+這版沿用Style A／B方向與所有原圖，補足「有素材卻鋪不準」的配置缺口。T面板仍用A；本輪使用者說B還好，不重新設計B。
 
-**最重要的更正：T 面板是 Style A。不能因為背景看得到主世界，就自動套 Style B。**
+## 給GPT／Claude的閱讀順序
 
-## 1. 給 Claude 的閱讀順序
+1. [AGENTS.md](AGENTS.md)：本次修改規範，未來session繼續沿用。
+2. [HANDOFF.md](HANDOFF.md)：版本、來源、真正完成與缺口。
+3. [LAYOUT-CONTRACT.md](LAYOUT-CONTRACT.md)：座標／縮放／A元件／層級。
+4. [LAYOUT-SCREENS.md](LAYOUT-SCREENS.md)與[layout/screens.json](layout/screens.json)：20個畫面逐項配置。
+5. [ASSET-PLACEMENT.md](ASSET-PLACEMENT.md)：素材透明留白與draw rect。
+6. [PREVIEW.html](PREVIEW.html)：離線對照器，預設只列A，含參考圖／框位／骨架與本機截圖疊圖。
+7. [STYLE-A.md](STYLE-A.md)、[STYLE-B.md](STYLE-B.md)、[SCREEN-MAP.md](SCREEN-MAP.md)、[REVIEW.md](REVIEW.md)：保留既有風格與例外。
+8. [VALIDATION.md](VALIDATION.md)及[CHANGELOG-v5.md](CHANGELOG-v5.md)：本次檢查與實際差異。
 
-1. 本頁的風格分配表與示意圖。
-2. [Style A 詳細規範](STYLE-A.md) 與 [Style B 詳細規範](STYLE-B.md)。
-3. [完整畫面對照表](SCREEN-MAP.md)，知道每張原圖歸哪套、哪些可以類推。
-4. [逐圖限制與驗收](REVIEW.md)，避免複製生成錯字、錯誤填充量或舊版效果。
-5. [缺件與素材接力表](ASSET-REQUESTS.md)，列實際缺少的素材給 GPT 接手。
+## 重要界線
 
-本文只交付美術規範與示意圖，沒有修改 C++、UI 行為、資料、快捷鍵、遊戲世界或既有系統。NPC 面板是使用者另外明確授權重新布局的例外。
+新增數值是v5制定的實作起始規格，並非原圖逐像素量測，也未經使用者逐值核准或UE實機驗證。配置數值的存在不保證美術完整還原；先做一頁A編輯器對照，再展開其他頁。
 
-## 2. 已確認的兩套風格
+來源v4入口原文保留於[README.v4.md](README.v4.md)。舊參考圖、19張原畫面、原提示詞與27張後續零件未改。零件在同層UI-parts-A、UI-parts-B、UI-icon-batch10；它們原README仍保留原交付紀錄。
 
-| 面向 | Style A | Style B |
-|---|---|---|
-| 核心 | 開放夢境中的精密神祕學與創作空間 | 有手工、歲月感的輕巧法器，承載未知科技能量 |
-| 本體 | 虛幻光場、法陣、能量盤與懸浮球 | 細薄實體外框與按鈕；中央透空、半透明或能量膜 |
-| 線條與幾何 | 精密光環、投影網格、飄散異形幾何 | 分段框、鏤空、獨立懸浮內環、能量橋與局部幾何 |
-| 雲紋 | 有飛白與顆粒的筆勢，節點／圖騰右上角小如意雲紋 | 細刻、鏤空或嵌線的如意雲紋，避免厚重鑄金 |
-| 配色 | 群青、洋紅、橙光主導整體空間 | 同一家族的紫藍能量與橙光，加受光的細工材質 |
-| 背景處理 | 漸層、邊緣白霧、星象山水與粒子 | 保留主世界，不鋪滿版夢境雲霧 |
-| 體驗 | 像在意識空間中創作作品 | 像使用世界內真實存在、卻超越理解的器物 |
+本包相對repo根路徑為asset/inbox/gpt/，只更新指南與新增配置／工具；不修改正式程式或執行期資源。根AGENTS尚未修改，請整合端採用[ROOT-AGENTS-LINK.md](ROOT-AGENTS-LINK.md)使其他目錄工作的session也能找到規範。
 
-## 3. 最終風格分配（以使用者最新更正為準）
+## 更新配置的方法
 
-| 介面 | 指定風格 | 參考入口 |
-|---|---|---|
-| 啟動、角色／世界選擇、創建與載入 | A | 本頁 A 組與 [畫面對照](SCREEN-MAP.md) |
-| **T 面板整體**：個人資訊、職業能力、技能創建空間、內部空間 | **A** | A 個人資訊與 A 技能創建空間 |
-| 獨立技能節點編輯器與其能量選單／提示狀態 | A | A 編輯器基準與 A 能量選單 |
-| **遊戲 HUD**：HP/MP、生存條、左側面板、快捷欄、小地圖等 | **B** | 最新 HUD v2 與三張局部近圖 |
-| 主世界的小型工具彈窗：形狀／尺寸、技能組切換等 | B | B 形狀面板，技能組可類推 |
-| 主世界地圖 | B | B 地圖 |
-| NPC 互動面板 | B | 使用者選定的 B NPC 放射式基準 |
-
-「T 面板用 A」是明確的面板規則，優先於任何以背景分類的推論。尚無職業能力／內部空間的專屬原圖，不虛構其功能；沿用 A 的視覺語言，依實際內容處理。
-
-## 4. 採用狀態與圖文優先權
-
-- 使用者已認可 Style A 的核心方向，並明確選定薄框、科技幾何的 NPC 版本為 Style B 基準。
-- 本輪各畫面的延伸仍為示意，不能宣稱已逐張核准或實機驗證。
-- HP 血液波浪、MP 閃電能量、五條獨立框生存能量槽、左側面板改 B，都是使用者最新明確要求。
-- 文字要求 > 對應局部近圖 > 最新完整畫面 > 早期探索。圖中生成錯字、數字、功能或視覺瑕疵不覆蓋程式資料。
-- 這批 PNG 是靜態概念示意。血液波動、閃電流動與能量活動尚未做成動畫／UE 材質；不把靜態圖當已完成效果。
-
-## 5. Style A：核心參考
-
-![A：完整技能編輯器風格基準](styles/A/A_editor-basis.png)
-
-![A：雲墨與邊緣白霧](styles/A/A_cloud-ink.png)
-
-[開放夢境、線條與配色補充](styles/A/A_open-dream.png)
-
-### A：選單與載入
-
-![A：啟動畫面](styles/A/A_01_title.png)
-
-![A：角色選擇](styles/A/A_02_character-select.png)
-
-![A：刪除角色確認](styles/A/A_03_character-delete.png)
-
-![A：創角最終確認](styles/A/A_05_character-review.png)
-
-![A：創建世界](styles/A/A_07_world-create.png)
-
-![A：世界生成進度](styles/A/A_08_world-generating.png)
-
-### A：T 面板與技能編輯器
-
-![A：T 面板個人資訊](styles/A/A_14_personal-panel.png)
-
-![A：T 面板技能創建空間](styles/A/A_15_skill-space.png)
-
-![A：技能編輯器能量類型選單](styles/A/A_17_energy-picker.png)
-
-T 面板兩張 A 示意保留。誤生成的 B 版 T 面板已排除交付，不得拿它們實作。
-
-## 6. Style B：已選定的風格基準
-
-![B：薄框法器與未來幾何 NPC 基準](styles/B/B_NPC_basis.png)
-
-中央與四周都是圓形節點，保留十一種原有互動。人形只作佔位，不是 NPC 外貌設定。
-
-### B：最新 HUD 整合示意
-
-![B：最新 HUD v2，含三處局部更新](styles/B/B_10_hud-explore_v2.png)
-
-這張用來看整體布局、縮放與同畫面關係。局部材質、血液及電弧以接下來的近圖為準。舊的 B HUD 基礎圖只保留作生成溯源，不作最新版。
-
-### B：HP／MP 圈局部
-
-![B：HP 真實血液波浪與 MP 閃電能量圈](styles/B/B_detail_HP-MP_v1.png)
-
-中央 HP 是有液面、黏度、反光與起伏波紋的血液。外環 MP 是與 HP 分隔的藍紫電弧能量槽；空槽與已填部分需要能辨識。
-
-### B：五條獨立框生存槽
-
-![B：五條獨立細框與能量體](styles/B/B_detail_survival_v1.png)
-
-左起溫度、飢餓、口渴、氧氣、體力。**每條獨立框，不共用大底板或一個外框。** 溫度有正常中點，冷往下、熱往上；其他四條依既有數值自底向上填充。圖中填充量只作外觀示意。
-
-### B：左側原有面板
-
-![B：左側面板細框與投影內層](styles/B/B_detail_left-panel_v1.png)
-
-之前完整 HUD 留下的未換框矩形，這次已補 B 版。保留空白內容區，未確認用途前不新增任務、立繪或其他功能。
-
-### B：遊戲內彈窗與地圖
-
-![B：形狀與尺寸面板](styles/B/B_12_shape.png)
-
-![B：地圖](styles/B/B_13_map.png)
-
-這兩張外圍 HUD 是生成時的情境，最終統一採用最新 B HUD v2 與局部近圖；不能再做成不同套 HUD。
-
-## 7. 交付內容與限制
-
-- `styles/A/`：A 參考圖與同名 JSON；`styles/B/`：B 參考圖與同名 JSON。
-- `sources/`：本輪前使用者提供的19張原畫面，按編號整理，內容未修改。NPC 來源在原對話，基準 JSON 保留來源說明。
-- `manifest.json`：風格、檔案、原圖及採用狀態；舊 B HUD 基礎圖標為 superseded，不作主參考。
-- 每張 JSON 保存原始提示詞、日期、工具、未確認授權及圖檔雜湊。
-- 三張局部是 RGBA，已驗證存在透明與半透明像素；不代表已做遊戲用遮罩、無縫、九宮格或 UI 材質拆層。
-- 不修改世界地形／角色／鏡頭。圖中場景由生成器局部重繪的差異不構成修改授權。
-- 不新增未經確認的字型或法律授權結論。正式字型、工具條款與所用外部素材仍需確認。
-
-## 8. 下一步
-
-實作端讀規範、核對現行程式與素材，先列實際缺件，再按 [接力表](ASSET-REQUESTS.md) 交給 GPT 統一生成。先用少量畫面實作比較，不把文件的完成誤報為遊戲介面已完成。
+先改layout/screens.json或components／tokens，再執行`python3 asset/inbox/gpt/UI-guide/tools/refresh.py`同步分檔、表格與預覽；執行`python3 asset/inbox/gpt/UI-guide/tools/validate.py`檢查資料與原圖雜湊。工具只在本指南子樹寫入，不改遊戲。

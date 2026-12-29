@@ -1,0 +1,188 @@
+{
+  "id": "02",
+  "name": "角色選擇",
+  "style": "A",
+  "reference": "styles/A/A_02_character-select.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "heading",
+      "label": "選擇角色",
+      "parent": "root",
+      "rect": [
+        32,
+        24,
+        650,
+        56
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "list",
+      "label": "角色列表",
+      "parent": "root",
+      "rect": [
+        32,
+        100,
+        1856,
+        940
+      ],
+      "kind": "container",
+      "z": 20,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "character_row_0",
+      "label": "角色列範例；真資料決定列數",
+      "parent": "list",
+      "rect": [
+        0,
+        0,
+        1768,
+        72
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true,
+      "text_role": "body"
+    },
+    {
+      "id": "delete_0",
+      "label": "刪除角色",
+      "parent": "list",
+      "rect": [
+        1784,
+        0,
+        72,
+        72
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    },
+    {
+      "id": "create",
+      "label": "創建角色",
+      "parent": "root",
+      "rect": [
+        32,
+        1096,
+        200,
+        64
+      ],
+      "kind": "control",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": true
+    }
+  ],
+  "notes": [
+    "列表重複列高72、垂直間距16；列表範圍裁切並捲動，不畫死一位角色。"
+  ]
+}

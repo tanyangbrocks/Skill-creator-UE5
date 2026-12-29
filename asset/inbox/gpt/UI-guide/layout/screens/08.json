@@ -1,0 +1,187 @@
+{
+  "id": "08",
+  "name": "生成世界",
+  "style": "A",
+  "reference": "styles/A/A_08_world-generating.png",
+  "design_size": [
+    1920,
+    1200
+  ],
+  "status": "v5配置修訂方案；非原圖精確量測，未UE驗證",
+  "elements": [
+    {
+      "id": "dream",
+      "label": "夢境背景",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 0,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "top_mist",
+      "label": "頂霧",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        100
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_left",
+      "label": "左下筆勢",
+      "parent": "root",
+      "rect": [
+        0,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "ink_right",
+      "label": "右下筆勢",
+      "parent": "root",
+      "rect": [
+        960,
+        950,
+        960,
+        250
+      ],
+      "kind": "decoration",
+      "z": 5,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "scrim",
+      "label": "生成狀態遮罩",
+      "parent": "root",
+      "rect": [
+        0,
+        0,
+        1920,
+        1200
+      ],
+      "kind": "decoration",
+      "z": 20,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "loading_art",
+      "label": "幾何載入裝飾",
+      "parent": "root",
+      "rect": [
+        720,
+        170,
+        480,
+        350
+      ],
+      "kind": "decoration",
+      "z": 25,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "progress_text",
+      "label": "正在生成世界：真實區塊數",
+      "parent": "root",
+      "rect": [
+        360,
+        548,
+        1200,
+        56
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "detail",
+      "label": "請稍候／地形生成狀態",
+      "parent": "root",
+      "rect": [
+        480,
+        620,
+        960,
+        44
+      ],
+      "kind": "text",
+      "z": 50,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    },
+    {
+      "id": "progress",
+      "label": "實際進度條",
+      "parent": "root",
+      "rect": [
+        720,
+        708,
+        480,
+        12
+      ],
+      "kind": "data_visual",
+      "z": 40,
+      "anchor": "top-left",
+      "pivot": [
+        0,
+        0
+      ],
+      "hit_test": false
+    }
+  ],
+  "notes": [
+    "背景表單可見但停用，不另外疊加一份可點表單。16/999不得畫成全滿。"
+  ]
+}

@@ -35,3 +35,7 @@
 每張JSON至少包含task、item、tool、date、完整prompt、style_ref、license_note、notes，並標Style、需求ID、版本與是否真的驗證alpha。未知工具版本／授權寫待確認。生成模型不保證精確遮罩與無縫，失敗不得偷偷降規。
 
 只交 `asset/inbox/gpt/` 下專屬目錄與 `gpt/inbox` 分支；整合端維護正式素材、登記表與實作進度。共享需求表先讀最新，保留回饋，禁止force push。若表在實作分支，交接時給分支與commit，GPT讀指定版，不整體合併實作分支回素材分支。
+
+## v5先修配置、再判缺件
+
+使用者指出A問題較大且生圖額度有限。先依LAYOUT-CONTRACT、ASSET-PLACEMENT與現有零件定位，排除雙重DPI、透明留白、層級及裁切錯誤，再列不可替代缺件。新增生圖前仍須先詢問；本輪沒有新增生圖。A節點本體、局部小雲角與動態光場尚非完整生產資產，不擅自宣稱全套素材已齊。
