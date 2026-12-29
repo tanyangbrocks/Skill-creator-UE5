@@ -135,12 +135,30 @@ namespace
         }
         if (D.bMist)    // 頂緣白霧
             AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v2"), 1.f, 1.0f, 0.14f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
-        if (D.Left)
+        // GPT 代表素材 v1：流動雲帶（A01，鏡射取樣＋UV 扭曲）＋固定的左捲頭（A02，右側鏡射）；缺貼圖時退回舊的左右雲圖
+        bool bRepClouds = false;
+        if (D.Left && D.Right)
+        {
+            if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v1"), FVector2D(1920.f, 240.f), 1.5f, 1.0f, 1.0f, 0.03f))
+            {
+                AddLayer(Band, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
+                UImage* HL = UiStyle::TexImage(Tree, TEXT("A_rep_cloud_head_left_v1"), FVector2D(840.f, 240.f));
+                UImage* HR = UiStyle::TexImage(Tree, TEXT("A_rep_cloud_head_left_v1"), FVector2D(840.f, 240.f));
+                if (HL && HR)
+                {
+                    AddLayer(HL, HAlign_Left, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
+                    HR->SetRenderTransformPivot(FVector2D(0.5f, 0.5f)); HR->SetRenderScale(FVector2D(-1.f, 1.f));
+                    AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
+                    bRepClouds = true;
+                }
+            }
+        }
+        if (D.Left && !bRepClouds)
         {
             UImage* L = UiStyle::RuyiLayer(Tree, Outer, FName(D.Left), D.LeftSize, 0.9f, 1.1f);
             AddLayer(L, HAlign_Left, VAlign_Bottom); Add(L, 14.f, 7.f, 17.f, 0.f, 0.5f, 0.012f);
         }
-        if (D.Right)
+        if (D.Right && !bRepClouds)
         {
             UImage* Rg = UiStyle::RuyiLayer(Tree, Outer, FName(D.Right), D.RightSize, 0.7f, 1.3f);
             AddLayer(Rg, HAlign_Right, VAlign_Bottom); Add(Rg, 20.f, 9.f, 23.f, 2.1f, 0.4f, 0.015f);

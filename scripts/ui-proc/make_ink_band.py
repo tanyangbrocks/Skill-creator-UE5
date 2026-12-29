@@ -21,7 +21,7 @@ float core = exp(-d * d * 3.2);
 float3 col = lerp(float3(0.50, 0.10, 0.55), float3(1.0, 0.42, 0.22), saturate(1.0 - abs(d) * 0.9));
 col = lerp(col, float3(1.0, 0.88, 0.64), core * (0.35 + 0.65 * streak));
 col *= 0.85 + 0.25 * sin(t * 0.9 + q.x * 1.7);
-float ends = smoothstep(0.0, 0.05, UV.x) * (1.0 - smoothstep(0.95, 1.0, UV.x));
+float ends = smoothstep(0.10, 0.30, UV.x) * (1.0 - smoothstep(0.70, 0.90, UV.x));   // 兩端淡出，銜接左右雲團的尾巴
 float a = body * (0.55 + 0.45 * streak) * Opacity * ends;
 return float4(col * Glow, saturate(a));
 '''
@@ -30,8 +30,6 @@ at = unreal.AssetToolsHelpers.get_asset_tools()
 path = FOLDER + '/' + NAME
 if unreal.EditorAssetLibrary.does_asset_exist(path):
     mat = unreal.load_asset(path)
-    for ex in mat.get_editor_property('expressions') if False else []:
-        pass
     mel.delete_all_material_expressions(mat)
 else:
     mat = at.create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
@@ -40,7 +38,7 @@ mat.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
 cu = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, 400, 0)
 uv = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -600, -100)
 tm = mel.create_material_expression(mat, unreal.MaterialExpressionTime, -600, 50)
-params = [('Aspect', 4.57), ('Seed', 0.0), ('Speed', 1.0), ('Base', 0.62), ('Thick', 0.12), ('Opacity', 0.95), ('Glow', 1.0)]
+params = [('Aspect', 6.4), ('Seed', 0.0), ('Speed', 1.0), ('Base', 0.68), ('Thick', 0.07), ('Opacity', 0.95), ('Glow', 1.0)]
 ins = [('UV', uv), ('T', tm)]
 y = 200
 for n, d in params:
@@ -62,6 +60,7 @@ al.set_editor_property('r', False); al.set_editor_property('g', False); al.set_e
 mel.connect_material_expressions(cu, '', rgb, ''); mel.connect_material_expressions(cu, '', al, '')
 mel.connect_material_property(rgb, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 mel.connect_material_property(al, '', unreal.MaterialProperty.MP_OPACITY)
-mel.recompile_material(mat)
+try: mel.recompile_material(mat)
+except RuntimeError as ex: print('NOTE 未能立即編譯（無算繪器）：' + str(ex)[:60])
 unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)
 print('Result: M_UI_InkBand 完成')

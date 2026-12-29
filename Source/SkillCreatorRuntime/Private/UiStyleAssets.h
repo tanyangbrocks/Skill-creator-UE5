@@ -143,6 +143,41 @@ namespace UiStyle
         return Img;
     }
 
+    /**
+     * 整頁橫跨的橘色水墨雲帶（程式生成的流動特效 M_UI_InkBand）：放在左右雲團後面，把兩邊的尾巴連成一條。
+     * 1920×300 橫條，貼畫面下緣；找不到材質回傳 nullptr。
+     */
+    inline UImage* InkBandLayer(UWidgetTree* Tree, UObject* Outer, float Speed, float Opacity)
+    {
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = MatImage(Tree, Outer, TEXT("M_UI_InkBand"), FVector2D(1920.f, 300.f), &MID);
+        if (!Img || !MID) return nullptr;
+        MID->SetScalarParameterValue(TEXT("Speed"), Speed);
+        MID->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        return Img;
+    }
+
+    /**
+     * GPT 代表素材的橫向流動條（M_UI_StripFlow）：鏡射取樣＋慢速橫移＋UV 扭曲＋清除低透明度雜點。
+     * TexKey 例：A_rep_cloud_body_v1（雲帶）、A_rep_mist_tile_v1（霧）。Repeat 為畫面內重複次數。找不到回傳 nullptr。
+     */
+    inline UImage* StripFlowLayer(UWidgetTree* Tree, UObject* Outer, const FName TexKey, FVector2D Size, float Repeat, float Speed, float Opacity, float WarpY = 0.03f, float Phase = 0.f)
+    {
+        UTexture2D* T = Tex(TexKey);
+        UMaterialInstanceDynamic* MID = nullptr;
+        UImage* Img = T ? MatImage(Tree, Outer, TEXT("M_UI_StripFlow"), Size, &MID) : nullptr;
+        if (!Img || !MID) return nullptr;
+        MID->SetTextureParameterValue(TEXT("StripTex"), T);
+        MID->SetScalarParameterValue(TEXT("Repeat"), Repeat);
+        MID->SetScalarParameterValue(TEXT("Speed"), Speed);
+        MID->SetScalarParameterValue(TEXT("Phase"), Phase);
+        MID->SetScalarParameterValue(TEXT("WarpY"), WarpY);
+        MID->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        return Img;
+    }
+
     /** 進度條改用 A 風格軌道／填充貼圖（640×28，左右各 0.04 為不伸展的收邊）。找不到貼圖就不動。 */
     inline void StyleProgressBar(UProgressBar* Bar)
     {
@@ -237,7 +272,16 @@ namespace UiStyle
         St.Hovered = Mk(FLinearColor(0.16f, 0.40f, 0.38f, 0.85f), FLinearColor(1.00f, 0.80f, 0.50f, 1.0f));
         St.Pressed = Mk(FLinearColor(0.08f, 0.22f, 0.22f, 0.90f), FLinearColor(1.00f, 0.70f, 0.40f, 1.0f));
         St.Disabled= Mk(FLinearColor(0.10f, 0.12f, 0.14f, 0.50f), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
-        { FSlateBrush B; if (Pill(TEXT("A_button_pill_normal_v1"), B)) St.SetNormal(B); if (Pill(TEXT("A_button_pill_hover_v1"), B)) St.SetHovered(B); if (Pill(TEXT("A_button_pill_pressed_v1"), B)) St.SetPressed(B); }
+        // GPT 代表素材 A07 主按鈕框（2108×450，九宮格 LTRB 300/80/300/80）：載得到就優先用（hover 提亮、pressed 壓暗）
+        if (UTexture2D* Prim = UiStyle::Tex(TEXT("A_rep_button_primary_v1")))
+        {
+            FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(2108.f, 450.f) * 0.12444f;
+            B.Margin = FMargin(300.f / 2108.f, 80.f / 450.f); B.SetResourceObject(Prim);
+            FSlateBrush Hv = B; Hv.TintColor = FSlateColor(FLinearColor(1.25f, 1.15f, 1.05f, 1.f));
+            FSlateBrush Pr = B; Pr.TintColor = FSlateColor(FLinearColor(0.75f, 0.70f, 0.75f, 1.f));
+            St.SetNormal(B); St.SetHovered(Hv); St.SetPressed(Pr);
+        }
+        else { FSlateBrush B; if (Pill(TEXT("A_button_pill_normal_v1"), B)) St.SetNormal(B); if (Pill(TEXT("A_button_pill_hover_v1"), B)) St.SetHovered(B); if (Pill(TEXT("A_button_pill_pressed_v1"), B)) St.SetPressed(B); }
         St.NormalPadding = FMargin(0.f);
         St.PressedPadding = FMargin(0.f, 1.f, 0.f, 0.f);
         return St;
