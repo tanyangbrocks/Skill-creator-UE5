@@ -1,0 +1,55 @@
+{
+  "task": "UI-A-representatives-01",
+  "item": "A05_ruyi_corner",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Edit this exact component. Keep ONLY the central small orange/magenta/purple ruyi brush flourish. REMOVE ALL white paper scraps, white corner regions and stray colorful fringe speckles. All surrounding area and both spiral holes must be true alpha-zero transparency. One small isolated delicate flourish, no other content. Preserve the center stroke shape and warm ink texture, do not add background or glow haze. Tight but safe transparent margin around the flourish, no crop of its tip. This is a 64x28 UI corner ornament, not a painting on paper.",
+  "style_ref": [
+    "references/A_cloud-ink.png",
+    "references/A_editor-basis.png"
+  ],
+  "license_note": "AI生成；實際工具條款由使用端核對，未宣稱外部字型／工具授權已驗證",
+  "notes": {
+    "generation_revision": 2,
+    "processing": "原圖保留；assets僅按固定source crop取樣，不重繪／調色／補接／放大；A04另匯出R8資料通道，不改原圖。",
+    "qa": {
+      "size": [
+        1894,
+        830
+      ],
+      "mode": "RGBA",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "alpha_zero_pixels": 1369260,
+      "low_alpha_1_to_7_pixels": 21619,
+      "alpha_bbox_16_xyxy": [
+        138,
+        197,
+        1708,
+        642
+      ],
+      "alpha_bbox_40_xyxy": [
+        139,
+        198,
+        1707,
+        642
+      ],
+      "sha256": "fd3212656d61510f1062de1cc7de2a3fa325089dfda52845029df96e27f57e47",
+      "engine_verified": false,
+      "crop_loss_alpha_ge16_pixels": 0
+    },
+    "status": "候選；待使用者與引擎驗收",
+    "previous_raw_source_if_regenerated": "/workspace/scratch/a417464251ba/generated_images/exec-be886bd2-e56d-4112-8b0f-f11824c4ab98.png",
+    "fixed_source_crop_xywh": [
+      112,
+      180,
+      1620,
+      485
+    ],
+    "asset_sha256": "3f4473c1b13c684a52bba287c86b294ea96831b25d78fa7b96919f33959a9e90",
+    "data_exports": {}
+  },
+  "referenced_images": [
+    "sources/rejected_A05_v1.png"
+  ]
+}

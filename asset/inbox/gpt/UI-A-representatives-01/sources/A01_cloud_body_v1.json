@@ -1,0 +1,64 @@
+{
+  "task": "UI-A-representatives-01",
+  "item": "A01_cloud_body",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Create exactly ONE isolated reusable game UI material/component on ACTUAL TRANSPARENT BACKGROUND. No text, letters, numbers, scene, navy/black background, checkerboard drawing, sheet of variants, multiple separate objects, metal or stone. References are STYLE ONLY: Chinese ruyi ink-cloud gestures, dry-brush grain, feibai broken brush texture, orange-peach luminous ridges, magenta and deep purple flowing ink, precision mystical geometry. It must remain light, ethereal and nonphysical, not a heavy golden artifact or solid glass capsule. Keep decorative beauty controlled and production-friendly. ONE horizontal seamless CLOUD BODY ribbon, extreme 8:1 composition, desired 2048x256. A single shallow continuous flowing orange/magenta/purple ink band across FULL canvas width. It MUST run through left and right image boundaries, not taper to endpoints. Left/right boundary cross sections MUST MATCH in vertical position, colors, alpha and flow tangent so repeat-X works. Top and bottom genuinely transparent. Keep tiny ruyi eddies, longitudinal dry-brush fibers, no large curl heads. Shallow low-amplitude waves, stable central band, not isolated cloud clumps, no perspective or framing.",
+  "style_ref": [
+    "references/A_cloud-ink.png",
+    "references/A_editor-basis.png"
+  ],
+  "license_note": "AI生成；實際工具條款由使用端核對，未宣稱外部字型／工具授權已驗證",
+  "notes": {
+    "generation_revision": 1,
+    "processing": "原圖保留；assets僅按固定source crop取樣，不重繪／調色／補接／放大；A04另匯出R8資料通道，不改原圖。",
+    "qa": {
+      "size": [
+        2172,
+        724
+      ],
+      "mode": "RGBA",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "alpha_zero_pixels": 1258566,
+      "low_alpha_1_to_7_pixels": 68705,
+      "alpha_bbox_16_xyxy": [
+        0,
+        293,
+        2172,
+        418
+      ],
+      "alpha_bbox_40_xyxy": [
+        0,
+        295,
+        2172,
+        415
+      ],
+      "sha256": "29faabf7d8e67fb07110831101607fe54229fc1b6168fa8071c7c2886a285528",
+      "engine_verified": false,
+      "crop_loss_alpha_ge16_pixels": 0,
+      "repeatX_edge_test": {
+        "exact_RGBA_equal": false,
+        "active_rows": 109,
+        "active_premult_rgb_MAE_0_255": 16.871019967620075,
+        "max_premult_rgb_error_0_255": 96.46274509803922,
+        "max_alpha_error_0_255": 61.0,
+        "mirror_boundary_identical_by_mapping": true,
+        "note": "原圖左右非像素一致；Mirror循環邊值相同但方向反轉、重複感仍待接受；不等於原生單向無縫。"
+      }
+    },
+    "status": "Repeat-X未達像素一致；可測Mirror循環替代，非原生無縫驗收通過",
+    "previous_raw_source_if_regenerated": null,
+    "fixed_source_crop_xywh": [
+      0,
+      220,
+      2172,
+      272
+    ],
+    "asset_sha256": "38059fe29bf211ab61d35c20fd65ef81d54724a18b6a448e29048b23be935829",
+    "data_exports": {}
+  },
+  "referenced_images": [
+    "references/A_cloud-ink.png"
+  ]
+}

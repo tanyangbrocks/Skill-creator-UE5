@@ -1,0 +1,56 @@
+{
+  "task": "UI-A-representatives-01",
+  "item": "A02_cloud_head_left",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Create exactly ONE isolated reusable game UI material/component on ACTUAL TRANSPARENT BACKGROUND. No text, letters, numbers, scene, navy/black background, checkerboard drawing, sheet of variants, multiple separate objects, metal or stone. References are STYLE ONLY: Chinese ruyi ink-cloud gestures, dry-brush grain, feibai broken brush texture, orange-peach luminous ridges, magenta and deep purple flowing ink, precision mystical geometry. It must remain light, ethereal and nonphysical, not a heavy golden artifact or solid glass capsule. Keep decorative beauty controlled and production-friendly. ONE isolated LEFT terminal cloud curl with a long narrow horizontal neck exiting toward RIGHT. Horizontal approximately 2:1 canvas. The leftmost curl turns inward in a distinctive elegant ruyi spiral, dry brush and granular ink, orange crest, magenta/purple underside. The right neck ends at the right boundary around vertical midpoint for attachment to a cloud body, with no separate detached particles. Transparent around it. Not a whole two-ended composition and not a giant wave or realistic cumulus cloud. Soft feathering only on free brush edges; neck remains useful for overlapping attachment.",
+  "style_ref": [
+    "references/A_cloud-ink.png",
+    "references/A_editor-basis.png"
+  ],
+  "license_note": "AI生成；實際工具條款由使用端核對，未宣稱外部字型／工具授權已驗證",
+  "notes": {
+    "generation_revision": 1,
+    "processing": "原圖保留；assets僅按固定source crop取樣，不重繪／調色／補接／放大；A04另匯出R8資料通道，不改原圖。",
+    "qa": {
+      "size": [
+        1774,
+        887
+      ],
+      "mode": "RGBA",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "alpha_zero_pixels": 1252856,
+      "low_alpha_1_to_7_pixels": 41023,
+      "alpha_bbox_16_xyxy": [
+        33,
+        204,
+        1774,
+        659
+      ],
+      "alpha_bbox_40_xyxy": [
+        36,
+        204,
+        1774,
+        657
+      ],
+      "sha256": "441507520a010b609fe9184e56baf4e4f38bff1b072010181c0f853a86f1be0f",
+      "engine_verified": false,
+      "crop_loss_alpha_ge16_pixels": 0
+    },
+    "status": "候選；待使用者與引擎驗收",
+    "previous_raw_source_if_regenerated": null,
+    "fixed_source_crop_xywh": [
+      24,
+      180,
+      1750,
+      500
+    ],
+    "asset_sha256": "0664ad63bf1c33aa5d685a8ff1edc5f6dc92558ceee4c7e967c3b41d3a86599e",
+    "data_exports": {}
+  },
+  "referenced_images": [
+    "references/A_cloud-ink.png",
+    "sources/A01_cloud_body_v1.png"
+  ]
+}

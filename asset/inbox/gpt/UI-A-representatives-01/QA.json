@@ -1,0 +1,21 @@
+{
+  "designs": 7,
+  "generation_calls": 8,
+  "raw_images_preserved": true,
+  "export_pixels_exactly_match_source_crop": true,
+  "all_exports_preserve_alpha_ge16_content": true,
+  "density_RGBA_exact_achromatic": true,
+  "density_RGBA_alpha_preserved": true,
+  "density_data_mode": "L",
+  "nine_slice_targets_checked": 4,
+  "proofs_visually_inspected": [
+    "01-repeat-comparison",
+    "02-cloud-assemblies",
+    "03-ui-assemblies",
+    "04-light-dark-alpha"
+  ],
+  "repeatX_exact_pass": false,
+  "UE_tested": false,
+  "animation_tested": false,
+  "user_approved": false
+}

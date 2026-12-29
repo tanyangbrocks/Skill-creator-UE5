@@ -103,6 +103,7 @@ C++ 只用型別安全的索引（enum／`FName`）查表，不在邏輯裡寫�
 - 不要手動改收件匣裡的素材；驗收通過才搬進 `asset/icons/` 等正式資料夾，搬進去要在同一個 commit 更新素材記錄表。
 - 來源不明或沒有說明檔（`.json`）的素材不收；查不到的授權寫「待確認」。
 - 風格以 `asset/inbox/gpt/style-guide.md` 為準。
+- GPT 交付包裡若含 GPT 寫給自己的規範（`AGENTS.md`、`HANDOFF.md`、`LAYOUT-CONTRACT.md`、`layout/`、`PREVIEW.html` 等），解壓進 `asset/inbox/gpt/` 後，連同這些規範一起 commit 並推送。只加入該包的檔案，commit 訊息標「未驗收」（2026-12-29 使用者要求）。
 
 ### 🔴 介面交付前必須對照示意圖（2026-12-29 使用者要求，兩次同意）
 做完任何介面（UMG、材質、框、裝飾）要交給使用者前，先照 `docs/清單-介面交付前對照示意圖.md` 做一次：打包版視窗截圖與 `asset/inbox/gpt/UI-guide/styles/` 的示意圖逐項並排比，差異列清單，有差異先改，不用「已接線」帶過。

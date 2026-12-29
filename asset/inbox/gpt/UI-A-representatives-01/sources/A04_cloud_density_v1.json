@@ -1,0 +1,68 @@
+{
+  "task": "UI-A-representatives-01",
+  "item": "A04_cloud_density",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Create exactly ONE isolated reusable game UI material/component on ACTUAL TRANSPARENT BACKGROUND. No text, letters, numbers, scene, navy/black background, checkerboard drawing, sheet of variants, multiple separate objects, metal or stone. References are STYLE ONLY: Chinese ruyi ink-cloud gestures, dry-brush grain, feibai broken brush texture, orange-peach luminous ridges, magenta and deep purple flowing ink, precision mystical geometry. It must remain light, ethereal and nonphysical, not a heavy golden artifact or solid glass capsule. Keep decorative beauty controlled and production-friendly. ONE GRAYSCALE cloud-density texture strip on transparent background. Desired extreme 8:1 horizontal composition, single connected band passing full width through left/right boundaries with matching cross-section. White/brighter = more dense, charcoal/gray = less dense, transparent = empty. Absolutely neutral grayscale RGB, no purple/orange/cyan tint and no lighting/gloss/bloom. Fine ruyi swirling density and dry-brush grain, smooth broad density plus fine broken edges, useful for shader distortion/dissolve, not a lit decorative cloud. Left/right seamless preferred; no black rectangle backdrop. All holes empty alpha. Override palette completely: perfectly achromatic grayscale only. No artistic lighting; density map not illustration.",
+  "style_ref": [
+    "references/A_cloud-ink.png",
+    "references/A_editor-basis.png"
+  ],
+  "license_note": "AI生成；實際工具條款由使用端核對，未宣稱外部字型／工具授權已驗證",
+  "notes": {
+    "generation_revision": 1,
+    "processing": "原圖保留；assets僅按固定source crop取樣，不重繪／調色／補接／放大；A04另匯出R8資料通道，不改原圖。",
+    "qa": {
+      "size": [
+        2172,
+        724
+      ],
+      "mode": "RGBA",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "alpha_zero_pixels": 1275582,
+      "low_alpha_1_to_7_pixels": 70609,
+      "alpha_bbox_16_xyxy": [
+        0,
+        291,
+        2172,
+        424
+      ],
+      "alpha_bbox_40_xyxy": [
+        0,
+        296,
+        2172,
+        422
+      ],
+      "sha256": "f7810e01960cf775d154d5e0bf72059c4b664e0773ada4a29c08020a98e03ab3",
+      "engine_verified": false,
+      "crop_loss_alpha_ge16_pixels": 0,
+      "repeatX_edge_test": {
+        "exact_RGBA_equal": false,
+        "active_rows": 100,
+        "active_premult_rgb_MAE_0_255": 72.49981699346405,
+        "max_premult_rgb_error_0_255": 163.73333333333335,
+        "max_alpha_error_0_255": 193.0,
+        "mirror_boundary_identical_by_mapping": true,
+        "note": "原圖左右非像素一致；Mirror循環邊值相同但方向反轉、重複感仍待接受；不等於原生單向無縫。"
+      },
+      "visible_rgb_channel_spread_max": 32
+    },
+    "status": "Repeat-X未達像素一致；可測Mirror循環替代，非原生無縫驗收通過",
+    "previous_raw_source_if_regenerated": null,
+    "fixed_source_crop_xywh": [
+      0,
+      222,
+      2172,
+      272
+    ],
+    "asset_sha256": "548bffe1d1ab2f569ba7b6254d87e7ddb8a509f0c3dc18ce7f05f1bcf8ac5d54",
+    "data_exports": {
+      "data_asset": "assets/A04_density_R8.png",
+      "grayscale_alpha_asset": "assets/A04_density_RGBA.png"
+    }
+  },
+  "referenced_images": [
+    "sources/A01_cloud_body_v1.png"
+  ]
+}
