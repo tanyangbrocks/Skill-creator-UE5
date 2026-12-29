@@ -19,21 +19,27 @@ void UStatsWidget::NativeOnInitialized()
 
     // 左上角面板（自動高度）
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-    Panel->SetBrush(MakeSolidBrush(FLinearColor(0.06f, 0.06f, 0.10f, 0.96f)));
-    Panel->SetPadding(FMargin(10.f, 8.f));
+    {   // A_14：圓角半透明框＋淡橘細邊
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor(0.07f, 0.05f, 0.22f, 0.55f));
+        B.OutlineSettings.CornerRadii = FVector4(18.f, 18.f, 18.f, 18.f);
+        B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        B.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.4f, 0.45f)); B.OutlineSettings.Width = 1.2f;
+        Panel->SetBrush(B);
+    }
+    Panel->SetPadding(FMargin(18.f, 14.f));
     Root->AddChild(Panel);
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
         S->SetPosition(FVector2D(8.f, 8.f));
-        S->SetSize(FVector2D(290.f, 400.f));
+        S->SetSize(FVector2D(440.f, 470.f));
         S->SetAutoSize(false);
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));
     {
         FSlateFontInfo F = ContentLabel->GetFont();
-        F.Size = 11;
+        F.Size = 13;
         ContentLabel->SetFont(F);
     }
     ContentLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.85f, 0.90f)));

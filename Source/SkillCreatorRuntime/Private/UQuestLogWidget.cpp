@@ -47,7 +47,7 @@ void UQuestLogWidget::NativeOnInitialized()
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));   // 左側（背包在中間、裝備欄在右側，日誌放左側成為第三個面板）
-        S->SetPosition(FVector2D(20.f, 120.f));
+        S->SetPosition(FVector2D(20.f, 175.f));
         S->SetSize(FVector2D(340.f, 440.f));
     }
     UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
@@ -148,7 +148,7 @@ void UQuestTrackerWidget::NativeOnInitialized()
     {
         S->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
         S->SetAlignment(FVector2D(1.f, 0.f));
-        S->SetPosition(FVector2D(-20.f, 290.f));
+        S->SetPosition(FVector2D(-20.f, 380.f));
         S->SetSize(FVector2D(300.f, 100.f));
     }
     WalletLine = QText(WidgetTree, TEXT(""), 14, FLinearColor(0.95f, 0.85f, 0.45f));
@@ -158,7 +158,7 @@ void UQuestTrackerWidget::NativeOnInitialized()
     {
         S->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
         S->SetAlignment(FVector2D(1.f, 0.f));
-        S->SetPosition(FVector2D(-20.f, 262.f));
+        S->SetPosition(FVector2D(-20.f, 350.f));
         S->SetSize(FVector2D(300.f, 24.f));
     }
 }

@@ -57,8 +57,8 @@ void UShapeMenuWidget::NativeOnInitialized()
     Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
     Panel->SetPadding(FMargin(14.f, 12.f));
     // B 風格形狀面板外框（GPT 純外框，九宮格；layout.json：邊距 390/205/155/100、透明留邊約 55 px、縮 0.3 倍）
-    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(390.f, 205.f, 155.f, 100.f), 0.3f, 55.f);
-    if (Framed != Panel) Panel->SetPadding(FMargin(24.f, 34.f, 24.f, 24.f));
+    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(90.f, 135.f, 120.f, 75.f), 0.5f, 50.f);
+    if (Framed != Panel) Panel->SetPadding(FMargin(26.f, 48.f, 30.f, 28.f));
     Root->AddChild(Framed);
     PinCenterShape(Framed, FVector2D(105.f, 180.f));
 

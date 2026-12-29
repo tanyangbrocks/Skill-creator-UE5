@@ -9,6 +9,9 @@
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "TimerManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "UPotionBagComponent.h"
 #include "UMapComponent.h"
@@ -45,6 +48,22 @@ static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
 void ASkillCreatorPlayerController::BeginPlay()
 {
     Super::BeginPlay();
+    // 截圖／測試用：-OpenPanel=t|r|n|m|v|crafting|y，進世界後等 20 秒（地形載入）再自動開該面板
+    FString PanelKey;
+    if (FParse::Value(FCommandLine::Get(), TEXT("-OpenPanel="), PanelKey))
+    {
+        FTimerHandle H;
+        GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, PanelKey]()
+        {
+            if (PanelKey == TEXT("t")) OnOpenPlayerPanel();
+            else if (PanelKey == TEXT("r")) OnOpenInventoryAndEquipment();
+            else if (PanelKey == TEXT("n")) OnOpenShapeMenu();
+            else if (PanelKey == TEXT("m")) OnOpenMap();
+            else if (PanelKey == TEXT("v")) OnOpenSpellGroupPanel();
+            else if (PanelKey == TEXT("crafting")) ToggleCraftingPanel();
+            else if (PanelKey == TEXT("y")) OnOpenPotionPanel();
+        }), 20.f, false);
+    }
 }
 
 void ASkillCreatorPlayerController::OnPossess(APawn* InPawn)

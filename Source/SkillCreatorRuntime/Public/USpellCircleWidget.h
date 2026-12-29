@@ -4,6 +4,7 @@
 #include "USpellCircleWidget.generated.h"
 
 class UButton;
+class UImage;
 
 // 技能圓球 Widget（對應 Godot SpellListUI.cs MakeSpellCircle / MakeAddCircle）。
 // 用 TFunction 捕捉槽位索引，取代 dynamic delegate 限制（同 UFlowCardWidget 模式）。
@@ -32,6 +33,12 @@ private:
     FString                         CachedTooltipText;
 
     UPROPERTY() TObjectPtr<UButton> CircleBtn = nullptr;
+    UPROPERTY() TObjectPtr<UImage>  OrbInterior = nullptr;   // GPT A10 球內紋理，緩慢旋轉（環與加號固定）
+    float OrbAngle = 0.f;
+    float OrbSpin  = 6.f;                                   // 度／秒
+    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+    /** 把按鈕包成「紋理（轉）→環→按鈕（文字）」三層；找不到 GPT 素材時回傳原按鈕。 */
+    UWidget* WrapOrb(UButton* Btn, bool bPlus);
 
     // UFUNCTION 中繼（dynamic delegate 不支援 AddLambda，所以用 UFUNCTION 接住再呼叫 TFunction）
     UFUNCTION() void HandleClicked();

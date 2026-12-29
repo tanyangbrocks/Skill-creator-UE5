@@ -21,15 +21,17 @@
 #include "Components/SizeBox.h"
 #include "Blueprint/WidgetTree.h"
 #include "UiStyleAssets.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Components/Image.h"
 #include "Blueprint/UserWidget.h"
 
 // ── 色彩常數 ─────────────────────────────────────────────────────────────────
-static const FLinearColor kPanelBg      { 0.06f, 0.04f, 0.17f, 0.97f };   // A 風格：深紫夜空
-static const FLinearColor kHeaderBg     { 0.10f, 0.07f, 0.24f, 0.85f };
+static const FLinearColor kPanelBg      { 0.030f, 0.022f, 0.115f, 0.97f };   // A 風格：深紫夜空
+static const FLinearColor kHeaderBg     { 0.06f, 0.04f, 0.17f, 0.35f };   // A_15：分頁列近乎透明，只靠選中分頁的橘框
 static const FLinearColor kTabActive    { 1.00f, 0.84f, 0.66f, 1.00f };
 static const FLinearColor kTabInactive  { 0.72f, 0.68f, 0.88f, 1.00f };
-static const FLinearColor kUnderlineOn  { 1.00f, 0.58f, 0.30f, 1.00f };
+static const FLinearColor kUnderlineOn  { 1.00f, 0.58f, 0.30f, 0.00f };   // 底線改由「選中分頁的橘色膠囊框」取代
 static const FLinearColor kUnderlineOff { 0.00f, 0.00f, 0.00f, 0.00f };
 static const FLinearColor kCircleBg     { 0.20f, 0.14f, 0.40f, 1.00f };
 static const FLinearColor kDivider      { 0.95f, 0.55f, 0.35f, 0.70f };
@@ -42,7 +44,11 @@ void UPlayerPanelWidget::NativeOnInitialized()
     Super::NativeOnInitialized();
     BuildLayout();
     CreateSubWidgets();
-    SwitchPage(EPage::Stats);
+    int32 StartPage = 0;
+    if (FParse::Value(FCommandLine::Get(), TEXT("-PanelPage="), StartPage) && StartPage >= 0 && StartPage <= 3)   // 截圖／測試用：直接開某一頁
+        SwitchPage(static_cast<EPage>(StartPage));
+    else
+        SwitchPage(EPage::Stats);
 }
 
 // ── 建構 ────────────────────────────────────────────────────────────────────
@@ -55,7 +61,13 @@ void UPlayerPanelWidget::BuildLayout()
 
     // 整體背景 Border（佔滿 canvas，留 2% 邊距）
     auto* BG = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    BG->SetBrushColor(kPanelBg);
+    {   // A_14：深藍黑底、圓角、外圍一圈細橘邊
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(kPanelBg);
+        B.OutlineSettings.CornerRadii = FVector4(26.f, 26.f, 26.f, 26.f);
+        B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        B.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.4f, 0.6f)); B.OutlineSettings.Width = 1.5f;
+        BG->SetBrush(B);
+    }
     BG->SetPadding(FMargin(0.f));
     {
         auto* CSlot = Cast<UCanvasPanelSlot>(Root->AddChild(BG));
@@ -82,6 +94,9 @@ void UPlayerPanelWidget::BuildLayout()
             AddDeco(Bot, FAnchors(0.02f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
             for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
         }
+        // GPT A12／A13／A14 上緣細雲絲（各一條獨立素材，不重複、不鏡射；2172×272 取樣比 ≈ 8:1）
+        AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)), FAnchors(0.98f, 0.02f, 0.98f, 0.02f), FVector2D(-240.f, -2.f), FVector2D(640.f, 80.f), FVector2D(1.f, 0.f));
+        AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_mid_v1"), FVector2D(900.f, 112.f)), FAnchors(0.5f, 0.98f, 0.5f, 0.98f), FVector2D(0.f, -6.f), FVector2D(900.f, 112.f), FVector2D(0.5f, 1.f));
         AddDeco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_3_v1"), FVector2D(640.f, 320.f), 0.9f, 1.1f), FAnchors(0.02f, 0.98f, 0.02f, 0.98f), FVector2D(0.f, 0.f), FVector2D(640.f, 320.f), FVector2D(0.f, 1.f));
         AddDeco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_right_1_v1"), FVector2D(760.f, 380.f), 0.7f, 1.3f), FAnchors(0.98f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(760.f, 380.f), FVector2D(1.f, 1.f));
     }
@@ -146,6 +161,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         BtnStyle.Normal.DrawAs   = ESlateBrushDrawType::NoDrawType;
         BtnStyle.Hovered.DrawAs  = ESlateBrushDrawType::NoDrawType;
         BtnStyle.Pressed.DrawAs  = ESlateBrushDrawType::NoDrawType;
+        BtnStyle.NormalPadding = FMargin(22.f, 8.f); BtnStyle.PressedPadding = FMargin(22.f, 8.f);
         Btn->SetStyle(BtnStyle);
         // AddDynamic 是巨集，必須在編譯期字串化函式名，不能用陣列索引
         switch (i)
@@ -157,7 +173,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         }
         {
             auto* VS = Cast<UVerticalBoxSlot>(TabVBox->AddChild(Btn));
-            if (VS) { VS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); VS->SetPadding(FMargin(24.f, 14.f, 24.f, 10.f)); }
+            if (VS) { VS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); VS->SetPadding(FMargin(4.f, 10.f, 4.f, 8.f)); }
         }
         TabButtons.Add(Btn);
 
@@ -202,12 +218,16 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         auto& C = Circles[j];
         auto* Btn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
         FButtonStyle BS = Btn->GetStyle();
-        BS.Normal.DrawAs  = ESlateBrushDrawType::Box;
-        BS.Normal.TintColor = FSlateColor(kCircleBg);
-        BS.Hovered.DrawAs = ESlateBrushDrawType::Box;
-        BS.Hovered.TintColor = FSlateColor(FLinearColor(0.36f, 0.26f, 0.60f));
-        BS.Pressed.DrawAs = ESlateBrushDrawType::Box;
-        BS.Pressed.TintColor = FSlateColor(FLinearColor(0.14f, 0.10f, 0.30f));
+        auto MkPill = [](FLinearColor Fill, FLinearColor Edge)
+        {
+            FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(Fill);
+            B.OutlineSettings.CornerRadii = FVector4(20.f, 20.f, 20.f, 20.f);
+            B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+            B.OutlineSettings.Color = FSlateColor(Edge); B.OutlineSettings.Width = 1.5f; return B;
+        };
+        BS.Normal  = MkPill(FLinearColor(0.08f, 0.05f, 0.20f, 0.45f), FLinearColor(1.f, 0.62f, 0.38f, 0.85f));
+        BS.Hovered = MkPill(FLinearColor(0.30f, 0.16f, 0.40f, 0.65f), FLinearColor(1.f, 0.82f, 0.60f, 1.f));
+        BS.Pressed = MkPill(FLinearColor(0.12f, 0.07f, 0.24f, 0.75f), FLinearColor(1.f, 0.5f, 0.3f, 1.f));
         Btn->SetStyle(BS);
         switch (j)
         {
@@ -225,10 +245,10 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
 
         // USizeBox 固定 64×64，內包 Border + Button
         auto* Frame = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-        Frame->SetWidthOverride(64.f);
-        Frame->SetHeightOverride(64.f);
+        Frame->SetWidthOverride(76.f);
+        Frame->SetHeightOverride(44.f);
         auto* FrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-        FrameBorder->SetBrushColor(kCircleBg);
+        FrameBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
         FrameBorder->SetPadding(FMargin(0.f));
         FrameBorder->SetContent(Btn);
         Frame->SetContent(FrameBorder);
@@ -412,6 +432,22 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         if (auto* Lbl = Cast<UTextBlock>(TabButtons[i]->GetContent()))
             Lbl->SetColorAndOpacity(FSlateColor(bActive ? kTabActive : kTabInactive));
         TabUnderlines[i]->SetBrushColor(bActive ? kUnderlineOn : kUnderlineOff);
+        {   // A_15：選中的分頁＝橘色細邊膠囊框；其餘純文字
+            FButtonStyle St = TabButtons[i]->GetStyle();
+            FSlateBrush Pill;
+            if (bActive)
+            {
+                Pill.DrawAs = ESlateBrushDrawType::RoundedBox;
+                Pill.TintColor = FSlateColor(FLinearColor(1.f, 0.6f, 0.35f, 0.10f));
+                Pill.OutlineSettings.CornerRadii = FVector4(24.f, 24.f, 24.f, 24.f);
+                Pill.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+                Pill.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.38f, 0.95f));
+                Pill.OutlineSettings.Width = 1.5f;
+            }
+            else Pill.DrawAs = ESlateBrushDrawType::NoDrawType;
+            St.Normal = Pill; St.Hovered = Pill; St.Pressed = Pill;
+            TabButtons[i]->SetStyle(St);
+        }
     }
 }
 

@@ -4,6 +4,10 @@
 #include "Components/TextBlock.h"
 #include "Components/SizeBox.h"
 #include "Styling/SlateTypes.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/Image.h"
+#include "UiStyleAssets.h"
 
 static constexpr float GCircleSizePx = 260.f;
 
@@ -76,7 +80,7 @@ void USpellCircleWidget::SetupSpell(const FString& SpellName,
     USizeBox* SBox = WidgetTree->ConstructWidget<USizeBox>();
     SBox->SetWidthOverride (GCircleSizePx);
     SBox->SetHeightOverride(GCircleSizePx);
-    SBox->SetContent(CircleBtn);
+    SBox->SetContent(WrapOrb(CircleBtn, false));
     WidgetTree->RootWidget = SBox;
 }
 
@@ -97,7 +101,7 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
     CircleBtn->OnClicked.AddDynamic(this, &USpellCircleWidget::HandleClicked);
 
     UTextBlock* Lbl = WidgetTree->ConstructWidget<UTextBlock>();
-    Lbl->SetText(FText::FromString(TEXT("+")));
+    Lbl->SetText(UiStyle::Tex(TEXT("A_orb_ring_v2")) ? FText::GetEmpty() : FText::FromString(TEXT("+")));
     Lbl->SetJustification(ETextJustify::Center);
     FSlateFontInfo F = Lbl->GetFont(); F.Size = 28; Lbl->SetFont(F);
     Lbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.65f)));
@@ -106,8 +110,49 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
     USizeBox* SBox = WidgetTree->ConstructWidget<USizeBox>();
     SBox->SetWidthOverride (GCircleSizePx);
     SBox->SetHeightOverride(GCircleSizePx);
-    SBox->SetContent(CircleBtn);
+    SBox->SetContent(WrapOrb(CircleBtn, true));
     WidgetTree->RootWidget = SBox;
+}
+
+UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
+{
+    UTexture2D* TI = UiStyle::Tex(TEXT("A_orb_interior_v2"));
+    UTexture2D* TR = UiStyle::Tex(TEXT("A_orb_ring_v2"));
+    if (!TI || !TR || !Btn) return Btn;
+    // GPT 規格：亮環核心直徑 480／畫布 600，控制項 260 → 美術畫布 260×600/480＝325，置中、外暈留在畫布內
+    constexpr float Art = GCircleSizePx * 600.f / 480.f;
+    // 按鈕本身改成透明（只負責點擊、懸停與文字）；懸停時用淡淡的亮面提示
+    FButtonStyle St = Btn->GetStyle();
+    St.Normal  = MakeRoundedBrush(FLinearColor(0, 0, 0, 0), FLinearColor(0, 0, 0, 0), 0.f, 130.f);
+    St.Hovered = MakeRoundedBrush(FLinearColor(1.f, 0.85f, 0.7f, 0.10f), FLinearColor(0, 0, 0, 0), 0.f, 130.f);
+    St.Pressed = MakeRoundedBrush(FLinearColor(1.f, 0.85f, 0.7f, 0.18f), FLinearColor(0, 0, 0, 0), 0.f, 130.f);
+    Btn->SetStyle(St);
+    UOverlay* O = WidgetTree->ConstructWidget<UOverlay>();
+    auto Add = [&](UWidget* W)
+    {
+        if (UOverlaySlot* S = O->AddChildToOverlay(W)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+    };
+    UImage* In = UiStyle::TexImage(WidgetTree, TEXT("A_orb_interior_v2"), FVector2D(Art, Art));
+    In->SetVisibility(ESlateVisibility::HitTestInvisible);
+    In->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+    OrbInterior = In;
+    Add(In);
+    UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_orb_ring_v2"), FVector2D(Art, Art));
+    Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Add(Ring);
+    if (bPlus)
+    {
+        if (UImage* P = UiStyle::TexImage(WidgetTree, TEXT("A_orb_plus_v2"), FVector2D(Art * 128.f / 600.f * 1.5f, Art * 128.f / 600.f * 1.5f)))
+        { P->SetVisibility(ESlateVisibility::HitTestInvisible); Add(P); }
+    }
+    if (UOverlaySlot* S = O->AddChildToOverlay(Btn)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+    return O;
+}
+
+void USpellCircleWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+    if (OrbInterior) { OrbAngle = FMath::Fmod(OrbAngle + OrbSpin * InDeltaTime, 360.f); OrbInterior->SetRenderTransformAngle(OrbAngle); }
 }
 
 // ─── Event handlers ───────────────────────────────────────────────────────────

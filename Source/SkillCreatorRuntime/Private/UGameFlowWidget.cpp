@@ -155,11 +155,11 @@ namespace
                 AddLayer(Band, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 24.f));
                 // 右捲頭 A08（1970×724，接頸高 286）縮放 ＝ 雲身縮放 × 187/286，接頸中心對齊雲帶中心（距底 24+130）
                 UImage* HL = UiStyle::TexImage(Tree, TEXT("A_rep_cloud_head_left_v1"), FVector2D(840.f, 240.f));
-                UImage* HR = UiStyle::EdgeFadeImage(Tree, Outer, TEXT("A_rep_cloud_head_right_v1"), FVector2D(1116.f, 410.f), 0.28f, 0.f);
+                UImage* HR = UiStyle::EdgeFadeImage(Tree, Outer, TEXT("A_rep_cloud_head_right_v1"), FVector2D(837.f, 307.f), 0.28f, 0.f);
                 if (HL && HR)
                 {
                     AddLayer(HL, HAlign_Left, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 34.f));
-                    AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 0.f));
+                    AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 38.f));
                     bRepClouds = true;
                 }
             }
@@ -268,6 +268,16 @@ void UGameFlowWidget::BuildLayout()
     }
 
     ShowScreen(TitleScreen);
+    {   // 截圖／測試用：-Screen=title|charselect|charcreate|worldselect|worldcreate 直接開某一頁
+        FString Want;
+        if (FParse::Value(FCommandLine::Get(), TEXT("-Screen="), Want))
+        {
+            if (Want == TEXT("charselect"))  ShowScreen(CharSelectScreen);
+            else if (Want == TEXT("charcreate")) OnCharCreateNavClicked();
+            else if (Want == TEXT("worldselect")) ShowScreen(WorldSelectScreen);
+            else if (Want == TEXT("worldcreate")) ShowScreen(WorldCreateScreen);
+        }
+    }
 
     // ── 世界生成 loading 遮罩（對應 Godot _genLoadingOverlay，GameFlowUI.cs:464-480）──
     UBorder* LoadingBg = WidgetTree->ConstructWidget<UBorder>();
