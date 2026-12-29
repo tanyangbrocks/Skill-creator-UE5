@@ -1,0 +1,59 @@
+{
+  "task": "UI-A-A06-revision-02",
+  "item": "A06_node_frame_v2",
+  "generation_calls": 1,
+  "source": "sources/A06_node_frame_v2.png",
+  "asset": "assets/A06_node_frame_v2.png",
+  "source_size": [
+    2172,
+    724
+  ],
+  "crop_xywh": [
+    0,
+    212,
+    2172,
+    300
+  ],
+  "size": [
+    2172,
+    300
+  ],
+  "source_sha256": "bc6abd7644d70812491722cb5ed2e0c6760911dd7f49023865b33efe249275d8",
+  "nine_slice_LTRB_source_px": [
+    64,
+    44,
+    64,
+    44
+  ],
+  "proof_targets": [
+    [
+      360,
+      120
+    ],
+    [
+      560,
+      120
+    ]
+  ],
+  "proof_text_font_size": 24,
+  "text_safe_insets_LTRB": [
+    32,
+    24,
+    32,
+    24
+  ],
+  "status": "新候選，只有靜態切片檢查；待UE驗證",
+  "alpha_range": [
+    0,
+    248
+  ],
+  "crop_loss_alpha_ge16": 0,
+  "latest_reported_UE_status": {
+    "A03": "有條件通過，降濃度／錯位置；保留",
+    "A04": "上色用途不通過，停止延伸；僅留動態遮罩可能",
+    "A05": "有條件通過，建議最小顯示寬96；保留",
+    "A06_v1": "不通過：透鏡變形及黑色豎線，淘汰，不再沿用"
+  },
+  "scope": "只重做A06；A01/A02/A03/A04/A05/A07/A08均未重做",
+  "asset_sha256": "9ddb4bf4a37cab279071951ca75c5b7501ac9479bff98bdd93a2f3157e1fcce7"
+}
