@@ -1,0 +1,19 @@
+{
+  "note": "technical constructions only; no full UI restoration; UE untested",
+  "fog": {
+    "A14": {
+      "max_alpha": 0.22,
+      "central_max_alpha": 0,
+      "nonzero_pixels": 431018,
+      "texture_density_used": 1,
+      "artwork": false
+    },
+    "A15": {
+      "max_alpha": 0.22,
+      "central_max_alpha": 0,
+      "nonzero_pixels": 448736,
+      "texture_density_used": 1,
+      "artwork": false
+    }
+  }
+}

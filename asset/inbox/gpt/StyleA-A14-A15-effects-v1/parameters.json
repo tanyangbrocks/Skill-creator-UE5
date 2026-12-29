@@ -1,0 +1,2200 @@
+{
+  "version": 1,
+  "scope": "A14 and A15 only",
+  "origin": "new author design values; reference motion and native alpha cannot be measured from flattened static image",
+  "reference_size": [
+    1586,
+    992
+  ],
+  "panel_rect": [
+    22.2,
+    16.9,
+    1544.8,
+    954.3
+  ],
+  "time": "visible accumulated seconds, hidden freezes; no restart on tab switch",
+  "alpha": "normal straight alpha final values; parent opacity1; no additive; no pulse except stars",
+  "references": {
+    "A14": {
+      "sha256": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+      "size": [
+        1586,
+        992
+      ]
+    },
+    "A15": {
+      "sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+      "size": [
+        1586,
+        992
+      ]
+    }
+  },
+  "geometry": [
+    {
+      "page": "A14",
+      "id": "geo0",
+      "kind": "bipyramid",
+      "rect": [
+        1313.2,
+        141.9,
+        111.0,
+        120.0
+      ],
+      "vertices01": [
+        [
+          0.5,
+          0.04,
+          0.5
+        ],
+        [
+          0.5,
+          0.96,
+          0.5
+        ],
+        [
+          0.06,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0.08
+        ],
+        [
+          0.94,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0.92
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          2
+        ]
+      ],
+      "color_srgb": "#C999C9",
+      "line_width_source_px": 0.8,
+      "alpha_min": 0.12,
+      "alpha_max": 0.28,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 4,
+      "spin_period_s": 90.0,
+      "phase_deg": 0,
+      "faces": [
+        [
+          0,
+          2,
+          3
+        ],
+        [
+          0,
+          3,
+          4
+        ],
+        [
+          0,
+          4,
+          5
+        ],
+        [
+          0,
+          5,
+          2
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          3,
+          4
+        ],
+        [
+          1,
+          4,
+          5
+        ],
+        [
+          1,
+          5,
+          2
+        ]
+      ]
+    },
+    {
+      "page": "A14",
+      "id": "geo2",
+      "kind": "tetrahedron",
+      "rect": [
+        157.0,
+        619.0,
+        120.5,
+        123.0
+      ],
+      "vertices01": [
+        [
+          0.08,
+          0.43,
+          0.48
+        ],
+        [
+          0.91,
+          0.04,
+          0.5
+        ],
+        [
+          0.64,
+          0.94,
+          0.55
+        ],
+        [
+          0.62,
+          0.58,
+          0.1
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "color_srgb": "#B184BE",
+      "line_width_source_px": 0.7,
+      "alpha_min": 0.1,
+      "alpha_max": 0.24,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": -3,
+      "spin_period_s": 120.0,
+      "phase_deg": 0,
+      "faces": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          0,
+          2,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "page": "A14",
+      "id": "geo3",
+      "kind": "diamond",
+      "rect": [
+        1176.8,
+        664.6,
+        109.4,
+        68.4
+      ],
+      "vertices01": [
+        [
+          0.04,
+          0.94,
+          0.48
+        ],
+        [
+          0.35,
+          0.34,
+          0.52
+        ],
+        [
+          0.96,
+          0.06,
+          0.48
+        ],
+        [
+          0.67,
+          0.66,
+          0.44
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "color_srgb": "#D795C0",
+      "line_width_source_px": 0.7,
+      "alpha_min": 0.11,
+      "alpha_max": 0.25,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 0,
+      "spin_period_s": null,
+      "phase_deg": 0,
+      "roll_amplitude_deg": 2,
+      "roll_period_s": 60,
+      "faces": [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "page": "A15",
+      "id": "geo0",
+      "kind": "diamond",
+      "rect": [
+        222.0,
+        263.9,
+        46.0,
+        33.7
+      ],
+      "vertices01": [
+        [
+          0.04,
+          0.94,
+          0.48
+        ],
+        [
+          0.35,
+          0.34,
+          0.52
+        ],
+        [
+          0.96,
+          0.06,
+          0.48
+        ],
+        [
+          0.67,
+          0.66,
+          0.44
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "color_srgb": "#C992CD",
+      "line_width_source_px": 0.65,
+      "alpha_min": 0.1,
+      "alpha_max": 0.23,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 0,
+      "spin_period_s": null,
+      "phase_deg": 0,
+      "roll_amplitude_deg": 1.5,
+      "roll_period_s": 62,
+      "faces": [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "page": "A15",
+      "id": "geo1",
+      "kind": "diamond",
+      "rect": [
+        1378.2,
+        178.6,
+        68.2,
+        54.6
+      ],
+      "vertices01": [
+        [
+          0.04,
+          0.94,
+          0.48
+        ],
+        [
+          0.35,
+          0.34,
+          0.52
+        ],
+        [
+          0.96,
+          0.06,
+          0.48
+        ],
+        [
+          0.67,
+          0.66,
+          0.44
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "color_srgb": "#C992CD",
+      "line_width_source_px": 0.65,
+      "alpha_min": 0.1,
+      "alpha_max": 0.23,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 0,
+      "spin_period_s": null,
+      "phase_deg": 0,
+      "roll_amplitude_deg": -2,
+      "roll_period_s": 70,
+      "faces": [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "page": "A15",
+      "id": "geo2",
+      "kind": "diamond",
+      "rect": [
+        1330.7,
+        752.9,
+        74.5,
+        54.6
+      ],
+      "vertices01": [
+        [
+          0.04,
+          0.94,
+          0.48
+        ],
+        [
+          0.35,
+          0.34,
+          0.52
+        ],
+        [
+          0.96,
+          0.06,
+          0.48
+        ],
+        [
+          0.67,
+          0.66,
+          0.44
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "color_srgb": "#C992CD",
+      "line_width_source_px": 0.65,
+      "alpha_min": 0.1,
+      "alpha_max": 0.23,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 0,
+      "spin_period_s": null,
+      "phase_deg": 0,
+      "roll_amplitude_deg": 1.5,
+      "roll_period_s": 74,
+      "faces": [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "page": "A15",
+      "id": "geo3",
+      "kind": "diamond",
+      "rect": [
+        226.8,
+        794.6,
+        42.8,
+        28.8
+      ],
+      "vertices01": [
+        [
+          0.04,
+          0.94,
+          0.48
+        ],
+        [
+          0.35,
+          0.34,
+          0.52
+        ],
+        [
+          0.96,
+          0.06,
+          0.48
+        ],
+        [
+          0.67,
+          0.66,
+          0.44
+        ]
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "color_srgb": "#C992CD",
+      "line_width_source_px": 0.65,
+      "alpha_min": 0.1,
+      "alpha_max": 0.23,
+      "alpha_time_flicker": false,
+      "fill_alpha": 0.018,
+      "axis": "local Y through(.5,.5,.5)",
+      "direction": "positive yaw viewed from local +Y clockwise",
+      "spin_deg_s": 0,
+      "spin_period_s": null,
+      "phase_deg": 0,
+      "roll_amplitude_deg": -1,
+      "roll_period_s": 66,
+      "faces": [
+        [
+          0,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    }
+  ],
+  "ring": {
+    "page": "A14",
+    "id": "geo1",
+    "rect": [
+      1287.8,
+      460.3,
+      160.2,
+      87.3
+    ],
+    "major_axis_source_px": 140,
+    "minor_major_ratio": 0.34,
+    "roll_deg": -28,
+    "roll_amplitude_deg": 3,
+    "roll_period_s": 64,
+    "line_color_srgb": "#D19BC4",
+    "line_width_source_px": 0.8,
+    "alpha_back": 0.1,
+    "alpha_front": 0.24,
+    "alpha_time_flicker": false,
+    "orbit_deg_s": 5,
+    "orbit_period_s": 72,
+    "orbit_initial_deg": 0,
+    "point_color_srgb": "#FFD1A6",
+    "point_core_alpha": 0.52,
+    "point_radius_px": 1.1,
+    "point_halo_alpha": 0.12,
+    "point_halo_radius_px": 3
+  },
+  "meshes": [
+    {
+      "page": "A14",
+      "id": "mesh-upper",
+      "rect": [
+        513.9,
+        238.1,
+        820.0,
+        243.0
+      ],
+      "horizontal_lines": 9,
+      "vertical_lines": 17,
+      "color_srgb": "#967FC7",
+      "line_width_px": 0.7,
+      "line_alpha_range": [
+        0,
+        0.1
+      ],
+      "intersection_alpha": 0.16,
+      "fill_alpha": 0.018,
+      "height_corners_h00_h10_h01_h11": [
+        0.12,
+        0.8,
+        0.06,
+        0.3
+      ],
+      "static_bulge": 0.38,
+      "wave_amplitude_height_fraction": 0.01646,
+      "wave_period_s": 24,
+      "wave_phase_rad": 0,
+      "wave_direction": "u increases, v decreases; screen upper-right",
+      "full_rotation": false,
+      "roll_amplitude_deg": 1,
+      "roll_period_s": 64,
+      "coons_boundaries_cubic": {
+        "top": [
+          [
+            0.02,
+            0.65
+          ],
+          [
+            0.32,
+            -0.1
+          ],
+          [
+            0.62,
+            0
+          ],
+          [
+            0.95,
+            0.28
+          ]
+        ],
+        "bottom": [
+          [
+            0.15,
+            0.82
+          ],
+          [
+            0.4,
+            0.32
+          ],
+          [
+            0.59,
+            0.92
+          ],
+          [
+            0.83,
+            0.95
+          ]
+        ],
+        "left": [
+          [
+            0.02,
+            0.65
+          ],
+          [
+            0.01,
+            0.7
+          ],
+          [
+            0.1,
+            0.76
+          ],
+          [
+            0.15,
+            0.82
+          ]
+        ],
+        "right": [
+          [
+            0.95,
+            0.28
+          ],
+          [
+            0.97,
+            0.42
+          ],
+          [
+            0.9,
+            0.81
+          ],
+          [
+            0.83,
+            0.95
+          ]
+        ]
+      }
+    },
+    {
+      "page": "A14",
+      "id": "mesh-lower",
+      "rect": [
+        104.7,
+        619.0,
+        1191.1,
+        249.0
+      ],
+      "horizontal_lines": 11,
+      "vertical_lines": 25,
+      "color_srgb": "#967FC7",
+      "line_width_px": 0.65,
+      "line_alpha_range": [
+        0,
+        0.085
+      ],
+      "intersection_alpha": 0.14,
+      "fill_alpha": 0.015,
+      "height_corners_h00_h10_h01_h11": [
+        0.24,
+        0.62,
+        0.12,
+        0.16
+      ],
+      "static_bulge": 0.48,
+      "wave_amplitude_height_fraction": 0.02008,
+      "wave_period_s": 30,
+      "wave_phase_rad": 1.5707963267948966,
+      "wave_direction": "u increases, v decreases; screen upper-right",
+      "full_rotation": false,
+      "roll_amplitude_deg": 0.8,
+      "roll_period_s": 72,
+      "coons_boundaries_cubic": {
+        "top": [
+          [
+            0.02,
+            0.38
+          ],
+          [
+            0.45,
+            -0.25
+          ],
+          [
+            0.62,
+            0.78
+          ],
+          [
+            0.98,
+            0.57
+          ]
+        ],
+        "bottom": [
+          [
+            0.12,
+            0.65
+          ],
+          [
+            0.27,
+            0.23
+          ],
+          [
+            0.5,
+            1.15
+          ],
+          [
+            0.76,
+            0.86
+          ]
+        ],
+        "left": [
+          [
+            0.02,
+            0.38
+          ],
+          [
+            0.02,
+            0.5
+          ],
+          [
+            0.09,
+            0.59
+          ],
+          [
+            0.12,
+            0.65
+          ]
+        ],
+        "right": [
+          [
+            0.98,
+            0.57
+          ],
+          [
+            0.96,
+            0.65
+          ],
+          [
+            0.89,
+            0.81
+          ],
+          [
+            0.76,
+            0.86
+          ]
+        ]
+      }
+    },
+    {
+      "page": "A15",
+      "id": "big-mesh",
+      "rect": [
+        253.8,
+        146.8,
+        1283.1,
+        734.1
+      ],
+      "horizontal_lines": 11,
+      "vertical_lines": 19,
+      "kind": "ellipsoid-projection",
+      "theta_range_deg": [
+        -88,
+        88
+      ],
+      "phi_range_deg": [
+        -88,
+        88
+      ],
+      "color_srgb": "#8B79C7",
+      "line_width_px": 0.65,
+      "line_alpha_range": [
+        0,
+        0.065
+      ],
+      "intersection_alpha": 0.12,
+      "fill_alpha": 0,
+      "full_rotation": false,
+      "roll_amplitude_deg": 0.5,
+      "roll_period_s": 96,
+      "wave_amplitude_height_fraction": 0.002,
+      "wave_period_s": 48,
+      "wave_direction": "theta increases; screen right"
+    }
+  ],
+  "fog": {
+    "color_srgb": "#ADB1CF",
+    "combine": "1-product(1-a_i); total cap .22",
+    "inner_fade": "smoothstep(0,.006,d)*(1-smoothstep(.12,1,d/D)); d>=D gives0",
+    "texture_modulation": ".65+.35*density, density in[0,1]",
+    "time_pulse": false,
+    "pages": {
+      "A14": {
+        "top": {
+          "rect": [
+            22.2,
+            81.3,
+            1544.8,
+            170
+          ],
+          "cap_alpha": 0.09,
+          "depth_knots": [
+            [
+              0,
+              0.14
+            ],
+            [
+              0.18,
+              0.1
+            ],
+            [
+              0.4,
+              0.065
+            ],
+            [
+              0.62,
+              0.085
+            ],
+            [
+              0.82,
+              0.15
+            ],
+            [
+              1,
+              0.18
+            ]
+          ],
+          "uv_axis": "U",
+          "uv_cycles_s": 0.002
+        },
+        "bottom": {
+          "rect": [
+            22.2,
+            704,
+            1544.8,
+            267.2
+          ],
+          "cap_alpha": 0.16,
+          "depth_knots": [
+            [
+              0,
+              0.22
+            ],
+            [
+              0.2,
+              0.15
+            ],
+            [
+              0.4,
+              0.13
+            ],
+            [
+              0.6,
+              0.14
+            ],
+            [
+              0.8,
+              0.22
+            ],
+            [
+              1,
+              0.28
+            ]
+          ],
+          "uv_axis": "U",
+          "uv_cycles_s": -0.0016
+        },
+        "right": {
+          "rect": [
+            1319.8,
+            81.3,
+            247.2,
+            889.9
+          ],
+          "cap_alpha": 0.13,
+          "depth_knots": [
+            [
+              0,
+              0.055
+            ],
+            [
+              0.18,
+              0.08
+            ],
+            [
+              0.4,
+              0.1
+            ],
+            [
+              0.62,
+              0.075
+            ],
+            [
+              0.82,
+              0.14
+            ],
+            [
+              1,
+              0.16
+            ]
+          ],
+          "uv_axis": "V",
+          "uv_cycles_s": -0.0012
+        },
+        "left": {
+          "rect": [
+            22.2,
+            81.3,
+            230,
+            889.9
+          ],
+          "cap_alpha": 0.075,
+          "depth_knots": [
+            [
+              0,
+              0.1
+            ],
+            [
+              0.18,
+              0.07
+            ],
+            [
+              0.42,
+              0.12
+            ],
+            [
+              0.68,
+              0.07
+            ],
+            [
+              0.85,
+              0.1
+            ],
+            [
+              1,
+              0.12
+            ]
+          ],
+          "uv_axis": "V",
+          "uv_cycles_s": 0.0011
+        },
+        "center_zero_uv": [
+          0.26,
+          0.22,
+          0.8,
+          0.69
+        ],
+        "center_feather_uv": 0.025,
+        "info_exclusion_source": [
+          [
+            27,
+            100.2,
+            293.4,
+            376
+          ]
+        ],
+        "orb_exclusion_center_radius": null
+      },
+      "A15": {
+        "top": {
+          "rect": [
+            22.2,
+            81.3,
+            1544.8,
+            170
+          ],
+          "cap_alpha": 0.09,
+          "depth_knots": [
+            [
+              0,
+              0.14
+            ],
+            [
+              0.18,
+              0.1
+            ],
+            [
+              0.4,
+              0.065
+            ],
+            [
+              0.62,
+              0.085
+            ],
+            [
+              0.82,
+              0.15
+            ],
+            [
+              1,
+              0.18
+            ]
+          ],
+          "uv_axis": "U",
+          "uv_cycles_s": 0.002
+        },
+        "bottom": {
+          "rect": [
+            22.2,
+            704,
+            1544.8,
+            267.2
+          ],
+          "cap_alpha": 0.16,
+          "depth_knots": [
+            [
+              0,
+              0.22
+            ],
+            [
+              0.2,
+              0.15
+            ],
+            [
+              0.4,
+              0.13
+            ],
+            [
+              0.6,
+              0.14
+            ],
+            [
+              0.8,
+              0.22
+            ],
+            [
+              1,
+              0.28
+            ]
+          ],
+          "uv_axis": "U",
+          "uv_cycles_s": -0.0016
+        },
+        "right": {
+          "rect": [
+            1319.8,
+            81.3,
+            247.2,
+            889.9
+          ],
+          "cap_alpha": 0.13,
+          "depth_knots": [
+            [
+              0,
+              0.055
+            ],
+            [
+              0.18,
+              0.08
+            ],
+            [
+              0.4,
+              0.1
+            ],
+            [
+              0.62,
+              0.075
+            ],
+            [
+              0.82,
+              0.14
+            ],
+            [
+              1,
+              0.16
+            ]
+          ],
+          "uv_axis": "V",
+          "uv_cycles_s": -0.0012
+        },
+        "left": {
+          "rect": [
+            22.2,
+            81.3,
+            230,
+            889.9
+          ],
+          "cap_alpha": 0.1,
+          "depth_knots": [
+            [
+              0,
+              0.1
+            ],
+            [
+              0.18,
+              0.07
+            ],
+            [
+              0.42,
+              0.12
+            ],
+            [
+              0.68,
+              0.07
+            ],
+            [
+              0.85,
+              0.1
+            ],
+            [
+              1,
+              0.12
+            ]
+          ],
+          "uv_axis": "V",
+          "uv_cycles_s": 0.0011
+        },
+        "center_zero_uv": [
+          0.26,
+          0.22,
+          0.8,
+          0.69
+        ],
+        "center_feather_uv": 0.025,
+        "info_exclusion_source": [],
+        "orb_exclusion_center_radius": {
+          "center": [
+            168,
+            504
+          ],
+          "radius_source_px": 153,
+          "feather_px": 24
+        }
+      }
+    }
+  },
+  "top_brush": {
+    "asset_candidate": "A14_top_wisp_right_v1.png",
+    "native_size": [
+      2172,
+      272
+    ],
+    "colors_srgb": {
+      "core": "#FFD2A0",
+      "orange": "#FF9554",
+      "magenta": "#D946A3",
+      "purple": "#7455AD"
+    },
+    "color_use": "palette targets only; preserve texture RGB, tint white",
+    "rotation": false,
+    "flow": false,
+    "alpha_multiplier": 0.9,
+    "scrolling_uv": false,
+    "pages": {
+      "A14": {
+        "draw_rect": [
+          990,
+          -18,
+          480,
+          118
+        ],
+        "anchor_path": [
+          [
+            1005,
+            79
+          ],
+          [
+            1120,
+            70
+          ],
+          [
+            1235,
+            31
+          ],
+          [
+            1320,
+            -2
+          ],
+          [
+            1435,
+            12
+          ]
+        ],
+        "maximum_visible_brush_thickness_px": 58
+      },
+      "A15": {
+        "draw_rect": [
+          995,
+          -20,
+          505,
+          125
+        ],
+        "anchor_path": [
+          [
+            1008,
+            82
+          ],
+          [
+            1140,
+            65
+          ],
+          [
+            1250,
+            20
+          ],
+          [
+            1340,
+            -4
+          ],
+          [
+            1460,
+            11
+          ]
+        ],
+        "maximum_visible_brush_thickness_px": 64
+      }
+    },
+    "limitation": "candidate is thin end-wisp; width of 58/64px painterly mass may be unavailable; draw rect is newly designed, not source-alpha fit"
+  },
+  "bottom_cloud": {
+    "layer_order": [
+      "purple_veil",
+      "body_stroke",
+      "curl_heads",
+      "highlight_ridge"
+    ],
+    "colors_srgb": [
+      "#624093",
+      "#C14B9E",
+      "#FF9758",
+      "#FFD4A0"
+    ],
+    "layers": {
+      "A14": [
+        {
+          "id": "purple_veil",
+          "rect": [
+            930,
+            768,
+            620,
+            197
+          ],
+          "alpha_multiplier": 0.25
+        },
+        {
+          "id": "body_stroke",
+          "rect": [
+            965,
+            844,
+            540,
+            110
+          ],
+          "alpha_multiplier": 0.8
+        },
+        {
+          "id": "curl_heads",
+          "instances": [
+            [
+              1120,
+              866,
+              138,
+              95
+            ],
+            [
+              1330,
+              824,
+              105,
+              75
+            ],
+            [
+              1420,
+              756,
+              140,
+              124
+            ]
+          ],
+          "alpha_multiplier": 0.92
+        },
+        {
+          "id": "highlight_ridge",
+          "rect": [
+            965,
+            844,
+            540,
+            110
+          ],
+          "alpha_multiplier": 0.18
+        }
+      ],
+      "A15": [
+        {
+          "id": "purple_veil",
+          "rect": [
+            940,
+            788,
+            615,
+            180
+          ],
+          "alpha_multiplier": 0.25
+        },
+        {
+          "id": "body_stroke",
+          "rect": [
+            970,
+            860,
+            555,
+            105
+          ],
+          "alpha_multiplier": 0.8
+        },
+        {
+          "id": "curl_heads",
+          "instances": [
+            [
+              1440,
+              813,
+              115,
+              124
+            ]
+          ],
+          "alpha_multiplier": 0.92
+        },
+        {
+          "id": "highlight_ridge",
+          "rect": [
+            970,
+            860,
+            555,
+            105
+          ],
+          "alpha_multiplier": 0.18
+        }
+      ]
+    },
+    "asset_candidates": {
+      "body_stroke": "A01_cloud_body_v2.png",
+      "curl_heads": "A08_cloud_head_right_v1.png"
+    },
+    "highlight_ridge_rule": "reuse same body UV and draw rect; isolate luminance luma>.65 then soft threshold; normal alpha not additive",
+    "rotation": false,
+    "flow": false,
+    "limitation": "4 semantic layers describe target construction, not recovered original layer count. Candidate heads are same family but do not faithfully reproduce every distinct curl; do not label 1:1."
+  },
+  "orb": {
+    "page": "A15",
+    "id": "orb-inner",
+    "asset": "A10_orb_interior_circle_600_v2.png",
+    "center_source": [
+      168,
+      504
+    ],
+    "rim_diameter_source_px": 250,
+    "art_canvas_source_px": 312.5,
+    "art_rect": [
+      11.75,
+      347.75,
+      312.5,
+      312.5
+    ],
+    "alpha_multiplier": 0.62,
+    "resulting_alpha_min": 0,
+    "resulting_alpha_max_bound": 0.62,
+    "rgb_gain": 1,
+    "rgb_channel_ceiling_srgb_8bit": 220,
+    "rgb_ceiling_rule": "uniformly rescale each source pixel RGB if max channel >220, ratio220/max; preserve hue; do not clamp each channel separately",
+    "normal_blend": true,
+    "spin_clockwise_deg_s": 3,
+    "spin_period_s": 120,
+    "uv_warp_amplitude": 0.004,
+    "uv_warp_period_s": 36,
+    "grid_fixed": true,
+    "ring_fixed": true,
+    "plus_fixed": true,
+    "four_cardinal_stars_fixed": true
+  },
+  "stars": {
+    "meaning": "decorative particles only; exclude orb four-star points, mesh intersections and polyhedron vertices",
+    "color_choices_srgb": [
+      "#FFD1A3",
+      "#B7A1E4"
+    ],
+    "radius_source_px_range": [
+      0.45,
+      1.15
+    ],
+    "alpha_range": [
+      0.1,
+      0.32
+    ],
+    "twinkle_period_s_range": [
+      5,
+      9
+    ],
+    "phase_rule": "per-point value in table",
+    "drift": false,
+    "count": {
+      "A14": 40,
+      "A15": 36
+    },
+    "tables": {
+      "A14": [
+        {
+          "x": 1321.89,
+          "y": 820.13,
+          "radius": 0.91,
+          "period_s": 7.59,
+          "phase_rad": 2.0161,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1064.66,
+          "y": 762.74,
+          "radius": 0.58,
+          "period_s": 8.65,
+          "phase_rad": 6.1075,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 378.46,
+          "y": 456.76,
+          "radius": 0.9,
+          "period_s": 6.03,
+          "phase_rad": 1.4998,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 679.33,
+          "y": 603.67,
+          "radius": 0.85,
+          "period_s": 5.75,
+          "phase_rad": 4.1865,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1211.0,
+          "y": 842.7,
+          "radius": 0.77,
+          "period_s": 8.33,
+          "phase_rad": 5.4159,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 545.06,
+          "y": 765.87,
+          "radius": 0.81,
+          "period_s": 8.2,
+          "phase_rad": 4.4543,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 788.46,
+          "y": 515.64,
+          "radius": 0.5,
+          "period_s": 6.26,
+          "phase_rad": 3.5279,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 801.25,
+          "y": 756.6,
+          "radius": 1.14,
+          "period_s": 5.08,
+          "phase_rad": 5.3648,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1341.07,
+          "y": 289.86,
+          "radius": 0.57,
+          "period_s": 6.2,
+          "phase_rad": 4.2997,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 974.37,
+          "y": 508.63,
+          "radius": 0.54,
+          "period_s": 8.48,
+          "phase_rad": 3.0441,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1329.48,
+          "y": 474.59,
+          "radius": 0.84,
+          "period_s": 6.01,
+          "phase_rad": 2.8887,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1310.79,
+          "y": 177.01,
+          "radius": 0.92,
+          "period_s": 7.14,
+          "phase_rad": 4.9993,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1159.22,
+          "y": 906.86,
+          "radius": 0.51,
+          "period_s": 8.97,
+          "phase_rad": 4.3754,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 405.36,
+          "y": 460.83,
+          "radius": 0.7,
+          "period_s": 6.93,
+          "phase_rad": 1.7063,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 111.34,
+          "y": 596.74,
+          "radius": 0.69,
+          "period_s": 5.03,
+          "phase_rad": 3.3668,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1139.59,
+          "y": 773.3,
+          "radius": 0.73,
+          "period_s": 7.18,
+          "phase_rad": 1.6256,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 352.6,
+          "y": 757.82,
+          "radius": 0.66,
+          "period_s": 7.04,
+          "phase_rad": 5.0115,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1124.48,
+          "y": 230.01,
+          "radius": 0.96,
+          "period_s": 8.44,
+          "phase_rad": 1.6901,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 789.53,
+          "y": 433.99,
+          "radius": 0.62,
+          "period_s": 8.66,
+          "phase_rad": 3.1266,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 419.94,
+          "y": 488.01,
+          "radius": 0.77,
+          "period_s": 5.89,
+          "phase_rad": 4.0824,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 803.35,
+          "y": 773.72,
+          "radius": 1.1,
+          "period_s": 6.15,
+          "phase_rad": 1.8854,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1198.93,
+          "y": 369.85,
+          "radius": 0.96,
+          "period_s": 6.84,
+          "phase_rad": 3.066,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 347.29,
+          "y": 385.01,
+          "radius": 1.12,
+          "period_s": 5.28,
+          "phase_rad": 1.1723,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 944.7,
+          "y": 837.52,
+          "radius": 0.47,
+          "period_s": 6.93,
+          "phase_rad": 2.8352,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 735.09,
+          "y": 348.66,
+          "radius": 0.93,
+          "period_s": 6.98,
+          "phase_rad": 0.2605,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1414.26,
+          "y": 729.56,
+          "radius": 0.69,
+          "period_s": 5.64,
+          "phase_rad": 4.5748,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1203.61,
+          "y": 273.23,
+          "radius": 0.82,
+          "period_s": 8.04,
+          "phase_rad": 3.5034,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 253.02,
+          "y": 860.53,
+          "radius": 0.71,
+          "period_s": 6.81,
+          "phase_rad": 4.4553,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 405.61,
+          "y": 325.23,
+          "radius": 0.95,
+          "period_s": 6.64,
+          "phase_rad": 4.9211,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 131.96,
+          "y": 507.65,
+          "radius": 0.66,
+          "period_s": 7.12,
+          "phase_rad": 1.2525,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1138.84,
+          "y": 511.85,
+          "radius": 0.72,
+          "period_s": 8.35,
+          "phase_rad": 1.3344,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1335.79,
+          "y": 739.0,
+          "radius": 0.5,
+          "period_s": 7.06,
+          "phase_rad": 1.7044,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 258.95,
+          "y": 823.97,
+          "radius": 0.99,
+          "period_s": 8.84,
+          "phase_rad": 3.6276,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 643.72,
+          "y": 170.14,
+          "radius": 0.7,
+          "period_s": 5.88,
+          "phase_rad": 3.6791,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1494.22,
+          "y": 560.99,
+          "radius": 0.52,
+          "period_s": 6.18,
+          "phase_rad": 0.249,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 826.76,
+          "y": 283.79,
+          "radius": 0.56,
+          "period_s": 5.7,
+          "phase_rad": 0.1079,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 67.63,
+          "y": 806.26,
+          "radius": 0.87,
+          "period_s": 5.66,
+          "phase_rad": 1.1726,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 409.18,
+          "y": 295.2,
+          "radius": 1.04,
+          "period_s": 6.14,
+          "phase_rad": 5.5801,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 460.15,
+          "y": 715.49,
+          "radius": 0.89,
+          "period_s": 7.89,
+          "phase_rad": 1.9267,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 904.22,
+          "y": 282.36,
+          "radius": 0.72,
+          "period_s": 6.04,
+          "phase_rad": 4.6949,
+          "color": "#B7A1E4"
+        }
+      ],
+      "A15": [
+        {
+          "x": 489.39,
+          "y": 566.55,
+          "radius": 0.58,
+          "period_s": 7.11,
+          "phase_rad": 5.4855,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 732.76,
+          "y": 802.13,
+          "radius": 0.88,
+          "period_s": 7.79,
+          "phase_rad": 4.1752,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1208.2,
+          "y": 231.95,
+          "radius": 0.86,
+          "period_s": 6.78,
+          "phase_rad": 5.6302,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 469.41,
+          "y": 775.46,
+          "radius": 1.07,
+          "period_s": 6.15,
+          "phase_rad": 1.6509,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1235.09,
+          "y": 324.52,
+          "radius": 0.82,
+          "period_s": 8.28,
+          "phase_rad": 3.3086,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 976.49,
+          "y": 284.73,
+          "radius": 0.8,
+          "period_s": 6.48,
+          "phase_rad": 4.0568,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1448.08,
+          "y": 253.68,
+          "radius": 1.04,
+          "period_s": 6.72,
+          "phase_rad": 3.6742,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 209.99,
+          "y": 878.95,
+          "radius": 0.51,
+          "period_s": 5.89,
+          "phase_rad": 0.8166,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 843.51,
+          "y": 210.46,
+          "radius": 0.82,
+          "period_s": 7.12,
+          "phase_rad": 4.7368,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 360.57,
+          "y": 548.35,
+          "radius": 0.96,
+          "period_s": 6.38,
+          "phase_rad": 2.876,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 397.36,
+          "y": 680.0,
+          "radius": 0.78,
+          "period_s": 6.5,
+          "phase_rad": 1.6884,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1485.97,
+          "y": 184.49,
+          "radius": 0.48,
+          "period_s": 5.72,
+          "phase_rad": 1.1478,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 128.82,
+          "y": 288.43,
+          "radius": 0.67,
+          "period_s": 8.26,
+          "phase_rad": 0.4501,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 464.28,
+          "y": 831.85,
+          "radius": 0.81,
+          "period_s": 7.83,
+          "phase_rad": 6.2438,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1234.84,
+          "y": 366.45,
+          "radius": 0.58,
+          "period_s": 8.78,
+          "phase_rad": 1.7288,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 881.62,
+          "y": 526.94,
+          "radius": 0.66,
+          "period_s": 8.66,
+          "phase_rad": 4.0659,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 127.49,
+          "y": 749.42,
+          "radius": 0.91,
+          "period_s": 7.29,
+          "phase_rad": 0.5746,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 828.52,
+          "y": 196.93,
+          "radius": 0.49,
+          "period_s": 8.96,
+          "phase_rad": 3.6652,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 842.5,
+          "y": 802.66,
+          "radius": 0.88,
+          "period_s": 8.31,
+          "phase_rad": 1.2752,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1411.87,
+          "y": 612.35,
+          "radius": 0.76,
+          "period_s": 7.89,
+          "phase_rad": 5.1338,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 235.17,
+          "y": 874.71,
+          "radius": 0.72,
+          "period_s": 5.74,
+          "phase_rad": 3.6399,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1397.31,
+          "y": 385.98,
+          "radius": 1.06,
+          "period_s": 5.71,
+          "phase_rad": 5.2219,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 716.92,
+          "y": 211.9,
+          "radius": 0.71,
+          "period_s": 7.71,
+          "phase_rad": 2.6116,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1280.12,
+          "y": 762.08,
+          "radius": 0.62,
+          "period_s": 5.36,
+          "phase_rad": 4.6821,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 839.71,
+          "y": 418.77,
+          "radius": 1.05,
+          "period_s": 6.08,
+          "phase_rad": 4.974,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 200.85,
+          "y": 262.72,
+          "radius": 0.99,
+          "period_s": 8.8,
+          "phase_rad": 1.1395,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1062.54,
+          "y": 165.55,
+          "radius": 0.73,
+          "period_s": 7.34,
+          "phase_rad": 6.0628,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1449.25,
+          "y": 305.77,
+          "radius": 0.62,
+          "period_s": 5.02,
+          "phase_rad": 5.4123,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 287.67,
+          "y": 228.32,
+          "radius": 0.69,
+          "period_s": 7.5,
+          "phase_rad": 4.7672,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 182.15,
+          "y": 866.78,
+          "radius": 0.7,
+          "period_s": 8.58,
+          "phase_rad": 0.0556,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 409.6,
+          "y": 791.21,
+          "radius": 0.86,
+          "period_s": 8.78,
+          "phase_rad": 3.9712,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 120.07,
+          "y": 713.51,
+          "radius": 0.97,
+          "period_s": 6.29,
+          "phase_rad": 3.9511,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1311.8,
+          "y": 534.33,
+          "radius": 1.07,
+          "period_s": 7.42,
+          "phase_rad": 0.2376,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 630.91,
+          "y": 582.32,
+          "radius": 0.93,
+          "period_s": 8.32,
+          "phase_rad": 2.0299,
+          "color": "#B7A1E4"
+        },
+        {
+          "x": 1029.48,
+          "y": 918.66,
+          "radius": 0.83,
+          "period_s": 7.88,
+          "phase_rad": 0.6148,
+          "color": "#FFD1A3"
+        },
+        {
+          "x": 1193.38,
+          "y": 328.37,
+          "radius": 0.69,
+          "period_s": 6.62,
+          "phase_rad": 1.4789,
+          "color": "#B7A1E4"
+        }
+      ]
+    }
+  },
+  "fixed_orb_stars": {
+    "count": 4,
+    "centers_source": [
+      [
+        168,
+        379
+      ],
+      [
+        293,
+        504
+      ],
+      [
+        168,
+        629
+      ],
+      [
+        43,
+        504
+      ]
+    ],
+    "core_alpha": 0.75,
+    "cross_alpha": 0.3,
+    "radius_px": 1.2,
+    "cross_total_length_px": 12,
+    "color_srgb": "#FFE2B8",
+    "twinkle": false
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "A03_mist_tile.png": {
+    "source": "rep7/asset/inbox/gpt/UI-A-representatives-01/assets/A03_mist_tile.png",
+    "sha256": "684f600578a2d3e2b8c9474860ba3348de891e7365ed8f6ebef52d114d523c3e"
+  },
+  "A01_cloud_body_v2.png": {
+    "source": "rev3/asset/inbox/gpt/UI-A-UE-revision-02/assets/A01_cloud_body_v2.png",
+    "sha256": "067d83b40372067083c594816110b12c275de2ed6442ff9dbfdc43481f4ec7a7"
+  },
+  "A08_cloud_head_right_v1.png": {
+    "source": "rev3/asset/inbox/gpt/UI-A-UE-revision-02/assets/A08_cloud_head_right_v1.png",
+    "sha256": "b053c2a27f3a387cb4d634a5f94afcd08b73a108a5d5557429e8034b2f57b7f2"
+  },
+  "A14_top_wisp_right_v1.png": {
+    "source": "orb6/asset/inbox/gpt/UI-A-orb-topwisps-01/assets/A14_top_wisp_right_v1.png",
+    "sha256": "e1c6a616391817c6268f6a550a5ebf5dc4a0b1df704fb83490960c73749b579b"
+  },
+  "A10_orb_interior_circle_600_v2.png": {
+    "source": "orb3-final/asset/inbox/gpt/UI-A-orb-600-revision-02/assets/A10_orb_interior_circle_600_v2.png",
+    "sha256": "8a8a908653c83d408f9452254c14fce7168c2e393f96c8a63d032e0da6082205"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "checks": {
+    "geometry_count": 7,
+    "mesh_count": 3,
+    "star_counts": {
+      "A14": 40,
+      "A15": 36
+    },
+    "vertex_edge_indices_valid": true,
+    "periods_match_spin": true,
+    "fog_center_zero": true,
+    "fog_combined_alpha_cap": 0.22
+  },
+  "limits": [
+    "new author settings, not extracted motion",
+    "technical previews, not full page assembly",
+    "mesh fill not shown in line previews",
+    "no new artwork generated",
+    "UE untested",
+    "remote commit unknown; not pushed"
+  ],
+  "files": {
+    "GAPS-AND-TESTS.md": "86b7462689cfe3dc9126d1d27bbaf665659cd915a04554c63a5fb6e1840d71be",
+    "AGENTS.md": "1c9e91457143afe70cceae071a40389847782da3c205e132ee45579b0532b038",
+    "render-check.json": "a18e83ca09f25e0292a9ff6f76fc395861d2f8d4141a31dc32c807981db689d3",
+    "HANDOFF.md": "453a158348734283ba87cf85c059fc5f18f1d19355b00ca89d565a8151e9e7a4",
+    "FORMULAS.md": "51e69e23ff0351f01b318a90a6fa4e2a0dcaeea9df16f4add69c0cbfb1301d4c",
+    "README.md": "5293484694b0bacbbc97f88a30c17c324375001fdced28ae7b9e34de0829e85b",
+    "reuse-manifest.json": "92b9ac725b42bcf3395dd07ca2208f2949a7bb0a49fb9310fbcf258ef2ca494c",
+    "render-technical.cjs": "ea1b7e30fa4c33f059f92c3dca64e16442f891ff3faed61f6a20e2ad4d450bc0",
+    "parameters.json": "4e5259beca7b3e9bcef8d85762b312e6ee5fc65d6361cba48c6f994b3b0c74c2",
+    "INDEX.html": "8462cf49b1b81c9075c04664211f46650af723e6e5b13e5e534fddc1b063bbb7",
+    "proofs/A15_geometry_t30.png": "49592dfe2cce2061c7c4c32a67c14836391eb709a6e2c76a8f5a6d52508c017a",
+    "proofs/A15_geometry_t0.svg": "7618aef7f42b41a4b7e3c6d89aeaba893b845b05ef5951502ce6c9dc930256f4",
+    "proofs/A14_geometry_t15.png": "6b20c6089fda7825f11f66ddc86eed38f1949bfc4d123105c4f5cba7fa8a4ca0",
+    "proofs/A14_geometry_t30.svg": "9d42a2c7e08892977dc96bc9cb8caad3f494daf52a58c3e4a70f2c6d0422e805",
+    "proofs/A14_fog_envelope_TECHNICAL.png": "008099fa629355c2cfc712186e49c73b1cee63c062d55d3528f20373d3e80c4b",
+    "proofs/A14_geometry_t15.svg": "ed891a776e5f0cf9e7e815fcedfccc43dbdae6f90dbacaea7d2f57814431bd9c",
+    "proofs/A15_geometry_t30.svg": "013d821cfa897bfee183c40df5c72b959a82d09bb8db383f9ef5391460e2c622",
+    "proofs/A14_geometry_t0.png": "b2a1ff89c0f5114fa5f3fd2ffd8ac066d7c9465097f3aab3c280135e4f3b7f1e",
+    "proofs/A15_geometry_t0.png": "0323d122697b9f5d1ff9fa8e34a0376af545a9028d6a44c06a3fb65ba639fee5",
+    "proofs/A15_fog_envelope_TECHNICAL.png": "70f286fee070c5418ac22c6c2e57da70045df85d74ec9fa4a529cd47d8ac24ae",
+    "proofs/A15_geometry_t15.svg": "e4387c59d763e5b9d182049ce058b9251a7672616bffd2b529288b2ac7c77ac6",
+    "proofs/A14_geometry_t30.png": "8e96c38e827da9b19a16332b86f6f639f78c7a8d3d651f7b3fd42eb8ea4cb7e4",
+    "proofs/A15_geometry_t15.png": "28355a95485dac589258327bf1a24c16c0dd15c46c7fe75134bcba32dd1b0dc2",
+    "proofs/A14_geometry_t0.svg": "47648c2a82fa3033aee3ec750690f4d5587cde0e4449dce1e3ae04cdcd21fe46",
+    "references/A_15_skill-space.png": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+    "references/A_14_personal-panel.png": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+    "assets-reused/A03_mist_tile.png": "684f600578a2d3e2b8c9474860ba3348de891e7365ed8f6ebef52d114d523c3e",
+    "assets-reused/A10_orb_interior_circle_600_v2.png": "8a8a908653c83d408f9452254c14fce7168c2e393f96c8a63d032e0da6082205",
+    "assets-reused/A14_top_wisp_right_v1.png": "e1c6a616391817c6268f6a550a5ebf5dc4a0b1df704fb83490960c73749b579b",
+    "assets-reused/A08_cloud_head_right_v1.png": "b053c2a27f3a387cb4d634a5f94afcd08b73a108a5d5557429e8034b2f57b7f2",
+    "assets-reused/A01_cloud_body_v2.png": "067d83b40372067083c594816110b12c275de2ed6442ff9dbfdc43481f4ec7a7"
+  }
+}
