@@ -26,6 +26,7 @@
 #include "Components/Image.h"
 #include "Blueprint/UserWidget.h"
 #include "UUiGeoDecoWidget.h"
+#include "UUiFxPageWidget.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 
@@ -118,13 +119,19 @@ void UPlayerPanelWidget::BuildLayout()
             Root->AddChild(D); Page0Geo.Add(D);
             if (auto* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(RefRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
         };
-        const FLinearColor Lav(0.78f, 0.62f, 1.f, 0.34f), Peach(1.f, 0.66f, 0.72f, 0.55f);
-        AddGeo(UUiGeoDecoWidget::WaveMesh, Lav, 0.f, 0.f, 513.9f, 238.1f, 820.f, 243.f);
-        AddGeo(UUiGeoDecoWidget::WaveMesh, Lav, 2.f, 0.f, 104.7f, 619.f, 1191.f, 249.f);
-        AddGeo(UUiGeoDecoWidget::Bipyramid, Peach, 0.f, 0.22f, 1313.2f, 141.9f, 111.f, 120.f);
-        AddGeo(UUiGeoDecoWidget::TiltedRing, Peach, 0.f, 0.20f, 1287.8f, 460.3f, 160.f, 87.3f);
-        AddGeo(UUiGeoDecoWidget::Tetra, Peach, 1.f, 0.18f, 157.f, 619.f, 120.5f, 123.f);
-        AddGeo(UUiGeoDecoWidget::Diamond, Peach, 0.f, 0.5f, 1176.8f, 664.6f, 109.4f, 68.4f);
+        // 改用 GPT「A14／A15 效果數值補訂 v1」：整頁一個控件，畫幾何、曲面網、斜環、星點（UiEffectsParams.h）
+        if (UImage* Fog = UiStyle::TexImage(WidgetTree, TEXT("A_fog_A14_v1"), FVector2D(1546.f, 954.f)))
+        {
+            Fog->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Root->AddChild(Fog); Page0Geo.Add(Fog);
+            if (auto* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(RefRect(22.2f, 16.9f, 1544.8f, 954.3f)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
+        }
+        if (UUiFxPageWidget* Fx = CreateWidget<UUiFxPageWidget>(this, UUiFxPageWidget::StaticClass()))
+        {
+            Fx->SetupPage(14, FVector4(22.2, 16.9, 1544.8, 954.3));
+            Root->AddChild(Fx); Page0Geo.Add(Fx);
+            if (auto* S = Cast<UCanvasPanelSlot>(Fx->Slot)) { S->SetAnchors(RefRect(22.2f, 16.9f, 1544.8f, 954.3f)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
+        }
     }
 
     // 主 VBox（填滿 BG）

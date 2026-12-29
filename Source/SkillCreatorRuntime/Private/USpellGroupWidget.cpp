@@ -36,15 +36,23 @@ void USpellGroupWidget::NativeOnInitialized()
 
     // Panel 240×auto
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-    Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
+    Panel->SetBrush(FSlateNoResource());   // 灰底比外框大且錯位；外框九宮格自帶內底
     Panel->SetPadding(FMargin(14.f, 10.f));
     UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(224.f, 158.f, 224.f, 90.f), 0.4f, 50.f);
-    if (Framed != Panel) Panel->SetPadding(FMargin(26.f, 48.f, 30.f, 28.f));
+    if (Framed != Panel) Panel->SetPadding(FMargin(40.f, 58.f, 48.f, 32.f));
     Root->AddChild(Framed);
     PinCenterGroup(Framed, FVector2D(120.f, 130.f));
 
     UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-    Panel->AddChild(VBox);
+    // 內底：只鋪在外框內側（外框是純框、中間透明），顏色深藍黑、圓角，比外框小
+    UBorder* Inner = WidgetTree->ConstructWidget<UBorder>();
+    {
+        FSlateBrush IB; IB.DrawAs = ESlateBrushDrawType::RoundedBox; IB.TintColor = FSlateColor(FLinearColor(0.02f, 0.025f, 0.06f, 0.92f));
+        IB.OutlineSettings.CornerRadii = FVector4(10.f, 10.f, 10.f, 10.f); IB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        Inner->SetBrush(IB); Inner->SetPadding(FMargin(8.f, 6.f));
+    }
+    Panel->AddChild(Inner);
+    Inner->SetContent(VBox);
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
     Title->SetText(FText::FromString(TEXT("切換技能組（V 關閉）")));

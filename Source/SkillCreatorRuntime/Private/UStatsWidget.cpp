@@ -33,7 +33,7 @@ void UStatsWidget::NativeOnInitialized()
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         // A_14 #18：約五分之一寬（293×376／1586×992）；留在頁面左上
-        S->SetAnchors(FAnchors(0.f, 0.f, 0.2f, 0.44f));
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.2f, 0.51f));
         S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
         S->SetAutoSize(false);
     }
@@ -53,7 +53,7 @@ void UStatsWidget::NativeOnInitialized()
         Br->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(1.f, -1.f), FVector2D::ZeroVector, 0.f));
         Root->AddChild(Br);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Br->Slot))
-        { S->SetAnchors(FAnchors(0.2f, 0.44f, 0.2f, 0.44f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
+        { S->SetAnchors(FAnchors(0.2f, 0.51f, 0.2f, 0.51f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));

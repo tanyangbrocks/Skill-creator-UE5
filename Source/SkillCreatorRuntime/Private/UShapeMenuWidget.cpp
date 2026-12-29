@@ -25,6 +25,28 @@ static void PinCenterShape(UWidget* W, FVector2D HalfSize)
     }
 }
 
+// 橘框膠囊按鈕樣式（B_12：按鈕為橘框圓角膠囊）
+static FButtonStyle CapsuleStyle()
+{
+    auto Mk = [](const FLinearColor& Fill, const FLinearColor& Edge)
+    {
+        FSlateBrush B;
+        B.DrawAs = ESlateBrushDrawType::RoundedBox;
+        B.TintColor = FSlateColor(Fill);
+        B.OutlineSettings.CornerRadii = FVector4(18.f, 18.f, 18.f, 18.f);
+        B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        B.OutlineSettings.Color = FSlateColor(Edge);
+        B.OutlineSettings.Width = 1.6f;
+        return B;
+    };
+    FButtonStyle S;
+    S.SetNormal(Mk(FLinearColor(0.05f, 0.05f, 0.10f, 0.55f), FLinearColor(0.85f, 0.55f, 0.25f, 0.9f)));
+    S.SetHovered(Mk(FLinearColor(0.20f, 0.12f, 0.08f, 0.7f), FLinearColor(1.f, 0.72f, 0.38f, 1.f)));
+    S.SetPressed(Mk(FLinearColor(0.30f, 0.16f, 0.08f, 0.8f), FLinearColor(1.f, 0.8f, 0.5f, 1.f)));
+    S.SetNormalPadding(FMargin(8.f, 6.f)); S.SetPressedPadding(FMargin(8.f, 7.f));
+    return S;
+}
+
 FString UShapeMenuWidget::ShapeName(EPlacementShape S)
 {
     switch (S)
@@ -54,16 +76,24 @@ void UShapeMenuWidget::NativeOnInitialized()
 
     // 中央面板 210×280
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-    Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
+    Panel->SetBrush(FSlateNoResource());   // 灰底比外框大且錯位；外框九宮格自帶內底
     Panel->SetPadding(FMargin(14.f, 12.f));
     // B 風格形狀面板外框（GPT 純外框，九宮格；layout.json：邊距 390/205/155/100、透明留邊約 55 px、縮 0.3 倍）
     UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(224.f, 158.f, 224.f, 90.f), 0.4f, 50.f);
-    if (Framed != Panel) Panel->SetPadding(FMargin(26.f, 48.f, 30.f, 28.f));
+    if (Framed != Panel) Panel->SetPadding(FMargin(40.f, 58.f, 48.f, 32.f));
     Root->AddChild(Framed);
-    PinCenterShape(Framed, FVector2D(105.f, 180.f));
+    PinCenterShape(Framed, FVector2D(180.f, 228.f));
 
     UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-    Panel->AddChild(VBox);
+    // 內底：只鋪在外框內側（外框是純框、中間透明），顏色深藍黑、圓角，比外框小
+    UBorder* Inner = WidgetTree->ConstructWidget<UBorder>();
+    {
+        FSlateBrush IB; IB.DrawAs = ESlateBrushDrawType::RoundedBox; IB.TintColor = FSlateColor(FLinearColor(0.02f, 0.025f, 0.06f, 0.92f));
+        IB.OutlineSettings.CornerRadii = FVector4(10.f, 10.f, 10.f, 10.f); IB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        Inner->SetBrush(IB); Inner->SetPadding(FMargin(8.f, 6.f));
+    }
+    Panel->AddChild(Inner);
+    Inner->SetContent(VBox);
 
     // 標題
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -95,6 +125,7 @@ void UShapeMenuWidget::NativeOnInitialized()
     for (int32 i = 0; i < ShapeCount; ++i)
     {
         UButton* Btn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+        Btn->SetStyle(CapsuleStyle());
 
         UTextBlock* BtnTxt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
         BtnTxt->SetText(FText::FromString(ShapeName(Shapes[i])));
@@ -128,6 +159,7 @@ void UShapeMenuWidget::NativeOnInitialized()
         SzTitle->SetText(FText::FromString(TEXT("大小（格）")));
         SzTitle->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.85f, 1.0f)));
         SzTitle->SetJustification(ETextJustify::Center);
+        { FSlateFontInfo SF = SzTitle->GetFont(); SF.Size = 13; SzTitle->SetFont(SF); }
         if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(SzTitle))
             VS->SetPadding(FMargin(0.f, 10.f, 0.f, 4.f));
         UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -136,6 +168,7 @@ void UShapeMenuWidget::NativeOnInitialized()
         for (int32 i = 0; i < SizeCount; ++i)
         {
             UButton* B = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+            B->SetStyle(CapsuleStyle());
             UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
             T->SetText(FText::FromString(FString::Printf(TEXT("%g"), SizeValue(i))));
             T->SetJustification(ETextJustify::Center);

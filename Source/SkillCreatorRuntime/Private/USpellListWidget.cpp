@@ -27,6 +27,7 @@
 #include "SlateBrushHelpers.h"
 #include "UiStyleAssets.h"
 #include "UUiGeoDecoWidget.h"
+#include "UUiFxPageWidget.h"
 
 static constexpr float GCircleSize    = 260.f;
 static constexpr float GCircleSpacing =  22.f;
@@ -114,19 +115,25 @@ void USpellListWidget::BuildLayout()
             RootCanvas->AddChild(D);
             if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(PageRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); }
         };
-        const FLinearColor Lav(0.70f, 0.55f, 1.f, 0.20f), Peach(1.f, 0.66f, 0.72f, 0.55f), Star(1.f, 0.85f, 0.9f, 0.6f);
-        AddGeo(UUiGeoDecoWidget::Ellipsoid, Lav, 0.f, 0.f, 253.8f, 146.8f, 1283.1f, 734.1f);
-        AddGeo(UUiGeoDecoWidget::Particles, Star, 0.f, 0.f, 53.9f, 163.7f, 1452.8f, 731.1f);
-        AddGeo(UUiGeoDecoWidget::Diamond, Peach, 0.f, 0.3f, 222.f, 263.9f, 46.f, 33.7f);
-        AddGeo(UUiGeoDecoWidget::Sliver, Peach, 1.f, 0.3f, 1378.2f, 178.6f, 68.2f, 54.6f);
-        AddGeo(UUiGeoDecoWidget::Sliver, Peach, 2.f, 0.3f, 1330.7f, 752.9f, 74.5f, 54.6f);
+        // GPT「A14／A15 效果數值補訂 v1」：霧（烘好的整頁遮罩）＋整頁幾何／曲面網／星點
+        if (UImage* Fog = UiStyle::TexImage(WidgetTree, TEXT("A_fog_A15_v1"), FVector2D(1546.f, 954.f)))
+        {
+            Fog->SetVisibility(ESlateVisibility::HitTestInvisible);
+            RootCanvas->AddChild(Fog);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(PageRect(22.2f, 16.9f, 1544.8f, 954.3f)); S->SetOffsets(FMargin(0.f)); }
+        }
+        if (UUiFxPageWidget* Fx = CreateWidget<UUiFxPageWidget>(this, UUiFxPageWidget::StaticClass()))
+        {
+            Fx->SetupPage(15, FVector4(22.2, 86.3, 1544.8, 884.9));
+            RootCanvas->AddChild(Fx);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Fx->Slot)) { S->SetAnchors(PageRect(22.2f, 86.3f, 1544.8f, 884.9f)); S->SetOffsets(FMargin(0.f)); }
+        }
         {   // #35 底帶細橘線（左 317 寬），在底帶位置
             UBorder* Ln = WidgetTree->ConstructWidget<UBorder>();
             Ln->SetBrushColor(FLinearColor(1.f, 0.62f, 0.38f, 0.8f)); Ln->SetVisibility(ESlateVisibility::HitTestInvisible);
             RootCanvas->AddChild(Ln);
             if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Ln->Slot)) { S->SetAnchors(FAnchors(0.f, 0.992f, 0.205f, 0.992f)); S->SetOffsets(FMargin(0.f, 0.f, 0.f, 1.5f)); }
         }
-        AddGeo(UUiGeoDecoWidget::Diamond, Peach, 3.f, 0.3f, 226.8f, 794.6f, 42.8f, 28.8f);
     }
 
     // ── 整體背景 + 主 VBox ────────────────────────────────────────────────────

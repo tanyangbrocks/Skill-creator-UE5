@@ -39,23 +39,40 @@ void UMapWidget::NativeOnInitialized()
     Tex->UpdateResource();
 
     UBorder* Root = WidgetTree->ConstructWidget<UBorder>();
-    Root->SetBrush(MakeSolidBrush(FLinearColor(0.02f, 0.03f, 0.05f, 0.94f)));
+    Root->SetBrush(FSlateNoResource());   // 不要比外框大的深色底：外框九宮格自帶內底，示意圖外圍是透明
     Root->SetPadding(FMargin(10.f));
     // B 風格地圖外框（GPT 純外框，九宮格；layout.json：邊距 260/240/520/180、透明留邊約 86 px、縮 0.4 倍）
     UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Root, TEXT("B_map_outer_nine_v1"), FVector2D(1722.f, 1294.f), FVector4(203.f, 347.f, 331.f, 247.f), 0.4f, 80.f);
-    if (Framed != Root) Root->SetPadding(FMargin(64.f, 72.f, 64.f, 70.f));
+    if (Framed != Root) Root->SetPadding(FMargin(64.f, 96.f, 64.f, 70.f));
     WidgetTree->RootWidget = Framed;
 
     UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>();
-    Root->SetContent(Col);
+    // 內底：只鋪在外框內側（外框是純框、中間透明），顏色深藍黑、圓角，比外框小
+    UBorder* Inner = WidgetTree->ConstructWidget<UBorder>();
+    {
+        FSlateBrush IB; IB.DrawAs = ESlateBrushDrawType::RoundedBox; IB.TintColor = FSlateColor(FLinearColor(0.02f, 0.025f, 0.06f, 0.92f));
+        IB.OutlineSettings.CornerRadii = FVector4(10.f, 10.f, 10.f, 10.f); IB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        Inner->SetBrush(IB); Inner->SetPadding(FMargin(8.f, 4.f));
+    }
+    Root->SetContent(Inner);
+    Inner->SetContent(Col);
     Col->AddChildToVerticalBox(MapText(WidgetTree, TEXT("地圖（北在上）　M 或 Esc 關閉　滾輪縮放　左鍵拖曳平移"), 16, FLinearColor(0.85f, 0.95f, 0.8f)));
 
     USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
-    Box->SetWidthOverride(512.f); Box->SetHeightOverride(512.f);
+    // 示意圖 B_13：地圖區為橫長矩形（compare_panels.py 量得寬約遊戲的 1.6 倍、高 1.26 倍）；地圖貼圖維持正方形置中
+    Box->SetWidthOverride(830.f); Box->SetHeightOverride(645.f);
+    USizeBox* SquareBox = WidgetTree->ConstructWidget<USizeBox>();
+    SquareBox->SetWidthOverride(645.f); SquareBox->SetHeightOverride(645.f);
     MapImage = WidgetTree->ConstructWidget<UImage>();
     FSlateBrush B; B.SetResourceObject(Tex); B.ImageSize = FVector2D(512.f, 512.f); B.DrawAs = ESlateBrushDrawType::Image;
     MapImage->SetBrush(B);
-    Box->AddChild(MapImage);
+    SquareBox->AddChild(MapImage);
+    UBorder* MapBack = WidgetTree->ConstructWidget<UBorder>();
+    MapBack->SetBrush(MakeSolidBrush(FLinearColor(0.02f, 0.02f, 0.04f, 1.f)));
+    MapBack->SetHorizontalAlignment(HAlign_Center); MapBack->SetVerticalAlignment(VAlign_Center);
+    MapBack->SetPadding(FMargin(0.f));
+    MapBack->SetContent(SquareBox);
+    Box->AddChild(MapBack);
     Col->AddChildToVerticalBox(Box)->SetPadding(FMargin(0.f, 6.f));
 
     // 工具列：左＝縮放（左下角）；右＝新增標記
@@ -134,8 +151,9 @@ void UMapWidget::NativeOnInitialized()
     Col->AddChildToVerticalBox(ToolText);
 
     InfoText = MapText(WidgetTree, TEXT(""), 13, FLinearColor(0.8f, 0.85f, 0.9f));
+    InfoText->SetAutoWrapText(true); InfoText->SetWrapTextAt(520.f);   // 文字不可超出外框
     Col->AddChildToVerticalBox(InfoText);
-    Col->AddChildToVerticalBox(MapText(WidgetTree, TEXT("白＝你　金＝商人　橘紅＝追蹤中的任務目標　青＝你的床　深色＝還沒走過　右鍵點標記＝刪除　左鍵拖曳＝平移"), 12, FLinearColor(0.65f, 0.7f, 0.75f)));
+    { UTextBlock* Lg = MapText(WidgetTree, TEXT("白＝你　金＝商人　橘紅＝追蹤中的任務目標　青＝你的床　深色＝還沒走過　右鍵點標記＝刪除　左鍵拖曳＝平移"), 12, FLinearColor(0.65f, 0.7f, 0.75f)); Lg->SetAutoWrapText(true); Lg->SetWrapTextAt(520.f); Col->AddChildToVerticalBox(Lg); }
 
     SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
     SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
