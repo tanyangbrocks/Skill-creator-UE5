@@ -1,0 +1,112 @@
+{
+  "units": "source pixels; UV=coordinate/source_size",
+  "status": "static slicing proof only, not UE-tested",
+  "components": {
+    "B_map_outer_nine_v1.png": {
+      "source_size": [
+        1722,
+        1294
+      ],
+      "nine_slice_margins_LTRB_px": [
+        260,
+        240,
+        520,
+        180
+      ],
+      "minimum_target_size": [
+        781,
+        421
+      ],
+      "proof_target_size": [
+        2100,
+        1700
+      ],
+      "note": "保持角飾大小；shape使用較寬左固定片以容納中央頂菱與底菱，避免它們被橫向拉長。"
+    },
+    "B_shape_outer_nine_v1.png": {
+      "source_size": [
+        612,
+        852
+      ],
+      "nine_slice_margins_LTRB_px": [
+        390,
+        205,
+        155,
+        100
+      ],
+      "minimum_target_size": [
+        546,
+        306
+      ],
+      "proof_target_size": [
+        800,
+        1100
+      ],
+      "note": "保持角飾大小；shape使用較寬左固定片以容納中央頂菱與底菱，避免它們被橫向拉長。"
+    },
+    "B_map_frame_v1.png": {
+      "usage": "完整構圖參考／來源圖集，不整張九宮格拉伸。外框改用對應outer_nine；按鈕用下列獨立連通區的source UV抽樣，分隔線獨立繪製。",
+      "connected_regions_largest": [
+        {
+          "bbox_xyxy": [
+            86,
+            69,
+            1635,
+            1224
+          ],
+          "core_area": 172220
+        },
+        {
+          "bbox_xyxy": [
+            433,
+            1063,
+            828,
+            1146
+          ],
+          "core_area": 9592
+        },
+        {
+          "bbox_xyxy": [
+            880,
+            1063,
+            1275,
+            1146
+          ],
+          "core_area": 9508
+        }
+      ]
+    },
+    "B_shape_frame_v1.png": {
+      "usage": "完整構圖參考／來源圖集，不整張九宮格拉伸。外框改用對應outer_nine；按鈕用下列獨立連通區的source UV抽樣，分隔線獨立繪製。",
+      "connected_regions_largest": [
+        {
+          "bbox_xyxy": [
+            55,
+            43,
+            556,
+            809
+          ],
+          "core_area": 26476
+        },
+        {
+          "bbox_xyxy": [
+            301,
+            208,
+            499,
+            270
+          ],
+          "core_area": 2638
+        },
+        {
+          "bbox_xyxy": [
+            86,
+            208,
+            284,
+            270
+          ],
+          "core_area": 2565
+        }
+      ]
+    }
+  }
+}

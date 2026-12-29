@@ -1,0 +1,56 @@
+{
+  "task": "UI-parts-A",
+  "item": "A_title_emblem_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Extract and redraw ONE isolated Style A decorative overlay inspired by reference, genuine transparent PNG. Rich magenta/violet and luminous peach orange, Chinese ink granules, dry-brush flying-white gaps, rough bristle streaks and exquisite ruyi-cloud curled brush gestures. Ethereal painted light with pressure variation, NOT glossy plastic or metal scrollwork, NOT smooth vector curves. Retain intentional subtle semitransparency and soft pigment edges. No solid navy backdrop, no rectangular background, no text, no numbers, no UI panels or characters. No loose particles, animated effects, energy fill or active selection glow. Ornament only. Render requested wide canvas with safe clear padding, whole brushwork visible, all empty areas alpha zero, no chroma-key residue. Only the title-screen central large geometric four-point celestial star emblem and its surrounding elliptical ruyi-cloud light halo. Fine precision triangular translucent lines behind the star; elegant magenta violet flowing cloud scroll orbit with peach-orange highlights. Transparent open center has room for title lettering but NO text or button or border. Match reference's central four-point motif rather than six-point icon. Square 2048x2048 requested. Sparse open celestial construction, nonmetallic luminous ink strokes, much empty area. Absolutely no written title, no enter-game button, no landscape background, no particle field.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-A.md",
+    "asset/inbox/gpt/UI-guide/styles/A/A_01_title.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-eb10f160-f064-4b77-8fac-93cfaaaa53bd.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。",
+    "qa": {
+      "file": "A_title_emblem_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "output_size": [
+        2048,
+        2048
+      ],
+      "source_core_pixels": 81245,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        41,
+        81,
+        2007,
+        2007
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        38220,
+        24,
+        38251
+      ],
+      "source_crop": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "resize_target": [
+        1966,
+        1966
+      ],
+      "alpha_verified": true,
+      "engine_verified": false
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "task": "UI-parts-B",
+  "item": "B_npc_button_hover_v1",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Create ONE isolated production UI component, based on reference Style B: very thin satin aged warm bronze, delicate handmade engraved detailing, slight edge wear, segmented precision geometry and faint blue-violet inlay confined to metal seams. Small elegant ruyi cloud flourish at upper right. Lightweight exquisite ancient artifact fused with incomprehensible future precision, never thick armor or steampunk. Orthographic front view, no perspective, no shadow. Actual transparent PNG. All holes truly empty alpha zero: absolutely no membrane, grid, energy fill, portraits, text, numerals, icons, scene background, or glow layer. Neutral metallic colors, do NOT bake orange energy or selection bloom. Keep decoration inside frame strokes and away from holes. Generous transparent margin, centered. A single circular button frame, same diameter 80% canvas and thin 3% annulus as normal state. Hover state expressed only by more polished pale-gold bevel and a tiny violet seam, no external glow. Empty round center. Edit the supplied single button ring. Preserve EXACT geometry, location, radius, ornament and transparent hole from reference; only brighten metallic bevel to pale gold, subtle cool violet seam. Do not redesign. Same square canvas.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-B.md",
+    "asset/inbox/gpt/UI-guide/styles/B/B_NPC_basis.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-a9153c5d-c8b7-4e29-ab0f-69f6eaa3a4cb.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。；B框alpha<=3殘點歸零。",
+    "qa": {
+      "file": "B_npc_button_hover_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "output_size": [
+        512,
+        512
+      ],
+      "source_core_pixels": 123038,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        53,
+        51,
+        458,
+        461
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        12483,
+        1267,
+        14123
+      ],
+      "source_crop": [
+        103,
+        88,
+        1151,
+        1149
+      ],
+      "resize_target": [
+        410,
+        410
+      ],
+      "alpha_verified": true,
+      "engine_verified": false,
+      "hole_probe": "center only; detailed hole probes in QA extra"
+    },
+    "state_alignment": "三態使用一般框同一裁切範圍；輪廓為AI重繪，並非逐像素共用遮罩。"
+  }
+}

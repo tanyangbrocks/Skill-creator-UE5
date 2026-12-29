@@ -1,0 +1,58 @@
+{
+  "task": "UI-parts-B",
+  "item": "B_npc_orbit_decoration_v2",
+  "tool": "OpenAI image_gen.imagegen; model/version 待確認",
+  "date": "2026-12-29",
+  "prompt": "Create a single transparent PNG decorative orbital layer for fantasy game UI, Style B companion. Only TWO hairline thin concentric slightly elliptical violet-silver orbital arcs, with eight tiny diamond star points. Entire strokes extremely fine, like precise celestial instrument construction lines; NO substantial metal, NO frame, NO engraved ring, NO cloud ornament, NO buttons, NO center disk, NO labels, NO fill, NO background or particle fog. Large open transparent center. Sparse lavender and pale champagne accents. Front view square, diameter 85% canvas, perfectly clean true alpha. A minimalist orbital path overlay to go BEHIND eleven separate NPC buttons. Square 1536x1536 requested.",
+  "style_ref": [
+    "asset/inbox/gpt/UI-guide/STYLE-B.md",
+    "asset/inbox/gpt/UI-guide/styles/B/B_NPC_basis.png"
+  ],
+  "license_note": "AI生成，依專案提供參考；工具版本及商用條款待確認。",
+  "alpha_verified": true,
+  "notes": {
+    "status": "已交付候選，待使用者與引擎端驗收",
+    "task_ref": "origin/merge-trial:ae0c0a9 / docs/清單-介面拆層需求給GPT.md",
+    "source_file": "exec-5b806ab8-a8f4-4743-a5b3-b1030c9b8d76.png",
+    "processing": "專案既有clean_matte清理；ImageMagick裁切/等比縮放/透明置中；alpha=0 RGB歸零；霧帶透明度另乘0.35。不是原生指定解析度，來源與成品尺寸列於qa。；B框alpha<=3殘點歸零。",
+    "qa": {
+      "file": "B_npc_orbit_decoration_v2.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "output_size": [
+        1536,
+        1536
+      ],
+      "source_core_pixels": 928,
+      "alpha_zero_rgb_nonzero": 0,
+      "visible_bbox": [
+        77,
+        184,
+        1459,
+        1351
+      ],
+      "center_alpha": 0,
+      "matte_clean_counts": [
+        105,
+        8,
+        113
+      ],
+      "source_crop": [
+        62,
+        149,
+        1192,
+        1103
+      ],
+      "resize_target": [
+        1382,
+        1382
+      ],
+      "alpha_verified": true,
+      "engine_verified": false,
+      "hole_probe": "center only; detailed hole probes in QA extra"
+    },
+    "revision": "v1誤畫實體粗框，未交付；v2為細軌道層。"
+  }
+}
