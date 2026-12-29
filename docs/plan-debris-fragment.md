@@ -70,7 +70,7 @@ Explode(cx,cy,cz,r)
 ## 四、碎片數量公式
 
 ```
-1 material unit = 1331 tiles = 100 碎片（11³，對應 DefaultShapeRadius=5 的 Cube）
+1 material unit = 100 碎片。**舊定義**：1331 tiles（11³，對應 DefaultShapeRadius=5 的 Cube，＝Grain 16 的 11/16 格）；**2026-12-29 決定改為邊長 1 格的立方體**（Grain 6＝216 tile；見 `plan-terrain-fracture.md` §3.4，程式隨該計畫 T2 修改，尚未改）
 threshold：tileCount < 13（< 1% of 1331）不 spawn（太小不形成碎塊實體）
 
 碎片數 = (tileCount / 1000)
