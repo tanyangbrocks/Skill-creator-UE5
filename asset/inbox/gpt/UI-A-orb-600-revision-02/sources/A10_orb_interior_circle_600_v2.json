@@ -1,0 +1,47 @@
+{
+  "task": "UI-A-orb-600-revision-02",
+  "item": "A10_orb_interior_circle_600_v2",
+  "tool": "OpenAI image_gen.imagegen；模型版本未提供",
+  "date": "2026-12-29",
+  "prompt": "Convert supplied purple flow material into ONE circular transparent soft-edged orb INTERIOR texture, square canvas, final600x600. No outer ring, no plus, no text or extra decorations. Entire visible art strictly inside a centered circular disc radius~43% canvas width, with feathered edge fading smoothly to exact alpha zero before radius46%; all four corners and outer border fully alpha zero. Purple to muted magenta cloud/silk currents with layered dark/light depth, similar to supplied texture, no strong center point, no radial vortex, no central hotspot or opaque black disk. Non-directional softly flowing cloud filaments, stable coverage near center, airy feathered outer shell. Rotating the image at ANY angle must retain a circular feathered boundary and cannot reveal square corners. No background field outside circular shape. Soft inner texture only, do not add luminous outline or speckled matte contamination. One standalone circular layer on genuinely transparent background.",
+  "referenced_image_paths": [
+    "/workspace/scratch/a417464251ba/orb6/asset/inbox/gpt/UI-A-orb-topwisps-01/assets/A10_orb_purple_flow_v1.png"
+  ],
+  "processing": "原生生成圖保留；交付另作600尺寸對齊與明確alpha遮罩技術匯出，不重畫RGB筆觸。",
+  "export_spec": {
+    "id": "A10_orb_interior_circle_600_v2",
+    "source": "sources/A10_orb_interior_circle_600_v2.png",
+    "asset": "assets/A10_orb_interior_circle_600_v2.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "output_size": [
+      600,
+      600
+    ],
+    "source_sha256": "8569a8afc09cc177fd52444c23c8a0f3dde338aad974069637215dbc1fc9289f",
+    "source_unmodified": true,
+    "registration": {
+      "source_center": [
+        620.0,
+        626.5
+      ],
+      "scale": 0.5714285714285714,
+      "target_center": [
+        300,
+        300
+      ]
+    },
+    "alpha_export": {
+      "source_noise_smoothstep": [
+        8,
+        24
+      ],
+      "opaque_mask_radius": 206,
+      "outer_zero_radius": 242,
+      "keep_largest_alpha_component": true,
+      "transparent_RGB_zero": true
+    }
+  }
+}
