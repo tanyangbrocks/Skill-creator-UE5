@@ -31,6 +31,7 @@
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
 #include "UMapComponent.h"
+#include "UiStyleAssets.h"
 
 // ── Static layout helper ──────────────────────────────────────────────────
 
@@ -434,6 +435,76 @@ void UPlayerHUDWidget::BuildItemHotbar(UCanvasPanel* Root)
 
 void UPlayerHUDWidget::BuildSurvivalBars(UCanvasPanel* Root)
 {
+    // ── B 風格版（使用者 2026-12-29 決定：用 GPT 的生存條框，位置照 GPT 左下角示意圖）──
+    // 框圖 asset/ui-proc-samples/frames/survival_frame.png（1312×1199）；孔位量測見 docs/設定-HUD框孔位尺寸.md。
+    // 示意圖（1585×992）裡這組條佔高約 205 px，等比縮到 1920 寬約 1.21 倍 → 顯示高 248，
+    // 框圖等比縮放後寬度約為示意圖原條組寬度的 0.8 倍（使用者指定的「寬度 0.8 倍」）。
+    // 條與孔位對齊：孔位 x/y/寬/高 為框圖像素；材質 Aspect＝(孔高÷孔寬)÷2（見孔位尺寸文件）。
+    {
+        constexpr float FrameW = 1312.f, FrameH = 1199.f;
+        constexpr float Scale  = 248.f / FrameH;               // 框顯示高 248 px
+        constexpr float DispW  = FrameW * Scale, DispH = FrameH * Scale;
+        constexpr float MarginL = 4.f;                          // 框左緣距螢幕左
+        constexpr float MarginB = 22.f;                         // 框下緣距螢幕底
+        static const float HoleX[5] = { 94.f, 336.f, 571.f, 812.f, 1057.f };
+        static const float HoleW[5] = { 150.f, 149.f, 157.f, 156.f, 155.f };
+        constexpr float HoleY = 118.f, HoleH = 873.f;
+        static const float PlateX[5] = { 107.f, 348.f, 587.f, 828.f, 1072.f };
+        constexpr float PlateY = 1034.f, PlateW = 124.f, PlateH = 50.f;
+        static const TCHAR* Names[5] = { TEXT("溫度"), TEXT("飢餓"), TEXT("口渴"), TEXT("氧氣"), TEXT("體力") };
+        static const FLinearColor Tints[5] = {
+            FLinearColor(1.f, 0.55f, 0.2f), FLinearColor(0.60f, 0.88f, 0.22f), FLinearColor(0.28f, 0.78f, 1.0f),
+            FLinearColor(0.45f, 0.65f, 1.0f), FLinearColor(1.0f, 0.60f, 0.22f) };
+
+        UTexture2D* FrameTex = UiStyle::Tex(TEXT("B_survival_frame_v1"));
+        UMaterialInterface* FillMat = UiStyle::Mat(TEXT("M_UI_SurvivalFill"));
+        UMaterialInterface* TempMat = UiStyle::Mat(TEXT("M_UI_SurvivalTemp"));
+        if (FrameTex && FillMat && TempMat)
+        {
+            const float OriginX = MarginL, OriginTopY = -(MarginB + DispH);
+            for (int32 i = 0; i < 5; ++i)
+            {
+                UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(i == 0 ? TempMat : FillMat, this);
+                MID->SetScalarParameterValue(TEXT("Aspect"), (HoleH / HoleW[i]) * 0.5f);
+                if (i == 0)
+                {
+                    MID->SetScalarParameterValue(TEXT("Temp"), 0.f);
+                }
+                else
+                {
+                    MID->SetScalarParameterValue(TEXT("Fill"), 1.f);
+                    MID->SetVectorParameterValue(TEXT("Tint"), Tints[i]);
+                }
+                SurvivalMIDs.Add(MID);
+                UImage* Bar = WidgetTree->ConstructWidget<UImage>();
+                Bar->SetBrush(UiStyle::ImageBrush(MID, FVector2D(HoleW[i] * Scale, HoleH * Scale)));
+                Root->AddChild(Bar);
+                PinBL(Bar, { OriginX + HoleX[i] * Scale, OriginTopY + HoleY * Scale }, { HoleW[i] * Scale, HoleH * Scale });
+            }
+            UImage* Frame = WidgetTree->ConstructWidget<UImage>();
+            Frame->SetBrush(UiStyle::ImageBrush(FrameTex, FVector2D(DispW, DispH)));
+            Root->AddChild(Frame);
+            PinBL(Frame, { OriginX, OriginTopY }, { DispW, DispH });
+            SurvivalValLabels.Reserve(5);
+            for (int32 i = 0; i < 5; ++i)
+            {
+                UTextBlock* Nm = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+                Nm->SetText(FText::FromString(Names[i]));
+                FSlateFontInfo F = Nm->GetFont(); F.Size = 9; Nm->SetFont(F);
+                Nm->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.80f, 0.68f)));
+                Nm->SetJustification(ETextJustify::Center);
+                Root->AddChild(Nm);
+                PinBL(Nm, { OriginX + PlateX[i] * Scale, OriginTopY + (PlateY + PlateH * 0.5f) * Scale - 7.f }, { PlateW * Scale, 14.f });
+                SurvivalValLabels.Add(Nm);
+            }
+            bSurvivalMaterial = true;
+            UE_LOG(LogTemp, Log, TEXT("[SurvivalUI] 已用 B 風格框與動態材質建立生存條（框 %.0f×%.0f px）"), DispW, DispH);
+            return;
+        }
+        UE_LOG(LogTemp, Warning, TEXT("[SurvivalUI] 框貼圖或材質載入失敗（框=%d 填充材質=%d 溫度材質=%d），退回舊版純色條"),
+               FrameTex ? 1 : 0, FillMat ? 1 : 0, TempMat ? 1 : 0);
+    }
+
     // 5 條垂直生存條（底部左側）：飢餓 / 口渴 / 氧氣 / 體力 / 溫度
     // 垂直填充：由底往上（Ratio 增大 = 填充往上生長）
     // BarBottomAbove: 條底距螢幕底部的像素數（讓條底與熱鍵欄頂有 18px 間距）
@@ -1048,6 +1119,32 @@ void UPlayerHUDWidget::UpdateOffhandSlot(const FItemStack& ItemSlot, bool bActiv
 void UPlayerHUDWidget::UpdateSurvival(const UCharacterStateComponent* S)
 {
     if (!S) return;
+
+    if (bSurvivalMaterial)
+    {
+        const float Ratios[4] = {
+            S->Hunger  / FMath::Max(1.f, UCharacterStateComponent::MaxHunger),
+            S->Thirst  / FMath::Max(1.f, UCharacterStateComponent::MaxThirst),
+            S->Oxygen  / FMath::Max(1.f, UCharacterStateComponent::MaxOxygen),
+            S->Stamina / FMath::Max(1.f, UCharacterStateComponent::MaxStamina) };
+        const bool Danger[4] = { S->IsStarving(), S->IsDehydrated(), S->IsSuffocating(), S->IsStaminaDepleted() };
+        constexpr float Normal    = UCharacterStateComponent::NormalBodyTemp;
+        const float ColdRange = Normal - UCharacterStateComponent::HypothermiaThreshold;
+        const float HotRange  = UCharacterStateComponent::HeatstrokeThreshold - Normal;
+        const float T = S->BodyTemperature;
+        // 材質的 Temp：正＝偏熱（從中線往上）、負＝偏冷（往下）
+        const float TempV = (T >= Normal) ? FMath::Clamp((T - Normal) / HotRange, 0.f, 1.f)
+                                          : -FMath::Clamp((Normal - T) / ColdRange, 0.f, 1.f);
+        if (SurvivalMIDs.IsValidIndex(0) && SurvivalMIDs[0]) SurvivalMIDs[0]->SetScalarParameterValue(TEXT("Temp"), TempV);
+        for (int32 i = 0; i < 4; ++i)
+        {
+            if (SurvivalMIDs.IsValidIndex(i + 1) && SurvivalMIDs[i + 1])
+                SurvivalMIDs[i + 1]->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp(Ratios[i], 0.f, 1.f));
+            if (SurvivalValLabels.IsValidIndex(i + 1) && SurvivalValLabels[i + 1])
+                SurvivalValLabels[i + 1]->SetColorAndOpacity(FSlateColor(Danger[i] ? FLinearColor(1.f, 0.35f, 0.35f) : FLinearColor(0.85f, 0.80f, 0.68f)));
+        }
+        return;
+    }
 
     // 4 條標準垂直條：飢餓 / 口渴 / 氧氣 / 體力（與 BuildSurvivalBars 順序一致）
     constexpr float BarW           = 10.f;

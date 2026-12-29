@@ -21,6 +21,7 @@ class UVisionOverlayWidget;
 class UCharacterStateComponent;
 class UCanvasPanel;
 class UImage;
+class UMaterialInstanceDynamic;
 class UHorizontalBox;
 
 // 玩家常駐 HUD：血條 / 法力 / 生存條 / 熱鍵欄 / 等級 / 準心 / 死亡遮罩
@@ -149,7 +150,11 @@ private:
     // ── HP 文字標籤（左下角）───────────────────────────────────────
     TObjectPtr<UTextBlock> HpLabel = nullptr;
 
-    // ── 生存條（左下角，5 條垂直 + 體溫雙向條）────────────────────
+    // ── 生存條（B 風格框＋動態材質：溫度、飢餓、口渴、氧氣、體力）────
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> SurvivalMIDs;  // 0＝溫度（M_UI_SurvivalTemp），1~4＝飢餓/口渴/氧氣/體力（M_UI_SurvivalFill）
+    bool bSurvivalMaterial = false;
+
+    // ── 生存條（舊版純色條；材質或框貼圖載不到時的退路）──────────
     TArray<TObjectPtr<UBorder>>    SurvivalBarFills;   // index 0~3: 飢餓/口渴/氧氣/體力
     TArray<TObjectPtr<UTextBlock>> SurvivalValLabels;  // 名稱標籤（危急時變紅）
     TObjectPtr<UTextBlock>         BodyTempLabel = nullptr;   // 保留供舊版相容

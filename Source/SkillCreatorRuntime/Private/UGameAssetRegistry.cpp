@@ -3,6 +3,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
 #include "Animation/AnimSequence.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
 
 const UGameAssetRegistry* UGameAssetRegistry::Get()
@@ -39,5 +40,7 @@ namespace
 UStaticMesh*   UGameAssetRegistry::ResolveItemMesh(FName ItemName) const { return ResolveSoft(ItemMeshes, ItemName); }
 UTexture2D*    UGameAssetRegistry::ResolveItemIcon(FName ItemName) const { return ResolveSoft(ItemIcons, ItemName); }
 UTexture2D*    UGameAssetRegistry::ResolveStatusIcon(FName StatusId) const { return ResolveSoft(StatusIcons, StatusId); }
+UTexture2D*    UGameAssetRegistry::ResolveUiTexture(FName Key) const { return ResolveSoft(UiTextures, Key); }
+UMaterialInterface* UGameAssetRegistry::ResolveUiMaterial(FName Key) const { return ResolveSoft(UiMaterials, Key); }
 USkeletalMesh* UGameAssetRegistry::ResolvePlayerMesh() const { return PlayerMesh.LoadSynchronous(); }
 UAnimSequence* UGameAssetRegistry::ResolvePlayerAnim(FName Key) const { return ResolveSoft(PlayerAnims, Key); }

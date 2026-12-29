@@ -1,6 +1,7 @@
 #include "UShapeMenuWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
+#include "UiStyleAssets.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -55,8 +56,11 @@ void UShapeMenuWidget::NativeOnInitialized()
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     Panel->SetBrush(MakeSolidBrush(FLinearColor(0.10f, 0.10f, 0.16f, 0.95f)));
     Panel->SetPadding(FMargin(14.f, 12.f));
-    Root->AddChild(Panel);
-    PinCenterShape(Panel, FVector2D(105.f, 180.f));
+    // B 風格形狀面板外框（GPT 純外框，九宮格；layout.json：邊距 390/205/155/100、透明留邊約 55 px、縮 0.3 倍）
+    UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(390.f, 205.f, 155.f, 100.f), 0.3f, 55.f);
+    if (Framed != Panel) Panel->SetPadding(FMargin(24.f, 34.f, 24.f, 24.f));
+    Root->AddChild(Framed);
+    PinCenterShape(Framed, FVector2D(105.f, 180.f));
 
     UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
     Panel->AddChild(VBox);

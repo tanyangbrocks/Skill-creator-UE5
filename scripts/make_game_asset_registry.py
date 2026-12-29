@@ -45,6 +45,15 @@ reg.set_editor_property('item_meshes', item_meshes)
 reg.set_editor_property('item_icons', item_icons)
 reg.set_editor_property('status_icons', status_icons)
 
+ui_tex = {}
+for f in ('/Game/UI/StyleA/Parts', '/Game/UI/StyleB/Parts'):
+    ui_tex.update(scan(f, ''))
+ui_tex = {k: v for k, v in ui_tex.items() if isinstance(v, unreal.Texture2D)}
+ui_mat = scan('/Game/VFX', 'M_UI_')
+ui_mat = {unreal.Name('M_UI_' + str(k)): v for k, v in ui_mat.items()}
+reg.set_editor_property('ui_textures', ui_tex)
+reg.set_editor_property('ui_materials', ui_mat)
+
 player_mesh = unreal.load_asset('/Game/Characters/Player/SK_Player') if unreal.EditorAssetLibrary.does_asset_exist('/Game/Characters/Player/SK_Player') else None
 reg.set_editor_property('player_mesh', player_mesh)
 anims = {}
@@ -55,5 +64,6 @@ for key in ('Walk', 'Run', 'FastRun', 'Punch'):
 reg.set_editor_property('player_anims', anims)
 
 unreal.EditorAssetLibrary.save_asset(PATH)
+print('Result: 介面貼圖 %d、介面材質 %d' % (len(ui_tex), len(ui_mat)))
 print('Result: 遊戲登記表 %s：物品模型 %d、物品圖示 %d、狀態圖示 %d、玩家骨架 %s、玩家動畫 %d' % (
     PATH, len(item_meshes), len(item_icons), len(status_icons), 'OK' if player_mesh else '無', len(anims)))
