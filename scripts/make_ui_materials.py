@@ -311,7 +311,7 @@ float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;
 float inside = saturate(0.5 - d);
 float vy = saturate(p.y / SizeY + 0.5);
 float3 col = float3(0, 0, 0); float a = 0;
-float g = exp(-max(d, 0.0) / max(OuterW, 0.01)) * OuterStr * (1.0 - inside);
+float g = exp(-max(d, 0.0) / max(OuterW, 0.01)) * OuterStr * (1.0 - inside) * (Inset > 0.5 ? saturate(1.0 - max(d, 0.0) / Inset) : 1.0);
 col = col * (1 - g) + OuterColor.rgb * g; a = a + (1 - a) * g;
 float3 fl = lerp(FillTop.rgb, FillBottom.rgb, vy);
 float fa = saturate(FillA * inside);

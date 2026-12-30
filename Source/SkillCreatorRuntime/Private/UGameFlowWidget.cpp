@@ -419,7 +419,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(UiStyle::EnergyButtonStyle());
+    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(330.f, 72.f), true));
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
     EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
@@ -463,7 +463,7 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
 
     // 「創建角色」按鈕（對應 Godot createBtn，GameFlowUI.cs:198-201，左下角）
     UButton* CreateBtn = WidgetTree->ConstructWidget<UButton>();
-    CreateBtn->SetStyle(UiStyle::EnergyButtonStyle());
+    CreateBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(152.f, 50.f), false));
     UTextBlock* CreateTxt = WidgetTree->ConstructWidget<UTextBlock>();
     CreateTxt->SetText(FText::FromString(TEXT("創建角色")));
     CreateTxt->SetJustification(ETextJustify::Center);
@@ -500,7 +500,7 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
 
     // 返回按鈕（對應 Godot backBtn，GameFlowUI.cs:317-324，回角色選擇 + 重建角色清單）
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
-    BackBtn->SetStyle(UiStyle::EnergyButtonStyle());
+    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), false));
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回角色選擇")));
     BackBtn->AddChild(BackTxt);
@@ -557,7 +557,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
         S->SetPadding(FMargin(20.f, 16.f, 0.f, 8.f));
 
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
-    BackBtn->SetStyle(UiStyle::EnergyButtonStyle());
+    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), false));
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回")));
     BackBtn->AddChild(BackTxt);
@@ -604,16 +604,15 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     // 確認創建世界（對應 Godot confirmBtn，GameFlowUI.cs:429-462，含 loading 遮罩 + 預生成）
     UButton* ConfirmBtn = WidgetTree->ConstructWidget<UButton>();
-    ConfirmBtn->SetStyle(UiStyle::EnergyButtonStyle());
-    ConfirmBtn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
+    ConfirmBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(300.f, 68.f), true));
     UTextBlock* ConfirmTxt = WidgetTree->ConstructWidget<UTextBlock>();
     ConfirmTxt->SetText(FText::FromString(TEXT("確認創建世界")));
     ConfirmBtn->AddChild(ConfirmTxt);
     ConfirmBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateConfirmClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(160.f);
-    BtnSize->SetHeightOverride(44.f);
+    BtnSize->SetWidthOverride(300.f);
+    BtnSize->SetHeightOverride(68.f);
     BtnSize->SetContent(ConfirmBtn);
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {

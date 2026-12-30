@@ -94,7 +94,7 @@ namespace UiStyle
         {
             S(TEXT("Radius"), 40.f); S(TEXT("Inset"), 10.f); S(TEXT("OutlineW"), 1.6f); S(TEXT("OutlineA"), 1.f); S(TEXT("FillA"), 0.96f);
             C(TEXT("OutlineTop"), 1.f, 0.62f, 0.66f); C(TEXT("OutlineBottom"), 1.f, 0.55f, 0.42f);
-            C(TEXT("FillTop"), 0.12f, 0.05f, 0.27f); C(TEXT("FillBottom"), 0.16f, 0.06f, 0.27f);
+            C(TEXT("FillTop"), 0.014f, 0.005f, 0.055f); C(TEXT("FillBottom"), 0.026f, 0.006f, 0.055f);   // 向量參數是線性色，暗靛底要用很小的值
             C(TEXT("InnerColor"), 0.95f, 0.38f, 0.42f); S(TEXT("InnerW"), 7.f); S(TEXT("InnerStr"), 0.55f);
             C(TEXT("OuterColor"), 1.f, 0.45f, 0.40f); S(TEXT("OuterW"), 9.f); S(TEXT("OuterStr"), 0.6f);
         }
@@ -103,7 +103,7 @@ namespace UiStyle
             S(TEXT("Radius"), 12.f); S(TEXT("OutlineW"), 1.1f); S(TEXT("OutlineA"), Preset == 1 ? 1.f : 0.9f);
             C(TEXT("OutlineTop"), 0.88f, 0.45f, 0.62f); C(TEXT("OutlineBottom"), 0.95f, 0.55f, 0.50f);
             S(TEXT("InnerStr"), Preset == 1 ? 0.5f : 0.30f); S(TEXT("InnerW"), 5.f);
-            if (Preset == 1) { C(TEXT("InnerColor"), 0.62f, 0.34f, 0.80f); S(TEXT("OuterStr"), 0.35f); S(TEXT("OuterW"), 5.f); }
+            if (Preset == 1) { C(TEXT("InnerColor"), 0.62f, 0.34f, 0.80f); }
             if (Preset == 2) { C(TEXT("FillTop"), 0.06f, 0.03f, 0.20f); C(TEXT("FillBottom"), 0.06f, 0.03f, 0.18f); }
         }
         Out = FSlateBrush(); Out.DrawAs = ESlateBrushDrawType::Image; Out.ImageSize = Size; Out.SetResourceObject(D);
@@ -357,6 +357,21 @@ namespace UiStyle
         else { FSlateBrush B; if (Pill(TEXT("A_button_pill_normal_v1"), B)) St.SetNormal(B); if (Pill(TEXT("A_button_pill_hover_v1"), B)) St.SetHovered(B); if (Pill(TEXT("A_button_pill_pressed_v1"), B)) St.SetPressed(B); }
         St.NormalPadding = FMargin(0.f);
         St.PressedPadding = FMargin(0.f, 1.f, 0.f, 0.f);
+        return St;
+    }
+    /** 材質版按鈕樣式：Primary＝主按鈕（進入遊戲、確認創建世界），否則副按鈕；找不到材質退回 EnergyButtonStyle() */
+    inline FButtonStyle EnergyMatStyle(UObject* Outer, FVector2D Size, bool bPrimary)
+    {
+        FButtonStyle St = EnergyButtonStyle();
+        FSlateBrush N, H, P;
+        if (bPrimary)
+        {
+            if (!EnergyBrush(Outer, Size, 5, N)) return St;
+            H = N; H.TintColor = FSlateColor(FLinearColor(1.2f, 1.15f, 1.1f, 1.f));
+            P = N; P.TintColor = FSlateColor(FLinearColor(0.75f, 0.7f, 0.75f, 1.f));
+        }
+        else if (!(EnergyBrush(Outer, Size, 0, N) && EnergyBrush(Outer, Size, 1, H) && EnergyBrush(Outer, Size, 2, P))) return St;
+        St.SetNormal(N); St.SetHovered(H); St.SetPressed(P);
         return St;
     }
 }
