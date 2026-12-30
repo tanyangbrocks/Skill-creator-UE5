@@ -299,12 +299,71 @@ return float4(saturate(col), a);
     finish(mat, "M_UI_GradPanel")
 
 
+def energy_btn():
+    """M_UI_EnergyBtn：Style A 的按鈕／頁籤材質（圓角框＋紫粉漸層外框＋暗靛內暈＋外光暈＋選中頁籤的橘色底光）。
+    算式與 scripts/ui-proc/btn_proto.py 的 render() 一一對應（原型先在離線調外觀）。"""
+    mat = make_asset("M_UI_EnergyBtn")
+    code = """
+float2 hsI = hs - Inset;
+float rr = min(Radius, min(hsI.x, hsI.y));
+float2 q = abs(p) - hsI + rr;
+float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;
+float inside = saturate(0.5 - d);
+float vy = saturate(p.y / SizeY + 0.5);
+float3 col = float3(0, 0, 0); float a = 0;
+float g = exp(-max(d, 0.0) / max(OuterW, 0.01)) * OuterStr * (1.0 - inside);
+col = col * (1 - g) + OuterColor.rgb * g; a = a + (1 - a) * g;
+float3 fl = lerp(FillTop.rgb, FillBottom.rgb, vy);
+float fa = saturate(FillA * inside);
+col = col * (1 - fa) + fl * fa; a = a + (1 - a) * fa;
+float gi = exp(-max(-d, 0.0) / max(InnerW, 0.01)) * InnerStr * inside;
+col = col * (1 - gi) + InnerColor.rgb * gi; a = a + (1 - a) * gi;
+float hz = pow(saturate((vy - (1.0 - HazeH)) / max(HazeH, 0.01)), 1.5) * HazeStr * inside;
+col = col * (1 - hz) + HazeColor.rgb * hz; a = a + (1 - a) * hz;
+float ring = saturate(d + OutlineW + 0.5) * saturate(0.5 - d);
+float3 oc = lerp(OutlineTop.rgb, OutlineBottom.rgb, vy);
+float ra = saturate(ring * OutlineA * step(0.001, OutlineW));
+col = col * (1 - ra) + oc * ra; a = a + (1 - a) * ra;
+float xn = p.x / SizeX + 0.5;
+float t = saturate((xn - UnderStart) / max(UnderEnd - UnderStart, 0.01));
+float prof = saturate(t / 0.12) * (1.0 - saturate((t - 0.72) / 0.28));
+float yb = p.y - (hsI.y - UnderOffset);
+float core = exp(-pow(yb / max(UnderThick, 0.01), 2.0)) * prof;
+float bloom = exp(-abs(yb) / max(UnderGlowW, 0.01)) * prof * 0.55;
+float ua = saturate((core + bloom) * UnderStr);
+col = col * (1 - ua) + UnderColor.rgb * ua; a = a + (1 - a) * ua;
+return float4(col / max(a, 0.0001), a * Alpha);
+"""
+    P = [
+        ("SizeX", scalar(mat, "SizeX", 100.0, -1500, 0)), ("SizeY", scalar(mat, "SizeY", 40.0, -1500, 60)),
+        ("Radius", scalar(mat, "Radius", 12.0, -1500, 120)), ("Inset", scalar(mat, "Inset", 0.0, -1500, 180)),
+        ("OutlineW", scalar(mat, "OutlineW", 1.1, -1500, 240)),
+        ("InnerW", scalar(mat, "InnerW", 5.0, -1500, 300)), ("InnerStr", scalar(mat, "InnerStr", 0.3, -1500, 360)),
+        ("OuterW", scalar(mat, "OuterW", 8.0, -1500, 420)), ("OuterStr", scalar(mat, "OuterStr", 0.0, -1500, 480)),
+        ("HazeStr", scalar(mat, "HazeStr", 0.0, -1500, 540)), ("HazeH", scalar(mat, "HazeH", 0.6, -1500, 600)),
+        ("UnderStr", scalar(mat, "UnderStr", 0.0, -1500, 660)), ("UnderThick", scalar(mat, "UnderThick", 2.0, -1500, 720)),
+        ("UnderGlowW", scalar(mat, "UnderGlowW", 7.0, -1500, 780)), ("UnderOffset", scalar(mat, "UnderOffset", 2.6, -1500, 840)),
+        ("UnderStart", scalar(mat, "UnderStart", 0.0, -1500, 900)), ("UnderEnd", scalar(mat, "UnderEnd", 0.95, -1500, 960)),
+        ("Alpha", scalar(mat, "Alpha", 1.0, -1500, 1020)),
+        ("FillA", scalar(mat, "FillA", 0.94, -1500, 1080)), ("OutlineA", scalar(mat, "OutlineA", 0.9, -1500, 1140)),
+        ("FillTop", vec(mat, "FillTop", (0.09, 0.05, 0.27, 0.94), -1800, 0)), ("FillBottom", vec(mat, "FillBottom", (0.08, 0.05, 0.24, 0.94), -1800, 60)),
+        ("OutlineTop", vec(mat, "OutlineTop", (0.88, 0.45, 0.62, 0.9), -1800, 120)), ("OutlineBottom", vec(mat, "OutlineBottom", (0.95, 0.55, 0.50, 0.85), -1800, 180)),
+        ("InnerColor", vec(mat, "InnerColor", (0.45, 0.25, 0.65, 1.0), -1800, 240)), ("OuterColor", vec(mat, "OuterColor", (1.0, 0.45, 0.40, 1.0), -1800, 300)),
+        ("HazeColor", vec(mat, "HazeColor", (1.0, 0.45, 0.45, 1.0), -1800, 360)), ("UnderColor", vec(mat, "UnderColor", (1.0, 0.60, 0.30, 1.0), -1800, 420)),
+    ]
+    build_with(mat, P, code, None, None)
+    finish(mat, "M_UI_EnergyBtn")
+
+
+import os
 try:
-    round_glow()
-    halo()
-    inner_shadow()
-    gold_frame()
-    grad_panel()
+    if os.environ.get('UI_MAT_ONLY') != 'energy':   # 只想重建新材質時設環境變數 UI_MAT_ONLY=energy
+        round_glow()
+        halo()
+        inner_shadow()
+        gold_frame()
+        grad_panel()
+    energy_btn()
 except Exception as e:  # noqa: BLE001
     unreal.log_error(f"[make_ui_materials] 失敗：{e}")
     raise

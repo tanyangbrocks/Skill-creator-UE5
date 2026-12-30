@@ -325,6 +325,11 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         BS.Normal  = MkPill(FLinearColor(0.08f, 0.05f, 0.20f, 0.45f), FLinearColor(1.f, 0.62f, 0.38f, 0.85f));
         BS.Hovered = MkPill(FLinearColor(0.30f, 0.16f, 0.40f, 0.65f), FLinearColor(1.f, 0.82f, 0.60f, 1.f));
         BS.Pressed = MkPill(FLinearColor(0.12f, 0.07f, 0.24f, 0.75f), FLinearColor(1.f, 0.5f, 0.3f, 1.f));
+        {   // Style A 材質按鈕（圓角框＋紫粉外框＋暗靛內暈），找不到材質就維持上面的程式畫圓角框
+            FSlateBrush B0, B1, B2; const FVector2D Sz(76.f, 44.f);
+            if (UiStyle::EnergyBrush(this, Sz, 0, B0) && UiStyle::EnergyBrush(this, Sz, 1, B1) && UiStyle::EnergyBrush(this, Sz, 2, B2))
+            { BS.Normal = B0; BS.Hovered = B1; BS.Pressed = B2; }
+        }
         Btn->SetStyle(BS);
         switch (j)
         {
@@ -548,9 +553,14 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         const bool bActive = bIsTabPage && (i == (int32)CurrentPage);
         if (auto* Lbl = Cast<UTextBlock>(TabButtons[i]->GetContent()))
             Lbl->SetColorAndOpacity(FSlateColor(bActive ? kTabActive : kTabInactive));
+        FSlateBrush TabMatBrush; bool bTabMat = false;
+        {   // 頁籤材質（M_UI_EnergyBtn）：選中＝柔亮橘色底光＋底部暖霧；未選＝暗靛膜。尺寸依字數估
+            const FVector2D Sz(((i == 0 || i == 2) ? 6 : 4) * 17.f + 44.f, 42.f);
+            bTabMat = UiStyle::EnergyBrush(this, Sz, bActive ? 3 : 4, TabMatBrush);
+        }
         {   // 選中頁籤：粗亮橘光帶（圓角＋外暈），位置在文字正下方（v9 A14 #4：橘色下劃筆）
             FSlateBrush Bar;
-            if (bActive)
+            if (bActive && !bTabMat)
             {
                 Bar.DrawAs = ESlateBrushDrawType::RoundedBox;
                 Bar.TintColor = FSlateColor(FLinearColor(1.f, 0.70f, 0.42f, 1.f));
@@ -578,7 +588,8 @@ void UPlayerPanelWidget::UpdateTabHighlight()
                 None.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.38f, 0.28f));
                 None.OutlineSettings.Width = 1.f;
             }
-            St.Normal = None; St.Hovered = None; St.Pressed = None;
+            if (bTabMat) { St.Normal = TabMatBrush; St.Hovered = TabMatBrush; St.Pressed = TabMatBrush; }
+            else { St.Normal = None; St.Hovered = None; St.Pressed = None; }
             TabButtons[i]->SetStyle(St);
         }
     }

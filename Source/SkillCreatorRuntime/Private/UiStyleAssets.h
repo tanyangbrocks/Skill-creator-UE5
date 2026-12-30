@@ -65,6 +65,51 @@ namespace UiStyle
         return Img;
     }
 
+    /**
+     * Style A 按鈕／頁籤的材質筆刷（M_UI_EnergyBtn，算式見 scripts/ui-proc/btn_proto.py）。
+     * Preset：0 副按鈕 1 副按鈕 hover 2 副按鈕 pressed 3 選中頁籤 4 未選頁籤 5 主按鈕（確認／進入）。找不到材質回傳 false。
+     */
+    inline bool EnergyBrush(UObject* Outer, FVector2D Size, int32 Preset, FSlateBrush& Out)
+    {
+        UMaterialInterface* M = Mat(TEXT("M_UI_EnergyBtn"));
+        if (!M) return false;
+        UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, Outer);
+        auto S = [&](const TCHAR* N, float V) { D->SetScalarParameterValue(N, V); };
+        auto C = [&](const TCHAR* N, float R, float G, float B) { D->SetVectorParameterValue(N, FLinearColor(R, G, B, 1.f)); };
+        S(TEXT("SizeX"), Size.X); S(TEXT("SizeY"), Size.Y);
+        const bool bTab = Preset == 3 || Preset == 4;
+        if (bTab)
+        {
+            S(TEXT("Radius"), 8.f); S(TEXT("OutlineW"), 0.f); S(TEXT("InnerStr"), 0.f);
+            C(TEXT("FillTop"), 0.15f, 0.09f, 0.38f); C(TEXT("FillBottom"), 0.14f, 0.08f, 0.34f);
+            S(TEXT("FillA"), Preset == 3 ? 0.55f : 0.10f);
+            if (Preset == 4) { C(TEXT("FillTop"), 0.10f, 0.07f, 0.30f); C(TEXT("FillBottom"), 0.09f, 0.06f, 0.26f); }
+            else
+            {
+                S(TEXT("UnderStr"), 1.15f); S(TEXT("UnderThick"), 2.0f); S(TEXT("UnderGlowW"), 7.0f); S(TEXT("UnderOffset"), 2.6f);
+                S(TEXT("HazeStr"), 0.38f); S(TEXT("HazeH"), 0.6f);
+            }
+        }
+        else if (Preset == 5)
+        {
+            S(TEXT("Radius"), 40.f); S(TEXT("Inset"), 10.f); S(TEXT("OutlineW"), 1.6f); S(TEXT("OutlineA"), 1.f); S(TEXT("FillA"), 0.96f);
+            C(TEXT("OutlineTop"), 1.f, 0.62f, 0.66f); C(TEXT("OutlineBottom"), 1.f, 0.55f, 0.42f);
+            C(TEXT("FillTop"), 0.12f, 0.05f, 0.27f); C(TEXT("FillBottom"), 0.16f, 0.06f, 0.27f);
+            C(TEXT("InnerColor"), 0.95f, 0.38f, 0.42f); S(TEXT("InnerW"), 7.f); S(TEXT("InnerStr"), 0.55f);
+            C(TEXT("OuterColor"), 1.f, 0.45f, 0.40f); S(TEXT("OuterW"), 9.f); S(TEXT("OuterStr"), 0.6f);
+        }
+        else
+        {
+            S(TEXT("Radius"), 12.f); S(TEXT("OutlineW"), 1.1f); S(TEXT("OutlineA"), Preset == 1 ? 1.f : 0.9f);
+            C(TEXT("OutlineTop"), 0.88f, 0.45f, 0.62f); C(TEXT("OutlineBottom"), 0.95f, 0.55f, 0.50f);
+            S(TEXT("InnerStr"), Preset == 1 ? 0.5f : 0.30f); S(TEXT("InnerW"), 5.f);
+            if (Preset == 1) { C(TEXT("InnerColor"), 0.62f, 0.34f, 0.80f); S(TEXT("OuterStr"), 0.35f); S(TEXT("OuterW"), 5.f); }
+            if (Preset == 2) { C(TEXT("FillTop"), 0.06f, 0.03f, 0.20f); C(TEXT("FillBottom"), 0.06f, 0.03f, 0.18f); }
+        }
+        Out = FSlateBrush(); Out.DrawAs = ESlateBrushDrawType::Image; Out.ImageSize = Size; Out.SetResourceObject(D);
+        return true;
+    }
+
     /** 動態材質做成 UImage（回傳 MID 以便更新參數）；找不到材質回傳 nullptr */
     inline UImage* MatImage(UWidgetTree* Tree, UObject* Outer, const FName Key, FVector2D Size,
                             UMaterialInstanceDynamic** OutMID = nullptr)
