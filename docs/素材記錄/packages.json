@@ -179,7 +179,7 @@
   "StyleA-ribbon-kit-r2-v1": {
     "category": "素材",
     "status": "已交付未驗收",
-    "wired": "匯入並接線中（2026-12-31，未打包驗證）",
+    "wired": "11 張已匯入 UE 並接線，已打包（2026-12-31 mpackage_ui8）；並排比對全部仍為差異，見 docs/檢查-本輪打包比對.md 第九節",
     "records": "",
     "note": "依 docs/給GPT-第二輪素材需求.md 交付 11 張：身條×3、左右側紫霧×2、按鈕筆勢×2、火焰筋、A14 頁籤一體筆觸、A15 頁籤膠囊輪廓、球內波帶；GPT 自述所有新件美術與 UE 均待驗收，未宣稱 2 倍無差；內含 GPT 自帶規範（AGENTS／HANDOFF 等）",
     "replaced_by": ""

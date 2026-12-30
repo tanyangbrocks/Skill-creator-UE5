@@ -258,30 +258,28 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         {
             auto* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
             Ov->AddChildToOverlay(Btn);
-            // 頁籤角飾：補充包 A19（右下）與 A18（右上），128×72 顯示 64×36；沒有就退回 A05 小如意
-            auto MakeCorner = [&](const TCHAR* Key, bool bTop) -> UImage*
+            // 頁籤選中筆觸：GPT r2 整件成品（不再拼小捲）。TabRuyi[i*2]＝A15 膠囊輪廓、[i*2+1]＝A14 一體底線，選中時依頁面擇一顯示
+            const float NChars = (i == 0 || i == 2) ? 6.f : 4.f;
+            auto MakeStroke = [&](const TCHAR* Key, FVector2D Src, float H, FMargin SliceFrac, float Width, bool bCenter) -> UImage*
             {
-                UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(64.f, 36.f));
-                if (!Im && !bTop) Im = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(96.f, 40.f));
+                const float Sc = H / Src.Y;
+                UImage* Im = UiStyle::TexImage(WidgetTree, Key, Src * Sc);
                 if (!Im) return nullptr;
                 Im->SetVisibility(ESlateVisibility::Collapsed);
+                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = SliceFrac;   // 只有左右段固定、中段（尾）水平延展，不拉 Y
+                Im->SetBrush(B);
+                Im->SetDesiredSizeOverride(FVector2D(Width, H));
                 if (auto* OS = Ov->AddChildToOverlay(Im))
                 {
-                    OS->SetHorizontalAlignment(HAlign_Right);
-                    OS->SetVerticalAlignment(bTop ? VAlign_Top : VAlign_Bottom);
-                    OS->SetPadding(bTop ? FMargin(0.f, 0.f, -30.f, -6.f) : FMargin(0.f, 0.f, -30.f, -16.f));
-                    if (bTop) OS->SetVerticalAlignment(VAlign_Bottom);
-                }
-                if (bTop)
-                {   // 一體筆觸：左段（尾）水平拉長、右段（捲）保持比例；長度＝頁籤寬＋30
-                    FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(0.f, 0.f, 0.55f, 0.f);
-                    Im->SetBrush(B);
-                    Im->SetDesiredSizeOverride(FVector2D(((i == 0 || i == 2) ? 6 : 4) * 17.f + 44.f + 30.f, 40.f));
+                    if (bCenter) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
+                    else { OS->SetHorizontalAlignment(HAlign_Right); OS->SetVerticalAlignment(VAlign_Bottom); OS->SetPadding(FMargin(0.f, 0.f, -30.f, -26.f)); }
                 }
                 return Im;
             };
-            TabRuyi.Add(MakeCorner(TEXT("A_v3_tab_lower"), false));   // 偶數＝右下
-            TabRuyi.Add(MakeCorner(TEXT("A_v3_tab_upper"), true));    // 奇數＝右上
+            // A15：640×96，固定左 96／右 144，目標高 77（s＝0.8）；寬至少 (240+40)·s＝224
+            TabRuyi.Add(MakeStroke(TEXT("R_tab_capsule_A15_v1"), FVector2D(640.f, 96.f), 77.f, FMargin(96.f / 640.f, 0.f, 144.f / 640.f, 0.f), FMath::Max(230.f, NChars * 17.f + 44.f + 80.f), true));
+            // A14：512×64，右 40％（204.8）固定、左 60％尾可水平延展，目標高 36（s＝0.5625）；長度＝頁籤寬＋30
+            TabRuyi.Add(MakeStroke(TEXT("R_tab_stroke_A14_v1"), FVector2D(512.f, 64.f), 36.f, FMargin(0.f, 0.f, 0.4f, 0.f), NChars * 17.f + 44.f + 30.f, false));
             auto* VS = Cast<UVerticalBoxSlot>(TabVBox->AddChild(Ov));
             if (VS) { VS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); VS->SetPadding(FMargin(4.f, 10.f, 4.f, 8.f)); }
         }
@@ -590,7 +588,7 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         }
         for (int32 k = 0; k < 2; ++k)
             if (TabRuyi.IsValidIndex(i * 2 + k) && TabRuyi[i * 2 + k])
-                TabRuyi[i * 2 + k]->SetVisibility(bActive && k == 1 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+                TabRuyi[i * 2 + k]->SetVisibility(bActive && ((k == 0) == (CurrentPage == EPage::SpellEditor)) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         {   // 選中頁籤不畫框：只有底緣橘光線＋右端小捲（v9 A14 #4/#14、A15 #14/#15）
             FButtonStyle St = TabButtons[i]->GetStyle();
             FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;

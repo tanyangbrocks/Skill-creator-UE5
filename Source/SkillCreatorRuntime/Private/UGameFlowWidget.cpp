@@ -103,10 +103,10 @@ namespace
     };
 
     // GPT 流帶包 v1 的主按鈕筆勢：左筆勢錨點(24,68)、右筆勢錨點(94,76)，對高 72 的按鈕貼到 (6,58)、(W-14,66)（INTEGRATION.md §6），依高度等比縮放
-    UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H, bool bTopCurl = false)
+    UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H, bool bTopCurl = false, bool bFlameEdge = false)
     {
-        UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v1"), FVector2D(125.f, 96.f) * (H / 72.f));
-        UImage* R = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_right_v1"), FVector2D(118.f, 96.f) * (H / 72.f));
+        UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v2"), FVector2D(125.f, 96.f) * (H / 72.f));
+        UImage* R = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_right_v2"), FVector2D(118.f, 96.f) * (H / 72.f));
         if (!L || !R) return Btn;
         UCanvasPanel* C = Tree->ConstructWidget<UCanvasPanel>();
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C->AddChild(Btn))) { S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f)); S->SetOffsets(FMargin(0.f)); }
@@ -118,6 +118,9 @@ namespace
         };
         Put(L, (6.f - 24.f) * k, (58.f - 68.f) * k, FVector2D(125.f, 96.f) * k);
         Put(R, W - (14.f + 94.f) * k, (66.f - 76.f) * k, FVector2D(118.f, 96.f) * k);
+        if (bFlameEdge)   // GPT r2 火焰筋（512×48，錨點 (0,24)）：A_07 確認鈕下緣右段，來源 170×22 位於按鈕內 x 110 起、離底緣約 5
+            if (UImage* Fe = UiStyle::TexImage(Tree, TEXT("R_btn_primary_flame_edge_v2"), FVector2D(170.f, 48.f * 170.f / 512.f) * k))
+                Put(Fe, 110.f * k, H - (5.f + 8.f) * k, FVector2D(170.f, 48.f * 170.f / 512.f) * k);
         if (bTopCurl)   // 示意圖 A_01：進入遊戲按鈕右上角有一枚橘色小捲，略超出按鈕上緣與右緣
             if (UImage* Cu = UiStyle::TexImage(Tree, TEXT("A_v3_tab_upper"), FVector2D(66.f, 37.f)))
                 Put(Cu, W + 4.f - 66.f, 10.f - 37.f, FVector2D(66.f, 37.f));
@@ -268,16 +271,17 @@ namespace
         }
         if (RibbonKind > 0)
         {   // GPT 流帶零件 v1（未驗收）：A07 路徑，身條＋單捲頭；紫紗淡款墊底
-            // 紫紗淡款墊在流帶下方（INTEGRATION.md §5：先只放淡款）
-            if (UImage* Veil = UiStyle::StripFlowLayer(Tree, Outer, TEXT("R_veil_light_v1"), FVector2D(1920.f, 300.f), 1.0f, 0.3f, 0.85f, 0.02f, 0.f))
-                AddLayer(Veil, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 40.f));
+            // GPT r2 左右側紫霧（各 430×992，朝中央羽化；A07 左放 (0,0)、右放 (1156,0)；依頁高等比放大）：墊在流帶下方
+            const float FogW = 430.f * 1080.f / 992.f;
+            if (UImage* FogL = UiStyle::TexImage(Tree, TEXT("R_side_fog_left_v1"), FVector2D(FogW, 1080.f))) AddLayer(FogL, HAlign_Left, VAlign_Fill);
+            if (UImage* FogR = UiStyle::TexImage(Tree, TEXT("R_side_fog_right_v1"), FVector2D(FogW, 1080.f))) AddLayer(FogR, HAlign_Right, VAlign_Fill);
             UUiRibbonWidget* Rb = CreateWidget<UUiRibbonWidget>(Cast<UUserWidget>(Outer), UUiRibbonWidget::StaticClass());
             if (Rb)
             {
                 UUiRibbonWidget::FConfig C;
                 const float P[][2] = { {0,668},{50,697},{98,750},{86,792},{125,828},{205,846},{268,905},{340,944},{450,952},{560,935},{650,940},{730,938} };
                 for (auto& Q : P) C.Pts.Add(FVector2f(Q[0], Q[1]));
-                C.BodyKey = TEXT("R_body_med_v1"); C.HeadKey = RibbonKind == 2 ? TEXT("R_head_double_v1") : TEXT("R_head_single_v1");
+                C.BodyKey = TEXT("R_body_med_v2"); C.HeadKey = RibbonKind == 2 ? TEXT("R_head_double_v1") : TEXT("R_head_single_v1");
                 if (RibbonKind == 2) C.HeadEntry = FVector2f(0.f, 590.f);
                 Rb->Setup(C);
                 AddLayer(Rb, HAlign_Fill, VAlign_Fill);
@@ -725,7 +729,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(300.f);
     BtnSize->SetHeightOverride(68.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, ConfirmBtn, 300.f, 68.f));
+    BtnSize->SetContent(WispWrap(WidgetTree, ConfirmBtn, 300.f, 68.f, false, true));
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Right);

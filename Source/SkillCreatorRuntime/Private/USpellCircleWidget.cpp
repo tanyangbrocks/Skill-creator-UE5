@@ -142,6 +142,9 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
     In->SetColorAndOpacity(FLinearColor(0.72f, 0.66f, 0.85f, 0.6f));   // 示意圖球內較安靜：降亮度與不透明度
     OrbInterior = In;
     Add(In, Art);
+    // GPT r2 球內紫色波帶（600 畫布、可見半徑 294；外環核心半徑 240 → 同中心 240/294 倍），夾在球內流光與細網之間
+    if (UImage* Waves = UiStyle::TexImage(WidgetTree, TEXT("R_orb_inner_waves_v1"), FVector2D(Art, Art) * (240.f / 294.f)))
+    { Waves->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Waves, Art * (240.f / 294.f)); }
     // 補充包 v1：細網（環後、固定）；找不到貼圖就略過
     if (UImage* Grid = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_grid"), FVector2D(Art, Art)))
     { Grid->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Grid, Art); }
