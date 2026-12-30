@@ -102,9 +102,12 @@ namespace UiStyle
         }
         else
         {
-            S(TEXT("Radius"), 12.f); S(TEXT("OutlineW"), 1.1f); S(TEXT("OutlineA"), Preset == 1 ? 1.f : 0.9f);
-            C(TEXT("OutlineTop"), 0.88f, 0.45f, 0.62f); C(TEXT("OutlineBottom"), 0.95f, 0.55f, 0.50f);
-            S(TEXT("InnerStr"), Preset == 1 ? 0.5f : 0.30f); S(TEXT("InnerW"), 5.f);
+            // 副按鈕：膠囊形（圓角＝半高）、暗靛底、細粉紫邊、外圈很淡的紫粉光暈（2026-12-31 並排比對：舊版圓角小、填色偏亮、無外暈）
+            S(TEXT("Radius"), Size.Y * 0.5f); S(TEXT("Inset"), 5.f); S(TEXT("OutlineW"), 1.0f); S(TEXT("OutlineA"), Preset == 1 ? 1.f : 0.85f);
+            S(TEXT("FillA"), 0.62f); C(TEXT("FillTop"), 0.012f, 0.006f, 0.045f); C(TEXT("FillBottom"), 0.02f, 0.008f, 0.05f);
+            C(TEXT("OutlineTop"), 0.88f, 0.45f, 0.70f); C(TEXT("OutlineBottom"), 0.95f, 0.55f, 0.55f);
+            C(TEXT("OuterColor"), 0.80f, 0.38f, 0.85f); S(TEXT("OuterW"), 5.f); S(TEXT("OuterStr"), Preset == 1 ? 0.5f : 0.28f);
+            S(TEXT("InnerStr"), Preset == 1 ? 0.35f : 0.12f); S(TEXT("InnerW"), 4.f);
             if (Preset == 1) { C(TEXT("InnerColor"), 0.62f, 0.34f, 0.80f); }
             if (Preset == 2) { C(TEXT("FillTop"), 0.06f, 0.03f, 0.20f); C(TEXT("FillBottom"), 0.06f, 0.03f, 0.18f); }
         }

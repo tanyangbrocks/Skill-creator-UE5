@@ -264,7 +264,14 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 {
                     OS->SetHorizontalAlignment(HAlign_Right);
                     OS->SetVerticalAlignment(bTop ? VAlign_Top : VAlign_Bottom);
-                    OS->SetPadding(bTop ? FMargin(0.f, -14.f, -30.f, 0.f) : FMargin(0.f, 0.f, -30.f, -16.f));
+                    OS->SetPadding(bTop ? FMargin(0.f, 0.f, -30.f, -6.f) : FMargin(0.f, 0.f, -30.f, -16.f));
+                    if (bTop) OS->SetVerticalAlignment(VAlign_Bottom);
+                }
+                if (bTop)
+                {   // 一體筆觸：左段（尾）水平拉長、右段（捲）保持比例；長度＝頁籤寬＋30
+                    FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(0.f, 0.f, 0.55f, 0.f);
+                    Im->SetBrush(B);
+                    Im->SetDesiredSizeOverride(FVector2D(((i == 0 || i == 2) ? 6 : 4) * 17.f + 44.f + 30.f, 40.f));
                 }
                 return Im;
             };
@@ -554,13 +561,11 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         if (auto* Lbl = Cast<UTextBlock>(TabButtons[i]->GetContent()))
             Lbl->SetColorAndOpacity(FSlateColor(bActive ? kTabActive : kTabInactive));
         FSlateBrush TabMatBrush; bool bTabMat = false;
-        {   // 頁籤材質（M_UI_EnergyBtn）：選中＝柔亮橘色底光＋底部暖霧；未選＝暗靛膜。尺寸依字數估
-            const FVector2D Sz(((i == 0 || i == 2) ? 6 : 4) * 17.f + 44.f, 42.f);
-            bTabMat = UiStyle::EnergyBrush(this, Sz, bActive ? (CurrentPage == EPage::SpellEditor ? 6 : 3) : 4, TabMatBrush);
-        }
+        // 2026-12-31 並排比對：示意圖頁籤沒有填色方塊，選中只有一條連續筆觸（尾＋捲，見 TabRuyi 的上捲圖），所以不再畫材質方塊與橫線
+        bTabMat = false;
         {   // 選中頁籤：粗亮橘光帶（圓角＋外暈），位置在文字正下方（v9 A14 #4：橘色下劃筆）
             FSlateBrush Bar;
-            if (bActive && !bTabMat)
+            if (false)
             {
                 Bar.DrawAs = ESlateBrushDrawType::RoundedBox;
                 Bar.TintColor = FSlateColor(FLinearColor(1.f, 0.70f, 0.42f, 1.f));
@@ -575,7 +580,7 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         }
         for (int32 k = 0; k < 2; ++k)
             if (TabRuyi.IsValidIndex(i * 2 + k) && TabRuyi[i * 2 + k])
-                TabRuyi[i * 2 + k]->SetVisibility(bActive && (CurrentPage == EPage::SpellEditor || k == 0) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+                TabRuyi[i * 2 + k]->SetVisibility(bActive && k == 1 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         {   // 選中頁籤不畫框：只有底緣橘光線＋右端小捲（v9 A14 #4/#14、A15 #14/#15）
             FButtonStyle St = TabButtons[i]->GetStyle();
             FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;

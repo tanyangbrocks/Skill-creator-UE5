@@ -22,7 +22,7 @@ void UStatsWidget::NativeOnInitialized()
     // 左上角面板（自動高度）
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     {   // A_14：圓角半透明框＋淡橘細邊
-        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(10, 9, 44, 215)));
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(26, 18, 74, 200)));
         B.OutlineSettings.CornerRadii = FVector4(22.f, 22.f, 22.f, 22.f);
         B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
         B.OutlineSettings.Color = FSlateColor(FLinearColor(0.78f, 0.45f, 0.95f, 0.9f)); B.OutlineSettings.Width = 2.0f;   // 示意圖：圓角紫粉柔光邊（檢查表 A14 #18）
@@ -33,7 +33,7 @@ void UStatsWidget::NativeOnInitialized()
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         // A_14 #18：約五分之一寬（293×376／1586×992）；留在頁面左上
-        S->SetAnchors(FAnchors(0.f, 0.f, 0.2f, 0.51f));
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.51f));
         S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
         S->SetAutoSize(false);
     }
@@ -44,7 +44,7 @@ void UStatsWidget::NativeOnInitialized()
         Cl->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Cl);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Cl->Slot))
-        { S->SetAnchors(FAnchors(0.2f, 0.f, 0.2f, 0.f)); S->SetPosition(FVector2D(-72.f, 0.f)); S->SetSize(FVector2D(96.f, 40.f)); S->SetZOrder(3); }
+        { S->SetAnchors(FAnchors(0.245f, 0.f, 0.245f, 0.f)); S->SetPosition(FVector2D(-72.f, 0.f)); S->SetSize(FVector2D(96.f, 40.f)); S->SetZOrder(3); }
     }
     if (UImage* Br = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(70.f, 30.f)))
     {
@@ -53,7 +53,7 @@ void UStatsWidget::NativeOnInitialized()
         Br->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(1.f, -1.f), FVector2D::ZeroVector, 0.f));
         Root->AddChild(Br);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Br->Slot))
-        { S->SetAnchors(FAnchors(0.2f, 0.51f, 0.2f, 0.51f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
+        { S->SetAnchors(FAnchors(0.245f, 0.51f, 0.245f, 0.51f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));
