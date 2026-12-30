@@ -167,7 +167,7 @@ namespace
             AddLayer(UiStyle::MistLayer(Tree, Outer, TEXT("A_mist_v2"), 1.f, 1.0f, 0.14f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
         // GPT 代表素材 v1：流動雲帶（A01，鏡射取樣＋UV 扭曲）＋固定的左捲頭（A02，右側鏡射）；缺貼圖時退回舊的左右雲圖
         bool bRepClouds = false;
-        if (D.Left && D.Right)
+        if (D.Left && D.Right && RibbonKind == 0)
         {
             // v2 雲帶 1774×300：高 260 → 縮放 0.8667；要保持比例，1920 寬內重複 1920×300/(1774×260)＝1.25 次（INTEGRATION.md）
             if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v2"), FVector2D(1920.f, 260.f), 1.25f, 1.0f, 0.38f, 0.02f))   // 示意圖下緣只是局部的紫色流帶，原本滿版不透明太厚
@@ -190,12 +190,12 @@ namespace
                 }
             }
         }
-        if (D.Left && !bRepClouds)
+        if (D.Left && !bRepClouds && RibbonKind == 0)
         {
             UImage* L = UiStyle::RuyiLayer(Tree, Outer, FName(D.Left), D.LeftSize, 0.9f, 1.1f);
             AddLayer(L, HAlign_Left, VAlign_Bottom); Add(L, 14.f, 7.f, 17.f, 0.f, 0.5f, 0.012f);
         }
-        if (D.Right && !bRepClouds)
+        if (D.Right && !bRepClouds && RibbonKind == 0)
         {
             UImage* Rg = UiStyle::RuyiLayer(Tree, Outer, FName(D.Right), D.RightSize, 0.7f, 1.3f);
             AddLayer(Rg, HAlign_Right, VAlign_Bottom); Add(Rg, 20.f, 9.f, 23.f, 2.1f, 0.4f, 0.015f);
@@ -654,10 +654,10 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Right);
-        S->SetPadding(FMargin(0.f, 0.f, 20.f, 0.f));
+        S->SetPadding(FMargin(0.f, 0.f, 20.f, 70.f));   // 離底緣，示意圖按鈕在右下偏上
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers, 1);
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, true, true, true }, DriftLayers, 1);   // 示意圖 A_07 頂緣與兩側有白霧
 }
 
 void UGameFlowWidget::ShowScreen(UWidget* Target)
