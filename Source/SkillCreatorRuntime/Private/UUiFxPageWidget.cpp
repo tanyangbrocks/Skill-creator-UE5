@@ -16,6 +16,8 @@ void UUiFxPageWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 namespace
 {
+    // 量測後的亮度校正：GPT 的線 alpha 是保守起始值，示意圖實際較亮（與 compare 並排圖對照後調整）
+    constexpr float kLineGain = 2.2f;
     float SS(float A, float B, float X) { const float t = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return t * t * (3.f - 2.f * t); }
     FLinearColor Srgb(uint8 R, uint8 G, uint8 B, float A) { FLinearColor C = FLinearColor::FromSRGBColor(FColor(R, G, B, 255)); C.A = A; return C; }
     FVector2f Bez(const float P[4][2], float t)
@@ -57,6 +59,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
         if (SrcPts.Num() < 2 || C.A <= 0.001f) return;
         TArray<FVector2f> Pts; Pts.Reserve(SrcPts.Num());
         for (const FVector2f& P : SrcPts) Pts.Add(Map(P));
+        C.A = FMath::Min(1.f, C.A * kLineGain);
         const float W = WSrc * Sc;
         if (W < 1.f) C.A *= FMath::Max(W, 0.25f);
         FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, C, true, FMath::Max(1.f, W));

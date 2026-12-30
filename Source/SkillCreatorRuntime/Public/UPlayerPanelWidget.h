@@ -67,6 +67,7 @@ private:
     UPROPERTY() TObjectPtr<USizeBox>       NormalHeaderBox = nullptr; // 控高度 + 顯示/隱藏
     UPROPERTY() TArray<TObjectPtr<UButton>>    TabButtons;
     UPROPERTY() TArray<TObjectPtr<UBorder>>    TabUnderlines;
+    UPROPERTY() TArray<TObjectPtr<UWidget>>    NonStatsGeo; // 非第 0 頁才顯示的裝飾（A_15 用的頂筆等）
     UPROPERTY() TArray<TObjectPtr<UWidget>>    Page0Geo;   // A_14 專屬裝飾（只在第 0 頁顯示）
     UPROPERTY() TArray<TObjectPtr<UImage>>     TabRuyi;   // A_14 第 14 項：選中頁籤右下小雲
 

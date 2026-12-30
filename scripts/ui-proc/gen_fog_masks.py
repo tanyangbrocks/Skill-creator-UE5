@@ -22,6 +22,11 @@ dens_tile /= max(dens_tile.max(), 1e-6)
 TH, TW = dens_tile.shape
 
 
+# 量測校正：GPT 的上限偏保守，示意圖邊緣霧較亮（見 scripts/ui-proc/compare_panels.py 旁的亮度量測）
+FOG_GAIN = 2.2
+SIDE_GAIN = {'top': 0.9, 'bottom': 0.5, 'left': 1.1, 'right': 0.95}   # 依 compare 亮度量測各側再校正
+
+
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -58,9 +63,9 @@ def build(page):
         rx, ry, rw, rh = S['rect']
         m = np.minimum.reduce([px - rx, rx + rw - px, py - ry, ry + rh - py])
         clip = smooth(0, 6, m); clip[m < 0] = 0
-        a = S['cap_alpha'] * env * (.65 + .35 * dens) * clip
+        a = S['cap_alpha'] * FOG_GAIN * SIDE_GAIN[name] * env * (.65 + .35 * dens) * clip
         prod *= (1 - a)
-    a = np.minimum(.22, 1 - prod)
+    a = np.minimum(.22 * FOG_GAIN, 1 - prod)
     # 中央留白
     x0, y0, x1, y1 = F['center_zero_uv']
     dist = np.maximum.reduce([x0 - U, np.zeros_like(U), U - x1, y0 - V, np.zeros_like(U), V - y1])

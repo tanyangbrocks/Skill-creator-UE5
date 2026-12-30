@@ -103,7 +103,7 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
     CircleBtn->OnClicked.AddDynamic(this, &USpellCircleWidget::HandleClicked);
 
     UTextBlock* Lbl = WidgetTree->ConstructWidget<UTextBlock>();
-    Lbl->SetText(UiStyle::Tex(TEXT("A_orb_ring_v2")) ? FText::GetEmpty() : FText::FromString(TEXT("+")));
+    Lbl->SetText(UiStyle::Tex(TEXT("A_v3_orb_ring")) ? FText::GetEmpty() : FText::FromString(TEXT("+")));
     Lbl->SetJustification(ETextJustify::Center);
     FSlateFontInfo F = Lbl->GetFont(); F.Size = 28; Lbl->SetFont(F);
     Lbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.65f)));
@@ -118,8 +118,8 @@ void USpellCircleWidget::SetupAdd(TFunction<void()> InOnClicked)
 
 UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
 {
-    UTexture2D* TI = UiStyle::Tex(TEXT("A_orb_interior_v2"));
-    UTexture2D* TR = UiStyle::Tex(TEXT("A_orb_ring_v2"));
+    UTexture2D* TI = UiStyle::Tex(TEXT("A_v3_orb_flow"));
+    UTexture2D* TR = UiStyle::Tex(TEXT("A_v3_orb_ring"));
     if (!TI || !TR || !Btn) return Btn;
     // GPT 規格：亮環核心直徑 480／畫布 600，控制項 260 → 美術畫布 260×600/480＝325，置中、外暈留在畫布內
     constexpr float Art = GCircleSizePx * 600.f / 480.f;
@@ -136,19 +136,19 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(W)))
         { S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f)); S->SetAlignment(FVector2D(0.5f, 0.5f)); S->SetPosition(FVector2D::ZeroVector); S->SetSize(FVector2D(Sz, Sz)); }
     };
-    UImage* In = UiStyle::TexImage(WidgetTree, TEXT("A_orb_interior_v2"), FVector2D(Art, Art));
+    UImage* In = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_flow"), FVector2D(Art, Art));
     In->SetVisibility(ESlateVisibility::HitTestInvisible);
     In->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
     In->SetColorAndOpacity(FLinearColor(0.72f, 0.66f, 0.85f, 0.6f));   // 示意圖球內較安靜：降亮度與不透明度
     OrbInterior = In;
     Add(In, Art);
     // 補充包 v1：細網（環後、固定）；找不到貼圖就略過
-    if (UImage* Grid = UiStyle::TexImage(WidgetTree, TEXT("A_orb_grid_v1"), FVector2D(Art, Art)))
+    if (UImage* Grid = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_grid"), FVector2D(Art, Art)))
     { Grid->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Grid, Art); }
-    UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_orb_ring_v2"), FVector2D(Art, Art));
+    UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art, Art));
     Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
     Add(Ring, Art);
-    if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_orb_stars_v1"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
+    if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_stars"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
     { Stars->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Stars, Art); }
     if (bPlus)
     {

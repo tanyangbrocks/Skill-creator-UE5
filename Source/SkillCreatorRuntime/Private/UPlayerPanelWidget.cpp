@@ -35,11 +35,12 @@ static const FLinearColor kPanelBg      = FLinearColor::FromSRGBColor(FColor(9, 
 static const FLinearColor kHeaderBg     { 0.06f, 0.04f, 0.17f, 0.35f };   // A_15：分頁列近乎透明，只靠選中分頁的橘框
 static const FLinearColor kTabActive    { 1.00f, 0.84f, 0.66f, 1.00f };
 static const FLinearColor kTabInactive  { 0.72f, 0.68f, 0.88f, 1.00f };
-static const FLinearColor kUnderlineOn  { 1.00f, 0.58f, 0.30f, 0.00f };   // 底線改由「選中分頁的橘色膠囊框」取代
+static const FLinearColor kUnderlineOn  { 1.00f, 0.60f, 0.32f, 0.95f };   // 選中頁籤：底緣橘色光線（v9 A14／A15 皆無膠囊框）
 static const FLinearColor kUnderlineOff { 0.00f, 0.00f, 0.00f, 0.00f };
 static const FLinearColor kCircleBg     { 0.20f, 0.14f, 0.40f, 1.00f };
 static const FLinearColor kDivider      { 0.95f, 0.55f, 0.35f, 0.70f };
-static const FLinearColor kContentBg    = FLinearColor::FromSRGBColor(FColor(22, 20, 78, 120));   // 中央靛藍半透明
+static const FLinearColor kContentBg    = FLinearColor::FromSRGBColor(FColor(26, 22, 84, 204));   // A_14 中央靛藍（量測：示意圖中央約 24,20,75）
+static const FLinearColor kContentBgA15 = FLinearColor::FromSRGBColor(FColor(0, 0, 50, 255));   // A_15 中央較暗（量測：示意圖約 12,12,64；霧層另加約 +15）
 
 // ── NativeOnInitialized ────────────────────────────────────────────────────
 
@@ -99,10 +100,43 @@ void UPlayerPanelWidget::BuildLayout()
             for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
         }
         // GPT A12／A13／A14 上緣細雲絲（各一條獨立素材，不重複、不鏡射；2172×272 取樣比 ≈ 8:1）
-        AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)), FAnchors(0.98f, 0.02f, 0.98f, 0.02f), FVector2D(-240.f, -2.f), FVector2D(640.f, 80.f), FVector2D(1.f, 0.f));
+        {   // 頂帶右上粗筆：位置依 GPT 補訂 v1 的 draw_rect（A14：x990 y-18 w480 h118，alpha .9，不轉不流動）
+            if (UImage* Wp = UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)))
+            {
+                auto MX = [](float v) { return 0.02f + (v - 22.2f) / 1544.8f * 0.96f; };
+                auto MY = [](float v) { return 0.02f + (v - 16.9f) / 954.3f * 0.96f; };
+                Wp->SetVisibility(ESlateVisibility::HitTestInvisible);
+                Wp->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.9f));
+                Root->AddChild(Wp); NonStatsGeo.Add(Wp);
+                if (auto* WS = Cast<UCanvasPanelSlot>(Wp->Slot)) { WS->SetAnchors(FAnchors(MX(990.f), MY(-18.f), MX(1470.f), MY(100.f))); WS->SetOffsets(FMargin(0.f)); WS->SetZOrder(2); }
+            }
+        }
         AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_mid_v1"), FVector2D(900.f, 112.f)), FAnchors(0.5f, 0.98f, 0.5f, 0.98f), FVector2D(0.f, -6.f), FVector2D(900.f, 112.f), FVector2D(0.5f, 1.f));
         { UImage* LC = UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_3_v1"), FVector2D(380.f, 190.f), 0.9f, 0.8f); AddDeco(LC, FAnchors(0.02f, 0.98f, 0.02f, 0.98f), FVector2D(0.f, 24.f), FVector2D(380.f, 190.f), FVector2D(0.f, 1.f)); if (LC) Page0Geo.Add(LC); }
-        AddDeco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_right_3_v1"), FVector2D(700.f, 350.f), 0.7f, 0.6f), FAnchors(0.98f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(700.f, 350.f), FVector2D(1.f, 1.f));
+        // GPT「A14／A15 依原圖更正補件 v2」：下緣墨帶（A14 版）、A14 頂筆、薄紫外框；draw_rect 見 layout.json（1586×992 原圖座標）
+        {
+            auto MX = [](float v) { return 0.02f + (v - 22.2f) / 1544.8f * 0.96f; };
+            auto MY = [](float v) { return 0.02f + (v - 16.9f) / 954.3f * 0.96f; };
+            auto Put = [&](const TCHAR* Key, float X, float Y, float W, float H, int32 Z, bool bPage0)
+            {
+                UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(W, H));
+                if (!Im) return;
+                Im->SetVisibility(ESlateVisibility::HitTestInvisible);
+                Root->AddChild(Im); if (bPage0) Page0Geo.Add(Im);
+                if (auto* S = Cast<UCanvasPanelSlot>(Im->Slot)) { S->SetAnchors(FAnchors(MX(X), MY(Y), MX(X + W), MY(Y + H))); S->SetOffsets(FMargin(0.f)); S->SetZOrder(Z); }
+            };
+            Put(TEXT("A_v2_A14_bottom_ink"), 864.f, 724.f, 718.f, 267.f, 2, true);
+            Put(TEXT("A_v2_A14_top_ink"), 759.f, -16.f, 652.f, 157.f, 2, true);
+            if (UTexture2D* Edge = UiStyle::Tex(TEXT("A_v2_panel_edge")))
+            {
+                UImage* E = WidgetTree->ConstructWidget<UImage>();
+                FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(1552.f, 962.f);
+                B.Margin = FMargin(40.f / 1552.f, 40.f / 962.f, 40.f / 1552.f, 40.f / 962.f); B.SetResourceObject(Edge);
+                E->SetBrush(B); E->SetVisibility(ESlateVisibility::HitTestInvisible);
+                Root->AddChild(E);
+                if (auto* S = Cast<UCanvasPanelSlot>(E->Slot)) { S->SetAnchors(FAnchors(MX(19.f), MY(13.f), MX(19.f + 1552.f), MY(13.f + 962.f))); S->SetOffsets(FMargin(0.f)); S->SetZOrder(3); }
+            }
+        }
 
         // A_14 程序幾何（v9 #28~33：淡波面、雙錐、斜環、多面體、菱片）。座標為 1586×992 原圖，換算到面板錨點
         auto RefRect = [](float X, float Y, float W, float H)
@@ -234,8 +268,8 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 }
                 return Im;
             };
-            TabRuyi.Add(MakeCorner(TEXT("A_ruyi_tab_lower_v1"), false));   // 偶數＝右下
-            TabRuyi.Add(MakeCorner(TEXT("A_ruyi_tab_upper_v1"), true));    // 奇數＝右上
+            TabRuyi.Add(MakeCorner(TEXT("A_v3_tab_lower"), false));   // 偶數＝右下
+            TabRuyi.Add(MakeCorner(TEXT("A_v3_tab_upper"), true));    // 奇數＝右上
             auto* VS = Cast<UVerticalBoxSlot>(TabVBox->AddChild(Ov));
             if (VS) { VS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); VS->SetPadding(FMargin(4.f, 10.f, 4.f, 8.f)); }
         }
@@ -251,7 +285,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
 
         // 底線（3px 高，用 USizeBox 控高度）
         auto* ULBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-        ULBox->SetHeightOverride(3.f);
+        ULBox->SetHeightOverride(9.f);
         auto* UL = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
         UL->SetBrushColor(kUnderlineOff);
         UL->SetPadding(FMargin(0.f));
@@ -317,7 +351,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         {   // 第 16 項：引導按鈕下緣短收筆（A20）；第 17 項：設定按鈕外右上角小雲（A21）。64 寬等比
             UOverlay* FO = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
             FO->AddChildToOverlay(FrameBorder);
-            const TCHAR* CKey = j == 0 ? TEXT("A_button_finish_v1") : (j == 2 ? TEXT("A_outer_corner_v1") : nullptr);
+            const TCHAR* CKey = j == 0 ? TEXT("A_v3_button_finish") : (j == 2 ? TEXT("A_v3_outer_corner") : nullptr);
             if (CKey)
                 if (UImage* Cn = UiStyle::TexImage(WidgetTree, CKey, j == 0 ? FVector2D(64.f, 20.f) : FVector2D(48.f, 27.f)))
                 {
@@ -471,6 +505,7 @@ void UPlayerPanelWidget::CreateSubWidgets()
 
 void UPlayerPanelWidget::SwitchPage(EPage Page)
 {
+    if (ContentAreaBorder) ContentAreaBorder->SetBrushColor(Page == EPage::SpellEditor ? kContentBgA15 : kContentBg);
     CurrentPage = Page;
 
     // 是 Tab 頁（0~3）還是子頁（4~6）
@@ -499,6 +534,7 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
         SpellListContent->RefreshSpellList();
 
     for (UWidget* G : Page0Geo) if (G) G->SetVisibility(Page == EPage::Stats ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    for (UWidget* G : NonStatsGeo) if (G) G->SetVisibility(Page == EPage::Stats ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 
     // 更新 Tab 底線高亮
     UpdateTabHighlight();
@@ -512,24 +548,37 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         const bool bActive = bIsTabPage && (i == (int32)CurrentPage);
         if (auto* Lbl = Cast<UTextBlock>(TabButtons[i]->GetContent()))
             Lbl->SetColorAndOpacity(FSlateColor(bActive ? kTabActive : kTabInactive));
-        TabUnderlines[i]->SetBrushColor(bActive ? kUnderlineOn : kUnderlineOff);
+        {   // 選中頁籤：粗亮橘光帶（圓角＋外暈），位置在文字正下方（v9 A14 #4：橘色下劃筆）
+            FSlateBrush Bar;
+            if (bActive)
+            {
+                Bar.DrawAs = ESlateBrushDrawType::RoundedBox;
+                Bar.TintColor = FSlateColor(FLinearColor(1.f, 0.70f, 0.42f, 1.f));
+                Bar.OutlineSettings.CornerRadii = FVector4(4.f, 4.f, 4.f, 4.f);
+                Bar.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+                Bar.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.45f, 0.30f, 0.75f));
+                Bar.OutlineSettings.Width = 3.f;
+            }
+            else Bar.DrawAs = ESlateBrushDrawType::NoDrawType;
+            TabUnderlines[i]->SetBrush(Bar);
+            TabUnderlines[i]->SetBrushColor(FLinearColor::White);
+        }
         for (int32 k = 0; k < 2; ++k)
             if (TabRuyi.IsValidIndex(i * 2 + k) && TabRuyi[i * 2 + k])
                 TabRuyi[i * 2 + k]->SetVisibility(bActive && (CurrentPage == EPage::SpellEditor || k == 0) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-        {   // A_15：選中的分頁＝橘色細邊膠囊框；其餘純文字
+        {   // 選中頁籤不畫框：只有底緣橘光線＋右端小捲（v9 A14 #4/#14、A15 #14/#15）
             FButtonStyle St = TabButtons[i]->GetStyle();
-            FSlateBrush Pill;
-            if (bActive)
-            {
-                Pill.DrawAs = ESlateBrushDrawType::RoundedBox;
-                Pill.TintColor = FSlateColor(FLinearColor(1.f, 0.6f, 0.35f, 0.10f));
-                Pill.OutlineSettings.CornerRadii = FVector4(24.f, 24.f, 24.f, 24.f);
-                Pill.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-                Pill.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.38f, 0.95f));
-                Pill.OutlineSettings.Width = 1.5f;
+            FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;
+            if (bActive && CurrentPage == EPage::SpellEditor)
+            {   // A15 #6：左端有一圈很淡的圓角輪廓（不是硬膠囊框）
+                None.DrawAs = ESlateBrushDrawType::RoundedBox;
+                None.TintColor = FSlateColor(FLinearColor(1.f, 0.6f, 0.35f, 0.04f));
+                None.OutlineSettings.CornerRadii = FVector4(24.f, 24.f, 24.f, 24.f);
+                None.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+                None.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.62f, 0.38f, 0.28f));
+                None.OutlineSettings.Width = 1.f;
             }
-            else Pill.DrawAs = ESlateBrushDrawType::NoDrawType;
-            St.Normal = Pill; St.Hovered = Pill; St.Pressed = Pill;
+            St.Normal = None; St.Hovered = None; St.Pressed = None;
             TabButtons[i]->SetStyle(St);
         }
     }

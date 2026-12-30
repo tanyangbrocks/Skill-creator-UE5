@@ -457,9 +457,11 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
 
     // 「創建角色」按鈕（對應 Godot createBtn，GameFlowUI.cs:198-201，左下角）
     UButton* CreateBtn = WidgetTree->ConstructWidget<UButton>();
-    CreateBtn->SetBackgroundColor(FLinearColor(0.22f, 0.22f, 0.32f, 1.f));
+    CreateBtn->SetStyle(UiStyle::EnergyButtonStyle());
     UTextBlock* CreateTxt = WidgetTree->ConstructWidget<UTextBlock>();
     CreateTxt->SetText(FText::FromString(TEXT("創建角色")));
+    CreateTxt->SetJustification(ETextJustify::Center);
+    CreateTxt->SetFont(UiStyle::SerifFont(18, CreateTxt->GetFont()));
     CreateBtn->AddChild(CreateTxt);
     CreateBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnCharCreateNavClicked);
 

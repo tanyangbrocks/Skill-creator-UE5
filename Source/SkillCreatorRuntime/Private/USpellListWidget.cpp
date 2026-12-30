@@ -128,6 +128,12 @@ void USpellListWidget::BuildLayout()
             RootCanvas->AddChild(Fx);
             if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Fx->Slot)) { S->SetAnchors(PageRect(22.2f, 86.3f, 1544.8f, 884.9f)); S->SetOffsets(FMargin(0.f)); }
         }
+        if (UImage* Ink = UiStyle::TexImage(WidgetTree, TEXT("A_v2_A15_bottom_ink"), FVector2D(718.f, 267.f)))   // GPT 更正補件 v2：A15 下緣墨帶（draw_rect 864,724,718,267）
+        {
+            Ink->SetVisibility(ESlateVisibility::HitTestInvisible);
+            RootCanvas->AddChild(Ink);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Ink->Slot)) { S->SetAnchors(PageRect(864.f, 724.f, 718.f, 267.f)); S->SetOffsets(FMargin(0.f)); }
+        }
         {   // #35 底帶細橘線（左 317 寬），在底帶位置
             UBorder* Ln = WidgetTree->ConstructWidget<UBorder>();
             Ln->SetBrushColor(FLinearColor(1.f, 0.62f, 0.38f, 0.8f)); Ln->SetVisibility(ESlateVisibility::HitTestInvisible);

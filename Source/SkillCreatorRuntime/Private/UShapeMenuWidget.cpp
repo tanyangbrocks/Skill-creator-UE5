@@ -80,7 +80,7 @@ void UShapeMenuWidget::NativeOnInitialized()
     Panel->SetPadding(FMargin(14.f, 12.f));
     // B 風格形狀面板外框（GPT 純外框，九宮格；layout.json：邊距 390/205/155/100、透明留邊約 55 px、縮 0.3 倍）
     UWidget* Framed = UiStyle::FrameOverlay(WidgetTree, Panel, TEXT("B_shape_outer_nine_v1"), FVector2D(612.f, 852.f), FVector4(224.f, 158.f, 224.f, 90.f), 0.4f, 50.f);
-    if (Framed != Panel) Panel->SetPadding(FMargin(40.f, 58.f, 48.f, 32.f));
+    if (Framed != Panel) Panel->SetPadding(FMargin(40.f, 66.f, 48.f, 32.f));
     Root->AddChild(Framed);
     PinCenterShape(Framed, FVector2D(180.f, 228.f));
 
@@ -119,6 +119,7 @@ void UShapeMenuWidget::NativeOnInitialized()
     };
 
     UGridPanel* Grid = WidgetTree->ConstructWidget<UGridPanel>(UGridPanel::StaticClass());
+    Grid->SetColumnFill(0, 1.f); Grid->SetColumnFill(1, 1.f);   // 兩欄各佔一半，按鈕填滿
     if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(Grid))
         VS->SetHorizontalAlignment(HAlign_Fill);
 
