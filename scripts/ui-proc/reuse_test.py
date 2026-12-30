@@ -39,7 +39,20 @@ ITEMS = {  # ID: (示意圖檔, 區域 x,y,w,h)
 }
 EXCLUDE = ('UI-guide', 'UI-spec', 'proofs', 'sources', 'claude-review', 'Terrain', 'icon', 'orb', 'membrane',
            'contour', 'emblem', 'B_', 'mask', 'density', 'mist_tile', 'panel_edge', 'grid', 'stars', 'flow',
-           'node_frame', 'ellipsoid', 'purple_flow')
+           'node_frame', 'ellipsoid', 'purple_flow', '_reference', 'panel_edge', 'UE-tested')
+
+
+SPEC = 'asset/inbox/gpt/UI-spec-v9/'
+
+
+def spec_item(iid):
+    """ID 形如 A17-79：從 v9 規格 specs/A17.md 第 79 項取示意圖與區域。"""
+    import re
+    page, num = iid.rsplit('-', 1)
+    txt = open(SPEC + 'specs/%s.md' % page, encoding='utf-8').read()
+    ref = re.search(r'\(\.\./references/([^)]+)\)', txt).group(1)
+    m = re.search(r'^\| %s \|[^|]*\| \[([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\]' % num, txt, re.M)
+    return SPEC + 'references/' + ref, tuple(float(v) for v in m.groups())
 
 
 def warm(rgb):
@@ -124,8 +137,8 @@ def pad(a):
 
 def run_item(iid, cands, bank):
     fn, (x, y, w, h) = ITEMS[iid]
-    page = Image.open(REF + fn).convert('RGB').resize(PAGE, Image.LANCZOS)
-    small = page.resize((int(PAGE[0] * Q), int(PAGE[1] * Q)), Image.LANCZOS)
+    page = Image.open(fn if os.path.exists(fn) else REF + fn).convert('RGB')   # 用原圖自己的尺寸，不強制縮到 1586×992
+    small = page.resize((int(page.width * Q), int(page.height * Q)), Image.LANCZOS)
     t = warm(np.asarray(small).astype(np.float32) / 255)
     H, W = t.shape
     x0, y0 = max(0, int(round(x * Q))), max(0, int(round(y * Q)))
@@ -170,13 +183,13 @@ def render(iid, tag, page, t, pieces, rect, cands):
     x0, y0, x1, y1 = rect
     X0, Y0, X1, Y1 = [int(v / Q) for v in rect]
     crop = page.crop((X0, Y0, X1, Y1))
-    canvas = Image.new('RGBA', PAGE, (10, 8, 40, 255))
+    canvas = Image.new('RGBA', page.size, (10, 8, 40, 255))
     cc = np.zeros(t.shape, bool)
     for p in pieces:
         b = p['b']; c = cands[b['ci']]
         _, im = transform(c, b['wp'], b['flip'], b['rot'])
         big = im.resize((int(im.width / Q), int(im.height / Q)), Image.LANCZOS)
-        layer = Image.new('RGBA', PAGE, (0, 0, 0, 0))
+        layer = Image.new('RGBA', page.size, (0, 0, 0, 0))
         layer.paste(big, (int(p['ox'] / Q), int(p['oy'] / Q)), big)
         canvas.alpha_composite(layer)
         xx0, yy0, sub = p['placed']
@@ -184,7 +197,7 @@ def render(iid, tag, page, t, pieces, rect, cands):
     ov = np.zeros(t.shape + (3,), np.uint8)
     tb = t > 0.5
     ov[tb & ~cc] = (255, 60, 60); ov[cc & ~tb] = (60, 255, 60); ov[tb & cc] = (255, 255, 60)
-    ovi = Image.fromarray(ov).resize(PAGE, Image.NEAREST).crop((X0, Y0, X1, Y1))
+    ovi = Image.fromarray(ov).resize(page.size, Image.NEAREST).crop((X0, Y0, X1, Y1))
     panels = [crop, canvas.convert('RGB').crop((X0, Y0, X1, Y1)), ovi]
     sc = min(1.0, 700 / crop.width)
     ims = [p.resize((max(1, int(p.width * sc)), max(1, int(p.height * sc)))) for p in panels]
@@ -198,6 +211,9 @@ def render(iid, tag, page, t, pieces, rect, cands):
 if __name__ == '__main__':
     os.makedirs('shots_all/reuse', exist_ok=True)
     ids = sys.argv[1:] or list(ITEMS)
+    for _i in ids:
+        if _i not in ITEMS:
+            ITEMS[_i] = spec_item(_i)
     cands = load_candidates()
     print(len(cands), '個候選素材', flush=True)
     banks = {'strict': build_bank(cands, STRICT), 'loose': build_bank(cands, LOOSE)}
