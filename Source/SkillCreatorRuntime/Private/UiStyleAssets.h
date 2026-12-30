@@ -67,7 +67,7 @@ namespace UiStyle
 
     /**
      * Style A 按鈕／頁籤的材質筆刷（M_UI_EnergyBtn，算式見 scripts/ui-proc/btn_proto.py）。
-     * Preset：0 副按鈕 1 副按鈕 hover 2 副按鈕 pressed 3 選中頁籤 4 未選頁籤 5 主按鈕（確認／進入）。找不到材質回傳 false。
+     * Preset：0 副按鈕 1 副按鈕 hover 2 副按鈕 pressed 3 選中頁籤 4 未選頁籤 5 主按鈕 6 選中頁籤（帶淡橘輪廓，A15）（確認／進入）。找不到材質回傳 false。
      */
     inline bool EnergyBrush(UObject* Outer, FVector2D Size, int32 Preset, FSlateBrush& Out)
     {
@@ -77,12 +77,14 @@ namespace UiStyle
         auto S = [&](const TCHAR* N, float V) { D->SetScalarParameterValue(N, V); };
         auto C = [&](const TCHAR* N, float R, float G, float B) { D->SetVectorParameterValue(N, FLinearColor(R, G, B, 1.f)); };
         S(TEXT("SizeX"), Size.X); S(TEXT("SizeY"), Size.Y);
-        const bool bTab = Preset == 3 || Preset == 4;
+        const bool bTab = Preset == 3 || Preset == 4 || Preset == 6;
         if (bTab)
         {
             S(TEXT("Radius"), 8.f); S(TEXT("OutlineW"), 0.f); S(TEXT("InnerStr"), 0.f);
             C(TEXT("FillTop"), 0.15f, 0.09f, 0.38f); C(TEXT("FillBottom"), 0.14f, 0.08f, 0.34f);
-            S(TEXT("FillA"), Preset == 3 ? 0.55f : 0.10f);
+            S(TEXT("FillA"), Preset == 4 ? 0.10f : 0.55f);
+            if (Preset == 6)   // A15 選中頁籤：外圍一圈很淡的橘色圓角輪廓（v9 A15 #6）
+            { S(TEXT("Radius"), 22.f); S(TEXT("OutlineW"), 1.0f); S(TEXT("OutlineA"), 0.45f); C(TEXT("OutlineTop"), 1.f, 0.62f, 0.38f); C(TEXT("OutlineBottom"), 1.f, 0.62f, 0.38f); }
             if (Preset == 4) { C(TEXT("FillTop"), 0.10f, 0.07f, 0.30f); C(TEXT("FillBottom"), 0.09f, 0.06f, 0.26f); }
             else
             {

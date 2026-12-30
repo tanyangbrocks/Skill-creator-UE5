@@ -556,7 +556,7 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         FSlateBrush TabMatBrush; bool bTabMat = false;
         {   // 頁籤材質（M_UI_EnergyBtn）：選中＝柔亮橘色底光＋底部暖霧；未選＝暗靛膜。尺寸依字數估
             const FVector2D Sz(((i == 0 || i == 2) ? 6 : 4) * 17.f + 44.f, 42.f);
-            bTabMat = UiStyle::EnergyBrush(this, Sz, bActive ? 3 : 4, TabMatBrush);
+            bTabMat = UiStyle::EnergyBrush(this, Sz, bActive ? (CurrentPage == EPage::SpellEditor ? 6 : 3) : 4, TabMatBrush);
         }
         {   // 選中頁籤：粗亮橘光帶（圓角＋外暈），位置在文字正下方（v9 A14 #4：橘色下劃筆）
             FSlateBrush Bar;

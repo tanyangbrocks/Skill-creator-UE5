@@ -472,8 +472,8 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
     CreateBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnCharCreateNavClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(140.f);
-    BtnSize->SetHeightOverride(40.f);
+    BtnSize->SetWidthOverride(152.f);
+    BtnSize->SetHeightOverride(50.f);
     BtnSize->SetContent(CreateBtn);
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
