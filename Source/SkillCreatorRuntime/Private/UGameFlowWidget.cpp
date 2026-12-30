@@ -121,6 +121,22 @@ namespace
         return C;
     }
 
+    // 輸入欄框：膠囊形暗底＋細粉紫邊＋淡外暈（EnergyBrush 副按鈕款），文字內縮；找不到材質就原樣回傳輸入欄（示意圖 A_07 #輸入欄）
+    UWidget* FieldFrame(UWidgetTree* Tree, UObject* Outer, UWidget* Input, FVector2D Size)
+    {
+        FSlateBrush B;
+        if (!UiStyle::EnergyBrush(Outer, Size, 0, B)) return Input;
+        USizeBox* Box = Tree->ConstructWidget<USizeBox>();
+        Box->SetWidthOverride(Size.X); Box->SetHeightOverride(Size.Y);
+        UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
+        Box->SetContent(Ov);
+        UImage* Bg = Tree->ConstructWidget<UImage>();
+        Bg->SetBrush(B); Bg->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Ov->AddChildToOverlay(Bg);
+        if (UOverlaySlot* S = Ov->AddChildToOverlay(Input)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(22.f, 0.f, 22.f, 0.f)); }
+        return Box;
+    }
+
     UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift, int32 RibbonKind = 0)
     {
         UOverlay* Stack = Tree->ConstructWidget<UOverlay>();
@@ -560,16 +576,16 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
 
     // 「創建世界」按鈕（對應 Godot createBtn，GameFlowUI.cs:334-337，左下角）
     UButton* CreateBtn = WidgetTree->ConstructWidget<UButton>();
-    CreateBtn->SetBackgroundColor(FLinearColor(0.22f, 0.22f, 0.32f, 1.f));
+    CreateBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 48.f), true));
     UTextBlock* CreateTxt = WidgetTree->ConstructWidget<UTextBlock>();
     CreateTxt->SetText(FText::FromString(TEXT("創建世界")));
     CreateBtn->AddChild(CreateTxt);
     CreateBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateNavClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(140.f);
-    BtnSize->SetHeightOverride(40.f);
-    BtnSize->SetContent(CreateBtn);
+    BtnSize->SetWidthOverride(170.f);
+    BtnSize->SetHeightOverride(48.f);
+    BtnSize->SetContent(WispWrap(WidgetTree, CreateBtn, 170.f, 48.f));
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Left);
@@ -616,8 +632,8 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     WorldNameInput = WidgetTree->ConstructWidget<UEditableText>();
     WorldNameInput->SetHintText(FText::FromString(TEXT("新世界")));
-    if (UHorizontalBoxSlot* S = NameRow->AddChildToHorizontalBox(WorldNameInput))
-        S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    if (UHorizontalBoxSlot* S = NameRow->AddChildToHorizontalBox(FieldFrame(WidgetTree, this, WorldNameInput, FVector2D(520.f, 44.f))))
+        S->SetVerticalAlignment(VAlign_Center);
 
     // 種子碼輸入列
     UHorizontalBox* SeedRow = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -631,8 +647,8 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     WorldSeedInput = WidgetTree->ConstructWidget<UEditableText>();
     WorldSeedInput->SetHintText(FText::FromString(TEXT("留空則隨機生成")));
-    if (UHorizontalBoxSlot* S = SeedRow->AddChildToHorizontalBox(WorldSeedInput))
-        S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    if (UHorizontalBoxSlot* S = SeedRow->AddChildToHorizontalBox(FieldFrame(WidgetTree, this, WorldSeedInput, FVector2D(520.f, 44.f))))
+        S->SetVerticalAlignment(VAlign_Center);
 
     // 彈性空白：把下面的確認鈕推到畫面最底，理由同 BuildCharCreateScreen()
     USpacer* FillSpacer = WidgetTree->ConstructWidget<USpacer>();

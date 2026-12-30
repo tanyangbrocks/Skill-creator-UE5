@@ -105,7 +105,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
     }
     case Divider:
     {
-        Line(FVector2f(S.X * 0.5f, 0.f), FVector2f(S.X * 0.5f, S.Y), 1.f, 1.f);
+        Line(FVector2f(S.X * 0.5f, 0.f), FVector2f(S.X * 0.5f, S.Y), 1.f, 0.7f);
         break;
     }
     case WaveMesh:

@@ -152,6 +152,12 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
     { Ring2->SetVisibility(ESlateVisibility::HitTestInvisible); Ring2->SetColorAndOpacity(FLinearColor(1.f, 0.85f, 0.95f, 0.55f)); Add(Ring2, Art * 1.02f); }
     if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_stars"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
     { Stars->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Stars, Art); }
+    if (UImage* Curl = UiStyle::TexImage(WidgetTree, TEXT("A_v3_tab_upper"), FVector2D(Art * 0.30f, Art * 0.17f)))   // 球右上的橘色小捲（檢查表 A15 #30）
+    {
+        Curl->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(Curl)))
+        { S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f)); S->SetAlignment(FVector2D(0.5f, 0.5f)); S->SetPosition(FVector2D(Art * 0.27f, -Art * 0.36f)); S->SetSize(FVector2D(Art * 0.30f, Art * 0.17f)); }
+    }
     if (bPlus)
     {
         const float Ps = Art * 128.f / 600.f * 1.0f;   // 加號縮小（檢查表 A15 #29：原本過大）

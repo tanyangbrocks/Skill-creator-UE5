@@ -220,7 +220,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
             UUiGeoDecoWidget* Dv = CreateWidget<UUiGeoDecoWidget>(this, UUiGeoDecoWidget::StaticClass());
             if (Dv)
             {
-                Dv->Setup(UUiGeoDecoWidget::Divider, FLinearColor(0.72f, 0.60f, 0.95f, 0.55f));
+                Dv->Setup(UUiGeoDecoWidget::Divider, FLinearColor(0.88f, 0.52f, 0.82f, 0.6f));   // 粉紫，不偏灰（檢查表 A14 #15-17）
                 auto* DB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
                 DB->SetWidthOverride(2.f); DB->SetHeightOverride(30.f); DB->SetContent(Dv);
                 auto* HS = Cast<UHorizontalBoxSlot>(HBox->AddChild(DB));
