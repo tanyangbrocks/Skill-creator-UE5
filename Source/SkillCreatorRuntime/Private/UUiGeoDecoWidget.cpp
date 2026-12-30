@@ -39,6 +39,18 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
         FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, C, true, W);
     };
 
+    // 發光節點：暖橘亮點＋兩圈淡暈（示意圖 A14/A15 幾何頂點）
+    auto Node = [&](const FVector2f& P, float R)
+    {
+        const FLinearColor Warm(1.f, 0.62f, 0.38f, 1.f);
+        for (int32 k = 3; k >= 1; --k)
+        {
+            TArray<FVector2f> Pts; Pts.Add(P); Pts.Add(P + FVector2f(0.6f, 0.f));
+            FLinearColor C = Warm; C.A = (k == 1 ? 0.95f : 0.16f / k);
+            FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, C, true, R * (k == 1 ? 1.f : 2.2f * k));
+        }
+    };
+
     switch (Kind)
     {
     case Particles:
@@ -49,7 +61,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
         {
             const FVector2f P(S.X * R.FRand(), S.Y * R.FRand());
             const float Tw = 0.5f + 0.5f * FMath::Sin(T * (0.4f + R.FRand()) + R.FRand() * 6.f);
-            Line(P, P + FVector2f(0.8f, 0.f), 0.35f + 0.65f * Tw, 1.6f + R.FRand() * 1.4f);
+            Line(P, P + FVector2f(0.8f, 0.f), 0.55f + 0.45f * Tw, 2.4f + R.FRand() * 2.0f);   // 星點加亮加大（檢查表 A15 #40）
         }
         break;
     }
@@ -62,7 +74,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
         for (int32 i = 0; i < N; ++i)
         {
             const float a0 = 2.f * PI * i / N, a1 = 2.f * PI * (i + 1) / N;
-            Line(Ell(0.49f, 0.49f, 0.5f, a0), Ell(0.49f, 0.49f, 0.5f, a1), 0.9f, 1.f);
+            Line(Ell(0.49f, 0.49f, 0.5f, a0), Ell(0.49f, 0.49f, 0.5f, a1), 1.f, 1.6f);
         }
         for (int32 k = -3; k <= 3; ++k)
         {   // 緯圈
@@ -71,7 +83,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
             {
                 const float a0 = 2.f * PI * i / 64, a1 = 2.f * PI * (i + 1) / 64;
                 const float front = FMath::Sin((a0 + a1) * 0.5f) > 0.f ? 0.7f : 0.25f;
-                Line(Ell(rx, 0.055f, cy, a0), Ell(rx, 0.055f, cy, a1), front * 0.7f, 0.8f);
+                Line(Ell(rx, 0.055f, cy, a0), Ell(rx, 0.055f, cy, a1), front * 1.f, 1.2f);
             }
         }
         for (int32 k = 0; k < 7; ++k)
@@ -80,7 +92,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
             for (int32 i = 0; i < 64; ++i)
             {
                 const float a0 = 2.f * PI * i / 64, a1 = 2.f * PI * (i + 1) / 64;
-                Line(Ell(rx, 0.49f, 0.5f, a0), Ell(rx, 0.49f, 0.5f, a1), 0.5f, 0.8f);
+                Line(Ell(rx, 0.49f, 0.5f, a0), Ell(rx, 0.49f, 0.5f, a1), 0.75f, 1.1f);
             }
         }
         break;
@@ -114,7 +126,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
             for (int32 i = 0; i < NU; ++i)
             {
                 const float u0 = float(i) / NU, u1 = float(i + 1) / NU;
-                Line(P(u0, v), P(u1, v), Env((u0 + u1) * 0.5f, v), 0.8f);
+                { const float E = Env((u0 + u1) * 0.5f, v); Line(P(u0, v), P(u1, v), E * 0.22f, 3.2f); Line(P(u0, v), P(u1, v), E * 0.5f, 0.7f); }
             }
         }
         for (int32 i = 0; i <= NU; i += 2)
@@ -123,7 +135,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
             for (int32 j = 0; j < NV; ++j)
             {
                 const float v0 = float(j) / NV, v1 = float(j + 1) / NV;
-                Line(P(u, v0), P(u, v1), Env(u, (v0 + v1) * 0.5f) * 0.8f, 0.8f);
+                { const float E = Env(u, (v0 + v1) * 0.5f); Line(P(u, v0), P(u, v1), E * 0.18f, 3.f); Line(P(u, v0), P(u, v1), E * 0.4f, 0.7f); }
             }
         }
         break;
@@ -143,7 +155,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
             for (int32 a = 0; a < 4; ++a) for (int32 b = a + 1; b < 4; ++b) E.Add({a, b});
         }
         for (auto& e : E) Line(Proj(V[e.Key], Yaw, 0.35f, S), Proj(V[e.Value], Yaw, 0.35f, S), 0.9f, 1.f);
-        for (auto& v : V) Line(Proj(v, Yaw, 0.35f, S), Proj(v, Yaw, 0.35f, S) + FVector2f(0.8f, 0.f), 1.f, 2.2f);
+        for (auto& v : V) Node(Proj(v, Yaw, 0.35f, S), 3.4f);
         break;
     }
     case TiltedRing:
@@ -158,16 +170,16 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
         for (int32 i = 0; i < N; ++i)
         {
             const float a0 = 2.f * PI * i / N, a1 = 2.f * PI * (i + 1) / N;
-            Line(Pt(a0), Pt(a1), 0.55f + 0.45f * FMath::Sin(a0 + 0.8f), 1.f);
+            { const float Al = 0.55f + 0.45f * FMath::Sin(a0 + 0.8f); Line(Pt(a0), Pt(a1), Al * 0.25f, 3.f); Line(Pt(a0), Pt(a1), Al, 1.1f); }
         }
         const FVector2f Dot = Pt(T * Spin * 2.f);
-        Line(Dot, Dot + FVector2f(0.8f, 0.f), 1.f, 3.f);
+        Node(Dot, 4.f);
         break;
     }
     case Diamond:
     {
         // 菱片：薄菱形＋兩條對角線，緩慢左右傾
-        const float Sk = FMath::Sin(T * Spin) * 0.08f;
+        const float Sk = -0.16f + FMath::Sin(T * Spin) * 0.03f;   // 上端偏左、下端偏右＝向右下斜（檢查表 A15 #36）
         const FVector2f A(S.X * (0.5f + Sk), 0.04f * S.Y), B(S.X * 0.96f, S.Y * 0.5f), C(S.X * (0.5f - Sk), S.Y * 0.96f), D(S.X * 0.04f, S.Y * 0.5f);
         Line(A, B, 1.f, 1.f); Line(B, C, 1.f, 1.f); Line(C, D, 1.f, 1.f); Line(D, A, 1.f, 1.f);
         Line(A, C, 0.45f, 0.8f); Line(B, D, 0.45f, 0.8f);

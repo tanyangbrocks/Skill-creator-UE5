@@ -102,7 +102,26 @@ namespace
         float EmblemOpacity = 1.f;
     };
 
-    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift, bool bRibbon = false)
+    // GPT 流帶包 v1 的主按鈕筆勢：左筆勢錨點(24,68)、右筆勢錨點(94,76)，對高 72 的按鈕貼到 (6,58)、(W-14,66)（INTEGRATION.md §6），依高度等比縮放
+    UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H)
+    {
+        UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v1"), FVector2D(125.f, 96.f) * (H / 72.f));
+        UImage* R = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_right_v1"), FVector2D(118.f, 96.f) * (H / 72.f));
+        if (!L || !R) return Btn;
+        UCanvasPanel* C = Tree->ConstructWidget<UCanvasPanel>();
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C->AddChild(Btn))) { S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f)); S->SetOffsets(FMargin(0.f)); }
+        const float k = H / 72.f;
+        auto Put = [&](UImage* I, float X, float Y, FVector2D Sz)
+        {
+            I->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C->AddChild(I))) { S->SetAutoSize(false); S->SetPosition(FVector2D(X, Y)); S->SetSize(Sz); S->SetZOrder(2); }
+        };
+        Put(L, (6.f - 24.f) * k, (58.f - 68.f) * k, FVector2D(125.f, 96.f) * k);
+        Put(R, W - (14.f + 94.f) * k, (66.f - 76.f) * k, FVector2D(118.f, 96.f) * k);
+        return C;
+    }
+
+    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift, int32 RibbonKind = 0)
     {
         UOverlay* Stack = Tree->ConstructWidget<UOverlay>();
         auto Add = [&](UWidget* W, float AX, float AY, float Period, float Phase, float Rot, float Sc)
@@ -181,15 +200,19 @@ namespace
             UImage* Rg = UiStyle::RuyiLayer(Tree, Outer, FName(D.Right), D.RightSize, 0.7f, 1.3f);
             AddLayer(Rg, HAlign_Right, VAlign_Bottom); Add(Rg, 20.f, 9.f, 23.f, 2.1f, 0.4f, 0.015f);
         }
-        if (bRibbon)
+        if (RibbonKind > 0)
         {   // GPT 流帶零件 v1（未驗收）：A07 路徑，身條＋單捲頭；紫紗淡款墊底
+            // 紫紗淡款墊在流帶下方（INTEGRATION.md §5：先只放淡款）
+            if (UImage* Veil = UiStyle::StripFlowLayer(Tree, Outer, TEXT("R_veil_light_v1"), FVector2D(1920.f, 300.f), 1.0f, 0.3f, 0.85f, 0.02f, 0.f))
+                AddLayer(Veil, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 40.f));
             UUiRibbonWidget* Rb = CreateWidget<UUiRibbonWidget>(Cast<UUserWidget>(Outer), UUiRibbonWidget::StaticClass());
             if (Rb)
             {
                 UUiRibbonWidget::FConfig C;
                 const float P[][2] = { {0,668},{50,697},{98,750},{86,792},{125,828},{205,846},{268,905},{340,944},{450,952},{560,935},{650,940},{730,938} };
                 for (auto& Q : P) C.Pts.Add(FVector2f(Q[0], Q[1]));
-                C.BodyKey = TEXT("R_body_med_v1"); C.HeadKey = TEXT("R_head_single_v1");
+                C.BodyKey = TEXT("R_body_med_v1"); C.HeadKey = RibbonKind == 2 ? TEXT("R_head_double_v1") : TEXT("R_head_single_v1");
+                if (RibbonKind == 2) C.HeadEntry = FVector2f(0.f, 590.f);
                 Rb->Setup(C);
                 AddLayer(Rb, HAlign_Fill, VAlign_Fill);
             }
@@ -444,7 +467,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(330.f);
     BtnSize->SetHeightOverride(72.f);
-    BtnSize->SetContent(EnterBtn);
+    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 330.f, 72.f));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -553,7 +576,7 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
         S->SetPadding(FMargin(20.f, 8.f, 0.f, 16.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true }, DriftLayers);
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_2_v1"), TEXT("A_corner_right_1_v1"), false, true, true, true }, DriftLayers, 2);
 }
 
 // ── 世界創建畫面（對應 Godot BuildWorldCreateScreen，GameFlowUI.cs:403-481）─────────
@@ -627,14 +650,14 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(300.f);
     BtnSize->SetHeightOverride(68.f);
-    BtnSize->SetContent(ConfirmBtn);
+    BtnSize->SetContent(WispWrap(WidgetTree, ConfirmBtn, 300.f, 68.f));
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Right);
         S->SetPadding(FMargin(0.f, 0.f, 20.f, 0.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers, true);
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers, 1);
 }
 
 void UGameFlowWidget::ShowScreen(UWidget* Target)

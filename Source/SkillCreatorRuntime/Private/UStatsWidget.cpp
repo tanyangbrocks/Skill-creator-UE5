@@ -23,9 +23,9 @@ void UStatsWidget::NativeOnInitialized()
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     {   // A_14：圓角半透明框＋淡橘細邊
         FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(10, 9, 44, 215)));
-        B.OutlineSettings.CornerRadii = FVector4(16.f, 16.f, 16.f, 16.f);
+        B.OutlineSettings.CornerRadii = FVector4(22.f, 22.f, 22.f, 22.f);
         B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-        B.OutlineSettings.Color = FSlateColor(FLinearColor(1.f, 0.55f, 0.50f, 0.85f)); B.OutlineSettings.Width = 1.6f;   // 示意圖：粉橘光邊
+        B.OutlineSettings.Color = FSlateColor(FLinearColor(0.78f, 0.45f, 0.95f, 0.9f)); B.OutlineSettings.Width = 2.0f;   // 示意圖：圓角紫粉柔光邊（檢查表 A14 #18）
         Panel->SetBrush(B);
     }
     Panel->SetPadding(FMargin(18.f, 14.f));
@@ -61,7 +61,7 @@ void UStatsWidget::NativeOnInitialized()
         FSlateFontInfo F = ContentLabel->GetFont();
         F = UiStyle::SerifFont(12, F);
         ContentLabel->SetFont(F);
-        ContentLabel->SetAutoWrapText(true);
+        ContentLabel->SetAutoWrapText(false);   // 示意圖裝備行不折行（檢查表 A14 #26）
         ContentLabel->SetLineHeightPercentage(0.78f);   // 示意圖行距較緊（約 12px／15px）
     }
     ContentLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.85f, 0.90f)));
@@ -86,7 +86,7 @@ void UStatsWidget::Refresh(const FCharacterStats& Stats, float Hp, float MaxHp,
     float TotalMp = MaxMp;   // 呼叫端傳進來的 MaxMp 已含裝備 MP 加成（ASkillCreatorCharacter::GetMaxMp，2026-12-25）
 
     FString Text =
-        FString::Printf(TEXT("═══ 角色數值 [C 關閉] ═══\n")) +
+        FString::Printf(TEXT("=== 角色數值 [C 開關] ===\n")) +
         FString::Printf(TEXT("【LV %d  %s】\n"), Level, *TierName) +
         FString::Printf(TEXT("[生命/法力]\n")) +
         FString::Printf(TEXT("  HP %.0f  MP %.0f（裝備+%.0f）\n"), MaxHp, TotalMp, Equip ? Equip->GetTotalMpBonus() : 0.f) +

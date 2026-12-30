@@ -148,13 +148,15 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
     UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art, Art));
     Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
     Add(Ring, Art);
+    if (UImage* Ring2 = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art * 1.02f, Art * 1.02f)))   // 疊第二層加亮環（檢查表 A15 #27/#28：環偏細偏暗）
+    { Ring2->SetVisibility(ESlateVisibility::HitTestInvisible); Ring2->SetColorAndOpacity(FLinearColor(1.f, 0.85f, 0.95f, 0.55f)); Add(Ring2, Art * 1.02f); }
     if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_stars"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
     { Stars->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Stars, Art); }
     if (bPlus)
     {
-        const float Ps = Art * 128.f / 600.f * 1.5f;
+        const float Ps = Art * 128.f / 600.f * 1.0f;   // 加號縮小（檢查表 A15 #29：原本過大）
         if (UImage* P = UiStyle::TexImage(WidgetTree, TEXT("A_orb_plus_v2"), FVector2D(Ps, Ps)))
-        { P->SetVisibility(ESlateVisibility::HitTestInvisible); Add(P, Ps); }
+        { P->SetVisibility(ESlateVisibility::HitTestInvisible); P->SetColorAndOpacity(FLinearColor(1.f, 0.88f, 0.72f, 0.95f)); Add(P, Ps); }
     }
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(Btn)))
     { S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f)); S->SetOffsets(FMargin(0.f)); }

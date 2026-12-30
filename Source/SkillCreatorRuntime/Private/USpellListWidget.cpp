@@ -38,11 +38,11 @@ static constexpr int32 GMaxGroups     =   5;
 static FButtonStyle DotStyle(bool bActive)
 {
     FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox;
-    B.TintColor = FSlateColor(bActive ? FLinearColor(1.f, 0.55f, 0.30f, 0.16f) : FLinearColor(0.08f, 0.06f, 0.22f, 0.35f));
+    B.TintColor = FSlateColor(bActive ? FLinearColor(1.f, 0.55f, 0.30f, 0.30f) : FLinearColor(0.06f, 0.03f, 0.20f, 0.55f));
     B.OutlineSettings.CornerRadii = FVector4(8.f, 8.f, 8.f, 8.f);
     B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-    B.OutlineSettings.Color = FSlateColor(bActive ? FLinearColor(1.f, 0.62f, 0.38f, 1.f) : FLinearColor(0.72f, 0.62f, 0.95f, 0.65f));
-    B.OutlineSettings.Width = 1.3f;
+    B.OutlineSettings.Color = FSlateColor(bActive ? FLinearColor(1.f, 0.68f, 0.40f, 1.f) : FLinearColor(0.82f, 0.45f, 0.78f, 0.7f));   // 未選：低亮紫紅；選中：亮橘（檢查表 A15 #21-25）
+    B.OutlineSettings.Width = bActive ? 2.2f : 1.3f;
     FButtonStyle St; St.SetNormal(B); St.SetHovered(B); St.SetPressed(B); St.NormalPadding = FMargin(0.f); St.PressedPadding = FMargin(0.f);
     return St;
 }
