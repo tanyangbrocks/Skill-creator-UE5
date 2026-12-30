@@ -19,6 +19,26 @@ void UStatsWidget::NativeOnInitialized()
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
 
+    // 外框柔光（檢查表 A14 #18）：面板後方疊三圈逐漸變淡的圓角紫粉細框，由內向外擴 3／6／9 px
+    for (int32 k = 3; k >= 1; --k)
+    {
+        UBorder* Glow = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+        FSlateBrush G; G.DrawAs = ESlateBrushDrawType::RoundedBox; G.TintColor = FSlateColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
+        const float R = 22.f + 3.f * k;
+        G.OutlineSettings.CornerRadii = FVector4(R, R, R, R);
+        G.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        G.OutlineSettings.Color = FSlateColor(FLinearColor(0.78f, 0.42f, 0.95f, 0.26f / k));
+        G.OutlineSettings.Width = 3.f;
+        Glow->SetBrush(G);
+        Glow->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Root->AddChild(Glow);
+        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Glow->Slot))
+        {
+            S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.51f));
+            S->SetOffsets(FMargin(6.f - 3.f * k, 12.f - 3.f * k, -3.f * k, -3.f * k));
+            S->SetAutoSize(false);
+        }
+    }
     // 左上角面板（自動高度）
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
     {   // A_14：圓角半透明框＋淡橘細邊

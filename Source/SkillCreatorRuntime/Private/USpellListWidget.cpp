@@ -47,6 +47,15 @@ static FButtonStyle DotStyle(bool bActive)
     return St;
 }
 
+// A15 技能槽：優先用材質（選中亮橘框＋外暈、未選低亮紫紅邊）；找不到材質退回 DotStyle
+static FButtonStyle DotStyleFor(UObject* Outer, bool bActive)
+{
+    FSlateBrush B;
+    if (!UiStyle::EnergyBrush(Outer, FVector2D(38.f, 38.f), bActive ? 7 : 8, B)) return DotStyle(bActive);
+    FButtonStyle St; St.SetNormal(B); St.SetHovered(B); St.SetPressed(B); St.NormalPadding = FMargin(0.f); St.PressedPadding = FMargin(0.f);
+    return St;
+}
+
 // ─── 工具 ────────────────────────────────────────────────────────────────────
 
 // 2026-12-27：新技能面板（節點圖）存出來的技能沒有舊式插槽（Slots 為空），FSpellArray::IsValid() 會判定為空，
@@ -206,7 +215,7 @@ void USpellListWidget::BuildLayout()
         for (int32 gi = 0; gi < GMaxGroups; ++gi)
         {
             UButton* Dot = WidgetTree->ConstructWidget<UButton>();
-            Dot->SetStyle(DotStyle(false));
+            Dot->SetStyle(DotStyleFor(this, false));
 
             UTextBlock* Num = WidgetTree->ConstructWidget<UTextBlock>();
             Num->SetText(FText::FromString(FString::FromInt(gi + 1)));
@@ -226,13 +235,13 @@ void USpellListWidget::BuildLayout()
             }
 
             USizeBox* DotSize = WidgetTree->ConstructWidget<USizeBox>();
-            DotSize->SetWidthOverride (28.f);
-            DotSize->SetHeightOverride(28.f);
+            DotSize->SetWidthOverride (38.f);   // 28 + 外暈留邊 5×2（EnergyBrush Inset 5）
+            DotSize->SetHeightOverride(38.f);
             DotSize->SetContent(Dot);
 
             if (UHorizontalBoxSlot* S = DotBox->AddChildToHorizontalBox(DotSize))
             {
-                S->SetPadding(FMargin(0.f, 0.f, 4.f, 0.f));
+                S->SetPadding(FMargin(0.f));
                 S->SetVerticalAlignment(VAlign_Center);
             }
             GroupDotButtons[gi] = Dot;
@@ -492,7 +501,7 @@ void USpellListWidget::RefreshGroupDots()
     for (int32 gi = 0; gi < GMaxGroups; ++gi)
     {
         if (!GroupDotButtons.IsValidIndex(gi) || !GroupDotButtons[gi]) continue;
-        GroupDotButtons[gi]->SetStyle(DotStyle(gi == Active));
+        GroupDotButtons[gi]->SetStyle(DotStyleFor(this, gi == Active));
     }
 }
 

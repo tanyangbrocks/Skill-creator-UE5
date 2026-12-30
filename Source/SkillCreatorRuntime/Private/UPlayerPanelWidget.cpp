@@ -202,7 +202,12 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
         if (S) { S->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); S->SetHorizontalAlignment(HAlign_Fill); }
     }
     auto* HdrBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    HdrBorder->SetBrushColor(kHeaderBg);
+    {   // 頁首帶頂緣與面板外框的圓角連續（檢查表 A14／A15 #3：頂緣不可是方角）
+        FSlateBrush HB; HB.DrawAs = ESlateBrushDrawType::RoundedBox; HB.TintColor = FSlateColor(kHeaderBg);
+        HB.OutlineSettings.CornerRadii = FVector4(26.f, 26.f, 0.f, 0.f);   // 左上、右上、右下、左下
+        HB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        HdrBorder->SetBrush(HB);
+    }
     HdrBorder->SetPadding(FMargin(0.f));
     NHBox_SizeBox->SetContent(HdrBorder);
     NormalHeaderBox = NHBox_SizeBox;
@@ -396,7 +401,12 @@ void UPlayerPanelWidget::BuildPageHeader(UVerticalBox* Root)
         if (S) { S->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); S->SetHorizontalAlignment(HAlign_Fill); }
     }
     auto* HdrBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    HdrBorder->SetBrushColor(kHeaderBg);
+    {   // 頁首帶頂緣與面板外框的圓角連續（檢查表 A14／A15 #3：頂緣不可是方角）
+        FSlateBrush HB; HB.DrawAs = ESlateBrushDrawType::RoundedBox; HB.TintColor = FSlateColor(kHeaderBg);
+        HB.OutlineSettings.CornerRadii = FVector4(26.f, 26.f, 0.f, 0.f);   // 左上、右上、右下、左下
+        HB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        HdrBorder->SetBrush(HB);
+    }
     HdrBorder->SetPadding(FMargin(12.f, 0.f));
     PHBox_SizeBox->SetContent(HdrBorder);
     PageHeaderBox = PHBox_SizeBox;

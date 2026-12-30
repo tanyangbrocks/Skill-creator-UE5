@@ -67,7 +67,7 @@ namespace UiStyle
 
     /**
      * Style A 按鈕／頁籤的材質筆刷（M_UI_EnergyBtn，算式見 scripts/ui-proc/btn_proto.py）。
-     * Preset：0 副按鈕 1 副按鈕 hover 2 副按鈕 pressed 3 選中頁籤 4 未選頁籤 5 主按鈕 6 選中頁籤（帶淡橘輪廓，A15）（確認／進入）。找不到材質回傳 false。
+     * Preset：0 副按鈕 1 副按鈕 hover 2 副按鈕 pressed 3 選中頁籤 4 未選頁籤 5 主按鈕 6 選中頁籤（帶淡橘輪廓，A15）（確認／進入） 7 技能槽選中 8 技能槽未選 9 標題進入遊戲（灰綠底）。找不到材質回傳 false。
      */
     inline bool EnergyBrush(UObject* Outer, FVector2D Size, int32 Preset, FSlateBrush& Out)
     {
@@ -92,13 +92,30 @@ namespace UiStyle
                 S(TEXT("HazeStr"), 0.38f); S(TEXT("HazeH"), 0.6f);
             }
         }
-        else if (Preset == 5)
+        else if (Preset == 5 || Preset == 9)
         {
             S(TEXT("Radius"), 40.f); S(TEXT("Inset"), 10.f); S(TEXT("OutlineW"), 1.6f); S(TEXT("OutlineA"), 1.f); S(TEXT("FillA"), 0.96f);
             C(TEXT("OutlineTop"), 1.f, 0.62f, 0.66f); C(TEXT("OutlineBottom"), 1.f, 0.55f, 0.42f);
             C(TEXT("FillTop"), 0.014f, 0.005f, 0.055f); C(TEXT("FillBottom"), 0.026f, 0.006f, 0.055f);   // 向量參數是線性色，暗靛底要用很小的值
             C(TEXT("InnerColor"), 0.95f, 0.38f, 0.42f); S(TEXT("InnerW"), 7.f); S(TEXT("InnerStr"), 0.55f);
             C(TEXT("OuterColor"), 1.f, 0.45f, 0.40f); S(TEXT("OuterW"), 9.f); S(TEXT("OuterStr"), 0.6f);
+            if (Preset == 9)   // 標題「進入遊戲」：示意圖底色是偏灰綠半透明，邊為金橘細線（A_01）
+            {
+                S(TEXT("FillA"), 0.82f); S(TEXT("Radius"), 14.f); S(TEXT("OutlineW"), 1.3f);
+                C(TEXT("FillTop"), 0.042f, 0.075f, 0.066f); C(TEXT("FillBottom"), 0.030f, 0.056f, 0.052f);
+                C(TEXT("OutlineTop"), 1.f, 0.72f, 0.42f); C(TEXT("OutlineBottom"), 1.f, 0.60f, 0.34f);
+                S(TEXT("InnerStr"), 0.25f); S(TEXT("OuterStr"), 0.45f);
+            }
+        }
+        else if (Preset == 7 || Preset == 8)
+        {   // A15 技能槽：7 選中（亮橘框帶外暈）、8 未選（低亮紫紅細邊、無外暈）；Inset 5 留給外暈
+            const bool bOn = Preset == 7;
+            S(TEXT("Radius"), 8.f); S(TEXT("Inset"), 5.f); S(TEXT("OutlineW"), bOn ? 1.8f : 1.1f); S(TEXT("OutlineA"), 1.f);
+            S(TEXT("FillA"), bOn ? 0.80f : 0.70f);
+            if (bOn) { C(TEXT("FillTop"), 0.060f, 0.018f, 0.075f); C(TEXT("FillBottom"), 0.050f, 0.014f, 0.070f); C(TEXT("OutlineTop"), 1.f, 0.62f, 0.30f); C(TEXT("OutlineBottom"), 1.f, 0.52f, 0.28f); }
+            else { C(TEXT("FillTop"), 0.010f, 0.006f, 0.050f); C(TEXT("FillBottom"), 0.010f, 0.006f, 0.050f); C(TEXT("OutlineTop"), 0.50f, 0.18f, 0.36f); C(TEXT("OutlineBottom"), 0.50f, 0.18f, 0.36f); }
+            C(TEXT("OuterColor"), 1.f, 0.50f, 0.22f); S(TEXT("OuterW"), 5.f); S(TEXT("OuterStr"), bOn ? 0.75f : 0.f);
+            C(TEXT("InnerColor"), 1.f, 0.55f, 0.25f); S(TEXT("InnerW"), 4.f); S(TEXT("InnerStr"), bOn ? 0.25f : 0.f);
         }
         else
         {
@@ -365,13 +382,13 @@ namespace UiStyle
         return St;
     }
     /** 材質版按鈕樣式：Primary＝主按鈕（進入遊戲、確認創建世界），否則副按鈕；找不到材質退回 EnergyButtonStyle() */
-    inline FButtonStyle EnergyMatStyle(UObject* Outer, FVector2D Size, bool bPrimary)
+    inline FButtonStyle EnergyMatStyle(UObject* Outer, FVector2D Size, bool bPrimary, int32 PrimaryPreset = 5)
     {
         FButtonStyle St = EnergyButtonStyle();
         FSlateBrush N, H, P;
         if (bPrimary)
         {
-            if (!EnergyBrush(Outer, Size, 5, N)) return St;
+            if (!EnergyBrush(Outer, Size, PrimaryPreset, N)) return St;
             H = N; H.TintColor = FSlateColor(FLinearColor(1.2f, 1.15f, 1.1f, 1.f));
             P = N; P.TintColor = FSlateColor(FLinearColor(0.75f, 0.7f, 0.75f, 1.f));
         }

@@ -103,7 +103,7 @@ namespace
     };
 
     // GPT 流帶包 v1 的主按鈕筆勢：左筆勢錨點(24,68)、右筆勢錨點(94,76)，對高 72 的按鈕貼到 (6,58)、(W-14,66)（INTEGRATION.md §6），依高度等比縮放
-    UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H)
+    UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H, bool bTopCurl = false)
     {
         UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v1"), FVector2D(125.f, 96.f) * (H / 72.f));
         UImage* R = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_right_v1"), FVector2D(118.f, 96.f) * (H / 72.f));
@@ -118,7 +118,52 @@ namespace
         };
         Put(L, (6.f - 24.f) * k, (58.f - 68.f) * k, FVector2D(125.f, 96.f) * k);
         Put(R, W - (14.f + 94.f) * k, (66.f - 76.f) * k, FVector2D(118.f, 96.f) * k);
+        if (bTopCurl)   // 示意圖 A_01：進入遊戲按鈕右上角有一枚橘色小捲，略超出按鈕上緣與右緣
+            if (UImage* Cu = UiStyle::TexImage(Tree, TEXT("A_v3_tab_upper"), FVector2D(66.f, 37.f)))
+                Put(Cu, W + 4.f - 66.f, 10.f - 37.f, FVector2D(66.f, 37.f));
         return C;
+    }
+
+    // 在 Content 的右下角（bTop=false）或右上角疊一枚橘色小捲，略超出邊緣；找不到貼圖就原樣回傳 Content。
+    // 用於返回按鈕（A_07 右下小捲）。Content 為 Button 等會填滿 Overlay 的控件。
+    UWidget* CurlOverlay(UWidgetTree* Tree, UWidget* Content, FVector2D Size, bool bTop, FVector2D CurlSize)
+    {
+        UImage* Cu = UiStyle::TexImage(Tree, bTop ? TEXT("A_v3_tab_upper") : TEXT("A_v3_tab_lower"), CurlSize);
+        if (!Cu) return Content;
+        USizeBox* Box = Tree->ConstructWidget<USizeBox>();
+        Box->SetWidthOverride(Size.X); Box->SetHeightOverride(Size.Y);
+        UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
+        Box->SetContent(Ov);
+        Ov->AddChildToOverlay(Content);
+        Cu->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (UOverlaySlot* S = Ov->AddChildToOverlay(Cu))
+        {
+            S->SetHorizontalAlignment(HAlign_Right);
+            S->SetVerticalAlignment(bTop ? VAlign_Top : VAlign_Bottom);
+            S->SetPadding(bTop ? FMargin(0.f, -CurlSize.Y * 0.4f, -6.f, 0.f) : FMargin(0.f, 0.f, -8.f, -CurlSize.Y * 0.2f));
+        }
+        return Box;
+    }
+
+    // 標題兩側的橘色細線＋端點小圓點（A_07「─•  創建世界  •─」）：左側點在最外端、右側點在最外端
+    UWidget* TitleFlank(UWidgetTree* Tree, bool bLeftSide)
+    {
+        USizeBox* Box = Tree->ConstructWidget<USizeBox>();
+        Box->SetWidthOverride(86.f); Box->SetHeightOverride(8.f);
+        UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
+        Box->SetContent(Ov);
+        UBorder* Ln = Tree->ConstructWidget<UBorder>();
+        Ln->SetBrush(MakeSolidBrush(FLinearColor(1.f, 0.55f, 0.32f, 0.85f)));
+        Ln->SetVisibility(ESlateVisibility::HitTestInvisible);
+        USizeBox* LnH = Tree->ConstructWidget<USizeBox>(); LnH->SetHeightOverride(1.5f); LnH->SetContent(Ln);
+        if (UOverlaySlot* S = Ov->AddChildToOverlay(LnH)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(bLeftSide ? FMargin(0.f) : FMargin(0.f)); }
+        UBorder* Dot = Tree->ConstructWidget<UBorder>();
+        FSlateBrush DB; DB.DrawAs = ESlateBrushDrawType::RoundedBox; DB.TintColor = FSlateColor(FLinearColor(1.f, 0.62f, 0.38f, 1.f));
+        DB.OutlineSettings.CornerRadii = FVector4(4.f, 4.f, 4.f, 4.f); DB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        Dot->SetBrush(DB); Dot->SetVisibility(ESlateVisibility::HitTestInvisible);
+        USizeBox* DotS = Tree->ConstructWidget<USizeBox>(); DotS->SetWidthOverride(7.f); DotS->SetHeightOverride(7.f); DotS->SetContent(Dot);
+        if (UOverlaySlot* S = Ov->AddChildToOverlay(DotS)) { S->SetHorizontalAlignment(bLeftSide ? HAlign_Left : HAlign_Right); S->SetVerticalAlignment(VAlign_Center); }
+        return Box;
     }
 
     // 輸入欄框：膠囊形暗底＋細粉紫邊＋淡外暈（EnergyBrush 副按鈕款），文字內縮；找不到材質就原樣回傳輸入欄（示意圖 A_07 #輸入欄）
@@ -134,6 +179,11 @@ namespace
         Bg->SetBrush(B); Bg->SetVisibility(ESlateVisibility::HitTestInvisible);
         Ov->AddChildToOverlay(Bg);
         if (UOverlaySlot* S = Ov->AddChildToOverlay(Input)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(22.f, 0.f, 22.f, 0.f)); }
+        if (UImage* Cu = UiStyle::TexImage(Tree, TEXT("A_v3_tab_upper"), FVector2D(60.f, 34.f)))   // A_07：輸入欄右上橘色小捲，超出上緣
+        {
+            Cu->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (UOverlaySlot* S = Ov->AddChildToOverlay(Cu)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, -14.f, -4.f, 0.f)); }
+        }
         return Box;
     }
 
@@ -472,7 +522,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(330.f, 72.f), true));
+    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(330.f, 72.f), true, 9));
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
     EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
@@ -483,7 +533,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(330.f);
     BtnSize->SetHeightOverride(72.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 330.f, 72.f));
+    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 330.f, 72.f, true));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -605,9 +655,18 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>();
     Bg->SetContent(Root);
 
-    UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("─── 創建世界 ───"), 30, FLinearColor(0.80f, 0.95f, 0.68f));
-    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(Title))
-        S->SetPadding(FMargin(20.f, 16.f, 0.f, 8.f));
+    // A_07：標題兩側是橘色細線加端點小圓點，字為暖橘奶油色襯線
+    UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+    UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("創建世界"), 30, FLinearColor(1.f, 0.86f, 0.70f));
+    Title->SetFont(UiStyle::SerifFont(34, Title->GetFont()));
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(TitleFlank(WidgetTree, true))) S->SetVerticalAlignment(VAlign_Center);
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(Title)) { S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(14.f, 0.f)); }
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(TitleFlank(WidgetTree, false))) S->SetVerticalAlignment(VAlign_Center);
+    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(TitleRow))
+    {
+        S->SetHorizontalAlignment(HAlign_Left);
+        S->SetPadding(FMargin(0.f, 16.f, 0.f, 8.f));
+    }
 
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
     BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), false));
@@ -615,7 +674,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     BackTxt->SetText(FText::FromString(TEXT("← 返回")));
     BackBtn->AddChild(BackTxt);
     BackBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateBackClicked);
-    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BackBtn))
+    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(CurlOverlay(WidgetTree, BackBtn, FVector2D(170.f, 44.f), false, FVector2D(48.f, 27.f))))
     {
         S->SetHorizontalAlignment(HAlign_Left);
         S->SetPadding(FMargin(20.f, 0.f, 0.f, 24.f));
