@@ -1,0 +1,788 @@
+{
+  "version": 3,
+  "native_page": [
+    1586,
+    992
+  ],
+  "assets": [
+    {
+      "id": "A18_ruyi_tab_upper_v3",
+      "file": "assets/A18_ruyi_tab_upper_v3.png",
+      "size": [
+        128,
+        72
+      ],
+      "method": "source RGB and warm ridge alpha isolation; uniform resample; no freehand contour redesign",
+      "source": "A15",
+      "source_region": [
+        570,
+        10,
+        66,
+        30
+      ],
+      "reference_target": [
+        578.9,
+        14.9,
+        46,
+        19.8
+      ],
+      "line_core_px": "reference-derived approx2-4 at128px, not an exact universal stroke width",
+      "scale": "uniform only; no nine slice",
+      "differences": "native reference is only30px high; alpha separation and resampling remain approximate; low-alpha glow is recovered not original layer",
+      "source_scale": {
+        "factor": 1.7575757575757576,
+        "pad": [
+          6,
+          9.636363636363637
+        ]
+      },
+      "native_draw_rect": [
+        566.5862068965517,
+        4.517241379310344,
+        72.82758620689656,
+        40.96551724137931
+      ]
+    },
+    {
+      "id": "A19_ruyi_tab_lower_v3",
+      "file": "assets/A19_ruyi_tab_lower_v3.png",
+      "size": [
+        128,
+        72
+      ],
+      "method": "source RGB and warm ridge alpha isolation; uniform resample; no freehand contour redesign",
+      "source": "A15",
+      "source_region": [
+        570,
+        58,
+        66,
+        32
+      ],
+      "reference_target": [
+        580.5,
+        62.5,
+        44.4,
+        23.8
+      ],
+      "line_core_px": "reference-derived approx2-4 at128px, not an exact universal stroke width",
+      "scale": "uniform only; no nine slice",
+      "differences": "native reference is only30px high; alpha separation and resampling remain approximate; low-alpha glow is recovered not original layer",
+      "source_scale": {
+        "factor": 1.7575757575757576,
+        "pad": [
+          6,
+          7.878787878787879
+        ]
+      },
+      "native_draw_rect": [
+        566.5862068965517,
+        53.51724137931034,
+        72.82758620689656,
+        40.96551724137931
+      ]
+    },
+    {
+      "id": "A20_button_finish_v3",
+      "file": "assets/A20_button_finish_v3.png",
+      "size": [
+        128,
+        40
+      ],
+      "method": "source RGB and warm ridge alpha isolation; uniform resample; no freehand contour redesign",
+      "source": "A15",
+      "source_region": [
+        1303,
+        56,
+        80,
+        25
+      ],
+      "reference_target": [
+        1318,
+        62.5,
+        55.5,
+        14.9
+      ],
+      "line_core_px": "reference-derived approx2-4 at128px, not an exact universal stroke width",
+      "scale": "uniform only; no nine slice",
+      "differences": "native reference is only30px high; alpha separation and resampling remain approximate; low-alpha glow is recovered not original layer",
+      "source_scale": {
+        "factor": 1.12,
+        "pad": [
+          19.199999999999996,
+          5.999999999999998
+        ]
+      },
+      "native_draw_rect": [
+        1285.857142857143,
+        50.642857142857146,
+        114.28571428571428,
+        35.71428571428571
+      ]
+    },
+    {
+      "id": "A21_outer_corner_v3",
+      "file": "assets/A21_outer_corner_v3.png",
+      "size": [
+        128,
+        72
+      ],
+      "method": "source RGB and warm ridge alpha isolation; uniform resample; no freehand contour redesign",
+      "source": "A15",
+      "source_region": [
+        1518,
+        9,
+        63,
+        28
+      ],
+      "reference_target": [
+        1533.7,
+        13.9,
+        36.5,
+        17.9
+      ],
+      "line_core_px": "reference-derived approx2-4 at128px, not an exact universal stroke width",
+      "scale": "uniform only; no nine slice",
+      "differences": "native reference is only30px high; alpha separation and resampling remain approximate; low-alpha glow is recovered not original layer",
+      "source_scale": {
+        "factor": 1.8412698412698412,
+        "pad": [
+          6,
+          10.222222222222225
+        ]
+      },
+      "native_draw_rect": [
+        1514.7413793103449,
+        3.4482758620689635,
+        69.51724137931035,
+        39.10344827586207
+      ]
+    },
+    {
+      "id": "A09_orb_ring_v3",
+      "file": "assets/A09_orb_ring_v3.png",
+      "size": [
+        600,
+        600
+      ],
+      "method": "reference-guided explicit technical line reconstruction; not native imagegen",
+      "source": "A15#27",
+      "center": [
+        300,
+        300
+      ],
+      "radius": 240,
+      "line_core_px": 2.5,
+      "center_clear": true,
+      "texture": "sharp circular line and radial soft light; no waving purple smoke edge"
+    },
+    {
+      "id": "A10_purple_flow_v3",
+      "file": "assets/A10_purple_flow_v3.png",
+      "size": [
+        600,
+        600
+      ],
+      "method": "original A15 RGB + two sparse band masks + estimated chromatic alpha; source crop[13,350,310,310] resized600",
+      "source": "A15#28",
+      "center": "transparent, underlying panel supplies darkness",
+      "clip_radius": 238,
+      "ribbon_families": 2,
+      "rotation": "optional 90s/cycle engineering start value; fixed by default",
+      "differences": "source-mapped two band regions; alpha and band envelope estimated; preserves fine original lines inside the bands"
+    },
+    {
+      "id": "orb_grid_600_v3",
+      "file": "assets/orb_grid_600_v3.png",
+      "size": [
+        600,
+        600
+      ],
+      "method": "reference-guided tilted spherical projection, front-z>=0, not rectangular grid",
+      "source": "A15#28",
+      "center": [
+        300,
+        300
+      ],
+      "clip_radius": 238,
+      "line_core_px": 1.2,
+      "max_alpha": 0.38,
+      "meridians": "18 longitudes at20deg spacing, visible front halves",
+      "latitudes": 7,
+      "scale": "same full600 rect as ring, no nine slice",
+      "motion": "fixed; not spherical3D rotation",
+      "rotation3d_deg": [
+        18,
+        -10,
+        12
+      ]
+    },
+    {
+      "id": "orb_stars_600_v3",
+      "file": "assets/orb_stars_600_v3.png",
+      "size": [
+        600,
+        600
+      ],
+      "method": "reference-guided explicit technical line reconstruction; not native imagegen",
+      "source": "A15#31",
+      "centers": [
+        [
+          300,
+          60
+        ],
+        [
+          540,
+          300
+        ],
+        [
+          300,
+          540
+        ],
+        [
+          60,
+          300
+        ]
+      ],
+      "core_radius": 5,
+      "halo_radius": 9,
+      "scale": "all600 layers aligned; stars remain fixed"
+    },
+    {
+      "id": "A15_ellipsoid_membrane_v3",
+      "file": "assets/A15_ellipsoid_membrane_v3.png",
+      "size": [
+        1400,
+        800
+      ],
+      "method": "reference-guided explicit technical line reconstruction; not native imagegen",
+      "source": "A15#32",
+      "reference_region": [
+        253.8,
+        146.8,
+        1283.1,
+        734.1
+      ],
+      "draw_rect": [
+        195,
+        114,
+        1400,
+        800
+      ],
+      "shape": {
+        "center": [
+          700,
+          400
+        ],
+        "rx": 650,
+        "ry": 365
+      },
+      "scale": "uniform ellipse only; no9slice",
+      "role": "A15 background only, not A17 node",
+      "alpha": "0 center, maximum.085 edge"
+    },
+    {
+      "id": "A15_ellipsoid_grid_v3",
+      "file": "assets/A15_ellipsoid_grid_v3.png",
+      "size": [
+        1400,
+        800
+      ],
+      "method": "reference-guided explicit technical line reconstruction; not native imagegen",
+      "source": "A15#32",
+      "draw_rect": [
+        195,
+        114,
+        1400,
+        800
+      ],
+      "shape": {
+        "center": [
+          700,
+          400
+        ],
+        "rx": 650,
+        "ry": 365
+      },
+      "line_core_px": 1,
+      "max_alpha": 0.18,
+      "scale": "uniform only, not tile or nine slice",
+      "role": "background sparse projected lattice; engineering approximation to reference"
+    },
+    {
+      "id": "A15_ellipsoid_contour_v3",
+      "file": "assets/A15_ellipsoid_contour_v3.png",
+      "size": [
+        1400,
+        800
+      ],
+      "method": "reference-guided explicit technical line reconstruction; not native imagegen",
+      "source": "A15#32",
+      "draw_rect": [
+        195,
+        114,
+        1400,
+        800
+      ],
+      "shape": {
+        "center": [
+          700,
+          400
+        ],
+        "rx": 650,
+        "ry": 365
+      },
+      "line_core_px": 1,
+      "max_alpha": 0.13,
+      "scale": "uniform only, not tile or nine slice",
+      "role": "faint ellipse contour, not rounded rectangle"
+    },
+    {
+      "id": "A14_bottom_ink",
+      "ref": "A_14_personal-panel.png",
+      "crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "poly": [
+        [
+          0,
+          160
+        ],
+        [
+          90,
+          133
+        ],
+        [
+          160,
+          121
+        ],
+        [
+          220,
+          98
+        ],
+        [
+          290,
+          93
+        ],
+        [
+          350,
+          119
+        ],
+        [
+          399,
+          145
+        ],
+        [
+          454,
+          131
+        ],
+        [
+          493,
+          95
+        ],
+        [
+          539,
+          78
+        ],
+        [
+          559,
+          32
+        ],
+        [
+          610,
+          17
+        ],
+        [
+          658,
+          30
+        ],
+        [
+          684,
+          67
+        ],
+        [
+          678,
+          111
+        ],
+        [
+          630,
+          138
+        ],
+        [
+          566,
+          171
+        ],
+        [
+          526,
+          194
+        ],
+        [
+          480,
+          207
+        ],
+        [
+          400,
+          219
+        ],
+        [
+          325,
+          224
+        ],
+        [
+          270,
+          211
+        ],
+        [
+          220,
+          208
+        ],
+        [
+          170,
+          197
+        ],
+        [
+          108,
+          193
+        ],
+        [
+          52,
+          201
+        ],
+        [
+          0,
+          196
+        ]
+      ],
+      "file": "reuse/A14_bottom_ink.png",
+      "draw_rect": [
+        864,
+        724,
+        718,
+        267
+      ],
+      "source_crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "native_size": [
+        718,
+        267
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat",
+      "status": "retained v2 reference recovery, not newly generated"
+    },
+    {
+      "id": "A15_bottom_ink",
+      "ref": "A_15_skill-space.png",
+      "crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "poly": [
+        [
+          0,
+          186
+        ],
+        [
+          78,
+          181
+        ],
+        [
+          135,
+          193
+        ],
+        [
+          203,
+          195
+        ],
+        [
+          248,
+          166
+        ],
+        [
+          300,
+          153
+        ],
+        [
+          350,
+          151
+        ],
+        [
+          408,
+          178
+        ],
+        [
+          456,
+          174
+        ],
+        [
+          483,
+          146
+        ],
+        [
+          529,
+          136
+        ],
+        [
+          555,
+          132
+        ],
+        [
+          586,
+          113
+        ],
+        [
+          597,
+          81
+        ],
+        [
+          633,
+          73
+        ],
+        [
+          661,
+          95
+        ],
+        [
+          679,
+          123
+        ],
+        [
+          673,
+          157
+        ],
+        [
+          643,
+          179
+        ],
+        [
+          599,
+          187
+        ],
+        [
+          564,
+          191
+        ],
+        [
+          536,
+          200
+        ],
+        [
+          491,
+          209
+        ],
+        [
+          444,
+          219
+        ],
+        [
+          401,
+          229
+        ],
+        [
+          342,
+          231
+        ],
+        [
+          283,
+          230
+        ],
+        [
+          227,
+          224
+        ],
+        [
+          162,
+          223
+        ],
+        [
+          93,
+          217
+        ],
+        [
+          36,
+          212
+        ],
+        [
+          0,
+          210
+        ]
+      ],
+      "file": "reuse/A15_bottom_ink.png",
+      "draw_rect": [
+        864,
+        724,
+        718,
+        267
+      ],
+      "source_crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "native_size": [
+        718,
+        267
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat",
+      "status": "retained v2 reference recovery, not newly generated"
+    },
+    {
+      "id": "A14_top_ink",
+      "ref": "A_14_personal-panel.png",
+      "crop": [
+        775,
+        0,
+        620,
+        125
+      ],
+      "poly": [
+        [
+          0,
+          15
+        ],
+        [
+          100,
+          15
+        ],
+        [
+          190,
+          32
+        ],
+        [
+          280,
+          48
+        ],
+        [
+          350,
+          47
+        ],
+        [
+          410,
+          22
+        ],
+        [
+          440,
+          0
+        ],
+        [
+          535,
+          0
+        ],
+        [
+          500,
+          27
+        ],
+        [
+          440,
+          60
+        ],
+        [
+          375,
+          85
+        ],
+        [
+          290,
+          84
+        ],
+        [
+          190,
+          65
+        ],
+        [
+          80,
+          40
+        ],
+        [
+          0,
+          32
+        ]
+      ],
+      "file": "reuse/A14_top_ink.png",
+      "draw_rect": [
+        759,
+        -16,
+        652,
+        157
+      ],
+      "source_crop": [
+        775,
+        0,
+        620,
+        125
+      ],
+      "native_size": [
+        652,
+        157
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat",
+      "status": "retained v2 reference recovery, not newly generated"
+    }
+  ],
+  "orb": {
+    "canvas": 600,
+    "center": [
+      300,
+      300
+    ],
+    "radius": 240,
+    "reference_center": [
+      168,
+      505
+    ],
+    "reference_radius": 124,
+    "scale_to_reference": 0.5166666666666667,
+    "draw_rect": [
+      13,
+      350,
+      310,
+      310
+    ],
+    "layer_order": [
+      "A10_purple_flow_v3",
+      "orb_grid_600_v3",
+      "A09_orb_ring_v3",
+      "orb_stars_600_v3",
+      "existing plus"
+    ],
+    "plus": "reuse/A11_plus_128_v2.png",
+    "plus_draw_600": [
+      245,
+      245,
+      110,
+      110
+    ]
+  },
+  "ellipsoid": {
+    "draw_rect": [
+      195,
+      114,
+      1400,
+      800
+    ],
+    "layer_order": [
+      "A15_ellipsoid_membrane_v3",
+      "A15_ellipsoid_grid_v3",
+      "A15_ellipsoid_contour_v3"
+    ],
+    "motion": "fixed by default; no nine-slice"
+  },
+  "technical_approximations": "all rebuilt line paths and ellipsoid projection are traced/engineered estimates, not pixel-exact source extraction",
+  "UE_tested": false
+}

@@ -1,0 +1,25 @@
+{
+  "uploaded_zip": {
+    "filename": "給GPT-裁切與並排檢查圖.zip",
+    "sha256": "0ba40cec2b9257183eab7509a0b1740183d3a4679c57896303b8c25bac19715e"
+  },
+  "full_references": {
+    "A_14_personal-panel.png": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+    "A_15_skill-space.png": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a"
+  },
+  "rules_read": [
+    "workspace AGENTS.md",
+    "v9 AGENTS/visual standard and earlier merged rules",
+    "SUPPLEMENT-REFERENCE-CHECK.md",
+    "uploaded README.txt"
+  ],
+  "branch_commit": "workspace not git checkout; remote latest not verified",
+  "methods": {
+    "small_ornaments": "source RGB warm-ridge alpha recovery, low resolution remains",
+    "orb": "analytic crisp ring, tilted front-sphere projected grid, four orange nodes; A10 source-RGB recovered in two band masks",
+    "ellipsoid": "procedural ellipse and sparse projected grid",
+    "ink": "retained v2 source recovery",
+    "plus": "existing A11 unchanged"
+  },
+  "UE_tested": false
+}

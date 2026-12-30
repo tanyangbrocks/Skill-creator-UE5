@@ -1,0 +1,14 @@
+{
+  "user_report_groups": 9,
+  "remade_PNG": 11,
+  "retained_v2_ink_PNG": 3,
+  "reused_plus_PNG": 1,
+  "runtime_PNG_total": 15,
+  "lower_ink_report_corrected": "keep v2 per uploaded README",
+  "membrane_mapping": "A15-specific new layers; old A17 node assets not globally replaced",
+  "technical_checks": "passed",
+  "source_comparisons": "included and visually inspected",
+  "pixel_exact": false,
+  "UE_tested": false,
+  "repo_pushed": false
+}

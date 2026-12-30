@@ -1,0 +1,149 @@
+{
+  "technical_checks": "passed",
+  "checks": [
+    {
+      "id": "A18_ruyi_tab_upper_v3",
+      "size": [
+        128,
+        72
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A19_ruyi_tab_lower_v3",
+      "size": [
+        128,
+        72
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A20_button_finish_v3",
+      "size": [
+        128,
+        40
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A21_outer_corner_v3",
+      "size": [
+        128,
+        72
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A09_orb_ring_v3",
+      "size": [
+        600,
+        600
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A10_purple_flow_v3",
+      "size": [
+        600,
+        600
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "orb_grid_600_v3",
+      "size": [
+        600,
+        600
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "orb_stars_600_v3",
+      "size": [
+        600,
+        600
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A15_ellipsoid_membrane_v3",
+      "size": [
+        1400,
+        800
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A15_ellipsoid_grid_v3",
+      "size": [
+        1400,
+        800
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A15_ellipsoid_contour_v3",
+      "size": [
+        1400,
+        800
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A14_bottom_ink",
+      "size": [
+        718,
+        267
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A15_bottom_ink",
+      "size": [
+        718,
+        267
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A14_top_ink",
+      "size": [
+        652,
+        157
+      ],
+      "has_visible_pixels": true,
+      "outer_edge_alpha_pixels": 0
+    },
+    {
+      "id": "A10_purple_flow_v3",
+      "nonzero_alpha_beyond_radius239": 0
+    },
+    {
+      "id": "orb_grid_600_v3",
+      "nonzero_alpha_beyond_radius239": 0
+    }
+  ],
+  "visual_status": "near-reference candidate; manual source ridge alpha and engineered spherical projection, not pixel-identical original",
+  "UE_tested": false,
+  "old_asset_manifest_total": 14,
+  "base_asset_files": 11,
+  "retained_v2_ink": 3,
+  "reused_plus": 1,
+  "comparisons_use": "reference left, actual assembled assets right",
+  "references_checked": "all15 runtime files and preview references exist",
+  "methods_note": "11 remade candidates are source-RGB recovery/technical reconstruction; one rejected imagegen trial is not used",
+  "complete_fidelity_confirmed": false
+}

@@ -1,0 +1,6 @@
+{
+  "reference": "reference/A18_reference_x4.png",
+  "prompt": "Reconstruct the attached small actual UI ornament as ONE clean transparent flat luminous LINE-WORK sprite. Match its silhouette: low horizontal left tail gently rises into an inward curled hook at right. The hook is drawn with THREE nested parallel orange-peach fine luminous contours separated by transparent dark gaps. 2 to4px line cores when displayed128px wide. This is a flat planar drawing of light threads, NOT a solid filled ribbon, not a shiny orange droplet, not plastic, not metal, no specular reflection, no volumetric shading, no embossed bevel, no 3D gradient. Copy the curl direction and left-tail proportions from the reference. Warm ivory-orange line cores, peach edge, restrained soft warm halo immediately around lines. Spaces between nested curves and central eye are transparent; do not fill the entire curled body orange. Remove dark background, horizontal purple UI border and partial lettering. One ornament on genuine transparent background, generous12px transparent padding, no text or extra stars, no new cloud lobes. Wide low sprite, crisp simple fine line art. Reference faithfulness over reinvention.",
+  "status": "rejected",
+  "reason": "halo too broad and not faithful enough; not used as final sprite"
+}
