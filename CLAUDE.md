@@ -97,12 +97,16 @@ C++ 只用型別安全的索引（enum／`FName`）查表，不在邏輯裡寫�
 - 外部匯入的素材要補來源網址、作者、授權、下載日期；查不到就寫「待確認」，不可留空或猜。
 - 「電腦端核對」欄以 `scripts\run-editor-python.ps1 scripts\scan_game_assets.py` 產生的 `docs/素材記錄/content-scan.json` 為準；沒掃描過的一律標「未核對」，不可憑腳本存在就標成已存在。
 - 改完重新發布 Artifact，並說「更新了 artifact」。
+- 記錄當下就補，與該素材同一個 commit，不得留到收尾：收到 GPT 包、匯入、接線、被取代，每一個動作都算。
+- 除素材記錄表外，還要同步：`asset/inbox/gpt/QUEUE.md`（每收一個包就加一列，含介面素材包，標未驗收與接線狀態）、`docs/紀錄-介面素材製作過程.md`（每次實作補一列）、`docs/清單-給GPT待做素材.md`（向 GPT 要的素材的唯一總表；要素材前先做重用判斷，見 `docs/清單-介面交付前對照示意圖.md`）。
+- commit 前執行 `python -I scripts/check_asset_records.py`，有報錯就補記，不要略過。計畫清單最後一項固定寫「執行 check_asset_records」。
 
 ### 🔴 素材收件匣（2026-12-28 使用者要求，兩次同意）
 `asset/inbox/gpt/` 是 GPT 交素材的收件匣（流程見 `docs/plan-ai-assets-trial.md` §七、§八，任務狀態見該資料夾的 `QUEUE.md`）：
 - 不要手動改收件匣裡的素材；驗收通過才搬進 `asset/icons/` 等正式資料夾，搬進去要在同一個 commit 更新素材記錄表。
 - 來源不明或沒有說明檔（`.json`）的素材不收；查不到的授權寫「待確認」。
 - 風格以 `asset/inbox/gpt/style-guide.md` 為準。
+- 每收到一個包，當下就在 `QUEUE.md` 新增一列（不論是圖示任務或介面素材包），不要等驗收。
 - GPT 交付包裡若含 GPT 寫給自己的規範（`AGENTS.md`、`HANDOFF.md`、`LAYOUT-CONTRACT.md`、`layout/`、`PREVIEW.html` 等），解壓進 `asset/inbox/gpt/` 後，連同這些規範一起 commit 並推送。只加入該包的檔案，commit 訊息標「未驗收」（2026-12-29 使用者要求）。
 
 ### 🔴 介面交付前必須對照示意圖（2026-12-29 使用者要求，兩次同意）
