@@ -171,7 +171,7 @@
  "StyleA-ribbon-kit-v1": {
   "category": "素材",
   "status": "已交付未驗收",
-  "wired": "驗收與接線中（2026-12-31）",
+  "wired": "已匯入 UE 並試接世界創建畫面（未打包驗證，2026-12-31）",
   "records": "",
   "note": "依 docs/給GPT-流帶系統零件需求.md 交付 12 件；身條／捲頭為重繪，細節非原圖精確分層；GPT 自述未在 UE 驗證",
   "replaced_by": ""
