@@ -28,6 +28,7 @@
 #include "Components/ProgressBar.h"
 #include "SlateBrushHelpers.h"
 #include "Misc/CommandLine.h"
+#include "UUiRibbonWidget.h"
 #include "Misc/Parse.h"
 #include "UiStyleAssets.h"
 
@@ -101,7 +102,7 @@ namespace
         float EmblemOpacity = 1.f;
     };
 
-    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift)
+    UWidget* DecorateScreen(UWidgetTree* Tree, UObject* Outer, UBorder* Content, const FScreenDecor& D, TArray<FDecorDrift>& Drift, bool bRibbon = false)
     {
         UOverlay* Stack = Tree->ConstructWidget<UOverlay>();
         auto Add = [&](UWidget* W, float AX, float AY, float Period, float Phase, float Rot, float Sc)
@@ -179,6 +180,19 @@ namespace
         {
             UImage* Rg = UiStyle::RuyiLayer(Tree, Outer, FName(D.Right), D.RightSize, 0.7f, 1.3f);
             AddLayer(Rg, HAlign_Right, VAlign_Bottom); Add(Rg, 20.f, 9.f, 23.f, 2.1f, 0.4f, 0.015f);
+        }
+        if (bRibbon)
+        {   // GPT 流帶零件 v1（未驗收）：A07 路徑，身條＋單捲頭；紫紗淡款墊底
+            UUiRibbonWidget* Rb = CreateWidget<UUiRibbonWidget>(Cast<UUserWidget>(Outer), UUiRibbonWidget::StaticClass());
+            if (Rb)
+            {
+                UUiRibbonWidget::FConfig C;
+                const float P[][2] = { {0,668},{50,697},{98,750},{86,792},{125,828},{205,846},{268,905},{340,944},{450,952},{560,935},{650,940},{730,938} };
+                for (auto& Q : P) C.Pts.Add(FVector2f(Q[0], Q[1]));
+                C.BodyKey = TEXT("R_body_med_v1"); C.HeadKey = TEXT("R_head_single_v1");
+                Rb->Setup(C);
+                AddLayer(Rb, HAlign_Fill, VAlign_Fill);
+            }
         }
         if (D.bEmblem)
         {
@@ -620,7 +634,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
         S->SetPadding(FMargin(0.f, 0.f, 20.f, 0.f));
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers);
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, false, false, true }, DriftLayers, true);
 }
 
 void UGameFlowWidget::ShowScreen(UWidget* Target)
