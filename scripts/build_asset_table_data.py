@@ -142,12 +142,40 @@ sc_dir = os.path.join(ROOT, "asset/3d/generated_scenery")
 SCENERY = [[n, "裝飾（群系散布）" if n in DECO else ("可放置物／碎片" if n != "Debris" else "掉落碎片"), "/Game/%s/SM_%s" % ("Decorations" if n in DECO else "Placed", n), "AI",
             "generate_scenery.py", "repo 內有 FBX" if os.path.exists(os.path.join(sc_dir, "SM_%s.fbx" % n)) else "repo 內沒有 FBX（電腦端本機生成）"] for n in sc_names]
 
+# ── 特效（Content/VFX 的材質與 Niagara）：名稱＝實際檔案；建立腳本與引用處由 grep 得到 ──
+import glob, subprocess
+fx_names = sorted(os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(ROOT, "Content/VFX/*.uasset")))
+_scripts = {f: rd(f) for f in glob.glob("scripts/**/*.py", root_dir=ROOT, recursive=True)}
+_srcs = {f: rd(f) for f in glob.glob("Source/**/*.cpp", root_dir=ROOT, recursive=True)}
+def _fx_row(n):
+    made = sorted(f.replace("\\", "/") for f, t in _scripts.items() if n in t)
+    used = sorted(os.path.basename(f) for f, t in _srcs.items() if n in t)
+    kind = "Niagara" if n.startswith("NS_") else "材質"
+    return [n, kind, "；".join(made[:2]) or "找不到建立腳本", "；".join(used[:4]) or "程式未引用", "AI" if made else "UNK"]
+EFFECTS = [_fx_row(n) for n in fx_names]
+
+# ── GPT 收件匣素材包：git 事實＋手填 packages.json ──
+pk_manual = json.load(open(os.path.join(ROOT, "docs/素材記錄/packages.json"), encoding="utf-8"))
+def _git(*a):
+    return subprocess.run(["git", "-C", ROOT] + list(a), capture_output=True, text=True, encoding="utf-8").stdout.strip()
+PACKAGES = []
+for d in sorted(os.listdir(os.path.join(ROOT, "asset/inbox/gpt"))):
+    full = os.path.join(ROOT, "asset/inbox/gpt", d)
+    if not os.path.isdir(full): continue
+    first = (_git("log", "--diff-filter=A", "--format=%h %ad", "--date=short", "--", "asset/inbox/gpt/" + d).splitlines() or ["git 沒有紀錄"])[-1]
+    pngs = len(glob.glob(os.path.join(full, "**/*.png"), recursive=True))
+    own = any(os.path.exists(os.path.join(full, x)) for x in ("AGENTS.md", "HANDOFF.md"))
+    m = pk_manual.get(d)
+    if m: row = [d, m["category"], first, pngs, "有" if own else "無", m["status"], m["wired"], m["replaced_by"], m["records"], m["note"]]
+    else: row = [d, "未登記", first, pngs, "有" if own else "無", "未登記", "未登記", "", "未登記", "packages.json 沒有這個資料夾，請補登"]
+    PACKAGES.append(row)
+
 def block(name, data):
     return "// <<AUTO:%s>>\nconst %s = %s;\n// <<END>>" % (name, name, json.dumps(data, ensure_ascii=False))
 page = os.path.join(ROOT, "docs/素材記錄/index.html")
 s = open(page, encoding="utf-8").read()
 for name, data in [("ITEMS", ITEMS), ("STATUS", STATUS), ("TERRAIN", TERRAIN), ("PANEL_GROUPS", PANEL_GROUPS),
-                   ("PANEL_UIB", PANEL_UIB), ("PANEL_UIMAT", PANEL_UIMAT), ("MOBS", MOBS), ("SCENERY", SCENERY)]:
+                   ("PANEL_UIB", PANEL_UIB), ("PANEL_UIMAT", PANEL_UIMAT), ("MOBS", MOBS), ("SCENERY", SCENERY), ("EFFECTS", EFFECTS), ("PACKAGES", PACKAGES)]:
     pat = re.compile(r"// <<AUTO:%s>>\n.*?// <<END>>" % name, re.S)
     if not pat.search(s): sys.exit("index.html 缺少標記 AUTO:" + name)
     s = pat.sub(lambda m: block(name, data), s)
