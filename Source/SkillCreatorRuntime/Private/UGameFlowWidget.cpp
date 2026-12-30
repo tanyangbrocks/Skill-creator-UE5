@@ -117,7 +117,7 @@ namespace
             if (UOverlaySlot* S = Stack->AddChildToOverlay(W)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); S->SetPadding(Pad); }
         };
         UBorder* Solid = Tree->ConstructWidget<UBorder>();
-        Solid->SetBrush(MakeSolidBrush(FLinearColor(0.020f, 0.012f, 0.075f, 1.f)));
+        Solid->SetBrush(MakeSolidBrush(FLinearColor::FromSRGBColor(FColor(10, 8, 52))));   // 示意圖中下實測約 (12,10,64)
         AddLayer(Solid, HAlign_Fill, VAlign_Fill);
 
         if (D.bGeo)
@@ -131,8 +131,8 @@ namespace
         }
         // 白霧與雲氣：整頁流動的特效（GPT 示意圖的霧遍佈整頁，貼圖拼不出來），改用 M_UI_MistFlow 兩層反向捲動
         // GPT 代表素材 A03 霧條（橫向無縫，鏡射取樣）：有貼圖就取代舊霧；舊霧留作退路
-        UImage* RepMistTop = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.0f, 0.6f, 0.55f, 0.02f, 0.3f);
-        UImage* RepMistMid = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.2f, -0.5f, 0.35f, 0.02f, 0.7f);
+        UImage* RepMistTop = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.0f, 0.6f, 0.16f, 0.02f, 0.3f);
+        UImage* RepMistMid = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.2f, -0.5f, 0.10f, 0.02f, 0.7f);
         if (RepMistTop && RepMistMid)
         {
             if (D.bMist) AddLayer(RepMistTop, HAlign_Fill, VAlign_Top);
@@ -150,7 +150,8 @@ namespace
         if (D.Left && D.Right)
         {
             // v2 雲帶 1774×300：高 260 → 縮放 0.8667；要保持比例，1920 寬內重複 1920×300/(1774×260)＝1.25 次（INTEGRATION.md）
-            if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v2"), FVector2D(1920.f, 260.f), 1.25f, 1.0f, 1.0f, 0.02f))
+            if (UImage* Band = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_cloud_body_v2"), FVector2D(1920.f, 260.f), 1.25f, 1.0f, 0.38f, 0.02f))   // 示意圖下緣只是局部的紫色流帶，原本滿版不透明太厚
+
             {
                 AddLayer(Band, HAlign_Fill, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 24.f));
                 // 右捲頭 A08（1970×724，接頸高 286）縮放 ＝ 雲身縮放 × 187/286，接頸中心對齊雲帶中心（距底 24+130）
@@ -158,8 +159,13 @@ namespace
                 UImage* HR = UiStyle::EdgeFadeImage(Tree, Outer, TEXT("A_rep_cloud_head_right_v1"), FVector2D(837.f, 307.f), 0.28f, 0.f);
                 if (HL && HR)
                 {
+                    HL->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.45f));
                     AddLayer(HL, HAlign_Left, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 34.f));
+                    HR->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.55f));
                     AddLayer(HR, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 38.f));
+                    // GPT 更正補件 v2：從示意圖分離的右下橘色墨帶（A14 版），疊在雲帶上
+                    if (UImage* Ink = UiStyle::TexImage(Tree, TEXT("A_v2_A14_bottom_ink"), FVector2D(900.f, 335.f)))
+                        AddLayer(Ink, HAlign_Right, VAlign_Bottom, FMargin(0.f, 0.f, 0.f, 6.f));
                     bRepClouds = true;
                 }
             }
@@ -494,6 +500,7 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
 
     // 返回按鈕（對應 Godot backBtn，GameFlowUI.cs:317-324，回角色選擇 + 重建角色清單）
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
+    BackBtn->SetStyle(UiStyle::EnergyButtonStyle());
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回角色選擇")));
     BackBtn->AddChild(BackTxt);
@@ -550,6 +557,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
         S->SetPadding(FMargin(20.f, 16.f, 0.f, 8.f));
 
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
+    BackBtn->SetStyle(UiStyle::EnergyButtonStyle());
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回")));
     BackBtn->AddChild(BackTxt);
@@ -596,6 +604,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     // 確認創建世界（對應 Godot confirmBtn，GameFlowUI.cs:429-462，含 loading 遮罩 + 預生成）
     UButton* ConfirmBtn = WidgetTree->ConstructWidget<UButton>();
+    ConfirmBtn->SetStyle(UiStyle::EnergyButtonStyle());
     ConfirmBtn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
     UTextBlock* ConfirmTxt = WidgetTree->ConstructWidget<UTextBlock>();
     ConfirmTxt->SetText(FText::FromString(TEXT("確認創建世界")));

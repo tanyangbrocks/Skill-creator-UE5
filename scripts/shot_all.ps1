@@ -2,7 +2,7 @@
 # 用法：powershell -ExecutionPolicy Bypass -File scripts\shot_all.ps1 [-OutDir shots_all]
 # 輸出：<OutDir>\<名稱>.png（遊戲截圖）、<名稱>_cmp.png（左遊戲／右示意圖）、report.txt（有拍／沒拍清單）。
 # 啟動前要先打包好；開頭會關掉殘留的遊戲行程（只關 SkillCreatorUE5）。
-param([string]$OutDir="shots_all")
+param([string]$OutDir="shots_all",[string]$Only="")   # -Only "title,charselect" 只拍指定畫面（逗號分隔），省時間
 Set-Location (Split-Path $PSScriptRoot)
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
@@ -32,7 +32,9 @@ function Cmp($game,$refp,$out){
   $bm=New-Object System.Drawing.Bitmap ($wa+$wb+10),$h; $g=[System.Drawing.Graphics]::FromImage($bm)
   $g.DrawImage($a,0,0,$wa,$h); $g.DrawImage($b,$wa+10,0,$wb,$h); $bm.Save($out); $a.Dispose(); $b.Dispose()
 }
+$sel=@(); if($Only){ $sel=$Only.Split(",") }
 foreach($it in $list){
+  if($sel.Count -gt 0 -and ($sel -notcontains $it[0])){ continue }
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
   $png=Join-Path $OutDir ($it[0]+".png")
   $full=Join-Path (Resolve-Path $OutDir).Path ($it[0]+".png")
@@ -44,7 +46,7 @@ foreach($it in $list){
   $rep += ("{0}: {1}  示意圖={2}" -f $it[0], $(if($ok){"有拍"}else{"沒拍到"}), $(if($refp){$it[4]}else{"無（只比風格範本）"}))
 }
 # 技能創建空間與 T 面板各頁
-foreach($pg in 0..3){
+foreach($pg in $(if($sel.Count -gt 0){@()}else{0..3})){
   Get-Process SkillCreatorUE5 -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
   $n="panel$pg"; $png=Join-Path $OutDir "$n.png"
   $full=Join-Path (Resolve-Path $OutDir).Path "$n.png"
