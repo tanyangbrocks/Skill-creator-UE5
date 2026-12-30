@@ -272,12 +272,12 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 if (auto* OS = Ov->AddChildToOverlay(Im))
                 {
                     if (bCenter) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
-                    else { OS->SetHorizontalAlignment(HAlign_Right); OS->SetVerticalAlignment(VAlign_Bottom); OS->SetPadding(FMargin(0.f, 0.f, -30.f, -26.f)); }
+                    else { OS->SetHorizontalAlignment(HAlign_Right); OS->SetVerticalAlignment(VAlign_Bottom); OS->SetPadding(FMargin(0.f, 0.f, -30.f, -16.f)); }
                 }
                 return Im;
             };
-            // A15：640×96，固定左 96／右 144，目標高 77（s＝0.8）；寬至少 (240+40)·s＝224
-            TabRuyi.Add(MakeStroke(TEXT("R_tab_capsule_A15_v1"), FVector2D(640.f, 96.f), 77.f, FMargin(96.f / 640.f, 0.f, 144.f / 640.f, 0.f), FMath::Max(230.f, NChars * 17.f + 44.f + 80.f), true));
+            // A15：640×96，固定左 96／右 144，目標高 62（s＝0.65）；寬至少 (240+40)·s＝182（第一次打包寬 230、高 77，並排約示意圖兩倍寬，已縮小）
+            TabRuyi.Add(MakeStroke(TEXT("R_tab_capsule_A15_v1"), FVector2D(640.f, 96.f), 62.f, FMargin(96.f / 640.f, 0.f, 144.f / 640.f, 0.f), FMath::Max(182.f, NChars * 17.f + 88.f), true));
             // A14：512×64，右 40％（204.8）固定、左 60％尾可水平延展，目標高 36（s＝0.5625）；長度＝頁籤寬＋30
             TabRuyi.Add(MakeStroke(TEXT("R_tab_stroke_A14_v1"), FVector2D(512.f, 64.f), 36.f, FMargin(0.f, 0.f, 0.4f, 0.f), NChars * 17.f + 44.f + 30.f, false));
             auto* VS = Cast<UVerticalBoxSlot>(TabVBox->AddChild(Ov));

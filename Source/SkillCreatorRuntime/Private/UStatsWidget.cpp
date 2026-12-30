@@ -34,7 +34,7 @@ void UStatsWidget::NativeOnInitialized()
         Root->AddChild(Glow);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Glow->Slot))
         {
-            S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.51f));
+            S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.45f));
             S->SetOffsets(FMargin(6.f - 3.f * k, 12.f - 3.f * k, -3.f * k, -3.f * k));
             S->SetAutoSize(false);
         }
@@ -53,7 +53,7 @@ void UStatsWidget::NativeOnInitialized()
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
     {
         // A_14 #18：約五分之一寬（293×376／1586×992）；留在頁面左上
-        S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.51f));
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.45f));
         S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
         S->SetAutoSize(false);
     }
@@ -73,7 +73,7 @@ void UStatsWidget::NativeOnInitialized()
         Br->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(1.f, -1.f), FVector2D::ZeroVector, 0.f));
         Root->AddChild(Br);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Br->Slot))
-        { S->SetAnchors(FAnchors(0.245f, 0.51f, 0.245f, 0.51f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
+        { S->SetAnchors(FAnchors(0.245f, 0.45f, 0.245f, 0.45f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));

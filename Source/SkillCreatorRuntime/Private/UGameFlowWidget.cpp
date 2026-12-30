@@ -225,7 +225,7 @@ namespace
         if (RepMistTop && RepMistMid)
         {
             if (D.bMist) AddLayer(RepMistTop, HAlign_Fill, VAlign_Top);
-            if (D.bCloud) AddLayer(RepMistMid, HAlign_Fill, VAlign_Center, FMargin(0.f, 160.f, 0.f, 0.f));
+            if (D.bCloud && RibbonKind == 0) AddLayer(RepMistMid, HAlign_Fill, VAlign_Center, FMargin(0.f, 160.f, 0.f, 0.f));   // 有流帶的畫面（A07）示意圖沒有中段橫霧帶
         }
         if (D.bCloud && !RepMistTop)   // 中段與下緣的雲氣（粉紫）
         {
@@ -274,6 +274,7 @@ namespace
             // GPT r2 左右側紫霧（各 430×992，朝中央羽化；A07 左放 (0,0)、右放 (1156,0)；依頁高等比放大）：墊在流帶下方
             const float FogW = 430.f * 1080.f / 992.f;
             if (UImage* FogL = UiStyle::TexImage(Tree, TEXT("R_side_fog_left_v1"), FVector2D(FogW, 1080.f))) AddLayer(FogL, HAlign_Left, VAlign_Fill);
+            if (UImage* FogL2 = UiStyle::TexImage(Tree, TEXT("R_side_fog_left_v1"), FVector2D(FogW, 1080.f))) { FogL2->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.7f)); AddLayer(FogL2, HAlign_Left, VAlign_Fill); }   // 左側第一次打包太淡，疊第二層
             if (UImage* FogR = UiStyle::TexImage(Tree, TEXT("R_side_fog_right_v1"), FVector2D(FogW, 1080.f))) AddLayer(FogR, HAlign_Right, VAlign_Fill);
             UUiRibbonWidget* Rb = CreateWidget<UUiRibbonWidget>(Cast<UUserWidget>(Outer), UUiRibbonWidget::StaticClass());
             if (Rb)
