@@ -1,0 +1,71 @@
+{
+  "name": "R_head_rise_v1",
+  "file": "assets/R_head_rise_v1.png",
+  "width": 1400,
+  "height": 900,
+  "alpha_bbox": [
+    14,
+    38,
+    1306,
+    807
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "rise",
+  "method": "imagegen reference redraw; aspect-preserving fit; tail bend alignment; med profile graft",
+  "tile": null,
+  "native_imagegen_size": [
+    1586,
+    992
+  ],
+  "art_fit": {
+    "scale": 0.8385876418663304,
+    "resize": [
+      1330,
+      832
+    ],
+    "offset": [
+      0,
+      34
+    ]
+  },
+  "connector": {
+    "entry": [
+      0,
+      774
+    ],
+    "entry_tangent": [
+      1,
+      0
+    ],
+    "nominal_core_px": 96,
+    "measured_core_fwhm_px": 95,
+    "compatible_body": "R_body_med_v1",
+    "body_texture_height": 256,
+    "overlap_px": 120,
+    "alpha_ramp": "smoothstep(0,120,x)",
+    "canonical_profile_range_x": [
+      0,
+      140
+    ],
+    "blend_to_head_x": [
+      140,
+      400
+    ],
+    "join_plane": [
+      120,
+      774
+    ]
+  },
+  "safe_scale_note": "Scale uniformly. The 96px core is not the full 256px connector canvas.",
+  "source": {
+    "image": "reference/A_08_world-generating.png",
+    "rect": [
+      1065,
+      500,
+      521,
+      345
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

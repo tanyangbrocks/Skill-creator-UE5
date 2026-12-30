@@ -1,0 +1,576 @@
+{
+  "date": "2026-12-30",
+  "timezone": "Asia/Taipei",
+  "delivery_kind": "reference-based reconstruction candidate",
+  "repo_remote_commit_verified": false,
+  "entries": [
+    {
+      "name": "R_body_thin_v1",
+      "file": "assets/R_body_thin_v1.png",
+      "sha256": "3758af8ef163dd035ec4799c98790becbcca54f379ec315e6567891cc6c88dfa",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "imagegen reference redraw; centroid straightening; source-derived canonical 128px ports; Y-resample variation",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/body_raw.png",
+        "size": [
+          2172,
+          724
+        ],
+        "sha256": "20f816f1c09960d5ba5f16d9e527a0e12a32441d5f4ca7494fe73214bad35056"
+      },
+      "source_crop_size": [
+        610,
+        98
+      ],
+      "output_size": [
+        2048,
+        128
+      ],
+      "canvas_to_crop_ratio": [
+        3.357377049180328,
+        1.3061224489795917
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending",
+      "additional_generation_reference": {
+        "source": "reference/A_07_world-create.png",
+        "rect": [
+          810,
+          805,
+          330,
+          175
+        ],
+        "purpose": "Replacement body drew flame quality from the single-curl crop; straight body crop remains structural comparison target.",
+        "prompt": "sources/body-repair.json",
+        "technical_changes": "non-periodic envelope knots; core centering; source-derived fixed ports; Y-resampling for thin/thick"
+      }
+    },
+    {
+      "name": "R_body_med_v1",
+      "file": "assets/R_body_med_v1.png",
+      "sha256": "8e9e233b2842e5a05bbd12447ac14268bdb61842f07989b26e3e8d0ce0903cd6",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "imagegen reference redraw; centroid straightening; source-derived canonical 128px ports; Y-resample variation",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/body_raw.png",
+        "size": [
+          2172,
+          724
+        ],
+        "sha256": "20f816f1c09960d5ba5f16d9e527a0e12a32441d5f4ca7494fe73214bad35056"
+      },
+      "source_crop_size": [
+        610,
+        98
+      ],
+      "output_size": [
+        2048,
+        256
+      ],
+      "canvas_to_crop_ratio": [
+        3.357377049180328,
+        2.6122448979591835
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending",
+      "additional_generation_reference": {
+        "source": "reference/A_07_world-create.png",
+        "rect": [
+          810,
+          805,
+          330,
+          175
+        ],
+        "purpose": "Replacement body drew flame quality from the single-curl crop; straight body crop remains structural comparison target.",
+        "prompt": "sources/body-repair.json",
+        "technical_changes": "non-periodic envelope knots; core centering; source-derived fixed ports; Y-resampling for thin/thick"
+      }
+    },
+    {
+      "name": "R_body_thick_v1",
+      "file": "assets/R_body_thick_v1.png",
+      "sha256": "4518557d35a3c7922fe31c0e31b18b633b93d31174db91360f5de50bca5bc8fe",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "imagegen reference redraw; centroid straightening; source-derived canonical 128px ports; Y-resample variation",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/body_raw.png",
+        "size": [
+          2172,
+          724
+        ],
+        "sha256": "20f816f1c09960d5ba5f16d9e527a0e12a32441d5f4ca7494fe73214bad35056"
+      },
+      "source_crop_size": [
+        610,
+        98
+      ],
+      "output_size": [
+        2048,
+        384
+      ],
+      "canvas_to_crop_ratio": [
+        3.357377049180328,
+        3.9183673469387754
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending",
+      "additional_generation_reference": {
+        "source": "reference/A_07_world-create.png",
+        "rect": [
+          810,
+          805,
+          330,
+          175
+        ],
+        "purpose": "Replacement body drew flame quality from the single-curl crop; straight body crop remains structural comparison target.",
+        "prompt": "sources/body-repair.json",
+        "technical_changes": "non-periodic envelope knots; core centering; source-derived fixed ports; Y-resampling for thin/thick"
+      }
+    },
+    {
+      "name": "R_head_single_v1",
+      "file": "assets/R_head_single_v1.png",
+      "sha256": "656bbe42d8d8d0fead767dd0e2a81b0df30b324e9a9199d08e36155dfe2c9f88",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          810,
+          805,
+          330,
+          175
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "imagegen reference redraw; aspect-preserving fit; tail bend alignment; med profile graft",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/single_raw.png",
+        "size": [
+          1983,
+          793
+        ],
+        "sha256": "0901348c3c685a60076715d7646d3d1f5a8f97117e66af13109b180213d2e899"
+      },
+      "source_crop_size": [
+        330,
+        175
+      ],
+      "output_size": [
+        1600,
+        640
+      ],
+      "canvas_to_crop_ratio": [
+        4.848484848484849,
+        3.657142857142857
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_head_double_v1",
+      "file": "assets/R_head_double_v1.png",
+      "sha256": "cb6f547cc7c18ff3d25e2cb776663aca0927b9df267a78ffcfea5141a1b2174f",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_01_title.png",
+        "rect": [
+          1000,
+          730,
+          450,
+          240
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "4159b0305738c2ca2500c9461c2d792960d8fde9c2abfed3c5e87265daa98adf",
+      "method": "imagegen reference redraw; aspect-preserving fit; tail bend alignment; med profile graft",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/double_raw.png",
+        "size": [
+          2021,
+          778
+        ],
+        "sha256": "e77cc03e6f2bb26461b28763481a72149904f87f7daaea5d338e0bd91d55c666"
+      },
+      "source_crop_size": [
+        450,
+        240
+      ],
+      "output_size": [
+        1800,
+        700
+      ],
+      "canvas_to_crop_ratio": [
+        4,
+        2.9166666666666665
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_head_rise_v1",
+      "file": "assets/R_head_rise_v1.png",
+      "sha256": "8063a5b42fb167207d903104ebd8585d73e8e6c39bdaae35750d48461ff7acfa",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_08_world-generating.png",
+        "rect": [
+          1065,
+          500,
+          521,
+          345
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "2a6f0fe95ffde72879bf79a4686ad077ba5f810ad986ac9ae498b883032114db",
+      "method": "imagegen reference redraw; aspect-preserving fit; tail bend alignment; med profile graft",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/rise_raw.png",
+        "size": [
+          1586,
+          992
+        ],
+        "sha256": "922419d4e66bb0c961a1daf095d3adfaf47b032efc51c6549abd2dd332c11067"
+      },
+      "source_crop_size": [
+        521,
+        345
+      ],
+      "output_size": [
+        1400,
+        900
+      ],
+      "canvas_to_crop_ratio": [
+        2.6871401151631478,
+        2.608695652173913
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_veil_light_v1",
+      "file": "assets/R_veil_light_v1.png",
+      "sha256": "f62f9de6ca66f31d2c2f1d35599cdc0410abf68e2249366ac46a3a4ea4ae7d01",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          0,
+          760,
+          380,
+          232
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "imagegen reference redraw; filament-weighted alpha attenuation; canonical64px seam bands",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/light_raw.png",
+        "size": [
+          2172,
+          724
+        ],
+        "sha256": "64511304c639fc294af6761c8b5e572b3b5b49f0b6d5286beb802def5edf088a"
+      },
+      "source_crop_size": [
+        380,
+        232
+      ],
+      "output_size": [
+        2048,
+        512
+      ],
+      "canvas_to_crop_ratio": [
+        5.389473684210526,
+        2.206896551724138
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_veil_dense_v1",
+      "file": "assets/R_veil_dense_v1.png",
+      "sha256": "403d6e21dbd6f1bf48931b4b1cb77d53a4ead9417b907905d28a2f48d318eb67",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_05_character-review.png",
+        "rect": [
+          300,
+          865,
+          700,
+          127
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "d42d6ce9112c9e2468b087a97b11dc278f35d70d0065362b58f7a5fcf72a134b",
+      "method": "imagegen reference redraw; filament-weighted alpha attenuation; canonical64px seam bands",
+      "tools": [
+        "image_gen.imagegen",
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": {
+        "file": "sources/dense_raw.png",
+        "size": [
+          2172,
+          724
+        ],
+        "sha256": "bfc00b82e273662e15a02cb1085d701da2ee4c79d693081cef46a7e4fe9eaf73"
+      },
+      "source_crop_size": [
+        700,
+        127
+      ],
+      "output_size": [
+        2048,
+        512
+      ],
+      "canvas_to_crop_ratio": [
+        2.9257142857142857,
+        4.031496062992126
+      ],
+      "resolution_note": "A new reference-based reconstruction at imagegen native output resolution. Canvas/crop ratios are NOT recovered source detail and NOT an exact enlargement factor. Fit/resampling details are in layout. Fine inferred details differ from the source.",
+      "alpha_note": "Generated transparency, followed by feathering/cleanup/technical connector processing.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_btn_primary_wisp_left_v1",
+      "file": "assets/R_btn_primary_wisp_left_v1.png",
+      "sha256": "6b3cbeb1d3959d0e0ec000fa13be00091b8ccedda90dad7037a1112eadb87f43",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          1225,
+          859,
+          125,
+          96
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "source native pixels; polygon+warm-chroma approximate alpha recovery",
+      "tools": [
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": null,
+      "source_crop_size": [
+        125,
+        96
+      ],
+      "output_size": [
+        125,
+        96
+      ],
+      "canvas_to_crop_ratio": [
+        1,
+        1
+      ],
+      "resolution_note": "Native source pixels preserved inside the recorded mask. Edge strip expands canvas by 1:1 repetition rather than upscaling.",
+      "alpha_note": "Approximate alpha recovery from a flattened source, not an original author layer.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_btn_primary_wisp_right_v1",
+      "file": "assets/R_btn_primary_wisp_right_v1.png",
+      "sha256": "dfe840e9364898c92c0f67582b1c61794c6f6b81500d72de0b9b121cf2ef346e",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          1448,
+          859,
+          118,
+          96
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "source native pixels; polygon+warm-chroma approximate alpha recovery",
+      "tools": [
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": null,
+      "source_crop_size": [
+        118,
+        96
+      ],
+      "output_size": [
+        118,
+        96
+      ],
+      "canvas_to_crop_ratio": [
+        1,
+        1
+      ],
+      "resolution_note": "Native source pixels preserved inside the recorded mask. Edge strip expands canvas by 1:1 repetition rather than upscaling.",
+      "alpha_note": "Approximate alpha recovery from a flattened source, not an original author layer.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_btn_primary_flame_edge_v1",
+      "file": "assets/R_btn_primary_flame_edge_v1.png",
+      "sha256": "6c5fa3da05b8040a6a78f8bad7707e80f8697fc7f807545845c122d374c4ac51",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_07_world-create.png",
+        "rect": [
+          1340,
+          928,
+          170,
+          22
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+      "method": "source native pixels; polygon+warm-chroma approximate alpha recovery; 1:1 repeat, seam blend",
+      "tools": [
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": null,
+      "source_crop_size": [
+        170,
+        22
+      ],
+      "output_size": [
+        512,
+        48
+      ],
+      "canvas_to_crop_ratio": [
+        3.011764705882353,
+        2.1818181818181817
+      ],
+      "resolution_note": "Native source pixels preserved inside the recorded mask. Edge strip expands canvas by 1:1 repetition rather than upscaling.",
+      "alpha_note": "Approximate alpha recovery from a flattened source, not an original author layer.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "name": "R_tab_selected_wisp_v1",
+      "file": "assets/R_tab_selected_wisp_v1.png",
+      "sha256": "e6a1189169b6532971644a25e6cefe5226b0ce8edef1a9c2f0da930a5f1d809d",
+      "created_date": "2026-12-30",
+      "source": {
+        "image": "reference/A_15_skill-space.png",
+        "rect": [
+          570,
+          10,
+          66,
+          30
+        ],
+        "coordinate_system": "native source pixels, origin upper-left, +Y down"
+      },
+      "source_sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+      "method": "byte-identical reuse of A18_ruyi_tab_upper_v3.png, no regeneration",
+      "tools": [
+        "Node.js sharp",
+        "@napi-rs/canvas"
+      ],
+      "generated_raw": null,
+      "source_crop_size": [
+        66,
+        30
+      ],
+      "output_size": [
+        128,
+        72
+      ],
+      "canvas_to_crop_ratio": [
+        1.9393939393939394,
+        2.4
+      ],
+      "resolution_note": "Byte-identical v3 reuse. Prior source-to-asset scale 1.7575757576; not native 128px source detail.",
+      "alpha_note": "Approximate alpha recovery from a flattened source, not an original author layer.",
+      "rights": "User-supplied project reference used under this task authorization. Upstream ownership/license not independently verified. No claim of CC0, public domain, or exclusive copyright. Imagegen redraws are not original editable source layers.",
+      "ue_acceptance": "pending"
+    }
+  ]
+}

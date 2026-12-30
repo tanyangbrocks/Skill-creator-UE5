@@ -1,0 +1,44 @@
+{
+  "name": "R_body_thick_v1",
+  "file": "assets/R_body_thick_v1.png",
+  "width": 2048,
+  "height": 384,
+  "alpha_bbox": [
+    0,
+    59,
+    2048,
+    258
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "body",
+  "method": "imagegen reference redraw; centroid straightening; source-derived canonical 128px ports; Y-resample variation",
+  "tile": "X",
+  "port": {
+    "center": [
+      0,
+      192
+    ],
+    "full_canvas_height": 384,
+    "core_fwhm_px": 144,
+    "definition": "alpha*(R-B) half-maximum span",
+    "constant_band_px": 128,
+    "blend_to_art_px": 192
+  },
+  "native_imagegen_size": [
+    2172,
+    724
+  ],
+  "variation_parent": "R_body_med_v1",
+  "transparent_margin_px": 47,
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      270,
+      888,
+      610,
+      98
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

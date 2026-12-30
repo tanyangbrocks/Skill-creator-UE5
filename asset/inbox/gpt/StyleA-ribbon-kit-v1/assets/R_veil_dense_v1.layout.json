@@ -1,0 +1,38 @@
+{
+  "name": "R_veil_dense_v1",
+  "file": "assets/R_veil_dense_v1.png",
+  "width": 2048,
+  "height": 512,
+  "alpha_bbox": [
+    0,
+    144,
+    2048,
+    257
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "veil_dense",
+  "method": "imagegen reference redraw; filament-weighted alpha attenuation; canonical64px seam bands",
+  "tile": "X",
+  "native_imagegen_size": [
+    2172,
+    724
+  ],
+  "alpha_cap": 0.8,
+  "alpha_note": "0 at feather and transparent gaps; requested .15-.8 interpreted as visible body range, not a floor on every pixel",
+  "seam": {
+    "constant_band_px": 64,
+    "blend_px": 256
+  },
+  "top_clear_rows": 28,
+  "source": {
+    "image": "reference/A_05_character-review.png",
+    "rect": [
+      300,
+      865,
+      700,
+      127
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

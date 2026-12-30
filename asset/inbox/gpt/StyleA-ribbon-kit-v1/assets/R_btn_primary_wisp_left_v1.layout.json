@@ -1,0 +1,134 @@
+{
+  "name": "R_btn_primary_wisp_left_v1",
+  "file": "assets/R_btn_primary_wisp_left_v1.png",
+  "width": 125,
+  "height": 96,
+  "alpha_bbox": [
+    13,
+    2,
+    55,
+    80
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "btn_left",
+  "method": "source native pixels; polygon+warm-chroma approximate alpha recovery",
+  "tile": null,
+  "native_size": [
+    125,
+    96
+  ],
+  "source_rgb_preserved": true,
+  "mask_polygons": [
+    [
+      [
+        18,
+        65
+      ],
+      [
+        20,
+        54
+      ],
+      [
+        26,
+        47
+      ],
+      [
+        36,
+        42
+      ],
+      [
+        46,
+        35
+      ],
+      [
+        54,
+        27
+      ],
+      [
+        55,
+        39
+      ],
+      [
+        48,
+        48
+      ],
+      [
+        34,
+        55
+      ],
+      [
+        27,
+        63
+      ],
+      [
+        27,
+        73
+      ],
+      [
+        40,
+        80
+      ],
+      [
+        32,
+        82
+      ],
+      [
+        21,
+        74
+      ]
+    ],
+    [
+      [
+        13,
+        28
+      ],
+      [
+        23,
+        16
+      ],
+      [
+        40,
+        5
+      ],
+      [
+        77,
+        0
+      ],
+      [
+        58,
+        12
+      ],
+      [
+        38,
+        22
+      ],
+      [
+        25,
+        34
+      ],
+      [
+        17,
+        46
+      ]
+    ]
+  ],
+  "anchor": {
+    "xy": [
+      24,
+      68
+    ],
+    "direction": "align inner flame root to left capsule bend, tangent down/right"
+  },
+  "limitation": "Original flattened source has no true alpha. Text/rim excluded by mask; small overlap areas cannot be separated uniquely.",
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      1225,
+      859,
+      125,
+      96
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

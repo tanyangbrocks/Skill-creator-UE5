@@ -1,0 +1,40 @@
+{
+  "name": "R_tab_selected_wisp_v1",
+  "file": "assets/R_tab_selected_wisp_v1.png",
+  "width": 128,
+  "height": 72,
+  "alpha_bbox": [
+    6,
+    16,
+    96,
+    33
+  ],
+  "source_id": "tab",
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "method": "byte-identical reuse of A18_ruyi_tab_upper_v3.png, no regeneration",
+  "tile": null,
+  "anchor": {
+    "xy": [
+      58,
+      36
+    ],
+    "direction": "upper-right selected tab finishing curl"
+  },
+  "source_to_asset_scale": 1.7575757575757576,
+  "source_to_asset_padding": [
+    6,
+    9.636363636363637
+  ],
+  "limitation": "Inherited v3 alpha recovery and upscale; not newly UE-validated.",
+  "source": {
+    "image": "reference/A_15_skill-space.png",
+    "rect": [
+      570,
+      10,
+      66,
+      30
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

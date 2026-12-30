@@ -1,0 +1,13 @@
+{
+  "prompt": "PRODUCTION TEXTURE, not decorative illustration. Based on attached original flame-ink quality. Draw a STRAIGHT HORIZONTAL ORANGE/PINK FLAME RIBBON on transparent background. Crucially NO LARGE-SCALE WAVES UP AND DOWN: its bright broad orange core must stay precisely on ONE HORIZONTAL CENTERLINE from left edge to right edge, so a game engine can bend it later. One ribbon extends beyond both left/right canvas edges. Core should occupy HALF the ribbon thickness, bright warm orange with pale yellow fine sinews across entire length. Magenta thin layer and restrained purple wisps only at edges, NOT a broad purple smoke band. Small local width fluctuations, fine interweaving smooth flame fibers and flywhite. Source style flat smooth silky luminous fire-ink, no coarse brush/no 3D. Ribbon centered in a wide canvas with generous transparent top and bottom. No curls no regular sine wave no straight rectangular boundary no background. Match reference bright orange flame sinews but unroll the curl into a straight strip. Aim 8:1 ribbon aspect, 30% canvas height including halo.",
+  "reason": "First generated body rejected after actual A07 path assembly: unnatural folds and excessive dark purple bands. Replacement is a straight orange-core reconstruction from single-curl source.",
+  "source_region": [
+    810,
+    805,
+    330,
+    175
+  ],
+  "source": "A_07_world-create.png",
+  "accepted_for_technical_preparation": true,
+  "visual_acceptance": "pending user/Claude"
+}

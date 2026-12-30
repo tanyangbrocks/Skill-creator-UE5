@@ -1,0 +1,210 @@
+{
+  "technical": [
+    {
+      "name": "R_body_thin_v1",
+      "dimensions": [
+        2048,
+        128
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 0.9921568627450981,
+      "nonzero_alpha_pixels": 137730,
+      "top_clear_rows": 20,
+      "bottom_clear_rows": 22,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_body_med_v1",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 0.9921568627450981,
+      "nonzero_alpha_pixels": 276053,
+      "top_clear_rows": 40,
+      "bottom_clear_rows": 45,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_body_thick_v1",
+      "dimensions": [
+        2048,
+        384
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 0.9921568627450981,
+      "nonzero_alpha_pixels": 415372,
+      "top_clear_rows": 59,
+      "bottom_clear_rows": 67,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_head_single_v1",
+      "dimensions": [
+        1600,
+        640
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 263062,
+      "top_clear_rows": 76,
+      "bottom_clear_rows": 95,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    },
+    {
+      "name": "R_head_double_v1",
+      "dimensions": [
+        1800,
+        700
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 275613,
+      "top_clear_rows": 64,
+      "bottom_clear_rows": 39,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    },
+    {
+      "name": "R_head_rise_v1",
+      "dimensions": [
+        1400,
+        900
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 225539,
+      "top_clear_rows": 38,
+      "bottom_clear_rows": 55,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    },
+    {
+      "name": "R_veil_light_v1",
+      "dimensions": [
+        2048,
+        512
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 0.45098039215686275,
+      "nonzero_alpha_pixels": 310969,
+      "top_clear_rows": 217,
+      "bottom_clear_rows": 8,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_veil_dense_v1",
+      "dimensions": [
+        2048,
+        512
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 0.6627450980392157,
+      "nonzero_alpha_pixels": 364728,
+      "top_clear_rows": 144,
+      "bottom_clear_rows": 111,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_btn_primary_wisp_left_v1",
+      "dimensions": [
+        125,
+        96
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 1333,
+      "top_clear_rows": 2,
+      "bottom_clear_rows": 14,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    },
+    {
+      "name": "R_btn_primary_wisp_right_v1",
+      "dimensions": [
+        118,
+        96
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 1401,
+      "top_clear_rows": 53,
+      "bottom_clear_rows": 15,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    },
+    {
+      "name": "R_btn_primary_flame_edge_v1",
+      "dimensions": [
+        512,
+        48
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 3040,
+      "top_clear_rows": 13,
+      "bottom_clear_rows": 24,
+      "tile_edge_max_difference_8bit": 0,
+      "tile_band_max_difference_8bit": 0,
+      "checks_passed": true
+    },
+    {
+      "name": "R_tab_selected_wisp_v1",
+      "dimensions": [
+        128,
+        72
+      ],
+      "rgba_channels": 4,
+      "alpha_max": 1,
+      "nonzero_alpha_pixels": 1611,
+      "top_clear_rows": 16,
+      "bottom_clear_rows": 23,
+      "tile_edge_max_difference_8bit": null,
+      "tile_band_max_difference_8bit": null,
+      "checks_passed": true
+    }
+  ],
+  "all_technical_checks_passed": true,
+  "visual_status": "REFERENCE-BASED CANDIDATE; human comparison required, not pixel-identical extraction",
+  "ue_status": "NOT TESTED",
+  "path_render": {
+    "width": 1586,
+    "height": 992,
+    "renderer": "CPU inverse nearest-polyline mapping, every fourth of 1201 spline samples",
+    "head_scale": 0.22,
+    "head_rotation_rad": -0.016960276822514674,
+    "path_endpoint": [
+      730,
+      938
+    ],
+    "head_alignment": "head [120,474] maps to [730,938]",
+    "body_max_full_canvas_width": 120,
+    "body_end_full_canvas_width": 56.32,
+    "physical_overlap_px": 26.4,
+    "tile_period_screen_px": 450.56,
+    "veil_draw_rect": [
+      -120,
+      790,
+      1776,
+      240
+    ],
+    "limitation": "Supplied spline is not the original source contour. Source matching is visual target, not proof of exact layout identity."
+  }
+}

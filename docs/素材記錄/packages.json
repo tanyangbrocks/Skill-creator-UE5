@@ -1,24 +1,179 @@
 {
  "_說明": "手填欄位。鍵＝asset/inbox/gpt 底下的資料夾名。category：素材／規格／示意圖與規範。status：已交付未驗收／已驗收／已取代／僅規格／待核對。wired：遊戲內有沒有用。每次收包、接線、取代，當下就改這裡（規則見 CLAUDE.md 素材記錄那一節）。build_asset_table_data.py 會把它與 git 事實合併；沒登記的資料夾會顯示「未登記」。",
- "StyleA-three-supplements-v1": {"category":"素材","status":"已取代","wired":"部分接線後被 v2／v3 取代","replaced_by":"A14-A15-reference-correction-v2、StyleA-reference-rework-v3","records":"S20","note":"圓球細網與四星、頁籤小捲、按鈕收筆、外側小雲；GPT 依文字描述重生成，與示意圖不符"},
- "StyleA-A14-A15-effects-v1": {"category":"規格","status":"僅規格","wired":"數值用於 T 面板霧遮罩與特效","replaced_by":"","records":"S20","note":"A14／A15 幾何與動態數值，無圖"},
- "StyleA-A14-A15-effects-addendum-v1": {"category":"規格","status":"僅規格","wired":"同上","replaced_by":"","records":"S20","note":"效果數值補訂；git 內無此資料夾紀錄（可能只有空骨架）"},
- "A14-A15-reference-correction-v2": {"category":"素材","status":"已交付未驗收","wired":"T 面板；另暫借用於創世畫面右下","replaced_by":"","records":"S20","note":"下緣墨帶×2、A14 頂筆、薄紫外框，從示意圖分離；A14 頂筆有硬切邊、下緣平底"},
- "StyleA-reference-rework-v3": {"category":"素材","status":"已交付未驗收","wired":"小捲與球體已接；A15 背景橢球三層未接","replaced_by":"","records":"S20","note":"內帶與經緯投影為近似；四小圖受原始解析度限制"},
- "UI-A-representatives-01": {"category":"素材","status":"待核對","wired":"封面雲帶與右捲頭（commit 66ffe1d9）","replaced_by":"","records":"無（素材記錄表漏列）","note":"A01～A07 代表素材；需補素材記錄表"},
- "UI-A-orb-600-revision-02": {"category":"素材","status":"待核對","wired":"待核對","replaced_by":"","records":"無","note":"圓球環與內圈 600"},
- "UI-A-orb-topwisps-01": {"category":"素材","status":"待核對","wired":"待核對","replaced_by":"","records":"無","note":"圓球與頂緣薄霧"},
- "UI-A-A06-revision-02": {"category":"素材","status":"待核對","wired":"待核對","replaced_by":"","records":"無","note":"A06 節點框"},
- "UI-A-UE-revision-02": {"category":"素材","status":"待核對","wired":"待核對","replaced_by":"","records":"無","note":"A01 雲身、A07 主按鈕、A08 右雲頭"},
- "UI-parts-A": {"category":"素材","status":"已交付未驗收","wired":"角落筆勢已接（標題等）","replaced_by":"","records":"S17","note":"A 風格角落×6、頂緣薄霧、標題徽記"},
- "UI-parts-B": {"category":"素材","status":"已交付未驗收","wired":"B 的 NPC、地圖、形狀框","replaced_by":"","records":"S17","note":"B NPC 圓按鈕三態、中央圓盤框、軌道、地圖框與形狀框"},
- "UI-parts-8": {"category":"素材","status":"待核對","wired":"—","replaced_by":"","records":"無","note":"疑似解壓時多包了一層路徑，內容與 UI-parts-A 同名；待確認後請使用者決定是否清除"},
- "UI-parts-9": {"category":"素材","status":"待核對","wired":"—","replaced_by":"","records":"無","note":"同上，與 UI-parts-B 同名"},
- "UI-icon-batch10": {"category":"素材","status":"已驗收","wired":"能量圖示 10 個已用","replaced_by":"","records":"S03","note":"使用者 2026-12-29 驗收"},
- "UI-icon-trial": {"category":"素材","status":"待核對","wired":"待核對","replaced_by":"","records":"待核對","note":"圖示試做"},
- "Terrain-A-9": {"category":"素材","status":"已驗收","wired":"草、乾泥、沙等地形材質已接","replaced_by":"","records":"S19","note":"GPT 地形色圖 9 張"},
- "UI-guide": {"category":"示意圖與規範","status":"已交付未驗收","wired":"—","replaced_by":"","records":"—","note":"A／B 示意圖與總規範"},
- "UI-spec-v9": {"category":"示意圖與規範","status":"已交付未驗收","wired":"—","replaced_by":"","records":"—","note":"逐元件規格卡與座標；crop_components.py 讀它"},
- "UI-style": {"category":"示意圖與規範","status":"已交付未驗收","wired":"—","replaced_by":"UI-style-AB-v4（部分）","records":"—","note":"風格規範 v1"},
- "UI-style-AB-v4": {"category":"示意圖與規範","status":"已交付未驗收","wired":"—","replaced_by":"","records":"—","note":"A／B 風格包 v4；git 內無此資料夾紀錄"}
+ "StyleA-three-supplements-v1": {
+  "category": "素材",
+  "status": "已取代",
+  "wired": "部分接線後被 v2／v3 取代",
+  "replaced_by": "A14-A15-reference-correction-v2、StyleA-reference-rework-v3",
+  "records": "S20",
+  "note": "圓球細網與四星、頁籤小捲、按鈕收筆、外側小雲；GPT 依文字描述重生成，與示意圖不符"
+ },
+ "StyleA-A14-A15-effects-v1": {
+  "category": "規格",
+  "status": "僅規格",
+  "wired": "數值用於 T 面板霧遮罩與特效",
+  "replaced_by": "",
+  "records": "S20",
+  "note": "A14／A15 幾何與動態數值，無圖"
+ },
+ "StyleA-A14-A15-effects-addendum-v1": {
+  "category": "規格",
+  "status": "僅規格",
+  "wired": "同上",
+  "replaced_by": "",
+  "records": "S20",
+  "note": "效果數值補訂；git 內無此資料夾紀錄（可能只有空骨架）"
+ },
+ "A14-A15-reference-correction-v2": {
+  "category": "素材",
+  "status": "已交付未驗收",
+  "wired": "T 面板；另暫借用於創世畫面右下",
+  "replaced_by": "",
+  "records": "S20",
+  "note": "下緣墨帶×2、A14 頂筆、薄紫外框，從示意圖分離；A14 頂筆有硬切邊、下緣平底"
+ },
+ "StyleA-reference-rework-v3": {
+  "category": "素材",
+  "status": "已交付未驗收",
+  "wired": "小捲與球體已接；A15 背景橢球三層未接",
+  "replaced_by": "",
+  "records": "S20",
+  "note": "內帶與經緯投影為近似；四小圖受原始解析度限制"
+ },
+ "UI-A-representatives-01": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "封面雲帶與右捲頭（commit 66ffe1d9）",
+  "replaced_by": "",
+  "records": "無（素材記錄表漏列）",
+  "note": "A01～A07 代表素材；需補素材記錄表"
+ },
+ "UI-A-orb-600-revision-02": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "待核對",
+  "replaced_by": "",
+  "records": "無",
+  "note": "圓球環與內圈 600"
+ },
+ "UI-A-orb-topwisps-01": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "待核對",
+  "replaced_by": "",
+  "records": "無",
+  "note": "圓球與頂緣薄霧"
+ },
+ "UI-A-A06-revision-02": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "待核對",
+  "replaced_by": "",
+  "records": "無",
+  "note": "A06 節點框"
+ },
+ "UI-A-UE-revision-02": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "待核對",
+  "replaced_by": "",
+  "records": "無",
+  "note": "A01 雲身、A07 主按鈕、A08 右雲頭"
+ },
+ "UI-parts-A": {
+  "category": "素材",
+  "status": "已交付未驗收",
+  "wired": "角落筆勢已接（標題等）",
+  "replaced_by": "",
+  "records": "S17",
+  "note": "A 風格角落×6、頂緣薄霧、標題徽記"
+ },
+ "UI-parts-B": {
+  "category": "素材",
+  "status": "已交付未驗收",
+  "wired": "B 的 NPC、地圖、形狀框",
+  "replaced_by": "",
+  "records": "S17",
+  "note": "B NPC 圓按鈕三態、中央圓盤框、軌道、地圖框與形狀框"
+ },
+ "UI-parts-8": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "—",
+  "replaced_by": "",
+  "records": "無",
+  "note": "疑似解壓時多包了一層路徑，內容與 UI-parts-A 同名；待確認後請使用者決定是否清除"
+ },
+ "UI-parts-9": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "—",
+  "replaced_by": "",
+  "records": "無",
+  "note": "同上，與 UI-parts-B 同名"
+ },
+ "UI-icon-batch10": {
+  "category": "素材",
+  "status": "已驗收",
+  "wired": "能量圖示 10 個已用",
+  "replaced_by": "",
+  "records": "S03",
+  "note": "使用者 2026-12-29 驗收"
+ },
+ "UI-icon-trial": {
+  "category": "素材",
+  "status": "待核對",
+  "wired": "待核對",
+  "replaced_by": "",
+  "records": "待核對",
+  "note": "圖示試做"
+ },
+ "Terrain-A-9": {
+  "category": "素材",
+  "status": "已驗收",
+  "wired": "草、乾泥、沙等地形材質已接",
+  "replaced_by": "",
+  "records": "S19",
+  "note": "GPT 地形色圖 9 張"
+ },
+ "UI-guide": {
+  "category": "示意圖與規範",
+  "status": "已交付未驗收",
+  "wired": "—",
+  "replaced_by": "",
+  "records": "—",
+  "note": "A／B 示意圖與總規範"
+ },
+ "UI-spec-v9": {
+  "category": "示意圖與規範",
+  "status": "已交付未驗收",
+  "wired": "—",
+  "replaced_by": "",
+  "records": "—",
+  "note": "逐元件規格卡與座標；crop_components.py 讀它"
+ },
+ "UI-style": {
+  "category": "示意圖與規範",
+  "status": "已交付未驗收",
+  "wired": "—",
+  "replaced_by": "UI-style-AB-v4（部分）",
+  "records": "—",
+  "note": "風格規範 v1"
+ },
+ "UI-style-AB-v4": {
+  "category": "示意圖與規範",
+  "status": "已交付未驗收",
+  "wired": "—",
+  "replaced_by": "",
+  "records": "—",
+  "note": "A／B 風格包 v4；git 內無此資料夾紀錄"
+ },
+ "StyleA-ribbon-kit-v1": {
+  "category": "素材",
+  "status": "已交付未驗收",
+  "wired": "驗收與接線中（2026-12-31）",
+  "records": "",
+  "note": "依 docs/給GPT-流帶系統零件需求.md 交付 12 件；身條／捲頭為重繪，細節非原圖精確分層；GPT 自述未在 UE 驗證",
+  "replaced_by": ""
+ }
 }

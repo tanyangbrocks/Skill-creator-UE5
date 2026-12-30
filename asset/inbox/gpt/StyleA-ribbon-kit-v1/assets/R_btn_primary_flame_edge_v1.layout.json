@@ -1,0 +1,80 @@
+{
+  "name": "R_btn_primary_flame_edge_v1",
+  "file": "assets/R_btn_primary_flame_edge_v1.png",
+  "width": 512,
+  "height": 48,
+  "alpha_bbox": [
+    0,
+    13,
+    512,
+    11
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "btn_edge",
+  "method": "source native pixels; polygon+warm-chroma approximate alpha recovery; 1:1 repeat, seam blend",
+  "tile": "X",
+  "native_size": [
+    170,
+    22
+  ],
+  "source_rgb_preserved": true,
+  "mask_polygons": [
+    [
+      [
+        0,
+        0
+      ],
+      [
+        170,
+        0
+      ],
+      [
+        170,
+        9
+      ],
+      [
+        150,
+        8
+      ],
+      [
+        127,
+        10
+      ],
+      [
+        92,
+        9
+      ],
+      [
+        60,
+        10
+      ],
+      [
+        20,
+        11
+      ],
+      [
+        0,
+        9
+      ]
+    ]
+  ],
+  "anchor": {
+    "xy": [
+      0,
+      24
+    ],
+    "direction": "align centerline to border, tangent +X"
+  },
+  "limitation": "Original flattened source has no true alpha. Text/rim excluded by mask; small overlap areas cannot be separated uniquely.",
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      1340,
+      928,
+      170,
+      22
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

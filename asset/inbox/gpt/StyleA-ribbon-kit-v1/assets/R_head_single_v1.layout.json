@@ -1,0 +1,71 @@
+{
+  "name": "R_head_single_v1",
+  "file": "assets/R_head_single_v1.png",
+  "width": 1600,
+  "height": 640,
+  "alpha_bbox": [
+    14,
+    76,
+    1394,
+    469
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "single",
+  "method": "imagegen reference redraw; aspect-preserving fit; tail bend alignment; med profile graft",
+  "tile": null,
+  "native_imagegen_size": [
+    1983,
+    793
+  ],
+  "art_fit": {
+    "scale": 0.725094577553594,
+    "resize": [
+      1438,
+      575
+    ],
+    "offset": [
+      0,
+      33
+    ]
+  },
+  "connector": {
+    "entry": [
+      0,
+      474
+    ],
+    "entry_tangent": [
+      1,
+      0
+    ],
+    "nominal_core_px": 96,
+    "measured_core_fwhm_px": 95,
+    "compatible_body": "R_body_med_v1",
+    "body_texture_height": 256,
+    "overlap_px": 120,
+    "alpha_ramp": "smoothstep(0,120,x)",
+    "canonical_profile_range_x": [
+      0,
+      140
+    ],
+    "blend_to_head_x": [
+      140,
+      400
+    ],
+    "join_plane": [
+      120,
+      474
+    ]
+  },
+  "safe_scale_note": "Scale uniformly. The 96px core is not the full 256px connector canvas.",
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      810,
+      805,
+      330,
+      175
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

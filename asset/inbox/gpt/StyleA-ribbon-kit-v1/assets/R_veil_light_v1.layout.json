@@ -1,0 +1,38 @@
+{
+  "name": "R_veil_light_v1",
+  "file": "assets/R_veil_light_v1.png",
+  "width": 2048,
+  "height": 512,
+  "alpha_bbox": [
+    0,
+    217,
+    2048,
+    287
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "veil_light",
+  "method": "imagegen reference redraw; filament-weighted alpha attenuation; canonical64px seam bands",
+  "tile": "X",
+  "native_imagegen_size": [
+    2172,
+    724
+  ],
+  "alpha_cap": 0.5882352941176471,
+  "alpha_note": "0 at feather and transparent gaps; requested .15-.8 interpreted as visible body range, not a floor on every pixel",
+  "seam": {
+    "constant_band_px": 64,
+    "blend_px": 256
+  },
+  "top_clear_rows": 28,
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      0,
+      760,
+      380,
+      232
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "name": "R_btn_primary_wisp_right_v1",
+  "file": "assets/R_btn_primary_wisp_right_v1.png",
+  "width": 118,
+  "height": 96,
+  "alpha_bbox": [
+    0,
+    53,
+    101,
+    28
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "source_id": "btn_right",
+  "method": "source native pixels; polygon+warm-chroma approximate alpha recovery",
+  "tile": null,
+  "native_size": [
+    118,
+    96
+  ],
+  "source_rgb_preserved": true,
+  "mask_polygons": [
+    [
+      [
+        0,
+        75
+      ],
+      [
+        23,
+        69
+      ],
+      [
+        52,
+        68
+      ],
+      [
+        66,
+        65
+      ],
+      [
+        64,
+        58
+      ],
+      [
+        71,
+        52
+      ],
+      [
+        82,
+        51
+      ],
+      [
+        94,
+        56
+      ],
+      [
+        101,
+        64
+      ],
+      [
+        99,
+        72
+      ],
+      [
+        88,
+        78
+      ],
+      [
+        68,
+        80
+      ],
+      [
+        50,
+        78
+      ],
+      [
+        25,
+        81
+      ],
+      [
+        0,
+        81
+      ]
+    ]
+  ],
+  "anchor": {
+    "xy": [
+      94,
+      76
+    ],
+    "direction": "align curl foot to lower-right capsule tangent, tangent left/right"
+  },
+  "limitation": "Original flattened source has no true alpha. Text/rim excluded by mask; small overlap areas cannot be separated uniquely.",
+  "source": {
+    "image": "reference/A_07_world-create.png",
+    "rect": [
+      1448,
+      859,
+      118,
+      96
+    ],
+    "coordinate_system": "native source pixels, origin upper-left, +Y down"
+  }
+}

@@ -1,0 +1,102 @@
+[
+  {
+    "id": "body",
+    "source": "A_07_world-create.png",
+    "region": [
+      270,
+      888,
+      610,
+      98
+    ]
+  },
+  {
+    "id": "body_alt",
+    "source": "A_05_character-review.png",
+    "region": [
+      420,
+      880,
+      580,
+      110
+    ]
+  },
+  {
+    "id": "single",
+    "source": "A_07_world-create.png",
+    "region": [
+      810,
+      805,
+      330,
+      175
+    ]
+  },
+  {
+    "id": "double",
+    "source": "A_01_title.png",
+    "region": [
+      1000,
+      730,
+      450,
+      240
+    ]
+  },
+  {
+    "id": "rise",
+    "source": "A_08_world-generating.png",
+    "region": [
+      1065,
+      500,
+      521,
+      345
+    ]
+  },
+  {
+    "id": "veil_light",
+    "source": "A_07_world-create.png",
+    "region": [
+      0,
+      760,
+      380,
+      232
+    ]
+  },
+  {
+    "id": "veil_dense",
+    "source": "A_05_character-review.png",
+    "region": [
+      300,
+      865,
+      700,
+      127
+    ]
+  },
+  {
+    "id": "btn_left",
+    "source": "A_07_world-create.png",
+    "region": [
+      1225,
+      859,
+      125,
+      96
+    ]
+  },
+  {
+    "id": "btn_right",
+    "source": "A_07_world-create.png",
+    "region": [
+      1448,
+      859,
+      118,
+      96
+    ]
+  },
+  {
+    "id": "btn_edge",
+    "source": "A_07_world-create.png",
+    "region": [
+      1340,
+      928,
+      170,
+      22
+    ]
+  }
+]
