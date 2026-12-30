@@ -1,0 +1,44 @@
+{
+  "name": "R_btn_primary_wisp_right_v2",
+  "file": "assets/R_btn_primary_wisp_right_v2.png",
+  "canvas": [
+    236,
+    192
+  ],
+  "alpha_bbox": [
+    5,
+    90,
+    199,
+    60
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": null,
+  "hit_test": "none",
+  "request": "R2-4",
+  "raw": "sources/btnright_raw.png",
+  "source": "A07",
+  "source_rect": [
+    1448,
+    859,
+    118,
+    96
+  ],
+  "draw_rect": [
+    1448,
+    859,
+    118,
+    96
+  ],
+  "display_scale": 0.5,
+  "anchor": [
+    188,
+    152
+  ],
+  "anchor_original": [
+    94,
+    76
+  ],
+  "method": "reference high-resolution redraw; warm-ridge alpha isolation; antialiased downsample to 2x source-size"
+}

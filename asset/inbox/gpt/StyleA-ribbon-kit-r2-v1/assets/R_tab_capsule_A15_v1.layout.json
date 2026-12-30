@@ -1,0 +1,57 @@
+{
+  "name": "R_tab_capsule_A15_v1",
+  "file": "assets/R_tab_capsule_A15_v1.png",
+  "canvas": [
+    640,
+    96
+  ],
+  "alpha_bbox": [
+    8,
+    8,
+    623,
+    79
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": null,
+  "hit_test": "none",
+  "request": "R2-6",
+  "raw": "sources/A15_source_matted.png",
+  "rejected_generation": "sources/tab15_raw.png",
+  "source": "A15",
+  "source_rect": [
+    397,
+    14,
+    232,
+    72
+  ],
+  "draw_rect": [
+    397,
+    14,
+    232,
+    72
+  ],
+  "stretch": {
+    "mode": "three-column horizontal",
+    "left_fixed": 96,
+    "right_fixed": 144,
+    "center": [
+      96,
+      496
+    ],
+    "instruction": "scale caps uniformly at target height, stretch only middle in X; transparent center"
+  },
+  "raw_fit": {
+    "bb": [
+      1,
+      1,
+      231,
+      71
+    ],
+    "height_scale": 1.1267605633802817,
+    "procedural_middle_extension": true
+  },
+  "method": "source complete selected-tab alpha recovery; text/center removed; fixed-cap horizontal middle extension",
+  "center_alpha_required": 0
+}

@@ -1,0 +1,38 @@
+{
+  "name": "R_side_fog_left_v1",
+  "file": "assets/R_side_fog_left_v1.png",
+  "canvas": [
+    430,
+    992
+  ],
+  "alpha_bbox": [
+    0,
+    112,
+    309,
+    879
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": null,
+  "hit_test": "none",
+  "request": "R2-3",
+  "raw": "sources/fogleft_raw.png",
+  "source": "A07",
+  "source_rect": [
+    0,
+    0,
+    430,
+    992
+  ],
+  "draw_rect": [
+    0,
+    0,
+    430,
+    992
+  ],
+  "inner_clear_edge": "right",
+  "alpha_cap": 0.6509803921568628,
+  "mirrored": false,
+  "method": "independent reference redraw; violet palette cap and inner-edge alpha fade"
+}

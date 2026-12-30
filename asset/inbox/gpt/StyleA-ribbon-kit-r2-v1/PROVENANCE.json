@@ -1,0 +1,360 @@
+{
+  "date": "2026-12-31",
+  "entries": [
+    {
+      "file": "assets/R_body_thin_v2.png",
+      "sha256": "649ccb7e243aa77afc3f99ca2f3370b55432f9a5fc36b1cada79d73dfb5cbf32",
+      "request": "R2-2",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/body_raw.png",
+      "raw_dimensions": [
+        2172,
+        724
+      ],
+      "canvas": [
+        2048,
+        128
+      ],
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_body_med_v2.png",
+      "sha256": "5b36eb528d9ee46cb91acffbd9d7c8bab792fff4dc117cfa96aa8bb5b804b974",
+      "request": "R2-2",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/body_raw.png",
+      "raw_dimensions": [
+        2172,
+        724
+      ],
+      "canvas": [
+        2048,
+        256
+      ],
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_body_thick_v2.png",
+      "sha256": "3946b0bba8d59457a4a3f7e147d4ed83d425c427541ce7c54c07f34985fa6188",
+      "request": "R2-2",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          270,
+          888,
+          610,
+          98
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/body_raw.png",
+      "raw_dimensions": [
+        2172,
+        724
+      ],
+      "canvas": [
+        2048,
+        384
+      ],
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_side_fog_left_v1.png",
+      "sha256": "d17c10ef4907a57ab053641659680309a1df469d1d483b149f048261eb142a3d",
+      "request": "R2-3",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          0,
+          0,
+          430,
+          992
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/fogleft_raw.png",
+      "raw_dimensions": [
+        825,
+        1905
+      ],
+      "canvas": [
+        430,
+        992
+      ],
+      "method": "independent reference redraw; violet palette cap and inner-edge alpha fade",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_side_fog_right_v1.png",
+      "sha256": "f13df7bddea19e49e8770040750fdef40bfe3a45eb1561a601ff17d7752e4702",
+      "request": "R2-3",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          1156,
+          0,
+          430,
+          992
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/fogright_raw.png",
+      "raw_dimensions": [
+        825,
+        1906
+      ],
+      "canvas": [
+        430,
+        992
+      ],
+      "method": "independent reference redraw; violet palette cap and inner-edge alpha fade",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_btn_primary_wisp_left_v2.png",
+      "sha256": "9eaef4d87bdee6a169929b8f48e303498aad02f7bf3257b1783b46082974d397",
+      "request": "R2-4",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          1225,
+          859,
+          125,
+          96
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/btnleft_raw.png",
+      "raw_dimensions": [
+        1431,
+        1099
+      ],
+      "canvas": [
+        250,
+        192
+      ],
+      "method": "reference high-resolution redraw; warm-ridge alpha isolation; antialiased downsample to 2x source-size",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_btn_primary_wisp_right_v2.png",
+      "sha256": "5deab33e09fbd6e55aaed6131484c2c464ce304dd5e4cf16e4e4fbd96adfec11",
+      "request": "R2-4",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          1448,
+          859,
+          118,
+          96
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/btnright_raw.png",
+      "raw_dimensions": [
+        1391,
+        1131
+      ],
+      "canvas": [
+        236,
+        192
+      ],
+      "method": "reference high-resolution redraw; warm-ridge alpha isolation; antialiased downsample to 2x source-size",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_btn_primary_flame_edge_v2.png",
+      "sha256": "b693124fd2f4c0bd4637d5f9582b3b0db27f3e1cee27611c525d703517061ecb",
+      "request": "R2-5",
+      "source": {
+        "file": "reference/A_07_world-create.png",
+        "rect": [
+          1340,
+          928,
+          170,
+          22
+        ],
+        "sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd"
+      },
+      "raw": "sources/edge_raw.png",
+      "raw_dimensions": [
+        2172,
+        724
+      ],
+      "canvas": [
+        512,
+        48
+      ],
+      "method": "reference continuous edge redraw; centered fit; canonical tile seam",
+      "fit": null,
+      "source_or_generated_detail": "Reference-guided imagegen native redraw, then technical fit/cleanup.",
+      "rejected_generation": null,
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_tab_stroke_A14_v1.png",
+      "sha256": "bdd2960d10a4b216e9913b2f42c2cef311c188bcff37ad254f7465f5671374d3",
+      "request": "R2-6",
+      "source": {
+        "file": "reference/A_14_personal-panel.png",
+        "rect": [
+          35,
+          59,
+          205,
+          29
+        ],
+        "sha256": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56"
+      },
+      "raw": "sources/A14_source_matted.png",
+      "raw_dimensions": [
+        205,
+        29
+      ],
+      "canvas": [
+        512,
+        64
+      ],
+      "method": "source whole-stroke alpha recovery, text exclusion and uniform resample; original curl preserved; no old small-curl assembly",
+      "fit": {
+        "bb": [
+          0,
+          7,
+          205,
+          22
+        ],
+        "scale": 2.1818181818181817,
+        "offset": [
+          8,
+          8
+        ]
+      },
+      "source_or_generated_detail": "Native source separation with documented resampling; no new high-resolution source detail.",
+      "rejected_generation": "sources/tab14_raw.png",
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_tab_capsule_A15_v1.png",
+      "sha256": "26ca007d66854dfa15e1fe18fb4efb8fd9b677a76f18c75b1cad87ae5d74d59e",
+      "request": "R2-6",
+      "source": {
+        "file": "reference/A_15_skill-space.png",
+        "rect": [
+          397,
+          14,
+          232,
+          72
+        ],
+        "sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a"
+      },
+      "raw": "sources/A15_source_matted.png",
+      "raw_dimensions": [
+        232,
+        72
+      ],
+      "canvas": [
+        640,
+        96
+      ],
+      "method": "source complete selected-tab alpha recovery; text/center removed; fixed-cap horizontal middle extension",
+      "fit": {
+        "bb": [
+          1,
+          1,
+          231,
+          71
+        ],
+        "height_scale": 1.1267605633802817,
+        "procedural_middle_extension": true
+      },
+      "source_or_generated_detail": "Native source separation with documented resampling; no new high-resolution source detail.",
+      "rejected_generation": "sources/tab15_raw.png",
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    },
+    {
+      "file": "assets/R_orb_inner_waves_v1.png",
+      "sha256": "4d35b96ba2acd6be358c4a6110d9a2b1157fe80e59d5cb7757cab5d300b287dd",
+      "request": "R2-7",
+      "source": {
+        "file": "reference/A_15_skill-space.png",
+        "rect": [
+          30,
+          360,
+          280,
+          290
+        ],
+        "sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a"
+      },
+      "raw": "reference/claude/R2/R2-7_A15_orb_x3.png",
+      "raw_dimensions": [
+        840,
+        870
+      ],
+      "canvas": [
+        600,
+        600
+      ],
+      "method": "source pixels recovered through two reference-traced soft band masks; estimated-background alpha recovery; circle containment",
+      "fit": null,
+      "source_or_generated_detail": "3x enlarged source crop, not 3x native detail; traced soft masks and estimated-background alpha recovery.",
+      "rejected_generation": "sources/orb_raw.png",
+      "rights": "User-directed project references. Upstream ownership/license not independently verified; no CC0/exclusivity claim.",
+      "ue_acceptance": "pending"
+    }
+  ],
+  "generation_prompts": "sources/generation.json",
+  "technical_code": "tools/build.cjs",
+  "all_8_claude_images_opened": true,
+  "repo_remote_commit_verified": false
+}

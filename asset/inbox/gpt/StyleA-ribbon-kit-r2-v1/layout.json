@@ -1,0 +1,544 @@
+{
+  "version": "R2-v1",
+  "reference_canvas": [
+    1586,
+    992
+  ],
+  "assets": [
+    {
+      "name": "R_body_thin_v2",
+      "file": "assets/R_body_thin_v2.png",
+      "canvas": [
+        2048,
+        128
+      ],
+      "alpha_bbox": [
+        0,
+        16,
+        2048,
+        96
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": "X",
+      "hit_test": "none",
+      "request": "R2-2",
+      "raw": "sources/body_raw.png",
+      "source": "A07",
+      "source_rect": [
+        270,
+        888,
+        610,
+        98
+      ],
+      "source_alt": {
+        "image": "A_05_character-review.png",
+        "rect": [
+          420,
+          880,
+          580,
+          110
+        ]
+      },
+      "center": [
+        0,
+        64
+      ],
+      "core_fwhm": 48,
+      "connector": {
+        "preserves_v1_profile": true,
+        "constant_band": 128,
+        "transition": 192,
+        "overlap": 120,
+        "compatible": "retained R_head_*_v1"
+      },
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile"
+    },
+    {
+      "name": "R_body_med_v2",
+      "file": "assets/R_body_med_v2.png",
+      "canvas": [
+        2048,
+        256
+      ],
+      "alpha_bbox": [
+        0,
+        32,
+        2048,
+        193
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": "X",
+      "hit_test": "none",
+      "request": "R2-2",
+      "raw": "sources/body_raw.png",
+      "source": "A07",
+      "source_rect": [
+        270,
+        888,
+        610,
+        98
+      ],
+      "source_alt": {
+        "image": "A_05_character-review.png",
+        "rect": [
+          420,
+          880,
+          580,
+          110
+        ]
+      },
+      "center": [
+        0,
+        128
+      ],
+      "core_fwhm": 95,
+      "connector": {
+        "preserves_v1_profile": true,
+        "constant_band": 128,
+        "transition": 192,
+        "overlap": 120,
+        "compatible": "retained R_head_*_v1"
+      },
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile"
+    },
+    {
+      "name": "R_body_thick_v2",
+      "file": "assets/R_body_thick_v2.png",
+      "canvas": [
+        2048,
+        384
+      ],
+      "alpha_bbox": [
+        0,
+        47,
+        2048,
+        290
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": "X",
+      "hit_test": "none",
+      "request": "R2-2",
+      "raw": "sources/body_raw.png",
+      "source": "A07",
+      "source_rect": [
+        270,
+        888,
+        610,
+        98
+      ],
+      "source_alt": {
+        "image": "A_05_character-review.png",
+        "rect": [
+          420,
+          880,
+          580,
+          110
+        ]
+      },
+      "center": [
+        0,
+        192
+      ],
+      "core_fwhm": 144,
+      "connector": {
+        "preserves_v1_profile": true,
+        "constant_band": 128,
+        "transition": 192,
+        "overlap": 120,
+        "compatible": "retained R_head_*_v1"
+      },
+      "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile"
+    },
+    {
+      "name": "R_side_fog_left_v1",
+      "file": "assets/R_side_fog_left_v1.png",
+      "canvas": [
+        430,
+        992
+      ],
+      "alpha_bbox": [
+        0,
+        112,
+        309,
+        879
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-3",
+      "raw": "sources/fogleft_raw.png",
+      "source": "A07",
+      "source_rect": [
+        0,
+        0,
+        430,
+        992
+      ],
+      "draw_rect": [
+        0,
+        0,
+        430,
+        992
+      ],
+      "inner_clear_edge": "right",
+      "alpha_cap": 0.6509803921568628,
+      "mirrored": false,
+      "method": "independent reference redraw; violet palette cap and inner-edge alpha fade"
+    },
+    {
+      "name": "R_side_fog_right_v1",
+      "file": "assets/R_side_fog_right_v1.png",
+      "canvas": [
+        430,
+        992
+      ],
+      "alpha_bbox": [
+        176,
+        86,
+        254,
+        900
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-3",
+      "raw": "sources/fogright_raw.png",
+      "source": "A07",
+      "source_rect": [
+        1156,
+        0,
+        430,
+        992
+      ],
+      "draw_rect": [
+        1156,
+        0,
+        430,
+        992
+      ],
+      "inner_clear_edge": "left",
+      "alpha_cap": 0.6509803921568628,
+      "mirrored": false,
+      "method": "independent reference redraw; violet palette cap and inner-edge alpha fade"
+    },
+    {
+      "name": "R_btn_primary_wisp_left_v2",
+      "file": "assets/R_btn_primary_wisp_left_v2.png",
+      "canvas": [
+        250,
+        192
+      ],
+      "alpha_bbox": [
+        11,
+        9,
+        163,
+        165
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-4",
+      "raw": "sources/btnleft_raw.png",
+      "source": "A07",
+      "source_rect": [
+        1225,
+        859,
+        125,
+        96
+      ],
+      "draw_rect": [
+        1225,
+        859,
+        125,
+        96
+      ],
+      "display_scale": 0.5,
+      "anchor": [
+        48,
+        136
+      ],
+      "anchor_original": [
+        24,
+        68
+      ],
+      "method": "reference high-resolution redraw; warm-ridge alpha isolation; antialiased downsample to 2x source-size"
+    },
+    {
+      "name": "R_btn_primary_wisp_right_v2",
+      "file": "assets/R_btn_primary_wisp_right_v2.png",
+      "canvas": [
+        236,
+        192
+      ],
+      "alpha_bbox": [
+        5,
+        90,
+        199,
+        60
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-4",
+      "raw": "sources/btnright_raw.png",
+      "source": "A07",
+      "source_rect": [
+        1448,
+        859,
+        118,
+        96
+      ],
+      "draw_rect": [
+        1448,
+        859,
+        118,
+        96
+      ],
+      "display_scale": 0.5,
+      "anchor": [
+        188,
+        152
+      ],
+      "anchor_original": [
+        94,
+        76
+      ],
+      "method": "reference high-resolution redraw; warm-ridge alpha isolation; antialiased downsample to 2x source-size"
+    },
+    {
+      "name": "R_btn_primary_flame_edge_v2",
+      "file": "assets/R_btn_primary_flame_edge_v2.png",
+      "canvas": [
+        512,
+        48
+      ],
+      "alpha_bbox": [
+        0,
+        9,
+        512,
+        31
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": "X",
+      "hit_test": "none",
+      "request": "R2-5",
+      "raw": "sources/edge_raw.png",
+      "source": "A07",
+      "source_rect": [
+        1340,
+        928,
+        170,
+        22
+      ],
+      "center": [
+        0,
+        24
+      ],
+      "seam_band": 24,
+      "seam_blend": 72,
+      "draw_rect": [
+        1340,
+        928,
+        170,
+        22
+      ],
+      "method": "reference continuous edge redraw; centered fit; canonical tile seam"
+    },
+    {
+      "name": "R_tab_stroke_A14_v1",
+      "file": "assets/R_tab_stroke_A14_v1.png",
+      "canvas": [
+        512,
+        64
+      ],
+      "alpha_bbox": [
+        8,
+        8,
+        446,
+        46
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-6",
+      "raw": "sources/A14_source_matted.png",
+      "rejected_generation": "sources/tab14_raw.png",
+      "source": "A14",
+      "source_rect": [
+        35,
+        59,
+        205,
+        29
+      ],
+      "draw_rect": [
+        35,
+        59,
+        205,
+        29
+      ],
+      "stretch": {
+        "mode": "horizontal-only",
+        "tail": [
+          0,
+          307.2
+        ],
+        "fixed_right": [
+          307.2,
+          512
+        ],
+        "instruction": "left 60% can stretch in X; right 40% retains uniform scale; do not stretch Y"
+      },
+      "raw_fit": {
+        "bb": [
+          0,
+          7,
+          205,
+          22
+        ],
+        "scale": 2.1818181818181817,
+        "offset": [
+          8,
+          8
+        ]
+      },
+      "method": "source whole-stroke alpha recovery, text exclusion and uniform resample; original curl preserved; no old small-curl assembly"
+    },
+    {
+      "name": "R_tab_capsule_A15_v1",
+      "file": "assets/R_tab_capsule_A15_v1.png",
+      "canvas": [
+        640,
+        96
+      ],
+      "alpha_bbox": [
+        8,
+        8,
+        623,
+        79
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-6",
+      "raw": "sources/A15_source_matted.png",
+      "rejected_generation": "sources/tab15_raw.png",
+      "source": "A15",
+      "source_rect": [
+        397,
+        14,
+        232,
+        72
+      ],
+      "draw_rect": [
+        397,
+        14,
+        232,
+        72
+      ],
+      "stretch": {
+        "mode": "three-column horizontal",
+        "left_fixed": 96,
+        "right_fixed": 144,
+        "center": [
+          96,
+          496
+        ],
+        "instruction": "scale caps uniformly at target height, stretch only middle in X; transparent center"
+      },
+      "raw_fit": {
+        "bb": [
+          1,
+          1,
+          231,
+          71
+        ],
+        "height_scale": 1.1267605633802817,
+        "procedural_middle_extension": true
+      },
+      "method": "source complete selected-tab alpha recovery; text/center removed; fixed-cap horizontal middle extension",
+      "center_alpha_required": 0
+    },
+    {
+      "name": "R_orb_inner_waves_v1",
+      "file": "assets/R_orb_inner_waves_v1.png",
+      "canvas": [
+        600,
+        600
+      ],
+      "alpha_bbox": [
+        8,
+        58,
+        583,
+        536
+      ],
+      "alpha_mode": "straight",
+      "color_space": "sRGB",
+      "nine_slice": false,
+      "tile": null,
+      "hit_test": "none",
+      "request": "R2-7",
+      "raw": "reference/claude/R2/R2-7_A15_orb_x3.png",
+      "rejected_generation": "sources/orb_raw.png",
+      "source": "A15",
+      "source_rect": [
+        30,
+        360,
+        280,
+        290
+      ],
+      "draw_rect": [
+        42.49,
+        378.49,
+        251.02,
+        251.02
+      ],
+      "center": [
+        300,
+        300
+      ],
+      "visible_radius": 294,
+      "mask_radius": 294,
+      "source_orb_center": [
+        168,
+        504
+      ],
+      "source_orb_radius": 123,
+      "source_draw_scale": 0.41836734693877553,
+      "existing_ring_radius240_scale": 0.8163265306122449,
+      "method": "source pixels recovered through two reference-traced soft band masks; estimated-background alpha recovery; circle containment",
+      "contains": "source purple wave bands and their original fine mesh; no outer ring/plus/cardinal nodes",
+      "not_tileable": true
+    }
+  ],
+  "retained_heads": {
+    "status": "Claude UE usable, keep unchanged",
+    "files": [
+      "R_head_single_v1.png",
+      "R_head_double_v1.png",
+      "R_head_rise_v1.png"
+    ],
+    "location": "reference/retained (context for offline join tests; not new assets)"
+  },
+  "ue_status": "pending",
+  "visual_acceptance": "pending"
+}

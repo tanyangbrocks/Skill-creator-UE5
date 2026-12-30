@@ -1,0 +1,50 @@
+{
+  "name": "R_body_med_v2",
+  "file": "assets/R_body_med_v2.png",
+  "canvas": [
+    2048,
+    256
+  ],
+  "alpha_bbox": [
+    0,
+    32,
+    2048,
+    193
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": "X",
+  "hit_test": "none",
+  "request": "R2-2",
+  "raw": "sources/body_raw.png",
+  "source": "A07",
+  "source_rect": [
+    270,
+    888,
+    610,
+    98
+  ],
+  "source_alt": {
+    "image": "A_05_character-review.png",
+    "rect": [
+      420,
+      880,
+      580,
+      110
+    ]
+  },
+  "center": [
+    0,
+    128
+  ],
+  "core_fwhm": 95,
+  "connector": {
+    "preserves_v1_profile": true,
+    "constant_band": 128,
+    "transition": 192,
+    "overlap": 120,
+    "compatible": "retained R_head_*_v1"
+  },
+  "method": "reference imagegen soft-core redraw; straightening; vertical fit; exact legacy endpoint profile"
+}

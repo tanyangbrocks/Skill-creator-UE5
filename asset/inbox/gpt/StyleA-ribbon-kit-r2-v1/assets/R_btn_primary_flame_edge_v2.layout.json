@@ -1,0 +1,41 @@
+{
+  "name": "R_btn_primary_flame_edge_v2",
+  "file": "assets/R_btn_primary_flame_edge_v2.png",
+  "canvas": [
+    512,
+    48
+  ],
+  "alpha_bbox": [
+    0,
+    9,
+    512,
+    31
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": "X",
+  "hit_test": "none",
+  "request": "R2-5",
+  "raw": "sources/edge_raw.png",
+  "source": "A07",
+  "source_rect": [
+    1340,
+    928,
+    170,
+    22
+  ],
+  "center": [
+    0,
+    24
+  ],
+  "seam_band": 24,
+  "seam_blend": 72,
+  "draw_rect": [
+    1340,
+    928,
+    170,
+    22
+  ],
+  "method": "reference continuous edge redraw; centered fit; canonical tile seam"
+}

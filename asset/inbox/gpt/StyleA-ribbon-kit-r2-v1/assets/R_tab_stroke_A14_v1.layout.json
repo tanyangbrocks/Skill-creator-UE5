@@ -1,0 +1,61 @@
+{
+  "name": "R_tab_stroke_A14_v1",
+  "file": "assets/R_tab_stroke_A14_v1.png",
+  "canvas": [
+    512,
+    64
+  ],
+  "alpha_bbox": [
+    8,
+    8,
+    446,
+    46
+  ],
+  "alpha_mode": "straight",
+  "color_space": "sRGB",
+  "nine_slice": false,
+  "tile": null,
+  "hit_test": "none",
+  "request": "R2-6",
+  "raw": "sources/A14_source_matted.png",
+  "rejected_generation": "sources/tab14_raw.png",
+  "source": "A14",
+  "source_rect": [
+    35,
+    59,
+    205,
+    29
+  ],
+  "draw_rect": [
+    35,
+    59,
+    205,
+    29
+  ],
+  "stretch": {
+    "mode": "horizontal-only",
+    "tail": [
+      0,
+      307.2
+    ],
+    "fixed_right": [
+      307.2,
+      512
+    ],
+    "instruction": "left 60% can stretch in X; right 40% retains uniform scale; do not stretch Y"
+  },
+  "raw_fit": {
+    "bb": [
+      0,
+      7,
+      205,
+      22
+    ],
+    "scale": 2.1818181818181817,
+    "offset": [
+      8,
+      8
+    ]
+  },
+  "method": "source whole-stroke alpha recovery, text exclusion and uniform resample; original curl preserved; no old small-curl assembly"
+}
