@@ -1,0 +1,28 @@
+{
+  "authority": "user-provided v9 exported references, actual files opened and local crops inspected this turn",
+  "refs": {
+    "A_14_personal-panel.png": {
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56"
+    },
+    "A_15_skill-space.png": {
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a"
+    }
+  },
+  "source_commit": "not verified; no remote sync",
+  "request_conflicts": {
+    "lower_spiral": "source is layered variable-width ink, not3-4 regular neon spirals",
+    "shared": "A14 and A15 lower contours differ, two separate assets",
+    "frame": "source subtly rounded and low contrast, not four equal glowing orange dots",
+    "top": "A14 rising flow partly clipped, not a generic standalone flame"
+  },
+  "regeneration_trials": "three reference-guided imagegen trials rejected for excess thickness/color changes; final ink assets recovered from actual reference RGB with estimated alpha",
+  "technical_geometry": "frame uses estimated22px corner/1.2px line; engineering approximation, not pixel measurement"
+}

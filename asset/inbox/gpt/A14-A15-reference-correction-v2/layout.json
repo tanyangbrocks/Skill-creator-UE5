@@ -1,0 +1,459 @@
+{
+  "native_canvas": [
+    1586,
+    992
+  ],
+  "assets": [
+    {
+      "id": "A14_bottom_ink",
+      "ref": "A_14_personal-panel.png",
+      "crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "poly": [
+        [
+          0,
+          160
+        ],
+        [
+          90,
+          133
+        ],
+        [
+          160,
+          121
+        ],
+        [
+          220,
+          98
+        ],
+        [
+          290,
+          93
+        ],
+        [
+          350,
+          119
+        ],
+        [
+          399,
+          145
+        ],
+        [
+          454,
+          131
+        ],
+        [
+          493,
+          95
+        ],
+        [
+          539,
+          78
+        ],
+        [
+          559,
+          32
+        ],
+        [
+          610,
+          17
+        ],
+        [
+          658,
+          30
+        ],
+        [
+          684,
+          67
+        ],
+        [
+          678,
+          111
+        ],
+        [
+          630,
+          138
+        ],
+        [
+          566,
+          171
+        ],
+        [
+          526,
+          194
+        ],
+        [
+          480,
+          207
+        ],
+        [
+          400,
+          219
+        ],
+        [
+          325,
+          224
+        ],
+        [
+          270,
+          211
+        ],
+        [
+          220,
+          208
+        ],
+        [
+          170,
+          197
+        ],
+        [
+          108,
+          193
+        ],
+        [
+          52,
+          201
+        ],
+        [
+          0,
+          196
+        ]
+      ],
+      "file": "assets/A14_bottom_ink.png",
+      "draw_rect": [
+        864,
+        724,
+        718,
+        267
+      ],
+      "source_crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "native_size": [
+        718,
+        267
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat"
+    },
+    {
+      "id": "A15_bottom_ink",
+      "ref": "A_15_skill-space.png",
+      "crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "poly": [
+        [
+          0,
+          186
+        ],
+        [
+          78,
+          181
+        ],
+        [
+          135,
+          193
+        ],
+        [
+          203,
+          195
+        ],
+        [
+          248,
+          166
+        ],
+        [
+          300,
+          153
+        ],
+        [
+          350,
+          151
+        ],
+        [
+          408,
+          178
+        ],
+        [
+          456,
+          174
+        ],
+        [
+          483,
+          146
+        ],
+        [
+          529,
+          136
+        ],
+        [
+          555,
+          132
+        ],
+        [
+          586,
+          113
+        ],
+        [
+          597,
+          81
+        ],
+        [
+          633,
+          73
+        ],
+        [
+          661,
+          95
+        ],
+        [
+          679,
+          123
+        ],
+        [
+          673,
+          157
+        ],
+        [
+          643,
+          179
+        ],
+        [
+          599,
+          187
+        ],
+        [
+          564,
+          191
+        ],
+        [
+          536,
+          200
+        ],
+        [
+          491,
+          209
+        ],
+        [
+          444,
+          219
+        ],
+        [
+          401,
+          229
+        ],
+        [
+          342,
+          231
+        ],
+        [
+          283,
+          230
+        ],
+        [
+          227,
+          224
+        ],
+        [
+          162,
+          223
+        ],
+        [
+          93,
+          217
+        ],
+        [
+          36,
+          212
+        ],
+        [
+          0,
+          210
+        ]
+      ],
+      "file": "assets/A15_bottom_ink.png",
+      "draw_rect": [
+        864,
+        724,
+        718,
+        267
+      ],
+      "source_crop": [
+        880,
+        740,
+        686,
+        235
+      ],
+      "native_size": [
+        718,
+        267
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat"
+    },
+    {
+      "id": "A14_top_ink",
+      "ref": "A_14_personal-panel.png",
+      "crop": [
+        775,
+        0,
+        620,
+        125
+      ],
+      "poly": [
+        [
+          0,
+          15
+        ],
+        [
+          100,
+          15
+        ],
+        [
+          190,
+          32
+        ],
+        [
+          280,
+          48
+        ],
+        [
+          350,
+          47
+        ],
+        [
+          410,
+          22
+        ],
+        [
+          440,
+          0
+        ],
+        [
+          535,
+          0
+        ],
+        [
+          500,
+          27
+        ],
+        [
+          440,
+          60
+        ],
+        [
+          375,
+          85
+        ],
+        [
+          290,
+          84
+        ],
+        [
+          190,
+          65
+        ],
+        [
+          80,
+          40
+        ],
+        [
+          0,
+          32
+        ]
+      ],
+      "file": "assets/A14_top_ink.png",
+      "draw_rect": [
+        759,
+        -16,
+        652,
+        157
+      ],
+      "source_crop": [
+        775,
+        0,
+        620,
+        125
+      ],
+      "native_size": [
+        652,
+        157
+      ],
+      "method": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign",
+      "alpha_model": "clamp((R-G-12)/50)*clamp((maxRGB-40)/60)*softPolygon; cutoff4/255, preserve neutral hot cores; tiny disconnected components <48px removed",
+      "raw_source_rgb_retained": true,
+      "scale": "native 1:1, no nine-slice, no seamless repeat"
+    },
+    {
+      "id": "A14_A15_panel_edge",
+      "file": "assets/A14_A15_panel_edge.png",
+      "native_size": [
+        1552,
+        962
+      ],
+      "draw_rect": [
+        19,
+        13,
+        1552,
+        962
+      ],
+      "path_rect": [
+        7,
+        7,
+        1538,
+        948
+      ],
+      "radius_px": 22,
+      "line_width_px": 1.2,
+      "slice_px": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "UE_margin": [
+        0.02577319587628866,
+        0.04158004158004158,
+        0.02577319587628866,
+        0.04158004158004158
+      ],
+      "method": "technical geometry estimate from actual A14 outer edge; A15 uses same family with source-visible differences; no equal orange corner pins",
+      "limitations": "A15 subtle corner radius/edge opacity differ; shared edge is engineering approximation, not pixel-perfect original extraction",
+      "center": "transparent"
+    }
+  ],
+  "place_order": [
+    "A14_A15_panel_edge",
+    "A14_bottom_ink/A15_bottom_ink",
+    "A14_top_ink"
+  ],
+  "page_usage": {
+    "A14": [
+      "A14_bottom_ink",
+      "A14_top_ink",
+      "A14_A15_panel_edge"
+    ],
+    "A15": [
+      "A15_bottom_ink",
+      "A14_A15_panel_edge"
+    ]
+  },
+  "A15_top_note": "A15 top contour differs; do not reuse A14 top for exact restoration",
+  "top_clipping": "A14 top removes source y<22 where panel boundary and outside-world text overlap; this source occlusion is not restored; draw y=-16 is intentional",
+  "center": "No dark panel fill included"
+}

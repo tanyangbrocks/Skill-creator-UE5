@@ -1,0 +1,64 @@
+{
+  "status": "technical checks passed; visual near-reference with listed limits",
+  "checks": [
+    {
+      "id": "A14_bottom_ink",
+      "size": [
+        718,
+        267
+      ],
+      "visible_pixels": 59081,
+      "nonzero_alpha_on_canvas_edge": 0,
+      "source": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign"
+    },
+    {
+      "id": "A15_bottom_ink",
+      "size": [
+        718,
+        267
+      ],
+      "visible_pixels": 33709,
+      "nonzero_alpha_on_canvas_edge": 0,
+      "source": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign"
+    },
+    {
+      "id": "A14_top_ink",
+      "size": [
+        652,
+        157
+      ],
+      "visible_pixels": 11918,
+      "nonzero_alpha_on_canvas_edge": 0,
+      "source": "reference original RGB + explicit region polygon + warm-color alpha estimate; no geometric redesign"
+    },
+    {
+      "id": "A14_A15_panel_edge",
+      "size": [
+        1552,
+        962
+      ],
+      "visible_pixels": 9917,
+      "nonzero_alpha_on_canvas_edge": 0,
+      "source": "technical geometry estimate from actual A14 outer edge; A15 uses same family with source-visible differences; no equal orange corner pins"
+    }
+  ],
+  "frame_center_max_alpha": 0,
+  "nine_slice_tests": [
+    [
+      1000,
+      650
+    ],
+    [
+      700,
+      450
+    ]
+  ],
+  "visually_opened": [
+    "both full references",
+    "four local crops",
+    "three ref-vs-asset comparisons"
+  ],
+  "UE_tested": false,
+  "source_pixel_mattes_estimated": true,
+  "frame_pixel_exact": false
+}
