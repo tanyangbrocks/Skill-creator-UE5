@@ -25,6 +25,7 @@
 #include "ProjectilePatterns.h"
 #include "CombatForms.h"
 #include "PathStroke.h"
+#include "GripData.h"
 #include "UPathDrawWidget.h"
 #include "UEmotionComponent.h"
 #include "EmotionHooks.h"
@@ -1916,27 +1917,7 @@ FName USpellCaster::HeldWeaponClass() const
     if (Held.IsEmpty()) return FName(TEXT("none"));
     const TArray<EWeaponCategory>& Cats = FItemRegistry::Get(Held.ItemId).WeaponCategories;
     if (Cats.Num() == 0) return FName(TEXT("none"));
-    switch (Cats[0])
-    {
-    case EWeaponCategory::Sword:   return FName(TEXT("sword"));
-    case EWeaponCategory::Dagger:  return FName(TEXT("dagger"));
-    case EWeaponCategory::Blade:   return FName(TEXT("blade"));
-    case EWeaponCategory::Halberd: return FName(TEXT("halberd"));
-    case EWeaponCategory::Spear:   return FName(TEXT("spear"));
-    case EWeaponCategory::Staff:   return FName(TEXT("staff"));
-    case EWeaponCategory::Hammer:  return FName(TEXT("hammer"));
-    case EWeaponCategory::Fan:     return FName(TEXT("fan"));
-    case EWeaponCategory::Axe:     return FName(TEXT("axe"));
-    case EWeaponCategory::Hoe:     return FName(TEXT("hoe"));
-    case EWeaponCategory::Shovel:  return FName(TEXT("shovel"));
-    case EWeaponCategory::Pickaxe: return FName(TEXT("pickaxe"));
-    case EWeaponCategory::Drill:   return FName(TEXT("drill"));
-    case EWeaponCategory::Shears:  return FName(TEXT("shears"));
-    case EWeaponCategory::Saw:     return FName(TEXT("saw"));
-    case EWeaponCategory::Brush:   return FName(TEXT("brush"));
-    case EWeaponCategory::None:    return FName(TEXT("none"));
-    default:                       return FName(TEXT("other"));   // 盾、弓、鞭、鏢、投、槍械
-    }
+    return Grip::ClassIdOf(Cats[0]);   // 武器類別 → Id 的對照放在握法資料表（與握法共用同一套 Id）
 }
 
 // 戰技入口：施放形式檢查、快速連擊／多重身（含「窮盡」）、多段、衝擊波、巨影、弱點，再逐次呼叫 ExecuteTechniqueOnce

@@ -166,6 +166,9 @@ public:
         return MovementState == EPlayerMovementState::Flying
             || MovementState == EPlayerMovementState::FastFlying;
     }
+    // 動作（路線 C，docs/plan-角色動作與手持.md P2）：用動畫藍圖＋動畫實例時，動作都走 PlayAction；沒有動畫藍圖或登記表還沒有該動畫就回 false，呼叫端退回舊做法
+    bool bUsingAnimBP = false;
+    bool PlayAction(FName ActionId, float PlayRateMul = 1.f);
     bool IsCrouching()      const { return MovementState == EPlayerMovementState::Crouching; }
     bool IsRolling()        const { return MovementState == EPlayerMovementState::Rolling; }
     bool IsSliding()        const { return MovementState == EPlayerMovementState::Sliding; }
@@ -226,6 +229,10 @@ public:
     // 情緒（2026-12-31，docs/設定-情緒系統.md；主角與 NPC 共用）
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<class UEmotionComponent> EmotionComp;
+
+    // 手持物品（2026-12-31，docs/plan-角色動作與手持.md P1；與 NPC 共用）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UHeldItemComponent> HeldItemComp;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UElementalAuraComponent> AuraComp;

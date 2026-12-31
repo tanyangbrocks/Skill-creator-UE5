@@ -1,5 +1,6 @@
 #include "ANPCCharacter.h"
 #include "UEmotionComponent.h"
+#include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
@@ -75,6 +76,7 @@ ANPCCharacter::ANPCCharacter()
     SpecialStatusComp = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     StateComp         = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
     EmotionComp       = CreateDefaultSubobject<UEmotionComponent>(TEXT("EmotionComp"));
+    HeldItemComp      = CreateDefaultSubobject<UHeldItemComponent>(TEXT("HeldItemComp"));
     SurvivalComp      = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     InventoryComp     = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
     WalletComp        = CreateDefaultSubobject<UWalletComponent>(TEXT("WalletComp"));

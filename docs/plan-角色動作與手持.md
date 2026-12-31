@@ -1,6 +1,6 @@
 # 計畫：角色手持物品與動作（玩家與 NPC 共用）— 草案
 
-> 狀態：**草案，只有計畫**（2026-12-31 使用者要求建立；同日回答了第八節的 6 題，已寫入；他之後還有追問，內容會再改）。標示：**【已定】**＝你說的；**【我補的】**＝我為了能具體落地補的做法，待確認；**【待決定】**＝要你選。
+> 狀態：**P0、P1、P2 已寫完（2026-12-31；P0 工具在雲端實跑驗證過，P1／P2 的 C++ 未編譯未實測）；P3 起由其他人接手。** 進度見第十節。標示：**【已定】**＝你說的；**【我補的】**＝我為了能具體落地補的做法，待確認；**【待決定】**＝要你選。
 > 與其他計畫的關係：施放形式（打擊、斬擊、刺擊、敲擊、砍擊、扇形衝擊、多重連擊、迴旋旋風，見 `docs/設定-戰技與投射物修飾.md`）、武器類別（22 類，`docs/設定-武器類別.md`）、素材登記（`docs/plan-asset-registry.md`）、素材記錄表、`docs/plan-模型補齊.md`。
 
 ## 一、目標
@@ -149,3 +149,18 @@
 - 不做面部表情與手指的精細動畫。
 - 不做 AI 生成動作（品質、授權、重定向成本都不確定）。
 - 先不改戰鬥判定邏輯（命中時機與範圍沿用現有戰技系統，動作只負責表現與時間對齊）。
+
+## 十、實作進度（2026-12-31）
+| 階段 | 狀態 | 內容與檔案 |
+|---|---|---|
+| P0 工具 | ✅ 已寫、雲端實跑驗證 | `scripts/anim/`（骨架定義與 FK、動作規格取樣、自動檢查、火柴人預覽、比對、契約檢查、Blender 傾印腳本〔電腦端、未實測〕、自我測試）；說明 `docs/動作/工具說明.md` |
+| P1 手持 | ✅ 已寫、**未編譯未實測** | Core：`GripData.h/.cpp`（24 筆握法、武器類別 Id 對照、`ForItem`）＋測試 `SkillCreatorCore.Grip.Table`；Runtime：`UHeldItemComponent`（跟隨使用中格、掛在手骨頭、雙手武器的另一手 IK 目標、`Grip.*` 主控台指令），已掛在玩家與 NPC；調整流程 `docs/動作/握法調整.md` |
+| P2 動作系統（路線 C）| ✅ 已寫、**未編譯未實測**；**圖表待手動做一次** | Core：`ActionDef.h/.cpp`（28 個基礎動作的動作表；目前只有 `attack_basic`→Punch 有動畫）＋測試 `SkillCreatorCore.Action.Table`；Runtime：`UCharacterAnimInstance`（變數、`PlayAction`、插槽 `UpperBody`／`FullBody`），玩家有 `ABP_Player` 就自動改用動畫藍圖、沒有就維持舊的單一動畫（遊戲不壞）；`scripts/create_player_abp.py` 建殼；圖表做法 `docs/動作/動畫藍圖做法.md` |
+| P3 起 | ⏳ 交給接手的人 | 見下方交接 |
+
+### 交給接手 P3 的人（交接重點）
+1. **先讓 P1、P2 在電腦端編譯、跑通**：關 Editor→一般 Build→跑 `SkillCreatorCore.Grip.Table`、`SkillCreatorCore.Action.Table`→執行 `scripts\run-editor-python.ps1 scripts\create_player_abp.py`→照 `docs/動作/動畫藍圖做法.md` 做圖→校準握法（`docs/動作/握法調整.md`）。
+2. **你（使用者）下載 Mixamo 動作後**，電腦端跑 `dump_anim_info.py`，把 JSON 提交進 `docs/動作/analysis/`；接手的人用 `scripts/anim/compare.py` 與預覽器做 P3。
+3. 新動作的登記：產生動畫序列→匯入→在素材登記表登記代號，代號＝`ActionDef.cpp` 裡的 `AnimKey`（目前除了 `attack_basic` 都是空的，補上就會自動生效）。
+4. 已知待辦：待機動畫（現在用走路第一格頂）、空中／蹲／飛行／防禦的移動狀態（動畫藍圖要新增狀態）、手指姿勢與持握姿勢動畫、`ate_*`／招手等動作的觸發點（`PlayAction("wave")` 等還沒有呼叫端）、NPC 套用動畫藍圖、素材記錄表登記 Mixamo 來源。
+5. 工具驗證範例（`specs/wave.json`、`slash_horizontal.json`）**不是成品**，只用來證明工具能跑。
