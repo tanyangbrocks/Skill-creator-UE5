@@ -260,15 +260,15 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
             Ov->AddChildToOverlay(Btn);
             // 頁籤選中筆觸：GPT r2 整件成品（不再拼小捲）。TabRuyi[i*2]＝A15 膠囊輪廓、[i*2+1]＝A14 一體底線，選中時依頁面擇一顯示
             const float NChars = (i == 0 || i == 2) ? 6.f : 4.f;
-            auto MakeStroke = [&](const TCHAR* Key, FVector2D Src, float H, FMargin SliceFrac, float Width, bool bCenter) -> UImage*
-            {
+            auto MakeStroke = [&](const TCHAR* Key, FVector2D Src, float H, float FixedL, float FixedR, float Width, bool bCenter) -> UImage*
+            {   // FixedL／FixedR 是來源像素；顯示固定寬＝來源×(H／Src.Y)。ImageSize 直接設成目標尺寸（DesiredSizeOverride 實測沒生效），邊界依目標寬換算成比例
                 const float Sc = H / Src.Y;
-                UImage* Im = UiStyle::TexImage(WidgetTree, Key, Src * Sc);
+                UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(Width, H));
                 if (!Im) return nullptr;
                 Im->SetVisibility(ESlateVisibility::Collapsed);
-                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = SliceFrac;   // 只有左右段固定、中段（尾）水平延展，不拉 Y
+                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(FixedL * Sc / Width, 0.f, FixedR * Sc / Width, 0.f);   // 只有中段（尾）水平延展，不拉 Y
                 Im->SetBrush(B);
-                Im->SetDesiredSizeOverride(FVector2D(Width, H));
+                Im->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f));   // 示意圖的橘輪廓與底邊光更亮（並排放大裁圖：我們偏淡）
                 if (auto* OS = Ov->AddChildToOverlay(Im))
                 {
                     if (bCenter) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
@@ -276,10 +276,9 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 }
                 return Im;
             };
-            // A15：640×96，固定左 96／右 144，目標高 62（s＝0.65）；寬至少 (240+40)·s＝182（第一次打包寬 230、高 77，並排約示意圖兩倍寬，已縮小）
-            TabRuyi.Add(MakeStroke(TEXT("R_tab_capsule_A15_v1"), FVector2D(640.f, 96.f), 62.f, FMargin(96.f / 640.f, 0.f, 144.f / 640.f, 0.f), FMath::Max(182.f, NChars * 17.f + 88.f), true));
+            TabRuyi.Add(MakeStroke(TEXT("R_tab_capsule_A15_v1"), FVector2D(640.f, 96.f), 80.f, 96.f, 144.f, FMath::Max(260.f, NChars * 17.f + 140.f), true));
             // A14：512×64，右 40％（204.8）固定、左 60％尾可水平延展，目標高 36（s＝0.5625）；長度＝頁籤寬＋30
-            TabRuyi.Add(MakeStroke(TEXT("R_tab_stroke_A14_v1"), FVector2D(512.f, 64.f), 36.f, FMargin(0.f, 0.f, 0.4f, 0.f), NChars * 17.f + 44.f + 30.f, false));
+            TabRuyi.Add(MakeStroke(TEXT("R_tab_stroke_A14_v1"), FVector2D(512.f, 64.f), 36.f, 0.f, 204.8f, NChars * 17.f + 44.f + 30.f, false));
             auto* VS = Cast<UVerticalBoxSlot>(TabVBox->AddChild(Ov));
             if (VS) { VS->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); VS->SetPadding(FMargin(4.f, 10.f, 4.f, 8.f)); }
         }
@@ -592,8 +591,8 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         {   // 選中頁籤不畫框：只有底緣橘光線＋右端小捲（v9 A14 #4/#14、A15 #14/#15）
             FButtonStyle St = TabButtons[i]->GetStyle();
             FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;
-            if (bActive && CurrentPage == EPage::SpellEditor)
-            {   // A15 #6：左端有一圈很淡的圓角輪廓（不是硬膠囊框）
+            if (false)
+            {   // （已由 GPT r2 膠囊素材取代，原 A15 #6 淡橘圓角輪廓）
                 None.DrawAs = ESlateBrushDrawType::RoundedBox;
                 None.TintColor = FSlateColor(FLinearColor(1.f, 0.6f, 0.35f, 0.04f));
                 None.OutlineSettings.CornerRadii = FVector4(24.f, 24.f, 24.f, 24.f);

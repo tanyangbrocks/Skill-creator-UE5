@@ -151,15 +151,17 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
     UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art, Art));
     Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
     Add(Ring, Art);
-    if (UImage* Ring2 = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art * 1.02f, Art * 1.02f)))   // 疊第二層加亮環（檢查表 A15 #27/#28：環偏細偏暗）
-    { Ring2->SetVisibility(ESlateVisibility::HitTestInvisible); Ring2->SetColorAndOpacity(FLinearColor(1.f, 0.85f, 0.95f, 0.55f)); Add(Ring2, Art * 1.02f); }
+    if (UImage* Ring2 = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art, Art)))   // 疊第二層加亮環（檢查表 A15 #27/#28：環偏細偏暗）
+    { Ring2->SetVisibility(ESlateVisibility::HitTestInvisible); Ring2->SetColorAndOpacity(FLinearColor(1.f, 0.85f, 0.95f, 0.9f)); Add(Ring2, Art); }
+    if (UImage* Ring3 = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_ring"), FVector2D(Art, Art)))   // 第三層同尺寸疊加（只加亮加粗，不另成一圈）（示意圖環粗而發光，我們偏細）
+    { Ring3->SetVisibility(ESlateVisibility::HitTestInvisible); Ring3->SetColorAndOpacity(FLinearColor(1.f, 0.55f, 0.55f, 0.5f)); Add(Ring3, Art); }
     if (UImage* Stars = UiStyle::TexImage(WidgetTree, TEXT("A_v3_orb_stars"), FVector2D(Art, Art)))   // 四向星點（環前、固定）
     { Stars->SetVisibility(ESlateVisibility::HitTestInvisible); Add(Stars, Art); }
-    if (UImage* Curl = UiStyle::TexImage(WidgetTree, TEXT("A_v3_tab_upper"), FVector2D(Art * 0.30f, Art * 0.17f)))   // 球右上的橘色小捲（檢查表 A15 #30）
+    if (UImage* Curl = UiStyle::TexImage(WidgetTree, TEXT("A_v3_tab_upper"), FVector2D(Art * 0.42f, Art * 0.24f)))   // 球右上的橘色小捲（檢查表 A15 #30）
     {
         Curl->SetVisibility(ESlateVisibility::HitTestInvisible);
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(O->AddChild(Curl)))
-        { S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f)); S->SetAlignment(FVector2D(0.5f, 0.5f)); S->SetPosition(FVector2D(Art * 0.27f, -Art * 0.36f)); S->SetSize(FVector2D(Art * 0.30f, Art * 0.17f)); }
+        { S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f)); S->SetAlignment(FVector2D(0.5f, 0.5f)); S->SetPosition(FVector2D(Art * 0.28f, -Art * 0.37f)); S->SetSize(FVector2D(Art * 0.42f, Art * 0.24f)); }
     }
     if (bPlus)
     {

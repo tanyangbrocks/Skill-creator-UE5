@@ -11,6 +11,8 @@
 #include "SlateBrushHelpers.h"
 #include "UiStyleAssets.h"
 #include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 
 void UStatsWidget::NativeOnInitialized()
 {
@@ -19,6 +21,16 @@ void UStatsWidget::NativeOnInitialized()
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
 
+    // 資訊框容器：柔光、面板、右上小雲、右下橘筆全放在同一個 Overlay 內，位置與大小都相對於容器，
+    // 框的大小（錨點）或內容改動時裝飾一起跟著動（使用者 2026-12-31 要求：元件素材必須隨 UI 移動）。寬約 0.20（示意圖 293／1586 加留白）
+    UOverlay* Box = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("InfoFrame"));
+    Root->AddChild(Box);
+    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Box->Slot))
+    {
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.20f, 0.405f));
+        S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
+        S->SetAutoSize(false);
+    }
     // 外框柔光（檢查表 A14 #18）：面板後方疊三圈逐漸變淡的圓角紫粉細框，由內向外擴 3／6／9 px
     for (int32 k = 3; k >= 1; --k)
     {
@@ -31,58 +43,45 @@ void UStatsWidget::NativeOnInitialized()
         G.OutlineSettings.Width = 3.f;
         Glow->SetBrush(G);
         Glow->SetVisibility(ESlateVisibility::HitTestInvisible);
-        Root->AddChild(Glow);
-        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Glow->Slot))
-        {
-            S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.45f));
-            S->SetOffsets(FMargin(6.f - 3.f * k, 12.f - 3.f * k, -3.f * k, -3.f * k));
-            S->SetAutoSize(false);
-        }
+        if (UOverlaySlot* S = Box->AddChildToOverlay(Glow))
+        { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); S->SetPadding(FMargin(-3.f * k)); }
     }
-    // 左上角面板（自動高度）
+    // 面板
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-    {   // A_14：圓角半透明框＋淡橘細邊
-        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(26, 18, 74, 200)));
+    {   // A_14：圓角半透明框＋紫粉亮邊
+        FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox; B.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(44, 30, 104, 215)));
         B.OutlineSettings.CornerRadii = FVector4(22.f, 22.f, 22.f, 22.f);
         B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-        B.OutlineSettings.Color = FSlateColor(FLinearColor(0.78f, 0.45f, 0.95f, 0.9f)); B.OutlineSettings.Width = 2.0f;   // 示意圖：圓角紫粉柔光邊（檢查表 A14 #18）
+        B.OutlineSettings.Color = FSlateColor(FLinearColor(0.95f, 0.55f, 0.95f, 0.95f)); B.OutlineSettings.Width = 2.2f;   // 示意圖：圓角紫粉柔光邊（檢查表 A14 #18）
         Panel->SetBrush(B);
     }
     Panel->SetPadding(FMargin(18.f, 14.f));
-    Root->AddChild(Panel);
-    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Panel->Slot))
-    {
-        // A_14 #18：約五分之一寬（293×376／1586×992）；留在頁面左上
-        S->SetAnchors(FAnchors(0.f, 0.f, 0.245f, 0.45f));
-        S->SetOffsets(FMargin(6.f, 12.f, 0.f, 0.f));
-        S->SetAutoSize(false);
-    }
     Panel->SetClipping(EWidgetClipping::ClipToBounds);
-    // #19 右上小雲、#20 右下橘筆（A05 小如意；右下用垂直翻轉）
+    if (UOverlaySlot* S = Box->AddChildToOverlay(Panel))
+    { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+    // #19 右上小雲、#20 右下橘筆（A05 小如意；右下用垂直翻轉），貼在容器右緣，略超出
     if (UImage* Cl = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(96.f, 40.f)))
     {
         Cl->SetVisibility(ESlateVisibility::HitTestInvisible);
-        Root->AddChild(Cl);
-        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Cl->Slot))
-        { S->SetAnchors(FAnchors(0.245f, 0.f, 0.245f, 0.f)); S->SetPosition(FVector2D(-72.f, 0.f)); S->SetSize(FVector2D(96.f, 40.f)); S->SetZOrder(3); }
+        if (UOverlaySlot* S = Box->AddChildToOverlay(Cl))
+        { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, -10.f, -24.f, 0.f)); }
     }
     if (UImage* Br = UiStyle::TexImage(WidgetTree, TEXT("A_rep_ruyi_corner_v1"), FVector2D(70.f, 30.f)))
     {
         Br->SetVisibility(ESlateVisibility::HitTestInvisible);
         Br->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
         Br->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(1.f, -1.f), FVector2D::ZeroVector, 0.f));
-        Root->AddChild(Br);
-        if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Br->Slot))
-        { S->SetAnchors(FAnchors(0.245f, 0.45f, 0.245f, 0.45f)); S->SetPosition(FVector2D(-52.f, 2.f)); S->SetSize(FVector2D(70.f, 30.f)); S->SetZOrder(3); }
+        if (UOverlaySlot* S = Box->AddChildToOverlay(Br))
+        { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, -18.f, -14.f)); }
     }
 
     ContentLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ContentLabel"));
     {
         FSlateFontInfo F = ContentLabel->GetFont();
-        F = UiStyle::SerifFont(12, F);
+        F = UiStyle::SerifFont(10, F);
         ContentLabel->SetFont(F);
         ContentLabel->SetAutoWrapText(false);   // 示意圖裝備行不折行（檢查表 A14 #26）
-        ContentLabel->SetLineHeightPercentage(0.78f);   // 示意圖行距較緊（約 12px／15px）
+        ContentLabel->SetLineHeightPercentage(0.9f);   // 示意圖行距較緊（約 12px／15px）
     }
     ContentLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.85f, 0.90f)));
     Panel->AddChild(ContentLabel);
