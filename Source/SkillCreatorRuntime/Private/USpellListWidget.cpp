@@ -217,12 +217,15 @@ void USpellListWidget::BuildLayout()
         FrameBox->SetContent(FrameOv);
         if (UImage* Fr = UiStyle::TexImage(WidgetTree, TEXT("A_R3_A15_title_open_frame"), FVector2D(FrameW, FrameH)))
         {
-            Fr->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Fr->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f)); Fr->SetVisibility(ESlateVisibility::HitTestInvisible);   // 舊框的提亮沿用，示意圖橘光比現在亮
             if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Fr)) { OS->SetHorizontalAlignment(HAlign_Fill); OS->SetVerticalAlignment(VAlign_Fill); }
         }
         if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Title)) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
         if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(FrameBox))
+        {
             S->SetVerticalAlignment(VAlign_Center);
+            S->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));   // 示意圖標題框比現在高約 7 px
+        }
     }
 
     // Spacer 16px

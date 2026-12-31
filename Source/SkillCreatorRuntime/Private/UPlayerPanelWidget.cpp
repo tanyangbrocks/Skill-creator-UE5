@@ -94,15 +94,7 @@ void UPlayerPanelWidget::BuildLayout()
             if (auto* S = Cast<UCanvasPanelSlot>(Root->AddChild(W)))
             { S->SetAnchors(A); S->SetPosition(Pos); S->SetSize(Size); S->SetAlignment(Align); S->SetZOrder(2); }
         };
-        // 整頁流動的霧（特效）：蓋滿面板區（與 BG 同範圍）
-        // 上、下各一條流動霧（霧貼圖是橫帶；高 337 佔面板上下緣）
-        {
-            UImage* Top = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.38f, FLinearColor(0.72f, 0.60f, 1.f));
-            AddDeco(Top, FAnchors(PanelL, PanelT, PanelR, PanelT), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 0.f));
-            UImage* Bot = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.42f, FLinearColor(0.58f, 0.36f, 0.95f));
-            AddDeco(Bot, FAnchors(PanelL, PanelB, PanelR, PanelB), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
-            for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
-        }
+        // 流動霧（A_mist_v1／v2 上下兩條）已拿掉：第三輪三件絲帶霧取代，示意圖沒有整條厚霧（2026-12-31 並排比對，下緣一團厚霧）
         // GPT A12／A13／A14 上緣細雲絲（各一條獨立素材，不重複、不鏡射；2172×272 取樣比 ≈ 8:1）
         {   // 頂帶右上粗筆：位置依 GPT 補訂 v1 的 draw_rect（A14：x990 y-18 w480 h118，alpha .9，不轉不流動）
             if (UImage* Wp = UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)))
@@ -291,7 +283,16 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(Width, H));
                 if (!Im) return nullptr;
                 Im->SetVisibility(ESlateVisibility::Collapsed);
-                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(FixedL * Sc / Width, 0.f, FixedR * Sc / Width, 0.f);   // 只有中段（尾）水平延展，不拉 Y
+                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box;
+                // Slate 九宮格：Margin 是「佔貼圖寬度的比例」，固定段畫出來的像素寬＝Margin×ImageSize。
+                // 原本把 Margin 寫成「固定段像素÷畫面寬」，固定段被擠成一塊矩形、左側延展尾巴消失（使用者 2026-12-31 指出頁籤橘線後有方塊）
+                B.ImageSize = FVector2D(Src.X * Sc, H);
+                B.Margin = FMargin(FixedL / Src.X, 0.f, FixedR / Src.X, 0.f);
+                if (FixedL <= 0.f)   // 左側沒有固定段（A14 橘線）：九宮格只畫出右側捲頭，左邊漸淡尾巴出不來；改整張直接畫，長度取來源等比
+                {
+                    B.DrawAs = ESlateBrushDrawType::Image; B.Margin = FMargin(0.f);   // 長度維持呼叫端給的寬（頁籤寬＋30）
+                    H = Width * Src.Y / Src.X; B.ImageSize = FVector2D(Width, H);   // 等比縮：只縮寬不縮高會把橘線拉成粗帶（使用者 2026-12-31 看到頁籤橘線左端像被切齊）
+                }   // 只有中段（尾）水平延展，不拉 Y
                 Im->SetBrush(B);
                 Im->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f));   // 示意圖的橘輪廓與底邊光更亮（並排放大裁圖：我們偏淡）
                 if (auto* OS = Cast<UCanvasPanelSlot>(StrokeCv->AddChild(Im)))
@@ -520,9 +521,17 @@ void UPlayerPanelWidget::CreateSubWidgets()
     UEmotionWidget* EmotionContent = CreateWidget<UEmotionWidget>(PC, UEmotionWidget::StaticClass());
     if (StatsContent && PageContainers.IsValidIndex(0))
     {
-        UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-        if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(StatsContent)) S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        if (EmotionContent) if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(EmotionContent)) { S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f)); }
+        // 數值元件內部的框以「自身寬度×0.2」定位，所以必須讓它和頁面同寬（疊在底層、不吃點擊）；情緒圖疊在上層、左邊讓出數值框的位置
+        UOverlay* Row = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+        StatsContent->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (UOverlaySlot* S = Row->AddChildToOverlay(StatsContent)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        // 情緒圖改用錨點定位：數值框是頁寬×0.2，固定 260 單位在 DPI 縮放下會蓋到框（2026-01-01 打包比對發現情緒文字壓在框上）
+        if (EmotionContent)
+        {
+            UCanvasPanel* EmoCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+            if (UCanvasPanelSlot* ES = EmoCanvas->AddChildToCanvas(EmotionContent)) { ES->SetAnchors(FAnchors(0.22f, 0.f, 1.f, 1.f)); ES->SetOffsets(FMargin(0.f)); }
+            if (UOverlaySlot* S = Row->AddChildToOverlay(EmoCanvas)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        }
         PageContainers[0]->SetContent(Row);
     }
 
