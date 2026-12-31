@@ -49,6 +49,7 @@ namespace AbnormalStatusId
     static const FName Absorb        = TEXT("Absorb");        // 吸收（護盾／生命／MP 三種各自一個）
     static const FName Thorns        = TEXT("Thorns");        // 反傷
     static const FName Lifesteal     = TEXT("Lifesteal");     // 吸血
+    static const FName DamageImmunity = TEXT("DamageImmunity");   // 免疫某種傷害（2026-12-31；正面）
     static const FName Immunity      = TEXT("Immunity");      // 免疫異常狀態（2026-12-28；正面）          // 減速（2026-12-28；每層移速 −10%，最多 10 層，預設 5 秒；尾端追加）
     // 正面（已實作）
     static const FName SuperArmor      = TEXT("SuperArmor");
@@ -415,6 +416,22 @@ public:
     bool  IsStackable()    const override { return true; }
     int32 GetMaxStacks()   const override { return 3; }
     uint8 GetImmunityMask() const override { return Mask; }
+};
+
+// 免疫某種傷害（2026-12-31 你定案：〔免疫傷害〕與〔爆炸保護〕）：持續期間內不受該類傷害。Type＝explosion／projectile／basic（基礎攻擊）／technique（戰技）／各元素 Id（fire…）；
+// Level 只給爆炸用：1 小、2 中、3 大（免疫等級以下的爆炸；〔免疫爆炸傷害〕＝3 全部）。可疊：各自計時。
+class FDamageImmunityStatus final : public FAbnormalStatusEffect
+{
+    FName Type; int32 Level;
+public:
+    FDamageImmunityStatus(FName InType, int32 InLevel, float Duration) : Type(InType), Level(InLevel) { RemainingDuration = Duration; }
+    FName GetStatusId()    const override { return AbnormalStatusId::DamageImmunity; }
+    FText GetDisplayName() const override { return FText::FromString(TEXT("免疫傷害")); }
+    EAbnormalPolarity GetPolarity() const override { return EAbnormalPolarity::Positive; }
+    bool  IsStackable()    const override { return true; }
+    int32 GetMaxStacks()   const override { return 40; }
+    FName GetDamageImmunityType() const override { return Type; }
+    int32 GetImmunityLevel() const override { return Level; }
 };
 
 // ── 增益（2026-12-28 你定案；docs/設定-增益狀態.md）──────────────────────────────

@@ -11,6 +11,17 @@ class FTileWorld3D;
 class UWorld;
 class AActor;
 
+// 傷害來源標記（2026-12-31，供〔免疫傷害〕判斷）：呼叫端在造成傷害的範圍內放一個 FDamageSourceScope，傷害管線讀目前標記。
+// 標記：explosion／projectile／technique／basic；沒標記的物理傷害算 basic（基礎攻擊）。只在遊戲執行緒使用。
+struct SKILLCREATORRUNTIME_API FDamageSourceScope
+{
+    explicit FDamageSourceScope(FName Tag);
+    ~FDamageSourceScope();
+    static FName Current();
+private:
+    FName Prev;
+};
+
 // 集中所有傷害公式（B-3 管線）的靜態解算器。
 // 從 ASkillCreatorCharacter / ANPCCharacter / ABeastCharacter 三份重複邏輯提取而來。
 // 所有方法：計算最終傷害 → 呼叫 Target.ApplyFinalDamage()；不直接操作 HP。

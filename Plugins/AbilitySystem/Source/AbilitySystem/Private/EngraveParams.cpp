@@ -183,6 +183,21 @@ namespace
             S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
             T.Add(TEXT("green_immunity"), MoveTemp(S));
         }
+        {   // 爆炸保護（綠）：施放這個動作的當下免疫爆炸；小＝只擋小爆炸、中＝小與大、大＝全部
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("level"), TEXT("保護等級"), { { FName(TEXT("small")), TEXT("小（擋小爆炸）"), 0 }, { FName(TEXT("medium")), TEXT("中（擋到大爆炸）"), 2 }, { FName(TEXT("large")), TEXT("大（擋到超大爆炸）"), 5 } }, TEXT("small")));
+            T.Add(TEXT("green_explosion_guard"), MoveTemp(S));
+        }
+        {   // 免疫傷害（綠）：選傷害類型；點數＝持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("type"), TEXT("免疫傷害類型"), {
+                { FName(TEXT("explosion")), TEXT("爆炸"), 0 }, { FName(TEXT("projectile")), TEXT("投射物"), 0 }, { FName(TEXT("basic")), TEXT("基礎攻擊"), 0 }, { FName(TEXT("technique")), TEXT("戰技"), 0 },
+                { FName(TEXT("fire")), TEXT("火元素"), 0 }, { FName(TEXT("water")), TEXT("水元素"), 0 }, { FName(TEXT("ice")), TEXT("冰元素"), 0 }, { FName(TEXT("thunder")), TEXT("雷元素"), 0 },
+                { FName(TEXT("wind")), TEXT("風元素"), 0 }, { FName(TEXT("light")), TEXT("光元素"), 0 }, { FName(TEXT("dark")), TEXT("暗元素"), 0 }, { FName(TEXT("poison")), TEXT("毒元素"), 0 },
+                { FName(TEXT("metal")), TEXT("金元素"), 0 }, { FName(TEXT("wood")), TEXT("木元素"), 0 }, { FName(TEXT("earth")), TEXT("土元素"), 0 } }, TEXT("explosion")));
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("green_damage_immunity"), MoveTemp(S));
+        }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {
@@ -260,7 +275,7 @@ namespace
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("angle"), TEXT("散射角度"), Opts({ { TEXT("30"), TEXT("前方 30°") }, { TEXT("60"), TEXT("前方 60°") }, { TEXT("90"), TEXT("前方 90°") }, { TEXT("120"), TEXT("前方 120°") }, { TEXT("360"), TEXT("向四周全向") } }), TEXT("60"))); T.Add(TEXT("proj_scatter"), MoveTemp(S)); }
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("path"), TEXT("路徑"), Opts({ { TEXT("pingpong"), TEXT("乒乓") }, { TEXT("snake"), TEXT("蛇形") }, { TEXT("spiral"), TEXT("螺旋") }, { TEXT("chaos"), TEXT("無序") }, { TEXT("gravity_left"), TEXT("左重力") }, { TEXT("gravity_right"), TEXT("右重力") }, { TEXT("anti_gravity"), TEXT("反重力") }, { TEXT("super_gravity"), TEXT("超重力") } }), TEXT("snake"))); T.Add(TEXT("proj_path"), MoveTemp(S)); }
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("formation"), TEXT("陣型"), Opts({ { TEXT("row"), TEXT("橫排") }, { TEXT("column"), TEXT("縱排") }, { TEXT("grid"), TEXT("方陣") }, { TEXT("ring"), TEXT("環形") }, { TEXT("wedge"), TEXT("楔形") }, { TEXT("orbit"), TEXT("蓄勢環繞") } }), TEXT("row"))); T.Add(TEXT("proj_formation"), MoveTemp(S)); }
-        {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("form"), TEXT("施放形式"), Opts({ { TEXT("strike"), TEXT("打擊") }, { TEXT("slash"), TEXT("斬擊") }, { TEXT("pierce"), TEXT("刺擊") }, { TEXT("smash"), TEXT("敲擊") }, { TEXT("chop"), TEXT("砍擊") }, { TEXT("fan_blast"), TEXT("扇形衝擊") }, { TEXT("multi_hit"), TEXT("多重連擊") } }, { 0, 1, 2, 1, 0, 3, 4 }), TEXT("strike"))); T.Add(TEXT("tech_form"), MoveTemp(S)); }
+        {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("form"), TEXT("施放形式"), Opts({ { TEXT("strike"), TEXT("打擊") }, { TEXT("slash"), TEXT("斬擊") }, { TEXT("pierce"), TEXT("刺擊") }, { TEXT("smash"), TEXT("敲擊") }, { TEXT("chop"), TEXT("砍擊") }, { TEXT("fan_blast"), TEXT("扇形衝擊") }, { TEXT("multi_hit"), TEXT("多重連擊") }, { TEXT("whirlwind"), TEXT("迴旋旋風") } }, { 0, 1, 2, 1, 0, 3, 4, 3 }), TEXT("strike"))); T.Add(TEXT("tech_form"), MoveTemp(S)); }
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("times"), TEXT("次數（含原本那一次）"), Opts({ { TEXT("2"), TEXT("2 次") }, { TEXT("3"), TEXT("3 次") }, { TEXT("exhaust"), TEXT("窮盡") } }), TEXT("2"))); T.Add(TEXT("tech_quick_chain"), MoveTemp(S)); }
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("bodies"), TEXT("分身數（含本體）"), Opts({ { TEXT("2"), TEXT("2 個") }, { TEXT("3"), TEXT("3 個") }, { TEXT("exhaust"), TEXT("窮盡") } }), TEXT("2"))); T.Add(TEXT("tech_multi_body"), MoveTemp(S)); }
         {   FEngraveParamSet S; S.Defs.Add(MakeMenu(TEXT("mode"), TEXT("設置方式"), Opts({ { TEXT("preset"), TEXT("預先設置") }, { TEXT("temp"), TEXT("臨時設置") } }), TEXT("preset"))); T.Add(TEXT("tech_custom_path"), MoveTemp(S)); }

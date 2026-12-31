@@ -5,7 +5,7 @@ namespace CombatForms
     const TArray<FName>& AllForms()
     {
         static const TArray<FName> V = { FName(TEXT("strike")), FName(TEXT("slash")), FName(TEXT("pierce")), FName(TEXT("smash")),
-                                         FName(TEXT("chop")), FName(TEXT("fan_blast")), FName(TEXT("multi_hit")) };
+                                         FName(TEXT("chop")), FName(TEXT("fan_blast")), FName(TEXT("multi_hit")), FName(TEXT("whirlwind")) };
         return V;
     }
 
@@ -38,6 +38,7 @@ namespace CombatForms
         else if (Form == FName(TEXT("smash")))  { S.RangeUnits = 3.f; S.DamageMul = 0.9f; }
         else if (Form == FName(TEXT("fan_blast"))) { S.RangeUnits = 4.f; S.DamageMul = 0.8f; S.ArcDegrees = 90.f; }
         else if (Form == FName(TEXT("multi_hit"))) { S.RangeUnits = 2.f; S.WidthUnits = 1.f; S.DamageMul = 0.35f; S.Hits = 5; S.HitInterval = 0.1f; S.ArcDegrees = 0.f; }
+        else if (Form == FName(TEXT("whirlwind"))) { S.RangeUnits = 3.f; S.WidthUnits = 3.f; S.DamageMul = 0.4f; S.Hits = 6; S.HitInterval = 0.15f; S.ArcDegrees = 360.f; }   // 以自身為中心、連續多段、施放時可移動
         return S;   // strike／chop：基準
     }
 

@@ -1,4 +1,6 @@
 #include "ASkillCreatorCharacter.h"
+#include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -148,6 +150,8 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     bUseControllerRotationRoll  = false;
 
     StateComp          = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
+    EmotionComp        = CreateDefaultSubobject<UEmotionComponent>(TEXT("EmotionComp"));
+    EmotionComp->bPlayerControlled = true;   // 玩家失控時間較短（有緩衝）
     AuraComp           = CreateDefaultSubobject<UElementalAuraComponent>(TEXT("AuraComp"));
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     SpellCasterComp    = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));
@@ -990,11 +994,11 @@ void ASkillCreatorCharacter::TickRegen()
 
     const bool bNoHeal = IsHealingBlocked();   // 飢餓：自然回血也無效
     if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < GetMaxHp())
-        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + Stats.HpRegenRate * 0.5f * HealingMultiplier()
+        CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + Stats.HpRegenRate * 0.5f * HealingMultiplier() * EmotionHooks::Mods(this).HpRegenMul
                                                    * ((SpecialStatusComp && SpecialStatusComp->HasStatus(AbnormalStatusId::Poison)) ? 0.5f : 1.f));   // 內傷：回血 −50%、最大生命 −10%；中毒：自然回復 ×0.5（2026-12-26）
 
     for (FManaSlot& Slot : ActiveManaSlots)
-        Slot.Current = FMath::Min(Slot.Max, Slot.Current + Slot.RegenRate * 0.5f);
+        Slot.Current = FMath::Min(Slot.Max, Slot.Current + Slot.RegenRate * 0.5f * EmotionHooks::Mods(this).MpRegenMul);
 }
 
 void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
@@ -1166,7 +1170,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         }
         // Bug 2 fix: 套用特殊狀態的移速懲罰（元素 + 異常狀態合算）
         const float StatusSpeedPen = SpecialStatusComp ? SpecialStatusComp->TotalSpeedPenalty : 0.f;
-        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen));
+        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul);   // 情緒的移速修飾（2026-12-31）
         GetCharacterMovement()->MaxWalkSpeed = FinalSpeed;
         // P-15: Slippery（腳下材質）→ 地面摩擦係數（8.0 = 預設急停；0 = 完全無摩擦）
         GetCharacterMovement()->GroundFriction = 8.f * (1.f - FloorData.Slippery);

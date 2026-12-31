@@ -15,6 +15,8 @@
 #include "USpellCaster.h"
 #include "ISpellCasterHost.h"
 #include "USpecialStatusComponent.h"
+#include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
 
@@ -45,6 +47,37 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
     if (Final <= 0.f) return;
     UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    // 情緒事件（2026-12-31，docs/設定-情緒系統.md）：受傷（依占最大生命的比例分一般／重擊）、死亡時附近同伴難過、擊殺者高興
+    if (AActor* TA = T.AsActor())
+        if (UEmotionComponent* Em = TA->FindComponentByClass<UEmotionComponent>())
+        {
+            const float Ratio = T.GetMaxHp() > 0.f ? Final / T.GetMaxHp() : 0.f;
+            if (Ratio >= 0.30f) Em->OnEvent(TEXT("heavy_hit_taken"));
+            else if (Ratio >= 0.10f) Em->OnEvent(TEXT("hit_taken"));
+        }
+    if (SourceActor && Reg)   // 被不敵對的人（同伴、友軍）打到＝被背叛
+        if (ICombatant* Src = Reg->FindByActor(SourceActor))
+            if (Src != &T && !Src->IsHostileTo(T) && Src->IsAlive())
+                if (AActor* TA2 = T.AsActor()) if (UEmotionComponent* Em2 = TA2->FindComponentByClass<UEmotionComponent>()) Em2->OnEvent(TEXT("betrayed"), FMath::Clamp(Final / FMath::Max(1.f, T.GetMaxHp()) * 4.f, 0.3f, 1.f));
+    if (!T.IsAlive() && Reg)
+    {
+        const FGridPos DeadPos = T.GetPosition();
+        const float NearTiles = WorldScale::Units(20.f);   // 20 格內的同伴看得到
+        for (ICombatant* Other : Reg->GetAllAlive())
+        {
+            if (!Other || Other == &T || Other->IsHostileTo(T)) continue;
+            const float Dx = float(Other->GetPosition().X - DeadPos.X), Dz = float(Other->GetPosition().Z - DeadPos.Z);
+            if (Dx * Dx + Dz * Dz > NearTiles * NearTiles) continue;
+            if (AActor* OA = Other->AsActor()) if (UEmotionComponent* Em = OA->FindComponentByClass<UEmotionComponent>()) Em->OnEvent(TEXT("ally_died"));
+        }
+        if (SourceActor)
+            if (UEmotionComponent* KillerEm = SourceActor->FindComponentByClass<UEmotionComponent>())
+            {
+                ICombatant* Killer = Reg->FindByActor(SourceActor);
+                const bool bStrong = Killer && T.GetMaxHp() >= Killer->GetMaxHp() * 1.5f;
+                KillerEm->OnEvent(bStrong ? FName(TEXT("kill_strong")) : FName(TEXT("kill_normal")));
+            }
+    }
     if (USpecialStatusComponent* SS = T.GetSpecialStatusComp())
     {
         if (SS->bStealthed) SS->RemoveStatus(AbnormalStatusId::Stealth, T.AsElementalTarget());   // 隱匿：受傷解除
@@ -158,6 +191,39 @@ bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacter
     const float EffDodge  = FMath::Max(0.f, Def.DodgeRate - ExcessHit);
     if (FMath::FRand() < EffDodge) return false;
     return true;
+}
+
+// 情緒的防禦修飾（2026-12-31）：DefenseMul<1（憤怒、亢奮）＝多受傷、>1＝少受傷；夾在 0.5～1.5
+static float EmotionDefended(ICombatant& T, float Final)
+{
+    AActor* A = T.AsActor();
+    return A ? Final / FMath::Clamp(EmotionHooks::Mods(A).DefenseMul, 0.5f, 1.5f) : Final;
+}
+
+static FName GDamageSourceTag = NAME_None;
+FDamageSourceScope::FDamageSourceScope(FName Tag) : Prev(GDamageSourceTag) { GDamageSourceTag = Tag; }
+FDamageSourceScope::~FDamageSourceScope() { GDamageSourceTag = Prev; }
+FName FDamageSourceScope::Current() { return GDamageSourceTag; }
+
+// 〔免疫傷害〕（2026-12-31）：依來源標記與元素判斷。爆炸另外由 UPhenomenonSubsystem::Explode 依爆炸等級判斷，這裡不重複擋。
+static bool IsDamageTypeImmune(ICombatant& Target, ESkillElementType Elem, bool bPhysical)
+{
+    USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
+    if (!SS) return false;
+    FName Tag = FDamageSourceScope::Current();
+    if (Tag.IsNone() && bPhysical) Tag = FName(TEXT("basic"));   // 沒標記的物理傷害＝基礎攻擊
+    if (!Tag.IsNone() && Tag != FName(TEXT("explosion")) && SS->IsImmuneToDamageType(Tag)) return true;
+    const TCHAR* El = nullptr;
+    switch (Elem)
+    {
+    case ESkillElementType::Metal: El = TEXT("metal"); break;   case ESkillElementType::Wood: El = TEXT("wood"); break;
+    case ESkillElementType::Water: El = TEXT("water"); break;   case ESkillElementType::Fire: El = TEXT("fire"); break;
+    case ESkillElementType::Earth: El = TEXT("earth"); break;   case ESkillElementType::Ice: El = TEXT("ice"); break;
+    case ESkillElementType::Wind: El = TEXT("wind"); break;     case ESkillElementType::Light: El = TEXT("light"); break;
+    case ESkillElementType::Dark: El = TEXT("dark"); break;     case ESkillElementType::Thunder: El = TEXT("thunder"); break;
+    case ESkillElementType::Poison: El = TEXT("poison"); break; default: break;
+    }
+    return El && SS->IsImmuneToDamageType(FName(El));
 }
 
 float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk, float ExtraCritRate)
@@ -320,7 +386,7 @@ float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& 
     if (Caster && Caster->IsCastingNoInterrupt()) return 0.f;
     const FCharacterStats& S = Target.GetStats();
     const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
-    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
+    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance + (Target.AsActor() ? EmotionHooks::Mods(Target.AsActor()).KnockbackResistAdd : 0.f));   // 情緒的擊退抗性修飾
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
     if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted(/*bFromDamage=*/true);   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
@@ -351,14 +417,22 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
                                       FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit,
                                       const FSpellDamageMods* Mods)
 {
+    if (IsDamageTypeImmune(Target, Elem, false)) return;
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
     const FCharacterStats* Atk   = nullptr;
+    FCharacterStats AtkCopy;   // 套了情緒修飾的攻擊者數值副本
     if (Caster)
     {
         Info    = MakeAttackerInfo(*Caster);
         InfoPtr = &Info;
         Atk     = &Caster->GetStats();
+        // 情緒的命中修飾（2026-12-31）：畏縮、驚恐、麻木命中下降
+        if (const AActor* CA = const_cast<ICombatant*>(Caster)->AsActor())
+        {
+            const float HitMul = EmotionHooks::Mods(CA).HitMul;
+            if (!FMath::IsNearlyEqual(HitMul, 1.f)) { AtkCopy = *Atk; AtkCopy.HitRate *= HitMul; Atk = &AtkCopy; }
+        }
     }
     if (Hit && Hit->IsValid())
     {
@@ -395,7 +469,7 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
 void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillElementType Elem,
                                       const ICombatant* Caster, const FSpellDamageMods* Mods)
 {
-    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Caster ? &Caster->GetStats() : nullptr)) return;
     float Resistance = 0.f;
@@ -414,7 +488,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
                                          const FAttackerInfo* AttackerInfo)
 {
     // Phase C-4：無敵期間所有傷害歸零（ApplyFinalDamage(0) 跳過 ActionBus 等副作用）
-    if (Target.IsInvincible()) return false;
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, true)) return false;
     const float DmgBonus = Target.GetStatusDamageTakenBonus();
     const float DefPen   = Target.GetStatusDefensePenalty();
 
@@ -445,6 +519,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     }
     float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
@@ -456,7 +531,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
 void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk,
                                        const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible()) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, false)) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
@@ -473,6 +548,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     float Step3 = FMath::Max(0.f, Step2  - Def.GetMpDamageReduction(ManaTypeKey));
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
@@ -484,7 +560,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
                                           bool bEnergyDefenseApplies, const FCharacterStats* Atk,
                                           const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible()) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
@@ -536,6 +612,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     }
     Final = FMath::Max(0.f, Final);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, Elem, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);

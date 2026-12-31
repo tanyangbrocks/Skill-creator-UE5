@@ -18,6 +18,7 @@ bool FCombatFormsTest::RunTest(const FString&)
     TestTrue(TEXT("限定：斧不能斬擊、槍不能斬擊、錘不能刺擊；劍可斬可刺"), !IsFormAllowed(TEXT("slash"), TEXT("axe")) && !IsFormAllowed(TEXT("slash"), TEXT("spear")) && !IsFormAllowed(TEXT("pierce"), TEXT("hammer")) && IsFormAllowed(TEXT("slash"), TEXT("sword")) && IsFormAllowed(TEXT("pierce"), TEXT("sword")));
     TestTrue(TEXT("無限定：徒手也能敲擊、扇形衝擊、多重連擊"), IsFormAllowed(TEXT("smash"), TEXT("none")) && IsFormAllowed(TEXT("fan_blast"), TEXT("none")) && IsFormAllowed(TEXT("multi_hit"), TEXT("none")));
     TestTrue(TEXT("刺擊傷害更高、範圍更窄；敲擊範圍更大、傷害略低"), StatsOf(TEXT("pierce")).DamageMul > 1.f && StatsOf(TEXT("pierce")).WidthUnits < StatsOf(TEXT("strike")).WidthUnits + 1.f && StatsOf(TEXT("smash")).RangeUnits > StatsOf(TEXT("strike")).RangeUnits && StatsOf(TEXT("smash")).DamageMul < 1.f);
+    TestTrue(TEXT("迴旋旋風：任何武器（含徒手）都能用，6 段"), IsFormAllowed(TEXT("whirlwind"), TEXT("hammer")) && IsFormAllowed(TEXT("whirlwind"), TEXT("none")) && StatsOf(TEXT("whirlwind")).Hits == 6);
     TestEqual(TEXT("多重連擊 5 次、同時裝快速連擊 3＝15 次"), TotalHits(TEXT("multi_hit"), 3), 15);
     TestEqual(TEXT("窮盡：剩 100、單次 30＝3 次"), ExhaustRepeats(100.f, 30.f), 3);
     TestEqual(TEXT("窮盡上限 20 次"), ExhaustRepeats(10000.f, 1.f), 20);

@@ -119,6 +119,7 @@ public:
     // 技能欄位 → 施放用的按鍵組合（U、I、O、P 的組合；對應 ASkillCreatorCharacter 的施放判斷）
     static void SkillKeysForSlot(int32 SlotIndex, TArray<FKey>& Out);
     bool IsChanting() const { return ChantWidget.IsValid(); }
+    bool IsDrawingPath() const { return PathWidget.IsValid(); }
     // 取消詠唱（長按取消、被打斷）：技能直接取消，不退 MP
     void CancelChant(const FString& Why);
 
@@ -127,6 +128,7 @@ private:
     // 通過 → ResolveChant(true) 繼續；取消 → ResolveChant(false) 移除該執行（不退 MP）。
     TWeakObjectPtr<class UChantInputWidget> ChantWidget;
     double LastChantEndTime = -1000.0;   // 詠唱視窗上次結束的時間（切換輸入模式會讓還按著的鍵再觸發一次，結束後短時間內忽略）
+    TWeakObjectPtr<class UPathDrawWidget> PathWidget;   // 自訂路徑（臨時設置）的繪板；開著時不再開第二個
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放
@@ -239,7 +241,7 @@ private:
         float ZoneResistSec = 0.f;
         // 戰技與投射物新修飾（2026-12-31）
         FName ProjForm; int32 BurstCount = 1; int32 MultiShot = 1; float ScatterDeg = 0.f; FName ProjPath; FName ProjFormation; FName HomingLevel;
-        FName TechForm; int32 QuickChain = 1; /* -1＝窮盡 */ int32 MultiBody = 1; /* -1＝窮盡 */ bool bWave = false, bGiantShadow = false, bWeakPoint = false; FName CustomPathMode;
+        FName TechForm; int32 QuickChain = 1; /* -1＝窮盡 */ int32 MultiBody = 1; /* -1＝窮盡 */ bool bWave = false, bGiantShadow = false, bWeakPoint = false; FName CustomPathMode; TArray<FVector2D> CustomPathPts; /* 預設畫好的路徑（PathStroke，前 0～1／側 −1～1） */
         // 地形與爆炸（2026-12-31 docs/plan-臨時-技能爆炸與地形開關.md）：〔附加爆炸〕選的類型 0＝無／1 小／2 大／3 超大；〔可破壞地形〕
         int32 ExplosionTier = 0;
         bool  bDestroyTerrain = false;
@@ -296,6 +298,8 @@ private:
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
         float HotInterval = 1.f;
+        int32 ExplosionGuard = 0;                       // 爆炸保護（2026-12-31）：1 小、2 中、3 大；施放這個動作的當下，免疫等級以下的爆炸
+        TArray<TPair<FName, float>> DmgImmunities;      // 免疫傷害（2026-12-31）：(傷害類型 Id, 持續秒數)；結算時給施法者自己
         TArray<TPair<uint8, float>> Immunities;   // 免疫異常狀態：(類別位元 1 控制／2 減益／3 全部, 持續秒數)；結算時給施法者自己
         FChainStack::ENegateScope NegateScope = FChainStack::ENegateScope::None;   // 無效化（連鎖）：結算時把別人的層無效化           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const
@@ -358,8 +362,10 @@ private:
         bool  bWeakPoint = false;            // 弱點打擊：傷害落在目標倍率最高的身體部位
         bool  bNoSelfCost = false;           // 同一次施放的第 2 次以後不重複扣施放者的 HP 代價
         bool  bCircle = true;
+        TArray<FVector2D> PathTiles; float PathRadius = 0.f;   // 自訂路徑：折線（tile 的 X、Z）與命中半徑；有值時以「到折線的距離」判定
     };
-    struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; FTechHitShape Shape; };
+    struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; bool bFollow = false; /* 迴旋旋風：每一段都以施放者「現在」的位置為中心 */ FTechHitShape Shape; };
+    void ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW);   // 路徑決定好之後的戰技本體
     void ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run);
     FName HeldWeaponClass() const;   // EWeaponCategory → CombatForms 用的 FName（沒拿或查不到＝none）
     // 投射物（2026-12-31）：一輪射擊的單發，以及準星目標

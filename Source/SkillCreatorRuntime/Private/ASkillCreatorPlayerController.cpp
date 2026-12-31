@@ -1,4 +1,5 @@
 ﻿#include "ASkillCreatorPlayerController.h"
+#include "EmotionHooks.h"
 #include "SpellSlotSync.h"
 #include "ASkillCreatorCharacter.h"
 #include "Engine/GameViewportClient.h"
@@ -541,6 +542,7 @@ void ASkillCreatorPlayerController::OnOpenSpellGroupPanel()
 
 void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, int32 SlotIndex)
 {
+    EmotionHooks::Send(GetPawn(), TEXT("skill_learned"));   // 情緒：存下新設計的技能
     // UMG 版本的 UBlockEditorWidget::SetEditingSpell 一開始就指向 Loadout.Slots[SlotIndex]
     // 本體（裸指標直接編輯），驗證通過時資料早已經是最新的，不需要像舊版 Slate
     // 那樣額外 GetBlockNodes()+SetBlocks() 寫回。

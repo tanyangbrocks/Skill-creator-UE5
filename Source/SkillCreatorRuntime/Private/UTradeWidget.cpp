@@ -1,4 +1,5 @@
 #include "UTradeWidget.h"
+#include "EmotionHooks.h"
 #include "UiAnimator.h"
 #include "ANPCCharacter.h"
 #include "ASkillCreatorCharacter.h"
@@ -225,7 +226,7 @@ int64 UTradeWidget::UnitBuyPrice(EItemId Item) const
 {
     const ANPCCharacter* N = NPC.Get();
     if (!N) return 0;
-    const float Event = (N->TradeDiscountDay == N->GetGameDay()) ? 0.7f : 1.f;   // 被威脅屈服的商人：本日七折
+    const float Event = ((N->TradeDiscountDay == N->GetGameDay()) ? 0.7f : 1.f) * EmotionHooks::Mods(N).TradeMul;   // 被威脅屈服的商人：本日七折；商人的情緒（幸福較優惠、愛恨交織較貴）
     return TradePrice::BuyPrice(ItemPrice::BaseVP(Item), Def().Markup, N->GetAffection(), 1.f, Event);
 }
 int64 UTradeWidget::TotalBuyPrice(EItemId Item, int32 Qn) const { return UnitBuyPrice(Item) * Qn; }

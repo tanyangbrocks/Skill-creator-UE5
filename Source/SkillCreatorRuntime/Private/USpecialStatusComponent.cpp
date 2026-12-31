@@ -1,4 +1,5 @@
 #include "USpecialStatusComponent.h"
+#include "EmotionHooks.h"
 #include "USpellCaster.h"
 #include "UElementalAuraComponent.h"
 #include "AbnormalStatusEffects.h"
@@ -128,6 +129,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
     }
     // 會封鎖技能的控制類狀態（暈眩、結凍、石化…）加上去時，打斷施放中的技能（2026-12-28：擊退與重攻擊不再打斷，這類與蓄力攻擊仍會）；霸體與〔不可打斷〕擋得住（NotifyInterrupted 會判斷）
     const bool bInterrupts = Effect->GetCannotCastSkills() && !bHasSuperArmor && Id != AbnormalStatusId::Stagger;   // 硬直是被擊退時附加的，擊退不打斷技能，所以硬直也不打斷
+    if (Id == AbnormalStatusId::Fear || Id == AbnormalStatusId::ExtremeFear) EmotionHooks::Send(GetOwner(), TEXT("fear_applied"));   // 情緒：被施加恐懼
     ActiveEffects.Add(MoveTemp(Effect));
     RecalcAggregates();
     if (bInterrupts)
@@ -574,4 +576,11 @@ bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
     if (Now - Last < 1.0) return false;
     Last = Now;
     return true;
+}
+
+bool USpecialStatusComponent::IsImmuneToDamageType(FName Type, int32 Level) const
+{
+    for (const auto& E : ActiveEffects)
+        if (E->GetDamageImmunityType() == Type && E->GetImmunityLevel() >= Level) return true;
+    return false;
 }

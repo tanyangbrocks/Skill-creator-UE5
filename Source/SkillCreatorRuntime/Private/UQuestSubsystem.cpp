@@ -1,4 +1,7 @@
 #include "UQuestSubsystem.h"
+#include "EmotionHooks.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "ASkillCreatorCharacter.h"
 #include "ANPCCharacter.h"
 #include "UInventoryComponent.h"
@@ -121,7 +124,11 @@ void UQuestSubsystem::UpdateReach(const FIntVector& P)
 void UQuestSubsystem::ExpireOverdue(int64 Now)
 {
     for (FQuestInstance& Q : Quests)
-        if (Q.State == EQuestState::Active && Q.DeadlineTick > 0 && Now > Q.DeadlineTick) { Q.State = EQuestState::Failed; Q.bTracked = false; }
+        if (Q.State == EQuestState::Active && Q.DeadlineTick > 0 && Now > Q.DeadlineTick)
+        {
+            Q.State = EQuestState::Failed; Q.bTracked = false;
+            if (UWorld* W = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr) EmotionHooks::Send(W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr, TEXT("quest_failed"));   // 情緒：任務逾時失敗
+        }
 }
 
 int32 UQuestSubsystem::CountInBag(const ASkillCreatorCharacter* P, EItemId Item)
@@ -157,6 +164,8 @@ bool UQuestSubsystem::Complete(FName Id, ASkillCreatorCharacter* P, ANPCCharacte
     P->GainXp(static_cast<float>(Q->RewardXp));
     if (Giver) Giver->AddAffection(static_cast<float>(Q->RewardAffection));
     Q->State = EQuestState::Completed; Q->bTracked = false;
+    EmotionHooks::Send(P, TEXT("quest_done"));          // 情緒（2026-12-31）：完成任務；委託人道謝
+    EmotionHooks::Send(P, TEXT("praised"), 0.8f);
     OutMsg = FString::Printf(TEXT("任務完成：%s　獎勵 %s、經驗 %d、好感 +%d"), *Q->Title, *FCurrencyRegistry::Describe(Q->RewardVP), Q->RewardXp, Q->RewardAffection);
     return true;
 }

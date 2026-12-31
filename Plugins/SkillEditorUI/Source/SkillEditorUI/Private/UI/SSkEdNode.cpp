@@ -2,6 +2,7 @@
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Input/SButton.h"
 #include "UI/SSkEdNode.h"
+#include "UI/SSkEdPathDraw.h"
 #include "UI/SkEdMaterial.h"
 #include "UI/SkEdUiBase.h"
 
@@ -905,6 +906,16 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 			SNew(SSkEdNumBox).Value(FString::FromInt(M.Points)).Hint(TEXT("加點")).Width(38.f)
 				.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Edit](const FString& V2) { const int32 P = FMath::Max(0, FCString::Atoi(*V2)); Edit([P](SkEd::Mod& Mm) { Mm.Points = P; }); }))
 		];
+
+	if (M.Id == "tech_custom_path" && (M.Params.count("mode") == 0 || M.Params.at("mode") == "preset"))
+	{
+		// 預先設置：直接在方塊裡畫路徑（上＝面向前方）；右鍵清除。臨時設置在施放當下畫（尚未做）
+		H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 2.f)
+			[
+				SNew(SSkEdPathDraw).Path(Str(M.Text)).Size(72.f)
+					.OnChanged(FSkEdPathChanged::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(V2); }); }))
+			];
+	}
 
 	TSharedRef<SWidget> Chip = SNew(SBorder).BorderImage(RoundBrush(16.f)).BorderBackgroundColor(Rgb(Col, 0.6f)).Padding(1.f)
 		[

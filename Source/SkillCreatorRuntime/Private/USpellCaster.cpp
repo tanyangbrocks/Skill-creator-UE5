@@ -24,6 +24,10 @@
 #include "ProjectileSplit.h"
 #include "ProjectilePatterns.h"
 #include "CombatForms.h"
+#include "PathStroke.h"
+#include "UPathDrawWidget.h"
+#include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -185,6 +189,11 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (bNewSession && IsPlayerCaster())
     {
         CollectChants(Spell, GateChants);
+        if (!GateChants.IsEmpty() && EmotionHooks::Mods(GetOwner()).bCannotChant)   // 暴怒時無法詠唱（情緒修飾）；還沒扣 MP
+        {
+            UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("怒火攻心，沒辦法靜下心詠唱"));
+            return false;
+        }
         for (const FChantReq& C : GateChants)
             if (C.Mode == SkillChant::EMode::Voice)
             {
@@ -261,10 +270,10 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
     // 黃色限制型（2026-12-27）：MP 消耗限制＝多耗 MP（每點 +10%）；冷卻限制＝多一段冷卻（每點 5 秒）；負面代價＝施放後承受虛弱
-    const float MpMult = 1.f + YellowMods.MpLimit;
+    const float MpMult = (1.f + YellowMods.MpLimit) * EmotionHooks::Mods(GetOwner()).MpCostMul;   // 情緒的 MP 消耗修飾（心流 −10%）
     const float TotalMpCost = FAbilityPointCalculator::CalculateMpCost(Spell) * MpMult;
     TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
-    if (YellowMods.MpLimit > 0.f) for (TPair<FName, float>& P : CostByType) P.Value *= MpMult;
+    if (!FMath::IsNearlyEqual(MpMult, 1.f)) for (TPair<FName, float>& P : CostByType) P.Value *= MpMult;   // 黃色〔MP 限制〕與情緒修飾都在這裡乘進去
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost))
@@ -274,7 +283,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     }
     if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 扣法力成功：技能「%s」花費 %.1f｜容器=%d｜指令數=%d｜冷卻=%.2f 秒"), *Spell.Name, TotalMpCost, (int32)Spell.Container, Code.Num(), FMath::Max(GlobalCooldown, Spell.CastDelay));
     if (St.Cfg.bToggle) St.bToggledOn = true;
-    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
+    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) * EmotionHooks::Mods(GetOwner()).CooldownMul;   // 情緒的冷卻修飾（振奮、心流）   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
     // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
     const int32 StageNo = St.Stage.Press();
     if (bNewSession && St.UsesCharges()) St.Charges.TryConsume();
@@ -368,6 +377,11 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    if (!Fx.DmgImmunities.IsEmpty())   // 免疫傷害（2026-12-31）：結算時給施法者自己；爆炸＝免疫全部等級
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const TPair<FName, float>& Im : Fx.DmgImmunities)
+                    Own->ApplyStatus(MakeUnique<FDamageImmunityStatus>(Im.Key, 3, Im.Value), H->HostCombatant().AsElementalTarget());
     // 增益、吸收、反傷、吸血：結算時給施法者自己（2026-12-28）
     if (ISpellCasterHost* BH = GetHost())
         if (USpecialStatusComponent* Own = BH->HostCombatant().GetSpecialStatusComp())
@@ -930,6 +944,19 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
         else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
+        else if (Id == "green_explosion_guard")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                const FName Lv = FEngraveParams::GetMenu(*PS, E.Params, TEXT("level"));
+                M.ExplosionGuard = FMath::Max(M.ExplosionGuard, Lv == TEXT("large") ? 3 : (Lv == TEXT("medium") ? 2 : 1));
+            }
+        }
+        else if (Id == "green_damage_immunity")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+                M.DmgImmunities.Add(TPair<FName, float>(FEngraveParams::GetMenu(*PS, E.Params, TEXT("type")), FMath::Max(1.f, E.CalculateEffect())));
+        }
         else if (Id == "green_immunity")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -999,7 +1026,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 else if (Id == "tech_form") M.TechForm = Menu(TEXT("form"));
                 else if (Id == "tech_quick_chain") { const FName V = Menu(TEXT("times")); M.QuickChain = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
                 else if (Id == "tech_multi_body") { const FName V = Menu(TEXT("bodies")); M.MultiBody = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
-                else if (Id == "tech_custom_path") M.CustomPathMode = Menu(TEXT("mode"));
+                else if (Id == "tech_custom_path") { M.CustomPathMode = Menu(TEXT("mode")); M.CustomPathPts = PathStroke::Resample(PathStroke::Parse(E.ChantText)); }
             }
         }
         else if (Id == "tech_wave") M.bWave = true;
@@ -1464,6 +1491,10 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 情緒的被動修飾（2026-12-31）：施法者目前情緒對技能傷害的倍率（憤怒 +10%、畏縮 −10%…）；第一批只接攻擊倍率，其餘修飾（防禦、移速、命中等）待接
+    if (AActor* Own = GetOwner())
+        if (const UEmotionComponent* Em = Own->FindComponentByClass<UEmotionComponent>())
+            Dmg *= Em->GetModifiers().AttackMul;
     // 反射攻擊（戰技）：打到有這個增益的目標，傷害與效果直接改打攻擊者（自己）；不會連環反彈
     if (bInTechnique && !bReflectingTechnique)
         if (USpecialStatusComponent* TS = Target.GetSpecialStatusComp())
@@ -1476,7 +1507,8 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
                         bReflectingTechnique = false;
                         return;
                     }
-    const FSpellDamageMods DM = M.ToDamageMods();
+    FSpellDamageMods DM = M.ToDamageMods();
+    if (AActor* EO = GetOwner()) DM.CritRateBonus += EmotionHooks::Mods(EO).CritAdd;   // 情緒的暴擊修飾（狂喜、淡定自信）
     const int32 Segs = FMath::Max(1, M.Segments);
     const float SegDmg = Dmg / (float)Segs;    // 多段攻擊：攻擊力均分；每段各自走完整傷害管線（命中、暴擊分開判定）
     TWeakObjectPtr<USpellCaster> WeakSelf(this);
@@ -1611,7 +1643,8 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         {
             // 戰技施放形式的形狀判定（圓／扇形／矩形），取代預設的固定半徑
             const float Rx = float(EP.X) - Shape->CenterX, Rz = float(EP.Z) - Shape->CenterZ;
-            if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
+            if (Shape->PathTiles.Num() >= 2) { if (PathStroke::DistanceToPolyline(Shape->PathTiles, FVector2D(float(EP.X), float(EP.Z))) > Shape->PathRadius) continue; }
+            else if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
             else
             {
                 const float Along = Rx * Shape->DirX + Rz * Shape->DirZ;
@@ -1754,6 +1787,13 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     if (!HoldsRequiredWeapon(ActionId)) return;
+    {   // 爆炸保護：施放這個動作的當下（不一定是這個動作本身的爆炸）免疫等級以下的爆炸；時間窗 1.5 秒，涵蓋迴旋旋風等多段【我補的】
+        const FSpellMods GM = ReadMods(Slot);
+        if (GM.ExplosionGuard > 0)
+            if (ISpellCasterHost* GH = GetHost())
+                if (USpecialStatusComponent* Own = GH->HostCombatant().GetSpecialStatusComp())
+                    Own->ApplyStatus(MakeUnique<FDamageImmunityStatus>(FName(TEXT("explosion")), GM.ExplosionGuard, 1.5f), GH->HostCombatant().AsElementalTarget());
+    }
     struct FTechniqueScope { bool& F; bool Old; FTechniqueScope(bool& InF, bool On) : F(InF), Old(InF) { F = On || Old; } ~FTechniqueScope() { F = Old; } }
         TechScope(bInTechnique, ActionId.StartsWith(TEXT("act_technique")));   // 戰技執行期間，反射攻擊（戰技）才會生效
     if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
@@ -1840,17 +1880,29 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
-            // 2026-12-31 你決定：「遠處」＝以準心指到的地方為圓心的一塊圓。準心點＝沿面向水平射線，走到第一個實心格前一格（或最遠 16 格＋範圍）；
-            // 目前只用水平面向（和上面扇形、直線一致），上下瞄準之後再接【待電腦端實測】
-            const int32 MaxDist = 16 * Grain + BaseR * 2;
-            int32 dist = 0;
-            for (int32 d = 1; d <= MaxDist; ++d)
+            // 2026-12-31 你決定：「遠處」＝以準心指到的真實 3D 點為圓心的一塊圓。
+            // 玩家：從攝影機沿視線射線（和採掘同一套 WorldToTileF／DirToVoxel）；NPC：從身體沿瞄準方向。打到實心格就取它前面的那個空格，打不到就取最遠點。
+            const float MaxDist = float(16 * Grain + BaseR * 2);
+            FVector CamLoc = FVector::ZeroVector, AimDir = FVector::ForwardVector;
+            bool bHaveRay = false;
+            if (APlayerController* PC = IsPlayerCaster() ? GetOwnerPlayerController() : nullptr)
             {
-                const int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;
-                if (!TW->InBounds(tx, Origin.Y, tz) || TW->GetTile(tx, Origin.Y, tz) != EMaterialType::Air) break;
-                dist = d;
+                FRotator CamRot; PC->GetPlayerViewPoint(CamLoc, CamRot); AimDir = CamRot.Vector(); bHaveRay = true;
             }
-            Origin = FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist);   // 圓心換成準心點：後面的敵人判定也以這裡為準
+            else if (Host && Host->HostActor())
+            {
+                CamLoc = Host->HostActor()->GetActorLocation(); AimDir = Host->HostAimDir(); bHaveRay = true;
+            }
+            if (bHaveRay)
+            {
+                const FVector Start = WorldScale::WorldToTileF(CamLoc, TW->Height);
+                const FVector VDir  = WorldScale::DirToVoxel(AimDir);
+                const FRaycastResult3D Hit = TW->Raycast(Start, VDir, MaxDist);
+                FVector C;
+                if (Hit.bHit) C = FVector(float(Hit.HitCell.X + Hit.FaceNormal.X), float(Hit.HitCell.Y + Hit.FaceNormal.Y), float(Hit.HitCell.Z + Hit.FaceNormal.Z));
+                else          C = Start + VDir.GetSafeNormal() * MaxDist;
+                Origin = FGridPos(FMath::RoundToInt(C.X), FMath::RoundToInt(C.Y), FMath::RoundToInt(C.Z));   // 圓心換成準心點：後面的敵人判定也以這裡為準（敵人判定目前只看水平距離）
+            }
             GatedBlast(M, Origin, BaseR + 2);
         }
         else if (Shape == "act_area_beam")
@@ -1954,9 +2006,34 @@ FName USpellCaster::HeldWeaponClass() const
 // 戰技入口：施放形式檢查、快速連擊／多重身（含「窮盡」）、多段、衝擊波、巨影、弱點，再逐次呼叫 ExecuteTechniqueOnce
 void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
-    const FSpellMods M = ReadMods(Slot);
+    FSpellMods M = ReadMods(Slot);
+    // 自訂路徑「臨時設置」（你 2026-12-31 定案，做法同詠唱框）：動作掛了就先彈出繪板，畫好才發動；右鍵取消、被打斷就取消（MP 不退還）
+    if (M.CustomPathMode == FName(TEXT("temp")) && IsPlayerCaster())
+    {
+        if (PathWidget.IsValid()) return;   // 已經有一個繪板在等
+        TWeakObjectPtr<USpellCaster> WeakSelf(this);
+        TWeakObjectPtr<AVoxelWorldActor> WeakVW(VW);
+        UPathDrawWidget* W = UPathDrawWidget::Open(GetOwnerPlayerController(), [WeakSelf, WeakVW, Slot, M, Origin, bAtHitPoint](const TArray<FVector2D>& Path) mutable
+        {
+            USpellCaster* Self = WeakSelf.Get();
+            if (!Self) return;
+            Self->PathWidget.Reset();
+            if (Path.Num() < 2) return;   // 取消：不發動
+            M.CustomPathPts = Path;
+            Self->ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, WeakVW.Get());
+        });
+        PathWidget = W;
+        if (!W) ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);   // 開不起繪板（沒有玩家控制器）：照預設路徑發動
+        return;
+    }
+    ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);
+}
+
+void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
+{
     ISpellCasterHost* Host = GetHost();
-    const bool bAny = !M.TechForm.IsNone() || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
+    const bool bWhirl = M.TechForm == FName(TEXT("whirlwind"));   // 迴旋旋風是施放形式（你 2026-12-31 更正）：任何武器都能迴旋
+    const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
     if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
 
     FVector Fwd = Host->HostForward();
@@ -1976,6 +2053,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
         }
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
     }
+
     const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
 
     // 2) 次數：快速連擊、多重身（-1＝窮盡，在這一刻用剩餘 MP 算，並一次扣完）
@@ -1993,7 +2071,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
         }
     }
     else { if (M.MultiBody == -1) Bodies = 1; if (M.QuickChain == -1) Repeats = 1; }
-    if (!M.CustomPathMode.IsNone()) UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 自訂路徑的繪製介面還沒做，這次照預設路徑發動"));
+    const bool bCustomPath = M.CustomPathPts.Num() >= 2;   // 自訂路徑：預先設置（節點上畫好）或臨時設置（發動前彈出繪板畫好）；沒有路徑就照預設
 
     // 3) 把整串排進時間：每次重複間隔 0.25 秒【我補的】；每次裡的多段攻擊用形式自己的間隔
     const int32 HitsPerRepeat = bHasForm ? St.Hits : 1;
@@ -2012,22 +2090,32 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
                 FTechRun Run;
                 const int32 Side = (b == 0) ? 0 : ((b % 2) ? 1 : -1) * ((b + 1) / 2);
                 Run.LateralTiles = Side * 2 * G;   // 分身站在本體左右各隔 2 格（含自己共 Bodies 個）【我補的】
+                Run.bFollow = bWhirl;
                 Run.RangeMul = (bHasForm ? St.RangeUnits / 2.f : 1.f) * ShadowRange;
                 Run.DamageMul = (bHasForm ? St.DamageMul : 1.f) * ShadowDmg;
                 FTechHitShape& S = Run.Shape;
-                S.bActive = bHasForm; S.DirX = FX; S.DirZ = FZ; S.DamageMul = Run.DamageMul; S.bWeakPoint = M.bWeakPoint;
+                S.bActive = bHasForm || bCustomPath; S.DirX = FX; S.DirZ = FZ; S.DamageMul = Run.DamageMul; S.bWeakPoint = M.bWeakPoint;
                 S.bNoSelfCost = !(bFirst && b == 0);
-                if (bHasForm)
+                if (bCustomPath)
+                {
+                    // 自訂路徑：折線＝預設畫好的點，前＝面向×(0～4 格)、側＝±2 格；命中半徑 0.75 格【我補的】；和斬擊隨機路徑互斥（有自訂就不隨機）
+                    const float PLen = 4.f * ShadowRange * float(G), PX = -FZ, PZ = FX;
+                    S.bCircle = false; S.PathRadius = 0.75f * float(G) * ShadowRange;
+                    for (const FVector2D& Pt : M.CustomPathPts)
+                        S.PathTiles.Add(FVector2D(float(Origin.X) + FX * Pt.X * PLen + PX * (Pt.Y * 0.5f * PLen + float(Run.LateralTiles)),
+                                                  float(Origin.Z) + FZ * Pt.X * PLen + PZ * (Pt.Y * 0.5f * PLen + float(Run.LateralTiles))));
+                }
+                else if (bHasForm)
                 {
                     const float Len = St.RangeUnits * ShadowRange * float(G);
                     const float PX = -FZ, PZ = FX;
                     S.CenterX = float(Origin.X) + PX * float(Run.LateralTiles); S.CenterZ = float(Origin.Z) + PZ * float(Run.LateralTiles);
                     S.LengthTiles = Len;
                     if (St.ArcDegrees < 360.f) { S.bCircle = false; S.ArcDeg = St.ArcDegrees; S.WidthTiles = 0.f; }
-                    else if (St.WidthUnits < St.RangeUnits - 0.01f && M.TechForm != FName(TEXT("smash"))) { S.bCircle = false; S.WidthTiles = St.WidthUnits * ShadowRange * float(G); }   // 刺擊：長×窄
+                    else if (!bWhirl && St.WidthUnits < St.RangeUnits - 0.01f && M.TechForm != FName(TEXT("smash"))) { S.bCircle = false; S.WidthTiles = St.WidthUnits * ShadowRange * float(G); }   // 刺擊：長×窄
                     else { S.bCircle = true; S.LengthTiles = St.RangeUnits * ShadowRange * float(G); }
                     if (!S.bCircle && S.WidthTiles <= 0.f && S.ArcDeg >= 360.f) S.bCircle = true;
-                    if (M.TechForm == FName(TEXT("pierce")) || M.TechForm == FName(TEXT("slash")))
+                    if (!bWhirl && (M.TechForm == FName(TEXT("pierce")) || M.TechForm == FName(TEXT("slash"))))
                     {
                         // 刺擊：位置在身前 ±0.5 格內隨機；斬擊：在 90° 內隨機一條路徑（自訂路徑時改用自己的路徑，二選一）
                         const float Rnd = FMath::FRandRange(-1.f, 1.f);
@@ -2038,7 +2126,18 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
                 const FSpellMods MCopy = M;
                 auto Fire = [WeakSelf, WeakVW, Slot, MCopy, Origin, bAtHitPoint, Run]()
                 {
-                    if (USpellCaster* Self = WeakSelf.Get()) Self->ExecuteTechniqueOnce(Slot, MCopy, Origin, bAtHitPoint, WeakVW.Get(), Run);
+                    USpellCaster* Self = WeakSelf.Get();
+                    if (!Self) return;
+                    FGridPos O2 = Origin; FTechRun R2 = Run;
+                    if (R2.bFollow)
+                        if (ICombatant* Me = Self->GetHostCombatant())
+                        {
+                            const FGridPos P = Me->GetPosition();   // 迴旋旋風：施放中可以移動，每一段以現在的位置為中心
+                            R2.Shape.CenterX += float(P.X - Origin.X); R2.Shape.CenterZ += float(P.Z - Origin.Z);
+                            for (FVector2D& T : R2.Shape.PathTiles) { T.X += float(P.X - Origin.X); T.Y += float(P.Z - Origin.Z); }
+                            O2 = P;
+                        }
+                    Self->ExecuteTechniqueOnce(Slot, MCopy, O2, bAtHitPoint, WeakVW.Get(), R2);
                 };
                 if (Delay <= 0.f || !Ph) Fire(); else Ph->ScheduleAfter(Delay, Fire);
             }
@@ -2056,6 +2155,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
 
 void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run)
 {
+    FDamageSourceScope DamageScope(FName(TEXT("technique")));   // 戰技造成的傷害（含延遲的多段）：供〔免疫傷害：戰技〕判斷
     // 對應 Godot SpellCaster.cs:723-809。Godot 的 fx/fy 在 2D→3D 遷移後 fy 恆為 0
     // （PlayerController.Facing 只設 X/Z，見 docs/audit-round3-2026-06-19.md B-10），
     // 故此處以 FX/FZ（水平面）+ PX/PZ（水平垂直分量）取代，維持武技攻擊的水平設計意圖；
@@ -2079,7 +2179,14 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
     {
         constexpr int32 Rep = 0;   // 多段發動已移到「改造」圖騰（docs/plan-modify-totem.md），舊的「整個技能重複施放」移除（2026-12-27）
         // ── 新武技技能因子（Design B）────────────────────────────
-        if (TotemId == "technique_sword")
+        if (Run.bFollow)
+        {
+            // 迴旋旋風（施放形式）：不管哪種戰技，都以自身為中心的圓；每一段各自對地形做一次受閘門控制的衝擊（掛了〔附加爆炸〕每段都爆）
+            TechniqueBlast(M, Origin, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            if (M.bFire)  SpawnEffectTiles(VW, "fire",  Origin, R);
+            if (M.bWater) SpawnEffectTiles(VW, "water", Origin, R);
+        }
+        else if (TotemId == "technique_sword")
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
@@ -2474,7 +2581,9 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         bInterruptPending = false;
         if (!IsCastingNoInterrupt())
         {
+            if (ChantWidget.IsValid() || Runner.IsChantPending() || DeclareRemaining > 0.f) EmotionHooks::Send(GetOwner(), TEXT("cast_interrupted"));   // 情緒：施法被打斷
             if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
+            if (UPathDrawWidget* PW = PathWidget.Get()) PW->CancelBy(TEXT("自訂路徑被打斷了，技能沒有發動（MP 不退還）"));
             const bool bDeclareCancelled = bChainLayerCancelled;   // 連鎖堆疊裡自己的層在 NotifyInterrupted 當下已取消（不退 MP）
             bChainLayerCancelled = false;
             if (DeclareRemaining > 0.f || bDeclareCancelled)   // 宣告窗口被打斷：不退 MP，進入短冷卻

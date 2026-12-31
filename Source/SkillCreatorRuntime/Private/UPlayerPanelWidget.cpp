@@ -1,6 +1,7 @@
 #include "UPlayerPanelWidget.h"
 #include "UiAnimator.h"
 #include "UStatsWidget.h"
+#include "UEmotionWidget.h"
 #include "USpellListWidget.h"
 #include "UOccupationWidget.h"
 #include "UInnerWorldWidget.h"
@@ -515,8 +516,15 @@ void UPlayerPanelWidget::CreateSubWidgets()
     // 建立各 Tab 的子 Widget，塞進對應的 PageContainer
     // Tab 0: 個人資訊面板
     StatsContent = CreateWidget<UStatsWidget>(PC, UStatsWidget::StaticClass());
+    // 情緒面板（情緒系統，2026-12-31；和「內部空間（舊名心象空間）」是兩回事）：和數值並排
+    UEmotionWidget* EmotionContent = CreateWidget<UEmotionWidget>(PC, UEmotionWidget::StaticClass());
     if (StatsContent && PageContainers.IsValidIndex(0))
-        PageContainers[0]->SetContent(StatsContent);
+    {
+        UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+        if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(StatsContent)) S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        if (EmotionContent) if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(EmotionContent)) { S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f)); }
+        PageContainers[0]->SetContent(Row);
+    }
 
     // Tab 1: 職業能力（空白佔位）
     OccupationContent = CreateWidget<UOccupationWidget>(PC, UOccupationWidget::StaticClass());
