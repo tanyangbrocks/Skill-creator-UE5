@@ -1,0 +1,330 @@
+{
+ "id": "slash_horizontal",
+ "fps": 30,
+ "duration": 1.0,
+ "loop": false,
+ "base": "idle",
+ "prop": {
+  "bone": "RightHand",
+  "offset": [
+   0,
+   0,
+   75
+  ]
+ },
+ "phases": [
+  {
+   "name": "windup",
+   "t0": 0.0,
+   "t1": 0.25
+  },
+  {
+   "name": "strike",
+   "t0": 0.25,
+   "t1": 0.4
+  },
+  {
+   "name": "follow",
+   "t0": 0.4,
+   "t1": 0.6
+  },
+  {
+   "name": "recover",
+   "t0": 0.6,
+   "t1": 1.0
+  }
+ ],
+ "keys": [
+  {
+   "t": 0.0,
+   "ease": "smooth",
+   "root": {
+    "pos": [
+     0,
+     0,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ]
+   },
+   "bones": {
+    "RightArm": [
+     0,
+     0,
+     -72
+    ],
+    "RightForeArm": [
+     0,
+     -6,
+     0
+    ],
+    "LeftArm": [
+     0,
+     0,
+     -72
+    ],
+    "Spine": [
+     0,
+     0,
+     0
+    ],
+    "Spine1": [
+     0,
+     0,
+     0
+    ],
+    "Spine2": [
+     0,
+     0,
+     0
+    ],
+    "RightUpLeg": [
+     0,
+     0,
+     0
+    ],
+    "LeftUpLeg": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "t": 0.25,
+   "ease": "in",
+   "root": {
+    "pos": [
+     0,
+     0,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ]
+   },
+   "bones": {
+    "RightArm": [
+     0,
+     38,
+     -10
+    ],
+    "RightForeArm": [
+     0,
+     -80,
+     0
+    ],
+    "LeftArm": [
+     0,
+     -20,
+     -50
+    ],
+    "Spine": [
+     0,
+     -12,
+     0
+    ],
+    "Spine1": [
+     0,
+     -16,
+     0
+    ],
+    "Spine2": [
+     0,
+     -16,
+     0
+    ],
+    "RightUpLeg": [
+     0,
+     0,
+     0
+    ],
+    "LeftUpLeg": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "t": 0.4,
+   "ease": "out",
+   "root": {
+    "pos": [
+     0,
+     0,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ]
+   },
+   "bones": {
+    "RightArm": [
+     0,
+     -70,
+     0
+    ],
+    "RightForeArm": [
+     0,
+     -25,
+     0
+    ],
+    "LeftArm": [
+     0,
+     10,
+     -40
+    ],
+    "Spine": [
+     0,
+     12,
+     0
+    ],
+    "Spine1": [
+     0,
+     22,
+     0
+    ],
+    "Spine2": [
+     0,
+     22,
+     0
+    ],
+    "RightUpLeg": [
+     0,
+     0,
+     0
+    ],
+    "LeftUpLeg": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "t": 0.6,
+   "ease": "smooth",
+   "root": {
+    "pos": [
+     0,
+     0,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ]
+   },
+   "bones": {
+    "RightArm": [
+     0,
+     -78,
+     6
+    ],
+    "RightForeArm": [
+     0,
+     -22,
+     0
+    ],
+    "LeftArm": [
+     0,
+     14,
+     -40
+    ],
+    "Spine": [
+     0,
+     14,
+     0
+    ],
+    "Spine1": [
+     0,
+     26,
+     0
+    ],
+    "Spine2": [
+     0,
+     26,
+     0
+    ],
+    "RightUpLeg": [
+     0,
+     0,
+     0
+    ],
+    "LeftUpLeg": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "t": 1.0,
+   "ease": "smooth",
+   "root": {
+    "pos": [
+     0,
+     0,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ]
+   },
+   "bones": {
+    "RightArm": [
+     0,
+     0,
+     -72
+    ],
+    "RightForeArm": [
+     0,
+     -6,
+     0
+    ],
+    "LeftArm": [
+     0,
+     0,
+     -72
+    ],
+    "Spine": [
+     0,
+     0,
+     0
+    ],
+    "Spine1": [
+     0,
+     0,
+     0
+    ],
+    "Spine2": [
+     0,
+     0,
+     0
+    ],
+    "RightUpLeg": [
+     0,
+     0,
+     0
+    ],
+    "LeftUpLeg": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "_note": "工具驗證範例（不是成品）：用來驗證預覽與檢查工具；P3 的人會以真實 Mixamo 參考重做。"
+}
