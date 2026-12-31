@@ -38,6 +38,9 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="HUD")
     TObjectPtr<UPlayerHUDWidget> HUDWidget;
 
+    // Style A 游標四態（軟體游標 widget，EMouseCursor::Default）；在 Tick 更新狀態
+    UPROPERTY() TObjectPtr<class UStyleACursorWidget> CursorWidget;
+
     // ── 面板 widget（開關式面板）────────────────────────────────────
     // G 鍵主面板（整合 Stats / SpellList / Settings）
     UPROPERTY(BlueprintReadOnly, Category="HUD|Panels")

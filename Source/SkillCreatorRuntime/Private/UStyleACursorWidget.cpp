@@ -1,0 +1,92 @@
+#include "UStyleACursorWidget.h"
+#include "UiStyleAssets.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Image.h"
+#include "Components/SizeBox.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SWindow.h"
+
+namespace
+{
+    constexpr float CursorSize = 48.f;                 // manifest.json logical_size
+    const FVector2D Hotspot(3.0, 3.0);                 // manifest.json hotspot_pixels
+    constexpr float MovingHoldSeconds = 0.10f;         // README：最後一次移動後約 100ms 回靜止
+
+    // 可互動的 Slate 控件（只有「實際指到已啟用的可互動項目」才算懸停，不是碰到任何面板就亮）
+    bool IsInteractiveType(const FName Type)
+    {
+        static const FName Names[] = { FName("SButton"), FName("SCheckBox"), FName("SSlider"), FName("SComboButton"), FName("SSpinBox<float>"), FName("SSpinBox<int32>") };
+        for (const FName& N : Names) if (Type == N) return true;
+        return false;
+    }
+}
+
+void UStyleACursorWidget::NativeOnInitialized()
+{
+    Super::NativeOnInitialized();
+    const TCHAR* Keys[4] = { TEXT("A_cursor_idle"), TEXT("A_cursor_moving"), TEXT("A_cursor_hover"), TEXT("A_cursor_pressed") };
+    for (int32 i = 0; i < 4; ++i) Tex[i] = UiStyle::Tex(FName(Keys[i]));
+
+    USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
+    Box->SetWidthOverride(CursorSize);
+    Box->SetHeightOverride(CursorSize);
+    Img = WidgetTree->ConstructWidget<UImage>();
+    Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Img->SetRenderTranslation(-Hotspot);               // 軟體游標 widget 的左上角對在滑鼠位置；把熱點移到該處
+    Box->SetContent(Img);
+    WidgetTree->RootWidget = Box;
+    SetVisibility(ESlateVisibility::HitTestInvisible);
+    ApplyState(EState::Idle);
+}
+
+void UStyleACursorWidget::ApplyState(EState NewState)
+{
+    State = NewState;
+    if (!Img) return;
+    UTexture2D* T = Tex[static_cast<int32>(NewState)];
+    FSlateBrush B;
+    B.DrawAs = ESlateBrushDrawType::Image;
+    B.ImageSize = FVector2D(CursorSize, CursorSize);
+    if (T) B.SetResourceObject(T);
+    Img->SetBrush(B);
+}
+
+void UStyleACursorWidget::UpdateState(float DeltaSeconds)
+{
+    if (!FSlateApplication::IsInitialized()) return;
+    FSlateApplication& App = FSlateApplication::Get();
+    const FVector2D Pos = App.GetCursorPos();
+    if (LastPos.X < 0.0 || !Pos.Equals(LastPos, 0.5)) { SinceMove = 0.f; } else { SinceMove += DeltaSeconds; }
+    LastPos = Pos;
+
+    // 懸停：滑鼠底下的控件鏈中，有已啟用的可互動控件
+    bool bHoverInteractive = false;
+    const FWidgetPath Path = App.LocateWindowUnderMouse(Pos, App.GetInteractiveTopLevelWindows(), false);
+    if (Path.IsValid())
+    {
+        for (int32 i = Path.Widgets.Num() - 1; i >= 0; --i)
+        {
+            const TSharedRef<SWidget>& W = Path.Widgets[i].Widget;
+            if (IsInteractiveType(W->GetType())) { bHoverInteractive = W->IsEnabled(); break; }
+        }
+    }
+    const bool bDown = App.GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);
+
+    EState Want = EState::Idle;
+    if (bHoverInteractive && bDown) Want = EState::Pressed;
+    else if (bHoverInteractive) Want = EState::Hover;
+    else if (SinceMove < MovingHoldSeconds) Want = EState::Moving;
+
+    if (Want != State)
+    {
+        ApplyState(Want);
+        UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 游標狀態 → %d（0靜止 1移動 2懸停 3按下）位置=(%.0f,%.0f) 底下可互動=%d 左鍵=%d"),
+               static_cast<int32>(Want), Pos.X, Pos.Y, bHoverInteractive ? 1 : 0, bDown ? 1 : 0);
+    }
+    if (!bLogged)
+    {
+        bLogged = true;
+        UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 游標 widget 啟用；貼圖 idle=%d moving=%d hover=%d pressed=%d；視窗層數=%d"),
+               Tex[0] ? 1 : 0, Tex[1] ? 1 : 0, Tex[2] ? 1 : 0, Tex[3] ? 1 : 0, Path.IsValid() ? Path.Widgets.Num() : -1);
+    }
+}

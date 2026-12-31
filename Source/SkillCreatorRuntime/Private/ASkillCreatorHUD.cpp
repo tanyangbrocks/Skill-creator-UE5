@@ -27,6 +27,7 @@
 #include "USpellGroupWidget.h"
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
+#include "UStyleACursorWidget.h"
 #include "UQuestLogWidget.h"
 #include "UMapWidget.h"
 #include "UMapComponent.h"
@@ -108,6 +109,7 @@ void ASkillCreatorHUD::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Anim.Tick(DeltaSeconds);
+    if (CursorWidget) CursorWidget->UpdateState(DeltaSeconds);
     if (GEngine && GEngine->GameViewport)
     {
         FVector2D VS; GEngine->GameViewport->GetViewportSize(VS);
@@ -484,6 +486,12 @@ void ASkillCreatorHUD::BeginPlay()
         UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorHUD::BeginPlay HUDWidget created=%s class=%s"),
             HUDWidget ? TEXT("true") : TEXT("false"),
             HUDWidget ? *HUDWidget->GetClass()->GetName() : TEXT("n/a"));
+        if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+        {   // Style A 游標四態：交給 viewport 當預設游標的軟體 widget（2026-12-31，GPT 包 StyleA-cursor-states-v1）
+            CursorWidget = CreateWidget<UStyleACursorWidget>(PC, UStyleACursorWidget::StaticClass());
+            if (CursorWidget) { GVC->SetUseSoftwareCursorWidgets(true); GVC->SetSoftwareCursorWidget(EMouseCursor::Default, CursorWidget); }
+            UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 建立游標 widget=%d、安裝到 viewport"), CursorWidget ? 1 : 0);
+        }
         if (HUDWidget)
         {
             HUDWidget->AddToViewport(0);
@@ -496,6 +504,7 @@ void ASkillCreatorHUD::BeginPlay()
 
     // PlayerPanel（G 鍵：4 Tab + 引導/圖鑑/設定）
     PlayerPanel = CreatePanel<UPlayerPanelWidget>();
+    if (PlayerPanel) { PlayerPanel->RemoveFromParent(); PlayerPanel->AddToViewport(30); }   // 全螢幕 T 面板要蓋過任務／裝備等同層面板（使用者 2026-12-31）
     if (PlayerPanel)
     {
         // 填滿視窗（與 UBlockEditorWidget 相同做法）
@@ -618,6 +627,7 @@ void ASkillCreatorHUD::BeginPlay()
 
     // 地圖（HUD 面板；UI 專用輸入模式、游標、再按 M 由按鍵轉送器關閉）
     MapPanel = CreatePanel<UMapWidget>();
+    if (MapPanel) { MapPanel->RemoveFromParent(); MapPanel->AddToViewport(30); }   // 全螢幕地圖同理
 
     // 任務日誌（第三個面板）與追蹤條
     QuestLogPanel = CreatePanel<UQuestLogWidget>();
