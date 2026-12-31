@@ -1170,7 +1170,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 				+ SVerticalBox::Slot().AutoHeight().Padding(18.f, 8.f, 18.f, 14.f)
 				[
 					SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
-						.OnClicked_Lambda([this]() { DoSave(nullptr); return FReply::Handled(); })
+						.OnClicked_Lambda([this]() { DoSave([this]() { DeferClose(); }); return FReply::Handled(); })   // 儲存成功→不跳訊息，直接回技能整構列表
 						[
 							SNew(SBorder).BorderImage(RoundBrush(20.f)).BorderBackgroundColor(Rgb(0xECE5D8)).Padding(FMargin(0.f, 8.f)).HAlign(HAlign_Center)
 							[

@@ -170,6 +170,11 @@ private:
     UWidget* BuildWorldCreateScreen();
 
     UFUNCTION() void OnTitleEnterClicked();
+    // 標題畫面新增的四個按鈕（2026-12-31；內容先不做：設定、教學、技能競技只記 log；退出遊戲直接關閉遊戲）
+    UFUNCTION() void OnTitleSettingsClicked();
+    UFUNCTION() void OnTitleTutorialClicked();
+    UFUNCTION() void OnTitleArenaClicked();
+    UFUNCTION() void OnTitleQuitClicked();
 
     UFUNCTION() void OnCharCreateNavClicked();   // 角色選擇 →「創建角色」按鈕：開 PlayerCreateScreen 精靈
 

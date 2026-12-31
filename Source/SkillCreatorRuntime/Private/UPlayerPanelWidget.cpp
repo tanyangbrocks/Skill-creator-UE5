@@ -1,4 +1,5 @@
 #include "UPlayerPanelWidget.h"
+#include "UiAnimator.h"
 #include "UStatsWidget.h"
 #include "USpellListWidget.h"
 #include "UOccupationWidget.h"
@@ -53,11 +54,11 @@ void UPlayerPanelWidget::BuildLayout()
 
     // 整體背景 Border（佔滿 canvas，留 2% 邊距）
     auto* BG = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    BG->SetBrushColor(kPanelBg);
+    BG->SetBrushColor(FLinearColor(kPanelBg.R, kPanelBg.G, kPanelBg.B, 1.f));   // 不透明
     BG->SetPadding(FMargin(0.f));
     {
         auto* CSlot = Cast<UCanvasPanelSlot>(Root->AddChild(BG));
-        CSlot->SetAnchors(FAnchors(0.02f, 0.02f, 0.98f, 0.98f));
+        CSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));   // 全屏（2026-12-31）：完全遮住遊戲畫面
         CSlot->SetOffsets(FMargin(0.f));
         CSlot->SetAlignment(FVector2D::ZeroVector);
     }
@@ -367,16 +368,70 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
         PageTitle->SetText(FText::FromString(SubTitles[(int32)Page - 4]));
     }
 
-    // 切換內容
-    if (ContentAreaBorder && PageContainers.IsValidIndex((int32)Page))
-        ContentAreaBorder->SetContent(PageContainers[(int32)Page]);
+    // 頁籤底線滑動：從舊頁籤的位置滑到新頁籤（版面還沒算好時直接就位）
+    const int32 OldIdx = (int32)PrevPageForSlide;
+    SlideIdx = -1;
+    if (bIsTabPage && OldIdx != (int32)Page && OldIdx <= 3 && TabUnderlines.IsValidIndex(OldIdx) && TabUnderlines.IsValidIndex((int32)Page))
+    {
+        const FGeometry OldG = TabUnderlines[OldIdx]->GetCachedGeometry(), NewG = TabUnderlines[(int32)Page]->GetCachedGeometry();
+        const float Sc = FMath::Max(0.01f, NewG.GetAccumulatedLayoutTransform().GetScale());
+        if (NewG.GetLocalSize().X > 0.f)
+        {
+            SlideFromX = (OldG.GetAbsolutePosition().X - NewG.GetAbsolutePosition().X) / Sc;
+            SlideIdx = (int32)Page; SlideT = 0.f;
+            TabUnderlines[SlideIdx]->SetRenderTranslation(FVector2D(SlideFromX, 0.f));
+        }
+    }
+    PrevPageForSlide = Page;
 
-    // 切換到技能創建空間時刷新圓球列表
-    if (Page == EPage::SpellEditor && SpellListContent)
-        SpellListContent->RefreshSpellList();
+    // 內容：淡出→換內容→淡入（版面還沒算好時直接換）
+    if (ContentAreaBorder && ContentAreaBorder->GetCachedGeometry().GetLocalSize().X > 0.f)
+    {
+        PendingPage = Page; FadePhase = 1; FadeT = 0.f;
+    }
+    else
+    {
+        ApplyPageContent(Page);
+    }
 
     // 更新 Tab 底線高亮
     UpdateTabHighlight();
+}
+
+void UPlayerPanelWidget::ApplyPageContent(EPage Page)
+{
+    if (ContentAreaBorder && PageContainers.IsValidIndex((int32)Page))
+        ContentAreaBorder->SetContent(PageContainers[(int32)Page]);
+    // 切換到技能創建空間時刷新圓球列表
+    if (Page == EPage::SpellEditor && SpellListContent)
+        SpellListContent->RefreshSpellList();
+}
+
+void UPlayerPanelWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+    constexpr float SlideDur = 0.2f, HalfFade = 0.06f;   // 頁籤滑動 0.2 秒；內容淡出、淡入各 0.06 秒（合計 0.12 秒）
+    if (SlideIdx >= 0 && TabUnderlines.IsValidIndex(SlideIdx))
+    {
+        SlideT += InDeltaTime;
+        const float K = FUiAnimator::EaseOut(SlideT / SlideDur);
+        TabUnderlines[SlideIdx]->SetRenderTranslation(FVector2D(FMath::Lerp(SlideFromX, 0.f, K), 0.f));
+        if (SlideT >= SlideDur) SlideIdx = -1;
+    }
+    if (FadePhase != 0 && ContentAreaBorder)
+    {
+        FadeT += InDeltaTime;
+        if (FadePhase == 1)
+        {
+            ContentAreaBorder->SetRenderOpacity(1.f - FMath::Clamp(FadeT / HalfFade, 0.f, 1.f));
+            if (FadeT >= HalfFade) { ApplyPageContent(PendingPage); FadePhase = 2; FadeT = 0.f; }
+        }
+        else
+        {
+            ContentAreaBorder->SetRenderOpacity(FMath::Clamp(FadeT / HalfFade, 0.f, 1.f));
+            if (FadeT >= HalfFade) { ContentAreaBorder->SetRenderOpacity(1.f); FadePhase = 0; }
+        }
+    }
 }
 
 void UPlayerPanelWidget::UpdateTabHighlight()

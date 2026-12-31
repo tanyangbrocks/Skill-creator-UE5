@@ -294,7 +294,7 @@ TArray<FString> FSkEdDocument::TrySave()
 	{
 		PushToast(W);
 	}
-	PushToast(FString::Printf(TEXT("已儲存「%s」"), *SkillName));
+	// 儲存成功不跳訊息（2026-12-31 你定案）：面板直接跳回技能整構列表
 	return Errors;
 }
 

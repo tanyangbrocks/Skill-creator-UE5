@@ -1,4 +1,5 @@
 #include "UGameFlowWidget.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "WorldScale.h"
 #include "UFlowCardWidget.h"
 #include "UPlayerCreateWidget.h"
@@ -241,21 +242,40 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Spacer->SetHeightOverride(48.f);
     Stack->AddChildToVerticalBox(Spacer);
 
-    UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
-    UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
-    EnterTxt->SetJustification(ETextJustify::Center);
-    EnterBtn->AddChild(EnterTxt);
-    EnterBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
-
-    USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(200.f);
-    BtnSize->SetHeightOverride(52.f);
-    BtnSize->SetContent(EnterBtn);
-    if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
-        S->SetHorizontalAlignment(HAlign_Center);
+    // 標題按鈕共用同一個建立函式（樣式一起變）：綠底、200×52、白字 20；彼此垂直間距相等（12）
+    auto AddTitleButton = [&](const TCHAR* Label, bool bFirst) -> UButton*
+    {
+        UButton* Btn = WidgetTree->ConstructWidget<UButton>();
+        Btn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
+        UTextBlock* Txt = MakeTitleLabel(WidgetTree, Label, 20, FLinearColor::White);
+        Txt->SetJustification(ETextJustify::Center);
+        Btn->AddChild(Txt);
+        USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
+        BtnSize->SetWidthOverride(200.f);
+        BtnSize->SetHeightOverride(52.f);
+        BtnSize->SetContent(Btn);
+        if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
+        {
+            S->SetHorizontalAlignment(HAlign_Center);
+            S->SetPadding(FMargin(0.f, bFirst ? 0.f : 12.f, 0.f, 0.f));
+        }
+        return Btn;
+    };
+    AddTitleButton(TEXT("進入遊戲"), true)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
+    AddTitleButton(TEXT("遊戲設定"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
+    AddTitleButton(TEXT("遊戲教學"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
+    AddTitleButton(TEXT("技能競技"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
+    AddTitleButton(TEXT("退出遊戲"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
 
     return Bg;
+}
+
+void UGameFlowWidget::OnTitleSettingsClicked() { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 遊戲設定（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleTutorialClicked() { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 遊戲教學（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleArenaClicked()    { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 技能競技（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleQuitClicked()
+{
+    UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);   // 直接關閉遊戲
 }
 
 // ── 角色選擇畫面（對應 Godot BuildCharSelectScreen，GameFlowUI.cs:181-202）──────────
