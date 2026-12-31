@@ -1,0 +1,447 @@
+{
+  "status": "passed",
+  "checks_count": 73,
+  "checks": [
+    {
+      "name": "config.js equals JSON",
+      "pass": true
+    },
+    {
+      "name": "14 unique IDs",
+      "pass": true
+    },
+    {
+      "name": "T01_cloud_left file exists",
+      "pass": true
+    },
+    {
+      "name": "T01_cloud_left size",
+      "pass": true
+    },
+    {
+      "name": "T01_cloud_left nonempty",
+      "pass": true
+    },
+    {
+      "name": "T01_cloud_left zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T02_cloud_right file exists",
+      "pass": true
+    },
+    {
+      "name": "T02_cloud_right size",
+      "pass": true
+    },
+    {
+      "name": "T02_cloud_right nonempty",
+      "pass": true
+    },
+    {
+      "name": "T02_cloud_right zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T03_film file exists",
+      "pass": true
+    },
+    {
+      "name": "T03_film size",
+      "pass": true
+    },
+    {
+      "name": "T03_film nonempty",
+      "pass": true
+    },
+    {
+      "name": "film fully opaque",
+      "pass": true
+    },
+    {
+      "name": "T04_hand_screen_left file exists",
+      "pass": true
+    },
+    {
+      "name": "T04_hand_screen_left size",
+      "pass": true
+    },
+    {
+      "name": "T04_hand_screen_left nonempty",
+      "pass": true
+    },
+    {
+      "name": "T04_hand_screen_left zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T05_hand_screen_right file exists",
+      "pass": true
+    },
+    {
+      "name": "T05_hand_screen_right size",
+      "pass": true
+    },
+    {
+      "name": "T05_hand_screen_right nonempty",
+      "pass": true
+    },
+    {
+      "name": "T05_hand_screen_right zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T06_seam_core file exists",
+      "pass": true
+    },
+    {
+      "name": "T06_seam_core size",
+      "pass": true
+    },
+    {
+      "name": "T06_seam_core nonempty",
+      "pass": true
+    },
+    {
+      "name": "T06_seam_core zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T07_seam_glow file exists",
+      "pass": true
+    },
+    {
+      "name": "T07_seam_glow size",
+      "pass": true
+    },
+    {
+      "name": "T07_seam_glow nonempty",
+      "pass": true
+    },
+    {
+      "name": "T07_seam_glow zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T08_diamond file exists",
+      "pass": true
+    },
+    {
+      "name": "T08_diamond size",
+      "pass": true
+    },
+    {
+      "name": "T08_diamond nonempty",
+      "pass": true
+    },
+    {
+      "name": "T08_diamond zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T09_triangle file exists",
+      "pass": true
+    },
+    {
+      "name": "T09_triangle size",
+      "pass": true
+    },
+    {
+      "name": "T09_triangle nonempty",
+      "pass": true
+    },
+    {
+      "name": "T09_triangle zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T10_orbit file exists",
+      "pass": true
+    },
+    {
+      "name": "T10_orbit size",
+      "pass": true
+    },
+    {
+      "name": "T10_orbit nonempty",
+      "pass": true
+    },
+    {
+      "name": "T10_orbit zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T11_star file exists",
+      "pass": true
+    },
+    {
+      "name": "T11_star size",
+      "pass": true
+    },
+    {
+      "name": "T11_star nonempty",
+      "pass": true
+    },
+    {
+      "name": "T11_star zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T12_mesh file exists",
+      "pass": true
+    },
+    {
+      "name": "T12_mesh size",
+      "pass": true
+    },
+    {
+      "name": "T12_mesh nonempty",
+      "pass": true
+    },
+    {
+      "name": "T12_mesh zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T13_ruyi_left file exists",
+      "pass": true
+    },
+    {
+      "name": "T13_ruyi_left size",
+      "pass": true
+    },
+    {
+      "name": "T13_ruyi_left nonempty",
+      "pass": true
+    },
+    {
+      "name": "T13_ruyi_left zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "T14_ruyi_right file exists",
+      "pass": true
+    },
+    {
+      "name": "T14_ruyi_right size",
+      "pass": true
+    },
+    {
+      "name": "T14_ruyi_right nonempty",
+      "pass": true
+    },
+    {
+      "name": "T14_ruyi_right zero canvas edge Alpha",
+      "pass": true
+    },
+    {
+      "name": "runtime.js syntax",
+      "pass": true
+    },
+    {
+      "name": "renderer.js syntax",
+      "pass": true
+    },
+    {
+      "name": "config.js syntax",
+      "pass": true
+    },
+    {
+      "name": "HTML reference README.md",
+      "pass": true
+    },
+    {
+      "name": "HTML reference ANIMATION.md",
+      "pass": true
+    },
+    {
+      "name": "HTML reference ASSET-CARDS.md",
+      "pass": true
+    },
+    {
+      "name": "HTML reference UE-INTEGRATION.md",
+      "pass": true
+    },
+    {
+      "name": "HTML reference ACCEPTANCE.md",
+      "pass": true
+    },
+    {
+      "name": "HTML reference config.js",
+      "pass": true
+    },
+    {
+      "name": "HTML reference runtime.js",
+      "pass": true
+    },
+    {
+      "name": "HTML reference renderer.js",
+      "pass": true
+    },
+    {
+      "name": "HTML inline syntax",
+      "pass": true
+    },
+    {
+      "name": "runtime/coverage tests passed",
+      "pass": true
+    },
+    {
+      "name": "nonempty video creator_actual.mp4",
+      "pass": true
+    },
+    {
+      "name": "nonempty video standard_actual.mp4",
+      "pass": true
+    }
+  ],
+  "assets": [
+    {
+      "id": "T01_cloud_left",
+      "size": [
+        1024,
+        1024
+      ],
+      "nonzero_alpha_pixels": 539195,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T02_cloud_right",
+      "size": [
+        1024,
+        1024
+      ],
+      "nonzero_alpha_pixels": 603231,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T03_film",
+      "size": [
+        1536,
+        864
+      ],
+      "nonzero_alpha_pixels": 1327104,
+      "nonzero_edge_alpha_pixels": 4796,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T04_hand_screen_left",
+      "size": [
+        1024,
+        512
+      ],
+      "nonzero_alpha_pixels": 251300,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T05_hand_screen_right",
+      "size": [
+        1024,
+        512
+      ],
+      "nonzero_alpha_pixels": 249213,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T06_seam_core",
+      "size": [
+        128,
+        1024
+      ],
+      "nonzero_alpha_pixels": 26680,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T07_seam_glow",
+      "size": [
+        256,
+        1024
+      ],
+      "nonzero_alpha_pixels": 162464,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T08_diamond",
+      "size": [
+        128,
+        128
+      ],
+      "nonzero_alpha_pixels": 1401,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T09_triangle",
+      "size": [
+        128,
+        128
+      ],
+      "nonzero_alpha_pixels": 894,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T10_orbit",
+      "size": [
+        256,
+        128
+      ],
+      "nonzero_alpha_pixels": 1266,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T11_star",
+      "size": [
+        64,
+        64
+      ],
+      "nonzero_alpha_pixels": 396,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T12_mesh",
+      "size": [
+        1536,
+        864
+      ],
+      "nonzero_alpha_pixels": 60704,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T13_ruyi_left",
+      "size": [
+        372,
+        207
+      ],
+      "nonzero_alpha_pixels": 6707,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    },
+    {
+      "id": "T14_ruyi_right",
+      "size": [
+        452,
+        342
+      ],
+      "nonzero_alpha_pixels": 17198,
+      "nonzero_edge_alpha_pixels": 0,
+      "hidden_RGB_pixels": 0
+    }
+  ],
+  "star_candidates": 24,
+  "actual_star_count": 22,
+  "shader_compiled": false,
+  "browser_tested": false,
+  "UE_tested": false,
+  "browser_reason": "actual Chromium executable absent; see browser-check.json",
+  "scope": "file/alpha/config/syntax/video presence; runtime and pixel coverage separate report"
+}

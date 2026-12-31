@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "videos": [
+    {
+      "file": "proofs/standard_actual.mp4",
+      "width": 960,
+      "height": 540,
+      "r_frame_rate": "25/1",
+      "duration": "1.760000"
+    },
+    {
+      "file": "proofs/creator_actual.mp4",
+      "width": 960,
+      "height": 540,
+      "r_frame_rate": "25/1",
+      "duration": "2.120000"
+    }
+  ],
+  "audio": "none"
+}

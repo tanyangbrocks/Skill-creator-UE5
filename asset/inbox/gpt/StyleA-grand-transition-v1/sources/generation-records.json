@@ -1,0 +1,38 @@
+[
+  {
+    "id": "cloud_left",
+    "ref": "cloud_left_crop.png",
+    "transparent": true,
+    "prompt": "Extract/reconstruct ONLY the LEFT CLOUD MASS in this approved reference as one independent production game-VFX RGBA cutout. Transparent background, square canvas, generous transparent safety margin. Preserve its detailed painterly moon-white bright crest, lavender midlayers, indigo/violet underside, airy feathered ink edges, varied rounded billowing lobes, two selective peach-orange ruyi curls. The body occupies LEFT two-thirds of its own silhouette with its irregular projecting leading edge facing RIGHT toward screen center. Fill the mass behind the leading edge densely, not just wispy outline: it must read as substantial cloud rolling horizontally inward. A tall roughly rectangular cloud bank appropriate for full-height left screen curtain, not an isolated ball, not symmetrical. Upper and lower tails softly fade inside canvas. Do not include the menu, dark backdrop, numerals, mesh, diamonds, text, framing, right-hand cloud or any extra objects. Preserve organic brush variety rather than cotton blobs. ONE left cloud curtain cutout. Outside artwork alpha0, no magenta residue, no checkerboard baked in.",
+    "tool": "image_gen.imagegen",
+    "model_version": "not exposed",
+    "source_png": "cloud_left_generated.png"
+  },
+  {
+    "id": "cloud_right",
+    "ref": "cloud_right_crop.png",
+    "transparent": true,
+    "prompt": "Extract/reconstruct ONLY the RIGHT CLOUD MASS in this approved reference as one independent production game-VFX RGBA cutout. Transparent background, square canvas, generous transparent safety margin. Preserve detailed painterly moon-white bright crest, lavender midlayers, indigo/violet underside, airy feathered ink edges, varied rounded billowing lobes, two selective peach-orange ruyi curls. The body occupies RIGHT two-thirds of silhouette with its irregular projecting leading edge facing LEFT toward screen center. Fill mass behind leading edge densely, not just wispy outline: substantial cloud rolling horizontally inward. A tall roughly rectangular cloud bank for full-height right screen curtain, not an isolated ball, not symmetrical, NOT simply a mirror of left counterpart: keep THIS reference's rising upper crest and distinct lower flowing tails. Top/bottom softly fade within canvas. No menu, dark backdrop, numerals, mesh, diamonds, text, framing, left cloud or other objects. ONE right cloud curtain cutout. Outside alpha0, no magenta residue or baked checkerboard.",
+    "tool": "image_gen.imagegen",
+    "model_version": "not exposed",
+    "source_png": "cloud_right_generated.png"
+  },
+  {
+    "id": "film",
+    "ref": "film_crop.png",
+    "transparent": false,
+    "prompt": "Create a clean full-screen opaque game transition MEMBRANE BASE TEXTURE based on this reference. Landscape16:9. Rich deep midnight-indigo base (#100D35 to #21154D) covering every pixel, subtle translucent violet-magenta ink filaments and flowing vapor veining concentrated at the LEFT/RIGHT sides and top/bottom15%, center65% calm dark spacious. The ink must have painterly fine variations, transparent-looking depth, curved graceful flow. This texture is the continuous flexible field UNDER later independent geometry/grid/hand effects. Remove ALL numerals, text, interface, ruyi ornaments, orange bright curls, stars, mesh/grid, wireframe geometries, bright seam, hands, landscape, and central symbol. Do not draw a ready-made portal or oval border. No bright central cloud. Only deep indigo atmosphere and sparse subtle violet brush film, full bleed, fully opaque. This will be deformed/masked by game shader so avoid a strongly fixed composition.",
+    "tool": "image_gen.imagegen",
+    "model_version": "not exposed",
+    "source_png": "film_generated.png"
+  },
+  {
+    "id": "hands_pair",
+    "ref": "hands_crop.png",
+    "transparent": true,
+    "prompt": "Production extraction of the EXACT approved pair of ethereal hands from this reference. Preserve their existing compact grip and orientation; anatomy is already approved, do not redesign or reverse it. Create a very wide transparent canvas, TWO separated hand+forearm cutouts with a clear transparent gutter at center. Left-side cutout: forearm extends horizontally from left, its hand at right end facing inward; right-side cutout: forearm extends horizontally from right, its hand at left end facing inward. As viewed facing the invisible deity, creator's right hand is screen-left and left hand is screen-right. Thumb is on UPPER side, small and mostly hidden behind gripping fingers, four fingers softly curl into compact robe-edge grip, believable same anatomy as supplied. Both wrist axes HORIZONTAL, no upward diagonal arms. Semi-transparent moon-white/violet ghost hands, fine constellation/geometric light tracery embedded; preserve contact edges with restrained warm peach. Their wrist tails gradually dissolve in mist WITHIN canvas with safety margins. Remove background entirely, remove the glowing vertical seam, cloud ornament, floating diamonds and all background grid. No extra hands, no displayed full deity, skin, armor, claws or big exposed thumb. There must be clean alpha0 SPACE between hands: they do not touch each other and no central light column. Keep palms/knuckles/fingers distinct and consistent, no extra digits. Output only the two EXISTING approved hand silhouettes as transparent paired source art, to be split technically into left and right files, not a storyboard.",
+    "tool": "image_gen.imagegen",
+    "model_version": "not exposed",
+    "source_png": "hands_pair_generated.png"
+  }
+]

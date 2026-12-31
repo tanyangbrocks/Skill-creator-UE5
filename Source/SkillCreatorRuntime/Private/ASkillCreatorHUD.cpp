@@ -1,4 +1,6 @@
 #include "ASkillCreatorHUD.h"
+#include "UStyleAGrandTransitionSubsystem.h"
+#include "HAL/IConsoleManager.h"
 #include "USkillClusterWidget.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
@@ -145,7 +147,22 @@ static void TogglePanel(UWidget* W)
     W->SetVisibility(bVisible ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 }
 
+static TAutoConsoleVariable<int32> CVarGrandTPanel(TEXT("ui.GrandTransition.TPanel"), 1, TEXT("開關 T 面板是否播大轉場（標準版）；0＝直接開關"));
+
+// 開關 T 面板：預設先播大轉場（標準版），雲遮滿後才真的開關；轉場進行中再按會被忽略（防重複切頁）
 void ASkillCreatorHUD::TogglePlayerPanel()
+{
+    if (CVarGrandTPanel.GetValueOnGameThread() != 0)
+        if (UStyleAGrandTransitionSubsystem* Sub = UStyleAGrandTransitionSubsystem::Get(this))
+        {
+            TWeakObjectPtr<ASkillCreatorHUD> Weak(this);
+            Sub->Play(EGrandVariant::Standard, [Weak]() { if (ASkillCreatorHUD* H = Weak.Get()) H->TogglePlayerPanelNow(); });
+            return;
+        }
+    TogglePlayerPanelNow();
+}
+
+void ASkillCreatorHUD::TogglePlayerPanelNow()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!PlayerPanel) return;
