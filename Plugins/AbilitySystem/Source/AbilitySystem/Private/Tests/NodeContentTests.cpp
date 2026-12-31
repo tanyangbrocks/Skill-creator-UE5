@@ -453,7 +453,8 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         FSpellGraph G; FSpellGraphContents C;
         FActionEntry A = LegacyAction(TEXT("act_zone"));
         MakeExec(G, C, { A });
-        TestFalse(TEXT("領域沒選定義圖騰：有問題"), FNodeContentLowering::ToPayloads(G, C).Ok());
+        TestTrue(TEXT("領域沒有定義圖騰也合法（領域發動只是一個動作，2026-12-31）"), FNodeContentLowering::ToPayloads(G, C).Ok());
+        TestTrue(TEXT("呼叫此容器：綠色修飾刻印、成本 1"), FTotemLibrary::FindEngraving(FName(TEXT("green_call_container"))) && FTotemLibrary::FindEngraving(FName(TEXT("green_call_container")))->BaseCost == 1);
         A.DefineName = NcNm(TEXT("雷霆場"));
         FSpellGraph G2; FSpellGraphContents C2;
         MakeExec(G2, C2, { A });

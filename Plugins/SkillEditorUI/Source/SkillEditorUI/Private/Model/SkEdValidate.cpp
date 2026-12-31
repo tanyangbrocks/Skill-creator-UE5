@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 
 namespace SkEd
 {
@@ -110,6 +111,51 @@ namespace SkEd
 			if (N.Kind == "Energy")
 			{
 				EnergyCount++;
+			}
+		}
+		// 定義圖騰與呼叫（2026-12-31 規則）：容器名字與「呼叫」的名字同一個命名空間，同一技能整構內不可重名；
+		// 定義圖騰從選單選名字，沒有任何呼叫就沒有作用（警告）
+		{
+			std::map<std::string, int> ContainerCount;
+			std::set<std::string> CallNameSet;
+			for (const Node& N : G.Nodes)
+			{
+				for (const Act& A : N.Actions)
+				{
+					if (A.Id == "flow_call" && !A.Param.empty())
+					{
+						CallNameSet.insert(A.Param);
+					}
+					for (const Mod& M : A.Mods)
+					{
+						if (M.Id != "green_call_container")
+						{
+							continue;
+						}
+						if (M.Text.empty())
+						{
+							Issues.push_back({ 'w', N.Id, "「呼叫此容器」還沒有命名；沒命名就不會出現在定義圖騰的選單" });
+						}
+						else
+						{
+							ContainerCount[M.Text]++;
+						}
+					}
+				}
+			}
+			for (const auto& KV : ContainerCount)
+			{
+				if (KV.second > 1 || CallNameSet.count(KV.first))
+				{
+					Issues.push_back({ 'e', 0, "名字「" + KV.first + "」重複：容器名字與呼叫的名字同一個命名空間，不能重名" });
+				}
+			}
+			for (const Node& N : G.Nodes)
+			{
+				if (N.Kind == "Define" && !N.Name.empty() && !ContainerCount.count(N.Name) && !CallNameSet.count(N.Name))
+				{
+					Issues.push_back({ 'w', N.Id, "定義圖騰「" + N.Name + "」沒有任何呼叫，不會有作用" });
+				}
 			}
 		}
 		if (!EnergyCount)

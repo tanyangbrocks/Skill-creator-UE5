@@ -156,11 +156,7 @@ namespace
                     TA.bActInserted = true;
                     TA.ManaTypeKey = A.ManaTypeKey;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Totem, TA));
-                    if (ActId == FName(TEXT("act_zone")) && A.DefineName.IsNone())
-                    {
-                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：領域還沒有選定義圖騰（領域裡發生的事由定義圖騰決定）"), *Where)));
-                        bOk = false;
-                    }
+                    // 2026-12-31：領域發動只是一個動作（預設對進入的物體產生效果）；沒有掛〔呼叫此容器〕或沒有對應的定義圖騰都合法，只是沒有定義圖騰的效果
                     FEngravingBlockArgs EA; EA.EngraveId = ActId; EA.Points = 0.f;
                     if (!A.DefineName.IsNone()) EA.Text = A.DefineName.ToString();   // 容器動作（領域）：定義圖騰名稱走 Text → ChantText
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));

@@ -322,6 +322,48 @@ namespace SkEd
 		return Out;
 	}
 
+	std::string ContainerNameOf(const Act& A)
+	{
+		for (const Mod& M : A.Mods)
+		{
+			if (M.Id == "green_call_container")
+			{
+				return M.Text;
+			}
+		}
+		return A.Param;
+	}
+
+	std::vector<std::string> CallNames(const Graph& G)
+	{
+		std::vector<std::string> Out;
+		auto Add = [&Out](const std::string& Name)
+		{
+			if (!Name.empty() && std::find(Out.begin(), Out.end(), Name) == Out.end())
+			{
+				Out.push_back(Name);
+			}
+		};
+		for (const Node& N : G.Nodes)
+		{
+			for (const Act& A : N.Actions)
+			{
+				if (A.Id == "flow_call")
+				{
+					Add(A.Param);
+				}
+				for (const Mod& M : A.Mods)
+				{
+					if (M.Id == "green_call_container")
+					{
+						Add(M.Text);
+					}
+				}
+			}
+		}
+		return Out;
+	}
+
 	std::vector<std::string> SuggestNames(unsigned Seed, size_t Count)
 	{
 		static const char* const A[] = { "蒼", "赤", "玄", "霜", "雷", "焰", "星", "月", "風", "影", "潮", "曜", "霧", "煌", "寂", "翠", "銀", "紫電", "白羽", "夜", "朔", "炎", "凜", "幽", "天" };

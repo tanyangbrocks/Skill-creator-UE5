@@ -54,6 +54,23 @@ namespace SkEd
 			R.Check(DefineNames(G).empty(), "定義名稱：空名不列");
 			G.FindNode(DefId)->Name = "治療";
 			R.Check(DefineNames(G).size() == 1 && DefineNames(G)[0] == "治療", "定義名稱：列出有名字的定義圖騰");
+			{   // 定義圖騰與呼叫（2026-12-31）：呼叫的名字＝〔呼叫此容器〕＋〔呼叫〕輸入的名字；空白不列、不重複
+				Graph CG;
+				Node& En = AddNode(CG, "Energy", "", 0.f, 0.f);
+				Node& Ex = AddNode(CG, "Structure", "Execute", 0.f, 0.f);
+				(void)En;
+				Act Zone; Zone.Id = "act_zone";
+				Mod Call; Call.Id = "green_call_container"; Call.Text = "毒沼";
+				Zone.Mods.push_back(Call);
+				Act Call2; Call2.Id = "flow_call"; Call2.Param = "治療";
+				Act Call3; Call3.Id = "flow_call"; Call3.Param = "治療";
+				Ex.Actions = { Zone, Call2, Call3 };
+				const std::vector<std::string> CN = CallNames(CG);
+				R.Check(CN.size() == 2 && CN[0] == "毒沼" && CN[1] == "治療", "呼叫名字：容器名字與呼叫的名字，不重複");
+				R.Check(ContainerNameOf(Zone) == "毒沼", "容器名字：優先用〔呼叫此容器〕");
+				Act Legacy; Legacy.Id = "act_zone"; Legacy.Param = "舊名";
+				R.Check(ContainerNameOf(Legacy) == "舊名", "容器名字：沒有〔呼叫此容器〕時沿用舊的動作參數");
+			}
 			R.Check(IsLocked(30, 20) && !IsLocked(20, 20) && !IsLocked(1, 20), "等級鎖：需要等級大於玩家等級才鎖");
 			const std::vector<std::string> Names = SuggestNames(7, 5);
 			R.Check(Names.size() == 5 && Names == SuggestNames(7, 5) && Names != SuggestNames(8, 5) && Names[0] != Names[1], "隨機名稱：同種子同結果、不同種子不同、不重複");

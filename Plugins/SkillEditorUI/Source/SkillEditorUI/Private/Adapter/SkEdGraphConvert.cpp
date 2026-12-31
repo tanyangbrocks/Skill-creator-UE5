@@ -298,11 +298,11 @@ namespace SkEd
 			{
 				Out.MergedId = ToFName(A.Id);
 				Out.Option = ToFName(A.Option);
-				if ((A.Id == "act_projectile" || A.Id == "act_area") && !A.Param.empty()) Out.DefineName = ToFName(A.Param);   // 容器動作：命中／爆發時對對象執行的定義圖騰
+				if (A.Id == "act_projectile" && !SkEd::ContainerNameOf(A).empty()) Out.DefineName = ToFName(SkEd::ContainerNameOf(A));   // 容器動作（2026-12-31）：名字來自〔呼叫此容器〕；回應它的定義圖騰由定義圖騰的選單決定。範圍不再是容器動作
 				return true;
 			}
 			Out.LegacyActionId = ToFName(A.Id);
-			if (A.Id == "act_zone") Out.DefineName = ToFName(A.Param);   // 領域容器：選的定義圖騰名稱
+			if (A.Id == "act_zone") Out.DefineName = ToFName(SkEd::ContainerNameOf(A));   // 領域容器：名字來自〔呼叫此容器〕
 			return true;
 		}
 	}
