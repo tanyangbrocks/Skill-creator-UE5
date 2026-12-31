@@ -1,0 +1,38 @@
+[
+  {
+    "file": "proofs/enter.mp4",
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 960,
+          "height": 600,
+          "nb_frames": "42"
+        }
+      ],
+      "format": {
+        "duration": "0.700000"
+      }
+    }
+  },
+  {
+    "file": "proofs/exit.mp4",
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 960,
+          "height": 600,
+          "nb_frames": "33"
+        }
+      ],
+      "format": {
+        "duration": "0.550000"
+      }
+    }
+  }
+]

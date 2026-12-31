@@ -71,6 +71,18 @@
 - 降級：低動態或圖載入失敗走 120ms 純淡換。
 - 待使用者決定：小轉場掛在哪些切換（創角 11 步每一步？角色選擇↔世界選擇？面板頁籤？）。
 
+## 四之二、技能轉場（`StyleA-SkillTransition-v1`）細節（2027-01-01 讀完 README／HANDOFF／INTEGRATION／DESIGN／ANIMATION／ASSET-CARDS）
+- 內容：技能面板進出場「靈圖展界」。5 張素材：SK01 紫膜 1536×1024、SK02 前緣亮脊 1536×512、SK03 收筆墨絲 1024×342、SK04 圓球環 600×600、SK05 圓球內部 600×600（SK04／SK05 沿用既有球）。進入 700ms、退出 550ms。
+- 機制：從點選的圓球中心 O 展開一片 32×16 的程序曲面膜（公式見 DESIGN.md：`X=Ox+uL`、`Y=Oy+(2v−1)·Hc·sin(πu)^0.72·…`），上面疊經緯線、前緣亮脊、6 片幾何、沿真實連線回流的亮點、圓球與末尾收筆。目標頁先建好但 alpha 0，300–540ms 淡入；舊頁同步淡出。
+- 專案現況：遊戲開技能面板是 `ASkillCreatorPlayerController::OpenBlockEditorForSlot`，內部呼叫 `USkEdPanelWidget::OpenWith`／`Open`（外掛 SkillEditorUI，新節點圖面板）；關閉走 `USkEdPanelWidget::Close` 與 `FSkEdHost::OnClosed`。圓球在 T 面板「技能創建空間」頁的 `USpellListWidget`，點擊透過 `OnSlotClicked(SlotIndex)` 只傳槽位，沒有圓球位置。
+- 需要的技術：曲面要用自訂 Slate 頂點（`FSlateDrawElement::MakeCustomVerts`）或 Ribbon Mesh；`NativePaint` 路線與點擊特效、小轉場同一套，但要自己組三角形與 UV。
+- 難點與風險：
+  - **節點回流**要現有節點位置與連線資料；`SkEdPanelWidget` 目前沒有公開這份資料的介面，要請外掛提供（外掛目前是另一條工作線的範圍）。第一階段用規格內的退路：3 條由可見節點到 O 的細弧線，並在紀錄標「fallback」。
+  - **退出場**要在面板真正關閉之前播收膜，等於要攔截 `USkEdPanelWidget::Close`（含未存確認的順序：先確認再收膜），要改外掛的關閉流程。
+  - 圓球位置要從 `USpellListWidget` 取（點擊時把圓球的 absolute 座標一起帶出），目前沒有。
+- 建議分段：(1) 進入場：控制器開面板時，目標面板 render opacity 0、播進入動畫、淡入面板；回流用 fallback。(2) 退出場：等外掛提供「關閉前」掛點再接。(3) 節點回流：等外掛提供節點與連線資料再接。
+- 待使用者決定：是否照這個分段；退出場與節點回流是否交給外掛那條線的 session 先開掛點。
+
 ## 待辦清單
 - [ ] **點擊特效的真折射層**（使用者 2027-01-01 決定列待辦、先不做）：需要「不含特效自己」的可採樣底層畫面，再接 `shaders/WaterRipple.ush`；路徑二選一（離屏背景，或畫面後製／畫面拷貝），要先查專案現有渲染路徑。位移最大 2 設計 px，多事件先加總再限制。做完前紀錄一律標「折射待接」。
 - [ ] 點擊特效：編輯器匯入貼圖與材質、編譯、打包驗證（由 `ui-wiring-r4` 排）。

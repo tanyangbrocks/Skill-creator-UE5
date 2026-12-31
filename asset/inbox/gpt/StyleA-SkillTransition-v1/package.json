@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "check": "node tools/check.cjs",
+    "render": "node tools/render.cjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

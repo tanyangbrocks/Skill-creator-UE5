@@ -1,0 +1,32 @@
+{
+  "tool": "image_gen__imagegen",
+  "jobs": [
+    {
+      "prompt": "Using approved storyboard panel02/05 as visual reference, generate ONLY ONE isolated flat UV texture for the purple translucent magical membrane surface, transparent background. Wide 3:2 rectangular canvas, almost invisible edges feather to exact transparency. Sparse flowing delicate violet and magenta silk filaments, smoky deep indigo purple thin surface, restrained luminous internal folds, mostly clear empty areas, NO grid, NO border, NO circle, NO orb, NO nodes, NO UI, NO letters, NO orange. This is an unwrapped flat texture to map onto a procedural curved mesh, not a picture of the curved mesh. Refined ethereal thin film, not thick clouds, not opaque cloth. All art and glow inside canvas with clear margin. One texture only.",
+      "transparent_background": true,
+      "referenced_image_paths": [
+        "/workspace/scratch/a417464251ba/generated_images/exec-e4893a3f-08e3-495f-8fbe-d5e503ae484b.png"
+      ],
+      "local_reference_copy": "reference/approved.png",
+      "raw": "SK01_membrane_raw.png"
+    },
+    {
+      "prompt": "Using approved storyboard panel02 bright front lip as reference, generate ONLY ONE isolated thin flowing horizontal energy ridge on true transparent background, wide 5:1 canvas. Continuous narrow peach-orange luminous core with magenta violet feathered wisps, line goes from left to right with very gentle irregular bending, ends taper to zero and all glow inside margins. Fine layered painterly ink-silk light, brighter in center, not a broad flame or thick ribbon. NO loops, NO grid, NO symbols, NO UI, NO letters, NO background. To be mapped along curved boundary of a magic membrane. One line only.",
+      "transparent_background": true,
+      "referenced_image_paths": [
+        "/workspace/scratch/a417464251ba/generated_images/exec-e4893a3f-08e3-495f-8fbe-d5e503ae484b.png"
+      ],
+      "local_reference_copy": "reference/approved.png",
+      "raw": "SK02_ridge_raw.png"
+    },
+    {
+      "prompt": "Using approved storyboard panel05 and panel06 orange calligraphic finish as reference, generate ONLY ONE isolated slender orange-magenta-violet ink filament on true transparent background, wide 4:1 canvas. Sweeps from a tapered thin left tip toward a small flat elegant ruyi spiral at right, fine delicate calligraphic strokes, warm peach-orange highlights and purple thin trailing filaments, not a fat cloud not glossy metal not 3D. Entire art and bloom within margins. No black, NO text, NO other objects, NO border, NO UI, NO multiple swirls separated across sheet. One connected light-ink flourish only.",
+      "transparent_background": true,
+      "referenced_image_paths": [
+        "/workspace/scratch/a417464251ba/generated_images/exec-e4893a3f-08e3-495f-8fbe-d5e503ae484b.png"
+      ],
+      "local_reference_copy": "reference/approved.png",
+      "raw": "SK03_ink_finish_raw.png"
+    }
+  ]
+}
