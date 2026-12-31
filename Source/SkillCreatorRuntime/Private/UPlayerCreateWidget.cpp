@@ -20,6 +20,7 @@
 #include "SlateBrushHelpers.h"
 #include "UiStyleAssets.h"
 #include "Components/Image.h"
+#include "UStyleAMinorTransitionWidget.h"
 
 static const FName StatKeys[] = { TEXT("Physique"), TEXT("Strength"), TEXT("Endurance"),
                                    TEXT("Agility"), TEXT("Intellect"), TEXT("Charisma"), TEXT("Luck") };
@@ -54,6 +55,7 @@ void UPlayerCreateWidget::BuildLayout()
 
     UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
     Background->SetContent(Root);
+    PageRoot = Root;
 
     // A 風格裝飾（GPT A_04 角色建立）：飄散幾何、頂緣薄霧、下緣不對稱水墨雲（不擋點擊，畫在內容之下）
     {
@@ -200,7 +202,9 @@ void UPlayerCreateWidget::RegisterSteps()
 void UPlayerCreateWidget::ShowStep(int32 Index)
 {
     if (!Steps.IsValidIndex(Index)) return;
+    const int32 OldIndex = CurrentStepIndex;
     CurrentStepIndex = Index;
+    if (MinorTrans) MinorTrans->FinishNow();   // 上一段小轉場還在播就先收尾
 
     if (!StepWidgets[Index])
     {
@@ -213,9 +217,20 @@ void UPlayerCreateWidget::ShowStep(int32 Index)
         }
     }
 
+    // 舊步驟目前可見、而且不是同一步 → 播整頁小轉場；舊步驟先留著，轉場結束才收起來
+    const bool bAnimate = PageRoot && OldIndex != Index && StepWidgets.IsValidIndex(OldIndex) && StepWidgets[OldIndex]
+        && StepWidgets[OldIndex]->GetVisibility() != ESlateVisibility::Collapsed;
     for (int32 i = 0; i < StepWidgets.Num(); ++i)
         if (StepWidgets[i])
-            StepWidgets[i]->SetVisibility(i == Index ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+            StepWidgets[i]->SetVisibility((i == Index || (bAnimate && i == OldIndex)) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (bAnimate)
+    {
+        if (!MinorTrans) MinorTrans = CreateWidget<UStyleAMinorTransitionWidget>(GetOwningPlayer(), UStyleAMinorTransitionWidget::StaticClass());
+        if (MinorTrans)
+            MinorTrans->Play(StepStack, PageRoot, StepWidgets[OldIndex], StepWidgets[Index], UStyleAMinorTransitionWidget::EMode::Full, Index >= OldIndex ? 1 : -1,
+                [this, OldIndex]() { if (StepWidgets.IsValidIndex(OldIndex) && StepWidgets[OldIndex] && OldIndex != CurrentStepIndex) StepWidgets[OldIndex]->SetVisibility(ESlateVisibility::Collapsed); });
+        else StepWidgets[OldIndex]->SetVisibility(ESlateVisibility::Collapsed);
+    }
 
     // 資訊卡每次顯示都重新整理（從某步驟編輯完跳回來，內容可能變了）
     if (Index == Steps.Num() - 1)

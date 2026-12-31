@@ -1,0 +1,24 @@
+{
+  "errors": [],
+  "reduced_motion": [
+    {
+      "mode": "content",
+      "final_inner_max_diff": 0
+    },
+    {
+      "mode": "full",
+      "final_inner_max_diff": 0
+    }
+  ],
+  "lifecycle": {
+    "queue_last": true,
+    "commit_once": true,
+    "cancel_invalidates_prepare": true,
+    "assets_missing_crossfade120": true
+  },
+  "javascript_syntax": "parsed by Node vm",
+  "html_local_links": "checked",
+  "browser_playback": "not tested",
+  "ue": "not tested",
+  "pass": true
+}

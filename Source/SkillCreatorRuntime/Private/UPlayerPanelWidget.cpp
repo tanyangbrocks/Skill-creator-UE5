@@ -31,6 +31,7 @@
 #include "UUiFxPageWidget.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "UStyleAMinorTransitionWidget.h"
 
 // ── 色彩常數 ─────────────────────────────────────────────────────────────────
 static const FLinearColor kPanelBg      = FLinearColor::FromSRGBColor(FColor(9, 8, 36, 247));   // A_14：深靛藍黑（sRGB 指定）
@@ -500,7 +501,10 @@ void UPlayerPanelWidget::BuildContentArea(UVerticalBox* Root)
     }
 
     // 初始顯示 Stats（頁 0）
-    ContentBorder->SetContent(PageContainers[0]);
+    ContentStack = WidgetTree->ConstructWidget<UOverlay>();
+    ContentBorder->SetContent(ContentStack);
+    if (UOverlaySlot* S0 = ContentStack->AddChildToOverlay(PageContainers[0])) { S0->SetHorizontalAlignment(HAlign_Fill); S0->SetVerticalAlignment(VAlign_Fill); }
+    ShownPageIdx = 0;
 
     // 保存 ContentArea 指標供 SwitchPage 使用
     // （利用 PageContainers[0] 的 parent 往上找 ContentBorder）
@@ -604,8 +608,22 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
     }
     PrevPageForSlide = Page;
 
-    // 內容：淡出→換內容→淡入（版面還沒算好時直接換）
-    if (ContentAreaBorder && ContentAreaBorder->GetCachedGeometry().GetLocalSize().X > 0.f)
+    // 內容：優先用小轉場（靈墨輕拂，內容版）；播不了時退回舊的淡出→換內容→淡入（版面還沒算好時直接換）
+    if (ContentStack && PageContainers.IsValidIndex((int32)Page) && ShownPageIdx != (int32)Page && ContentStack->GetCachedGeometry().GetLocalSize().X > 8.f)
+    {
+        FadePhase = 0; if (ContentAreaBorder) ContentAreaBorder->SetRenderOpacity(1.f);
+        if (!MinorTrans) MinorTrans = CreateWidget<UStyleAMinorTransitionWidget>(GetOwningPlayer(), UStyleAMinorTransitionWidget::StaticClass());
+        if (MinorTrans)
+        {
+            MinorTrans->FinishNow();   // 上一段還在播就先收尾（會更新 ShownPageIdx）
+            const int32 OldIdx = ShownPageIdx, NewIdx = (int32)Page;
+            if (Page == EPage::SpellEditor && SpellListContent) SpellListContent->RefreshSpellList();   // 新頁要先整理好，retainer 才畫得到
+            MinorTrans->Play(ContentStack, ContentStack, PageContainers[OldIdx], PageContainers[NewIdx], UStyleAMinorTransitionWidget::EMode::Content, NewIdx >= OldIdx ? 1 : -1,
+                [this, OldIdx, NewIdx]() { if (ContentStack && PageContainers.IsValidIndex(OldIdx) && OldIdx != NewIdx) ContentStack->RemoveChild(PageContainers[OldIdx]); ShownPageIdx = NewIdx; });
+        }
+        else ApplyPageContent(Page);
+    }
+    else if (ContentAreaBorder && ContentAreaBorder->GetCachedGeometry().GetLocalSize().X > 0.f)
     {
         PendingPage = Page; FadePhase = 1; FadeT = 0.f;
     }
@@ -623,8 +641,13 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
 
 void UPlayerPanelWidget::ApplyPageContent(EPage Page)
 {
-    if (ContentAreaBorder && PageContainers.IsValidIndex((int32)Page))
-        ContentAreaBorder->SetContent(PageContainers[(int32)Page]);
+    if (MinorTrans) MinorTrans->FinishNow();
+    if (ContentStack && PageContainers.IsValidIndex((int32)Page))
+    {
+        ContentStack->ClearChildren();
+        if (UOverlaySlot* S = ContentStack->AddChildToOverlay(PageContainers[(int32)Page])) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        ShownPageIdx = (int32)Page;
+    }
     // 切換到技能創建空間時刷新圓球列表
     if (Page == EPage::SpellEditor && SpellListContent)
         SpellListContent->RefreshSpellList();

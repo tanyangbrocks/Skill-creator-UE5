@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-31",
+  "timezone": "Asia/Taipei",
+  "reference": {
+    "file": "reference/approved_smoke_wake.png",
+    "dimensions": [
+      1774,
+      887
+    ],
+    "sha256": "7279bc0dbd215aa59b38d3c0326d7c8b4d03ec229ae2d556b60001366750d312",
+    "status": "user approved as concept; no original transparent layers supplied"
+  },
+  "generation": {
+    "raw": "sources/master_raw.png",
+    "sha256": "1873fb9dfe4b6bb5f24dca35d0d7bc36e9f36ba149672a48e99cdd6facdb6ea8",
+    "prompt": "sources/generation.json",
+    "calls": 1,
+    "description": "One reference-guided transparent master, then four technically registered component outputs; not four independently painted native layers."
+  },
+  "technical": {
+    "fit": {
+      "raw_size": [
+        1774,
+        887
+      ],
+      "scale": 0.8658399098083427,
+      "resized": [
+        1536,
+        768
+      ],
+      "offset": [
+        256,
+        128
+      ],
+      "alpha_cleanup_min": 8,
+      "component_min_area": 40,
+      "raw_edge_feather_px": 16,
+      "removed_speckle_pixels": 101
+    },
+    "raw_pixel_enlargement": false,
+    "layer_allocation": "soft chroma-neighborhood and luminance weights; compensated alpha allocation preserving SourceOver master; see tools/build.cjs",
+    "geometry": "four precise hollow shapes reconstructed procedurally with recorded vertices, edges, line width and atlas cells"
+  },
+  "rights": "Reference belongs to this user-directed project context; upstream ownership/licensing not independently verified. Do not label CC0, public domain or exclusive copyright. No font file is redistributed.",
+  "assets": [
+    {
+      "id": "ST_03",
+      "file": "assets/ST_03_ink_wake_black_v1.png",
+      "sha256": "0f6296502f693afdb44810a8ce4f20d885c77a3df94736fe6e168417a92bfce5",
+      "canvas": [
+        2048,
+        1024
+      ],
+      "source_native_region": [
+        45,
+        35,
+        1450,
+        630
+      ],
+      "region_status": "manual approximate semantic location; not an alpha mask or an exact pixel correspondence after imagegen reconstruction",
+      "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+      "alpha": "straight sRGB RGBA",
+      "native_generated_detail": "Derived from 1774x887 imagegen master fitted at scale 0.8658399098083427",
+      "ue_status": "not tested"
+    },
+    {
+      "id": "ST_04",
+      "file": "assets/ST_04_ink_flywhite_v1.png",
+      "sha256": "63cca0f9899e4c2cca9907a152e789fa42ff2d86235f5451fb4ef0d978b4878d",
+      "canvas": [
+        2048,
+        1024
+      ],
+      "source_native_region": [
+        70,
+        65,
+        1400,
+        590
+      ],
+      "region_status": "manual approximate semantic location; not an alpha mask or an exact pixel correspondence after imagegen reconstruction",
+      "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+      "alpha": "straight sRGB RGBA",
+      "native_generated_detail": "Derived from 1774x887 imagegen master fitted at scale 0.8658399098083427",
+      "ue_status": "not tested"
+    },
+    {
+      "id": "ST_01",
+      "file": "assets/ST_01_smoke_color_v1.png",
+      "sha256": "efaf56c42cbe656247fdf80e2692f7e8e5afba340bf4046ca4d666549744b12f",
+      "canvas": [
+        2048,
+        768
+      ],
+      "source_native_region": [
+        45,
+        140,
+        1500,
+        620
+      ],
+      "region_status": "manual approximate semantic location; not an alpha mask or an exact pixel correspondence after imagegen reconstruction",
+      "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+      "alpha": "straight sRGB RGBA",
+      "native_generated_detail": "Derived from 1774x887 imagegen master fitted at scale 0.8658399098083427",
+      "ue_status": "not tested"
+    },
+    {
+      "id": "ST_02",
+      "file": "assets/ST_02_front_ridge_v1.png",
+      "sha256": "7a2dadef8392e02b6c1a01bc2c9417c5eb48574be2a7286e8f1e86f49cb06e83",
+      "canvas": [
+        2048,
+        768
+      ],
+      "source_native_region": [
+        45,
+        280,
+        1300,
+        440
+      ],
+      "region_status": "manual approximate semantic location; not an alpha mask or an exact pixel correspondence after imagegen reconstruction",
+      "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+      "alpha": "straight sRGB RGBA",
+      "native_generated_detail": "Derived from 1774x887 imagegen master fitted at scale 0.8658399098083427",
+      "ue_status": "not tested"
+    },
+    {
+      "id": "ST_05",
+      "file": "assets/ST_05_geometry_atlas_v1.png",
+      "sha256": "55dbfcb86670d4dbd036bdaad93d5504fb5a6206966b7168e22aaa0245afc14b",
+      "canvas": [
+        512,
+        512
+      ],
+      "source_native_region": [
+        620,
+        195,
+        155,
+        98
+      ],
+      "region_status": "manual approximate semantic location; not an alpha mask or an exact pixel correspondence after imagegen reconstruction",
+      "method": "precise procedural reconstruction of approved hollow geometry vocabulary",
+      "alpha": "straight sRGB RGBA",
+      "native_generated_detail": "512x512 procedural canvas, not imagegen",
+      "ue_status": "not tested"
+    }
+  ]
+}

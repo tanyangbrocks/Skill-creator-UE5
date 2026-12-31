@@ -13,6 +13,7 @@ class UEditableText;
 class UScrollBox;
 class UWrapBox;
 class UOverlay;
+class UStyleAMinorTransitionWidget;
 class UStatAllocatorWidget;
 
 // 角色創建 11 步精靈（對應 docs/plan-w10-character-creation.md，使用者規格
@@ -68,6 +69,9 @@ private:
 
     // ── chrome（所有步驟共用的外層框架）─────────────────────────────────────
     UPROPERTY() TObjectPtr<UOverlay>    StepStack      = nullptr;
+    // 小轉場（StyleA-MinorTransition 整頁版）：步驟切換時舊步驟留在 StepStack、新步驟進 retainer 由 MinorTrans 掃過；PageRoot＝整頁根 Overlay（特效蓋在上面）
+    UPROPERTY() TObjectPtr<UOverlay>    PageRoot       = nullptr;
+    UPROPERTY() TObjectPtr<UStyleAMinorTransitionWidget> MinorTrans = nullptr;
     UPROPERTY() TObjectPtr<UTextBlock>  StepTitleText  = nullptr;
     UPROPERTY() TObjectPtr<UButton>     PrevBtn        = nullptr;
     UPROPERTY() TObjectPtr<UButton>     NextBtn        = nullptr;

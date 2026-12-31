@@ -1,0 +1,60 @@
+{
+  "read_date": "2026-12-31",
+  "repo": "https://github.com/tanyangbrocks/Skill-creator-UE5.git",
+  "historical_branch": "split",
+  "git_probe": "fatal: not a git repository (or any parent up to mount point /)",
+  "remote_commit_verified": false,
+  "sources": [
+    {
+      "source": "AGENTS.md",
+      "file": "rules/00-AGENTS.md",
+      "sha256": "0db2291e807ac31871aa2470432f5fe1fa7d41e73a3309eb2cdeba2662fc4448"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/AGENTS.md",
+      "file": "rules/01-AGENTS.md",
+      "sha256": "4536ffdbe497a969ab9898aacf8d1563a3d682514050482fa81759f01eed85f4"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/START_HERE.md",
+      "file": "rules/02-START_HERE.md",
+      "sha256": "92eedae63bf2e630703966c9b1190ffb6d270e80339dcafa89c28ead731e29ed"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/RULES-MERGED.md",
+      "file": "rules/03-RULES-MERGED.md",
+      "sha256": "4db4b44e4ef514db5bfcba1420fdf74e69bf1a6b8d3fc3ce64601b753d372d6c"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/RULE-MERGE.md",
+      "file": "rules/04-RULE-MERGE.md",
+      "sha256": "271c07367679532e3e4f0c4ea81972a6558f540240b30fbbdd3fe105d2876d88"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/HANDOFF.md",
+      "file": "rules/05-HANDOFF.md",
+      "sha256": "62d2e706b3351e5c1d464bc8fb3dcc3cf1134eb50e439469887ce40038fbaa67"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/rules/VISUAL-SPEC-STANDARD.md",
+      "file": "rules/06-VISUAL-SPEC-STANDARD.md",
+      "sha256": "f30eb65c03a0fb0fd37883b7aa0ce8a7b124dd104b0b9c6daa5a7563cd097eef"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/rules/COMPOSITION-RULES.md",
+      "file": "rules/07-COMPOSITION-RULES.md",
+      "sha256": "cbb00eff5809708c6967a58204e1211570a4a7da0e7d28dce3c6b96000c0c25f"
+    },
+    {
+      "source": "ui-rebuild-v9/asset/inbox/gpt/UI-spec-v9/rules/V6-REFERENCE-VERIFICATION.md",
+      "file": "rules/08-V6-REFERENCE-VERIFICATION.md",
+      "sha256": "dd448e1a88ae53190b641655c5be065b1ea22192c900438653c6a7397dc8a8cf"
+    },
+    {
+      "source": "reference-correction-v2/asset/inbox/gpt/A14-A15-reference-correction-v2/rules/SUPPLEMENT-REFERENCE-CHECK.md",
+      "file": "rules/09-SUPPLEMENT-REFERENCE-CHECK.md",
+      "sha256": "8611ecb6c142c1d8d3088c254dc68d60c996c144b4d793e2073542301273b3a8"
+    }
+  ],
+  "priority": "Latest user-approved smoke/wake image and explicit direction correction > previous proposals. User explicitly authorized five materials and autonomous completion. No repo push or change to existing files."
+}

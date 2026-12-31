@@ -1,0 +1,13 @@
+{
+  "inventory_complete": true,
+  "specification_complete": true,
+  "executable_layout": true,
+  "offline_assembly_complete": true,
+  "offline_raster_checks_passed": true,
+  "visual_reference_acceptance": "pending user",
+  "ue_validation": "not performed",
+  "browser_playback": "not performed",
+  "repo_commit": "not performed",
+  "repo_push": "not performed",
+  "next": "Claude imports inbox copy, validates in UE, reports images+parameters before adoption"
+}
