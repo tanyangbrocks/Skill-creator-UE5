@@ -71,6 +71,9 @@ public:
     /** 重生用：重新凍結玩家，沿用開局的「等腳下地形載完才放行」流程（Tick 內的 bHoldingPlayer 邏輯）。 */
     void HoldPlayerUntilTerrainReady() { bHoldingPlayer = true; HoldPlayerStartSec = -1.0; }
 
+    /** 腳下地形已就緒（玩家凍結已解除）。給大轉場等「世界首個穩定畫面」判斷用；開局凍結流程見 Tick 的 bHoldingPlayer。 */
+    bool IsTerrainReady() const { return !bHoldingPlayer; }
+
     // ── World settings ─────────────────────────────────────────────
     UPROPERTY(EditAnywhere, Category="VoxelWorld")
     int32 WorldSeed = 12345;

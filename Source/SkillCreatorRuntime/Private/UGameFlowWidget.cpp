@@ -34,6 +34,7 @@
 #include "UiStyleAssets.h"
 #include "UStyleATitleArtWidget.h"
 #include "UStyleAGrandTransitionSubsystem.h"
+#include "AVoxelWorldActor.h"
 #include "Components/ScaleBox.h"
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
@@ -1256,13 +1257,23 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
             Sub->SetPendingWorld(Meta);
 
     // 進入世界：創世神版大轉場，遮滿後才開局（StartGameplayWithWorld 會移除本畫面）。
-    // ready 暫用「開局後 90 幀」；世界首個穩定畫面的真實訊號尚未接（見 docs/plan-動畫包匯入.md）
+    // ready＝AVoxelWorldActor::IsTerrainReady()（開局凍結玩家流程：腳下地形碰撞或資料就緒、或該流程自己的逾時）且 commit 後至少 5 幀
     if (Tr)
     {
         TWeakObjectPtr<UGameFlowWidget> Weak(this);
         const FWorldSaveInfo Info = *Found;
+        TWeakObjectPtr<UWorld> WeakWorld(GetWorld());
         TSharedRef<int32> Frames = MakeShared<int32>(0);
-        Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); }, [Frames]() { return ++(*Frames) >= 90; });
+        Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); },
+            [WeakWorld, Frames]()
+            {
+                const int32 F = ++(*Frames);
+                UWorld* W = WeakWorld.Get();
+                AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+                if (F % 60 == 0) UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 等世界 ready：commit 後 %d 幀 世界物件=%d 腳下地形就緒=%d"), F, VW ? 1 : 0, (VW && VW->IsTerrainReady()) ? 1 : 0);
+                if (!VW) return F >= 300;   // 開局後找不到世界物件：不無限鎖住畫面
+                return F >= 5 && VW->IsTerrainReady();
+            });
         return;
     }
     OnEnterGame(*Found);
