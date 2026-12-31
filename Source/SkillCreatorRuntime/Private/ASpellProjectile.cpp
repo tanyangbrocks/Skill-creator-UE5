@@ -38,7 +38,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         }
         if (OnHitPlayer)   // NPC 技能：由發射者決定怎麼打（元素／能量傷害管線）
         {
-            OnHitPlayer(PlayerTarget.Get(), NewTile);
+            { FDamageSourceScope Scope(FName(TEXT("projectile"))); OnHitPlayer(PlayerTarget.Get(), NewTile); }
             Destroy();
             return;
         }
@@ -75,7 +75,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
                 if (HitActor && PiercedActors.Contains(HitActor)) return;   // 已穿過的敵人，身體還沒離開
                 if (IsGhost() && LockedTarget.IsValid() && HitActor != LockedTarget.Get()) return;   // 絕對追蹤：只打鎖定的目標，其餘（含友軍）穿過去
                 if (TryDeflect(Hit, /*bFlipOwner=*/true)) return;            // 偏折護盾：彈回去，不造成傷害
-                if (OnHitEnemy) OnHitEnemy(Hit, NewTile);
+                if (OnHitEnemy) { FDamageSourceScope Scope(FName(TEXT("projectile"))); OnHitEnemy(Hit, NewTile); }
                 if (PierceRemaining > 0)
                 {
                     --PierceRemaining;

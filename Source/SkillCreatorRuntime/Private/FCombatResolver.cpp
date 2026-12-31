@@ -159,6 +159,32 @@ bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacter
     return true;
 }
 
+static FName GDamageSourceTag = NAME_None;
+FDamageSourceScope::FDamageSourceScope(FName Tag) : Prev(GDamageSourceTag) { GDamageSourceTag = Tag; }
+FDamageSourceScope::~FDamageSourceScope() { GDamageSourceTag = Prev; }
+FName FDamageSourceScope::Current() { return GDamageSourceTag; }
+
+// 〔免疫傷害〕（2026-12-31）：依來源標記與元素判斷。爆炸另外由 UPhenomenonSubsystem::Explode 依爆炸等級判斷，這裡不重複擋。
+static bool IsDamageTypeImmune(ICombatant& Target, ESkillElementType Elem, bool bPhysical)
+{
+    USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
+    if (!SS) return false;
+    FName Tag = FDamageSourceScope::Current();
+    if (Tag.IsNone() && bPhysical) Tag = FName(TEXT("basic"));   // 沒標記的物理傷害＝基礎攻擊
+    if (!Tag.IsNone() && Tag != FName(TEXT("explosion")) && SS->IsImmuneToDamageType(Tag)) return true;
+    const TCHAR* El = nullptr;
+    switch (Elem)
+    {
+    case ESkillElementType::Metal: El = TEXT("metal"); break;   case ESkillElementType::Wood: El = TEXT("wood"); break;
+    case ESkillElementType::Water: El = TEXT("water"); break;   case ESkillElementType::Fire: El = TEXT("fire"); break;
+    case ESkillElementType::Earth: El = TEXT("earth"); break;   case ESkillElementType::Ice: El = TEXT("ice"); break;
+    case ESkillElementType::Wind: El = TEXT("wind"); break;     case ESkillElementType::Light: El = TEXT("light"); break;
+    case ESkillElementType::Dark: El = TEXT("dark"); break;     case ESkillElementType::Thunder: El = TEXT("thunder"); break;
+    case ESkillElementType::Poison: El = TEXT("poison"); break; default: break;
+    }
+    return El && SS->IsImmuneToDamageType(FName(El));
+}
+
 float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk, float ExtraCritRate)
 {
     if (Base <= 0.f) return Base;
@@ -350,6 +376,7 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
                                       FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit,
                                       const FSpellDamageMods* Mods)
 {
+    if (IsDamageTypeImmune(Target, Elem, false)) return;
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
     const FCharacterStats* Atk   = nullptr;
@@ -394,7 +421,7 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
 void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillElementType Elem,
                                       const ICombatant* Caster, const FSpellDamageMods* Mods)
 {
-    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Caster ? &Caster->GetStats() : nullptr)) return;
     float Resistance = 0.f;
@@ -413,7 +440,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
                                          const FAttackerInfo* AttackerInfo)
 {
     // Phase C-4：無敵期間所有傷害歸零（ApplyFinalDamage(0) 跳過 ActionBus 等副作用）
-    if (Target.IsInvincible()) return false;
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, true)) return false;
     const float DmgBonus = Target.GetStatusDamageTakenBonus();
     const float DefPen   = Target.GetStatusDefensePenalty();
 
@@ -455,7 +482,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
 void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk,
                                        const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible()) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, false)) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 
@@ -483,7 +510,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
                                           bool bEnergyDefenseApplies, const FCharacterStats* Atk,
                                           const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible()) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;  // Phase C-4
     const FCharacterStats& Def = Target.GetStats();
     if (!CheckHitDodge(Def, Atk)) return;
 

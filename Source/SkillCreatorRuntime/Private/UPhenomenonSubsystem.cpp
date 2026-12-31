@@ -175,7 +175,11 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
     if (!Reg) return;
-    const TArray<ICombatant*> All = Reg->GetAllAlive();
+    // 〔爆炸保護〕／〔免疫爆炸傷害〕（2026-12-31）：免疫等級 >= 這顆爆炸等級的目標，不受傷害也不被推（其他目標照常；爆炸本身無差別，含施放者與友軍）
+    const int32 TierLevel = Tier == EExplosionTier::Small ? 1 : (Tier == EExplosionTier::Large ? 2 : 3);
+    TArray<ICombatant*> All = Reg->GetAllAlive();
+    All.RemoveAll([TierLevel](ICombatant* C) { USpecialStatusComponent* SS = C ? C->GetSpecialStatusComp() : nullptr; return SS && SS->IsImmuneToDamageType(FName(TEXT("explosion")), TierLevel); });
+    FDamageSourceScope ExplosionScope(FName(TEXT("explosion")));
 
     // 2) 傷害（元素平分；無元素＝能量傷害；吃實體抗爆）
     const FName ExplosionId = Tier == EExplosionTier::Small ? FName(TEXT("explosion_small")) : (Tier == EExplosionTier::Large ? FName(TEXT("explosion_large")) : FName(TEXT("explosion_huge")));
@@ -226,6 +230,7 @@ void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, fl
             Spec.ForceLevel = KnockbackP;
             Spec.UpwardCoef = Upward;
             TArray<ICombatant*> Hostiles = Reg->GetAllHostile();
+            Hostiles.RemoveAll([Tier](ICombatant* C) { USpecialStatusComponent* SS = C ? C->GetSpecialStatusComp() : nullptr; return SS && SS->IsImmuneToDamageType(FName(TEXT("explosion")), Tier == EExplosionTier::Small ? 1 : (Tier == EExplosionTier::Large ? 2 : 3)); });
             if (SkipKnockback) Hostiles.RemoveAll([SkipKnockback](ICombatant* C) { return SkipKnockback->Contains(C); });
             FCombatResolver::ApplyGroupKnockback(Hostiles, Center,
                 KnockbackRadiusTiles > 0.f ? KnockbackRadiusTiles : static_cast<float>(RadiusTiles), Spec);

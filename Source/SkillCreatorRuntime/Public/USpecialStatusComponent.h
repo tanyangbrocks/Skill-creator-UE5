@@ -86,6 +86,8 @@ public:
     void RemoveStatus(FName StatusId, IElementalTarget* Target = nullptr);
     // 是否有該狀態
     bool  HasStatus(FName StatusId)       const;
+    // 免疫某種傷害（2026-12-31）：身上有 Type 的免疫、且等級 >= Level（爆炸用；其他種傳 1）
+    bool  IsImmuneToDamageType(FName Type, int32 Level = 1) const;
     // 目前層數
     int32 GetStackCount(FName StatusId)   const;
 

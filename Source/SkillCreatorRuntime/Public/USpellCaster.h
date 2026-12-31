@@ -297,6 +297,8 @@ private:
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
         float HotInterval = 1.f;
+        int32 ExplosionGuard = 0;                       // 爆炸保護（2026-12-31）：1 小、2 中、3 大；施放這個動作的當下，免疫等級以下的爆炸
+        TArray<TPair<FName, float>> DmgImmunities;      // 免疫傷害（2026-12-31）：(傷害類型 Id, 持續秒數)；結算時給施法者自己
         TArray<TPair<uint8, float>> Immunities;   // 免疫異常狀態：(類別位元 1 控制／2 減益／3 全部, 持續秒數)；結算時給施法者自己
         FChainStack::ENegateScope NegateScope = FChainStack::ENegateScope::None;   // 無效化（連鎖）：結算時把別人的層無效化           // 持續回復：每幾秒一次（沒選預設 1 秒）
         FSpellDamageMods ToDamageMods() const

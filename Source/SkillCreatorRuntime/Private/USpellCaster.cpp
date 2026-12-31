@@ -352,6 +352,11 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
                 for (const TPair<uint8, float>& Im : Fx.Immunities)
                     Own->ApplyStatus(MakeUnique<FImmunityStatus>(Im.Key, Im.Value), H->HostCombatant().AsElementalTarget());
+    if (!Fx.DmgImmunities.IsEmpty())   // 免疫傷害（2026-12-31）：結算時給施法者自己；爆炸＝免疫全部等級
+        if (ISpellCasterHost* H = GetHost())
+            if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
+                for (const TPair<FName, float>& Im : Fx.DmgImmunities)
+                    Own->ApplyStatus(MakeUnique<FDamageImmunityStatus>(Im.Key, 3, Im.Value), H->HostCombatant().AsElementalTarget());
     // 增益、吸收、反傷、吸血：結算時給施法者自己（2026-12-28）
     if (ISpellCasterHost* BH = GetHost())
         if (USpecialStatusComponent* Own = BH->HostCombatant().GetSpecialStatusComp())
@@ -885,6 +890,19 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
         else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
+        else if (Id == "green_explosion_guard")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+            {
+                const FName Lv = FEngraveParams::GetMenu(*PS, E.Params, TEXT("level"));
+                M.ExplosionGuard = FMath::Max(M.ExplosionGuard, Lv == TEXT("large") ? 3 : (Lv == TEXT("medium") ? 2 : 1));
+            }
+        }
+        else if (Id == "green_damage_immunity")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+                M.DmgImmunities.Add(TPair<FName, float>(FEngraveParams::GetMenu(*PS, E.Params, TEXT("type")), FMath::Max(1.f, E.CalculateEffect())));
+        }
         else if (Id == "green_immunity")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -1693,6 +1711,13 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     if (!HoldsRequiredWeapon(ActionId)) return;
+    {   // 爆炸保護：施放這個動作的當下（不一定是這個動作本身的爆炸）免疫等級以下的爆炸；時間窗 1.5 秒，涵蓋迴旋旋風等多段【我補的】
+        const FSpellMods GM = ReadMods(Slot);
+        if (GM.ExplosionGuard > 0)
+            if (ISpellCasterHost* GH = GetHost())
+                if (USpecialStatusComponent* Own = GH->HostCombatant().GetSpecialStatusComp())
+                    Own->ApplyStatus(MakeUnique<FDamageImmunityStatus>(FName(TEXT("explosion")), GM.ExplosionGuard, 1.5f), GH->HostCombatant().AsElementalTarget());
+    }
     struct FTechniqueScope { bool& F; bool Old; FTechniqueScope(bool& InF, bool On) : F(InF), Old(InF) { F = On || Old; } ~FTechniqueScope() { F = Old; } }
         TechScope(bInTechnique, ActionId.StartsWith(TEXT("act_technique")));   // 戰技執行期間，反射攻擊（戰技）才會生效
     if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
@@ -2054,6 +2079,7 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
 
 void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run)
 {
+    FDamageSourceScope DamageScope(FName(TEXT("technique")));   // 戰技造成的傷害（含延遲的多段）：供〔免疫傷害：戰技〕判斷
     // 對應 Godot SpellCaster.cs:723-809。Godot 的 fx/fy 在 2D→3D 遷移後 fy 恆為 0
     // （PlayerController.Facing 只設 X/Z，見 docs/audit-round3-2026-06-19.md B-10），
     // 故此處以 FX/FZ（水平面）+ PX/PZ（水平垂直分量）取代，維持武技攻擊的水平設計意圖；

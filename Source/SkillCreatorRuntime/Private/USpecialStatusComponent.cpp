@@ -575,3 +575,10 @@ bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
     Last = Now;
     return true;
 }
+
+bool USpecialStatusComponent::IsImmuneToDamageType(FName Type, int32 Level) const
+{
+    for (const auto& E : ActiveEffects)
+        if (E->GetDamageImmunityType() == Type && E->GetImmunityLevel() >= Level) return true;
+    return false;
+}

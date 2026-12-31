@@ -294,3 +294,5 @@
 	{ "flow_proj_phase", "SkEd_292" },
 	{ "flow_proj_accel", "SkEd_293" },
 	{ "mod:tech_form:whirlwind", "SkEd_294" },
+	{ "mod:green_explosion_guard", "SkEd_295" },
+	{ "mod:green_damage_immunity", "SkEd_296" },

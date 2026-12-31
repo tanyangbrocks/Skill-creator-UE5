@@ -179,6 +179,21 @@ namespace
             S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
             T.Add(TEXT("green_immunity"), MoveTemp(S));
         }
+        {   // 爆炸保護（綠）：施放這個動作的當下免疫爆炸；小＝只擋小爆炸、中＝小與大、大＝全部
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("level"), TEXT("保護等級"), { { FName(TEXT("small")), TEXT("小（擋小爆炸）"), 0 }, { FName(TEXT("medium")), TEXT("中（擋到大爆炸）"), 2 }, { FName(TEXT("large")), TEXT("大（擋到超大爆炸）"), 5 } }, TEXT("small")));
+            T.Add(TEXT("green_explosion_guard"), MoveTemp(S));
+        }
+        {   // 免疫傷害（綠）：選傷害類型；點數＝持續秒數
+            FEngraveParamSet S;
+            S.Defs.Add(MakeMenu(TEXT("type"), TEXT("免疫傷害類型"), {
+                { FName(TEXT("explosion")), TEXT("爆炸"), 0 }, { FName(TEXT("projectile")), TEXT("投射物"), 0 }, { FName(TEXT("basic")), TEXT("基礎攻擊"), 0 }, { FName(TEXT("technique")), TEXT("戰技"), 0 },
+                { FName(TEXT("fire")), TEXT("火元素"), 0 }, { FName(TEXT("water")), TEXT("水元素"), 0 }, { FName(TEXT("ice")), TEXT("冰元素"), 0 }, { FName(TEXT("thunder")), TEXT("雷元素"), 0 },
+                { FName(TEXT("wind")), TEXT("風元素"), 0 }, { FName(TEXT("light")), TEXT("光元素"), 0 }, { FName(TEXT("dark")), TEXT("暗元素"), 0 }, { FName(TEXT("poison")), TEXT("毒元素"), 0 },
+                { FName(TEXT("metal")), TEXT("金元素"), 0 }, { FName(TEXT("wood")), TEXT("木元素"), 0 }, { FName(TEXT("earth")), TEXT("土元素"), 0 } }, TEXT("explosion")));
+            S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
+            T.Add(TEXT("green_damage_immunity"), MoveTemp(S));
+        }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {
