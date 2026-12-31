@@ -32,7 +32,10 @@ void UStyleACursorWidget::NativeOnInitialized()
     Box->SetHeightOverride(CursorSize);
     Img = WidgetTree->ConstructWidget<UImage>();
     Img->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Img->SetRenderTranslation(-Hotspot);               // 軟體游標 widget 的左上角對在滑鼠位置；把熱點移到該處
+    // 引擎畫軟體游標時是把 widget「中心」對在滑鼠位置（SViewport.cpp：位置 − 桌面大小×0.5），不是左上角。
+    // 所以要讓熱點（尖端）落在滑鼠位置，圖要往右下移「中心 − 熱點」：(24,24) − (3,3) = (21,21)。
+    // 舊寫法 −Hotspot 假設左上角對滑鼠，結果尖端落在滑鼠左上 24px、游標圖中央反而在點擊點（2027-01-01 實測回報）。
+    Img->SetRenderTranslation(FVector2D(CursorSize * 0.5f, CursorSize * 0.5f) - Hotspot);
     Box->SetContent(Img);
     WidgetTree->RootWidget = Box;
     SetVisibility(ESlateVisibility::HitTestInvisible);
