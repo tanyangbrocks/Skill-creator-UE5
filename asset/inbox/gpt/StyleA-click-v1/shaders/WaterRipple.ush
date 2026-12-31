@@ -1,0 +1,33 @@
+// Portable HLSL math reference. This file creates no UE resources/material instance.
+// All inputs are pixels in ONE target space; origin top-left, +Y down.
+// Call once for every live wave, sum displacement, then apply CapRipplePixels.
+float ClickSaturateSmooth(float a, float b, float x)
+{
+    float q = saturate((x-a)/(b-a)); return q*q*(3.0-2.0*q);
+}
+float3 ClickWave(float2 pixel, float2 center, float tMs, float spawnMs,
+    float maxRadiusPx, float retirementFade)
+{
+    float age=tMs-spawnMs, life=650.0-spawnMs;
+    if(age<0.0 || age>=life) return float3(0,0,0);
+    float q=saturate(age/life);
+    float radius=4.0+(maxRadiusPx-4.0)*(1.0-exp(-6.0*q))/(1.0-exp(-6.0));
+    float envelope=ClickSaturateSmooth(0,15,age)*pow(1.0-q,1.2)*retirementFade;
+    float2 radial=pixel-center; float r=length(radial);
+    float d=(r-radius)/5.0;
+    float push=abs(d)>3.0 ? 0.0 : sin(3.14159265359*d)*exp(-d*d)*1.5*envelope;
+    float2 delta=r<0.01 ? float2(0,0) : radial/r*push;
+    // Third component is visible rim Alpha; equivalent to C12 continuous profile.
+    float z=(r-radius)/1.8;
+    float rim=abs(z)>=1.0 ? 0.0 : exp(-9.0*z*z)*pow(1.0-z*z,2.0);
+    return float3(delta,0.32*envelope*rim);
+}
+float2 CapRipplePixels(float2 sumDeltaPx)
+{
+    float n=length(sumDeltaPx); return n>2.0 ? sumDeltaPx*(2.0/n) : sumDeltaPx;
+}
+// finalUV = clamp(baseUV + CapRipplePixels(sumDeltaPx)/targetSizePx,
+//                 0.5/targetSizePx, 1.0-0.5/targetSizePx);
+// Capture/sample ONLY the layer below the ripple. Draw foreground separately.
+// If target pixels differ from design pixels, convert all inputs to design space
+// first and convert returned delta back ONCE, including 1.8/5/1.5/2 px scales.

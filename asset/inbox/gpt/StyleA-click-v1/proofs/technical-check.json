@@ -1,0 +1,484 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "config JSON/JS identical",
+      "pass": true
+    },
+    {
+      "name": "13 unique assets",
+      "pass": true
+    },
+    {
+      "name": "C01_core exists",
+      "pass": true
+    },
+    {
+      "name": "C01_core dimensions",
+      "pass": true
+    },
+    {
+      "name": "C01_core nonempty",
+      "pass": true
+    },
+    {
+      "name": "C01_core edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C02_flash exists",
+      "pass": true
+    },
+    {
+      "name": "C02_flash dimensions",
+      "pass": true
+    },
+    {
+      "name": "C02_flash nonempty",
+      "pass": true
+    },
+    {
+      "name": "C02_flash edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C03_tech_ring exists",
+      "pass": true
+    },
+    {
+      "name": "C03_tech_ring dimensions",
+      "pass": true
+    },
+    {
+      "name": "C03_tech_ring nonempty",
+      "pass": true
+    },
+    {
+      "name": "C03_tech_ring edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C04_color_ink exists",
+      "pass": true
+    },
+    {
+      "name": "C04_color_ink dimensions",
+      "pass": true
+    },
+    {
+      "name": "C04_color_ink nonempty",
+      "pass": true
+    },
+    {
+      "name": "C04_color_ink edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C04_color_ink PNG/JS progress and alpha support match",
+      "pass": true
+    },
+    {
+      "name": "C05_ink_left exists",
+      "pass": true
+    },
+    {
+      "name": "C05_ink_left dimensions",
+      "pass": true
+    },
+    {
+      "name": "C05_ink_left nonempty",
+      "pass": true
+    },
+    {
+      "name": "C05_ink_left edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C05_ink_left PNG/JS progress and alpha support match",
+      "pass": true
+    },
+    {
+      "name": "C06_ink_down exists",
+      "pass": true
+    },
+    {
+      "name": "C06_ink_down dimensions",
+      "pass": true
+    },
+    {
+      "name": "C06_ink_down nonempty",
+      "pass": true
+    },
+    {
+      "name": "C06_ink_down edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C06_ink_down PNG/JS progress and alpha support match",
+      "pass": true
+    },
+    {
+      "name": "C07_triangle exists",
+      "pass": true
+    },
+    {
+      "name": "C07_triangle dimensions",
+      "pass": true
+    },
+    {
+      "name": "C07_triangle nonempty",
+      "pass": true
+    },
+    {
+      "name": "C07_triangle edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C08_diamond exists",
+      "pass": true
+    },
+    {
+      "name": "C08_diamond dimensions",
+      "pass": true
+    },
+    {
+      "name": "C08_diamond nonempty",
+      "pass": true
+    },
+    {
+      "name": "C08_diamond edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C09_fairy_upper exists",
+      "pass": true
+    },
+    {
+      "name": "C09_fairy_upper dimensions",
+      "pass": true
+    },
+    {
+      "name": "C09_fairy_upper nonempty",
+      "pass": true
+    },
+    {
+      "name": "C09_fairy_upper edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C10_fairy_lower exists",
+      "pass": true
+    },
+    {
+      "name": "C10_fairy_lower dimensions",
+      "pass": true
+    },
+    {
+      "name": "C10_fairy_lower nonempty",
+      "pass": true
+    },
+    {
+      "name": "C10_fairy_lower edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C11_ink_fleck exists",
+      "pass": true
+    },
+    {
+      "name": "C11_ink_fleck dimensions",
+      "pass": true
+    },
+    {
+      "name": "C11_ink_fleck nonempty",
+      "pass": true
+    },
+    {
+      "name": "C11_ink_fleck edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "C12_water_profile exists",
+      "pass": true
+    },
+    {
+      "name": "C12_water_profile dimensions",
+      "pass": true
+    },
+    {
+      "name": "C12_water_profile nonempty",
+      "pass": true
+    },
+    {
+      "name": "water profile 8 rows equal config",
+      "pass": true
+    },
+    {
+      "name": "water profile horizontal endpoints zero",
+      "pass": true
+    },
+    {
+      "name": "C13_white_orbits exists",
+      "pass": true
+    },
+    {
+      "name": "C13_white_orbits dimensions",
+      "pass": true
+    },
+    {
+      "name": "C13_white_orbits nonempty",
+      "pass": true
+    },
+    {
+      "name": "C13_white_orbits edge alpha zero",
+      "pass": true
+    },
+    {
+      "name": "runtime.js JS syntax",
+      "pass": true
+    },
+    {
+      "name": "renderer.js JS syntax",
+      "pass": true
+    },
+    {
+      "name": "background.js JS syntax",
+      "pass": true
+    },
+    {
+      "name": "config.js JS syntax",
+      "pass": true
+    },
+    {
+      "name": "mask-data.js JS syntax",
+      "pass": true
+    },
+    {
+      "name": "preview reference README.md",
+      "pass": true
+    },
+    {
+      "name": "preview reference ANIMATION.md",
+      "pass": true
+    },
+    {
+      "name": "preview reference UE-INTEGRATION.md",
+      "pass": true
+    },
+    {
+      "name": "preview reference ACCEPTANCE.md",
+      "pass": true
+    },
+    {
+      "name": "preview reference config.js",
+      "pass": true
+    },
+    {
+      "name": "preview reference mask-data.js",
+      "pass": true
+    },
+    {
+      "name": "preview reference runtime.js",
+      "pass": true
+    },
+    {
+      "name": "preview reference renderer.js",
+      "pass": true
+    },
+    {
+      "name": "preview reference background.js",
+      "pass": true
+    },
+    {
+      "name": "preview inline JS syntax",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced false / variant 0",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced false / variant 1",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced false / variant 2",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced true / variant 0",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced true / variant 1",
+      "pass": true
+    },
+    {
+      "name": "650ms zero / reduced true / variant 2",
+      "pass": true
+    },
+    {
+      "name": "reduced core only no water/trails",
+      "pass": true
+    },
+    {
+      "name": "reduced zero at100",
+      "pass": true
+    },
+    {
+      "name": "100 fast clicks pool cap",
+      "pass": true
+    },
+    {
+      "name": "100 fast clicks unretired water parents <=2",
+      "pass": true
+    },
+    {
+      "name": "pool empty after lifetime",
+      "pass": true
+    },
+    {
+      "name": "actual renderer tests passed",
+      "pass": true
+    }
+  ],
+  "assets": [
+    {
+      "id": "C01_core",
+      "size": [
+        128,
+        128
+      ],
+      "nonzero_alpha_pixels": 8804,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C02_flash",
+      "size": [
+        256,
+        256
+      ],
+      "nonzero_alpha_pixels": 8506,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C03_tech_ring",
+      "size": [
+        700,
+        700
+      ],
+      "nonzero_alpha_pixels": 24407,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C04_color_ink",
+      "size": [
+        768,
+        640
+      ],
+      "nonzero_alpha_pixels": 127311,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C05_ink_left",
+      "size": [
+        545,
+        145
+      ],
+      "nonzero_alpha_pixels": 10863,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C06_ink_down",
+      "size": [
+        330,
+        250
+      ],
+      "nonzero_alpha_pixels": 6820,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C07_triangle",
+      "size": [
+        128,
+        128
+      ],
+      "nonzero_alpha_pixels": 1541,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C08_diamond",
+      "size": [
+        128,
+        192
+      ],
+      "nonzero_alpha_pixels": 10213,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C09_fairy_upper",
+      "size": [
+        384,
+        384
+      ],
+      "nonzero_alpha_pixels": 40646,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C10_fairy_lower",
+      "size": [
+        384,
+        416
+      ],
+      "nonzero_alpha_pixels": 36487,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C11_ink_fleck",
+      "size": [
+        96,
+        96
+      ],
+      "nonzero_alpha_pixels": 621,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    },
+    {
+      "id": "C12_water_profile",
+      "size": [
+        256,
+        8
+      ],
+      "nonzero_alpha_pixels": 1488,
+      "nonzero_edge_alpha_pixels": 372,
+      "hiddenRGB_pixels": 560
+    },
+    {
+      "id": "C13_white_orbits",
+      "size": [
+        512,
+        512
+      ],
+      "nonzero_alpha_pixels": 4907,
+      "nonzero_edge_alpha_pixels": 0,
+      "hiddenRGB_pixels": 0
+    }
+  ],
+  "warnings": [
+    "Browser interaction, UE shader compilation, UE input, rendered result and performance are not tested.",
+    "Reconstructed isolation and black flywhite differ from original; see REFERENCE-MAP."
+  ],
+  "browser_tested": false,
+  "UE_tested": false,
+  "shader_compiled": false
+}

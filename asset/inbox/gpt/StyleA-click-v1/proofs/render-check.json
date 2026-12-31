@@ -1,0 +1,146 @@
+{
+  "status": "passed",
+  "engine": "same runtime.js and renderer.js as actual browser preview executed with @napi-rs/canvas",
+  "captures": [
+    {
+      "id": "actual_press",
+      "t": 30,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_burst",
+      "t": 130,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_relax",
+      "t": 230,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_fade",
+      "t": 400,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_water_tail",
+      "t": 600,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_finished",
+      "t": 650,
+      "bg": "light",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_burst_dark",
+      "t": 130,
+      "bg": "dark",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_peak",
+      "t": 100,
+      "bg": "light",
+      "zoom": 3,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_peak_dark",
+      "t": 100,
+      "bg": "dark",
+      "zoom": 3,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_burst_zoom3",
+      "t": 130,
+      "bg": "light",
+      "zoom": 3,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_refraction_grid",
+      "t": 180,
+      "bg": "light",
+      "zoom": 2,
+      "pattern": true,
+      "reduced": false
+    },
+    {
+      "id": "actual_reduced",
+      "t": 40,
+      "bg": "dark",
+      "zoom": 1,
+      "pattern": false,
+      "reduced": true
+    },
+    {
+      "id": "actual_variant_0",
+      "t": 180,
+      "bg": "light",
+      "zoom": 2,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_variant_1",
+      "t": 180,
+      "bg": "light",
+      "zoom": 2,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_variant_2",
+      "t": 180,
+      "bg": "light",
+      "zoom": 2,
+      "pattern": false,
+      "reduced": false
+    },
+    {
+      "id": "actual_repeat",
+      "t": 620,
+      "bg": "dark",
+      "zoom": 1,
+      "pattern": true,
+      "reduced": false
+    }
+  ],
+  "checks": [
+    "13 files loaded",
+    "actual reveal data decoded",
+    "three variants sampled every5ms",
+    "all effects zero at650ms",
+    "duplicate event IDs suppressed",
+    "old foreground faded60ms after next click",
+    "event pool<=6",
+    "water keeps2 new active parents; retired waves may fade80ms"
+  ],
+  "browser_tested": false,
+  "UE_tested": false
+}
