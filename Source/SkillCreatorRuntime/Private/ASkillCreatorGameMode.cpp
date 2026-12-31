@@ -116,6 +116,8 @@ void ASkillCreatorGameMode::BeginPlay()
 
     // 還沒選角色/世界：顯示 UGameFlowWidget，暫停一般 gameplay，等玩家選/建角色、選/建世界
     UE_LOG(LogTemp, Log, TEXT("SkillCreatorGameMode: no pending world/character — showing GameFlowWidget"));
+    // 標題畫面音樂（先播開場再接循環）；進世界時 StartGameplayWithWorld 會切到白天草原。登記表沒有這個 Id 時只印警告
+    if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld())) Audio->PlayMusic(FName("Music.Title"), 0.f);
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (PC)
     {
