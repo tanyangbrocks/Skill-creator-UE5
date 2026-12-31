@@ -134,6 +134,12 @@ namespace SkEd
 					TechForms += M.Id == "tech_form" ? 1 : 0;
 					ProjForms += M.Id == "proj_form" ? 1 : 0;
 				}
+				for (const Mod& M : A.Mods)
+				{
+					const bool bPreset = M.Params.count("mode") == 0 || M.Params.at("mode") == "preset";
+					if (M.Id == "tech_custom_path" && bPreset && M.Text.empty())
+						Issues.push_back({ 'w', N.Id, "「自訂路徑」（預先設置）還沒畫路徑，會照預設路徑發動" });
+				}
 				if (TechForms > 1) Issues.push_back({ 'e', N.Id, "一個戰技只能有一個「改變施放形式」" });
 				if (ProjForms > 1) Issues.push_back({ 'e', N.Id, "一個投射物只能有一個「改變投射物形式」" });
 			}

@@ -24,6 +24,7 @@
 #include "ProjectileSplit.h"
 #include "ProjectilePatterns.h"
 #include "CombatForms.h"
+#include "PathStroke.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -952,7 +953,7 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 else if (Id == "tech_form") M.TechForm = Menu(TEXT("form"));
                 else if (Id == "tech_quick_chain") { const FName V = Menu(TEXT("times")); M.QuickChain = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
                 else if (Id == "tech_multi_body") { const FName V = Menu(TEXT("bodies")); M.MultiBody = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
-                else if (Id == "tech_custom_path") M.CustomPathMode = Menu(TEXT("mode"));
+                else if (Id == "tech_custom_path") { M.CustomPathMode = Menu(TEXT("mode")); M.CustomPathPts = PathStroke::Resample(PathStroke::Parse(E.ChantText)); }
             }
         }
         else if (Id == "tech_wave") M.bWave = true;
@@ -1547,7 +1548,8 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         {
             // 戰技施放形式的形狀判定（圓／扇形／矩形），取代預設的固定半徑
             const float Rx = float(EP.X) - Shape->CenterX, Rz = float(EP.Z) - Shape->CenterZ;
-            if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
+            if (Shape->PathTiles.Num() >= 2) { if (PathStroke::DistanceToPolyline(Shape->PathTiles, FVector2D(float(EP.X), float(EP.Z))) > Shape->PathRadius) continue; }
+            else if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
             else
             {
                 const float Along = Rx * Shape->DirX + Rz * Shape->DirZ;
@@ -1892,7 +1894,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
 {
     const FSpellMods M = ReadMods(Slot);
     ISpellCasterHost* Host = GetHost();
-    const bool bAny = !M.TechForm.IsNone() || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
+    const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
     if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
 
     FVector Fwd = Host->HostForward();
@@ -1929,7 +1931,8 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
         }
     }
     else { if (M.MultiBody == -1) Bodies = 1; if (M.QuickChain == -1) Repeats = 1; }
-    if (!M.CustomPathMode.IsNone()) UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 自訂路徑的繪製介面還沒做，這次照預設路徑發動"));
+    const bool bCustomPath = M.CustomPathPts.Num() >= 2;   // 預先設置的自訂路徑（臨時設置的施放中繪製尚未做：沒有畫好的路徑就照預設）
+    if (M.CustomPathMode == FName(TEXT("temp"))) UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 「臨時設置」的施放中繪製介面還沒做，這次照預設路徑發動"));
 
     // 3) 把整串排進時間：每次重複間隔 0.25 秒【我補的】；每次裡的多段攻擊用形式自己的間隔
     const int32 HitsPerRepeat = bHasForm ? St.Hits : 1;
@@ -1951,9 +1954,18 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
                 Run.RangeMul = (bHasForm ? St.RangeUnits / 2.f : 1.f) * ShadowRange;
                 Run.DamageMul = (bHasForm ? St.DamageMul : 1.f) * ShadowDmg;
                 FTechHitShape& S = Run.Shape;
-                S.bActive = bHasForm; S.DirX = FX; S.DirZ = FZ; S.DamageMul = Run.DamageMul; S.bWeakPoint = M.bWeakPoint;
+                S.bActive = bHasForm || bCustomPath; S.DirX = FX; S.DirZ = FZ; S.DamageMul = Run.DamageMul; S.bWeakPoint = M.bWeakPoint;
                 S.bNoSelfCost = !(bFirst && b == 0);
-                if (bHasForm)
+                if (bCustomPath)
+                {
+                    // 自訂路徑：折線＝預設畫好的點，前＝面向×(0～4 格)、側＝±2 格；命中半徑 0.75 格【我補的】；和斬擊隨機路徑互斥（有自訂就不隨機）
+                    const float PLen = 4.f * ShadowRange * float(G), PX = -FZ, PZ = FX;
+                    S.bCircle = false; S.PathRadius = 0.75f * float(G) * ShadowRange;
+                    for (const FVector2D& Pt : M.CustomPathPts)
+                        S.PathTiles.Add(FVector2D(float(Origin.X) + FX * Pt.X * PLen + PX * (Pt.Y * 0.5f * PLen + float(Run.LateralTiles)),
+                                                  float(Origin.Z) + FZ * Pt.X * PLen + PZ * (Pt.Y * 0.5f * PLen + float(Run.LateralTiles))));
+                }
+                else if (bHasForm)
                 {
                     const float Len = St.RangeUnits * ShadowRange * float(G);
                     const float PX = -FZ, PZ = FX;

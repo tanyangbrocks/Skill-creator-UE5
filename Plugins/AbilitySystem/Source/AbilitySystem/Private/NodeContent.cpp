@@ -28,6 +28,10 @@ namespace
             Out.Text = M.Text.TrimStartAndEnd();
             Out.Points = (float)SkillChant::PointsFor(Mode, Out.Text);
         }
+        else if (LegacyId == TEXT("tech_custom_path"))
+        {
+            Out.Text = M.Text.TrimStartAndEnd();   // 自訂路徑：Text＝畫好的路徑「前,側;…」（沿用咒語文字欄位傳到執行端）
+        }
         else if (LegacyId == TEXT("green_mark"))
         {
             Out.Text = M.Text.TrimStartAndEnd();   // 附加標記：Text＝定義圖騰的名稱（沿用咒語文字的欄位傳到執行端）
