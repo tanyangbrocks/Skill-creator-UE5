@@ -40,8 +40,11 @@
 #include "HAL/IConsoleManager.h"
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
+#include "UAudioSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
+
+namespace { FName GSkEdPrevMusic; }   // 進入技能面板前正在播的音樂 Id（關閉面板時還原）
 
 // 新版技能面板（SkillEditorUI）開關：1＝用新面板（預設），0＝退回舊版積木編輯器
 static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
@@ -377,6 +380,13 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FSkEdHost::OnClosed().Clear();
         FSkEdHost::OnClosed().AddLambda([WeakThis]()
         {
+            // 技能面板 BGM：離開時還原進入前的音樂（進入前沒在播就淡出停止）
+            if (ASkillCreatorPlayerController* PCm = WeakThis.Get())
+                if (UAudioSubsystem* Audio = UAudioSubsystem::Get(PCm->GetWorld()))
+                {
+                    if (!GSkEdPrevMusic.IsNone()) Audio->PlayMusic(GSkEdPrevMusic, 2.f); else Audio->StopMusic(2.f);
+                    GSkEdPrevMusic = NAME_None;
+                }
             UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板已關閉，恢復輸入模式與玩家面板"));
             FSkEdHost::OnBeforeClose().Unbind();
             if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
@@ -415,6 +425,13 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
         if (Panel)
         {
+            // 技能面板 BGM（Music.SkillEditor，先播開場再接循環）：記下進入前的音樂，關閉時還原
+            if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
+            {
+                const FName Sked(TEXT("Music.SkillEditor"));
+                if (Audio->GetCurrentMusicId() != Sked) GSkEdPrevMusic = Audio->GetCurrentMusicId();
+                Audio->PlayMusic(Sked, 1.5f);
+            }
             // ── 技能轉場（StyleA-SkillTransition）：進入 700ms；退出綁外掛的「關閉前」掛點，播完 550ms 才呼叫 Proceed 真正關閉 ──
             {
                 if (!SkillTrans) SkillTrans = CreateWidget<UStyleASkillTransitionWidget>(this, UStyleASkillTransitionWidget::StaticClass());
