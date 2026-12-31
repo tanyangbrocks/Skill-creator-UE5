@@ -16,7 +16,7 @@ public class SkillCreatorRuntime : ModuleRules
 
         // 離線語音辨識（FWhisperRecognizer）：收音用引擎的 AudioCapture（外掛預設啟用，不必改 .uproject）；
         // whisper.cpp 以 ThirdParty/Whisper 的標頭編譯、DLL 執行時動態載入，模型檔隨遊戲複製到打包目錄。
-        PrivateDependencyModuleNames.AddRange(new string[] { "AudioCapture", "AudioCaptureCore" });
+        PrivateDependencyModuleNames.AddRange(new string[] { "AudioCapture", "AudioCaptureCore", "AudioMixer" });   // AudioMixer：Quartz 時鐘（音樂開場接循環）
         PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "..", "ThirdParty", "Whisper", "include"));
         foreach (string Sub in new string[] { "ThirdParty/Whisper/bin/cpu", "ThirdParty/Whisper/bin/cuda", "ThirdParty/Whisper/bin/vulkan", "Models/whisper" })
         {

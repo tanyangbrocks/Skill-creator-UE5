@@ -31,6 +31,8 @@ struct SKILLCREATORRUNTIME_API FSoundEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float VolumeMax = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchMin = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchMax = 1.f;
+    /** 音樂「先播開場、再接循環」：開場音檔（不循環，播完剛好接上 Sounds[0] 的循環版）。由 Quartz 時鐘以樣本精度排程接續；Quartz 不可用時退回只播循環版。需為音樂匯流排 */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<USoundBase> IntroSound;
     /** 音樂播放清單：true＝Sounds 依序播放（每首不循環，播完接下一首，最後一首接回第一首，無限輪播）；false＝Sounds 是隨機變體。只有音樂匯流排的 Id 用得到 */
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bPlaylist = false;
     /** 同一 Id 的最短重播間隔（秒），0＝不限制 */

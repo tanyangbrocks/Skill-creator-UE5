@@ -89,7 +89,8 @@ for folder, bus in BUS_ENUM.items():
                 print('警告：匯入失敗 %s' % f)
                 continue
             if folder in ('music', 'ambient'):
-                for prop, val in (('looping', ev not in PLAYLIST_IDS), ('streaming', True)):
+                # 開場檔（<Id>.Intro.wav）只播一次、不循環
+                for prop, val in (('looping', ev not in PLAYLIST_IDS and not ev.endswith('.Intro')), ('streaming', True)):
                     try:
                         snd.set_editor_property(prop, val)
                     except Exception as e:
@@ -109,6 +110,15 @@ for folder, bus in BUS_ENUM.items():
             e.set_editor_property('min_interval_sec', 0.05)
         entries[unreal.Name(ev)] = e
 
+# 開場檔：<Id>.Intro 不是獨立事件，掛到 <Id> 的 intro_sound（先播開場、Quartz 樣本精度接循環版），並從事件表移除
+for k in [k for k in entries if str(k).endswith('.Intro')]:
+    parent = unreal.Name(str(k)[:-len('.Intro')])
+    if parent in entries:
+        entries[parent].set_editor_property('intro_sound', entries[k].get_editor_property('sounds')[0])
+    else:
+        print('警告：%s 沒有對應的循環版 %s，開場檔被忽略' % (k, parent))
+    del entries[k]
+
 # 已存在但這次沒有檔案的 Id 保留（手動調過的參數不要洗掉）；有檔案的 Id 只更新音檔清單
 old = dict(reg.get_editor_property('entries'))
 for k, v in entries.items():
@@ -117,6 +127,7 @@ for k, v in entries.items():
         keep.set_editor_property('sounds', v.get_editor_property('sounds'))
         keep.set_editor_property('bus', v.get_editor_property('bus'))
         keep.set_editor_property('playlist', v.get_editor_property('playlist'))
+        keep.set_editor_property('intro_sound', v.get_editor_property('intro_sound'))
         entries[k] = keep
 merged = dict(old)
 merged.update(entries)
