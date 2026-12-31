@@ -499,13 +499,18 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		if (!Ctx.empty() && Ctx != LastContextSel)
 		{
 			for (const SkEd::Node& N : D->Graph.Nodes)
-				for (const SkEd::Act& A : N.Actions)
+			{
+				static const std::vector<SkEd::Act> kNoActs;
+				const auto CIt = D->Graph.Contents.find(N.Id);
+				const std::vector<SkEd::Act>& Acts = CIt == D->Graph.Contents.end() ? kNoActs : CIt->second.Actions;
+				for (const SkEd::Act& A : Acts)
 				{
 					if (SkEd::ContainerNameOf(A) != Ctx) continue;
 					const char* Kind = A.Id == "act_projectile" ? "projectile" : A.Id == "act_zone" ? "zone" : A.Id.rfind("act_technique", 0) == 0 ? "technique"
 						: A.Id == "act_summon" ? "summon" : A.Id == "act_attach_mark" ? "mark" : nullptr;
 					if (Kind) OpenGroups.Add(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(Kind)));
 				}
+			}
 		}
 		LastContextSel = Ctx;
 	}

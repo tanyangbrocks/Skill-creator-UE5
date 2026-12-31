@@ -115,9 +115,12 @@ namespace SkEd
 		}
 		for (const Node& N : G.Nodes)
 		{
-			for (size_t I = 0; I < N.Actions.size(); ++I)
+			static const std::vector<SkEd::Act> kNoActs;
+			const auto CIt = G.Contents.find(N.Id);
+			const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
+			for (size_t I = 0; I < Acts.size(); ++I)
 			{
-				if (N.Actions[I].Id == "act_attach_mark" && (I == 0 || N.Actions[I - 1].Id.rfind("flow_", 0) == 0))
+				if (Acts[I].Id == "act_attach_mark" && (I == 0 || Acts[I - 1].Id.rfind("flow_", 0) == 0))
 				{
 					Issues.push_back({ 'e', N.Id, "「使前一個動作附加標記」要接在一個動作之後（前面不能沒有動作，也不能是流程動作）" });
 				}
@@ -130,7 +133,10 @@ namespace SkEd
 			std::set<std::string> CallNameSet;
 			for (const Node& N : G.Nodes)
 			{
-				for (const Act& A : N.Actions)
+				static const std::vector<SkEd::Act> kNoActs;
+				const auto CIt = G.Contents.find(N.Id);
+				const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
+				for (const Act& A : Acts)
 				{
 					if (A.Id == "flow_call" && !A.Param.empty())
 					{

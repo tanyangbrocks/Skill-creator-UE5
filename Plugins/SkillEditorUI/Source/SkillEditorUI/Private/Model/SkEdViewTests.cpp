@@ -56,15 +56,15 @@ namespace SkEd
 			R.Check(DefineNames(G).size() == 1 && DefineNames(G)[0] == "治療", "定義名稱：列出有名字的定義圖騰");
 			{   // 定義圖騰與呼叫（2026-12-31）：呼叫的名字＝〔呼叫此容器〕＋〔呼叫〕輸入的名字；空白不列、不重複
 				Graph CG;
-				Node& En = AddNode(CG, "Energy", "", 0.f, 0.f);
-				Node& Ex = AddNode(CG, "Structure", "Execute", 0.f, 0.f);
-				(void)En;
+				AddNode(CG, "Energy", "", 0.f, 0.f);
+				const int ExId = AddNode(CG, "Structure", "Execute", 0.f, 0.f).Id;
+				
 				Act Zone; Zone.Id = "act_zone";
 				Mod Call; Call.Id = "green_call_container"; Call.Text = "毒沼";
 				Zone.Mods.push_back(Call);
 				Act Call2; Call2.Id = "flow_call"; Call2.Param = "治療";
 				Act Call3; Call3.Id = "flow_call"; Call3.Param = "治療";
-				Ex.Actions = { Zone, Call2, Call3 };
+				CG.Contents[ExId].Actions = { Zone, Call2, Call3 };
 				const std::vector<std::string> CN = CallNames(CG);
 				R.Check(CN.size() == 2 && CN[0] == "毒沼" && CN[1] == "治療", "呼叫名字：容器名字與呼叫的名字，不重複");
 				R.Check(ContainerNameOf(Zone) == "毒沼", "容器名字：優先用〔呼叫此容器〕");

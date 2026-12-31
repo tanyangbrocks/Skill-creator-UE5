@@ -877,7 +877,7 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     if (MinimapCircleRef)
     {
         Pin(MinimapCircleRef, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
-        FSlateBrush B = MinimapCircleRef->GetBrush();
+        FSlateBrush B = MinimapCircleRef->Background;
         const float Rad = L.Map.W * 0.5f;
         B.OutlineSettings.CornerRadii = FVector4(Rad, Rad, Rad, Rad);   // 全圓角＝圓形
         MinimapCircleRef->SetBrush(B);

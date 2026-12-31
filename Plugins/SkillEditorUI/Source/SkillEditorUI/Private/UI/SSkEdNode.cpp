@@ -429,7 +429,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 		return MakeBox(SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				[&]() -> TSharedRef<SWidget>
+				([&]() -> TSharedRef<SWidget>
 				{
 					// 2026-12-31：定義圖騰預設選單是空的；選項來自各處的「呼叫」（〔呼叫此容器〕與〔呼叫〕輸入的名字）。沒有任何呼叫就沒有作用
 					const std::vector<std::string> Calls = SkEd::CallNames(D->Graph);
@@ -442,7 +442,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 					for (const std::string& Nm : Calls) { FSkEdPickItem P; P.Value = Str(Nm); P.Label = Str(Nm); P.IconKey = TEXT("flow_call"); Items.Add(P); }
 					return SNew(SSkEdIconSelect).Items(Items).Current(Str(N->Name)).Size(26.f)
 						.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Name = SkEd::ToStd(V); }); }));
-				}()
+				}())
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
 			[

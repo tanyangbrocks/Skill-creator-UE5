@@ -97,11 +97,11 @@ bool FHaggleTest::RunTest(const FString&)
     TestEqual(TEXT("出價 ≥ 現價：照現價成交"), (int32)EvaluateBuy(1000, 1200, 0.25f, 0, 3).Reply, (int32)EReply::Accept);
     TestEqual(TEXT("出價 840 同意"), (int32)EvaluateBuy(1000, 840, 0.25f, 0, 3).Reply, (int32)EReply::Accept);
     TestEqual(TEXT("同意成交價＝出價"), EvaluateBuy(1000, 840, 0.25f, 0, 3).Price, (int64)840);
-    const FResult C = EvaluateBuy(1000, 780, 0.25f, 0, 3);
+    const Haggle::FResult C = EvaluateBuy(1000, 780, 0.25f, 0, 3);
     TestEqual(TEXT("出價 780 還價"), (int32)C.Reply, (int32)EReply::Counter);
     TestEqual(TEXT("還價報同意線 838"), C.Price, (int64)838);
     TestEqual(TEXT("出價 700 拒絕"), (int32)EvaluateBuy(1000, 700, 0.25f, 0, 3).Reply, (int32)EReply::Reject);
-    const FResult I = EvaluateBuy(1000, 300, 0.25f, 0, 3);
+    const Haggle::FResult I = EvaluateBuy(1000, 300, 0.25f, 0, 3);
     TestEqual(TEXT("出價 300 不屑"), (int32)I.Reply, (int32)EReply::Insult);
     TestTrue(TEXT("不屑扣好感 2 並鎖商品"), I.AffectionDelta == -2 && I.bLockItem);
     TestEqual(TEXT("次數用完鎖定"), (int32)EvaluateBuy(1000, 800, 0.25f, 3, 3).Reply, (int32)EReply::Locked);

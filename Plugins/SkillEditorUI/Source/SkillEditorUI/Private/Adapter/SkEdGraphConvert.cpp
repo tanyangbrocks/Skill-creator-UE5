@@ -4,6 +4,7 @@
 #include "SkEdExprConvert.h"
 #include "SkEdStrings.h"
 #include "Model/SkEdOps.h"
+#include "Model/SkEdView.h"
 
 namespace SkEd
 {
