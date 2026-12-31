@@ -1,5 +1,7 @@
 #include "ASkillCreatorCharacter.h"
 #include "UEmotionComponent.h"
+#include "UHeldItemComponent.h"
+#include "UCharacterAnimInstance.h"
 #include "EmotionHooks.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
@@ -151,6 +153,7 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
 
     StateComp          = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
     EmotionComp        = CreateDefaultSubobject<UEmotionComponent>(TEXT("EmotionComp"));
+    HeldItemComp       = CreateDefaultSubobject<UHeldItemComponent>(TEXT("HeldItemComp"));
     EmotionComp->bPlayerControlled = true;   // 玩家失控時間較短（有緩衝）
     AuraComp           = CreateDefaultSubobject<UElementalAuraComponent>(TEXT("AuraComp"));
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
@@ -233,6 +236,15 @@ void ASkillCreatorCharacter::BeginPlay()
     Anim_Run     = LoadPlayerAnim(TEXT("Run"),     TEXT("/Game/Characters/Player/Anim/AS_Run.AS_Run"));
     Anim_FastRun = LoadPlayerAnim(TEXT("FastRun"), TEXT("/Game/Characters/Player/Anim/AS_FastRun.AS_FastRun"));
     Anim_Punch   = LoadPlayerAnim(TEXT("Punch"),   TEXT("/Game/Characters/Player/Anim/AS_Punch.AS_Punch"));
+    // 路線 C（2026-12-31）：有動畫藍圖（scripts/create_player_abp.py 建殼、docs/動作/動畫藍圖做法.md 做圖）就改用動畫藍圖；沒有就維持舊的單一動畫模式，遊戲照常
+    if (SKM)
+        if (UClass* AbpClass = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Characters/Player/ABP_Player.ABP_Player_C")))
+        {
+            GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+            GetMesh()->SetAnimInstanceClass(AbpClass);
+            bUsingAnimBP = true;
+            UE_LOG(LogTemp, Log, TEXT("[Anim] 使用動畫藍圖 ABP_Player"));
+        }
     ApplyLocomotionAnim();
 
     if (SpecialStatusComp) SpecialStatusComp->SetOwnerTarget(this);
@@ -2803,6 +2815,7 @@ void ASkillCreatorCharacter::PerformBackDash()
     const FVector Back     = -GetActorForwardVector();
     const float   DashSpd  = WorldScale::WalkSpeedCm * 4.f;
     LaunchCharacter(Back * DashSpd, true, false);
+    PlayAction(TEXT("backdash"));
     // S-8 殘影 FX（stub — 實作後在 SpawnAfterimage 裡生成半透明網格）
     if (AfterimageComp)
         AfterimageComp->SpawnAfterimage(GetActorLocation(), Back, 0.3f);
@@ -2816,7 +2829,8 @@ void ASkillCreatorCharacter::StartChargingAttack()
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     bChargingAttack  = true;
     AttackChargeTimer = 0.f;
-    if (Anim_Punch && GetMesh())
+    if (PlayAction(TEXT("attack_basic"))) { /* 動畫藍圖路線 */ }
+    else if (Anim_Punch && GetMesh())
     {
         GetMesh()->SetAnimation(Anim_Punch);
         GetMesh()->Play(false);
@@ -3048,9 +3062,16 @@ void ASkillCreatorCharacter::CancelAttack()
     ApplyLocomotionAnim();
 }
 
+bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
+{
+    if (!bUsingAnimBP || !GetMesh()) return false;
+    UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance());
+    return AI && AI->PlayAction(ActionId, PlayRateMul);
+}
+
 void ASkillCreatorCharacter::ApplyLocomotionAnim()
 {
-    if (!GetMesh()) return;
+    if (!GetMesh() || bUsingAnimBP) return;   // 動畫藍圖接手後，移動動畫由圖表依變數決定
     if (IsPunchAnimPlaying(GetMesh(), Anim_Punch)) return;   // 出拳還沒播完，不要蓋掉
     UAnimSequence* Seq = IsSuperSprinting() ? Anim_FastRun
                        : (MovementState == EPlayerMovementState::Sprinting) ? Anim_Run
@@ -3085,6 +3106,7 @@ void ASkillCreatorCharacter::PerformRoll()
     PreActionState = MovementState;
     MovementState  = EPlayerMovementState::Rolling;
     ApplyMovementState();
+    PlayAction(TEXT("roll"));   // 動作表還沒有翻滾動畫時回 false，不影響原本的衝量與無敵幀
 
     // 0.3 秒無敵幀（DamageShield "Cancel"）
     ActionBus.RegisterFilter(TEXT("DamageShield"), TEXT("Cancel"), false, 0.3f, 0.f);
@@ -3108,6 +3130,7 @@ void ASkillCreatorCharacter::PerformSlide()
     PreActionState = MovementState;
     MovementState  = EPlayerMovementState::Sliding;
     ApplyMovementState();
+    PlayAction(TEXT("slide"));
 
     // 沿當前方向給予大衝量（維持疾跑慣性）
     LaunchCharacter(GetActorForwardVector() * WorldScale::WalkSpeedCm * 4.f, true, false);

@@ -132,6 +132,10 @@ public:
     // 情緒（2026-12-31；與玩家共用同一個元件）
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<class UEmotionComponent> EmotionComp;
+
+    // 手持物品（2026-12-31；與玩家共用）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UHeldItemComponent> HeldItemComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<USurvivalComponent> SurvivalComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

@@ -1,0 +1,11 @@
+{
+  "id": "wave", "fps": 30, "duration": 2.0, "loop": false, "base": "idle",
+  "phases": [{"name": "raise", "t0": 0.0, "t1": 0.35}, {"name": "wave", "t0": 0.35, "t1": 1.55}, {"name": "lower", "t0": 1.55, "t1": 2.0}],
+  "keys": [
+    {"t": 0.0,  "ease": "out",    "bones": {"RightArm": [0, 0, -72], "RightForeArm": [0, -6, 0], "Spine1": [0, 0, 0], "Head": [0, 0, 0]}},
+    {"t": 0.35, "ease": "linear", "bones": {"RightArm": [0, -22, 70], "RightForeArm": [0, -85, 0], "Spine1": [0, 0, 4], "Head": [-4, -8, 0]}},
+    {"t": 1.55, "ease": "smooth", "bones": {"RightArm": [0, -22, 70], "RightForeArm": [0, -85, 0], "Spine1": [0, 0, 4], "Head": [-4, -8, 0]}},
+    {"t": 2.0,  "ease": "smooth", "bones": {"RightArm": [0, 0, -72], "RightForeArm": [0, -6, 0], "Spine1": [0, 0, 0], "Head": [0, 0, 0]}}
+  ],
+  "tracks": [{"bone": "RightForeArm", "axis": "z", "amp": 18, "freq": 2.6, "t0": 0.35, "t1": 1.55}]
+}
