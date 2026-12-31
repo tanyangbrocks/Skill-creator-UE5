@@ -119,6 +119,7 @@ public:
     // 技能欄位 → 施放用的按鍵組合（U、I、O、P 的組合；對應 ASkillCreatorCharacter 的施放判斷）
     static void SkillKeysForSlot(int32 SlotIndex, TArray<FKey>& Out);
     bool IsChanting() const { return ChantWidget.IsValid(); }
+    bool IsDrawingPath() const { return PathWidget.IsValid(); }
     // 取消詠唱（長按取消、被打斷）：技能直接取消，不退 MP
     void CancelChant(const FString& Why);
 
@@ -126,6 +127,7 @@ private:
     // 詠唱（2026-12-27）：執行到詠唱刻印才問。VM 遇到 ChantWait 就停在 WaitingChant，每幀在 Tick 輪詢、彈出視窗；
     // 通過 → ResolveChant(true) 繼續；取消 → ResolveChant(false) 移除該執行（不退 MP）。
     TWeakObjectPtr<class UChantInputWidget> ChantWidget;
+    TWeakObjectPtr<class UPathDrawWidget> PathWidget;   // 自訂路徑（臨時設置）的繪板；開著時不再開第二個
     int32 LastCastSlotIndex = -1;
     void PollChant();
     // 真正施放技能效果：後段、投射物、接觸、直接施放
@@ -359,6 +361,7 @@ private:
         TArray<FVector2D> PathTiles; float PathRadius = 0.f;   // 自訂路徑：折線（tile 的 X、Z）與命中半徑；有值時以「到折線的距離」判定
     };
     struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; FTechHitShape Shape; };
+    void ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW);   // 路徑決定好之後的戰技本體
     void ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run);
     FName HeldWeaponClass() const;   // EWeaponCategory → CombatForms 用的 FName（沒拿或查不到＝none）
     // 投射物（2026-12-31）：一輪射擊的單發，以及準星目標

@@ -25,6 +25,7 @@
 #include "ProjectilePatterns.h"
 #include "CombatForms.h"
 #include "PathStroke.h"
+#include "UPathDrawWidget.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -1892,7 +1893,31 @@ FName USpellCaster::HeldWeaponClass() const
 // 戰技入口：施放形式檢查、快速連擊／多重身（含「窮盡」）、多段、衝擊波、巨影、弱點，再逐次呼叫 ExecuteTechniqueOnce
 void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
-    const FSpellMods M = ReadMods(Slot);
+    FSpellMods M = ReadMods(Slot);
+    // 自訂路徑「臨時設置」（你 2026-12-31 定案，做法同詠唱框）：動作掛了就先彈出繪板，畫好才發動；右鍵取消、被打斷就取消（MP 不退還）
+    if (M.CustomPathMode == FName(TEXT("temp")) && IsPlayerCaster())
+    {
+        if (PathWidget.IsValid()) return;   // 已經有一個繪板在等
+        TWeakObjectPtr<USpellCaster> WeakSelf(this);
+        TWeakObjectPtr<AVoxelWorldActor> WeakVW(VW);
+        UPathDrawWidget* W = UPathDrawWidget::Open(GetOwnerPlayerController(), [WeakSelf, WeakVW, Slot, M, Origin, bAtHitPoint](const TArray<FVector2D>& Path) mutable
+        {
+            USpellCaster* Self = WeakSelf.Get();
+            if (!Self) return;
+            Self->PathWidget.Reset();
+            if (Path.Num() < 2) return;   // 取消：不發動
+            M.CustomPathPts = Path;
+            Self->ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, WeakVW.Get());
+        });
+        PathWidget = W;
+        if (!W) ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);   // 開不起繪板（沒有玩家控制器）：照預設路徑發動
+        return;
+    }
+    ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);
+}
+
+void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
+{
     ISpellCasterHost* Host = GetHost();
     const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
     if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
@@ -1931,8 +1956,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
         }
     }
     else { if (M.MultiBody == -1) Bodies = 1; if (M.QuickChain == -1) Repeats = 1; }
-    const bool bCustomPath = M.CustomPathPts.Num() >= 2;   // 預先設置的自訂路徑（臨時設置的施放中繪製尚未做：沒有畫好的路徑就照預設）
-    if (M.CustomPathMode == FName(TEXT("temp"))) UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 「臨時設置」的施放中繪製介面還沒做，這次照預設路徑發動"));
+    const bool bCustomPath = M.CustomPathPts.Num() >= 2;   // 自訂路徑：預先設置（節點上畫好）或臨時設置（發動前彈出繪板畫好）；沒有路徑就照預設
 
     // 3) 把整串排進時間：每次重複間隔 0.25 秒【我補的】；每次裡的多段攻擊用形式自己的間隔
     const int32 HitsPerRepeat = bHasForm ? St.Hits : 1;
@@ -2423,6 +2447,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         if (!IsCastingNoInterrupt())
         {
             if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
+            if (UPathDrawWidget* PW = PathWidget.Get()) PW->CancelBy(TEXT("自訂路徑被打斷了，技能沒有發動（MP 不退還）"));
             const bool bDeclareCancelled = bChainLayerCancelled;   // 連鎖堆疊裡自己的層在 NotifyInterrupted 當下已取消（不退 MP）
             bChainLayerCancelled = false;
             if (DeclareRemaining > 0.f || bDeclareCancelled)   // 宣告窗口被打斷：不退 MP，進入短冷卻
