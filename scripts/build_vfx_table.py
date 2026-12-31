@@ -87,19 +87,51 @@ ROWS = [
  ("J 世界事件", "睡覺／醒來", "睡眠光點／晨光", "粒子＋後製", "淡藍／金", "—", "持續", 3, "自製", ""),
  ("J 世界事件", "水花／火焰蔓延／煙／方塊破壞碎屑", "世界互動基本粒子", "粒子", "依材質", "1～2 格", "各異", 2, "素材包", "可能已有，待確認現況"),
 ]
-COLS = ["群組", "情境", "特效內容", "形態", "顏色來源", "大小", "時間（秒）", "批次", "製作", "備註"]
+
+# 特效 Id（snake_case，登記表 UEffectRegistry 的 key；C++ 用 EffectIds.h 的常數）。key＝(群組, 情境)。Id 一旦被程式引用就不要改名；換素材改登記表那一列即可。
+IDS = {
+ ("A 基礎動作","輕攻擊（揮砍）"):"slash_light",("A 基礎動作","重攻擊"):"slash_heavy",("A 基礎動作","蓄力攻擊（蓄力中）"):"charge_loop",("A 基礎動作","蓄力攻擊（釋放）"):"charge_release",
+ ("A 基礎動作","翻滾"):"roll_afterimage",("A 基礎動作","滑鏟"):"slide_dust",("A 基礎動作","快速後撤（L）"):"backdash",("A 基礎動作","疾跑／超速跑"):"sprint_trail",
+ ("A 基礎動作","起跳／二段跳／大跳"):"jump_ring",("A 基礎動作","落地"):"land_dust",("A 基礎動作","飛行／疾飛"):"fly_trail",("A 基礎動作","防禦"):"guard_shield",
+ ("A 基礎動作","彈反成功"):"parry_spark",("A 基礎動作","採掘揮動"):"mine_debris",("A 基礎動作","受擊"):"hit_spark",("A 基礎動作","死亡"):"death_fade",
+ ("B 戰技形式","打擊"):"form_strike",("B 戰技形式","斬擊"):"form_slash",("B 戰技形式","刺擊"):"form_pierce",("B 戰技形式","敲擊"):"form_smash",("B 戰技形式","砍擊"):"form_chop",
+ ("B 戰技形式","扇形衝擊"):"form_fan_blast",("B 戰技形式","多重連擊"):"form_multi_hit",("B 戰技形式","迴旋旋風"):"form_whirlwind",("B 戰技形式","快速連擊"):"form_quick_chain",
+ ("B 戰技形式","多重身"):"form_multi_body",("B 戰技形式","能量衝擊波"):"form_wave",("B 戰技形式","巨大能量虛影"):"form_giant_shadow",("B 戰技形式","弱點打擊"):"form_weak_point",("B 戰技形式","自訂路徑"):"form_custom_path",
+ ("C 範圍衝擊","身邊擴散"):"impact_self",("C 範圍衝擊","扇形衝擊"):"impact_fan",("C 範圍衝擊","直線衝擊"):"impact_line",("C 範圍衝擊","遠處"):"impact_far",
+ ("D 投射物","能量彈"):"proj_bolt",("D 投射物","能量箭矢"):"proj_arrow",("D 投射物","命中爆點"):"proj_hit_burst",("D 投射物","穿透"):"proj_pierce",("D 投射物","反彈"):"proj_bounce",
+ ("D 投射物","追蹤（小／長期／絕對）"):"proj_tracking",("D 投射物","分裂"):"proj_split",("D 投射物","連射／多重射擊／散射／陣型"):"proj_muzzle",("D 投射物","相位躍遷"):"proj_phase",("D 投射物","加速"):"proj_accel",
+ ("E 爆炸與地形","小爆炸"):"boom_small",("E 爆炸與地形","大爆炸"):"boom_large",("E 爆炸與地形","超大爆炸"):"boom_huge",("E 爆炸與地形","地形碎塊飛出／新斷面燒紅"):"terrain_chunk_smoke",("E 爆炸與地形","爆炸保護／免疫爆炸"):"explosion_guard",
+ ("F 元素","元素附著（身上光環）"):"elem_aura",("F 元素","元素命中"):"elem_hit",("F 元素","元素反應"):"elem_reaction",
+ ("G 增益狀態","偏折護盾"):"buff_deflect_shield",("G 增益狀態","霸體／無敵"):"buff_superarmor",("G 增益狀態","隱匿"):"buff_stealth",("G 增益狀態","加速時流／飛翔／專注"):"buff_haste_fly_focus",
+ ("G 增益狀態","吸收／反傷／臨時強化／免疫傷害"):"buff_absorb_thorns",("G 增益狀態","異常狀態（燃燒、中毒、凍結、暈眩、恐懼、石化、麻痺、流血…）"):"status_abnormal",
+ ("H 領域容器","領域"):"domain",("H 領域容器","召喚"):"summon",("H 領域容器","傳送陣／傳送"):"teleport",("H 領域容器","標記"):"mark",("H 領域容器","技能施放前搖（吟唱）"):"cast_windup",
+ ("I 情緒系統","失控：狂暴"):"emo_berserk",("I 情緒系統","失控：崩潰／麻木／驚慌"):"emo_break_other",("I 情緒系統","心緒大亂預警"):"emo_chaos_warning",
+ ("J 世界事件","升級"):"level_up",("J 世界事件","存下新技能／學會技能"):"skill_learned",("J 世界事件","完成任務"):"quest_done",("J 世界事件","睡覺／醒來"):"sleep_wake",
+ ("J 世界事件","水花／火焰蔓延／煙／方塊破壞碎屑"):"world_particles",
+}
+def eid(r): return IDS[(r[0], r[1])]
+assert len({eid(r) for r in ROWS}) == len(ROWS) == len(IDS), "Id 重複或對不上"
+COLS = ["群組", "情境", "Id", "特效內容", "形態", "顏色來源", "大小", "時間（秒）", "批次", "製作", "備註"]
 def md():
     out = []
     for g in sorted({r[0] for r in ROWS}):
         out.append(f"\n### {g}\n")
-        out.append("| 情境 | 特效內容 | 形態 | 顏色來源 | 大小 | 時間（秒） | 批次 | 製作 | 備註 |")
-        out.append("|---|---|---|---|---|---|---|---|---|")
+        out.append("| 情境 | Id | 特效內容 | 形態 | 顏色來源 | 大小 | 時間（秒） | 批次 | 製作 | 備註 |")
+        out.append("|---|---|---|---|---|---|---|---|---|---|")
         for r in ROWS:
-            if r[0] == g: out.append("| " + " | ".join(str(x) for x in r[1:]) + " |")
+            if r[0] == g: out.append("| " + " | ".join(str(x) for x in (r[1], "`"+eid(r)+"`") + tuple(r[2:])) + " |")
     return "\n".join(out)
+def camel(i): return "".join(w.capitalize() for w in i.split("_"))
+def header():
+    L = ["#pragma once", "// 由 scripts/build_vfx_table.py 產生，請勿手改。特效 Id 常數；要新增請改腳本資料再重跑。",
+         "// 用法：FName(EffectId::SlashLight) → UEffectRegistry::Find()。Id 對應哪個資產由登記表決定，程式不管。", "#include \"CoreMinimal.h\"", "", "namespace EffectId", "{"]
+    for r in ROWS: L.append(f'    inline constexpr const TCHAR* {camel(eid(r))} = TEXT("{eid(r)}");  // {r[0][0]} {r[1]}')
+    L += ["", f"    inline constexpr int32 Count = {len(ROWS)};", "}", ""]
+    return "\n".join(L)
 if __name__ == "__main__":
+    open("Source/SkillCreatorCore/Public/EffectIds.h", "w", encoding="utf-8", newline="\n").write(header())
     tpl = open("scripts/vfx_doc_template.md", encoding="utf-8").read()
     n1 = sum(1 for r in ROWS if r[7] == 1)
     open("docs/設定-特效素材表.md", "w", encoding="utf-8").write(tpl.replace("{{TABLE}}", md()).replace("{{COUNT}}", str(len(ROWS))).replace("{{BATCH1}}", str(n1)))
-    json.dump([dict(zip(COLS, r)) for r in ROWS], open("docs/設定-特效素材表.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump([dict(zip(COLS, (r[0], r[1], eid(r)) + tuple(r[2:]))) for r in ROWS], open("docs/設定-特效素材表.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(len(ROWS), "rows;", n1, "第一批")
