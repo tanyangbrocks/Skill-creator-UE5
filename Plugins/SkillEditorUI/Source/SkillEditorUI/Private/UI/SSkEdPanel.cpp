@@ -2,6 +2,7 @@
 #include "Widgets/Layout/SBackgroundBlur.h"
 
 #include <algorithm>
+#include <map>
 
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -555,14 +556,10 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 
 	if (EngraveSub <= 1)
 	{
-		TArray<TSharedRef<SWidget>> Tiles;
-		for (const std::string& Id : D->Catalog.ActionIds())
+		// 動作分頁（2026-12-31）：現有動作歸「通用動作」；容器專屬動作按容器分成 toggle（容器順序、顏色與「特殊修飾」一致）。
+		// 流程刻印頁（EngraveSub==1）只列通用流程刻印；容器專屬的流程動作（投射物分裂、等待命中）放在動作頁的容器 toggle 裡。
+		auto MakeActionTile = [this, D](const std::string& Id, const SkEd::CatalogAction* Def) -> TSharedRef<SWidget>
 		{
-			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
-			if (!Def || Def->bFlow != (EngraveSub == 1))
-			{
-				continue;
-			}
 			const int Need = ActionNeedLevel(Def);
 			const bool bLocked = D->IsLocked(Need);
 			int Pt = Def->Ap;
@@ -573,11 +570,12 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			}
 			FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）")));
 			if (!Def->bFlow) Tip += FString::Printf(TEXT("\n%dpt"), Pt);
+			if (!Def->Container.empty()) Tip += TEXT("\n容器專屬動作：放在回應這個容器的定義圖騰裡才有意義");
 			if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
 			if (bLocked) Tip += TEXT("\n玩家等級不足");
 			const FString Label = PanelText(Def->Name);
 			const std::string ItemId = Id;
-			Tiles.Add(SNew(SSkEdTile).Style(Def->bFlow ? SSkEdTile::EStyle::Flow : SSkEdTile::EStyle::Action).Label(Label).Tip(Tip)
+			return SNew(SSkEdTile).Style(Def->bFlow ? SSkEdTile::EStyle::Flow : SSkEdTile::EStyle::Action).Label(Label).Tip(Tip)
 				.IconKey(PanelText(Id)).Glyph(Label.Left(1)).bLocked(bLocked)
 				.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(true, ItemId); }))
 				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
@@ -585,9 +583,44 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 					TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Action, "", ItemId, 0, Label);
 					Op->Begin(D);
 					return Op;
-				})));
+				}));
+		};
+		TArray<TSharedRef<SWidget>> Tiles;
+		std::map<std::string, TArray<TSharedRef<SWidget>>> ByContainer;
+		for (const std::string& Id : D->Catalog.ActionIds())
+		{
+			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
+			if (!Def || Def->bFlow != (EngraveSub == 1))
+			{
+				// 動作頁也要收容器專屬的流程動作
+				if (!(Def && EngraveSub == 0 && !Def->Container.empty())) continue;
+			}
+			if (!Def->Container.empty())
+			{
+				if (EngraveSub == 0) ByContainer[Def->Container].Add(MakeActionTile(Id, Def));
+				continue;
+			}
+			Tiles.Add(MakeActionTile(Id, Def));
 		}
-		Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		if (EngraveSub == 0)
+		{
+			Box->AddSlot().AutoHeight()[Accordion(TEXT("動作:通用"), TEXT("通用動作"), 0xE08A2C, Tiles, Grid)];
+			struct FKind { const char* Kind; const TCHAR* Name; uint32 Rgb; };
+			static const FKind Kinds[] = {
+				{ "technique", TEXT("戰技專屬動作"), 0xC98A4B }, { "projectile", TEXT("投射物專屬動作"), 0x35D6C4 },
+				{ "zone", TEXT("領域專屬動作"), 0x4FA3E8 }, { "summon", TEXT("召喚物專屬動作"), 0x8FCB5A },
+				{ "mark", TEXT("標記專屬動作"), 0xE06FA0 }, { "form", TEXT("型態專屬動作"), 0xD9B24A } };
+			for (const FKind& K : Kinds)
+			{
+				const auto It = ByContainer.find(K.Kind);
+				if (It == ByContainer.end() || It->second.Num() == 0) continue;   // 沒有專屬動作的容器不列
+				Box->AddSlot().AutoHeight()[Accordion(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(K.Kind)), K.Name, K.Rgb, It->second, Grid)];
+			}
+		}
+		else
+		{
+			Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		}
 		return Box;
 	}
 

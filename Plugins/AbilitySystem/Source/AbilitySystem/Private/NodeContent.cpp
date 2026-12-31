@@ -1,4 +1,5 @@
 #include "NodeContent.h"
+#include "ProjectileSplit.h"
 #include "TotemLibrary.h"
 #include "SkillChant.h"
 
@@ -329,6 +330,12 @@ void FNodeContentLowering::RegisterActionMp(FName LegacyActionId, float Mp)
 
 float FNodeContentLowering::ActionMp(const FActionEntry& A)
 {
+    // 流程動作〔投射物分裂〕的成本＝3＋數量（2026-12-31；其他流程動作沒有 MP 成本）
+    if (A.Expr.Root != INDEX_NONE && A.Expr.Nodes.IsValidIndex(A.Expr.Root) && A.Expr.Nodes[A.Expr.Root].DefId == FName(TEXT("proj_split")))
+    {
+        const FEngraveFill* F = A.Expr.Nodes[A.Expr.Root].Fills.Find(FName(TEXT("count")));
+        return float(ProjectileSplit::MpCost(ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
+    }
     FName Id; FString Err;
     if (!ResolveAction(A, Id, Err)) return 0.f;
     const float* V = NodeContentActionMpTable().Find(Id);

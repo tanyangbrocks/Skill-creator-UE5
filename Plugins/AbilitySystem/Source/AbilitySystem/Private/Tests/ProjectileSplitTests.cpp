@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "ProjectileSplit.h"
+#include "ContainerDef.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectileSplitTest, "AbilitySystem.ProjectileSplit.Rules",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -29,6 +30,16 @@ bool FProjectileSplitTest::RunTest(const FString&)
     FVector Sum = FVector::ZeroVector; for (const FVector& V : D) Sum += V;
     TestTrue(TEXT("均勻分佈：平均方向＝原方向"), (Sum.GetSafeNormal() - Fwd).IsNearlyZero(0.01f));
     TestEqual(TEXT("零向量沒有方向"), Directions(FVector::ZeroVector, 3).Num(), 0);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContainerRegistryTest, "AbilitySystem.Container.Registry",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FContainerRegistryTest::RunTest(const FString&)
+{
+    TestEqual(TEXT("六種容器"), FContainerRegistry::All().Num(), 6);
+    TestTrue(TEXT("投射物分裂、等待命中是投射物專屬"), FContainerRegistry::ContainerOfAction(TEXT("proj_split")) == FName(TEXT("projectile")) && FContainerRegistry::ContainerOfAction(TEXT("proj_wait_hit")) == FName(TEXT("projectile")));
+    TestTrue(TEXT("一般流程動作是通用動作"), FContainerRegistry::ContainerOfAction(TEXT("wait")).IsNone());
+    TestNotNull(TEXT("找得到領域"), FContainerRegistry::Find(TEXT("zone")));
     return true;
 }
 #endif

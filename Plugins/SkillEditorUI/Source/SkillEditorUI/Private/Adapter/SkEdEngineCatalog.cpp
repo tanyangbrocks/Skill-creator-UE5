@@ -3,6 +3,7 @@
 #include "SkEdStrings.h"
 
 #include "Engraving.h"
+#include "ContainerDef.h"
 #include "EngraveParams.h"
 #include "ManaTypeRegistry.h"
 #include "NodeContent.h"
@@ -184,6 +185,8 @@ namespace SkEd
 			{
 				Result.Name = ToStd(Def->DisplayName);
 				Result.bFlow = true;
+				Result.Container = ToStd(FContainerRegistry::ContainerOfAction(Def->Id).ToString());   // 容器專屬動作（通用動作回傳空字串）
+				if (Result.Container == "None") Result.Container.clear();
 				bFound = true;
 			}
 		}
