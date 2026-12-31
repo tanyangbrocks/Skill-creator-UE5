@@ -1,0 +1,75 @@
+#include "UTerrainImpactSubsystem.h"
+#include "UDroppedItemManager.h"
+#include "AVoxelWorldActor.h"
+#include "TileWorld3D.h"
+#include "MaterialRegistry.h"
+#include "HAL/PlatformTime.h"
+
+UTerrainImpactSubsystem* UTerrainImpactSubsystem::Get(UWorld* World)
+{
+    return World ? World->GetSubsystem<UTerrainImpactSubsystem>() : nullptr;
+}
+
+int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int32 RadiusTiles, float Strength)
+{
+    using namespace TerrainFracture;
+    LastTiles = LastFragments = LastSpawned = LastNewFaces = 0;
+    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) return 0;
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (!TW) return 0;
+    const double T0 = FPlatformTime::Seconds();
+
+    const FFormDef* Form = FFormRegistry::Find(Impact.FormId);
+    if (!Form) Form = FFormRegistry::Find(FFormRegistry::Explosion());
+    if (Impact.Seed == 0) Impact.Seed = HashCombine(GetTypeHash(Impact.Center), ++EventCounter);
+
+    // 1) 解析：球形體積＋抗爆門檻（沿用 FTileWorld3D::Explode；傳 OutDestroyed 時它不再發舊的聚合回呼）
+    TArray<TPair<FIntVector, EMaterialType>> Destroyed;
+    TW->Explode(Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, 1.f, Strength, &Destroyed);
+    LastTiles = Destroyed.Num();
+    if (Destroyed.Num() == 0) return 0;
+
+    TArray<FTileRef> Tiles;
+    TSet<FIntVector> DestroyedSet;
+    TSet<uint8> Mats;
+    Tiles.Reserve(Destroyed.Num());
+    for (const TPair<FIntVector, EMaterialType>& D : Destroyed)
+    {
+        Tiles.Add({ D.Key, D.Value });
+        DestroyedSet.Add(D.Key);
+        Mats.Add((uint8)D.Value);
+    }
+
+    // 2) 分塊（純函數）
+    FSolveParams P;
+    P.DensityOf     = [](EMaterialType M) { const float D = FMaterialRegistry::Get(M).Density; return D > 0.01f ? D : 1.f; };
+    P.BrittlenessOf = [](EMaterialType M) { return FMaterialRegistry::GetBrittleness(M); };
+    P.CoveredBefore = [TW, &DestroyedSet](FIntVector Pos)
+    {
+        if (DestroyedSet.Contains(Pos)) return true;   // 這次被破壞的格，破裂前是實心
+        const EMaterialType M = TW->GetTile(Pos.X, Pos.Y, Pos.Z);
+        if (M == EMaterialType::Air) return false;
+        const EPhysicsCategory C = FMaterialRegistry::Get(M).Physics;
+        return C == EPhysicsCategory::Static || C == EPhysicsCategory::Powder;   // 液體、氣體不遮面
+    };
+    TArray<FFragment> Frags;
+    Solve(Impact, *Form, Tiles, P, Frags);
+    LastFragments = Frags.Num();
+
+    // 3) 生成碎塊（每塊各自套用碎片公式；不足最低標準的碎塊直接消失）
+    UDroppedItemManager* Drop = W->GetSubsystem<UDroppedItemManager>();
+    TMap<uint8, float> BritMul;   // 脆性臨時倍率每材質只取一次（ConsumeBrittlenessMul 會清除紀錄）
+    for (uint8 M : Mats) BritMul.Add(M, TW->ConsumeBrittlenessMul((EMaterialType)M));
+    for (const FFragment& F : Frags)
+    {
+        LastNewFaces += F.NewFaceCount;
+        if (Drop && Drop->SpawnFragmentDebris(F, *Form, Impact, BritMul.FindRef((uint8)F.Mat))) ++LastSpawned;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[TerrainImpact] form=%s center=(%d,%d,%d) force=%.1f radius=%d tiles=%d fragments=%d spawned=%d newFaces=%d ms=%.2f"),
+        *Impact.FormId.ToString(), Impact.Center.X, Impact.Center.Y, Impact.Center.Z, Impact.Force, RadiusTiles,
+        LastTiles, LastFragments, LastSpawned, LastNewFaces, (FPlatformTime::Seconds() - T0) * 1000.0);
+    return LastTiles;
+}

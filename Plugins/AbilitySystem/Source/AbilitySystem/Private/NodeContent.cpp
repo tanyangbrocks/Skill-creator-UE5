@@ -241,6 +241,11 @@ const TArray<FName>& FNodeContentLowering::BuffOptions()
     static const TArray<FName> V = { FName(TEXT("SuperArmor")), FName(TEXT("Invincible")), FName(TEXT("Deflect")), FName(TEXT("Stealth")), FName(TEXT("TimeHaste")), FName(TEXT("Flight")), FName(TEXT("Focus")) };
     return V;
 }
+const TArray<FName>& FNodeContentLowering::ExplosionOptions()
+{
+    static const TArray<FName> V = { FName(TEXT("Small")), FName(TEXT("Large")), FName(TEXT("Huge")) };
+    return V;
+}
 const TArray<FName>& FNodeContentLowering::ElementOptions()
 {
     static const TArray<FName> V = { FName(TEXT("metal")), FName(TEXT("wood")), FName(TEXT("water")), FName(TEXT("fire")),
@@ -370,6 +375,14 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
             { FName(TEXT("TimeHaste")), FName(TEXT("green_time_haste")) },   { FName(TEXT("Flight")), FName(TEXT("green_flight")) },
             { FName(TEXT("Focus")), FName(TEXT("green_focus")) } };
         Id = BuffMap.FindRef(M.Option);
+    }
+    else if (Id == TEXT("attach_explosion"))
+    {
+        if (!ExplosionOptions().Contains(M.Option)) { OutError = TEXT("「附加爆炸」的爆炸類型不在選單內"); return false; }
+        static const TMap<FName, FName> BlastMap = {
+            { FName(TEXT("Small")), FName(TEXT("blast_small")) }, { FName(TEXT("Large")), FName(TEXT("blast_large")) },
+            { FName(TEXT("Huge")), FName(TEXT("blast_huge")) } };
+        Id = BlastMap.FindRef(M.Option);
     }
     else if (Id == TEXT("attach_element"))
     {

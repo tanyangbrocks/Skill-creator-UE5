@@ -69,6 +69,7 @@ namespace SkEd
 		{
 			if (Id == "attach_status") return "附加狀態";
 			if (Id == "attach_buff") return "附加增益";
+			if (Id == "attach_explosion") return "附加爆炸";
 			if (Id == "attach_element") return "附加元素";
 			if (Id == "attach_law") return "附加法則";
 			if (Id == "blue_declare_window") return "宣告窗口";
@@ -88,6 +89,7 @@ namespace SkEd
 		{
 			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
 			if (Id == "attach_buff") return &FNodeContentLowering::BuffOptions();
+			if (Id == "attach_explosion") return &FNodeContentLowering::ExplosionOptions();
 			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
 			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
 			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
@@ -340,7 +342,7 @@ namespace SkEd
 	{
 		// 被合併刻印取代的舊刻印不單獨列出
 		TSet<FName> Hidden;
-		for (const char* MergedId : { "attach_status", "attach_buff", "attach_element", "attach_law", "yellow_chant", "blue_declare_window" })
+		for (const char* MergedId : { "attach_status", "attach_buff", "attach_explosion", "attach_element", "attach_law", "yellow_chant", "blue_declare_window" })
 		{
 			if (const TArray<FName>* Options = MergedModOptions(MergedId))
 			{
@@ -370,7 +372,7 @@ namespace SkEd
 				Ids.push_back(ToStd(Engrave.EngraveId));
 			}
 		}
-		for (const char* MergedId : { "attach_status", "attach_buff", "attach_element", "attach_law", "yellow_chant" })
+		for (const char* MergedId : { "attach_status", "attach_buff", "attach_explosion", "attach_element", "attach_law", "yellow_chant" })
 		{
 			if (FindMod(MergedId))
 			{

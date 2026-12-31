@@ -1,4 +1,5 @@
 #include "UNPCDialogueWidget.h"
+#include "UiAnimator.h"
 #include "USpeechSubsystem.h"
 #include "ANPCCharacter.h"
 #include "ASkillCreatorCharacter.h"
@@ -31,6 +32,7 @@ UNPCDialogueWidget* UNPCDialogueWidget::Open(ASkillCreatorCharacter* Player, ANP
     UNPCDialogueWidget* W = CreateWidget<UNPCDialogueWidget>(PC, UNPCDialogueWidget::StaticClass());
     if (!W) return nullptr;
     W->AddToViewport(60);
+    UiPop::Open(W);
     W->Bind(NPC);
     Current = W;
 
@@ -51,7 +53,7 @@ void UNPCDialogueWidget::CloseCurrent()
     {
         W->ReleaseInput();
         if (ANPCCharacter* N = W->NPC.Get()) N->EndTalk();   // 會觸發 HandleTalkEnded → 移除 widget
-        if (W->IsInViewport()) W->RemoveFromParent();
+        if (W->IsInViewport()) UiPop::Close(W);
     }
     Current.Reset();
 }
@@ -172,7 +174,7 @@ void UNPCDialogueWidget::HandleTalkEnded()
     // NPC 端結束（走太遠、受傷、死亡）：關閉介面
     UE_LOG(LogTemp, Warning, TEXT("[NPCUiDiag] 對話視窗因 NPC 結束對話而關閉"));
     ReleaseInput();
-    if (IsInViewport()) RemoveFromParent();
+    if (IsInViewport()) UiPop::Close(this);
     if (Current.Get() == this) Current.Reset();
 }
 

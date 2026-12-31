@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "ItemId.h"
+#include "TerrainFracture.h"
 #include "ItemStack.h"
 #include "GridPos.h"
 #include "WorldTypes.h"
@@ -45,6 +46,15 @@ public:
     // tileCount < 13（1% of 1331）時不 spawn。
     void SpawnDebris(FIntVector Center, EMaterialType Mat, int32 TileCount,
                      const FDebrisParams& Params);
+
+    // 地形破裂（plan-terrain-fracture.md T2）：把分塊結果的一塊轉成碎塊 Actor。
+    // 碎片數＝套用碎片公式（材質單位＝1 格見方，其它不變；每塊各自四捨五入，碎片數 0 或 tile 數低於單位 1% 就消失）。
+    // 回傳是否真的生成。BrittlenessMul＝這批被破壞格的臨時脆性倍率。
+    bool SpawnFragmentDebris(const TerrainFracture::FFragment& Fragment, const TerrainFracture::FFormDef& Form,
+                             const TerrainFracture::FImpact& Impact, float BrittlenessMul = 1.f);
+
+    // 全場碎塊上限（超過時最舊的先消失；plan §3.5，我補的）
+    static constexpr int32 MaxActiveDebris = 200;
 
     // 嘗試拾取玩家周圍範圍內所有掉落物和碎塊；回傳成功拾取的 FItemStack 陣列
     TArray<FItemStack> TryPickupAll(ASkillCreatorCharacter* Player);

@@ -89,6 +89,7 @@ public:
     // 合併刻印的選單
     static const TArray<FName>& BuffOptions();      // SuperArmor, Invincible, Deflect, Stealth, TimeHaste, Flight（〔附加增益〕，綠色；2026-12-28 從〔附加狀態〕移過來）
     static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）
+    static const TArray<FName>& ExplosionOptions();  // Small, Large, Huge（〔附加爆炸〕選單，2026-12-31）
     static const TArray<FName>& ElementOptions();   // metal, wood, water, fire, earth, ice, wind, light, dark, thunder, poison
     // 還用選單換回舊編號的合併刻印：〔詠唱〕yellow_chant（輸入／發聲）、〔宣告窗口〕blue_declare_window（縮短／拉長，限制型與否不同）。
     // 其餘（連續傷害、持續傷害、無視防禦／抗性、技能奪取／複製、負面代價、多段發動、開關切換）已改成多參數刻印（EngraveParams.h）。

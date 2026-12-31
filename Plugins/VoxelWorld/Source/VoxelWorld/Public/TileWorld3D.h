@@ -80,7 +80,10 @@ public:
     void             DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason = EDestroyReason::Mining);
     // Strength＜0＝舊行為（不看材質抗爆）；Strength≥0＝門檻語意：某格的有效強度 ＝ Strength × (1 − 0.5 × 距離÷半徑)，
     // 要 ≥ 該材質的 BlastResistance 才會被破壞（2026-12-25；docs/設定-現象.md 抗爆）。
-    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f, float Strength = -1.f);
+    // OutDestroyed 不為空時：把被破壞的 tile（座標＋原材質）回報給呼叫端，且**不**觸發 OnExplodeComplete
+    // （呼叫端自己負責分塊與生成碎塊；地形破裂計畫 plan-terrain-fracture.md T2）
+    void             Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance = 1.f, float Strength = -1.f,
+                             TArray<TPair<FIntVector, EMaterialType>>* OutDestroyed = nullptr);
 
     // --- 材質臨時屬性覆蓋（2026-12-25）---
     // 對單一格套用臨時覆蓋，DurationSec 秒後自動還原。

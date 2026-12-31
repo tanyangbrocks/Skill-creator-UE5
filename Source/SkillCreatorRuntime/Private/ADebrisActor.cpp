@@ -8,6 +8,8 @@
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "FCombatResolver.h"
+#include "TerrainFracture.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ADebrisActor::ADebrisActor()
 {
@@ -57,6 +59,30 @@ void ADebrisActor::LaunchImpulse(FVector VelocityCms)
     Mesh->AddImpulse(VelocityCms, NAME_None, /*bVelChange=*/true);
 }
 
+void ADebrisActor::SetNewFaceInfo(int32 InNewFaces, int32 InTiles)
+{
+    if (InNewFaces <= 0 || InTiles <= 0) return;
+    bHeat = true;
+    HeatAge = 0.f;
+    HeatWeight = FMath::Clamp(float(InNewFaces) / (6.f * float(InTiles)) * 3.f, 0.4f, 1.f);
+}
+
+void ADebrisActor::TickHeat(float DeltaTime)
+{
+    if (!bHeat || !Mesh) return;
+    static const TerrainFracture::FHeatStyle Style;   // 全材質共用的過渡外觀；之後有正式內部材質設計就換掉
+    HeatAge += DeltaTime;
+    const TerrainFracture::FHeatSample S = TerrainFracture::SampleHeat(Style, HeatAge);
+    if (!HeatMid) HeatMid = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+    if (HeatMid)
+    {
+        // 基本形狀材質的「Color」參數；亮度 >1 近似自發光（正式版改用專用發光材質參數）
+        const FLinearColor C = S.Color * (1.f + S.Intensity * HeatWeight);
+        HeatMid->SetVectorParameterValue(TEXT("Color"), C);
+    }
+    if (S.bFinal) bHeat = false;   // 焦黑後不再更新
+}
+
 bool ADebrisActor::CanPickup(FVector PlayerWorldPos) const
 {
     return FVector::DistSquared(GetActorLocation(), PlayerWorldPos) <= PickupRadius * PickupRadius;
@@ -85,6 +111,7 @@ void ADebrisActor::TickFlightImpact(float DeltaTime)
 void ADebrisActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    TickHeat(DeltaTime);   // 新裂面外觀（地形破裂碎塊才有）
 
     if (bBeingCarried)
     {

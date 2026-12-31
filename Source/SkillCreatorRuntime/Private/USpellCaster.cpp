@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "TerrainFracture.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UChainSubsystem.h"
@@ -107,14 +108,18 @@ void USpellCaster::BeginPlay()
     };
 }
 
-// 技能爆炸（2026-12-25 收攏到現象系統 UPhenomenonSubsystem::SpellExplosion）：地形（吃材質抗爆門檻）＋掉落物＋群體擊退。
-// KR＝擊退半徑（0＝與地形同一個半徑）。
-static void SpellBlast(UWorld* World, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f, const TArray<ICombatant*>* SkipKnockback = nullptr)
+void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius, FName Form, FVector DirTile, float Force)
 {
-    UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(World);
-    UE_LOG(LogTemp, Log, TEXT("[CastDiag] 技能爆炸：中心 tile=(%d,%d,%d)（X東西 Y深度 Z南北）半徑=%d tile=%.1f 格 擊退半徑=%.0f 係數P=%.2f 現象系統=%d"),
-           Center.X, Center.Y, Center.Z, Radius, Radius / (float)FMath::Max(1, WorldScale::GrainCurrent), KR, P, Ph ? 1 : 0);
-    if (Ph) Ph->SpellExplosion(Center, Radius, P, Upward, KR, SkipKnockback);
+    UWorld* W = GetWorld();
+    UPhenomenonSubsystem* Ph = W ? UPhenomenonSubsystem::Get(W) : nullptr;
+    if (!Ph) return;
+    if (M.ExplosionTier > 0)
+    {
+        using T = Phenomenon::EExplosionTier;
+        Ph->Explode(Center, M.ExplosionTier == 1 ? T::Small : (M.ExplosionTier == 2 ? T::Large : T::Huge), TArray<ESkillElementType>(), nullptr, /*bDestroyTerrain=*/true);
+    }
+    else if (M.bDestroyTerrain)
+        Ph->TerrainOnlyBlast(Center, Radius, Form, DirTile, Force);
 }
 
 ASkillCreatorCharacter* USpellCaster::GetOwnerCharacter() const
@@ -917,6 +922,10 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
                 if (!B.Attr.IsNone() && B.Pct > 0.f && B.Sec > 0.f) M.TempBoosts.Add(B);
             }
         }
+        else if (Id == "blast_small") M.ExplosionTier = FMath::Max(M.ExplosionTier, 1);   // 〔附加爆炸〕
+        else if (Id == "blast_large") M.ExplosionTier = FMath::Max(M.ExplosionTier, 2);
+        else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
+        else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
         else if (Id == "green_immunity")
         {
@@ -1637,7 +1646,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
     {
         if (Shape == "act_area_around")
         {
-            SpellBlast(GetWorld(), Origin, BaseR + 1, Knockback::ExplosionPByRadius(BaseR + 1), Knockback::ExplosionUpward);
+            GatedBlast(M, Origin, BaseR + 1);   // 預設不爆炸（2026-12-31）：要爆炸裝〔附加爆炸〕、要破壞地形裝〔可破壞地形〕
         }
         else if (Shape == "act_area_fan")
         {
@@ -1659,19 +1668,22 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
                     if (!TW->InBounds(tx, Origin.Y, tz)) continue;
                     if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) continue;
                     bRowBlocked = false;
-                    SpellBlast(GetWorld(), FGridPos(tx, Origin.Y, tz), 1, 0.f, 0.f);
+                    if (M.bDestroyTerrain && M.ExplosionTier == 0)   // 扇形每格一次：只有〔可破壞地形〕才逐格動地形；〔附加爆炸〕在迴圈後只爆一次，不逐格爆
+                        GatedBlast(M, FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bFire)  SpawnEffectTiles(VW, "fire",  FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bWater) SpawnEffectTiles(VW, "water", FGridPos(tx, Origin.Y, tz), 1);
                 }
                 if (bRowBlocked) break;
             }
+            if (M.ExplosionTier > 0)   // 〔附加爆炸〕：扇形中段爆一次
+                GatedBlast(M, FGridPos(Origin.X + FX * (FanRangeTiles / 2), Origin.Y, Origin.Z + FZ * (FanRangeTiles / 2)), 1);
         }
         else if (Shape == "act_area_distant")
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
             int32 dist = 16 * Grain + BaseR * 2;   // 16 遊戲單位（原本寫 16 tile＝1 m，Godot 沒有 Grain 時的數字；BaseR 已含 Grain）
-            SpellBlast(GetWorld(), FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist), BaseR + 2, Knockback::ExplosionPByRadius(BaseR + 2), Knockback::ExplosionUpward);
+            GatedBlast(M, FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist), BaseR + 2);
         }
         else if (Shape == "act_area_beam")
         {
@@ -1696,8 +1708,22 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
     ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
-void USpellCaster::TechniqueBlast(FGridPos Center, int32 Radius, float P, float Upward, float KR)
+void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR)
 {
+    // 戰技預設不爆炸（2026-12-31）：沒有〔附加爆炸〕就沒有爆炸帶來的擊退；只有〔可破壞地形〕時只動地形；傷害走 ApplyModsToNearbyEnemies，不受影響
+    if (M.ExplosionTier == 0)
+    {
+        if (M.bDestroyTerrain)
+        {
+            // 劍技等戰技：形式＝斬擊，方向＝施放者面向（水平，tile 座標 X／Z；與命中點偏移用同一組軸），力道＝戰技擊退力 P
+            FVector Fwd(1.f, 0.f, 0.f);
+            if (ISpellCasterHost* Host = GetHost()) Fwd = Host->HostForward();
+            const int32 FX = FMath::Abs(Fwd.X) >= FMath::Abs(Fwd.Z) ? (Fwd.X > 0 ? 1 : -1) : 0;
+            const int32 FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1 : -1) : 0;
+            GatedBlast(M, Center, Radius, TerrainFracture::FFormRegistry::Slash(), FVector(float(FX), 0.f, float(FZ)), P);
+        }
+        return;
+    }
     UWorld* W = GetWorld();
     ICombatant* Me = GetHostCombatant();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
@@ -1712,14 +1738,14 @@ void USpellCaster::TechniqueBlast(FGridPos Center, int32 Radius, float P, float 
             const float Dx = float(Q.X - Center.X), Dy = float(Q.Y - Center.Y), Dz = float(Q.Z - Center.Z);
             if (FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz) <= KRTiles) Reflectors.Add(C);
         }
-    SpellBlast(W, Center, Radius, P, Upward, KR, Reflectors.IsEmpty() ? nullptr : &Reflectors);
+    GatedBlast(M, Center, Radius);   // 已知限制：現象爆炸的群體擊退不排除「反射戰技」的目標，反射者會同時被推開並反彈（之後再收斂）
     // 反射攻擊（戰技）：這些目標沒被推開，改把同樣的擊退反彈給施放者（以那個目標為中心，把施放者推離）
     if (P > 0.f)
         for (ICombatant* C : Reflectors)
         {
             FKnockbackSpec Spec; Spec.ForceLevel = P; Spec.UpwardCoef = Upward;
-            const FGridPos Q = C->GetPosition(), M = Me->GetPosition();
-            const float Dx = float(M.X - Q.X), Dy = float(M.Y - Q.Y), Dz = float(M.Z - Q.Z);
+            const FGridPos Q = C->GetPosition(), MePos = Me->GetPosition();
+            const float Dx = float(MePos.X - Q.X), Dy = float(MePos.Y - Q.Y), Dz = float(MePos.Z - Q.Z);
             const float Dist = FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
             FCombatResolver::ApplyGroupKnockback(TArray<ICombatant*>{ Me }, Q, FMath::Max(KRTiles, Dist + 1.f), Spec);
         }
@@ -1755,7 +1781,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TechniqueBlast(Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            TechniqueBlast(M, Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
@@ -1764,7 +1790,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             const int32 PunchR = FMath::Max(1, R - G);
             const int32 Ofs    = ((bAtHitPoint ? 0 : 2) + Rep * 2) * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TechniqueBlast(Hit, PunchR, Knockback::TechniqueP, 0.f, FMath::Max(PunchR, 4 * G));
+            TechniqueBlast(M, Hit, PunchR, Knockback::TechniqueP, 0.f, FMath::Max(PunchR, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, PunchR);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, PunchR);
         }
@@ -1773,14 +1799,14 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             // TODO-STUB：防禦/反擊，暫以前方衝擊波佔位（對應 Godot SpellCaster.cs:755-759 同註解）
             const int32 Ofs = SlashOfs + Rep * 2 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TechniqueBlast(Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
+            TechniqueBlast(M, Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
         }
         // ── 舊武技技能因子（向後相容）────────────────────────────
         else if (TotemId == "technique_slash")
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-            TechniqueBlast(Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            TechniqueBlast(M, Hit, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Hit, R);
             if (M.bWater) SpawnEffectTiles(VW, "water", Hit, R);
         }
@@ -1800,7 +1826,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         {
             const int32 Ar = R + (2 + Rep) * G;
             FGridPos Center(Origin.X + FX*Rep*2*G, Origin.Y, Origin.Z + FZ*Rep*2*G);
-            TechniqueBlast(Center, Ar, Knockback::TechniqueP, 0.f, FMath::Max(Ar, 4 * G));
+            TechniqueBlast(M, Center, Ar, Knockback::TechniqueP, 0.f, FMath::Max(Ar, 4 * G));
             if (M.bFire)  SpawnEffectTiles(VW, "fire",  Center, Ar);
             if (M.bWater) SpawnEffectTiles(VW, "water", Center, Ar);
             if (!M.bWater && !M.bIce)
@@ -1827,7 +1853,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
             {
                 const int32 Ofs = (3 + c * 3) * G;
                 FGridPos Cp(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
-                TechniqueBlast(Cp, FMath::Max(1, R - c * G), Knockback::TechniqueP, 0.f, FMath::Max(R - c * G, 4 * G));
+                TechniqueBlast(M, Cp, FMath::Max(1, R - c * G), Knockback::TechniqueP, 0.f, FMath::Max(R - c * G, 4 * G));
             }
         }
     }
@@ -1898,7 +1924,7 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
         // 對應 Godot SpellProjectile.cs:114-116（runner.Submit 在命中點執行整個 spell）
         if (VW2) if (FTileWorld3D* TW2 = VW2->GetTileWorld())
-            SpellBlast(VW2->GetWorld(), FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), 0.f, 0.f);
+            GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
         if (WeakSelf.IsValid())
             WeakSelf->ApplyModsToNearbyEnemies(M, HitPos, VW2);
     };
@@ -1916,7 +1942,7 @@ void USpellCaster::ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelW
     else if (TotemId == "morph_flight")
     {
         if (FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr)
-            SpellBlast(GetWorld(), FGridPos(Origin.X, Origin.Y + 3, Origin.Z), 2, 0.f, 0.f);
+            GatedBlast(ReadMods(Slot), FGridPos(Origin.X, Origin.Y + 3, Origin.Z), 2);
     }
     else if (TotemId == "morph_invisible")
     {
@@ -2024,7 +2050,7 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     }
     else if (TotemId == "domain_terrain")
     {
-        SpellBlast(GetWorld(), Origin, 12, 0.f, 0.f);
+        GatedBlast(ReadMods(Slot), Origin, 12);
     }
     else if (TotemId == "domain_weather")
     {

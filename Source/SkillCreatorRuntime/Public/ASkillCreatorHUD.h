@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "UPlayerHUDWidget.h"
+#include "UiAnimator.h"
+#include "HudLayout.h"
 #include "PlacementShape.h"
 #include "EquipmentSlot.h"
 #include "MaterialType.h"
@@ -112,6 +114,14 @@ public:
     void StartThrowCharge();
     void FinishThrowCharge(ASkillCreatorCharacter* Char);  // 停止計時 + 投擲
 
+    // ── 版面與動畫（docs/plan-hud-ui-layout.md）──
+    FUiAnimator       Anim;
+    HudLayout::FResult Layout;        // 目前版面（設計像素）
+    void ApplyHudLayout();            // 依視窗大小重算並套用到環、小地圖、各面板
+    // 開關面板（有動畫）：Panel＝最外層 widget；面板本體（第一個子項）才是被補間的對象
+    void SetPanelOpen(class UUserWidget* Panel, bool bOpen, EUiAnimKind Kind, FVector2D SlideOffset = FVector2D::ZeroVector);
+    virtual void Tick(float DeltaSeconds) override;
+
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     // 面板開著（只給介面輸入模式）時，把「開關面板的按鍵」轉給玩家控制器，其他按鍵不動
@@ -123,6 +133,7 @@ public:
     virtual void DrawHUD() override;
 
 private:
+    FIntPoint LastViewportSize = FIntPoint::ZeroValue;
     // ARC-1：投擲充電中旗標，StartThrowCharge 設 true，FinishThrowCharge 清 false
     bool bIsChargingThrow = false;
     void DrawThrowArc();  // ARC-2：DrawHUD() 呼叫，充電期間繪製拋物線預覽

@@ -1,4 +1,5 @@
 #pragma once
+#include "HudLayout.h"
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/ProgressBar.h"
@@ -99,6 +100,9 @@ public:
 
     // 死亡遮罩
     void ShowDeathScreen(bool bVisible);
+
+    // HUD 版面（docs/plan-hud-ui-layout.md U2）：HP/MP 環與小地圖同大小、離邊緣等距
+    void ApplyHudLayout(const HudLayout::FResult& L);
 
     // GameMode 綁定此 delegate，死亡遮罩「重生」按鈕按下後觸發
     FSimpleDelegate OnRespawnRequested;
@@ -227,6 +231,7 @@ public:
     void UpdateMinimap(class UMapComponent* Map);
 private:
     UPROPERTY() TObjectPtr<class UImage> MinimapImage;
+    UPROPERTY() TObjectPtr<class UBorder> MinimapCircleRef;   // 版面用（ApplyHudLayout 改大小與圓角）
     UPROPERTY() TObjectPtr<class UTexture2D> MinimapTex;
     static constexpr int32 MinimapPx = 80;
     void BuildDeathScreenOverlay(UCanvasPanel* Root);

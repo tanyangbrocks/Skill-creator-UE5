@@ -42,6 +42,7 @@ public:
 
 protected:
     virtual void NativeOnInitialized() override;
+    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
     // ── 頁面枚舉 ────────────────────────────────────────────────────
@@ -60,6 +61,15 @@ private:
     EPage LastTabPage  = EPage::Stats;   // 返回鍵要回到哪個 Tab
 
     void SwitchPage(EPage Page);
+    void ApplyPageContent(EPage Page);   // 換內容（淡出到一半時才呼叫）
+
+    // 頁籤切換動畫（docs/plan-hud-ui-layout.md U6）：頁籤底線左右滑到新頁籤（0.2 秒）；內容淡出再淡入（各 0.06 秒）
+    EPage PrevPageForSlide = EPage::Stats;
+    EPage PendingPage = EPage::Stats;
+    int32 FadePhase = 0;          // 0＝沒在淡；1＝淡出；2＝淡入
+    float FadeT = 0.f;
+    int32 SlideIdx = -1;          // 正在滑動的頁籤底線
+    float SlideT = 0.f, SlideFromX = 0.f;
     void UpdateTabHighlight();
 
     // ── 頂部列：一般模式（Tab + 圓鈕） ─────────────────────────────

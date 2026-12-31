@@ -35,6 +35,10 @@ public:
 
     void Refresh(const UInventoryComponent* Inv);
 
+    // HUD 版面（docs/plan-hud-ui-layout.md U4）：面板放到指定矩形（設計像素），格子改成橫列重排
+    // （Cols×Rows、正方形格子 Cell，置中；標題列在上方；原本的「熱鍵欄／背包」兩個小標籤隱藏）
+    void ApplyLayoutRect(FVector2D Pos, FVector2D Size, int32 InCols, int32 InRows, float Cell, float HeaderH);
+
     // 顯示懸停提示（由 ASkillCreatorHUD 控制）
     void ShowFloatTooltip(const FString& Text, FVector2D ScreenPos);
     void HideFloatTooltip();
@@ -49,6 +53,9 @@ protected:
     virtual FReply NativeOnMouseButtonUp(const FGeometry& Geo, const FPointerEvent& Ev) override;
 
 private:
+    // 版面用（NativeOnInitialized 建立時記下）
+    TObjectPtr<class UCanvasPanelSlot> PanelSlotRef = nullptr;
+    TObjectPtr<UTextBlock> TitleLabelRef = nullptr, HotLabelRef = nullptr, BagLabelRef = nullptr;
     // 30 格
     TArray<TObjectPtr<UBorder>>    SlotBorders;
     TArray<TObjectPtr<UBorder>>    IconBorders;

@@ -939,7 +939,8 @@ bool FTileWorld3D::HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType 
 // Gameplay 操作
 // ============================================================
 
-void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance, float Strength)
+void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Chance, float Strength,
+                           TArray<TPair<FIntVector, EMaterialType>>* OutDestroyed)
 {
     TMap<EMaterialType, int32> DestroyedByMat;
 
@@ -960,13 +961,14 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
                 if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) continue;
             }
             DestroyedByMat.FindOrAdd(Mat)++;
+            if (OutDestroyed) OutDestroyed->Emplace(FIntVector(wx, wy, wz), Mat);
             DestroyTile(wx, wy, wz, EDestroyReason::Explosion);
             if (Rng.FRand() < 0.3f && wy > 0)
                 SetFire(wx, wy-1, wz);
         }
     }
 
-    if (OnExplodeComplete && DestroyedByMat.Num() > 0)
+    if (!OutDestroyed && OnExplodeComplete && DestroyedByMat.Num() > 0)
         OnExplodeComplete(FIntVector(cx, cy, cz), DestroyedByMat);
 }
 
