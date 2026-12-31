@@ -289,6 +289,11 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestEqual(TEXT("增益選單 2 項"), FNodeContentLowering::BuffOptions().Num(), 2);
         TestTrue(TEXT("增益：霸體 → green_super_armor"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("SuperArmor")), Id, Err) && Id == FName(TEXT("green_super_armor")));
         TestTrue(TEXT("增益：無敵 → green_invincible"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Invincible")), Id, Err) && Id == FName(TEXT("green_invincible")));
+        TestTrue(TEXT("附加爆炸：小 → blast_small"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_explosion"), 0.f, TEXT("Small")), Id, Err) && Id == FName(TEXT("blast_small")));
+        TestTrue(TEXT("附加爆炸：超大 → blast_huge"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_explosion"), 0.f, TEXT("Huge")), Id, Err) && Id == FName(TEXT("blast_huge")));
+        TestFalse(TEXT("附加爆炸：不在選單的值失敗"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_explosion"), 0.f, TEXT("Tiny")), Id, Err));
+        TestTrue(TEXT("可破壞地形：固定 6 點、無參數"), FTotemLibrary::FindEngraving(FName(TEXT("green_destroy_terrain"))) && FTotemLibrary::FindEngraving(FName(TEXT("green_destroy_terrain")))->BaseCost == 6);
+        TestTrue(TEXT("附加爆炸成本：小 4／大 8／超大 14"), FTotemLibrary::FindEngraving(FName(TEXT("blast_small")))->BaseCost == 4 && FTotemLibrary::FindEngraving(FName(TEXT("blast_large")))->BaseCost == 8 && FTotemLibrary::FindEngraving(FName(TEXT("blast_huge")))->BaseCost == 14);
         TestFalse(TEXT("增益：不在選單的值失敗（狀態不能放進增益）"), FNodeContentLowering::ResolveModifier(Mod(TEXT("attach_buff"), 2.f, TEXT("Stun")), Id, Err));
         FModifierEntry Tg = Mod(TEXT("attach_buff"), 0.f, TEXT("Flight")); Tg.Params.Add(TEXT("target"), TEXT("self_allies")); Tg.Params.Add(TEXT("radius"), TEXT("12"));
         TestTrue(TEXT("增益對象選「自己與周圍非敵對實體」、範圍 12 格可解析"), FNodeContentLowering::ResolveModifier(Tg, Id, Err));

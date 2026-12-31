@@ -227,6 +227,9 @@ private:
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
+        // 地形與爆炸（2026-12-31 docs/plan-臨時-技能爆炸與地形開關.md）：〔附加爆炸〕選的類型 0＝無／1 小／2 大／3 超大；〔可破壞地形〕
+        int32 ExplosionTier = 0;
+        bool  bDestroyTerrain = false;
         // 臨時強化（綠）：(屬性鍵, 增加比例 0～1, 持續秒數)；結算時給施法者自己
         struct FTempBoost { FName Attr; float Pct = 0.f; float Sec = 0.f; };
         TArray<FTempBoost> TempBoosts;
@@ -337,7 +340,9 @@ private:
     void ExecuteZone(const FSpellSlot& Slot, FGridPos Origin);
     // 無效化堆疊外的範圍
     // 戰技的衝擊波：有〔反射攻擊（戰技）〕的敵對目標不吃擊退，改把擊退反彈給施放者（推離那個目標）
-    void TechniqueBlast(FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f);
+    void TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f);
+    // 技能動作的爆炸／地形破壞（預設都不爆炸、不破壞地形）：有〔附加爆炸〕→現象爆炸（傷害、擊退、掉落物摧毀、地形）；只有〔可破壞地形〕→只動地形；都沒有→什麼都不做
+    void GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius);
     bool  bInTechnique = false, bReflectingTechnique = false;   // 反射攻擊（戰技）：戰技執行中、正在反彈中（避免無限反彈）
     float NextAttackNegateLeft = 0.f;          // >0：下一次會造成傷害的技能直接失敗
     static constexpr float NextAttackNegateSec = 10.f;   // 【我補的】旗標沒用到就消失的秒數

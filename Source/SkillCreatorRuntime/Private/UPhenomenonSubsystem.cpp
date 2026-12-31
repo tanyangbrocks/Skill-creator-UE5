@@ -186,6 +186,16 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
              Center, Radius, FColor::Orange);
 }
 
+void UPhenomenonSubsystem::TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles)
+{
+    UWorld* W = GetWorld();
+    if (!W || RadiusTiles <= 0) return;
+    const EExplosionTier Tier = TierByRadius(static_cast<float>(RadiusTiles));
+    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
+        if (FTileWorld3D* TW = VW->GetTileWorld())
+            TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, ExplosionStrength(Tier));
+}
+
 void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles, const TArray<ICombatant*>* SkipKnockback)
 {
     UWorld* W = GetWorld();

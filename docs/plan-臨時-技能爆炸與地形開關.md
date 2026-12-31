@@ -1,6 +1,6 @@
 # 臨時計畫：技能爆炸改為可選（附加爆炸）
 
-> 建立：2026-12-29　狀態：**只有計畫，未動工**。與碎片、地形破裂直接相關的部分放在 `docs/plan-terrain-fracture.md` §七；這份只放「爆炸本身」的設計。
+> 建立：2026-12-29　狀態：**E1／E2 已寫（2026-12-31），未編譯未實測**。與碎片、地形破裂直接相關的部分放在 `docs/plan-terrain-fracture.md` §七；這份只放「爆炸本身」的設計。
 
 ## 一、你定下的規則【已定】
 1. 新增修飾刻印〔附加爆炸〕，選單可選爆炸類型。
@@ -44,3 +44,14 @@
 | E1 | 新增刻印〔附加爆炸〕與選單、成本、編譯器輸出爆炸動作＋測試 |
 | E2 | 把 §二 各處的預設爆炸拿掉（改成只在有〔附加爆炸〕時爆炸）；同時檢查 NPC 範本技能 |
 | E3 | 與 `plan-terrain-fracture.md` §七 的地形開關對接，打包版實測 |
+
+## 六、實作紀錄（2026-12-31，已寫、未編譯未實測）
+- E1：新增修飾刻印 `green_destroy_terrain`（綠、固定 6 點）與合併選單刻印 `attach_explosion`（紅；選項 Small／Large／Huge → `blast_small／large／huge`，成本 4／8／14）。`FNodeContentLowering::ExplosionOptions()`、`ResolveModifier`、面板目錄（`SkEdEngineCatalog`）已接；面板沿用 `attach_` 前綴自動歸紅色。刻印總數 137 → 141（測試已改）。
+- E2：`USpellCaster` 新增 `FSpellMods::ExplosionTier／bDestroyTerrain` 與 `GatedBlast`。舊的 `SpellBlast` 已移除，範圍（身邊、扇形、遠處）、戰技（`TechniqueBlast` 多一個 `M` 參數）、投射物命中、變形飛行、領域地形現在**預設不爆炸、不破壞地形**：
+  - 有〔附加爆炸〕→ 走 `UPhenomenonSubsystem::Explode`（傷害、群體擊退、摧毀掉落物、地形，地形半徑有上限）；
+  - 只有〔可破壞地形〕→ 新增的 `UPhenomenonSubsystem::TerrainOnlyBlast`，只動地形（吃抗爆門檻），沿用原本各動作的半徑；
+  - 都沒有 → 什麼都不做。
+- 扇形：〔附加爆炸〕只在扇形中段爆一次（不逐格爆）；〔可破壞地形〕才逐格動地形。
+- **已知限制**：①爆炸的半徑由類型決定（小／大／超大＝現象系統分級），不再跟技能威力縮放；②現象爆炸的群體擊退不排除「反射戰技」的目標，反射者會同時被推開並反彈；③爆炸傷害為無元素的能量傷害，不帶技能附加的元素；④技能元素效果（燃燒／水格）不受影響；⑤〔附加爆炸〕與〔可破壞地形〕的圖示尚未生成（會用預設圖示，見 `docs/圖示清單-待生成.md`）。
+- 待檢查：NPC 範本技能（`NPCSpellTemplates.cpp`）若依賴爆炸帶出的擊退／地形破壞，現在不再有。
+- 還沒做：E3 與地形事件（`plan-terrain-fracture.md` §七）對接；基礎動作重攻擊／蓄力預設可破壞地形（屬碎片計畫）。
