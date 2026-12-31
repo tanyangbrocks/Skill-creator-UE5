@@ -37,6 +37,8 @@ public:
 
 private:
     UAudioComponent* PlayInternal(FName Id, const FVector* Loc);
+    /** 播放清單的一首播完：接下一首（只處理目前這個音樂元件，被停掉或淡出的不理） */
+    void OnMusicFinished(UAudioComponent* Comp);
     USoundBase* PickSound(FName Id, const FSoundEntry& Entry);
     float EffectiveVolume(EAudioBus Bus) const;
     void  ApplyMusicVolume();
@@ -50,6 +52,8 @@ private:
     UPROPERTY() TObjectPtr<UAudioComponent> MusicComp;
     UPROPERTY() TObjectPtr<UAudioComponent> FadingOutComp;
     FName  CurrentMusicId;
+    FName  PlaylistId;       // 目前輪播的清單 Id；換成別的 Id 才從第一首重來
+    int32  PlaylistIndex = 0;
     float  CurrentMusicBaseVol = 1.f;   // 該曲目本身的音量（未乘匯流排與主音量）
 
     TMap<FName, double> LastPlayTime;

@@ -31,6 +31,8 @@ struct SKILLCREATORRUNTIME_API FSoundEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float VolumeMax = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchMin = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchMax = 1.f;
+    /** 音樂播放清單：true＝Sounds 依序播放（每首不循環，播完接下一首，最後一首接回第一首，無限輪播）；false＝Sounds 是隨機變體。只有音樂匯流排的 Id 用得到 */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bPlaylist = false;
     /** 同一 Id 的最短重播間隔（秒），0＝不限制 */
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float MinIntervalSec = 0.f;
     /** 3D 音效才需要，選填 */

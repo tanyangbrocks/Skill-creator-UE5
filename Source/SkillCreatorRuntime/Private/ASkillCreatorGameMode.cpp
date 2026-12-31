@@ -1,5 +1,6 @@
 #include "ASkillCreatorGameMode.h"
 #include "UGameClockSubsystem.h"
+#include "UAudioSubsystem.h"
 #include "ASkillCreatorCharacter.h"
 #include "ASkillCreatorHUD.h"
 #include "ASkillCreatorPlayerController.h"
@@ -170,6 +171,9 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
         Clock->SetTicks(World.ElapsedTicks);
         Clock->ResumeClock();
     }
+
+    // 白天草原音樂（兩首輪播循環）。目前不分生態域與晝夜，先固定放這條；之後再依時間／環境切換。登記表沒有這個 Id 時只會印警告
+    if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld())) Audio->PlayMusic(FName("Music.Grassland.Day"), 3.f);
 
     SpawnWorldAndMobs(World.Seed, World.Id);
 

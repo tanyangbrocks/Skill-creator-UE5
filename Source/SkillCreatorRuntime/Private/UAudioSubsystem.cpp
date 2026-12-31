@@ -134,7 +134,7 @@ USoundBase* UAudioSubsystem::PickSound(FName Id, const FSoundEntry& Entry)
         if (!WarnedIds.Contains(Id)) { WarnedIds.Add(Id); UE_LOG(LogTemp, Warning, TEXT("[Audio] Id=%s 沒有任何音檔（Sounds 空或全為 null）"), *Id.ToString()); }
         return nullptr;
     }
-    const int32 Pick = Valid[FMath::RandRange(0, Valid.Num() - 1)];
+    const int32 Pick = Entry.bPlaylist ? Valid[PlaylistIndex % Valid.Num()] : Valid[FMath::RandRange(0, Valid.Num() - 1)];
     USoundBase* S = Entry.Sounds[Pick].LoadSynchronous();
     if (!S && !WarnedIds.Contains(Id))
     {
@@ -218,16 +218,17 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         UE_LOG(LogTemp, Warning, TEXT("[Audio] PlayMusic 失敗 id=%s entry=%s world=%s"), *Id.ToString(), Entry ? TEXT("OK") : TEXT("NONE"), World ? TEXT("OK") : TEXT("NONE"));
         return;
     }
+    if (Entry->bPlaylist && PlaylistId != Id) { PlaylistId = Id; PlaylistIndex = 0; }
     USoundBase* Sound = PickSound(Id, *Entry);
     if (!Sound) return;
 
-    // 上一次還在淡出的直接停掉，目前這首改成淡出
+    // 上一次還在淡出的直接停掉，目前這首改成淡出（先把 MusicComp 清掉再停，避免 Stop 觸發的播完事件被當成「播完要接下一首」）
     if (FadingOutComp) { FadingOutComp->Stop(); FadingOutComp = nullptr; }
-    if (MusicComp)
+    if (UAudioComponent* Old = MusicComp)
     {
-        if (FadeSec > 0.f) { MusicComp->FadeOut(FadeSec, 0.f); FadingOutComp = MusicComp; }
-        else MusicComp->Stop();
         MusicComp = nullptr;
+        if (FadeSec > 0.f) { Old->FadeOut(FadeSec, 0.f); FadingOutComp = Old; }
+        else Old->Stop();
     }
 
     CurrentMusicBaseVol = FMath::FRandRange(FMath::Min(Entry->VolumeMin, Entry->VolumeMax), FMath::Max(Entry->VolumeMin, Entry->VolumeMax));
@@ -238,25 +239,45 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
             if (USoundClass* C = SC->LoadSynchronous()) Comp->SoundClassOverride = C;
         if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
+        if (Entry->bPlaylist) Comp->OnAudioFinishedNative.AddUObject(this, &UAudioSubsystem::OnMusicFinished);
     }
     MusicComp = Comp;
     CurrentMusicId = Id;
-    UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic id=%s sound=%s vol=%.2f fade=%.1fs comp=%s"), *Id.ToString(), *Sound->GetName(), Vol, FadeSec, Comp ? TEXT("OK") : TEXT("NULL"));
+    UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic id=%s sound=%s vol=%.2f fade=%.1fs playlist=%d 第%d首 loop=%d comp=%s"), *Id.ToString(), *Sound->GetName(), Vol, FadeSec,
+           Entry->bPlaylist ? 1 : 0, PlaylistIndex, Sound->IsLooping() ? 1 : 0, Comp ? TEXT("OK") : TEXT("NULL"));
+    if (Entry->bPlaylist && Sound->IsLooping())
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] 播放清單 %s 的音檔 %s 設成循環，播不完所以不會換下一首；匯入腳本應把清單音檔的 looping 關掉"), *Id.ToString(), *Sound->GetName());
+}
+
+void UAudioSubsystem::OnMusicFinished(UAudioComponent* Comp)
+{
+    if (!Comp || Comp != MusicComp || CurrentMusicId.IsNone()) return;
+    const FName Id = CurrentMusicId;
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
+    if (!Entry || !Entry->bPlaylist) return;
+    MusicComp = nullptr;
+    CurrentMusicId = NAME_None;   // 讓 PlayMusic 不會把它當成「已在播放」略過
+    ++PlaylistIndex;
+    UE_LOG(LogTemp, Log, TEXT("[Audio] 清單 %s 播完一首，接第 %d 首（共 %d 檔，循環）"), *Id.ToString(), PlaylistIndex, Entry->Sounds.Num());
+    PlayMusic(Id, 1.5f);
 }
 
 void UAudioSubsystem::StopMusic(float FadeSec)
 {
     if (!MusicComp) { UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic：目前沒有音樂")); return; }
-    if (FadeSec > 0.f)
-    {
-        if (FadingOutComp) FadingOutComp->Stop();
-        MusicComp->FadeOut(FadeSec, 0.f);
-        FadingOutComp = MusicComp;
-    }
-    else MusicComp->Stop();
+    UAudioComponent* Old = MusicComp;
     UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic id=%s fade=%.1fs"), *CurrentMusicId.ToString(), FadeSec);
     MusicComp = nullptr;
     CurrentMusicId = NAME_None;
+    PlaylistId = NAME_None;
+    if (FadeSec > 0.f)
+    {
+        if (FadingOutComp) FadingOutComp->Stop();
+        Old->FadeOut(FadeSec, 0.f);
+        FadingOutComp = Old;
+    }
+    else Old->Stop();
 }
 
 void UAudioSubsystem::LogAllIds() const
