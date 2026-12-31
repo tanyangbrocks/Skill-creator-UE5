@@ -267,5 +267,9 @@
  "sub:特殊": "SkEd_265",
  "sub:改造": "SkEd_266",
  "mod:attach_buff:專注": "SkEd_267",
- "mod:green_reflect_atk": "SkEd_268"
+ "mod:green_reflect_atk": "SkEd_268",
+ "mod:green_call_container": "SkEd_269",
+ "act_attach_mark": "SkEd_270",
+ "flow_proj_split": "SkEd_271",
+ "flow_proj_wait_hit": "SkEd_272"
 }
