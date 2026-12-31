@@ -1,6 +1,6 @@
 # 地形破裂計畫（體素裂開、碎塊飛出）
 
-> 建立：2026-12-29　狀態：**只有計畫，未動工**（2026-12-29 你提出；方向已與你討論）
+> 建立：2026-12-29　狀態：**T1／T2／T3 已寫（2026-12-31），未編譯未實測；T4 等電腦端**（2026-12-29 你提出；方向已與你討論）
 > 關聯：`docs/plan-debris-fragment.md`（現有碎塊／碎片系統，本計畫重用其公式）、`docs/plan-chaos-physics-item.md`
 
 ---
@@ -195,3 +195,10 @@
 3. 只做**自發光**，不做點光源。
 4. 撿起的碎片**不**帶燒過狀態。
 5. 定位：這是**過渡手段**——目前 grain 被炸開成許多 tile 後，不知道裂開的內部該套什麼材質，先用「燒紅→焦黑」統一處理。之後有正式的內部材質設計（依材質各自的斷面、內部紋理）就取代它，所以 `FFractureHeatStyle` 保持獨立、可整個關掉或換掉，不要讓其他系統依賴它。依材質覆蓋的欄位先預留不填。
+
+## 十、實作紀錄（2026-12-31，已寫、未編譯未實測）
+- **T1（純函數，`SkillCreatorCore`）**：`TerrainFracture.h/.cpp`——`FImpact`、形式資料表 `FFormRegistry`（explosion／slash／crush／impact／mining，`ResolveMode` Volume／Explicit）、`Solve`（依材質分組、塊數＝1＋Floor(0.25×力道×脆性)、種子沿力方向拉長、每 tile 歸最近種子、算新裂面遮罩、質量、飛行速度 格/秒）、`SampleHeat`（§九外觀時間線）。測試：`TerrainFractureTests.cpp`（`SkillCreatorCore.TerrainFracture.Solve／NewFaces／Heat`）。
+- **T2**：`UTerrainImpactSubsystem::SubmitVolume`（Runtime）→ `FTileWorld3D::Explode(..., OutDestroyed)`（傳了 `OutDestroyed` 就不發舊的聚合回呼，避免雙重碎塊）→ `Solve` → `UDroppedItemManager::SpawnFragmentDebris`（每塊各自套用碎片公式；**材質單位已改為 1 格見方**；亂數與四捨五入保留；全場上限 200，超過最舊的先消失）。碎塊 `ADebrisActor::SetNewFaceInfo` ＋ `TickHeat`：新裂面外觀（整顆色調近似，見限制）。`[TerrainImpact]` log 一行含形式、tile 數、碎塊數、新裂面數、耗時。
+- **T3**：爆炸（現象 `Explode`、`SpellExplosion`、`TerrainOnlyBlast`）全部改走子系統；劍技等戰技只動地形時送「斬擊」形式與面向方向、力道＝戰技 P；投射物命中送「衝擊」；**重攻擊、蓄力攻擊預設可破壞地形**（`ASkillCreatorCharacter::ImpactTerrainMelee`，形式＝衝擊，地形半徑＝攻擊半徑 0.75，抗爆強度：重攻擊＝小、蓄力過半＝大；數字是我補的）。
+- **已知限制**：①新裂面只能整顆碎塊近似色調（現在的碎塊 mesh 是單一球形，不能逐面上色），逐面遮罩資料（`NewFaceMasks`）已算好備用；②**煙還沒做**（需要粒子資產，屬美術資產，電腦端或之後補）；③發光用基本形狀材質的 `Color` 參數亮度 >1 近似，正式版要專用發光材質；④挖掘維持原路徑（§8.4）；⑤合併同幀事件、分幀預算尚未實作（扇形每格仍各自送一次，只有〔可破壞地形〕時才會，且半徑 1）；⑥碎塊飛行速度與碎塊數的常數（0.25、速度 1.0 格/秒每力道、2～30 格/秒夾制、偏上 0.35、12 塊）都是我補的，要實測調整；⑦舊的 `OnExplodeComplete` 路徑仍保留給其他來源。
+- **T4（電腦端）**：關 Editor 一般 Build（改了 `.h`）→ 跑 `SkillCreatorCore.TerrainFracture.*` → 打包版實測：各種爆炸、戰技（只裝〔可破壞地形〕）、重攻擊、蓄力攻擊；看 `[TerrainImpact]` log 與碎塊手感。

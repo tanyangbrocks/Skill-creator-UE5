@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "TerrainFracture.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UChainSubsystem.h"
@@ -107,7 +108,7 @@ void USpellCaster::BeginPlay()
     };
 }
 
-void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius)
+void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius, FName Form, FVector DirTile, float Force)
 {
     UWorld* W = GetWorld();
     UPhenomenonSubsystem* Ph = W ? UPhenomenonSubsystem::Get(W) : nullptr;
@@ -118,7 +119,7 @@ void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius
         Ph->Explode(Center, M.ExplosionTier == 1 ? T::Small : (M.ExplosionTier == 2 ? T::Large : T::Huge), TArray<ESkillElementType>(), nullptr, /*bDestroyTerrain=*/true);
     }
     else if (M.bDestroyTerrain)
-        Ph->TerrainOnlyBlast(Center, Radius);
+        Ph->TerrainOnlyBlast(Center, Radius, Form, DirTile, Force);
 }
 
 ASkillCreatorCharacter* USpellCaster::GetOwnerCharacter() const
@@ -1648,7 +1649,15 @@ void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Ra
     // 戰技預設不爆炸（2026-12-31）：沒有〔附加爆炸〕就沒有爆炸帶來的擊退；只有〔可破壞地形〕時只動地形；傷害走 ApplyModsToNearbyEnemies，不受影響
     if (M.ExplosionTier == 0)
     {
-        if (M.bDestroyTerrain) GatedBlast(M, Center, Radius);
+        if (M.bDestroyTerrain)
+        {
+            // 劍技等戰技：形式＝斬擊，方向＝施放者面向（水平，tile 座標 X／Z；與命中點偏移用同一組軸），力道＝戰技擊退力 P
+            FVector Fwd(1.f, 0.f, 0.f);
+            if (ISpellCasterHost* Host = GetHost()) Fwd = Host->HostForward();
+            const int32 FX = FMath::Abs(Fwd.X) >= FMath::Abs(Fwd.Z) ? (Fwd.X > 0 ? 1 : -1) : 0;
+            const int32 FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1 : -1) : 0;
+            GatedBlast(M, Center, Radius, TerrainFracture::FFormRegistry::Slash(), FVector(float(FX), 0.f, float(FZ)), P);
+        }
         return;
     }
     UWorld* W = GetWorld();
@@ -1851,7 +1860,7 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
         // 對應 Godot SpellProjectile.cs:114-116（runner.Submit 在命中點執行整個 spell）
         if (VW2) if (FTileWorld3D* TW2 = VW2->GetTileWorld())
-            GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)));
+            GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
         if (WeakSelf.IsValid())
             WeakSelf->ApplyModsToNearbyEnemies(M, HitPos, VW2);
     };

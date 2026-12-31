@@ -3,6 +3,9 @@
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
 #include "ADebrisActor.h"
+#include "UTerrainImpactSubsystem.h"
+#include "TerrainFracture.h"
+#include "Phenomenon.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UCharacterStateComponent.h"
@@ -2700,6 +2703,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
         auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
         AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
+        ImpactTerrainMelee(Center, Radius, Knockback::ChargedAttackP(ChargeRatio), /*bLarge=*/ChargeRatio >= 0.5f);   // 蓄力攻擊預設可破壞地形（2026-12-29）
         const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
@@ -2732,6 +2736,23 @@ void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P, bo
     FCombatResolver::ApplyKnockback(*Target, Spec);
 }
 
+void ASkillCreatorCharacter::ImpactTerrainMelee(const FVector& CenterCm, float RadiusCm, float Force, bool bLarge)
+{
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(W);
+    if (!VW || !TI) return;
+    const FGridPos C = WorldScale::WorldToTile(CenterCm, VW->WorldHeight);
+    TerrainFracture::FImpact I;
+    I.Center    = FIntVector(C.X, C.Y, C.Z);
+    const FVector F = GetActorForwardVector();
+    I.Direction = FVector(F.X, -F.Z, F.Y);   // UE 世界 → tile 座標（X→X、Z→-Y、Y→Z）
+    I.Force     = Force;
+    I.FormId    = TerrainFracture::FFormRegistry::Impact();
+    const int32 RadiusTiles = FMath::Max(1, FMath::RoundToInt(RadiusCm * 0.75f / WorldScale::TileSizeCm));
+    TI->SubmitVolume(I, RadiusTiles, Phenomenon::ExplosionStrength(bLarge ? Phenomenon::EExplosionTier::Large : Phenomenon::EExplosionTier::Small));
+}
+
 void ASkillCreatorCharacter::PerformHeavyAttack()
 {
     bChargingAttack   = false;
@@ -2751,6 +2772,7 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
     auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
 
     AMirrorImageActor::DestroyInRadius(GetWorld(), Center, Radius, this);
+    ImpactTerrainMelee(Center, Radius, Knockback::HeavyAttackP, /*bLarge=*/false);   // 重攻擊預設可破壞地形（2026-12-29）
     const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);  // 攻擊力懲罰＋身上元素併入克制
     const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())

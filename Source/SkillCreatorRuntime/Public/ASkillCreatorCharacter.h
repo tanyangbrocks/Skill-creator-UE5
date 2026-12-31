@@ -207,6 +207,9 @@ public:
     void StartChargingAttack();
     void ReleaseAttack();
     void PerformHeavyAttack();
+    // 重攻擊／蓄力攻擊預設可破壞地形（2026-12-29 你定案；plan-terrain-fracture.md §七）：送地形衝擊事件（形式＝衝擊，方向＝面向）。
+    // Strength 分級：true＝大（蓄力過半）、false＝小。地形半徑取攻擊半徑的 0.75（我補的，待確認）。
+    void ImpactTerrainMelee(const FVector& CenterCm, float RadiusCm, float Force, bool bLarge);
     void CancelAttack();
     bool  IsChargingAttack() const { return bChargingAttack; }
     float GetChargeTime()    const { return AttackChargeTimer; }

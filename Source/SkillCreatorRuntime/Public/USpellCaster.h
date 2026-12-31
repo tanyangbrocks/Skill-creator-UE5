@@ -342,7 +342,8 @@ private:
     // 戰技的衝擊波：有〔反射攻擊（戰技）〕的敵對目標不吃擊退，改把擊退反彈給施放者（推離那個目標）
     void TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR = 0.f);
     // 技能動作的爆炸／地形破壞（預設都不爆炸、不破壞地形）：有〔附加爆炸〕→現象爆炸（傷害、擊退、掉落物摧毀、地形）；只有〔可破壞地形〕→只動地形；都沒有→什麼都不做
-    void GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius);
+    // Form／DirTile／Force：只動地形時給地形破裂用（NAME_None＝爆炸；DirTile＝tile 座標的力方向；Force<0＝依半徑換算）
+    void GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius, FName Form = NAME_None, FVector DirTile = FVector::ZeroVector, float Force = -1.f);
     bool  bInTechnique = false, bReflectingTechnique = false;   // 反射攻擊（戰技）：戰技執行中、正在反彈中（避免無限反彈）
     float NextAttackNegateLeft = 0.f;          // >0：下一次會造成傷害的技能直接失敗
     static constexpr float NextAttackNegateSec = 10.f;   // 【我補的】旗標沒用到就消失的秒數

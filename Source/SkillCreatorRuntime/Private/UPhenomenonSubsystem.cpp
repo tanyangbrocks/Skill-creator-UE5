@@ -1,4 +1,6 @@
 #include "UPhenomenonSubsystem.h"
+#include "UTerrainImpactSubsystem.h"
+#include "TerrainFracture.h"
 #include "ICombatant.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
@@ -139,6 +141,26 @@ void UPhenomenonSubsystem::TickLavaDestroysDrops()
     for (ADroppedItemActor* A : Victims) A->Destroy();
 }
 
+// 地形破裂（plan-terrain-fracture.md T2／T3）：爆炸類的地形破壞統一送 UTerrainImpactSubsystem（分塊＋方向＋新裂面）
+static void SubmitTerrainImpact(UWorld* W, FGridPos Center, int32 RadiusTiles, float Strength, FName Form, const FVector& DirTile, float Force)
+{
+    if (!W || RadiusTiles <= 0) return;
+    TerrainFracture::FImpact I;
+    I.Center    = FIntVector(Center.X, Center.Y, Center.Z);
+    I.Direction = DirTile;
+    I.Force     = Force >= 0.f ? Force : Knockback::ExplosionPByRadius(static_cast<float>(RadiusTiles));
+    I.FormId    = Form.IsNone() ? TerrainFracture::FFormRegistry::Explosion() : Form;
+    if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(W))
+    {
+        TI->SubmitVolume(I, RadiusTiles, Strength);
+        return;
+    }
+    // 備援：找不到子系統就走舊路徑（單一碎塊）
+    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
+        if (FTileWorld3D* TW = VW->GetTileWorld())
+            TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, Strength);
+}
+
 void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const TArray<ESkillElementType>& Elements,
                                    ICombatant* ZeroDistanceTarget, bool bDestroyTerrain)
 {
@@ -148,9 +170,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
 
     // 1) 地形（吃材質抗爆門檻）＋掉落物
     if (bDestroyTerrain)
-        if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
-            if (FTileWorld3D* TW = VW->GetTileWorld())
-                TW->Explode(Center.X, Center.Y, Center.Z, FMath::RoundToInt(CapTerrainRadiusTiles(Radius)), 1.f, ExplosionStrength(Tier));   // 地形破壞半徑有上限（效能）
+        SubmitTerrainImpact(W, Center, FMath::RoundToInt(CapTerrainRadiusTiles(Radius)), ExplosionStrength(Tier), NAME_None, FVector::ZeroVector, ExplosionKnockbackP(Tier));   // 地形破壞半徑有上限（效能）
     DestroyDroppedItems(Center, Radius, ExplosionStrength(Tier));
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
@@ -186,14 +206,10 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
              Center, Radius, FColor::Orange);
 }
 
-void UPhenomenonSubsystem::TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles)
+void UPhenomenonSubsystem::TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles, FName Form, FVector DirTile, float Force)
 {
-    UWorld* W = GetWorld();
-    if (!W || RadiusTiles <= 0) return;
-    const EExplosionTier Tier = TierByRadius(static_cast<float>(RadiusTiles));
-    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
-        if (FTileWorld3D* TW = VW->GetTileWorld())
-            TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, ExplosionStrength(Tier));
+    if (RadiusTiles <= 0) return;
+    SubmitTerrainImpact(GetWorld(), Center, RadiusTiles, ExplosionStrength(TierByRadius(static_cast<float>(RadiusTiles))), Form, DirTile, Force);
 }
 
 void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles, const TArray<ICombatant*>* SkipKnockback)
@@ -201,9 +217,7 @@ void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, fl
     UWorld* W = GetWorld();
     if (!W || RadiusTiles <= 0) return;
     const EExplosionTier Tier = TierByRadius(static_cast<float>(RadiusTiles));
-    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
-        if (FTileWorld3D* TW = VW->GetTileWorld())
-            TW->Explode(Center.X, Center.Y, Center.Z, RadiusTiles, 1.f, ExplosionStrength(Tier));
+    SubmitTerrainImpact(W, Center, RadiusTiles, ExplosionStrength(Tier), NAME_None, FVector::ZeroVector, KnockbackP > 0.f ? KnockbackP : -1.f);
     DestroyDroppedItems(Center, static_cast<float>(RadiusTiles), ExplosionStrength(Tier));
     if (KnockbackP > 0.f)
         if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())

@@ -6,6 +6,7 @@
 #include "ADebrisActor.generated.h"
 
 class USphereComponent;
+class UMaterialInstanceDynamic;
 class ASkillCreatorCharacter;
 
 // 物理碎塊實體（docs/plan-debris-fragment.md §D-1）
@@ -34,6 +35,10 @@ public:
     float Lifetime = 30.f;
 
     void Init(EItemId InId, int32 InCount);
+
+    // 新裂面外觀（plan-terrain-fracture.md §九）：地形破裂噴出的碎塊，新裂面先燒紅、再焦黑。
+    // 目前是整顆碎塊的色調近似（單一球形 mesh 無法逐面上色）；煙需要粒子資產，尚未接。
+    void SetNewFaceInfo(int32 InNewFaces, int32 InTiles);
 
     // 給予初始速度（cm/s，bVelChange=true 略過質量直接設速度）
     void LaunchImpulse(FVector VelocityCms);
@@ -67,5 +72,12 @@ private:
 
     float Age = 0.f;
     bool  bBeingCarried = false;
+
+    // 新裂面外觀
+    bool  bHeat = false;
+    float HeatAge = 0.f;
+    float HeatWeight = 1.f;   // 新裂面占比決定套用多少（0.4～1）
+    TObjectPtr<UMaterialInstanceDynamic> HeatMid;
+    void  TickHeat(float DeltaTime);
     TWeakObjectPtr<ASkillCreatorCharacter> Carrier;
 };

@@ -57,7 +57,8 @@ public:
     // （技能傷害走既有的 DealSpellDamage）。強度依半徑分級。
     //   KnockbackRadiusTiles ≤ 0＝與地形同一個半徑。
     // 只破壞地形（吃材質抗爆門檻），不傷人、不擊退、不摧毀掉落物；給〔可破壞地形〕用
-    void TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles);
+    // Form／Dir／Force 給地形破裂用：形式 Id（NAME_None＝爆炸）、tile 座標的力方向、力道（<0＝依半徑換算擊退力 P）
+    void TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles, FName Form = NAME_None, FVector DirTile = FVector::ZeroVector, float Force = -1.f);
     void SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward = 0.f, float KnockbackRadiusTiles = 0.f,
                         const TArray<class ICombatant*>* SkipKnockback = nullptr);   // SkipKnockback：這些實體不吃擊退（反射攻擊〔戰技〕的目標，擊退改反彈給施放者）
 

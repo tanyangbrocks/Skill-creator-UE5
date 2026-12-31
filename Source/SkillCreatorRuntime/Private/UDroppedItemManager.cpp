@@ -153,8 +153,9 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
                                        int32 TileCount, const FDebrisParams& Params)
 {
     // 碎片公式：docs/plan-debris-fragment.md §四
-    // 1 材質單位＝邊長 11/16 遊戲單位的立方體（Grain 16＝11³＝1331 tile；原本寫死 1331，換 Grain 就錯）；隨 Grain 縮放
-    const float UnitSide       = WorldScale::Units(11.f / 16.f);
+    // 1 材質單位＝邊長 1 格的立方體（2026-12-29 你決定以格為單位，其它不變；Grain 6＝216 tile，隨 Grain 縮放）。
+    // 舊定義是 11/16 格（Grain 16 的 11³＝1331 tile，Godot 時代以半徑 5 挖掘範圍為基準）
+    const float UnitSide       = WorldScale::Units(1.f);
     const float TilesPerUnit   = UnitSide * UnitSide * UnitSide;
     const float ThresholdTiles = TilesPerUnit * 0.01f;   // 1%
 
@@ -231,6 +232,57 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
     Debris->LaunchImpulse(ImpulseDir * (400.f * Params.Intensity));
 
     ActiveDebris.Add(Debris);
+}
+
+bool UDroppedItemManager::SpawnFragmentDebris(const TerrainFracture::FFragment& F, const TerrainFracture::FFormDef& Form,
+                                              const TerrainFracture::FImpact& Impact, float BrittlenessMul)
+{
+    // 碎片公式（docs/plan-debris-fragment.md §四；材質單位＝1 格，其它不變）：每塊各自套用，亂數與四捨五入保留
+    const float UnitSide     = WorldScale::Units(1.f);
+    const float TilesPerUnit = UnitSide * UnitSide * UnitSide;
+    const int32 TileCount    = F.Tiles.Num();
+    if (TileCount < TilesPerUnit * 0.01f) return false;
+
+    const EItemId FragId = FMaterialRegistry::GetFragmentItem(F.Mat);
+    if (FragId == EItemId::None) return false;
+
+    float AngleFactor = 1.f;
+    if (Form.Id == TerrainFracture::FFormRegistry::Slash() && !Impact.Direction.IsNearlyZero())
+    {
+        // 垂直入射（沿豎直方向）→ 切乾淨 0.7；斜角 → 碎更多 1.3（與舊斬擊公式一致；上＝-Y）
+        const float CosAngle = FMath::Abs(FVector::DotProduct(Impact.Direction.GetSafeNormal(), FVector(0.f, -1.f, 0.f)));
+        AngleFactor = FMath::Lerp(1.3f, 0.7f, CosAngle);
+    }
+    const float Brittleness = FMaterialRegistry::GetBrittleness(F.Mat) * BrittlenessMul;
+    const float BaseRate    = FMath::RandRange(Form.BaseRateMin, Form.BaseRateMax);
+    const int32 Count = FMath::RoundToInt((float(TileCount) / TilesPerUnit) * BaseRate * Brittleness * AngleFactor);
+    if (Count <= 0) return false;
+
+    UWorld* W = GetWorld();
+    if (!W) return false;
+    int32 WorldH = WorldScale::DefaultWorldHeight;
+    if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W)) WorldH = VW->WorldHeight;
+
+    // 全場上限：超過時最舊的先消失
+    while (ActiveDebris.Num() >= MaxActiveDebris)
+    {
+        if (IsValid(ActiveDebris[0])) ActiveDebris[0]->Destroy();
+        ActiveDebris.RemoveAt(0);
+    }
+
+    FActorSpawnParameters SP;
+    SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FVector Pos = WorldScale::TileToWorld(F.Centroid.X, F.Centroid.Y, F.Centroid.Z, WorldH);
+    ADebrisActor* Debris = W->SpawnActor<ADebrisActor>(Pos, FRotator::ZeroRotator, SP);
+    if (!Debris) return false;
+    Debris->Init(FragId, Count);
+    Debris->SetNewFaceInfo(F.NewFaceCount, TileCount);   // 新裂面外觀（plan §九）
+
+    // 速度：格/秒（tile 座標軸，Y 向下）→ UE 世界 cm/s（X→X、Z→Y、-Y→Z）
+    const FVector V = F.Velocity;
+    Debris->LaunchImpulse(FVector(V.X, V.Z, -V.Y) * WorldScale::GeCm(1.f));
+    ActiveDebris.Add(Debris);
+    return true;
 }
 
 void UDroppedItemManager::OnDropPickedUp(ADroppedItemActor* Drop)
