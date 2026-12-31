@@ -468,7 +468,11 @@ void USpellListWidget::RebuildCircles()
         Circle->SetupSpell(
             Spell.Name, TipText,
             /*bIsPassive=*/false, /*bIsOverLimit=*/false,
-            [this, CapturedIdx]() { OnSlotClicked.ExecuteIfBound(CapturedIdx); },
+            [this, CapturedIdx, WeakCircle = TWeakObjectPtr<USpellCircleWidget>(Circle)]()
+            {
+                if (USpellCircleWidget* C = WeakCircle.Get()) { LastOrbCenterAbs = FVector2D(C->GetCachedGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))); bHasOrbCenter = true; }
+                OnSlotClicked.ExecuteIfBound(CapturedIdx);
+            },
             [this](const FString& T)  { ShowTooltip(T); },
             [this]()                   { HideTooltip();  }
         );
@@ -511,7 +515,11 @@ void USpellListWidget::RebuildCircles()
             GetOwningPlayer(), USpellCircleWidget::StaticClass());
         if (AddCircle)
         {
-            AddCircle->SetupAdd([this]() { OnAddSpellRequested.ExecuteIfBound(); });
+            AddCircle->SetupAdd([this, WeakAdd = TWeakObjectPtr<USpellCircleWidget>(AddCircle)]()
+            {
+                if (USpellCircleWidget* C = WeakAdd.Get()) { LastOrbCenterAbs = FVector2D(C->GetCachedGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))); bHasOrbCenter = true; }
+                OnAddSpellRequested.ExecuteIfBound();
+            });
             CircleRow->AddChildToHorizontalBox(AddCircle);
         }
     }

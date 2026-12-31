@@ -60,6 +60,10 @@ private:
 
     UPROPERTY()
     TObjectPtr<class UBlockEditorWidget> BlockEditorWidget;
+
+    // 技能面板進出場轉場（StyleA-SkillTransition）：進入在 OpenBlockEditorForSlot、退出綁在外掛的 FSkEdHost::OnBeforeClose
+    UPROPERTY()
+    TObjectPtr<class UStyleASkillTransitionWidget> SkillTrans;
     bool bBlockEditorOpen = false;
     bool bSpellListSlotClickBound   = false; // SpellListWidget->OnSlotClicked 只需綁一次
     bool bPlayerPanelWasOpenBefore  = false; // BlockEditor 開啟前 PlayerPanel 是否可見

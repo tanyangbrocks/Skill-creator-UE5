@@ -29,6 +29,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UBlockEditorWidget.h"
 #include "USpellListWidget.h"
+#include "UStyleASkillTransitionWidget.h"
 #include "SpellGroup.h"
 #include "SkEdPanelWidget.h"
 #include "SkEdHostApi.h"
@@ -377,6 +378,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FSkEdHost::OnClosed().AddLambda([WeakThis]()
         {
             UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板已關閉，恢復輸入模式與玩家面板"));
+            FSkEdHost::OnBeforeClose().Unbind();
             if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
         });
 
@@ -413,6 +415,34 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
         if (Panel)
         {
+            // ── 技能轉場（StyleA-SkillTransition）：進入 700ms；退出綁外掛的「關閉前」掛點，播完 550ms 才呼叫 Proceed 真正關閉 ──
+            {
+                if (!SkillTrans) SkillTrans = CreateWidget<UStyleASkillTransitionWidget>(this, UStyleASkillTransitionWidget::StaticClass());
+                ASkillCreatorHUD* TH = GetHUD<ASkillCreatorHUD>();
+                FVector2D OrbAbs = FVector2D::ZeroVector; bool bOrb = false;
+                if (TH && TH->PlayerPanel)
+                    if (USpellListWidget* SL = TH->PlayerPanel->GetSpellListWidget()) { bOrb = SL->bHasOrbCenter; OrbAbs = SL->LastOrbCenterAbs; SL->bHasOrbCenter = false; }
+                UUserWidget* OldPage = (bPlayerPanelWasOpenBefore && TH) ? static_cast<UUserWidget*>(TH->PlayerPanel.Get()) : nullptr;
+                if (SkillTrans)
+                {
+                    if (OldPage) OldPage->SetVisibility(ESlateVisibility::Visible);   // 呼叫端先收起來了；轉場期間要看得到，結束再收
+                    TWeakObjectPtr<UUserWidget> WeakOld(OldPage);
+                    SkillTrans->Play(UStyleASkillTransitionWidget::EMode::Enter, Panel, OldPage, OrbAbs, bOrb,
+                        [WeakOld]() { if (UUserWidget* O = WeakOld.Get()) O->SetVisibility(ESlateVisibility::Collapsed); });
+                    TWeakObjectPtr<UUserWidget> WeakPanel(Panel);
+                    FSkEdHost::OnBeforeClose().Unbind();
+                    FSkEdHost::OnBeforeClose().BindLambda([WeakThis, WeakPanel](TFunction<void()> Proceed)
+                    {
+                        ASkillCreatorPlayerController* PC = WeakThis.Get();
+                        if (!PC || !PC->SkillTrans || !WeakPanel.IsValid()) { Proceed(); return; }
+                        PC->SkillTrans->FinishNow();   // 進入還沒播完就被關：先收尾
+                        ASkillCreatorHUD* H2 = PC->GetHUD<ASkillCreatorHUD>();
+                        UUserWidget* Old2 = (PC->bPlayerPanelWasOpenBefore && H2) ? static_cast<UUserWidget*>(H2->PlayerPanel.Get()) : nullptr;
+                        if (Old2) Old2->SetVisibility(ESlateVisibility::Visible);
+                        PC->SkillTrans->Play(UStyleASkillTransitionWidget::EMode::Exit, WeakPanel.Get(), Old2, FVector2D::ZeroVector, false, [Proceed]() { Proceed(); });
+                    });
+                }
+            }
             TWeakObjectPtr<UUserWidget> WP(Panel);
             FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WP, WeakThis](float) -> bool
             {
