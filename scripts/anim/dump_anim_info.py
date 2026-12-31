@@ -8,7 +8,10 @@
          bone_stats：每根骨頭局部旋轉（度）的最小／最大、峰值角速度（度／秒）
          root：Hips 的總位移與每格位置（判斷原地版或位移版）
   height_units：模型身高（Blender 單位），換算比例＝175／身高
-輸出的 JSON 很小，可以提交進 git，讓雲端的 AI 讀（原始 FBX 不用進 git）。"""
+輸出的 JSON 可以提交進 git，讓雲端的 AI 讀（原始 FBX 不用進 git）。
+【大量動作（幾百個）時】完整 JSON 每個約 100～200 KB，幾百個會太大，不要全部提交。腳本會同時產生一份精簡索引 index.json
+（每個動作一列：長度、fps、是否原地、Hips 位移、各關節路徑長度／峰值速度／最高與最低點／最遠前伸、手的峰值速度發生的時間比例），
+檔案多於 20 個時預設「只輸出索引」，要完整 JSON 用 --full <檔名片段>（可多個，例如 --full Slash --full Roll）。索引可以全部提交。"""
 import sys, os, json, math, glob
 import bpy
 from mathutils import Vector
@@ -41,7 +44,19 @@ def basis_from_rest(arm):
     fwd = left.cross(up).normalized()
     return left, up, fwd
 
-def dump_file(path, outdir):
+def summarize(clip, source):
+    """精簡索引的一列（給大量動作用）。"""
+    row = {"source": source, "name": clip["name"], "fps": clip["fps"], "frames": clip["frame_end"] - clip["frame_start"] + 1, "duration_s": clip["duration_s"], "root": clip.get("root", {}), "joints": {}}
+    for j, P in clip["joints"].items():
+        if len(P) < 2:
+            continue
+        seg = [math.dist(P[i], P[i + 1]) for i in range(len(P) - 1)]
+        v = [x * clip["fps"] for x in seg]
+        pk = max(range(len(v)), key=lambda i: v[i])
+        row["joints"][j] = {"path_cm": round(sum(seg), 1), "peak_speed": round(max(v), 1), "peak_t": round(pk / max(1, len(v)), 2), "y_min": round(min(p[1] for p in P), 1), "y_max": round(max(p[1] for p in P), 1), "z_max": round(max(p[2] for p in P), 1), "x_range": round(max(p[0] for p in P) - min(p[0] for p in P), 1)}
+    return row
+
+def dump_file(path, outdir, write_full=True, index=None):
     clear_scene()
     bpy.ops.import_scene.fbx(filepath=path)
     arm = find_armature()
@@ -95,17 +110,38 @@ def dump_file(path, outdir):
             clip["root"] = {"total_displacement_cm": [round(hp[-1][i] - hp[0][i], 1) for i in range(3)], "in_place": abs(hp[-1][0] - hp[0][0]) + abs(hp[-1][2] - hp[0][2]) < 5.0}
         out["clips"].append(clip)
     os.makedirs(outdir, exist_ok=True)
-    dst = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".json")
-    json.dump(out, open(dst, "w", encoding="utf-8"), ensure_ascii=False)
-    print("已輸出", dst, "骨頭", len(skel), "動作", len(out["clips"]))
+    base = os.path.splitext(os.path.basename(path))[0]
+    if index is not None:
+        for c in out["clips"]:
+            row = summarize(c, os.path.basename(path))
+            if row["name"].lower().startswith("mixamo"):   # Mixamo 的動作名稱常是 mixamo.com，改用檔名
+                row["name"] = base
+            index.append(row)
+    if write_full:
+        dst = os.path.join(outdir, base + ".json")
+        json.dump(out, open(dst, "w", encoding="utf-8"), ensure_ascii=False)
+        print("已輸出", dst, "骨頭", len(skel), "動作", len(out["clips"]))
+    else:
+        print("已加入索引", base, "動作", len(out["clips"]))
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     outdir = "docs/動作/analysis"
-    files = []
+    files, full = [], []
     i = 0
     while i < len(args):
         if args[i] == "--out": outdir = args[i + 1]; i += 2
+        elif args[i] == "--full": full.append(args[i + 1].lower()); i += 2
         else: files += glob.glob(args[i]) or [args[i]]; i += 1
+    many = len(files) > 20
+    index = []
     for f in files:
-        dump_file(f, outdir)
+        want_full = (not many) or any(k in os.path.basename(f).lower() for k in full)
+        dump_file(f, outdir, want_full, index)
+    os.makedirs(outdir, exist_ok=True)
+    idx_path = os.path.join(outdir, "index.json")
+    old = []
+    if os.path.exists(idx_path):   # 增量：保留之前的列，同來源檔名的覆蓋
+        old = [r for r in json.load(open(idx_path, encoding="utf-8")) if r["source"] not in {r2["source"] for r2 in index}]
+    json.dump(old + index, open(idx_path, "w", encoding="utf-8"), ensure_ascii=False)
+    print("索引：", idx_path, "共", len(old) + len(index), "列")
