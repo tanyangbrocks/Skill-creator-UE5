@@ -32,6 +32,8 @@
 #include "UUiRibbonWidget.h"
 #include "Misc/Parse.h"
 #include "UiStyleAssets.h"
+#include "UStyleATitleArtWidget.h"
+#include "Components/ScaleBox.h"
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
 // "MapGenerator3D.h"，delete 完整型別的指標才合法。
@@ -104,6 +106,28 @@ namespace
     };
 
     // GPT 流帶包 v1 的主按鈕筆勢：左筆勢錨點(24,68)、右筆勢錨點(94,76)，對高 72 的按鈕貼到 (6,58)、(W-14,66)（INTEGRATION.md §6），依高度等比縮放
+    /** 第三輪素材（GPT StyleA-ribbon-kit-r3-v1）做的圖片按鈕樣式：Normal／Hovered／Pressed 同一張圖，只改色調。bBox＝九宮格（左右 96、上下 32 資產像素，資產→native 0.5）。 */
+    FButtonStyle R3ImageButtonStyle(const TCHAR* Key, FVector2D DrawSize, bool bBox = false)
+    {
+        FButtonStyle St;
+        UTexture2D* T = UiStyle::Tex(FName(Key));
+        auto Make = [&](float Tint)
+        {
+            FSlateBrush B = UiStyle::ImageBrush(T, DrawSize);
+            B.TintColor = FSlateColor(FLinearColor(Tint, Tint, Tint, 1.f));
+            if (bBox && T)
+            {
+                B.DrawAs = ESlateBrushDrawType::Box;
+                B.ImageSize = FVector2D(T->GetSizeX() * 0.5f, T->GetSizeY() * 0.5f);   // 角落以 native 尺寸畫
+                B.Margin = FMargin(96.f / T->GetSizeX(), 32.f / T->GetSizeY());
+            }
+            return B;
+        };
+        St.SetNormal(Make(1.f)); St.SetHovered(Make(1.15f)); St.SetPressed(Make(0.85f)); St.SetDisabled(Make(0.5f));
+        St.SetNormalPadding(FMargin(0.f)); St.SetPressedPadding(FMargin(0.f));
+        return St;
+    }
+
     UWidget* WispWrap(UWidgetTree* Tree, UButton* Btn, float W, float H, bool bTopCurl = false, bool bFlameEdge = false, bool bWisps = true)
     {
         if (!bWisps)   // 標題進入遊戲：示意圖 A_01 沒有左右筆勢，只有右上小捲
@@ -208,6 +232,11 @@ namespace
         UImage* Bg = Tree->ConstructWidget<UImage>();
         Bg->SetBrush(B); Bg->SetVisibility(ESlateVisibility::HitTestInvisible);
         Ov->AddChildToOverlay(Bg);
+        if (UImage* Silk = UiStyle::TexImage(Tree, TEXT("A_R3_A07_input_silk_mesh"), Size))   // 第三輪 R3-5：右密左疏細網，放在底色之上、字之下
+        {
+            Silk->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (UOverlaySlot* S = Ov->AddChildToOverlay(Silk)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        }
         if (UOverlaySlot* S = Ov->AddChildToOverlay(Input)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(22.f, 0.f, 22.f, 0.f)); }
         if (UImage* Cu = UiStyle::TexImage(Tree, TEXT("A_v3_tab_upper"), FVector2D(100.f, 56.f)))   // A_07：輸入欄右上橘色小捲，超出上緣（圖內容在 x .06～.80、y .22～.68）
         {
@@ -536,25 +565,36 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Bg->SetBrush(MakeSolidBrush(FLinearColor(0.07f, 0.07f, 0.11f, 1.f)));
 
     UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>();
-    if (UBorderSlot* S = Cast<UBorderSlot>(Bg->SetContent(Stack)))
+    UScaleBox* FitBox = WidgetTree->ConstructWidget<UScaleBox>();   // 視窗矮時整疊只縮小，不放大
+    FitBox->SetStretch(EStretch::ScaleToFit);
+    FitBox->SetStretchDirection(EStretchDirection::DownOnly);
+    FitBox->AddChild(Stack);
+    if (UBorderSlot* S = Cast<UBorderSlot>(Bg->SetContent(FitBox)))
     {
         S->SetHorizontalAlignment(HAlign_Center);
         S->SetVerticalAlignment(VAlign_Center);
     }
 
-    UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("SkillCreator"), 64, FLinearColor(0.92f, 0.86f, 0.55f));
-    Title->SetJustification(ETextJustify::Center);
-    Title->SetFont(UiStyle::SerifFont(84, Title->GetFont()));
-    Title->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.93f, 0.80f)));
-    if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(Title))
-        S->SetHorizontalAlignment(HAlign_Center);
+    // 標題字：GPT 標題包 v2「技能創造者」（22 個圖層，2048x1024 畫布等比縮進 800x400；2026-12-31）
+    {
+        UStyleATitleArtWidget* Art = CreateWidget<UStyleATitleArtWidget>(GetOwningPlayer(), UStyleATitleArtWidget::StaticClass());
+        UScaleBox* ArtScale = WidgetTree->ConstructWidget<UScaleBox>();
+        ArtScale->SetStretch(EStretch::ScaleToFit);
+        ArtScale->AddChild(Art);
+        USizeBox* ArtSize = WidgetTree->ConstructWidget<USizeBox>();
+        ArtSize->SetWidthOverride(800.f);
+        ArtSize->SetHeightOverride(400.f);
+        ArtSize->SetContent(ArtScale);
+        if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(ArtSize))
+            S->SetHorizontalAlignment(HAlign_Center);
+    }
 
     USizeBox* Spacer = WidgetTree->ConstructWidget<USizeBox>();
-    Spacer->SetHeightOverride(64.f);
+    Spacer->SetHeightOverride(8.f);
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(320.f, 100.f), true, 9));
+    EnterBtn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f), true));   // 第三輪 R3-4：灰綠薄膜＋細脈（含薄金邊）
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
     EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
@@ -564,8 +604,8 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(320.f);
-    BtnSize->SetHeightOverride(100.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 320.f, 100.f, true, false, false));
+    BtnSize->SetHeightOverride(80.f);
+    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 320.f, 80.f, true, false, false));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -573,7 +613,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     auto AddTitleButton = [&](const TCHAR* Label, float TopPad) -> UButton*
     {
         UButton* Btn = WidgetTree->ConstructWidget<UButton>();
-        Btn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(240.f, 64.f), true, 9));   // 與「進入遊戲」同一個材質按鈕（preset 9，2026-12-31 使用者要求）
+        Btn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(240.f, 64.f), true));   // 與「進入遊戲」同一張第三輪圖（九宮格；2026-12-31 使用者要求同款）
         UTextBlock* Txt = MakeTitleLabel(WidgetTree, Label, 20, FLinearColor::White);
         Txt->SetJustification(ETextJustify::Center);
         Txt->SetFont(UiStyle::SerifFont(24, Txt->GetFont()));
@@ -782,16 +822,16 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     // 確認創建世界（對應 Godot confirmBtn，GameFlowUI.cs:429-462，含 loading 遮罩 + 預生成）
     UButton* ConfirmBtn = WidgetTree->ConstructWidget<UButton>();
-    ConfirmBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(300.f, 68.f), true));
+    ConfirmBtn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_confirm_flame_ring"), FVector2D(360.f, 100.f)));   // 第三輪 R3-1：整圈火焰環，不再疊舊筆勢
     UTextBlock* ConfirmTxt = WidgetTree->ConstructWidget<UTextBlock>();
     ConfirmTxt->SetText(FText::FromString(TEXT("確認創建世界")));
     ConfirmBtn->AddChild(ConfirmTxt);
     ConfirmBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateConfirmClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(300.f);
-    BtnSize->SetHeightOverride(68.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, ConfirmBtn, 300.f, 68.f));
+    BtnSize->SetWidthOverride(360.f);
+    BtnSize->SetHeightOverride(100.f);
+    BtnSize->SetContent(ConfirmBtn);
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Right);

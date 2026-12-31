@@ -1,0 +1,101 @@
+{
+  "id": "R3_A15_title_open_frame_v1",
+  "request": "R3-2",
+  "page": "A15",
+  "ids": [
+    18,
+    20
+  ],
+  "name": "第二列標題開放式雲紋框",
+  "crop": "R3-2_A15_title_frame_ref_x3.png",
+  "rects": [
+    [
+      23.8,
+      92.3,
+      234.7,
+      72.4
+    ],
+    [
+      22.2,
+      87.3,
+      1544.8,
+      67.5
+    ]
+  ],
+  "component": "title",
+  "shape": "大左弧從上列紫線接下來，下方細橘筆向右流到右下小捲；右側開口。上方只有淡紫接線，不作封閉橘膠囊。",
+  "method": "原圖暖筆分離；細紫水平接線及上左弧連接段按參考幾何補接，非整張生成框。",
+  "colour": "左下暖橘桃光、右端暖色小捲；上接線淡紫、中心透明。",
+  "layers": "第二列暗底/背景 → 此框 → 原文字與1–5槽。保持上列細紫線連續，橘筆不繞住1–5。只替換第二列舊R_tab_capsule_A15_v1，不替換第一列選中頁籤。",
+  "difference": "480×150照要求保留，但完整接線/光暈需放在原生240×85範圍；Y映射85/150，不能一律0.5。上接線是技術補接，局部亮度仍可能不同。",
+  "proof": "R3_02_title_2x.png",
+  "style": "UI Style A",
+  "file": "assets/R3_A15_title_open_frame_v1.png",
+  "canvas_px": [
+    480,
+    150
+  ],
+  "source_sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+  "source_attachment": "sources/reference/claude/R3-2_A15_title_frame_ref_x3.png",
+  "attachment_sha256": "f3da384b573694fe017350ca9a53c6f72eb0f7dc896dfc15629528f74620bc0f",
+  "source_coordinate_status": "v9人工區域標記＋本輪實際像素配準；原區域不作Widget配置。",
+  "configuration": {
+    "asset": "R3_A15_title_open_frame_v1",
+    "reference": "A15",
+    "reference_ids": [
+      18,
+      20
+    ],
+    "draw_rect_native": [
+      18.8,
+      83.3,
+      240,
+      85
+    ],
+    "scale_asset_to_native": [
+      0.5,
+      0.5666666666666667
+    ],
+    "resize": "fixed",
+    "open_right": true,
+    "upper_line_join_native": [
+      78,
+      87.4
+    ],
+    "dimension_exception": "480x150 is retained as requested; draw at 240x85 to include upper-row connection plus complete lower glow. Not uniform 0.5 scaling; v9 region is a human annotation, not the full art canvas.",
+    "text_layer": "Runtime text and 1–5 buttons remain independent; no fill included."
+  },
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "texture_file_text": "none",
+  "font_note": "遊戲文字依使用者指定Noto Serif TC/思源宋體；本包不含字型檔。對照中的文字/既有裝飾是來源上下文，不在正式PNG內。",
+  "states": "只交靜態基底；沿用現有hover/pressed/disabled行為，不新增未要求狀態。",
+  "validation": {
+    "id": "R3_A15_title_open_frame_v1",
+    "canvas": [
+      480,
+      150
+    ],
+    "alpha_peak": 255,
+    "alpha_mean": 0.09109564270152505,
+    "alpha_active_mean": 0.44521356737101575,
+    "transparent_rgb_nonzero": 0,
+    "edge_alpha_max": 0,
+    "visible_bbox_alpha4": [
+      1,
+      5,
+      478,
+      137
+    ],
+    "sha256": "0036451aa91057f74519a5ead599d33b1b06b6b99a6001648e56af292e3858eb"
+  },
+  "status": {
+    "reference_observed": true,
+    "reference_registered": true,
+    "alpha_and_dimensions_checked": true,
+    "offline_assembly_created": true,
+    "visually_indistinguishable": false,
+    "ue_accepted": false,
+    "repo_pushed": false
+  }
+}

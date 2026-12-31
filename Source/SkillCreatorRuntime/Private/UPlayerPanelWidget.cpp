@@ -165,11 +165,17 @@ void UPlayerPanelWidget::BuildLayout()
             if (auto* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(RefRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
         };
         // 改用 GPT「A14／A15 效果數值補訂 v1」：整頁一個控件，畫幾何、曲面網、斜環、星點（UiEffectsParams.h）
-        if (UImage* Fog = UiStyle::TexImage(WidgetTree, TEXT("A_fog_A14_v1"), FVector2D(1546.f, 954.f)))
+        // 第三輪 R3-3：三件紫白絲帶霧取代原本的整頁均勻霧（A14 配置見 layout.json components.fog：上緣下移 25、不透明度 .9／.85／.8）
         {
-            Fog->SetVisibility(ESlateVisibility::HitTestInvisible);
-            Root->AddChild(Fog); Page0Geo.Add(Fog);
-            if (auto* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(RefRect(22.2f, 16.9f, 1544.8f, 954.3f)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
+            struct FR3Fog { const TCHAR* Key; float X, Y, W, H, Op; };
+            const FR3Fog Fogs[] = { { TEXT("A_R3_fog_top_ribbon"), 0.f, -25.f, 1586.f, 220.f, 0.9f }, { TEXT("A_R3_fog_bottom_left_ribbon"), 22.f, 550.f, 560.f, 420.f, 0.85f }, { TEXT("A_R3_fog_left_ribbon"), 22.f, 0.f, 140.f, 992.f, 0.8f } };
+            for (const FR3Fog& F : Fogs)
+                if (UImage* Fog = UiStyle::TexImage(WidgetTree, F.Key, FVector2D(F.W, F.H)))
+                {
+                    Fog->SetVisibility(ESlateVisibility::HitTestInvisible); Fog->SetRenderOpacity(F.Op);
+                    Root->AddChild(Fog); Page0Geo.Add(Fog);
+                    if (auto* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(RefRect(F.X, F.Y, F.W, F.H)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
+                }
         }
         if (UUiFxPageWidget* Fx = CreateWidget<UUiFxPageWidget>(this, UUiFxPageWidget::StaticClass()))
         {

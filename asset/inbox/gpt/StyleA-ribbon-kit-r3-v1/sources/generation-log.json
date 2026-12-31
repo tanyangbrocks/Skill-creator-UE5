@@ -1,0 +1,86 @@
+{
+  "generated_mapping": {
+    "R3_01_confirm_ring": "exec-54fbe5d0-beaa-40c0-b9db-7805fc01eb3d.png",
+    "R3_02_title_open_frame": "exec-ab59774a-f581-437e-b465-c3c81f49378c.png",
+    "R3_04_enter": "exec-ea8e0a29-84a8-4dd9-80f3-7405d06051c7.png",
+    "R3_05_input_mesh": "exec-8080f856-78bf-4e28-a4f3-170145f118d7.png",
+    "R3_03_fog_top": "exec-7b8fd1a0-dfe8-4d72-b8e1-3582ede10d09.png",
+    "R3_03_fog_bottom_left": "exec-3eecca85-3f09-416e-83bf-7139b6120f37.png",
+    "R3_03_fog_left": "exec-f38745b1-4819-4775-a735-1d5479fbd667.png"
+  },
+  "jobs": [
+    {
+      "id": "R3_01_confirm_ring",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/claude/R3-1_A07_confirm_ref_x3.png"
+        ],
+        "prompt": "Extract and faithfully reconstruct ONLY the complete luminous button outline from this exact reference, as a usable transparent UI asset. Trace the existing shape rather than redesigning it. One very wide low capsule, width:height about 4.2:1 for the capsule core. Continuous thin sharp orange-peach luminous rim ALL THE WAY around, delicate red/magenta halo. Left end: the same tall flame tongue curving inward/upward inside the rounded left side, thin overlapping flame filaments sweeping into top and bottom edges. Bottom right: the same small flat spiral curl connected into the bottom edge, with fine trailing flame strands. Match the reference's line weight, flat energy filaments, asymmetry and proportions. Empty fully transparent center and background. Remove ALL Chinese text, ALL dark blue/purple background, all interior fill, all surrounding fog. No typography, no labels, no extra ornaments, no 3D bevel, no solid gold metal. Keep complete outer glow inside the canvas. Desired working canvas 1440 wide x 400 high; entire capsule centered with small transparent margins, no separate objects."
+      }
+    },
+    {
+      "id": "R3_02_title_open_frame",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/claude/R3-2_A15_title_frame_ref_x3.png"
+        ],
+        "prompt": "Create one transparent UI ornament by faithfully tracing ONLY the left title-frame shape in the supplied reference. This is an OPEN frame attached to a larger row, not a closed capsule. Keep the exact large left rounded arc descending from the thin upper purple row line, curving around the left side, then flowing along the bottom as a thin orange-peach glowing stroke that ends at the small flat right-facing spiral near the title's lower-right. The top is a very fine faint violet line connected to the large left arc; it is NOT an orange closed top border. There is no right vertical edge. Preserve the irregular fine multiple filaments and gentle asymmetric bottom dip in the reference. Crop the ornament just after the small bottom-right curl. Remove ALL text, numeric buttons, large panel background, broad smoke and orange motifs outside this one title-frame. Center and background fully transparent. Flat luminous line art, not 3D, not thick metallic tubing or a solid droplet. Single horizontal asset, working canvas around 960x300 with enough transparent glow margin. Do not close the opening at the right."
+      }
+    },
+    {
+      "id": "R3_04_enter",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/claude/R3-4_A01_enter_ref_x3.png"
+        ],
+        "prompt": "Precisely reproduce ONLY the button body from this exact reference as a transparent game UI asset, removing the Chinese lettering and the orange curled cloud at the upper-right. Preserve the horizontal low rounded rectangle, its understated semi-transparent smoky grey-green inner membrane, the delicate fine wandering luminous vein lines inside, and the very thin orange-gold edge with stronger soft warmth along the bottom-left and bottom. The interior veins must remain delicate, curved, irregular and sparse, not a regular rectangular mesh, and the center remains dark and calm for text. No typography, no symbols, NO curled cloud anywhere, no central bottom star or downward line, no surrounding geometry/background. Single flat translucent UI object, no metallic bevel or solid plate. Transparent outside, softly glowing thin rim fully inside canvas. Core body aspect ratio about 4:1. Working wide canvas about 1280x320, core body centered with modest transparent glow margins. Match the reference exactly rather than inventing a new button."
+      }
+    },
+    {
+      "id": "R3_05_input_mesh",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/claude/R3-5_A07_inputs_ref_x3.png"
+        ],
+        "prompt": "Extract and faithfully reconstruct ONLY ONE field's faint purple silk-wire mesh from the supplied reference, as a transparent texture layer. Use the first field's mesh as the main guide. One extremely wide low horizontal strip, approximately 8:1 aspect ratio, smoothly clipped within a capsule silhouette. Leave the LEFT THIRD almost completely transparent for input text; thread density rises toward the RIGHT HALF. Fine softly luminous violet and lavender curving filaments cross each other like irregular flowing curved mesh, with the same rightward swirling/slanted flow as the reference. A handful of broad sweeping threads and finer crossing threads, not a regular orthogonal grid. No capsule BORDER, no orange curled cloud, no lettering, no background, no solid purple fill, no smoky dense cloud. Only thin dim translucent purple threads; outside and empty spaces truly transparent. Working canvas approximately 1648 wide x 208 high; retain a small clear inset inside all rounded edges. It must be a single mesh asset, not two stacked rows and not a collection of variants."
+      }
+    },
+    {
+      "id": "R3_03_fog_top",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/fog_top_A15_ref.png",
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/fog_top_A14_ref.png"
+        ],
+        "prompt": "Reconstruct ONLY the violet-to-near-white translucent silk-mist ribbon from these two exact UI references. Focus on the pale lavender flowing gauze that sweeps beneath/through the upper rows: faint at the far left, fine filaments dipping toward the lower middle around 40% width, crossing and gathering in a broad gentle crest around 60%, then thinning toward the right. One connected very wide low wispy ribbon, not a row of uniform fog blobs. Preserve directional folded silky streamlines, changing thickness and broken transparent holes; near-white brightest ridges blend into dim lavender edges. Remove ALL text, all UI frames/buttons, all orange or pink fire strokes, all geometry and all dark blue background. True transparent background and interior gaps, genuinely translucent gauze, not opaque white smoke and not a solid luminous tube. Entire ribbon and feathered glow inside canvas, taper all edges naturally. Desired asset aspect ratio about 7.2:1, a single horizontal wide strand for a 1586x220 texture, high detail, no words or other objects."
+      }
+    },
+    {
+      "id": "R3_03_fog_bottom_left",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/fog_bottom_left_ref.png",
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/A_15_skill-space.png"
+        ],
+        "prompt": "Faithfully isolate/reconstruct ONLY the purple-white silk-ribbon mist in the lower-left region of the provided UI reference. One translucent flowing gauze formation sweeping diagonally from upper-left toward lower-right, with a gentle S bend, thin folding filaments and irregular thickness. It corresponds to the pale lavender/near-white strands around the left and lower edge of the reference, not the orange/magenta cloud brush and not the huge spherical grid. Leave broad transparent holes and much of the upper-right empty. Fine white-lavender ridges, muted violet edges, delicate fibrous wisps feathered to zero alpha, peak translucency around half opacity. NO text, no border, no orange light, no orb, no geometric mesh, no background plate, no uniform blurry fog. All edges fade within canvas. Single usable transparent corner overlay, intended final aspect 560 wide by 420 high. Match the reference's soft ribbon material and sparse distribution rather than inventing thick decorative curls."
+      }
+    },
+    {
+      "id": "R3_03_fog_left",
+      "args": {
+        "transparent_background": true,
+        "referenced_image_paths": [
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/fog_left_ref.png",
+          "/workspace/scratch/a417464251ba/ribbon-r3/asset/inbox/gpt/StyleA-ribbon-kit-r3-v1/sources/reference/A_15_skill-space.png"
+        ],
+        "prompt": "Create a faithful transparent extraction of ONLY the pale lavender-white mist along the left edge of this reference. A tall, very narrow 140:992 proportion overlay, with sparse flowing thin silk-mist strands and long clear gaps. Preserve the reference's sparse concentrations near the lower two-thirds and a few faint wisps above; it must not become a uniform fog column. Fine curved folded gauze filaments, softly feathered violet-to-near-white, peak opacity about one half, mostly see-through. The brightest ridges flow down and slightly inward from the left edge. Remove ALL UI and ALL background: no text, no orange or pink flames, no frames, no orb, no geometric grids, no green world scenery. Only a single narrow vertical mist overlay on genuinely transparent background, no other objects, complete soft fades at all canvas edges. Do not make an opaque white ribbon or broad smoke wall."
+      }
+    }
+  ]
+}

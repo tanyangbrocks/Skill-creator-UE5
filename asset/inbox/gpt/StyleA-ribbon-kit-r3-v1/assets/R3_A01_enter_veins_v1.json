@@ -1,0 +1,106 @@
+{
+  "id": "R3_A01_enter_veins_v1",
+  "request": "R3-4",
+  "page": "A01",
+  "ids": [
+    5,
+    6
+  ],
+  "name": "進入遊戲灰綠薄膜與細脈紋",
+  "crop": "R3-4_A01_enter_ref_x3.png",
+  "rects": [
+    [
+      656.6,
+      520.8,
+      271.2,
+      68.4
+    ]
+  ],
+  "component": "enter",
+  "shape": "低而寬的圓角矩形，半透明灰綠底、疏細曲脈與薄橘金邊。底左稍亮，中央留給字。沒有右上小捲、底部星點或直線。",
+  "method": "原圖可見脈紋保留；文字和雲遮擋區以生成候選的細節殘差補紋；薄圓角框按參考重建。不是整張生成鈕原封輸出。",
+  "colour": "灰綠薄膜約0.52 Alpha基準，框線接近不透明；暖金桃邊，非厚實金屬。",
+  "layers": "既有標題背景 → 此鈕 → 原右上小捲/底星點等既有裝飾 → 動態文字。此鈕已含薄框與底，該按鈕的舊程式框/底需停用以免雙畫；命中區不以外暈擴張。",
+  "difference": "文字遮擋處沒有原生無字資訊，補紋屬重建；框線與光暈可能與參考不同。右上雲不在本PNG內，組裝證據中的雲是原圖上下文。",
+  "proof": "R3_04_enter_2x.png",
+  "style": "UI Style A",
+  "file": "assets/R3_A01_enter_veins_v1.png",
+  "canvas_px": [
+    640,
+    160
+  ],
+  "source_sha256": "4159b0305738c2ca2500c9461c2d792960d8fde9c2abfed3c5e87265daa98adf",
+  "source_attachment": "sources/reference/claude/R3-4_A01_enter_ref_x3.png",
+  "attachment_sha256": "2d1522edc1769fc0ef3d57ab4a5871b4924f01476364830b5cccd961b48e43b8",
+  "source_coordinate_status": "v9人工區域標記＋本輪實際像素配準；原區域不作Widget配置。",
+  "configuration": {
+    "asset": "R3_A01_enter_veins_v1",
+    "reference": "A01",
+    "reference_ids": [
+      5,
+      6
+    ],
+    "draw_rect_native": [
+      632.2,
+      515,
+      320,
+      80
+    ],
+    "scale_asset_to_native": 0.5,
+    "body_rect_asset": [
+      48.8,
+      11.6,
+      542.4,
+      136.8
+    ],
+    "body_radius_asset": 36,
+    "nine_slice_px": {
+      "left": 96,
+      "right": 96,
+      "top": 32,
+      "bottom": 32
+    },
+    "horizontal_middle": "stretch",
+    "vertical": "fixed 160px asset height, uniform page scale only",
+    "excluded": "Text, upper-right cloud and bottom star/vertical line",
+    "text_safe_rect_asset": [
+      125,
+      38,
+      390,
+      88
+    ]
+  },
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "texture_file_text": "none",
+  "font_note": "遊戲文字依使用者指定Noto Serif TC/思源宋體；本包不含字型檔。對照中的文字/既有裝飾是來源上下文，不在正式PNG內。",
+  "states": "只交靜態基底；沿用現有hover/pressed/disabled行為，不新增未要求狀態。",
+  "validation": {
+    "id": "R3_A01_enter_veins_v1",
+    "canvas": [
+      640,
+      160
+    ],
+    "alpha_peak": 255,
+    "alpha_mean": 0.40754921109068626,
+    "alpha_active_mean": 0.48194472088605633,
+    "transparent_rgb_nonzero": 0,
+    "edge_alpha_max": 0,
+    "visible_bbox_alpha4": [
+      39,
+      3,
+      562,
+      155
+    ],
+    "sha256": "47b2dad520a0a24c09aa63a9ce49aa5af7bfcd9471695c7d837cadd6e0a61cc4"
+  },
+  "status": {
+    "reference_observed": true,
+    "reference_registered": true,
+    "alpha_and_dimensions_checked": true,
+    "offline_assembly_created": true,
+    "visually_indistinguishable": false,
+    "ue_accepted": false,
+    "repo_pushed": false
+  }
+}

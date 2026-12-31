@@ -1,0 +1,50 @@
+[
+  {
+    "attachment": "R3-1_A07_confirm_ref_x3.png",
+    "full_reference": "A_07_world-create.png",
+    "matched_integer_crop": {
+      "x": 1170,
+      "y": 830,
+      "width": 440,
+      "height": 150,
+      "mae": 1.1740096260644206
+    },
+    "note": "Measured integer registration against RGB pixels after reducing Claude x3 crop. Small resampling errors remain; out-of-bounds source pixels treated as black."
+  },
+  {
+    "attachment": "R3-2_A15_title_frame_ref_x3.png",
+    "full_reference": "A_15_skill-space.png",
+    "matched_integer_crop": {
+      "x": 0,
+      "y": 60,
+      "width": 380,
+      "height": 130,
+      "mae": 1.4779265873015872
+    },
+    "note": "Measured integer registration against RGB pixels after reducing Claude x3 crop. Small resampling errors remain; out-of-bounds source pixels treated as black."
+  },
+  {
+    "attachment": "R3-4_A01_enter_ref_x3.png",
+    "full_reference": "A_01_title.png",
+    "matched_integer_crop": {
+      "x": 620,
+      "y": 480,
+      "width": 340,
+      "height": 220,
+      "mae": 0.7433183142428026
+    },
+    "note": "Measured integer registration against RGB pixels after reducing Claude x3 crop. Small resampling errors remain; out-of-bounds source pixels treated as black."
+  },
+  {
+    "attachment": "R3-5_A07_inputs_ref_x3.png",
+    "full_reference": "A_07_world-create.png",
+    "matched_integer_crop": {
+      "x": 150,
+      "y": 110,
+      "width": 480,
+      "height": 190,
+      "mae": 1.0224190628802041
+    },
+    "note": "Measured integer registration against RGB pixels after reducing Claude x3 crop. Small resampling errors remain; out-of-bounds source pixels treated as black."
+  }
+]

@@ -1,0 +1,126 @@
+{
+  "id": "R3_confirm_flame_ring_v1",
+  "request": "R3-1",
+  "page": "A07",
+  "ids": [
+    11,
+    12
+  ],
+  "name": "確認創建世界整圈火焰環",
+  "crop": "R3-1_A07_confirm_ref_x3.png",
+  "rects": [
+    [
+      1227.6,
+      866,
+      336.2,
+      80.4
+    ],
+    [
+      1229.2,
+      861.1,
+      333.1,
+      90.3
+    ]
+  ],
+  "component": "confirm",
+  "shape": "完整低膠囊細亮環；左側火舌向內上翻、右下小捲連入下邊。左右不鏡射，中心留空。",
+  "method": "原圖暖色筆勢分離、中央字區排除、直通Alpha反推；中段切線附近做40px過渡與7px相同輪廓配置，供水平平鋪。生成整圈稿未直接採用。",
+  "colour": "原圖橘紅到桃白核心、少量洋紅暈；並非金屬倒角。",
+  "layers": "世界/頁面底 → 此環 → 既有文字；此元件不再疊R2左右筆勢及flame_edge，避免雙框。",
+  "difference": "原圖背景與Alpha不可唯一反推；中段重複邊剖面與原圖漸變有差，原生細節來自1倍參考。",
+  "proof": "R3_01_confirm_2x.png",
+  "style": "UI Style A",
+  "file": "assets/R3_confirm_flame_ring_v1.png",
+  "canvas_px": [
+    720,
+    200
+  ],
+  "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+  "source_attachment": "sources/reference/claude/R3-1_A07_confirm_ref_x3.png",
+  "attachment_sha256": "88a74edaf06d46ba52e643e71b740e9a4eef3a3507502b849eb90403d95b85b0",
+  "source_coordinate_status": "v9人工區域標記＋本輪實際像素配準；原區域不作Widget配置。",
+  "configuration": {
+    "asset": "R3_confirm_flame_ring_v1",
+    "reference": "A07",
+    "reference_ids": [
+      11,
+      12
+    ],
+    "draw_rect_native": [
+      1215.7,
+      856.2,
+      360,
+      100
+    ],
+    "scale_asset_to_native": 0.5,
+    "body_rect_asset": [
+      23.8,
+      19.6,
+      672.4,
+      160.8
+    ],
+    "hit_rect_native": [
+      1227.6,
+      866,
+      336.2,
+      80.4
+    ],
+    "body_radius_asset": 80.4,
+    "nine_slice_px": {
+      "left": 160,
+      "right": 160,
+      "top": 60,
+      "bottom": 60
+    },
+    "horizontal_middle": "repeat",
+    "vertical": "fixed 200px asset height, uniform page scale only",
+    "fixed_caps": "Both 160px ends include flame and curl; do not mirror or stretch.",
+    "center_tile_rect_px": [
+      160,
+      0,
+      400,
+      200
+    ],
+    "text_safe_rect_asset": [
+      178,
+      58,
+      354,
+      80
+    ],
+    "partial_middle_tile_end_guard_px": 8,
+    "partial_tile_implementation": "When the final horizontal tile is partial, blend its final 8px into the canonical edge profile at source x=160 before joining the right cap; proofs.cjs implements the premultiplied blend."
+  },
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "texture_file_text": "none",
+  "font_note": "遊戲文字依使用者指定Noto Serif TC/思源宋體；本包不含字型檔。對照中的文字/既有裝飾是來源上下文，不在正式PNG內。",
+  "states": "只交靜態基底；沿用現有hover/pressed/disabled行為，不新增未要求狀態。",
+  "validation": {
+    "id": "R3_confirm_flame_ring_v1",
+    "canvas": [
+      720,
+      200
+    ],
+    "alpha_peak": 255,
+    "alpha_mean": 0.19970038126361656,
+    "alpha_active_mean": 0.555881367470053,
+    "transparent_rgb_nonzero": 0,
+    "edge_alpha_max": 0,
+    "visible_bbox_alpha4": [
+      16,
+      2,
+      683,
+      197
+    ],
+    "sha256": "a7a552b1bd88230589321a0f996e3e37e73d61f195cf0dc0931364ce8458fd9a"
+  },
+  "status": {
+    "reference_observed": true,
+    "reference_registered": true,
+    "alpha_and_dimensions_checked": true,
+    "offline_assembly_created": true,
+    "visually_indistinguishable": false,
+    "ue_accepted": false,
+    "repo_pushed": false
+  }
+}

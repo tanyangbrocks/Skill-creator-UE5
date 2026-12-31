@@ -1,0 +1,105 @@
+{
+  "id": "R3_A07_input_silk_mesh_v1",
+  "request": "R3-5",
+  "page": "A07",
+  "ids": [
+    6,
+    9
+  ],
+  "name": "輸入欄右密左疏細網",
+  "crop": "R3-5_A07_inputs_ref_x3.png",
+  "rects": [
+    [
+      184,
+      145.8,
+      412.4,
+      51.6
+    ],
+    [
+      184,
+      214.3,
+      412.4,
+      51.6
+    ]
+  ],
+  "component": "input",
+  "shape": "幾條紫色彎曲細絲與交叉紋向右集中，左側文字區幾乎留空；膠囊內裁切，沒有框或底板。",
+  "method": "名稱欄原圖細絲高頻分離，去邊與暖色雲、向左淡出，再重定紫色與直通Alpha。生成的實心網膜候選未採用。",
+  "colour": "淡紫RGB(160,118,214)，實測峰值見QA；不含程序輸入欄填色。",
+  "layers": "原程式底色 → 此細網 → 原程式邊框/雲飾 → 可編輯文字。現有輸入欄邊框與填色由Claude處理，不在本輪重做。",
+  "difference": "只交要求的一張固定紋理，種子欄沿用同家族名稱欄紋路；原圖兩欄細絲並非完全相同。824×104依要求取整，與412.4×51.6的嚴格兩倍有0.8px差。",
+  "proof": "R3_05_inputs_2x.png",
+  "style": "UI Style A",
+  "file": "assets/R3_A07_input_silk_mesh_v1.png",
+  "canvas_px": [
+    824,
+    104
+  ],
+  "source_sha256": "cccbc6592fb33405b555de16eb61c50c322b44ca31430e279bc69f0ac9cbfdfd",
+  "source_attachment": "sources/reference/claude/R3-5_A07_inputs_ref_x3.png",
+  "attachment_sha256": "8cee1a4fe4bd4135e957c1a639a9e9531a8e2f70939e3dd5f083a51ef9fdc38e",
+  "source_coordinate_status": "v9人工區域標記＋本輪實際像素配準；原區域不作Widget配置。",
+  "configuration": {
+    "asset": "R3_A07_input_silk_mesh_v1",
+    "reference": "A07",
+    "reference_ids": [
+      6,
+      9
+    ],
+    "draw_rects_native": [
+      [
+        184,
+        145.8,
+        412,
+        52
+      ],
+      [
+        184,
+        214.3,
+        412,
+        52
+      ]
+    ],
+    "scale_asset_to_native": 0.5,
+    "resize": "fixed",
+    "capsule_radius_px": 52,
+    "clear_inset_px": 10,
+    "soft_inset_to_px": 16,
+    "nine_slice": null,
+    "tiling": false,
+    "source_instance": "Name field is primary; seed reuses same family texture, not an exact separate seed-pattern reconstruction."
+  },
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "texture_file_text": "none",
+  "font_note": "遊戲文字依使用者指定Noto Serif TC/思源宋體；本包不含字型檔。對照中的文字/既有裝飾是來源上下文，不在正式PNG內。",
+  "states": "只交靜態基底；沿用現有hover/pressed/disabled行為，不新增未要求狀態。",
+  "validation": {
+    "id": "R3_A07_input_silk_mesh_v1",
+    "canvas": [
+      824,
+      104
+    ],
+    "alpha_peak": 115,
+    "alpha_mean": 0.013555944222349132,
+    "alpha_active_mean": 0.10363905755004295,
+    "transparent_rgb_nonzero": 0,
+    "edge_alpha_max": 0,
+    "visible_bbox_alpha4": [
+      246,
+      11,
+      567,
+      82
+    ],
+    "sha256": "641234302e25618d38d990bc377adc64227cff0e6715bc45bccb0d40848bd202"
+  },
+  "status": {
+    "reference_observed": true,
+    "reference_registered": true,
+    "alpha_and_dimensions_checked": true,
+    "offline_assembly_created": true,
+    "visually_indistinguishable": false,
+    "ue_accepted": false,
+    "repo_pushed": false
+  }
+}

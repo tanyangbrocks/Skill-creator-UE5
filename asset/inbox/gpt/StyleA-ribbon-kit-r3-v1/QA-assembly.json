@@ -1,0 +1,51 @@
+{
+  "nine_sizes": [
+    {
+      "component": "confirm",
+      "width": 640,
+      "height": 200,
+      "mode": "horizontal tile"
+    },
+    {
+      "component": "confirm",
+      "width": 720,
+      "height": 200,
+      "mode": "horizontal tile"
+    },
+    {
+      "component": "confirm",
+      "width": 960,
+      "height": 200,
+      "mode": "horizontal tile"
+    },
+    {
+      "component": "enter",
+      "width": 560,
+      "height": 160,
+      "mode": "stretch"
+    },
+    {
+      "component": "enter",
+      "width": 640,
+      "height": 160,
+      "mode": "stretch"
+    },
+    {
+      "component": "enter",
+      "width": 880,
+      "height": 160,
+      "mode": "stretch"
+    }
+  ],
+  "confirm_center_tile_edge_max_8bit_difference": 0,
+  "confirm_left_cap_join_max_8bit_difference": 0,
+  "actual_assemblies": [
+    "A01",
+    "A07",
+    "A14",
+    "A15"
+  ],
+  "background_reconstruction": "estimated cleanplates with target scopes; original glyphs/non-target objects retained as context",
+  "visual_indistinguishability": false,
+  "ue": false
+}

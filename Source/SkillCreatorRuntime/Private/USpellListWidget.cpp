@@ -126,11 +126,17 @@ void USpellListWidget::BuildLayout()
             if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(PageRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); }
         };
         // GPT「A14／A15 效果數值補訂 v1」：霧（烘好的整頁遮罩）＋整頁幾何／曲面網／星點
-        if (UImage* Fog = UiStyle::TexImage(WidgetTree, TEXT("A_fog_A15_v1"), FVector2D(1546.f, 954.f)))
+        // 第三輪 R3-3：三件紫白絲帶霧取代原本的整頁均勻霧（native 座標，A15 配置見 layout.json components.fog）
         {
-            Fog->SetVisibility(ESlateVisibility::HitTestInvisible);
-            RootCanvas->AddChild(Fog);
-            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(PageRect(22.2f, 16.9f, 1544.8f, 954.3f)); S->SetOffsets(FMargin(0.f)); }
+            struct FR3Fog { const TCHAR* Key; float X, Y, W, H, Op; };
+            const FR3Fog Fogs[] = { { TEXT("A_R3_fog_top_ribbon"), 0.f, 0.f, 1586.f, 220.f, 1.f }, { TEXT("A_R3_fog_bottom_left_ribbon"), 22.f, 550.f, 560.f, 420.f, 1.f }, { TEXT("A_R3_fog_left_ribbon"), 22.f, 0.f, 140.f, 992.f, 1.f } };
+            for (const FR3Fog& F : Fogs)
+                if (UImage* Fog = UiStyle::TexImage(WidgetTree, F.Key, FVector2D(F.W, F.H)))
+                {
+                    Fog->SetVisibility(ESlateVisibility::HitTestInvisible); Fog->SetRenderOpacity(F.Op);
+                    RootCanvas->AddChild(Fog);
+                    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(PageRect(F.X, F.Y, F.W, F.H)); S->SetOffsets(FMargin(0.f)); }
+                }
         }
         if (UUiFxPageWidget* Fx = CreateWidget<UUiFxPageWidget>(this, UUiFxPageWidget::StaticClass()))
         {
@@ -204,15 +210,14 @@ void USpellListWidget::BuildLayout()
         FSlateFontInfo F = UiStyle::SerifFont(23, Title->GetFont()); Title->SetFont(F);
         Title->SetColorAndOpacity(FSlateColor(FLinearColor::White));
         // A_15：標題底下是一整件雲紋框（左端圓、下緣橘光、右端小捲，與選中頁籤同一素材 R_tab_capsule_A15_v1）；框與字放同一個容器，字多寡或框大小改了雲紋一起動
-        const float FrameH = 76.f, FrameW = 250.f, Sc = FrameH / 96.f;
+        const float FrameH = 85.f, FrameW = 240.f;   // 第三輪 R3-2：開放式雲紋框，資產 480x150 畫成 240x85（含上接線與下緣光暈），固定不縮放
         USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>();
         FrameBox->SetWidthOverride(FrameW); FrameBox->SetHeightOverride(FrameH);
         UOverlay* FrameOv = WidgetTree->ConstructWidget<UOverlay>();
         FrameBox->SetContent(FrameOv);
-        if (UImage* Fr = UiStyle::TexImage(WidgetTree, TEXT("R_tab_capsule_A15_v1"), FVector2D(FrameW, FrameH)))
+        if (UImage* Fr = UiStyle::TexImage(WidgetTree, TEXT("A_R3_A15_title_open_frame"), FVector2D(FrameW, FrameH)))
         {
-            FSlateBrush B = Fr->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(96.f * Sc / FrameW, 0.f, 144.f * Sc / FrameW, 0.f);
-            Fr->SetBrush(B); Fr->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f)); Fr->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Fr->SetVisibility(ESlateVisibility::HitTestInvisible);
             if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Fr)) { OS->SetHorizontalAlignment(HAlign_Fill); OS->SetVerticalAlignment(VAlign_Fill); }
         }
         if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Title)) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }

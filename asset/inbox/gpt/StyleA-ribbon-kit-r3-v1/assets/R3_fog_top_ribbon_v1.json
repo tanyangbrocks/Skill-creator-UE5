@@ -1,0 +1,143 @@
+{
+  "id": "R3_fog_top_ribbon_v1",
+  "request": "R3-3a",
+  "page": "A15",
+  "ids": [
+    12,
+    13
+  ],
+  "name": "上緣紫白絲帶霧",
+  "crop": "R3-3_A15_fog_full_ref_x1.png",
+  "rects": [
+    [
+      0,
+      0,
+      1586,
+      220
+    ]
+  ],
+  "component": "fog",
+  "shape": "原圖上方中段的紫白薄紗有交叉細絲與下沉後上揚的曲勢，兩側大幅留透明。不是整條均勻雲。",
+  "method": "A15原圖指定冷色薄紗區域分離；移除行界線、文字、暖色筆，並重定Alpha與紫白色。生成的厚實波帶未採用。",
+  "colour": "淡紫到近白細脊；Alpha峰值128/255。依活動區濃淡呈現，不能把含大留白的全圖平均Alpha當作可見度結論。",
+  "layers": "深靛底前、頁籤與控制項後。靜態Clamp，不Repeat，不九宮格。",
+  "difference": "以A15為主要輪廓；與A14並非同一分布。三件共用只保留同家族素材，不宣稱A14/15同時逐像素無差。舊行界線附近使用估計補連。",
+  "proof": "R3_03_top_2x.png",
+  "style": "UI Style A",
+  "file": "assets/R3_fog_top_ribbon_v1.png",
+  "canvas_px": [
+    1586,
+    220
+  ],
+  "source_sha256": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+  "source_attachment": "sources/reference/claude/R3-3_A15_fog_full_ref_x1.png",
+  "attachment_sha256": "8d34559cb1da49d62c63fce667eab36f0513f1b9061204bda28c3063aeae0402",
+  "source_coordinate_status": "v9人工區域標記＋本輪實際像素配準；原區域不作Widget配置。",
+  "configuration": {
+    "resize": "fixed per request; not repeatable or 9-sliced",
+    "peak_alpha_target": 0.5019607843137255,
+    "source_page": "A15",
+    "shared_family_note": "A14 and A15 have different exact fog distributions. These three requested shared pieces follow A15 source silhouettes. A14 receives explicitly different instances, not claimed pixel-identical.",
+    "instances": [
+      {
+        "asset": "R3_fog_top_ribbon_v1",
+        "page": "A15",
+        "draw_rect_native": [
+          0,
+          0,
+          1586,
+          220
+        ],
+        "opacity": 1
+      },
+      {
+        "asset": "R3_fog_bottom_left_ribbon_v1",
+        "page": "A15",
+        "draw_rect_native": [
+          22,
+          550,
+          560,
+          420
+        ],
+        "opacity": 1
+      },
+      {
+        "asset": "R3_fog_left_ribbon_v1",
+        "page": "A15",
+        "draw_rect_native": [
+          22,
+          0,
+          140,
+          992
+        ],
+        "opacity": 1
+      },
+      {
+        "asset": "R3_fog_top_ribbon_v1",
+        "page": "A14",
+        "draw_rect_native": [
+          0,
+          -25,
+          1586,
+          220
+        ],
+        "opacity": 0.9
+      },
+      {
+        "asset": "R3_fog_bottom_left_ribbon_v1",
+        "page": "A14",
+        "draw_rect_native": [
+          22,
+          550,
+          560,
+          420
+        ],
+        "opacity": 0.85
+      },
+      {
+        "asset": "R3_fog_left_ribbon_v1",
+        "page": "A14",
+        "draw_rect_native": [
+          22,
+          0,
+          140,
+          992
+        ],
+        "opacity": 0.8
+      }
+    ]
+  },
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "texture_file_text": "none",
+  "font_note": "遊戲文字依使用者指定Noto Serif TC/思源宋體；本包不含字型檔。對照中的文字/既有裝飾是來源上下文，不在正式PNG內。",
+  "states": "只交靜態基底；沿用現有hover/pressed/disabled行為，不新增未要求狀態。",
+  "validation": {
+    "id": "R3_fog_top_ribbon_v1",
+    "canvas": [
+      1586,
+      220
+    ],
+    "alpha_peak": 128,
+    "alpha_mean": 0.011301416359275568,
+    "alpha_active_mean": 0.13593333779442351,
+    "transparent_rgb_nonzero": 0,
+    "edge_alpha_max": 0,
+    "visible_bbox_alpha4": [
+      270,
+      76,
+      806,
+      77
+    ],
+    "sha256": "dcea6a4127aebca266ce6412d676f8f559a389117008a946e5462b6282d0f37b"
+  },
+  "status": {
+    "reference_observed": true,
+    "reference_registered": true,
+    "alpha_and_dimensions_checked": true,
+    "offline_assembly_created": true,
+    "visually_indistinguishable": false,
+    "ue_accepted": false,
+    "repo_pushed": false
+  }
+}

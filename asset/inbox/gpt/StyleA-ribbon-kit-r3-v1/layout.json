@@ -1,0 +1,290 @@
+{
+  "schema": "StyleA-r3-layout-v1",
+  "reference_canvas": [
+    1586,
+    992
+  ],
+  "alpha": "straight",
+  "colour_space": "sRGB",
+  "coordinate_policy": "Per-item requested dimensions override the general 2x sentence. Original v9 region is not automatically the art canvas or hit rectangle.",
+  "assets": [
+    {
+      "id": "R3_confirm_flame_ring_v1",
+      "file": "assets/R3_confirm_flame_ring_v1.png",
+      "canvas_px": [
+        720,
+        200
+      ]
+    },
+    {
+      "id": "R3_A15_title_open_frame_v1",
+      "file": "assets/R3_A15_title_open_frame_v1.png",
+      "canvas_px": [
+        480,
+        150
+      ]
+    },
+    {
+      "id": "R3_A07_input_silk_mesh_v1",
+      "file": "assets/R3_A07_input_silk_mesh_v1.png",
+      "canvas_px": [
+        824,
+        104
+      ]
+    },
+    {
+      "id": "R3_A01_enter_veins_v1",
+      "file": "assets/R3_A01_enter_veins_v1.png",
+      "canvas_px": [
+        640,
+        160
+      ]
+    },
+    {
+      "id": "R3_fog_top_ribbon_v1",
+      "file": "assets/R3_fog_top_ribbon_v1.png",
+      "canvas_px": [
+        1586,
+        220
+      ]
+    },
+    {
+      "id": "R3_fog_bottom_left_ribbon_v1",
+      "file": "assets/R3_fog_bottom_left_ribbon_v1.png",
+      "canvas_px": [
+        560,
+        420
+      ]
+    },
+    {
+      "id": "R3_fog_left_ribbon_v1",
+      "file": "assets/R3_fog_left_ribbon_v1.png",
+      "canvas_px": [
+        140,
+        992
+      ]
+    }
+  ],
+  "components": {
+    "confirm": {
+      "asset": "R3_confirm_flame_ring_v1",
+      "reference": "A07",
+      "reference_ids": [
+        11,
+        12
+      ],
+      "draw_rect_native": [
+        1215.7,
+        856.2,
+        360,
+        100
+      ],
+      "scale_asset_to_native": 0.5,
+      "body_rect_asset": [
+        23.8,
+        19.6,
+        672.4,
+        160.8
+      ],
+      "hit_rect_native": [
+        1227.6,
+        866,
+        336.2,
+        80.4
+      ],
+      "body_radius_asset": 80.4,
+      "nine_slice_px": {
+        "left": 160,
+        "right": 160,
+        "top": 60,
+        "bottom": 60
+      },
+      "horizontal_middle": "repeat",
+      "vertical": "fixed 200px asset height, uniform page scale only",
+      "fixed_caps": "Both 160px ends include flame and curl; do not mirror or stretch.",
+      "center_tile_rect_px": [
+        160,
+        0,
+        400,
+        200
+      ],
+      "text_safe_rect_asset": [
+        178,
+        58,
+        354,
+        80
+      ],
+      "partial_middle_tile_end_guard_px": 8,
+      "partial_tile_implementation": "When the final horizontal tile is partial, blend its final 8px into the canonical edge profile at source x=160 before joining the right cap; proofs.cjs implements the premultiplied blend."
+    },
+    "title": {
+      "asset": "R3_A15_title_open_frame_v1",
+      "reference": "A15",
+      "reference_ids": [
+        18,
+        20
+      ],
+      "draw_rect_native": [
+        18.8,
+        83.3,
+        240,
+        85
+      ],
+      "scale_asset_to_native": [
+        0.5,
+        0.5666666666666667
+      ],
+      "resize": "fixed",
+      "open_right": true,
+      "upper_line_join_native": [
+        78,
+        87.4
+      ],
+      "dimension_exception": "480x150 is retained as requested; draw at 240x85 to include upper-row connection plus complete lower glow. Not uniform 0.5 scaling; v9 region is a human annotation, not the full art canvas.",
+      "text_layer": "Runtime text and 1–5 buttons remain independent; no fill included."
+    },
+    "enter": {
+      "asset": "R3_A01_enter_veins_v1",
+      "reference": "A01",
+      "reference_ids": [
+        5,
+        6
+      ],
+      "draw_rect_native": [
+        632.2,
+        515,
+        320,
+        80
+      ],
+      "scale_asset_to_native": 0.5,
+      "body_rect_asset": [
+        48.8,
+        11.6,
+        542.4,
+        136.8
+      ],
+      "body_radius_asset": 36,
+      "nine_slice_px": {
+        "left": 96,
+        "right": 96,
+        "top": 32,
+        "bottom": 32
+      },
+      "horizontal_middle": "stretch",
+      "vertical": "fixed 160px asset height, uniform page scale only",
+      "excluded": "Text, upper-right cloud and bottom star/vertical line",
+      "text_safe_rect_asset": [
+        125,
+        38,
+        390,
+        88
+      ]
+    },
+    "input": {
+      "asset": "R3_A07_input_silk_mesh_v1",
+      "reference": "A07",
+      "reference_ids": [
+        6,
+        9
+      ],
+      "draw_rects_native": [
+        [
+          184,
+          145.8,
+          412,
+          52
+        ],
+        [
+          184,
+          214.3,
+          412,
+          52
+        ]
+      ],
+      "scale_asset_to_native": 0.5,
+      "resize": "fixed",
+      "capsule_radius_px": 52,
+      "clear_inset_px": 10,
+      "soft_inset_to_px": 16,
+      "nine_slice": null,
+      "tiling": false,
+      "source_instance": "Name field is primary; seed reuses same family texture, not an exact separate seed-pattern reconstruction."
+    },
+    "fog": {
+      "resize": "fixed per request; not repeatable or 9-sliced",
+      "peak_alpha_target": 0.5019607843137255,
+      "source_page": "A15",
+      "shared_family_note": "A14 and A15 have different exact fog distributions. These three requested shared pieces follow A15 source silhouettes. A14 receives explicitly different instances, not claimed pixel-identical.",
+      "instances": [
+        {
+          "asset": "R3_fog_top_ribbon_v1",
+          "page": "A15",
+          "draw_rect_native": [
+            0,
+            0,
+            1586,
+            220
+          ],
+          "opacity": 1
+        },
+        {
+          "asset": "R3_fog_bottom_left_ribbon_v1",
+          "page": "A15",
+          "draw_rect_native": [
+            22,
+            550,
+            560,
+            420
+          ],
+          "opacity": 1
+        },
+        {
+          "asset": "R3_fog_left_ribbon_v1",
+          "page": "A15",
+          "draw_rect_native": [
+            22,
+            0,
+            140,
+            992
+          ],
+          "opacity": 1
+        },
+        {
+          "asset": "R3_fog_top_ribbon_v1",
+          "page": "A14",
+          "draw_rect_native": [
+            0,
+            -25,
+            1586,
+            220
+          ],
+          "opacity": 0.9
+        },
+        {
+          "asset": "R3_fog_bottom_left_ribbon_v1",
+          "page": "A14",
+          "draw_rect_native": [
+            22,
+            550,
+            560,
+            420
+          ],
+          "opacity": 0.85
+        },
+        {
+          "asset": "R3_fog_left_ribbon_v1",
+          "page": "A14",
+          "draw_rect_native": [
+            22,
+            0,
+            140,
+            992
+          ],
+          "opacity": 0.8
+        }
+      ]
+    }
+  },
+  "measurement_status": "Source boxes are v9 human annotations; structural radii, padding and alpha/background estimates are technical choices. Draw rectangles above are concrete registration choices, not extracted engine settings.",
+  "ue_status": "not tested"
+}
