@@ -49,6 +49,16 @@ public:
 
     bool IsAlive() const { return IsValid(this); }
 
+    // ── 投射物分裂（2026-12-31；docs/設定-定義圖騰與呼叫.md §六）──
+    int32 Generation = 0;          // 世代：原投射物＝0，每分裂一次＋1
+    float DamageScale = 1.f;       // 傷害倍率：分裂後每個＝原傷害÷N（連乘）
+    // 依傷害倍率做出命中處理函式（由 USpellCaster 設定；分裂產物用它重新做命中處理）
+    TFunction<TFunction<void(ICombatant*, FGridPos)>(float Scale)> HitFactory;
+    // 結束回呼：命中敵人（Hit 非空）或撞上實心 tile／落地時，在消失之前呼叫一次（定義圖騰的〔等待命中〕靠它繼續）
+    TFunction<void(ICombatant* Hit, FGridPos Pos)> OnEnded;
+    // 分裂：飛裂成 N 個（沿原方向的圓錐內均勻散開），原投射物消失；回傳新投射物（回呼與定義圖騰由呼叫端接上）
+    TArray<ASpellProjectile*> SplitInto(int32 N);
+
 protected:
     // ABaseProjectile interface
     virtual void OnTileEntered(FGridPos NewTile) override;

@@ -978,6 +978,7 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 	if (A.Id == "flow_setprop") IconThen(TEXT("calc:enemy"), TEXT("實體"), SlotFor('e', 'e'));
 	if (A.Id == "flow_setvar") TextParam(TEXT("變數名稱"), 100.f);
 	else if (A.Id == "flow_wait") TextParam(TEXT("秒數"), 60.f);
+	else if (A.Id == "flow_proj_split") TextParam(TEXT("分裂數量（2～12）"), 110.f);   // 投射物分裂：輸入數字（2026-12-31）
 	else if (A.Id == "flow_broadcast") TextParam(TEXT("訊號名稱"), 100.f);
 	else if (A.Id == "flow_anchor" || A.Id == "flow_rewind") TextParam(TEXT("錨點名稱"), 100.f);
 	else if (A.Id == "flow_cast") TextParam(TEXT("技能名稱"), 100.f);

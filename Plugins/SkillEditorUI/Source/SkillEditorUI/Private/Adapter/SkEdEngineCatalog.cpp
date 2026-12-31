@@ -27,6 +27,8 @@ namespace SkEd
 			{ "flow_rewind", "rollback" },
 			{ "flow_end", "terminate" },
 			{ "flow_call", "call_define" },
+			{ "flow_proj_split", "proj_split" },        // 投射物專屬動作（2026-12-31）
+			{ "flow_proj_wait_hit", "proj_wait_hit" },
 			{ "flow_cast", "cast_spell" },
 			{ "flow_bullet", "bullet_control" },
 			{ "flow_fps", "fps_shoot" },
@@ -325,7 +327,8 @@ namespace SkEd
 			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
 			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone", "act_zone_dispel", "act_attach_mark",
-			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end", "flow_call", "flow_cast", "flow_bullet", "flow_fps" };
+			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end", "flow_call", "flow_cast", "flow_bullet", "flow_fps",
+			"flow_proj_split", "flow_proj_wait_hit" };   // 後兩個是投射物專屬動作；之後做容器 toggle 分組
 		std::vector<std::string> Ids;
 		for (const char* Id : Ordered)
 		{

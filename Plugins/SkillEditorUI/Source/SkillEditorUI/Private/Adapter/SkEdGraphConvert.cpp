@@ -226,6 +226,10 @@ namespace SkEd
 			{
 				Out.SetText(Inst, FName(TEXT("spell")), ToFName(A.Param));
 			}
+			else if (A.Id == "flow_proj_split")
+			{
+				Out.SetNumber(Inst, FName(TEXT("count")), A.Param.empty() ? 3.f : FCString::Atof(*ToFString(A.Param)));
+			}
 			else if (A.Id == "flow_wait" && !A.Param.empty())
 			{
 				Out.SetNumber(Inst, FName(TEXT("seconds")), FCString::Atof(*ToFString(A.Param)));

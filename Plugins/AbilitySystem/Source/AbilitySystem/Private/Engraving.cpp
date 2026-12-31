@@ -1,4 +1,5 @@
 #include "Engraving.h"
+#include "ProjectileSplit.h"
 #include "NumExpr.h"
 
 // ── 刻印定義表 ────────────────────────────────────────────────────
@@ -125,6 +126,10 @@ namespace
             { TypedSlot(TEXT("seconds"), ESlotType::Number, 1.f) }));
         D.Add(FlowDef(TEXT("call_define"), TEXT("呼叫定義"),
             { TextSlot(TEXT("name")) }));
+        // 投射物專屬動作（2026-12-31，docs/設定-定義圖騰與呼叫.md §六）：只在回應投射物的定義圖騰裡有意義
+        D.Add(FlowDef(TEXT("proj_split"), TEXT("投射物分裂"),
+            { TypedSlot(TEXT("count"), ESlotType::Number, 3.f) }));
+        D.Add(FlowDef(TEXT("proj_wait_hit"), TEXT("等待命中"), {}));
         D.Add(FlowDef(TEXT("cast_spell"), TEXT("施放其他技能"),
             { TextSlot(TEXT("spell")) }));
         D.Add(FlowDef(TEXT("loop_break"), TEXT("跳出迴圈"), {}));
@@ -980,6 +985,23 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
     {
         // 負載是占位用的空結構；編譯器依所在迴圈補上實際的跳轉目標
         OutSteps.Add(EngMakeInstr(N.DefId == TEXT("loop_break") ? EOpCode::LoopBreak : EOpCode::LoopContinue, FLoopBreakArgs{}));
+        return true;
+    }
+    if (N.DefId == TEXT("proj_split"))
+    {
+        // 數量只能直接輸入數字（編進呼叫名稱 "__proj_split:N"，由遊戲端的 InvokeTotemFn 在執行時處理）
+        const FEngraveFill* F = N.Fills.Find(FName(TEXT("count")));
+        if (F && F->Child != INDEX_NONE) return Fail(TEXT("「投射物分裂」的數量只能直接輸入數字"));
+        FInvokeTotemArgs A;
+        A.SlotRef = FName(*FString::Printf(TEXT("__proj_split:%d"), ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        return true;
+    }
+    if (N.DefId == TEXT("proj_wait_hit"))
+    {
+        FInvokeTotemArgs A;
+        A.SlotRef = FName(TEXT("__proj_wait_hit"));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
         return true;
     }
     if (N.DefId == TEXT("call_define"))

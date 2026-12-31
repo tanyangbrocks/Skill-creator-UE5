@@ -726,6 +726,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		{ TEXT("self"), TEXT("實體對象"), TEXT("實體"), TEXT("calc:ent") }, { TEXT("eattr"), TEXT("實體屬性"), TEXT("數值"), TEXT("calc:eattr") },
 		{ TEXT("epos"), TEXT("實體位置"), TEXT("座標"), TEXT("calc:epos") }, { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") },
 		{ TEXT("nen"), TEXT("附近敵人數量"), TEXT("數值"), TEXT("calc:nen") }, { TEXT("npr"), TEXT("附近投射物數量"), TEXT("數值"), TEXT("calc:npr") },
+		{ TEXT("gen"), TEXT("目前世代"), TEXT("數值"), TEXT("calc:var") },
 		{ TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") }, { TEXT("st"), TEXT("狀態剛施加／解除"), TEXT("條件"), TEXT("calc:st") } };
 	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo) -> TArray<TSharedRef<SWidget>>
 	{
@@ -749,7 +750,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Tiles;
 	};
 	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 6, true), Grid)];
-	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 8, false), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 9, false), Grid)];
 	return Box;
 }
 

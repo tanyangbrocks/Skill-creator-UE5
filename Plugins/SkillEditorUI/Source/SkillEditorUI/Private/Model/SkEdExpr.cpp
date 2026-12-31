@@ -237,7 +237,7 @@ namespace SkEd
 		if (Kind == "hurt") return "本幀受到傷害";
 		if (Kind == "st") return "狀態「" + (X->Name.empty() ? std::string("？") : X->Name) + "」剛" + X->Op;
 		if (Kind == "const") return FormatNumber(X->Value);
-		if (Kind == "var") return "變數「" + (X->Name.empty() ? std::string("？") : X->Name) + "」";
+		if (Kind == "var") return X->Name == "__generation" ? std::string("目前世代") : "變數「" + (X->Name.empty() ? std::string("？") : X->Name) + "」";
 		if (Kind == "attr") return Sub(X->E) + "的" + X->Name;
 		if (Kind == "selfent") return "自己";
 		if (Kind == "nearest") return "第 " + std::to_string(X->Index + 1) + " 近的敵人（半徑 " + FormatNumber(X->Radius) + "）";
