@@ -1,0 +1,114 @@
+{
+  "UE_tested": false,
+  "alignment": "manual source tip anchors; common scale; runtime click test pending",
+  "files": {
+    "assets/48/hover.png": {
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "sha256": "7c718e7355c4fa3ad11e7327aebbcfd61665c75419050ff52151a3bffb18a7e3",
+      "border_alpha_max": 0
+    },
+    "assets/48/idle.png": {
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "sha256": "f4594c4371480648f33a8df5c60bc914cbfdbfd8b709fc8004fa61ee9d66bb3f",
+      "border_alpha_max": 0
+    },
+    "assets/48/moving.png": {
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "sha256": "93c4febce47881591e526ac6b616b9d24182e7c34f65e2a2a4d47146d906fb96",
+      "border_alpha_max": 0
+    },
+    "assets/48/pressed.png": {
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "sha256": "4234d0452e00a60330041092c57e88845d76989ce5a687b28d183bd8c7917065",
+      "border_alpha_max": 0
+    },
+    "masters/hover_1050.png": {
+      "size": [
+        1050,
+        1050
+      ],
+      "mode": "RGBA",
+      "sha256": "481093c99e67e93f3f3fa4f0ef2671bf50624b59436e5dd08904a86526c959ab"
+    },
+    "masters/idle_1050.png": {
+      "size": [
+        1050,
+        1050
+      ],
+      "mode": "RGBA",
+      "sha256": "5c64a69f4bfc12c4fcd3dca177dacbf3436ceeb19abb5b59e08478d536e7f949"
+    },
+    "masters/moving_1050.png": {
+      "size": [
+        1050,
+        1050
+      ],
+      "mode": "RGBA",
+      "sha256": "f75193790b6cd1190e24659d44e1fbd1bf2cee128e3c37b7c26463db36c13195"
+    },
+    "masters/pressed_1050.png": {
+      "size": [
+        1050,
+        1050
+      ],
+      "mode": "RGBA",
+      "sha256": "9faefd015926cf4022bdc7db12b55ebfb6af684b0359c7cc0a0d12be4fa4affc"
+    },
+    "proofs/states_48_dark_light.png": {
+      "size": [
+        800,
+        440
+      ],
+      "mode": "RGBA",
+      "sha256": "73f79f3b9fe87c9ed51f38694ab94aed3403968b33f3f92acbc5f390fceb1038"
+    },
+    "sources/hover.png": {
+      "size": [
+        1312,
+        1199
+      ],
+      "mode": "RGBA",
+      "sha256": "21ff846440eadaec16506ce871a3f77ceb992f499c037846cc79755cabc34773"
+    },
+    "sources/idle.png": {
+      "size": [
+        1312,
+        1199
+      ],
+      "mode": "RGBA",
+      "sha256": "0b757993b6f9c43598e34d2207e633a811bf18c94df9c61e8310d572a4d693d5"
+    },
+    "sources/moving.png": {
+      "size": [
+        1312,
+        1199
+      ],
+      "mode": "RGBA",
+      "sha256": "78f71332e69ad0592d587b730e82bcb5c60cf4e7325cb3adb6f0f8b50b12dc7e"
+    },
+    "sources/pressed.png": {
+      "size": [
+        1312,
+        1199
+      ],
+      "mode": "RGBA",
+      "sha256": "bd673522685679c3f4618cb1d887b70a8f0ded682a84929034ac690dc090077a"
+    }
+  }
+}

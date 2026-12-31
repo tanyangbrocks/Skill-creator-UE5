@@ -129,7 +129,10 @@ namespace SkEd
 		// 施放形式／投射物形式每個動作只能有一個（2026-12-31）
 		for (const Node& N : G.Nodes)
 		{
-			for (const Act& A : N.Actions)
+			static const std::vector<SkEd::Act> kNoActs;
+			const auto CIt = G.Contents.find(N.Id);
+			const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
+			for (const Act& A : Acts)
 			{
 				int TechForms = 0, ProjForms = 0;
 				for (const Mod& M : A.Mods)

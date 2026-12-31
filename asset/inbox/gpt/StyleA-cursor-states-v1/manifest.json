@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "logical_size": [
+    48,
+    48
+  ],
+  "hotspot_pixels": [
+    3,
+    3
+  ],
+  "hotspot_normalized": [
+    0.0625,
+    0.0625
+  ],
+  "frame_source": [
+    100,
+    45,
+    1050,
+    1050
+  ],
+  "source_anchor": [
+    155,
+    105
+  ],
+  "UE_tested": false,
+  "animation": "single static PNG per state; no sequence animation",
+  "states": [
+    {
+      "id": "idle",
+      "label": "靜止",
+      "file": "assets/48/idle.png",
+      "master": "masters/idle_1050.png",
+      "source": "sources/idle.png",
+      "source_anchor": [
+        155,
+        105
+      ],
+      "source_crop": [
+        100,
+        45,
+        1050,
+        1050
+      ],
+      "display_hotspot": [
+        3,
+        3
+      ]
+    },
+    {
+      "id": "moving",
+      "label": "移動／墨尾牽絲",
+      "file": "assets/48/moving.png",
+      "master": "masters/moving_1050.png",
+      "source": "sources/moving.png",
+      "source_anchor": [
+        155,
+        105
+      ],
+      "source_crop": [
+        100,
+        45,
+        1050,
+        1050
+      ],
+      "display_hotspot": [
+        3,
+        3
+      ]
+    },
+    {
+      "id": "hover",
+      "label": "可點擊懸停",
+      "file": "assets/48/hover.png",
+      "master": "masters/hover_1050.png",
+      "source": "sources/hover.png",
+      "source_anchor": [
+        155,
+        105
+      ],
+      "source_crop": [
+        100,
+        45,
+        1050,
+        1050
+      ],
+      "display_hotspot": [
+        3,
+        3
+      ]
+    },
+    {
+      "id": "pressed",
+      "label": "按下",
+      "file": "assets/48/pressed.png",
+      "master": "masters/pressed_1050.png",
+      "source": "sources/pressed.png",
+      "source_anchor": [
+        155,
+        120
+      ],
+      "source_crop": [
+        100,
+        60,
+        1050,
+        1050
+      ],
+      "display_hotspot": [
+        3,
+        3
+      ]
+    }
+  ]
+}

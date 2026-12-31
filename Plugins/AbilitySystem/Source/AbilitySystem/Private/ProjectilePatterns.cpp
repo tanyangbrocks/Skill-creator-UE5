@@ -100,7 +100,7 @@ namespace ProjectilePatterns
         if (P == FName(TEXT("chaos")))
         {
             // 每 0.2 秒隨機偏轉 ±25°：累積成橫向位移（種子決定，可重現）
-            FRandomStream R(int32(Seed));
+            FRandomStream R(static_cast<int32>(Seed));   // 不用 int32(Seed)：會被當成函式宣告（most vexing parse）
             float Lateral = 0.f, Vert = 0.f;
             const int32 Steps = FMath::FloorToInt(T / 0.2f);
             for (int32 i = 0; i < Steps; ++i) { Lateral += FMath::Tan(FMath::DegreesToRadians(R.FRandRange(-25.f, 25.f))) * 0.2f * 12.5f; Vert += FMath::Tan(FMath::DegreesToRadians(R.FRandRange(-25.f, 25.f))) * 0.2f * 12.5f; }

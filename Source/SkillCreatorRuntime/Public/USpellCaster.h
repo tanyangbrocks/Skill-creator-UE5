@@ -330,6 +330,7 @@ private:
     static void       SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
                                        FGridPos Pos, int32 Radius);
 
+    struct FTechHitShape;   // 前置宣告（定義在下方；ApplyModsToNearbyEnemies 的指標參數要先認得這個型別）
     void ApplyGlobalEngravings(const FSpellArray& Spell);
     // bDealDamage＝true（範圍衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
     // 基礎傷害 10 ×(1＋傷害增幅)、不分距離衰減【我補的】。投射物命中的 AoE 已經在命中時打過傷害，傳 false。
