@@ -22,6 +22,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/SizeBox.h"
+#include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "SlateBrushHelpers.h"
@@ -141,7 +142,13 @@ void USpellListWidget::BuildLayout()
         {
             Ink->SetVisibility(ESlateVisibility::HitTestInvisible);
             RootCanvas->AddChild(Ink);
-            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Ink->Slot)) { S->SetAnchors(PageRect(864.f, 724.f, 718.f, 267.f)); S->SetOffsets(FMargin(0.f)); }
+            if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Ink->Slot))
+            {   // 面板全屏後，伸出框外的部分要收進螢幕（保持大小、貼齊右下角）
+                FAnchors A = PageRect(864.f, 724.f, 718.f, 267.f);
+                if (A.Maximum.X > 1.f) { A.Minimum.X -= A.Maximum.X - 1.f; A.Maximum.X = 1.f; }
+                if (A.Maximum.Y > 1.f) { A.Minimum.Y -= A.Maximum.Y - 1.f; A.Maximum.Y = 1.f; }
+                S->SetAnchors(A); S->SetOffsets(FMargin(0.f));
+            }
         }
         {   // #35 底帶細橘線（左 317 寬），在底帶位置
             UBorder* Ln = WidgetTree->ConstructWidget<UBorder>();
@@ -196,7 +203,20 @@ void USpellListWidget::BuildLayout()
         Title->SetText(FText::FromString(TEXT("技能創建空間")));
         FSlateFontInfo F = UiStyle::SerifFont(23, Title->GetFont()); Title->SetFont(F);
         Title->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-        if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(Title))
+        // A_15：標題底下是一整件雲紋框（左端圓、下緣橘光、右端小捲，與選中頁籤同一素材 R_tab_capsule_A15_v1）；框與字放同一個容器，字多寡或框大小改了雲紋一起動
+        const float FrameH = 76.f, FrameW = 250.f, Sc = FrameH / 96.f;
+        USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>();
+        FrameBox->SetWidthOverride(FrameW); FrameBox->SetHeightOverride(FrameH);
+        UOverlay* FrameOv = WidgetTree->ConstructWidget<UOverlay>();
+        FrameBox->SetContent(FrameOv);
+        if (UImage* Fr = UiStyle::TexImage(WidgetTree, TEXT("R_tab_capsule_A15_v1"), FVector2D(FrameW, FrameH)))
+        {
+            FSlateBrush B = Fr->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(96.f * Sc / FrameW, 0.f, 144.f * Sc / FrameW, 0.f);
+            Fr->SetBrush(B); Fr->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f)); Fr->SetVisibility(ESlateVisibility::HitTestInvisible);
+            if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Fr)) { OS->SetHorizontalAlignment(HAlign_Fill); OS->SetVerticalAlignment(VAlign_Fill); }
+        }
+        if (UOverlaySlot* OS = FrameOv->AddChildToOverlay(Title)) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
+        if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(FrameBox))
             S->SetVerticalAlignment(VAlign_Center);
     }
 

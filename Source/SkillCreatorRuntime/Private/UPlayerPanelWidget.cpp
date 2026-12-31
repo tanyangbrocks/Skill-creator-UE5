@@ -1,4 +1,6 @@
 #include "UPlayerPanelWidget.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 #include "UStatsWidget.h"
 #include "USpellListWidget.h"
 #include "UOccupationWidget.h"
@@ -60,6 +62,8 @@ void UPlayerPanelWidget::NativeOnInitialized()
 
 void UPlayerPanelWidget::BuildLayout()
 {
+    // 面板範圍（佔視窗的比例）只在這一處定義；底板、霧、裝飾、外框全部由它換算，要改大小或全屏只改這四個值（使用者 2026-12-31：全屏）
+    static constexpr float PanelL = 0.f, PanelT = 0.f, PanelR = 1.f, PanelB = 1.f;
     // Root canvas（由 ASkillCreatorHUD::BeginPlay 透過 SetAnchorsInViewport 撐滿視窗）
     auto* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
     WidgetTree->RootWidget = Root;
@@ -76,7 +80,7 @@ void UPlayerPanelWidget::BuildLayout()
     BG->SetPadding(FMargin(0.f));
     {
         auto* CSlot = Cast<UCanvasPanelSlot>(Root->AddChild(BG));
-        CSlot->SetAnchors(FAnchors(0.02f, 0.02f, 0.98f, 0.98f));
+        CSlot->SetAnchors(FAnchors(PanelL, PanelT, PanelR, PanelB));
         CSlot->SetOffsets(FMargin(0.f));
         CSlot->SetAlignment(FVector2D::ZeroVector);
     }
@@ -93,37 +97,45 @@ void UPlayerPanelWidget::BuildLayout()
         // 整頁流動的霧（特效）：蓋滿面板區（與 BG 同範圍）
         // 上、下各一條流動霧（霧貼圖是橫帶；高 337 佔面板上下緣）
         {
-            UImage* Top = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.10f, FLinearColor(0.92f, 0.90f, 1.f));
-            AddDeco(Top, FAnchors(0.02f, 0.02f, 0.98f, 0.02f), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 0.f));
-            UImage* Bot = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.10f, FLinearColor(0.85f, 0.62f, 0.95f));
-            AddDeco(Bot, FAnchors(0.02f, 0.98f, 0.98f, 0.98f), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
+            UImage* Top = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.38f, FLinearColor(0.72f, 0.60f, 1.f));
+            AddDeco(Top, FAnchors(PanelL, PanelT, PanelR, PanelT), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 0.f));
+            UImage* Bot = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.42f, FLinearColor(0.58f, 0.36f, 0.95f));
+            AddDeco(Bot, FAnchors(PanelL, PanelB, PanelR, PanelB), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
             for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
         }
         // GPT A12／A13／A14 上緣細雲絲（各一條獨立素材，不重複、不鏡射；2172×272 取樣比 ≈ 8:1）
         {   // 頂帶右上粗筆：位置依 GPT 補訂 v1 的 draw_rect（A14：x990 y-18 w480 h118，alpha .9，不轉不流動）
             if (UImage* Wp = UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)))
             {
-                auto MX = [](float v) { return 0.02f + (v - 22.2f) / 1544.8f * 0.96f; };
-                auto MY = [](float v) { return 0.02f + (v - 16.9f) / 954.3f * 0.96f; };
+                auto MX = [](float v) { return PanelL + (v - 22.2f) / 1544.8f * (PanelR - PanelL); };
+                auto MY = [](float v) { return PanelT + (v - 16.9f) / 954.3f * (PanelB - PanelT); };
                 Wp->SetVisibility(ESlateVisibility::HitTestInvisible);
                 Wp->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.9f));
                 Root->AddChild(Wp); NonStatsGeo.Add(Wp);
                 if (auto* WS = Cast<UCanvasPanelSlot>(Wp->Slot)) { WS->SetAnchors(FAnchors(MX(990.f), MY(-18.f), MX(1470.f), MY(100.f))); WS->SetOffsets(FMargin(0.f)); WS->SetZOrder(2); }
             }
         }
-        AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_mid_v1"), FVector2D(900.f, 112.f)), FAnchors(0.5f, 0.98f, 0.5f, 0.98f), FVector2D(0.f, -6.f), FVector2D(900.f, 112.f), FVector2D(0.5f, 1.f));
-        { UImage* LC = UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_3_v1"), FVector2D(380.f, 190.f), 0.9f, 0.8f); AddDeco(LC, FAnchors(0.02f, 0.98f, 0.02f, 0.98f), FVector2D(0.f, 24.f), FVector2D(380.f, 190.f), FVector2D(0.f, 1.f)); if (LC) Page0Geo.Add(LC); }
+        AddDeco(UiStyle::TexImage(WidgetTree, TEXT("A_wisp_mid_v1"), FVector2D(900.f, 112.f)), FAnchors((PanelL + PanelR) * 0.5f, PanelB, (PanelL + PanelR) * 0.5f, PanelB), FVector2D(0.f, -6.f), FVector2D(900.f, 112.f), FVector2D(0.5f, 1.f));
+        { UImage* LC = UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_3_v1"), FVector2D(380.f, 190.f), 0.9f, 0.8f); AddDeco(LC, FAnchors(PanelL, PanelB, PanelL, PanelB), FVector2D(0.f, 24.f), FVector2D(380.f, 190.f), FVector2D(0.f, 1.f)); if (LC) Page0Geo.Add(LC); }
         // GPT「A14／A15 依原圖更正補件 v2」：下緣墨帶（A14 版）、A14 頂筆、薄紫外框；draw_rect 見 layout.json（1586×992 原圖座標）
         {
-            auto MX = [](float v) { return 0.02f + (v - 22.2f) / 1544.8f * 0.96f; };
-            auto MY = [](float v) { return 0.02f + (v - 16.9f) / 954.3f * 0.96f; };
+            auto MX = [](float v) { return PanelL + (v - 22.2f) / 1544.8f * (PanelR - PanelL); };
+            auto MY = [](float v) { return PanelT + (v - 16.9f) / 954.3f * (PanelB - PanelT); };
             auto Put = [&](const TCHAR* Key, float X, float Y, float W, float H, int32 Z, bool bPage0)
             {
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(W, H));
                 if (!Im) return;
                 Im->SetVisibility(ESlateVisibility::HitTestInvisible);
                 Root->AddChild(Im); if (bPage0) Page0Geo.Add(Im);
-                if (auto* S = Cast<UCanvasPanelSlot>(Im->Slot)) { S->SetAnchors(FAnchors(MX(X), MY(Y), MX(X + W), MY(Y + H))); S->SetOffsets(FMargin(0.f)); S->SetZOrder(Z); }
+                if (auto* S = Cast<UCanvasPanelSlot>(Im->Slot))
+                {   // 全屏後面板邊緣就是螢幕邊緣：示意圖裡伸出框外的墨帶要整塊收進螢幕內（保持大小、貼齊邊），不被切掉（使用者 2026-12-31：底部雲紋跑版）
+                    float L = MX(X), T = MY(Y), R = MX(X + W), B = MY(Y + H);
+                    if (R > PanelR) { L -= R - PanelR; R = PanelR; }
+                    if (B > PanelB) { T -= B - PanelB; B = PanelB; }
+                    if (L < PanelL) { R += PanelL - L; L = PanelL; }
+                    if (T < PanelT) { B += PanelT - T; T = PanelT; }
+                    S->SetAnchors(FAnchors(L, T, R, B)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(Z);
+                }
             };
             Put(TEXT("A_v2_A14_bottom_ink"), 864.f, 724.f, 718.f, 267.f, 2, true);
             Put(TEXT("A_v2_A14_top_ink"), 759.f, -16.f, 652.f, 157.f, 2, true);
@@ -141,8 +153,8 @@ void UPlayerPanelWidget::BuildLayout()
         // A_14 程序幾何（v9 #28~33：淡波面、雙錐、斜環、多面體、菱片）。座標為 1586×992 原圖，換算到面板錨點
         auto RefRect = [](float X, float Y, float W, float H)
         {
-            auto MX = [](float v) { return 0.02f + (v - 22.2f) / 1544.8f * 0.96f; };
-            auto MY = [](float v) { return 0.02f + (v - 16.9f) / 954.3f * 0.96f; };
+            auto MX = [](float v) { return PanelL + (v - 22.2f) / 1544.8f * (PanelR - PanelL); };
+            auto MY = [](float v) { return PanelT + (v - 16.9f) / 954.3f * (PanelB - PanelT); };
             return FAnchors(MX(X), MY(Y), MX(X + W), MY(Y + H));
         };
         auto AddGeo = [&](UUiGeoDecoWidget::EKind K, FLinearColor C, float Ph, float Sp, float X, float Y, float W, float H)
@@ -199,13 +211,14 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
     NHBox_SizeBox->SetMinDesiredHeight(72.f);
     {
         auto* S = Cast<UVerticalBoxSlot>(Root->AddChild(NHBox_SizeBox));
-        if (S) { S->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); S->SetHorizontalAlignment(HAlign_Fill); }
+        if (S) { S->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); S->SetHorizontalAlignment(HAlign_Fill); S->SetPadding(FMargin(18.f, 10.f, 18.f, 4.f)); }   // 示意圖：頁籤列是縮進的圓角膠囊容器
     }
     auto* HdrBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
     {   // 頁首帶頂緣與面板外框的圓角連續（檢查表 A14／A15 #3：頂緣不可是方角）
         FSlateBrush HB; HB.DrawAs = ESlateBrushDrawType::RoundedBox; HB.TintColor = FSlateColor(kHeaderBg);
-        HB.OutlineSettings.CornerRadii = FVector4(26.f, 26.f, 0.f, 0.f);   // 左上、右上、右下、左下
+        HB.OutlineSettings.CornerRadii = FVector4(34.f, 34.f, 34.f, 34.f);
         HB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+        HB.OutlineSettings.Color = FSlateColor(FLinearColor(0.62f, 0.40f, 0.88f, 0.60f)); HB.OutlineSettings.Width = 1.3f;   // 紫粉細邊（A14／A15）
         HdrBorder->SetBrush(HB);
     }
     HdrBorder->SetPadding(FMargin(0.f));
@@ -260,6 +273,12 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
             Ov->AddChildToOverlay(Btn);
             // 頁籤選中筆觸：GPT r2 整件成品（不再拼小捲）。TabRuyi[i*2]＝A15 膠囊輪廓、[i*2+1]＝A14 一體底線，選中時依頁面擇一顯示
             const float NChars = (i == 0 || i == 2) ? 6.f : 4.f;
+            // 筆觸放進 Canvas（Canvas 的期望大小是 0，不撐開頁籤）：選中與否頁籤高度、文字位置都不變，膠囊以文字為中心（使用者 2026-12-31：選中頁籤文字偏離）
+            UCanvasPanel* StrokeCv = WidgetTree->ConstructWidget<UCanvasPanel>();
+            StrokeCv->SetVisibility(ESlateVisibility::HitTestInvisible);
+            USizeBox* StrokeCap = WidgetTree->ConstructWidget<USizeBox>();   // Canvas 的期望大小會含子圖（實測選中頁籤被撐高、文字上飄）：用 SizeBox 把期望大小壓到 1，實際排版仍填滿頁籤
+            StrokeCap->SetMaxDesiredWidth(1.f); StrokeCap->SetMaxDesiredHeight(1.f); StrokeCap->SetContent(StrokeCv);
+            if (auto* CS = Ov->AddChildToOverlay(StrokeCap)) { CS->SetHorizontalAlignment(HAlign_Fill); CS->SetVerticalAlignment(VAlign_Fill); }
             auto MakeStroke = [&](const TCHAR* Key, FVector2D Src, float H, float FixedL, float FixedR, float Width, bool bCenter) -> UImage*
             {   // FixedL／FixedR 是來源像素；顯示固定寬＝來源×(H／Src.Y)。ImageSize 直接設成目標尺寸（DesiredSizeOverride 實測沒生效），邊界依目標寬換算成比例
                 const float Sc = H / Src.Y;
@@ -269,10 +288,11 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(FixedL * Sc / Width, 0.f, FixedR * Sc / Width, 0.f);   // 只有中段（尾）水平延展，不拉 Y
                 Im->SetBrush(B);
                 Im->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f));   // 示意圖的橘輪廓與底邊光更亮（並排放大裁圖：我們偏淡）
-                if (auto* OS = Ov->AddChildToOverlay(Im))
+                if (auto* OS = Cast<UCanvasPanelSlot>(StrokeCv->AddChild(Im)))
                 {
-                    if (bCenter) { OS->SetHorizontalAlignment(HAlign_Center); OS->SetVerticalAlignment(VAlign_Center); }
-                    else { OS->SetHorizontalAlignment(HAlign_Right); OS->SetVerticalAlignment(VAlign_Bottom); OS->SetPadding(FMargin(0.f, 0.f, -30.f, -16.f)); }
+                    OS->SetAutoSize(false); OS->SetSize(FVector2D(Width, H));
+                    if (bCenter) { OS->SetAnchors(FAnchors(0.5f, 0.5f)); OS->SetAlignment(FVector2D(0.5f, 0.5f)); OS->SetPosition(FVector2D::ZeroVector); }
+                    else { OS->SetAnchors(FAnchors(1.f, 1.f)); OS->SetAlignment(FVector2D(1.f, 1.f)); OS->SetPosition(FVector2D(30.f, 16.f)); }   // 右下對齊，超出右緣 30、下緣 16
                 }
                 return Im;
             };
@@ -468,6 +488,7 @@ void UPlayerPanelWidget::BuildContentArea(UVerticalBox* Root)
         auto* Page = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
         Page->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
         Page->SetPadding(FMargin(0.f));
+        Page->SetHorizontalAlignment(HAlign_Fill); Page->SetVerticalAlignment(VAlign_Fill);   // 頁面容器填滿內容區，不依內容期望寬度排版（全屏後技能創建空間頁右側被切）
         PageContainers.Add(Page);
     }
 
@@ -478,6 +499,7 @@ void UPlayerPanelWidget::BuildContentArea(UVerticalBox* Root)
     // （利用 PageContainers[0] 的 parent 往上找 ContentBorder）
     // 直接存成成員
     ContentAreaBorder = ContentBorder;
+    ContentAreaBorder->SetHorizontalAlignment(HAlign_Fill); ContentAreaBorder->SetVerticalAlignment(VAlign_Fill);
 }
 
 void UPlayerPanelWidget::CreateSubWidgets()

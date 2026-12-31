@@ -115,6 +115,20 @@ namespace
                     Cu->SetVisibility(ESlateVisibility::HitTestInvisible);
                     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C0->AddChild(Cu))) { S->SetAutoSize(false); S->SetPosition(FVector2D(W - 84.f, -4.f - 0.45f * 62.f)); S->SetSize(FVector2D(110.f, 62.f)); S->SetZOrder(2); }
                 }
+            if (bTopCurl)   // A_01：按鈕正下方有一條橘色垂直亮線，中間與末端各一個亮點
+            {
+                auto Solid = [&](float X, float Y, float Wd, float Ht, FLinearColor Col, float Rad)
+                {
+                    UBorder* B = Tree->ConstructWidget<UBorder>();
+                    FSlateBrush Br; Br.DrawAs = ESlateBrushDrawType::RoundedBox; Br.TintColor = FSlateColor(Col);
+                    Br.OutlineSettings.CornerRadii = FVector4(Rad, Rad, Rad, Rad); Br.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+                    B->SetBrush(Br); B->SetVisibility(ESlateVisibility::HitTestInvisible);
+                    if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C0->AddChild(B))) { S->SetAutoSize(false); S->SetPosition(FVector2D(X, Y)); S->SetSize(FVector2D(Wd, Ht)); S->SetZOrder(1); }
+                };
+                Solid(W * 0.5f - 1.f, H, 2.f, 70.f, FLinearColor(1.f, 0.55f, 0.25f, 0.55f), 1.f);
+                Solid(W * 0.5f - 4.f, H - 3.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
+                Solid(W * 0.5f - 4.f, H + 66.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
+            }
             return C0;
         }
         UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v2"), FVector2D(125.f, 96.f) * (H / 72.f));
@@ -539,7 +553,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(330.f, 72.f), true, 9));
+    EnterBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(320.f, 100.f), true, 9));
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
     EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
@@ -548,9 +562,9 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     EnterBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(330.f);
-    BtnSize->SetHeightOverride(72.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 330.f, 72.f, true, false, false));
+    BtnSize->SetWidthOverride(320.f);
+    BtnSize->SetHeightOverride(100.f);
+    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 320.f, 100.f, true, false, false));
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -686,7 +700,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     }
 
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
-    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), false));
+    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), true, 10));   // A_07：返回鈕是填紫的膠囊
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回")));
     BackBtn->AddChild(BackTxt);

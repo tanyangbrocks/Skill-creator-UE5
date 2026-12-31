@@ -97,7 +97,7 @@ namespace UiStyle
             S(TEXT("Radius"), 40.f); S(TEXT("Inset"), 10.f); S(TEXT("OutlineW"), 2.4f); S(TEXT("OutlineA"), 1.f); S(TEXT("FillA"), 0.96f);
             C(TEXT("OutlineTop"), 1.f, 0.42f, 0.28f); C(TEXT("OutlineBottom"), 1.f, 0.34f, 0.22f);
             C(TEXT("FillTop"), 0.014f, 0.005f, 0.055f); C(TEXT("FillBottom"), 0.026f, 0.006f, 0.055f);   // 向量參數是線性色，暗靛底要用很小的值
-            C(TEXT("InnerColor"), 0.95f, 0.38f, 0.42f); S(TEXT("InnerW"), 7.f); S(TEXT("InnerStr"), 0.55f);
+            C(TEXT("InnerColor"), 1.f, 0.30f, 0.16f); S(TEXT("InnerW"), 5.f); S(TEXT("InnerStr"), 0.18f);
             C(TEXT("OuterColor"), 1.f, 0.32f, 0.18f); S(TEXT("OuterW"), 10.f); S(TEXT("OuterStr"), 0.95f);
             if (Preset == 9)   // 標題「進入遊戲」：示意圖底色是偏灰綠半透明，邊為金橘細線（A_01）
             {
@@ -121,7 +121,7 @@ namespace UiStyle
             S(TEXT("Radius"), 8.f); S(TEXT("Inset"), 5.f); S(TEXT("OutlineW"), bOn ? 2.2f : 1.3f); S(TEXT("OutlineA"), 1.f);
             S(TEXT("FillA"), bOn ? 0.80f : 0.70f);
             if (bOn) { C(TEXT("FillTop"), 0.060f, 0.018f, 0.075f); C(TEXT("FillBottom"), 0.050f, 0.014f, 0.070f); C(TEXT("OutlineTop"), 1.f, 0.62f, 0.30f); C(TEXT("OutlineBottom"), 1.f, 0.52f, 0.28f); }
-            else { C(TEXT("FillTop"), 0.010f, 0.006f, 0.050f); C(TEXT("FillBottom"), 0.010f, 0.006f, 0.050f); C(TEXT("OutlineTop"), 0.62f, 0.28f, 0.56f); C(TEXT("OutlineBottom"), 0.62f, 0.28f, 0.56f); }
+            else { C(TEXT("FillTop"), 0.010f, 0.006f, 0.050f); C(TEXT("FillBottom"), 0.010f, 0.006f, 0.050f); C(TEXT("OutlineTop"), 0.50f, 0.22f, 0.48f); C(TEXT("OutlineBottom"), 0.50f, 0.22f, 0.48f); }
             C(TEXT("OuterColor"), 1.f, 0.50f, 0.22f); S(TEXT("OuterW"), 7.f); S(TEXT("OuterStr"), bOn ? 1.0f : 0.f);
             C(TEXT("InnerColor"), 1.f, 0.55f, 0.25f); S(TEXT("InnerW"), 4.f); S(TEXT("InnerStr"), bOn ? 0.25f : 0.f);
         }
