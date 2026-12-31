@@ -53,6 +53,8 @@ private:
     const Emotion::FBreakDef* ActiveBreak = nullptr;
     float BreakLeft = 0.f, BreakCooldown = 0.f;
     float StressTimer = 0.f;
+    float AwakeSeconds = 0.f, SleptSeconds = 0.f, LonelyTimer = 0.f, LonelyCheckT = 0.f;
+    bool bWasSleeping = false;
     class ICombatant* FindCombatant() const;
     void RebuildParams();
     void EvaluateStressors();

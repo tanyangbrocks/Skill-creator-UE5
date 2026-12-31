@@ -35,7 +35,7 @@ void UEmotionWidget::NativeOnInitialized()
     UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Box"));
     WidgetTree->RootWidget = Box;
     UTextBlock* Title = MakeText(WidgetTree, Box, 18, FLinearColor(0.15f, 0.25f, 0.5f));
-    Title->SetText(FText::FromString(TEXT("心象")));
+    Title->SetText(FText::FromString(TEXT("情緒")));
     USpacer* Sp = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
     Sp->SetSize(FVector2D(1.0, RadarSize + 24.f));   // 留給八角圖（NativePaint 畫在這塊）
     Box->AddChildToVerticalBox(Sp);

@@ -103,6 +103,7 @@ namespace Emotion
                 V.Add(MakeEvent(TEXT("slept_well"),       FDelta().Push(1, 15).Push(2, 8).Push(3, -10), nullptr, TEXT("昨晚睡得很好。")));
                 V.Add(MakeEvent(TEXT("nemesis_saved"),    FDelta().Both(0, 15, 10).Push(1, 10), TEXT("owe_favor"), TEXT("死對頭竟然出手相救，心情很複雜。")));
                 V.Add(MakeEvent(TEXT("promotion_farewell"), FDelta().Both(0, 8, 10).Both(1, 25, 20).Push(2, 10), nullptr, TEXT("為了前進，不得不告別夥伴。")));
+                V.Add(MakeEvent(TEXT("robbed"),           FDelta().Push(0, -15).Push(1, -10).Push(3, 20), nullptr, TEXT("被人偷了東西，又氣又不信任。")));
                 V.Add(MakeEvent(TEXT("killed_friend"),    FDelta().Both(0, 0, 20).Both(1, 10, 30).Push(2, -5).Push(3, 10), TEXT("hurt_friend"), TEXT("親手傷了曾經的朋友，始終放不下。")));
             }
             return V;

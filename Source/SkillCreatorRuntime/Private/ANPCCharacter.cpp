@@ -1,5 +1,6 @@
 #include "ANPCCharacter.h"
 #include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
 #include "UWalletComponent.h"
@@ -964,6 +965,7 @@ FString ANPCCharacter::DoGift(ASkillCreatorCharacter* Player, bool& bOk)
         if (UDroppedItemManager* Mgr = GetWorld()->GetSubsystem<UDroppedItemManager>()) Mgr->SpawnDrop(Item, 1, GridPosition);
     ++GiftCount;
     AddAffection(static_cast<float>(R.AffectionDelta));
+    if (R.AffectionDelta > 0) EmotionHooks::Send(this, TEXT("gift_received"));   // 情緒：NPC 收到喜歡的禮物
     bOk = true;
     return R.Line + (R.AffectionDelta > 0 ? FString::Printf(TEXT("（好感 +%d）"), R.AffectionDelta) : FString());
 }
@@ -983,6 +985,7 @@ FString ANPCCharacter::DoSteal(ASkillCreatorCharacter* Player)
     if (!bOk)
     {
         AddAffection(static_cast<float>(Steal::CaughtAffection));
+        EmotionHooks::Send(this, TEXT("robbed"));   // 情緒：被抓到偷東西，NPC 又氣又不信任
         Disposition = ENPCDisposition::Hostile; HostileCooldownRemaining = HostileCooldownDuration;
         EndTalk();
         return Steal::Line(false, Seed);

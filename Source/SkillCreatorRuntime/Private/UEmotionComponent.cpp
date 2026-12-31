@@ -6,6 +6,9 @@
 #include "ASkillCreatorCharacter.h"
 #include "GameFramework/Actor.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "UGameClockSubsystem.h"
+#include "WorldScale.h"
+#include "Engine/GameInstance.h"
 
 using namespace Emotion;
 
@@ -63,7 +66,14 @@ void UEmotionComponent::EvaluateStressors()
     }
     if (const ICombatant* C = FindCombatant())
         if (C->GetMaxHp() > 0.f && C->GetHp() / C->GetMaxHp() < 0.30f) ActiveStressors.Add(TEXT("badly_hurt"));
-    // 睡眠不足、孤獨、黑暗、天氣：等對應的資料來源（睡眠時數、附近友好者、光照、天氣）接上後再加；資料表已有 sleepless／lonely／dark／fine_weather
+    // 睡眠不足（玩家：連續清醒超過 1.5 遊戲日）、孤獨（玩家：附近 30 格沒有友好者連續 2 分鐘）、黑暗（膽小者在夜晚；沒有光照資料，先用夜晚代替）；天氣：還沒有天氣系統
+    if (bPlayerControlled && AwakeSeconds > 1.5f * GameDaySeconds) ActiveStressors.Add(TEXT("sleepless"));
+    if (bPlayerControlled && LonelyTimer >= 120.f) ActiveStressors.Add(TEXT("lonely"));
+    if (TraitIds.Contains(FName(TEXT("timid"))))
+        if (UWorld* W = GetWorld())
+            if (UGameInstance* GI = W->GetGameInstance())
+                if (const UGameClockSubsystem* Clk = GI->GetSubsystem<UGameClockSubsystem>())
+                    if (!Clk->IsDay()) ActiveStressors.Add(TEXT("dark"));
     for (int32 i = 0; i < NumValues; ++i) Model.Stress[i] = 0.f;
     for (FName Id : ActiveStressors)
         if (const FStressorDef* S = FindStressor(Id))
@@ -102,6 +112,35 @@ void UEmotionComponent::TickComponent(float Dt, ELevelTick Type, FActorComponent
 {
     Super::TickComponent(Dt, Type, Fn);
     const bool bSleeping = [this]() { const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(GetOwner()); return P && P->bSleeping; }();
+    // 睡眠記錄：睡滿 20 秒再醒來＝睡好一覺
+    if (bSleeping) { SleptSeconds += Dt; AwakeSeconds = 0.f; }
+    else
+    {
+        if (bWasSleeping && SleptSeconds >= 20.f) OnEvent(TEXT("slept_well"));
+        if (bWasSleeping) SleptSeconds = 0.f;
+        AwakeSeconds += Dt;
+    }
+    bWasSleeping = bSleeping;
+    // 孤獨：每秒掃一次附近有沒有友好者（只有玩家需要，避免 NPC 全體互掃）
+    LonelyCheckT += Dt;
+    if (bPlayerControlled && LonelyCheckT >= 1.f)
+    {
+        const float Elapsed = LonelyCheckT; LonelyCheckT = 0.f;
+        bool bFriend = false;
+        if (ICombatant* Me = FindCombatant())
+            if (UWorld* W = GetWorld())
+                if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
+                {
+                    const float Near = WorldScale::Units(30.f);
+                    for (ICombatant* O : Reg->GetAllAlive())
+                    {
+                        if (!O || O == Me || Me->IsHostileTo(*O)) continue;
+                        const float Dx = float(O->GetPosition().X - Me->GetPosition().X), Dz = float(O->GetPosition().Z - Me->GetPosition().Z);
+                        if (Dx * Dx + Dz * Dz <= Near * Near) { bFriend = true; break; }
+                    }
+                }
+        LonelyTimer = bFriend ? 0.f : LonelyTimer + Elapsed;
+    }
     EvaluateStressors();
     Model.Tick(Dt, bSleeping);
     const FClassification& C = Model.Classify();

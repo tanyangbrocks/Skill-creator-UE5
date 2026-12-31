@@ -1,4 +1,5 @@
 #include "UPhenomenonSubsystem.h"
+#include "EmotionHooks.h"
 #include "UTerrainImpactSubsystem.h"
 #include "TerrainFracture.h"
 #include "ICombatant.h"
@@ -191,6 +192,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
         if (Falloff <= 0.f) continue;
         const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
         if (Dmg <= 0.f) continue;
+        EmotionHooks::Send(T->AsActor(), TEXT("explosion_near"), Falloff);   // 情緒：近距離目睹爆炸（越近越驚）
         // 範圍攻擊的命中部位（2026-12-26 已定）：爆炸範圍碰到軀幹＝全身被打中算軀幹；只擦到頭算頭；只擦到四肢算四肢
         const FDamageHitLocation Area = FDamageHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
         if (Elements.Num() == 0)

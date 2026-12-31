@@ -15,6 +15,7 @@
 #include "ISpellCasterHost.h"
 #include "USpecialStatusComponent.h"
 #include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
 
@@ -53,6 +54,10 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
             if (Ratio >= 0.30f) Em->OnEvent(TEXT("heavy_hit_taken"));
             else if (Ratio >= 0.10f) Em->OnEvent(TEXT("hit_taken"));
         }
+    if (SourceActor && Reg)   // 被不敵對的人（同伴、友軍）打到＝被背叛
+        if (ICombatant* Src = Reg->FindByActor(SourceActor))
+            if (Src != &T && !Src->IsHostileTo(T) && Src->IsAlive())
+                if (AActor* TA2 = T.AsActor()) if (UEmotionComponent* Em2 = TA2->FindComponentByClass<UEmotionComponent>()) Em2->OnEvent(TEXT("betrayed"), FMath::Clamp(Final / FMath::Max(1.f, T.GetMaxHp()) * 4.f, 0.3f, 1.f));
     if (!T.IsAlive() && Reg)
     {
         const FGridPos DeadPos = T.GetPosition();
@@ -185,6 +190,13 @@ bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacter
     const float EffDodge  = FMath::Max(0.f, Def.DodgeRate - ExcessHit);
     if (FMath::FRand() < EffDodge) return false;
     return true;
+}
+
+// 情緒的防禦修飾（2026-12-31）：DefenseMul<1（憤怒、亢奮）＝多受傷、>1＝少受傷；夾在 0.5～1.5
+static float EmotionDefended(ICombatant& T, float Final)
+{
+    AActor* A = T.AsActor();
+    return A ? Final / FMath::Clamp(EmotionHooks::Mods(A).DefenseMul, 0.5f, 1.5f) : Final;
 }
 
 static FName GDamageSourceTag = NAME_None;
@@ -373,7 +385,7 @@ float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& 
     if (Caster && Caster->IsCastingNoInterrupt()) return 0.f;
     const FCharacterStats& S = Target.GetStats();
     const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
-    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance);
+    const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance + (Target.AsActor() ? EmotionHooks::Mods(Target.AsActor()).KnockbackResistAdd : 0.f));   // 情緒的擊退抗性修飾
     if (D < Knockback::MinDistanceTiles) return 0.f;
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
     if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted(/*bFromDamage=*/true);   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
@@ -408,11 +420,18 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
     const FCharacterStats* Atk   = nullptr;
+    FCharacterStats AtkCopy;   // 套了情緒修飾的攻擊者數值副本
     if (Caster)
     {
         Info    = MakeAttackerInfo(*Caster);
         InfoPtr = &Info;
         Atk     = &Caster->GetStats();
+        // 情緒的命中修飾（2026-12-31）：畏縮、驚恐、麻木命中下降
+        if (const AActor* CA = const_cast<ICombatant*>(Caster)->AsActor())
+        {
+            const float HitMul = EmotionHooks::Mods(CA).HitMul;
+            if (!FMath::IsNearlyEqual(HitMul, 1.f)) { AtkCopy = *Atk; AtkCopy.HitRate *= HitMul; Atk = &AtkCopy; }
+        }
     }
     if (Hit && Hit->IsValid())
     {
@@ -499,6 +518,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
     }
     float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
     if (Final < 0.f) return false;  // miss / dodge
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
@@ -527,6 +547,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     float Step3 = FMath::Max(0.f, Step2  - Def.GetMpDamageReduction(ManaTypeKey));
     float Final = FMath::Max(0.f, Step3  - Def.EnergyDamageReduction);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);
@@ -590,6 +611,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     }
     Final = FMath::Max(0.f, Final);
     Final = ApplyCrit(Final, Def, Atk, ExtraCrit);
+    Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, Elem, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
     RecordInjury(Target, PH, Final);

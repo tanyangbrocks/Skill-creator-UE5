@@ -314,7 +314,7 @@ void UPlayerPanelWidget::CreateSubWidgets()
     // 建立各 Tab 的子 Widget，塞進對應的 PageContainer
     // Tab 0: 個人資訊面板
     StatsContent = CreateWidget<UStatsWidget>(PC, UStatsWidget::StaticClass());
-    // 心象（情緒系統，2026-12-31）：和數值並排；右邊 40% 給心象面板
+    // 情緒面板（情緒系統，2026-12-31；和「內部空間（舊名心象空間）」是兩回事）：和數值並排
     UEmotionWidget* EmotionContent = CreateWidget<UEmotionWidget>(PC, UEmotionWidget::StaticClass());
     if (StatsContent && PageContainers.IsValidIndex(0))
     {

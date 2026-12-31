@@ -27,6 +27,7 @@
 #include "PathStroke.h"
 #include "UPathDrawWidget.h"
 #include "UEmotionComponent.h"
+#include "EmotionHooks.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -183,6 +184,11 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (bNewSession && IsPlayerCaster())
     {
         CollectChants(Spell, GateChants);
+        if (!GateChants.IsEmpty() && EmotionHooks::Mods(GetOwner()).bCannotChant)   // 暴怒時無法詠唱（情緒修飾）；還沒扣 MP
+        {
+            UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("怒火攻心，沒辦法靜下心詠唱"));
+            return false;
+        }
         for (const FChantReq& C : GateChants)
             if (C.Mode == SkillChant::EMode::Voice)
             {
@@ -251,15 +257,15 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // B-2 修正：依 ManaTypeKey 按比例分配 MP，先全部驗證再原子扣除
     // 對應 Godot SpellCaster.cs:251-275 TryConsumeMp（bound.Count=0 回退 slot[0]，否則均分）
     // 黃色限制型（2026-12-27）：MP 消耗限制＝多耗 MP（每點 +10%）；冷卻限制＝多一段冷卻（每點 5 秒）；負面代價＝施放後承受虛弱
-    const float MpMult = 1.f + YellowMods.MpLimit;
+    const float MpMult = (1.f + YellowMods.MpLimit) * EmotionHooks::Mods(GetOwner()).MpCostMul;   // 情緒的 MP 消耗修飾（心流 −10%）
     const float TotalMpCost = FAbilityPointCalculator::CalculateMpCost(Spell) * MpMult;
     TMap<FName, float> CostByType = FAbilityPointCalculator::CalculateSlotCostByType(Spell);
-    if (YellowMods.MpLimit > 0.f) for (TPair<FName, float>& P : CostByType) P.Value *= MpMult;
+    if (!FMath::IsNearlyEqual(MpMult, 1.f)) for (TPair<FName, float>& P : CostByType) P.Value *= MpMult;   // 黃色〔MP 限制〕與情緒修飾都在這裡乘進去
 
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost)) return false;
     if (St.Cfg.bToggle) St.bToggledOn = true;
-    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay);   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
+    CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) * EmotionHooks::Mods(GetOwner()).CooldownMul;   // 情緒的冷卻修飾（振奮、心流）   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
     // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
     const int32 StageNo = St.Stage.Press();
     if (bNewSession && St.UsesCharges()) St.Charges.TryConsume();
@@ -1454,7 +1460,8 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
                         bReflectingTechnique = false;
                         return;
                     }
-    const FSpellDamageMods DM = M.ToDamageMods();
+    FSpellDamageMods DM = M.ToDamageMods();
+    if (AActor* EO = GetOwner()) DM.CritRateBonus += EmotionHooks::Mods(EO).CritAdd;   // 情緒的暴擊修飾（狂喜、淡定自信）
     const int32 Segs = FMath::Max(1, M.Segments);
     const float SegDmg = Dmg / (float)Segs;    // 多段攻擊：攻擊力均分；每段各自走完整傷害管線（命中、暴擊分開判定）
     TWeakObjectPtr<USpellCaster> WeakSelf(this);
@@ -2510,6 +2517,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         bInterruptPending = false;
         if (!IsCastingNoInterrupt())
         {
+            if (ChantWidget.IsValid() || Runner.IsChantPending() || DeclareRemaining > 0.f) EmotionHooks::Send(GetOwner(), TEXT("cast_interrupted"));   // 情緒：施法被打斷
             if (ChantWidget.IsValid() || Runner.IsChantPending()) CancelChant(TEXT("詠唱被打斷了"));
             if (UPathDrawWidget* PW = PathWidget.Get()) PW->CancelBy(TEXT("自訂路徑被打斷了，技能沒有發動（MP 不退還）"));
             const bool bDeclareCancelled = bChainLayerCancelled;   // 連鎖堆疊裡自己的層在 NotifyInterrupted 當下已取消（不退 MP）

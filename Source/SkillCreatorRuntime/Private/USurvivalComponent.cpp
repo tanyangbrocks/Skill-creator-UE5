@@ -1,4 +1,5 @@
 #include "USurvivalComponent.h"
+#include "EmotionHooks.h"
 #include "ICombatant.h"
 #include "UCharacterStateComponent.h"
 #include "USpecialStatusComponent.h"
@@ -159,6 +160,7 @@ void USurvivalComponent::FinishEat()
     if (State->Hunger > 0.f)
         if (USpecialStatusComponent* St = GetStatus()) St->RemoveStatus(AbnormalStatusId::Starvation);
     if (FoodData.FoodHeal > 0.f) Self->RestoreHp(FoodData.FoodHeal);
+    if (FoodData.FoodSatiety >= 25.f) EmotionHooks::Send(Self ? Self->AsActor() : nullptr, TEXT("ate_liked"));   // 情緒：吃了頓像樣的（飽足 ≥25；好吃／難吃的偏好資料還沒有，先用份量代替）
     if (FoodData.FoodMp > 0.f && OnFoodMp) OnFoodMp(FoodData.FoodMp);
     if (FoodData.Element != ESkillElementType::None)
         if (UElementalAuraComponent* Aura = Self->GetAuraComp())
