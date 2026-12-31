@@ -22,8 +22,8 @@ struct ABILITYSYSTEM_API FZoneConfig
     EZoneLife    Life        = EZoneLife::Timed;
     float        Seconds     = 10.f;      // Life＝Timed 時的壽命
     EZoneTargets Targets     = EZoneTargets::Enemy;
-    EZoneWhen    When        = EZoneWhen::Tick;
-    float        Interval    = 1.f;       // When＝Tick 時的間隔（秒）
+    EZoneWhen    When        = EZoneWhen::Enter;   // 2026-12-31：領域發動只是一個動作，預設對進入的物體產生效果；每隔、離開改由定義圖騰做（〔領域觸發〕修飾已移除）
+    float        Interval    = 1.f;       // When＝Tick 時的間隔（秒；目前沒有刻印可設，只有測試與之後的容器專屬動作會用）
     FName        BlockKey;                // 持續封鎖：None＝這個領域沒有封鎖；"all"＝所有技能；其他＝元素／法則 Id
     int32        PriorityBonus = 0;       // 持續封鎖的優先級加成（點數）
     float        MpPerSecond = 2.f;       // Life＝Mp 時每秒維持費【我補的】

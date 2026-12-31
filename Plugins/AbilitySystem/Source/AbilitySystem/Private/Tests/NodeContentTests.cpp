@@ -355,7 +355,7 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestFalse(TEXT("持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(St, Id, Err));
     }
     {   // 領域修飾（天藍）：範圍／位置／存續／對象／觸發／持續封鎖；數字參數有預設與範圍
-        for (const TCHAR* ZId : { TEXT("zone_range"), TEXT("zone_anchor"), TEXT("zone_lifetime"), TEXT("zone_target"), TEXT("zone_trigger"), TEXT("zone_block") })
+        for (const TCHAR* ZId : { TEXT("zone_range"), TEXT("zone_anchor"), TEXT("zone_lifetime"), TEXT("zone_target"), TEXT("zone_block") })
         {
             FModifierEntry Z = Mod(ZId, 0);
             TestTrue(*FString::Printf(TEXT("%s 預設可解析"), ZId), FNodeContentLowering::ResolveModifier(Z, Id, Err) && Id == NcNm(ZId));

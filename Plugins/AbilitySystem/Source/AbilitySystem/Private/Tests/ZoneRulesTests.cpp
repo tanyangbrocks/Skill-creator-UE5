@@ -22,19 +22,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZoneRulesConfigTest, "AbilitySystem.Zone.Confi
 bool FZoneRulesConfigTest::RunTest(const FString&)
 {
     const FZoneConfig D = FZoneConfig::FromEngravings({});
-    TestTrue(TEXT("預設：半徑 8、限時 10 秒、敵人、每 1 秒、固定在放置處、不封鎖"),
+    TestTrue(TEXT("預設：半徑 8、限時 10 秒、敵人、對進入的物體、固定在放置處、不封鎖"),
         FMath::IsNearlyEqual(D.RadiusUnits, 8.f) && D.Life == EZoneLife::Timed && FMath::IsNearlyEqual(D.Seconds, 10.f) && D.Targets == EZoneTargets::Enemy
-        && D.When == EZoneWhen::Tick && FMath::IsNearlyEqual(D.Interval, 1.f) && D.Anchor == EZoneAnchor::Place && D.BlockKey.IsNone());
+        && D.When == EZoneWhen::Enter && D.Anchor == EZoneAnchor::Place && D.BlockKey.IsNone());
+    TestTrue(TEXT("〔領域觸發〕修飾已移除（每隔、離開改由定義圖騰做）"), FTotemLibrary::FindEngraving(TEXT("zone_trigger")) == nullptr);
 
     TArray<FEngraveData> E;
     FEngraveData R = *FTotemLibrary::FindEngraving(TEXT("zone_range")); R.Params.Add(TEXT("radius"), TEXT("12")); E.Add(R);
     FEngraveData L = *FTotemLibrary::FindEngraving(TEXT("zone_lifetime")); L.Params.Add(TEXT("mode"), TEXT("toggle")); E.Add(L);
-    FEngraveData T = *FTotemLibrary::FindEngraving(TEXT("zone_trigger")); T.Params.Add(TEXT("when"), TEXT("enter")); E.Add(T);
     FEngraveData G = *FTotemLibrary::FindEngraving(TEXT("zone_target")); G.Params.Add(TEXT("target"), TEXT("ally")); E.Add(G);
     FEngraveData A = *FTotemLibrary::FindEngraving(TEXT("zone_anchor")); A.Params.Add(TEXT("anchor"), TEXT("caster")); E.Add(A);
     FEngraveData B = *FTotemLibrary::FindEngraving(TEXT("zone_block")); B.Points = 3; E.Add(B);
     const FZoneConfig C = FZoneConfig::FromEngravings(E);
-    TestTrue(TEXT("讀回：半徑 12、開關、進入時、友方、跟著施放者"),
+    TestTrue(TEXT("讀回：半徑 12、開關、進入時（預設）、友方、跟著施放者"),
         FMath::IsNearlyEqual(C.RadiusUnits, 12.f) && C.Life == EZoneLife::Toggle && C.When == EZoneWhen::Enter && C.Targets == EZoneTargets::Ally && C.Anchor == EZoneAnchor::Caster);
     TestTrue(TEXT("持續封鎖：預設封鎖所有技能、優先級加成 3"), C.BlockKey == FName(TEXT("all")) && C.PriorityBonus == 3);
     return true;

@@ -229,12 +229,6 @@ namespace
             S.Defs.Add(MakeMenu(TEXT("target"), TEXT("對象"), { { FName(TEXT("enemy")), TEXT("敵人"), 0 }, { FName(TEXT("ally")), TEXT("友方"), 0 }, { FName(TEXT("all")), TEXT("所有實體"), 1 }, { FName(TEXT("self")), TEXT("只有施放者"), 0 } }, TEXT("enemy")));
             T.Add(TEXT("zone_target"), MoveTemp(S));
         }
-        {   // 領域觸發：每隔幾秒對範圍內每個對象執行一次／進入時／離開時
-            FEngraveParamSet S;
-            S.Defs.Add(MakeMenu(TEXT("when"), TEXT("觸發"), { { FName(TEXT("tick")), TEXT("每隔一段時間"), 0 }, { FName(TEXT("enter")), TEXT("進入時"), 0 }, { FName(TEXT("exit")), TEXT("離開時"), 0 } }, TEXT("tick")));
-            S.Defs.Add(MakeNum(TEXT("interval"), TEXT("間隔（秒）"), 0.25f, 60.f, 1.f, TEXT("when"), TEXT("tick")));
-            T.Add(TEXT("zone_trigger"), MoveTemp(S));
-        }
         T.Add(TEXT("zone_block"), BuildZoneBlock());
         {   // 附加狀態：選單（狀態，沿用 Option 欄位）之外多一個持續秒數（0＝用各狀態的預設）。附加狀態本身是合併選單刻印，所以這裡只宣告多出來的參數
             FEngraveParamSet S;

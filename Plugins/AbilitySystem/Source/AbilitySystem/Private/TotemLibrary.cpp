@@ -271,7 +271,6 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("zone_anchor"),   TEXT("領域位置"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_lifetime"), TEXT("領域存續"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_target"),   TEXT("領域對象"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
-        Add(TEXT("zone_trigger"),  TEXT("領域觸發"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_block"),    TEXT("持續封鎖"),   GC::Zone, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
