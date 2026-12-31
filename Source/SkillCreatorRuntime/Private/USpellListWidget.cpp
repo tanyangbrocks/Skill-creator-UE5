@@ -51,7 +51,7 @@ static FButtonStyle DotStyle(bool bActive)
 static FButtonStyle DotStyleFor(UObject* Outer, bool bActive)
 {
     FSlateBrush B;
-    if (!UiStyle::EnergyBrush(Outer, FVector2D(38.f, 38.f), bActive ? 7 : 8, B)) return DotStyle(bActive);
+    if (!UiStyle::EnergyBrush(Outer, FVector2D(44.f, 44.f), bActive ? 7 : 8, B)) return DotStyle(bActive);
     FButtonStyle St; St.SetNormal(B); St.SetHovered(B); St.SetPressed(B); St.NormalPadding = FMargin(0.f); St.PressedPadding = FMargin(0.f);
     return St;
 }
@@ -235,8 +235,8 @@ void USpellListWidget::BuildLayout()
             }
 
             USizeBox* DotSize = WidgetTree->ConstructWidget<USizeBox>();
-            DotSize->SetWidthOverride (38.f);   // 28 + 外暈留邊 5×2（EnergyBrush Inset 5）
-            DotSize->SetHeightOverride(38.f);
+            DotSize->SetWidthOverride (44.f);   // 34 + 外暈留邊 5×2（EnergyBrush Inset 5）；示意圖槽比原本大約 1.2 倍
+            DotSize->SetHeightOverride(44.f);
             DotSize->SetContent(Dot);
 
             if (UHorizontalBoxSlot* S = DotBox->AddChildToHorizontalBox(DotSize))
