@@ -26,6 +26,7 @@ TArray<FTotemData>& FTotemLibrary::MutableTotems()
         Add(TEXT("technique_sword"),  TEXT("劍技"), ETotemType::Technique, 8);
         Add(TEXT("technique_punch"),  TEXT("拳擊"), ETotemType::Technique, 6);
         Add(TEXT("technique_shield"), TEXT("盾防"), ETotemType::Technique, 7);
+        Add(TEXT("technique_whirlwind"), TEXT("迴旋旋風"), ETotemType::Technique, 9);   // 2026-12-31 你定案是戰技；基礎 9 點是我補的
         // ── 投射物（無門檻）── Godot TotemLibrary.cs:32-33
         Add(TEXT("projectile_energy"),   TEXT("能量投射"), ETotemType::Projectile, 10);
         Add(TEXT("projectile_physical"), TEXT("實物投射"), ETotemType::Projectile, 12);
@@ -387,6 +388,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_technique_sword"),  TEXT("劍技發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_technique_punch"),  TEXT("打擊發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_technique_shield"), TEXT("盾防發動"),         GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        Add(TEXT("act_technique_whirlwind"), TEXT("迴旋旋風發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_projectile_energy"),   TEXT("能量投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_projectile_physical"), TEXT("實物投射發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_passive_continuous"),  TEXT("持續偵測發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnTick);
@@ -459,6 +461,7 @@ TMap<FName, FName>& FTotemLibrary::MutableDefaultActionEngraveId()
         { TEXT("technique_sword"),     TEXT("act_technique_sword") },
         { TEXT("technique_punch"),     TEXT("act_technique_punch") },
         { TEXT("technique_shield"),    TEXT("act_technique_shield") },
+        { TEXT("technique_whirlwind"), TEXT("act_technique_whirlwind") },
         { TEXT("projectile_energy"),   TEXT("act_projectile_energy") },
         { TEXT("projectile_physical"), TEXT("act_projectile_physical") },
         { TEXT("passive_continuous"),  TEXT("act_passive_continuous") },

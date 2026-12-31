@@ -1700,7 +1700,8 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);
     else if (ActionId == "act_technique_sword" ||
              ActionId == "act_technique_punch" ||
-             ActionId == "act_technique_shield")
+             ActionId == "act_technique_shield" ||
+             ActionId == "act_technique_whirlwind")
         ExecuteTechnique(Slot, Origin, bAtHitPoint, VW);
     else if (ActionId == "act_fire_projectile")
         ExecuteProjectileTotem(Slot, Origin, VW);
@@ -1931,7 +1932,8 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
 void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     ISpellCasterHost* Host = GetHost();
-    const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
+    const bool bWhirl = Slot.TotemId == FName(TEXT("technique_whirlwind"));
+    const bool bAny = bWhirl || !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
     if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
 
     FVector Fwd = Host->HostForward();
@@ -1944,12 +1946,19 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
     if (!M.TechForm.IsNone())
     {
         const FName Weapon = HeldWeaponClass();
-        if (!CombatForms::IsFormAllowed(M.TechForm, Weapon))
+        if (!bWhirl && !CombatForms::IsFormAllowed(M.TechForm, Weapon))
         {
             UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 手上的武器（%s）不能用「%s」這個施放形式，戰技沒有發動"), *Weapon.ToString(), *M.TechForm.ToString());
             return;   // 已知限制：MP 在進入 DispatchAction 前已扣，這裡先不退還（待決定是否改成施放前檢查）
         }
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
+    }
+    if (bWhirl)
+    {
+        // 迴旋旋風（你 2026-12-31 定案是戰技）：以自身為中心、連續多段、施放時可移動。數字是我補的：半徑 3 格、6 段、每 0.15 秒一段、每段 ×0.4（整套約 ×2.4）、不限武器；
+        // 它自己就是一種動作，不接受「改變施放形式」（驗證會警告），其餘戰技修飾（快速連擊、多重身、衝擊波、巨影、弱點、自訂路徑）照樣可用
+        St = CombatForms::FFormStats(); St.RangeUnits = 3.f; St.WidthUnits = 3.f; St.DamageMul = 0.4f; St.Hits = 6; St.HitInterval = 0.15f; St.ArcDegrees = 360.f;
+        bHasForm = true;
     }
     const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
 
@@ -1987,6 +1996,7 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
                 FTechRun Run;
                 const int32 Side = (b == 0) ? 0 : ((b % 2) ? 1 : -1) * ((b + 1) / 2);
                 Run.LateralTiles = Side * 2 * G;   // 分身站在本體左右各隔 2 格（含自己共 Bodies 個）【我補的】
+                Run.bFollow = bWhirl;
                 Run.RangeMul = (bHasForm ? St.RangeUnits / 2.f : 1.f) * ShadowRange;
                 Run.DamageMul = (bHasForm ? St.DamageMul : 1.f) * ShadowDmg;
                 FTechHitShape& S = Run.Shape;
@@ -2008,10 +2018,10 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
                     S.CenterX = float(Origin.X) + PX * float(Run.LateralTiles); S.CenterZ = float(Origin.Z) + PZ * float(Run.LateralTiles);
                     S.LengthTiles = Len;
                     if (St.ArcDegrees < 360.f) { S.bCircle = false; S.ArcDeg = St.ArcDegrees; S.WidthTiles = 0.f; }
-                    else if (St.WidthUnits < St.RangeUnits - 0.01f && M.TechForm != FName(TEXT("smash"))) { S.bCircle = false; S.WidthTiles = St.WidthUnits * ShadowRange * float(G); }   // 刺擊：長×窄
+                    else if (!bWhirl && St.WidthUnits < St.RangeUnits - 0.01f && M.TechForm != FName(TEXT("smash"))) { S.bCircle = false; S.WidthTiles = St.WidthUnits * ShadowRange * float(G); }   // 刺擊：長×窄
                     else { S.bCircle = true; S.LengthTiles = St.RangeUnits * ShadowRange * float(G); }
                     if (!S.bCircle && S.WidthTiles <= 0.f && S.ArcDeg >= 360.f) S.bCircle = true;
-                    if (M.TechForm == FName(TEXT("pierce")) || M.TechForm == FName(TEXT("slash")))
+                    if (!bWhirl && (M.TechForm == FName(TEXT("pierce")) || M.TechForm == FName(TEXT("slash"))))
                     {
                         // 刺擊：位置在身前 ±0.5 格內隨機；斬擊：在 90° 內隨機一條路徑（自訂路徑時改用自己的路徑，二選一）
                         const float Rnd = FMath::FRandRange(-1.f, 1.f);
@@ -2022,7 +2032,18 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
                 const FSpellMods MCopy = M;
                 auto Fire = [WeakSelf, WeakVW, Slot, MCopy, Origin, bAtHitPoint, Run]()
                 {
-                    if (USpellCaster* Self = WeakSelf.Get()) Self->ExecuteTechniqueOnce(Slot, MCopy, Origin, bAtHitPoint, WeakVW.Get(), Run);
+                    USpellCaster* Self = WeakSelf.Get();
+                    if (!Self) return;
+                    FGridPos O2 = Origin; FTechRun R2 = Run;
+                    if (R2.bFollow)
+                        if (ICombatant* Me = Self->GetHostCombatant())
+                        {
+                            const FGridPos P = Me->GetPosition();   // 迴旋旋風：施放中可以移動，每一段以現在的位置為中心
+                            R2.Shape.CenterX += float(P.X - Origin.X); R2.Shape.CenterZ += float(P.Z - Origin.Z);
+                            for (FVector2D& T : R2.Shape.PathTiles) { T.X += float(P.X - Origin.X); T.Y += float(P.Z - Origin.Z); }
+                            O2 = P;
+                        }
+                    Self->ExecuteTechniqueOnce(Slot, MCopy, O2, bAtHitPoint, WeakVW.Get(), R2);
                 };
                 if (Delay <= 0.f || !Ph) Fire(); else Ph->ScheduleAfter(Delay, Fire);
             }
@@ -2086,6 +2107,13 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
             const int32 Ofs = SlashOfs + Rep * 2 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
             TechniqueBlast(M, Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
+        }
+        else if (TotemId == "technique_whirlwind")
+        {
+            // 迴旋旋風：以自身為中心的圓（半徑由施放形式資料 3 格×修飾倍率，R 已含 Range 倍率）；每一段各自對地形做一次受閘門控制的衝擊
+            TechniqueBlast(M, Origin, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            if (M.bFire)  SpawnEffectTiles(VW, "fire",  Origin, R);
+            if (M.bWater) SpawnEffectTiles(VW, "water", Origin, R);
         }
         // ── 舊武技技能因子（向後相容）────────────────────────────
         else if (TotemId == "technique_slash")

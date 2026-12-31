@@ -360,7 +360,7 @@ private:
         bool  bCircle = true;
         TArray<FVector2D> PathTiles; float PathRadius = 0.f;   // 自訂路徑：折線（tile 的 X、Z）與命中半徑；有值時以「到折線的距離」判定
     };
-    struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; FTechHitShape Shape; };
+    struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; bool bFollow = false; /* 迴旋旋風：每一段都以施放者「現在」的位置為中心 */ FTechHitShape Shape; };
     void ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW);   // 路徑決定好之後的戰技本體
     void ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run);
     FName HeldWeaponClass() const;   // EWeaponCategory → CombatForms 用的 FName（沒拿或查不到＝none）
