@@ -13,7 +13,7 @@ const TArray<FContainerDef>& FContainerRegistry::All()
         };
         // 顏色與字樣沿用面板原本「特殊修飾」各手風琴的設定
         Add(TEXT("technique"),  TEXT("戰技"),   0xC98A4B, TEXT("技"), {});
-        Add(TEXT("projectile"), TEXT("投射物"), 0x35D6C4, TEXT("射"), { TEXT("proj_split"), TEXT("proj_wait_hit") });
+        Add(TEXT("projectile"), TEXT("投射物"), 0x35D6C4, TEXT("射"), { TEXT("proj_split"), TEXT("proj_wait_hit"), TEXT("proj_rotate"), TEXT("proj_phase"), TEXT("proj_accel") });
         Add(TEXT("zone"),       TEXT("領域"),   0x4FA3E8, TEXT("域"), {});
         Add(TEXT("summon"),     TEXT("召喚物"), 0x8FCB5A, TEXT("召"), {});
         Add(TEXT("mark"),       TEXT("標記"),   0xE06FA0, TEXT("標"), {});

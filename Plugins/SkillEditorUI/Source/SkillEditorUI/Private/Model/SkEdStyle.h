@@ -62,6 +62,7 @@ namespace SkEd
 		{
 			auto Has = [&ModId](const char* Prefix) { return ModId.rfind(Prefix, 0) == 0; };
 			if (ModId == "white_pen" || ModId == "green_reflect" || ModId == "green_tracking" || Has("blue_track_")) return "projectile";
+			if (Has("proj_")) return "projectile";   // 2026-12-31 新的投射物修飾（連射、多重射擊、散射、路徑改變、陣型改變、改變投射物形式）
 			if (Has("tech_")) return "technique";
 			if (Has("zone_")) return "zone";
 			if (Has("summon_")) return "summon";
@@ -76,6 +77,7 @@ namespace SkEd
 			auto Has = [&ModId](const char* Prefix) { return ModId.rfind(Prefix, 0) == 0; };
 			// 投射物修飾（青）：穿透、軌跡記錄、軌跡回播、反彈、追蹤；戰技修飾（赭）目前沒有刻印（2026-12-27）
 			if (ModId == "white_pen" || ModId == "green_reflect" || ModId == "green_tracking" || Has("blue_track_")) return 0x35D6C4;
+			if (Has("proj_")) return 0x35D6C4;     // 投射物修飾（青）
 			if (Has("tech_")) return 0xC98A4B;     // 戰技修飾（赭）
 			if (Has("zone_")) return 0x4FA3E8;     // 領域修飾（天藍）
 			if (Has("summon_")) return 0x8FCB5A;   // 召喚物修飾（草綠）

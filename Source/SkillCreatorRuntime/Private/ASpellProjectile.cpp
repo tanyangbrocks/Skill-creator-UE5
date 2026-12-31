@@ -1,5 +1,6 @@
 #include "ASpellProjectile.h"
 #include "ProjectileSplit.h"
+#include "ProjectilePatterns.h"
 #include "AVoxelWorldActor.h"
 #include "ASkillCreatorCharacter.h"
 #include "ABeastCharacter.h"
@@ -72,6 +73,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
             {
                 AActor* HitActor = Hit->AsActor();
                 if (HitActor && PiercedActors.Contains(HitActor)) return;   // 已穿過的敵人，身體還沒離開
+                if (IsGhost() && LockedTarget.IsValid() && HitActor != LockedTarget.Get()) return;   // 絕對追蹤：只打鎖定的目標，其餘（含友軍）穿過去
                 if (TryDeflect(Hit, /*bFlipOwner=*/true)) return;            // 偏折護盾：彈回去，不造成傷害
                 if (OnHitEnemy) OnHitEnemy(Hit, NewTile);
                 if (PierceRemaining > 0)
@@ -107,9 +109,11 @@ bool ASpellProjectile::IsSolidTile(const FGridPos& P) const
 
 void ASpellProjectile::OnHitSolidTile(FGridPos TilePos)
 {
+    if (IsGhost()) return;   // 絕對追蹤：穿透地形
     if (BouncesRemaining > 0 && BounceOffSolid(TilePos))
     {
         --BouncesRemaining;
+        ResetPathAnchor();   // 反彈後繼續用同一種路徑走
         return;
     }
     if (OnEnded) OnEnded(nullptr, TilePos);   // 落地也算「命中」（沒有對象）
@@ -135,6 +139,11 @@ TArray<ASpellProjectile*> ASpellProjectile::SplitInto(int32 N)
         C->BouncesRemaining = BouncesRemaining;
         C->HomingStrength   = HomingStrength;
         C->CasterActor      = CasterActor;
+        C->HomingLevel      = HomingLevel;   // 追蹤、路徑、加速也一起繼承
+        C->LockedTarget     = LockedTarget;
+        C->PathName         = PathName;
+        C->PathSeed         = PathSeed;
+        if (SpeedMul != 1.f) C->ApplySpeedPercent((SpeedMul - 1.f) * 100.f);
         C->HitFactory       = HitFactory;
         C->Generation       = Generation + 1;
         C->DamageScale      = ProjectileSplit::DamageEach(DamageScale, Pieces);   // 總傷害不變
@@ -192,6 +201,8 @@ bool ASpellProjectile::TryDeflect(ICombatant* Target, bool bFlipOwner)
 
 void ASpellProjectile::BounceOffEntity()
 {
+    ResetPathAnchor();   // 反彈後繼續用同一種路徑走
+
     --BouncesRemaining;
     const float AX = FMath::Abs(TileDir.X), AY = FMath::Abs(TileDir.Y), AZ = FMath::Abs(TileDir.Z);
     if (AX >= AY && AX >= AZ) TileDir.X = -TileDir.X;
@@ -202,12 +213,12 @@ void ASpellProjectile::BounceOffEntity()
 }
 
 // 追蹤：每 0.1 秒找一次最近的敵對實體（8 格內），每走一格把方向往目標偏一點
-void ASpellProjectile::OnBeforeStep()
+bool ASpellProjectile::StepLegacyHoming()
 {
-    if (HomingStrength <= 0.f) return;
+    if (HomingStrength <= 0.f) return false;
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return;
+    if (!Reg) return false;
     ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
     RetargetTimer -= MoveInterval;
     if (!HomingTarget.IsValid() || RetargetTimer <= 0.f)
@@ -228,10 +239,114 @@ void ASpellProjectile::OnBeforeStep()
         HomingTarget = Best;
     }
     ICombatant* T = HomingTarget.IsValid() ? Reg->FindByActor(HomingTarget.Get()) : nullptr;
-    if (!T || !T->IsAlive()) { HomingTarget.Reset(); return; }
+    if (!T || !T->IsAlive()) { HomingTarget.Reset(); return false; }
     const FGridPos P = T->GetPosition();
     const FVector To = FVector((float)P.X, (float)P.Y, (float)P.Z) - FloatPos;
-    if (To.SizeSquared() < 1.f) return;
+    if (To.SizeSquared() < 1.f) return true;
     const float Turn = 1.f - FMath::Exp(-HomingStrength * 2.f * MoveInterval);
     TileDir = (TileDir + (To.GetSafeNormal() - TileDir) * Turn).GetSafeNormal();
+    return true;
+}
+
+void ASpellProjectile::OnBeforeStep()
+{
+    if (IsGhost())
+    {
+        GhostAge += MoveInterval;
+        if (GhostAge > 60.f) { Destroy(); return; }   // 沒有最大飛行距離，但沒有目標可打時最多活 60 秒（安全上限，我補的）
+    }
+    bool bSteering = false;
+    if (!HomingLevel.IsNone()) bSteering = StepLevelHoming();
+    else if (HomingStrength > 0.f) bSteering = StepLegacyHoming();
+    if (bSteering) { bPathInit = false; return; }   // 追蹤優先：有目標在轉向時，路徑改變暫停
+    TickPath();
+}
+
+bool ASpellProjectile::IsGhost() const
+{
+    return !HomingLevel.IsNone() && ProjectilePatterns::HomingOf(HomingLevel).bIgnoreEverything;
+}
+
+bool ASpellProjectile::StepLevelHoming()
+{
+    const ProjectilePatterns::FHoming H = ProjectilePatterns::HomingOf(HomingLevel);
+    UWorld* W = GetWorld();
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    if (!Reg) return false;
+    ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
+    ICombatant* T = nullptr;
+    if (H.bLockAtCast && LockedTarget.IsValid())
+    {
+        ICombatant* C = Reg->FindByActor(LockedTarget.Get());
+        if (C && C->IsAlive()) T = C;
+    }
+    if (!T)
+    {
+        const float R = WorldScale::Units(H.DetectUnits);   // 小追蹤 6 格；長期、絕對鎖定的目標死了就找 20 格內最近的敵方單位
+        float BestSq = R * R;
+        const TArray<ICombatant*> Cands = CasterC ? Reg->GetAllHostileTo(*CasterC) : Reg->GetAllHostile();
+        for (ICombatant* C : Cands)
+        {
+            if (!C || !C->IsAlive() || !C->AsActor()) continue;
+            if (PiercedActors.Contains(C->AsActor())) continue;
+            const FGridPos P = C->GetPosition();
+            const float Sq = FVector::DistSquared(FloatPos, FVector((float)P.X, (float)P.Y, (float)P.Z));
+            if (Sq < BestSq) { BestSq = Sq; T = C; }
+        }
+        if (T && H.bLockAtCast) LockedTarget = T->AsActor();
+    }
+    if (!T) return false;
+    const FGridPos P = T->GetPosition();
+    const FVector ToN = (FVector((float)P.X, (float)P.Y, (float)P.Z) - FloatPos).GetSafeNormal();
+    if (ToN.IsNearlyZero()) return true;
+    const float Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(TileDir, ToN), -1.f, 1.f));
+    const float Step = FMath::DegreesToRadians(H.TurnDegPerSec) * MoveInterval;
+    if (Angle <= Step) { TileDir = ToN; return true; }
+    FVector Axis = FVector::CrossProduct(TileDir, ToN);
+    if (Axis.SizeSquared() < 1e-6f) Axis = FVector::CrossProduct(TileDir, FVector(0, 1, 0));
+    TileDir = TileDir.RotateAngleAxisRad(Step, Axis.GetSafeNormal()).GetSafeNormal();
+    return true;
+}
+
+void ASpellProjectile::TickPath()
+{
+    if (PathName.IsNone()) return;
+    if (!bPathInit)
+    {
+        PathAnchor = FloatPos; PathDir = TileDir; PathStartTiles = TilesTravelled; bPathInit = true;
+    }
+    const float G = float(WorldScale::GrainCurrent);
+    const float DistTiles = float(TilesTravelled - PathStartTiles + 1);   // 這一步走完後的距離
+    const float DistUnits = DistTiles / G;
+    const ProjectilePatterns::FBasis B = ProjectilePatterns::TileBasisOf(PathDir);
+    const float Eff = ProjectilePatterns::EffectiveForward(PathName, DistUnits);
+    const FVector Off = ProjectilePatterns::PathOffset(PathName, B, DistUnits, DistTiles * MoveInterval, PathSeed) * G;
+    const FVector Desired = PathAnchor + PathDir.GetSafeNormal() * (Eff * G) + Off;
+    FloatPos = Desired - TileDir;   // 基底接著會 += TileDir，所以先減掉
+}
+
+void ASpellProjectile::ApplySpeedPercent(float Percent)
+{
+    if (BaseMoveInterval <= 0.f) BaseMoveInterval = MoveInterval;
+    SpeedMul = ProjectilePatterns::AccelerateMul(SpeedMul, Percent);
+    MoveInterval = BaseMoveInterval / FMath::Max(0.01f, SpeedMul);
+}
+
+void ASpellProjectile::RotateDir(TCHAR Axis, float Degrees)
+{
+    TileDir = ProjectilePatterns::RotateDirection(TileDir, Axis, Degrees).GetSafeNormal();
+    ResetPathAnchor();
+}
+
+void ASpellProjectile::PhaseJump(float Units)
+{
+    FloatPos += TileDir * (Units * float(WorldScale::GrainCurrent));
+    CurrentPos = FGridPos(FMath::RoundToInt(FloatPos.X), FMath::RoundToInt(FloatPos.Y), FMath::RoundToInt(FloatPos.Z));
+    for (int32 i = 0; i < 64 && IsSolidTile(CurrentPos); ++i)   // 落在實心裡：往前推到第一個空位
+    {
+        FloatPos += TileDir;
+        CurrentPos = FGridPos(FMath::RoundToInt(FloatPos.X), FMath::RoundToInt(FloatPos.Y), FMath::RoundToInt(FloatPos.Z));
+    }
+    SetActorLocation(FloatPos);
+    ResetPathAnchor();
 }

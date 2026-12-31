@@ -237,6 +237,9 @@ private:
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
+        // 戰技與投射物新修飾（2026-12-31）
+        FName ProjForm; int32 BurstCount = 1; int32 MultiShot = 1; float ScatterDeg = 0.f; FName ProjPath; FName ProjFormation; FName HomingLevel;
+        FName TechForm; int32 QuickChain = 1; /* -1＝窮盡 */ int32 MultiBody = 1; /* -1＝窮盡 */ bool bWave = false, bGiantShadow = false, bWeakPoint = false; FName CustomPathMode;
         // 地形與爆炸（2026-12-31 docs/plan-臨時-技能爆炸與地形開關.md）：〔附加爆炸〕選的類型 0＝無／1 小／2 大／3 超大；〔可破壞地形〕
         int32 ExplosionTier = 0;
         bool  bDestroyTerrain = false;
@@ -331,7 +334,8 @@ private:
     // bDealDamage＝true（範圍衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
     // 基礎傷害 10 ×(1＋傷害增幅)、不分距離衰減【我補的】。投射物命中的 AoE 已經在命中時打過傷害，傳 false。
     void ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
-                                   AVoxelWorldActor* VW, bool bDealDamage = false, FName ManaKey = NAME_None);
+                                   AVoxelWorldActor* VW, bool bDealDamage = false, FName ManaKey = NAME_None,
+                                   const FTechHitShape* Shape = nullptr);
     void ResolveTotem(FName TotemName, const FSpellSlot& Slot,
                       FExecutionContext& Ctx, bool bAtHitPoint, AVoxelWorldActor* VW);
     void DispatchAction(const FString& ActionId, const FSpellSlot& Slot,
@@ -340,6 +344,26 @@ private:
                      FGridPos Origin, bool bFromHitPoint, AVoxelWorldActor* VW);
     void ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
                           bool bAtHitPoint, AVoxelWorldActor* VW);
+    // 戰技（2026-12-31，docs/設定-戰技與投射物修飾.md）：形狀判定、單次施放、手持武器類型
+    struct FTechHitShape
+    {
+        bool  bActive = false;
+        float DirX = 1.f, DirZ = 0.f;        // 前進方向（tile 水平）
+        float CenterX = 0.f, CenterZ = 0.f;  // 圓形判定的圓心（tile）
+        float LengthTiles = 0.f;             // 方向性形狀的長度；圓形＝半徑
+        float WidthTiles = 0.f;              // >0＝矩形（長×寬）；0 且 ArcDeg<360＝扇形；其餘＝圓
+        float ArcDeg = 360.f;
+        float DamageMul = 1.f;
+        bool  bWeakPoint = false;            // 弱點打擊：傷害落在目標倍率最高的身體部位
+        bool  bNoSelfCost = false;           // 同一次施放的第 2 次以後不重複扣施放者的 HP 代價
+        bool  bCircle = true;
+    };
+    struct FTechRun { float RangeMul = 1.f; float DamageMul = 1.f; int32 LateralTiles = 0; FTechHitShape Shape; };
+    void ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run);
+    FName HeldWeaponClass() const;   // EWeaponCategory → CombatForms 用的 FName（沒拿或查不到＝none）
+    // 投射物（2026-12-31）：一輪射擊的單發，以及準星目標
+    class ASpellProjectile* FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& M, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW);
+    AActor* PickAimTarget(FGridPos Origin, const FVector& Fwd, float RangeUnits);
     void ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin,
                                 AVoxelWorldActor* VW);
     void ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);
