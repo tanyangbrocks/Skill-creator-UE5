@@ -28,3 +28,16 @@ for k, s, a, b, c, kind, gloss, cnt in E.rows():
     js.append({"axes": kk, "combo": s, "names": [a, b, c] if cnt <= 2 else [a], "count": cnt, "gloss": gloss})
 json.dump(js, open('docs/設定-情緒類型表.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(n, "rows")
+
+# ── C++ 資料（SkillCreatorCore/Private/EmotionTypeData.inc；由本腳本產生，不要手改）──
+def idx(k): return sum((v + 1) * (3 ** i) for i, v in enumerate(k))
+def esc(t): return t.replace('\\', '\\\\').replace('"', '\\"')
+inc = ["// 由 scripts/build_emotion_doc.py 產生（資料在 scripts/emotion_types.py），不要手改。{ 鍵, Id, 淡, 中, 濃, 特徵, 軸數 }。鍵＝Σ(軸符號+1)×3^軸序（親、悅、振、火）。"]
+for k, s, a, b, c, kind, gloss, cnt in E.rows():
+    kk = (0, 0, 0, 0) if isinstance(k, str) else k
+    ident = "emo_" + "".join("p" if v > 0 else "n" if v < 0 else "0" for v in kk)
+    if cnt == 0: names = ("平靜", "平靜", "平靜")
+    elif cnt <= 2: names = (a, b, c)
+    else: names = ("輕度" + a, a, "強烈" + a)
+    inc.append('\t{ %d, "%s", TEXT("%s"), TEXT("%s"), TEXT("%s"), TEXT("%s"), %d },' % (idx(kk), ident, esc(names[0]), esc(names[1]), esc(names[2]), esc(gloss if cnt else "沒有任何情緒波動"), cnt))
+open('Source/SkillCreatorCore/Private/EmotionTypeData.inc', 'w', encoding='utf-8').write("\n".join(inc) + "\n")

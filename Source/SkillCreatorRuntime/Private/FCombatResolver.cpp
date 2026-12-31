@@ -14,6 +14,7 @@
 #include "USpellCaster.h"
 #include "ISpellCasterHost.h"
 #include "USpecialStatusComponent.h"
+#include "UEmotionComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
 
@@ -44,6 +45,33 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
     if (Final <= 0.f) return;
     UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    // 情緒事件（2026-12-31，docs/設定-情緒系統.md）：受傷（依占最大生命的比例分一般／重擊）、死亡時附近同伴難過、擊殺者高興
+    if (AActor* TA = T.AsActor())
+        if (UEmotionComponent* Em = TA->FindComponentByClass<UEmotionComponent>())
+        {
+            const float Ratio = T.GetMaxHp() > 0.f ? Final / T.GetMaxHp() : 0.f;
+            if (Ratio >= 0.30f) Em->OnEvent(TEXT("heavy_hit_taken"));
+            else if (Ratio >= 0.10f) Em->OnEvent(TEXT("hit_taken"));
+        }
+    if (!T.IsAlive() && Reg)
+    {
+        const FGridPos DeadPos = T.GetPosition();
+        const float NearTiles = WorldScale::Units(20.f);   // 20 格內的同伴看得到
+        for (ICombatant* Other : Reg->GetAllAlive())
+        {
+            if (!Other || Other == &T || Other->IsHostileTo(T)) continue;
+            const float Dx = float(Other->GetPosition().X - DeadPos.X), Dz = float(Other->GetPosition().Z - DeadPos.Z);
+            if (Dx * Dx + Dz * Dz > NearTiles * NearTiles) continue;
+            if (AActor* OA = Other->AsActor()) if (UEmotionComponent* Em = OA->FindComponentByClass<UEmotionComponent>()) Em->OnEvent(TEXT("ally_died"));
+        }
+        if (SourceActor)
+            if (UEmotionComponent* KillerEm = SourceActor->FindComponentByClass<UEmotionComponent>())
+            {
+                ICombatant* Killer = Reg->FindByActor(SourceActor);
+                const bool bStrong = Killer && T.GetMaxHp() >= Killer->GetMaxHp() * 1.5f;
+                KillerEm->OnEvent(bStrong ? FName(TEXT("kill_strong")) : FName(TEXT("kill_normal")));
+            }
+    }
     if (USpecialStatusComponent* SS = T.GetSpecialStatusComp())
     {
         if (SS->bStealthed) SS->RemoveStatus(AbnormalStatusId::Stealth, T.AsElementalTarget());   // 隱匿：受傷解除

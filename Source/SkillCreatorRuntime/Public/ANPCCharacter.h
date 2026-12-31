@@ -128,6 +128,10 @@ public:
     // 與玩家共用的系統（2026-12-26）：同一組生存規則、物品欄、裝備欄
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<UCharacterStateComponent> StateComp;
+
+    // 情緒（2026-12-31；與玩家共用同一個元件）
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+    TObjectPtr<class UEmotionComponent> EmotionComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
     TObjectPtr<USurvivalComponent> SurvivalComp;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

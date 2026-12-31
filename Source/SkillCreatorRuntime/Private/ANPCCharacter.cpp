@@ -1,4 +1,5 @@
 #include "ANPCCharacter.h"
+#include "UEmotionComponent.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
 #include "UWalletComponent.h"
@@ -72,6 +73,7 @@ ANPCCharacter::ANPCCharacter()
     AuraComp          = CreateDefaultSubobject<UElementalAuraComponent>(TEXT("AuraComp"));
     SpecialStatusComp = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     StateComp         = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
+    EmotionComp       = CreateDefaultSubobject<UEmotionComponent>(TEXT("EmotionComp"));
     SurvivalComp      = CreateDefaultSubobject<USurvivalComponent>(TEXT("SurvivalComp"));
     InventoryComp     = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
     WalletComp        = CreateDefaultSubobject<UWalletComponent>(TEXT("WalletComp"));

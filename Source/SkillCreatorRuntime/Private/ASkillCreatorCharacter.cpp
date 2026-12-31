@@ -1,4 +1,5 @@
 #include "ASkillCreatorCharacter.h"
+#include "UEmotionComponent.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -144,6 +145,8 @@ ASkillCreatorCharacter::ASkillCreatorCharacter()
     bUseControllerRotationRoll  = false;
 
     StateComp          = CreateDefaultSubobject<UCharacterStateComponent>(TEXT("StateComp"));
+    EmotionComp        = CreateDefaultSubobject<UEmotionComponent>(TEXT("EmotionComp"));
+    EmotionComp->bPlayerControlled = true;   // 玩家失控時間較短（有緩衝）
     AuraComp           = CreateDefaultSubobject<UElementalAuraComponent>(TEXT("AuraComp"));
     SpecialStatusComp  = CreateDefaultSubobject<USpecialStatusComponent>(TEXT("SpecialStatusComp"));
     SpellCasterComp    = CreateDefaultSubobject<USpellCaster>(TEXT("SpellCasterComp"));

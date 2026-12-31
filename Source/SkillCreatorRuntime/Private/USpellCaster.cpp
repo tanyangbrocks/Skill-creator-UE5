@@ -26,6 +26,7 @@
 #include "CombatForms.h"
 #include "PathStroke.h"
 #include "UPathDrawWidget.h"
+#include "UEmotionComponent.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -1437,6 +1438,10 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 情緒的被動修飾（2026-12-31）：施法者目前情緒對技能傷害的倍率（憤怒 +10%、畏縮 −10%…）；第一批只接攻擊倍率，其餘修飾（防禦、移速、命中等）待接
+    if (AActor* Own = GetOwner())
+        if (const UEmotionComponent* Em = Own->FindComponentByClass<UEmotionComponent>())
+            Dmg *= Em->GetModifiers().AttackMul;
     // 反射攻擊（戰技）：打到有這個增益的目標，傷害與效果直接改打攻擊者（自己）；不會連環反彈
     if (bInTechnique && !bReflectingTechnique)
         if (USpecialStatusComponent* TS = Target.GetSpecialStatusComp())

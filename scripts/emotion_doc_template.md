@@ -293,7 +293,7 @@
 
 ---
 
-## 十三、實作階段草案（等你確認後再做）
+## 十三、實作階段與進度（2026-12-31 開工；全部「已寫、未編譯未實測」）
 1. **P0 純規則**：`EmotionModel`（軸、衝擊、衰減、念頭、派生數值）＋自動測試。
 2. **P1 資料表**：81 種類型資料、事件表、念頭表、人格表、效果表（`FName` 資料列）。
 3. **P2 元件與存檔**：`UEmotionComponent`，主角與 NPC 共用，事件入口。
@@ -310,3 +310,25 @@
 - RimWorld 心情與精神崩潰：[Mood](https://www.rimworldwiki.com/wiki/Mood)、[Mental break](https://rimworldwiki.com/wiki/Mental_break)、[Mental Break Threshold](https://www.rimworldwiki.com/wiki/Mental_break_threshold)
 - Dwarf Fortress 壓力：[Stress](https://dwarffortresswiki.org/Stress)、[Tantrum](https://dwarffortresswiki.org/Tantrum)
 - OCC 模型與 Plutchik 的次級／三級雙情緒名稱：依搜尋結果與我對文獻的整理；OCC 部分未逐條查證原文，只取概念。
+
+
+## 實作進度（2026-12-31；程式已寫、未編譯未實測）
+| 階段 | 內容 | 狀態 | 檔案 |
+|---|---|---|---|
+| P0 純規則 | 八項值、衝擊（飽和＋對立抵消）、衰減（睡眠加速）、念頭、壓力源基線、淨值／矛盾量／總強度／占比、類型與矛盾分類（含遲滯）、承受上限 | 已寫＋自動測試 | `SkillCreatorCore/Public/EmotionModel.h`、`Private/EmotionModel.cpp`、`Private/Tests/EmotionTests.cpp`（`SkillCreatorCore.Emotion.Model`）|
+| P1 資料表 | 81 種類型（由腳本產生 `EmotionTypeData.inc`）、矛盾名稱、21 個事件、6 個念頭、6 個壓力源、18 個人格特質、效果表（被動修飾）、5 種失控 | 已寫＋測試 | `Public/EmotionData.h`、`Private/EmotionData.cpp`（`SkillCreatorCore.Emotion.Data`）|
+| P2 元件 | `UEmotionComponent`：事件入口 `OnEvent`、壓力源（飢餓、重傷已接；睡眠不足／孤獨／黑暗／天氣待資料來源）、睡眠加速衰減、失控、修飾；已掛在玩家與 NPC | 已寫 | `Runtime/Public/UEmotionComponent.h`、`Private/UEmotionComponent.cpp` |
+| P3 側寫 | `BuildProfile`：定調句（單軸 24 句＋矛盾句＋通用句）、分層解釋（最多 2 句；矛盾時正負各一）| 已寫＋測試 | `EmotionData.cpp` |
+| P4 面板 | `UEmotionWidget` 八角圖（矛盾對角線發亮）＋情緒名稱＋總強度＋占比＋側寫＋失控預警，放在角色面板個人資訊頁右側 | 已寫 | `Runtime/Public/UEmotionWidget.h`、`UPlayerPanelWidget.cpp` |
+| P5 效果與失控 | 被動修飾：**只接了攻擊倍率**（`USpellCaster::DealModdedDamage`）；失控：暈眩（崩潰哭泣、麻木）、恐懼（驚慌）已接既有異常狀態，狂暴／逃跑／得意忘形只發通知 `OnBreakStart`；宣洩（失控後該組 ×0.4）、失控冷卻 30 秒 | 部分 | 同上 |
+| P6 事件與 NPC | 事件已接：受傷（一般／重擊）、死亡時 20 格內同伴 `ally_died`、擊殺 `kill_normal／kill_strong`（有攻擊者才有）| 部分 | `FCombatResolver.cpp` |
+
+### 還沒接的（缺口清單）
+- 其他事件來源：被稱讚、收禮、交易被坑、任務完成／失敗、學新技能、技能被打斷、爆炸近距離、被恐懼、吃東西、睡好、背叛等——事件資料已有，各系統還沒呼叫 `OnEvent`。
+- 壓力源：睡眠不足、孤獨、黑暗（膽小者）、好天氣，需要對應資料來源。
+- 效果：防禦、移速、命中、暴擊、MP／HP 回復、詠唱穩定、冷卻、前搖、交易價格、擊退抗性、感知範圍的修飾已算出（`GetModifiers`），但還沒套到對應系統。
+- 失控行為：狂暴（見人就打）、逃跑、得意忘形需要 NPC AI／玩家輸入接口。
+- 存檔：八個值、念頭、人格特質還沒進存檔。
+- NPC 人格：NPC 目前沒有特質（`TraitIds` 為空），之後依種類或個體指定。
+- 觀察力／了解度、關係系統（好感度）：另做。
+- 側寫句：目前每個類型只有一句（沒有多個變體）；雙軸、三軸以上用通用句，之後逐一寫專屬句。
