@@ -33,6 +33,7 @@
 #include "Misc/Parse.h"
 #include "UiStyleAssets.h"
 #include "UStyleATitleArtWidget.h"
+#include "UStyleAGrandTransitionSubsystem.h"
 #include "Components/ScaleBox.h"
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
@@ -416,8 +417,10 @@ void UGameFlowWidget::BuildLayout()
         if (!Self) return;
         FCharacterSaveData Saved;
         FFlowSaveSystem::CreateNewCharacter(Data, Saved);
-        Self->RefreshCharacterList();
-        Self->ShowScreen(Self->CharSelectScreen);
+        // 人物存好回列表：標準版大轉場，遮滿後才換畫面（轉場進行中或沒有轉場時直接換）
+        auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
+        UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(Self);
+        if (!Tr || !Tr->Play(EGrandVariant::Standard, Swap)) Swap();
     };
     PlayerCreateScreen->OnCancelled = [WeakThis]()
     {
@@ -1234,6 +1237,8 @@ bool UGameFlowWidget::RemoveWorld(const FString& WorldId)
 
 void UGameFlowWidget::EnterWorld(const FString& WorldId)
 {
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;   // 大轉場進行中：忽略重複進入
     const FWorldSaveInfo* Found = CachedWorlds.FindByPredicate(
         [&WorldId](const FWorldSaveInfo& I){ return I.Id == WorldId; });
     if (!Found) return;
@@ -1250,5 +1255,15 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
         if (UGameSessionSubsystem* Sub = GI->GetSubsystem<UGameSessionSubsystem>())
             Sub->SetPendingWorld(Meta);
 
+    // 進入世界：創世神版大轉場，遮滿後才開局（StartGameplayWithWorld 會移除本畫面）。
+    // ready 暫用「開局後 90 幀」；世界首個穩定畫面的真實訊號尚未接（見 docs/plan-動畫包匯入.md）
+    if (Tr)
+    {
+        TWeakObjectPtr<UGameFlowWidget> Weak(this);
+        const FWorldSaveInfo Info = *Found;
+        TSharedRef<int32> Frames = MakeShared<int32>(0);
+        Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); }, [Frames]() { return ++(*Frames) >= 90; });
+        return;
+    }
     OnEnterGame(*Found);
 }

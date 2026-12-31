@@ -90,7 +90,7 @@
 - [x] 小轉場已寫、未編譯（2027-01-01）：整頁版掛創角每一步（`UPlayerCreateWidget::ShowStep`），內容版掛 T 面板切頁（`UPlayerPanelWidget::SwitchPage`，內容區改成 `ContentStack`）。實作：舊 View 留底、新 View 進 `URetainerBox`，`M_UI_MinorWipe` 沿前緣掃出。未做：內容版邊緣 12px 羽化、降低動態 120ms 淡換、動畫中導覽排隊（改為整區擋輸入）。
 - [ ] 小轉場：編輯器跑 `import_minortransition.py`、`make_minortransition_material.py`，編譯（改了兩個 `.h`）、打包驗證（由 `ui-wiring-r4` 排）；驗證項：創角每一步前進／返回方向相反、T 面板四個頁籤與三個子頁、轉場期間點擊被擋、轉場後新頁面可正常操作、600ms 內無殘留 retainer。
 - [x] 技能轉場已寫、未編譯（見四之二）。
-- [x] 大轉場已寫、未編譯（2027-01-01）：`UStyleAGrandTransitionWidget`／`Subsystem`，已掛 T 面板開關（標準版，`ui.GrandTransition.TPanel`）。未做：進入世界（創世神版）、人物存好回列表（標準版）兩處掛點（等 `UGameFlowWidget.cpp` 他人修改 commit 後）、世界 ready 真實訊號、失敗／重試。
+- [x] 大轉場已寫、未編譯（2027-01-01）：`UStyleAGrandTransitionWidget`／`Subsystem`，已掛 T 面板開關（標準版，`ui.GrandTransition.TPanel`）。進入世界（創世神版，`UGameFlowWidget::EnterWorld`）與人物存好回列表（標準版，`PlayerCreateScreen->OnFinished`）已掛（未編譯）。未做：世界 ready 真實訊號（暫用開局後 90 幀）、失敗／重試。
 - [ ] 大轉場：編輯器跑 `import_grandtransition.py`；編譯（`ASkillCreatorHUD.h` 有變動）；驗證 T 面板開關約 1.25 秒、遮滿時整頁不露底、揭幕後無殘留覆層、轉場中再按 T 被忽略。
 
 ## 五、待使用者決定
