@@ -12,6 +12,19 @@ namespace ProjectilePatterns
         return B;
     }
 
+    FBasis TileBasisOf(const FVector& Fwd)
+    {
+        FBasis B; B.Forward = Fwd.GetSafeNormal();
+        if (B.Forward.IsNearlyZero()) B.Forward = FVector(1, 0, 0);
+        const FVector TileUp(0, -1, 0);
+        FVector R = FVector::CrossProduct(B.Forward, TileUp);
+        if (R.SizeSquared() < 1e-4f) R = FVector::CrossProduct(B.Forward, FVector(0, 0, 1));   // 幾乎垂直往上／下：改用 Z 當參考
+        B.Right = R.GetSafeNormal();
+        B.Up = FVector::CrossProduct(B.Right, B.Forward).GetSafeNormal();
+        if (B.Up.Y > 0.f) B.Up = -B.Up;   // 保證 Up 朝 tile 的上（-Y）
+        return B;
+    }
+
     bool IsScatterAngle(float D) { return FMath::IsNearlyEqual(D, 30.f) || FMath::IsNearlyEqual(D, 60.f) || FMath::IsNearlyEqual(D, 90.f) || FMath::IsNearlyEqual(D, 120.f) || FMath::IsNearlyEqual(D, 360.f); }
     int32 ClampCount(float N) { return FMath::Clamp(FMath::RoundToInt(N), MinCount, MaxCount); }
 

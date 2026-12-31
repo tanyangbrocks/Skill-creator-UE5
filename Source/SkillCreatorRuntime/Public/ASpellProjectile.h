@@ -49,6 +49,17 @@ public:
 
     bool IsAlive() const { return IsValid(this); }
 
+    // ── 追蹤三級、路徑改變、專屬動作（2026-12-31；docs/設定-戰技與投射物修飾.md）──
+    FName HomingLevel;                    // small／long／absolute；空＝沒有（或舊式追蹤 HomingStrength）
+    TWeakObjectPtr<AActor> LockedTarget;  // 長期／絕對追蹤鎖定的目標（施放時準星指的）
+    FName PathName;                       // 路徑改變（pingpong…）；空＝直線
+    uint32 PathSeed = 0;
+    float SpeedMul = 1.f;                 // 投射物加速累加後的倍率（上限 ×4）
+    void ApplySpeedPercent(float Percent);
+    void RotateDir(TCHAR Axis, float Degrees);   // 路徑變換：以 tile 座標軸（x、z 水平，y 垂直）旋轉前進方向
+    void PhaseJump(float Units);                 // 相位躍遷：向前躍遷 X 格（可穿牆；落在實心裡就往前推到第一個空位）
+    void ResetPathAnchor() { bPathInit = false; }
+
     // ── 投射物分裂（2026-12-31；docs/設定-定義圖騰與呼叫.md §六）──
     int32 Generation = 0;          // 世代：原投射物＝0，每分裂一次＋1
     float DamageScale = 1.f;       // 傷害倍率：分裂後每個＝原傷害÷N（連乘）
@@ -73,4 +84,13 @@ private:
     bool TryDeflect(class ICombatant* Target, bool bFlipOwner);
     TWeakObjectPtr<AActor> HomingTarget;
     float RetargetTimer = 0.f;
+    bool StepLegacyHoming();    // 舊式追蹤（強度數字）；有在轉向就回傳 true
+    bool StepLevelHoming();     // 三級追蹤；有目標在轉向就回傳 true
+    void TickPath();            // 路徑改變：沒有在追蹤時才套用
+    bool IsGhost() const;       // 絕對追蹤：穿透一切直到命中鎖定的目標
+    bool bPathInit = false;
+    FVector PathAnchor = FVector::ZeroVector, PathDir = FVector::ZeroVector;
+    int32 PathStartTiles = 0;
+    float BaseMoveInterval = 0.f;
+    float GhostAge = 0.f;
 };

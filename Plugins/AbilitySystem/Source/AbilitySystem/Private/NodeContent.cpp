@@ -336,6 +336,12 @@ float FNodeContentLowering::ActionMp(const FActionEntry& A)
         const FEngraveFill* F = A.Expr.Nodes[A.Expr.Root].Fills.Find(FName(TEXT("count")));
         return float(ProjectileSplit::MpCost(ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
     }
+    if (A.Expr.Root != INDEX_NONE && A.Expr.Nodes.IsValidIndex(A.Expr.Root))
+    {
+        const FName D = A.Expr.Nodes[A.Expr.Root].DefId;   // 投射物專屬動作的固定成本（2026-12-31）：路徑變換 1、相位躍遷 2、加速 1
+        if (D == FName(TEXT("proj_rotate")) || D == FName(TEXT("proj_accel"))) return 1.f;
+        if (D == FName(TEXT("proj_phase"))) return 2.f;
+    }
     FName Id; FString Err;
     if (!ResolveAction(A, Id, Err)) return 0.f;
     const float* V = NodeContentActionMpTable().Find(Id);

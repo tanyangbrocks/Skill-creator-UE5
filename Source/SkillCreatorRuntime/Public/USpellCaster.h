@@ -236,6 +236,9 @@ private:
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
+        // 戰技與投射物新修飾（2026-12-31）
+        FName ProjForm; int32 BurstCount = 1; int32 MultiShot = 1; float ScatterDeg = 0.f; FName ProjPath; FName ProjFormation; FName HomingLevel;
+        FName TechForm; int32 QuickChain = 1; /* -1＝窮盡 */ int32 MultiBody = 1; /* -1＝窮盡 */ bool bWave = false, bGiantShadow = false, bWeakPoint = false; FName CustomPathMode;
         // 地形與爆炸（2026-12-31 docs/plan-臨時-技能爆炸與地形開關.md）：〔附加爆炸〕選的類型 0＝無／1 小／2 大／3 超大；〔可破壞地形〕
         int32 ExplosionTier = 0;
         bool  bDestroyTerrain = false;
@@ -339,6 +342,9 @@ private:
                      FGridPos Origin, bool bFromHitPoint, AVoxelWorldActor* VW);
     void ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
                           bool bAtHitPoint, AVoxelWorldActor* VW);
+    // 投射物（2026-12-31）：一輪射擊的單發，以及準星目標
+    class ASpellProjectile* FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& M, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW);
+    AActor* PickAimTarget(FGridPos Origin, const FVector& Fwd, float RangeUnits);
     void ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin,
                                 AVoxelWorldActor* VW);
     void ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW);

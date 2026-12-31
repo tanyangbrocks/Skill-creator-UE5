@@ -130,6 +130,9 @@ namespace
         D.Add(FlowDef(TEXT("proj_split"), TEXT("投射物分裂"),
             { TypedSlot(TEXT("count"), ESlotType::Number, 3.f) }));
         D.Add(FlowDef(TEXT("proj_wait_hit"), TEXT("等待命中"), {}));
+        D.Add(FlowDef(TEXT("proj_rotate"), TEXT("路徑變換"), { TextSlot(TEXT("arg")) }));   // 「軸 度數」例：x 90
+        D.Add(FlowDef(TEXT("proj_phase"), TEXT("相位躍遷"), { TypedSlot(TEXT("dist"), ESlotType::Number, 5.f) }));   // 沿前進方向瞬移 N 格，可穿牆
+        D.Add(FlowDef(TEXT("proj_accel"), TEXT("投射物加速"), { TypedSlot(TEXT("percent"), ESlotType::Number, 50.f) }));
         D.Add(FlowDef(TEXT("cast_spell"), TEXT("施放其他技能"),
             { TextSlot(TEXT("spell")) }));
         D.Add(FlowDef(TEXT("loop_break"), TEXT("跳出迴圈"), {}));
@@ -994,6 +997,27 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         if (F && F->Child != INDEX_NONE) return Fail(TEXT("「投射物分裂」的數量只能直接輸入數字"));
         FInvokeTotemArgs A;
         A.SlotRef = FName(*FString::Printf(TEXT("__proj_split:%d"), ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        return true;
+    }
+    if (N.DefId == TEXT("proj_rotate"))
+    {
+        const FEngraveFill* F = N.Fills.Find(FName(TEXT("arg")));
+        FInvokeTotemArgs A;
+        FString Arg = (F && !F->Text.IsNone()) ? F->Text.ToString() : FString(TEXT("x 90"));
+        Arg = Arg.TrimStartAndEnd().Replace(TEXT(" "), TEXT(":"));
+        A.SlotRef = FName(*(TEXT("__proj_rotate:") + Arg));
+        OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        return true;
+    }
+    if (N.DefId == TEXT("proj_phase") || N.DefId == TEXT("proj_accel"))
+    {
+        const bool bPhase = N.DefId == TEXT("proj_phase");
+        const FEngraveFill* F = N.Fills.Find(FName(bPhase ? TEXT("dist") : TEXT("percent")));
+        if (F && F->Child != INDEX_NONE) return Fail(TEXT("這個動作的數值只能直接輸入數字"));
+        FInvokeTotemArgs A;
+        const float V = (F && F->bHasNumber) ? F->Number : (bPhase ? 5.f : 50.f);
+        A.SlotRef = FName(*FString::Printf(TEXT("%s:%g"), bPhase ? TEXT("__proj_phase") : TEXT("__proj_accel"), V));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
         return true;
     }

@@ -8,6 +8,8 @@ namespace ProjectilePatterns
     // 座標約定：Forward＝前進方向（單位向量）；Right／Up 為垂直於它的兩個單位向量；長度單位＝格
     struct FBasis { FVector Forward = FVector(1, 0, 0), Right = FVector(0, 1, 0), Up = FVector(0, 0, 1); };
     ABILITYSYSTEM_API FBasis BasisOf(const FVector& Forward);
+    // tile 座標的基底：垂直軸是 tile 的 -Y（上），水平面是 X／Z；散射、陣型、路徑偏移都在這個基底裡做
+    ABILITYSYSTEM_API FBasis TileBasisOf(const FVector& Forward);
 
     // ── 散射 ───────────────────────────────
     ABILITYSYSTEM_API bool IsScatterAngle(float Degrees);                 // 30／60／90／120／360（全向）

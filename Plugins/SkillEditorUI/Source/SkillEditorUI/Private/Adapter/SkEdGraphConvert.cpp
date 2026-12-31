@@ -226,6 +226,15 @@ namespace SkEd
 			{
 				Out.SetText(Inst, FName(TEXT("spell")), ToFName(A.Param));
 			}
+			else if (A.Id == "flow_proj_rotate")
+			{
+				Out.SetText(Inst, FName(TEXT("arg")), ToFName(A.Param.empty() ? std::string("x 90") : A.Param));
+			}
+			else if (A.Id == "flow_proj_phase" || A.Id == "flow_proj_accel")
+			{
+				const bool bPh = A.Id == "flow_proj_phase";
+				Out.SetNumber(Inst, FName(bPh ? TEXT("dist") : TEXT("percent")), A.Param.empty() ? (bPh ? 5.f : 50.f) : FCString::Atof(*ToFString(A.Param)));
+			}
 			else if (A.Id == "flow_proj_split")
 			{
 				Out.SetNumber(Inst, FName(TEXT("count")), A.Param.empty() ? 3.f : FCString::Atof(*ToFString(A.Param)));

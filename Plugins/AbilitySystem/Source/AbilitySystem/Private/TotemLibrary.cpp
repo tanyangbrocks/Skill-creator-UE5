@@ -342,7 +342,22 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("blue_track_replay"),  TEXT("軌跡回播"), GC::Projectile, SC::Linear,     0.5f, 1.f, 6);
         // 反彈：投射物碰到固定材質、放置物、會撞上的實體時反彈，點數＝可反彈次數；追蹤：自動追蹤附近的敵對實體，點數＝追蹤強度（轉向速度）。【成本是我補的，待確認】
         Add(TEXT("green_reflect"),      TEXT("反彈"),     GC::Projectile, SC::Linear,     1.f,  0.f, 4);
-        Add(TEXT("green_tracking"),     TEXT("追蹤"),     GC::Projectile, SC::Linear,     1.f,  0.f, 5);
+        Add(TEXT("green_tracking"),     TEXT("追蹤"),     GC::Projectile, SC::Linear,     1.f,  0.f, 4);   // 2026-12-31 改成選單：小追蹤／長期追蹤／絕對追蹤（總成本 4／8／14）
+        // 投射物修飾（2026-12-31 你全部接受；docs/設定-戰技與投射物修飾.md §五）：成本是我補的
+        Add(TEXT("proj_form"),      TEXT("改變投射物形式"), GC::Projectile, SC::Linear, 0.f, 0.f, 2);   // 同一個投射物只能有一個；預設是該 MP 的能量彈
+        Add(TEXT("proj_burst"),     TEXT("連射"),           GC::Projectile, SC::Linear, 0.f, 0.f, 3);
+        Add(TEXT("proj_multishot"), TEXT("多重射擊"),       GC::Projectile, SC::Linear, 0.f, 0.f, 4);
+        Add(TEXT("proj_scatter"),   TEXT("散射"),           GC::Projectile, SC::Linear, 0.f, 0.f, 2);
+        Add(TEXT("proj_path"),      TEXT("路徑改變"),       GC::Projectile, SC::Linear, 0.f, 0.f, 3);
+        Add(TEXT("proj_formation"), TEXT("陣型改變"),       GC::Projectile, SC::Linear, 0.f, 0.f, 3);
+        // 戰技修飾（2026-12-31 你全部接受）：同一個戰技「改變施放形式」只能有一個
+        Add(TEXT("tech_form"),         TEXT("改變施放形式"),         GC::Technique, SC::Linear, 0.f, 0.f, 2);
+        Add(TEXT("tech_quick_chain"),  TEXT("快速連擊"),             GC::Technique, SC::Linear, 0.f, 0.f, 3);
+        Add(TEXT("tech_multi_body"),   TEXT("多重身"),               GC::Technique, SC::Linear, 0.f, 0.f, 4);
+        Add(TEXT("tech_wave"),         TEXT("戰技釋放能量衝擊波"),   GC::Technique, SC::Linear, 0.f, 0.f, 4);
+        Add(TEXT("tech_giant_shadow"), TEXT("戰技疊加巨大能量虛影"), GC::Technique, SC::Linear, 0.f, 0.f, 6);
+        Add(TEXT("tech_weak_point"),   TEXT("弱點打擊"),             GC::Technique, SC::Linear, 0.f, 0.f, 3);
+        Add(TEXT("tech_custom_path"),  TEXT("自訂路徑"),             GC::Technique, SC::Linear, 0.f, 0.f, 5);
         // ── 戰技修飾（2026-12-27 新類型）：目前沒有刻印歸這類，等你指定 ──
         // 詠唱（2026-12-28 移到紫色「額外操作」；仍是限制型＝返還點數；編號沿用 yellow_chant_*，避免動到存檔與詠唱邏輯）：兩種模式各一個選項刻印；點數由咒語文字當場算出（SkillChant），文字存在刻印的 ChantText
         Add(TEXT("yellow_chant_type"),  TEXT("輸入詠唱"), GC::Purple, SC::Linear, 1.f, 0.f, 2, true);

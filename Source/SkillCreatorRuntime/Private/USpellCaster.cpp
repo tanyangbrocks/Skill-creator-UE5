@@ -22,6 +22,8 @@
 #include "AEnemyManager.h"
 #include "ASpellProjectile.h"
 #include "ProjectileSplit.h"
+#include "ProjectilePatterns.h"
+#include "CombatForms.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -924,7 +926,38 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
             M.HitDefine = FName(*E.ChantText);   // 容器動作選的定義圖騰（act_zone 另有自己的路徑，不在這裡）
         else if (Id == "green_mark")      { if (!E.ChantText.IsEmpty()) M.Marks.AddUnique(FName(*E.ChantText)); }
         else if (Id == "green_reflect")   M.Bounces   += FMath::Max(0, FMath::RoundToInt(E.CalculateEffect()));
-        else if (Id == "green_tracking")  M.Homing     = FMath::Max(M.Homing, E.CalculateEffect());
+        else if (Id == "green_tracking")
+        {
+            // 2026-12-31：追蹤改成選單（小追蹤／長期追蹤／絕對追蹤）；等級以最強的為準
+            FName Lv = FName(TEXT("small"));
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id)) { const FName V = FEngraveParams::GetMenu(*PS, E.Params, TEXT("level")); if (!V.IsNone()) Lv = V; }
+            auto Rank = [](FName L) { return L == FName(TEXT("absolute")) ? 3 : L == FName(TEXT("long")) ? 2 : L == FName(TEXT("small")) ? 1 : 0; };
+            if (Rank(Lv) > Rank(M.HomingLevel)) M.HomingLevel = Lv;
+            M.Homing = FMath::Max(M.Homing, 1.f);   // 舊欄位保留（有追蹤就非 0）
+        }
+        else if (Id == "proj_form" || Id == "proj_path" || Id == "proj_formation" || Id == "proj_scatter" || Id == "proj_burst" || Id == "proj_multishot"
+              || Id == "tech_form" || Id == "tech_quick_chain" || Id == "tech_multi_body" || Id == "tech_custom_path")
+        {
+            const FEngraveParamSet* PS = FEngraveParams::Find(Id);
+            if (PS)
+            {
+                auto Menu = [&](const TCHAR* K) { return FEngraveParams::GetMenu(*PS, E.Params, K); };
+                auto Num  = [&](const TCHAR* K) { return FEngraveParams::GetNumber(*PS, E.Params, K); };
+                if (Id == "proj_form") M.ProjForm = Menu(TEXT("form"));
+                else if (Id == "proj_path") M.ProjPath = Menu(TEXT("path"));
+                else if (Id == "proj_formation") M.ProjFormation = Menu(TEXT("formation"));
+                else if (Id == "proj_scatter") M.ScatterDeg = FCString::Atof(*Menu(TEXT("angle")).ToString());
+                else if (Id == "proj_burst") M.BurstCount = ProjectilePatterns::ClampCount(Num(TEXT("count")));
+                else if (Id == "proj_multishot") M.MultiShot = ProjectilePatterns::ClampCount(Num(TEXT("count")));
+                else if (Id == "tech_form") M.TechForm = Menu(TEXT("form"));
+                else if (Id == "tech_quick_chain") { const FName V = Menu(TEXT("times")); M.QuickChain = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
+                else if (Id == "tech_multi_body") { const FName V = Menu(TEXT("bodies")); M.MultiBody = V == FName(TEXT("exhaust")) ? -1 : FMath::Max(2, FCString::Atoi(*V.ToString())); }
+                else if (Id == "tech_custom_path") M.CustomPathMode = Menu(TEXT("mode"));
+            }
+        }
+        else if (Id == "tech_wave") M.bWave = true;
+        else if (Id == "tech_giant_shadow") M.bGiantShadow = true;
+        else if (Id == "tech_weak_point") M.bWeakPoint = true;
         else if (Id == "red_burn" || Id == "red_bleed" || Id == "red_petrify" || Id == "red_fear"
               || Id == "red_paralyze" || Id == "red_instakill" || Id == "red_slow")
             M.Statuses.Add(TPair<FName, float>(Id, E.CalculateEffect()));
@@ -1230,7 +1263,18 @@ bool USpellCaster::HandleProjectileOp(FName Name, FExecutionContext& Caller)
         Caller.State = EExecutionState::Completed;   // 原投射物沒了，它的這串結束
         return true;
     }
-    return true;   // 不認得的 __proj_ 動作：忽略
+    // 路徑變換／相位躍遷／加速：作用在這串定義圖騰所屬的投射物
+    ASpellProjectile* Mine = nullptr;
+    for (const FProjRun& R : ProjRuns) if (R.Tag == Caller.OwnerTag) { Mine = R.Proj.Get(); break; }
+    if (!Mine) return true;
+    if (S.StartsWith(TEXT("__proj_rotate:")))
+    {
+        TArray<FString> P; S.Mid(14).ParseIntoArray(P, TEXT(":"));
+        if (P.Num() >= 2 && P[0].Len() > 0) Mine->RotateDir(P[0][0], FCString::Atof(*P[1]));
+    }
+    else if (S.StartsWith(TEXT("__proj_phase:"))) Mine->PhaseJump(FCString::Atof(*S.Mid(13)));
+    else if (S.StartsWith(TEXT("__proj_accel:"))) Mine->ApplySpeedPercent(FCString::Atof(*S.Mid(13)));
+    return true;
 }
 
 void USpellCaster::TickProjectileRuns()
@@ -1886,26 +1930,29 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
     ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
-void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin,
-                                           AVoxelWorldActor* VW)
+ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& MIn, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW)
 {
-    ISpellCasterHost* Host = GetHost();
-    if (!Host) return;
-
     ASpellProjectile* Proj = GetWorld()->SpawnActor<ASpellProjectile>();
-    if (!Proj) return;
-
-    FVector Fwd = Host->HostForward();
+    if (!Proj) return nullptr;
     Proj->Init(Origin, Fwd, VW ? VW : CachedVoxelWorld.Get());
-
-    FSpellMods M = ReadMods(Slot);
-    // 2026-12-31：容器動作的定義圖騰改成「發射當下就開始跑」（命中後的效果寫在〔等待命中〕之後），不再命中時才跑
-    const FName ProjDefine = M.HitDefine;
-    M.HitDefine = NAME_None;
+    FSpellMods M = MIn;   // HitDefine 已在呼叫端清掉（定義圖騰改成發射當下就跑）
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
     Proj->BouncesRemaining = M.Bounces; // 反彈、追蹤同為投射物修飾（2026-12-28）
     Proj->HomingStrength   = M.Homing;
+    Proj->HomingLevel      = M.HomingLevel;   // 追蹤三級（2026-12-31）
+    Proj->PathName         = M.ProjPath;      // 路徑改變
+    Proj->PathSeed         = uint32(++ProjSerial) * 2654435761u;
+    if (M.ProjForm == FName(TEXT("arrow")))   // 能量箭矢：速度 ×1.5、傷害 ×1.2、外觀細長（判定寬度 ×0.5 之後再接）
+    {
+        Proj->ApplySpeedPercent(50.f);
+        Proj->BaseDamage *= 1.2f;
+    }
+    if (!M.HomingLevel.IsNone() && ProjectilePatterns::HomingOf(M.HomingLevel).bLockAtCast)
+    {
+        Proj->LockedTarget = PickAimTarget(Origin, Fwd, ProjectilePatterns::HomingOf(M.HomingLevel).DetectUnits);   // 鎖定準星指的目標
+        if (ProjectilePatterns::HomingOf(M.HomingLevel).bIgnoreEverything) Proj->MaxRange = 1 << 28;   // 絕對追蹤沒有最大飛行距離
+    }
     if (M.RangeLimit > 0.f) Proj->MaxRange = FMath::Max(1, (int32)(Proj->MaxRange * (1.f - M.RangeLimit)));   // 射程限制
     TWeakObjectPtr<AVoxelWorldActor> WeakVW2(VW);
     TWeakObjectPtr<USpellCaster>     WeakSelf(this);
@@ -1964,6 +2011,75 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     Proj->OnHitEnemy = MakeHit(1.f);
     if (!ProjDefine.IsNone() && CurrentCastSpell.IsValid())
         StartProjectileDefine(Proj, ProjDefine, CurrentCastSpell);
+    return Proj;
+}
+
+// 準星目標：前方 20 格內、與前進方向夾角最小（且 < 20°）的敵方單位
+AActor* USpellCaster::PickAimTarget(FGridPos Origin, const FVector& Fwd, float RangeUnits)
+{
+    UWorld* W = GetWorld();
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ISpellCasterHost* Host = GetHost();
+    if (!Reg || !Host) return nullptr;
+    ICombatant& Me = Host->HostCombatant();
+    const FVector O((float)Origin.X, (float)Origin.Y, (float)Origin.Z);
+    const float R = WorldScale::Units(FMath::Max(RangeUnits, 20.f));
+    float BestDot = FMath::Cos(FMath::DegreesToRadians(20.f));
+    AActor* Best = nullptr;
+    for (ICombatant* C : Reg->GetAllAlive())
+    {
+        if (!C || C == &Me || !C->AsActor() || !Me.IsHostileTo(*C)) continue;
+        const FGridPos P = C->GetPosition();
+        const FVector To = FVector((float)P.X, (float)P.Y, (float)P.Z) - O;
+        if (To.Size() > R || To.Size() < 1.f) continue;
+        const float D = FVector::DotProduct(To.GetSafeNormal(), Fwd.GetSafeNormal());
+        if (D > BestDot) { BestDot = D; Best = C->AsActor(); }
+    }
+    return Best;
+}
+
+void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW)
+{
+    ISpellCasterHost* Host = GetHost();
+    if (!Host) return;
+    FSpellMods M = ReadMods(Slot);
+    // 2026-12-31：容器動作的定義圖騰改成「發射當下就開始跑」（命中後的效果寫在〔等待命中〕之後），不再命中時才跑
+    const FName ProjDefine = M.HitDefine;
+    M.HitDefine = NAME_None;
+    const FVector Fwd = Host->HostForward();
+    const ProjectilePatterns::FBasis B = ProjectilePatterns::TileBasisOf(Fwd);
+
+    // 一輪（volley）：多重射擊的發數 × 陣型的位置偏移 × 散射的方向；每一發都套用所有效果
+    const int32 Shots = FMath::Max(1, M.MultiShot);
+    const TArray<FVector> Dirs = ProjectilePatterns::ScatterDirections(B, Shots, Shots > 1 ? M.ScatterDeg : 0.f);
+    TArray<FVector> Offs = M.ProjFormation.IsNone() ? TArray<FVector>() : ProjectilePatterns::FormationOffsets(M.ProjFormation, B, Shots);
+    const int32 Burst = FMath::Max(1, M.BurstCount);
+    const bool bOrbit = M.ProjFormation == FName(TEXT("orbit"));
+    TWeakObjectPtr<USpellCaster> WeakSelf(this);
+    TWeakObjectPtr<AVoxelWorldActor> WeakVW(VW);
+    auto Volley = [WeakSelf, WeakVW, Slot, M, ProjDefine, Origin, Dirs, Offs, Shots]()
+    {
+        USpellCaster* Self = WeakSelf.Get();
+        if (!Self) return;
+        for (int32 i = 0; i < Shots; ++i)
+        {
+            FGridPos At = Origin;
+            if (Offs.IsValidIndex(i))
+            {
+                const FVector O = Offs[i] * float(WorldScale::GrainCurrent);
+                At.X += FMath::RoundToInt(O.X); At.Y += FMath::RoundToInt(O.Y); At.Z += FMath::RoundToInt(O.Z);
+            }
+            Self->FireOneProjectile(Slot, M, ProjDefine, At, Dirs[i], WeakVW.Get());
+        }
+    };
+    UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(GetWorld());
+    const float OrbitDelay = bOrbit ? ProjectilePatterns::OrbitSeconds : 0.f;   // 蓄勢環繞：先等 1 秒再一起射出
+    for (int32 v = 0; v < Burst; ++v)
+    {
+        const float Delay = OrbitDelay + ProjectilePatterns::BurstInterval * float(v);   // 連射：每 0.1 秒一輪，MP 一次扣
+        if (Delay <= 0.f || !Ph) Volley();
+        else Ph->ScheduleAfter(Delay, Volley);
+    }
 }
 
 void USpellCaster::ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW)
