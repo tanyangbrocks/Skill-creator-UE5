@@ -56,11 +56,7 @@ reg.set_editor_property('ui_materials', ui_mat)
 
 player_mesh = unreal.load_asset('/Game/Characters/Player/SK_Player') if unreal.EditorAssetLibrary.does_asset_exist('/Game/Characters/Player/SK_Player') else None
 reg.set_editor_property('player_mesh', player_mesh)
-anims = {}
-for key in ('Walk', 'Run', 'FastRun', 'Punch'):
-    ap = '/Game/Characters/Player/Anim/AS_%s' % key
-    if unreal.EditorAssetLibrary.does_asset_exist(ap):
-        anims[unreal.Name(key)] = unreal.load_asset(ap)
+anims = {k: v for k, v in scan('/Game/Characters/Player/Anim', 'AS_').items() if isinstance(v, unreal.AnimSequence)}   # 掃資料夾：AS_<代號> → 代號（Walk、Run、FastRun、Punch 與腳本生成的動作都在這裡）
 reg.set_editor_property('player_anims', anims)
 
 unreal.EditorAssetLibrary.save_asset(PATH)

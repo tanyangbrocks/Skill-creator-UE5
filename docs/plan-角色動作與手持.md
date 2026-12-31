@@ -156,11 +156,12 @@
 | P0 工具 | ✅ 已寫、雲端實跑驗證 | `scripts/anim/`（骨架定義與 FK、動作規格取樣、自動檢查、火柴人預覽、比對、契約檢查、Blender 傾印腳本〔電腦端、未實測〕、自我測試）；說明 `docs/動作/工具說明.md` |
 | P1 手持 | ✅ 已寫、**未編譯未實測** | Core：`GripData.h/.cpp`（24 筆握法、武器類別 Id 對照、`ForItem`）＋測試 `SkillCreatorCore.Grip.Table`；Runtime：`UHeldItemComponent`（跟隨使用中格、掛在手骨頭、雙手武器的另一手 IK 目標、`Grip.*` 主控台指令），已掛在玩家與 NPC；調整流程 `docs/動作/握法調整.md` |
 | P2 動作系統（路線 C）| ✅ 已寫、**未編譯未實測**；**圖表待手動做一次** | Core：`ActionDef.h/.cpp`（28 個基礎動作的動作表；目前只有 `attack_basic`→Punch 有動畫）＋測試 `SkillCreatorCore.Action.Table`；Runtime：`UCharacterAnimInstance`（變數、`PlayAction`、插槽 `UpperBody`／`FullBody`），玩家有 `ABP_Player` 就自動改用動畫藍圖、沒有就維持舊的單一動畫（遊戲不壞）；`scripts/create_player_abp.py` 建殼；圖表做法 `docs/動作/動畫藍圖做法.md` |
-| P3 起 | ⏳ 交給接手的人 | 見下方交接 |
+| P3 匯出工具 | ✅ 已寫、**Blender 5.1 實跑驗證** | `scripts/anim/export_pose.py`（規格→真實骨架，純 numpy，單元測試）、`scripts/anim/export_anim_blender.py`（Blender 匯出 FBX，`--verify`：姿勢 0.000／重新匯入 0.055／靜止姿勢 0.056 公分）、`scripts/import_generated_anims.py`（UE 匯入＋更新登記表，**未在 UE 實跑**）；說明 `docs/動作/工具說明.md` 二之二 |
+| P3 第一批動作 | ⏳ 等使用者下載完 Mixamo 參考動作 | 見下方交接 |
 
 ### 交給接手 P3 的人（交接重點）
 1. **先讓 P1、P2 在電腦端編譯、跑通**：關 Editor→一般 Build→跑 `SkillCreatorCore.Grip.Table`、`SkillCreatorCore.Action.Table`→執行 `scripts\run-editor-python.ps1 scripts\create_player_abp.py`→照 `docs/動作/動畫藍圖做法.md` 做圖→校準握法（`docs/動作/握法調整.md`）。
 2. **你（使用者）下載 Mixamo 動作後**，電腦端跑 `dump_anim_info.py`，把 JSON 提交進 `docs/動作/analysis/`；接手的人用 `scripts/anim/compare.py` 與預覽器做 P3。
-3. 新動作的登記：產生動畫序列→匯入→在素材登記表登記代號，代號＝`ActionDef.cpp` 裡的 `AnimKey`（目前除了 `attack_basic` 都是空的，補上就會自動生效）。
+3. 新動作的登記：`export_anim_blender.py` 產生 FBX→`import_generated_anims.py` 匯入並更新登記表（已寫好，登記表改成掃 `AS_*` 資料夾）；代號＝規格的 `anim_key`（沒寫由 id 轉駝峰）＝`ActionDef.cpp` 裡的 `AnimKey`（目前除了 `attack_basic` 都是空的，補上就會自動生效）。
 4. 已知待辦：待機動畫（現在用走路第一格頂）、空中／蹲／飛行／防禦的移動狀態（動畫藍圖要新增狀態）、手指姿勢與持握姿勢動畫、`ate_*`／招手等動作的觸發點（`PlayAction("wave")` 等還沒有呼叫端）、NPC 套用動畫藍圖、素材記錄表登記 Mixamo 來源。
 5. 工具驗證範例（`specs/wave.json`、`slash_horizontal.json`）**不是成品**，只用來證明工具能跑。

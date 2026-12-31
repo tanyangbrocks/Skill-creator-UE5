@@ -65,7 +65,7 @@ def dump_file(path, outdir, write_full=True, index=None):
     bones = {strip(b.name): b for b in arm.data.bones}
     left, up, fwd = basis_from_rest(arm)
     mw = arm.matrix_world
-    head_top = max((mw @ b.tail_local).z for b in arm.data.bones)
+    head_top = max((mw @ b.head_local).z for b in arm.data.bones)   # 用 head 不用 tail：Mixamo 末端骨（HeadTop_End）的 tail 是外推的，Ch09 會多算 0.55 公尺（2026-12-31 實測）
     foot = min((mw @ b.head_local).z for b in arm.data.bones)
     height = max(1e-6, head_top - foot)
     scale = HEIGHT_CM / height
