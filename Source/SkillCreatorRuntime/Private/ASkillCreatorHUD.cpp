@@ -6,6 +6,10 @@
 #include "Slate/SObjectWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "MaterialRegistry.h"
 #include "ASkillCreatorCharacter.h"
 #include "AEnemy.h"
@@ -51,6 +55,7 @@
 
 ASkillCreatorHUD::ASkillCreatorHUD()
 {
+    PrimaryActorTick.bCanEverTick = true;   // 面板滑動／縮放動畫（FUiAnimator）每幀補間
     HUDWidgetClass = UPlayerHUDWidget::StaticClass();
 }
 
@@ -71,6 +76,63 @@ TObjectPtr<T> ASkillCreatorHUD::CreatePanel()
 }
 
 // ── 視覺狀態 toggle ───────────────────────────────────────────────────────
+
+// 面板本體＝最外層 canvas 的第一個子項（各面板 widget 都是「全螢幕 canvas＋一個主面板」的結構）
+static UWidget* GetMainPanel(UUserWidget* W)
+{
+    if (!W || !W->WidgetTree) return nullptr;
+    UCanvasPanel* Root = Cast<UCanvasPanel>(W->WidgetTree->RootWidget);
+    return (Root && Root->GetChildrenCount() > 0) ? Root->GetChildAt(0) : nullptr;
+}
+
+static void SetMainPanelRect(UUserWidget* W, const HudLayout::FRect& R)
+{
+    UWidget* Main = GetMainPanel(W);
+    if (UCanvasPanelSlot* S = Main ? Cast<UCanvasPanelSlot>(Main->Slot) : nullptr)
+    {
+        S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+        S->SetAlignment(FVector2D::ZeroVector);
+        S->SetPosition(FVector2D(R.X, R.Y));
+        S->SetSize(FVector2D(R.W, R.H));
+    }
+}
+
+void ASkillCreatorHUD::SetPanelOpen(UUserWidget* Panel, bool bOpen, EUiAnimKind Kind, FVector2D SlideOffset)
+{
+    if (!Panel) return;
+    UWidget* Main = GetMainPanel(Panel);
+    Anim.Play(Main ? Main : Panel, Panel, bOpen, Kind, SlideOffset);
+}
+
+void ASkillCreatorHUD::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    Anim.Tick(DeltaSeconds);
+    if (GEngine && GEngine->GameViewport)
+    {
+        FVector2D VS; GEngine->GameViewport->GetViewportSize(VS);
+        const FIntPoint Now((int32)VS.X, (int32)VS.Y);
+        if (Now != LastViewportSize && Now.X > 0 && Now.Y > 0) { LastViewportSize = Now; ApplyHudLayout(); }
+    }
+}
+
+void ASkillCreatorHUD::ApplyHudLayout()
+{
+    if (!GEngine || !GEngine->GameViewport) return;
+    FVector2D VS; GEngine->GameViewport->GetViewportSize(VS);
+    if (VS.X <= 0.f || VS.Y <= 0.f) return;
+    const float Scale = FMath::Max(0.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+    HudLayout::FParams P;   // 邊距 16、面板間距 12、小間距 8、環與小地圖 120（打包版再調）
+    Layout = HudLayout::Compute(VS.X / Scale, VS.Y / Scale, P);
+
+    if (HUDWidget) HUDWidget->ApplyHudLayout(Layout);
+    SetMainPanelRect(QuestLogPanel, Layout.Quest);
+    SetMainPanelRect(EquipmentPanel, Layout.Equip);
+    SetMainPanelRect(CraftingPanel, Layout.Crafting);
+    if (InventoryPanel)
+        InventoryPanel->ApplyLayoutRect(FVector2D(Layout.Inventory.X, Layout.Inventory.Y), FVector2D(Layout.Inventory.W, Layout.Inventory.H),
+                                        Layout.InvCols, Layout.InvRows, Layout.InvCell, P.HeaderH);
+}
 
 static void TogglePanel(UWidget* W)
 {
@@ -152,8 +214,11 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleInventoryAndEquipment() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     // 以 InventoryPanel 可見性為準決定開或關
-    const bool bCurrentlyVisible = InventoryPanel &&
-        InventoryPanel->GetVisibility() == ESlateVisibility::Visible;
+    const bool bCurrentlyVisible = InventoryPanel && Anim.IsOpen(InventoryPanel);
+    // 滑動方向（設計像素；收起位置由版面算出）：物品欄從上、裝備欄從右、任務面板從左
+    const FVector2D InvOff(0.f, Layout.InventoryHidden.Y - Layout.Inventory.Y);
+    const FVector2D EqOff(Layout.EquipHidden.X - Layout.Equip.X, 0.f);
+    const FVector2D QtOff(Layout.QuestHidden.X - Layout.Quest.X, 0.f);
 
     if (!bCurrentlyVisible)
     {
@@ -166,28 +231,28 @@ void ASkillCreatorHUD::ToggleInventoryAndEquipment()
             if (EquipmentPanel && Char->EquipmentComp)
                 EquipmentPanel->Refresh(Char->EquipmentComp);
         }
-        if (InventoryPanel) InventoryPanel->SetVisibility(ESlateVisibility::Visible);
-        if (EquipmentPanel) EquipmentPanel->SetVisibility(ESlateVisibility::Visible);
-        if (QuestLogPanel) { QuestLogPanel->Refresh(); QuestLogPanel->SetVisibility(ESlateVisibility::Visible); }
+        if (InventoryPanel) SetPanelOpen(InventoryPanel, true, EUiAnimKind::Slide, InvOff);
+        if (EquipmentPanel) SetPanelOpen(EquipmentPanel, true, EUiAnimKind::Slide, EqOff);
+        if (QuestLogPanel) { QuestLogPanel->Refresh(); SetPanelOpen(QuestLogPanel, true, EUiAnimKind::Slide, QtOff); }
     }
     else
     {
-        if (InventoryPanel) InventoryPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (EquipmentPanel) EquipmentPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (QuestLogPanel) QuestLogPanel->SetVisibility(ESlateVisibility::Collapsed);
+        if (InventoryPanel) SetPanelOpen(InventoryPanel, false, EUiAnimKind::Slide, InvOff);
+        if (EquipmentPanel) SetPanelOpen(EquipmentPanel, false, EUiAnimKind::Slide, EqOff);
+        if (QuestLogPanel) SetPanelOpen(QuestLogPanel, false, EUiAnimKind::Slide, QtOff);
     }
 }
 
-void ASkillCreatorHUD::ToggleShapeMenu()       { TogglePanel(ShapeMenuPanel);      }
+void ASkillCreatorHUD::ToggleShapeMenu()       { if (ShapeMenuPanel) SetPanelOpen(ShapeMenuPanel, !Anim.IsOpen(ShapeMenuPanel), EUiAnimKind::Pop); }   // N 面板：中心縮放彈出
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!SpellGroupPanel) return;
     APlayerController* PC = GetOwningPlayerController();
-    const bool bCurrentlyVisible = SpellGroupPanel->GetVisibility() == ESlateVisibility::Visible;
+    const bool bCurrentlyVisible = Anim.IsOpen(SpellGroupPanel);
     if (bCurrentlyVisible)
     {
-        SpellGroupPanel->SetVisibility(ESlateVisibility::Collapsed);
+        SetPanelOpen(SpellGroupPanel, false, EUiAnimKind::Pop);   // V 面板：中心縮放縮回
         if (PC)
         {
             PC->SetShowMouseCursor(false);
@@ -200,7 +265,7 @@ void ASkillCreatorHUD::ToggleSpellGroup()
     }
     else
     {
-        SpellGroupPanel->SetVisibility(ESlateVisibility::Visible);
+        SetPanelOpen(SpellGroupPanel, true, EUiAnimKind::Pop);
         if (PC)
         {
             FInputModeUIOnly UISettings;
@@ -210,18 +275,25 @@ void ASkillCreatorHUD::ToggleSpellGroup()
         }
     }
 }
-void ASkillCreatorHUD::ToggleInventory()       { TogglePanel(InventoryPanel);      }
-void ASkillCreatorHUD::ToggleEquipment()       { TogglePanel(EquipmentPanel);      }
+void ASkillCreatorHUD::ToggleInventory()
+{
+    if (InventoryPanel) SetPanelOpen(InventoryPanel, !Anim.IsOpen(InventoryPanel), EUiAnimKind::Slide, FVector2D(0.f, Layout.InventoryHidden.Y - Layout.Inventory.Y));
+}
+void ASkillCreatorHUD::ToggleEquipment()
+{
+    if (EquipmentPanel) SetPanelOpen(EquipmentPanel, !Anim.IsOpen(EquipmentPanel), EUiAnimKind::Slide, FVector2D(Layout.EquipHidden.X - Layout.Equip.X, 0.f));
+}
 void ASkillCreatorHUD::ToggleDebugPaint()      { TogglePanel(DebugPaintPanel);     }
 
 void ASkillCreatorHUD::ToggleCraftingPanel()
 {
     if (!CraftingPanel) return;
     APlayerController* PC = GetOwningPlayerController();
-    const bool bCurrentlyVisible = CraftingPanel->GetVisibility() == ESlateVisibility::Visible;
+    const bool bCurrentlyVisible = Anim.IsOpen(CraftingPanel);
+    const FVector2D CrOff(0.f, Layout.CraftingHidden.Y - Layout.Crafting.Y);   // 從下往上滑入、往下滑出
     if (bCurrentlyVisible)
     {
-        CraftingPanel->SetVisibility(ESlateVisibility::Collapsed);
+        SetPanelOpen(CraftingPanel, false, EUiAnimKind::Slide, CrOff);
         if (PC)
         {
             PC->SetShowMouseCursor(false);
@@ -236,7 +308,7 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
     }
     else
     {
-        CraftingPanel->SetVisibility(ESlateVisibility::Visible);
+        SetPanelOpen(CraftingPanel, true, EUiAnimKind::Slide, CrOff);
         if (PC)
         {
             FInputModeUIOnly UISettings;
@@ -617,6 +689,8 @@ void ASkillCreatorHUD::BeginPlay()
 
     // 投擲力量條（F 長按時才顯示，預設 Collapsed）
     ThrowWidget = CreatePanel<UPhysicalThrowWidget>();
+
+    ApplyHudLayout();   // 面板都建好之後套用版面（之後視窗大小改變時由 Tick 重算）
 }
 
 // ── DrawHUD：每幀餵資料 ───────────────────────────────────────────────────

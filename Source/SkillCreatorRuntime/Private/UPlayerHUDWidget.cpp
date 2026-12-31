@@ -736,6 +736,7 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     Circle->SetBrush(Brush);
     Circle->SetPadding(FMargin(0.f));
     Root->AddChild(Circle);
+    MinimapCircleRef = Circle;
     Pin(Circle, { -90.f, 10.f }, { 80.f, 80.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
 
@@ -766,6 +767,25 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
         BS->SetHorizontalAlignment(HAlign_Center);
         BS->SetVerticalAlignment(VAlign_Center);
     }
+}
+
+void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
+{
+    // HP/MP 環：左上角，離上緣與左緣等距（M）；小地圖：右上角，離上緣與右緣同樣距離；兩者同大小（S）
+    if (HpMpCircle)
+        Pin(HpMpCircle, { L.Ring.X, L.Ring.Y }, { L.Ring.W, L.Ring.H });
+    const FAnchors RightTop(1.f, 0.f, 1.f, 0.f);
+    const FVector2D MapPos(-(L.Ring.X), L.Map.Y);   // 右緣距離＝上緣距離（版面保證 Map.Y＝M）
+    if (MinimapCircleRef)
+    {
+        Pin(MinimapCircleRef, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
+        FSlateBrush B = MinimapCircleRef->GetBrush();
+        const float Rad = L.Map.W * 0.5f;
+        B.OutlineSettings.CornerRadii = FVector4(Rad, Rad, Rad, Rad);   // 全圓角＝圓形
+        MinimapCircleRef->SetBrush(B);
+    }
+    if (MinimapImage)
+        Pin(MinimapImage, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)

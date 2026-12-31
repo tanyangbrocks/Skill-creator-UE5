@@ -108,6 +108,7 @@ void UInventoryWidget::NativeOnInitialized()
         S->SetPosition(FVector2D(-PanelW - 5.f, 20.f));
         S->SetSize(FVector2D(PanelW, PanelH));
         S->SetAlignment(FVector2D::ZeroVector);
+        PanelSlotRef = S;
     }
 
     // UBorder 只能有一個子節點；內層 UCanvasPanel 承載所有可定位子元素
@@ -124,6 +125,7 @@ void UInventoryWidget::NativeOnInitialized()
     }
     TitleLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.80f, 0.80f, 0.95f)));
     Content->AddChild(TitleLbl);
+    TitleLabelRef = TitleLbl;
     if (UCanvasPanelSlot* TS = Cast<UCanvasPanelSlot>(TitleLbl->Slot))
     {
         TS->SetPosition(FVector2D(PadX, PadY));
@@ -140,6 +142,7 @@ void UInventoryWidget::NativeOnInitialized()
     }
     HotLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.75f, 0.60f)));
     Content->AddChild(HotLbl);
+    HotLabelRef = HotLbl;
     if (UCanvasPanelSlot* LS = Cast<UCanvasPanelSlot>(HotLbl->Slot))
         LS->SetPosition(FVector2D(PadX, PadY + 20.f));
 
@@ -153,6 +156,7 @@ void UInventoryWidget::NativeOnInitialized()
     }
     BagLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.60f, 0.75f)));
     Content->AddChild(BagLbl);
+    BagLabelRef = BagLbl;
     if (UCanvasPanelSlot* LS = Cast<UCanvasPanelSlot>(BagLbl->Slot))
         LS->SetPosition(FVector2D(PadX, BagLblY));
 
@@ -340,6 +344,35 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPoin
 }
 
 // ── 資料刷新 ────────────────────────────────────────────────────────────────
+
+void UInventoryWidget::ApplyLayoutRect(FVector2D Pos, FVector2D Size, int32 InCols, int32 InRows, float Cell, float HeaderH)
+{
+    if (!PanelSlotRef || InCols <= 0 || InRows <= 0) return;
+    PanelSlotRef->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+    PanelSlotRef->SetAlignment(FVector2D::ZeroVector);
+    PanelSlotRef->SetPosition(Pos);
+    PanelSlotRef->SetSize(Size);
+
+    if (HotLabelRef) HotLabelRef->SetVisibility(ESlateVisibility::Collapsed);
+    if (BagLabelRef) BagLabelRef->SetVisibility(ESlateVisibility::Collapsed);
+    if (UCanvasPanelSlot* TS = TitleLabelRef ? Cast<UCanvasPanelSlot>(TitleLabelRef->Slot) : nullptr)
+    {
+        TS->SetPosition(FVector2D(8.f, 4.f));
+        TS->SetSize(FVector2D(FMath::Max(40.f, Size.X - 16.f), HeaderH - 4.f));
+    }
+
+    const float GridW = InCols * Cell, GridH = InRows * Cell;
+    const float X0 = FMath::Max(0.f, (Size.X - GridW) * 0.5f);
+    const float Y0 = HeaderH + FMath::Max(0.f, (Size.Y - HeaderH - GridH) * 0.5f);
+    constexpr float Gap = 3.f;
+    for (int32 i = 0; i < SlotBorders.Num(); ++i)
+    {
+        UCanvasPanelSlot* SS = SlotBorders[i] ? Cast<UCanvasPanelSlot>(SlotBorders[i]->Slot) : nullptr;
+        if (!SS) continue;
+        const int32 R = i / InCols, C = i % InCols;
+        SS->SetOffsets(FMargin(X0 + C * Cell, Y0 + R * Cell, Cell - Gap, Cell - Gap));
+    }
+}
 
 void UInventoryWidget::Refresh(const UInventoryComponent* Inv)
 {
