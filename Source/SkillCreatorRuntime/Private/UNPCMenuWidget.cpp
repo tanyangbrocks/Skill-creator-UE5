@@ -1,4 +1,5 @@
 #include "UNPCMenuWidget.h"
+#include "UiAnimator.h"
 #include "ANPCCharacter.h"
 #include "ASkillCreatorCharacter.h"
 #include "UNPCDialogueWidget.h"
@@ -42,6 +43,7 @@ UNPCMenuWidget* UNPCMenuWidget::Open(ASkillCreatorCharacter* Player, ANPCCharact
     UNPCMenuWidget* W = CreateWidget<UNPCMenuWidget>(PC, UNPCMenuWidget::StaticClass());
     if (!W) return nullptr;
     W->AddToViewport(60);
+    UiPop::Open(W);   // 中心縮放彈出
     W->Bind(Player, NPC);
     Current = W;
 
@@ -60,7 +62,7 @@ void UNPCMenuWidget::CloseCurrent(bool bEndTalk)
     {
         W->ReleaseInput();
         if (bEndTalk) if (ANPCCharacter* N = W->NPC.Get()) N->EndTalk();
-        if (W->IsInViewport()) W->RemoveFromParent();
+        if (W->IsInViewport()) UiPop::Close(W);   // 縮回後才移除（2026-12-31）
     }
     Current.Reset();
 }

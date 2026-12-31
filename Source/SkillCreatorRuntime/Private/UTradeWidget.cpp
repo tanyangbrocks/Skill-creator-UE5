@@ -1,4 +1,5 @@
 #include "UTradeWidget.h"
+#include "UiAnimator.h"
 #include "ANPCCharacter.h"
 #include "ASkillCreatorCharacter.h"
 #include "UInventoryComponent.h"
@@ -56,6 +57,7 @@ UTradeWidget* UTradeWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* 
     UTradeWidget* W = CreateWidget<UTradeWidget>(PC, UTradeWidget::StaticClass());
     if (!W) return nullptr;
     W->AddToViewport(60);
+    UiPop::Open(W);
     W->Bind(Player, NPC);
     Current = W;
     PC->SetShowMouseCursor(true);
@@ -73,7 +75,7 @@ void UTradeWidget::CloseCurrent()
     {
         W->ReleaseInput();
         if (ANPCCharacter* N = W->NPC.Get()) N->EndTalk();
-        if (W->IsInViewport()) W->RemoveFromParent();
+        if (W->IsInViewport()) UiPop::Close(W);
     }
     Current.Reset();
 }

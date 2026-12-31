@@ -43,3 +43,13 @@ private:
     };
     TArray<FItem> Items;
 };
+
+class UUserWidget;
+
+// 獨立彈出視窗（NPC 選項、對話、交易、詠唱框）的中心縮放彈出／縮回（0.18 秒，0.8↔1 加淡入淡出）。
+// 不需要 HUD：用核心 Ticker 補間，結束後才真的 RemoveFromParent。
+namespace UiPop
+{
+    SKILLCREATORRUNTIME_API void Open(UUserWidget* W);    // AddToViewport 之後呼叫
+    SKILLCREATORRUNTIME_API void Close(UUserWidget* W);   // 取代 RemoveFromParent；重複呼叫無妨
+}

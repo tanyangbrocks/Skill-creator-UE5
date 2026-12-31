@@ -1,5 +1,9 @@
 #include "UiAnimator.h"
 #include "Components/Widget.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Containers/Ticker.h"
 
 float FUiAnimator::Duration(EUiAnimKind Kind)
 {
@@ -87,4 +91,73 @@ bool FUiAnimator::IsOpen(const UWidget* W) const
     if (!W) return false;
     const ESlateVisibility V = W->GetVisibility();
     return (V == ESlateVisibility::Visible || V == ESlateVisibility::SelfHitTestInvisible || V == ESlateVisibility::HitTestInvisible) && !IsClosing(W);
+}
+
+
+namespace UiPop
+{
+    static UWidget* MainPanelOf(UUserWidget* W)
+    {
+        if (!W || !W->WidgetTree) return nullptr;
+        UCanvasPanel* Root = Cast<UCanvasPanel>(W->WidgetTree->RootWidget);
+        if (Root && Root->GetChildrenCount() > 0) return Root->GetChildAt(0);
+        return W->WidgetTree->RootWidget;   // 沒有 canvas 就補間整個根
+    }
+
+    static TSet<TWeakObjectPtr<UUserWidget>>& ClosingSet()
+    {
+        static TSet<TWeakObjectPtr<UUserWidget>> S;
+        return S;
+    }
+
+    static void Run(UUserWidget* W, bool bShow)
+    {
+        TWeakObjectPtr<UUserWidget> Weak(W);
+        UWidget* P = MainPanelOf(W);
+        if (!P) { if (!bShow) W->RemoveFromParent(); return; }
+        P->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+        const float From = bShow ? 0.f : 1.f, To = bShow ? 1.f : 0.f;
+        float T = 0.f;
+        const float Dur = FUiAnimator::Duration(EUiAnimKind::Pop);
+        FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak, bShow, From, To, T, Dur](float Dt) mutable
+        {
+            UUserWidget* Wi = Weak.Get();
+            if (!Wi) { ClosingSet().Remove(Weak); return false; }
+            UWidget* Pn = MainPanelOf(Wi);
+            T += Dt;
+            const float K = FMath::Lerp(From, To, FUiAnimator::EaseOut(T / Dur));
+            if (Pn)
+            {
+                const float Sc = FMath::Lerp(0.8f, 1.f, K);
+                Pn->SetRenderScale(FVector2D(Sc, Sc));
+                Pn->SetRenderOpacity(K);
+            }
+            if (T >= Dur)
+            {
+                if (!bShow)
+                {
+                    ClosingSet().Remove(Weak);
+                    if (Pn) { Pn->SetRenderScale(FVector2D(1.f, 1.f)); Pn->SetRenderOpacity(1.f); }
+                    if (Wi->IsInViewport()) Wi->RemoveFromParent();
+                }
+                return false;
+            }
+            return true;
+        }));
+    }
+
+    void Open(UUserWidget* W)
+    {
+        if (!W) return;
+        ClosingSet().Remove(W);
+        if (UWidget* P = MainPanelOf(W)) { P->SetRenderScale(FVector2D(0.8f, 0.8f)); P->SetRenderOpacity(0.f); }
+        Run(W, true);
+    }
+
+    void Close(UUserWidget* W)
+    {
+        if (!W || !W->IsInViewport() || ClosingSet().Contains(W)) return;
+        ClosingSet().Add(W);
+        Run(W, false);
+    }
 }

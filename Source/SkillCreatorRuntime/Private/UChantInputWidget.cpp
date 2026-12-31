@@ -1,4 +1,5 @@
 #include "UChantInputWidget.h"
+#include "UiAnimator.h"
 #include "SkillChant.h"
 #include "USpeechSubsystem.h"
 #include "Components/Border.h"
@@ -59,6 +60,7 @@ UChantInputWidget* UChantInputWidget::OpenTyped(APlayerController* PC, const FSt
     W->TitleText->SetText(FText::FromString(Title));
     W->HintText->SetText(FText::FromString(CancelKeys.Num() > 0 ? TEXT("輸入咒語後按 Enter；長按技能鍵可取消（MP 不退還）") : TEXT("輸入咒語後按 Enter")));
     W->AddToViewport(300);
+    UiPop::Open(W);
 
     // 暫時接管鍵盤：輸入框取得焦點。不特別處理游標（維持遊戲目前的游標狀態）
     FInputModeGameAndUI Mode;
@@ -93,6 +95,7 @@ UChantInputWidget* UChantInputWidget::OpenVoice(APlayerController* PC, const FSt
     W->TitleText->SetText(FText::FromString(Title));
     W->Edit->SetIsReadOnly(true);   // 發聲：這裡只顯示聽到的文字
     W->AddToViewport(300);
+    UiPop::Open(W);
     if (CancelKeys.Num() > 0 && FSlateApplication::IsInitialized())
     {
         W->Watcher = MakeShared<FChantKeyWatcher>();
@@ -139,6 +142,7 @@ void UChantInputWidget::ShowNotice(APlayerController* PC, const FString& Text, f
     W->Edit->SetVisibility(ESlateVisibility::Collapsed);
     W->CloseTimer = Seconds;
     W->AddToViewport(300);
+    UiPop::Open(W);
 }
 
 void UChantInputWidget::NativeOnInitialized()
@@ -186,7 +190,7 @@ void UChantInputWidget::NativeTick(const FGeometry& Geo, float Delta)
     if (CloseTimer > 0.f)
     {
         CloseTimer -= Delta;
-        if (CloseTimer <= 0.f) RemoveFromParent();
+        if (CloseTimer <= 0.f) UiPop::Close(this);
     }
 }
 
@@ -223,7 +227,7 @@ void UChantInputWidget::CloseNow()
     bFinished = true;
     if (bVoice) if (USpeechSubsystem* S = USpeechSubsystem::Get(this)) S->StopListening();
     RestoreInput();
-    RemoveFromParent();
+    UiPop::Close(this);
 }
 
 void UChantInputWidget::RestoreInput()
