@@ -1,0 +1,951 @@
+{
+  "version": 2,
+  "canvas": [
+    2048,
+    1024
+  ],
+  "reference": "reference/approved.png",
+  "layers": [
+    {
+      "id": "V01_halo_outer",
+      "z": 10,
+      "file": "assets/V01_halo_outer.png",
+      "master": "masters/V01_halo_outer.png",
+      "draw_rect": [
+        840,
+        108,
+        380,
+        234
+      ],
+      "alpha_bbox": [
+        792,
+        0,
+        372,
+        230
+      ],
+      "anchor_source": [
+        990,
+        139
+      ],
+      "method": "approved source pixels + explicit alpha mask; warm",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        788,
+        0,
+        380,
+        234
+      ],
+      "native_anchor": [
+        990,
+        139
+      ],
+      "anchor_canvas": [
+        1042,
+        247
+      ]
+    },
+    {
+      "id": "V02_halo_inner",
+      "z": 11,
+      "file": "assets/V02_halo_inner.png",
+      "master": "masters/V02_halo_inner.png",
+      "draw_rect": [
+        878,
+        118,
+        338,
+        212
+      ],
+      "alpha_bbox": [
+        830,
+        14,
+        330,
+        204
+      ],
+      "anchor_source": [
+        990,
+        139
+      ],
+      "method": "approved source pixels + explicit alpha mask; cyan",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        826,
+        10,
+        338,
+        212
+      ],
+      "native_anchor": [
+        990,
+        139
+      ],
+      "anchor_canvas": [
+        1042,
+        247
+      ]
+    },
+    {
+      "id": "V03_axes",
+      "z": 12,
+      "file": "assets/V03_axes.png",
+      "master": "masters/V03_axes.png",
+      "draw_rect": [
+        735,
+        222,
+        617,
+        695
+      ],
+      "alpha_bbox": [
+        687,
+        118,
+        609,
+        689
+      ],
+      "anchor_source": [
+        990,
+        139
+      ],
+      "method": "approved source pixels + explicit alpha mask; warm",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        683,
+        114,
+        617,
+        695
+      ],
+      "native_anchor": [
+        990,
+        139
+      ],
+      "anchor_canvas": [
+        1042,
+        247
+      ]
+    },
+    {
+      "id": "G02_deity",
+      "z": 20,
+      "file": "assets/G02_deity.png",
+      "master": "masters/G02_deity.png",
+      "draw_rect": [
+        481,
+        136,
+        1243,
+        557
+      ],
+      "alpha_bbox": [
+        433,
+        32,
+        1235,
+        549
+      ],
+      "anchor_source": [
+        990,
+        139
+      ],
+      "method": "new generated deity layer, alpha cutoff .02, lateral410..1690 and lower320..615 fades;54% baked alpha to match faint reference",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        429,
+        28,
+        1243,
+        557
+      ],
+      "native_anchor": [
+        990,
+        139
+      ],
+      "anchor_canvas": [
+        1042,
+        247
+      ]
+    },
+    {
+      "id": "G03_fissure",
+      "z": 30,
+      "file": "assets/G03_fissure.png",
+      "master": "masters/G03_fissure.png",
+      "draw_rect": [
+        1017,
+        374,
+        62,
+        367
+      ],
+      "alpha_bbox": [
+        969,
+        270,
+        54,
+        359
+      ],
+      "anchor_source": [
+        1002,
+        456
+      ],
+      "method": "approved source pixels + explicit alpha mask; rift",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        965,
+        266,
+        62,
+        367
+      ],
+      "native_anchor": [
+        1002,
+        456
+      ],
+      "anchor_canvas": [
+        1054,
+        564
+      ]
+    },
+    {
+      "id": "G04_puncture",
+      "z": 31,
+      "file": "assets/G04_puncture.png",
+      "master": "masters/G04_puncture.png",
+      "draw_rect": [
+        545,
+        740,
+        149,
+        123
+      ],
+      "alpha_bbox": [
+        497,
+        636,
+        141,
+        115
+      ],
+      "anchor_source": [
+        579,
+        679
+      ],
+      "method": "original source core + cyan fracture masking, no regenerated spatial crack",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        493,
+        632,
+        149,
+        123
+      ],
+      "native_anchor": [
+        579,
+        679
+      ],
+      "anchor_canvas": [
+        631,
+        787
+      ]
+    },
+    {
+      "id": "G01_lettering",
+      "z": 40,
+      "file": "assets/G01_lettering.png",
+      "master": "masters/G01_lettering.png",
+      "draw_rect": [
+        53,
+        305,
+        1887,
+        540
+      ],
+      "alpha_bbox": [
+        5,
+        201,
+        1879,
+        532
+      ],
+      "anchor_source": [
+        972,
+        404.5
+      ],
+      "method": "approved RGB retained, v2 mask corrections; only rect[1338,550,202,120] locally reconstructed",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1,
+        197,
+        1887,
+        540
+      ],
+      "native_anchor": [
+        972,
+        404.5
+      ],
+      "anchor_canvas": [
+        1024,
+        512.5
+      ]
+    },
+    {
+      "id": "G05_shard_1",
+      "z": 50,
+      "file": "assets/G05_shard_1.png",
+      "master": "masters/G05_shard_1.png",
+      "draw_rect": [
+        1483,
+        478,
+        51,
+        34
+      ],
+      "alpha_bbox": [
+        1435,
+        374,
+        43,
+        26
+      ],
+      "anchor_source": [
+        1457.5,
+        387.75
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1431,
+        370,
+        51,
+        34
+      ],
+      "native_anchor": [
+        1457.5,
+        387.75
+      ],
+      "anchor_canvas": [
+        1509.5,
+        495.75
+      ]
+    },
+    {
+      "id": "G05_shard_2",
+      "z": 50,
+      "file": "assets/G05_shard_2.png",
+      "master": "masters/G05_shard_2.png",
+      "draw_rect": [
+        1529,
+        474,
+        37,
+        29
+      ],
+      "alpha_bbox": [
+        1481,
+        370,
+        29,
+        21
+      ],
+      "anchor_source": [
+        1495.25,
+        381.25
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1477,
+        366,
+        37,
+        29
+      ],
+      "native_anchor": [
+        1495.25,
+        381.25
+      ],
+      "anchor_canvas": [
+        1547.25,
+        489.25
+      ]
+    },
+    {
+      "id": "G05_shard_3",
+      "z": 50,
+      "file": "assets/G05_shard_3.png",
+      "master": "masters/G05_shard_3.png",
+      "draw_rect": [
+        1454,
+        628,
+        100,
+        57
+      ],
+      "alpha_bbox": [
+        1406,
+        524,
+        92,
+        49
+      ],
+      "anchor_source": [
+        1452,
+        549.75
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1402,
+        520,
+        100,
+        57
+      ],
+      "native_anchor": [
+        1452,
+        549.75
+      ],
+      "anchor_canvas": [
+        1504,
+        657.75
+      ]
+    },
+    {
+      "id": "G05_shard_4",
+      "z": 50,
+      "file": "assets/G05_shard_4.png",
+      "master": "masters/G05_shard_4.png",
+      "draw_rect": [
+        1543,
+        656,
+        80,
+        47
+      ],
+      "alpha_bbox": [
+        1495,
+        552,
+        72,
+        39
+      ],
+      "anchor_source": [
+        1531.25,
+        572.75
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1491,
+        548,
+        80,
+        47
+      ],
+      "native_anchor": [
+        1531.25,
+        572.75
+      ],
+      "anchor_canvas": [
+        1583.25,
+        680.75
+      ]
+    },
+    {
+      "id": "G05_shard_5",
+      "z": 50,
+      "file": "assets/G05_shard_5.png",
+      "master": "masters/G05_shard_5.png",
+      "draw_rect": [
+        1557,
+        613,
+        45,
+        38
+      ],
+      "alpha_bbox": [
+        1509,
+        509,
+        37,
+        30
+      ],
+      "anchor_source": [
+        1527.75,
+        523.5
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1505,
+        505,
+        45,
+        38
+      ],
+      "native_anchor": [
+        1527.75,
+        523.5
+      ],
+      "anchor_canvas": [
+        1579.75,
+        631.5
+      ]
+    },
+    {
+      "id": "G05_shard_6",
+      "z": 50,
+      "file": "assets/G05_shard_6.png",
+      "master": "masters/G05_shard_6.png",
+      "draw_rect": [
+        1605,
+        592,
+        35,
+        36
+      ],
+      "alpha_bbox": [
+        1557,
+        488,
+        27,
+        28
+      ],
+      "anchor_source": [
+        1571.75,
+        501.5
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1553,
+        484,
+        35,
+        36
+      ],
+      "native_anchor": [
+        1571.75,
+        501.5
+      ],
+      "anchor_canvas": [
+        1623.75,
+        609.5
+      ]
+    },
+    {
+      "id": "G06_pearl",
+      "z": 51,
+      "file": "assets/G06_pearl.png",
+      "master": "masters/G06_pearl.png",
+      "draw_rect": [
+        706,
+        629,
+        44,
+        44
+      ],
+      "alpha_bbox": [
+        658,
+        525,
+        36,
+        36
+      ],
+      "anchor_source": [
+        676,
+        543
+      ],
+      "method": "approved source pixels + explicit alpha mask; solid",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        654,
+        521,
+        44,
+        44
+      ],
+      "native_anchor": [
+        676,
+        543
+      ],
+      "anchor_canvas": [
+        728,
+        651
+      ]
+    },
+    {
+      "id": "G07_fairy_1",
+      "z": 52,
+      "file": "assets/G07_fairy_1.png",
+      "master": "masters/G07_fairy_1.png",
+      "draw_rect": [
+        1927,
+        496,
+        49,
+        42
+      ],
+      "alpha_bbox": [
+        1879,
+        392,
+        41,
+        34
+      ],
+      "anchor_source": [
+        1901,
+        411
+      ],
+      "method": "approved source pixels + explicit alpha mask; fairy",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1875,
+        388,
+        49,
+        42
+      ],
+      "native_anchor": [
+        1901,
+        411
+      ],
+      "anchor_canvas": [
+        1953,
+        519
+      ]
+    },
+    {
+      "id": "G07_fairy_2",
+      "z": 52,
+      "file": "assets/G07_fairy_2.png",
+      "master": "masters/G07_fairy_2.png",
+      "draw_rect": [
+        1895,
+        567,
+        44,
+        34
+      ],
+      "alpha_bbox": [
+        1847,
+        463,
+        36,
+        26
+      ],
+      "anchor_source": [
+        1871,
+        481
+      ],
+      "method": "approved source pixels + explicit alpha mask; fairy",
+      "alpha_multiplier": 1,
+      "native_draw_rect": [
+        1843,
+        459,
+        44,
+        34
+      ],
+      "native_anchor": [
+        1871,
+        481
+      ],
+      "anchor_canvas": [
+        1923,
+        589
+      ]
+    },
+    {
+      "id": "V04_mote_1",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        4,
+        3,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1843,
+        389,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1895,
+        497,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1847.5,
+        393
+      ],
+      "anchor_source": [
+        1847.5,
+        393
+      ],
+      "anchor_canvas": [
+        1899.5,
+        501
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    },
+    {
+      "id": "V04_mote_2",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        14,
+        22,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1853,
+        408,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1905,
+        516,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1857.2,
+        412
+      ],
+      "anchor_source": [
+        1857.2,
+        412
+      ],
+      "anchor_canvas": [
+        1909.2,
+        520
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    },
+    {
+      "id": "V04_mote_3",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        6,
+        40,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1845,
+        426,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1897,
+        534,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1849.5,
+        430.5
+      ],
+      "anchor_source": [
+        1849.5,
+        430.5
+      ],
+      "anchor_canvas": [
+        1901.5,
+        538.5
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    },
+    {
+      "id": "V04_mote_4",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        30,
+        48,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1869,
+        434,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1921,
+        542,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1873.4,
+        438.17
+      ],
+      "anchor_source": [
+        1873.4,
+        438.17
+      ],
+      "anchor_canvas": [
+        1925.4,
+        546.1700000000001
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    },
+    {
+      "id": "V04_mote_5",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        59,
+        65,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1898,
+        451,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1950,
+        559,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1902.5,
+        455.29
+      ],
+      "anchor_source": [
+        1902.5,
+        455.29
+      ],
+      "anchor_canvas": [
+        1954.5,
+        563.29
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    },
+    {
+      "id": "V04_mote_6",
+      "z": 53,
+      "file": "assets/V04_motes.png",
+      "master": "masters/V04_motes.png",
+      "source_crop": [
+        1,
+        130,
+        8,
+        8
+      ],
+      "native_draw_rect": [
+        1840,
+        516,
+        8,
+        8
+      ],
+      "draw_rect": [
+        1892,
+        624,
+        8,
+        8
+      ],
+      "native_anchor": [
+        1844.8,
+        520.5
+      ],
+      "anchor_source": [
+        1844.8,
+        520.5
+      ],
+      "anchor_canvas": [
+        1896.8,
+        628.5
+      ],
+      "method": "one shared texture, six explicit UV subrects; source centroid measured from small connected components",
+      "alpha_multiplier": 1
+    }
+  ],
+  "blend": "normal straight alpha",
+  "global_scale_only": true,
+  "nine_slice": false,
+  "hit": false,
+  "static_alpha_multipliers_baked": true,
+  "stages": {
+    "G01": "mask-corrected and locally compared; detail review limits remain",
+    "G02": "isolated and alpha adjusted after generated extraction",
+    "G03_G07": "source-pixel isolation, no new artwork generation",
+    "assembly": "v2 actual renderer: ten captures, effect differential and export checks passed; UE and browser untested",
+    "UE": "not tested"
+  },
+  "animation": {
+    "deity_breath_s": 14,
+    "halo_rotation_s": 120,
+    "pearl_breath_s": 5.5,
+    "shard_periods_s": [
+      9,
+      10,
+      7,
+      9,
+      11,
+      8
+    ],
+    "shard_amplitudes_px": [
+      1,
+      1,
+      3,
+      3,
+      3,
+      3
+    ],
+    "glitch_cycle_s": 12,
+    "glitch_active_s": [
+      1,
+      1.18
+    ],
+    "entry_duration_s": 2.6,
+    "circuit_cycle_s": 11,
+    "circuit_active_s": [
+      2,
+      2.2
+    ],
+    "rift_cycle_s": 8,
+    "rift_active_s": [
+      3,
+      3.8
+    ],
+    "stroke_cycle_s": 14,
+    "stroke_active_s": [
+      9,
+      10.2
+    ]
+  },
+  "native_canvas": [
+    1944,
+    809
+  ],
+  "source_to_canvas_offset": [
+    52,
+    108
+  ],
+  "parent_pivot": [
+    1024,
+    512.5
+  ],
+  "reference_native_rect": [
+    52,
+    108,
+    1944,
+    809
+  ],
+  "sprite_motes_count": 6,
+  "stage": "separate assets assembled offline; UE untested",
+  "motes": [
+    [
+      1847.5,
+      393
+    ],
+    [
+      1857.2,
+      412
+    ],
+    [
+      1849.5,
+      430.5
+    ],
+    [
+      1873.4,
+      438.17
+    ],
+    [
+      1902.5,
+      455.29
+    ],
+    [
+      1844.8,
+      520.5
+    ]
+  ],
+  "runtime_image_file_count": 17,
+  "runtime_layer_instance_count": 22,
+  "effects_version": 2,
+  "technical_masks_count": 10,
+  "new_v2_masks_count": 7
+}

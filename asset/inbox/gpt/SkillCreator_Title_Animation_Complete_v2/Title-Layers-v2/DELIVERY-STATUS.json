@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "base_PNG": 17,
+  "render_instances": 22,
+  "technical_PNG": 10,
+  "new_technical_PNG": 7,
+  "all_required_parts_present": true,
+  "offline_frames": 10,
+  "four_effect_classes_individually_verified": true,
+  "document_reference_check": "passed",
+  "browser_tested": false,
+  "UE_tested": false,
+  "repo_latest_verified": false
+}

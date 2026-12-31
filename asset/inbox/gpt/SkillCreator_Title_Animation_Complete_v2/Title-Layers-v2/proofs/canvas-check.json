@@ -1,0 +1,89 @@
+{
+  "status": "passed",
+  "engine": "@napi-rs/canvas executes the actual PREVIEW inline renderer through a minimal DOM shim",
+  "captures": [
+    {
+      "id": "canvas_static",
+      "mode": "static",
+      "t": 0,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_glitch",
+      "mode": "idle",
+      "t": 1.04,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_idle30",
+      "mode": "idle",
+      "t": 30,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_highlight",
+      "mode": "idle",
+      "t": 9.6,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_light",
+      "mode": "static",
+      "t": 0,
+      "bg": "#EEEAE3",
+      "reduced": false
+    },
+    {
+      "id": "canvas_entry1",
+      "mode": "entry",
+      "t": 1,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_circuit",
+      "mode": "idle",
+      "t": 2.03,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_rift",
+      "mode": "idle",
+      "t": 3.4,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_ink",
+      "mode": "idle",
+      "t": 7,
+      "bg": "#0D0A2D",
+      "reduced": false
+    },
+    {
+      "id": "canvas_reduced",
+      "mode": "entry",
+      "t": 0,
+      "bg": "#0D0A2D",
+      "reduced": true
+    }
+  ],
+  "checks": [
+    "all layer PNG loaded",
+    "source_crop UV rendering",
+    "static layers",
+    "glitch shader drawing",
+    "halo rotation and shard drift",
+    "highlight mask drawing",
+    "entry opacity",
+    "reduced-motion fallback"
+  ],
+  "browser_verified": false,
+  "browser_reason": "Playwright browser binary absent; chromium launcher has no underlying executable",
+  "UE_tested": false
+}

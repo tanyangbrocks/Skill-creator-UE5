@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "effectChecks": [
+    {
+      "name": "circuit",
+      "t": 2.03,
+      "changed_pixels": 5795,
+      "max_channel_delta": 245
+    },
+    {
+      "name": "rift",
+      "t": 3.4,
+      "changed_pixels": 11399,
+      "max_channel_delta": 71
+    },
+    {
+      "name": "stroke",
+      "t": 9.6,
+      "changed_pixels": 6125,
+      "max_channel_delta": 28
+    },
+    {
+      "name": "ink",
+      "t": 7,
+      "changed_pixels": 309421,
+      "max_channel_delta": 28
+    }
+  ],
+  "layout_js_export": "TITLE_CONFIG verified",
+  "note": "each class enabled alone against all-v2-effects-off at same time; ink includes letter and deity flow; browser/UE not tested"
+}

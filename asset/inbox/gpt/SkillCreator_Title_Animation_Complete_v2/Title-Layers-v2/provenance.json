@@ -1,0 +1,12 @@
+{
+  "reference_sha256": "923c9ddb650b7ac6abb4e127fea147d99db1134472cea36a6525ccaccbe4055c",
+  "G01": "source RGB masking; local inferred repair native rect [1338,550,202,120]; alpha corrected v2",
+  "G02": "new generated independent deity; 0.54 alpha baked and directional fades",
+  "other_art": "approved source pixel isolation with alpha masks; no new art generation",
+  "technical": "coordinates, crop, masking and runtime assembled programmatically",
+  "repo_latest_verified": false,
+  "UE_tested": false,
+  "v2_new_generation": false,
+  "v2_processing": "seven masks derived from existing alpha/color and explicit five-path progress; added internal drift/circuit/cores/stroke runtime",
+  "v2_scripts": "effects.js + effects.json"
+}

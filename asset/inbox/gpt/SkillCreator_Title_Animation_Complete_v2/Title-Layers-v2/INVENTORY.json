@@ -1,0 +1,549 @@
+{
+  "base_sprite_files": 17,
+  "render_instances": 22,
+  "technical_png": 10,
+  "new_v2_masks": 7,
+  "entries": [
+    {
+      "file": "ACCEPTANCE.md",
+      "bytes": 1623
+    },
+    {
+      "file": "AGENTS.md",
+      "bytes": 1095
+    },
+    {
+      "file": "ANIMATION.md",
+      "bytes": 3341
+    },
+    {
+      "file": "AUDIT.md",
+      "bytes": 1407
+    },
+    {
+      "file": "COMPOSITION.md",
+      "bytes": 1511
+    },
+    {
+      "file": "HANDOFF.md",
+      "bytes": 680
+    },
+    {
+      "file": "LAYERS.md",
+      "bytes": 2383
+    },
+    {
+      "file": "PREVIEW.html",
+      "bytes": 6076
+    },
+    {
+      "file": "README.md",
+      "bytes": 2205
+    },
+    {
+      "file": "UE-INTEGRATION.md",
+      "bytes": 4069
+    },
+    {
+      "file": "assets/G01_lettering.png",
+      "bytes": 1027243,
+      "width": 1887,
+      "height": 540,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G02_deity.png",
+      "bytes": 1204078,
+      "width": 1243,
+      "height": 557,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G03_fissure.png",
+      "bytes": 36594,
+      "width": 62,
+      "height": 367,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G04_puncture.png",
+      "bytes": 14861,
+      "width": 149,
+      "height": 123,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_1.png",
+      "bytes": 2189,
+      "width": 51,
+      "height": 34,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_2.png",
+      "bytes": 1434,
+      "width": 37,
+      "height": 29,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_3.png",
+      "bytes": 8564,
+      "width": 100,
+      "height": 57,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_4.png",
+      "bytes": 6073,
+      "width": 80,
+      "height": 47,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_5.png",
+      "bytes": 2031,
+      "width": 45,
+      "height": 38,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G05_shard_6.png",
+      "bytes": 1577,
+      "width": 35,
+      "height": 36,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G06_pearl.png",
+      "bytes": 3910,
+      "width": 44,
+      "height": 44,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G07_fairy_1.png",
+      "bytes": 2229,
+      "width": 49,
+      "height": 42,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/G07_fairy_2.png",
+      "bytes": 1862,
+      "width": 44,
+      "height": 34,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/V01_halo_outer.png",
+      "bytes": 17340,
+      "width": 380,
+      "height": 234,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/V02_halo_inner.png",
+      "bytes": 15093,
+      "width": 338,
+      "height": 212,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/V03_axes.png",
+      "bytes": 5684,
+      "width": 617,
+      "height": 695,
+      "hasAlpha": true
+    },
+    {
+      "file": "assets/V04_motes.png",
+      "bytes": 849,
+      "width": 71,
+      "height": 141,
+      "hasAlpha": true
+    },
+    {
+      "file": "effects-config.js",
+      "bytes": 933
+    },
+    {
+      "file": "effects.js",
+      "bytes": 3863
+    },
+    {
+      "file": "effects.json",
+      "bytes": 2236
+    },
+    {
+      "file": "fallback/SkillCreator_Title_Complete_Static_Transparent.png",
+      "bytes": 1964273,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "layout.js",
+      "bytes": 10619
+    },
+    {
+      "file": "layout.json",
+      "bytes": 17122
+    },
+    {
+      "file": "masks/M01_highlights.png",
+      "bytes": 339367,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": false
+    },
+    {
+      "file": "masks/M01_highlights_overlay.png",
+      "bytes": 933706,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M02_glitch_bands.png",
+      "bytes": 6724,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": false
+    },
+    {
+      "file": "masks/M03_stroke_progress.png",
+      "bytes": 146043,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M04_ink_interior.png",
+      "bytes": 213274,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M05_circuit.png",
+      "bytes": 19338,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M06_circuit_terminals.png",
+      "bytes": 11612,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M07_deity_interior.png",
+      "bytes": 115891,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M08_fissure_core.png",
+      "bytes": 38153,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masks/M09_puncture_core.png",
+      "bytes": 37389,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G01_lettering.png",
+      "bytes": 1030768,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G02_deity.png",
+      "bytes": 1224120,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G03_fissure.png",
+      "bytes": 47451,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G04_puncture.png",
+      "bytes": 22631,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_1.png",
+      "bytes": 8624,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_2.png",
+      "bytes": 7734,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_3.png",
+      "bytes": 16006,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_4.png",
+      "bytes": 13138,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_5.png",
+      "bytes": 8500,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G05_shard_6.png",
+      "bytes": 7875,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G06_pearl.png",
+      "bytes": 10652,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G07_fairy_1.png",
+      "bytes": 8637,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/G07_fairy_2.png",
+      "bytes": 8219,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/V01_halo_outer.png",
+      "bytes": 24609,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/V02_halo_inner.png",
+      "bytes": 22341,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/V03_axes.png",
+      "bytes": 10122,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "masters/V04_motes.png",
+      "bytes": 6934,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/assembled_dark.png",
+      "bytes": 1496618,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/assembled_light.png",
+      "bytes": 1524549,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/assembled_transparent.png",
+      "bytes": 1952785,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas-check.json",
+      "bytes": 1803
+    },
+    {
+      "file": "proofs/canvas_circuit.png",
+      "bytes": 1234066,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_entry1.png",
+      "bytes": 961920,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_glitch.png",
+      "bytes": 1231287,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_highlight.png",
+      "bytes": 1225025,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_idle30.png",
+      "bytes": 1229438,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_ink.png",
+      "bytes": 1228328,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_light.png",
+      "bytes": 1260892,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_reduced.png",
+      "bytes": 1228213,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_rift.png",
+      "bytes": 1232508,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/canvas_static.png",
+      "bytes": 1228213,
+      "width": 2048,
+      "height": 1024,
+      "hasAlpha": true
+    },
+    {
+      "file": "proofs/effects-check.json",
+      "bytes": 683
+    },
+    {
+      "file": "proofs/file-check.json",
+      "bytes": 3983
+    },
+    {
+      "file": "proofs/reference_vs_assembly.png",
+      "bytes": 1399200,
+      "width": 972,
+      "height": 870,
+      "hasAlpha": true
+    },
+    {
+      "file": "provenance.json",
+      "bytes": 736
+    },
+    {
+      "file": "reference/approved.png",
+      "bytes": 2380926,
+      "width": 1944,
+      "height": 809,
+      "hasAlpha": false
+    },
+    {
+      "file": "runtime.js",
+      "bytes": 1590
+    },
+    {
+      "file": "sources/G01_local_repair_generated.png",
+      "bytes": 713669,
+      "width": 1659,
+      "height": 948,
+      "hasAlpha": true
+    },
+    {
+      "file": "sources/G01_repair_input.png",
+      "bytes": 121138,
+      "width": 280,
+      "height": 160,
+      "hasAlpha": false
+    },
+    {
+      "file": "sources/G02_generated.png",
+      "bytes": 1447345,
+      "width": 1945,
+      "height": 809,
+      "hasAlpha": true
+    },
+    {
+      "file": "tools/README.md",
+      "bytes": 207
+    },
+    {
+      "file": "tools/package.json",
+      "bytes": 179
+    },
+    {
+      "file": "tools/test-canvas.cjs",
+      "bytes": 4312
+    },
+    {
+      "file": "tools/validate.cjs",
+      "bytes": 3402
+    },
+    {
+      "file": "DELIVERY-STATUS.json",
+      "bytes": 348
+    }
+  ]
+}

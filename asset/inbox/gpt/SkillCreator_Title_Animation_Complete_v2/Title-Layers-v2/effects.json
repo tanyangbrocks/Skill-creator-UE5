@@ -1,0 +1,156 @@
+{
+  "stroke_paths": [
+    {
+      "id": "create_left",
+      "width": 75,
+      "points": [
+        [
+          919,
+          221
+        ],
+        [
+          854,
+          315
+        ],
+        [
+          806,
+          388
+        ],
+        [
+          760,
+          470
+        ],
+        [
+          702,
+          556
+        ],
+        [
+          625,
+          647
+        ],
+        [
+          549,
+          696
+        ]
+      ]
+    },
+    {
+      "id": "create_blade",
+      "width": 49,
+      "points": [
+        [
+          966,
+          237
+        ],
+        [
+          968,
+          330
+        ],
+        [
+          972,
+          430
+        ],
+        [
+          971,
+          530
+        ],
+        [
+          944,
+          639
+        ],
+        [
+          925,
+          704
+        ]
+      ]
+    },
+    {
+      "id": "make_top",
+      "width": 40,
+      "points": [
+        [
+          1195,
+          286
+        ],
+        [
+          1232,
+          345
+        ],
+        [
+          1320,
+          371
+        ],
+        [
+          1422,
+          387
+        ]
+      ]
+    },
+    {
+      "id": "make_middle",
+      "width": 42,
+      "points": [
+        [
+          1192,
+          403
+        ],
+        [
+          1263,
+          431
+        ],
+        [
+          1357,
+          441
+        ]
+      ]
+    },
+    {
+      "id": "make_base",
+      "width": 61,
+      "points": [
+        [
+          1131,
+          411
+        ],
+        [
+          1101,
+          491
+        ],
+        [
+          1124,
+          569
+        ],
+        [
+          1249,
+          594
+        ],
+        [
+          1362,
+          593
+        ],
+        [
+          1416,
+          577
+        ]
+      ]
+    }
+  ],
+  "stroke_cycle_s": 14,
+  "stroke_start_s": 9,
+  "stroke_duration_s": 1.2,
+  "stroke_window": 0.19,
+  "circuit_cycle_s": 11,
+  "circuit_start_s": 2,
+  "circuit_duration_s": 0.2,
+  "circuit_terminal_shift_px": 3,
+  "circuit_terminal_duration_s": 0.06,
+  "rift_cycle_s": 8,
+  "rift_start_s": 3,
+  "rift_duration_s": 0.8,
+  "rift_gain": 0.35,
+  "ink_cycle_s": 14,
+  "ink_displacement_px": 1.5,
+  "ink_overlay_alpha": 0.14,
+  "deity_displacement_px": 2,
+  "deity_overlay_alpha": 0.18
+}

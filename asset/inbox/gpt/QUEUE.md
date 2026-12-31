@@ -55,3 +55,4 @@
 | `StyleA-ribbon-kit-v1` | 流帶系統零件：身條 3、捲頭 3、紫紗 2、按鈕火焰筆勢 3、頁籤小捲（沿用 A18 v3）共 12 件，附 layout.json、proofs、A07 組裝證據 | 已交付、未驗收（2026-12-31 收到） | 驗收與接線中 | GPT 自述：未在 UE 驗證；身條／捲頭為重繪非精確分層；按鈕 1:1 略有像素邊 |
 | `StyleA-ribbon-kit-r2-v1` | 第二輪：身條重做×3、左右紫霧×2、按鈕筆勢 2 倍×2、火焰筋、A14 頁籤一體筆觸、A15 頁籤膠囊輪廓、球內波帶共 11 張（捲頭三件沿用 v1） | 已交付、未驗收（2026-12-31 收到） | 匯入與接線中 | GPT 自述：新件美術與 UE 均待驗收，未宣稱 2 倍無差；波帶與外環半徑需實測映射 |
 | `StyleA-cursor-states-v1` | 游標四態（待機／移動／懸停／按下）48×48，熱點 (3,3) | 已交付、未驗收 | 已接（軟體游標 widget，`UStyleACursorWidget`）；打包版已看到待機與移動，懸停與按下待使用者實測 | GPT 標 UE_tested=false；匯入腳本 `scripts/ui-proc/import_cursor.py` |
+| `SkillCreator_Title_Animation_Complete_v2` | 標題「技能創造者」書法字：17 張執行貼圖（22 個圖層實例）、10 張遮罩、layout.json、動畫規格與備援靜態圖 | 已交付、未驗收 | 靜態圖層與不需遮罩的動態已接（`UStyleATitleArtWidget`）；遮罩類效果（內紋、筆勢掃光、電路、支故障、裂口亮紋）未接 | GPT 標 UE 未實測；匯入 `scripts/ui-proc/import_title.py`，配置由 `gen_title_layers.py` 轉成 `TitleArtLayers.inc` |
