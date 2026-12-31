@@ -570,28 +570,30 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
         S->SetHorizontalAlignment(HAlign_Center);
 
     // 標題按鈕共用同一個建立函式（樣式一起變）：綠底、200×52、白字 20；彼此垂直間距相等（12）
-    auto AddTitleButton = [&](const TCHAR* Label, bool bFirst) -> UButton*
+    auto AddTitleButton = [&](const TCHAR* Label, float TopPad) -> UButton*
     {
         UButton* Btn = WidgetTree->ConstructWidget<UButton>();
-        Btn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
+        Btn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(240.f, 64.f), true, 9));   // 與「進入遊戲」同一個材質按鈕（preset 9，2026-12-31 使用者要求）
         UTextBlock* Txt = MakeTitleLabel(WidgetTree, Label, 20, FLinearColor::White);
         Txt->SetJustification(ETextJustify::Center);
+        Txt->SetFont(UiStyle::SerifFont(24, Txt->GetFont()));
+        Txt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
         Btn->AddChild(Txt);
         USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-        BtnSize->SetWidthOverride(200.f);
-        BtnSize->SetHeightOverride(52.f);
+        BtnSize->SetWidthOverride(240.f);
+        BtnSize->SetHeightOverride(64.f);
         BtnSize->SetContent(Btn);
         if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         {
             S->SetHorizontalAlignment(HAlign_Center);
-            S->SetPadding(FMargin(0.f, bFirst ? 0.f : 12.f, 0.f, 0.f));
+            S->SetPadding(FMargin(0.f, TopPad, 0.f, 0.f));   // 第一顆留 84：進入遊戲下方的垂直線與圓點長 70，不壓到按鈕
         }
         return Btn;
     };
-    AddTitleButton(TEXT("遊戲設定"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
-    AddTitleButton(TEXT("遊戲教學"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
-    AddTitleButton(TEXT("技能競技"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
-    AddTitleButton(TEXT("退出遊戲"), false)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
+    AddTitleButton(TEXT("遊戲設定"), 84.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
+    AddTitleButton(TEXT("遊戲教學"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
+    AddTitleButton(TEXT("技能競技"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
+    AddTitleButton(TEXT("退出遊戲"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
 
     return DecorateScreen(WidgetTree, this, Bg, FTitleDecor(), DriftLayers);
 }

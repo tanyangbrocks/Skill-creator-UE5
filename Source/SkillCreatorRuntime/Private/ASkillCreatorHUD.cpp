@@ -69,7 +69,7 @@ TObjectPtr<T> ASkillCreatorHUD::CreatePanel()
     T* W = CreateWidget<T>(PC, T::StaticClass());
     if (W)
     {
-        W->AddToViewport();
+        W->AddToViewport(10);   // 面板一律蓋過 HUD（HUD 為 0；使用者 2026-12-31：HUD 不可透出 T 面板）
         W->SetVisibility(ESlateVisibility::Collapsed);
     }
     return W;
@@ -486,7 +486,7 @@ void ASkillCreatorHUD::BeginPlay()
             HUDWidget ? *HUDWidget->GetClass()->GetName() : TEXT("n/a"));
         if (HUDWidget)
         {
-            HUDWidget->AddToViewport();
+            HUDWidget->AddToViewport(0);
             // HUD 本體預設 Visible 會整個螢幕攔住滑鼠，蓋在面板上面點不到；只讓子控制項可點
             HUDWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
         }
