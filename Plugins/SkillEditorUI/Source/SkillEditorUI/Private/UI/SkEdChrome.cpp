@@ -343,6 +343,7 @@ FReply SSkEdEdgeTab::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoint
 
 void SSkEdTile::Construct(const FArguments& InArgs)
 {
+	LabelText = InArgs._Label;
 	OnClickDelegate = InArgs._OnClick;
 	MakeDragOpDelegate = InArgs._MakeDragOp;
 	bLocked = InArgs._bLocked;

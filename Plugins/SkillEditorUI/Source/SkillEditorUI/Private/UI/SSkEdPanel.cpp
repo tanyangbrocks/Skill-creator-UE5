@@ -15,6 +15,7 @@
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableText.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -316,6 +317,7 @@ EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float Dt)
 		ModalHolder->SetContent(SNullWidget::NullWidget);
 		bModalClearPending = false;
 	}
+	if (EngraveSub == 0 && ContextDefineName() != LastContextSel) bPaletteDirty = true;   // 選到不同的定義圖騰：重建動作清單，好依情境展開
 	if (bPaletteDirty && PaletteHolder.IsValid())
 	{
 		// 清單切換：先滑出（0.1s），換內容後再滑入
@@ -412,6 +414,12 @@ void SSkEdPanel::TickAnimations(double Now, float Dt)
 	}
 }
 
+std::string SSkEdPanel::ContextDefineName() const
+{
+	const SkEd::Node* N = Doc->Graph.FindNode(Doc->SelectedNode);
+	return (N && N->Kind == "Define") ? N->Name : std::string();
+}
+
 void SSkEdPanel::MarkPaletteDirty()
 {
 	bPaletteDirty = true;
@@ -463,8 +471,20 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	TSharedPtr<SSkEdCanvas> C = Canvas;
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 
-	auto Grid = [](const TArray<TSharedRef<SWidget>>& Tiles) -> TSharedRef<SWidget>
+	// 搜尋：只留名稱含搜尋字的磚（不分大小寫）；沒有搜尋字就全留
+	auto FilterTiles = [this](const TArray<TSharedRef<SWidget>>& In) -> TArray<TSharedRef<SWidget>>
 	{
+		if (SearchText.IsEmpty()) return In;
+		TArray<TSharedRef<SWidget>> Out;
+		for (const TSharedRef<SWidget>& T : In)
+		{
+			if (T->GetType() != FName(TEXT("SSkEdTile")) || StaticCastSharedRef<SSkEdTile>(T)->GetLabelText().Contains(SearchText, ESearchCase::IgnoreCase)) Out.Add(T);
+		}
+		return Out;
+	};
+	auto Grid = [FilterTiles](const TArray<TSharedRef<SWidget>>& InTiles) -> TSharedRef<SWidget>
+	{
+		const TArray<TSharedRef<SWidget>> Tiles = FilterTiles(InTiles);
 		TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(1, 1.f);
 		for (int32 I = 0; I < Tiles.Num(); ++I)
 		{
@@ -472,10 +492,34 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		}
 		return G;
 	};
-	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
-	auto Accordion = [this](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
+	// 依情境展開（2026-12-31）：選到某個定義圖騰時，若它回應的名字是某個容器動作的〔呼叫此容器〕名字，自動展開那個容器的專屬動作（只在選取改變時展開一次；其他容器維持玩家手動的開合）
+	if (EngraveSub == 0)
 	{
-		const bool bOpen = OpenGroups.Contains(Key);
+		const std::string Ctx = ContextDefineName();
+		if (!Ctx.empty() && Ctx != LastContextSel)
+		{
+			for (const SkEd::Node& N : D->Graph.Nodes)
+				for (const SkEd::Act& A : N.Actions)
+				{
+					if (SkEd::ContainerNameOf(A) != Ctx) continue;
+					const char* Kind = A.Id == "act_projectile" ? "projectile" : A.Id == "act_zone" ? "zone" : A.Id.rfind("act_technique", 0) == 0 ? "technique"
+						: A.Id == "act_summon" ? "summon" : A.Id == "act_attach_mark" ? "mark" : nullptr;
+					if (Kind) OpenGroups.Add(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(Kind)));
+				}
+		}
+		LastContextSel = Ctx;
+	}
+	// 搜尋框（每個分頁都有）：輸入後按 Enter 套用；清空再按 Enter 還原
+	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+		[
+			SNew(SEditableTextBox).Text(FText::FromString(SearchText)).HintText(FText::FromString(TEXT("搜尋（Enter）")))
+				.OnTextCommitted_Lambda([this](const FText& T, ETextCommit::Type) { const FString V = T.ToString().TrimStartAndEnd(); if (V != SearchText) { SearchText = V; MarkPaletteDirty(); } })
+		];
+	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
+	auto Accordion = [this, FilterTiles](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
+	{
+		if (!SearchText.IsEmpty() && FilterTiles(Tiles).Num() == 0) return SNullWidget::NullWidget;   // 搜尋時沒有符合的群組不列
+		const bool bOpen = OpenGroups.Contains(Key) || !SearchText.IsEmpty();   // 搜尋時全部展開
 		TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
 		V->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 3.f)
 			[
