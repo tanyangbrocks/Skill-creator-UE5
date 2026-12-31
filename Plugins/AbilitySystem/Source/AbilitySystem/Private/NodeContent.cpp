@@ -295,7 +295,7 @@ const TArray<FName>& FNodeContentLowering::ProjectileOptions()
 
 const TArray<FName>& FNodeContentLowering::TechniqueOptions()
 {
-    static const TArray<FName> V = { FName(TEXT("sword")), FName(TEXT("punch")), FName(TEXT("whirlwind")) };   // 迴旋旋風：2026-12-31 加在尾端
+    static const TArray<FName> V = { FName(TEXT("sword")), FName(TEXT("punch")) };
     return V;
 }
 

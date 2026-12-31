@@ -520,7 +520,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAbilityTest_TotemLibraryCounts,
 
 bool FAbilityTest_TotemLibraryCounts::RunTest(const FString&)
 {
-    TestEqual(TEXT("AllTotems 30 筆"), FTotemLibrary::AllTotems().Num(), 30);   // 2026-12-31 +迴旋旋風
+    TestEqual(TEXT("AllTotems 29 筆"), FTotemLibrary::AllTotems().Num(), 29);
     // 2026-12-27：白色傷害刻印重整，117 → 158：−3 舊刻印（連續傷害、無視防禦、無視抗性）、＋2 新刻印（真實傷害、多段攻擊）、
     // ＋連續傷害間隔 7 個、連續傷害強度 6 個、無視防禦 2 個、無視抗性 25 個選項刻印、
     // 紅色持續傷害 1 個換成 4 個持續秒數選項（＋3）、拿掉能力封印（−1）

@@ -293,4 +293,4 @@
 	{ "flow_proj_rotate", "SkEd_291" },
 	{ "flow_proj_phase", "SkEd_292" },
 	{ "flow_proj_accel", "SkEd_293" },
-	{ "act_technique:whirlwind", "SkEd_294" },
+	{ "mod:tech_form:whirlwind", "SkEd_294" },

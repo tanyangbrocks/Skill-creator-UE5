@@ -140,8 +140,6 @@ namespace SkEd
 					if (M.Id == "tech_custom_path" && bPreset && M.Text.empty())
 						Issues.push_back({ 'w', N.Id, "「自訂路徑」（預先設置）還沒畫路徑，會照預設路徑發動" });
 				}
-				if (TechForms > 0 && A.Id == "act_technique" && A.Option == "whirlwind")
-					Issues.push_back({ 'w', N.Id, "「迴旋旋風」自己就是一種動作，不接受「改變施放形式」，這個修飾不會生效" });
 				if (TechForms > 1) Issues.push_back({ 'e', N.Id, "一個戰技只能有一個「改變施放形式」" });
 				if (ProjForms > 1) Issues.push_back({ 'e', N.Id, "一個投射物只能有一個「改變投射物形式」" });
 			}

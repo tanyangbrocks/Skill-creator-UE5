@@ -1700,8 +1700,7 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);
     else if (ActionId == "act_technique_sword" ||
              ActionId == "act_technique_punch" ||
-             ActionId == "act_technique_shield" ||
-             ActionId == "act_technique_whirlwind")
+             ActionId == "act_technique_shield")
         ExecuteTechnique(Slot, Origin, bAtHitPoint, VW);
     else if (ActionId == "act_fire_projectile")
         ExecuteProjectileTotem(Slot, Origin, VW);
@@ -1932,8 +1931,8 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
 void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     ISpellCasterHost* Host = GetHost();
-    const bool bWhirl = Slot.TotemId == FName(TEXT("technique_whirlwind"));
-    const bool bAny = bWhirl || !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
+    const bool bWhirl = M.TechForm == FName(TEXT("whirlwind"));   // 迴旋旋風是施放形式（你 2026-12-31 更正）：任何武器都能迴旋
+    const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
     if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
 
     FVector Fwd = Host->HostForward();
@@ -1946,20 +1945,14 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
     if (!M.TechForm.IsNone())
     {
         const FName Weapon = HeldWeaponClass();
-        if (!bWhirl && !CombatForms::IsFormAllowed(M.TechForm, Weapon))
+        if (!CombatForms::IsFormAllowed(M.TechForm, Weapon))
         {
             UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 手上的武器（%s）不能用「%s」這個施放形式，戰技沒有發動"), *Weapon.ToString(), *M.TechForm.ToString());
             return;   // 已知限制：MP 在進入 DispatchAction 前已扣，這裡先不退還（待決定是否改成施放前檢查）
         }
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
     }
-    if (bWhirl)
-    {
-        // 迴旋旋風（你 2026-12-31 定案是戰技）：以自身為中心、連續多段、施放時可移動。數字是我補的：半徑 3 格、6 段、每 0.15 秒一段、每段 ×0.4（整套約 ×2.4）、不限武器；
-        // 它自己就是一種動作，不接受「改變施放形式」（驗證會警告），其餘戰技修飾（快速連擊、多重身、衝擊波、巨影、弱點、自訂路徑）照樣可用
-        St = CombatForms::FFormStats(); St.RangeUnits = 3.f; St.WidthUnits = 3.f; St.DamageMul = 0.4f; St.Hits = 6; St.HitInterval = 0.15f; St.ArcDegrees = 360.f;
-        bHasForm = true;
-    }
+
     const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
 
     // 2) 次數：快速連擊、多重身（-1＝窮盡，在這一刻用剩餘 MP 算，並一次扣完）
@@ -2084,7 +2077,14 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
     {
         constexpr int32 Rep = 0;   // 多段發動已移到「改造」圖騰（docs/plan-modify-totem.md），舊的「整個技能重複施放」移除（2026-12-27）
         // ── 新武技技能因子（Design B）────────────────────────────
-        if (TotemId == "technique_sword")
+        if (Run.bFollow)
+        {
+            // 迴旋旋風（施放形式）：不管哪種戰技，都以自身為中心的圓；每一段各自對地形做一次受閘門控制的衝擊（掛了〔附加爆炸〕每段都爆）
+            TechniqueBlast(M, Origin, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
+            if (M.bFire)  SpawnEffectTiles(VW, "fire",  Origin, R);
+            if (M.bWater) SpawnEffectTiles(VW, "water", Origin, R);
+        }
+        else if (TotemId == "technique_sword")
         {
             const int32 Ofs = SlashOfs + Rep * 3 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
@@ -2107,13 +2107,6 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
             const int32 Ofs = SlashOfs + Rep * 2 * G;
             FGridPos Hit(Origin.X + FX*Ofs, Origin.Y, Origin.Z + FZ*Ofs);
             TechniqueBlast(M, Hit, R + G, Knockback::TechniqueShieldP, 0.f, FMath::Max(R + G, 4 * G));
-        }
-        else if (TotemId == "technique_whirlwind")
-        {
-            // 迴旋旋風：以自身為中心的圓（半徑由施放形式資料 3 格×修飾倍率，R 已含 Range 倍率）；每一段各自對地形做一次受閘門控制的衝擊
-            TechniqueBlast(M, Origin, R, Knockback::TechniqueP, 0.f, FMath::Max(R, 4 * G));
-            if (M.bFire)  SpawnEffectTiles(VW, "fire",  Origin, R);
-            if (M.bWater) SpawnEffectTiles(VW, "water", Origin, R);
         }
         // ── 舊武技技能因子（向後相容）────────────────────────────
         else if (TotemId == "technique_slash")
