@@ -17,7 +17,7 @@ L.append('constexpr float CommonW = %s, CommonH = %s;   // 共同平面' % tuple
 L.append('constexpr float PivotX = 1024.f, PivotY = 512.f;')
 L.append('constexpr float TangentX = %s, TangentY = %s;' % tuple(f(x) for x in C['motion']['tangent']))
 L.append('constexpr float NormalX = %s, NormalY = %s;' % tuple(f(x) for x in C['motion']['normal_forward']))
-L.append('constexpr uint32 Seed = %d;' % C['seed'])
+L.append('constexpr uint32 RandSeed = %d;' % C['seed'])
 L.append('struct FProfile { float DurationMs; float ClipFrac[4]; float Overscan; float ArtOpacity, InkOpacity, WhiteOpacity, RidgeOpacity; int32 ParticleCount; float ParticleCellPx[2]; float LagBlackMs, LagWhiteMs; float Softness; };')
 for name, key in (('Content', 'content'), ('Full', 'full')):
     p = C['profiles'][key]

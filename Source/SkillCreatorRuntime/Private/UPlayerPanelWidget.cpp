@@ -616,10 +616,10 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
         if (MinorTrans)
         {
             MinorTrans->FinishNow();   // 上一段還在播就先收尾（會更新 ShownPageIdx）
-            const int32 OldIdx = ShownPageIdx, NewIdx = (int32)Page;
+            const int32 PrevShownIdx = ShownPageIdx, NewIdx = (int32)Page;
             if (Page == EPage::SpellEditor && SpellListContent) SpellListContent->RefreshSpellList();   // 新頁要先整理好，retainer 才畫得到
-            MinorTrans->Play(ContentStack, ContentStack, PageContainers[OldIdx], PageContainers[NewIdx], UStyleAMinorTransitionWidget::EMode::Content, NewIdx >= OldIdx ? 1 : -1,
-                [this, OldIdx, NewIdx]() { if (ContentStack && PageContainers.IsValidIndex(OldIdx) && OldIdx != NewIdx) ContentStack->RemoveChild(PageContainers[OldIdx]); ShownPageIdx = NewIdx; });
+            MinorTrans->Play(ContentStack, ContentStack, PageContainers[PrevShownIdx], PageContainers[NewIdx], UStyleAMinorTransitionWidget::EMode::Content, NewIdx >= PrevShownIdx ? 1 : -1,
+                [this, PrevShownIdx, NewIdx]() { if (ContentStack && PageContainers.IsValidIndex(PrevShownIdx) && PrevShownIdx != NewIdx) ContentStack->RemoveChild(PageContainers[PrevShownIdx]); ShownPageIdx = NewIdx; });
         }
         else ApplyPageContent(Page);
     }

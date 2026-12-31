@@ -11,15 +11,15 @@ static TAutoConsoleVariable<int32> CVarSkillTransEnabled(TEXT("ui.SkillTransitio
 
 namespace
 {
-    constexpr float DW = 1586.f, DH = 992.f;                 // 設計座標基準
-    constexpr float EnterMs = 700.f, ExitMs = 550.f, FadeOnlyMs = 150.f;
-    constexpr int32 GridU = 32, GridV = 16, RidgeSamples = 64;
-    const FVector2f DefaultOrigin(0.15f * DW, 0.50f * DH);
+    constexpr float StDW = 1586.f, StDH = 992.f;                 // 設計座標基準
+    constexpr float StEnterMs = 700.f, StExitMs = 550.f, StFadeOnlyMs = 150.f;
+    constexpr int32 StGridU = 32, StGridV = 16, StRidgeSamples = 64;
+    const FVector2f StDefaultOrigin(0.15f * StDW, 0.50f * StDH);
 
-    float Cl(float V) { return FMath::Clamp(V, 0.f, 1.f); }
-    float Sm(float X) { X = Cl(X); return X * X * (3.f - 2.f * X); }
-    float Seg(float T, float A, float B) { return Sm((T - A) / (B - A)); }
-    FColor Col(uint8 R, uint8 G, uint8 B, float A) { return FColor(R, G, B, (uint8)FMath::Clamp(FMath::RoundToInt(A * 255.f), 0, 255)); }
+    float StCl(float V) { return FMath::Clamp(V, 0.f, 1.f); }
+    float StSm(float X) { X = StCl(X); return X * X * (3.f - 2.f * X); }
+    float StSeg(float T, float A, float B) { return StSm((T - A) / (B - A)); }
+    FColor StCol(uint8 R, uint8 G, uint8 B, float A) { return FColor(R, G, B, (uint8)FMath::Clamp(FMath::RoundToInt(A * 255.f), 0, 255)); }
 }
 
 void UStyleASkillTransitionWidget::NativeOnInitialized()
@@ -44,13 +44,13 @@ UStyleASkillTransitionWidget::FState UStyleASkillTransitionWidget::StateAt(EMode
     FState S; T = FMath::Max(0.f, T);
     if (M == EMode::Enter)
     {
-        S.P = Seg(T, 120, 500); S.Fold = 0.f; S.Mem = Seg(T, 80, 170) * (1.f - Seg(T, 440, 700));
-        S.Dest = Seg(T, 300, 540); S.Orb = 1.f - Seg(T, 160, 450); S.Flow = 0.f; S.Finish = 0.f;
+        S.P = StSeg(T, 120, 500); S.Fold = 0.f; S.Mem = StSeg(T, 80, 170) * (1.f - StSeg(T, 440, 700));
+        S.Dest = StSeg(T, 300, 540); S.Orb = 1.f - StSeg(T, 160, 450); S.Flow = 0.f; S.Finish = 0.f;
     }
     else
     {
-        S.P = 1.f - Seg(T, 180, 430); S.Fold = Seg(T, 180, 430); S.Mem = Seg(T, 100, 200) * (1.f - Seg(T, 410, 500));
-        S.Dest = 1.f - Seg(T, 100, 400); S.Orb = Seg(T, 350, 500); S.Flow = Seg(T, 70, 250); S.Finish = Seg(T, 430, 480) * (1.f - Seg(T, 480, 550));
+        S.P = 1.f - StSeg(T, 180, 430); S.Fold = StSeg(T, 180, 430); S.Mem = StSeg(T, 100, 200) * (1.f - StSeg(T, 410, 500));
+        S.Dest = 1.f - StSeg(T, 100, 400); S.Orb = StSeg(T, 350, 500); S.Flow = StSeg(T, 70, 250); S.Finish = StSeg(T, 430, 480) * (1.f - StSeg(T, 480, 550));
     }
     return S;
 }
@@ -58,8 +58,8 @@ UStyleASkillTransitionWidget::FState UStyleASkillTransitionWidget::StateAt(EMode
 // DESIGN.md 曲面公式；自訂原點泛化：L=(W−Ox)·p、Hc=0.88·min(Oy,H−Oy)·p^0.72（預設原點時與固定公式相同）
 FVector2f UStyleASkillTransitionWidget::Pt(float U, float V, const FState& S) const
 {
-    const float L = (DW - Origin.X) * S.P;
-    const float Hc = 0.88f * FMath::Min(Origin.Y, DH - Origin.Y) * FMath::Pow(S.P, 0.72f);
+    const float L = (StDW - Origin.X) * S.P;
+    const float Hc = 0.88f * FMath::Min(Origin.Y, StDH - Origin.Y) * FMath::Pow(S.P, 0.72f);
     const float Sn = FMath::Pow(FMath::Max(0.f, FMath::Sin(PI * U)), 0.72f);
     return FVector2f(Origin.X + U * L,
         Origin.Y + (2.f * V - 1.f) * Hc * Sn * (1.f - 0.75f * S.Fold) + FMath::Sin(U * 6.f * PI) * FMath::Sin(V * PI) * Hc * 0.1f * S.Fold);
@@ -73,7 +73,7 @@ void UStyleASkillTransitionWidget::Play(EMode Mode, UWidget* Dest, UWidget* Old,
     bFadeOnly = !bAssetsOk || CVarSkillTransEnabled.GetValueOnGameThread() == 0;
     bPendingOrigin = (Mode == EMode::Enter) && bHasOrigin;
     PendingOriginAbs = OriginAbs;
-    if (Mode == EMode::Enter && !bHasOrigin) Origin = DefaultOrigin;
+    if (Mode == EMode::Enter && !bHasOrigin) Origin = StDefaultOrigin;
     bReady = false; bLoggedFirst = false; TimeMs = 0.f; bPlaying = true;
     // 進入：新面板先全透明，舊頁維持不透明；退出：舊頁從全透明開始（呼叫端要先把它設成可見）
     if (Dest) Dest->SetRenderOpacity(Mode == EMode::Enter ? 0.f : 1.f);
@@ -109,8 +109,8 @@ void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
     if (!bPlaying) return;
     const FVector2f Sz = G.GetLocalSize();
     if (Sz.X < 8.f || Sz.Y < 8.f) return;              // 版面還沒算好：等
-    LocScale = FMath::Min(Sz.X / DW, Sz.Y / DH);
-    LocOff = FVector2f((Sz.X - DW * LocScale) * 0.5f, (Sz.Y - DH * LocScale) * 0.5f);
+    LocScale = FMath::Min(Sz.X / StDW, Sz.Y / StDH);
+    LocOff = FVector2f((Sz.X - StDW * LocScale) * 0.5f, (Sz.Y - StDH * LocScale) * 0.5f);
     if (!bReady)
     {
         bReady = true;
@@ -120,18 +120,18 @@ void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
             bPendingOrigin = false;
             const FVector2f Loc = G.AbsoluteToLocal(FVector2f(PendingOriginAbs));
             FVector2f D = (Loc - LocOff) / LocScale;
-            const bool bInBand = D.X >= 0.08f * DW && D.X <= 0.35f * DW && D.Y >= 0.25f * DH && D.Y <= 0.75f * DH;
+            const bool bInBand = D.X >= 0.08f * StDW && D.X <= 0.35f * StDW && D.Y >= 0.25f * StDH && D.Y <= 0.75f * StDH;
             UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 圓球座標：螢幕絕對=(%.0f,%.0f) 設計=(%.0f,%.0f) 安全帶內=%d → %s"),
                 PendingOriginAbs.X, PendingOriginAbs.Y, D.X, D.Y, bInBand ? 1 : 0, bInBand ? TEXT("用圓球位置") : TEXT("超出安全帶，改用固定入口（80ms 引導光絲未做）"));
-            Origin = bInBand ? D : DefaultOrigin;
+            Origin = bInBand ? D : StDefaultOrigin;
         }
     }
     TimeMs = (float)((FPlatformTime::Seconds() - StartSec) * 1000.0);
-    const float Total = bFadeOnly ? FadeOnlyMs : (CurMode == EMode::Enter ? EnterMs : ExitMs);
+    const float Total = bFadeOnly ? StFadeOnlyMs : (CurMode == EMode::Enter ? StEnterMs : StExitMs);
     if (TimeMs >= Total) { FinishNow(); return; }
 
     float Dest, Mem = 0.f;
-    if (bFadeOnly) { const float F = Sm(TimeMs / FadeOnlyMs); Dest = CurMode == EMode::Enter ? F : 1.f - F; }
+    if (bFadeOnly) { const float F = StSm(TimeMs / StFadeOnlyMs); Dest = CurMode == EMode::Enter ? F : 1.f - F; }
     else { const FState S = StateAt(CurMode, TimeMs); Dest = S.Dest; Mem = S.Mem; }
     if (UWidget* D = DestW.Get()) D->SetRenderOpacity(Dest);
     if (UWidget* O = OldW.Get()) O->SetRenderOpacity((1.f - Dest) * (1.f - 0.2f * Mem));
@@ -174,17 +174,17 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         // ── 紫膜：33×17 頂點網格，UV＝(u,v) ─────────────────────────
         {
             TArray<FVector2f> P, UV; TArray<FColor> C; TArray<SlateIndex> I;
-            const FColor Cw = Col(255, 255, 255, S.Mem * 0.9f);
-            for (int32 j = 0; j <= GridV; ++j)
-                for (int32 i = 0; i <= GridU; ++i)
+            const FColor Cw = StCol(255, 255, 255, S.Mem * 0.9f);
+            for (int32 j = 0; j <= StGridV; ++j)
+                for (int32 i = 0; i <= StGridU; ++i)
                 {
-                    const float U = (float)i / GridU, V = (float)j / GridV;
+                    const float U = (float)i / StGridU, V = (float)j / StGridV;
                     P.Add(ToLocal(Pt(U, V, S))); UV.Add(FVector2f(U, V)); C.Add(Cw);
                 }
-            for (int32 j = 0; j < GridV; ++j)
-                for (int32 i = 0; i < GridU; ++i)
+            for (int32 j = 0; j < StGridV; ++j)
+                for (int32 i = 0; i < StGridU; ++i)
                 {
-                    const SlateIndex a = j * (GridU + 1) + i, b = a + 1, c = a + (GridU + 1), d = c + 1;
+                    const SlateIndex a = j * (StGridU + 1) + i, b = a + 1, c = a + (StGridU + 1), d = c + 1;
                     I.Add(a); I.Add(b); I.Add(d);  I.Add(a); I.Add(d); I.Add(c);   // (00,10,11)、(00,11,01)；兩個面向都畫，不依賴剔除
                     I.Add(a); I.Add(d); I.Add(b);  I.Add(a); I.Add(c); I.Add(d);
                 }
@@ -193,7 +193,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         }
         // ── 經緯線：15 條 v 線、16 條 u 線，線寬 0.9、#ad84f2、alpha 0.45·mem ───────────
         {
-            const FLinearColor Gc = FLinearColor::FromSRGBColor(Col(0xad, 0x84, 0xf2, S.Mem * 0.45f));
+            const FLinearColor Gc = FLinearColor::FromSRGBColor(StCol(0xad, 0x84, 0xf2, S.Mem * 0.45f));
             const float Th = FMath::Max(1.f, 0.9f * Sc);
             for (int32 a = 1; a < 16; ++a)
             {
@@ -210,13 +210,13 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         // ── 前緣亮脊：v=0、v=1 兩條邊，65 樣本，U 依累計弧長，取 SK02 的 y160..340，帶寬 40 ────────
         for (int32 Edge = 0; Edge < 2; ++Edge)
         {
-            TArray<FVector2f> Pts; for (int32 i = 0; i <= RidgeSamples; ++i) Pts.Add(ToLocal(Pt((float)i / RidgeSamples, (float)Edge, S)));
+            TArray<FVector2f> Pts; for (int32 i = 0; i <= StRidgeSamples; ++i) Pts.Add(ToLocal(Pt((float)i / StRidgeSamples, (float)Edge, S)));
             TArray<float> Len; Len.Add(0.f);
             for (int32 i = 1; i < Pts.Num(); ++i) Len.Add(Len.Last() + FVector2f::Distance(Pts[i], Pts[i - 1]));
             const float Total = FMath::Max(Len.Last(), 1.f);
             TArray<FVector2f> P, UV; TArray<FColor> C; TArray<SlateIndex> I;
             const float Half = 20.f * Sc, V0 = 160.f / 512.f, V1 = 340.f / 512.f;
-            const FColor Cw = Col(255, 255, 255, S.Mem * 0.9f);
+            const FColor Cw = StCol(255, 255, 255, S.Mem * 0.9f);
             for (int32 i = 0; i < Pts.Num(); ++i)
             {
                 const FVector2f Tg = (Pts[FMath::Min(i + 1, Pts.Num() - 1)] - Pts[FMath::Max(i - 1, 0)]).GetSafeNormal();
@@ -243,7 +243,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
             const int32 N = (k % 2) ? 3 : 4;
             TArray<FVector2f> L;
             for (int32 j = 0; j <= N; ++j) { const float A = Ang + (j % N) * 2.f * PI / N; L.Add(C + FVector2f(FMath::Cos(A), FMath::Sin(A)) * R); }
-            const FLinearColor Cc = (k % 2) ? FLinearColor::FromSRGBColor(Col(0xc4, 0xa5, 0xff, S.Mem * 0.65f)) : FLinearColor::FromSRGBColor(Col(0xff, 0xc6, 0x9b, S.Mem * 0.65f));
+            const FLinearColor Cc = (k % 2) ? FLinearColor::FromSRGBColor(StCol(0xc4, 0xa5, 0xff, S.Mem * 0.65f)) : FLinearColor::FromSRGBColor(StCol(0xff, 0xc6, 0x9b, S.Mem * 0.65f));
             FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), L, ESlateDrawEffect::None, Cc, true, FMath::Max(1.f, 1.2f * Sc));
         }
         ++Layer;
@@ -270,11 +270,11 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     // ── 回流亮點（退出 70–300ms）：沒有真實連線資料時用 fallback 弧線 ───────────────────
     if (bExit && TM >= 70.f && TM <= 300.f)
     {
-        const float A = 1.f - Seg(TM, 230, 300);
+        const float A = 1.f - StSeg(TM, 230, 300);
         TArray<TArray<FVector2f>> Paths = FlowPathsDesign;
         if (Paths.Num() == 0)
         {
-            static const FVector2f Src[3] = { FVector2f(.45f * DW, .31f * DH), FVector2f(.51f * DW, .66f * DH), FVector2f(.35f * DW, .52f * DH) };
+            static const FVector2f Src[3] = { FVector2f(.45f * StDW, .31f * StDH), FVector2f(.51f * StDW, .66f * StDH), FVector2f(.35f * StDW, .52f * StDH) };
             for (const FVector2f& Sx : Src)
             {
                 const FVector2f Mid = (Sx + Origin) * 0.5f, Dir = (Origin - Sx), Nm = FVector2f(-Dir.Y, Dir.X).GetSafeNormal() * Dir.Size() * 0.18f;
@@ -294,7 +294,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
                 Acc += Sl;
             }
             const FVector2f Lp = ToLocal(Pos);
-            Fan(Lp, 3.f * Sc, Col(0xff, 0xe6, 0xb9, A), 9.f * Sc, Col(0xff, 0xe6, 0xb9, A * 0.55f), Col(0xff, 0x99, 0x8e, 0.f));
+            Fan(Lp, 3.f * Sc, StCol(0xff, 0xe6, 0xb9, A), 9.f * Sc, StCol(0xff, 0xe6, 0xb9, A * 0.55f), StCol(0xff, 0x99, 0x8e, 0.f));
         }
         ++Layer;
     }
@@ -302,13 +302,13 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     // ── 圓球：內球 136、環 170（=2.5r）、核心光；進入時 r 由 68 縮到 0.88 ───────────────────
     if (S.Orb > 0.f)
     {
-        const float R = 68.f * (bExit ? 1.f : 1.f - 0.12f * Seg(TM, 0, 100));
+        const float R = 68.f * (bExit ? 1.f : 1.f - 0.12f * StSeg(TM, 0, 100));
         const FVector2f O = ToLocal(Origin);
         const FLinearColor Wc(1.f, 1.f, 1.f, S.Orb);
         FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(R * 2.f * Sc, R * 2.f * Sc), FSlateLayoutTransform(O - FVector2f(R, R) * Sc)), &BrInterior, ESlateDrawEffect::None, Wc);
         FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(FVector2f(R * 2.5f * Sc, R * 2.5f * Sc), FSlateLayoutTransform(O - FVector2f(R * 1.25f, R * 1.25f) * Sc)), &BrRing, ESlateDrawEffect::None, Wc);
         Layer += 2;
-        Fan(O, 4.f * Sc, Col(0xff, 0xf8, 0xe4, S.Orb), 20.f * Sc, Col(0xe1, 0xbe, 0xff, S.Orb), Col(0xc5, 0x76, 0xff, 0.f));
+        Fan(O, 4.f * Sc, StCol(0xff, 0xf8, 0xe4, S.Orb), 20.f * Sc, StCol(0xe1, 0xbe, 0xff, S.Orb), StCol(0xc5, 0x76, 0xff, 0.f));
         ++Layer;
     }
     // ── 收筆墨絲：O+(55,−22)，200×67，只在退出 430–550ms ────────────────────────────────

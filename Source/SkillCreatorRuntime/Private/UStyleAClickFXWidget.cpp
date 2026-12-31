@@ -18,8 +18,8 @@ namespace
 
     float Clamp01(float X) { return FMath::Clamp(X, 0.f, 1.f); }
     float Sm(float A, float B, float X) { const float Q = Clamp01((X - A) / (B - A)); return Q * Q * (3.f - 2.f * Q); }
-    float Out(float X) { return 1.f - FMath::Pow(1.f - Clamp01(X), 3.f); }
-    float Lerp(float A, float B, float T) { return A + (B - A) * T; }
+    float EaseOut(float X) { return 1.f - FMath::Pow(1.f - Clamp01(X), 3.f); }
+    float MixF(float A, float B, float T) { return A + (B - A) * T; }
 
     FVector2f Bezier(const FVector2f& A, const FVector2f& B, const FVector2f& C, const FVector2f& D, float Q)
     {
@@ -34,7 +34,7 @@ namespace
         const FVector2f P1 = Id == 0 ? FVector2f(445, 380) : FVector2f(785, 850);
         const FVector2f P2 = Id == 0 ? FVector2f(330 + V * 10, 355 - V * 5) : FVector2f(890 - V * 8, 945 + V * 5);
         const FVector2f Target = Id == 0 ? FVector2f(287, 283) : FVector2f(975, 875);
-        const float Q = Out((T - 75.f) / 80.f);
+        const float Q = EaseOut((T - 75.f) / 80.f);
         FVector2f P = Bezier(Start, P1, P2, Target, Q);
         const float Dr = Sm(155.f, 380.f, T);
         P.X += (Id == 0 ? -85.f : 75.f) * Dr;
@@ -104,9 +104,9 @@ void UStyleAClickFXWidget::SpawnAtScreen(const FVector2D& ScreenPos)
 
     // 事件池上限：滿了回收最舊的
     while (Events.Num() >= ClickFX::EventPoolCap) { SlotMask &= ~(1u << Events[0].Slot); Events.RemoveAt(0); }
-    int32 Slot = 0;
-    while (Slot < ClickFX::EventPoolCap && (SlotMask & (1u << Slot))) ++Slot;
-    SlotMask |= (1u << Slot);
+    int32 SlotIdx = 0;
+    while (SlotIdx < ClickFX::EventPoolCap && (SlotMask & (1u << SlotIdx))) ++SlotIdx;
+    SlotMask |= (1u << SlotIdx);
 
     FEvent E;
     E.StartMs = Now;
@@ -114,9 +114,9 @@ void UStyleAClickFXWidget::SpawnAtScreen(const FVector2D& ScreenPos)
     E.bLocal = false;
     E.Variant = SerialCounter % 3;
     E.Serial = SerialCounter++;
-    E.Slot = Slot;
+    E.Slot = SlotIdx;
     Events.Add(E);
-    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 觸發：螢幕座標=(%.0f,%.0f) 變化=%d 槽=%d 池=%d"), ScreenPos.X, ScreenPos.Y, E.Variant, Slot, Events.Num());
+    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 觸發：螢幕座標=(%.0f,%.0f) 變化=%d 槽=%d 池=%d"), ScreenPos.X, ScreenPos.Y, E.Variant, SlotIdx, Events.Num());
 }
 
 void UStyleAClickFXWidget::ClearAll()
@@ -245,17 +245,17 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
     }
 
     // ── 圖層，順序同 runtime.js ──
-    Add(Art_C13, Rect(Art_C13), Sm(45, 80, T) * (1.f - Sm(140, 300, T)), Lerp(.5f, 1.f, Sm(45, 110, T)), 0.f);
-    Add(Art_C01, Rect(Art_C01), Sm(0, 12, T) * (1.f - Sm(60, 145, T)), Lerp(.35f, 1.f, Sm(0, 45, T)), 0.f);
-    Add(Art_C02, Rect(Art_C02), Sm(35, 55, T) * (1.f - Sm(65, 120, T)), Lerp(.55f, 1.f, Sm(35, 65, T)), 0.f);
-    const float RingScale = T < 140.f ? Lerp(.22f, 1.08f, Out((T - 45.f) / 95.f)) : Lerp(1.08f, .9936f, Sm(140, 200, T));
+    Add(Art_C13, Rect(Art_C13), Sm(45, 80, T) * (1.f - Sm(140, 300, T)), MixF(.5f, 1.f, Sm(45, 110, T)), 0.f);
+    Add(Art_C01, Rect(Art_C01), Sm(0, 12, T) * (1.f - Sm(60, 145, T)), MixF(.35f, 1.f, Sm(0, 45, T)), 0.f);
+    Add(Art_C02, Rect(Art_C02), Sm(35, 55, T) * (1.f - Sm(65, 120, T)), MixF(.55f, 1.f, Sm(35, 65, T)), 0.f);
+    const float RingScale = T < 140.f ? MixF(.22f, 1.08f, EaseOut((T - 45.f) / 95.f)) : MixF(1.08f, .9936f, Sm(140, 200, T));
     Add(Art_C03, Rect(Art_C03), Sm(45, 65, T) * (1.f - Sm(140, 320, T)), RingScale, 0.f);
     const float InkDelay[InkCount] = { 55, 50, 60 };
     for (int32 k = 0; k < InkCount; ++k)
     {
         const float Q = Sm(InkDelay[k], 145, T);
         const float A = Sm(InkDelay[k], InkDelay[k] + 18, T) * (1.f - Sm(k == 0 ? 185.f : 165.f, 440, T));
-        Add(InkArt[k], Rect(InkArt[k]), A, Lerp(.25f, 1.f, Q), 0.f, k, Q, 4.f * FMath::Sin(PI * Sm(140, 320, T)));
+        Add(InkArt[k], Rect(InkArt[k]), A, MixF(.25f, 1.f, Q), 0.f, k, Q, 4.f * FMath::Sin(PI * Sm(140, 320, T)));
     }
     // 四枚幾何（C07×2、C08×2）
     {
@@ -264,7 +264,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
         const float BaseRot[4] = { 0, 70, -35, 0 };
         const float VarAngles[3][4] = { {0, 0, 0, 0}, {12, -8, 9, -10}, {-10, 12, -9, 8} };
         const float LateRot[4] = { 35, -42, 48, -36 };
-        const float Qg = Out((T - 45.f) / 65.f), Dr = Sm(110, 360, T), Fac = Qg * (1.f + .18f * Dr);
+        const float Qg = EaseOut((T - 45.f) / 65.f), Dr = Sm(110, 360, T), Fac = Qg * (1.f + .18f * Dr);
         for (int32 j = 0; j < 4; ++j)
         {
             const float* R = GeomRect[j];
@@ -282,14 +282,14 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
         const FVector2f P = FairyPos(j, T, V);
         const float A = Sm(75, 100, T) * (1.f - Sm(285, 440, T));
         const float NewRect[4] = { P.X - R[2] / 2.f, P.Y - R[3] / 2.f, R[2], R[3] };
-        Add(Art, NewRect, A, Lerp(.5f, 1.f, Sm(75, 145, T)), (j ? -9.f : 8.f) * Sm(155, 350, T));
+        Add(Art, NewRect, A, MixF(.5f, 1.f, Sm(75, 145, T)), (j ? -9.f : 8.f) * Sm(155, 350, T));
     }
     // 五枚飛墨（C11）
     {
         const float Pos[5][2] = { {468, 535}, {735, 716}, {680, 788}, {486, 566}, {810, 835} };
         const float Wd[5] = { 34, 22, 16, 18, 13 };
         const float Ang[5] = { 15, 170, 65, -50, 120 };
-        const float Q = Out((T - 80.f) / 110.f), Dr = Sm(180, 420, T);
+        const float Q = EaseOut((T - 80.f) / 110.f), Dr = Sm(180, 420, T);
         for (int32 j = 0; j < 5; ++j)
         {
             const float X = OriginX + (Pos[j][0] - OriginX) * Q + ((j % 2) ? 12.f : -10.f) * Dr + (V - 1) * j * 2.f;

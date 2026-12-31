@@ -8,7 +8,7 @@ constexpr float CommonW = 2048.0f, CommonH = 1024.0f;   // 共同平面
 constexpr float PivotX = 1024.f, PivotY = 512.f;
 constexpr float TangentX = 0.9138115486f, TangentY = -0.4061384661f;
 constexpr float NormalX = 0.4061384661f, NormalY = 0.9138115486f;
-constexpr uint32 Seed = 241231;
+constexpr uint32 RandSeed = 241231;
 struct FProfile { float DurationMs; float ClipFrac[4]; float Overscan; float ArtOpacity, InkOpacity, WhiteOpacity, RidgeOpacity; int32 ParticleCount; float ParticleCellPx[2]; float LagBlackMs, LagWhiteMs; float Softness; };
 constexpr FProfile Content = { 350.0f, {0.045f, 0.19f, 0.91f, 0.61f}, 1.16f, 0.76f, 0.62f, 0.85f, 0.95f, 6, {22.0f, 32.0f}, 34.0f, 24.0f, 0.075f };
 constexpr FProfile Full = { 450.0f, {0.0f, 0.0f, 1.0f, 1.0f}, 1.22f, 0.8f, 0.68f, 0.9f, 1.0f, 9, {26.0f, 42.0f}, 46.0f, 32.0f, 0.085f };

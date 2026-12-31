@@ -231,7 +231,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     }
 
     // 幾何粒子（固定種子 LCG；抽取順序同 renderer.js）
-    uint32 Seed = MinorTransition::Seed;
+    uint32 Seed = MinorTransition::RandSeed;
     auto Rand = [&Seed]() { Seed = 1664525u * Seed + 1013904223u; return (float)((double)Seed / 4294967296.0); };
     for (int32 i = 0; i < P.ParticleCount; ++i)
     {
