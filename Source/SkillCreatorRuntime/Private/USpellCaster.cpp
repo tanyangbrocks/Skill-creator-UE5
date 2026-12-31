@@ -1522,12 +1522,12 @@ void USpellCaster::ApplyGlobalEngravings(const FSpellArray& Spell)
 }
 
 void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
-                                              AVoxelWorldActor* VW, bool bDealDamage, FName ManaKey)
+                                              AVoxelWorldActor* VW, bool bDealDamage, FName ManaKey, const FTechHitShape* Shape)
 {
     // HP 代價是施法者自損換效果（對應 Godot SpellCaster.cs:445 player.TakeDamage(m.HpCost)，
     // "yellow_hp_cost" 刻印的 DisplayName 即「HP代價」），不是對敵人造成傷害。
     // 2026-06-19 稽核發現先前語意寫反：對敵人造成免費額外傷害，現修正套用對象為施法者。
-    if (Mods.HpCost > 0.f)
+    if (Mods.HpCost > 0.f && !(Shape && Shape->bNoSelfCost))
         if (ISpellCasterHost* Host = GetHost())
             Host->HostTakeSelfDamage(Mods.HpCost);
 
@@ -1543,7 +1543,25 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         FGridPos EP = Enemy->GetPosition();
         float Dist = FMath::Sqrt((float)((EP.X-Origin.X)*(EP.X-Origin.X)
                                         +(EP.Z-Origin.Z)*(EP.Z-Origin.Z)));
-        if (Dist > NearbyR) continue;
+        if (Shape && Shape->bActive)
+        {
+            // 戰技施放形式的形狀判定（圓／扇形／矩形），取代預設的固定半徑
+            const float Rx = float(EP.X) - Shape->CenterX, Rz = float(EP.Z) - Shape->CenterZ;
+            if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
+            else
+            {
+                const float Along = Rx * Shape->DirX + Rz * Shape->DirZ;
+                const float Side  = FMath::Abs(-Rx * Shape->DirZ + Rz * Shape->DirX);
+                if (Shape->WidthTiles > 0.f) { if (Along < 0.f || Along > Shape->LengthTiles || Side > Shape->WidthTiles * 0.5f) continue; }
+                else
+                {
+                    const float D = FMath::Sqrt(Rx * Rx + Rz * Rz);
+                    if (D > Shape->LengthTiles) continue;
+                    if (D > 1.f && FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Along / D, -1.f, 1.f))) > Shape->ArcDeg * 0.5f) continue;
+                }
+            }
+        }
+        else if (Dist > NearbyR) continue;
 
         // B-17 修正：逐格碰撞檢測（對應 Godot SpellCaster.cs:695-715）
         // 原版整體 SetActorLocation 無視牆壁，現改為每格確認為空氣才移動
@@ -1582,8 +1600,15 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
 
         if (bDealDamage)
         {
-            const FDamageHitLocation HL = FDamageHitLocation::InArea(FVector(Origin.X, Origin.Y, Origin.Z), NearbyR);
-            DealModdedDamage(*Enemy, SpellBaseDamage * (1.f + Mods.DmgBonus), PrimaryElementOf(Mods), ManaKey, HL, Mods);
+            FDamageHitLocation HL = FDamageHitLocation::InArea(FVector(Origin.X, Origin.Y, Origin.Z), NearbyR);
+            if (Shape && Shape->bWeakPoint)
+            {
+                // 弱點打擊：找目標身體部位表裡倍率最高的部位，把命中點放在該部位中心（不寫死人形；部位表由生物提供）
+                const FBodyPartDef* Best = nullptr;
+                for (const FBodyPartDef& P : Enemy->GetBodyPartTable().Parts) if (!Best || P.DamageMult > Best->DamageMult) Best = &P;
+                if (Best) HL = FDamageHitLocation::AtPoint(FVector(float(EP.X), float(EP.Y) - 0.5f * (Best->Y0 + Best->Y1) * float(WorldScale::GrainCurrent), float(EP.Z)));   // 假設 EP 為腳底、tile Y 向下【待電腦端實測】
+            }
+            DealModdedDamage(*Enemy, SpellBaseDamage * (1.f + Mods.DmgBonus) * (Shape ? Shape->DamageMul : 1.f), PrimaryElementOf(Mods), ManaKey, HL, Mods);
             if (!Enemy->IsAlive()) continue;
         }
 
@@ -1751,8 +1776,18 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
-            int32 dist = 16 * Grain + BaseR * 2;   // 16 遊戲單位（原本寫 16 tile＝1 m，Godot 沒有 Grain 時的數字；BaseR 已含 Grain）
-            GatedBlast(M, FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist), BaseR + 2);
+            // 2026-12-31 你決定：「遠處」＝以準心指到的地方為圓心的一塊圓。準心點＝沿面向水平射線，走到第一個實心格前一格（或最遠 16 格＋範圍）；
+            // 目前只用水平面向（和上面扇形、直線一致），上下瞄準之後再接【待電腦端實測】
+            const int32 MaxDist = 16 * Grain + BaseR * 2;
+            int32 dist = 0;
+            for (int32 d = 1; d <= MaxDist; ++d)
+            {
+                const int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;
+                if (!TW->InBounds(tx, Origin.Y, tz) || TW->GetTile(tx, Origin.Y, tz) != EMaterialType::Air) break;
+                dist = d;
+            }
+            Origin = FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist);   // 圓心換成準心點：後面的敵人判定也以這裡為準
+            GatedBlast(M, Origin, BaseR + 2);
         }
         else if (Shape == "act_area_beam")
         {
@@ -1820,8 +1855,142 @@ void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Ra
         }
 }
 
-void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
-                                     bool bAtHitPoint, AVoxelWorldActor* VW)
+FName USpellCaster::HeldWeaponClass() const
+{
+    const ISpellCasterHost* Host = GetHost();
+    const UInventoryComponent* Inv = Host ? Host->HostInventory() : nullptr;
+    if (!Inv) return FName(TEXT("none"));
+    const FItemStack Held = Inv->GetActiveItem();
+    if (Held.IsEmpty()) return FName(TEXT("none"));
+    const TArray<EWeaponCategory>& Cats = FItemRegistry::Get(Held.ItemId).WeaponCategories;
+    if (Cats.Num() == 0) return FName(TEXT("none"));
+    switch (Cats[0])
+    {
+    case EWeaponCategory::Sword:   return FName(TEXT("sword"));
+    case EWeaponCategory::Dagger:  return FName(TEXT("dagger"));
+    case EWeaponCategory::Blade:   return FName(TEXT("blade"));
+    case EWeaponCategory::Halberd: return FName(TEXT("halberd"));
+    case EWeaponCategory::Spear:   return FName(TEXT("spear"));
+    case EWeaponCategory::Staff:   return FName(TEXT("staff"));
+    case EWeaponCategory::Hammer:  return FName(TEXT("hammer"));
+    case EWeaponCategory::Fan:     return FName(TEXT("fan"));
+    case EWeaponCategory::Axe:     return FName(TEXT("axe"));
+    case EWeaponCategory::Hoe:     return FName(TEXT("hoe"));
+    case EWeaponCategory::Shovel:  return FName(TEXT("shovel"));
+    case EWeaponCategory::Pickaxe: return FName(TEXT("pickaxe"));
+    case EWeaponCategory::Drill:   return FName(TEXT("drill"));
+    case EWeaponCategory::Shears:  return FName(TEXT("shears"));
+    case EWeaponCategory::Saw:     return FName(TEXT("saw"));
+    case EWeaponCategory::Brush:   return FName(TEXT("brush"));
+    case EWeaponCategory::None:    return FName(TEXT("none"));
+    default:                       return FName(TEXT("other"));   // 盾、弓、鞭、鏢、投、槍械
+    }
+}
+
+// 戰技入口：施放形式檢查、快速連擊／多重身（含「窮盡」）、多段、衝擊波、巨影、弱點，再逐次呼叫 ExecuteTechniqueOnce
+void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
+{
+    const FSpellMods M = ReadMods(Slot);
+    ISpellCasterHost* Host = GetHost();
+    const bool bAny = !M.TechForm.IsNone() || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
+    if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
+
+    FVector Fwd = Host->HostForward();
+    const float FX = FMath::Abs(Fwd.X) >= FMath::Abs(Fwd.Z) ? (Fwd.X > 0 ? 1.f : -1.f) : 0.f;
+    const float FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1.f : -1.f) : 0.f;
+    const int32 G = WorldScale::GrainCurrent;
+
+    // 1) 施放形式：目前手持的武器不能用就不能發動（玩家隨時可能換武器）
+    CombatForms::FFormStats St; bool bHasForm = false;
+    if (!M.TechForm.IsNone())
+    {
+        const FName Weapon = HeldWeaponClass();
+        if (!CombatForms::IsFormAllowed(M.TechForm, Weapon))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 手上的武器（%s）不能用「%s」這個施放形式，戰技沒有發動"), *Weapon.ToString(), *M.TechForm.ToString());
+            return;   // 已知限制：MP 在進入 DispatchAction 前已扣，這裡先不退還（待決定是否改成施放前檢查）
+        }
+        St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
+    }
+    const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
+
+    // 2) 次數：快速連擊、多重身（-1＝窮盡，在這一刻用剩餘 MP 算，並一次扣完）
+    const float CostPerCast = CurrentCastSpell.IsValid() ? FAbilityPointCalculator::CalculateMpCost(*CurrentCastSpell) : 0.f;
+    int32 Bodies = FMath::Max(1, M.MultiBody), Repeats = FMath::Max(1, M.QuickChain);
+    if (CostPerCast > 0.f)
+    {
+        if (M.MultiBody == -1) Bodies = CombatForms::ExhaustBodies(Host->HostGetMp() + CostPerCast, CostPerCast * (M.QuickChain > 1 ? float(M.QuickChain) : 1.f));
+        if (M.QuickChain == -1) Repeats = CombatForms::ExhaustRepeats(Host->HostGetMp() + CostPerCast - (Bodies > 1 ? CombatForms::BodiesMpCost(Bodies, CostPerCast) - CostPerCast : 0.f), CostPerCast * (1.f + CombatForms::BodyCostPerExtra * float(Bodies - 1)));
+        const float Extra = CombatForms::BodiesMpCost(Bodies, CombatForms::RepeatsMpCost(Repeats, CostPerCast)) - CostPerCast;
+        if (Extra > 0.f && !Host->HostTryConsumeMana(TMap<FName, float>(), Extra))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 戰技的額外次數／分身 MP 不足（需要額外 %.1f），改成只施放一次"), Extra);
+            Bodies = 1; Repeats = 1;
+        }
+    }
+    else { if (M.MultiBody == -1) Bodies = 1; if (M.QuickChain == -1) Repeats = 1; }
+    if (!M.CustomPathMode.IsNone()) UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 自訂路徑的繪製介面還沒做，這次照預設路徑發動"));
+
+    // 3) 把整串排進時間：每次重複間隔 0.25 秒【我補的】；每次裡的多段攻擊用形式自己的間隔
+    const int32 HitsPerRepeat = bHasForm ? St.Hits : 1;
+    const float HitGap = bHasForm && St.HitInterval > 0.f ? St.HitInterval : 0.1f;
+    constexpr float RepeatGap = 0.25f;
+    UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(GetWorld());
+    TWeakObjectPtr<USpellCaster> WeakSelf(this);
+    TWeakObjectPtr<AVoxelWorldActor> WeakVW(VW);
+    bool bFirst = true;
+    for (int32 r = 0; r < Repeats; ++r)
+        for (int32 h = 0; h < HitsPerRepeat; ++h)
+        {
+            const float Delay = RepeatGap * float(r) + HitGap * float(h);
+            for (int32 b = 0; b < Bodies; ++b)
+            {
+                FTechRun Run;
+                const int32 Side = (b == 0) ? 0 : ((b % 2) ? 1 : -1) * ((b + 1) / 2);
+                Run.LateralTiles = Side * 2 * G;   // 分身站在本體左右各隔 2 格（含自己共 Bodies 個）【我補的】
+                Run.RangeMul = (bHasForm ? St.RangeUnits / 2.f : 1.f) * ShadowRange;
+                Run.DamageMul = (bHasForm ? St.DamageMul : 1.f) * ShadowDmg;
+                FTechHitShape& S = Run.Shape;
+                S.bActive = bHasForm; S.DirX = FX; S.DirZ = FZ; S.DamageMul = Run.DamageMul; S.bWeakPoint = M.bWeakPoint;
+                S.bNoSelfCost = !(bFirst && b == 0);
+                if (bHasForm)
+                {
+                    const float Len = St.RangeUnits * ShadowRange * float(G);
+                    const float PX = -FZ, PZ = FX;
+                    S.CenterX = float(Origin.X) + PX * float(Run.LateralTiles); S.CenterZ = float(Origin.Z) + PZ * float(Run.LateralTiles);
+                    S.LengthTiles = Len;
+                    if (St.ArcDegrees < 360.f) { S.bCircle = false; S.ArcDeg = St.ArcDegrees; S.WidthTiles = 0.f; }
+                    else if (St.WidthUnits < St.RangeUnits - 0.01f && M.TechForm != FName(TEXT("smash"))) { S.bCircle = false; S.WidthTiles = St.WidthUnits * ShadowRange * float(G); }   // 刺擊：長×窄
+                    else { S.bCircle = true; S.LengthTiles = St.RangeUnits * ShadowRange * float(G); }
+                    if (!S.bCircle && S.WidthTiles <= 0.f && S.ArcDeg >= 360.f) S.bCircle = true;
+                    if (M.TechForm == FName(TEXT("pierce")) || M.TechForm == FName(TEXT("slash")))
+                    {
+                        // 刺擊：位置在身前 ±0.5 格內隨機；斬擊：在 90° 內隨機一條路徑（自訂路徑時改用自己的路徑，二選一）
+                        const float Rnd = FMath::FRandRange(-1.f, 1.f);
+                        if (M.TechForm == FName(TEXT("pierce"))) { S.CenterX += PX * Rnd * St.RandomOffsetUnits * float(G); S.CenterZ += PZ * Rnd * St.RandomOffsetUnits * float(G); }
+                        else { const float A = FMath::DegreesToRadians(Rnd * 45.f); const float Cx = FX * FMath::Cos(A) - FZ * FMath::Sin(A), Cz = FX * FMath::Sin(A) + FZ * FMath::Cos(A); S.DirX = Cx; S.DirZ = Cz; }
+                    }
+                }
+                const FSpellMods MCopy = M;
+                auto Fire = [WeakSelf, WeakVW, Slot, MCopy, Origin, bAtHitPoint, Run]()
+                {
+                    if (USpellCaster* Self = WeakSelf.Get()) Self->ExecuteTechniqueOnce(Slot, MCopy, Origin, bAtHitPoint, WeakVW.Get(), Run);
+                };
+                if (Delay <= 0.f || !Ph) Fire(); else Ph->ScheduleAfter(Delay, Fire);
+            }
+            bFirst = false;
+        }
+
+    // 4) 能量衝擊波：不是投射物，對前方 8 格 × 寬 1 格的直線一次打完，傷害 ×0.6、穿過所有目標【我補的】
+    if (M.bWave)
+    {
+        FTechHitShape W; W.bActive = true; W.bCircle = false; W.DirX = FX; W.DirZ = FZ; W.CenterX = float(Origin.X); W.CenterZ = float(Origin.Z);
+        W.LengthTiles = 8.f * ShadowRange * float(G); W.WidthTiles = 1.f * ShadowRange * float(G); W.DamageMul = 0.6f * ShadowDmg; W.bNoSelfCost = true; W.bWeakPoint = M.bWeakPoint;
+        ApplyModsToNearbyEnemies(M, Origin, VW, true, Slot.ManaTypeKey, &W);
+    }
+}
+
+void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW, const FTechRun& Run)
 {
     // 對應 Godot SpellCaster.cs:723-809。Godot 的 fx/fy 在 2D→3D 遷移後 fy 恆為 0
     // （PlayerController.Facing 只設 X/Z，見 docs/audit-round3-2026-06-19.md B-10），
@@ -1830,16 +1999,16 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
     // 使用者定案距離一律以格為準，現在全部乘 Grain（R、偏移、射程都是格×Grain tile）。
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
     if (!TW) return;
-    const FSpellMods M = ReadMods(Slot);
 
     FVector Fwd(1.f, 0.f, 0.f);
     if (ISpellCasterHost* Host = GetHost()) Fwd = Host->HostForward();
     const int32 FX = FMath::Abs(Fwd.X) >= FMath::Abs(Fwd.Z) ? (Fwd.X > 0 ? 1 : -1) : 0;
     const int32 FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1 : -1) : 0;
     const int32 PX = -FZ, PZ = FX;
+    Origin.X += PX * Run.LateralTiles; Origin.Z += PZ * Run.LateralTiles;   // 多重身：分身站在本體左右
 
     const int32 G        = WorldScale::GrainCurrent;
-    const int32 R        = (2 + (int32)(M.DmgBonus * 3.f)) * G;   // Godot: r = 2 + (int)(DmgBonus*3)（格）
+    const int32 R        = FMath::Max(1, FMath::RoundToInt(float((2 + (int32)(M.DmgBonus * 3.f)) * G) * Run.RangeMul));   // Godot: r = 2 + (int)(DmgBonus*3)（格）
     const int32 SlashOfs = (bAtHitPoint ? 0 : 4) * G;              // Godot: slashOfs（格）
     const FName TotemId  = Slot.TotemId;
 
@@ -1927,7 +2096,7 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin,
         }
     }
 
-    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
+    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey, Run.Shape.bActive ? &Run.Shape : nullptr);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
 ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& MIn, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW)

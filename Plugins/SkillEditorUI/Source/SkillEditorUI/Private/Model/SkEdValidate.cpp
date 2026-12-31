@@ -123,6 +123,21 @@ namespace SkEd
 				}
 			}
 		}
+		// 施放形式／投射物形式每個動作只能有一個（2026-12-31）
+		for (const Node& N : G.Nodes)
+		{
+			for (const Act& A : N.Actions)
+			{
+				int TechForms = 0, ProjForms = 0;
+				for (const Mod& M : A.Mods)
+				{
+					TechForms += M.Id == "tech_form" ? 1 : 0;
+					ProjForms += M.Id == "proj_form" ? 1 : 0;
+				}
+				if (TechForms > 1) Issues.push_back({ 'e', N.Id, "一個戰技只能有一個「改變施放形式」" });
+				if (ProjForms > 1) Issues.push_back({ 'e', N.Id, "一個投射物只能有一個「改變投射物形式」" });
+			}
+		}
 		// 定義圖騰與呼叫（2026-12-31 規則）：容器名字與「呼叫」的名字同一個命名空間，同一技能整構內不可重名；
 		// 定義圖騰從選單選名字，沒有任何呼叫就沒有作用（警告）
 		{
