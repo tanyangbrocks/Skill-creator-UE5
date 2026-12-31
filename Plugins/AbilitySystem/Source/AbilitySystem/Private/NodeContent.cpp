@@ -1,4 +1,5 @@
 #include "NodeContent.h"
+#include "ProjectileSplit.h"
 #include "TotemLibrary.h"
 #include "SkillChant.h"
 
@@ -30,7 +31,7 @@ namespace
         else if (LegacyId == TEXT("green_mark"))
         {
             Out.Text = M.Text.TrimStartAndEnd();   // 附加標記：Text＝定義圖騰的名稱（沿用咒語文字的欄位傳到執行端）
-            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒選定義圖騰"); return false; }
+            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"); return false; }
         }
         return true;
     }
@@ -156,11 +157,7 @@ namespace
                     TA.bActInserted = true;
                     TA.ManaTypeKey = A.ManaTypeKey;
                     P.Blocks.Add(BlockWithArgs(EBlockType::Totem, TA));
-                    if (ActId == FName(TEXT("act_zone")) && A.DefineName.IsNone())
-                    {
-                        Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：領域還沒有選定義圖騰（領域裡發生的事由定義圖騰決定）"), *Where)));
-                        bOk = false;
-                    }
+                    // 2026-12-31：領域發動只是一個動作（預設對進入的物體產生效果）；沒有掛〔呼叫此容器〕或沒有對應的定義圖騰都合法，只是沒有定義圖騰的效果
                     FEngravingBlockArgs EA; EA.EngraveId = ActId; EA.Points = 0.f;
                     if (!A.DefineName.IsNone()) EA.Text = A.DefineName.ToString();   // 容器動作（領域）：定義圖騰名稱走 Text → ChantText
                     P.Blocks.Add(BlockWithArgs(EBlockType::Engraving, EA));
@@ -333,6 +330,12 @@ void FNodeContentLowering::RegisterActionMp(FName LegacyActionId, float Mp)
 
 float FNodeContentLowering::ActionMp(const FActionEntry& A)
 {
+    // 流程動作〔投射物分裂〕的成本＝3＋數量（2026-12-31；其他流程動作沒有 MP 成本）
+    if (A.Expr.Root != INDEX_NONE && A.Expr.Nodes.IsValidIndex(A.Expr.Root) && A.Expr.Nodes[A.Expr.Root].DefId == FName(TEXT("proj_split")))
+    {
+        const FEngraveFill* F = A.Expr.Nodes[A.Expr.Root].Fills.Find(FName(TEXT("count")));
+        return float(ProjectileSplit::MpCost(ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
+    }
     FName Id; FString Err;
     if (!ResolveAction(A, Id, Err)) return 0.f;
     const float* V = NodeContentActionMpTable().Find(Id);

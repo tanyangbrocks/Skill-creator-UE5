@@ -39,6 +39,7 @@ namespace SkEd
 		int Ap = 0;
 		int Level = 1;
 		bool bFlow = false;     // 流程刻印：不吃修飾（修飾會歸給前一個動作）
+		std::string Container;  // 容器專屬動作（2026-12-31）：technique／projectile／zone／summon／mark／form；通用動作為空
 		std::vector<CatalogOption> Options;
 		std::vector<struct CatalogParam> Params;   // 合併選單動作附帶的多參數（例如附加狀態的持續秒數）
 	};

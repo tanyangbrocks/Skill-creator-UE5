@@ -19,7 +19,7 @@ namespace SkEd
 			{ "cmp", "比較", 'b' }, { "logic", "邏輯運算", 'b' }, { "hurt", "本幀受到傷害", 'b' }, { "st", "狀態剛施加／解除", 'b' },
 			{ "const", "數字", 'n' },
 			{ "eattr", "實體屬性", 'n' }, { "bin", "四則運算", 'm' }, { "dist", "距離", 'n' }, { "comp", "座標分量", 'n' }, { "var", "取變數", 'n' },
-			{ "nen", "附近敵人數量", 'n' }, { "npr", "附近投射物數量", 'n' },
+			{ "nen", "附近敵人數量", 'n' }, { "npr", "附近投射物數量", 'n' }, { "gen", "目前世代", 'n' },
 			{ "coord", "座標", 'v' }, { "epos", "實體位置", 'v' },
 			{ "self", "自己", 'e' }, { "nearest", "第 N 近的敵人", 'e' },
 		};
@@ -74,6 +74,7 @@ namespace SkEd
 		if (Key == "dist") return MakeDist(nullptr, nullptr);
 		if (Key == "comp") { ExprPtr P = MakeExpr("comp"); P->Comp = "x"; return P; }
 		if (Key == "var") return MakeExpr("var");
+		if (Key == "gen") { ExprPtr P = MakeExpr("var"); P->Name = "__generation"; return P; }   // 目前世代：預設的變數（執行端在投射物的定義圖騰開始時寫入）
 		if (Key == "nen") return MakeNear("敵人", 5.0);
 		if (Key == "npr") return MakeNear("投射物", 5.0);
 		if (Key == "coord") return MakeCoord(nullptr, nullptr, nullptr);
@@ -91,7 +92,7 @@ namespace SkEd
 		if (K == "hurt") return "本幀受到傷害";
 		if (K == "st") return "狀態事件";
 		if (K == "const") return "數字";
-		if (K == "var") return "取變數";
+		if (K == "var") return X.Name == "__generation" ? "目前世代" : "取變數";
 		if (K == "attr") return "實體屬性";
 		if (K == "selfent") return "自己";
 		if (K == "nearest") return "第 N 近的敵人";

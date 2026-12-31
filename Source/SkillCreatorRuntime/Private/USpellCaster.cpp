@@ -21,6 +21,7 @@
 #include "ItemData.h"
 #include "AEnemyManager.h"
 #include "ASpellProjectile.h"
+#include "ProjectileSplit.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -1210,6 +1211,94 @@ void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
     UE_LOG(LogTemp, Log, TEXT("[Zone] 解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
 }
 
+void USpellCaster::StartProjectileDefine(ASpellProjectile* Proj, FName Define, TSharedPtr<const FSpellArray> Spell)
+{
+    if (!Proj || Define.IsNone() || !Spell.IsValid() || !ProjectileSplit::CanRunDefine(Proj->Generation)) return;   // 世代到上限就不再執行
+    const TSharedPtr<const FCompiledDefines> Defs = GetDefines(*Spell);
+    const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(Define) : nullptr;
+    if (!Code || Code->IsEmpty()) return;   // 沒有回應這個名字的定義圖騰：投射物照常飛行（容器動作只是動作）
+    TUniquePtr<FExecutionContext> Ctx = BuildContext(*Spell, *Code);
+    if (!Ctx) return;
+    const FName Tag(*FString::Printf(TEXT("proj_%d"), ++ProjSerial));
+    Ctx->OwnerTag = Tag;
+    Ctx->DefineDepth = 1;
+    Ctx->FixedOrigin = Proj->GetActorLocation();
+    Ctx->InstanceVars.Add(FName(TEXT("__generation")), float(Proj->Generation));   // 運算刻印〔目前世代〕讀這個變數
+    Runner.Submit(MoveTemp(Ctx), 0.f);
+    FProjRun Run; Run.Tag = Tag; Run.Proj = Proj; Run.Define = Define; Run.Spell = Spell;
+    ProjRuns.Add(Run);
+    TWeakObjectPtr<USpellCaster> WeakSelf(this);
+    Proj->OnEnded = [WeakSelf, Tag](ICombatant* Hit, FGridPos Pos) { if (USpellCaster* S = WeakSelf.Get()) S->OnProjectileEnded(Tag, Hit, Pos); };
+}
+
+void USpellCaster::OnProjectileEnded(FName Tag, ICombatant* Hit, FGridPos Pos)
+{
+    for (FProjRun& R : ProjRuns)
+    {
+        if (R.Tag != Tag) continue;
+        R.bEnded = true;
+        FExecutionContext* Ctx = Runner.FindByTag(Tag);
+        if (!Ctx || Ctx->State != EExecutionState::Waiting) return;   // 沒有在等命中：TickProjectileRuns 會清掉
+        Ctx->FixedOrigin = GridToVec(Pos);
+        if (Hit && Hit->IsAlive() && Hit->AsElementalTarget())
+        {
+            const FVector P = GridToVec(Hit->GetPosition());
+            Ctx->CurrentIterEntity = FEntityInfo{ Hit->AsElementalTarget()->GetEntityId(), P, Hit->GetHp(), Hit->GetMaxHp(), Hit->GetEntityMp(), Hit->GetEntityMaxMp() };
+        }
+        Ctx->WaitRemaining = 0.f;   // 〔等待命中〕結束，定義圖騰繼續往下做命中後的效果
+        return;
+    }
+}
+
+bool USpellCaster::HandleProjectileOp(FName Name, FExecutionContext& Caller)
+{
+    const FString S = Name.ToString();
+    if (!S.StartsWith(TEXT("__proj_"))) return false;
+    if (S == TEXT("__proj_wait_hit"))
+    {
+        Caller.State = EExecutionState::Waiting;
+        Caller.WaitRemaining = 1.0e9f;   // 命中／落地時由 OnProjectileEnded 歸零
+        Caller.PC = FMath::Max(0, Caller.PC - 1);   // InvokeTotem 已經 ++PC；Waiting 醒來時引擎會再 ++PC，先退一格才不會跳過下一條指令
+        return true;
+    }
+    if (S.StartsWith(TEXT("__proj_split:")))
+    {
+        const int32 N = FCString::Atoi(*S.Mid(13));
+        for (const FProjRun& R : ProjRuns)
+        {
+            if (R.Tag != Caller.OwnerTag) continue;
+            ASpellProjectile* Parent = R.Proj.Get();
+            if (!Parent) break;
+            const FName Define = R.Define; const TSharedPtr<const FSpellArray> Spell = R.Spell;
+            const TArray<ASpellProjectile*> Kids = Parent->SplitInto(N);   // 原投射物消失
+            for (ASpellProjectile* K : Kids) StartProjectileDefine(K, Define, Spell);   // 產物重新執行同一個定義圖騰，世代＋1（到上限不再執行）
+            break;
+        }
+        Caller.State = EExecutionState::Completed;   // 原投射物沒了，它的這串結束
+        return true;
+    }
+    return true;   // 不認得的 __proj_ 動作：忽略
+}
+
+void USpellCaster::TickProjectileRuns()
+{
+    for (int32 i = ProjRuns.Num() - 1; i >= 0; --i)
+    {
+        FExecutionContext* Ctx = Runner.FindByTag(ProjRuns[i].Tag);
+        if (!Ctx) { ProjRuns.RemoveAt(i); continue; }   // 定義圖騰跑完了
+        if (ASpellProjectile* P = ProjRuns[i].Proj.Get())
+        {
+            Ctx->FixedOrigin = P->GetActorLocation();   // 跟著投射物
+            continue;
+        }
+        // 投射物沒了（飛到射程盡頭、被偏折消除…）：還在等命中的、或已沒有投射物可以操作的定義圖騰直接結束
+        if (!ProjRuns[i].bEnded || Ctx->State != EExecutionState::Waiting)
+        {
+            if (!ProjRuns[i].bEnded) { Runner.PruneByTag(ProjRuns[i].Tag, false); ProjRuns.RemoveAt(i); }
+        }
+    }
+}
+
 void USpellCaster::TickMarks()
 {
     if (MarkRuns.IsEmpty()) return;
@@ -1873,7 +1962,10 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     FVector Fwd = Host->HostForward();
     Proj->Init(Origin, Fwd, VW ? VW : CachedVoxelWorld.Get());
 
-    const FSpellMods M = ReadMods(Slot);
+    FSpellMods M = ReadMods(Slot);
+    // 2026-12-31：容器動作的定義圖騰改成「發射當下就開始跑」（命中後的效果寫在〔等待命中〕之後），不再命中時才跑
+    const FName ProjDefine = M.HitDefine;
+    M.HitDefine = NAME_None;
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
     Proj->BouncesRemaining = M.Bounces; // 反彈、追蹤同為投射物修飾（2026-12-28）
@@ -1884,7 +1976,10 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     // 傷害元素：取修飾裡第一個有的元素（火、水、冰、雷）；都沒有就走能量傷害（以該插槽的 MP 類型）
     const ESkillElementType HitElem = PrimaryElementOf(M);
     const FName HitMana = Slot.ManaTypeKey;
-    Proj->OnHitEnemy = [Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
+    // 命中處理做成工廠：分裂產物依自己的傷害倍率重新做一份
+    auto MakeHit = [Dmg0 = Dmg, M, WeakVW2, WeakSelf, HitElem, HitMana](float Scale)
+    {
+    return TFunction<void(ICombatant*, FGridPos)>([Dmg = Dmg0 * Scale, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
         if (!Enemy || !Enemy->IsAlive()) return;
         // 走傷害管線（2026-12-24）
@@ -1923,11 +2018,16 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
         }
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
         // 對應 Godot SpellProjectile.cs:114-116（runner.Submit 在命中點執行整個 spell）
-        if (VW2) if (FTileWorld3D* TW2 = VW2->GetTileWorld())
-            GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
+        if (VW2 && WeakSelf.IsValid())   // 預設不爆炸、不破壞地形；有〔附加爆炸〕或〔可破壞地形〕才動（GatedBlast 是成員函式，要經 WeakSelf 呼叫）
+            WeakSelf->GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
         if (WeakSelf.IsValid())
             WeakSelf->ApplyModsToNearbyEnemies(M, HitPos, VW2);
+    });
     };
+    Proj->HitFactory = MakeHit;
+    Proj->OnHitEnemy = MakeHit(1.f);
+    if (!ProjDefine.IsNone() && CurrentCastSpell.IsValid())
+        StartProjectileDefine(Proj, ProjDefine, CurrentCastSpell);
 }
 
 void USpellCaster::ExecuteMorph(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW)
@@ -2107,6 +2207,7 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
         }
     }
     TickMarks();
+    TickProjectileRuns();
     if (NextAttackNegateLeft > 0.f) NextAttackNegateLeft = FMath::Max(0.f, NextAttackNegateLeft - DeltaTime);
     // 開關切換的「預設開啟」：裝備中的被動技能在載入或換組後自動開始一次（每 0.5 秒檢查；MP 不夠就下次再試）
     ToggleDefaultTimer -= DeltaTime;
@@ -2395,6 +2496,7 @@ bool USpellCaster::RunDefine(const FSpellArray& Spell, FName DefineName, int32 P
 
 bool USpellCaster::HandleDefineCall(const FSpellArray& Spell, FName DefineName, FExecutionContext& Caller)
 {
+    if (HandleProjectileOp(DefineName, Caller)) return true;   // 投射物專屬動作（等待命中、投射物分裂）
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
     if (!Defs || !Defs->Code.Contains(DefineName)) return false;
     RunDefine(Spell, DefineName, Caller.DefineDepth, 0.f);

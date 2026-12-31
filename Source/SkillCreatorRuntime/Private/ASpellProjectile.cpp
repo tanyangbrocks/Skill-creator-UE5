@@ -1,4 +1,5 @@
 #include "ASpellProjectile.h"
+#include "ProjectileSplit.h"
 #include "AVoxelWorldActor.h"
 #include "ASkillCreatorCharacter.h"
 #include "ABeastCharacter.h"
@@ -79,6 +80,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
                     if (HitActor) PiercedActors.Add(HitActor);
                     return;   // 穿過去繼續飛
                 }
+                if (OnEnded) OnEnded(Hit, NewTile);   // 〔等待命中〕：消失之前通知定義圖騰繼續
                 Destroy();
                 return;
             }
@@ -110,7 +112,37 @@ void ASpellProjectile::OnHitSolidTile(FGridPos TilePos)
         --BouncesRemaining;
         return;
     }
+    if (OnEnded) OnEnded(nullptr, TilePos);   // 落地也算「命中」（沒有對象）
     Destroy();
+}
+
+TArray<ASpellProjectile*> ASpellProjectile::SplitInto(int32 N)
+{
+    TArray<ASpellProjectile*> Out;
+    UWorld* W = GetWorld();
+    if (!W || !VoxelWorld) return Out;
+    const int32 Pieces = ProjectileSplit::ClampPieces(float(N));
+    const int32 Remain = FMath::Max(1, MaxRange - TilesTravelled);   // 剩餘飛行距離
+    for (const FVector& Dir : ProjectileSplit::Directions(TileDir, Pieces))
+    {
+        ASpellProjectile* C = W->SpawnActor<ASpellProjectile>();
+        if (!C) continue;
+        C->Init(CurrentPos, Dir, VoxelWorld);
+        C->BaseDamage       = BaseDamage;
+        C->MaxRange         = Remain;
+        C->MoveInterval     = MoveInterval;
+        C->PierceRemaining  = PierceRemaining;
+        C->BouncesRemaining = BouncesRemaining;
+        C->HomingStrength   = HomingStrength;
+        C->CasterActor      = CasterActor;
+        C->HitFactory       = HitFactory;
+        C->Generation       = Generation + 1;
+        C->DamageScale      = ProjectileSplit::DamageEach(DamageScale, Pieces);   // 總傷害不變
+        if (C->HitFactory) C->OnHitEnemy = C->HitFactory(C->DamageScale);
+        Out.Add(C);
+    }
+    Destroy();
+    return Out;
 }
 
 // 撞上實心 tile：這一步有變動的軸裡，單獨走那一軸就會撞牆的，把那一軸的方向反過來（平面反射）；

@@ -226,6 +226,10 @@ namespace SkEd
 			{
 				Out.SetText(Inst, FName(TEXT("spell")), ToFName(A.Param));
 			}
+			else if (A.Id == "flow_proj_split")
+			{
+				Out.SetNumber(Inst, FName(TEXT("count")), A.Param.empty() ? 3.f : FCString::Atof(*ToFString(A.Param)));
+			}
 			else if (A.Id == "flow_wait" && !A.Param.empty())
 			{
 				Out.SetNumber(Inst, FName(TEXT("seconds")), FCString::Atof(*ToFString(A.Param)));
@@ -298,11 +302,11 @@ namespace SkEd
 			{
 				Out.MergedId = ToFName(A.Id);
 				Out.Option = ToFName(A.Option);
-				if ((A.Id == "act_projectile" || A.Id == "act_area") && !A.Param.empty()) Out.DefineName = ToFName(A.Param);   // 容器動作：命中／爆發時對對象執行的定義圖騰
+				if (A.Id == "act_projectile" && !SkEd::ContainerNameOf(A).empty()) Out.DefineName = ToFName(SkEd::ContainerNameOf(A));   // 容器動作（2026-12-31）：名字來自〔呼叫此容器〕；回應它的定義圖騰由定義圖騰的選單決定。範圍不再是容器動作
 				return true;
 			}
 			Out.LegacyActionId = ToFName(A.Id);
-			if (A.Id == "act_zone") Out.DefineName = ToFName(A.Param);   // 領域容器：選的定義圖騰名稱
+			if (A.Id == "act_zone") Out.DefineName = ToFName(SkEd::ContainerNameOf(A));   // 領域容器：名字來自〔呼叫此容器〕
 			return true;
 		}
 	}
@@ -375,6 +379,38 @@ namespace SkEd
 			}
 			for (const Act& A : C.Actions)
 			{
+				if (A.Id == "act_attach_mark")
+				{
+					// 使前一個動作附加標記：併入前一個動作，變成它的 green_mark 修飾（名字＝〔呼叫此容器〕的名字，標記修飾一起搬過去）
+					if (Out.Actions.Num() == 0)
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面沒有動作可附加"));
+						continue;
+					}
+					FActionEntry& Prev = Out.Actions.Last();
+					if (Prev.Expr.Root != INDEX_NONE && Prev.MergedId.IsNone() && Prev.LegacyActionId.IsNone())
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面的動作不能附加標記"));
+						continue;
+					}
+					FModifierEntry MarkMod;
+					MarkMod.Id = FName(TEXT("green_mark"));
+					MarkMod.Text = ToFString(ContainerNameOf(A)).TrimStartAndEnd();
+					if (MarkMod.Text.IsEmpty())
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"));
+						continue;
+					}
+					Prev.Mods.Add(MarkMod);
+					for (const Mod& M : A.Mods)
+					{
+						if (M.Id != "green_call_container")
+						{
+							Prev.Mods.Add(ModToEntry(M));   // 標記修飾（mark_duration、mark_stacks…）
+						}
+					}
+					continue;
+				}
 				FActionEntry Entry;
 				if (ActionToEntry(A, N.Id, Entry, Report))
 				{

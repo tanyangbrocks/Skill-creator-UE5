@@ -355,7 +355,7 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         TestFalse(TEXT("持續秒數超過 600：失敗"), FNodeContentLowering::ResolveModifier(St, Id, Err));
     }
     {   // 領域修飾（天藍）：範圍／位置／存續／對象／觸發／持續封鎖；數字參數有預設與範圍
-        for (const TCHAR* ZId : { TEXT("zone_range"), TEXT("zone_anchor"), TEXT("zone_lifetime"), TEXT("zone_target"), TEXT("zone_trigger"), TEXT("zone_block") })
+        for (const TCHAR* ZId : { TEXT("zone_range"), TEXT("zone_anchor"), TEXT("zone_lifetime"), TEXT("zone_target"), TEXT("zone_block") })
         {
             FModifierEntry Z = Mod(ZId, 0);
             TestTrue(*FString::Printf(TEXT("%s 預設可解析"), ZId), FNodeContentLowering::ResolveModifier(Z, Id, Err) && Id == NcNm(ZId));
@@ -453,7 +453,8 @@ bool FNodeContentTest_Modifiers::RunTest(const FString&)
         FSpellGraph G; FSpellGraphContents C;
         FActionEntry A = LegacyAction(TEXT("act_zone"));
         MakeExec(G, C, { A });
-        TestFalse(TEXT("領域沒選定義圖騰：有問題"), FNodeContentLowering::ToPayloads(G, C).Ok());
+        TestTrue(TEXT("領域沒有定義圖騰也合法（領域發動只是一個動作，2026-12-31）"), FNodeContentLowering::ToPayloads(G, C).Ok());
+        TestTrue(TEXT("呼叫此容器：綠色修飾刻印、成本 1"), FTotemLibrary::FindEngraving(FName(TEXT("green_call_container"))) && FTotemLibrary::FindEngraving(FName(TEXT("green_call_container")))->BaseCost == 1);
         A.DefineName = NcNm(TEXT("雷霆場"));
         FSpellGraph G2; FSpellGraphContents C2;
         MakeExec(G2, C2, { A });

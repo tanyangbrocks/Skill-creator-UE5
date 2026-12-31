@@ -140,6 +140,15 @@ private:
     // 附加標記：命中時在目標身上跑一個定義圖騰的執行（跟著目標移動、可疊加；沒做重複就只跑一次）
     struct FMarkRun { FName Tag; TWeakObjectPtr<AActor> Target; FName Define; float TimeLeft = -1.f; };   // TimeLeft<0＝不限時
     TArray<FMarkRun> MarkRuns;
+    // 投射物的定義圖騰（2026-12-31）：發射當下開始跑（跟著投射物），〔等待命中〕〔投射物分裂〕在裡面用；
+    // 投射物命中／落地時（OnProjectileEnded）讓正在〔等待命中〕的定義圖騰繼續；投射物沒了、定義圖騰沒在等就清掉
+    struct FProjRun { FName Tag; TWeakObjectPtr<class ASpellProjectile> Proj; FName Define; TSharedPtr<const FSpellArray> Spell; bool bEnded = false; };
+    TArray<FProjRun> ProjRuns;
+    int32 ProjSerial = 0;
+    void StartProjectileDefine(class ASpellProjectile* Proj, FName Define, TSharedPtr<const FSpellArray> Spell);
+    void OnProjectileEnded(FName Tag, ICombatant* Hit, FGridPos Pos);
+    bool HandleProjectileOp(FName Name, FExecutionContext& Caller);   // "__proj_wait_hit"、"__proj_split:N"（由 InvokeTotem 帶進來）
+    void TickProjectileRuns();
     int32 MarkSerial = 0;
     static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
     TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）

@@ -207,8 +207,10 @@ public:
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	const FString& GetLabelText() const { return LabelText; }   // 清單搜尋用（2026-12-31）
 
 private:
+	FString LabelText;
 	FOnClick OnClickDelegate;
 	FMakeDragOp MakeDragOpDelegate;
 	bool bLocked = false;

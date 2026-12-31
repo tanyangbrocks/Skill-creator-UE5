@@ -2,6 +2,7 @@
 #include "Widgets/Layout/SBackgroundBlur.h"
 
 #include <algorithm>
+#include <map>
 
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -14,6 +15,7 @@
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableText.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -315,6 +317,7 @@ EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float Dt)
 		ModalHolder->SetContent(SNullWidget::NullWidget);
 		bModalClearPending = false;
 	}
+	if (EngraveSub == 0 && ContextDefineName() != LastContextSel) bPaletteDirty = true;   // 選到不同的定義圖騰：重建動作清單，好依情境展開
 	if (bPaletteDirty && PaletteHolder.IsValid())
 	{
 		// 清單切換：先滑出（0.1s），換內容後再滑入
@@ -411,6 +414,12 @@ void SSkEdPanel::TickAnimations(double Now, float Dt)
 	}
 }
 
+std::string SSkEdPanel::ContextDefineName() const
+{
+	const SkEd::Node* N = Doc->Graph.FindNode(Doc->SelectedNode);
+	return (N && N->Kind == "Define") ? N->Name : std::string();
+}
+
 void SSkEdPanel::MarkPaletteDirty()
 {
 	bPaletteDirty = true;
@@ -462,8 +471,20 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	TSharedPtr<SSkEdCanvas> C = Canvas;
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 
-	auto Grid = [](const TArray<TSharedRef<SWidget>>& Tiles) -> TSharedRef<SWidget>
+	// 搜尋：只留名稱含搜尋字的磚（不分大小寫）；沒有搜尋字就全留
+	auto FilterTiles = [this](const TArray<TSharedRef<SWidget>>& In) -> TArray<TSharedRef<SWidget>>
 	{
+		if (SearchText.IsEmpty()) return In;
+		TArray<TSharedRef<SWidget>> Out;
+		for (const TSharedRef<SWidget>& T : In)
+		{
+			if (T->GetType() != FName(TEXT("SSkEdTile")) || StaticCastSharedRef<SSkEdTile>(T)->GetLabelText().Contains(SearchText, ESearchCase::IgnoreCase)) Out.Add(T);
+		}
+		return Out;
+	};
+	auto Grid = [FilterTiles](const TArray<TSharedRef<SWidget>>& InTiles) -> TSharedRef<SWidget>
+	{
+		const TArray<TSharedRef<SWidget>> Tiles = FilterTiles(InTiles);
 		TSharedRef<SGridPanel> G = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(1, 1.f);
 		for (int32 I = 0; I < Tiles.Num(); ++I)
 		{
@@ -471,10 +492,34 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		}
 		return G;
 	};
-	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
-	auto Accordion = [this](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
+	// 依情境展開（2026-12-31）：選到某個定義圖騰時，若它回應的名字是某個容器動作的〔呼叫此容器〕名字，自動展開那個容器的專屬動作（只在選取改變時展開一次；其他容器維持玩家手動的開合）
+	if (EngraveSub == 0)
 	{
-		const bool bOpen = OpenGroups.Contains(Key);
+		const std::string Ctx = ContextDefineName();
+		if (!Ctx.empty() && Ctx != LastContextSel)
+		{
+			for (const SkEd::Node& N : D->Graph.Nodes)
+				for (const SkEd::Act& A : N.Actions)
+				{
+					if (SkEd::ContainerNameOf(A) != Ctx) continue;
+					const char* Kind = A.Id == "act_projectile" ? "projectile" : A.Id == "act_zone" ? "zone" : A.Id.rfind("act_technique", 0) == 0 ? "technique"
+						: A.Id == "act_summon" ? "summon" : A.Id == "act_attach_mark" ? "mark" : nullptr;
+					if (Kind) OpenGroups.Add(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(Kind)));
+				}
+		}
+		LastContextSel = Ctx;
+	}
+	// 搜尋框（每個分頁都有）：輸入後按 Enter 套用；清空再按 Enter 還原
+	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+		[
+			SNew(SEditableTextBox).Text(FText::FromString(SearchText)).HintText(FText::FromString(TEXT("搜尋（Enter）")))
+				.OnTextCommitted_Lambda([this](const FText& T, ETextCommit::Type) { const FString V = T.ToString().TrimStartAndEnd(); if (V != SearchText) { SearchText = V; MarkPaletteDirty(); } })
+		];
+	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
+	auto Accordion = [this, FilterTiles](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
+	{
+		if (!SearchText.IsEmpty() && FilterTiles(Tiles).Num() == 0) return SNullWidget::NullWidget;   // 搜尋時沒有符合的群組不列
+		const bool bOpen = OpenGroups.Contains(Key) || !SearchText.IsEmpty();   // 搜尋時全部展開
 		TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
 		V->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 3.f)
 			[
@@ -555,14 +600,10 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 
 	if (EngraveSub <= 1)
 	{
-		TArray<TSharedRef<SWidget>> Tiles;
-		for (const std::string& Id : D->Catalog.ActionIds())
+		// 動作分頁（2026-12-31）：現有動作歸「通用動作」；容器專屬動作按容器分成 toggle（容器順序、顏色與「特殊修飾」一致）。
+		// 流程刻印頁（EngraveSub==1）只列通用流程刻印；容器專屬的流程動作（投射物分裂、等待命中）放在動作頁的容器 toggle 裡。
+		auto MakeActionTile = [this, D](const std::string& Id, const SkEd::CatalogAction* Def) -> TSharedRef<SWidget>
 		{
-			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
-			if (!Def || Def->bFlow != (EngraveSub == 1))
-			{
-				continue;
-			}
 			const int Need = ActionNeedLevel(Def);
 			const bool bLocked = D->IsLocked(Need);
 			int Pt = Def->Ap;
@@ -573,11 +614,12 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			}
 			FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）")));
 			if (!Def->bFlow) Tip += FString::Printf(TEXT("\n%dpt"), Pt);
+			if (!Def->Container.empty()) Tip += TEXT("\n容器專屬動作：放在回應這個容器的定義圖騰裡才有意義");
 			if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
 			if (bLocked) Tip += TEXT("\n玩家等級不足");
 			const FString Label = PanelText(Def->Name);
 			const std::string ItemId = Id;
-			Tiles.Add(SNew(SSkEdTile).Style(Def->bFlow ? SSkEdTile::EStyle::Flow : SSkEdTile::EStyle::Action).Label(Label).Tip(Tip)
+			return SNew(SSkEdTile).Style(Def->bFlow ? SSkEdTile::EStyle::Flow : SSkEdTile::EStyle::Action).Label(Label).Tip(Tip)
 				.IconKey(PanelText(Id)).Glyph(Label.Left(1)).bLocked(bLocked)
 				.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(true, ItemId); }))
 				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
@@ -585,9 +627,44 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 					TSharedRef<FSkEdDragOp> Op = FSkEdDragOp::New(FSkEdDragOp::EType::Action, "", ItemId, 0, Label);
 					Op->Begin(D);
 					return Op;
-				})));
+				}));
+		};
+		TArray<TSharedRef<SWidget>> Tiles;
+		std::map<std::string, TArray<TSharedRef<SWidget>>> ByContainer;
+		for (const std::string& Id : D->Catalog.ActionIds())
+		{
+			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
+			if (!Def || Def->bFlow != (EngraveSub == 1))
+			{
+				// 動作頁也要收容器專屬的流程動作
+				if (!(Def && EngraveSub == 0 && !Def->Container.empty())) continue;
+			}
+			if (!Def->Container.empty())
+			{
+				if (EngraveSub == 0) ByContainer[Def->Container].Add(MakeActionTile(Id, Def));
+				continue;
+			}
+			Tiles.Add(MakeActionTile(Id, Def));
 		}
-		Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		if (EngraveSub == 0)
+		{
+			Box->AddSlot().AutoHeight()[Accordion(TEXT("動作:通用"), TEXT("通用動作"), 0xE08A2C, Tiles, Grid)];
+			struct FKind { const char* Kind; const TCHAR* Name; uint32 Rgb; };
+			static const FKind Kinds[] = {
+				{ "technique", TEXT("戰技專屬動作"), 0xC98A4B }, { "projectile", TEXT("投射物專屬動作"), 0x35D6C4 },
+				{ "zone", TEXT("領域專屬動作"), 0x4FA3E8 }, { "summon", TEXT("召喚物專屬動作"), 0x8FCB5A },
+				{ "mark", TEXT("標記專屬動作"), 0xE06FA0 }, { "form", TEXT("型態專屬動作"), 0xD9B24A } };
+			for (const FKind& K : Kinds)
+			{
+				const auto It = ByContainer.find(K.Kind);
+				if (It == ByContainer.end() || It->second.Num() == 0) continue;   // 沒有專屬動作的容器不列
+				Box->AddSlot().AutoHeight()[Accordion(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(K.Kind)), K.Name, K.Rgb, It->second, Grid)];
+			}
+		}
+		else
+		{
+			Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		}
 		return Box;
 	}
 
@@ -726,6 +803,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		{ TEXT("self"), TEXT("實體對象"), TEXT("實體"), TEXT("calc:ent") }, { TEXT("eattr"), TEXT("實體屬性"), TEXT("數值"), TEXT("calc:eattr") },
 		{ TEXT("epos"), TEXT("實體位置"), TEXT("座標"), TEXT("calc:epos") }, { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") },
 		{ TEXT("nen"), TEXT("附近敵人數量"), TEXT("數值"), TEXT("calc:nen") }, { TEXT("npr"), TEXT("附近投射物數量"), TEXT("數值"), TEXT("calc:npr") },
+		{ TEXT("gen"), TEXT("目前世代"), TEXT("數值"), TEXT("calc:var") },
 		{ TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") }, { TEXT("st"), TEXT("狀態剛施加／解除"), TEXT("條件"), TEXT("calc:st") } };
 	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo) -> TArray<TSharedRef<SWidget>>
 	{
@@ -749,7 +827,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Tiles;
 	};
 	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 6, true), Grid)];
-	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 8, false), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 9, false), Grid)];
 	return Box;
 }
 

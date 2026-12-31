@@ -43,12 +43,6 @@ FZoneConfig FZoneConfig::FromEngravings(const TArray<FEngraveData>& Engravings)
             const FName V = MenuOf(E, TEXT("target"));
             C.Targets = V == TEXT("ally") ? EZoneTargets::Ally : V == TEXT("all") ? EZoneTargets::All : V == TEXT("self") ? EZoneTargets::Self : EZoneTargets::Enemy;
         }
-        else if (Id == TEXT("zone_trigger"))
-        {
-            const FName V = MenuOf(E, TEXT("when"));
-            C.When = V == TEXT("enter") ? EZoneWhen::Enter : V == TEXT("exit") ? EZoneWhen::Exit : EZoneWhen::Tick;
-            C.Interval = FMath::Clamp(NumberOf(E, TEXT("interval"), C.Interval), 0.25f, 60.f);
-        }
         else if (Id == TEXT("zone_block"))
         {
             C.BlockKey = MenuOf(E, TEXT("block"));

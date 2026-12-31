@@ -271,7 +271,6 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("zone_anchor"),   TEXT("領域位置"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_lifetime"), TEXT("領域存續"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_target"),   TEXT("領域對象"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
-        Add(TEXT("zone_trigger"),  TEXT("領域觸發"),   GC::Zone, SC::Linear, 0.f, 0.f, 1);
         Add(TEXT("zone_block"),    TEXT("持續封鎖"),   GC::Zone, SC::Linear, 0.f, 1.f, 6);
         Add(TEXT("red_slow"),           TEXT("減速"),         GC::Red, SC::Linear,     1.f,  0.f, 3);   // 點數＝層數（每層移速 −10%，最多 10 層）；成本是我補的
         Add(TEXT("red_burn"),           TEXT("燒傷"),         GC::Red, SC::Linear,     1.f,  0.f, 3);
@@ -292,6 +291,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         // 該技能的 MP 類型優先級要至少等於對方領域的 MP 類型優先級，否則對那個領域沒作用。成本 6 是我補的，待確認
         // 臨時強化（綠，2026-12-28 你定案）：選一個戰鬥屬性，輸入增加幾%（以套用當下的數值為基準），持續一段時間後還原；結算時給自己。
         // 參數：屬性（選單）、百分比（1～100，預設 20）、持續秒數（1～600，預設 10——你只說了「臨時」，秒數是我補的）。成本是我補的，待確認
+        // 呼叫此容器（綠，2026-12-31 你定案）：掛在容器動作（發出投射物、領域發動、戰技發動…）上，有輸入欄，玩家必須替容器命名；
+        // 命名之後定義圖騰的選單才會出現這個名字。刻印本身沒有執行端效果（名字由面板轉成動作的 DefineName）。成本 1 點是我補的，待確認
+        Add(TEXT("green_call_container"), TEXT("呼叫此容器"), GC::Green, SC::Linear, 0.f, 0.f, 1);
         // 可破壞地形（綠，2026-12-29 你定案）：技能動作預設不破壞地形，裝上才會；沒有參數，MP 固定 6 點（你同意）
         Add(TEXT("green_destroy_terrain"), TEXT("可破壞地形"), GC::Green, SC::Linear, 0.f, 0.f, 6);
         // 附加爆炸（紅，2026-12-29 你定案；〔附加爆炸〕合併選單的三個選項）：成本小 4／大 8／超大 14（你同意）。變形、領域、投射物、戰技、範圍不再預設爆炸，要爆炸就裝這個
@@ -393,6 +395,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_zone_dispel"),         TEXT("解除領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        // 使前一個動作附加標記（2026-12-31 你定案：附加標記改成容器動作）：效果是讓前一個動作附加標記；標記的細節（存續、疊層…）用標記修飾，名字用〔呼叫此容器〕。
+        // 面板轉成引擎格式時，這個動作會併入前一個動作，變成它的 green_mark 修飾（執行端沿用）；本身沒有執行端。成本 3 點＝原附加標記的成本
+        Add(TEXT("act_attach_mark"),         TEXT("使前一個動作附加標記"), GC::Action, SC::Linear, 0.f, 0.f, 3, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_zone"),                TEXT("領域發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);   // 領域容器：定義圖騰名稱存在 ChantText
 
         // ── 法則（14 種，LV 50/65/80/100 解鎖）── Godot TotemLibrary.cs:199-212

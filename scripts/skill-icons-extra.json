@@ -34,5 +34,9 @@
   "sub:特殊": "<path d=\"M12 3l3 6 6 1-4.500 4.500 1 6.500-5.500-3-5.500 3 1-6.500L3 10l6-1z\"/>",
   "sub:改造": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100\"/>",
   "mod:attach_buff:專注": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3\"/>",
-  "mod:green_reflect_atk": "=mod:orange_reflect_atk"
+  "mod:green_reflect_atk": "=mod:orange_reflect_atk",
+  "mod:green_call_container": "<path d=\"M4 6h10l6 6-6 6H4z\"/><circle cx=\"8\" cy=\"12\" r=\"1.5\"/>",
+  "act_attach_mark": "<path d=\"M6 21V4M6 5h11l-2 4 2 4H6\"/>",
+  "flow_proj_split": "<path d=\"M3 12h6M9 12l10-6M9 12h10M9 12l10 6\"/>",
+  "flow_proj_wait_hit": "<path d=\"M7 4h10M7 20h10M8 4c0 5 8 5 8 8s-8 3-8 8\"/><path d=\"M16 4c0 5-8 5-8 8s8 3 8 8\"/>"
 }

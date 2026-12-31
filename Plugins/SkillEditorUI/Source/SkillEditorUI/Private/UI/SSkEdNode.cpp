@@ -232,6 +232,7 @@ FString SSkEdNode::Signature() const
 	S += Str(N->BranchMode);
 	for (const std::string& M : N->Mana) S += TEXT("|M") + Str(M);
 	for (const std::string& D : SkEd::DefineNames(Doc->Graph)) S += TEXT("|D") + Str(D);
+	for (const std::string& Cn : SkEd::CallNames(Doc->Graph)) S += TEXT("|C") + Str(Cn);   // 呼叫的名字變了，定義圖騰的選單也要重建
 	const auto It = Doc->Graph.Contents.find(NodeId);
 	if (It != Doc->Graph.Contents.end())
 	{
@@ -428,8 +429,20 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 		return MakeBox(SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SSkEdNumBox).Value(Str(N->Name)).Hint(TEXT("定義圖騰名稱（不可重複）")).Width(180.f)
-					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Name = SkEd::ToStd(V); }); }))
+				[&]() -> TSharedRef<SWidget>
+				{
+					// 2026-12-31：定義圖騰預設選單是空的；選項來自各處的「呼叫」（〔呼叫此容器〕與〔呼叫〕輸入的名字）。沒有任何呼叫就沒有作用
+					const std::vector<std::string> Calls = SkEd::CallNames(D->Graph);
+					if (Calls.empty() && N->Name.empty())
+					{
+						return SNew(STextBlock).Text(FText::FromString(TEXT("尚無呼叫（先在動作上掛〔呼叫此容器〕，或放〔呼叫〕並輸入名字）"))).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)));
+					}
+					TArray<FSkEdPickItem> Items;
+					FSkEdPickItem None; None.Value = TEXT(""); None.Label = TEXT("（未選）"); None.IconKey = TEXT("flow_call"); Items.Add(None);
+					for (const std::string& Nm : Calls) { FSkEdPickItem P; P.Value = Str(Nm); P.Label = Str(Nm); P.IconKey = TEXT("flow_call"); Items.Add(P); }
+					return SNew(SSkEdIconSelect).Items(Items).Current(Str(N->Name)).Size(26.f)
+						.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Mut](const FString& V) { Mut([V](SkEd::Node& T) { T.Name = SkEd::ToStd(V); }); }));
+				}()
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
 			[
@@ -857,6 +870,15 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 				];
 		}
 	}
+	else if (M.Id == "green_call_container")
+	{
+		// 呼叫此容器：玩家必須替容器命名；命名後定義圖騰的選單才會出現這個名字
+		H->AddSlot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SSkEdNumBox).Value(Str(M.Text)).Hint(TEXT("容器名字")).Width(130.f)
+					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(V2); }); }))
+			];
+	}
 	else if (M.Id == "green_mark")
 	{
 		// 附加標記：選同一技能內的定義圖騰（跟〔呼叫〕一樣，定義出來選單就會出現）；名稱存在 Text
@@ -996,28 +1018,11 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 	if (A.Id == "flow_setprop") IconThen(TEXT("calc:enemy"), TEXT("實體"), SlotFor('e', 'e'));
 	if (A.Id == "flow_setvar") TextParam(TEXT("變數名稱"), 100.f);
 	else if (A.Id == "flow_wait") TextParam(TEXT("秒數"), 60.f);
+	else if (A.Id == "flow_proj_split") TextParam(TEXT("分裂數量（2～12）"), 110.f);   // 投射物分裂：輸入數字（2026-12-31）
 	else if (A.Id == "flow_broadcast") TextParam(TEXT("訊號名稱"), 100.f);
 	else if (A.Id == "flow_anchor" || A.Id == "flow_rewind") TextParam(TEXT("錨點名稱"), 100.f);
 	else if (A.Id == "flow_cast") TextParam(TEXT("技能名稱"), 100.f);
-	else if (A.Id == "flow_call" || A.Id == "act_zone" || A.Id == "act_projectile" || A.Id == "act_area")   // 容器動作（領域、投射物命中、範圍衝擊）也是挑一個定義圖騰； 領域容器的效果也是挑一個定義圖騰（2026-12-28）
-	{
-		const std::vector<std::string> Defs = SkEd::DefineNames(Doc->Graph);
-		if (Defs.empty())
-		{
-			H->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("尚無定義圖騰"))).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
-		}
-		else
-		{
-			TArray<FSkEdPickItem> Names;
-			FSkEdPickItem None; None.Value = TEXT(""); None.Label = TEXT("（未選）"); None.IconKey = TEXT("flow_call"); Names.Add(None);
-			for (const std::string& Nm : Defs) { FSkEdPickItem P; P.Value = Str(Nm); P.Label = Str(Nm); P.IconKey = TEXT("flow_call"); Names.Add(P); }
-			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
-				[
-					SNew(SSkEdIconSelect).Items(Names).Current(Str(A.Param)).Size(26.f).Ring(RingC).Inner(InnerC).Outer(OuterC)
-						.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Edit](const FString& V2) { Edit([V2](SkEd::Act& Aa) { Aa.Param = SkEd::ToStd(V2); }); }))
-				];
-		}
-	}
+	else if (A.Id == "flow_call") TextParam(TEXT("呼叫的名字"), 130.f);   // 2026-12-31：〔呼叫〕有輸入欄，輸入要呼叫的內容的名字（名字會出現在定義圖騰的選單）
 	if (A.Id == "flow_setvar" || A.Id == "flow_setprop") IconThen(TEXT("calc:const"), TEXT("設成的值"), SlotFor('v', 'n'));
 	if (A.Id == "act_teleport") IconThen(TEXT("dest"), TEXT("目的地"), SlotFor('d', 'v'));
 

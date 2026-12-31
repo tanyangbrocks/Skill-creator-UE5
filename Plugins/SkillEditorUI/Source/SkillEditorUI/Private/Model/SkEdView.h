@@ -80,6 +80,10 @@ namespace SkEd
 	std::vector<MpEntry> MpList(const Graph& G, const ISkEdCatalog& Catalog);
 	// 所有定義圖騰的名稱（不含空名；依節點順序）
 	std::vector<std::string> DefineNames(const Graph& G);
+	// 「呼叫」的名字（定義圖騰選單的選項，2026-12-31 規則）：容器動作上〔呼叫此容器〕輸入的名字＋流程動作〔呼叫〕輸入的名字；空白不列、不重複
+	std::vector<std::string> CallNames(const Graph& G);
+	// 容器動作的容器名字：優先用〔呼叫此容器〕的名字，沒有時沿用舊的動作參數（舊圖相容）
+	std::string ContainerNameOf(const Act& A);
 	// 玩家等級不足（需要等級 > 玩家等級）
 	inline bool IsLocked(int NeededLevel, int PlayerLevel) { return NeededLevel > PlayerLevel; }
 	// 隨機技能名稱（蒼月斬、赤星陣…）：同一個種子產生同一組；回傳 Count 個不重複的名字

@@ -80,6 +80,9 @@ private:
 	int32 PaletteTab = 0;      // 0 圖騰、1 刻印
 	int32 EngraveSub = 0;      // 0 行動、1 流程、2 通用修飾、3 分析、4 改造（改造類刻印）、5 特殊修飾
 	TSet<FString> OpenGroups;  // 手風琴展開的群組
+	FString SearchText;        // 清單搜尋（每個分頁都有，2026-12-31）：只顯示名稱含這段字的刻印；搜尋時手風琴全部展開、空的不列
+	std::string LastContextSel;   // 依情境展開：上一次選取的定義圖騰名稱
+	std::string ContextDefineName() const;   // 目前選取的是定義圖騰就回傳它的名稱，否則空字串
 	int32 ToastSignature = 0;
 	int32 DiceSeed = 1;
 
