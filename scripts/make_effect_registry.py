@@ -56,10 +56,20 @@ for r in rows:
     # 命名慣例的素材：/Game/Effects/FX_<Id>。只在這列還沒有資產時才自動填
     ap = '%s/FX_%s' % (FX_DIR, eid)
     if e.get_editor_property('asset').is_null() and unreal.EditorAssetLibrary.does_asset_exist(ap):
-        e.set_editor_property('asset', unreal.EditorAssetLibrary.load_asset(ap))
-        e.set_editor_property('source', unreal.EffectSource.UNKNOWN)
-        e.set_editor_property('source_note', '依命名慣例自動填入，來源待確認（請補進素材記錄表）')
+        asset = unreal.EditorAssetLibrary.load_asset(ap)
+        e.set_editor_property('asset', asset)
+        if isinstance(asset, unreal.StaticMesh):
+            e.set_editor_property('kind', unreal.EffectKind.MESH_MATERIAL)   # 靜態網格＝網格＋發光材質形態
+            e.set_editor_property('source', unreal.EffectSource.AI_BUILT)
+            e.set_editor_property('source_note', 'V1 佔位，腳本生成（docs/plan-特效系統.md 第三節）')
+        else:
+            e.set_editor_property('source', unreal.EffectSource.UNKNOWN)
+            e.set_editor_property('source_note', '依命名慣例自動填入，來源待確認（請補進素材記錄表）')
         filled += 1
+    # 材質實例 /Game/Effects/MI_<Id>：只在這列還沒有材質時填
+    mp = '%s/MI_%s' % (FX_DIR, eid)
+    if e.get_editor_property('material').is_null() and unreal.EditorAssetLibrary.does_asset_exist(mp):
+        e.set_editor_property('material', unreal.EditorAssetLibrary.load_asset(mp))
     effects[eid] = e
 
 reg.set_editor_property('effects', dict((unreal.Name(k), v) for k, v in effects.items()))
