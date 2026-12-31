@@ -2,7 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "HudLayout.h"
-using namespace HudLayout;
+namespace HL = HudLayout;   // 不用 using namespace：unity build 下與 Emotion::FParams 衝突
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudLayoutTest, "SkillCreatorCore.HudLayout.Compute",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -11,7 +11,7 @@ bool FHudLayoutTest::RunTest(const FString&)
     const float Sizes[][2] = { {1280,720}, {1920,1080}, {2560,1440}, {2560,1080}, {3440,1440} };
     for (const auto& Sz : Sizes)
     {
-        const FParams P; const FResult R = Compute(Sz[0], Sz[1], P);
+        const HL::FParams P; const HL::FResult R = HL::Compute(Sz[0], Sz[1], P);
         const FString Tag = FString::Printf(TEXT("%dx%d "), (int32)Sz[0], (int32)Sz[1]);
         TestEqual(*(Tag + TEXT("環與小地圖同大小")), R.Ring.W, R.Map.W);
         TestEqual(*(Tag + TEXT("環離上緣＝離左緣")), R.Ring.X, R.Ring.Y);

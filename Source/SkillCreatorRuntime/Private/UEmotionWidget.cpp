@@ -89,7 +89,7 @@ int32 UEmotionWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, 
     const FVector2D Size = Geo.GetLocalSize();
     const float R = RadarSize * 0.38f;
     const FVector2D Center(Size.X * 0.5f, 34.f + RadarSize * 0.5f);   // 標題下方
-    auto Pt = [&](int32 Slot, float Frac) { return Center + VertexDir(Slot) * R * Frac; };
+    auto Pt = [&](int32 VIdx, float Frac) { return Center + VertexDir(VIdx) * R * Frac; };
     // 格線：25／50／75／100
     for (int32 Ring = 1; Ring <= 4; ++Ring)
     {
