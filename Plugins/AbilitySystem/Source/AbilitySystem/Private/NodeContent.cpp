@@ -30,7 +30,7 @@ namespace
         else if (LegacyId == TEXT("green_mark"))
         {
             Out.Text = M.Text.TrimStartAndEnd();   // 附加標記：Text＝定義圖騰的名稱（沿用咒語文字的欄位傳到執行端）
-            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒選定義圖騰"); return false; }
+            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"); return false; }
         }
         return true;
     }

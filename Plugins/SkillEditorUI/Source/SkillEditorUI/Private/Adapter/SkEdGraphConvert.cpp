@@ -375,6 +375,38 @@ namespace SkEd
 			}
 			for (const Act& A : C.Actions)
 			{
+				if (A.Id == "act_attach_mark")
+				{
+					// 使前一個動作附加標記：併入前一個動作，變成它的 green_mark 修飾（名字＝〔呼叫此容器〕的名字，標記修飾一起搬過去）
+					if (Out.Actions.Num() == 0)
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面沒有動作可附加"));
+						continue;
+					}
+					FActionEntry& Prev = Out.Actions.Last();
+					if (Prev.Expr.Root != INDEX_NONE && Prev.MergedId.IsNone() && Prev.LegacyActionId.IsNone())
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面的動作不能附加標記"));
+						continue;
+					}
+					FModifierEntry MarkMod;
+					MarkMod.Id = FName(TEXT("green_mark"));
+					MarkMod.Text = ToFString(ContainerNameOf(A)).TrimStartAndEnd();
+					if (MarkMod.Text.IsEmpty())
+					{
+						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"));
+						continue;
+					}
+					Prev.Mods.Add(MarkMod);
+					for (const Mod& M : A.Mods)
+					{
+						if (M.Id != "green_call_container")
+						{
+							Prev.Mods.Add(ModToEntry(M));   // 標記修飾（mark_duration、mark_stacks…）
+						}
+					}
+					continue;
+				}
 				FActionEntry Entry;
 				if (ActionToEntry(A, N.Id, Entry, Report))
 				{

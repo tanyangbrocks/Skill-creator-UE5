@@ -324,7 +324,7 @@ namespace SkEd
 		static const char* const Ordered[] = {
 			"act_summon", "act_area", "act_projectile", "act_technique", "act_technique_shield", "act_passive_continuous",
 			"act_morph_speed", "act_morph_flight", "act_morph_invisible", "act_morph_strengthen", "act_morph_possession",
-			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone", "act_zone_dispel",
+			"act_dash", "act_teleport", "act_dodge", "act_portal", "act_zone", "act_zone_dispel", "act_attach_mark",
 			"flow_setvar", "flow_setprop", "flow_wait", "flow_broadcast", "flow_anchor", "flow_rewind", "flow_end", "flow_call", "flow_cast", "flow_bullet", "flow_fps" };
 		std::vector<std::string> Ids;
 		for (const char* Id : Ordered)
@@ -365,6 +365,10 @@ namespace SkEd
 			if (Engrave.Category != EEngraveCategory::Modifier || Hidden.Contains(Engrave.EngraveId))
 			{
 				continue;
+			}
+			if (Engrave.EngraveId == FName(TEXT("green_mark")))
+			{
+				continue;   // 2026-12-31：附加標記改成容器動作〔使前一個動作附加標記〕；green_mark 只留給引擎執行端
 			}
 			if (FindMod(ToStd(Engrave.EngraveId)))
 			{

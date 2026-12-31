@@ -113,6 +113,16 @@ namespace SkEd
 				EnergyCount++;
 			}
 		}
+		for (const Node& N : G.Nodes)
+		{
+			for (size_t I = 0; I < N.Actions.size(); ++I)
+			{
+				if (N.Actions[I].Id == "act_attach_mark" && (I == 0 || N.Actions[I - 1].Id.rfind("flow_", 0) == 0))
+				{
+					Issues.push_back({ 'e', N.Id, "「使前一個動作附加標記」要接在一個動作之後（前面不能沒有動作，也不能是流程動作）" });
+				}
+			}
+		}
 		// 定義圖騰與呼叫（2026-12-31 規則）：容器名字與「呼叫」的名字同一個命名空間，同一技能整構內不可重名；
 		// 定義圖騰從選單選名字，沒有任何呼叫就沒有作用（警告）
 		{

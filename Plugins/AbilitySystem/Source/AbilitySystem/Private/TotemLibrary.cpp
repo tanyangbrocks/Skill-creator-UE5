@@ -396,6 +396,9 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("act_domain_terrain"),      TEXT("地形改造發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_domain_weather"),      TEXT("天候操控發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_zone_dispel"),         TEXT("解除領域發動"), GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
+        // 使前一個動作附加標記（2026-12-31 你定案：附加標記改成容器動作）：效果是讓前一個動作附加標記；標記的細節（存續、疊層…）用標記修飾，名字用〔呼叫此容器〕。
+        // 面板轉成引擎格式時，這個動作會併入前一個動作，變成它的 green_mark 修飾（執行端沿用）；本身沒有執行端。成本 3 點＝原附加標記的成本
+        Add(TEXT("act_attach_mark"),         TEXT("使前一個動作附加標記"), GC::Action, SC::Linear, 0.f, 0.f, 3, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);
         Add(TEXT("act_zone"),                TEXT("領域發動"),     GC::Action, SC::Linear, 0.f, 0.f, 0, false, 0, NAME_None, Act, EEngraveTrigger::OnCast);   // 領域容器：定義圖騰名稱存在 ChantText
 
         // ── 法則（14 種，LV 50/65/80/100 解鎖）── Godot TotemLibrary.cs:199-212
