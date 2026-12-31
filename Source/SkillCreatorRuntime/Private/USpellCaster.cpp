@@ -1779,17 +1779,29 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         {
             // B-8 修正：Godot SpellCaster.cs:581-583 distRange=16+baseR*2，爆炸半徑 baseR+2
             // 原版 (6+BaseR)*Grain 因 BaseR 已含 Grain 而產生二次縮放，現改為直接對齊 Godot
-            // 2026-12-31 你決定：「遠處」＝以準心指到的地方為圓心的一塊圓。準心點＝沿面向水平射線，走到第一個實心格前一格（或最遠 16 格＋範圍）；
-            // 目前只用水平面向（和上面扇形、直線一致），上下瞄準之後再接【待電腦端實測】
-            const int32 MaxDist = 16 * Grain + BaseR * 2;
-            int32 dist = 0;
-            for (int32 d = 1; d <= MaxDist; ++d)
+            // 2026-12-31 你決定：「遠處」＝以準心指到的真實 3D 點為圓心的一塊圓。
+            // 玩家：從攝影機沿視線射線（和採掘同一套 WorldToTileF／DirToVoxel）；NPC：從身體沿瞄準方向。打到實心格就取它前面的那個空格，打不到就取最遠點。
+            const float MaxDist = float(16 * Grain + BaseR * 2);
+            FVector CamLoc = FVector::ZeroVector, AimDir = FVector::ForwardVector;
+            bool bHaveRay = false;
+            if (APlayerController* PC = IsPlayerCaster() ? GetOwnerPlayerController() : nullptr)
             {
-                const int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;
-                if (!TW->InBounds(tx, Origin.Y, tz) || TW->GetTile(tx, Origin.Y, tz) != EMaterialType::Air) break;
-                dist = d;
+                FRotator CamRot; PC->GetPlayerViewPoint(CamLoc, CamRot); AimDir = CamRot.Vector(); bHaveRay = true;
             }
-            Origin = FGridPos(Origin.X + FX*dist, Origin.Y, Origin.Z + FZ*dist);   // 圓心換成準心點：後面的敵人判定也以這裡為準
+            else if (Host && Host->HostActor())
+            {
+                CamLoc = Host->HostActor()->GetActorLocation(); AimDir = Host->HostAimDir(); bHaveRay = true;
+            }
+            if (bHaveRay)
+            {
+                const FVector Start = WorldScale::WorldToTileF(CamLoc, TW->Height);
+                const FVector VDir  = WorldScale::DirToVoxel(AimDir);
+                const FRaycastResult3D Hit = TW->Raycast(Start, VDir, MaxDist);
+                FVector C;
+                if (Hit.bHit) C = FVector(float(Hit.HitCell.X + Hit.FaceNormal.X), float(Hit.HitCell.Y + Hit.FaceNormal.Y), float(Hit.HitCell.Z + Hit.FaceNormal.Z));
+                else          C = Start + VDir.GetSafeNormal() * MaxDist;
+                Origin = FGridPos(FMath::RoundToInt(C.X), FMath::RoundToInt(C.Y), FMath::RoundToInt(C.Z));   // 圓心換成準心點：後面的敵人判定也以這裡為準（敵人判定目前只看水平距離）
+            }
             GatedBlast(M, Origin, BaseR + 2);
         }
         else if (Shape == "act_area_beam")
