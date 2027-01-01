@@ -187,7 +187,7 @@ private:
 class SSkEdTile : public SCompoundWidget
 {
 public:
-	enum class EStyle : uint8 { Totem, Action, Flow, Mod, Calc };
+	enum class EStyle : uint8 { Totem, Action, Flow, Mod, Calc, Rune };   // Rune：符文（六角形徽記，顏色由 Group 指定，依輸出型別）
 	DECLARE_DELEGATE(FOnClick)
 	DECLARE_DELEGATE_RetVal(TSharedPtr<FDragDropOperation>, FMakeDragOp)
 

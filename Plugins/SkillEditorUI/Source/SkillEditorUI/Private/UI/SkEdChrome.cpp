@@ -366,6 +366,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	case EStyle::Flow: Edge = 0xD8B868; Fill = 0x0C3844; Ring = 0xD8B868; Inner = 0x6FE0C8; Outer = 0x0F4A58; break;
 	case EStyle::Calc: Edge = 0x4DE2FF; Fill = 0x0C2A44; Ring = 0x4DE2FF; Inner = 0x2F8FB5; Outer = 0x0A2A4A; break;
 	case EStyle::Mod:
+	case EStyle::Rune:   // 符文與修飾同樣用主題色（Group）當邊與底；徽記改成六角形（見下面的 SSkEdIcon.bHex）
 		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
 		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
 	default: Edge = 0x8A96B4; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
@@ -407,7 +408,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
-							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked)
+							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked).bHex(St == EStyle::Rune)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[

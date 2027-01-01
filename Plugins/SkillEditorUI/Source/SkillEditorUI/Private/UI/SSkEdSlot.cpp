@@ -338,7 +338,13 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 	{
 		// 符文：圖示（或名稱第一個字）＋它的參數欄位（選單、文字、數字）依序排開；符文沒有子刻印槽
 		TSharedRef<SHorizontalBox> H = SNew(SHorizontalBox);
-		H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)[Icon(FString(TEXT("rune:")) + SlotStr(X->Name), SlotStr(SkEd::ExprText(X)))];
+		// 六角形徽記，顏色＝這個符文算出的型別色（與槽框色一致）
+		const uint32 RuneRgb = BorderRgb(SkEd::TypeOf(X));
+		H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)
+		[
+			SNew(SSkEdIcon).Key(FString(TEXT("rune:")) + SlotStr(X->Name)).Glyph(SlotStr(SkEd::KindLabel(*X)).Left(1)).Size(24.f)
+				.Ring(RuneRgb).Inner(RuneRgb).Outer(0x0B1640).IconRgb(0xFFF8E0).bGlowHover(false).bHex(true).Tip(SlotStr(SkEd::ExprText(X)))
+		];
 		for (size_t I = 0; I < Fields.size(); ++I)
 		{
 			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)[Fld(I)];

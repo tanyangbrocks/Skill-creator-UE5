@@ -19,6 +19,7 @@ void SSkEdIcon::Construct(const FArguments& InArgs)
 	RingWidth = InArgs._RingWidth;
 	bGlowHover = InArgs._bGlowHover;
 	bGlass = InArgs._bGlass;
+	bHex = InArgs._bHex;
 	OnClickedDelegate = InArgs._OnClicked;
 	OnPressedDelegate = InArgs._OnPressed;
 	if (!InArgs._Tip.IsEmpty())
@@ -84,10 +85,27 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	{
 		P.Disc(C, R + 3.f, Rgb(0xFFE38A, 0.35f * Dim));
 	}
-	P.Disc(C, R, Rgb(bGlow || bSelectedNow ? 0xFFE38A : RingRgb, Dim));
-	P.Disc(C, R - RingWidth, Rgb(Outer, Dim));
-	P.Disc(C - FVector2D(R * 0.08, R * 0.1), (R - RingWidth) * 0.8f, Rgb(InnerRgb, 0.45f * Dim));
-	P.Disc(C - FVector2D(R * 0.16, R * 0.2), (R - RingWidth) * 0.5f, Rgb(InnerRgb, 0.5f * Dim));
+	if (bHex)
+	{
+		// 六角形符文徽記：外框色 → 深色底 → 偏亮的內芯（同心六角形）；尖頂六角形的上下比左右長，所以半徑取 R（上下頂點貼齊）
+		if (bGlow)
+		{
+			P.HexFill(C, R + 3.f, Rgb(0xFFE38A, 0.28f));
+			P.Next();
+		}
+		P.HexFill(C, R, Rgb(bGlow || bSelectedNow ? 0xFFE38A : RingRgb, Dim));
+		P.Next();
+		P.HexFill(C, R - RingWidth - 0.5f, Rgb(Outer, Dim));
+		P.Next();
+		P.HexFill(C - FVector2D(R * 0.05, R * 0.07), (R - RingWidth) * 0.66f, Rgb(InnerRgb, 0.42f * Dim));
+	}
+	else
+	{
+		P.Disc(C, R, Rgb(bGlow || bSelectedNow ? 0xFFE38A : RingRgb, Dim));
+		P.Disc(C, R - RingWidth, Rgb(Outer, Dim));
+		P.Disc(C - FVector2D(R * 0.08, R * 0.1), (R - RingWidth) * 0.8f, Rgb(InnerRgb, 0.45f * Dim));
+		P.Disc(C - FVector2D(R * 0.16, R * 0.2), (R - RingWidth) * 0.5f, Rgb(InnerRgb, 0.5f * Dim));
+	}
 
 	const FString Full = Key.Get(FString());
 	const FSlateBrush* Brush = Full.IsEmpty() ? nullptr : SkEdUI::FindIconBrush(Full);

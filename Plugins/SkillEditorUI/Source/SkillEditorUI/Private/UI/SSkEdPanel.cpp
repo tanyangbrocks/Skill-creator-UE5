@@ -808,14 +808,14 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	// 取變數、目前世代、本幀受到傷害本來就是這類東西，沿用舊鍵放進對應的組。符文的清單來自 SkEd::AllRunes()（與引擎登記表由測試對照）。
 	static const FCalc ExtraNumber[] = { { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") }, { TEXT("gen"), TEXT("目前世代"), TEXT("數值"), TEXT("calc:var") } };
 	static const FCalc ExtraCond[] = { { TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") } };
-	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo) -> TArray<TSharedRef<SWidget>>
+	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo, SSkEdTile::EStyle Style = SSkEdTile::EStyle::Calc, uint32 Group = 0xFFFFFF) -> TArray<TSharedRef<SWidget>>
 	{
 		TArray<TSharedRef<SWidget>> Tiles;
 		for (int32 I = 0; I < Count; ++I)
 		{
 			const FString Label = Items[I].Label;
 			const std::string Key = SkEd::ToStd(FString(Items[I].Key));
-			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Calc).Label(Label).Tip(Label + TEXT("\n") + Items[I].Type)
+			Tiles.Add(SNew(SSkEdTile).Style(Style).Group(Group).Label(Label).Tip(Label + TEXT("\n") + Items[I].Type)
 				.IconKey(Items[I].Icon).Glyph(Label.Left(1))
 				.OnClick(SSkEdTile::FOnClick::CreateLambda([D]() { D->PushToast(TEXT("把它拖進條件欄位的插槽裡")); }))
 				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([Key, Label]() -> TSharedPtr<FDragDropOperation>
@@ -836,7 +836,9 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	}
 	auto RuneTiles = [D, &CalcTiles](char Type, const FCalc* Extra, int32 ExtraCount) -> TArray<TSharedRef<SWidget>>
 	{
-		TArray<TSharedRef<SWidget>> Tiles = CalcTiles(Extra, ExtraCount, false);
+		// 符文的主題色＝輸出型別色（與插槽框色一致）：實體粉、數值黃、座標紫、條件綠；徽記是六角形，和刻印的圓形徽記分得出來
+		const uint32 Col = Type == 'e' ? 0xFF7AC8 : Type == 'n' ? 0xFFE14D : Type == 'v' ? 0xB58CFF : 0x4DFFA0;
+		TArray<TSharedRef<SWidget>> Tiles = CalcTiles(Extra, ExtraCount, false, SSkEdTile::EStyle::Rune, Col);
 		const TCHAR* TypeText = Type == 'e' ? TEXT("實體") : Type == 'n' ? TEXT("數值") : Type == 'v' ? TEXT("座標") : TEXT("條件");
 		for (const SkEd::RuneInfo& R : SkEd::AllRunes())
 		{
@@ -846,7 +848,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			}
 			const FString Label = SkEd::ToFString(R.Name);
 			const std::string Key = std::string("rune:") + R.Id;
-			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Calc).Label(Label).Tip(Label + TEXT("\n符文・") + TypeText)
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Rune).Group(Col).Label(Label).Tip(Label + TEXT("\n符文・") + TypeText)
 				.IconKey(SkEd::ToFString(Key)).Glyph(Label.Left(1))
 				.OnClick(SSkEdTile::FOnClick::CreateLambda([D]() { D->PushToast(TEXT("符文只能拖進刻印的插槽裡")); }))
 				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([Key, Label]() -> TSharedPtr<FDragDropOperation>
