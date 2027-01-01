@@ -1,4 +1,5 @@
 #include "UBTTask_AttackPlayer.h"
+#include "ActivityHooks.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "AIController.h"
@@ -63,6 +64,7 @@ EBTNodeResult::Type UBTTask_AttackPlayer::ExecuteTask(UBehaviorTreeComponent& Ow
             ASpellProjectile* Proj = W->SpawnActor<ASpellProjectile>(
                 ASpellProjectile::StaticClass(),
                 Enemy->GetActorLocation(), FRotator::ZeroRotator, Params);
+            ActivityHooks::Emit(Enemy, TEXT("attack_ranged"), Player);   // 實體行為事件：遠程出招
             if (Proj)
             {
                 Proj->BaseDamage       = Enemy->GetAttackDamage();  // M-1: Stats.Power（非固定常數）

@@ -3,6 +3,7 @@
 // 型別代號：'b' 條件、'n' 數值、'v' 座標、'e' 實體、'm' 數值或座標（運算槽）、'x' 不合理的四則組合、0 未知（有洞）。
 #pragma once
 
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -13,7 +14,8 @@ namespace SkEd
 	struct Expr;
 	using ExprPtr = std::shared_ptr<Expr>;
 
-	// k（種類）：cmp and or xor not hurt st const var attr selfent nearest bin dist comp near coord epos vop txt
+	// k（種類）：cmp and or xor not hurt st const var attr selfent nearest bin dist comp near coord epos vop txt rune
+	// rune（2026-01-01，技能符文；docs/plan-技能符文.md R5）：Name＝符文 Id（rune_attr…），Params＝選單／文字／字面數字參數（鍵＝引擎插槽名，值一律存成字串）
 	struct Expr
 	{
 		std::string K;
@@ -24,6 +26,7 @@ namespace SkEd
 		double Value = 0.0;
 		double Radius = 0.0;
 		int Index = 0;
+		std::map<std::string, std::string> Params;   // 符文的參數（k＝rune 才用）
 		ExprPtr A, B, E, S, X, Y, Z;
 	};
 

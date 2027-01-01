@@ -58,7 +58,6 @@ namespace SkEd
 				Graph CG;
 				AddNode(CG, "Energy", "", 0.f, 0.f);
 				const int ExId = AddNode(CG, "Structure", "Execute", 0.f, 0.f).Id;
-				
 				Act Zone; Zone.Id = "act_zone";
 				Mod Call; Call.Id = "green_call_container"; Call.Text = "毒沼";
 				Zone.Mods.push_back(Call);
@@ -119,12 +118,12 @@ namespace SkEd
 		{
 			auto Has = [](const std::vector<ExprChoice>& L, const char* Key) { for (const ExprChoice& C : L) { if (C.Key == Key) return true; } return false; };
 			const std::vector<ExprChoice> Cond = ChoicesFor('b');
-			R.Check(Has(Cond, "cmp") && Has(Cond, "hurt") && Has(Cond, "nen") && !Has(Cond, "coord") && Cond.front().Key == "cmp", "運算式選單：條件槽收條件與數值（附近敵人數量要自動轉換），不收座標；型別相同的排前面");
+			R.Check(Has(Cond, "cmp") && Has(Cond, "hurt") && Has(Cond, "dist") && !Has(Cond, "nen") && !Has(Cond, "coord") && Cond.front().Key == "cmp", "運算式選單：條件槽收條件與數值（距離要自動轉換；附近敵人數量已改由符文提供，不在選單），不收座標；型別相同的排前面");
 			bool bConvertMarked = false;
-			for (const ExprChoice& C : Cond) { if (C.Key == "nen") bConvertMarked = C.bConvert; }
+			for (const ExprChoice& C : Cond) { if (C.Key == "dist") bConvertMarked = C.bConvert; }
 			R.Check(bConvertMarked, "運算式選單：自動轉換的項目有標記");
 			const std::vector<ExprChoice> Vec = ChoicesFor('v');
-			R.Check(Has(Vec, "coord") && Has(Vec, "self") && Has(Vec, "nearest") && !Has(Vec, "hurt"), "運算式選單：座標槽收座標與實體（取位置）");
+			R.Check(Has(Vec, "coord") && Has(Vec, "epos") && !Has(Vec, "self") && !Has(Vec, "hurt"), "運算式選單：座標槽收座標與實體位置（自己／最近敵人已改由符文提供）");
 			const std::vector<ExprChoice> Op = ChoicesFor('m');
 			R.Check(Has(Op, "const") && Has(Op, "coord") && !Has(Op, "cmp") && !Has(Op, "hurt"), "運算式選單：運算槽收數值與座標，不收條件");
 			bool bAllMake = true;

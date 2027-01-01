@@ -1,6 +1,10 @@
 #include "SkEdExprConvert.h"
 
 #include "SkEdStrings.h"
+#include "Model/SkEdRunes.h"
+
+#include <cstdio>
+#include <cstdlib>
 
 namespace SkEd
 {
@@ -187,6 +191,10 @@ namespace SkEd
 					FillChild(Inst, TEXT("v"), X->S);
 					return Inst;
 				}
+				if (Kind == "rune")
+				{
+					return BuildRune(*X);
+				}
 				return Fail(FString::Printf(TEXT("引擎不認得運算式種類「%s」"), *ToFString(Kind)));
 			}
 
@@ -254,6 +262,36 @@ namespace SkEd
 				return Inst;
 			}
 
+			// 符文（2026-01-01）：編輯器的 Params（字串）→ 引擎刻印的選單／文字／字面數字；多餘或不認得的參數忽略，必填沒填由引擎驗證回報
+			int32 BuildRune(const Expr& X)
+			{
+				const FName DefId = ToFName(X.Name);
+				const FEngraveDef* D = FEngraveRegistry::Find(DefId);
+				if (!D || D->Role != EEngraveRole::Rune)
+				{
+					return Fail(FString::Printf(TEXT("引擎不認得符文「%s」"), *ToFString(X.Name)));
+				}
+				const int32 Inst = Out.Add(DefId);
+				for (const std::pair<const std::string, std::string>& P : X.Params)
+				{
+					const FName Slot = ToFName(P.first);
+					const FEngraveSlotDef* S = D->Slots.FindByPredicate([&Slot](const FEngraveSlotDef& Def) { return Def.Name == Slot; });
+					if (!S)
+					{
+						continue;
+					}
+					if (S->Kind == ESlotKind::Literal)
+					{
+						Out.SetNumber(Inst, Slot, static_cast<float>(std::atof(P.second.c_str())));
+					}
+					else if (!P.second.empty())
+					{
+						Out.SetText(Inst, Slot, ToFName(P.second));
+					}
+				}
+				return Inst;
+			}
+
 			int32 BuildVecOp(const Expr& X)
 			{
 				const FName Op = MapMathOp(X.Op);
@@ -286,6 +324,31 @@ namespace SkEd
 				}
 				const FEngraveInst& Inst = Source.Nodes[Index];
 				const FString Def = Inst.DefId.ToString();
+				if (Def.StartsWith(TEXT("rune_")))
+				{
+					const FEngraveDef* D = FEngraveRegistry::Find(Inst.DefId);
+					if (!D || D->Role != EEngraveRole::Rune || !FindRune(ToStd(Def)))
+					{
+						Errors.AddUnique(FString::Printf(TEXT("編輯器不認得符文「%s」"), *Def));
+						return nullptr;
+					}
+					ExprPtr P = MakeExpr("rune");
+					P->Name = ToStd(Def);
+					for (const TPair<FName, FEngraveFill>& Fill : Inst.Fills)
+					{
+						if (!Fill.Value.Text.IsNone())
+						{
+							P->Params[ToStd(Fill.Key)] = ToStd(Fill.Value.Text);
+						}
+						else if (Fill.Value.bHasNumber)
+						{
+							char Buf[32];
+							std::snprintf(Buf, sizeof(Buf), "%g", static_cast<double>(Fill.Value.Number));
+							P->Params[ToStd(Fill.Key)] = Buf;
+						}
+					}
+					return P;
+				}
 				if (Def == TEXT("cmp"))
 				{
 					ExprPtr P = MakeCmp(Operand(Inst, TEXT("left"), Depth), BackCmpOp(Text(Inst, TEXT("op"))), Operand(Inst, TEXT("right"), Depth));
@@ -460,6 +523,7 @@ namespace SkEd
 			return nullptr;
 		}
 		FReader Reader(Source, Errors);
-		return Reader.Read(Source.Root);
+		// 舊種類（自己／最近敵人的屬性、附近數量、狀態事件…）能轉成符文就轉（docs/plan-技能符文.md 第六節）；轉不了的保留原樣
+		return MigrateToRunes(Reader.Read(Source.Root));
 	}
 }

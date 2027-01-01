@@ -212,6 +212,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         //  穿透＝投射物可穿過的敵人數；固定傷害＝不吃攻擊力／防禦／減傷、吃抗性的固定數字；真實傷害＝全不吃；
         //  暴擊機率＝加在暴擊率上；持續傷害（原連續傷害）、多段攻擊、無視防禦（物理／能量）、無視抗性（各元素與法則）為選單刻印，
         //  各選項是下面迴圈註冊的獨立刻印（編號 white_ignore_def_*、white_ignore_res_*、white_chain_*），由 NodeContent 的選單換回。
+        Add(TEXT("white_beat_bonus"), TEXT("節拍加成"), GC::White, SC::Linear,     1.f,  0.f, 3);   // 2027-01-01 你要求「依連續準拍數加成傷害%」由我設計：點數＝每個連續準拍加成幾 %（1 點＝1%）；基礎成本 3（我補的）
         Add(TEXT("white_fixed"),      TEXT("固定傷害"), GC::White, SC::Linear,     5.f,  0.f, 2);
         Add(TEXT("white_true"),       TEXT("真實傷害"), GC::White, SC::Linear,     5.f,  0.f, 4);   // 【我補的】成本待確認
         Add(TEXT("white_crit"),       TEXT("暴擊機率"), GC::White, SC::Hyperbolic, 1.5f, 0.f, 3);
@@ -316,6 +317,7 @@ TArray<FEngraveData>& FTotemLibrary::MutableEngravings()
         Add(TEXT("green_immunity"),      TEXT("免疫異常狀態"), GC::Green, SC::Linear, 1.f, 0.f, 6);
         Add(TEXT("green_explosion_guard"), TEXT("爆炸保護"),     GC::Green, SC::Linear, 0.f, 0.f, 2);   // 2026-12-31 你定案；選單小／中／大，額外成本 0／2／5（我補的）
         Add(TEXT("green_damage_immunity"), TEXT("免疫傷害"),     GC::Green, SC::Linear, 1.f, 0.f, 5);   // 2026-12-31 你定案；選單選傷害類型，點數＝持續秒數；基礎 5 點（我補的）
+        Add(TEXT("green_mp_refund"),     TEXT("返還MP"),   GC::Green, SC::Linear, 1.f, 0.f, 6);   // 2027-01-01 你要求：返還 X% MP、上限 100%、需要較多能力點；1 點＝1%，基礎成本 6（我補的）
         Add(TEXT("green_death_replace"), TEXT("死亡替代"), GC::Green, SC::Hyperbolic, 0.5f, 0.f,  8);
         Add(TEXT("green_dmg_to_heal"),   TEXT("傷害轉治療"), GC::Green, SC::Hyperbolic, 1.0f, 0.f, 6);
         Add(TEXT("green_observe"),       TEXT("觀測強化"), GC::Green, SC::Linear,     1.f,  0.f,  2);

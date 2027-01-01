@@ -115,9 +115,10 @@ void SSkEdSwitch::Construct(const FArguments& InArgs)
 {
 	LabelA = InArgs._LabelA;
 	LabelB = InArgs._LabelB;
+	LabelC = InArgs._LabelC;
 	Value = InArgs._Value;
 	OnPickDelegate = InArgs._OnPick;
-	Knob = Value.Get(0) == 1 ? 1.f : 0.f;
+	Knob = static_cast<float>(FMath::Clamp(Value.Get(0), 0, LabelC.IsEmpty() ? 1 : 2));
 	SetCursor(EMouseCursor::Hand);
 }
 
@@ -129,7 +130,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const double Now = FSkEdDocument::Now();
 	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastPaint));
 	LastPaint = Now;
-	const float Target = Value.Get(0) == 1 ? 1.f : 0.f;
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;   // 兩段（圖騰｜刻印）或三段（圖騰｜刻印｜符文）
+	const float Target = static_cast<float>(FMath::Clamp(Value.Get(0), 0, Segs - 1));
 	Knob += (Target - Knob) * FMath::Min(1.f, Dt / 0.09f);   // 約 0.24 秒滑到位
 	if (FMath::Abs(Target - Knob) < 0.002f) Knob = Target;
 	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
@@ -154,8 +156,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
 	P.Next();
 	// 旋鈕
-	const float KnobW = W * 0.5f - 4.f;
-	const float KnobX = 4.f + Knob * (W * 0.5f - 4.f + (Knob > 0.f ? 0.f : 0.f));
+	const float KnobW = (W - 8.f) / static_cast<float>(Segs);                       // 兩段時與原本相同（W/2 − 4）
+	const float KnobX = 4.f + Knob * (Segs > 1 ? (W - 8.f - KnobW) / static_cast<float>(Segs - 1) : 0.f);
 	if (bImg)
 	{
 		P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.18f));   // 旋鈕外的暖光
@@ -173,9 +175,12 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	}
 	P.Next();
 	// 文字
-	const bool bRight = Value.Get(0) == 1;
-	P.TextCentered(FVector2D(W * 0.25f, H * 0.5f), LabelA, Font(15, true), bRight ? Rgb(0x8B95AD) : Rgb(0xFFF1C9));
-	P.TextCentered(FVector2D(W * 0.75f, H * 0.5f), LabelB, Font(15, true), bRight ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	const int32 Cur = FMath::Clamp(Value.Get(0), 0, Segs - 1);
+	const FString* Labels[3] = { &LabelA, &LabelB, &LabelC };
+	for (int32 I = 0; I < Segs; ++I)
+	{
+		P.TextCentered(FVector2D(W * (static_cast<float>(I) + 0.5f) / static_cast<float>(Segs), H * 0.5f), *Labels[I], Font(15, true), I == Cur ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	}
 	return P.Layer + 1;
 }
 
@@ -186,7 +191,8 @@ FReply SSkEdSwitch::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 		return FReply::Unhandled();
 	}
 	const FVector2D L = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
-	OnPickDelegate.ExecuteIfBound(L.X < MyGeometry.GetLocalSize().X * 0.5 ? 0 : 1);
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;
+	OnPickDelegate.ExecuteIfBound(FMath::Clamp(FMath::FloorToInt(static_cast<float>(L.X / MyGeometry.GetLocalSize().X * Segs)), 0, Segs - 1));
 	return FReply::Handled();
 }
 
@@ -380,6 +386,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	case EStyle::Flow: Edge = 0xD8B868; Fill = 0x0C3844; Ring = 0xD8B868; Inner = 0x6FE0C8; Outer = 0x0F4A58; break;
 	case EStyle::Calc: Edge = 0x4DE2FF; Fill = 0x0C2A44; Ring = 0x4DE2FF; Inner = 0x2F8FB5; Outer = 0x0A2A4A; break;
 	case EStyle::Mod:
+	case EStyle::Rune:   // 符文與修飾同樣用主題色（Group）當邊與底；徽記改成六角形（見下面的 SSkEdIcon.bHex）
 		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
 		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
 	default: Edge = 0x8A96B4; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
@@ -421,7 +428,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
-							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked)
+							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked).bHex(St == EStyle::Rune)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[

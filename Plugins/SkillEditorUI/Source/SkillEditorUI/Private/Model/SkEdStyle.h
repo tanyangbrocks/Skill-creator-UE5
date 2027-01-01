@@ -24,7 +24,7 @@ namespace SkEd
 		constexpr uint32_t NodeFillBottom = 0x141E4C;     // 節點底色漸層（下）
 		constexpr uint32_t GlowActive = 0xFF69EB;         // 會被執行的節點的外光暈（255,105,235）
 		constexpr uint32_t GlowInactive = 0x96BEFF;       // 沒接上的節點的外光暈（150,190,255）
-		constexpr uint32_t LinkMain = 0x6AB4FF;           // 主流程連線
+		constexpr uint32_t LinkMain = 0xFF7A52;           // 主流程連線
 		constexpr uint32_t LinkDetail = 0x5FE6A0;         // 細節分支連線
 		constexpr uint32_t LinkGate = 0xFFD84A;           // 門檻連線與門檻埠圖示
 		constexpr uint32_t PortThen = 0x8DF0B0;           // 「成立」埠圖示

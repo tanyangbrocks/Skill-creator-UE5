@@ -21,6 +21,7 @@
 #include "ASkillCreatorCharacter.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
+#include "ActivityHooks.h"
 
 int32 ABeastCharacter::NextId = 0;
 
@@ -499,6 +500,7 @@ void ABeastCharacter::OnWindupEnd()
     if (!IsAlive()) return;
     AttackPhase = EAttackPhase::Active;
     ASkillCreatorCharacter* Target = MeleeTarget.Get();
+    ActivityHooks::Emit(this, TEXT("attack_melee"), Target);   // 實體行為事件：近戰出招（攻擊幀）
     if (Target && Target->IsAlive())
     {
         if (GetPosition().ChebyshevDistance(Target->GetPosition()) <= GetAttackRange()

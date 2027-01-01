@@ -390,6 +390,12 @@ public:
     virtual float        HostGetHp() const override { return CurrentHp; }
     virtual float        HostGetMp() const override { return CurrentMp; }
     virtual float        HostGetMaxMp() const override { return GetMaxMp(); }
+    virtual float        HostGetManaOf(FName Key) const override
+    {
+        if (Key.IsNone()) return CurrentMp;
+        for (const FManaSlot& S : ActiveManaSlots) if (S.ManaTypeKey == Key) return S.Current;
+        return 0.f;   // 沒有這個能量類別的槽
+    }
     virtual float        HostGetMaxHpBase() const override { return Stats.MaxHpBase; }
     virtual float        HostGetStamina() const override;
     virtual float        HostGetMaxStamina() const override;

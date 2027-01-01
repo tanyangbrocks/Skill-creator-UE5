@@ -130,6 +130,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
     // 會封鎖技能的控制類狀態（暈眩、結凍、石化…）加上去時，打斷施放中的技能（2026-12-28：擊退與重攻擊不再打斷，這類與蓄力攻擊仍會）；霸體與〔不可打斷〕擋得住（NotifyInterrupted 會判斷）
     const bool bInterrupts = Effect->GetCannotCastSkills() && !bHasSuperArmor && Id != AbnormalStatusId::Stagger;   // 硬直是被擊退時附加的，擊退不打斷技能，所以硬直也不打斷
     if (Id == AbnormalStatusId::Fear || Id == AbnormalStatusId::ExtremeFear) EmotionHooks::Send(GetOwner(), TEXT("fear_applied"));   // 情緒：被施加恐懼
+    if (GetStackCount(Id) == 0) StatusAppliedFrame.Add(Id, GFrameCounter);   // 符文「剛施加」：第一層加上去那幀
     ActiveEffects.Add(MoveTemp(Effect));
     RecalcAggregates();
     if (bInterrupts)
@@ -146,6 +147,7 @@ void USpecialStatusComponent::RemoveStatus(FName StatusId, IElementalTarget* Tar
     for (const auto& E : ActiveEffects)
         if (E->GetStatusId() == StatusId) { Polarity = E->GetPolarity(); break; }
 
+    if (HasStatus(StatusId)) StatusRemovedFrame.Add(StatusId, GFrameCounter);   // 符文「剛解除」
     for (int32 i = ActiveEffects.Num() - 1; i >= 0; --i)
     {
         if (ActiveEffects[i]->GetStatusId() == StatusId)
@@ -171,6 +173,13 @@ bool USpecialStatusComponent::HasStatus(FName StatusId) const
     for (const auto& E : ActiveEffects)
         if (E->GetStatusId() == StatusId) return true;
     return false;
+}
+
+bool USpecialStatusComponent::StatusEventRecently(FName StatusId, bool bApplied) const
+{
+    const uint64* F = (bApplied ? StatusAppliedFrame : StatusRemovedFrame).Find(StatusId);
+    // 施法器與狀態元件的 Tick 順序不固定，所以「本幀」放寬成「本幀或上一幀」
+    return F && GFrameCounter - *F <= 1;
 }
 
 int32 USpecialStatusComponent::GetStackCount(FName StatusId) const
@@ -201,7 +210,7 @@ void USpecialStatusComponent::ClearAll(IElementalTarget* Target)
             }
         }
     }
-    for (auto& E : ActiveEffects) E->OnRemove(T);
+    for (auto& E : ActiveEffects) { StatusRemovedFrame.Add(E->GetStatusId(), GFrameCounter); E->OnRemove(T); }
     ActiveEffects.Reset();
     RecalcAggregates();
 }
@@ -218,6 +227,7 @@ void USpecialStatusComponent::ClearCategory(ESpecialStatusCategory Category, IEl
             const EAbnormalPolarity Pol = ActiveEffects[i]->GetPolarity();
             ActiveEffects[i]->OnRemove(T);
             ActiveEffects.RemoveAt(i);
+            if (!HasStatus(ClearedId)) StatusRemovedFrame.Add(ClearedId, GFrameCounter);   // 符文「剛解除」：最後一層清掉
             // GAS-5: remove loose tag only when last stack of this category's effect is gone
             if (ASC && !HasStatus(ClearedId))
             {
@@ -252,6 +262,7 @@ void USpecialStatusComponent::ProcessEffects(float DeltaTime)
             const EAbnormalPolarity Pol = ActiveEffects[i]->GetPolarity();
             ActiveEffects[i]->OnRemove(CachedTarget);
             ActiveEffects.RemoveAt(i);
+            if (!HasStatus(ExpiredId)) StatusRemovedFrame.Add(ExpiredId, GFrameCounter);   // 符文「剛解除」：最後一層到期
             // GAS-5: remove loose tag only when the last stack of this status expires
             if (ASC && !HasStatus(ExpiredId))
             {

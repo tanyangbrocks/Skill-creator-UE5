@@ -296,3 +296,5 @@
 	{ "mod:tech_form:whirlwind", "SkEd_294" },
 	{ "mod:green_explosion_guard", "SkEd_295" },
 	{ "mod:green_damage_immunity", "SkEd_296" },
+	{ "mod:green_mp_refund", "SkEd_297" },
+	{ "mod:white_beat_bonus", "SkEd_298" },

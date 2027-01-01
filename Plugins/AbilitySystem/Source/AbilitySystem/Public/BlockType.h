@@ -162,4 +162,7 @@ enum class EBlockType : uint8
     VecFacingFromEntityVar,  // 實體的面向向量 → 向量變數
     LoopBreak,               // 跳出最內層迴圈（不在迴圈內時不產生指令）
     LoopContinue,            // 繼續最內層迴圈的下一輪（不在迴圈內時不產生指令）
+
+    // 2026-01-01：技能符文（序號只能在尾端追加；存檔相容）。AnyEntityCond 只出現在條件葉節點的 PreCode 裡，不需要積木型別。
+    ReadRune,                // 向符文提供者要一個值 → 變數（Params["args"]=FReadRuneArgs）
 };

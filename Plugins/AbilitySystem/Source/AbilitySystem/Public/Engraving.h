@@ -29,6 +29,7 @@ enum class ESlotKind : uint8
     Typed,    // 有型別：可塞刻印；數值型另可直接輸入數字
     Option,   // 下拉選單：值必須在 Options 內
     Text,     // 文字（例如變數名稱）；不可為空
+    Literal,  // 字面數字（2026-01-01，符文用）：只收數字、不收刻印；沒填用 DefaultNumber
 };
 
 struct FEngraveSlotDef
@@ -44,7 +45,8 @@ struct FEngraveSlotDef
 // 刻印的角色（P2b）：值＝條件／數值／實體（有輸出型別）；動作＝圖騰節點上「做什麼」（沒有真正的輸出）。
 // 流程＝沒有戰鬥效果、管流程與資料的動作（設定變數、等待、廣播、錨點、回溯、終止…），照順序執行，不吃修飾（2026-12-23 四類分類）。
 // 序號只能在尾端追加。
-enum class EEngraveRole : uint8 { Value, Action, Flow };
+// Rune（2026-01-01，docs/plan-技能符文.md）：符文＝沒有 Typed 插槽、只有選單／文字／字面數字、本身代表一個值的刻印；只能放在別的刻印的插槽裡。
+enum class EEngraveRole : uint8 { Value, Action, Flow, Rune };
 
 struct FEngraveDef
 {
@@ -53,6 +55,16 @@ struct FEngraveDef
     FString                 DisplayName;   // 繁體中文
     ESlotType               Output = ESlotType::Number;
     TArray<FEngraveSlotDef> Slots;
+    bool                    bLegacy = false;   // 舊刻印：讀檔與執行照常，但編輯器面板不再列出（被符文取代；docs/plan-技能符文.md 第六節）
+};
+
+// 符文的「對象」選單（2026-01-01）。單一對象永遠代表一個實體（或空）；多值對象（友方、敵方、任意）代表「符合的任何一個」，
+// 只能用在條件裡（由含它的最近的非邏輯條件刻印做「存在任何一個」的量詞；見 FEngraveLowering）。
+struct ABILITYSYSTEM_API FRuneSubjects
+{
+    static const TArray<FName>& All();                  // self nearest eye_enemy locked attacker ally enemy any
+    static bool  IsMulti(FName Subject);                // ally enemy any
+    static uint8 FilterOf(FName Subject);               // 候選篩選：any 0、ally 1、enemy 2（非多值回 255）
 };
 
 class ABILITYSYSTEM_API FEngraveRegistry
@@ -118,6 +130,9 @@ enum class EEngraveIssueCode : uint8
     Cycle,             // 刻印巢狀形成環
     SharedChild,       // 同一個刻印實例被兩個地方塞入
     TooDeep,           // 巢狀超過 MaxDepth
+    RuneHasSlot,       // 符文定義有 Typed 插槽（登記表錯誤；符文只能有選單、文字、字面數字）
+    MultiSubjectOutsideCondition,   // 友方／敵方／任意用在條件以外的地方（沒有比較之類的條件刻印來做「存在任何一個」）
+    MixedMultiSubject, // 同一個條件裡同時用了不同種類的多值對象（例如友方與敵方）；請拆成兩個條件
 };
 
 struct FEngraveIssue

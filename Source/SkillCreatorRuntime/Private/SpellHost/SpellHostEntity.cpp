@@ -36,13 +36,15 @@ void SpellHost::BindEntityQueries(FExecutionContext& Ctx, const FSpellHostEnv& E
     };
 
     // 依 Id 取單一實體（實體變數用）。死亡或不存在回傳空值；不受半徑限制。
+    // 2026-01-01：範圍由「對施法者敵對的」擴大為「所有存活實體」（含施法者自己與友方），符文才讀得到自己與友方的屬性；
+    // 傷害與移動（DamageEntity／MoveEntity）仍只作用在敵人，不受這個擴大影響。
     Ctx.EntityByIdFn = [Env](int32 Id) -> TOptional<FEntityInfo>
     {
         ISpellCasterHost* Host = Env.GetHost();
         UWorld* W = Env.World.Get();
         UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
         if (!Host || !Reg) return TOptional<FEntityInfo>();
-        for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
+        for (ICombatant* E : Reg->GetAllAlive())
         {
             if (E->AsElementalTarget()->GetEntityId() != Id) continue;
             return FEntityInfo{ Id, GridToVec(E->GetPosition()), E->GetHp(), E->GetMaxHp(), E->GetEntityMp(), E->GetEntityMaxMp() };

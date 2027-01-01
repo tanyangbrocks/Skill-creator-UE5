@@ -3,6 +3,7 @@
 #include "UHeldItemComponent.h"
 #include "UCharacterAnimInstance.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -1030,7 +1031,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerTookDamage();
+            Sub->OnPlayerTookDamage(Final);
             Sub->OnHit.Broadcast(GetPosition(), Final, true);
         }
 
@@ -1526,6 +1527,7 @@ void ASkillCreatorCharacter::OnJumpStarted()
 {
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     JumpPressedTime = GetWorld()->GetTimeSeconds();
+    ActivityHooks::Emit(this, TEXT("jump"));
 
     // P-17: JumpFactor — 讀腳下材質的跳躍倍數（只在剛起跳時生效，空中二段跳不再重算）
     float TileJumpFactor = 1.0f;
@@ -3064,6 +3066,7 @@ void ASkillCreatorCharacter::CancelAttack()
 
 bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
 {
+    ActivityHooks::Emit(this, ActionId);   // 實體行為事件：不論有沒有動畫，「做了這個動作」都記（docs/plan-實體行為事件.md）
     if (!bUsingAnimBP || !GetMesh()) return false;
     UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance());
     return AI && AI->PlayAction(ActionId, PlayRateMul);

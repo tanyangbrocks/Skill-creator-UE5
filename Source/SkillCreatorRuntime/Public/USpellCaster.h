@@ -154,6 +154,12 @@ private:
     int32 MarkSerial = 0;
     static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
     TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）
+public:
+    // 技能符文用（2027-01-01）：這個施法者放在 Target 身上的標記（DefineName＝定義圖騰名，None＝任何標記）；OutStacks 回傳層數
+    bool HasMarkOn(const AActor* Target, FName DefineName, int32* OutStacks = nullptr) const;
+    // 最近一次施放的技能是否用到這個能量類別（MP 類型 Id；None＝只要有用任何類別）
+    bool CurrentSpellUsesMana(FName Key) const;
+private:
     void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell, float Duration = 0.f, int32 MaxStacks = MaxMarkStacksPerTarget);
     void TickMarks();
     // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果
@@ -298,6 +304,9 @@ private:
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
         float HotInterval = 1.f;
+        // 節拍加成（2027-01-01）：傷害 ×(1＋每個連續準拍加成%×min(連續準拍數, 上限))；連續準拍數在「造成傷害那一刻」讀施法者自己的連擊追蹤器
+        float BeatBonusPct = 0.f; float BeatBpm = 120.f; float BeatTol = 15.f; int32 BeatCap = 5;
+        float MpRefundPct = 0.f;                        // 返還MP（2027-01-01）：結算時把這次施放花費的 MP 還給施法者的百分比（多個相加，上限 100）
         int32 ExplosionGuard = 0;                       // 爆炸保護（2026-12-31）：1 小、2 中、3 大；施放這個動作的當下，免疫等級以下的爆炸
         TArray<TPair<FName, float>> DmgImmunities;      // 免疫傷害（2026-12-31）：(傷害類型 Id, 持續秒數)；結算時給施法者自己
         TArray<TPair<uint8, float>> Immunities;   // 免疫異常狀態：(類別位元 1 控制／2 減益／3 全部, 持續秒數)；結算時給施法者自己

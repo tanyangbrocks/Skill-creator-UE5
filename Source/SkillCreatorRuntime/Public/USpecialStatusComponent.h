@@ -90,6 +90,8 @@ public:
     bool  IsImmuneToDamageType(FName Type, int32 Level = 1) const;
     // 目前層數
     int32 GetStackCount(FName StatusId)   const;
+    // 技能符文「剛施加／剛解除」（2026-01-01）：該狀態的第一層是否在本幀或上一幀才加上（bApplied）／最後一層才解除（!bApplied）
+    bool  StatusEventRecently(FName StatusId, bool bApplied) const;
 
     // ── 清除 API ──────────────────────────────────────────────────────────
     void ClearAll(IElementalTarget* Target = nullptr);
@@ -125,6 +127,8 @@ private:
 
     // 異常狀態 + 其他特殊狀態（同一陣列，由 GetCategory() 區分）
     TArray<TUniquePtr<FAbnormalStatusEffect>> ActiveEffects;
+    TMap<FName, uint64> StatusAppliedFrame;   // 各狀態最近一次「第一層加上」的幀號（GFrameCounter）
+    TMap<FName, uint64> StatusRemovedFrame;   // 各狀態最近一次「最後一層解除」的幀號
 
     // 由 SetOwnerTarget() 設定，供 ProcessEffects / CheckChainTriggers 使用
     IElementalTarget* CachedTarget = nullptr;

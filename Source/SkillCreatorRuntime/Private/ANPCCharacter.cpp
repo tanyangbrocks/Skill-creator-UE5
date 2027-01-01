@@ -2,6 +2,7 @@
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
 #include "UWalletComponent.h"
@@ -790,6 +791,7 @@ void ANPCCharacter::Interact_Implementation(ASkillCreatorCharacter* Player)
 {
     if (!Player || !IsAlive() || !Behavior.bInteractable) return;
     if (GetNPCState() == ENPCState::Combat || GetNPCState() == ENPCState::Flee) return;   // 敵對或逃跑中不接受對話
+    ActivityHooks::Emit(Player, TEXT("interact"), this);   // 實體行為事件：玩家與 NPC 互動
     BeginTalk(Player);
     UNPCMenuWidget::Open(Player, this);   // 2026-12-27：先開選項面板（對話、交易、探查…），「對話」才開對話框
 }
@@ -1260,6 +1262,7 @@ void ANPCCharacter::HandleBrainResponse(const FNPCBrainResponse& Response)
 
     LastDialogue = Response.Dialogue;
     LastEmotion  = Response.Emotion;
+    ActivityHooks::Emit(this, TEXT("speak"));   // 實體行為事件：說話（NPC 回應到達、開口的那一刻）
 
     if (!Response.MemoryNote.IsEmpty() && MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, Response.MemoryNote);
