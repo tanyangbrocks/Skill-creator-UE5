@@ -1,6 +1,6 @@
 # 計畫：實體行為事件廣播（附近的人做了什麼事）
 
-> 狀態：2026-12-31 建立（只有計畫，沒有程式）。起因：技能符文「實體行為」要能問「自己／友方／敵方／任意 剛做出某個動作」（`docs/設定-技能符文.md`）；你另外要求像 MC 那樣有一個「即時記錄附近的誰做了什麼事」的系統，玩家可以自己開關。
+> 狀態：2026-12-31 建立；A1～A4 程式已寫（**未編譯、未實測**），A5 等符文實作。起因：技能符文「實體行為」要能問「自己／友方／敵方／任意 剛做出某個動作」（`docs/設定-技能符文.md`）；你另外要求像 MC 那樣有一個「即時記錄附近的誰做了什麼事」的系統，玩家可以自己開關。
 > 相關：`docs/設定-技能符文.md`、`docs/plan-角色動作與手持.md`（動作表 `ActionDef`）、`docs/plan-skill-node-graph.md`。
 
 ## 一、要什麼（你的要求，原話意思）
@@ -70,10 +70,10 @@
 | 階段 | 內容 | 誰做 | 狀態 |
 |---|---|---|---|
 | A0 | 本計畫與符文文件對齊（符文「實體行為」引用此計畫） | 雲端 | 完成 |
-| A1 | Core：`EntityActionLog.h/.cpp`＋測試（環形緩衝、修剪、節流、`Did`／`Near`） | 雲端寫，電腦端編譯測試 | 待做 |
-| A2 | Runtime：`ActivityHooks`、設定開關（設定畫面選項、`Activity.Log`／`Activity.Dump`／`Activity.Radius`） | 同上 | 待做 |
-| A3 | 接線：`PlayAction`、跳躍、`USpellCaster`、敵人／NPC 出招、說話 | 同上 | 待做 |
-| A4 | 畫面動態（HUD） | 同上 | 待做 |
+| A1 | Core：`EntityActionLog.h/.cpp`＋測試 `SkillCreatorCore.ActivityLog.Basic／Rules`（環形緩衝、修剪、節流、記錄範圍、`Did`／`AnyMatching`、語句） | 雲端寫，電腦端編譯測試 | 已寫，未編譯 |
+| A2 | Runtime：`ActivityHooks`（`Emit`、開關存 GameUserSettings、`LabelOf`）、console `Activity.Log`／`Activity.Dump`／`Activity.Radius`、設定畫面「操作細節」加核取方塊 | 同上 | 已寫，未編譯 |
+| A3 | 接線：`ASkillCreatorCharacter::PlayAction`（翻滾、滑鏟、後撤、基本攻擊）與起跳、`USpellCaster::ExecuteCastEffects`（`cast_skill`，第一段才記）、`ABeastCharacter::OnWindupEnd`（`attack_melee`）、`UBTTask_AttackPlayer`（`attack_ranged`）、`ANPCCharacter::HandleBrainResponse`（`speak`） | 同上 | 已寫，未編譯 |
+| A4 | 畫面動態 `UActivityFeedWidget`（左下角 6 行淡出；`;` 鍵或點一下展開成可捲動視窗；標題「收起」按鈕）；控制器建立並處理輸入模式 | 同上 | 已寫，未編譯 |
 | A5 | 符文端：`ISpellHost::QueryRecentAction`、`實體行為`符文求值 | 與符文實作一起 | 等符文計畫 |
 
 測試（Core）：`SkillCreatorCore.ActivityLog.*`——緩衝上限、時間修剪（關／開兩種保留時間）、節流 0.1 秒、`Did` 視窗邊界、`Near` 範圍與視窗、距離過濾。
@@ -83,3 +83,14 @@
 2. 記錄範圍 40 格、保留 120 秒、平常最多 6 行（可點開成可捲動的聊天室式視窗，此時不限 6 行）——通過。
 3. 動作類別先用：攻擊、閃避、跳躍、放技能、說話、移動、互動；語句是「主詞＋動詞」，細節之後再設計並替換。
 沒有待決定項，A1 可以直接開工。
+
+## 五、電腦端要做的事（A1～A4）
+1. 關 Editor → 一般 Build（新增 `.h`、`UPlayerSettingsWidget`／`ASkillCreatorPlayerController` 的 UPROPERTY／UFUNCTION 有變）。
+2. 跑自動測試 `SkillCreatorCore.ActivityLog.*`。
+3. 遊戲內驗證：`Activity.Log 1` 開啟 → 做翻滾、跳躍、攻擊、放技能，左下角應出現「你翻滾」「你施放 〈技能名〉」等；敵人出招應出現「〈名稱〉近戰攻擊 → 你」；按 `;` 展開、可捲動、按「收起」或再按 `;` 收回；`Activity.Dump` 看 log（前綴 `[Activity]`）；設定畫面「活動紀錄」核取方塊與 `Activity.Log` 同步；關閉後畫面動態消失，但短窗仍在（`Activity.Dump` 仍有最近 2 秒）。
+4. 回報：有沒有編譯錯誤、動作名稱是否合理、左下角位置與樣式要不要調。
+
+## 六、已知限制
+- 敵人（`AEnemy`）只接了近戰與遠程兩種出招；NPC 戰鬥（`UBTTask_NPCCounterAttack`）、生物其他攻擊還沒接，之後照 `ActivityHooks::Emit` 加一行。
+- 「移動」「互動」類別有了，但還沒有來源送事件。
+- 名稱只有活動紀錄開啟時才填，所以關著時不會有「你／哥布林」文字（符文只看鍵與動作，不需要名稱）。

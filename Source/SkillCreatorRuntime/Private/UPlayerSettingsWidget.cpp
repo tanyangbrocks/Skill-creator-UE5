@@ -1,4 +1,5 @@
 #include "UPlayerSettingsWidget.h"
+#include "ActivityHooks.h"
 #include "UInputSettingsWidget.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
@@ -48,6 +49,12 @@ void UPlayerSettingsWidget::NativeOnInitialized()
     AddLabel(TEXT("◎ 操作細節"));
     AddCheck(TEXT("長按連放"), HoldCheck);
     AddCheck(TEXT("完美移除放置"), PerfectCheck);
+    AddCheck(TEXT("活動紀錄（左下角顯示附近的人做了什麼，按 ; 展開）"), ActivityCheck);
+    if (ActivityCheck)
+    {
+        ActivityCheck->SetCheckedState(ActivityHooks::IsHistoryEnabled() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked);
+        ActivityCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnActivityToggled);
+    }
 
     if (HoldCheck)
         HoldCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnHoldToggled);
@@ -87,6 +94,11 @@ void UPlayerSettingsWidget::SyncState(bool bHold, bool bPerfect)
 void UPlayerSettingsWidget::OnHoldToggled(bool b)
 {
     OnHoldToPlaceChanged.ExecuteIfBound(b);
+}
+
+void UPlayerSettingsWidget::OnActivityToggled(bool b)
+{
+    ActivityHooks::SetHistoryEnabled(b);
 }
 
 void UPlayerSettingsWidget::OnPerfectToggled(bool b)

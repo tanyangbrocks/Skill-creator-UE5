@@ -36,6 +36,8 @@ private:
 
     UFUNCTION() void OnHoldToggled(bool b);
     UFUNCTION() void OnPerfectToggled(bool b);
+    UPROPERTY() TObjectPtr<UCheckBox>            ActivityCheck  = nullptr;   // 活動紀錄（附近的人做了什麼）開關
+    UFUNCTION() void OnActivityToggled(bool b);
 
     // ── 畫面設定 ──
     UPROPERTY() TObjectPtr<UComboBoxString> ResCombo        = nullptr;

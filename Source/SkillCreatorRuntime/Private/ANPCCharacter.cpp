@@ -2,6 +2,7 @@
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
 #include "UWalletComponent.h"
@@ -1256,6 +1257,7 @@ void ANPCCharacter::HandleBrainResponse(const FNPCBrainResponse& Response)
 
     LastDialogue = Response.Dialogue;
     LastEmotion  = Response.Emotion;
+    ActivityHooks::Emit(this, TEXT("speak"));   // 實體行為事件：說話（NPC 回應到達、開口的那一刻）
 
     if (!Response.MemoryNote.IsEmpty() && MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, Response.MemoryNote);

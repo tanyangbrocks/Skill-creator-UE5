@@ -35,6 +35,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
+#include "UActivityFeedWidget.h"
+#include "ActivityHooks.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
 
@@ -45,6 +47,44 @@ static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
 void ASkillCreatorPlayerController::BeginPlay()
 {
     Super::BeginPlay();
+    if (IsLocalController())
+    {
+        // 活動紀錄畫面動態（左下角；活動紀錄關閉時整塊不顯示）
+        ActivityFeed = CreateWidget<UActivityFeedWidget>(this, UActivityFeedWidget::StaticClass());
+        if (ActivityFeed)
+        {
+            ActivityFeed->OnToggleRequested.BindUObject(this, &ASkillCreatorPlayerController::OnToggleActivityFeed);
+            ActivityFeed->AddToViewport(45);
+            ActivityFeed->SetAnchorsInViewport(FAnchors(0.f, 1.f, 0.f, 1.f));
+            ActivityFeed->SetAlignmentInViewport(FVector2D(0.f, 1.f));
+            ActivityFeed->SetPositionInViewport(FVector2D(16.f, -16.f), false);
+            ActivityFeed->SetDesiredSizeInViewport(FVector2D(420.f, 140.f));
+        }
+    }
+}
+
+void ASkillCreatorPlayerController::OnToggleActivityFeed()
+{
+    if (!ActivityFeed) return;
+    const bool bWant = !bActivityExpanded && ActivityHooks::IsHistoryEnabled();   // 活動紀錄沒開就不能展開
+    if (bWant == bActivityExpanded) return;
+    bActivityExpanded = bWant;
+    ActivityFeed->SetExpanded(bWant);
+    if (bWant && !bShowMouseCursor)
+    {
+        bActivityChangedInput = true;
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);
+    }
+    else if (!bWant && bActivityChangedInput)
+    {
+        bActivityChangedInput = false;
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
+    }
 }
 
 void ASkillCreatorPlayerController::OnPossess(APawn* InPawn)
@@ -167,6 +207,7 @@ void ASkillCreatorPlayerController::SetupInputComponent()
     Bind(EKeys::Q,   &ASkillCreatorPlayerController::OnUsePotion);        // S-6 服用藥水袋
     Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 自動鎖定模式開關
     Bind(EKeys::Tab, &ASkillCreatorPlayerController::OnSwitchLockTarget);  // S-3 循環切換目標
+    Bind(EKeys::Semicolon, &ASkillCreatorPlayerController::OnToggleActivityFeed);   // ;：活動紀錄展開／收起
     // F 鍵改為 Pressed+Released 雙軸（短按=丟掉落物，長按=投擲；G-8）
     InputComponent->BindKey(EKeys::F, IE_Pressed,  this, &ASkillCreatorPlayerController::OnDropPressed);
     InputComponent->BindKey(EKeys::F, IE_Released, this, &ASkillCreatorPlayerController::OnDropReleased);

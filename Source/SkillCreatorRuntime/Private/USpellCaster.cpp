@@ -29,6 +29,7 @@
 #include "UPathDrawWidget.h"
 #include "UEmotionComponent.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
 #include "UElementalAuraComponent.h"
@@ -466,6 +467,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
 {
     ISpellCasterHost* Host = GetHost();
     if (!Host) return false;
+    if (StageNo < 2) ActivityHooks::Emit(GetOwner(), TEXT("cast_skill"), nullptr, FName(*Spell.Name));   // 實體行為事件：放技能（第一段才記）
     // ── 後段（第 2 段起）：另開執行，跑標了該段的定義圖騰 ──
     if (StageNo >= 2)
     {
