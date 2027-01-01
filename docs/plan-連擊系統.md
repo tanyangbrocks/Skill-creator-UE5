@@ -54,7 +54,7 @@
 - 同一個 BPM 下，玩家要「聽得到／看得到」節拍才打得準，所以第五節的節拍提示很重要。
 
 ## 五、連擊特效（畫面＋音效）
-> **2027-01-01 連擊畫面已寫（未編譯、未看畫面）**：`UComboWidget`（`Source/SkillCreatorRuntime/Public/UComboWidget.h`）由 `UPlayerHUDWidget::BuildComboWidget` 建立，在 `ApplyHudLayout` 放在 **HUD 右上角、小地圖左邊（右緣離小地圖 12、在時鐘文字下方）**；全部在 `NativePaint` 自己畫，不需要素材。實作了下面 1、2、4；**音效（第 3 點）還沒做**（要先有基礎取樣）。分級資料在 `UComboWidget::TierTable`（門檻 0／30／50／75／100）。節拍提示的 BPM 來自目前選中技能：修飾〔節拍加成〕的參數，或編譯後指令裡〔準拍打擊〕／〔連續準拍數〕符文的 BPM（約每秒重查一次）。
+> **2027-01-01 連擊畫面已寫（未編譯、未看畫面）**：`UComboWidget`（`Source/SkillCreatorRuntime/Public/UComboWidget.h`）由 `UPlayerHUDWidget::BuildComboWidget` 建立，在 `ApplyHudLayout` 放在 **HUD 右上角、小地圖左邊（右緣離小地圖 12、在時鐘文字下方）**；全部在 `NativePaint` 自己畫，不需要素材。實作了下面 1、2、4；**音效（第 3 點）你 2027-01-01 決定放待辦**（要先有基礎取樣；已記在 `實作進度.md` 待辦）。分級資料在 `UComboWidget::TierTable`（門檻 0／30／50／75／100）。節拍提示的 BPM 來自目前選中技能：修飾〔節拍加成〕的參數，或編譯後指令裡〔準拍打擊〕／〔連續準拍數〕符文的 BPM（約每秒重查一次）。
 ### 小羊專案的做法（已讀，`JellySheep.tsx`）
 - 連擊 ≥ 2 才顯示；視窗 2.8 秒、每次累加字彈跳一下（`combo-pop` 0.22 秒、過衝彈性曲線）、逾時淡出 0.42 秒；下方有**計時條**（流乾＝消散）。
 - 分級：30+ 紅火、50+ 藍火、75+ 藍火＋**金色電弧**、100+ **彩色火焰**＋電弧；字面漸層同步換色並上下流動。

@@ -129,6 +129,8 @@
 
 - **R4 再追加四**（2027-01-01，已寫未編譯）：連擊改為 per-entity 追蹤器（`FComboTracker`，綁戰鬥傷害管線，玩家／敵人／NPC 都有；視窗最多 3 秒、被打中斷），並新增 3 個符文：打擊間隔（秒）、準拍打擊（條件）、連續準拍數——符文共 36 個。細節見 `docs/plan-連擊系統.md`。
 
+- **R4 再追加五**（2027-01-01，已寫未編譯）：**最後兩個提供者完成，36 個符文全部有實作**。能量剩餘／本技能能量類別——能量類別＝MP 類型 Id（`ManaTypeKey`）：新增 `ISpellCasterHost::HostGetManaOf(Key)`（玩家讀對應 `FManaSlot`、其他預設回總 MP）、`USpellCaster::CurrentSpellUsesMana`（最近一次施放的技能整構用到哪些 MP 類型）；實體標記——`USpellCaster::HasMarkOn`（只看施法者自己放的標記，名稱＝定義圖騰名，空＝任何標記）。限制：本技能能量類別看「最近一次施放的技能」，多技能同時執行時可能不準；標記只認自己放的。
+
 ## 十一、接下來
 1. **電腦端**：關 Editor → 一般 Build（改了多個 `.h`）→ 跑 `AbilitySystem.Rune.*`、`SkillCreatorRuntime.Rune.Providers`、`SkillEditorUI.Rune.*`，以及既有的 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有被改壞；開面板看「分析」頁籤。
 2. **遊戲內實測**：拖出「任意實體距離我 < 5 → 虛空擊」與「任意實體進入某座標 → 該座標爆炸」兩個範例（驗收 2）；實測眼前敵人的射線起點、準心命中點、鎖定目標、`Activity.Log` 與「實體行為」符文。

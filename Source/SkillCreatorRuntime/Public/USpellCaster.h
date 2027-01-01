@@ -153,6 +153,12 @@ private:
     int32 MarkSerial = 0;
     static constexpr int32 MaxMarkStacksPerTarget = 10;   // 【我補的】同一目標、同一個定義圖騰最多疊幾個
     TSharedPtr<FSpellArray> CurrentCastSpell;             // 最近一次施放的技能（附加標記找定義圖騰用）
+public:
+    // 技能符文用（2027-01-01）：這個施法者放在 Target 身上的標記（DefineName＝定義圖騰名，None＝任何標記）；OutStacks 回傳層數
+    bool HasMarkOn(const AActor* Target, FName DefineName, int32* OutStacks = nullptr) const;
+    // 最近一次施放的技能是否用到這個能量類別（MP 類型 Id；None＝只要有用任何類別）
+    bool CurrentSpellUsesMana(FName Key) const;
+private:
     void StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell, float Duration = 0.f, int32 MaxStacks = MaxMarkStacksPerTarget);
     void TickMarks();
     // 窗口過後（或沒有窗口時直接）進入詠唱把關與效果

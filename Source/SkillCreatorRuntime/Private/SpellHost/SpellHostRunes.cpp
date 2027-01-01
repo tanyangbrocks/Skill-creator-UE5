@@ -23,6 +23,7 @@
 #include "WorldScale.h"
 #include "ActivityHooks.h"
 #include "UCombatStateSubsystem.h"
+#include "USpellCaster.h"
 #include "Engine/GameInstance.h"
 #include "UGameClockSubsystem.h"
 #include "EntityActionLog.h"
@@ -337,10 +338,30 @@ namespace
     }
 
     // 能量剩餘：目前所有 MP 統一叫魔力，還沒有能量類別，先回傳施法者的總 MP（之後接能量類別）
-    FRuneValue Energy(const FRuneQuery&, const FSpellHostEnv& Env)
+    // 能量剩餘：Arg1＝能量類別（MP 類型 Id），空＝總 MP；施法者自己的
+    FRuneValue Energy(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         ISpellCasterHost* Host = Env.GetHost();
-        return FRuneValue::Num(Host ? Host->HostGetMp() : 0.f);
+        return FRuneValue::Num(Host ? Host->HostGetManaOf(Q.Arg1) : 0.f);
+    }
+    USpellCaster* CasterOf(const FSpellHostEnv& Env)
+    {
+        ISpellCasterHost* Host = Env.GetHost();
+        AActor* A = Host ? Host->HostActor() : nullptr;
+        return A ? A->FindComponentByClass<USpellCaster>() : nullptr;
+    }
+    // 本技能能量類別：最近一次施放的技能是否用到這個能量類別（空＝用到任何類別）
+    FRuneValue SkillEnergy(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const USpellCaster* C = CasterOf(Env);
+        return FRuneValue::Bool(C && C->CurrentSpellUsesMana(Q.Arg1));
+    }
+    // 實體標記：對象身上有施法者放的標記（Arg1＝定義圖騰名，空＝任何標記；〔附加標記〕放的，只看自己放的）
+    FRuneValue MarkHas(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const USpellCaster* C = CasterOf(Env);
+        ICombatant* T = ById(Env, Q.EntityId);
+        return FRuneValue::Bool(C && T && C->HasMarkOn(T->AsActor(), Q.Arg1));
     }
 
     void EnsureBuiltins()
@@ -354,7 +375,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);   R(TEXT("rune_skill_energy"), SkillEnergy);   R(TEXT("rune_mark"), MarkHas);
     }
 }
 

@@ -1343,6 +1343,22 @@ void USpellCaster::TickProjectileRuns()
     }
 }
 
+bool USpellCaster::HasMarkOn(const AActor* Target, FName DefineName, int32* OutStacks) const
+{
+    int32 N = 0;
+    for (const FMarkRun& R : MarkRuns)
+        if (R.Target.Get() == Target && (DefineName.IsNone() || R.Define == DefineName)) ++N;
+    if (OutStacks) *OutStacks = N;
+    return N > 0;
+}
+
+bool USpellCaster::CurrentSpellUsesMana(FName Key) const
+{
+    if (!CurrentCastSpell.IsValid()) return false;
+    const TSet<FName> Used = CurrentCastSpell->GetUsedManaTypes();
+    return Key.IsNone() ? Used.Num() > 0 : Used.Contains(Key);
+}
+
 void USpellCaster::TickMarks()
 {
     if (MarkRuns.IsEmpty()) return;
