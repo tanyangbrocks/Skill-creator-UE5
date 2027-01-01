@@ -64,6 +64,7 @@ private:
 	TSharedPtr<FSkEdDocument> Doc;
 	TSharedPtr<SSkEdCanvas> Canvas;
 	TSharedPtr<SVerticalBox> RightDyn;
+	TSharedPtr<SVerticalBox> RightTop;   // 能力點圓章右邊的三行：最高解鎖／MP 消耗／錯誤狀態（示意圖 A_editor-basis）
 	TSharedPtr<SVerticalBox> ToastBox;
 	TSharedPtr<SBox> PaletteHolder;
 	TSharedPtr<SBox> ModalHolder;

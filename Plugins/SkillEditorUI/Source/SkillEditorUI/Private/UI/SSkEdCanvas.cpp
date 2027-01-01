@@ -1,6 +1,7 @@
 #include "UI/SkEdUiBase.h"
 #include "UI/SkEdMaterial.h"
 #include "UI/SSkEdCanvas.h"
+#include "HAL/IConsoleManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -141,6 +142,7 @@ SkEd::Vec2 SSkEdCanvas::V(SkEd::Vec2 World) const
 
 void SSkEdCanvas::Construct(const FArguments& InArgs)
 {
+	ForceVolatile(true);   // 背景光粒、雲霧、節點光效都是連續動畫，每幀都要重繪
 	Doc = InArgs._Document;
 	ChildSlot
 	[
@@ -494,6 +496,19 @@ EActiveTimerReturnType SSkEdCanvas::AnimTick(double, float)
 		CancelTotemDrag();   // 拖曳被取消（Esc 等）但沒收到 DragLeave 時收尾
 	}
 	const double Now = FSkEdDocument::Now();
+	{
+		// [PanelAnimDiag] 每 2 秒一行：動畫計時器、畫布與節點每秒實際重繪次數（連續動畫應該都接近遊戲幀率）；實際間隔過大也一併列出
+		++SkEdAnimDiag::Ticks;
+		if (SkEdAnimDiag::Last <= 0.0) { SkEdAnimDiag::Last = Now; }
+		if (Now - SkEdAnimDiag::Last >= 2.0)
+		{
+			const double W = Now - SkEdAnimDiag::Last;
+			UE_LOG(LogTemp, Log, TEXT("[PanelAnimDiag] 動畫計時器=%.1f/s 畫布重繪=%.1f/s 節點重繪=%.1f/s（%d 個節點） 粒子=%d 距上次=%.2fs 全域失效=%s"),
+				SkEdAnimDiag::Ticks / W, SkEdAnimDiag::CanvasPaints / W, SkEdAnimDiag::NodePaints / W, NodeWidgets.Num(), Particles.Num(), W,
+				IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableGlobalInvalidation")) ? *IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableGlobalInvalidation"))->GetString() : TEXT("無此變數"));
+			SkEdAnimDiag::Ticks = SkEdAnimDiag::CanvasPaints = SkEdAnimDiag::NodePaints = 0; SkEdAnimDiag::Last = Now;
+		}
+	}
 	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastTickTime));
 	LastTickTime = Now;
 	Doc->EnsureCaches();
@@ -1131,13 +1146,22 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 			P.Rect(Tp + FVector2D(0.0, O), FVector2D(2.0, 4.0), Rgb(Edge));
 			P.Rect(Tp + FVector2D(Ts.X - 2.0, O), FVector2D(2.0, 4.0), Rgb(Edge));
 		}
-		P.TextCentered(Tp + Ts * 0.5, TEXT("🗑"), Font(26), Rgb(0xCC7777));
+		// 垃圾桶圖示用幾何畫（字型沒有 🗑，之前在打包版顯示成兩個「?」方塊）；固定以方框中心為基準，所以一定置中
+		const FVector2D Cc = Tp + Ts * 0.5;
+		const FLinearColor Ic = Rgb(bTrashHot ? 0xFF9A9A : 0xCC7777);
+		P.Rect(Cc + FVector2D(-5.0, -17.0), FVector2D(10.0, 4.0), Ic);   // 提把
+		P.Rect(Cc + FVector2D(-14.0, -13.0), FVector2D(28.0, 3.0), Ic);   // 蓋
+		P.Round(Cc + FVector2D(-11.0, -9.0), FVector2D(22.0, 26.0), 3.f, Ic);   // 桶身
+		for (int K = -1; K <= 1; ++K) { P.Rect(Cc + FVector2D(K * 6.0 - 1.0, -4.0), FVector2D(2.0, 16.0), Rgb(bTrashHot ? 0x4A2020 : 0x241A1A)); }   // 三道直紋
 	}
 }
+
+namespace SkEdAnimDiag { int32 NodePaints = 0; int32 CanvasPaints = 0; int32 Ticks = 0; double Last = 0.0; }
 
 int32 SSkEdCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
+	SkEdAnimDiag::CanvasPaints++;
 	LastSize = AllottedGeometry.GetLocalSize();
 	FitViewIfPending();
 	if (!Doc.IsValid())

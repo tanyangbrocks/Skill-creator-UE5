@@ -37,6 +37,17 @@ namespace SkEdUI
 	}
 
 	// 一次繪製的上下文：幾何、輸出清單、目前圖層。Next() 讓之後畫的東西疊在上面。
+	// [TextFit] 自繪文字超出所在元件範圍：每種（文字＋元件大小）只記一次
+	inline void TextFitReport(const FString& Text, const FVector2D& Pos, const FVector2D& Size, const FVector2D& Local)
+	{
+		static TSet<FString> Seen;
+		const FString Key = FString::Printf(TEXT("%s|%.0f|%.0f"), *Text, Local.X, Local.Y);
+		if (Seen.Contains(Key) || Seen.Num() > 400) { return; }
+		Seen.Add(Key);
+		UE_LOG(LogTemp, Warning, TEXT("[TextFit] 自繪文字超出元件：「%s」文字 %.0fx%.0f 位置(%.0f,%.0f) 元件 %.0fx%.0f 超出 左%.0f 右%.0f 上%.0f 下%.0f"),
+			*Text.Left(24), Size.X, Size.Y, Pos.X, Pos.Y, Local.X, Local.Y, FMath::Max(0.0, -Pos.X), FMath::Max(0.0, Pos.X + Size.X - Local.X), FMath::Max(0.0, -Pos.Y), FMath::Max(0.0, Pos.Y + Size.Y - Local.Y));
+	}
+
 	struct FPainter
 	{
 		const FGeometry& Geo;
@@ -172,6 +183,11 @@ namespace SkEdUI
 				return;
 			}
 			const FVector2D Size = MeasureText(Text, Font);
+			{
+				const FVector2D L = Geo.GetLocalSize();
+				const bool bFullyOut = Pos.X + Size.X < 0.0 || Pos.Y + Size.Y < 0.0 || Pos.X > L.X || Pos.Y > L.Y;
+				if (!bFullyOut && (Pos.X < -1.0 || Pos.Y < -1.0 || Pos.X + Size.X > L.X + 1.0 || Pos.Y + Size.Y > L.Y + 1.0)) { TextFitReport(Text, Pos, Size, L); }
+			}
 			FSlateDrawElement::MakeText(List, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), Text, Font, Effect, Color);
 		}
 		void TextCentered(FVector2D Center, const FString& Text, const FSlateFontInfo& Font, const FLinearColor& Color) const

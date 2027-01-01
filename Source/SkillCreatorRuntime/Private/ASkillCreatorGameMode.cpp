@@ -1,4 +1,5 @@
 #include "ASkillCreatorGameMode.h"
+#include "UCharacterStateComponent.h"
 #include "StutterNote.h"
 #include "UGameClockSubsystem.h"
 #include "UAudioSubsystem.h"
@@ -318,6 +319,9 @@ void ASkillCreatorGameMode::OnPlayerDied()
     if (!PC) return;
     UE_LOG(LogTemp, Warning, TEXT("[HpDiag] OnPlayerDied 被呼叫：暫停遊戲、顯示死亡遮罩"));
 
+    // 死亡時自動關閉所有開著的面板（背包、裝備、任務日誌、T 面板…），不然它們會蓋在死亡畫面上
+    if (ASkillCreatorHUD* H = Cast<ASkillCreatorHUD>(PC->GetHUD())) H->CloseAllPanels();
+
     PC->SetPause(true);
     FInputModeUIOnly UiMode;
     UiMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -347,6 +351,23 @@ void ASkillCreatorGameMode::OnRespawnRequested()
         for (FManaSlot& Slot : Char->ActiveManaSlots)
             Slot.Current = Slot.Max;
 
+        // 2027-01-02 使用者回報：重生後身上一直跳小額傷害（log 裡 0.1～0.5 連續出現、生存數值沒重置）。
+        // 生存數值（口渴、飢餓、氧氣、體力、精神、心情、體溫、健康狀態）重生時全部重設，
+        // 否則口渴或飢餓在 0 的人重生後會立刻被脫水／飢餓持續扣血，再死一次。
+        if (UCharacterStateComponent* St = Char->StateComp)
+        {
+            St->Thirst = UCharacterStateComponent::MaxThirst;
+            St->Hunger = UCharacterStateComponent::MaxHunger;
+            St->Oxygen = UCharacterStateComponent::MaxOxygen;
+            St->bIsOxygenDeprived = false;
+            St->Stamina = UCharacterStateComponent::MaxStamina;
+            St->MentalEnergy = UCharacterStateComponent::MaxMentalEnergy;
+            St->Mood = UCharacterStateComponent::MoodDefault;
+            St->BodyTemperature = UCharacterStateComponent::NormalBodyTemp;
+            St->SetHealthStatus(EHealthCondition::Healthy);
+            UE_LOG(LogTemp, Log, TEXT("[RespawnDiag] 生存數值已重設：口渴、飢餓、氧氣、體力、精神、心情、體溫、健康狀態"));
+        }
+
         // 2026-12-27：回報「重生後被傳到會立刻再死一次的點」。原本只回血、傳送，沒有處理下列幾件事，
         // 任何一件都可能讓人剛重生就又死：
         //  ①帶著死前的速度（下落中死亡會帶著高速落地，吃墜落傷害）；
@@ -356,6 +377,7 @@ void ASkillCreatorGameMode::OnRespawnRequested()
         const FVector VelBefore = Char->GetVelocity();
         const FVector LocBefore = Char->GetActorLocation();
         if (Char->SpecialStatusComp) Char->SpecialStatusComp->ClearAll();
+        Char->CancelAttack();   // 死前正在揮擊／出拳的進度與動畫不帶到重生後
         if (UCharacterMovementComponent* CMC = Char->GetCharacterMovement())
         {
             CMC->StopMovementImmediately();

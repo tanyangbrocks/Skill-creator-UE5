@@ -21,6 +21,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
+#include "Algo/Sort.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/UObjectIterator.h"
 #include "Widgets/SOverlay.h"
@@ -447,12 +448,17 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 LastSceneDiag = SNow;
                 TMap<FString, int32> ClassCount; TMap<FString, int64> ClassTris;
                 int32 Lights = 0, ShadowLights = 0;
+                TMap<FString, int32> SmcOwner;   // 可見 StaticMeshComponent 依「擁有者類別＋網格名」統計（穩定運行時 1031 個且隨時間增長，要查是誰）
                 for (TObjectIterator<UPrimitiveComponent> It; It; ++It)
                 {
                     UPrimitiveComponent* PC2 = *It;
                     if (!PC2 || PC2->GetWorld() != GetWorld() || !PC2->IsRegistered() || !PC2->IsVisible()) continue;
                     const FString CN = PC2->GetClass()->GetName();
                     ClassCount.FindOrAdd(CN) += 1;
+                    if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(PC2))
+                    {
+                        SmcOwner.FindOrAdd(FString::Printf(TEXT("%s/%s"), PC2->GetOwner() ? *PC2->GetOwner()->GetClass()->GetName() : TEXT("無"), SMC->GetStaticMesh() ? *SMC->GetStaticMesh()->GetName() : TEXT("無網格"))) += 1;
+                    }
                     if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(PC2))
                         if (SMC->GetStaticMesh())
                         {
@@ -473,6 +479,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     Out += FString::Printf(TEXT("%s×%d(三角形%lld) "), *KV.Key, KV.Value, Tr ? *Tr : 0);
                 }
                 UE_LOG(LogTemp, Log, TEXT("[SceneDiag] 可見圖元元件(前8類)：%s｜可見光源=%d 其中投影=%d"), *Out, Lights, ShadowLights);
+                {
+                    SmcOwner.ValueSort([](int32 A, int32 B) { return A > B; });
+                    FString O2; int32 N2 = 0;
+                    for (const TPair<FString, int32>& KV : SmcOwner) { if (++N2 > 6) break; O2 += FString::Printf(TEXT("%s×%d "), *KV.Key, KV.Value); }
+                    UE_LOG(LogTemp, Log, TEXT("[SceneDiag] StaticMeshComponent 依擁有者／網格（前6）：%s"), *O2);
+                }
             }
         }
         if (KPC->IsInputKeyDown(EKeys::W)) DiagKeyMask |= 1;
@@ -1050,7 +1062,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 const bool bAreaOk = AreaDone >= AreaTotal;
                 const double HeldSec = HNow - HoldPlayerStartSec;
                 const bool bTraceReady = bTraceHit && bColumnOk && bAreaOk;
-                const bool bDataReady  = bColumnOk && bAreaOk && DataGroundTopZ >= 0.f && HeldSec > 2.5;   // 給碰撞烘焙 2.5 秒
+                // 2027-01-02：重生時資料就緒後只等 2.5 秒就放人，碰撞還沒烘好（射線命中=0），玩家穿過地面一路掉到世界底（log：Z=2350→102、落地速度 38 格/秒），
+				// 重生兩次都掉到世界底。改成資料就緒後最多等 10 秒給碰撞烘焙；射線一命中（bTraceReady）仍會立刻放人，等待時間不影響正常進場。
+				const bool bDataReady  = bColumnOk && bAreaOk && DataGroundTopZ >= 0.f && HeldSec > 10.0;
                 const bool bReady      = bTraceReady || bDataReady;
                 const bool bTimeout    = HeldSec > FMath::Max(HoldPlayerTimeoutSec, 150.f);
                 static double LastHoldLog = 0.0;
@@ -1398,6 +1412,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         const int32 LightMC = 2;   // 距離玩家幾個 Mega-Chunk 內才亮
         const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
         int32 LTotal = 0, LOn = 0, LToggled = 0, MaxPerMC = 0;
+        // 2027-01-02：log 顯示穩定運行時可見光源 1237～1649 盞（Intel 內顯上，光源格注入與算繪執行緒提交都吃重，
+        // 算繪執行緒平均 225ms）。只看 X/Z 距離會把玩家上下好幾層的地下發光格全開。改成：範圍內再依 3D 距離只留最近 MaxLit 盞，
+        // 其餘關閉可見性（可用 -MaxLights=N 調整，0＝不限）。
+        static const int32 MaxLit = []{ int32 V = 64; FParse::Value(FCommandLine::Get(), TEXT("-MaxLights="), V); return V; }();
+        TArray<TPair<float, UPointLightComponent*>> Cand;
         for (TPair<FIntVector, TArray<UPointLightComponent*>>& KV : MCLightMap)
         {
             const bool bWant = GFlagNoLightGate || FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) <= LightMC;
@@ -1406,9 +1425,20 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 if (!L) continue;
                 ++LTotal;
-                if (L->IsVisible() != bWant) { L->SetVisibility(bWant); ++LToggled; }
-                if (bWant) ++LOn;
+                if (bWant) Cand.Emplace((float)FVector::DistSquared(L->GetComponentLocation(), Loc), L);
+                else if (L->IsVisible()) { L->SetVisibility(false); ++LToggled; }
             }
+        }
+        if (MaxLit > 0 && Cand.Num() > MaxLit)
+        {
+            Algo::Sort(Cand, [](const TPair<float, UPointLightComponent*>& A, const TPair<float, UPointLightComponent*>& B) { return A.Key < B.Key; });
+        }
+        for (int32 i = 0; i < Cand.Num(); ++i)
+        {
+            const bool bOn = (MaxLit <= 0 || i < MaxLit);
+            UPointLightComponent* L = Cand[i].Value;
+            if (L->IsVisible() != bOn) { L->SetVisibility(bOn); ++LToggled; }
+            if (bOn) ++LOn;
         }
         static double LastLightDiag = 0.0;
         const double LNow = FPlatformTime::Seconds();

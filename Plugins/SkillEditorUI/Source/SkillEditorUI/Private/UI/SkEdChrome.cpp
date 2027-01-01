@@ -315,16 +315,7 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	}
 	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF2DC));
 	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xF4C7A0));
-	{
-		// 第五輪「山」圖示（R5_ui_mountain）：只放在既有「最高解鎖」文字前面，不新增文字項目（使用者 2027-01-01 決定）
-		float Asp = 1.f;
-		if (const FSlateBrush* Mt = SkEdUI::R5Part(TEXT("A_R5_ui_mountain"), &Asp))
-		{
-			const double IH = 14.0;
-			P.Image(FVector2D(S.X * 0.5 - 52.0 - IH * Asp - 3.0, 4.0 + 67.0 + 18.0 - IH * 0.5), FVector2D(IH * Asp, IH), Mt, FLinearColor::White);
-		}
-	}
-	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xEADCFB));
+	// 「最高解鎖」改由面板放在圓章右側（示意圖排法），這裡只畫圓章
 	return P.Layer + 1;
 }
 

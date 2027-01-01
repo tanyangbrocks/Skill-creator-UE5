@@ -92,6 +92,7 @@ namespace
 
 void SSkEdNode::Construct(const FArguments& InArgs)
 {
+	ForceVolatile(true);   // 外框的旋轉光、金屬高光掃過是依時間畫的：不設成每幀重繪，會只在被別的原因失效時才動（使用者回報約 1 秒才動一下）
 	Doc = InArgs._Document;
 	NodeId = InArgs._NodeId;
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
@@ -1264,9 +1265,12 @@ bool SSkEdNode::GapAt(const FVector2D& ScreenPos, bool bAction, int32& OutFlatIn
 
 // ── 外框繪製（雙層金邊、角飾、頂冠、光暈、光環） ────────────────────
 
+namespace SkEdAnimDiag { extern int32 NodePaints; }
+
 int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
+	SkEdAnimDiag::NodePaints++;
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{

@@ -21,6 +21,8 @@ public:
     // Target＝被補間的面板本體（縮放以它自己的中心為準）；Owner＝負責可見度的最外層 widget（可與 Target 相同）。
     void Play(UWidget* Target, UWidget* Owner, bool bShow, EUiAnimKind Kind, FVector2D SlideOffset = FVector2D::ZeroVector);
     void Tick(float DeltaTime);
+    // 立刻收起、不播動畫（死亡等遊戲暫停時動畫不會跑）：取消該面板的補間、還原渲染狀態、設為 Collapsed
+    void SnapClose(UWidget* Target, UWidget* Owner);
 
     // 正在收起（動畫還沒跑完）：這時 Visibility 仍是 Visible，呼叫端不能把它當成「開著」
     bool IsClosing(const UWidget* W) const;

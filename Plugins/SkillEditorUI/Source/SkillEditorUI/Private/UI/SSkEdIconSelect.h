@@ -23,7 +23,7 @@ class SSkEdIconSelect : public SCompoundWidget
 public:
 	DECLARE_DELEGATE_OneParam(FOnPick, const FString& /*Value*/)
 
-	SLATE_BEGIN_ARGS(SSkEdIconSelect) : _Size(26.f), _Ring(0xC9A24A), _Inner(0x3A5AA8), _Outer(0x0F1D4D), _Tip(), _bGlass(false), _NoSub(false) {}
+	SLATE_BEGIN_ARGS(SSkEdIconSelect) : _Size(26.f), _Ring(0xE08A52), _Inner(0x6A3FB0), _Outer(0x140A38), _Tip(), _bGlass(false), _NoSub(false) {}
 		SLATE_ARGUMENT(TArray<FSkEdPickItem>, Items)
 		SLATE_ATTRIBUTE(FString, Current)
 		SLATE_ARGUMENT(float, Size)
@@ -48,8 +48,8 @@ private:
 	TArray<FSkEdPickItem> Items;
 	TAttribute<FString> Current;
 	uint32 Ring = 0xC9A24A;
-	uint32 Inner = 0x3A5AA8;
-	uint32 Outer = 0x0F1D4D;
+	uint32 Inner = 0x6A3FB0;
+	uint32 Outer = 0x140A38;
 	FOnPick OnPickDelegate;
 	TSharedPtr<SComboButton> Combo;
 };

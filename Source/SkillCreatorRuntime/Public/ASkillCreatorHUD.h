@@ -105,6 +105,8 @@ public:
 
     // ── 面板開關 API（PlayerController 呼叫）────────────────────────
     void TogglePlayerPanelNow();        // 不經轉場直接開關（大轉場遮滿時呼叫）
+    // 死亡時呼叫：背包、裝備、任務日誌、T 面板、地圖、箱子、加工、法術組…所有開著的面板立刻收起（不播動畫），並恢復視角輸入
+    void CloseAllPanels();
     void TogglePlayerPanel();           // T 鍵（原 G 鍵，2026-06-26 改綁，見 plan-physical-item.md G-0）
     void ToggleMap();                   // M 鍵：地圖（UI 專用輸入模式＋游標；2026-12-27）
     void ToggleInventoryAndEquipment(); // R 鍵：物品欄 + 裝備欄同時開關

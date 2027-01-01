@@ -84,12 +84,12 @@ TSharedRef<SWidget> SSkEdIconSelect::BuildMenu()
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				SNew(SSkEdIcon).Key(Item.IconKey).Glyph(Item.Glyph.IsEmpty() ? Item.Label.Left(1) : Item.Glyph).Size(44.f)
-					.Ring(bOn ? 0xFFE38A : 0xC9A24A).Inner(Inner).Outer(Outer).bGlowHover(false)
+					.Ring(bOn ? 0xFFC9A0 : 0xE08A52).Inner(Inner).Outer(Outer).bGlowHover(false)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
 			[
 				SNew(STextBlock).Text(FText::FromString(Item.Label)).Font(Font(11))
-					.ColorAndOpacity(FSlateColor(Rgb(bOn ? 0xFFE38A : 0xE8EEFF)))
+					.ColorAndOpacity(FSlateColor(Rgb(bOn ? 0xFFC9A0 : 0xF0E6FF)))
 					.Justification(ETextJustify::Center)
 			];
 		if (!bNoSub && !Item.Sub.IsEmpty())
@@ -115,10 +115,6 @@ TSharedRef<SWidget> SSkEdIconSelect::BuildMenu()
 			[Cell];
 		Grid->AddSlot(I % Cols, I / Cols)[Button];
 	}
-	// 外框：金邊深藍圓角（疊兩層圓角筆刷）
-	return SNew(SBorder).BorderImage(RoundBrush(18.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(2.f)
-		[
-			SNew(SBorder).BorderImage(RoundBrush(16.f)).BorderBackgroundColor(Rgb(0x16275F, 0.98f)).Padding(FMargin(12.f, 8.f))
-				[Grid]
-		];
+	// 外框：Style A 浮動框（深靛底＋橘粉邊＋如意收筆）
+	return StylePopupFrame(Grid, 18.f, FMargin(12.f, 8.f));
 }

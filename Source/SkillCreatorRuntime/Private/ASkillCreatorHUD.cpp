@@ -262,6 +262,24 @@ void ASkillCreatorHUD::ToggleShapeMenu()       { if (ShapeMenuPanel) { SetPanelO
 //  ‧其他面板（R 背包與裝備、V 技能組、N 形狀選單、Shift 加工、Y 藥水袋）：遊戲加介面——游標出現、能點面板，
 //    鍵盤照常到玩家控制器（能走路、再按同一個鍵就能關），但滑鼠移動不轉鏡頭（暫停視角輸入）。
 //  ‧沒有面板開著：只給遊戲、游標隱藏、滑鼠鎖定轉鏡頭。
+void ASkillCreatorHUD::CloseAllPanels()
+{
+    UUserWidget* const All[] = { PlayerPanel, ShapeMenuPanel, SpellGroupPanel, InventoryPanel, EquipmentPanel, MapPanel, QuestLogPanel,
+                                 DebugPaintPanel, ChestPanel, CraftingPanel };
+    int32 NClosed = 0;
+    for (UUserWidget* P : All)
+    {
+        if (!P) continue;
+        const ESlateVisibility V = P->GetVisibility();
+        if (V == ESlateVisibility::Collapsed || V == ESlateVisibility::Hidden) continue;
+        UWidget* Main = GetMainPanel(P);
+        Anim.SnapClose(Main ? Main : P, P);
+        ++NClosed;
+    }
+    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] CloseAllPanels：收起 %d 個面板"), NClosed);
+    ApplyModalInputMode();   // 放掉「面板開著時暫停視角輸入」的那一次計數
+}
+
 void ASkillCreatorHUD::ApplyModalInputMode()
 {
     APlayerController* PC = GetOwningPlayerController();

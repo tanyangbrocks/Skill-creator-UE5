@@ -316,10 +316,78 @@ void SSkEdPanel::RebuildToasts()
 	}
 }
 
+// [TextFit] 走一遍元件樹，找 STextBlock：①想要的大小比實際分到的大（被擠壓或截斷）②超出最近的外框（SBorder／SButton）
+// ③外框裡只有這一段文字，但中心與外框中心差超過 4px（歪掉）。每 4 秒跑一次，每種問題只記一次。
+namespace
+{
+	void TextFitVisit(SWidget& W, const SWidget* Frame, int32 Depth, TSet<FString>& Seen, int32& Budget, TMap<const SWidget*, int32>& TextCount)
+	{
+		if (Depth > 60 || Budget <= 0) { return; }
+		const FName Type = W.GetType();
+		const bool bFrame = Type == FName("SBorder") || Type == FName("SButton");
+		if (Type == FName("STextBlock"))
+		{
+			const FGeometry G = W.GetTickSpaceGeometry();
+			const FVector2D Sz = G.GetAbsoluteSize(), Pos = G.GetAbsolutePosition(), Des = W.GetDesiredSize() * G.Scale;
+			const FString Txt = StaticCastSharedRef<STextBlock>(W.AsShared()).Get().GetText().ToString().Left(20);
+			if (Sz.X > 1.0 && Sz.Y > 1.0 && !Txt.IsEmpty())
+			{
+				auto Log = [&](const TCHAR* Kind, double A, double B)
+				{
+					const FString Key = FString::Printf(TEXT("%s|%s|%.0f|%.0f"), Kind, *Txt, Sz.X, Sz.Y);
+					if (Seen.Contains(Key)) { return; }
+					Seen.Add(Key); --Budget;
+					UE_LOG(LogTemp, Warning, TEXT("[TextFit] %s：「%s」文字區 %.0fx%.0f 想要 %.0fx%.0f 位置(%.0f,%.0f) 數值 %.1f／%.1f"), Kind, *Txt, Sz.X, Sz.Y, Des.X, Des.Y, Pos.X, Pos.Y, A, B);
+				};
+				if (Des.X > Sz.X + 1.5 || Des.Y > Sz.Y + 1.5) { Log(TEXT("被擠壓或截斷"), Des.X - Sz.X, Des.Y - Sz.Y); }
+				if (Frame)
+				{
+					const FGeometry FG = Frame->GetTickSpaceGeometry();
+					const FVector2D FS = FG.GetAbsoluteSize(), FP = FG.GetAbsolutePosition();
+					const double OL = FP.X - Pos.X, OR = Pos.X + Sz.X - (FP.X + FS.X), OT = FP.Y - Pos.Y, OB = Pos.Y + Sz.Y - (FP.Y + FS.Y);
+					if (OL > 1.5 || OR > 1.5 || OT > 1.5 || OB > 1.5) { Log(TEXT("超出外框"), FMath::Max(OL, OR), FMath::Max(OT, OB)); }
+					else if (TextCount.FindRef(Frame) == 1)
+					{
+						const double Dx = (Pos.X + Sz.X * 0.5) - (FP.X + FS.X * 0.5), Dy = (Pos.Y + Sz.Y * 0.5) - (FP.Y + FS.Y * 0.5);
+						if (FMath::Abs(Dx) > 4.0 * G.Scale || FMath::Abs(Dy) > 4.0 * G.Scale) { Log(TEXT("沒在外框中央"), Dx, Dy); }
+					}
+				}
+			}
+		}
+		if (FChildren* Ch = W.GetChildren())
+		{
+			for (int32 I = 0; I < Ch->Num(); ++I) { TextFitVisit(const_cast<SWidget&>(Ch->GetChildAt(I).Get()), bFrame ? &W : Frame, Depth + 1, Seen, Budget, TextCount); }
+		}
+	}
+	void TextFitCount(const SWidget& W, const SWidget* Frame, int32 Depth, TMap<const SWidget*, int32>& Count)
+	{
+		if (Depth > 60) { return; }
+		const FName Type = W.GetType();
+		if (Type == FName("STextBlock") && Frame) { Count.FindOrAdd(Frame)++; }
+		const bool bFrame = Type == FName("SBorder") || Type == FName("SButton");
+		if (FChildren* Ch = const_cast<SWidget&>(W).GetChildren())
+		{
+			for (int32 I = 0; I < Ch->Num(); ++I) { TextFitCount(Ch->GetChildAt(I).Get(), bFrame ? &W : Frame, Depth + 1, Count); }
+		}
+	}
+}
+
 EActiveTimerReturnType SSkEdPanel::PanelTimer(double, float Dt)
 {
 	const double Now = FSkEdDocument::Now();
 	TickAnimations(Now, Dt);
+	{
+		static double LastAudit = 0.0;
+		static TSet<FString> Seen;
+		if (Now - LastAudit > 4.0)
+		{
+			LastAudit = Now;
+			int32 Budget = 60;
+			TMap<const SWidget*, int32> Count;
+			TextFitCount(*this, nullptr, 0, Count);
+			TextFitVisit(*this, nullptr, 0, Seen, Budget, Count);
+		}
+	}
 	Doc->Toasts.RemoveAll([Now](const FSkEdToast& T) { return T.Expire <= Now; });
 	RebuildToasts();
 	if (PendingModal.IsValid() && ModalHolder.IsValid())
@@ -1031,7 +1099,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				return FMargin(std::max(DiceRight + 20.f, (DiceRight + MidLeft) * 0.5f - 17.f), 0.f, 0.f, 0.f);
 			}))
 			[
-				SNew(SSkEdIconSelect).Items(FormItems).Current_Lambda([D]() { return PanelText(D->Graph.Form); }).Size(34.f).bGlass(true).NoSub(true)
+				SNew(SSkEdIconSelect).Items(FormItems).Current_Lambda([D]() { return PanelText(D->Graph.Form); }).Size(34.f).NoSub(true)
 					.DynTip_Lambda([D]() { return FString::Printf(TEXT("形態：%s（點擊切換）"), D->Graph.Form == "Declare" ? TEXT("宣告（有反應窗口，MP ×1.0）") : D->Graph.Form == "Passive" ? TEXT("被動（持續生效，MP ×1.5）") : TEXT("瞬發（立刻結算，MP ×0.8）")); })
 					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([D](const FString& V) { D->Graph.Form = SkEd::ToStd(V); D->Commit(); }))
 			]
@@ -1134,11 +1202,22 @@ void SSkEdPanel::RebuildInspector()
 	Doc->EnsureCaches();
 	TSharedPtr<FSkEdDocument> D = Doc;
 	RightDyn->ClearChildren();
+	if (RightTop.IsValid())
+	{
+		RightTop->ClearChildren();
+		// 最高解鎖（示意圖：圓章右側第一行）
+		RightTop->AddSlot().AutoHeight().Padding(0.f, 4.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f)[R5Icon(TEXT("A_R5_ui_mountain"), TEXT(""), 20.f)]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(D->Graph, D->Catalog)))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xEADCFB)))]
+			];
+	}
 
 	// MP 消耗：最大消耗 MP 的圖示（點開看各 MP 的分攤）＋基礎 MP 輸入
 	const std::vector<SkEd::MpEntry> Mp = SkEd::MpList(D->Graph, D->Catalog);
 	const FString TopKey = Mp.empty() ? FString() : FString(TEXT("mana:")) + PanelText(Mp.front().Key);
-	RightDyn->AddSlot().AutoHeight().Padding(0.f, 6.f)
+	RightTop->AddSlot().AutoHeight().Padding(0.f, 4.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
@@ -1163,14 +1242,11 @@ void SSkEdPanel::RebuildInspector()
 									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)[SNew(STextBlock).Text(PanelFText(FString::SanitizeFloat(E.Value))).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(0xFFE9A8)))]
 								];
 						}
-						return SNew(SBorder).BorderImage(RoundBrush(10.f)).BorderBackgroundColor(Rgb(0xE08A52)).Padding(1.f)
-							[
-								SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(0x120A2C, 0.96f)).Padding(FMargin(10.f, 8.f))[SNew(SBox).MinDesiredWidth(190.f)[V]]
-							];
+						return SkEdUI::StylePopupFrame(SNew(SBox).MinDesiredWidth(190.f)[V], 12.f, FMargin(10.f, 8.f));
 					})
 					.ButtonContent()
 					[
-						SNew(SSkEdIcon).Key(TopKey).Glyph(TEXT("◆")).Size(30.f)
+						SNew(SSkEdIcon).Key(TopKey).Glyph(TEXT("◆")).Size(26.f)
 							.Tip(Mp.empty() ? FString(TEXT("還沒有指定 MP 類型")) : FString::Printf(TEXT("最大消耗：%s（點開看各 MP）"), *PanelText(Mp.front().Name)))
 					]
 			]
@@ -1178,7 +1254,7 @@ void SSkEdPanel::RebuildInspector()
 			+ SHorizontalBox::Slot().FillWidth(1.f)[SNullWidget::NullWidget]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				SNew(SSkEdNumBox).Value(FString::FromInt(D->Graph.BaseMp)).Hint(TEXT("0～9999")).Width(82.f)
+				SNew(SSkEdNumBox).Value(FString::FromInt(D->Graph.BaseMp)).Hint(TEXT("0～9999")).Width(64.f)
 					.OnCommit(SSkEdNumBox::FOnText::CreateLambda([D](const FString& V) { D->Graph.BaseMp = FMath::Clamp(FCString::Atoi(*V), 0, 9999); D->Commit(); }))
 			]
 		];
@@ -1187,7 +1263,7 @@ void SSkEdPanel::RebuildInspector()
 	for (const SkEd::Node& N : D->Graph.Nodes) { if (N.Kind == "Energy" && N.Mana.empty()) bNoMana = true; }
 	if (bNoMana)
 	{
-		RightDyn->AddSlot().AutoHeight().Padding(0.f, 4.f)
+		RightTop->AddSlot().AutoHeight().Padding(0.f, 4.f)
 			[
 				SNew(STextBlock).Text(PanelFText(TEXT("△ 有能量圖騰未指定 MP"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xFFD84A)))
 			];
@@ -1208,7 +1284,7 @@ void SSkEdPanel::RebuildInspector()
 	if (Errors > 0) Mark(TEXT("✗"), 0xFF8A8A, FString::FromInt(Errors)); else Mark(TEXT("✓"), 0x6FF0A0, FString());
 	if (Warnings > 0) Mark(TEXT("△"), 0xFFD84A, FString::FromInt(Warnings));
 	Status->AddSlot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(Errors ? TEXT("有錯誤") : Warnings ? TEXT("有警告") : TEXT("沒有錯誤"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xCFE0FF)))];
-	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f)[Status];
+	RightTop->AddSlot().AutoHeight().Padding(0.f, 4.f)[Status];
 
 	// 摘要
 	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
@@ -1232,7 +1308,9 @@ void SSkEdPanel::RebuildInspector()
 	{
 		RightDyn->AddSlot().AutoHeight().Padding(FMargin(static_cast<float>(Line.first) * 14.f, 1.f, 0.f, 1.f))
 			[
-				SNew(STextBlock).Text(PanelFText(PanelText(Line.second))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xE2DAF2))).AutoWrapText(true)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(0.f, 3.f, 6.f, 0.f)[SNew(STextBlock).Text(PanelFText(TEXT("◆"))).Font(Font(8)).ColorAndOpacity(FSlateColor(Rgb(0xFFA564)))]   // 示意圖的橘色菱形項目符號
+				+ SHorizontalBox::Slot().FillWidth(1.f)[SNew(STextBlock).Text(PanelFText(PanelText(Line.second))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xE2DAF2))).AutoWrapText(true)]
 			];
 	}
 }
@@ -1241,6 +1319,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 {
 	TSharedPtr<FSkEdDocument> D = Doc;
 	RightDyn = SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible);
+	RightTop = SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible);
 	// 原型 #right{pointer-events:none}、子元素才收滑鼠：空白處的點擊要穿透到畫布
 	return SAssignNew(RightRoot, SBox).WidthOverride(RightWidth).Visibility(EVisibility::SelfHitTestInvisible)
 		[
@@ -1251,7 +1330,12 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 			+ SOverlay::Slot()
 			[
 				SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)[SNew(SSkEdApBadge).Document(D)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(18.f, 6.f, 18.f, 0.f)
+				[
+					SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)   // 示意圖：圓章在左，右邊疊「最高解鎖／MP 消耗／錯誤狀態」三行
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SSkEdApBadge).Document(D)]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)[RightTop.ToSharedRef()]
+				]
 				+ SVerticalBox::Slot().FillHeight(1.f).Padding(18.f, 0.f, 18.f, 0.f)
 				[
 					SNew(SScrollBox).ScrollBarVisibility(EVisibility::Collapsed).Visibility(EVisibility::SelfHitTestInvisible)

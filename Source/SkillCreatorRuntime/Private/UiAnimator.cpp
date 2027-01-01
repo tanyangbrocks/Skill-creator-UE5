@@ -56,6 +56,20 @@ void FUiAnimator::Play(UWidget* W, UWidget* OwnerW, bool bShow, EUiAnimKind Kind
     Items.Add(It);
 }
 
+void FUiAnimator::SnapClose(UWidget* W, UWidget* OwnerW)
+{
+    if (!OwnerW) OwnerW = W;
+    if (!OwnerW) return;
+    Items.RemoveAll([OwnerW](const FItem& I) { return I.Owner.Get() == OwnerW; });
+    if (W)
+    {
+        W->SetRenderTranslation(FVector2D::ZeroVector);
+        W->SetRenderScale(FVector2D(1.f, 1.f));
+        W->SetRenderOpacity(1.f);
+    }
+    OwnerW->SetVisibility(ESlateVisibility::Collapsed);
+}
+
 void FUiAnimator::Tick(float Dt)
 {
     for (int32 i = Items.Num() - 1; i >= 0; --i)

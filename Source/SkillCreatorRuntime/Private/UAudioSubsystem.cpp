@@ -13,6 +13,8 @@
 #include "Quartz/QuartzSubsystem.h"
 #include "Quartz/AudioMixerClockHandle.h"
 #include "Sound/QuartzQuantizationUtilities.h"
+#include "Containers/Ticker.h"
+#include "AudioDevice.h"
 
 namespace
 {
@@ -268,7 +270,9 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
     }
     // 用 CreateSound2D（不自動播放）再決定怎麼播。原本 SpawnSound2D（建立即播）再 FadeIn，FadeIn 會讓聲音「重新開始」，
     // 第一次播放被中止而觸發播完事件 → 清單誤判「播完一首」→ 又呼叫 PlayMusic，造成每 2～4 秒換一首、從頭重播（2027-01-01 log 實證）。
-    UAudioComponent* Comp = UGameplayStatics::CreateSound2D(World, Sound, FadeSec > 0.f ? 0.f : Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
+    // 2027-01-02 使用者回報選角／選世界／草原都沒聽到音樂，但 log 的播放進度有在跑、元件 OK：懷疑「從音量 0 開始淡入」的元件被當成聽不見而不出聲。
+    // 改成一律以目標音量直接開始播（不再淡入；舊曲的淡出照舊），並在播放後 0.5／2／5 秒記 [AudioDiag] 元件實際狀態。
+    UAudioComponent* Comp = UGameplayStatics::CreateSound2D(World, Sound, Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
     if (Comp)
     {
         if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
@@ -277,9 +281,26 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         AttachRestartWatch(Comp, Id.ToString());
         // 2027-01-01 測試：每首 60 秒的草原清單每 1.3～2.7 秒就被回報「播完」、接下一首（405 次），而 FadeIn 時長正好 1.5 秒，
         // 懷疑 FadeIn 對這種「一開始音量 0」的元件會提早結束。清單音樂改成 Play() 後用 AdjustVolume 漸入；淡入本身不受影響。
-        if (FadeSec > 0.f && Entry->bPlaylist) { Comp->Play(); Comp->AdjustVolume(FadeSec, Vol); }
-        else if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
-        else Comp->Play();
+        Comp->Play();
+        {
+            TWeakObjectPtr<UAudioComponent> WeakC(Comp);
+            const FString IdStr = Id.ToString();
+            for (const float Delay : { 0.5f, 2.f, 5.f })
+            {
+                FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakC, IdStr, Delay](float) -> bool
+                {
+                    const UAudioComponent* C = WeakC.Get();
+                    if (!C) { UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放後 %.1fs：元件已不存在"), *IdStr, Delay); return false; }
+                    const USoundBase* S = C->Sound;
+                    const USoundClass* SC = C->SoundClassOverride ? C->SoundClassOverride.Get() : (S ? S->GetSoundClass() : nullptr);
+                    FAudioDevice* Dev = GEngine ? GEngine->GetMainAudioDeviceRaw() : nullptr;
+                    UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放後 %.1fs：播放中=%d 音量倍率=%.2f 音高=%.2f 音檔=%s 長度=%.1fs 循環=%d｜SoundClass=%s 音量=%.2f｜裝置靜音=%d 主音量=%.2f"),
+                        *IdStr, Delay, C->IsPlaying() ? 1 : 0, C->VolumeMultiplier, C->PitchMultiplier, S ? *S->GetName() : TEXT("NULL"), S ? S->GetDuration() : 0.f, S && S->IsLooping() ? 1 : 0,
+                        SC ? *SC->GetName() : TEXT("無"), SC ? SC->Properties.Volume : -1.f, (Dev && Dev->IsAudioDeviceMuted()) ? 1 : 0, Dev ? Dev->GetTransientPrimaryVolume() : -1.f);
+                    return false;
+                }), Delay);
+            }
+        }
         GMusicStartTime = FPlatformTime::Seconds();
         GMusicDuration = Sound->GetDuration();
     }

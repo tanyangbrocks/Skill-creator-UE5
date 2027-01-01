@@ -7,6 +7,8 @@
 #include "Engine/UserInterfaceSettings.h"
 #include "GameFramework/GameUserSettings.h"
 #include "EngineUtils.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/LineBatchComponent.h"
 #include "AudioDevice.h"
 #include "Blueprint/UserWidget.h"
 #include "HAL/IConsoleManager.h"
@@ -269,6 +271,11 @@ void UStutterDiagSubsystem::FlushWindow(double Now)
                         {
                             Meshes += FString::Printf(TEXT("[骨架 %s]"), SK->GetSkeletalMeshAsset() ? *SK->GetSkeletalMeshAsset()->GetName() : TEXT("無網格"));
                         }
+                        else if (!C->IsA<UCapsuleComponent>() && !C->IsA<ULineBatchComponent>())
+                        {
+                            const FVector Sz = C->Bounds.BoxExtent * 2.f;   // 2027-01-02 方塊來源追查：其他類型的可見元件（RealtimeMesh、ProceduralMesh…）也列出類別與大小
+                            Meshes += FString::Printf(TEXT("[其他 %s 類別=%s 尺寸(%.0f,%.0f,%.0f)cm]"), *C->GetName(), *C->GetClass()->GetName(), Sz.X, Sz.Y, Sz.Z);
+                        }
                     }
                     if (Meshes.IsEmpty()) continue;
                     const FVector L = A->GetActorLocation();
@@ -284,11 +291,11 @@ void UStutterDiagSubsystem::FlushWindow(double Now)
                         if (!C || !C->IsVisible()) continue;
                         const UStaticMeshComponent* SM = Cast<UStaticMeshComponent>(C);
                         const USkeletalMeshComponent* SK = Cast<USkeletalMeshComponent>(C);
-                        if (!SM && !SK) continue;
+                        if (!SM && !SK && (C->IsA<UCapsuleComponent>() || C->IsA<ULineBatchComponent>())) continue;   // 其他類型（RealtimeMesh 等）也列，方塊來源追查
                         ++NOwn;
                         const FVector RL = C->GetComponentLocation() - P->GetActorLocation();
                         Own += FString::Printf(TEXT("[%s 類別=%s 網格=%s 縮放%.2f 相對位置(%.0f,%.0f,%.0f) 材質%d 碰撞=%d]"), *C->GetName(), *C->GetClass()->GetName(),
-                            SM ? (SM->GetStaticMesh() ? *SM->GetStaticMesh()->GetName() : TEXT("無")) : (SK->GetSkeletalMeshAsset() ? *SK->GetSkeletalMeshAsset()->GetName() : TEXT("無")),
+                            SM ? (SM->GetStaticMesh() ? *SM->GetStaticMesh()->GetName() : TEXT("無")) : (SK ? (SK->GetSkeletalMeshAsset() ? *SK->GetSkeletalMeshAsset()->GetName() : TEXT("無")) : *C->GetClass()->GetName()),
                             C->GetComponentScale().X, RL.X, RL.Y, RL.Z, C->GetNumMaterials(), static_cast<int32>(C->GetCollisionEnabled()));
                     }
                     UE_LOG(LogTemp, Log, TEXT("[PawnCompDiag] 玩家身上可見網格元件 %d 個：%s"), NOwn, *Own);

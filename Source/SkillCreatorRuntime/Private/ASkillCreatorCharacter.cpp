@@ -1055,9 +1055,18 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
         Amount, Final, HpBefore, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetActorLocation().Z, GetVelocity().Z, (int32)GetCharacterMovement()->MovementMode);
     OnHpChanged.Broadcast(CurrentHp);
 
+    // 跳出的傷害數字：持續傷害（脫水、飢餓、中毒…）每次只有 0.1～0.5，原本每次都跳一個 %.0f 的「0」（顯示與實際扣血對不上），
+    // 一秒跳十幾個。小於 1 的傷害先累積，滿 1 點才跳一個（顯示累積值），數字加總＝實際扣的血。
+    static float PendingDamageNumber = 0.f;
     if (Final > 0.f)
-        AFloatingDamageActor::Spawn(GetWorld(),
-            GetActorLocation() + FVector(0.f, 0.f, 50.f), Final);
+    {
+        PendingDamageNumber += Final;
+        if (Final >= 1.f || PendingDamageNumber >= 1.f)
+        {
+            AFloatingDamageActor::Spawn(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 50.f), PendingDamageNumber);
+            PendingDamageNumber = 0.f;
+        }
+    }
 
     if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())

@@ -75,7 +75,7 @@ public:
 	void Construct(const FArguments& InArgs) { Doc = InArgs._Document; }
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
-	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(120.0, 100.0); }
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100.0, 84.0); }
 
 private:
 	TSharedPtr<FSkEdDocument> Doc;
