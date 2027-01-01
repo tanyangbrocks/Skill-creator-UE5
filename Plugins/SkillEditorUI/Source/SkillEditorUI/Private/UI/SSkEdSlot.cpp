@@ -40,6 +40,7 @@ namespace
 	// ExprChoice.Key → 圖示 key（見原型 CALC 與 ICON 表）
 	FString CalcIconKey(const std::string& Key)
 	{
+		if (Key.rfind("rune:", 0) == 0) return SlotStr(Key);   // 符文：key＝"rune:<Id>"，還沒有專屬圖示時圖示元件會退回顯示名稱第一個字
 		if (Key == "self") return TEXT("calc:selfent");
 		if (Key == "nearest") return TEXT("calc:nearest");
 		if (Key == "logic") return TEXT("calc:logic");
@@ -55,7 +56,7 @@ namespace
 		if (K == "comp") return FString(TEXT("comp:")) + SlotStr(Value);
 		if (K == "attr") return FString(TEXT("attr:")) + SlotStr(Value);
 		if (K == "st") return FString(TEXT("st:")) + SlotStr(Value);
-		return FString();
+		return FString();   // 符文的選項暫時沒有專屬圖示（選單用名稱）
 	}
 }
 
@@ -332,6 +333,23 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 	if (K == "comp")
 	{
 		return Row({ Icon(TEXT("calc:comp"), TEXT("座標分量")), Fld(0), SubAt(0) });
+	}
+	if (K == "rune")
+	{
+		// 符文：圖示（或名稱第一個字）＋它的參數欄位（選單、文字、數字）依序排開；符文沒有子刻印槽
+		TSharedRef<SHorizontalBox> H = SNew(SHorizontalBox);
+		// 六角形徽記，顏色＝這個符文算出的型別色（與槽框色一致）
+		const uint32 RuneRgb = BorderRgb(SkEd::TypeOf(X));
+		H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)
+		[
+			SNew(SSkEdIcon).Key(FString(TEXT("rune:")) + SlotStr(X->Name)).Glyph(SlotStr(SkEd::KindLabel(*X)).Left(1)).Size(24.f)
+				.Ring(RuneRgb).Inner(RuneRgb).Outer(0x0B1640).IconRgb(0xFFF8E0).bGlowHover(false).bHex(true).Tip(SlotStr(SkEd::ExprText(X)))
+		];
+		for (size_t I = 0; I < Fields.size(); ++I)
+		{
+			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)[Fld(I)];
+		}
+		return H;
 	}
 	if (K == "selfent" || K == "nearest")
 	{

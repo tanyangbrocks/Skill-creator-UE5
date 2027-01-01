@@ -8,6 +8,7 @@
 //
 // 分組                      檔案                    綁定的注入函式
 //   實體                    SpellHostEntity.cpp     EntityQuery；Runner：OnEntityDamage / OnEntityMove
+//   符文                    SpellHostRunes.cpp      RuneQueryFn、EntityCandidatesFn、SelfEntityIdFn、ProjectileCountFn
 //   空間                    SpellHostSpatial.cpp    RaycastQuery、FocalPointQuery、AnchorAction、RollbackAction
 //   數值                    SpellHostStats.cpp      PlayerStatsQuery、BattleStatFn、TookDamageThisTickFn；Runner：OnMpRefund
 //   訊號                    SpellHostSignals.cpp    HasSignalFn、BroadcastFn（＋每幀清空）
@@ -52,6 +53,10 @@ namespace SpellHost
     void DamageEntity(const FSpellHostEnv& Env, int32 EntityId, float Damage,
                       ESkillElementType Elem = ESkillElementType::None, FName ManaTypeKey = NAME_None);        // Runner.OnEntityDamage
     void MoveEntity(const FSpellHostEnv& Env, int32 EntityId, const FVector& NewPos); // Runner.OnEntityMove
+
+    // ── 符文（2026-01-01）──────────────────────────────────
+    // 自己的實體 Id、「任意」的候選實體、投射物數量、符文提供者（SpellHostRunes.cpp）
+    void BindRunes(FExecutionContext& Ctx, const FSpellHostEnv& Env);
 
     // ── 空間 ───────────────────────────────────────────────
     void BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env);

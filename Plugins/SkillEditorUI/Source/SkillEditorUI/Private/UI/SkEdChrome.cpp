@@ -115,9 +115,10 @@ void SSkEdSwitch::Construct(const FArguments& InArgs)
 {
 	LabelA = InArgs._LabelA;
 	LabelB = InArgs._LabelB;
+	LabelC = InArgs._LabelC;
 	Value = InArgs._Value;
 	OnPickDelegate = InArgs._OnPick;
-	Knob = Value.Get(0) == 1 ? 1.f : 0.f;
+	Knob = static_cast<float>(FMath::Clamp(Value.Get(0), 0, LabelC.IsEmpty() ? 1 : 2));
 	SetCursor(EMouseCursor::Hand);
 }
 
@@ -129,7 +130,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const double Now = FSkEdDocument::Now();
 	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastPaint));
 	LastPaint = Now;
-	const float Target = Value.Get(0) == 1 ? 1.f : 0.f;
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;   // 兩段（圖騰｜刻印）或三段（圖騰｜刻印｜符文）
+	const float Target = static_cast<float>(FMath::Clamp(Value.Get(0), 0, Segs - 1));
 	Knob += (Target - Knob) * FMath::Min(1.f, Dt / 0.09f);   // 約 0.24 秒滑到位
 	if (FMath::Abs(Target - Knob) < 0.002f) Knob = Target;
 	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
@@ -154,8 +156,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
 	P.Next();
 	// 旋鈕
-	const float KnobW = W * 0.5f - 4.f;
-	const float KnobX = 4.f + Knob * (W * 0.5f - 4.f + (Knob > 0.f ? 0.f : 0.f));
+	const float KnobW = (W - 8.f) / static_cast<float>(Segs);                       // 兩段時與原本相同（W/2 − 4）
+	const float KnobX = 4.f + Knob * (Segs > 1 ? (W - 8.f - KnobW) / static_cast<float>(Segs - 1) : 0.f);
 	if (bImg)
 	{
 		P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.18f));   // 旋鈕外的暖光
@@ -173,9 +175,12 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	}
 	P.Next();
 	// 文字
-	const bool bRight = Value.Get(0) == 1;
-	P.TextCentered(FVector2D(W * 0.25f, H * 0.5f), LabelA, Font(15, true), bRight ? Rgb(0x8B95AD) : Rgb(0xFFF1C9));
-	P.TextCentered(FVector2D(W * 0.75f, H * 0.5f), LabelB, Font(15, true), bRight ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	const int32 Cur = FMath::Clamp(Value.Get(0), 0, Segs - 1);
+	const FString* Labels[3] = { &LabelA, &LabelB, &LabelC };
+	for (int32 I = 0; I < Segs; ++I)
+	{
+		P.TextCentered(FVector2D(W * (static_cast<float>(I) + 0.5f) / static_cast<float>(Segs), H * 0.5f), *Labels[I], Font(15, true), I == Cur ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	}
 	return P.Layer + 1;
 }
 
@@ -186,7 +191,8 @@ FReply SSkEdSwitch::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 		return FReply::Unhandled();
 	}
 	const FVector2D L = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
-	OnPickDelegate.ExecuteIfBound(L.X < MyGeometry.GetLocalSize().X * 0.5 ? 0 : 1);
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;
+	OnPickDelegate.ExecuteIfBound(FMath::Clamp(FMath::FloorToInt(static_cast<float>(L.X / MyGeometry.GetLocalSize().X * Segs)), 0, Segs - 1));
 	return FReply::Handled();
 }
 
@@ -204,22 +210,42 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	const float T = static_cast<float>(FSkEdDocument::Now());
 	const FVector2D C(S.X * 0.5, 4.0 + 33.5);
 	const float R = 33.5f;   // 67px 圓
-	P.Disc(C, R + 12.f, Rgb(0xFFD678, 0.07f));
-	P.Disc(C, R + 6.f, Rgb(0xFFD678, 0.12f));
-	P.Disc(C, R + 3.f, Rgb(0xC9A24A));
-	P.Disc(C, R, Rgb(0x0F1D4D, 0.78f));
-	P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x3A5AA8, 0.4f));
+	// Style A 能力點圓章：紫色火環（A_orb_ring_v2，圓環半徑約佔圖寬 0.40）＋星點；沒有貼圖才退回舊的棕環
+	const FSlateBrush* OrbRing = SkEdUI::StylePart(TEXT("A_orb_ring_v2"));
+	const FSlateBrush* OrbStars = SkEdUI::StylePart(TEXT("A_orb_stars_v1"));
+	if (OrbRing)
+	{
+		P.Disc(C, R + 10.f, Rgb(0xB060E0, 0.10f));
+		P.Disc(C, R + 4.f, Rgb(0xC070D0, 0.16f));
+		P.Disc(C, R + 1.f, Rgb(0x4A2A8A));
+		P.Disc(C, R, Rgb(0x140A38, 0.9f));
+		P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x6A3FB0, 0.4f));
+		const float Sz = (R + 2.f) / 0.40f;
+		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(0.85f, 0.55f, 1.f, 1.f));
+		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(1.f, 0.7f, 0.5f, 0.55f));
+		if (OrbStars) { P.Image(C - FVector2D(R, R), FVector2D(R * 2.f, R * 2.f), OrbStars, FLinearColor(1.f, 1.f, 1.f, 0.55f)); }
+		P.Rect(FVector2D(C.X - 0.5, C.Y - R - 10.f), FVector2D(1.f, 2.f * (R + 10.f)), Rgb(0xFFC9A0, 0.35f));   // 十字準星
+		P.Rect(FVector2D(C.X - R - 10.f, C.Y - 0.5), FVector2D(2.f * (R + 10.f), 1.f), Rgb(0xFFC9A0, 0.35f));
+	}
+	else
+	{
+	P.Disc(C, R + 12.f, Rgb(0xFF9A5C, 0.07f));
+	P.Disc(C, R + 6.f, Rgb(0xFF9A5C, 0.12f));
+	P.Disc(C, R + 3.f, Rgb(0xE08A52));
+	P.Disc(C, R, Rgb(0x1A0E3E, 0.78f));
+	P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x6A3FB0, 0.4f));
+	}
 	// 外環：虛線，24 秒轉一圈（半徑 R+5）
 	const float Rot = T * 6.2831853f / 24.f;
 	for (int K = 0; K < 36; ++K)
 	{
 		const float A0 = Rot + static_cast<float>(K) / 36.f * 6.2831853f;
 		TArray<FVector2f> Seg = { FVector2f(C.X + (R + 5.f) * std::cos(A0), C.Y + (R + 5.f) * std::sin(A0)), FVector2f(C.X + (R + 5.f) * std::cos(A0 + 0.09f), C.Y + (R + 5.f) * std::sin(A0 + 0.09f)) };
-		P.Lines(Seg, Rgb(0xFFE196, 0.6f), 1.f);
+		P.Lines(Seg, Rgb(0xFFC9A0, 0.6f), 1.f);
 	}
-	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF1C4));
-	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xE8D29A));
-	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xCFE0FF));
+	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF2DC));
+	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xF4C7A0));
+	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xEADCFB));
 	return P.Layer + 1;
 }
 
@@ -232,10 +258,10 @@ int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometr
 	const FVector2D S = AllottedGeometry.GetLocalSize();
 	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
 	TArray<FSlateGradientStop> Stops;
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(235, 244, 255, 0.f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.14, 0.0), C(225, 238, 255, 0.14f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.28, 0.0), C(220, 234, 255, 0.3f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X, 0.0), C(210, 228, 255, 0.42f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(240, 230, 255, 0.f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.14, 0.0), C(228, 214, 250, 0.14f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.28, 0.0), C(222, 208, 248, 0.30f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X, 0.0), C(214, 198, 244, 0.40f)));
 	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Vertical);
 	return LayerId + 1;
 }
@@ -294,9 +320,9 @@ int32 SSkEdVGradient::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	const FVector2D S = AllottedGeometry.GetLocalSize();
 	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
 	TArray<FSlateGradientStop> Stops;
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(70, 112, 205, 0.62f)));
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y * 0.45), C(36, 68, 158, 0.62f)));
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y), C(18, 40, 110, 0.7f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(58, 34, 128, 0.64f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y * 0.45), C(34, 20, 88, 0.64f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y), C(18, 10, 56, 0.74f)));
 	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Horizontal);
 	return LayerId + 1;
 }
@@ -360,6 +386,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 	case EStyle::Flow: Edge = 0xD8B868; Fill = 0x0C3844; Ring = 0xD8B868; Inner = 0x6FE0C8; Outer = 0x0F4A58; break;
 	case EStyle::Calc: Edge = 0x4DE2FF; Fill = 0x0C2A44; Ring = 0x4DE2FF; Inner = 0x2F8FB5; Outer = 0x0A2A4A; break;
 	case EStyle::Mod:
+	case EStyle::Rune:   // 符文與修飾同樣用主題色（Group）當邊與底；徽記改成六角形（見下面的 SSkEdIcon.bHex）
 		Edge = Grp; Fill = ((((Grp >> 16) & 0xFF) * 4 / 10 + 0x0A * 6 / 10) << 16) | ((((Grp >> 8) & 0xFF) * 4 / 10 + 0x14 * 6 / 10) << 8) | (((Grp & 0xFF) * 4 / 10 + 0x32 * 6 / 10));
 		Ring = Grp; Inner = Grp; Outer = 0x0B1640; break;
 	default: Edge = 0x8A96B4; Fill = 0x586480; Ring = 0xC9A24A; Inner = Grp; Outer = 0x0B1640; break;   // 圖騰磚：灰藍金屬牌（原型 .pitem 150deg #8c96ac→#667189→#465069）
@@ -401,7 +428,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
-							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked)
+							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked).bHex(St == EStyle::Rune)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[

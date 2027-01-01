@@ -37,6 +37,8 @@ public:
     virtual float        HostGetHp() const = 0;
     virtual float        HostGetMp() const = 0;
     virtual float        HostGetMaxMp() const = 0;
+    // 某能量類別（MP 類型 Id）目前剩多少；Key 為 None 或施法者沒有分類型＝總 MP（技能符文「能量剩餘」讀它；2027-01-01）
+    virtual float        HostGetManaOf(FName Key) const { return HostGetMp(); }
     virtual float        HostGetMaxHpBase() const = 0;           // PlayerStatsQuery 的 hpPct 分母（SpellHostStats.cpp:19，用基礎最大生命）
     virtual void         HostTakeSelfDamage(float Amount) = 0;    // 技能的 HP 代價（:479）
     // 體力（單次／持續回復用）。沒有體力的施法者（NPC）維持預設：最大值 0、回復不做事（2026-12-28）

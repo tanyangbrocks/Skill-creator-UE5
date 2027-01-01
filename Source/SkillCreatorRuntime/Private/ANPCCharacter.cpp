@@ -1,7 +1,9 @@
 #include "ANPCCharacter.h"
+#include "StutterNote.h"
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "UChainSubsystem.h"
 #include "USpellCaster.h"
 #include "UWalletComponent.h"
@@ -680,6 +682,7 @@ void ANPCCharacter::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
 
     TickKnockback(DeltaTime);
+    ActivityHooks::TrackMovement(this, DeltaTime);   // 實體行為事件：開始移動／停下來
 
     // 材質接觸效果（2026-12-25：NPC 也吃；含臨時覆蓋）
     if (CachedVoxelWorld)
@@ -1171,6 +1174,7 @@ void ANPCCharacter::UpdateQuestMarker()
 
 void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)
 {
+    StutterNote::Event(TEXT("開始對話"));
     bTalking    = true;
     TalkPartner = Player;
     if (MemoryComp) MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("玩家走過來交談"), /*bPermanent=*/false);
@@ -1260,6 +1264,7 @@ void ANPCCharacter::HandleBrainResponse(const FNPCBrainResponse& Response)
 
     LastDialogue = Response.Dialogue;
     LastEmotion  = Response.Emotion;
+    ActivityHooks::Emit(this, TEXT("speak"));   // 實體行為事件：說話（NPC 回應到達、開口的那一刻）
 
     if (!Response.MemoryNote.IsEmpty() && MemoryComp)
         MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, Response.MemoryNote);

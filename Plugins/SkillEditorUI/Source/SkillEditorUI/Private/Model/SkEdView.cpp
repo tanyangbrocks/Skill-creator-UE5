@@ -344,12 +344,9 @@ namespace SkEd
 				Out.push_back(Name);
 			}
 		};
-		for (const Node& N : G.Nodes)
+		for (const auto& Entry : G.Contents)
 		{
-			static const std::vector<SkEd::Act> kNoActs;
-			const auto CIt = G.Contents.find(N.Id);
-			const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
-			for (const Act& A : Acts)
+			for (const Act& A : Entry.second.Actions)
 			{
 				if (A.Id == "flow_call")
 				{

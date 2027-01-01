@@ -1,8 +1,11 @@
 #include "ASkillCreatorCharacter.h"
+#include "StutterNote.h"
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "UCharacterAnimInstance.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
+#include "UWeatherSubsystem.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -644,6 +647,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             UE_LOG(LogTemp, Log, TEXT("[SurfaceDiag] 玩家tile(%d,%d,%d) 腳下與周圍地表材質:%s | %s"), SP.X, SP.Y, SP.Z, *Out, *Light);
         }
     }
+    ActivityHooks::TrackMovement(this, DeltaTime);   // 實體行為事件：開始移動／停下來
     if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 出拳播完後回到移動動畫（出拳期間 ApplyLocomotionAnim 不會覆蓋）
@@ -766,6 +770,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
     {
         TArray<FItemStack> Picked = DropMgr->TryPickupAll(this);
+        if (Picked.Num() > 0) ActivityHooks::Emit(this, TEXT("pickup"));   // 實體行為事件：撿起掉落物（一次掃描記一筆）
         for (const FItemStack& S : Picked)
         {
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
@@ -1015,12 +1020,19 @@ void ASkillCreatorCharacter::TickRegen()
 
 void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
 {
-    if (CurrentHp <= 0.f) return;
+    if (CurrentHp <= 0.f)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] TakeDirectDamage 被略過：生命已是 %.1f（傷害=%.1f）｜IsAlive=%d"), CurrentHp, Amount, IsAlive() ? 1 : 0);
+        return;
+    }
 
     // DamageShield 攔截：可能將傷害歸零或縮減
     float Final = ActionBus.DispatchPlayerDamage(Amount);
+    const float HpBefore = CurrentHp;
 
     CurrentHp = FMath::Max(0.f, CurrentHp - Final);
+    UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 受傷：原始=%.1f 護盾後=%.1f｜生命 %.1f→%.1f／上限 %.1f｜無敵=%d｜位置Z=%.0fcm 垂直速度=%.0fcm/s 移動模式=%d"),
+        Amount, Final, HpBefore, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetActorLocation().Z, GetVelocity().Z, (int32)GetCharacterMovement()->MovementMode);
     OnHpChanged.Broadcast(CurrentHp);
 
     if (Final > 0.f)
@@ -1030,14 +1042,16 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerTookDamage();
+            Sub->OnPlayerTookDamage(Final);
             Sub->OnHit.Broadcast(GetPosition(), Final, true);
         }
 
     if (CurrentHp <= 0.f)
     {
         // DeathGuard 攔截：取消死亡，保留 1 HP
-        if (ActionBus.DispatchPlayerDeath())
+        const bool bGuard = ActionBus.DispatchPlayerDeath();
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 生命歸零：DeathGuard 攔截=%d → %s｜OnCharacterDied 綁定=%d"), bGuard ? 1 : 0, bGuard ? TEXT("取消死亡保留 1 點") : TEXT("廣播死亡"), OnCharacterDied.IsBound() ? 1 : 0);
+        if (bGuard)
         {
             CurrentHp = 1.f;
             OnHpChanged.Broadcast(CurrentHp);
@@ -1182,7 +1196,9 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         }
         // Bug 2 fix: 套用特殊狀態的移速懲罰（元素 + 異常狀態合算）
         const float StatusSpeedPen = SpecialStatusComp ? SpecialStatusComp->TotalSpeedPenalty : 0.f;
-        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul);   // 情緒的移速修飾（2026-12-31）
+        float WeatherMul = 1.f;   // 天氣：降雪、暴風雪、沙塵暴變慢（只有暴露在外才算；2027-01-01）
+        if (UWorld* WWld = GetWorld()) if (const UWeatherSubsystem* WS = WWld->GetSubsystem<UWeatherSubsystem>()) WeatherMul = WS->GetMoveSpeedMul();
+        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul * WeatherMul);   // 情緒的移速修飾（2026-12-31）
         GetCharacterMovement()->MaxWalkSpeed = FinalSpeed;
         // P-15: Slippery（腳下材質）→ 地面摩擦係數（8.0 = 預設急停；0 = 完全無摩擦）
         GetCharacterMovement()->GroundFriction = 8.f * (1.f - FloorData.Slippery);
@@ -1524,8 +1540,10 @@ void ASkillCreatorCharacter::CycleCameraMode()
 
 void ASkillCreatorCharacter::OnJumpStarted()
 {
+    StutterNote::Event(TEXT("跳躍"));
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     JumpPressedTime = GetWorld()->GetTimeSeconds();
+    ActivityHooks::Emit(this, TEXT("jump"));
 
     // P-17: JumpFactor — 讀腳下材質的跳躍倍數（只在剛起跳時生效，空中二段跳不再重算）
     float TileJumpFactor = 1.0f;
@@ -1636,6 +1654,12 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 {
     // P-16: Restitution — 在 Super 之前讀落下速度（Super 之後移動元件才清零 Z 速）
     const float FallSpeedZ = FMath::Abs(GetCharacterMovement()->Velocity.Z);
+    {
+        const float DiagSpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 落地：垂直速度=%.0fcm/s（%.1f 格/秒）→ 預估墜落傷害=%.1f｜移動狀態=%d（飛行=%d）快速下落攻擊=%d｜生命=%.1f／%.1f 無敵=%d 質量=%.1f"),
+            FallSpeedZ, ImpactDamage::ToUnitSpeed(DiagSpeedTiles), ImpactDamage::FallDamage(GetEffectiveMass(), DiagSpeedTiles),
+            (int32)MovementState, MovementState == EPlayerMovementState::Flying ? 1 : 0, bFastFallAttack ? 1 : 0, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetEffectiveMass());
+    }
 
     Super::Landed(Hit);
     JumpCount = 0;
@@ -2043,6 +2067,7 @@ static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacem
 
 void ASkillCreatorCharacter::OnMine()
 {
+    StutterNote::Event(TEXT("挖掘"));
     if (bEating) return;   // 吃東西時手被占用
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
     // rising-edge 防止長按期間每幀重複使用（同 bRightMouseWasPressed 同款防重複機制）。
@@ -2188,6 +2213,7 @@ void ASkillCreatorCharacter::OnMine()
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
+    ActivityHooks::Emit(this, TEXT("mine"));   // 實體行為事件：挖掉一塊（中心格挖穿才記，不逐格記）
 
     // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + 1 格，
     // 對應 Godot Main.cs:71-72 _activeShape=Cube / _shapeRadius=PlayerH/6）
@@ -2220,18 +2246,29 @@ void ASkillCreatorCharacter::OnMine()
     {
         // 一般形狀採掘路線（世界原生 tile 或完美移除關閉；對應 Main.cs:1228-1235）
         TW->DestroyTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EDestroyReason::ShapeMining);
+        int32 DiagShapeCells = 1, DiagAir = 0, DiagCant = 0;
         for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, Hit.HitCell))
         {
             if (Off == FIntVector::ZeroValue) continue;
+            ++DiagShapeCells;
             const int32 tx = Hit.HitCell.X + Off.X;
             const int32 ty = Hit.HitCell.Y + Off.Y;
             const int32 tz = Hit.HitCell.Z + Off.Z;
-            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air
-                && FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
+            if (TW->GetTile(tx, ty, tz) == EMaterialType::Air) { ++DiagAir; continue; }
+            if (FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
                 TW->DestroyTile(tx, ty, tz, EDestroyReason::ShapeMining);
+            else ++DiagCant;
         }
+        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 形狀共 %d 格：本來就是空氣（可能是還沒載入的區塊）=%d 採集力不夠=%d 實際挖掉=%d"), DiagShapeCells, DiagAir, DiagCant, DiagShapeCells - DiagAir - DiagCant);
     }
 
+    {
+        const int32 NonAir = 0;
+        (void)NonAir;
+        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 挖掉一次：形狀=%d 邊長=%.2f 格（約 %.0f tile）｜中心tile=(%d,%d,%d) 材質=%d｜完美移除單元=%d｜玩家tile=(%d,%d,%d)｜採集力 鎬=%.1f 斧=%.1f 鑽=%.1f"),
+            (int32)Shape, Radius, Radius * WorldScale::GrainCurrent, Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, (int32)TargetMat, HitUnit ? 1 : 0,
+            PlayerPos.X, PlayerPos.Y, PlayerPos.Z, PickP, AxeP, DrillP);
+    }
     // 整個形狀採掘只 spawn 1 個掉落物（對應 Main.cs:1238；ShapeMining 在
     // UDroppedItemManager::SpawnForReason 已不再 per-tile 生成，這裡顯式呼叫一次）
     if (UWorld* W = GetWorld())
@@ -2400,6 +2437,7 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
 
 void ASkillCreatorCharacter::OnPlace()
 {
+    StutterNote::Event(TEXT("放置"));
     if (bEating) return;
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
@@ -2409,6 +2447,7 @@ void ASkillCreatorCharacter::OnPlace()
     if (AActor* Interactable = CachedInteractable.Get())
     {
         UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
+        ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
         return;
     }
@@ -2615,6 +2654,7 @@ void ASkillCreatorCharacter::OnPlace()
     }
     if (PlacedTiles.Num() > 0)
     {
+        ActivityHooks::Emit(this, TEXT("place_block"));   // 實體行為事件：放置方塊
         // K-5：登記為一個 PlacedUnit，供之後「完美移除」整體判定（對應 Main.cs:1280）
         FPlacedUnit Unit;
         Unit.Material = Data.PlaceAs;
@@ -3069,6 +3109,7 @@ void ASkillCreatorCharacter::CancelAttack()
 
 bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
 {
+    ActivityHooks::Emit(this, ActionId);   // 實體行為事件：不論有沒有動畫，「做了這個動作」都記（docs/plan-實體行為事件.md）
     if (!bUsingAnimBP || !GetMesh()) return false;
     UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance());
     return AI && AI->PlayAction(ActionId, PlayRateMul);
@@ -3163,12 +3204,10 @@ void ASkillCreatorCharacter::StartFastFall()
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 
-// ============================================================
-// W-G：雜草 random tick（MC 機制）
+// =====================================================// W-G：雜草 random tick（MC 機制）
 // 每 GameTick，對 loaded chunk 取 3 次隨機樣本，10% 機率在 Grass+Air 上生成雜草 Entity
 // 自限：ActiveWeedTiles 防重複；雜草 Actor 自毀後同步清除此 Set
-// ============================================================
-void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
+// =====================================================void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 {
     if (!CachedVoxelWorld) return;
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
@@ -3284,6 +3323,7 @@ void ASkillCreatorCharacter::BeginCarry(AActor* Target)
     if (!P || !P->IsPickable()) return;
     bIsCarrying = true;
     CarriedActor = Target;
+    ActivityHooks::Emit(this, TEXT("pickup"), Target);   // 實體行為事件：拿起物件
     P->OnCarried(this);
 }
 

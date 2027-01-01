@@ -1,4 +1,5 @@
 #include "SkEdExpr.h"
+#include "SkEdRunes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -120,6 +121,10 @@ namespace SkEd
 		if (Kind == "cmp" || Kind == "and" || Kind == "or" || Kind == "xor" || Kind == "not" || Kind == "hurt" || Kind == "st" || Kind == "txt")
 		{
 			return 'b';
+		}
+		if (Kind == "rune")
+		{
+			return RuneType(X);
 		}
 		if (Kind == "attr")
 		{
@@ -247,6 +252,7 @@ namespace SkEd
 		if (Kind == "near") return "附近" + X->What + "數量（半徑 " + FormatNumber(X->Radius) + "）";
 		if (Kind == "coord") return "座標（" + Sub(X->X) + ", " + Sub(X->Y) + ", " + Sub(X->Z) + "）";
 		if (Kind == "epos") return Sub(X->E) + "的位置";
+		if (Kind == "rune") return RuneText(X);
 		return Kind;
 	}
 
@@ -329,6 +335,10 @@ namespace SkEd
 		if (!X)
 		{
 			return true;
+		}
+		if (RuneMissingRequired(X))
+		{
+			return true;   // 符文的必填文字參數（例如狀態名稱）還沒填
 		}
 		for (const SlotRef& Slot : SlotsOf(X))
 		{

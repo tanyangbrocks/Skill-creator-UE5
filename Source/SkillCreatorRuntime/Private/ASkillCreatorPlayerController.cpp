@@ -30,6 +30,7 @@
 #include "UBlockEditorWidget.h"
 #include "USpellListWidget.h"
 #include "UStyleASkillTransitionWidget.h"
+#include "UStyleAGrandTransitionSubsystem.h"
 #include "SpellGroup.h"
 #include "SkEdPanelWidget.h"
 #include "SkEdHostApi.h"
@@ -41,6 +42,8 @@
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
 #include "UAudioSubsystem.h"
+#include "UActivityFeedWidget.h"
+#include "ActivityHooks.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
 
@@ -68,6 +71,86 @@ void ASkillCreatorPlayerController::BeginPlay()
             else if (PanelKey == TEXT("crafting")) ToggleCraftingPanel();
             else if (PanelKey == TEXT("y")) OnOpenPotionPanel();
         }), 20.f, false);
+    }
+    if (IsLocalController())
+    {
+        // 活動紀錄／聊天室（2027-01-01：放在畫面最頂端中央，展開時向下長；活動紀錄關閉時整塊不顯示）
+        ActivityFeed = CreateWidget<UActivityFeedWidget>(this, UActivityFeedWidget::StaticClass());
+        if (ActivityFeed)
+        {
+            ActivityFeed->OnToggleRequested.BindUObject(this, &ASkillCreatorPlayerController::OnToggleActivityFeed);
+            ActivityFeed->AddToViewport(45);
+            ActivityFeed->OnChatSend.BindUObject(this, &ASkillCreatorPlayerController::OnChatSend);
+            ActivityFeed->OnChatFocus.BindUObject(this, &ASkillCreatorPlayerController::OnChatFocusChanged);
+            ActivityFeed->SetAnchorsInViewport(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+            ActivityFeed->SetAlignmentInViewport(FVector2D(0.5f, 0.f));
+            ActivityFeed->SetPositionInViewport(FVector2D(0.f, 40.f), false);   // 頂端中央；y＝40 是為了讓出最上面那排異常狀態圖示（高 25、距頂 10）
+            ActivityFeed->SetDesiredSizeInViewport(FVector2D(UActivityFeedWidget::PanelWidth, UActivityFeedWidget::CompactHeight));
+        }
+    }
+}
+
+// Enter：開聊天室輸入（活動紀錄沒開就自動打開，因為聊天室要靠它保存歷史；沒展開就先展開，再把焦點放進輸入框）
+void ASkillCreatorPlayerController::OnOpenChat()
+{
+    if (!ActivityFeed) return;
+    if (!ActivityHooks::IsHistoryEnabled()) ActivityHooks::SetHistoryEnabled(true);
+    if (!bActivityExpanded) OnToggleActivityFeed();
+    ActivityFeed->FocusInput();
+}
+
+// 玩家按 Enter 送出訊息：記成 chat 事件（顯示為「你：…」，附近的實體行為符文也看得到 chat／speak 類事件）
+void ASkillCreatorPlayerController::OnChatSend(const FString& Text)
+{
+    ActivityHooks::EmitChat(GetPawn(), Text);
+}
+
+// 輸入框取得焦點＝打字中：改成只吃 UI 輸入（擋掉遊戲快捷鍵，不然打 Q、E、G 會觸發技能）；失去焦點＝還原成展開時的 GameAndUI 並把焦點還給遊戲畫面
+void ASkillCreatorPlayerController::OnChatFocusChanged(bool bFocused)
+{
+    if (bFocused)
+    {
+        bChatTyping = true;
+        FInputModeUIOnly Mode;
+        if (ActivityFeed) Mode.SetWidgetToFocus(ActivityFeed->GetInputSlateWidget());
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);
+    }
+    else if (bChatTyping)
+    {
+        bChatTyping = false;
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);   // 聊天室還是展開的：保留游標，可以滾輪捲動、拖曳伸縮
+        FSlateApplication::Get().SetAllUserFocusToGameViewport();
+    }
+}
+
+void ASkillCreatorPlayerController::OnToggleActivityFeed()
+{
+    if (!ActivityFeed) return;
+    const bool bWant = !bActivityExpanded && ActivityHooks::IsHistoryEnabled();   // 活動紀錄沒開就不能展開
+    if (bWant == bActivityExpanded) return;
+    bActivityExpanded = bWant;
+    if (!bWant && bChatTyping) OnChatFocusChanged(false);   // 打字到一半收起：先把輸入模式還原
+    ActivityFeed->SetExpanded(bWant);
+    if (bWant && !bShowMouseCursor)
+    {
+        bActivityChangedInput = true;
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);
+    }
+    else if (!bWant && bActivityChangedInput)
+    {
+        bActivityChangedInput = false;
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
     }
 }
 
@@ -191,6 +274,8 @@ void ASkillCreatorPlayerController::SetupInputComponent()
     Bind(EKeys::Q,   &ASkillCreatorPlayerController::OnUsePotion);        // S-6 服用藥水袋
     Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 自動鎖定模式開關
     Bind(EKeys::Tab, &ASkillCreatorPlayerController::OnSwitchLockTarget);  // S-3 循環切換目標
+    Bind(EKeys::Semicolon, &ASkillCreatorPlayerController::OnToggleActivityFeed);   // ;：活動紀錄展開／收起
+    Bind(EKeys::Enter, &ASkillCreatorPlayerController::OnOpenChat);   // Enter：聊天室輸入（2027-01-01）
     // F 鍵改為 Pressed+Released 雙軸（短按=丟掉落物，長按=投擲；G-8）
     InputComponent->BindKey(EKeys::F, IE_Pressed,  this, &ASkillCreatorPlayerController::OnDropPressed);
     InputComponent->BindKey(EKeys::F, IE_Released, this, &ASkillCreatorPlayerController::OnDropReleased);
@@ -313,13 +398,23 @@ void ASkillCreatorPlayerController::OnOpenEditor()
 // → 隱藏 PlayerPanel、開啟積木編輯器編輯該槽位。
 void ASkillCreatorPlayerController::OnSpellListSlotClicked(int32 SlotIndex)
 {
-    if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
+    // 標準版大轉場，遮滿後才收起玩家面板並開技能面板（2027-01-01 使用者要求）；轉場進行中忽略重複點擊
+    TWeakObjectPtr<ASkillCreatorPlayerController> WeakThis(this);
+    auto Open = [WeakThis, SlotIndex]()
     {
-        bPlayerPanelWasOpenBefore =
-            HUD->PlayerPanel && HUD->PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
-        if (HUD->PlayerPanel) HUD->PlayerPanel->SetVisibility(ESlateVisibility::Collapsed);
-    }
-    OpenBlockEditorForSlot(SlotIndex);
+        ASkillCreatorPlayerController* PC = WeakThis.Get();
+        if (!PC) return;
+        if (ASkillCreatorHUD* HUD = PC->GetHUD<ASkillCreatorHUD>())
+        {
+            PC->bPlayerPanelWasOpenBefore =
+                HUD->PlayerPanel && HUD->PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
+            if (HUD->PlayerPanel) HUD->PlayerPanel->SetVisibility(ESlateVisibility::Collapsed);
+        }
+        PC->OpenBlockEditorForSlot(SlotIndex);
+    };
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;
+    if (!Tr || !Tr->Play(EGrandVariant::Creator, Open)) Open();
 }
 
 void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
@@ -432,34 +527,15 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
                 if (Audio->GetCurrentMusicId() != Sked) GSkEdPrevMusic = Audio->GetCurrentMusicId();
                 Audio->PlayMusic(Sked, 1.5f);
             }
-            // ── 技能轉場（StyleA-SkillTransition）：進入 700ms；退出綁外掛的「關閉前」掛點，播完 550ms 才呼叫 Proceed 真正關閉 ──
+            // ── 進入／離開技能面板一律用標準版大轉場（2027-01-01 使用者要求，取代 StyleA-SkillTransition 的 700/550ms）──
+            // 進入：OnSpellListSlotClicked 在遮滿後才呼叫本函式；離開：綁外掛的「關閉前」掛點，遮滿後才呼叫 Proceed 真正關閉
+            FSkEdHost::OnBeforeClose().Unbind();
+            FSkEdHost::OnBeforeClose().BindLambda([WeakThis](TFunction<void()> Proceed)
             {
-                if (!SkillTrans) SkillTrans = CreateWidget<UStyleASkillTransitionWidget>(this, UStyleASkillTransitionWidget::StaticClass());
-                ASkillCreatorHUD* TH = GetHUD<ASkillCreatorHUD>();
-                FVector2D OrbAbs = FVector2D::ZeroVector; bool bOrb = false;
-                if (TH && TH->PlayerPanel)
-                    if (USpellListWidget* SL = TH->PlayerPanel->GetSpellListWidget()) { bOrb = SL->bHasOrbCenter; OrbAbs = SL->LastOrbCenterAbs; SL->bHasOrbCenter = false; }
-                UUserWidget* OldPage = (bPlayerPanelWasOpenBefore && TH) ? static_cast<UUserWidget*>(TH->PlayerPanel.Get()) : nullptr;
-                if (SkillTrans)
-                {
-                    if (OldPage) OldPage->SetVisibility(ESlateVisibility::Visible);   // 呼叫端先收起來了；轉場期間要看得到，結束再收
-                    TWeakObjectPtr<UUserWidget> WeakOld(OldPage);
-                    SkillTrans->Play(UStyleASkillTransitionWidget::EMode::Enter, Panel, OldPage, OrbAbs, bOrb,
-                        [WeakOld]() { if (UUserWidget* O = WeakOld.Get()) O->SetVisibility(ESlateVisibility::Collapsed); });
-                    TWeakObjectPtr<UUserWidget> WeakPanel(Panel);
-                    FSkEdHost::OnBeforeClose().Unbind();
-                    FSkEdHost::OnBeforeClose().BindLambda([WeakThis, WeakPanel](TFunction<void()> Proceed)
-                    {
-                        ASkillCreatorPlayerController* PC = WeakThis.Get();
-                        if (!PC || !PC->SkillTrans || !WeakPanel.IsValid()) { Proceed(); return; }
-                        PC->SkillTrans->FinishNow();   // 進入還沒播完就被關：先收尾
-                        ASkillCreatorHUD* H2 = PC->GetHUD<ASkillCreatorHUD>();
-                        UUserWidget* Old2 = (PC->bPlayerPanelWasOpenBefore && H2) ? static_cast<UUserWidget*>(H2->PlayerPanel.Get()) : nullptr;
-                        if (Old2) Old2->SetVisibility(ESlateVisibility::Visible);
-                        PC->SkillTrans->Play(UStyleASkillTransitionWidget::EMode::Exit, WeakPanel.Get(), Old2, FVector2D::ZeroVector, false, [Proceed]() { Proceed(); });
-                    });
-                }
-            }
+                ASkillCreatorPlayerController* PC = WeakThis.Get();
+                UStyleAGrandTransitionSubsystem* Tr = PC ? UStyleAGrandTransitionSubsystem::Get(PC) : nullptr;
+                if (!Tr || !Tr->Play(EGrandVariant::Creator, Proceed)) Proceed();
+            });
             TWeakObjectPtr<UUserWidget> WP(Panel);
             FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WP, WeakThis](float) -> bool
             {

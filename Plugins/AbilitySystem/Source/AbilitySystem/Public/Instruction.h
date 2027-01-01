@@ -406,6 +406,26 @@ struct FStatusEventArgs
     UPROPERTY() bool  bGlobal = false;
 };
 
+// ReadRune：向遊戲端的符文提供者要一個值（2026-01-01；docs/plan-技能符文.md）。
+// RuneId 是符文的刻印 Id（例如 rune_emotion）；EntityVar／EntityVar2 是對象（實體變數，存「實體 Id + 1」，空名＝沒有對象）；
+// Arg1／Arg2 是選單或文字參數，Num1／Num2 是字面數字參數（順序依符文定義裡的插槽順序）。
+// ResultKind：0 數值、1 座標（寫成向量變數 ResultVar）、2 條件（0／1）、3 實體（寫實體變數）。
+USTRUCT()
+struct FReadRuneArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() FName   RuneId;
+    UPROPERTY() FName   EntityVar;
+    UPROPERTY() FName   EntityVar2;
+    UPROPERTY() FName   Arg1;
+    UPROPERTY() FName   Arg2;
+    UPROPERTY() float   Num1 = 0.f;
+    UPROPERTY() float   Num2 = 0.f;
+    UPROPERTY() FName   ResultVar;
+    UPROPERTY() uint8   ResultKind = 0;
+    UPROPERTY() bool    bGlobal = false;
+};
+
 // LoopBreak：跳出迴圈。Kind＝要先清掉的迴圈狀態：0 無（條件迴圈）、1 重複 N 次（彈出計數）、2 附近每個（彈出迭代器）
 USTRUCT()
 struct FLoopBreakArgs

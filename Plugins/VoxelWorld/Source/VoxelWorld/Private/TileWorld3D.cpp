@@ -376,6 +376,13 @@ void FTileWorld3D::MarkNeighborsCaDirty(int32 x, int32 y, int32 z)
     MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
 }
 
+bool FTileWorld3D::IsSkyExposed(int32 x, int32 y, int32 z) const
+{
+    for (int32 yy = y - 1; yy >= 0; --yy)
+        if (GetTile(x, yy, z) != EMaterialType::Air) return false;   // Y 向下增大：y 愈小愈高
+    return true;
+}
+
 int32 FTileWorld3D::HeightEstimator(int32 x, int32 z) const
 {
     // 從頂部(y=0)往下掃，返回第一個非 Air 格的 Y（即「地表」）
@@ -709,6 +716,20 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     EMaterialType Mat = static_cast<EMaterialType>(Cell.MaterialID);
     const FMaterialData& D = FMaterialRegistry::Get(Mat);
 
+    // [LiquidDiag]（2027-01-01，查「洞裡的水像散落的水 tile 在移動」）：每 3 秒彙整一次各液體被更新幾次，純診斷、不影響模擬
+    {
+        static int64 GCalls[4] = {0, 0, 0, 0};   // 0 流動水 1 靜水（直接略過） 2 熔岩 3 其他液體
+        static double GLastLog = 0.0;
+        ++GCalls[Mat == EMaterialType::Water ? 0 : Mat == EMaterialType::Water_Still ? 1 : Mat == EMaterialType::Lava ? 2 : 3];
+        const double NowS = FPlatformTime::Seconds();
+        if (NowS - GLastLog > 3.0)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[LiquidDiag] 近 %.1f 秒 UpdateLiquid 呼叫：流動水=%lld 靜水(略過)=%lld 熔岩=%lld 其他=%lld｜幀=%d 全域重力縮放=%.2f"),
+                GLastLog > 0.0 ? NowS - GLastLog : 0.0, GCalls[0], GCalls[1], GCalls[2], GCalls[3], Frame, WorldScale::GlobalGravityScale);
+            GCalls[0] = GCalls[1] = GCalls[2] = GCalls[3] = 0; GLastLog = NowS;
+        }
+    }
+
     // 2026-12-27：靜水（Water_Still，流速 0）不流動，只在「旁邊被挖開／被流動水碰到」時由 WakeStillWaterAround 變回流動水。
     // 之前流速 0 被夾成 0.001 → SkipN＝1000，靜水每 1000 幀就當流動水動一次，整片湖／海被一格一格擠散成「一堆散落的水 tile」。
     if (Mat == EMaterialType::Water_Still) return;
@@ -777,6 +798,16 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     {
         ExtinguishFire(x, y, z);
         return;
+    }
+    // 下雨滅火（天氣系統）：暴露在天空下的火，依每秒機率換算成每個 CA 步的機率
+    if (Mat == EMaterialType::Fire && RainExtinguishPerSecond > 0.f)
+    {
+        const float PerStep = RainExtinguishPerSecond / WorldScale::CaStepsPerSecond;   // 每秒機率 ÷ 每秒 CA 步數
+        if (Rng.FRand() < PerStep && IsSkyExposed(x, y, z))
+        {
+            ExtinguishFire(x, y, z);
+            return;
+        }
     }
 
     // 倒計時（CA_State > 0 則遞減，到 0 後消散）

@@ -113,26 +113,21 @@ namespace SkEd
 				EnergyCount++;
 			}
 		}
-		for (const Node& N : G.Nodes)
+		for (const auto& Entry : G.Contents)
 		{
-			static const std::vector<SkEd::Act> kNoActs;
-			const auto CIt = G.Contents.find(N.Id);
-			const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
+			const std::vector<Act>& Acts = Entry.second.Actions;
 			for (size_t I = 0; I < Acts.size(); ++I)
 			{
 				if (Acts[I].Id == "act_attach_mark" && (I == 0 || Acts[I - 1].Id.rfind("flow_", 0) == 0))
 				{
-					Issues.push_back({ 'e', N.Id, "「使前一個動作附加標記」要接在一個動作之後（前面不能沒有動作，也不能是流程動作）" });
+					Issues.push_back({ 'e', Entry.first, "「使前一個動作附加標記」要接在一個動作之後（前面不能沒有動作，也不能是流程動作）" });
 				}
 			}
 		}
 		// 施放形式／投射物形式每個動作只能有一個（2026-12-31）
-		for (const Node& N : G.Nodes)
+		for (const auto& Entry : G.Contents)
 		{
-			static const std::vector<SkEd::Act> kNoActs;
-			const auto CIt = G.Contents.find(N.Id);
-			const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
-			for (const Act& A : Acts)
+			for (const Act& A : Entry.second.Actions)
 			{
 				int TechForms = 0, ProjForms = 0;
 				for (const Mod& M : A.Mods)
@@ -144,10 +139,10 @@ namespace SkEd
 				{
 					const bool bPreset = M.Params.count("mode") == 0 || M.Params.at("mode") == "preset";
 					if (M.Id == "tech_custom_path" && bPreset && M.Text.empty())
-						Issues.push_back({ 'w', N.Id, "「自訂路徑」（預先設置）還沒畫路徑，會照預設路徑發動" });
+						Issues.push_back({ 'w', Entry.first, "「自訂路徑」（預先設置）還沒畫路徑，會照預設路徑發動" });
 				}
-				if (TechForms > 1) Issues.push_back({ 'e', N.Id, "一個戰技只能有一個「改變施放形式」" });
-				if (ProjForms > 1) Issues.push_back({ 'e', N.Id, "一個投射物只能有一個「改變投射物形式」" });
+				if (TechForms > 1) Issues.push_back({ 'e', Entry.first, "一個戰技只能有一個「改變施放形式」" });
+				if (ProjForms > 1) Issues.push_back({ 'e', Entry.first, "一個投射物只能有一個「改變投射物形式」" });
 			}
 		}
 		// 定義圖騰與呼叫（2026-12-31 規則）：容器名字與「呼叫」的名字同一個命名空間，同一技能整構內不可重名；
@@ -155,12 +150,9 @@ namespace SkEd
 		{
 			std::map<std::string, int> ContainerCount;
 			std::set<std::string> CallNameSet;
-			for (const Node& N : G.Nodes)
+			for (const auto& Entry : G.Contents)
 			{
-				static const std::vector<SkEd::Act> kNoActs;
-				const auto CIt = G.Contents.find(N.Id);
-				const std::vector<SkEd::Act>& Acts = CIt == G.Contents.end() ? kNoActs : CIt->second.Actions;
-				for (const Act& A : Acts)
+				for (const Act& A : Entry.second.Actions)
 				{
 					if (A.Id == "flow_call" && !A.Param.empty())
 					{
@@ -174,7 +166,7 @@ namespace SkEd
 						}
 						if (M.Text.empty())
 						{
-							Issues.push_back({ 'w', N.Id, "「呼叫此容器」還沒有命名；沒命名就不會出現在定義圖騰的選單" });
+							Issues.push_back({ 'w', Entry.first, "「呼叫此容器」還沒有命名；沒命名就不會出現在定義圖騰的選單" });
 						}
 						else
 						{

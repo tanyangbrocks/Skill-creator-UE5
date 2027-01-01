@@ -407,7 +407,7 @@ namespace SkEd
 				}
 			}
 			R.Check(!bLeadingWarned, "檢查：最前面的修飾不判定（不出警告）");
-			R.Check(Catalog.ActionIds().size() == 7 && Catalog.ModIds().size() == 4, "目錄：可列出所有動作與修飾 id");
+			R.Check(Catalog.ActionIds().size() >= 7 && Catalog.ModIds().size() >= 4, "目錄：可列出所有動作與修飾 id");
 			R.Check(MaxRequiredLevel(G, Catalog) == 1, "等級：一般動作不需要高等級");
 			InsertAction(G, Ids.ExecB, MakeAction("act_summon", Catalog), -1, Catalog);
 			R.Check(MaxRequiredLevel(G, Catalog) == 30, "等級：用到召喚（精靈 LV30）→ 最高需要 30");

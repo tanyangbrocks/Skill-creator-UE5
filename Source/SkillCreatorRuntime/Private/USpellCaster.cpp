@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "StutterNote.h"
 #include "TerrainFracture.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
@@ -29,8 +30,10 @@
 #include "UPathDrawWidget.h"
 #include "UEmotionComponent.h"
 #include "EmotionHooks.h"
+#include "ActivityHooks.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
+#include "UWeatherSubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
@@ -373,6 +376,8 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
     for (const FSpellMods::FHeal& H : Fx.Heals) ApplyHeal(H.Kind, H.Amount);
     for (const FSpellMods::FHeal& H : Fx.Hots)  ScheduleHot(H, Fx.HotDuration, Fx.HotInterval);
     ApplyGlobalEngravings(Spell);
+    if (Fx.MpRefundPct > 0.f && TotalMpCost > 0.f)   // 返還MP：結算時還 X%（被無效化或打斷的技能走不到這裡，不會返還）
+        if (ISpellCasterHost* RH = GetHost()) RH->HostRefundMana(TotalMpCost * Fx.MpRefundPct / 100.f);
     if (!Fx.Immunities.IsEmpty())   // 免疫異常狀態：結算時給施法者自己
         if (ISpellCasterHost* H = GetHost())
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
@@ -485,6 +490,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
     const bool bDiag = IsPlayerCaster();   // 只記玩家（NPC 不洗版）
     ISpellCasterHost* Host = GetHost();
     if (!Host) return false;
+    if (StageNo < 2) ActivityHooks::Emit(GetOwner(), TEXT("cast_skill"), nullptr, FName(*Spell.Name));   // 實體行為事件：放技能（第一段才記）
     // ── 後段（第 2 段起）：另開執行，跑標了該段的定義圖騰 ──
     if (StageNo >= 2)
     {
@@ -687,6 +693,7 @@ void USpellCaster::CycleSlot(int32 Delta)
 
 void USpellCaster::TryCastSlot(int32 SlotIndex)
 {
+    StutterNote::Event(TEXT("施法"));
     // 詠唱視窗剛結束（通過或取消）：切回遊戲輸入時還按著的鍵會被當成新的按下，不能因此又開一次詠唱
     if (ChantWidget.IsValid()) return;
     if (const UWorld* W0 = GetWorld())
@@ -945,6 +952,21 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
         else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
+        else if (Id == "white_beat_bonus")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+                if (E.CalculateEffect() > M.BeatBonusPct)   // 多個時取加成最高的那個
+                {
+                    M.BeatBonusPct = E.CalculateEffect();
+                    M.BeatBpm = FEngraveParams::GetNumber(*PS, E.Params, TEXT("bpm"));
+                    M.BeatTol = FEngraveParams::GetNumber(*PS, E.Params, TEXT("tolerance"));
+                    M.BeatCap = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("cap"))), 1, 20);
+                }
+        }
+        else if (Id == "green_mp_refund")
+        {
+            M.MpRefundPct = FMath::Min(100.f, M.MpRefundPct + FMath::Clamp(E.CalculateEffect(), 0.f, 100.f));   // 點數＝百分比，多個相加，上限 100
+        }
         else if (Id == "green_explosion_guard")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
@@ -1371,6 +1393,22 @@ void USpellCaster::TickProjectileRuns()
     }
 }
 
+bool USpellCaster::HasMarkOn(const AActor* Target, FName DefineName, int32* OutStacks) const
+{
+    int32 N = 0;
+    for (const FMarkRun& R : MarkRuns)
+        if (R.Target.Get() == Target && (DefineName.IsNone() || R.Define == DefineName)) ++N;
+    if (OutStacks) *OutStacks = N;
+    return N > 0;
+}
+
+bool USpellCaster::CurrentSpellUsesMana(FName Key) const
+{
+    if (!CurrentCastSpell.IsValid()) return false;
+    const TSet<FName> Used = CurrentCastSpell->GetUsedManaTypes();
+    return Key.IsNone() ? Used.Num() > 0 : Used.Contains(Key);
+}
+
 void USpellCaster::TickMarks()
 {
     if (MarkRuns.IsEmpty()) return;
@@ -1492,6 +1530,13 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 節拍加成（2027-01-01）：依施法者目前的連續準拍數加成（沒有這個刻印＝不動）
+    if (M.BeatBonusPct > 0.f)
+        if (ISpellCasterHost* BHost = GetHost())
+            if (UWorld* BW = GetWorld()) if (UGameInstance* BGI = BW->GetGameInstance()) if (const UCombatStateSubsystem* Cs = BGI->GetSubsystem<UCombatStateSubsystem>())
+                if (const IElementalTarget* BT = BHost->HostCombatant().AsElementalTarget())
+                    if (const Combo::FComboTracker* Trk = Cs->FindCombo(BT->GetEntityId()))
+                        Dmg *= 1.f + M.BeatBonusPct / 100.f * float(FMath::Min(Trk->BeatStreakAt(Cs->ComboNow(), M.BeatBpm, M.BeatTol), M.BeatCap));
     // 情緒的被動修飾（2026-12-31）：施法者目前情緒對技能傷害的倍率（憤怒 +10%、畏縮 −10%…）；第一批只接攻擊倍率，其餘修飾（防禦、移速、命中等）待接
     if (AActor* Own = GetOwner())
         if (const UEmotionComponent* Em = Own->FindComponentByClass<UEmotionComponent>())
@@ -2527,13 +2572,10 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     }
     else if (TotemId == "domain_weather")
     {
-        // 雨幕線：沿 X 軸 -8..8，在 Origin.Y-10（較低處）鋪設 Water
-        for (int32 dx = -8; dx <= 8; ++dx)
-        {
-            const int32 tx = Origin.X + dx;
-            if (TW->InBounds(tx, Origin.Y - 10, Origin.Z))
-                TW->SetTile(tx, Origin.Y - 10, Origin.Z, EMaterialType::Water);
-        }
+        // 天候操控（2027-01-01，docs/plan-天氣系統.md）：不再鋪一條水線，改成在半徑 16 格內臨時把當地天氣覆寫成小雨 60 秒
+        // （覆寫只疊在排程之上，不動天氣排程；之後可改成由領域修飾選擇天氣種類）。半徑、時間、天氣種類是我補的
+        if (UWeatherSubsystem* WS = GetWorld() ? GetWorld()->GetSubsystem<UWeatherSubsystem>() : nullptr)
+            WS->AddOverride(FVector2D(Origin.X, Origin.Z), WorldScale::Units(16.f), FName(TEXT("light_rain")), 60.f, 1.f);
     }
 
     ApplyModsToNearbyEnemies(M, Origin, VW);
@@ -2916,6 +2958,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
     // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
     const FSpellHostEnv Env = MakeHostEnv();
     SpellHost::BindEntityQueries(*Ctx, Env);
+    SpellHost::BindRunes(*Ctx, Env);
     SpellHost::BindSpatial(*Ctx, Env);
     SpellHost::BindStats(*Ctx, Env);
     SpellHost::BindSignals(*Ctx);

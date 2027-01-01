@@ -1,5 +1,8 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
+#include "UComboWidget.h"
+#include "UWeatherOverlayWidget.h"
+#include "UWeatherSubsystem.h"
 #include "USkillClusterWidget.h"
 #include "UChainStackWidget.h"
 #include "UAbnormalStatusBarWidget.h"
@@ -157,6 +160,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
 
     // ⓪ 視覺類異常狀態疊層（必須最先加入＝畫在最底層，之後的 HUD 元件都畫在它上面）
     BuildVisionOverlay(Root);
+    BuildWeatherHud(Root);   // 天氣疊層緊接在視覺疊層之上，HUD 畫在它上面
 
     // ① HP / MP / Stamina / Mood 條（左上角，小型）
     auto AddBar = [&](FName N, FLinearColor C, FVector2D Pos) -> UProgressBar*
@@ -269,6 +273,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
 
     // ⑮ 小地圖佔位圓形（右上角，時鐘左側）
     BuildMinimap(Root);
+    BuildComboWidget(Root);   // 連擊畫面（小地圖左邊）
 
     // ⑯ 異常狀態圖示列（頂部中央）
     BuildAbnormalStatusBar(Root);
@@ -798,6 +803,7 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
     {
         Plate->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Plate);
+        ClockPlateRef = Plate;
         Pin(Plate, { -182.f, 2.f }, { 300.f, 46.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
     }
     ClockText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ClockText"));
@@ -808,9 +814,42 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
     ClockText->SetJustification(ETextJustify::Center);
     ClockText->SetText(FText::FromString(TEXT("蒼和5000年 01月01日 00：00 星期一")));
     Root->AddChild(ClockText);
+    ClockTextRef = ClockText;
     // 右上角，距右邊 10px，距頂 10px；小地圖佔位圓建後右移 ≈ 100px
     Pin(ClockText, { -192.f, 16.f }, { 280.f, 18.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
+}
+
+void UPlayerHUDWidget::BuildWeatherHud(UCanvasPanel* Root)
+{
+    WeatherOverlay = CreateWidget<UWeatherOverlayWidget>(GetOwningPlayer(), UWeatherOverlayWidget::StaticClass());
+    if (WeatherOverlay)
+    {
+        Root->AddChild(WeatherOverlay);
+        Pin(WeatherOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
+    }
+    // 預報文字：日期時間（時鐘）正下方兩行——第一行：天氣、氣溫、風向風速、濕度；第二行：紫外線、空氣品質、降雨機率。位置在 ApplyHudLayout 設定
+    auto MakeWeatherLine = [this, Root](const TCHAR* Name) -> UTextBlock*
+    {
+        UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+        FSlateFontInfo F = T->GetFont(); F.Size = 10; T->SetFont(F);
+        T->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.9f, 1.f)));
+        T->SetJustification(ETextJustify::Right);
+        Root->AddChild(T);
+        Pin(T, { -148.f, 30.f }, { 280.f, 16.f }, FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
+        return T;
+    };
+    WeatherText  = MakeWeatherLine(TEXT("WeatherText"));
+    WeatherText2 = MakeWeatherLine(TEXT("WeatherText2"));
+}
+
+void UPlayerHUDWidget::BuildComboWidget(UCanvasPanel* Root)
+{
+    ComboWidget = CreateWidget<UComboWidget>(GetOwningPlayer(), UComboWidget::StaticClass());
+    if (!ComboWidget) return;
+    Root->AddChild(ComboWidget);
+    // 預設位置（ApplyHudLayout 會依小地圖大小重設）：右上角、小地圖左邊
+    Pin(ComboWidget, { -148.f, 40.f }, { UComboWidget::WidgetW, UComboWidget::WidgetH }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
@@ -848,6 +887,7 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     {
         Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Ring);
+        MinimapRingRef = Ring;
         Pin(Ring, { -130.f, 50.f }, { 96.f, 96.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(0.5f, 0.5f));
     }
 
@@ -884,6 +924,35 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     }
     if (MinimapImage)
         Pin(MinimapImage, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
+    // 外框與日期底板一律以「內容的位置與大小」換算，內容怎麼調它們就跟著走（使用者 2027-01-01：所有 HUD 都要綁好）
+    if (HpMpFrameRef)
+    {
+        const float FS = L.Ring.W * (155.f / 120.f);   // 框與環的比例沿用原設計（環 120 → 框 155）
+        Pin(HpMpFrameRef, { L.Ring.X + L.Ring.W * 0.5f - FS * 0.5f, L.Ring.Y + L.Ring.H * 0.5f - FS * 0.5f }, { FS, FS });
+    }
+    if (MinimapRingRef)
+    {
+        const float RS = L.Map.W * (96.f / 80.f);      // 小地圖 80 → 外環 96
+        Pin(MinimapRingRef, { MapPos.X - L.Map.W * 0.5f, L.Map.Y + L.Map.H * 0.5f }, { RS, RS }, RightTop, FVector2D(0.5f, 0.5f));
+    }
+    // 日期底板：右緣貼在小地圖左緣外 8px，高度 46、寬 300 不變；文字在底板中央
+    const float ClockRight = -(L.Ring.X + L.Map.W + 8.f);
+    if (ClockPlateRef)
+        Pin(ClockPlateRef, { ClockRight, L.Map.Y + 2.f }, { 300.f, 46.f }, RightTop, FVector2D(1.f, 0.f));
+    if (ClockTextRef)
+        Pin(ClockTextRef, { ClockRight - 10.f, L.Map.Y + 14.f }, { 280.f, 18.f }, RightTop, FVector2D(1.f, 0.f));
+    // 連擊畫面：右緣貼在小地圖左緣再留 12；垂直在時鐘文字下方（時鐘在頂端 10～28）
+    // 右上角由右往左：小地圖 → 日期時間（時鐘）＋正下方兩行天氣預報（同寬 280）→ 連擊畫面（在這塊的左邊）
+    constexpr float InfoW = 280.f, Gap = 12.f;
+    const float InfoRight = MapPos.X - L.Map.W - Gap;   // 資訊欄右緣（相對右邊錨點，負值）
+    if (ClockText)
+        Pin(ClockText, FVector2D(InfoRight, L.Map.Y), { InfoW, 18.f }, RightTop, FVector2D(1.f, 0.f));
+    if (WeatherText)
+        Pin(WeatherText, FVector2D(InfoRight, L.Map.Y + 20.f), { InfoW, 16.f }, RightTop, FVector2D(1.f, 0.f));
+    if (WeatherText2)
+        Pin(WeatherText2, FVector2D(InfoRight, L.Map.Y + 36.f), { InfoW, 16.f }, RightTop, FVector2D(1.f, 0.f));
+    if (ComboWidget)
+        Pin(ComboWidget, FVector2D(InfoRight - InfoW - Gap, L.Map.Y), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)
@@ -974,6 +1043,16 @@ void UPlayerHUDWidget::NativeTick(const FGeometry& Geo, float Delta)
             BreakthroughLabel->SetVisibility(ESlateVisibility::Hidden);
     }
 
+    // 天氣預報文字：內容有變才 SetText（約每 0.25 秒由天氣子系統更新一次資料）
+    if (WeatherText)
+        if (UWorld* WW = GetWorld())
+            if (const UWeatherSubsystem* WS = WW->GetSubsystem<UWeatherSubsystem>())
+            {
+                const FString T1 = WS->GetForecastLine1(), T2 = WS->GetForecastLine2();
+                if (T1 != LastWeatherText) { LastWeatherText = T1; WeatherText->SetText(FText::FromString(T1)); }
+                if (WeatherText2 && T2 != LastWeatherText2) { LastWeatherText2 = T2; WeatherText2->SetText(FText::FromString(T2)); }
+            }
+
     // 時鐘：每遊戲分鐘更新一次（TicksPerMinute=20，1 分鐘=1 現實秒，每幀幾乎都要比對，
     // 但 SetText 代價高，用 LastClockMinute 只在分鐘跳動時才呼叫）
     if (ClockText)
@@ -1003,7 +1082,9 @@ void UPlayerHUDWidget::UpdateHpMp(float Hp, float MaxHp, float Mp, float MaxMp,
     StaminaPercent = FMath::Clamp(StaminaPct, 0.f, 1.f);
     MoodPercent    = FMath::Clamp(MoodPct,    0.f, 1.f);  // 保留資料供 PlayerPanel 使用
 
-    HpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Hp, MaxHp));
+    // 還活著（Hp>0）時數字至少顯示 1：原本 %.0f 會把 0.4 四捨五入成「0」，看起來像血量歸零卻沒死（2027-01-01 使用者回報的疑點之一）
+    const float HpShown = (Hp > 0.f && Hp < 1.f) ? 1.f : Hp;
+    HpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), HpShown, MaxHp));
     MpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Mp, MaxMp));
 
     if (HpBar)       HpBar->SetPercent(HpPercent);
@@ -1012,7 +1093,7 @@ void UPlayerHUDWidget::UpdateHpMp(float Hp, float MaxHp, float Mp, float MaxMp,
     if (HpTextBlock) HpTextBlock->SetText(HpText);
     if (MpTextBlock) MpTextBlock->SetText(MpText);
     if (HpLabel)     HpLabel->SetText(FText::FromString(
-        FString::Printf(TEXT("HP  %.0f / %.0f"), Hp, MaxHp)));
+        FString::Printf(TEXT("HP  %.0f / %.0f"), HpShown, MaxHp)));
     if (HpMpCircle)  HpMpCircle->UpdateHp(HpPercent, MpPercent);
 }
 
@@ -1478,6 +1559,7 @@ void UPlayerHUDWidget::BuildHpMpCircle(UCanvasPanel* Root)
     {
         F->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(F);
+        HpMpFrameRef = F;
         Pin(F, { 84.f - 77.5f, 84.f - 77.5f }, { 155.f, 155.f });
     }
 }

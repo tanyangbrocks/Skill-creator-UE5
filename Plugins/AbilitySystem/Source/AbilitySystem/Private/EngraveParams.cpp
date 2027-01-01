@@ -198,6 +198,19 @@ namespace
             S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
             T.Add(TEXT("green_damage_immunity"), MoveTemp(S));
         }
+        {   // 節拍加成（白，2027-01-01）：傷害依「連續準拍數」加成。點數＝每個連續準拍加成幾 %；連續準拍數最多算 cap 個。BPM、誤差用與〔準拍打擊〕符文相同的定義
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("bpm"), TEXT("節拍（BPM）"), 30.f, 300.f, 120.f));
+            S.Defs.Add(MakeNum(TEXT("tolerance"), TEXT("容許誤差（%）"), 1.f, 50.f, 15.f));
+            S.Defs.Add(MakeNum(TEXT("cap"), TEXT("最多算幾個連續準拍"), 1.f, 20.f, 5.f));
+            S.Defs.Add(MakePoints(TEXT("每個連續準拍加成（1 點＝1%）"), 1.f, 100.f, 5.f));
+            T.Add(TEXT("white_beat_bonus"), MoveTemp(S));
+        }
+        {   // 返還MP（綠，2027-01-01）：技能結算時，把這次施放花掉的 MP 的 X% 還給施法者。點數＝X（1 點＝1%，最多 100），所以返還越多越吃能力點
+            FEngraveParamSet S;
+            S.Defs.Add(MakePoints(TEXT("返還（1 點＝1%）"), 1.f, 100.f, 20.f));
+            T.Add(TEXT("green_mp_refund"), MoveTemp(S));
+        }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {

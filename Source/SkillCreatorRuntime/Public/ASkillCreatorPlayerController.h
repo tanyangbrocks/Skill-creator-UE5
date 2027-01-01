@@ -85,6 +85,15 @@ private:
     void OnUsePotion();           // Q — S-6 服用所有藥水袋（PotionBagComp->UseAllBags）
     void OnToggleLockTarget();    // E — S-3 鎖敵切換（TryToggleLockTarget）
     void OnSwitchLockTarget();    // Tab — S-3 循環切換目標（SwitchToNextLockTarget）
+    // ;：活動紀錄（附近的人做了什麼）展開／收起成可捲動視窗（docs/plan-實體行為事件.md A4；活動紀錄要先在設定裡打開）
+    void OnToggleActivityFeed();
+    void OnOpenChat();                           // Enter：展開聊天室並把焦點放進輸入框
+    void OnChatSend(const FString& Text);        // 輸入框按 Enter 送出
+    void OnChatFocusChanged(bool bFocused);      // 輸入框焦點變化：打字中只吃 UI 輸入
+    bool bChatTyping = false;
+    UPROPERTY() TObjectPtr<class UActivityFeedWidget> ActivityFeed;
+    bool bActivityExpanded = false;
+    bool bActivityChangedInput = false;   // 展開時是我們把輸入模式改成 GameAndUI 並顯示游標的（收起時才還原）
     void OnDropPressed();         // F IE_Pressed  — 開始計時（攜帶中立即啟動力量條）
     void OnDropReleased();        // F IE_Released — 短按=放下/丟掉落物；長按=投擲
     void OnDropCurrentItem();     // F 短按路徑：丟出當前物品（DroppedItemManager）

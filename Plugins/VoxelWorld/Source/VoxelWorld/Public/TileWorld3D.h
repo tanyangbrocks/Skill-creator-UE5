@@ -112,6 +112,11 @@ public:
     // 法術命中後元素 CA 效果：沸騰→Steam / 流沙→Sand / 燃燒→IgniteMaterial（M-5）
     void              ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElementType ImpactElement);
 
+    // --- 天氣（2027-01-01，docs/plan-天氣系統.md）：下雨時每秒熄滅「暴露在天空下」的火的機率（0＝沒下雨）。由 UWeatherSubsystem 寫入 ---
+    float RainExtinguishPerSecond = 0.f;
+    // 這格頭頂到世界頂端全是空氣（沒有屋頂、樹冠、岩層）
+    bool  IsSkyExposed(int32 x, int32 y, int32 z) const;
+
     // --- 高度估算（從 y=0 往下找第一個非 Air 格的 Y 值；若全為 Air 返回 Height-1）---
     int32 HeightEstimator(int32 x, int32 z) const;
 

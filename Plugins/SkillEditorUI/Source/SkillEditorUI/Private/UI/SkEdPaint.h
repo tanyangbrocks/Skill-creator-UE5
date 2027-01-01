@@ -97,6 +97,35 @@ namespace SkEdUI
 			Pts.Add(First);
 			Lines(Pts, Color, Thickness);
 		}
+		// 六角形（尖頂；符文徽記用，2026-01-01）：頂點由上方開始順時針。Slate 沒有現成的填滿多邊形，所以實心用同心描邊近似
+		static void HexPoints(FVector2D Center, float Radius, TArray<FVector2f>& Out)
+		{
+			Out.Reset();
+			for (int32 I = 0; I <= 6; ++I)
+			{
+				const float Ang = (-90.f + 60.f * static_cast<float>(I % 6)) * (PI / 180.f);
+				Out.Add(FVector2f(static_cast<float>(Center.X) + FMath::Cos(Ang) * Radius, static_cast<float>(Center.Y) + FMath::Sin(Ang) * Radius));
+			}
+		}
+		void HexOutline(FVector2D Center, float Radius, const FLinearColor& Color, float Thickness) const
+		{
+			TArray<FVector2f> Pts;
+			HexPoints(Center, Radius, Pts);
+			Lines(Pts, Color, Thickness);
+		}
+		void HexFill(FVector2D Center, float Radius, const FLinearColor& Color) const
+		{
+			if (Radius < 0.5f || Color.A <= 0.001f)
+			{
+				return;
+			}
+			TArray<FVector2f> Pts;
+			for (float R = Radius; R > 0.4f; R -= 1.2f)
+			{
+				HexPoints(Center, R, Pts);
+				Lines(Pts, Color, 1.8f, false);   // 線寬 1.8、每層縮 1.2：相鄰兩圈重疊，中間沒有縫
+			}
+		}
 		void Image(FVector2D Pos, FVector2D Size, const FSlateBrush* Brush, const FLinearColor& Color) const
 		{
 			if (!Brush || Color.A <= 0.001f)
@@ -104,6 +133,15 @@ namespace SkEdUI
 				return;
 			}
 			FSlateDrawElement::MakeBox(List, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), Brush, Effect, Color);
+		}
+		// 以中心點旋轉繪製（連線雷射材質：長度×寬度的矩形沿線段擺放）。AngleRad 為順時針弧度（螢幕座標，Y 向下）
+		void RotatedImage(FVector2D Center, FVector2D Size, float AngleRad, const FSlateBrush* Brush, const FLinearColor& Color) const
+		{
+			if (!Brush || Color.A <= 0.001f)
+			{
+				return;
+			}
+			FSlateDrawElement::MakeRotatedBox(List, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(Center - Size * 0.5)), Brush, Effect, AngleRad, TOptional<FVector2D>(), FSlateDrawElement::RelativeToElement, Color);
 		}
 		// 九宮格底圖（2x 截圖）：以 0.5 倍縮放繪製，邊界與圓角才是 CSS 原尺寸。Size 為最終畫在畫面上的大小。
 		void ImageHalf(FVector2D Pos, FVector2D Size, const FSlateBrush* Brush, const FLinearColor& Color) const
@@ -113,6 +151,15 @@ namespace SkEdUI
 				return;
 			}
 			FSlateDrawElement::MakeBox(List, Layer, Geo.ToPaintGeometry(Size * 2.0, FSlateLayoutTransform(0.5f, Pos)), Brush, Effect, Color);
+		}
+		// 九宮格以任意倍率繪製（Scale＝貼圖像素換成畫面單位的倍率）。Size 為最終畫在畫面上的大小。
+		void ImageScaled(FVector2D Pos, FVector2D Size, float Scale, const FSlateBrush* Brush, const FLinearColor& Color) const
+		{
+			if (!Brush || Color.A <= 0.001f || Scale <= 0.f)
+			{
+				return;
+			}
+			FSlateDrawElement::MakeBox(List, Layer, Geo.ToPaintGeometry(Size / Scale, FSlateLayoutTransform(Scale, Pos)), Brush, Effect, Color);
 		}
 		FVector2D MeasureText(const FString& Text, const FSlateFontInfo& Font) const
 		{
