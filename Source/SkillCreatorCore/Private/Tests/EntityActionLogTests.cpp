@@ -51,7 +51,7 @@ bool FActivityLogRulesTest::RunTest(const FString&)
         TestTrue(TEXT("範圍內記下"), L.Emit(Ev(1, TEXT("roll"), 1.0, FVector(3900, 0, 0)), FVector::ZeroVector));
         TestFalse(TEXT("範圍外不記"), L.Emit(Ev(2, TEXT("roll"), 1.0, FVector(4100, 0, 0)), FVector::ZeroVector));
     }
-    {   // 保留時間：關閉時只留短窗 2 秒；開啟時留 120 秒
+    {   // 保留：關閉時只留短窗 2 秒；開啟時不限時間，只看筆數上限
         FEntityActionLog L;
         L.Emit(Ev(1, TEXT("roll"), 0.0), FVector::ZeroVector);
         L.Emit(Ev(2, TEXT("roll"), 5.0), FVector::ZeroVector);   // 這筆進來時會修剪掉 5 秒前的舊事件
@@ -60,17 +60,29 @@ bool FActivityLogRulesTest::RunTest(const FString&)
         H.Settings.bHistoryEnabled = true;
         H.Emit(Ev(1, TEXT("roll"), 0.0), FVector::ZeroVector);
         H.Emit(Ev(2, TEXT("roll"), 100.0), FVector::ZeroVector);
-        TestEqual(TEXT("開啟時 100 秒前的事件還在"), H.Num(), 2);
-        H.Emit(Ev(3, TEXT("roll"), 130.0), FVector::ZeroVector);
-        TestEqual(TEXT("超過 120 秒的被修剪"), H.Num(), 2);
+        H.Emit(Ev(3, TEXT("roll"), 5000.0), FVector::ZeroVector);
+        TestEqual(TEXT("開啟時不論過了多久都還在"), H.Num(), 3);
+        TestEqual(TEXT("At(0) 是最舊的"), H.At(0).EntityKey, 1u);
+        TestEqual(TEXT("At(Num-1) 是最新的"), H.At(H.Num() - 1).EntityKey, 3u);
     }
-    {   // 環形上限
+    {   // 筆數上限（活動紀錄開啟）
         FEntityActionLog L;
         L.Settings.bHistoryEnabled = true;
-        L.Settings.MaxEvents = 5;
+        L.Settings.MaxHistoryEvents = 5;
         for (int32 i = 0; i < 20; ++i) L.Emit(Ev(uint32(i + 1), TEXT("roll"), 1.0 + 0.2 * i), FVector::ZeroVector);
         TestEqual(TEXT("最多 5 筆"), L.Num(), 5);
         TestEqual(TEXT("留下的是最新的"), L.Recent(1)[0].EntityKey, 20u);
+        TestEqual(TEXT("總共記過 20 筆"), (int32)L.TotalRecorded(), 20);
+    }
+    {   // 開啟後再關閉：下一筆進來時修剪回短窗
+        FEntityActionLog L;
+        L.Settings.bHistoryEnabled = true;
+        L.Emit(Ev(1, TEXT("roll"), 0.0), FVector::ZeroVector);
+        L.Emit(Ev(2, TEXT("roll"), 50.0), FVector::ZeroVector);
+        TestEqual(TEXT("開著時 2 筆"), L.Num(), 2);
+        L.Settings.bHistoryEnabled = false;
+        L.Emit(Ev(3, TEXT("roll"), 51.0), FVector::ZeroVector);
+        TestEqual(TEXT("關閉後只剩短窗內的"), L.Num(), 2);   // 50.0 與 51.0 都在 2 秒內
     }
     {   // 時間倒退（讀檔／換關）：比現在還晚的舊事件被清掉
         FEntityActionLog L;

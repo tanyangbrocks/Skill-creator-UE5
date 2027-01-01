@@ -79,12 +79,15 @@ namespace Activity
 
     void FEntityActionLog::Prune(double Now)
     {
-        const double Keep = Settings.bHistoryEnabled ? FMath::Max(Settings.HistorySeconds, Settings.ShortWindowSeconds) : Settings.ShortWindowSeconds;
-        int32 Drop = 0;
-        while (Drop < Events.Num() && (Now - Events[Drop].Time > Keep || Events[Drop].Time > Now + 1.0)) ++Drop;   // 過期，或時間比現在還晚（換關、讀檔後時鐘倒退）
-        if (Drop > 0) Events.RemoveAt(0, Drop);
-        const int32 Over = Events.Num() - FMath::Max(1, Settings.MaxEvents);
-        if (Over > 0) Events.RemoveAt(0, Over);
+        if (Settings.bHistoryEnabled)
+        {
+            // 活動紀錄開啟：不限時間，只依筆數上限丟最舊的（世界時間倒退、讀檔後也保留，玩家要翻回去看）
+            while (Events.Num() > FMath::Max(1, Settings.MaxHistoryEvents)) Events.PopFirst();
+            return;
+        }
+        // 關閉：只留短窗，時間比現在還晚的（換關、讀檔後時鐘倒退）也丟掉
+        while (Events.Num() > 0 && (Now - Events[0].Time > Settings.ShortWindowSeconds || Events[0].Time > Now + 1.0)) Events.PopFirst();
+        while (Events.Num() > FMath::Max(1, Settings.MaxEvents)) Events.PopFirst();
     }
 
     bool FEntityActionLog::Emit(FEvent E, const FVector& ObserverLocation)
@@ -98,9 +101,11 @@ namespace Activity
             if (E.Time - Events[i].Time > Settings.ThrottleSeconds) break;
             if (Events[i].EntityKey == E.EntityKey && Events[i].Action == E.Action) return false;
         }
-        Events.Add(MoveTemp(E));
+        const double T = E.Time;
+        Events.PushLast(MoveTemp(E));
         ++VersionCounter;
-        Prune(Events.Last().Time);
+        ++TotalCounter;
+        Prune(T);
         return true;
     }
 
@@ -132,7 +137,8 @@ namespace Activity
     {
         const int32 N = FMath::Clamp(MaxCount, 0, Events.Num());
         TArray<FEvent> Out;
-        Out.Append(Events.GetData() + (Events.Num() - N), N);
+        Out.Reserve(N);
+        for (int32 i = Events.Num() - N; i < Events.Num(); ++i) Out.Add(Events[i]);
         return Out;
     }
 

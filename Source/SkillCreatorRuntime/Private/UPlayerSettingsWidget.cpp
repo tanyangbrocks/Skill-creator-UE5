@@ -49,11 +49,17 @@ void UPlayerSettingsWidget::NativeOnInitialized()
     AddLabel(TEXT("◎ 操作細節"));
     AddCheck(TEXT("長按連放"), HoldCheck);
     AddCheck(TEXT("完美移除放置"), PerfectCheck);
-    AddCheck(TEXT("活動紀錄（左下角顯示附近的人做了什麼，按 ; 展開）"), ActivityCheck);
+    AddCheck(TEXT("活動紀錄（左下角顯示附近的人做了什麼，按 ; 展開覆盤）"), ActivityCheck);
     if (ActivityCheck)
     {
         ActivityCheck->SetCheckedState(ActivityHooks::IsHistoryEnabled() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked);
         ActivityCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnActivityToggled);
+    }
+    AddCheck(TEXT("活動紀錄同時寫入檔案（Saved/ActivityLogs，可長時間覆盤）"), ActivityFileCheck);
+    if (ActivityFileCheck)
+    {
+        ActivityFileCheck->SetCheckedState(ActivityHooks::IsFileLogEnabled() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked);
+        ActivityFileCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnActivityFileToggled);
     }
 
     if (HoldCheck)
@@ -99,6 +105,11 @@ void UPlayerSettingsWidget::OnHoldToggled(bool b)
 void UPlayerSettingsWidget::OnActivityToggled(bool b)
 {
     ActivityHooks::SetHistoryEnabled(b);
+}
+
+void UPlayerSettingsWidget::OnActivityFileToggled(bool b)
+{
+    ActivityHooks::SetFileLogEnabled(b);
 }
 
 void UPlayerSettingsWidget::OnPerfectToggled(bool b)

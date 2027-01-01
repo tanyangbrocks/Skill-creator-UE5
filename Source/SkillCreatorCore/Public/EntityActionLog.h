@@ -1,9 +1,10 @@
 #pragma once
 // 實體行為事件紀錄庫（docs/plan-實體行為事件.md A1，2026-12-31）：附近的實體做了什麼事，即時記錄。
-// 兩層：短窗（永遠保留最近 ShortWindow 秒，給技能符文「實體行為」查「剛做出」）＋活動紀錄（玩家可開關，開啟時保留 HistorySeconds 秒，給畫面動態）。
+// 兩層：短窗（永遠保留最近 ShortWindow 秒，給技能符文「實體行為」查「剛做出」）＋活動紀錄（玩家可開關，開啟時不限時間、只依筆數上限保留，給畫面動態與覆盤）。
 // Core 純 C++，不認識 AActor／世界時鐘：實體用數字鍵（呼叫端傳 AActor::GetUniqueID()）、時間由呼叫端傳入（世界秒數）。
 // 動作與類別、語句樣板放在資料表（ActionTable），不寫死在邏輯裡。
 #include "CoreMinimal.h"
+#include "Containers/Deque.h"
 
 namespace Activity
 {
@@ -42,11 +43,11 @@ namespace Activity
     struct FSettings
     {
         bool  bHistoryEnabled = false;      // 活動紀錄（玩家開關）；預設關（你 2026-12-31 決定）
-        float ShortWindowSeconds = 2.f;     // 短窗：永遠保留
-        float HistorySeconds = 120.f;       // 活動紀錄開啟時的保留時間
+        float ShortWindowSeconds = 2.f;     // 短窗：永遠保留（關閉活動紀錄時，只留這麼久）
+        int32 MaxHistoryEvents = 20000;     // 活動紀錄開啟時用「筆數」當上限、不限時間（約 4 MB；你 2026-12-31 決定不限 120 秒）
         float RecordRadiusCm = 4000.f;      // 只記離觀察者（玩家）這麼近的實體：40 格 × 100 cm（1 格＝1 m，與 Grain 無關）
         float ThrottleSeconds = 0.1f;       // 同一實體同一動作這段時間內只記一筆
-        int32 MaxEvents = 1024;             // 環形上限
+        int32 MaxEvents = 1024;             // 關閉活動紀錄時的筆數上限（短窗內的量，通常遠低於此）
     };
 
     class SKILLCREATORCORE_API FEntityActionLog
@@ -66,10 +67,14 @@ namespace Activity
         /** Window 秒內符合 ActionOrCategory 的事件裡，有沒有任何一個讓 Pred 回傳 true（「任意敵方剛攻擊」這類 any 查詢用） */
         bool AnyMatching(FName ActionOrCategory, double Now, float Window, TFunctionRef<bool(const FEvent&)> Pred) const;
 
-        /** 最新的 N 筆（由舊到新）；給畫面動態與 Dump */
+        /** 最新的 N 筆（由舊到新）；會複製，只給少量使用（畫面平常模式、Dump） */
         TArray<FEvent> Recent(int32 MaxCount) const;
+        /** 不複製的存取：Index 0＝最舊、Num()-1＝最新；給長歷史的畫面用 */
+        const FEvent& At(int32 Index) const { return Events[Index]; }
+        /** 從開機到現在總共記了幾筆（包含已被丟掉的） */
+        uint64 TotalRecorded() const { return TotalCounter; }
 
-        /** 依目前設定修剪過期事件與超量事件（Emit 會自動呼叫；世界時間倒退也由這裡處理） */
+        /** 依目前設定修剪：關閉活動紀錄時丟掉短窗外的（含時間倒退殘留的）；開啟時只依筆數上限丟最舊的（Emit 會自動呼叫） */
         void Prune(double Now);
         void Clear();
         int32 Num() const { return Events.Num(); }
@@ -77,7 +82,8 @@ namespace Activity
         uint32 Version() const { return VersionCounter; }
 
     private:
-        TArray<FEvent> Events;     // 由舊到新
+        TDeque<FEvent> Events;     // 由舊到新；雙端佇列，丟最舊的是 O(1)
         uint32 VersionCounter = 0;
+        uint64 TotalCounter = 0;
     };
 }
