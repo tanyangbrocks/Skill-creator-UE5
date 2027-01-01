@@ -116,7 +116,7 @@
   "名稱": "遊戲時間",
   "參數": "〔時（0–24）／第幾天／日夜〕",
   "輸出": "數值（日夜為條件）",
-  "現況／資料來源": "`plan-game-clock.md` 有計畫，未實作；【實作】提供者已寫（讀 UGameClockSubsystem；hour＝0～24 小時含小數、day＝第幾天從 1 起）",
+  "現況／資料來源": "遊戲時鐘已完成（`UGameClockSubsystem`，`plan-game-clock.md`）；【實作】提供者已寫（讀 UGameClockSubsystem；hour＝0～24 小時含小數、day＝第幾天從 1 起）",
   "狀態": "已定·細節草案"
  },
  {
