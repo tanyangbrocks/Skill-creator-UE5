@@ -1,4 +1,5 @@
 #include "ANPCCharacter.h"
+#include "StutterNote.h"
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
@@ -1173,6 +1174,7 @@ void ANPCCharacter::UpdateQuestMarker()
 
 void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)
 {
+    StutterNote::Event(TEXT("開始對話"));
     bTalking    = true;
     TalkPartner = Player;
     if (MemoryComp) MemoryComp->AddMemoryEvent(ENPCMemoryCategory::Observe, TEXT("玩家走過來交談"), /*bPermanent=*/false);

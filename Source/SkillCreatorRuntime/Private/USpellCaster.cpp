@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "StutterNote.h"
 #include "TerrainFracture.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
@@ -691,6 +692,7 @@ void USpellCaster::CycleSlot(int32 Delta)
 
 void USpellCaster::TryCastSlot(int32 SlotIndex)
 {
+    StutterNote::Event(TEXT("施法"));
     // 詠唱視窗剛結束（通過或取消）：切回遊戲輸入時還按著的鍵會被當成新的按下，不能因此又開一次詠唱
     if (ChantWidget.IsValid()) return;
     if (const UWorld* W0 = GetWorld())

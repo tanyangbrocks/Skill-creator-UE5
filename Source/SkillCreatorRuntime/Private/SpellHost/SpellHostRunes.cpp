@@ -2,8 +2,8 @@
 // 技能核心只問「符文 Id＋參數」，這裡用「符文 Id → 函式」的登記表回答；新增符文＝登記一個函式，不動列舉、不動編譯器。
 // 同時補上符文需要的注入點：自己的實體 Id、依 Id 取任何存活實體（含自己與友方）、「任意」的候選實體清單、投射物數量。
 // 世界觀相關的內容（狀態、元素、材質、實體種類、武器類別）一律以 Id 字串比對資料，不寫死名稱。
-#include "SpellHost.h"
 #include "SpellHostRunes.h"
+#include "SpellHost.h"
 #include "ICombatant.h"
 #include "IElementalTarget.h"
 #include "UCombatantRegistrySubsystem.h"

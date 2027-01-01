@@ -6,9 +6,9 @@ using namespace Activity;
 
 namespace
 {
-    FEvent Ev(uint32 Key, const TCHAR* Action, double T, FVector Loc = FVector::ZeroVector)
+    Activity::FEvent Ev(uint32 Key, const TCHAR* Action, double T, FVector Loc = FVector::ZeroVector)
     {
-        FEvent E; E.EntityKey = Key; E.Action = FName(Action); E.Time = T; E.Location = Loc; return E;
+        Activity::FEvent E; E.EntityKey = Key; E.Action = FName(Action); E.Time = T; E.Location = Loc; return E;
     }
 }
 
@@ -94,14 +94,14 @@ bool FActivityLogRulesTest::RunTest(const FString&)
         FEntityActionLog L;
         L.Emit(Ev(7, TEXT("attack_melee"), 2.0), FVector::ZeroVector);
         L.Emit(Ev(8, TEXT("roll"), 2.05), FVector::ZeroVector);
-        TestTrue(TEXT("有人做過攻擊類且通過條件"), L.AnyMatching(FName(TEXT("attack")), 2.1, 0.3f, [](const FEvent& E) { return E.EntityKey == 7; }));
-        TestFalse(TEXT("條件不過"), L.AnyMatching(FName(TEXT("attack")), 2.1, 0.3f, [](const FEvent& E) { return E.EntityKey == 8; }));
-        TestFalse(TEXT("超過視窗"), L.AnyMatching(FName(TEXT("attack")), 3.0, 0.3f, [](const FEvent&) { return true; }));
+        TestTrue(TEXT("有人做過攻擊類且通過條件"), L.AnyMatching(FName(TEXT("attack")), 2.1, 0.3f, [](const Activity::FEvent& E) { return E.EntityKey == 7; }));
+        TestFalse(TEXT("條件不過"), L.AnyMatching(FName(TEXT("attack")), 2.1, 0.3f, [](const Activity::FEvent& E) { return E.EntityKey == 8; }));
+        TestFalse(TEXT("超過視窗"), L.AnyMatching(FName(TEXT("attack")), 3.0, 0.3f, [](const Activity::FEvent&) { return true; }));
     }
     {   // 語句
-        FEvent E = Ev(1, TEXT("attack_melee"), 1.0); E.WhoName = TEXT("哥布林"); E.TargetName = TEXT("你");
+        Activity::FEvent E = Ev(1, TEXT("attack_melee"), 1.0); E.WhoName = TEXT("哥布林"); E.TargetName = TEXT("你");
         TestEqual(TEXT("主詞＋動詞＋對象"), Describe(E), FString(TEXT("哥布林近戰攻擊 → 你")));
-        FEvent C = Ev(1, TEXT("cast_skill"), 1.0); C.WhoName = TEXT("你"); C.Param = FName(TEXT("火球"));
+        Activity::FEvent C = Ev(1, TEXT("cast_skill"), 1.0); C.WhoName = TEXT("你"); C.Param = FName(TEXT("火球"));
         TestEqual(TEXT("放技能帶技能名"), Describe(C), FString(TEXT("你施放 火球")));
     }
     return true;

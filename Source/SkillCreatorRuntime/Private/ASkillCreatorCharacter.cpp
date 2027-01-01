@@ -1,4 +1,5 @@
 #include "ASkillCreatorCharacter.h"
+#include "StutterNote.h"
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "UCharacterAnimInstance.h"
@@ -1016,12 +1017,19 @@ void ASkillCreatorCharacter::TickRegen()
 
 void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
 {
-    if (CurrentHp <= 0.f) return;
+    if (CurrentHp <= 0.f)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] TakeDirectDamage 被略過：生命已是 %.1f（傷害=%.1f）｜IsAlive=%d"), CurrentHp, Amount, IsAlive() ? 1 : 0);
+        return;
+    }
 
     // DamageShield 攔截：可能將傷害歸零或縮減
     float Final = ActionBus.DispatchPlayerDamage(Amount);
+    const float HpBefore = CurrentHp;
 
     CurrentHp = FMath::Max(0.f, CurrentHp - Final);
+    UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 受傷：原始=%.1f 護盾後=%.1f｜生命 %.1f→%.1f／上限 %.1f｜無敵=%d｜位置Z=%.0fcm 垂直速度=%.0fcm/s 移動模式=%d"),
+        Amount, Final, HpBefore, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetActorLocation().Z, GetVelocity().Z, (int32)GetCharacterMovement()->MovementMode);
     OnHpChanged.Broadcast(CurrentHp);
 
     if (Final > 0.f)
@@ -1038,7 +1046,9 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     if (CurrentHp <= 0.f)
     {
         // DeathGuard 攔截：取消死亡，保留 1 HP
-        if (ActionBus.DispatchPlayerDeath())
+        const bool bGuard = ActionBus.DispatchPlayerDeath();
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 生命歸零：DeathGuard 攔截=%d → %s｜OnCharacterDied 綁定=%d"), bGuard ? 1 : 0, bGuard ? TEXT("取消死亡保留 1 點") : TEXT("廣播死亡"), OnCharacterDied.IsBound() ? 1 : 0);
+        if (bGuard)
         {
             CurrentHp = 1.f;
             OnHpChanged.Broadcast(CurrentHp);
@@ -1525,6 +1535,7 @@ void ASkillCreatorCharacter::CycleCameraMode()
 
 void ASkillCreatorCharacter::OnJumpStarted()
 {
+    StutterNote::Event(TEXT("跳躍"));
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     JumpPressedTime = GetWorld()->GetTimeSeconds();
     ActivityHooks::Emit(this, TEXT("jump"));
@@ -1638,6 +1649,12 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
 {
     // P-16: Restitution — 在 Super 之前讀落下速度（Super 之後移動元件才清零 Z 速）
     const float FallSpeedZ = FMath::Abs(GetCharacterMovement()->Velocity.Z);
+    {
+        const float DiagSpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
+        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 落地：垂直速度=%.0fcm/s（%.1f 格/秒）→ 預估墜落傷害=%.1f｜移動狀態=%d（飛行=%d）快速下落攻擊=%d｜生命=%.1f／%.1f 無敵=%d 質量=%.1f"),
+            FallSpeedZ, ImpactDamage::ToUnitSpeed(DiagSpeedTiles), ImpactDamage::FallDamage(GetEffectiveMass(), DiagSpeedTiles),
+            (int32)MovementState, MovementState == EPlayerMovementState::Flying ? 1 : 0, bFastFallAttack ? 1 : 0, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetEffectiveMass());
+    }
 
     Super::Landed(Hit);
     JumpCount = 0;
@@ -2045,6 +2062,7 @@ static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacem
 
 void ASkillCreatorCharacter::OnMine()
 {
+    StutterNote::Event(TEXT("挖掘"));
     if (bEating) return;   // 吃東西時手被占用
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
     // rising-edge 防止長按期間每幀重複使用（同 bRightMouseWasPressed 同款防重複機制）。
@@ -2217,18 +2235,29 @@ void ASkillCreatorCharacter::OnMine()
     {
         // 一般形狀採掘路線（世界原生 tile 或完美移除關閉；對應 Main.cs:1228-1235）
         TW->DestroyTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EDestroyReason::ShapeMining);
+        int32 DiagShapeCells = 1, DiagAir = 0, DiagCant = 0;
         for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, Hit.HitCell))
         {
             if (Off == FIntVector::ZeroValue) continue;
+            ++DiagShapeCells;
             const int32 tx = Hit.HitCell.X + Off.X;
             const int32 ty = Hit.HitCell.Y + Off.Y;
             const int32 tz = Hit.HitCell.Z + Off.Z;
-            if (TW->GetTile(tx, ty, tz) != EMaterialType::Air
-                && FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
+            if (TW->GetTile(tx, ty, tz) == EMaterialType::Air) { ++DiagAir; continue; }
+            if (FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
                 TW->DestroyTile(tx, ty, tz, EDestroyReason::ShapeMining);
+            else ++DiagCant;
         }
+        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 形狀共 %d 格：本來就是空氣（可能是還沒載入的區塊）=%d 採集力不夠=%d 實際挖掉=%d"), DiagShapeCells, DiagAir, DiagCant, DiagShapeCells - DiagAir - DiagCant);
     }
 
+    {
+        const int32 NonAir = 0;
+        (void)NonAir;
+        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 挖掉一次：形狀=%d 邊長=%.2f 格（約 %.0f tile）｜中心tile=(%d,%d,%d) 材質=%d｜完美移除單元=%d｜玩家tile=(%d,%d,%d)｜採集力 鎬=%.1f 斧=%.1f 鑽=%.1f"),
+            (int32)Shape, Radius, Radius * WorldScale::GrainCurrent, Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, (int32)TargetMat, HitUnit ? 1 : 0,
+            PlayerPos.X, PlayerPos.Y, PlayerPos.Z, PickP, AxeP, DrillP);
+    }
     // 整個形狀採掘只 spawn 1 個掉落物（對應 Main.cs:1238；ShapeMining 在
     // UDroppedItemManager::SpawnForReason 已不再 per-tile 生成，這裡顯式呼叫一次）
     if (UWorld* W = GetWorld())
@@ -2397,6 +2426,7 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
 
 void ASkillCreatorCharacter::OnPlace()
 {
+    StutterNote::Event(TEXT("放置"));
     if (bEating) return;
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;

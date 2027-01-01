@@ -1037,7 +1037,9 @@ void UPlayerHUDWidget::UpdateHpMp(float Hp, float MaxHp, float Mp, float MaxMp,
     StaminaPercent = FMath::Clamp(StaminaPct, 0.f, 1.f);
     MoodPercent    = FMath::Clamp(MoodPct,    0.f, 1.f);  // 保留資料供 PlayerPanel 使用
 
-    HpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Hp, MaxHp));
+    // 還活著（Hp>0）時數字至少顯示 1：原本 %.0f 會把 0.4 四捨五入成「0」，看起來像血量歸零卻沒死（2027-01-01 使用者回報的疑點之一）
+    const float HpShown = (Hp > 0.f && Hp < 1.f) ? 1.f : Hp;
+    HpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), HpShown, MaxHp));
     MpText = FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Mp, MaxMp));
 
     if (HpBar)       HpBar->SetPercent(HpPercent);
@@ -1046,7 +1048,7 @@ void UPlayerHUDWidget::UpdateHpMp(float Hp, float MaxHp, float Mp, float MaxMp,
     if (HpTextBlock) HpTextBlock->SetText(HpText);
     if (MpTextBlock) MpTextBlock->SetText(MpText);
     if (HpLabel)     HpLabel->SetText(FText::FromString(
-        FString::Printf(TEXT("HP  %.0f / %.0f"), Hp, MaxHp)));
+        FString::Printf(TEXT("HP  %.0f / %.0f"), HpShown, MaxHp)));
     if (HpMpCircle)  HpMpCircle->UpdateHp(HpPercent, MpPercent);
 }
 
