@@ -27,6 +27,7 @@
 #include "Engine/GameInstance.h"
 #include "UGameClockSubsystem.h"
 #include "UWeatherSubsystem.h"
+#include "UUndergroundSubsystem.h"
 #include "EntityActionLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -196,6 +197,30 @@ namespace
     {
         const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
         return FRuneValue::Num(T ? T->BeatStreakAt(Sub->ComboNow(), Q.Num1, Q.Num2) : 0);
+    }
+
+    const UUndergroundSubsystem* UndergroundOf(const FSpellHostEnv& Env)
+    {
+        UWorld* W = Env.World.Get();
+        return W ? W->GetSubsystem<UUndergroundSubsystem>() : nullptr;
+    }
+    // 所在深度層：Arg1＝深度帶 Id 或標籤；surface＝在地表（不在地下）；空＝在地下任何一層。目前只看玩家所在位置（敵人、NPC 之後再各自量測）
+    FRuneValue DepthBandIs(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UUndergroundSubsystem* US = UndergroundOf(Env);
+        if (!US) return FRuneValue::Bool(false);
+        if (Q.Arg1.IsNone()) return FRuneValue::Bool(US->IsUnderground());
+        if (Q.Arg1 == FName(TEXT("surface"))) return FRuneValue::Bool(!US->IsUnderground());
+        return FRuneValue::Bool(US->IsUnderground() && (US->GetBandId() == Q.Arg1 || US->BandHasTag(Q.Arg1)));
+    }
+    FRuneValue DepthValue(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UUndergroundSubsystem* US = UndergroundOf(Env);
+        if (!US) return FRuneValue();
+        const FString K = Q.Arg1.ToString();
+        if (K == TEXT("fraction")) return FRuneValue::Num(US->GetFraction());
+        if (K == TEXT("blend"))    return FRuneValue::Num(US->GetUndergroundBlend());
+        return FRuneValue::Num(US->GetDepthUnits());
     }
 
     const UWeatherSubsystem* WeatherOf(const FSpellHostEnv& Env)
@@ -415,7 +440,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_weather"), WeatherIs);   R(TEXT("rune_weather_value"), WeatherValue);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);   R(TEXT("rune_skill_energy"), SkillEnergy);   R(TEXT("rune_mark"), MarkHas);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_weather"), WeatherIs);   R(TEXT("rune_depth_band"), DepthBandIs);   R(TEXT("rune_depth_value"), DepthValue);   R(TEXT("rune_weather_value"), WeatherValue);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);   R(TEXT("rune_skill_energy"), SkillEnergy);   R(TEXT("rune_mark"), MarkHas);
     }
 }
 

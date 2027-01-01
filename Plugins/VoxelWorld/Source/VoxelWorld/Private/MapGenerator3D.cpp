@@ -6,6 +6,7 @@
 #include "SurfaceWaterPool.h"
 #include "BiomeRegistry.h"
 #include "WorldNoise.h"
+#include "DepthBands.h"
 #include "StructurePlanner.h"
 #include "StructureRegistry.h"
 #include "StructureTemplate.h"
@@ -166,6 +167,11 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
     constexpr int32 S = WorldScale::ChunkSize;
     OutCells.SetNumZeroed(S * S * S);
 
+    // 地下深度帶的生成風格（2027-01-01，docs/plan-地下管理.md）：每個 ly 查一次（同一個 chunk 內 Y 相同的格子共用）
+    static const Depth::FTable DepthTable = Depth::DefaultTable();
+    const Depth::FGenStyle* LayerStyle[S];
+    for (int32 ly = 0; ly < S; ++ly) LayerStyle[ly] = &Depth::StyleAt(DepthTable, Height > 0 ? float(CC.Y * S + ly) / float(Height) : 0.f);
+
     // BIO-2：預計算此 chunk 內每個 XZ 欄的群系（避免三維迴圈中重複查 noise）
     // BiomeGrid[lz * S + lx] → 群系指針（指向 FBiomeRegistry::Biomes 靜態陣列，生命週期安全）
     const FBiomeDef* BiomeGrid[WorldScale::ChunkSize * WorldScale::ChunkSize];
@@ -271,9 +277,11 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
             if (bTundra && !bPoolHit && wy < EffSurfaceY && wy >= EffSurfaceY - WorldScale::UnitsI(3.f) && (EffSurfaceY - wy) <= WorldScale::UnitsI(1.f) + (int32)(H3(31u) % (uint32)(3 * WorldScale::UnitsI(1.f) - WorldScale::UnitsI(1.f) + 1)))
                 MatID = (uint8)EMaterialType::Snow;
             // 最深處（底部 10%）是古岩（遠古深層地穴底層的近似；還沒有地穴結構）
-            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy >= (int32)(Height * 0.9f) && wy < Height - 1) MatID = (uint8)EMaterialType::Ancient_Stone;
-            // 地下深處零星的螢光菌（嵌在石頭裡，洞穴雕刻露出來才看得到）
-            if (MatID == (uint8)EMaterialType::Stone_Cobble && wy > SurfaceY + WorldScale::UnitsI(12.f) && Hc(37u) % 500u == 0u) MatID = (uint8)EMaterialType::Glow_Fungus;
+            // 深層帶與核心（依深度帶表的 bAncientStone；原本是固定底部 10%）：石頭換成古岩（遠古深層地穴的近似）
+            const Depth::FGenStyle& LS = *LayerStyle[ly];
+            if (MatID == (uint8)EMaterialType::Stone_Cobble && LS.bAncientStone && wy < Height - 1) MatID = (uint8)EMaterialType::Ancient_Stone;
+            // 地下深處零星的螢光菌（嵌在石頭裡，洞穴雕刻露出來才看得到）；密度依層（FungusDenom 格石頭 1 格，0＝沒有）
+            if (LS.FungusDenom > 0 && MatID == (uint8)EMaterialType::Stone_Cobble && wy > SurfaceY + WorldScale::UnitsI(12.f) && Hc(37u) % (uint32)LS.FungusDenom == 0u) MatID = (uint8)EMaterialType::Glow_Fungus;
         }
 
         // 洞穴雕刻（只雕刻地下石頭/泥土，保留地表 + 基岩 + 水池水體本身不被雕空）
@@ -281,10 +289,23 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
         {
             float a = CA.GetNoise((float)wx, (float)wy, (float)wz);
             float b = CB.GetNoise((float)wx + 1000.f, (float)wy + 1000.f, (float)wz + 1000.f);
-            float w = WN.GetNoise((float)wx, (float)wy * 0.5f, (float)wz);
+            const Depth::FGenStyle& CS = *LayerStyle[ly];
+            float w = WN.GetNoise((float)wx, (float)wy * CS.WideYScale, (float)wz);
 
-            if (a*a + b*b < 0.02f || w > 0.75f)
+            // 離自然地表 SurfaceGraceUnits 格內所有層都不挖洞（挖一下就是洞的問題）
+            const bool bGrace = wy <= SurfaceY + WorldScale::UnitsI(DepthTable.SurfaceGraceUnits);
+            if (!bGrace && (a*a + b*b < CS.Tunnel || w > CS.Wide))
+            {
                 MatID = 0;  // 雕空
+                // 地下水層、核心：洞穴一部分灌滿（以「每 10 格見方的地塊」為單位決定灌不灌，所以是成片的地下湖，不是零星水點）
+                if (CS.FloodKind != 0)
+                {
+                    const int32 Patch = WorldScale::UnitsI(10.f);
+                    uint32 h = (uint32)FMath::FloorToInt((float)wx / (float)Patch) * 73856093u ^ (uint32)FMath::FloorToInt((float)wz / (float)Patch) * 19349663u ^ (uint32)Seed ^ 0x51F15EEDu;
+                    h *= 2654435761u;
+                    if ((float)((h >> 8) & 0xFFFFu) / 65536.f < CS.FloodFrac) MatID = (uint8)(CS.FloodKind == 2 ? EMaterialType::Lava : EMaterialType::Water_Still);
+                }
+            }
         }
 
         int32 Idx = lz*S*S + ly*S + lx;

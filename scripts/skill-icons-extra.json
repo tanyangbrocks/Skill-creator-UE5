@@ -100,5 +100,7 @@
  "rune:rune_action": "<circle cx=\"14\" cy=\"5\" r=\"2\"/><path d=\"M8 20l3-6-3-3 4-4 3 3 3 1M11 14l4 2 1 4\"/>",
  "rune:rune_mark": "<path d=\"M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2\"/>",
  "rune:rune_weather": "<path d=\"M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.500-1A4.500 4.500 0 0 1 17 18z\"/>",
- "rune:rune_weather_value": "<path d=\"M10 4a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z\"/><path d=\"M12 9v7\"/>"
+ "rune:rune_weather_value": "<path d=\"M10 4a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z\"/><path d=\"M12 9v7\"/>",
+ "rune:rune_depth_band": "<path d=\"M3 7h18M3 12h18M3 17h18\"/><circle cx=\"12\" cy=\"12\" r=\"2.500\"/>",
+ "rune:rune_depth_value": "<path d=\"M12 4v14M8 14l4 4 4-4M4 21h16M6 8h3M6 12h3\"/>"
 }

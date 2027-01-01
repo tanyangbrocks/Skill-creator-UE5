@@ -100,6 +100,7 @@ namespace SkEd
 			{ "rune_energy", "能量剩餘", 'n', "energy_class", "energy_class" },
 			{ "rune_combo", "連擊數", 'n', "", "" },
 			{ "rune_combo_gap", "打擊間隔（秒）", 'n', "", "" },
+			{ "rune_depth_value", "地下深度", 'n', "kind", "" },
 			{ "rune_weather_value", "天氣數值", 'n', "kind", "" },
 			{ "rune_beat_streak", "連續準拍數", 'n', "bpm,tolerance", "" },
 			{ "rune_loop_index", "迴圈第幾輪", 'n', "", "" },
@@ -116,6 +117,7 @@ namespace SkEd
 			{ "rune_flag", "狀態旗標", 'b', "subject,nth,radius,flag", "" },
 			{ "rune_on_beat", "準拍打擊", 'b', "bpm,tolerance", "" },
 			{ "rune_weather", "目前天氣", 'b', "weather", "" },
+			{ "rune_depth_band", "所在深度層", 'b', "band", "" },
 			{ "rune_status", "實體狀態", 'b', "subject,nth,radius,status,mode", "status" },
 			{ "rune_weapon", "持有武器類別", 'b', "subject,nth,radius,weapon_class", "weapon_class" },
 			{ "rune_element", "身上附著元素", 'b', "subject,nth,radius,element", "element" },
@@ -314,6 +316,12 @@ namespace SkEd
 			}
 			if (Key == "mode") { Kind = RuneParamKind::Option; Label = "模式"; Opts = { { "has", "持有中" }, { "applied", "剛施加" }, { "removed", "剛解除" } }; return true; }
 			if (Key == "where") { Kind = RuneParamKind::Option; Label = "位置"; Opts = { { "any", "任一" }, { "hand", "手持" }, { "bag", "背包" } }; return true; }
+			if (Key == "kind" && RuneId == "rune_depth_value")
+			{
+				Kind = RuneParamKind::Option; Label = "數值";
+				Opts = { { "depth_units", "低於自然地表幾格（地表以上為負）" }, { "fraction", "深度比例（0＝世界頂、1＝世界底）" }, { "blend", "地下程度（0＝地表、1＝完全在地下，平滑）" } };
+				return true;
+			}
 			if (Key == "kind" && RuneId == "rune_weather_value")
 			{
 				Kind = RuneParamKind::Option; Label = "數值";
@@ -332,6 +340,7 @@ namespace SkEd
 			Kind = RuneParamKind::Text;
 			if (Key == "status") { Label = "狀態"; return true; }
 			if (Key == "weather") { Label = "天氣 Id 或標籤"; return true; }
+			if (Key == "band") { Label = "深度帶 Id 或標籤（surface＝地表）"; return true; }
 			if (Key == "energy_class") { Label = "能量類別"; return true; }
 			if (Key == "weapon_class") { Label = "武器類別"; return true; }
 			if (Key == "element") { Label = "元素"; return true; }
