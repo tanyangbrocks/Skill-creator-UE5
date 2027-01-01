@@ -312,6 +312,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Combat")
     bool IsAliveChar() const { return IsAlive(); }
+    float GetBodyYawOffset() const { return BodyYawOffset; }   // 網格相對 Actor（＝鏡頭）的偏航偏移（度）；瞄準偏移用
+    bool IsSleeping() const { return bSleeping; }
 
     // 重新尋找並綁定 AVoxelWorldActor / AEnemyManager（GameMode 在 GameFlow 選好世界、
     // 延後生成 AVoxelWorldActor 之後呼叫；BeginPlay 當下世界可能還不存在）

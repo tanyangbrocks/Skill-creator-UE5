@@ -26,6 +26,28 @@ void UCharacterAnimInstance::NativeUpdateAnimation(float Dt)
         bIsGuarding = P->IsGuarding(); bIsRolling = P->IsRolling(); bIsSliding = P->IsSliding(); bIsCarrying = P->IsCarrying();
         bIsDead = !P->IsAliveChar();
     }
+    // 瞄準偏移：只有玩家有準心；身體偏移（BodyYawOffset＝身體相對鏡頭轉了多少）取負就是「準心相對身體」
+    {
+        float TargetYaw = 0.f, TargetPitch = 0.f, TargetAlpha = 0.f;
+        if (const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(C))
+        {
+            if (P->IsAliveChar() && P->Controller && !P->IsSleeping())
+            {
+                TargetPitch = FRotator::NormalizeAxis(P->GetControlRotation().Pitch);
+                TargetYaw   = -P->GetBodyYawOffset();
+                const bool bBlock = bIsRolling || bIsSliding || bIsFlying || (CurrentMontage && CurrentMontage->IsValidLowLevel() && bActionPlaying && CurrentAction != FName(TEXT("stop_run")) && CurrentAction != FName(TEXT("stop_walk")));
+                TargetAlpha = bBlock ? 0.f : 1.f;
+            }
+        }
+        static const float YawLimit = 90.f, PitchLimit = 80.f;
+        TargetYaw = FMath::Clamp(TargetYaw, -YawLimit, YawLimit); TargetPitch = FMath::Clamp(TargetPitch, -PitchLimit, PitchLimit);
+        AimYaw = FMath::FInterpTo(AimYaw, TargetYaw, Dt, 14.f);
+        AimPitch = FMath::FInterpTo(AimPitch, TargetPitch, Dt, 14.f);
+        AimAlpha = FMath::FInterpTo(AimAlpha, TargetAlpha, Dt, 8.f);
+        AimDiagLast += Dt;
+        if (AimDiagLast > 3.f && (FMath::Abs(AimYaw) > 1.f || FMath::Abs(AimPitch) > 1.f))
+        { AimDiagLast = 0.f; UE_LOG(LogTemp, Log, TEXT("[AimDiag] AimYaw=%.1f AimPitch=%.1f AimAlpha=%.2f 動作=%s 播放中=%d"), AimYaw, AimPitch, AimAlpha, *CurrentAction.ToString(), bActionPlaying); }
+    }
     // 手持
     bHasHeldItem = false; HoldPose = Grip::BareHandPose(); WeaponClass = TEXT("none"); OffHandIKAlpha = 0.f;
     if (const UHeldItemComponent* H = C->FindComponentByClass<UHeldItemComponent>())

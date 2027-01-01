@@ -27,6 +27,12 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Anim|Locomotion") bool bIsSliding = false;
     UPROPERTY(BlueprintReadOnly, Category="Anim|Locomotion") bool bIsCarrying = false;
     UPROPERTY(BlueprintReadOnly, Category="Anim|Locomotion") bool bIsDead = false;
+    // ── 瞄準偏移（2027-01-02）：頭、脊椎跟著準心 ──
+    // AimYaw：準心（鏡頭）相對身體的左右角度（度，正＝準心在身體右側；已限制在 ±AimYawLimit）。身體落後鏡頭時，這段差距交給脊椎與頭補上
+    // AimPitch：準心上下角度（度，正＝往上看）。AimAlpha：0＝不套（死亡、翻滾、滑行、飛行、睡覺、播其他全身動作）～1＝全套
+    UPROPERTY(BlueprintReadOnly, Category="Anim|Aim") float AimYaw = 0.f;
+    UPROPERTY(BlueprintReadOnly, Category="Anim|Aim") float AimPitch = 0.f;
+    UPROPERTY(BlueprintReadOnly, Category="Anim|Aim") float AimAlpha = 0.f;
     // ── 手持 ──
     UPROPERTY(BlueprintReadOnly, Category="Anim|Held") bool bHasHeldItem = false;
     UPROPERTY(BlueprintReadOnly, Category="Anim|Held") FName HoldPose;        // hold_1h_blade、hold_2h_pole、hold_shield…（none＝空手）
@@ -52,6 +58,7 @@ public:
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
 private:
+    float AimDiagLast = 0.f;
     class UAnimSequence* ResolveSequence(FName ActionId, const Action::FActionDef*& OutDef) const;
     void OnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> CurrentMontage;
