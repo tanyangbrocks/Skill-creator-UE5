@@ -85,7 +85,7 @@ G.append(("04_持械攻擊", "依武器類別：劍、刀、匕、戟、槍、�
     S("whip_fan_light", "鞭、扇、剪、刷、暗器等輕武器揮動", "action", "borrow", ["Slash Advance", "Stable Sword Outward Slash", "Throw"], "庫裡沒有鞭、扇專用動作，先借單手揮砍；要有特色得另外生成"),
     S("tool_mine", "採掘（鎬、鑽；LMB 長按）", "action", "ok", ["Heavy Weapon Swing", "Smash", "Digging"], "ActionDef：mine；自製動作 Mine（scripts/anim/specs/mine.json，過頂下鑿）；Mixamo 三個是備選", own_key="Mine"),
     S("tool_dig", "鏟、鋤（挖、翻土）", "action", "ok", ["Digging", "Dig And Plant Seeds", "Harvesting"], "鏟＝Digging、鋤＝Harvesting"),
-    S("tool_axe", "砍樹（斧；LMB 長按）", "action", "ok", ["Standing Melee Attack Downward", "Heavy Weapon Swing"], "ActionDef：chop；自製動作 Chop（scripts/anim/specs/chop.json，過頂下劈、砍進去停頓）；Mixamo 兩個是備選", own_key="Chop"),
+    S("tool_axe", "砍樹（斧；LMB 長按）", "action", "ok", ["Standing Melee Attack Downward", "Heavy Weapon Swing"], "ActionDef：chop；自製動作 Chop（scripts/anim/specs/chop.json，側邊橫砍、砍進去停頓）；Mixamo 兩個是備選", own_key="Chop"),
 ]))
 
 G.append(("05_遠程", "弓、槍、投擲", [

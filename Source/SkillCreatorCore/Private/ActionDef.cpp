@@ -32,7 +32,7 @@ namespace Action
                 V.Add(A(TEXT("fall_down"),     TEXT("KnockedDown"), F, 0.1f, 0.3f, true, TEXT("倒地")));
                 V.Add(A(TEXT("death"),         TEXT("StandingDeathForward01"), F, 0.15f, 0.f, true, TEXT("死亡（播完停在最後一格）")));
                 V.Add(A(TEXT("mine"),          TEXT("Mine"), U, 0.1f, 0.15f, false, TEXT("採掘揮動（LMB 長按）")));
-                V.Add(A(TEXT("chop"),          TEXT("Chop"), U, 0.1f, 0.15f, false, TEXT("砍樹（斧；LMB 長按）；自製動作，過頂下劈")));
+                V.Add(A(TEXT("chop"),          TEXT("Chop"), U, 0.1f, 0.15f, false, TEXT("砍樹（斧；LMB 長按）；自製動作，側邊橫砍")));
                 V.Add(A(TEXT("place"),         TEXT("PuttingDown"), U, 0.08f, 0.15f, false, TEXT("放置")));
                 V.Add(A(TEXT("interact"),      TEXT("ButtonPushing"), U, 0.08f, 0.15f, false, TEXT("交互（開箱、操作）")));
                 V.Add(A(TEXT("eat"),           TEXT("TakingAPill"), U, 0.15f, 0.2f, false, TEXT("吃（固定 1 秒）")));
