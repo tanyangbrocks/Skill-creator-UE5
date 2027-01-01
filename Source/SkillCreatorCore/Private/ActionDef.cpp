@@ -76,6 +76,9 @@ namespace Action
                 V.Add(AR(TEXT("turn_left_90"),  TEXT("Turn90Left"),  F, 0.1f, 0.15f, 1.25f, TEXT("原地左轉 90 度（身體自帶旋轉 -90）")));
                 V.Add(AR(TEXT("turn_right_90"), TEXT("Turn90Right"), F, 0.1f, 0.15f, 1.25f, TEXT("原地右轉 90 度（身體自帶旋轉 +90）")));
                 V.Add(AR(TEXT("turn_180"),      TEXT("Quick180Turn"), F, 0.1f, 0.15f, 1.4f,  TEXT("原地轉身 180 度（身體自帶旋轉 +180）")));
+                V.Add(A(TEXT("stop_run"),      TEXT("RunToStop"), F, 0.1f, 0.2f, false, TEXT("跑步煞停（髖部已釘在原地；停前最高速高於 Anim.StopRunSpeed）")));
+                V.Add(A(TEXT("stop_walk"),     TEXT("StopWalking"), F, 0.1f, 0.25f, false, TEXT("走路煞停（原 3 秒裁成 1.2 秒，髖部釘在原地）")));
+                V.Add(A(TEXT("start_sprint"),  TEXT("IdleToSprint"), F, 0.05f, 0.15f, false, TEXT("衝刺起步（髖部釘在原地）")));
                 V.Add(A(TEXT("sleep"),         TEXT("LayingSleeping"), F, 0.3f, 0.3f, true, TEXT("睡覺")));
                 // 對照表補齊（add_action_defs.py）：各武器類別與施放形式的動作；之後依武器類別用 <Id>.<武器類別> 變體
                 V.Add(A(TEXT("cast_form_combo"), TEXT("PunchCombo"), U, 0.08f, 0.2f, false, TEXT("施放形式：多重連擊")));

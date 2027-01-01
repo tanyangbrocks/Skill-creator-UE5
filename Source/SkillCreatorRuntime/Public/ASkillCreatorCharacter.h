@@ -533,6 +533,11 @@ private:
     FBodyTurn BodyTurn;
     double BodyDiagLast = 0.0;
     FName  BodyDiagState;
+    // 起步／煞停動作與衝刺前傾
+    float LocoPeakSpeed = 0.f;     // 最近一段移動的最高水平速度（cm/s），停下來時用來分煞停種類
+    float LocoPrevSpeed = 0.f;
+    float LocoLean = 0.f;          // 目前前傾角（度，正＝向前）
+    double LocoDiagLast = 0.0;
     float AttackChargeTimer = 0.f;
     static constexpr float LightAttackMaxCharge = 0.5f;   // < 此秒數 = 輕攻
     static constexpr float HeavyAttackMinCharge = 0.3f;   // J+U 重攻最小蓄力（待平衡）

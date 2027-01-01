@@ -3263,6 +3263,10 @@ namespace
     TAutoConsoleVariable<float> CVarBodyTurnThreshold(TEXT("Anim.BodyTurnThreshold"), 70.f, TEXT("站著轉鏡頭時，身體偏離鏡頭超過幾度才原地轉身（度）"));
     TAutoConsoleVariable<float> CVarBodyTurnMoveRate(TEXT("Anim.BodyTurnMoveRate"), 540.f, TEXT("走動時網格轉向移動方向的速度（度／秒）"));
     bool IsTurnActionId(FName A) { return A == TEXT("turn_left_90") || A == TEXT("turn_right_90") || A == TEXT("turn_180"); }
+    bool IsLocoActionId(FName A) { return A == TEXT("stop_run") || A == TEXT("stop_walk") || A == TEXT("start_sprint"); }
+    TAutoConsoleVariable<float> CVarLocoStartStop(TEXT("Anim.LocoStartStop"), 1.f, TEXT("1＝移動煞停／衝刺起步播動作"));
+    TAutoConsoleVariable<float> CVarSprintLean(TEXT("Anim.SprintLean"), 10.f, TEXT("疾跑時身體前傾角度（度）；超速為 1.6 倍；0＝關閉"));
+    TAutoConsoleVariable<float> CVarStopRunSpeed(TEXT("Anim.StopRunSpeed"), 520.f, TEXT("停下前最高速超過此值（cm/s）播跑步煞停，否則播走路煞停（走路 400）"));
 }
 
 void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
@@ -3292,8 +3296,42 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
     const float VelYaw = bMoving ? FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) - ActorYaw) : 0.f;   // 移動方向相對鏡頭
     const bool bGrounded = GetCharacterMovement() && !GetCharacterMovement()->IsFalling();
     // 這些情況身體一律面向鏡頭：攻擊蓄力、揮擊、防禦、正在播其他動作（施法、受擊、吃喝、採掘…）
-    const bool bFront = IsGuarding() || bChargingAttack || Swing.bActive || (AI->bActionPlaying && !IsTurnActionId(AI->CurrentAction));
+    const bool bFront = IsGuarding() || bChargingAttack || Swing.bActive || (AI->bActionPlaying && !IsTurnActionId(AI->CurrentAction) && !IsLocoActionId(AI->CurrentAction));
     const float Thresh = CVarBodyTurnThreshold.GetValueOnGameThread();
+
+    // 起步／煞停（2027-01-02）：動畫已把髖部位移釘在原地（make_inplace.py），位置仍由移動元件決定
+    {
+        const bool bLocoPlaying = AI->bActionPlaying && IsLocoActionId(AI->CurrentAction);
+        if (Speed > 80.f) LocoPeakSpeed = FMath::Max(LocoPeakSpeed, Speed);
+        if (bLocoPlaying && Speed > 150.f) AI->StopAction(AI->CurrentAction, 0.15f);   // 又動起來了：煞停動作讓位給跑步
+        if (CVarLocoStartStop.GetValueOnGameThread() != 0.f && bGrounded && !bFront && !Swing.bActive)
+        {
+            if (LocoPrevSpeed > 150.f && Speed < 40.f && LocoPeakSpeed > 150.f && !AI->bActionPlaying)
+            {
+                const FName Id = LocoPeakSpeed > CVarStopRunSpeed.GetValueOnGameThread() ? FName(TEXT("stop_run")) : FName(TEXT("stop_walk"));
+                const bool bOk = PlayAction(Id);
+                UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 煞停 動作=%s 成功=%d 停前最高速=%.0f cm/s（%.1f 格/秒）"), *Id.ToString(), bOk, LocoPeakSpeed, LocoPeakSpeed / 100.f);
+            }
+            else if (LocoPrevSpeed < 40.f && Speed > 120.f && (MovementState == EPlayerMovementState::Sprinting || IsSuperSprinting()) && !AI->bActionPlaying)
+            {
+                const bool bOk = PlayAction(TEXT("start_sprint"));
+                UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 衝刺起步 成功=%d 速度=%.0f"), bOk, Speed);
+            }
+        }
+        if (Speed < 40.f) LocoPeakSpeed = 0.f;
+        LocoPrevSpeed = Speed;
+    }
+    // 衝刺前傾：疾跑 CVar 角度、超速 1.6 倍；空中與其他動作播放時慢慢回正
+    {
+        const float LeanMax = CVarSprintLean.GetValueOnGameThread();
+        float Target = 0.f;
+        if (bGrounded && bMoving && !bFront && !Swing.bActive && !IsGuarding())
+            Target = IsSuperSprinting() ? LeanMax * 1.6f : (MovementState == EPlayerMovementState::Sprinting ? LeanMax : 0.f);
+        LocoLean = FMath::FInterpTo(LocoLean, Target, Dt, 8.f);
+        const double NowL = FPlatformTime::Seconds();
+        if (LeanMax > 0.f && NowL - LocoDiagLast > 3.0 && (Target > 0.f || LocoLean > 0.5f))
+        { LocoDiagLast = NowL; UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 前傾 目前=%.1f° 目標=%.1f° 速度=%.0f 疾跑=%d 超速=%d"), LocoLean, Target, Speed, MovementState == EPlayerMovementState::Sprinting, IsSuperSprinting()); }
+    }
     auto Approach = [&](float Target, float Rate)
     {
         const float D = FRotator::NormalizeAxis(Target - BodyYawOffset);
@@ -3350,7 +3388,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
             else { State = TEXT("idle_noanim"); Approach(0.f, 360.f); }   // 沒有轉身動畫（或登記表還沒有）：直接平滑轉回
         }
     }
-    M->SetRelativeRotation(FRotator(0.f, -90.f + BodyYawOffset + Comp, 0.f));
+    M->SetRelativeRotation(FRotator(-LocoLean, -90.f + BodyYawOffset + Comp, 0.f));   // Pitch 負＝向前傾（網格面向父座標 +X、繞父座標 Y 軸轉）
 
     // 診斷：狀態改變或每秒一次（只在偏移不為 0 或狀態不是 idle 時）
     const double Now = FPlatformTime::Seconds();
