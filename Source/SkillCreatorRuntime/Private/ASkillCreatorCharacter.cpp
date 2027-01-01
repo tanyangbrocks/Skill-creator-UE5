@@ -917,7 +917,14 @@ float ASkillCreatorCharacter::TakeDamage(float DamageAmount, struct FDamageEvent
 
 UElementalAuraComponent* ASkillCreatorCharacter::GetAuraComp() const { return AuraComp; }
 
-void ASkillCreatorCharacter::ApplyFinalDamage(float FinalDmg) { TakeDirectDamage(FinalDmg); }
+void ASkillCreatorCharacter::ApplyFinalDamage(float FinalDmg)
+{
+    TakeDirectDamage(FinalDmg);
+    // 受擊動作只掛在戰鬥管線命中（不掛 TakeDirectDamage：生存、持續傷害、異常狀態每跳都會走它，會一直播）。
+    // 防禦中已在 TakePhysicalDamage 播 guard_hit，不蓋掉；存活才播；單次傷害達最大生命 20% 以上算重受擊（門檻【待決定】）
+    if (FinalDmg > 0.f && CurrentHp > 0.f && !IsGuarding())
+        PlayAction(FinalDmg >= GetMaxHp() * 0.2f ? FName(TEXT("hit_heavy")) : FName(TEXT("hit_light")));
+}
 
 float ASkillCreatorCharacter::GetStatusDefensePenalty()   const
 {
@@ -955,6 +962,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
         }
         // 防禦中但彈反窗口已過：50% 物理傷害
         PhysAtk *= 0.5f;
+        PlayAction(TEXT("guard_hit"));   // 防禦時被打的動作（動作表沒有動畫時回 false，不影響傷害）
     }
 
     if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo))
@@ -1061,6 +1069,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
         }
         else
         {
+            PlayAction(TEXT("death"));   // 死亡動作（播完停在最後一格；動作表沒有動畫時回 false）
             OnCharacterDied.Broadcast();
         }
     }
@@ -1565,6 +1574,7 @@ void ASkillCreatorCharacter::OnJumpStarted()
         // 二段跳：給予額外向上衝量（0.9x JumpZVelocity）
         ++JumpCount;
         LaunchCharacter(FVector(0.f, 0.f, GetCharacterMovement()->JumpZVelocity * WorldScale::DoubleJumpVelocityMult), false, true);
+        PlayAction(TEXT("jump_start"));   // 二段跳也播起跳動作（動作表沒有動畫時回 false）
     }
     else if (!GetCharacterMovement()->IsFalling())
     {
@@ -1576,6 +1586,7 @@ void ASkillCreatorCharacter::OnJumpStarted()
         GetCharacterMovement()->JumpZVelocity = OrigZ * TileJumpFactor * LimpJump;
         Jump();
         GetCharacterMovement()->JumpZVelocity = OrigZ;
+        PlayAction(TEXT("jump_start"));
     }
 }
 
@@ -1610,6 +1621,7 @@ void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceT
     KnockElapsed  = 0.f;
     KnockDone     = 0.f;
     bKnockActive  = true;
+    PlayAction(TEXT("knockback"));   // 被擊退動作（動作表沒有動畫時回 false）
     // 上揚：給一個能抬高 UpTiles 格的向上初速（v = √(2·g·h)，g 取角色移動元件的有效重力）
     if (UpTiles >= 1.f)
     {
@@ -1680,6 +1692,13 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
         const float FallDmg    = ImpactDamage::FallDamage(GetEffectiveMass(), SpeedTiles);
         FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
     }
+
+    // 落地動作：下落速度夠大才播（小台階不播）；飛行、翻滾、滑行中落地不播。門檻 400 cm/s【待決定】
+    if (FallSpeedZ > 400.f && IsAlive()
+        && MovementState != EPlayerMovementState::Flying
+        && MovementState != EPlayerMovementState::Rolling
+        && MovementState != EPlayerMovementState::Sliding)
+        PlayAction(TEXT("land"));
 
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
     if (MovementState == EPlayerMovementState::Rolling
@@ -2659,6 +2678,7 @@ void ASkillCreatorCharacter::OnPlace()
     if (PlacedTiles.Num() > 0)
     {
         ActivityHooks::Emit(this, TEXT("place_block"));   // 實體行為事件：放置方塊
+        PlayAction(TEXT("place"));                         // 放置動作（已有 PlaceCooldown 0.12 秒間隔；動作表沒有動畫時回 false）
         // K-5：登記為一個 PlacedUnit，供之後「完美移除」整體判定（對應 Main.cs:1280）
         FPlacedUnit Unit;
         Unit.Material = Data.PlaceAs;
@@ -2807,11 +2827,12 @@ void ASkillCreatorCharacter::UseConsumable()
             return;
         }
         // 開始吃：固定 1 秒，結束時才消耗與生效（USurvivalComponent::FinishEat）
-        if (SurvivalComp && SurvivalComp->BeginEat(Idx, /*bRequireActiveHotbar=*/true)) bEating = true;
+        if (SurvivalComp && SurvivalComp->BeginEat(Idx, /*bRequireActiveHotbar=*/true)) { bEating = true; PlayAction(TEXT("eat")); }
         return;
     }
 
     InventoryComp->Consume(Idx, 1);
+    if (FItemRegistry::Get(ItemId).bIsPotion) PlayAction(TEXT("drink"));   // 藥水＝喝
 
     // 物品元素：施加到使用者自身 AuraComp（藥水/食物的元素效果）
     if (AuraComp)
@@ -3328,6 +3349,7 @@ void ASkillCreatorCharacter::BeginCarry(AActor* Target)
     if (!P || !P->IsPickable()) return;
     bIsCarrying = true;
     CarriedActor = Target;
+    PlayAction(TEXT("carry"));   // 搬運姿勢（動作庫的 Carrying 是單次播放，持續搬運的循環姿勢之後再處理）
     ActivityHooks::Emit(this, TEXT("pickup"), Target);   // 實體行為事件：拿起物件
     P->OnCarried(this);
 }
@@ -3345,6 +3367,8 @@ void ASkillCreatorCharacter::EndCarry(FVector ThrowVelocityCms)
     IPhysicalPickable* P = Cast<APhysicalItemActor>(CarriedActor.Get());
     if (!P) P = Cast<ADebrisActor>(CarriedActor.Get());
     if (P) P->OnReleased(ThrowVelocityCms);
+    if (ThrowVelocityCms.SizeSquared() > 1.f) PlayAction(TEXT("throw_item"));   // 有投擲速度＝丟出；輕放不播
+    else StopAction(TEXT("carry"));
     bIsCarrying  = false;
     CarriedActor = nullptr;
 }
@@ -3452,6 +3476,7 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
 float ASkillCreatorCharacter::HostGetStamina() const { return StateComp ? StateComp->Stamina : 0.f; }
 float ASkillCreatorCharacter::HostGetMaxStamina() const { return UCharacterStateComponent::MaxStamina; }
 void ASkillCreatorCharacter::HostRestoreStamina(float Amount) { if (StateComp) StateComp->RestoreStamina(FMath::Max(0.f, Amount)); }
+void ASkillCreatorCharacter::HostOnSpellCast() { PlayAction(TEXT("cast_release")); }   // 施法出手動作；動作表沒有動畫時回 false，不影響施法
 
 void ASkillCreatorCharacter::HostRefundMana(float Amount)
 {

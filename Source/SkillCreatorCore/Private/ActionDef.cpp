@@ -44,6 +44,29 @@ namespace Action
                 V.Add(A(TEXT("cast_start"),    TEXT("Standing1HCastSpell01"), U, 0.1f, 0.2f, false, TEXT("施法前搖")));
                 V.Add(A(TEXT("cast_release"),  TEXT("Standing1HMagicAttack01"), U, 0.05f, 0.2f, false, TEXT("施法出手／投射物發射")));
                 V.Add(A(TEXT("sleep"),         TEXT("LayingSleeping"), F, 0.3f, 0.3f, true, TEXT("睡覺")));
+                // 對照表補齊（add_action_defs.py）：各武器類別與施放形式的動作；之後依武器類別用 <Id>.<武器類別> 變體
+                V.Add(A(TEXT("cast_form_combo"), TEXT("PunchCombo"), U, 0.08f, 0.2f, false, TEXT("施放形式：多重連擊")));
+                V.Add(A(TEXT("cast_form_whirl"), TEXT("StandingMeleeAttack360High"), F, 0.1f, 0.25f, false, TEXT("施放形式：迴旋旋風")));
+                V.Add(A(TEXT("cast_form_fan"), TEXT("StandingMeleeAttackHorizontal"), U, 0.08f, 0.2f, false, TEXT("施放形式：扇形衝擊")));
+                V.Add(A(TEXT("unarmed_kick"), TEXT("InsideCrescentKick"), F, 0.08f, 0.2f, false, TEXT("踢類技能、格鬥動作補充")));
+                V.Add(A(TEXT("sword_slash"), TEXT("StableSwordInwardSlash"), U, 0.08f, 0.2f, false, TEXT("斬擊（劍、刀）")));
+                V.Add(A(TEXT("sword_thrust"), TEXT("ThrustSlash"), U, 0.08f, 0.2f, false, TEXT("刺擊（劍、匕、槍）")));
+                V.Add(A(TEXT("sword_heavy"), TEXT("SwordAndShieldAttack"), U, 0.1f, 0.25f, false, TEXT("劍類重攻擊、蓄力斬")));
+                V.Add(A(TEXT("sword_draw"), TEXT("DrawSword1"), U, 0.1f, 0.15f, false, TEXT("拔劍、收劍")));
+                V.Add(A(TEXT("sword_react"), TEXT("SwordAndShieldImpact"), U, 0.05f, 0.15f, false, TEXT("持劍受擊、死亡")));
+                V.Add(A(TEXT("greatsword_attack"), TEXT("GreatSwordAttack"), U, 0.1f, 0.25f, false, TEXT("大劍、長柄攻擊")));
+                V.Add(A(TEXT("greatsword_draw"), TEXT("DrawAGreatSword1"), U, 0.1f, 0.15f, false, TEXT("拔收大劍")));
+                V.Add(A(TEXT("cast_form_smash"), TEXT("Smash"), U, 0.1f, 0.25f, false, TEXT("施放形式：敲擊（棍、鎚、斧）")));
+                V.Add(A(TEXT("cast_form_chop"), TEXT("StandingMeleeAttackDownward"), U, 0.1f, 0.2f, false, TEXT("施放形式：砍擊（斧、刀砍下）")));
+                V.Add(A(TEXT("whip_fan_light"), TEXT("SlashAdvance"), U, 0.08f, 0.2f, false, TEXT("鞭、扇、剪、刷、暗器等輕武器揮動（借用：庫裡沒有鞭、扇專用動作，先借單手揮砍；要有特色得另外生成）")));
+                V.Add(A(TEXT("tool_dig"), TEXT("Digging"), U, 0.1f, 0.15f, false, TEXT("鏟、鋤（挖、翻土）")));
+                V.Add(A(TEXT("bow_shoot"), TEXT("StandingDrawArrow"), U, 0.1f, 0.2f, false, TEXT("拉弓、放箭")));
+                V.Add(A(TEXT("bow_equip"), TEXT("StandingEquipBow"), U, 0.1f, 0.15f, false, TEXT("拿出、收起弓")));
+                V.Add(A(TEXT("gun_fire"), TEXT("ShootingPistol"), U, 0.05f, 0.15f, false, TEXT("開槍與換彈")));
+                V.Add(A(TEXT("gun_equip"), TEXT("DrawingGun"), U, 0.1f, 0.15f, false, TEXT("拔槍、收槍")));
+                V.Add(A(TEXT("cast_area"), TEXT("Standing2HMagicAreaAttack01"), F, 0.1f, 0.25f, false, TEXT("範圍施法（撼地、範圍魔法）")));
+                V.Add(A(TEXT("cast_buff"), TEXT("MagicHeal"), U, 0.15f, 0.2f, false, TEXT("增益、治療、蓄能")));
+                V.Add(A(TEXT("cast_weapon"), TEXT("GreatSwordCasting"), U, 0.1f, 0.2f, false, TEXT("持武器施法（劍技、魔劍）")));
             }
             return V;
         }

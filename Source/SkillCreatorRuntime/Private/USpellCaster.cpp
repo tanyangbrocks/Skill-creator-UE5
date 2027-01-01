@@ -311,6 +311,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (auto* GI = GetWorld()->GetGameInstance())
     if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         Sub->OnSpellCast();
+    Host->HostOnSpellCast();   // 施法動作（玩家播 cast_release；沒有動作時什麼都不做）
 
     // 宣告型：進入連鎖堆疊（只有一串的第一下；分段技能後面的段直接放）。窗口內任何人都可以再宣告一層，窗口到期後由頂端往底部結算
     if (StageNo == 1 && Spell.ActivationType == EAbilityActivationType::Declare)
