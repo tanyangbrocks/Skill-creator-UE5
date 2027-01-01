@@ -115,9 +115,10 @@ void SSkEdSwitch::Construct(const FArguments& InArgs)
 {
 	LabelA = InArgs._LabelA;
 	LabelB = InArgs._LabelB;
+	LabelC = InArgs._LabelC;
 	Value = InArgs._Value;
 	OnPickDelegate = InArgs._OnPick;
-	Knob = Value.Get(0) == 1 ? 1.f : 0.f;
+	Knob = static_cast<float>(FMath::Clamp(Value.Get(0), 0, LabelC.IsEmpty() ? 1 : 2));
 	SetCursor(EMouseCursor::Hand);
 }
 
@@ -129,7 +130,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const double Now = FSkEdDocument::Now();
 	const float Dt = static_cast<float>(FMath::Min(0.05, Now - LastPaint));
 	LastPaint = Now;
-	const float Target = Value.Get(0) == 1 ? 1.f : 0.f;
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;   // 兩段（圖騰｜刻印）或三段（圖騰｜刻印｜符文）
+	const float Target = static_cast<float>(FMath::Clamp(Value.Get(0), 0, Segs - 1));
 	Knob += (Target - Knob) * FMath::Min(1.f, Dt / 0.09f);   // 約 0.24 秒滑到位
 	if (FMath::Abs(Target - Knob) < 0.002f) Knob = Target;
 	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
@@ -154,8 +156,8 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
 	P.Next();
 	// 旋鈕
-	const float KnobW = W * 0.5f - 4.f;
-	const float KnobX = 4.f + Knob * (W * 0.5f - 4.f + (Knob > 0.f ? 0.f : 0.f));
+	const float KnobW = (W - 8.f) / static_cast<float>(Segs);                       // 兩段時與原本相同（W/2 − 4）
+	const float KnobX = 4.f + Knob * (Segs > 1 ? (W - 8.f - KnobW) / static_cast<float>(Segs - 1) : 0.f);
 	if (bImg)
 	{
 		P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.18f));   // 旋鈕外的暖光
@@ -173,9 +175,12 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	}
 	P.Next();
 	// 文字
-	const bool bRight = Value.Get(0) == 1;
-	P.TextCentered(FVector2D(W * 0.25f, H * 0.5f), LabelA, Font(15, true), bRight ? Rgb(0x8B95AD) : Rgb(0xFFF1C9));
-	P.TextCentered(FVector2D(W * 0.75f, H * 0.5f), LabelB, Font(15, true), bRight ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	const int32 Cur = FMath::Clamp(Value.Get(0), 0, Segs - 1);
+	const FString* Labels[3] = { &LabelA, &LabelB, &LabelC };
+	for (int32 I = 0; I < Segs; ++I)
+	{
+		P.TextCentered(FVector2D(W * (static_cast<float>(I) + 0.5f) / static_cast<float>(Segs), H * 0.5f), *Labels[I], Font(15, true), I == Cur ? Rgb(0xFFF1C9) : Rgb(0x8B95AD));
+	}
 	return P.Layer + 1;
 }
 
@@ -186,7 +191,8 @@ FReply SSkEdSwitch::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 		return FReply::Unhandled();
 	}
 	const FVector2D L = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
-	OnPickDelegate.ExecuteIfBound(L.X < MyGeometry.GetLocalSize().X * 0.5 ? 0 : 1);
+	const int32 Segs = LabelC.IsEmpty() ? 2 : 3;
+	OnPickDelegate.ExecuteIfBound(FMath::Clamp(FMath::FloorToInt(static_cast<float>(L.X / MyGeometry.GetLocalSize().X * Segs)), 0, Segs - 1));
 	return FReply::Handled();
 }
 

@@ -468,6 +468,9 @@ void SSkEdPanel::ClickAddEngraving(bool bAction, const std::string& Id)
 
 TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 {
+	// 第三個分頁「符文」（2026-01-01）：不用新的子分頁，直接重用分析頁那段程式，只是改列符文（PaletteTab == 2 時 Sub 視為 3）
+	const bool bRuneTab = (PaletteTab == 2);
+	const int32 Sub = bRuneTab ? 3 : EngraveSub;
 	TSharedPtr<FSkEdDocument> D = Doc;
 	TSharedPtr<SSkEdCanvas> C = Canvas;
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
@@ -494,7 +497,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return G;
 	};
 	// 依情境展開（2026-12-31）：選到某個定義圖騰時，若它回應的名字是某個容器動作的〔呼叫此容器〕名字，自動展開那個容器的專屬動作（只在選取改變時展開一次；其他容器維持玩家手動的開合）
-	if (EngraveSub == 0)
+	if (Sub == 0)
 	{
 		const std::string Ctx = ContextDefineName();
 		if (!Ctx.empty() && Ctx != LastContextSel)
@@ -599,10 +602,10 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
-	if (EngraveSub <= 1)
+	if (Sub <= 1)
 	{
 		// 動作分頁（2026-12-31）：現有動作歸「通用動作」；容器專屬動作按容器分成 toggle（容器順序、顏色與「特殊修飾」一致）。
-		// 流程刻印頁（EngraveSub==1）只列通用流程刻印；容器專屬的流程動作（投射物分裂、等待命中）放在動作頁的容器 toggle 裡。
+		// 流程刻印頁（Sub==1）只列通用流程刻印；容器專屬的流程動作（投射物分裂、等待命中）放在動作頁的容器 toggle 裡。
 		auto MakeActionTile = [this, D](const std::string& Id, const SkEd::CatalogAction* Def) -> TSharedRef<SWidget>
 		{
 			const int Need = ActionNeedLevel(Def);
@@ -635,19 +638,19 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		for (const std::string& Id : D->Catalog.ActionIds())
 		{
 			const SkEd::CatalogAction* Def = D->Catalog.FindAction(Id);
-			if (!Def || Def->bFlow != (EngraveSub == 1))
+			if (!Def || Def->bFlow != (Sub == 1))
 			{
 				// 動作頁也要收容器專屬的流程動作
-				if (!(Def && EngraveSub == 0 && !Def->Container.empty())) continue;
+				if (!(Def && Sub == 0 && !Def->Container.empty())) continue;
 			}
 			if (!Def->Container.empty())
 			{
-				if (EngraveSub == 0) ByContainer[Def->Container].Add(MakeActionTile(Id, Def));
+				if (Sub == 0) ByContainer[Def->Container].Add(MakeActionTile(Id, Def));
 				continue;
 			}
 			Tiles.Add(MakeActionTile(Id, Def));
 		}
-		if (EngraveSub == 0)
+		if (Sub == 0)
 		{
 			Box->AddSlot().AutoHeight()[Accordion(TEXT("動作:通用"), TEXT("通用動作"), 0xE08A2C, Tiles, Grid)];
 			struct FKind { const char* Kind; const TCHAR* Name; uint32 Rgb; };
@@ -669,7 +672,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
-	if (EngraveSub == 4)
+	if (Sub == 4)
 	{
 		// 改造類刻印（2026-12-28 獨立成一類，和運算刻印同級）：只能放在「改造」圖騰
 		TArray<TSharedRef<SWidget>> Tiles;
@@ -704,7 +707,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
-	if (EngraveSub == 5)
+	if (Sub == 5)
 	{
 		// 特殊修飾（2026-12-28）：戰技／投射物／領域／召喚物／標記，各一個手風琴；沒有刻印的種類顯示空列
 		struct FKindDef { const char* Kind; const TCHAR* Name; uint32 Rgb; const TCHAR* Glyph; };
@@ -751,7 +754,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		return Box;
 	}
 
-	if (EngraveSub == 2)
+	if (Sub == 2)
 	{
 		for (int G = 0; G < 7; ++G)
 		{
@@ -826,7 +829,11 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		}
 		return Tiles;
 	};
-	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 7, true), Grid)];
+	if (!bRuneTab)
+	{
+		Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 7, true), Grid)];
+		return Box;
+	}
 	auto RuneTiles = [D, &CalcTiles](char Type, const FCalc* Extra, int32 ExtraCount) -> TArray<TSharedRef<SWidget>>
 	{
 		TArray<TSharedRef<SWidget>> Tiles = CalcTiles(Extra, ExtraCount, false);
@@ -865,7 +872,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildLeftPanel()
 		[
 			SNew(SBox).Padding(FMargin(4.f))
 			[
-				SNew(SSkEdSwitch).LabelA(TEXT("圖騰")).LabelB(TEXT("刻印"))
+				SNew(SSkEdSwitch).LabelA(TEXT("圖騰")).LabelB(TEXT("刻印")).LabelC(TEXT("符文"))
 					.Value_Lambda([this]() { return PaletteTab; })
 					.OnPick(SSkEdSwitch::FOnPick::CreateLambda([this](int32 V) { if (PaletteTab != V) { StartPaletteSwitch(V > PaletteTab ? 1 : -1); PaletteTab = V; MarkPaletteDirty(); } }))
 			]

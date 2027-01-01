@@ -45,6 +45,7 @@ public:
 	SLATE_BEGIN_ARGS(SSkEdSwitch) {}
 		SLATE_ARGUMENT(FString, LabelA)
 		SLATE_ARGUMENT(FString, LabelB)
+		SLATE_ARGUMENT(FString, LabelC)   // 有填就是三段開關（圖騰｜刻印｜符文）；沒填＝兩段
 		SLATE_ATTRIBUTE(int32, Value)
 		SLATE_EVENT(FOnPick, OnPick)
 	SLATE_END_ARGS()
@@ -56,7 +57,7 @@ public:
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 private:
-	FString LabelA, LabelB;
+	FString LabelA, LabelB, LabelC;
 	TAttribute<int32> Value;
 	FOnPick OnPickDelegate;
 	mutable float Knob = 0.f;        // 0＝左、1＝右（會滑動）

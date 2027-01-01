@@ -77,7 +77,7 @@ private:
 	bool bModalClearPending = false;
 	bool bLeftCollapsed = false;
 	bool bJsonOpen = false;
-	int32 PaletteTab = 0;      // 0 圖騰、1 刻印
+	int32 PaletteTab = 0;      // 0 圖騰、1 刻印、2 符文（符文獨立一區，2026-01-01 你要求）
 	int32 EngraveSub = 0;      // 0 行動、1 流程、2 通用修飾、3 分析、4 改造（改造類刻印）、5 特殊修飾
 	TSet<FString> OpenGroups;  // 手風琴展開的群組
 	FString SearchText;        // 清單搜尋（每個分頁都有，2026-12-31）：只顯示名稱含這段字的刻印；搜尋時手風琴全部展開、空的不列
