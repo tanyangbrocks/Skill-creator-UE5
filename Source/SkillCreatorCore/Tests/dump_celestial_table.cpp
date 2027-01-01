@@ -19,6 +19,8 @@ int main()
         for (size_t k = 0; k < G.Lines.size(); ++k) std::printf("%s[%d,%d]", k ? "," : "", G.Lines[k].first, G.Lines[k].second);
         std::printf("]}"); }
     const FMoonRule& M = T.Moon;
-    std::printf("],\"moon\":{\"base\":%.1f,\"wobble\":%.2f,\"wobblePeriod\":%.1f,\"dark\":%.2f,\"full\":%.2f,\"fullGod\":\"%s\"}}\n", double(M.BasePeriodDays), double(M.Wobble), double(M.WobblePeriodDays), double(M.DarkIllum), double(M.FullIllum), M.FullMoonGodId.c_str());
+    std::printf("],\"moon\":{\"base\":%.1f,\"wobble\":%.2f,\"wobblePeriod\":%.1f,\"dark\":%.2f,\"full\":%.2f,\"fullGod\":\"%s\",\"name\":\"%s\",\"lore\":\"%s\",\"conjPeriod\":%d,\"conjDay\":%d},\"effects\":[", double(M.BasePeriodDays), double(M.Wobble), double(M.WobblePeriodDays), double(M.DarkIllum), double(M.FullIllum), M.FullMoonGodId.c_str(), M.Name.c_str(), M.Lore.c_str(), M.ConjunctionPeriodDays, M.ConjunctionDay);
+    for (size_t i = 0; i < T.Effects.size(); ++i) { const FEffectDef& E = T.Effects[i]; std::printf("%s{\"id\":\"%s\",\"name\":\"%s\",\"stat\":\"%s\",\"value\":%.2f,\"desc\":\"%s\"}", i ? "," : "", E.Id.c_str(), E.Name.c_str(), E.Stat.c_str(), double(E.Value), E.Desc.c_str()); }
+    std::printf("]}\n");
     return 0;
 }

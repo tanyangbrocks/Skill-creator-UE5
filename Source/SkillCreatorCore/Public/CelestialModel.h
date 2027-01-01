@@ -39,7 +39,7 @@ namespace Celestial
         FColor Color;                     // 星座與月色的顏色
         std::vector<std::pair<float, float>> Stars;   // 星座圖騰：星的位置，範圍 −1～1（y 向上）
         std::vector<std::pair<int, int>> Lines;       // 連線（星的索引）
-        std::string Blessing;             // 星恩（效果 Id；之後接玩法）
+        std::string Blessing;             // 星恩／詛咒的效果 Id（查 FTable::Effects）
     };
 
     struct FMoonRule
@@ -51,13 +51,21 @@ namespace Celestial
         float FullIllum = 0.97f;          // 高於這個值＝滿月夜（諦紫辰垂象）
         std::string FullMoonGodId;        // 滿月夜固定出現的神明
         float PeakElev = 0.9f;
+        std::string Id = "moon_main", Name, Lore;   // 月亮的名字與設定（資料）
+        int ConjunctionPeriodDays = 360;  // 七曜連珠：每隔幾天一次（蒼和曆一年＝360 天）
+        int ConjunctionDay = 180;         // 一年中的第幾天（0 起算）
     };
+
+    // 星恩／詛咒：夜晚的效果（資料；Stat 是玩法端認的字串 Id，Value 是加成比例或倍率差，0.05＝+5%）
+    struct FEffectDef { std::string Id, Name, Desc, Stat; float Value = 0.f; };
 
     struct FTable
     {
         std::vector<FSunDef> Suns;
         std::vector<FGodDef> Gods;
         FMoonRule Moon;
+        std::vector<FEffectDef> Effects;
+        const FEffectDef* FindEffect(const std::string& Id) const { for (const FEffectDef& E : Effects) if (E.Id == Id) return &E; return nullptr; }
         int Find(const std::string& Id) const { for (size_t i = 0; i < Suns.size(); ++i) if (Suns[i].Id == Id) return int(i); return -1; }
         int FindGod(const std::string& Id) const { for (size_t i = 0; i < Gods.size(); ++i) if (Gods[i].Id == Id) return int(i); return -1; }
     };
@@ -90,6 +98,7 @@ namespace Celestial
         std::vector<FSunState> Suns;      // 每顆太陽一筆（與 Table.Suns 同序）
         int SunCount = 0;                 // 現在在天上的太陽數
         int SunsToday = 0;                // 今天有出現的太陽數
+        bool bConjunction = false;        // 今天是七曜連珠（七顆太陽全部出現、整個白天同在天上）
         float Daylight = 0.f;             // 白天亮度 0～1（多顆太陽疊加、飽和）
         bool bNight = false;
         int64_t NightIndex = 0;           // 夜晚屬於哪一天（19:30 之後屬於當天；04:30 之前屬於前一天）
@@ -145,6 +154,11 @@ namespace Celestial
         int Today = 0;
         std::vector<bool> Active(T.Suns.size(), false);
         for (size_t i = 0; i < T.Suns.size(); ++i) { Active[i] = SunToday(T.Suns[i], S.DayIndex); if (Active[i]) ++Today; }
+        if (T.Moon.ConjunctionPeriodDays > 0 && !T.Suns.empty())
+        {
+            int64_t Cd = (S.DayIndex - T.Moon.ConjunctionDay) % T.Moon.ConjunctionPeriodDays; if (Cd < 0) Cd += T.Moon.ConjunctionPeriodDays;
+            if (Cd == 0) { S.bConjunction = true; for (size_t i = 0; i < Active.size(); ++i) Active[i] = true; Today = int(Active.size()); }
+        }
         if (Today == 0 && !T.Suns.empty()) { Active[size_t(S.Weekday) % T.Suns.size()] = true; Today = 1; }   // 保底：一週七天各有一顆「當值」的太陽（七曜）
         S.SunsToday = Today;
         float Unlit = 1.f;
@@ -154,7 +168,8 @@ namespace Celestial
             FSunState St; St.DefIdx = int(i); St.bToday = Active[i];
             if (Active[i])
             {
-                const float Rise = DawnHour + D.RiseOffsetH, Span = DayWin * Clamp(D.SpanFrac, 0.05f, 1.f), Set = Rise + Span;
+                const float Rise = S.bConjunction ? DawnHour : DawnHour + D.RiseOffsetH;
+                const float Span = S.bConjunction ? DayWin : DayWin * Clamp(D.SpanFrac, 0.05f, 1.f), Set = Rise + Span;
                 if (H >= Rise && H < Set && Span > 0.f)
                 {
                     const float U = (H - Rise) / Span;
@@ -219,13 +234,31 @@ namespace Celestial
         return S;
     }
 
-    // 元素親和：現在在天上、元素相符的太陽的「仰角強度」總和（0 沒有；1 約一顆正午的太陽）
+    // 元素親和：現在「天上」與該元素相符的力量（0 沒有；1 約一顆正午的太陽）。
+    // 7 種元素由太陽代表；光＝七曜連珠；暗＝魔神夜；冰＝月光（亮面×仰角）；毒＝貝拉詭達的魔神夜（背叛與虛偽）。【使用者 2027-01-01 同意】
     inline float SunAffinity(const FTable& T, const FSample& S, const std::string& Element)
     {
         float V = 0.f;
         for (const FSunState& St : S.Suns) if (St.bUp && T.Suns[size_t(St.DefIdx)].Element == Element) V += St.Elevation01;
+        if (Element == "Light" && S.bConjunction && S.SunCount > 0) V += 1.5f;
+        if (Element == "Dark" && S.bNight && S.bDemonNight) V += 1.f;
+        if (Element == "Ice" && S.bNight && S.Moon.bUp) V += S.Moon.Illum01 * S.Moon.Elevation01;
+        if (Element == "Poison" && S.bNight && S.bDemonNight && S.MainGod >= 0 && T.Gods[size_t(S.MainGod)].Id == "demon_beilaguida") V += 1.f;
         return V;
     }
+
+    // 今晚的星恩／詛咒：主星座全效果，伴星座半效果（同一 Stat 相加）；回傳某 Stat 的總值
+    inline float NightEffectValue(const FTable& T, const FSample& S, const std::string& Stat)
+    {
+        if (!S.bNight) return 0.f;
+        float V = 0.f;
+        auto Add = [&](int God, float W) { if (God < 0) return; const FEffectDef* E = T.FindEffect(T.Gods[size_t(God)].Blessing); if (E && E->Stat == Stat) V += E->Value * W; };
+        Add(S.MainGod, 1.f); Add(S.CompanionPrev, 0.5f); Add(S.CompanionNext, 0.5f);
+        return V;
+    }
+
+    // 魔神夜怪物強度倍率（其他夜晚與白天 1）【我補的】
+    inline float MonsterPowerMul(const FSample& S) { return (S.bNight && S.bDemonNight) ? 1.2f : 1.f; }
 
     // ── 預設資料表（七顆太陽＋十位主神＋三位魔神的星座；名稱與所有數值【我補的、待你調整】）──
     inline FTable DefaultTable()
@@ -285,6 +318,24 @@ namespace Celestial
             { { -0.5f, 0.6f }, { 0.5f, 0.6f }, { 0.6f, -0.1f }, { 0.f, -0.8f }, { -0.6f, -0.1f }, { 0.f, 0.95f }, { 0.f, -0.3f } },
             { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 0 }, { 5, 6 } }, "curse_betray");
         T.Moon.FullMoonGodId = "god_dizichen";
+        T.Moon.Name = "映月";
+        T.Moon.Lore = "異世界唯一的月亮，據說是眾神投向人間的鏡子：誰的星座當空，它就映出誰的顏色。月相忽快忽慢（月行疾遲），古人說那是諸神在輪流撥弄它。新月夜它隱沒，魔神的星座無人遮擋；滿月夜它圓滿，諦紫辰垂象。";
+        auto Fx = [&](const char* Id, const char* Name, const char* Stat, float V, const char* Desc) { T.Effects.push_back({ Id, Name, Desc, Stat, V }); };
+        // 星恩：主星座全效果、伴星座半效果，持續整夜。數值【我補的，待實測】
+        Fx("bless_skill_exp", "燈塔指引", "skill_exp", 0.10f, "技能（職業）經驗 +10%");
+        Fx("bless_attack", "戰意高昂", "attack", 0.05f, "攻擊力 +5%");
+        Fx("bless_harvest", "豐饒祝福", "gather_drop", 0.10f, "採集與耕作掉落 +10%");
+        Fx("bless_charm", "魅惑之夜", "npc_favor", 0.15f, "NPC 好感度獲得 +15%");
+        Fx("bless_gold", "財運亨通", "gold_gain", 0.10f, "金幣獲得 +10%");
+        Fx("bless_speed", "自由之風", "move_speed", 0.05f, "移動速度 +5%");
+        Fx("bless_calm", "安寧之夜", "emotion_calm", 0.10f, "負面情緒累積 −10%");
+        Fx("bless_drop", "狩獵順遂", "loot_drop", 0.10f, "怪物掉落率 +10%");
+        Fx("bless_insight", "究明垂象", "skill_exp", 0.20f, "技能經驗 +20%（垂象夜，月光最亮）");
+        Fx("bless_luck", "幸運骰子", "luck", 0.10f, "幸運（暴擊與稀有掉落判定）+10%");
+        // 魔神詛咒（魔神夜：風險與獎勵並存；怪物強化另由 mob_power 提供）
+        Fx("curse_greed", "貪婪之夜", "rare_drop", 0.25f, "稀有掉落 +25%，但普通掉落 −15%，怪物強度 +20%");
+        Fx("curse_hunger", "暴食之夜", "hunger_rate", 0.50f, "飢餓速度 +50%，怪物強度 +20%，擊殺回復生命 +3%");
+        Fx("curse_betray", "背叛之夜", "npc_favor", -0.20f, "NPC 好感度獲得 −20%，怪物強度 +20%，毒系技能傷害 +20%");
         return T;
     }
 }

@@ -94,6 +94,36 @@ int main()
         FSample A = Query(T, At(10, 21.f)), B = Query(T, At(11, 21.f));
         if (A.MainGod != B.MainGod) CHECK(A.Moon.Color.R != B.Moon.Color.R || A.Moon.Color.G != B.Moon.Color.G || A.Moon.Color.B != B.Moon.Color.B);
     }
+    // 效果表：每位神明的效果 Id 都查得到
+    for (const FGodDef& G : T.Gods) CHECK(T.FindEffect(G.Blessing) != nullptr);
+    CHECK(!T.Moon.Name.empty() && !T.Moon.Lore.empty());
+    // 七曜連珠：每 360 天一次；當天七顆全在天上、整個白天
+    {
+        int Cnt = 0; int64_t First = -1;
+        for (int64_t D = 0; D < 1080; ++D) { FSample S = Query(T, At(D, 12.f)); if (S.bConjunction) { ++Cnt; if (First < 0) First = D; CHECK(S.SunCount == 7 && S.SunsToday == 7); CHECK(Query(T, At(D, 5.f)).SunCount == 7 && Query(T, At(D, 19.f)).SunCount == 7); CHECK(S.Daylight > 0.95f); CHECK(SunAffinity(T, S, "Light") >= 1.5f); } }
+        CHECK(Cnt == 3 && First == 180);
+        CHECK(SunAffinity(T, Query(T, At(1, 12.f)), "Light") == 0.f);
+    }
+    // 冰＝月光、暗＝魔神夜、毒＝貝拉詭達夜
+    {
+        bool DarkSeen = false, PoisonSeen = false, IceSeen = false;
+        for (int64_t D = 0; D < 200; ++D)
+            for (float H : { 21.f, 0.f, 2.f })
+            {
+                FSample S = Query(T, At(D, H));
+                if (S.bDemonNight) { CHECK(SunAffinity(T, S, "Dark") >= 1.f); DarkSeen = true; CHECK(MonsterPowerMul(S) > 1.f); if (T.Gods[size_t(S.MainGod)].Id == "demon_beilaguida") { CHECK(SunAffinity(T, S, "Poison") >= 1.f); PoisonSeen = true; } else CHECK(SunAffinity(T, S, "Poison") == 0.f); }
+                else { CHECK(SunAffinity(T, S, "Dark") == 0.f); }
+                if (SunAffinity(T, S, "Ice") > 0.2f) IceSeen = true;
+            }
+        CHECK(DarkSeen && PoisonSeen && IceSeen);
+        CHECK(SunAffinity(T, Query(T, At(1, 12.f)), "Ice") == 0.f);
+    }
+    // 星恩：主星座全效果、伴星座半效果；白天沒有
+    {
+        FSample S = Query(T, At(5, 22.f)); const FGodDef& G = T.Gods[size_t(S.MainGod)]; const FEffectDef* E = T.FindEffect(G.Blessing);
+        if (!S.bFullMoonNight && !S.bDemonNight) CHECK(NightEffectValue(T, S, E->Stat) >= E->Value - 1e-6f);
+        CHECK(NightEffectValue(T, Query(T, At(5, 12.f)), E->Stat) == 0.f);
+    }
     std::printf("celestial tests: %d passed, %d failed\n", Passes, Fails);
     return Fails ? 1 : 0;
 }

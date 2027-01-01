@@ -40,6 +40,11 @@ float UCelestialSubsystem::GetSunAffinity(FName Element) const
     return Celestial::SunAffinity(Table, Current, std::string(TCHAR_TO_UTF8(*Element.ToString())));
 }
 
+float UCelestialSubsystem::GetNightEffect(FName Stat) const
+{
+    return Celestial::NightEffectValue(Table, Current, std::string(TCHAR_TO_UTF8(*Stat.ToString())));
+}
+
 FName UCelestialSubsystem::GetTonightGodId() const
 {
     if (Current.MainGod < 0) return NAME_None;
@@ -54,6 +59,7 @@ FString UCelestialSubsystem::GetSummaryText() const
     FString Night;
     if (Current.MainGod >= 0) Night = FString(UTF8_TO_TCHAR(Table.Gods[size_t(Current.MainGod)].Name.c_str())) + TEXT("星座");
     const FString Moon = UTF8_TO_TCHAR(Celestial::PhaseName(Current.Moon.PhaseIdx));
+    if (Current.bConjunction && !Current.bNight) return FString::Printf(TEXT("七曜連珠：%d 顆太陽同在天上"), Current.SunCount);
     if (Current.bNight) return FString::Printf(TEXT("%s・%s%s"), *Night, *Moon, Current.bDemonNight ? TEXT("（魔神夜）") : (Current.bFullMoonNight ? TEXT("（垂象夜）") : TEXT("")));
     return FString::Printf(TEXT("%d 顆太陽：%s"), Current.SunCount, Suns.IsEmpty() ? TEXT("（無）") : *Suns);
 }
