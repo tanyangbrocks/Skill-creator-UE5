@@ -1,5 +1,6 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
+#include "UComboWidget.h"
 #include "USkillClusterWidget.h"
 #include "UChainStackWidget.h"
 #include "UAbnormalStatusBarWidget.h"
@@ -264,6 +265,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
 
     // ⑮ 小地圖佔位圓形（右上角，時鐘左側）
     BuildMinimap(Root);
+    BuildComboWidget(Root);   // 連擊畫面（小地圖左邊）
 
     // ⑯ 異常狀態圖示列（頂部中央）
     BuildAbnormalStatusBar(Root);
@@ -722,6 +724,15 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
 }
 
+void UPlayerHUDWidget::BuildComboWidget(UCanvasPanel* Root)
+{
+    ComboWidget = CreateWidget<UComboWidget>(GetOwningPlayer(), UComboWidget::StaticClass());
+    if (!ComboWidget) return;
+    Root->AddChild(ComboWidget);
+    // 預設位置（ApplyHudLayout 會依小地圖大小重設）：右上角、小地圖左邊
+    Pin(ComboWidget, { -148.f, 40.f }, { UComboWidget::WidgetW, UComboWidget::WidgetH }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
+}
+
 void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
 {
     // 右上角小地圖佔位圓（無功能，僅 UI 佔位）
@@ -786,6 +797,9 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     }
     if (MinimapImage)
         Pin(MinimapImage, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
+    // 連擊畫面：右緣貼在小地圖左緣再留 12；垂直在時鐘文字下方（時鐘在頂端 10～28）
+    if (ComboWidget)
+        Pin(ComboWidget, FVector2D(MapPos.X - L.Map.W - 12.f, L.Map.Y + 24.f), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)

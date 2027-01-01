@@ -55,6 +55,7 @@ public:
     const Combo::FComboTracker* FindCombo(int32 EntityId) const { return Combos.Find(EntityId); }
     double ComboNow() const;                     // 連擊用的時間（遊戲世界秒數；暫停時凍結）
     int32  GetComboCount(int32 EntityId) const;  // 已逾時＝0
+    int32  GetPlayerEntityId() const { return PlayerEntityId(); }   // 連擊畫面用
 
     // ── 本幀事件 ──────────────────────────────────────────────────
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
