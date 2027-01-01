@@ -30,6 +30,7 @@
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
 #include "UStyleACursorWidget.h"
+#include "UAudioSubsystem.h"
 #include "UQuestLogWidget.h"
 #include "UMapWidget.h"
 #include "UMapComponent.h"
@@ -162,6 +163,8 @@ void ASkillCreatorHUD::TogglePlayerPanel()
     TogglePlayerPanelNow();
 }
 
+namespace { FName GTPanelPrevMusic; }   // 開 T 面板前正在播的音樂 Id（關閉時還原）
+
 void ASkillCreatorHUD::TogglePlayerPanelNow()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
@@ -170,6 +173,13 @@ void ASkillCreatorHUD::TogglePlayerPanelNow()
     if (!bWasVisible)
     {
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
+        // T 面板 BGM（Music.TPanel，先播開場再接循環）。從 T 面板進技能面板外掛時由 ASkillCreatorPlayerController 切到技能面板曲、關閉後回到這首
+        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
+        {
+            const FName TP(TEXT("Music.TPanel"));
+            if (Audio->GetCurrentMusicId() != TP) GTPanelPrevMusic = Audio->GetCurrentMusicId();
+            Audio->PlayMusic(TP, 1.5f);
+        }
         if (APlayerController* PC = GetOwningPlayerController())
         {
             // FInputModeUIOnly：把所有輸入路由給 Slate，GameViewport 不再攔截任何
@@ -185,6 +195,11 @@ void ASkillCreatorHUD::TogglePlayerPanelNow()
     else
     {
         PlayerPanel->SetVisibility(ESlateVisibility::Collapsed);
+        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
+        {
+            if (!GTPanelPrevMusic.IsNone()) Audio->PlayMusic(GTPanelPrevMusic, 2.f); else Audio->StopMusic(2.f);
+            GTPanelPrevMusic = NAME_None;
+        }
         ApplyModalInputMode();   // 其他面板還開著就維持「遊戲加介面」，都關了才回到只給遊戲
     }
 }
