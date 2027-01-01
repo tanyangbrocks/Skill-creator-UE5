@@ -1,6 +1,6 @@
 # 計畫：技能符文實作（面板、存檔、編譯器、執行端）
 
-> 狀態：2026-01-01 建立；R0～R3 已做、R4 部分（程式已寫、**未編譯未實測**）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
+> 狀態：2026-01-01 建立；R0～R3、R5、R7（編輯器端遷移）已做、R4 部分、R6 未做（程式已寫、**未編譯未實測**；純 C++ 的編輯器規則層已用 g++ 實跑通過）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
 > 依據：已讀 `Engraving.h/.cpp`、`CondExpr.h`、`SpellCompiler.cpp`（`EmitCondExpr`、`ForEachNearby`）、`ExecutionLoop.cpp`（`ForEachStart`）、`ExecutionContext.h`（`FEntityInfo`）、`SkEdExpr.h`、`SkEdExprConvert.h`。
 
 ## 一、目標與不動的東西
@@ -59,9 +59,9 @@
 | **R2 降階與指令（已寫，未編譯）** | 新指令 `ReadRune`、`AnyEntityCond`（尾端追加 `EOpCode`）；`FEngraveLowering` 認符文；量詞子樹編譯；`Ctx.RuneQuery`、`Ctx.EntityCandidates` | `OpCode.h`、`Instruction.h`、`Engraving.cpp`、`SpellCompiler.cpp`、`ExecutionLoop.cpp`、`ExecutionContext.h` | 雲端寫、電腦端編譯 | `.Lowering`（每個符文降階輸出）、`.VmAny`（假提供者：任意成立／不成立／候選為空、兩個「任意」獨立、且／或短路） |
 | **R3 提供者（批次一，資料現成；已寫，未編譯）** | 眼前敵人、當前鎖定目標（`ASkillCreatorCharacter::LockedTarget`，只有 `AEnemy`）、攻擊者、情緒值、連擊數、狀態層數、離地高度、隨機數、準心命中點、實體屬性（符文版）、持有武器類別、持有物品、實體種類、比對相同、實體狀態（持有中）、狀態旗標（空中／水中／地面）、本幀受傷量 | 新增 `Source/SkillCreatorRuntime/.../RuneProviders.cpp`，註冊到登記表 | 雲端寫、電腦端編譯 | 遊戲內 `Rune.Dump <Id>` 指令印出當下值；自動測試用假世界 |
 | **R4 提供者（批次二，要別的系統先到位）** | 實體行為（接 `FEntityActionLog::Did／AnyMatching`＝事件計畫 A5，需要 `IsHostileTo` 過濾友敵）、遊戲時間（`plan-game-clock.md` 未實作）、能量剩餘與本技能能量類別（能量類別還沒接）、身上附著元素（要核對元素附著狀態怎麼讀）、腳下材質（讀 CA 格）、實體標記（接〔附加標記〕）、迴圈第幾輪與技能已執行秒數（執行脈絡加計數器） | 同上＋ `ExecutionContext.h`、`ActivityHooks` | 雲端寫、電腦端編譯 | 同上；實體行為用假紀錄庫測視窗與友敵 |
-| **R5 編輯器模型與轉接** | `SkEd::Expr` 加 `rune` 種類與 `Params`；型別推導、`SlotsOf`、`ExprText`；`SkEdExprConvert` 雙向轉換；舊種類自動轉符文（第六節） | `SkEdExpr.*`、`SkEdExprConvert.*`、`SkEdEngineCatalog.*` | 雲端寫（純 C++ 可用 g++ 實跑）、電腦端編譯 | 既有 `SkEdModelTests` 擴充：符文往返不變、型別規則、舊資料轉換；雲端可實跑 |
+| **R5 編輯器模型與轉接（已寫；規則層 g++ 實跑通過，轉接層未編譯）** | `SkEd::Expr` 加 `rune` 種類與 `Params`；型別推導、`SlotsOf`、`ExprText`；`SkEdExprConvert` 雙向轉換；舊種類自動轉符文（第六節） | `SkEdExpr.*`、`SkEdExprConvert.*`、`SkEdEngineCatalog.*` | 雲端寫（純 C++ 可用 g++ 實跑）、電腦端編譯 | 既有 `SkEdModelTests` 擴充：符文往返不變、型別規則、舊資料轉換；雲端可實跑 |
 | **R6 面板 UI** | 「分析」頁籤拆「運算／符文」兩個可展開區；符文方塊與在插槽內的顯示（圖示＋選單）；彈出圖示選單（對象→屬性兩層）；拖曳規則（符文只接受拖進插槽，否則提示）；符文圖示（33 個，走素材收件匣） | `SSkEdPanel.*`、`SSkEdSlot.*`、`SSkEdIcon.*`、`SkEdStyle.h` | 雲端寫、電腦端編譯與看畫面 | 既有 `SkEdSnapshotAutomationTest` 加符文畫面快照；`Hosts/SkillPanelHost` 實測 |
-| **R7 存檔與遷移** | 舊刻印 Id → 符文的對照表；讀檔時自動轉換；版本號＋`SpellMigrator`；`FillGraphDocs`／JSON 測試更新；存檔格式不變（符文沿用 `DefId`＋`Fills`） | `SpellMigrator.cpp`、`SpellSaveSystem.h`、`NodeContent.cpp`、`SpellGraphDocJsonTests.cpp` | 雲端寫、電腦端編譯 | `.Migration`（舊存檔讀進來結果等價、不能轉的保留並警告） |
+| **R7 存檔與遷移（編輯器端遷移已寫；`SpellMigrator`／存檔版本未動）** | 舊刻印 Id → 符文的對照表；讀檔時自動轉換；版本號＋`SpellMigrator`；`FillGraphDocs`／JSON 測試更新；存檔格式不變（符文沿用 `DefId`＋`Fills`） | `SpellMigrator.cpp`、`SpellSaveSystem.h`、`NodeContent.cpp`、`SpellGraphDocJsonTests.cpp` | 雲端寫、電腦端編譯 | `.Migration`（舊存檔讀進來結果等價、不能轉的保留並警告） |
 | **R8 文件與驗收** | 更新 `engraving-mapping.md`、`skill-editor-model-mapping.md`、設定集；玩家可見的說明字串；整體驗收（第七節） | docs | 雲端 | 驗收清單 |
 
 階段之間可平行：R1→R2 是主線；R3 與 R5 可在 R2 之後同時做；R6 要等 R5；R4 依賴別的系統，排在最後。
@@ -115,3 +115,5 @@
 - **R3**（2026-01-01，已寫未編譯）：`Private/SpellHost/SpellHostRunes.h/.cpp`——提供者登記表（`SpellHost::RegisterRuneProvider`）；`BindRunes` 補上 `SelfEntityIdFn`（原本遊戲端沒綁，「自己」一直讀不到）、`EntityCandidatesFn`（活著的實體、不含自己、依敵對關係篩友方／敵方）、`ProjectileCountFn`（世界座標 100 cm＝1 格）、`RuneQueryFn`；`EntityByIdFn` 由「敵人」擴大為「所有存活實體」（傷害與移動仍只作用在敵人）；已登記 18 個提供者：眼前敵人、當前鎖定目標、攻擊者、情緒值、隨機數、離地高度、準心命中點、狀態旗標（空中／地面／水中）、實體狀態（持有中）、狀態層數、持有武器類別、持有物品、身上附著元素、腳下材質、實體種類、比對相同、實體行為、能量剩餘；測試 `SkillCreatorRuntime.Rune.Providers`。
   - **已知近似**（電腦端要實測）：眼前敵人與準心命中點用「施法者位置＋`HostAimDir()`」當射線（玩家的攝影機位置與起點要核對）、沒判斷地形遮擋；身上附著元素目前只讀本體元素 `NativeElement`；持有物品只支援手持；持有武器類別與物品只支援施法者自己；攻擊者靠活動紀錄短窗（2 秒）且只有填了對象的出招（敵人近戰與遠程）看得到；能量剩餘先回傳總 MP（能量類別未接）。
 - **R4（部分）**：技能已執行秒數（引擎自己的 `ElapsedSeconds`，在 `ReadRune` 裡直接回答）已做。**尚未做**：迴圈第幾輪（`RepeatN`、`ForEach`、`While` 各有各的計數，要加統一的迴圈索引堆疊）、錨點（「設錨點」目前只存方塊快照，沒有座標，要補中心座標並以名稱索引）、本幀受傷量、連擊數（要先找到連擊系統的資料）、遊戲時間（遊戲時鐘未實作）、實體標記（接〔附加標記〕）、本技能能量類別（能量類別未接）、實體狀態的「剛施加／剛解除」（`StatusEventFn` 遊戲端還沒綁，要在異常狀態系統加事件旗標）、持有物品的「背包」位置。這些符文在登記表裡都已定義，但沒有提供者時讀到 0／空／不成立（不會當機，也不會報錯）。
+- **R5**（2026-01-01）：`Model/SkEdRunes.h/.cpp`（純 C++：31 個符文的型別／中文名／必填參數／顯示順序表、`RuneType`、`RuneText`、`RuneMissingRequired`、多值對象判斷）；`SkEd::Expr` 新增 `Params`（符文參數，字串）；`SkEdExpr.cpp` 的 `TypeOf`、`ExprText`、`HasHole` 認得符文；`Adapter/SkEdExprConvert.cpp` 雙向轉換（選單／文字→文字、字面數字→數字）。**規則層已用 g++（`-Werror -Wconversion` 等最嚴設定）實跑通過**：`sh Plugins/SkillEditorUI/Tests/run_rune_tests.sh`（型別、文字、必填、多值對象、遷移全過）。轉接層與 UE 測試 `SkillEditorUI.Rune.TableMatchesEngine`（編輯器符文表與引擎登記表對照）、`.RoundTrip`（往返不變、最近敵人的字面數字、舊刻印讀入自動轉符文）未編譯。注意：既有的 `run_model_tests.sh` 在這個環境就編不過（`SkEdViewTests.cpp` 與 `SkEdModelTests.cpp` 用到已不存在的 `Node::Actions`、`AddNode` 回傳型別），是先前就有的問題，與符文無關，先記著。
+- **R7（編輯器端）**：`MigrateToRunes`（自己／最近敵人的屬性→`rune_attr`、單獨的自己／最近敵人→`rune_entity`、附近數量→`rune_near_*`、狀態事件→`rune_status`）；`FromEngraveExpr` 讀入引擎刻印後一律先轉一次，所以舊存檔讀進面板就是符文，存回去寫的是符文 Id。轉不了的（實體是別的運算式）保留舊種類。`player_stat` 不轉（有百分比屬性），`var`、`took_damage` 在編輯器維持原種類（引擎端已改成符文角色）。**尚未做**：`SpellMigrator`／存檔版本號（引擎端圖資料不需要，因為舊刻印 Id 仍可讀）。
