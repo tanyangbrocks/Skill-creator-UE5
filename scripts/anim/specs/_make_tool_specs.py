@@ -28,20 +28,26 @@ chop = spec("chop", 1.1,
      key(1.1, "smooth")],
     "斧砍樹（側邊橫砍）；【我補的】數值待試玩回饋。出手 0.4–0.55 s，砍進去停頓 0.15 s。")
 
-# 鎬：比斧更大的弧、雙側身體扭轉，先高舉再斜下鑿
-mine = spec("mine", 1.1,
-    [{"name": "windup", "t0": 0.0, "t1": 0.42}, {"name": "strike", "t0": 0.42, "t1": 0.55},
-     {"name": "impact_hold", "t0": 0.55, "t1": 0.68}, {"name": "recover", "t0": 0.68, "t1": 1.1}],
+# 鎬（2027-01-02 重做；原本是過頂下鑿，使用者說像在掀地板）：像用撬棍撬，但方向是「由上往下」。
+# 預備：雙手把鎬握在胸前、尖端朝前，身體微後仰 → 送出：手臂往前伸直，把尖端頂進岩面（短而快）→ 撬壓：身體前傾、雙手由上往下壓，
+# 手從胸口高度壓到腰際（手的軌跡向下）→ 停頓（卡住）→ 拉回。不再高舉過頭。
+mine = spec("mine", 1.2,
+    [{"name": "windup", "t0": 0.0, "t1": 0.3}, {"name": "thrust", "t0": 0.3, "t1": 0.42},
+     {"name": "pry_down", "t0": 0.42, "t1": 0.66}, {"name": "hold", "t0": 0.66, "t1": 0.78},
+     {"name": "recover", "t0": 0.78, "t1": 1.2}],
     [key(0.0, "smooth"),
-     key(0.42, "in", RightArm=[0, 30, 105], RightForeArm=[0, -100, 0], LeftArm=[0, -5, -10], LeftForeArm=[0, -60, 0],
-         Spine=[-5, 10, 0], Spine1=[-8, 14, 0], Spine2=[-8, 14, 0], Head=[-4, 0, 0]),
-     key(0.55, "out", RightArm=[0, -38, 35], RightForeArm=[0, -15, 0], LeftArm=[0, -35, -25], LeftForeArm=[0, -50, 0],
-         Spine=[8, -12, 0], Spine1=[14, -16, 0], Spine2=[12, -16, 0], Head=[8, 0, 0]),
-     key(0.68, "smooth", RightArm=[0, -40, 32], RightForeArm=[0, -12, 0], LeftArm=[0, -35, -25], LeftForeArm=[0, -50, 0],
-         Spine=[9, -13, 0], Spine1=[15, -17, 0], Spine2=[13, -17, 0], Head=[8, 0, 0]),
-     key(1.1, "smooth")],
-    "鎬挖礦；【我補的】數值待試玩回饋。LMB 長按時重複播放。", prop_len=65)
+     key(0.3, "in", RightArm=[0, -55, 28], RightForeArm=[0, -62, 0], LeftArm=[0, -50, 22], LeftForeArm=[0, -60, 0],
+         Spine=[-3, 0, 0], Spine1=[-4, 0, 0], Spine2=[-4, 0, 0], Head=[0, 0, 0]),
+     key(0.42, "out", RightArm=[0, -86, 8], RightForeArm=[0, -8, 0], LeftArm=[0, -82, 4], LeftForeArm=[0, -10, 0],
+         Spine=[5, 0, 0], Spine1=[7, 0, 0], Spine2=[6, 0, 0], Head=[2, 0, 0]),
+     key(0.66, "smooth", RightArm=[0, -80, -34], RightForeArm=[0, -16, 0], LeftArm=[0, -76, -38], LeftForeArm=[0, -18, 0],
+         Spine=[14, 0, 0], Spine1=[18, 0, 0], Spine2=[16, 0, 0], Head=[8, 0, 0]),
+     key(0.78, "smooth", RightArm=[0, -80, -36], RightForeArm=[0, -15, 0], LeftArm=[0, -76, -40], LeftForeArm=[0, -17, 0],
+         Spine=[15, 0, 0], Spine1=[19, 0, 0], Spine2=[17, 0, 0], Head=[8, 0, 0]),
+     key(1.2, "smooth")],
+    "鎬挖礦（往前撬、由上往下壓）；【我補的】數值待試玩回饋。送出 0.3–0.42 s，下壓 0.42–0.66 s，停頓 0.12 s。LMB 長按時重複播放。", prop_len=65)
 
+mine["anim_key"] = "MinePry"   # 新名字：舊的 AS_Mine.fbx（過頂下鑿）是已提交的檔案，不覆蓋；ActionDef 的 mine 改指向 MinePry
 for s in (chop, mine):
     json.dump(s, open(os.path.join(HERE, s["id"] + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("ok")
