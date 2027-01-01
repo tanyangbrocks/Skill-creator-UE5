@@ -32,6 +32,7 @@ namespace Activity
                 A(TEXT("jump"),          TEXT("jump"),   TEXT("跳躍")),
                 A(TEXT("cast_skill"),    TEXT("cast"),   TEXT("施放"), TEXT("{who}{verb}{param}")),
                 A(TEXT("speak"),         TEXT("speak"),  TEXT("說話"), TEXT("{who}{verb}{target}")),
+                A(TEXT("interact"),      TEXT("interact"), TEXT("互動")),
             };
         }
     }

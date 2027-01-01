@@ -9,6 +9,7 @@
 #include "GridMoveTiming.h"
 #include "MaterialType.h"
 #include "EngineUtils.h"
+#include "ActivityHooks.h"
 
 UBTTask_NPCCounterAttack::UBTTask_NPCCounterAttack()
 {
@@ -43,6 +44,7 @@ EBTNodeResult::Type UBTTask_NPCCounterAttack::ExecuteTask(UBehaviorTreeComponent
 
     if (Dist <= AttackRangeTiles)
     {
+        ActivityHooks::Emit(NPC, TEXT("attack_melee"), Player);   // 實體行為事件：NPC 反擊出招
         Player->TakeDirectDamage(NPC->Stats.Power);
         return EBTNodeResult::Succeeded;
     }
