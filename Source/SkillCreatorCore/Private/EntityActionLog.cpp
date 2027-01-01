@@ -32,6 +32,7 @@ namespace Activity
                 A(TEXT("jump"),          TEXT("jump"),   TEXT("跳躍")),
                 A(TEXT("cast_skill"),    TEXT("cast"),   TEXT("施放"), TEXT("{who}{verb}{param}")),
                 A(TEXT("speak"),         TEXT("speak"),  TEXT("說話"), TEXT("{who}{verb}{target}")),
+                A(TEXT("chat"),          TEXT("speak"),  TEXT("說"), TEXT("{who}：{text}")),   // 玩家在聊天室輸入框打的字（2027-01-01）
                 A(TEXT("interact"),      TEXT("interact"), TEXT("互動")),
                 A(TEXT("pickup"),        TEXT("interact"), TEXT("撿起")),
                 A(TEXT("mine"),          TEXT("interact"), TEXT("挖掘"), TEXT("{who}{verb}")),
@@ -66,7 +67,7 @@ namespace Activity
         const FString Verb = A ? A->Verb : E.Action.ToString();
         const FString Who = E.WhoName.IsEmpty() ? FString(TEXT("有人")) : E.WhoName;
         const FString Target = E.TargetName.IsEmpty() ? FString() : (FString(TEXT(" → ")) + E.TargetName);
-        return Tpl.Replace(TEXT("{who}"), *Who).Replace(TEXT("{verb}"), *Verb).Replace(TEXT("{target}"), *Target).Replace(TEXT("{param}"), *(E.Param.IsNone() ? FString() : FString(TEXT(" ")) + E.Param.ToString()));
+        return Tpl.Replace(TEXT("{who}"), *Who).Replace(TEXT("{verb}"), *Verb).Replace(TEXT("{target}"), *Target).Replace(TEXT("{text}"), *E.Text).Replace(TEXT("{param}"), *(E.Param.IsNone() ? FString() : FString(TEXT(" ")) + E.Param.ToString()));
     }
 
     FEntityActionLog& FEntityActionLog::Get()

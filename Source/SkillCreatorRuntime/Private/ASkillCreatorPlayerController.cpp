@@ -49,17 +49,58 @@ void ASkillCreatorPlayerController::BeginPlay()
     Super::BeginPlay();
     if (IsLocalController())
     {
-        // 活動紀錄畫面動態（左下角；活動紀錄關閉時整塊不顯示）
+        // 活動紀錄／聊天室（2027-01-01：放在畫面最頂端中央，展開時向下長；活動紀錄關閉時整塊不顯示）
         ActivityFeed = CreateWidget<UActivityFeedWidget>(this, UActivityFeedWidget::StaticClass());
         if (ActivityFeed)
         {
             ActivityFeed->OnToggleRequested.BindUObject(this, &ASkillCreatorPlayerController::OnToggleActivityFeed);
             ActivityFeed->AddToViewport(45);
-            ActivityFeed->SetAnchorsInViewport(FAnchors(0.f, 1.f, 0.f, 1.f));
-            ActivityFeed->SetAlignmentInViewport(FVector2D(0.f, 1.f));
-            ActivityFeed->SetPositionInViewport(FVector2D(16.f, -16.f), false);
-            ActivityFeed->SetDesiredSizeInViewport(FVector2D(420.f, 140.f));
+            ActivityFeed->OnChatSend.BindUObject(this, &ASkillCreatorPlayerController::OnChatSend);
+            ActivityFeed->OnChatFocus.BindUObject(this, &ASkillCreatorPlayerController::OnChatFocusChanged);
+            ActivityFeed->SetAnchorsInViewport(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+            ActivityFeed->SetAlignmentInViewport(FVector2D(0.5f, 0.f));
+            ActivityFeed->SetPositionInViewport(FVector2D(0.f, 40.f), false);   // 頂端中央；y＝40 是為了讓出最上面那排異常狀態圖示（高 25、距頂 10）
+            ActivityFeed->SetDesiredSizeInViewport(FVector2D(UActivityFeedWidget::PanelWidth, UActivityFeedWidget::CompactHeight));
         }
+    }
+}
+
+// Enter：開聊天室輸入（活動紀錄沒開就自動打開，因為聊天室要靠它保存歷史；沒展開就先展開，再把焦點放進輸入框）
+void ASkillCreatorPlayerController::OnOpenChat()
+{
+    if (!ActivityFeed) return;
+    if (!ActivityHooks::IsHistoryEnabled()) ActivityHooks::SetHistoryEnabled(true);
+    if (!bActivityExpanded) OnToggleActivityFeed();
+    ActivityFeed->FocusInput();
+}
+
+// 玩家按 Enter 送出訊息：記成 chat 事件（顯示為「你：…」，附近的實體行為符文也看得到 chat／speak 類事件）
+void ASkillCreatorPlayerController::OnChatSend(const FString& Text)
+{
+    ActivityHooks::EmitChat(GetPawn(), Text);
+}
+
+// 輸入框取得焦點＝打字中：改成只吃 UI 輸入（擋掉遊戲快捷鍵，不然打 Q、E、G 會觸發技能）；失去焦點＝還原成展開時的 GameAndUI 並把焦點還給遊戲畫面
+void ASkillCreatorPlayerController::OnChatFocusChanged(bool bFocused)
+{
+    if (bFocused)
+    {
+        bChatTyping = true;
+        FInputModeUIOnly Mode;
+        if (ActivityFeed) Mode.SetWidgetToFocus(ActivityFeed->GetInputSlateWidget());
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);
+    }
+    else if (bChatTyping)
+    {
+        bChatTyping = false;
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+        SetShowMouseCursor(true);   // 聊天室還是展開的：保留游標，可以滾輪捲動、拖曳伸縮
+        FSlateApplication::Get().SetAllUserFocusToGameViewport();
     }
 }
 
@@ -69,6 +110,7 @@ void ASkillCreatorPlayerController::OnToggleActivityFeed()
     const bool bWant = !bActivityExpanded && ActivityHooks::IsHistoryEnabled();   // 活動紀錄沒開就不能展開
     if (bWant == bActivityExpanded) return;
     bActivityExpanded = bWant;
+    if (!bWant && bChatTyping) OnChatFocusChanged(false);   // 打字到一半收起：先把輸入模式還原
     ActivityFeed->SetExpanded(bWant);
     if (bWant && !bShowMouseCursor)
     {
@@ -208,6 +250,7 @@ void ASkillCreatorPlayerController::SetupInputComponent()
     Bind(EKeys::E,   &ASkillCreatorPlayerController::OnToggleLockTarget);  // S-3 自動鎖定模式開關
     Bind(EKeys::Tab, &ASkillCreatorPlayerController::OnSwitchLockTarget);  // S-3 循環切換目標
     Bind(EKeys::Semicolon, &ASkillCreatorPlayerController::OnToggleActivityFeed);   // ;：活動紀錄展開／收起
+    Bind(EKeys::Enter, &ASkillCreatorPlayerController::OnOpenChat);   // Enter：聊天室輸入（2027-01-01）
     // F 鍵改為 Pressed+Released 雙軸（短按=丟掉落物，長按=投擲；G-8）
     InputComponent->BindKey(EKeys::F, IE_Pressed,  this, &ASkillCreatorPlayerController::OnDropPressed);
     InputComponent->BindKey(EKeys::F, IE_Released, this, &ASkillCreatorPlayerController::OnDropReleased);

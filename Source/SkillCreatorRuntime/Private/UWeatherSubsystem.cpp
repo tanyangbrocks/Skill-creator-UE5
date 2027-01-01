@@ -143,13 +143,19 @@ FVector2D UWeatherSubsystem::GetWindVector() const
     return FVector2D(-FMath::Sin(A), FMath::Cos(A));
 }
 
-FString UWeatherSubsystem::GetForecastText() const
+FString UWeatherSubsystem::GetForecastLine1() const
 {
     const Weather::FSample& S = Current;
-    return FString::Printf(TEXT("%s　%.0f°C　%s風 %.1f m/s　濕度 %d%%　UV %.0f（%s）　空氣 %.0f（%s）　降雨機率 %d%%"),
-        *GetDominantName(), S.TemperatureC, UTF8_TO_TCHAR(Weather::WindDirLabel(S.WindDirDeg)), S.WindSpeed, FMath::RoundToInt(S.Humidity * 100.f),
-        S.UvIndex, UTF8_TO_TCHAR(Weather::UvLabel(S.UvIndex)), S.Aqi, UTF8_TO_TCHAR(Weather::AqiLabel(S.Aqi)), FMath::RoundToInt(S.RainChancePct));
+    return FString::Printf(TEXT("%s　%.0f°C　%s風 %.1f m/s　濕度 %d%%"), *GetDominantName(), S.TemperatureC, UTF8_TO_TCHAR(Weather::WindDirLabel(S.WindDirDeg)), S.WindSpeed, FMath::RoundToInt(S.Humidity * 100.f));
 }
+
+FString UWeatherSubsystem::GetForecastLine2() const
+{
+    const Weather::FSample& S = Current;
+    return FString::Printf(TEXT("UV %.0f（%s）　空氣 %.0f（%s）　降雨機率 %d%%"), S.UvIndex, UTF8_TO_TCHAR(Weather::UvLabel(S.UvIndex)), S.Aqi, UTF8_TO_TCHAR(Weather::AqiLabel(S.Aqi)), FMath::RoundToInt(S.RainChancePct));
+}
+
+FString UWeatherSubsystem::GetForecastText() const { return GetForecastLine1() + TEXT("\n") + GetForecastLine2(); }
 
 void UWeatherSubsystem::Tick(float Dt)
 {

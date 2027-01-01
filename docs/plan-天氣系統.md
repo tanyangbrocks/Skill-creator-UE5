@@ -116,7 +116,7 @@ FWeatherSchedule::Query(種子, 氣候區格, Ticks, 氣候資料) → { 天氣 
 |---|---|---|---|
 | W0 | Core 純 C++：`WeatherModel.h`（`FWeatherDef`／`FTable`／`Query`／`Blend`、預報量、預設資料表）＋測試（g++ 32 項全過、UE 自動測試 `SkillCreatorCore.Weather.Model`） | 雲端 | **已寫，g++ 實跑過；UE 未編譯** |
 | W1 | `UWeatherSubsystem`（`Source/SkillCreatorRuntime`）：玩家所在位置的天氣（氣候區格雙線性混合）、覆寫、事件、預報文字、`Weather.Dump`／`Weather.Set`／`Weather.Clear` | 雲端寫、電腦端編譯 | 已寫，未編譯 |
-| W2 | 視覺：`UWeatherOverlayWidget`（雨絲、雪花、沙塵、霧、天色、閃電白閃；室內淡出）放 HUD 最底層；預報文字在時鐘下方一行 | 雲端寫、電腦端看畫面 | 已寫，未編譯未看畫面 |
+| W2 | 視覺：`UWeatherOverlayWidget`（雨絲、雪花、沙塵、霧、天色、閃電白閃；室內淡出）放 HUD 最底層；預報文字在日期時間正下方兩行（第一行：天氣、氣溫、風向風速、濕度；第二行：紫外線、空氣品質、降雨機率） | 雲端寫、電腦端看畫面 | 已寫，未編譯未看畫面 |
 | W3 | 世界效果：潮濕／凍傷／沙塵（所有暴露的實體，含敵人與 NPC）、下雨滅火（`FTileWorld3D::RainExtinguishPerSecond`）、臨時積水、薄雪、落雷、移速倍率（玩家） | 雲端寫、電腦端編譯 | 已寫，未編譯 |
 | W4 | 符文〔目前天氣〕〔天氣數值〕（符文共 38 個）、情緒壓力源（好天氣／風雨交加／酷熱／嚴寒）、`domain_weather` 改成範圍 16 格內覆寫小雨 60 秒 | 雲端 | 已寫，未編譯 |
 | W5 | 音效（雨、風、雷依距離延遲；基礎素材待做） | 你＋電腦端 | 待做（放待辦） |

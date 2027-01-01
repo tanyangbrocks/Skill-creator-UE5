@@ -28,7 +28,9 @@ public:
     const Weather::FWeatherDef* GetDominantDef() const { return Current.DominantIdx >= 0 ? &Table.Defs[size_t(Current.DominantIdx)] : nullptr; }
     FString GetDominantName() const;
     // HUD 預報文字：「晴天　28°C　風 東北 3.2 m/s　濕度 45%　UV 7（高量）　空氣品質 30（良好）　降雨機率 10%」
-    FString GetForecastText() const;
+    FString GetForecastText() const;          // 兩行合併（除錯用）
+    FString GetForecastLine1() const;         // HUD 第一行：天氣、氣溫、風向風速、濕度
+    FString GetForecastLine2() const;         // HUD 第二行：紫外線、空氣品質、降雨機率
     bool  IsPlayerExposed() const { return bPlayerExposed; }   // 玩家頭頂沒有遮蔽（畫面的雨雪在室內淡出用）
     float GetMoveSpeedMul() const { return bPlayerExposed ? Current.MoveSpeedMul : 1.f; }   // 玩家移速用（沙塵暴、暴風雪變慢）
 

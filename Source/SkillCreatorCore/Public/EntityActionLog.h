@@ -17,12 +17,13 @@ namespace Activity
         FVector Location = FVector::ZeroVector;
         uint32  TargetKey = 0;          // 對誰做的；沒有為 0
         FName   Param;                  // 例如放的是哪個技能
+        FString Text;                   // 玩家打的聊天文字（action＝chat 才有；2027-01-01）
         FString WhoName;                // 畫面動態用的名稱（只有活動紀錄開啟時才填；省效能）
         FString TargetName;
     };
 
     // ── 動作表（資料）：動作 Id → 類別、動詞、語句樣板 ──
-    // 語句樣板：{who} 主詞、{verb} 動詞、{target} 對象（沒有就省略）、{param} 參數；「主詞＋動詞」的細節之後可替換，只改這張表
+    // 語句樣板：{who} 主詞、{verb} 動詞、{target} 對象（沒有就省略）、{param} 參數、{text} 聊天文字；「主詞＋動詞」的細節之後可替換，只改這張表
     struct FActionInfo
     {
         FName   Action;
