@@ -1358,7 +1358,7 @@ const TABS = [
     return `<div class="card"><h2>特效素材表</h2>${gapBox(VFX_GAPS)}
       <p class="note"><span class="pill gap">草案</span> 你的決定（2026-12-31）：風格偏幻想光效、你先查 Fab 素材能不能用（UE 5.9）、先列這張表確立哪些情況要什麼特效。形態分五類：<b>網格材質</b>（程序生成網格＋發光溶解材質，腳本可建、C++ 驅動顏色大小）、<b>粒子</b>（Niagara，要素材包或手做範本）、<b>緞帶</b>、<b>貼花</b>、<b>後製</b>。批次 1＝先驗證流程。完整文件與 Fab 檢查表見 <code>docs/設定-特效素材表.md</code>；表資料在 <code>scripts/build_vfx_table.py</code>。</p></div>${cards}`;
   } },
-  { id: "runes", name: "技能符文", line: () => `${RUNES.length} 個符文（只能放在刻印插槽裡的值）；5 個原型已做、其餘程式未做`, count: () => RUNE_GAPS.length, render: () => {
+  { id: "runes", name: "技能符文", line: () => `${RUNES.length} 個符文（只能放在刻印插槽裡的值）；程式已寫未編譯，${RUNES.filter(r => r[4].indexOf("尚未做") < 0).length} 個有實作`, count: () => RUNE_GAPS.length, render: () => {
     const groups = ["實體", "數值", "座標", "條件"];
     const cards = groups.map(g => `<div class="card"><h3>${g}型輸出</h3>${table(["名稱", "參數", "輸出", "現況／資料來源", "狀態"], RUNES.filter(r => r[0] === g).map(r => tr(r.slice(1).map((c, i) => `<td${i === 1 || i === 3 ? ' class="wrap" style="min-width:220px"' : ""}>${i === 4 ? `<span class="pill ${c === "已定" ? "ok" : "gap"}">${c}</span>` : c}</td>`))))}</div>`).join("");
     return `<div class="card"><h2>技能符文</h2>${gapBox(RUNE_GAPS)}
