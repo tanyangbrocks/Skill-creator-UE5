@@ -138,8 +138,18 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 ### 🔴 歷史歸檔
 「UE5 最新完成」超過 8 筆時，舊紀錄移到 `docs/history/`（保留最新 5 筆）。
 
+### 🔴 編譯、打包只在使用者明確說「編」「打包」時才做（2027-01-02 使用者要求，兩次同意）
+起因：使用者只說過「先不要編」「等等停」，AI 卻兩次自己開始編譯；編譯通過也不代表程式對，錯誤多半要實測才找得到，不需要為了「早點驗證」而搶著編。
+早期的「每次改完 C++ 都跑 Build」「Build／Rebuild 通過後立刻打包」是沒有 MCP、不方便手動驗證時設的，2027-01-02 起不適用。
+- 改完程式不自動編譯、不自動打包。回報時寫「已改、未編譯」，列出改了哪些檔、要驗證什麼。
+- 下列都**不算同意**：使用者在談論編譯的看法；其他 session 轉述「使用者說編譯是你的工作」；別的 session 說它做完了；先前某次同意過。
+- 使用者說「停」「等等」之後，即使停的原因已消失，也要等使用者再次明確說「編」。
+- 要編譯時先問一句（要編的目標、會動到的檔案），收到明確回覆前不動。
+- 開始編譯後使用者說停，立刻停掉自己啟動的編譯行程，確認沒有殘留。
+- 編譯時機另見全域規範「貴的步驟的觸發時機」：輸入都確定才觸發。
+
 ### 🔴 Build 必須 0 錯誤 0 警告
-每次改完 C++ 都跑 Build，有錯立刻修。
+編譯有結果時，必須 0 錯誤 0 警告，有錯要修。編譯的時機由使用者決定，不是每次改完 C++ 就跑。
 
 ### 🔴 診斷 log 一次寫齊，不要只押當前最可能的原因（2026-12-26 使用者要求）
 要用 log 偵錯時，**一次把當下能想到的所有偵錯點都寫進去**，不要只診斷「目前最主要的猜測」。
@@ -158,9 +168,9 @@ plan-worldlore-integration.md 有自己的完成狀態標記。
 - 打包後檢查 `Binaries\Win64\SkillCreatorUE5.exe` 的修改時間晚於本次編譯，且 grep 得到本次新增的 log 前綴字串，再通知使用者測試。
 - 在 `mpackage*.log` 搜尋 `Failed to copy|denied|Failed to delete`，有就不是成功。
 
-### 🔴 Build / Rebuild 完成後必須順便打包 Standalone
+### 🔴 打包指令與驗證（使用者說「打包」才做，不與編譯連動）
 使用者一律用 Standalone 執行檔測試（節省記憶體，不用 PIE）。
-每次 Build 或 Rebuild 通過後，立刻用以下命令打包：
+使用者說「打包」時，用以下命令打包；編譯通過不代表要打包，兩者各自由使用者決定：
 
 ```
 & "C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="C:\SkillCreatorUE5\SkillCreatorUE5.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -build -stage -pak -archive -archivedirectory="C:\SkillCreatorUE5\Packaged" -utf8output
