@@ -902,8 +902,18 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, true, true, true }, DriftLayers, 0);   // 示意圖 A_07 頂緣與兩側有白霧；底部改用雲帶＋左右捲頭＋橘墨（舊流帶筆形狀太硬，2027-01-01）
 }
 
+// 選單音樂（2027-01-01）：標題＝Music.Title；建立角色／選角色＝Music.Menu.Character；建立世界／選世界＝Music.Menu.World。
+// 在「按下按鈕的瞬間」就切（不等大轉場遮滿）；ShowScreen 也會依畫面補一次，所以任何路徑（返回、取消、除錯跳頁）都一致。同一首已在播會略過。
+static void SetMenuMusic(const UObject* Ctx, const TCHAR* Id, float FadeSec)
+{
+    if (UAudioSubsystem* Audio = UAudioSubsystem::Get(Ctx)) Audio->PlayMusic(FName(Id), FadeSec);
+}
+
 void UGameFlowWidget::ShowScreen(UWidget* Target)
 {
+    if (Target == TitleScreen) SetMenuMusic(this, TEXT("Music.Title"), 1.5f);
+    else if (Target == CharSelectScreen || Target == PlayerCreateScreen) SetMenuMusic(this, TEXT("Music.Menu.Character"), 1.5f);
+    else if (Target == WorldSelectScreen || Target == WorldCreateScreen) SetMenuMusic(this, TEXT("Music.Menu.World"), 1.5f);
     UWidget* Screens[] = { TitleScreen, CharSelectScreen, PlayerCreateScreen, WorldSelectScreen, WorldCreateScreen };
     for (UWidget* Screen : Screens)
         if (Screen)
@@ -1037,6 +1047,7 @@ void UGameFlowWidget::OnTitleEnterClicked()
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
     if (Tr && Tr->IsActive()) return;
+    SetMenuMusic(this, TEXT("Music.Menu.Character"), 1.0f);   // 點下「進入遊戲」的瞬間就切到建立／選角色的音樂
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
@@ -1054,6 +1065,7 @@ void UGameFlowWidget::OnWorldSelectBackClicked()
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
     if (Tr && Tr->IsActive()) return;
+    SetMenuMusic(this, TEXT("Music.Menu.Character"), 1.0f);   // 返回選角：音樂跟著切回
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
@@ -1253,6 +1265,7 @@ void UGameFlowWidget::SelectCharacter(const FString& CharacterId)
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshWorldList(); S->ShowScreen(S->WorldSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
     if (Tr && Tr->IsActive()) return;
+    SetMenuMusic(this, TEXT("Music.Menu.World"), 1.0f);   // 選好角色的瞬間就切到建立／選世界的音樂
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
@@ -1325,8 +1338,7 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
     // ready＝AVoxelWorldActor::IsTerrainReady()（開局凍結玩家流程：腳下地形碰撞或資料就緒、或該流程自己的逾時）且 commit 後至少 5 幀
     if (Tr)
     {
-        // 轉場一開始就切到世界音樂（草原清單），整段轉場與載入都連續播放；開局時 StartGameplayWithWorld 再呼叫同一首會略過、不會重播（2027-01-01 使用者要求）
-        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld())) Audio->PlayMusic(FName("Music.Grassland.Day"), 1.5f);
+        // 音樂：整段轉場與載入期間維持「建立世界／選世界」的音樂，地形載入完成後才由 UMusicDirectorSubsystem 換成當前地形的（2027-01-01 使用者要求，取代先前「轉場一開始就切」）
         TWeakObjectPtr<UGameFlowWidget> Weak(this);
         const FWorldSaveInfo Info = *Found;
         TWeakObjectPtr<UWorld> WeakWorld(GetWorld());
