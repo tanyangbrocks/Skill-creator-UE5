@@ -29,7 +29,7 @@ G.append(("01_移動", "動畫藍圖的移動狀態機：待機、走、跑、�
     S("loco_run_strafe", "跑步側移", "abp", "ok", ["Run Left", "Run Right", "Jog Strafe Left", "Jog Strafe Right"]),
     S("loco_fastrun", "超速跑（SpeedRatio≈4，Z 長按）", "abp", "ok", ["Fast Run", "Sprint", "Two Cycle Sprint", "Sprint Forward"]),
     S("loco_start_stop", "起步與煞車（走、跑）", "abp", "ok", ["Start Walking", "Stop Walking", "Idle To Running", "Run To Stop", "Walk To Stop", "Idle To Sprint"]),
-    S("loco_turn", "原地轉向", "abp", "ok", ["Turn 90 Left", "Turn 90 Right", "Quick 180 Turn", "Standing Turn 90 Left", "Standing Turn 90 Right"]),
+    S("loco_turn", "原地轉向", "abp", "ok", ["Turn 90 Left", "Turn 90 Right", "Quick 180 Turn", "Standing Turn 90 Left", "Standing Turn 90 Right"], "實際走 ActionDef：turn_left_90／turn_right_90／turn_180（ASkillCreatorCharacter::UpdateBodyTurn）；這五個動畫自己會轉身體 ±90／180 度（Blender 量過，scripts/anim/probe_turn_yaw.py）"),
     S("loco_crouch_idle", "蹲待機", "abp", "ok", ["Crouch Idle", "Crouching Idle", "Crouch Idle 01"]),
     S("loco_crouch_walk", "蹲走（前後左右）", "abp", "ok", ["Crouch Walk Forward", "Crouch Walk Back", "Crouch Walk Left", "Crouch Walk Right", "Crouched Walking"]),
     S("loco_crouch_trans", "站蹲切換", "abp", "ok", ["Stand To Crouch", "Crouch To Stand", "Crouch To Standing"]),
@@ -83,7 +83,7 @@ G.append(("04_持械攻擊", "依武器類別：劍、刀、匕、戟、槍、�
     S("cast_form_smash", "施放形式：敲擊（棍、鎚、斧）", "action", "ok", ["Smash", "Bash", "Heavy Weapon Swing", "One Hand Club Combo", "Two Hand Club Combo", "Dual Weapon Combo"], "施放形式：敲擊、砍擊"),
     S("cast_form_chop", "施放形式：砍擊（斧、刀砍下）", "action", "ok", ["Standing Melee Attack Downward", "Great Sword Attack", "Standing Torch Melee Attack 01"]),
     S("whip_fan_light", "鞭、扇、剪、刷、暗器等輕武器揮動", "action", "borrow", ["Slash Advance", "Stable Sword Outward Slash", "Throw"], "庫裡沒有鞭、扇專用動作，先借單手揮砍；要有特色得另外生成"),
-    S("tool_mine", "採掘（鎬、鑽；LMB 長按）", "action", "ok", ["Heavy Weapon Swing", "Smash", "Digging"], "ActionDef：mine；自製動作 Mine（scripts/anim/specs/mine.json，過頂下鑿）；Mixamo 三個是備選", own_key="Mine"),
+    S("tool_mine", "採掘（鎬、鑽；LMB 長按）", "action", "ok", ["Heavy Weapon Swing", "Smash", "Digging"], "ActionDef：mine；自製動作 MinePry（scripts/anim/specs/mine.json；2027-01-02 重做：往前撬、由上往下壓，不再過頂高舉；舊 Mine 過頂下鑿不用）；Mixamo 三個是備選", own_key="MinePry"),
     S("tool_dig", "鏟、鋤（挖、翻土）", "action", "ok", ["Digging", "Dig And Plant Seeds", "Harvesting"], "鏟＝Digging、鋤＝Harvesting"),
     S("tool_axe", "砍樹（斧；LMB 長按）", "action", "ok", ["Standing Melee Attack Downward", "Heavy Weapon Swing"], "ActionDef：chop；自製動作 Chop（scripts/anim/specs/chop.json，側邊橫砍、砍進去停頓）；Mixamo 兩個是備選", own_key="Chop"),
 ]))

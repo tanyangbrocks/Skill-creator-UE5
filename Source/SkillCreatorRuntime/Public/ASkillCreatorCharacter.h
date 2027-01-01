@@ -523,6 +523,21 @@ private:
         FVector     PrevTip      = FVector::ZeroVector;
         TSet<TWeakObjectPtr<AActor>> HitActors;   // 同一次揮擊同一目標只算一次
     } Swing;
+    // ── 身體轉向（第三人稱；2027-01-02）：角色 Actor 永遠等於鏡頭方向（玩法、攻擊、施法都看它），這裡只讓「網格的視覺朝向」與鏡頭脫鉤 ──
+    // BodyYawOffset＝網格朝向相對 Actor 的角度（度，正＝偏右）。站著轉鏡頭：偏超過門檻才播原地轉身；走動時朝移動方向；攻擊、防禦、施法等一律面向鏡頭。
+    struct FBodyTurn { bool bActive = false; FName Action; float DeltaDeg = 0.f; };   // 轉身動作：DeltaDeg＝動畫自帶的身體旋轉
+    void  UpdateBodyTurn(float Dt);
+    float BodyYawOffset = 0.f;
+    float BodyLastActorYaw = 0.f;
+    bool  bBodyHaveLastYaw = false;
+    FBodyTurn BodyTurn;
+    double BodyDiagLast = 0.0;
+    FName  BodyDiagState;
+    // 起步／煞停動作與衝刺前傾
+    float LocoPeakSpeed = 0.f;     // 最近一段移動的最高水平速度（cm/s），停下來時用來分煞停種類
+    float LocoPrevSpeed = 0.f;
+    float LocoLean = 0.f;          // 目前前傾角（度，正＝向前）
+    double LocoDiagLast = 0.0;
     float AttackChargeTimer = 0.f;
     static constexpr float LightAttackMaxCharge = 0.5f;   // < 此秒數 = 輕攻
     static constexpr float HeavyAttackMinCharge = 0.3f;   // J+U 重攻最小蓄力（待平衡）

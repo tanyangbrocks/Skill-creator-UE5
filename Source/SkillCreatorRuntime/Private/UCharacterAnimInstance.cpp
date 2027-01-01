@@ -58,6 +58,20 @@ bool UCharacterAnimInstance::HasAnimFor(FName ActionId) const
     return ResolveSequence(ActionId, D) != nullptr;
 }
 
+float UCharacterAnimInstance::GetActionPositionRatio() const
+{
+    if (!CurrentMontage) return 0.f;
+    const float Len = CurrentMontage->GetPlayLength();
+    return Len > KINDA_SMALL_NUMBER ? FMath::Clamp(Montage_GetPosition(CurrentMontage) / Len, 0.f, 1.f) : 0.f;
+}
+
+float UCharacterAnimInstance::GetActionBlendWeight() const
+{
+    if (!CurrentMontage) return 0.f;
+    const FAnimMontageInstance* Inst = GetActiveInstanceForMontage(CurrentMontage);
+    return Inst ? Inst->GetWeight() : 0.f;
+}
+
 bool UCharacterAnimInstance::PlayAction(FName ActionId, float PlayRateMul)
 {
     const Action::FActionDef* D = nullptr;

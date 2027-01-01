@@ -59,7 +59,7 @@ namespace Action
                 V.Add(A(TEXT("knockback"),     TEXT("GettingHitBackwards"), F, 0.05f, 0.2f, false, TEXT("被擊退")));
                 V.Add(A(TEXT("fall_down"),     TEXT("KnockedDown"), F, 0.1f, 0.3f, true, TEXT("倒地")));
                 V.Add(A(TEXT("death"),         TEXT("StandingDeathForward01"), F, 0.15f, 0.f, true, TEXT("死亡（播完停在最後一格）")));
-                V.Add(A(TEXT("mine"),          TEXT("Mine"), U, 0.1f, 0.15f, false, TEXT("採掘揮動（LMB 長按）")));
+                V.Add(A(TEXT("mine"),          TEXT("MinePry"), U, 0.1f, 0.15f, false, TEXT("採掘（LMB 長按）：往前撬、由上往下壓；2027-01-02 由過頂下鑿 Mine 重做")));
                 V.Add(A(TEXT("chop"),          TEXT("Chop"), U, 0.1f, 0.15f, false, TEXT("砍樹（斧；LMB 長按）；自製動作，側邊橫砍")));
                 V.Add(A(TEXT("place"),         TEXT("PuttingDown"), U, 0.08f, 0.15f, false, TEXT("放置")));
                 V.Add(A(TEXT("interact"),      TEXT("ButtonPushing"), U, 0.08f, 0.15f, false, TEXT("交互（開箱、操作）")));
@@ -71,6 +71,14 @@ namespace Action
                 V.Add(A(TEXT("talk_idle"),     TEXT("Talking"), U, 0.25f, 0.25f, false, TEXT("對話待機")));
                 V.Add(A(TEXT("cast_start"),    TEXT("Standing1HCastSpell01"), U, 0.1f, 0.2f, false, TEXT("施法前搖")));
                 V.Add(A(TEXT("cast_release"),  TEXT("Standing1HMagicAttack01"), U, 0.05f, 0.2f, false, TEXT("施法出手／投射物發射")));
+                // 原地轉身（全身）：Mixamo 的轉身動畫自己會把身體轉 ±90／180 度（2027-01-02 用 Blender 量：髖部朝向 ±90.0／±180.0，位移約 0.1 m），
+                // 程式（UpdateBodyTurn）在動作結束時把這個旋轉換成網格朝向，所以這裡的角度要和素材一致
+                V.Add(AR(TEXT("turn_left_90"),  TEXT("Turn90Left"),  F, 0.1f, 0.15f, 1.25f, TEXT("原地左轉 90 度（身體自帶旋轉 -90）")));
+                V.Add(AR(TEXT("turn_right_90"), TEXT("Turn90Right"), F, 0.1f, 0.15f, 1.25f, TEXT("原地右轉 90 度（身體自帶旋轉 +90）")));
+                V.Add(AR(TEXT("turn_180"),      TEXT("Quick180Turn"), F, 0.1f, 0.15f, 1.4f,  TEXT("原地轉身 180 度（身體自帶旋轉 +180）")));
+                V.Add(A(TEXT("stop_run"),      TEXT("RunToStop"), F, 0.1f, 0.2f, false, TEXT("跑步煞停（髖部已釘在原地；停前最高速高於 Anim.StopRunSpeed）")));
+                V.Add(A(TEXT("stop_walk"),     TEXT("StopWalking"), F, 0.1f, 0.25f, false, TEXT("走路煞停（原 3 秒裁成 1.2 秒，髖部釘在原地）")));
+                V.Add(A(TEXT("start_sprint"),  TEXT("IdleToSprint"), F, 0.05f, 0.15f, false, TEXT("衝刺起步（髖部釘在原地）")));
                 V.Add(A(TEXT("sleep"),         TEXT("LayingSleeping"), F, 0.3f, 0.3f, true, TEXT("睡覺")));
                 // 對照表補齊（add_action_defs.py）：各武器類別與施放形式的動作；之後依武器類別用 <Id>.<武器類別> 變體
                 V.Add(A(TEXT("cast_form_combo"), TEXT("PunchCombo"), U, 0.08f, 0.2f, false, TEXT("施放形式：多重連擊")));
