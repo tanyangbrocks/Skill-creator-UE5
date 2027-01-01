@@ -210,8 +210,9 @@ public:
     void StartChargingAttack();
     void ReleaseAttack();
     void ReleaseAttackLegacy(float Held);              // 舊的放開即判定（沒有出拳動畫或動畫沒有判定區間時的退路）
-    bool TryBeginSwing(float Held);                   // 新流程：登記揮擊並播出拳；成功回 true
+    bool TryBeginSwing(float Held, bool bHeavy = false);                   // 新流程：登記揮擊並播出拳；成功回 true
     void PerformHeavyAttack();
+    void PerformHeavyAttackInstant();                 // 舊的 J+U 瞬間判定（沒有攻擊動畫或動畫沒有判定區間時的退路）
     // 重攻擊／蓄力攻擊預設可破壞地形（2026-12-29 你定案；plan-terrain-fracture.md §七）：送地形衝擊事件（形式＝衝擊，方向＝面向）。
     // Strength 分級：true＝大（蓄力過半）、false＝小。地形半徑取攻擊半徑的 0.75（我補的，待確認）。
     void ImpactTerrainMelee(const FVector& CenterCm, float RadiusCm, float Force, bool bLarge);
@@ -401,6 +402,7 @@ public:
     virtual float        HostGetMaxStamina() const override;
     virtual void         HostRestoreStamina(float Amount) override;
     virtual void         HostOnSpellCast() override;
+    virtual void         HostOnChant(bool bBegin, bool bSucceeded) override;
     virtual void         HostTakeSelfDamage(float Amount) override { TakeDirectDamage(Amount); }
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) override { TeleportTo(WorldLoc, Rot); }
     virtual void         HostSetLocation(const FVector& WorldLoc) override { SetActorLocation(WorldLoc, false, nullptr, ETeleportType::TeleportPhysics); }   // 原 USpellCaster.cpp:925 的呼叫參數
@@ -505,6 +507,7 @@ private:
         bool        bWindowSeen  = false;     // 動畫有沒有進過判定區間（沒進過＝動畫沒加通知，退回舊判定）
         bool        bInWindow    = false;
         EAttackType Type         = EAttackType::Light;
+        FName       ActionId;                 // 這次揮擊播的動作表動作（attack_light／attack_heavy／attack_air）；NAME_None＝舊的 Punch 單一動畫路線
         float       PhysAtk      = 0.f;
         float       ChargeRatio  = 0.f;       // 蓄力攻 0~1；輕攻 0
         float       Held         = 0.f;
@@ -513,6 +516,9 @@ private:
         float       RadiusCm     = 0.f;
         bool        bHavePrev    = false;
         FVector     PrevPos      = FVector::ZeroVector;
+        bool        bBlade       = false;     // true＝用手上武器的「握把→劍尖」線段判定；false＝手骨球（空手、弓槍盾工具等）
+        FVector     PrevBase     = FVector::ZeroVector;
+        FVector     PrevTip      = FVector::ZeroVector;
         TSet<TWeakObjectPtr<AActor>> HitActors;   // 同一次揮擊同一目標只算一次
     } Swing;
     float AttackChargeTimer = 0.f;

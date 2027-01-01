@@ -8,6 +8,8 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
+#include "ASkillCreatorCharacter.h"
+#include "Engine/StaticMesh.h"
 
 FRotator UHeldItemComponent::GAxisFix = FRotator::ZeroRotator;
 FTransform UHeldItemComponent::GNudge = FTransform::Identity;
@@ -91,8 +93,19 @@ void UHeldItemComponent::EndPlay(const EEndPlayReason::Type Reason)
 void UHeldItemComponent::SetHeldItem(EItemId Id)
 {
     if (Id == Held && ItemMesh && ItemMesh->IsVisible() == (Id != EItemId::None)) return;
+    const EItemId Prev = Held;
     Held = Id;
     Rebuild();
+    // 拿出武器的動作（2027-01-02）：只有玩家、且不是剛進遊戲載入的那一下；劍刀匕→拔劍，長柄與斧鎚→拔大劍，弓→拿弓，槍→拔槍
+    if (Id != EItemId::None && Id != Prev && Def && GetWorld() && GetWorld()->GetTimeSeconds() > 3.f)
+        if (ASkillCreatorCharacter* Player = Cast<ASkillCreatorCharacter>(GetOwner()))
+        {
+            const FName C = Def->Id;
+            if      (C == TEXT("sword") || C == TEXT("blade") || C == TEXT("dagger"))                                   Player->PlayAction(TEXT("sword_draw"));
+            else if (C == TEXT("halberd") || C == TEXT("spear") || C == TEXT("staff") || C == TEXT("axe") || C == TEXT("hammer")) Player->PlayAction(TEXT("greatsword_draw"));
+            else if (C == TEXT("bow"))                                                                                  Player->PlayAction(TEXT("bow_equip"));
+            else if (C == TEXT("gun"))                                                                                  Player->PlayAction(TEXT("gun_equip"));
+        }
 }
 
 void UHeldItemComponent::Rebuild()
@@ -135,6 +148,29 @@ void UHeldItemComponent::ApplyTransform()
     // 物品相對手骨頭：先把握點拉回原點（物品本地），再旋轉、縮放，再加微調位移
     const FVector Loc = Rot.RotateVector(-Def->GripPoint * S) + GNudge.GetTranslation();
     ItemMesh->SetRelativeTransform(FTransform(Rot, Loc, FVector(S)));
+}
+
+bool UHeldItemComponent::GetMeleeSegment(FVector& OutBase, FVector& OutTip, float& OutThicknessCm) const
+{
+    if (Held == EItemId::None || !Def || !ItemMesh || !ItemMesh->IsVisible() || !ItemMesh->GetStaticMesh()) return false;
+    static const TSet<FName> Linear = { FName(TEXT("sword")), FName(TEXT("blade")), FName(TEXT("dagger")), FName(TEXT("halberd")), FName(TEXT("spear")),
+                                        FName(TEXT("staff")), FName(TEXT("axe")), FName(TEXT("hammer")), FName(TEXT("whip")) };
+    if (!Linear.Contains(Def->Id)) return false;
+    const FBox Box = ItemMesh->GetStaticMesh()->GetBoundingBox();   // 物品本地、未縮放
+    if (!Box.IsValid) return false;
+    const FVector Size = Box.GetSize(), Ctr = Box.GetCenter();
+    int32 A = 0;   // 最長的軸＝武器的長度方向（不假設模型朝哪個軸，所以不同來源的模型都能用）
+    for (int32 i = 1; i < 3; ++i) if (Size[i] > Size[A]) A = i;
+    if (Size[A] < KINDA_SMALL_NUMBER) return false;
+    const float G = Def->GripPoint[A];   // 握點在長度軸上的位置
+    const float End = (FMath::Abs(Box.Max[A] - G) >= FMath::Abs(Box.Min[A] - G)) ? Box.Max[A] : Box.Min[A];   // 離握點較遠的那一端＝打擊端
+    FVector BaseL = Ctr, TipL = Ctr; BaseL[A] = G; TipL[A] = End;
+    const FTransform T = ItemMesh->GetComponentTransform();   // 已含握法縮放
+    OutBase = T.TransformPosition(BaseL);
+    OutTip  = T.TransformPosition(TipL);
+    const float Thin = FMath::Min(Size[(A + 1) % 3], Size[(A + 2) % 3]);
+    OutThicknessCm = Thin * 0.5f * FMath::Abs(T.GetScale3D().X);
+    return true;
 }
 
 bool UHeldItemComponent::GetOffHandIKTarget(FTransform& Out) const

@@ -15,6 +15,201 @@
         "fallback_end_ratio": 0.6
       },
       "_待決定": "區間長度與是否隨蓄力變化、輕攻與蓄力是否共用這段動畫（計畫 §六）；目前預設：共用、區間固定、球半徑隨蓄力 1~2 倍"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_LeadJab",
+      "track": "MeleeWindow",
+      "bone": "LeftHand",
+      "radius_units": 0.4,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.25,
+        "fallback_end_ratio": 0.5
+      },
+      "_說明": "輕攻擊（attack_light）。2027-01-02 用 UE 量四個候選骨頭的峰值速度：LeftHand 288 cm/s（0.37 秒）最大，RightHand 147、LeftFoot 106、RightFoot 29；所以判定球掛左手。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_StandingMeleeKick",
+      "track": "MeleeWindow",
+      "bone": "RightFoot",
+      "radius_units": 0.5,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "重攻擊（attack_heavy，蓄力放開）。踢腿動作；RightFoot 峰值 381 cm/s（0.53 秒）。RightHand 峰值 557 出現在 0.1 秒，是起手甩臂不是攻擊，所以不用手。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_JumpAttack",
+      "track": "MeleeWindow",
+      "bone": "LeftHand",
+      "radius_units": 0.5,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.4,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "空中攻擊（attack_air）。全長 3.8 秒（匯入取樣率很高，3192 幀）。LeftHand 峰值 1012 cm/s（1.65 秒）、RightHand 733（0.56 秒），兩手都有大動作，先掛左手。【待決定】實際看動畫後再決定掛哪隻手，或改用別的空中攻擊動作。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_GreatSwordAttack",
+      "track": "MeleeWindow",
+      "bone": "LeftHand",
+      "radius_units": 1.2,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：左手 416／右手 403 @0.47s，全長 1.2s（雙手，取較快的）。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_GreatSwordJumpAttack",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 1.2,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 519 @1.03s（左手峰值在 0.05s 是起手，不算），全長 2.17s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_GreatSwordSlash",
+      "track": "MeleeWindow",
+      "bone": "LeftHand",
+      "radius_units": 1.2,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：左手 688／右手 628 @0.57s，全長 1.27s（雙手，取較快的）。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_HeavyWeaponSwing",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 1.2,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 390 @2.57s，全長 5.2s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_SlashAdvance",
+      "track": "MeleeWindow",
+      "bone": "LeftHand",
+      "radius_units": 1.0,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：左手 891／右手 489 @0.73s，全長 2.5s（動作是左手揮，借用）。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_Smash",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 1.0,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 539 @1.0s，全長 3.0s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_StableSwordInwardSlash",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 0.9,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 730cm/s @1.17s，全長 2.2s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_StableSwordOutwardSlash",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 0.9,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 776 @0.86s，全長 2.03s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_StandingMeleeAttackDownward",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 0.9,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 733 @0.83s，全長 2.27s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_StandingMeleeAttackHorizontal",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 1.0,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 914 @0.97s，全長 2.4s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_SwordAndShieldAttack",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 0.9,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 762 @0.43s，全長 1.0s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
+    },
+    {
+      "asset": "/Game/Characters/Player/Anim/AS_ThrustSlash",
+      "track": "MeleeWindow",
+      "bone": "RightHand",
+      "radius_units": 0.8,
+      "window": {
+        "mode": "auto_by_bone_speed",
+        "peak_ratio": 0.5,
+        "fallback_start_ratio": 0.3,
+        "fallback_end_ratio": 0.6
+      },
+      "_說明": "依武器類別的攻擊動作（add_weapon_variants.py）。實量：右手 680 @0.73s，全長 3.0s。半徑是我補的【待決定】，武器比拳頭長所以比徒手大。"
     }
   ],
   "skeletons": [

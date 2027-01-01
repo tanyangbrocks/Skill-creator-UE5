@@ -36,6 +36,10 @@ public:
     // 雙手武器時另一隻手的 IK 目標（世界座標）；單手或沒拿東西回 false
     bool GetOffHandIKTarget(FTransform& OutWorld) const;
     UStaticMeshComponent* GetItemMesh() const { return ItemMesh; }
+    // 近戰武器的打擊線段（世界座標）：起點＝握把、終點＝武器另一端（劍尖、矛尖、斧頭端）。直接量手上的模型，換不同長度的武器資產會自動跟著變。
+    // 只對「長條形近戰武器」回 true（劍、刀、匕、戟、槍、杖、斧、鎚、鞭）；空手、弓、槍械、盾、扇、工具、沒有模型回 false，呼叫端退回手骨球。
+    // OutThicknessCm＝武器最細那一邊的半寬（世界公分），呼叫端再跟最小半徑取大。
+    bool GetMeleeSegment(FVector& OutBase, FVector& OutTip, float& OutThicknessCm) const;
 
     virtual void BeginPlay() override;
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;

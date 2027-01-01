@@ -8,6 +8,10 @@ namespace Action
         {
             FActionDef D; D.Id = FName(Id); D.AnimKey = (Key && *Key) ? FName(Key) : NAME_None; D.Slot = Slot; D.BlendIn = In; D.BlendOut = Out; D.bLocksMovement = bLock; D.Note = Note; return D;
         }
+        FActionDef AR(const TCHAR* Id, const TCHAR* Key, ESlot Slot, float In, float Out, float Rate, const TCHAR* Note)
+        {
+            FActionDef D = A(Id, Key, Slot, In, Out, false, Note); D.PlayRate = Rate; return D;
+        }
         const TArray<FActionDef>& Table()
         {
             static TArray<FActionDef> V;
@@ -20,6 +24,30 @@ namespace Action
                 V.Add(A(TEXT("attack_heavy"),  TEXT("StandingMeleeKick"), U, 0.1f, 0.25f, false, TEXT("重攻擊")));
                 V.Add(A(TEXT("attack_charge"), TEXT("FightIdle"), U, 0.12f, 0.2f, false, TEXT("蓄力攻擊（蓄力中的姿勢）")));
                 V.Add(A(TEXT("attack_air"),    TEXT("JumpAttack"), U, 0.08f, 0.2f, false, TEXT("空中攻擊（跳砍）")));
+                // 依武器類別的攻擊變體（add_weapon_variants.py）：FindForWeapon 先找 <Id>.<武器類別>，沒有的類別沿用徒手
+                V.Add(AR(TEXT("attack_light.sword"), TEXT("StableSwordInwardSlash"), U, 0.1f, 0.2f, 1.6f, TEXT("輕攻擊（sword）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.sword"), TEXT("SwordAndShieldAttack"), U, 0.1f, 0.2f, 1.0f, TEXT("重攻擊（sword）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.blade"), TEXT("StableSwordOutwardSlash"), U, 0.1f, 0.2f, 1.5f, TEXT("輕攻擊（blade）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.blade"), TEXT("SwordAndShieldAttack"), U, 0.1f, 0.2f, 1.0f, TEXT("重攻擊（blade）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.dagger"), TEXT("ThrustSlash"), U, 0.1f, 0.2f, 2.2f, TEXT("輕攻擊（dagger）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.dagger"), TEXT("StableSwordOutwardSlash"), U, 0.1f, 0.2f, 1.6f, TEXT("重攻擊（dagger）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.halberd"), TEXT("GreatSwordAttack"), U, 0.1f, 0.2f, 1.0f, TEXT("輕攻擊（halberd）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.halberd"), TEXT("GreatSwordSlash"), U, 0.1f, 0.2f, 1.0f, TEXT("重攻擊（halberd）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_air.halberd"), TEXT("GreatSwordJumpAttack"), U, 0.1f, 0.2f, 1.4f, TEXT("空中攻擊（halberd）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.spear"), TEXT("ThrustSlash"), U, 0.1f, 0.2f, 2.2f, TEXT("輕攻擊（spear）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.spear"), TEXT("GreatSwordAttack"), U, 0.1f, 0.2f, 1.0f, TEXT("重攻擊（spear）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_air.spear"), TEXT("GreatSwordJumpAttack"), U, 0.1f, 0.2f, 1.4f, TEXT("空中攻擊（spear）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.staff"), TEXT("GreatSwordAttack"), U, 0.1f, 0.2f, 1.0f, TEXT("輕攻擊（staff）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.staff"), TEXT("GreatSwordSlash"), U, 0.1f, 0.2f, 1.0f, TEXT("重攻擊（staff）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_air.staff"), TEXT("GreatSwordJumpAttack"), U, 0.1f, 0.2f, 1.4f, TEXT("空中攻擊（staff）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.axe"), TEXT("StandingMeleeAttackDownward"), U, 0.1f, 0.2f, 1.6f, TEXT("輕攻擊（axe）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.axe"), TEXT("Smash"), U, 0.1f, 0.2f, 2.0f, TEXT("重攻擊（axe）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.hammer"), TEXT("Smash"), U, 0.1f, 0.2f, 2.0f, TEXT("輕攻擊（hammer）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.hammer"), TEXT("HeavyWeaponSwing"), U, 0.1f, 0.2f, 3.5f, TEXT("重攻擊（hammer）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.whip"), TEXT("SlashAdvance"), U, 0.1f, 0.2f, 1.8f, TEXT("輕攻擊（whip）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.whip"), TEXT("StandingMeleeAttackHorizontal"), U, 0.1f, 0.2f, 1.8f, TEXT("重攻擊（whip）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_light.fan"), TEXT("SlashAdvance"), U, 0.1f, 0.2f, 1.8f, TEXT("輕攻擊（fan）；判定區間見 attack_anim_setup.json")));
+                V.Add(AR(TEXT("attack_heavy.fan"), TEXT("StandingMeleeAttackHorizontal"), U, 0.1f, 0.2f, 1.8f, TEXT("重攻擊（fan）；判定區間見 attack_anim_setup.json")));
                 V.Add(A(TEXT("roll"),          TEXT("SprintingForwardRoll"), F, 0.08f, 0.15f, false, TEXT("翻滾（X）；前衝由程式給衝量")));
                 V.Add(A(TEXT("slide"),         TEXT("RunningSlide"), F, 0.08f, 0.2f, false, TEXT("滑鏟（疾跑中 X）")));
                 V.Add(A(TEXT("backdash"),      TEXT("StandingDodgeBackward"), F, 0.05f, 0.15f, false, TEXT("快速後撤（L）")));

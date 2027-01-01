@@ -499,6 +499,7 @@ bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
     SleepHpSnapshot = CurrentHp;
     Clock->TimeScale = UGameClockSubsystem::SleepTimeScale;
     GetCharacterMovement()->DisableMovement();
+    PlayAction(TEXT("sleep"));
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         USleepOverlayWidget* W = CreateWidget<USleepOverlayWidget>(PC, USleepOverlayWidget::StaticClass());
@@ -517,6 +518,7 @@ void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
         if (bSkipNight) Clock->SkipToMorning();
     }
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    StopAction(TEXT("sleep"));
     if (USleepOverlayWidget* W = SleepOverlay.Get()) W->RemoveFromParent();
     SleepOverlay.Reset();
     if (GEngine) GEngine->AddOnScreenDebugMessage(9921, 3.f, FColor::Cyan, Why);
@@ -662,8 +664,14 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     // 揮擊收尾：出拳播完（或逾時）。動畫沒有進過判定區間＝動畫沒加通知，退回舊的瞬間判定，避免打不到人
     if (Swing.bActive)
     {
-        const bool bPlaying = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
-        const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 3.0;
+        bool bPlaying = false;
+        if (!Swing.ActionId.IsNone())   // 動作表路線：看這個動作還在不在播
+        {
+            const UCharacterAnimInstance* SwingAI = GetMesh() ? Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+            bPlaying = SwingAI && SwingAI->IsActionPlaying(Swing.ActionId);
+        }
+        else bPlaying = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
+        const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 5.0;   // 空中攻擊動畫長 3.8 秒，逾時放寬到 5 秒
         if (!bPlaying || bTimeout)
         {
             UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊結束 windowSeen=%d timeout=%d hits=%d"), Swing.bWindowSeen, bTimeout, Swing.HitActors.Num());
@@ -671,8 +679,9 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             {
                 UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 動畫沒有近戰判定區間通知（先跑 scripts\\setup_attack_anims.py），退回舊的瞬間判定"));
                 const float H = Swing.Held;
+                const bool bWasHeavy = (Swing.Type == EAttackType::Heavy);
                 Swing = FSwing();
-                ReleaseAttackLegacy(H);
+                if (bWasHeavy) PerformHeavyAttackInstant(); else ReleaseAttackLegacy(H);
             }
             else Swing = FSwing();
         }
@@ -2472,6 +2481,7 @@ void ASkillCreatorCharacter::OnPlace()
         UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
         ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
+        if (!Cast<ANPCCharacter>(Interactable) && !bSleeping) PlayAction(TEXT("interact"));   // 寶箱、工作臺：按按鈕的動作；跟 NPC 講話不播，睡著了（床）改播 sleep
         return;
     }
     // 沒對準任何可互動目標：列出附近 NPC 的狀態，方便判斷「為什麼點不到」（座標＝UE 世界公分，也印格；X東西 Y南北 Z高）
@@ -2920,9 +2930,9 @@ void ASkillCreatorCharacter::ReleaseAttack()
 
 // 新流程：把這次揮擊登記起來並重播出拳動畫（蓄力設計不變：按住＝前搖，放開才出拳）。
 // 傷害公式與擊退跟舊的 ReleaseAttack 相同，只是改在動畫判定區間內、手骨球掃到敵人時才結算。
-bool ASkillCreatorCharacter::TryBeginSwing(float Held)
+bool ASkillCreatorCharacter::TryBeginSwing(float Held, bool bHeavy)
 {
-    if (!IsAlive() || !CachedEnemyMgr || !Anim_Punch || !GetMesh()) return false;
+    if (!IsAlive() || !CachedEnemyMgr || !GetMesh()) return false;
     const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
     const float AtkMult  = (!AW.IsEmpty() && FItemRegistry::Get(AW.ItemId).bIsWeapon) ? FItemRegistry::Get(AW.ItemId).AtkMult : 1.f;
 
@@ -2930,7 +2940,12 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held)
     Swing.bActive   = true;
     Swing.Held      = Held;
     Swing.StartTime = FPlatformTime::Seconds();
-    if (Held < LightAttackMaxCharge)
+    if (bHeavy)   // J+U 重攻：傷害同舊 PerformHeavyAttack（2.5× 基礎）
+    {
+        Swing.Type    = EAttackType::Heavy;
+        Swing.PhysAtk = FMath::Max(50.f * AtkMult, Stats.Strength * 2.5f);
+    }
+    else if (Held < LightAttackMaxCharge)
     {
         Swing.Type    = EAttackType::Light;
         Swing.PhysAtk = FMath::Max(20.f * AtkMult, Stats.Strength);   // 同 PerformLightAttack
@@ -2941,10 +2956,23 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held)
         Swing.ChargeRatio = FMath::Clamp((Held - LightAttackMaxCharge) / (MaxChargeTime - LightAttackMaxCharge), 0.f, 1.f);
         Swing.PhysAtk     = FMath::Lerp(20.f, 80.f, Swing.ChargeRatio) * AtkMult;   // 同舊蓄力攻
     }
+    // 攻擊動作統一走動作表（2027-01-02 使用者要求）：空中＝attack_air；輕攻＝attack_light；蓄力放開＝attack_heavy。
+    // 武器類別變體（例 attack_light.sword）由 PlayAction 內的 FindForWeapon 自動選。動作沒有動畫（PlayAction 回 false）才退回舊的 Punch 單一動畫。
+    // 傷害判定區間來自動畫上的通知（scripts/setup_attack_anims.py 依 asset/data/attack_anim_setup.json 自動加）；沒加通知會退回舊的瞬間判定。
+    const bool bAirborne = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
+    const FName ActId = bAirborne ? FName(TEXT("attack_air")) : (Swing.Type == EAttackType::Light ? FName(TEXT("attack_light")) : FName(TEXT("attack_heavy")));
+    if (bUsingAnimBP && PlayAction(ActId))
+    {
+        Swing.ActionId = ActId;
+        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 action=%s type=%d held=%.2f atk=%.1f charge=%.2f 空中=%d"),
+            *ActId.ToString(), static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, bAirborne ? 1 : 0);
+        return true;
+    }
+    if (!Anim_Punch) { Swing = FSwing(); return false; }
     GetMesh()->SetAnimation(Anim_Punch);
     GetMesh()->SetPosition(0.f, false);
     GetMesh()->Play(false);
-    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f"),
+    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f（舊的 Punch 路線）"),
         static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, Anim_Punch->GetPlayLength());
     return true;
 }
@@ -2954,8 +2982,29 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
     if (!Swing.bActive) { UE_LOG(LogTemp, Verbose, TEXT("[MeleeDiag] 區間開始但沒有登記的揮擊（略過）")); return; }
     const float GameUnit = WorldScale::TileSizeCm * WorldScale::GrainCurrent;
     // 蓄力越滿球越大（輕攻 1×、蓄滿 2×；沿用舊蓄力攻半徑 1~2.5 的方向）【待決定】
-    Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio);
+    Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);   // 重攻球 1.5×（舊瞬間判定範圍也是輕攻的 1.5×）
     Swing.Bone        = BoneName;
+    // 手上是長條形近戰武器（且有模型）→ 改用「握把→劍尖」線段判定，半徑＝武器粗細（至少 0.12 格）；其他情況維持手骨球
+    Swing.bBlade = false;
+    {
+        FVector B, T; float Thick = 0.f;
+        if (HeldItemComp && HeldItemComp->GetMeleeSegment(B, T, Thick))
+        {
+            Swing.bBlade   = true;
+            Swing.RadiusCm = FMath::Max(Thick, GameUnit * 0.12f) * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);
+            Swing.PrevBase = B; Swing.PrevTip = T;
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖判定 武器=%s 線段長=%.0fcm(%.2f格) 半徑=%.1fcm(%.2f格) 武器粗細=%.1fcm"),
+                *HeldItemComp->GetGrip().Id.ToString(), FVector::Dist(B, T), FVector::Dist(B, T) / GameUnit, Swing.RadiusCm, Swing.RadiusCm / GameUnit, Thick);
+        }
+        else
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 手骨球判定（沒有可用的武器線段：空手、非長條武器或沒有模型）握法類別=%s"),
+                HeldItemComp ? *HeldItemComp->GetGrip().Id.ToString() : TEXT("無元件"));
+    }
+    if (Swing.Type == EAttackType::Heavy && GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE)
+    {
+        const FVector ImpactAt = Swing.bBlade ? Swing.PrevTip : GetMesh()->GetBoneLocation(BoneName, EBoneSpaces::WorldSpace);
+        ImpactTerrainMelee(ImpactAt, FMath::Max(Swing.RadiusCm, GameUnit * 1.0f), Knockback::HeavyAttackP, /*bLarge=*/false);   // 重攻擊可破壞地形（同舊做法）
+    }
     Swing.bWindowSeen = true;
     Swing.bInWindow   = true;
     Swing.bHavePrev   = false;
@@ -2967,6 +3016,72 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
 void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
 {
     if (!Swing.bActive || !Swing.bInWindow || !GetMesh() || !GetWorld() || !CachedEnemyMgr) return;
+
+    // ── 劍尖判定：沿「握把→劍尖」線段掃膠囊。一幀內武器會轉過一個角度，所以把上一幀到這一幀拆成幾個子步驟，各做一次膠囊重疊，避免揮太快穿過敵人 ──
+    FVector CurBase, CurTip; float CurThick = 0.f;
+    if (Swing.bBlade && HeldItemComp && HeldItemComp->GetMeleeSegment(CurBase, CurTip, CurThick))
+    {
+        const FVector B0 = Swing.bHavePrev ? Swing.PrevBase : CurBase;
+        const FVector T0 = Swing.bHavePrev ? Swing.PrevTip  : CurTip;
+        Swing.PrevBase = CurBase; Swing.PrevTip = CurTip; Swing.bHavePrev = true;
+
+        const FVector D0 = T0 - B0, D1 = CurTip - CurBase;
+        const float   L0 = D0.Size(), L1 = D1.Size();
+        if (L0 < 1.f || L1 < 1.f) return;
+        const float TipTravel = FVector::Dist(T0, CurTip);
+        const int32 Steps = FMath::Clamp(FMath::CeilToInt(TipTravel / FMath::Max(Swing.RadiusCm, 1.f)), 1, 10);
+        const FQuat Q0 = FQuat::FindBetweenNormals(FVector::UpVector, D0 / L0);
+        const FQuat Q1 = FQuat::FindBetweenNormals(FVector::UpVector, D1 / L1);
+
+        FCollisionQueryParams Q(SCENE_QUERY_STAT(MeleeBlade), false, this);
+        const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+        auto* GI  = GetWorld()->GetGameInstance();
+        auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
+        const float FeetZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        int32 Overlapped = 0, NewHits = 0, Dups = 0, NonEnemy = 0;
+        for (int32 s = 1; s <= Steps; ++s)
+        {
+            const float A = static_cast<float>(s) / Steps;
+            const FVector Base = FMath::Lerp(B0, CurBase, A);
+            const float   Len  = FMath::Lerp(L0, L1, A);
+            const FQuat   Rot  = FQuat::Slerp(Q0, Q1, A);
+            const FVector Tip  = Base + Rot.RotateVector(FVector::UpVector) * Len;
+            const FVector Mid  = (Base + Tip) * 0.5f;
+            AMirrorImageActor::DestroyInRadius(GetWorld(), Mid, Len * 0.5f + Swing.RadiusCm, this);   // 打到鏡像假身：假身消失
+            TArray<FOverlapResult> Ov;
+            GetWorld()->OverlapMultiByObjectType(Ov, Mid, Rot, FCollisionObjectQueryParams(ECC_Pawn),
+                FCollisionShape::MakeCapsule(Swing.RadiusCm, Len * 0.5f + Swing.RadiusCm), Q);
+            Overlapped += Ov.Num();
+            for (const FOverlapResult& O : Ov)
+            {
+                AEnemy* E = Cast<AEnemy>(O.GetActor());
+                if (!E || !E->IsAlive()) { ++NonEnemy; continue; }
+                if (Swing.HitActors.Contains(E)) { ++Dups; continue; }
+                Swing.HitActors.Add(E);
+                ++NewHits;
+                // 命中點：線段上離目標中心最近的點，再貼到目標碰撞體表面（Z 決定打到頭、身體還是腿）
+                const FVector Seg = Tip - Base;
+                const float   T   = FMath::Clamp(FVector::DotProduct(E->GetActorLocation() - Base, Seg) / FMath::Max(Seg.SizeSquared(), 1.f), 0.f, 1.f);
+                FVector Pt = Base + Seg * T;
+                if (UPrimitiveComponent* PC = O.GetComponent()) { FVector OnBody; if (PC->GetClosestPointOnCollision(Pt, OnBody) >= 0.f) Pt = OnBody; }
+                FAttackerInfo HitInfo = PlayerAtkInfo;
+                HitInfo.Hit = FCombatResolver::MakeMeleeHitAtPoint(*this, *E, Pt, FeetZ);
+                E->TakePhysicalDamage(Swing.PhysAtk, &Stats, nullptr, &HitInfo);
+                if (Sub) Sub->OnPlayerDealtDamage(Swing.PhysAtk);
+                if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
+                else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
+                OnAttackHit.Broadcast(Swing.Type, E);
+                UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 線段位置=%.2f 子步驟=%d/%d 傷害=%.1f"),
+                    *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, T, s, Steps, Swing.PhysAtk);
+            }
+        }
+        if (Overlapped > 0)   // 節流：只在有東西被掃到時才印
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖掃描 握把=(%.0f,%.0f,%.0f) 劍尖=(%.0f,%.0f,%.0f) 尖端位移=%.0fcm 子步驟=%d 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
+                CurBase.X, CurBase.Y, CurBase.Z, CurTip.X, CurTip.Y, CurTip.Z, TipTravel, Steps, Overlapped, NewHits, Dups, NonEnemy);
+        return;
+    }
+    if (Swing.bBlade) { Swing.bBlade = false; Swing.bHavePrev = false; UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 揮擊途中武器線段失效（換了武器？），改用手骨球")); }
+
     if (GetMesh()->GetBoneIndex(Swing.Bone) == INDEX_NONE) return;
     const FVector Cur = GetMesh()->GetBoneLocation(Swing.Bone, EBoneSpaces::WorldSpace);
     const FVector Prev = Swing.bHavePrev ? Swing.PrevPos : Cur;
@@ -2998,6 +3113,7 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
         E->TakePhysicalDamage(Swing.PhysAtk, &Stats, nullptr, &HitInfo);
         if (Sub) Sub->OnPlayerDealtDamage(Swing.PhysAtk);
         if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
+        else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
         OnAttackHit.Broadcast(Swing.Type, E);
         UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 傷害=%.1f"),
             *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, Swing.PhysAtk);
@@ -3089,6 +3205,16 @@ void ASkillCreatorCharacter::ImpactTerrainMelee(const FVector& CenterCm, float R
 }
 
 void ASkillCreatorCharacter::PerformHeavyAttack()
+{
+    bChargingAttack   = false;
+    AttackChargeTimer = 0.f;
+    if (!IsAlive() || !CachedEnemyMgr) return;
+    // 統一成手骨球判定區間（2027-01-02 使用者要求）；沒有攻擊動畫或沒有判定區間才退回瞬間判定
+    if (TryBeginSwing(0.f, /*bHeavy=*/true)) return;
+    PerformHeavyAttackInstant();
+}
+
+void ASkillCreatorCharacter::PerformHeavyAttackInstant()
 {
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;
@@ -3476,6 +3602,12 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
 float ASkillCreatorCharacter::HostGetStamina() const { return StateComp ? StateComp->Stamina : 0.f; }
 float ASkillCreatorCharacter::HostGetMaxStamina() const { return UCharacterStateComponent::MaxStamina; }
 void ASkillCreatorCharacter::HostRestoreStamina(float Amount) { if (StateComp) StateComp->RestoreStamina(FMath::Max(0.f, Amount)); }
+void ASkillCreatorCharacter::HostOnChant(bool bBegin, bool bSucceeded)
+{
+    if (bBegin) PlayAction(TEXT("cast_start"));                      // 有詠唱的技能：詠唱視窗開啟時播施法前搖
+    else if (!bSucceeded) StopAction(TEXT("cast_start"));            // 詠唱取消：停掉前搖；通過的話接著播 cast_release 會自然蓋過
+}
+
 void ASkillCreatorCharacter::HostOnSpellCast() { PlayAction(TEXT("cast_release")); }   // 施法出手動作；動作表沒有動畫時回 false，不影響施法
 
 void ASkillCreatorCharacter::HostRefundMana(float Amount)

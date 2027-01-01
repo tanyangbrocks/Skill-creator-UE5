@@ -652,6 +652,7 @@ void USpellCaster::PollChant()
         USpellCaster* Self = WeakThis.Get();
         if (!Self) return;
         Self->ChantWidget.Reset();
+        if (ISpellCasterHost* CH = Self->GetHost()) CH->HostOnChant(false, bSuccess);
         if (const UWorld* W = Self->GetWorld()) Self->LastChantEndTime = W->GetTimeSeconds();
         Self->Runner.ResolveChant(bSuccess);   // 通過：繼續執行；取消：整個執行移除，不退 MP
     };
@@ -672,6 +673,7 @@ void USpellCaster::PollChant()
         W = UChantInputWidget::OpenTyped(GetOwnerPlayerController(), TEXT("詠唱：請輸入咒語"), Req.Text, Keys, Done);
     ChantWidget = W;
     if (!W) Runner.ResolveChant(false);   // 開不起視窗（沒有玩家控制器）：取消
+    else if (ISpellCasterHost* CH = GetHost()) CH->HostOnChant(true, false);   // 詠唱開始：播 cast_start
 }
 
 void USpellCaster::CancelChant(const FString& Why)
