@@ -13,7 +13,8 @@ bool FGripDataTest::RunTest(const FString&)
     {
         TestFalse(*FString::Printf(TEXT("%s Id 不重複"), *D.Id.ToString()), Ids.Contains(D.Id));
         Ids.Add(D.Id);
-        TestFalse(*FString::Printf(TEXT("%s 有待機持握姿勢"), *D.Id.ToString()), D.HoldPose.IsNone());
+        if (D.Id != TEXT("none"))   // none＝空手，本來就沒有持握姿勢
+            TestFalse(*FString::Printf(TEXT("%s 有待機持握姿勢"), *D.Id.ToString()), D.HoldPose.IsNone());
         if (D.bTwoHanded) TestFalse(*FString::Printf(TEXT("%s 雙手要有第二握點"), *D.Id.ToString()), D.SecondGripPoint.IsNearlyZero());
     }
     // 22 個武器類別（不含 None）都有自己的握法

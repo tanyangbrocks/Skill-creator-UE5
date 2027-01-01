@@ -20,7 +20,8 @@ bool FActionDefTest::RunTest(const FString&)
     TestEqual(TEXT("招手播上半身"), Find(TEXT("wave"))->Slot, ESlot::UpperBody);
     TestEqual(TEXT("目前只有 Punch 有動畫"), Find(TEXT("attack_basic"))->AnimKey, FName(TEXT("Punch")));
     TestTrue(TEXT("找不到動作回 nullptr"), Find(TEXT("no_such")) == nullptr);
-    TestEqual(TEXT("沒有武器變體時用通用版"), FindForWeapon(TEXT("attack_light"), TEXT("sword")), Find(TEXT("attack_light")));
+    TestEqual(TEXT("沒有武器變體時用通用版"), FindForWeapon(TEXT("attack_light"), TEXT("gun")), Find(TEXT("attack_light")));
+    TestTrue(TEXT("有武器變體時用變體（sword）"), FindForWeapon(TEXT("attack_light"), TEXT("sword")) == Find(TEXT("attack_light.sword")) && Find(TEXT("attack_light.sword")) != nullptr);
     TestEqual(TEXT("插槽名稱"), SlotName(ESlot::UpperBody), FName(TEXT("UpperBody")));
     return true;
 }

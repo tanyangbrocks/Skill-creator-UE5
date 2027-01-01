@@ -314,7 +314,7 @@ bool FNPCNamingTest::RunTest(const FString&)
     TestTrue(TEXT("罪犯有綽號"), bNick);
     TestTrue(TEXT("吟遊詩人沒有姓"), bBardNoFamily);
     TestFalse(TEXT("Boss 名字不為空"), NPCName::ComposeBoss(7).IsEmpty());
-    TestEqual(TEXT("子類名稱：吟遊詩人"), NPCName::RoleTitle(TEXT("WanderingBard"), TEXT("")), FString(TEXT("吟遊詩人")));
+    TestEqual(TEXT("子類名稱：游蕩詩人"), NPCName::RoleTitle(TEXT("WanderingBard"), TEXT("")), FString(TEXT("游蕩詩人")));   // 登記表（NPCKind.cpp）的子類顯示名就是「游蕩詩人」
     TestEqual(TEXT("查不到用備援"), NPCName::RoleTitle(TEXT("no_such"), TEXT("工匠")), FString(TEXT("工匠")));
     TestEqual(TEXT("都沒有回旅人"), NPCName::RoleTitle(TEXT("no_such"), TEXT("")), FString(TEXT("旅人")));
     TestEqual(TEXT("顯示格式"), NPCName::Label(TEXT("商人"), TEXT("克勞德")), FString(TEXT("【商人】克勞德")));

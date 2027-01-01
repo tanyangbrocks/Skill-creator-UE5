@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 // 天氣模型規則層測試（純 C++，用 g++ 跑：sh Source/SkillCreatorCore/Tests/run_weather_tests.sh）
 #include "WeatherModel.h"
 #include <cstdio>
@@ -70,3 +71,4 @@ int main()
     std::printf("天氣模型測試：%d 項通過，%d 項失敗\n", Pass, Fail);
     return Fail ? 1 : 0;
 }
+#endif

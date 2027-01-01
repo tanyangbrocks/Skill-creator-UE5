@@ -3266,6 +3266,12 @@ bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
     return AI && AI->PlayAction(ActionId, PlayRateMul);
 }
 
+void ASkillCreatorCharacter::StopAction(FName ActionId)
+{
+    if (!bUsingAnimBP || !GetMesh()) return;
+    if (UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance())) AI->StopAction(ActionId);
+}
+
 void ASkillCreatorCharacter::ApplyLocomotionAnim()
 {
     if (!GetMesh() || bUsingAnimBP) return;   // 動畫藍圖接手後，移動動畫由圖表依變數決定

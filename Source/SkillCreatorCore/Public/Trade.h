@@ -93,7 +93,7 @@ namespace Haggle
 #include "Currency.h"
 namespace CoinExchange
 {
-    constexpr float Fee = 0.05f;                 // 手續費 5%
+    constexpr double Fee = 0.05;              // 手續費 5%
     constexpr int32 StepDays = 3;                // 每 3 遊戲日走一步（±3%）
     // 地區對某貨幣的匯率倍率 0.85～1.15（泰克幣固定 1）；以地區 Id＋貨幣＋步數當種子，同一天同一地區結果穩定，存檔不用記
     SKILLCREATORCORE_API float RateMult(FName RegionId, FName CurrencyId, int64 Day);

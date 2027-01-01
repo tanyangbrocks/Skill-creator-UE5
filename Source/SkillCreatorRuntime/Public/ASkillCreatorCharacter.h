@@ -169,6 +169,7 @@ public:
     // 動作（路線 C，docs/plan-角色動作與手持.md P2）：用動畫藍圖＋動畫實例時，動作都走 PlayAction；沒有動畫藍圖或登記表還沒有該動畫就回 false，呼叫端退回舊做法
     bool bUsingAnimBP = false;
     bool PlayAction(FName ActionId, float PlayRateMul = 1.f);
+    void StopAction(FName ActionId);
     bool IsCrouching()      const { return MovementState == EPlayerMovementState::Crouching; }
     bool IsRolling()        const { return MovementState == EPlayerMovementState::Rolling; }
     bool IsSliding()        const { return MovementState == EPlayerMovementState::Sliding; }
@@ -466,6 +467,7 @@ private:
     float   KnockDone     = 0.f;                   // 已換算過的位移（格）
     void    TickKnockback(float DeltaTime);
     void    ApplyMeleeKnockback(ICombatant* Target, float P, bool bInterrupts = false);   // bInterrupts：蓄力攻擊才會打斷對方施放中的技能
+public:   // 擊殺回血（AEnemyManager）要呼叫
     virtual void RestoreHp(float Amount) override
     {
         if (CurrentHp <= 0.f) return;

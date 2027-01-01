@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 // 把預設天氣資料表輸出成 JSON（給 scripts/build_weather_tab.py 產生設定集的「天氣系統」分頁；資料只有 WeatherModel.h 一份）
 #include "WeatherModel.h"
 #include <cstdio>
@@ -27,3 +28,4 @@ int main()
     std::printf("]}\n");
     return 0;
 }
+#endif

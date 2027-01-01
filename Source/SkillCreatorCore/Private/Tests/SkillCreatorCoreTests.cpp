@@ -136,6 +136,7 @@ bool FSkillCreatorCoreTest_ItemRegistryConsistency::RunTest(const FString&)
     for (int32 i = 1; i < Count; ++i)   // 從 1 跳過 None
     {
         EItemId ExpectedId = (EItemId)i;
+        if (ExpectedId >= EItemId::CoinCopper1 && ExpectedId <= EItemId::CoinTech) continue;   // 貨幣面額由 FCurrencyRegistry 管（Currency.cpp），不登記在物品表
         const FItemData& D = FItemRegistry::Get(ExpectedId);
 
         if (D.Id != ExpectedId)
@@ -309,20 +310,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactDamage,
 bool FSkillCreatorCoreTest_ImpactDamage::RunTest(const FString&)
 {
     constexpr float G = 980.f / 30.f;    // 格/s²（遊戲有效重力，與 Grain 無關）
+    const float Gr = static_cast<float>(WorldScale::GrainCurrent);   // 傷害函式吃 tile/秒，下面「格/秒」要乘 Grain
     const float Mass = 70.f;
-    TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f), 3500.f);
-    TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f), 3500.f);
+    TestEqual(TEXT("動能 = ½mv²"), ImpactDamage::KineticEnergy(70.f, 10.f * Gr), 3500.f);
+    TestEqual(TEXT("速度方向無關"), ImpactDamage::KineticEnergy(70.f, -10.f * Gr), 3500.f);
     TestEqual(TEXT("零速度不扣血"), ImpactDamage::Damage(Mass, 0.f), 0.f);
-    TestEqual(TEXT("30 格以內不扣血"),
-        ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(30.f, G)), 0.f);
-    TestTrue(TEXT("48 格約 12 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G)), 11.9f, 1.f));
-    TestTrue(TEXT("80 格約 34 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(80.f, G)), 33.9f, 1.f));
-    TestTrue(TEXT("160 格約 89 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(160.f, G)), 88.8f, 1.5f));
-    TestTrue(TEXT("240 格約 144 點"),
-        FMath::IsNearlyEqual(ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(240.f, G)), 143.6f, 2.f));
+    // 撞擊傷害 ＝ K × (動能 − E_安全)（K、E_安全是 2026-12-25 重新調過的暫代值，所以這裡不釘死點數，改驗公式與單調性）
+    {
+        auto DmgAtHeight = [&](float H) { return ImpactDamage::Damage(Mass, ImpactDamage::FallSpeedFromHeight(H, G) * Gr); };
+        const float SafeSpeedTiles = FMath::Sqrt(2.f * ImpactDamage::SafeEnergy / Mass) * Gr;   // 剛好等於安全能量的速度
+        TestEqual(TEXT("動能不超過 E_安全 不扣血"), ImpactDamage::Damage(Mass, SafeSpeedTiles * 0.99f), 0.f);
+        TestTrue(TEXT("超過 E_安全 才扣血"), ImpactDamage::Damage(Mass, SafeSpeedTiles * 1.5f) > 0.f);
+        const float E48 = ImpactDamage::KineticEnergy(Mass, ImpactDamage::FallSpeedFromHeight(48.f, G) * Gr);
+        TestTrue(TEXT("傷害 ＝ K×(E−E_安全)"),
+            FMath::IsNearlyEqual(DmgAtHeight(48.f), ImpactDamage::DamageCoefficient * (E48 - ImpactDamage::SafeEnergy), 0.01f + 1e-4f * DmgAtHeight(48.f)));
+        TestTrue(TEXT("越高越痛"), DmgAtHeight(48.f) < DmgAtHeight(80.f) && DmgAtHeight(80.f) < DmgAtHeight(160.f) && DmgAtHeight(160.f) < DmgAtHeight(240.f));
+    }
     // 墜落專用（2026-12-27：安全高度 2.5 格，與質量無關；起扣後每格約 11 點（質量 70））
     {
         const float GNew = WorldScale::GravityCmPerSec2 / WorldScale::TileSizeCm;   // tile/s²
@@ -407,11 +410,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillCreatorCoreTest_ImpactCollision,
 
 bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
 {
-    const float V = 200.f;   // 格/秒
+    const float Gr = static_cast<float>(WorldScale::GrainCurrent);
+    const float V = 200.f * Gr;   // 200 格/秒，換成 tile/秒（傷害函式吃 tile/秒）
     // A 210、B 70：總動能 ½×52.5×200² ＝ 1,050,000；A 分 1/4＝262,500、B 分 3/4＝787,500
     const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(210.f, 70.f, V);
-    TestTrue(TEXT("A（重）分到 1/4 動能 → 約 58 點"),  FMath::IsNearlyEqual(R.DamageA, 57.7f, 0.5f));
-    TestTrue(TEXT("B（輕）分到 3/4 動能 → 約 215 點"), FMath::IsNearlyEqual(R.DamageB, 215.2f, 0.5f));
+    TestTrue(TEXT("A（重）分到 1/4 動能"),  FMath::IsNearlyEqual(R.DamageA, ImpactDamage::DamageFromEnergy(262500.f), 1.f + 1e-4f * R.DamageA));
+    TestTrue(TEXT("B（輕）分到 3/4 動能"), FMath::IsNearlyEqual(R.DamageB, ImpactDamage::DamageFromEnergy(787500.f), 1.f + 1e-4f * R.DamageB));
     TestTrue(TEXT("輕的吃得比重的多"), R.DamageB > R.DamageA);
     // 質量相同 → 對半
     const ImpactDamage::FCollisionDamage Eq = ImpactDamage::Collision(70.f, 70.f, V);
@@ -423,10 +427,11 @@ bool FSkillCreatorCoreTest_ImpactCollision::RunTest(const FString&)
     const ImpactDamage::FCollisionDamage WallA = ImpactDamage::Collision(0.f, 70.f, V);
     TestEqual(TEXT("牆在 A 邊也一樣"), WallA.DamageA, 0.f);
     // 輕物撞重物：被撞者只分到一點點
-    const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f);
+    const ImpactDamage::FCollisionDamage Item = ImpactDamage::Collision(70.f, 0.1f, 512.f * Gr);
     TestEqual(TEXT("0.1 公斤的物品以 512 格/秒撞人不扣血"), Item.DamageA, 0.f);
-    const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f);
-    TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人約 22 點"), FMath::IsNearlyEqual(Heavy.DamageA, 22.0f, 0.5f));
+    const ImpactDamage::FCollisionDamage Heavy = ImpactDamage::Collision(70.f, 10.f, 512.f * Gr);
+    // 10 公斤 × 70 公斤：μ＝8.75，E_總＝½×8.75×512²＝1,146,880；70 公斤的一方分到 10/80 ＝ 143,360
+    TestTrue(TEXT("10 公斤以 512 格/秒撞 70 公斤的人：分到 1/8 動能"), FMath::IsNearlyEqual(Heavy.DamageA, ImpactDamage::DamageFromEnergy(143360.f), 1.f + 1e-4f * Heavy.DamageA));
     TestEqual(TEXT("兩邊質量都 0 不扣血"), ImpactDamage::Collision(0.f, 0.f, V).DamageA, 0.f);
     return true;
 }
@@ -444,7 +449,7 @@ bool FSkillCreatorCoreTest_Phenomenon::RunTest(const FString&)
     TestEqual(TEXT("小爆炸半徑 6 格"),   ExplosionRadiusTiles(EExplosionTier::Small), WorldScale::Units(6.f));
     TestEqual(TEXT("大爆炸半徑 16 格"),  ExplosionRadiusTiles(EExplosionTier::Large), WorldScale::Units(16.f));
     TestEqual(TEXT("超大爆炸半徑 40 格"), ExplosionRadiusTiles(EExplosionTier::Huge), WorldScale::Units(40.f));
-    TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), 16.f);
+    TestEqual(TEXT("大爆炸擊退力 16"),   ExplosionKnockbackP(EExplosionTier::Large), WorldScale::Units(16.f));
     TestTrue(TEXT("中心傷害隨等級變大"), ExplosionCenterDamage(EExplosionTier::Small) < ExplosionCenterDamage(EExplosionTier::Large)
                                        && ExplosionCenterDamage(EExplosionTier::Large) < ExplosionCenterDamage(EExplosionTier::Huge));
     TestTrue(TEXT("爆炸強度：小 3、大 5、超大 8"),
@@ -534,8 +539,10 @@ bool FSkillCreatorCoreTest_GearIds::RunTest(const FString&)
             TestTrue(TEXT("裝備反查"), DecodeGearArmor(Id, OA, OM) && OA == (EGearArmor)a && OM == (EGearMaterial)m);
         }
     }
-    TestEqual(TEXT("共 119 個工具＋68 個裝備＝187，扣掉 5 個沿用舊 ID 的工具"), Seen.Num(), 187);
-    TestEqual(TEXT("公式產生的工具＝119 − 5"), Generated, 114);
+    // 數量由列舉算（器物 8 種［鎬斧鏟鋤鑽鋸錘＋劍；劍是武器，只是共用同一套 ID 公式］＋裝備 4 種，各 17 種材質）；沿用舊 ID 的 7 件：木／石／鐵鎬、木斧、木鏟、木劍、石劍
+    const int32 NumMat = (int32)EGearMaterial::Count, NumTool = (int32)EGearTool::Count, NumArmor = (int32)EGearArmor::Count;
+    TestEqual(TEXT("工具＋裝備 ID 總數＝(工具種類＋裝備種類)×材質數"), Seen.Num(), (NumTool + NumArmor) * NumMat);
+    TestEqual(TEXT("公式產生的工具＝工具種類×材質數 − 7（沿用舊 ID）"), Generated, NumTool * NumMat - 7);
     TestEqual(TEXT("舊 ID 沿用：木鎬"), (int32)GearToolId(EGearTool::Pickaxe, EGearMaterial::Wood), (int32)EItemId::ToolBasicPick);
     TestEqual(TEXT("鐵鎧甲防禦 5.5（直接加、不乘係數；基準 5×2.4×0.45 取到 0.5）"), FItemRegistry::Get(GearArmorId(EGearArmor::Chest, EGearMaterial::Iron)).DefFlat, 5.5f);
     TestEqual(TEXT("鑽石套裝防禦 22.5"), GearData::SetDefense(EGearMaterial::Diamond), 22.5f);

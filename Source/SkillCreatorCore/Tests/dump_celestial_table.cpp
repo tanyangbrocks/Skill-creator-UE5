@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 // 把 CelestialModel.h 的預設資料表輸出成 JSON（給 scripts/build_celestial_tab.py 寫進設定集；資料只有一份）。
 #include "CelestialModel.h"
 #include <cstdio>
@@ -24,3 +25,4 @@ int main()
     std::printf("]}\n");
     return 0;
 }
+#endif

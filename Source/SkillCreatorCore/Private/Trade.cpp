@@ -269,7 +269,7 @@ CoinExchange::FResult CoinExchange::ConvertAll(FWallet& W, FName To, FName Regio
     }
     if (Take.IsEmpty()) { R.Reason = FText::FromString(TEXT("沒有可兌換的貨幣")); return R; }
     const double ToRate = FMath::Max(0.01f, RateMult(Region, To, Day));
-    const int64 Out = static_cast<int64>(FMath::FloorToDouble(Sum * (1.0 - Fee) / ToRate));
+    const int64 Out = static_cast<int64>(FMath::FloorToDouble(Sum * (1.0 - Fee) / ToRate + 1e-9));
     if (Out <= 0) { R.Reason = FText::FromString(TEXT("數額太小，換不出任何東西")); return R; }
     FWallet Test = W;
     for (const TPair<EItemId, int32>& P : Take) Test.Remove(P.Key, P.Value);
