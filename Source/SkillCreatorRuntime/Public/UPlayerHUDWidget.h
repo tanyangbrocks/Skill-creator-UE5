@@ -231,6 +231,10 @@ public:
     void UpdateMinimap(class UMapComponent* Map);
 private:
     UPROPERTY() TObjectPtr<class UImage> MinimapImage;
+    UPROPERTY() TObjectPtr<class UImage> HpMpFrameRef;       // 外框跟著環走（ApplyHudLayout 以環中心重排）
+    UPROPERTY() TObjectPtr<class UImage> MinimapRingRef;     // 小地圖外環
+    UPROPERTY() TObjectPtr<class UImage> ClockPlateRef;      // 日期底板
+    UPROPERTY() TObjectPtr<class UTextBlock> ClockTextRef;
     UPROPERTY() TObjectPtr<class UBorder> MinimapCircleRef;   // 版面用（ApplyHudLayout 改大小與圓角）
     UPROPERTY() TObjectPtr<class UTexture2D> MinimapTex;
     static constexpr int32 MinimapPx = 80;

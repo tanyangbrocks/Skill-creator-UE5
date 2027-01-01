@@ -798,6 +798,7 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
     {
         Plate->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Plate);
+        ClockPlateRef = Plate;
         Pin(Plate, { -182.f, 2.f }, { 300.f, 46.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
     }
     ClockText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ClockText"));
@@ -808,6 +809,7 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
     ClockText->SetJustification(ETextJustify::Center);
     ClockText->SetText(FText::FromString(TEXT("蒼和5000年 01月01日 00：00 星期一")));
     Root->AddChild(ClockText);
+    ClockTextRef = ClockText;
     // 右上角，距右邊 10px，距頂 10px；小地圖佔位圓建後右移 ≈ 100px
     Pin(ClockText, { -192.f, 16.f }, { 280.f, 18.f },
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
@@ -848,6 +850,7 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     {
         Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Ring);
+        MinimapRingRef = Ring;
         Pin(Ring, { -130.f, 50.f }, { 96.f, 96.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(0.5f, 0.5f));
     }
 
@@ -884,6 +887,23 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     }
     if (MinimapImage)
         Pin(MinimapImage, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
+    // 外框與日期底板一律以「內容的位置與大小」換算，內容怎麼調它們就跟著走（使用者 2027-01-01：所有 HUD 都要綁好）
+    if (HpMpFrameRef)
+    {
+        const float FS = L.Ring.W * (155.f / 120.f);   // 框與環的比例沿用原設計（環 120 → 框 155）
+        Pin(HpMpFrameRef, { L.Ring.X + L.Ring.W * 0.5f - FS * 0.5f, L.Ring.Y + L.Ring.H * 0.5f - FS * 0.5f }, { FS, FS });
+    }
+    if (MinimapRingRef)
+    {
+        const float RS = L.Map.W * (96.f / 80.f);      // 小地圖 80 → 外環 96
+        Pin(MinimapRingRef, { MapPos.X - L.Map.W * 0.5f, L.Map.Y + L.Map.H * 0.5f }, { RS, RS }, RightTop, FVector2D(0.5f, 0.5f));
+    }
+    // 日期底板：右緣貼在小地圖左緣外 8px，高度 46、寬 300 不變；文字在底板中央
+    const float ClockRight = -(L.Ring.X + L.Map.W + 8.f);
+    if (ClockPlateRef)
+        Pin(ClockPlateRef, { ClockRight, L.Map.Y + 2.f }, { 300.f, 46.f }, RightTop, FVector2D(1.f, 0.f));
+    if (ClockTextRef)
+        Pin(ClockTextRef, { ClockRight - 10.f, L.Map.Y + 14.f }, { 280.f, 18.f }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)
@@ -1478,6 +1498,7 @@ void UPlayerHUDWidget::BuildHpMpCircle(UCanvasPanel* Root)
     {
         F->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(F);
+        HpMpFrameRef = F;
         Pin(F, { 84.f - 77.5f, 84.f - 77.5f }, { 155.f, 155.f });
     }
 }

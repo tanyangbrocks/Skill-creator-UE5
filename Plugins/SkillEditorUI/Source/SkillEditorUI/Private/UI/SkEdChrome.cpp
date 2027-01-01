@@ -204,22 +204,42 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	const float T = static_cast<float>(FSkEdDocument::Now());
 	const FVector2D C(S.X * 0.5, 4.0 + 33.5);
 	const float R = 33.5f;   // 67px 圓
-	P.Disc(C, R + 12.f, Rgb(0xFFD678, 0.07f));
-	P.Disc(C, R + 6.f, Rgb(0xFFD678, 0.12f));
-	P.Disc(C, R + 3.f, Rgb(0xC9A24A));
-	P.Disc(C, R, Rgb(0x0F1D4D, 0.78f));
-	P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x3A5AA8, 0.4f));
+	// Style A 能力點圓章：紫色火環（A_orb_ring_v2，圓環半徑約佔圖寬 0.40）＋星點；沒有貼圖才退回舊的棕環
+	const FSlateBrush* OrbRing = SkEdUI::StylePart(TEXT("A_orb_ring_v2"));
+	const FSlateBrush* OrbStars = SkEdUI::StylePart(TEXT("A_orb_stars_v1"));
+	if (OrbRing)
+	{
+		P.Disc(C, R + 10.f, Rgb(0xB060E0, 0.10f));
+		P.Disc(C, R + 4.f, Rgb(0xC070D0, 0.16f));
+		P.Disc(C, R + 1.f, Rgb(0x4A2A8A));
+		P.Disc(C, R, Rgb(0x140A38, 0.9f));
+		P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x6A3FB0, 0.4f));
+		const float Sz = (R + 2.f) / 0.40f;
+		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(0.85f, 0.55f, 1.f, 1.f));
+		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(1.f, 0.7f, 0.5f, 0.55f));
+		if (OrbStars) { P.Image(C - FVector2D(R, R), FVector2D(R * 2.f, R * 2.f), OrbStars, FLinearColor(1.f, 1.f, 1.f, 0.55f)); }
+		P.Rect(FVector2D(C.X - 0.5, C.Y - R - 10.f), FVector2D(1.f, 2.f * (R + 10.f)), Rgb(0xFFC9A0, 0.35f));   // 十字準星
+		P.Rect(FVector2D(C.X - R - 10.f, C.Y - 0.5), FVector2D(2.f * (R + 10.f), 1.f), Rgb(0xFFC9A0, 0.35f));
+	}
+	else
+	{
+	P.Disc(C, R + 12.f, Rgb(0xFF9A5C, 0.07f));
+	P.Disc(C, R + 6.f, Rgb(0xFF9A5C, 0.12f));
+	P.Disc(C, R + 3.f, Rgb(0xE08A52));
+	P.Disc(C, R, Rgb(0x1A0E3E, 0.78f));
+	P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x6A3FB0, 0.4f));
+	}
 	// 外環：虛線，24 秒轉一圈（半徑 R+5）
 	const float Rot = T * 6.2831853f / 24.f;
 	for (int K = 0; K < 36; ++K)
 	{
 		const float A0 = Rot + static_cast<float>(K) / 36.f * 6.2831853f;
 		TArray<FVector2f> Seg = { FVector2f(C.X + (R + 5.f) * std::cos(A0), C.Y + (R + 5.f) * std::sin(A0)), FVector2f(C.X + (R + 5.f) * std::cos(A0 + 0.09f), C.Y + (R + 5.f) * std::sin(A0 + 0.09f)) };
-		P.Lines(Seg, Rgb(0xFFE196, 0.6f), 1.f);
+		P.Lines(Seg, Rgb(0xFFC9A0, 0.6f), 1.f);
 	}
-	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF1C4));
-	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xE8D29A));
-	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xCFE0FF));
+	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF2DC));
+	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xF4C7A0));
+	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xEADCFB));
 	return P.Layer + 1;
 }
 
@@ -232,10 +252,10 @@ int32 SSkEdFog::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometr
 	const FVector2D S = AllottedGeometry.GetLocalSize();
 	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
 	TArray<FSlateGradientStop> Stops;
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(235, 244, 255, 0.f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.14, 0.0), C(225, 238, 255, 0.14f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.28, 0.0), C(220, 234, 255, 0.3f)));
-	Stops.Add(FSlateGradientStop(FVector2D(S.X, 0.0), C(210, 228, 255, 0.42f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(240, 230, 255, 0.f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.14, 0.0), C(228, 214, 250, 0.14f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X * 0.28, 0.0), C(222, 208, 248, 0.30f)));
+	Stops.Add(FSlateGradientStop(FVector2D(S.X, 0.0), C(214, 198, 244, 0.40f)));
 	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Vertical);
 	return LayerId + 1;
 }
@@ -294,9 +314,9 @@ int32 SSkEdVGradient::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	const FVector2D S = AllottedGeometry.GetLocalSize();
 	auto C = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
 	TArray<FSlateGradientStop> Stops;
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(70, 112, 205, 0.62f)));
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y * 0.45), C(36, 68, 158, 0.62f)));
-	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y), C(18, 40, 110, 0.7f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), C(58, 34, 128, 0.64f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y * 0.45), C(34, 20, 88, 0.64f)));
+	Stops.Add(FSlateGradientStop(FVector2D(0.0, S.Y), C(18, 10, 56, 0.74f)));
 	FSlateDrawElement::MakeGradient(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Stops, Orient_Horizontal);
 	return LayerId + 1;
 }

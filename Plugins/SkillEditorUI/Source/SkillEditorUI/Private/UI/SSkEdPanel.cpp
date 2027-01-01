@@ -1,5 +1,6 @@
 #include "UI/SSkEdPanel.h"
 #include "Widgets/Layout/SBackgroundBlur.h"
+#include "UI/SkEdUiBase.h"
 
 #include <algorithm>
 #include <map>
@@ -288,9 +289,9 @@ void SSkEdPanel::RebuildToasts()
 	// 原型 .msg：金邊深藍底、白金字；錯誤與警告同樣式（只有字不同）
 	for (const FSkEdToast& T : Doc->Toasts)
 	{
-		TSharedRef<SBorder> ToastW = SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
+		TSharedRef<SBorder> ToastW = SNew(SBorder).BorderImage(RoundBrush(8.f)).BorderBackgroundColor(Rgb(0xE08A52)).Padding(1.f)
 				[
-					SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(12.f, 5.f))
+					SNew(SBorder).BorderImage(RoundBrush(7.f)).BorderBackgroundColor(Rgb(0x120A2C, 0.96f)).Padding(FMargin(12.f, 5.f))
 					[
 						SNew(STextBlock).Text(PanelFText(T.Text)).Font(Font(13)).ColorAndOpacity(FSlateColor(Rgb(0xFFEEC4)))
 					]
@@ -862,7 +863,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildLeftPanel()
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SSkEdVGradient)]
-				+ SOverlay::Slot().HAlign(HAlign_Right)[SNew(SBox).WidthOverride(1.f)[SNew(SBorder).BorderImage(RoundBrush(0.f)).BorderBackgroundColor(Rgb(0xAACDFF, 0.3f))]]
+				+ SOverlay::Slot().HAlign(HAlign_Right)[SNew(SBox).WidthOverride(1.f)[SNew(SBorder).BorderImage(RoundBrush(0.f)).BorderBackgroundColor(Rgb(0xD2B8F5, 0.3f))]]
 				+ SOverlay::Slot()[Body]
 			]
 		];
@@ -928,7 +929,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				[
 					SNew(SBox).WidthOverride(218.f)
 					[
-						SNew(SBorder).BorderImage(RoundBrush(5.f)).BorderBackgroundColor(Rgb(0xBED7FF, 0.3f)).Padding(1.f)
+						SNew(SBorder).BorderImage(RoundBrush(5.f)).BorderBackgroundColor(Rgb(0xE0CCFA, 0.3f)).Padding(1.f)
 						[
 							SNew(SBorder).BorderImage(RoundBrush(4.f)).BorderBackgroundColor(Rgb(0xFFFFFF, 0.1f)).Padding(FMargin(8.f, 4.f))
 							[
@@ -958,7 +959,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				[
 					SNew(STextBlock)
 						.Text_Lambda([D]() { return PanelFText((D->SkillName.IsEmpty() ? FString(TEXT("（未命名）")) : D->SkillName) + TEXT(" › 主圖")); })
-						.Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xBED7FF, 0.6f)))
+						.Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xE0CCFA, 0.6f)))
 						.Visibility_Lambda([this]() { return (TopBarHolder.IsValid() && TopBarHolder->GetCachedGeometry().GetLocalSize().X + RightWidth > 1700.f) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				]
 			]
@@ -1008,7 +1009,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				]
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SSkEdGlassButton).Tip(TEXT("設定")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowSettings(); }))[Glyph(TEXT("⚙"), 16)]
+					SNew(SSkEdGlassButton).Width(78.f).Tip(TEXT("設定")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowSettings(); }))[Glyph(TEXT("⚙ 設定"), 13)]
 				]
 			]
 		];
@@ -1094,7 +1095,7 @@ void SSkEdPanel::RebuildInspector()
 						TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
 						if (List.empty())
 						{
-							V->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("還沒有指定 MP 類型"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
+							V->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("還沒有指定 MP 類型"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xD6C8F0)))];
 						}
 						for (const SkEd::MpEntry& E : List)
 						{
@@ -1106,9 +1107,9 @@ void SSkEdPanel::RebuildInspector()
 									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)[SNew(STextBlock).Text(PanelFText(FString::SanitizeFloat(E.Value))).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(0xFFE9A8)))]
 								];
 						}
-						return SNew(SBorder).BorderImage(RoundBrush(10.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(1.f)
+						return SNew(SBorder).BorderImage(RoundBrush(10.f)).BorderBackgroundColor(Rgb(0xE08A52)).Padding(1.f)
 							[
-								SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(0x0A1232, 0.96f)).Padding(FMargin(10.f, 8.f))[SNew(SBox).MinDesiredWidth(190.f)[V]]
+								SNew(SBorder).BorderImage(RoundBrush(9.f)).BorderBackgroundColor(Rgb(0x120A2C, 0.96f)).Padding(FMargin(10.f, 8.f))[SNew(SBox).MinDesiredWidth(190.f)[V]]
 							];
 					})
 					.ButtonContent()
@@ -1157,7 +1158,7 @@ void SSkEdPanel::RebuildInspector()
 	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("技能整構摘要"))).Font(Font(12, true)).ColorAndOpacity(FSlateColor(Rgb(0x9FB8EE)))]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("技能整構摘要"))).Font(Font(12, true)).ColorAndOpacity(FSlateColor(Rgb(0xF4C7A0)))]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
 				SNew(SSkEdGlassButton).Width(30.f).Height(30.f).Radius(15.f).bOn_Lambda([this]() { return bJsonOpen; }).Tip(TEXT("版面 JSON（匯出／匯入）"))
@@ -1168,13 +1169,13 @@ void SSkEdPanel::RebuildInspector()
 	const auto Lines = SkEd::DescribeGraph(D->Graph, D->Catalog);
 	if (Lines.empty())
 	{
-		RightDyn->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("（還沒有內容）"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0x8D93A6)))];
+		RightDyn->AddSlot().AutoHeight()[SNew(STextBlock).Text(PanelFText(TEXT("（還沒有內容）"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xA89CC4)))];
 	}
 	for (const auto& Line : Lines)
 	{
 		RightDyn->AddSlot().AutoHeight().Padding(FMargin(static_cast<float>(Line.first) * 14.f, 1.f, 0.f, 1.f))
 			[
-				SNew(STextBlock).Text(PanelFText(PanelText(Line.second))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xCFD3E0))).AutoWrapText(true)
+				SNew(STextBlock).Text(PanelFText(PanelText(Line.second))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xE2DAF2))).AutoWrapText(true)
 			];
 	}
 }
@@ -1255,9 +1256,13 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 					SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
 						.OnClicked_Lambda([this]() { DoSave([this]() { DeferClose(); }); return FReply::Handled(); })   // 儲存成功→不跳訊息，直接回技能整構列表
 						[
-							SNew(SBorder).BorderImage(RoundBrush(20.f)).BorderBackgroundColor(Rgb(0xECE5D8)).Padding(FMargin(0.f, 8.f)).HAlign(HAlign_Center)
+							SNew(SBox).WidthOverride(300.f).HeightOverride(75.f).HAlign(HAlign_Center)   // 整張圖 4:1
 							[
-								SNew(STextBlock).Text(PanelFText(TEXT("儲存技能整構"))).Font(Font(14, true)).ColorAndOpacity(FSlateColor(Rgb(0x4A4A58)))
+								SNew(SBorder).BorderImage(SkEdUI::FlameButtonBrush() ? SkEdUI::FlameButtonBrush() : RoundBrush(20.f))   // 橘火按鈕（A_R3_confirm_flame_ring）；找不到才用米白圓角
+									.BorderBackgroundColor(SkEdUI::FlameButtonBrush() ? FLinearColor::White : Rgb(0xECE5D8)).Padding(FMargin(0.f, 4.f, 0.f, 0.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+								[
+									SNew(STextBlock).Text(PanelFText(TEXT("儲存技能整構"))).Font(Font(16, true)).ColorAndOpacity(FSlateColor(SkEdUI::FlameButtonBrush() ? Rgb(0xFFF2DC) : Rgb(0x4A4A58)))
+								]
 							]
 						]
 				]
@@ -1318,7 +1323,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 		// 索引：0 行動、1 流程、2 通用修飾、3 分析、4 改造、5 特殊修飾；顯示順序把「特殊」排在「通用」後面
 		const TCHAR* Names[] = { TEXT("行動"), TEXT("流程"), TEXT("通用"), TEXT("分析"), TEXT("改造"), TEXT("特殊") };
 		const TCHAR* Tips[] = { TEXT("行動"), TEXT("流程"), TEXT("通用修飾"), TEXT("分析"), TEXT("改造"), TEXT("特殊修飾") };
-		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0x8D93A6, 0xC9FF7A, 0xB78CFF, 0x4FA3E8 };
+		const uint32 Cols[] = { 0x66D9FF, 0xFF7AB8, 0xA89CC4, 0xC9FF7A, 0xB78CFF, 0x4FA3E8 };
 		static const int32 Order[] = { 0, 1, 2, 5, 3, 4 };
 		for (int32 Pos = 0; Pos < 6; ++Pos)
 		{
