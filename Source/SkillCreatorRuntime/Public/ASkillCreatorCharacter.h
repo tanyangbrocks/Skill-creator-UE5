@@ -402,6 +402,7 @@ public:
     virtual float        HostGetMaxStamina() const override;
     virtual void         HostRestoreStamina(float Amount) override;
     virtual void         HostOnSpellCast() override;
+    virtual void         HostOnChant(bool bBegin, bool bSucceeded) override;
     virtual void         HostTakeSelfDamage(float Amount) override { TakeDirectDamage(Amount); }
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) override { TeleportTo(WorldLoc, Rot); }
     virtual void         HostSetLocation(const FVector& WorldLoc) override { SetActorLocation(WorldLoc, false, nullptr, ETeleportType::TeleportPhysics); }   // 原 USpellCaster.cpp:925 的呼叫參數

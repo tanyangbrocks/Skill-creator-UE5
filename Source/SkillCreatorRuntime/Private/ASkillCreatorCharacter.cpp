@@ -3512,6 +3512,12 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
 float ASkillCreatorCharacter::HostGetStamina() const { return StateComp ? StateComp->Stamina : 0.f; }
 float ASkillCreatorCharacter::HostGetMaxStamina() const { return UCharacterStateComponent::MaxStamina; }
 void ASkillCreatorCharacter::HostRestoreStamina(float Amount) { if (StateComp) StateComp->RestoreStamina(FMath::Max(0.f, Amount)); }
+void ASkillCreatorCharacter::HostOnChant(bool bBegin, bool bSucceeded)
+{
+    if (bBegin) PlayAction(TEXT("cast_start"));                      // 有詠唱的技能：詠唱視窗開啟時播施法前搖
+    else if (!bSucceeded) StopAction(TEXT("cast_start"));            // 詠唱取消：停掉前搖；通過的話接著播 cast_release 會自然蓋過
+}
+
 void ASkillCreatorCharacter::HostOnSpellCast() { PlayAction(TEXT("cast_release")); }   // 施法出手動作；動作表沒有動畫時回 false，不影響施法
 
 void ASkillCreatorCharacter::HostRefundMana(float Amount)

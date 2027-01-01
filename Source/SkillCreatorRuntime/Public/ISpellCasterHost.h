@@ -47,6 +47,7 @@ public:
     virtual void         HostRestoreStamina(float Amount) {}
     // 施法成功（法力已扣、進入施放）的那一刻；玩家用來播施法動作（cast_release），NPC 與其他施法者預設不做事
     virtual void         HostOnSpellCast() {}
+    virtual void         HostOnChant(bool /*bBegin*/, bool /*bSucceeded*/) {}   // 詠唱開始／結束（有詠唱的技能才會呼叫）；預設不做事
 
     // 位移
     virtual void         HostTeleportTo(const FVector& WorldLoc, const FRotator& Rot) = 0;   // :939、SpellHostSpatial.cpp:71
