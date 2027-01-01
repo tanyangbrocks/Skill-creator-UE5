@@ -9,6 +9,7 @@
 namespace Combo
 {
     constexpr float MaxWindowSeconds = 3.f;   // 你 2027-01-01 定案：連擊視窗最多 3 秒
+    constexpr int   DefaultMaxMultiple = 2;   // 休止（隔一拍再打）算準拍
     constexpr int   MaxGaps          = 16;    // 只保留最近 16 次打擊間隔
     constexpr float MinHitGapSeconds = 0.05f; // 小於這個間隔的打擊視為同一次出招（範圍攻擊同時打到多個目標只算一下；也避免兩個來源重複登記）
 
@@ -62,8 +63,8 @@ namespace Combo
 
         // ── 節拍 ──────────────────────────────────────────────────
         // 這個間隔算不算「準拍」：與一拍（60／Bpm 秒）的誤差在 TolerancePct％以內。
-        // MaxMultiple＝2 表示也接受隔一拍（休止）打下一下；預設 1＝只接受剛好一拍。【我補的，待你決定要不要放寬】
-        static bool IsOnBeat(float Gap, float Bpm, float TolerancePct, int MaxMultiple = 1)
+        // MaxMultiple＝最多接受隔幾拍：2＝也接受隔一拍（休止）再打下一下（你 2027-01-01 決定：休止算準拍，預設 2）；1＝只接受剛好一拍。
+        static bool IsOnBeat(float Gap, float Bpm, float TolerancePct, int MaxMultiple = DefaultMaxMultiple)
         {
             if (Gap <= 0.f || Bpm <= 0.f) return false;
             const float Period = 60.f / Bpm;
@@ -73,9 +74,9 @@ namespace Combo
             return false;
         }
         // 最近一次打擊是否準拍
-        bool LastOnBeat(double Now, float Bpm, float TolerancePct, int MaxMultiple = 1) const { return IsOnBeat(LastGapAt(Now), Bpm, TolerancePct, MaxMultiple); }
+        bool LastOnBeat(double Now, float Bpm, float TolerancePct, int MaxMultiple = DefaultMaxMultiple) const { return IsOnBeat(LastGapAt(Now), Bpm, TolerancePct, MaxMultiple); }
         // 從最新一次往回數，連續幾次間隔都準拍（斷一次就停）；逾時＝0
-        int32_t BeatStreakAt(double Now, float Bpm, float TolerancePct, int MaxMultiple = 1) const
+        int32_t BeatStreakAt(double Now, float Bpm, float TolerancePct, int MaxMultiple = DefaultMaxMultiple) const
         {
             if (CountAt(Now) < 2) return 0;
             int32_t N = 0;

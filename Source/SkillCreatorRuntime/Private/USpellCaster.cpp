@@ -902,10 +902,20 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
         else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
-        else if (Id == "green_mp_refund")
+        else if (Id == "white_beat_bonus")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
-                M.MpRefundPct = FMath::Min(50.f, M.MpRefundPct + FMath::Clamp(FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")), 0.f, 50.f));
+                if (E.CalculateEffect() > M.BeatBonusPct)   // 多個時取加成最高的那個
+                {
+                    M.BeatBonusPct = E.CalculateEffect();
+                    M.BeatBpm = FEngraveParams::GetNumber(*PS, E.Params, TEXT("bpm"));
+                    M.BeatTol = FEngraveParams::GetNumber(*PS, E.Params, TEXT("tolerance"));
+                    M.BeatCap = FMath::Clamp(FMath::RoundToInt(FEngraveParams::GetNumber(*PS, E.Params, TEXT("cap"))), 1, 20);
+                }
+        }
+        else if (Id == "green_mp_refund")
+        {
+            M.MpRefundPct = FMath::Min(100.f, M.MpRefundPct + FMath::Clamp(E.CalculateEffect(), 0.f, 100.f));   // 點數＝百分比，多個相加，上限 100
         }
         else if (Id == "green_explosion_guard")
         {
@@ -1454,6 +1464,13 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 節拍加成（2027-01-01）：依施法者目前的連續準拍數加成（沒有這個刻印＝不動）
+    if (M.BeatBonusPct > 0.f)
+        if (ISpellCasterHost* BHost = GetHost())
+            if (UWorld* BW = GetWorld()) if (UGameInstance* BGI = BW->GetGameInstance()) if (const UCombatStateSubsystem* Cs = BGI->GetSubsystem<UCombatStateSubsystem>())
+                if (const IElementalTarget* BT = BHost->HostCombatant().AsElementalTarget())
+                    if (const Combo::FComboTracker* Trk = Cs->FindCombo(BT->GetEntityId()))
+                        Dmg *= 1.f + M.BeatBonusPct / 100.f * float(FMath::Min(Trk->BeatStreakAt(Cs->ComboNow(), M.BeatBpm, M.BeatTol), M.BeatCap));
     // 情緒的被動修飾（2026-12-31）：施法者目前情緒對技能傷害的倍率（憤怒 +10%、畏縮 −10%…）；第一批只接攻擊倍率，其餘修飾（防禦、移速、命中等）待接
     if (AActor* Own = GetOwner())
         if (const UEmotionComponent* Em = Own->FindComponentByClass<UEmotionComponent>())

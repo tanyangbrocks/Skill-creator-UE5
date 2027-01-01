@@ -297,7 +297,9 @@ private:
         TArray<FHeal> Hots;                // 持續回復
         float HotDuration = 0.f;           // 持續回復：持續秒數（0＝沒填，用預設 5 秒）【我補的】
         float HotInterval = 1.f;
-        float MpRefundPct = 0.f;                        // 返還MP（2027-01-01）：結算時把這次施放花費的 MP 還給施法者的百分比（多個相加，上限 50）
+        // 節拍加成（2027-01-01）：傷害 ×(1＋每個連續準拍加成%×min(連續準拍數, 上限))；連續準拍數在「造成傷害那一刻」讀施法者自己的連擊追蹤器
+        float BeatBonusPct = 0.f; float BeatBpm = 120.f; float BeatTol = 15.f; int32 BeatCap = 5;
+        float MpRefundPct = 0.f;                        // 返還MP（2027-01-01）：結算時把這次施放花費的 MP 還給施法者的百分比（多個相加，上限 100）
         int32 ExplosionGuard = 0;                       // 爆炸保護（2026-12-31）：1 小、2 中、3 大；施放這個動作的當下，免疫等級以下的爆炸
         TArray<TPair<FName, float>> DmgImmunities;      // 免疫傷害（2026-12-31）：(傷害類型 Id, 持續秒數)；結算時給施法者自己
         TArray<TPair<uint8, float>> Immunities;   // 免疫異常狀態：(類別位元 1 控制／2 減益／3 全部, 持續秒數)；結算時給施法者自己

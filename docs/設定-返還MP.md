@@ -5,18 +5,22 @@
 ## 已定
 - 綠色修飾刻印，名稱「返還MP」，參數 X（百分比）。
 
+## 你 2027-01-01 的決定
+- 上限調到 **100%**，但需要比較多能力點。
+- 「花費的 MP」維持**算整個技能的總成本**。
+
 ## 我補的（待確認）
 | 項目 | 值 |
 |---|---|
 | 效果 | 技能**結算時**，把這次施放**實際花費的 MP**（含修飾與情緒的成本倍率後的總額）的 X% 還給施法者（`HostRefundMana`） |
-| X 範圍／預設 | 1～50％／20％（上限 50 是我設的，避免 100％ 變成免費施放） |
-| 多個疊加 | 相加，總和上限 50％ |
+| X 怎麼決定 | **點數＝X（1 點＝1%）**，範圍 1～100、預設 20；所以返還越多越吃能力點（100% 要 100 點＋基礎 6） |
+| 多個疊加 | 相加，總和上限 100％ |
 | 基礎成本 | 6 點（Linear，沒有點數欄） |
 | 不返還的情況 | 宣告型技能被無效化或打斷（走不到結算）；取消技能本來就會全額退還，不重複 |
 | 返還對象 | 施法者自己；敵人、NPC 施放也適用 |
 
 ## 實作
-- `TotemLibrary.cpp`：`green_mp_refund`（綠）；`EngraveParams.cpp`：數字欄 `percent`；`USpellCaster::ReadMods` 讀進 `FSpellMods::MpRefundPct`；`FinishCast` 結算時返還。
+- `TotemLibrary.cpp`：`green_mp_refund`（綠、Linear、係數 1）；`EngraveParams.cpp`：點數欄；`USpellCaster::ReadMods` 讀進 `FSpellMods::MpRefundPct`；`FinishCast` 結算時返還。
 - 圖示：`mod:green_mp_refund`（`scripts/skill-icons-extra.json`，簡易佔位圖，`SkEd_297`），電腦端要再匯入一次圖示（`import_skill_icons.py`）。
 
 ## 待你決定

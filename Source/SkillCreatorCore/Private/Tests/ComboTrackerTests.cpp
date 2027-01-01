@@ -30,8 +30,9 @@ bool FComboTrackerBasicTest::RunTest(const FString&)
     TestEqual(TEXT("關閉被打中斷時不中斷"), U.CountAt(1.0), 1);
     FComboTracker W; W.WindowSeconds = 99.f;
     TestEqual(TEXT("視窗上限 3 秒"), W.EffectiveWindow(), 3.f);
-    TestTrue(TEXT("允許隔一拍時 1 秒算準拍"), FComboTracker::IsOnBeat(1.f, 120.f, 15.f, 2));
-    TestFalse(TEXT("預設隔一拍不算"), FComboTracker::IsOnBeat(1.f, 120.f, 15.f, 1));
+    TestTrue(TEXT("預設：隔一拍（休止）1 秒算準拍"), FComboTracker::IsOnBeat(1.f, 120.f, 15.f));
+    TestFalse(TEXT("限制只算剛好一拍時隔一拍不算"), FComboTracker::IsOnBeat(1.f, 120.f, 15.f, 1));
+    TestFalse(TEXT("隔三拍不算"), FComboTracker::IsOnBeat(1.5f, 120.f, 15.f));
     return true;
 }
 #endif
