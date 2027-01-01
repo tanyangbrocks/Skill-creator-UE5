@@ -597,6 +597,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     TickKnockback(DeltaTime);
+    ActivityHooks::TrackMovement(this, DeltaTime);   // 實體行為事件：開始移動／停下來
     if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 診斷：沒有移動輸入卻還在滑行（放開按鍵後還繼續走）時，每 0.4 秒記下所有可能相關的物理與輸入狀態
@@ -692,6 +693,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
     {
         TArray<FItemStack> Picked = DropMgr->TryPickupAll(this);
+        if (Picked.Num() > 0) ActivityHooks::Emit(this, TEXT("pickup"));   // 實體行為事件：撿起掉落物（一次掃描記一筆）
         for (const FItemStack& S : Picked)
         {
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
@@ -2110,6 +2112,7 @@ void ASkillCreatorCharacter::OnMine()
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
+    ActivityHooks::Emit(this, TEXT("mine"));   // 實體行為事件：挖掉一塊（中心格挖穿才記，不逐格記）
 
     // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + 1 格，
     // 對應 Godot Main.cs:71-72 _activeShape=Cube / _shapeRadius=PlayerH/6）
@@ -2307,6 +2310,7 @@ void ASkillCreatorCharacter::OnPlace()
     // IInteractable Actor（寶箱/工作臺）時，右鍵＝互動，不繼續走放置流程。
     if (AActor* Interactable = CachedInteractable.Get())
     {
+        ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
         return;
     }
@@ -2468,6 +2472,7 @@ void ASkillCreatorCharacter::OnPlace()
 
     if (PlacedTiles.Num() > 0)
     {
+        ActivityHooks::Emit(this, TEXT("place_block"));   // 實體行為事件：放置方塊
         // K-5：登記為一個 PlacedUnit，供之後「完美移除」整體判定（對應 Main.cs:1280）
         FPlacedUnit Unit;
         Unit.Material = Data.PlaceAs;
@@ -3033,6 +3038,7 @@ void ASkillCreatorCharacter::BeginCarry(AActor* Target)
     if (!P || !P->IsPickable()) return;
     bIsCarrying = true;
     CarriedActor = Target;
+    ActivityHooks::Emit(this, TEXT("pickup"), Target);   // 實體行為事件：拿起物件
     P->OnCarried(this);
 }
 

@@ -96,10 +96,12 @@
 3. 遊戲內驗證：`Activity.Log 1` 開啟 → 做翻滾、跳躍、攻擊、放技能，左下角應出現「你翻滾」「你施放 〈技能名〉」等；敵人出招應出現「〈名稱〉近戰攻擊 → 你」；按 `;` 展開、可捲動、按「收起」或再按 `;` 收回；`Activity.Dump` 看 log（前綴 `[Activity]`）；設定畫面「活動紀錄」核取方塊與 `Activity.Log` 同步；關閉後畫面動態消失，但短窗仍在（`Activity.Dump` 仍有最近 2 秒）。
 4. 回報：有沒有編譯錯誤、動作名稱是否合理、左下角位置與樣式要不要調。
 
-## 六、已知限制
-- 敵人（`AEnemy`）接了近戰與遠程出招；NPC 反擊（`UBTTask_NPCCounterAttack`，`attack_melee`）與玩家互動 NPC（`ANPCCharacter::Interact`，新動作 `interact`）2027-01-01 已接（未編譯）。生物其他攻擊還沒接。
-- 「移動」類別沒有來源（逐格移動太頻繁，要先決定只記什麼：開始移動？停止？）；互動目前只有 NPC，拾取、開箱等還沒接。
+## 六、接線現況與已知限制（2027-01-01 更新；全部未編譯）
+- **出招**：敵人近戰（攻擊幀）、遠程（發射當下）、NPC 反擊、玩家的動作與放技能都已接。盤點過，**目前專案裡沒有其他生物攻擊種類**（敵人只有近戰與遠程兩種；技能類走 `cast_skill`），所以「生物其他攻擊」沒有東西可接；以後新增攻擊種類時照 `ActivityHooks::Emit` 加一行。
+- **移動（你決定：只記開始與停下）**：`ActivityHooks::TrackMovement(Who, Dt)` 每幀偵測水平速度，超過 20 cm/s 記 `move_start`、低於門檻持續 0.4 秒才記 `move_stop`（門檻與時間是我補的）。玩家（`ASkillCreatorCharacter::Tick`）、NPC（`ANPCCharacter::Tick`）、敵人（`AEnemyManager` 每幀）都有接；超出觀察半徑的事件紀錄庫會過濾掉。
+- **互動**：玩家右鍵互動統一在 `ASkillCreatorCharacter::OnPlace` 記 `interact`（NPC、寶箱、工作臺、床都走這裡，取代原本只在 NPC 那邊記）；拿起物件與自動撿起掉落物記 `pickup`；挖穿一塊記 `mine`（中心格挖穿才記，不逐格）；放置方塊記 `place_block`。以上動作都歸「互動」類別，新動作 Id 在 `EntityActionLog.cpp` 的動作表。
 - 名稱只有活動紀錄開啟時才填，所以關著時不會有「你／哥布林」文字（符文只看鍵與動作，不需要名稱）。
+- 【待你看】移動事件頻率：敵人閒逛會產生不少開始／停下事件，若洗版再調門檻或只記玩家。
 
 ## 七、覆盤追加（2026-12-31，已寫未編譯）
 - Core：`Settings.MaxHistoryEvents`（取代 `HistorySeconds`）、`TDeque` 儲存、`At(Index)`、`TotalRecorded()`；測試改為「開啟不論多久都在」「筆數上限」「開後再關修剪回短窗」。

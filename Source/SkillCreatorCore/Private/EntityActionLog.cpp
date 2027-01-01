@@ -33,6 +33,11 @@ namespace Activity
                 A(TEXT("cast_skill"),    TEXT("cast"),   TEXT("施放"), TEXT("{who}{verb}{param}")),
                 A(TEXT("speak"),         TEXT("speak"),  TEXT("說話"), TEXT("{who}{verb}{target}")),
                 A(TEXT("interact"),      TEXT("interact"), TEXT("互動")),
+                A(TEXT("pickup"),        TEXT("interact"), TEXT("撿起")),
+                A(TEXT("mine"),          TEXT("interact"), TEXT("挖掘"), TEXT("{who}{verb}")),
+                A(TEXT("place_block"),   TEXT("interact"), TEXT("放置方塊"), TEXT("{who}{verb}")),
+                A(TEXT("move_start"),    TEXT("move"),     TEXT("開始移動"), TEXT("{who}{verb}")),
+                A(TEXT("move_stop"),     TEXT("move"),     TEXT("停下來"), TEXT("{who}{verb}")),
             };
         }
     }

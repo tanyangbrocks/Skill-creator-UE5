@@ -161,6 +161,33 @@ namespace ActivityHooks
     }
 }
 
+namespace
+{
+    struct FMoveState { FVector Last = FVector::ZeroVector; bool bInit = false; bool bMoving = false; float StillFor = 0.f; };
+    TMap<uint32, FMoveState>& MoveStates() { static TMap<uint32, FMoveState> S; return S; }
+}
+
+void ActivityHooks::TrackMovement(const AActor* Who, float Dt)
+{
+    if (!Who || Dt <= 0.f) return;
+    FMoveState& S = MoveStates().FindOrAdd(Who->GetUniqueID());
+    const FVector Now = Who->GetActorLocation();
+    if (!S.bInit) { S.Last = Now; S.bInit = true; return; }
+    const float Speed = FVector2D(Now.X - S.Last.X, Now.Y - S.Last.Y).Size() / Dt;   // 水平速度（cm/s）
+    S.Last = Now;
+    constexpr float MoveThreshold = 20.f;   // 【我補的】低於 20 cm/s 視為沒在動
+    if (Speed > MoveThreshold)
+    {
+        S.StillFor = 0.f;
+        if (!S.bMoving) { S.bMoving = true; Emit(Who, TEXT("move_start")); }
+    }
+    else if (S.bMoving)
+    {
+        S.StillFor += Dt;
+        if (S.StillFor >= 0.4f) { S.bMoving = false; S.StillFor = 0.f; Emit(Who, TEXT("move_stop")); }
+    }
+}
+
 // ── console 指令（固定前綴 [Activity]） ──
 static FAutoConsoleCommand GActivityLogCmd(TEXT("Activity.Log"), TEXT("活動紀錄開關：Activity.Log 1／0，不給參數＝切換"),
     FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
