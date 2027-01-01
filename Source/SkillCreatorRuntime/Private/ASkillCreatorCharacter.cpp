@@ -498,6 +498,7 @@ bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
     SleepHpSnapshot = CurrentHp;
     Clock->TimeScale = UGameClockSubsystem::SleepTimeScale;
     GetCharacterMovement()->DisableMovement();
+    PlayAction(TEXT("sleep"));
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         USleepOverlayWidget* W = CreateWidget<USleepOverlayWidget>(PC, USleepOverlayWidget::StaticClass());
@@ -516,6 +517,7 @@ void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
         if (bSkipNight) Clock->SkipToMorning();
     }
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    StopAction(TEXT("sleep"));
     if (USleepOverlayWidget* W = SleepOverlay.Get()) W->RemoveFromParent();
     SleepOverlay.Reset();
     if (GEngine) GEngine->AddOnScreenDebugMessage(9921, 3.f, FColor::Cyan, Why);
@@ -676,8 +678,9 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             {
                 UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 動畫沒有近戰判定區間通知（先跑 scripts\\setup_attack_anims.py），退回舊的瞬間判定"));
                 const float H = Swing.Held;
+                const bool bWasHeavy = (Swing.Type == EAttackType::Heavy);
                 Swing = FSwing();
-                ReleaseAttackLegacy(H);
+                if (bWasHeavy) PerformHeavyAttackInstant(); else ReleaseAttackLegacy(H);
             }
             else Swing = FSwing();
         }
@@ -2474,7 +2477,7 @@ void ASkillCreatorCharacter::OnPlace()
         UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
         ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
-        if (!Cast<ANPCCharacter>(Interactable)) PlayAction(TEXT("interact"));   // 寶箱、工作臺、床：按按鈕的動作；跟 NPC 講話不播（會變成按按鈕）
+        if (!Cast<ANPCCharacter>(Interactable) && !bSleeping) PlayAction(TEXT("interact"));   // 寶箱、工作臺：按按鈕的動作；跟 NPC 講話不播，睡著了（床）改播 sleep
         return;
     }
     // 沒對準任何可互動目標：列出附近 NPC 的狀態，方便判斷「為什麼點不到」（座標＝UE 世界公分，也印格；X東西 Y南北 Z高）
@@ -2923,7 +2926,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
 
 // 新流程：把這次揮擊登記起來並重播出拳動畫（蓄力設計不變：按住＝前搖，放開才出拳）。
 // 傷害公式與擊退跟舊的 ReleaseAttack 相同，只是改在動畫判定區間內、手骨球掃到敵人時才結算。
-bool ASkillCreatorCharacter::TryBeginSwing(float Held)
+bool ASkillCreatorCharacter::TryBeginSwing(float Held, bool bHeavy)
 {
     if (!IsAlive() || !CachedEnemyMgr || !GetMesh()) return false;
     const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
@@ -2933,7 +2936,12 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held)
     Swing.bActive   = true;
     Swing.Held      = Held;
     Swing.StartTime = FPlatformTime::Seconds();
-    if (Held < LightAttackMaxCharge)
+    if (bHeavy)   // J+U 重攻：傷害同舊 PerformHeavyAttack（2.5× 基礎）
+    {
+        Swing.Type    = EAttackType::Heavy;
+        Swing.PhysAtk = FMath::Max(50.f * AtkMult, Stats.Strength * 2.5f);
+    }
+    else if (Held < LightAttackMaxCharge)
     {
         Swing.Type    = EAttackType::Light;
         Swing.PhysAtk = FMath::Max(20.f * AtkMult, Stats.Strength);   // 同 PerformLightAttack
@@ -2970,8 +2978,10 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
     if (!Swing.bActive) { UE_LOG(LogTemp, Verbose, TEXT("[MeleeDiag] 區間開始但沒有登記的揮擊（略過）")); return; }
     const float GameUnit = WorldScale::TileSizeCm * WorldScale::GrainCurrent;
     // 蓄力越滿球越大（輕攻 1×、蓄滿 2×；沿用舊蓄力攻半徑 1~2.5 的方向）【待決定】
-    Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio);
+    Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);   // 重攻球 1.5×（舊瞬間判定範圍也是輕攻的 1.5×）
     Swing.Bone        = BoneName;
+    if (Swing.Type == EAttackType::Heavy && GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE)
+        ImpactTerrainMelee(GetMesh()->GetBoneLocation(BoneName, EBoneSpaces::WorldSpace), Swing.RadiusCm, Knockback::HeavyAttackP, /*bLarge=*/false);   // 重攻擊可破壞地形（同舊做法）
     Swing.bWindowSeen = true;
     Swing.bInWindow   = true;
     Swing.bHavePrev   = false;
@@ -3014,6 +3024,7 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
         E->TakePhysicalDamage(Swing.PhysAtk, &Stats, nullptr, &HitInfo);
         if (Sub) Sub->OnPlayerDealtDamage(Swing.PhysAtk);
         if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
+        else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
         OnAttackHit.Broadcast(Swing.Type, E);
         UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 傷害=%.1f"),
             *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, Swing.PhysAtk);
@@ -3105,6 +3116,16 @@ void ASkillCreatorCharacter::ImpactTerrainMelee(const FVector& CenterCm, float R
 }
 
 void ASkillCreatorCharacter::PerformHeavyAttack()
+{
+    bChargingAttack   = false;
+    AttackChargeTimer = 0.f;
+    if (!IsAlive() || !CachedEnemyMgr) return;
+    // 統一成手骨球判定區間（2027-01-02 使用者要求）；沒有攻擊動畫或沒有判定區間才退回瞬間判定
+    if (TryBeginSwing(0.f, /*bHeavy=*/true)) return;
+    PerformHeavyAttackInstant();
+}
+
+void ASkillCreatorCharacter::PerformHeavyAttackInstant()
 {
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;

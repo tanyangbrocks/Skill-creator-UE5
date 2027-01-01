@@ -210,8 +210,9 @@ public:
     void StartChargingAttack();
     void ReleaseAttack();
     void ReleaseAttackLegacy(float Held);              // 舊的放開即判定（沒有出拳動畫或動畫沒有判定區間時的退路）
-    bool TryBeginSwing(float Held);                   // 新流程：登記揮擊並播出拳；成功回 true
+    bool TryBeginSwing(float Held, bool bHeavy = false);                   // 新流程：登記揮擊並播出拳；成功回 true
     void PerformHeavyAttack();
+    void PerformHeavyAttackInstant();                 // 舊的 J+U 瞬間判定（沒有攻擊動畫或動畫沒有判定區間時的退路）
     // 重攻擊／蓄力攻擊預設可破壞地形（2026-12-29 你定案；plan-terrain-fracture.md §七）：送地形衝擊事件（形式＝衝擊，方向＝面向）。
     // Strength 分級：true＝大（蓄力過半）、false＝小。地形半徑取攻擊半徑的 0.75（我補的，待確認）。
     void ImpactTerrainMelee(const FVector& CenterCm, float RadiusCm, float Force, bool bLarge);
