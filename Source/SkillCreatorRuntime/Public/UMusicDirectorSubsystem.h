@@ -9,11 +9,16 @@
 // 面板關閉時還原的是「當下該播的那首」（不是開面板前的舊曲），所以開面板期間天亮或出地下也不會還原到過期的曲子。
 // 日夜：UGameClockSubsystem::IsDay()（04:30～19:30 為白天）；地下：UUndergroundSubsystem::IsUnderground()（自帶遲滯與去彈跳）。
 // 診斷 log 前綴 [MusicDir]。
+class FWorldNoise;
+
 UCLASS()
 class SKILLCREATORRUNTIME_API UMusicDirectorSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 public:
+    UMusicDirectorSubsystem();
+    virtual ~UMusicDirectorSubsystem() override;
+    virtual void Deinitialize() override;
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UMusicDirectorSubsystem, STATGROUP_Tickables); }
@@ -38,6 +43,13 @@ private:
     FName PendingStructure;
     float PendingStructureSec = 0.f;
     float Accum = 0.f;
+    // 海邊（夜晚＋靠海 → Music.SeasideNight）：玩家本人或周圍一圈取樣點有水深（海洋）才算靠海，穩定 2 秒才採用
+    TUniquePtr<FWorldNoise> Noise;
+    bool  bNearSeaStable = false;
+    bool  bNearSeaPending = false;
+    float PendingSeaSec = 0.f;
+    float SeaSampleTimer = 0.f;
+    bool  SampleNearSea();
 
     void Evaluate(float FadeSec);
 };

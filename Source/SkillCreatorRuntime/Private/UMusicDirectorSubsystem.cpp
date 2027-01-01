@@ -3,6 +3,14 @@
 #include "UGameClockSubsystem.h"
 #include "UUndergroundSubsystem.h"
 #include "AVoxelWorldActor.h"
+#include "WorldNoise.h"
+#include "MapGenerator3D.h"
+#include "StructurePlanner.h"
+#include "WorldScale.h"
+#include "UCombatantRegistrySubsystem.h"
+#include "ICombatant.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
@@ -11,6 +19,8 @@ namespace
     const FName GDay(TEXT("Music.Grassland.Day"));
     const FName GNight(TEXT("Music.Grassland.Night"));
     const FName GUnderground(TEXT("Music.Underground"));
+    const FName GSeasideNight(TEXT("Music.SeasideNight"));
+    constexpr float GSeaRadiusUnits = 15.f;   // 靠海判定半徑（遊戲單位＝公尺）：周圍 8 個方向這個距離內有海就算海邊
     constexpr float GStructureDebounceSec = 2.f;
 }
 
@@ -20,6 +30,10 @@ FName UMusicDirectorSubsystem::MusicForStructure(FName StructureDefId)
     if (StructureDefId == FName("CityState")) return FName("Music.Village");
     return NAME_None;
 }
+
+UMusicDirectorSubsystem::UMusicDirectorSubsystem() = default;
+UMusicDirectorSubsystem::~UMusicDirectorSubsystem() = default;
+void UMusicDirectorSubsystem::Deinitialize() { Noise.Reset(); Super::Deinitialize(); }
 
 bool UMusicDirectorSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -39,8 +53,30 @@ FName UMusicDirectorSubsystem::GetWorldMusicId() const
         if (U->IsUnderground()) return GUnderground;
     if (UGameInstance* GI = W->GetGameInstance())
         if (const UGameClockSubsystem* Clock = GI->GetSubsystem<UGameClockSubsystem>())
-            if (!Clock->IsDay()) return GNight;
+            if (!Clock->IsDay()) return bNearSeaStable ? GSeasideNight : GNight;
     return GDay;
+}
+
+// 玩家是否在海邊：以玩家所在格為中心，本人＋8 個方向（半徑 GSeaRadiusUnits 公尺）任一點有水深就算。FWorldNoise 與 UUndergroundSubsystem 同一套建法（種子、世界高度、出生點）
+bool UMusicDirectorSubsystem::SampleNearSea()
+{
+    UWorld* W = GetWorld();
+    AVoxelWorldActor* V = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    APawn* P = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
+    UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    ICombatant* C = (Reg && P) ? Reg->FindByActor(P) : nullptr;
+    if (!V || !C) return false;
+    if (!Noise)
+    {
+        const FStructurePlanner* Planner = V->GetMapGenerator().GetStructurePlanner();
+        Noise = MakeUnique<FWorldNoise>(V->WorldSeed, V->WorldHeight, Planner ? Planner->GetSpawn() : FIntPoint(0, 0));
+    }
+    const FGridPos G = C->GetPosition();
+    const int32 R = FMath::RoundToInt(WorldScale::Units(GSeaRadiusUnits));
+    const int32 Off[9][2] = { {0,0}, {R,0}, {-R,0}, {0,R}, {0,-R}, {R,R}, {R,-R}, {-R,R}, {-R,-R} };
+    for (const auto& O : Off)
+        if (Noise->WaterDepth(G.X + O[0], G.Z + O[1]) > 0) return true;
+    return false;
 }
 
 void UMusicDirectorSubsystem::Evaluate(float FadeSec)
@@ -85,6 +121,21 @@ void UMusicDirectorSubsystem::Tick(float DeltaTime)
         {
             UE_LOG(LogTemp, Log, TEXT("[MusicDir] 所在結構 %s → %s"), *StableStructure.ToString(), *PendingStructure.ToString());
             StableStructure = PendingStructure;
+        }
+    }
+    // 海邊去彈跳（每 0.5 秒取樣一次，穩定 2 秒才採用；剛進世界直接採用現況）
+    SeaSampleTimer += DeltaTime;
+    if (SeaSampleTimer >= 0.5f)
+    {
+        SeaSampleTimer = 0.f;
+        const bool Now = SampleNearSea();
+        if (Now != bNearSeaPending) { bNearSeaPending = Now; PendingSeaSec = 0.f; }
+        else PendingSeaSec += 0.5f;
+        if (LastApplied.IsNone()) bNearSeaStable = Now;
+        else if (bNearSeaPending != bNearSeaStable && PendingSeaSec >= GStructureDebounceSec)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[MusicDir] 靠海 %d → %d"), bNearSeaStable ? 1 : 0, bNearSeaPending ? 1 : 0);
+            bNearSeaStable = bNearSeaPending;
         }
     }
     if (Accum < 0.5f) return;
