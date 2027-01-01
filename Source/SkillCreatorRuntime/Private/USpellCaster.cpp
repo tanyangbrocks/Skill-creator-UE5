@@ -2854,6 +2854,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
     // 通用分組（實作在 Private/SpellHost/，換遊戲時逐組重寫）
     const FSpellHostEnv Env = MakeHostEnv();
     SpellHost::BindEntityQueries(*Ctx, Env);
+    SpellHost::BindRunes(*Ctx, Env);
     SpellHost::BindSpatial(*Ctx, Env);
     SpellHost::BindStats(*Ctx, Env);
     SpellHost::BindSignals(*Ctx);

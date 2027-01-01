@@ -1,6 +1,6 @@
 # 計畫：技能符文實作（面板、存檔、編譯器、執行端）
 
-> 狀態：2026-01-01 建立；R0～R2 已做（程式已寫、**未編譯未實測**）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
+> 狀態：2026-01-01 建立；R0～R3 已做、R4 部分（程式已寫、**未編譯未實測**）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
 > 依據：已讀 `Engraving.h/.cpp`、`CondExpr.h`、`SpellCompiler.cpp`（`EmitCondExpr`、`ForEachNearby`）、`ExecutionLoop.cpp`（`ForEachStart`）、`ExecutionContext.h`（`FEntityInfo`）、`SkEdExpr.h`、`SkEdExprConvert.h`。
 
 ## 一、目標與不動的東西
@@ -57,7 +57,7 @@
 | **R0 技術驗證** | 讀 `ExecutionLoop` 確認子程式遞迴可行；`ISpellCasterHost`（或 `Ctx`）注入點命名；決定 `AnyEntityCond` 與退路 | 只讀、寫結論回本檔 | 雲端 | **完成**（結論見 3.3） |
 | **R1 資料模型（已寫，未編譯）** | `EEngraveRole::Rune`、`ESlotKind::Literal`、`RuneHasSlot`、多值對象只能在條件的規則；符文定義表 `RuneDefs.cpp`（33 個，資料驅動）；選單表 | `Engraving.h/.cpp`、新增 `RuneDefs.*` | 雲端寫、電腦端編譯 | `AbilitySystem.Rune.Registry`（符文無 Typed 插槽、Id 不重複、選單非空）、`.Validate`（多值對象放數值位置被擋、符文當根被擋） |
 | **R2 降階與指令（已寫，未編譯）** | 新指令 `ReadRune`、`AnyEntityCond`（尾端追加 `EOpCode`）；`FEngraveLowering` 認符文；量詞子樹編譯；`Ctx.RuneQuery`、`Ctx.EntityCandidates` | `OpCode.h`、`Instruction.h`、`Engraving.cpp`、`SpellCompiler.cpp`、`ExecutionLoop.cpp`、`ExecutionContext.h` | 雲端寫、電腦端編譯 | `.Lowering`（每個符文降階輸出）、`.VmAny`（假提供者：任意成立／不成立／候選為空、兩個「任意」獨立、且／或短路） |
-| **R3 提供者（批次一，資料現成）** | 眼前敵人、當前鎖定目標（`ASkillCreatorCharacter::LockedTarget`，只有 `AEnemy`）、攻擊者、情緒值、連擊數、狀態層數、離地高度、隨機數、準心命中點、實體屬性（符文版）、持有武器類別、持有物品、實體種類、比對相同、實體狀態（持有中）、狀態旗標（空中／水中／地面）、本幀受傷量 | 新增 `Source/SkillCreatorRuntime/.../RuneProviders.cpp`，註冊到登記表 | 雲端寫、電腦端編譯 | 遊戲內 `Rune.Dump <Id>` 指令印出當下值；自動測試用假世界 |
+| **R3 提供者（批次一，資料現成；已寫，未編譯）** | 眼前敵人、當前鎖定目標（`ASkillCreatorCharacter::LockedTarget`，只有 `AEnemy`）、攻擊者、情緒值、連擊數、狀態層數、離地高度、隨機數、準心命中點、實體屬性（符文版）、持有武器類別、持有物品、實體種類、比對相同、實體狀態（持有中）、狀態旗標（空中／水中／地面）、本幀受傷量 | 新增 `Source/SkillCreatorRuntime/.../RuneProviders.cpp`，註冊到登記表 | 雲端寫、電腦端編譯 | 遊戲內 `Rune.Dump <Id>` 指令印出當下值；自動測試用假世界 |
 | **R4 提供者（批次二，要別的系統先到位）** | 實體行為（接 `FEntityActionLog::Did／AnyMatching`＝事件計畫 A5，需要 `IsHostileTo` 過濾友敵）、遊戲時間（`plan-game-clock.md` 未實作）、能量剩餘與本技能能量類別（能量類別還沒接）、身上附著元素（要核對元素附著狀態怎麼讀）、腳下材質（讀 CA 格）、實體標記（接〔附加標記〕）、迴圈第幾輪與技能已執行秒數（執行脈絡加計數器） | 同上＋ `ExecutionContext.h`、`ActivityHooks` | 雲端寫、電腦端編譯 | 同上；實體行為用假紀錄庫測視窗與友敵 |
 | **R5 編輯器模型與轉接** | `SkEd::Expr` 加 `rune` 種類與 `Params`；型別推導、`SlotsOf`、`ExprText`；`SkEdExprConvert` 雙向轉換；舊種類自動轉符文（第六節） | `SkEdExpr.*`、`SkEdExprConvert.*`、`SkEdEngineCatalog.*` | 雲端寫（純 C++ 可用 g++ 實跑）、電腦端編譯 | 既有 `SkEdModelTests` 擴充：符文往返不變、型別規則、舊資料轉換；雲端可實跑 |
 | **R6 面板 UI** | 「分析」頁籤拆「運算／符文」兩個可展開區；符文方塊與在插槽內的顯示（圖示＋選單）；彈出圖示選單（對象→屬性兩層）；拖曳規則（符文只接受拖進插槽，否則提示）；符文圖示（33 個，走素材收件匣） | `SSkEdPanel.*`、`SSkEdSlot.*`、`SSkEdIcon.*`、`SkEdStyle.h` | 雲端寫、電腦端編譯與看畫面 | 既有 `SkEdSnapshotAutomationTest` 加符文畫面快照；`Hosts/SkillPanelHost` 實測 |
@@ -112,3 +112,6 @@
 - **R2**（2026-01-01，已寫未編譯）：新指令 `ReadRune`（`FReadRuneArgs`）、`AnyEntityCond`（`FAnyEntityArgs`，放在 `CondExpr.h`）；積木型別 `EBlockType::ReadRune`；`SpellCompiler`／`NodeContent` 對應；`ExecutionContext` 新增 `FRuneQuery`／`FRuneValue` 與注入點 `RuneQueryFn`、`EntityCandidatesFn`；`ExecutionLoop` 兩個處理；`Engraving.cpp` 降階（`LowerSubject`、`MakeReadRune`、`LowerRuneCondVar`、量詞 `LowerQuantified`）。
 - 測試 `AbilitySystem.Rune.Registry／Validate／Vm／Any`（`Private/Tests/RuneTests.cpp`）。
 - **電腦端要做**：關 Editor → 一般 Build（改了 `OpCode.h`、`BlockType.h`、`Instruction.h`、`CondExpr.h`、`ExecutionContext.h`、`Engraving.h`）→ 跑 `AbilitySystem.Rune.*` 與既有 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有壞。
+- **R3**（2026-01-01，已寫未編譯）：`Private/SpellHost/SpellHostRunes.h/.cpp`——提供者登記表（`SpellHost::RegisterRuneProvider`）；`BindRunes` 補上 `SelfEntityIdFn`（原本遊戲端沒綁，「自己」一直讀不到）、`EntityCandidatesFn`（活著的實體、不含自己、依敵對關係篩友方／敵方）、`ProjectileCountFn`（世界座標 100 cm＝1 格）、`RuneQueryFn`；`EntityByIdFn` 由「敵人」擴大為「所有存活實體」（傷害與移動仍只作用在敵人）；已登記 18 個提供者：眼前敵人、當前鎖定目標、攻擊者、情緒值、隨機數、離地高度、準心命中點、狀態旗標（空中／地面／水中）、實體狀態（持有中）、狀態層數、持有武器類別、持有物品、身上附著元素、腳下材質、實體種類、比對相同、實體行為、能量剩餘；測試 `SkillCreatorRuntime.Rune.Providers`。
+  - **已知近似**（電腦端要實測）：眼前敵人與準心命中點用「施法者位置＋`HostAimDir()`」當射線（玩家的攝影機位置與起點要核對）、沒判斷地形遮擋；身上附著元素目前只讀本體元素 `NativeElement`；持有物品只支援手持；持有武器類別與物品只支援施法者自己；攻擊者靠活動紀錄短窗（2 秒）且只有填了對象的出招（敵人近戰與遠程）看得到；能量剩餘先回傳總 MP（能量類別未接）。
+- **R4（部分）**：技能已執行秒數（引擎自己的 `ElapsedSeconds`，在 `ReadRune` 裡直接回答）已做。**尚未做**：迴圈第幾輪（`RepeatN`、`ForEach`、`While` 各有各的計數，要加統一的迴圈索引堆疊）、錨點（「設錨點」目前只存方塊快照，沒有座標，要補中心座標並以名稱索引）、本幀受傷量、連擊數（要先找到連擊系統的資料）、遊戲時間（遊戲時鐘未實作）、實體標記（接〔附加標記〕）、本技能能量類別（能量類別未接）、實體狀態的「剛施加／剛解除」（`StatusEventFn` 遊戲端還沒綁，要在異常狀態系統加事件旗標）、持有物品的「背包」位置。這些符文在登記表裡都已定義，但沒有提供者時讀到 0／空／不成立（不會當機，也不會報錯）。

@@ -115,6 +115,7 @@ public:
     float WaitRemaining       = 0.f;
     int32 WaitFramesRemaining = 0;
     float MpConsumed          = 0.f;
+    double ElapsedSeconds     = 0.0;   // 這次執行從開始累計的秒數（技能已執行秒數符文讀它；Step 每次累加 DeltaTime）
     int32 LoopcastIndex       = 0;
 
     // ── 迴圈計數器 ────────────────────────────────────────────────

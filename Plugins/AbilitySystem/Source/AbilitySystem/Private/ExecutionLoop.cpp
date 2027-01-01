@@ -186,6 +186,7 @@ FString FExecutionLoop::FormatTraceParams(int32 PC, const FInstruction& Instr)
 bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
 {
     if (Ctx.IsFinished()) return true;
+    Ctx.ElapsedSeconds += DeltaTime;
 
     // Wait 計時
     if (Ctx.State == EExecutionState::Waiting)
@@ -641,7 +642,9 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && !A->ResultVar.IsNone())
             {
                 FRuneValue V;
-                if (Ctx.RuneQueryFn)
+                if (A->RuneId == FName(TEXT("rune_cast_time")))
+                    V = FRuneValue::Num(Ctx.ElapsedSeconds);   // 引擎自己的資料，不必問遊戲端
+                else if (Ctx.RuneQueryFn)
                 {
                     FRuneQuery Q;
                     Q.RuneId = A->RuneId; Q.Arg1 = A->Arg1; Q.Arg2 = A->Arg2; Q.Num1 = A->Num1; Q.Num2 = A->Num2;
