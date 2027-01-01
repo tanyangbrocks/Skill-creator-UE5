@@ -914,7 +914,14 @@ float ASkillCreatorCharacter::TakeDamage(float DamageAmount, struct FDamageEvent
 
 UElementalAuraComponent* ASkillCreatorCharacter::GetAuraComp() const { return AuraComp; }
 
-void ASkillCreatorCharacter::ApplyFinalDamage(float FinalDmg) { TakeDirectDamage(FinalDmg); }
+void ASkillCreatorCharacter::ApplyFinalDamage(float FinalDmg)
+{
+    TakeDirectDamage(FinalDmg);
+    // 受擊動作只掛在戰鬥管線命中（不掛 TakeDirectDamage：生存、持續傷害、異常狀態每跳都會走它，會一直播）。
+    // 防禦中已在 TakePhysicalDamage 播 guard_hit，不蓋掉；存活才播；單次傷害達最大生命 20% 以上算重受擊（門檻【待決定】）
+    if (FinalDmg > 0.f && CurrentHp > 0.f && !IsGuarding())
+        PlayAction(FinalDmg >= GetMaxHp() * 0.2f ? FName(TEXT("hit_heavy")) : FName(TEXT("hit_light")));
+}
 
 float ASkillCreatorCharacter::GetStatusDefensePenalty()   const
 {
@@ -952,6 +959,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
         }
         // 防禦中但彈反窗口已過：50% 物理傷害
         PhysAtk *= 0.5f;
+        PlayAction(TEXT("guard_hit"));   // 防禦時被打的動作（動作表沒有動畫時回 false，不影響傷害）
     }
 
     if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo))
@@ -3447,6 +3455,7 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
 float ASkillCreatorCharacter::HostGetStamina() const { return StateComp ? StateComp->Stamina : 0.f; }
 float ASkillCreatorCharacter::HostGetMaxStamina() const { return UCharacterStateComponent::MaxStamina; }
 void ASkillCreatorCharacter::HostRestoreStamina(float Amount) { if (StateComp) StateComp->RestoreStamina(FMath::Max(0.f, Amount)); }
+void ASkillCreatorCharacter::HostOnSpellCast() { PlayAction(TEXT("cast_release")); }   // 施法出手動作；動作表沒有動畫時回 false，不影響施法
 
 void ASkillCreatorCharacter::HostRefundMana(float Amount)
 {
