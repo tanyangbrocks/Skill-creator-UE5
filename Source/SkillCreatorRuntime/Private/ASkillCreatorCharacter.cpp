@@ -3202,7 +3202,8 @@ void ASkillCreatorCharacter::StartFastFall()
 // =====================================================// W-G：雜草 random tick（MC 機制）
 // 每 GameTick，對 loaded chunk 取 3 次隨機樣本，10% 機率在 Grass+Air 上生成雜草 Entity
 // 自限：ActiveWeedTiles 防重複；雜草 Actor 自毀後同步清除此 Set
-// =====================================================void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
+// =====================================================
+void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 {
     if (!CachedVoxelWorld) return;
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
