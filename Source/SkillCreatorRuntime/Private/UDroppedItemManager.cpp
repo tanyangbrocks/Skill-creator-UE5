@@ -1,4 +1,5 @@
 #include "UDroppedItemManager.h"
+#include "CelestialFx.h"
 #include "ADroppedItemActor.h"
 #include "ADebrisActor.h"
 #include "ASkillCreatorCharacter.h"
@@ -146,7 +147,7 @@ void UDroppedItemManager::SpawnForReason(int32 x, int32 y, int32 z,
     const FGridPos Pos(x, y, z);
     for (const FItemDrop& D : FMaterialRegistry::GetDefaultDrops(OldMat))
         if (D.ItemId != EItemId::None && Rng.FRand() <= D.Chance)
-            SpawnDrop(D.ItemId, Rng.RandRange(D.MinCount, D.MaxCount), Pos);
+            SpawnDrop(D.ItemId, CelestialFx::ScaleCount(Rng.RandRange(D.MinCount, D.MaxCount), Reason == EDestroyReason::Mining ? CelestialFx::Mul(this, TEXT("gather_drop")) : 1.f, Rng), Pos);   // 星恩：豐饒祝福（採礦也算採集）
 }
 
 void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,

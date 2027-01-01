@@ -127,6 +127,7 @@ namespace Emotion
                 V.Add(MakeStressor(TEXT("foul_weather"), { { Ai, 5.f }, { Yan, 3.f } },     TEXT("風雨交加，心情也跟著灰暗。")));   // 2027-01-01 天氣系統：暴露在雨、雪、沙塵中（數值我補的）
                 V.Add(MakeStressor(TEXT("harsh_heat"),   { { Nu, 5.f }, { Yan, 3.f } },     TEXT("熱得讓人煩躁。")));
                 V.Add(MakeStressor(TEXT("bitter_cold"),  { { Ai, 4.f }, { Ju, 3.f } },      TEXT("冷得發抖，只想找個地方取暖。")));
+                V.Add(MakeStressor(TEXT("calm_night"),   { { Le, 3.f }, { Mo, 3.f } },     TEXT("夜色安寧，賽蓮諾拉的星光讓人放鬆。")));   // 2027-01-01 星恩：安寧之夜
                 V.Add(MakeStressor(TEXT("fine_weather"), { { Xi, 3.f }, { Le, 5.f }, { Mo, 3.f } }, TEXT("天氣很好，心情也跟著舒坦。")));
             }
             return V;

@@ -27,7 +27,7 @@ public:
     float GetSunAffinity(FName Element) const;                             // 天上與該元素相符的太陽強度（0～約 1 顆）
     bool  IsConjunction() const { return Current.bConjunction; }              // 七曜連珠（光元素奇景）
     float GetNightEffect(FName Stat) const;                                 // 今晚星恩／詛咒對某項（skill_exp、attack、move_speed、luck…）的加成比例（玩法端讀這個）
-    float GetMonsterPowerMul() const { return Celestial::MonsterPowerMul(Current); }   // 魔神夜 ×1.2
+    float GetMonsterPowerMul() const { return Celestial::MonsterPowerMul(Table, Current); }   // 魔神夜 ×1.2
     FString GetMoonName() const { return UTF8_TO_TCHAR(Table.Moon.Name.c_str()); }
     FName GetTonightGodId() const;                                         // 今晚主星座的神明 Id（白天＝上一個夜晚／下一個夜晚的主神；None＝沒有資料）
     FName GetMoonPhaseId() const { return FName(UTF8_TO_TCHAR(Celestial::PhaseId(Current.Moon.PhaseIdx))); }

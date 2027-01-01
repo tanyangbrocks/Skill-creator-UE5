@@ -51,7 +51,7 @@ const FDropTableDef* FDropTableRegistry::Find(FName Id)
     return nullptr;
 }
 
-TArray<FRolledDrop> FDropTableRegistry::Roll(FName TableId, FRandomStream& Rng)
+TArray<FRolledDrop> FDropTableRegistry::Roll(FName TableId, FRandomStream& Rng, float CommonMul, float RareMul, float RareThreshold)
 {
     TArray<FRolledDrop> Out;
     const FDropTableDef* T = Find(TableId);
@@ -59,7 +59,8 @@ TArray<FRolledDrop> FDropTableRegistry::Roll(FName TableId, FRandomStream& Rng)
     for (const FDropEntry& E : T->Entries)
     {
         if (E.Item == EItemId::None || E.MaxCount <= 0) continue;
-        if (E.Chance < 1.f && Rng.FRand() >= E.Chance) continue;
+        const float Eff = FMath::Clamp(E.Chance * FMath::Max(0.f, E.Chance <= RareThreshold ? RareMul : CommonMul), 0.f, 1.f);
+        if (Eff < 1.f && Rng.FRand() >= Eff) continue;
         const int32 Lo = FMath::Max(1, E.MinCount), Hi = FMath::Max(Lo, E.MaxCount);
         FRolledDrop R; R.Item = E.Item; R.Count = Rng.RandRange(Lo, Hi);
         Out.Add(R);

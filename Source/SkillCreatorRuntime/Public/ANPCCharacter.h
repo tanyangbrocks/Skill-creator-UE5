@@ -280,7 +280,7 @@ public:
     // ── 互動選單的社交動作（2026-12-27；docs/設定-貨幣與交易.md §十二）──────────────────
     // 好感度：用 Stats.Affection 當「這個 NPC 對玩家的好感」（每個 NPC 一個值）
     float GetAffection() const { return Stats.Affection; }
-    void  AddAffection(float Delta) { Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f); }
+    void  AddAffection(float Delta);   // 增加的好感受星恩「魅惑之夜」與詛咒「背叛之夜」影響（定義在 .cpp）
     int32 GetNpcLevel() const { return GetSpellLevel(); }   // NPC 等級：身份優先，查不到用行為資料
     int64 GetGameDay() const;
     // 顯示名字：【身份】名字（身份＝子類名稱；任何情況下都有名字，沒有 LLM 身份時用隨機組合）

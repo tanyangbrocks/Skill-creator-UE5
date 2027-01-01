@@ -5,6 +5,7 @@
 #include "EmotionHooks.h"
 #include "ActivityHooks.h"
 #include "UWeatherSubsystem.h"
+#include "CelestialFx.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -700,7 +701,9 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
             if (FCurrencyRegistry::IsCoin(S.ItemId))   // 貨幣進錢袋，不占背包格（放不下的部分掉回腳邊）
             {
-                const int32 Left = WalletComp ? WalletComp->AddCoins(S.ItemId, S.Count) : S.Count;
+                FRandomStream GoldRng(FMath::Rand());
+                const int32 GoldCount = CelestialFx::ScaleCount(S.Count, CelestialFx::Mul(this, TEXT("gold_gain")), GoldRng);   // 星恩：財運亨通
+                const int32 Left = WalletComp ? WalletComp->AddCoins(S.ItemId, GoldCount) : GoldCount;
                 if (Left > 0 && CachedVoxelWorld && CachedVoxelWorld->GetTileWorld())
                     DropMgr->SpawnDrop(S.ItemId, Left, WorldScale::WorldToTile(GetActorLocation(), CachedVoxelWorld->GetTileWorld()->Height));
                 continue;
@@ -1113,7 +1116,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         const float StatusSpeedPen = SpecialStatusComp ? SpecialStatusComp->TotalSpeedPenalty : 0.f;
         float WeatherMul = 1.f;   // 天氣：降雪、暴風雪、沙塵暴變慢（只有暴露在外才算；2027-01-01）
         if (UWorld* WWld = GetWorld()) if (const UWeatherSubsystem* WS = WWld->GetSubsystem<UWeatherSubsystem>()) WeatherMul = WS->GetMoveSpeedMul();
-        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul * WeatherMul);   // 情緒的移速修飾（2026-12-31）
+        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul * WeatherMul * CelestialFx::Mul(this, TEXT("move_speed")));   // 情緒的移速修飾（2026-12-31）
         GetCharacterMovement()->MaxWalkSpeed = FinalSpeed;
         // P-15: Slippery（腳下材質）→ 地面摩擦係數（8.0 = 預設急停；0 = 完全無摩擦）
         GetCharacterMovement()->GroundFriction = 8.f * (1.f - FloorData.Slippery);
@@ -1142,6 +1145,7 @@ FManaSlot* ASkillCreatorCharacter::GetManaSlot(FName Key)
 
 void ASkillCreatorCharacter::GainXp(float Amount)
 {
+    Amount *= CelestialFx::Mul(this, TEXT("skill_exp"));   // 星恩：燈塔指引、究明垂象（2027-01-01）
     Xp += Amount;
     while (Xp >= (float)XpRequired(Level))
     {

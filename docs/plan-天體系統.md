@@ -73,7 +73,7 @@
 | C1 | `UCelestialSubsystem`（取樣、事件、`Celestial.Dump [天數]`）＋UE 自動測試 | ✅ 已寫、**未編譯** |
 | C2 | 設定集「天體系統」分頁（資料由 dump 程式產生） | ✅ |
 | C3 | 天空繪製：太陽圓盤（形狀／顏色）、月亮（月相遮罩、月色）、星座圖騰與星點（疊在 `ASkyController` 上） | 待做（要先定美術方向與素材） |
-| C4 | 玩法連動：元素親和、天氣權重、星恩與魔神詛咒、符文〔天體〕（讀今晚神明／太陽數／月相） | 待做（等你確認數值） |
+| C4 | 玩法連動：星恩與魔神夜 ✅ 已接（未編譯，見 §六-B）；元素親和、天氣權重、符文〔天體〕（讀今晚神明／太陽數／月相） | 星恩魔神夜已接；其餘待做 |
 | C5 | 進階：日食月食、潮汐、星座占卜、星能（設定集〈星能〉） | 待想 |
 
 ## 六-A、你 2027-01-01 的回覆與落實【已定】
@@ -84,6 +84,29 @@
 5. 星恩做：13 項效果表（資料 `FTable::Effects`）；主星座全效果、伴星座半效果；垂象夜諦紫辰經驗 +20%。`GetNightEffect(項目)` 已提供，**尚未接進戰鬥／掉落／經驗／移速**（C4）。
 6. 月亮由我想：名字〈**映月**〉，設定見資料 `Moon.Lore`（眾神投向人間的鏡子，誰的星座當空就映出誰的顏色）。
 7. 天空繪製這批不做，之後要有美術。
+
+## 六-B、星恩與魔神夜接進玩法（2027-01-01，未編譯）
+工具：`Source/SkillCreatorRuntime/Public/CelestialFx.h`（`Night(項目)`、`Mul(項目)`、`IsLocalPlayer`、`ScaleCount`）。項目 → 接線位置：
+| 項目 | 星恩／詛咒 | 接在哪 |
+|------|-----------|--------|
+| skill_exp | 燈塔指引 +10%、究明垂象 +20% | `ASkillCreatorCharacter::GainXp`（所有經驗來源） |
+| attack | 戰意高昂 +5% | `USpellCaster::DealModdedDamage`（只有玩家施放） |
+| move_speed | 自由之風 +5% | 玩家 `MaxWalkSpeed` 計算 |
+| gather_drop | 豐饒祝福 +10% | 採礦掉落（`UDroppedItemManager::SpawnForReason` 的採礦）、採集（`AForageEntity`） |
+| gold_gain | 財運亨通 +10% | 撿錢幣進錢袋（`ASkillCreatorCharacter` 撿取） |
+| npc_favor | 魅惑之夜 +15%／背叛之夜 −20% | `ANPCCharacter::AddAffection`（只調整「增加」的好感） |
+| emotion_calm | 安寧之夜 | 情緒壓力源 `calm_night`（喜樂、平靜小幅加成；`EmotionData.cpp`） |
+| loot_drop／common_drop／rare_drop | 狩獵順遂 +10%；貪婪之夜 稀有 +25%／普通 −15% | `FDropTableRegistry::Roll` 新增機率倍率參數（Chance ≤ 0.2 視為稀有）；`AEnemyManager` 敵人掉落 |
+| luck | 幸運骰子 +10% | 暴擊率 +5%（`FCombatResolver`，只有玩家攻擊）；稀有掉落機率 ×1.1 |
+| hunger_rate | 暴食之夜 +50% | `UCharacterStateComponent` 飢餓消耗 |
+| kill_heal | 暴食之夜 3% | `AEnemyManager` 擊殺時玩家回復最大生命 3% |
+| poison_dmg | 背叛之夜 +20% | `USpellCaster`（毒元素技能，只有玩家） |
+| mob_power | 魔神夜 ×1.2 | `FCombatResolver::EmotionDefended`：玩家受到的傷害 ×1.2（不改怪物血量；玩家自傷、摔傷也會被放大，屬已知簡化） |
+- 主星座全效果、伴星座半效果；白天一律 0。
+- 已知簡化：寶箱掉落、NPC 死亡掉落不受貪婪之夜影響；怪物強度是「玩家受傷 ×1.2」，不改怪物自身數值。
+
+## 六-C、美術交付
+已整理給 GPT 的設定檔 `docs/給GPT-天體系統美術.md`（七顆太陽、映月、13 星座的形狀、顏色、星點座標、任務 CEL-0～4、驗收標準）；`asset/inbox/gpt/QUEUE.md` 已新增 CEL-0～4（待做）。
 
 ## 六、【待決定】清單（上面 1～7 已回覆；此為原題）
 1. 11 種元素只有 7 顆太陽：冰、光、暗、毒怎麼處理？（提案：光＝七日同在天上的「七曜連珠」罕見奇景；暗＝魔神夜；冰、毒由月亮與星座代表）

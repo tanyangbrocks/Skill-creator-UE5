@@ -57,7 +57,7 @@ namespace Celestial
     };
 
     // 星恩／詛咒：夜晚的效果（資料；Stat 是玩法端認的字串 Id，Value 是加成比例或倍率差，0.05＝+5%）
-    struct FEffectDef { std::string Id, Name, Desc, Stat; float Value = 0.f; };
+    struct FEffectDef { std::string Id, Name, Desc, Stat; float Value = 0.f; std::vector<std::pair<std::string, float>> Extra; };   // Extra＝同一個效果的附帶項目（詛咒的代價與獎勵）
 
     struct FTable
     {
@@ -252,13 +252,13 @@ namespace Celestial
     {
         if (!S.bNight) return 0.f;
         float V = 0.f;
-        auto Add = [&](int God, float W) { if (God < 0) return; const FEffectDef* E = T.FindEffect(T.Gods[size_t(God)].Blessing); if (E && E->Stat == Stat) V += E->Value * W; };
+        auto Add = [&](int God, float W) { if (God < 0) return; const FEffectDef* E = T.FindEffect(T.Gods[size_t(God)].Blessing); if (!E) return; if (E->Stat == Stat) V += E->Value * W; for (const auto& X : E->Extra) if (X.first == Stat) V += X.second * W; };
         Add(S.MainGod, 1.f); Add(S.CompanionPrev, 0.5f); Add(S.CompanionNext, 0.5f);
         return V;
     }
 
     // 魔神夜怪物強度倍率（其他夜晚與白天 1）【我補的】
-    inline float MonsterPowerMul(const FSample& S) { return (S.bNight && S.bDemonNight) ? 1.2f : 1.f; }
+    inline float MonsterPowerMul(const FTable& T, const FSample& S) { return 1.f + NightEffectValue(T, S, "mob_power"); }
 
     // ── 預設資料表（七顆太陽＋十位主神＋三位魔神的星座；名稱與所有數值【我補的、待你調整】）──
     inline FTable DefaultTable()
@@ -320,7 +320,7 @@ namespace Celestial
         T.Moon.FullMoonGodId = "god_dizichen";
         T.Moon.Name = "映月";
         T.Moon.Lore = "異世界唯一的月亮，據說是眾神投向人間的鏡子：誰的星座當空，它就映出誰的顏色。月相忽快忽慢（月行疾遲），古人說那是諸神在輪流撥弄它。新月夜它隱沒，魔神的星座無人遮擋；滿月夜它圓滿，諦紫辰垂象。";
-        auto Fx = [&](const char* Id, const char* Name, const char* Stat, float V, const char* Desc) { T.Effects.push_back({ Id, Name, Desc, Stat, V }); };
+        auto Fx = [&](const char* Id, const char* Name, const char* Stat, float V, const char* Desc, std::vector<std::pair<std::string, float>> Extra = {}) { FEffectDef E; E.Id = Id; E.Name = Name; E.Desc = Desc; E.Stat = Stat; E.Value = V; E.Extra = std::move(Extra); T.Effects.push_back(std::move(E)); };
         // 星恩：主星座全效果、伴星座半效果，持續整夜。數值【我補的，待實測】
         Fx("bless_skill_exp", "燈塔指引", "skill_exp", 0.10f, "技能（職業）經驗 +10%");
         Fx("bless_attack", "戰意高昂", "attack", 0.05f, "攻擊力 +5%");
@@ -331,11 +331,11 @@ namespace Celestial
         Fx("bless_calm", "安寧之夜", "emotion_calm", 0.10f, "負面情緒累積 −10%");
         Fx("bless_drop", "狩獵順遂", "loot_drop", 0.10f, "怪物掉落率 +10%");
         Fx("bless_insight", "究明垂象", "skill_exp", 0.20f, "技能經驗 +20%（垂象夜，月光最亮）");
-        Fx("bless_luck", "幸運骰子", "luck", 0.10f, "幸運（暴擊與稀有掉落判定）+10%");
+        Fx("bless_luck", "幸運骰子", "luck", 0.10f, "幸運 +10%（暴擊率 +5%、稀有掉落機率 ×1.1）");
         // 魔神詛咒（魔神夜：風險與獎勵並存；怪物強化另由 mob_power 提供）
-        Fx("curse_greed", "貪婪之夜", "rare_drop", 0.25f, "稀有掉落 +25%，但普通掉落 −15%，怪物強度 +20%");
-        Fx("curse_hunger", "暴食之夜", "hunger_rate", 0.50f, "飢餓速度 +50%，怪物強度 +20%，擊殺回復生命 +3%");
-        Fx("curse_betray", "背叛之夜", "npc_favor", -0.20f, "NPC 好感度獲得 −20%，怪物強度 +20%，毒系技能傷害 +20%");
+        Fx("curse_greed", "貪婪之夜", "rare_drop", 0.25f, "稀有掉落 +25%，普通掉落 −15%，怪物強度 +20%", { { "common_drop", -0.15f }, { "mob_power", 0.20f } });
+        Fx("curse_hunger", "暴食之夜", "hunger_rate", 0.50f, "飢餓速度 +50%，擊殺回復最大生命 3%，怪物強度 +20%", { { "kill_heal", 0.03f }, { "mob_power", 0.20f } });
+        Fx("curse_betray", "背叛之夜", "npc_favor", -0.20f, "NPC 好感度獲得 −20%，毒系技能傷害 +20%，怪物強度 +20%", { { "poison_dmg", 0.20f }, { "mob_power", 0.20f } });
         return T;
     }
 }

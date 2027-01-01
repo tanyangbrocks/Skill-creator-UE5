@@ -1,4 +1,5 @@
 #include "AForageEntity.h"
+#include "CelestialFx.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "UDroppedItemManager.h"
@@ -50,9 +51,10 @@ void AForageEntity::Collect(APlayerController* Collector)
 {
     const FForageDef* Def = FForageRegistry::Find(ForageId);
     if (!bRipe || !Def) return;
+    FRandomStream ForageRng(FMath::Rand());
     if (UWorld* W = GetWorld())
         if (UDroppedItemManager* Mgr = W->GetSubsystem<UDroppedItemManager>())
-            Mgr->SpawnDrop(Def->DropItem, FMath::RandRange(FMath::Max(1, Def->MinCount), FMath::Max(Def->MinCount, Def->MaxCount)),
+            Mgr->SpawnDrop(Def->DropItem, CelestialFx::ScaleCount(FMath::RandRange(FMath::Max(1, Def->MinCount), FMath::Max(Def->MinCount, Def->MaxCount)), CelestialFx::Mul(this, TEXT("gather_drop")), ForageRng),
                            FGridPos(AnchorTile.X, AnchorTile.Y, AnchorTile.Z));
     bRipe = false; RegrowTimer = 0.f;
     ApplyRipeVisual();   // 不銷毀：留空叢，重生時間到再結果

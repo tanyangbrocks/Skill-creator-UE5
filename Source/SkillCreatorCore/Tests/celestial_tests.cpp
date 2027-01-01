@@ -111,7 +111,7 @@ int main()
             for (float H : { 21.f, 0.f, 2.f })
             {
                 FSample S = Query(T, At(D, H));
-                if (S.bDemonNight) { CHECK(SunAffinity(T, S, "Dark") >= 1.f); DarkSeen = true; CHECK(MonsterPowerMul(S) > 1.f); if (T.Gods[size_t(S.MainGod)].Id == "demon_beilaguida") { CHECK(SunAffinity(T, S, "Poison") >= 1.f); PoisonSeen = true; } else CHECK(SunAffinity(T, S, "Poison") == 0.f); }
+                if (S.bDemonNight) { CHECK(SunAffinity(T, S, "Dark") >= 1.f); DarkSeen = true; CHECK(MonsterPowerMul(T, S) > 1.19f); CHECK(NightEffectValue(T, S, "mob_power") > 0.19f); if (T.Gods[size_t(S.MainGod)].Id == "demon_beilaguida") { CHECK(SunAffinity(T, S, "Poison") >= 1.f); PoisonSeen = true; } else CHECK(SunAffinity(T, S, "Poison") == 0.f); }
                 else { CHECK(SunAffinity(T, S, "Dark") == 0.f); }
                 if (SunAffinity(T, S, "Ice") > 0.2f) IceSeen = true;
             }
@@ -124,6 +124,12 @@ int main()
         if (!S.bFullMoonNight && !S.bDemonNight) CHECK(NightEffectValue(T, S, E->Stat) >= E->Value - 1e-6f);
         CHECK(NightEffectValue(T, Query(T, At(5, 12.f)), E->Stat) == 0.f);
     }
+    CHECK(MonsterPowerMul(T, Query(T, At(1, 12.f))) == 1.f);
+    // 魔神詛咒：代價與獎勵都查得到
+    for (int64_t D = 0; D < 200; ++D) { FSample S = Query(T, At(D, 22.f)); if (!S.bDemonNight) continue; const std::string& Id = T.Gods[size_t(S.MainGod)].Id;
+        if (Id == "demon_gulewiks") CHECK(NightEffectValue(T, S, "rare_drop") > 0.2f && NightEffectValue(T, S, "common_drop") < -0.1f);
+        if (Id == "demon_baloukusi") CHECK(NightEffectValue(T, S, "hunger_rate") > 0.4f && NightEffectValue(T, S, "kill_heal") > 0.02f);
+        if (Id == "demon_beilaguida") CHECK(NightEffectValue(T, S, "npc_favor") < -0.1f && NightEffectValue(T, S, "poison_dmg") > 0.1f); }
     std::printf("celestial tests: %d passed, %d failed\n", Passes, Fails);
     return Fails ? 1 : 0;
 }

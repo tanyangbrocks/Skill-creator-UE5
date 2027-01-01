@@ -56,6 +56,7 @@
 
 // 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
 #include "SpellHost/SpellHost.h"
+#include "CelestialFx.h"
 using SpellHost::GridToVec;
 using SpellHost::VecToGrid;
 
@@ -1481,6 +1482,12 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                                     const FDamageHitLocation& Hit, const FSpellMods& M)
 {
+    // 星恩／魔神夜（2027-01-01）：只給玩家自己施放的技能——戰意高昂 +攻擊；背叛之夜 +毒系傷害
+    if (CelestialFx::IsLocalPlayer(GetOwner()))
+    {
+        Dmg *= CelestialFx::Mul(this, TEXT("attack"));
+        if (Elem == ESkillElementType::Poison) Dmg *= CelestialFx::Mul(this, TEXT("poison_dmg"));
+    }
     // 節拍加成（2027-01-01）：依施法者目前的連續準拍數加成（沒有這個刻印＝不動）
     if (M.BeatBonusPct > 0.f)
         if (ISpellCasterHost* BHost = GetHost())

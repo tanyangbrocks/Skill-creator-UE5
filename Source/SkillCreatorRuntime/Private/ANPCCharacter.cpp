@@ -1,4 +1,11 @@
 #include "ANPCCharacter.h"
+#include "CelestialFx.h"
+
+void ANPCCharacter::AddAffection(float Delta)
+{
+    if (Delta > 0.f) Delta *= CelestialFx::Mul(this, TEXT("npc_favor"));   // 只調整「獲得」的好感（魅惑之夜 +15%；背叛之夜 −20%）
+    Stats.Affection = FMath::Clamp(Stats.Affection + Delta, -100.f, 100.f);
+}
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "EmotionHooks.h"
