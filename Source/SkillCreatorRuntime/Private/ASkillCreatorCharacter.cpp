@@ -956,7 +956,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     if (auto* GI = GetWorld()->GetGameInstance())
         if (auto* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
         {
-            Sub->OnPlayerTookDamage();
+            Sub->OnPlayerTookDamage(Final);
             Sub->OnHit.Broadcast(GetPosition(), Final, true);
         }
 

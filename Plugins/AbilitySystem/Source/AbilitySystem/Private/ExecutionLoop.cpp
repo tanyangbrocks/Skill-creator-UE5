@@ -644,6 +644,8 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                 FRuneValue V;
                 if (A->RuneId == FName(TEXT("rune_cast_time")))
                     V = FRuneValue::Num(Ctx.ElapsedSeconds);   // 引擎自己的資料，不必問遊戲端
+                else if (A->RuneId == FName(TEXT("rune_anchor")))
+                    V = FRuneValue::Vec(Ctx.LastAnchorPoint.IsSet() ? *Ctx.LastAnchorPoint : FVector::ZeroVector);   // 最近一次設錨點的位置
                 else if (Ctx.RuneQueryFn)
                 {
                     FRuneQuery Q;
@@ -1471,6 +1473,11 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FSnapshotArgs* A = Instr.Payload.GetPtr<FSnapshotArgs>();
             if (Ctx.AnchorAction)
                 Ctx.AnchorAction(A ? FMath::RoundToInt(ResolveNum(A->Radius, Ctx)) : 10);
+            if (Ctx.SelfEntityIdFn && Ctx.EntityByIdFn)   // 順便記下錨點的座標（以施法者當時的位置為準），給「錨點」符文用
+            {
+                const TOptional<FEntityInfo> Me = Ctx.EntityByIdFn(Ctx.SelfEntityIdFn());
+                if (Me.IsSet()) Ctx.LastAnchorPoint = Me->Position;
+            }
             ++Ctx.PC;
             break;
         }

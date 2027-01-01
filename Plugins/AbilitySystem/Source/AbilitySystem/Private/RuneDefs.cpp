@@ -70,7 +70,7 @@ void RuneDefs::Append(TArray<FEngraveDef>& D)
 
     // ── 座標型 ───────────────────────────────────────────────────
     D.Add(Rune(TEXT("rune_aim_point"), TEXT("準心命中點"), ESlotType::Vector, { Lit(TEXT("max_dist"), 30.f) }));
-    D.Add(Rune(TEXT("rune_anchor"), TEXT("錨點"), ESlotType::Vector, { Txt(TEXT("name")) }));
+    D.Add(Rune(TEXT("rune_anchor"), TEXT("錨點"), ESlotType::Vector, {}));   // 最近一次「設錨點」時施法者所在的位置（沒設過＝0,0,0）
 
     // ── 條件型 ───────────────────────────────────────────────────
     D.Add(Rune(TEXT("rune_flag"), TEXT("狀態旗標"), ESlotType::Condition, { Subj(), Opt(TEXT("flag"), Names({ TEXT("air"), TEXT("water"), TEXT("ground"), TEXT("day"), TEXT("night") })), Nth, Radius }));

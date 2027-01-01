@@ -115,6 +115,7 @@ public:
     float WaitRemaining       = 0.f;
     int32 WaitFramesRemaining = 0;
     float MpConsumed          = 0.f;
+    TOptional<FVector> LastAnchorPoint;   // 最近一次「設錨點」時施法者的位置（技能符文「錨點」讀它；沒設過＝空）
     double ElapsedSeconds     = 0.0;   // 這次執行從開始累計的秒數（技能已執行秒數符文讀它；Step 每次累加 DeltaTime）
     int32 LoopcastIndex       = 0;
 

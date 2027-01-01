@@ -108,7 +108,7 @@ namespace SkEd
 			{ "rune_random", "隨機數", 'n', "min,max", "" },
 			// 座標
 			{ "rune_aim_point", "準心命中點", 'v', "max_dist", "" },
-			{ "rune_anchor", "錨點", 'v', "name", "name" },
+			{ "rune_anchor", "錨點", 'v', "", "" },
 			// 條件
 			{ "rune_flag", "狀態旗標", 'b', "subject,nth,radius,flag", "" },
 			{ "rune_status", "實體狀態", 'b', "subject,nth,radius,status,mode", "status" },

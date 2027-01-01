@@ -37,6 +37,8 @@ public:
     // ── 本幀事件 ──────────────────────────────────────────────────
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     bool bTookDamageThisFrame = false;
+    // 本幀受到的傷害量（技能符文「本幀受傷量」讀它；每幀 Advance 歸零）
+    float DamageTakenThisFrame = 0.f;
 
     // ── 事件委派 ──────────────────────────────────────────────────
     UPROPERTY(BlueprintAssignable, Category="Combat")
@@ -50,7 +52,7 @@ public:
     void OnPlayerDealtDamage(float Amount);
 
     UFUNCTION(BlueprintCallable, Category="Combat")
-    void OnPlayerTookDamage();
+    void OnPlayerTookDamage(float Amount = 0.f);
 
     UFUNCTION(BlueprintCallable, Category="Combat")
     void OnEnemyKilled();

@@ -14,10 +14,11 @@ void UCombatStateSubsystem::OnPlayerDealtDamage(float Amount)
     IdleTimer = 0.f;
 }
 
-void UCombatStateSubsystem::OnPlayerTookDamage()
+void UCombatStateSubsystem::OnPlayerTookDamage(float Amount)
 {
     EnterCombat();
     bTookDamageThisFrame = true;
+    DamageTakenThisFrame += FMath::Max(0.f, Amount);
     IdleTimer = 0.f;
 }
 
@@ -29,6 +30,7 @@ void UCombatStateSubsystem::OnEnemyKilled()
 void UCombatStateSubsystem::Advance(float DeltaTime)
 {
     bTookDamageThisFrame = false;
+    DamageTakenThisFrame = 0.f;
     if (!bInCombat) return;
     IdleTimer += DeltaTime;
     if (IdleTimer >= OutOfCombatTimeout) ExitCombat();
@@ -42,6 +44,7 @@ void UCombatStateSubsystem::Reset()
     DamageDealt          = 0.f;
     KillCount            = 0;
     bTookDamageThisFrame = false;
+    DamageTakenThisFrame = 0.f;
     IdleTimer            = 0.f;
     // NextBattleId 不重置，保持跨局唯一性
 }

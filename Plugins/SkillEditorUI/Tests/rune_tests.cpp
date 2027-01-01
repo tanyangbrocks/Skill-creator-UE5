@@ -11,7 +11,7 @@ int main()
 		CHECK(TypeOf(MakeRune("rune_emotion", {{"emotion","anger"}}).get()) == 'n');
 		CHECK(TypeOf(MakeRune("rune_flag").get()) == 'b');
 		CHECK(TypeOf(MakeRune("rune_eye_enemy").get()) == 'e');
-		CHECK(TypeOf(MakeRune("rune_anchor", {{"name","a"}}).get()) == 'v');
+		CHECK(TypeOf(MakeRune("rune_anchor").get()) == 'v');
 		CHECK(TypeOf(MakeRune("rune_attr", {{"subject","self"},{"attr","hp"}}).get()) == 'n');
 		CHECK(TypeOf(MakeRune("rune_attr", {{"subject","self"},{"attr","pos"}}).get()) == 'v');
 	}

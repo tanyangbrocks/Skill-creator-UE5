@@ -22,6 +22,8 @@
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "ActivityHooks.h"
+#include "UCombatStateSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "EntityActionLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -265,6 +267,18 @@ namespace
         return FRuneValue::Bool(Activity::FEntityActionLog::Get().Did(A->GetUniqueID(), Q.Arg1, ActivityHooks::NowSeconds(Env.World.Get()), 0.3f));
     }
 
+    // 本幀受傷量：目前只有玩家自己的傷害有統計（UCombatStateSubsystem）；其他施法者讀 0
+    FRuneValue HurtAmount(const FRuneQuery&, const FSpellHostEnv& Env)
+    {
+        ISpellCasterHost* Host = Env.GetHost();
+        UWorld* W = Env.World.Get();
+        if (!Host || !W || !Cast<ASkillCreatorCharacter>(Host->HostActor())) return FRuneValue::Num(0.0);
+        if (UGameInstance* GI = W->GetGameInstance())
+            if (const UCombatStateSubsystem* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
+                return FRuneValue::Num(Sub->DamageTakenThisFrame);
+        return FRuneValue::Num(0.0);
+    }
+
     // 能量剩餘：目前所有 MP 統一叫魔力，還沒有能量類別，先回傳施法者的總 MP（之後接能量類別）
     FRuneValue Energy(const FRuneQuery&, const FSpellHostEnv& Env)
     {
@@ -283,7 +297,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_same"), Same);              R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
     }
 }
 
