@@ -7,6 +7,7 @@ import_generated_anims.py — 把腳本生成的動作 FBX（asset/3d/generated_
 【未在 UE 實跑】Blender 端（匯出、重新匯入比對）已實測；UE 匯入選項沿用 import_assets.py 已驗證過的 Mixamo 動畫匯入設定。
 """
 import glob
+import json
 import os
 
 import unreal
@@ -19,6 +20,20 @@ root = unreal.Paths.project_dir()
 src_dir = os.path.normpath(os.path.join(root, 'asset', '3d', 'generated_anim'))
 files = sorted(glob.glob(os.path.join(src_dir, 'AS_*.fbx')))
 print('[GenAnim] 來源資料夾 %s，找到 %d 個' % (src_dir, len(files)))
+
+# Mixamo 動作（scripts/anim/sync_mixamo_actions.py 複製進 asset/3d/action/mixamo，清單在 docs/素材記錄/動作素材紀錄.json）：
+# 資產名 AS_<anim_key>；目前一律全匯入（513 個）。。
+mixamo_rec = os.path.join(root, 'docs', '素材記錄', '動作素材紀錄.json')
+names = {}   # FBX 完整路徑 → 資產名
+for f in files:
+    names[f] = os.path.splitext(os.path.basename(f))[0]
+if os.path.exists(mixamo_rec):
+    for c in json.load(open(mixamo_rec, encoding='utf-8'))['clips']:
+        f = os.path.normpath(os.path.join(root, c['file']))
+        if os.path.exists(f):
+            names[f] = 'AS_' + c['anim_key']
+    files = sorted(names)
+    print('[GenAnim] 加上 Mixamo 紀錄後共 %d 個' % len(files))
 
 skeleton = None
 if unreal.EditorAssetLibrary.does_asset_exist(MESH_PATH):
@@ -33,7 +48,7 @@ print('[GenAnim] 骨架 %s' % skeleton.get_path_name())
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 tasks = []
 for fbx in files:
-    name = os.path.splitext(os.path.basename(fbx))[0]   # AS_<代號>
+    name = names[fbx]   # AS_<代號>
     t = unreal.AssetImportTask()
     t.set_editor_property('filename', fbx)
     t.set_editor_property('destination_path', ANIM_DIR)
@@ -57,7 +72,7 @@ if tasks:
 
 ok, bad = [], []
 for fbx in files:
-    name = os.path.splitext(os.path.basename(fbx))[0]
+    name = names[fbx]
     path = '%s/%s' % (ANIM_DIR, name)
     (ok if unreal.EditorAssetLibrary.does_asset_exist(path) else bad).append(name)
 print('Result: 動作匯入 成功 %d：%s；失敗 %d：%s' % (len(ok), ', '.join(ok), len(bad), ', '.join(bad)))
