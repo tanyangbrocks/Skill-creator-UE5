@@ -1,6 +1,6 @@
 # 音訊登記表與播放系統計畫（音樂層＋音效層）
 
-建立日期：2026-12-29　狀態：第一步實作中（見 §七）
+建立日期：2026-12-29　狀態：第一步實作中（見 §七）；音樂層（播放清單、開場接循環、音樂導演、各情境觸發）2027-01-02 已寫並 commit，見 §十一，尚未實聽
 
 ## 一、現況（2026-12-29 查過原始碼與計畫檔）
 
@@ -65,17 +65,17 @@
 **第一步（本次）：查表播放＋四個匯流排＋匯入工具**
 
 - [x] 計畫檔
-- [ ] `USoundRegistry`、`UAudioSubsystem`、主控台指令
-- [ ] `scripts/mp3_to_wav.py`：用 ffmpeg（已裝在 `C:\Program Files\FFMPEG`）把 `asset/audio/` 下的 mp3 轉成 wav，不刪原檔
-- [ ] `scripts/make_sound_registry.py`：掃 `asset/audio/<sfx|music|ambient|ui>/*.wav`，匯入到 `/Game/Audio/<匯流排>/`，建立或更新 `DA_SoundRegistry`，可重複執行
-- [ ] `DefaultGame.ini` 加 `/Game/Audio` AlwaysCook
-- [ ] Build 0 錯誤 0 警告；遊戲內用主控台指令實際聽過才算完成（佔位音檔放進來之後）
+- [x] `USoundRegistry`、`UAudioSubsystem`、主控台指令
+- [x] `scripts/mp3_to_wav.py`：用 ffmpeg（已裝在 `C:\Program Files\FFMPEG`）把 `asset/audio/` 下的 mp3 轉成 wav，不刪原檔
+- [x] `scripts/make_sound_registry.py`：掃 `asset/audio/<sfx|music|ambient|ui>/*.wav`，匯入到 `/Game/Audio/<匯流排>/`，建立或更新 `DA_SoundRegistry`，可重複執行
+- [x] `DefaultGame.ini` 加 `/Game/Audio` AlwaysCook
+- [ ] Build 0 錯誤 0 警告（音樂層加入前曾通過一次，之後新增的程式尚未重新編譯）；遊戲內實際聽過才算完成（尚未聽過）
 
 **第二步：接地形事件**：挖、放置、踩踏，依 `EMaterialType` 查事件 Id（`FMaterialData` 加三個事件 Id 欄位，先只做石、土、木、沙四類通用音，其餘落到預設）。
 
 **第三步：接技能事件**：`FEffectEntry` 的 `HitSound` 改成事件 Id，另加施放、命中、結束。
 
-**第四步：音樂情境切換**（探索、戰鬥、選單）、環境音、設定面板的音量滑桿（四條加主音量）。
+**第四步：音樂情境切換**（探索、戰鬥、選單）、環境音、設定面板的音量滑桿（四條加主音量）。其中選單、標題、世界（日夜、地下、城邦、海邊）、T 面板、技能編輯器的切換已在 2027-01-02 完成，見 §十一；戰鬥音樂、環境音、音量滑桿尚未做。
 
 **之後再決定**：戰鬥時壓低音樂（閃避）、洞穴低通、3D 衰減預設值、資源包掛載音訊。
 
@@ -98,3 +98,66 @@
 2. `UAudioComponent::SoundClassOverride`、`USoundWave` 的 Looping／Streaming 屬性名稱在 5.9 要以引擎原始碼為準，Python 設定失敗時腳本會印出警告，不中斷。
 3. wav 是否進 git（§八）。
 4. BGM 的無縫循環要實際聽過才算，不能只看轉檔成功。
+
+## 十一、音樂層（2027-01-02 實作）
+
+### 11.1 曲目與事件 Id
+
+全部是使用者提供的 GPT 生成曲目（授權待確認）。音檔放 `asset/audio/music/`，被 `.gitignore` 擋（只在電腦端磁碟，§八）。
+
+- `Music.Title`：標題畫面。整檔循環 160 秒；另有開場 5.5 秒。
+- `Music.Menu.Character`：建立角色、選角色。備用資料夾的 UnfinishedWorld，120 秒，單檔循環。
+- `Music.Menu.World`：建立世界、選世界。備用資料夾的 Epic_Loop_v3，154.5 秒，單檔循環。
+- `Music.Grassland.Day`：白天草原。兩首各 60 秒（`_01`、`_02`），播放清單輪播。
+- `Music.Grassland.Night`：夜晚草原。120 秒，單檔循環。
+- `Music.Underground`：地下。60 秒，單檔循環。
+- `Music.Village`：城邦。開場 2.857 秒、循環 168.533 秒（44.1 kHz）。
+- `Music.SeasideNight`：夜晚海邊（月潮之下）。開場 5.6 秒、循環 170.4 秒。
+- `Music.TPanel`：T 面板（靈識迴路）。開場 4.56 秒、循環 171.44 秒。
+- `Music.SkillEditor`：技能編輯器。開場 2.223 秒、循環 175.567 秒（44.1 kHz）。
+
+尚未使用：備用資料夾的 Title_Epic_Loop v2、v4、take-1；腳步聲 `FFG002`（戶外）、`FFW003`（室內）兩個 96 kHz 音效還沒匯入。
+
+### 11.2 播放清單（`FSoundEntry::bPlaylist`）
+
+- `Sounds` 依序播放，每首不循環，播完接下一首，最後一首接回第一首，所以整體無限輪播；換曲有 1.5 秒淡入淡出。`bPlaylist` 為 false 時 `Sounds` 仍是隨機變體。
+- `UAudioSubsystem::OnMusicFinished` 只處理目前的音樂元件，被停掉或淡出的元件不會觸發換曲。
+- 匯入腳本的 `PLAYLIST_IDS`（目前只有 `Music.Grassland.Day`）列出清單 Id；清單內的音檔匯入時關閉 looping，其他音樂與環境音 looping 開啟。清單音檔若被設成循環，log 會警告。
+
+### 11.3 開場接循環（`FSoundEntry::IntroSound`）
+
+GPT 的「有開場版」是「開場＋循環區」的單一音檔，UE 的音檔不支援只循環後段，所以拆成兩個檔：
+
+- 開場檔 `<Id>.Intro.wav`：有開場版的前段（樣本數＝循環起點）；循環檔 `<Id>.wav`：純循環版整檔。已逐樣本驗證「有開場版的後段＝純循環版」，所以兩檔相接等於原曲。
+- 匯入腳本把 `<Id>.Intro.wav` 掛到 `<Id>` 的 `IntroSound`，不另成事件；開場檔不循環。
+- 播放用 Quartz 時鐘（`UAudioSubsystem::StartIntroThenLoop`）：拍號 1/4，tick＝開場長度÷8，所以一小節剛好等於開場長度；開場在時鐘啟動時播，循環版排在下一小節起點，由音訊執行緒在同一個樣本接上。Quartz 不可用時退回只播循環版。
+- 需要 `AudioMixer` 模組依賴（`SkillCreatorRuntime.Build.cs`）。44.1 kHz 的兩首在 48 kHz 裝置上每 tick 樣本數為小數，接縫要實聽。
+
+### 11.4 音樂導演（`UMusicDirectorSubsystem`）
+
+`UAudioSubsystem` 只負責照 Id 播放；「現在該播哪一首」由音樂導演決定。它是世界子系統，每 0.5 秒評估一次，只在該播的曲子改變時才呼叫 `PlayMusic`。優先序由高到低：
+
+1. 面板音樂：T 面板（`Music.TPanel`）、技能編輯器（`Music.SkillEditor`），後開的蓋過先開的。
+2. 所在結構：城邦（`CityState`）播 `Music.Village`；對應表在 `MusicForStructure`，要加別的結構只加一行。
+3. 地下：`UUndergroundSubsystem::IsUnderground()`（自帶遲滯與去彈跳）播 `Music.Underground`。
+4. 夜晚靠海：夜晚且靠海播 `Music.SeasideNight`。靠海＝玩家格本人與八個方向（半徑 15 公尺）任一點 `FWorldNoise::WaterDepth` 大於 0。
+5. 夜晚：`UGameClockSubsystem::IsDay()` 為 false 播 `Music.Grassland.Night`（白天為 04:30 至 19:30）。
+6. 白天：`Music.Grassland.Day`。
+
+- 結構與靠海的變化要穩定 2 秒才採用；剛進世界時直接採用現況。日夜與地下切換淡入 2.5～4 秒。
+- 世界音樂有兩個閘門：找得到 `AVoxelWorldActor`（還在選單就不管），且 `IsTerrainReady()` 為真（地形載入完成才換，載入期間維持選單音樂）。
+- 面板以 `PanelOn`／`PanelOff`（各帶面板名）疊加；關閉時還原成「當下該播的那首」，而不是開面板前的舊曲，所以開面板期間天亮或出地下也不會還原成過期的曲子。
+- 診斷 log 前綴 `[MusicDir]`：每次切換的前後 Id、面板數、目前播放，以及靠海、所在結構的變化。
+
+### 11.5 選單與載入的切換時機（`UGameFlowWidget`）
+
+- 標題畫面：`Music.Title`（`ASkillCreatorGameMode` 起手，無淡入）。
+- 按下「進入遊戲」的瞬間切 `Music.Menu.Character`；選好角色的瞬間切 `Music.Menu.World`；世界選擇返回選角時切回 `Music.Menu.Character`。都在按下按鈕時切，不等大轉場遮滿。`ShowScreen` 依畫面再補一次，所以取消、除錯跳頁等路徑也一致；同一首已在播會略過。
+- 進世界：整段轉場與載入維持 `Music.Menu.World`，地形載入完成後才由音樂導演換成當前地形的曲子。
+
+### 11.6 尚未驗證與未做
+
+- 全部音樂尚未在遊戲內實聽：各首循環接縫、開場接循環、清單輪播、切換淡入淡出、Quartz 排程都要實測。GPT 的交接文件也都註明自己沒聽過、UE 未驗。
+- 上一輪實測曾發現清單每首只播 1.3～2.7 秒就被回報播完（懷疑 `FadeIn` 對初始音量 0 的元件提早結束）；另一個工作階段已改成清單不用 `FadeIn`、改 `AdjustVolume` 漸入，並加了 `[AudioDiag]` 診斷，尚待下一輪實測確認。
+- 海邊只在夜晚；白天靠海仍播白天草原曲。被占領的城邦與自由的城邦目前播同一首。
+- 戰鬥音樂、環境音、音量滑桿、腳步聲等未做。

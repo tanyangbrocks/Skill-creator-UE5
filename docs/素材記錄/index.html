@@ -143,9 +143,10 @@ const PACKAGES = [["StyleA-FrameKit-R6-Phase1-v1", "素材", "未 commit 2027-01
 // <<AUTO:SCENERY>>
 const SCENERY = [["Rock_Small", "裝飾（群系散布）", "/Game/Decorations/SM_Rock_Small", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Mushroom_Red", "裝飾（群系散布）", "/Game/Decorations/SM_Mushroom_Red", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Cactus", "裝飾（群系散布）", "/Game/Decorations/SM_Cactus", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Crystal_Blue", "裝飾（群系散布）", "/Game/Decorations/SM_Crystal_Blue", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Weed_Grass", "裝飾（群系散布）", "/Game/Decorations/SM_Weed_Grass", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Chest", "可放置物／碎片", "/Game/Placed/SM_Chest", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Workbench", "可放置物／碎片", "/Game/Placed/SM_Workbench", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Furnace", "可放置物／碎片", "/Game/Placed/SM_Furnace", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Anvil", "可放置物／碎片", "/Game/Placed/SM_Anvil", "AI", "generate_scenery.py", "repo 內有 FBX"], ["Debris", "掉落碎片", "/Game/Placed/SM_Debris", "AI", "generate_scenery.py", "repo 內有 FBX"]];
 // <<END>>
+const AUDIO = [["Music.Title", "音樂", "Music.Title.Intro.wav（5.5 秒）＋Music.Title.wav（160 秒，48k）", "開場＋Quartz 接循環", "標題畫面；GameMode 起手、ShowScreen(標題)", "GPT 生成（使用者提供；授權待確認）：SkillCreator_Title_v5_Full"], ["Music.Menu.Character", "音樂", "Music.Menu.Character.wav（120 秒，48k）", "單檔循環", "按下「進入遊戲」瞬間；建立角色、選角色；世界選擇返回時切回", "GPT 生成（使用者提供；授權待確認）：Title_UnfinishedWorld_Trial01（備用資料夾）"], ["Music.Menu.World", "音樂", "Music.Menu.World.wav（154.5 秒，48k）", "單檔循環", "選好角色瞬間；建立世界、選世界；進世界載入期間維持", "GPT 生成（使用者提供；授權待確認）：Title_Epic_Loop_v3（備用資料夾）"], ["Music.Grassland.Day", "音樂", "Music.Grassland.Day_01.wav、_02.wav（各 60 秒，48k）", "播放清單輪播（bPlaylist）", "世界白天（音樂導演，地形載入完成後）", "GPT 生成（使用者提供；授權待確認）：Grassland_Sunny、Grassland_Day Trial01"], ["Music.Grassland.Night", "音樂", "Music.Grassland.Night.wav（120 秒，48k）", "單檔循環", "世界夜晚（IsDay 為 false）", "GPT 生成（使用者提供；授權待確認）：Grassland_Night_Trial01"], ["Music.Underground", "音樂", "Music.Underground.wav（60 秒，48k）", "單檔循環", "地下（UUndergroundSubsystem::IsUnderground）", "GPT 生成（使用者提供；授權待確認）：BGM_Trial01 地下層"], ["Music.Village", "音樂", "Music.Village.Intro.wav（2.857 秒）＋Music.Village.wav（168.533 秒），44.1k", "開場＋Quartz 接循環", "城邦（結構 CityState，穩定 2 秒）", "GPT 生成（使用者提供；授權待確認）：Village_v1_Full"], ["Music.SeasideNight", "音樂", "Music.SeasideNight.Intro.wav（5.6 秒）＋Music.SeasideNight.wav（170.4 秒），48k", "開場＋Quartz 接循環", "夜晚且靠海（水深取樣，穩定 2 秒）", "GPT 生成（使用者提供；授權待確認）：SeasideNight_MoonTide_v1_Full"], ["Music.TPanel", "音樂", "Music.TPanel.Intro.wav（4.56 秒）＋Music.TPanel.wav（171.44 秒），48k", "開場＋Quartz 接循環", "T 面板開啟（面板曲，最高優先）", "GPT 生成（使用者提供；授權待確認）：TPanel_InnerCircuit_v1_Full"], ["Music.SkillEditor", "音樂", "Music.SkillEditor.Intro.wav（2.223 秒）＋Music.SkillEditor.wav（175.567 秒），44.1k", "開場＋Quartz 接循環", "技能編輯器開啟（疊在 T 面板曲之上）", "GPT 生成（使用者提供；授權待確認）：SkillEditor_v2_1_Full"]];   // 手動維護（不在 AUTO 區塊內）：欄位＝事件 Id、匯流排、音檔、循環方式、觸發、來源
 // 全專案目前沒有的另外一類（先記著，之後需要再開分頁）
 const NOTES = [
- "音訊（音效、BGM）：asset/audio 目前是空的，程式裡也沒有播放聲音的呼叫；先不列進表格，需要時另開「音訊」分頁。",
+ "音訊（音效、BGM）：已有「音訊」分頁（音樂 10 個事件 Id，2027-01-02）；音效、環境音、介面音只有測試佔位，還沒有真實音檔。",
  "特效（Niagara）：目前只列在 3D 分頁的 M22；之後素材變多再獨立。",
  "地圖與 Blueprint（MainMap、BP_Enemy、BT_Enemy 等）不是美術素材，不列入。"
 ];
@@ -162,7 +163,7 @@ function count(rows){ const o = {AI:0,EXT:0,NONE:0,GEN:0,UNK:0}; rows.forEach(r 
 function renderNav(){
   const items = [["overview","總覽"],["models","3D 素材（" + MODELS.length + "）"],["sprites","2D 素材（" + SPRITES.length + "）"],
     ["items","物品逐項（" + ITEMS.length + "）"],["status","狀態圖示逐項（" + STATUS.length + "）"],["terrain","地形材質逐項（" + TERRAIN.length + "）"],
-    ["mobs","生物與場景模型（" + (MOBS.length + SCENERY.length) + "）"],["panel","技能面板素材"],["effects","特效（" + EFFECTS.length + "）"],["packages","GPT 素材包（" + PACKAGES.length + "）"],["howto","欄位說明與更新方式"]];
+    ["mobs","生物與場景模型（" + (MOBS.length + SCENERY.length) + "）"],["panel","技能面板素材"],["effects","特效（" + EFFECTS.length + "）"],["audio","音訊（" + AUDIO.length + "）"],["packages","GPT 素材包（" + PACKAGES.length + "）"],["howto","欄位說明與更新方式"]];
   $("#nav").innerHTML = items.map(([id,n]) => `<button data-t="${id}" class="${tab===id?"on":""}">${n}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; originFilter = "ALL"; subFilter = "ALL"; q = ""; render(); });
 }
@@ -250,6 +251,14 @@ function effectsTab(){
   <div class="scroll"><table><thead><tr><th>名稱</th><th>種類</th><th>建立腳本</th><th>程式引用</th><th>來源類型</th></tr></thead><tbody>` +
   f.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${pill(r[4])}</td></tr>`).join("") + `</tbody></table></div></div>`;
 }
+function audioTab(){
+  const f = AUDIO.filter(r => !q || r.join(" ").toLowerCase().includes(q));
+  return `<h2>音訊</h2><p class="note">音樂 BGM（2027-01-02）。檔案在 <code>asset/audio/music/</code>（被 .gitignore 擋，只在電腦端磁碟），由 <code>scripts/make_sound_registry.py</code> 匯入 <code>/Game/Audio/Music</code> 並填 <code>DA_SoundRegistry</code>；事件 Id 與設計見 <code>docs/plan-audio-registry.md</code> §十一。來源全部是使用者提供的 GPT 生成曲目，授權待確認；GPT 交接文件都註明自己未聽過、UE 未驗，遊戲內也都還沒實聽。開場檔是把「有開場版」前段切出，已逐樣本驗證其後段等於純循環版。</p>
+  <div class="card"><div class="tools"><input id="q" placeholder="搜尋" value="${esc(q)}"></div><p class="note">顯示 ${f.length} ／ ${AUDIO.length} 列。</p>
+  <div class="scroll"><table><thead><tr><th>事件 Id</th><th>匯流排</th><th>音檔</th><th>循環方式</th><th>觸發</th><th>來源</th></tr></thead><tbody>` +
+  f.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + `</tbody></table></div></div>
+  <div class="card"><h3>尚未匯入或使用</h3><ul><li>備用資料夾：Title_Epic_Loop v2（勝利區域或榮譽聖殿）、v4（邪惡博士的實驗基地）、take-1，還沒有用途。</li><li>腳步聲 FFG002 戶外、FFW003 室內（96 kHz，要先重新取樣），還沒匯入。</li><li>測試佔位：Music.Test、Ambient.Test、Sfx.Dig.Stone、Ui.Click，來源待確認。</li></ul></div>`;
+}
 function packagesTab(){
   const f = PACKAGES.filter(r => !q || r.join(" ").toLowerCase().includes(q));
   const unreg = PACKAGES.filter(r => r[1] === "未登記").length, chk = PACKAGES.filter(r => r[5] === "待核對").length;
@@ -294,6 +303,7 @@ function render(){
   else if (tab === "mobs") h = mobsTab();
   else if (tab === "panel") h = panelTab();
   else if (tab === "effects") h = effectsTab();
+  else if (tab === "audio") h = audioTab();
   else if (tab === "packages") h = packagesTab();
   else h = howto();
   $("#view").innerHTML = h;
