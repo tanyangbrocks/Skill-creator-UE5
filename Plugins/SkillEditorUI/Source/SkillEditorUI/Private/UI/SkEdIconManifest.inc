@@ -334,3 +334,5 @@
 	{ "rune:rune_mark", "SkEd_332" },
 	{ "rune:rune_weather", "SkEd_333" },
 	{ "rune:rune_weather_value", "SkEd_334" },
+	{ "rune:rune_depth_band", "SkEd_335" },
+	{ "rune:rune_depth_value", "SkEd_336" },

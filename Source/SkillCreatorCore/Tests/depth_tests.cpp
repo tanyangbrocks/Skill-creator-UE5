@@ -58,6 +58,13 @@ int main()
     // 8 世界高度不同比例照算
     { FReading R; R.BodyY = 200.f; R.WorldHeight = 400.f; R.SurfaceY = 100.f; R.UnitTiles = 10.f; R.bSkyExposed = false; FTracker K; double Now = 0; for (int i = 0; i < 30; ++i) { Now += 0.1; K.Update(T, R, Now); }
       CHECK(K.IsUnderground() && T.Bands[size_t(K.GetBand())].Id == "aquifer", "Y＝200／高度 400＝0.5 → 地下水層"); }
+    // 9 生成風格（資料）：各層有各自的洞穴與材質設定
+    { const FGenStyle& Sh = StyleAt(T, 0.10f); CHECK(T.SurfaceGraceUnits >= 2.f && Sh.Tunnel < 0.02f, "離地表 2 格內不挖洞（全部層）、淺層洞較少");
+      const FGenStyle& Aq = StyleAt(T, 0.50f); CHECK(Aq.FloodKind == 1 && Aq.FloodFrac > 0.5f, "地下水層：洞穴多半灌水");
+      const FGenStyle& Ca = StyleAt(T, 0.75f); CHECK(Ca.Wide < 0.7f && Ca.WideYScale < 0.5f, "地穴帶：大廳多而高");
+      const FGenStyle& De = StyleAt(T, 0.90f); CHECK(De.bAncientStone && De.FloodKind == 0, "深層帶：古岩、不灌水");
+      const FGenStyle& Co = StyleAt(T, 0.97f); CHECK(Co.bAncientStone && Co.FloodKind == 2, "核心：古岩、部分灌岩漿");
+      const FGenStyle& Out = StyleAt(T, 1.5f); CHECK(Out.Tunnel == 0.02f && Out.Wide == 0.75f && Out.FloodKind == 0, "查不到的層用舊版固定參數"); }
     std::printf("地下深度帶測試：%d 項通過，%d 項失敗\n", Pass, Fail);
     return Fail ? 1 : 0;
 }

@@ -13,9 +13,22 @@
 
 namespace Depth
 {
+    // 這一層的地形生成風格（資料；生成器只認欄位，不認識層的名字）：
+    //   洞穴＝兩個噪聲場的 a²+b² < Tunnel 是細長隧道、寬洞噪聲 > Wide 是大廳（WideYScale 愈小愈高）；
+    //   FloodFrac＝洞穴有多少比例被灌滿（FloodKind 1 水、2 岩漿）；
+    //   bAncientStone＝這層的石頭換成古岩；FungusDenom＝每幾格石頭有 1 格螢光菌（0＝沒有）。
+    struct FGenStyle
+    {
+        float Tunnel = 0.02f, Wide = 0.75f, WideYScale = 0.5f;
+        float FloodFrac = 0.f; int FloodKind = 0;
+        bool  bAncientStone = false;
+        int   FungusDenom = 500;
+    };
+
     struct FBandDef
     {
         std::string Id, Name;
+        FGenStyle Gen;
         float Min01 = 0.f, Max01 = 1.f;       // 世界高度的比例（Y 向下增大：0＝頂、1＝底）
         int   Priority = 0;                    // 範圍重疊時，優先序高的贏
         std::vector<std::string> Tags;
@@ -25,6 +38,7 @@ namespace Depth
     struct FTable
     {
         std::vector<FBandDef> Bands;
+        float SurfaceGraceUnits     = 2.f;     // 生成：離自然地表這麼多格以內所有層都不挖洞（以前 16% 的欄位在地表下 2 格內就碰到洞，挖一下就是洞）
         float UndergroundEnterUnits = 3.f;     // 低於自然地表這麼多格才算「在地下」（進入門檻）
         float UndergroundExitUnits  = 1.f;     // 回到離地表這麼近才算離開（遲滯）
         float BandMarginUnits       = 1.f;     // 換層遲滯：目前這層的範圍向外各放寬這麼多格
@@ -128,18 +142,40 @@ namespace Depth
         bool bChangedBand = false, bChangedUnderground = false;
     };
 
-    // 預設深度帶（依 docs/設定-生物群系與地形.md §9-4；範圍是【我補的，待確認】；資料之後可改成資料資產）
+    // 沒有落在任何層時用的風格（＝舊版生成的固定參數）
+    inline FGenStyle DefaultGenStyle() { return FGenStyle(); }
+    inline const FGenStyle& StyleAt(const FTable& T, float Frac)
+    {
+        static const FGenStyle Fallback;
+        const int I = BandAt(T, Frac);
+        return I >= 0 ? T.Bands[size_t(I)].Gen : Fallback;
+    }
+
+    // 預設深度帶（依 docs/設定-生物群系與地形.md §9-4；範圍與生成風格是【我補的；你 2027-01-01 決定「深度帶照你補的、生成也依層不同」】；資料之後可改成資料資產）
     inline FTable DefaultTable()
     {
         FTable T;
-        auto Add = [&](const char* Id, const char* Name, float A, float B, int P, std::vector<std::string> Tags)
-        { FBandDef D; D.Id = Id; D.Name = Name; D.Min01 = A; D.Max01 = B; D.Priority = P; D.Tags = std::move(Tags); T.Bands.push_back(std::move(D)); };
-        Add("shallow",  "淺層地下", 0.00f, 0.35f, 0, { "shallow" });
-        Add("mine",     "礦坑帶",   0.35f, 0.65f, 1, { "mine", "ore" });
-        Add("aquifer",  "地下水層", 0.45f, 0.55f, 2, { "water" });          // 蓋在礦坑帶中段
-        Add("caverns",  "地穴帶",   0.65f, 0.85f, 1, { "cavern" });
-        Add("deep",     "深層帶",   0.85f, 0.95f, 1, { "deep", "ancient" });
-        Add("core",     "核心與地獄", 0.95f, 1.01f, 1, { "core", "hot" });
+        auto Add = [&](const char* Id, const char* Name, float A, float B, int P, std::vector<std::string> Tags, FGenStyle G)
+        { FBandDef D; D.Id = Id; D.Name = Name; D.Min01 = A; D.Max01 = B; D.Priority = P; D.Tags = std::move(Tags); D.Gen = G; T.Bands.push_back(std::move(D)); };
+        FGenStyle G;
+        // 淺層地下：洞較少（離地表 2 格內所有層都不挖洞，見 FTable::SurfaceGraceUnits）
+        G = FGenStyle(); G.Tunnel = 0.010f; G.Wide = 0.85f;
+        Add("shallow", "淺層地下", 0.00f, 0.35f, 0, { "shallow" }, G);
+        // 礦坑帶：以長隧道為主（礦脈多在石層裡）
+        G = FGenStyle(); G.Tunnel = 0.020f; G.Wide = 0.82f;
+        Add("mine", "礦坑帶", 0.35f, 0.65f, 1, { "mine", "ore" }, G);
+        // 地下水層（蓋在礦坑帶中段）：洞穴 60% 灌滿靜水（地下湖與暗河）
+        G = FGenStyle(); G.Tunnel = 0.020f; G.Wide = 0.80f; G.FloodFrac = 0.6f; G.FloodKind = 1;
+        Add("aquifer", "地下水層", 0.45f, 0.55f, 2, { "water" }, G);
+        // 地穴帶：隧道少、高大的洞窟大廳多；螢光菌稍多
+        G = FGenStyle(); G.Tunnel = 0.010f; G.Wide = 0.60f; G.WideYScale = 0.35f; G.FungusDenom = 300;
+        Add("caverns", "地穴帶", 0.65f, 0.85f, 1, { "cavern" }, G);
+        // 深層帶：古岩、洞少而大、螢光菌更多
+        G = FGenStyle(); G.Tunnel = 0.008f; G.Wide = 0.68f; G.bAncientStone = true; G.FungusDenom = 200;
+        Add("deep", "深層帶", 0.85f, 0.95f, 1, { "deep", "ancient" }, G);
+        // 核心與地獄：古岩、大廳 25% 灌岩漿
+        G = FGenStyle(); G.Tunnel = 0.006f; G.Wide = 0.55f; G.bAncientStone = true; G.FloodFrac = 0.25f; G.FloodKind = 2; G.FungusDenom = 0;
+        Add("core", "核心與地獄", 0.95f, 1.01f, 1, { "core", "hot" }, G);
         return T;
     }
 }
