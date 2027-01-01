@@ -1,0 +1,16 @@
+{
+  "currentRequest": "source/request_R6.md",
+  "references": [
+    "reference/A_14_personal-panel.png",
+    "reference/A_15_skill-space.png",
+    "reference/A_editor-basis.png"
+  ],
+  "sourceStatus": "previous user-provided reference package; current R6 attachment copies and plan-frame-kit.md not provided",
+  "verifiedSourceHashes": {
+    "reference/A_15_skill-space.png": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+    "reference/A_14_personal-panel.png": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+    "reference/A_editor-basis.png": "9e78a56f55cdd890591942c1e9ffe22c488997158ef6d10c967f0306df736247"
+  },
+  "geometry": "new parameterized native2x construction from the explicit R6 geometry specification; not claimed as pixel extraction",
+  "art": "legacy A05 reused; legacy A09 and A06 assessed, not stretched to fake matching geometry"
+}

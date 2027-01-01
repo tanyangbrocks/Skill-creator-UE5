@@ -1,0 +1,508 @@
+{
+  "files": [
+    {
+      "id": "K1_edge_guard",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        40,
+        272,
+        48
+      ]
+    },
+    {
+      "id": "K1_edge_guard_glow",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        21,
+        272,
+        67
+      ]
+    },
+    {
+      "id": "K1_edge_v1",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        40,
+        272,
+        48
+      ]
+    },
+    {
+      "id": "K1_edge_v1_glow",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        21,
+        272,
+        67
+      ]
+    },
+    {
+      "id": "K1_edge_v2",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        40,
+        272,
+        48
+      ]
+    },
+    {
+      "id": "K1_edge_v2_glow",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        21,
+        272,
+        67
+      ]
+    },
+    {
+      "id": "K1_edge_v3",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        40,
+        272,
+        48
+      ]
+    },
+    {
+      "id": "K1_edge_v3_glow",
+      "canvas": [
+        288,
+        88
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        21,
+        272,
+        67
+      ]
+    },
+    {
+      "id": "K1_corner_r12",
+      "canvas": [
+        112,
+        112
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        40,
+        40,
+        72,
+        72
+      ]
+    },
+    {
+      "id": "K1_corner_r12_glow",
+      "canvas": [
+        112,
+        112
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        21,
+        21,
+        96,
+        96
+      ]
+    },
+    {
+      "id": "K1_corner_r24",
+      "canvas": [
+        136,
+        136
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        40,
+        40,
+        96,
+        96
+      ]
+    },
+    {
+      "id": "K1_corner_r24_glow",
+      "canvas": [
+        136,
+        136
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        21,
+        21,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "K1_corner_r48",
+      "canvas": [
+        184,
+        184
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        40,
+        40,
+        144,
+        144
+      ]
+    },
+    {
+      "id": "K1_corner_r48_glow",
+      "canvas": [
+        184,
+        184
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        21,
+        21,
+        168,
+        168
+      ]
+    },
+    {
+      "id": "K1_title_plate",
+      "canvas": [
+        480,
+        160
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        40,
+        40,
+        440,
+        120
+      ]
+    },
+    {
+      "id": "K1_title_plate_glow",
+      "canvas": [
+        480,
+        160
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        21,
+        21,
+        459,
+        139
+      ]
+    },
+    {
+      "id": "K1_fill_tile",
+      "canvas": [
+        288,
+        288
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        16,
+        272,
+        272
+      ]
+    },
+    {
+      "id": "K1_fill_inner_shade",
+      "canvas": [
+        288,
+        288
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        16,
+        272,
+        272
+      ]
+    },
+    {
+      "id": "K1_mid_diamond",
+      "canvas": [
+        52,
+        64
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        16,
+        36,
+        48
+      ]
+    },
+    {
+      "id": "K3_ring_thin",
+      "canvas": [
+        1056,
+        1056
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        80,
+        80,
+        976,
+        976
+      ]
+    },
+    {
+      "id": "K3_ring_thick",
+      "canvas": [
+        1056,
+        1056
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        80,
+        80,
+        976,
+        976
+      ]
+    },
+    {
+      "id": "K3_ring_glow",
+      "canvas": [
+        1056,
+        1056
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        61,
+        61,
+        995,
+        995
+      ]
+    },
+    {
+      "id": "K3_mount_diamond",
+      "canvas": [
+        52,
+        64
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        16,
+        16,
+        36,
+        48
+      ]
+    },
+    {
+      "id": "K6_ruyi_small",
+      "canvas": [
+        224,
+        89
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        18,
+        16,
+        208,
+        73
+      ]
+    },
+    {
+      "id": "K6_ruyi_large",
+      "canvas": [
+        352,
+        128
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        20,
+        16,
+        334,
+        110
+      ]
+    },
+    {
+      "id": "K6_flame_tail_fine",
+      "canvas": [
+        224,
+        76
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        21,
+        17,
+        207,
+        60
+      ]
+    },
+    {
+      "id": "K6_flame_tail_medium",
+      "canvas": [
+        288,
+        90
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        23,
+        17,
+        271,
+        74
+      ]
+    },
+    {
+      "id": "K6_flame_tail_bold",
+      "canvas": [
+        416,
+        119
+      ],
+      "padding16": true,
+      "alphaBBox": [
+        25,
+        18,
+        399,
+        102
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "K1_edge_guard",
+      "strokeOpaqueRows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "endpointRGBAEqual": true
+    },
+    {
+      "id": "K1_edge_v1",
+      "strokeOpaqueRows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "endpointRGBAEqual": true
+    },
+    {
+      "id": "K1_edge_v2",
+      "strokeOpaqueRows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "endpointRGBAEqual": true
+    },
+    {
+      "id": "K1_edge_v3",
+      "strokeOpaqueRows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "endpointRGBAEqual": true
+    }
+  ],
+  "verticalStrokePixels": 8,
+  "cornerTerminalProfilesEqual": true,
+  "assembledSeamsChecked": 48,
+  "assembledSeamsRGBAEqual": true,
+  "decorationContentChecks": [
+    {
+      "frame": "small",
+      "alpha8PixelsInsideContent": 0
+    },
+    {
+      "frame": "medium",
+      "alpha8PixelsInsideContent": 0
+    },
+    {
+      "frame": "large",
+      "alpha8PixelsInsideContent": 0
+    },
+    {
+      "frame": "wide",
+      "alpha8PixelsInsideContent": 0
+    },
+    {
+      "frame": "tall",
+      "alpha8PixelsInsideContent": 0
+    }
+  ],
+  "rings96": [
+    {
+      "id": "K3_ring_thin",
+      "PNG": [
+        96,
+        96
+      ],
+      "angularSamples": 720,
+      "minRadialPeakAlpha": 61,
+      "threshold": 32,
+      "centerTransparent": true
+    },
+    {
+      "id": "K3_ring_thick",
+      "PNG": [
+        96,
+        96
+      ],
+      "angularSamples": 720,
+      "minRadialPeakAlpha": 174,
+      "threshold": 32,
+      "centerTransparent": true
+    }
+  ],
+  "fillXYSeamEqual": true,
+  "scope": "offline native2x only",
+  "UE": false,
+  "userVisualAcceptance": false
+}

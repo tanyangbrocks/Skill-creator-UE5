@@ -61,6 +61,7 @@ private:
     UFUNCTION() void OnTsrToggled(bool b);
     UFUNCTION() void OnShadowToggled(bool b);
     UFUNCTION() void OnCloudToggled(bool b);
+    UFUNCTION() void OnAdvancedClicked();
     UFUNCTION() void OnPresetLow();
     UFUNCTION() void OnPresetMid();
     UFUNCTION() void OnPresetHigh();

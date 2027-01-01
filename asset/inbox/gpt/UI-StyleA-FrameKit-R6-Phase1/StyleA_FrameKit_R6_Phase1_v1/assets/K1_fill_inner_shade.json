@@ -1,0 +1,57 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_fill_inner_shade",
+  "file": "assets/K1_fill_inner_shade.png",
+  "role": "fill",
+  "pixelsPerLogical": 2,
+  "stroke": 0,
+  "glowMargin": 0,
+  "inset": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+  },
+  "innerLine": {
+    "type": "none",
+    "reason": "shade goes inside panel content boundary, clipped by inner rounded mask"
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      16,
+      16
+    ]
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 32,
+  "maxScale": 1,
+  "layer": "under",
+  "canvas": [
+    288,
+    288
+  ],
+  "padding": 16,
+  "nineSlice": {
+    "left": 48,
+    "top": 48,
+    "right": 48,
+    "bottom": 48
+  },
+  "provenance": "inner edge shadow, geometry independent",
+  "alphaBBox": [
+    16,
+    16,
+    272,
+    272
+  ],
+  "sha256": "bbf3ad4246bf6a7816cc9bd124ea6e25659fbda23f7d6b28cd8132a77a13827e"
+}

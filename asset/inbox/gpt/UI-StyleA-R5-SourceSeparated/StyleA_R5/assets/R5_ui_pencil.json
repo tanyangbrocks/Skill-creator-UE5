@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_pencil",
+  "group": "R5-4",
+  "file": "assets/R5_ui_pencil.png",
+  "source_rect": [
+    706,
+    23,
+    35,
+    32
+  ],
+  "source_crop": "source/crops/R5_ui_pencil.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    58,
+    51,
+    112,
+    105
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    683.5,
+    -1.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.421875,
+    0.421875
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "bf757823bcee786672cfd7a5fdcea208c55a2da5f7fb0de43010ae305901ffab",
+  "padding_verified": true
+}

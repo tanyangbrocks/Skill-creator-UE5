@@ -18,7 +18,8 @@ public:
     void Setup(const FString& InId, const FText& InLabelText, const FLinearColor& CardColor,
                TFunction<void(const FString&)> InOnClicked,
                TFunction<void(const FString&)> InOnDeleteClicked,
-               bool bShowDeleteButton = true);
+               bool bShowDeleteButton = true,
+               bool bFlameStyle = false);   // true＝橘火按鈕樣式（選擇角色／選擇世界清單用，2027-01-01）
 
 private:
     FString Id;

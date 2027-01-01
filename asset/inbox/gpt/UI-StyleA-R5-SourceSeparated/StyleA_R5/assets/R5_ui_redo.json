@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_redo",
+  "group": "R5-4",
+  "file": "assets/R5_ui_redo.png",
+  "source_rect": [
+    958,
+    24,
+    35,
+    28
+  ],
+  "source_crop": "source/crops/R5_ui_redo.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    58,
+    53,
+    110,
+    99
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    935.5,
+    -2.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.40625,
+    0.359375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "1d6e12d28992a95d31167bb1745a45ce4ead042ffbddc932491c0f625dac8f3e",
+  "padding_verified": true
+}

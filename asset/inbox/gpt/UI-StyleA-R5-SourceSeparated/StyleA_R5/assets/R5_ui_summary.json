@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_summary",
+  "group": "R5-4",
+  "file": "assets/R5_ui_summary.png",
+  "source_rect": [
+    1257,
+    329,
+    44,
+    40
+  ],
+  "source_crop": "source/crops/R5_ui_summary.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    47,
+    51,
+    123,
+    118
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    1239.0,
+    309.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.59375,
+    0.5234375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖圖示，不含外層按鈕。摘要原圖是捲軸，沒有可確認的筆，未另補筆。",
+  "selected_glow": false,
+  "sha256": "0dfe4f7227f0bc9a78b8b38a719d69e86351cfd2aac5aefbd775a37196014ebf",
+  "padding_verified": true
+}

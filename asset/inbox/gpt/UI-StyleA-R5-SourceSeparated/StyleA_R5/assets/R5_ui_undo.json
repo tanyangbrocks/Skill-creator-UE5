@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_undo",
+  "group": "R5-4",
+  "file": "assets/R5_ui_undo.png",
+  "source_rect": [
+    883,
+    24,
+    37,
+    27
+  ],
+  "source_crop": "source/crops/R5_ui_undo.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    53,
+    53,
+    110,
+    102
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    861.5,
+    -2.5,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.4453125,
+    0.3828125
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "cacd2d85868610ecf1bc34ee3d40c4d89f0e0f46bdfcb2b2753d5c5de4568159",
+  "padding_verified": true
+}

@@ -29,6 +29,7 @@
 #include "UiStyleAssets.h"
 #include "UUiGeoDecoWidget.h"
 #include "UUiFxPageWidget.h"
+#include "UiButtonFx.h"
 
 static constexpr float GCircleSize    = 260.f;
 static constexpr float GCircleSpacing =  22.f;
@@ -98,6 +99,7 @@ void USpellListWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
     RefreshSpellList();
 }
 

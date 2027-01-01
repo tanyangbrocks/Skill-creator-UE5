@@ -40,6 +40,7 @@ public:
 
     // Style A 游標四態（軟體游標 widget，EMouseCursor::Default）；在 Tick 更新狀態
     UPROPERTY() TObjectPtr<class UStyleACursorWidget> CursorWidget;
+    UPROPERTY() TArray<TObjectPtr<class UStyleACursorWidget>> ExtraCursorWidgets;   // 手形、文字輸入游標等其他系統游標形狀也換成同款軟體游標（2027-01-01：技能編輯器的頁籤會要求「手形」，原本會露出系統游標）
 
     // ── 面板 widget（開關式面板）────────────────────────────────────
     // G 鍵主面板（整合 Stats / SpellList / Settings）

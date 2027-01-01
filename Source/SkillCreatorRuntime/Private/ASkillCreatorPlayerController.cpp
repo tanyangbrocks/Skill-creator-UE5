@@ -41,13 +41,11 @@
 #include "HAL/IConsoleManager.h"
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
-#include "UAudioSubsystem.h"
+#include "UMusicDirectorSubsystem.h"
 #include "UActivityFeedWidget.h"
 #include "ActivityHooks.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
-
-namespace { FName GSkEdPrevMusic; }   // 進入技能面板前正在播的音樂 Id（關閉面板時還原）
 
 // 新版技能面板（SkillEditorUI）開關：1＝用新面板（預設），0＝退回舊版積木編輯器
 static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
@@ -475,13 +473,8 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FSkEdHost::OnClosed().Clear();
         FSkEdHost::OnClosed().AddLambda([WeakThis]()
         {
-            // 技能面板 BGM：離開時還原進入前的音樂（進入前沒在播就淡出停止）
-            if (ASkillCreatorPlayerController* PCm = WeakThis.Get())
-                if (UAudioSubsystem* Audio = UAudioSubsystem::Get(PCm->GetWorld()))
-                {
-                    if (!GSkEdPrevMusic.IsNone()) Audio->PlayMusic(GSkEdPrevMusic, 2.f); else Audio->StopMusic(2.f);
-                    GSkEdPrevMusic = NAME_None;
-                }
+            // 技能面板 BGM：離開時由音樂導演還原成當下該播的（可能是 T 面板曲，或草原白天／夜晚／地下）
+            if (ASkillCreatorPlayerController* PCm = WeakThis.Get()) UMusicDirectorSubsystem::PanelOff(PCm, FName("SkillEditor"), 2.f);
             UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板已關閉，恢復輸入模式與玩家面板"));
             FSkEdHost::OnBeforeClose().Unbind();
             if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
@@ -520,13 +513,8 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
         if (Panel)
         {
-            // 技能面板 BGM（Music.SkillEditor，先播開場再接循環）：記下進入前的音樂，關閉時還原
-            if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
-            {
-                const FName Sked(TEXT("Music.SkillEditor"));
-                if (Audio->GetCurrentMusicId() != Sked) GSkEdPrevMusic = Audio->GetCurrentMusicId();
-                Audio->PlayMusic(Sked, 1.5f);
-            }
+            // 技能面板 BGM（Music.SkillEditor，先播開場再接循環）：疊在 T 面板曲之上，關閉時由音樂導演還原
+            UMusicDirectorSubsystem::PanelOn(this, FName("SkillEditor"), FName("Music.SkillEditor"), 1.5f);
             // ── 進入／離開技能面板一律用標準版大轉場（2027-01-01 使用者要求，取代 StyleA-SkillTransition 的 700/550ms）──
             // 進入：OnSpellListSlotClicked 在遮滿後才呼叫本函式；離開：綁外掛的「關閉前」掛點，遮滿後才呼叫 Proceed 真正關閉
             FSkEdHost::OnBeforeClose().Unbind();

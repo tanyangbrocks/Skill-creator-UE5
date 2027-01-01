@@ -1,0 +1,63 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "ring",
+  "id": "K3_ring_thick",
+  "file": "assets/K3_ring_thick.png",
+  "role": "ring",
+  "pixelsPerLogical": 2,
+  "stroke": 16,
+  "glowMargin": 24,
+  "inset": {
+    "left": 16,
+    "top": 16,
+    "right": 16,
+    "bottom": 16
+  },
+  "innerLine": {
+    "type": "circle",
+    "center": [
+      528,
+      528
+    ],
+    "radius": 432
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      528,
+      528
+    ],
+    "semantic": "circle center"
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 48,
+  "maxScale": 1,
+  "layer": "over",
+  "canvas": [
+    1056,
+    1056
+  ],
+  "padding": 16,
+  "outerRadiusPx": 448,
+  "structuralDiameter": 896,
+  "center": [
+    528,
+    528
+  ],
+  "scalePolicy": "uniform; size keyed to structuralDiameter not canvas",
+  "provenance": "native analytic1024 content; independent16px transparent border",
+  "alphaBBox": [
+    80,
+    80,
+    976,
+    976
+  ],
+  "sha256": "cf64b7510336069699af263048d03c09674daea3dc941e33a04799ee1de074c9"
+}

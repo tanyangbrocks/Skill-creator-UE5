@@ -1,0 +1,48 @@
+{
+  "id": "R5_node_dash",
+  "group": "R5-3",
+  "file": "assets/R5_node_dash.png",
+  "source_rect": [
+    442,
+    669,
+    78,
+    63
+  ],
+  "source_crop": "source/crops/R5_node_dash.png",
+  "canvas": [
+    288,
+    288
+  ],
+  "requested_content_canvas": [
+    256,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    80,
+    88,
+    217,
+    178
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    409.0,
+    628.5,
+    144.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.53515625,
+    0.3515625
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "逐區遮罩排除圓章環線；不補畫筆勢。",
+  "selected_glow": false,
+  "sha256": "de73a3bb952dfc787466f36b6dd19179a56749d51d85153b77d045f918b8e934",
+  "padding_verified": true
+}

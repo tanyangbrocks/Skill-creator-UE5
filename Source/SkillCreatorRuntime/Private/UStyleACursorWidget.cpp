@@ -13,6 +13,12 @@ namespace
     constexpr float MovingHoldSeconds = 0.10f;         // README：最後一次移動後約 100ms 回靜止
 
     // 可互動的 Slate 控件（只有「實際指到已啟用的可互動項目」才算懸停，不是碰到任何面板就亮）
+    // 技能編輯器自繪控制項中「可點」的幾種（GetCursor 是 protected，無法詢問它們自己宣告的手形游標，改用型別名單）
+    bool IsSkEdClickable(const FName Type)
+    {
+        static const TSet<FName> Names = { FName(TEXT("SSkEdTile")), FName(TEXT("SSkEdGlassButton")), FName(TEXT("SSkEdSwitch")) };
+        return Names.Contains(Type);
+    }
     bool IsInteractiveType(const FName Type)
     {
         static const FName Names[] = { FName("SButton"), FName("SCheckBox"), FName("SSlider"), FName("SComboButton"), FName("SSpinBox<float>"), FName("SSpinBox<int32>") };
@@ -70,7 +76,8 @@ void UStyleACursorWidget::UpdateState(float DeltaSeconds)
         for (int32 i = Path.Widgets.Num() - 1; i >= 0; --i)
         {
             const TSharedRef<SWidget>& W = Path.Widgets[i].Widget;
-            if (IsInteractiveType(W->GetType())) { bHoverInteractive = W->IsEnabled(); break; }
+            // 技能編輯器等自繪 Slate 控制項（SSkEd*）不是 SButton，但它們自己宣告「手形游標」＝可點，也算可互動（2027-01-01）
+            if (IsInteractiveType(W->GetType()) || IsSkEdClickable(W->GetType())) { bHoverInteractive = W->IsEnabled(); break; }
         }
     }
     const bool bDown = App.GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);

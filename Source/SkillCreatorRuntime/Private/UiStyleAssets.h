@@ -2,6 +2,7 @@
 // 介面換皮素材的查表與小工具（星墨幻能 A／B 風格）。
 // 依 docs/plan-asset-registry.md：先查 UGameAssetRegistry 的 UiTextures／UiMaterials（key＝資產名），
 // 查不到才退回「/Game/UI/Style{A,B}/Parts」「/Game/VFX」的慣例路徑（登記表還沒建好也不會壞）。
+#include "UFrameKitBox.h"
 #include "CoreMinimal.h"
 #include "UGameAssetRegistry.h"
 #include "Engine/Texture2D.h"
@@ -53,6 +54,29 @@ namespace UiStyle
         B.ImageSize = Size;
         B.SetResourceObject(Resource);
         return B;
+    }
+
+    /** 「橘火按鈕」（使用者 2027-01-01 命名）：GPT r3 的 A_R3_confirm_flame_ring。bBox＝九宮格（兩端各 96×32 資產像素，資產→native 0.5；
+     *  兩端含火焰與捲尾不可拉伸，最小寬約 160）。Normal／Hovered／Pressed 同一張圖只改色調。所有橘火按鈕都從這裡取樣式，要換圖只改這個 Key。 */
+    inline FButtonStyle FlameButtonStyle(FVector2D DrawSize, bool bBox = true)
+    {
+        FButtonStyle St;
+        UTexture2D* T = Tex(TEXT("A_R3_confirm_flame_ring"));
+        auto Make = [&](float Tint)
+        {
+            FSlateBrush B = ImageBrush(T, DrawSize);
+            B.TintColor = FSlateColor(FLinearColor(Tint, Tint, Tint, 1.f));
+            if (bBox && T)
+            {
+                B.DrawAs = ESlateBrushDrawType::Box;
+                B.ImageSize = FVector2D(T->GetSizeX() * 0.5f, T->GetSizeY() * 0.5f);
+                B.Margin = FMargin(96.f / T->GetSizeX(), 32.f / T->GetSizeY());
+            }
+            return B;
+        };
+        St.SetNormal(Make(1.f)); St.SetHovered(Make(1.15f)); St.SetPressed(Make(0.85f)); St.SetDisabled(Make(0.5f));
+        St.SetNormalPadding(FMargin(0.f)); St.SetPressedPadding(FMargin(0.f));
+        return St;
     }
 
     /** 貼圖（透明底）做成 UImage；找不到貼圖回傳 nullptr */
@@ -325,6 +349,40 @@ namespace UiStyle
             S->SetAlignment(PS->GetAlignment());
             S->SetZOrder(PS->GetZOrder() + 1);
         }
+    }
+
+    /**
+     * 把內容包進 Overlay，並在上層疊一張「九宮格外框」（B 範本 frame_nine，不擋點擊）。外框是面板的子元件，
+     * 所以面板被 ApplyLayoutRect 重排、滑入滑出、縮放時外框一起動（舊的 AddPanelFrame 只在建立當下抄一次面板的位置，
+     * 面板後來被 HUD 版面改位置就跑版，使用者 2027-01-01 截圖指出）。Outset＝外框往面板外擴出的像素（面板有 Padding 時填同值，外框仍貼著面板邊）。
+     * 找不到貼圖就原樣回傳 Content。
+     */
+    inline UWidget* WrapWithFrame(UWidgetTree* Tree, UWidget* Content, float Outset = 0.f, const FName Key = TEXT("B_frame_nine_v1"))
+    {
+        if (!Tree || !Content) return Content;
+        // 第六輪外框零件組可用就走它：角固定、邊只沿長度平鋪，框跟著面板實際大小即時組裝（不再拉伸一張九宮格）；載不到才退回下面的九宮格
+        if (Key == FName(TEXT("B_frame_nine_v1")) && UFrameKitBox::KitAvailable())
+        {
+            UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
+            if (UOverlaySlot* CS = Ov->AddChildToOverlay(Content)) { CS->SetHorizontalAlignment(HAlign_Fill); CS->SetVerticalAlignment(VAlign_Fill); }
+            UFrameKitBox* Kit = Tree->ConstructWidget<UFrameKitBox>();
+            if (UOverlaySlot* FS = Ov->AddChildToOverlay(Kit)) { FS->SetHorizontalAlignment(HAlign_Fill); FS->SetVerticalAlignment(VAlign_Fill); FS->SetPadding(FMargin(-Outset)); }
+            return Ov;
+        }
+        UTexture2D* T = Tex(Key);
+        if (!T) return Content;
+        UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
+        if (UOverlaySlot* CS = Ov->AddChildToOverlay(Content)) { CS->SetHorizontalAlignment(HAlign_Fill); CS->SetVerticalAlignment(VAlign_Fill); }
+        FSlateBrush B;
+        B.DrawAs = ESlateBrushDrawType::Box;
+        B.Margin = FMargin(0.10f);
+        B.ImageSize = FVector2D(256.f, 256.f);
+        B.SetResourceObject(T);
+        UImage* Img = Tree->ConstructWidget<UImage>();
+        Img->SetBrush(B);
+        Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (UOverlaySlot* FS = Ov->AddChildToOverlay(Img)) { FS->SetHorizontalAlignment(HAlign_Fill); FS->SetVerticalAlignment(VAlign_Fill); FS->SetPadding(FMargin(-Outset)); }
+        return Ov;
     }
 
     /** 宋體（思源宋體 TC Medium，OFL 1.1；/Game/UI/Fonts/FF_NotoSerifTC，由 scripts/ui-proc/import_font.py 匯入）。找不到就回傳預設字型。

@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_back",
+  "group": "R5-4",
+  "file": "assets/R5_ui_back.png",
+  "source_rect": [
+    25,
+    26,
+    53,
+    30
+  ],
+  "source_crop": "source/crops/R5_ui_back.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    32,
+    57,
+    118,
+    109
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    11.5,
+    1.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.671875,
+    0.40625
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "c7478e9afe8a8eaf443fee42899aef789e3259df471d100a65b57231a60b2166",
+  "padding_verified": true
+}

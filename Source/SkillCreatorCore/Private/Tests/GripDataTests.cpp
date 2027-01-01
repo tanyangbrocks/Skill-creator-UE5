@@ -9,7 +9,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGripDataTest, "SkillCreatorCore.Grip.Table",
 bool FGripDataTest::RunTest(const FString&)
 {
     TSet<FName> Ids;
-    for (const FGripDef& D : All())
+    for (const FGripDef& D : Grip::All())
     {
         TestFalse(*FString::Printf(TEXT("%s Id 不重複"), *D.Id.ToString()), Ids.Contains(D.Id));
         Ids.Add(D.Id);

@@ -44,10 +44,9 @@ void UEquipmentWidget::NativeOnInitialized()
         S->SetSize(FVector2D(PanelW, PanelH));
         S->SetAlignment(FVector2D::ZeroVector);
     }
-    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
 
     UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EquipContent"));
-    Panel->AddChild(Content);
+    Panel->AddChild(UiStyle::WrapWithFrame(WidgetTree, Content));   // 外框是面板的子元件，跟著面板位置與大小走
 
     UTextBlock* TitleLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
     TitleLbl->SetText(FText::FromString(TEXT("裝備欄  [X 關閉]")));

@@ -1,0 +1,48 @@
+{
+  "id": "R5_bg_top",
+  "group": "R5-1",
+  "file": "assets/R5_bg_top.png",
+  "source_rect": [
+    0,
+    0,
+    1672,
+    180
+  ],
+  "source_crop": "source/crops/R5_bg_top.png",
+  "canvas": [
+    1704,
+    212
+  ],
+  "requested_content_canvas": [
+    1672,
+    180
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    16,
+    16,
+    1688,
+    146
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    -16.0,
+    -16.0,
+    1704.0,
+    212.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    1.0,
+    0.7222222222222222
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "1x來源分離；工具列、分隔線、圓章遮擋區清空，缺口不補畫。",
+  "selected_glow": false,
+  "sha256": "d25c256fe388af86ac5915da7b3145cfaa933659fe3cca6fc9bc8c31e08b638b",
+  "padding_verified": true
+}

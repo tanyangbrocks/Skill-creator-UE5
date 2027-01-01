@@ -1,0 +1,48 @@
+{
+  "id": "R5_bg_corner_right",
+  "group": "R5-1",
+  "file": "assets/R5_bg_corner_right.png",
+  "source_rect": [
+    1420,
+    673,
+    252,
+    103
+  ],
+  "source_crop": "source/crops/R5_bg_corner_right.png",
+  "canvas": [
+    544,
+    544
+  ],
+  "requested_content_canvas": [
+    512,
+    512
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    146,
+    220,
+    398,
+    323
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    1274.0,
+    452.5,
+    544.0,
+    544.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.4921875,
+    0.201171875
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "取右下摘要外側火焰；保存不同於左側的筆勢，不鏡射。",
+  "selected_glow": false,
+  "sha256": "14b1994e12006922c4e8f4576aa543febacb3d08f7a7ab2b9427895b4981c795",
+  "padding_verified": true
+}

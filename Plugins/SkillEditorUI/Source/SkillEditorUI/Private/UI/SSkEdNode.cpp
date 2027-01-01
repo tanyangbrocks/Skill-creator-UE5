@@ -1201,7 +1201,7 @@ TSharedRef<SWidget> SSkEdNode::BuildManaMenu()
 					SNew(STextBlock).Text(FText::FromString(TEXT("▶ 設為入口"))).Font(Font(12)).ColorAndOpacity(FSlateColor(Rgb(0xFFE38A)))
 				]
 		];
-	return SNew(SBorder).BorderImage(RoundBrush(18.f)).BorderBackgroundColor(Rgb(0xC9A24A)).Padding(2.f)
+	return SNew(SBorder).BorderImage(RoundBrush(18.f)).BorderBackgroundColor(Rgb(0xE08A52)).Padding(2.f)
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()
@@ -1388,8 +1388,34 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const FLinearColor Edge1 = bBad ? Rgb(0xFF9A9A) : Rgb(0xE9CF86);
 	const FLinearColor Edge2 = bBad ? Rgb(0xEF6A6A) : Rgb(0xA8812F);
 	// 外殼底圖（原型 .node 截圖：金框、角飾、深色底；外擴 6）。選取或連上時再疊金屬高光掃過。壞節點仍走紅框備援。
-	const FSlateBrush* Shell = bBad ? nullptr : SkEdUI::UiBase(TEXT("UIB_Node"));
-	if (Shell)
+	// Style A 膠囊外框（A_rep_node_short_v1＝GPT 的 A06_node_short：粉紫橘發光環、右端收尖）。左右端帽固定比例、中段拉伸。壞節點仍走紅框備援。
+	const FSlateBrush* Cap = bBad ? nullptr : SkEdUI::StylePart(TEXT("A_rep_node_short_v1"), FMargin(0.16f, 0.45f, 0.16f, 0.45f));
+	const FSlateBrush* Shell = (bBad || Cap) ? nullptr : SkEdUI::UiBase(TEXT("UIB_Node"));
+	if (Cap)
+	{
+		const float CapScale = FMath::Min(0.2f, static_cast<float>(Size.Y) / 500.f);
+		P.Round(FVector2D(-8.f, -2.f), Size + FVector2D(16.f, 18.f), 30.f, FLinearColor(0.f, 0.f, 0.08f, 0.10f));
+		P.Next();
+		const float FillR = FMath::Min(static_cast<float>(Size.Y) * 0.5f - 4.f, 42.f);
+		P.Round(FVector2D(5.f, 5.f), Size - FVector2D(10.f, 10.f), FillR, Rgb(0x1B1446, 0.93f));   // 深靛底（環中間是透明的）
+		P.Round(FVector2D(5.f, 5.f), FVector2D(Size.X - 10.0, Size.Y * 0.5 - 5.0), FillR, Rgb(0x3A2A7A, 0.22f));   // 上半略亮
+		P.Next();
+		P.ImageScaled(FVector2D(-8.f, -8.f), Size + FVector2D(16.f, 16.f), CapScale, Cap, FLinearColor::White);
+		if (bSel || bLive)
+		{
+			P.ImageScaled(FVector2D(-8.f, -8.f), Size + FVector2D(16.f, 16.f), CapScale, Cap, FLinearColor(1.f, 0.85f, 0.6f, 0.75f));   // 再疊一層＝更亮
+		}
+		P.Next();
+		// 右上如意收筆（A_rep_ruyi_corner_v1；示意圖每個節點右上都有一小撇橘色捲頭）
+		if (const FSlateBrush* Ruyi = SkEdUI::StylePart(TEXT("A_rep_ruyi_corner_v1")))
+		{
+			const float RW = FMath::Clamp(static_cast<float>(Size.X) * 0.24f, 46.f, 74.f);
+			const float RH = RW / FMath::Max(0.1f, SkEdUI::BrushAspect(Ruyi));
+			P.Image(FVector2D(Size.X - RW - 2.f, -RH * 0.55f), FVector2D(RW, RH), Ruyi, FLinearColor::White);
+			P.Next();
+		}
+	}
+	else if (Shell)
 	{
 		// 落影用程式疊（底圖不含大範圍柔影：整張大圖的透明外圈在引擎裡被畫成一個灰方塊）
 		P.Round(FVector2D(-10.f, -2.f), Size + FVector2D(20.f, 20.f), 24.f, FLinearColor(0.f, 0.f, 0.08f, 0.10f));
@@ -1407,7 +1433,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 			GoldMat.Scalar(TEXT("SheenStrength"), 0.6f);
 			GoldMat.Scalar(TEXT("Brightness"), 1.f);
 			GoldMat.Scalar(TEXT("Alpha"), 1.f);
-			P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor::White);
+			P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor(1.f, 0.74f, 0.55f, 1.f));
 		}
 	}
 	else
@@ -1424,7 +1450,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 		GoldMat.Scalar(TEXT("SheenStrength"), 0.6f);
 		GoldMat.Scalar(TEXT("Brightness"), 1.f);
 		GoldMat.Scalar(TEXT("Alpha"), 1.f);
-		P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor::White);
+		P.Image(FVector2D(0.f, 0.f), Size, GoldMat.Get(), FLinearColor(1.f, 0.74f, 0.55f, 1.f));
 	}
 	else
 	{
@@ -1437,7 +1463,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	P.Next();
 
 	const float W = static_cast<float>(Size.X), H = static_cast<float>(Size.Y);
-	if (!Shell)
+	if (!Shell && !Cap)
 	{
 	// 角飾（四角各兩條短線）
 	const FLinearColor Orn = Rgb(0xF0D78D);
@@ -1453,7 +1479,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	P.Rect(FVector2D(W * 0.5f - 11.f, -8.f), FVector2D(22.f, 4.f), Gold);
 	P.Rect(FVector2D(W * 0.5f - 3.f, -11.f), FVector2D(6.f, 3.f), Gold);
 	}
-	else
+	else if (!Cap)
 	{
 		P.Image(FVector2D(W * 0.5f - 24.f, -18.f), FVector2D(48.f, 24.f), SkEdUI::UiBase(TEXT("UIB_NodeCrown")), FLinearColor::White);
 	}

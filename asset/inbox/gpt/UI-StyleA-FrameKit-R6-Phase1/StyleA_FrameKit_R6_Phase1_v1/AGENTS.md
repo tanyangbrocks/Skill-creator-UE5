@@ -1,0 +1,1 @@
+讀START_HERE、SPEC、REUSE與VALIDATION；kit為母表，families為生成副本。第一批待藝術與UE驗收，不自動開第二批。只改本包或目前repo授權收件匣，不改功能／存檔／驗收欄；更新需同步資產與實際組裝證據。

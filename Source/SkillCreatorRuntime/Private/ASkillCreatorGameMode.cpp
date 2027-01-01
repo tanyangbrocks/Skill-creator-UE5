@@ -1,4 +1,5 @@
 #include "ASkillCreatorGameMode.h"
+#include "StutterNote.h"
 #include "UGameClockSubsystem.h"
 #include "UAudioSubsystem.h"
 #include "ASkillCreatorCharacter.h"
@@ -149,6 +150,7 @@ void ASkillCreatorGameMode::BeginPlay()
 
 void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, const FCharacterSaveData& Character)
 {
+    StutterNote::Milestone(TEXT("進入世界"));
     if (GameFlowWidget)
     {
         GameFlowWidget->RemoveFromParent();
@@ -315,6 +317,7 @@ void ASkillCreatorGameMode::OnPlayerDied()
     // D-2/D-4: 凍結遊戲 + 釋放滑鼠 + 顯示死亡遮罩（對應 Godot Main.cs:971-979）
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (!PC) return;
+    UE_LOG(LogTemp, Warning, TEXT("[HpDiag] OnPlayerDied 被呼叫：暫停遊戲、顯示死亡遮罩"));
 
     PC->SetPause(true);
     FInputModeUIOnly UiMode;

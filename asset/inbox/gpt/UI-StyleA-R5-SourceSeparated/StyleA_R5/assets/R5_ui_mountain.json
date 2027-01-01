@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_mountain",
+  "group": "R5-4",
+  "file": "assets/R5_ui_mountain.png",
+  "source_rect": [
+    1446,
+    137,
+    45,
+    27
+  ],
+  "source_crop": "source/crops/R5_ui_mountain.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    42,
+    58,
+    118,
+    104
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    1428.5,
+    110.5,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.59375,
+    0.359375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "d369c3cef8eb2ca58262b8cb0a9f0bf7c07a09b1bf15017e036defe255c0b693",
+  "padding_verified": true
+}

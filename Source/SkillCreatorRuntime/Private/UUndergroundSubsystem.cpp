@@ -39,20 +39,23 @@ bool UUndergroundSubsystem::GetPlayerTile(FIntVector& Out) const
     return true;
 }
 
+UUndergroundSubsystem::UUndergroundSubsystem() = default;
+UUndergroundSubsystem::~UUndergroundSubsystem() = default;
+
 FName UUndergroundSubsystem::IdOf(int32 BandIdx) const
 {
-    return Table.Bands.IsValidIndex(BandIdx) ? FName(UTF8_TO_TCHAR(Table.Bands[size_t(BandIdx)].Id.c_str())) : FName(TEXT("surface"));
+    return (BandIdx >= 0 && BandIdx < int32(Table.Bands.size())) ? FName(UTF8_TO_TCHAR(Table.Bands[size_t(BandIdx)].Id.c_str())) : FName(TEXT("surface"));
 }
 FName UUndergroundSubsystem::GetBandId() const { return IdOf(Tracker.GetBand()); }
 FString UUndergroundSubsystem::GetBandName() const
 {
     const int32 B = Tracker.GetBand();
-    return Table.Bands.IsValidIndex(B) ? FString(UTF8_TO_TCHAR(Table.Bands[size_t(B)].Name.c_str())) : FString(TEXT("地表"));
+    return (B >= 0 && B < int32(Table.Bands.size())) ? FString(UTF8_TO_TCHAR(Table.Bands[size_t(B)].Name.c_str())) : FString(TEXT("地表"));
 }
 bool UUndergroundSubsystem::BandHasTag(FName Tag) const
 {
     const int32 B = Tracker.GetBand();
-    return Table.Bands.IsValidIndex(B) && Table.Bands[size_t(B)].HasTag(std::string(TCHAR_TO_UTF8(*Tag.ToString())));
+    return (B >= 0 && B < int32(Table.Bands.size())) && Table.Bands[size_t(B)].HasTag(std::string(TCHAR_TO_UTF8(*Tag.ToString())));
 }
 void UUndergroundSubsystem::GetTransition(FName& OutFrom, FName& OutTo, float& OutAlpha) const
 {

@@ -1,0 +1,64 @@
+{
+  "id": "R5_tab_idle",
+  "group": "R5-5",
+  "file": "assets/R5_tab_idle.png",
+  "source_rect": [
+    181,
+    105,
+    148,
+    69
+  ],
+  "source_crop": "source/crops/R5_tab_idle.png",
+  "canvas": [
+    512,
+    128
+  ],
+  "requested_content_canvas": [
+    480,
+    96
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    16,
+    74,
+    451,
+    88
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    165,
+    76,
+    180,
+    128
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.22291666666666668,
+    0.13541666666666666
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "兩端原生1x固定，中段水平延伸至480；上下置中96後加16邊。未選中圖只含原圖可見細線，下方線不是完整閉框，完整框沿用A_tab_bar_v1。",
+  "selected_glow": false,
+  "nine_slice": {
+    "mode": "horizontal_three_slice_only",
+    "fixed_left": 56,
+    "fixed_right": 56,
+    "top": 0,
+    "bottom": 0,
+    "reference_structure_rect": [
+      181,
+      105,
+      148,
+      69
+    ],
+    "minimum_full_width": 112,
+    "source_middle_horizontal_stretch": 5.882352941176471,
+    "note": "Only the text-free middle is extended. Outer16px is transparent. Never vertically stretch."
+  },
+  "sha256": "65080c231abf5e0c5ada188557828b8467167c1a4abb31fcca3ab0f5a34d3808",
+  "padding_verified": true
+}

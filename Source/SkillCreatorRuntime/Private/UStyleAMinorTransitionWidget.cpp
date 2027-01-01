@@ -100,6 +100,7 @@ void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, U
     Retainer->SetRetainRendering(true);
     if (NewView->GetParent()) NewView->RemoveFromParent();
     Retainer->SetContent(NewView);
+    Retainer->SetRenderOpacity(0.f);   // 從透明開始，NativeTick 依時間淡入
     FillSlot(Stack, Retainer);
 
     if (GetParent()) RemoveFromParent();
@@ -170,7 +171,10 @@ void UStyleAMinorTransitionWidget::NativeTick(const FGeometry& MyGeometry, float
         }
         MID->SetScalarParameterValue(TEXT("Nx"), NormalX * Dir);
         MID->SetScalarParameterValue(TEXT("Ny"), NormalY * Dir);
-        MID->SetScalarParameterValue(TEXT("D"), Distance(T, M));
+        // 2027-01-01 使用者要求：新內容在轉場觸發的瞬間就淡入，不要等整段墨煙掃完才露出。
+        // 遮罩一開始就全開（D＝End），改用不透明度在前 40% 時間淡入；墨煙等特效層照原樣播在上面。
+        MID->SetScalarParameterValue(TEXT("D"), M.End);
+        Retainer->SetRenderOpacity(Sm(T / 0.40f));
         MID->SetScalarParameterValue(TEXT("Feather"), M.Feather);
         MID->SetScalarParameterValue(TEXT("SizeX"), Sz.X); MID->SetScalarParameterValue(TEXT("SizeY"), Sz.Y);
         MID->SetScalarParameterValue(TEXT("OffX"), Off.X); MID->SetScalarParameterValue(TEXT("OffY"), Off.Y);

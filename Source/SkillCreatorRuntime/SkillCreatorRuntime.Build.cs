@@ -11,7 +11,7 @@ public class SkillCreatorRuntime : ModuleRules
             "EnhancedInput", "AIModule", "NavigationSystem",
             "SkillCreatorCore", "AbilitySystem", "SkillEditorUI", "VoxelWorld", "NPCBrain",
             "Json", "JsonUtilities",
-            "UMG", "SlateCore", "Slate", "RHI"
+            "UMG", "SlateCore", "Slate", "RHI", "RenderCore"
         });
 
         // 離線語音辨識（FWhisperRecognizer）：收音用引擎的 AudioCapture（外掛預設啟用，不必改 .uproject）；

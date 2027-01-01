@@ -1,0 +1,461 @@
+{
+  "asset_count": 41,
+  "new_asset_checks": [
+    {
+      "id": "R5_totem_energy",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "58ab5bd2ed1c6a042e04b7f2d1d378c205b346354b73215c6879a7395d2da5e1",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_energy_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "4370eb1ac6c66252001e6bc3168d1f8d0266b73ca2bcd56f3df0eccf9630f741",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_definition",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "8f3d6d1748a5e80a49ed83311405b43f466a2568f843dde3b8562bf70c6c02e7",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_definition_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "df7d8add6b7398f501e174c5e9e3a1e653a24f1dff2562a0c69926783bf003a8",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_if",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "a77628b338cfbcc5f29af749941204546ff39975c4c7aadf16728b291f4f8de9",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_if_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "764054577bdfa428bc34f380f05011621688c7d2344c3d807263350d41dbab9c",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_repeat",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "e0a6f6765e4baa21b497faa8e1f3cfb089fb7769f156323f9eb70e20ae543bd2",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_repeat_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "b383647f88a8b96d31fed3010f0363451b1f38e2bef5abe280af36ee58043d9c",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_branch",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "73365ab254dc3f6cec33f792a3e846edac275b36a4cbc943323636ad4dc420db",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_branch_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "57405a244c9300c5143523117dce019a4ba0934edd967ab0ce8f3b748bd80c96",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_execute",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "399e4059ad766d71de1d538b9605d435fff2ccf3b8f35418bf044515ac184cdb",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_execute_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "5e7e17f6701175d063718cc829e4f9639db5e1401c1d67f45c5b534fcfe4e7f2",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_back",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "c7478e9afe8a8eaf443fee42899aef789e3259df471d100a65b57231a60b2166",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_pencil",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "bf757823bcee786672cfd7a5fdcea208c55a2da5f7fb0de43010ae305901ffab",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_undo",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "cacd2d85868610ecf1bc34ee3d40c4d89f0e0f46bdfcb2b2753d5c5de4568159",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_redo",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "1d6e12d28992a95d31167bb1745a45ce4ead042ffbddc932491c0f625dac8f3e",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_book",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "68deb3bd704fb9dbdaa6c0cbe769bfec8563f69206aab02bc7db24774f3073ca",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_gear",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "e03f4c5a308baef86163ae645cecebf2dff73148c12624bd5845e8a43e3d53c9",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_mountain",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "d369c3cef8eb2ca58262b8cb0a9f0bf7c07a09b1bf15017e036defe255c0b693",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_mp_drop",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "36844201c360a128f1c6db1e107db1d7fd92c958f9140285ed53933f84fb0978",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_check",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "5b9b7bb806b945b75c08dc09899c2c3268b3c98d785173ae1163cc2c436de7ce",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_summary",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "0dfe4f7227f0bc9a78b8b38a719d69e86351cfd2aac5aefbd775a37196014ebf",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_reset_view",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "0d7f160f4989ea0e74539fdc6140f1c165b35e3780f8077035d97c1320e1b62f",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_save_arrow",
+      "size": [
+        160,
+        96
+      ],
+      "padding16_verified": true,
+      "sha256": "e703fce3baf14f0444b2b47387307e20fb850423aff1adfc243a5c8ed80c83b6",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_geo_polyhedron_octa",
+      "size": [
+        544,
+        544
+      ],
+      "padding16_verified": true,
+      "sha256": "4b23024d923852af5e13b400e49e8a0dd77f2a171dbc656e9db9ff05cfcd0bfc",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_geo_polyhedron_slender",
+      "size": [
+        544,
+        544
+      ],
+      "padding16_verified": true,
+      "sha256": "b7317d67752b4fcde57983ee9cd7cfb4a0e6d8c373e1b406cd7cfee6adcc13bc",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_geo_folded_wire_surface",
+      "size": [
+        544,
+        544
+      ],
+      "padding16_verified": true,
+      "sha256": "b7f51faef72a00d379917f8a8c7e98004dc73749395176782ace588b53011edd",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_geo_orbit_small",
+      "size": [
+        544,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "9501cafbc869d62ef84b5f618662d287ed753d9378ed8e269e985d1260b1f78a",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_geo_orbit_large",
+      "size": [
+        544,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "e16de8a99c061e7206d71de7115afc26b986f6ec71b0e62ef4b9a6ff346bd594",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_bg_corner_right",
+      "size": [
+        544,
+        544
+      ],
+      "padding16_verified": true,
+      "sha256": "14b1994e12006922c4e8f4576aa543febacb3d08f7a7ab2b9427895b4981c795",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_tab_selected",
+      "size": [
+        512,
+        128
+      ],
+      "padding16_verified": true,
+      "sha256": "443abeb30a3aab686a3280445ecfcbf6983104b9c78467d190f2ebd25b5899ff",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_tab_idle",
+      "size": [
+        512,
+        128
+      ],
+      "padding16_verified": true,
+      "sha256": "65080c231abf5e0c5ada188557828b8467167c1a4abb31fcca3ab0f5a34d3808",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_bg_corner_left",
+      "size": [
+        544,
+        544
+      ],
+      "padding16_verified": true,
+      "sha256": "d07c7adfbe934de359794cbc40bdc0b1570ce9ed74b0742e35a3cf53c0a64e1e",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_bg_bottom",
+      "size": [
+        1704,
+        212
+      ],
+      "padding16_verified": true,
+      "sha256": "006c4fc5e405685c7500d9530013f18b3468c2bcaa1cc70e9e10c7cc57a0a843",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_select",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "1fd0be11a56d9ce3921ea1342ccbd786eef6632e5ccc6179e1125515ecb67279",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_select_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "293dcf63fff738c009ae44d24ae634ec087e262dc3ed87d5569e84fb610680b4",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_conditions",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "90d526b7b74ceea465089568a2c16d4b20904d6c28a42110d54e2d72e2f0838d",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_totem_conditions_selected",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "8662e884a823e4b7f0a84d8da1fbb926adc9f0f96191dcc482c9709946b4a7ea",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_node_dash",
+      "size": [
+        288,
+        288
+      ],
+      "padding16_verified": true,
+      "sha256": "de73a3bb952dfc787466f36b6dd19179a56749d51d85153b77d045f918b8e934",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_ui_flame_badge",
+      "size": [
+        160,
+        160
+      ],
+      "padding16_verified": true,
+      "sha256": "6193acd8631194ff078cbfa81f2a3421f7de502d9e231d36a751bdb1ce34c466",
+      "UE_verified": false,
+      "visual_approval": false
+    },
+    {
+      "id": "R5_bg_top",
+      "size": [
+        1704,
+        212
+      ],
+      "padding16_verified": true,
+      "sha256": "d25c256fe388af86ac5915da7b3145cfaa933659fe3cca6fc9bc8c31e08b638b",
+      "UE_verified": false,
+      "visual_approval": false
+    }
+  ],
+  "reused_existing_PNG_count": 1,
+  "source_hash_verified": true,
+  "full_UI_rebuilt": false,
+  "UE_verified": false,
+  "visual_approval": false
+}

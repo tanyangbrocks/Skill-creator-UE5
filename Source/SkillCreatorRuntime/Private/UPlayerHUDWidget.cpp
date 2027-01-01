@@ -1,4 +1,5 @@
 #include "UPlayerHUDWidget.h"
+#include "UFrameKitBox.h"
 #include "UHpMpCircleWidget.h"
 #include "UComboWidget.h"
 #include "UWeatherOverlayWidget.h"
@@ -883,7 +884,16 @@ void UPlayerHUDWidget::BuildMinimap(UCanvasPanel* Root)
     Root->AddChild(MinimapImage);
     Pin(MinimapImage, { -90.f, 10.f }, { 80.f, 80.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
     // 小地圖外環（B 範本 ring_frame）：小地圖圓心在距右緣 130、距頂 50，96 見方
-    if (UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("B_ring_frame_v1"), FVector2D(96.f, 96.f)))
+    if (UFrameKitBox::KitAvailable())
+    {
+        // 第六輪外框零件組的圓環（依直徑等比縮放，不拉伸）；只換外框，小地圖內容與位置不變
+        UFrameKitBox* Kit = WidgetTree->ConstructWidget<UFrameKitBox>();
+        Kit->bRing = true; Kit->bMidDiamonds = false;
+        Root->AddChild(Kit);
+        MinimapRingRef = Kit;
+        Pin(Kit, { -130.f, 50.f }, { 88.f, 88.f }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(0.5f, 0.5f));
+    }
+    else if (UImage* Ring = UiStyle::TexImage(WidgetTree, TEXT("B_ring_frame_v1"), FVector2D(96.f, 96.f)))
     {
         Ring->SetVisibility(ESlateVisibility::HitTestInvisible);
         Root->AddChild(Ring);
@@ -932,7 +942,8 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     }
     if (MinimapRingRef)
     {
-        const float RS = L.Map.W * (96.f / 80.f);      // 小地圖 80 → 外環 96
+        // 小地圖 80 → 舊外環圖 96；新圓環零件組的結構直徑取地圖直徑 × 1.1（環線落在地圖圓外緣外側）
+        const float RS = Cast<UFrameKitBox>(MinimapRingRef) ? L.Map.W * 1.1f : L.Map.W * (96.f / 80.f);
         Pin(MinimapRingRef, { MapPos.X - L.Map.W * 0.5f, L.Map.Y + L.Map.H * 0.5f }, { RS, RS }, RightTop, FVector2D(0.5f, 0.5f));
     }
     // 日期底板：右緣貼在小地圖左緣外 8px，高度 46、寬 300 不變；文字在底板中央

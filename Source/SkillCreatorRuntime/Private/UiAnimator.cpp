@@ -4,6 +4,9 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Containers/Ticker.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Kismet/GameplayStatics.h"
 
 float FUiAnimator::Duration(EUiAnimKind Kind)
 {
@@ -152,6 +155,26 @@ namespace UiPop
         ClosingSet().Remove(W);
         if (UWidget* P = MainPanelOf(W)) { P->SetRenderScale(FVector2D(0.8f, 0.8f)); P->SetRenderOpacity(0.f); }
         Run(W, true);
+        // 診斷（NPC 對話／交易視窗「開了卻看不到」）：開窗後 0.05／0.3／1.2 秒各記一次可見性、透明度、縮放、實際大小與螢幕位置
+        TWeakObjectPtr<UUserWidget> DiagWeak(W);
+        const FString DiagName = W->GetClass()->GetName();
+        for (const float Delay : { 0.05f, 0.3f, 1.2f })
+        {
+            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([DiagWeak, DiagName, Delay](float)
+            {
+                UUserWidget* Wi = DiagWeak.Get();
+                if (!Wi) { UE_LOG(LogTemp, Warning, TEXT("[PopDiag] %s @%.2fs 已被銷毀"), *DiagName, Delay); return false; }
+                UWidget* Pn = MainPanelOf(Wi);
+                const FGeometry G = Wi->GetCachedGeometry();
+                const FVector2D VS = GEngine && GEngine->GameViewport ? [] { FVector2D V; GEngine->GameViewport->GetViewportSize(V); return V; }() : FVector2D::ZeroVector;
+                UE_LOG(LogTemp, Warning, TEXT("[PopDiag] %s @%.2fs 在視埠=%d 可見度=%d 根不透明度=%.2f 主面板=%s 可見度=%d 不透明度=%.2f 縮放=%.2f｜幾何大小=(%.0f,%.0f) 螢幕絕對位置=(%.0f,%.0f)｜視埠=(%.0f,%.0f) 遊戲暫停=%d"),
+                    *DiagName, Delay, (int32)Wi->IsInViewport(), (int32)Wi->GetVisibility(), Wi->GetRenderOpacity(),
+                    Pn ? *Pn->GetName() : TEXT("無"), Pn ? (int32)Pn->GetVisibility() : -1, Pn ? Pn->GetRenderOpacity() : -1.f, Pn ? Pn->GetRenderTransform().Scale.X : -1.f,
+                    G.GetLocalSize().X, G.GetLocalSize().Y, G.GetAbsolutePosition().X, G.GetAbsolutePosition().Y, VS.X, VS.Y,
+                    (int32)UGameplayStatics::IsGamePaused(Wi));
+                return false;
+            }), Delay);
+        }
     }
 
     void Close(UUserWidget* W)

@@ -1,0 +1,48 @@
+{
+  "id": "R5_geo_folded_wire_surface",
+  "group": "R5-6",
+  "file": "assets/R5_geo_folded_wire_surface.png",
+  "source_rect": [
+    712,
+    623,
+    172,
+    112
+  ],
+  "source_crop": "source/crops/R5_geo_folded_wire_surface.png",
+  "canvas": [
+    544,
+    544
+  ],
+  "requested_content_canvas": [
+    512,
+    512
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    100,
+    160,
+    444,
+    384
+  ],
+  "alpha_range": [
+    0,
+    225
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    662.0,
+    543.0,
+    272.0,
+    272.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.671875,
+    0.4375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "2x原圖分離，不是假稱原生512新細節。第三件原圖為扭折線面，無法確認封閉多面體面數。",
+  "selected_glow": false,
+  "sha256": "b7f51faef72a00d379917f8a8c7e98004dc73749395176782ace588b53011edd",
+  "padding_verified": true
+}

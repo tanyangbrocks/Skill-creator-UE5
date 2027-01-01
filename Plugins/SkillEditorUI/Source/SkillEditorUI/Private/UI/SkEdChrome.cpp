@@ -21,6 +21,7 @@
 #include "Engine/Texture2D.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SDPIScaler.h"
+#include "Widgets/Layout/SScaleBox.h"
 
 using namespace SkEdUI;
 
@@ -37,6 +38,36 @@ void SSkEdGlassButton::Construct(const FArguments& InArgs)
 	SetCursor(EMouseCursor::Hand);
 	const float R = InArgs._Radius;
 	const TAttribute<bool> On = InArgs._bOn;
+	// Style A 膠囊按鈕（A_button_pill_normal／hover／pressed_v1，九宮格）：有貼圖就用，取代網頁原型截圖（2027-01-01）
+	if (R <= 8.f && SkEdUI::StylePart(TEXT("A_button_pill_normal_v1"), FMargin(0.12f, 0.45f, 0.12f, 0.45f)))
+	{
+		ChildSlot
+		[
+			SNew(SBox).WidthOverride(InArgs._Width).HeightOverride(InArgs._Height)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SDPIScaler).DPIScale(0.35f)
+					[
+						SNew(SImage).DesiredSizeOverride(FVector2D(1.0, 1.0))
+							.Image_Lambda([this, On]() -> const FSlateBrush*
+							{
+								const FMargin M(0.12f, 0.45f, 0.12f, 0.45f);
+								if (bPressed) { if (const FSlateBrush* B = SkEdUI::StylePart(TEXT("A_button_pill_pressed_v1"), M)) { return B; } }
+								if (IsHovered() || On.Get(false)) { if (const FSlateBrush* B = SkEdUI::StylePart(TEXT("A_button_pill_hover_v1"), M)) { return B; } }
+								return SkEdUI::StylePart(TEXT("A_button_pill_normal_v1"), M);
+							})
+					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					InArgs._Content.Widget
+				]
+			]
+		];
+		return;
+	}
 	// 小圓角方鈕：用原型截的底圖（UIB_Btn／UIB_BtnHover）；大圓角（圓鈕）仍用程式疊層
 	if (R <= 8.f && SkEdUI::UiBase(TEXT("UIB_Btn")))
 	{
@@ -137,8 +168,17 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const float W = static_cast<float>(S.X), H = static_cast<float>(S.Y);
 	const FSlateBrush* TrackB = SkEdUI::UiBase(TEXT("UIB_Switch"));
 	const FSlateBrush* KnobB = SkEdUI::UiBase(TEXT("UIB_SwitchKnob"));
-	const bool bImg = TrackB && KnobB;
-	if (bImg)
+	// Style A 頁籤列（A_tab_bar_v1）＋選中膠囊（A_button_pill_hover_v1）：取代網頁原型截圖的石板底與金菱形旋鈕（2027-01-01）
+	const FSlateBrush* StyleTab = SkEdUI::StylePart(TEXT("A_tab_bar_v1"));
+	const FSlateBrush* StylePill = SkEdUI::StylePart(TEXT("A_button_pill_hover_v1"));
+	const bool bStyleA = StyleTab && StylePill;
+	const bool bImg = !bStyleA && TrackB && KnobB;
+	if (bStyleA)
+	{
+		P.Round(FVector2D(0.0, 0.0), S, 11.f, Rgb(0x140C34, 0.88f));
+		P.Image(FVector2D(0.0, 0.0), S, StyleTab, FLinearColor::White);
+	}
+	else if (bImg)
 	{
 		P.ImageHalf(FVector2D(-12.0, -12.0), S + FVector2D(24.0, 24.0), TrackB, FLinearColor::White);
 	}
@@ -152,13 +192,37 @@ int32 SSkEdSwitch::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	P.Round(FVector2D(0.0, 0.0), FVector2D(W, 6.0), 9.f, Rgb(0x000000, 0.25f));
 	}
 	// 兩端金菱形
+	if (!bStyleA)
+	{
 	P.TextCentered(FVector2D(5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
 	P.TextCentered(FVector2D(W - 5.0, H * 0.5f), TEXT("◆"), Font(8), Rgb(0xD8B868));
+	}
 	P.Next();
 	// 旋鈕
 	const float KnobW = (W - 8.f) / static_cast<float>(Segs);                       // 兩段時與原本相同（W/2 − 4）
 	const float KnobX = 4.f + Knob * (Segs > 1 ? (W - 8.f - KnobW) / static_cast<float>(Segs - 1) : 0.f);
-	if (bImg)
+	if (bStyleA)
+	{
+		P.Round(FVector2D(KnobX - 2.f, 1.f), FVector2D(KnobW + 4.f, H - 2.f), 12.f, Rgb(0xFF8A4A, 0.20f));   // 橘色暖光
+		P.Next();
+		const FSlateBrush* TabL = SkEdUI::R5PartSlice(TEXT("A_R5_tab_selected"), 0.f, 0.12f);
+		const FSlateBrush* TabM = SkEdUI::R5PartSlice(TEXT("A_R5_tab_selected"), 0.12f, 0.88f);
+		const FSlateBrush* TabR = SkEdUI::R5PartSlice(TEXT("A_R5_tab_selected"), 0.88f, 1.f);
+		if (TabL && TabM && TabR)
+		{
+			// 第五輪原圖分離的選中頁籤：左右兩端固定（依高度等比），中段延伸
+			const float Th = H - 6.f;
+			const float Cap = FMath::Min(KnobW * 0.3f, Th * (475.f * 0.12f) / 66.f);
+			P.Image(FVector2D(KnobX, 3.f), FVector2D(Cap, Th), TabL, FLinearColor::White);
+			P.Image(FVector2D(KnobX + Cap, 3.f), FVector2D(KnobW - 2.f * Cap, Th), TabM, FLinearColor::White);
+			P.Image(FVector2D(KnobX + KnobW - Cap, 3.f), FVector2D(Cap, Th), TabR, FLinearColor::White);
+		}
+		else
+		{
+			P.Image(FVector2D(KnobX, 3.f), FVector2D(KnobW, H - 6.f), StylePill, FLinearColor(1.f, 0.78f, 0.55f, 1.f));
+		}
+	}
+	else if (bImg)
 	{
 		P.Round(FVector2D(KnobX - 2.f, 2.f), FVector2D(KnobW + 4.f, H - 4.f), 8.f, Rgb(0xFFC86E, 0.18f));   // 旋鈕外的暖光
 		P.Next();
@@ -220,12 +284,18 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		P.Disc(C, R + 1.f, Rgb(0x4A2A8A));
 		P.Disc(C, R, Rgb(0x140A38, 0.9f));
 		P.Disc(C - FVector2D(R * 0.15, R * 0.2), R * 0.75f, Rgb(0x6A3FB0, 0.4f));
+		// 球內：內盤（A_orb_interior_v2）與格紋（A_orb_grid_v1）。兩張 600×600，圓約佔圖寬 0.78，縮到剛好填滿球
+		const float InSz = (R * 2.f) / 0.78f;
+		if (const FSlateBrush* OrbIn = SkEdUI::StylePart(TEXT("A_orb_interior_v2"))) { P.Image(C - FVector2D(InSz * 0.5f, InSz * 0.5f), FVector2D(InSz, InSz), OrbIn, FLinearColor(1.f, 1.f, 1.f, 0.85f)); }
+		if (const FSlateBrush* OrbGrid = SkEdUI::StylePart(TEXT("A_orb_grid_v1"))) { P.Image(C - FVector2D(InSz * 0.5f, InSz * 0.5f), FVector2D(InSz, InSz), OrbGrid, FLinearColor(1.f, 0.85f, 1.f, 0.55f)); }
 		const float Sz = (R + 2.f) / 0.40f;
 		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(0.85f, 0.55f, 1.f, 1.f));
 		P.Image(C - FVector2D(Sz * 0.5f, Sz * 0.5f), FVector2D(Sz, Sz), OrbRing, FLinearColor(1.f, 0.7f, 0.5f, 0.55f));
 		if (OrbStars) { P.Image(C - FVector2D(R, R), FVector2D(R * 2.f, R * 2.f), OrbStars, FLinearColor(1.f, 1.f, 1.f, 0.55f)); }
 		P.Rect(FVector2D(C.X - 0.5, C.Y - R - 10.f), FVector2D(1.f, 2.f * (R + 10.f)), Rgb(0xFFC9A0, 0.35f));   // 十字準星
 		P.Rect(FVector2D(C.X - R - 10.f, C.Y - 0.5), FVector2D(2.f * (R + 10.f), 1.f), Rgb(0xFFC9A0, 0.35f));
+		// 右下角小加號（A_orb_plus_v2，原本是 A15 技能創建球的「＋」；示意圖的能力點圓章沒有，若看起來多餘就拿掉這一行）
+		if (const FSlateBrush* OrbPlus = SkEdUI::StylePart(TEXT("A_orb_plus_v2"))) { P.Image(C + FVector2D(R * 0.62, R * 0.62) - FVector2D(9.0, 9.0), FVector2D(18.0, 18.0), OrbPlus, FLinearColor::White); }
 	}
 	else
 	{
@@ -245,6 +315,15 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	}
 	P.TextCentered(C - FVector2D(0.0, 3.0), FString::FromInt(SkEd::TotalAp(Doc->Graph, Doc->Catalog)), Font(23, true), Rgb(0xFFF2DC));
 	P.TextCentered(C + FVector2D(0.0, 18.0), TEXT("能力點"), Font(9), Rgb(0xF4C7A0));
+	{
+		// 第五輪「山」圖示（R5_ui_mountain）：只放在既有「最高解鎖」文字前面，不新增文字項目（使用者 2027-01-01 決定）
+		float Asp = 1.f;
+		if (const FSlateBrush* Mt = SkEdUI::R5Part(TEXT("A_R5_ui_mountain"), &Asp))
+		{
+			const double IH = 14.0;
+			P.Image(FVector2D(S.X * 0.5 - 52.0 - IH * Asp - 3.0, 4.0 + 67.0 + 18.0 - IH * 0.5), FVector2D(IH * Asp, IH), Mt, FLinearColor::White);
+		}
+	}
 	P.TextCentered(FVector2D(S.X * 0.5, 4.0 + 67.0 + 18.0), FString::Printf(TEXT("最高解鎖 LV%d"), SkEd::MaxRequiredLevel(Doc->Graph, Doc->Catalog)), Font(11), Rgb(0xEADCFB));
 	return P.Layer + 1;
 }
@@ -367,6 +446,35 @@ FReply SSkEdEdgeTab::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoint
 
 // ── 清單方塊 ──────────────────────────────────────────────────────
 
+// 圖騰磚的圖示：第五輪原圖分離的圖騰（常態／選中，滑過或按下顯示選中）載得到就用，否則退回原本的金環加線稿圖示
+TSharedRef<SWidget> SSkEdTile::MakeTileIcon(const FArguments& InArgs, EStyle St, uint32 Ring, uint32 Inner, uint32 Outer)
+{
+	if (St == EStyle::Totem)
+	{
+		if (const TCHAR* Name = SkEdUI::R5TotemName(InArgs._IconKey))
+		{
+			float AspN = 1.f, AspS = 1.f;
+			const FString NameSel = FString(Name) + TEXT("_selected");
+			const FSlateBrush* BN = SkEdUI::R5Part(Name, &AspN);
+			const FSlateBrush* BS = SkEdUI::R5Part(*NameSel, &AspS);
+			if (BN && BS)
+			{
+				const float H = 58.f;
+				return SNew(SBox).WidthOverride(H * FMath::Max(AspN, AspS)).HeightOverride(H)
+					[
+						SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+						[
+							SNew(SImage).Image_Lambda([this, BN, BS]() { return (!bLocked && (bPressed || IsHovered())) ? BS : BN; })
+								.ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.45f) : FLinearColor::White; })
+						]
+					];
+			}
+		}
+	}
+	return SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
+		.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked).bHex(St == EStyle::Rune);
+}
+
 void SSkEdTile::Construct(const FArguments& InArgs)
 {
 	LabelText = InArgs._Label;
@@ -427,8 +535,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
-						SNew(SSkEdIcon).Key(InArgs._IconKey).Glyph(InArgs._Glyph).Size(InArgs._IconSize)
-							.Ring(Ring).Inner(Inner).Outer(Outer).IconRgb(0xFFF8E0).bGlowHover(false).bDim(bLocked).bHex(St == EStyle::Rune)
+						MakeTileIcon(InArgs, St, Ring, Inner, Outer)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[
@@ -446,6 +553,38 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 			SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
+				// Style A 圖騰格：深紫圓角方塊＋橘邊＋右上如意頭（取代網頁原型的灰色截圖底；找不到如意頭貼圖才退回舊底圖）
+				SNew(SBox).Visibility(SkEdUI::StylePart(TEXT("A_rep_ruyi_corner_v1")) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)
+				[
+					SNew(SOverlay)
+					+ SOverlay::Slot()
+					[
+						SNew(SBorder).BorderImage(RoundBrush(11.f))
+							.BorderBackgroundColor_Lambda([this, St]()
+							{
+								const uint32 Col = St == EStyle::Flow ? 0x4FD6E8 : 0xF08A3C;   // 流程格青、其餘橘
+								const float A = bLocked ? 0.25f : bPressed ? 1.f : IsHovered() ? 0.95f : 0.62f;
+								return Rgb(Col, A);
+							})
+							.Padding(1.5f)
+						[
+							SNew(SBorder).BorderImage(RoundBrush(10.f))
+								.BorderBackgroundColor_Lambda([this]() { return bLocked ? Rgb(0x120B2A, 0.85f) : bPressed ? Rgb(0x2A1A5A, 0.96f) : IsHovered() ? Rgb(0x261650, 0.95f) : Rgb(0x1A1040, 0.92f); })
+						]
+					]
+					+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, -7.f, 2.f, 0.f))
+					[
+						SNew(SBox).WidthOverride(46.f).HeightOverride(46.f / FMath::Max(0.1f, SkEdUI::BrushAspect(SkEdUI::StylePart(TEXT("A_rep_ruyi_corner_v1")))))
+						[
+							SNew(SImage).Image(SkEdUI::StylePart(TEXT("A_rep_ruyi_corner_v1"))).ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.35f) : FLinearColor::White; })
+						]
+					]
+				]
+			]
+			+ SOverlay::Slot()
+			[
+				SNew(SBox).Visibility(SkEdUI::StylePart(TEXT("A_rep_ruyi_corner_v1")) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)
+				[
 				SNew(SDPIScaler).DPIScale(0.5f)   // 2x 底圖：以 0.5 倍繪製，九宮格邊界才是 CSS 原尺寸
 				[
 				SNew(SImage).DesiredSizeOverride(FVector2D(1.0, 1.0))
@@ -456,6 +595,7 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 						return SkEdUI::UiBase(bLocked ? TEXT("UIB_TileLock") : bPressed ? TEXT("UIB_TilePress") : IsHovered() ? TEXT("UIB_TileHover") : TEXT("UIB_Tile"));
 					})
 					.ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.5f) : FLinearColor::White; })
+				]
 				]
 			]
 			+ SOverlay::Slot().Padding(FMargin(8.f, 8.f, 8.f, 10.f))

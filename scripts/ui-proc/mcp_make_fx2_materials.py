@@ -13,17 +13,21 @@ for (int k = 0; k < 3; k++)
   g += float2(T * Speed * (0.05 + 0.04 * k), -T * Speed * (0.03 + 0.03 * k));
   float2 id = floor(g); float2 f = frac(g) - 0.5;
   float r1 = frac(sin(dot(id, float2(12.9898, 78.233)) + k * 31.0) * 43758.5453);
+  // 效能（2027-01-01，log 實測此材質每幀 10～20 ms GPU）：這格沒有圖形就整格跳過（約 45% 的格子）
+  if (r1 < 1.0 - Density * 0.55) continue;
   float r2 = frac(sin(dot(id, float2(39.346, 11.135)) + k * 7.0) * 24634.6345);
   float r3 = frac(sin(dot(id, float2(73.156, 52.235)) + k * 3.0) * 12345.6789);
-  float on = step(1.0 - Density * 0.55, r1);
   float2 off = float2(r2 - 0.5, r3 - 0.5) * 0.45;
   float2 p = f - off;
   p += 0.06 * float2(sin(T * Speed * 0.6 + r2 * 20.0), cos(T * Speed * 0.5 + r3 * 20.0));
+  float rad = (0.10 + 0.08 * r3) * (1.0 - 0.12 * k);
+  // 離圖形中心比「半徑＋0.06」遠的像素，邊線與頂點的高斯光暈已小於 e^-100，整段（旋轉＋最多 7 段距離）跳過；旋轉不改變到中心的距離，所以可先判斷
+  float lim = rad + 0.06;
+  if (dot(p, p) > lim * lim) continue;
   float ang = T * Speed * (0.3 + r3) * (r1 > 0.5 ? 1.0 : -1.0) + r2 * 6.28;
   float c = cos(ang), s = sin(ang);
   p = float2(p.x * c - p.y * s, p.x * s + p.y * c);
   int sides = 3 + (int)floor(r2 * 4.0);
-  float rad = (0.10 + 0.08 * r3) * (1.0 - 0.12 * k);
   float dmin = 100.0;
   for (int i = 0; i < 7; i++)
   {
@@ -38,8 +42,8 @@ for (int k = 0; k < 3; k++)
   float vtx = exp(-pow(length(p - float2(cos(0.0), sin(0.0)) * rad) / 0.014, 2.0));
   float tw = 0.5 + 0.5 * sin(T * Speed * (0.7 + r3) + r1 * 30.0);
   float fade = (0.55 - 0.12 * k) * (0.5 + 0.5 * tw);
-  col += (edge + vtx * 1.5) * lerp(Tint.rgb, float3(1.0, 0.75, 0.55), r2) * fade * on;
-  al += (edge + vtx) * fade * on;
+  col += (edge + vtx * 1.5) * lerp(Tint.rgb, float3(1.0, 0.75, 0.55), r2) * fade;
+  al += (edge + vtx) * fade;
 }
 return float4(col * 1.4, saturate(al));
 '''

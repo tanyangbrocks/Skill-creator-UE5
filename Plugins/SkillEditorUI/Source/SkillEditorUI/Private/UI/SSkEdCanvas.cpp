@@ -1,4 +1,5 @@
 #include "UI/SkEdUiBase.h"
+#include "UI/SkEdMaterial.h"
 #include "UI/SSkEdCanvas.h"
 
 #include <algorithm>
@@ -10,6 +11,8 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -163,7 +166,17 @@ void SSkEdCanvas::Construct(const FArguments& InArgs)
 			[
 				SNew(SButton).OnClicked_Lambda([this]() { ResetView(); return FReply::Handled(); })
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("⌖ 重置視角"))).Font(Font(12))
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+						[
+							// 第五輪原圖分離圖示 A_R5_ui_reset_view（載不到就維持原本的文字符號）
+							SkEdUI::R5Part(TEXT("A_R5_ui_reset_view")) ? StaticCastSharedRef<SWidget>(SNew(SBox).WidthOverride(22.f).HeightOverride(22.f)[SNew(SImage).Image(SkEdUI::R5Part(TEXT("A_R5_ui_reset_view")))])
+								: SNullWidget::NullWidget
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SNew(STextBlock).Text(FText::FromString(SkEdUI::R5Part(TEXT("A_R5_ui_reset_view")) ? TEXT("重置視角") : TEXT("⌖ 重置視角"))).Font(Font(12))
+						]
 					]
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
@@ -593,10 +606,19 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 	// 底：由上到下三色漸層（原型 linear-gradient(#061230,#0b2763 60%,#07194a)）
 	{
 		TArray<FSlateGradientStop> Stops;
-		Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), Rgb(0x061230)));
-		Stops.Add(FSlateGradientStop(FVector2D(0.0, H * 0.6), Rgb(0x0B2763)));
-		Stops.Add(FSlateGradientStop(FVector2D(0.0, H), Rgb(0x07194A)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, 0.0), Rgb(0x0A0824)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, H * 0.6), Rgb(0x160F3C)));
+		Stops.Add(FSlateGradientStop(FVector2D(0.0, H), Rgb(0x0C0A2E)));
 		FSlateDrawElement::MakeGradient(P.List, P.Layer, P.Geo.ToPaintGeometry(FVector2D(W, H), FSlateLayoutTransform(FVector2D(0.0, 0.0))), Stops, Orient_Horizontal);
+	}
+	// Style A 整版底圖（A_background_v1，1920×1080）：蓋滿整個畫布（等比放大到能蓋住再置中），取代舊的藍色漸層上緣
+	const FSlateBrush* StyleBg = SkEdUI::StylePart(TEXT("A_background_v1"));
+	if (StyleBg)
+	{
+		const float Asp = FMath::Max(0.1f, SkEdUI::BrushAspect(StyleBg));
+		const float BW = FMath::Max(W, H * Asp), BH = BW / Asp;
+		P.Image(FVector2D((W - BW) * 0.5f, (H - BH) * 0.5f), FVector2D(BW, BH), StyleBg, FLinearColor(1.f, 1.f, 1.f, 0.92f));
+		P.Next();
 	}
 	// 三個大光團（原型 radial-gradient）：用同心橢圓疊出
 	auto Blob = [&](float Cx, float Cy, float Rx, float Ry, uint32 Col, float A)
@@ -607,9 +629,9 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 			P.Round(FVector2D(Cx - Rx * F, Cy - Ry * F), FVector2D(Rx * F * 2.f, Ry * F * 2.f), std::min(Rx, Ry) * F, Rgb(Col, A));
 		}
 	};
-	Blob(W * 0.5f, H * 0.95f, W * 0.55f, H * 0.55f, 0x2A63C8, 0.12f);
-	Blob(W * 0.15f, H * 0.25f, W * 0.5f, H * 0.5f, 0x1A3F94, 0.1f);
-	Blob(W * 0.85f, H * 0.45f, W * 0.55f, H * 0.55f, 0x143486, 0.1f);
+	Blob(W * 0.5f, H * 0.95f, W * 0.55f, H * 0.55f, 0x7A3FB8, 0.13f);
+	Blob(W * 0.15f, H * 0.25f, W * 0.5f, H * 0.5f, 0x4A2A9A, 0.12f);
+	Blob(W * 0.85f, H * 0.45f, W * 0.55f, H * 0.55f, 0x8A2F86, 0.10f);
 	// 星點（原型 #app::before 的五層重複圖樣）
 	struct FStar { float Tw, Th, X, Y, R; uint32 Col; float A; };
 	static const FStar Stars[] = {
@@ -626,7 +648,9 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 			}
 		}
 	}
-	// 上緣的亮藍漸層（原型 #app::after：150px、linear-gradient(180deg, rgba(150,200,255,.78) 0%, rgba(95,150,245,.5) 32%, rgba(60,110,225,.2) 68%, transparent 100%)）
+	// 上緣的亮藍漸層（原型 #app::after；有 Style A 底圖時不畫，使用者要求藍色改靛紫）
+	// 原型：150px、linear-gradient(180deg, rgba(150,200,255,.78) 0%, rgba(95,150,245,.5) 32%, rgba(60,110,225,.2) 68%, transparent 100%)
+	if (!StyleBg)
 	{
 		auto Cs = [](uint8 R, uint8 G, uint8 B, float A) { return FLinearColor::FromSRGBColor(FColor(R, G, B, 255)).CopyWithNewOpacity(A); };
 		TArray<FSlateGradientStop> Stops;
@@ -637,6 +661,83 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 		FSlateDrawElement::MakeGradient(P.List, P.Layer, P.Geo.ToPaintGeometry(FVector2D(W, 150.0), FSlateLayoutTransform(FVector2D(0.0, 0.0))), Stops, Orient_Horizontal);
 	}
 	P.Next();
+	// Style A 雲霧、上下緣筆觸、漂浮幾何（A_mist_v1/v2、A_edge_stroke_top/bottom_v1、A_grand_T08/T09/T10）
+	if (StyleBg)
+	{
+		auto FullWidth = [&](const FSlateBrush* B, float Y, float Alpha, bool bFlip)
+		{
+			if (!B) { return; }
+			const float Hh = W / FMath::Max(0.1f, SkEdUI::BrushAspect(B));
+			if (bFlip) { P.RotatedImage(FVector2D(W * 0.5f, Y + Hh * 0.5f), FVector2D(W, Hh), 3.14159265f, B, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
+			else { P.Image(FVector2D(0.0, Y), FVector2D(W, Hh), B, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
+		};
+		const FSlateBrush* MistTop = SkEdUI::StylePart(TEXT("A_mist_v1"));
+		const FSlateBrush* MistBot = SkEdUI::StylePart(TEXT("A_mist_v2"));
+		if (MistTop) { FullWidth(MistTop, 0.f, 0.55f, false); }
+		if (MistBot) { const float Hb = W / FMath::Max(0.1f, SkEdUI::BrushAspect(MistBot)); FullWidth(MistBot, H - Hb, 0.6f, true); }
+		if (const FSlateBrush* EdgeT = SkEdUI::StylePart(TEXT("A_R5_bg_top")) ? nullptr : SkEdUI::StylePart(TEXT("A_edge_stroke_top_v1"))) { FullWidth(EdgeT, 0.f, 0.9f, false); }
+		if (const FSlateBrush* EdgeB = SkEdUI::StylePart(TEXT("A_R5_bg_top")) ? nullptr : SkEdUI::StylePart(TEXT("A_edge_stroke_bottom_v1"))) { const float Hb = W / FMath::Max(0.1f, SkEdUI::BrushAspect(EdgeB)); FullWidth(EdgeB, H - Hb, 0.9f, false); }
+		// 漂浮幾何：菱形、三角、橢圓軌道各數個，緩慢漂移與自轉，位置固定在畫面中段偏上，避開左右面板（畫布被面板蓋住的兩側也畫，不影響）
+		struct FGeo { const TCHAR* Key; float Fx, Fy, Size, Spin, Drift, Phase, Alpha; };
+		static const FGeo Geos[] = {
+			{ TEXT("A_grand_T08_diamond"), 0.30f, 0.16f, 86.f, 0.10f, 14.f, 0.0f, 0.55f },
+			{ TEXT("A_grand_T09_triangle"), 0.62f, 0.10f, 120.f, -0.07f, 18.f, 1.7f, 0.45f },
+			{ TEXT("A_grand_T10_orbit"), 0.36f, 0.42f, 110.f, 0.03f, 10.f, 3.1f, 0.5f },
+			{ TEXT("A_grand_T10_orbit"), 0.74f, 0.72f, 140.f, -0.04f, 12.f, 4.6f, 0.4f },
+			{ TEXT("A_grand_T08_diamond"), 0.22f, 0.78f, 64.f, -0.12f, 16.f, 2.4f, 0.4f },
+			{ TEXT("A_grand_T09_triangle"), 0.52f, 0.86f, 90.f, 0.08f, 13.f, 5.3f, 0.4f },
+		};
+		// 第五輪原圖分離（A_R5_*）：上下緣火雲、左右下角火雲、漂浮線面與軌道，依 layout.json 的 draw_rect（參考圖 1672×941）換算：
+		// 整體等比 k＝畫布寬／1672；上緣貼頂、下緣與下角貼底、右下角貼右；漂浮件用比例定位（中心）。載得到才畫，並取代上面的舊漂浮幾何
+		const FSlateBrush* R5Top = SkEdUI::StylePart(TEXT("A_R5_bg_top"));
+		const FSlateBrush* R5Bot = SkEdUI::StylePart(TEXT("A_R5_bg_bottom"));
+		bool bR5Geo = false;
+		if (R5Top && R5Bot)
+		{
+			const float K = W / 1672.f;
+			auto Draw = [&](const TCHAR* Name, float Dx, float Dy, float Dw, float Dh, bool bFromBottom, bool bFromRight, float Alpha)
+			{
+				if (const FSlateBrush* B = SkEdUI::StylePart(Name))
+				{
+					const float X = bFromRight ? W - (1672.f - Dx) * K : Dx * K;
+					const float Y = bFromBottom ? H - (941.f - Dy) * K : Dy * K;
+					P.Image(FVector2D(X, Y), FVector2D(Dw * K, Dh * K), B, FLinearColor(1.f, 1.f, 1.f, Alpha));
+				}
+			};
+			Draw(TEXT("A_R5_bg_top"), -16.f, -16.f, 1704.f, 212.f, false, false, 1.f);
+			Draw(TEXT("A_R5_bg_bottom"), -16.f, 745.f, 1704.f, 212.f, true, false, 1.f);
+			Draw(TEXT("A_R5_bg_corner_left"), -106.5f, 526.5f, 544.f, 544.f, true, false, 0.95f);
+			Draw(TEXT("A_R5_bg_corner_right"), 1274.f, 452.5f, 544.f, 544.f, true, true, 0.95f);
+			struct FR5Geo { const TCHAR* Key; float Cx, Cy, Dw, Dh, Spin, Drift, Phase, Alpha; };   // Cx、Cy、Dw、Dh 為參考圖座標（整張 PNG 的中心與繪製大小）
+			static const FR5Geo R5Geos[] = {
+				{ TEXT("A_R5_geo_polyhedron_octa"), 744.5f, 134.f, 272.f, 272.f, 0.05f, 8.f, 0.0f, 0.75f },
+				{ TEXT("A_R5_geo_polyhedron_slender"), 399.5f, 600.f, 272.f, 272.f, -0.04f, 9.f, 1.9f, 0.7f },
+				{ TEXT("A_R5_geo_folded_wire_surface"), 798.f, 679.f, 272.f, 272.f, 0.03f, 7.f, 3.4f, 0.7f },
+				{ TEXT("A_R5_geo_orbit_small"), 698.5f, 325.5f, 272.f, 144.f, 0.f, 6.f, 4.8f, 0.7f },
+				{ TEXT("A_R5_geo_orbit_large"), 1072.5f, 723.5f, 272.f, 144.f, 0.f, 6.f, 2.6f, 0.7f },
+			};
+			for (const FR5Geo& G : R5Geos)
+			{
+				if (const FSlateBrush* B = SkEdUI::StylePart(G.Key))
+				{
+					const FVector2D C(G.Cx * K + std::sin(TimeSec * 0.19f + G.Phase) * G.Drift, G.Cy * (H / 941.f) + std::cos(TimeSec * 0.15f + G.Phase) * G.Drift);
+					P.RotatedImage(C, FVector2D(G.Dw * K, G.Dh * K), TimeSec * G.Spin + (G.Spin == 0.f ? 0.f : G.Phase), B, FLinearColor(1.f, 1.f, 1.f, G.Alpha));
+				}
+			}
+			bR5Geo = true;
+		}
+		for (const FGeo& G : Geos)
+		{
+			if (bR5Geo) { break; }
+			if (const FSlateBrush* B = SkEdUI::StylePart(G.Key))
+			{
+				const float Asp = FMath::Max(0.1f, SkEdUI::BrushAspect(B));
+				const FVector2D C(W * G.Fx + std::sin(TimeSec * 0.21f + G.Phase) * G.Drift, H * G.Fy + std::cos(TimeSec * 0.17f + G.Phase) * G.Drift);
+				P.RotatedImage(C, FVector2D(G.Size * Asp, G.Size), TimeSec * G.Spin + G.Phase, B, FLinearColor(0.85f, 0.75f, 1.f, G.Alpha));
+			}
+		}
+		P.Next();
+	}
 	// 底部白霧
 	for (int I = 0; I < 8; ++I)
 	{
@@ -712,6 +813,30 @@ void SSkEdCanvas::PaintLinks(FPainter& P, float TimeSec) const
 	{
 		if (PolylineLength(All[I]) < 2.f) continue;
 		P.Lines(ToArray(Jags[I].A), Rgb(Cols[I], 0.5f * Jags[I].Fl), 15.f * Z);
+	}
+	// 連線雷射材質 M_UI_LinkBeam（筆直雷射、流動脈衝、短電弧、兩端亮點）：每段線一個獨立 MID（參數在繪製時才讀，不能共用同一個）
+	{
+		static TArray<TSharedPtr<SkEdUI::FSkEdMatBrush>> BeamPool;
+		int32 BeamIdx = 0;
+		for (size_t I = 0; I < All.size(); ++I)
+		{
+			for (size_t K = 0; K + 1 < All[I].size(); ++K)
+			{
+				const SkEd::Vec2 A = All[I][K], B = All[I][K + 1];
+				const float Dx = static_cast<float>(B.X - A.X), Dy = static_cast<float>(B.Y - A.Y);
+				const float Len = std::hypot(Dx, Dy);
+				if (Len < 4.f) continue;
+				if (BeamIdx >= BeamPool.Num()) BeamPool.Add(MakeShared<SkEdUI::FSkEdMatBrush>());
+				SkEdUI::FSkEdMatBrush& M = *BeamPool[BeamIdx++];
+				if (!M.Init(TEXT("/Game/VFX/M_UI_LinkBeam.M_UI_LinkBeam"))) { break; }
+				const float Wd = 34.f * Z;
+				M.Scalar(TEXT("Aspect"), Len / (Wd * 0.5f));
+				M.Scalar(TEXT("Speed"), 1.f);
+				M.Scalar(TEXT("Intensity"), 1.f);
+				M.Color(TEXT("Tint"), Rgb(Cols[I]));
+				P.RotatedImage(FVector2D((A.X + B.X) * 0.5, (A.Y + B.Y) * 0.5), FVector2D(Len, Wd), std::atan2(Dy, Dx), M.Get(), FLinearColor::White);
+			}
+		}
 	}
 	P.Next();
 	// 底線與核心
@@ -825,7 +950,7 @@ void SSkEdCanvas::PaintPorts(FPainter& P) const
 			{
 				P.Outline(Cd - FVector2D(R + 4.f * Z, R + 4.f * Z), FVector2D((R + 4.f * Z) * 2.0, (R + 4.f * Z) * 2.0), R + 4.f * Z, Rgb(0xFFFFFF, 0.9f), 2.f * Z);
 				const FString Lbl = Port == "Then" ? TEXT("接下一步") : Port == "Else" ? TEXT("否則") : Port == "Gate" ? TEXT("條件") : Port == "Modify" ? TEXT("改造") : Port == "Body" ? TEXT("重複內容") : Port.rfind("Arm", 0) == 0 ? TEXT("分支") : TEXT("接孔");
-				P.Round(Cd + FVector2D(R + 10.f * Z, -10.f * Z), FVector2D(Lbl.Len() * 13.f * Z + 14.f * Z, 20.f * Z), 6.f * Z, Rgb(0x0B1230, 0.92f));
+				P.Round(Cd + FVector2D(R + 10.f * Z, -10.f * Z), FVector2D(Lbl.Len() * 13.f * Z + 14.f * Z, 20.f * Z), 6.f * Z, Rgb(0x120A2C, 0.92f));
 				P.TextCentered(Cd + FVector2D(R + 10.f * Z + (Lbl.Len() * 13.f * Z + 14.f * Z) * 0.5, 0.f), Lbl, Font(FMath::RoundToInt(12.f * Z)), Rgb(0xFFFFFF));
 			}
 			// 左邊的小金箭頭（接孔與節點的連接）
@@ -934,7 +1059,7 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 				const SkEd::LinkGeom L = Magnet.bAsChild ? SkEd::LinkOf(*Target, Magnet.Port, Ghost) : SkEd::LinkOf(Ghost, Magnet.Port, *Target);
 				TArray<FVector2f> Pts;
 				for (const SkEd::Vec2& Wp : L.Points) Pts.Add(ToF(V(Wp)));
-				const uint32 Col = L.Kind == SkEd::ELinkKind::Main ? 0x6AA9FF : (L.Kind == SkEd::ELinkKind::Gate ? 0xE8C24C : 0x5FCF8F);
+				const uint32 Col = L.Kind == SkEd::ELinkKind::Main ? 0xFF7A52 : (L.Kind == SkEd::ELinkKind::Gate ? 0xE8C24C : 0x5FCF8F);
 				P.Lines(Pts, Rgb(Col, 0.45f), 2.f);
 			}
 		}

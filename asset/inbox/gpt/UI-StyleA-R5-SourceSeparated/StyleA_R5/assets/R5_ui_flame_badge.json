@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_flame_badge",
+  "group": "R5-4",
+  "file": "assets/R5_ui_flame_badge.png",
+  "source_rect": [
+    789,
+    12,
+    37,
+    50
+  ],
+  "source_crop": "source/crops/R5_ui_flame_badge.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    43,
+    30,
+    117,
+    130
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    767.5,
+    -3.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.578125,
+    0.78125
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "排除原外圓章角落殘片；外圓章沿用既有零件。",
+  "selected_glow": false,
+  "sha256": "6193acd8631194ff078cbfa81f2a3421f7de502d9e231d36a751bdb1ce34c466",
+  "padding_verified": true
+}

@@ -32,6 +32,7 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "UStyleAMinorTransitionWidget.h"
+#include "UiButtonFx.h"
 
 // ── 色彩常數 ─────────────────────────────────────────────────────────────────
 static const FLinearColor kPanelBg      = FLinearColor::FromSRGBColor(FColor(9, 8, 36, 247));   // A_14：深靛藍黑（sRGB 指定）
@@ -51,6 +52,7 @@ void UPlayerPanelWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
     CreateSubWidgets();
     int32 StartPage = 0;
     if (FParse::Value(FCommandLine::Get(), TEXT("-PanelPage="), StartPage) && StartPage >= 0 && StartPage <= 3)   // 截圖／測試用：直接開某一頁
@@ -603,7 +605,8 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
         {
             SlideFromX = (OldG.GetAbsolutePosition().X - NewG.GetAbsolutePosition().X) / Sc;
             SlideIdx = (int32)Page; SlideT = 0.f;
-            TabUnderlines[SlideIdx]->SetRenderTranslation(FVector2D(SlideFromX, 0.f));
+            // 滑動的是看得見的膠囊圖（TabRuyi[頁*2]）。原本移動的是 NoDrawType 的 9px 底線，所以畫面上完全沒有滑動（2027-01-01 查出）
+            if (TabRuyi.IsValidIndex(SlideIdx * 2) && TabRuyi[SlideIdx * 2]) TabRuyi[SlideIdx * 2]->SetRenderTranslation(FVector2D(SlideFromX, 0.f));
         }
     }
     PrevPageForSlide = Page;
@@ -657,12 +660,12 @@ void UPlayerPanelWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
     constexpr float SlideDur = 0.2f, HalfFade = 0.06f;   // 頁籤滑動 0.2 秒；內容淡出、淡入各 0.06 秒（合計 0.12 秒）
-    if (SlideIdx >= 0 && TabUnderlines.IsValidIndex(SlideIdx))
+    if (SlideIdx >= 0 && TabRuyi.IsValidIndex(SlideIdx * 2) && TabRuyi[SlideIdx * 2])
     {
         SlideT += InDeltaTime;
-        const float K = FUiAnimator::EaseOut(SlideT / SlideDur);
-        TabUnderlines[SlideIdx]->SetRenderTranslation(FVector2D(FMath::Lerp(SlideFromX, 0.f, K), 0.f));
-        if (SlideT >= SlideDur) SlideIdx = -1;
+        const float K = FUiAnimator::EaseOut(FMath::Clamp(SlideT / SlideDur, 0.f, 1.f));
+        TabRuyi[SlideIdx * 2]->SetRenderTranslation(FVector2D(FMath::Lerp(SlideFromX, 0.f, K), 0.f));
+        if (SlideT >= SlideDur) { TabRuyi[SlideIdx * 2]->SetRenderTranslation(FVector2D::ZeroVector); SlideIdx = -1; }
     }
     if (FadePhase != 0 && ContentAreaBorder)
     {
@@ -708,7 +711,7 @@ void UPlayerPanelWidget::UpdateTabHighlight()
         }
         for (int32 k = 0; k < 2; ++k)
             if (TabRuyi.IsValidIndex(i * 2 + k) && TabRuyi[i * 2 + k])
-                TabRuyi[i * 2 + k]->SetVisibility(bActive && ((k == 0) == (CurrentPage == EPage::SpellEditor)) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+                TabRuyi[i * 2 + k]->SetVisibility(bActive && k == 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);   // 所有頁面的選中頁籤統一用 A15 膠囊，A14 橘線不再顯示（使用者 2027-01-01）
         {   // 選中頁籤不畫框：只有底緣橘光線＋右端小捲（v9 A14 #4/#14、A15 #14/#15）
             FButtonStyle St = TabButtons[i]->GetStyle();
             FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;

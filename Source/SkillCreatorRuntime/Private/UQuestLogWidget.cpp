@@ -50,9 +50,8 @@ void UQuestLogWidget::NativeOnInitialized()
         S->SetPosition(FVector2D(20.f, 175.f));
         S->SetSize(FVector2D(340.f, 440.f));
     }
-    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
     UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>();
-    Panel->SetContent(Col);
+    Panel->SetContent(UiStyle::WrapWithFrame(WidgetTree, Col, 10.f));   // 外框是面板的子元件；面板 Padding 10，外擴 10 讓框貼著面板邊
     Header = QText(WidgetTree, TEXT("任務日誌"), 14, FLinearColor(0.85f, 0.95f, 0.8f));
     Col->AddChildToVerticalBox(Header);
 

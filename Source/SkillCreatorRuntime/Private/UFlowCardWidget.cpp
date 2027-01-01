@@ -5,11 +5,14 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
+#include "UiStyleAssets.h"
+#include "UiButtonFx.h"
 
 void UFlowCardWidget::Setup(const FString& InId, const FText& InLabelText, const FLinearColor& CardColor,
                              TFunction<void(const FString&)> InOnClicked,
                              TFunction<void(const FString&)> InOnDeleteClicked,
-                             bool bShowDeleteButton)
+                             bool bShowDeleteButton,
+                             bool bFlameStyle)
 {
     Id              = InId;
     OnClicked       = MoveTemp(InOnClicked);
@@ -17,7 +20,7 @@ void UFlowCardWidget::Setup(const FString& InId, const FText& InLabelText, const
 
     // 整列固定 64px 高（對應 Godot CustomMinimumSize = new Vector2(750, 64)）
     USizeBox* RowSize = WidgetTree->ConstructWidget<USizeBox>();
-    RowSize->SetHeightOverride(64.f);
+    RowSize->SetHeightOverride(bFlameStyle ? 88.f : 64.f);
     WidgetTree->RootWidget = RowSize;
 
     UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -25,6 +28,9 @@ void UFlowCardWidget::Setup(const FString& InId, const FText& InLabelText, const
 
     // 卡片本體（點擊 → 選取/進入，對應 Godot card + clickBtn 疊在一起）
     UButton* CardBtn = WidgetTree->ConstructWidget<UButton>();
+    if (bFlameStyle)
+        CardBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f), false));   // 橘火按鈕（2027-01-01 使用者指定清單每一列套用；CardColor 僅保留參數相容）
+    else
     {   // A 風格：暗靛膜底＋橘紫細邊圓角（示意圖 A_02 的角色列）；CardColor 僅保留參數相容
         FButtonStyle St = CardBtn->GetStyle();
         FSlateBrush B; B.DrawAs = ESlateBrushDrawType::RoundedBox;
@@ -40,12 +46,25 @@ void UFlowCardWidget::Setup(const FString& InId, const FText& InLabelText, const
     {
         UTextBlock* Lbl = WidgetTree->ConstructWidget<UTextBlock>();
         Lbl->SetText(InLabelText);
+        if (bFlameStyle)
+        {
+            Lbl->SetJustification(ETextJustify::Center);
+            Lbl->SetFont(UiStyle::SerifFont(22, Lbl->GetFont()));
+            Lbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
+        }
         CardBtn->AddChild(Lbl);
     }
     CardBtn->OnClicked.AddDynamic(this, &UFlowCardWidget::HandleCardClicked);
-    if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(CardBtn))
+    UWidget* CardPlace = CardBtn;
+    if (bFlameStyle)
+    {   // 橘火按鈕整張圖不拉伸：固定 320×88，靠左
+        USizeBox* CardSize = WidgetTree->ConstructWidget<USizeBox>();
+        CardSize->SetWidthOverride(320.f); CardSize->SetHeightOverride(88.f); CardSize->SetContent(CardBtn);
+        CardPlace = CardSize;
+    }
+    if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(CardPlace))
     {
-        S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        S->SetSize(bFlameStyle ? FSlateChildSize(ESlateSizeRule::Automatic) : FSlateChildSize(ESlateSizeRule::Fill));
         S->SetPadding(FMargin(0.f, 0.f, 4.f, 0.f));
     }
 
@@ -67,6 +86,7 @@ void UFlowCardWidget::Setup(const FString& InId, const FText& InLabelText, const
         if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(DelSize))
             S->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
     }
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（卡片與刪除鈕）
 }
 
 void UFlowCardWidget::HandleCardClicked()

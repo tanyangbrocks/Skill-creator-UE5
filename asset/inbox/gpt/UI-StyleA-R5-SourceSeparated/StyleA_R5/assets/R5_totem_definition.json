@@ -1,0 +1,48 @@
+{
+  "id": "R5_totem_definition",
+  "group": "R5-2",
+  "file": "assets/R5_totem_definition.png",
+  "source_rect": [
+    221,
+    222,
+    67,
+    56
+  ],
+  "source_crop": "source/crops/R5_totem_definition.png",
+  "canvas": [
+    288,
+    288
+  ],
+  "requested_content_canvas": [
+    256,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    86,
+    88,
+    204,
+    189
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    182.5,
+    178.0,
+    144.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.4609375,
+    0.39453125
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖2x分離；固定256內容畫布，未虛構70%佔比或新增筆畫。",
+  "selected_glow": false,
+  "sha256": "8f3d6d1748a5e80a49ed83311405b43f466a2568f843dde3b8562bf70c6c02e7",
+  "padding_verified": true
+}

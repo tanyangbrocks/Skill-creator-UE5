@@ -1,0 +1,49 @@
+{
+  "id": "R5_totem_conditions_selected",
+  "group": "R5-2",
+  "file": "assets/R5_totem_conditions_selected.png",
+  "source_rect": [
+    221,
+    642,
+    70,
+    58
+  ],
+  "source_crop": "source/crops/R5_totem_conditions_selected.png",
+  "canvas": [
+    288,
+    288
+  ],
+  "requested_content_canvas": [
+    256,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    81,
+    84,
+    194,
+    189
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    184.0,
+    599.0,
+    144.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.44140625,
+    0.41015625
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖2x；已排除下方文字最上緣。",
+  "selected_glow": true,
+  "sha256": "8662e884a823e4b7f0a84d8da1fbb926adc9f0f96191dcc482c9709946b4a7ea",
+  "padding_verified": true,
+  "selected_glow_color": "#FF9F65"
+}

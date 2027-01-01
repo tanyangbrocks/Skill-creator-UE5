@@ -1,0 +1,62 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "decor",
+  "id": "K6_flame_tail_fine",
+  "file": "assets/K6_flame_tail_fine.png",
+  "role": "deco",
+  "pixelsPerLogical": 2,
+  "stroke": 0,
+  "glowMargin": 0,
+  "inset": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+  },
+  "innerLine": {
+    "type": "none",
+    "reason": "outward decoration only"
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      208,
+      37.09906926794344
+    ],
+    "semantic": "right root attachment; artwork extends left"
+  },
+  "flip": {
+    "x": true,
+    "y": false
+  },
+  "rotate": false,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 160,
+  "maxScale": 1,
+  "layer": "over",
+  "canvas": [
+    224,
+    76
+  ],
+  "padding": 16,
+  "source": {
+    "file": "source/legacy_A05_ruyi_corner.png",
+    "crop": {
+      "left": 0,
+      "top": 270,
+      "width": 900,
+      "height": 205
+    },
+    "processing": "originalRGBA crop, proportional downsample,12% root Alpha feather,16px transparent border"
+  },
+  "provenance": "existing artwork reused, no new generation",
+  "alphaBBox": [
+    21,
+    17,
+    207,
+    60
+  ],
+  "sha256": "bc9927d2f9ae8e6231e2f2026c0ec03bf34b91bd49f85444cb3e5e6850fc194d"
+}

@@ -1,0 +1,73 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_edge_v2",
+  "file": "assets/K1_edge_v2.png",
+  "role": "edge",
+  "pixelsPerLogical": 2,
+  "stroke": 8,
+  "glowMargin": 24,
+  "inset": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+  },
+  "innerLine": {
+    "type": "line",
+    "start": [
+      16,
+      48
+    ],
+    "end": [
+      272,
+      48
+    ]
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      16,
+      40
+    ]
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "x",
+  "seam": 256,
+  "minPanel": 32,
+  "maxScale": 1,
+  "layer": "over",
+  "canvas": [
+    288,
+    88
+  ],
+  "padding": 16,
+  "repeatRect": [
+    16,
+    16,
+    256,
+    56
+  ],
+  "coreRect": [
+    16,
+    40,
+    256,
+    8
+  ],
+  "variant": 2,
+  "matchingCore": "K1_edge_v2",
+  "normal": "positiveY = inward",
+  "provenance": "parameterized native 2x geometry; exact8px joining profile",
+  "alphaBBox": [
+    16,
+    40,
+    272,
+    48
+  ],
+  "sha256": "f663d32f31990b2a639232f64008640a3c7c439ede8e4c2124c946ad91ad7d97"
+}

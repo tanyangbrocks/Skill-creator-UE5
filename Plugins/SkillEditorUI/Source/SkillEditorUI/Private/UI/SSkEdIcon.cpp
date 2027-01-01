@@ -3,6 +3,7 @@
 #include "UI/SkEdIcons.h"
 #include "UI/SkEdPaint.h"
 #include "UI/SkEdTip.h"
+#include "UI/SkEdUiBase.h"
 
 void SSkEdIcon::Construct(const FArguments& InArgs)
 {
@@ -111,6 +112,18 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const FSlateBrush* Brush = Full.IsEmpty() ? nullptr : SkEdUI::FindIconBrush(Full);
 	const float IconSize = D * 0.62f;
 	P.Next();   // 圖示放到比底圓更高的層，避免同層批次排序把它畫在圓底下面
+	if (const TCHAR* R5Name = SkEdUI::R5TotemName(Full))
+	{
+		// 第五輪原圖分離的圖騰圖案（取代線稿圖示）：依可見範圍等比放進圓內，外圈沿用上面的圓章
+		float Asp = 1.f;
+		if (const FSlateBrush* R5 = SkEdUI::R5Part(R5Name, &Asp))
+		{
+			const float Box = D * 0.78f;
+			const FVector2D Sz = Asp >= 1.f ? FVector2D(Box, Box / Asp) : FVector2D(Box * Asp, Box);
+			P.Image(C - Sz * 0.5, Sz, R5, Rgb(0xFFFFFF, Dim));
+			return P.Layer + 1;
+		}
+	}
 	if (Brush)
 	{
 		P.Image(C - FVector2D(IconSize * 0.5f, IconSize * 0.5f), FVector2D(IconSize, IconSize), Brush, Rgb(IconRgb, Dim));

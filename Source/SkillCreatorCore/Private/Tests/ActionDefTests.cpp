@@ -9,7 +9,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FActionDefTest, "SkillCreatorCore.Action.Table"
 bool FActionDefTest::RunTest(const FString&)
 {
     TSet<FName> Ids;
-    for (const FActionDef& D : All())
+    for (const FActionDef& D : Action::All())
     {
         TestFalse(*FString::Printf(TEXT("%s Id 不重複"), *D.Id.ToString()), Ids.Contains(D.Id));
         Ids.Add(D.Id);

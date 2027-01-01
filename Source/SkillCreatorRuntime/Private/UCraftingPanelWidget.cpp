@@ -16,6 +16,9 @@
 #include "SlateBrushHelpers.h"
 #include "UiStyleAssets.h"
 #include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/ScaleBox.h"
+#include "Components/OverlaySlot.h"
 
 void UCraftingPanelWidget::NativeOnInitialized()
 {
@@ -45,22 +48,30 @@ void UCraftingPanelWidget::NativeOnInitialized()
     }
 
     UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-    Panel->AddChild(Scroll);
-
-    // 外框畫在內容之上（框的孔洞是透明的，不擋點擊）
+    // 外框是面板的子元件（疊在捲動內容上方、不擋點擊）：面板被版面重排、滑入滑出時框一起動。
+    // 外擴量由 scripts/ui-proc/measure_frame_fit.py 量出：框圖 1049×1499、洞孔 (111,141)-(912,1347)，顯示縮放 340/1049 → 左 36、上 46、右 44、下 49
+    UOverlay* PanelOv = WidgetTree->ConstructWidget<UOverlay>();
+    if (UOverlaySlot* SS = PanelOv->AddChildToOverlay(Scroll)) { SS->SetHorizontalAlignment(HAlign_Fill); SS->SetVerticalAlignment(VAlign_Fill); }
     if (UImage* Frame = UiStyle::TexImage(WidgetTree, TEXT("B_leftpanel_frame_v1"), FVector2D(FrameW, FrameH)))
     {
         Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
-        Root->AddChild(Frame);
-        if (UCanvasPanelSlot* FS = Cast<UCanvasPanelSlot>(Frame->Slot))
+        // 九宮格：框圖是 1049×1499 直式，面板被版面重排成橫式時整張拉伸會變形（2027-01-01 使用者截圖）。
+        // 可拉伸邊界由 scripts/ui-proc/find_nineslice.py 量（容差 6：左 136 上 169 右 164 下 161 px），
+        // 四個角與邊緣花紋維持原比例，只拉中間；外面包 UScaleBox 0.324 讓角落以顯示尺寸 340/1049 畫（九宮格邊界以貼圖實際像素計）
         {
-            FS->SetAnchors(FAnchors(0.f, 0.5f, 0.f, 0.5f));
-            FS->SetPosition(FVector2D(FrameX, FrameY));
-            FS->SetSize(FVector2D(FrameW, FrameH));
-            FS->SetAlignment(FVector2D::ZeroVector);
-            FS->SetZOrder(5);
+            FSlateBrush B = Frame->GetBrush();
+            B.DrawAs = ESlateBrushDrawType::Box;
+            B.Margin = FMargin(136.f / 1049.f, 169.f / 1499.f, 164.f / 1049.f, 161.f / 1499.f);
+            Frame->SetBrush(B);
         }
+        UScaleBox* FrameScale = WidgetTree->ConstructWidget<UScaleBox>();
+        FrameScale->SetStretch(EStretch::UserSpecified);
+        FrameScale->SetUserSpecifiedScale(340.f / 1049.f);
+        FrameScale->SetContent(Frame);
+        if (UOverlaySlot* FS = PanelOv->AddChildToOverlay(FrameScale))
+        { FS->SetHorizontalAlignment(HAlign_Fill); FS->SetVerticalAlignment(VAlign_Fill); FS->SetPadding(FMargin(-36.f - 6.f, -46.f - 6.f, -44.f - 6.f, -49.f - 6.f)); }
     }
+    Panel->AddChild(PanelOv);
 
     Grid = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass());
     Grid->SetExplicitWrapSize(true);

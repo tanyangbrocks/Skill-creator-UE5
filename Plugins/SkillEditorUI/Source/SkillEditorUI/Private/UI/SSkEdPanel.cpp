@@ -12,6 +12,8 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/SNullWidget.h"
 #include "UI/SkEdIcons.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboButton.h"
@@ -54,6 +56,18 @@ namespace
 			return SNew(SBox).WidthOverride(Size).HeightOverride(Size)[SNew(SImage).Image(B).ColorAndOpacity(Color)];
 		}
 		return SNew(STextBlock).Text(FText::FromString(FallbackText)).Font(Font(static_cast<int32>(Size * 0.8f), true)).ColorAndOpacity(FSlateColor(Color));
+	}
+
+	// 第五輪原圖分離圖示（A_R5_ui_*）：載得到就畫貼圖（原色、不染色），找不到用文字符號頂替
+	TSharedRef<SWidget> R5Icon(const TCHAR* Name, const TCHAR* FallbackText, float Size, const FLinearColor& FallbackColor = FLinearColor::White)
+	{
+		float Asp = 1.f;
+		if (const FSlateBrush* B = SkEdUI::R5Part(Name, &Asp))
+		{
+			return SNew(SBox).WidthOverride(Size).HeightOverride(Size)
+				[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SImage).Image(B)]];
+		}
+		return SNew(STextBlock).Text(FText::FromString(FallbackText)).Font(Font(static_cast<int32>(Size * 0.8f), true)).ColorAndOpacity(FSlateColor(FallbackColor));
 	}
 
 	uint32 MixRgb(uint32 A, uint32 B, float T)
@@ -957,29 +971,37 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 				[
-					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[UiIcon(TEXT("ui:back"), TEXT("↩"), 20.f, FLinearColor::White)]
+					SNew(SSkEdGlassButton).Tip(TEXT("返回")).OnClicked(FSimpleDelegate::CreateLambda([this]() { RequestClose(); }))[R5Icon(TEXT("A_R5_ui_back"), TEXT("↩"), 24.f)]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 				[
 					SNew(SBox).WidthOverride(218.f)
 					[
-						SNew(SBorder).BorderImage(RoundBrush(5.f)).BorderBackgroundColor(Rgb(0xE0CCFA, 0.3f)).Padding(1.f)
+						// Style A 輸入欄（A_input_field_v1，九宮格）；找不到貼圖才退回舊的淡紫細框
+						SNew(SBorder).BorderImage(SkEdUI::StylePart(TEXT("A_input_field_v1"), FMargin(0.f)) ? SkEdUI::StylePart(TEXT("A_input_field_v1"), FMargin(0.f)) : RoundBrush(5.f))
+							.BorderBackgroundColor(SkEdUI::StylePart(TEXT("A_input_field_v1"), FMargin(0.f)) ? FLinearColor::White : Rgb(0xE0CCFA, 0.3f)).Padding(1.f)
 						[
-							SNew(SBorder).BorderImage(RoundBrush(4.f)).BorderBackgroundColor(Rgb(0xFFFFFF, 0.1f)).Padding(FMargin(8.f, 4.f))
+							SNew(SBorder).BorderImage(RoundBrush(4.f)).BorderBackgroundColor(SkEdUI::StylePart(TEXT("A_input_field_v1"), FMargin(0.f)) ? Rgb(0x000000, 0.f) : Rgb(0xFFFFFF, 0.1f)).Padding(FMargin(12.f, 4.f))
 							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f)[R5Icon(TEXT("A_R5_ui_flame_badge"), TEXT(""), 20.f)]
+								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+								[
 								SNew(SEditableText)
-									.Text_Lambda([D]() { return PanelFText(D->SkillName); })
-									.HintText(PanelFText(TEXT("輸入技能整構名稱（必填）")))
-									.Font(Font(13))
-									.ColorAndOpacity(FSlateColor(FLinearColor::White))
-									.OnTextChanged_Lambda([D](const FText& NewText)
-									{
-										if (D->SkillName != NewText.ToString())
+										.Text_Lambda([D]() { return PanelFText(D->SkillName); })
+										.HintText(PanelFText(TEXT("輸入技能整構名稱（必填）")))
+										.Font(Font(13))
+										.ColorAndOpacity(FSlateColor(FLinearColor::White))
+										.OnTextChanged_Lambda([D](const FText& NewText)
 										{
-											D->SkillName = NewText.ToString();
-											D->bDirty = true;
-										}
-									})
+											if (D->SkillName != NewText.ToString())
+											{
+												D->SkillName = NewText.ToString();
+												D->bDirty = true;
+											}
+										})
+								]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)[R5Icon(TEXT("A_R5_ui_pencil"), TEXT(""), 16.f)]
 							]
 						]
 					]
@@ -1020,11 +1042,11 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 2.f, 0.f)
 				[
-					SNew(SSkEdGlassButton).Tip(TEXT("上一步（Ctrl+Z）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Undo(); }))[Glyph(TEXT("↶"), 18)]
+					SNew(SSkEdGlassButton).Tip(TEXT("上一步（Ctrl+Z）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Undo(); }))[R5Icon(TEXT("A_R5_ui_undo"), TEXT("↶"), 24.f)]
 				]
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SSkEdGlassButton).Tip(TEXT("重做（Ctrl+Y）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Redo(); }))[Glyph(TEXT("↷"), 18)]
+					SNew(SSkEdGlassButton).Tip(TEXT("重做（Ctrl+Y）")).OnClicked(FSimpleDelegate::CreateLambda([D]() { D->Redo(); }))[R5Icon(TEXT("A_R5_ui_redo"), TEXT("↷"), 24.f)]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 				[
@@ -1039,11 +1061,11 @@ TSharedRef<SWidget> SSkEdPanel::BuildTopBar()
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
 				[
-					SNew(SSkEdGlassButton).Width(52.f).Tip(TEXT("載入示範圖")).OnClicked(FSimpleDelegate::CreateLambda([this]() { LoadSample(); }))[Glyph(TEXT("範例"), 13)]
+					SNew(SSkEdGlassButton).Width(52.f).Tip(TEXT("載入示範圖")).OnClicked(FSimpleDelegate::CreateLambda([this]() { LoadSample(); }))[SNew(SHorizontalBox)+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f,0.f,4.f,0.f)[R5Icon(TEXT("A_R5_ui_book"), TEXT(""), 20.f)]+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Glyph(TEXT("範例"), 13)]]
 				]
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SSkEdGlassButton).Width(78.f).Tip(TEXT("設定")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowSettings(); }))[Glyph(TEXT("⚙ 設定"), 13)]
+					SNew(SSkEdGlassButton).Width(78.f).Tip(TEXT("設定")).OnClicked(FSimpleDelegate::CreateLambda([this]() { ShowSettings(); }))[SNew(SHorizontalBox)+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f,0.f,4.f,0.f)[R5Icon(TEXT("A_R5_ui_gear"), TEXT(""), 20.f)]+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Glyph(TEXT("設定"), 13)]]
 				]
 			]
 		];
@@ -1152,7 +1174,7 @@ void SSkEdPanel::RebuildInspector()
 							.Tip(Mp.empty() ? FString(TEXT("還沒有指定 MP 類型")) : FString::Printf(TEXT("最大消耗：%s（點開看各 MP）"), *PanelText(Mp.front().Name)))
 					]
 			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("MP 消耗"))).Font(Font(13)).ColorAndOpacity(FSlateColor(FLinearColor::White))]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[R5Icon(TEXT("A_R5_ui_mp_drop"), TEXT(""), 18.f)] + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("MP 消耗"))).Font(Font(13)).ColorAndOpacity(FSlateColor(FLinearColor::White))]]
 			+ SHorizontalBox::Slot().FillWidth(1.f)[SNullWidget::NullWidget]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
@@ -1177,7 +1199,7 @@ void SSkEdPanel::RebuildInspector()
 	auto Mark = [&Status](const TCHAR* Glyph, uint32 Col, const FString& Num)
 	{
 		const TCHAR* Key = Glyph[0] == TEXT('✗') ? TEXT("ui:err") : Glyph[0] == TEXT('✓') ? TEXT("ui:ok") : TEXT("ui:warn");
-		Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[UiIcon(Key, Glyph, 20.f, Rgb(Col))];
+		Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)[Glyph[0] == TEXT('✓') && SkEdUI::R5Part(TEXT("A_R5_ui_check")) ? R5Icon(TEXT("A_R5_ui_check"), Glyph, 22.f) : UiIcon(Key, Glyph, 20.f, Rgb(Col))];
 		if (!Num.IsEmpty())
 		{
 			Status->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)[SNew(STextBlock).Text(PanelFText(Num)).Font(Font(13, true)).ColorAndOpacity(FSlateColor(Rgb(Col)))];
@@ -1192,6 +1214,7 @@ void SSkEdPanel::RebuildInspector()
 	RightDyn->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 		[
 			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f)[R5Icon(TEXT("A_R5_ui_summary"), TEXT(""), 20.f)]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SNew(STextBlock).Text(PanelFText(TEXT("技能整構摘要"))).Font(Font(12, true)).ColorAndOpacity(FSlateColor(Rgb(0xF4C7A0)))]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
@@ -1290,12 +1313,22 @@ TSharedRef<SWidget> SSkEdPanel::BuildRightPanel()
 					SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder")).ContentPadding(0.f)
 						.OnClicked_Lambda([this]() { DoSave([this]() { DeferClose(); }); return FReply::Handled(); })   // 儲存成功→不跳訊息，直接回技能整構列表
 						[
-							SNew(SBox).WidthOverride(300.f).HeightOverride(75.f).HAlign(HAlign_Center)   // 整張圖 4:1
+							SNew(SBox).WidthOverride(300.f).HeightOverride(84.f).HAlign(HAlign_Fill)   // 整張圖 3.6:1（720×200）；HAlign 要 Fill，Center 會讓內容縮成文字寬，環只剩一小圈（2027-01-01 使用者截圖）
 							[
 								SNew(SBorder).BorderImage(SkEdUI::FlameButtonBrush() ? SkEdUI::FlameButtonBrush() : RoundBrush(20.f))   // 橘火按鈕（A_R3_confirm_flame_ring）；找不到才用米白圓角
-									.BorderBackgroundColor(SkEdUI::FlameButtonBrush() ? FLinearColor::White : Rgb(0xECE5D8)).Padding(FMargin(0.f, 4.f, 0.f, 0.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+									.BorderBackgroundColor(SkEdUI::FlameButtonBrush() ? FLinearColor::White : Rgb(0xECE5D8)).Padding(FMargin(0.f, 0.f, 0.f, 4.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
 								[
-									SNew(STextBlock).Text(PanelFText(TEXT("儲存技能整構"))).Font(Font(16, true)).ColorAndOpacity(FSlateColor(SkEdUI::FlameButtonBrush() ? Rgb(0xFFF2DC) : Rgb(0x4A4A58)))
+									SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+									[
+										SNew(STextBlock).Text(PanelFText(TEXT("儲存技能整構"))).Font(Font(20, true)).ColorAndOpacity(FSlateColor(SkEdUI::FlameButtonBrush() ? Rgb(0xFFF2DC) : Rgb(0x4A4A58)))
+									]
+									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+									[
+										// 第五輪原圖分離的儲存箭頭（A_R5_save_arrow）：只疊在橘火按鈕上，不重畫外框；載不到就不顯示
+										SkEdUI::R5Part(TEXT("A_R5_save_arrow")) ? StaticCastSharedRef<SWidget>(SNew(SBox).WidthOverride(46.f).HeightOverride(28.f)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SImage).Image(SkEdUI::R5Part(TEXT("A_R5_save_arrow")))]])
+											: SNullWidget::NullWidget
+									]
 								]
 							]
 						]
@@ -1328,6 +1361,28 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 {
 	OnCloseDelegate = InArgs._OnClose;
 	Doc = MakeShared<FSkEdDocument>();
+	{
+		// 素材載入診斷（2027-01-01）：逐項列出技能編輯器用到的 Style A 零件是否載入成功，打包版沒進 cook 的話這裡會寫 0
+		static const TCHAR* Parts[] = { TEXT("A_R3_confirm_flame_ring"), TEXT("A_rep_node_short_v1"), TEXT("A_rep_ruyi_corner_v1"), TEXT("A_orb_ring_v2"), TEXT("A_orb_stars_v1"),
+			TEXT("A_orb_interior_v2"), TEXT("A_orb_grid_v1"), TEXT("A_orb_plus_v2"), TEXT("A_background_v1"), TEXT("A_mist_v1"), TEXT("A_mist_v2"),
+			TEXT("A_edge_stroke_top_v1"), TEXT("A_edge_stroke_bottom_v1"), TEXT("A_grand_T08_diamond"), TEXT("A_grand_T09_triangle"), TEXT("A_grand_T10_orbit"),
+			TEXT("A_button_pill_normal_v1"), TEXT("A_button_pill_hover_v1"), TEXT("A_button_pill_pressed_v1"), TEXT("A_input_field_v1"), TEXT("A_tab_bar_v1") };
+		FString Line; int32 Ok = 0;
+		for (const TCHAR* N : Parts) { const bool bOk = SkEdUI::StylePart(N) != nullptr; Ok += bOk ? 1 : 0; Line += FString::Printf(TEXT(" %s=%d"), N, bOk ? 1 : 0); }
+		UE_LOG(LogTemp, Warning, TEXT("[SkEdAssetDiag] Style A 零件載入 %d/%d：%s"), Ok, static_cast<int32>(UE_ARRAY_COUNT(Parts)), *Line);
+		// 第五輪原圖分離素材（A_R5_*）：全部 41 件逐一嘗試載入，列出載不到的
+		{
+			static const TCHAR* R5Names[] = { TEXT("bg_top"), TEXT("bg_bottom"), TEXT("bg_corner_left"), TEXT("bg_corner_right"), TEXT("geo_folded_wire_surface"), TEXT("geo_orbit_large"), TEXT("geo_orbit_small"),
+				TEXT("geo_polyhedron_octa"), TEXT("geo_polyhedron_slender"), TEXT("node_dash"), TEXT("save_arrow"), TEXT("tab_idle"), TEXT("tab_selected"),
+				TEXT("ui_back"), TEXT("ui_book"), TEXT("ui_check"), TEXT("ui_flame_badge"), TEXT("ui_gear"), TEXT("ui_mountain"), TEXT("ui_mp_drop"), TEXT("ui_pencil"), TEXT("ui_redo"), TEXT("ui_reset_view"), TEXT("ui_summary"), TEXT("ui_undo") };
+			static const TCHAR* Totems[] = { TEXT("branch"), TEXT("conditions"), TEXT("definition"), TEXT("energy"), TEXT("execute"), TEXT("if"), TEXT("repeat"), TEXT("select") };
+			int32 R5Ok = 0, R5All = 0; FString Miss;
+			auto Try = [&](const FString& N) { ++R5All; if (SkEdUI::R5Part(*N)) { ++R5Ok; } else { Miss += TEXT(" ") + N; } };
+			for (const TCHAR* N : R5Names) { Try(FString(TEXT("A_R5_")) + N); }
+			for (const TCHAR* N : Totems) { Try(FString(TEXT("A_R5_totem_")) + N); Try(FString(TEXT("A_R5_totem_")) + N + TEXT("_selected")); }
+			UE_LOG(LogTemp, Warning, TEXT("[SkEdAssetDiag] 第五輪素材（A_R5_*）載入 %d/%d，載不到：%s"), R5Ok, R5All, Miss.IsEmpty() ? TEXT("（無）") : *Miss);
+		}
+	}
 	{
 		// 遊戲端若在開面板前載入了既有技能，這裡接手
 		FSkEdHost::FPendingLoad& Pending = FSkEdHost::Pending();

@@ -1,0 +1,1 @@
+先讀START_HERE、REUSE、VALIDATION與layout；依唯一來源與最新人工決定，最小修改。原圖不當執行期整頁底圖。保持來源、PNG、JSON、組裝與manifest同步；布局、視覺、UE、推送分開。未決不擅自填通過。

@@ -1,0 +1,70 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_title_plate_glow",
+  "file": "assets/K1_title_plate_glow.png",
+  "role": "glow",
+  "pixelsPerLogical": 2,
+  "stroke": 8,
+  "glowMargin": 24,
+  "inset": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+  },
+  "innerLine": {
+    "type": "roundedRect",
+    "rect": [
+      48,
+      48,
+      384,
+      64
+    ],
+    "radius": 16
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      240,
+      80
+    ]
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 80,
+  "maxScale": 1,
+  "layer": "under",
+  "canvas": [
+    480,
+    160
+  ],
+  "padding": 16,
+  "structuralRect": [
+    40,
+    40,
+    400,
+    80
+  ],
+  "nineSlice": {
+    "left": 72,
+    "right": 72,
+    "top": 72,
+    "bottom": 72
+  },
+  "semantic": "label-free title plaque; not a button",
+  "matchingCore": "K1_title_plate",
+  "alphaBBox": [
+    21,
+    21,
+    459,
+    139
+  ],
+  "sha256": "3f9cc19a28841516144328862e4ee3951f9ed71db8a794ae5cc5693d2e47e994"
+}

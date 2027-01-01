@@ -204,6 +204,25 @@ UAudioComponent* UAudioSubsystem::PlayInternal(FName Id, const FVector* Loc)
     return Comp;
 }
 
+// [AudioDiag]：播放進度往回跳（重新開始）時記一行。2027-01-01 使用者回報進選角／選世界瞬間音樂突然從頭播，log 沒有任何 PlayMusic 呼叫，
+// 需要知道是「又被呼叫播放」還是「元件自己重來」（Quartz 排程、緩衝欠載）。
+static double GMusicStartTime = 0.0;   // 目前這首開始播的時間（診斷用）
+static float  GMusicDuration  = 0.f;    // 目前這首的長度（秒）
+static int32  GEarlyFinishCount = 0;    // 連續「太早播完」次數
+
+static void AttachRestartWatch(UAudioComponent* Comp, const FString& Name)
+{
+    if (!Comp) return;
+    TSharedRef<float> Last = MakeShared<float>(0.f);
+    TWeakObjectPtr<UAudioComponent> Weak(Comp);
+    Comp->OnAudioPlaybackPercentNative.AddLambda([Last, Name](const UAudioComponent*, const USoundWave*, const float Percent)
+    {
+        if (Percent + 0.02f < *Last)
+            UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放進度往回跳：%.1f%% → %.1f%%（時間 %.1f 秒）"), *Name, *Last * 100.f, Percent * 100.f, FPlatformTime::Seconds());
+        *Last = Percent;
+    });
+}
+
 UAudioComponent* UAudioSubsystem::Play2D(FName Id) { return PlayInternal(Id, nullptr); }
 UAudioComponent* UAudioSubsystem::PlayAt(FName Id, const FVector& Location) { return PlayInternal(Id, &Location); }
 
@@ -247,13 +266,22 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         }
         UE_LOG(LogTemp, Warning, TEXT("[Audio] 開場＋循環啟動失敗，退回只播循環版 id=%s"), *Id.ToString());
     }
-    UAudioComponent* Comp = UGameplayStatics::SpawnSound2D(World, Sound, FadeSec > 0.f ? 0.f : Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
+    // 用 CreateSound2D（不自動播放）再決定怎麼播。原本 SpawnSound2D（建立即播）再 FadeIn，FadeIn 會讓聲音「重新開始」，
+    // 第一次播放被中止而觸發播完事件 → 清單誤判「播完一首」→ 又呼叫 PlayMusic，造成每 2～4 秒換一首、從頭重播（2027-01-01 log 實證）。
+    UAudioComponent* Comp = UGameplayStatics::CreateSound2D(World, Sound, FadeSec > 0.f ? 0.f : Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
     if (Comp)
     {
         if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
             if (USoundClass* C = SC->LoadSynchronous()) Comp->SoundClassOverride = C;
-        if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
         if (Entry->bPlaylist) Comp->OnAudioFinishedNative.AddUObject(this, &UAudioSubsystem::OnMusicFinished);
+        AttachRestartWatch(Comp, Id.ToString());
+        // 2027-01-01 測試：每首 60 秒的草原清單每 1.3～2.7 秒就被回報「播完」、接下一首（405 次），而 FadeIn 時長正好 1.5 秒，
+        // 懷疑 FadeIn 對這種「一開始音量 0」的元件會提早結束。清單音樂改成 Play() 後用 AdjustVolume 漸入；淡入本身不受影響。
+        if (FadeSec > 0.f && Entry->bPlaylist) { Comp->Play(); Comp->AdjustVolume(FadeSec, Vol); }
+        else if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
+        else Comp->Play();
+        GMusicStartTime = FPlatformTime::Seconds();
+        GMusicDuration = Sound->GetDuration();
     }
     MusicComp = Comp;
     CurrentMusicId = Id;
@@ -323,6 +351,7 @@ bool UAudioSubsystem::StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, fl
     LoopC->PlayQuantized(World, Clock, LoopAt, NoDelegate);
     Clock->StartClock(World, Clock);
 
+    AttachRestartWatch(LoopC, Intro->GetName() + TEXT("→循環"));
     IntroComp = IntroC;
     MusicComp = LoopC;
     MusicClock = Clock;
@@ -334,10 +363,25 @@ bool UAudioSubsystem::StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, fl
 void UAudioSubsystem::OnMusicFinished(UAudioComponent* Comp)
 {
     if (!Comp || Comp != MusicComp || CurrentMusicId.IsNone()) return;
+    if (Comp->IsPlaying()) { UE_LOG(LogTemp, Warning, TEXT("[Audio] 收到播完事件但元件仍在播放，忽略（避免誤換歌）")); return; }
     const FName Id = CurrentMusicId;
     const USoundRegistry* Reg = USoundRegistry::Get();
     const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
     if (!Entry || !Entry->bPlaylist) return;
+    {   // 診斷：播了多久、音檔多長、元件狀態。太早結束連續 3 次就停止清單，避免每秒換歌（405 次）塞爆 log 與 CPU
+        const double Elapsed = FPlatformTime::Seconds() - GMusicStartTime;
+        const bool bEarly = GMusicDuration > 1.f && Elapsed < GMusicDuration * 0.5;
+        UE_LOG(LogTemp, Log, TEXT("[AudioDiag] %s 播完事件：實際播了 %.2f 秒／音檔長 %.1f 秒｜元件 active=%d playing=%d 音量倍率=%.2f｜Music 匯流排音量=%.2f｜%s"),
+               *Id.ToString(), Elapsed, GMusicDuration, Comp->IsActive() ? 1 : 0, Comp->IsPlaying() ? 1 : 0, Comp->VolumeMultiplier,
+               EffectiveVolume(EAudioBus::Music), bEarly ? TEXT("太早結束（不正常）") : TEXT("正常播完"));
+        GEarlyFinishCount = bEarly ? GEarlyFinishCount + 1 : 0;
+        if (GEarlyFinishCount >= 3)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 連續 %d 首都太早結束，停止清單（原因待查：看上面各行的播放秒數與元件狀態）"), *Id.ToString(), GEarlyFinishCount);
+            GEarlyFinishCount = 0; MusicComp = nullptr; CurrentMusicId = NAME_None; PlaylistId = NAME_None;
+            return;
+        }
+    }
     MusicComp = nullptr;
     CurrentMusicId = NAME_None;   // 讓 PlayMusic 不會把它當成「已在播放」略過
     ++PlaylistIndex;

@@ -115,11 +115,10 @@ void UInventoryWidget::NativeOnInitialized()
         S->SetAlignment(FVector2D::ZeroVector);
         PanelSlotRef = S;
     }
-    UiStyle::AddPanelFrame(WidgetTree, Root, Panel);
 
     // UBorder 只能有一個子節點；內層 UCanvasPanel 承載所有可定位子元素
     UCanvasPanel* Content = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("InvContent"));
-    Panel->AddChild(Content);
+    Panel->AddChild(UiStyle::WrapWithFrame(WidgetTree, Content));   // 外框是面板的子元件，跟著面板位置與大小走
 
     // 標題
     UTextBlock* TitleLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());

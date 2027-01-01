@@ -1,0 +1,53 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_mid_diamond",
+  "file": "assets/K1_mid_diamond.png",
+  "role": "deco",
+  "pixelsPerLogical": 2,
+  "stroke": 2,
+  "glowMargin": 0,
+  "inset": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+  },
+  "innerLine": {
+    "type": "none",
+    "reason": "decoration has no content region"
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      26,
+      48
+    ],
+    "semantic": "bottom tip attachment; rest lies outward"
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 96,
+  "maxScale": 1,
+  "layer": "over",
+  "canvas": [
+    52,
+    64
+  ],
+  "padding": 16,
+  "rotationStepDegrees": 90,
+  "provenance": "precise geometric diamond in existing Style A line vocabulary; engineering P, not source crop",
+  "alphaBBox": [
+    16,
+    16,
+    36,
+    48
+  ],
+  "sha256": "71f87a04208290be6fb936a17ed589912bc01d9bb5514b84bec5825fa0ff5580"
+}

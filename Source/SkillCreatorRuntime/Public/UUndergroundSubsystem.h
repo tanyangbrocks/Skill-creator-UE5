@@ -7,15 +7,17 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "DepthBands.h"
+#include "WorldNoise.h"   // TUniquePtr<FWorldNoise> 的解構在每個引用此標頭的檔都會被實體化，不能只前向宣告
 #include "UUndergroundSubsystem.generated.h"
 
-class FWorldNoise;
 
 UCLASS()
 class SKILLCREATORRUNTIME_API UUndergroundSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 public:
+    UUndergroundSubsystem();
+    virtual ~UUndergroundSubsystem() override;   // TUniquePtr<FWorldNoise>（不完整型別）的解構要放在 cpp
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UUndergroundSubsystem, STATGROUP_Tickables); }

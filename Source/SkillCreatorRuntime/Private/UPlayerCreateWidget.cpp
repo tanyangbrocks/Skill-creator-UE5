@@ -21,6 +21,22 @@
 #include "UiStyleAssets.h"
 #include "Components/Image.h"
 #include "UStyleAMinorTransitionWidget.h"
+#include "UiButtonFx.h"
+#include "Components/ButtonSlot.h"
+
+namespace
+{
+    // 橘火按鈕的文字水平垂直置中（火焰上緣較重，視覺中心略低，往下推 3 像素）
+    void CenterFlameText(UWidget* Txt)
+    {
+        if (UButtonSlot* BS = Txt ? Cast<UButtonSlot>(Txt->Slot) : nullptr)
+        {
+            BS->SetHorizontalAlignment(HAlign_Center);
+            BS->SetVerticalAlignment(VAlign_Center);
+            BS->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));   // 同 UGameFlowWidget::CenterButtonText：字對齊橘火環洞心
+        }
+    }
+}
 
 static const FName StatKeys[] = { TEXT("Physique"), TEXT("Strength"), TEXT("Endurance"),
                                    TEXT("Agility"), TEXT("Intellect"), TEXT("Charisma"), TEXT("Luck") };
@@ -45,6 +61,7 @@ void UPlayerCreateWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
 }
 
 void UPlayerCreateWidget::BuildLayout()
@@ -68,8 +85,25 @@ void UPlayerCreateWidget::BuildLayout()
         UMaterialInstanceDynamic* GeoMID = nullptr;
         if (UImage* Geo = UiStyle::MatImage(WidgetTree, this, TEXT("M_UI_GeoDrift"), FVector2D(1920.f, 1080.f), &GeoMID))
         { if (GeoMID) GeoMID->SetScalarParameterValue(TEXT("Aspect"), 1.78f); Deco(Geo, HAlign_Fill, VAlign_Fill); }
-        Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.22f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
-        Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.20f, FLinearColor(0.85f, 0.62f, 0.95f)), HAlign_Fill, VAlign_Bottom);
+        // 白霧統一用 T 面板的三件絲帶霧（A_R3_fog_*，不透明度 .9／.85／.8；1586×992 → 1920×1080）；沒貼圖才退回舊薄霧（使用者 2027-01-01 要求）
+        {
+            auto FogLayer = [&](const TCHAR* Key, FVector2D Size, EHorizontalAlignment H, EVerticalAlignment V, FMargin Pad, float Op) -> bool
+            {
+                UImage* Fg = UiStyle::TexImage(WidgetTree, Key, Size);
+                if (!Fg) return false;
+                Fg->SetRenderOpacity(Op); Fg->SetVisibility(ESlateVisibility::HitTestInvisible);
+                if (UOverlaySlot* S = Root->AddChildToOverlay(Fg)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); S->SetPadding(Pad); }
+                return true;
+            };
+            const bool bTop = FogLayer(TEXT("A_R3_fog_top_ribbon"), FVector2D(1920.f, 240.f), HAlign_Fill, VAlign_Top, FMargin(0.f), 0.9f);
+            FogLayer(TEXT("A_R3_fog_bottom_left_ribbon"), FVector2D(678.f, 457.f), HAlign_Left, VAlign_Bottom, FMargin(27.f, 0.f, 0.f, 24.f), 0.85f);
+            FogLayer(TEXT("A_R3_fog_left_ribbon"), FVector2D(169.f, 1080.f), HAlign_Left, VAlign_Fill, FMargin(27.f, 0.f, 0.f, 0.f), 0.8f);
+            if (!bTop)
+            {
+                Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.22f, FLinearColor(0.92f, 0.90f, 1.f)), HAlign_Fill, VAlign_Top);
+                Deco(UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.20f, FLinearColor(0.85f, 0.62f, 0.95f)), HAlign_Fill, VAlign_Bottom);
+            }
+        }
         Deco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_left_2_v1"), FVector2D(700.f, 350.f), 0.9f, 1.1f), HAlign_Left, VAlign_Bottom);
         Deco(UiStyle::RuyiLayer(WidgetTree, this, TEXT("A_corner_right_3_v1"), FVector2D(860.f, 430.f), 0.7f, 1.3f), HAlign_Right, VAlign_Bottom);
     }
@@ -100,12 +134,20 @@ void UPlayerCreateWidget::BuildLayout()
     }
 
     QuickCreateBtn = WidgetTree->ConstructWidget<UButton>();
-    QuickCreateBtn->SetBackgroundColor(FLinearColor(0.30f, 0.22f, 0.10f, 1.f));
+    QuickCreateBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f)));   // 橘火按鈕（2027-01-01 使用者指定），大小同「創建角色」
     UTextBlock* QcTxt = WidgetTree->ConstructWidget<UTextBlock>();
     QcTxt->SetText(FText::FromString(TEXT("快速建立")));
+    QcTxt->SetJustification(ETextJustify::Center);
+    QcTxt->SetFont(UiStyle::SerifFont(26, QcTxt->GetFont()));
     QuickCreateBtn->AddChild(QcTxt);
+    CenterFlameText(QcTxt);
     QuickCreateBtn->OnClicked.AddDynamic(this, &UPlayerCreateWidget::OnQuickCreateClicked);
-    TopRow->AddChildToHorizontalBox(QuickCreateBtn);
+    {
+        USizeBox* QcSize = WidgetTree->ConstructWidget<USizeBox>();
+        QcSize->SetWidthOverride(320.f); QcSize->SetHeightOverride(88.f);
+        QcSize->SetContent(QuickCreateBtn);
+        if (UHorizontalBoxSlot* QS = TopRow->AddChildToHorizontalBox(QcSize)) QS->SetVerticalAlignment(VAlign_Center);
+    }
 
     // ── 中間：步驟內容（逐步切換可見性，跟 UGameFlowWidget::ShowScreen 同一招）──
     StepStack = WidgetTree->ConstructWidget<UOverlay>();
@@ -121,23 +163,40 @@ void UPlayerCreateWidget::BuildLayout()
         S->SetPadding(FMargin(20.f, 8.f, 20.f, 20.f));
 
     PrevBtn = WidgetTree->ConstructWidget<UButton>();
+    PrevBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f)));   // 橘火按鈕，大小同「創建角色」
     UTextBlock* PrevTxt = WidgetTree->ConstructWidget<UTextBlock>();
     PrevTxt->SetText(FText::FromString(TEXT("上一步")));
+    PrevTxt->SetJustification(ETextJustify::Center);
+    PrevTxt->SetFont(UiStyle::SerifFont(26, PrevTxt->GetFont()));
     PrevBtn->AddChild(PrevTxt);
+    CenterFlameText(PrevTxt);
     PrevBtn->OnClicked.AddDynamic(this, &UPlayerCreateWidget::OnPrevClicked);
-    BottomRow->AddChildToHorizontalBox(PrevBtn);
+    {
+        USizeBox* PrevSize = WidgetTree->ConstructWidget<USizeBox>();
+        PrevSize->SetWidthOverride(320.f); PrevSize->SetHeightOverride(88.f);
+        PrevSize->SetContent(PrevBtn);
+        BottomRow->AddChildToHorizontalBox(PrevSize);
+    }
 
     USizeBox* MidSpacer = WidgetTree->ConstructWidget<USizeBox>();
     if (UHorizontalBoxSlot* S = BottomRow->AddChildToHorizontalBox(MidSpacer))
         S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
     NextBtn = WidgetTree->ConstructWidget<UButton>();
-    NextBtn->SetBackgroundColor(FLinearColor(0.18f, 0.35f, 0.18f, 1.f));
+    NextBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f)));   // 橘火按鈕（原本是綠底），大小同「創建角色」
     NextBtnText = WidgetTree->ConstructWidget<UTextBlock>();
     NextBtnText->SetText(FText::FromString(TEXT("下一步")));
+    NextBtnText->SetJustification(ETextJustify::Center);
+    NextBtnText->SetFont(UiStyle::SerifFont(26, NextBtnText->GetFont()));
     NextBtn->AddChild(NextBtnText);
+    CenterFlameText(NextBtnText);
     NextBtn->OnClicked.AddDynamic(this, &UPlayerCreateWidget::OnNextClicked);
-    BottomRow->AddChildToHorizontalBox(NextBtn);
+    {
+        USizeBox* NextSize = WidgetTree->ConstructWidget<USizeBox>();
+        NextSize->SetWidthOverride(320.f); NextSize->SetHeightOverride(88.f);
+        NextSize->SetContent(NextBtn);
+        BottomRow->AddChildToHorizontalBox(NextSize);
+    }
 
     // ── 警告彈窗（步驟 7：創建能力點不足，對應使用者規格第 7 點）─────────────
     UBorder* WarnBg = WidgetTree->ConstructWidget<UBorder>();
@@ -658,10 +717,18 @@ static UWidget* MakeConfirmRow(UWidgetTree* Tree, const FString& Text, UButton**
     if (OutEditBtn)
     {
         UButton* EditBtn = Tree->ConstructWidget<UButton>();
+        EditBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(200.f, 60.f)));   // 橘火按鈕（原灰色預設）
         UTextBlock* EditTxt = Tree->ConstructWidget<UTextBlock>();
         EditTxt->SetText(FText::FromString(TEXT("編輯")));
+        EditTxt->SetJustification(ETextJustify::Center);
+        EditTxt->SetFont(UiStyle::SerifFont(22, EditTxt->GetFont()));
         EditBtn->AddChild(EditTxt);
-        Row->AddChildToHorizontalBox(EditBtn);
+        CenterFlameText(EditTxt);
+        USizeBox* EditSize = Tree->ConstructWidget<USizeBox>();
+        EditSize->SetWidthOverride(200.f); EditSize->SetHeightOverride(60.f);
+        EditSize->SetContent(EditBtn);
+        Row->AddChildToHorizontalBox(EditSize);
+        UiButtonFx::Attach(EditBtn);
         *OutEditBtn = EditBtn;
     }
 

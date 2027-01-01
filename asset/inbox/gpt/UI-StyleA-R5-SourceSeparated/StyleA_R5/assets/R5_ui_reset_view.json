@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_reset_view",
+  "group": "R5-4",
+  "file": "assets/R5_ui_reset_view.png",
+  "source_rect": [
+    47,
+    867,
+    33,
+    33
+  ],
+  "source_crop": "source/crops/R5_ui_reset_view.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    50,
+    48,
+    112,
+    112
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    23.5,
+    843.5,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.484375,
+    0.5
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "0d7f160f4989ea0e74539fdc6140f1c165b35e3780f8077035d97c1320e1b62f",
+  "padding_verified": true
+}

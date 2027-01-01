@@ -1,0 +1,62 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_fill_tile",
+  "file": "assets/K1_fill_tile.png",
+  "role": "fill",
+  "pixelsPerLogical": 2,
+  "stroke": 0,
+  "glowMargin": 0,
+  "inset": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+  },
+  "innerLine": {
+    "type": "none",
+    "reason": "fill clipped by panel inner rounded-rectangle mask"
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      16,
+      16
+    ]
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "none",
+  "seam": 256,
+  "minPanel": 32,
+  "maxScale": 1,
+  "layer": "under",
+  "canvas": [
+    288,
+    288
+  ],
+  "padding": 16,
+  "fillMode": "repeatXY",
+  "tileAxes": [
+    "x",
+    "y"
+  ],
+  "repeatRect": [
+    16,
+    16,
+    256,
+    256
+  ],
+  "provenance": "deterministic periodic low-contrast field; no panel frame or letters",
+  "alphaBBox": [
+    16,
+    16,
+    272,
+    272
+  ],
+  "sha256": "3cc2b6d6820014a30710593b5003697ab1be0011b29547b89ca749a1f848feb3"
+}

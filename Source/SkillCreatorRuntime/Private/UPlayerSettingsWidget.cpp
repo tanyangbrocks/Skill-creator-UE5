@@ -11,6 +11,7 @@
 #include "Components/Slider.h"
 #include "Components/Button.h"
 #include "SkillGraphicsSettings.h"
+#include "UGfxAdvancedWidget.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Engine/Engine.h"
@@ -219,7 +220,23 @@ void UPlayerSettingsWidget::BuildGraphicsSection(UVerticalBox* Root)
     ShadowCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnShadowToggled);
     CloudCheck->OnCheckStateChanged.AddDynamic(this, &UPlayerSettingsWidget::OnCloudToggled);
 
+    // 「進階」按鈕：彈出面板列出所有單項畫面／效能開關
+    {
+        auto* B = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+        auto* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+        T->SetText(FText::FromString(TEXT("進階…（逐項開關動態模糊、SSR、AO 等）")));
+        B->SetContent(T);
+        B->OnClicked.AddDynamic(this, &UPlayerSettingsWidget::OnAdvancedClicked);
+        if (UVerticalBoxSlot* S = Cast<UVerticalBoxSlot>(Root->AddChild(B))) S->SetPadding(FMargin(28.f, 10.f, 20.f, 4.f));
+    }
+
     RefreshGraphicsControls();
+}
+
+void UPlayerSettingsWidget::OnAdvancedClicked()
+{
+    TWeakObjectPtr<UPlayerSettingsWidget> Self(this);
+    UGfxAdvancedWidget::Open(GetOwningPlayer(), [Self]() { if (Self.IsValid()) Self->RefreshGraphicsControls(); });
 }
 
 void UPlayerSettingsWidget::RefreshGraphicsControls()
@@ -239,7 +256,7 @@ void UPlayerSettingsWidget::RefreshGraphicsControls()
     if (PresetText)
     {
         static const TCHAR* PN[4] = { TEXT("低"), TEXT("中"), TEXT("高"), TEXT("自訂") };
-        PresetText->SetText(FText::FromString(FString::Printf(TEXT("畫質預設檔（目前：%s）"), PN[FMath::Clamp(S.Preset, 0, 3)])));
+        PresetText->SetText(FText::FromString(FString::Printf(TEXT("畫質預設檔（目前：%s%s）"), PN[FMath::Clamp(S.Preset, 0, 3)], FSkillGraphics::AdvOverrideCount(S) > 0 ? *FString::Printf(TEXT("，另有 %d 項進階自訂"), FSkillGraphics::AdvOverrideCount(S)) : TEXT(""))));
     }
     bSyncingGfx = false;
 }

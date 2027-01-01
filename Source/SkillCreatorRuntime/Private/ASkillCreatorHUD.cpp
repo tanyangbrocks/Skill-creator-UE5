@@ -30,7 +30,7 @@
 #include "UInventoryWidget.h"
 #include "UEquipmentWidget.h"
 #include "UStyleACursorWidget.h"
-#include "UAudioSubsystem.h"
+#include "UMusicDirectorSubsystem.h"
 #include "UQuestLogWidget.h"
 #include "UMapWidget.h"
 #include "UMapComponent.h"
@@ -113,6 +113,7 @@ void ASkillCreatorHUD::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     Anim.Tick(DeltaSeconds);
     if (CursorWidget) CursorWidget->UpdateState(DeltaSeconds);
+    for (UStyleACursorWidget* Ex : ExtraCursorWidgets) if (Ex) Ex->UpdateState(DeltaSeconds);
     if (GEngine && GEngine->GameViewport)
     {
         FVector2D VS; GEngine->GameViewport->GetViewportSize(VS);
@@ -163,8 +164,6 @@ void ASkillCreatorHUD::TogglePlayerPanel()
     TogglePlayerPanelNow();
 }
 
-namespace { FName GTPanelPrevMusic; }   // 開 T 面板前正在播的音樂 Id（關閉時還原）
-
 void ASkillCreatorHUD::TogglePlayerPanelNow()
 {
     UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
@@ -173,13 +172,8 @@ void ASkillCreatorHUD::TogglePlayerPanelNow()
     if (!bWasVisible)
     {
         PlayerPanel->SetVisibility(ESlateVisibility::Visible);
-        // T 面板 BGM（Music.TPanel，先播開場再接循環）。從 T 面板進技能面板外掛時由 ASkillCreatorPlayerController 切到技能面板曲、關閉後回到這首
-        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
-        {
-            const FName TP(TEXT("Music.TPanel"));
-            if (Audio->GetCurrentMusicId() != TP) GTPanelPrevMusic = Audio->GetCurrentMusicId();
-            Audio->PlayMusic(TP, 1.5f);
-        }
+        // T 面板 BGM（Music.TPanel，先播開場再接循環）；從 T 面板進技能面板外掛時由 UMusicDirectorSubsystem 疊上技能編輯曲，外掛關閉回到這首
+        UMusicDirectorSubsystem::PanelOn(this, FName("TPanel"), FName("Music.TPanel"), 1.5f);
         if (APlayerController* PC = GetOwningPlayerController())
         {
             // FInputModeUIOnly：把所有輸入路由給 Slate，GameViewport 不再攔截任何
@@ -195,11 +189,7 @@ void ASkillCreatorHUD::TogglePlayerPanelNow()
     else
     {
         PlayerPanel->SetVisibility(ESlateVisibility::Collapsed);
-        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld()))
-        {
-            if (!GTPanelPrevMusic.IsNone()) Audio->PlayMusic(GTPanelPrevMusic, 2.f); else Audio->StopMusic(2.f);
-            GTPanelPrevMusic = NAME_None;
-        }
+        UMusicDirectorSubsystem::PanelOff(this, FName("TPanel"), 2.f);   // 還原成當下該播的（草原白天／夜晚／地下）
         ApplyModalInputMode();   // 其他面板還開著就維持「遊戲加介面」，都關了才回到只給遊戲
     }
 }
@@ -522,6 +512,16 @@ void ASkillCreatorHUD::BeginPlay()
         {   // Style A 游標四態：交給 viewport 當預設游標的軟體 widget（2026-12-31，GPT 包 StyleA-cursor-states-v1）
             CursorWidget = CreateWidget<UStyleACursorWidget>(PC, UStyleACursorWidget::StaticClass());
             if (CursorWidget) { GVC->SetUseSoftwareCursorWidgets(true); GVC->SetSoftwareCursorWidget(EMouseCursor::Default, CursorWidget); }
+            // 任何 Slate 控制項只要 SetCursor(Hand／TextEditBeam…)，引擎就會改用該形狀的游標；沒登記軟體游標就露出 Windows 系統游標。
+            // 每個形狀各一份 widget（同一個 widget 不能同時掛兩個形狀），狀態都由 Tick 更新（見 UpdateState 呼叫處）。
+            if (CursorWidget)
+                for (EMouseCursor::Type Shape : { EMouseCursor::Hand, EMouseCursor::TextEditBeam, EMouseCursor::GrabHand, EMouseCursor::GrabHandClosed, EMouseCursor::Crosshairs })
+                    if (UStyleACursorWidget* Extra = CreateWidget<UStyleACursorWidget>(PC, UStyleACursorWidget::StaticClass()))
+                    {
+                        ExtraCursorWidgets.Add(Extra);
+                        GVC->SetSoftwareCursorWidget(Shape, Extra);
+                    }
+            UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 額外游標形狀（手形／文字／抓取／十字）各建一份軟體游標 = %d 份"), ExtraCursorWidgets.Num());
             UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 建立游標 widget=%d、安裝到 viewport"), CursorWidget ? 1 : 0);
         }
         if (HUDWidget)

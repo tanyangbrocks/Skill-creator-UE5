@@ -211,6 +211,7 @@ public:
 	const FString& GetLabelText() const { return LabelText; }   // 清單搜尋用（2026-12-31）
 
 private:
+	TSharedRef<SWidget> MakeTileIcon(const FArguments& InArgs, EStyle St, uint32 Ring, uint32 Inner, uint32 Outer);
 	FString LabelText;
 	FOnClick OnClickDelegate;
 	FMakeDragOp MakeDragOpDelegate;

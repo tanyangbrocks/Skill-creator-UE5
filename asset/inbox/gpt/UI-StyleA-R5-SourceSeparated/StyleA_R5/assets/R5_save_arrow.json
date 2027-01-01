@@ -1,0 +1,49 @@
+{
+  "id": "R5_save_arrow",
+  "group": "R5-7",
+  "file": "assets/R5_save_arrow.png",
+  "source_rect": [
+    1565,
+    804,
+    57,
+    30
+  ],
+  "source_crop": "source/crops/R5_save_arrow.png",
+  "canvas": [
+    160,
+    96
+  ],
+  "requested_content_canvas": [
+    128,
+    64
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    44,
+    31,
+    126,
+    75
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    1553.5,
+    795.0,
+    80.0,
+    48.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.8046875,
+    0.828125
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "暖色線稿取樣：排除儲存鈕的紫紅底色；外圈粉紫暈未完整保留。環框沿用R3。",
+  "selected_glow": false,
+  "sha256": "e703fce3baf14f0444b2b47387307e20fb850423aff1adfc243a5c8ed80c83b6",
+  "padding_verified": true,
+  "matte_formula_override": "max(0,min(1,(g-b+0.015)*8))"
+}

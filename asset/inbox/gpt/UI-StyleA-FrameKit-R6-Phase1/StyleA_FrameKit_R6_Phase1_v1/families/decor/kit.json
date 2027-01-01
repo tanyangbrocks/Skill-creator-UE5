@@ -1,0 +1,430 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "decor",
+  "supportedFamilies": [
+    "rect",
+    "ring",
+    "decor"
+  ],
+  "phase": 1,
+  "pixelsPerLogical": 2,
+  "stroke": 8,
+  "glowMargin": 24,
+  "inset": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+  },
+  "coordinateSystem": {
+    "origin": "outer structural top-left",
+    "pixelCenterSampling": true,
+    "texturePadding": 16,
+    "logicalToTexture": 2,
+    "anchor": "piece-local texture pixels; not normalized UV"
+  },
+  "pieces": [
+    {
+      "kit": "StyleA_FrameKit_R6_Phase1_v1",
+      "style": "A",
+      "family": "decor",
+      "id": "K6_ruyi_small",
+      "file": "../../assets/K6_ruyi_small.png",
+      "role": "deco",
+      "pixelsPerLogical": 2,
+      "stroke": 0,
+      "glowMargin": 0,
+      "inset": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "innerLine": {
+        "type": "none",
+        "reason": "outward decoration only"
+      },
+      "anchor": {
+        "units": "texturePx",
+        "point": [
+          196.48,
+          73
+        ],
+        "semantic": "top-right outward attachment; artwork above"
+      },
+      "flip": {
+        "x": true,
+        "y": false
+      },
+      "rotate": false,
+      "tileAxis": "none",
+      "seam": 0,
+      "minPanel": 180,
+      "maxScale": 1,
+      "layer": "over",
+      "canvas": [
+        224,
+        89
+      ],
+      "padding": 16,
+      "source": {
+        "file": "source/legacy_A05_ruyi_corner.png",
+        "crop": null,
+        "processing": "originalRGBA proportional downsample then16px transparent border"
+      },
+      "provenance": "existing artwork reused, no new generation",
+      "alphaBBox": [
+        18,
+        16,
+        208,
+        73
+      ],
+      "sha256": "74ea10b0800f30b55556884b9c8714a620ac11e448d6e44545fc06c9f77f418a"
+    },
+    {
+      "kit": "StyleA_FrameKit_R6_Phase1_v1",
+      "style": "A",
+      "family": "decor",
+      "id": "K6_ruyi_large",
+      "file": "../../assets/K6_ruyi_large.png",
+      "role": "deco",
+      "pixelsPerLogical": 2,
+      "stroke": 0,
+      "glowMargin": 0,
+      "inset": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "innerLine": {
+        "type": "none",
+        "reason": "outward decoration only"
+      },
+      "anchor": {
+        "units": "texturePx",
+        "point": [
+          316.79999999999995,
+          112
+        ],
+        "semantic": "top-right outward attachment; artwork above"
+      },
+      "flip": {
+        "x": true,
+        "y": false
+      },
+      "rotate": false,
+      "tileAxis": "none",
+      "seam": 0,
+      "minPanel": 180,
+      "maxScale": 1,
+      "layer": "over",
+      "canvas": [
+        352,
+        128
+      ],
+      "padding": 16,
+      "source": {
+        "file": "source/legacy_A05_ruyi_corner.png",
+        "crop": null,
+        "processing": "originalRGBA proportional downsample then16px transparent border"
+      },
+      "provenance": "existing artwork reused, no new generation",
+      "alphaBBox": [
+        20,
+        16,
+        334,
+        110
+      ],
+      "sha256": "6044102b7041305277dc80235211b49f6057f9cdc8489f1cdda7fbec7d9e62b5"
+    },
+    {
+      "kit": "StyleA_FrameKit_R6_Phase1_v1",
+      "style": "A",
+      "family": "decor",
+      "id": "K6_flame_tail_fine",
+      "file": "../../assets/K6_flame_tail_fine.png",
+      "role": "deco",
+      "pixelsPerLogical": 2,
+      "stroke": 0,
+      "glowMargin": 0,
+      "inset": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "innerLine": {
+        "type": "none",
+        "reason": "outward decoration only"
+      },
+      "anchor": {
+        "units": "texturePx",
+        "point": [
+          208,
+          37.09906926794344
+        ],
+        "semantic": "right root attachment; artwork extends left"
+      },
+      "flip": {
+        "x": true,
+        "y": false
+      },
+      "rotate": false,
+      "tileAxis": "none",
+      "seam": 0,
+      "minPanel": 160,
+      "maxScale": 1,
+      "layer": "over",
+      "canvas": [
+        224,
+        76
+      ],
+      "padding": 16,
+      "source": {
+        "file": "source/legacy_A05_ruyi_corner.png",
+        "crop": {
+          "left": 0,
+          "top": 270,
+          "width": 900,
+          "height": 205
+        },
+        "processing": "originalRGBA crop, proportional downsample,12% root Alpha feather,16px transparent border"
+      },
+      "provenance": "existing artwork reused, no new generation",
+      "alphaBBox": [
+        21,
+        17,
+        207,
+        60
+      ],
+      "sha256": "bc9927d2f9ae8e6231e2f2026c0ec03bf34b91bd49f85444cb3e5e6850fc194d"
+    },
+    {
+      "kit": "StyleA_FrameKit_R6_Phase1_v1",
+      "style": "A",
+      "family": "decor",
+      "id": "K6_flame_tail_medium",
+      "file": "../../assets/K6_flame_tail_medium.png",
+      "role": "deco",
+      "pixelsPerLogical": 2,
+      "stroke": 0,
+      "glowMargin": 0,
+      "inset": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "innerLine": {
+        "type": "none",
+        "reason": "outward decoration only"
+      },
+      "anchor": {
+        "units": "texturePx",
+        "point": [
+          272,
+          43.801386458473544
+        ],
+        "semantic": "right root attachment; artwork extends left"
+      },
+      "flip": {
+        "x": true,
+        "y": false
+      },
+      "rotate": false,
+      "tileAxis": "none",
+      "seam": 0,
+      "minPanel": 160,
+      "maxScale": 1,
+      "layer": "over",
+      "canvas": [
+        288,
+        90
+      ],
+      "padding": 16,
+      "source": {
+        "file": "source/legacy_A05_ruyi_corner.png",
+        "crop": {
+          "left": 0,
+          "top": 270,
+          "width": 900,
+          "height": 205
+        },
+        "processing": "originalRGBA crop, proportional downsample,12% root Alpha feather,16px transparent border"
+      },
+      "provenance": "existing artwork reused, no new generation",
+      "alphaBBox": [
+        23,
+        17,
+        271,
+        74
+      ],
+      "sha256": "cb0aa23e246e9619f6b3d361aed1ed899ebe2d3345e4956d664513cf3dceed95"
+    },
+    {
+      "kit": "StyleA_FrameKit_R6_Phase1_v1",
+      "style": "A",
+      "family": "decor",
+      "id": "K6_flame_tail_bold",
+      "file": "../../assets/K6_flame_tail_bold.png",
+      "role": "deco",
+      "pixelsPerLogical": 2,
+      "stroke": 0,
+      "glowMargin": 0,
+      "inset": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "innerLine": {
+        "type": "none",
+        "reason": "outward decoration only"
+      },
+      "anchor": {
+        "units": "texturePx",
+        "point": [
+          400,
+          57.6762011674899
+        ],
+        "semantic": "right root attachment; artwork extends left"
+      },
+      "flip": {
+        "x": true,
+        "y": false
+      },
+      "rotate": false,
+      "tileAxis": "none",
+      "seam": 0,
+      "minPanel": 160,
+      "maxScale": 1,
+      "layer": "over",
+      "canvas": [
+        416,
+        119
+      ],
+      "padding": 16,
+      "source": {
+        "file": "source/legacy_A05_ruyi_corner.png",
+        "crop": {
+          "left": 0,
+          "top": 270,
+          "width": 900,
+          "height": 205
+        },
+        "processing": "originalRGBA crop, proportional downsample,12% root Alpha feather,16px transparent border"
+      },
+      "provenance": "existing artwork reused, no new generation",
+      "alphaBBox": [
+        25,
+        18,
+        399,
+        102
+      ],
+      "sha256": "420805992594ebb35ad6827ab65720d4a95ee94e61b868b47b15c5133b3d317a"
+    }
+  ],
+  "rules": {
+    "supported": {
+      "rectMinLogical": [
+        32,
+        32
+      ],
+      "rectSuggestedMaxLogical": [
+        4096,
+        4096
+      ],
+      "circleLogicalDiameter": [
+        48,
+        300
+      ]
+    },
+    "strokePolicy": "K1 all joins8px. K3 independent thick ring16px per requested two widths; it never joins K1.",
+    "frameScale": "do not scale corners or frame thickness for panel resize; repeat or crop only edge length",
+    "variantOrder": [
+      1,
+      2,
+      3,
+      2
+    ],
+    "partialTile": {
+      "core": "K1_edge_guard",
+      "glow": "K1_edge_guard_glow",
+      "cropOnlyAlongAxis": true
+    },
+    "glowBlend": "maxRGBA in a separate layer, then composite once under core; never additive or overlapping normalOver per piece",
+    "familyRotation": "vertical edges are horizontal pieces rotated90 degrees; normal orientation depends on side",
+    "defaultContentPaddingLogical": 12,
+    "decorationAvoidance": "outward anchors; hide when minPanel fails; reserve40logical header when title visible",
+    "divider": {
+      "edge": "K1_edge_v1",
+      "center": "K1_mid_diamond",
+      "tileMiddle": true
+    },
+    "cornerDeco": {
+      "topRight": [
+        "K6_ruyi_small",
+        "K6_ruyi_large"
+      ],
+      "bottomLeft": [
+        "K6_flame_tail_medium",
+        "K6_flame_tail_bold"
+      ]
+    },
+    "circleDecoration": {
+      "piece": "K3_mount_diamond",
+      "angleConvention": "0=north, clockwise",
+      "anglesDeg": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ],
+      "radiusRatio": 1,
+      "anchor": "bottom tip on structural outer radius; body extends outward"
+    },
+    "fill": {
+      "tile": "K1_fill_tile",
+      "shade": "K1_fill_inner_shade",
+      "clip": "inner rounded rectangle or inner circle; never stretch frame art to fill"
+    },
+    "smallSizePolicy": "reduce radius tier only; hide large ornaments before clipping content",
+    "gapRing": "HP/MP masks deferred with B; no invented gap design",
+    "deferred": [
+      "K2",
+      "K5",
+      "K4",
+      "K7",
+      "B style",
+      "other K6 library items"
+    ],
+    "decorationTiers": {
+      "smallMinShortLogical": 180,
+      "largeMinShortLogical": 320,
+      "tailRootOverlapPx": 24
+    }
+  },
+  "sourceSummary": {
+    "currentRequest": "source/request_R6.md",
+    "references": [
+      "reference/A_14_personal-panel.png",
+      "reference/A_15_skill-space.png",
+      "reference/A_editor-basis.png"
+    ],
+    "sourceStatus": "previous user-provided reference package; current R6 attachment copies and plan-frame-kit.md not provided",
+    "verifiedSourceHashes": {
+      "reference/A_15_skill-space.png": "09fe81782ce6ee724eb3a42983aee19d5ff77da4e606c32e3cf4cbb05c95fe5a",
+      "reference/A_14_personal-panel.png": "60bd587b704980ecc07057c2e23c12ee629901db1360f8f185ad58a1634ace56",
+      "reference/A_editor-basis.png": "9e78a56f55cdd890591942c1e9ffe22c488997158ef6d10c967f0306df736247"
+    },
+    "geometry": "new parameterized native2x construction from the explicit R6 geometry specification; not claimed as pixel extraction",
+    "art": "legacy A05 reused; legacy A09 and A06 assessed, not stretched to fake matching geometry"
+  },
+  "generatedFrom": "../../kit.json"
+}

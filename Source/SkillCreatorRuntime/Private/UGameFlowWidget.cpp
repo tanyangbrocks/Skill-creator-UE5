@@ -34,8 +34,25 @@
 #include "UiStyleAssets.h"
 #include "UStyleATitleArtWidget.h"
 #include "UStyleAGrandTransitionSubsystem.h"
+#include "UAudioSubsystem.h"
 #include "AVoxelWorldActor.h"
 #include "Components/ScaleBox.h"
+#include "UiButtonFx.h"
+#include "Components/ButtonSlot.h"
+
+namespace
+{
+    // 按鈕文字水平垂直置中（橘火按鈕圖上緣的火焰較重，視覺中心略低，所以往下推 3 像素）
+    void CenterButtonText(UWidget* Txt)
+    {
+        if (UButtonSlot* BS = Txt ? Cast<UButtonSlot>(Txt->Slot) : nullptr)
+        {
+            BS->SetHorizontalAlignment(HAlign_Center);
+            BS->SetVerticalAlignment(VAlign_Center);
+            BS->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));   // 2027-01-01：原上邊距 6 讓字比橘火環的洞心低約 5px（環洞心在圖高 49%），改成略上提
+        }
+    }
+}
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
 // "MapGenerator3D.h"，delete 完整型別的指標才合法。
@@ -280,7 +297,19 @@ namespace
         // GPT 代表素材 A03 霧條（橫向無縫，鏡射取樣）：有貼圖就取代舊霧；舊霧留作退路
         UImage* RepMistTop = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.0f, 0.6f, 0.16f, 0.02f, 0.3f);
         UImage* RepMistMid = UiStyle::StripFlowLayer(Tree, Outer, TEXT("A_rep_mist_tile_v1"), FVector2D(1920.f, 240.f), 1.2f, -0.5f, 0.10f, 0.02f, 0.7f);
-        if (RepMistTop && RepMistMid)
+        // 白霧統一用 T 面板的第三輪三件絲帶霧（A_R3_fog_*，不透明度 .9／.85／.8），所有 A 風格畫面同一濃度（使用者 2027-01-01 要求）。
+        // 版面以參考畫布 1586×992 換算到 1920×1080（橫 ×1.2106、縱 ×1.0887）；沒有貼圖才退回舊的薄霧
+        bool bR3Fog = false;
+        {
+            struct FFogDef { const TCHAR* Key; FVector2D Size; EHorizontalAlignment H; EVerticalAlignment V; FMargin Pad; float Op; };
+            const FFogDef Fogs[] = {
+                { TEXT("A_R3_fog_top_ribbon"), FVector2D(1920.f, 240.f), HAlign_Fill, VAlign_Top, FMargin(0.f), 0.9f },
+                { TEXT("A_R3_fog_bottom_left_ribbon"), FVector2D(678.f, 457.f), HAlign_Left, VAlign_Bottom, FMargin(27.f, 0.f, 0.f, 24.f), 0.85f },
+                { TEXT("A_R3_fog_left_ribbon"), FVector2D(169.f, 1080.f), HAlign_Left, VAlign_Fill, FMargin(27.f, 0.f, 0.f, 0.f), 0.8f } };
+            for (const FFogDef& F : Fogs)
+                if (UImage* Fg = UiStyle::TexImage(Tree, F.Key, F.Size)) { Fg->SetRenderOpacity(F.Op); AddLayer(Fg, F.H, F.V, F.Pad); bR3Fog = true; }
+        }
+        if (!bR3Fog && RepMistTop && RepMistMid)
         {
             if (D.bMist) AddLayer(RepMistTop, HAlign_Fill, VAlign_Top);
             if (D.bCloud && RibbonKind == 0) AddLayer(RepMistMid, HAlign_Fill, VAlign_Center, FMargin(0.f, 160.f, 0.f, 0.f));   // 有流帶的畫面（A07）示意圖沒有中段橫霧帶
@@ -421,7 +450,7 @@ void UGameFlowWidget::BuildLayout()
         // 人物存好回列表：標準版大轉場，遮滿後才換畫面（轉場進行中或沒有轉場時直接換）
         auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
         UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(Self);
-        if (!Tr || !Tr->Play(EGrandVariant::Standard, Swap)) Swap();
+        if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
     };
     PlayerCreateScreen->OnCancelled = [WeakThis]()
     {
@@ -601,18 +630,19 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f)));   // 比例剛好 4:1，整張圖直接畫，不切九宮格   // 第三輪 R3-4：灰綠薄膜＋細脈（含薄金邊）
+    EnterBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 80.f)));   // 橘火按鈕（2027-01-01 使用者定名並指定標題畫面套用）   // 比例剛好 4:1，整張圖直接畫，不切九宮格   // 第三輪 R3-4：灰綠薄膜＋細脈（含薄金邊）
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
-    EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
+    EnterTxt->SetFont(UiStyle::SerifFont(15, EnterTxt->GetFont()));
     EnterTxt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
     EnterBtn->AddChild(EnterTxt);
+    CenterButtonText(EnterTxt);
     EnterBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleEnterClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
     BtnSize->SetWidthOverride(320.f);
     BtnSize->SetHeightOverride(80.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, EnterBtn, 320.f, 80.f, true, false, false));
+    BtnSize->SetContent(EnterBtn);
     if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         S->SetHorizontalAlignment(HAlign_Center);
 
@@ -620,12 +650,13 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     auto AddTitleButton = [&](const TCHAR* Label, float TopPad) -> UButton*
     {
         UButton* Btn = WidgetTree->ConstructWidget<UButton>();
-        Btn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f)));   // 寬度與進入遊戲相同（使用者 2026-12-31）   // 與「進入遊戲」同一張第三輪圖（九宮格；2026-12-31 使用者要求同款）
+        Btn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 80.f)));   // 橘火按鈕   // 寬度與進入遊戲相同（使用者 2026-12-31）   // 與「進入遊戲」同一張第三輪圖（九宮格；2026-12-31 使用者要求同款）
         UTextBlock* Txt = MakeTitleLabel(WidgetTree, Label, 20, FLinearColor::White);
         Txt->SetJustification(ETextJustify::Center);
-        Txt->SetFont(UiStyle::SerifFont(26, Txt->GetFont()));
+        Txt->SetFont(UiStyle::SerifFont(15, Txt->GetFont()));   // 五顆標題按鈕字級一致（同「進入遊戲」）
         Txt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
         Btn->AddChild(Txt);
+        CenterButtonText(Txt);
         USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
         BtnSize->SetWidthOverride(320.f);
         BtnSize->SetHeightOverride(80.f);
@@ -637,10 +668,10 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
         }
         return Btn;
     };
-    AddTitleButton(TEXT("遊戲設定"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
-    AddTitleButton(TEXT("遊戲教學"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
-    AddTitleButton(TEXT("技能競技"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
-    AddTitleButton(TEXT("退出遊戲"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
+    AddTitleButton(TEXT("遊戲設定"), -13.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
+    AddTitleButton(TEXT("遊戲教學"), -13.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
+    AddTitleButton(TEXT("技能競技"), -13.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
+    AddTitleButton(TEXT("退出遊戲"), -13.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
 
     return DecorateScreen(WidgetTree, this, Bg, FTitleDecor(), DriftLayers);
 }
@@ -663,9 +694,18 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
     UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>();
     Bg->SetContent(Root);
 
-    UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("─── 選擇角色 ───"), 30, FLinearColor(0.92f, 0.86f, 0.55f));
-    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(Title))
-        S->SetPadding(FMargin(20.f, 16.f, 0.f, 8.f));
+    // 標題與 A_07 同款：兩側橘色細線加端點小圓點，字為暖橘奶油色襯線（舊的「───」文字線質感太差，使用者 2027-01-01 指出）
+    UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+    UTextBlock* Title = MakeTitleLabel(WidgetTree, TEXT("選擇角色"), 30, FLinearColor(1.f, 0.86f, 0.70f));
+    Title->SetFont(UiStyle::SerifFont(34, Title->GetFont()));
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(TitleFlank(WidgetTree, true))) S->SetVerticalAlignment(VAlign_Center);
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(Title)) { S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(14.f, 0.f)); }
+    if (UHorizontalBoxSlot* S = TitleRow->AddChildToHorizontalBox(TitleFlank(WidgetTree, false))) S->SetVerticalAlignment(VAlign_Center);
+    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(TitleRow))
+    {
+        S->SetHorizontalAlignment(HAlign_Left);
+        S->SetPadding(FMargin(0.f, 16.f, 0.f, 8.f));
+    }
 
     UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(Scroll))
@@ -679,17 +719,18 @@ UWidget* UGameFlowWidget::BuildCharSelectScreen()
 
     // 「創建角色」按鈕（對應 Godot createBtn，GameFlowUI.cs:198-201，左下角）
     UButton* CreateBtn = WidgetTree->ConstructWidget<UButton>();
-    CreateBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(152.f, 50.f), false));
+    CreateBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f)));   // 和「確認創建世界」同一張火焰環（九宮格），使用者 2027-01-01 要求
     UTextBlock* CreateTxt = WidgetTree->ConstructWidget<UTextBlock>();
     CreateTxt->SetText(FText::FromString(TEXT("創建角色")));
     CreateTxt->SetJustification(ETextJustify::Center);
-    CreateTxt->SetFont(UiStyle::SerifFont(18, CreateTxt->GetFont()));
+    CreateTxt->SetFont(UiStyle::SerifFont(26, CreateTxt->GetFont()));   // 與上方「旅者」「新世界」列同大（320×88）
     CreateBtn->AddChild(CreateTxt);
+    CenterButtonText(CreateTxt);
     CreateBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnCharCreateNavClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(152.f);
-    BtnSize->SetHeightOverride(50.f);
+    BtnSize->SetWidthOverride(320.f);
+    BtnSize->SetHeightOverride(88.f);
     BtnSize->SetContent(CreateBtn);
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
@@ -716,12 +757,16 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
 
     // 返回按鈕（對應 Godot backBtn，GameFlowUI.cs:317-324，回角色選擇 + 重建角色清單）
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
-    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), false));
+    BackBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(280.f, 78.f), false));   // 橘火按鈕（同「確認創建世界」整張圖）
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回角色選擇")));
+    BackTxt->SetJustification(ETextJustify::Center);
+    BackTxt->SetFont(UiStyle::SerifFont(18, BackTxt->GetFont()));
     BackBtn->AddChild(BackTxt);
     BackBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldSelectBackClicked);
-    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BackBtn))
+    USizeBox* BackSize1 = WidgetTree->ConstructWidget<USizeBox>();
+    BackSize1->SetWidthOverride(280.f); BackSize1->SetHeightOverride(78.f); BackSize1->SetContent(BackBtn);
+    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BackSize1))
     {
         S->SetHorizontalAlignment(HAlign_Left);
         S->SetPadding(FMargin(20.f, 0.f, 0.f, 8.f));
@@ -739,16 +784,19 @@ UWidget* UGameFlowWidget::BuildWorldSelectScreen()
 
     // 「創建世界」按鈕（對應 Godot createBtn，GameFlowUI.cs:334-337，左下角）
     UButton* CreateBtn = WidgetTree->ConstructWidget<UButton>();
-    CreateBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 48.f), true));
+    CreateBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(320.f, 88.f)));   // 同「創建角色」：火焰環九宮格
     UTextBlock* CreateTxt = WidgetTree->ConstructWidget<UTextBlock>();
     CreateTxt->SetText(FText::FromString(TEXT("創建世界")));
+    CreateTxt->SetJustification(ETextJustify::Center);
+    CreateTxt->SetFont(UiStyle::SerifFont(26, CreateTxt->GetFont()));   // 與上方「旅者」「新世界」列同大（320×88）
     CreateBtn->AddChild(CreateTxt);
+    CenterButtonText(CreateTxt);
     CreateBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateNavClicked);
 
     USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-    BtnSize->SetWidthOverride(170.f);
-    BtnSize->SetHeightOverride(48.f);
-    BtnSize->SetContent(WispWrap(WidgetTree, CreateBtn, 170.f, 48.f));
+    BtnSize->SetWidthOverride(320.f);
+    BtnSize->SetHeightOverride(88.f);
+    BtnSize->SetContent(CreateBtn);
     if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BtnSize))
     {
         S->SetHorizontalAlignment(HAlign_Left);
@@ -782,12 +830,16 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
     }
 
     UButton* BackBtn = WidgetTree->ConstructWidget<UButton>();
-    BackBtn->SetStyle(UiStyle::EnergyMatStyle(this, FVector2D(170.f, 44.f), true, 10));   // A_07：返回鈕是填紫的膠囊
+    BackBtn->SetStyle(UiStyle::FlameButtonStyle(FVector2D(200.f, 68.f), false));   // 橘火按鈕（同「確認創建世界」整張圖）
     UTextBlock* BackTxt = WidgetTree->ConstructWidget<UTextBlock>();
     BackTxt->SetText(FText::FromString(TEXT("← 返回")));
+    BackTxt->SetJustification(ETextJustify::Center);
+    BackTxt->SetFont(UiStyle::SerifFont(18, BackTxt->GetFont()));
     BackBtn->AddChild(BackTxt);
     BackBtn->OnClicked.AddDynamic(this, &UGameFlowWidget::OnWorldCreateBackClicked);
-    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(CurlOverlay(WidgetTree, BackBtn, FVector2D(170.f, 44.f), false, FVector2D(72.f, 40.f))))
+    USizeBox* BackSize2 = WidgetTree->ConstructWidget<USizeBox>();
+    BackSize2->SetWidthOverride(200.f); BackSize2->SetHeightOverride(68.f); BackSize2->SetContent(BackBtn);
+    if (UVerticalBoxSlot* S = Root->AddChildToVerticalBox(BackSize2))
     {
         S->SetHorizontalAlignment(HAlign_Left);
         S->SetPadding(FMargin(20.f, 0.f, 0.f, 24.f));
@@ -847,7 +899,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
         S->SetPadding(FMargin(0.f, 0.f, 20.f, 70.f));   // 離底緣，示意圖按鈕在右下偏上
     }
 
-    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, true, true, true }, DriftLayers, 1);   // 示意圖 A_07 頂緣與兩側有白霧
+    return DecorateScreen(WidgetTree, this, Bg, FScreenDecor{ TEXT("A_corner_left_1_v1"), TEXT("A_corner_right_2_v1"), false, true, true, true }, DriftLayers, 0);   // 示意圖 A_07 頂緣與兩側有白霧；底部改用雲帶＋左右捲頭＋橘墨（舊流帶筆形狀太硬，2027-01-01）
 }
 
 void UGameFlowWidget::ShowScreen(UWidget* Target)
@@ -874,6 +926,7 @@ void UGameFlowWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
 }
 
 void UGameFlowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -921,7 +974,7 @@ void UGameFlowWidget::OnWorldListRefreshed_Implementation(const TArray<FWorldSav
         Card->Setup(W.Id, FText::FromString(FString::Printf(TEXT("  %s"), *W.Name)),
             FLinearColor(0.16f, 0.26f, 0.20f, 1.f),
             [this](const FString& InId) { EnterWorld(InId); },
-            [this, Name](const FString& InId) { ShowConfirmDelete(InId, Name, /*bIsChar=*/false); });
+            [this, Name](const FString& InId) { ShowConfirmDelete(InId, Name, /*bIsChar=*/false); }, true, true);
         if (UVerticalBoxSlot* S = WorldListContainer->AddChildToVerticalBox(Card))
         {
             S->SetHorizontalAlignment(HAlign_Fill);
@@ -951,7 +1004,7 @@ void UGameFlowWidget::OnCharacterListRefreshed_Implementation(const TArray<FChar
         Card->Setup(C.Id, FText::FromString(FString::Printf(TEXT("  %s    LV %d"), *C.Name, C.Level)),
             FLinearColor(0.16f, 0.20f, 0.28f, 1.f),
             [this](const FString& InId) { SelectCharacter(InId); },
-            [this, Name](const FString& InId) { ShowConfirmDelete(InId, Name, /*bIsChar=*/true); });
+            [this, Name](const FString& InId) { ShowConfirmDelete(InId, Name, /*bIsChar=*/true); }, true, true);
         if (UVerticalBoxSlot* S = CharListContainer->AddChildToVerticalBox(Card))
         {
             S->SetHorizontalAlignment(HAlign_Fill);
@@ -979,8 +1032,12 @@ void UGameFlowWidget::OnEnterGame_Implementation(const FWorldSaveInfo& SelectedW
 void UGameFlowWidget::OnTitleEnterClicked()
 {
     // 對應 Godot 標題畫面 btn.Pressed（GameFlowUI.cs:171-176）
-    RefreshCharacterList();
-    ShowScreen(CharSelectScreen);
+    // 標題→選擇角色：標準版大轉場（2027-01-01 使用者指出進入遊戲沒套到），遮滿後才換畫面；轉場進行中忽略重複點擊
+    TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
+    auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;
+    if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
 void UGameFlowWidget::OnCharCreateNavClicked()
@@ -992,8 +1049,12 @@ void UGameFlowWidget::OnCharCreateNavClicked()
 void UGameFlowWidget::OnWorldSelectBackClicked()
 {
     // 對應 Godot backBtn.Pressed（GameFlowUI.cs:319-323）
-    RefreshCharacterList();
-    ShowScreen(CharSelectScreen);
+    // 返回角色選擇也播大轉場（2027-01-01 使用者要求）；轉場進行中忽略重複點擊
+    TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
+    auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;
+    if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
 void UGameFlowWidget::OnWorldCreateNavClicked()
@@ -1187,8 +1248,12 @@ void UGameFlowWidget::SelectCharacter(const FString& CharacterId)
             Sub->SetPendingCharacter(SelectedCharacter);
 
     // 對應 Godot clickBtn.Pressed（GameFlowUI.cs:241）：選好角色後切到世界選擇畫面
-    RefreshWorldList();
-    ShowScreen(WorldSelectScreen);
+    // 標準版大轉場（2027-01-01 使用者要求選角→選世界也要完整大轉場），遮滿後才換畫面；轉場進行中忽略重複點擊
+    TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
+    auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshWorldList(); S->ShowScreen(S->WorldSelectScreen); } };
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;
+    if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
 
 // ── BlueprintCallable（世界）─────────────────────────────────────────────
@@ -1260,13 +1325,17 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
     // ready＝AVoxelWorldActor::IsTerrainReady()（開局凍結玩家流程：腳下地形碰撞或資料就緒、或該流程自己的逾時）且 commit 後至少 5 幀
     if (Tr)
     {
+        // 轉場一開始就切到世界音樂（草原清單），整段轉場與載入都連續播放；開局時 StartGameplayWithWorld 再呼叫同一首會略過、不會重播（2027-01-01 使用者要求）
+        if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld())) Audio->PlayMusic(FName("Music.Grassland.Day"), 1.5f);
         TWeakObjectPtr<UGameFlowWidget> Weak(this);
         const FWorldSaveInfo Info = *Found;
         TWeakObjectPtr<UWorld> WeakWorld(GetWorld());
         TSharedRef<int32> Frames = MakeShared<int32>(0);
+        const double WaitStart = FPlatformTime::Seconds();
         Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); },
-            [WeakWorld, Frames]()
+            [WeakWorld, Frames, WaitStart]()
             {
+                if (FPlatformTime::Seconds() - WaitStart > 45.0) return true;   // 保險：世界載入再慢，最多遮 45 秒（2027-01-01 使用者卡死在轉場畫面）
                 const int32 F = ++(*Frames);
                 UWorld* W = WeakWorld.Get();
                 AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;

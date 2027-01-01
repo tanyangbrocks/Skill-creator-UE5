@@ -1,0 +1,48 @@
+{
+  "id": "R5_geo_orbit_small",
+  "group": "R5-6",
+  "file": "assets/R5_geo_orbit_small.png",
+  "source_rect": [
+    655,
+    296,
+    87,
+    59
+  ],
+  "source_crop": "source/crops/R5_geo_orbit_small.png",
+  "canvas": [
+    544,
+    288
+  ],
+  "requested_content_canvas": [
+    512,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    185,
+    85,
+    359,
+    203
+  ],
+  "alpha_range": [
+    0,
+    240
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    562.5,
+    253.5,
+    272.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.33984375,
+    0.4609375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "2x原圖分離，不是假稱原生512新細節。第三件原圖為扭折線面，無法確認封閉多面體面數。",
+  "selected_glow": false,
+  "sha256": "9501cafbc869d62ef84b5f618662d287ed753d9378ed8e269e985d1260b1f78a",
+  "padding_verified": true
+}

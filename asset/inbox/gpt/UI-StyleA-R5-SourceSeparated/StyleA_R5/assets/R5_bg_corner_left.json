@@ -1,0 +1,48 @@
+{
+  "id": "R5_bg_corner_left",
+  "group": "R5-1",
+  "file": "assets/R5_bg_corner_left.png",
+  "source_rect": [
+    0,
+    737,
+    331,
+    123
+  ],
+  "source_crop": "source/crops/R5_bg_corner_left.png",
+  "canvas": [
+    544,
+    544
+  ],
+  "requested_content_canvas": [
+    512,
+    512
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    106,
+    210,
+    437,
+    333
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    -106.5,
+    526.5,
+    544.0,
+    544.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.646484375,
+    0.240234375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖1x置中512內容畫布；移除上方圖騰格框線，UI遮住的缺口保留。",
+  "selected_glow": false,
+  "sha256": "d07c7adfbe934de359794cbc40bdc0b1570ce9ed74b0742e35a3cf53c0a64e1e",
+  "padding_verified": true
+}

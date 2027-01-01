@@ -1,0 +1,48 @@
+{
+  "id": "R5_geo_polyhedron_octa",
+  "group": "R5-6",
+  "file": "assets/R5_geo_polyhedron_octa.png",
+  "source_rect": [
+    705,
+    90,
+    79,
+    88
+  ],
+  "source_crop": "source/crops/R5_geo_polyhedron_octa.png",
+  "canvas": [
+    544,
+    544
+  ],
+  "requested_content_canvas": [
+    512,
+    512
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    193,
+    184,
+    351,
+    360
+  ],
+  "alpha_range": [
+    0,
+    190
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    608.5,
+    -2.0,
+    272.0,
+    272.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.30859375,
+    0.34375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "2x原圖分離，不是假稱原生512新細節。第三件原圖為扭折線面，無法確認封閉多面體面數。",
+  "selected_glow": false,
+  "sha256": "4b23024d923852af5e13b400e49e8a0dd77f2a171dbc656e9db9ff05cfcd0bfc",
+  "padding_verified": true
+}

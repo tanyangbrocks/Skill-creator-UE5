@@ -43,7 +43,8 @@ namespace SkEdUI
 			if (Key == UTF8_TO_TCHAR(E.Key))
 			{
 				const FString Asset = UTF8_TO_TCHAR(E.Asset);
-				UTexture2D* Tex = RegTex ? RegTex : LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset));
+				UTexture2D* Tex = RegTex ? RegTex : LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/StyleA/EditorIcons/%s.%s"), *Asset, *Asset));   // Style A（橘色發光線條）優先
+				if (!Tex) { Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset)); }   // 退回舊的白線圖示
 				if (!Tex)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[SkEdIcons] 載入貼圖失敗：key=%s asset=/Game/SkEdIcons/%s（還沒匯入？跑 scripts/import_skill_icons.py）"), *Key, *Asset);

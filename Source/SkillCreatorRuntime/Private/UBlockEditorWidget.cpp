@@ -36,6 +36,7 @@
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "SlateBrushHelpers.h"
+#include "UiButtonFx.h"
 
 // ── 編輯器設定 INI（對應 Godot EditorSettings 持久化）──────────────────────────────────────────
 
@@ -90,6 +91,7 @@ void UBlockEditorWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
 }
 
 void UBlockEditorWidget::BuildLayout()

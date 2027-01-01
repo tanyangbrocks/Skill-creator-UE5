@@ -1,0 +1,48 @@
+{
+  "id": "R5_ui_book",
+  "group": "R5-4",
+  "file": "assets/R5_ui_book.png",
+  "source_rect": [
+    1362,
+    23,
+    40,
+    32
+  ],
+  "source_crop": "source/crops/R5_ui_book.png",
+  "canvas": [
+    160,
+    160
+  ],
+  "requested_content_canvas": [
+    128,
+    128
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    49,
+    53,
+    111,
+    103
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    1342.0,
+    -1.0,
+    80.0,
+    80.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.484375,
+    0.390625
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "",
+  "selected_glow": false,
+  "sha256": "68deb3bd704fb9dbdaa6c0cbe769bfec8563f69206aab02bc7db24774f3073ca",
+  "padding_verified": true
+}

@@ -1,0 +1,48 @@
+{
+  "id": "R5_geo_polyhedron_slender",
+  "group": "R5-6",
+  "file": "assets/R5_geo_polyhedron_slender.png",
+  "source_rect": [
+    377,
+    572,
+    45,
+    56
+  ],
+  "source_crop": "source/crops/R5_geo_polyhedron_slender.png",
+  "canvas": [
+    544,
+    544
+  ],
+  "requested_content_canvas": [
+    512,
+    512
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    227,
+    216,
+    317,
+    328
+  ],
+  "alpha_range": [
+    0,
+    252
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    263.5,
+    464.0,
+    272.0,
+    272.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.17578125,
+    0.21875
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "2x原圖分離，不是假稱原生512新細節。第三件原圖為扭折線面，無法確認封閉多面體面數。",
+  "selected_glow": false,
+  "sha256": "b7317d67752b4fcde57983ee9cd7cfb4a0e6d8c373e1b406cd7cfee6adcc13bc",
+  "padding_verified": true
+}

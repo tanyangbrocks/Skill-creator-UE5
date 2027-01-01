@@ -1,4 +1,5 @@
 #include "AVoxelWorldActor.h"
+#include "StutterNote.h"
 #include "FarTerrainMesher.h"
 #include "StructurePlanner.h"
 #include "StructureDef.h"
@@ -61,6 +62,9 @@
 // ============================================================
 // 構造
 // ============================================================
+
+static TAutoConsoleVariable<int32> GNearViewUnits(TEXT("sc.NearViewUnits"), 0,
+    TEXT("近圈地形視野半徑（格）。0＝用 AVoxelWorldActor::StreamViewUnits（預設 96）；有填就取兩者較小。畫面設定的預設檔會改它（低 64／中 80／高 不限制）"), ECVF_Default);
 
 AVoxelWorldActor::AVoxelWorldActor()
 {
@@ -486,6 +490,36 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 PCZ = FMath::FloorToInt(Loc.Y / ChunkSizeCm);
     const float VoxelY = static_cast<float>(TileWorld.Height) - Loc.Z / WorldScale::TileSizeCm;
     const int32 PCY = FMath::FloorToInt(VoxelY / static_cast<float>(WorldScale::ChunkSize));
+    // [AheadGuard]（2027-01-01，暫時保險）：前方約 0.7 秒的水平位置，若該網格「正在建構中」就把水平速度壓到上限，
+    // 避免高速飛行衝進還沒有碰撞的區域而穿過地面（實測 1460cm/s 飛行掉到地下 43 tile）。只限「建構中」，建完或空氣區不會被卡住。
+    {
+        static double LastGuardLog = 0.0;
+        if (APlayerController* GPC = GetWorld()->GetFirstPlayerController())
+            if (ACharacter* GC = Cast<ACharacter>(GPC->GetPawn()))
+            {
+                const FVector Vel = GC->GetVelocity();
+                const FVector HVel(Vel.X, Vel.Y, 0.0);
+                const double HSpeed = HVel.Size();
+                if (HSpeed > 700.0 && !bHoldingPlayer)
+                {
+                    const FVector Ahead = Loc + HVel * 0.7;
+                    const int32 ACX = FMath::FloorToInt(Ahead.X / (WorldScale::TileSizeCm * WorldScale::ChunkSize));
+                    const int32 ACZ = FMath::FloorToInt(Ahead.Y / (WorldScale::TileSizeCm * WorldScale::ChunkSize));
+                    const FIntVector AMC(MegaFloorDiv(ACX, WorldScale::MegaChunkMult), MegaFloorDiv(PCY, WorldScale::MegaChunkMult), MegaFloorDiv(ACZ, WorldScale::MegaChunkMult));
+                    if (MCInFlight.Contains(AMC) && !MCCollisionOn.Contains(AMC))
+                    {
+                        if (UCharacterMovementComponent* GM = GC->GetCharacterMovement())
+                            GM->Velocity = FVector(Vel.X, Vel.Y, 0.0) * (700.0 / HSpeed) + FVector(0.0, 0.0, Vel.Z);
+                        const double GN = FPlatformTime::Seconds();
+                        if (GN - LastGuardLog > 2.0)
+                        {
+                            LastGuardLog = GN;
+                            UE_LOG(LogTemp, Log, TEXT("[AheadGuard] 前方網格(%d,%d,%d)建構中、碰撞未開，水平速度 %.0f 壓到 700 cm/s｜位置=(%.0f,%.0f,%.0f)"), AMC.X, AMC.Y, AMC.Z, HSpeed, Loc.X, Loc.Y, Loc.Z);
+                        }
+                    }
+                }
+            }
+    }
 
     TRACE_CPUPROFILER_EVENT_MANUAL_START("VW_SurfaceCmp");
     // [SurfaceCmp]：噪聲算的地表（FWorldNoise.SurfaceY，遠景與地下隱藏都靠它）對照資料裡真正的第一個固體格。
@@ -998,7 +1032,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 // 玩家周圍 LoadUnits 格（含垂直全層）的網格都建好、背景也沒在建，才放人（不然進去只看到腳下一小塊，其餘幾分鐘後才長出來）
                 int32 AreaDone = 0, AreaTotal = 0;
                 {
-                    constexpr int32 LoadUnits = 24;
+                    constexpr int32 LoadUnits = 8;   // 2027-01-01：24→8。實測 24 格＝196 個大區塊要等 2 分鐘以上（算繪執行緒每幀 1～2 秒），玩家所在柱 8 秒內就已就緒；其餘由串流繼續補，高速飛行由 [AheadGuard] 限速
                     const int32 MCSideTiles = WorldScale::ChunkSize * WorldScale::MegaChunkMult;
                     const int32 R  = FMath::DivideAndRoundUp(LoadUnits * WorldScale::GrainCurrent, MCSideTiles);
                     const int32 MX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
@@ -1059,6 +1093,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     if (CM) CM->SetMovementMode(MOVE_Falling);
                     bHoldingPlayer = false;
                     HideLoadingOverlay();
+                    StutterNote::Milestone(TEXT("解除玩家凍結"));
                 }
             }
     }
@@ -1282,8 +1317,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     // ── M-7: stream (disk-load or generate) + CA sim ──────────
     // 視野 = StreamViewUnits 個遊戲單位（格），換算成 chunk 水平半徑（隨 Grain 縮放）。
     // 垂直方向整根載入（世界只有 WorldHeight/ChunkSize 層）。目標 96~128 格。
+    // 近圈半徑可由畫面設定縮小（sc.NearViewUnits，0＝用 StreamViewUnits）：近圈的網格數與三角形數約與半徑平方成正比，
+    // 弱顯示卡的低畫質預設檔設 64 格（96→64 約剩 44%）；縮小後近圈外緣由中圈、遠圈接手
+    const int32 EffViewUnits = (GNearViewUnits.GetValueOnGameThread() > 0) ? FMath::Min(StreamViewUnits, GNearViewUnits.GetValueOnGameThread()) : StreamViewUnits;
     const int32 StreamRadiusH = FMath::CeilToInt(
-        static_cast<float>(StreamViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
+        static_cast<float>(EffViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
+    { static int32 GLastEff = -1; if (GLastEff != EffViewUnits) { GLastEff = EffViewUnits; UE_LOG(LogTemp, Log, TEXT("[NearView] 近圈視野半徑=%d 格（StreamViewUnits=%d，sc.NearViewUnits=%d）→ 水平 %d 個 chunk"), EffViewUnits, StreamViewUnits, GNearViewUnits.GetValueOnGameThread(), StreamRadiusH); } }
     const double PT0 = FPlatformTime::Seconds();
     { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_StreamingTick"); Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime); }
     PerfAcc[0] += FPlatformTime::Seconds() - PT0;
@@ -1454,7 +1493,10 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             else ++i;
         }
     }
-    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < ApplyCap; )
+    // 時間預算（2027-01-01，log：進世界初期單幀算繪執行緒 721 ms）：只看個數不看每個網格大小，幾個大網格同一幀套用就爆。
+    // 非載入畫面時，本幀套用超過 4 ms 就停（至少套 1 個，不會餓死），剩下的下一幀接著套
+    const double ApplyDeadline = FPlatformTime::Seconds() + (bFast ? 1.0 : 0.004);
+    for (int32 i = 0, Applied = 0; i < MeshJobs.Num() && Applied < ApplyCap && (Applied == 0 || FPlatformTime::Seconds() < ApplyDeadline); )
     {
         if (MeshJobs[i].Fut.IsReady())
         {
@@ -1608,6 +1650,8 @@ void AVoxelWorldActor::TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector 
 // 載入畫面（凍結玩家期間蓋一層全螢幕，避免看著半成品地形空等）
 // ============================================================
 
+static TSharedPtr<SWidget> GLoadingTextLayer;   // 進度文字另放一層（z 22000，高於大轉場 21000，否則轉場遮住文字；黑底仍在 10000 層）
+
 void AVoxelWorldActor::ShowLoadingOverlay()
 {
     if (LoadingOverlay.IsValid() || !GEngine || !GEngine->GameViewport) return;
@@ -1619,13 +1663,18 @@ void AVoxelWorldActor::ShowLoadingOverlay()
     LoadingOverlay = SNew(SBorder)
         .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
         .BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 1.f))
+        .Visibility(EVisibility::HitTestInvisible);   // 不攔截輸入，卡住也不會鎖死視窗
+    GEngine->GameViewport->AddViewportWidgetContent(LoadingOverlay.ToSharedRef(), 10000);
+    GLoadingTextLayer = SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush("NoBorder"))
         .HAlign(HAlign_Center)
-        .VAlign(VAlign_Center)
-        .Visibility(EVisibility::HitTestInvisible)   // 不攔截輸入，卡住也不會鎖死視窗
+        .VAlign(VAlign_Bottom)
+        .Padding(FMargin(0.f, 0.f, 0.f, 80.f))
+        .Visibility(EVisibility::HitTestInvisible)
         [
             LoadingTextBlock.ToSharedRef()
         ];
-    GEngine->GameViewport->AddViewportWidgetContent(LoadingOverlay.ToSharedRef(), 10000);
+    GEngine->GameViewport->AddViewportWidgetContent(GLoadingTextLayer.ToSharedRef(), 22000);
 }
 
 void AVoxelWorldActor::HideLoadingOverlay()
@@ -1633,6 +1682,9 @@ void AVoxelWorldActor::HideLoadingOverlay()
     if (LoadingOverlay.IsValid() && GEngine && GEngine->GameViewport)
         GEngine->GameViewport->RemoveViewportWidgetContent(LoadingOverlay.ToSharedRef());
     LoadingOverlay.Reset();
+    if (GLoadingTextLayer.IsValid() && GEngine && GEngine->GameViewport)
+        GEngine->GameViewport->RemoveViewportWidgetContent(GLoadingTextLayer.ToSharedRef());
+    GLoadingTextLayer.Reset();
     LoadingTextBlock.Reset();
 }
 

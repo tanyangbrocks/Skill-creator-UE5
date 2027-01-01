@@ -1,0 +1,48 @@
+{
+  "id": "R5_totem_energy",
+  "group": "R5-2",
+  "file": "assets/R5_totem_energy.png",
+  "source_rect": [
+    70,
+    216,
+    48,
+    65
+  ],
+  "source_crop": "source/crops/R5_totem_energy.png",
+  "canvas": [
+    288,
+    288
+  ],
+  "requested_content_canvas": [
+    256,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    103,
+    79,
+    192,
+    202
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    22.0,
+    176.5,
+    144.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.34765625,
+    0.48046875
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖2x分離；固定256內容畫布，未虛構70%佔比或新增筆畫。",
+  "selected_glow": false,
+  "sha256": "58ab5bd2ed1c6a042e04b7f2d1d378c205b346354b73215c6879a7395d2da5e1",
+  "padding_verified": true
+}

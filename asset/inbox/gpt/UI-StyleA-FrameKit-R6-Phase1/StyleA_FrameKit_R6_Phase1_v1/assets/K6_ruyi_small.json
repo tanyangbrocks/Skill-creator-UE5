@@ -1,0 +1,57 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "decor",
+  "id": "K6_ruyi_small",
+  "file": "assets/K6_ruyi_small.png",
+  "role": "deco",
+  "pixelsPerLogical": 2,
+  "stroke": 0,
+  "glowMargin": 0,
+  "inset": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+  },
+  "innerLine": {
+    "type": "none",
+    "reason": "outward decoration only"
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      196.48,
+      73
+    ],
+    "semantic": "top-right outward attachment; artwork above"
+  },
+  "flip": {
+    "x": true,
+    "y": false
+  },
+  "rotate": false,
+  "tileAxis": "none",
+  "seam": 0,
+  "minPanel": 180,
+  "maxScale": 1,
+  "layer": "over",
+  "canvas": [
+    224,
+    89
+  ],
+  "padding": 16,
+  "source": {
+    "file": "source/legacy_A05_ruyi_corner.png",
+    "crop": null,
+    "processing": "originalRGBA proportional downsample then16px transparent border"
+  },
+  "provenance": "existing artwork reused, no new generation",
+  "alphaBBox": [
+    18,
+    16,
+    208,
+    73
+  ],
+  "sha256": "74ea10b0800f30b55556884b9c8714a620ac11e448d6e44545fc06c9f77f418a"
+}

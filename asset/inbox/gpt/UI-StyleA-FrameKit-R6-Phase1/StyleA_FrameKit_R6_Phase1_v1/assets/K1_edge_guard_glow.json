@@ -1,0 +1,73 @@
+{
+  "kit": "StyleA_FrameKit_R6_Phase1_v1",
+  "style": "A",
+  "family": "rect",
+  "id": "K1_edge_guard_glow",
+  "file": "assets/K1_edge_guard_glow.png",
+  "role": "glow",
+  "pixelsPerLogical": 2,
+  "stroke": 8,
+  "glowMargin": 24,
+  "inset": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+  },
+  "innerLine": {
+    "type": "line",
+    "start": [
+      16,
+      48
+    ],
+    "end": [
+      272,
+      48
+    ]
+  },
+  "anchor": {
+    "units": "texturePx",
+    "point": [
+      16,
+      40
+    ]
+  },
+  "flip": {
+    "x": true,
+    "y": true
+  },
+  "rotate": true,
+  "tileAxis": "x",
+  "seam": 256,
+  "minPanel": 32,
+  "maxScale": 1,
+  "layer": "under",
+  "canvas": [
+    288,
+    88
+  ],
+  "padding": 16,
+  "repeatRect": [
+    16,
+    16,
+    256,
+    56
+  ],
+  "coreRect": [
+    16,
+    40,
+    256,
+    8
+  ],
+  "variant": 0,
+  "matchingCore": "K1_edge_guard",
+  "normal": "positiveY = inward",
+  "provenance": "parameterized native 2x geometry; exact8px joining profile",
+  "alphaBBox": [
+    16,
+    21,
+    272,
+    67
+  ],
+  "sha256": "2de54339961ef6160606e1f92a0b20391420d4e3df48b351edeb3641794285c9"
+}

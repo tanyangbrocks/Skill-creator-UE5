@@ -1,0 +1,49 @@
+{
+  "id": "R5_totem_branch_selected",
+  "group": "R5-2",
+  "file": "assets/R5_totem_branch_selected.png",
+  "source_rect": [
+    58,
+    503,
+    76,
+    66
+  ],
+  "source_crop": "source/crops/R5_totem_branch_selected.png",
+  "canvas": [
+    288,
+    288
+  ],
+  "requested_content_canvas": [
+    256,
+    256
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    76,
+    82,
+    213,
+    194
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 2,
+  "draw_rect": [
+    24.0,
+    464.0,
+    144.0,
+    144.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.53515625,
+    0.4375
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "原圖2x分離；固定256內容畫布，未虛構70%佔比或新增筆畫。",
+  "selected_glow": true,
+  "sha256": "57405a244c9300c5143523117dce019a4ba0934edd967ab0ce8f3b748bd80c96",
+  "padding_verified": true,
+  "selected_glow_color": "#FF9F65"
+}

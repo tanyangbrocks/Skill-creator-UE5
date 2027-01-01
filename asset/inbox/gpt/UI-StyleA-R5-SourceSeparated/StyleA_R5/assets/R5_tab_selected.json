@@ -1,0 +1,64 @@
+{
+  "id": "R5_tab_selected",
+  "group": "R5-5",
+  "file": "assets/R5_tab_selected.png",
+  "source_rect": [
+    13,
+    105,
+    176,
+    69
+  ],
+  "source_crop": "source/crops/R5_tab_selected.png",
+  "canvas": [
+    512,
+    128
+  ],
+  "requested_content_canvas": [
+    480,
+    96
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    21,
+    31,
+    496,
+    97
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    -3,
+    76,
+    208,
+    128
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.35625,
+    0.6875
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "兩端原生1x固定，中段水平延伸至480；上下置中96後加16邊。未選中圖只含原圖可見細線，下方線不是完整閉框，完整框沿用A_tab_bar_v1。",
+  "selected_glow": false,
+  "nine_slice": {
+    "mode": "horizontal_three_slice_only",
+    "fixed_left": 76,
+    "fixed_right": 76,
+    "top": 0,
+    "bottom": 0,
+    "reference_structure_rect": [
+      13,
+      105,
+      176,
+      69
+    ],
+    "minimum_full_width": 152,
+    "source_middle_horizontal_stretch": 6.428571428571429,
+    "note": "Only the text-free middle is extended. Outer16px is transparent. Never vertically stretch."
+  },
+  "sha256": "443abeb30a3aab686a3280445ecfcbf6983104b9c78467d190f2ebd25b5899ff",
+  "padding_verified": true
+}

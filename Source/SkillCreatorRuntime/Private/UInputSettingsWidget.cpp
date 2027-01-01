@@ -19,6 +19,7 @@
 #include "Components/SizeBox.h"
 #include "Components/ScrollBox.h"
 #include "Framework/Application/SlateApplication.h"
+#include "UiButtonFx.h"
 
 const TCHAR* UInputSettingsWidget::ConfigSection = TEXT("PlayerInputBindings");
 
@@ -360,6 +361,7 @@ void UInputSettingsWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     BuildLayout();
+    UiButtonFx::AttachAll(this);   // 共用按鈕特效（放大、發光、點擊彈跳）
 
     // 原始鍵位快照（Load 前，每個 action 取第一個 mapping 的 key）
     OriginalKeys.Empty();

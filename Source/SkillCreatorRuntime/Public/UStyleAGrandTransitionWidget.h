@@ -42,15 +42,17 @@ private:
     FSample Sample(double NowMs) const;
     void Finish();
 
-    static constexpr int32 NumTex = 14;
+    static constexpr int32 NumTex = 19;     // 0..13 原套件；14..18 為 R4 裂縫素材（可缺，缺就退回舊細線）
     UPROPERTY() TArray<TObjectPtr<UTexture2D>> Tex;
     FSlateBrush Br[NumTex];
     bool bAssetsOk = false;
+    bool bRimOk = false;
 
     bool bActive = false;
     EGrandVariant Var = EGrandVariant::Standard;
     bool bReduced = false;
     double StartMs = 0.0;
+    double VClockMs = 0.0;   // 虛擬時鐘（毫秒），每幀步進上限 66ms，見 NativeTick
     bool bCoverSent = false, bCommit = false, bReady = false;
     double CommitMs = 0.0, ReadyMs = 0.0;
     int32 FramesSinceCommit = 0;

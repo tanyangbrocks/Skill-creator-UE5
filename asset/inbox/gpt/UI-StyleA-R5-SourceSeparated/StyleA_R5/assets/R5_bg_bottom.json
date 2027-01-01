@@ -1,0 +1,48 @@
+{
+  "id": "R5_bg_bottom",
+  "group": "R5-1",
+  "file": "assets/R5_bg_bottom.png",
+  "source_rect": [
+    0,
+    761,
+    1672,
+    180
+  ],
+  "source_crop": "source/crops/R5_bg_bottom.png",
+  "canvas": [
+    1704,
+    212
+  ],
+  "requested_content_canvas": [
+    1672,
+    180
+  ],
+  "transparent_padding": 16,
+  "alpha_bbox": [
+    17,
+    21,
+    1625,
+    196
+  ],
+  "alpha_range": [
+    0,
+    255
+  ],
+  "source_scale": 1,
+  "draw_rect": [
+    -16.0,
+    745.0,
+    1704.0,
+    212.0
+  ],
+  "draw_rect_basis": "source1672x941; alignment of the whole transparent canvas",
+  "visible_fraction_of_content": [
+    0.9617224880382775,
+    0.9722222222222222
+  ],
+  "status": "source-derived candidate; UE and artistic acceptance pending",
+  "note": "1x；左角已分件，此層移除角件重疊區與UI；不要同時加回未遮罩的完整下緣。",
+  "selected_glow": false,
+  "sha256": "006c4fc5e405685c7500d9530013f18b3468c2bcaa1cc70e9e10c7cc57a0a843",
+  "padding_verified": true
+}

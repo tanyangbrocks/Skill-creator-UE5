@@ -1,0 +1,1 @@
+先讀 START_HERE.md，再看 proofs/assembly_2x.png。kit.json 為唯一母表；本包只交 A 第一批，不含B或下一批。
