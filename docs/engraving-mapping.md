@@ -398,3 +398,5 @@
 **2026-12-31 追記**：刻印版「實體屬性」移除（符文版取代）；類別比較不新增型別，用帶選單的條件符文與「比對相同」符文（見 `docs/設定-技能符文.md`）。
 
 **2026-01-01 追記（技能符文實作）**：符文已進引擎登記表（`EEngraveRole::Rune`，清單 `docs/設定-技能符文.md`），面板「分析」頁籤改為「運算」＋四個符文組；舊刻印 `self_entity`／`nearest_enemy`／`entity_prop`／`near_count`／`near_projectile_count`／`status_event` 標為 legacy（面板不列、讀檔照常、能轉就轉成符文）。見 `docs/plan-技能符文.md`。
+
+**2026-01-01 追記（技能符文實作）**：符文已進引擎登記表（`EEngraveRole::Rune`，清單 `docs/設定-技能符文.md`），面板「分析」頁籤改為「運算」＋四個符文組；舊刻印 `self_entity`／`nearest_enemy`／`entity_prop`／`near_count`／`near_projectile_count`／`status_event` 標為 legacy（面板不列、讀檔照常、能轉就轉成符文）。見 `docs/plan-技能符文.md`。
