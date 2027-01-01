@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "new_pngs": 3,
+  "reused_pngs": 2,
+  "reference_sha256": "243e6e6a5bfc5b2a799f91ee39718d111b1142ce874089231cebb1aab090f2b0",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 1223,
+      "sha256": "ef4feb13ce3558fde87269b0e7b2a9f27ee330f52716f32395f77c9b26b8d41c"
+    },
+    {
+      "path": "ANIMATION.md",
+      "bytes": 3308,
+      "sha256": "e831cc0776f26937365826bcf076da7903a398b60d296b307776e5f39ea2e758"
+    },
+    {
+      "path": "ASSET-CARDS.md",
+      "bytes": 7319,
+      "sha256": "e55b3f250642fec49be2fdaf2ae1dcf9ad7ab7d93d3904b2cb48bf3c6ebb7016"
+    },
+    {
+      "path": "BUILD-ENV.json",
+      "bytes": 68,
+      "sha256": "fd3c637e01868cb2656fc54d4eb1e0ed5c1dc964dcf1cc7bdedf800b209c4410"
+    },
+    {
+      "path": "CHECK-RESULT.json",
+      "bytes": 1411,
+      "sha256": "e9a9557dd0361de95ff2933db53eefb347821df835b23a8634e1952262879204"
+    },
+    {
+      "path": "DESIGN.md",
+      "bytes": 3080,
+      "sha256": "1203d914103b0a621c9e4ee57c6c5917bcbb67ecb655e0fc2e5a50cd048f96a7"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 1140,
+      "sha256": "9ab56db444f4223c64003860f1d057a5807474c5b4d8e9faa88960e98cc4d79f"
+    },
+    {
+      "path": "INTEGRATION.md",
+      "bytes": 2519,
+      "sha256": "1a88f4a5724c1c91fbf0d00f189440ce0dfcb2053327b0841a7890567fe70992"
+    },
+    {
+      "path": "MEDIA-CHECK.json",
+      "bytes": 651,
+      "sha256": "96ef790367eb24ec994198f6771759be3fdce51e5fa4d853093daf564f63aa05"
+    },
+    {
+      "path": "PREVIEW.html",
+      "bytes": 1976,
+      "sha256": "91313fdc92fc5c993d7efa39771b2b4cf67883cd6becf04e9f2b8c465168be03"
+    },
+    {
+      "path": "QA.json",
+      "bytes": 4041,
+      "sha256": "393903ed69924ed7ad0087f5ba150357e9eb95d8b4b36a66e065e23715cbdfc6"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1202,
+      "sha256": "692898b704dfbfcbbb47dce13cfb2ef8f361ebc829f6866aa5df32aad85f0249"
+    },
+    {
+      "path": "REFERENCE-MAP.md",
+      "bytes": 1384,
+      "sha256": "94b748c4a706100fe76a2750a80b32c0f151fdb9f65cf2a0a456d341ed885e72"
+    },
+    {
+      "path": "VALIDATION.md",
+      "bytes": 1378,
+      "sha256": "cec0aa727eca951fa054545356e7fa80342cbf09efb132220b63ca65b9db1f47"
+    },
+    {
+      "path": "assets/ASSETS.json",
+      "bytes": 2091,
+      "sha256": "5febc4e34d1da4e84603634e0644a04a3368a4930255b7e1d896fc995aa4b39f"
+    },
+    {
+      "path": "assets/SK01_membrane.png",
+      "bytes": 1719130,
+      "sha256": "08018c3eb188904f633e266a48a98b0b716ae2a7d22320b75a23f635526dbe16"
+    },
+    {
+      "path": "assets/SK02_ridge.png",
+      "bytes": 275064,
+      "sha256": "bfc3bafaae0b319b5594028f9d07f1c8e75360d7b411494d02aedae5c52aac4a"
+    },
+    {
+      "path": "assets/SK03_ink_finish.png",
+      "bytes": 114849,
+      "sha256": "e13bcec6f4a71ce1e1a38afd507df8cb9e9d8489d6b31e47099dc8baa1a5f82f"
+    },
+    {
+      "path": "assets/SK04_orb_ring.png",
+      "bytes": 206800,
+      "sha256": "5b63772e50fddfda5d998b23685a7c69e4b1ee0d154f909474ddf9d87174974a"
+    },
+    {
+      "path": "assets/SK05_orb_interior.png",
+      "bytes": 500324,
+      "sha256": "8a8a908653c83d408f9452254c14fce7168c2e393f96c8a63d032e0da6082205"
+    },
+    {
+      "path": "layout.json",
+      "bytes": 850,
+      "sha256": "8cc7836a7a051fecdb414cf65ab45750c6529b789d3ae7fecb73f903e8f8a657"
+    },
+    {
+      "path": "package.json",
+      "bytes": 197,
+      "sha256": "5cb46db7d9a45e912162a1ec5ea6d8e27ab6c4ee9ad60f4a4c0addf003ab0eb9"
+    },
+    {
+      "path": "proofs/aspect-1024x768.png",
+      "bytes": 276737,
+      "sha256": "90937feb03ff7a8965312982a4e7446efcca235d648802e6eb7ecd397e604fa4"
+    },
+    {
+      "path": "proofs/aspect-1920x1080.png",
+      "bytes": 641894,
+      "sha256": "e2bc4c649a7eeba8e885d234272fab7d6e748996c04d0c4fa30503d5db4b9304"
+    },
+    {
+      "path": "proofs/aspect-2560x1080.png",
+      "bytes": 655830,
+      "sha256": "6aa5f2ab2a2a7d1e0ae91da958c2c20de36599f90c2b9c97bf46176e3f2348f0"
+    },
+    {
+      "path": "proofs/assembly-six.png",
+      "bytes": 289811,
+      "sha256": "37c55d07866c7c09204c4207889e05bde43726b42b641640973e2e96313fff24"
+    },
+    {
+      "path": "proofs/assets-dark-light.png",
+      "bytes": 279461,
+      "sha256": "c02b2624bfcaf92e2a1c88defe0ab7a10e64fb8529d66075bba8cdb15e49f312"
+    },
+    {
+      "path": "proofs/enter.mp4",
+      "bytes": 180605,
+      "sha256": "7669fd57e42dd7a77625deb7cb173f6b8dae098194402e4bf5729460dd56a437"
+    },
+    {
+      "path": "proofs/exit.mp4",
+      "bytes": 143922,
+      "sha256": "857969f4464b8064d9babd108881c4e1ca768c3b4109d5c1616aef1ae47677b6"
+    },
+    {
+      "path": "proofs/frame1.png",
+      "bytes": 146861,
+      "sha256": "812cd827690e6ce0e9b4b7358ecc7efdb58db817315efe8b28d2364b581998f9"
+    },
+    {
+      "path": "proofs/frame2.png",
+      "bytes": 738391,
+      "sha256": "57a52d57fcc1b76bb3f8358547fe3e3700acbdb3a45be0ffa05160e1d101a079"
+    },
+    {
+      "path": "proofs/frame3.png",
+      "bytes": 145802,
+      "sha256": "bd0e025a4218c87ff086b49da3b3d1f312a7587f13e3f236339e176ab8ac9e4a"
+    },
+    {
+      "path": "proofs/frame4.png",
+      "bytes": 870923,
+      "sha256": "4eca72cd59f311eb4171a4aad78ea5a894d10d1e1514c0cceffe8188013d4d14"
+    },
+    {
+      "path": "proofs/frame5.png",
+      "bytes": 545756,
+      "sha256": "626402931f9fa29d3c99fbd1d68371b46d2999db17a2209debee0d0be905f060"
+    },
+    {
+      "path": "proofs/frame6.png",
+      "bytes": 155736,
+      "sha256": "ba55537a1649a614ec46d56922c7bdd74fdea59d316d15bed8c0f8d6a1f1a451"
+    },
+    {
+      "path": "proofs/reference-compare.png",
+      "bytes": 1282006,
+      "sha256": "6ffac11312b7894a11338d3c91085a3fa2957c837fadca5ae6dabc98f74fb9f0"
+    },
+    {
+      "path": "reference/approved.png",
+      "bytes": 2133795,
+      "sha256": "243e6e6a5bfc5b2a799f91ee39718d111b1142ce874089231cebb1aab090f2b0"
+    },
+    {
+      "path": "rules/00-root.md",
+      "bytes": 3225,
+      "sha256": "0db2291e807ac31871aa2470432f5fe1fa7d41e73a3309eb2cdeba2662fc4448"
+    },
+    {
+      "path": "rules/01-visual-standard.md",
+      "bytes": 6971,
+      "sha256": "f30eb65c03a0fb0fd37883b7aa0ce8a7b124dd104b0b9c6daa5a7563cd097eef"
+    },
+    {
+      "path": "rules/02-reference-check.md",
+      "bytes": 2126,
+      "sha256": "8611ecb6c142c1d8d3088c254dc68d60c996c144b4d793e2073542301273b3a8"
+    },
+    {
+      "path": "runtime.js",
+      "bytes": 6123,
+      "sha256": "eb1b3372e77fec7da8c6f3a2d19fc036dc061d6599df5e9c128d98dfffa6fe14"
+    },
+    {
+      "path": "sources/SK01_membrane_raw.png",
+      "bytes": 1727767,
+      "sha256": "692662c957993b1978e14fc1efdbff03792d96caca568d49bd94bf7bf6005f97"
+    },
+    {
+      "path": "sources/SK02_ridge_raw.png",
+      "bytes": 455363,
+      "sha256": "81d9eb38ffbf28b3704a54c77b1bc488405125cdbc2e2dac79d209291b8c80ce"
+    },
+    {
+      "path": "sources/SK03_ink_finish_raw.png",
+      "bytes": 569750,
+      "sha256": "15e3363923ac46492054e37b6ec1d63db51aa3cf62cea923ef9a47d9544eaa1b"
+    },
+    {
+      "path": "sources/generation-log.json",
+      "bytes": 2933,
+      "sha256": "2107e66e5fcd566b5593fcf5ed06a6d77ef863bc1baa832bfe5177ef6f5b5325"
+    },
+    {
+      "path": "tools/check.cjs",
+      "bytes": 1523,
+      "sha256": "f591cbcaba99e835ffdf99180a596ff452d6aac75b5cfbc5f353b22464db689e"
+    },
+    {
+      "path": "tools/render.cjs",
+      "bytes": 1082,
+      "sha256": "e1968c3e19de6a2b7f50e52aaf6cca66cc8a18672a7222c8cbbdc03a3bfa717a"
+    }
+  ]
+}

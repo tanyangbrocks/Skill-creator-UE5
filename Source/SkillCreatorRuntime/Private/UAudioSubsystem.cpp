@@ -10,6 +10,9 @@
 #include "Misc/ConfigCacheIni.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Quartz/QuartzSubsystem.h"
+#include "Quartz/AudioMixerClockHandle.h"
+#include "Sound/QuartzQuantizationUtilities.h"
 
 namespace
 {
@@ -105,8 +108,9 @@ void UAudioSubsystem::SetMasterVolume(float Volume01)
 
 void UAudioSubsystem::ApplyMusicVolume()
 {
-    if (MusicComp && MusicComp->IsPlaying())
-        MusicComp->SetVolumeMultiplier(CurrentMusicBaseVol * EffectiveVolume(EAudioBus::Music));
+    const float V = CurrentMusicBaseVol * EffectiveVolume(EAudioBus::Music);
+    if (MusicComp && (MusicComp->IsPlaying() || IntroComp)) MusicComp->SetVolumeMultiplier(V);
+    if (IntroComp) IntroComp->SetVolumeMultiplier(V);
 }
 
 void UAudioSubsystem::LoadVolumes()
@@ -134,7 +138,7 @@ USoundBase* UAudioSubsystem::PickSound(FName Id, const FSoundEntry& Entry)
         if (!WarnedIds.Contains(Id)) { WarnedIds.Add(Id); UE_LOG(LogTemp, Warning, TEXT("[Audio] Id=%s 沒有任何音檔（Sounds 空或全為 null）"), *Id.ToString()); }
         return nullptr;
     }
-    const int32 Pick = Valid[FMath::RandRange(0, Valid.Num() - 1)];
+    const int32 Pick = Entry.bPlaylist ? Valid[PlaylistIndex % Valid.Num()] : Valid[FMath::RandRange(0, Valid.Num() - 1)];
     USoundBase* S = Entry.Sounds[Pick].LoadSynchronous();
     if (!S && !WarnedIds.Contains(Id))
     {
@@ -205,7 +209,7 @@ UAudioComponent* UAudioSubsystem::PlayAt(FName Id, const FVector& Location) { re
 
 void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
 {
-    if (Id == CurrentMusicId && MusicComp && MusicComp->IsPlaying())
+    if (Id == CurrentMusicId && MusicComp && (MusicComp->IsPlaying() || (IntroComp && IntroComp->IsPlaying())))
     {
         UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic %s 已在播放，略過"), *Id.ToString());
         return;
@@ -218,45 +222,145 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         UE_LOG(LogTemp, Warning, TEXT("[Audio] PlayMusic 失敗 id=%s entry=%s world=%s"), *Id.ToString(), Entry ? TEXT("OK") : TEXT("NONE"), World ? TEXT("OK") : TEXT("NONE"));
         return;
     }
+    if (Entry->bPlaylist && PlaylistId != Id) { PlaylistId = Id; PlaylistIndex = 0; }
     USoundBase* Sound = PickSound(Id, *Entry);
     if (!Sound) return;
 
-    // 上一次還在淡出的直接停掉，目前這首改成淡出
+    // 上一次還在淡出的直接停掉，目前這首改成淡出（先把 MusicComp 清掉再停，避免 Stop 觸發的播完事件被當成「播完要接下一首」）
     if (FadingOutComp) { FadingOutComp->Stop(); FadingOutComp = nullptr; }
-    if (MusicComp)
+    StopIntroAndClock();
+    if (UAudioComponent* Old = MusicComp)
     {
-        if (FadeSec > 0.f) { MusicComp->FadeOut(FadeSec, 0.f); FadingOutComp = MusicComp; }
-        else MusicComp->Stop();
         MusicComp = nullptr;
+        if (FadeSec > 0.f) { Old->FadeOut(FadeSec, 0.f); FadingOutComp = Old; }
+        else Old->Stop();
     }
 
     CurrentMusicBaseVol = FMath::FRandRange(FMath::Min(Entry->VolumeMin, Entry->VolumeMax), FMath::Max(Entry->VolumeMin, Entry->VolumeMax));
     const float Vol = CurrentMusicBaseVol * EffectiveVolume(EAudioBus::Music);
+    if (USoundBase* Intro = Entry->IntroSound.IsNull() ? nullptr : Entry->IntroSound.LoadSynchronous())
+    {
+        if (StartIntroThenLoop(Intro, Sound, Vol, FadeSec))
+        {
+            CurrentMusicId = Id;
+            return;
+        }
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] 開場＋循環啟動失敗，退回只播循環版 id=%s"), *Id.ToString());
+    }
     UAudioComponent* Comp = UGameplayStatics::SpawnSound2D(World, Sound, FadeSec > 0.f ? 0.f : Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
     if (Comp)
     {
         if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
             if (USoundClass* C = SC->LoadSynchronous()) Comp->SoundClassOverride = C;
         if (FadeSec > 0.f) Comp->FadeIn(FadeSec, Vol);
+        if (Entry->bPlaylist) Comp->OnAudioFinishedNative.AddUObject(this, &UAudioSubsystem::OnMusicFinished);
     }
     MusicComp = Comp;
     CurrentMusicId = Id;
-    UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic id=%s sound=%s vol=%.2f fade=%.1fs comp=%s"), *Id.ToString(), *Sound->GetName(), Vol, FadeSec, Comp ? TEXT("OK") : TEXT("NULL"));
+    UE_LOG(LogTemp, Log, TEXT("[Audio] PlayMusic id=%s sound=%s vol=%.2f fade=%.1fs playlist=%d 第%d首 loop=%d comp=%s"), *Id.ToString(), *Sound->GetName(), Vol, FadeSec,
+           Entry->bPlaylist ? 1 : 0, PlaylistIndex, Sound->IsLooping() ? 1 : 0, Comp ? TEXT("OK") : TEXT("NULL"));
+    if (Entry->bPlaylist && Sound->IsLooping())
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] 播放清單 %s 的音檔 %s 設成循環，播不完所以不會換下一首；匯入腳本應把清單音檔的 looping 關掉"), *Id.ToString(), *Sound->GetName());
+}
+
+void UAudioSubsystem::StopIntroAndClock()
+{
+    UAudioComponent* I = IntroComp;
+    UQuartzClockHandle* Clock = MusicClock;
+    IntroComp = nullptr;
+    MusicClock = nullptr;
+    if (I) I->Stop();
+    if (Clock)
+    {
+        UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+        if (World) Clock->StopClock(World, /*CancelPendingEvents*/ true, Clock);
+    }
+}
+
+bool UAudioSubsystem::StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, float Vol, float FadeSec)
+{
+    UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+    UQuartzSubsystem* Quartz = World ? UQuartzSubsystem::Get(World) : nullptr;
+    const float IntroSec = Intro ? Intro->GetDuration() : 0.f;
+    if (!World || !Quartz || !Quartz->IsQuartzEnabled() || !Loop || IntroSec < 0.25f || IntroSec > 60.f)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] Quartz 不可用或開場長度異常：world=%d quartz=%d introSec=%.3f"), World ? 1 : 0, Quartz ? 1 : 0, IntroSec);
+        return false;
+    }
+
+    // 時鐘：拍號 1/4（一小節＝一個四分音符＝8 個 tick），每 tick＝開場長度/8 秒，所以「一小節＝開場長度」
+    FQuartzClockSettings Settings;
+    Settings.TimeSignature.NumBeats = 1;
+    Settings.TimeSignature.BeatType = EQuartzTimeSignatureQuantization::QuarterNote;
+    const FName ClockName(TEXT("SkillCreatorMusicClock"));
+    UQuartzClockHandle* Clock = Quartz->CreateNewClock(World, ClockName, Settings, /*bOverrideSettingsIfClockExists*/ true, /*bUseAudioEngineClockManager*/ true);
+    if (!Clock)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] CreateNewClock 失敗"));
+        return false;
+    }
+    FOnQuartzCommandEventBP NoDelegate;
+    FQuartzQuantizationBoundary Immediately(EQuartzCommandQuantization::None);
+    Clock->SetSecondsPerTick(World, Immediately, NoDelegate, Clock, IntroSec / 8.f);
+
+    UAudioComponent* IntroC = UGameplayStatics::CreateSound2D(World, Intro, Vol, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
+    UAudioComponent* LoopC = UGameplayStatics::CreateSound2D(World, Loop, Vol, 1.f, 0.f, nullptr, true, false);
+    if (!IntroC || !LoopC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Audio] 建立開場／循環元件失敗 intro=%d loop=%d"), IntroC ? 1 : 0, LoopC ? 1 : 0);
+        if (IntroC) IntroC->DestroyComponent();
+        if (LoopC) LoopC->DestroyComponent();
+        return false;
+    }
+    if (const USoundRegistry* Reg = USoundRegistry::Get())
+        if (const TSoftObjectPtr<USoundClass>* SC = Reg->BusClasses.Find(EAudioBus::Music))
+            if (USoundClass* C = SC->LoadSynchronous()) { IntroC->SoundClassOverride = C; LoopC->SoundClassOverride = C; }
+
+    // 開場：時鐘啟動那一刻（小節 0）開始；循環版：下一個小節起點（不在時鐘啟動時觸發），所以剛好在開場結束的那個樣本接上
+    FQuartzQuantizationBoundary IntroAt(EQuartzCommandQuantization::Bar, 1.f, EQuarztQuantizationReference::BarRelative, /*bFireOnClockStart*/ true);
+    FQuartzQuantizationBoundary LoopAt(EQuartzCommandQuantization::Bar, 1.f, EQuarztQuantizationReference::BarRelative, /*bFireOnClockStart*/ false);
+    IntroC->PlayQuantized(World, Clock, IntroAt, NoDelegate, 0.f, FadeSec, Vol);
+    LoopC->PlayQuantized(World, Clock, LoopAt, NoDelegate);
+    Clock->StartClock(World, Clock);
+
+    IntroComp = IntroC;
+    MusicComp = LoopC;
+    MusicClock = Clock;
+    UE_LOG(LogTemp, Log, TEXT("[Audio] 開場＋循環：開場 %s %.3fs（%.0f 樣本@48k）、循環 %s，每 tick %.4fs，一小節＝開場長度，clock=%s"),
+           *Intro->GetName(), IntroSec, IntroSec * 48000.f, *Loop->GetName(), IntroSec / 8.f, *ClockName.ToString());
+    return true;
+}
+
+void UAudioSubsystem::OnMusicFinished(UAudioComponent* Comp)
+{
+    if (!Comp || Comp != MusicComp || CurrentMusicId.IsNone()) return;
+    const FName Id = CurrentMusicId;
+    const USoundRegistry* Reg = USoundRegistry::Get();
+    const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
+    if (!Entry || !Entry->bPlaylist) return;
+    MusicComp = nullptr;
+    CurrentMusicId = NAME_None;   // 讓 PlayMusic 不會把它當成「已在播放」略過
+    ++PlaylistIndex;
+    UE_LOG(LogTemp, Log, TEXT("[Audio] 清單 %s 播完一首，接第 %d 首（共 %d 檔，循環）"), *Id.ToString(), PlaylistIndex, Entry->Sounds.Num());
+    PlayMusic(Id, 1.5f);
 }
 
 void UAudioSubsystem::StopMusic(float FadeSec)
 {
     if (!MusicComp) { UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic：目前沒有音樂")); return; }
-    if (FadeSec > 0.f)
-    {
-        if (FadingOutComp) FadingOutComp->Stop();
-        MusicComp->FadeOut(FadeSec, 0.f);
-        FadingOutComp = MusicComp;
-    }
-    else MusicComp->Stop();
+    StopIntroAndClock();
+    UAudioComponent* Old = MusicComp;
     UE_LOG(LogTemp, Log, TEXT("[Audio] StopMusic id=%s fade=%.1fs"), *CurrentMusicId.ToString(), FadeSec);
     MusicComp = nullptr;
     CurrentMusicId = NAME_None;
+    PlaylistId = NAME_None;
+    if (FadeSec > 0.f)
+    {
+        if (FadingOutComp) FadingOutComp->Stop();
+        Old->FadeOut(FadeSec, 0.f);
+        FadingOutComp = Old;
+    }
+    else Old->Stop();
 }
 
 void UAudioSubsystem::LogAllIds() const

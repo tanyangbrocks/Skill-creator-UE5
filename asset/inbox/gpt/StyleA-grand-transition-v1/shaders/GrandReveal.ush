@@ -1,0 +1,35 @@
+// Portable HLSL reference; does not create a UE material, Widget or resources.
+// UV0=(0,0) top left. q is already smoothed pull in runtime.js.
+float GrandSmooth(float a,float b,float x){float t=saturate((x-a)/(b-a));return t*t*(3-2*t);}
+float GrandHalfWidth(float q,float v)
+{
+    float profile=.22+.78*pow(max(0.0,sin(3.14159265359*saturate(v))),.35);
+    profile=lerp(profile,1.0,GrandSmooth(.65,1.0,q));
+    return .56*(1-pow(1-saturate(q),3))*profile; // normalized screen width
+}
+float GrandFilmCoverage(float2 uv,float q,float aaPx,float2 targetPx)
+{
+    if(q<=0) return 1;
+    float signedDistance=abs(uv.x-.5)-GrandHalfWidth(q,uv.y);
+    float aa=max(.000001,aaPx/targetPx.x);
+    return GrandSmooth(-aa,aa,signedDistance); //1film,0revealed destination
+}
+float2 GrandFilmUV(float2 uv,float q)
+{
+    float halfSpan=GrandHalfWidth(q,uv.y),remaining=max(.00001,.5-halfSpan);
+    float x=uv.x<.5 ? .5*uv.x/remaining : .5+.5*(uv.x-(.5+halfSpan))/remaining;
+    return float2(saturate(x),uv.y);
+}
+float GrandRimAlpha(float2 uv,float q,float tail,float2 targetPx)
+{
+    if(q<=0 || q>=.995) return 0;
+    float d=(abs(uv.x-.5)-GrandHalfWidth(q,uv.y))*targetPx.x;
+    float width=1.8*targetPx.y/1080.0;
+    return .8*GrandSmooth(0,.06,q)*(1-GrandSmooth(.8,1,q))*(1-tail)*exp(-d*d/max(.01,width*width));
+}
+// Compose film layers first (base/cloud/grid/geometries/ornaments), sample at
+// GrandFilmUV, multiply by GrandFilmCoverage and (1-tail). Draw rim and hands
+// AFTER this film mask. Destination is a separate scene/widget BELOW the overlay.
+// q=1 covers no destination pixel, including top/bottom at any tested aspect ratio.
+// Canvas reference approximates UV deformation using horizontal strips; antialias
+// differs slightly. This shader has not been compiled in the user's UE project.

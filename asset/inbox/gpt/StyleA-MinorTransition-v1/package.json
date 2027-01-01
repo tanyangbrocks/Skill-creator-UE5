@@ -1,0 +1,13 @@
+{
+  "name": "style-a-minor-transition-reference",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node tools/build.cjs && node tools/proofs.cjs && node tools/encode.cjs && node tools/document.cjs && node tools/validate.cjs",
+    "validate": "node tools/validate.cjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

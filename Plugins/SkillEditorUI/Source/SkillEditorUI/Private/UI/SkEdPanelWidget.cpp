@@ -84,6 +84,20 @@ USkEdPanelWidget* USkEdPanelWidget::OpenWith(UWorld* World, const FSpellGraph& G
 
 void USkEdPanelWidget::Close()
 {
+	// 遊戲端若綁了「關閉前」處理（播退出動畫），先交給它，等它呼叫 Proceed 才真的關；重複要求關閉只送一次
+	static bool bClosing = false;
+	if (!GPanel.IsValid() || bClosing) return;
+	if (FSkEdHost::OnBeforeClose().IsBound())
+	{
+		bClosing = true;
+		FSkEdHost::OnBeforeClose().Execute([]() { bClosing = false; USkEdPanelWidget::CloseNow(); });
+		return;
+	}
+	CloseNow();
+}
+
+void USkEdPanelWidget::CloseNow()
+{
 	if (USkEdPanelWidget* Panel = GPanel.Get())
 	{
 		if (APlayerController* PC = Panel->GetOwningPlayer())

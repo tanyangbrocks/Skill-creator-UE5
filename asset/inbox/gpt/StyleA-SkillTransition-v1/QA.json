@@ -1,0 +1,168 @@
+{
+  "assets": [
+    {
+      "file": "assets/SK01_membrane.png",
+      "canvas": [
+        1536,
+        1024
+      ],
+      "visible_bbox_alpha_gt4": [
+        67,
+        55,
+        1461,
+        963
+      ],
+      "alpha_peak": 252,
+      "edge_alpha_max": 0,
+      "method": "imagegen reference-based generation; Sharp contain resize, 16px edge feather and alpha<=3 cleanup",
+      "raw_sha256": "692662c957993b1978e14fc1efdbff03792d96caca568d49bd94bf7bf6005f97",
+      "sha256": "08018c3eb188904f633e266a48a98b0b716ae2a7d22320b75a23f635526dbe16"
+    },
+    {
+      "file": "assets/SK02_ridge.png",
+      "canvas": [
+        1536,
+        512
+      ],
+      "visible_bbox_alpha_gt4": [
+        35,
+        185,
+        1498,
+        310
+      ],
+      "alpha_peak": 253,
+      "edge_alpha_max": 0,
+      "method": "imagegen reference-based generation; Sharp contain resize, 16px edge feather and alpha<=3 cleanup",
+      "raw_sha256": "81d9eb38ffbf28b3704a54c77b1bc488405125cdbc2e2dac79d209291b8c80ce",
+      "sha256": "bfc3bafaae0b319b5594028f9d07f1c8e75360d7b411494d02aedae5c52aac4a"
+    },
+    {
+      "file": "assets/SK03_ink_finish.png",
+      "canvas": [
+        1024,
+        342
+      ],
+      "visible_bbox_alpha_gt4": [
+        38,
+        112,
+        985,
+        225
+      ],
+      "alpha_peak": 255,
+      "edge_alpha_max": 0,
+      "method": "imagegen reference-based generation; Sharp contain resize, 16px edge feather and alpha<=3 cleanup",
+      "raw_sha256": "15e3363923ac46492054e37b6ec1d63db51aa3cf62cea923ef9a47d9544eaa1b",
+      "sha256": "e13bcec6f4a71ce1e1a38afd507df8cb9e9d8489d6b31e47099dc8baa1a5f82f"
+    },
+    {
+      "file": "assets/SK04_orb_ring.png",
+      "canvas": [
+        600,
+        600
+      ],
+      "method": "existing delivered asset copied byte-identical",
+      "source": "A09_orb_ring_600_v2.png",
+      "sha256": "5b63772e50fddfda5d998b23685a7c69e4b1ee0d154f909474ddf9d87174974a"
+    },
+    {
+      "file": "assets/SK05_orb_interior.png",
+      "canvas": [
+        600,
+        600
+      ],
+      "method": "existing delivered asset copied byte-identical",
+      "source": "A10_orb_interior_circle_600_v2.png",
+      "sha256": "8a8a908653c83d408f9452254c14fce7168c2e393f96c8a63d032e0da6082205"
+    }
+  ],
+  "state_samples": [
+    {
+      "mode": "enter",
+      "t": 70,
+      "state": {
+        "p": 0,
+        "fold": 0,
+        "mem": 0,
+        "dest": 0,
+        "tools": 0,
+        "orb": 1,
+        "flow": 0,
+        "finish": 0
+      }
+    },
+    {
+      "mode": "enter",
+      "t": 400,
+      "state": {
+        "p": 0.8286922291879282,
+        "fold": 0,
+        "mem": 1,
+        "dest": 0.37615740740740744,
+        "tools": 0,
+        "orb": 0.07892902538029434,
+        "flow": 0,
+        "finish": 0
+      }
+    },
+    {
+      "mode": "enter",
+      "t": 700,
+      "state": {
+        "p": 1,
+        "fold": 0,
+        "mem": 0,
+        "dest": 1,
+        "tools": 1,
+        "orb": 0,
+        "flow": 0,
+        "finish": 0
+      }
+    },
+    {
+      "mode": "exit",
+      "t": 180,
+      "state": {
+        "p": 1,
+        "fold": 0,
+        "mem": 0.8960000000000001,
+        "dest": 0.8245925925925925,
+        "tools": 0,
+        "orb": 0,
+        "flow": 0.663923182441701,
+        "finish": 0
+      }
+    },
+    {
+      "mode": "exit",
+      "t": 270,
+      "state": {
+        "p": 0.704512,
+        "fold": 0.29548800000000003,
+        "mem": 1,
+        "dest": 0.4005925925925926,
+        "tools": 0,
+        "orb": 0,
+        "flow": 1,
+        "finish": 0
+      }
+    },
+    {
+      "mode": "exit",
+      "t": 480,
+      "state": {
+        "p": 0,
+        "fold": 1,
+        "mem": 0.12620027434842251,
+        "dest": 0,
+        "tools": 0,
+        "orb": 0.9514074074074075,
+        "flow": 1,
+        "finish": 1
+      }
+    }
+  ],
+  "technical": "PNG generation, dimensions, edge alpha of new3, placeholder offline assembly done",
+  "visual": "approximate; cloud finish broader and membrane texture softer than storyboard",
+  "ue": false,
+  "remote": false
+}

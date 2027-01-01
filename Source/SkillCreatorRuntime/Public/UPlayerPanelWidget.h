@@ -13,6 +13,7 @@ class UButton;
 class UHorizontalBox;
 class UVerticalBox;
 class UOverlay;
+class UStyleAMinorTransitionWidget;
 
 class UStatsWidget;
 class USpellListWidget;
@@ -90,6 +91,10 @@ private:
     // ── 內容區：7 個頁面，每次只顯示一個 ───────────────────────────
     UPROPERTY() TObjectPtr<UBorder>         ContentAreaBorder = nullptr;
     UPROPERTY() TArray<TObjectPtr<UBorder>> PageContainers;
+    // 小轉場（StyleA-MinorTransition 內容版）：頁籤切換時，新舊頁面疊在 ContentStack，由 MinorTrans 掃過；ShownPageIdx＝目前留在 ContentStack 的頁面
+    UPROPERTY() TObjectPtr<UOverlay>        ContentStack = nullptr;
+    UPROPERTY() TObjectPtr<UStyleAMinorTransitionWidget> MinorTrans = nullptr;
+    int32 ShownPageIdx = 0;
 
     // ── 子 Widget（Stage 3 建立）────────────────────────────────────
     UPROPERTY() TObjectPtr<UStatsWidget>          StatsContent      = nullptr;

@@ -12,6 +12,12 @@ FSkEdSaveSkill& FSkEdHost::OnSave()
 	return Instance;
 }
 
+FSkEdBeforeClose& FSkEdHost::OnBeforeClose()
+{
+	static FSkEdBeforeClose Instance;
+	return Instance;
+}
+
 FSimpleMulticastDelegate& FSkEdHost::OnClosed()
 {
 	static FSimpleMulticastDelegate Instance;

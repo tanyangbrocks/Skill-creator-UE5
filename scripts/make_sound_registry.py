@@ -18,6 +18,9 @@ cls = getattr(unreal, 'SoundRegistry', None)
 if cls is None:
     raise RuntimeError('找不到 USoundRegistry（先編譯含 USoundRegistry.h 的版本）')
 AB = unreal.SkillAudioBus
+# 播放清單：音樂 Id → 依檔名序號（_01、_02…）順序輪播，每首不循環、播完接下一首、最後接回第一首。
+# 其他音樂／環境音是單檔，Looping 開著無限循環。要新增清單就把 Id 加進來（Id＝檔名去掉 _序號）。
+PLAYLIST_IDS = {'Music.Grassland.Day'}
 BUS_ENUM = {'music': AB.MUSIC, 'sfx': AB.SFX, 'ambient': AB.AMBIENT, 'ui': AB.UI}
 
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -86,7 +89,8 @@ for folder, bus in BUS_ENUM.items():
                 print('警告：匯入失敗 %s' % f)
                 continue
             if folder in ('music', 'ambient'):
-                for prop, val in (('looping', True), ('streaming', True)):
+                # 開場檔（<Id>.Intro.wav）只播一次、不循環
+                for prop, val in (('looping', ev not in PLAYLIST_IDS and not ev.endswith('.Intro')), ('streaming', True)):
                     try:
                         snd.set_editor_property(prop, val)
                     except Exception as e:
@@ -99,11 +103,21 @@ for folder, bus in BUS_ENUM.items():
         e = unreal.SoundEntry()
         e.set_editor_property('sounds', assets)
         e.set_editor_property('bus', bus)
+        e.set_editor_property('playlist', ev in PLAYLIST_IDS)
         if folder == 'sfx':
             e.set_editor_property('pitch_min', 0.95)
             e.set_editor_property('pitch_max', 1.05)
             e.set_editor_property('min_interval_sec', 0.05)
         entries[unreal.Name(ev)] = e
+
+# 開場檔：<Id>.Intro 不是獨立事件，掛到 <Id> 的 intro_sound（先播開場、Quartz 樣本精度接循環版），並從事件表移除
+for k in [k for k in entries if str(k).endswith('.Intro')]:
+    parent = unreal.Name(str(k)[:-len('.Intro')])
+    if parent in entries:
+        entries[parent].set_editor_property('intro_sound', entries[k].get_editor_property('sounds')[0])
+    else:
+        print('警告：%s 沒有對應的循環版 %s，開場檔被忽略' % (k, parent))
+    del entries[k]
 
 # 已存在但這次沒有檔案的 Id 保留（手動調過的參數不要洗掉）；有檔案的 Id 只更新音檔清單
 old = dict(reg.get_editor_property('entries'))
@@ -112,6 +126,8 @@ for k, v in entries.items():
         keep = old[k]
         keep.set_editor_property('sounds', v.get_editor_property('sounds'))
         keep.set_editor_property('bus', v.get_editor_property('bus'))
+        keep.set_editor_property('playlist', v.get_editor_property('playlist'))
+        keep.set_editor_property('intro_sound', v.get_editor_property('intro_sound'))
         entries[k] = keep
 merged = dict(old)
 merged.update(entries)

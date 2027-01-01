@@ -1,0 +1,374 @@
+{
+  "status": "passed",
+  "checks_count": 5644,
+  "checks": [
+    {
+      "name": "standard end1250",
+      "pass": true
+    },
+    {
+      "name": "creator end1590",
+      "pass": true
+    },
+    {
+      "name": "missing ready holds",
+      "pass": true
+    },
+    {
+      "name": "missing commit holds",
+      "pass": true
+    },
+    {
+      "name": "fast load still min650",
+      "pass": true
+    },
+    {
+      "name": "begin accepted",
+      "pass": true
+    },
+    {
+      "name": "repeat blocked",
+      "pass": true
+    },
+    {
+      "name": "early commit rejected",
+      "pass": true
+    },
+    {
+      "name": "cover callback once",
+      "pass": true
+    },
+    {
+      "name": "no repeat covered",
+      "pass": true
+    },
+    {
+      "name": "commit acknowledged",
+      "pass": true
+    },
+    {
+      "name": "late ready gated",
+      "pass": true
+    },
+    {
+      "name": "late ready starts seam",
+      "pass": true
+    },
+    {
+      "name": "error prevents ready",
+      "pass": true
+    },
+    {
+      "name": "error sealed",
+      "pass": true
+    },
+    {
+      "name": "retry ready",
+      "pass": true
+    },
+    {
+      "name": "rollback ack",
+      "pass": true
+    },
+    {
+      "name": "rollback changes to standard",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 960 350",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 960 530",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 960 650",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 960 5000",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 1260 350",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 1260 530",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 1260 650",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 1260 5000",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 720 350",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 720 530",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 720 650",
+      "pass": true
+    },
+    {
+      "name": "sealed pixel coverage 720 5000",
+      "pass": true
+    }
+  ],
+  "finite_sampling": "two variants every5ms,7fields",
+  "captures": [
+    {
+      "name": "creator_start",
+      "t": 0,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "clouds"
+    },
+    {
+      "name": "creator_clouds",
+      "t": 240,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "clouds"
+    },
+    {
+      "name": "creator_collision",
+      "t": 350,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "hold"
+    },
+    {
+      "name": "creator_weave",
+      "t": 530,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "hold"
+    },
+    {
+      "name": "creator_hold",
+      "t": 650,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "seam"
+    },
+    {
+      "name": "creator_seam",
+      "t": 820,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "seam"
+    },
+    {
+      "name": "creator_hands",
+      "t": 990,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "hands"
+    },
+    {
+      "name": "creator_pull",
+      "t": 1160,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "creator_tail",
+      "t": 1450,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "tail"
+    },
+    {
+      "name": "creator_done",
+      "t": 1590,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "done"
+    },
+    {
+      "name": "standard_seam",
+      "t": 820,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "seam"
+    },
+    {
+      "name": "standard_pull",
+      "t": 1000,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "standard_tail",
+      "t": 1180,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "tail"
+    },
+    {
+      "name": "standard_done",
+      "t": 1250,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "done"
+    },
+    {
+      "name": "waiting_5s",
+      "t": 5000,
+      "variant": "creator",
+      "ready": null,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "hold"
+    },
+    {
+      "name": "loaded_after_5s",
+      "t": 5400,
+      "variant": "creator",
+      "ready": 5000,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "ratio21x9",
+      "t": 1160,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        1260,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "ratio4x3",
+      "t": 1160,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        720,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "reduced_covered",
+      "t": 120,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "hold"
+    },
+    {
+      "name": "reduced_reveal",
+      "t": 700,
+      "variant": "creator",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "reduced-reveal"
+    },
+    {
+      "name": "T_open",
+      "t": 1000,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "pull"
+    },
+    {
+      "name": "T_close",
+      "t": 1000,
+      "variant": "standard",
+      "ready": 650,
+      "size": [
+        960,
+        540
+      ],
+      "phase": "pull"
+    }
+  ],
+  "engine": "@napi-rs/canvas; same renderer/runtime as HTML",
+  "browser_tested": false,
+  "UE_tested": false
+}

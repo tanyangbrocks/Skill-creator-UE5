@@ -21,11 +21,17 @@ struct FSkEdOptions
 // 回傳 true 表示遊戲端已存好（面板會清掉「未儲存」標記）；false 表示沒存成（面板會提示）。
 DECLARE_DELEGATE_RetVal_FourParams(bool, FSkEdSaveSkill, const FSpellGraph& /*Graph*/, const FSpellGraphContents& /*Contents*/, const FString& /*Name*/, const FString& /*LayoutJson*/);
 
+// 面板要關閉時（未存確認已通過、輸入還沒還給遊戲、面板還在畫面上）通知遊戲。遊戲端可以在這時播退出動畫，播完呼叫 Proceed() 才真的關閉。
+// Proceed 可重複呼叫，只有第一次有效；沒綁定這個委派時，面板立刻關閉（行為和以前一樣）。
+//   FSkEdHost::OnBeforeClose().BindLambda([](TFunction<void()> Proceed){ …播收膜動畫…; Proceed(); });
+DECLARE_DELEGATE_OneParam(FSkEdBeforeClose, TFunction<void()> /*Proceed*/);
+
 class SKILLEDITORUI_API FSkEdHost
 {
 public:
 	static FSkEdOptions& Options();
 	static FSkEdSaveSkill& OnSave();
+	static FSkEdBeforeClose& OnBeforeClose();        // 面板要關閉、還沒關：遊戲播動畫後呼叫 Proceed 才真的關
 	static FSimpleMulticastDelegate& OnClosed();   // 面板關閉後通知遊戲
 
 	// 開面板前載入既有技能（內部使用：USkEdPanelWidget::OpenWith）

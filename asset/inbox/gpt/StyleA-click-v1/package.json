@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Optional offline proof renderer; browser preview needs no npm",
+  "scripts": {
+    "test": "node tools/test-render.cjs && node tools/check-package.cjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

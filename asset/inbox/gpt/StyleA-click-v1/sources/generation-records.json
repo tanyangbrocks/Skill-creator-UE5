@@ -1,0 +1,35 @@
+{
+  "click_color_isolate": {
+    "prompt": "Production asset extraction from this attached APPROVED click-effect crop. Return ONLY the orange-magenta-violet upper-right BRUSHSTROKE and its three-lobed small ruyi curled tip, on genuine clean transparent background. Copy its actual silhouette and fine drybrush/flywhite lines: thin root at bottom-left, diagonal sweeping layered strand body, then curved upper-right ruyi head. Preserve relative shape and warm peach ridge, magenta middle and deep violet lower fibers. Remove EVERYTHING ELSE: white background, central star/flash at root, orange-purple technology circle and tick marks crossing behind it, triangle at upper left, diamond at lower right, other light arcs. Do not redraw it as a thick cloud chunk or a new flame; preserve the attached specific ink-brush look. The exposed thin root should end naturally, not have an attached sunburst. Fine pale flywhite fringes must remain independent with real alpha, not a white rectangular background. Keep all hair tips within32px transparent padding. One isolated ornament only, no text, no checkerboard image, no shadow, no panel.",
+    "reference_inputs": [
+      "colored_reference.png"
+    ],
+    "raw_png": "C04_color_ink_generated.png",
+    "reference_notes": "Actual crop from approved1254px reference, doubled for generation tool; new isolated art is reconstruction, not lossless extraction.",
+    "tool": "image_gen.imagegen",
+    "model_version": "Not exposed in tool result; no version inferred",
+    "task": "User-authorized original Style A click-effect asset"
+  },
+  "click_fairyA_isolate": {
+    "prompt": "Extract ONLY the tiny turquoise fairy shown in this APPROVED crop, preserving its exact pose and recognizable silhouette, on genuinely transparent background. Same right-facing small humanoid body tilted diagonally upward, small head and reaching arm, narrow trailing body, four thin swept lake-blue transparent wings behind to the left with violet rim and cyan veins. Keep saturated teal/cyan body, not white or peach skin, not a large character portrait. The original light cyan curved motion trail should NOT be included: remove all long trailing lines, halo clouds and the warm white background. Fairy body and wings ONLY, no extra particles, symbols, geometric shapes, text, drop shadow or ground. Keep fine independent wing transparency; do not turn the wings into broad opaque white feather shapes. One isolated flat magical light-form sprite, the same specific approved fairy, with24px transparent safety margin around tips. No redesign or extra wings.",
+    "reference_inputs": [
+      "fairyA_reference.png"
+    ],
+    "raw_png": "C09_fairy_upper_generated.png",
+    "reference_notes": "Actual crop from approved1254px reference, doubled for generation tool; new isolated art is reconstruction, not lossless extraction.",
+    "tool": "image_gen.imagegen",
+    "model_version": "Not exposed in tool result; no version inferred",
+    "task": "User-authorized original Style A click-effect asset"
+  },
+  "click_fairyB_isolate": {
+    "prompt": "Production transparent sprite extraction from this specific approved LOWER-RIGHT fairy crop. Preserve the LEFT-facing pose: small teal humanoid light body, head and reaching arm at left, narrow curved trailing body, FOUR swept translucent lake-blue/cyan wings fanning toward upper-right with violet fine rims. Keep this pose different from the upper-left fairy. Small gracefully elongated silhouette, not a chubby character, not a portrait. Saturated turquoise jade body and blue thin wings, no white human skin or detailed face. Isolate ONLY body plus wings on genuinely transparent background; remove the long cyan movement trail entering from lower-left, remove white background and large glow haze. Wing membrane must retain varied transparency and fine cyan veins without a solid white silhouette. One sprite only, no extra particles, geometry, text, butterflies, background, ground or drop shadow. Match the approved reference shape and palette, all wing tips and body tip safely inside24px transparent margin.",
+    "reference_inputs": [
+      "fairyB_reference.png"
+    ],
+    "raw_png": "C10_fairy_lower_generated.png",
+    "reference_notes": "Actual crop from approved1254px reference, doubled for generation tool; new isolated art is reconstruction, not lossless extraction.",
+    "tool": "image_gen.imagegen",
+    "model_version": "Not exposed in tool result; no version inferred",
+    "task": "User-authorized original Style A click-effect asset"
+  }
+}

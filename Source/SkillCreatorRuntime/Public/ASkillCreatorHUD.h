@@ -103,6 +103,7 @@ public:
     int32         PaintBrushRadius    = 2;
 
     // ── 面板開關 API（PlayerController 呼叫）────────────────────────
+    void TogglePlayerPanelNow();        // 不經轉場直接開關（大轉場遮滿時呼叫）
     void TogglePlayerPanel();           // T 鍵（原 G 鍵，2026-06-26 改綁，見 plan-physical-item.md G-0）
     void ToggleMap();                   // M 鍵：地圖（UI 專用輸入模式＋游標；2026-12-27）
     void ToggleInventoryAndEquipment(); // R 鍵：物品欄 + 裝備欄同時開關

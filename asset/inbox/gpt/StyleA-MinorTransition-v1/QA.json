@@ -1,0 +1,295 @@
+{
+  "assets": [
+    {
+      "id": "ST_03",
+      "name": "ST_03_ink_wake_black_v1",
+      "dimensions": [
+        2048,
+        1024
+      ],
+      "alpha_max": 0.9921568627450981,
+      "nonzero_pixels": 184205,
+      "transparent_RGB_nonzero": 0,
+      "canvas_edge_max_alpha": 0,
+      "icc_profile_present": true,
+      "pass": true
+    },
+    {
+      "id": "ST_04",
+      "name": "ST_04_ink_flywhite_v1",
+      "dimensions": [
+        2048,
+        1024
+      ],
+      "alpha_max": 0.9921568627450981,
+      "nonzero_pixels": 139866,
+      "transparent_RGB_nonzero": 0,
+      "canvas_edge_max_alpha": 0,
+      "icc_profile_present": true,
+      "pass": true
+    },
+    {
+      "id": "ST_01",
+      "name": "ST_01_smoke_color_v1",
+      "dimensions": [
+        2048,
+        768
+      ],
+      "alpha_max": 0.996078431372549,
+      "nonzero_pixels": 352380,
+      "transparent_RGB_nonzero": 0,
+      "canvas_edge_max_alpha": 0,
+      "icc_profile_present": true,
+      "pass": true
+    },
+    {
+      "id": "ST_02",
+      "name": "ST_02_front_ridge_v1",
+      "dimensions": [
+        2048,
+        768
+      ],
+      "alpha_max": 0.8784313725490196,
+      "nonzero_pixels": 69168,
+      "transparent_RGB_nonzero": 0,
+      "canvas_edge_max_alpha": 0,
+      "icc_profile_present": true,
+      "pass": true
+    },
+    {
+      "id": "ST_05",
+      "name": "ST_05_geometry_atlas_v1",
+      "dimensions": [
+        512,
+        512
+      ],
+      "alpha_max": 1,
+      "nonzero_pixels": 12034,
+      "transparent_RGB_nonzero": 0,
+      "canvas_edge_max_alpha": 0,
+      "icc_profile_present": true,
+      "pass": true
+    }
+  ],
+  "registration": {
+    "metric": "premultiplied RGBA 8-bit absolute difference, actual four-layer SourceOver vs cleaned registered master",
+    "max_error": 2.5686274509803866,
+    "mean_error": 0.032508155411384416,
+    "pass": true,
+    "note": "Measures separation registration only, NOT similarity to approved white-background concept."
+  },
+  "runtime": [
+    {
+      "canvas": [
+        800,
+        496
+      ],
+      "mode": "content",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        496
+      ],
+      "mode": "content",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        496
+      ],
+      "mode": "full",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        496
+      ],
+      "mode": "full",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        960,
+        540
+      ],
+      "mode": "content",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        960,
+        540
+      ],
+      "mode": "content",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        960,
+        540
+      ],
+      "mode": "full",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        960,
+        540
+      ],
+      "mode": "full",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        1280,
+        548
+      ],
+      "mode": "content",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        1280,
+        548
+      ],
+      "mode": "content",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        1280,
+        548
+      ],
+      "mode": "full",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        1280,
+        548
+      ],
+      "mode": "full",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        600
+      ],
+      "mode": "content",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        600
+      ],
+      "mode": "content",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        600
+      ],
+      "mode": "full",
+      "direction": 1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    },
+    {
+      "canvas": [
+        800,
+        600
+      ],
+      "mode": "full",
+      "direction": -1,
+      "start_max_diff": 0,
+      "end_inner_max_diff": 0,
+      "end_outside_max_diff": 0,
+      "peak_outside_max_diff": 0,
+      "pass": true
+    }
+  ],
+  "ue_status": "not tested",
+  "browser_status": "not tested",
+  "visual_status": "reference-based reconstructed separation; user acceptance pending",
+  "all_technical_pass": true
+}

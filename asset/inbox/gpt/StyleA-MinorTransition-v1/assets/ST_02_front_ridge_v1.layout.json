@@ -1,0 +1,49 @@
+{
+  "id": "ST_02",
+  "name": "ST_02_front_ridge_v1",
+  "file": "assets/ST_02_front_ridge_v1.png",
+  "canvas": [
+    2048,
+    768
+  ],
+  "common_canvas": [
+    2048,
+    1024
+  ],
+  "offset_in_common": [
+    0,
+    128
+  ],
+  "alpha_bbox": [
+    286,
+    134,
+    1381,
+    575
+  ],
+  "z": 4,
+  "alpha_mode": "straight",
+  "sRGB": true,
+  "tile": false,
+  "nine_slice": false,
+  "pivot_common": [
+    1024,
+    512
+  ],
+  "pivot_in_texture": [
+    1024,
+    384
+  ],
+  "source": {
+    "file": "reference/approved_smoke_wake.png",
+    "rect": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "role": "orange-magenta-violet diagonal front"
+  },
+  "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+  "use": "reassemble with supplied registration, then animate per profiles",
+  "hit_test": "none"
+}

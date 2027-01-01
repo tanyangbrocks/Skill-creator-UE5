@@ -1,0 +1,81 @@
+{
+  "state": [
+    {
+      "mode": "enter",
+      "end": 700,
+      "endpoint": {
+        "p": 1,
+        "fold": 0,
+        "mem": 0,
+        "dest": 1,
+        "tools": 1,
+        "orb": 0,
+        "flow": 0,
+        "finish": 0
+      },
+      "finite": true
+    },
+    {
+      "mode": "exit",
+      "end": 550,
+      "endpoint": {
+        "p": 0,
+        "fold": 1,
+        "mem": 0,
+        "dest": 0,
+        "tools": 0,
+        "orb": 1,
+        "flow": 1,
+        "finish": 0
+      },
+      "finite": true
+    }
+  ],
+  "png": [
+    {
+      "file": "assets/SK01_membrane.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "edge_alpha_max": 0,
+      "transparent_rgb_nonzero": 0
+    },
+    {
+      "file": "assets/SK02_ridge.png",
+      "dimensions": [
+        1536,
+        512
+      ],
+      "edge_alpha_max": 0,
+      "transparent_rgb_nonzero": 0
+    },
+    {
+      "file": "assets/SK03_ink_finish.png",
+      "dimensions": [
+        1024,
+        342
+      ],
+      "edge_alpha_max": 0,
+      "transparent_rgb_nonzero": 0
+    },
+    {
+      "file": "assets/SK04_orb_ring.png",
+      "dimensions": [
+        600,
+        600
+      ],
+      "edge_alpha_max": 0,
+      "transparent_rgb_nonzero": 0
+    },
+    {
+      "file": "assets/SK05_orb_interior.png",
+      "dimensions": [
+        600,
+        600
+      ],
+      "edge_alpha_max": 0,
+      "transparent_rgb_nonzero": 0
+    }
+  ]
+}

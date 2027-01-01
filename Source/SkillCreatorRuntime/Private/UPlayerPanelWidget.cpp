@@ -31,6 +31,7 @@
 #include "UUiFxPageWidget.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "UStyleAMinorTransitionWidget.h"
 
 // ── 色彩常數 ─────────────────────────────────────────────────────────────────
 static const FLinearColor kPanelBg      = FLinearColor::FromSRGBColor(FColor(9, 8, 36, 247));   // A_14：深靛藍黑（sRGB 指定）
@@ -94,15 +95,7 @@ void UPlayerPanelWidget::BuildLayout()
             if (auto* S = Cast<UCanvasPanelSlot>(Root->AddChild(W)))
             { S->SetAnchors(A); S->SetPosition(Pos); S->SetSize(Size); S->SetAlignment(Align); S->SetZOrder(2); }
         };
-        // 整頁流動的霧（特效）：蓋滿面板區（與 BG 同範圍）
-        // 上、下各一條流動霧（霧貼圖是橫帶；高 337 佔面板上下緣）
-        {
-            UImage* Top = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v2"), 1.f, 1.0f, 0.38f, FLinearColor(0.72f, 0.60f, 1.f));
-            AddDeco(Top, FAnchors(PanelL, PanelT, PanelR, PanelT), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 0.f));
-            UImage* Bot = UiStyle::MistLayer(WidgetTree, this, TEXT("A_mist_v1"), 1.f, 0.9f, 0.42f, FLinearColor(0.58f, 0.36f, 0.95f));
-            AddDeco(Bot, FAnchors(PanelL, PanelB, PanelR, PanelB), FVector2D(0.f, 0.f), FVector2D(0.f, 337.f), FVector2D(0.f, 1.f));
-            for (UImage* M : { Top, Bot }) if (M) if (auto* S = Cast<UCanvasPanelSlot>(M->Slot)) S->SetOffsets(FMargin(0.f, S->GetOffsets().Top, 0.f, 337.f));
-        }
+        // 流動霧（A_mist_v1／v2 上下兩條）已拿掉：第三輪三件絲帶霧取代，示意圖沒有整條厚霧（2026-12-31 並排比對，下緣一團厚霧）
         // GPT A12／A13／A14 上緣細雲絲（各一條獨立素材，不重複、不鏡射；2172×272 取樣比 ≈ 8:1）
         {   // 頂帶右上粗筆：位置依 GPT 補訂 v1 的 draw_rect（A14：x990 y-18 w480 h118，alpha .9，不轉不流動）
             if (UImage* Wp = UiStyle::TexImage(WidgetTree, TEXT("A_wisp_right_v1"), FVector2D(760.f, 95.f)))
@@ -291,7 +284,16 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(Width, H));
                 if (!Im) return nullptr;
                 Im->SetVisibility(ESlateVisibility::Collapsed);
-                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box; B.Margin = FMargin(FixedL * Sc / Width, 0.f, FixedR * Sc / Width, 0.f);   // 只有中段（尾）水平延展，不拉 Y
+                FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box;
+                // Slate 九宮格：Margin 是「佔貼圖寬度的比例」，固定段畫出來的像素寬＝Margin×ImageSize。
+                // 原本把 Margin 寫成「固定段像素÷畫面寬」，固定段被擠成一塊矩形、左側延展尾巴消失（使用者 2026-12-31 指出頁籤橘線後有方塊）
+                B.ImageSize = FVector2D(Src.X * Sc, H);
+                B.Margin = FMargin(FixedL / Src.X, 0.f, FixedR / Src.X, 0.f);
+                if (FixedL <= 0.f)   // 左側沒有固定段（A14 橘線）：九宮格只畫出右側捲頭，左邊漸淡尾巴出不來；改整張直接畫，長度取來源等比
+                {
+                    B.DrawAs = ESlateBrushDrawType::Image; B.Margin = FMargin(0.f);   // 長度維持呼叫端給的寬（頁籤寬＋30）
+                    H = Width * Src.Y / Src.X; B.ImageSize = FVector2D(Width, H);   // 等比縮：只縮寬不縮高會把橘線拉成粗帶（使用者 2026-12-31 看到頁籤橘線左端像被切齊）
+                }   // 只有中段（尾）水平延展，不拉 Y
                 Im->SetBrush(B);
                 Im->SetColorAndOpacity(FLinearColor(1.35f, 1.3f, 1.3f, 1.f));   // 示意圖的橘輪廓與底邊光更亮（並排放大裁圖：我們偏淡）
                 if (auto* OS = Cast<UCanvasPanelSlot>(StrokeCv->AddChild(Im)))
@@ -499,7 +501,10 @@ void UPlayerPanelWidget::BuildContentArea(UVerticalBox* Root)
     }
 
     // 初始顯示 Stats（頁 0）
-    ContentBorder->SetContent(PageContainers[0]);
+    ContentStack = WidgetTree->ConstructWidget<UOverlay>();
+    ContentBorder->SetContent(ContentStack);
+    if (UOverlaySlot* S0 = ContentStack->AddChildToOverlay(PageContainers[0])) { S0->SetHorizontalAlignment(HAlign_Fill); S0->SetVerticalAlignment(VAlign_Fill); }
+    ShownPageIdx = 0;
 
     // 保存 ContentArea 指標供 SwitchPage 使用
     // （利用 PageContainers[0] 的 parent 往上找 ContentBorder）
@@ -520,9 +525,17 @@ void UPlayerPanelWidget::CreateSubWidgets()
     UEmotionWidget* EmotionContent = CreateWidget<UEmotionWidget>(PC, UEmotionWidget::StaticClass());
     if (StatsContent && PageContainers.IsValidIndex(0))
     {
-        UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-        if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(StatsContent)) S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        if (EmotionContent) if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(EmotionContent)) { S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f)); }
+        // 數值元件內部的框以「自身寬度×0.2」定位，所以必須讓它和頁面同寬（疊在底層、不吃點擊）；情緒圖疊在上層、左邊讓出數值框的位置
+        UOverlay* Row = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+        StatsContent->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (UOverlaySlot* S = Row->AddChildToOverlay(StatsContent)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        // 情緒圖改用錨點定位：數值框是頁寬×0.2，固定 260 單位在 DPI 縮放下會蓋到框（2026-01-01 打包比對發現情緒文字壓在框上）
+        if (EmotionContent)
+        {
+            UCanvasPanel* EmoCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+            if (UCanvasPanelSlot* ES = EmoCanvas->AddChildToCanvas(EmotionContent)) { ES->SetAnchors(FAnchors(0.22f, 0.f, 1.f, 1.f)); ES->SetOffsets(FMargin(0.f)); }
+            if (UOverlaySlot* S = Row->AddChildToOverlay(EmoCanvas)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        }
         PageContainers[0]->SetContent(Row);
     }
 
@@ -595,8 +608,22 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
     }
     PrevPageForSlide = Page;
 
-    // 內容：淡出→換內容→淡入（版面還沒算好時直接換）
-    if (ContentAreaBorder && ContentAreaBorder->GetCachedGeometry().GetLocalSize().X > 0.f)
+    // 內容：優先用小轉場（靈墨輕拂，內容版）；播不了時退回舊的淡出→換內容→淡入（版面還沒算好時直接換）
+    if (ContentStack && PageContainers.IsValidIndex((int32)Page) && ShownPageIdx != (int32)Page && ContentStack->GetCachedGeometry().GetLocalSize().X > 8.f)
+    {
+        FadePhase = 0; if (ContentAreaBorder) ContentAreaBorder->SetRenderOpacity(1.f);
+        if (!MinorTrans) MinorTrans = CreateWidget<UStyleAMinorTransitionWidget>(GetOwningPlayer(), UStyleAMinorTransitionWidget::StaticClass());
+        if (MinorTrans)
+        {
+            MinorTrans->FinishNow();   // 上一段還在播就先收尾（會更新 ShownPageIdx）
+            const int32 PrevShownIdx = ShownPageIdx, NewIdx = (int32)Page;
+            if (Page == EPage::SpellEditor && SpellListContent) SpellListContent->RefreshSpellList();   // 新頁要先整理好，retainer 才畫得到
+            MinorTrans->Play(ContentStack, ContentStack, PageContainers[PrevShownIdx], PageContainers[NewIdx], UStyleAMinorTransitionWidget::EMode::Content, NewIdx >= PrevShownIdx ? 1 : -1,
+                [this, PrevShownIdx, NewIdx]() { if (ContentStack && PageContainers.IsValidIndex(PrevShownIdx) && PrevShownIdx != NewIdx) ContentStack->RemoveChild(PageContainers[PrevShownIdx]); ShownPageIdx = NewIdx; });
+        }
+        else ApplyPageContent(Page);
+    }
+    else if (ContentAreaBorder && ContentAreaBorder->GetCachedGeometry().GetLocalSize().X > 0.f)
     {
         PendingPage = Page; FadePhase = 1; FadeT = 0.f;
     }
@@ -614,8 +641,13 @@ void UPlayerPanelWidget::SwitchPage(EPage Page)
 
 void UPlayerPanelWidget::ApplyPageContent(EPage Page)
 {
-    if (ContentAreaBorder && PageContainers.IsValidIndex((int32)Page))
-        ContentAreaBorder->SetContent(PageContainers[(int32)Page]);
+    if (MinorTrans) MinorTrans->FinishNow();
+    if (ContentStack && PageContainers.IsValidIndex((int32)Page))
+    {
+        ContentStack->ClearChildren();
+        if (UOverlaySlot* S = ContentStack->AddChildToOverlay(PageContainers[(int32)Page])) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+        ShownPageIdx = (int32)Page;
+    }
     // 切換到技能創建空間時刷新圓球列表
     if (Page == EPage::SpellEditor && SpellListContent)
         SpellListContent->RefreshSpellList();

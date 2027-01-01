@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "baseline": [
+    1586,
+    992
+  ],
+  "fit": "contain",
+  "origin_normalized": [
+    0.15,
+    0.5
+  ],
+  "duration_ms": {
+    "enter": 700,
+    "exit": 550
+  },
+  "mesh": {
+    "resolution": [
+      32,
+      16
+    ],
+    "length_coefficient": 0.85,
+    "height_coefficient": 0.44,
+    "shape_power": 0.72,
+    "texture_alpha": 0.9,
+    "grid_alpha": 0.45,
+    "grid_color": "#ad84f2",
+    "grid_width": 0.9
+  },
+  "ridge": {
+    "crop": [
+      0,
+      160,
+      1536,
+      180
+    ],
+    "band_width": 40,
+    "alpha": 0.9
+  },
+  "orb": {
+    "interior_size": [
+      136,
+      136
+    ],
+    "ring_size": [
+      170,
+      170
+    ]
+  },
+  "finish": {
+    "offset": [
+      55,
+      -22
+    ],
+    "draw_size": [
+      200,
+      67
+    ]
+  },
+  "source_of_truth": "runtime.js; ANIMATION.md for integration behavior"
+}

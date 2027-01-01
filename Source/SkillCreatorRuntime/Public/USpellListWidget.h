@@ -55,6 +55,10 @@ public:
     DECLARE_DELEGATE(FOnAddSpellRequested)
     FOnAddSpellRequested OnAddSpellRequested;
 
+    // 技能轉場用：最近一次點擊的圓球中心（螢幕絕對座標）。點擊時寫入，控制器讀走後清掉 bHasOrbCenter
+    FVector2D LastOrbCenterAbs = FVector2D::ZeroVector;
+    bool bHasOrbCenter = false;
+
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;

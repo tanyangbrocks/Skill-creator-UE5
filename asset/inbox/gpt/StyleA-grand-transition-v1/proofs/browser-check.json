@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "browser_tested": false,
+  "reason": "Chromium launcher exists but underlying /usr/lib/chromium/chromium binary missing; browser did not start. No interaction checks executed.",
+  "UE_tested": false
+}

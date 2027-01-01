@@ -1,0 +1,49 @@
+{
+  "id": "ST_04",
+  "name": "ST_04_ink_flywhite_v1",
+  "file": "assets/ST_04_ink_flywhite_v1.png",
+  "canvas": [
+    2048,
+    1024
+  ],
+  "common_canvas": [
+    2048,
+    1024
+  ],
+  "offset_in_common": [
+    0,
+    0
+  ],
+  "alpha_bbox": [
+    284,
+    199,
+    1413,
+    637
+  ],
+  "z": 2,
+  "alpha_mode": "straight",
+  "sRGB": true,
+  "tile": false,
+  "nine_slice": false,
+  "pivot_common": [
+    1024,
+    512
+  ],
+  "pivot_in_texture": [
+    1024,
+    512
+  ],
+  "source": {
+    "file": "reference/approved_smoke_wake.png",
+    "rect": [
+      0,
+      0,
+      1774,
+      887
+    ],
+    "role": "upper-left full-length wake"
+  },
+  "method": "imagegen registered master + deterministic soft chroma/luminance allocation; not independent native art layers",
+  "use": "reassemble with supplied registration, then animate per profiles",
+  "hit_test": "none"
+}

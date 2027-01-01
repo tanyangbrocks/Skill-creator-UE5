@@ -33,6 +33,8 @@
 #include "Misc/Parse.h"
 #include "UiStyleAssets.h"
 #include "UStyleATitleArtWidget.h"
+#include "UStyleAGrandTransitionSubsystem.h"
+#include "AVoxelWorldActor.h"
 #include "Components/ScaleBox.h"
 
 // 定義在這裡（不是標頭檔 inline）：這個翻譯單元已經 #include "TileWorld3D.h" /
@@ -150,9 +152,9 @@ namespace
                     B->SetBrush(Br); B->SetVisibility(ESlateVisibility::HitTestInvisible);
                     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C0->AddChild(B))) { S->SetAutoSize(false); S->SetPosition(FVector2D(X, Y)); S->SetSize(FVector2D(Wd, Ht)); S->SetZOrder(1); }
                 };
-                Solid(W * 0.5f - 1.f, H, 2.f, 70.f, FLinearColor(1.f, 0.55f, 0.25f, 0.55f), 1.f);
+                Solid(W * 0.5f - 1.f, H, 2.f, 18.f, FLinearColor(1.f, 0.55f, 0.25f, 0.55f), 1.f);   // 線長＝按鈕間距 18，五顆按鈕的間距全部相同（使用者 2026-12-31）
                 Solid(W * 0.5f - 4.f, H - 3.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
-                Solid(W * 0.5f - 4.f, H + 66.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
+                Solid(W * 0.5f - 4.f, H + 14.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
             }
             return C0;
         }
@@ -230,7 +232,7 @@ namespace
         UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
         Box->SetContent(Ov);
         UImage* Bg = Tree->ConstructWidget<UImage>();
-        Bg->SetBrush(B); Bg->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Bg->SetBrush(B); Bg->SetColorAndOpacity(FLinearColor(0.55f, 0.5f, 0.7f, 1.f)); Bg->SetVisibility(ESlateVisibility::HitTestInvisible);   // 示意圖欄內底色比現在深
         Ov->AddChildToOverlay(Bg);
         if (UImage* Silk = UiStyle::TexImage(Tree, TEXT("A_R3_A07_input_silk_mesh"), Size))   // 第三輪 R3-5：右密左疏細網，放在底色之上、字之下
         {
@@ -416,8 +418,10 @@ void UGameFlowWidget::BuildLayout()
         if (!Self) return;
         FCharacterSaveData Saved;
         FFlowSaveSystem::CreateNewCharacter(Data, Saved);
-        Self->RefreshCharacterList();
-        Self->ShowScreen(Self->CharSelectScreen);
+        // 人物存好回列表：標準版大轉場，遮滿後才換畫面（轉場進行中或沒有轉場時直接換）
+        auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
+        UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(Self);
+        if (!Tr || !Tr->Play(EGrandVariant::Standard, Swap)) Swap();
     };
     PlayerCreateScreen->OnCancelled = [WeakThis]()
     {
@@ -582,11 +586,14 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
         ArtScale->SetStretch(EStretch::ScaleToFit);
         ArtScale->AddChild(Art);
         USizeBox* ArtSize = WidgetTree->ConstructWidget<USizeBox>();
-        ArtSize->SetWidthOverride(800.f);
-        ArtSize->SetHeightOverride(400.f);
+        ArtSize->SetWidthOverride(1200.f);   // 800x400 放大 1.5 倍（使用者 2026-12-31），特效隨整塊一起放大
+        ArtSize->SetHeightOverride(600.f);
         ArtSize->SetContent(ArtScale);
         if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(ArtSize))
+        {
             S->SetHorizontalAlignment(HAlign_Center);
+            S->SetPadding(FMargin(0.f, -10.f, 0.f, -100.f));   // 畫布上下是透明留白（字身在 y 305～845／1024），讓出來給按鈕，整疊縮放後字仍有 1.5 倍
+        }
     }
 
     USizeBox* Spacer = WidgetTree->ConstructWidget<USizeBox>();
@@ -594,7 +601,7 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     Stack->AddChildToVerticalBox(Spacer);
 
     UButton* EnterBtn = WidgetTree->ConstructWidget<UButton>();
-    EnterBtn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f), true));   // 第三輪 R3-4：灰綠薄膜＋細脈（含薄金邊）
+    EnterBtn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f)));   // 比例剛好 4:1，整張圖直接畫，不切九宮格   // 第三輪 R3-4：灰綠薄膜＋細脈（含薄金邊）
     UTextBlock* EnterTxt = MakeTitleLabel(WidgetTree, TEXT("進入遊戲"), 20, FLinearColor::White);
     EnterTxt->SetJustification(ETextJustify::Center);
     EnterTxt->SetFont(UiStyle::SerifFont(30, EnterTxt->GetFont()));
@@ -613,15 +620,15 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     auto AddTitleButton = [&](const TCHAR* Label, float TopPad) -> UButton*
     {
         UButton* Btn = WidgetTree->ConstructWidget<UButton>();
-        Btn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(240.f, 64.f), true));   // 與「進入遊戲」同一張第三輪圖（九宮格；2026-12-31 使用者要求同款）
+        Btn->SetStyle(R3ImageButtonStyle(TEXT("A_R3_A01_enter_veins"), FVector2D(320.f, 80.f)));   // 寬度與進入遊戲相同（使用者 2026-12-31）   // 與「進入遊戲」同一張第三輪圖（九宮格；2026-12-31 使用者要求同款）
         UTextBlock* Txt = MakeTitleLabel(WidgetTree, Label, 20, FLinearColor::White);
         Txt->SetJustification(ETextJustify::Center);
-        Txt->SetFont(UiStyle::SerifFont(24, Txt->GetFont()));
+        Txt->SetFont(UiStyle::SerifFont(26, Txt->GetFont()));
         Txt->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.95f, 0.85f)));
         Btn->AddChild(Txt);
         USizeBox* BtnSize = WidgetTree->ConstructWidget<USizeBox>();
-        BtnSize->SetWidthOverride(240.f);
-        BtnSize->SetHeightOverride(64.f);
+        BtnSize->SetWidthOverride(320.f);
+        BtnSize->SetHeightOverride(80.f);
         BtnSize->SetContent(Btn);
         if (UVerticalBoxSlot* S = Stack->AddChildToVerticalBox(BtnSize))
         {
@@ -630,10 +637,10 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
         }
         return Btn;
     };
-    AddTitleButton(TEXT("遊戲設定"), 84.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
-    AddTitleButton(TEXT("遊戲教學"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
-    AddTitleButton(TEXT("技能競技"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
-    AddTitleButton(TEXT("退出遊戲"), 14.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
+    AddTitleButton(TEXT("遊戲設定"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleSettingsClicked);
+    AddTitleButton(TEXT("遊戲教學"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleTutorialClicked);
+    AddTitleButton(TEXT("技能競技"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleArenaClicked);
+    AddTitleButton(TEXT("退出遊戲"), 18.f)->OnClicked.AddDynamic(this, &UGameFlowWidget::OnTitleQuitClicked);
 
     return DecorateScreen(WidgetTree, this, Bg, FTitleDecor(), DriftLayers);
 }
@@ -792,6 +799,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     UTextBlock* NameLbl = WidgetTree->ConstructWidget<UTextBlock>();
     NameLbl->SetText(FText::FromString(TEXT("世界名稱：")));
+    NameLbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.93f, 0.8f)));
     if (UHorizontalBoxSlot* S = NameRow->AddChildToHorizontalBox(NameLbl))
         S->SetVerticalAlignment(VAlign_Center);
 
@@ -807,6 +815,7 @@ UWidget* UGameFlowWidget::BuildWorldCreateScreen()
 
     UTextBlock* SeedLbl = WidgetTree->ConstructWidget<UTextBlock>();
     SeedLbl->SetText(FText::FromString(TEXT("種子碼：")));
+    SeedLbl->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.93f, 0.8f)));
     if (UHorizontalBoxSlot* S = SeedRow->AddChildToHorizontalBox(SeedLbl))
         S->SetVerticalAlignment(VAlign_Center);
 
@@ -1229,6 +1238,8 @@ bool UGameFlowWidget::RemoveWorld(const FString& WorldId)
 
 void UGameFlowWidget::EnterWorld(const FString& WorldId)
 {
+    UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
+    if (Tr && Tr->IsActive()) return;   // 大轉場進行中：忽略重複進入
     const FWorldSaveInfo* Found = CachedWorlds.FindByPredicate(
         [&WorldId](const FWorldSaveInfo& I){ return I.Id == WorldId; });
     if (!Found) return;
@@ -1245,5 +1256,25 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
         if (UGameSessionSubsystem* Sub = GI->GetSubsystem<UGameSessionSubsystem>())
             Sub->SetPendingWorld(Meta);
 
+    // 進入世界：創世神版大轉場，遮滿後才開局（StartGameplayWithWorld 會移除本畫面）。
+    // ready＝AVoxelWorldActor::IsTerrainReady()（開局凍結玩家流程：腳下地形碰撞或資料就緒、或該流程自己的逾時）且 commit 後至少 5 幀
+    if (Tr)
+    {
+        TWeakObjectPtr<UGameFlowWidget> Weak(this);
+        const FWorldSaveInfo Info = *Found;
+        TWeakObjectPtr<UWorld> WeakWorld(GetWorld());
+        TSharedRef<int32> Frames = MakeShared<int32>(0);
+        Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); },
+            [WeakWorld, Frames]()
+            {
+                const int32 F = ++(*Frames);
+                UWorld* W = WeakWorld.Get();
+                AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+                if (F % 60 == 0) UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 等世界 ready：commit 後 %d 幀 世界物件=%d 腳下地形就緒=%d"), F, VW ? 1 : 0, (VW && VW->IsTerrainReady()) ? 1 : 0);
+                if (!VW) return F >= 300;   // 開局後找不到世界物件：不無限鎖住畫面
+                return F >= 5 && VW->IsTerrainReady();
+            });
+        return;
+    }
     OnEnterGame(*Found);
 }

@@ -5,6 +5,7 @@
 #include "UAudioSubsystem.generated.h"
 
 class UAudioComponent;
+class UQuartzClockHandle;
 
 // 音樂層＋音效層（docs/plan-audio-registry.md §六）。
 // 音效／介面音：Play2D／PlayAt；音樂：PlayMusic／StopMusic（永遠只有一首，換曲交叉淡化）。
@@ -37,6 +38,12 @@ public:
 
 private:
     UAudioComponent* PlayInternal(FName Id, const FVector* Loc);
+    /** 播放清單的一首播完：接下一首（只處理目前這個音樂元件，被停掉或淡出的不理） */
+    void OnMusicFinished(UAudioComponent* Comp);
+    /** 開場＋循環：Quartz 時鐘一小節＝開場長度，開場在時鐘啟動那一刻播，循環版排在下一小節起點（樣本精度）。失敗回 false，呼叫端退回只播循環版 */
+    bool StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, float Vol, float FadeSec);
+    /** 停掉開場元件與 Quartz 時鐘（切曲／停止時用；先清參照再停，避免被當成播完事件） */
+    void StopIntroAndClock();
     USoundBase* PickSound(FName Id, const FSoundEntry& Entry);
     float EffectiveVolume(EAudioBus Bus) const;
     void  ApplyMusicVolume();
@@ -49,7 +56,11 @@ private:
 
     UPROPERTY() TObjectPtr<UAudioComponent> MusicComp;
     UPROPERTY() TObjectPtr<UAudioComponent> FadingOutComp;
+    UPROPERTY() TObjectPtr<UAudioComponent> IntroComp;
+    UPROPERTY() TObjectPtr<UQuartzClockHandle> MusicClock;
     FName  CurrentMusicId;
+    FName  PlaylistId;       // 目前輪播的清單 Id；換成別的 Id 才從第一首重來
+    int32  PlaylistIndex = 0;
     float  CurrentMusicBaseVol = 1.f;   // 該曲目本身的音量（未乘匯流排與主音量）
 
     TMap<FName, double> LastPlayTime;

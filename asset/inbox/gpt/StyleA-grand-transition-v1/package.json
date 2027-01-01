@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node tools/render-check.cjs && node tools/technical-check.cjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "@napi-rs/canvas": "0.1.100"
+  },
+  "optionalDependencies": {
+    "playwright": "1.62.1"
+  }
+}

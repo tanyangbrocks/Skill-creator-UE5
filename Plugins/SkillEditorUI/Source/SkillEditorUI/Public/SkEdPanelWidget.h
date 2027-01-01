@@ -21,6 +21,8 @@ public:
 	static USkEdPanelWidget* OpenWith(UWorld* World, const FSpellGraph& Graph, const FSpellGraphContents& Contents, const FString& Name, const FString& LayoutJson);
 	// 關閉面板並把輸入還給遊戲（會通知 FSkEdHost::OnClosed）
 	static void Close();
+	// 不經遊戲的「關閉前」通知，直接關閉（Close 在遊戲端沒綁 OnBeforeClose 時、或遊戲呼叫 Proceed 時內部使用）
+	static void CloseNow();
 
 protected:
 	virtual void NativeOnInitialized() override;
