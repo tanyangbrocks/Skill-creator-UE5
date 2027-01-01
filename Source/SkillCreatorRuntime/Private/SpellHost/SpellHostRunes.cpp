@@ -350,6 +350,14 @@ void SpellHost::BindRunes(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     };
 
     // 半徑（格）內的投射物數量（以世界座標算，與 Grain 無關：1 格＝100 cm）
+    // 自己身上某狀態本幀（或上一幀）剛施加／剛解除（符文「實體狀態」的事件形態；只支援施法者自己）
+    Ctx.StatusEventFn = [Env](FName StatusId, bool bApplied) -> bool
+    {
+        ISpellCasterHost* Host = Env.GetHost();
+        const USpecialStatusComponent* S = Host ? Host->HostCombatant().GetSpecialStatusComp() : nullptr;
+        return S && S->StatusEventRecently(StatusId, bApplied);
+    };
+
     Ctx.ProjectileCountFn = [Env](float Radius) -> int32
     {
         ISpellCasterHost* Host = Env.GetHost();

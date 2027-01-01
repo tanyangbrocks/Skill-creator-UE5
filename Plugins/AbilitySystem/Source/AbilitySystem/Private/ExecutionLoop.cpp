@@ -378,6 +378,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FRepeatPushArgs* A = Instr.Payload.GetPtr<FRepeatPushArgs>();
             int32 Count = A ? FMath::Clamp((int32)ResolveNum(A->Count, Ctx), 1, 20) : 1;
             Ctx.LoopCounters.Push(Count);
+            Ctx.LoopIndexStack.Push(1);
             ++Ctx.PC;
             break;
         }
@@ -390,10 +391,12 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (Rem > 0)
             {
                 Ctx.LoopCounters.Push(Rem);
+                if (Ctx.LoopIndexStack.Num() > 0) ++Ctx.LoopIndexStack.Last();
                 Ctx.PC = A ? A->LoopStartPC : Ctx.PC + 1;
             }
             else
             {
+                if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();
                 ++Ctx.PC;
             }
             break;
@@ -409,13 +412,18 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (++Iters > MaxWhileLoopIterations)
             {
                 Ctx.WhileIterCounters.Remove(WhilePc);
+                if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();
                 Ctx.State = EExecutionState::Fizzled;
                 break;
             }
+            // 第 1 輪進入時推入索引，之後每輪加 1（條件不成立離開時才彈出）
+            if (Iters == 1) Ctx.LoopIndexStack.Push(1);
+            else if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Last() = Iters;
             if (EvalCondition(A->Cond, Ctx))
                 ++Ctx.PC;
             else
             {
+                if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();
                 Ctx.WhileIterCounters.Remove(WhilePc);
                 Ctx.PC = A->LoopEndPC;
             }
@@ -462,6 +470,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             Frame.Entities     = MoveTemp(Entities);
             Frame.CurrentIndex = 0;
             Ctx.EntityIterators.Push(MoveTemp(Frame));
+            Ctx.LoopIndexStack.Push(1);
             Ctx.CurrentIterEntity = Ctx.EntityIterators.Last().Entities[0];
             SetEntityVars(Ctx, *Ctx.CurrentIterEntity);
             ++Ctx.PC;
@@ -477,6 +486,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (Next < Frame.Entities.Num())
             {
                 Frame.CurrentIndex = Next;
+                if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Last() = Next + 1;
                 Ctx.CurrentIterEntity = Frame.Entities[Next];
                 SetEntityVars(Ctx, *Ctx.CurrentIterEntity);
                 Ctx.PC = A ? A->LoopStartPC : Ctx.PC + 1;
@@ -484,6 +494,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             else
             {
                 Ctx.EntityIterators.Pop();
+                if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();
                 Ctx.CurrentIterEntity.Reset();
                 ++Ctx.PC;
             }
@@ -590,6 +601,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             const FLoopBreakArgs* A = Instr.Payload.GetPtr<FLoopBreakArgs>();
             if (!A) { ++Ctx.PC; break; }
             if (A->Kind == 1 && Ctx.LoopCounters.Num() > 0) Ctx.LoopCounters.Pop();
+            if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();   // 三種迴圈跳出都要彈出索引
             if (A->Kind == 2 && Ctx.EntityIterators.Num() > 0)
             {
                 Ctx.EntityIterators.Pop();
@@ -644,6 +656,8 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                 FRuneValue V;
                 if (A->RuneId == FName(TEXT("rune_cast_time")))
                     V = FRuneValue::Num(Ctx.ElapsedSeconds);   // 引擎自己的資料，不必問遊戲端
+                else if (A->RuneId == FName(TEXT("rune_loop_index")))
+                    V = FRuneValue::Num(Ctx.LoopIndexStack.Num() > 0 ? Ctx.LoopIndexStack.Last() : 0);   // 不在迴圈裡＝0
                 else if (A->RuneId == FName(TEXT("rune_anchor")))
                     V = FRuneValue::Vec(Ctx.LastAnchorPoint.IsSet() ? *Ctx.LastAnchorPoint : FVector::ZeroVector);   // 最近一次設錨點的位置
                 else if (Ctx.RuneQueryFn)

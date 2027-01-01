@@ -121,6 +121,8 @@
   - 外觀：見下面「R6 外觀」（2026-01-01 已做，六角徽記）。
 - **R4 追加**（2026-01-01，已寫未編譯）：錨點（引擎記「設錨點」時施法者的位置 `LastAnchorPoint`，`rune_anchor` 不再有名稱參數）；本幀受傷量（`UCombatStateSubsystem::DamageTakenThisFrame`，`OnPlayerTookDamage(float Amount)` 由玩家受傷處傳入，目前只有玩家）。**仍沒做（5 個符文沒有提供者）**：連擊數（找不到連擊系統的資料）、迴圈第幾輪（要統一迴圈索引堆疊，`RepeatN`／`ForEach`／`While` 各有各的計數）、遊戲時間（遊戲時鐘未實作）、實體標記（接〔附加標記〕）、本技能能量類別（能量類別未接）；另有「實體狀態」的剛施加／剛解除（`StatusEventFn` 遊戲端未綁）。
 
+- **R4 再追加**（2026-01-01，已寫未編譯）：迴圈第幾輪——`FExecutionContext::LoopIndexStack`（從 1 開始、最內層在最後；`RepeatPush`／`ForEachStart`／`WhileCheck` 第一輪推入，`RepeatStep`／`ForEachStep`／`WhileCheck` 遞增，迴圈結束與 `LoopBreak` 彈出），`ReadRune` 的 `rune_loop_index` 由引擎自己回答，不在迴圈裡＝0。實體狀態剛施加／剛解除——`USpecialStatusComponent` 記各狀態「第一層加上／最後一層解除」的幀號（`StatusEventRecently`，本幀或上一幀都算，因為 Tick 順序不固定），`BindRunes` 綁上 `StatusEventFn`（只支援施法者自己）。**仍沒有提供者（4 個）**：連擊數、遊戲時間、實體標記、本技能能量類別。
+
 ## 十一、接下來
 1. **電腦端**：關 Editor → 一般 Build（改了多個 `.h`）→ 跑 `AbilitySystem.Rune.*`、`SkillCreatorRuntime.Rune.Providers`、`SkillEditorUI.Rune.*`，以及既有的 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有被改壞；開面板看「分析」頁籤。
 2. **遊戲內實測**：拖出「任意實體距離我 < 5 → 虛空擊」與「任意實體進入某座標 → 該座標爆炸」兩個範例（驗收 2）；實測眼前敵人的射線起點、準心命中點、鎖定目標、`Activity.Log` 與「實體行為」符文。

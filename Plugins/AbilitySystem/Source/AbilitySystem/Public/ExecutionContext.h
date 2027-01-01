@@ -122,6 +122,8 @@ public:
     // ── 迴圈計數器 ────────────────────────────────────────────────
     TArray<int32>      LoopCounters;        // RepeatN 堆疊
     TMap<int32, int32> WhileIterCounters;   // WhileCheck 安全計數：PC → 已迭代次數
+    // 統一的迴圈索引堆疊（技能符文「迴圈第幾輪」讀最後一個；從 1 開始；RepeatN／ForEach／While 共用，巢狀時最內層在最後）
+    TArray<int32>      LoopIndexStack;
 
     // ── 遊戲層 delegate（由呼叫方在 Submit 前注入）────────────────
     TFunction<TArray<FEntityInfo>(float Radius)>                        EntityQuery;
