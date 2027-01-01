@@ -343,6 +343,13 @@ void FTileWorld3D::MarkNeighborsCaDirty(int32 x, int32 y, int32 z)
     MarkNeighborsDirty(CC, LC.X, LC.Y, LC.Z);
 }
 
+bool FTileWorld3D::IsSkyExposed(int32 x, int32 y, int32 z) const
+{
+    for (int32 yy = y - 1; yy >= 0; --yy)
+        if (GetTile(x, yy, z) != EMaterialType::Air) return false;   // Y 向下增大：y 愈小愈高
+    return true;
+}
+
 int32 FTileWorld3D::HeightEstimator(int32 x, int32 z) const
 {
     // 從頂部(y=0)往下掃，返回第一個非 Air 格的 Y（即「地表」）
@@ -740,6 +747,16 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     {
         ExtinguishFire(x, y, z);
         return;
+    }
+    // 下雨滅火（天氣系統）：暴露在天空下的火，依每秒機率換算成每個 CA 步的機率
+    if (Mat == EMaterialType::Fire && RainExtinguishPerSecond > 0.f)
+    {
+        const float PerStep = RainExtinguishPerSecond / WorldScale::CaStepsPerSecond;   // 每秒機率 ÷ 每秒 CA 步數
+        if (Rng.FRand() < PerStep && IsSkyExposed(x, y, z))
+        {
+            ExtinguishFire(x, y, z);
+            return;
+        }
     }
 
     // 倒計時（CA_State > 0 則遞減，到 0 後消散）

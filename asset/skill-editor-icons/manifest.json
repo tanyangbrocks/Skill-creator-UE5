@@ -331,5 +331,7 @@
  "rune:rune_kind": "SkEd_329",
  "rune:rune_same": "SkEd_330",
  "rune:rune_action": "SkEd_331",
- "rune:rune_mark": "SkEd_332"
+ "rune:rune_mark": "SkEd_332",
+ "rune:rune_weather": "SkEd_333",
+ "rune:rune_weather_value": "SkEd_334"
 }

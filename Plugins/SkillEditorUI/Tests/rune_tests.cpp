@@ -6,7 +6,7 @@ static int Fails = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++Fails; } } while (0)
 int main()
 {
-	CHECK(AllRunes().size() == 34);
+	CHECK(AllRunes().size() == 36);
 	{   // 型別
 		CHECK(TypeOf(MakeRune("rune_emotion", {{"emotion","anger"}}).get()) == 'n');
 		CHECK(TypeOf(MakeRune("rune_flag").get()) == 'b');

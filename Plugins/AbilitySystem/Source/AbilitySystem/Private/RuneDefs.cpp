@@ -1,6 +1,6 @@
 #include "RuneDefs.h"
 
-// 符文定義（36 個：原型已有 5 個＋新增 28 個＋2027-01-01 連擊節拍 3 個；舊刻印 var／took_damage／player_stat 直接改角色，見 Engraving.cpp）。
+// 符文定義（36 個：原型已有 5 個＋新增 28 個＋2027-01-01 連擊節拍 3 個＋天氣 2 個；舊刻印 var／took_damage／player_stat 直接改角色，見 Engraving.cpp）。
 // 規則（FEngraveValidator／RuneTests 會檢查）：符文沒有 Typed 插槽，只有選單（Option）、文字（Text）、字面數字（Literal）。
 // 選單選項與文字參數（狀態、元素、材質、物品、實體種類、能量類別…）由遊戲端資料表決定，這裡只宣告「有這個參數」；世界觀相關內容不寫死。
 
@@ -61,6 +61,8 @@ void RuneDefs::Append(TArray<FEngraveDef>& D)
     D.Add(Rune(TEXT("rune_energy"), TEXT("能量剩餘"), ESlotType::Number, { Txt(TEXT("energy_class")) }));
     D.Add(Rune(TEXT("rune_combo"), TEXT("連擊數"), ESlotType::Number, {}));
     // 連擊節拍（2027-01-01；docs/plan-連擊系統.md）：讀施法者自己的連擊追蹤器。BPM、容許誤差為字面數字（預設 120、15%，我補的）
+    // 天氣（2027-01-01；docs/plan-天氣系統.md W4）：讀玩家所在位置的天氣（施法者是玩家時＝自己腳下；敵人、NPC 用同一份玩家處天氣，之後再細分）
+    D.Add(Rune(TEXT("rune_weather_value"), TEXT("天氣數值"), ESlotType::Number, { Opt(TEXT("kind"), Names({ TEXT("temperature"), TEXT("wind_speed"), TEXT("wind_dir"), TEXT("humidity"), TEXT("uv"), TEXT("aqi"), TEXT("rain_chance"), TEXT("intensity"), TEXT("visibility") })) }));
     D.Add(Rune(TEXT("rune_combo_gap"), TEXT("打擊間隔（秒）"), ESlotType::Number, {}));   // 最近兩次打擊的間隔；連擊不足兩下＝0
     D.Add(Rune(TEXT("rune_beat_streak"), TEXT("連續準拍數"), ESlotType::Number, { Lit(TEXT("bpm"), 120.f), Lit(TEXT("tolerance"), 15.f) }));   // 往回數連續幾次間隔都準拍
     D.Add(Rune(TEXT("rune_on_beat"), TEXT("準拍打擊"), ESlotType::Condition, { Lit(TEXT("bpm"), 120.f), Lit(TEXT("tolerance"), 15.f) }));   // 最近一次打擊是否準拍
@@ -77,6 +79,7 @@ void RuneDefs::Append(TArray<FEngraveDef>& D)
     D.Add(Rune(TEXT("rune_anchor"), TEXT("錨點"), ESlotType::Vector, {}));   // 最近一次「設錨點」時施法者所在的位置（沒設過＝0,0,0）
 
     // ── 條件型 ───────────────────────────────────────────────────
+    D.Add(Rune(TEXT("rune_weather"), TEXT("目前天氣"), ESlotType::Condition, { Txt(TEXT("weather")) }));   // 文字＝天氣 Id 或標籤（rain、snow、thunder、wet、cold、stormy…）；空＝有任何事件天氣
     D.Add(Rune(TEXT("rune_flag"), TEXT("狀態旗標"), ESlotType::Condition, { Subj(), Opt(TEXT("flag"), Names({ TEXT("air"), TEXT("water"), TEXT("ground"), TEXT("day"), TEXT("night") })), Nth, Radius }));
     D.Add(Rune(TEXT("rune_status"), TEXT("實體狀態"), ESlotType::Condition,
         { Subj(), Txt(TEXT("status")), Opt(TEXT("mode"), Names({ TEXT("has"), TEXT("applied"), TEXT("removed") })), Nth, Radius }));

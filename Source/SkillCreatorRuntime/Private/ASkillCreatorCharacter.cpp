@@ -4,6 +4,7 @@
 #include "UCharacterAnimInstance.h"
 #include "EmotionHooks.h"
 #include "ActivityHooks.h"
+#include "UWeatherSubsystem.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -1110,7 +1111,9 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         }
         // Bug 2 fix: 套用特殊狀態的移速懲罰（元素 + 異常狀態合算）
         const float StatusSpeedPen = SpecialStatusComp ? SpecialStatusComp->TotalSpeedPenalty : 0.f;
-        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul);   // 情緒的移速修飾（2026-12-31）
+        float WeatherMul = 1.f;   // 天氣：降雪、暴風雪、沙塵暴變慢（只有暴露在外才算；2027-01-01）
+        if (UWorld* WWld = GetWorld()) if (const UWeatherSubsystem* WS = WWld->GetSubsystem<UWeatherSubsystem>()) WeatherMul = WS->GetMoveSpeedMul();
+        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul * WeatherMul);   // 情緒的移速修飾（2026-12-31）
         GetCharacterMovement()->MaxWalkSpeed = FinalSpeed;
         // P-15: Slippery（腳下材質）→ 地面摩擦係數（8.0 = 預設急停；0 = 完全無摩擦）
         GetCharacterMovement()->GroundFriction = 8.f * (1.f - FloorData.Slippery);

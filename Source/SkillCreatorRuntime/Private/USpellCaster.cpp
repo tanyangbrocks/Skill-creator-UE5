@@ -32,6 +32,7 @@
 #include "ActivityHooks.h"
 #include "AVoxelWorldActor.h"
 #include "UCombatStateSubsystem.h"
+#include "UWeatherSubsystem.h"
 #include "UElementalAuraComponent.h"
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
@@ -2505,13 +2506,10 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     }
     else if (TotemId == "domain_weather")
     {
-        // 雨幕線：沿 X 軸 -8..8，在 Origin.Y-10（較低處）鋪設 Water
-        for (int32 dx = -8; dx <= 8; ++dx)
-        {
-            const int32 tx = Origin.X + dx;
-            if (TW->InBounds(tx, Origin.Y - 10, Origin.Z))
-                TW->SetTile(tx, Origin.Y - 10, Origin.Z, EMaterialType::Water);
-        }
+        // 天候操控（2027-01-01，docs/plan-天氣系統.md）：不再鋪一條水線，改成在半徑 16 格內臨時把當地天氣覆寫成小雨 60 秒
+        // （覆寫只疊在排程之上，不動天氣排程；之後可改成由領域修飾選擇天氣種類）。半徑、時間、天氣種類是我補的
+        if (UWeatherSubsystem* WS = GetWorld() ? GetWorld()->GetSubsystem<UWeatherSubsystem>() : nullptr)
+            WS->AddOverride(FVector2D(Origin.X, Origin.Z), WorldScale::Units(16.f), FName(TEXT("light_rain")), 60.f, 1.f);
     }
 
     ApplyModsToNearbyEnemies(M, Origin, VW);

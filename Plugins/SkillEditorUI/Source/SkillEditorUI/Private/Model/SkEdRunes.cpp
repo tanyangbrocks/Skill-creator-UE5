@@ -100,6 +100,7 @@ namespace SkEd
 			{ "rune_energy", "能量剩餘", 'n', "energy_class", "energy_class" },
 			{ "rune_combo", "連擊數", 'n', "", "" },
 			{ "rune_combo_gap", "打擊間隔（秒）", 'n', "", "" },
+			{ "rune_weather_value", "天氣數值", 'n', "kind", "" },
 			{ "rune_beat_streak", "連續準拍數", 'n', "bpm,tolerance", "" },
 			{ "rune_loop_index", "迴圈第幾輪", 'n', "", "" },
 			{ "rune_cast_time", "技能已執行秒數", 'n', "", "" },
@@ -114,6 +115,7 @@ namespace SkEd
 			// 條件
 			{ "rune_flag", "狀態旗標", 'b', "subject,nth,radius,flag", "" },
 			{ "rune_on_beat", "準拍打擊", 'b', "bpm,tolerance", "" },
+			{ "rune_weather", "目前天氣", 'b', "weather", "" },
 			{ "rune_status", "實體狀態", 'b', "subject,nth,radius,status,mode", "status" },
 			{ "rune_weapon", "持有武器類別", 'b', "subject,nth,radius,weapon_class", "weapon_class" },
 			{ "rune_element", "身上附著元素", 'b', "subject,nth,radius,element", "element" },
@@ -312,6 +314,12 @@ namespace SkEd
 			}
 			if (Key == "mode") { Kind = RuneParamKind::Option; Label = "模式"; Opts = { { "has", "持有中" }, { "applied", "剛施加" }, { "removed", "剛解除" } }; return true; }
 			if (Key == "where") { Kind = RuneParamKind::Option; Label = "位置"; Opts = { { "any", "任一" }, { "hand", "手持" }, { "bag", "背包" } }; return true; }
+			if (Key == "kind" && RuneId == "rune_weather_value")
+			{
+				Kind = RuneParamKind::Option; Label = "數值";
+				Opts = { { "temperature", "氣溫（°C）" }, { "wind_speed", "風速（格／秒）" }, { "wind_dir", "風向（度，0＝北風）" }, { "humidity", "濕度（0～1）" }, { "uv", "紫外線指數" }, { "aqi", "空氣品質指數" }, { "rain_chance", "降雨機率（%）" }, { "intensity", "天氣強度（0～1）" }, { "visibility", "能見度（0～1）" } };
+				return true;
+			}
 			if (Key == "kind" && RuneId == "rune_game_time") { Kind = RuneParamKind::Option; Label = "種類"; Opts = { { "hour", "時（0～24）" }, { "day", "第幾天" } }; return true; }
 			if (Key == "item" && RuneId == "rune_same") { Kind = RuneParamKind::Option; Label = "比對項目"; Opts = { { "element", "元素" }, { "weapon", "武器類別" }, { "kind", "實體種類" } }; return true; }
 			if (Key == "nth") { Kind = RuneParamKind::Number; Label = "第幾近（0 最近）"; return true; }
@@ -323,6 +331,7 @@ namespace SkEd
 			if (Key == "max") { Kind = RuneParamKind::Number; Label = "最大"; return true; }
 			Kind = RuneParamKind::Text;
 			if (Key == "status") { Label = "狀態"; return true; }
+			if (Key == "weather") { Label = "天氣 Id 或標籤"; return true; }
 			if (Key == "energy_class") { Label = "能量類別"; return true; }
 			if (Key == "weapon_class") { Label = "武器類別"; return true; }
 			if (Key == "element") { Label = "元素"; return true; }

@@ -1,6 +1,8 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
 #include "UComboWidget.h"
+#include "UWeatherOverlayWidget.h"
+#include "UWeatherSubsystem.h"
 #include "USkillClusterWidget.h"
 #include "UChainStackWidget.h"
 #include "UAbnormalStatusBarWidget.h"
@@ -153,6 +155,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
 
     // ⓪ 視覺類異常狀態疊層（必須最先加入＝畫在最底層，之後的 HUD 元件都畫在它上面）
     BuildVisionOverlay(Root);
+    BuildWeatherHud(Root);   // 天氣疊層緊接在視覺疊層之上，HUD 畫在它上面
 
     // ① HP / MP / Stamina / Mood 條（左上角，小型）
     auto AddBar = [&](FName N, FLinearColor C, FVector2D Pos) -> UProgressBar*
@@ -724,6 +727,23 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
 }
 
+void UPlayerHUDWidget::BuildWeatherHud(UCanvasPanel* Root)
+{
+    WeatherOverlay = CreateWidget<UWeatherOverlayWidget>(GetOwningPlayer(), UWeatherOverlayWidget::StaticClass());
+    if (WeatherOverlay)
+    {
+        Root->AddChild(WeatherOverlay);
+        Pin(WeatherOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
+    }
+    // 預報文字：時鐘下方一行（天氣、氣溫、風、濕度、UV、空氣品質、降雨機率）；位置在 ApplyHudLayout 設定
+    WeatherText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("WeatherText"));
+    { FSlateFontInfo F = WeatherText->GetFont(); F.Size = 10; WeatherText->SetFont(F); }
+    WeatherText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.9f, 1.f)));
+    WeatherText->SetJustification(ETextJustify::Right);
+    Root->AddChild(WeatherText);
+    Pin(WeatherText, { -148.f, 30.f }, { 520.f, 16.f }, FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
+}
+
 void UPlayerHUDWidget::BuildComboWidget(UCanvasPanel* Root)
 {
     ComboWidget = CreateWidget<UComboWidget>(GetOwningPlayer(), UComboWidget::StaticClass());
@@ -798,8 +818,10 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     if (MinimapImage)
         Pin(MinimapImage, MapPos, { L.Map.W, L.Map.H }, RightTop, FVector2D(1.f, 0.f));
     // 連擊畫面：右緣貼在小地圖左緣再留 12；垂直在時鐘文字下方（時鐘在頂端 10～28）
+    if (WeatherText)
+        Pin(WeatherText, FVector2D(MapPos.X - L.Map.W - 12.f, L.Map.Y + 14.f), { 520.f, 16.f }, RightTop, FVector2D(1.f, 0.f));
     if (ComboWidget)
-        Pin(ComboWidget, FVector2D(MapPos.X - L.Map.W - 12.f, L.Map.Y + 24.f), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
+        Pin(ComboWidget, FVector2D(MapPos.X - L.Map.W - 12.f, L.Map.Y + 40.f), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)
@@ -889,6 +911,15 @@ void UPlayerHUDWidget::NativeTick(const FGeometry& Geo, float Delta)
         if (BreakthroughTimer <= 0.f)
             BreakthroughLabel->SetVisibility(ESlateVisibility::Hidden);
     }
+
+    // 天氣預報文字：內容有變才 SetText（約每 0.25 秒由天氣子系統更新一次資料）
+    if (WeatherText)
+        if (UWorld* WW = GetWorld())
+            if (const UWeatherSubsystem* WS = WW->GetSubsystem<UWeatherSubsystem>())
+            {
+                const FString T = WS->GetForecastText();
+                if (T != LastWeatherText) { LastWeatherText = T; WeatherText->SetText(FText::FromString(T)); }
+            }
 
     // 時鐘：每遊戲分鐘更新一次（TicksPerMinute=20，1 分鐘=1 現實秒，每幀幾乎都要比對，
     // 但 SetText 代價高，用 LastClockMinute 只在分鐘跳動時才呼叫）
