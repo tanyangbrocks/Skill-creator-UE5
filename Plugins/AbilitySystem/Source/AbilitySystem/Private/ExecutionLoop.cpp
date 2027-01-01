@@ -634,6 +634,80 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             break;
         }
 
+        // ── 2026-01-01：技能符文（docs/plan-技能符文.md R2）──────────────
+        case EOpCode::ReadRune:
+        {
+            const FReadRuneArgs* A = Instr.Payload.GetPtr<FReadRuneArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                FRuneValue V;
+                if (Ctx.RuneQueryFn)
+                {
+                    FRuneQuery Q;
+                    Q.RuneId = A->RuneId; Q.Arg1 = A->Arg1; Q.Arg2 = A->Arg2; Q.Num1 = A->Num1; Q.Num2 = A->Num2;
+                    const TOptional<FEntityInfo> E1 = ResolveEntityVar(Ctx, A->EntityVar);
+                    const TOptional<FEntityInfo> E2 = ResolveEntityVar(Ctx, A->EntityVar2);
+                    Q.EntityId  = E1.IsSet() ? E1->Id : -1;
+                    Q.EntityId2 = E2.IsSet() ? E2->Id : -1;
+                    V = Ctx.RuneQueryFn(Q);
+                }
+                auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
+                switch (A->ResultKind)
+                {
+                case 1:   // 座標（寫成向量變數；沒有值就是 0,0,0）
+                    if (V.Kind == FRuneValue::EKind::Vector) SetVec(Vars, A->ResultVar, (float)V.Vector.X, (float)V.Vector.Y, (float)V.Vector.Z);
+                    else                                      SetVec(Vars, A->ResultVar, 0.f, 0.f, 0.f);
+                    break;
+                case 2:   // 條件（0／1）
+                    Vars.FindOrAdd(A->ResultVar) = (V.Kind == FRuneValue::EKind::Bool && V.bBool) || (V.Kind == FRuneValue::EKind::Number && V.Number != 0.0) ? 1.f : 0.f;
+                    break;
+                case 3:   // 實體（存 Id + 1；沒有就是 0）
+                    Vars.FindOrAdd(A->ResultVar) = (V.Kind == FRuneValue::EKind::Entity && V.EntityId >= 0) ? (float)(V.EntityId + 1) : 0.f;
+                    break;
+                default:  // 數值
+                    Vars.FindOrAdd(A->ResultVar) = V.Kind == FRuneValue::EKind::Number ? (float)V.Number
+                                                   : (V.Kind == FRuneValue::EKind::Bool ? (V.bBool ? 1.f : 0.f) : 0.f);
+                    break;
+                }
+            }
+            ++Ctx.PC;
+            break;
+        }
+
+        case EOpCode::AnyEntityCond:
+        {
+            const FAnyEntityArgs* A = Instr.Payload.GetPtr<FAnyEntityArgs>();
+            if (A && !A->ResultVar.IsNone())
+            {
+                const FAnyEntityArgs Args = *A;   // 先複製：下面會暫時把 Ctx.Code 搬走，Instr／A 會失效
+                bool bFound = false;
+                if (Ctx.EntityCandidatesFn && Args.SubCode.Num() > 0)
+                {
+                    const TArray<FEntityInfo> Cands = Ctx.EntityCandidatesFn(Args.Filter);
+                    if (Cands.Num() > 0)
+                    {
+                        // 子執行脈絡：複製目前的注入點與變數，但不複製主程式（暫時搬走 Code，複製完再搬回，避免每次都複製整份程式）
+                        TArray<FInstruction> Saved = MoveTemp(Ctx.Code);
+                        FExecutionContext Sub = Ctx;
+                        Ctx.Code = MoveTemp(Saved);
+                        Sub.Code = Args.SubCode;
+                        Sub.EntityIterators.Reset();
+                        for (const FEntityInfo& E : Cands)
+                        {
+                            Sub.PC = 0;
+                            Sub.State = EExecutionState::Running;
+                            Sub.InstanceVars = Ctx.InstanceVars;   // 每個候選從同樣的變數狀態開始，互不干擾
+                            WriteEntityVar(Sub, Args.BindVar, false, E.Id);
+                            if (EvaluateGuard(Sub)) { bFound = true; break; }
+                        }
+                    }
+                }
+                Ctx.InstanceVars.FindOrAdd(Args.ResultVar) = bFound ? 1.f : 0.f;
+            }
+            ++Ctx.PC;
+            break;
+        }
+
         case EOpCode::VecFacingFromEntityVar:
         {
             const FEntityVarArgs* A = Instr.Payload.GetPtr<FEntityVarArgs>();

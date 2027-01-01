@@ -129,4 +129,8 @@ enum class EOpCode : uint8
 
     // 2026-12-27：詠唱刻印。執行到這個刻印才要求玩家詠唱（FChantWaitArgs）；進入 WaitingChant，由遊戲端處理後才繼續（通過）或結束（取消）
     ChantWait,
+
+    // 2026-01-01：技能符文（docs/plan-技能符文.md R2；序號只能在尾端追加）
+    ReadRune,          // 向遊戲端的符文提供者要一個值（FReadRuneArgs；注入點 RuneQueryFn）；結果依 ResultKind 寫進變數
+    AnyEntityCond,     // 「存在任何一個」：對候選實體逐一跑一段預先編譯好的條件子程式，有一個成立就得 1（FAnyEntityArgs；注入點 EntityCandidatesFn）
 };

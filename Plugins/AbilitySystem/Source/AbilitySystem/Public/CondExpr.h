@@ -41,6 +41,20 @@ struct ABILITYSYSTEM_API FCondExprNode
     UPROPERTY() int32            B = INDEX_NONE;       // And／Or：右
 };
 
+// AnyEntityCond：「存在任何一個符合的實體」（2026-01-01；docs/plan-技能符文.md 3.3）。
+// SubCode 是 FSpellCompiler::CompileGuard 編出來的條件子程式（跑完把結果放在變數 _guard）；
+// 執行時對每個候選實體：把實體 Id 存進 BindVar（子程式裡的「任意」符文讀它），跑子程式，有一個成立就結束、ResultVar 得 1，都不成立得 0。
+// Filter：0 任意實體、1 友方、2 敵方（候選清單由遊戲端的 EntityCandidatesFn 依篩選提供）。
+USTRUCT()
+struct ABILITYSYSTEM_API FAnyEntityArgs
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8                Filter = 0;
+    UPROPERTY() TArray<FInstruction> SubCode;
+    UPROPERTY() FName                BindVar;
+    UPROPERTY() FName                ResultVar;
+};
+
 USTRUCT()
 struct ABILITYSYSTEM_API FCondExpr
 {

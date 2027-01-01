@@ -1,6 +1,6 @@
 # 計畫：技能符文實作（面板、存檔、編譯器、執行端）
 
-> 狀態：2026-01-01 建立（只有計畫，沒有程式）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
+> 狀態：2026-01-01 建立；R0～R2 已做（程式已寫、**未編譯未實測**）。設定與清單見 `docs/設定-技能符文.md`（33 個符文、待確認項）；事件端見 `docs/plan-實體行為事件.md`（A5 併入本計畫 R5）。
 > 依據：已讀 `Engraving.h/.cpp`、`CondExpr.h`、`SpellCompiler.cpp`（`EmitCondExpr`、`ForEachNearby`）、`ExecutionLoop.cpp`（`ForEachStart`）、`ExecutionContext.h`（`FEntityInfo`）、`SkEdExpr.h`、`SkEdExprConvert.h`。
 
 ## 一、目標與不動的東西
@@ -36,7 +36,10 @@
 - **為什麼不能直接用 `PreCode`**：`EmitCondExpr` 把葉節點的 `PreCode` 逐條貼進主程式，而 `JumpIfFalse`／`Jump` 的目標是**主程式的絕對位置**，`PreCode` 裡放迴圈會打亂位置。`ForEachNearby` 是整塊由編譯器展開的，不是葉節點能用的。
 - **做法（建議）**：新增指令 `AnyEntityCond`（`EOpCode` 尾端追加）。負載＝對象篩選（任意／友方／敵方）＋一段**預先編譯好的子程式**（把受量化的子樹編成短路跳轉鏈，跳轉位置相對子程式自己）。執行時：向遊戲端要候選實體清單 → 逐一把該實體綁到「目前迭代實體」（執行脈絡已有 `CurrentIterEntity`、`SetEntityVars`）→ 跑子程式 → 有一個成立就把結果變數設 1 並停止。子程式裡的「任意」符文降階成「讀目前迭代實體的屬性」（`GetEntityPropOf`）。
 - **候選清單**：由遊戲端提供（`Ctx.EntityQuery` 之外新增 `Ctx.EntityCandidates(篩選)`），只含**活著、已載入**的實體，不設半徑（你 2026-12-31 說不需要範圍）；範圍由條件本身（例如距離）決定。效能對策：子程式第一個葉節點若是「距離 ≤ N」可先用它縮小候選（之後優化）；被動技能每次評估都要跑，所以對同一技能同一幀的結果快取、且最多每 0.1 秒算一次。【我補的】
-- **先做技術驗證（R0）**：確認 `ExecutionLoop` 能遞迴執行子程式（或改用共用的 `EvaluateGuard` 路徑）；不行就退而求其次改成展開成 `ForEachNearby` 外層（代價：半徑要有上限）。
+- **R0 技術驗證結論（2026-01-01，讀 `ExecutionLoop.cpp` 與 `SpellCompiler.cpp`）：可行。** 現成的「使用條件」門檻就是這個做法：`FSpellCompiler::CompileGuard(FCondExpr)` 編出一段條件子程式、`FExecutionLoop::EvaluateGuard(Ctx)` 在獨立的執行脈絡裡同步跑完、結果放變數 `_guard`。`AnyEntityCond` 只是對每個候選實體各跑一次這個流程，不需要退路。
+  - 實作注意：子脈絡用複製目前脈絡取得（保留所有注入點與 `Globals`），複製前暫時把 `Ctx.Code` 搬走避免複製整份主程式；每個候選開始前重設變數，互不干擾。
+  - 綁定方式：把候選實體 Id 存進量詞專用的實體變數（`_any_<前綴>_<索引>`），子程式裡的「任意」符文與多值對象降階成對這個變數做 `GetEntityPropOf`／`VecFromEntityVar`。
+  - **同一個量詞子樹內，相同種類的多值對象共用同一個被綁定的實體**（例如「敵方.血量 > 敵方.魔力」是同一個敵人）；不同量詞子樹（例如且的兩邊）各自獨立。同一個條件不能混用不同種類（友方＋敵方、任意＋敵方），驗證會報 `MixedMultiSubject`。
 
 ### 3.4 有遊戲端資料的符文：一個通用指令，不是每個符文一個指令
 - 新增指令 `ReadRune`（`EOpCode` 尾端追加）：負載＝符文 Id、`Subject`、`Arg1`、`Arg2`（`FName`）、`ResultVar`。執行時呼叫脈絡上的 `Ctx.RuneQuery(Id, Params) → FRuneValue`（數值／座標／條件／實體四種之一）。
@@ -51,9 +54,9 @@
 
 | 階段 | 內容 | 主要檔案 | 誰 | 測試 |
 |---|---|---|---|---|
-| **R0 技術驗證** | 讀 `ExecutionLoop` 確認子程式遞迴可行；`ISpellCasterHost`（或 `Ctx`）注入點命名；決定 `AnyEntityCond` 與退路 | 只讀、寫結論回本檔 | 雲端 | — |
-| **R1 資料模型** | `EEngraveRole::Rune`、`ESlotKind::Literal`、`RuneHasSlot`、多值對象只能在條件的規則；符文定義表 `RuneDefs.cpp`（33 個，資料驅動）；選單表 | `Engraving.h/.cpp`、新增 `RuneDefs.*` | 雲端寫、電腦端編譯 | `AbilitySystem.Rune.Registry`（符文無 Typed 插槽、Id 不重複、選單非空）、`.Validate`（多值對象放數值位置被擋、符文當根被擋） |
-| **R2 降階與指令** | 新指令 `ReadRune`、`AnyEntityCond`（尾端追加 `EOpCode`）；`FEngraveLowering` 認符文；量詞子樹編譯；`Ctx.RuneQuery`、`Ctx.EntityCandidates` | `OpCode.h`、`Instruction.h`、`Engraving.cpp`、`SpellCompiler.cpp`、`ExecutionLoop.cpp`、`ExecutionContext.h` | 雲端寫、電腦端編譯 | `.Lowering`（每個符文降階輸出）、`.VmAny`（假提供者：任意成立／不成立／候選為空、兩個「任意」獨立、且／或短路） |
+| **R0 技術驗證** | 讀 `ExecutionLoop` 確認子程式遞迴可行；`ISpellCasterHost`（或 `Ctx`）注入點命名；決定 `AnyEntityCond` 與退路 | 只讀、寫結論回本檔 | 雲端 | **完成**（結論見 3.3） |
+| **R1 資料模型（已寫，未編譯）** | `EEngraveRole::Rune`、`ESlotKind::Literal`、`RuneHasSlot`、多值對象只能在條件的規則；符文定義表 `RuneDefs.cpp`（33 個，資料驅動）；選單表 | `Engraving.h/.cpp`、新增 `RuneDefs.*` | 雲端寫、電腦端編譯 | `AbilitySystem.Rune.Registry`（符文無 Typed 插槽、Id 不重複、選單非空）、`.Validate`（多值對象放數值位置被擋、符文當根被擋） |
+| **R2 降階與指令（已寫，未編譯）** | 新指令 `ReadRune`、`AnyEntityCond`（尾端追加 `EOpCode`）；`FEngraveLowering` 認符文；量詞子樹編譯；`Ctx.RuneQuery`、`Ctx.EntityCandidates` | `OpCode.h`、`Instruction.h`、`Engraving.cpp`、`SpellCompiler.cpp`、`ExecutionLoop.cpp`、`ExecutionContext.h` | 雲端寫、電腦端編譯 | `.Lowering`（每個符文降階輸出）、`.VmAny`（假提供者：任意成立／不成立／候選為空、兩個「任意」獨立、且／或短路） |
 | **R3 提供者（批次一，資料現成）** | 眼前敵人、當前鎖定目標（`ASkillCreatorCharacter::LockedTarget`，只有 `AEnemy`）、攻擊者、情緒值、連擊數、狀態層數、離地高度、隨機數、準心命中點、實體屬性（符文版）、持有武器類別、持有物品、實體種類、比對相同、實體狀態（持有中）、狀態旗標（空中／水中／地面）、本幀受傷量 | 新增 `Source/SkillCreatorRuntime/.../RuneProviders.cpp`，註冊到登記表 | 雲端寫、電腦端編譯 | 遊戲內 `Rune.Dump <Id>` 指令印出當下值；自動測試用假世界 |
 | **R4 提供者（批次二，要別的系統先到位）** | 實體行為（接 `FEntityActionLog::Did／AnyMatching`＝事件計畫 A5，需要 `IsHostileTo` 過濾友敵）、遊戲時間（`plan-game-clock.md` 未實作）、能量剩餘與本技能能量類別（能量類別還沒接）、身上附著元素（要核對元素附著狀態怎麼讀）、腳下材質（讀 CA 格）、實體標記（接〔附加標記〕）、迴圈第幾輪與技能已執行秒數（執行脈絡加計數器） | 同上＋ `ExecutionContext.h`、`ActivityHooks` | 雲端寫、電腦端編譯 | 同上；實體行為用假紀錄庫測視窗與友敵 |
 | **R5 編輯器模型與轉接** | `SkEd::Expr` 加 `rune` 種類與 `Params`；型別推導、`SlotsOf`、`ExprText`；`SkEdExprConvert` 雙向轉換；舊種類自動轉符文（第六節） | `SkEdExpr.*`、`SkEdExprConvert.*`、`SkEdEngineCatalog.*` | 雲端寫（純 C++ 可用 g++ 實跑）、電腦端編譯 | 既有 `SkEdModelTests` 擴充：符文往返不變、型別規則、舊資料轉換；雲端可實跑 |
@@ -102,3 +105,10 @@
 2. 多值對象只能用在條件裡（3.2），可以嗎？
 3. 符文在面板上的**外觀**：和刻印要一眼分得出來。我的預設＝刻印維持圓柱方塊，符文做成較小的**六角徽記**（依型別著色：實體粉、數值黃、座標紫、條件綠，沿用現有插槽框色），圖示放中間；要不要換形狀？
 4. 第一批做哪些（R3）：預設＝全部批次一；若要縮小範圍，請點名。
+
+## 十、進度紀錄
+- **R0**（2026-01-01）：完成，結論見 3.3。
+- **R1**（2026-01-01，已寫未編譯）：`Engraving.h`（`EEngraveRole::Rune`、`ESlotKind::Literal`、`FEngraveDef::bLegacy`、`FRuneSubjects`、錯誤碼 `RuneHasSlot`／`MultiSubjectOutsideCondition`／`MixedMultiSubject`）；`RuneDefs.h/.cpp`（31 個新符文定義；`var`、`took_damage` 直接改成符文角色；`self_entity`、`nearest_enemy`、`entity_prop`、`near_count`、`near_projectile_count`、`status_event` 標為 legacy）；驗證（符文可放進插槽、Literal 不收刻印、多值對象規則 `CheckMulti`）。`player_stat` 保留為一般刻印（有百分比屬性，與符文版語意不同，不遷移）。
+- **R2**（2026-01-01，已寫未編譯）：新指令 `ReadRune`（`FReadRuneArgs`）、`AnyEntityCond`（`FAnyEntityArgs`，放在 `CondExpr.h`）；積木型別 `EBlockType::ReadRune`；`SpellCompiler`／`NodeContent` 對應；`ExecutionContext` 新增 `FRuneQuery`／`FRuneValue` 與注入點 `RuneQueryFn`、`EntityCandidatesFn`；`ExecutionLoop` 兩個處理；`Engraving.cpp` 降階（`LowerSubject`、`MakeReadRune`、`LowerRuneCondVar`、量詞 `LowerQuantified`）。
+- 測試 `AbilitySystem.Rune.Registry／Validate／Vm／Any`（`Private/Tests/RuneTests.cpp`）。
+- **電腦端要做**：關 Editor → 一般 Build（改了 `OpCode.h`、`BlockType.h`、`Instruction.h`、`CondExpr.h`、`ExecutionContext.h`、`Engraving.h`）→ 跑 `AbilitySystem.Rune.*` 與既有 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有壞。

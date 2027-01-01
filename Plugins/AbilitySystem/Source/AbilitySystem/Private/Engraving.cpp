@@ -1,6 +1,8 @@
 #include "Engraving.h"
 #include "ProjectileSplit.h"
 #include "NumExpr.h"
+#include "RuneDefs.h"
+#include "SpellCompiler.h"
 
 // ── 刻印定義表 ────────────────────────────────────────────────────
 
@@ -141,8 +143,73 @@ namespace
         // 子彈操控、第一人稱射擊（2026-12-28 你要求先放進流程刻印，不再是修飾刻印）：現在沒有執行端效果（降階成空操作）
         D.Add(FlowDef(TEXT("bullet_control"), TEXT("子彈操控"), {}));
         D.Add(FlowDef(TEXT("fps_shoot"), TEXT("第一人稱射擊"), {}));
+
+        // ── 技能符文（2026-01-01，docs/plan-技能符文.md R1）──
+        // 取變數、本幀受到傷害本來就沒有 Typed 插槽，直接改成符文角色（存檔格式不變）。
+        for (FEngraveDef& X : D)
+            if (X.Id == TEXT("var") || X.Id == TEXT("took_damage")) X.Role = EEngraveRole::Rune;
+        // 被符文取代的舊刻印：讀檔與執行照常，編輯器面板不再列出（Id 永遠不刪，存檔相容）
+        for (FEngraveDef& X : D)
+            if (X.Id == TEXT("self_entity") || X.Id == TEXT("nearest_enemy") || X.Id == TEXT("entity_prop")
+                || X.Id == TEXT("near_count") || X.Id == TEXT("near_projectile_count") || X.Id == TEXT("status_event"))
+                X.bLegacy = true;
+        RuneDefs::Append(D);
         return D;
     }
+}
+
+const TArray<FName>& FRuneSubjects::All()
+{
+    static const TArray<FName> L = { FName(TEXT("self")), FName(TEXT("nearest")), FName(TEXT("eye_enemy")), FName(TEXT("locked")),
+                                     FName(TEXT("attacker")), FName(TEXT("ally")), FName(TEXT("enemy")), FName(TEXT("any")) };
+    return L;
+}
+bool FRuneSubjects::IsMulti(FName S) { return S == TEXT("ally") || S == TEXT("enemy") || S == TEXT("any"); }
+uint8 FRuneSubjects::FilterOf(FName S) { return S == TEXT("any") ? 0 : (S == TEXT("ally") ? 1 : (S == TEXT("enemy") ? 2 : 255)); }
+
+// 符文的多值對象判斷（驗證與降階共用）：這個刻印本身是不是「代表符合的任何一個」
+namespace
+{
+    FName RuneSubjectOf(const FEngraveInst& N, const FEngraveDef& D, const TCHAR* Slot)
+    {
+        const FEngraveFill* F = N.Fills.Find(FName(Slot));
+        if (F && !F->Text.IsNone()) return F->Text;
+        for (const FEngraveSlotDef& S : D.Slots) if (S.Name == FName(Slot)) return S.DefaultOption;
+        return FName();
+    }
+    bool NodeIsMulti(const FEngraveInst& N, const FEngraveDef& D)
+    {
+        if (D.Role != EEngraveRole::Rune) return false;
+        if (N.DefId == TEXT("rune_any")) return true;
+        return FRuneSubjects::IsMulti(RuneSubjectOf(N, D, TEXT("subject"))) || FRuneSubjects::IsMulti(RuneSubjectOf(N, D, TEXT("subject_b")));
+    }
+    // 這個刻印用到的多值對象篩選（0 任意、1 友方、2 敵方）
+    void NodeMultiFilters(const FEngraveInst& N, const FEngraveDef& D, TSet<uint8>& Out)
+    {
+        if (D.Role != EEngraveRole::Rune) return;
+        if (N.DefId == TEXT("rune_any"))
+        {
+            const FEngraveFill* F = N.Fills.Find(FName(TEXT("filter")));
+            const FName V = (F && !F->Text.IsNone()) ? F->Text : FName(TEXT("any"));
+            Out.Add(V == TEXT("ally") ? 1 : (V == TEXT("enemy") ? 2 : 0));
+            return;
+        }
+        for (const TCHAR* Slot : { TEXT("subject"), TEXT("subject_b") })
+        {
+            const FName Sub = RuneSubjectOf(N, D, Slot);
+            if (FRuneSubjects::IsMulti(Sub)) Out.Add(FRuneSubjects::FilterOf(Sub));
+        }
+    }
+    void CollectSubtreeFilters(const FEngraveExpr& E, int32 Idx, TSet<uint8>& Out, int32 Depth = 0)
+    {
+        if (!E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) return;
+        const FEngraveInst& N = E.Nodes[Idx];
+        const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
+        if (!D) return;
+        NodeMultiFilters(N, *D, Out);
+        for (const TPair<FName, FEngraveFill>& P : N.Fills) if (P.Value.Child != INDEX_NONE) CollectSubtreeFilters(E, P.Value.Child, Out, Depth + 1);
+    }
+    bool IsLogicOp(FName Id) { return Id == TEXT("and") || Id == TEXT("or") || Id == TEXT("not") || Id == TEXT("xor"); }
 }
 
 const TArray<FEngraveDef>& FEngraveRegistry::All()
@@ -186,6 +253,12 @@ bool FEngraveTypes::Resolve(const FEngraveExpr& Expr, int32 Inst, ESlotType& Out
     const FEngraveInst& N = Expr.Nodes[Inst];
     const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
     if (!D) return false;
+    if (N.DefId == TEXT("rune_attr"))   // 符文「實體屬性」：位置、面向＝座標，其餘＝數值
+    {
+        const FEngraveFill* AF = N.Fills.Find(FName(TEXT("attr")));
+        OutType = RuneDefs::IsVectorAttr((AF && !AF->Text.IsNone()) ? AF->Text : FName(TEXT("hp"))) ? ESlotType::Vector : ESlotType::Number;
+        return true;
+    }
     if (D->Output != ESlotType::Poly) { OutType = D->Output; return true; }
 
     // Poly 輸出：四則運算。運算元沒放刻印就是字面數字（數值）
@@ -272,6 +345,11 @@ namespace
             C.State[Idx] = 2;
             return;
         }
+        if (D->Role == EEngraveRole::Rune)   // 符文只能有選單、文字、字面數字（登記表完整性）
+            for (const FEngraveSlotDef& SD : D->Slots)
+                if (SD.Kind == ESlotKind::Typed)
+                    AddIssue(C, EEngraveIssueCode::RuneHasSlot, Idx, SD.Name,
+                             FString::Printf(TEXT("符文「%s」不能有可放刻印的插槽「%s」"), *D->DisplayName, *SD.Name.ToString()));
         for (const TPair<FName, FEngraveFill>& P : N.Fills)
         {
             bool bFound = false;
@@ -297,6 +375,11 @@ namespace
                 if (!F || F->Text.IsNone())
                     AddIssue(C, EEngraveIssueCode::EmptySlot, Idx, SD.Name,
                              FString::Printf(TEXT("「%s」的「%s」不可為空"), *D->DisplayName, *SD.Name.ToString()));
+                break;
+            case ESlotKind::Literal:   // 符文的數字欄：只收數字，不收刻印
+                if (F && F->Child != INDEX_NONE)
+                    AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
+                             FString::Printf(TEXT("「%s」的「%s」只能填數字，不能放刻印"), *D->DisplayName, *SD.Name.ToString()));
                 break;
             case ESlotKind::Typed:
                 if (F && F->Child != INDEX_NONE)
@@ -329,7 +412,7 @@ namespace
                         if (!bResolved)
                             AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
                                      FString::Printf(TEXT("「%s」的運算組合不合理（座標只能加減座標、乘除數值）"), *CD->DisplayName));
-                        else if (CD->Role != EEngraveRole::Value || !FEngraveTypes::Accepts(SD.Type, ChildType))
+                        else if ((CD->Role != EEngraveRole::Value && CD->Role != EEngraveRole::Rune) || !FEngraveTypes::Accepts(SD.Type, ChildType))
                             AddIssue(C, EEngraveIssueCode::SlotTypeMismatch, Idx, SD.Name,
                                      FString::Printf(TEXT("「%s」的「%s」插槽放不進「%s」"), *D->DisplayName, *SD.Name.ToString(), *CD->DisplayName));
                     }
@@ -373,6 +456,39 @@ namespace
 
 namespace
 {
+    // 多值對象（友方／敵方／任意）只能用在條件裡（docs/plan-技能符文.md 3.2、3.3）：
+    // 由「最上面那個非邏輯的條件刻印」（比較、實體狀態…）做「存在任何一個」的量詞；該條件的整棵子樹共用同一個被綁定的實體。
+    // 條件路徑＝從根一路只經過邏輯運算（且／或／非／互斥或）的條件插槽；一旦遇到量詞節點，底下整棵子樹都算在量詞內。
+    void CheckMulti(FValidateCtx& C, int32 Idx, bool bCondPath, bool bQuant, int32 Depth)
+    {
+        if (!C.E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) return;
+        const FEngraveInst& N = C.E.Nodes[Idx];
+        const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
+        if (!D) return;
+        const bool bLogic = IsLogicOp(N.DefId);
+        ESlotType Own = D->Output;
+        FEngraveTypes::Resolve(C.E, Idx, Own);
+        bool bQ = bQuant;
+        if (!bQ && bCondPath && Own == ESlotType::Condition && !bLogic)
+        {
+            bQ = true;   // 這個節點就是量詞節點
+            TSet<uint8> Fs;
+            CollectSubtreeFilters(C.E, Idx, Fs);
+            if (Fs.Num() > 1)
+                AddIssue(C, EEngraveIssueCode::MixedMultiSubject, Idx, FName(), TEXT("同一個條件裡不能同時用「友方」「敵方」「任意」中的不同種類，請拆成兩個條件"));
+        }
+        if (!bQ && NodeIsMulti(N, *D))
+            AddIssue(C, EEngraveIssueCode::MultiSubjectOutsideCondition, Idx, FName(),
+                     FString::Printf(TEXT("「%s」用了友方／敵方／任意，只能放在比較之類的條件裡"), *D->DisplayName));
+        for (const FEngraveSlotDef& SD : D->Slots)
+        {
+            if (SD.Kind != ESlotKind::Typed) continue;
+            const FEngraveFill* F = N.Fills.Find(SD.Name);
+            if (F && F->Child != INDEX_NONE)
+                CheckMulti(C, F->Child, bCondPath && bLogic && SD.Type == ESlotType::Condition, bQ, Depth + 1);
+        }
+    }
+
     TArray<FEngraveIssue> RunValidate(const FEngraveExpr& Expr, ESlotType RootType, bool bAction)
     {
         TArray<FEngraveIssue> Out;
@@ -386,7 +502,7 @@ namespace
         const FEngraveDef* RD = FEngraveRegistry::Find(Expr.Nodes[Expr.Root].DefId);
         if (RD)
         {
-            const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action || RD->Role == EEngraveRole::Flow) : (RD->Role == EEngraveRole::Value);
+            const bool bRoleOk = bAction ? (RD->Role == EEngraveRole::Action || RD->Role == EEngraveRole::Flow) : (RD->Role == EEngraveRole::Value || RD->Role == EEngraveRole::Rune);
             bool bTypeOk = true;
             if (!bAction)
             {
@@ -397,6 +513,7 @@ namespace
                 AddIssue(C, EEngraveIssueCode::BadRootType, Expr.Root, FName(), FString::Printf(TEXT("「%s」的輸出型別不符"), *RD->DisplayName));
         }
         ValidateNode(C, Expr.Root, 0);
+        CheckMulti(C, Expr.Root, !bAction && RootType == ESlotType::Condition, false, 0);
         return Out;
     }
 }
@@ -453,12 +570,16 @@ namespace
     {
         const FEngraveExpr& E;
         FString             P;
+        FName               BoundVar;   // 量詞子程式裡，多值對象（友方／敵方／任意）綁定的實體變數名；一般降階時為空
     };
 
     FNumRef LowerNumberNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FName   LowerEntityNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FName   LowerVectorNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
     FNumRef LowerCondAsNumber(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps);
+    FName   LowerSubject(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, FName Slot, TArray<FInstruction>& Steps);
+    FReadRuneArgs MakeReadRune(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, uint8 ResultKind, TArray<FInstruction>& Steps);
+    FName   LowerRuneCondVar(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, TArray<FInstruction>& Steps);
 
     // 這個運算元（插槽）算出的型別（條件當數值、實體當座標）；沒放刻印就是字面數字
     ESlotType OperandValueType(const FLowerCtx& C, const FEngraveInst& N, FName Slot)
@@ -508,6 +629,11 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::EntitySelf, A));
             return A.EntityVar;
         }
+        // 符文（2026-01-01）
+        if (N.DefId == TEXT("rune_entity")) return LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps);
+        if (N.DefId == TEXT("rune_eye_enemy") || N.DefId == TEXT("rune_locked") || N.DefId == TEXT("rune_attacker"))
+            return MakeReadRune(C, Idx, N, *D, 3, Steps).ResultVar;
+        if (N.DefId == TEXT("rune_any")) return C.BoundVar;   // 量詞子程式裡，「任意」就是被綁定的那個實體
         return FName();
     }
 
@@ -594,6 +720,16 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::VecFacingFromEntityVar, V));
             return V.ResultVar;
         }
+        if (N.DefId == TEXT("rune_aim_point") || N.DefId == TEXT("rune_anchor"))
+            return MakeReadRune(C, Idx, N, *D, 1, Steps).ResultVar;
+        if (N.DefId == TEXT("rune_attr"))   // 符文「實體屬性」選位置／面向（Resolve 會把輸出型別變成座標）
+        {
+            FEntityVarArgs V;
+            V.EntityVar = LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps);
+            V.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(OptionOf(N, *D, FName(TEXT("attr"))) == FName(TEXT("facing")) ? EOpCode::VecFacingFromEntityVar : EOpCode::VecFromEntityVar, V));
+            return V.ResultVar;
+        }
         if (N.DefId == TEXT("vec_op"))
         {
             FVecBinopArgs B;
@@ -604,6 +740,95 @@ namespace
             return B.Result;
         }
         return FName();
+    }
+
+    // ── 符文降階的共用小工具（2026-01-01）──
+    // 字面數字（符文的 Literal 插槽）：沒填用預設值
+    float LiteralOf(const FEngraveInst& N, const FEngraveDef& D, FName Slot)
+    {
+        const FEngraveFill* F = N.Fills.Find(Slot);
+        if (F && F->bHasNumber) return F->Number;
+        const FEngraveSlotDef* S = FindSlot(D, Slot);
+        return S ? S->DefaultNumber : 0.f;
+    }
+
+    // 符文的「對象」→ 實體變數名。單一對象各自取（自己、最近敵人、眼前敵人、鎖定目標、攻擊者）；
+    // 多值對象（友方／敵方／任意）讀量詞子程式綁定的變數。失敗回空名（驗證階段已擋掉）。
+    FName LowerSubject(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, FName Slot, TArray<FInstruction>& Steps)
+    {
+        const FName Subj = OptionOf(N, D, Slot);
+        const FName Var  = TempName(C.P + TEXT("s") + Slot.ToString(), Idx);
+        if (Subj == TEXT("self"))
+        {
+            FEntityVarArgs A; A.EntityVar = Var;
+            Steps.Add(EngMakeInstr(EOpCode::EntitySelf, A));
+            return Var;
+        }
+        if (Subj == TEXT("nearest"))
+        {
+            FEntityVarArgs A; A.EntityVar = Var;
+            A.Radius = FNumRef::Lit(LiteralOf(N, D, FName(TEXT("radius"))));
+            A.Index  = FNumRef::Lit(LiteralOf(N, D, FName(TEXT("nth"))));
+            Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
+            return Var;
+        }
+        if (Subj == TEXT("eye_enemy") || Subj == TEXT("locked") || Subj == TEXT("attacker"))
+        {
+            FReadRuneArgs R;
+            R.RuneId     = FName(*(FString(TEXT("rune_")) + Subj.ToString()));
+            R.ResultVar  = Var;
+            R.ResultKind = 3;
+            R.Num1       = Subj == TEXT("eye_enemy") ? 30.f : 0.f;   // 眼前敵人的最大距離（格）預設值
+            Steps.Add(EngMakeInstr(EOpCode::ReadRune, R));
+            return Var;
+        }
+        return C.BoundVar;   // ally／enemy／any
+    }
+
+    // 通用的符文讀值：插槽依定義順序分配——對象插槽（subject、subject_b）轉成實體變數；
+    // 選單／文字依序放 Arg1、Arg2；字面數字依序放 Num1、Num2（有 subject 的符文，nth、radius 屬於對象，不算）。
+    FReadRuneArgs MakeReadRune(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, uint8 ResultKind, TArray<FInstruction>& Steps)
+    {
+        FReadRuneArgs R;
+        R.RuneId = N.DefId; R.ResultKind = ResultKind; R.ResultVar = TempName(C.P, Idx);
+        const bool bHasSubject = FindSlot(D, FName(TEXT("subject"))) != nullptr;
+        int32 ArgN = 0, NumN = 0;
+        for (const FEngraveSlotDef& S : D.Slots)
+        {
+            if (S.Name == TEXT("subject"))   { R.EntityVar  = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
+            if (S.Name == TEXT("subject_b")) { R.EntityVar2 = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
+            if (bHasSubject && (S.Name == TEXT("nth") || S.Name == TEXT("radius"))) continue;
+            if (S.Kind == ESlotKind::Literal)
+            {
+                const float V = LiteralOf(N, D, S.Name);
+                if (NumN == 0) R.Num1 = V; else if (NumN == 1) R.Num2 = V;
+                ++NumN;
+            }
+            else
+            {
+                const FName V = OptionOf(N, D, S.Name);
+                if (ArgN == 0) R.Arg1 = V; else if (ArgN == 1) R.Arg2 = V;
+                ++ArgN;
+            }
+        }
+        Steps.Add(EngMakeInstr(EOpCode::ReadRune, R));
+        return R;
+    }
+
+    // 條件型符文 → 存 0／1 的變數名（讀值步驟已加進 Steps）。自己的狀態「剛施加／剛解除」沿用既有的 ReadStatusEvent；其餘問提供者。
+    FName LowerRuneCondVar(const FLowerCtx& C, int32 Idx, const FEngraveInst& N, const FEngraveDef& D, TArray<FInstruction>& Steps)
+    {
+        if (N.DefId == TEXT("rune_status") && OptionOf(N, D, FName(TEXT("subject"))) == FName(TEXT("self"))
+            && OptionOf(N, D, FName(TEXT("mode"))) != FName(TEXT("has")))
+        {
+            FStatusEventArgs A;
+            A.StatusId  = OptionOf(N, D, FName(TEXT("status")));
+            A.bApplied  = OptionOf(N, D, FName(TEXT("mode"))) == FName(TEXT("applied"));
+            A.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
+            return A.ResultVar;
+        }
+        return MakeReadRune(C, Idx, N, D, 2, Steps).ResultVar;
     }
 
     FNumRef LowerNumberNode(const FLowerCtx& C, int32 Idx, TArray<FInstruction>& Steps)
@@ -684,6 +909,26 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
             return FNumRef::Ref(A.ResultVar);
         }
+        // ── 符文（2026-01-01）──
+        if (N.DefId == TEXT("rune_attr"))
+        {
+            FEntityVarArgs A;
+            A.EntityVar = LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps);
+            A.PropName  = OptionOf(N, *D, FName(TEXT("attr")));
+            A.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
+            return FNumRef::Ref(A.ResultVar);
+        }
+        if (N.DefId == TEXT("rune_near_count") || N.DefId == TEXT("rune_near_projectile_count"))
+        {
+            FQueryArgs Q;
+            Q.Radius    = FNumRef::Lit(LiteralOf(N, *D, FName(TEXT("radius"))));
+            Q.ResultVar = TempName(C.P, Idx);
+            Steps.Add(EngMakeInstr(N.DefId == TEXT("rune_near_count") ? EOpCode::QueryNearCount : EOpCode::QueryProjectileCount, Q));
+            return FNumRef::Ref(Q.ResultVar);
+        }
+        if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Number)
+            return FNumRef::Ref(MakeReadRune(C, Idx, N, *D, 0, Steps).ResultVar);   // 其餘數值符文：問遊戲端的提供者
         return FNumRef::Lit(0.f);
     }
 
@@ -758,10 +1003,52 @@ namespace
             Steps.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
             return FNumRef::Ref(A.ResultVar);
         }
+        if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Condition && N.DefId != TEXT("took_damage"))
+            return FNumRef::Ref(LowerRuneCondVar(C, Idx, N, *D, Steps));
         return FNumRef::Lit(0.f);
     }
 
     int32 LowerCondNode(const FLowerCtx& C, int32 Idx, FCondExpr& Out);
+
+    // 量詞節點（plan-技能符文.md 3.3）：這棵子樹用了多值對象（友方／敵方／任意）→ 整棵編成一段條件子程式，
+    // 放進 AnyEntityCond 指令；執行時對候選實體逐一跑，有一個成立就成立。回傳新葉節點索引。
+    int32 LowerQuantified(const FLowerCtx& C, int32 Idx, FCondExpr& Out)
+    {
+        TSet<uint8> Fs;
+        CollectSubtreeFilters(C.E, Idx, Fs);
+        FLowerCtx Sub{ C.E, C.P + TEXT("q") + FString::FromInt(Idx), FName(*FString::Printf(TEXT("_any_%s_%d"), *C.P, Idx)) };
+        FCondExpr SubCond;
+        const int32 SubRoot = LowerCondNode(Sub, Idx, SubCond);
+        if (SubRoot == INDEX_NONE) return INDEX_NONE;
+        SubCond.Root = SubRoot;
+        FAnyEntityArgs A;
+        A.Filter    = 0;
+        for (const uint8 F : Fs) { A.Filter = F; break; }   // 驗證已保證只有一種篩選
+        A.SubCode   = FSpellCompiler::CompileGuard(SubCond);
+        A.BindVar   = Sub.BoundVar;
+        A.ResultVar = TempName(C.P + TEXT("a"), Idx);
+        FConditionArgs Cond;
+        Cond.Type    = EConditionType::VarBool;
+        Cond.BoolVar = A.ResultVar;
+        const int32 Leaf = Out.AddLeaf(Cond);
+        Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::AnyEntityCond, A));
+        return Leaf;
+    }
+
+    // 這個節點是不是量詞節點：輸出條件、不是邏輯運算、子樹用了多值對象，而且現在不在量詞子程式裡
+    bool IsQuantifierNode(const FLowerCtx& C, int32 Idx)
+    {
+        if (!C.BoundVar.IsNone()) return false;
+        const FEngraveInst& N = C.E.Nodes[Idx];
+        const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
+        if (!D || IsLogicOp(N.DefId)) return false;
+        ESlotType Own = D->Output;
+        FEngraveTypes::Resolve(C.E, Idx, Own);
+        if (Own != ESlotType::Condition) return false;
+        TSet<uint8> Fs;
+        CollectSubtreeFilters(C.E, Idx, Fs);
+        return Fs.Num() > 0;
+    }
 
     int32 LowerCondSlot(const FLowerCtx& C, const FEngraveInst& N, FName Slot, FCondExpr& Out)
     {
@@ -774,6 +1061,7 @@ namespace
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
         if (!D) return INDEX_NONE;
+        if (IsQuantifierNode(C, Idx)) return LowerQuantified(C, Idx, Out);
 
         // 數值放進條件槽：不等於 0 就成立（使用者決定，照網頁原型）
         ESlotType OwnType = D->Output;
@@ -870,6 +1158,16 @@ namespace
             Cond.BoolVar = A.ResultVar;
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
+            return Leaf;
+        }
+        if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Condition && N.DefId != TEXT("took_damage"))
+        {
+            TArray<FInstruction> Steps;
+            FConditionArgs Cond;
+            Cond.Type    = EConditionType::VarBool;
+            Cond.BoolVar = LowerRuneCondVar(C, Idx, N, *D, Steps);
+            const int32 Leaf = Out.AddLeaf(Cond);
+            Out.Nodes[Leaf].PreCode = Steps;
             return Leaf;
         }
         return INDEX_NONE;

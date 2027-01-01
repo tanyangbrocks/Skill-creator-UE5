@@ -34,6 +34,30 @@ struct FEntityInfo
     FVector  Facing  = FVector::ZeroVector;   // 面向（單位向量）
 };
 
+// ── 符文提供者（2026-01-01；docs/plan-技能符文.md 3.4）──────────────
+// 技能核心不認識遊戲：符文的值由遊戲端註冊的提供者算，這裡只定義問與答的格式。
+struct FRuneQuery
+{
+    FName  RuneId;
+    int32  EntityId  = -1;     // 對象實體 Id（-1＝沒有對象或已不存在）
+    int32  EntityId2 = -1;     // 第二個對象（「比對相同」用）
+    FName  Arg1, Arg2;         // 選單／文字參數
+    float  Num1 = 0.f, Num2 = 0.f;
+};
+struct FRuneValue
+{
+    enum class EKind : uint8 { None, Number, Vector, Bool, Entity };
+    EKind   Kind     = EKind::None;   // None＝提供者不認識這個符文或算不出來；一律當成 0／空
+    double  Number   = 0.0;
+    FVector Vector   = FVector::ZeroVector;
+    bool    bBool    = false;
+    int32   EntityId = -1;
+    static FRuneValue Num(double V) { FRuneValue R; R.Kind = EKind::Number; R.Number = V; return R; }
+    static FRuneValue Vec(const FVector& V) { FRuneValue R; R.Kind = EKind::Vector; R.Vector = V; return R; }
+    static FRuneValue Bool(bool B) { FRuneValue R; R.Kind = EKind::Bool; R.bBool = B; return R; }
+    static FRuneValue Ent(int32 Id) { FRuneValue R; R.Kind = EKind::Entity; R.EntityId = Id; return R; }
+};
+
 // ── ForEach 迭代器堆疊元素 ────────────────────────────────────────
 struct FEntityIterFrame
 {
@@ -121,6 +145,9 @@ public:
     TFunction<int32()>                                                  SelfEntityIdFn;      // 施法者自己的實體 Id（須能被 EntityByIdFn 查到）
     TFunction<int32(float Radius)>                                      ProjectileCountFn;   // 半徑內的投射物數量
     TFunction<bool(FName StatusId, bool bApplied)>                      StatusEventFn;       // 本幀該狀態是否剛施加（bApplied）／剛解除
+    // 2026-01-01 新增的兩個注入點（符文）：沒有注入時符文讀到 0／空、「任意」不成立
+    TFunction<FRuneValue(const FRuneQuery&)>                            RuneQueryFn;         // 向遊戲端的符文提供者要值
+    TFunction<TArray<FEntityInfo>(uint8 Filter)>                        EntityCandidatesFn;  // 「任意」的候選實體：0 任意、1 友方、2 敵方；活著且已載入的，不設半徑
     TFunction<void()>                                                   RollbackAction;
     TFunction<void(int32 Mode)>                                         SetActivationModeFn;
     TFunction<void(FName FilterType, FName Mode, bool bOneShot, float Threshold, float CapValue)>

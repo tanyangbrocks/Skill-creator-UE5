@@ -86,6 +86,7 @@ namespace
         case EOpCode::EntitySelf:             Out = EBlockType::EntitySelf;             return true;
         case EOpCode::QueryProjectileCount:   Out = EBlockType::QueryProjectileCount;   return true;
         case EOpCode::ReadStatusEvent:        Out = EBlockType::ReadStatusEvent;        return true;
+        case EOpCode::ReadRune:               Out = EBlockType::ReadRune;               return true;
         case EOpCode::VecFacingFromEntityVar: Out = EBlockType::VecFacingFromEntityVar; return true;
         case EOpCode::MoveSelfTo:        Out = EBlockType::MoveSelfTo;        return true;
         case EOpCode::ApplyStatus:       Out = EBlockType::ApplyStatus;       return true;
