@@ -3,6 +3,7 @@
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
 #include "UCharacterAnimInstance.h"
+#include "HAL/IConsoleManager.h"
 #include "EmotionHooks.h"
 #include "ActivityHooks.h"
 #include "UWeatherSubsystem.h"
@@ -660,6 +661,8 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         if (bWasPunching && !bPunching) ApplyLocomotionAnim();
         bWasPunching = bPunching;
     }
+
+    UpdateBodyTurn(DeltaTime);   // 網格視覺朝向（原地轉身、移動中朝移動方向）
 
     // 揮擊收尾：出拳播完（或逾時）。動畫沒有進過判定區間＝動畫沒加通知，退回舊的瞬間判定，避免打不到人
     if (Swing.bActive)
@@ -3247,6 +3250,117 @@ void ASkillCreatorCharacter::PerformHeavyAttackInstant()
             ApplyMeleeKnockback(E, Knockback::HeavyAttackP);                  // 重攻擊擊退 5 格
             OnAttackHit.Broadcast(EAttackType::Heavy, E);
         }
+    }
+}
+
+// ── 身體轉向（第三人稱）──
+// 事實（2027-01-02 用 Blender 量 Mixamo 轉身動作）：Turn90Left／Right 與 Quick180Turn 的動畫本身會把身體轉 ∓90／180 度、髖部位移只有 0.1 公尺；
+// 走、跑動畫不轉。所以動畫播放期間，畫面上的朝向＝網格朝向＋動畫自帶的旋轉；動畫結束那一刻，動畫的旋轉會消失，
+// 必須同時把同樣的角度加進網格朝向，畫面才不會彈回去（淡出階段用混合權重補：補的量＝Δ×(1−權重)）。
+namespace
+{
+    TAutoConsoleVariable<int32> CVarBodyTurn(TEXT("Anim.BodyTurn"), 1, TEXT("第三人稱網格視覺朝向與鏡頭脫鉤（原地轉身、移動中朝移動方向）。1＝開、0＝關（網格永遠朝鏡頭）"));
+    TAutoConsoleVariable<float> CVarBodyTurnThreshold(TEXT("Anim.BodyTurnThreshold"), 70.f, TEXT("站著轉鏡頭時，身體偏離鏡頭超過幾度才原地轉身（度）"));
+    TAutoConsoleVariable<float> CVarBodyTurnMoveRate(TEXT("Anim.BodyTurnMoveRate"), 540.f, TEXT("走動時網格轉向移動方向的速度（度／秒）"));
+    bool IsTurnActionId(FName A) { return A == TEXT("turn_left_90") || A == TEXT("turn_right_90") || A == TEXT("turn_180"); }
+}
+
+void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
+{
+    USkeletalMeshComponent* M = GetMesh();
+    if (!M) return;
+    UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(M->GetAnimInstance());
+    const float ActorYaw = GetActorRotation().Yaw;
+    const float YawDelta = bBodyHaveLastYaw ? FRotator::NormalizeAxis(ActorYaw - BodyLastActorYaw) : 0.f;
+    BodyLastActorYaw = ActorYaw; bBodyHaveLastYaw = true;
+    if (!IsAlive() || bSleeping) return;   // 死亡、睡覺：維持原樣
+
+    const bool bEnabled = CVarBodyTurn.GetValueOnGameThread() != 0 && bUsingAnimBP && AI && CameraMode == ECameraMode::ThirdPerson;
+    if (!bEnabled)
+    {
+        if (BodyTurn.bActive && AI) AI->StopAction(BodyTurn.Action, 0.f);
+        BodyTurn = FBodyTurn();
+        if (!FMath::IsNearlyZero(BodyYawOffset)) { BodyYawOffset = 0.f; M->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); }
+        return;
+    }
+
+    BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset - YawDelta);   // 鏡頭（Actor）轉了，身體留在原地，所以偏移反向加
+
+    const FVector V = GetVelocity();
+    const float Speed = FVector(V.X, V.Y, 0.f).Size();
+    const bool bMoving = Speed > 30.f;
+    const float VelYaw = bMoving ? FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) - ActorYaw) : 0.f;   // 移動方向相對鏡頭
+    const bool bGrounded = GetCharacterMovement() && !GetCharacterMovement()->IsFalling();
+    // 這些情況身體一律面向鏡頭：攻擊蓄力、揮擊、防禦、正在播其他動作（施法、受擊、吃喝、採掘…）
+    const bool bFront = IsGuarding() || bChargingAttack || Swing.bActive || (AI->bActionPlaying && !IsTurnActionId(AI->CurrentAction));
+    const float Thresh = CVarBodyTurnThreshold.GetValueOnGameThread();
+    auto Approach = [&](float Target, float Rate)
+    {
+        const float D = FRotator::NormalizeAxis(Target - BodyYawOffset);
+        BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset + FMath::Clamp(D, -Rate * Dt, Rate * Dt));
+    };
+
+    FName State = TEXT("idle");
+    float Comp = 0.f;   // 轉身動作淡出時補上的角度
+    if (BodyTurn.bActive)
+    {
+        State = TEXT("turning");
+        if (bMoving || bFront || !bGrounded)   // 被打斷：動畫轉到哪、網格就補到哪，然後立刻停掉動畫
+        {
+            const float Ratio = AI->GetActionPositionRatio();
+            BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset + BodyTurn.DeltaDeg * Ratio);
+            UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 轉身被打斷 動作=%s 進度=%.2f 移動=%d 面向鏡頭=%d 落地=%d → 偏移改為 %.1f"),
+                *BodyTurn.Action.ToString(), Ratio, bMoving, bFront, bGrounded, BodyYawOffset);
+            AI->StopAction(BodyTurn.Action, 0.f);
+            BodyTurn = FBodyTurn();
+            State = TEXT("turn_cancelled");
+        }
+        else if (!AI->IsActionPlaying(BodyTurn.Action))   // 播完：動畫的旋轉消失，同一刻加進網格朝向
+        {
+            BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset + BodyTurn.DeltaDeg);
+            UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 轉身完成 動作=%s 補 %.0f 度 → 偏移 %.1f（理想接近 0）"), *BodyTurn.Action.ToString(), BodyTurn.DeltaDeg, BodyYawOffset);
+            BodyTurn = FBodyTurn();
+            State = TEXT("turn_done");
+        }
+        else if (AI->GetActionPositionRatio() > 0.5f)   // 淡出階段：動畫的旋轉隨權重消失，網格補上同樣的量，畫面朝向連續
+            Comp = BodyTurn.DeltaDeg * (1.f - AI->GetActionBlendWeight());
+    }
+    if (!BodyTurn.bActive)
+    {
+        if (bFront)            { State = TEXT("front");  Approach(0.f, 1440.f); }
+        else if (bMoving)      { State = TEXT("moving"); Approach(VelYaw, CVarBodyTurnMoveRate.GetValueOnGameThread()); }
+        else if (bGrounded && FMath::Abs(BodyYawOffset) > Thresh)   // 站著、鏡頭轉太多：原地轉身
+        {
+            // 三個動作的身體自帶旋轉（UE 偏航，正＝向右）：左 90＝−90、右 90＝+90、180＝+180；挑轉完後剩餘偏移最小的
+            struct FCand { const TCHAR* Id; float D; };
+            static const FCand Cands[] = { { TEXT("turn_left_90"), -90.f }, { TEXT("turn_right_90"), 90.f }, { TEXT("turn_180"), 180.f } };
+            const FCand* Best = nullptr; float BestErr = 1e9f;
+            for (const FCand& C : Cands)
+            {
+                if (!AI->HasAnimFor(C.Id)) continue;
+                const float Err = FMath::Abs(FRotator::NormalizeAxis(BodyYawOffset + C.D));
+                if (Err < BestErr) { BestErr = Err; Best = &C; }
+            }
+            if (Best && AI->PlayAction(Best->Id))
+            {
+                BodyTurn.bActive = true; BodyTurn.Action = Best->Id; BodyTurn.DeltaDeg = Best->D;
+                State = TEXT("turn_start");
+                UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), *Best->Id.ToString(), Best->D, BodyYawOffset, BestErr);
+            }
+            else { State = TEXT("idle_noanim"); Approach(0.f, 360.f); }   // 沒有轉身動畫（或登記表還沒有）：直接平滑轉回
+        }
+    }
+    M->SetRelativeRotation(FRotator(0.f, -90.f + BodyYawOffset + Comp, 0.f));
+
+    // 診斷：狀態改變或每秒一次（只在偏移不為 0 或狀態不是 idle 時）
+    const double Now = FPlatformTime::Seconds();
+    if (State != BodyDiagState || (Now - BodyDiagLast > 1.0 && (State != TEXT("idle") || !FMath::IsNearlyZero(BodyYawOffset, 0.5f))))
+    {
+        BodyDiagState = State; BodyDiagLast = Now;
+        UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 狀態=%s 偏移=%.1f 補償=%.1f Actor偏航=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d 落地=%d 轉身動作=%s 進度=%.2f 權重=%.2f 動畫=左%d右%d180_%d 門檻=%.0f"),
+            *State.ToString(), BodyYawOffset, Comp, ActorYaw, Speed, VelYaw, bFront, bGrounded,
+            *BodyTurn.Action.ToString(), AI->GetActionPositionRatio(), AI->GetActionBlendWeight(),
+            AI->HasAnimFor(TEXT("turn_left_90")), AI->HasAnimFor(TEXT("turn_right_90")), AI->HasAnimFor(TEXT("turn_180")), Thresh);
     }
 }
 

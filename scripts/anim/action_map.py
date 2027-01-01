@@ -29,7 +29,7 @@ G.append(("01_移動", "動畫藍圖的移動狀態機：待機、走、跑、�
     S("loco_run_strafe", "跑步側移", "abp", "ok", ["Run Left", "Run Right", "Jog Strafe Left", "Jog Strafe Right"]),
     S("loco_fastrun", "超速跑（SpeedRatio≈4，Z 長按）", "abp", "ok", ["Fast Run", "Sprint", "Two Cycle Sprint", "Sprint Forward"]),
     S("loco_start_stop", "起步與煞車（走、跑）", "abp", "ok", ["Start Walking", "Stop Walking", "Idle To Running", "Run To Stop", "Walk To Stop", "Idle To Sprint"]),
-    S("loco_turn", "原地轉向", "abp", "ok", ["Turn 90 Left", "Turn 90 Right", "Quick 180 Turn", "Standing Turn 90 Left", "Standing Turn 90 Right"]),
+    S("loco_turn", "原地轉向", "abp", "ok", ["Turn 90 Left", "Turn 90 Right", "Quick 180 Turn", "Standing Turn 90 Left", "Standing Turn 90 Right"], "實際走 ActionDef：turn_left_90／turn_right_90／turn_180（ASkillCreatorCharacter::UpdateBodyTurn）；這五個動畫自己會轉身體 ±90／180 度（Blender 量過，scripts/anim/probe_turn_yaw.py）"),
     S("loco_crouch_idle", "蹲待機", "abp", "ok", ["Crouch Idle", "Crouching Idle", "Crouch Idle 01"]),
     S("loco_crouch_walk", "蹲走（前後左右）", "abp", "ok", ["Crouch Walk Forward", "Crouch Walk Back", "Crouch Walk Left", "Crouch Walk Right", "Crouched Walking"]),
     S("loco_crouch_trans", "站蹲切換", "abp", "ok", ["Stand To Crouch", "Crouch To Stand", "Crouch To Standing"]),
