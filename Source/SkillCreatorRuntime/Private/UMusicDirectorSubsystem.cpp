@@ -20,6 +20,7 @@ namespace
     const FName GNight(TEXT("Music.Grassland.Night"));
     const FName GUnderground(TEXT("Music.Underground"));
     const FName GSeasideNight(TEXT("Music.SeasideNight"));
+    const FName GSeasideDay(TEXT("Music.SeasideDay"));
     constexpr float GSeaRadiusUnits = 15.f;   // 靠海判定半徑（遊戲單位＝公尺）：周圍 8 個方向這個距離內有海就算海邊
     constexpr float GStructureDebounceSec = 2.f;
 }
@@ -54,7 +55,7 @@ FName UMusicDirectorSubsystem::GetWorldMusicId() const
     if (UGameInstance* GI = W->GetGameInstance())
         if (const UGameClockSubsystem* Clock = GI->GetSubsystem<UGameClockSubsystem>())
             if (!Clock->IsDay()) return bNearSeaStable ? GSeasideNight : GNight;
-    return GDay;
+    return bNearSeaStable ? GSeasideDay : GDay;
 }
 
 // 玩家是否在海邊：以玩家所在格為中心，本人＋8 個方向（半徑 GSeaRadiusUnits 公尺）任一點有水深就算。FWorldNoise 與 UUndergroundSubsystem 同一套建法（種子、世界高度、出生點）
