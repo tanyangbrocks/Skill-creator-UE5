@@ -2474,6 +2474,7 @@ void ASkillCreatorCharacter::OnPlace()
         UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
         ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
+        if (!Cast<ANPCCharacter>(Interactable)) PlayAction(TEXT("interact"));   // 寶箱、工作臺、床：按按鈕的動作；跟 NPC 講話不播（會變成按按鈕）
         return;
     }
     // 沒對準任何可互動目標：列出附近 NPC 的狀態，方便判斷「為什麼點不到」（座標＝UE 世界公分，也印格；X東西 Y南北 Z高）
