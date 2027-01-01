@@ -505,6 +505,7 @@ private:
         bool        bWindowSeen  = false;     // 動畫有沒有進過判定區間（沒進過＝動畫沒加通知，退回舊判定）
         bool        bInWindow    = false;
         EAttackType Type         = EAttackType::Light;
+        FName       ActionId;                 // 這次揮擊播的動作表動作（attack_light／attack_heavy／attack_air）；NAME_None＝舊的 Punch 單一動畫路線
         float       PhysAtk      = 0.f;
         float       ChargeRatio  = 0.f;       // 蓄力攻 0~1；輕攻 0
         float       Held         = 0.f;

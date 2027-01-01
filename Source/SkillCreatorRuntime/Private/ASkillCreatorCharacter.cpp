@@ -661,8 +661,14 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     // 揮擊收尾：出拳播完（或逾時）。動畫沒有進過判定區間＝動畫沒加通知，退回舊的瞬間判定，避免打不到人
     if (Swing.bActive)
     {
-        const bool bPlaying = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
-        const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 3.0;
+        bool bPlaying = false;
+        if (!Swing.ActionId.IsNone())   // 動作表路線：看這個動作還在不在播
+        {
+            const UCharacterAnimInstance* SwingAI = GetMesh() ? Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+            bPlaying = SwingAI && SwingAI->IsActionPlaying(Swing.ActionId);
+        }
+        else bPlaying = IsPunchAnimPlaying(GetMesh(), Anim_Punch);
+        const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 5.0;   // 空中攻擊動畫長 3.8 秒，逾時放寬到 5 秒
         if (!bPlaying || bTimeout)
         {
             UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊結束 windowSeen=%d timeout=%d hits=%d"), Swing.bWindowSeen, bTimeout, Swing.HitActors.Num());
@@ -2918,7 +2924,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
 // 傷害公式與擊退跟舊的 ReleaseAttack 相同，只是改在動畫判定區間內、手骨球掃到敵人時才結算。
 bool ASkillCreatorCharacter::TryBeginSwing(float Held)
 {
-    if (!IsAlive() || !CachedEnemyMgr || !Anim_Punch || !GetMesh()) return false;
+    if (!IsAlive() || !CachedEnemyMgr || !GetMesh()) return false;
     const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
     const float AtkMult  = (!AW.IsEmpty() && FItemRegistry::Get(AW.ItemId).bIsWeapon) ? FItemRegistry::Get(AW.ItemId).AtkMult : 1.f;
 
@@ -2937,10 +2943,23 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held)
         Swing.ChargeRatio = FMath::Clamp((Held - LightAttackMaxCharge) / (MaxChargeTime - LightAttackMaxCharge), 0.f, 1.f);
         Swing.PhysAtk     = FMath::Lerp(20.f, 80.f, Swing.ChargeRatio) * AtkMult;   // 同舊蓄力攻
     }
+    // 攻擊動作統一走動作表（2027-01-02 使用者要求）：空中＝attack_air；輕攻＝attack_light；蓄力放開＝attack_heavy。
+    // 武器類別變體（例 attack_light.sword）由 PlayAction 內的 FindForWeapon 自動選。動作沒有動畫（PlayAction 回 false）才退回舊的 Punch 單一動畫。
+    // 傷害判定區間來自動畫上的通知（scripts/setup_attack_anims.py 依 asset/data/attack_anim_setup.json 自動加）；沒加通知會退回舊的瞬間判定。
+    const bool bAirborne = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
+    const FName ActId = bAirborne ? FName(TEXT("attack_air")) : (Swing.Type == EAttackType::Light ? FName(TEXT("attack_light")) : FName(TEXT("attack_heavy")));
+    if (bUsingAnimBP && PlayAction(ActId))
+    {
+        Swing.ActionId = ActId;
+        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 action=%s type=%d held=%.2f atk=%.1f charge=%.2f 空中=%d"),
+            *ActId.ToString(), static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, bAirborne ? 1 : 0);
+        return true;
+    }
+    if (!Anim_Punch) { Swing = FSwing(); return false; }
     GetMesh()->SetAnimation(Anim_Punch);
     GetMesh()->SetPosition(0.f, false);
     GetMesh()->Play(false);
-    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f"),
+    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f（舊的 Punch 路線）"),
         static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, Anim_Punch->GetPlayLength());
     return true;
 }
