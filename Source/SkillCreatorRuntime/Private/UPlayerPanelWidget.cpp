@@ -106,7 +106,7 @@ void UPlayerPanelWidget::BuildLayout()
                 auto MY = [](float v) { return PanelT + (v - 16.9f) / 954.3f * (PanelB - PanelT); };
                 Wp->SetVisibility(ESlateVisibility::HitTestInvisible);
                 Wp->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.9f));
-                Root->AddChild(Wp); NonStatsGeo.Add(Wp);
+                Root->AddChild(Wp); NonStatsGeo.Add(Wp);   // bind-ok: T 面板整頁裝飾，錨點用面板座標比例換算，面板本身不被 HUD 版面重排；背景層不需跟隨元件
                 if (auto* WS = Cast<UCanvasPanelSlot>(Wp->Slot)) { WS->SetAnchors(FAnchors(MX(990.f), MY(-18.f), MX(1470.f), MY(100.f))); WS->SetOffsets(FMargin(0.f)); WS->SetZOrder(2); }
             }
         }
@@ -121,7 +121,7 @@ void UPlayerPanelWidget::BuildLayout()
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(W, H));
                 if (!Im) return;
                 Im->SetVisibility(ESlateVisibility::HitTestInvisible);
-                Root->AddChild(Im); if (bPage0) Page0Geo.Add(Im);
+                Root->AddChild(Im); if (bPage0) Page0Geo.Add(Im);   // bind-ok: T 面板整頁裝飾，錨點用面板座標比例換算，面板本身不被 HUD 版面重排；背景層不需跟隨元件
                 if (auto* S = Cast<UCanvasPanelSlot>(Im->Slot))
                 {   // 全屏後面板邊緣就是螢幕邊緣：示意圖裡伸出框外的墨帶要整塊收進螢幕內（保持大小、貼齊邊），不被切掉（使用者 2026-12-31：底部雲紋跑版）
                     float L = MX(X), T = MY(Y), R = MX(X + W), B = MY(Y + H);
@@ -140,7 +140,7 @@ void UPlayerPanelWidget::BuildLayout()
                 FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(1552.f, 962.f);
                 B.Margin = FMargin(40.f / 1552.f, 40.f / 962.f, 40.f / 1552.f, 40.f / 962.f); B.SetResourceObject(Edge);
                 E->SetBrush(B); E->SetVisibility(ESlateVisibility::HitTestInvisible);
-                Root->AddChild(E);
+                Root->AddChild(E);   // bind-ok: T 面板整頁裝飾，錨點用面板座標比例換算，面板本身不被 HUD 版面重排；背景層不需跟隨元件
                 if (auto* S = Cast<UCanvasPanelSlot>(E->Slot)) { S->SetAnchors(FAnchors(MX(19.f), MY(13.f), MX(19.f + 1552.f), MY(13.f + 962.f))); S->SetOffsets(FMargin(0.f)); S->SetZOrder(3); }
             }
         }
@@ -169,7 +169,7 @@ void UPlayerPanelWidget::BuildLayout()
                 if (UImage* Fog = UiStyle::TexImage(WidgetTree, F.Key, FVector2D(F.W, F.H)))
                 {
                     Fog->SetVisibility(ESlateVisibility::HitTestInvisible); Fog->SetRenderOpacity(F.Op);
-                    Root->AddChild(Fog); Page0Geo.Add(Fog);
+                    Root->AddChild(Fog); Page0Geo.Add(Fog);   // bind-ok: T 面板整頁裝飾，錨點用面板座標比例換算，面板本身不被 HUD 版面重排；背景層不需跟隨元件
                     if (auto* S = Cast<UCanvasPanelSlot>(Fog->Slot)) { S->SetAnchors(RefRect(F.X, F.Y, F.W, F.H)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
                 }
         }

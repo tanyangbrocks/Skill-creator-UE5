@@ -484,12 +484,12 @@ void UPlayerHUDWidget::BuildSurvivalBars(UCanvasPanel* Root)
                 SurvivalMIDs.Add(MID);
                 UImage* Bar = WidgetTree->ConstructWidget<UImage>();
                 Bar->SetBrush(UiStyle::ImageBrush(MID, FVector2D(HoleW[i] * Scale, HoleH * Scale)));
-                Root->AddChild(Bar);
+                Root->AddChild(Bar);   // bind-ok: 條與框用同一組常數（孔位、Scale、邊距）一次建立，都釘在左下角，互相不會錯位；HUD 版面重排不移動這組
                 PinBL(Bar, { OriginX + HoleX[i] * Scale, OriginTopY + HoleY * Scale }, { HoleW[i] * Scale, HoleH * Scale });
             }
             UImage* Frame = WidgetTree->ConstructWidget<UImage>();
             Frame->SetBrush(UiStyle::ImageBrush(FrameTex, FVector2D(DispW, DispH)));
-            Root->AddChild(Frame);
+            Root->AddChild(Frame);   // bind-ok: 條與框用同一組常數（孔位、Scale、邊距）一次建立，都釘在左下角，互相不會錯位；HUD 版面重排不移動這組
             PinBL(Frame, { OriginX, OriginTopY }, { DispW, DispH });
             SurvivalValLabels.Reserve(5);
             for (int32 i = 0; i < 5; ++i)
