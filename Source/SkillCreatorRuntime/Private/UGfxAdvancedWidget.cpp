@@ -17,8 +17,8 @@
 namespace
 {
     TWeakObjectPtr<UGfxAdvancedWidget> GOpen;
-    const FLinearColor Ink(0.92f, 0.90f, 0.86f);
-    const FLinearColor Dim(0.62f, 0.60f, 0.58f);
+    const FLinearColor GfxInk(0.92f, 0.90f, 0.86f);
+    const FLinearColor GfxDim(0.62f, 0.60f, 0.58f);
 }
 
 UGfxAdvancedWidget* UGfxAdvancedWidget::Open(APlayerController* PC, TFunction<void()> OnClosed)
@@ -61,7 +61,7 @@ void UGfxAdvancedWidget::NativeOnInitialized()
     };
 
     AddText(Col, TEXT("進階畫面選項"), 20, FLinearColor(1.f, 0.78f, 0.45f), FMargin(0.f, 0.f, 0.f, 4.f));
-    AddText(Col, TEXT("每一項可單獨開關。沒動過的項目照「低／中／高」預設檔處理；動過的項目以你的設定為準。按畫面設定裡的預設檔按鈕會清掉全部自訂。"), 12, Dim, FMargin(0.f, 0.f, 0.f, 6.f));
+    AddText(Col, TEXT("每一項可單獨開關。沒動過的項目照「低／中／高」預設檔處理；動過的項目以你的設定為準。按畫面設定裡的預設檔按鈕會清掉全部自訂。"), 12, GfxDim, FMargin(0.f, 0.f, 0.f, 6.f));
     SummaryText = AddText(Col, TEXT(""), 13, FLinearColor(0.6f, 0.85f, 1.f), FMargin(0.f, 0.f, 0.f, 8.f));
 
     auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
@@ -80,12 +80,12 @@ void UGfxAdvancedWidget::NativeOnInitialized()
         auto* Cb = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass());
         auto* Lbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
         Lbl->SetText(FText::FromString(O.Label));
-        Lbl->SetColorAndOpacity(FSlateColor(Ink));
+        Lbl->SetColorAndOpacity(FSlateColor(GfxInk));
         FSlateFontInfo F = Lbl->GetFont(); F.Size = 14; Lbl->SetFont(F);
         Cb->SetContent(Lbl);
         Cb->OnCheckStateChanged.AddDynamic(this, &UGfxAdvancedWidget::OnAnyToggled);
         if (UVerticalBoxSlot* S = Cast<UVerticalBoxSlot>(List->AddChild(Cb))) S->SetPadding(FMargin(8.f, 3.f, 0.f, 0.f));
-        AddText(List, O.Desc, 11, Dim, FMargin(34.f, 0.f, 12.f, 2.f));
+        AddText(List, O.Desc, 11, GfxDim, FMargin(34.f, 0.f, 12.f, 2.f));
         FRow R; R.Id = FName(O.Id); R.Check = Cb; Rows.Add(R);
         CheckObjs.Add(Cb);
     }
