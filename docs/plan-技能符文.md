@@ -127,6 +127,8 @@
 
 - **R4 再追加三**（2027-01-01，已寫未編譯）：**查證結果：專案原本沒有連擊計數器**（設定-技能符文寫的「連擊系統已有」不實）。只有 `FCharacterStats` 的二／三連擊率、抗連擊率（機率），以及積木「讀取連擊數」＝本次技能命中的圖騰數（`ExecutionLoop` `comboCount`＝`HitTotems.Num()`，不是時間窗連擊）。現新增 `UCombatStateSubsystem::ComboCount`（玩家每次有效命中＋1；`ComboWindowSeconds`＝3 秒沒再命中歸零；`bComboBreakOnHurt`＝被打是否中斷，預設否）與 `rune_combo` 提供者。**待你決定**：視窗長度、被打是否中斷、積木「讀取連擊數」是否改讀這個真連擊、NPC／敵人是否也要連擊。**仍沒有提供者（2 個）**：實體標記、本技能能量類別。
 
+- **R4 再追加四**（2027-01-01，已寫未編譯）：連擊改為 per-entity 追蹤器（`FComboTracker`，綁戰鬥傷害管線，玩家／敵人／NPC 都有；視窗最多 3 秒、被打中斷），並新增 3 個符文：打擊間隔（秒）、準拍打擊（條件）、連續準拍數——符文共 36 個。細節見 `docs/plan-連擊系統.md`。
+
 ## 十一、接下來
 1. **電腦端**：關 Editor → 一般 Build（改了多個 `.h`）→ 跑 `AbilitySystem.Rune.*`、`SkillCreatorRuntime.Rune.Providers`、`SkillEditorUI.Rune.*`，以及既有的 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有被改壞；開面板看「分析」頁籤。
 2. **遊戲內實測**：拖出「任意實體距離我 < 5 → 虛空擊」與「任意實體進入某座標 → 該座標爆炸」兩個範例（驗收 2）；實測眼前敵人的射線起點、準心命中點、鎖定目標、`Activity.Log` 與「實體行為」符文。

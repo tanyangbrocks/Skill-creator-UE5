@@ -162,13 +162,38 @@ namespace
         return FRuneValue::Vec(SpellHost::GridToVec(WorldScale::WorldToTile(Pt, H)));
     }
 
-    // 連擊數：玩家的命中連擊（UCombatStateSubsystem::ComboCount）；目前只有玩家有，其他實體讀到 0
-    FRuneValue ComboNum(const FRuneQuery&, const FSpellHostEnv& Env)
+    // 連擊系列（UCombatStateSubsystem 的 per-entity 追蹤器）：讀「施法者自己」的連擊；玩家、敵人、NPC 都有
+    const Combo::FComboTracker* OwnCombo(const FSpellHostEnv& Env, const UCombatStateSubsystem*& OutSub)
     {
+        OutSub = nullptr;
         UWorld* W = Env.World.Get();
         UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
-        const UCombatStateSubsystem* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
-        return FRuneValue::Num(Sub ? Sub->ComboCount : 0);
+        ISpellCasterHost* Host = Env.GetHost();
+        OutSub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
+        if (!OutSub || !Host) return nullptr;
+        const IElementalTarget* T = Host->HostCombatant().AsElementalTarget();
+        return T ? OutSub->FindCombo(T->GetEntityId()) : nullptr;
+    }
+    FRuneValue ComboNum(const FRuneQuery&, const FSpellHostEnv& Env)
+    {
+        const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
+        return FRuneValue::Num(T ? T->CountAt(Sub->ComboNow()) : 0);
+    }
+    FRuneValue ComboGap(const FRuneQuery&, const FSpellHostEnv& Env)
+    {
+        const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
+        return FRuneValue::Num(T ? T->LastGapAt(Sub->ComboNow()) : 0.f);
+    }
+    // Num1＝BPM、Num2＝容許誤差（%）
+    FRuneValue OnBeat(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
+        return FRuneValue::Bool(T && T->LastOnBeat(Sub->ComboNow(), Q.Num1, Q.Num2));
+    }
+    FRuneValue BeatStreak(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
+        return FRuneValue::Num(T ? T->BeatStreakAt(Sub->ComboNow(), Q.Num1, Q.Num2) : 0);
     }
 
     const UGameClockSubsystem* ClockOf(const FSpellHostEnv& Env)
@@ -329,7 +354,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
     }
 }
 

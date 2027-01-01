@@ -99,6 +99,8 @@ namespace SkEd
 			{ "rune_emotion", "情緒值", 'n', "emotion", "" },
 			{ "rune_energy", "能量剩餘", 'n', "energy_class", "energy_class" },
 			{ "rune_combo", "連擊數", 'n', "", "" },
+			{ "rune_combo_gap", "打擊間隔（秒）", 'n', "", "" },
+			{ "rune_beat_streak", "連續準拍數", 'n', "bpm,tolerance", "" },
 			{ "rune_loop_index", "迴圈第幾輪", 'n', "", "" },
 			{ "rune_cast_time", "技能已執行秒數", 'n', "", "" },
 			{ "rune_game_time", "遊戲時間", 'n', "kind", "" },
@@ -111,6 +113,7 @@ namespace SkEd
 			{ "rune_anchor", "錨點", 'v', "", "" },
 			// 條件
 			{ "rune_flag", "狀態旗標", 'b', "subject,nth,radius,flag", "" },
+			{ "rune_on_beat", "準拍打擊", 'b', "bpm,tolerance", "" },
 			{ "rune_status", "實體狀態", 'b', "subject,nth,radius,status,mode", "status" },
 			{ "rune_weapon", "持有武器類別", 'b', "subject,nth,radius,weapon_class", "weapon_class" },
 			{ "rune_element", "身上附著元素", 'b', "subject,nth,radius,element", "element" },
@@ -314,6 +317,8 @@ namespace SkEd
 			if (Key == "nth") { Kind = RuneParamKind::Number; Label = "第幾近（0 最近）"; return true; }
 			if (Key == "radius") { Kind = RuneParamKind::Number; Label = "半徑（格）"; return true; }
 			if (Key == "max_dist") { Kind = RuneParamKind::Number; Label = "最大距離（格）"; return true; }
+			if (Key == "bpm") { Kind = RuneParamKind::Number; Label = "每分鐘拍數（BPM）"; return true; }
+			if (Key == "tolerance") { Kind = RuneParamKind::Number; Label = "容許誤差（%）"; return true; }
 			if (Key == "min") { Kind = RuneParamKind::Number; Label = "最小"; return true; }
 			if (Key == "max") { Kind = RuneParamKind::Number; Label = "最大"; return true; }
 			Kind = RuneParamKind::Text;
@@ -354,7 +359,7 @@ namespace SkEd
 			}
 			else if (Kind == RuneParamKind::Number)
 			{
-				P[Key] = Key == "radius" ? "10" : Key == "max_dist" ? "30" : Key == "max" ? "1" : "0";
+				P[Key] = Key == "radius" ? "10" : Key == "max_dist" ? "30" : Key == "max" ? "1" : Key == "bpm" ? "120" : Key == "tolerance" ? "15" : "0";
 			}
 		}
 		return P;

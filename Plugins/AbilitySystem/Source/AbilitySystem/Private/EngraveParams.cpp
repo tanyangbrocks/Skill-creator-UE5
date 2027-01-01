@@ -194,6 +194,11 @@ namespace
             S.Defs.Add(MakePoints(TEXT("持續秒數"), 1.f, 600.f, 5.f));
             T.Add(TEXT("green_damage_immunity"), MoveTemp(S));
         }
+        {   // 返還MP（綠，2027-01-01）：技能結算時，把這次施放花掉的 MP 的 X% 還給施法者。X 範圍 1～50、預設 20（我補的上限，待確認）
+            FEngraveParamSet S;
+            S.Defs.Add(MakeNum(TEXT("percent"), TEXT("返還（%）"), 1.f, 50.f, 20.f));
+            T.Add(TEXT("green_mp_refund"), MoveTemp(S));
+        }
         {   // 技能無效化（紅，連鎖用）：範圍；沒有點數欄
             FEngraveParamSet S;
             S.Defs.Add(MakeMenu(TEXT("scope"), TEXT("範圍"), {

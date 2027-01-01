@@ -68,7 +68,7 @@ bool FRuneTest_Registry::RunTest(const FString&)
             TestTrue(*FString::Printf(TEXT("符文 %s 的插槽 %s 不是 Typed"), *D.Id.ToString(), *S.Name.ToString()), S.Kind != ESlotKind::Typed);
         TestFalse(*FString::Printf(TEXT("符文 %s 不是舊刻印"), *D.Id.ToString()), D.bLegacy);
     }
-    TestEqual(TEXT("符文共 33 個（原型 5＋新增 28）"), Count, 33);
+    TestEqual(TEXT("符文共 36 個（原型 5＋新增 28＋連擊節拍 3）"), Count, 36);
     for (const TCHAR* Old : { TEXT("self_entity"), TEXT("nearest_enemy"), TEXT("entity_prop"), TEXT("near_count"), TEXT("near_projectile_count"), TEXT("status_event") })
     {
         const FEngraveDef* D = FEngraveRegistry::Find(RN(Old));

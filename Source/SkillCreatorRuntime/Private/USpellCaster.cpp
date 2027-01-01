@@ -356,6 +356,8 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
     for (const FSpellMods::FHeal& H : Fx.Heals) ApplyHeal(H.Kind, H.Amount);
     for (const FSpellMods::FHeal& H : Fx.Hots)  ScheduleHot(H, Fx.HotDuration, Fx.HotInterval);
     ApplyGlobalEngravings(Spell);
+    if (Fx.MpRefundPct > 0.f && TotalMpCost > 0.f)   // 返還MP：結算時還 X%（被無效化或打斷的技能走不到這裡，不會返還）
+        if (ISpellCasterHost* RH = GetHost()) RH->HostRefundMana(TotalMpCost * Fx.MpRefundPct / 100.f);
     if (!Fx.Immunities.IsEmpty())   // 免疫異常狀態：結算時給施法者自己
         if (ISpellCasterHost* H = GetHost())
             if (USpecialStatusComponent* Own = H->HostCombatant().GetSpecialStatusComp())
@@ -900,6 +902,11 @@ USpellCaster::FSpellMods USpellCaster::ReadMods(const FSpellSlot& Slot)
         else if (Id == "blast_huge")  M.ExplosionTier = FMath::Max(M.ExplosionTier, 3);
         else if (Id == "green_destroy_terrain") M.bDestroyTerrain = true;               // 〔可破壞地形〕
         else if (Id == "green_zone_resist") M.ZoneResistSec = FMath::Max(M.ZoneResistSec, FMath::Max(1.f, E.CalculateEffect()));
+        else if (Id == "green_mp_refund")
+        {
+            if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))
+                M.MpRefundPct = FMath::Min(50.f, M.MpRefundPct + FMath::Clamp(FEngraveParams::GetNumber(*PS, E.Params, TEXT("percent")), 0.f, 50.f));
+        }
         else if (Id == "green_explosion_guard")
         {
             if (const FEngraveParamSet* PS = FEngraveParams::Find(Id))

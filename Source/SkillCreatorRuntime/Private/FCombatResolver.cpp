@@ -1,4 +1,6 @@
 #include "FCombatResolver.h"
+#include "UCombatStateSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "MaterialRegistry.h"
 #include "ICombatant.h"
 #include "ElementCounter.h"
@@ -46,6 +48,15 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
     if (Final <= 0.f) return;
     UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    // 連擊（2027-01-01，docs/plan-連擊系統.md）：受害者被打中斷連擊；攻擊者（已知且與受害者敵對）登記一次打擊
+    if (W) if (UGameInstance* CGI = W->GetGameInstance()) if (UCombatStateSubsystem* Cs = CGI->GetSubsystem<UCombatStateSubsystem>())
+    {
+        if (IElementalTarget* TT = T.AsElementalTarget()) Cs->RegisterComboHurt(TT->GetEntityId());
+        if (SourceActor && Reg)
+            if (ICombatant* Src = Reg->FindByActor(SourceActor))
+                if (Src != &T && Src->IsHostileTo(T))
+                    if (IElementalTarget* ST = Src->AsElementalTarget()) Cs->RegisterComboHit(ST->GetEntityId());
+    }
     // 情緒事件（2026-12-31，docs/設定-情緒系統.md）：受傷（依占最大生命的比例分一般／重擊）、死亡時附近同伴難過、擊殺者高興
     if (AActor* TA = T.AsActor())
         if (UEmotionComponent* Em = TA->FindComponentByClass<UEmotionComponent>())

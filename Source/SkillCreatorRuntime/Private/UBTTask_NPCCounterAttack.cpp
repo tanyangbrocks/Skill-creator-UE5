@@ -10,6 +10,8 @@
 #include "MaterialType.h"
 #include "EngineUtils.h"
 #include "ActivityHooks.h"
+#include "UCombatStateSubsystem.h"
+#include "Engine/GameInstance.h"
 
 UBTTask_NPCCounterAttack::UBTTask_NPCCounterAttack()
 {
@@ -45,7 +47,9 @@ EBTNodeResult::Type UBTTask_NPCCounterAttack::ExecuteTask(UBehaviorTreeComponent
     if (Dist <= AttackRangeTiles)
     {
         ActivityHooks::Emit(NPC, TEXT("attack_melee"), Player);   // 實體行為事件：NPC 反擊出招
-        Player->TakeDirectDamage(NPC->Stats.Power);
+        Player->TakeDirectDamage(NPC->Stats.Power);   // 直接扣血不走傷害管線，連擊在這裡手動登記（攻擊者＋玩家被打）
+        if (UWorld* CW = NPC->GetWorld()) if (UGameInstance* CGI = CW->GetGameInstance()) if (UCombatStateSubsystem* Cs = CGI->GetSubsystem<UCombatStateSubsystem>())
+            if (NPC->AsElementalTarget()) Cs->RegisterComboHit(NPC->AsElementalTarget()->GetEntityId());
         return EBTNodeResult::Succeeded;
     }
 
