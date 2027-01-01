@@ -1,4 +1,5 @@
 #include "SkEdExprEdit.h"
+#include "SkEdRunes.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -14,14 +15,14 @@ namespace SkEd
 			const char* Label;
 			char OutType;
 		};
-		// 與網頁原型的 CALC 相同順序（外加「數字」與「自己／第 N 近的敵人」）
+		// 與網頁原型的 CALC 相同順序（外加「數字」）。2026-01-01：自己／最近敵人的屬性、附近數量、狀態事件、實體對象改由「符文」提供，
+		// 不再列在選單裡（舊鍵 st／eattr／nen／npr／self／nearest 仍可由 MakeExprByKey 建立，讀舊檔用）；符文在 ChoicesFor 裡動態加入。
 		const CalcEntry Calc[] = {
-			{ "cmp", "比較", 'b' }, { "logic", "邏輯運算", 'b' }, { "hurt", "本幀受到傷害", 'b' }, { "st", "狀態剛施加／解除", 'b' },
+			{ "cmp", "比較", 'b' }, { "logic", "邏輯運算", 'b' }, { "hurt", "本幀受到傷害", 'b' },
 			{ "const", "數字", 'n' },
-			{ "eattr", "實體屬性", 'n' }, { "bin", "四則運算", 'm' }, { "dist", "距離", 'n' }, { "comp", "座標分量", 'n' }, { "var", "取變數", 'n' },
-			{ "nen", "附近敵人數量", 'n' }, { "npr", "附近投射物數量", 'n' }, { "gen", "目前世代", 'n' },
+			{ "bin", "四則運算", 'm' }, { "dist", "距離", 'n' }, { "comp", "座標分量", 'n' }, { "var", "取變數", 'n' },
+			{ "gen", "目前世代", 'n' },
 			{ "coord", "座標", 'v' }, { "epos", "實體位置", 'v' },
-			{ "self", "自己", 'e' }, { "nearest", "第 N 近的敵人", 'e' },
 		};
 
 		std::string FormatNumber(double Value)
@@ -58,6 +59,20 @@ namespace SkEd
 			C.bConvert = !bExact;
 			(bExact ? Exact : Converted).push_back(C);
 		}
+		// 符文（key＝"rune:<Id>"）
+		for (const RuneInfo& R : AllRunes())
+		{
+			if (!Accepts(SlotType, R.Type) || (SlotType == 'm' && R.Type == 'b'))
+			{
+				continue;
+			}
+			ExprChoice C;
+			C.Key = std::string("rune:") + R.Id;
+			C.Label = R.Name;
+			C.OutType = R.Type;
+			C.bConvert = R.Type != SlotType && !(SlotType == 'm');
+			(C.bConvert ? Converted : Exact).push_back(C);
+		}
 		Exact.insert(Exact.end(), Converted.begin(), Converted.end());
 		return Exact;
 	}
@@ -81,6 +96,11 @@ namespace SkEd
 		if (Key == "epos") return MakeExpr("epos");
 		if (Key == "self") return MakeSelfEntity();
 		if (Key == "nearest") return MakeNearestEntity(0, 10.0);
+		if (Key.rfind("rune:", 0) == 0)
+		{
+			const std::string Id = Key.substr(5);
+			return FindRune(Id) ? MakeRune(Id, RuneDefaults(Id)) : nullptr;
+		}
 		return nullptr;
 	}
 
@@ -102,6 +122,7 @@ namespace SkEd
 		if (K == "near") return "附近數量";
 		if (K == "coord") return "座標";
 		if (K == "epos") return "實體位置";
+		if (K == "rune") { const RuneInfo* R = FindRune(X.Name); return R ? R->Name : X.Name; }
 		return K;
 	}
 
@@ -123,6 +144,17 @@ namespace SkEd
 		auto Text = [&Out](const char* Label, const std::string& V) { ExprField F; F.Kind = ExprField::EKind::Text; F.Label = Label; F.Value = V; Out.push_back(F); };
 		auto Option = [&Out](const char* Label, const std::string& V, const OptionList& Opts) { ExprField F; F.Kind = ExprField::EKind::Option; F.Label = Label; F.Value = V; F.Options = Opts; Out.push_back(F); };
 		const std::string& K = X.K;
+		if (K == "rune")
+		{
+			for (const RuneParam& P : RuneParams(X))
+			{
+				ExprField F;
+				F.Kind = P.Kind == RuneParamKind::Number ? ExprField::EKind::Number : P.Kind == RuneParamKind::Option ? ExprField::EKind::Option : ExprField::EKind::Text;
+				F.Label = P.Label; F.Value = P.Value; F.Options = P.Options;
+				Out.push_back(F);
+			}
+			return Out;
+		}
 		if (K == "const") Number("數值", X.Value);
 		else if (K == "var") Text("變數名稱", X.Name);
 		else if (K == "cmp") Option("比較", X.Op, Same({ "<", "≤", "＝", "≥", ">", "≠" }));
@@ -163,6 +195,11 @@ namespace SkEd
 			}
 		}
 		const std::string& K = X.K;
+		if (K == "rune")
+		{
+			const std::vector<RuneParam> Ps = RuneParams(X);
+			return Index < Ps.size() && SetRuneParam(X, Ps[Index].Key, Value);
+		}
 		if (K == "const") X.Value = Parsed;
 		else if (K == "var") X.Name = Value;
 		else if (K == "cmp" || K == "bin") X.Op = Value;

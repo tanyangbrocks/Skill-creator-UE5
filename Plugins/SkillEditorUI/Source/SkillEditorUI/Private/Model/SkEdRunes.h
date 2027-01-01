@@ -5,6 +5,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "SkEdExpr.h"
@@ -30,6 +31,20 @@ namespace SkEd
 	// 多值對象（友方、敵方、任意）：只能用在條件裡；編輯器先用這個判斷給提示，最後仍以引擎驗證為準
 	bool IsMultiSubject(const std::string& Subject);
 	bool RuneUsesMultiSubject(const Expr* X);
+
+	// 符文的參數欄位（給編輯器畫選單與輸入框）：依目前的參數值決定顯示哪些（選「最近敵人」才顯示第幾近、半徑）。
+	enum class RuneParamKind { Number, Text, Option };
+	struct RuneParam
+	{
+		std::string Key;                                              // 引擎插槽名（Params 的鍵）
+		std::string Label;                                            // 給玩家看
+		RuneParamKind Kind = RuneParamKind::Text;
+		std::string Value;                                            // 目前值（沒設就用預設）
+		std::vector<std::pair<std::string, std::string>> Options;     // Option：（值，顯示名稱）
+	};
+	std::vector<RuneParam> RuneParams(const Expr& X);
+	std::map<std::string, std::string> RuneDefaults(const std::string& Id);   // 新放進槽裡的預設參數（對象＝自己…）
+	bool SetRuneParam(Expr& X, const std::string& Key, const std::string& Value);   // Number 必須是數字、Option 必須在選單內；失敗回 false（不變）
 
 	// 舊種類 → 符文（能轉就轉；docs/plan-技能符文.md 第六節）。回傳新樹；轉不了的保留原樣。
 	//  attr（自己／最近敵人）→ rune_attr；selfent／nearest → rune_entity；near → rune_near_count／rune_near_projectile_count；st → rune_status（自己）

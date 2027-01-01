@@ -265,6 +265,179 @@ namespace SkEd
 
 	namespace
 	{
+		using OptList = std::vector<std::pair<std::string, std::string>>;
+
+		OptList SubjectOptions(const std::string& RuneId)
+		{
+			if (RuneId == "rune_entity")
+			{
+				return { { "self", "自己" }, { "nearest", "最近敵人" } };
+			}
+			return { { "self", "自己" }, { "nearest", "最近敵人" }, { "eye_enemy", "眼前敵人" }, { "locked", "當前鎖定目標" }, { "attacker", "攻擊者" },
+				{ "ally", "友方（任一）" }, { "enemy", "敵方（任一）" }, { "any", "任意（任一）" } };
+		}
+
+		// 這個符文的這個參數：種類、標籤、選項。回傳 false＝沒有這個參數
+		bool ParamSpec(const std::string& RuneId, const std::string& Key, RuneParamKind& Kind, std::string& Label, OptList& Opts)
+		{
+			Opts.clear();
+			if (Key == "subject" || Key == "subject_b")
+			{
+				Kind = RuneParamKind::Option; Label = Key == "subject" ? "對象" : "對象乙"; Opts = SubjectOptions(RuneId);
+				if (RuneId == "rune_same" && Key == "subject") { Label = "對象甲"; }
+				return true;
+			}
+			if (Key == "filter") { Kind = RuneParamKind::Option; Label = "對象"; Opts = { { "any", "實體" }, { "ally", "友方" }, { "enemy", "敵方" } }; return true; }
+			if (Key == "attr")
+			{
+				Kind = RuneParamKind::Option; Label = "屬性";
+				Opts = { { "hp", "血量" }, { "maxhp", "最大血量" }, { "mp", "魔力" }, { "maxmp", "最大魔力" }, { "attack", "攻擊力" }, { "defense", "防禦力" },
+					{ "speed", "移動速度" }, { "pos", "位置" }, { "facing", "面向" } };
+				return true;
+			}
+			if (Key == "emotion")
+			{
+				Kind = RuneParamKind::Option; Label = "情緒";
+				Opts = { { "joy", "喜" }, { "disgust", "厭" }, { "pleasure", "樂" }, { "sorrow", "哀" }, { "excitement", "興" }, { "fear", "懼" }, { "anger", "怒" }, { "apathy", "漠" } };
+				return true;
+			}
+			if (Key == "flag")
+			{
+				Kind = RuneParamKind::Option; Label = "旗標";
+				Opts = { { "air", "在空中" }, { "water", "在水中" }, { "ground", "在地面" }, { "day", "白天" }, { "night", "夜晚" } };
+				return true;
+			}
+			if (Key == "mode") { Kind = RuneParamKind::Option; Label = "模式"; Opts = { { "has", "持有中" }, { "applied", "剛施加" }, { "removed", "剛解除" } }; return true; }
+			if (Key == "where") { Kind = RuneParamKind::Option; Label = "位置"; Opts = { { "any", "任一" }, { "hand", "手持" }, { "bag", "背包" } }; return true; }
+			if (Key == "kind" && RuneId == "rune_game_time") { Kind = RuneParamKind::Option; Label = "種類"; Opts = { { "hour", "時（0～24）" }, { "day", "第幾天" } }; return true; }
+			if (Key == "item" && RuneId == "rune_same") { Kind = RuneParamKind::Option; Label = "比對項目"; Opts = { { "element", "元素" }, { "weapon", "武器類別" }, { "kind", "實體種類" } }; return true; }
+			if (Key == "nth") { Kind = RuneParamKind::Number; Label = "第幾近（0 最近）"; return true; }
+			if (Key == "radius") { Kind = RuneParamKind::Number; Label = "半徑（格）"; return true; }
+			if (Key == "max_dist") { Kind = RuneParamKind::Number; Label = "最大距離（格）"; return true; }
+			if (Key == "min") { Kind = RuneParamKind::Number; Label = "最小"; return true; }
+			if (Key == "max") { Kind = RuneParamKind::Number; Label = "最大"; return true; }
+			Kind = RuneParamKind::Text;
+			if (Key == "status") { Label = "狀態"; return true; }
+			if (Key == "energy_class") { Label = "能量類別"; return true; }
+			if (Key == "weapon_class") { Label = "武器類別"; return true; }
+			if (Key == "element") { Label = "元素"; return true; }
+			if (Key == "material") { Label = "材質"; return true; }
+			if (Key == "item") { Label = "物品"; return true; }
+			if (Key == "kind") { Label = "實體種類"; return true; }
+			if (Key == "action") { Label = "動作或類別"; return true; }
+			if (Key == "mark") { Label = "標記"; return true; }
+			if (Key == "name") { Label = "名稱"; return true; }
+			return false;
+		}
+	}
+
+	std::map<std::string, std::string> RuneDefaults(const std::string& Id)
+	{
+		std::map<std::string, std::string> P;
+		const RuneInfo* R = FindRune(Id);
+		if (!R)
+		{
+			return P;
+		}
+		for (const std::string& Key : Split(R->ParamOrder))
+		{
+			RuneParamKind Kind = RuneParamKind::Text;
+			std::string Label;
+			OptList Opts;
+			if (!ParamSpec(Id, Key, Kind, Label, Opts))
+			{
+				continue;
+			}
+			if (Kind == RuneParamKind::Option && !Opts.empty())
+			{
+				P[Key] = Opts.front().first;
+			}
+			else if (Kind == RuneParamKind::Number)
+			{
+				P[Key] = Key == "radius" ? "10" : Key == "max_dist" ? "30" : Key == "max" ? "1" : "0";
+			}
+		}
+		return P;
+	}
+
+	std::vector<RuneParam> RuneParams(const Expr& X)
+	{
+		std::vector<RuneParam> Out;
+		const RuneInfo* R = X.K == "rune" ? FindRune(X.Name) : nullptr;
+		if (!R)
+		{
+			return Out;
+		}
+		const std::map<std::string, std::string> Defaults = RuneDefaults(X.Name);
+		const bool bHasSubject = std::string(R->ParamOrder).rfind("subject", 0) == 0;
+		const std::string Subject = Param(&X, "subject").empty() ? std::string("self") : Param(&X, "subject");
+		for (const std::string& Key : Split(R->ParamOrder))
+		{
+			if (bHasSubject && (Key == "nth" || Key == "radius") && Subject != "nearest")
+			{
+				continue;   // 只有「最近敵人」才需要第幾近與半徑
+			}
+			RuneParam P;
+			P.Key = Key;
+			if (!ParamSpec(X.Name, Key, P.Kind, P.Label, P.Options))
+			{
+				continue;
+			}
+			const auto It = X.Params.find(Key);
+			if (It != X.Params.end())
+			{
+				P.Value = It->second;
+			}
+			else
+			{
+				const auto D = Defaults.find(Key);
+				P.Value = D == Defaults.end() ? std::string() : D->second;
+			}
+			Out.push_back(P);
+		}
+		return Out;
+	}
+
+	bool SetRuneParam(Expr& X, const std::string& Key, const std::string& Value)
+	{
+		RuneParamKind Kind = RuneParamKind::Text;
+		std::string Label;
+		OptList Opts;
+		if (X.K != "rune" || !FindRune(X.Name) || !ParamSpec(X.Name, Key, Kind, Label, Opts))
+		{
+			return false;
+		}
+		if (Kind == RuneParamKind::Option)
+		{
+			bool bFound = false;
+			for (const auto& O : Opts)
+			{
+				bFound = bFound || O.first == Value;
+			}
+			if (!bFound)
+			{
+				return false;
+			}
+			X.Params[Key] = Value;
+			return true;
+		}
+		if (Kind == RuneParamKind::Number)
+		{
+			char* End = nullptr;
+			const double V = std::strtod(Value.c_str(), &End);
+			if (Value.empty() || End == Value.c_str() || *End != '\0')
+			{
+				return false;
+			}
+			X.Params[Key] = Num(V);
+			return true;
+		}
+		X.Params[Key] = Value;
+		return true;
+	}
+
+	namespace
+	{
 		const char* AttrKeyOf(const std::string& Name)
 		{
 			if (Name == "血量") return "hp";

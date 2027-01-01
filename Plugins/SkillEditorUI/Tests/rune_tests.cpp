@@ -1,4 +1,5 @@
 #include "SkEdRunes.h"
+#include "SkEdExprEdit.h"
 #include <cstdio>
 using namespace SkEd;
 static int Fails = 0;
@@ -66,6 +67,42 @@ int main()
 		ExprPtr And = MakeExpr("and"); And->A = MakeCmp(MakeNear("敵人", 5), ">", MakeConst(0)); And->B = MakeExpr("hurt");
 		ExprPtr N7 = MigrateToRunes(And);
 		CHECK(N7->A->A->K == "rune" && N7->B->K == "hurt");
+	}
+	{   // 編輯：選單、欄位、預設值
+		ExprPtr R = MakeExprByKey("rune:rune_attr");
+		CHECK(R && R->K == "rune" && R->Params.at("subject") == "self" && R->Params.at("attr") == "hp");
+		std::vector<ExprField> F = FieldsOf(*R);
+		CHECK(F.size() == 2);   // 對象、屬性（自己時不顯示第幾近與半徑）
+		CHECK(F[0].Options.size() == 8 && F[1].Options.size() == 9);
+		CHECK(SetField(*R, 0, "nearest"));
+		F = FieldsOf(*R);
+		CHECK(F.size() == 4);   // 最近敵人：對象、第幾近、半徑、屬性
+		CHECK(SetField(*R, 1, "2") && R->Params.at("nth") == "2");
+		CHECK(!SetField(*R, 1, "abc"));
+		CHECK(SetField(*R, 3, "mp") && R->Params.at("attr") == "mp");
+		CHECK(!SetField(*R, 3, "nope"));
+		CHECK(RuneText(R.get()) == "第 3 近的敵人的魔力");
+		ExprPtr E = MakeExprByKey("rune:rune_entity");
+		CHECK(FieldsOf(*E)[0].Options.size() == 2);   // 實體對象只有自己／最近敵人
+		CHECK(KindLabel(*R) == "實體屬性");
+		CHECK(MakeExprByKey("rune:nope") == nullptr);
+		ExprPtr S = MakeExprByKey("rune:rune_status");
+		CHECK(HasHole(S.get()));
+		CHECK(SetField(*S, FieldsOf(*S).size() - 2, "burn") || SetRuneParam(*S, "status", "burn"));
+		CHECK(!HasHole(S.get()));
+	}
+	{   // 選單：各種槽能放的符文
+		std::vector<ExprChoice> Cond = ChoicesFor('b');
+		bool bHasFlag = false, bHasOld = false, bHasAttr = false;
+		for (const ExprChoice& C : Cond) { bHasFlag = bHasFlag || C.Key == "rune:rune_flag"; bHasOld = bHasOld || C.Key == "st" || C.Key == "nen"; bHasAttr = bHasAttr || C.Key == "rune:rune_attr"; }
+		CHECK(bHasFlag && !bHasOld && bHasAttr);   // 條件槽：狀態旗標是原生（非轉換），舊的不再列出，數值符文是「自動轉換」
+		std::vector<ExprChoice> Ent = ChoicesFor('e');
+		bool bEye = false; for (const ExprChoice& C : Ent) bEye = bEye || C.Key == "rune:rune_eye_enemy";
+		CHECK(bEye);
+		std::vector<ExprChoice> V = ChoicesFor('v');
+		bool bAim = false, bEnt = false; for (const ExprChoice& C : V) { bAim = bAim || C.Key == "rune:rune_aim_point"; bEnt = bEnt || (C.Key == "rune:rune_any" && C.bConvert); }
+		CHECK(bAim && bEnt);   // 座標槽收實體（自動轉換）
+		ExprPtr Old = MakeExprByKey("nen"); CHECK(Old && Old->K == "near");   // 舊鍵仍可建立
 	}
 	std::printf(Fails ? "有失敗\n" : "OK\n");
 	return Fails ? 1 : 0;

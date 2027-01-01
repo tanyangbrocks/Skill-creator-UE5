@@ -26,6 +26,7 @@
 #include "Widgets/Text/STextBlock.h"
 
 #include "Model/SkEdLayoutDoc.h"
+#include "Model/SkEdRunes.h"
 #include "Model/SkEdStyle.h"
 #include "Model/SkEdValidate.h"
 
@@ -798,13 +799,12 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	static const FCalc Operations[] = {
 		{ TEXT("cmp"), TEXT("比較"), TEXT("條件"), TEXT("calc:cmp") }, { TEXT("logic"), TEXT("邏輯運算"), TEXT("條件"), TEXT("calc:logic") },
 		{ TEXT("bin"), TEXT("四則運算"), TEXT("數值／座標"), TEXT("calc:bin") }, { TEXT("dist"), TEXT("距離"), TEXT("數值"), TEXT("calc:dist") },
-		{ TEXT("comp"), TEXT("座標分量"), TEXT("數值"), TEXT("calc:comp") }, { TEXT("coord"), TEXT("座標"), TEXT("座標"), TEXT("calc:coord") } };
-	static const FCalc Objects[] = {
-		{ TEXT("self"), TEXT("實體對象"), TEXT("實體"), TEXT("calc:ent") }, { TEXT("eattr"), TEXT("實體屬性"), TEXT("數值"), TEXT("calc:eattr") },
-		{ TEXT("epos"), TEXT("實體位置"), TEXT("座標"), TEXT("calc:epos") }, { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") },
-		{ TEXT("nen"), TEXT("附近敵人數量"), TEXT("數值"), TEXT("calc:nen") }, { TEXT("npr"), TEXT("附近投射物數量"), TEXT("數值"), TEXT("calc:npr") },
-		{ TEXT("gen"), TEXT("目前世代"), TEXT("數值"), TEXT("calc:var") },
-		{ TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") }, { TEXT("st"), TEXT("狀態剛施加／解除"), TEXT("條件"), TEXT("calc:st") } };
+		{ TEXT("comp"), TEXT("座標分量"), TEXT("數值"), TEXT("calc:comp") }, { TEXT("coord"), TEXT("座標"), TEXT("座標"), TEXT("calc:coord") },
+		{ TEXT("epos"), TEXT("實體位置"), TEXT("座標"), TEXT("calc:epos") } };
+	// 符文（2026-01-01，docs/plan-技能符文.md R6）：沒有插槽、只有選單／文字／數字的值，只能拖進插槽。依輸出型別分四組；
+	// 取變數、目前世代、本幀受到傷害本來就是這類東西，沿用舊鍵放進對應的組。符文的清單來自 SkEd::AllRunes()（與引擎登記表由測試對照）。
+	static const FCalc ExtraNumber[] = { { TEXT("var"), TEXT("取變數"), TEXT("數值"), TEXT("calc:var") }, { TEXT("gen"), TEXT("目前世代"), TEXT("數值"), TEXT("calc:var") } };
+	static const FCalc ExtraCond[] = { { TEXT("hurt"), TEXT("本幀受到傷害"), TEXT("條件"), TEXT("calc:hurt") } };
 	auto CalcTiles = [D](const FCalc* Items, int32 Count, bool bTodo) -> TArray<TSharedRef<SWidget>>
 	{
 		TArray<TSharedRef<SWidget>> Tiles;
@@ -826,8 +826,33 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		}
 		return Tiles;
 	};
-	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 6, true), Grid)];
-	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:對象"), TEXT("對象"), 0x7AF0D8, CalcTiles(Objects, 9, false), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 7, true), Grid)];
+	auto RuneTiles = [D, &CalcTiles](char Type, const FCalc* Extra, int32 ExtraCount) -> TArray<TSharedRef<SWidget>>
+	{
+		TArray<TSharedRef<SWidget>> Tiles = CalcTiles(Extra, ExtraCount, false);
+		const TCHAR* TypeText = Type == 'e' ? TEXT("實體") : Type == 'n' ? TEXT("數值") : Type == 'v' ? TEXT("座標") : TEXT("條件");
+		for (const SkEd::RuneInfo& R : SkEd::AllRunes())
+		{
+			if (R.Type != Type)
+			{
+				continue;
+			}
+			const FString Label = SkEd::ToFString(R.Name);
+			const std::string Key = std::string("rune:") + R.Id;
+			Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Calc).Label(Label).Tip(Label + TEXT("\n符文・") + TypeText)
+				.IconKey(SkEd::ToFString(Key)).Glyph(Label.Left(1))
+				.OnClick(SSkEdTile::FOnClick::CreateLambda([D]() { D->PushToast(TEXT("符文只能拖進刻印的插槽裡")); }))
+				.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([Key, Label]() -> TSharedPtr<FDragDropOperation>
+				{
+					return FSkEdDragOp::New(FSkEdDragOp::EType::Calc, "", Key, 0, Label);
+				})));
+		}
+		return Tiles;
+	};
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:符文實體"), TEXT("符文・實體"), 0xFF7AC8, RuneTiles('e', nullptr, 0), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:符文數值"), TEXT("符文・數值"), 0xFFE14D, RuneTiles('n', ExtraNumber, 2), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:符文座標"), TEXT("符文・座標"), 0xB58CFF, RuneTiles('v', nullptr, 0), Grid)];
+	Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:符文條件"), TEXT("符文・條件"), 0x4DFFA0, RuneTiles('b', ExtraCond, 1), Grid)];
 	return Box;
 }
 
@@ -1294,7 +1319,10 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 		}
 	}
 	OpenGroups.Add(TEXT("分析:運算"));
-	OpenGroups.Add(TEXT("分析:對象"));
+	OpenGroups.Add(TEXT("分析:符文實體"));
+	OpenGroups.Add(TEXT("分析:符文數值"));
+	OpenGroups.Add(TEXT("分析:符文座標"));
+	OpenGroups.Add(TEXT("分析:符文條件"));
 	Canvas = SNew(SSkEdCanvas).Document(Doc);
 	Canvas->SetRightInset(RightWidth + 12.f);
 	Canvas->SetLeftInsetFn([this]() { return LeftEff(); });
