@@ -19,6 +19,7 @@
 #include "USpecialStatusComponent.h"
 #include "UEmotionComponent.h"
 #include "EmotionHooks.h"
+#include "CelestialFx.h"
 #include "AbnormalStatusEffects.h"
 #include "Phenomenon.h"
 
@@ -208,6 +209,7 @@ bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacter
 static float EmotionDefended(ICombatant& T, float Final)
 {
     AActor* A = T.AsActor();
+    if (A && CelestialFx::IsLocalPlayer(A)) Final *= CelestialFx::MonsterPowerMul(A);   // 魔神夜：玩家受到的傷害 ×1.2（怪物強度；2027-01-01）
     return A ? Final / FMath::Clamp(EmotionHooks::Mods(A).DefenseMul, 0.5f, 1.5f) : Final;
 }
 
@@ -551,7 +553,7 @@ void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName Mana
     if (PH.Part) Dmg *= PH.Part->DamageMult;
     // 刻印〔無視防禦：能量〕：能量防禦與 MP 類型專屬防禦乘上 (1 - 比例)，減傷不變
     const float IgnoreEDef = AttackerInfo ? FMath::Clamp(AttackerInfo->Mods.IgnoreEnergyDef, 0.f, 1.f) : 0.f;
-    const float ExtraCrit  = AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f;
+    const float ExtraCrit  = (AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f) + (AttackerInfo && CelestialFx::IsLocalPlayer(AttackerInfo->SourceActor.Get()) ? CelestialFx::Night(AttackerInfo->SourceActor.Get(), TEXT("luck")) * 0.5f : 0.f);   // 星恩：幸運骰子 暴擊 +5%
     const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f)) * (1.f - IgnoreEDef);
 
     float Step1 = FMath::Max(0.f, Dmg    - Def.GetMpDefense(ManaTypeKey) * (1.f - IgnoreEDef));
@@ -579,7 +581,7 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
     const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
     if (PH.Part) Dmg *= PH.Part->DamageMult;
     const float IgnoreEDef = AttackerInfo ? FMath::Clamp(AttackerInfo->Mods.IgnoreEnergyDef, 0.f, 1.f) : 0.f;
-    const float ExtraCrit  = AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f;
+    const float ExtraCrit  = (AttackerInfo ? AttackerInfo->Mods.CritRateBonus : 0.f) + (AttackerInfo && CelestialFx::IsLocalPlayer(AttackerInfo->SourceActor.Get()) ? CelestialFx::Night(AttackerInfo->SourceActor.Get(), TEXT("luck")) * 0.5f : 0.f);   // 星恩：幸運骰子 暴擊 +5%
     // 刻印〔無視抗性〕：該元素的抗性乘上 (1 - 比例)
     const float IgnoreRes  = (AttackerInfo && Elem != ESkillElementType::None) ? AttackerInfo->Mods.GetIgnoreRes(SkillElement::ToId(Elem)) : 0.f;
     const float EffEnergyDef = Def.EnergyDefense * (1.f - FMath::Clamp(Target.GetStatusEnergyDefensePenalty(), 0.f, 1.f)) * (1.f - IgnoreEDef);

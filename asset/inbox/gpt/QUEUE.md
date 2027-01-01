@@ -63,3 +63,8 @@
 | `StyleA-grand-transition-v1`（`StyleA_GrandTransition_Claude_v1.zip`） | 大轉場「雲渡・靈墨開界」：14 張素材（左右雲、底膜、左右神手、光縫核與暈、三種幾何、星芒、網格、兩種如意收筆）＋config、runtime.js／renderer.js、遮罩 HLSL；標準版與創世神版共用時間引擎，遮滿→等 ready／commit→光縫→（神手）→左右拉開 | 已交付、未驗收（2027-01-01 進專案；103 檔雜湊全部相符） | 已寫未編譯：`UStyleAGrandTransitionWidget`／`UStyleAGrandTransitionSubsystem`；已掛 T 面板開關（`ASkillCreatorHUD::TogglePlayerPanel`，標準版）；進入世界（創世神版）與人物存好回列表（標準版）已掛在 `UGameFlowWidget`；匯入腳本 `import_grandtransition.py` 未執行 | GPT 自述：UE 與瀏覽器未驗收；手形為重建、動態為固定握姿平移 |
 | `StyleA-R5-SourceSeparated-v1`（`SkillCreator_StyleA_R5_SourceSeparated_v1.zip`，解壓在 `UI-StyleA-R5-SourceSeparated/StyleA_R5/`） | 第五輪「原圖分離」：41 張 PNG（背景上／下緣與左右下角 4、圖騰 8 種×常態與選中 16、衝刺風流 1、小圖示 12、頁籤選中與細線 2、幾何線面與軌道 5、儲存箭頭 1）＋同名 JSON、layout.json、reuse/ 既有 R3 環；尺寸為內容畫布外加 16px 透明邊 | 已交付、未驗收（2027-01-01 進專案；尚未接線；VALIDATION.md 列未決 U01～：圖示 2x 來源不足 70%、幾何細節受來源限制、火雲遮擋處留缺口、未選中頁籤只有細線補件） | 尚未寫匯入腳本與接線 |
 | `StyleA-FrameKit-R6-Phase1-v1`（`SkillCreator_StyleA_FrameKit_R6_Phase1_v1.zip`，解壓在 `UI-StyleA-FrameKit-R6-Phase1/StyleA_FrameKit_R6_Phase1_v1/`） | 第六輪外框零件組第一批（A 批）：28 件（矩形角 r12／r24／r48 各含光暈、邊 3 變體加收尾件、填色與內陰影、標題牌、中點菱形、如意與火焰尾、圓環粗細各一加光暈與掛點菱形），`kit.json` 為母表；線寬固定 8px（粗環 16px）、2 倍貼圖、四周 16px 透明邊；GPT 只交離線組裝證明（5 矩形與 3 圓），UE 與視覺核准未成立；**未驗收**；已匯入 `/Game/UI/StyleA/Parts/A_R6_*`（28/28，`scripts/ui-proc/import_r6.py`），已寫 `UFrameKitBox` 並由 `UiStyle::WrapWithFrame` 優先使用（背包、裝備、任務日誌三處），已編譯、未打包、未並排驗證（2027-01-01） |
+| CEL-0 | 天體系統風格提案（赤曜＋瑟爾芙洛娜星座＋映月；三種風格）——說明見 `docs/給GPT-天體系統美術.md` | 待做 | — | — | — | — |
+| CEL-1 | 七顆太陽（CEL_SUN_<Id>） | 待做 | — | — | — | — |
+| CEL-2 | 13 個神明星座圖騰（CEL_CON_<Id>） | 待做 | — | — | — | — |
+| CEL-3 | 映月 8 月相＋魔神夜暗色樣本 | 待做 | — | — | — | — |
+| CEL-4 | 概念全景 4 張（七曜連珠、魔神夜、垂象夜、一般夜） | 待做 | — | — | — | — |

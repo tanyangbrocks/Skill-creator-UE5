@@ -13,6 +13,7 @@
 #include "WorldScale.h"
 #include "ASkillCreatorCharacter.h"
 #include "Kismet/GameplayStatics.h"
+#include "CelestialFx.h"
 #include "UObject/ConstructorHelpers.h"
 
 AEnemyManager::AEnemyManager()
@@ -98,7 +99,11 @@ void AEnemyManager::Tick(float DeltaTime)
                 // I-11b：死亡後發放 XP 給玩家（Godot EnemyManager.cs:61 player.GainXp(e.XpReward)）
                 if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
                 if (ASkillCreatorCharacter* Char = Cast<ASkillCreatorCharacter>(PC->GetPawn()))
+                {
                     Char->GainXp(E->GetXpReward());
+                    const float KillHeal = CelestialFx::Night(this, TEXT("kill_heal"));   // 暴食之夜：擊殺回復最大生命
+                    if (KillHeal > 0.f) Char->RestoreHp(Char->GetMaxHp() * KillHeal);
+                }
 
                 if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
                 {
@@ -123,7 +128,11 @@ void AEnemyManager::Tick(float DeltaTime)
                     if (UQuestSubsystem* QS = UQuestSubsystem::Get(this))
                         QS->NotifyKill(FName(*TableId.ToString().RightChop(6)));
                     FRandomStream DropRng(FMath::Rand());
-                    for (const FRolledDrop& R : FDropTableRegistry::Roll(TableId, DropRng))
+                    // 星恩／魔神夜：狩獵順遂（全部掉落機率）、貪婪之夜（稀有 +25%／普通 −15%）、幸運骰子（稀有 ×1.1）
+                    const float LootBase = CelestialFx::Night(this, TEXT("loot_drop"));
+                    const float CommonM = 1.f + LootBase + CelestialFx::Night(this, TEXT("common_drop"));
+                    const float RareM = (1.f + LootBase + CelestialFx::Night(this, TEXT("rare_drop"))) * (1.f + CelestialFx::Night(this, TEXT("luck")));
+                    for (const FRolledDrop& R : FDropTableRegistry::Roll(TableId, DropRng, CommonM, RareM))
                         DropMgr->SpawnDrop(R.Item, R.Count, E->GridPosition);
                 }
 

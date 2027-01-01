@@ -36,7 +36,8 @@ struct SKILLCREATORCORE_API FDropTableRegistry
     static const TArray<FDropTableDef>& All();
 
     // 依條目機率擲一次；Rng 由呼叫端提供（測試可固定種子）。查不到表回空陣列。
-    static TArray<FRolledDrop> Roll(FName TableId, FRandomStream& Rng);
+    // 機率倍率（星恩、魔神夜；2027-01-01）：Chance ≤ RareThreshold 的條目視為「稀有」乘 RareMul，其餘乘 CommonMul；結果夾在 0～1（機率 1 的保底條目 CommonMul ≥ 1 時不變）
+    static TArray<FRolledDrop> Roll(FName TableId, FRandomStream& Rng, float CommonMul = 1.f, float RareMul = 1.f, float RareThreshold = 0.2f);
 
     // 資料表 Id 的慣例名稱（敵人戰鬥型態、寶箱等級）；Id 放資料、不用列舉。
     static FName EnemyTableId(int32 EnemyTypeIndex);   // 0 近戰、1 遠程、2 巡邏、3 重裝（對應 EEnemyType 的順序）

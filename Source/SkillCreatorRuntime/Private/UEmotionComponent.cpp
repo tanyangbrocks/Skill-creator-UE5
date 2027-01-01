@@ -8,6 +8,7 @@
 #include "UCombatantRegistrySubsystem.h"
 #include "UGameClockSubsystem.h"
 #include "UWeatherSubsystem.h"
+#include "CelestialFx.h"
 #include "WorldScale.h"
 #include "Engine/GameInstance.h"
 
@@ -75,6 +76,7 @@ void UEmotionComponent::EvaluateStressors()
             if (UGameInstance* GI = W->GetGameInstance())
                 if (const UGameClockSubsystem* Clk = GI->GetSubsystem<UGameClockSubsystem>())
                     if (!Clk->IsDay()) ActiveStressors.Add(TEXT("dark"));
+    if (bPlayerControlled && CelestialFx::Night(this, TEXT("emotion_calm")) > 0.f) ActiveStressors.Add(TEXT("calm_night"));   // 星恩：安寧之夜（2027-01-01）
     // 天氣壓力源（2027-01-01，docs/plan-天氣系統.md W4）：只在暴露於天空下才受影響（玩家看自己腳下是否有遮蔽；NPC 暫時共用玩家處的天氣）
     if (UWorld* WW = GetWorld())
         if (const UWeatherSubsystem* WS = WW->GetSubsystem<UWeatherSubsystem>())
