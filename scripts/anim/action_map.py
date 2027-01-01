@@ -13,8 +13,9 @@
 G = []   # (群組代號, 群組說明, [槽位...])
 
 
-def S(id, use, wire, status, clips, note=""):
-    return dict(id=id, use=use, wire=wire, status=status, clips=clips, note=note)
+def S(id, use, wire, status, clips, note="", own_key=""):
+    # own_key：自製動作（scripts/anim/specs 規格匯出，資產 AS_<own_key>）；有的話 ActionDef 用它，clips 只當備選
+    return dict(id=id, use=use, wire=wire, status=status, clips=clips, note=note, own_key=own_key)
 
 
 G.append(("01_移動", "動畫藍圖的移動狀態機：待機、走、跑、轉向、側移、蹲、跳、落、飛、游、爬", [
@@ -82,9 +83,9 @@ G.append(("04_持械攻擊", "依武器類別：劍、刀、匕、戟、槍、�
     S("cast_form_smash", "施放形式：敲擊（棍、鎚、斧）", "action", "ok", ["Smash", "Bash", "Heavy Weapon Swing", "One Hand Club Combo", "Two Hand Club Combo", "Dual Weapon Combo"], "施放形式：敲擊、砍擊"),
     S("cast_form_chop", "施放形式：砍擊（斧、刀砍下）", "action", "ok", ["Standing Melee Attack Downward", "Great Sword Attack", "Standing Torch Melee Attack 01"]),
     S("whip_fan_light", "鞭、扇、剪、刷、暗器等輕武器揮動", "action", "borrow", ["Slash Advance", "Stable Sword Outward Slash", "Throw"], "庫裡沒有鞭、扇專用動作，先借單手揮砍；要有特色得另外生成"),
-    S("tool_mine", "採掘（鎬、鑽；LMB 長按）", "action", "borrow", ["Heavy Weapon Swing", "Smash", "Digging"], "ActionDef：mine；庫裡沒有「揮鎬」，借重揮"),
+    S("tool_mine", "採掘（鎬、鑽；LMB 長按）", "action", "ok", ["Heavy Weapon Swing", "Smash", "Digging"], "ActionDef：mine；自製動作 Mine（scripts/anim/specs/mine.json，過頂下鑿）；Mixamo 三個是備選", own_key="Mine"),
     S("tool_dig", "鏟、鋤（挖、翻土）", "action", "ok", ["Digging", "Dig And Plant Seeds", "Harvesting"], "鏟＝Digging、鋤＝Harvesting"),
-    S("tool_axe", "砍樹（斧）", "action", "borrow", ["Standing Melee Attack Downward", "Heavy Weapon Swing"], "沒有專用砍樹動作"),
+    S("tool_axe", "砍樹（斧；LMB 長按）", "action", "ok", ["Standing Melee Attack Downward", "Heavy Weapon Swing"], "ActionDef：chop；自製動作 Chop（scripts/anim/specs/chop.json，過頂下劈、砍進去停頓）；Mixamo 兩個是備選", own_key="Chop"),
 ]))
 
 G.append(("05_遠程", "弓、槍、投擲", [

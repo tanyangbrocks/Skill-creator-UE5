@@ -2178,6 +2178,11 @@ void ASkillCreatorCharacter::OnMine()
         SpeedMult *= (1.f - Pen);
     }
     MiningProgress += SpeedMult * GetWorld()->GetDeltaSeconds() * 60.f;
+    // 採掘揮動（動畫藍圖路線）：砍木頭或樹葉播 chop，其餘播 mine；上一下還沒播完不重播。沒有動畫時 PlayAction 回 false，維持原樣。
+    if (bUsingAnimBP && GetMesh())
+        if (UCharacterAnimInstance* SwingAI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance()))
+            if (!SwingAI->IsActionPlaying())
+                PlayAction((TargetMat == EMaterialType::Wood || TargetMat == EMaterialType::Leaves) ? FName(TEXT("chop")) : FName(TEXT("mine")));
 
     if (MiningProgress < TW->GetEffectiveHardness(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MatData))   // 含臨時覆蓋（蝕金、凍土等）
         return; // 仍在進行中，中心格尚未被摧毀

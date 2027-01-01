@@ -12,7 +12,7 @@ from sync_mixamo_actions import anim_key
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 CPP = os.path.join(ROOT, "Source", "SkillCreatorCore", "Private", "ActionDef.cpp")
-ALIAS = {"mine": "tool_mine", "sleep": "status_sleep"}   # ActionDef Id → 對照表槽位代號
+ALIAS = {"mine": "tool_mine", "chop": "tool_axe", "sleep": "status_sleep"}   # ActionDef Id → 對照表槽位代號
 KEEP = {"attack_basic"}
 
 slots = {s["id"]: s for _, _, sl in G for s in sl}
@@ -30,7 +30,7 @@ def sub(m):
     if not s or not s["clips"]:
         skipped.append(aid)
         return m.group(0)
-    key = anim_key(s["clips"][0])
+    key = s.get("own_key") or anim_key(s["clips"][0])
     if key != old:
         changed.append((aid, old, key))
     return m.group(1) + key + m.group(4)
