@@ -17,6 +17,7 @@
 
 class UHpMpCircleWidget;
 class UComboWidget;
+class UWeatherOverlayWidget;
 class UAbnormalStatusBarWidget;
 class UVisionOverlayWidget;
 
@@ -227,7 +228,12 @@ private:
     void BuildLevelHud(UCanvasPanel* Root);
     void BuildManaHud(UCanvasPanel* Root);
     void BuildMinimap(UCanvasPanel* Root);
-    void BuildComboWidget(UCanvasPanel* Root);   // 連擊畫面（右上角、小地圖左邊）
+    void BuildComboWidget(UCanvasPanel* Root);
+    void BuildWeatherHud(UCanvasPanel* Root);   // 天氣畫面疊層（最底層）與預報文字（時鐘下方）
+    UPROPERTY() TObjectPtr<UWeatherOverlayWidget> WeatherOverlay;
+    UPROPERTY() TObjectPtr<UTextBlock> WeatherText;    // 預報第一行（日期時間下方）
+    UPROPERTY() TObjectPtr<UTextBlock> WeatherText2;   // 預報第二行
+    FString LastWeatherText, LastWeatherText2;   // 連擊畫面（右上角、小地圖左邊）
     UPROPERTY() TObjectPtr<UComboWidget> ComboWidget;
 public:
     // 右上角小地圖（2026-12-27）：以玩家為中心的即時視圖（約 80 格見方）、圓形；由 HUD 每 0.5 秒呼叫

@@ -26,6 +26,7 @@
 #include "USpellCaster.h"
 #include "Engine/GameInstance.h"
 #include "UGameClockSubsystem.h"
+#include "UWeatherSubsystem.h"
 #include "EntityActionLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -195,6 +196,45 @@ namespace
     {
         const UCombatStateSubsystem* Sub = nullptr; const Combo::FComboTracker* T = OwnCombo(Env, Sub);
         return FRuneValue::Num(T ? T->BeatStreakAt(Sub->ComboNow(), Q.Num1, Q.Num2) : 0);
+    }
+
+    const UWeatherSubsystem* WeatherOf(const FSpellHostEnv& Env)
+    {
+        UWorld* W = Env.World.Get();
+        return W ? W->GetSubsystem<UWeatherSubsystem>() : nullptr;
+    }
+    // 目前天氣：Arg1＝天氣 Id 或標籤（主天氣或底色的 Id／標籤相符就成立）；空＝有任何事件天氣（強度 > 0.1）
+    FRuneValue WeatherIs(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UWeatherSubsystem* WS = WeatherOf(Env);
+        if (!WS) return FRuneValue::Bool(false);
+        const Weather::FSample& S = WS->GetCurrent();
+        if (Q.Arg1.IsNone()) return FRuneValue::Bool(S.EventIdx >= 0 && S.EventIntensity > 0.1f);
+        const std::string Key(TCHAR_TO_UTF8(*Q.Arg1.ToString()));
+        auto Match = [&](int Idx, bool bNeedIntensity) -> bool
+        {
+            if (Idx < 0) return false;
+            const Weather::FWeatherDef& D = WS->GetTable().Defs[size_t(Idx)];
+            return (D.Id == Key || D.HasTag(Key)) && (!bNeedIntensity || S.EventIntensity > 0.1f);
+        };
+        return FRuneValue::Bool(Match(S.EventIdx, true) || Match(S.AmbientIdx, false));
+    }
+    FRuneValue WeatherValue(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UWeatherSubsystem* WS = WeatherOf(Env);
+        if (!WS) return FRuneValue();
+        const Weather::FSample& S = WS->GetCurrent();
+        const FString K = Q.Arg1.ToString();
+        if (K == TEXT("temperature")) return FRuneValue::Num(S.TemperatureC);
+        if (K == TEXT("wind_speed"))  return FRuneValue::Num(S.WindSpeed);
+        if (K == TEXT("wind_dir"))    return FRuneValue::Num(S.WindDirDeg);
+        if (K == TEXT("humidity"))    return FRuneValue::Num(S.Humidity);
+        if (K == TEXT("uv"))          return FRuneValue::Num(S.UvIndex);
+        if (K == TEXT("aqi"))         return FRuneValue::Num(S.Aqi);
+        if (K == TEXT("rain_chance")) return FRuneValue::Num(S.RainChancePct);
+        if (K == TEXT("intensity"))   return FRuneValue::Num(S.EventIntensity);
+        if (K == TEXT("visibility"))  return FRuneValue::Num(S.Visibility);
+        return FRuneValue();
     }
 
     const UGameClockSubsystem* ClockOf(const FSpellHostEnv& Env)
@@ -375,7 +415,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);   R(TEXT("rune_skill_energy"), SkillEnergy);   R(TEXT("rune_mark"), MarkHas);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_weather"), WeatherIs);   R(TEXT("rune_weather_value"), WeatherValue);   R(TEXT("rune_combo_gap"), ComboGap);   R(TEXT("rune_on_beat"), OnBeat);   R(TEXT("rune_beat_streak"), BeatStreak);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);   R(TEXT("rune_skill_energy"), SkillEnergy);   R(TEXT("rune_mark"), MarkHas);
     }
 }
 

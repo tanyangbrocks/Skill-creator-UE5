@@ -13,6 +13,14 @@ namespace ActivityHooks
     // Who 做了 Action（動作 Id）；Target＝對誰（可為空）；Param＝例如技能名。沒有世界或玩家時什麼都不做。
     SKILLCREATORRUNTIME_API void Emit(const AActor* Who, FName Action, const AActor* Target = nullptr, FName Param = NAME_None);
 
+    // 聊天（2027-01-01）：Who 說了一段話（玩家在聊天室輸入框打的字）；記成 action＝chat 的事件，Text 放在事件上。
+    // 聊天室要靠活動紀錄保存歷史，所以呼叫端應確保活動紀錄是開的。
+    SKILLCREATORRUNTIME_API void EmitChat(const AActor* Who, const FString& Text);
+
+    // 移動事件（2027-01-01）：每幀呼叫一次，偵測「開始移動」(move_start)與「停下來」(move_stop)。
+    // 水平速度超過門檻才算在動；停下要持續 0.4 秒才記 move_stop（避免走走停停洗版）。不逐格記。
+    SKILLCREATORRUNTIME_API void TrackMovement(const AActor* Who, float DeltaSeconds);
+
     // 活動紀錄（給玩家看的那層）開關；預設關，設定存在 GameUserSettings.ini 的 [SkillCreator.Activity]
     SKILLCREATORRUNTIME_API bool IsHistoryEnabled();
     SKILLCREATORRUNTIME_API void SetHistoryEnabled(bool bEnabled);

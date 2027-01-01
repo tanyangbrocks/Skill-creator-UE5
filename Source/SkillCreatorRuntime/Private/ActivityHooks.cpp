@@ -42,10 +42,10 @@ namespace
         {
             GLogPath = FPaths::ProjectSavedDir() / TEXT("ActivityLogs") / (FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")) + TEXT(".tsv"));
             IFileManager::Get().MakeDirectory(*FPaths::GetPath(GLogPath), true);
-            GBuf.Add(TEXT("#時間(遊戲秒)\t主詞\t動作\t類別\t對象\t參數\tX\tY\tZ\t語句"));   // 標題行；讀回時以 # 開頭略過
+            GBuf.Add(TEXT("#時間(遊戲秒)\t主詞\t動作\t類別\t對象\t參數\tX\tY\tZ\t語句\t聊天文字"));   // 標題行；讀回時以 # 開頭略過
         }
-        GBuf.Add(FString::Printf(TEXT("%.3f\t%s\t%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%s"), E.Time, *Clean(E.WhoName), *E.Action.ToString(), *E.Category.ToString(),
-            *Clean(E.TargetName), *E.Param.ToString(), E.Location.X, E.Location.Y, E.Location.Z, *Clean(Activity::Describe(E))));
+        GBuf.Add(FString::Printf(TEXT("%.3f\t%s\t%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%s\t%s"), E.Time, *Clean(E.WhoName), *E.Action.ToString(), *E.Category.ToString(),
+            *Clean(E.TargetName), *E.Param.ToString(), E.Location.X, E.Location.Y, E.Location.Z, *Clean(Activity::Describe(E)), *Clean(E.Text)));
         if (!GFlushHandle.IsValid())
             GFlushHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float) { FlushLog(); return true; }), 3.0f);
         if (!GExitHooked) { GExitHooked = true; FCoreDelegates::OnExit.AddLambda([]() { FlushLog(); }); }
@@ -115,6 +115,7 @@ namespace ActivityHooks
             Activity::FEvent E;
             E.Time = T; E.WhoName = P[1]; E.Action = FName(*P[2]); E.Category = FName(*P[3]); E.TargetName = P[4]; E.Param = FName(*P[5]);
             E.Location = FVector(FCString::Atod(*P[6]), FCString::Atod(*P[7]), FCString::Atod(*P[8]));
+            if (P.Num() > 10) E.Text = P[10];   // 聊天文字（2027-01-01 起多的一欄；舊檔沒有）
             Out.Add(MoveTemp(E));
         }
         if (Out.Num() > MaxCount) Out.RemoveAt(0, Out.Num() - MaxCount);
@@ -132,7 +133,7 @@ namespace ActivityHooks
         return Actor->GetName();
     }
 
-    void Emit(const AActor* Who, FName Action, const AActor* Target, FName Param)
+    static void EmitImpl(const AActor* Who, FName Action, const AActor* Target, FName Param, const FString& Text)
     {
         if (!Who) return;
         UWorld* W = Who->GetWorld();
@@ -147,6 +148,7 @@ namespace ActivityHooks
         E.Location = Who->GetActorLocation();
         E.TargetKey = Target ? Target->GetUniqueID() : 0;
         E.Param = Param;
+        E.Text = Text;
         const bool bHist = Activity::FEntityActionLog::Get().Settings.bHistoryEnabled;
         if (bHist)   // 名稱只有活動紀錄開啟才組，省效能
         {
@@ -158,6 +160,41 @@ namespace ActivityHooks
         if (bFile) { E.Category = Activity::CategoryOf(Action); Copy = E; }   // 要寫檔才複製一份
         if (Activity::FEntityActionLog::Get().Emit(MoveTemp(E), Player->GetActorLocation()) && bFile)
             AppendLine(Copy);
+    }
+
+    void Emit(const AActor* Who, FName Action, const AActor* Target, FName Param) { EmitImpl(Who, Action, Target, Param, FString()); }
+    void EmitChat(const AActor* Who, const FString& Text)
+    {
+        FString T = Text.TrimStartAndEnd();
+        if (T.IsEmpty()) return;
+        EmitImpl(Who, FName(TEXT("chat")), nullptr, NAME_None, T.Left(300));   // 一則最多 300 字
+    }
+}
+
+namespace
+{
+    struct FMoveState { FVector Last = FVector::ZeroVector; bool bInit = false; bool bMoving = false; float StillFor = 0.f; };
+    TMap<uint32, FMoveState>& MoveStates() { static TMap<uint32, FMoveState> S; return S; }
+}
+
+void ActivityHooks::TrackMovement(const AActor* Who, float Dt)
+{
+    if (!Who || Dt <= 0.f) return;
+    FMoveState& S = MoveStates().FindOrAdd(Who->GetUniqueID());
+    const FVector Now = Who->GetActorLocation();
+    if (!S.bInit) { S.Last = Now; S.bInit = true; return; }
+    const float Speed = FVector2D(Now.X - S.Last.X, Now.Y - S.Last.Y).Size() / Dt;   // 水平速度（cm/s）
+    S.Last = Now;
+    constexpr float MoveThreshold = 20.f;   // 【我補的】低於 20 cm/s 視為沒在動
+    if (Speed > MoveThreshold)
+    {
+        S.StillFor = 0.f;
+        if (!S.bMoving) { S.bMoving = true; Emit(Who, TEXT("move_start")); }
+    }
+    else if (S.bMoving)
+    {
+        S.StillFor += Dt;
+        if (S.StillFor >= 0.4f) { S.bMoving = false; S.StillFor = 0.f; Emit(Who, TEXT("move_stop")); }
     }
 }
 

@@ -29,6 +29,8 @@ bool FActivityLogBasicTest::RunTest(const FString&)
     TestFalse(TEXT("Did：事件還沒發生（時間早於事件）"), L.Did(1, FName(TEXT("attack")), 9.0, 0.3f));
     // 未知動作：attack 前綴歸攻擊，其他歸 other
     TestTrue(TEXT("attack_heavy 依前綴歸攻擊"), CategoryOf(FName(TEXT("attack_heavy"))) == FName(TEXT("attack")));
+    TestTrue(TEXT("move_start 歸移動"), CategoryOf(FName(TEXT("move_start"))) == FName(TEXT("move")));
+    TestTrue(TEXT("pickup／mine／place_block／interact 歸互動"), CategoryOf(FName(TEXT("pickup"))) == FName(TEXT("interact")) && CategoryOf(FName(TEXT("mine"))) == FName(TEXT("interact")) && CategoryOf(FName(TEXT("place_block"))) == FName(TEXT("interact")) && CategoryOf(FName(TEXT("interact"))) == FName(TEXT("interact")));
     TestTrue(TEXT("未知動作歸 other"), CategoryOf(FName(TEXT("dance"))) == FName(TEXT("other")));
     return true;
 }

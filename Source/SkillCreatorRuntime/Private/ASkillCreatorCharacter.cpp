@@ -5,6 +5,7 @@
 #include "UCharacterAnimInstance.h"
 #include "EmotionHooks.h"
 #include "ActivityHooks.h"
+#include "UWeatherSubsystem.h"
 #include "AbilitySystemComponent.h"
 #include "SkillCreatorAttributeSet.h"
 #include "APhysicalItemActor.h"
@@ -646,6 +647,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
             UE_LOG(LogTemp, Log, TEXT("[SurfaceDiag] 玩家tile(%d,%d,%d) 腳下與周圍地表材質:%s | %s"), SP.X, SP.Y, SP.Z, *Out, *Light);
         }
     }
+    ActivityHooks::TrackMovement(this, DeltaTime);   // 實體行為事件：開始移動／停下來
     if (IsFlying() && !CanFly()) FlyDown();   // 〔飛翔〕到期：落下
 
     // 出拳播完後回到移動動畫（出拳期間 ApplyLocomotionAnim 不會覆蓋）
@@ -768,6 +770,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
     {
         TArray<FItemStack> Picked = DropMgr->TryPickupAll(this);
+        if (Picked.Num() > 0) ActivityHooks::Emit(this, TEXT("pickup"));   // 實體行為事件：撿起掉落物（一次掃描記一筆）
         for (const FItemStack& S : Picked)
         {
             if (!InventoryComp || S.ItemId == EItemId::None) continue;
@@ -1193,7 +1196,9 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
         }
         // Bug 2 fix: 套用特殊狀態的移速懲罰（元素 + 異常狀態合算）
         const float StatusSpeedPen = SpecialStatusComp ? SpecialStatusComp->TotalSpeedPenalty : 0.f;
-        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul);   // 情緒的移速修飾（2026-12-31）
+        float WeatherMul = 1.f;   // 天氣：降雪、暴風雪、沙塵暴變慢（只有暴露在外才算；2027-01-01）
+        if (UWorld* WWld = GetWorld()) if (const UWeatherSubsystem* WS = WWld->GetSubsystem<UWeatherSubsystem>()) WeatherMul = WS->GetMoveSpeedMul();
+        const float FinalSpeed = FMath::Max(0.f, BaseSpeed * SpeedMult * (1.f - StatusSpeedPen) * EmotionHooks::Mods(this).MoveMul * WeatherMul);   // 情緒的移速修飾（2026-12-31）
         GetCharacterMovement()->MaxWalkSpeed = FinalSpeed;
         // P-15: Slippery（腳下材質）→ 地面摩擦係數（8.0 = 預設急停；0 = 完全無摩擦）
         GetCharacterMovement()->GroundFriction = 8.f * (1.f - FloorData.Slippery);
@@ -2203,6 +2208,7 @@ void ASkillCreatorCharacter::OnMine()
         return; // 仍在進行中，中心格尚未被摧毀
 
     CancelMining();
+    ActivityHooks::Emit(this, TEXT("mine"));   // 實體行為事件：挖掉一塊（中心格挖穿才記，不逐格記）
 
     // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + 1 格，
     // 對應 Godot Main.cs:71-72 _activeShape=Cube / _shapeRadius=PlayerH/6）
@@ -2436,6 +2442,7 @@ void ASkillCreatorCharacter::OnPlace()
     if (AActor* Interactable = CachedInteractable.Get())
     {
         UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
+        ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
         return;
     }
@@ -2642,6 +2649,7 @@ void ASkillCreatorCharacter::OnPlace()
     }
     if (PlacedTiles.Num() > 0)
     {
+        ActivityHooks::Emit(this, TEXT("place_block"));   // 實體行為事件：放置方塊
         // K-5：登記為一個 PlacedUnit，供之後「完美移除」整體判定（對應 Main.cs:1280）
         FPlacedUnit Unit;
         Unit.Material = Data.PlaceAs;
@@ -3191,12 +3199,10 @@ void ASkillCreatorCharacter::StartFastFall()
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
 
-// ============================================================
-// W-G：雜草 random tick（MC 機制）
+// =====================================================// W-G：雜草 random tick（MC 機制）
 // 每 GameTick，對 loaded chunk 取 3 次隨機樣本，10% 機率在 Grass+Air 上生成雜草 Entity
 // 自限：ActiveWeedTiles 防重複；雜草 Actor 自毀後同步清除此 Set
-// ============================================================
-void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
+// =====================================================void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 {
     if (!CachedVoxelWorld) return;
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
@@ -3312,6 +3318,7 @@ void ASkillCreatorCharacter::BeginCarry(AActor* Target)
     if (!P || !P->IsPickable()) return;
     bIsCarrying = true;
     CarriedActor = Target;
+    ActivityHooks::Emit(this, TEXT("pickup"), Target);   // 實體行為事件：拿起物件
     P->OnCarried(this);
 }
 

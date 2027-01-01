@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "UGameClockSubsystem.h"
+#include "UWeatherSubsystem.h"
 #include "WorldScale.h"
 #include "Engine/GameInstance.h"
 
@@ -74,6 +75,19 @@ void UEmotionComponent::EvaluateStressors()
             if (UGameInstance* GI = W->GetGameInstance())
                 if (const UGameClockSubsystem* Clk = GI->GetSubsystem<UGameClockSubsystem>())
                     if (!Clk->IsDay()) ActiveStressors.Add(TEXT("dark"));
+    // 天氣壓力源（2027-01-01，docs/plan-天氣系統.md W4）：只在暴露於天空下才受影響（玩家看自己腳下是否有遮蔽；NPC 暫時共用玩家處的天氣）
+    if (UWorld* WW = GetWorld())
+        if (const UWeatherSubsystem* WS = WW->GetSubsystem<UWeatherSubsystem>())
+        {
+            const Weather::FSample& S = WS->GetCurrent();
+            if (!bPlayerControlled || WS->IsPlayerExposed())
+            {
+                if ((S.PrecipKind != 0) && S.PrecipIntensity > 0.3f) ActiveStressors.Add(TEXT("foul_weather"));
+                else if (S.bIsDay && S.EventIdx < 0 && S.TemperatureC >= 10.f && S.TemperatureC <= 32.f && S.Aqi < 100.f && S.WindSpeed < 9.f) ActiveStressors.Add(TEXT("fine_weather"));
+                if (S.TemperatureC > 35.f) ActiveStressors.Add(TEXT("harsh_heat"));
+                if (S.TemperatureC < -5.f) ActiveStressors.Add(TEXT("bitter_cold"));
+            }
+        }
     for (int32 i = 0; i < NumValues; ++i) Model.Stress[i] = 0.f;
     for (FName Id : ActiveStressors)
         if (const FStressorDef* S = FindStressor(Id))

@@ -1,6 +1,8 @@
 #include "UPlayerHUDWidget.h"
 #include "UHpMpCircleWidget.h"
 #include "UComboWidget.h"
+#include "UWeatherOverlayWidget.h"
+#include "UWeatherSubsystem.h"
 #include "USkillClusterWidget.h"
 #include "UChainStackWidget.h"
 #include "UAbnormalStatusBarWidget.h"
@@ -158,6 +160,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
 
     // ⓪ 視覺類異常狀態疊層（必須最先加入＝畫在最底層，之後的 HUD 元件都畫在它上面）
     BuildVisionOverlay(Root);
+    BuildWeatherHud(Root);   // 天氣疊層緊接在視覺疊層之上，HUD 畫在它上面
 
     // ① HP / MP / Stamina / Mood 條（左上角，小型）
     auto AddBar = [&](FName N, FLinearColor C, FVector2D Pos) -> UProgressBar*
@@ -817,6 +820,29 @@ void UPlayerHUDWidget::BuildClock(UCanvasPanel* Root)
         FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
 }
 
+void UPlayerHUDWidget::BuildWeatherHud(UCanvasPanel* Root)
+{
+    WeatherOverlay = CreateWidget<UWeatherOverlayWidget>(GetOwningPlayer(), UWeatherOverlayWidget::StaticClass());
+    if (WeatherOverlay)
+    {
+        Root->AddChild(WeatherOverlay);
+        Pin(WeatherOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
+    }
+    // 預報文字：日期時間（時鐘）正下方兩行——第一行：天氣、氣溫、風向風速、濕度；第二行：紫外線、空氣品質、降雨機率。位置在 ApplyHudLayout 設定
+    auto MakeWeatherLine = [this, Root](const TCHAR* Name) -> UTextBlock*
+    {
+        UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+        FSlateFontInfo F = T->GetFont(); F.Size = 10; T->SetFont(F);
+        T->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.9f, 1.f)));
+        T->SetJustification(ETextJustify::Right);
+        Root->AddChild(T);
+        Pin(T, { -148.f, 30.f }, { 280.f, 16.f }, FAnchors(1.f, 0.f, 1.f, 0.f), { 1.f, 0.f });
+        return T;
+    };
+    WeatherText  = MakeWeatherLine(TEXT("WeatherText"));
+    WeatherText2 = MakeWeatherLine(TEXT("WeatherText2"));
+}
+
 void UPlayerHUDWidget::BuildComboWidget(UCanvasPanel* Root)
 {
     ComboWidget = CreateWidget<UComboWidget>(GetOwningPlayer(), UComboWidget::StaticClass());
@@ -916,8 +942,17 @@ void UPlayerHUDWidget::ApplyHudLayout(const HudLayout::FResult& L)
     if (ClockTextRef)
         Pin(ClockTextRef, { ClockRight - 10.f, L.Map.Y + 14.f }, { 280.f, 18.f }, RightTop, FVector2D(1.f, 0.f));
     // 連擊畫面：右緣貼在小地圖左緣再留 12；垂直在時鐘文字下方（時鐘在頂端 10～28）
+    // 右上角由右往左：小地圖 → 日期時間（時鐘）＋正下方兩行天氣預報（同寬 280）→ 連擊畫面（在這塊的左邊）
+    constexpr float InfoW = 280.f, Gap = 12.f;
+    const float InfoRight = MapPos.X - L.Map.W - Gap;   // 資訊欄右緣（相對右邊錨點，負值）
+    if (ClockText)
+        Pin(ClockText, FVector2D(InfoRight, L.Map.Y), { InfoW, 18.f }, RightTop, FVector2D(1.f, 0.f));
+    if (WeatherText)
+        Pin(WeatherText, FVector2D(InfoRight, L.Map.Y + 20.f), { InfoW, 16.f }, RightTop, FVector2D(1.f, 0.f));
+    if (WeatherText2)
+        Pin(WeatherText2, FVector2D(InfoRight, L.Map.Y + 36.f), { InfoW, 16.f }, RightTop, FVector2D(1.f, 0.f));
     if (ComboWidget)
-        Pin(ComboWidget, FVector2D(MapPos.X - L.Map.W - 12.f, L.Map.Y + 24.f), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
+        Pin(ComboWidget, FVector2D(InfoRight - InfoW - Gap, L.Map.Y), { UComboWidget::WidgetW, UComboWidget::WidgetH }, RightTop, FVector2D(1.f, 0.f));
 }
 
 void UPlayerHUDWidget::BuildCarrySlot(UCanvasPanel* Root)
@@ -1007,6 +1042,16 @@ void UPlayerHUDWidget::NativeTick(const FGeometry& Geo, float Delta)
         if (BreakthroughTimer <= 0.f)
             BreakthroughLabel->SetVisibility(ESlateVisibility::Hidden);
     }
+
+    // 天氣預報文字：內容有變才 SetText（約每 0.25 秒由天氣子系統更新一次資料）
+    if (WeatherText)
+        if (UWorld* WW = GetWorld())
+            if (const UWeatherSubsystem* WS = WW->GetSubsystem<UWeatherSubsystem>())
+            {
+                const FString T1 = WS->GetForecastLine1(), T2 = WS->GetForecastLine2();
+                if (T1 != LastWeatherText) { LastWeatherText = T1; WeatherText->SetText(FText::FromString(T1)); }
+                if (WeatherText2 && T2 != LastWeatherText2) { LastWeatherText2 = T2; WeatherText2->SetText(FText::FromString(T2)); }
+            }
 
     // 時鐘：每遊戲分鐘更新一次（TicksPerMinute=20，1 分鐘=1 現實秒，每幀幾乎都要比對，
     // 但 SetText 代價高，用 LastClockMinute 只在分鐘跳動時才呼叫）

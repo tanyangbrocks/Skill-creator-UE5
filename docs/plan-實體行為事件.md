@@ -96,13 +96,23 @@
 3. 遊戲內驗證：`Activity.Log 1` 開啟 → 做翻滾、跳躍、攻擊、放技能，左下角應出現「你翻滾」「你施放 〈技能名〉」等；敵人出招應出現「〈名稱〉近戰攻擊 → 你」；按 `;` 展開、可捲動、按「收起」或再按 `;` 收回；`Activity.Dump` 看 log（前綴 `[Activity]`）；設定畫面「活動紀錄」核取方塊與 `Activity.Log` 同步；關閉後畫面動態消失，但短窗仍在（`Activity.Dump` 仍有最近 2 秒）。
 4. 回報：有沒有編譯錯誤、動作名稱是否合理、左下角位置與樣式要不要調。
 
-## 六、已知限制
-- 敵人（`AEnemy`）接了近戰與遠程出招；NPC 反擊（`UBTTask_NPCCounterAttack`，`attack_melee`）與玩家互動 NPC（`ANPCCharacter::Interact`，新動作 `interact`）2027-01-01 已接（未編譯）。生物其他攻擊還沒接。
-- 「移動」類別沒有來源（逐格移動太頻繁，要先決定只記什麼：開始移動？停止？）；互動目前只有 NPC，拾取、開箱等還沒接。
+## 六、接線現況與已知限制（2027-01-01 更新；全部未編譯）
+- **出招**：敵人近戰（攻擊幀）、遠程（發射當下）、NPC 反擊、玩家的動作與放技能都已接。盤點過，**目前專案裡沒有其他生物攻擊種類**（敵人只有近戰與遠程兩種；技能類走 `cast_skill`），所以「生物其他攻擊」沒有東西可接；以後新增攻擊種類時照 `ActivityHooks::Emit` 加一行。
+- **移動（你決定：只記開始與停下）**：`ActivityHooks::TrackMovement(Who, Dt)` 每幀偵測水平速度，超過 20 cm/s 記 `move_start`、低於門檻持續 0.4 秒才記 `move_stop`（門檻與時間是我補的）。玩家（`ASkillCreatorCharacter::Tick`）、NPC（`ANPCCharacter::Tick`）、敵人（`AEnemyManager` 每幀）都有接；超出觀察半徑的事件紀錄庫會過濾掉。
+- **互動**：玩家右鍵互動統一在 `ASkillCreatorCharacter::OnPlace` 記 `interact`（NPC、寶箱、工作臺、床都走這裡，取代原本只在 NPC 那邊記）；拿起物件與自動撿起掉落物記 `pickup`；挖穿一塊記 `mine`（中心格挖穿才記，不逐格）；放置方塊記 `place_block`。以上動作都歸「互動」類別，新動作 Id 在 `EntityActionLog.cpp` 的動作表。
 - 名稱只有活動紀錄開啟時才填，所以關著時不會有「你／哥布林」文字（符文只看鍵與動作，不需要名稱）。
+- 【待你看】移動事件頻率：敵人閒逛會產生不少開始／停下事件，若洗版再調門檻或只記玩家。
 
 ## 七、覆盤追加（2026-12-31，已寫未編譯）
 - Core：`Settings.MaxHistoryEvents`（取代 `HistorySeconds`）、`TDeque` 儲存、`At(Index)`、`TotalRecorded()`；測試改為「開啟不論多久都在」「筆數上限」「開後再關修剪回短窗」。
 - Runtime：`ActivityHooks::IsFileLogEnabled／SetFileLogEnabled／CurrentLogFile／LoadArchive`；console `Activity.FileLog`、`Activity.MaxEvents`；設定畫面多一個核取方塊。
 - 畫面：`UActivityFeedWidget` 重寫為虛擬化覆盤視窗（篩選、載入更早的、回到最新）。
 - 電腦端驗證加：開「寫入檔案」後玩一陣子，檢查 `Saved/ActivityLogs` 有檔、展開後滾輪可捲、篩選可用、「載入更早的」能接上舊資料；用 `Activity.MaxEvents 100` 測上限會丟最舊的。
+
+## 八、聊天室改版（2027-01-01，你的要求；已寫未編譯）
+- **位置**：事件面板放到**畫面最頂端中央**（寬 560；在最上面那排異常狀態圖示下方 y＝40，避免蓋住圖示）。
+- **展開＝向下展開的聊天室**：底部有拖曳把手，**按住往下拖拉高、往上拖縮短**（最矮 260、最高畫面 80%，顯示行數跟著變，最多 40 行）；「收起」鈕或 `;` 收合。
+- **輸入框**：展開時底部有輸入列（輸入框＋送出鈕）。**按 Enter**：展開聊天室（活動紀錄沒開會自動打開，因為聊天室靠它保存歷史）並把焦點放進輸入框；再按 Enter 或按「送出」＝送出；Esc 或點別處＝取消（文字保留）。打字時輸入模式改成只吃 UI，所以打 Q、E、G 不會觸發技能；送出後還原。
+- **訊息怎麼記**：送出的字記成 `chat` 事件（`ActivityHooks::EmitChat`，類別＝說話，`FEvent::Text` 放內容，顯示為「你：內容」，單則最多 300 字）；寫檔時多一欄「聊天文字」，載入舊檔相容。符文〔實體行為〕可以用動作 `chat` 或類別 `speak` 偵測「有人說話」。
+- 目前聊天只進活動紀錄，**還沒有讓 NPC 聽懂或回應**（NPC 的對話系統是另一套）；要做再排。
+
