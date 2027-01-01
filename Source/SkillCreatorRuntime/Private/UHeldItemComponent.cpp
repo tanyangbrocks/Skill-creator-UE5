@@ -8,6 +8,7 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
+#include "ASkillCreatorCharacter.h"
 
 FRotator UHeldItemComponent::GAxisFix = FRotator::ZeroRotator;
 FTransform UHeldItemComponent::GNudge = FTransform::Identity;
@@ -91,8 +92,19 @@ void UHeldItemComponent::EndPlay(const EEndPlayReason::Type Reason)
 void UHeldItemComponent::SetHeldItem(EItemId Id)
 {
     if (Id == Held && ItemMesh && ItemMesh->IsVisible() == (Id != EItemId::None)) return;
+    const EItemId Prev = Held;
     Held = Id;
     Rebuild();
+    // 拿出武器的動作（2027-01-02）：只有玩家、且不是剛進遊戲載入的那一下；劍刀匕→拔劍，長柄與斧鎚→拔大劍，弓→拿弓，槍→拔槍
+    if (Id != EItemId::None && Id != Prev && Def && GetWorld() && GetWorld()->GetTimeSeconds() > 3.f)
+        if (ASkillCreatorCharacter* Player = Cast<ASkillCreatorCharacter>(GetOwner()))
+        {
+            const FName C = Def->Id;
+            if      (C == TEXT("sword") || C == TEXT("blade") || C == TEXT("dagger"))                                   Player->PlayAction(TEXT("sword_draw"));
+            else if (C == TEXT("halberd") || C == TEXT("spear") || C == TEXT("staff") || C == TEXT("axe") || C == TEXT("hammer")) Player->PlayAction(TEXT("greatsword_draw"));
+            else if (C == TEXT("bow"))                                                                                  Player->PlayAction(TEXT("bow_equip"));
+            else if (C == TEXT("gun"))                                                                                  Player->PlayAction(TEXT("gun_equip"));
+        }
 }
 
 void UHeldItemComponent::Rebuild()
