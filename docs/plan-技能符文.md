@@ -123,6 +123,8 @@
 
 - **R4 再追加**（2026-01-01，已寫未編譯）：迴圈第幾輪——`FExecutionContext::LoopIndexStack`（從 1 開始、最內層在最後；`RepeatPush`／`ForEachStart`／`WhileCheck` 第一輪推入，`RepeatStep`／`ForEachStep`／`WhileCheck` 遞增，迴圈結束與 `LoopBreak` 彈出），`ReadRune` 的 `rune_loop_index` 由引擎自己回答，不在迴圈裡＝0。實體狀態剛施加／剛解除——`USpecialStatusComponent` 記各狀態「第一層加上／最後一層解除」的幀號（`StatusEventRecently`，本幀或上一幀都算，因為 Tick 順序不固定），`BindRunes` 綁上 `StatusEventFn`（只支援施法者自己）。**仍沒有提供者（4 個）**：連擊數、遊戲時間、實體標記、本技能能量類別。
 
+- **R4 再追加二**（2027-01-01，已寫未編譯）：遊戲時鐘其實已存在（`UGameClockSubsystem`，先前文件「`plan-game-clock.md` 未實作」是過時的）；`rune_game_time`（hour／day）與 `rune_flag` 的白天／夜晚已接上。**仍沒有提供者（3 個）**：連擊數、實體標記、本技能能量類別。
+
 ## 十一、接下來
 1. **電腦端**：關 Editor → 一般 Build（改了多個 `.h`）→ 跑 `AbilitySystem.Rune.*`、`SkillCreatorRuntime.Rune.Providers`、`SkillEditorUI.Rune.*`，以及既有的 `AbilitySystem.Engrave.*`、`AbilitySystem.VM.*`、`AbilitySystem.NodeContent.*` 確認沒有被改壞；開面板看「分析」頁籤。
 2. **遊戲內實測**：拖出「任意實體距離我 < 5 → 虛空擊」與「任意實體進入某座標 → 該座標爆炸」兩個範例（驗收 2）；實測眼前敵人的射線起點、準心命中點、鎖定目標、`Activity.Log` 與「實體行為」符文。

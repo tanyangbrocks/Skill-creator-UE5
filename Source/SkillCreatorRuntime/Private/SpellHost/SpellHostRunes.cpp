@@ -24,6 +24,7 @@
 #include "ActivityHooks.h"
 #include "UCombatStateSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "UGameClockSubsystem.h"
 #include "EntityActionLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -161,11 +162,33 @@ namespace
         return FRuneValue::Vec(SpellHost::GridToVec(WorldScale::WorldToTile(Pt, H)));
     }
 
+    const UGameClockSubsystem* ClockOf(const FSpellHostEnv& Env)
+    {
+        UWorld* W = Env.World.Get();
+        UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+        return GI ? GI->GetSubsystem<UGameClockSubsystem>() : nullptr;
+    }
+
+    // 遊戲時間（UGameClockSubsystem）：kind＝hour 回 0～24 的小時（含分鐘小數）、day 回從第 1 天起算的累計天數
+    FRuneValue GameTime(const FRuneQuery& Q, const FSpellHostEnv& Env)
+    {
+        const UGameClockSubsystem* Clock = ClockOf(Env);
+        if (!Clock) return FRuneValue();
+        if (Q.Arg1 == TEXT("day")) return FRuneValue::Num((double)(Clock->TotalTicks / UGameClockSubsystem::TicksPerDay) + 1.0);
+        return FRuneValue::Num((double)(Clock->TotalTicks % UGameClockSubsystem::TicksPerDay) / (double)UGameClockSubsystem::TicksPerHour);
+    }
+
     FRuneValue Flag(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
+        if (Q.Arg1 == TEXT("day") || Q.Arg1 == TEXT("night"))
+        {
+            const UGameClockSubsystem* Clock = ClockOf(Env);
+            if (!Clock) return FRuneValue::Bool(false);
+            return FRuneValue::Bool(Q.Arg1 == TEXT("day") ? Clock->IsDay() : !Clock->IsDay());
+        }
         ICombatant* C = ById(Env, Q.EntityId);
         const ACharacter* Ch = C ? Cast<ACharacter>(C->AsActor()) : nullptr;
-        if (!Ch || !Ch->GetCharacterMovement()) return FRuneValue::Bool(false);   // 白天／夜晚：遊戲時鐘還沒做，先一律不成立
+        if (!Ch || !Ch->GetCharacterMovement()) return FRuneValue::Bool(false);   
         const UCharacterMovementComponent* M = Ch->GetCharacterMovement();
         if (Q.Arg1 == TEXT("air"))    return FRuneValue::Bool(M->IsFalling());
         if (Q.Arg1 == TEXT("ground")) return FRuneValue::Bool(M->IsMovingOnGround());
@@ -297,7 +320,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
     }
 }
 

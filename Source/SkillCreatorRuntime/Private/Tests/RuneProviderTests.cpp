@@ -12,7 +12,7 @@ bool FRuneProviderTest_Registered::RunTest(const FString&)
     for (const TCHAR* Id : { TEXT("rune_eye_enemy"), TEXT("rune_locked"), TEXT("rune_attacker"), TEXT("rune_emotion"), TEXT("rune_random"),
                              TEXT("rune_height"), TEXT("rune_aim_point"), TEXT("rune_flag"), TEXT("rune_status"), TEXT("rune_status_stacks"),
                              TEXT("rune_weapon"), TEXT("rune_item"), TEXT("rune_element"), TEXT("rune_material"), TEXT("rune_kind"),
-                             TEXT("rune_same"), TEXT("rune_action"), TEXT("rune_energy"), TEXT("rune_hurt_amount") })
+                             TEXT("rune_same"), TEXT("rune_action"), TEXT("rune_energy"), TEXT("rune_hurt_amount"), TEXT("rune_game_time") })
         TestTrue(*FString::Printf(TEXT("%s 有提供者"), Id), SpellHost::HasRuneProvider(FName(Id)));
 
     // 提供者的 Id 都必須是登記表裡的符文（防止打錯字）

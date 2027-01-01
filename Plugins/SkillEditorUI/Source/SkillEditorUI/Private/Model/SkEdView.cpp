@@ -344,9 +344,9 @@ namespace SkEd
 				Out.push_back(Name);
 			}
 		};
-		for (const Node& N : G.Nodes)
+		for (const auto& Entry : G.Contents)
 		{
-			for (const Act& A : N.Actions)
+			for (const Act& A : Entry.second.Actions)
 			{
 				if (A.Id == "flow_call")
 				{
