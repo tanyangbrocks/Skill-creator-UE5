@@ -162,6 +162,15 @@ namespace
         return FRuneValue::Vec(SpellHost::GridToVec(WorldScale::WorldToTile(Pt, H)));
     }
 
+    // 連擊數：玩家的命中連擊（UCombatStateSubsystem::ComboCount）；目前只有玩家有，其他實體讀到 0
+    FRuneValue ComboNum(const FRuneQuery&, const FSpellHostEnv& Env)
+    {
+        UWorld* W = Env.World.Get();
+        UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+        const UCombatStateSubsystem* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
+        return FRuneValue::Num(Sub ? Sub->ComboCount : 0);
+    }
+
     const UGameClockSubsystem* ClockOf(const FSpellHostEnv& Env)
     {
         UWorld* W = Env.World.Get();
@@ -320,7 +329,7 @@ namespace
         R(TEXT("rune_aim_point"), AimPoint);     R(TEXT("rune_flag"), Flag);            R(TEXT("rune_status"), StatusHas);
         R(TEXT("rune_status_stacks"), StatusStacks);  R(TEXT("rune_weapon"), Weapon);   R(TEXT("rune_item"), Item);
         R(TEXT("rune_element"), Element);        R(TEXT("rune_material"), Material);    R(TEXT("rune_kind"), Kind);
-        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
+        R(TEXT("rune_hurt_amount"), HurtAmount);   R(TEXT("rune_same"), Same);              R(TEXT("rune_game_time"), GameTime);   R(TEXT("rune_combo"), ComboNum);   R(TEXT("rune_action"), Action);        R(TEXT("rune_energy"), Energy);
     }
 }
 

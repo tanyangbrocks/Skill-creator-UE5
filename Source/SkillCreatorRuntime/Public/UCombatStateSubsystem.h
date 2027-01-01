@@ -34,6 +34,16 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     int32 KillCount = 0;
 
+    // ── 連擊（2027-01-01；docs/plan-技能符文.md）──────────────────
+    // 玩家命中造成傷害一次＋1；超過 ComboWindowSeconds 沒再命中就歸零。技能符文「連擊數」讀 ComboCount。
+    // 【我補的】視窗 3 秒、被打不中斷；是否被打中斷、視窗長度待你決定（見計畫）。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    int32 ComboCount = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
+    float ComboWindowSeconds = 3.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
+    bool  bComboBreakOnHurt = false;
+
     // ── 本幀事件 ──────────────────────────────────────────────────
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     bool bTookDamageThisFrame = false;
@@ -67,6 +77,7 @@ public:
 
 private:
     float IdleTimer   = 0.f;
+    float ComboTimer  = 0.f;   // 距離上次命中的秒數
     int32 NextBattleId = 1;
 
     void EnterCombat();
