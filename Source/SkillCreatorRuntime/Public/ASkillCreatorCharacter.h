@@ -516,6 +516,9 @@ private:
         float       RadiusCm     = 0.f;
         bool        bHavePrev    = false;
         FVector     PrevPos      = FVector::ZeroVector;
+        bool        bBlade       = false;     // true＝用手上武器的「握把→劍尖」線段判定；false＝手骨球（空手、弓槍盾工具等）
+        FVector     PrevBase     = FVector::ZeroVector;
+        FVector     PrevTip      = FVector::ZeroVector;
         TSet<TWeakObjectPtr<AActor>> HitActors;   // 同一次揮擊同一目標只算一次
     } Swing;
     float AttackChargeTimer = 0.f;

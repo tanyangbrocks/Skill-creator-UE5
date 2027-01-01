@@ -2980,8 +2980,27 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
     // 蓄力越滿球越大（輕攻 1×、蓄滿 2×；沿用舊蓄力攻半徑 1~2.5 的方向）【待決定】
     Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);   // 重攻球 1.5×（舊瞬間判定範圍也是輕攻的 1.5×）
     Swing.Bone        = BoneName;
+    // 手上是長條形近戰武器（且有模型）→ 改用「握把→劍尖」線段判定，半徑＝武器粗細（至少 0.12 格）；其他情況維持手骨球
+    Swing.bBlade = false;
+    {
+        FVector B, T; float Thick = 0.f;
+        if (HeldItemComp && HeldItemComp->GetMeleeSegment(B, T, Thick))
+        {
+            Swing.bBlade   = true;
+            Swing.RadiusCm = FMath::Max(Thick, GameUnit * 0.12f) * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);
+            Swing.PrevBase = B; Swing.PrevTip = T;
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖判定 武器=%s 線段長=%.0fcm(%.2f格) 半徑=%.1fcm(%.2f格) 武器粗細=%.1fcm"),
+                *HeldItemComp->GetGrip().Id.ToString(), FVector::Dist(B, T), FVector::Dist(B, T) / GameUnit, Swing.RadiusCm, Swing.RadiusCm / GameUnit, Thick);
+        }
+        else
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 手骨球判定（沒有可用的武器線段：空手、非長條武器或沒有模型）握法類別=%s"),
+                HeldItemComp ? *HeldItemComp->GetGrip().Id.ToString() : TEXT("無元件"));
+    }
     if (Swing.Type == EAttackType::Heavy && GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE)
-        ImpactTerrainMelee(GetMesh()->GetBoneLocation(BoneName, EBoneSpaces::WorldSpace), Swing.RadiusCm, Knockback::HeavyAttackP, /*bLarge=*/false);   // 重攻擊可破壞地形（同舊做法）
+    {
+        const FVector ImpactAt = Swing.bBlade ? Swing.PrevTip : GetMesh()->GetBoneLocation(BoneName, EBoneSpaces::WorldSpace);
+        ImpactTerrainMelee(ImpactAt, FMath::Max(Swing.RadiusCm, GameUnit * 1.0f), Knockback::HeavyAttackP, /*bLarge=*/false);   // 重攻擊可破壞地形（同舊做法）
+    }
     Swing.bWindowSeen = true;
     Swing.bInWindow   = true;
     Swing.bHavePrev   = false;
@@ -2993,6 +3012,72 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
 void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
 {
     if (!Swing.bActive || !Swing.bInWindow || !GetMesh() || !GetWorld() || !CachedEnemyMgr) return;
+
+    // ── 劍尖判定：沿「握把→劍尖」線段掃膠囊。一幀內武器會轉過一個角度，所以把上一幀到這一幀拆成幾個子步驟，各做一次膠囊重疊，避免揮太快穿過敵人 ──
+    FVector CurBase, CurTip; float CurThick = 0.f;
+    if (Swing.bBlade && HeldItemComp && HeldItemComp->GetMeleeSegment(CurBase, CurTip, CurThick))
+    {
+        const FVector B0 = Swing.bHavePrev ? Swing.PrevBase : CurBase;
+        const FVector T0 = Swing.bHavePrev ? Swing.PrevTip  : CurTip;
+        Swing.PrevBase = CurBase; Swing.PrevTip = CurTip; Swing.bHavePrev = true;
+
+        const FVector D0 = T0 - B0, D1 = CurTip - CurBase;
+        const float   L0 = D0.Size(), L1 = D1.Size();
+        if (L0 < 1.f || L1 < 1.f) return;
+        const float TipTravel = FVector::Dist(T0, CurTip);
+        const int32 Steps = FMath::Clamp(FMath::CeilToInt(TipTravel / FMath::Max(Swing.RadiusCm, 1.f)), 1, 10);
+        const FQuat Q0 = FQuat::FindBetweenNormals(FVector::UpVector, D0 / L0);
+        const FQuat Q1 = FQuat::FindBetweenNormals(FVector::UpVector, D1 / L1);
+
+        FCollisionQueryParams Q(SCENE_QUERY_STAT(MeleeBlade), false, this);
+        const FAttackerInfo PlayerAtkInfo = FCombatResolver::MakeAttackerInfo(*this);
+        auto* GI  = GetWorld()->GetGameInstance();
+        auto* Sub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
+        const float FeetZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        int32 Overlapped = 0, NewHits = 0, Dups = 0, NonEnemy = 0;
+        for (int32 s = 1; s <= Steps; ++s)
+        {
+            const float A = static_cast<float>(s) / Steps;
+            const FVector Base = FMath::Lerp(B0, CurBase, A);
+            const float   Len  = FMath::Lerp(L0, L1, A);
+            const FQuat   Rot  = FQuat::Slerp(Q0, Q1, A);
+            const FVector Tip  = Base + Rot.RotateVector(FVector::UpVector) * Len;
+            const FVector Mid  = (Base + Tip) * 0.5f;
+            AMirrorImageActor::DestroyInRadius(GetWorld(), Mid, Len * 0.5f + Swing.RadiusCm, this);   // 打到鏡像假身：假身消失
+            TArray<FOverlapResult> Ov;
+            GetWorld()->OverlapMultiByObjectType(Ov, Mid, Rot, FCollisionObjectQueryParams(ECC_Pawn),
+                FCollisionShape::MakeCapsule(Swing.RadiusCm, Len * 0.5f + Swing.RadiusCm), Q);
+            Overlapped += Ov.Num();
+            for (const FOverlapResult& O : Ov)
+            {
+                AEnemy* E = Cast<AEnemy>(O.GetActor());
+                if (!E || !E->IsAlive()) { ++NonEnemy; continue; }
+                if (Swing.HitActors.Contains(E)) { ++Dups; continue; }
+                Swing.HitActors.Add(E);
+                ++NewHits;
+                // 命中點：線段上離目標中心最近的點，再貼到目標碰撞體表面（Z 決定打到頭、身體還是腿）
+                const FVector Seg = Tip - Base;
+                const float   T   = FMath::Clamp(FVector::DotProduct(E->GetActorLocation() - Base, Seg) / FMath::Max(Seg.SizeSquared(), 1.f), 0.f, 1.f);
+                FVector Pt = Base + Seg * T;
+                if (UPrimitiveComponent* PC = O.GetComponent()) { FVector OnBody; if (PC->GetClosestPointOnCollision(Pt, OnBody) >= 0.f) Pt = OnBody; }
+                FAttackerInfo HitInfo = PlayerAtkInfo;
+                HitInfo.Hit = FCombatResolver::MakeMeleeHitAtPoint(*this, *E, Pt, FeetZ);
+                E->TakePhysicalDamage(Swing.PhysAtk, &Stats, nullptr, &HitInfo);
+                if (Sub) Sub->OnPlayerDealtDamage(Swing.PhysAtk);
+                if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
+                else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
+                OnAttackHit.Broadcast(Swing.Type, E);
+                UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 線段位置=%.2f 子步驟=%d/%d 傷害=%.1f"),
+                    *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, T, s, Steps, Swing.PhysAtk);
+            }
+        }
+        if (Overlapped > 0)   // 節流：只在有東西被掃到時才印
+            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖掃描 握把=(%.0f,%.0f,%.0f) 劍尖=(%.0f,%.0f,%.0f) 尖端位移=%.0fcm 子步驟=%d 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
+                CurBase.X, CurBase.Y, CurBase.Z, CurTip.X, CurTip.Y, CurTip.Z, TipTravel, Steps, Overlapped, NewHits, Dups, NonEnemy);
+        return;
+    }
+    if (Swing.bBlade) { Swing.bBlade = false; Swing.bHavePrev = false; UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 揮擊途中武器線段失效（換了武器？），改用手骨球")); }
+
     if (GetMesh()->GetBoneIndex(Swing.Bone) == INDEX_NONE) return;
     const FVector Cur = GetMesh()->GetBoneLocation(Swing.Bone, EBoneSpaces::WorldSpace);
     const FVector Prev = Swing.bHavePrev ? Swing.PrevPos : Cur;
