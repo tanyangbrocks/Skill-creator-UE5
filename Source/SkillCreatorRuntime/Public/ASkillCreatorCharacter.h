@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "MiningAdapter.h"
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "AWeedEntity.h"
@@ -598,4 +599,21 @@ private:
     TArray<FGridPos> ComputeHighlightTiles() const;
     // ComputeHighlightTiles 的附帶結果：true＝手上的採集力不夠，高亮畫紅色
     mutable bool bHighlightBlocked = false;
+
+    // 採掘（2027-01-02；docs/plan-採掘系統.md）：評估這次採掘、除錯、進度色塊資料
+    bool EvaluateMineAt(const FIntVector& Center, MiningAdapter::FMineEval& Out) const;
+    struct FMineVisual
+    {
+        bool bActive = false, bBlocked = false;
+        float Progress = 0.f;      // 0～1
+        float Orange = 0.f;        // 0＝青色（匹配最高）、1＝橘色（匹配低）
+        uint8 Kind = 1;            // Mining::ShapeKind
+        FIntVector MinCell = FIntVector::ZeroValue, MaxCell = FIntVector::ZeroValue;
+        FString Hint;              // 變橘或變紅時的原因提示
+    };
+    mutable FMineVisual MineVisual;
+    int32 MiningKey = 0;           // 工具／形狀／大小改變就重置進度
+
+public:
+    void DumpMiningTarget() const;   // console：Mining.Dump
 };

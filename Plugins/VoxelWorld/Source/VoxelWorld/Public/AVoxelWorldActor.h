@@ -165,7 +165,9 @@ public:
     // 仍能讓玩家掌握大致影響範圍，避免引入額外的程序網格生成複雜度）。
     // 傳空陣列＝隱藏。
     // bBlocked＝手上的採集力不夠（鎬力／斧力／鑽力），線框畫紅色（2026-12-25）
-    void ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked = false);
+    void ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked = false, float OrangeAmount = 0.f);
+    // 採掘進度色塊（2027-01-02）：從形狀中心往外擴散；Kind＝Mining::ShapeKind（0 單格 1 立方 2 球 3 圓柱 4 平面）；Orange 0～1＝青→橘
+    void ShowMiningProgress(const FIntVector& MinCell, const FIntVector& MaxCell, uint8 Kind, float Progress01, float OrangeAmount);
     void HideHighlight();
 
     // ── AActor ────────────────────────────────────────────────────

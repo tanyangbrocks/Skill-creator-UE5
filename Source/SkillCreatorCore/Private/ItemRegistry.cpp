@@ -260,6 +260,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
             D.bIsTool = true;
             D.MaxStack = 1;
             D.MiningSpeedMult = Info.Speed;
+            D.MiningEfficiency = GearData::Efficiency(GM);   // 2027-01-02：挖掘效率
             D.Mass = GearData::ToolMass(GM);
             // 鎬與鑽沿用舊的「工具階」判定（鎬力判定還沒接）：<0.5→1、<0.7→2、其餘 3；斧、鏟、鋤、鋸、錘維持 0
             D.ToolTier = (GT == EGearTool::Pickaxe || GT == EGearTool::Drill)
@@ -282,6 +283,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
                 // 保留原有資料，只補採集力
                 FItemData& Old = Out[(int32)Id];
                 Old.PickPower = D.PickPower; Old.AxePower = D.AxePower; Old.DrillPower = D.DrillPower;
+                if (Old.bIsTool) Old.MiningEfficiency = D.MiningEfficiency;   // 2027-01-02：沿用舊 ID 的工具也補上挖掘效率
             }
             else Set(MoveTemp(D));
         }
@@ -292,6 +294,27 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
                 FText::FromString(FString(Info.Prefix) + GearData::ArmorName(GA)),
                 FName(GearData::ArmorSlot(GA)), 1.0f, GearData::ArmorDefense(GA, GM), GearData::ArmorMpBonus(GA, GM));
             D.Mass = GearData::ArmorMass(GA, GM);
+            Set(MoveTemp(D));
+        }
+    }
+
+    // 2027-01-02 剪刀：4 件獨立物品（銅、鐵、銀、鑽石）；採集力 0（不挖岩礦），只對樹葉、蛛網有專用匹配（MiningModel.h 的 DefaultOverrides）
+    {
+        struct FShears { EItemId Id; const TCHAR* Name; EGearMaterial Mat; };
+        static const FShears List[] = {
+            { EItemId::ToolShearsCopper,  TEXT("銅剪"),   EGearMaterial::Copper },
+            { EItemId::ToolShearsIron,    TEXT("鐵剪"),   EGearMaterial::Iron },
+            { EItemId::ToolShearsSilver,  TEXT("銀剪"),   EGearMaterial::Silver },
+            { EItemId::ToolShearsDiamond, TEXT("鑽石剪"), EGearMaterial::Diamond },
+        };
+        for (const FShears& S : List)
+        {
+            FItemData D;
+            D.Id = S.Id; D.DisplayName = FText::FromString(S.Name);
+            D.bIsTool = true; D.MaxStack = 1; D.ToolCategory = EToolCategory::Shears;
+            D.MiningSpeedMult = GearData::Mat(S.Mat).Speed;
+            D.MiningEfficiency = GearData::Efficiency(S.Mat);
+            D.Mass = GearData::ToolMass(S.Mat) * 0.5f;
             Set(MoveTemp(D));
         }
     }

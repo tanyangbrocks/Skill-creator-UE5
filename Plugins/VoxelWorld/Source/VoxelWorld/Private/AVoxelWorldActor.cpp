@@ -111,7 +111,75 @@ AVoxelWorldActor* AVoxelWorldActor::FindInWorld(UWorld* World)
     return nullptr;
 }
 
-void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked)
+// 準心框與進度色塊共用的顏色：青色（匹配最高、維持原本顏色）→ 橘色（匹配低）
+static FColor MineProgressColor(float OrangeAmount)
+{
+    const float T = FMath::Clamp(OrangeAmount, 0.f, 1.f);
+    return FColor(static_cast<uint8>(FMath::Lerp(0.f, 255.f, T)), static_cast<uint8>(FMath::Lerp(255.f, 140.f, T)), static_cast<uint8>(FMath::Lerp(255.f, 0.f, T)), 255);
+}
+
+void AVoxelWorldActor::ShowMiningProgress(const FIntVector& MinCell, const FIntVector& MaxCell, uint8 Kind, float Progress01, float OrangeAmount)
+{
+    UWorld* W = GetWorld();
+    if (!W) return;
+    // 形狀涵蓋範圍的世界座標盒（含半個 tile 的邊）
+    FBox B(ForceInit);
+    B += WorldScale::TileToWorld(FGridPos(MinCell.X, MinCell.Y, MinCell.Z), TileWorld.Height);
+    B += WorldScale::TileToWorld(FGridPos(MaxCell.X, MaxCell.Y, MaxCell.Z), TileWorld.Height);
+    const FVector Margin(WorldScale::TileSizeCm * 0.5f);
+    const FVector Center = B.GetCenter();
+    const FVector Full = B.GetExtent() + Margin;
+    const float P = FMath::Clamp(Progress01, 0.f, 1.f);
+    const FVector Ext = FVector(FMath::Max(Full.X * P, WorldScale::TileSizeCm * 0.25f), FMath::Max(Full.Y * P, WorldScale::TileSizeCm * 0.25f), FMath::Max(Full.Z * P, WorldScale::TileSizeCm * 0.25f));
+    const FColor Base = MineProgressColor(OrangeAmount);
+    const FColor Fill(Base.R, Base.G, Base.B, 110);   // 半透明色塊
+    const float Life = 0.05f;
+
+    if (Kind == 2 || Kind == 3)   // 球／圓柱：用低面數網格畫半透明實心
+    {
+        TArray<FVector> V; TArray<int32> I;
+        if (Kind == 2)
+        {
+            const int32 LatN = 8, LonN = 12;
+            for (int32 la = 0; la <= LatN; ++la)
+                for (int32 lo = 0; lo < LonN; ++lo)
+                {
+                    const float A = PI * la / LatN, Bq = 2.f * PI * lo / LonN;
+                    V.Add(Center + FVector(Ext.X * FMath::Sin(A) * FMath::Cos(Bq), Ext.Y * FMath::Sin(A) * FMath::Sin(Bq), Ext.Z * FMath::Cos(A)));
+                }
+            for (int32 la = 0; la < LatN; ++la)
+                for (int32 lo = 0; lo < LonN; ++lo)
+                {
+                    const int32 a = la * LonN + lo, b = la * LonN + (lo + 1) % LonN, c = (la + 1) * LonN + lo, d = (la + 1) * LonN + (lo + 1) % LonN;
+                    I.Append({ a, b, c, b, d, c });
+                }
+        }
+        else
+        {
+            const int32 N = 16;
+            for (int32 k = 0; k < N; ++k)
+            {
+                const float A = 2.f * PI * k / N;
+                V.Add(Center + FVector(Ext.X * FMath::Cos(A), Ext.Y * FMath::Sin(A), -Ext.Z));
+                V.Add(Center + FVector(Ext.X * FMath::Cos(A), Ext.Y * FMath::Sin(A), Ext.Z));
+            }
+            const int32 BotC = V.Add(Center - FVector(0.f, 0.f, Ext.Z)), TopC = V.Add(Center + FVector(0.f, 0.f, Ext.Z));
+            for (int32 k = 0; k < N; ++k)
+            {
+                const int32 n = (k + 1) % N, b0 = 2 * k, t0 = 2 * k + 1, b1 = 2 * n, t1 = 2 * n + 1;
+                I.Append({ b0, b1, t0, b1, t1, t0, BotC, b1, b0, TopC, t0, t1 });
+            }
+        }
+        DrawDebugMesh(W, V, I, Fill, false, Life, 0);
+    }
+    else
+    {
+        DrawDebugSolidBox(W, Center, Ext, FQuat::Identity, Fill, false, Life, 0);
+        DrawDebugBox(W, Center, Ext, FQuat::Identity, Base, false, Life, 0, 1.5f);
+    }
+}
+
+void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked, float OrangeAmount)
 {
     if (Tiles.Num() == 0) { HideHighlight(); return; }
     if (!HighlightMesh) return;
@@ -125,7 +193,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocke
 
     const float Half = WorldScale::TileSizeCm * 0.5f + 0.5f;
     DrawDebugBox(GetWorld(), Center, FVector(Half), FQuat::Identity,
-                 bBlocked ? FColor::Red : FColor::Cyan, false, 0.05f, 0, 1.5f);
+                 bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), false, 0.05f, 0, 1.5f);
 
     // 整次採掘的影響範圍外接框（黃色）：對全部 tile 算 world-space bounding box，
     // 概括這次按下去會挖掉的整個體積，不是只有中心那 1 格

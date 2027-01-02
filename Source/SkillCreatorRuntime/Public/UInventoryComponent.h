@@ -3,6 +3,7 @@
 #include "Components/ActorComponent.h"
 #include "ItemStack.h"
 #include "MaterialType.h"
+#include "MiningModel.h"
 #include "UInventoryComponent.generated.h"
 
 // 背包組件（對應 Godot Inventory.cs）
@@ -45,7 +46,9 @@ public:
     // 比對才給加成，不匹配時回傳 1.0（仍可挖，只是沒加速）。
     // TargetMat=Air（預設）時跳過類別比對，沿用舊行為（向後相容既有呼叫點）。
     UFUNCTION(BlueprintPure, Category="Inventory")
-    float GetActiveMiningSpeedMult(EMaterialType TargetMat = EMaterialType::Air) const;
+    float GetActiveMiningSpeedMult(EMaterialType TargetMat = EMaterialType::Air) const;   // 舊（過渡）；新的採掘用 GetActiveMiningTool
+    // 2027-01-02：目前手上的採掘工具（種類、挖掘效率 E、武器類別位元）；徒手＝Hand／E 1.0。MiningEfficiency 沒填時用 MiningSpeedMult ÷ 2.5
+    Mining::FToolInfo GetActiveMiningTool() const;
 
     // 修改
     int32 TryAdd(EItemId Id, int32 Count);   // 2026-12-25：EItemId 改 uint16，不再暴露給 Blueprint

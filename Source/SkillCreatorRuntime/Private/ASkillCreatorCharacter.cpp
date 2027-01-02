@@ -728,7 +728,12 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
     {
         bHighlightBlocked = false;
         const TArray<FGridPos> HL = ComputeHighlightTiles();
-        CachedVoxelWorld->ShowHighlight(HL, bHighlightBlocked);   // 手上的力不夠時線框畫紅色
+        CachedVoxelWorld->ShowHighlight(HL, bHighlightBlocked, MineVisual.Orange);   // 手上的力不夠時線框畫紅色；匹配低時偏橘
+        // 進度色塊（從形狀中心往外擴散；2027-01-02）＋變橘／變紅時的原因提示
+        if (MineVisual.bActive && !MineVisual.bBlocked && MineVisual.Progress > 0.f)
+            CachedVoxelWorld->ShowMiningProgress(MineVisual.MinCell, MineVisual.MaxCell, MineVisual.Kind, MineVisual.Progress, MineVisual.Orange);
+        if (GEngine && !MineVisual.Hint.IsEmpty())
+            GEngine->AddOnScreenDebugMessage(7710, 0.25f, MineVisual.bBlocked ? FColor::Red : FColor::Orange, MineVisual.Hint);
     }
 
     // 放置冷卻：每幀減算（對應 Godot Main.cs _process 中 PlaceCooldown 每幀倒數，不依賴右鍵是否按住）
@@ -1959,24 +1964,6 @@ void ASkillCreatorCharacter::HandleSpellInput()
 // ── Mining / Placement ──────────────────────────────────────────────────
 // 對應 Godot Main.cs:1197-1287（採掘/放置主迴圈）+ PlayerController.cs:430-471（TickMining）。
 
-// 採掘範圍內「挖不了」的格子數（非空、手上的力不夠）與總非空格數。
-// 規則（你已定）：挖不了的超過範圍的 1% → 整次不能挖；1% 以內的挖不了的格子跳過、其餘照挖。
-static void CountMineBlocked(FTileWorld3D* TW, const FIntVector& Center, EPlacementShape Shape, float SizeUnits,
-                             float Pick, float Axe, float Drill, int32& OutBlocked, int32& OutTotal)
-{
-    OutBlocked = 0; OutTotal = 0;
-    auto Visit = [&](int32 x, int32 y, int32 z)
-    {
-        const EMaterialType M = TW->GetTile(x, y, z);
-        if (M == EMaterialType::Air) return;
-        ++OutTotal;
-        if (!FMaterialRegistry::CanHarvest(M, Pick, Axe, Drill)) ++OutBlocked;
-    };
-    Visit(Center.X, Center.Y, Center.Z);
-    for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, SizeUnits, Center))
-        if (Off != FIntVector::ZeroValue) Visit(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z);
-}
-
 void ASkillCreatorCharacter::OnMine()
 {
     if (bEating) return;   // 吃東西時手被占用
@@ -2077,49 +2064,35 @@ void ASkillCreatorCharacter::OnMine()
         return;
     }
 
-    // ── 漸進式採掘（Godot PlayerController.cs:442-471 TickMining）─────────
+    // ── 漸進式採掘（2027-01-02 重寫；docs/plan-採掘系統.md）──────────────
+    // 採掘時間 ＝ 基準時間 × 硬度 ÷ (工具挖掘效率 × 匹配係數) × 體積^0.5；形狀內取最難挖的那格；
+    // 範圍內只要有一格採集力不夠（鎬力／斧力／鑽力），整個形狀變紅、不能採掘。進度 0～1，放開就歸零（OnMineReleased）。
     const EMaterialType TargetMat = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
+    if (!MatData.bIsMineable) { CancelMining(); return; }
 
-    // 2026-12-25：改用採集力判定（鎬力／斧力／鑽力 ≥ 材質所需）取代舊的工具階；徒手＝0（不能挖石與礦、可砍樹）
-    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
-    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
-    if (!MatData.bIsMineable || !FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP))
-    {
-        CancelMining();
-        return;
-    }
-    {
-        // 範圍內挖不了的格子超過 1% → 整次不能挖（完美移除放置物的路線另算，見下）
-        EPlacementShape ChkShape = EPlacementShape::Cube; float ChkRadius = 1.f;
-        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceSize; }
-        int32 Blocked = 0, Total = 0;
-        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
-        if (Blocked * 100 > Total) { CancelMining(); return; }
-    }
+    MiningAdapter::FMineEval Ev;
+    if (!EvaluateMineAt(Hit.HitCell, Ev) || Ev.R.bBlocked) { CancelMining(); return; }
 
-    // 換目標 → 重置進度
-    if (!MiningTarget.IsSet() || MiningTarget.GetValue() != Hit.HitCell)
+    // 換目標、換工具、改形狀或大小 → 重置進度
+    int32 MineShapeKey = 0;
+    if (const ASkillCreatorHUD* KH = PC->GetHUD<ASkillCreatorHUD>()) MineShapeKey = static_cast<int32>(KH->ActiveShape) * 1000 + FMath::RoundToInt(KH->PlaceSize * 10.f) + (KH->bPerfectRemove ? 100000 : 0);
+    const int32 NewKey = static_cast<int32>(HashCombine(HashCombine(GetTypeHash(static_cast<int32>(InventoryComp ? InventoryComp->GetActiveItem().ItemId : EItemId::None)),
+                                                 GetTypeHash(static_cast<int32>(MineShapeKey))), GetTypeHash(Ev.PerfectUnitId)));
+    if (!MiningTarget.IsSet() || MiningTarget.GetValue() != Hit.HitCell || MiningKey != NewKey)
     {
         MiningTarget   = Hit.HitCell;
+        MiningKey      = NewKey;
         MiningProgress = 0.f;
     }
 
-    // 以 60fps 為基準累加進度，乘上工具速度倍率（Godot PlayerController.cs:461）
-    // Phase C-6：採掘疲勞（3 層各 0.3，上限 clamp 0.9）→ 降低有效 SpeedMult
-    float SpeedMult = InventoryComp ? InventoryComp->GetActiveMiningSpeedMult(TargetMat) : 1.f;
-    if (SpecialStatusComp && SpecialStatusComp->TotalMiningSpeedPenalty > 0.f)
-    {
-        const float Pen = FMath::Clamp(SpecialStatusComp->TotalMiningSpeedPenalty, 0.f, 0.9f);
-        SpeedMult *= (1.f - Pen);
-    }
-    MiningProgress += SpeedMult * GetWorld()->GetDeltaSeconds() * 60.f;
-
-    if (MiningProgress < TW->GetEffectiveHardness(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MatData))   // 含臨時覆蓋（蝕金、凍土等）
-        return; // 仍在進行中，中心格尚未被摧毀
+    MiningProgress += GetWorld()->GetDeltaSeconds() / FMath::Max(0.01f, Ev.TimeSec());
+    if (MiningProgress < 1.f) return;   // 還沒挖完：整個形狀都還在
 
     CancelMining();
     ActivityHooks::Emit(this, TEXT("mine"));   // 實體行為事件：挖掉一塊（中心格挖穿才記，不逐格記）
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;   // 採集力（進度走完時全部格子都通過 Evaluate 的檢查，這裡只是沿用原本的逐格保險判斷）
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
 
     // 讀取 HUD 的形狀/完美移除設定（N 鍵 ShapeMenuWidget 設定；預設 Cube + 1 格，
     // 對應 Godot Main.cs:71-72 _activeShape=Cube / _shapeRadius=PlayerH/6）
@@ -2171,11 +2144,54 @@ void ASkillCreatorCharacter::OnMine()
             DropMgr->SpawnForReason(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, TargetMat, EDestroyReason::Mining);
 }
 
+// 2027-01-02：評估「以 Center 為中心、目前採掘形狀」這一次採掘（高亮與實際採掘共用）
+bool ASkillCreatorCharacter::EvaluateMineAt(const FIntVector& Center, MiningAdapter::FMineEval& Out) const
+{
+    Out = MiningAdapter::FMineEval();
+    if (!CachedVoxelWorld) return false;
+    FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (!TW || !PC) return false;
+    EPlacementShape Shape = EPlacementShape::Cube;
+    float Radius = 1.f;
+    bool bPerfectRemove = true;
+    if (const ASkillCreatorHUD* HUD = PC->GetHUD<ASkillCreatorHUD>())
+    {
+        Shape = HUD->ActiveShape; Radius = HUD->PlaceSize; bPerfectRemove = HUD->bPerfectRemove;
+    }
+    float SpeedMul = 1.f;   // 採掘疲勞（3 層各 0.3，上限 0.9）
+    if (SpecialStatusComp && SpecialStatusComp->TotalMiningSpeedPenalty > 0.f)
+        SpeedMul = 1.f - FMath::Clamp(SpecialStatusComp->TotalMiningSpeedPenalty, 0.f, 0.9f);
+    return MiningAdapter::Evaluate(TW, &CachedVoxelWorld->GetPlacedRegistry(), Center, Shape, Radius, bPerfectRemove, InventoryComp, SpeedMul, Out);
+}
+
+// Mining.Dump：列出準心目標的採掘資料
+void ASkillCreatorCharacter::DumpMiningTarget() const
+{
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
+    if (!PC || !TW) { UE_LOG(LogTemp, Log, TEXT("[Mining] 沒有世界或控制器")); return; }
+    FVector CamLoc; FRotator CamRot; PC->GetPlayerViewPoint(CamLoc, CamRot);
+    const FRaycastResult3D Hit = TW->Raycast(WorldScale::WorldToTileF(CamLoc, TW->Height), WorldScale::DirToVoxel(CamRot.Vector()), static_cast<float>(WorldScale::MiningRangeTiles));
+    if (!Hit.bHit) { UE_LOG(LogTemp, Log, TEXT("[Mining] 準心沒有對準方塊")); return; }
+    const Mining::FToolInfo Tl = InventoryComp ? InventoryComp->GetActiveMiningTool() : Mining::FToolInfo();
+    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
+    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    MiningAdapter::FMineEval Ev;
+    const bool bOk = EvaluateMineAt(Hit.HitCell, Ev);
+    const EMaterialType M = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+    UE_LOG(LogTemp, Log, TEXT("[Mining] 目標 (%d,%d,%d) 材質 %s　工具種類 %d 效率 %.2f　採集力 鎬%.2f 斧%.2f 鑽%.2f　格數 %d 體積 %.2f 格³　最難挖格硬度 %.2f 匹配 %.2f　%s　時間 %.2f 秒　SpeedScale %.2f　進度 %.0f%%"),
+        Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, *UEnum::GetValueAsString(M), static_cast<int32>(Tl.Kind), Tl.Efficiency, PickP, AxeP, DrillP,
+        Ev.R.Cells, Ev.R.VolumeGrains, Ev.R.WorstHardness, Ev.R.WorstMatch, bOk ? (Ev.R.bBlocked ? TEXT("【採集力不足，不能採】") : TEXT("可採")) : TEXT("無法評估"),
+        Ev.TimeSec(), MiningAdapter::GlobalSpeedScale(), MiningProgress * 100.f);
+}
+
 // 對應 Godot Main.cs:2935-2968 ComputeHighlightTiles()：算出這次按下去真正會被摧毀的
 // 整個 tile 集合，過濾條件跟 OnMine() 完全對齊（不可挖/工具等級不足/超出範圍/滑鼠在
 // 熱鍵欄上一律不顯示），不是隨便 raycast 打到什麼就顯示什麼。
 TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
 {
+    MineVisual = FMineVisual();   // 沒有目標時色塊與提示都關掉
     if (!CachedVoxelWorld) return {};
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
     if (!TW) return {};
@@ -2198,62 +2214,23 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
     if (!MatData.bIsMineable) return {};
 
-    // 採集力不夠（或範圍內挖不了的超過 1%）：只標出中心格、線框畫紅（2026-12-25）
-    float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
-    if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
+    // 2027-01-02：整個形狀一起評估——範圍內只要有一格採集力不夠，整個形狀變紅（不能採）；色塊顏色看匹配係數（橘）
+    MiningAdapter::FMineEval Ev;
+    if (!EvaluateMineAt(Hit.HitCell, Ev)) return {};
+    bHighlightBlocked = Ev.R.bBlocked;
     {
-        EPlacementShape ChkShape = EPlacementShape::Cube; float ChkRadius = 1.f;
-        if (const ASkillCreatorHUD* H = PC->GetHUD<ASkillCreatorHUD>()) { ChkShape = H->ActiveShape; ChkRadius = H->PlaceSize; }
-        int32 Blocked = 0, Total = 0;
-        CountMineBlocked(TW, Hit.HitCell, ChkShape, ChkRadius, PickP, AxeP, DrillP, Blocked, Total);
-        if (!FMaterialRegistry::CanHarvest(TargetMat, PickP, AxeP, DrillP) || Blocked * 100 > Total)
-        {
-            bHighlightBlocked = true;
-            return { Target };
-        }
+        FMineVisual& V = MineVisual;
+        V.bActive = true; V.Kind = static_cast<uint8>(Ev.Kind); V.MinCell = Ev.MinCell; V.MaxCell = Ev.MaxCell;
+        V.Orange = Ev.R.bBlocked ? 0.f : Mining::OrangeAmount(Ev.R.WorstMatch);
+        V.bBlocked = Ev.R.bBlocked;
+        V.Progress = (MiningTarget.IsSet() && MiningTarget.GetValue() == Hit.HitCell) ? FMath::Clamp(MiningProgress, 0.f, 1.f) : 0.f;
+        V.Hint = Ev.R.bBlocked ? FString::Printf(TEXT("採集力不足：範圍內的「%s」挖不動"), *Ev.BlockedMatName)
+               : (V.Orange > 0.f ? FString::Printf(TEXT("工具不太適合這種材質：挖得比較慢（匹配 %d%%）"), FMath::RoundToInt(Ev.R.WorstMatch * 100.f)) : FString());
     }
+    TArray<FGridPos> All = Ev.Tiles;   // [0]＝中心格
+    if (Ev.R.bBlocked) return All;
 
-    EPlacementShape Shape = EPlacementShape::Cube;
-    float Radius = 1.f;   // 大小（格），對齊格線
-    bool  bPerfectRemove = true;
-    if (const ASkillCreatorHUD* HUD = PC->GetHUD<ASkillCreatorHUD>())
-    {
-        Shape  = HUD->ActiveShape;
-        Radius = HUD->PlaceSize;
-        bPerfectRemove = HUD->bPerfectRemove;
-    }
-
-    // 完美移除模式：命中已放置物件 → 整個 Unit 一起高亮（對應 Main.cs:2948-2956）
-    if (bPerfectRemove)
-    {
-        FPlacedObjectRegistry& Registry = CachedVoxelWorld->GetPlacedRegistry();
-        if (FPlacedUnit* Unit = Registry.FindAtTile(FIntVector(Target.X, Target.Y, Target.Z)))
-        {
-            TArray<FGridPos> Out;
-            for (const FIntVector& P : Unit->Tiles)
-                if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air)
-                    Out.Add(FGridPos(P.X, P.Y, P.Z));
-            if (Out.Num() > 0)
-            {
-                // Target 永遠排第一個（AVoxelWorldActor::ShowHighlight 用 [0] 當中心格）
-                Out.RemoveSingleSwap(Target);
-                Out.Insert(Target, 0);
-                return Out;
-            }
-        }
-    }
-
-    // 一般形狀採掘：中心格 + 形狀偏移內所有非空格（對應 Main.cs:2958-2967）
-    TArray<FGridPos> Out;
-    Out.Add(Target);
-    for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, FIntVector(Target.X, Target.Y, Target.Z)))
-    {
-        if (Off == FIntVector::ZeroValue) continue;
-        const FGridPos P(Target.X + Off.X, Target.Y + Off.Y, Target.Z + Off.Z);
-        if (TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air)
-            Out.Add(P);
-    }
-    return Out;
+    return All;   // 完美移除的放置物整體，或形狀內所有非空格（Evaluate 已處理）
 }
 
 // 互動系統（docs/plan-item-crafting-system.md §五）：每幀對準心方向做 LineTrace，

@@ -124,6 +124,9 @@ enum class EItemId : uint16
     CoinSpirit1, CoinSpirit2, CoinSpirit3, CoinSpirit4,
     CoinTech,
 
+    // ── 2027-01-02 剪刀（docs/plan-採掘系統.md §3-5；剪樹葉、蛛網）──
+    ToolShearsCopper, ToolShearsIron, ToolShearsSilver, ToolShearsDiamond,
+
     COUNT UMETA(Hidden),
 };
 

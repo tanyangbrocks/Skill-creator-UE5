@@ -20,6 +20,8 @@ enum class EToolCategory : uint8
     Drill,
     Saw,
     Hammer,
+    // 2027-01-02 追加（尾端）：剪刀（剪樹葉、蛛網；docs/plan-採掘系統.md §3-5）
+    Shears,
 };
 
 // 武器類別（docs/設定-武器類別.md，2026-12-23；共 22 類）。
@@ -73,7 +75,9 @@ struct SKILLCREATORCORE_API FItemData
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EMaterialType     PlaceAs        = EMaterialType::Air;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool              bIsTool        = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32             ToolTier       = 0;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) float             MiningSpeedMult = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float             MiningSpeedMult = 1.f;   // 舊欄位（過渡：MiningEfficiency 沒填時用它 ÷ 2.5）
+    // 挖掘效率 E（2027-01-02；docs/plan-採掘系統.md §3-2）：採掘時間 ＝ 基準時間 × 硬度 ÷ (效率 × 匹配係數)；0＝沒填（徒手 1.0）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float             MiningEfficiency = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32             MaxStack       = 99999;
 
     // ── 裝備屬性（非裝備物品保持預設值）───────────────────────────
