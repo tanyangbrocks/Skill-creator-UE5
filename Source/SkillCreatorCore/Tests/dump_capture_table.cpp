@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 // 把 CaptureModel.h 的階級、曲線、道具、小生物表輸出成 JSON（給 scripts/build_capture_tab.py 寫進設定集）。
 #include "CaptureModel.h"
 #include "CompanionSpace.h"
@@ -20,3 +21,4 @@ int main()
     std::printf("],\"capacity\":%d}\n", Companion::DefaultCapacity);
     return 0;
 }
+#endif

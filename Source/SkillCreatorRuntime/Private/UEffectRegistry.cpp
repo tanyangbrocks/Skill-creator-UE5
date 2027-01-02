@@ -43,8 +43,8 @@ void UEffectRegistry::Summarize(int32& OutTotal, int32& OutWithAsset) const
     for (const TPair<FName, FEffectEntry>& P : Effects) if (P.Value.HasAsset()) ++OutWithAsset;
 }
 
-// Effect.Dump：列出登記表現況（每個 Id 的形態、批次、有沒有素材、來源），一次看完。固定前綴 [EffectRegistry]。
-static FAutoConsoleCommand GEffectDumpCmd(TEXT("Effect.Dump"), TEXT("列出特效登記表：Id、形態、批次、是否已有素材"),
+// Effect.DumpRegistry：列出登記表現況（原名 Effect.Dump 與 UEffectPlayer.cpp 的同名指令、同名靜態變數撞名，2027-01-02 改名）（每個 Id 的形態、批次、有沒有素材、來源），一次看完。固定前綴 [EffectRegistry]。
+static FAutoConsoleCommand GEffectRegistryDumpCmd(TEXT("Effect.DumpRegistry"), TEXT("列出特效登記表：Id、形態、批次、是否已有素材"),
     FConsoleCommandDelegate::CreateLambda([]()
     {
         const UEffectRegistry* R = UEffectRegistry::Get();

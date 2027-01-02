@@ -153,7 +153,7 @@ struct FMobMeshEntry : public FTableRowBase
 - **欄位**：Kind（Niagara／網格材質／貼花／後製）、Asset、Material、Sound、DefaultScale／DefaultDuration、DefaultTint＋bUseCallerTint、bAttachToOwner、Source（對應素材記錄表來源類型）、SourceNote、Batch。
 - **查不到不報錯**：沒有這個 Id 或這列沒素材＝呼叫端略過不播，素材晚到不卡程式。
 - **資產**：`/Game/Data/DA_EffectRegistry`，`scripts/make_effect_registry.py` 依素材表補齊 71 列空列，可重複執行、不覆蓋已填；把素材命名 `/Game/Effects/FX_<Id>` 再跑一次即自動填入（來源標「待確認」）。`/Game/Effects` 已列入 AlwaysCook。
-- **診斷**：console 指令 `Effect.Dump`（log 前綴 `[EffectRegistry]`）列出每列形態、批次、素材有無。
+- **診斷**：console 指令 `Effect.DumpRegistry`（原名 `Effect.Dump`，2027-01-02 因與 UEffectPlayer 同名改；log 前綴 `[EffectRegistry]`）列出每列形態、批次、素材有無。
 - **完整計畫**：`docs/plan-特效系統.md`（V0～V5，第一批佔位素材規格給電腦端）。
 - **尚未做**：播放元件（要 `Niagara` 模組相依與 Build.cs 修改）、各系統呼叫端接線。
 

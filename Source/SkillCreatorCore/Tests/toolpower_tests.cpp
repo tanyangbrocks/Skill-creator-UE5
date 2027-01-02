@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 #include "ToolPower.h"
 #include <cstdio>
 #include <cmath>
@@ -25,3 +26,4 @@ int main()
     std::printf("toolpower tests: %d passed, %d failed\n", Passes, Fails);
     return Fails ? 1 : 0;
 }
+#endif

@@ -659,7 +659,9 @@ private:
     mutable bool bHighlightBlocked = false;
 
     // 眷屬空間（2027-01-02；docs/plan-生物捕捉系統.md §七）：捕到的 NPC、獸、小生物；預設容量 100；存檔 CompanionSpaceData
+public:   // UCaptureSubsystem 要讀寫（雲端寫成 private 沒編過）
     Companion::FSpace CompanionSpace;
+private:
     // 沿準心丟出捕捉道具（UseConsumable 呼叫）；成功丟出回 true（已消耗一個）
     bool ThrowCaptureDevice(int32 HotbarIdx, EItemId ItemId);
 

@@ -27,7 +27,7 @@ public:
 
     // 2026-12-27：從裝備欄拖回背包。SetInventoryTarget 設定後，拖曳裝備欄的裝備、放在背包某一格時觸發（HUD 負責實際移動）
     TDelegate<void(FName EquipSlotId, int32 BagIndex)> OnUnequipDropRequested;
-    void SetInventoryTarget(class UInventoryWidget* Target) { InventoryTarget = Target; }
+    void SetInventoryTarget(class UInventoryWidget* Target);   // 實作在 .cpp（標頭裡 UInventoryWidget 只有前置宣告，不能對 TWeakObjectPtr 賦值）
 
 protected:
     virtual void NativeOnInitialized() override;

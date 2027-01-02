@@ -19,7 +19,8 @@ public:
 
     static constexpr int32 MaxAlive = 10;            // 同時最多幾隻（第一版）【我補的】
     static constexpr float SpawnEverySeconds = 2.f;
-    static constexpr float MinDistUnits = 10.f, MaxDistUnits = 28.f;   // 格
+    static constexpr float MinDistUnits = 10.f;   // 格（分開宣告：同一行宣告多個 constexpr 在匯出類別會 C2487）
+    static constexpr float MaxDistUnits = 28.f;
     static constexpr float DespawnDistUnits = 50.f;
 
     const TArray<TWeakObjectPtr<ACritter>>& GetAlive() const { return Alive; }

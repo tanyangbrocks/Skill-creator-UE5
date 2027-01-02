@@ -20,6 +20,8 @@
 #include "Components/BorderSlot.h"
 #include "SlateBrushHelpers.h"
 
+void UEquipmentWidget::SetInventoryTarget(UInventoryWidget* Target) { InventoryTarget = Target; }
+
 void UEquipmentWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
