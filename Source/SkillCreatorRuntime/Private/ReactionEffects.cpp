@@ -1,4 +1,6 @@
 #include "ReactionEffects.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "ICombatant.h"
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
@@ -770,6 +772,8 @@ bool FReactionEffects::Trigger(const FString& ReactionName, AActor* Owner, IComb
 {
     const FReactionFn* Fn = Table().Find(ReactionName);
     if (!Fn || !Owner) return false;
+    // 特效：元素反應（變體 elem_reaction.<反應名小寫>，找不到退回 elem_reaction；沒素材靜默略過）
+    UEffectPlayer::PlayAt(Owner, FName(*(FString(EffectId::ElemReaction) + TEXT(".") + ReactionName.ToLower())), Owner->GetActorLocation());
     UWorld* W = Owner->GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ICombatant* Target = Reg ? Reg->FindByActor(Owner) : nullptr;

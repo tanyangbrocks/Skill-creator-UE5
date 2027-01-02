@@ -56,6 +56,8 @@ struct SKILLCREATORRUNTIME_API FEffectEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FString SourceNote;
     /** 批次（1＝第一批、2、3）；只做管理用 */
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Batch = 3;
+    /** Niagara 的顏色使用者參數名（每個 Fab 包各不相同；空＝不設顏色，照素材原色）。2027-01-02 新增，只能在尾端追加 */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName ColorParam;
 
     bool HasAsset() const { return !Asset.IsNull(); }
 };

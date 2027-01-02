@@ -1,4 +1,6 @@
 #include "FWorldInterfaceAdapter.h"
+#include "UEffectPlayer.h"
+#include "Engine/Engine.h"
 #include "AVoxelWorldActor.h"
 #include "AEnemyManager.h"
 #include "AEnemy.h"
@@ -95,9 +97,17 @@ void FWorldInterfaceAdapter::ApplyForce(ICreature* /*Entity*/, float /*Dx*/, flo
     // ICreature 介面本身也沒有提供「施加位移」的方法可以呼叫，留待真正需要時再設計。
 }
 
-void FWorldInterfaceAdapter::SpawnEffect(FName /*EffectType*/, FGridPos /*Pos*/, const TMap<FName, float>& /*Params*/)
+void FWorldInterfaceAdapter::SpawnEffect(FName EffectType, FGridPos Pos, const TMap<FName, float>& Params)
 {
-    // 最小化實作：目前沒有任何呼叫端用到，留待真正需要時再接上 Niagara/CA 效果系統。
+    // 2027-01-02 接上特效播放器：EffectType 當特效 Id（EffectIds.h；可帶 .變體），Params 的 "scale" 乘上縮放。沒素材靜默略過。
+    UWorld* W = nullptr;
+    if (GEngine) for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+        if (Ctx.World() && (Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE)) { W = Ctx.World(); break; }
+    AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+    FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
+    if (!W || !TW) return;
+    const float* Sc = Params.Find(FName(TEXT("scale")));
+    UEffectPlayer::PlayAt(W, EffectType, WorldScale::TileToWorld(Pos.X, Pos.Y, Pos.Z, TW->Height), Sc ? *Sc : 1.f);
 }
 
 void FWorldInterfaceAdapter::SetEntityProperty(ICreature* /*Entity*/, FName /*Property*/, FEntityPropertyValue /*Value*/)

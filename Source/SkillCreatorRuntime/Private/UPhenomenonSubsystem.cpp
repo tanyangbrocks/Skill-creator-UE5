@@ -1,4 +1,6 @@
 #include "UPhenomenonSubsystem.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "EmotionHooks.h"
 #include "UTerrainImpactSubsystem.h"
 #include "TerrainFracture.h"
@@ -168,6 +170,13 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     UWorld* W = GetWorld();
     if (!W) return;
     const float Radius = ExplosionRadiusTiles(Tier);
+    // 特效：依等級 boom_small／boom_large／boom_huge（沒素材靜默略過；大小由登記表的預設縮放決定）
+    if (AVoxelWorldActor* BoomVW = AVoxelWorldActor::FindInWorld(W))
+        if (FTileWorld3D* BoomTW = BoomVW->GetTileWorld())
+    {
+        const FVector BoomPos = WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, BoomTW->Height);
+        UEffectPlayer::PlayAt(this, FName(Tier == EExplosionTier::Small ? EffectId::BoomSmall : (Tier == EExplosionTier::Large ? EffectId::BoomLarge : EffectId::BoomHuge)), BoomPos);
+    }
 
     // 1) 地形（吃材質抗爆門檻）＋掉落物
     if (bDestroyTerrain)

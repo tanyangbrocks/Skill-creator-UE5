@@ -1,6 +1,6 @@
 # 計畫：特效接入（把 Fab 特效包接到動作、元素、打擊、世界、介面、現象與面板外掛）
 
-> 狀態：2027-01-02 擬。**只是計畫，程式都還沒寫、沒編譯。**
+> 狀態：2027-01-02。P0～P3 的程式與資料**已寫、未編譯、未跑腳本、未看過畫面**（見文末「實作現況」）。
 > 關聯：`docs/plan-特效系統.md`（登記表 V0、播放器 V2 的原設計）、`docs/設定-特效素材表.md`（71 個特效 Id）、`docs/評估-Fab庫對照特效素材表.md`（每個 Id 的候選包）、`docs/素材記錄/fab-庫存.html`（你的 Fab 庫存）、`docs/指南-Editor與Fab素材.md`（開 Editor、下載）。
 > 這份計畫補上 `plan-特效系統.md` 沒講的：**用現成的 Fab 特效包（而不是自製佔位網格）時要多做什麼**，以及各系統的呼叫點。
 
@@ -76,6 +76,14 @@ P4 後仍空白的 Id：先看 `docs/評估-Fab上架候選特效（未持有）
 - 下載過程曾有 18 項在 Editor 重新登入時被丟掉，Free Blood VFX 重試兩次才成功；批量下載後要核對完成數。
 
 ## 七、待你決定
-1. 元素／異常狀態要不要各自用不同的包（火用 Perfect Fire、冰要補買），還是先只做顏色不同。
+1. 元素／異常狀態：**已定（2027-01-02 使用者）：預設各用不同的包，素材不夠才退回同一個包只調顏色。**
 2. 先做哪一個系統當第一條完整路線（建議：動作→打擊→爆炸，因為素材已齊、最容易看到結果）。
 3. 要不要補買 `docs/評估-Fab上架候選特效（未持有，付費）.md` 裡的包。
+
+## 八、實作現況（2027-01-02，全部已寫、未編譯、未跑腳本、未看過畫面）
+- **P0**：`scripts/scan_fab_vfx.py`（不開 Editor，讀 .uasset 名稱表）→ `docs/設定-特效包內容.json`：921 個 Niagara 系統、53 個資料夾。名稱表只是線索，未驗證；不少包的參數名各自不同，所以顏色參數用登記表的 `ColorParam` 逐條填，沒填就照素材原色。
+- **P1**：`FEffectEntry::ColorParam`（`.h` 尾端追加）；變體查表（`Id.後綴`找不到退回基底）；`docs/設定-特效對應.json` 54 列（Id → 包與 Niagara 系統，元素命中 11 種各用不同的包）；`scripts/apply_effect_mapping.py`（Editor Python，填 `DA_EffectRegistry`，不覆蓋已有素材）。
+- **P2**：`UEffectPlayer`（`Source/SkillCreatorRuntime`）：`Play／PlayAt／PlayAttached`（Niagara，上限 64、循環型素材依時間停掉、診斷 log `[EffectPlayer]`）、`ShowShape`（採掘框與色塊）；主控台 `Effect.Play <Id> [縮放]`、`Effect.PlayAll [間隔]`、`Effect.Dump`。`Build.cs` 加 `Niagara`。
+- **P3 已接的呼叫點**：①受擊與元素命中（`FCombatResolver.cpp` 的 `NotifyDamageTaken`，全部傷害管線共用）②爆炸三級（`UPhenomenonSubsystem::Explode`）③元素反應（`FReactionEffects::Trigger`）④異常狀態附上（`USpecialStatusComponent::ApplyStatus`，同擁有者同狀態 1.5 秒一次）⑤揮砍（`TryBeginSwing`，輕攻／蓄力＝slash_light、重攻＝slash_heavy）⑥世界介面 `SpawnEffect`（Id 與縮放參數）⑦採掘框與進度色塊（`MineShapeDrawer`，需先跑 `make_mine_overlay_materials.py`）。
+- **P3 還沒接**：翻滾、滑鏟、落地、疾跑、飛行、投射物飛行與命中、彈反、死亡、升級與學會技能與完成任務（介面端）、領域、召喚、傳送、蓄力、失控情緒與後製、介面上的 Niagara（`NiagaraUIRenderer`）、面板外掛注入點。對應特效已在 `設定-特效對應.json` 裡（level_up 等），只差呼叫端；可先用 `Effect.Play <Id>` 看畫面。
+- **驗證順序（編譯後）**：①電腦端跑 `run-editor-python.ps1 make_effect_registry.py`、`make_mine_overlay_materials.py`、`apply_effect_mapping.py` ②遊戲內 `Effect.Dump` 看填了幾列 ③`Effect.PlayAll 1.5` 逐個看 ④再實戰看揮砍、受擊、爆炸。

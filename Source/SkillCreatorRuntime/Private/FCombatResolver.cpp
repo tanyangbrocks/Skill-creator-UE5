@@ -1,4 +1,6 @@
 #include "FCombatResolver.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "ActionBus.h"
 #include "UCombatStateSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -50,6 +52,15 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
     if (Final <= 0.f) return;
     UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
+    // 特效：受擊火花（有元素＝元素命中，變體 elem_hit.<元素小寫>，找不到退回 elem_hit，再沒有就不播）；沒素材時靜默略過
+    if (AActor* HitActor = T.AsActor())
+    {
+        const FVector HitPos = HitActor->GetActorLocation();
+        if (Elem != ESkillElementType::None)
+            UEffectPlayer::PlayAt(HitActor, FName(*(FString(EffectId::ElemHit) + TEXT(".") + SkillElement::ToId(Elem).ToString().ToLower())), HitPos);
+        else
+            UEffectPlayer::PlayAt(HitActor, FName(EffectId::HitSpark), HitPos);
+    }
     // 連擊（2027-01-01，docs/plan-連擊系統.md）：受害者被打中斷連擊；攻擊者（已知且與受害者敵對）登記一次打擊
     if (W) if (UGameInstance* CGI = W->GetGameInstance()) if (UCombatStateSubsystem* Cs = CGI->GetSubsystem<UCombatStateSubsystem>())
     {

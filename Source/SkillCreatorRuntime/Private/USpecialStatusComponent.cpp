@@ -1,4 +1,6 @@
 #include "USpecialStatusComponent.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "EmotionHooks.h"
 #include "USpellCaster.h"
 #include "UElementalAuraComponent.h"
@@ -87,6 +89,20 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
     }
     IElementalTarget* T  = Target ? Target : CachedTarget;
     const FName Id       = Effect->GetStatusId();
+    // 特效：異常狀態附上時在擁有者身上播一次（變體 status_abnormal.<狀態 Id 小寫>，找不到退回 status_abnormal；沒素材靜默略過）
+    if (AActor* FxOwner = GetOwner())
+    {
+        // 同一個擁有者同一種狀態 1.5 秒內只播一次（疊層、持續傷害會反覆呼叫）
+        static TMap<uint64, double> LastFx;
+        const uint64 Key = (reinterpret_cast<uint64>(FxOwner) * 1000003ull) ^ static_cast<uint64>(GetTypeHash(Id));
+        const double Now = FPlatformTime::Seconds();
+        double& Last = LastFx.FindOrAdd(Key);
+        if (Now - Last > 1.5)
+        {
+            Last = Now;
+            UEffectPlayer::PlayAttached(this, FName(*(FString(EffectId::StatusAbnormal) + TEXT(".") + Id.ToString().ToLower())), FxOwner->GetRootComponent());
+        }
+    }
     const bool bStack    = Effect->IsStackable();
     const int32 MaxStack = Effect->GetMaxStacks();
 

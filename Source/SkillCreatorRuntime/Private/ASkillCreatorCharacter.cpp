@@ -3004,6 +3004,10 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held, bool bHeavy)
     const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
     const float AtkMult  = (!AW.IsEmpty() && FItemRegistry::Get(AW.ItemId).bIsWeapon) ? FItemRegistry::Get(AW.ItemId).AtkMult : 1.f;
 
+    // 特效：揮砍拖尾（輕攻／蓄力放開＝slash_light，重攻＝slash_heavy；沒素材靜默略過）
+    UEffectPlayer::PlayAt(this, FName(bHeavy ? EffectId::SlashHeavy : EffectId::SlashLight),
+        GetActorLocation() + GetActorForwardVector() * WorldScale::TileSizeCm * WorldScale::GrainCurrent * 0.8f + FVector(0.f, 0.f, 20.f), 1.f, GetActorRotation());
+
     Swing = FSwing();
     Swing.bActive   = true;
     Swing.Held      = Held;

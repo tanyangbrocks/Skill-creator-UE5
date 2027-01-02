@@ -1,0 +1,437 @@
+{
+ "_說明": "特效 Id → Fab 包裡的 Niagara 系統。只是依名稱的初次提案（2027-01-02，沒看過畫面）；scripts/apply_effect_mapping.py 讀它填 DA_EffectRegistry。變體：Id.後綴，程式先找完整再退回基底。scale＝登記表 DefaultScale；duration＝循環型素材的停止時間（秒，0＝用登記表原值）。",
+ "map": [
+  {
+   "Id": "slash_light",
+   "pack": "SwordTrailVFX",
+   "name": "NS_Trail_01",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "slash_heavy",
+   "pack": "SwordTrailVFX",
+   "name": "NS_Trail_05",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_slash",
+   "pack": "SwordTrailVFX",
+   "name": "NS_Trail_03",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_chop",
+   "pack": "SwordTrailVFX",
+   "name": "NS_Trail_07",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_strike",
+   "pack": "Vefects",
+   "name": "VFX_Shockwave_01_Orange_Small_1s",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_smash",
+   "pack": "Vefects",
+   "name": "VFX_Shockwave_01_Orange_Big_1s",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_pierce",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Attack_Line",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_fan_blast",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Shockwave",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "form_wave",
+   "pack": "ShockwaveDistortion",
+   "name": "NS_ShockWave",
+   "scale": 2.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "hit_spark",
+   "pack": "Sparks_Embers",
+   "name": "NS_Sparks03",
+   "scale": 1.0,
+   "duration": 0.4,
+   "note": ""
+  },
+  {
+   "Id": "parry_spark",
+   "pack": "Sparks_Embers",
+   "name": "NS_Sparks07",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "proj_hit_burst",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Hit2",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "proj_bolt",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Projectile1",
+   "scale": 1.0,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "proj_arrow",
+   "pack": "ArrowTrail",
+   "name": "NS_ArrowTrail_Magic",
+   "scale": 1.0,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "boom_small",
+   "pack": "CinematicIndoorExplosion",
+   "name": "NS_IndoorExplosion01",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "boom_large",
+   "pack": "CinematicIndoorExplosion",
+   "name": "NS_IndoorExplosion03",
+   "scale": 2.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "boom_huge",
+   "pack": "CinematicIndoorExplosion",
+   "name": "NS_IndoorExplosion06",
+   "scale": 4.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "guard_shield",
+   "pack": "Shield_Basic_VFX",
+   "name": "NS_Shield_01",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": "附著型；呼叫端尚未接"
+  },
+  {
+   "Id": "elem_hit.fire",
+   "pack": "EmberLight",
+   "name": "NS_EmberFireball",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.ice",
+   "pack": "WinterLight",
+   "name": "NS_WinterFrostNova",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.thunder",
+   "pack": "GrimzaFX_simple_lightning",
+   "name": "NS_Lightning_Sphere_01",
+   "scale": 0.5,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.light",
+   "pack": "HolyLight",
+   "name": "NS_HolyNova",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.dark",
+   "pack": "UnholyLight",
+   "name": "NS_UnholyBurst",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.wood",
+   "pack": "NatureLight",
+   "name": "NS_NatureThornburst",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.water",
+   "pack": "MagicSamplerVol1VFX",
+   "name": "NS_Water_Geyser",
+   "scale": 0.3,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.earth",
+   "pack": "MagicSamplerVol1VFX",
+   "name": "NS_Earth_CrystalEruption",
+   "scale": 0.3,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.wind",
+   "pack": "MagicSamplerVol1VFX",
+   "name": "NS_Air_Downburst",
+   "scale": 0.3,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.metal",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Slash",
+   "scale": 0.8,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_hit.poison",
+   "pack": "Vefects",
+   "name": "NS_Goo_Explode",
+   "scale": 0.6,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "elem_reaction",
+   "pack": "ArcaneLight",
+   "name": "NS_ArcaneSurge",
+   "scale": 0.8,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Buff",
+   "scale": 0.8,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.burn",
+   "pack": "Vefects",
+   "name": "NS_Stylized_Fire_01_Once",
+   "scale": 0.8,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.onfire",
+   "pack": "Vefects",
+   "name": "NS_Stylized_Fire_01_Once",
+   "scale": 0.8,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.poison",
+   "pack": "Vefects",
+   "name": "NS_Stylized_Fire_01_Poison",
+   "scale": 0.8,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.frozen",
+   "pack": "WinterLight",
+   "name": "NS_WinterFrostNova",
+   "scale": 0.6,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.frostbite",
+   "pack": "WinterLight",
+   "name": "NS_WinterFrostNova",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.paralysis",
+   "pack": "Vefects",
+   "name": "NS_Zap_03_Yellow",
+   "scale": 0.8,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.bleed",
+   "pack": "CPUBasedBlood",
+   "name": "VFX_BloodCPU",
+   "scale": 1.0,
+   "duration": 1.5,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.dizzy",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Buff_Notes",
+   "scale": 0.8,
+   "duration": 2.0,
+   "note": ""
+  },
+  {
+   "Id": "status_abnormal.fear",
+   "pack": "UnholyLight",
+   "name": "NS_UnholyBurst",
+   "scale": 0.5,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "level_up",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_LevelUp",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "skill_learned",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Buff_Mana",
+   "scale": 1.0,
+   "duration": 1.5,
+   "note": ""
+  },
+  {
+   "Id": "quest_done",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Buff_Healing",
+   "scale": 1.0,
+   "duration": 1.5,
+   "note": ""
+  },
+  {
+   "Id": "teleport",
+   "pack": "MagicSamplerVol1VFX",
+   "name": "NS_Arcane_Portal",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "summon",
+   "pack": "MagicSamplerVol2VFX",
+   "name": "NS_Summon_GrandSummoning",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "domain",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Area1",
+   "scale": 1.0,
+   "duration": 5.0,
+   "note": ""
+  },
+  {
+   "Id": "charge_release",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Explosion",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "cast_windup",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Circle1",
+   "scale": 1.0,
+   "duration": 1.5,
+   "note": ""
+  },
+  {
+   "Id": "land_dust",
+   "pack": "SandStorm",
+   "name": "NS_DustSmoke_01",
+   "scale": 0.5,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "slide_dust",
+   "pack": "SandStorm",
+   "name": "NS_DustSmoke_02",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "jump_ring",
+   "pack": "PotaVFX_Smoke",
+   "name": "NS_SmokeRing",
+   "scale": 0.4,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "death_fade",
+   "pack": "PotaVFX_Smoke",
+   "name": "NS_MagicSmokeBurstAir",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "world_particles",
+   "pack": "SandStorm",
+   "name": "NS_DebriDust",
+   "scale": 1.0,
+   "duration": 0.0,
+   "note": ""
+  },
+  {
+   "Id": "mark",
+   "pack": "Mark",
+   "name": "NS_Mark_03",
+   "scale": 1.0,
+   "duration": 3.0,
+   "note": ""
+  }
+ ]
+}
