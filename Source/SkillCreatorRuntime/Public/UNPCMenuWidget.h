@@ -6,6 +6,7 @@
 class ANPCCharacter;
 class ASkillCreatorCharacter;
 class UVerticalBox;
+class UCanvasPanel;
 class UTextBlock;
 class UCallbackButton;
 
@@ -26,7 +27,7 @@ protected:
 
 private:
     UPROPERTY() TObjectPtr<UTextBlock>   TitleText;
-    UPROPERTY() TObjectPtr<UVerticalBox> ButtonBox;
+    UPROPERTY() TObjectPtr<UCanvasPanel> RingPanel;   // 周圍一圈圓按鈕（每次 Rebuild 重建）
     UPROPERTY() TObjectPtr<UTextBlock>   MessageText;
     UPROPERTY() TObjectPtr<UVerticalBox> ConfirmBox;   // 委託的「接受／拒絕」按鈕
 
@@ -36,6 +37,7 @@ private:
 
     void Bind(ASkillCreatorCharacter* InPlayer, ANPCCharacter* InNPC);
     void Rebuild();
+    void FitToViewport();       // 畫面太小時整盤等比縮小（版面以 960×960 設計像素寫）
     void HandleOption(FName OptionId);
     void SetMessage(const FString& Text, const FLinearColor& Color = FLinearColor(0.95f, 0.92f, 0.8f));
     void ReleaseInput();
