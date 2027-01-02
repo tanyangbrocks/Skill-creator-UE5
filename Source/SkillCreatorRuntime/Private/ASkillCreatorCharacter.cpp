@@ -2231,7 +2231,19 @@ void ASkillCreatorCharacter::OnMine()
     if (bUsingAnimBP && GetMesh())
         if (UCharacterAnimInstance* SwingAI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance()))
             if (!SwingAI->IsActionPlaying())
-                PlayAction((TargetMat == EMaterialType::Wood || TargetMat == EMaterialType::Leaves) ? FName(TEXT("chop")) : FName(TEXT("mine")));
+            {
+                // 揮動速率跟採掘秒數連動（docs/plan-採掘系統.md §十三 方案 B）：倍率＝動作原長 ÷ 採掘秒數，夾在 Min～Max 之間；
+                // 秒數很短就揮快一點、很長就揮慢一點，超出範圍的部分靠連續重播吸收。每一下開始時決定，中途秒數變了要到下一下才生效。
+                static TAutoConsoleVariable<float> CVarSwingRateMin(TEXT("Mining.SwingRateMin"), 0.7f, TEXT("採掘揮動速率倍率下限"));
+                static TAutoConsoleVariable<float> CVarSwingRateMax(TEXT("Mining.SwingRateMax"), 1.6f, TEXT("採掘揮動速率倍率上限（1＝不依秒數調整時把 Min／Max 都設 1）"));
+                const FName SwingId = (TargetMat == EMaterialType::Wood || TargetMat == EMaterialType::Leaves) ? FName(TEXT("chop")) : FName(TEXT("mine"));
+                const float SwingLen = SwingAI->GetActionLengthSec(SwingId);
+                float SwingRate = 1.f;
+                if (SwingLen > KINDA_SMALL_NUMBER)
+                    SwingRate = FMath::Clamp(SwingLen / FMath::Max(0.05f, Ev.TimeSec()), CVarSwingRateMin.GetValueOnGameThread(), FMath::Max(CVarSwingRateMin.GetValueOnGameThread(), CVarSwingRateMax.GetValueOnGameThread()));
+                UE_LOG(LogTemp, Log, TEXT("[MineSwing] %s 動作長 %.2f 秒、採掘 %.2f 秒 → 速率 %.2f"), *SwingId.ToString(), SwingLen, Ev.TimeSec(), SwingRate);
+                PlayAction(SwingId, SwingRate);
+            }
     if (MiningProgress < 1.f) return;   // 還沒挖完：整個形狀都還在
 
     CancelMining();

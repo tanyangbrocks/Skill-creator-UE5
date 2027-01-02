@@ -51,6 +51,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Anim|Action") bool IsActionPlaying(FName ActionId = NAME_None) const;
     // 動作有沒有可播的動畫（不實際播）：判斷「要不要退回舊做法」用
     UFUNCTION(BlueprintPure, Category="Anim|Action") bool HasAnimFor(FName ActionId) const;
+    // 動作以原速播一次要幾秒（動畫長度 ÷ 動作表的 PlayRate）；沒有動畫回 0。採掘揮動速率依採掘秒數調整時用
+    UFUNCTION(BlueprintPure, Category="Anim|Action") float GetActionLengthSec(FName ActionId) const;
     // 目前動作的播放進度（0~1）與混合權重（0~1；淡出時遞減）。轉身動作結束時，角色程式靠它把動畫自帶的旋轉換成網格朝向，避免彈回去
     UFUNCTION(BlueprintPure, Category="Anim|Action") float GetActionPositionRatio() const;
     UFUNCTION(BlueprintPure, Category="Anim|Action") float GetActionBlendWeight() const;

@@ -238,3 +238,4 @@
 - 【接縫】連續重播時，上一下淡出與下一下淡入（`mine` 為 0.1／0.15 秒）之間可能有一格站回待機姿勢的停頓。可改成「剩餘時間 < 淡入時間就提前排下一下」；要不要做看實測。
 - 建議：先實測方案 A 的手感與接縫；若短秒數材質顯得突兀，再做方案 B。方案 C 成本大，先不做。
 - 實測看：`Mining.Dump`（秒數）、`Mining.SpeedScale`（調整速度）、`[LocoDiag]`。
+- 【2027-01-02 使用者決定用方案 B，已改、未編譯、未實測】`UCharacterAnimInstance::GetActionLengthSec`（新）讀動作長度；`OnMine` 每一下揮動開始時算 `速率＝Clamp(動作長 ÷ Ev.TimeSec(), Mining.SwingRateMin(0.7), Mining.SwingRateMax(1.6))` 傳給 `PlayAction`；log 前綴 `[MineSwing]`（動作長、採掘秒數、速率）。兩個 CVar 可在遊戲內調；都設 1 等於關閉連動。改了 `UCharacterAnimInstance.h`，編譯前要先關編輯器。

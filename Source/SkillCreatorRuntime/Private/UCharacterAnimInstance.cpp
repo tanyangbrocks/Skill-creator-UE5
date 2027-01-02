@@ -115,6 +115,14 @@ void UCharacterAnimInstance::StopAction(FName ActionId, float BlendOutOverride)
     Montage_Stop(BlendOutOverride >= 0.f ? BlendOutOverride : 0.15f, CurrentMontage);
 }
 
+float UCharacterAnimInstance::GetActionLengthSec(FName ActionId) const
+{
+    const Action::FActionDef* D = nullptr;
+    const UAnimSequence* Seq = ResolveSequence(ActionId, D);
+    if (!Seq || !D) return 0.f;
+    return Seq->GetPlayLength() / FMath::Max(0.05f, D->PlayRate);
+}
+
 bool UCharacterAnimInstance::IsActionPlaying(FName ActionId) const
 {
     if (!CurrentMontage || !Montage_IsPlaying(CurrentMontage)) return false;
