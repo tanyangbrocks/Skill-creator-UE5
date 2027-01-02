@@ -60,14 +60,18 @@ asset/audio/**/*.wav
 # >>> Fab 下載（fab_ignore_new.py 自動維護）
 Content/2T_GlitchZone/
 Content/A_Surface_Footstep/
+Content/ArcaneLight/
 Content/ArrowTrail/
 Content/BaptistMatrix/
 Content/BlackLinesBlackStrandVFXSimilarInDeathStranding/
+Content/CPUBasedBlood/
 Content/Chain_Dome/
 Content/CinematicIndoorExplosion/
 Content/Demonslayer_Akaza/
+Content/Downwash_Dust_FX/
 Content/DrapEffet/
 Content/EasySlash/
+Content/EmberLight/
 Content/ErodingCircle/
 Content/FXVarietyPack/
 Content/F_FreeFlameFx_Pack/
@@ -85,8 +89,11 @@ Content/GiftBoxVFX/
 Content/GrimzaFX_simple_lightning/
 Content/HolAndDomesShaders/
 Content/HologramShader/
+Content/HolyLight/
 Content/Imortal_Loot_Drop_VFX/
 Content/Knife_light/
+Content/LightSampler/
+Content/LightShaftGenie/
 Content/LightVortexShader/
 Content/LootDropVFX/
 Content/MagicSamplerVol1VFX/
@@ -96,8 +103,11 @@ Content/MagicalSwirl/
 Content/Mark/
 Content/NSMayanGlyphsFree/
 Content/NW_MuzzleFX/
+Content/NatureLight/
 Content/Particles_Wind_Control_System/
 Content/PortalFX/
+Content/PortalSystem/
+Content/Portals/
 Content/PostProcess_FX/
 Content/PotaVFX_Smoke/
 Content/Realistic_Starter_VFX_Pack_Vol2/
@@ -106,12 +116,17 @@ Content/ScreneEffect/
 Content/Shield_Basic_VFX/
 Content/ShockwaveDistortion/
 Content/SimplePPLite/
+Content/SpaceshipVFXStarter/
 Content/Sparks_Embers/
 Content/SplineParticles/
+Content/StormLight/
 Content/StylizedBarrierShader/
 Content/StylizedDomesShader/
 Content/SwordTrailVFX/
 Content/TraceVFX/
+Content/UnholyLight/
+Content/VDBPack_01/
 Content/Vefects/
+Content/WinterLight/
 Content/_SplineVFX/
 # <<< Fab 下載
