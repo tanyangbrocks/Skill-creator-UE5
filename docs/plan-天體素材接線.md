@@ -1,6 +1,6 @@
 # 天體素材接線計畫（C3：天空繪製）
 
-建立日期：2027-01-02　狀態：計畫，尚未實作
+建立日期：2027-01-02　狀態：程式與匯入腳本已寫（2027-01-02），全部未編譯、未匯入、未實看；下一步是編譯與匯入（見 §六）
 
 接續 `docs/plan-天體系統.md` 的 C3 階段。天體的資料與規則已經完成（`UCelestialSubsystem`），這份計畫只處理一件事：把 GPT 交付的天體素材畫到天上。
 
@@ -24,18 +24,18 @@
 
 ## 三、Id 命名與登記表（依 `plan-asset-registry.md`）
 
-程式不寫路徑，用 Id 查表。在 `UGameAssetRegistry` 新增一張天體貼圖表 `CelestialTextures`（`TMap<FName, TSoftObjectPtr<UTexture2D>>`），Id 由素材檔名規律產生：
+程式不寫路徑，用 Id 查表。實作時改為獨立的 `UCelestialTextureRegistry`（資產 `/Game/Data/DA_CelestialTextures`，欄位 `Textures`、`BillboardMaterial`），不動 `UGameAssetRegistry`：天體貼圖 63 張自成一類，單獨一份登記表可以新增檔案而不改既有標頭，也不影響別的 session 的編譯。Id 由素材檔名規律產生：
 
 - 太陽：`Sun.<元素>`、`Sun.<元素>.Glow`，例如 `Sun.fire`、`Sun.fire.Glow`。對應關係：`sun_fire`、`sun_water`、`sun_wood`、`sun_metal`、`sun_earth`、`sun_wind`、`sun_thunder`，與 `CelestialModel.h` 裡太陽的 Id 一致，程式直接用 `FSunDef::Id` 去掉前綴查表。
 - 星座：`Con.<神明Id>`、`Con.<神明Id>.Projection`、`Con.<神明Id>.Stars`，神明 Id 與 `FGodDef::Id` 相同（`god_selvrona`…、`demon_gulewiks`…）。
 - 月亮：`Moon.<相>`、`Moon.Ornaments`、`Moon.DarkSample`，相名用 `PhaseIdx` 對應的 `new`、`waxing_crescent`、`first_quarter`、`waxing_gibbous`、`full`、`waning_gibbous`、`last_quarter`、`waning_crescent`。
-- 匯入：新增 `scripts/make_celestial_registry.py`，仿 `make_game_asset_registry.py`。掃 `asset/inbox/gpt/SkillCreator_Celestial_Full_v1/CEL-1|2|3`，匯入 `/Game/Celestial/{Sun,Con,Moon}/`，填登記表。可重複執行。
+- 匯入：`scripts/make_celestial_registry.py`（已寫、未跑），一次做完：建面片材質、匯入 63 張、建登記表。掃 `asset/inbox/gpt/SkillCreator_Celestial_Full_v1/CEL-1|2|3`，匯入 `/Game/Celestial/{Sun,Con,Moon}/`，填登記表。可重複執行。
 - 貼圖設定（腳本內設定，不要求手動點）：sRGB 開、壓縮 `TC_Default`、Mip 開、`NeverStream` 視情況、地址模式 Clamp。透明邊緣的雙線性取樣要在 Editor 實測（包自己也標為待驗證）。
 - `/Game/Celestial` 要加進 `DefaultGame.ini` 的 AlwaysCook（同 `/Game/Audio` 的做法）。
 
 ## 四、畫法
 
-新增 `UCelestialSkyComponent`，掛在 `ASkyController` 上。不動天體規則，也不動 `ASkyController` 原有的光與大氣邏輯。
+實作時改為世界子系統 `UCelestialSkySubsystem`（`UTickableWorldSubsystem`），自己生一個隱藏 Actor 放面片，不掛在 `ASkyController` 上，所以完全不動 `ASkyController`，也不動天體規則。
 
 - **基本做法**：天球上用面向相機的面片（billboard）畫，半透明加亮材質，畫在大氣之後、雲之前。天體方向由方位角與仰角算出，距離取遠大於世界的固定半徑，所以不受玩家移動影響。
 - **材質**：一個共用的天體材質 `M_Celestial_Billboard`，參數有貼圖、顏色、強度、不透明度。材質本體是 `.uasset`，需要在 Editor 建一次，也可用 `scripts` 的 Python 建（仿 `make_ui_materials.py`）。建立後參數在 C++ 用動態材質實例設定。
@@ -58,17 +58,17 @@
 ## 六、分階段與驗收
 
 **第一步：登記與匯入**
-- [ ] `UGameAssetRegistry` 新增 `CelestialTextures`（改 `.h`，要關 Editor 一般 Build）
-- [ ] `scripts/make_celestial_registry.py`
-- [ ] `DefaultGame.ini` 加 `/Game/Celestial` AlwaysCook
+- [x] `UCelestialTextureRegistry`（新檔，`.h` 有 UCLASS，要關 Editor 一般 Build）——已寫、未編譯
+- [x] `scripts/make_celestial_registry.py`——已寫、未執行
+- [x] `DefaultGame.ini` 加 `/Game/Celestial` AlwaysCook
 - [ ] Editor 跑匯入，檢查登記表條數（太陽 14、星座 39、月亮 10，共 63）
 
 **第二步：月亮與太陽**（最容易看到效果）
-- [ ] `UCelestialSkyComponent`、`M_Celestial_Billboard`
-- [ ] 太陽與月亮畫出來；用 `Celestial.Dump` 與時間快轉確認位置正確
+- [x] `UCelestialSkySubsystem`（太陽、月亮、星座一起寫了）、`M_Celestial_Billboard`（由匯入腳本建）——已寫、未編譯
+- [ ] 太陽與月亮畫出來（待編譯、匯入後實看）；用 `Celestial.Dump` 與時間快轉確認位置正確
 
 **第三步：星座**
-- [ ] 主星座與伴星座、橫越、淡入淡出、星點層
+- [x] 主星座與伴星座、橫越、淡入淡出、星點層——程式已寫，待實看
 
 **第四步：調整與驗證**
 - [ ] 尺寸、亮度、外光層、色調調參
@@ -80,3 +80,12 @@
 - 概念全景圖的地景是被拉伸的，天空合成效果不能當最終畫面的依據。
 - 大氣與天光的亮度由 `ASkyController` 決定，新增的發亮面片在夜晚可能被 bloom 放大，要實測。
 - 依規定，編譯、匯入、打包交由 ui-wiring-r4 那邊做；這份計畫只負責確認輸入齊全後交棒。
+
+## 八、接線時的假設（待實看修正）
+
+- 軸向：方位角 0＝北、90＝東；UE 的 +X＝東、+Y＝北。南北若反了，改 `UCelestialSkySubsystem::DirOf` 一處。
+- 視角直徑：太陽 7°、月亮 6°、星座 45°，天球半徑 8 km（800000 cm），都是 `UCelestialSkySubsystem.h` 裡的常數。
+- 仰角：`Elevation01 × 80°`；星座仰角 20°＋50°×sin(π×夜晚進度)，兩側伴星座方位 ±32°、仰角低 6°。
+- 月盤：可見直徑占 512 畫布 90%，外飾畫布邊長＝月盤邊長 ÷ (592/1024)。
+- 面片的貼圖方向（是否鏡像、上下）與透明邊緣未驗證。
+- 診斷 log 前綴 `[CelestialSky]`：初始化、貼圖查不到、換貼圖、每 3 秒一行狀態。
