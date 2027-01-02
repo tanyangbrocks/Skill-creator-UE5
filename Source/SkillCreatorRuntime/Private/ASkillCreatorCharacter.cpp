@@ -1312,6 +1312,7 @@ void ASkillCreatorCharacter::GainXp(float Amount)
     {
         Xp -= (float)XpRequired(Level);
         ++Level;
+        UEffectPlayer::PlayAttached(this, FName(EffectId::LevelUp), GetRootComponent());   // 特效：升級（2027-01-02）
     }
 }
 
@@ -2977,6 +2978,7 @@ void ASkillCreatorCharacter::StartChargingAttack()
     if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
     bChargingAttack  = true;
     AttackChargeTimer = 0.f;
+    UEffectPlayer::PlayAttached(this, FName(EffectId::ChargeLoop), GetRootComponent());   // 特效：蓄力中（循環型，依登記表時間停；2027-01-02）
     if (PlayAction(TEXT("attack_basic"))) { /* 動畫藍圖路線 */ }
     else if (Anim_Punch && GetMesh())
     {
@@ -3481,6 +3483,18 @@ void ASkillCreatorCharacter::CancelAttack()
 
 bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
 {
+    // 特效：動作 → 特效 Id（2027-01-02；沒素材靜默略過）。拖尾型（疾跑）先播一次，持續版等之後補。
+    {
+        static const TMap<FName, const TCHAR*> ActionFx = {
+            { FName(TEXT("roll")), EffectId::RollAfterimage }, { FName(TEXT("slide")), EffectId::SlideDust },
+            { FName(TEXT("backdash")), EffectId::Backdash }, { FName(TEXT("start_sprint")), EffectId::SprintTrail },
+            { FName(TEXT("jump_start")), EffectId::JumpRing }, { FName(TEXT("land")), EffectId::LandDust },
+            { FName(TEXT("guard_hit")), EffectId::ParrySpark }, { FName(TEXT("death")), EffectId::DeathFade },
+            { FName(TEXT("cast_start")), EffectId::CastWindup }, { FName(TEXT("cast_release")), EffectId::ChargeRelease },
+            { FName(TEXT("sleep")), EffectId::SleepWake } };
+        if (const TCHAR* const* Fx = ActionFx.Find(ActionId))
+            UEffectPlayer::PlayAt(this, FName(*Fx), GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() * 0.9f), 1.f, GetActorRotation());
+    }
     ActivityHooks::Emit(this, ActionId);   // 實體行為事件：不論有沒有動畫，「做了這個動作」都記（docs/plan-實體行為事件.md）
     if (!bUsingAnimBP || !GetMesh()) return false;
     UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance());

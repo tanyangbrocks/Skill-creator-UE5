@@ -1,4 +1,6 @@
 #include "ASpellProjectile.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "ProjectileSplit.h"
 #include "ProjectilePatterns.h"
 #include "AVoxelWorldActor.h"
@@ -22,6 +24,7 @@ ASpellProjectile::ASpellProjectile()
 void ASpellProjectile::Init(FGridPos InOrigin, FVector InDir, AVoxelWorldActor* InVoxelWorld)
 {
     InitBase(InOrigin, InDir, InVoxelWorld);
+    UEffectPlayer::PlayAttached(this, FName(EffectId::ProjBolt), GetRootComponent());   // 特效：飛行中的能量彈（2027-01-02；沒素材略過）
 }
 
 void ASpellProjectile::OnTileEntered(FGridPos NewTile)

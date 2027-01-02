@@ -1,4 +1,6 @@
 #include "SpellHost.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "ICombatant.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -69,7 +71,14 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         if (!Host) return;
         const FGridPos G = VecToGrid(Target);
         if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) return;
-        Host->HostTeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Host->HostRotation());   // tile 座標換成世界座標（原本直接當公分用）
+        AActor* TpActor = Host->HostActor();
+        const FVector TpFrom = TpActor ? TpActor->GetActorLocation() : FVector::ZeroVector;
+        Host->HostTeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Host->HostRotation());
+        if (TpActor)   // 特效：傳送（起點、終點各一次；2027-01-02）
+        {
+            UEffectPlayer::PlayAt(TpActor, FName(EffectId::Teleport), TpFrom);
+            UEffectPlayer::PlayAt(TpActor, FName(EffectId::Teleport), TpActor->GetActorLocation());
+        }   // tile 座標換成世界座標（原本直接當公分用）
     };
 
     Ctx.RollbackAction = [TW, Anchor]()
