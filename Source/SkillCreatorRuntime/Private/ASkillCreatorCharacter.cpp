@@ -2214,9 +2214,25 @@ void ASkillCreatorCharacter::OnMine()
         }
 
         // 雜草與採集植物已改成 ISM 實例（UPlantSubsystem），不是 Actor，另外查最近的；兩邊取較近者
+        // 2027-01-02：改成「對準才採」。原本身邊 12 公尺內只要有一棵雜草就永遠走採集、return，挖不到地形（ui40 實測：挖掘×24 次/3 秒，沒有 [MineSwing]、動作=None）。
+        // 現在只有視線上（半徑 45cm 內）、且沒被更近的地形擋住的植物才算；沒對準就繼續往下挖地形。
         UPlantSubsystem* PlantSys = GetWorld()->GetSubsystem<UPlantSubsystem>();
         FPlantRef PlantRef; float PlantDist = FLT_MAX;
-        const bool bPlant = PlantSys && PlantSys->FindNearestCollectible(GetActorLocation(), CollectRangeCm, PlantRef, PlantDist) && PlantDist < NearestDist;
+        bool bPlant = false;
+        if (PlantSys)
+        {
+            FVector AimLoc; FRotator AimRot;
+            PC->GetPlayerViewPoint(AimLoc, AimRot);
+            const FVector AimDir = AimRot.Vector();
+            const FRaycastResult3D AimHit = TW->Raycast(WorldScale::WorldToTileF(AimLoc, TW->Height), WorldScale::DirToVoxel(AimDir), static_cast<float>(WorldScale::MiningRangeTiles));
+            const float TerrainCm = AimHit.bHit ? AimHit.Distance * WorldScale::TileSizeCm : CollectRangeCm;
+            float Along = 0.f;
+            if (PlantSys->FindAlongRay(AimLoc, AimDir, FMath::Min(CollectRangeCm, TerrainCm + 30.f), 45.f, PlantRef, Along))
+            {
+                PlantDist = Along;
+                bPlant = PlantDist < NearestDist;
+            }
+        }
 
         if (bPlant)
         {

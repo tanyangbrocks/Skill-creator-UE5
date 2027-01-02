@@ -40,6 +40,8 @@ public:
 
     // 離 From 最近、範圍內、現在可採的植物（雜草永遠可採；採集植物要結果）。找不到回 false。
     bool FindNearestCollectible(const FVector& From, float RangeCm, FPlantRef& Out, float& OutDistCm) const;
+    // 沿視線找：視線上（離視線 AimRadiusCm 以內）、前方 RangeCm 以內、最靠近起點的可採植物。採掘時用這個，不然身邊一有雜草就永遠在「採集」、挖不到地形。
+    bool FindAlongRay(const FVector& Origin, const FVector& Dir, float RangeCm, float AimRadiusCm, FPlantRef& Out, float& OutAlongCm) const;
     bool IsAlive(const FPlantRef& R) const;
     void Collect(const FPlantRef& R, APlayerController* Collector);
 

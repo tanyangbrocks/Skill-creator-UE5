@@ -124,6 +124,26 @@ bool UPlantSubsystem::FindNearestCollectible(const FVector& From, float RangeCm,
     return true;
 }
 
+bool UPlantSubsystem::FindAlongRay(const FVector& Origin, const FVector& Dir, float RangeCm, float AimRadiusCm, FPlantRef& Out, float& OutAlongCm) const
+{
+    float BestT = RangeCm;
+    int32 BestSlot = -1;
+    const float R2 = FMath::Square(AimRadiusCm);
+    for (int32 i = 0; i < Plants.Num(); ++i)
+    {
+        const FPlant& P = Plants[i];
+        if (!P.bAlive || !P.bRipe) continue;
+        const FVector V = P.Loc - Origin;
+        const float T = FVector::DotProduct(V, Dir);
+        if (T < 0.f || T > BestT) continue;
+        if (V.SizeSquared() - T * T > R2) continue;
+        BestT = T; BestSlot = i;
+    }
+    if (BestSlot < 0) return false;
+    Out.Slot = BestSlot; Out.Gen = Plants[BestSlot].Gen; OutAlongCm = BestT;
+    return true;
+}
+
 bool UPlantSubsystem::IsAlive(const FPlantRef& R) const
 {
     return Plants.IsValidIndex(R.Slot) && Plants[R.Slot].bAlive && Plants[R.Slot].Gen == R.Gen && Plants[R.Slot].bRipe;
