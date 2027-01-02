@@ -29,6 +29,9 @@
 #include "UI/SkEdIcons.h"
 #include "UI/SkEdPaint.h"
 
+// 診斷計數（[PanelAnimDiag]）：必須在第一次使用（AnimTick）之前宣告；SSkEdNode.cpp 以 extern 引用 NodePaints
+namespace SkEdAnimDiag { int32 NodePaints = 0; int32 CanvasPaints = 0; int32 Ticks = 0; double Last = 0.0; }
+
 using namespace SkEdUI;
 
 namespace
@@ -1156,7 +1159,6 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 	}
 }
 
-namespace SkEdAnimDiag { int32 NodePaints = 0; int32 CanvasPaints = 0; int32 Ticks = 0; double Last = 0.0; }
 
 int32 SSkEdCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const

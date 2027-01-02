@@ -35,7 +35,9 @@ private:
 
     // 天球半徑（cm）與各天體的視角直徑（度）；先用可調常數，實機看了再調（計畫 §五-3）
     static constexpr double SkyRadiusCm = 800000.0;
-    static constexpr float  SunAngleDeg = 7.f, MoonAngleDeg = 6.f, ConAngleDeg = 45.f;
+    static constexpr float  SunAngleDeg = 7.f;
+    static constexpr float  MoonAngleDeg = 6.f;
+    static constexpr float  ConAngleDeg = 45.f;
     // 月盤貼圖畫在外飾畫布中央的尺寸比（包內說明：月盤約 592 px 置於 1024 外飾中央）
     static constexpr float  MoonInOrnament = 592.f / 1024.f;
 

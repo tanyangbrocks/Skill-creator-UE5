@@ -3392,7 +3392,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
             {
                 BodyTurn.bActive = true; BodyTurn.Action = Best->Id; BodyTurn.DeltaDeg = Best->D;
                 State = TEXT("turn_start");
-                UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), *Best->Id.ToString(), Best->D, BodyYawOffset, BestErr);
+                UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), Best->Id, Best->D, BodyYawOffset, BestErr);
             }
             else { State = TEXT("idle_noanim"); Approach(0.f, 360.f); }   // 沒有轉身動畫（或登記表還沒有）：直接平滑轉回
         }

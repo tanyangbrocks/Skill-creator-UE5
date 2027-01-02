@@ -29,7 +29,7 @@ namespace
             S->SetVerticalAlignment(VAlign_Fill);
         }
     }
-    const FProfile& ProfileOf(UStyleAMinorTransitionWidget::EMode M) { return M == UStyleAMinorTransitionWidget::EMode::Full ? Full : Content; }
+    const FProfile& ProfileOf(UStyleAMinorTransitionWidget::EMode M) { return M == UStyleAMinorTransitionWidget::EMode::Full ? Full : ContentProfile; }
 }
 
 void UStyleAMinorTransitionWidget::NativeOnInitialized()
