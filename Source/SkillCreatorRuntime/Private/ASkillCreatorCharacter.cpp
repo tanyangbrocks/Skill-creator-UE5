@@ -3383,6 +3383,21 @@ namespace
     bool IsLocoActionId(FName A) { return A == TEXT("stop_run") || A == TEXT("stop_walk") || A == TEXT("start_sprint"); }
     TAutoConsoleVariable<float> CVarLocoStartStop(TEXT("Anim.LocoStartStop"), 1.f, TEXT("1＝移動煞停／衝刺起步播動作"));
     TAutoConsoleVariable<float> CVarSprintLean(TEXT("Anim.SprintLean"), 10.f, TEXT("疾跑時身體前傾角度（度）；超速為 1.6 倍；0＝關閉"));
+    // 煞停素材自己會把身體轉掉（2027-01-02 用 scripts/anim/probe_turn_yaw.py 量：Run To Stop 0.93 秒內轉 UE 偏航 +46.5°，Stop Walking 裁到 1.2 秒最多 +12°，Idle To Sprint −49°）。
+    // 動畫淡出時旋轉一下消失，畫面上身體就閃回原朝向。下面是每 10% 進度的素材偏航（UE 偏航，正＝向右；＝−Blender 量測值），播放時用 Comp 反向抵消。
+    // 素材用 make_inplace.py（已加釘住髖部偏航）重新轉檔、匯入 UE 之後，素材不再轉，這個補償要關掉：把 Anim.LocoYawComp 預設改 0。
+    TAutoConsoleVariable<float> CVarLocoYawComp(TEXT("Anim.LocoYawComp"), 1.f, TEXT("1＝煞停動作播放時反向補償素材自帶的身體旋轉；素材已釘住偏航後設 0"));
+    float LocoClipYawDeg(FName Id, float Ratio)
+    {
+        static const float RunY[11]  = { 0.f, 9.2f, 19.1f, 20.5f, 21.0f, 24.7f, 28.4f, 34.8f, 41.0f, 43.7f, 46.5f };
+        static const float WalkY[11] = { 0.f, 2.3f, 4.4f, 9.8f, 12.0f, 11.4f, 9.1f, 8.2f, 4.9f, 2.1f, 0.5f };
+        static const float SprintY[11] = { 0.f, -9.9f, -19.8f, -19.2f, -29.3f, -42.1f, -48.9f, -43.6f, -37.3f, -32.6f, -33.9f };   // Idle To Sprint 轉 UE 偏航 −49°（向左）
+        const float* Tbl = Id == TEXT("stop_run") ? RunY : (Id == TEXT("stop_walk") ? WalkY : (Id == TEXT("start_sprint") ? SprintY : nullptr));
+        if (!Tbl) return 0.f;
+        const float X = FMath::Clamp(Ratio, 0.f, 1.f) * 10.f;
+        const int32 I = FMath::Min(static_cast<int32>(X), 9);
+        return FMath::Lerp(Tbl[I], Tbl[I + 1], X - I);
+    }
     TAutoConsoleVariable<float> CVarStopRunSpeed(TEXT("Anim.StopRunSpeed"), 520.f, TEXT("停下前最高速超過此值（cm/s）播跑步煞停，否則播走路煞停（走路 400）"));
 }
 
@@ -3503,6 +3518,21 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
                 UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), Best->Id, Best->D, BodyYawOffset, BestErr);
             }
             else { State = TEXT("idle_noanim"); Approach(0.f, 360.f); }   // 沒有轉身動畫（或登記表還沒有）：直接平滑轉回
+        }
+    }
+    // 煞停／衝刺起步（stop_run／stop_walk／start_sprint）播放中：素材自帶的身體旋轉用 Comp 反向抵消（轉身動作自己有補償，不走這裡）
+    if (!BodyTurn.bActive && CVarLocoYawComp.GetValueOnGameThread() != 0.f && AI->bActionPlaying && IsLocoActionId(AI->CurrentAction))
+    {
+        const float Ratio = AI->GetActionPositionRatio(), W = AI->GetActionBlendWeight();
+        const float ClipYaw = LocoClipYawDeg(AI->CurrentAction, Ratio);
+        Comp = -ClipYaw * W;
+        static double LastLocoComp = 0.0;
+        const double NowC = FPlatformTime::Seconds();
+        if (NowC - LastLocoComp > 0.15)
+        {
+            LastLocoComp = NowC;
+            UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 煞停補償 動作=%s 進度=%.2f 權重=%.2f 素材偏航=%.1f 補償=%.1f｜身體偏移=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d"),
+                *AI->CurrentAction.ToString(), Ratio, W, ClipYaw, Comp, BodyYawOffset, Speed, VelYaw, bFront);
         }
     }
     M->SetRelativeRotation(FRotator(-LocoLean, -90.f + BodyYawOffset + Comp, 0.f));   // Pitch 負＝向前傾（網格面向父座標 +X、繞父座標 Y 軸轉）
