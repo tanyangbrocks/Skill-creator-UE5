@@ -85,6 +85,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
                     if (HitActor) PiercedActors.Add(HitActor);
                     return;   // 穿過去繼續飛
                 }
+                UEffectPlayer::PlayAt(this, FName(EffectId::ProjHitBurst), GetActorLocation());   // 特效：命中爆點（2027-01-02）
                 if (OnEnded) OnEnded(Hit, NewTile);   // 〔等待命中〕：消失之前通知定義圖騰繼續
                 Destroy();
                 return;
@@ -119,6 +120,7 @@ void ASpellProjectile::OnHitSolidTile(FGridPos TilePos)
         ResetPathAnchor();   // 反彈後繼續用同一種路徑走
         return;
     }
+    UEffectPlayer::PlayAt(this, FName(EffectId::ProjHitBurst), GetActorLocation());   // 特效：撞地形的爆點（2027-01-02）
     if (OnEnded) OnEnded(nullptr, TilePos);   // 落地也算「命中」（沒有對象）
     Destroy();
 }

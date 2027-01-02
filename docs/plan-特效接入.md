@@ -86,5 +86,6 @@ P4 後仍空白的 Id：先看 `docs/評估-Fab上架候選特效（未持有）
 - **P2**：`UEffectPlayer`（`Source/SkillCreatorRuntime`）：`Play／PlayAt／PlayAttached`（Niagara，上限 64、循環型素材依時間停掉、診斷 log `[EffectPlayer]`）、`ShowShape`（採掘框與色塊）；主控台 `Effect.Play <Id> [縮放]`、`Effect.PlayAll [間隔]`、`Effect.Dump`。`Build.cs` 加 `Niagara`。
 - **P3 已接的呼叫點**：①受擊與元素命中（`FCombatResolver.cpp` 的 `NotifyDamageTaken`，全部傷害管線共用）②爆炸三級（`UPhenomenonSubsystem::Explode`）③元素反應（`FReactionEffects::Trigger`）④異常狀態附上（`USpecialStatusComponent::ApplyStatus`，同擁有者同狀態 1.5 秒一次）⑤揮砍（`TryBeginSwing`，輕攻／蓄力＝slash_light、重攻＝slash_heavy）⑥世界介面 `SpawnEffect`（Id 與縮放參數）⑦採掘框與進度色塊（`MineShapeDrawer`，需先跑 `make_mine_overlay_materials.py`）。
 - **P3 第二批已接（2027-01-02，未編譯）**：`PlayAction` 內的動作對照（翻滾、滑鏟、後撤、疾跑起步、起跳、落地、防禦受擊＝彈反火花、死亡、施法前搖、施法放開、睡覺）、升級（`GainXp`）、學會技能（`OnBlockEditorSave`）、傳送（`MoveSelfToFn`，起終點各一次）、能量彈飛行（`ASpellProjectile::Init`，附著）、蓄力中（`StartChargingAttack`，附著）。
-- **P3 仍沒接**：飛行拖尾與疾跑持續拖尾（現在疾跑只在起步播一次）、防禦盾（需要進出狀態）、投射物命中與其他彈種、領域、召喚（找不到單一入口，要先讀施法核心）、完成任務、失控情緒與後製、介面上的 Niagara、面板外掛注入點。可先用 `Effect.Play <Id>` 看畫面。
+- **P3 第三批已接（2027-01-02，未編譯）**：狀態型特效放在 `ApplyMovementState`（防禦盾、飛行拖尾、疾跑拖尾，狀態改變時換掉，`FPlayParams::bPersistent` 不自動停）；投射物命中爆點（`ASpellProjectile` 命中敵人與撞地形兩處，位置用 `GetActorLocation()`，**尚未確認投射物 Actor 座標單位是公分，請看畫面驗證**）。
+- **P3 仍沒接**：領域、召喚（找不到單一入口，要先讀施法核心）、完成任務（沒找到事件）、失控情緒與後製、介面上的 Niagara、面板外掛注入點。
 - **驗證順序（編譯後）**：①電腦端跑 `run-editor-python.ps1 make_effect_registry.py`、`make_mine_overlay_materials.py`、`apply_effect_mapping.py` ②遊戲內 `Effect.Dump` 看填了幾列 ③`Effect.PlayAll 1.5` 逐個看 ④再實戰看揮砍、受擊、爆炸。

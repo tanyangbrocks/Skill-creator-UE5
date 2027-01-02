@@ -39,6 +39,7 @@ public:
         FRotator Rotation = FRotator::ZeroRotator;
         float Scale = 1.f;                     // 乘上登記表的 DefaultScale
         FLinearColor Tint = FLinearColor::White;
+        bool bPersistent = false;              // true＝不依名稱或時間自動停，由呼叫端自己 Deactivate（狀態型：防禦盾、飛行拖尾）
         bool bUseTint = false;                 // true 且登記表有 ColorParam 才會設顏色（每個 Fab 包參數名不同）
         USceneComponent* AttachTo = nullptr;   // 非空＝附著
         FName Socket = NAME_None;

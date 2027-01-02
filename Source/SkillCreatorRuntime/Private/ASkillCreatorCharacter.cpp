@@ -35,6 +35,7 @@
 #include "UGameClockSubsystem.h"
 #include "AVoxelWorldActor.h"
 #include "UEffectPlayer.h"
+#include "NiagaraComponent.h"
 #include "EffectIds.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/LightComponent.h"
@@ -1802,6 +1803,35 @@ void ASkillCreatorCharacter::ApplyMovementState()
     const bool bNeedsCrouch = (MovementState == EPlayerMovementState::Crouching
                              || MovementState == EPlayerMovementState::Sliding);
     if (bIsCrouched && !bNeedsCrouch) UnCrouch();
+
+    // 特效：狀態型（防禦盾、飛行拖尾、疾跑拖尾）——狀態改變時換掉附著的特效（2027-01-02；沒素材靜默略過）
+    {
+        static TWeakObjectPtr<UNiagaraComponent> StateFx;
+        static FName StateFxId;
+        FName Want = NAME_None;
+        switch (MovementState)
+        {
+            case EPlayerMovementState::Guarding:       Want = FName(EffectId::GuardShield); break;
+            case EPlayerMovementState::Flying:
+            case EPlayerMovementState::FastFlying:     Want = FName(EffectId::FlyTrail); break;
+            case EPlayerMovementState::Sprinting:
+            case EPlayerMovementState::SuperSprinting: Want = FName(EffectId::SprintTrail); break;
+            default: break;
+        }
+        if (Want != StateFxId || !StateFx.IsValid())
+        {
+            if (UNiagaraComponent* Old = StateFx.Get()) Old->Deactivate();
+            StateFx.Reset();
+            StateFxId = Want;
+            if (!Want.IsNone())
+                if (UEffectPlayer* Pl = UEffectPlayer::Get(this))
+                {
+                    UEffectPlayer::FPlayParams P; P.AttachTo = GetRootComponent(); P.bPersistent = true;
+                    P.Scale = (MovementState == EPlayerMovementState::FastFlying || MovementState == EPlayerMovementState::SuperSprinting) ? 1.5f : 1.f;
+                    StateFx = Pl->Play(Want, P);
+                }
+        }
+    }
 
     switch (MovementState)
     {

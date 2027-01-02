@@ -214,7 +214,7 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
 
     // 循環型素材（名稱含 Loop／Infinite／Rate）不會自己結束：依登記表時間停掉
     const FString AName = Sys->GetName();
-    if (AName.Contains(TEXT("Loop")) || AName.Contains(TEXT("Infinite")) || AName.Contains(TEXT("Rate")))
+    if (!P.bPersistent && (AName.Contains(TEXT("Loop")) || AName.Contains(TEXT("Infinite")) || AName.Contains(TEXT("Rate"))))
     {
         TWeakObjectPtr<UNiagaraComponent> Weak(C);
         FTimerHandle H;
