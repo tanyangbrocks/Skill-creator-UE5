@@ -79,3 +79,21 @@ if miss: out += ["", "⚠ 規則裡有名稱庫裡找不到（請修 RULES）：
 open("docs/評估-Fab庫對照特效素材表.md", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print("完成；被引用的包", len(used), "個；庫找不到", len(miss))
 for t in miss: print(" 找不到:", t)
+
+# 候選清單（反查彙整）：每個被引用的包一行，給使用者逐項決定要不要下載
+lst = ["# Fab 候選特效清單（2027-01-02，未下載）", "", "由 `scripts/fab_match_vfx.py` 產生。只列被特效素材表對照到的包；「引用列數」越多越通用。版本＝Fab 標示的 UE 內容包版本。**下載前要使用者逐項同意。**", ""]
+def ver(i):
+    o = [x for x in i.get("installOptions", []) if x["assetFormat"] == "unreal-engine"]
+    return o[0].get("engineVersion", "").replace("UE_", "") if o else ""
+rows = []
+for t, ids in used.items():
+    i = ITEMS[t]
+    rows.append((ver(i) != "5.9", -len(ids), t, i, ids))
+rows.sort(key=lambda x: (x[0], x[1], x[2]))
+sect = None
+for old, n, t, i, ids in rows:
+    s = "UE 5.9 內容包" if not old else "版本較舊或不可裝"
+    if s != sect: sect = s; lst += ["", f"## {s}", ""]
+    v = ver(i)
+    lst.append(f"- {t}｜{i['seller']}｜{'/'.join(i.get('licenses', []))}｜" + (f"內容包 {v}" if v else "不可裝：" + i.get("notInstallableReason", "")[:50]) + f"｜引用 {len(ids)} 列｜{i.get('fabUrl','')}")
+open("docs/評估-Fab候選特效清單.md", "w", encoding="utf-8", newline="\n").write("\n".join(lst) + "\n")
