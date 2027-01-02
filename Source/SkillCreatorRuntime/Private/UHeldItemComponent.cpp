@@ -4,6 +4,7 @@
 #include "APhysicalItemActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "GameFramework/Character.h"
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
@@ -194,6 +195,44 @@ void UHeldItemComponent::TickComponent(float Dt, ELevelTick Type, FActorComponen
             if (Want != Held) SetHeldItem(Want);
         }
     if (AppliedVersion != GVersion) ApplyTransform();
+
+    // [HeldDiag] 手持物有沒有接在手上（2027-01-02 使用者回報：揮劍時握柄沒接上手，劍和上臂平行且隔一段距離）。
+    // 一次記齊所有候選原因：握點世界座標離手骨頭多遠（正常應接近 0）、物品長軸 vs 前臂方向、縮放與相對變換、掛的父元件與骨頭、動畫狀態、這一幀的動畫是否已更新。
+    if (Held != EItemId::None && Def && ItemMesh && ItemMesh->IsVisible() && GetOwner() && GetWorld())
+    {
+        static double LastHeldDiag = 0.0;
+        const double NowD = FPlatformTime::Seconds();
+        const ASkillCreatorCharacter* OwnerChar = Cast<ASkillCreatorCharacter>(GetOwner());
+        if (OwnerChar && OwnerChar->IsPlayerControlled() && NowD - LastHeldDiag > 0.5)
+        {
+            LastHeldDiag = NowD;
+            USkeletalMeshComponent* Body = FindBodyMesh();
+            if (Body && !AttachBone.IsNone())
+            {
+                const float S = Def->Scale * (bBasicShape ? 6.25f * 1.5f / 100.f : 1.f);
+                const FVector HandW = Body->GetSocketLocation(AttachBone);
+                const FTransform IT = ItemMesh->GetComponentTransform();
+                const FVector GripW = IT.TransformPosition(Def->GripPoint);   // 握點（物品本地）換成世界座標
+                const FName ForeB = FindBone(Body, TEXT("RightForeArm")), ArmB = FindBone(Body, TEXT("RightArm"));
+                FVector ForeDir = FVector::ZeroVector, ArmDir = FVector::ZeroVector;
+                if (!ForeB.IsNone()) ForeDir = (HandW - Body->GetSocketLocation(ForeB)).GetSafeNormal();
+                if (!ArmB.IsNone() && !ForeB.IsNone()) ArmDir = (Body->GetSocketLocation(ForeB) - Body->GetSocketLocation(ArmB)).GetSafeNormal();
+                const FVector ItemZ = IT.GetUnitAxis(EAxis::Z);
+                const UAnimInstance* AIn = Body->GetAnimInstance();
+                UE_LOG(LogTemp, Log, TEXT("[HeldDiag] 物品=%d 握法=%s 骨頭=%s｜手骨頭世界=%s 物品原點世界=%s｜握點離手骨頭=%.1fcm（應≈0）物品原點離手骨頭=%.1fcm（預期≈|握點|×縮放=%.1f）｜物品長軸·前臂=%.2f 長軸·上臂=%.2f 前臂·上臂=%.2f"),
+                    int32(Held), *Def->Id.ToString(), *AttachBone.ToString(), *HandW.ToCompactString(), *IT.GetLocation().ToCompactString(),
+                    FVector::Dist(GripW, HandW), FVector::Dist(IT.GetLocation(), HandW), Def->GripPoint.Size() * S,
+                    FVector::DotProduct(ItemZ, ForeDir), FVector::DotProduct(ItemZ, ArmDir), FVector::DotProduct(ForeDir, ArmDir));
+                UE_LOG(LogTemp, Log, TEXT("[HeldDiag] 縮放：物品元件世界=%.3f 相對=%.3f 身體網格世界=%.3f 相對=%.3f｜Def縮放=%.3f 基本形狀=%d｜父元件=%s 父骨頭=%s 可見=%d｜身體網格：使用動畫藍圖=%d 動畫實例=%s 是角色主網格=%d 擁有者=%s 永遠更新姿勢=%d 跳過骨架更新=%d｜AxisFix=%s Nudge=%s"),
+                    IT.GetScale3D().X, ItemMesh->GetRelativeScale3D().X, Body->GetComponentScale().X, Body->GetRelativeScale3D().X, Def->Scale, bBasicShape ? 1 : 0,
+                    *GetNameSafe(ItemMesh->GetAttachParent()), *ItemMesh->GetAttachSocketName().ToString(), ItemMesh->IsVisible() ? 1 : 0,
+                    Body->GetAnimationMode() == EAnimationMode::AnimationBlueprint ? 1 : 0, *GetNameSafe(AIn),
+                    OwnerChar->GetMesh() == Body ? 1 : 0, *GetNameSafe(OwnerChar),
+                    Body->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones ? 1 : 0, Body->bNoSkeletonUpdate ? 1 : 0,
+                    *GAxisFix.ToString(), *GNudge.ToString());
+            }
+        }
+    }
 }
 
 FString UHeldItemComponent::DebugString() const
