@@ -15,7 +15,7 @@ void UCharacterAnimInstance::NativeUpdateAnimation(float Dt)
 {
     Super::NativeUpdateAnimation(Dt);
     ACharacter* C = Cast<ACharacter>(TryGetPawnOwner());
-    if (!C) return;
+    if (!C) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::NativeUpdateAnimation", false, "C", TEXT("")); return; }
     const FVector V = C->GetVelocity();
     Speed = FVector(V.X, V.Y, 0.f).Size();
     SpeedRatio = Speed / FMath::Max(1.f, WorldScale::WalkSpeedCm);
@@ -70,7 +70,7 @@ void UCharacterAnimInstance::NativeUpdateAnimation(float Dt)
 UAnimSequence* UCharacterAnimInstance::ResolveSequence(FName ActionId, const Action::FActionDef*& OutDef) const
 {
     OutDef = Action::FindForWeapon(ActionId, WeaponClass);
-    if (!OutDef || OutDef->AnimKey.IsNone()) return nullptr;
+    if (!OutDef || OutDef->AnimKey.IsNone()) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::ResolveSequence", false, "OutDef_OutDef_AnimKey_IsNone", TEXT("")); return nullptr; }
     const UGameAssetRegistry* Reg = UGameAssetRegistry::Get();
     return Reg ? Reg->ResolvePlayerAnim(OutDef->AnimKey) : nullptr;   // 登記表沒有＝還沒有這個動畫
 }
@@ -83,14 +83,14 @@ bool UCharacterAnimInstance::HasAnimFor(FName ActionId) const
 
 float UCharacterAnimInstance::GetActionPositionRatio() const
 {
-    if (!CurrentMontage) return 0.f;
+    if (!CurrentMontage) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::GetActionPositionRatio", false, "CurrentMontage", TEXT("")); return 0.f; }
     const float Len = CurrentMontage->GetPlayLength();
     return Len > KINDA_SMALL_NUMBER ? FMath::Clamp(Montage_GetPosition(CurrentMontage) / Len, 0.f, 1.f) : 0.f;
 }
 
 float UCharacterAnimInstance::GetActionBlendWeight() const
 {
-    if (!CurrentMontage) return 0.f;
+    if (!CurrentMontage) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::GetActionBlendWeight", false, "CurrentMontage", TEXT("")); return 0.f; }
     const FAnimMontageInstance* Inst = GetActiveInstanceForMontage(CurrentMontage);
     return Inst ? Inst->GetWeight() : 0.f;
 }
@@ -99,9 +99,9 @@ bool UCharacterAnimInstance::PlayAction(FName ActionId, float PlayRateMul)
 {
     const Action::FActionDef* D = nullptr;
     UAnimSequence* Seq = ResolveSequence(ActionId, D);
-    if (!Seq || !D) return false;
+    if (!Seq || !D) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::PlayAction", false, "Seq_D", TEXT("")); return false; }
     UAnimMontage* M = PlaySlotAnimationAsDynamicMontage(Seq, Action::SlotName(D->Slot), D->BlendIn, D->BlendOut, D->PlayRate * FMath::Max(0.05f, PlayRateMul));
-    if (!M) return false;
+    if (!M) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::PlayAction", false, "M", TEXT("")); return false; }
     CurrentMontage = M;
     CurrentAction = ActionId;
     FOnMontageEnded End;
@@ -112,7 +112,7 @@ bool UCharacterAnimInstance::PlayAction(FName ActionId, float PlayRateMul)
 
 void UCharacterAnimInstance::StopAction(FName ActionId, float BlendOutOverride)
 {
-    if (!CurrentMontage || (!ActionId.IsNone() && ActionId != CurrentAction)) return;
+    if (!CurrentMontage || (!ActionId.IsNone() && ActionId != CurrentAction)) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::StopAction", false, "CurrentMontage_ActionId_IsNone_ActionId_CurrentAction", TEXT("")); return; }
     Montage_Stop(BlendOutOverride >= 0.f ? BlendOutOverride : 0.15f, CurrentMontage);
 }
 
@@ -120,13 +120,13 @@ float UCharacterAnimInstance::GetActionLengthSec(FName ActionId) const
 {
     const Action::FActionDef* D = nullptr;
     const UAnimSequence* Seq = ResolveSequence(ActionId, D);
-    if (!Seq || !D) return 0.f;
+    if (!Seq || !D) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::GetActionLengthSec", false, "Seq_D", TEXT("")); return 0.f; }
     return Seq->GetPlayLength() / FMath::Max(0.05f, D->PlayRate);
 }
 
 bool UCharacterAnimInstance::IsActionPlaying(FName ActionId) const
 {
-    if (!CurrentMontage || !Montage_IsPlaying(CurrentMontage)) return false;
+    if (!CurrentMontage || !Montage_IsPlaying(CurrentMontage)) { SC_DECISION_CHANGE(CharacterExit, "UCharacterAnimInstance::IsActionPlaying", false, "CurrentMontage_Montage_IsPlaying_CurrentMontage", TEXT("")); return false; }
     return ActionId.IsNone() || ActionId == CurrentAction;
 }
 

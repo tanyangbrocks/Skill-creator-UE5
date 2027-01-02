@@ -1,4 +1,5 @@
 #include "SkEdLayout.h"
+#include "DiagLog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,11 +39,13 @@ namespace SkEd
 				auto It = N.Ports.find(Port);
 				if (It == N.Ports.end() || Seen.count(It->second))
 				{
+					SC_EXIT(SkEdExit, "檔案", "It_N_Ports_end_Seen_count_It_second");
 					continue;
 				}
 				Node* Child = G.FindNode(It->second);
 				if (!Child)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Child");
 					continue;
 				}
 				const float ChildY = std::max(Y + PortRowCenter(N, Port) - 18.f, Cursor);
@@ -55,16 +58,19 @@ namespace SkEd
 			{
 				if (!IsMainPort(N, Port))
 				{
+					SC_EXIT(SkEdExit, "檔案", "IsMainPort_N_Port");
 					continue;
 				}
 				auto It = N.Ports.find(Port);
 				if (It == N.Ports.end() || Seen.count(It->second))
 				{
+					SC_EXIT(SkEdExit, "檔案", "It_N_Ports_end_Seen_count_It_second");
 					break;
 				}
 				Node* Next = G.FindNode(It->second);
 				if (!Next)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Next");
 					break;
 				}
 				const Extent Sub = PlaceNode(G, Seen, *Next, X, Result.Bottom + VerticalGap);
@@ -101,6 +107,7 @@ namespace SkEd
 		Node* Dragged = G.FindNode(DragRoot);
 		if (!Dragged)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Dragged");
 			return Best;
 		}
 		const float DragW = Dragged->W;
@@ -118,6 +125,7 @@ namespace SkEd
 		{
 			if (DragChain.count(Target.Id))
 			{
+				SC_EXIT(SkEdExit, "檔案", "DragChain_count_Target_Id");
 				continue;
 			}
 			// 被拖的節點接在 Target 的某個埠下
@@ -161,6 +169,7 @@ namespace SkEd
 			{
 				if (!LinkError(G, Dragged, Port, &Target).empty())
 				{
+					SC_EXIT(SkEdExit, "檔案", "LinkError_G_Dragged_Port_Target_empty");
 					continue;
 				}
 				const bool bMain = IsMainPort(*Dragged, Port);
@@ -177,6 +186,7 @@ namespace SkEd
 		}
 		if (!Best.bFound)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Best_bFound");
 			return Best;
 		}
 		// 模擬：暫時接上並排版，取得連上後被拖節點的位置，再還原

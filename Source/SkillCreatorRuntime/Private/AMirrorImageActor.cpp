@@ -1,4 +1,5 @@
 #include "AMirrorImageActor.h"
+#include "DiagLog.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -31,7 +32,7 @@ void AMirrorImageActor::Init(AActor* InSource, const FVector& OffsetCm, float Li
     VoxelWorld = AVoxelWorldActor::FindInWorld(GetWorld());
     Offset = OffsetCm;
     SetLifeSpan(FMath::Max(0.1f, LifetimeSec));
-    if (!InSource) return;
+    if (!InSource) { SC_EXIT(RuntimeExit, "AMirrorImageActor::Init", "InSource"); return; }
 
     if (USkeletalMeshComponent* Src = InSource->FindComponentByClass<USkeletalMeshComponent>())
     {
@@ -43,6 +44,7 @@ void AMirrorImageActor::Init(AActor* InSource, const FVector& OffsetCm, float Li
             SkelMesh->SetRelativeTransform(Src->GetRelativeTransform());
             SkelMesh->SetLeaderPoseComponent(Src);       // 動作完全同步
             SkelMesh->SetVisibility(true);
+            SC_EXIT(RuntimeExit, "AMirrorImageActor::Init", "USkeletalMesh_Asset_Src_GetSkeletalMeshAsset");
             return;
         }
     }
@@ -60,7 +62,7 @@ void AMirrorImageActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
     AActor* S = Source.Get();
-    if (!S) { Destroy(); return; }
+    if (!S) { SC_EXIT(RuntimeExit, "AMirrorImageActor::Tick", "S"); Destroy(); return; }
     const FVector Desired = S->GetActorLocation() + Offset;
     // 撞牆自行停住（不穿牆）：目標位置在固體方塊裡就留在原地，只更新朝向
     bool bBlocked = false;
@@ -73,18 +75,18 @@ void AMirrorImageActor::Tick(float DeltaTime)
 
 bool AMirrorImageActor::TryRedirectAttack(UWorld* World, AActor* Target)
 {
-    if (!World || !Target) return false;
+    if (!World || !Target) { SC_EXIT(RuntimeExit, "AMirrorImageActor::TryRedirectAttack", "World_Target"); return false; }
     AMirrorImageActor* Pick = nullptr;
     for (TActorIterator<AMirrorImageActor> It(World); It; ++It)
-        if (It->Source.Get() == Target && !It->IsActorBeingDestroyed()) { Pick = *It; break; }
-    if (!Pick || FMath::FRand() >= 1.f / 3.f) return false;
+        if (It->Source.Get() == Target && !It->IsActorBeingDestroyed()) { SC_EXIT(RuntimeExit, "AMirrorImageActor::TryRedirectAttack", "It_Source_Get_Target_It_IsActorBeingDestroyed"); Pick = *It; break; }
+    if (!Pick || FMath::FRand() >= 1.f / 3.f) { SC_EXIT(RuntimeExit, "AMirrorImageActor::TryRedirectAttack", "Pick_FMath_FRand_1_f_3_f"); return false; }
     Pick->Destroy();      // 假身被打到：消失（消失特效與本體不同，還沒有素材）
     return true;
 }
 
 int32 AMirrorImageActor::DestroyInRadius(UWorld* World, const FVector& Center, float RadiusCm, const AActor* IgnoreSource)
 {
-    if (!World) return 0;
+    if (!World) { SC_EXIT(RuntimeExit, "AMirrorImageActor::DestroyInRadius", "World"); return 0; }
     TArray<AMirrorImageActor*> Victims;
     for (TActorIterator<AMirrorImageActor> It(World); It; ++It)
         if (FVector::Dist(It->GetActorLocation(), Center) <= RadiusCm && (!IgnoreSource || It->Source.Get() != IgnoreSource)) Victims.Add(*It);

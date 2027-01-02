@@ -1,4 +1,5 @@
 #include "FVoxelInjector.h"
+#include "DiagLog.h"
 #include "TileWorld3D.h"
 #include "WorldScale.h"
 #include "GridPos.h"
@@ -8,7 +9,7 @@ static void InjectCells(const TArray<FVoxelCell>& Cells,
                         FTileWorld3D* World, int32 WorldH,
                         FIntVector& OutBoundsMin, FIntVector& OutBoundsMax)
 {
-    if (!World || Cells.Num() == 0) return;
+    if (!World || Cells.Num() == 0) { SC_EXIT(RuntimeExit, "InjectCells", "World_Cells_Num_0"); return; }
 
     OutBoundsMin = FIntVector(INT32_MAX, INT32_MAX, INT32_MAX);
     OutBoundsMax = FIntVector(INT32_MIN, INT32_MIN, INT32_MIN);
@@ -49,6 +50,6 @@ void FVoxelInjector::Inject(const UVoxelAsset* Asset,
                              FTileWorld3D* World, int32 WorldH,
                              FIntVector& OutBoundsMin, FIntVector& OutBoundsMax)
 {
-    if (!Asset) return;
+    if (!Asset) { SC_EXIT(RuntimeExit, "FVoxelInjector::Inject", "Asset"); return; }
     InjectCells(Asset->Cells, WorldTransform, World, WorldH, OutBoundsMin, OutBoundsMax);
 }

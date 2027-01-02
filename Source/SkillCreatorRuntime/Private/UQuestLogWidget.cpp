@@ -1,4 +1,5 @@
 #include "UQuestLogWidget.h"
+#include "DiagLog.h"
 #include "UQuestSubsystem.h"
 #include "UGameClockSubsystem.h"
 #include "UWalletComponent.h"
@@ -76,23 +77,23 @@ void UQuestLogWidget::NativeOnInitialized()
 
 void UQuestLogWidget::Refresh()
 {
-    if (!List) return;
+    if (!List) { SC_EXIT(RuntimeExit, "UQuestLogWidget::Refresh", "List"); return; }
     UQuestSubsystem* QS = UQuestSubsystem::Get(this);
     ASkillCreatorCharacter* P = GetOwningPlayer() ? Cast<ASkillCreatorCharacter>(GetOwningPlayer()->GetPawn()) : nullptr;
-    if (!QS) return;
+    if (!QS) { SC_EXIT(RuntimeExit, "UQuestLogWidget::Refresh", "QS"); return; }
     QS->ExpireOverdue(QS->NowTick());
     List->ClearChildren();
     auto InPage = [this](const FQuestInstance& Q)
     {
-        if (Page == 0) return Q.State == EQuestState::Active;
-        if (Page == 1) return Q.State == EQuestState::Completed;
+        if (Page == 0) { SC_EXIT(RuntimeExit, "UQuestLogWidget::Refresh", "Page_0"); return Q.State == EQuestState::Active; }
+        if (Page == 1) { SC_EXIT(RuntimeExit, "UQuestLogWidget::Refresh", "Page_1"); return Q.State == EQuestState::Completed; }
         return Q.State == EQuestState::Failed || Q.State == EQuestState::Abandoned;
     };
     auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
     int32 Shown = 0;
     for (const FQuestInstance& Q : QS->Quests)
     {
-        if (!InPage(Q)) continue;
+        if (!InPage(Q)) { SC_EXIT(RuntimeExit, "UQuestLogWidget::Refresh", "InPage_Q"); continue; }
         ++Shown;
         const bool bDone = Q.State == EQuestState::Active && Quest::AllDone(Q, Bag);
         UCallbackButton* B = WidgetTree->ConstructWidget<UCallbackButton>();
@@ -168,13 +169,13 @@ void UQuestTrackerWidget::Refresh()
     ASkillCreatorCharacter* P = GetOwningPlayer() ? Cast<ASkillCreatorCharacter>(GetOwningPlayer()->GetPawn()) : nullptr;
     if (WalletLine && P && P->WalletComp)   // 錢袋顯示：大額用高階面額顯示（沒有錢就顯示 0）
         WalletLine->SetText(FText::FromString(TEXT("錢：") + FCurrencyRegistry::Describe(P->WalletComp->TotalVP())));
-    if (!QS || !Lines) return;
+    if (!QS || !Lines) { SC_EXIT(RuntimeExit, "UQuestTrackerWidget::Refresh", "QS_Lines"); return; }
     if (P) QS->UpdateReach(FIntVector(P->GetPosition().X, P->GetPosition().Y, P->GetPosition().Z));
     auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
     FString Out; bool bAnyDone = false;
     for (const FQuestInstance& Q : QS->Quests)
     {
-        if (Q.State != EQuestState::Active || !Q.bTracked) continue;
+        if (Q.State != EQuestState::Active || !Q.bTracked) { SC_EXIT(RuntimeExit, "UQuestTrackerWidget::Refresh", "Q_State_EQuestState_Active_Q_bTracked"); continue; }
         const bool bDone = Quest::AllDone(Q, Bag);
         bAnyDone |= bDone;
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)

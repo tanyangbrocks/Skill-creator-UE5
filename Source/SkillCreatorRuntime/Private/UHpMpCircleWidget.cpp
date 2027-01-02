@@ -95,7 +95,7 @@ int32 UHpMpCircleWidget::NativePaint(
     {
         const float dy    = y - Ctr.Y;
         const float halfW = FMath::Sqrt(FMath::Max(0.f, HpR * HpR - dy * dy));
-        if (halfW < 0.5f) continue;
+        if (halfW < 0.5f) { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::NativePaint", "halfW_0_5f"); continue; }
 
         const bool bWater = (y >= WaterTopY);
         FSlateDrawElement::MakeBox(
@@ -183,13 +183,13 @@ int32 UHpMpCircleWidget::NativePaint(
 
 FLinearColor UHpMpCircleWidget::SegColor(int32 Idx, const TArray<FManaSlot>& Slots)
 {
-    if (!Slots.IsValidIndex(Idx)) return FLinearColor(0.20f, 0.40f, 0.95f, 0.90f);
+    if (!Slots.IsValidIndex(Idx)) { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "Slots_IsValidIndex_Idx"); return FLinearColor(0.20f, 0.40f, 0.95f, 0.90f); }
     const FName K = Slots[Idx].ManaTypeKey;
-    if (K == "gui_dao")    return FLinearColor(0.20f, 0.40f, 0.95f, 0.90f);
-    if (K == "fire_mana")  return FLinearColor(0.95f, 0.30f, 0.10f, 0.90f);
-    if (K == "ice_mana")   return FLinearColor(0.40f, 0.80f, 1.00f, 0.90f);
-    if (K == "earth_mana") return FLinearColor(0.55f, 0.40f, 0.20f, 0.90f);
-    if (K == "wind_mana")  return FLinearColor(0.60f, 0.90f, 0.55f, 0.90f);
+    if (K == "gui_dao") { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "K_gui_dao"); return FLinearColor(0.20f, 0.40f, 0.95f, 0.90f); }
+    if (K == "fire_mana") { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "K_fire_mana"); return FLinearColor(0.95f, 0.30f, 0.10f, 0.90f); }
+    if (K == "ice_mana") { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "K_ice_mana"); return FLinearColor(0.40f, 0.80f, 1.00f, 0.90f); }
+    if (K == "earth_mana") { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "K_earth_mana"); return FLinearColor(0.55f, 0.40f, 0.20f, 0.90f); }
+    if (K == "wind_mana") { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::SegColor", "K_wind_mana"); return FLinearColor(0.60f, 0.90f, 0.55f, 0.90f); }
     return FLinearColor(0.20f, 0.40f, 0.95f, 0.90f);
 }
 
@@ -199,7 +199,7 @@ void UHpMpCircleWidget::DrawArcSeg(
     float A0, float A1, FLinearColor Col)
 {
     const float Span = A1 - A0;
-    if (FMath::Abs(Span) < 0.001f) return;  // 支援負 Span（A1 < A0）= CCW 弧
+    if (FMath::Abs(Span) < 0.001f) { SC_EXIT(RuntimeExit, "UHpMpCircleWidget::DrawArcSeg", "FMath_Abs_Span_0_001f"); return; }
     const int32 Steps = FMath::Max(2, (int32)(FMath::Abs(Span) / (2.f * PI) * 64.f));
     TArray<FVector2D> Pts;
     Pts.Reserve(Steps + 1);

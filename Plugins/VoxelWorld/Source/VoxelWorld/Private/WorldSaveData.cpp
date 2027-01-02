@@ -24,7 +24,7 @@ bool FWorldSaveData::SaveMeta(const FString& Path) const
 bool FWorldSaveData::LoadMeta(const FString& Path, FWorldSaveData& Out)
 {
     FString Content;
-    if (!FFileHelper::LoadFileToString(Content, *Path)) return false;
+    if (!FFileHelper::LoadFileToString(Content, *Path)) { SC_DECISION_CHANGE(VoxelExit, "FWorldSaveData::LoadMeta", false, "FFileHelper_LoadFileToString_Content_Path", TEXT("")); return false; }
 
     Out.Grain = 16;  // 舊存檔沒有 Grain 欄位：當時唯一的 Grain 就是 16
     TArray<FString> Lines;
@@ -32,7 +32,7 @@ bool FWorldSaveData::LoadMeta(const FString& Path, FWorldSaveData& Out)
     for (const FString& Line : Lines)
     {
         FString Key, Val;
-        if (!Line.Split(TEXT("="), &Key, &Val)) continue;
+        if (!Line.Split(TEXT("="), &Key, &Val)) { SC_EXIT(VoxelExit, "FWorldSaveData::LoadMeta", "Line_Split_TEXT_Key_Val"); continue; }
         if      (Key == TEXT("Id"))          Out.Id            = Val;
         else if (Key == TEXT("Name"))        Out.Name          = Val;
         else if (Key == TEXT("Seed"))        Out.Seed          = FCString::Atoi(*Val);

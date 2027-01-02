@@ -30,7 +30,7 @@ namespace
 
     void FlushLog()
     {
-        if (GBuf.IsEmpty() || GLogPath.IsEmpty()) return;
+        if (GBuf.IsEmpty() || GLogPath.IsEmpty()) { SC_EXIT(RuntimeExit, "檔案", "GBuf_IsEmpty_GLogPath_IsEmpty"); return; }
         FString Text;
         for (const FString& L : GBuf) { Text += L; Text += TEXT("\n"); }
         GBuf.Reset();
@@ -55,7 +55,7 @@ namespace
     // 第一次用到時把使用者設定讀進紀錄庫（預設關）
     void EnsureLoaded()
     {
-        if (GLoaded) return;
+        if (GLoaded) { SC_EXIT(RuntimeExit, "檔案", "GLoaded"); return; }
         GLoaded = true;
         bool bOn = false;
         if (GConfig) GConfig->GetBool(GSection, TEXT("bHistoryEnabled"), bOn, GGameUserSettingsIni);
@@ -104,15 +104,15 @@ namespace ActivityHooks
         Out.Reset();
         FlushLog();
         TArray<FString> Lines;
-        if (GLogPath.IsEmpty() || !FFileHelper::LoadFileToStringArray(Lines, *GLogPath)) return false;
+        if (GLogPath.IsEmpty() || !FFileHelper::LoadFileToStringArray(Lines, *GLogPath)) { SC_EXIT(RuntimeExit, "檔案", "GLogPath_IsEmpty_FFileHelper_LoadFileToStringArray_Lines"); return false; }
         for (const FString& L : Lines)
         {
-            if (L.IsEmpty() || L.StartsWith(TEXT("#"))) continue;
+            if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { SC_EXIT(RuntimeExit, "檔案", "L_IsEmpty_L_StartsWith_TEXT"); continue; }
             TArray<FString> P;
             L.ParseIntoArray(P, TEXT("\t"), false);
-            if (P.Num() < 10) continue;
+            if (P.Num() < 10) { SC_EXIT(RuntimeExit, "檔案", "P_Num_10"); continue; }
             const double T = FCString::Atod(*P[0]);
-            if (T >= BeforeTime) break;   // 檔案依時間先後寫入；到了記憶體裡最舊的那筆就停
+            if (T >= BeforeTime) { SC_EXIT(RuntimeExit, "檔案", "T_BeforeTime"); break; }
             Activity::FEvent E;
             E.Time = T; E.WhoName = P[1]; E.Action = FName(*P[2]); E.Category = FName(*P[3]); E.TargetName = P[4]; E.Param = FName(*P[5]);
             E.Location = FVector(FCString::Atod(*P[6]), FCString::Atod(*P[7]), FCString::Atod(*P[8]));
@@ -128,21 +128,21 @@ namespace ActivityHooks
 
     FString LabelOf(const AActor* Actor)
     {
-        if (!Actor) return FString();
-        if (Cast<ASkillCreatorCharacter>(Actor)) return TEXT("你");
-        if (const ANPCCharacter* N = Cast<ANPCCharacter>(Actor)) return N->GetDisplayLabel();
-        if (const ABeastCharacter* B = Cast<ABeastCharacter>(Actor)) return B->GetDisplayLabel();
+        if (!Actor) { SC_EXIT(RuntimeExit, "檔案", "Actor"); return FString(); }
+        if (Cast<ASkillCreatorCharacter>(Actor)) { SC_EXIT(RuntimeExit, "檔案", "Cast_ASkillCreatorCharacter_Actor"); return TEXT("你"); }
+        if (const ANPCCharacter* N = Cast<ANPCCharacter>(Actor)) { SC_EXIT(RuntimeExit, "檔案", "const_ANPCCharacter_N_Cast_ANPCCharacter_Actor"); return N->GetDisplayLabel(); }
+        if (const ABeastCharacter* B = Cast<ABeastCharacter>(Actor)) { SC_EXIT(RuntimeExit, "檔案", "const_ABeastCharacter_B_Cast_ABeastCharacter_Actor"); return B->GetDisplayLabel(); }
         return Actor->GetName();
     }
 
     static void EmitImpl(const AActor* Who, FName Action, const AActor* Target, FName Param, const FString& Text)
     {
-        if (!Who) return;
+        if (!Who) { SC_EXIT(RuntimeExit, "檔案", "Who"); return; }
         UWorld* W = Who->GetWorld();
-        if (!W) return;
+        if (!W) { SC_EXIT(RuntimeExit, "檔案", "W"); return; }
         EnsureLoaded();
         const APawn* Player = UGameplayStatics::GetPlayerPawn(W, 0);
-        if (!Player) return;   // 沒有觀察者就不記（載入中、過場）
+        if (!Player) { SC_EXIT(RuntimeExit, "檔案", "Player"); return; }
         Activity::FEvent E;
         E.EntityKey = Who->GetUniqueID();
         E.Action = Action;
@@ -175,7 +175,7 @@ namespace ActivityHooks
     void EmitChat(const AActor* Who, const FString& Text)
     {
         FString T = Text.TrimStartAndEnd();
-        if (T.IsEmpty()) return;
+        if (T.IsEmpty()) { SC_EXIT(RuntimeExit, "檔案", "T_IsEmpty"); return; }
         EmitImpl(Who, FName(TEXT("chat")), nullptr, NAME_None, T.Left(300));   // 一則最多 300 字
     }
 }
@@ -188,10 +188,10 @@ namespace
 
 void ActivityHooks::TrackMovement(const AActor* Who, float Dt)
 {
-    if (!Who || Dt <= 0.f) return;
+    if (!Who || Dt <= 0.f) { SC_EXIT(RuntimeExit, "ActivityHooks::TrackMovement", "Who_Dt_0_f"); return; }
     FMoveState& S = MoveStates().FindOrAdd(Who->GetUniqueID());
     const FVector Now = Who->GetActorLocation();
-    if (!S.bInit) { S.Last = Now; S.bInit = true; return; }
+    if (!S.bInit) { SC_EXIT(RuntimeExit, "ActivityHooks::TrackMovement", "S_bInit"); S.Last = Now; S.bInit = true; return; }
     const float Speed = FVector2D(Now.X - S.Last.X, Now.Y - S.Last.Y).Size() / Dt;   // 水平速度（cm/s）
     S.Last = Now;
     constexpr float MoveThreshold = 20.f;   // 【我補的】低於 20 cm/s 視為沒在動

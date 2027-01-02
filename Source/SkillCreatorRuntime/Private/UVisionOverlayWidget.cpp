@@ -1,4 +1,5 @@
 #include "UVisionOverlayWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -14,7 +15,7 @@ namespace
     // 讓子元件鋪滿整個畫面
     void FillScreen(UWidget* W)
     {
-        if (!W) return;
+        if (!W) { SC_EXIT(RuntimeExit, "檔案", "W"); return; }
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(W->Slot))
         {
             S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
@@ -24,7 +25,7 @@ namespace
 
     float Approach(float Cur, float Target, float UpPerSec, float DownPerSec, float Dt)
     {
-        if (Cur < Target) return FMath::Min(Target, Cur + UpPerSec * Dt);
+        if (Cur < Target) { SC_EXIT(RuntimeExit, "檔案", "Cur_Target"); return FMath::Min(Target, Cur + UpPerSec * Dt); }
         return FMath::Max(Target, Cur - DownPerSec * Dt);
     }
 }
@@ -34,7 +35,7 @@ UTexture2D* UVisionOverlayWidget::MakeBlobTexture(int32 Seed, int32 BlobCount)
 {
     constexpr int32 N = 256;
     UTexture2D* Tex = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8);
-    if (!Tex) return nullptr;
+    if (!Tex) { SC_EXIT(RuntimeExit, "UVisionOverlayWidget::MakeBlobTexture", "Tex"); return nullptr; }
 
     struct FBlob { float X; float Y; float R; };
     TArray<FBlob> Blobs;
@@ -148,7 +149,7 @@ void UVisionOverlayWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
     {
         const bool bOn = Alpha > 0.001f;
         Img->SetVisibility(bOn ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-        if (!bOn) return;
+        if (!bOn) { SC_EXIT(RuntimeExit, "UVisionOverlayWidget::NativeTick", "bOn"); return; }
         Img->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, Alpha));
         Img->SetRenderTranslation(FVector2D(FMath::Sin(DriftTime * 0.9f + Phase) * Amp,
                                             FMath::Cos(DriftTime * 0.7f + Phase) * Amp));

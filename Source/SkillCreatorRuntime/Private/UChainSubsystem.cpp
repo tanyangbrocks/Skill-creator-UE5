@@ -11,14 +11,14 @@ UChainSubsystem* UChainSubsystem::Get(const UObject* WorldContext)
 
 UChainSubsystem::EJoin UChainSubsystem::CanJoin(const AActor* Caster) const
 {
-    if (Stack.IsResolving()) return EJoin::Refuse;
-    if (!Stack.IsOpen()) return EJoin::Open;
+    if (Stack.IsResolving()) { SC_DECISION_CHANGE(ItemExit, "UChainSubsystem::CanJoin", false, "Stack_IsResolving", TEXT("")); return EJoin::Refuse; }
+    if (!Stack.IsOpen()) { SC_DECISION_CHANGE(ItemExit, "UChainSubsystem::CanJoin", false, "Stack_IsOpen", TEXT("")); return EJoin::Open; }
     const float MaxCm = WorldScale::Units(ChainRangeUnits) * WorldScale::TileSizeCm;
     bool bNear = false;
     for (const TWeakObjectPtr<AActor>& P : Participants)
         if (const AActor* A = P.Get())
-            if (Caster && FVector::Dist(A->GetActorLocation(), Caster->GetActorLocation()) <= MaxCm) { bNear = true; break; }
-    if (!bNear) return EJoin::OutOfRange;
+            if (Caster && FVector::Dist(A->GetActorLocation(), Caster->GetActorLocation()) <= MaxCm) { SC_EXIT(ItemExit, "UChainSubsystem::CanJoin", "Caster_FVector_Dist_A_GetActorLocation_Caster_GetActorLo"); bNear = true; break; }
+    if (!bNear) { SC_DECISION_CHANGE(ItemExit, "UChainSubsystem::CanJoin", false, "bNear", TEXT("")); return EJoin::OutOfRange; }
     return Stack.CanDeclare() ? EJoin::Join : EJoin::Refuse;
 }
 
@@ -40,7 +40,7 @@ int32 UChainSubsystem::Declare(AActor* Owner, FChainLayer Layer)
 {
     const bool bWasOpen = Stack.IsOpen();
     const int32 Id = Stack.Declare(MoveTemp(Layer));
-    if (Id == INDEX_NONE) return INDEX_NONE;
+    if (Id == INDEX_NONE) { SC_DECISION_CHANGE(ItemExit, "UChainSubsystem::Declare", false, "Id_INDEX_NONE", TEXT("")); return INDEX_NONE; }
     if (!bWasOpen) Participants.Reset();
     Participants.Add(Owner);
     SC_DIAG(Chain, Info, TEXT("%s 宣告：堆疊 %d 層，窗口剩 %.2f 秒"), *GetNameSafe(Owner), Stack.Depth(), Stack.WindowRemaining());
@@ -55,7 +55,7 @@ void UChainSubsystem::Tick(float DeltaTime)
         Results[i].TimeLeft -= DeltaTime;
         if (Results[i].TimeLeft <= 0.f) Results.RemoveAt(i);
     }
-    if (!Stack.IsOpen()) return;
+    if (!Stack.IsOpen()) { SC_DECISION_CHANGE(ItemExit, "UChainSubsystem::Tick", false, "Stack_IsOpen", TEXT("")); return; }
     const int32 Before = Stack.Depth();
     Stack.Tick(DeltaTime);
     if (!Stack.IsOpen() && Before > 0) SC_DIAG(Chain, Info, TEXT("窗口到期，%d 層已結算（由頂端往底部）"), Before);

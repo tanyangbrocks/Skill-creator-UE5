@@ -1,4 +1,5 @@
 #include "UTradeWidget.h"
+#include "DiagLog.h"
 #include "EmotionHooks.h"
 #include "UiAnimator.h"
 #include "ANPCCharacter.h"
@@ -42,9 +43,9 @@ static UTextBlock* MakeTradeText(UWidgetTree* Tree, const FString& S, int32 Size
 
 UTradeWidget* UTradeWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* NPC)
 {
-    if (!Player || !NPC) return nullptr;
+    if (!Player || !NPC) { SC_EXIT(RuntimeExit, "UTradeWidget::Open", "Player_NPC"); return nullptr; }
     APlayerController* PC = Cast<APlayerController>(Player->GetController());
-    if (!PC) return nullptr;
+    if (!PC) { SC_EXIT(RuntimeExit, "UTradeWidget::Open", "PC"); return nullptr; }
     CloseCurrent();
     if (!NPC->Behavior.MerchantId.IsNone())   // 商人營業時間
         if (const FMerchantDef* MD = FMerchantRegistry::Find(NPC->Behavior.MerchantId))
@@ -53,11 +54,12 @@ UTradeWidget* UTradeWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* 
             if (!TradePrice::IsOpen(MD->OpenHour, MD->CloseHour, Hour))
             {
                 BroadcastHooks::Send1(Player, TEXT("shop_closed"), TEXT("hours"), TradePrice::HoursText(MD->OpenHour, MD->CloseHour));   // 事件播報：系統提示
+                SC_EXIT(RuntimeExit, "UTradeWidget::Open", "TradePrice_IsOpen_MD_OpenHour_MD_CloseHour_Hour");
                 return nullptr;
             }
         }
     UTradeWidget* W = CreateWidget<UTradeWidget>(PC, UTradeWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_EXIT(RuntimeExit, "UTradeWidget::Open", "W"); return nullptr; }
     W->AddToViewport(60);
     UiPop::Open(W);
     W->Bind(Player, NPC);
@@ -95,7 +97,7 @@ const FMerchantDef& UTradeWidget::Def() const
 {
     if (const ANPCCharacter* N = NPC.Get())
         if (!N->Behavior.MerchantId.IsNone())
-            if (const FMerchantDef* D = FMerchantRegistry::Find(N->Behavior.MerchantId)) return *D;
+            if (const FMerchantDef* D = FMerchantRegistry::Find(N->Behavior.MerchantId)) { SC_EXIT(RuntimeExit, "UTradeWidget::Def", "const_FMerchantDef_D_FMerchantRegistry_Find_N_Behavior_M"); return *D; }
     return FMerchantRegistry::Personal();
 }
 
@@ -155,7 +157,7 @@ void UTradeWidget::NativeOnInitialized()
     AddBtn(TEXT("成交（按現價）"), [this]()
     {
         const FItemStack S = SelectedStack();
-        if (S.IsEmpty()) return;
+        if (S.IsEmpty()) { SC_EXIT(RuntimeExit, "UTradeWidget::NativeOnInitialized", "S_IsEmpty"); return; }
         DoDeal(bSelBuy ? TotalBuyPrice(S.ItemId, Qty) : TotalSellPrice(S.ItemId, Qty));
     });
     AddBtn(TEXT("還價"), [this]() { OnHaggleClicked(); });
@@ -217,7 +219,7 @@ void UTradeWidget::Bind(ASkillCreatorCharacter* P, ANPCCharacter* N)
 
 void UTradeWidget::SetMessage(const FString& S, const FLinearColor& C)
 {
-    if (!MessageText) return;
+    if (!MessageText) { SC_EXIT(RuntimeExit, "UTradeWidget::SetMessage", "MessageText"); return; }
     MessageText->SetText(FText::FromString(S));
     MessageText->SetColorAndOpacity(FSlateColor(C));
 }
@@ -226,7 +228,7 @@ void UTradeWidget::SetMessage(const FString& S, const FLinearColor& C)
 int64 UTradeWidget::UnitBuyPrice(EItemId Item) const
 {
     const ANPCCharacter* N = NPC.Get();
-    if (!N) return 0;
+    if (!N) { SC_EXIT(RuntimeExit, "UTradeWidget::UnitBuyPrice", "N"); return 0; }
     const float Event = ((N->TradeDiscountDay == N->GetGameDay()) ? 0.7f : 1.f) * EmotionHooks::Mods(N).TradeMul;   // 被威脅屈服的商人：本日七折；商人的情緒（幸福較優惠、愛恨交織較貴）
     return TradePrice::BuyPrice(ItemPrice::BaseVP(Item), Def().Markup, N->GetAffection(), 1.f, Event);
 }
@@ -235,7 +237,7 @@ int64 UTradeWidget::TotalBuyPrice(EItemId Item, int32 Qn) const { return UnitBuy
 int64 UTradeWidget::TotalSellPrice(EItemId Item, int32 Qn) const
 {
     const ANPCCharacter* N = NPC.Get();
-    if (!N) return 0;
+    if (!N) { SC_EXIT(RuntimeExit, "UTradeWidget::TotalSellPrice", "N"); return 0; }
     int64 Total = 0;
     const int32* Sold = N->SoldToNpc.Find(Item);
     const int32 Already = Sold ? *Sold : 0;
@@ -246,18 +248,18 @@ int64 UTradeWidget::TotalSellPrice(EItemId Item, int32 Qn) const
 
 bool UTradeWidget::NpcWillBuy(EItemId Item) const
 {
-    if (ItemPrice::BaseVP(Item) <= 0) return false;
+    if (ItemPrice::BaseVP(Item) <= 0) { SC_EXIT(RuntimeExit, "UTradeWidget::NpcWillBuy", "ItemPrice_BaseVP_Item_0"); return false; }
     const FMerchantDef& D = Def();
-    if (D.BuyCategories.IsEmpty()) return true;   // 個人交易：什麼都收（價低）
+    if (D.BuyCategories.IsEmpty()) { SC_EXIT(RuntimeExit, "UTradeWidget::NpcWillBuy", "D_BuyCategories_IsEmpty"); return true; }
     return D.BuyCategories.Contains(ItemPrice::Category(Item));
 }
 
 bool UTradeWidget::NpcWillSell(EItemId Item, int32 Count) const
 {
-    if (ItemPrice::BaseVP(Item) <= 0) return false;
+    if (ItemPrice::BaseVP(Item) <= 0) { SC_EXIT(RuntimeExit, "UTradeWidget::NpcWillSell", "ItemPrice_BaseVP_Item_0"); return false; }
     const ANPCCharacter* N = NPC.Get();
     // 個人交易：不賣唯一一份食物（留著自己吃）
-    if (N && N->Behavior.MerchantId.IsNone() && FItemRegistry::Get(Item).bIsFood && Count <= 1) return false;
+    if (N && N->Behavior.MerchantId.IsNone() && FItemRegistry::Get(Item).bIsFood && Count <= 1) { SC_EXIT(RuntimeExit, "UTradeWidget::NpcWillSell", "N_N_Behavior_MerchantId_IsNone_FItemRegistry_Get_Item_bI"); return false; }
     return true;
 }
 
@@ -266,7 +268,7 @@ FItemStack UTradeWidget::SelectedStack() const
     const ANPCCharacter* N = NPC.Get();
     const ASkillCreatorCharacter* P = Player.Get();
     const UInventoryComponent* Inv = bSelBuy ? (N ? N->InventoryComp.Get() : nullptr) : (P ? P->InventoryComp.Get() : nullptr);
-    if (!Inv || !Inv->Slots.IsValidIndex(SelSlot)) return FItemStack();
+    if (!Inv || !Inv->Slots.IsValidIndex(SelSlot)) { SC_EXIT(RuntimeExit, "UTradeWidget::SelectedStack", "Inv_Inv_Slots_IsValidIndex_SelSlot"); return FItemStack(); }
     return Inv->Slots[SelSlot];
 }
 
@@ -275,7 +277,7 @@ void UTradeWidget::RebuildLists()
 {
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
-    if (!N || !P || !BuyList || !SellList) return;
+    if (!N || !P || !BuyList || !SellList) { SC_EXIT(RuntimeExit, "UTradeWidget::RebuildLists", "N_P_BuyList_SellList"); return; }
     BuyList->ClearChildren(); SellList->ClearChildren();
 
     auto Row = [this](UScrollBox* Box, const FString& Text, TFunction<void()> Fn)
@@ -290,9 +292,9 @@ void UTradeWidget::RebuildLists()
         for (int32 i = 0; i < N->InventoryComp->Slots.Num(); ++i)
         {
             const FItemStack& S = N->InventoryComp->Slots[i];
-            if (S.IsEmpty() || !NpcWillSell(S.ItemId, S.Count)) continue;
+            if (S.IsEmpty() || !NpcWillSell(S.ItemId, S.Count)) { SC_EXIT(RuntimeExit, "UTradeWidget::RebuildLists", "S_IsEmpty_NpcWillSell_S_ItemId_S_Count"); continue; }
             const int64 U = UnitBuyPrice(S.ItemId);
-            if (U <= 0) continue;
+            if (U <= 0) { SC_EXIT(RuntimeExit, "UTradeWidget::RebuildLists", "U_0"); continue; }
             Row(BuyList, FString::Printf(TEXT("%s ×%d　%s／個"), *FItemRegistry::Get(S.ItemId).DisplayName.ToString(), S.Count, *FCurrencyRegistry::Describe(U, Def().CurrencyId)),
                 [this, i]() { Select(true, i); });
         }
@@ -300,9 +302,9 @@ void UTradeWidget::RebuildLists()
         for (int32 i = 0; i < P->InventoryComp->Slots.Num(); ++i)
         {
             const FItemStack& S = P->InventoryComp->Slots[i];
-            if (S.IsEmpty() || !NpcWillBuy(S.ItemId)) continue;
+            if (S.IsEmpty() || !NpcWillBuy(S.ItemId)) { SC_EXIT(RuntimeExit, "UTradeWidget::RebuildLists", "S_IsEmpty_NpcWillBuy_S_ItemId"); continue; }
             const int64 U = TradePrice::SellPrice(ItemPrice::BaseVP(S.ItemId), Def().BuyBack, N->GetAffection(), 0);
-            if (U <= 0) continue;
+            if (U <= 0) { SC_EXIT(RuntimeExit, "UTradeWidget::RebuildLists", "U_0"); continue; }
             Row(SellList, FString::Printf(TEXT("%s ×%d　收購 %s／個"), *FItemRegistry::Get(S.ItemId).DisplayName.ToString(), S.Count, *FCurrencyRegistry::Describe(U, Def().CurrencyId)),
                 [this, i]() { Select(false, i); });
         }
@@ -324,7 +326,7 @@ void UTradeWidget::Select(bool bBuy, int32 SlotIdx)
 void UTradeWidget::ChangeQty(int32 Delta)
 {
     const FItemStack S = SelectedStack();
-    if (S.IsEmpty()) return;
+    if (S.IsEmpty()) { SC_EXIT(RuntimeExit, "UTradeWidget::ChangeQty", "S_IsEmpty"); return; }
     Qty = FMath::Clamp(Qty + Delta, 1, S.Count);
     PendingCounter = 0;
     RefreshDetail();
@@ -332,9 +334,9 @@ void UTradeWidget::ChangeQty(int32 Delta)
 
 void UTradeWidget::RefreshDetail()
 {
-    if (!DetailText) return;
+    if (!DetailText) { SC_EXIT(RuntimeExit, "UTradeWidget::RefreshDetail", "DetailText"); return; }
     const FItemStack S = SelectedStack();
-    if (S.IsEmpty()) { DetailText->SetText(FText::FromString(TEXT("點選一件物品"))); return; }
+    if (S.IsEmpty()) { SC_EXIT(RuntimeExit, "UTradeWidget::RefreshDetail", "S_IsEmpty"); DetailText->SetText(FText::FromString(TEXT("點選一件物品"))); return; }
     Qty = FMath::Clamp(Qty, 1, S.Count);
     const int64 Total = bSelBuy ? TotalBuyPrice(S.ItemId, Qty) : TotalSellPrice(S.ItemId, Qty);
     DetailText->SetText(FText::FromString(FString::Printf(TEXT("%s：%s ×%d　總價 %s（%lld VP）"),
@@ -350,14 +352,14 @@ void UTradeWidget::DoDeal(int64 Total)
     const FItemStack S = SelectedStack();
     if (!N || !P || S.IsEmpty() || Total <= 0 || !P->WalletComp || !N->WalletComp || !P->InventoryComp || !N->InventoryComp)
     { SetMessage(TEXT("不能成交。")); return; }
-    if (N->GetAffection() <= -50.f) { SetMessage(TEXT("不想跟你做生意。")); return; }
+    if (N->GetAffection() <= -50.f) { SC_EXIT(RuntimeExit, "UTradeWidget::DoDeal", "N_GetAffection_50_f"); SetMessage(TEXT("不想跟你做生意。")); return; }
     const EItemId Item = S.ItemId;
     const int32 Count = FMath::Min(Qty, S.Count);
 
     if (bSelBuy)
     {
         const WalletPay::FResult Chk = WalletPay::CanPay(P->WalletComp->Wallet, N->WalletComp->Wallet, Total);
-        if (!Chk.bOk) { SetMessage(Chk.Reason.ToString(), FLinearColor(1.f, 0.6f, 0.5f)); return; }
+        if (!Chk.bOk) { SC_EXIT(RuntimeExit, "UTradeWidget::DoDeal", "Chk_bOk"); SetMessage(Chk.Reason.ToString(), FLinearColor(1.f, 0.6f, 0.5f)); return; }
         // 背包放得下才扣錢：先試放，放不完就退回
         const int32 Placed = P->InventoryComp->TryAdd(Item, Count);
         if (Placed < Count)
@@ -368,6 +370,7 @@ void UTradeWidget::DoDeal(int64 Total)
                 if (P->InventoryComp->Slots[i].ItemId == Item)
                 { const int32 U = FMath::Min(ToUndo, P->InventoryComp->Slots[i].Count); P->InventoryComp->Consume(i, U); ToUndo -= U; }
             SetMessage(TEXT("背包放不下。"), FLinearColor(1.f, 0.6f, 0.5f));
+            SC_EXIT(RuntimeExit, "UTradeWidget::DoDeal", "Placed_Count");
             return;
         }
         WalletPay::Pay(P->WalletComp->Wallet, N->WalletComp->Wallet, Total);
@@ -377,8 +380,8 @@ void UTradeWidget::DoDeal(int64 Total)
     else
     {
         const WalletPay::FResult Chk = WalletPay::CanPay(N->WalletComp->Wallet, P->WalletComp->Wallet, Total);
-        if (!Chk.bOk) { SetMessage(Chk.Reason.ToString() == TEXT("錢不夠") ? TEXT("我手頭不夠，換個價吧。") : Chk.Reason.ToString(), FLinearColor(1.f, 0.6f, 0.5f)); return; }
-        if (N->InventoryComp->TryAdd(Item, Count) < Count) { SetMessage(TEXT("對方的包包放不下了。"), FLinearColor(1.f, 0.6f, 0.5f)); return; }
+        if (!Chk.bOk) { SC_EXIT(RuntimeExit, "UTradeWidget::DoDeal", "Chk_bOk"); SetMessage(Chk.Reason.ToString() == TEXT("錢不夠") ? TEXT("我手頭不夠，換個價吧。") : Chk.Reason.ToString(), FLinearColor(1.f, 0.6f, 0.5f)); return; }
+        if (N->InventoryComp->TryAdd(Item, Count) < Count) { SC_EXIT(RuntimeExit, "UTradeWidget::DoDeal", "N_InventoryComp_TryAdd_Item_Count_Count"); SetMessage(TEXT("對方的包包放不下了。"), FLinearColor(1.f, 0.6f, 0.5f)); return; }
         WalletPay::Pay(N->WalletComp->Wallet, P->WalletComp->Wallet, Total);
         P->InventoryComp->Consume(SelSlot, Count);
         N->SoldToNpc.FindOrAdd(Item) += Count;   // 飽和度：今天賣得越多收購價越低
@@ -391,7 +394,7 @@ void UTradeWidget::DoDeal(int64 Total)
 // ── 砍價 ───────────────────────────────────────────────────────────────────
 void UTradeWidget::OnHaggleClicked()
 {
-    if (SelectedStack().IsEmpty()) { SetMessage(TEXT("先點選一件物品。")); return; }
+    if (SelectedStack().IsEmpty()) { SC_EXIT(RuntimeExit, "UTradeWidget::OnHaggleClicked", "SelectedStack_IsEmpty"); SetMessage(TEXT("先點選一件物品。")); return; }
     SetMessage(TEXT("在下面輸入你想出的總價，按「出價」。"), FLinearColor(0.8f, 0.9f, 1.f));
     if (OfferBox) OfferBox->SetKeyboardFocus();
 }
@@ -401,7 +404,7 @@ void UTradeWidget::OnOfferClicked()
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
     const FItemStack S = SelectedStack();
-    if (!N || !P || S.IsEmpty() || !OfferBox) { SetMessage(TEXT("先點選一件物品。")); return; }
+    if (!N || !P || S.IsEmpty() || !OfferBox) { SC_EXIT(RuntimeExit, "UTradeWidget::OnOfferClicked", "N_P_S_IsEmpty_OfferBox"); SetMessage(TEXT("先點選一件物品。")); return; }
     const int64 Offer = FCString::Atoi64(*OfferBox->GetText().ToString());
     const FMerchantDef& D = Def();
     N->RefreshTradeStateDay();
@@ -424,7 +427,7 @@ void UTradeWidget::OnOfferClicked()
         const int64 Cash = N->WalletComp ? N->WalletComp->TotalVP() : 0;
         R = Haggle::EvaluateSell(TotalSellPrice(S.ItemId, Qty), Offer, Eff, Used, D.HaggleAttemptsPerDay, Cash);
     }
-    if (R.Reply == Haggle::EReply::Invalid) { SetMessage(TEXT("請輸入大於 0 的價錢。")); return; }
+    if (R.Reply == Haggle::EReply::Invalid) { SC_EXIT(RuntimeExit, "UTradeWidget::OnOfferClicked", "R_Reply_Haggle_EReply_Invalid"); SetMessage(TEXT("請輸入大於 0 的價錢。")); return; }
     if (R.Reply != Haggle::EReply::Locked) ++Used;
     if (R.AffectionDelta != 0) N->AddAffection(static_cast<float>(R.AffectionDelta));
     if (R.bLockItem) N->HaggleLocked.Add(Key);
@@ -452,17 +455,17 @@ void UTradeWidget::OnExchange(FName ToCurrency)
 {
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
-    if (!N || !P || !P->WalletComp) return;
-    if (N->Behavior.MerchantId.IsNone()) { SetMessage(TEXT("只有商人才幫人兌換錢。")); return; }
+    if (!N || !P || !P->WalletComp) { SC_EXIT(RuntimeExit, "UTradeWidget::OnExchange", "N_P_P_WalletComp"); return; }
+    if (N->Behavior.MerchantId.IsNone()) { SC_EXIT(RuntimeExit, "UTradeWidget::OnExchange", "N_Behavior_MerchantId_IsNone"); SetMessage(TEXT("只有商人才幫人兌換錢。")); return; }
     const CoinExchange::FResult R = CoinExchange::ConvertAll(P->WalletComp->Wallet, ToCurrency, TEXT("default"), N->GetGameDay());
-    if (!R.bOk) { SetMessage(R.Reason.ToString(), FLinearColor(1.f, 0.7f, 0.6f)); return; }
+    if (!R.bOk) { SC_EXIT(RuntimeExit, "UTradeWidget::OnExchange", "R_bOk"); SetMessage(R.Reason.ToString(), FLinearColor(1.f, 0.7f, 0.6f)); return; }
     SetMessage(FString::Printf(TEXT("兌換完成：價值約 %lld VP 的貨幣換成 %s。"), R.FromVP, *FCurrencyRegistry::Describe(R.ToVP, ToCurrency)), FLinearColor(0.7f, 1.f, 0.7f));
     RebuildLists();
 }
 
 void UTradeWidget::OnAcceptCounter()
 {
-    if (PendingCounter <= 0) { SetMessage(TEXT("目前沒有還價。")); return; }
+    if (PendingCounter <= 0) { SC_EXIT(RuntimeExit, "UTradeWidget::OnAcceptCounter", "PendingCounter_0"); SetMessage(TEXT("目前沒有還價。")); return; }
     const int64 P = PendingCounter;
     PendingCounter = 0;
     DoDeal(P);
@@ -477,6 +480,6 @@ void UTradeWidget::NativeTick(const FGeometry& Geo, float Delta)
 
 FReply UTradeWidget::NativeOnKeyDown(const FGeometry& Geo, const FKeyEvent& Key)
 {
-    if (Key.GetKey() == EKeys::Escape) { CloseCurrent(); return FReply::Handled(); }
+    if (Key.GetKey() == EKeys::Escape) { SC_EXIT(RuntimeExit, "UTradeWidget::NativeOnKeyDown", "Key_GetKey_EKeys_Escape"); CloseCurrent(); return FReply::Handled(); }
     return Super::NativeOnKeyDown(Geo, Key);
 }

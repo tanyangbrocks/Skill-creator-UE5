@@ -10,7 +10,7 @@ public class VoxelWorld : ModuleRules
         // ThirdParty/FastNoiseLite.h：單一標頭，不需要額外 .lib
         PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "ThirdParty"));
 
-        PublicDependencyModuleNames.AddRange(new string[] {
+        PublicDependencyModuleNames.AddRange(new string[] { "SkillDiag",
             "Core", "CoreUObject", "Engine", "RenderCore", "RHI",
             "PhysicsCore",
             "SkillCreatorCore", "RealtimeMeshComponent",

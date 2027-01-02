@@ -1,4 +1,5 @@
 #include "LlamaServerProcess.h"
+#include "DiagLog.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 
@@ -25,26 +26,27 @@ namespace
 			JobHandle = ::CreateJobObjectW(nullptr, nullptr);
 			if (!JobHandle)
 			{
-				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: CreateJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+				SC_DIAG(LlamaServerProcess, Warn, TEXT("NPCBrain: CreateJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
 				return;
 			}
 			JOBOBJECT_EXTENDED_LIMIT_INFORMATION Info = {};
 			Info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
 			if (!::SetInformationJobObject(JobHandle, JobObjectExtendedLimitInformation, &Info, sizeof(Info)))
 			{
-				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: SetInformationJobObject 失敗 (GetLastError=%lu)"), ::GetLastError());
+				SC_DIAG(LlamaServerProcess, Warn, TEXT("NPCBrain: SetInformationJobObject 失敗 (GetLastError=%lu)"), ::GetLastError());
 				::CloseHandle(JobHandle);
 				JobHandle = nullptr;
+				SC_EXIT(NpcExit, "檔案", "SetInformationJobObject_JobHandle_JobObjectExtendedLimit");
 				return;
 			}
 		}
 		if (::AssignProcessToJobObject(JobHandle, Proc.Get()))
 		{
-				UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server 已綁定 Job Object（遊戲行程結束時自動一併結束）"));
+				SC_DIAG(LlamaServerProcess, Info, TEXT("NPCBrain: llama-server 已綁定 Job Object（遊戲行程結束時自動一併結束）"));
 		}
 		else
 		{
-				UE_LOG(LogTemp, Warning, TEXT("NPCBrain: AssignProcessToJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
+				SC_DIAG(LlamaServerProcess, Warn, TEXT("NPCBrain: AssignProcessToJobObject 失敗 (GetLastError=%lu)，崩潰時 llama-server 可能殘留"), ::GetLastError());
 		}
 	}
 #include "Windows/HideWindowsPlatformTypes.h"
@@ -60,18 +62,18 @@ namespace
 		while (Enumerator.MoveNext())
 		{
 			const FPlatformProcess::FProcEnumInfo Info = Enumerator.GetCurrent();
-			if (!Info.GetName().Equals(TEXT("llama-server.exe"), ESearchCase::IgnoreCase)) continue;
+			if (!Info.GetName().Equals(TEXT("llama-server.exe"), ESearchCase::IgnoreCase)) { SC_EXIT(NpcExit, "檔案", "Info_GetName_Equals_TEXT_llama_server_exe_ESearchCase_Ig"); continue; }
 			const FString Path = Info.GetFullPath().Replace(TEXT("\\"), TEXT("/"));
-			if (!Path.Equals(Want, ESearchCase::IgnoreCase)) continue;       // 不是我們這份專案的伺服器，不動
-			if (FPlatformProcess::IsApplicationRunning(Info.GetParentPID())) continue;   // 父行程還在，不是孤兒
+			if (!Path.Equals(Want, ESearchCase::IgnoreCase)) { SC_EXIT(NpcExit, "檔案", "Path_Equals_Want_ESearchCase_IgnoreCase"); continue; }
+			if (FPlatformProcess::IsApplicationRunning(Info.GetParentPID())) { SC_EXIT(NpcExit, "檔案", "FPlatformProcess_IsApplicationRunning_Info_GetParentPID"); continue; }
 			FProcHandle H = FPlatformProcess::OpenProcess(Info.GetPID());
-			if (!H.IsValid()) continue;
+			if (!H.IsValid()) { SC_EXIT(NpcExit, "檔案", "H_IsValid"); continue; }
 			FPlatformProcess::TerminateProc(H, /*bKillTree=*/ true);
 			FPlatformProcess::CloseProc(H);
 			++Killed;
-			UE_LOG(LogTemp, Warning, TEXT("NPCBrain: 結束孤兒 llama-server PID=%u（父行程 %u 已不存在）"), Info.GetPID(), Info.GetParentPID());
+			SC_DIAG(LlamaServerProcess, Warn, TEXT("NPCBrain: 結束孤兒 llama-server PID=%u（父行程 %u 已不存在）"), Info.GetPID(), Info.GetParentPID());
 		}
-		UE_LOG(LogTemp, Log, TEXT("NPCBrain: 啟動前清孤兒完成，結束 %d 個"), Killed);
+		SC_DIAG(LlamaServerProcess, Info, TEXT("NPCBrain: 啟動前清孤兒完成，結束 %d 個"), Killed);
 	}
 }
 
@@ -80,14 +82,12 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 {
 	if (!IFileManager::Get().FileExists(*ServerExePath))
 	{
-		UE_LOG(LogTemp, Error,
-		       TEXT("NPCBrain: llama-server.exe not found: %s"), *ServerExePath);
+		SC_DIAG(LlamaServerProcess, Error, TEXT("NPCBrain: llama-server.exe not found: %s"), *ServerExePath);
 		return false;
 	}
 	if (!IFileManager::Get().FileExists(*ModelPath))
 	{
-		UE_LOG(LogTemp, Error,
-		       TEXT("NPCBrain: model file not found: %s"), *ModelPath);
+		SC_DIAG(LlamaServerProcess, Error, TEXT("NPCBrain: model file not found: %s"), *ModelPath);
 		return false;
 	}
 
@@ -127,16 +127,17 @@ bool FLlamaServerProcess::Launch(const FString& ServerExePath, const FString& Mo
 
 	if (!ProcessHandle.IsValid())
 	{
-		UE_LOG(LogTemp, Error, TEXT("NPCBrain: Failed to spawn llama-server.exe"));
+		SC_DIAG(LlamaServerProcess, Error, TEXT("NPCBrain: Failed to spawn llama-server.exe"));
 		FPlatformProcess::ClosePipe(ReadPipe, WritePipe);
 		ReadPipe = WritePipe = nullptr;
+		SC_EXIT(NpcExit, "FLlamaServerProcess::Launch", "ProcessHandle_IsValid");
 		return false;
 	}
 
 #if PLATFORM_WINDOWS
 	BindToKillOnCloseJob(ProcessHandle);
 #endif
-	UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server launched (port %d)"), Port);
+	SC_DIAG(LlamaServerProcess, Info, TEXT("NPCBrain: llama-server launched (port %d)"), Port);
 	return true;
 }
 
@@ -147,7 +148,7 @@ void FLlamaServerProcess::Shutdown()
 		FPlatformProcess::TerminateProc(ProcessHandle, /*bKillTree=*/ true);
 		FPlatformProcess::CloseProc(ProcessHandle);
 		ProcessHandle.Reset();
-		UE_LOG(LogTemp, Log, TEXT("NPCBrain: llama-server stopped"));
+		SC_DIAG(LlamaServerProcess, Info, TEXT("NPCBrain: llama-server stopped"));
 	}
 	if (ReadPipe || WritePipe)
 	{

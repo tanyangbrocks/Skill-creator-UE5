@@ -1,4 +1,5 @@
 #include "SpellHost.h"
+#include "DiagLog.h"
 #include "UEffectPlayer.h"
 #include "EffectIds.h"
 #include "ICombatant.h"
@@ -28,7 +29,7 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     Ctx.RaycastQuery = [TW](FVector Start, FVector Dir, float Dist) -> FRaycastResult
     {
         FRaycastResult Out;
-        if (!TW) return Out;
+        if (!TW) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "TW"); return Out; }
         const FVector StartF = GridToVec(VecToGrid(Start));   // 與拆分前一致：起點先截斷成整數格
         // 節點的距離是格（2026-12-25），射線函式吃 tile；座標（Start、回傳的命中點）仍是 tile 座標
         FRaycastResult3D R = TW->Raycast(StartF, Dir, Dist * WorldScale::GrainCurrent);
@@ -41,7 +42,7 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     Ctx.FocalPointQuery = [GetHostFn]() -> FVector
     {
         ISpellCasterHost* Host = GetHostFn();
-        if (!Host) return FVector::ZeroVector;
+        if (!Host) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "Host"); return FVector::ZeroVector; }
         FVector Fwd = Host->HostForward();
         FGridPos CP = Host->HostCombatant().GetPosition();
         return GridToVec(FGridPos(
@@ -54,7 +55,7 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     Ctx.AnchorAction = [TW, GetHostFn, Anchor](int32 Radius)
     {
         ISpellCasterHost* Host = GetHostFn();
-        if (!TW || !Host) return;
+        if (!TW || !Host) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "TW_Host"); return; }
         FGridPos CP = Host->HostCombatant().GetPosition();
         // 節點的錨點半徑是格；快照整個方盒要複製所有格子，上限 4 格見方的一半（半徑 4 格＝約 210 萬格，Grain 16）
         Radius = FMath::Min(Radius * WorldScale::GrainCurrent, WorldScale::UnitsI(4.f));
@@ -68,9 +69,9 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     Ctx.MoveSelfToFn = [TW, GetHostFn](FVector Target)
     {
         ISpellCasterHost* Host = GetHostFn();
-        if (!Host) return;
+        if (!Host) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "Host"); return; }
         const FGridPos G = VecToGrid(Target);
-        if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) return;
+        if (TW && TW->GetTile(G.X, G.Y, G.Z) != EMaterialType::Air) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "TW_TW_GetTile_G_X_G_Y_G_Z_EMaterialType_Air"); return; }
         AActor* TpActor = Host->HostActor();
         const FVector TpFrom = TpActor ? TpActor->GetActorLocation() : FVector::ZeroVector;
         Host->HostTeleportTo(WorldScale::TileToWorld(G, TW ? TW->Height : WorldScale::DefaultWorldHeight), Host->HostRotation());
@@ -83,7 +84,7 @@ void SpellHost::BindSpatial(FExecutionContext& Ctx, const FSpellHostEnv& Env)
 
     Ctx.RollbackAction = [TW, Anchor]()
     {
-        if (!TW || !Anchor->bValid) return;
+        if (!TW || !Anchor->bValid) { SC_EXIT(RuntimeExit, "SpellHost::BindSpatial", "TW_Anchor_bValid"); return; }
         TW->RestoreRegion(Anchor->Min, Anchor->Max, Anchor->Cells);
         Anchor->bValid = false;
     };

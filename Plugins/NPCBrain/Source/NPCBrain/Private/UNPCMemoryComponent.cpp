@@ -1,4 +1,5 @@
 #include "UNPCMemoryComponent.h"
+#include "DiagLog.h"
 #include "UNPCBrainSubsystem.h"
 #include "NPCBrainTypes.h"
 
@@ -18,6 +19,7 @@ void UNPCMemoryComponent::AddMemoryEvent(ENPCMemoryCategory Category, const FStr
 	if (bPermanent)
 	{
 		PermanentMemory.Add(Event);
+		SC_EXIT(NpcExit, "UNPCMemoryComponent::AddMemoryEvent", "bPermanent");
 		return;
 	}
 
@@ -47,6 +49,7 @@ void UNPCMemoryComponent::RequestCompression()
 		// No brain subsystem available (e.g. headless test, or server not configured).
 		// Fall back to a naive concatenation so the events aren't silently lost.
 		OnCompressionComplete(Joined);
+		SC_EXIT(NpcExit, "UNPCMemoryComponent::RequestCompression", "Brain");
 		return;
 	}
 
@@ -82,7 +85,7 @@ void UNPCMemoryComponent::OnCompressionComplete(const FString& Summary)
 
 void UNPCMemoryComponent::OnCompressionError(int32 /*HttpStatusCode*/, const FString& ErrorMsg)
 {
-	UE_LOG(LogTemp, Warning, TEXT("NPCBrain: memory compression failed, re-queuing batch: %s"), *ErrorMsg);
+	SC_DIAG(NPCMemoryComponent, Warn, TEXT("NPCBrain: memory compression failed, re-queuing batch: %s"), *ErrorMsg);
 
 	// Re-queue at the front so these events get another chance next time the
 	// cap is reached, rather than being silently dropped.

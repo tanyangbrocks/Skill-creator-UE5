@@ -1,4 +1,5 @@
 #include "UMapWidget.h"
+#include "DiagLog.h"
 #include "UMapComponent.h"
 #include "UCallbackButton.h"
 #include "ASkillCreatorCharacter.h"
@@ -95,7 +96,7 @@ void UMapWidget::NativeOnInitialized()
     Bar->AddChildToHorizontalBox(MapText(WidgetTree, TEXT("　"), 14, FLinearColor::White));
     AddBtn(TEXT("＋ 新增標記 ▾"), [this]()
     {
-        if (!MarkerMenu) return;
+        if (!MarkerMenu) { SC_EXIT(RuntimeExit, "UMapWidget::NativeOnInitialized", "MarkerMenu"); return; }
         const bool bOpen = MarkerMenu->GetVisibility() == ESlateVisibility::Visible;
         MarkerMenu->SetVisibility(bOpen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
         if (bOpen) bPlacing = false;
@@ -174,10 +175,10 @@ void UMapWidget::NativeTick(const FGeometry& Geo, float Delta)
 {
     Super::NativeTick(Geo, Delta);
     Accum += Delta;
-    if (Accum < 0.5f) return;   // 每 0.5 秒重畫
+    if (Accum < 0.5f) { SC_EXIT(RuntimeExit, "UMapWidget::NativeTick", "Accum_0_5f"); return; }
     Accum = 0.f;
     UMapComponent* C = Comp.Get();
-    if (!C || !Tex) return;
+    if (!C || !Tex) { SC_EXIT(RuntimeExit, "UMapWidget::NativeTick", "C_Tex"); return; }
     C->Paint(Tex);
     if (const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(C->GetOwner()))
     {
@@ -205,11 +206,11 @@ void UMapWidget::NativeTick(const FGeometry& Geo, float Delta)
 bool UMapWidget::MouseToTile(const FGeometry& /*Geo*/, const FVector2D& ScreenPos, FIntPoint& OutTile, FVector2D& OutPx) const
 {
     UMapComponent* C = Comp.Get();
-    if (!C || !MapImage) return false;
+    if (!C || !MapImage) { SC_EXIT(RuntimeExit, "UMapWidget::MouseToTile", "C_MapImage"); return false; }
     const FGeometry G = MapImage->GetCachedGeometry();
     const FVector2D Local = G.AbsoluteToLocal(ScreenPos);
     const FVector2D Size = G.GetLocalSize();
-    if (Size.X <= 1.f || Local.X < 0.f || Local.Y < 0.f || Local.X >= Size.X || Local.Y >= Size.Y) return false;
+    if (Size.X <= 1.f || Local.X < 0.f || Local.Y < 0.f || Local.X >= Size.X || Local.Y >= Size.Y) { SC_EXIT(RuntimeExit, "UMapWidget::MouseToTile", "Size_X_1_f_Local_X_0_f_Local_Y_0_f_Local_X_Size_X_Local_"); return false; }
     OutPx = FVector2D(Local.X / Size.X * UMapComponent::WindowCells, Local.Y / Size.Y * UMapComponent::WindowCells);
     OutTile = C->PixelToTile(OutPx);
     return true;
@@ -225,6 +226,7 @@ FReply UMapWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerE
         if (Ev.GetEffectingButton() == EKeys::RightMouseButton)
         {
             if (C->RemoveMarkerNear(Tile, Radius)) RefreshNow();
+            SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseButtonDown", "Ev_GetEffectingButton_EKeys_RightMouseButton");
             return FReply::Handled();
         }
         if (Ev.GetEffectingButton() == EKeys::LeftMouseButton && bPlacing)
@@ -234,6 +236,7 @@ FReply UMapWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerE
             bPlacing = false;   // 放一個就退出放置模式（文明 6 同樣：選類型、點地圖、完成）
             if (MarkerMenu) MarkerMenu->SetVisibility(ESlateVisibility::Collapsed);
             RefreshNow();
+            SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseButtonDown", "Ev_GetEffectingButton_EKeys_LeftMouseButton_bPlacing");
             return FReply::Handled();
         }
     }
@@ -245,6 +248,7 @@ FReply UMapWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerE
         {
             bDragging = true;
             DragLast = Ev.GetScreenSpacePosition();
+            SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseButtonDown", "MouseToTile_Geo_Ev_GetScreenSpacePosition_T2_P2");
             return FReply::Handled().CaptureMouse(TakeWidget());
         }
     }
@@ -256,6 +260,7 @@ FReply UMapWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPointerEve
     if (bDragging && Ev.GetEffectingButton() == EKeys::LeftMouseButton)
     {
         bDragging = false;
+        SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseButtonUp", "bDragging_Ev_GetEffectingButton_EKeys_LeftMouseButton");
         return FReply::Handled().ReleaseMouseCapture();
     }
     return Super::NativeOnMouseButtonUp(Geo, Ev);
@@ -274,7 +279,7 @@ FReply UMapWidget::NativeOnMouseMove(const FGeometry& Geo, const FPointerEvent& 
         UMapComponent* C = Comp.Get();
         if (C && MapImage)
         {
-            if (!Ev.IsMouseButtonDown(EKeys::LeftMouseButton)) { bDragging = false; return FReply::Handled().ReleaseMouseCapture(); }
+            if (!Ev.IsMouseButtonDown(EKeys::LeftMouseButton)) { SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseMove", "Ev_IsMouseButtonDown_EKeys_LeftMouseButton"); bDragging = false; return FReply::Handled().ReleaseMouseCapture(); }
             const FVector2D Cur = Ev.GetScreenSpacePosition();
             const FVector2D Delta = Cur - DragLast;
             DragLast = Cur;
@@ -282,6 +287,7 @@ FReply UMapWidget::NativeOnMouseMove(const FGeometry& Geo, const FPointerEvent& 
             const float CellsPerScreenPx = static_cast<float>(C->ViewCells) / ImgW;   // 影像 ImgW 像素＝ViewCells 個探索格
             C->PanCells -= FVector2D(Delta.X, Delta.Y) * CellsPerScreenPx;           // 往右拖＝地圖往右移＝中心往左
             RefreshNow();
+            SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseMove", "C_MapImage");
             return FReply::Handled();
         }
     }
@@ -294,6 +300,7 @@ FReply UMapWidget::NativeOnMouseWheel(const FGeometry& Geo, const FPointerEvent&
     {
         if (Ev.GetWheelDelta() > 0.f) C->ZoomIn(); else C->ZoomOut();
         RefreshNow();
+        SC_EXIT(RuntimeExit, "UMapWidget::NativeOnMouseWheel", "UMapComponent_C_Comp_Get");
         return FReply::Handled();
     }
     return Super::NativeOnMouseWheel(Geo, Ev);

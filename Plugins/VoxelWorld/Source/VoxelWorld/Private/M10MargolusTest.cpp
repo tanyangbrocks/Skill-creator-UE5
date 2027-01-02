@@ -1,4 +1,5 @@
 #include "M10MargolusTest.h"
+#include "DiagLog.h"
 #include "CaCellPacking.h"
 #include "CaMargolusShader.h"
 #include "RenderGraphBuilder.h"
@@ -25,6 +26,7 @@ bool M10MargolusTest::RunGravityTestAndVerify(FString& OutError)
     if (!GIsRHIInitialized)
     {
         OutError = TEXT("RHI 未初始化（是否用 -nullrhi 啟動？這個測試需要真正的 RHI）");
+        SC_EXIT(VoxelExit, "M10MargolusTest::RunGravityTestAndVerify", "GIsRHIInitialized");
         return false;
     }
 
@@ -91,6 +93,7 @@ bool M10MargolusTest::RunGravityTestAndVerify(FString& OutError)
             OutError = TEXT("Readback 逾時（5 秒），GPU 可能沒有完成或 fence 沒被觸發");
             ENQUEUE_RENDER_COMMAND(M10MargolusCleanup)([Readback](FRHICommandListImmediate&) { delete Readback; });
             FlushRenderingCommands();
+            SC_EXIT(VoxelExit, "M10MargolusTest::RunGravityTestAndVerify", "FPlatformTime_Seconds_StartTime_5_0");
             return false;
         }
     }

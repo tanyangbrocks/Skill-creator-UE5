@@ -21,14 +21,14 @@ int32 UHeldItemComponent::GVersion = 0;
 static FAutoConsoleCommand GCmdAxisFix(TEXT("Grip.AxisFix"), TEXT("Grip.AxisFix P Y R：全域手骨頭軸向修正（度）"),
     FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A)
     {
-        if (A.Num() < 3) { UE_LOG(LogTemp, Warning, TEXT("用法：Grip.AxisFix P Y R")); return; }
+        if (A.Num() < 3) { SC_DIAG(HeldItemComponent, Warn, TEXT("用法：Grip.AxisFix P Y R")); return; }
         UHeldItemComponent::GAxisFix = FRotator(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2]));
         ++UHeldItemComponent::GVersion;
     }));
 static FAutoConsoleCommand GCmdNudge(TEXT("Grip.Nudge"), TEXT("Grip.Nudge x y z pitch yaw roll：微調目前手持物（公分、度；疊加）"),
     FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A)
     {
-        if (A.Num() < 6) { UE_LOG(LogTemp, Warning, TEXT("用法：Grip.Nudge x y z pitch yaw roll")); return; }
+        if (A.Num() < 6) { SC_DIAG(HeldItemComponent, Warn, TEXT("用法：Grip.Nudge x y z pitch yaw roll")); return; }
         FTransform& N = UHeldItemComponent::GNudge;
         N.AddToTranslation(FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])));
         N.SetRotation((N.GetRotation() * FRotator(FCString::Atof(*A[3]), FCString::Atof(*A[4]), FCString::Atof(*A[5])).Quaternion()).GetNormalized());
@@ -42,7 +42,7 @@ static FAutoConsoleCommand GCmdReset(TEXT("Grip.Reset"), TEXT("清掉 Grip.AxisF
 static FAutoConsoleCommandWithWorld GCmdDump(TEXT("Grip.Dump"), TEXT("印出玩家目前手持物的握法"),
     FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
     {
-        if (!W) return;
+        if (!W) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent", false, "W", TEXT("")); return; }
         if (APlayerController* PC = W->GetFirstPlayerController())
             if (APawn* P = PC->GetPawn())
                 if (UHeldItemComponent* H = P->FindComponentByClass<UHeldItemComponent>())
@@ -58,19 +58,19 @@ UHeldItemComponent::UHeldItemComponent()
 
 USkeletalMeshComponent* UHeldItemComponent::FindBodyMesh() const
 {
-    if (const ACharacter* C = Cast<ACharacter>(GetOwner())) return C->GetMesh();
+    if (const ACharacter* C = Cast<ACharacter>(GetOwner())) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::FindBodyMesh", false, "const_ACharacter_C_Cast_ACharacter_GetOwner", TEXT("")); return C->GetMesh(); }
     return GetOwner() ? GetOwner()->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
 }
 
 // 以結尾比對找骨頭：Mixamo 匯入可能是 mixamorig:RightHand、mixamorig_RightHand 或 RightHand
 FName UHeldItemComponent::FindBone(const USkeletalMeshComponent* Mesh, const FString& Suffix) const
 {
-    if (!Mesh) return NAME_None;
+    if (!Mesh) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::FindBone", false, "Mesh", TEXT("")); return NAME_None; }
     const int32 N = Mesh->GetNumBones();
     for (int32 i = 0; i < N; ++i)
     {
         const FString Name = Mesh->GetBoneName(i).ToString();
-        if (Name.Equals(Suffix, ESearchCase::IgnoreCase) || Name.EndsWith(TEXT(":") + Suffix) || Name.EndsWith(TEXT("_") + Suffix)) return Mesh->GetBoneName(i);
+        if (Name.Equals(Suffix, ESearchCase::IgnoreCase) || Name.EndsWith(TEXT(":") + Suffix) || Name.EndsWith(TEXT("_") + Suffix)) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::FindBone", false, "Name_Equals_Suffix_ESearchCase_IgnoreCase_Name_EndsWith_", TEXT("")); return Mesh->GetBoneName(i); }
     }
     return NAME_None;
 }
@@ -94,7 +94,7 @@ void UHeldItemComponent::EndPlay(const EEndPlayReason::Type Reason)
 
 void UHeldItemComponent::SetHeldItem(EItemId Id)
 {
-    if (Id == Held && ItemMesh && ItemMesh->IsVisible() == (Id != EItemId::None)) return;
+    if (Id == Held && ItemMesh && ItemMesh->IsVisible() == (Id != EItemId::None)) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::SetHeldItem", false, "Id_Held_ItemMesh_ItemMesh_IsVisible_Id_EItemId_None", TEXT("")); return; }
     const EItemId Prev = Held;
     Held = Id;
     Rebuild();
@@ -112,12 +112,13 @@ void UHeldItemComponent::SetHeldItem(EItemId Id)
 
 void UHeldItemComponent::Rebuild()
 {
-    if (!ItemMesh) return;
+    if (!ItemMesh) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::Rebuild", false, "ItemMesh", TEXT("")); return; }
     if (Held == EItemId::None)
     {
         Def = &Grip::ForClass(TEXT("none"));
         ItemMesh->SetVisibility(false);
         ItemMesh->SetStaticMesh(nullptr);
+        SC_EXIT(CharacterExit, "UHeldItemComponent::Rebuild", "Held_EItemId_None");
         return;
     }
     const FItemData& Data = FItemRegistry::Get(Held);
@@ -129,6 +130,7 @@ void UHeldItemComponent::Rebuild()
     {
         if (!bWarnedNoBone) { SC_DIAG(HeldItem, Warn, TEXT("%s 找不到手骨頭（骨架不符骨架契約？），手持物不顯示"), *GetNameSafe(GetOwner())); bWarnedNoBone = true; }
         ItemMesh->SetVisibility(false);
+        SC_EXIT(CharacterExit, "UHeldItemComponent::Rebuild", "AttachBone_IsNone");
         return;
     }
     bool bNeedBasicScale = false;
@@ -143,7 +145,7 @@ void UHeldItemComponent::Rebuild()
 
 void UHeldItemComponent::ApplyTransform()
 {
-    if (!ItemMesh || !Def || Held == EItemId::None) return;
+    if (!ItemMesh || !Def || Held == EItemId::None) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::ApplyTransform", false, "ItemMesh_Def_Held_EItemId_None", TEXT("")); return; }
     AppliedVersion = GVersion;
     const float S = Def->Scale * (bBasicShape ? 6.25f * 1.5f / 100.f : 1.f);
     const FQuat Rot = GAxisFix.Quaternion() * Def->Rot.Quaternion() * GNudge.GetRotation();
@@ -154,16 +156,16 @@ void UHeldItemComponent::ApplyTransform()
 
 bool UHeldItemComponent::GetMeleeSegment(FVector& OutBase, FVector& OutTip, float& OutThicknessCm) const
 {
-    if (Held == EItemId::None || !Def || !ItemMesh || !ItemMesh->IsVisible() || !ItemMesh->GetStaticMesh()) return false;
+    if (Held == EItemId::None || !Def || !ItemMesh || !ItemMesh->IsVisible() || !ItemMesh->GetStaticMesh()) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::GetMeleeSegment", false, "Held_EItemId_None_Def_ItemMesh_ItemMesh_IsVisible_ItemMe", TEXT("")); return false; }
     static const TSet<FName> Linear = { FName(TEXT("sword")), FName(TEXT("blade")), FName(TEXT("dagger")), FName(TEXT("halberd")), FName(TEXT("spear")),
                                         FName(TEXT("staff")), FName(TEXT("axe")), FName(TEXT("hammer")), FName(TEXT("whip")) };
-    if (!Linear.Contains(Def->Id)) return false;
+    if (!Linear.Contains(Def->Id)) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::GetMeleeSegment", false, "Linear_Contains_Def_Id", TEXT("")); return false; }
     const FBox Box = ItemMesh->GetStaticMesh()->GetBoundingBox();   // 物品本地、未縮放
-    if (!Box.IsValid) return false;
+    if (!Box.IsValid) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::GetMeleeSegment", false, "Box_IsValid", TEXT("")); return false; }
     const FVector Size = Box.GetSize(), Ctr = Box.GetCenter();
     int32 A = 0;   // 最長的軸＝武器的長度方向（不假設模型朝哪個軸，所以不同來源的模型都能用）
     for (int32 i = 1; i < 3; ++i) if (Size[i] > Size[A]) A = i;
-    if (Size[A] < KINDA_SMALL_NUMBER) return false;
+    if (Size[A] < KINDA_SMALL_NUMBER) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::GetMeleeSegment", false, "Size_A_KINDA_SMALL_NUMBER", TEXT("")); return false; }
     const float G = Def->GripPoint[A];   // 握點在長度軸上的位置
     const float End = (FMath::Abs(Box.Max[A] - G) >= FMath::Abs(Box.Min[A] - G)) ? Box.Max[A] : Box.Min[A];   // 離握點較遠的那一端＝打擊端
     FVector BaseL = Ctr, TipL = Ctr; BaseL[A] = G; TipL[A] = End;
@@ -177,7 +179,7 @@ bool UHeldItemComponent::GetMeleeSegment(FVector& OutBase, FVector& OutTip, floa
 
 bool UHeldItemComponent::GetOffHandIKTarget(FTransform& Out) const
 {
-    if (Held == EItemId::None || !Def || !Def->bTwoHanded || !ItemMesh || !ItemMesh->IsVisible()) return false;
+    if (Held == EItemId::None || !Def || !Def->bTwoHanded || !ItemMesh || !ItemMesh->IsVisible()) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::GetOffHandIKTarget", false, "Held_EItemId_None_Def_Def_bTwoHanded_ItemMesh_ItemMesh_I", TEXT("")); return false; }
     const float S = Def->Scale * (bBasicShape ? 6.25f * 1.5f / 100.f : 1.f);
     const FTransform Item = ItemMesh->GetComponentTransform();
     const FVector P = Item.TransformPosition(Def->SecondGripPoint);   // 元件已含縮放，直接用物品本地座標
@@ -238,7 +240,7 @@ void UHeldItemComponent::TickComponent(float Dt, ELevelTick Type, FActorComponen
 
 FString UHeldItemComponent::DebugString() const
 {
-    if (Held == EItemId::None || !Def) return TEXT("空手");
+    if (Held == EItemId::None || !Def) { SC_DECISION_CHANGE(CharacterExit, "UHeldItemComponent::DebugString", false, "Held_EItemId_None_Def", TEXT("")); return TEXT("空手"); }
     return FString::Printf(TEXT("物品=%d　握法=%s　骨頭=%s　握點=%s　旋轉=%s　縮放=%.2f　雙手=%d　相對變換=%s"),
         int32(Held), *Def->Id.ToString(), *AttachBone.ToString(), *Def->GripPoint.ToString(), *Def->Rot.ToString(), Def->Scale, Def->bTwoHanded ? 1 : 0,
         ItemMesh ? *ItemMesh->GetRelativeTransform().ToString() : TEXT("-"));

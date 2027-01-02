@@ -1,4 +1,5 @@
 #include "USkillClusterWidget.h"
+#include "DiagLog.h"
 #include "Styling/CoreStyle.h"
 #include "Rendering/DrawElements.h"
 #include "Misc/App.h"
@@ -22,7 +23,7 @@ namespace
 void USkillClusterWidget::LayoutPositions(int32 N, float Spacing, TArray<FVector2f>& P)
 {
     P.Reset();
-    if (N <= 0) return;
+    if (N <= 0) { SC_EXIT(RuntimeExit, "USkillClusterWidget::LayoutPositions", "N_0"); return; }
     auto Ring = [&](int32 K, float R)
     {
         for (int32 i = 0; i < K; ++i)
@@ -74,7 +75,7 @@ int32 USkillClusterWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
     int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
     const int32 Base = Super::NativePaint(Args, Geo, MyCullingRect, Out, LayerId, InWidgetStyle, bParentEnabled);
-    if (Tiles.IsEmpty()) return Base;
+    if (Tiles.IsEmpty()) { SC_EXIT(RuntimeExit, "USkillClusterWidget::NativePaint", "Tiles_IsEmpty"); return Base; }
 
     const FVector2f LS = (FVector2f)Geo.GetLocalSize();
     TArray<FVector2f> Pos;

@@ -91,7 +91,7 @@ void UStyleASkillTransitionWidget::Play(EMode Mode, UWidget* Dest, UWidget* Old,
 
 void UStyleASkillTransitionWidget::FinishNow()
 {
-    if (!bPlaying) return;
+    if (!bPlaying) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::FinishNow", "bPlaying"); return; }
     bPlaying = false;
     // 終態：進入＝面板全顯、舊頁還原不透明（呼叫端自己決定要不要收起來）；退出＝面板透明，舊頁全顯
     if (UWidget* D = DestW.Get()) D->SetRenderOpacity(CurMode == EMode::Enter ? 1.f : 0.f);
@@ -107,9 +107,9 @@ void UStyleASkillTransitionWidget::FinishNow()
 void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
 {
     Super::NativeTick(G, Dt);
-    if (!bPlaying) return;
+    if (!bPlaying) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativeTick", "bPlaying"); return; }
     const FVector2f Sz = G.GetLocalSize();
-    if (Sz.X < 8.f || Sz.Y < 8.f) return;              // 版面還沒算好：等
+    if (Sz.X < 8.f || Sz.Y < 8.f) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativeTick", "Sz_X_8_f_Sz_Y_8_f"); return; }
     LocScale = FMath::Min(Sz.X / StDW, Sz.Y / StDH);
     LocOff = FVector2f((Sz.X - StDW * LocScale) * 0.5f, (Sz.Y - StDH * LocScale) * 0.5f);
     if (!bReady)
@@ -129,7 +129,7 @@ void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
     }
     TimeMs = (float)((FPlatformTime::Seconds() - StartSec) * 1000.0);
     const float Total = bFadeOnly ? StFadeOnlyMs : (CurMode == EMode::Enter ? StEnterMs : StExitMs);
-    if (TimeMs >= Total) { FinishNow(); return; }
+    if (TimeMs >= Total) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativeTick", "TimeMs_Total"); FinishNow(); return; }
 
     float Dest, Mem = 0.f;
     if (bFadeOnly) { const float F = StSm(TimeMs / StFadeOnlyMs); Dest = CurMode == EMode::Enter ? F : 1.f - F; }
@@ -148,7 +148,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& Style, bool bParentEnabled) const
 {
     const int32 Base = Super::NativePaint(Args, G, Cull, Out, LayerId, Style, bParentEnabled);
-    if (!bPlaying || !bReady || bFadeOnly) return Base;
+    if (!bPlaying || !bReady || bFadeOnly) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativePaint", "bPlaying_bReady_bFadeOnly"); return Base; }
 
     const FState S = StateAt(CurMode, TimeMs);
     const float Sc = LocScale;
@@ -163,7 +163,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
 
     auto Verts = [&](const FSlateBrush& Br, const TArray<FVector2f>& Pos, const TArray<FVector2f>& UV, const TArray<FColor>& Cols, const TArray<SlateIndex>& Idx)
     {
-        if (!Renderer || Pos.Num() < 3 || Idx.Num() < 3) return;
+        if (!Renderer || Pos.Num() < 3 || Idx.Num() < 3) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativePaint", "Renderer_Pos_Num_3_Idx_Num_3"); return; }
         TArray<FSlateVertex> V; V.Reserve(Pos.Num());
         for (int32 i = 0; i < Pos.Num(); ++i) V.Add(FSlateVertex::Make(RT, Pos[i], UV[i], Cols[i]));
         FSlateDrawElement::MakeCustomVerts(Out, Layer, Renderer->GetResourceHandle(Br), V, Idx, nullptr, 0, 0);
@@ -253,7 +253,7 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     // 扇形光暈（中心到外緣的頂點色漸層，貼白色筆刷）
     auto Fan = [&](const FVector2f& C, float R0, const FColor& Cin, float R1, const FColor& Cmid, const FColor& Cout)
     {
-        if (!WhiteBr) return;
+        if (!WhiteBr) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativePaint", "WhiteBr"); return; }
         const int32 Ns = 24;
         TArray<FVector2f> P, UV; TArray<FColor> Cs; TArray<SlateIndex> I;
         P.Add(C); UV.Add(FVector2f(0.5f, 0.5f)); Cs.Add(Cin);
@@ -285,13 +285,13 @@ int32 UStyleASkillTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         }
         for (const TArray<FVector2f>& Pa : Paths)
         {
-            if (Pa.Num() < 2) continue;
+            if (Pa.Num() < 2) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativePaint", "Pa_Num_2"); continue; }
             float Tot = 0.f; for (int32 i = 1; i < Pa.Num(); ++i) Tot += FVector2f::Distance(Pa[i], Pa[i - 1]);
             float Want = Tot * S.Flow, Acc = 0.f; FVector2f Pos = Pa.Last();
             for (int32 i = 1; i < Pa.Num(); ++i)
             {
                 const float Sl = FVector2f::Distance(Pa[i], Pa[i - 1]);
-                if (Acc + Sl >= Want) { Pos = Pa[i - 1] + (Pa[i] - Pa[i - 1]) * ((Want - Acc) / FMath::Max(Sl, 0.001f)); break; }
+                if (Acc + Sl >= Want) { SC_EXIT(RuntimeExit, "UStyleASkillTransitionWidget::NativePaint", "Acc_Sl_Want"); Pos = Pa[i - 1] + (Pa[i] - Pa[i - 1]) * ((Want - Acc) / FMath::Max(Sl, 0.001f)); break; }
                 Acc += Sl;
             }
             const FVector2f Lp = ToLocal(Pos);

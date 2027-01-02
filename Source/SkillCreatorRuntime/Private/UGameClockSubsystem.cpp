@@ -1,11 +1,12 @@
 #include "UGameClockSubsystem.h"
+#include "DiagLog.h"
 
 void UGameClockSubsystem::Advance(float DeltaSeconds)
 {
-    if (bClockPaused) return;
+    if (bClockPaused) { SC_EXIT(RuntimeExit, "UGameClockSubsystem::Advance", "bClockPaused"); return; }
     Accumulator += DeltaSeconds * (float)TicksPerSecond * TimeScale;
     int32 Ticks = (int32)Accumulator;
-    if (Ticks == 0) return;
+    if (Ticks == 0) { SC_EXIT(RuntimeExit, "UGameClockSubsystem::Advance", "Ticks_0"); return; }
     Accumulator -= (float)Ticks;
     TotalTicks  += Ticks;
 }

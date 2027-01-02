@@ -1,4 +1,5 @@
 #include "SkEdGraphConvert.h"
+#include "DiagLog.h"
 
 #include "SkEdEngineCatalog.h"
 #include "SkEdExprConvert.h"
@@ -12,9 +13,9 @@ namespace SkEd
 	{
 		bool KindToEnum(const std::string& Kind, EGraphNodeKind& Out)
 		{
-			if (Kind == "Energy") { Out = EGraphNodeKind::Energy; return true; }
-			if (Kind == "Define") { Out = EGraphNodeKind::Define; return true; }
-			if (Kind == "Structure") { Out = EGraphNodeKind::Structure; return true; }
+			if (Kind == "Energy") { SC_EXIT(SkEdExit, "檔案", "Kind_Energy"); Out = EGraphNodeKind::Energy; return true; }
+			if (Kind == "Define") { SC_EXIT(SkEdExit, "檔案", "Kind_Define"); Out = EGraphNodeKind::Define; return true; }
+			if (Kind == "Structure") { SC_EXIT(SkEdExit, "檔案", "Kind_Structure"); Out = EGraphNodeKind::Structure; return true; }
 			return false;
 		}
 		const char* KindToString(EGraphNodeKind Kind)
@@ -28,13 +29,13 @@ namespace SkEd
 		}
 		bool StructureToEnum(const std::string& S, EStructureKind& Out)
 		{
-			if (S == "If") { Out = EStructureKind::If; return true; }
-			if (S == "Repeat") { Out = EStructureKind::Repeat; return true; }
-			if (S == "Branch") { Out = EStructureKind::Branch; return true; }
-			if (S == "Execute") { Out = EStructureKind::Execute; return true; }
-			if (S == "Choice") { Out = EStructureKind::Choice; return true; }
-			if (S == "Require") { Out = EStructureKind::Require; return true; }
-			if (S == "Modify") { Out = EStructureKind::Modify; return true; }
+			if (S == "If") { SC_EXIT(SkEdExit, "檔案", "S_If"); Out = EStructureKind::If; return true; }
+			if (S == "Repeat") { SC_EXIT(SkEdExit, "檔案", "S_Repeat"); Out = EStructureKind::Repeat; return true; }
+			if (S == "Branch") { SC_EXIT(SkEdExit, "檔案", "S_Branch"); Out = EStructureKind::Branch; return true; }
+			if (S == "Execute") { SC_EXIT(SkEdExit, "檔案", "S_Execute"); Out = EStructureKind::Execute; return true; }
+			if (S == "Choice") { SC_EXIT(SkEdExit, "檔案", "S_Choice"); Out = EStructureKind::Choice; return true; }
+			if (S == "Require") { SC_EXIT(SkEdExit, "檔案", "S_Require"); Out = EStructureKind::Require; return true; }
+			if (S == "Modify") { SC_EXIT(SkEdExit, "檔案", "S_Modify"); Out = EStructureKind::Modify; return true; }
 			return false;
 		}
 		const char* StructureToString(EStructureKind K)
@@ -52,9 +53,9 @@ namespace SkEd
 		}
 		EIfTrigger TriggerToEnum(const std::string& S)
 		{
-			if (S == "RisingEdge") return EIfTrigger::RisingEdge;
-			if (S == "FallingEdge") return EIfTrigger::FallingEdge;
-			if (S == "FirstTrue") return EIfTrigger::FirstTrue;
+			if (S == "RisingEdge") { SC_EXIT(SkEdExit, "檔案", "S_RisingEdge"); return EIfTrigger::RisingEdge; }
+			if (S == "FallingEdge") { SC_EXIT(SkEdExit, "檔案", "S_FallingEdge"); return EIfTrigger::FallingEdge; }
+			if (S == "FirstTrue") { SC_EXIT(SkEdExit, "檔案", "S_FirstTrue"); return EIfTrigger::FirstTrue; }
 			return EIfTrigger::WhileTrue;
 		}
 		const char* TriggerToString(EIfTrigger T)
@@ -69,9 +70,9 @@ namespace SkEd
 		}
 		ERepeatMode RepeatToEnum(const std::string& S)
 		{
-			if (S == "While") return ERepeatMode::While;
-			if (S == "Until") return ERepeatMode::Until;
-			if (S == "ForEachNearby") return ERepeatMode::ForEachNearby;
+			if (S == "While") { SC_EXIT(SkEdExit, "檔案", "S_While"); return ERepeatMode::While; }
+			if (S == "Until") { SC_EXIT(SkEdExit, "檔案", "S_Until"); return ERepeatMode::Until; }
+			if (S == "ForEachNearby") { SC_EXIT(SkEdExit, "檔案", "S_ForEachNearby"); return ERepeatMode::ForEachNearby; }
 			return ERepeatMode::Count;
 		}
 		const char* RepeatToString(ERepeatMode M)
@@ -86,8 +87,8 @@ namespace SkEd
 		}
 		EBranchMode BranchToEnum(const std::string& S)
 		{
-			if (S == "Sequential") return EBranchMode::Sequential;
-			if (S == "OddEven") return EBranchMode::OddEven;
+			if (S == "Sequential") { SC_EXIT(SkEdExit, "檔案", "S_Sequential"); return EBranchMode::Sequential; }
+			if (S == "OddEven") { SC_EXIT(SkEdExit, "檔案", "S_OddEven"); return EBranchMode::OddEven; }
 			return EBranchMode::Random;
 		}
 		const char* BranchToString(EBranchMode M)
@@ -101,8 +102,8 @@ namespace SkEd
 		}
 		ESpellForm FormToEnum(const std::string& S)
 		{
-			if (S == "Declare") return ESpellForm::Declare;
-			if (S == "Passive") return ESpellForm::Passive;
+			if (S == "Declare") { SC_EXIT(SkEdExit, "檔案", "S_Declare"); return ESpellForm::Declare; }
+			if (S == "Passive") { SC_EXIT(SkEdExit, "檔案", "S_Passive"); return ESpellForm::Passive; }
 			return ESpellForm::Instant;
 		}
 		const char* FormToString(ESpellForm F)
@@ -165,11 +166,13 @@ namespace SkEd
 			if (!Source)
 			{
 				Error = What + TEXT("還沒有放");
+				SC_EXIT(SkEdExit, "檔案", "Source");
 				return false;
 			}
 			if (Source->K == "const")
 			{
 				Whole.SetNumber(Parent, FName(Slot), static_cast<float>(Source->Value));
+				SC_EXIT(SkEdExit, "檔案", "Source_K");
 				return true;
 			}
 			TArray<FString> Errors;
@@ -177,6 +180,7 @@ namespace SkEd
 			if (!ToEngraveExpr(Source.get(), SlotType, Sub, Errors))
 			{
 				Error = What + TEXT("：") + (Errors.Num() > 0 ? Errors[0] : FString(TEXT("無法轉換")));
+				SC_EXIT(SkEdExit, "檔案", "ToEngraveExpr_Source_get_SlotType_Sub_Errors");
 				return false;
 			}
 			Graft(Whole, Parent, Slot, Sub);
@@ -194,6 +198,7 @@ namespace SkEd
 			if (EngineId.empty())
 			{
 				Error = FString::Printf(TEXT("引擎還沒有流程刻印「%s」"), *ToFString(A.Id));
+				SC_EXIT(SkEdExit, "檔案", "EngineId_empty");
 				return false;
 			}
 			Out = FEngraveExpr();
@@ -204,9 +209,11 @@ namespace SkEd
 				if (A.Param.empty())
 				{
 					Error = TEXT("「設定變數」還沒填變數名稱");
+					SC_EXIT(SkEdExit, "檔案", "A_Param_empty");
 					return false;
 				}
 				Out.SetText(Inst, FName(TEXT("name")), ToFName(A.Param));
+				SC_EXIT(SkEdExit, "檔案", "A_Id");
 				return FillSlot(Out, Inst, TEXT("value"), A.Value, ESlotType::Number, TEXT("「設定變數」的值"), Error);
 			}
 			if (A.Id == "flow_setprop")
@@ -264,8 +271,10 @@ namespace SkEd
 				if (!FlowToExpr(A, Out.Expr, Error))
 				{
 					Report.Errors.Add(NodeTag(NodeId) + Error);
+					SC_EXIT(SkEdExit, "檔案", "FlowToExpr_A_Out_Expr_Error");
 					return false;
 				}
+				SC_EXIT(SkEdExit, "檔案", "A_Id_rfind_0_0");
 				return true;
 			}
 			if (A.Id == "act_teleport")
@@ -273,6 +282,7 @@ namespace SkEd
 				if (!A.Dest)
 				{
 					Report.Errors.Add(NodeTag(NodeId) + TEXT("瞬移還沒有填目的地"));
+					SC_EXIT(SkEdExit, "檔案", "A_Dest");
 					return false;
 				}
 				const char Type = TypeOf(A.Dest.get());
@@ -285,6 +295,7 @@ namespace SkEd
 					{
 						Report.Errors.Add(NodeTag(NodeId) + TEXT("瞬移目的地：") + E);
 					}
+					SC_EXIT(SkEdExit, "檔案", "ToEngraveExpr_A_Dest_get_bEntity_ESlotType_Entity_ESlotT");
 					return false;
 				}
 				// 把目的地運算式接到 teleport_to／move_to_entity 的插槽上：整棵樹搬進新運算式，子索引整體位移
@@ -306,6 +317,7 @@ namespace SkEd
 				Whole.SetChild(Root, FName(bEntity ? TEXT("entity") : TEXT("dest")), DestExpr.Root + Offset);
 				Whole.Root = Root;
 				Out.Expr = Whole;
+				SC_EXIT(SkEdExit, "檔案", "A_Id");
 				return true;
 			}
 			if (FSkEdEngineCatalog::IsMergedAction(A.Id))
@@ -313,6 +325,7 @@ namespace SkEd
 				Out.MergedId = ToFName(A.Id);
 				Out.Option = ToFName(A.Option);
 				if (A.Id == "act_projectile" && !SkEd::ContainerNameOf(A).empty()) Out.DefineName = ToFName(SkEd::ContainerNameOf(A));   // 容器動作（2026-12-31）：名字來自〔呼叫此容器〕；回應它的定義圖騰由定義圖騰的選單決定。範圍不再是容器動作
+				SC_EXIT(SkEdExit, "檔案", "FSkEdEngineCatalog_IsMergedAction_A_Id");
 				return true;
 			}
 			Out.LegacyActionId = ToFName(A.Id);
@@ -337,6 +350,7 @@ namespace SkEd
 			if (!KindToEnum(N.Kind, Out.Kind))
 			{
 				Report.Errors.Add(NodeTag(N.Id) + TEXT("節點種類不認得"));
+				SC_EXIT(SkEdExit, "檔案", "KindToEnum_N_Kind_Out_Kind");
 				continue;
 			}
 			if (Out.Kind == EGraphNodeKind::Energy)
@@ -346,6 +360,7 @@ namespace SkEd
 			if (Out.Kind == EGraphNodeKind::Structure && !StructureToEnum(N.Structure, Out.Structure))
 			{
 				Report.Errors.Add(NodeTag(N.Id) + TEXT("結構圖騰種類不認得"));
+				SC_EXIT(SkEdExit, "檔案", "Out_Kind_EGraphNodeKind_Structure_StructureToEnum_N_Stru");
 				continue;
 			}
 			for (const auto& Link : N.Ports)
@@ -372,6 +387,7 @@ namespace SkEd
 			auto It = Source.Contents.find(N.Id);
 			if (It == Source.Contents.end())
 			{
+				SC_EXIT(SkEdExit, "檔案", "It_Source_Contents_end");
 				continue;
 			}
 			const Content& C = It->second;
@@ -395,12 +411,14 @@ namespace SkEd
 					if (Out.Actions.Num() == 0)
 					{
 						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面沒有動作可附加"));
+						SC_EXIT(SkEdExit, "檔案", "Out_Actions_Num_0");
 						continue;
 					}
 					FActionEntry& Prev = Out.Actions.Last();
 					if (Prev.Expr.Root != INDEX_NONE && Prev.MergedId.IsNone() && Prev.LegacyActionId.IsNone())
 					{
 						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」前面的動作不能附加標記"));
+						SC_EXIT(SkEdExit, "檔案", "Prev_Expr_Root_INDEX_NONE_Prev_MergedId_IsNone_Prev_Lega");
 						continue;
 					}
 					FModifierEntry MarkMod;
@@ -409,6 +427,7 @@ namespace SkEd
 					if (MarkMod.Text.IsEmpty())
 					{
 						Report.Errors.Add(NodeTag(N.Id) + TEXT("「使前一個動作附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"));
+						SC_EXIT(SkEdExit, "檔案", "MarkMod_Text_IsEmpty");
 						continue;
 					}
 					Prev.Mods.Add(MarkMod);
@@ -419,6 +438,7 @@ namespace SkEd
 							Prev.Mods.Add(ModToEntry(M));   // 標記修飾（mark_duration、mark_stacks…）
 						}
 					}
+					SC_EXIT(SkEdExit, "檔案", "A_Id");
 					continue;
 				}
 				FActionEntry Entry;
@@ -530,12 +550,14 @@ namespace SkEd
 								const FEngraveFill* Fill = Inst.Fills.Find(FName(Slot));
 								if (!Fill)
 								{
+									SC_EXIT(SkEdExit, "檔案", "Fill");
 									return nullptr;
 								}
 								if (Fill->Child != INDEX_NONE)
 								{
 									FEngraveExpr Sub = Entry.Expr;
 									Sub.Root = Fill->Child;
+									SC_EXIT(SkEdExit, "檔案", "Fill_Child_INDEX_NONE");
 									return FromEngraveExpr(Sub, Errors);
 								}
 								return Fill->bHasNumber ? MakeConst(static_cast<double>(Fill->Number)) : nullptr;
@@ -581,6 +603,7 @@ namespace SkEd
 					else
 					{
 						Report.Warnings.Add(NodeTag(NodeId) + FString::Printf(TEXT("編輯器看不懂引擎的動作刻印「%s」，已略過"), *Def));
+						SC_EXIT(SkEdExit, "檔案", "else");
 						continue;
 					}
 				}
@@ -603,6 +626,7 @@ namespace SkEd
 						{
 							A.Id = Family;
 							A.Option = Legacy.substr(Prefix.size());
+							SC_EXIT(SkEdExit, "檔案", "Legacy_rfind_Prefix_0_0_Legacy");
 							break;
 						}
 					}

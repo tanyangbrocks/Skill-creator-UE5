@@ -1,4 +1,5 @@
 #include "UFrameKitBox.h"
+#include "DiagLog.h"
 #include "FrameKitLayout.h"
 #include "UiStyleAssets.h"
 #include "Engine/Texture2D.h"
@@ -19,10 +20,10 @@ public:
                           const FWidgetStyle& Style, bool bParentEnabled) const override
     {
         UFrameKitBox* O = Owner.Get();
-        if (!O) return Layer;
+        if (!O) { SC_EXIT(RuntimeExit, "檔案", "O"); return Layer; }
         const FVector2f Sz = G.GetLocalSize();
         const float W = Sz.X, H = Sz.Y;
-        if (W < 1.f || H < 1.f) return Layer;
+        if (W < 1.f || H < 1.f) { SC_EXIT(RuntimeExit, "檔案", "W_1_f_H_1_f"); return Layer; }
         const FLinearColor Tint = Style.GetColorAndOpacityTint();
         int32 GlowLayer = Layer, CoreLayer = Layer + 1;
 
@@ -30,7 +31,7 @@ public:
         auto Draw = [&](const FName& Piece, FVector2f CropMin, FVector2f CropMax, FVector2f AnchorTex, FVector2f DestAnchor, float Angle, int32 L)
         {
             UTexture2D* T = O->GetKitTexture(Piece);
-            if (!T) return;
+            if (!T) { SC_EXIT(RuntimeExit, "檔案", "T"); return; }
             const FVector2f TexSize(float(T->GetSizeX()), float(T->GetSizeY()));
             FSlateBrush B;
             B.SetResourceObject(T);
@@ -46,7 +47,7 @@ public:
         auto DrawWhole = [&](const FName& Piece, FVector2f AnchorTex, FVector2f Dest, float Angle, int32 L)
         {
             UTexture2D* T = O->GetKitTexture(Piece);
-            if (!T) return;
+            if (!T) { SC_EXIT(RuntimeExit, "檔案", "T"); return; }
             Draw(Piece, FVector2f(0.f, 0.f), FVector2f(float(T->GetSizeX()), float(T->GetSizeY())), AnchorTex, Dest, Angle, L);
         };
         constexpr float PI_2 = UE_HALF_PI;
@@ -60,7 +61,7 @@ public:
             auto DrawRing = [&](const FName& Piece, int32 L)
             {
                 UTexture2D* T = O->GetKitTexture(Piece);
-                if (!T) return;
+                if (!T) { SC_EXIT(RuntimeExit, "檔案", "T"); return; }
                 FSlateBrush B; B.SetResourceObject(T); B.ImageSize = FVector2D(float(T->GetSizeX()), float(T->GetSizeY())); B.DrawAs = ESlateBrushDrawType::Image;
                 const FPaintGeometry PG = G.ToPaintGeometry(FVector2f(Side, Side), FSlateLayoutTransform(C - FVector2f(Side * 0.5f, Side * 0.5f)));
                 FSlateDrawElement::MakeBox(Out, L, PG, &B, ESlateDrawEffect::None, Tint);
@@ -76,10 +77,11 @@ public:
                     DrawWhole(TEXT("K3_mount_diamond"), FVector2f(26.f, 48.f), C + FVector2f(FMath::Sin(Th), -FMath::Cos(Th)) * (D * 0.5f), Th, CoreLayer + 1);
                 }
             }
+            SC_EXIT(RuntimeExit, "檔案", "O_bRing");
             return CoreLayer + 2;
         }
 
-        if (!FrameKit::Supported(W, H)) return Layer;
+        if (!FrameKit::Supported(W, H)) { SC_EXIT(RuntimeExit, "檔案", "FrameKit_Supported_W_H"); return Layer; }
         const int32 Tier = O->ForcedTier >= 0 ? O->ForcedTier : FrameKit::PickTier(W, H);
         const FrameKit::FTier& TI = FrameKit::TierOf(Tier);
         const float E = TI.ExtentLogical;
@@ -147,8 +149,8 @@ UFrameKitBox::UFrameKitBox() { SetVisibility(ESlateVisibility::HitTestInvisible)
 
 UTexture2D* UFrameKitBox::GetKitTexture(const FName& Piece)
 {
-    if (TObjectPtr<UTexture2D>* F = TexCache.Find(Piece)) return F->Get();
-    if (Missing.Contains(Piece)) return nullptr;
+    if (TObjectPtr<UTexture2D>* F = TexCache.Find(Piece)) { SC_EXIT(RuntimeExit, "UFrameKitBox::GetKitTexture", "TObjectPtr_UTexture2D_F_TexCache_Find_Piece"); return F->Get(); }
+    if (Missing.Contains(Piece)) { SC_EXIT(RuntimeExit, "UFrameKitBox::GetKitTexture", "Missing_Contains_Piece"); return nullptr; }
     UTexture2D* T = UiStyle::Tex(FName(*(FString(TEXT("A_R6_")) + Piece.ToString())));
     if (T) TexCache.Add(Piece, T); else Missing.Add(Piece);
     return T;

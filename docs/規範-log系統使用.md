@@ -1,7 +1,7 @@
 # 規範：新增或修改程式時，一律搭配 Log 系統
 
 建立日期：2027-01-02（使用者要求：「後續要建立其他檔案時都要搭配這個 log 系統」）
-對應計畫：`docs/plan-log管理器.md`。巨集在 `Source/SkillCreatorCore/Public/DiagLog.h`。
+對應計畫：`docs/plan-log管理器.md`。巨集在 `Plugins/SkillDiag/Source/SkillDiag/Public/DiagLog.h`。
 
 ## 一、鐵則
 
@@ -33,7 +33,7 @@
 ## 四、前綴命名與預設
 
 - 用「領域＋Diag」：`MineDecision`、`ProjectileDiag`、`EffectDecision`、`TerrainDiag`、`CastDiag`、`HeldDiag`。
-- 每幀或每秒多次的前綴，要在 `Source/SkillCreatorCore/Private/DiagLog.cpp` 的 `NoisyChannels` 加上名稱，預設關閉（需要時用 `Diag.On 名稱` 或 `Saved/DiagSwitch.ini` 開）。
+- 每幀或每秒多次的前綴，要在 `Plugins/SkillDiag/Source/SkillDiag/Private/DiagLog.cpp` 的 `NoisyChannels` 加上名稱，預設關閉（需要時用 `Diag.On 名稱` 或 `Saved/DiagSwitch.ini` 開）。
 - 新前綴不需要預先註冊，第一次使用就會自動建立。
 - 在 `docs/plan-log管理器.md` 第四章對應的領域下，補上新事件。
 

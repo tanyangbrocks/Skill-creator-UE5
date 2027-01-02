@@ -1,4 +1,5 @@
 #include "UI/SkEdChrome.h"
+#include "DiagLog.h"
 
 #include <cmath>
 
@@ -66,6 +67,7 @@ void SSkEdGlassButton::Construct(const FArguments& InArgs)
 				]
 			]
 		];
+		SC_EXIT(SkEdExit, "SSkEdGlassButton::Construct", "R_8_f_SkEdUI_StylePart_TEXT_FMargin_0_12f_0_45f_0_12f_0_");
 		return;
 	}
 	// 小圓角方鈕：用原型截的底圖（UIB_Btn／UIB_BtnHover）；大圓角（圓鈕）仍用程式疊層
@@ -91,6 +93,7 @@ void SSkEdGlassButton::Construct(const FArguments& InArgs)
 				]
 			]
 		];
+		SC_EXIT(SkEdExit, "SSkEdGlassButton::Construct", "R_8_f_SkEdUI_UiBase_TEXT");
 		return;
 	}
 	ChildSlot
@@ -120,6 +123,7 @@ FReply SSkEdGlassButton::OnMouseButtonDown(const FGeometry& MyGeometry, const FP
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bEnabled.Get(true))
 	{
+		SC_EXIT(SkEdExit, "SSkEdGlassButton::OnMouseButtonDown", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton_bEna");
 		return FReply::Unhandled();
 	}
 	bPressed = true;
@@ -130,6 +134,7 @@ FReply SSkEdGlassButton::OnMouseButtonUp(const FGeometry& MyGeometry, const FPoi
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bPressed)
 	{
+		SC_EXIT(SkEdExit, "SSkEdGlassButton::OnMouseButtonUp", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton_bPre");
 		return FReply::Unhandled();
 	}
 	bPressed = false;
@@ -252,6 +257,7 @@ FReply SSkEdSwitch::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdSwitch::OnMouseButtonDown", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton");
 		return FReply::Unhandled();
 	}
 	const FVector2D L = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
@@ -267,6 +273,7 @@ int32 SSkEdApBadge::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 {
 	if (!Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdApBadge::OnPaint", "Doc_IsValid");
 		return LayerId;
 	}
 	FPainter P(AllottedGeometry, OutDrawElements, LayerId);
@@ -341,6 +348,7 @@ int32 SSkEdGradFill::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 {
 	if (!Mat.Init(TEXT("/Game/VFX/M_UI_GradPanel.M_UI_GradPanel")))
 	{
+		SC_EXIT(SkEdExit, "SSkEdGradFill::OnPaint", "Mat_Init_TEXT");
 		return LayerId;
 	}
 	const FVector2D S = AllottedGeometry.GetLocalSize();
@@ -367,6 +375,7 @@ int32 SSkEdInsetFx::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 {
 	if (!Mat.Init(TEXT("/Game/VFX/M_UI_InnerShadow.M_UI_InnerShadow")))
 	{
+		SC_EXIT(SkEdExit, "SSkEdInsetFx::OnPaint", "Mat_Init_TEXT");
 		return LayerId;
 	}
 	const FVector2D S = AllottedGeometry.GetLocalSize();
@@ -429,6 +438,7 @@ FReply SSkEdEdgeTab::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoint
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdEdgeTab::OnMouseButtonDown", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton");
 		return FReply::Unhandled();
 	}
 	OnClickedDelegate.ExecuteIfBound();
@@ -581,8 +591,8 @@ void SSkEdTile::Construct(const FArguments& InArgs)
 				SNew(SImage).DesiredSizeOverride(FVector2D(1.0, 1.0))
 					.Image_Lambda([this, St]() -> const FSlateBrush*
 					{
-						if (St == EStyle::Action) { return SkEdUI::UiBase(TEXT("UIB_TileAct")); }
-						if (St == EStyle::Flow) { return SkEdUI::UiBase(TEXT("UIB_TileFlow")); }
+						if (St == EStyle::Action) { SC_EXIT(SkEdExit, "SSkEdTile::Construct", "St_EStyle_Action"); return SkEdUI::UiBase(TEXT("UIB_TileAct")); }
+						if (St == EStyle::Flow) { SC_EXIT(SkEdExit, "SSkEdTile::Construct", "St_EStyle_Flow"); return SkEdUI::UiBase(TEXT("UIB_TileFlow")); }
 						return SkEdUI::UiBase(bLocked ? TEXT("UIB_TileLock") : bPressed ? TEXT("UIB_TilePress") : IsHovered() ? TEXT("UIB_TileHover") : TEXT("UIB_Tile"));
 					})
 					.ColorAndOpacity_Lambda([this]() { return bLocked ? FLinearColor(1.f, 1.f, 1.f, 0.5f) : FLinearColor::White; })
@@ -605,6 +615,7 @@ FReply SSkEdTile::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerE
 {
 	if (bLocked || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdTile::OnMouseButtonDown", "bLocked_MouseEvent_GetEffectingButton_EKeys_LeftMouseBut");
 		return FReply::Unhandled();
 	}
 	bPressed = true;
@@ -615,6 +626,7 @@ FReply SSkEdTile::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEve
 {
 	if (bLocked || !bPressed || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdTile::OnMouseButtonUp", "bLocked_bPressed_MouseEvent_GetEffectingButton_EKeys_Lef");
 		return FReply::Unhandled();
 	}
 	bPressed = false;
@@ -627,6 +639,7 @@ FReply SSkEdTile::OnDragDetected(const FGeometry& MyGeometry, const FPointerEven
 	bPressed = false;
 	if (bLocked || !MakeDragOpDelegate.IsBound())
 	{
+		SC_EXIT(SkEdExit, "SSkEdTile::OnDragDetected", "bLocked_MakeDragOpDelegate_IsBound");
 		return FReply::Unhandled();
 	}
 	const TSharedPtr<FDragDropOperation> Op = MakeDragOpDelegate.Execute();
@@ -653,6 +666,7 @@ FReply SSkEdDropZone::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& 
 	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
 	if (!Op.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdDropZone::OnDrop", "Op_IsValid");
 		return FReply::Unhandled();
 	}
 	return OnDeleteDelegate.IsBound() && OnDeleteDelegate.Execute(*Op) ? FReply::Handled() : FReply::Unhandled();

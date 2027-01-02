@@ -25,6 +25,7 @@ bool UStyleAGrandTransitionSubsystem::Play(EGrandVariant Variant, TFunction<void
         SC_DIAG(GrandTransDiag, Info, TEXT("降級直接換：widget=%d 資源齊=%d 總開關=%d"), Widget ? 1 : 0, (Widget && Widget->AssetsOk()) ? 1 : 0, CVarGrandEnabled.GetValueOnGameThread());
         if (OnCovered) OnCovered();
         if (OnFinished) OnFinished();
+        SC_EXIT(RuntimeExit, "UStyleAGrandTransitionSubsystem::Play", "Widget_Widget_AssetsOk_CVarGrandEnabled_GetValueOnGameTh");
         return true;
     }
     return Widget->Begin(Variant, CVarGrandReduced.GetValueOnGameThread() != 0, MoveTemp(OnCovered), MoveTemp(IsReady), MoveTemp(OnFinished));

@@ -69,7 +69,7 @@ void ABeastCharacter::ApplyMobMesh()
 {
     // 鍵 = "Beast_" + 型態名（Melee/Ranged/Patrol/Heavy）；找不到就保留方塊
     const UEnum* E = StaticEnum<EEnemyType>();
-    if (!E || !BodyMesh || !MeshComp) return;
+    if (!E || !BodyMesh || !MeshComp) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyMobMesh", false, "E_BodyMesh_MeshComp", TEXT("")); return; }
     const FName Key(*(FString(TEXT("Beast_")) + E->GetNameStringByValue(static_cast<int64>(Type))));
     const FMobMeshResolved R = FMobMeshRegistry::Find(Key);
     if (!R.IsValid())
@@ -86,7 +86,7 @@ void ABeastCharacter::ApplyMobMesh()
 
 void ABeastCharacter::ApplyBodyColor()
 {
-    if (!MeshComp) return;
+    if (!MeshComp) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyBodyColor", false, "MeshComp", TEXT("")); return; }
 
     FLinearColor Col;
     switch (Type)
@@ -99,9 +99,9 @@ void ABeastCharacter::ApplyBodyColor()
     }
 
     UMaterialInterface* Base = MeshComp->GetMaterial(0);
-    if (!Base) return;
+    if (!Base) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyBodyColor", false, "Base", TEXT("")); return; }
     UMaterialInstanceDynamic* MID = MeshComp->CreateAndSetMaterialInstanceDynamic(0);
-    if (!MID) return;
+    if (!MID) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyBodyColor", false, "MID", TEXT("")); return; }
     MID->SetVectorParameterValue(TEXT("Color"),     Col);
     MID->SetVectorParameterValue(TEXT("BaseColor"), Col);
     MID->SetVectorParameterValue(TEXT("Tint"),      Col);
@@ -246,7 +246,7 @@ void ABeastCharacter::ApplyElementalAuraImmediate(ESkillElementType Elem, float 
 
 void ABeastCharacter::TakeDamageAmount(float Amount)
 {
-    if (!IsAlive()) return;
+    if (!IsAlive()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::TakeDamageAmount", false, "IsAlive", TEXT("")); return; }
     float Modified = ActionBus.DispatchPlayerDamage(Amount);
     Hp = FMath::Max(0.f, Hp - Modified);
     if (Modified > 0.f)
@@ -280,7 +280,7 @@ void ABeastCharacter::Respawn()
 
 void ABeastCharacter::StartRespawn(float DelaySeconds)
 {
-    if (bPendingRespawn) return;
+    if (bPendingRespawn) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::StartRespawn", false, "bPendingRespawn", TEXT("")); return; }
     bPendingRespawn = true;
     GetWorldTimerManager().SetTimer(RespawnTimerHandle, this,
         &ABeastCharacter::Respawn, DelaySeconds, false);
@@ -295,9 +295,9 @@ void ABeastCharacter::ForceRevive()
 
 void ABeastCharacter::ApplyGravity()
 {
-    if (!CachedVoxelWorld) return;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyGravity", false, "CachedVoxelWorld", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyGravity", false, "TW", TEXT("")); return; }
 
     int32 Below = GridPosition.Y + 1;
 
@@ -331,11 +331,11 @@ bool ABeastCharacter::IsSuperArmored() const { return SpecialStatusComp && Speci
 
 void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
 {
-    if (!IsAlive() || !CachedVoxelWorld) return;
+    if (!IsAlive() || !CachedVoxelWorld) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyKnockbackMotion", false, "IsAlive_CachedVoxelWorld", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyKnockbackMotion", false, "TW", TEXT("")); return; }
     // 同時有多個擊退只保留剩餘位移較大的，不累加
-    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) return;
+    if (KnockbackMover.bActive && KnockbackMover.RemainingDistance() >= DistanceTiles) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::ApplyKnockbackMotion", false, "KnockbackMover_bActive_KnockbackMover_RemainingDistance_", TEXT("")); return; }
     KnockbackMover.Start(Dir, DistanceTiles, DurationSec);
     // 硬直：擊退期間＋0.15 秒不能移動與攻擊
     if (SpecialStatusComp)
@@ -344,7 +344,7 @@ void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, f
     for (int32 i = 0; i < FMath::RoundToInt(UpTiles); ++i)
     {
         const FGridPos Up(GridPosition.X, GridPosition.Y - 1, GridPosition.Z);
-        if (!KnockbackTilePassable(*TW, Up)) break;
+        if (!KnockbackTilePassable(*TW, Up)) { SC_EXIT(AiExit, "ABeastCharacter::ApplyKnockbackMotion", "KnockbackTilePassable_TW_Up"); break; }
         GridPosition = Up;
     }
     SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
@@ -352,18 +352,18 @@ void ABeastCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, f
 
 void ABeastCharacter::TickKnockback(float DeltaTime)
 {
-    if (!KnockbackMover.bActive || !IsAlive()) return;
+    if (!KnockbackMover.bActive || !IsAlive()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::TickKnockback", false, "KnockbackMover_bActive_IsAlive", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
-    if (!TW) { KnockbackMover.bActive = false; return; }
+    if (!TW) { SC_EXIT(AiExit, "ABeastCharacter::TickKnockback", "TW"); KnockbackMover.bActive = false; return; }
     // 前方格有其他實體也算被擋住（撞實體）；固體或粉末方塊＝撞牆
     UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ICombatant* HitOther = nullptr;
     const FGridKnockbackMover::FStepResult R = KnockbackMover.Step(DeltaTime, GridPosition,
         [&](const FGridPos& P)
         {
-            if (!KnockbackTilePassable(*TW, P)) return false;
+            if (!KnockbackTilePassable(*TW, P)) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::TickKnockback", false, "KnockbackTilePassable_TW_P", TEXT("")); return false; }
             if (Reg)
-                if (ICombatant* O = Reg->FindAnyAt(P, this)) { HitOther = O; return false; }
+                if (ICombatant* O = Reg->FindAnyAt(P, this)) { SC_EXIT(AiExit, "ABeastCharacter::TickKnockback", "ICombatant_O_Reg_FindAnyAt_P_this"); HitOther = O; return false; }
             return true;
         });
     if (R.bMoved || R.bBlocked)
@@ -431,7 +431,7 @@ float ABeastCharacter::GetAttackInterval() const
     default:                 Base = 1.8f; break;
     }
     // Phase C-7：不動封鎖（結凍/暈眩等）→ 攻擊 interval 設為 FLT_MAX 讓 BT Task 永遠不觸發攻擊
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return TNumericLimits<float>::Max();
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::GetAttackInterval", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return TNumericLimits<float>::Max(); }
     // Phase C-7：攻擊速度懲罰（攻速過快 → interval 拉長，即放慢）
     if (SpecialStatusComp && SpecialStatusComp->TotalAttackSpeedPenalty > 0.f)
         Base *= (1.f + SpecialStatusComp->TotalAttackSpeedPenalty);
@@ -471,7 +471,7 @@ int32 ABeastCharacter::GetDetectRange() const
 
 FString ABeastCharacter::GetDisplayLabel() const
 {
-    if (Category != ESpawnCategory::Boss && Category != ESpawnCategory::Named) return FString();
+    if (Category != ESpawnCategory::Boss && Category != ESpawnCategory::Named) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::GetDisplayLabel", false, "Category_ESpawnCategory_Boss_Category_ESpawnCategory_Nam", TEXT("")); return FString(); }
     return NPCName::Label(Category == ESpawnCategory::Boss ? TEXT("首領") : TEXT("魔獸"), NPCName::ComposeBoss(FCrc::StrCrc32(*GetName())));
 }
 
@@ -488,7 +488,7 @@ float ABeastCharacter::GetXpReward() const
 
 void ABeastCharacter::BeginMeleeAttack(ASkillCreatorCharacter* Target)
 {
-    if (!IsAlive() || IsCaptureBound() || AttackPhase != EAttackPhase::None || !Target || !Target->IsAlive()) return;   // 被捆住不能出招
+    if (!IsAlive() || IsCaptureBound() || AttackPhase != EAttackPhase::None || !Target || !Target->IsAlive()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::BeginMeleeAttack", false, "IsAlive_IsCaptureBound_AttackPhase_EAttackPhase_None_Tar", TEXT("")); return; }
     MeleeTarget = Target;
     AttackPhase = EAttackPhase::WindingUp;
     const float WindupSec = (Type == EEnemyType::Heavy)  ? 0.7f
@@ -498,8 +498,8 @@ void ABeastCharacter::BeginMeleeAttack(ASkillCreatorCharacter* Target)
 
 void ABeastCharacter::OnWindupEnd()
 {
-    if (!IsAlive()) return;
-    if (IsCaptureBound()) { AttackPhase = EAttackPhase::None; return; }   // 前搖中被捆住：攻擊取消
+    if (!IsAlive()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::OnWindupEnd", false, "IsAlive", TEXT("")); return; }
+    if (IsCaptureBound()) { SC_EXIT(AiExit, "ABeastCharacter::OnWindupEnd", "IsCaptureBound"); AttackPhase = EAttackPhase::None; return; }
     AttackPhase = EAttackPhase::Active;
     ASkillCreatorCharacter* Target = MeleeTarget.Get();
     ActivityHooks::Emit(this, TEXT("attack_melee"), Target);   // 實體行為事件：近戰出招（攻擊幀）
@@ -524,7 +524,7 @@ void ABeastCharacter::OnWindupEnd()
 
 void ABeastCharacter::OnActiveEnd()
 {
-    if (!IsAlive()) return;
+    if (!IsAlive()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::OnActiveEnd", false, "IsAlive", TEXT("")); return; }
     AttackPhase = EAttackPhase::Recovering;
     const float RecoverySec = (Type == EEnemyType::Heavy)  ? 0.6f
                             : (Type == EEnemyType::Patrol) ? 0.3f : 0.4f;
@@ -539,7 +539,7 @@ void ABeastCharacter::OnRecoveryEnd()
 
 bool ABeastCharacter::IsMovementBlocked() const
 {
-    if (IsCaptureBound()) return true;   // 被捆繩捆住（捕捉判定中）
+    if (IsCaptureBound()) { SC_DECISION_CHANGE(AiExit, "ABeastCharacter::IsMovementBlocked", false, "IsCaptureBound", TEXT("")); return true; }
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
 

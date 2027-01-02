@@ -1,4 +1,5 @@
 #include "UPhysicalThrowWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -47,7 +48,7 @@ void UPhysicalThrowWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
 
-    if (!bCharging) return;
+    if (!bCharging) { SC_EXIT(RuntimeExit, "UPhysicalThrowWidget::NativeTick", "bCharging"); return; }
 
     CurrentT = FMath::Fmod(CurrentT + InDeltaTime, CycleTime);
     // 前半往上（0→1），後半往下（1→0）
@@ -82,7 +83,7 @@ void UPhysicalThrowWidget::StartCharging()
 
 void UPhysicalThrowWidget::StopCharging()
 {
-    if (!bCharging) return;
+    if (!bCharging) { SC_EXIT(RuntimeExit, "UPhysicalThrowWidget::StopCharging", "bCharging"); return; }
     const float NormT = CurrentT / (CycleTime * 0.5f);
     LockedPct = FMath::Clamp(NormT <= 1.f ? NormT : 2.f - NormT, 0.f, 1.f);
     bCharging = false;
@@ -99,6 +100,7 @@ float UPhysicalThrowWidget::GetCurrentChargePct() const
     if (bCharging)
     {
         const float NormT = CurrentT / (CycleTime * 0.5f);
+        SC_EXIT(RuntimeExit, "UPhysicalThrowWidget::GetCurrentChargePct", "bCharging");
         return FMath::Clamp(NormT <= 1.f ? NormT : 2.f - NormT, 0.f, 1.f);
     }
     return LockedPct;

@@ -1,4 +1,5 @@
 #include "PathStroke.h"
+#include "DiagLog.h"
 
 namespace PathStroke
 {
@@ -10,7 +11,7 @@ namespace PathStroke
         for (const FString& P : Pairs)
         {
             FString A, B;
-            if (!P.Split(TEXT(","), &A, &B)) continue;
+            if (!P.Split(TEXT(","), &A, &B)) { SC_EXIT(SpellExit, "檔案", "P_Split_TEXT_A_B"); continue; }
             Out.Add(FVector2D(FMath::Clamp(FCString::Atof(*A), 0.f, 1.f), FMath::Clamp(FCString::Atof(*B), -1.f, 1.f)));
         }
         return Out.Num() >= 2 ? Out : TArray<FVector2D>();
@@ -32,12 +33,12 @@ namespace PathStroke
             const FVector2D C(FMath::Clamp(P.X, 0.f, 1.f), FMath::Clamp(P.Y, -1.f, 1.f));
             if (Pts.Num() == 0 || !Pts.Last().Equals(C, 1e-4f)) Pts.Add(C);   // 去掉連續重複點
         }
-        if (Pts.Num() < 2) return TArray<FVector2D>();
+        if (Pts.Num() < 2) { SC_EXIT(SpellExit, "檔案", "Pts_Num_2"); return TArray<FVector2D>(); }
         MaxCount = FMath::Max(2, MaxCount);
         TArray<float> Cum; Cum.Add(0.f);
         for (int32 i = 1; i < Pts.Num(); ++i) Cum.Add(Cum.Last() + FVector2D::Distance(Pts[i - 1], Pts[i]));
         const float Total = Cum.Last();
-        if (Total <= 1e-5f) return TArray<FVector2D>();
+        if (Total <= 1e-5f) { SC_EXIT(SpellExit, "檔案", "Total_1e_5f"); return TArray<FVector2D>(); }
         const int32 N = FMath::Min(MaxCount, FMath::Max(2, Pts.Num()));
         TArray<FVector2D> Out;
         int32 Seg = 1;

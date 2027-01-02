@@ -1,4 +1,5 @@
 #include "SkEdOps.h"
+#include "DiagLog.h"
 
 #include <algorithm>
 
@@ -18,6 +19,7 @@ namespace SkEd
 			}
 			if (Count >= MaxEnergy)
 			{
+				SC_EXIT(SkEdExit, "檔案", "Count_MaxEnergy");
 				return OpResult::Fail("能量圖騰最多 " + std::to_string(MaxEnergy) + " 個");
 			}
 		}
@@ -75,6 +77,7 @@ namespace SkEd
 				if (N.Kind == "Energy")
 				{
 					G.Entry = N.Id;
+					SC_EXIT(SkEdExit, "檔案", "N_Kind");
 					break;
 				}
 			}
@@ -94,6 +97,7 @@ namespace SkEd
 		const std::string Error = LinkError(G, Parent, Port, Child);
 		if (!Error.empty())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Error_empty");
 			return OpResult::Fail(Error);
 		}
 		G.FindNode(ParentId)->Ports[Port] = ChildId;
@@ -112,6 +116,7 @@ namespace SkEd
 		const Node* Parent = ParentOf(G, ChildId, &Port);
 		if (!Parent)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Parent");
 			return false;
 		}
 		return DisconnectPort(G, Parent->Id, Port);
@@ -122,6 +127,7 @@ namespace SkEd
 		const Node* N = G.FindNode(EnergyId);
 		if (!N || N->Kind != "Energy")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_N_Kind");
 			return OpResult::Fail("入口只能是能量圖騰");
 		}
 		G.Entry = EnergyId;
@@ -133,16 +139,19 @@ namespace SkEd
 		Node* N = G.FindNode(EnergyId);
 		if (!N || N->Kind != "Energy")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_N_Kind");
 			return OpResult::Fail("只有能量圖騰能選 MP 類型");
 		}
 		auto Found = std::find(N->Mana.begin(), N->Mana.end(), Key);
 		if (Found != N->Mana.end())
 		{
 			N->Mana.erase(Found);
+			SC_EXIT(SkEdExit, "檔案", "Found_N_Mana_end");
 			return OpResult::Ok();
 		}
 		if (static_cast<int>(N->Mana.size()) >= MaxManaPerEnergy)
 		{
+			SC_EXIT(SkEdExit, "檔案", "static_cast_int_N_Mana_size_MaxManaPerEnergy");
 			return OpResult::Fail("一個能量圖騰最多 " + std::to_string(MaxManaPerEnergy) + " 種 MP");
 		}
 		N->Mana.push_back(Key);
@@ -154,16 +163,19 @@ namespace SkEd
 		Node* N = G.FindNode(NodeId);
 		if (!N || (N->Structure != "Branch" && N->Structure != "Choice"))
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_N_Structure_N_Structure");
 			return OpResult::Fail("只有分流與選擇圖騰有支數");
 		}
 		if (Arms < MinArms || Arms > MaxArms)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Arms_MinArms_Arms_MaxArms");
 			return OpResult::Fail("支數要在 " + std::to_string(MinArms) + " 到 " + std::to_string(MaxArms) + " 之間");
 		}
 		for (int I = Arms; I < N->Arms; I++)
 		{
 			if (N->Ports.count("Arm" + std::to_string(I)))
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Ports_count_std_to_string_I");
 				return OpResult::Fail("第 " + std::to_string(I + 1) + " 支還接著節點，先斷開再減少支數");
 			}
 		}
@@ -264,6 +276,7 @@ namespace SkEd
 		Node* N = G.FindNode(NodeId);
 		if (!N || !HoldsActions(*N))
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_HoldsActions_N");
 			return OpResult::Fail("動作與流程刻印要放在「執行」「重複」「分流」「選擇」圖騰上");
 		}
 		Content& C = G.Contents[NodeId];
@@ -297,6 +310,7 @@ namespace SkEd
 		Node* N = G.FindNode(NodeId);
 		if (!N)
 		{
+			SC_EXIT(SkEdExit, "檔案", "N");
 			return OpResult::Fail("找不到節點");
 		}
 		Mod M = Modifier;
@@ -310,6 +324,7 @@ namespace SkEd
 			const int Size = static_cast<int>(C.Mods.size());
 			const int At = FlatIndex < 0 ? Size : std::min(FlatIndex, Size);
 			C.Mods.insert(C.Mods.begin() + At, M);
+			SC_EXIT(SkEdExit, "檔案", "N_Kind_HoldsActions_N");
 			return OpResult::Ok();
 		}
 		if (HoldsActions(*N))
@@ -320,6 +335,7 @@ namespace SkEd
 			Item.Modifier = M;
 			Items.insert(Items.begin() + At, Item);
 			UnflattenContent(C, Items, Catalog);
+			SC_EXIT(SkEdExit, "檔案", "HoldsActions_N");
 			return OpResult::Ok();
 		}
 		return OpResult::Fail("定義圖騰上不能放修飾刻印");
@@ -329,12 +345,14 @@ namespace SkEd
 	{
 		if (GridX < 0 || GridY < 0 || GridX >= MaxModColumns || (GridX == 0 && GridY == 0))
 		{
+			SC_EXIT(SkEdExit, "檔案", "GridX_0_GridY_0_GridX_MaxModColumns_GridX_0_GridY_0");
 			return false;
 		}
 		for (const ModCell& Cell : LayoutMods(Action.Mods))
 		{
 			if (Cell.X == GridX && Cell.Y == GridY)
 			{
+				SC_EXIT(SkEdExit, "檔案", "Cell_X_GridX_Cell_Y_GridY");
 				return false;
 			}
 		}
@@ -346,11 +364,13 @@ namespace SkEd
 		auto It = G.Contents.find(NodeId);
 		if (It == G.Contents.end() || ActionIndex < 0 || ActionIndex >= static_cast<int>(It->second.Actions.size()))
 		{
+			SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end_ActionIndex_0_ActionIndex_static_cast_");
 			return OpResult::Fail("找不到要放修飾的動作");
 		}
 		Act& Target = It->second.Actions[static_cast<size_t>(ActionIndex)];
 		if (!IsCellFree(Target, GridX, GridY))
 		{
+			SC_EXIT(SkEdExit, "檔案", "IsCellFree_Target_GridX_GridY");
 			return OpResult::Fail("這一格已經有東西，或不是可放修飾的格子");
 		}
 		Mod M = Modifier;
@@ -368,6 +388,7 @@ namespace SkEd
 		{
 			if (Start < 0 || Count <= 0 || Start + Count > static_cast<int>(Items.size()))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Start_0_Count_0_Start_Count_static_cast_int_Items_size");
 				return false;
 			}
 			Out.assign(Items.begin() + Start, Items.begin() + Start + Count);
@@ -380,6 +401,7 @@ namespace SkEd
 	{
 		if (!G.FindNode(NodeId))
 		{
+			SC_EXIT(SkEdExit, "檔案", "G_FindNode_NodeId");
 			return OpResult::Fail("找不到節點");
 		}
 		Content& C = G.Contents[NodeId];
@@ -387,6 +409,7 @@ namespace SkEd
 		std::vector<FlatItem> Moved;
 		if (!ExtractRange(Items, SrcFlat, SrcCount, Moved))
 		{
+			SC_EXIT(SkEdExit, "檔案", "ExtractRange_Items_SrcFlat_SrcCount_Moved");
 			return OpResult::Fail("找不到要搬動的刻印");
 		}
 		// DstFlat 是「取走之前」的攤平位置：在被取走的範圍之後要往前補；落在範圍內就放回原處；負數＝最後
@@ -409,11 +432,13 @@ namespace SkEd
 	{
 		if (SrcNodeId == DstNodeId)
 		{
+			SC_EXIT(SkEdExit, "檔案", "SrcNodeId_DstNodeId");
 			return MoveFlatRange(G, SrcNodeId, SrcFlat, SrcCount, DstFlat, Catalog);
 		}
 		const Node* Dst = G.FindNode(DstNodeId);
 		if (!G.FindNode(SrcNodeId) || !Dst)
 		{
+			SC_EXIT(SkEdExit, "檔案", "G_FindNode_SrcNodeId_Dst");
 			return OpResult::Fail("找不到節點");
 		}
 		Content& SrcContent = G.Contents[SrcNodeId];
@@ -421,6 +446,7 @@ namespace SkEd
 		std::vector<FlatItem> Moved;
 		if (!ExtractRange(SrcItems, SrcFlat, SrcCount, Moved))
 		{
+			SC_EXIT(SkEdExit, "檔案", "ExtractRange_SrcItems_SrcFlat_SrcCount_Moved");
 			return OpResult::Fail("找不到要搬動的刻印");
 		}
 		// 先檢查目的地收不收：動作只能放執行節點
@@ -428,10 +454,12 @@ namespace SkEd
 		{
 			if (Item.bAction && !HoldsActions(*Dst))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Item_bAction_HoldsActions_Dst");
 				return OpResult::Fail("動作與流程刻印要放在「執行」「重複」「分流」「選擇」圖騰上");
 			}
 			if (!Item.bAction && Dst->Kind == "Define")
 			{
+				SC_EXIT(SkEdExit, "檔案", "Item_bAction_Dst_Kind");
 				return OpResult::Fail("定義圖騰上不能放修飾刻印");
 			}
 		}
@@ -442,6 +470,7 @@ namespace SkEd
 			const OpResult R = Item.bAction ? InsertAction(G, DstNodeId, Item.Action, Index, Catalog) : InsertMod(G, DstNodeId, Item.Modifier, Index, Catalog);
 			if (!R.bOk)
 			{
+				SC_EXIT(SkEdExit, "檔案", "R_bOk");
 				return R;
 			}
 			if (Index >= 0)
@@ -457,6 +486,7 @@ namespace SkEd
 		auto It = G.Contents.find(NodeId);
 		if (It == G.Contents.end() || ActionIndex < 0 || ActionIndex >= static_cast<int>(It->second.Actions.size()))
 		{
+			SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end_ActionIndex_0_ActionIndex_static_cast_");
 			return false;
 		}
 		It->second.Actions.erase(It->second.Actions.begin() + ActionIndex);
@@ -468,6 +498,7 @@ namespace SkEd
 		auto It = G.Contents.find(NodeId);
 		if (It == G.Contents.end())
 		{
+			SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end");
 			return false;
 		}
 		std::vector<Mod>* List = &It->second.Mods;
@@ -475,12 +506,14 @@ namespace SkEd
 		{
 			if (ActionIndex >= static_cast<int>(It->second.Actions.size()))
 			{
+				SC_EXIT(SkEdExit, "檔案", "ActionIndex_static_cast_int_It_second_Actions_size");
 				return false;
 			}
 			List = &It->second.Actions[static_cast<size_t>(ActionIndex)].Mods;
 		}
 		if (ModIndex < 0 || ModIndex >= static_cast<int>(List->size()))
 		{
+			SC_EXIT(SkEdExit, "檔案", "ModIndex_0_ModIndex_static_cast_int_List_size");
 			return false;
 		}
 		List->erase(List->begin() + ModIndex);
@@ -520,6 +553,7 @@ namespace SkEd
 			if (It->Id == FloatId)
 			{
 				G.Floats.erase(It);
+				SC_EXIT(SkEdExit, "檔案", "It_Id_FloatId");
 				return true;
 			}
 		}
@@ -532,6 +566,7 @@ namespace SkEd
 		{
 			if (F.Id == FloatId)
 			{
+				SC_EXIT(SkEdExit, "檔案", "F_Id_FloatId");
 				return &F;
 			}
 		}

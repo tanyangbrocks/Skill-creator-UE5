@@ -43,7 +43,7 @@
 void UPlayerHUDWidget::Pin(UWidget* W, FVector2D Pos, FVector2D Size,
                             FAnchors Anchors, FVector2D Align)
 {
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::Pin", false, "W", TEXT("")); return; }
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(W->Slot))
     {
         S->SetAnchors(Anchors);
@@ -56,7 +56,7 @@ void UPlayerHUDWidget::Pin(UWidget* W, FVector2D Pos, FVector2D Size,
 // Anchor bottom-left shorthand (all survival / level elements)
 static void PinBL(UWidget* W, FVector2D Pos, FVector2D Size)
 {
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(UiExit, "PinBL", false, "W", TEXT("")); return; }
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(W->Slot))
     {
         S->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
@@ -113,9 +113,9 @@ FString UPlayerHUDWidget::ManaAbbrev(FName Key)
 
 FLinearColor UPlayerHUDWidget::ItemIconColor(EItemId Id)
 {
-    if (Id == EItemId::None) return FLinearColor(0.18f, 0.18f, 0.22f);
+    if (Id == EItemId::None) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::ItemIconColor", false, "Id_EItemId_None", TEXT("")); return FLinearColor(0.18f, 0.18f, 0.22f); }
     const FItemData& D = FItemRegistry::Get(Id);
-    if (D.bIsPlaceable) return FLinearColor(0.45f, 0.55f, 0.40f);
+    if (D.bIsPlaceable) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::ItemIconColor", false, "D_bIsPlaceable", TEXT("")); return FLinearColor(0.45f, 0.55f, 0.40f); }
     switch (Id)
     {
         case EItemId::ToolBasicPick:     return FLinearColor(0.75f, 0.75f, 0.82f);
@@ -139,7 +139,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
     // 的進度條（預設藍色、無自訂顏色）。GameMode/HUDClass/HUDWidgetClass 鏈路靜態讀過幾輪都
     // 顯示應該是純 C++ 路徑，加 log 直接確認 HpBar 是否在這裡就已經非 null（代表真的繼承到
     // Blueprint 綁定），而不是再猜。
-    UE_LOG(LogTemp, Warning, TEXT("UPlayerHUDWidget::NativeOnInitialized HpBar already=%s class=%s"),
+    SC_DIAG(PlayerHUDWidget, Warn, TEXT("UPlayerHUDWidget::NativeOnInitialized HpBar already=%s class=%s"),
         HpBar ? TEXT("non-null") : TEXT("null"), *GetClass()->GetName());
 
     // 如果 Blueprint 子類已綁定 widget，僅調整位置後退出
@@ -152,6 +152,7 @@ void UPlayerHUDWidget::NativeOnInitialized()
         Pin(StaminaBar,   { 20, 68 }, { 180, 12 });
         Pin(HotBarBox,    { 0, -60 }, { 400, 48 },
             FAnchors(0.5f, 1.f, 0.5f, 1.f), { 0.5f, 1.f });
+        SC_EXIT(UiExit, "UPlayerHUDWidget::NativeOnInitialized", "HpBar");
         return;
     }
 
@@ -664,7 +665,7 @@ void UPlayerHUDWidget::BuildLevelHud(UCanvasPanel* Root)
     auto XpBrush = [](const TCHAR* Key) -> TOptional<FSlateBrush>
     {
         UTexture2D* T = UiStyle::Tex(Key);
-        if (!T) return {};
+        if (!T) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::BuildLevelHud", false, "T", TEXT("")); return {}; }
         FSlateBrush B; B.DrawAs = ESlateBrushDrawType::Box; B.ImageSize = FVector2D(640.f, 28.f);
         B.Margin = FMargin(0.04f, 0.f); B.SetResourceObject(T); return B;
     };
@@ -848,7 +849,7 @@ void UPlayerHUDWidget::BuildWeatherHud(UCanvasPanel* Root)
 void UPlayerHUDWidget::BuildComboWidget(UCanvasPanel* Root)
 {
     ComboWidget = CreateWidget<UComboWidget>(GetOwningPlayer(), UComboWidget::StaticClass());
-    if (!ComboWidget) return;
+    if (!ComboWidget) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::BuildComboWidget", false, "ComboWidget", TEXT("")); return; }
     Root->AddChild(ComboWidget);
     // 預設位置（ApplyHudLayout 會依小地圖大小重設）：右上角、小地圖左邊
     Pin(ComboWidget, { -148.f, 40.f }, { UComboWidget::WidgetW, UComboWidget::WidgetH }, FAnchors(1.f, 0.f, 1.f, 0.f), FVector2D(1.f, 0.f));
@@ -1147,8 +1148,8 @@ void UPlayerHUDWidget::UpdateSpellHotBar(const TArray<FSpellArray>& HotBar, int3
 static UTexture2D* HotbarIconFor(EItemId Id)
 {
     static TMap<EItemId, TStrongObjectPtr<UTexture2D>> Cache;
-    if (Id == EItemId::None) return nullptr;
-    if (const TStrongObjectPtr<UTexture2D>* Hit = Cache.Find(Id)) return Hit->Get();
+    if (Id == EItemId::None) { SC_DECISION_CHANGE(UiExit, "HotbarIconFor", false, "Id_EItemId_None", TEXT("")); return nullptr; }
+    if (const TStrongObjectPtr<UTexture2D>* Hit = Cache.Find(Id)) { SC_DECISION_CHANGE(UiExit, "HotbarIconFor", false, "const_TStrongObjectPtr_UTexture2D_Hit_Cache_Find_Id", TEXT("")); return Hit->Get(); }
     UTexture2D* Tex = nullptr;
     if (const UEnum* E = StaticEnum<EItemId>())
     {
@@ -1265,7 +1266,7 @@ void UPlayerHUDWidget::UpdateOffhandSlot(const FItemStack& ItemSlot, bool bActiv
 
 void UPlayerHUDWidget::UpdateSurvival(const UCharacterStateComponent* S)
 {
-    if (!S) return;
+    if (!S) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::UpdateSurvival", false, "S", TEXT("")); return; }
 
     if (bSurvivalMaterial)
     {
@@ -1290,6 +1291,7 @@ void UPlayerHUDWidget::UpdateSurvival(const UCharacterStateComponent* S)
             if (SurvivalValLabels.IsValidIndex(i + 1) && SurvivalValLabels[i + 1])
                 SurvivalValLabels[i + 1]->SetColorAndOpacity(FSlateColor(Danger[i] ? FLinearColor(1.f, 0.35f, 0.35f) : FLinearColor(0.85f, 0.80f, 0.68f)));
         }
+        SC_EXIT(UiExit, "UPlayerHUDWidget::UpdateSurvival", "bSurvivalMaterial");
         return;
     }
 
@@ -1407,13 +1409,13 @@ void UPlayerHUDWidget::UpdateEquipLabel(const FString& Summary)
 
 void UPlayerHUDWidget::UpdateManaSlots(const TArray<FManaSlot>& Slots)
 {
-    if (!ManaHudVBox) return;
+    if (!ManaHudVBox) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::UpdateManaSlots", false, "ManaHudVBox", TEXT("")); return; }
 
     // 偵測 slot 組成改變 → 重建
     bool bNeedRebuild = (Slots.Num() != ManaCachedKeys.Num());
     if (!bNeedRebuild)
         for (int32 i = 0; i < ManaCachedKeys.Num(); ++i)
-            if (ManaCachedKeys[i] != Slots[i].ManaTypeKey) { bNeedRebuild = true; break; }
+            if (ManaCachedKeys[i] != Slots[i].ManaTypeKey) { SC_EXIT(UiExit, "UPlayerHUDWidget::UpdateManaSlots", "ManaCachedKeys_i_Slots_i_ManaTypeKey"); bNeedRebuild = true; break; }
 
     if (bNeedRebuild)
     {
@@ -1523,7 +1525,7 @@ void UPlayerHUDWidget::ShowDeathScreen(bool bVisible)
 
 void UPlayerHUDWidget::ShowBreakthrough(const FString& TierName, FLinearColor Color)
 {
-    if (!BreakthroughLabel) return;
+    if (!BreakthroughLabel) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::ShowBreakthrough", false, "BreakthroughLabel", TEXT("")); return; }
     BreakthroughLabel->SetText(FText::FromString(
         FString::Printf(TEXT("⬆ 境界突破：%s"), *TierName)));
     BreakthroughBaseColor = Color;
@@ -1534,7 +1536,7 @@ void UPlayerHUDWidget::ShowBreakthrough(const FString& TierName, FLinearColor Co
 
 void UPlayerHUDWidget::SetActiveShape(EPlacementShape Shape, float SizeUnits)
 {
-    if (!ShapeLabel) return;
+    if (!ShapeLabel) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::SetActiveShape", false, "ShapeLabel", TEXT("")); return; }
     FString Names[] = { TEXT("單格"), TEXT("立方"), TEXT("球形"), TEXT("圓柱"), TEXT("平面") };
     int32 Idx = (int32)Shape;
     FString Nm = (Idx >= 0 && Idx < 5) ? Names[Idx] : TEXT("?");
@@ -1544,7 +1546,7 @@ void UPlayerHUDWidget::SetActiveShape(EPlacementShape Shape, float SizeUnits)
 
 void UPlayerHUDWidget::ShowFloatTooltip(const FString& Text, FVector2D ScreenPos)
 {
-    if (!FloatTooltipPanel || !FloatTooltipText) return;
+    if (!FloatTooltipPanel || !FloatTooltipText) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::ShowFloatTooltip", false, "FloatTooltipPanel_FloatTooltipText", TEXT("")); return; }
     FloatTooltipText->SetText(FText::FromString(Text));
     FloatTooltipPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
     if (UCanvasPanelSlot* TS = Cast<UCanvasPanelSlot>(FloatTooltipPanel->Slot))
@@ -1563,7 +1565,7 @@ void UPlayerHUDWidget::BuildHpMpCircle(UCanvasPanel* Root)
 {
     HpMpCircle = CreateWidget<UHpMpCircleWidget>(GetOwningPlayer(),
         UHpMpCircleWidget::StaticClass());
-    if (!HpMpCircle) return;
+    if (!HpMpCircle) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::BuildHpMpCircle", false, "HpMpCircle", TEXT("")); return; }
     Root->AddChild(HpMpCircle);
     // 圓心 (84,84)；GPT 的 HP/MP 圓環框（hpmp_frame）依孔洞半徑換算：血球半徑 44 → 框 155×155，法力環中線 52 剛好落在雙環之間
     Pin(HpMpCircle, { 24.f, 24.f }, { 120.f, 120.f });
@@ -1582,7 +1584,7 @@ void UPlayerHUDWidget::BuildAbnormalStatusBar(UCanvasPanel* Root)
 {
     AbnormalStatusBar = CreateWidget<UAbnormalStatusBarWidget>(GetOwningPlayer(),
         UAbnormalStatusBarWidget::StaticClass());
-    if (!AbnormalStatusBar) return;
+    if (!AbnormalStatusBar) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::BuildAbnormalStatusBar", false, "AbnormalStatusBar", TEXT("")); return; }
     Root->AddChild(AbnormalStatusBar);
     // 頂部置中，距頂 10px，最多 15 格 (15*22=330px)，高 25px
     Pin(AbnormalStatusBar, { 0.f, 10.f }, { 330.f, 25.f },
@@ -1592,7 +1594,7 @@ void UPlayerHUDWidget::BuildAbnormalStatusBar(UCanvasPanel* Root)
 void UPlayerHUDWidget::BuildVisionOverlay(UCanvasPanel* Root)
 {
     VisionOverlay = CreateWidget<UVisionOverlayWidget>(GetOwningPlayer(), UVisionOverlayWidget::StaticClass());
-    if (!VisionOverlay) return;
+    if (!VisionOverlay) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::BuildVisionOverlay", false, "VisionOverlay", TEXT("")); return; }
     Root->AddChild(VisionOverlay);
     Pin(VisionOverlay, { 0.f, 0.f }, { 0.f, 0.f }, FAnchors(0.f, 0.f, 1.f, 1.f));
 }
@@ -1611,11 +1613,11 @@ int32 UPlayerHUDWidget::GetHotbarSlotAtScreenPos(const FVector2D& ScreenPos) con
 {
     for (int32 i = 0; i < ItemSlotBorders.Num() && i < 10; ++i)
     {
-        if (!ItemSlotBorders[i]) continue;
+        if (!ItemSlotBorders[i]) { SC_EXIT(UiExit, "UPlayerHUDWidget::GetHotbarSlotAtScreenPos", "ItemSlotBorders_i"); continue; }
         const FGeometry G = ItemSlotBorders[i]->GetCachedGeometry();
         const FVector2D Local = G.AbsoluteToLocal(ScreenPos);
         const FVector2D Size  = G.GetLocalSize();
-        if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y) return i;
+        if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y) { SC_DECISION_CHANGE(UiExit, "UPlayerHUDWidget::GetHotbarSlotAtScreenPos", false, "Local_X_0_Local_Y_0_Local_X_Size_X_Local_Y_Size_Y", TEXT("")); return i; }
     }
     return -1;
 }

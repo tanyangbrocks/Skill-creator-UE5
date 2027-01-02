@@ -28,6 +28,7 @@ namespace
     int32 GRingCount = 0;
     TMap<FString, TFunction<FString()>> GSnapshots;
 
+    TArray<FExitSite*> GExitSites;
     FString GPreset = TEXT("Normal");
     struct FOverride { int32 Level = -1; int32 Rate = -1; int32 Ring = -1; };
     TMap<FString, FOverride> GOverrides;         // 來自 DiagSwitch.ini 的個別設定
@@ -58,7 +59,7 @@ namespace
     {
         static const TCHAR* Names[] = { TEXT("Off"), TEXT("Error"), TEXT("Warn"), TEXT("Info"), TEXT("Detail"), TEXT("Trace") };
         for (int32 i = 0; i < 6; ++i) if (S.Equals(Names[i], ESearchCase::IgnoreCase)) { Out = (uint8)i; return true; }
-        if (S == TEXT("0") || S == TEXT("1") || S == TEXT("2") || S == TEXT("3") || S == TEXT("4") || S == TEXT("5")) { Out = (uint8)FCString::Atoi(*S); return true; }
+        if (S == TEXT("0") || S == TEXT("1") || S == TEXT("2") || S == TEXT("3") || S == TEXT("4") || S == TEXT("5")) { SC_EXIT(CoreExit, "檔案", "S_TEXT_0_S_TEXT_1_S_TEXT_2_S_TEXT_3_S_TEXT_4_S_TEXT_5"); Out = (uint8)FCString::Atoi(*S); return true; }
         return false;
     }
 
@@ -66,8 +67,9 @@ namespace
     void ApplyDefaults_Locked(FChannel* C)
     {
         uint8 Lv = (uint8)ELevel::Detail; bool bRing = true; int32 Rate = 100;
-        const bool bNoisy = InList(C->Name, NoisyChannels, UE_ARRAY_COUNT(NoisyChannels));
-        if (GPreset == TEXT("Full"))         { Lv = (uint8)ELevel::Trace; Rate = 0; }
+        const FString NameStr(C->Name);
+        const bool bNoisy = InList(C->Name, NoisyChannels, UE_ARRAY_COUNT(NoisyChannels)) || NameStr.EndsWith(TEXT("Exit"));   // 名稱以 Exit 結尾＝scripts/log/add_exit_logs.py 自動補的早退出口，平常關
+        if (GPreset == TEXT("Full"))         { Lv = (uint8)ELevel::Trace; Rate = 200; }
         else if (GPreset == TEXT("Minimal")) { Lv = (uint8)ELevel::Info; if (bNoisy) { Lv = 0; bRing = false; } }
         else if (GPreset == TEXT("Perf"))
         {
@@ -97,6 +99,33 @@ namespace
     void EnsureInit();
 }
 
+FExitSite::FExitSite(FChannel* InCh, const TCHAR* InEvent, const TCHAR* InReason) : Ch(InCh), Event(InEvent), Reason(InReason)
+{
+    FScopeLock Lock(&GLock);
+    GExitSites.Add(this);
+}
+
+namespace
+{
+    // 每 2 秒把各 Exit 頻道「有增加的出口」合成一行
+    void FlushExitSites()
+    {
+        TMap<FChannel*, FString> Lines;
+        {
+            FScopeLock Lock(&GLock);
+            for (FExitSite* S : GExitSites)
+            {
+                const uint32 Cur = S->Count.load(std::memory_order_relaxed);
+                if (Cur == S->Reported) { SC_EXIT(CoreExit, "FExitSite::FExitSite", "Cur_S_Reported"); continue; }
+                FString& L = Lines.FindOrAdd(S->Ch);
+                if (L.Len() < 1500) L += FString::Printf(TEXT(" %s.%s=%u"), S->Event, S->Reason, Cur - S->Reported);
+                S->Reported = Cur;
+            }
+        }
+        for (auto& P : Lines) Emit(P.Key, ELevel::Detail, FString::Printf(TEXT("統計(2秒內各出口次數)：%s"), *P.Value));
+    }
+}
+
 FChannel* GetChannel(const TCHAR* Name)
 {
     FChannel* Ret = nullptr;
@@ -106,7 +135,8 @@ FChannel* GetChannel(const TCHAR* Name)
         else
         {
             FChannel* C = new FChannel();
-            C->Name = *(new FString(Name));
+            FString* NameHeap = new FString(Name);   // 永不釋放：頻道存活到程式結束
+            C->Name = **NameHeap;
             ApplyDefaults_Locked(C);
             GChannels.Add(Name, C);
             Ret = C;
@@ -119,7 +149,7 @@ FChannel* GetChannel(const TCHAR* Name)
 bool EveryPass(FEveryState& S, double Sec)
 {
     const double Now = FPlatformTime::Seconds();
-    if (Now - S.Last < Sec) return false;
+    if (Now - S.Last < Sec) { SC_EXIT(CoreExit, "EveryPass", "Now_S_Last_Sec"); return false; }
     S.Last = Now;
     return true;
 }
@@ -129,7 +159,7 @@ bool ChangePass(FChannel* C, const FString& Key, const FString& Value)
     FScopeLock Lock(&GLock);
     const FString K = FString(C->Name) + TEXT("|") + Key;
     FString& Last = GChangeLast.FindOrAdd(K);
-    if (Last == Value) return false;
+    if (Last == Value) { SC_EXIT(CoreExit, "ChangePass", "Last_Value"); return false; }
     Last = Value;
     return true;
 }
@@ -160,7 +190,7 @@ void Emit(FChannel* C, ELevel L, const FString& Text)
         }
     }
     if (DroppedNotice > 0) UE_LOG(LogSCDiag, Warning, TEXT("[Diag] 前綴 %s 上一秒因速率上限丟棄 %d 行（Diag.Rate %s 0 可取消上限）"), C->Name, DroppedNotice, C->Name);
-    if (!bOut || !bRate) return;
+    if (!bOut || !bRate) { SC_EXIT(CoreExit, "Emit", "bOut_bRate"); return; }
     const TCHAR* Tag = bGame ? TEXT("") : TEXT("(bg) ");
     switch (L)
     {
@@ -199,7 +229,7 @@ FString DumpRing(const TCHAR* Reason)
     const bool bCrash = FCString::Stricmp(Reason, TEXT("crash")) == 0;   // 崩潰途中不去碰世界物件
     if (!bCrash) for (auto& P : Fns) Out += FString::Printf(TEXT("# 快照 %s：%s\n"), *P.Key, *P.Value());
     for (const FString& L : Lines) { Out += L; Out += TEXT("\n"); }
-    if (!FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return FString();
+    if (!FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { SC_EXIT(CoreExit, "DumpRing", "FFileHelper_SaveStringToFile_Out_Path_FFileHelper_EEncod"); return FString(); }
     UE_LOG(LogSCDiag, Log, TEXT("[Diag] 已傾印環形緩衝 %d 行 → %s"), Lines.Num(), *Path);
     return Path;
 }
@@ -227,7 +257,7 @@ void ReloadSwitchFile()
 {
     const FString Path = SavedPath(TEXT("DiagSwitch.ini"));
     FString Text;
-    if (!FFileHelper::LoadFileToString(Text, *Path)) return;
+    if (!FFileHelper::LoadFileToString(Text, *Path)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "FFileHelper_LoadFileToString_Text_Path"); return; }
     FString DumpTag;
     {
         FScopeLock Lock(&GLock);
@@ -237,15 +267,15 @@ void ReloadSwitchFile()
         for (FString L : Lines)
         {
             L.TrimStartAndEndInline();
-            if (L.IsEmpty() || L.StartsWith(TEXT("#")) || L.StartsWith(TEXT(";"))) continue;
+            if (L.IsEmpty() || L.StartsWith(TEXT("#")) || L.StartsWith(TEXT(";"))) { SC_EXIT(CoreExit, "ReloadSwitchFile", "L_IsEmpty_L_StartsWith_TEXT_L_StartsWith_TEXT"); continue; }
             FString K, V;
-            if (!L.Split(TEXT("="), &K, &V)) continue;
+            if (!L.Split(TEXT("="), &K, &V)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "L_Split_TEXT_K_V"); continue; }
             K.TrimStartAndEndInline(); V.TrimStartAndEndInline();
-            if (K.Equals(TEXT("Preset"), ESearchCase::IgnoreCase)) { GPreset = V; continue; }
-            if (K.Equals(TEXT("DumpNow"), ESearchCase::IgnoreCase)) { DumpTag = V; continue; }
+            if (K.Equals(TEXT("Preset"), ESearchCase::IgnoreCase)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "K_Equals_TEXT_Preset_ESearchCase_IgnoreCase"); GPreset = V; continue; }
+            if (K.Equals(TEXT("DumpNow"), ESearchCase::IgnoreCase)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "K_Equals_TEXT_DumpNow_ESearchCase_IgnoreCase"); DumpTag = V; continue; }
             uint8 Lv = 0;
-            if (K.StartsWith(TEXT("Rate."), ESearchCase::IgnoreCase)) { GOverrides.FindOrAdd(K.Mid(5)).Rate = FCString::Atoi(*V); continue; }
-            if (K.StartsWith(TEXT("Ring."), ESearchCase::IgnoreCase)) { GOverrides.FindOrAdd(K.Mid(5)).Ring = FCString::Atoi(*V) != 0 ? 1 : 0; continue; }
+            if (K.StartsWith(TEXT("Rate."), ESearchCase::IgnoreCase)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "K_StartsWith_TEXT_Rate_ESearchCase_IgnoreCase"); GOverrides.FindOrAdd(K.Mid(5)).Rate = FCString::Atoi(*V); continue; }
+            if (K.StartsWith(TEXT("Ring."), ESearchCase::IgnoreCase)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "K_StartsWith_TEXT_Ring_ESearchCase_IgnoreCase"); GOverrides.FindOrAdd(K.Mid(5)).Ring = FCString::Atoi(*V) != 0 ? 1 : 0; continue; }
             if (ParseLevel(V, Lv)) GOverrides.FindOrAdd(K).Level = Lv;
         }
         for (auto& P : GChannels) ApplyDefaults_Locked(P.Value);
@@ -267,7 +297,7 @@ namespace
     {
         static FCriticalSection InitLock;
         FScopeLock L(&InitLock);
-        if (GInitDone) return;
+        if (GInitDone) { SC_EXIT(CoreExit, "ReloadSwitchFile", "GInitDone"); return; }
         GInitDone = true;
         PollSwitchFile();
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float)
@@ -276,6 +306,8 @@ namespace
             static double LastSnap = 0.0;
             const double Now = FPlatformTime::Seconds();
             if (Now - LastSnap >= 10.0) { LastSnap = Now; LogSnapshot(TEXT("定時")); }
+            static double LastExit = 0.0;
+            if (Now - LastExit >= 2.0) { LastExit = Now; FlushExitSites(); }
             return true;
         }), 1.0f);
         FCoreDelegates::OnHandleSystemError.AddLambda([]() { DumpRing(TEXT("crash")); });
@@ -285,7 +317,7 @@ namespace
     void ForEachNamed(const FString& Name, TFunctionRef<void(FChannel*)> Fn)
     {
         FScopeLock Lock(&GLock);
-        if (Name == TEXT("*") || Name.Equals(TEXT("all"), ESearchCase::IgnoreCase)) { for (auto& P : GChannels) Fn(P.Value); return; }
+        if (Name == TEXT("*") || Name.Equals(TEXT("all"), ESearchCase::IgnoreCase)) { SC_EXIT(CoreExit, "ReloadSwitchFile", "Name_TEXT_Name_Equals_TEXT_all_ESearchCase_IgnoreCase"); for (auto& P : GChannels) Fn(P.Value); return; }
         for (auto& P : GChannels) if (P.Key.Equals(Name, ESearchCase::IgnoreCase)) Fn(P.Value);
     }
 }

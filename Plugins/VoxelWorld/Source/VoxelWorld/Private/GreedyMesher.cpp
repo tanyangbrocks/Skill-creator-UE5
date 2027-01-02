@@ -61,6 +61,7 @@ FGreedyMeshInput FGreedyMesher::CaptureRegion(const FTileWorld3D& World, FIntVec
         if (!Chunk)
         {
             if (bInWorld) { if (bOwn) ++In.MissingOwnChunks; else ++In.MissingNbrChunks; }
+            SC_EXIT(VoxelExit, "FGreedyMesher::CaptureRegion", "Chunk");
             continue;   // 未載入＝Air（陣列已清成 0）
         }
         // 這個 chunk 與區域的交集（世界 tile 座標）
@@ -165,7 +166,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
                 const int32 RI = RIdx(lx, ly, lz);
                 const uint8 M = In.Mat[RI];
                 ++Total;
-                if (!IsOpaque(M)) continue;
+                if (!IsOpaque(M)) { SC_EXIT(VoxelExit, "FGreedyMesher::BuildFromInput", "IsOpaque_M"); continue; }
                 ++Opaque;
                 int32 k = 0;
                 for (; k < NM; ++k) if (Mats[k] == M) break;
@@ -231,7 +232,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
                     while (j < Dv)
                     {
                         const uint8 Mat = Mask[i * Dv + j];
-                        if (Mat == 0) { ++j; continue; }
+                        if (Mat == 0) { SC_EXIT(VoxelExit, "FGreedyMesher::BuildFromInput", "Mat_0"); ++j; continue; }
 
                         int32 w = 1;
                         while (j + w < Dv && Mask[i * Dv + j + w] == Mat) ++w;
@@ -241,8 +242,8 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
                         {
                             bool bOk = true;
                             for (int32 k = 0; k < w; ++k)
-                                if (Mask[(i + h) * Dv + j + k] != Mat) { bOk = false; break; }
-                            if (!bOk) break;
+                                if (Mask[(i + h) * Dv + j + k] != Mat) { SC_EXIT(VoxelExit, "FGreedyMesher::BuildFromInput", "Mask_i_h_Dv_j_k_Mat"); bOk = false; break; }
+                            if (!bOk) { SC_EXIT(VoxelExit, "FGreedyMesher::BuildFromInput", "bOk"); break; }
                             ++h;
                         }
 

@@ -1,4 +1,5 @@
 #include "UQuestSubsystem.h"
+#include "DiagLog.h"
 #include "EmotionHooks.h"
 #include "UEffectPlayer.h"
 #include "EffectIds.h"
@@ -25,7 +26,7 @@ UQuestSubsystem* UQuestSubsystem::Get(const UObject* Ctx)
 int64 UQuestSubsystem::NowTick() const
 {
     if (const UGameInstance* GI = GetGameInstance())
-        if (const UGameClockSubsystem* C = GI->GetSubsystem<UGameClockSubsystem>()) return C->TotalTicks;
+        if (const UGameClockSubsystem* C = GI->GetSubsystem<UGameClockSubsystem>()) { SC_EXIT(RuntimeExit, "UQuestSubsystem::NowTick", "const_UGameClockSubsystem_C_GI_GetSubsystem_UGameClockSu"); return C->TotalTicks; }
     return 0;
 }
 
@@ -53,7 +54,7 @@ bool UQuestSubsystem::Accept(const FQuestInstance& In, int64 Now)
     Q.bTracked = TrackedCount() < Quest::MaxTracked;   // 沒滿 3 個就自動追蹤
     if (FQuestInstance* Old = Find(Q.Id))
     {
-        if (Old->State != EQuestState::Abandoned) return false;
+        if (Old->State != EQuestState::Abandoned) { SC_EXIT(RuntimeExit, "UQuestSubsystem::Accept", "Old_State_EQuestState_Abandoned"); return false; }
         *Old = Q;
     }
     else Quests.Add(Q);
@@ -69,8 +70,8 @@ void UQuestSubsystem::Abandon(FName Id)
 bool UQuestSubsystem::SetTracked(FName Id, bool bTrack)
 {
     FQuestInstance* Q = Find(Id);
-    if (!Q || Q->State != EQuestState::Active) return false;
-    if (bTrack && !Q->bTracked && TrackedCount() >= Quest::MaxTracked) return false;
+    if (!Q || Q->State != EQuestState::Active) { SC_EXIT(RuntimeExit, "UQuestSubsystem::SetTracked", "Q_Q_State_EQuestState_Active"); return false; }
+    if (bTrack && !Q->bTracked && TrackedCount() >= Quest::MaxTracked) { SC_EXIT(RuntimeExit, "UQuestSubsystem::SetTracked", "bTrack_Q_bTracked_TrackedCount_Quest_MaxTracked"); return false; }
     Q->bTracked = bTrack;
     return true;
 }
@@ -79,7 +80,7 @@ void UQuestSubsystem::NotifyKill(FName Target)
 {
     for (FQuestInstance& Q : Quests)
     {
-        if (Q.State != EQuestState::Active) continue;
+        if (Q.State != EQuestState::Active) { SC_EXIT(RuntimeExit, "UQuestSubsystem::NotifyKill", "Q_State_EQuestState_Active"); continue; }
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)
             if (Q.Objectives[i].Type == TEXT("Hunt") && Q.Objectives[i].Target == Target && Q.Progress.IsValidIndex(i))
                 Q.Progress[i] = FMath::Min(Q.Progress[i] + 1, Q.Objectives[i].Count);
@@ -90,7 +91,7 @@ void UQuestSubsystem::NotifyGather(FName Mat)
 {
     for (FQuestInstance& Q : Quests)
     {
-        if (Q.State != EQuestState::Active) continue;
+        if (Q.State != EQuestState::Active) { SC_EXIT(RuntimeExit, "UQuestSubsystem::NotifyGather", "Q_State_EQuestState_Active"); continue; }
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)
             if (Q.Objectives[i].Type == TEXT("Gather") && Q.Objectives[i].Target == Mat && Q.Progress.IsValidIndex(i))
                 Q.Progress[i] = FMath::Min(Q.Progress[i] + 1, Q.Objectives[i].Count);
@@ -101,7 +102,7 @@ void UQuestSubsystem::NotifyCraft(EItemId Item, int32 Count)
 {
     for (FQuestInstance& Q : Quests)
     {
-        if (Q.State != EQuestState::Active) continue;
+        if (Q.State != EQuestState::Active) { SC_EXIT(RuntimeExit, "UQuestSubsystem::NotifyCraft", "Q_State_EQuestState_Active"); continue; }
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)
             if (Q.Objectives[i].Type == TEXT("Craft") && Q.Objectives[i].Item == Item && Q.Progress.IsValidIndex(i))
                 Q.Progress[i] = FMath::Min(Q.Progress[i] + Count, Q.Objectives[i].Count);
@@ -113,10 +114,10 @@ void UQuestSubsystem::UpdateReach(const FIntVector& P)
     const float R = WorldScale::Units(Quest::ReachRadiusUnits);
     for (FQuestInstance& Q : Quests)
     {
-        if (Q.State != EQuestState::Active) continue;
+        if (Q.State != EQuestState::Active) { SC_EXIT(RuntimeExit, "UQuestSubsystem::UpdateReach", "Q_State_EQuestState_Active"); continue; }
         for (int32 i = 0; i < Q.Objectives.Num(); ++i)
         {
-            if (Q.Objectives[i].Type != TEXT("Reach") || !Q.Progress.IsValidIndex(i) || Q.Progress[i] >= 1) continue;
+            if (Q.Objectives[i].Type != TEXT("Reach") || !Q.Progress.IsValidIndex(i) || Q.Progress[i] >= 1) { SC_EXIT(RuntimeExit, "UQuestSubsystem::UpdateReach", "Q_Objectives_i_Type_TEXT_Reach_Q_Progress_IsValidIndex_i"); continue; }
             const float Dx = static_cast<float>(P.X - Q.Objectives[i].Pos.X), Dz = static_cast<float>(P.Z - Q.Objectives[i].Pos.Z);
             if (Dx * Dx + Dz * Dz <= R * R) Q.Progress[i] = 1;
         }
@@ -151,12 +152,12 @@ bool UQuestSubsystem::CanComplete(FName Id, const ASkillCreatorCharacter* P) con
 bool UQuestSubsystem::Complete(FName Id, ASkillCreatorCharacter* P, ANPCCharacter* Giver, FString& OutMsg)
 {
     FQuestInstance* Q = Find(Id);
-    if (!Q || Q->State != EQuestState::Active || !P) { OutMsg = TEXT("沒有這個任務。"); return false; }
-    if (!CanComplete(Id, P)) { OutMsg = TEXT("還沒完成。"); return false; }
+    if (!Q || Q->State != EQuestState::Active || !P) { SC_EXIT(RuntimeExit, "UQuestSubsystem::Complete", "Q_Q_State_EQuestState_Active_P"); OutMsg = TEXT("沒有這個任務。"); return false; }
+    if (!CanComplete(Id, P)) { SC_EXIT(RuntimeExit, "UQuestSubsystem::Complete", "CanComplete_Id_P"); OutMsg = TEXT("還沒完成。"); return false; }
     // Collect：從背包扣
     for (const FQuestObjective& O : Q->Objectives)
     {
-        if (O.Type != TEXT("Collect") || !P->InventoryComp) continue;
+        if (O.Type != TEXT("Collect") || !P->InventoryComp) { SC_EXIT(RuntimeExit, "UQuestSubsystem::Complete", "O_Type_TEXT_Collect_P_InventoryComp"); continue; }
         int32 Left = O.Count;
         for (int32 i = 0; i < P->InventoryComp->Slots.Num() && Left > 0; ++i)
             if (P->InventoryComp->Slots[i].ItemId == O.Item)

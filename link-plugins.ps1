@@ -47,7 +47,7 @@ if ($projItem.PSIsContainer) {
 if ($projDir.TrimEnd('\') -ieq $repo.TrimEnd('\')) { throw "目標專案不能就是 repo 本身（它有自己的 Plugins）" }
 
 # ── 檢查來源 ──
-$known = @("AbilitySystem", "SkillEditorUI")
+$known = @("SkillDiag", "AbilitySystem", "SkillEditorUI")
 foreach ($p in $Plugins) {
     if ($known -notcontains $p) { throw "不認得的外掛「$p」（可選：$($known -join '、')）" }
     if (-not (Test-Path (Join-Path $repo "Plugins\$p"))) { throw "repo 裡找不到 Plugins\$p：$repo" }
@@ -56,6 +56,7 @@ if (($Plugins -contains "SkillEditorUI") -and ($Plugins -notcontains "AbilitySys
     Write-Host "提醒：SkillEditorUI 依賴 AbilitySystem，已自動一併處理 AbilitySystem。" -ForegroundColor Yellow
     $Plugins = @("AbilitySystem") + $Plugins
 }
+if ($Plugins -notcontains "SkillDiag") { $Plugins = @("SkillDiag") + $Plugins }   # log 外掛：AbilitySystem 與 SkillEditorUI 都依賴
 
 function Say($tag, $msg, $color = "Gray") { Write-Host ("  [{0}] {1}" -f $tag, $msg) -ForegroundColor $color }
 

@@ -1,4 +1,5 @@
 #include "UDecorationSubsystem.h"
+#include "DiagLog.h"
 #include "MaterialRegistry.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -21,7 +22,7 @@ void UDecorationSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     Super::OnWorldBeginPlay(InWorld);
 
     AVoxelWorldActor* VWA = AVoxelWorldActor::FindInWorld(&InWorld);
-    if (!VWA) return;
+    if (!VWA) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnWorldBeginPlay", "VWA"); return; }
 
     CachedVWA = VWA;
 
@@ -48,9 +49,9 @@ void UDecorationSubsystem::Deinitialize()
 void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
 {
     // 每個 chunk 只處理一次（eviction 後若重新 applied 才重新放置）
-    if (ChunkTransforms.Contains(CC)) return;
+    if (ChunkTransforms.Contains(CC)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "ChunkTransforms_Contains_CC"); return; }
 
-    if (!CachedVWA.IsValid()) return;
+    if (!CachedVWA.IsValid()) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "CachedVWA_IsValid"); return; }
     AVoxelWorldActor* VWA = CachedVWA.Get();
     FTileWorld3D* TW = VWA->GetTileWorld();
     const int32 WorldH = VWA->WorldHeight;
@@ -60,7 +61,7 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
     const int32 ChunkYMax = (CC.Y + 1) * S - 1;
 
     const TArray<FDecorationDef>& AllDefs = FDecorationRegistry::GetAll();
-    if (AllDefs.IsEmpty()) return;
+    if (AllDefs.IsEmpty()) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "AllDefs_IsEmpty"); return; }
 
     // ── DECO-4：預計算 chunk 內地表 Y（避免 HeightEstimator 重複呼叫）────────
     // SurfaceGrid[lz][lx] = 地表 voxel Y；-1 表示不在此 chunk 的 Y 範圍內
@@ -83,18 +84,18 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
     for (int32 lx = 0; lx < S; ++lx)
     {
         const int32 SurfaceY = SurfaceGrid[lz * S + lx];
-        if (SurfaceY < 0) continue;  // 地表不在此 chunk
+        if (SurfaceY < 0) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "SurfaceY_0"); continue; }
 
         const int32 wx = CC.X * S + lx;
         const int32 wz = CC.Z * S + lz;
         const EMaterialType SurfaceMat = TW->GetTile(wx, SurfaceY, wz);
         // 排除 Air / Water（HeightEstimator 在未生成 chunk 返回 Air）
-        if (SurfaceMat == EMaterialType::Air || FMaterialRegistry::IsWater(SurfaceMat)) continue;
+        if (SurfaceMat == EMaterialType::Air || FMaterialRegistry::IsWater(SurfaceMat)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "SurfaceMat_EMaterialType_Air_FMaterialRegistry_IsWater_S"); continue; }
 
         // ── 坡度計算（利用已計算的 SurfaceGrid，僅在 chunk 內部做比較）─────
         auto GetNeighborSY = [&](int32 dx, int32 dz) -> int32 {
             const int32 nx = lx + dx, nz = lz + dz;
-            if (nx < 0 || nx >= S || nz < 0 || nz >= S) return SurfaceY; // 邊界：假設同高
+            if (nx < 0 || nx >= S || nz < 0 || nz >= S) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "nx_0_nx_S_nz_0_nz_S"); return SurfaceY; }
             const int32 Neighbor = SurfaceGrid[nz * S + nx];
             return (Neighbor >= 0) ? Neighbor : SurfaceY;
         };
@@ -108,11 +109,11 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
 
         for (const FDecorationDef& Def : AllDefs)
         {
-            if (!Def.ValidSurfaces.Contains(SurfaceMat)) continue;
-            if (SlopeDeg > Def.MaxSlopeDeg) continue;
+            if (!Def.ValidSurfaces.Contains(SurfaceMat)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "Def_ValidSurfaces_Contains_SurfaceMat"); continue; }
+            if (SlopeDeg > Def.MaxSlopeDeg) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "SlopeDeg_Def_MaxSlopeDeg"); continue; }
 
             float Scale = 1.f;
-            if (!ShouldPlace(CC, lx, lz, Def, Scale)) continue;  // DECO-4
+            if (!ShouldPlace(CC, lx, lz, Def, Scale)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkApplied", "ShouldPlace_CC_lx_lz_Def_Scale"); continue; }
 
             // 裝飾放置在地表 tile 中心上方半格（地表頂面）
             FVector WorldPos = WorldScale::TileToWorld(wx, SurfaceY, wz, WorldH);
@@ -134,14 +135,14 @@ void UDecorationSubsystem::OnChunkApplied(FIntVector CC)
 
 bool UDecorationSubsystem::AddRuntimeDecoration(FName PropId, const FTransform& WorldTransform)
 {
-    if (!CachedVWA.IsValid()) return false;
+    if (!CachedVWA.IsValid()) { SC_EXIT(VoxelExit, "UDecorationSubsystem::AddRuntimeDecoration", "CachedVWA_IsValid"); return false; }
     FTileWorld3D* TW = CachedVWA->GetTileWorld();
-    if (!TW) return false;
+    if (!TW) { SC_EXIT(VoxelExit, "UDecorationSubsystem::AddRuntimeDecoration", "TW"); return false; }
     for (const FDecorationDef& Def : FDecorationRegistry::GetAll())
     {
-        if (Def.PropId != PropId) continue;
+        if (Def.PropId != PropId) { SC_EXIT(VoxelExit, "UDecorationSubsystem::AddRuntimeDecoration", "Def_PropId_PropId"); continue; }
         UInstancedStaticMeshComponent* ISMC = GetOrCreateISMC(Def);
-        if (!ISMC) return false;
+        if (!ISMC) { SC_EXIT(VoxelExit, "UDecorationSubsystem::AddRuntimeDecoration", "ISMC"); return false; }
         ISMC->AddInstance(WorldTransform);
         const FGridPos T = WorldScale::WorldToTile(WorldTransform.GetLocation(), TW->Height);
         const int32 S = WorldScale::ChunkSize;
@@ -158,7 +159,7 @@ bool UDecorationSubsystem::AddRuntimeDecoration(FName PropId, const FTransform& 
 
 void UDecorationSubsystem::OnChunkEvicted(FIntVector CC)
 {
-    if (!ChunkTransforms.Contains(CC)) return;
+    if (!ChunkTransforms.Contains(CC)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::OnChunkEvicted", "ChunkTransforms_Contains_CC"); return; }
     ChunkTransforms.Remove(CC);
     RebuildAllISMCs();
 }
@@ -171,16 +172,17 @@ UInstancedStaticMeshComponent* UDecorationSubsystem::GetOrCreateISMC(const FDeco
 {
     if (TObjectPtr<UInstancedStaticMeshComponent>* Existing = ISMCByProp.Find(Def.PropId))
     {
-        if (IsValid(*Existing)) return *Existing;
+        if (IsValid(*Existing)) { SC_EXIT(VoxelExit, "UDecorationSubsystem::GetOrCreateISMC", "IsValid_Existing"); return *Existing; }
         ISMCByProp.Remove(Def.PropId);  // 無效引用，重新建立
     }
 
-    if (!CachedVWA.IsValid()) return nullptr;
+    if (!CachedVWA.IsValid()) { SC_EXIT(VoxelExit, "UDecorationSubsystem::GetOrCreateISMC", "CachedVWA_IsValid"); return nullptr; }
 
     UStaticMesh* Mesh = Cast<UStaticMesh>(Def.MeshPath.TryLoad());
     if (!Mesh)
     {
         // 資產尚未匯入：靜默跳過，不影響其他裝飾
+        SC_EXIT(VoxelExit, "UDecorationSubsystem::GetOrCreateISMC", "Mesh");
         return nullptr;
     }
 
@@ -237,7 +239,7 @@ bool UDecorationSubsystem::ShouldPlace(FIntVector CC, int32 LX, int32 LZ,
     H = H * 1664525u + 1013904223u;
 
     const float F = float(H & 0xFFFFu) / 65535.f;  // 0..1
-    if (F >= Def.Density) return false;
+    if (F >= Def.Density) { SC_EXIT(VoxelExit, "UDecorationSubsystem::ShouldPlace", "F_Def_Density"); return false; }
 
     // Scale 也由 hash 確定性決定
     H = H * 1664525u + 1013904223u;

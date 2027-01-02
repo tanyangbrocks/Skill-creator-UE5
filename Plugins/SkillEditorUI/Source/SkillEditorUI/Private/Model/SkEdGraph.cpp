@@ -1,4 +1,5 @@
 #include "SkEdGraph.h"
+#include "DiagLog.h"
 
 #include <algorithm>
 
@@ -10,6 +11,7 @@ namespace SkEd
 		{
 			if (N.Id == Id)
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Id_Id");
 				return &N;
 			}
 		}
@@ -22,6 +24,7 @@ namespace SkEd
 		{
 			if (N.Id == Id)
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Id_Id");
 				return &N;
 			}
 		}
@@ -59,18 +62,22 @@ namespace SkEd
 	{
 		if (N.Kind == "Energy")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_Kind");
 			return { "Out", "Gate", "Modify" };
 		}
 		if (N.Kind == "Define")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_Kind");
 			return { "Body", "Gate", "Modify" };
 		}
 		if (N.Structure == "If")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_Structure");
 			return { "Then", "Else", "After" };
 		}
 		if (N.Structure == "Repeat")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_Structure");
 			return { "Body", "After" };
 		}
 		if (N.Structure == "Branch" || N.Structure == "Choice")
@@ -81,10 +88,12 @@ namespace SkEd
 				Result.push_back("Arm" + std::to_string(I));
 			}
 			Result.push_back("After");
+			SC_EXIT(SkEdExit, "檔案", "N_Structure_N_Structure");
 			return Result;
 		}
 		if (N.Structure == "Execute")
 		{
+			SC_EXIT(SkEdExit, "檔案", "N_Structure");
 			return { "After" };
 		}
 		return {};
@@ -120,6 +129,7 @@ namespace SkEd
 					{
 						*OutPort = Link.first;
 					}
+					SC_EXIT(SkEdExit, "檔案", "Link_second_Id");
 					return &N;
 				}
 			}
@@ -138,11 +148,13 @@ namespace SkEd
 			Stack.pop_back();
 			if (Seen.count(Current))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Seen_count_Current");
 				continue;
 			}
 			const Node* N = G.FindNode(Current);
 			if (!N)
 			{
+				SC_EXIT(SkEdExit, "檔案", "N");
 				continue;
 			}
 			Seen.insert(Current);
@@ -180,38 +192,46 @@ namespace SkEd
 	{
 		if (!Parent || !Child)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Parent_Child");
 			return "找不到節點";
 		}
 		if (Parent == Child)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Parent_Child");
 			return "不能連到自己";
 		}
 		const std::vector<std::string> Ports = PortsOf(*Parent);
 		if (std::find(Ports.begin(), Ports.end(), Port) == Ports.end())
 		{
+			SC_EXIT(SkEdExit, "檔案", "std_find_Ports_begin_Ports_end_Port_Ports_end");
 			return "這個節點沒有這個埠";
 		}
 		auto Existing = Parent->Ports.find(Port);
 		if (Existing != Parent->Ports.end() && Existing->second != Child->Id)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Existing_Parent_Ports_end_Existing_second_Child_Id");
 			return "這個埠已經接了一條線（先斷開再接）";
 		}
 		if (Child->Kind != "Structure")
 		{
+			SC_EXIT(SkEdExit, "檔案", "Child_Kind");
 			return "能量／定義圖騰不能被連入";
 		}
 		const bool bIsRequire = Child->Structure == "Require";
 		if ((Port == "Gate") != bIsRequire)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Port_bIsRequire");
 			return Port == "Gate" ? "門檻埠只能接「使用條件」" : "「使用條件」只能接在門檻埠";
 		}
 		const bool bIsModify = Child->Structure == "Modify";
 		if ((Port == "Modify") != bIsModify)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Port_bIsModify");
 			return Port == "Modify" ? "改造埠只能接「改造」圖騰" : "「改造」圖騰只能接在改造埠";
 		}
 		if (!bIgnoreExistingParent && Child->Id > 0 && ParentOf(G, Child->Id))
 		{
+			SC_EXIT(SkEdExit, "檔案", "bIgnoreExistingParent_Child_Id_0_ParentOf_G_Child_Id");
 			return "這個節點已經有上游了";
 		}
 		if (Parent->Id > 0 && Child->Id > 0)
@@ -221,6 +241,7 @@ namespace SkEd
 			{
 				if (Current == Child->Id)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Current_Child_Id");
 					return "會形成環";
 				}
 				const Node* Up = ParentOf(G, Current);
@@ -235,6 +256,7 @@ namespace SkEd
 		const CatalogMod* Def = Catalog.FindMod(M.Id);
 		if (!Def)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Def");
 			return 0;
 		}
 		int Base = Def->Ap;
@@ -247,7 +269,7 @@ namespace SkEd
 		}
 		for (const CatalogParam& P : Def->Params)   // 多參數：選單選項的額外成本（只算有生效的）
 		{
-			if (P.Kind != 0 || !ParamActive(*Def, M, P)) continue;
+			if (P.Kind != 0 || !ParamActive(*Def, M, P)) { SC_EXIT(SkEdExit, "檔案", "P_Kind_0_ParamActive_Def_M_P"); continue; }
 			const std::string Sel = ParamMenuValue(*Def, M, P);
 			for (const CatalogOption& Opt : P.Options) if (Opt.Value == Sel) Base += Opt.Ap;
 		}
@@ -265,15 +287,15 @@ namespace SkEd
 		{
 			for (const CatalogOption& Opt : P.Options) if (Opt.Value == It->second) return It->second;
 		}
-		if (!P.DefaultOption.empty()) return P.DefaultOption;
+		if (!P.DefaultOption.empty()) { SC_EXIT(SkEdExit, "檔案", "P_DefaultOption_empty"); return P.DefaultOption; }
 		return P.Options.empty() ? std::string() : P.Options.front().Value;
 	}
 
 	bool ParamActive(const CatalogMod& Def, const Mod& M, const CatalogParam& P)
 	{
-		if (P.ShowWhenKey.empty()) return true;
+		if (P.ShowWhenKey.empty()) { SC_EXIT(SkEdExit, "檔案", "P_ShowWhenKey_empty"); return true; }
 		for (const CatalogParam& Q : Def.Params)
-			if (Q.Key == P.ShowWhenKey) return ParamMenuValue(Def, M, Q) == P.ShowWhenValue;
+			if (Q.Key == P.ShowWhenKey) { SC_EXIT(SkEdExit, "檔案", "Q_Key_P_ShowWhenKey"); return ParamMenuValue(Def, M, Q) == P.ShowWhenValue; }
 		return true;
 	}
 
@@ -309,6 +331,7 @@ namespace SkEd
 		auto It = G.Contents.find(N.Id);
 		if (It == G.Contents.end())
 		{
+			SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end");
 			return 0;
 		}
 		const Content& C = It->second;
@@ -319,6 +342,7 @@ namespace SkEd
 			{
 				Total += ModAp(M, Catalog);
 			}
+			SC_EXIT(SkEdExit, "檔案", "N_Kind");
 			return Total;
 		}
 		if (N.Structure == "Execute")
@@ -328,6 +352,7 @@ namespace SkEd
 			{
 				Total += ActionAp(A, Catalog);
 			}
+			SC_EXIT(SkEdExit, "檔案", "N_Structure");
 			return Total;
 		}
 		return 0;
@@ -351,6 +376,7 @@ namespace SkEd
 	{
 		if (Index < MaxModColumns - 1)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Index_MaxModColumns_1");
 			return { Index + 1, 0 };
 		}
 		const int Rest = Index - (MaxModColumns - 1);
@@ -380,6 +406,7 @@ namespace SkEd
 		{
 			if (Cell.X >= 0)
 			{
+				SC_EXIT(SkEdExit, "檔案", "Cell_X_0");
 				continue;
 			}
 			std::pair<int, int> Pos;

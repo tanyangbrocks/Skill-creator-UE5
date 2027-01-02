@@ -1,4 +1,5 @@
 #include "SkillChant.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -14,7 +15,7 @@ namespace
     }
     bool IsLetterLike(TCHAR C)
     {
-        if (C < 0x80) return (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
+        if (C < 0x80) { SC_EXIT(SpellExit, "檔案", "C_0x80"); return (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z'); }
         return FChar::IsAlpha(C) && !IsIdeograph(C) && !IsKana(C) && !IsHangulBlock(C);
     }
     bool IsDigitLike(TCHAR C) { return C >= '0' && C <= '9'; }
@@ -30,8 +31,8 @@ namespace SkillChant
 {
     bool ModeFromEngraveId(const FName& Id, EMode& OutMode)
     {
-        if (Id == TEXT("yellow_chant_type")) { OutMode = EMode::Type;  return true; }
-        if (Id == TEXT("yellow_chant_voice")) { OutMode = EMode::Voice; return true; }
+        if (Id == TEXT("yellow_chant_type")) { SC_EXIT(SpellExit, "檔案", "Id_TEXT_yellow_chant_type"); OutMode = EMode::Type;  return true; }
+        if (Id == TEXT("yellow_chant_voice")) { SC_EXIT(SpellExit, "檔案", "Id_TEXT_yellow_chant_voice"); OutMode = EMode::Voice; return true; }
         return false;
     }
 
@@ -60,7 +61,7 @@ namespace SkillChant
     int32 PointsForTyped(const FString& Text)
     {
         const FString T = Text.TrimStartAndEnd();
-        if (T.IsEmpty()) return 0;
+        if (T.IsEmpty()) { SC_EXIT(SpellExit, "檔案", "T_IsEmpty"); return 0; }
         const float Units = (float)CountCjkUnits(T) * 0.5f + (float)CountOtherLetters(T) * 0.25f;
         return FMath::Max(1, FMath::CeilToInt(Units));
     }
@@ -72,7 +73,7 @@ namespace SkillChant
         FString Word;
         auto Flush = [&]()
         {
-            if (Word.IsEmpty()) return;
+            if (Word.IsEmpty()) { SC_EXIT(SpellExit, "檔案", "Word_IsEmpty"); return; }
             bool bLatin = false;
             for (int32 i = 0; i < Word.Len(); ++i) if (IsLatinScript(Word[i])) { bLatin = true; break; }
             if (bLatin)
@@ -112,19 +113,21 @@ namespace SkillChant
     bool Validate(EMode Mode, const FString& Text, FString& OutReason)
     {
         const FString T = Text.TrimStartAndEnd();
-        if (T.IsEmpty()) { OutReason = TEXT("還沒有輸入咒語內容"); return false; }
-        if (T.Len() > MaxChars) { OutReason = FString::Printf(TEXT("咒語太長（最多 %d 個字）"), MaxChars); return false; }
+        if (T.IsEmpty()) { SC_EXIT(SpellExit, "檔案", "T_IsEmpty"); OutReason = TEXT("還沒有輸入咒語內容"); return false; }
+        if (T.Len() > MaxChars) { SC_EXIT(SpellExit, "檔案", "T_Len_MaxChars"); OutReason = FString::Printf(TEXT("咒語太長（最多 %d 個字）"), MaxChars); return false; }
         int32 LetterCount = 0;
         for (int32 i = 0; i < T.Len(); ++i) if (IsLetterLike(T[i])) ++LetterCount;
         const bool bPronounceable = CountCjkUnits(T) > 0 || LetterCount > 0;
         if (Mode == EMode::Voice && !bPronounceable)
         {
             OutReason = TEXT("這個唸不出來：裡面沒有能發音的字（只有符號或數字）");
+            SC_EXIT(SpellExit, "檔案", "Mode_EMode_Voice_bPronounceable");
             return false;
         }
         if (Mode == EMode::Type && CountCjkUnits(T) + CountOtherLetters(T) == 0)
         {
             OutReason = TEXT("咒語裡至少要有一個字或字母");
+            SC_EXIT(SpellExit, "檔案", "Mode_EMode_Type_CountCjkUnits_T_CountOtherLetters_T_0");
             return false;
         }
         return true;
@@ -143,6 +146,7 @@ namespace SkillChant
             {
                 if (!bPrevSpace) Out.AppendChar(' ');
                 bPrevSpace = true;
+                SC_EXIT(SpellExit, "檔案", "FChar_IsWhitespace_C");
                 continue;
             }
             bPrevSpace = false;
@@ -161,13 +165,13 @@ namespace SkillChant
             for (int32 i = 0; i < N.Len(); ++i)
             {
                 const TCHAR C = N[i];
-                if (FChar::IsWhitespace(C)) continue;
+                if (FChar::IsWhitespace(C)) { SC_EXIT(SpellExit, "檔案", "FChar_IsWhitespace_C"); continue; }
                 if (IsLetterLike(C) || IsDigitLike(C) || IsIdeograph(C) || IsKana(C) || IsHangulBlock(C) || IsHighSurrogate(C) || C >= 0x80) Out.AppendChar(C);   // 標點（ASCII 符號）略過
             }
             return Out;
         };
         const FString A = Strip(Target), B = Strip(Heard);
-        if (A.IsEmpty() || B.IsEmpty()) return 0.f;
+        if (A.IsEmpty() || B.IsEmpty()) { SC_EXIT(SpellExit, "檔案", "A_IsEmpty_B_IsEmpty"); return 0.f; }
         // 編輯距離（Levenshtein）
         TArray<int32> Prev, Cur;
         Prev.SetNumUninitialized(B.Len() + 1);

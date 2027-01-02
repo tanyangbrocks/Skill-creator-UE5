@@ -1,4 +1,5 @@
 #include "USpellCircleWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
@@ -120,7 +121,7 @@ UWidget* USpellCircleWidget::WrapOrb(UButton* Btn, bool bPlus)
 {
     UTexture2D* TI = UiStyle::Tex(TEXT("A_v3_orb_flow"));
     UTexture2D* TR = UiStyle::Tex(TEXT("A_v3_orb_ring"));
-    if (!TI || !TR || !Btn) return Btn;
+    if (!TI || !TR || !Btn) { SC_EXIT(RuntimeExit, "USpellCircleWidget::WrapOrb", "TI_TR_Btn"); return Btn; }
     // GPT 規格：亮環核心直徑 480／畫布 600，控制項 260 → 美術畫布 260×600/480＝325，置中、外暈留在畫布內
     constexpr float Art = GCircleSizePx * 600.f / 480.f;
     // 按鈕本身改成透明（只負責點擊、懸停與文字）；懸停時用淡淡的亮面提示

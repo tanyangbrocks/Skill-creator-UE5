@@ -27,6 +27,8 @@ public:
 
     // 命中敵人回調（ICombatant*；由 USpellCaster 設定，玩家技能用）
     TFunction<void(ICombatant*, FGridPos)> OnHitEnemy;
+    // 命中地形回調（2027-01-02）：撞上實心格消失時呼叫一次（反彈不算）。由 USpellCaster 設定，把「命中點＋元素」「命中點＋爆破請求」交給世界與地形破壞系統；投射物本身不負責燃燒或破壞
+    TFunction<void(FGridPos)> OnHitTerrain;
     // 穿透（刻印〔穿透〕，2026-12-27）：還能再穿過幾個敵人；> 0 時命中後不消失、數字減一。已穿過的敵人在身體離開前不會重複命中。
     int32 PierceRemaining = 0;
     TSet<TWeakObjectPtr<AActor>> PiercedActors;

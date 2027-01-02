@@ -1,4 +1,5 @@
 #include "UGfxAdvancedWidget.h"
+#include "DiagLog.h"
 #include "SkillGraphicsSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -23,10 +24,10 @@ namespace
 
 UGfxAdvancedWidget* UGfxAdvancedWidget::Open(APlayerController* PC, TFunction<void()> OnClosed)
 {
-    if (GOpen.IsValid()) { GOpen->OnCloseClicked(); return nullptr; }
-    if (!PC) return nullptr;
+    if (GOpen.IsValid()) { SC_EXIT(RuntimeExit, "UGfxAdvancedWidget::Open", "GOpen_IsValid"); GOpen->OnCloseClicked(); return nullptr; }
+    if (!PC) { SC_EXIT(RuntimeExit, "UGfxAdvancedWidget::Open", "PC"); return nullptr; }
     UGfxAdvancedWidget* W = CreateWidget<UGfxAdvancedWidget>(PC, UGfxAdvancedWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_EXIT(RuntimeExit, "UGfxAdvancedWidget::Open", "W"); return nullptr; }
     W->ClosedCb = MoveTemp(OnClosed);
     W->AddToViewport(10000);   // 比設定全版介面高
     W->SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
@@ -123,11 +124,11 @@ void UGfxAdvancedWidget::Refresh()
 
 void UGfxAdvancedWidget::OnAnyToggled(bool)
 {
-    if (bSyncing) return;
+    if (bSyncing) { SC_EXIT(RuntimeExit, "UGfxAdvancedWidget::OnAnyToggled", "bSyncing"); return; }
     FSkillGraphics::FState S = FSkillGraphics::Load();
     for (const FRow& R : Rows)
     {
-        if (!R.Check) continue;
+        if (!R.Check) { SC_EXIT(RuntimeExit, "UGfxAdvancedWidget::OnAnyToggled", "R_Check"); continue; }
         const bool bOn = R.Check->IsChecked();
         if (bOn != FSkillGraphics::AdvGet(S, R.Id)) FSkillGraphics::AdvSet(S, R.Id, bOn);
     }

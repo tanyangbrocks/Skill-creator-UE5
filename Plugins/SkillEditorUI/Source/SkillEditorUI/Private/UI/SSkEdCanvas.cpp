@@ -52,6 +52,7 @@ namespace
 			const FString Name = SkEd::ToFString(Def ? Def->Name : F.Action.Id);
 			const float TextW = static_cast<float>(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Name, FCoreStyle::GetDefaultFontStyle("Regular", 12)).X);
 			const bool bOpt = Def && !Def->Options.empty();
+			SC_EXIT(SkEdExit, "檔案", "F_Type");
 			return FVector2D(16.f + 34.f + (bOpt ? 30.f : 0.f) + TextW + 10.f, 46.f);
 		}
 		const SkEd::CatalogMod* Def = Cat.FindMod(F.Modifier.Id);
@@ -77,6 +78,7 @@ namespace
 				const float T = Len > 0.f ? std::min(1.f, Distance / Len) : 0.f;
 				OutPos = { Points[I].X + Dx * T, Points[I].Y + Dy * T };
 				OutDir = { Dx, Dy };
+				SC_EXIT(SkEdExit, "檔案", "Distance_Len_I_2_Points_size");
 				return;
 			}
 			Distance -= Len;
@@ -117,7 +119,7 @@ namespace
 		while (D < L - 6.f)
 		{
 			D += 7.f + Rng.Next() * 13.f;
-			if (D >= L - 3.f) break;
+			if (D >= L - 3.f) { SC_EXIT(SkEdExit, "檔案", "D_L_3_f"); break; }
 			SkEd::Vec2 P, Dir;
 			PointAlong(Pts, D, P, Dir);
 			const float Len = std::max(0.0001f, std::hypot(Dir.X, Dir.Y));
@@ -217,6 +219,7 @@ void SSkEdCanvas::FitViewIfPending() const
 {
 	if (!bPendingFit || !Doc.IsValid() || LastSize.X < 200.0 || LastSize.Y < 200.0 || Doc->Graph.Nodes.empty())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::FitViewIfPending", "bPendingFit_Doc_IsValid_LastSize_X_200_0_LastSize_Y_200_");
 		return;
 	}
 	bPendingFit = false;
@@ -250,6 +253,7 @@ void SSkEdCanvas::SyncNodeWidgets()
 {
 	if (!Doc.IsValid() || !NodeLayer.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::SyncNodeWidgets", "Doc_IsValid_NodeLayer_IsValid");
 		return;
 	}
 	std::set<int> Present;
@@ -320,6 +324,7 @@ void SSkEdCanvas::SyncNodeWidgets()
 			if (TSharedPtr<SSkEdFloat>* Existing = FloatWidgets.Find(Fid))
 			{
 				(*Existing)->Sync();
+				SC_EXIT(SkEdExit, "SSkEdCanvas::SyncNodeWidgets", "TSharedPtr_SSkEdFloat_Existing_FloatWidgets_Find_Fid");
 				continue;
 			}
 			TSharedRef<SSkEdFloat> W = SNew(SSkEdFloat).Document(Doc).FloatId(Fid);
@@ -348,11 +353,13 @@ void SSkEdCanvas::MeasureNodes()
 		const TSharedPtr<SSkEdNode>* W = NodeWidgets.Find(N.Id);
 		if (!W || !W->IsValid())
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::MeasureNodes", "W_W_IsValid");
 			continue;
 		}
 		const FVector2D S = (*W)->GetDesiredSize();
 		if (S.X < 20.0 || S.Y < 20.0)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::MeasureNodes", "S_X_20_0_S_Y_20_0");
 			continue;   // 還沒排版過
 		}
 		if (FMath::Abs(N.W - static_cast<float>(S.X)) > 0.5f || FMath::Abs(N.H - static_cast<float>(S.Y)) > 0.5f)
@@ -376,6 +383,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 		const double* Started = Doc->SpawnTimes.Find(Entry.Key);
 		if (!N || !Started)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::ApplySpawnPoses", "N_Started");
 			continue;
 		}
 		const float T = static_cast<float>((Now - *Started) / SkEd::SpawnDuration);
@@ -387,6 +395,7 @@ void SSkEdCanvas::ApplySpawnPoses(double Now)
 				Entry.Value->SetRenderOpacity(1.f);
 				SpawnApplied.Remove(Entry.Key);
 			}
+			SC_EXIT(SkEdExit, "SSkEdCanvas::ApplySpawnPoses", "T_1_f");
 			continue;
 		}
 		float Pivot = 0.5f;
@@ -406,6 +415,7 @@ SSkEdNode* SSkEdCanvas::NodeWidgetAt(const FVector2D& ScreenPos) const
 		const TSharedPtr<SSkEdNode>* W = NodeWidgets.Find(Doc->Graph.Nodes[static_cast<size_t>(I)].Id);
 		if (W && W->IsValid() && (*W)->GetCachedGeometry().IsUnderLocation(ScreenPos))
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::NodeWidgetAt", "W_W_IsValid_W_GetCachedGeometry_IsUnderLocation_ScreenPo");
 			return W->Get();
 		}
 	}
@@ -419,6 +429,7 @@ void SSkEdCanvas::SpawnSparks(int32 NodeId, bool bPower)
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::SpawnSparks", "N");
 		return;
 	}
 	const auto Chain = Doc->ChainColor.find(NodeId);
@@ -493,6 +504,7 @@ EActiveTimerReturnType SSkEdCanvas::AnimTick(double, float)
 {
 	if (!Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::AnimTick", "Doc_IsValid");
 		return EActiveTimerReturnType::Continue;
 	}
 	if ((bTotemDragging || bTotemFailed) && !FSlateApplication::Get().IsDragDropping())
@@ -539,11 +551,13 @@ EActiveTimerReturnType SSkEdCanvas::AnimTick(double, float)
 		P.Life += Dt;
 		if (P.Life < 0.f)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::AnimTick", "P_Life_0_f");
 			continue;
 		}
 		if (P.Life > P.Max)
 		{
 			Particles.RemoveAtSwap(I);
+			SC_EXIT(SkEdExit, "SSkEdCanvas::AnimTick", "P_Life_P_Max");
 			continue;
 		}
 		P.Vel.Y += P.Gravity * Dt;
@@ -581,6 +595,7 @@ int32 SSkEdCanvas::HitFloating(SkEd::Vec2 World) const
 		}
 		if (World.X >= F.X && World.X <= F.X + Sz.X && World.Y >= F.Y && World.Y <= F.Y + Sz.Y)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::HitFloating", "World_X_F_X_World_X_F_X_Sz_X_World_Y_F_Y_World_Y_F_Y_Sz_");
 			return F.Id;
 		}
 	}
@@ -593,6 +608,7 @@ bool SSkEdCanvas::PlaceNode(const std::string& Kind, const std::string& Structur
 	if (!Doc->Report(Result))
 	{
 		Doc->Touch();
+		SC_EXIT(SkEdExit, "SSkEdCanvas::PlaceNode", "Doc_Report_Result");
 		return false;
 	}
 	if (SkEd::Node* N = Doc->Graph.FindNode(Result.Id))
@@ -685,7 +701,7 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 	{
 		auto FullWidth = [&](const FSlateBrush* B, float Y, float Alpha, bool bFlip)
 		{
-			if (!B) { return; }
+			if (!B) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintBackdrop", "B"); return; }
 			const float Hh = W / FMath::Max(0.1f, SkEdUI::BrushAspect(B));
 			if (bFlip) { P.RotatedImage(FVector2D(W * 0.5f, Y + Hh * 0.5f), FVector2D(W, Hh), 3.14159265f, B, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
 			else { P.Image(FVector2D(0.0, Y), FVector2D(W, Hh), B, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
@@ -747,7 +763,7 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 		}
 		for (const FGeo& G : Geos)
 		{
-			if (bR5Geo) { break; }
+			if (bR5Geo) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintBackdrop", "bR5Geo"); break; }
 			if (const FSlateBrush* B = SkEdUI::StylePart(G.Key))
 			{
 				const float Asp = FMath::Max(0.1f, SkEdUI::BrushAspect(B));
@@ -769,6 +785,7 @@ void SSkEdCanvas::PaintBackdrop(FPainter& P, float W, float H, float TimeSec) co
 		const SkEd::EmberState E = SkEd::EmberAt(I, TimeSec, W, H);
 		if (E.Alpha <= 0.01f || E.Y < -20.f || E.Y > H + 20.f || E.X > W + 20.f)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::PaintBackdrop", "E_Alpha_0_01f_E_Y_20_f_E_Y_H_20_f_E_X_W_20_f");
 			continue;
 		}
 		const FVector2D Pos(E.X, E.Y);
@@ -830,7 +847,7 @@ void SSkEdCanvas::PaintLinks(FPainter& P, float TimeSec) const
 	// 外暈
 	for (size_t I = 0; I < All.size(); ++I)
 	{
-		if (PolylineLength(All[I]) < 2.f) continue;
+		if (PolylineLength(All[I]) < 2.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "PolylineLength_All_I_2_f"); continue; }
 		P.Lines(ToArray(Jags[I].A), Rgb(Cols[I], 0.5f * Jags[I].Fl), 15.f * Z);
 	}
 	// 連線雷射材質 M_UI_LinkBeam（筆直雷射、流動脈衝、短電弧、兩端亮點）：每段線一個獨立 MID（參數在繪製時才讀，不能共用同一個）
@@ -844,10 +861,10 @@ void SSkEdCanvas::PaintLinks(FPainter& P, float TimeSec) const
 				const SkEd::Vec2 A = All[I][K], B = All[I][K + 1];
 				const float Dx = static_cast<float>(B.X - A.X), Dy = static_cast<float>(B.Y - A.Y);
 				const float Len = std::hypot(Dx, Dy);
-				if (Len < 4.f) continue;
+				if (Len < 4.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "Len_4_f"); continue; }
 				if (BeamIdx >= BeamPool.Num()) BeamPool.Add(MakeShared<SkEdUI::FSkEdMatBrush>());
 				SkEdUI::FSkEdMatBrush& M = *BeamPool[BeamIdx++];
-				if (!M.Init(TEXT("/Game/VFX/M_UI_LinkBeam.M_UI_LinkBeam"))) { break; }
+				if (!M.Init(TEXT("/Game/VFX/M_UI_LinkBeam.M_UI_LinkBeam"))) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "M_Init_TEXT_Game_VFX_M_UI_LinkBeam_M_UI_LinkBeam"); break; }
 				const float Wd = 34.f * Z;
 				M.Scalar(TEXT("Aspect"), Len / (Wd * 0.5f));
 				M.Scalar(TEXT("Speed"), 1.f);
@@ -861,14 +878,14 @@ void SSkEdCanvas::PaintLinks(FPainter& P, float TimeSec) const
 	// 底線與核心
 	for (size_t I = 0; I < All.size(); ++I)
 	{
-		if (PolylineLength(All[I]) < 2.f) continue;
+		if (PolylineLength(All[I]) < 2.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "PolylineLength_All_I_2_f"); continue; }
 		P.Lines(ToArray(All[I]), Rgb(Cols[I], 0.35f), 3.f * Z);
 		P.Lines(ToArray(Jags[I].A), Rgb(Cols[I], Jags[I].Fl), 5.5f * Z);
 	}
 	P.Next();
 	for (size_t I = 0; I < All.size(); ++I)
 	{
-		if (PolylineLength(All[I]) < 2.f) continue;
+		if (PolylineLength(All[I]) < 2.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "PolylineLength_All_I_2_f"); continue; }
 		P.Lines(ToArray(Jags[I].B), Rgb(0xFFFFFF, Jags[I].Fl), 2.3f * Z);
 	}
 	P.Next();
@@ -876,7 +893,7 @@ void SSkEdCanvas::PaintLinks(FPainter& P, float TimeSec) const
 	for (size_t I = 0; I < All.size(); ++I)
 	{
 		const float L = PolylineLength(All[I]);
-		if (L < 2.f) continue;
+		if (L < 2.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintLinks", "L_2_f"); continue; }
 		FRng Rng(Bucket * 31337u + static_cast<uint32>(I) * 977u + 5u);
 		const int Forks = Rng.Next() < 0.5f ? 1 : (Rng.Next() < 0.5f ? 2 : 0);
 		for (int F = 0; F < Forks && Jags[I].A.size() > 2; ++F)
@@ -943,6 +960,7 @@ void SSkEdCanvas::PaintPorts(FPainter& P) const
 				P.Disc(ToD(C), R + 5.f * Z, bUsed ? Rgb(0xFFD264, 0.22f) : Rgb(0x6EAAFF, 0.22f));
 				P.Disc(ToD(C), R, bUsed ? Rgb(0xD9A93A) : Rgb(0x3C6EC8));
 				P.Disc(ToD(C) - FVector2D(R * 0.25, R * 0.3), R * 0.6f, bUsed ? Rgb(0xFFF3C4, 0.8f) : Rgb(0xBCD6FF, 0.8f));
+				SC_EXIT(SkEdExit, "SSkEdCanvas::PaintPorts", "SkEd_IsMainPort_N_Port");
 				continue;
 			}
 			const SkEd::Vec2 C = V({ N.X + N.W + PortGap + PortRadius, N.Y + SkEd::PortRowCenter(N, Port) });
@@ -1022,11 +1040,13 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 			const float Age = static_cast<float>(NowT - Sp.Value);
 			if (Age < 0.f || Age > SkEd::RingDuration + SkEd::RingDelay + 0.05f)
 			{
+				SC_EXIT(SkEdExit, "SSkEdCanvas::PaintOverlay", "Age_0_f_Age_SkEd_RingDuration_SkEd_RingDelay_0_05f");
 				continue;
 			}
 			const SkEd::Node* Nn = G.FindNode(Sp.Key);
 			if (!Nn)
 			{
+				SC_EXIT(SkEdExit, "SSkEdCanvas::PaintOverlay", "Nn");
 				continue;
 			}
 			const FVector2D Tl = ToD(V({ Nn->X, Nn->Y }));
@@ -1037,6 +1057,7 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 				const SkEd::RingState S = SkEd::RingAt(Age, R);
 				if (!S.bVisible)
 				{
+					SC_EXIT(SkEdExit, "SSkEdCanvas::PaintOverlay", "S_bVisible");
 					continue;
 				}
 				const FVector2D Sc = Sz * S.Scale;
@@ -1113,6 +1134,7 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 	{
 		if (Pt.Life < 0.f)
 		{
+			SC_EXIT(SkEdExit, "SSkEdCanvas::PaintOverlay", "Pt_Life_0_f");
 			continue;
 		}
 		const float T = Pt.Life / Pt.Max;
@@ -1144,7 +1166,7 @@ void SSkEdCanvas::PaintOverlay(FPainter& P, const FGeometry& Geo) const
 		for (int S = 0; S < 8; ++S)   // 虛線外框：每邊交錯的短線
 		{
 			const float O = 4.f + S * 8.f;
-			if (O + 4.f > TrashSizePx - 4.f) break;
+			if (O + 4.f > TrashSizePx - 4.f) { SC_EXIT(SkEdExit, "SSkEdCanvas::PaintOverlay", "O_4_f_TrashSizePx_4_f"); break; }
 			P.Rect(Tp + FVector2D(O, 0.0), FVector2D(4.0, 2.0), Rgb(Edge));
 			P.Rect(Tp + FVector2D(O, Ts.Y - 2.0), FVector2D(4.0, 2.0), Rgb(Edge));
 			P.Rect(Tp + FVector2D(0.0, O), FVector2D(2.0, 4.0), Rgb(Edge));
@@ -1169,6 +1191,7 @@ int32 SSkEdCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	FitViewIfPending();
 	if (!Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnPaint", "Doc_IsValid");
 		return LayerId;
 	}
 	const ESlateDrawEffect Effect = ShouldBeEnabled(bParentEnabled) ? ESlateDrawEffect::None : ESlateDrawEffect::DisabledEffect;
@@ -1193,6 +1216,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 {
 	if (!Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "Doc_IsValid");
 		return FReply::Unhandled();
 	}
 	const FKey Button = MouseEvent.GetEffectingButton();
@@ -1205,10 +1229,12 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 		DragStartCursor = Cursor;
 		DragStartCamera = Camera;
 		bDragMoved = true;
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "Button_EKeys_MiddleMouseButton_Button_EKeys_LeftMouseBut");
 		return FReply::Handled().CaptureMouse(SharedThis(this)).SetUserFocus(SharedThis(this), EFocusCause::Mouse);
 	}
 	if (Button != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "Button_EKeys_LeftMouseButton");
 		return FReply::Unhandled();
 	}
 	DragStartCursor = Cursor;
@@ -1222,6 +1248,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 	{
 		Drag = EDrag::Trash;
 		TrashPressTime = FSkEdDocument::Now();
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "IsOverTrash_Cursor");
 		return FReply::Handled().CaptureMouse(SharedThis(this));
 	}
 	// 2. 懸空刻印：開始拖放
@@ -1230,6 +1257,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 	{
 		PressedFloat = Float;
 		Drag = EDrag::FloatPress;
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "Float_0");
 		return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
 	}
 	// 3. 接孔：已連接＝斷線；沒連接＝開始拉線
@@ -1249,6 +1277,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 				{
 					PortNode = N.Id;
 					PortName = Port;
+					SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "std_hypot_World_X_C_X_World_Y_C_Y_R");
 					break;
 				}
 			}
@@ -1262,6 +1291,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 				Doc->Relayout();
 				Doc->Commit();
 				Doc->PushToast(TEXT("已斷線"));
+				SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "Owner_Owner_Ports_count_PortName_0");
 				return FReply::Handled();
 			}
 			Drag = EDrag::Link;
@@ -1270,6 +1300,7 @@ FReply SSkEdCanvas::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 			LinkCursorWorld = World;
 			Doc->SelectedNode = PortNode;
 			Doc->Touch();
+			SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonDown", "PortNode_0");
 			return FReply::Handled().CaptureMouse(SharedThis(this)).SetUserFocus(SharedThis(this), EFocusCause::Mouse);
 		}
 	}
@@ -1321,7 +1352,7 @@ FReply SSkEdCanvas::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent
 		{
 			for (const std::string& Port : SkEd::PortsOf(N))
 			{
-				if (SkEd::IsMainPort(N, Port)) continue;
+				if (SkEd::IsMainPort(N, Port)) { SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseMove", "SkEd_IsMainPort_N_Port"); continue; }
 				const SkEd::Vec2 C = V({ N.X + N.W + PortGap + PortRadius, N.Y + SkEd::PortRowCenter(N, Port) });
 				const float Dx = Cur.X - C.X, Dy = Cur.Y - C.Y;
 				if (Dx * Dx + Dy * Dy <= (PortRadius * Camera.Zoom + 3.f) * (PortRadius * Camera.Zoom + 3.f)) { HN = N.Id; HP = Port; }
@@ -1335,6 +1366,7 @@ FReply SSkEdCanvas::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent
 	}
 	if (Drag == EDrag::None || Drag == EDrag::FloatPress || !HasMouseCapture() || !Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseMove", "Drag_EDrag_None_Drag_EDrag_FloatPress_HasMouseCapture_Do");
 		return FReply::Unhandled();
 	}
 	const SkEd::Vec2 Cursor = CursorInView(MyGeometry, MouseEvent);
@@ -1383,6 +1415,7 @@ void SSkEdCanvas::CancelTotemDrag()
 	bTotemFailed = false;
 	if (!bTotemDragging)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::CancelTotemDrag", "bTotemDragging");
 		return;
 	}
 	bTotemDragging = false;
@@ -1409,6 +1442,7 @@ void SSkEdCanvas::ApplyNodeDrop(SkEd::Vec2 CursorView, bool bFromPalette)
 		Doc->SelectedNode = 0;
 		Doc->Touch();
 		Doc->PushToast(TEXT("已取消"));
+		SC_EXIT(SkEdExit, "SSkEdCanvas::ApplyNodeDrop", "bFromPalette_IsOverTrash_CursorView");
 		return;
 	}
 	if (IsOverTrash(CursorView))
@@ -1417,6 +1451,7 @@ void SSkEdCanvas::ApplyNodeDrop(SkEd::Vec2 CursorView, bool bFromPalette)
 		Doc->SelectedNode = 0;
 		Doc->Commit();
 		Doc->PushToast(FString::Printf(TEXT("已刪除 %d 個節點"), static_cast<int32>(Removed.size())));
+		SC_EXIT(SkEdExit, "SSkEdCanvas::ApplyNodeDrop", "IsOverTrash_CursorView");
 		return;
 	}
 	if (Magnet.bFound)
@@ -1447,11 +1482,13 @@ FReply SSkEdCanvas::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerE
 {
 	if (Drag == EDrag::None)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonUp", "Drag_EDrag_None");
 		return FReply::Unhandled();
 	}
 	const FKey Button = MouseEvent.GetEffectingButton();
 	if (Button != EKeys::LeftMouseButton && !(Drag == EDrag::Pan && Button == EKeys::MiddleMouseButton))
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonUp", "Button_EKeys_LeftMouseButton_Drag_EDrag_Pan_Button_EKeys");
 		return FReply::Unhandled();
 	}
 	const EDrag Finished = Drag;
@@ -1461,6 +1498,7 @@ FReply SSkEdCanvas::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerE
 	if (Finished == EDrag::FloatPress)
 	{
 		PressedFloat = 0;
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseButtonUp", "Finished_EDrag_FloatPress");
 		return FReply::Handled();
 	}
 	if (Doc.IsValid())
@@ -1515,6 +1553,7 @@ FReply SSkEdCanvas::OnMouseWheel(const FGeometry& MyGeometry, const FPointerEven
 	const float Wheel = MouseEvent.GetWheelDelta();
 	if (Wheel == 0.f)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnMouseWheel", "Wheel_0_f");
 		return FReply::Unhandled();
 	}
 	Camera = SkEd::ZoomAt(Camera, CursorInView(MyGeometry, MouseEvent), Wheel > 0.f);
@@ -1528,11 +1567,13 @@ FReply SSkEdCanvas::OnDragDetected(const FGeometry& MyGeometry, const FPointerEv
 {
 	if (Drag != EDrag::FloatPress || PressedFloat == 0 || !Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDragDetected", "Drag_EDrag_FloatPress_PressedFloat_0_Doc_IsValid");
 		return FReply::Unhandled();
 	}
 	SkEd::Floating* F = SkEd::FindFloating(Doc->Graph, PressedFloat);
 	if (!F)
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDragDetected", "F");
 		return FReply::Unhandled();
 	}
 	std::string Name = F->Type == 'a' ? F->Action.Id : F->Modifier.Id;
@@ -1549,6 +1590,7 @@ bool SSkEdCanvas::EngravingOpTarget(const FSkEdDragOp& Op, const FVector2D& Scre
 	OutNode = nullptr;
 	if (!Op.IsEngraving())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::EngravingOpTarget", "Op_IsEngraving");
 		return false;
 	}
 	bool bAction = Op.DragType == FSkEdDragOp::EType::Action || Op.DragType == FSkEdDragOp::EType::PlacedAction;
@@ -1560,6 +1602,7 @@ bool SSkEdCanvas::EngravingOpTarget(const FSkEdDragOp& Op, const FVector2D& Scre
 	SSkEdNode* N = NodeWidgetAt(ScreenPos);
 	if (!N || !N->GapAt(ScreenPos, bAction, OutFlat, OutLineStart, OutLineWidth))
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::EngravingOpTarget", "N_N_GapAt_ScreenPos_bAction_OutFlat_OutLineStart_OutLine");
 		return false;
 	}
 	OutNode = N;
@@ -1571,6 +1614,7 @@ FReply SSkEdCanvas::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent
 	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
 	if (!Op.IsValid() || !Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDragOver", "Op_IsValid_Doc_IsValid");
 		return FReply::Unhandled();
 	}
 	const FVector2D Local = MyGeometry.AbsoluteToLocal(DragDropEvent.GetScreenSpacePosition());
@@ -1587,6 +1631,7 @@ FReply SSkEdCanvas::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent
 			{
 				bTotemFailed = true;
 				Doc->Touch();
+				SC_EXIT(SkEdExit, "SSkEdCanvas::OnDragOver", "Doc_Report_Result");
 				return FReply::Handled();
 			}
 			if (SkEd::Node* NewNode = Doc->Graph.FindNode(Result.Id))
@@ -1607,6 +1652,7 @@ FReply SSkEdCanvas::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent
 			}
 			Invalidate(EInvalidateWidgetReason::Paint);
 		}
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDragOver", "Op_DragType_FSkEdDragOp_EType_Totem");
 		return FReply::Handled();
 	}
 	SSkEdNode* T = nullptr;
@@ -1656,6 +1702,7 @@ bool SSkEdCanvas::DeleteDraggedEngraving(const FSkEdDragOp& Op)
 	}
 	else
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::DeleteDraggedEngraving", "else");
 		return false;
 	}
 	Doc->Commit();
@@ -1674,6 +1721,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 		{
 			DeleteDraggedEngraving(Op);
 		}
+		SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "IsOverTrash_View");
 		return;
 	}
 	SSkEdNode* T = nullptr;
@@ -1687,7 +1735,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 		if (bPlaced)
 		{
 			const auto Src = G.Contents.find(Op.NodeId);
-			if (Src == G.Contents.end()) { return; }
+			if (Src == G.Contents.end()) { SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "Src_G_Contents_end"); return; }
 			const SkEd::Content& C = Src->second;
 			int32 ActionFlat = static_cast<int32>(C.Mods.size());
 			for (int32 K = 0; K < Op.ActionIndex && K < static_cast<int32>(C.Actions.size()); ++K)
@@ -1710,7 +1758,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 		else if (bFloat)
 		{
 			SkEd::Floating* F = SkEd::FindFloating(G, Op.FloatId);
-			if (!F) { return; }
+			if (!F) { SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "F"); return; }
 			const SkEd::Floating Copy = *F;
 			R = Copy.Type == 'a' ? SkEd::InsertAction(G, Dst, Copy.Action, Flat, Doc->Catalog) : SkEd::InsertMod(G, Dst, Copy.Modifier, Flat, Doc->Catalog);
 			if (R.bOk) SkEd::RemoveFloating(G, Op.FloatId);
@@ -1733,6 +1781,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 			++Doc->Revision;
 			Doc->Touch();
 		}
+		SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "EngravingOpTarget_Op_Event_GetScreenSpacePosition_T_Flat");
 		return;
 	}
 	// 沒放在可收的節點上：空白處＝懸空；其他＝提示
@@ -1741,6 +1790,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 		const bool bIsAction = Op.DragType == FSkEdDragOp::EType::Action || Op.DragType == FSkEdDragOp::EType::PlacedAction;
 		Doc->PushToast(bIsAction ? TEXT("動作與流程刻印要拖進「執行」節點的縫隙") : TEXT("修飾刻印要拖進「執行」或「能量圖騰」節點的縫隙"));
 		(void)Other;
+		SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "SSkEdNode_Other_NodeWidgetAt_Event_GetScreenSpacePositio");
 		return;
 	}
 	const float Fx = World.X - 16.f, Fy = World.Y - 16.f;
@@ -1751,11 +1801,11 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 	else if (bPlaced)
 	{
 		const auto Src = G.Contents.find(Op.NodeId);
-		if (Src == G.Contents.end()) { return; }
+		if (Src == G.Contents.end()) { SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "Src_G_Contents_end"); return; }
 		SkEd::Content& C = Src->second;
 		if (Op.DragType == FSkEdDragOp::EType::PlacedAction)
 		{
-			if (Op.ActionIndex < 0 || Op.ActionIndex >= static_cast<int32>(C.Actions.size())) { return; }
+			if (Op.ActionIndex < 0 || Op.ActionIndex >= static_cast<int32>(C.Actions.size())) { SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "Op_ActionIndex_0_Op_ActionIndex_static_cast_int32_C_Acti"); return; }
 			const SkEd::Act Copy = C.Actions[static_cast<size_t>(Op.ActionIndex)];
 			SkEd::RemoveActionAt(G, Op.NodeId, Op.ActionIndex);
 			SkEd::AddFloatingAction(G, Copy, Fx, Fy);
@@ -1763,7 +1813,7 @@ void SSkEdCanvas::DropEngraving(const FSkEdDragOp& Op, const FDragDropEvent& Eve
 		else
 		{
 			std::vector<SkEd::Mod>* L = Op.ActionIndex < 0 ? &C.Mods : (Op.ActionIndex < static_cast<int32>(C.Actions.size()) ? &C.Actions[static_cast<size_t>(Op.ActionIndex)].Mods : nullptr);
-			if (!L || Op.ModIndex < 0 || Op.ModIndex >= static_cast<int32>(L->size())) { return; }
+			if (!L || Op.ModIndex < 0 || Op.ModIndex >= static_cast<int32>(L->size())) { SC_EXIT(SkEdExit, "SSkEdCanvas::DropEngraving", "L_Op_ModIndex_0_Op_ModIndex_static_cast_int32_L_size"); return; }
 			const SkEd::Mod Copy = (*L)[static_cast<size_t>(Op.ModIndex)];
 			SkEd::RemoveModAt(G, Op.NodeId, Op.ActionIndex, Op.ModIndex);
 			SkEd::AddFloatingMod(G, Copy, Fx, Fy);
@@ -1791,6 +1841,7 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 	}
 	if (!Op.IsValid() || !Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDrop", "Op_IsValid_Doc_IsValid");
 		return FReply::Unhandled();
 	}
 	const FVector2D Local = MyGeometry.AbsoluteToLocal(DragDropEvent.GetScreenSpacePosition());
@@ -1805,14 +1856,17 @@ FReply SSkEdCanvas::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Dr
 			DragRoot = 0;
 			DragChain.clear();
 			Magnet = SkEd::MagnetResult();
+			SC_EXIT(SkEdExit, "SSkEdCanvas::OnDrop", "bTotemDragging");
 			return FReply::Handled();
 		}
 		PlaceNode(Op->Kind, Op->Structure, { World.X - (SkEd::NodeMinWidth + 40.f) * 0.5f, World.Y - 20.f });
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDrop", "Op_DragType_FSkEdDragOp_EType_Totem");
 		return FReply::Handled();
 	}
 	if (Op->DragType == FSkEdDragOp::EType::Calc)
 	{
 		Doc->PushToast(TEXT("運算刻印要拖進條件欄位的插槽"));
+		SC_EXIT(SkEdExit, "SSkEdCanvas::OnDrop", "Op_DragType_FSkEdDragOp_EType_Calc");
 		return FReply::Handled();
 	}
 	DropEngraving(*Op, DragDropEvent, View, World);

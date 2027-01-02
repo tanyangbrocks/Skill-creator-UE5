@@ -1,4 +1,5 @@
 #include "GripData.h"
+#include "DiagLog.h"
 
 namespace Grip
 {
@@ -107,10 +108,10 @@ namespace Grip
     const FGripDef& ForItem(const FItemData& Item)
     {
         for (EWeaponCategory C : Item.WeaponCategories)
-            if (C != EWeaponCategory::None) return ForClass(ClassIdOf(C));
+            if (C != EWeaponCategory::None) { SC_EXIT(CoreExit, "檔案", "C_EWeaponCategory_None"); return ForClass(ClassIdOf(C)); }
         const FName T = ClassIdOf(Item.ToolCategory);
-        if (!T.IsNone()) return ForClass(T);
-        if (Item.bIsConsumable || Item.bIsFood || Item.bIsPotion) return ForClass(TEXT("consumable"));
+        if (!T.IsNone()) { SC_EXIT(CoreExit, "檔案", "T_IsNone"); return ForClass(T); }
+        if (Item.bIsConsumable || Item.bIsFood || Item.bIsPotion) { SC_EXIT(CoreExit, "檔案", "Item_bIsConsumable_Item_bIsFood_Item_bIsPotion"); return ForClass(TEXT("consumable")); }
         return ForClass(TEXT("default"));
     }
 }

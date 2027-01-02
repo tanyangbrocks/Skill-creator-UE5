@@ -201,30 +201,30 @@ void ASkillCreatorCharacter::BeginPlay()
             {
                 const FVector P = GetActorLocation();
                 const float R = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
-                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs Player=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 Radius=%.0f公分＝%.1f格（UE 世界座標：X 東西、Y 南北、Z 高度；1 格＝100 公分）"),
+                SC_DIAG(FloatDiag, Warn, TEXT("t=%.0fs Player=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 Radius=%.0f公分＝%.1f格（UE 世界座標：X 東西、Y 南北、Z 高度；1 格＝100 公分）"),
                     Delay, P.X, P.Y, P.Z, P.X / 100.f, P.Y / 100.f, P.Z / 100.f, R, R / 100.f);
                 int32 N = 0;
                 for (TActorIterator<AActor> It(GetWorld()); It; ++It)
                 {
                     AActor* A = *It;
-                    if (!A || A == this) continue;
+                    if (!A || A == this) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::BeginPlay", "A_A_this"); continue; }
                     TInlineComponentArray<UPrimitiveComponent*> Comps; A->GetComponents(Comps);
                     for (UPrimitiveComponent* C : Comps)
                     {
-                        if (!C || !C->IsVisible() || C->bHiddenInGame) continue;
+                        if (!C || !C->IsVisible() || C->bHiddenInGame) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::BeginPlay", "C_C_IsVisible_C_bHiddenInGame"); continue; }
                         const FVector L = C->GetComponentLocation();
-                        if (FVector::Dist(L, P) > R) continue;
+                        if (FVector::Dist(L, P) > R) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::BeginPlay", "FVector_Dist_L_P_R"); continue; }
                         const FString MeshName = Cast<UStaticMeshComponent>(C) && Cast<UStaticMeshComponent>(C)->GetStaticMesh()
                             ? Cast<UStaticMeshComponent>(C)->GetStaticMesh()->GetPathName() : TEXT("-");
-                        if (MeshName == TEXT("-") && !Cast<USkeletalMeshComponent>(C)) continue;  // 只列有網格的
-                        UE_LOG(LogTemp, Warning, TEXT("[FloatDiag]   %s / %s / %s mesh=%s loc=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 dist=%.0f公分＝%.2f格 dZ=%.0f公分＝%.2f格 scale=%s"),
+                        if (MeshName == TEXT("-") && !Cast<USkeletalMeshComponent>(C)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::BeginPlay", "MeshName_TEXT_Cast_USkeletalMeshComponent_C"); continue; }
+                        SC_DIAG(FloatDiag, Warn, TEXT("  %s / %s / %s mesh=%s loc=(%.0f,%.0f,%.0f)公分＝(%.2f,%.2f,%.2f)格 dist=%.0f公分＝%.2f格 dZ=%.0f公分＝%.2f格 scale=%s"),
                             *A->GetClass()->GetName(), *A->GetName(), *C->GetName(), *MeshName,
                             L.X, L.Y, L.Z, L.X / 100.f, L.Y / 100.f, L.Z / 100.f,
                             FVector::Dist(L, P), FVector::Dist(L, P) / 100.f, L.Z - P.Z, (L.Z - P.Z) / 100.f, *C->GetComponentScale().ToString());
                         ++N;
                     }
                 }
-                UE_LOG(LogTemp, Warning, TEXT("[FloatDiag] t=%.0fs 共列出 %d 個帶網格元件"), Delay, N);
+                SC_DIAG(FloatDiag, Warn, TEXT("t=%.0fs 共列出 %d 個帶網格元件"), Delay, N);
             }), Delay, false);
         }
     }
@@ -255,7 +255,7 @@ void ASkillCreatorCharacter::BeginPlay()
             GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
             GetMesh()->SetAnimInstanceClass(AbpClass);
             bUsingAnimBP = true;
-            UE_LOG(LogTemp, Log, TEXT("[Anim] 使用動畫藍圖 ABP_Player"));
+            SC_DIAG(Anim, Info, TEXT("使用動畫藍圖 ABP_Player"));
         }
     ApplyLocomotionAnim();
 
@@ -313,7 +313,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
         UEffectPlayer* Player = UEffectPlayer::Get(this);
         const bool bFrameMat = Player && Player->HasMaterial(FName(EffectId::MineFrame));
         const bool bFillMat = Player && Player->HasMaterial(FName(EffectId::MineProgress));
-        UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 採掘特效：播放器=%d 框材質=%d 色塊材質=%d → %s"), Player != nullptr, bFrameMat, bFillMat, (bFrameMat && bFillMat) ? TEXT("用特效播放器") : TEXT("退回 DrawDebug"));
+        SC_DIAG(EffectPlayer, Info, TEXT("採掘特效：播放器=%d 框材質=%d 色塊材質=%d → %s"), Player != nullptr, bFrameMat, bFillMat, (bFrameMat && bFillMat) ? TEXT("用特效播放器") : TEXT("退回 DrawDebug"));
         if (!(bFrameMat && bFillMat))
             CachedVoxelWorld->MineShapeDrawer = nullptr;
         else
@@ -322,7 +322,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
             CachedVoxelWorld->MineShapeDrawer = [Weak](uint8 Kind, const FVector& Center, const FVector& Extent, const FColor& Color, float Progress, bool bFrame)
             {
                 UEffectPlayer* Pl = UEffectPlayer::Get(Weak.Get());
-                if (!Pl) return;
+                if (!Pl) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", false, "Pl", TEXT("")); return; }
                 UEffectPlayer::FShapeParams P;
                 P.Shape = Kind == 2 ? UEffectPlayer::EShape::Sphere : (Kind == 3 ? UEffectPlayer::EShape::Cylinder : UEffectPlayer::EShape::Box);
                 P.Center = Center; P.Extent = Extent; P.Tint = FLinearColor::FromSRGBColor(Color);
@@ -351,7 +351,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
             (int32 x, int32 y, int32 z, EMaterialType OldMat, EDestroyReason Reason)
         {
             UWorld* W = WeakWorld.Get();
-            if (!W) return;
+            if (!W) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", false, "W", TEXT("")); return; }
             // 特效：方塊破壞碎屑（world_particles；整批挖掘時限流，每 0.12 秒最多一次；位置＝被破壞的格；2027-01-02）
             if (AVoxelWorldActor* FxVW = WeakVoxelWorld.Get())
                 if (FTileWorld3D* FxTW = FxVW->GetTileWorld())
@@ -380,7 +380,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
             }
 
             auto* DropMgr = W->GetSubsystem<UDroppedItemManager>();
-            if (!DropMgr) return;
+            if (!DropMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", false, "DropMgr", TEXT("")); return; }
 
             // W-C：採掘樹幹 → BFS 連帶崩塌整棵樹（純 tile 設計，無 TreeActor）
             if (OldMat == EMaterialType::Wood && Reason == EDestroyReason::Mining && !(*bInTreeCollapse))
@@ -416,7 +416,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
                             for (const FIntVector& D : Dirs6)
                             {
                                 FIntVector N = Cur + D;
-                                if (Visited.Contains(N)) continue;
+                                if (Visited.Contains(N)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", "Visited_Contains_N"); continue; }
                                 EMaterialType NM = TileWorld->GetTile(N.X, N.Y, N.Z);
                                 if (NM == EMaterialType::Wood || NM == EMaterialType::Leaves)
                                 { Visited.Add(N); BFSQueue.Enqueue(N); }
@@ -431,6 +431,7 @@ void ASkillCreatorCharacter::RebindWorldSystems()
 
                         // 原始採掘格補掉落（本次 callback 不走下方一般路徑）
                         DropMgr->SpawnForReason(x, y, z, OldMat, Reason);
+                        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", "FTileWorld3D_TileWorld_VW_GetTileWorld");
                         return;
                     }
                 }
@@ -445,9 +446,9 @@ void ASkillCreatorCharacter::RebindWorldSystems()
                                              const TMap<EMaterialType, int32>& DestroyedByMat)
         {
             UWorld* W = WeakWorld.Get();
-            if (!W) return;
+            if (!W) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", false, "W", TEXT("")); return; }
             auto* DropMgr = W->GetSubsystem<UDroppedItemManager>();
-            if (!DropMgr) return;
+            if (!DropMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::RebindWorldSystems", false, "DropMgr", TEXT("")); return; }
 
             FDebrisParams P;
             P.Reason    = EDestroyReason::Explosion;
@@ -510,7 +511,7 @@ void ASkillCreatorCharacter::SetBedSpawn(const FIntVector& BedTile)
 
 bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
 {
-    if (!bHasBedSpawn) return false;
+    if (!bHasBedSpawn) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ResolveBedSpawn", false, "bHasBedSpawn", TEXT("")); return false; }
     const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr;
     FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
     const bool bSameWorld = GM && !BedSpawnWorldId.IsEmpty() && GM->GetCurrentWorldSave().Id == BedSpawnWorldId;
@@ -519,6 +520,7 @@ bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
     {
         bHasBedSpawn = false;
         BroadcastHooks::Send(this, TEXT("respawn_bed_missing"));
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::ResolveBedSpawn", "bSameWorld_TW_TW_GetTile_BedSpawnTile_X_BedSpawnTile_Y_B");
         return false;
     }
     OutTile = FGridPos(BedSpawnTile.X, BedSpawnTile.Y - 1, BedSpawnTile.Z);   // UE5 的 Y 增大＝向下，所以 −1 是床上方一格
@@ -528,12 +530,13 @@ bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
 // ── 睡眠 ───────────────────────────────────────────────────────────────────
 bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
 {
-    if (bSleeping || !IsAlive() || !GetWorld()) return false;
+    if (bSleeping || !IsAlive() || !GetWorld()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TryStartSleep", false, "bSleeping_IsAlive_GetWorld", TEXT("")); return false; }
     UGameClockSubsystem* Clock = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
-    if (!Clock) return false;
+    if (!Clock) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TryStartSleep", false, "Clock", TEXT("")); return false; }
     if (Clock->IsDay())
     {
         if (!bSilentIfDay) BroadcastHooks::Send(this, TEXT("sleep_daytime"));
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TryStartSleep", "Clock_IsDay");
         return false;
     }
     // 附近有敵人睡不著（20 格內）
@@ -541,6 +544,7 @@ bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
         if (It->IsAlive() && static_cast<float>(It->GetPosition().EuclideanDistance(GetPosition())) <= WorldScale::Units(20.f))
         {
             BroadcastHooks::Send(this, TEXT("sleep_enemy_near"));
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TryStartSleep", "It_IsAlive_static_cast_float_It_GetPosition_EuclideanDis");
             return false;
         }
     bSleeping = true;
@@ -558,7 +562,7 @@ bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
 
 void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
 {
-    if (!bSleeping) return;
+    if (!bSleeping) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::WakeUp", false, "bSleeping", TEXT("")); return; }
     bSleeping = false;
     if (UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr)
     {
@@ -574,7 +578,7 @@ void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
 
 void ASkillCreatorCharacter::TickSleep(float DeltaTime)
 {
-    if (!bSleeping) return;
+    if (!bSleeping) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickSleep", false, "bSleeping", TEXT("")); return; }
     // 睡眠回復（實際秒）：血量每秒 +3%、體力與精力快速回滿
     CurrentHp = FMath::Min(GetMaxHp(), CurrentHp + GetMaxHp() * 0.03f * DeltaTime);
     SleepHpSnapshot = FMath::Max(SleepHpSnapshot, CurrentHp);
@@ -585,11 +589,11 @@ void ASkillCreatorCharacter::TickSleep(float DeltaTime)
     }
     UGameClockSubsystem* Clock = GetWorld() && GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UGameClockSubsystem>() : nullptr;
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (CurrentHp < SleepHpSnapshot - 0.01f) { WakeUp(TEXT("你被驚醒了！"), false); return; }   // 受傷驚醒
-    if (Clock && Clock->IsDay()) { WakeUp(TEXT("天亮了，睡醒了。"), false); return; }
+    if (CurrentHp < SleepHpSnapshot - 0.01f) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickSleep", "CurrentHp_SleepHpSnapshot_0_01f"); WakeUp(TEXT("你被驚醒了！"), false); return; }
+    if (Clock && Clock->IsDay()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickSleep", "Clock_Clock_IsDay"); WakeUp(TEXT("天亮了，睡醒了。"), false); return; }
     if (PC)
     {
-        if (PC->WasInputKeyJustPressed(EKeys::S)) { WakeUp(TEXT("一覺睡到天亮。"), true); return; }   // S：跳過晚上直接到隔天清晨
+        if (PC->WasInputKeyJustPressed(EKeys::S)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickSleep", "PC_WasInputKeyJustPressed_EKeys_S"); WakeUp(TEXT("一覺睡到天亮。"), true); return; }
         if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::SpaceBar))
         { WakeUp(TEXT("你起床了。"), false); return; }
     }
@@ -656,7 +660,7 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
 // 出拳動畫是否還在播（2026-12-27：J 放開時 ReleaseAttack 會立刻把動畫換回走路，出拳只剩一瞬間，所以要讓它播完）
 static bool IsPunchAnimPlaying(USkeletalMeshComponent* Mesh, UAnimSequence* Punch)
 {
-    if (!Mesh || !Punch) return false;
+    if (!Mesh || !Punch) { SC_DECISION_CHANGE(CharacterExit, "IsPunchAnimPlaying", false, "Mesh_Punch", TEXT("")); return false; }
     UAnimSingleNodeInstance* SN = Mesh->GetSingleNodeInstance();
     return SN && SN->GetAnimationAsset() == Punch && SN->IsPlaying();
 }
@@ -684,7 +688,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
                 for (int32 Dy = -8; Dy < 200; ++Dy)
                 {
                     const EMaterialType M = STW->GetTile(SP.X + O[0], SP.Y + Dy, SP.Z + O[1]);
-                    if (M != EMaterialType::Air) { Found = Dy; Nm = SE ? SE->GetNameStringByValue((int64)M) : FString::FromInt((int32)M); break; }
+                    if (M != EMaterialType::Air) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::Tick", "M_EMaterialType_Air"); Found = Dy; Nm = SE ? SE->GetNameStringByValue((int64)M) : FString::FromInt((int32)M); break; }
                 }
                 Out += FString::Printf(TEXT(" (%+d,%+d):%s@dy%d"), O[0], O[1], *Nm, Found);
             }
@@ -696,7 +700,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
                     LC ? LC->LightColor.R : 0, LC ? LC->LightColor.G : 0, LC ? LC->LightColor.B : 0);
                 break;
             }
-            UE_LOG(LogTemp, Log, TEXT("[SurfaceDiag] 玩家tile(%d,%d,%d) 腳下與周圍地表材質:%s | %s"), SP.X, SP.Y, SP.Z, *Out, *Light);
+            SC_DIAG(SurfaceDiag, Info, TEXT("玩家tile(%d,%d,%d) 腳下與周圍地表材質:%s | %s"), SP.X, SP.Y, SP.Z, *Out, *Light);
         }
     }
     ActivityHooks::TrackMovement(this, DeltaTime);   // 實體行為事件：開始移動／停下來
@@ -725,10 +729,10 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         const bool bTimeout = (FPlatformTime::Seconds() - Swing.StartTime) > 5.0;   // 空中攻擊動畫長 3.8 秒，逾時放寬到 5 秒
         if (!bPlaying || bTimeout)
         {
-            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊結束 windowSeen=%d timeout=%d hits=%d"), Swing.bWindowSeen, bTimeout, Swing.HitActors.Num());
+            SC_DIAG(MeleeDiag, Info, TEXT("揮擊結束 windowSeen=%d timeout=%d hits=%d"), Swing.bWindowSeen, bTimeout, Swing.HitActors.Num());
             if (!Swing.bWindowSeen)
             {
-                UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 動畫沒有近戰判定區間通知（先跑 scripts\\setup_attack_anims.py），退回舊的瞬間判定"));
+                SC_DIAG(MeleeDiag, Warn, TEXT("動畫沒有近戰判定區間通知（先跑 scripts\\setup_attack_anims.py），退回舊的瞬間判定"));
                 const float H = Swing.Held;
                 const bool bWasHeavy = (Swing.Type == EAttackType::Heavy);
                 Swing = FSwing();
@@ -754,7 +758,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
                 const EMaterialType FM = DTW->GetTile(DP.X, DP.Y + 1, DP.Z);
                 FloorMatId = (int32)FM; FloorSlip = FMaterialRegistry::Get(FM).Slippery; FloorSpd = FMaterialRegistry::Get(FM).SpeedFactor;
             }
-            UE_LOG(LogTemp, Log, TEXT("[MoveDiag] 無輸入仍滑行 速度=%.0f(2D) 模式=%d 地板命中=%d 地板材質=%d 滑度=%.2f 速度倍率=%.2f | 地面摩擦=%.2f 煞車減速(走)=%.0f 煞車摩擦=%.2f 分離煞車摩擦=%d 空中橫向摩擦=%.2f 空中煞車=%.0f 空中操控=%.2f | 加速度=%s 最後輸入向量=%s 最後移動軸=%s 距上次移動輸入=%.2f秒 | WASD按下=%d%d%d%d 空白=%d | 影格=%.0fms 時間膨脹=%.2f 擊退中=%d 移動狀態=%d"),
+            SC_DIAG(MoveDiag, Info, TEXT("無輸入仍滑行 速度=%.0f(2D) 模式=%d 地板命中=%d 地板材質=%d 滑度=%.2f 速度倍率=%.2f | 地面摩擦=%.2f 煞車減速(走)=%.0f 煞車摩擦=%.2f 分離煞車摩擦=%d 空中橫向摩擦=%.2f 空中煞車=%.0f 空中操控=%.2f | 加速度=%s 最後輸入向量=%s 最後移動軸=%s 距上次移動輸入=%.2f秒 | WASD按下=%d%d%d%d 空白=%d | 影格=%.0fms 時間膨脹=%.2f 擊退中=%d 移動狀態=%d"),
                 CM->Velocity.Size2D(), (int32)CM->MovementMode.GetValue(), CM->CurrentFloor.bBlockingHit ? 1 : 0, FloorMatId, FloorSlip, FloorSpd,
                 CM->GroundFriction, CM->BrakingDecelerationWalking, CM->BrakingFriction, CM->bUseSeparateBrakingFriction ? 1 : 0,
                 CM->FallingLateralFriction, CM->BrakingDecelerationFalling, CM->AirControl,
@@ -834,7 +838,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         if (Picked.Num() > 0) ActivityHooks::Emit(this, TEXT("pickup"));   // 實體行為事件：撿起掉落物（一次掃描記一筆）
         for (const FItemStack& S : Picked)
         {
-            if (!InventoryComp || S.ItemId == EItemId::None) continue;
+            if (!InventoryComp || S.ItemId == EItemId::None) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::Tick", "InventoryComp_S_ItemId_EItemId_None"); continue; }
             if (FCurrencyRegistry::IsCoin(S.ItemId))   // 貨幣進錢袋，不占背包格（放不下的部分掉回腳邊）
             {
                 FRandomStream GoldRng(FMath::Rand());
@@ -842,6 +846,7 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
                 const int32 Left = WalletComp ? WalletComp->AddCoins(S.ItemId, GoldCount) : GoldCount;
                 if (Left > 0 && CachedVoxelWorld && CachedVoxelWorld->GetTileWorld())
                     DropMgr->SpawnDrop(S.ItemId, Left, WorldScale::WorldToTile(GetActorLocation(), CachedVoxelWorld->GetTileWorld()->Height));
+                SC_EXIT(CharacterExit, "ASkillCreatorCharacter::Tick", "FCurrencyRegistry_IsCoin_S_ItemId");
                 continue;
             }
             int32 SlotIdx = InventoryComp->TryAdd(S.ItemId, S.Count);
@@ -1030,6 +1035,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
                 if (BeastAtk->AuraComp)
                     BeastAtk->AuraComp->ApplyFreeze(3.f, BeastAtk);
             OnParrySuccess.Broadcast(Attacker);
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TakePhysicalDamage", "bInParryWindow");
             return;
         }
         // 防禦中但彈反窗口已過：50% 物理傷害
@@ -1038,7 +1044,7 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
     }
 
     if (!FCombatResolver::TakePhysicalDamage(*this, PhysAtk, Atk, AttackerInfo))
-        return;  // miss / dodge：跳過元素接觸（未命中不接觸）
+        { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TakePhysicalDamage", "FCombatResolver_TakePhysicalDamage_this_PhysAtk_Atk_Atta"); return; }
 
     // 元素接觸：攻擊者 NativeElement → 玩家；玩家防具 Element → 攻擊者
     if (AuraComp)
@@ -1063,9 +1069,9 @@ void ASkillCreatorCharacter::TakePhysicalDamage(float PhysAtk, const FCharacterS
             auto ApplyArmorElem = [&](FName Slot)
             {
                 EItemId Id = EquipmentComp->GetEquipped(Slot);
-                if (Id == EItemId::None) return;
+                if (Id == EItemId::None) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TakePhysicalDamage", false, "Id_EItemId_None", TEXT("")); return; }
                 ESkillElementType Elem = FItemRegistry::Get(Id).Element;
-                if (Elem == ESkillElementType::None) return;
+                if (Elem == ESkillElementType::None) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TakePhysicalDamage", false, "Elem_ESkillElementType_None", TEXT("")); return; }
                 if (ABeastCharacter* B = Cast<ABeastCharacter>(Attacker))
                     B->AuraComp->ApplyImmediate(Elem, UElementalAuraComponent::DefaultAuraDuration, B);
                 else if (ANPCCharacter* N = Cast<ANPCCharacter>(Attacker))
@@ -1090,7 +1096,7 @@ void ASkillCreatorCharacter::TakeElementalDamage(float ElemAtk, ESkillElementTyp
 // B-4：HP/MP 0.5s regen（速率單位為「/秒」，每跳 × 0.5f）
 void ASkillCreatorCharacter::TickRegen()
 {
-    if (!IsAlive()) return;
+    if (!IsAlive()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickRegen", false, "IsAlive", TEXT("")); return; }
 
     const bool bNoHeal = IsHealingBlocked();   // 飢餓：自然回血也無效
     if (!bNoHeal && Stats.HpRegenRate > 0.f && CurrentHp < GetMaxHp())
@@ -1105,7 +1111,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
 {
     if (CurrentHp <= 0.f)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] TakeDirectDamage 被略過：生命已是 %.1f（傷害=%.1f）｜IsAlive=%d"), CurrentHp, Amount, IsAlive() ? 1 : 0);
+        SC_DIAG(HpDiag, Warn, TEXT("TakeDirectDamage 被略過：生命已是 %.1f（傷害=%.1f）｜IsAlive=%d"), CurrentHp, Amount, IsAlive() ? 1 : 0);
         return;
     }
 
@@ -1114,7 +1120,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     const float HpBefore = CurrentHp;
 
     CurrentHp = FMath::Max(0.f, CurrentHp - Final);
-    UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 受傷：原始=%.1f 護盾後=%.1f｜生命 %.1f→%.1f／上限 %.1f｜無敵=%d｜位置Z=%.0fcm 垂直速度=%.0fcm/s 移動模式=%d"),
+    SC_DIAG(HpDiag, Warn, TEXT("受傷：原始=%.1f 護盾後=%.1f｜生命 %.1f→%.1f／上限 %.1f｜無敵=%d｜位置Z=%.0fcm 垂直速度=%.0fcm/s 移動模式=%d"),
         Amount, Final, HpBefore, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetActorLocation().Z, GetVelocity().Z, (int32)GetCharacterMovement()->MovementMode);
     OnHpChanged.Broadcast(CurrentHp);
 
@@ -1142,7 +1148,7 @@ void ASkillCreatorCharacter::TakeDirectDamage(float Amount)
     {
         // DeathGuard 攔截：取消死亡，保留 1 HP
         const bool bGuard = ActionBus.DispatchPlayerDeath();
-        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 生命歸零：DeathGuard 攔截=%d → %s｜OnCharacterDied 綁定=%d"), bGuard ? 1 : 0, bGuard ? TEXT("取消死亡保留 1 點") : TEXT("廣播死亡"), OnCharacterDied.IsBound() ? 1 : 0);
+        SC_DIAG(HpDiag, Warn, TEXT("生命歸零：DeathGuard 攔截=%d → %s｜OnCharacterDied 綁定=%d"), bGuard ? 1 : 0, bGuard ? TEXT("取消死亡保留 1 點") : TEXT("廣播死亡"), OnCharacterDied.IsBound() ? 1 : 0);
         if (bGuard)
         {
             CurrentHp = 1.f;
@@ -1211,7 +1217,7 @@ FBodyBoxTile ASkillCreatorCharacter::GetBodyBoxTile() const
 
 FName ASkillCreatorCharacter::GetBodyPostureId() const
 {
-    if (MovementState == EPlayerMovementState::Sliding) return BodyPostureId::Slide;   // 滑鏟：腳朝前橫躺（2026-12-26）
+    if (MovementState == EPlayerMovementState::Sliding) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetBodyPostureId", false, "MovementState_EPlayerMovementState_Sliding", TEXT("")); return BodyPostureId::Slide; }
     return (bIsCrouched || MovementState == EPlayerMovementState::Crouching) ? BodyPostureId::Crouch : BodyPostureId::Stand;
 }
 
@@ -1232,9 +1238,9 @@ FGridPos ASkillCreatorCharacter::GetPosition() const
 
 void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
 {
-    if (CurrentHp <= 0.f || !CachedVoxelWorld) return;
+    if (CurrentHp <= 0.f || !CachedVoxelWorld) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyEnvironmentalDamage", false, "CurrentHp_0_f_CachedVoxelWorld", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyEnvironmentalDamage", false, "TW", TEXT("")); return; }
 
     const FGridPos Pos = WorldScale::WorldToTile(GetActorLocation(), TW->Height);
     const EMaterialType CurTileMat  = TW->GetTile(Pos.X, Pos.Y, Pos.Z);     // 身體所在格
@@ -1314,7 +1320,7 @@ void ASkillCreatorCharacter::ApplyEnvironmentalDamage(float DeltaTime)
 FManaSlot* ASkillCreatorCharacter::GetManaSlot(FName Key)
 {
     for (FManaSlot& Slot : ActiveManaSlots)
-        if (Slot.ManaTypeKey == Key) return &Slot;
+        if (Slot.ManaTypeKey == Key) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetManaSlot", false, "Slot_ManaTypeKey_Key", TEXT("")); return &Slot; }
     return nullptr;
 }
 
@@ -1332,13 +1338,13 @@ void ASkillCreatorCharacter::GainXp(float Amount)
 
 FString ASkillCreatorCharacter::GetTierName(int32 InLevel)
 {
-    if (InLevel < 10)  return TEXT("煉氣");
-    if (InLevel < 20)  return TEXT("築基");
-    if (InLevel < 35)  return TEXT("化形");
-    if (InLevel < 50)  return TEXT("金丹");
-    if (InLevel < 65)  return TEXT("元嬰");
-    if (InLevel < 80)  return TEXT("出竅");
-    if (InLevel < 100) return TEXT("散仙");
+    if (InLevel < 10) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_10", TEXT("")); return TEXT("煉氣"); }
+    if (InLevel < 20) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_20", TEXT("")); return TEXT("築基"); }
+    if (InLevel < 35) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_35", TEXT("")); return TEXT("化形"); }
+    if (InLevel < 50) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_50", TEXT("")); return TEXT("金丹"); }
+    if (InLevel < 65) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_65", TEXT("")); return TEXT("元嬰"); }
+    if (InLevel < 80) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_80", TEXT("")); return TEXT("出竅"); }
+    if (InLevel < 100) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::GetTierName", false, "InLevel_100", TEXT("")); return TEXT("散仙"); }
     return TEXT("真仙");
 }
 
@@ -1465,9 +1471,9 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
 
     // ── 綁定 Actions ─────────────────────────────────────────────────────
     EIC->BindAction(IA_Move, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Move);
-    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Started,   [](const FInputActionInstance&) { ++GMoveStarted;   UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Started   (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
-    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Completed, [](const FInputActionInstance&) { ++GMoveCompleted; UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Completed (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
-    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Canceled,  [](const FInputActionInstance&) { ++GMoveCanceled;  UE_LOG(LogTemp, Log, TEXT("[MoveDiag] IA_Move Canceled  (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Started,   [](const FInputActionInstance&) { ++GMoveStarted;   SC_DIAG(MoveDiag, Info, TEXT("IA_Move Started   (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Completed, [](const FInputActionInstance&) { ++GMoveCompleted; SC_DIAG(MoveDiag, Info, TEXT("IA_Move Completed (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
+    EIC->BindActionInstanceLambda(IA_Move, ETriggerEvent::Canceled,  [](const FInputActionInstance&) { ++GMoveCanceled;  SC_DIAG(MoveDiag, Info, TEXT("IA_Move Canceled  (累計 開始=%d 結束=%d 取消=%d)"), GMoveStarted, GMoveCompleted, GMoveCanceled); });
     EIC->BindAction(IA_Look, ETriggerEvent::Triggered,  this, &ASkillCreatorCharacter::Look);
     // Space 長按大跳：短按=普通跳，長按≥0.1s 放開後追加向上衝量（plan-player-actions.md §B）
     EIC->BindAction(IA_Jump,  ETriggerEvent::Started,    this, &ASkillCreatorCharacter::OnJumpStarted);
@@ -1497,7 +1503,7 @@ void ASkillCreatorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIC
 
 void ASkillCreatorCharacter::Move(const FInputActionValue& Value)
 {
-    if (!Controller) return;
+    if (!Controller) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::Move", false, "Controller", TEXT("")); return; }
     const FVector2D Axis = Value.Get<FVector2D>();
     GLastMoveInputTime = FPlatformTime::Seconds();
     GLastMoveAxis = Axis;
@@ -1531,14 +1537,14 @@ void ASkillCreatorCharacter::Look(const FInputActionValue& Value)
 
 void ASkillCreatorCharacter::MoveForward(float Value)
 {
-    if (Value == 0.f || !Controller) return;
+    if (Value == 0.f || !Controller) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MoveForward", false, "Value_0_f_Controller", TEXT("")); return; }
     const FRotator YawOnly(0, GetControlRotation().Yaw, 0);
     AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X), Value);
 }
 
 void ASkillCreatorCharacter::MoveRight(float Value)
 {
-    if (Value == 0.f || !Controller) return;
+    if (Value == 0.f || !Controller) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MoveRight", false, "Value_0_f_Controller", TEXT("")); return; }
     const FRotator YawOnly(0, GetControlRotation().Yaw, 0);
     AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value);
 }
@@ -1636,7 +1642,7 @@ void ASkillCreatorCharacter::CycleCameraMode()
 void ASkillCreatorCharacter::OnJumpStarted()
 {
     StutterNote::Event(TEXT("跳躍"));
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnJumpStarted", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return; }
     JumpPressedTime = GetWorld()->GetTimeSeconds();
     ActivityHooks::Emit(this, TEXT("jump"));
 
@@ -1688,12 +1694,12 @@ bool ASkillCreatorCharacter::IsSuperArmored() const { return SpecialStatusComp &
 
 void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceTiles, float DurationSec, float UpTiles)
 {
-    if (!IsAlive()) return;
+    if (!IsAlive()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyKnockbackMotion", false, "IsAlive", TEXT("")); return; }
     // 同時有多個擊退只保留剩餘位移較大的，不累加
     if (bKnockActive)
     {
         const float Remaining = KnockDistance * (1.f - Knockback::Progress(KnockElapsed / FMath::Max(KnockDuration, 0.01f)));
-        if (Remaining >= DistanceTiles) return;
+        if (Remaining >= DistanceTiles) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyKnockbackMotion", false, "Remaining_DistanceTiles", TEXT("")); return; }
     }
     FVector2D N = Dir.GetSafeNormal();
     if (N.IsNearlyZero()) N = FVector2D(1.0, 0.0);
@@ -1714,7 +1720,7 @@ void ASkillCreatorCharacter::ApplyKnockbackMotion(FVector2D Dir, float DistanceT
 
 void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
 {
-    if (!bKnockActive || !IsAlive()) return;
+    if (!bKnockActive || !IsAlive()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickKnockback", false, "bKnockActive_IsAlive", TEXT("")); return; }
     KnockElapsed += DeltaTime;
     const float X      = FMath::Clamp(KnockElapsed / KnockDuration, 0.f, 1.f);
     const float Travel = KnockDistance * Knockback::Progress(X);
@@ -1731,6 +1737,7 @@ void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
             const float Vn    = Speed * FMath::Abs(static_cast<float>(FVector::DotProduct(KnockDirWorld, Hit.ImpactNormal)));
             FCombatResolver::ResolveCollision(*this, nullptr, Vn);   // 撞牆：對方是無限重的牆
             bKnockActive = false;
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickKnockback", "Hit_bBlockingHit");
             return;
         }
         // 撞實體：身體所在格有其他實體 → 總動能按質量反比分配給雙方，擊退停止
@@ -1741,6 +1748,7 @@ void ASkillCreatorCharacter::TickKnockback(float DeltaTime)
                 const float Speed = Knockback::SpeedTilesPerSec(KnockDistance, KnockDuration, KnockElapsed);
                 FCombatResolver::ResolveCollisionMomentum(*this, Other, Speed, FVector2D(KnockDirWorld.X, KnockDirWorld.Y));
                 bKnockActive = false;
+                SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickKnockback", "ICombatant_Other_Reg_FindAnyAt_GetPosition_this");
                 return;
             }
         }
@@ -1754,7 +1762,7 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
     const float FallSpeedZ = FMath::Abs(GetCharacterMovement()->Velocity.Z);
     {
         const float DiagSpeedTiles = ImpactDamage::CmPerSecToTilesPerSec(FallSpeedZ, WorldScale::TileSizeCm);
-        UE_LOG(LogTemp, Warning, TEXT("[HpDiag] 落地：垂直速度=%.0fcm/s（%.1f 格/秒）→ 預估墜落傷害=%.1f｜移動狀態=%d（飛行=%d）快速下落攻擊=%d｜生命=%.1f／%.1f 無敵=%d 質量=%.1f"),
+        SC_DIAG(HpDiag, Warn, TEXT("落地：垂直速度=%.0fcm/s（%.1f 格/秒）→ 預估墜落傷害=%.1f｜移動狀態=%d（飛行=%d）快速下落攻擊=%d｜生命=%.1f／%.1f 無敵=%d 質量=%.1f"),
             FallSpeedZ, ImpactDamage::ToUnitSpeed(DiagSpeedTiles), ImpactDamage::FallDamage(GetEffectiveMass(), DiagSpeedTiles),
             (int32)MovementState, MovementState == EPlayerMovementState::Flying ? 1 : 0, bFastFallAttack ? 1 : 0, CurrentHp, GetMaxHp(), IsInvincible() ? 1 : 0, GetEffectiveMass());
     }
@@ -1782,7 +1790,7 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
         && MovementState != EPlayerMovementState::Sliding)
         PlayAction(TEXT("land"));
 
-    if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
+    if (MovementState == EPlayerMovementState::Flying) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::Landed", false, "MovementState_EPlayerMovementState_Flying", TEXT("")); return; }
     if (MovementState == EPlayerMovementState::Rolling
      || MovementState == EPlayerMovementState::Sliding) return;
     if (!IsFlying() && MovementState != EPlayerMovementState::Grounded
@@ -1881,7 +1889,7 @@ void ASkillCreatorCharacter::ApplyMovementState()
 
 void ASkillCreatorCharacter::StartSprint()
 {
-    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll && !IsFlying()) return;   // 跛行：不能疾跑
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll && !IsFlying()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::StartSprint", false, "SpecialStatusComp_SpecialStatusComp_bBlocksSprintRoll_Is", TEXT("")); return; }
     if (IsFlying())
     {
         if (MovementState != EPlayerMovementState::FastFlying)
@@ -1931,7 +1939,7 @@ bool ASkillCreatorCharacter::CanFly() const
 
 void ASkillCreatorCharacter::ToggleFlight()
 {
-    if (!IsFlying() && !CanFly()) return;   // 不能飛（沒有〔飛翔〕增益）
+    if (!IsFlying() && !CanFly()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ToggleFlight", false, "IsFlying_CanFly", TEXT("")); return; }
     if (IsFlying())
     {
         MovementState = EPlayerMovementState::Grounded;
@@ -1951,7 +1959,7 @@ void ASkillCreatorCharacter::ToggleFlight()
 
 void ASkillCreatorCharacter::FlyDown()
 {
-    if (!IsFlying()) return;
+    if (!IsFlying()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::FlyDown", false, "IsFlying", TEXT("")); return; }
     MovementState = EPlayerMovementState::Grounded;
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     GetCharacterMovement()->GravityScale = WorldScale::GravityScaleMult;
@@ -1972,16 +1980,16 @@ void ASkillCreatorCharacter::ToggleAutoLockMode()
 
 bool ASkillCreatorCharacter::TryToggleLockTarget()
 {
-    if (LockedTarget) { LockedTarget = nullptr; return true; }
+    if (LockedTarget) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TryToggleLockTarget", "LockedTarget"); LockedTarget = nullptr; return true; }
     return AcquireBestLockTarget();
 }
 
 bool ASkillCreatorCharacter::AcquireBestLockTarget()
 {
-    if (!CachedEnemyMgr) return false;
+    if (!CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::AcquireBestLockTarget", false, "CachedEnemyMgr", TEXT("")); return false; }
 
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) return false;
+    if (!PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::AcquireBestLockTarget", false, "PC", TEXT("")); return false; }
 
     int32 VX = 0, VY = 0;
     PC->GetViewportSize(VX, VY);
@@ -1993,12 +2001,12 @@ bool ASkillCreatorCharacter::AcquireBestLockTarget()
 
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
-        if (!E || !E->IsAlive()) continue;
+        if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::AcquireBestLockTarget", "E_E_IsAlive"); continue; }
         const float Dist = FVector::Dist(GetActorLocation(), E->GetActorLocation());
-        if (Dist > MaxDistCm) continue;
+        if (Dist > MaxDistCm) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::AcquireBestLockTarget", "Dist_MaxDistCm"); continue; }
 
         FVector2D SP;
-        if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation(), SP)) continue;
+        if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation(), SP)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::AcquireBestLockTarget", "PC_ProjectWorldLocationToScreen_E_GetActorLocation_SP"); continue; }
 
         // 距離分數 + 螢幕中心偏移分數（各佔一半）
         const float Score = Dist / MaxDistCm + FVector2D::Distance(SP, ScreenCenter) / 500.f;
@@ -2011,7 +2019,7 @@ bool ASkillCreatorCharacter::AcquireBestLockTarget()
 
 void ASkillCreatorCharacter::SwitchToNextLockTarget()
 {
-    if (!CachedEnemyMgr) return;
+    if (!CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::SwitchToNextLockTarget", false, "CachedEnemyMgr", TEXT("")); return; }
     const float MaxDistCm = WorldScale::TileSizeCm * WorldScale::GrainCurrent * 25.f;
 
     TArray<AEnemy*> Valid;
@@ -2020,7 +2028,7 @@ void ASkillCreatorCharacter::SwitchToNextLockTarget()
         if (E && E->IsAlive() && FVector::Dist(GetActorLocation(), E->GetActorLocation()) <= MaxDistCm)
             Valid.Add(E);
     }
-    if (Valid.IsEmpty()) { LockedTarget = nullptr; return; }
+    if (Valid.IsEmpty()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::SwitchToNextLockTarget", "Valid_IsEmpty"); LockedTarget = nullptr; return; }
 
     const int32 Cur = Valid.IndexOfByKey(LockedTarget.Get());
     LockedTarget = Valid[(Cur + 1) % Valid.Num()];
@@ -2030,7 +2038,7 @@ void ASkillCreatorCharacter::SwitchToNextLockTarget()
 
 void ASkillCreatorCharacter::PerformLightAttack()
 {
-    if (!IsAlive() || !CachedEnemyMgr) return;
+    if (!IsAlive() || !CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformLightAttack", false, "IsAlive_CachedEnemyMgr", TEXT("")); return; }
 
     // 傷害基底：20 × 熱鍵欄武器 AtkMult（對應 Godot SpellCaster.cs:128 meleeDmg = 20f * AtkMult）
     const FItemStack& ActiveWpn = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
@@ -2048,7 +2056,7 @@ void ASkillCreatorCharacter::PerformLightAttack()
     const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
-        if (!E || !E->IsAlive()) continue;
+        if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::PerformLightAttack", "E_E_IsAlive"); continue; }
         if (FVector::Dist(Center, E->GetActorLocation()) <= GameUnit)
         {
             FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
@@ -2080,7 +2088,7 @@ void ASkillCreatorCharacter::OnDebugSnapshotTake()
 {
     auto* GI   = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Snap = GI ? GI->GetSubsystem<USnapshotManager>() : nullptr;
-    if (!Snap) return;
+    if (!Snap) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnDebugSnapshotTake", false, "Snap", TEXT("")); return; }
 
     static const TArray<AEnemy*> NoEnemies;
     const TArray<AEnemy*>& Enemies = CachedEnemyMgr ? CachedEnemyMgr->GetEnemies() : NoEnemies;
@@ -2094,7 +2102,7 @@ void ASkillCreatorCharacter::OnDebugSnapshotApply()
 {
     auto* GI   = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     auto* Snap = GI ? GI->GetSubsystem<USnapshotManager>() : nullptr;
-    if (!Snap) return;
+    if (!Snap) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnDebugSnapshotApply", false, "Snap", TEXT("")); return; }
 
     static const TArray<AEnemy*> NoEnemies;
     const TArray<AEnemy*>& Enemies = CachedEnemyMgr ? CachedEnemyMgr->GetEnemies() : NoEnemies;
@@ -2140,16 +2148,17 @@ void ASkillCreatorCharacter::OnDebugSurvival()
 void ASkillCreatorCharacter::HandleSpellInput()
 {
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HandleSpellInput", false, "PC", TEXT("")); return; }
 
     // J+U 重攻擊：U 觸發時若 J 已蓄力 ≥ HeavyAttackMinCharge → 重攻（阻斷施法）
     if (PC->IsInputKeyDown(EKeys::U) && bChargingAttack && AttackChargeTimer >= HeavyAttackMinCharge)
     {
         PerformHeavyAttack();
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::HandleSpellInput", "PC_IsInputKeyDown_EKeys_U_bChargingAttack_AttackChargeTi");
         return;
     }
 
-    if (!SpellCasterComp) return;
+    if (!SpellCasterComp) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HandleSpellInput", false, "SpellCasterComp", TEXT("")); return; }
 
     const bool bU = PC->IsInputKeyDown(EKeys::U);
     const bool bI = PC->IsInputKeyDown(EKeys::I);
@@ -2172,7 +2181,7 @@ void ASkillCreatorCharacter::HandleSpellInput()
     if (Slot >= 0)
     {
         // Phase C-1：封技/結凍/石化/暈眩/麻痺/極度恐懼 → 阻斷施法
-        if (SpecialStatusComp && SpecialStatusComp->bCannotCastSkills) return;
+        if (SpecialStatusComp && SpecialStatusComp->bCannotCastSkills) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HandleSpellInput", false, "SpecialStatusComp_SpecialStatusComp_bCannotCastSkills", TEXT("")); return; }
         SpellCasterComp->TryCastSlot(Slot);
     }
 }
@@ -2221,8 +2230,8 @@ void ASkillCreatorCharacter::OnMine()
         for (const FOverlapResult& R : Overlaps)
         {
             AActor* A = R.GetActor();
-            if (!A || !A->Implements<UCollectible>()) continue;
-            if (!Cast<ICollectible>(A)->CanBeCollected(PC)) continue;
+            if (!A || !A->Implements<UCollectible>()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "A_A_Implements_UCollectible"); continue; }
+            if (!Cast<ICollectible>(A)->CanBeCollected(PC)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "Cast_ICollectible_A_CanBeCollected_PC"); continue; }
             const float D = FVector::Dist(GetActorLocation(), A->GetActorLocation());
             if (D < NearestDist) { NearestDist = D; NearestCollectible = A; }
         }
@@ -2263,6 +2272,7 @@ void ASkillCreatorCharacter::OnMine()
                 PlantSys->Collect(PlantRef, PC);
                 CancelCollect();
             }
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "bPlant");
             return;
         }
         if (NearestCollectible)
@@ -2280,6 +2290,7 @@ void ASkillCreatorCharacter::OnMine()
                 Cast<ICollectible>(NearestCollectible)->Collect(PC);
                 CancelCollect();
             }
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "NearestCollectible");
             return;
         }
         CancelCollect();
@@ -2305,6 +2316,7 @@ void ASkillCreatorCharacter::OnMine()
     {
         SC_DECISION_CHANGE(MineDecision, "OnMine", false, "OutOfRange", TEXT("距離格=%.1f 上限=%d"), PlayerPos.EuclideanDistance(TargetPos), (int32)WorldScale::MiningRangeTiles);
         CancelMining();
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "PlayerPos_EuclideanDistance_TargetPos_static_cast_float_");
         return;
     }
 
@@ -2335,7 +2347,8 @@ void ASkillCreatorCharacter::OnMine()
         const bool bEvalOk = EvaluateMineAt(Hit.HitCell, Ev);
         if (!bEvalOk || Ev.R.bBlocked)
         {
-            SC_DECISION_CHANGE(MineDecision, "OnMine", false, bEvalOk ? "ToolTooWeakOrBlocked" : "EvaluateFailed", TEXT("材質=%s 格=(%d,%d,%d)"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+            if (bEvalOk) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "ToolTooWeakOrBlocked", TEXT("材質=%s 格=(%d,%d,%d)"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z); }
+            else { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "EvaluateFailed", TEXT("材質=%s 格=(%d,%d,%d)"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z); }
             CancelMining(); return;
         }
     }
@@ -2368,10 +2381,10 @@ void ASkillCreatorCharacter::OnMine()
                 float SwingRate = 1.f;
                 if (SwingLen > KINDA_SMALL_NUMBER)
                     SwingRate = FMath::Clamp(SwingLen / FMath::Max(0.05f, Ev.TimeSec()), CVarSwingRateMin.GetValueOnGameThread(), FMath::Max(CVarSwingRateMin.GetValueOnGameThread(), CVarSwingRateMax.GetValueOnGameThread()));
-                UE_LOG(LogTemp, Log, TEXT("[MineSwing] %s 動作長 %.2f 秒、採掘 %.2f 秒 → 速率 %.2f"), *SwingId.ToString(), SwingLen, Ev.TimeSec(), SwingRate);
+                SC_DIAG(MineSwing, Info, TEXT("%s 動作長 %.2f 秒、採掘 %.2f 秒 → 速率 %.2f"), *SwingId.ToString(), SwingLen, Ev.TimeSec(), SwingRate);
                 PlayAction(SwingId, SwingRate);
             }
-    if (MiningProgress < 1.f) return;   // 還沒挖完：整個形狀都還在
+    if (MiningProgress < 1.f) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnMine", false, "MiningProgress_1_f", TEXT("")); return; }
 
     CancelMining();
     ActivityHooks::Emit(this, TEXT("mine"));   // 實體行為事件：挖掉一塊（中心格挖穿才記，不逐格記）
@@ -2412,23 +2425,23 @@ void ASkillCreatorCharacter::OnMine()
         int32 DiagShapeCells = 1, DiagAir = 0, DiagCant = 0;
         for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(Shape, Radius, Hit.HitCell))
         {
-            if (Off == FIntVector::ZeroValue) continue;
+            if (Off == FIntVector::ZeroValue) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "Off_FIntVector_ZeroValue"); continue; }
             ++DiagShapeCells;
             const int32 tx = Hit.HitCell.X + Off.X;
             const int32 ty = Hit.HitCell.Y + Off.Y;
             const int32 tz = Hit.HitCell.Z + Off.Z;
-            if (TW->GetTile(tx, ty, tz) == EMaterialType::Air) { ++DiagAir; continue; }
+            if (TW->GetTile(tx, ty, tz) == EMaterialType::Air) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnMine", "TW_GetTile_tx_ty_tz_EMaterialType_Air"); ++DiagAir; continue; }
             if (FMaterialRegistry::CanHarvest(TW->GetTile(tx, ty, tz), PickP, AxeP, DrillP))
                 TW->DestroyTile(tx, ty, tz, EDestroyReason::ShapeMining);
             else ++DiagCant;
         }
-        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 形狀共 %d 格：本來就是空氣（可能是還沒載入的區塊）=%d 採集力不夠=%d 實際挖掉=%d"), DiagShapeCells, DiagAir, DiagCant, DiagShapeCells - DiagAir - DiagCant);
+        SC_DIAG(MineDiag, Warn, TEXT("形狀共 %d 格：本來就是空氣（可能是還沒載入的區塊）=%d 採集力不夠=%d 實際挖掉=%d"), DiagShapeCells, DiagAir, DiagCant, DiagShapeCells - DiagAir - DiagCant);
     }
 
     {
         const int32 NonAir = 0;
         (void)NonAir;
-        UE_LOG(LogTemp, Warning, TEXT("[MineDiag] 挖掉一次：形狀=%d 邊長=%.2f 格（約 %.0f tile）｜中心tile=(%d,%d,%d) 材質=%d｜完美移除單元=%d｜玩家tile=(%d,%d,%d)｜採集力 鎬=%.1f 斧=%.1f 鑽=%.1f"),
+        SC_DIAG(MineDiag, Warn, TEXT("挖掉一次：形狀=%d 邊長=%.2f 格（約 %.0f tile）｜中心tile=(%d,%d,%d) 材質=%d｜完美移除單元=%d｜玩家tile=(%d,%d,%d)｜採集力 鎬=%.1f 斧=%.1f 鑽=%.1f"),
             (int32)Shape, Radius, Radius * WorldScale::GrainCurrent, Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, (int32)TargetMat, HitUnit ? 1 : 0,
             PlayerPos.X, PlayerPos.Y, PlayerPos.Z, PickP, AxeP, DrillP);
     }
@@ -2443,10 +2456,10 @@ void ASkillCreatorCharacter::OnMine()
 bool ASkillCreatorCharacter::EvaluateMineAt(const FIntVector& Center, MiningAdapter::FMineEval& Out) const
 {
     Out = MiningAdapter::FMineEval();
-    if (!CachedVoxelWorld) return false;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::EvaluateMineAt", false, "CachedVoxelWorld", TEXT("")); return false; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!TW || !PC) return false;
+    if (!TW || !PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::EvaluateMineAt", false, "TW_PC", TEXT("")); return false; }
     EPlacementShape Shape = EPlacementShape::Cube;
     float Radius = 1.f;
     bool bPerfectRemove = true;
@@ -2471,17 +2484,17 @@ void ASkillCreatorCharacter::DumpMiningTarget() const
 {
     APlayerController* PC = Cast<APlayerController>(GetController());
     FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
-    if (!PC || !TW) { UE_LOG(LogTemp, Log, TEXT("[Mining] 沒有世界或控制器")); return; }
+    if (!PC || !TW) { SC_DIAG(Mining, Info, TEXT("沒有世界或控制器")); return; }
     FVector CamLoc; FRotator CamRot; PC->GetPlayerViewPoint(CamLoc, CamRot);
     const FRaycastResult3D Hit = TW->Raycast(WorldScale::WorldToTileF(CamLoc, TW->Height), WorldScale::DirToVoxel(CamRot.Vector()), static_cast<float>(WorldScale::MiningRangeTiles));
-    if (!Hit.bHit) { UE_LOG(LogTemp, Log, TEXT("[Mining] 準心沒有對準方塊")); return; }
+    if (!Hit.bHit) { SC_DIAG(Mining, Info, TEXT("準心沒有對準方塊")); return; }
     const Mining::FToolInfo Tl = InventoryComp ? InventoryComp->GetActiveMiningTool() : Mining::FToolInfo();
     float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
     if (InventoryComp) InventoryComp->GetActiveHarvestPowers(PickP, AxeP, DrillP);
     MiningAdapter::FMineEval Ev;
     const bool bOk = EvaluateMineAt(Hit.HitCell, Ev);
     const EMaterialType M = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
-    UE_LOG(LogTemp, Log, TEXT("[Mining] 目標 (%d,%d,%d) 材質 %s　工具種類 %d 效率 %.2f　採集力 鎬%.2f 斧%.2f 鑽%.2f　格數 %d 體積 %.2f 格³　最難挖格硬度 %.2f 匹配 %.2f　%s　時間 %.2f 秒　SpeedScale %.2f　進度 %.0f%%"),
+    SC_DIAG(Mining, Info, TEXT("目標 (%d,%d,%d) 材質 %s　工具種類 %d 效率 %.2f　採集力 鎬%.2f 斧%.2f 鑽%.2f　格數 %d 體積 %.2f 格³　最難挖格硬度 %.2f 匹配 %.2f　%s　時間 %.2f 秒　SpeedScale %.2f　進度 %.0f%%"),
         Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, *UEnum::GetValueAsString(M), static_cast<int32>(Tl.Kind), Tl.Efficiency, PickP, AxeP, DrillP,
         Ev.R.Cells, Ev.R.VolumeGrains, Ev.R.WorstHardness, Ev.R.WorstMatch, bOk ? (Ev.R.bBlocked ? TEXT("【採集力不足，不能採】") : TEXT("可採")) : TEXT("無法評估"),
         Ev.TimeSec(), MiningAdapter::GlobalSpeedScale(), MiningProgress * 100.f);
@@ -2493,11 +2506,11 @@ void ASkillCreatorCharacter::DumpMiningTarget() const
 TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
 {
     MineVisual = FMineVisual();   // 沒有目標時色塊與提示都關掉
-    if (!CachedVoxelWorld) return {};
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "CachedVoxelWorld", TEXT("")); return {}; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return {};
+    if (!TW) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "TW", TEXT("")); return {}; }
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) return {};
+    if (!PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "PC", TEXT("")); return {}; }
 
     FVector CamLoc; FRotator CamRot;
     PC->GetPlayerViewPoint(CamLoc, CamRot);
@@ -2505,19 +2518,19 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
         WorldScale::WorldToTileF(CamLoc, TW->Height),
         WorldScale::DirToVoxel(CamRot.Vector()),
         static_cast<float>(WorldScale::MiningRangeTiles));
-    if (!Hit.bHit) return {};
+    if (!Hit.bHit) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "Hit_bHit", TEXT("")); return {}; }
 
     const FGridPos Target(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     if (GetPosition().EuclideanDistance(Target) > static_cast<float>(WorldScale::MiningRangeTiles))
-        return {};
+        { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", "GetPosition_EuclideanDistance_Target_static_cast_float_W"); return {}; }
 
     const EMaterialType TargetMat = TW->GetTile(Target.X, Target.Y, Target.Z);
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
-    if (!MatData.bIsMineable) return {};
+    if (!MatData.bIsMineable) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "MatData_bIsMineable", TEXT("")); return {}; }
 
     // 2027-01-02：整個形狀一起評估——範圍內只要有一格採集力不夠，整個形狀變紅（不能採）；色塊顏色看匹配係數（橘）
     MiningAdapter::FMineEval Ev;
-    if (!EvaluateMineAt(Hit.HitCell, Ev)) return {};
+    if (!EvaluateMineAt(Hit.HitCell, Ev)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "EvaluateMineAt_Hit_HitCell_Ev", TEXT("")); return {}; }
     bHighlightBlocked = Ev.R.bBlocked;
     {
         FMineVisual& V = MineVisual;
@@ -2529,7 +2542,7 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
         else if (V.Orange > 0.f) { V.HintId = TEXT("mine_slow"); V.HintArg = FString::FromInt(FMath::RoundToInt(Ev.R.WorstMatch * 100.f)); }
     }
     TArray<FGridPos> All = Ev.Tiles;   // [0]＝中心格
-    if (Ev.R.bBlocked) return All;
+    if (Ev.R.bBlocked) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ComputeHighlightTiles", false, "Ev_R_bBlocked", TEXT("")); return All; }
 
     return All;   // 完美移除的放置物整體，或形狀內所有非空格（Evaluate 已處理）
 }
@@ -2540,7 +2553,7 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
 void ASkillCreatorCharacter::UpdateInteractableTrace()
 {
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) { CachedInteractable = nullptr; return; }
+    if (!PC) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateInteractableTrace", "PC"); CachedInteractable = nullptr; return; }
 
     FVector CamLoc; FRotator CamRot;
     PC->GetPlayerViewPoint(CamLoc, CamRot);
@@ -2573,16 +2586,16 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
         for (TActorIterator<ANPCCharacter> It(GetWorld()); It; ++It)
         {
             ANPCCharacter* N = *It;
-            if (!N->IsAlive() || !N->Behavior.bInteractable) continue;
-            if (FVector::Dist(N->GetActorLocation(), GetActorLocation()) > PlayerRange) continue;
+            if (!N->IsAlive() || !N->Behavior.bInteractable) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateInteractableTrace", "N_IsAlive_N_Behavior_bInteractable"); continue; }
+            if (FVector::Dist(N->GetActorLocation(), GetActorLocation()) > PlayerRange) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateInteractableTrace", "FVector_Dist_N_GetActorLocation_GetActorLocation_PlayerR"); continue; }
             const float HH = WorldScale::CapsuleHalfHeight;   // NPC 是 APawn、沒有膠囊元件：用與玩家相同的身高
             for (int32 k = 0; k <= 4; ++k)
             {
                 const FVector P = N->GetActorLocation() + FVector(0.f, 0.f, HH * (k - 2) / 2.f);
                 const FVector ToN = P - CamLoc;
                 const float Along = FVector::DotProduct(ToN, Dir);
-                if (Along < 0.f || Along > BestAlong) continue;
-                if ((ToN - Dir * Along).Size() > HitRadius) continue;
+                if (Along < 0.f || Along > BestAlong) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateInteractableTrace", "Along_0_f_Along_BestAlong"); continue; }
+                if ((ToN - Dir * Along).Size() > HitRadius) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateInteractableTrace", "ToN_Dir_Along_Size_HitRadius"); continue; }
                 BestAlong = Along;
                 Found = N;
                 break;
@@ -2602,18 +2615,19 @@ void ASkillCreatorCharacter::UpdateInteractableTrace()
 void ASkillCreatorCharacter::OnPlace()
 {
     StutterNote::Event(TEXT("放置"));
-    if (bEating) return;
+    if (bEating) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "bEating", TEXT("")); return; }
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "PC", TEXT("")); return; }
 
     // 互動優先判定（docs/plan-item-crafting-system.md §衝突1）：準心對著的是
     // IInteractable Actor（寶箱/工作臺）時，右鍵＝互動，不繼續走放置流程。
     if (AActor* Interactable = CachedInteractable.Get())
     {
-        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
+        SC_DIAG(InteractDiag, Info, TEXT("右鍵互動：目標=%s 類別=%s"), *Interactable->GetName(), *Interactable->GetClass()->GetName());
         ActivityHooks::Emit(this, TEXT("interact"), Interactable);   // 實體行為事件：互動（NPC、寶箱、工作臺、床…都走這裡）
         IInteractable::Execute_Interact(Interactable, this);
         if (!Cast<ANPCCharacter>(Interactable) && !bSleeping) PlayAction(TEXT("interact"));   // 寶箱、工作臺：按按鈕的動作；跟 NPC 講話不播，睡著了（床）改播 sleep
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "AActor_Interactable_CachedInteractable_Get");
         return;
     }
     // 沒對準任何可互動目標：列出附近 NPC 的狀態，方便判斷「為什麼點不到」（座標＝UE 世界公分，也印格；X東西 Y南北 Z高）
@@ -2622,7 +2636,7 @@ void ASkillCreatorCharacter::OnPlace()
         PC->GetPlayerViewPoint(CamLoc, CamRot);
         const FVector Dir = CamRot.Vector();
         const float Range = static_cast<float>(WorldScale::InteractRangeTiles) * WorldScale::TileSizeCm;
-        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 右鍵沒有互動目標：玩家=(%.0f,%.0f,%.0f)公分 鏡頭=(%.0f,%.0f,%.0f) 視線=(%.2f,%.2f,%.2f) 互動距離=%.0f公分＝%.1f格 吃東西中=%d"),
+        SC_DIAG(InteractDiag, Info, TEXT("右鍵沒有互動目標：玩家=(%.0f,%.0f,%.0f)公分 鏡頭=(%.0f,%.0f,%.0f) 視線=(%.2f,%.2f,%.2f) 互動距離=%.0f公分＝%.1f格 吃東西中=%d"),
                GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z, CamLoc.X, CamLoc.Y, CamLoc.Z, Dir.X, Dir.Y, Dir.Z,
                Range, Range / (WorldScale::TileSizeCm * WorldScale::GrainCurrent), bEating ? 1 : 0);
         int32 Listed = 0;
@@ -2633,9 +2647,9 @@ void ASkillCreatorCharacter::OnPlace()
             const float Along = FVector::DotProduct(ToN, Dir);
             const float Perp = (ToN - Dir * Along).Size();
             const float DPlayer = FVector::Dist(N->GetActorLocation(), GetActorLocation());
-            if (DPlayer > 2000.f) continue;
+            if (DPlayer > 2000.f) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "DPlayer_2000_f"); continue; }
             ++Listed;
-            UE_LOG(LogTemp, Log, TEXT("[InteractDiag]   NPC %s 名稱=「%s」位置=(%.0f,%.0f,%.0f)｜離玩家 %.0f公分 沿視線 %.0f 偏離視線 %.0f｜活著=%d 可互動=%d 狀態=%d 敵意=%d 網格=%d 根元件碰撞=%d"),
+            SC_DIAG(InteractDiag, Info, TEXT("  NPC %s 名稱=「%s」位置=(%.0f,%.0f,%.0f)｜離玩家 %.0f公分 沿視線 %.0f 偏離視線 %.0f｜活著=%d 可互動=%d 狀態=%d 敵意=%d 網格=%d 根元件碰撞=%d"),
                    *N->GetName(), *N->Identity.Name, N->GetActorLocation().X, N->GetActorLocation().Y, N->GetActorLocation().Z,
                    DPlayer, Along, Perp, N->IsAlive() ? 1 : 0, N->Behavior.bInteractable ? 1 : 0, (int32)N->GetNPCState(), (int32)N->Disposition,
                    (N->MeshComp && N->MeshComp->GetSkeletalMeshAsset()) ? 1 : 0,
@@ -2644,12 +2658,12 @@ void ASkillCreatorCharacter::OnPlace()
         FHitResult H;
         FCollisionQueryParams Pm(SCENE_QUERY_STAT(InteractDiagTrace), false, this);
         const bool bH = GetWorld()->LineTraceSingleByChannel(H, CamLoc, CamLoc + Dir * (Range + WorldScale::CameraArmLength), ECC_Visibility, Pm);
-        UE_LOG(LogTemp, Log, TEXT("[InteractDiag] 視線射線（Visibility）命中=%d 對象=%s 距離=%.0f 附近NPC數=%d"), bH ? 1 : 0, bH && H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"), bH ? H.Distance : -1.f, Listed);
+        SC_DIAG(InteractDiag, Info, TEXT("視線射線（Visibility）命中=%d 對象=%s 距離=%.0f 附近NPC數=%d"), bH ? 1 : 0, bH && H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"), bH ? H.Distance : -1.f, Listed);
     }
 
-    if (!CachedVoxelWorld || !InventoryComp) return;
+    if (!CachedVoxelWorld || !InventoryComp) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "CachedVoxelWorld_InventoryComp", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "TW", TEXT("")); return; }
 
     // 放置節流：_holdToPlace=true 時 0.12 秒節流連放，false 時 rising-edge
     // （對應 Main.cs:1250-1255）。HUD->bHoldToPlace 預設 false（rising-edge），
@@ -2659,11 +2673,11 @@ void ASkillCreatorCharacter::OnPlace()
 
     if (bHoldToPlace)
     {
-        if (PlaceCooldown > 0.f) return;
+        if (PlaceCooldown > 0.f) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "PlaceCooldown_0_f", TEXT("")); return; }
     }
     else
     {
-        if (bRightMouseWasPressed) return; // 按住不放：rising-edge 已觸發過，等鬆開再按
+        if (bRightMouseWasPressed) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "bRightMouseWasPressed", TEXT("")); return; }
         bRightMouseWasPressed = true;
     }
 
@@ -2679,7 +2693,7 @@ void ASkillCreatorCharacter::OnPlace()
     FRaycastResult3D Hit = TW->Raycast(TileStart, VoxDir, static_cast<float>(WorldScale::MiningRangeTiles));
     if (!Hit.bHit)
     {
-        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：射線沒命中任何格子（射線距離 %d tile＝%.1f 格）"), WorldScale::MiningRangeTiles, WorldScale::MiningRangeTiles / static_cast<float>(WorldScale::GrainCurrent));
+        SC_DIAG(PlaceDiag, Info, TEXT("放置失敗：射線沒命中任何格子（射線距離 %d tile＝%.1f 格）"), WorldScale::MiningRangeTiles, WorldScale::MiningRangeTiles / static_cast<float>(WorldScale::GrainCurrent));
         return;
     }
 
@@ -2690,14 +2704,15 @@ void ASkillCreatorCharacter::OnPlace()
             for (const FIntVector& Off : FPlacementShape::GetOffsets(EPlacementShape::Cube, HUD->PaintBrushRadius))
                 TW->SetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z,
                             EMaterialType::Air);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "bDebugPaintEnabled");
         return;
     }
 
     // 取熱鍵格目前選中的物品
     const int32 Idx = InventoryComp->ActiveHotbarIndex;
-    if (!InventoryComp->Slots.IsValidIndex(Idx)) return;
+    if (!InventoryComp->Slots.IsValidIndex(Idx)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "InventoryComp_Slots_IsValidIndex_Idx", TEXT("")); return; }
     const FItemStack& Stack = InventoryComp->Slots[Idx];
-    if (Stack.IsEmpty()) return;
+    if (Stack.IsEmpty()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "Stack_IsEmpty", TEXT("")); return; }
 
     const FItemData& Data = FItemRegistry::Get(Stack.ItemId);
 
@@ -2718,8 +2733,8 @@ void ASkillCreatorCharacter::OnPlace()
             if (Target == EMaterialType::Water_Still)    Full = EItemId::ToolWaterBucket;
             else if (Target == EMaterialType::Lava)      Full = EItemId::ToolLavaBucket;
             else if (Target == EMaterialType::Mud)       Full = EItemId::ToolMudBucket;
-            if (Full == EItemId::None) return;
-            if (BPlayer.EuclideanDistance(FGridPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
+            if (Full == EItemId::None) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "Full_EItemId_None", TEXT("")); return; }
+            if (BPlayer.EuclideanDistance(FGridPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "BPlayer_EuclideanDistance_FGridPos_Hit_HitCell_X_Hit_Hit", TEXT("")); return; }
             TW->SetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, EMaterialType::Air);
             for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(BShape, BRadius, Hit.HitCell))
                 if (Off != FIntVector::ZeroValue && TW->GetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z) == Target)
@@ -2731,8 +2746,8 @@ void ASkillCreatorCharacter::OnPlace()
             const EMaterialType Pour = Stack.ItemId == EItemId::ToolWaterBucket ? EMaterialType::Water_Still
                                      : Stack.ItemId == EItemId::ToolLavaBucket  ? EMaterialType::Lava : EMaterialType::Mud;
             const FIntVector Center = Hit.HitCell + Hit.FaceNormal;
-            if (BPlayer.EuclideanDistance(FGridPos(Center.X, Center.Y, Center.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
-            if (TW->GetTile(Center.X, Center.Y, Center.Z) != EMaterialType::Air) return;
+            if (BPlayer.EuclideanDistance(FGridPos(Center.X, Center.Y, Center.Z)) > static_cast<float>(WorldScale::MiningRangeTiles)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "BPlayer_EuclideanDistance_FGridPos_Center_X_Center_Y_Cen", TEXT("")); return; }
+            if (TW->GetTile(Center.X, Center.Y, Center.Z) != EMaterialType::Air) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "TW_GetTile_Center_X_Center_Y_Center_Z_EMaterialType_Air", TEXT("")); return; }
             TW->SetTile(Center.X, Center.Y, Center.Z, Pour);
             for (const FIntVector& Off : FPlacementShape::GetAlignedOffsets(BShape, BRadius, Center))
                 if (Off != FIntVector::ZeroValue && TW->GetTile(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z) == EMaterialType::Air)
@@ -2744,8 +2759,9 @@ void ASkillCreatorCharacter::OnPlace()
 
     if (!Data.bIsPlaceable || (Data.PlaceAs == EMaterialType::Air && Data.PlaceAsActor == nullptr))
     {
-        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：手上物品 id=%d 不可放置（bIsPlaceable=%d PlaceAs=%d 有放置Actor=%d）"),
+        SC_DIAG(PlaceDiag, Info, TEXT("放置失敗：手上物品 id=%d 不可放置（bIsPlaceable=%d PlaceAs=%d 有放置Actor=%d）"),
             (int32)Stack.ItemId, Data.bIsPlaceable ? 1 : 0, (int32)Data.PlaceAs, Data.PlaceAsActor ? 1 : 0);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "Data_bIsPlaceable_Data_PlaceAs_EMaterialType_Air_Data_Pl");
         return;
     }
 
@@ -2759,9 +2775,9 @@ void ASkillCreatorCharacter::OnPlace()
     if (Data.PlaceAsActor != nullptr)
     {
         const FGridPos CenterGrid(PlaceCenter.X, PlaceCenter.Y, PlaceCenter.Z);
-        if (IsTileOccupiedByEntity(PlaceCenter)) return;
-        if (PlayerPos.EuclideanDistance(CenterGrid) > static_cast<float>(WorldScale::MiningRangeTiles)) return;
-        if (!FPlacementValidator::CanPlace(*TW, { PlaceCenter }, EMaterialType::Fixture, &Registry)) return;
+        if (IsTileOccupiedByEntity(PlaceCenter)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "IsTileOccupiedByEntity_PlaceCenter", TEXT("")); return; }
+        if (PlayerPos.EuclideanDistance(CenterGrid) > static_cast<float>(WorldScale::MiningRangeTiles)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "PlayerPos_EuclideanDistance_CenterGrid_static_cast_float", TEXT("")); return; }
+        if (!FPlacementValidator::CanPlace(*TW, { PlaceCenter }, EMaterialType::Fixture, &Registry)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPlace", false, "FPlacementValidator_CanPlace_TW_PlaceCenter_EMaterialTyp", TEXT("")); return; }
 
         const FVector SpawnLoc = WorldScale::TileToWorld(CenterGrid, TW->Height);
         if (AActor* Placed = GetWorld()->SpawnActor<AActor>(Data.PlaceAsActor, FTransform(SpawnLoc)))
@@ -2778,6 +2794,7 @@ void ASkillCreatorCharacter::OnPlace()
             InventoryComp->Consume(Idx, 1);
             PlaceCooldown = 0.12f;
         }
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "Data_PlaceAsActor_nullptr");
         return;
     }
 
@@ -2798,14 +2815,14 @@ void ASkillCreatorCharacter::OnPlace()
         ++Tried;
 
         // 玩家/敵人佔用格不可放置（對應 Main.cs:1270 !OccupiedByEntity(p)）
-        if (IsTileOccupiedByEntity(P)) { ++SkipOccupied; continue; }
+        if (IsTileOccupiedByEntity(P)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "IsTileOccupiedByEntity_P"); ++SkipOccupied; continue; }
 
         // 每格距離限制（對應 Main.cs:1271 _player.Position.DistanceTo(p) <= MiningRange）
-        if (PlayerPos.EuclideanDistance(PGrid) > static_cast<float>(WorldScale::MiningRangeTiles)) { ++SkipRange; continue; }
+        if (PlayerPos.EuclideanDistance(PGrid) > static_cast<float>(WorldScale::MiningRangeTiles)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "PlayerPos_EuclideanDistance_PGrid_static_cast_float_Worl"); ++SkipRange; continue; }
 
         // 每格放置合法性（對應 Main.cs:1272 PlacementValidator.CanPlace；K-5：補上 Registry
         // 避免疊放到既有 PlacedUnit 上）
-        if (!FPlacementValidator::CanPlace(*TW, { P }, Data.PlaceAs, &Registry)) { ++SkipInvalid; continue; }
+        if (!FPlacementValidator::CanPlace(*TW, { P }, Data.PlaceAs, &Registry)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPlace", "FPlacementValidator_CanPlace_TW_P_Data_PlaceAs_Registry"); ++SkipInvalid; continue; }
 
         TW->SetTile(P.X, P.Y, P.Z, Data.PlaceAs);
         PlacedTiles.Add(P);
@@ -2813,7 +2830,7 @@ void ASkillCreatorCharacter::OnPlace()
 
     if (PlacedTiles.Num() == 0)
     {
-        UE_LOG(LogTemp, Log, TEXT("[PlaceDiag] 放置失敗：命中格(%d,%d,%d) 法線(%d,%d,%d) 放置中心(%d,%d,%d)｜形狀格數=%d 被玩家或敵人佔用=%d 超出距離=%d 不合法(CanPlace)=%d｜物品 id=%d 材質=%d"),
+        SC_DIAG(PlaceDiag, Info, TEXT("放置失敗：命中格(%d,%d,%d) 法線(%d,%d,%d) 放置中心(%d,%d,%d)｜形狀格數=%d 被玩家或敵人佔用=%d 超出距離=%d 不合法(CanPlace)=%d｜物品 id=%d 材質=%d"),
             Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, Hit.FaceNormal.X, Hit.FaceNormal.Y, Hit.FaceNormal.Z,
             PlaceCenter.X, PlaceCenter.Y, PlaceCenter.Z, Tried, SkipOccupied, SkipRange, SkipInvalid, (int32)Stack.ItemId, (int32)Data.PlaceAs);
     }
@@ -2849,7 +2866,7 @@ bool ASkillCreatorCharacter::IsTileOccupiedByEntity(const FIntVector& Pos) const
     {
         for (const AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
-            if (!E || !E->IsAlive()) continue;
+            if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::IsTileOccupiedByEntity", "E_E_IsAlive"); continue; }
             const FGridPos EP = E->GetPosition();
             const int32 EW = (E->Type == EEnemyType::Heavy) ? 2 : 1;
             const int32 EH = (E->Type == EEnemyType::Heavy) ? 2 : 1;
@@ -2874,12 +2891,13 @@ void ASkillCreatorCharacter::OnMineReleased()
 // 不阻塞本計畫其餘部分，等該文件的攻擊框架決策確定後再接上真正的傷害判定）。
 void ASkillCreatorCharacter::OnPrimaryTap()
 {
-    if (bEating) return;
-    if (!InventoryComp || bIsCarrying) return;  // 拿取中不可攻擊
+    if (bEating) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPrimaryTap", false, "bEating", TEXT("")); return; }
+    if (!InventoryComp || bIsCarrying) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::OnPrimaryTap", false, "InventoryComp_bIsCarrying", TEXT("")); return; }
     const FItemStack& Active = InventoryComp->GetActiveItem();
     if (!Active.IsEmpty() && FItemRegistry::Get(Active.ItemId).bIsConsumable)
     {
         UseConsumable();
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::OnPrimaryTap", "Active_IsEmpty_FItemRegistry_Get_Active_ItemId_bIsConsum");
         return;
     }
     // 攻擊 stub：bIsWeapon 物品之後接 Strength*AtkMult 傷害公式，見 plan-player-actions.md
@@ -2889,9 +2907,9 @@ void ASkillCreatorCharacter::OnPrimaryTap()
 // 「道具」子分類規格沒有舉例，效果系統留待規格補充後設計，這裡先消耗 1 個並佔位）
 void ASkillCreatorCharacter::UseConsumable()
 {
-    if (!InventoryComp || bEating) return;   // 吃東西時手被占用，不能再用道具
+    if (!InventoryComp || bEating) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "InventoryComp_bEating", TEXT("")); return; }
     const int32 Idx = InventoryComp->ActiveHotbarIndex;
-    if (!InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) return;
+    if (!InventoryComp->Slots.IsValidIndex(Idx) || InventoryComp->Slots[Idx].IsEmpty()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "InventoryComp_Slots_IsValidIndex_Idx_InventoryComp_Slots", TEXT("")); return; }
 
     const EItemId ItemId = InventoryComp->Slots[Idx].ItemId;
 
@@ -2900,14 +2918,14 @@ void ASkillCreatorCharacter::UseConsumable()
     {
         FTileWorld3D* TW = CachedVoxelWorld ? CachedVoxelWorld->GetTileWorld() : nullptr;
         APlayerController* PC = Cast<APlayerController>(GetController());
-        if (!TW || !PC) return;
+        if (!TW || !PC) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "TW_PC", TEXT("")); return; }
         FVector CamLoc; FRotator CamRot;
         PC->GetPlayerViewPoint(CamLoc, CamRot);
         const FRaycastResult3D Hit = TW->Raycast(
             WorldScale::WorldToTileF(CamLoc, TW->Height),
             WorldScale::DirToVoxel(CamRot.Vector()),
             static_cast<float>(WorldScale::MiningRangeTiles));
-        if (!Hit.bHit) return;
+        if (!Hit.bHit) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "Hit_bHit", TEXT("")); return; }
         const EMaterialType Target = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
         const FMaterialData& TD = FMaterialRegistry::Get(Target);
         if (TD.bFlammable || TD.AutoignitionTemp >= 0.f)
@@ -2920,6 +2938,7 @@ void ASkillCreatorCharacter::UseConsumable()
             if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
                 TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(FMath::RandRange(30, 90)))));
         }
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "ItemId_EItemId_ToolFlintSteel");
         return;
     }
 
@@ -2927,6 +2946,7 @@ void ASkillCreatorCharacter::UseConsumable()
     if (!FItemRegistry::Get(ItemId).CaptureDeviceId.IsNone())
     {
         ThrowCaptureDevice(Idx, ItemId);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "FItemRegistry_Get_ItemId_CaptureDeviceId_IsNone");
         return;
     }
 
@@ -2934,13 +2954,13 @@ void ASkillCreatorCharacter::UseConsumable()
     if (ItemId == EItemId::ConsumableBomb)
     {
         APlayerController* PC = Cast<APlayerController>(GetController());
-        if (!PC || !GetWorld()) return;
+        if (!PC || !GetWorld()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "PC_GetWorld", TEXT("")); return; }
         FVector CamLoc; FRotator CamRot;
         PC->GetPlayerViewPoint(CamLoc, CamRot);
         const FVector Dir = CamRot.Vector();
         const FVector SpawnPos = GetActorLocation() + GetActorForwardVector() * WorldScale::GeCm(0.75f);
         APhysicalItemActor* Bomb = GetWorld()->SpawnActor<APhysicalItemActor>(APhysicalItemActor::StaticClass(), SpawnPos, FRotator::ZeroRotator);
-        if (!Bomb) return;
+        if (!Bomb) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "Bomb", TEXT("")); return; }
         InventoryComp->Consume(Idx, 1);
         constexpr float BombThrowSpeedUnits = 8.f;   // 格/秒【我補的】
         constexpr float BombFuseSeconds     = 3.f;   // 【我補的】
@@ -2953,30 +2973,33 @@ void ASkillCreatorCharacter::UseConsumable()
             {
                 ASkillCreatorCharacter* Self = WeakSelf.Get();
                 APhysicalItemActor* B = WeakBomb.Get();
-                if (!Self || !B || !Self->CachedVoxelWorld) return;   // 被撿走＝拆除
+                if (!Self || !B || !Self->CachedVoxelWorld) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "Self_B_Self_CachedVoxelWorld", TEXT("")); return; }
                 FTileWorld3D* TW = Self->CachedVoxelWorld->GetTileWorld();
                 UPhenomenonSubsystem* Ph2 = UPhenomenonSubsystem::Get(Self);
-                if (!TW || !Ph2) { B->Destroy(); return; }
+                if (!TW || !Ph2) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "TW_Ph2"); B->Destroy(); return; }
                 const FGridPos P = WorldScale::WorldToTile(B->GetActorLocation(), TW->Height);
                 B->Destroy();
                 Ph2->Explode(P, Phenomenon::EExplosionTier::Small, TArray<ESkillElementType>{ ESkillElementType::Fire });
             });
         }
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "ItemId_EItemId_ConsumableBomb");
         return;
     }
 
     const FItemData& FoodData = FItemRegistry::Get(ItemId);
     if (FoodData.bIsFood && StateComp)
     {
-        if (bEating) return;   // 正在吃，手被占用
+        if (bEating) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UseConsumable", false, "bEating", TEXT("")); return; }
         // 食物（2026-12-25 你定）：飽足已滿（＝100）不能再吃，提示「吃不下」，不消耗
         if (StateComp->Hunger >= UCharacterStateComponent::MaxHunger)
         {
             BroadcastHooks::Send(this, TEXT("eat_full"));
+            SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "StateComp_Hunger_UCharacterStateComponent_MaxHunger");
             return;
         }
         // 開始吃：固定 1 秒，結束時才消耗與生效（USurvivalComponent::FinishEat）
         if (SurvivalComp && SurvivalComp->BeginEat(Idx, /*bRequireActiveHotbar=*/true)) { bEating = true; PlayAction(TEXT("eat")); }
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UseConsumable", "FoodData_bIsFood_StateComp");
         return;
     }
 
@@ -3004,9 +3027,9 @@ void ASkillCreatorCharacter::OnPlaceReleased()
 
 void ASkillCreatorCharacter::PerformGuard()
 {
-    if (bEating) return;   // 防禦要用手
-    if (SpecialStatusComp && SpecialStatusComp->bBlocksGuard) return;   // 手傷：不能持盾防禦
-    if (!IsAlive() || IsFlying()) return;
+    if (bEating) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformGuard", false, "bEating", TEXT("")); return; }
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksGuard) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformGuard", false, "SpecialStatusComp_SpecialStatusComp_bBlocksGuard", TEXT("")); return; }
+    if (!IsAlive() || IsFlying()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformGuard", false, "IsAlive_IsFlying", TEXT("")); return; }
     MovementState = EPlayerMovementState::Guarding;
     ApplyMovementState();
     bInParryWindow = true;
@@ -3018,7 +3041,7 @@ void ASkillCreatorCharacter::PerformGuard()
 
 void ASkillCreatorCharacter::EndGuard()
 {
-    if (!IsGuarding()) return;
+    if (!IsGuarding()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::EndGuard", false, "IsGuarding", TEXT("")); return; }
     GetWorldTimerManager().ClearTimer(ParryWindowTimer);
     bInParryWindow = false;
     MovementState = EPlayerMovementState::Grounded;
@@ -3029,7 +3052,7 @@ void ASkillCreatorCharacter::EndGuard()
 
 void ASkillCreatorCharacter::PerformBackDash()
 {
-    if (!IsAlive()) return;
+    if (!IsAlive()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformBackDash", false, "IsAlive", TEXT("")); return; }
     // 後撤衝量：4× 步行速度，覆寫 XY 並保留 Z 慣性
     const FVector Back     = -GetActorForwardVector();
     const float   DashSpd  = WorldScale::WalkSpeedCm * 4.f;
@@ -3044,8 +3067,8 @@ void ASkillCreatorCharacter::PerformBackDash()
 
 void ASkillCreatorCharacter::StartChargingAttack()
 {
-    if (!IsAlive() || IsGuarding() || bIsCarrying) return;  // 拿取中不可基礎攻擊
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
+    if (!IsAlive() || IsGuarding() || bIsCarrying) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::StartChargingAttack", false, "IsAlive_IsGuarding_bIsCarrying", TEXT("")); return; }
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::StartChargingAttack", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return; }
     bChargingAttack  = true;
     AttackChargeTimer = 0.f;
     UEffectPlayer::PlayAttached(this, FName(EffectId::ChargeLoop), GetRootComponent());   // 特效：蓄力中（循環型，依登記表時間停；2027-01-02）
@@ -3059,12 +3082,12 @@ void ASkillCreatorCharacter::StartChargingAttack()
 
 void ASkillCreatorCharacter::ReleaseAttack()
 {
-    if (!bChargingAttack) return;
+    if (!bChargingAttack) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ReleaseAttack", false, "bChargingAttack", TEXT("")); return; }
     const float Held = AttackChargeTimer;
     bChargingAttack  = false;
     AttackChargeTimer = 0.f;
 
-    if (TryBeginSwing(Held)) return;   // 新流程：播出拳，傷害等動畫的判定區間
+    if (TryBeginSwing(Held)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ReleaseAttack", false, "TryBeginSwing_Held", TEXT("")); return; }
     ReleaseAttackLegacy(Held);
 }
 
@@ -3072,7 +3095,7 @@ void ASkillCreatorCharacter::ReleaseAttack()
 // 傷害公式與擊退跟舊的 ReleaseAttack 相同，只是改在動畫判定區間內、手骨球掃到敵人時才結算。
 bool ASkillCreatorCharacter::TryBeginSwing(float Held, bool bHeavy)
 {
-    if (!IsAlive() || !CachedEnemyMgr || !GetMesh()) return false;
+    if (!IsAlive() || !CachedEnemyMgr || !GetMesh()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TryBeginSwing", false, "IsAlive_CachedEnemyMgr_GetMesh", TEXT("")); return false; }
     const FItemStack& AW = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
     const float AtkMult  = (!AW.IsEmpty() && FItemRegistry::Get(AW.ItemId).bIsWeapon) ? FItemRegistry::Get(AW.ItemId).AtkMult : 1.f;
 
@@ -3108,22 +3131,23 @@ bool ASkillCreatorCharacter::TryBeginSwing(float Held, bool bHeavy)
     if (bUsingAnimBP && PlayAction(ActId))
     {
         Swing.ActionId = ActId;
-        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 action=%s type=%d held=%.2f atk=%.1f charge=%.2f 空中=%d"),
+        SC_DIAG(MeleeDiag, Info, TEXT("揮擊登記 action=%s type=%d held=%.2f atk=%.1f charge=%.2f 空中=%d"),
             *ActId.ToString(), static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, bAirborne ? 1 : 0);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TryBeginSwing", "bUsingAnimBP_PlayAction_ActId");
         return true;
     }
-    if (!Anim_Punch) { Swing = FSwing(); return false; }
+    if (!Anim_Punch) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TryBeginSwing", "Anim_Punch"); Swing = FSwing(); return false; }
     GetMesh()->SetAnimation(Anim_Punch);
     GetMesh()->SetPosition(0.f, false);
     GetMesh()->Play(false);
-    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f（舊的 Punch 路線）"),
+    SC_DIAG(MeleeDiag, Info, TEXT("揮擊登記 type=%d held=%.2f atk=%.1f charge=%.2f punchLen=%.2f（舊的 Punch 路線）"),
         static_cast<int32>(Swing.Type), Held, Swing.PhysAtk, Swing.ChargeRatio, Anim_Punch->GetPlayLength());
     return true;
 }
 
 void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits, float WindowSeconds)
 {
-    if (!Swing.bActive) { UE_LOG(LogTemp, Verbose, TEXT("[MeleeDiag] 區間開始但沒有登記的揮擊（略過）")); return; }
+    if (!Swing.bActive) { SC_DIAG(MeleeDiag, Detail, TEXT("區間開始但沒有登記的揮擊（略過）")); return; }
     const float GameUnit = WorldScale::TileSizeCm * WorldScale::GrainCurrent;
     // 蓄力越滿球越大（輕攻 1×、蓄滿 2×；沿用舊蓄力攻半徑 1~2.5 的方向）【待決定】
     Swing.RadiusCm    = RadiusUnits * GameUnit * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);   // 重攻球 1.5×（舊瞬間判定範圍也是輕攻的 1.5×）
@@ -3137,11 +3161,11 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
             Swing.bBlade   = true;
             Swing.RadiusCm = FMath::Max(Thick, GameUnit * 0.12f) * FMath::Lerp(1.f, 2.f, Swing.ChargeRatio) * (Swing.Type == EAttackType::Heavy ? 1.5f : 1.f);
             Swing.PrevBase = B; Swing.PrevTip = T;
-            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖判定 武器=%s 線段長=%.0fcm(%.2f格) 半徑=%.1fcm(%.2f格) 武器粗細=%.1fcm"),
+            SC_DIAG(MeleeDiag, Info, TEXT("劍尖判定 武器=%s 線段長=%.0fcm(%.2f格) 半徑=%.1fcm(%.2f格) 武器粗細=%.1fcm"),
                 *HeldItemComp->GetGrip().Id.ToString(), FVector::Dist(B, T), FVector::Dist(B, T) / GameUnit, Swing.RadiusCm, Swing.RadiusCm / GameUnit, Thick);
         }
         else
-            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 手骨球判定（沒有可用的武器線段：空手、非長條武器或沒有模型）握法類別=%s"),
+            SC_DIAG(MeleeDiag, Info, TEXT("手骨球判定（沒有可用的武器線段：空手、非長條武器或沒有模型）握法類別=%s"),
                 HeldItemComp ? *HeldItemComp->GetGrip().Id.ToString() : TEXT("無元件"));
     }
     if (Swing.Type == EAttackType::Heavy && GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE)
@@ -3152,14 +3176,14 @@ void ASkillCreatorCharacter::MeleeWindowBegin(FName BoneName, float RadiusUnits,
     Swing.bWindowSeen = true;
     Swing.bInWindow   = true;
     Swing.bHavePrev   = false;
-    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 區間開始 bone=%s radius=%.1fcm(%.2f格) window=%.2fs boneFound=%d"),
+    SC_DIAG(MeleeDiag, Info, TEXT("區間開始 bone=%s radius=%.1fcm(%.2f格) window=%.2fs boneFound=%d"),
         *BoneName.ToString(), Swing.RadiusCm, Swing.RadiusCm / GameUnit, WindowSeconds,
         GetMesh() && GetMesh()->GetBoneIndex(BoneName) != INDEX_NONE);
 }
 
 void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
 {
-    if (!Swing.bActive || !Swing.bInWindow || !GetMesh() || !GetWorld() || !CachedEnemyMgr) return;
+    if (!Swing.bActive || !Swing.bInWindow || !GetMesh() || !GetWorld() || !CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", false, "Swing_bActive_Swing_bInWindow_GetMesh_GetWorld_CachedEne", TEXT("")); return; }
 
     // ── 劍尖判定：沿「握把→劍尖」線段掃膠囊。一幀內武器會轉過一個角度，所以把上一幀到這一幀拆成幾個子步驟，各做一次膠囊重疊，避免揮太快穿過敵人 ──
     FVector CurBase, CurTip; float CurThick = 0.f;
@@ -3171,7 +3195,7 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
 
         const FVector D0 = T0 - B0, D1 = CurTip - CurBase;
         const float   L0 = D0.Size(), L1 = D1.Size();
-        if (L0 < 1.f || L1 < 1.f) return;
+        if (L0 < 1.f || L1 < 1.f) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", false, "L0_1_f_L1_1_f", TEXT("")); return; }
         const float TipTravel = FVector::Dist(T0, CurTip);
         const int32 Steps = FMath::Clamp(FMath::CeilToInt(TipTravel / FMath::Max(Swing.RadiusCm, 1.f)), 1, 10);
         const FQuat Q0 = FQuat::FindBetweenNormals(FVector::UpVector, D0 / L0);
@@ -3199,8 +3223,8 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
             for (const FOverlapResult& O : Ov)
             {
                 AEnemy* E = Cast<AEnemy>(O.GetActor());
-                if (!E || !E->IsAlive()) { ++NonEnemy; continue; }
-                if (Swing.HitActors.Contains(E)) { ++Dups; continue; }
+                if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", "E_E_IsAlive"); ++NonEnemy; continue; }
+                if (Swing.HitActors.Contains(E)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", "Swing_HitActors_Contains_E"); ++Dups; continue; }
                 Swing.HitActors.Add(E);
                 ++NewHits;
                 // 命中點：線段上離目標中心最近的點，再貼到目標碰撞體表面（Z 決定打到頭、身體還是腿）
@@ -3215,18 +3239,19 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
                 if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
                 else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
                 OnAttackHit.Broadcast(Swing.Type, E);
-                UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 線段位置=%.2f 子步驟=%d/%d 傷害=%.1f"),
+                SC_DIAG(MeleeDiag, Info, TEXT("劍尖命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 線段位置=%.2f 子步驟=%d/%d 傷害=%.1f"),
                     *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, T, s, Steps, Swing.PhysAtk);
             }
         }
         if (Overlapped > 0)   // 節流：只在有東西被掃到時才印
-            UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 劍尖掃描 握把=(%.0f,%.0f,%.0f) 劍尖=(%.0f,%.0f,%.0f) 尖端位移=%.0fcm 子步驟=%d 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
+            SC_DIAG(MeleeDiag, Info, TEXT("劍尖掃描 握把=(%.0f,%.0f,%.0f) 劍尖=(%.0f,%.0f,%.0f) 尖端位移=%.0fcm 子步驟=%d 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
                 CurBase.X, CurBase.Y, CurBase.Z, CurTip.X, CurTip.Y, CurTip.Z, TipTravel, Steps, Overlapped, NewHits, Dups, NonEnemy);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", "Swing_bBlade_HeldItemComp_HeldItemComp_GetMeleeSegment_C");
         return;
     }
-    if (Swing.bBlade) { Swing.bBlade = false; Swing.bHavePrev = false; UE_LOG(LogTemp, Warning, TEXT("[MeleeDiag] 揮擊途中武器線段失效（換了武器？），改用手骨球")); }
+    if (Swing.bBlade) { Swing.bBlade = false; Swing.bHavePrev = false; SC_DIAG(MeleeDiag, Warn, TEXT("揮擊途中武器線段失效（換了武器？），改用手骨球")); }
 
-    if (GetMesh()->GetBoneIndex(Swing.Bone) == INDEX_NONE) return;
+    if (GetMesh()->GetBoneIndex(Swing.Bone) == INDEX_NONE) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", false, "GetMesh_GetBoneIndex_Swing_Bone_INDEX_NONE", TEXT("")); return; }
     const FVector Cur = GetMesh()->GetBoneLocation(Swing.Bone, EBoneSpaces::WorldSpace);
     const FVector Prev = Swing.bHavePrev ? Swing.PrevPos : Cur;
     Swing.PrevPos = Cur; Swing.bHavePrev = true;
@@ -3246,8 +3271,8 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
     for (const FHitResult& H : Hits)
     {
         AEnemy* E = Cast<AEnemy>(H.GetActor());
-        if (!E || !E->IsAlive()) { ++NonEnemy; continue; }
-        if (Swing.HitActors.Contains(E)) { ++Dups; continue; }
+        if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", "E_E_IsAlive"); ++NonEnemy; continue; }
+        if (Swing.HitActors.Contains(E)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::MeleeWindowTick", "Swing_HitActors_Contains_E"); ++Dups; continue; }
         Swing.HitActors.Add(E);
         ++NewHits;
         // 命中點＝球與目標的接觸點（沒有就用球心）；換成目標腳底以上高度後丟進現有部位表
@@ -3259,20 +3284,20 @@ void ASkillCreatorCharacter::MeleeWindowTick(float DeltaSeconds)
         if (Swing.Type == EAttackType::Charged) ApplyMeleeKnockback(E, Knockback::ChargedAttackP(Swing.ChargeRatio));
         else if (Swing.Type == EAttackType::Heavy) ApplyMeleeKnockback(E, Knockback::HeavyAttackP);
         OnAttackHit.Broadcast(Swing.Type, E);
-        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 傷害=%.1f"),
+        SC_DIAG(MeleeDiag, Info, TEXT("命中 %s 點=(%.0f,%.0f,%.0f) 高於腳底=%.0fcm 傷害=%.1f"),
             *E->GetName(), Pt.X, Pt.Y, Pt.Z, Pt.Z - FeetZ, Swing.PhysAtk);
     }
     // 節流：只在有東西被掃到時才印（避免每幀洗版）
     if (Hits.Num() > 0)
-        UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 掃描 手=(%.0f,%.0f,%.0f) 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
+        SC_DIAG(MeleeDiag, Info, TEXT("掃描 手=(%.0f,%.0f,%.0f) 掃到=%d 新命中=%d 重複=%d 非敵人=%d"),
             Cur.X, Cur.Y, Cur.Z, Hits.Num(), NewHits, Dups, NonEnemy);
 }
 
 void ASkillCreatorCharacter::MeleeWindowEnd()
 {
-    if (!Swing.bActive) return;
+    if (!Swing.bActive) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::MeleeWindowEnd", false, "Swing_bActive", TEXT("")); return; }
     Swing.bInWindow = false;
-    UE_LOG(LogTemp, Log, TEXT("[MeleeDiag] 區間結束 本次命中目標數=%d"), Swing.HitActors.Num());
+    SC_DIAG(MeleeDiag, Info, TEXT("區間結束 本次命中目標數=%d"), Swing.HitActors.Num());
 }
 
 void ASkillCreatorCharacter::ReleaseAttackLegacy(float Held)
@@ -3284,7 +3309,7 @@ void ASkillCreatorCharacter::ReleaseAttackLegacy(float Held)
     else
     {
         // 蓄力攻：傷害 = 20~80 × AtkMult，線性插值；半徑 1~2.5 遊戲單位
-        if (!IsAlive() || !CachedEnemyMgr) return;
+        if (!IsAlive() || !CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ReleaseAttackLegacy", false, "IsAlive_CachedEnemyMgr", TEXT("")); return; }
         const float ChargeRatio = FMath::Clamp((Held - LightAttackMaxCharge) / (MaxChargeTime - LightAttackMaxCharge), 0.f, 1.f);
         const FItemStack& AW2 = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
         const float AtkMult   = (!AW2.IsEmpty() && FItemRegistry::Get(AW2.ItemId).bIsWeapon)
@@ -3303,7 +3328,7 @@ void ASkillCreatorCharacter::ReleaseAttackLegacy(float Held)
     const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
         for (AEnemy* E : CachedEnemyMgr->GetEnemies())
         {
-            if (!E || !E->IsAlive()) continue;
+            if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::ReleaseAttackLegacy", "E_E_IsAlive"); continue; }
             if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
             {
                 FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
@@ -3320,9 +3345,9 @@ void ASkillCreatorCharacter::ReleaseAttackLegacy(float Held)
 // 近戰擊退：方向＝由玩家指向目標（水平），擊退力 P 走通用公式（質量、抗擊退、霸體）。
 void ASkillCreatorCharacter::ApplyMeleeKnockback(ICombatant* Target, float P, bool bInterrupts)
 {
-    if (!Target || P <= 0.f || !Target->IsAlive()) return;
+    if (!Target || P <= 0.f || !Target->IsAlive()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyMeleeKnockback", false, "Target_P_0_f_Target_IsAlive", TEXT("")); return; }
     AActor* TA = Target->AsActor();
-    if (!TA) return;
+    if (!TA) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyMeleeKnockback", false, "TA", TEXT("")); return; }
     const FVector D = TA->GetActorLocation() - GetActorLocation();
     FKnockbackSpec Spec;
     Spec.Dir = FVector2D(D.X, D.Y);              // 世界 X→格座標 X、世界 Y→格座標 Z
@@ -3336,7 +3361,7 @@ void ASkillCreatorCharacter::ImpactTerrainMelee(const FVector& CenterCm, float R
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(W);
-    if (!VW || !TI) return;
+    if (!VW || !TI) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ImpactTerrainMelee", false, "VW_TI", TEXT("")); return; }
     const FGridPos C = WorldScale::WorldToTile(CenterCm, VW->WorldHeight);
     TerrainFracture::FImpact I;
     I.Center    = FIntVector(C.X, C.Y, C.Z);
@@ -3352,9 +3377,9 @@ void ASkillCreatorCharacter::PerformHeavyAttack()
 {
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;
-    if (!IsAlive() || !CachedEnemyMgr) return;
+    if (!IsAlive() || !CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformHeavyAttack", false, "IsAlive_CachedEnemyMgr", TEXT("")); return; }
     // 統一成手骨球判定區間（2027-01-02 使用者要求）；沒有攻擊動畫或沒有判定區間才退回瞬間判定
-    if (TryBeginSwing(0.f, /*bHeavy=*/true)) return;
+    if (TryBeginSwing(0.f, /*bHeavy=*/true)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformHeavyAttack", false, "TryBeginSwing_0_f_bHeavy_true", TEXT("")); return; }
     PerformHeavyAttackInstant();
 }
 
@@ -3362,7 +3387,7 @@ void ASkillCreatorCharacter::PerformHeavyAttackInstant()
 {
     bChargingAttack   = false;
     AttackChargeTimer = 0.f;
-    if (!IsAlive() || !CachedEnemyMgr) return;
+    if (!IsAlive() || !CachedEnemyMgr) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformHeavyAttackInstant", false, "IsAlive_CachedEnemyMgr", TEXT("")); return; }
 
     // 重攻：2.5× 基礎，範圍 1.5× 普通輕攻
     const FItemStack& AW3 = InventoryComp ? InventoryComp->GetActiveItem() : FItemStack{};
@@ -3382,7 +3407,7 @@ void ASkillCreatorCharacter::PerformHeavyAttackInstant()
     const float PitchUpRad = FMath::DegreesToRadians(FRotator::NormalizeAxis(GetControlRotation().Pitch));   // 往上瞄打頭、往下瞄打腿（身體部位；2026-12-26）
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
-        if (!E || !E->IsAlive()) continue;
+        if (!E || !E->IsAlive()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::PerformHeavyAttackInstant", "E_E_IsAlive"); continue; }
         if (FVector::Dist(Center, E->GetActorLocation()) <= Radius)
         {
             FAttackerInfo HitInfo = PlayerAtkInfo; HitInfo.Hit = FCombatResolver::MakeMeleeHit(*this, *E, PitchUpRad);
@@ -3417,7 +3442,7 @@ namespace
         static const float WalkY[11] = { 0.f, 2.3f, 4.4f, 9.8f, 12.0f, 11.4f, 9.1f, 8.2f, 4.9f, 2.1f, 0.5f };
         static const float SprintY[11] = { 0.f, -9.9f, -19.8f, -19.2f, -29.3f, -42.1f, -48.9f, -43.6f, -37.3f, -32.6f, -33.9f };   // Idle To Sprint 轉 UE 偏航 −49°（向左）
         const float* Tbl = Id == TEXT("stop_run") ? RunY : (Id == TEXT("stop_walk") ? WalkY : (Id == TEXT("start_sprint") ? SprintY : nullptr));
-        if (!Tbl) return 0.f;
+        if (!Tbl) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformHeavyAttackInstant", false, "Tbl", TEXT("")); return 0.f; }
         const float X = FMath::Clamp(Ratio, 0.f, 1.f) * 10.f;
         const int32 I = FMath::Min(static_cast<int32>(X), 9);
         return FMath::Lerp(Tbl[I], Tbl[I + 1], X - I);
@@ -3428,12 +3453,12 @@ namespace
 void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
 {
     USkeletalMeshComponent* M = GetMesh();
-    if (!M) return;
+    if (!M) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UpdateBodyTurn", false, "M", TEXT("")); return; }
     UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(M->GetAnimInstance());
     const float ActorYaw = GetActorRotation().Yaw;
     const float YawDelta = bBodyHaveLastYaw ? FRotator::NormalizeAxis(ActorYaw - BodyLastActorYaw) : 0.f;
     BodyLastActorYaw = ActorYaw; bBodyHaveLastYaw = true;
-    if (!IsAlive() || bSleeping) return;   // 死亡、睡覺：維持原樣
+    if (!IsAlive() || bSleeping) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::UpdateBodyTurn", false, "IsAlive_bSleeping", TEXT("")); return; }
 
     const bool bEnabled = CVarBodyTurn.GetValueOnGameThread() != 0 && bUsingAnimBP && AI && CameraMode == ECameraMode::ThirdPerson;
     if (!bEnabled)
@@ -3441,6 +3466,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
         if (BodyTurn.bActive && AI) AI->StopAction(BodyTurn.Action, 0.f);
         BodyTurn = FBodyTurn();
         if (!FMath::IsNearlyZero(BodyYawOffset)) { BodyYawOffset = 0.f; M->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); }
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateBodyTurn", "bEnabled");
         return;
     }
 
@@ -3466,12 +3492,12 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
             {
                 const FName Id = LocoPeakSpeed > CVarStopRunSpeed.GetValueOnGameThread() ? FName(TEXT("stop_run")) : FName(TEXT("stop_walk"));
                 const bool bOk = PlayAction(Id);
-                UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 煞停 動作=%s 成功=%d 停前最高速=%.0f cm/s（%.1f 格/秒）"), *Id.ToString(), bOk, LocoPeakSpeed, LocoPeakSpeed / 100.f);
+                SC_DIAG(LocoDiag, Info, TEXT("煞停 動作=%s 成功=%d 停前最高速=%.0f cm/s（%.1f 格/秒）"), *Id.ToString(), bOk, LocoPeakSpeed, LocoPeakSpeed / 100.f);
             }
             else if (LocoPrevSpeed < 40.f && Speed > 120.f && (MovementState == EPlayerMovementState::Sprinting || IsSuperSprinting()) && !AI->bActionPlaying)
             {
                 const bool bOk = PlayAction(TEXT("start_sprint"));
-                UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 衝刺起步 成功=%d 速度=%.0f"), bOk, Speed);
+                SC_DIAG(LocoDiag, Info, TEXT("衝刺起步 成功=%d 速度=%.0f"), bOk, Speed);
             }
         }
         if (Speed < 40.f) LocoPeakSpeed = 0.f;
@@ -3486,7 +3512,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
         LocoLean = FMath::FInterpTo(LocoLean, Target, Dt, 8.f);
         const double NowL = FPlatformTime::Seconds();
         if (LeanMax > 0.f && NowL - LocoDiagLast > 3.0 && (Target > 0.f || LocoLean > 0.5f))
-        { LocoDiagLast = NowL; UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 前傾 目前=%.1f° 目標=%.1f° 速度=%.0f 疾跑=%d 超速=%d"), LocoLean, Target, Speed, MovementState == EPlayerMovementState::Sprinting, IsSuperSprinting()); }
+        { LocoDiagLast = NowL; SC_DIAG(LocoDiag, Info, TEXT("前傾 目前=%.1f° 目標=%.1f° 速度=%.0f 疾跑=%d 超速=%d"), LocoLean, Target, Speed, MovementState == EPlayerMovementState::Sprinting, IsSuperSprinting()); }
     }
     auto Approach = [&](float Target, float Rate)
     {
@@ -3503,7 +3529,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
         {
             const float Ratio = AI->GetActionPositionRatio();
             BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset + BodyTurn.DeltaDeg * Ratio);
-            UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 轉身被打斷 動作=%s 進度=%.2f 移動=%d 面向鏡頭=%d 落地=%d → 偏移改為 %.1f"),
+            SC_DIAG(TurnDiag, Info, TEXT("轉身被打斷 動作=%s 進度=%.2f 移動=%d 面向鏡頭=%d 落地=%d → 偏移改為 %.1f"),
                 *BodyTurn.Action.ToString(), Ratio, bMoving, bFront, bGrounded, BodyYawOffset);
             AI->StopAction(BodyTurn.Action, 0.f);
             BodyTurn = FBodyTurn();
@@ -3512,7 +3538,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
         else if (!AI->IsActionPlaying(BodyTurn.Action))   // 播完：動畫的旋轉消失，同一刻加進網格朝向
         {
             BodyYawOffset = FRotator::NormalizeAxis(BodyYawOffset + BodyTurn.DeltaDeg);
-            UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 轉身完成 動作=%s 補 %.0f 度 → 偏移 %.1f（理想接近 0）"), *BodyTurn.Action.ToString(), BodyTurn.DeltaDeg, BodyYawOffset);
+            SC_DIAG(TurnDiag, Info, TEXT("轉身完成 動作=%s 補 %.0f 度 → 偏移 %.1f（理想接近 0）"), *BodyTurn.Action.ToString(), BodyTurn.DeltaDeg, BodyYawOffset);
             BodyTurn = FBodyTurn();
             State = TEXT("turn_done");
         }
@@ -3531,7 +3557,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
             const FCand* Best = nullptr; float BestErr = 1e9f;
             for (const FCand& C : Cands)
             {
-                if (!AI->HasAnimFor(C.Id)) continue;
+                if (!AI->HasAnimFor(C.Id)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::UpdateBodyTurn", "AI_HasAnimFor_C_Id"); continue; }
                 const float Err = FMath::Abs(FRotator::NormalizeAxis(BodyYawOffset + C.D));
                 if (Err < BestErr) { BestErr = Err; Best = &C; }
             }
@@ -3539,7 +3565,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
             {
                 BodyTurn.bActive = true; BodyTurn.Action = Best->Id; BodyTurn.DeltaDeg = Best->D;
                 State = TEXT("turn_start");
-                UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), Best->Id, Best->D, BodyYawOffset, BestErr);
+                SC_DIAG(TurnDiag, Info, TEXT("開始原地轉身 動作=%s 身體自帶旋轉=%.0f 目前偏移=%.1f 轉完預期剩餘=%.1f"), Best->Id, Best->D, BodyYawOffset, BestErr);
             }
             else { State = TEXT("idle_noanim"); Approach(0.f, 360.f); }   // 沒有轉身動畫（或登記表還沒有）：直接平滑轉回
         }
@@ -3555,7 +3581,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
         if (NowC - LastLocoComp > 0.15)
         {
             LastLocoComp = NowC;
-            UE_LOG(LogTemp, Log, TEXT("[LocoDiag] 煞停補償 動作=%s 進度=%.2f 權重=%.2f 素材偏航=%.1f 補償=%.1f｜身體偏移=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d"),
+            SC_DIAG(LocoDiag, Info, TEXT("煞停補償 動作=%s 進度=%.2f 權重=%.2f 素材偏航=%.1f 補償=%.1f｜身體偏移=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d"),
                 *AI->CurrentAction.ToString(), Ratio, W, ClipYaw, Comp, BodyYawOffset, Speed, VelYaw, bFront);
         }
     }
@@ -3566,7 +3592,7 @@ void ASkillCreatorCharacter::UpdateBodyTurn(float Dt)
     if (State != BodyDiagState || (Now - BodyDiagLast > 1.0 && (State != TEXT("idle") || !FMath::IsNearlyZero(BodyYawOffset, 0.5f))))
     {
         BodyDiagState = State; BodyDiagLast = Now;
-        UE_LOG(LogTemp, Log, TEXT("[TurnDiag] 狀態=%s 偏移=%.1f 補償=%.1f Actor偏航=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d 落地=%d 轉身動作=%s 進度=%.2f 權重=%.2f 動畫=左%d右%d180_%d 門檻=%.0f"),
+        SC_DIAG(TurnDiag, Info, TEXT("狀態=%s 偏移=%.1f 補償=%.1f Actor偏航=%.1f 速度=%.0f 移動方向(相對鏡頭)=%.1f 面向鏡頭=%d 落地=%d 轉身動作=%s 進度=%.2f 權重=%.2f 動畫=左%d右%d180_%d 門檻=%.0f"),
             *State.ToString(), BodyYawOffset, Comp, ActorYaw, Speed, VelYaw, bFront, bGrounded,
             *BodyTurn.Action.ToString(), AI->GetActionPositionRatio(), AI->GetActionBlendWeight(),
             AI->HasAnimFor(TEXT("turn_left_90")), AI->HasAnimFor(TEXT("turn_right_90")), AI->HasAnimFor(TEXT("turn_180")), Thresh);
@@ -3604,25 +3630,25 @@ bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
             UEffectPlayer::PlayAt(this, FName(*Fx), GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() * 0.9f), 1.f, GetActorRotation());
     }
     ActivityHooks::Emit(this, ActionId);   // 實體行為事件：不論有沒有動畫，「做了這個動作」都記（docs/plan-實體行為事件.md）
-    if (!bUsingAnimBP || !GetMesh()) return false;
+    if (!bUsingAnimBP || !GetMesh()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PlayAction", false, "bUsingAnimBP_GetMesh", TEXT("")); return false; }
     UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance());
     return AI && AI->PlayAction(ActionId, PlayRateMul);
 }
 
 void ASkillCreatorCharacter::StopAction(FName ActionId)
 {
-    if (!bUsingAnimBP || !GetMesh()) return;
+    if (!bUsingAnimBP || !GetMesh()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::StopAction", false, "bUsingAnimBP_GetMesh", TEXT("")); return; }
     if (UCharacterAnimInstance* AI = Cast<UCharacterAnimInstance>(GetMesh()->GetAnimInstance())) AI->StopAction(ActionId);
 }
 
 void ASkillCreatorCharacter::ApplyLocomotionAnim()
 {
-    if (!GetMesh() || bUsingAnimBP) return;   // 動畫藍圖接手後，移動動畫由圖表依變數決定
-    if (IsPunchAnimPlaying(GetMesh(), Anim_Punch)) return;   // 出拳還沒播完，不要蓋掉
+    if (!GetMesh() || bUsingAnimBP) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyLocomotionAnim", false, "GetMesh_bUsingAnimBP", TEXT("")); return; }
+    if (IsPunchAnimPlaying(GetMesh(), Anim_Punch)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyLocomotionAnim", false, "IsPunchAnimPlaying_GetMesh_Anim_Punch", TEXT("")); return; }
     UAnimSequence* Seq = IsSuperSprinting() ? Anim_FastRun
                        : (MovementState == EPlayerMovementState::Sprinting) ? Anim_Run
                        : Anim_Walk;
-    if (!Seq) return;
+    if (!Seq) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::ApplyLocomotionAnim", false, "Seq", TEXT("")); return; }
     GetMesh()->SetAnimation(Seq);
     GetMesh()->Play(true);
 }
@@ -3631,7 +3657,7 @@ void ASkillCreatorCharacter::ApplyLocomotionAnim()
 
 void ASkillCreatorCharacter::PerformCrouch()
 {
-    if (IsFlying() || IsRolling() || IsSliding() || IsCrouching()) return;
+    if (IsFlying() || IsRolling() || IsSliding() || IsCrouching()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformCrouch", false, "IsFlying_IsRolling_IsSliding_IsCrouching", TEXT("")); return; }
     PreActionState = MovementState;
     MovementState  = EPlayerMovementState::Crouching;
     ApplyMovementState();
@@ -3639,16 +3665,16 @@ void ASkillCreatorCharacter::PerformCrouch()
 
 void ASkillCreatorCharacter::EndCrouch()
 {
-    if (!IsCrouching()) return;
+    if (!IsCrouching()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::EndCrouch", false, "IsCrouching", TEXT("")); return; }
     MovementState = EPlayerMovementState::Grounded;
     ApplyMovementState();
 }
 
 void ASkillCreatorCharacter::PerformRoll()
 {
-    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll) return;   // 跛行：不能翻滾
-    if (!IsAlive() || IsFlying() || IsRolling() || IsSliding()) return;
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
+    if (SpecialStatusComp && SpecialStatusComp->bBlocksSprintRoll) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformRoll", false, "SpecialStatusComp_SpecialStatusComp_bBlocksSprintRoll", TEXT("")); return; }
+    if (!IsAlive() || IsFlying() || IsRolling() || IsSliding()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformRoll", false, "IsAlive_IsFlying_IsRolling_IsSliding", TEXT("")); return; }
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformRoll", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return; }
     PreActionState = MovementState;
     MovementState  = EPlayerMovementState::Rolling;
     ApplyMovementState();
@@ -3663,7 +3689,7 @@ void ASkillCreatorCharacter::PerformRoll()
     // 0.5 秒後恢復
     GetWorldTimerManager().SetTimer(RollTimer, FTimerDelegate::CreateLambda([this]()
     {
-        if (!IsRolling()) return;
+        if (!IsRolling()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformRoll", false, "IsRolling", TEXT("")); return; }
         MovementState = PreActionState;
         ApplyMovementState();
     }), 0.5f, false);
@@ -3671,8 +3697,8 @@ void ASkillCreatorCharacter::PerformRoll()
 
 void ASkillCreatorCharacter::PerformSlide()
 {
-    if (!IsAlive() || IsFlying() || IsRolling() || IsSliding()) return;
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
+    if (!IsAlive() || IsFlying() || IsRolling() || IsSliding()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformSlide", false, "IsAlive_IsFlying_IsRolling_IsSliding", TEXT("")); return; }
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::PerformSlide", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return; }
     PreActionState = MovementState;
     MovementState  = EPlayerMovementState::Sliding;
     ApplyMovementState();
@@ -3690,7 +3716,7 @@ void ASkillCreatorCharacter::PerformSlide()
 
 void ASkillCreatorCharacter::EndSlide()
 {
-    if (!IsSliding()) return;
+    if (!IsSliding()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::EndSlide", false, "IsSliding", TEXT("")); return; }
     GetWorldTimerManager().ClearTimer(RollTimer);
     MovementState = EPlayerMovementState::Grounded;
     ApplyMovementState();
@@ -3698,8 +3724,8 @@ void ASkillCreatorCharacter::EndSlide()
 
 void ASkillCreatorCharacter::StartFastFall()
 {
-    if (IsFlying()) { FlyDown(); return; }
-    if (!GetCharacterMovement()->IsFalling()) return;
+    if (IsFlying()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::StartFastFall", "IsFlying"); FlyDown(); return; }
+    if (!GetCharacterMovement()->IsFalling()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::StartFastFall", false, "GetCharacterMovement_IsFalling", TEXT("")); return; }
     bFastFallAttack = true;   // 快速墜落算攻擊，這次落地不計墜落傷害
     LaunchCharacter(FVector(0.f, 0.f, -WorldScale::WalkSpeedCm * 3.f), false, true);
 }
@@ -3710,12 +3736,12 @@ void ASkillCreatorCharacter::StartFastFall()
 // =====================================================
 void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 {
-    if (!CachedVoxelWorld) return;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", false, "CachedVoxelWorld", TEXT("")); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", false, "TW", TEXT("")); return; }
 
     const auto& Chunks = TW->GetActiveChunks();
-    if (Chunks.IsEmpty()) return;
+    if (Chunks.IsEmpty()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", false, "Chunks_IsEmpty", TEXT("")); return; }
 
     constexpr int32 S             = WorldScale::ChunkSize;
     constexpr int32 SamplesPerTick = 3;    // MC：每 section 每 tick 3 次
@@ -3729,7 +3755,7 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
     const float WeedRadiusCm = WorldScale::GeCm(FMath::Max(1.f, CVarWeedRadius.GetValueOnGameThread()));
     const FVector PlayerLoc = GetActorLocation();
     UPlantSubsystem* Plants = GetWorld()->GetSubsystem<UPlantSubsystem>();
-    if (!Plants) return;
+    if (!Plants) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", false, "Plants", TEXT("")); return; }
     {
         static double LastWeedPrune = 0.0;
         const double WNow = FPlatformTime::Seconds();
@@ -3737,10 +3763,10 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         {
             LastWeedPrune = WNow;
             const int32 Pruned = Plants->PruneWeedsFar(PlayerLoc, WeedRadiusCm * 1.5f);
-            UE_LOG(LogTemp, Log, TEXT("[WeedDiag] 植物實例 %d 棵（本輪清掉遠處雜草 %d 棵）｜上限=%d 半徑=%.0f 格"), Plants->Num(), Pruned, WeedMax, CVarWeedRadius.GetValueOnGameThread());
+            SC_DIAG(WeedDiag, Info, TEXT("植物實例 %d 棵（本輪清掉遠處雜草 %d 棵）｜上限=%d 半徑=%.0f 格"), Plants->Num(), Pruned, WeedMax, CVarWeedRadius.GetValueOnGameThread());
         }
     }
-    if (WeedMax > 0 && Plants->Num() >= WeedMax) return;
+    if (WeedMax > 0 && Plants->Num() >= WeedMax) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", false, "WeedMax_0_Plants_Num_WeedMax", TEXT("")); return; }
 
     // 用累加器實現「每 GameTick 而非每 DeltaTime」一次（對應 MC 每遊戲刻觸發）
     // GameClock 沒有引用，這裡用 DeltaTime 直接每幀跑（低頻 sampling，影響不大）
@@ -3758,7 +3784,7 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         FIntVector CC = FIntVector::ZeroValue;
         for (const auto& Pair : Chunks)
         {
-            if (Cur++ == ChunkIdx) { CC = Pair.Key; break; }
+            if (Cur++ == ChunkIdx) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "Cur_ChunkIdx"); CC = Pair.Key; break; }
         }
 
         // 在該 chunk 內取隨機 XZ 座標，掃描地表（向下找 Grass）
@@ -3767,7 +3793,7 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         const int32 wx = CC.X * S + lx;
         const int32 wz = CC.Z * S + lz;
         // 只在玩家附近一圈內長（水平距離；tile 轉公分：X→X、Z→Y，與下方生成位置一致）
-        if (FVector::DistSquared2D(FVector(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, 0.f), PlayerLoc) > FMath::Square(WeedRadiusCm)) continue;
+        if (FVector::DistSquared2D(FVector(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, 0.f), PlayerLoc) > FMath::Square(WeedRadiusCm)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "FVector_DistSquared2D_FVector_wx_WorldScale_TileSizeCm_w"); continue; }
 
         // 找 chunk 內的 Grass tile（Y 由上往下掃，找第一個 Grass）
         int32 SurfaceY = -1;
@@ -3779,11 +3805,12 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
                 if (TW->GetTile(wx, wy - 1, wz) == EMaterialType::Air)
                 {
                     SurfaceY = wy;
+                    SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "TW_GetTile_wx_wy_1_wz_EMaterialType_Air");
                     break;
                 }
             }
         }
-        if (SurfaceY < 0) continue;
+        if (SurfaceY < 0) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "SurfaceY_0"); continue; }
 
         // 採集植物（G1，2026-12-27）：每種 FForageDef 各自用千分率判定；長在 Grass 上的先擲（野莓叢約雜草的 1/10）
         {
@@ -3791,21 +3818,21 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
             if (!Plants->HasTile(ForageTile))
                 for (const FForageDef& FD : FForageRegistry::All())
                 {
-                    if (FD.GrowOn != EMaterialType::Grass) continue;
-                    if (static_cast<int32>(RandU() % 1000u) >= FD.DensityPer1000) continue;
+                    if (FD.GrowOn != EMaterialType::Grass) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "FD_GrowOn_EMaterialType_Grass"); continue; }
+                    if (static_cast<int32>(RandU() % 1000u) >= FD.DensityPer1000) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "static_cast_int32_RandU_1000u_FD_DensityPer1000"); continue; }
                     const FVector FLoc(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, (TW->Height - SurfaceY) * WorldScale::TileSizeCm);
                     Plants->AddPlant(FD.Id, ForageTile, FLoc);
                     break;   // 同一格只長一種
                 }
-            if (Plants->HasTile(ForageTile)) continue;   // 這格已被野莓叢佔了，不再長雜草
+            if (Plants->HasTile(ForageTile)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "Plants_HasTile_ForageTile"); continue; }
         }
 
         // 10% 成功率
-        if ((RandU() % 10) != 0) continue;
+        if ((RandU() % 10) != 0) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "RandU_10_0"); continue; }
 
         // 防重複
         const FIntVector WeedTile(wx, SurfaceY, wz);
-        if (Plants->HasTile(WeedTile)) continue;
+        if (Plants->HasTile(WeedTile)) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::TickWeedGrowth", "Plants_HasTile_WeedTile"); continue; }
 
         // 生成 AWeedEntity（世界位置 = tile XZ × TileSizeCm，Z = (WorldHeight - SurfaceY) × TileSizeCm）
         const float PosX = wx * WorldScale::TileSizeCm;
@@ -3827,10 +3854,10 @@ void ASkillCreatorCharacter::OnWeedDestroyed(AActor* DestroyedActor)
 
 void ASkillCreatorCharacter::BeginCarry(AActor* Target)
 {
-    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) return; // Phase C-3
+    if (SpecialStatusComp && SpecialStatusComp->bIsImmobilized) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::BeginCarry", false, "SpecialStatusComp_SpecialStatusComp_bIsImmobilized", TEXT("")); return; }
     IPhysicalPickable* P = Cast<APhysicalItemActor>(Target);
     if (!P) P = Cast<ADebrisActor>(Target);
-    if (!P || !P->IsPickable()) return;
+    if (!P || !P->IsPickable()) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::BeginCarry", false, "P_P_IsPickable", TEXT("")); return; }
     bIsCarrying = true;
     CarriedActor = Target;
     PlayAction(TEXT("carry"));   // 搬運姿勢（動作庫的 Carrying 是單次播放，持續搬運的循環姿勢之後再處理）
@@ -3846,6 +3873,7 @@ void ASkillCreatorCharacter::EndCarry(FVector ThrowVelocityCms)
     if (!CarriedActor.IsValid())
     {
         bIsCarrying = false;
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::EndCarry", "CarriedActor_IsValid");
         return;
     }
     IPhysicalPickable* P = Cast<APhysicalItemActor>(CarriedActor.Get());
@@ -3869,7 +3897,7 @@ AActor* ASkillCreatorCharacter::FindNearestPickable() const
         // 支援所有實作 IPhysicalPickable 的類別（APhysicalItemActor / ADebrisActor）
         IPhysicalPickable* P = Cast<APhysicalItemActor>(A);
         if (!P) P = Cast<ADebrisActor>(A);
-        if (!P || !P->IsPickable()) continue;
+        if (!P || !P->IsPickable()) { SC_EXIT(CharacterExit, "ASkillCreatorCharacter::FindNearestPickable", "P_P_IsPickable"); continue; }
         const float D = FVector::Dist(GetActorLocation(), A->GetActorLocation());
         if (D < BestDist) { BestDist = D; Best = A; }
     }
@@ -3885,9 +3913,9 @@ float ASkillCreatorCharacter::GetStatusHitRatePenalty() const { return SpecialSt
 
 bool ASkillCreatorCharacter::HasMagneticItem() const
 {
-    if (!InventoryComp) return false;
+    if (!InventoryComp) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HasMagneticItem", false, "InventoryComp", TEXT("")); return false; }
     for (const FItemStack& S : InventoryComp->Slots)
-        if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) return true;
+        if (!S.IsEmpty() && Phenomenon::IsMagneticItem(S.ItemId)) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HasMagneticItem", false, "S_IsEmpty_Phenomenon_IsMagneticItem_S_ItemId", TEXT("")); return true; }
     return !InventoryComp->OffhandSlot.IsEmpty() && Phenomenon::IsMagneticItem(InventoryComp->OffhandSlot.ItemId);
 }
 
@@ -3918,6 +3946,7 @@ FVector ASkillCreatorCharacter::HostAimDir() const
     {
         FVector CLoc; FRotator CRot;
         PC->GetPlayerViewPoint(CLoc, CRot);
+        SC_EXIT(CharacterExit, "ASkillCreatorCharacter::HostAimDir", "const_APlayerController_PC_Cast_APlayerController_GetCon");
         return CRot.Vector();
     }
     return GetActorForwardVector();
@@ -3939,7 +3968,7 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
     if (CostByType.IsEmpty())
     {
         FManaSlot* Def = ActiveManaSlots.Num() > 0 ? &ActiveManaSlots[0] : nullptr;
-        if (!Def || Def->Current < TotalIfUnbound) return false;
+        if (!Def || Def->Current < TotalIfUnbound) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HostTryConsumeMana", false, "Def_Def_Current_TotalIfUnbound", TEXT("")); return false; }
         Def->Current -= TotalIfUnbound;
     }
     else
@@ -3947,7 +3976,7 @@ bool ASkillCreatorCharacter::HostTryConsumeMana(const TMap<FName, float>& CostBy
         for (const auto& [Key, Cost] : CostByType)
         {
             const FManaSlot* MS = GetManaSlot(Key);
-            if (!MS || MS->Current < Cost) return false;
+            if (!MS || MS->Current < Cost) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HostTryConsumeMana", false, "MS_MS_Current_Cost", TEXT("")); return false; }
         }
         for (const auto& [Key, Cost] : CostByType)
             GetManaSlot(Key)->Current -= Cost;
@@ -3984,7 +4013,7 @@ void ASkillCreatorCharacter::HostRefundMana(float Amount)
 ESkillElementType ASkillCreatorCharacter::HostWeaponElement() const
 {
     // USpellCaster.cpp:219-226
-    if (!EquipmentComp) return ESkillElementType::None;
+    if (!EquipmentComp) { SC_DECISION_CHANGE(CharacterExit, "ASkillCreatorCharacter::HostWeaponElement", false, "EquipmentComp", TEXT("")); return ESkillElementType::None; }
     const EItemId WepId = EquipmentComp->GetEquipped(FName("Weapon"));
     return WepId != EItemId::None ? FItemRegistry::Get(WepId).Element : ESkillElementType::None;
 }

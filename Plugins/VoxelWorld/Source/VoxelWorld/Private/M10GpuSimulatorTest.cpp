@@ -1,4 +1,5 @@
 #include "M10GpuSimulatorTest.h"
+#include "DiagLog.h"
 #include "CaGpuSimulator.h"
 #include "CaCellPacking.h"
 
@@ -8,6 +9,7 @@ bool M10GpuSimulatorTest::RunGravityTestAndVerify(FString& OutError)
     if (!Sim.Initialize())
     {
         OutError = TEXT("FCaGpuSimulator::Initialize 失敗（RHI 未初始化？是否用 -nullrhi 啟動）");
+        SC_EXIT(VoxelExit, "M10GpuSimulatorTest::RunGravityTestAndVerify", "Sim_Initialize");
         return false;
     }
 
@@ -24,6 +26,7 @@ bool M10GpuSimulatorTest::RunGravityTestAndVerify(FString& OutError)
     {
         OutError = TEXT("Upload() 回傳 false，沒有偵測到 Powder/Liquid（打包格式錯誤？）");
         Sim.Release();
+        SC_EXIT(VoxelExit, "M10GpuSimulatorTest::RunGravityTestAndVerify", "bHasPhysics");
         return false;
     }
 

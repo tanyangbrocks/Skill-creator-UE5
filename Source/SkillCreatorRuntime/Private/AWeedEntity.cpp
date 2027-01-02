@@ -1,4 +1,5 @@
 #include "AWeedEntity.h"
+#include "DiagLog.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
@@ -47,7 +48,7 @@ void AWeedEntity::Tick(float DeltaTime)
 
     // 若 AnchorTile 不再是 Grass（被挖走、被覆蓋），雜草自毀
     AVoxelWorldActor* VW = CachedVoxelWorld.Get();
-    if (!VW) return;
+    if (!VW) { SC_EXIT(RuntimeExit, "AWeedEntity::Tick", "VW"); return; }
     if (FTileWorld3D* TW = VW->GetTileWorld())
     {
         if (TW->GetTile(AnchorTile.X, AnchorTile.Y, AnchorTile.Z) != EMaterialType::Grass)

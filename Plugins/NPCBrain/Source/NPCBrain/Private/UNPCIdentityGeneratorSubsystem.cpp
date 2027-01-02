@@ -1,4 +1,5 @@
 #include "UNPCIdentityGeneratorSubsystem.h"
+#include "DiagLog.h"
 #include "NPCNaming.h"
 #include "UNPCBrainSubsystem.h"
 #include "NPCBrainSettings.h"
@@ -7,7 +8,7 @@
 
 UNPCIdentityGeneratorSubsystem* UNPCIdentityGeneratorSubsystem::Get(const UObject* WorldCtx)
 {
-	if (!WorldCtx) return nullptr;
+	if (!WorldCtx) { SC_EXIT(NpcExit, "UNPCIdentityGeneratorSubsystem::Get", "WorldCtx"); return nullptr; }
 	const UWorld* World = GEngine->GetWorldFromContextObject(
 		WorldCtx, EGetWorldErrorMode::ReturnNull);
 	return World ? World->GetSubsystem<UNPCIdentityGeneratorSubsystem>() : nullptr;
@@ -25,6 +26,7 @@ void UNPCIdentityGeneratorSubsystem::LoadOrGenerate(FName NPCId, FName SubtypeId
 	if (FNPCIdentity::Load(NPCId, Existing))
 	{
 		OnReady.ExecuteIfBound(Existing);
+		SC_EXIT(NpcExit, "UNPCIdentityGeneratorSubsystem::LoadOrGenerate", "FNPCIdentity_Load_NPCId_Existing");
 		return;
 	}
 
@@ -40,7 +42,7 @@ FName UNPCIdentityGeneratorSubsystem::PickRandomRaceId()
 		for (const FRaceDefinition* Race : FRaceRegistry::RacesInSystem(System.SystemId))
 			if (Race) AllRaceIds.Add(Race->Id);
 
-	if (AllRaceIds.IsEmpty()) return NAME_None;
+	if (AllRaceIds.IsEmpty()) { SC_EXIT(NpcExit, "UNPCIdentityGeneratorSubsystem::PickRandomRaceId", "AllRaceIds_IsEmpty"); return NAME_None; }
 	return AllRaceIds[FMath::RandRange(0, AllRaceIds.Num() - 1)];
 }
 
@@ -49,9 +51,9 @@ void UNPCIdentityGeneratorSubsystem::RequestGeneration(FName NPCId, FName Subtyp
 	UNPCBrainSubsystem* Brain = UNPCBrainSubsystem::Get(this);
 	if (!Brain)
 	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("NPCBrain: brain subsystem unavailable for '%s' — using fallback identity"), *NPCId.ToString());
+		SC_DIAG(NPCIdentityGeneratorSubsystem, Warn, TEXT("NPCBrain: brain subsystem unavailable for '%s' — using fallback identity"), *NPCId.ToString());
 		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);   // 沒有大腦也要有身份：否則 NPC 沒有模型、物品與名字（2026-12-27）
+		SC_EXIT(NpcExit, "UNPCIdentityGeneratorSubsystem::RequestGeneration", "Brain");
 		return;
 	}
 
@@ -85,8 +87,7 @@ void UNPCIdentityGeneratorSubsystem::RequestGeneration(FName NPCId, FName Subtyp
 	FOnInferenceError OnError;
 	OnError.BindLambda([this, NPCId, SubtypeId, OnReady](int32 Code, const FString& Err)
 	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("NPCBrain: identity generation failed for '%s': [%d] %s — using fallback identity"),
+		SC_DIAG(NPCIdentityGeneratorSubsystem, Warn, TEXT("NPCBrain: identity generation failed for '%s': [%d] %s — using fallback identity"),
 			*NPCId.ToString(), Code, *Err);
 		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);   // LLM 失敗也要有身份（2026-12-27）
 	});
@@ -123,16 +124,16 @@ void UNPCIdentityGeneratorSubsystem::ParseAndSave(
 	// 設定 JSON 裡實際出現的欄位，上面預先設好的三個值不會被覆寫。
 	if (!FJsonObjectConverter::JsonObjectStringToUStruct(LlmResponseJson, &Identity, 0, 0))
 	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("NPCBrain: failed to parse identity JSON for '%s'. Raw response: %s — using fallback identity"),
+		SC_DIAG(NPCIdentityGeneratorSubsystem, Warn, TEXT("NPCBrain: failed to parse identity JSON for '%s'. Raw response: %s — using fallback identity"),
 			*NPCId.ToString(), *LlmResponseJson);
 		MakeFallbackIdentity(NPCId, SubtypeId, OnReady);
+		SC_EXIT(NpcExit, "UNPCIdentityGeneratorSubsystem::ParseAndSave", "FJsonObjectConverter_JsonObjectStringToUStruct_LlmRespon");
 		return;
 	}
 
 	if (!Identity.Save())
 	{
-		UE_LOG(LogTemp, Error, TEXT("NPCBrain: failed to save identity for '%s'"),
+		SC_DIAG(NPCIdentityGeneratorSubsystem, Error, TEXT("NPCBrain: failed to save identity for '%s'"),
 			*NPCId.ToString());
 	}
 

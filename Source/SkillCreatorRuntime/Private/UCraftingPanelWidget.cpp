@@ -1,4 +1,5 @@
 #include "UCraftingPanelWidget.h"
+#include "DiagLog.h"
 #include "UQuestSubsystem.h"
 #include "UCraftingCardWidget.h"
 #include "UInventoryComponent.h"
@@ -95,7 +96,7 @@ void UCraftingPanelWidget::NativeOnInitialized()
 // 蒐集「可用素材池」= 玩家 Inventory.Slots + （若有寶箱）寶箱 Inventory.Slots，依 ItemId 加總
 static void AccumulatePool(const UInventoryComponent* Inv, TMap<EItemId, int32>& Pool)
 {
-    if (!Inv) return;
+    if (!Inv) { SC_EXIT(RuntimeExit, "AccumulatePool", "Inv"); return; }
     for (const FItemStack& S : Inv->Slots)
         if (!S.IsEmpty())
             Pool.FindOrAdd(S.ItemId) += S.Count;
@@ -117,13 +118,13 @@ void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UI
     for (int32 ri = 0; ri < All.Num(); ++ri)
     {
         const FRecipeEntry& Recipe = All[ri];
-        if (CraftIndex.Contains(Recipe.Output)) continue;   // 這個輸出已有一條夠材料的配方了
-        if (Recipe.Stations & ~StationMask) continue;   // 需要的臺（工作臺／熔爐／鐵砧）附近都要有
+        if (CraftIndex.Contains(Recipe.Output)) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::RefreshCraftable", "CraftIndex_Contains_Recipe_Output"); continue; }
+        if (Recipe.Stations & ~StationMask) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::RefreshCraftable", "Recipe_Stations_StationMask"); continue; }
         bool bCanCraft = true;
         for (const FRecipeInput& In : Recipe.Inputs)
         {
             const int32* Have = Pool.Find(In.ItemId);
-            if (!Have || *Have < In.Count) { bCanCraft = false; break; }
+            if (!Have || *Have < In.Count) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::RefreshCraftable", "Have_Have_In_Count"); bCanCraft = false; break; }
         }
         if (bCanCraft) { Craftable.Add(Recipe.Output); CraftIndex.Add(Recipe.Output, ri); }
     }
@@ -139,7 +140,7 @@ void UCraftingPanelWidget::RefreshCraftable(UInventoryComponent* InPlayerInv, UI
 
 void UCraftingPanelWidget::RebuildCards(const TArray<EItemId>& Craftable)
 {
-    if (!Grid) return;
+    if (!Grid) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::RebuildCards", "Grid"); return; }
     Grid->ClearChildren();
     Cards.Reset();
 
@@ -156,11 +157,11 @@ void UCraftingPanelWidget::RebuildCards(const TArray<EItemId>& Craftable)
 void UCraftingPanelWidget::OnCardClicked(EItemId Output)
 {
     const int32* Ri = CraftIndex.Find(Output);
-    if (!Ri || !FRecipeRegistry::GetAll().IsValidIndex(*Ri)) return;
+    if (!Ri || !FRecipeRegistry::GetAll().IsValidIndex(*Ri)) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::OnCardClicked", "Ri_FRecipeRegistry_GetAll_IsValidIndex_Ri"); return; }
     const FRecipeEntry* Recipe = &FRecipeRegistry::GetAll()[*Ri];
 
     UInventoryComponent* P = PlayerInv.Get();
-    if (!P) return;
+    if (!P) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::OnCardClicked", "P"); return; }
 
     for (const FRecipeInput& In : Recipe->Inputs)
         ConsumeFromPools(In.ItemId, In.Count);
@@ -184,7 +185,7 @@ void UCraftingPanelWidget::ConsumeFromPools(EItemId Id, int32 Count)
     {
         for (int32 i = 0; i < P->Slots.Num() && Remaining > 0; ++i)
         {
-            if (P->Slots[i].ItemId != Id || P->Slots[i].IsEmpty()) continue;
+            if (P->Slots[i].ItemId != Id || P->Slots[i].IsEmpty()) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::ConsumeFromPools", "P_Slots_i_ItemId_Id_P_Slots_i_IsEmpty"); continue; }
             const int32 Take = FMath::Min(Remaining, P->Slots[i].Count);
             P->Consume(i, Take);
             Remaining -= Take;
@@ -194,7 +195,7 @@ void UCraftingPanelWidget::ConsumeFromPools(EItemId Id, int32 Count)
     {
         for (int32 i = 0; i < C->Slots.Num() && Remaining > 0; ++i)
         {
-            if (C->Slots[i].ItemId != Id || C->Slots[i].IsEmpty()) continue;
+            if (C->Slots[i].ItemId != Id || C->Slots[i].IsEmpty()) { SC_EXIT(RuntimeExit, "UCraftingPanelWidget::ConsumeFromPools", "C_Slots_i_ItemId_Id_C_Slots_i_IsEmpty"); continue; }
             const int32 Take = FMath::Min(Remaining, C->Slots[i].Count);
             C->Consume(i, Take);
             Remaining -= Take;
@@ -231,6 +232,7 @@ void UCraftingPanelWidget::NativeTick(const FGeometry& Geo, float Delta)
                         TS->SetPosition(FVector2D(MX + 14.f, MY + 14.f));
                 }
             }
+            SC_EXIT(RuntimeExit, "UCraftingPanelWidget::NativeTick", "Card_Card_IsUnderMouse");
             return;
         }
     }

@@ -85,6 +85,7 @@ void ASkillCreatorGameMode::BeginPlay()
                     FPlatformMisc::RequestExit(false);
                 }), 65.f, false);
             }
+            SC_EXIT(FlowExit, "ASkillCreatorGameMode::BeginPlay", "bOk");
             return;
         }
         SC_DIAG(AutoStart, Error, TEXT("失敗：無法取得或建立世界／角色"));
@@ -93,8 +94,9 @@ void ASkillCreatorGameMode::BeginPlay()
     if (Session && Session->HasPendingWorld() && Session->HasPendingCharacter())
     {
         // 已經透過 UGameFlowWidget 選好角色+世界（玩家死亡重生 / PIE 重跑等情況也會在這裡直接開局）
-        UE_LOG(LogTemp, Log, TEXT("SkillCreatorGameMode: pending world+character found, starting gameplay directly"));
+        SC_DIAG(SkillCreatorGameMode, Info, TEXT("SkillCreatorGameMode: pending world+character found, starting gameplay directly"));
         StartGameplayWithWorld(Session->GetPendingWorld(), Session->GetPendingCharacter());
+        SC_EXIT(FlowExit, "ASkillCreatorGameMode::BeginPlay", "Session_Session_HasPendingWorld_Session_HasPendingCharac");
         return;
     }
 
@@ -113,13 +115,14 @@ void ASkillCreatorGameMode::BeginPlay()
             Session->SetPendingWorld(W);
             Session->SetPendingCharacter(Chars[0]);
             StartGameplayWithWorld(W, Chars[0]);
+            SC_EXIT(FlowExit, "ASkillCreatorGameMode::BeginPlay", "Worlds_Num_0_Chars_Num_0");
             return;
         }
         SC_DIAG(Bench, Error, TEXT("基準模式失敗：沒有可用的世界(%d)或角色(%d)"), Worlds.Num(), Chars.Num());
     }
 
     // 還沒選角色/世界：顯示 UGameFlowWidget，暫停一般 gameplay，等玩家選/建角色、選/建世界
-    UE_LOG(LogTemp, Log, TEXT("SkillCreatorGameMode: no pending world/character — showing GameFlowWidget"));
+    SC_DIAG(SkillCreatorGameMode, Info, TEXT("SkillCreatorGameMode: no pending world/character — showing GameFlowWidget"));
     // 標題畫面音樂（先播開場再接循環）；進世界時 StartGameplayWithWorld 會切到白天草原。登記表沒有這個 Id 時只印警告
     if (UAudioSubsystem* Audio = UAudioSubsystem::Get(GetWorld())) Audio->PlayMusic(FName("Music.Title"), 0.f);
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -138,16 +141,16 @@ void ASkillCreatorGameMode::BeginPlay()
             PC->SetInputMode(InputMode);
             PC->SetShowMouseCursor(true);
             PC->SetPause(true);
-            UE_LOG(LogTemp, Log, TEXT("SkillCreatorGameMode: GameFlowWidget created, added to viewport, game paused"));
+            SC_DIAG(SkillCreatorGameMode, Info, TEXT("SkillCreatorGameMode: GameFlowWidget created, added to viewport, game paused"));
         }
         else
         {
-            UE_LOG(LogTemp, Error, TEXT("SkillCreatorGameMode: CreateWidget<UGameFlowWidget> FAILED"));
+            SC_DIAG(SkillCreatorGameMode, Error, TEXT("SkillCreatorGameMode: CreateWidget<UGameFlowWidget> FAILED"));
         }
     }
     else
     {
-        UE_LOG(LogTemp, Error, TEXT("SkillCreatorGameMode: GetFirstPlayerController() returned null, cannot show GameFlowWidget"));
+        SC_DIAG(SkillCreatorGameMode, Error, TEXT("SkillCreatorGameMode: GetFirstPlayerController() returned null, cannot show GameFlowWidget"));
     }
 }
 
@@ -297,7 +300,7 @@ void ASkillCreatorGameMode::PeriodicSave()
 
 void ASkillCreatorGameMode::PerformSave()
 {
-    if (!bGameplayStarted) return;
+    if (!bGameplayStarted) { SC_DECISION_CHANGE(FlowExit, "ASkillCreatorGameMode::PerformSave", false, "bGameplayStarted", TEXT("")); return; }
 
     // 更新角色執行期狀態進存檔結構
     if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
@@ -327,7 +330,7 @@ void ASkillCreatorGameMode::OnPlayerDied()
 {
     // D-2/D-4: 凍結遊戲 + 釋放滑鼠 + 顯示死亡遮罩（對應 Godot Main.cs:971-979）
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(FlowExit, "ASkillCreatorGameMode::OnPlayerDied", false, "PC", TEXT("")); return; }
     SC_DIAG(HpDiag, Warn, TEXT("OnPlayerDied 被呼叫：暫停遊戲、顯示死亡遮罩"));
 
     // 死亡時自動關閉所有開著的面板（背包、裝備、任務日誌、T 面板…），不然它們會蓋在死亡畫面上
@@ -352,7 +355,7 @@ void ASkillCreatorGameMode::OnRespawnRequested()
 {
     // D-3: 復活玩家（對應 Godot Main.cs:1832-1837）
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(FlowExit, "ASkillCreatorGameMode::OnRespawnRequested", false, "PC", TEXT("")); return; }
 
     if (ASkillCreatorCharacter* Char = Cast<ASkillCreatorCharacter>(PC->GetPawn()))
     {

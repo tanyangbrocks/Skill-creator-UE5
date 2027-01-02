@@ -1,4 +1,5 @@
 #include "Engraving.h"
+#include "DiagLog.h"
 #include "ProjectileSplit.h"
 #include "NumExpr.h"
 #include "RuneDefs.h"
@@ -173,25 +174,26 @@ namespace
     FName RuneSubjectOf(const FEngraveInst& N, const FEngraveDef& D, const TCHAR* Slot)
     {
         const FEngraveFill* F = N.Fills.Find(FName(Slot));
-        if (F && !F->Text.IsNone()) return F->Text;
+        if (F && !F->Text.IsNone()) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "F_F_Text_IsNone", TEXT("")); return F->Text; }
         for (const FEngraveSlotDef& S : D.Slots) if (S.Name == FName(Slot)) return S.DefaultOption;
         return FName();
     }
     bool NodeIsMulti(const FEngraveInst& N, const FEngraveDef& D)
     {
-        if (D.Role != EEngraveRole::Rune) return false;
-        if (N.DefId == TEXT("rune_any")) return true;
+        if (D.Role != EEngraveRole::Rune) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "D_Role_EEngraveRole_Rune", TEXT("")); return false; }
+        if (N.DefId == TEXT("rune_any")) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "N_DefId_TEXT_rune_any", TEXT("")); return true; }
         return FRuneSubjects::IsMulti(RuneSubjectOf(N, D, TEXT("subject"))) || FRuneSubjects::IsMulti(RuneSubjectOf(N, D, TEXT("subject_b")));
     }
     // 這個刻印用到的多值對象篩選（0 任意、1 友方、2 敵方）
     void NodeMultiFilters(const FEngraveInst& N, const FEngraveDef& D, TSet<uint8>& Out)
     {
-        if (D.Role != EEngraveRole::Rune) return;
+        if (D.Role != EEngraveRole::Rune) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "D_Role_EEngraveRole_Rune", TEXT("")); return; }
         if (N.DefId == TEXT("rune_any"))
         {
             const FEngraveFill* F = N.Fills.Find(FName(TEXT("filter")));
             const FName V = (F && !F->Text.IsNone()) ? F->Text : FName(TEXT("any"));
             Out.Add(V == TEXT("ally") ? 1 : (V == TEXT("enemy") ? 2 : 0));
+            SC_EXIT(SpellExit, "FRuneSubjects::All", "N_DefId_TEXT");
             return;
         }
         for (const TCHAR* Slot : { TEXT("subject"), TEXT("subject_b") })
@@ -202,10 +204,10 @@ namespace
     }
     void CollectSubtreeFilters(const FEngraveExpr& E, int32 Idx, TSet<uint8>& Out, int32 Depth = 0)
     {
-        if (!E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) return;
+        if (!E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "E_Nodes_IsValidIndex_Idx_Depth_FEngraveExpr_MaxDepth", TEXT("")); return; }
         const FEngraveInst& N = E.Nodes[Idx];
         const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return;
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FRuneSubjects::All", false, "D", TEXT("")); return; }
         NodeMultiFilters(N, *D, Out);
         for (const TPair<FName, FEngraveFill>& P : N.Fills) if (P.Value.Child != INDEX_NONE) CollectSubtreeFilters(E, P.Value.Child, Out, Depth + 1);
     }
@@ -249,17 +251,18 @@ bool FEngraveTypes::Accepts(ESlotType Slot, ESlotType Output)
 
 bool FEngraveTypes::Resolve(const FEngraveExpr& Expr, int32 Inst, ESlotType& OutType, int32 Depth)
 {
-    if (!Expr.Nodes.IsValidIndex(Inst) || Depth > FEngraveExpr::MaxDepth) return false;
+    if (!Expr.Nodes.IsValidIndex(Inst) || Depth > FEngraveExpr::MaxDepth) { SC_DECISION_CHANGE(SpellExit, "FEngraveTypes::Resolve", false, "Expr_Nodes_IsValidIndex_Inst_Depth_FEngraveExpr_MaxDepth", TEXT("")); return false; }
     const FEngraveInst& N = Expr.Nodes[Inst];
     const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
-    if (!D) return false;
+    if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveTypes::Resolve", false, "D", TEXT("")); return false; }
     if (N.DefId == TEXT("rune_attr"))   // 符文「實體屬性」：位置、面向＝座標，其餘＝數值
     {
         const FEngraveFill* AF = N.Fills.Find(FName(TEXT("attr")));
         OutType = RuneDefs::IsVectorAttr((AF && !AF->Text.IsNone()) ? AF->Text : FName(TEXT("hp"))) ? ESlotType::Vector : ESlotType::Number;
+        SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "N_DefId_TEXT");
         return true;
     }
-    if (D->Output != ESlotType::Poly) { OutType = D->Output; return true; }
+    if (D->Output != ESlotType::Poly) { SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "D_Output_ESlotType_Poly"); OutType = D->Output; return true; }
 
     // Poly 輸出：四則運算。運算元沒放刻印就是字面數字（數值）
     auto Operand = [&](const TCHAR* SlotName, ESlotType& T) -> bool
@@ -268,23 +271,24 @@ bool FEngraveTypes::Resolve(const FEngraveExpr& Expr, int32 Inst, ESlotType& Out
         if (F && F->Child != INDEX_NONE)
         {
             ESlotType Child = ESlotType::Number;
-            if (!Resolve(Expr, F->Child, Child, Depth + 1)) return false;
+            if (!Resolve(Expr, F->Child, Child, Depth + 1)) { SC_DECISION_CHANGE(SpellExit, "FEngraveTypes::Resolve", false, "Resolve_Expr_F_Child_Child_Depth_1", TEXT("")); return false; }
             T = AsValueType(Child);
+            SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "F_F_Child_INDEX_NONE");
             return true;
         }
         T = ESlotType::Number;
         return true;
     };
     ESlotType A = ESlotType::Number, B = ESlotType::Number;
-    if (!Operand(TEXT("a"), A) || !Operand(TEXT("b"), B)) return false;
+    if (!Operand(TEXT("a"), A) || !Operand(TEXT("b"), B)) { SC_DECISION_CHANGE(SpellExit, "FEngraveTypes::Resolve", false, "Operand_TEXT_a_A_Operand_TEXT_b_B", TEXT("")); return false; }
     const FEngraveFill* OpFill = N.Fills.Find(FName(TEXT("op")));
     const FName Op = (OpFill && !OpFill->Text.IsNone()) ? OpFill->Text : FName(TEXT("+"));
     const bool bAddSub = Op == TEXT("+") || Op == TEXT("-");
     const bool bMulDiv = Op == TEXT("*") || Op == TEXT("/");
-    if (A == ESlotType::Number && B == ESlotType::Number) { OutType = ESlotType::Number; return true; }
-    if (A == ESlotType::Vector && B == ESlotType::Vector && bAddSub) { OutType = ESlotType::Vector; return true; }
-    if (A == ESlotType::Vector && B == ESlotType::Number && bMulDiv) { OutType = ESlotType::Vector; return true; }
-    if (A == ESlotType::Number && B == ESlotType::Vector && Op == TEXT("*")) { OutType = ESlotType::Vector; return true; }
+    if (A == ESlotType::Number && B == ESlotType::Number) { SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "A_ESlotType_Number_B_ESlotType_Number"); OutType = ESlotType::Number; return true; }
+    if (A == ESlotType::Vector && B == ESlotType::Vector && bAddSub) { SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "A_ESlotType_Vector_B_ESlotType_Vector_bAddSub"); OutType = ESlotType::Vector; return true; }
+    if (A == ESlotType::Vector && B == ESlotType::Number && bMulDiv) { SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "A_ESlotType_Vector_B_ESlotType_Number_bMulDiv"); OutType = ESlotType::Vector; return true; }
+    if (A == ESlotType::Number && B == ESlotType::Vector && Op == TEXT("*")) { SC_EXIT(SpellExit, "FEngraveTypes::Resolve", "A_ESlotType_Number_B_ESlotType_Vector_Op_TEXT"); OutType = ESlotType::Vector; return true; }
     return false;
 }
 
@@ -299,20 +303,20 @@ int32 FEngraveExpr::Add(FName DefId)
 
 void FEngraveExpr::SetNumber(int32 Inst, FName Slot, float V)
 {
-    if (!Nodes.IsValidIndex(Inst)) return;
+    if (!Nodes.IsValidIndex(Inst)) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetNumber", false, "Nodes_IsValidIndex_Inst", TEXT("")); return; }
     FEngraveFill& F = Nodes[Inst].Fills.FindOrAdd(Slot);
     F.bHasNumber = true; F.Number = V;
 }
 
 void FEngraveExpr::SetText(int32 Inst, FName Slot, FName V)
 {
-    if (!Nodes.IsValidIndex(Inst)) return;
+    if (!Nodes.IsValidIndex(Inst)) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetText", false, "Nodes_IsValidIndex_Inst", TEXT("")); return; }
     Nodes[Inst].Fills.FindOrAdd(Slot).Text = V;
 }
 
 void FEngraveExpr::SetChild(int32 Inst, FName Slot, int32 Child)
 {
-    if (!Nodes.IsValidIndex(Inst)) return;
+    if (!Nodes.IsValidIndex(Inst)) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetChild", false, "Nodes_IsValidIndex_Inst", TEXT("")); return; }
     Nodes[Inst].Fills.FindOrAdd(Slot).Child = Child;
 }
 
@@ -343,6 +347,7 @@ namespace
             AddIssue(C, EEngraveIssueCode::UnknownEngraving, Idx, FName(),
                      FString::Printf(TEXT("找不到刻印「%s」"), *N.DefId.ToString()));
             C.State[Idx] = 2;
+            SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "D");
             return;
         }
         if (D->Role == EEngraveRole::Rune)   // 符文只能有選單、文字、字面數字（登記表完整性）
@@ -387,21 +392,25 @@ namespace
                     if (!C.E.Nodes.IsValidIndex(F->Child))
                     {
                         AddIssue(C, EEngraveIssueCode::BadChildIndex, Idx, SD.Name, TEXT("插槽內的刻印不存在"));
+                        SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "C_E_Nodes_IsValidIndex_F_Child");
                         break;
                     }
                     if (Depth + 1 > FEngraveExpr::MaxDepth)
                     {
                         AddIssue(C, EEngraveIssueCode::TooDeep, Idx, SD.Name, TEXT("刻印巢狀太深"));
+                        SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "Depth_1_FEngraveExpr_MaxDepth");
                         break;
                     }
                     if (C.State[F->Child] == 1)
                     {
                         AddIssue(C, EEngraveIssueCode::Cycle, Idx, SD.Name, TEXT("刻印不能放進自己裡面"));
+                        SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "C_State_F_Child_1");
                         break;
                     }
                     if (C.State[F->Child] == 2)
                     {
                         AddIssue(C, EEngraveIssueCode::SharedChild, Idx, SD.Name, TEXT("同一個刻印不能同時放在兩個插槽"));
+                        SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "C_State_F_Child_2");
                         break;
                     }
                     const FEngraveDef* CD = FEngraveRegistry::Find(C.E.Nodes[F->Child].DefId);
@@ -435,7 +444,7 @@ namespace
                 if (F && F->Child != INDEX_NONE)
                 {
                     ESlotType T = ESlotType::Number;
-                    if (FEngraveTypes::Resolve(C.E, F->Child, T)) return AsValueType(T);
+                    if (FEngraveTypes::Resolve(C.E, F->Child, T)) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetChild", false, "FEngraveTypes_Resolve_C_E_F_Child_T", TEXT("")); return AsValueType(T); }
                 }
                 return ESlotType::Number;
             };
@@ -461,10 +470,10 @@ namespace
     // 條件路徑＝從根一路只經過邏輯運算（且／或／非／互斥或）的條件插槽；一旦遇到量詞節點，底下整棵子樹都算在量詞內。
     void CheckMulti(FValidateCtx& C, int32 Idx, bool bCondPath, bool bQuant, int32 Depth)
     {
-        if (!C.E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) return;
+        if (!C.E.Nodes.IsValidIndex(Idx) || Depth > FEngraveExpr::MaxDepth) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetChild", false, "C_E_Nodes_IsValidIndex_Idx_Depth_FEngraveExpr_MaxDepth", TEXT("")); return; }
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return;
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveExpr::SetChild", false, "D", TEXT("")); return; }
         const bool bLogic = IsLogicOp(N.DefId);
         ESlotType Own = D->Output;
         FEngraveTypes::Resolve(C.E, Idx, Own);
@@ -482,7 +491,7 @@ namespace
                      FString::Printf(TEXT("「%s」用了友方／敵方／任意，只能放在比較之類的條件裡"), *D->DisplayName));
         for (const FEngraveSlotDef& SD : D->Slots)
         {
-            if (SD.Kind != ESlotKind::Typed) continue;
+            if (SD.Kind != ESlotKind::Typed) { SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "SD_Kind_ESlotKind_Typed"); continue; }
             const FEngraveFill* F = N.Fills.Find(SD.Name);
             if (F && F->Child != INDEX_NONE)
                 CheckMulti(C, F->Child, bCondPath && bLogic && SD.Type == ESlotType::Condition, bQ, Depth + 1);
@@ -496,6 +505,7 @@ namespace
         if (!Expr.Nodes.IsValidIndex(Expr.Root))
         {
             AddIssue(C, EEngraveIssueCode::NoRoot, INDEX_NONE, FName(), TEXT("沒有放任何刻印"));
+            SC_EXIT(SpellExit, "FEngraveExpr::SetChild", "Expr_Nodes_IsValidIndex_Expr_Root");
             return Out;
         }
         C.State.Init(0, Expr.Nodes.Num());
@@ -553,16 +563,16 @@ namespace
     FName OptionOf(const FEngraveInst& N, const FEngraveDef& D, FName Slot)
     {
         const FEngraveFill* F = N.Fills.Find(Slot);
-        if (F && !F->Text.IsNone()) return F->Text;
+        if (F && !F->Text.IsNone()) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "F_F_Text_IsNone", TEXT("")); return F->Text; }
         const FEngraveSlotDef* S = FindSlot(D, Slot);
         return S ? S->DefaultOption : FName();
     }
 
     uint8 MathOpOf(FName Op)
     {
-        if (Op == TEXT("-")) return MathOpKind::Sub;
-        if (Op == TEXT("*")) return MathOpKind::Mul;
-        if (Op == TEXT("/")) return MathOpKind::Div;
+        if (Op == TEXT("-")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "Op_TEXT", TEXT("")); return MathOpKind::Sub; }
+        if (Op == TEXT("*")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "Op_TEXT", TEXT("")); return MathOpKind::Mul; }
+        if (Op == TEXT("/")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "Op_TEXT", TEXT("")); return MathOpKind::Div; }
         return MathOpKind::Add;
     }
 
@@ -589,7 +599,7 @@ namespace
         {
             ESlotType T = ESlotType::Number;
             if (FEngraveTypes::Resolve(C.E, F->Child, T))
-                return T == ESlotType::Condition ? ESlotType::Number : (T == ESlotType::Entity ? ESlotType::Vector : T);
+                { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "FEngraveTypes_Resolve_C_E_F_Child_T"); return T == ESlotType::Condition ? ESlotType::Number : (T == ESlotType::Entity ? ESlotType::Vector : T); }
         }
         return ESlotType::Number;
     }
@@ -597,7 +607,7 @@ namespace
     FNumRef LowerNumberSlot(const FLowerCtx& C, const FEngraveInst& N, const FEngraveDef& D, FName Slot, TArray<FInstruction>& Steps)
     {
         const FEngraveFill* F = N.Fills.Find(Slot);
-        if (F && F->Child != INDEX_NONE) return LowerNumberNode(C, F->Child, Steps);
+        if (F && F->Child != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "F_F_Child_INDEX_NONE", TEXT("")); return LowerNumberNode(C, F->Child, Steps); }
         const FEngraveSlotDef* S = FindSlot(D, Slot);
         return FNumRef::Lit((F && F->bHasNumber) ? F->Number : (S ? S->DefaultNumber : 0.f));
     }
@@ -612,7 +622,7 @@ namespace
     {
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return FName();
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D", TEXT("")); return FName(); }
         if (N.DefId == TEXT("nearest_enemy"))
         {
             FEntityVarArgs A;
@@ -620,6 +630,7 @@ namespace
             A.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
             A.Index     = LowerNumberSlot(C, N, *D, FName(TEXT("index")),  Steps);
             Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return A.EntityVar;
         }
         if (N.DefId == TEXT("self_entity"))
@@ -627,13 +638,14 @@ namespace
             FEntityVarArgs A;
             A.EntityVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::EntitySelf, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return A.EntityVar;
         }
         // 符文（2026-01-01）
-        if (N.DefId == TEXT("rune_entity")) return LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps);
+        if (N.DefId == TEXT("rune_entity")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "N_DefId_TEXT_rune_entity", TEXT("")); return LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps); }
         if (N.DefId == TEXT("rune_eye_enemy") || N.DefId == TEXT("rune_locked") || N.DefId == TEXT("rune_attacker"))
-            return MakeReadRune(C, Idx, N, *D, 3, Steps).ResultVar;
-        if (N.DefId == TEXT("rune_any")) return C.BoundVar;   // 量詞子程式裡，「任意」就是被綁定的那個實體
+            { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_rune_eye_enemy_N_DefId_TEXT_rune_locked_N_D"); return MakeReadRune(C, Idx, N, *D, 3, Steps).ResultVar; }
+        if (N.DefId == TEXT("rune_any")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "N_DefId_TEXT_rune_any", TEXT("")); return C.BoundVar; }
         return FName();
     }
 
@@ -648,7 +660,7 @@ namespace
     {
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return FName();
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D", TEXT("")); return FName(); }
         // 實體放進座標槽：自動取它的位置（使用者決定，照網頁原型）
         if (D->Output == ESlotType::Entity)
         {
@@ -656,6 +668,7 @@ namespace
             V.EntityVar = LowerEntityNode(C, Idx, Steps);
             V.ResultVar = TempName(C.P + TEXT("p"), Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "D_Output_ESlotType_Entity");
             return V.ResultVar;
         }
         // 座標的四則運算：座標＋－座標、座標×÷數值、數值×座標
@@ -671,6 +684,7 @@ namespace
                 B.VecB   = LowerVectorSlot(C, N, FName(TEXT("b")), Steps);
                 B.Result = TempName(C.P, Idx);
                 Steps.Add(EngMakeInstr(Op == FName(TEXT("-")) ? EOpCode::VecSub : EOpCode::VecAdd, B));
+                SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "bVecA_bVecB");
                 return B.Result;
             }
             // 座標與數值：乘用 VecScale；除以 n 先算 1/n（除以 0 的結果是 0，與純量的除法規則一致）
@@ -692,6 +706,7 @@ namespace
             S.Scalar = Scalar;
             S.Result = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecScale, S));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return S.Result;
         }
         if (N.DefId == TEXT("coord"))
@@ -702,6 +717,7 @@ namespace
             A.Y = LowerNumberSlot(C, N, *D, FName(TEXT("y")), Steps);
             A.Z = LowerNumberSlot(C, N, *D, FName(TEXT("z")), Steps);
             Steps.Add(EngMakeInstr(EOpCode::VecMake, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return A.ResultName;
         }
         if (N.DefId == TEXT("entity_pos"))
@@ -710,6 +726,7 @@ namespace
             V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
             V.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecFromEntityVar, V));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return V.ResultVar;
         }
         if (N.DefId == TEXT("entity_facing"))
@@ -718,16 +735,18 @@ namespace
             V.EntityVar = LowerEntitySlot(C, N, FName(TEXT("entity")), Steps);
             V.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecFacingFromEntityVar, V));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return V.ResultVar;
         }
         if (N.DefId == TEXT("rune_aim_point") || N.DefId == TEXT("rune_anchor"))
-            return MakeReadRune(C, Idx, N, *D, 1, Steps).ResultVar;
+            { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_rune_aim_point_N_DefId_TEXT_rune_anchor"); return MakeReadRune(C, Idx, N, *D, 1, Steps).ResultVar; }
         if (N.DefId == TEXT("rune_attr"))   // 符文「實體屬性」選位置／面向（Resolve 會把輸出型別變成座標）
         {
             FEntityVarArgs V;
             V.EntityVar = LowerSubject(C, Idx, N, *D, FName(TEXT("subject")), Steps);
             V.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(OptionOf(N, *D, FName(TEXT("attr"))) == FName(TEXT("facing")) ? EOpCode::VecFacingFromEntityVar : EOpCode::VecFromEntityVar, V));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return V.ResultVar;
         }
         if (N.DefId == TEXT("vec_op"))
@@ -737,6 +756,7 @@ namespace
             B.VecB   = LowerVectorSlot(C, N, FName(TEXT("b")), Steps);
             B.Result = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(OptionOf(N, *D, FName(TEXT("op"))) == FName(TEXT("-")) ? EOpCode::VecSub : EOpCode::VecAdd, B));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return B.Result;
         }
         return FName();
@@ -747,7 +767,7 @@ namespace
     float LiteralOf(const FEngraveInst& N, const FEngraveDef& D, FName Slot)
     {
         const FEngraveFill* F = N.Fills.Find(Slot);
-        if (F && F->bHasNumber) return F->Number;
+        if (F && F->bHasNumber) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "F_F_bHasNumber", TEXT("")); return F->Number; }
         const FEngraveSlotDef* S = FindSlot(D, Slot);
         return S ? S->DefaultNumber : 0.f;
     }
@@ -762,6 +782,7 @@ namespace
         {
             FEntityVarArgs A; A.EntityVar = Var;
             Steps.Add(EngMakeInstr(EOpCode::EntitySelf, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "Subj_TEXT");
             return Var;
         }
         if (Subj == TEXT("nearest"))
@@ -770,6 +791,7 @@ namespace
             A.Radius = FNumRef::Lit(LiteralOf(N, D, FName(TEXT("radius"))));
             A.Index  = FNumRef::Lit(LiteralOf(N, D, FName(TEXT("nth"))));
             Steps.Add(EngMakeInstr(EOpCode::EntityNearest, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "Subj_TEXT");
             return Var;
         }
         if (Subj == TEXT("eye_enemy") || Subj == TEXT("locked") || Subj == TEXT("attacker"))
@@ -780,6 +802,7 @@ namespace
             R.ResultKind = 3;
             R.Num1       = Subj == TEXT("eye_enemy") ? 30.f : 0.f;   // 眼前敵人的最大距離（格）預設值
             Steps.Add(EngMakeInstr(EOpCode::ReadRune, R));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "Subj_TEXT_Subj_TEXT_Subj_TEXT");
             return Var;
         }
         return C.BoundVar;   // ally／enemy／any
@@ -795,9 +818,9 @@ namespace
         int32 ArgN = 0, NumN = 0;
         for (const FEngraveSlotDef& S : D.Slots)
         {
-            if (S.Name == TEXT("subject"))   { R.EntityVar  = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
-            if (S.Name == TEXT("subject_b")) { R.EntityVar2 = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
-            if (bHasSubject && (S.Name == TEXT("nth") || S.Name == TEXT("radius"))) continue;
+            if (S.Name == TEXT("subject")) { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "S_Name_TEXT_subject"); R.EntityVar  = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
+            if (S.Name == TEXT("subject_b")) { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "S_Name_TEXT_subject_b"); R.EntityVar2 = LowerSubject(C, Idx, N, D, S.Name, Steps); continue; }
+            if (bHasSubject && (S.Name == TEXT("nth") || S.Name == TEXT("radius"))) { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "bHasSubject_S_Name_TEXT_nth_S_Name_TEXT_radius"); continue; }
             if (S.Kind == ESlotKind::Literal)
             {
                 const float V = LiteralOf(N, D, S.Name);
@@ -835,10 +858,10 @@ namespace
     {
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return FNumRef::Lit(0.f);
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D", TEXT("")); return FNumRef::Lit(0.f); }
 
         // 條件放進數值槽：成立 1、不成立 0（使用者決定，照網頁原型）
-        if (D->Output == ESlotType::Condition) return LowerCondAsNumber(C, Idx, Steps);
+        if (D->Output == ESlotType::Condition) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D_Output_ESlotType_Condition", TEXT("")); return LowerCondAsNumber(C, Idx, Steps); }
 
         if (N.DefId == TEXT("dist"))
         {
@@ -851,6 +874,7 @@ namespace
             Len.Vec    = Sub.Result;
             Len.Result = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecLength, Len));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(Len.Result);
         }
         if (N.DefId == TEXT("comp"))
@@ -860,11 +884,12 @@ namespace
             Get.Component = OptionOf(N, *D, FName(TEXT("axis")));
             Get.Result    = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::VecGetComp, Get));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(Get.Result);
         }
 
         if (N.DefId == TEXT("var"))
-            return FNumRef::Ref(OptionOf(N, *D, FName(TEXT("name"))));
+            { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_var"); return FNumRef::Ref(OptionOf(N, *D, FName(TEXT("name")))); }
 
         if (N.DefId == TEXT("player_stat"))
         {
@@ -872,6 +897,7 @@ namespace
             A.StatName  = OptionOf(N, *D, FName(TEXT("stat")));
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::ReadPlayerStat, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(A.ResultVar);
         }
         if (N.DefId == TEXT("math"))
@@ -882,6 +908,7 @@ namespace
             S.Op        = MathOpOf(OptionOf(N, *D, FName(TEXT("op"))));
             S.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::MathOp, S));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(S.ResultVar);
         }
         if (N.DefId == TEXT("near_count"))
@@ -890,6 +917,7 @@ namespace
             Q.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
             Q.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::QueryNearCount, Q));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(Q.ResultVar);
         }
         if (N.DefId == TEXT("near_projectile_count"))
@@ -898,6 +926,7 @@ namespace
             Q.Radius    = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), Steps);
             Q.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::QueryProjectileCount, Q));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(Q.ResultVar);
         }
         if (N.DefId == TEXT("entity_prop"))
@@ -907,6 +936,7 @@ namespace
             A.PropName  = OptionOf(N, *D, FName(TEXT("prop")));
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(A.ResultVar);
         }
         // ── 符文（2026-01-01）──
@@ -917,6 +947,7 @@ namespace
             A.PropName  = OptionOf(N, *D, FName(TEXT("attr")));
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::GetEntityPropOf, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(A.ResultVar);
         }
         if (N.DefId == TEXT("rune_near_count") || N.DefId == TEXT("rune_near_projectile_count"))
@@ -925,10 +956,11 @@ namespace
             Q.Radius    = FNumRef::Lit(LiteralOf(N, *D, FName(TEXT("radius"))));
             Q.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(N.DefId == TEXT("rune_near_count") ? EOpCode::QueryNearCount : EOpCode::QueryProjectileCount, Q));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_N_DefId_TEXT");
             return FNumRef::Ref(Q.ResultVar);
         }
         if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Number)
-            return FNumRef::Ref(MakeReadRune(C, Idx, N, *D, 0, Steps).ResultVar);   // 其餘數值符文：問遊戲端的提供者
+            { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "D_Role_EEngraveRole_Rune_D_Output_ESlotType_Number"); return FNumRef::Ref(MakeReadRune(C, Idx, N, *D, 0, Steps).ResultVar); }
         return FNumRef::Lit(0.f);
     }
 
@@ -937,7 +969,7 @@ namespace
     {
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return FNumRef::Lit(0.f);
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D", TEXT("")); return FNumRef::Lit(0.f); }
         auto Store = [&](const FNumRef& L, FName Op, const FNumRef& R) -> FNumRef
         {
             FStoreCompareArgs S;
@@ -968,23 +1000,26 @@ namespace
                 Len.Vec    = Diff.Result;
                 Len.Result = TempName(C.P + TEXT("l"), Idx);
                 Steps.Add(EngMakeInstr(EOpCode::VecLength, Len));
+                SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "OperandValueType_C_N_FName_TEXT_ESlotType_Vector");
                 return Store(FNumRef::Ref(Len.Result), Op == FName(TEXT("!=")) ? FName(TEXT("!=")) : FName(TEXT("==")), FNumRef::Lit(0.f));
             }
             const FNumRef L = LowerNumberSlot(C, N, *D, FName(TEXT("left")),  Steps);
             const FNumRef R = LowerNumberSlot(C, N, *D, FName(TEXT("right")), Steps);
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Store(L, Op, R);
         }
         if (N.DefId == TEXT("and") || N.DefId == TEXT("or") || N.DefId == TEXT("xor"))
         {
             const FNumRef A = LowerNumberSlot(C, N, *D, FName(TEXT("a")), Steps);
             const FNumRef B = LowerNumberSlot(C, N, *D, FName(TEXT("b")), Steps);
-            if (N.DefId == TEXT("and")) return Math(MathOpKind::Mul, A, B, TEXT("m"));
-            if (N.DefId == TEXT("xor")) return Store(A, FName(TEXT("!=")), B);
+            if (N.DefId == TEXT("and")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "N_DefId_TEXT_and", TEXT("")); return Math(MathOpKind::Mul, A, B, TEXT("m")); }
+            if (N.DefId == TEXT("xor")) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "N_DefId_TEXT_xor", TEXT("")); return Store(A, FName(TEXT("!=")), B); }
             return Store(Math(MathOpKind::Add, A, B, TEXT("s")), FName(TEXT(">")), FNumRef::Lit(0.f));
         }
         if (N.DefId == TEXT("not"))
         {
             const FNumRef A = LowerNumberSlot(C, N, *D, FName(TEXT("a")), Steps);
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Store(A, FName(TEXT("==")), FNumRef::Lit(0.f));
         }
         if (N.DefId == TEXT("took_damage"))
@@ -992,6 +1027,7 @@ namespace
             FReadStatArgs A;
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::ReadTookDamage, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(A.ResultVar);
         }
         if (N.DefId == TEXT("status_event"))
@@ -1001,10 +1037,11 @@ namespace
             A.bApplied  = OptionOf(N, *D, FName(TEXT("kind"))) != FName(TEXT("removed"));
             A.ResultVar = TempName(C.P, Idx);
             Steps.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return FNumRef::Ref(A.ResultVar);
         }
         if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Condition && N.DefId != TEXT("took_damage"))
-            return FNumRef::Ref(LowerRuneCondVar(C, Idx, N, *D, Steps));
+            { SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "D_Role_EEngraveRole_Rune_D_Output_ESlotType_Condition_N_"); return FNumRef::Ref(LowerRuneCondVar(C, Idx, N, *D, Steps)); }
         return FNumRef::Lit(0.f);
     }
 
@@ -1019,7 +1056,7 @@ namespace
         FLowerCtx Sub{ C.E, C.P + TEXT("q") + FString::FromInt(Idx), FName(*FString::Printf(TEXT("_any_%s_%d"), *C.P, Idx)) };
         FCondExpr SubCond;
         const int32 SubRoot = LowerCondNode(Sub, Idx, SubCond);
-        if (SubRoot == INDEX_NONE) return INDEX_NONE;
+        if (SubRoot == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "SubRoot_INDEX_NONE", TEXT("")); return INDEX_NONE; }
         SubCond.Root = SubRoot;
         FAnyEntityArgs A;
         A.Filter    = 0;
@@ -1038,13 +1075,13 @@ namespace
     // 這個節點是不是量詞節點：輸出條件、不是邏輯運算、子樹用了多值對象，而且現在不在量詞子程式裡
     bool IsQuantifierNode(const FLowerCtx& C, int32 Idx)
     {
-        if (!C.BoundVar.IsNone()) return false;
+        if (!C.BoundVar.IsNone()) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "C_BoundVar_IsNone", TEXT("")); return false; }
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef* D = FEngraveRegistry::Find(N.DefId);
-        if (!D || IsLogicOp(N.DefId)) return false;
+        if (!D || IsLogicOp(N.DefId)) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D_IsLogicOp_N_DefId", TEXT("")); return false; }
         ESlotType Own = D->Output;
         FEngraveTypes::Resolve(C.E, Idx, Own);
-        if (Own != ESlotType::Condition) return false;
+        if (Own != ESlotType::Condition) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "Own_ESlotType_Condition", TEXT("")); return false; }
         TSet<uint8> Fs;
         CollectSubtreeFilters(C.E, Idx, Fs);
         return Fs.Num() > 0;
@@ -1060,8 +1097,8 @@ namespace
     {
         const FEngraveInst& N = C.E.Nodes[Idx];
         const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-        if (!D) return INDEX_NONE;
-        if (IsQuantifierNode(C, Idx)) return LowerQuantified(C, Idx, Out);
+        if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "D", TEXT("")); return INDEX_NONE; }
+        if (IsQuantifierNode(C, Idx)) { SC_DECISION_CHANGE(SpellExit, "FEngraveValidator::ValidateAction", false, "IsQuantifierNode_C_Idx", TEXT("")); return LowerQuantified(C, Idx, Out); }
 
         // 數值放進條件槽：不等於 0 就成立（使用者決定，照網頁原型）
         ESlotType OwnType = D->Output;
@@ -1076,6 +1113,7 @@ namespace
             Cond.Op    = FName(TEXT("!="));
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode = Steps;
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "OwnType_ESlotType_Number");
             return Leaf;
         }
         if (N.DefId == TEXT("xor"))
@@ -1088,6 +1126,7 @@ namespace
             Cond.Op    = FName(TEXT("!="));
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode = Steps;
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Leaf;
         }
         if (N.DefId == TEXT("cmp") && OperandValueType(C, N, FName(TEXT("left"))) == ESlotType::Vector)
@@ -1110,6 +1149,7 @@ namespace
             Cond.Op    = OptionOf(N, *D, FName(TEXT("op"))) == FName(TEXT("!=")) ? FName(TEXT("!=")) : FName(TEXT("=="));
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode = Steps;
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_OperandValueType_C_N_FName_TEXT_ESlotType_V");
             return Leaf;
         }
 
@@ -1117,11 +1157,13 @@ namespace
         {
             const int32 A = LowerCondSlot(C, N, FName(TEXT("a")), Out);
             const int32 B = LowerCondSlot(C, N, FName(TEXT("b")), Out);
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT_N_DefId_TEXT");
             return N.DefId == TEXT("and") ? Out.AddAnd(A, B) : Out.AddOr(A, B);
         }
         if (N.DefId == TEXT("not"))
         {
             const int32 A = LowerCondSlot(C, N, FName(TEXT("a")), Out);
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Out.AddNot(A);
         }
         if (N.DefId == TEXT("cmp"))
@@ -1134,6 +1176,7 @@ namespace
             Cond.Op    = OptionOf(N, *D, FName(TEXT("op")));
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode = Steps;
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Leaf;
         }
         if (N.DefId == TEXT("took_damage"))
@@ -1145,6 +1188,7 @@ namespace
             Cond.BoolVar = A.ResultVar;
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadTookDamage, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Leaf;
         }
         if (N.DefId == TEXT("status_event"))
@@ -1158,6 +1202,7 @@ namespace
             Cond.BoolVar = A.ResultVar;
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode.Add(EngMakeInstr(EOpCode::ReadStatusEvent, A));
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "N_DefId_TEXT");
             return Leaf;
         }
         if (D->Role == EEngraveRole::Rune && D->Output == ESlotType::Condition && N.DefId != TEXT("took_damage"))
@@ -1168,6 +1213,7 @@ namespace
             Cond.BoolVar = LowerRuneCondVar(C, Idx, N, *D, Steps);
             const int32 Leaf = Out.AddLeaf(Cond);
             Out.Nodes[Leaf].PreCode = Steps;
+            SC_EXIT(SpellExit, "FEngraveValidator::ValidateAction", "D_Role_EEngraveRole_Rune_D_Output_ESlotType_Condition_N_");
             return Leaf;
         }
         return INDEX_NONE;
@@ -1178,11 +1224,11 @@ bool FEngraveLowering::LowerCondition(const FEngraveExpr& Expr, const FString& T
                                       FCondExpr& Out, TArray<FEngraveIssue>& Issues)
 {
     Issues = FEngraveValidator::Validate(Expr, ESlotType::Condition);
-    if (Issues.Num() > 0) return false;
+    if (Issues.Num() > 0) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerCondition", false, "Issues_Num_0", TEXT("")); return false; }
     Out = FCondExpr();
     const FLowerCtx C{ Expr, TempPrefix };
     const int32 Root = LowerCondNode(C, Expr.Root, Out);
-    if (Root == INDEX_NONE) return false;
+    if (Root == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerCondition", false, "Root_INDEX_NONE", TEXT("")); return false; }
     Out.Root = Root;
     return true;
 }
@@ -1191,7 +1237,7 @@ bool FEngraveLowering::LowerNumber(const FEngraveExpr& Expr, const FString& Temp
                                    TArray<FInstruction>& OutSteps, FNumRef& OutResult, TArray<FEngraveIssue>& Issues)
 {
     Issues = FEngraveValidator::Validate(Expr, ESlotType::Number);
-    if (Issues.Num() > 0) return false;
+    if (Issues.Num() > 0) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerNumber", false, "Issues_Num_0", TEXT("")); return false; }
     const FLowerCtx C{ Expr, TempPrefix };
     OutResult = LowerNumberNode(C, Expr.Root, OutSteps);
     return true;
@@ -1201,12 +1247,12 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
                                    TArray<FInstruction>& OutSteps, TArray<FEngraveIssue>& Issues)
 {
     Issues = FEngraveValidator::ValidateAction(Expr);
-    if (Issues.Num() > 0) return false;
+    if (Issues.Num() > 0) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerAction", false, "Issues_Num_0", TEXT("")); return false; }
     const FLowerCtx C{ Expr, TempPrefix };
     const int32 Root = Expr.Root;
     const FEngraveInst& N = Expr.Nodes[Root];
     const FEngraveDef*  D = FEngraveRegistry::Find(N.DefId);
-    if (!D) return false;
+    if (!D) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerAction", false, "D", TEXT("")); return false; }
 
     auto Fail = [&](const TCHAR* Msg)
     {
@@ -1221,6 +1267,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         A.VarName = OptionOf(N, *D, FName(TEXT("name")));
         A.Value   = LowerNumberSlot(C, N, *D, FName(TEXT("value")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::SetVar, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("set_entity_prop"))
@@ -1230,6 +1277,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         A.PropName  = OptionOf(N, *D, FName(TEXT("prop")));
         A.Value     = LowerNumberSlot(C, N, *D, FName(TEXT("value")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::StoreEntityPropOf, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("move_to_entity"))
@@ -1241,6 +1289,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FMoveSelfToArgs M;
         M.Vec = V.ResultVar;
         OutSteps.Add(EngMakeInstr(EOpCode::MoveSelfTo, M));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("teleport_to"))
@@ -1248,17 +1297,19 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FMoveSelfToArgs M;
         M.Vec = LowerVectorSlot(C, N, FName(TEXT("dest")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::MoveSelfTo, M));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("apply_status"))
     {
         const FEngraveFill* F = N.Fills.Find(FName(TEXT("level")));
-        if (F && F->Child != INDEX_NONE) return Fail(TEXT("「施加狀態」的等級只能直接輸入數字"));
+        if (F && F->Child != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerAction", false, "F_F_Child_INDEX_NONE", TEXT("")); return Fail(TEXT("「施加狀態」的等級只能直接輸入數字")); }
         FApplyGasEffectArgs A;
         A.StatusTagLeaf = OptionOf(N, *D, FName(TEXT("status")));
         A.Level         = (F && F->bHasNumber) ? F->Number : 1.f;
         A.bSelf         = OptionOf(N, *D, FName(TEXT("target"))) == FName(TEXT("self"));
         OutSteps.Add(EngMakeInstr(EOpCode::ApplyStatus, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("broadcast"))
@@ -1266,6 +1317,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FBroadcastArgs A;
         A.SignalName = OptionOf(N, *D, FName(TEXT("signal")));
         OutSteps.Add(EngMakeInstr(EOpCode::Broadcast, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("anchor") || N.DefId == TEXT("rollback"))
@@ -1273,6 +1325,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FSnapshotArgs A;
         A.Radius = LowerNumberSlot(C, N, *D, FName(TEXT("radius")), OutSteps);
         OutSteps.Add(EngMakeInstr(N.DefId == TEXT("anchor") ? EOpCode::AnchorSnapshot : EOpCode::RollbackSnapshot, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT_N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("wait"))
@@ -1280,22 +1333,25 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FWaitArgs A;
         A.Duration = LowerNumberSlot(C, N, *D, FName(TEXT("seconds")), OutSteps);
         OutSteps.Add(EngMakeInstr(EOpCode::Wait, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("loop_break") || N.DefId == TEXT("loop_continue"))
     {
         // 負載是占位用的空結構；編譯器依所在迴圈補上實際的跳轉目標
         OutSteps.Add(EngMakeInstr(N.DefId == TEXT("loop_break") ? EOpCode::LoopBreak : EOpCode::LoopContinue, FLoopBreakArgs{}));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT_N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("proj_split"))
     {
         // 數量只能直接輸入數字（編進呼叫名稱 "__proj_split:N"，由遊戲端的 InvokeTotemFn 在執行時處理）
         const FEngraveFill* F = N.Fills.Find(FName(TEXT("count")));
-        if (F && F->Child != INDEX_NONE) return Fail(TEXT("「投射物分裂」的數量只能直接輸入數字"));
+        if (F && F->Child != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerAction", false, "F_F_Child_INDEX_NONE", TEXT("")); return Fail(TEXT("「投射物分裂」的數量只能直接輸入數字")); }
         FInvokeTotemArgs A;
         A.SlotRef = FName(*FString::Printf(TEXT("__proj_split:%d"), ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("proj_rotate"))
@@ -1306,17 +1362,19 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         Arg = Arg.TrimStartAndEnd().Replace(TEXT(" "), TEXT(":"));
         A.SlotRef = FName(*(TEXT("__proj_rotate:") + Arg));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("proj_phase") || N.DefId == TEXT("proj_accel"))
     {
         const bool bPhase = N.DefId == TEXT("proj_phase");
         const FEngraveFill* F = N.Fills.Find(FName(bPhase ? TEXT("dist") : TEXT("percent")));
-        if (F && F->Child != INDEX_NONE) return Fail(TEXT("這個動作的數值只能直接輸入數字"));
+        if (F && F->Child != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "FEngraveLowering::LowerAction", false, "F_F_Child_INDEX_NONE", TEXT("")); return Fail(TEXT("這個動作的數值只能直接輸入數字")); }
         FInvokeTotemArgs A;
         const float V = (F && F->bHasNumber) ? F->Number : (bPhase ? 5.f : 50.f);
         A.SlotRef = FName(*FString::Printf(TEXT("%s:%g"), bPhase ? TEXT("__proj_phase") : TEXT("__proj_accel"), V));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT_N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("proj_wait_hit"))
@@ -1324,6 +1382,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FInvokeTotemArgs A;
         A.SlotRef = FName(TEXT("__proj_wait_hit"));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("call_define"))
@@ -1332,6 +1391,7 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FInvokeTotemArgs A;
         A.SlotRef = OptionOf(N, *D, FName(TEXT("name")));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeTotem, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("cast_spell"))
@@ -1339,15 +1399,18 @@ bool FEngraveLowering::LowerAction(const FEngraveExpr& Expr, const FString& Temp
         FInvokeSpellArgs A;
         A.SpellName = OptionOf(N, *D, FName(TEXT("spell")));
         OutSteps.Add(EngMakeInstr(EOpCode::InvokeSpell, A));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     if (N.DefId == TEXT("bullet_control") || N.DefId == TEXT("fps_shoot"))
     {
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT_N_DefId_TEXT");
         return true;   // 還沒有執行端效果：不產生指令（放了不會報錯，也不會有作用）
     }
     if (N.DefId == TEXT("terminate"))
     {
         OutSteps.Add(EngMakeInstr(EOpCode::Die, FJumpArgs{}));
+        SC_EXIT(SpellExit, "FEngraveLowering::LowerAction", "N_DefId_TEXT");
         return true;
     }
     return Fail(TEXT("這個動作刻印還沒有降階實作"));

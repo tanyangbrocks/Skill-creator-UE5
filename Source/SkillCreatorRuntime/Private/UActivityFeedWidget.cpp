@@ -1,4 +1,5 @@
 #include "UActivityFeedWidget.h"
+#include "DiagLog.h"
 #include "ActivityHooks.h"
 #include "BroadcastModel.h"
 #include "Blueprint/WidgetTree.h"
@@ -25,7 +26,7 @@ namespace
     }
     FLinearColor ColorOf(const Activity::FEvent& E, float Alpha = 1.f)
     {
-        if (E.Color.A > 0) return FLinearColor(E.Color.R / 255.f, E.Color.G / 255.f, E.Color.B / 255.f, Alpha);
+        if (E.Color.A > 0) { SC_EXIT(RuntimeExit, "檔案", "E_Color_A_0"); return FLinearColor(E.Color.R / 255.f, E.Color.G / 255.f, E.Color.B / 255.f, Alpha); }
         const Broadcast::FRGB C = Broadcast::ChannelColor(static_cast<Broadcast::Channel>(E.Channel));
         return FLinearColor(C.R, C.G, C.B, Alpha);
     }
@@ -168,14 +169,14 @@ void UActivityFeedWidget::FocusInput() { if (bExpanded) PendingFocusFrames = 2; 
 void UActivityFeedWidget::OnSendClicked() { SubmitInput(); }
 void UActivityFeedWidget::OnInputCommitted(const FText&, ETextCommit::Type CommitMethod)
 {
-    if (CommitMethod == ETextCommit::OnEnter) { SubmitInput(); return; }
+    if (CommitMethod == ETextCommit::OnEnter) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::OnInputCommitted", "CommitMethod_ETextCommit_OnEnter"); SubmitInput(); return; }
     // Esc（OnCleared）與點別處（OnUserMovedFocus）：不送出、文字保留；通知控制器把焦點還給遊戲
     bTyping = false;
     OnChatFocus.ExecuteIfBound(false);
 }
 void UActivityFeedWidget::SubmitInput()
 {
-    if (!InputBox) return;
+    if (!InputBox) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::SubmitInput", "InputBox"); return; }
     const FString T = InputBox->GetText().ToString().TrimStartAndEnd();
     InputBox->SetText(FText::GetEmpty());
     if (!T.IsEmpty()) OnChatSend.ExecuteIfBound(T);
@@ -200,6 +201,7 @@ FReply UActivityFeedWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const 
     if (!bExpanded && Ev.GetEffectingButton() == EKeys::LeftMouseButton)   // 平常模式點一下動態區＝展開
     {
         OnToggleRequested.ExecuteIfBound();
+        SC_EXIT(RuntimeExit, "UActivityFeedWidget::NativeOnMouseButtonDown", "bExpanded_Ev_GetEffectingButton_EKeys_LeftMouseButton");
         return FReply::Handled();
     }
     // 展開時：按在底部把手上開始拖曳伸縮
@@ -208,6 +210,7 @@ FReply UActivityFeedWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const 
         bResizing = true;
         ResizeStartScreenY = Ev.GetScreenSpacePosition().Y;
         ResizeStartHeight = ExpandedHeight;
+        SC_EXIT(RuntimeExit, "UActivityFeedWidget::NativeOnMouseButtonDown", "bExpanded_Ev_GetEffectingButton_EKeys_LeftMouseButton_Re");
         return FReply::Handled().CaptureMouse(TakeWidget());
     }
     return Super::NativeOnMouseButtonDown(Geo, Ev);
@@ -221,6 +224,7 @@ FReply UActivityFeedWidget::NativeOnMouseMove(const FGeometry& Geo, const FPoint
         ExpandedHeight = ResizeStartHeight + (Ev.GetScreenSpacePosition().Y - ResizeStartScreenY) / Scale;   // 往下拖＝拉高
         ApplyHeight();
         RefreshExpanded(true);
+        SC_EXIT(RuntimeExit, "UActivityFeedWidget::NativeOnMouseMove", "bResizing");
         return FReply::Handled();
     }
     return Super::NativeOnMouseMove(Geo, Ev);
@@ -231,6 +235,7 @@ FReply UActivityFeedWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FP
     if (bResizing && Ev.GetEffectingButton() == EKeys::LeftMouseButton)
     {
         bResizing = false;
+        SC_EXIT(RuntimeExit, "UActivityFeedWidget::NativeOnMouseButtonUp", "bResizing_Ev_GetEffectingButton_EKeys_LeftMouseButton");
         return FReply::Handled().ReleaseMouseCapture();
     }
     return Super::NativeOnMouseButtonUp(Geo, Ev);
@@ -238,7 +243,7 @@ FReply UActivityFeedWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FP
 
 FReply UActivityFeedWidget::NativeOnMouseWheel(const FGeometry& Geo, const FPointerEvent& Ev)
 {
-    if (!bExpanded) return Super::NativeOnMouseWheel(Geo, Ev);
+    if (!bExpanded) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::NativeOnMouseWheel", "bExpanded"); return Super::NativeOnMouseWheel(Geo, Ev); }
     const int32 Step = Ev.IsShiftDown() ? VisibleLines : 3;   // 滾輪一格 3 行；按住 Shift＝一頁
     ScrollFromEnd = FMath::Clamp(ScrollFromEnd + (Ev.GetWheelDelta() > 0.f ? Step : -Step), 0, FMath::Max(0, Filtered.Num() - VisibleLines));
     RefreshExpanded(true);
@@ -254,8 +259,8 @@ bool UActivityFeedWidget::Passes(const Activity::FEvent& E) const
 {
     int32 Idx = 0;
     for (const Activity::FCategoryInfo& C : Activity::CategoryTable()) { if (C.Id == E.Category) break; ++Idx; }
-    if (Idx < 32 && !(CategoryMask & (1u << Idx))) return false;
-    if (!NameFilterText.IsEmpty() && !E.WhoName.Contains(NameFilterText) && !E.TargetName.Contains(NameFilterText)) return false;
+    if (Idx < 32 && !(CategoryMask & (1u << Idx))) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::Passes", "Idx_32_CategoryMask_1u_Idx"); return false; }
+    if (!NameFilterText.IsEmpty() && !E.WhoName.Contains(NameFilterText) && !E.TargetName.Contains(NameFilterText)) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::Passes", "NameFilterText_IsEmpty_E_WhoName_Contains_NameFilterText"); return false; }
     return true;
 }
 
@@ -264,7 +269,7 @@ bool UActivityFeedWidget::FilterChanged()
     uint32 Mask = 0;
     for (int32 i = 0; i < CategoryChecks.Num(); ++i) if (CategoryChecks[i]->IsChecked()) Mask |= (1u << i);
     const FString Name = NameFilter ? NameFilter->GetText().ToString() : FString();
-    if (Mask == CategoryMask && Name == NameFilterText) return false;
+    if (Mask == CategoryMask && Name == NameFilterText) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::FilterChanged", "Mask_CategoryMask_Name_NameFilterText"); return false; }
     CategoryMask = Mask; NameFilterText = Name;
     ScrollFromEnd = 0;
     return true;
@@ -281,7 +286,7 @@ void UActivityFeedWidget::RefreshCompact()
     for (int32 i = 0; i < LineTexts.Num(); ++i)
     {
         UTextBlock* T = LineTexts[i];
-        if (i >= Ev.Num() || i >= CompactLines) { T->SetVisibility(ESlateVisibility::Collapsed); continue; }
+        if (i >= Ev.Num() || i >= CompactLines) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::RefreshCompact", "i_Ev_Num_i_CompactLines"); T->SetVisibility(ESlateVisibility::Collapsed); continue; }
         T->SetVisibility(ESlateVisibility::HitTestInvisible);
         T->SetText(FText::FromString(LineOf(Ev[i])));
         const float Age = float(Now - Ev[i].Time);
@@ -297,7 +302,7 @@ void UActivityFeedWidget::RefreshExpanded(bool bForce)
     const bool bFilterChanged = FilterChanged();
     // 重建篩選清單（遍歷整份歷史，最多 20000 筆）：紀錄有變動時最多每 0.25 秒一次；篩選或載入檔案變動時立刻
     const bool bDirty = bForce || bFilterChanged || (LastVersion != Log.Version() && FPlatformTime::Seconds() - LastRebuildTime > 0.25);
-    if (!bDirty) return;
+    if (!bDirty) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::RefreshExpanded", "bDirty"); return; }
     LastRebuildTime = FPlatformTime::Seconds();
     const int32 OldNum = Filtered.Num();
     Filtered.Reset();
@@ -313,7 +318,7 @@ void UActivityFeedWidget::RefreshExpanded(bool bForce)
     {
         UTextBlock* T = LineTexts[i];
         const int32 F = Start + i;
-        if (i >= VisibleLines || F >= End) { T->SetVisibility(ESlateVisibility::Collapsed); continue; }
+        if (i >= VisibleLines || F >= End) { SC_EXIT(RuntimeExit, "UActivityFeedWidget::RefreshExpanded", "i_VisibleLines_F_End"); T->SetVisibility(ESlateVisibility::Collapsed); continue; }
         T->SetVisibility(ESlateVisibility::HitTestInvisible);
         T->SetText(FText::FromString(LineOf(EventAt(Filtered[F]))));
         T->SetColorAndOpacity(FSlateColor(ColorOf(EventAt(Filtered[F]))));

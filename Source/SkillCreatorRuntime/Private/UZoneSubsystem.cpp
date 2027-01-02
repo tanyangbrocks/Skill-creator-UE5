@@ -24,12 +24,12 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
 {
     ISpellCasterHost* Host = Caster ? Caster->GetHost() : nullptr;
     AActor* Owner = Host ? Host->HostActor() : nullptr;
-    if (!Owner || !Spell.IsValid()) return;
+    if (!Owner || !Spell.IsValid()) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::SpawnOrToggle", false, "Owner_Spell_IsValid", TEXT("")); return; }
     const FString Key = FString::Printf(TEXT("%u|%s|%s"), Owner->GetUniqueID(), *Spell->Name, *Define.ToString());
 
     for (int32 i = 0; i < Zones.Num(); ++i)
     {
-        if (Zones[i].Key != Key) continue;
+        if (Zones[i].Key != Key) { SC_EXIT(FlowExit, "UZoneSubsystem::SpawnOrToggle", "Zones_i_Key_Key"); continue; }
         if (Cfg.Life == EZoneLife::Toggle)
         {
             SC_DIAG(Zone, Info, TEXT("「%s」的領域被解除（開關）"), *Spell->Name);
@@ -94,7 +94,7 @@ int32 UZoneSubsystem::RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 
     for (int32 i = Zones.Num() - 1; i >= 0; --i)
     {
         const FZone& Z = Zones[i];
-        if (Z.OwnerActor.Get() != Owner || !FManaPriority::AtLeast(MyManaPrio, Z.ManaPrio)) continue;
+        if (Z.OwnerActor.Get() != Owner || !FManaPriority::AtLeast(MyManaPrio, Z.ManaPrio)) { SC_EXIT(FlowExit, "UZoneSubsystem::RemoveOwnedBy", "Z_OwnerActor_Get_Owner_FManaPriority_AtLeast_MyManaPrio_"); continue; }
         if (!KeyFilter.IsNone())
         {
             TArray<FName> Ids;
@@ -103,7 +103,7 @@ int32 UZoneSubsystem::RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 
                 for (const FSpellSlot& S : Z.Spell->Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
                 for (const FEngraveData& E : Z.Spell->GlobalEngravings) Ids.Add(E.EngraveId);
             }
-            if (!FZoneRules::SkillKeysFromEngraveIds(Ids).Contains(KeyFilter)) continue;
+            if (!FZoneRules::SkillKeysFromEngraveIds(Ids).Contains(KeyFilter)) { SC_EXIT(FlowExit, "UZoneSubsystem::RemoveOwnedBy", "FZoneRules_SkillKeysFromEngraveIds_Ids_Contains_KeyFilte"); continue; }
         }
         Zones.RemoveAt(i); ++N;
     }
@@ -112,7 +112,7 @@ int32 UZoneSubsystem::RemoveOwnedBy(const AActor* Owner, FName KeyFilter, int32 
 
 void UZoneSubsystem::GrantResist(AActor* Who, float Seconds, int32 ManaPrio)
 {
-    if (!Who || Seconds <= 0.f) return;
+    if (!Who || Seconds <= 0.f) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::GrantResist", false, "Who_Seconds_0_f", TEXT("")); return; }
     FResist& R = Resists.FindOrAdd(Who);
     R.Remaining = FMath::Max(R.Remaining, Seconds);
     R.ManaPrio = FMath::Max(R.ManaPrio, ManaPrio);
@@ -128,9 +128,9 @@ bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bInclude
 {
     USpellCaster* Caster = Z.Caster.Get();
     ICombatant* OwnerC = Caster ? Caster->GetHostCombatant() : nullptr;
-    if (!OwnerC) return false;
+    if (!OwnerC) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Covers", false, "OwnerC", TEXT("")); return false; }
     const bool bIsOwner = (OwnerC == &Who);
-    if (bIsOwner && !bIncludeOwn) return false;
+    if (bIsOwner && !bIncludeOwn) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Covers", false, "bIsOwner_bIncludeOwn", TEXT("")); return false; }
     bool bOk = false;
     switch (Z.State.Config.Targets)
     {
@@ -139,8 +139,8 @@ bool UZoneSubsystem::Covers(const FZone& Z, const ICombatant& Who, bool bInclude
     case EZoneTargets::All:   bOk = true; break;
     case EZoneTargets::Self:  bOk = bIsOwner; break;
     }
-    if (!bOk) return false;
-    if (!bIsOwner && IsResisting(const_cast<ICombatant&>(Who).AsActor(), Z.ManaPrio)) return false;   // 抵擋領域
+    if (!bOk) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Covers", false, "bOk", TEXT("")); return false; }
+    if (!bIsOwner && IsResisting(const_cast<ICombatant&>(Who).AsActor(), Z.ManaPrio)) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Covers", false, "bIsOwner_IsResisting_const_cast_ICombatant_Who_AsActor_Z", TEXT("")); return false; }
     const FGridPos P = Who.GetPosition();
     const float R = Z.State.Config.RadiusUnits * WorldScale::GrainCurrent;
     const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
@@ -153,12 +153,12 @@ bool UZoneSubsystem::IsCastBlocked(const ICombatant& Caster, const TArray<FName>
     TArray<FZoneBlockRule> Rules; TArray<const FZone*> Src;
     for (const FZone& Z : Zones)
     {
-        if (Z.State.Config.BlockKey.IsNone() || !Covers(Z, Caster, false)) continue;
+        if (Z.State.Config.BlockKey.IsNone() || !Covers(Z, Caster, false)) { SC_EXIT(FlowExit, "UZoneSubsystem::IsCastBlocked", "Z_State_Config_BlockKey_IsNone_Covers_Z_Caster_false"); continue; }
         FZoneBlockRule R; R.OwnerKey = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetUniqueID() : 0; R.Serial = Z.Serial; R.Priority = Z.Priority; R.Key = Z.State.Config.BlockKey; R.ManaPrio = Z.ManaPrio;
         Rules.Add(R); Src.Add(&Z);
     }
     const int32 Hit = FZoneRules::FindBlocking(Rules, SkillKeys, SkillPriority, SkillManaPrio);
-    if (Hit == INDEX_NONE) return false;
+    if (Hit == INDEX_NONE) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::IsCastBlocked", false, "Hit_INDEX_NONE", TEXT("")); return false; }
     const FZone& Z = *Src[Hit];
     OutWhy = FString::Printf(TEXT("領域封鎖：%s的「%s」封鎖了%s"), Z.OwnerActor.IsValid() ? *Z.OwnerActor->GetName() : TEXT("?"),
                              Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"), Z.State.Config.BlockKey == FName(TEXT("all")) ? TEXT("所有技能") : Z.State.Config.BlockKey == FName(TEXT("mp_all")) ? TEXT("所有 MP") : *Z.State.Config.BlockKey.ToString());
@@ -174,7 +174,7 @@ TArray<UZoneSubsystem::FZoneInfo> UZoneSubsystem::GetZonesAffecting(const IComba
         const FZone& Z = Zones[i];
         USpellCaster* Caster = Z.Caster.Get();
         ICombatant* OwnerC = Caster ? Caster->GetHostCombatant() : nullptr;
-        if (!OwnerC || !Covers(Z, Who, true)) continue;
+        if (!OwnerC || !Covers(Z, Who, true)) { SC_EXIT(FlowExit, "UZoneSubsystem::GetZonesAffecting", "OwnerC_Covers_Z_Who_true"); continue; }
         FZoneInfo I;
         I.SpellName = Z.Spell.IsValid() ? Z.Spell->Name : FString();
         I.OwnerName = Z.OwnerActor.IsValid() ? Z.OwnerActor->GetName() : FString();
@@ -203,10 +203,10 @@ void UZoneSubsystem::Tick(float DeltaTime)
         It->Value.Remaining -= DeltaTime;
         if (It->Value.Remaining <= 0.f || !It->Key.IsValid()) It.RemoveCurrent();
     }
-    if (Zones.IsEmpty()) return;
+    if (Zones.IsEmpty()) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Tick", false, "Zones_IsEmpty", TEXT("")); return; }
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return;
+    if (!Reg) { SC_DECISION_CHANGE(FlowExit, "UZoneSubsystem::Tick", false, "Reg", TEXT("")); return; }
     const TArray<ICombatant*> All = Reg->GetAllAlive();
 
     for (int32 zi = Zones.Num() - 1; zi >= 0; --zi)
@@ -215,7 +215,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
         USpellCaster* Caster = Z.Caster.Get();
         ISpellCasterHost* Host = Caster ? Caster->GetHost() : nullptr;
         ICombatant* OwnerC = Host ? &Host->HostCombatant() : nullptr;
-        if (!Caster || !OwnerC || !OwnerC->IsAlive()) { Zones.RemoveAt(zi); continue; }   // 擁有者沒了，領域跟著消失
+        if (!Caster || !OwnerC || !OwnerC->IsAlive()) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "Caster_OwnerC_OwnerC_IsAlive"); Zones.RemoveAt(zi); continue; }
 
         // 錨點
         if (Z.State.Config.Anchor == EZoneAnchor::Caster) Z.Center = OwnerC->GetPosition();
@@ -224,7 +224,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
             if (AActor* A = Z.AnchorActor.Get())
             {
                 ICombatant* T = Reg->FindByActor(A);
-                if (!T || !T->IsAlive()) { Zones.RemoveAt(zi); continue; }   // 目標沒了
+                if (!T || !T->IsAlive()) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "T_T_IsAlive"); Zones.RemoveAt(zi); continue; }
                 Z.Center = T->GetPosition();
             }
         }
@@ -235,7 +235,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
         TMap<int32, ICombatant*> ById;
         for (ICombatant* C : All)
         {
-            if (!C || !C->IsAlive()) continue;
+            if (!C || !C->IsAlive()) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "C_C_IsAlive"); continue; }
             const bool bIsOwner = (C == OwnerC);
             bool bOk = false;
             switch (Z.State.Config.Targets)
@@ -245,11 +245,11 @@ void UZoneSubsystem::Tick(float DeltaTime)
             case EZoneTargets::All:   bOk = true; break;
             case EZoneTargets::Self:  bOk = bIsOwner; break;
             }
-            if (!bOk) continue;
-            if (!bIsOwner && IsResisting(C->AsActor(), Z.ManaPrio)) continue;   // 抵擋領域
+            if (!bOk) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "bOk"); continue; }
+            if (!bIsOwner && IsResisting(C->AsActor(), Z.ManaPrio)) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "bIsOwner_IsResisting_C_AsActor_Z_ManaPrio"); continue; }
             const FGridPos P = C->GetPosition();
             const float Dx = float(P.X - Z.Center.X), Dz = float(P.Z - Z.Center.Z);
-            if (Dx * Dx + Dz * Dz > RadiusTiles * RadiusTiles) continue;
+            if (Dx * Dx + Dz * Dz > RadiusTiles * RadiusTiles) { SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "Dx_Dx_Dz_Dz_RadiusTiles_RadiusTiles"); continue; }
             const int32 Id = C->AsElementalTarget()->GetEntityId();
             Inside.Add(Id); ById.Add(Id, C);
         }
@@ -265,6 +265,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
                 {
                     SC_DIAG(Zone, Info, TEXT("「%s」的領域沒有 MP 維持，消失"), Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"));
                     Z.State.Remaining = 0.f; Z.State.Config.Life = EZoneLife::Timed;   // 下面的壽命檢查會收掉
+                    SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "Caster_PayZoneUpkeep_Z_State_Config_MpPerSecond");
                     break;
                 }
             }
@@ -286,6 +287,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
                 if (C && C->AsElementalTarget()->GetEntityId() == Id)
                 {
                     if (!Z.Define.IsNone() && Z.Spell.IsValid()) Caster->RunDefineForEvent(*Z.Spell, Z.Define, *C);
+                    SC_EXIT(FlowExit, "UZoneSubsystem::Tick", "C_C_AsElementalTarget_GetEntityId_Id");
                     break;
                 }
 

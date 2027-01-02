@@ -1,8 +1,9 @@
 #include "UPotionBagComponent.h"
+#include "DiagLog.h"
 
 void UPotionBagComponent::UseAllBags()
 {
-    UE_LOG(LogTemp, Log, TEXT("[S-6] UPotionBagComponent::UseAllBags — stub, pending S-6"));
+    SC_DIAG(PotionBagComponent, Info, TEXT("[S-6] UPotionBagComponent::UseAllBags — stub, pending S-6"));
 }
 
 void UPotionBagComponent::TogglePanel()
@@ -12,5 +13,5 @@ void UPotionBagComponent::TogglePanel()
     //     效果是游標出現、能點面板、鍵盤照常能操作（再按 Y 可關）、滑鼠不轉鏡頭；
     //   ②不要算進 IsAnyModalPanelOpen()（那只給 T 玩家面板與 M 地圖，才會擋鍵盤）；
     //   ③不需要在 FPanelKeyForwarder 加按鍵（鍵盤沒被擋）。
-    UE_LOG(LogTemp, Log, TEXT("[S-6] UPotionBagComponent::TogglePanel — stub, pending S-6"));
+    SC_DIAG(PotionBagComponent, Info, TEXT("[S-6] UPotionBagComponent::TogglePanel — stub, pending S-6"));
 }

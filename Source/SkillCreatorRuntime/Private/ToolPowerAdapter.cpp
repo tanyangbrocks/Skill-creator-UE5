@@ -1,4 +1,5 @@
 #include "ToolPowerAdapter.h"
+#include "DiagLog.h"
 #include "ToolPower.h"
 #include "UWeatherSubsystem.h"
 #include "UGameClockSubsystem.h"
@@ -15,7 +16,7 @@ namespace
         static TWeakObjectPtr<const AActor> CachedWho;
         static uint64 CachedFrame = 0;
         static ToolPower::FContext Cached;
-        if (CachedWho.Get() == Who && CachedFrame == GFrameCounter) return Cached;
+        if (CachedWho.Get() == Who && CachedFrame == GFrameCounter) { SC_EXIT(RuntimeExit, "檔案", "CachedWho_Get_Who_CachedFrame_GFrameCounter"); return Cached; }
         ToolPower::FContext C;
         if (const UWorld* W = Who->GetWorld())
         {
@@ -42,6 +43,6 @@ namespace
 
 float ToolPowerAdapter::Get(const AActor* Who, FName PowerId, float Base)
 {
-    if (!Who || Base <= 0.f) return Base;
+    if (!Who || Base <= 0.f) { SC_EXIT(RuntimeExit, "ToolPowerAdapter::Get", "Who_Base_0_f"); return Base; }
     return ToolPower::Apply(std::string(TCHAR_TO_UTF8(*PowerId.ToString())), Base, BuildContext(Who));
 }

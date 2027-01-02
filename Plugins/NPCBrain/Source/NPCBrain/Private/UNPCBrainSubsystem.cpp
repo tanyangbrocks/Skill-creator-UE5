@@ -1,4 +1,5 @@
 #include "UNPCBrainSubsystem.h"
+#include "DiagLog.h"
 #include "NPCBrainSettings.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
@@ -7,7 +8,7 @@
 
 UNPCBrainSubsystem* UNPCBrainSubsystem::Get(const UObject* WorldCtx)
 {
-	if (!WorldCtx) return nullptr;
+	if (!WorldCtx) { SC_EXIT(NpcExit, "UNPCBrainSubsystem::Get", "WorldCtx"); return nullptr; }
 	const UWorld* World = GEngine->GetWorldFromContextObject(
 		WorldCtx, EGetWorldErrorMode::ReturnNull);
 	return World ? World->GetSubsystem<UNPCBrainSubsystem>() : nullptr;
@@ -24,13 +25,12 @@ void UNPCBrainSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 
 	const UNPCBrainSettings* S = UNPCBrainSettings::Get();
-	if (!S->bAutoLaunchServer) return;
+	if (!S->bAutoLaunchServer) { SC_EXIT(NpcExit, "UNPCBrainSubsystem::Initialize", "S_bAutoLaunchServer"); return; }
 
 	if (!ServerProcess.Launch(S->LlamaServerExePath, S->ModelPath,
 	                          S->Port, S->ContextSize, S->NumThreads))
 	{
-		UE_LOG(LogTemp, Warning,
-		       TEXT("NPCBrain: Server launch failed — check Project Settings > NPC Brain"));
+		SC_DIAG(NPCBrainSubsystem, Warn, TEXT("NPCBrain: Server launch failed — check Project Settings > NPC Brain"));
 		return;
 	}
 
@@ -55,21 +55,22 @@ void UNPCBrainSubsystem::Deinitialize()
 
 bool UNPCBrainSubsystem::PollServerTick(float /*DeltaTime*/)
 {
-	if (bServerReady) return false;
+	if (bServerReady) { SC_EXIT(NpcExit, "UNPCBrainSubsystem::PollServerTick", "bServerReady"); return false; }
 
 	if (FPlatformTime::Seconds() > ReadyPollEndTime)
 	{
-		UE_LOG(LogTemp, Error,
-		       TEXT("NPCBrain: Server did not become ready within timeout. "
+		SC_DIAG(NPCBrainSubsystem, Error, TEXT("NPCBrain: Server did not become ready within timeout. "
 		            "Check llama-server output or increase ReadyTimeoutSeconds."));
 		TickerHandle.Reset();
+		SC_EXIT(NpcExit, "UNPCBrainSubsystem::PollServerTick", "FPlatformTime_Seconds_ReadyPollEndTime");
 		return false;
 	}
 
 	if (!ServerProcess.IsRunning())
 	{
-		UE_LOG(LogTemp, Error, TEXT("NPCBrain: llama-server process exited unexpectedly."));
+		SC_DIAG(NPCBrainSubsystem, Error, TEXT("NPCBrain: llama-server process exited unexpectedly."));
 		TickerHandle.Reset();
+		SC_EXIT(NpcExit, "UNPCBrainSubsystem::PollServerTick", "ServerProcess_IsRunning");
 		return false;
 	}
 
@@ -85,11 +86,11 @@ bool UNPCBrainSubsystem::PollServerTick(float /*DeltaTime*/)
 	Req->OnProcessRequestComplete().BindWeakLambda(this,
 		[this](FHttpRequestPtr, FHttpResponsePtr Resp, bool bOK)
 		{
-			if (bServerReady) return;
+			if (bServerReady) { SC_EXIT(NpcExit, "UNPCBrainSubsystem::PollServerTick", "bServerReady"); return; }
 			if (bOK && Resp && Resp->GetResponseCode() == 200)
 			{
 				bServerReady = true;
-				UE_LOG(LogTemp, Log, TEXT("NPCBrain: Server ready — LLM inference available"));
+				SC_DIAG(NPCBrainSubsystem, Info, TEXT("NPCBrain: Server ready — LLM inference available"));
 				OnServerReady.Broadcast();
 			}
 		});
@@ -108,6 +109,7 @@ void UNPCBrainSubsystem::SendMessages(
 	if (!bServerReady)
 	{
 		OnError.ExecuteIfBound(503, TEXT("NPCBrain: server not ready yet"));
+		SC_EXIT(NpcExit, "UNPCBrainSubsystem::SendMessages", "bServerReady");
 		return;
 	}
 	InferenceClient.SendMessages(Messages, MoveTemp(OnComplete), MoveTemp(OnError),

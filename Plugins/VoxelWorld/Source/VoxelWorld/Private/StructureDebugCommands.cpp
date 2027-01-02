@@ -46,14 +46,14 @@ namespace
     FCtx MakeCtx(UWorld* World)
     {
         FCtx C;
-        if (!World) { Say(TEXT("沒有世界"), FColor::Red); return C; }
+        if (!World) { SC_EXIT(VoxelExit, "檔案", "World"); Say(TEXT("沒有世界"), FColor::Red); return C; }
         C.VW = AVoxelWorldActor::FindInWorld(World);
-        if (!C.VW) { Say(TEXT("這個世界沒有 AVoxelWorldActor"), FColor::Red); return C; }
+        if (!C.VW) { SC_EXIT(VoxelExit, "檔案", "C_VW"); Say(TEXT("這個世界沒有 AVoxelWorldActor"), FColor::Red); return C; }
         C.Planner = C.VW->GetMapGenerator().GetStructurePlanner();
-        if (!C.Planner) { Say(TEXT("結構規劃器還沒建立（世界尚未初始化）"), FColor::Red); return C; }
+        if (!C.Planner) { SC_EXIT(VoxelExit, "檔案", "C_Planner"); Say(TEXT("結構規劃器還沒建立（世界尚未初始化）"), FColor::Red); return C; }
         APlayerController* PC = World->GetFirstPlayerController();
         C.Pawn = PC ? PC->GetPawn() : nullptr;
-        if (!C.Pawn) { Say(TEXT("找不到玩家 Pawn"), FColor::Red); return C; }
+        if (!C.Pawn) { SC_EXIT(VoxelExit, "檔案", "C_Pawn"); Say(TEXT("找不到玩家 Pawn"), FColor::Red); return C; }
         C.Height = C.VW->GetTileWorld()->Height > 0 ? C.VW->GetTileWorld()->Height : WorldScale::DefaultWorldHeight;
         C.P = WorldScale::WorldToTile(C.Pawn->GetActorLocation(), C.Height);
         return C;
@@ -129,20 +129,20 @@ namespace
     void CmdGoto(const TArray<FString>& Args, UWorld* World)
     {
         FCtx C = MakeCtx(World); if (!C.Valid()) return;
-        if (Args.Num() < 1) { Say(TEXT("用法：Structure.Goto <結構Id> [inside]（Id 見 Structure.Defs，例如 GoblinStronghold）"), FColor::Yellow); return; }
+        if (Args.Num() < 1) { SC_EXIT(VoxelExit, "檔案", "Args_Num_1"); Say(TEXT("用法：Structure.Goto <結構Id> [inside]（Id 見 Structure.Defs，例如 GoblinStronghold）"), FColor::Yellow); return; }
         const FName DefId(*Args[0]);
         const int32 DefIdx = C.Planner->FindDefIndex(DefId);
-        if (DefIdx == INDEX_NONE) { Say(FString::Printf(TEXT("沒有這種結構：%s"), *Args[0]), FColor::Red); return; }
+        if (DefIdx == INDEX_NONE) { SC_EXIT(VoxelExit, "檔案", "DefIdx_INDEX_NONE"); Say(FString::Printf(TEXT("沒有這種結構：%s"), *Args[0]), FColor::Red); return; }
         const bool bInside = Args.Num() > 1 && Args[1].Equals(TEXT("inside"), ESearchCase::IgnoreCase);
         TArray<FStructurePlacement> Near = C.Planner->PlacementsNear(C.P.X, C.P.Z, 750 * WorldScale::GrainCurrent);
         const FStructurePlacement* Best = nullptr; double BestD = DBL_MAX;
         for (const FStructurePlacement& P : Near)
         {
-            if (P.DefId != DefId) continue;
+            if (P.DefId != DefId) { SC_EXIT(VoxelExit, "檔案", "P_DefId_DefId"); continue; }
             const double D = FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z));
             if (D < BestD) { BestD = D; Best = &P; }
         }
-        if (!Best) { Say(FString::Printf(TEXT("750 單位內沒有 %s"), *Args[0]), FColor::Yellow); return; }
+        if (!Best) { SC_EXIT(VoxelExit, "檔案", "Best"); Say(FString::Printf(TEXT("750 單位內沒有 %s"), *Args[0]), FColor::Yellow); return; }
 
         const FStructureDef& Def = C.Planner->GetDefs()[DefIdx];
         const FWorldNoise N(C.Planner->GetSeed(), C.Planner->GetWorldHeight(), C.Planner->GetSpawn());
@@ -197,7 +197,7 @@ namespace
     {
         FCtx C = MakeCtx(World); if (!C.Valid()) return;
         FStructureStateTable* St = C.VW->GetMapGenerator().GetStructureStates();
-        if (!St || Args.Num() < 2) { Say(TEXT("用法：Structure.State <結構Id> <Free|Occupied|Liberated> [占領者Id]（結構Id 見 Structure.List 的 Id，例如 CityState_3_-1）"), FColor::Yellow); return; }
+        if (!St || Args.Num() < 2) { SC_EXIT(VoxelExit, "檔案", "St_Args_Num_2"); Say(TEXT("用法：Structure.State <結構Id> <Free|Occupied|Liberated> [占領者Id]（結構Id 見 Structure.List 的 Id，例如 CityState_3_-1）"), FColor::Yellow); return; }
         // 結構 Id 在 List 沒印出來，這裡從附近找：接受完整 Id 或「最近的一座該種結構」
         const FName Wanted(*Args[0]);
         const FStructurePlacement* Found = nullptr;
@@ -208,7 +208,7 @@ namespace
             const double D = FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z));
             if ((P.StructureId == Wanted || P.DefId == Wanted) && D < BestD) { BestD = D; Found = &P; }
         }
-        if (!Found) { Say(FString::Printf(TEXT("750 單位內找不到 %s"), *Args[0]), FColor::Red); return; }
+        if (!Found) { SC_EXIT(VoxelExit, "檔案", "Found"); Say(FString::Printf(TEXT("750 單位內找不到 %s"), *Args[0]), FColor::Red); return; }
         FStructureState S; S.State = FName(*Args[1]);
         if (Args.Num() > 2) S.Occupier = FName(*Args[2]);
         St->Set(Found->StructureId, S);
@@ -219,12 +219,12 @@ namespace
     {
         FCtx C = MakeCtx(World); if (!C.Valid()) return;
         const FStructureStateTable* St = C.VW->GetMapGenerator().GetStructureStates();
-        if (!St) { Say(TEXT("沒有結構狀態表"), FColor::Red); return; }
+        if (!St) { SC_EXIT(VoxelExit, "檔案", "St"); Say(TEXT("沒有結構狀態表"), FColor::Red); return; }
         int32 Count = 0;
         for (const FStructurePlacement& P : C.Planner->PlacementsNear(C.P.X, C.P.Z, 750 * WorldScale::GrainCurrent))
         {
             const FOccupationRule* Rule = FOccupationRegistry::FindRule(P.DefId);
-            if (!Rule) continue;
+            if (!Rule) { SC_EXIT(VoxelExit, "檔案", "Rule"); continue; }
             const FStructureState S = St->Get(*C.Planner, P);
             const double D = FMath::Sqrt(FMath::Square((double)P.Center.X - C.P.X) + FMath::Square((double)P.Center.Z - C.P.Z));
             FString Squad;

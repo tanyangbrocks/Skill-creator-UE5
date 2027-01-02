@@ -1,4 +1,5 @@
 #include "UStyleATitleArtWidget.h"
+#include "DiagLog.h"
 #include "UiStyleAssets.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -11,7 +12,6 @@ namespace
     struct FTitleLayerDef { const TCHAR* Key; float L, T, W, H, AnchorX, AnchorY; int32 Z; float UvL, UvT, UvW, UvH; const TCHAR* Id; };
     const FTitleLayerDef kLayers[] = {
 #include "TitleArtLayers.inc"
-#include "DiagLog.h"
     };
 
     float Smooth(float A, float B, float X) { const float T = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return T * T * (3.f - 2.f * T); }
@@ -70,7 +70,7 @@ void UStyleATitleArtWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 
     for (const FLayerRt& R : Layers)
     {
-        if (!R.Img) continue;
+        if (!R.Img) { SC_EXIT(RuntimeExit, "UStyleATitleArtWidget::NativeTick", "R_Img"); continue; }
         const FString& Id = R.Id;
         float Fade = Smooth(0.55f, 1.45f, t);   // 其餘圖層
         float Alpha = 1.f, Angle = 0.f;

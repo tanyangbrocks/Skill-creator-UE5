@@ -1,4 +1,5 @@
 #include "SkEdEngineCatalog.h"
+#include "DiagLog.h"
 
 #include "SkEdStrings.h"
 
@@ -41,7 +42,7 @@ namespace SkEd
 		void AddParams(FName EngraveId, TCatalogEntry& Out)
 		{
 			const FEngraveParamSet* PS = FEngraveParams::Find(EngraveId);
-			if (!PS) return;
+			if (!PS) { SC_EXIT(SkEdExit, "檔案", "PS"); return; }
 			for (const FEngraveParamDef& D : PS->Defs)
 			{
 				CatalogParam P;
@@ -63,41 +64,41 @@ namespace SkEd
 		// 編輯器清單上顯示的合併動作名稱（引擎的刻印只有各選項的名稱）
 		const char* MergedActionName(const std::string& Id)
 		{
-			if (Id == "act_summon") return "召喚";
-			if (Id == "act_area") return "範圍衝擊";
-			if (Id == "act_projectile") return "投射物";
-			if (Id == "act_technique") return "戰技發動";
+			if (Id == "act_summon") { SC_EXIT(SkEdExit, "檔案", "Id_act_summon"); return "召喚"; }
+			if (Id == "act_area") { SC_EXIT(SkEdExit, "檔案", "Id_act_area"); return "範圍衝擊"; }
+			if (Id == "act_projectile") { SC_EXIT(SkEdExit, "檔案", "Id_act_projectile"); return "投射物"; }
+			if (Id == "act_technique") { SC_EXIT(SkEdExit, "檔案", "Id_act_technique"); return "戰技發動"; }
 			return "";
 		}
 		const char* MergedModName(const std::string& Id)
 		{
-			if (Id == "attach_status") return "附加狀態";
-			if (Id == "attach_buff") return "附加增益";
-			if (Id == "attach_explosion") return "附加爆炸";
-			if (Id == "attach_element") return "附加元素";
-			if (Id == "attach_law") return "附加法則";
-			if (Id == "blue_declare_window") return "宣告窗口";
-			if (Id == "yellow_chant") return "詠唱";
+			if (Id == "attach_status") { SC_EXIT(SkEdExit, "檔案", "Id_attach_status"); return "附加狀態"; }
+			if (Id == "attach_buff") { SC_EXIT(SkEdExit, "檔案", "Id_attach_buff"); return "附加增益"; }
+			if (Id == "attach_explosion") { SC_EXIT(SkEdExit, "檔案", "Id_attach_explosion"); return "附加爆炸"; }
+			if (Id == "attach_element") { SC_EXIT(SkEdExit, "檔案", "Id_attach_element"); return "附加元素"; }
+			if (Id == "attach_law") { SC_EXIT(SkEdExit, "檔案", "Id_attach_law"); return "附加法則"; }
+			if (Id == "blue_declare_window") { SC_EXIT(SkEdExit, "檔案", "Id_blue_declare_window"); return "宣告窗口"; }
+			if (Id == "yellow_chant") { SC_EXIT(SkEdExit, "檔案", "Id_yellow_chant"); return "詠唱"; }
 			return "";
 		}
 
 		const TArray<FName>* MergedActionOptions(const std::string& Id)
 		{
-			if (Id == "act_summon") return &FNodeContentLowering::SummonOptions();
-			if (Id == "act_area") return &FNodeContentLowering::AreaOptions();
-			if (Id == "act_projectile") return &FNodeContentLowering::ProjectileOptions();
-			if (Id == "act_technique") return &FNodeContentLowering::TechniqueOptions();
+			if (Id == "act_summon") { SC_EXIT(SkEdExit, "檔案", "Id_act_summon"); return &FNodeContentLowering::SummonOptions(); }
+			if (Id == "act_area") { SC_EXIT(SkEdExit, "檔案", "Id_act_area"); return &FNodeContentLowering::AreaOptions(); }
+			if (Id == "act_projectile") { SC_EXIT(SkEdExit, "檔案", "Id_act_projectile"); return &FNodeContentLowering::ProjectileOptions(); }
+			if (Id == "act_technique") { SC_EXIT(SkEdExit, "檔案", "Id_act_technique"); return &FNodeContentLowering::TechniqueOptions(); }
 			return nullptr;
 		}
 		const TArray<FName>* MergedModOptions(const std::string& Id)
 		{
-			if (Id == "attach_status") return &FNodeContentLowering::StatusOptions();
-			if (Id == "attach_buff") return &FNodeContentLowering::BuffOptions();
-			if (Id == "attach_explosion") return &FNodeContentLowering::ExplosionOptions();
-			if (Id == "attach_element") return &FNodeContentLowering::ElementOptions();
-			if (Id == "attach_law") return &FNodeContentLowering::LawOptions();
-			if (Id == "blue_declare_window") return &FNodeContentLowering::DeclareWindowOptions();
-			if (Id == "yellow_chant") return &FTotemLibrary::ChantModeOptions();
+			if (Id == "attach_status") { SC_EXIT(SkEdExit, "檔案", "Id_attach_status"); return &FNodeContentLowering::StatusOptions(); }
+			if (Id == "attach_buff") { SC_EXIT(SkEdExit, "檔案", "Id_attach_buff"); return &FNodeContentLowering::BuffOptions(); }
+			if (Id == "attach_explosion") { SC_EXIT(SkEdExit, "檔案", "Id_attach_explosion"); return &FNodeContentLowering::ExplosionOptions(); }
+			if (Id == "attach_element") { SC_EXIT(SkEdExit, "檔案", "Id_attach_element"); return &FNodeContentLowering::ElementOptions(); }
+			if (Id == "attach_law") { SC_EXIT(SkEdExit, "檔案", "Id_attach_law"); return &FNodeContentLowering::LawOptions(); }
+			if (Id == "blue_declare_window") { SC_EXIT(SkEdExit, "檔案", "Id_blue_declare_window"); return &FNodeContentLowering::DeclareWindowOptions(); }
+			if (Id == "yellow_chant") { SC_EXIT(SkEdExit, "檔案", "Id_yellow_chant"); return &FTotemLibrary::ChantModeOptions(); }
 			return nullptr;
 		}
 
@@ -117,6 +118,7 @@ namespace SkEd
 					{
 						Level = FMath::Max(Level, Totem->RequiredPlayerLevel);
 					}
+					SC_EXIT(SkEdExit, "檔案", "Pair_Value_LegacyId");
 					break;
 				}
 			}
@@ -130,6 +132,7 @@ namespace SkEd
 		{
 			if (EditorId == Pair.EditorId)
 			{
+				SC_EXIT(SkEdExit, "檔案", "EditorId_Pair_EditorId");
 				return Pair.EngineId;
 			}
 		}
@@ -142,6 +145,7 @@ namespace SkEd
 		{
 			if (EngineId == Pair.EngineId)
 			{
+				SC_EXIT(SkEdExit, "檔案", "EngineId_Pair_EngineId");
 				return Pair.EditorId;
 			}
 		}
@@ -156,10 +160,12 @@ namespace SkEd
 		auto Cached = ActionCache.find(Id);
 		if (Cached != ActionCache.end())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Cached_ActionCache_end");
 			return &Cached->second;
 		}
 		if (ActionMissing.count(Id))
 		{
+			SC_EXIT(SkEdExit, "檔案", "ActionMissing_count_Id");
 			return nullptr;
 		}
 		CatalogAction Result;
@@ -204,6 +210,7 @@ namespace SkEd
 				FString Error;
 				if (!FNodeContentLowering::ResolveAction(Entry, LegacyId, Error))
 				{
+					SC_EXIT(SkEdExit, "檔案", "FNodeContentLowering_ResolveAction_Entry_LegacyId_Error");
 					continue;
 				}
 				CatalogOption Opt;
@@ -233,6 +240,7 @@ namespace SkEd
 		if (!bFound)
 		{
 			ActionMissing[Id] = true;
+			SC_EXIT(SkEdExit, "檔案", "bFound");
 			return nullptr;
 		}
 		return &(ActionCache[Id] = Result);
@@ -243,14 +251,17 @@ namespace SkEd
 		auto Cached = ModCache.find(Id);
 		if (Cached != ModCache.end())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Cached_ModCache_end");
 			return &Cached->second;
 		}
 		if (ModMissing.count(Id))
 		{
+			SC_EXIT(SkEdExit, "檔案", "ModMissing_count_Id");
 			return nullptr;
 		}
 		CatalogMod Result;
 		bool bFound = false;
+		bool bAnyImplemented = false;
 		if (const TArray<FName>* Options = MergedModOptions(Id))
 		{
 			Result.Name = MergedModName(Id);
@@ -263,11 +274,13 @@ namespace SkEd
 				FString Error;
 				if (!FNodeContentLowering::ResolveModifier(Entry, LegacyId, Error))
 				{
+					SC_EXIT(SkEdExit, "檔案", "FNodeContentLowering_ResolveModifier_Entry_LegacyId_Erro");
 					continue;
 				}
 				const FEngraveData* Engrave = FTotemLibrary::FindEngraving(LegacyId);
 				if (!Engrave)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Engrave");
 					continue;
 				}
 				CatalogOption Opt;
@@ -276,9 +289,11 @@ namespace SkEd
 				Opt.Ap = Engrave->BaseCost;
 				Opt.Level = FMath::Max(1, Engrave->RequiredPlayerLevel);
 				Result.bRestriction = Result.bRestriction || Engrave->bIsRestriction;
+				if (!FNodeContentLowering::IsUnimplementedModifier(LegacyId)) bAnyImplemented = true;
 				Result.Options.push_back(Opt);
 			}
 			bFound = !Result.Options.empty();
+			Result.bUnimplemented = bFound && !bAnyImplemented;   // 合併選單刻印：所有選項都沒處理才整個灰顯
 		}
 		else
 		{
@@ -292,6 +307,7 @@ namespace SkEd
 				Result.Name = ToStd(Engrave->DisplayName);
 				Result.Ap = Engrave->BaseCost;
 				Result.bRestriction = Engrave->bIsRestriction;
+				Result.bUnimplemented = FNodeContentLowering::IsUnimplementedModifier(LegacyId);
 				AddParams(Engrave->EngraveId, Result);
 				bFound = true;
 			}
@@ -299,6 +315,7 @@ namespace SkEd
 		if (!bFound)
 		{
 			ModMissing[Id] = true;
+			SC_EXIT(SkEdExit, "檔案", "bFound");
 			return nullptr;
 		}
 		return &(ModCache[Id] = Result);
@@ -308,6 +325,7 @@ namespace SkEd
 	{
 		if (const FManaType* Type = FManaTypeRegistry::Get().Find(ToFName(Key)))
 		{
+			SC_EXIT(SkEdExit, "檔案", "const_FManaType_Type_FManaTypeRegistry_Get_Find_ToFName_");
 			return ToStd(Type->DisplayName);
 		}
 		return Key;
@@ -370,12 +388,14 @@ namespace SkEd
 		std::vector<std::string> Ids;
 		for (const FEngraveData& Engrave : FTotemLibrary::AllEngravings())
 		{
-			if (Engrave.Category != EEngraveCategory::Modifier || Hidden.Contains(Engrave.EngraveId))
+			if (Engrave.Category != EEngraveCategory::Modifier || Hidden.Contains(Engrave.EngraveId) || FNodeContentLowering::IsRemovedModifier(Engrave.EngraveId))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Engrave_Category_EEngraveCategory_Modifier_Hidden_Contai");
 				continue;
 			}
 			if (Engrave.EngraveId == FName(TEXT("green_mark")))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Engrave_EngraveId_FName_TEXT");
 				continue;   // 2026-12-31：附加標記改成容器動作〔使前一個動作附加標記〕；green_mark 只留給引擎執行端
 			}
 			if (FindMod(ToStd(Engrave.EngraveId)))
@@ -416,7 +436,7 @@ namespace SkEd
 		std::vector<std::string> Ids;
 		for (const FEngraveData& Engrave : FTotemLibrary::AllEngravings())
 		{
-			if (Engrave.Category != EEngraveCategory::Remodel || Hidden.Contains(Engrave.EngraveId)) continue;
+			if (Engrave.Category != EEngraveCategory::Remodel || Hidden.Contains(Engrave.EngraveId) || FNodeContentLowering::IsRemovedModifier(Engrave.EngraveId)) { SC_EXIT(SkEdExit, "檔案", "Engrave_Category_EEngraveCategory_Remodel_Hidden_Contain"); continue; }
 			if (FindMod(ToStd(Engrave.EngraveId))) Ids.push_back(ToStd(Engrave.EngraveId));
 		}
 		for (const char* MergedId : RemodelMerged)

@@ -1,4 +1,5 @@
 #include "UBTTask_NPCFollow.h"
+#include "DiagLog.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "AIController.h"
 #include "ANPCCharacter.h"
@@ -17,24 +18,24 @@ UBTTask_NPCFollow::UBTTask_NPCFollow()
 EBTNodeResult::Type UBTTask_NPCFollow::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* /*NodeMemory*/)
 {
     AAIController* AIC = OwnerComp.GetAIOwner();
-    if (!AIC) return EBTNodeResult::Failed;
+    if (!AIC) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "AIC"); return EBTNodeResult::Failed; }
 
     ANPCCharacter* NPC = Cast<ANPCCharacter>(AIC->GetPawn());
-    if (!NPC || !NPC->FollowTarget) return EBTNodeResult::Failed;
-    if (NPC->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動
+    if (!NPC || !NPC->FollowTarget) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "NPC_NPC_FollowTarget"); return EBTNodeResult::Failed; }
+    if (NPC->IsMovementBlocked()) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "NPC_IsMovementBlocked"); return EBTNodeResult::Succeeded; }
 
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
-    if (!TW) return EBTNodeResult::Succeeded;
+    if (!TW) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "TW"); return EBTNodeResult::Succeeded; }
 
     const int32    WorldH = NPC->CachedVoxelWorld->WorldHeight;
     const FGridPos Cur    = NPC->GridPosition;
     const FGridPos Goal   = WorldScale::WorldToTile(NPC->FollowTarget->GetActorLocation(), WorldH);
 
-    if (Cur == Goal) return EBTNodeResult::Succeeded;
+    if (Cur == Goal) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "Cur_Goal"); return EBTNodeResult::Succeeded; }
 
     // 時間制移動（遊戲單位/秒）
     const int32 MoveSteps = GridMove::ConsumeSteps(NPC->MoveAccum, OwnerComp.GetWorld()->GetDeltaSeconds(), GridMove::NpcSecPerUnit);
-    if (MoveSteps <= 0) return EBTNodeResult::Succeeded;
+    if (MoveSteps <= 0) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "MoveSteps_0"); return EBTNodeResult::Succeeded; }
 
     // 下一步阻塞時強制重算
     const int32 NextStep = NPC->PathStep + 1;
@@ -53,7 +54,7 @@ EBTNodeResult::Type UBTTask_NPCFollow::ExecuteTask(UBehaviorTreeComponent& Owner
         NPC->bPathDirty  = false;
     }
 
-    if (NPC->CachedPath.Num() < 2) return EBTNodeResult::Succeeded;
+    if (NPC->CachedPath.Num() < 2) { SC_EXIT(RuntimeExit, "UBTTask_NPCFollow::ExecuteTask", "NPC_CachedPath_Num_2"); return EBTNodeResult::Succeeded; }
 
     const int32 Steps = FMath::Min(MoveSteps, NPC->CachedPath.Num() - 1 - NPC->PathStep);
     for (int32 i = 0; i < Steps; ++i)

@@ -1,4 +1,5 @@
 #include "UGasEffectRegistry.h"
+#include "DiagLog.h"
 #include "Engine/GameInstance.h"
 #include "GameplayTagContainer.h"
 
@@ -39,12 +40,10 @@ void UGasEffectRegistry::Initialize(FSubsystemCollectionBase& Collection)
         }
         else
         {
-            UE_LOG(LogTemp, Warning,
-                TEXT("UGasEffectRegistry: failed to load GE asset '%s'"), *ClassPath);
+            SC_DIAG(GasEffectRegistry, Warn, TEXT("UGasEffectRegistry: failed to load GE asset '%s'"), *ClassPath);
         }
     }
-    UE_LOG(LogTemp, Log,
-        TEXT("UGasEffectRegistry: loaded %d / %d GE classes"),
+    SC_DIAG(GasEffectRegistry, Info, TEXT("UGasEffectRegistry: loaded %d / %d GE classes"),
         Registry.Num(), (int32)UE_ARRAY_COUNT(GAllStatusLeaves));
 }
 
@@ -74,9 +73,9 @@ bool UGasEffectRegistry::CanApply(FName StatusTagLeaf, UAbilitySystemComponent& 
 
 UGasEffectRegistry* UGasEffectRegistry::Get(const UObject* WorldCtx)
 {
-    if (!WorldCtx) return nullptr;
+    if (!WorldCtx) { SC_DECISION_CHANGE(EffectExit, "UGasEffectRegistry::Get", false, "WorldCtx", TEXT("")); return nullptr; }
     UWorld* World = WorldCtx->GetWorld();
-    if (!World) return nullptr;
+    if (!World) { SC_DECISION_CHANGE(EffectExit, "UGasEffectRegistry::Get", false, "World", TEXT("")); return nullptr; }
     UGameInstance* GI = World->GetGameInstance();
     return GI ? GI->GetSubsystem<UGasEffectRegistry>() : nullptr;
 }

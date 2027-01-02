@@ -1,4 +1,5 @@
 #include "SSkEdPathDraw.h"
+#include "DiagLog.h"
 #include "PathStroke.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -25,9 +26,10 @@ FReply SSkEdPathDraw::OnMouseButtonDown(const FGeometry& G, const FPointerEvent&
 	{
 		Pts.Reset();
 		OnChanged.ExecuteIfBound(FString());
+		SC_EXIT(SkEdExit, "SSkEdPathDraw::OnMouseButtonDown", "E_GetEffectingButton_EKeys_RightMouseButton");
 		return FReply::Handled();
 	}
-	if (E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
+	if (E.GetEffectingButton() != EKeys::LeftMouseButton) { SC_EXIT(SkEdExit, "SSkEdPathDraw::OnMouseButtonDown", "E_GetEffectingButton_EKeys_LeftMouseButton"); return FReply::Unhandled(); }
 	Pts.Reset();
 	Pts.Add(ToNorm(G, E));
 	bDrawing = true;
@@ -36,7 +38,7 @@ FReply SSkEdPathDraw::OnMouseButtonDown(const FGeometry& G, const FPointerEvent&
 
 FReply SSkEdPathDraw::OnMouseMove(const FGeometry& G, const FPointerEvent& E)
 {
-	if (!bDrawing) return FReply::Unhandled();
+	if (!bDrawing) { SC_EXIT(SkEdExit, "SSkEdPathDraw::OnMouseMove", "bDrawing"); return FReply::Unhandled(); }
 	const FVector2D P = ToNorm(G, E);
 	if (Pts.Num() == 0 || FVector2D::Distance(Pts.Last(), P) > 0.02f) Pts.Add(P);   // 太近的點略過，避免點數爆量
 	return FReply::Handled();
@@ -44,7 +46,7 @@ FReply SSkEdPathDraw::OnMouseMove(const FGeometry& G, const FPointerEvent& E)
 
 FReply SSkEdPathDraw::OnMouseButtonUp(const FGeometry& G, const FPointerEvent& E)
 {
-	if (!bDrawing || E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
+	if (!bDrawing || E.GetEffectingButton() != EKeys::LeftMouseButton) { SC_EXIT(SkEdExit, "SSkEdPathDraw::OnMouseButtonUp", "bDrawing_E_GetEffectingButton_EKeys_LeftMouseButton"); return FReply::Unhandled(); }
 	bDrawing = false;
 	Pts = PathStroke::Resample(Pts);   // 最多 16 點；太短（少於 2 點）＝清除
 	OnChanged.ExecuteIfBound(PathStroke::Serialize(Pts));

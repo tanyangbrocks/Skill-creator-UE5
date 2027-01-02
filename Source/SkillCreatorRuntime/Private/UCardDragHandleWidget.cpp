@@ -1,4 +1,5 @@
 #include "UCardDragHandleWidget.h"
+#include "DiagLog.h"
 #include "UBlockDragDropOp.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -22,7 +23,7 @@ void UCardDragHandleWidget::Setup(const FLinearColor& InColor, TArray<TUniquePtr
 FReply UCardDragHandleWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
     if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
-        return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+        { SC_EXIT(RuntimeExit, "UCardDragHandleWidget::NativeOnMouseButtonDown", "InMouseEvent_GetEffectingButton_EKeys_LeftMouseButton"); return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton); }
     return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 

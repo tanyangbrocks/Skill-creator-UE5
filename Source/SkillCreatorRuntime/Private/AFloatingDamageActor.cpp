@@ -1,4 +1,5 @@
 #include "AFloatingDamageActor.h"
+#include "DiagLog.h"
 #include "UFloatingDamageWidget.h"
 #include "Components/WidgetComponent.h"
 
@@ -22,14 +23,14 @@ AFloatingDamageActor* AFloatingDamageActor::Spawn(UWorld* World, FVector Locatio
                                                    float Amount, bool bIsCrit,
                                                    FLinearColor Color)
 {
-    if (!World) return nullptr;
+    if (!World) { SC_EXIT(RuntimeExit, "AFloatingDamageActor::Spawn", "World"); return nullptr; }
 
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     AFloatingDamageActor* Actor = World->SpawnActor<AFloatingDamageActor>(
         AFloatingDamageActor::StaticClass(), Location, FRotator::ZeroRotator, Params);
-    if (!Actor) return nullptr;
+    if (!Actor) { SC_EXIT(RuntimeExit, "AFloatingDamageActor::Spawn", "Actor"); return nullptr; }
 
     if (UFloatingDamageWidget* W = Cast<UFloatingDamageWidget>(Actor->WidgetComp->GetWidget()))
     {

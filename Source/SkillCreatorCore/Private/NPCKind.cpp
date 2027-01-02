@@ -1,4 +1,5 @@
 #include "NPCKind.h"
+#include "DiagLog.h"
 
 void FNPCKindRegistry::Init(TArray<FNPCSubtypeDefinition>& Out)
 {
@@ -61,6 +62,6 @@ const TArray<FNPCSubtypeDefinition>& FNPCKindRegistry::AllSubtypes()
 const FNPCSubtypeDefinition* FNPCKindRegistry::Find(FName SubtypeId)
 {
     for (const FNPCSubtypeDefinition& D : AllSubtypes())
-        if (D.Id == SubtypeId) return &D;
+        if (D.Id == SubtypeId) { SC_EXIT(CoreExit, "FNPCKindRegistry::Find", "D_Id_SubtypeId"); return &D; }
     return nullptr;
 }

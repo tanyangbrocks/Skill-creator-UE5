@@ -1,5 +1,6 @@
 // 各生物的 ICapturable 實作（2027-01-02；docs/plan-生物捕捉系統.md §三）：獸、NPC；小生物在 ACritter.cpp。
 #include "ABeastCharacter.h"
+#include "DiagLog.h"
 #include "ANPCCharacter.h"
 #include "ACritter.h"
 #include "AEnemyManager.h"
@@ -21,7 +22,7 @@ namespace
 
 ICapturable* CaptureUtil::AsCapturable(AActor* A)
 {
-    if (!A || !IsValid(A)) return nullptr;
+    if (!A || !IsValid(A)) { SC_EXIT(RuntimeExit, "CaptureUtil::AsCapturable", "A_IsValid_A"); return nullptr; }
     ICapturable* C = nullptr;
     if (ABeastCharacter* B = Cast<ABeastCharacter>(A)) { if (B->IsAlive()) C = B; }
     else if (ANPCCharacter* N = Cast<ANPCCharacter>(A)) { if (N->IsAlive()) C = N; }
@@ -32,9 +33,9 @@ ICapturable* CaptureUtil::AsCapturable(AActor* A)
 // ══ 獸 ══
 FName ABeastCharacter::GetTierId() const
 {
-    if (!TierId.IsNone()) return TierId;
-    if (Category == ESpawnCategory::Boss)  return TEXT("tier_4");   // Boss＝領主
-    if (Category == ESpawnCategory::Named) return TEXT("tier_3");   // 命名魔獸＝高級
+    if (!TierId.IsNone()) { SC_EXIT(RuntimeExit, "ABeastCharacter::GetTierId", "TierId_IsNone"); return TierId; }
+    if (Category == ESpawnCategory::Boss) { SC_EXIT(RuntimeExit, "ABeastCharacter::GetTierId", "Category_ESpawnCategory_Boss"); return TEXT("tier_4"); }
+    if (Category == ESpawnCategory::Named) { SC_EXIT(RuntimeExit, "ABeastCharacter::GetTierId", "Category_ESpawnCategory_Named"); return TEXT("tier_3"); }
     switch (Type)
     {
     case EEnemyType::Heavy:  return TEXT("tier_3");
@@ -50,7 +51,7 @@ FName ABeastCharacter::GetCaptureSpeciesId() const
 FString ABeastCharacter::GetCaptureDisplayName() const
 {
     const FString Given = GetDisplayLabel();
-    if (!Given.IsEmpty()) return Given;
+    if (!Given.IsEmpty()) { SC_EXIT(RuntimeExit, "ABeastCharacter::GetCaptureDisplayName", "Given_IsEmpty"); return Given; }
     FString TypeName, KindName;
     if (const UEnum* ET = StaticEnum<EEnemyType>()) TypeName = ET->GetDisplayNameTextByValue(static_cast<int64>(Type)).ToString();
     if (const UEnum* EK = StaticEnum<EBeastKind>()) KindName = EK->GetDisplayNameTextByValue(static_cast<int64>(BeastKind)).ToString();

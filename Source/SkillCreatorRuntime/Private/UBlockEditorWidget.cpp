@@ -1,4 +1,5 @@
 #include "UBlockEditorWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/SizeBox.h"
 #include "Components/Border.h"
@@ -375,6 +376,7 @@ void UBlockEditorWidget::OnBackClicked()
         CurrentBlocks = CurrentSpell ? CurrentSpell->Blocks.Get() : nullptr;
         RebuildList();
         RefreshHeaderState();
+        SC_EXIT(UiExit, "UBlockEditorWidget::OnBackClicked", "NavStack_Num_0");
         return;
     }
     TryExitEditor();
@@ -454,7 +456,7 @@ void UBlockEditorWidget::RefreshMainTabHighlight()
 {
     for (int32 i = 0; i < 3; ++i)
     {
-        if (!MainTabButtons[i]) continue;
+        if (!MainTabButtons[i]) { SC_EXIT(UiExit, "UBlockEditorWidget::RefreshMainTabHighlight", "MainTabButtons_i"); continue; }
         const bool bActive = (i == ActiveMainTab);
         MainTabButtons[i]->SetBackgroundColor(bActive
             ? FLinearColor(0.20f, 0.22f, 0.32f, 1.f)
@@ -464,7 +466,7 @@ void UBlockEditorWidget::RefreshMainTabHighlight()
 
 void UBlockEditorWidget::RebuildSubTabColumn()
 {
-    if (!SubTabColumn) return;
+    if (!SubTabColumn) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::RebuildSubTabColumn", false, "SubTabColumn", TEXT("")); return; }
     SubTabColumn->ClearChildren();
     ActiveSubTab = 0;
 
@@ -512,7 +514,7 @@ void UBlockEditorWidget::RebuildSubTabColumn()
 
 void UBlockEditorWidget::RebuildPaletteContent()
 {
-    if (!PaletteContentList) return;
+    if (!PaletteContentList) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::RebuildPaletteContent", false, "PaletteContentList", TEXT("")); return; }
     PaletteContentList->ClearChildren();
 
     if (ActiveMainTab == 0)
@@ -526,7 +528,7 @@ void UBlockEditorWidget::RebuildPaletteContent()
 
         for (const FTotemData& T : FTotemLibrary::AllTotems())
         {
-            if (T.Type != Filter) continue;
+            if (T.Type != Filter) { SC_EXIT(UiExit, "UBlockEditorWidget::RebuildPaletteContent", "T_Type_Filter"); continue; }
             // Godot AbilityEditorUI.cs:620-668 BuildTotemContent：RequiredPlayerLevel 只用來
             // 在文字後面附加「LV{n}+」提示（line 629 lvTag），從未檢查/設定 btn.Disabled 或
             // 灰階顏色——技能因子（Totem）在這個遊戲階段永遠可點擊/可拖曳，不會被等級鎖住。
@@ -557,7 +559,7 @@ void UBlockEditorWidget::RebuildPaletteContent()
 
         for (const FEngraveData& E : FTotemLibrary::AllEngravings())
         {
-            if (E.Color != Filter) continue;
+            if (E.Color != Filter) { SC_EXIT(UiExit, "UBlockEditorWidget::RebuildPaletteContent", "E_Color_Filter"); continue; }
             const bool bLocked = E.RequiredPlayerLevel > PlayerLevel;
             const FString CostStr = E.bIsRestriction
                 ? FString::Printf(TEXT("+%dpt"), E.BaseCost)
@@ -707,7 +709,7 @@ void UBlockEditorWidget::RebuildList()
     // 刪除節點），_DropData 回呼裡可以安全觸發整個重建。UE5 沒有原生等價物，改用
     // SetTimerForNextTick 延後到下一個 tick 才真正執行 ClearChildren()+重建，
     // 讓目前這一輪的 Slate 事件分派先完整結束。bRebuildPending 避免同一 tick 內重複排程。
-    if (bRebuildPending) return;
+    if (bRebuildPending) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::RebuildList", false, "bRebuildPending", TEXT("")); return; }
     bRebuildPending = true;
     if (UWorld* World = GetWorld())
     {
@@ -736,11 +738,12 @@ void UBlockEditorWidget::RebuildListImmediate()
     AutoInsertBaseEngravings();
 
     bIsDirty = true; // 對應 Godot 幾乎每個編輯 callback 都設 _isDirty=true；SetEditingSpell 載入後會重置回 false
-    if (!CenterList) return;
+    if (!CenterList) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::RebuildListImmediate", false, "CenterList", TEXT("")); return; }
     CenterList->ClearChildren();
     if (!CurrentBlocks)
     {
         RefreshStatsPanel();
+        SC_EXIT(UiExit, "UBlockEditorWidget::RebuildListImmediate", "CurrentBlocks");
         return;
     }
 
@@ -831,7 +834,7 @@ void UBlockEditorWidget::BuildStatsPanel()
 
 void UBlockEditorWidget::RefreshStatsPanel()
 {
-    if (!ApValueLabel) return; // 面板尚未建好（BuildStatsPanel 第一次呼叫時 RefreshStatsPanel 會在最後才跑）
+    if (!ApValueLabel) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::RefreshStatsPanel", false, "ApValueLabel", TEXT("")); return; }
 
     if (!CurrentSpell)
     {
@@ -839,6 +842,7 @@ void UBlockEditorWidget::RefreshStatsPanel()
         if (ApBar) ApBar->SetPercent(0.f);
         if (MpBreakdownList) MpBreakdownList->ClearChildren();
         if (DescriptionLabel) DescriptionLabel->SetText(FText::GetEmpty());
+        SC_EXIT(UiExit, "UBlockEditorWidget::RefreshStatsPanel", "CurrentSpell");
         return;
     }
 
@@ -895,7 +899,7 @@ void UBlockEditorWidget::RefreshStatsPanel()
 
 void UBlockEditorWidget::OnBaseMpChanged(float NewValue)
 {
-    if (!CurrentSpell) return;
+    if (!CurrentSpell) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::OnBaseMpChanged", false, "CurrentSpell", TEXT("")); return; }
     CurrentSpell->BaseMpCost = NewValue;
     RefreshStatsPanel();
 }
@@ -934,13 +938,13 @@ void UBlockEditorWidget::RefreshHeaderState()
 void UBlockEditorWidget::EnterContainerEffect(FBlockNode* EngravingBlock)
 {
     // 對應 Godot BlockDoubleClicked + EnterContainerEffect（AbilityEditorUI.cs:363-383,918-928）
-    if (!EngravingBlock || EngravingBlock->Type != EBlockType::Engraving) return;
-    if (NavStack.Num() >= FSafetyGuard::MaxContainerDepth) return;
+    if (!EngravingBlock || EngravingBlock->Type != EBlockType::Engraving) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::EnterContainerEffect", false, "EngravingBlock_EngravingBlock_Type_EBlockType_Engraving", TEXT("")); return; }
+    if (NavStack.Num() >= FSafetyGuard::MaxContainerDepth) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::EnterContainerEffect", false, "NavStack_Num_FSafetyGuard_MaxContainerDepth", TEXT("")); return; }
 
     const FInstancedStruct* IS = EngravingBlock->Params.Find(TEXT("args"));
     const FEngravingBlockArgs* Args = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr;
-    if (!Args || Args->EngraveId.IsNone()) return;
-    if (!FTotemLibrary::ContainerActionIds().Contains(Args->EngraveId)) return;
+    if (!Args || Args->EngraveId.IsNone()) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::EnterContainerEffect", false, "Args_Args_EngraveId_IsNone", TEXT("")); return; }
+    if (!FTotemLibrary::ContainerActionIds().Contains(Args->EngraveId)) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::EnterContainerEffect", false, "FTotemLibrary_ContainerActionIds_Contains_Args_EngraveId", TEXT("")); return; }
 
     const FEngraveData* Data = FTotemLibrary::FindEngraving(Args->EngraveId);
     const FString DisplayName = Data ? Data->DisplayName.ToString() : Args->EngraveId.ToString();
@@ -951,7 +955,7 @@ void UBlockEditorWidget::EnterContainerEffect(FBlockNode* EngravingBlock)
         TEXT("進入"), TEXT("取消"),
         [this, DisplayName]()
         {
-            if (!CurrentSpell) return;
+            if (!CurrentSpell) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::EnterContainerEffect", false, "CurrentSpell", TEXT("")); return; }
             if (!CurrentSpell->ContainerEffect.IsValid())
                 CurrentSpell->ContainerEffect = MakeShared<FSpellArray>();
             FSpellArray* Next = CurrentSpell->ContainerEffect.Get();
@@ -969,7 +973,7 @@ void UBlockEditorWidget::ShowConfirmDialog(const FString& Title, const FString& 
                                             const FString& ConfirmLabel, const FString& CancelLabel,
                                             TFunction<void()> OnConfirm, TFunction<void()> OnCancel)
 {
-    if (!ConfirmOverlay) return;
+    if (!ConfirmOverlay) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::ShowConfirmDialog", false, "ConfirmOverlay", TEXT("")); return; }
     ConfirmOverlay->ClearChildren();
 
     UBorder* DialogBox = WidgetTree->ConstructWidget<UBorder>();
@@ -1053,7 +1057,7 @@ void UBlockEditorWidget::OnConfirmDialogCancelClicked()
 
 void UBlockEditorWidget::OnSpellNameCommitted(const FText& Text, ETextCommit::Type CommitMethod)
 {
-    if (!CurrentSpell) return;
+    if (!CurrentSpell) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::OnSpellNameCommitted", false, "CurrentSpell", TEXT("")); return; }
     CurrentSpell->Name = Text.ToString();
     bIsDirty = true;
     RefreshStatsPanel(); // 名稱也出現在技能摘要文字裡，對應 Godot RefreshDescription()
@@ -1068,7 +1072,7 @@ void UBlockEditorWidget::HandleSaveClicked()
 {
     // 對應 Godot SaveSpell()（AbilityEditorUI.cs:1276-1345）：先同步 Slots，5 項驗證
     // 全過才真正廣播給 PlayerController 寫回 Loadout
-    if (!RootSpell) return;
+    if (!RootSpell) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::HandleSaveClicked", false, "RootSpell", TEXT("")); return; }
     TArray<TUniquePtr<FBlockNode>> EmptyBlocks;
     TArray<TUniquePtr<FBlockNode>>* RootBlocks = RootSpell->Blocks.IsValid() ? RootSpell->Blocks.Get() : &EmptyBlocks;
 
@@ -1077,6 +1081,7 @@ void UBlockEditorWidget::HandleSaveClicked()
     if (Errors.Num() > 0)
     {
         ShowValidationErrors(Errors);
+        SC_EXIT(UiExit, "UBlockEditorWidget::HandleSaveClicked", "Errors_Num_0");
         return;
     }
 
@@ -1101,6 +1106,7 @@ void UBlockEditorWidget::TryExitEditor()
     if (!bIsDirty)
     {
         OnCloseRequested.ExecuteIfBound();
+        SC_EXIT(UiExit, "UBlockEditorWidget::TryExitEditor", "bIsDirty");
         return;
     }
     ShowConfirmDialog(
@@ -1124,7 +1130,7 @@ void UBlockEditorWidget::SwitchGroup(int32 NewGroupIndex)
     // 對應 Godot SwitchEditorGroup（AbilityEditorUI.cs:231-250）。UE5 直接用指標編輯原始
     // 資料（CurrentSpell 本來就指向 Loadout 裡的 FSpellArray），不像 Godot 需要本地 _spells[]
     // 緩衝寫回——這一步在 UE5 架構下是多餘的，切組時資料早已經是最新的。
-    if (!SpellGroups || NewGroupIndex == SpellGroups->ActiveGroupIndex) return;
+    if (!SpellGroups || NewGroupIndex == SpellGroups->ActiveGroupIndex) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::SwitchGroup", false, "SpellGroups_NewGroupIndex_SpellGroups_ActiveGroupIndex", TEXT("")); return; }
     SpellGroups->SetActiveGroup(NewGroupIndex);
 
     FSpellLoadout& Loadout = SpellGroups->GetActiveLoadout();
@@ -1139,7 +1145,7 @@ void UBlockEditorWidget::RefreshGroupDotHighlight()
     const int32 Active = SpellGroups ? SpellGroups->ActiveGroupIndex : 0;
     for (int32 i = 0; i < GroupDotCount; ++i)
     {
-        if (!GroupDots[i]) continue;
+        if (!GroupDots[i]) { SC_EXIT(UiExit, "UBlockEditorWidget::RefreshGroupDotHighlight", "GroupDots_i"); continue; }
         GroupDots[i]->SetBackgroundColor(i == Active
             ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.50f, 0.50f, 0.60f));
     }
@@ -1166,7 +1172,7 @@ void UBlockEditorWidget::SaveEditorSettings()
 void UBlockEditorWidget::ShowEditorSettingsPopup()
 {
     // Godot AbilityEditorUI.cs:331-358 ShowSettingsPopup
-    if (!EditorSettingsOverlay) return;
+    if (!EditorSettingsOverlay) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::ShowEditorSettingsPopup", false, "EditorSettingsOverlay", TEXT("")); return; }
     EditorSettingsOverlay->ClearChildren();
 
     // 彈窗主體：330px 寬，深色背景，內邊距 14/10/14/12（對應 Godot MarginContainer override）
@@ -1240,7 +1246,7 @@ void UBlockEditorWidget::ShowEditorSettingsPopup()
 bool UBlockEditorWidget::AutoInsertBaseEngravings()
 {
     // Godot AbilityEditorUI.cs:1204-1227
-    if (!bAutoInsertBaseEngraving || !CurrentBlocks) return false;
+    if (!bAutoInsertBaseEngraving || !CurrentBlocks) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::AutoInsertBaseEngravings", false, "bAutoInsertBaseEngraving_CurrentBlocks", TEXT("")); return false; }
 
     const TMap<FName, FName>& IdMap = FTotemLibrary::DefaultActionEngraveId();
     bool bInserted = false;
@@ -1248,18 +1254,18 @@ bool UBlockEditorWidget::AutoInsertBaseEngravings()
     for (int32 i = 0; i < CurrentBlocks->Num(); ++i)
     {
         FBlockNode* Node = (*CurrentBlocks)[i].Get();
-        if (!Node || Node->Type != EBlockType::Totem) continue;
+        if (!Node || Node->Type != EBlockType::Totem) { SC_EXIT(UiExit, "UBlockEditorWidget::AutoInsertBaseEngravings", "Node_Node_Type_EBlockType_Totem"); continue; }
 
         FInstancedStruct* ParamsPtr = Node->Params.Find(TEXT("args"));
-        if (!ParamsPtr) continue;
+        if (!ParamsPtr) { SC_EXIT(UiExit, "UBlockEditorWidget::AutoInsertBaseEngravings", "ParamsPtr"); continue; }
 
         FTotemBlockArgs* Args = ParamsPtr->GetMutablePtr<FTotemBlockArgs>();
-        if (!Args || Args->bActInserted) continue;
+        if (!Args || Args->bActInserted) { SC_EXIT(UiExit, "UBlockEditorWidget::AutoInsertBaseEngravings", "Args_Args_bActInserted"); continue; }
 
         Args->bActInserted = true;
 
         const FName* ActId = IdMap.Find(Args->TotemId);
-        if (!ActId) continue; // "custom" 或未知 → 標記但不插入（對應 Godot AbilityEditorUI.cs:677）
+        if (!ActId) { SC_EXIT(UiExit, "UBlockEditorWidget::AutoInsertBaseEngravings", "ActId"); continue; }
 
         TUniquePtr<FBlockNode> EngNode = MakeUnique<FBlockNode>();
         EngNode->Type = EBlockType::Engraving;
@@ -1301,7 +1307,7 @@ FReply UBlockEditorWidget::NativeOnPreviewMouseButtonDown(const FGeometry& InGeo
             PanOriginAtStart = PanOffset;
             TSharedPtr<SWidget> Slate = GetCachedWidget();
             if (Slate.IsValid())
-                return FReply::Handled().CaptureMouse(Slate.ToSharedRef());
+                { SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnPreviewMouseButtonDown", "Slate_IsValid"); return FReply::Handled().CaptureMouse(Slate.ToSharedRef()); }
             return FReply::Handled();
         }
     }
@@ -1311,7 +1317,7 @@ FReply UBlockEditorWidget::NativeOnPreviewMouseButtonDown(const FGeometry& InGeo
 FReply UBlockEditorWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
     // 只在滑鼠位於中央畫布內時縮放（Godot ScriptCanvas.cs:271-276 GetGlobalRect().HasPoint 判斷）
-    if (!CenterClip) return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+    if (!CenterClip) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::NativeOnMouseWheel", false, "CenterClip", TEXT("")); return Super::NativeOnMouseWheel(InGeometry, InMouseEvent); }
 
     const FGeometry& ClipGeo  = CenterClip->GetCachedGeometry();
     const FVector2D  ScreenPos = InMouseEvent.GetScreenSpacePosition();
@@ -1320,7 +1326,7 @@ FReply UBlockEditorWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const
     const bool bOverCanvas = LocalPos.X >= 0.f && LocalPos.Y >= 0.f
                           && LocalPos.X <= ClipSize.X && LocalPos.Y <= ClipSize.Y;
     if (!bOverCanvas)
-        return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+        { SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseWheel", "bOverCanvas"); return Super::NativeOnMouseWheel(InGeometry, InMouseEvent); }
 
     // ZoomStep=0.12 對應 Godot ScriptCanvas.cs:58
     const float Delta = InMouseEvent.GetWheelDelta() > 0.f ? 0.12f : -0.12f;
@@ -1345,7 +1351,7 @@ FReply UBlockEditorWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, 
             PanOriginAtStart = PanOffset;
             TSharedPtr<SWidget> Slate = GetCachedWidget();
             if (Slate.IsValid())
-                return FReply::Handled().CaptureMouse(Slate.ToSharedRef());
+                { SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseButtonDown", "Slate_IsValid"); return FReply::Handled().CaptureMouse(Slate.ToSharedRef()); }
             return FReply::Handled();
         }
     }
@@ -1361,10 +1367,12 @@ FReply UBlockEditorWidget::NativeOnMouseMove(const FGeometry& InGeometry, const 
         if (bPanWithLeft && !InMouseEvent.IsControlDown())
         {
             bPanning = bPanWithLeft = false;
+            SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseMove", "bPanWithLeft_InMouseEvent_IsControlDown");
             return FReply::Handled().ReleaseMouseCapture();
         }
         PanOffset = PanOriginAtStart + (InMouseEvent.GetScreenSpacePosition() - PanDragStart);
         ApplyCanvasTransform();
+        SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseMove", "bPanning");
         return FReply::Handled();
     }
     return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
@@ -1376,12 +1384,14 @@ FReply UBlockEditorWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, co
     if (InMouseEvent.GetEffectingButton() == EKeys::MiddleMouseButton && bPanning && !bPanWithLeft)
     {
         bPanning = false;
+        SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseButtonUp", "InMouseEvent_GetEffectingButton_EKeys_MiddleMouseButton_");
         return FReply::Handled().ReleaseMouseCapture();
     }
     // Ctrl+左鍵放開 → 結束平移（Godot ScriptCanvas.cs:307-315）
     if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && bPanning && bPanWithLeft)
     {
         bPanning = bPanWithLeft = false;
+        SC_EXIT(UiExit, "UBlockEditorWidget::NativeOnMouseButtonUp", "InMouseEvent_GetEffectingButton_EKeys_LeftMouseButton_bP");
         return FReply::Handled().ReleaseMouseCapture();
     }
     return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
@@ -1392,7 +1402,7 @@ void UBlockEditorWidget::ZoomAt(FVector2D LocalMousePos, float Delta)
     // 以滑鼠為軸心縮放（Godot ScriptCanvas.cs:460-468 ZoomAt）
     constexpr float ZoomMin = 0.20f, ZoomMax = 3.00f;
     const float NewZoom = FMath::Clamp(ZoomFactor + Delta, ZoomMin, ZoomMax);
-    if (FMath::IsNearlyEqual(NewZoom, ZoomFactor)) return;
+    if (FMath::IsNearlyEqual(NewZoom, ZoomFactor)) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::ZoomAt", false, "FMath_IsNearlyEqual_NewZoom_ZoomFactor", TEXT("")); return; }
 
     // pivot = 滑鼠在 CenterClip 的本機座標
     // pan  = pivot - (pivot - pan) * (newZoom / oldZoom)
@@ -1406,7 +1416,7 @@ void UBlockEditorWidget::ApplyCanvasTransform()
 {
     // 套用 pan/zoom 到 ZoomBox（Godot ScriptCanvas.cs:454-457）
     // UScaleBox UserSpecified 在 layout 階段縮放 → hit-testing 正確（非 RenderTransform）
-    if (!ZoomBox || !ZoomBoxSlot) return;
+    if (!ZoomBox || !ZoomBoxSlot) { SC_DECISION_CHANGE(UiExit, "UBlockEditorWidget::ApplyCanvasTransform", false, "ZoomBox_ZoomBoxSlot", TEXT("")); return; }
     ZoomBox->SetUserSpecifiedScale(ZoomFactor);
     ZoomBoxSlot->SetPosition(PanOffset);
 }

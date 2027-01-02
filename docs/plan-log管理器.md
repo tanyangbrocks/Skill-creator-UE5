@@ -44,7 +44,7 @@
 
 ### 3.1 統一的 log 巨集（放 `SkillCreatorCore`，所有模組共用）
 
-新增 `Source/SkillCreatorCore/Public/DiagLog.h`（純 C++，不依賴遊戲類別）。
+新增 `Plugins/SkillDiag/Source/SkillDiag/Public/DiagLog.h`（純 C++，不依賴遊戲類別）。
 
 - `SC_DIAG(前綴, 等級, 格式, ...)`：取代 `UE_LOG(LogTemp, 等級, TEXT("[前綴] ..."))`。先查該前綴目前是開或關，關著就直接跳過，連字串都不組，所以關掉的 log 幾乎不耗效能。
 - `SC_DIAG_EVERY(前綴, 秒, 格式, ...)`：每 N 秒最多印一行（取代散落各處的 `static double Last...`）。
@@ -239,3 +239,16 @@
 - **沒有 `[前綴]` 的 159 行 `UE_LOG`** 尚未搬（約 60 行在可搬的模組，列在腳本輸出裡）；`AbilitySystem` 模組沒有相依 `SkillCreatorCore`，該模組內的 log 未搬（要先在它的 `Build.cs` 加相依，屬於 `.Build.cs` 變動，會重編，列待確認）。
 - `ASkillCreatorCharacter.cpp`、`UEffectPlayer.cpp` 因有其他 session 未提交修改，搬遷腳本略過（前者只提交了 `OnMine` 的決策 log 這一段）。
 - 編譯後要確認：`Normal` 預設下十個吵的前綴（`CursorDiag`、`NearActorDiag`、`FarDiag`、`StuckDiag`、`GrandTransDiag`、`TurnDiag`、`VoxelDiag`、`PerfDiag`、`DrawStat`、`ColumnDiag`）預設關閉，這是刻意的；需要時用 `Diag.On`。
+
+**第二批（同日，使用者要求「一次做完」；已寫、未編譯）**
+- 新腳本 `scripts/log/add_exit_logs.py`：替 11 個領域、約 70 個玩家操作路徑檔案裡的單行 `if (...) return ...;` 自動補 `SC_DECISION_CHANGE`（前綴 `CharacterExit`、`SpellExit`、`BlastExit`、`EffectExit`、`CombatExit`、`UiExit`、`ItemExit`、`AiExit`、`VoxelExit`、`AudioExit`、`FlowExit`），共約 970 個出口。名稱以 `Exit` 結尾的頻道在 `Normal` 預設關閉（不拖慢平常遊玩），`Full` 才開；`Preset=Full` 的每秒上限從不限改為 200。
+- `--unprefixed`：沒有 `[前綴]` 的 `UE_LOG` 依檔名補前綴並改成 `SC_DIAG`，92 行；`Source`、`Plugins` 內已沒有任何 `UE_LOG(LogTemp`。
+- `AbilitySystem.Build.cs` 加 `SkillCreatorCore` 相依，該模組的 log 也搬過來。
+- 覆蓋稽核：條件式早退出口 2594 個，覆蓋 999 個（38.5%）。剩下的多在磁磚迴圈熱點（`TileWorld3D`、`MapGenerator3D`、網格器）、技能編輯器 UI 與其他非操作路徑檔案，以及 `continue`／`break` 與多行的出口；這些刻意不自動補（熱點會拖慢），要逐一審視。稽核腳本認得行尾 `// log-skip`（刻意不記，需在旁邊寫理由）。
+- 熱鍵傾印仍未做。
+
+### 外掛獨立（2027-01-02）
+log 管理器核心（`DiagLog.h/.cpp`）搬到獨立外掛 `Plugins/SkillDiag`（只依賴引擎 Core）。原因：`AbilitySystem`、`SkillEditorUI` 要能單獨掛到其他專案，不可依賴 `SkillCreatorCore`（`check_ability_system_standalone.py` 的規則）。`SkillCreatorCore`、`AbilitySystem`、`SkillEditorUI` 依賴 `SkillDiag`；`link-plugins.ps1` 與 `.uproject` 已同步。
+
+### 編譯結果（2027-01-03）
+編輯器目標（SkillCreatorUE5Editor Development，build_ed28）：Result Succeeded，0 錯誤 0 警告。過程中修掉：include 放在使用之後（SkEdIcons、UStyleATitleArtWidget、SkillCreatorCoreTests、UCaptureSubsystem）、OnMine 的 log 原因字串不可用 `? :`（巨集把它接成寬字串）、外掛依賴（SkillDiag）。**未打包、未實測**；自動測試 SkillCreatorRuntime.Spell.ActionRoutes 通過；log 環狀緩衝、快照、DiagSwitch.ini 即時開關仍未在遊戲內驗證。

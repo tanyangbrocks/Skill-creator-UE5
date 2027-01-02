@@ -1,4 +1,5 @@
 #include "UInputSettingsWidget.h"
+#include "DiagLog.h"
 #include "ASkillCreatorCharacter.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
@@ -38,10 +39,10 @@ FString UInputSettingsWidget::GetDisplayName(const FString& ActionName, const FK
     // IA_Move 依照預設鍵位決定方向（預設 W/S/A/D 不變時成立）
     if (ActionName == TEXT("IA_Move"))
     {
-        if (Key == EKeys::W) return TEXT("向前移動");
-        if (Key == EKeys::S) return TEXT("向後移動");
-        if (Key == EKeys::A) return TEXT("向左移動");
-        if (Key == EKeys::D) return TEXT("向右移動");
+        if (Key == EKeys::W) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDisplayName", false, "Key_EKeys_W", TEXT("")); return TEXT("向前移動"); }
+        if (Key == EKeys::S) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDisplayName", false, "Key_EKeys_S", TEXT("")); return TEXT("向後移動"); }
+        if (Key == EKeys::A) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDisplayName", false, "Key_EKeys_A", TEXT("")); return TEXT("向左移動"); }
+        if (Key == EKeys::D) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDisplayName", false, "Key_EKeys_D", TEXT("")); return TEXT("向右移動"); }
         return TEXT("移動");
     }
     static const TMap<FString, FString> kNames = {
@@ -62,16 +63,16 @@ FString UInputSettingsWidget::GetDisplayName(const FString& ActionName, const FK
         { TEXT("DbgCoord"),       TEXT("[偵錯] 座標") },
         { TEXT("DbgSurvival"),    TEXT("[偵錯] 生存資訊") },
     };
-    if (const FString* V = kNames.Find(ActionName)) return *V;
+    if (const FString* V = kNames.Find(ActionName)) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDisplayName", false, "const_FString_V_kNames_Find_ActionName", TEXT("")); return *V; }
     return ActionName;
 }
 
 bool UInputSettingsWidget::IsRemappable(const FString& ActionName, const FKey& Key)
 {
     // 滑鼠軸向無意義重綁
-    if (Key == EKeys::MouseX || Key == EKeys::MouseY) return false;
+    if (Key == EKeys::MouseX || Key == EKeys::MouseY) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::IsRemappable", false, "Key_EKeys_MouseX_Key_EKeys_MouseY", TEXT("")); return false; }
     // 視角動作非重綁對象
-    if (ActionName == TEXT("IA_Look")) return false;
+    if (ActionName == TEXT("IA_Look")) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::IsRemappable", false, "ActionName_TEXT_IA_Look", TEXT("")); return false; }
     return true;
 }
 
@@ -110,28 +111,28 @@ FString UInputSettingsWidget::ConfigFilePath()
 UEnhancedInputLocalPlayerSubsystem* UInputSettingsWidget::GetInputSub() const
 {
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return nullptr;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetInputSub", false, "PC", TEXT("")); return nullptr; }
     ULocalPlayer* LP = PC->GetLocalPlayer();
-    if (!LP) return nullptr;
+    if (!LP) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetInputSub", false, "LP", TEXT("")); return nullptr; }
     return LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
 }
 
 UInputMappingContext* UInputSettingsWidget::GetDefaultIMC() const
 {
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return nullptr;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDefaultIMC", false, "PC", TEXT("")); return nullptr; }
     ASkillCreatorCharacter* Char = Cast<ASkillCreatorCharacter>(PC->GetPawn());
-    if (!Char) return nullptr;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetDefaultIMC", false, "Char", TEXT("")); return nullptr; }
     return Char->GetDefaultMappingContext();
 }
 
 UInputAction* UInputSettingsWidget::FindActionByName(const FString& ActionName) const
 {
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return nullptr;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::FindActionByName", false, "IMC", TEXT("")); return nullptr; }
     for (const FEnhancedActionKeyMapping& M : IMC->GetMappings())
         if (M.Action && M.Action->GetName() == ActionName)
-            return const_cast<UInputAction*>(M.Action.Get());
+            { SC_EXIT(UiExit, "UInputSettingsWidget::FindActionByName", "M_Action_M_Action_GetName_ActionName"); return const_cast<UInputAction*>(M.Action.Get()); }
     return nullptr;
 }
 
@@ -139,7 +140,7 @@ void UInputSettingsWidget::RefreshSubsystem() const
 {
     UInputMappingContext* IMC = GetDefaultIMC();
     UEnhancedInputLocalPlayerSubsystem* Sub = GetInputSub();
-    if (!IMC || !Sub) return;
+    if (!IMC || !Sub) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::RefreshSubsystem", false, "IMC_Sub", TEXT("")); return; }
     Sub->RemoveMappingContext(IMC);
     Sub->AddMappingContext(IMC, 0);
 }
@@ -148,9 +149,9 @@ bool UInputSettingsWidget::RemapActionInIMC(const FString& ActionName,
                                             const FKey& OldKey, const FKey& NewKey)
 {
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return false;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::RemapActionInIMC", false, "IMC", TEXT("")); return false; }
     UInputAction* Action = FindActionByName(ActionName);
-    if (!Action) return false;
+    if (!Action) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::RemapActionInIMC", false, "Action", TEXT("")); return false; }
     IMC->UnmapKey(Action, OldKey);
     IMC->MapKey(Action, NewKey);
     RefreshSubsystem();
@@ -163,14 +164,14 @@ TArray<FKeyBindingEntry> UInputSettingsWidget::GetCurrentBindings() const
 {
     TArray<FKeyBindingEntry> Result;
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return Result;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::GetCurrentBindings", false, "IMC", TEXT("")); return Result; }
 
     const FString CfgPath = ConfigFilePath();
     const bool bHasCfg = FPaths::FileExists(CfgPath);
 
     for (const FEnhancedActionKeyMapping& M : IMC->GetMappings())
     {
-        if (!M.Action) continue;
+        if (!M.Action) { SC_EXIT(UiExit, "UInputSettingsWidget::GetCurrentBindings", "M_Action"); continue; }
         FKeyBindingEntry Entry;
         Entry.ActionName = M.Action->GetName();
         Entry.bIsRemappable = IsRemappable(Entry.ActionName, M.Key);
@@ -258,7 +259,7 @@ void UInputSettingsWidget::BuildLayout()
 
 void UInputSettingsWidget::RebuildRows(const TArray<FKeyBindingEntry>& Entries)
 {
-    if (!BindingListContainer) return;
+    if (!BindingListContainer) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::RebuildRows", false, "BindingListContainer", TEXT("")); return; }
     BindingListContainer->ClearChildren();
     ActionBorders.Empty();
     RowProxies.Empty();
@@ -415,7 +416,7 @@ void UInputSettingsWidget::CommitRebind()
         PendingBorder->SetBrush(Brush);
     }
 
-    if (PendingKeys.IsEmpty() || !PendingOrigKey.IsValid()) { CancelRebind(); return; }
+    if (PendingKeys.IsEmpty() || !PendingOrigKey.IsValid()) { SC_EXIT(UiExit, "UInputSettingsWidget::CommitRebind", "PendingKeys_IsEmpty_PendingOrigKey_IsValid"); CancelRebind(); return; }
 
     // 套用主鍵到 IMC
     if (RemapActionInIMC(PendingActionName, PendingOrigKey, PendingKeys[0]))
@@ -461,13 +462,14 @@ void UInputSettingsWidget::CancelRebind()
 
 FReply UInputSettingsWidget::NativeOnKeyDown(const FGeometry& Geo, const FKeyEvent& Ev)
 {
-    if (!bAwaitingInput) return Super::NativeOnKeyDown(Geo, Ev);
+    if (!bAwaitingInput) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::NativeOnKeyDown", false, "bAwaitingInput", TEXT("")); return Super::NativeOnKeyDown(Geo, Ev); }
 
     const FKey Key = Ev.GetKey();
 
     if (Key == EKeys::Escape)
     {
         CancelRebind();
+        SC_EXIT(UiExit, "UInputSettingsWidget::NativeOnKeyDown", "Key_EKeys_Escape");
         return FReply::Handled();
     }
 
@@ -482,7 +484,7 @@ FReply UInputSettingsWidget::NativeOnKeyDown(const FGeometry& Geo, const FKeyEve
 
 FReply UInputSettingsWidget::NativeOnKeyUp(const FGeometry& Geo, const FKeyEvent& Ev)
 {
-    if (!bAwaitingInput) return Super::NativeOnKeyUp(Geo, Ev);
+    if (!bAwaitingInput) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::NativeOnKeyUp", false, "bAwaitingInput", TEXT("")); return Super::NativeOnKeyUp(Geo, Ev); }
 
     KeysCurrentlyHeld.Remove(Ev.GetKey());
 
@@ -512,14 +514,14 @@ void UInputSettingsWidget::OnResetClicked()
 void UInputSettingsWidget::SaveBindings()
 {
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::SaveBindings", false, "IMC", TEXT("")); return; }
 
     const FString CfgPath = ConfigFilePath();
     GConfig->EmptySection(ConfigSection, CfgPath);
 
     for (const FKeyBindingEntry& E : GetCurrentBindings())
     {
-        if (E.BoundKeys.IsEmpty()) continue;
+        if (E.BoundKeys.IsEmpty()) { SC_EXIT(UiExit, "UInputSettingsWidget::SaveBindings", "E_BoundKeys_IsEmpty"); continue; }
         const FString RebindId = MakeRebindId(E.ActionName, E.BoundKeys[0]);
         GConfig->SetString(ConfigSection, *RebindId, *KeysToConfigStr(E.BoundKeys), CfgPath);
     }
@@ -530,10 +532,10 @@ void UInputSettingsWidget::SaveBindings()
 void UInputSettingsWidget::LoadAndApplyBindings()
 {
     const FString CfgPath = ConfigFilePath();
-    if (!FPaths::FileExists(CfgPath)) return;
+    if (!FPaths::FileExists(CfgPath)) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", false, "FPaths_FileExists_CfgPath", TEXT("")); return; }
 
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", false, "IMC", TEXT("")); return; }
 
     // 快照避免迭代修改
     const TArray<FEnhancedActionKeyMapping> Snapshot = IMC->GetMappings();
@@ -541,7 +543,7 @@ void UInputSettingsWidget::LoadAndApplyBindings()
     bool bChanged = false;
     for (const FEnhancedActionKeyMapping& M : Snapshot)
     {
-        if (!M.Action) continue;
+        if (!M.Action) { SC_EXIT(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", "M_Action"); continue; }
 
         // 嘗試以 RebindId 讀取
         FString ComboStr;
@@ -551,13 +553,13 @@ void UInputSettingsWidget::LoadAndApplyBindings()
             // 相容舊格式（只存 ActionName）
             GConfig->GetString(ConfigSection, *M.Action->GetName(), ComboStr, CfgPath);
         }
-        if (ComboStr.IsEmpty()) continue;
+        if (ComboStr.IsEmpty()) { SC_EXIT(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", "ComboStr_IsEmpty"); continue; }
 
         TArray<FKey> LoadedKeys = ConfigStrToKeys(ComboStr);
-        if (LoadedKeys.IsEmpty() || !LoadedKeys[0].IsValid()) continue;
+        if (LoadedKeys.IsEmpty() || !LoadedKeys[0].IsValid()) { SC_EXIT(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", "LoadedKeys_IsEmpty_LoadedKeys_0_IsValid"); continue; }
 
         const FKey NewPrimary = LoadedKeys[0];
-        if (NewPrimary == M.Key) continue;
+        if (NewPrimary == M.Key) { SC_EXIT(UiExit, "UInputSettingsWidget::LoadAndApplyBindings", "NewPrimary_M_Key"); continue; }
 
         UInputAction* Action = const_cast<UInputAction*>(M.Action.Get());
         IMC->UnmapKey(Action, M.Key);
@@ -571,16 +573,16 @@ void UInputSettingsWidget::LoadAndApplyBindings()
 void UInputSettingsWidget::ResetToDefaults()
 {
     UInputMappingContext* IMC = GetDefaultIMC();
-    if (!IMC) return;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "UInputSettingsWidget::ResetToDefaults", false, "IMC", TEXT("")); return; }
 
     for (auto& Pair : OriginalKeys)
     {
         UInputAction* Action = FindActionByName(Pair.Key.ToString());
-        if (!Action) continue;
+        if (!Action) { SC_EXIT(UiExit, "UInputSettingsWidget::ResetToDefaults", "Action"); continue; }
 
         FKey CurKey;
         for (const FEnhancedActionKeyMapping& M : IMC->GetMappings())
-            if (M.Action.Get() == Action) { CurKey = M.Key; break; }
+            if (M.Action.Get() == Action) { SC_EXIT(UiExit, "UInputSettingsWidget::ResetToDefaults", "M_Action_Get_Action"); CurKey = M.Key; break; }
 
         if (CurKey.IsValid() && CurKey != Pair.Value)
         {

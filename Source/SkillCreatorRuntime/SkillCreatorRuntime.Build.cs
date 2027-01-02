@@ -5,7 +5,7 @@ public class SkillCreatorRuntime : ModuleRules
     public SkillCreatorRuntime(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PublicDependencyModuleNames.AddRange(new string[] {
+        PublicDependencyModuleNames.AddRange(new string[] { "SkillDiag",
             "Core", "CoreUObject", "Engine", "InputCore",
             "GameplayAbilities", "GameplayTags", "GameplayTasks",
             "EnhancedInput", "AIModule", "NavigationSystem",

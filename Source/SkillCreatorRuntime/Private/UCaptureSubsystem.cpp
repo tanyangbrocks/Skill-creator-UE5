@@ -1,4 +1,5 @@
 #include "UCaptureSubsystem.h"
+#include "DiagLog.h"
 #include "ACaptureProjectile.h"
 #include "ICapturable.h"
 #include "ANPCCharacter.h"
@@ -34,25 +35,26 @@ bool UCaptureSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 bool UCaptureSubsystem::Throw(ASkillCreatorCharacter* Thrower, int32 HotbarIdx, EItemId ItemId)
 {
     UWorld* W = GetWorld();
-    if (!W || !Thrower || !Thrower->InventoryComp) return false;
+    if (!W || !Thrower || !Thrower->InventoryComp) { SC_DECISION_CHANGE(ItemExit, "UCaptureSubsystem::Throw", false, "W_Thrower_Thrower_InventoryComp", TEXT("")); return false; }
     const FName DevName = FItemRegistry::Get(ItemId).CaptureDeviceId;
     const Capture::FDevice* Dev = Capture::FindDevice(U8(DevName.ToString()));
-    if (!Dev) return false;
+    if (!Dev) { SC_DECISION_CHANGE(ItemExit, "UCaptureSubsystem::Throw", false, "Dev", TEXT("")); return false; }
     if (Thrower->CompanionSpace.IsFull())
     {
         TMap<FString, FString> A; A.Add(TEXT("count"), FString::FromInt(Thrower->CompanionSpace.Count())); A.Add(TEXT("cap"), FString::FromInt(Thrower->CompanionSpace.Capacity));
         BroadcastHooks::Send(Thrower, TEXT("capture_space_full"), A);
+        SC_EXIT(ItemExit, "UCaptureSubsystem::Throw", "Thrower_CompanionSpace_IsFull");
         return false;
     }
     APlayerController* PC = Cast<APlayerController>(Thrower->GetController());
-    if (!PC) return false;
+    if (!PC) { SC_DECISION_CHANGE(ItemExit, "UCaptureSubsystem::Throw", false, "PC", TEXT("")); return false; }
     FVector CamLoc; FRotator CamRot;
     PC->GetPlayerViewPoint(CamLoc, CamRot);
     const FVector Dir = CamRot.Vector();
     const FVector SpawnPos = Thrower->GetActorLocation() + Thrower->GetActorForwardVector() * WorldScale::GeCm(0.75f) + FVector(0.f, 0.f, WorldScale::GeCm(1.0f));
     ACaptureProjectile* P = W->SpawnActor<ACaptureProjectile>(ACaptureProjectile::StaticClass(), SpawnPos, FRotator::ZeroRotator);
-    if (!P) return false;
-    if (!Thrower->InventoryComp->Consume(HotbarIdx, 1)) { P->Destroy(); return false; }
+    if (!P) { SC_DECISION_CHANGE(ItemExit, "UCaptureSubsystem::Throw", false, "P", TEXT("")); return false; }
+    if (!Thrower->InventoryComp->Consume(HotbarIdx, 1)) { SC_EXIT(ItemExit, "UCaptureSubsystem::Throw", "Thrower_InventoryComp_Consume_HotbarIdx_1"); P->Destroy(); return false; }
     P->Init(this, ItemId, DevName, Thrower, Dir * WorldScale::GeCm(Dev->ThrowSpeedUnits) + FVector(0.f, 0.f, WorldScale::GeCm(1.5f)), WorldScale::GeCm(Dev->RangeUnits));
     return true;
 }
@@ -77,7 +79,7 @@ void UCaptureSubsystem::OnProjectileHit(FName DeviceId, EItemId ItemId, AActor* 
     const Capture::FDevice* Dev = Capture::FindDevice(U8(DeviceId.ToString()));
     ICapturable* T = CaptureUtil::AsCapturable(TargetActor);
     ASkillCreatorCharacter* Thrower = Cast<ASkillCreatorCharacter>(ThrowerActor);
-    if (!Dev || !T || !Thrower) { RefundItem(ItemId, At); return; }
+    if (!Dev || !T || !Thrower) { SC_EXIT(ItemExit, "UCaptureSubsystem::OnProjectileHit", "Dev_T_Thrower"); RefundItem(ItemId, At); return; }
     const FString Name = T->GetCaptureDisplayName();
 
     // 道具與目標是否相符：捆繩捕獸與 NPC、網只捕小生物
@@ -87,6 +89,7 @@ void UCaptureSubsystem::OnProjectileHit(FName DeviceId, EItemId ItemId, AActor* 
         A.Add(TEXT("why"), Dev->Kind == Capture::Device::Net ? TEXT("這個網只能捕捉小生物") : TEXT("請用網來捕捉小生物"));
         BroadcastHooks::Send(Thrower, TEXT("capture_wrong_device"), A);
         RefundItem(ItemId, At);   // 用錯道具：不消耗
+        SC_EXIT(ItemExit, "UCaptureSubsystem::OnProjectileHit", "Capture_DeviceAccepts_Dev_Kind_T_GetCaptureTarget");
         return;
     }
     if (Thrower->CompanionSpace.IsFull())
@@ -94,6 +97,7 @@ void UCaptureSubsystem::OnProjectileHit(FName DeviceId, EItemId ItemId, AActor* 
         TMap<FString, FString> A; A.Add(TEXT("count"), FString::FromInt(Thrower->CompanionSpace.Count())); A.Add(TEXT("cap"), FString::FromInt(Thrower->CompanionSpace.Capacity));
         BroadcastHooks::Send(Thrower, TEXT("capture_space_full"), A);
         RefundItem(ItemId, At);
+        SC_EXIT(ItemExit, "UCaptureSubsystem::OnProjectileHit", "Thrower_CompanionSpace_IsFull");
         return;
     }
 
@@ -133,6 +137,7 @@ void UCaptureSubsystem::OnProjectileHit(FName DeviceId, EItemId ItemId, AActor* 
         TMap<FString, FString> A; A.Add(TEXT("name"), Name);
         BroadcastHooks::Send(Thrower, bNet ? TEXT("net_too_weak") : TEXT("capture_no_power"), A);
         RefundItem(ItemId, At);   // 捕捉力不足：不判定、不消耗
+        SC_EXIT(ItemExit, "UCaptureSubsystem::OnProjectileHit", "Out_bCanAttempt");
         return;
     }
 
@@ -157,8 +162,8 @@ void UCaptureSubsystem::Tick(float DeltaTime)
     {
         FSession& S = Sessions[i];
         S.Elapsed += DeltaTime;
-        if (!S.Target.IsValid() || !S.Thrower.IsValid()) { Sessions.RemoveAt(i); continue; }   // 目標消失：取消（道具已消耗）
-        if (S.Elapsed < S.ResolveAt) continue;
+        if (!S.Target.IsValid() || !S.Thrower.IsValid()) { SC_EXIT(ItemExit, "UCaptureSubsystem::Tick", "S_Target_IsValid_S_Thrower_IsValid"); Sessions.RemoveAt(i); continue; }
+        if (S.Elapsed < S.ResolveAt) { SC_EXIT(ItemExit, "UCaptureSubsystem::Tick", "S_Elapsed_S_ResolveAt"); continue; }
         FSession Done = S;
         Sessions.RemoveAt(i);
         Resolve(Done);
@@ -170,7 +175,7 @@ void UCaptureSubsystem::Resolve(FSession& S)
     AActor* TargetActor = S.Target.Get();
     ASkillCreatorCharacter* Thrower = Cast<ASkillCreatorCharacter>(S.Thrower.Get());
     ICapturable* T = CaptureUtil::AsCapturable(TargetActor);
-    if (!TargetActor || !Thrower || !T) return;
+    if (!TargetActor || !Thrower || !T) { SC_DECISION_CHANGE(ItemExit, "UCaptureSubsystem::Resolve", false, "TargetActor_Thrower_T", TEXT("")); return; }
     const Capture::FDevice* Dev = Capture::FindDevice(U8(S.DeviceId.ToString()));
     const FString Name = T->GetCaptureDisplayName();
     const FVector Loc = TargetActor->GetActorLocation();
@@ -194,12 +199,14 @@ void UCaptureSubsystem::Resolve(FSession& S)
         {
             T->OnCaptureFailed(Thrower);
             RefundItem(S.ItemId, Loc);
+            SC_EXIT(ItemExit, "UCaptureSubsystem::Resolve", "Thrower_CompanionSpace_Add_R");
             return;
         }
         TMap<FString, FString> A; A.Add(TEXT("name"), Name);
         BroadcastHooks::Send(Thrower, TEXT("capture_success"), A);
         if (bNpc) OnNpcCaptureAttempt.Broadcast(Thrower, TargetActor, Witnesses, Loc, true);
         T->OnCaptureSucceeded(Thrower);   // 從世界移除（不掉落、不給經驗）
+        SC_EXIT(ItemExit, "UCaptureSubsystem::Resolve", "S_FailShake_0");
         return;
     }
 
@@ -215,7 +222,6 @@ void UCaptureSubsystem::Resolve(FSession& S)
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "UCritterSubsystem.h"
-#include "DiagLog.h"
 static FAutoConsoleCommandWithWorldAndArgs GCaptureDumpCmd(TEXT("Capture.Dump"), TEXT("列出眷屬空間（總數、容量、各分類數量）"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
     {

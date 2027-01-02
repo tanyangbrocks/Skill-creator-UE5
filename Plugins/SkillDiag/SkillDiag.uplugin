@@ -1,0 +1,11 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "SkillDiag",
+    "Description": "Log 管理器（SC_DIAG 巨集、頻道、環狀緩衝、DiagSwitch.ini）。只依賴引擎 Core，不依賴任何遊戲程式；技能外掛與遊戲模組共用。",
+    "Category": "SkillCreator",
+    "Modules": [
+        { "Name": "SkillDiag", "Type": "Runtime", "LoadingPhase": "PostConfigInit" }
+    ]
+}

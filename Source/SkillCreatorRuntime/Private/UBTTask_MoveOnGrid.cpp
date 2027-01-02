@@ -1,4 +1,5 @@
 #include "UBTTask_MoveOnGrid.h"
+#include "DiagLog.h"
 #include "USpecialStatusComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "AIController.h"
@@ -19,22 +20,22 @@ UBTTask_MoveOnGrid::UBTTask_MoveOnGrid()
 EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
 {
     AAIController* AIC = OwnerComp.GetAIOwner();
-    if (!AIC) return EBTNodeResult::Failed;
+    if (!AIC) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "AIC"); return EBTNodeResult::Failed; }
 
     ABeastCharacter* Enemy = Cast<ABeastCharacter>(AIC->GetPawn());
-    if (!Enemy) return EBTNodeResult::Failed;
-    if (Enemy->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動（原本結凍的敵人仍會走）
+    if (!Enemy) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Enemy"); return EBTNodeResult::Failed; }
+    if (Enemy->IsMovementBlocked()) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Enemy_IsMovementBlocked"); return EBTNodeResult::Succeeded; }
 
     UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
-    if (!BB) return EBTNodeResult::Failed;
+    if (!BB) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "BB"); return EBTNodeResult::Failed; }
 
     ASkillCreatorCharacter* Player = Cast<ASkillCreatorCharacter>(
         BB->GetValueAsObject(PlayerKey.SelectedKeyName));
-    if (!Player || !Player->IsAlive()) return EBTNodeResult::Failed;
+    if (!Player || !Player->IsAlive()) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Player_Player_IsAlive"); return EBTNodeResult::Failed; }
 
     FGridPos Start = Enemy->GetPosition();
     FGridPos Goal  = Player->GetPosition();
-    if (Start == Goal) return EBTNodeResult::Succeeded;
+    if (Start == Goal) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Start_Goal"); return EBTNodeResult::Succeeded; }
 
     FTileWorld3D* TW = nullptr;
     int32 WorldH = WorldScale::DefaultWorldHeight;
@@ -54,16 +55,16 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     if (USpecialStatusComponent* PlayerSS = Player->GetSpecialStatusComp()) if (PlayerSS->bStealthed) DetectRange = FMath::Max(1, DetectRange / 4);   // 隱匿：偵測距離縮到 1/4（2026-12-28）
 
     if (Dist <= AttackRange)
-        return EBTNodeResult::Succeeded;  // 已進入攻擊距離，交給 Attack 節點，本節點不移動
+        { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Dist_AttackRange"); return EBTNodeResult::Succeeded; }
 
     // 時間制移動：速度＝1÷GetMoveInterval() 遊戲單位/秒（含減速），換算出這次要走幾 tile
     const int32 MoveSteps = GridMove::ConsumeSteps(Enemy->MoveAccum, AIC->GetWorld()->GetDeltaSeconds(), Enemy->GetMoveInterval());
-    if (MoveSteps <= 0) return EBTNodeResult::Succeeded;
+    if (MoveSteps <= 0) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "MoveSteps_0"); return EBTNodeResult::Succeeded; }
 
     // 單步嘗試移動（對應 Enemy.cs:339-376 TryMoveXZ：優先對角，次 X，次 Z）
     auto TryStepXZ = [&](int32 dx, int32 dz) -> bool
     {
-        if ((dx == 0 && dz == 0) || !TW) return false;
+        if ((dx == 0 && dz == 0) || !TW) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "dx_0_dz_0_TW"); return false; }
         if (dx != 0 && dz != 0)
         {
             FIntVector Diag(Start.X + dx, Start.Y, Start.Z + dz);
@@ -88,7 +89,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
     if (Dist > DetectRange)
     {
         if (Enemy->Type != EEnemyType::Patrol)
-            return EBTNodeResult::Succeeded;  // Melee/Ranged/Heavy 超出偵測範圍 → Idle，原地不動
+            { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Enemy_Type_EEnemyType_Patrol"); return EBTNodeResult::Succeeded; }
 
         // Patrol：沿出生點 X 軸 ±PatrolRange 來回巡邏（對應 Enemy.cs:267-298 PatrolRange=12）
         const int32 PatrolRange = WorldScale::UnitsI(12.f);   // 12 遊戲單位（原本 12 tile）
@@ -106,6 +107,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
                 Enemy->PatrolDir = -Enemy->PatrolDir;
             }
         }
+        SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Dist_DetectRange");
         return EBTNodeResult::Succeeded;
     }
 
@@ -119,10 +121,11 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
             {
                 const int32 dx = FMath::Sign(Start.X - Goal.X);
                 const int32 dz = FMath::Sign(Start.Z - Goal.Z);
-                if (!TryStepXZ(dx, dz)) break;
+                if (!TryStepXZ(dx, dz)) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "TryStepXZ_dx_dz"); break; }
                 Enemy->GridPosition = Start;
                 Enemy->SetActorLocation(WorldScale::TileToWorld(Start, WorldH));
             }
+            SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Dist_RangedPreferredDist");
             return EBTNodeResult::Succeeded;
         }
     }
@@ -148,7 +151,7 @@ EBTNodeResult::Type UBTTask_MoveOnGrid::ExecuteTask(UBehaviorTreeComponent& Owne
         Enemy->bPathDirty  = false;
     }
 
-    if (Enemy->CachedPath.Num() < 2) return EBTNodeResult::Succeeded;  // 找不到路徑，原地等待
+    if (Enemy->CachedPath.Num() < 2) { SC_EXIT(RuntimeExit, "UBTTask_MoveOnGrid::ExecuteTask", "Enemy_CachedPath_Num_2"); return EBTNodeResult::Succeeded; }
 
     // ── 沿快取路徑移動 StepsPerExecution 格 ──────────────────────
     const int32 Steps = FMath::Min(MoveSteps, Enemy->CachedPath.Num() - 1 - Enemy->PathStep);   // 步數由時間決定（StepsPerExecution 不再使用）

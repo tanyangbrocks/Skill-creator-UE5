@@ -1,4 +1,5 @@
 #include "SkEdHistory.h"
+#include "DiagLog.h"
 #include "SkEdJson.h"
 #include "SkEdLayoutDoc.h"
 #include "SkEdOps.h"
@@ -39,6 +40,7 @@ namespace SkEd
 			auto It = G.Contents.find(NodeId);
 			if (It == G.Contents.end())
 			{
+				SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end");
 				return Text;
 			}
 			for (const Act& A : It->second.Actions)
@@ -316,6 +318,7 @@ namespace SkEd
 					{
 						if (I.Severity == 'e' && I.NodeId == IfId && I.Message.find("邊緣觸發") != std::string::npos)
 						{
+							SC_EXIT(SkEdExit, "檔案", "I_Severity_I_NodeId_IfId_I_Message_find_std_string_npos");
 							return true;
 						}
 					}

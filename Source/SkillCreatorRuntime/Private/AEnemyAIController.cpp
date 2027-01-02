@@ -1,4 +1,5 @@
 #include "AEnemyAIController.h"
+#include "DiagLog.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -8,7 +9,7 @@ AEnemyAIController::AEnemyAIController()
     if (BTFinder.Succeeded())
         BehaviorTreeAsset = BTFinder.Object;
     else
-        UE_LOG(LogTemp, Warning, TEXT("AEnemyAIController: /Game/BT_Enemy not found — enemies will not run any AI"));
+        SC_DIAG(EnemyAIController, Warn, TEXT("AEnemyAIController: /Game/BT_Enemy not found — enemies will not run any AI"));
 }
 
 void AEnemyAIController::OnPossess(APawn* InPawn)
@@ -18,6 +19,6 @@ void AEnemyAIController::OnPossess(APawn* InPawn)
     if (BehaviorTreeAsset)
         RunBehaviorTree(BehaviorTreeAsset);
     else
-        UE_LOG(LogTemp, Warning, TEXT("AEnemyAIController::OnPossess: BehaviorTreeAsset is null, %s will not act"),
+        SC_DIAG(EnemyAIController, Warn, TEXT("AEnemyAIController::OnPossess: BehaviorTreeAsset is null, %s will not act"),
             InPawn ? *InPawn->GetName() : TEXT("(null pawn)"));
 }

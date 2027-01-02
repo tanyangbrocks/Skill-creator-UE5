@@ -1,4 +1,5 @@
 #include "SkEdView.h"
+#include "DiagLog.h"
 #include "SkEdLayout.h"
 #include "SkEdOps.h"
 #include "SkEdValidate.h"
@@ -111,10 +112,12 @@ namespace SkEd
 	{
 		if (Points.empty())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Points_empty");
 			return 1e30f;
 		}
 		if (Points.size() == 1)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Points_size_1");
 			return std::sqrt((Points[0].X - P.X) * (Points[0].X - P.X) + (Points[0].Y - P.Y) * (Points[0].Y - P.Y));
 		}
 		float Best = 1e30f;
@@ -143,28 +146,29 @@ namespace SkEd
 
 	std::string NodeTitle(const Node& N)
 	{
-		if (N.Kind == "Energy") return "能量";
-		if (N.Kind == "Define") return N.Name.empty() ? std::string("定義") : "定義「" + N.Name + "」";
-		if (N.Structure == "If") return "如果";
-		if (N.Structure == "Repeat") return "重複";
-		if (N.Structure == "Branch") return "分流";
-		if (N.Structure == "Execute") return "執行";
-		if (N.Structure == "Choice") return "選擇";
-		if (N.Structure == "Require") return "使用條件";
-		if (N.Structure == "Modify") return "改造";
+		if (N.Kind == "Energy") { SC_EXIT(SkEdExit, "檔案", "N_Kind_Energy"); return "能量"; }
+		if (N.Kind == "Define") { SC_EXIT(SkEdExit, "檔案", "N_Kind_Define"); return N.Name.empty() ? std::string("定義") : "定義「" + N.Name + "」"; }
+		if (N.Structure == "If") { SC_EXIT(SkEdExit, "檔案", "N_Structure_If"); return "如果"; }
+		if (N.Structure == "Repeat") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Repeat"); return "重複"; }
+		if (N.Structure == "Branch") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Branch"); return "分流"; }
+		if (N.Structure == "Execute") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Execute"); return "執行"; }
+		if (N.Structure == "Choice") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Choice"); return "選擇"; }
+		if (N.Structure == "Require") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Require"); return "使用條件"; }
+		if (N.Structure == "Modify") { SC_EXIT(SkEdExit, "檔案", "N_Structure_Modify"); return "改造"; }
 		return N.Kind;
 	}
 
 	std::string PortLabel(const std::string& Port)
 	{
-		if (Port == "Gate") return "門檻";
-		if (Port == "Modify") return "改造";
-		if (Port == "Then") return "成立";
-		if (Port == "Else") return "不成立";
-		if (Port == "After") return "之後";
-		if (Port == "Body") return "每次";
+		if (Port == "Gate") { SC_EXIT(SkEdExit, "檔案", "Port_Gate"); return "門檻"; }
+		if (Port == "Modify") { SC_EXIT(SkEdExit, "檔案", "Port_Modify"); return "改造"; }
+		if (Port == "Then") { SC_EXIT(SkEdExit, "檔案", "Port_Then"); return "成立"; }
+		if (Port == "Else") { SC_EXIT(SkEdExit, "檔案", "Port_Else"); return "不成立"; }
+		if (Port == "After") { SC_EXIT(SkEdExit, "檔案", "Port_After"); return "之後"; }
+		if (Port == "Body") { SC_EXIT(SkEdExit, "檔案", "Port_Body"); return "每次"; }
 		if (Port.rfind("Arm", 0) == 0 && Port.size() > 3)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Port_rfind_0_0_Port_size_3");
 			return "第 " + std::to_string(std::atoi(Port.c_str() + 3) + 1) + " 支";
 		}
 		return std::string();
@@ -178,6 +182,7 @@ namespace SkEd
 		{
 			if (Chars == MaxChars)
 			{
+				SC_EXIT(SkEdExit, "檔案", "Chars_MaxChars");
 				return Text.substr(0, I) + "…";
 			}
 			I++;
@@ -285,6 +290,7 @@ namespace SkEd
 		{
 			if (N.Kind != "Energy")
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Kind");
 				continue;
 			}
 			for (const std::string& Key : N.Mana)
@@ -298,6 +304,7 @@ namespace SkEd
 		std::vector<MpEntry> Out;
 		if (Types.empty())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Types_empty");
 			return Out;
 		}
 		const double Each = std::round(static_cast<double>(G.BaseMp) / static_cast<double>(Types.size()) * 10.0) / 10.0;
@@ -328,6 +335,7 @@ namespace SkEd
 		{
 			if (M.Id == "green_call_container")
 			{
+				SC_EXIT(SkEdExit, "檔案", "M_Id");
 				return M.Text;
 			}
 		}
@@ -388,6 +396,7 @@ namespace SkEd
 	{
 		if (IsMainPort(N, Port))
 		{
+			SC_EXIT(SkEdExit, "檔案", "IsMainPort_N_Port");
 			return { N.X + MainDotOffsetX, N.Y + N.H };
 		}
 		return { N.X + N.W + PortOffsetX, N.Y + PortRowCenter(N, Port) };
@@ -440,6 +449,7 @@ namespace SkEd
 			const Node& N = G.Nodes[i];
 			if (WorldPoint.X >= N.X && WorldPoint.X <= N.X + N.W && WorldPoint.Y >= N.Y && WorldPoint.Y <= N.Y + N.H)
 			{
+				SC_EXIT(SkEdExit, "檔案", "WorldPoint_X_N_X_WorldPoint_X_N_X_N_W_WorldPoint_Y_N_Y_W");
 				return N.Id;
 			}
 		}

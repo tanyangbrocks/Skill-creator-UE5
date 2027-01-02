@@ -1,11 +1,12 @@
 #include "SkillCreatorSkillContent.h"
+#include "DiagLog.h"
 #include "ManaTypeRegistry.h"
 
 void SkillCreatorSkillContent::RegisterManaTypes()
 {
     FManaTypeRegistry& Reg = FManaTypeRegistry::Get();
     // 已註冊過則略過（避免重複呼叫，例如 Editor 模組熱重載）
-    if (Reg.GetAll().Num() > 0) return;
+    if (Reg.GetAll().Num() > 0) { SC_EXIT(RuntimeExit, "SkillCreatorSkillContent::RegisterManaTypes", "Reg_GetAll_Num_0"); return; }
 
     // ── 修煉六道（MP 類型顯示的是各道使用的能量：武道＝真氣、仙道＝靈力、法道＝精神力、意道＝意念、魂道＝魂力；詭道沒有固定能量，維持原名；key 不變，2026-12-28）──────────────────────────────────────────────
     Reg.Register({ 1,  FName("wu_dao"),     FText::FromString(TEXT("真氣")),   EManaRootGroup::Cultivation, false, 1  });

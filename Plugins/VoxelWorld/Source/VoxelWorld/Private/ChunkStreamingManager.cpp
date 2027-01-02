@@ -13,7 +13,7 @@ static void DiskDiagMaybeLog(int32 DiskAttemptedNum)
 {
     const double Now = FPlatformTime::Seconds();
     if (GDiskLogT == 0.0) GDiskLogT = Now;
-    if (Now - GDiskLogT < 10.0) return;
+    if (Now - GDiskLogT < 10.0) { SC_DECISION_CHANGE(VoxelExit, "DiskDiagMaybeLog", false, "Now_GDiskLogT_10_0", TEXT("")); return; }
     SC_DIAG(DiskDiag, Info, TEXT("近10秒：嘗試讀檔 %d 次（命中 %d、沒檔 %d）耗時 合計%.1fms 單次最長%.2fms｜淘汰 %d 次、淘汰 chunk %d 個（含存檔）耗時 合計%.1fms 單次最長%.2fms｜已嘗試集合=%d"),
         GDiskTry, GDiskHit, GDiskMiss, GDiskMsSum, GDiskMsMax, GEvictCalls, GEvictChunks, GEvictMsSum, GEvictMsMax, DiskAttemptedNum);
     GDiskTry = GDiskHit = GDiskMiss = GEvictCalls = GEvictChunks = 0; GDiskMsSum = GDiskMsMax = GEvictMsSum = GEvictMsMax = 0; GDiskLogT = Now;
@@ -59,7 +59,7 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
         {
             ++N; --InFlightLoads;
             ++GDiskTry; L.bHit ? ++GDiskHit : ++GDiskMiss;
-            if (World.GetActiveChunks().Contains(L.CC)) continue;   // 期間已被別條路徑建好
+            if (World.GetActiveChunks().Contains(L.CC)) { SC_EXIT(VoxelExit, "FChunkStreamingManager::Tick", "World_GetActiveChunks_Contains_L_CC"); continue; }
             if (L.bHit) World.ApplyLoadedChunk(L.CC.X, L.CC.Y, L.CC.Z, L.Cells);
             else MapGen.EnsureChunksAround(World, L.CC.X, L.CC.Y, L.CC.Z, 0, 1);
         }
@@ -102,10 +102,10 @@ void FChunkStreamingManager::Tick(FTileWorld3D& World, int32 CX, int32 CY, int32
             {
                 const FIntVector CC(CX + O.X, cy, CZ + O.Y);
                 ++Lookups;
-                if (Active.Contains(CC) || DiskAttempted.Contains(CC)) continue;
-                if (NewStarted >= MaxNewPerFrame) { bColumnDone = false; break; }
+                if (Active.Contains(CC) || DiskAttempted.Contains(CC)) { SC_EXIT(VoxelExit, "FChunkStreamingManager::Tick", "Active_Contains_CC_DiskAttempted_Contains_CC"); continue; }
+                if (NewStarted >= MaxNewPerFrame) { SC_EXIT(VoxelExit, "FChunkStreamingManager::Tick", "NewStarted_MaxNewPerFrame"); bColumnDone = false; break; }
 
-                if (InFlightLoads >= 384) { bColumnDone = false; break; }   // 背景讀檔排太多就先等
+                if (InFlightLoads >= 384) { SC_EXIT(VoxelExit, "FChunkStreamingManager::Tick", "InFlightLoads_384"); bColumnDone = false; break; }
                 DiskAttempted.Add(CC);
                 ++NewStarted; ++InFlightLoads;
                 {

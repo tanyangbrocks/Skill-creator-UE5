@@ -1,4 +1,5 @@
 #include "SpellRunner.h"
+#include "DiagLog.h"
 #include "ExecutionLoop.h"
 #include "SafetyGuard.h"
 
@@ -24,10 +25,10 @@ void FSpellRunner::PruneAll()
 
 bool FSpellRunner::PopChantRequest(FChantRequest& Out)
 {
-    if (ChantCtx) return false;   // 一次只問一個
+    if (ChantCtx) { SC_EXIT(SpellExit, "FSpellRunner::PopChantRequest", "ChantCtx"); return false; }
     for (FActiveEntry& E : ActiveContexts)
     {
-        if (!E.Ctx || E.Ctx->State != EExecutionState::WaitingChant || E.Ctx->bChantAsked) continue;
+        if (!E.Ctx || E.Ctx->State != EExecutionState::WaitingChant || E.Ctx->bChantAsked) { SC_EXIT(SpellExit, "FSpellRunner::PopChantRequest", "E_Ctx_E_Ctx_State_EExecutionState_WaitingChant_E_Ctx_bCh"); continue; }
         E.Ctx->bChantAsked = true;
         ChantCtx = E.Ctx.Get();
         Out.Mode = E.Ctx->PendingChantMode;
@@ -42,10 +43,10 @@ void FSpellRunner::ResolveChant(bool bSuccess)
 {
     FExecutionContext* Target = ChantCtx;
     ChantCtx = nullptr;
-    if (!Target) return;
+    if (!Target) { SC_EXIT(SpellExit, "FSpellRunner::ResolveChant", "Target"); return; }
     for (int32 i = 0; i < ActiveContexts.Num(); ++i)
     {
-        if (ActiveContexts[i].Ctx.Get() != Target) continue;
+        if (ActiveContexts[i].Ctx.Get() != Target) { SC_EXIT(SpellExit, "FSpellRunner::ResolveChant", "ActiveContexts_i_Ctx_Get_Target"); continue; }
         if (bSuccess)
         {
             Target->State = EExecutionState::Running;
@@ -61,7 +62,7 @@ void FSpellRunner::PruneExceptTags(const TSet<FName>& KeepTags)
 {
     for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
     {
-        if (ActiveContexts[i].Ctx && KeepTags.Contains(ActiveContexts[i].Ctx->OwnerTag)) continue;
+        if (ActiveContexts[i].Ctx && KeepTags.Contains(ActiveContexts[i].Ctx->OwnerTag)) { SC_EXIT(SpellExit, "FSpellRunner::PruneExceptTags", "ActiveContexts_i_Ctx_KeepTags_Contains_ActiveContexts_i_"); continue; }
         if (ActiveContexts[i].Ctx.Get() == ChantCtx) ChantCtx = nullptr;
         ActiveContexts.RemoveAt(i);
     }
@@ -72,7 +73,7 @@ int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
     int32 Removed = 0;
     for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
     {
-        if (!ActiveContexts[i].Ctx || ActiveContexts[i].Ctx->OwnerTag != Tag) continue;
+        if (!ActiveContexts[i].Ctx || ActiveContexts[i].Ctx->OwnerTag != Tag) { SC_EXIT(SpellExit, "FSpellRunner::PruneByTag", "ActiveContexts_i_Ctx_ActiveContexts_i_Ctx_OwnerTag_Tag"); continue; }
         if (ActiveContexts[i].Ctx.Get() == ChantCtx) ChantCtx = nullptr;
         if (bRefund && ActiveContexts[i].MpCost > 0.f && OnMpRefund) OnMpRefund(ActiveContexts[i].MpCost);
         ActiveContexts.RemoveAt(i);
@@ -84,7 +85,7 @@ int32 FSpellRunner::PruneByTag(FName Tag, bool bRefund)
 FExecutionContext* FSpellRunner::FindByTag(FName Tag) const
 {
     for (const FActiveEntry& E : ActiveContexts)
-        if (E.Ctx && E.Ctx->OwnerTag == Tag && !E.Ctx->IsFinished()) return E.Ctx.Get();
+        if (E.Ctx && E.Ctx->OwnerTag == Tag && !E.Ctx->IsFinished()) { SC_EXIT(SpellExit, "FSpellRunner::FindByTag", "E_Ctx_E_Ctx_OwnerTag_Tag_E_Ctx_IsFinished"); return E.Ctx.Get(); }
     return nullptr;
 }
 
@@ -115,13 +116,13 @@ bool FSpellRunner::ResolveChoice(int32 Index)
 {
     for (FActiveEntry& E : ActiveContexts)
         if (E.Ctx && E.Ctx->State == EExecutionState::WaitingChoice)
-            return E.Ctx->ResolveChoice(Index);
+            { SC_EXIT(SpellExit, "FSpellRunner::ResolveChoice", "E_Ctx_E_Ctx_State_EExecutionState_WaitingChoice"); return E.Ctx->ResolveChoice(Index); }
     return false;
 }
 
 void FSpellRunner::Tick(float DeltaTime)
 {
-    if (ActiveContexts.Num() == 0) return;
+    if (ActiveContexts.Num() == 0) { SC_EXIT(SpellExit, "FSpellRunner::Tick", "ActiveContexts_Num_0"); return; }
     Loop->ResetTick();
 
     for (int32 i = ActiveContexts.Num() - 1; i >= 0; --i)
@@ -166,6 +167,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
             if (Ctx.InvokeTotemFn) Ctx.InvokeTotemFn(Ctx, Ctx.PendingInvokeTotem);
             else if (OnInvokeTotem) OnInvokeTotem(Ctx, Ctx.PendingInvokeTotem);
             Ctx.PendingInvokeTotem = NAME_None;
+            SC_EXIT(SpellExit, "FSpellRunner::Advance", "Ctx_PendingInvokeTotem_IsNone");
             continue;
         }
 
@@ -184,6 +186,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
                     ActiveContexts.Add(MoveTemp(ComboEntry));
                 }
             }
+            SC_EXIT(SpellExit, "FSpellRunner::Advance", "Ctx_PendingInvokeSpell_IsNone");
             continue;
         }
 
@@ -193,6 +196,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
                 OnEntityDamage(Ctx.PendingEntityDamageId, Ctx.PendingEntityDamageAmount);
             Ctx.PendingEntityDamageId     = -1;
             Ctx.PendingEntityDamageAmount = 0.f;
+            SC_EXIT(SpellExit, "FSpellRunner::Advance", "Ctx_PendingEntityDamageId_0");
             continue;
         }
 
@@ -201,6 +205,7 @@ void FSpellRunner::Advance(FActiveEntry& Entry, float DeltaTime)
             if (OnEntityMove)
                 OnEntityMove(Ctx.PendingEntityMoveId, Ctx.PendingEntityMovePos);
             Ctx.PendingEntityMoveId = -1;
+            SC_EXIT(SpellExit, "FSpellRunner::Advance", "Ctx_PendingEntityMoveId_0");
             continue;
         }
     }

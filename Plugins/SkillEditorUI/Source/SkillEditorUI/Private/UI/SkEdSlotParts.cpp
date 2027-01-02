@@ -1,4 +1,5 @@
 #include "UI/SkEdSlotParts.h"
+#include "DiagLog.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableText.h"
@@ -101,6 +102,7 @@ FReply SSkEdModCell::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& D
 	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
 	if (!Op.IsValid() || !(Op->IsMod() || Op->DragType == FSkEdDragOp::EType::Floating))
 	{
+		SC_EXIT(SkEdExit, "SSkEdModCell::OnDrop", "Op_IsValid_Op_IsMod_Op_DragType_FSkEdDragOp_EType_Floati");
 		return FReply::Unhandled();
 	}
 	OnDropModDelegate.ExecuteIfBound(*Op);

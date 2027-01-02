@@ -42,6 +42,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "SkillDiag",
+			"Enabled": true
+		},
+		{
 			"Name": "AbilitySystem",
 			"Enabled": true
 		},

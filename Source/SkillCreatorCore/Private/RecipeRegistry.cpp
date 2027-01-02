@@ -1,4 +1,5 @@
 #include "RecipeRegistry.h"
+#include "DiagLog.h"
 #include "GearData.h"
 
 void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
@@ -133,7 +134,7 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
         for (int32 t = 0; t < (int32)EGearTool::Count; ++t)
         {
             const EItemId Id = GearToolId(static_cast<EGearTool>(t), GM);
-            if (Has(Id)) continue;
+            if (Has(Id)) { SC_EXIT(CoreExit, "FRecipeRegistry::Init", "Has_Id"); continue; }
             AddAt(Id, 1, { In(EItemId::MaterialStick, 2), In(MatItem[m], ToolCount[t]) }, St);
         }
         for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)

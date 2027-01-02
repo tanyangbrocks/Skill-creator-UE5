@@ -1,8 +1,9 @@
 #include "ChainStack.h"
+#include "DiagLog.h"
 
 int32 FChainStack::Declare(FChainLayer Layer)
 {
-    if (!CanDeclare()) return INDEX_NONE;
+    if (!CanDeclare()) { SC_EXIT(SpellExit, "FChainStack::Declare", "CanDeclare"); return INDEX_NONE; }
     Layer.Id = NextId++;
     Layer.bResolved = false;
     Timer = FMath::Max(0.f, Layer.WindowSec);   // 每次有新層加入，窗口重新計時
@@ -14,7 +15,7 @@ int32 FChainStack::Declare(FChainLayer Layer)
 
 void FChainStack::Tick(float DeltaTime)
 {
-    if (!IsOpen()) return;
+    if (!IsOpen()) { SC_EXIT(SpellExit, "FChainStack::Tick", "IsOpen"); return; }
     Timer -= DeltaTime;
     if (Timer <= 0.f) Resolve();
 }
@@ -26,7 +27,7 @@ void FChainStack::CloseAndResolve()
 
 void FChainStack::CancelLayer(FChainLayer& L, bool bSuppressed)
 {
-    if (L.bNegated || L.bSuppressed || L.bResolved) return;
+    if (L.bNegated || L.bSuppressed || L.bResolved) { SC_EXIT(SpellExit, "FChainStack::CancelLayer", "L_bNegated_L_bSuppressed_L_bResolved"); return; }
     if (bSuppressed) L.bSuppressed = true; else L.bNegated = true;
     if (L.OnCancelled) L.OnCancelled(bSuppressed);
     if (OnLayerFinished) OnLayerFinished(L, bSuppressed ? EChainOutcome::Suppressed : EChainOutcome::Negated);
@@ -38,12 +39,12 @@ void FChainStack::Resolve()
     // 優先級壓制：別人的某一層優先級比這一層高，這一層不結算（§11.1「高優先級直接壓制，不進入連鎖」）
     for (FChainLayer& L : Layers)
         for (const FChainLayer& Other : Layers)
-            if (Other.OwnerKey != L.OwnerKey && Other.Priority > L.Priority) { CancelLayer(L, /*bSuppressed=*/true); break; }
+            if (Other.OwnerKey != L.OwnerKey && Other.Priority > L.Priority) { SC_EXIT(SpellExit, "FChainStack::Resolve", "Other_OwnerKey_L_OwnerKey_Other_Priority_L_Priority"); CancelLayer(L, /*bSuppressed=*/true); break; }
     // 由頂端往底部結算（LIFO）；結算過程中上層可以無效化下層
     for (int32 i = Layers.Num() - 1; i >= 0; --i)
     {
         FChainLayer& L = Layers[i];
-        if (L.bNegated || L.bSuppressed) continue;   // 被無效的層仍在堆疊裡，只是跳過
+        if (L.bNegated || L.bSuppressed) { SC_EXIT(SpellExit, "FChainStack::Resolve", "L_bNegated_L_bSuppressed"); continue; }
         L.bResolved = true;
         if (L.Resolve) L.Resolve(*this, i);
         if (OnLayerFinished) OnLayerFinished(L, EChainOutcome::Resolved);
@@ -55,7 +56,7 @@ void FChainStack::Resolve()
 
 int32 FChainStack::NegateBelow(int32 AboveIndex, uint64 CasterKey, ENegateScope Scope)
 {
-    if (Scope == ENegateScope::None) return 0;
+    if (Scope == ENegateScope::None) { SC_EXIT(SpellExit, "FChainStack::NegateBelow", "Scope_ENegateScope_None"); return 0; }
     int32 Count = 0;
     const int32 Start = FMath::Min(AboveIndex, Layers.Num()) - 1;
     for (int32 i = Start; i >= 0; --i)
@@ -63,7 +64,7 @@ int32 FChainStack::NegateBelow(int32 AboveIndex, uint64 CasterKey, ENegateScope 
         FChainLayer& L = Layers[i];
         const bool bValid = !(L.OwnerKey == CasterKey || L.bResolved || L.bNegated || L.bSuppressed);
         if (bValid) { CancelLayer(L, false); ++Count; }
-        if (Scope == ENegateScope::Top) break;   // 只看緊鄰的一層，不往更下面找
+        if (Scope == ENegateScope::Top) { SC_EXIT(SpellExit, "FChainStack::NegateBelow", "Scope_ENegateScope_Top"); break; }
     }
     return Count;
 }
@@ -79,14 +80,14 @@ int32 FChainStack::CancelOwner(uint64 OwnerKey)
 bool FChainStack::HasPendingFor(uint64 OwnerKey) const
 {
     for (const FChainLayer& L : Layers)
-        if (L.OwnerKey == OwnerKey && !L.bResolved && !L.bNegated && !L.bSuppressed) return true;
+        if (L.OwnerKey == OwnerKey && !L.bResolved && !L.bNegated && !L.bSuppressed) { SC_EXIT(SpellExit, "FChainStack::HasPendingFor", "L_OwnerKey_OwnerKey_L_bResolved_L_bNegated_L_bSuppressed"); return true; }
     return false;
 }
 
 bool FChainStack::HasPendingLabel(uint64 OwnerKey, const FString& Label) const
 {
     for (const FChainLayer& L : Layers)
-        if (L.OwnerKey == OwnerKey && L.Label == Label && !L.bResolved && !L.bNegated && !L.bSuppressed) return true;
+        if (L.OwnerKey == OwnerKey && L.Label == Label && !L.bResolved && !L.bNegated && !L.bSuppressed) { SC_EXIT(SpellExit, "FChainStack::HasPendingLabel", "L_OwnerKey_OwnerKey_L_Label_Label_L_bResolved_L_bNegated"); return true; }
     return false;
 }
 
@@ -134,6 +135,6 @@ int32 ChainPriority::FromEngraveIds(const TArray<FName>& EngraveIds)
         if (S.StartsWith(TEXT("law_"))) BestLaw = FMath::Max(BestLaw, LawTier(FName(*S.RightChop(4))));
         else if (S.StartsWith(TEXT("elem_"))) Elements.Add(Id);
     }
-    if (BestLaw > 0) return BestLaw;
+    if (BestLaw > 0) { SC_EXIT(SpellExit, "ChainPriority::FromEngraveIds", "BestLaw_0"); return BestLaw; }
     return Elements.Num() >= 2 ? 2 : (Elements.Num() == 1 ? 1 : 0);
 }

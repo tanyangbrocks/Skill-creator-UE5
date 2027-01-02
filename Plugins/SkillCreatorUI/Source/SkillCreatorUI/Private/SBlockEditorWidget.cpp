@@ -1,4 +1,5 @@
 #include "SBlockEditorWidget.h"
+#include "DiagLog.h"
 #include "UBlockEdGraph.h"
 #include "UBlockEdGraphSchema.h"
 #include "GraphEditor.h"
@@ -22,7 +23,7 @@ void SBlockEditorWidget::HandleGraphChanged(const FEdGraphEditAction&)
 
 void SBlockEditorWidget::BindGraphChangedHandler()
 {
-    if (!Graph) return;
+    if (!Graph) { SC_EXIT(UiExit, "SBlockEditorWidget::BindGraphChangedHandler", "Graph"); return; }
     if (GraphChangedHandle.IsValid())
         Graph->RemoveOnGraphChangedHandler(GraphChangedHandle);
     GraphChangedHandle = Graph->AddOnGraphChangedHandler(
@@ -103,7 +104,7 @@ void SBlockEditorWidget::Construct(const FArguments& InArgs)
 
 TArray<TUniquePtr<FBlockNode>> SBlockEditorWidget::GetBlockNodes() const
 {
-    if (!Graph) return {};
+    if (!Graph) { SC_EXIT(UiExit, "SBlockEditorWidget::GetBlockNodes", "Graph"); return {}; }
     return Graph->ToBlockNodes();
 }
 
@@ -143,6 +144,7 @@ void SBlockEditorWidget::HandleSaveClicked()
         if (StatusLabel.IsValid())
             StatusLabel->SetText(NSLOCTEXT("BlockEditor", "SaveFailed", "⚠ 儲存失敗，請見錯誤視窗"));
         ShowValidationErrors(Errors);
+        SC_EXIT(UiExit, "SBlockEditorWidget::HandleSaveClicked", "Errors_IsEmpty");
         return;
     }
 
@@ -203,7 +205,7 @@ void SBlockEditorWidget::ShowValidationErrors(const TArray<FString>& Errors)
 
 void SBlockEditorWidget::RebuildGraphEditor()
 {
-    if (!GraphEditorContainer.IsValid()) return;
+    if (!GraphEditorContainer.IsValid()) { SC_EXIT(UiExit, "SBlockEditorWidget::RebuildGraphEditor", "GraphEditorContainer_IsValid"); return; }
     SGraphEditor::FGraphEditorEvents GraphEvents;
     TSharedRef<SGraphEditor> NewEditor =
         SNew(SGraphEditor)

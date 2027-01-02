@@ -1,4 +1,5 @@
 #include "SkEdAnim.h"
+#include "DiagLog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,13 +30,14 @@ namespace SkEd
 		// 每一段各自套用 easing（與 CSS 相同）
 		Pose Eval(const std::vector<Key>& K, float T, float (*Ease)(float))
 		{
-			if (T <= K.front().T) return K.front().P;
-			if (T >= K.back().T) return K.back().P;
+			if (T <= K.front().T) { SC_EXIT(SkEdExit, "檔案", "T_K_front_T"); return K.front().P; }
+			if (T >= K.back().T) { SC_EXIT(SkEdExit, "檔案", "T_K_back_T"); return K.back().P; }
 			for (size_t I = 1; I < K.size(); ++I)
 			{
 				if (T <= K[I].T)
 				{
 					const float U = (T - K[I - 1].T) / (K[I].T - K[I - 1].T);
+					SC_EXIT(SkEdExit, "檔案", "T_K_I_T");
 					return Lerp(K[I - 1].P, K[I].P, Ease(U));
 				}
 			}
@@ -45,8 +47,8 @@ namespace SkEd
 
 	float CubicBezier(float X1, float Y1, float X2, float Y2, float X)
 	{
-		if (X <= 0.f) return 0.f;
-		if (X >= 1.f) return 1.f;
+		if (X <= 0.f) { SC_EXIT(SkEdExit, "檔案", "X_0_f"); return 0.f; }
+		if (X >= 1.f) { SC_EXIT(SkEdExit, "檔案", "X_1_f"); return 1.f; }
 		float Lo = 0.f, Hi = 1.f, U = X;
 		for (int I = 0; I < 30; ++I)
 		{
@@ -113,6 +115,7 @@ namespace SkEd
 		OutDy = 0.f;
 		if (T < 0.f || T >= QuakeDuration)
 		{
+			SC_EXIT(SkEdExit, "檔案", "T_0_f_T_QuakeDuration");
 			return;
 		}
 		const float U = T / QuakeDuration;
@@ -123,6 +126,7 @@ namespace SkEd
 				const float S = (U - Table[I - 1][0]) / (Table[I][0] - Table[I - 1][0]);
 				OutDx = Table[I - 1][1] + (Table[I][1] - Table[I - 1][1]) * S;
 				OutDy = Table[I - 1][2] + (Table[I][2] - Table[I - 1][2]) * S;
+				SC_EXIT(SkEdExit, "檔案", "U_Table_I_0");
 				return;
 			}
 		}
@@ -134,6 +138,7 @@ namespace SkEd
 		const float U = (T - static_cast<float>(RingIndex) * RingDelay) / RingDuration;
 		if (U < 0.f || U > 1.f)
 		{
+			SC_EXIT(SkEdExit, "檔案", "U_0_f_U_1_f");
 			return R;
 		}
 		const float E = EaseOut(U);
@@ -149,6 +154,7 @@ namespace SkEd
 		OutScale = 1.f;
 		if (T < 0.f || T >= SpinDuration)
 		{
+			SC_EXIT(SkEdExit, "檔案", "T_0_f_T_SpinDuration");
 			return;
 		}
 		const float U = T / SpinDuration;
@@ -162,6 +168,7 @@ namespace SkEd
 				const float S = CubicBezier(0.3f, 0.9f, 0.3f, 1.f, (U - Keys[I - 1].T) / (Keys[I].T - Keys[I - 1].T));
 				OutRotDeg = Keys[I - 1].Rot + (Keys[I].Rot - Keys[I - 1].Rot) * S;
 				OutScale = Keys[I - 1].Scale + (Keys[I].Scale - Keys[I - 1].Scale) * S;
+				SC_EXIT(SkEdExit, "檔案", "U_Keys_I_T");
 				return;
 			}
 		}
@@ -219,6 +226,7 @@ namespace SkEd
 	{
 		if (Length <= 0.f || PeriodSeconds <= 0.f)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Length_0_f_PeriodSeconds_0_f");
 			return 0.f;
 		}
 		float Phase = TimeSeconds / PeriodSeconds + PhaseOffset;

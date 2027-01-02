@@ -1,4 +1,5 @@
 #include "UEquipmentComponent.h"
+#include "DiagLog.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "GearData.h"
@@ -44,12 +45,12 @@ float UEquipmentComponent::GetTotalMpBonus() const
 
 bool UEquipmentComponent::TryEquip(UInventoryComponent* Inv, int32 HotbarIndex)
 {
-    if (!Inv || !Inv->Slots.IsValidIndex(HotbarIndex)) return false;
+    if (!Inv || !Inv->Slots.IsValidIndex(HotbarIndex)) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryEquip", "Inv_Inv_Slots_IsValidIndex_HotbarIndex"); return false; }
     const FItemStack& Stack = Inv->Slots[HotbarIndex];
-    if (Stack.IsEmpty()) return false;
+    if (Stack.IsEmpty()) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryEquip", "Stack_IsEmpty"); return false; }
 
     const FItemData& Data = FItemRegistry::Get(Stack.ItemId);
-    if (Data.EquipSlot.IsNone()) return false;
+    if (Data.EquipSlot.IsNone()) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryEquip", "Data_EquipSlot_IsNone"); return false; }
 
     EItemId OldId = GetEquipped(Data.EquipSlot);
 
@@ -63,22 +64,23 @@ bool UEquipmentComponent::TryEquip(UInventoryComponent* Inv, int32 HotbarIndex)
 
 bool UEquipmentComponent::TryEquipToSlot(UInventoryComponent* Inv, int32 HotbarIndex, FName SlotId)
 {
-    if (!Inv || !Inv->Slots.IsValidIndex(HotbarIndex) || Inv->Slots[HotbarIndex].IsEmpty()) return false;
-    if (FItemRegistry::Get(Inv->Slots[HotbarIndex].ItemId).EquipSlot != SlotId) return false;   // 不是這個欄位的裝備
+    if (!Inv || !Inv->Slots.IsValidIndex(HotbarIndex) || Inv->Slots[HotbarIndex].IsEmpty()) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryEquipToSlot", "Inv_Inv_Slots_IsValidIndex_HotbarIndex_Inv_Slots_HotbarI"); return false; }
+    if (FItemRegistry::Get(Inv->Slots[HotbarIndex].ItemId).EquipSlot != SlotId) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryEquipToSlot", "FItemRegistry_Get_Inv_Slots_HotbarIndex_ItemId_EquipSlot"); return false; }
     return TryEquip(Inv, HotbarIndex);
 }
 
 bool UEquipmentComponent::TryUnequipToBagSlot(UInventoryComponent* Inv, FName SlotId, int32 BagIndex)
 {
     const EItemId Equipped = GetEquipped(SlotId);
-    if (!Inv || Equipped == EItemId::None) return false;
-    if (!Inv->Slots.IsValidIndex(BagIndex)) return TryUnequip(Inv, SlotId);
+    if (!Inv || Equipped == EItemId::None) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryUnequipToBagSlot", "Inv_Equipped_EItemId_None"); return false; }
+    if (!Inv->Slots.IsValidIndex(BagIndex)) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryUnequipToBagSlot", "Inv_Slots_IsValidIndex_BagIndex"); return TryUnequip(Inv, SlotId); }
 
     FItemStack& Dst = Inv->Slots[BagIndex];
     if (Dst.IsEmpty())
     {
         Dst = FItemStack(Equipped, 1);
         EquippedBySlot.Add(SlotId, EItemId::None);
+        SC_EXIT(RuntimeExit, "UEquipmentComponent::TryUnequipToBagSlot", "Dst_IsEmpty");
         return true;
     }
     // 目標格是同欄位的裝備：互換（背包的上身，身上的進那一格）
@@ -87,6 +89,7 @@ bool UEquipmentComponent::TryUnequipToBagSlot(UInventoryComponent* Inv, FName Sl
         const EItemId Incoming = Dst.ItemId;
         Dst = FItemStack(Equipped, 1);
         EquippedBySlot.Add(SlotId, Incoming);
+        SC_EXIT(RuntimeExit, "UEquipmentComponent::TryUnequipToBagSlot", "FItemRegistry_Get_Dst_ItemId_EquipSlot_SlotId_Dst_Count_");
         return true;
     }
     return TryUnequip(Inv, SlotId);   // 放不進那一格：退回背包第一個空格
@@ -95,7 +98,7 @@ bool UEquipmentComponent::TryUnequipToBagSlot(UInventoryComponent* Inv, FName Sl
 bool UEquipmentComponent::TryUnequip(UInventoryComponent* Inv, FName SlotId)
 {
     EItemId Equipped = GetEquipped(SlotId);
-    if (Equipped == EItemId::None) return false;
+    if (Equipped == EItemId::None) { SC_EXIT(RuntimeExit, "UEquipmentComponent::TryUnequip", "Equipped_EItemId_None"); return false; }
 
     if (Inv) Inv->TryAdd(Equipped, 1);
     EquippedBySlot.Add(SlotId, EItemId::None);
@@ -109,9 +112,9 @@ float UEquipmentComponent::GetPartPhysicalDefense(FName PartId, float YFracInPar
         const EItemId Id = GetEquipped(FName(Slot));
         return Id == EItemId::None ? 0.f : FItemRegistry::Get(Id).DefFlat;
     };
-    if (PartId == BodyPartId::Head) return D(TEXT("Helmet"));
-    if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) return D(TEXT("Armor"));
-    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) return YFracInPart < 0.5f ? D(TEXT("Boots")) : D(TEXT("Pants"));
+    if (PartId == BodyPartId::Head) { SC_EXIT(RuntimeExit, "UEquipmentComponent::GetPartPhysicalDefense", "PartId_BodyPartId_Head"); return D(TEXT("Helmet")); }
+    if (PartId == BodyPartId::Torso || PartId == BodyPartId::ArmL || PartId == BodyPartId::ArmR) { SC_EXIT(RuntimeExit, "UEquipmentComponent::GetPartPhysicalDefense", "PartId_BodyPartId_Torso_PartId_BodyPartId_ArmL_PartId_Bo"); return D(TEXT("Armor")); }
+    if (PartId == BodyPartId::LegL || PartId == BodyPartId::LegR) { SC_EXIT(RuntimeExit, "UEquipmentComponent::GetPartPhysicalDefense", "PartId_BodyPartId_LegL_PartId_BodyPartId_LegR"); return YFracInPart < 0.5f ? D(TEXT("Boots")) : D(TEXT("Pants")); }
     return GetAveragePhysicalDefense();
 }
 

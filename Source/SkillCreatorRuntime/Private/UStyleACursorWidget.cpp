@@ -52,7 +52,7 @@ void UStyleACursorWidget::NativeOnInitialized()
 void UStyleACursorWidget::ApplyState(EState NewState)
 {
     State = NewState;
-    if (!Img) return;
+    if (!Img) { SC_EXIT(RuntimeExit, "UStyleACursorWidget::ApplyState", "Img"); return; }
     UTexture2D* T = Tex[static_cast<int32>(NewState)];
     FSlateBrush B;
     B.DrawAs = ESlateBrushDrawType::Image;
@@ -63,7 +63,7 @@ void UStyleACursorWidget::ApplyState(EState NewState)
 
 void UStyleACursorWidget::UpdateState(float DeltaSeconds)
 {
-    if (!FSlateApplication::IsInitialized()) return;
+    if (!FSlateApplication::IsInitialized()) { SC_EXIT(RuntimeExit, "UStyleACursorWidget::UpdateState", "FSlateApplication_IsInitialized"); return; }
     FSlateApplication& App = FSlateApplication::Get();
     const FVector2D Pos = App.GetCursorPos();
     if (LastPos.X < 0.0 || !Pos.Equals(LastPos, 0.5)) { SinceMove = 0.f; } else { SinceMove += DeltaSeconds; }
@@ -78,7 +78,7 @@ void UStyleACursorWidget::UpdateState(float DeltaSeconds)
         {
             const TSharedRef<SWidget>& W = Path.Widgets[i].Widget;
             // 技能編輯器等自繪 Slate 控制項（SSkEd*）不是 SButton，但它們自己宣告「手形游標」＝可點，也算可互動（2027-01-01）
-            if (IsInteractiveType(W->GetType()) || IsSkEdClickable(W->GetType())) { bHoverInteractive = W->IsEnabled(); break; }
+            if (IsInteractiveType(W->GetType()) || IsSkEdClickable(W->GetType())) { SC_EXIT(RuntimeExit, "UStyleACursorWidget::UpdateState", "IsInteractiveType_W_GetType_IsSkEdClickable_W_GetType"); bHoverInteractive = W->IsEnabled(); break; }
         }
     }
     const bool bDown = App.GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);

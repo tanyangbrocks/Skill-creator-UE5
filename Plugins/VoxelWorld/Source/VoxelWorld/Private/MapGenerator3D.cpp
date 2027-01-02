@@ -55,7 +55,7 @@ void FMapGenerator3D::InitTerrainParams(int32 Width, int32 Height, int32 Depth, 
 
 void FMapGenerator3D::SetStructureSaveDir(const FString& WorldDir)
 {
-    if (!StructureStates) return;
+    if (!StructureStates) { SC_EXIT(VoxelExit, "FMapGenerator3D::SetStructureSaveDir", "StructureStates"); return; }
     StructureStates->SetSavePath(WorldDir.IsEmpty() ? FString() : WorldDir / TEXT("structures.txt"));
     StructureStates->Load();
 }
@@ -90,9 +90,9 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, const FSt
     for (const FStructurePlacement& P : Near)
     {
         const int32 DefIdx = Planner.FindDefIndex(P.DefId);
-        if (DefIdx == INDEX_NONE) continue;
+        if (DefIdx == INDEX_NONE) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "DefIdx_INDEX_NONE"); continue; }
         const FStructureTemplate* Tmpl = FStructureTemplateRegistry::Find(Planner.GetDefs()[DefIdx].TemplateId);
-        if (!Tmpl) continue;   // 還沒有模板的結構：只有規劃、不蓋章
+        if (!Tmpl) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "Tmpl"); continue; }
         // 被占領的外觀（疊在原模板上）：狀態＝覆寫表或初始決定；只有「Occupied」才疊
         const FStructureTemplate* Overlay = nullptr;
         if (States)
@@ -106,20 +106,20 @@ static void StampStructuresIntoChunk(const FStructurePlanner& Planner, const FSt
             }
         }
         // 垂直與水平的快速排除（模板操作最遠到 Radius＋16、垂直 ±(HalfHeight＋1)）
-        if (Y0 + S - 1 < P.Center.Y - P.HalfHeight - 1 || Y0 > P.Center.Y + P.HalfHeight + 1) continue;
+        if (Y0 + S - 1 < P.Center.Y - P.HalfHeight - 1 || Y0 > P.Center.Y + P.HalfHeight + 1) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "Y0_S_1_P_Center_Y_P_HalfHeight_1_Y0_P_Center_Y_P_HalfHei"); continue; }
         const int32 Margin = (int32)(16 * StructureScale::Linear) + 8;   // 模板操作最遠到 Radius＋門寬等絕對尺寸（×放大倍率）
-        if (X0 + S - 1 < P.Center.X - P.Radius - Margin || X0 > P.Center.X + P.Radius + Margin) continue;
-        if (Z0 + S - 1 < P.Center.Z - P.Radius - Margin || Z0 > P.Center.Z + P.Radius + Margin) continue;
+        if (X0 + S - 1 < P.Center.X - P.Radius - Margin || X0 > P.Center.X + P.Radius + Margin) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "X0_S_1_P_Center_X_P_Radius_Margin_X0_P_Center_X_P_Radius"); continue; }
+        if (Z0 + S - 1 < P.Center.Z - P.Radius - Margin || Z0 > P.Center.Z + P.Radius + Margin) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "Z0_S_1_P_Center_Z_P_Radius_Margin_Z0_P_Center_Z_P_Radius"); continue; }
 
         for (int32 lz = 0; lz < S; ++lz)
         for (int32 ly = 0; ly < S; ++ly)
         for (int32 lx = 0; lx < S; ++lx)
         {
             const int32 wy = Y0 + ly;
-            if (wy >= WorldH - 1) continue;                       // 基岩層不動
+            if (wy >= WorldH - 1) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "wy_WorldH_1"); continue; }
             const int32 Idx = lz * S * S + ly * S + lx;
             const EMaterialType Orig = static_cast<EMaterialType>(Cells[Idx].MaterialID);
-            if (!Tmpl->bOverwriteWater && FMaterialRegistry::IsWater(Orig)) continue;   // 預設不覆蓋水體（地表水池、海）；沉船等模板可允許
+            if (!Tmpl->bOverwriteWater && FMaterialRegistry::IsWater(Orig)) { SC_EXIT(VoxelExit, "StampStructuresIntoChunk", "Tmpl_bOverwriteWater_FMaterialRegistry_IsWater_Orig"); continue; }
             EMaterialType Cur = Orig, NewMat = Orig;
             bool bChanged = false;
             if (EvalStructureCell(*Tmpl, P, X0 + lx, wy, Z0 + lz, Orig, (uint32)Seed, NewMat)) { Cur = NewMat; bChanged = true; }
@@ -206,6 +206,7 @@ void FMapGenerator3D::ComputeChunkData(FIntVector CC, int32 Seed, int32 Height,
         {
             int32 Idx = lz*S*S + ly*S + lx;
             OutCells[Idx].MaterialID = (uint8)EMaterialType::Stone_Cobble;
+            SC_EXIT(VoxelExit, "FMapGenerator3D::ComputeChunkData", "wy_Height_1");
             continue;
         }
 
@@ -341,13 +342,13 @@ void FMapGenerator3D::EnsureChunksAround(FTileWorld3D& World,
     for (int32 dcz = -Radius; dcz <= Radius && Launched < MaxPerCall; ++dcz)
     {
         FIntVector CC(cx+dcx, cy+dcy, cz+dcz);
-        if (GeneratedChunks.Contains(CC) || InFlightChunks.Contains(CC)) continue;
+        if (GeneratedChunks.Contains(CC) || InFlightChunks.Contains(CC)) { SC_EXIT(VoxelExit, "FMapGenerator3D::EnsureChunksAround", "GeneratedChunks_Contains_CC_InFlightChunks_Contains_CC"); continue; }
 
         // 不生成超出世界高度的 chunk
         if (WorldH > 0)
         {
             int32 ChunkTopY = CC.Y * WorldScale::ChunkSize;
-            if (ChunkTopY >= WorldH || CC.Y < 0) continue;
+            if (ChunkTopY >= WorldH || CC.Y < 0) { SC_EXIT(VoxelExit, "FMapGenerator3D::EnsureChunksAround", "ChunkTopY_WorldH_CC_Y_0"); continue; }
         }
 
         InFlightChunks.Add(CC);
@@ -423,7 +424,7 @@ void FMapGenerator3D::ApplyPendingChunks(FTileWorld3D& World, int32 MaxPerFrame)
         for (int32 i = 0; i < S*S*S; ++i)
         {
             uint8 ExistingMat = C->Cells[i].MaterialID;
-            if (ExistingMat == WoodID || ExistingMat == LeavesID || ExistingMat == CherryWoodID || ExistingMat == CherryLeavesID) continue;
+            if (ExistingMat == WoodID || ExistingMat == LeavesID || ExistingMat == CherryWoodID || ExistingMat == CherryLeavesID) { SC_EXIT(VoxelExit, "FMapGenerator3D::ApplyPendingChunks", "ExistingMat_WoodID_ExistingMat_LeavesID_ExistingMat_Cher"); continue; }
             C->Cells[i] = Pending.Cells[i];
         }
 
@@ -510,7 +511,7 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
 
         const int32 BandMin = FMath::RoundToInt(WorldH * Cfg.YMinR);
         const int32 BandMax = FMath::RoundToInt(WorldH * Cfg.YMaxR);
-        if (BandMax < Y0 - RMax || BandMin > Y0 + S - 1 + RMax) continue;   // 這個 chunk 離深度帶太遠
+        if (BandMax < Y0 - RMax || BandMin > Y0 + S - 1 + RMax) { SC_EXIT(VoxelExit, "FMapGenerator3D::PlaceOreVeinsInChunk", "BandMax_Y0_RMax_BandMin_Y0_S_1_RMax"); continue; }
 
         for (int32 gz = FloorDiv(Z0 - RMax, CellT); gz <= FloorDiv(Z0 + S - 1 + RMax, CellT); ++gz)
         for (int32 gy = FloorDiv(Y0 - RMax, CellT); gy <= FloorDiv(Y0 + S - 1 + RMax, CellT); ++gy)
@@ -521,7 +522,7 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
             const int32 Cx = gx * CellT + (int32)(Hash(gx, gy, gz, Salt + 1) % (uint32)CellT);
             const int32 Cy = gy * CellT + (int32)(Hash(gx, gy, gz, Salt + 2) % (uint32)CellT);
             const int32 Cz = gz * CellT + (int32)(Hash(gx, gy, gz, Salt + 3) % (uint32)CellT);
-            if (Cy < BandMin || Cy > BandMax) continue;   // 中心要落在這種礦的深度帶內
+            if (Cy < BandMin || Cy > BandMax) { SC_EXIT(VoxelExit, "FMapGenerator3D::PlaceOreVeinsInChunk", "Cy_BandMin_Cy_BandMax"); continue; }
 
             const float Rx = R0 * (0.7f + 0.7f * Frac(Hash(gx, gy, gz, Salt + 4)));
             const float Ry = R0 * (0.7f + 0.7f * Frac(Hash(gx, gy, gz, Salt + 5)));
@@ -531,7 +532,7 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
             const int32 MinX = FMath::Max(X0, Cx - (int32)(Rx * 1.3f) - 1), MaxX = FMath::Min(X0 + S - 1, Cx + (int32)(Rx * 1.3f) + 1);
             const int32 MinY = FMath::Max(Y0, Cy - (int32)(Ry * 1.3f) - 1), MaxY = FMath::Min(Y0 + S - 1, Cy + (int32)(Ry * 1.3f) + 1);
             const int32 MinZ = FMath::Max(Z0, Cz - (int32)(Rz * 1.3f) - 1), MaxZ = FMath::Min(Z0 + S - 1, Cz + (int32)(Rz * 1.3f) + 1);
-            if (MinX > MaxX || MinY > MaxY || MinZ > MaxZ) continue;
+            if (MinX > MaxX || MinY > MaxY || MinZ > MaxZ) { SC_EXIT(VoxelExit, "FMapGenerator3D::PlaceOreVeinsInChunk", "MinX_MaxX_MinY_MaxY_MinZ_MaxZ"); continue; }
 
             const int32 Q = FMath::Max(1, (int32)(R0 / 4.f));   // 邊界起伏的雜訊顆粒大小
             for (int32 z = MinZ; z <= MaxZ; ++z)
@@ -540,9 +541,9 @@ void FMapGenerator3D::PlaceOreVeinsInChunk(TArray<FTileCell>& Cells,
             {
                 const float Dx = (x - Cx) / Rx, Dy = (y - Cy) / Ry, Dz = (z - Cz) / Rz;
                 const float D2 = Dx*Dx + Dy*Dy + Dz*Dz;
-                if (D2 > 1.69f) continue;                                    // 1.3² 以外一定不是
+                if (D2 > 1.69f) { SC_EXIT(VoxelExit, "FMapGenerator3D::PlaceOreVeinsInChunk", "D2_1_69f"); continue; }
                 const float Bumpy = 1.f + 0.6f * (Frac(Hash(FloorDiv(x, Q), FloorDiv(y, Q), FloorDiv(z, Q), Salt + 9)) - 0.5f);
-                if (D2 > Bumpy) continue;                                    // 邊界依雜訊起伏（Bumpy 約 0.7～1.3）
+                if (D2 > Bumpy) { SC_EXIT(VoxelExit, "FMapGenerator3D::PlaceOreVeinsInChunk", "D2_Bumpy"); continue; }
                 FTileCell& Cell = Cells[(z - Z0) * S * S + (y - Y0) * S + (x - X0)];
                 if (Cell.MaterialID == (uint8)EMaterialType::Stone_Cobble)    // 只取代石頭
                     Cell.MaterialID = (uint8)Cfg.Mat;
@@ -565,8 +566,8 @@ void FMapGenerator3D::EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells)
     {
         for (int32 ly = 1; ly < S - 1; ++ly)
         {
-            if (Cells[lz*S*S + ly*S + lx].MaterialID     != 0) continue;  // not air
-            if (Cells[lz*S*S + (ly+1)*S + lx].MaterialID == 0) continue;  // below is air → not a floor
+            if (Cells[lz*S*S + ly*S + lx].MaterialID     != 0) { SC_EXIT(VoxelExit, "FMapGenerator3D::EnsureWalkableCavesInChunk", "Cells_lz_S_S_ly_S_lx_MaterialID_0"); continue; }
+            if (Cells[lz*S*S + (ly+1)*S + lx].MaterialID == 0) { SC_EXIT(VoxelExit, "FMapGenerator3D::EnsureWalkableCavesInChunk", "Cells_lz_S_S_ly_1_S_lx_MaterialID_0"); continue; }
 
             // Count headroom upward (toward smaller ly)
             int32 Clear = 1;
@@ -580,7 +581,7 @@ void FMapGenerator3D::EnsureWalkableCavesInChunk(TArray<FTileCell>& Cells)
                 for (int32 i = 1; i <= ToCarve; ++i)
                 {
                     int32 ty = TopAir - i;
-                    if (ty < 0) break;
+                    if (ty < 0) { SC_EXIT(VoxelExit, "FMapGenerator3D::EnsureWalkableCavesInChunk", "ty_0"); break; }
                     Cells[lz*S*S + ty*S + lx].MaterialID = 0;
                 }
             }
@@ -624,13 +625,13 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
 
         const int32 wx_tree = cx * MinSpacing + RandN(MinSpacing);
         const int32 wz_tree = cz * MinSpacing + RandN(MinSpacing);
-        if (wx_tree < X0 || wx_tree >= X0 + S || wz_tree < Z0 || wz_tree >= Z0 + S) continue;
+        if (wx_tree < X0 || wx_tree >= X0 + S || wz_tree < Z0 || wz_tree >= Z0 + S) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "wx_tree_X0_wx_tree_X0_S_wz_tree_Z0_wz_tree_Z0_S"); continue; }
 
         // 地表結構（城邦、火山…）的占地內不種樹
-        if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, CrownR)) continue;
+        if (Planner && Planner->IsInsideSurfaceStructure(wx_tree, wz_tree, CrownR)) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "Planner_Planner_IsInsideSurfaceStructure_wx_tree_wz_tree"); continue; }
         const FBiomeDef& Biome_tree = FBiomeRegistry::QueryAt(TreeNoise, wx_tree, wz_tree);
         const float TreeProb = 0.20f * Biome_tree.TreeDensityMult;
-        if (RandF() > TreeProb) continue;
+        if (RandF() > TreeProb) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "RandF_TreeProb"); continue; }
 
         const int32 wx = wx_tree;
         const int32 wz = wz_tree;
@@ -644,27 +645,28 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
             if (World.GetTile(wx, wy, wz) == EMaterialType::Grass)
             {
                 SurfaceY = wy;
+                SC_EXIT(VoxelExit, "PlantTreesForChunk", "World_GetTile_wx_wy_wz_EMaterialType_Grass");
                 break;
             }
         }
-        if (SurfaceY < 0) continue;  // 此 XZ 在此 chunk 沒有地表
+        if (SurfaceY < 0) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "SurfaceY_0"); continue; }
 
         const int32 TrunkH = TrunkMin + RandN(TrunkMax - TrunkMin + 1);
         const int32 TreeTop = SurfaceY - TrunkH - CrownH;
-        if (TreeTop < 0) continue;  // 超出世界頂部
+        if (TreeTop < 0) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "TreeTop_0"); continue; }
 
         // 確認中心樹幹與樹冠範圍為 Air（避免插進已有的樹／洞穴頂板）
         bool bClear = true;
         for (int32 dy = 1; dy <= TrunkH + CrownH && bClear; ++dy)
             if (World.GetTile(wx, SurfaceY - dy, wz) != EMaterialType::Air) bClear = false;
-        if (!bClear) continue;
+        if (!bClear) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "bClear"); continue; }
 
         // 種樹幹（圓柱，半徑 TrunkR）
         for (int32 dy = 1; dy <= TrunkH; ++dy)
         for (int32 dz = -TrunkR; dz <= TrunkR; ++dz)
         for (int32 dx = -TrunkR; dx <= TrunkR; ++dx)
         {
-            if (dx*dx + dz*dz > TrunkR*TrunkR + TrunkR) continue;
+            if (dx*dx + dz*dz > TrunkR*TrunkR + TrunkR) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "dx_dx_dz_dz_TrunkR_TrunkR_TrunkR"); continue; }
             World.SetTile(wx + dx, SurfaceY - dy, wz + dz, Biome_tree.TrunkMat);
         }
 
@@ -677,7 +679,7 @@ static void PlantTreesForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed, c
             for (int32 dz = -R; dz <= R; ++dz)
             for (int32 dx = -R; dx <= R; ++dx)
             {
-                if (dx*dx + dz*dz > R*R) continue;
+                if (dx*dx + dz*dz > R*R) { SC_EXIT(VoxelExit, "PlantTreesForChunk", "dx_dx_dz_dz_R_R"); continue; }
                 if (World.GetTile(wx+dx, wy, wz+dz) == EMaterialType::Air)
                     World.SetTile(wx+dx, wy, wz+dz, Biome_tree.LeafMat);
             }
@@ -697,7 +699,7 @@ static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
     constexpr int32 S = WorldScale::ChunkSize;
     const int32 G = WorldScale::GrainCurrent;
     FChunk3D* Own = World.GetChunkAt(CC);
-    if (!Own) return;
+    if (!Own) { SC_EXIT(VoxelExit, "AddDecorForChunk", "Own"); return; }
 
     // 機率是「每個天花板／地板 tile」：原本每 tile 4%／3%（那時 1 tile＝1 m²），換成 tile 要 ÷Grain²，每平方格的期望數不變
     const uint32 CeilThreshold  = (uint32)(0.04 / (double)(G * G) * 4294967296.0);
@@ -722,7 +724,7 @@ static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
     for (int32 ly = 0; ly < S; ++ly)
     for (int32 lx = 0; lx < S; ++lx)
     {
-        if (Own->Cells[FChunk3D::Idx(lx, ly, lz)].MaterialID != 0) continue;   // 只看空氣格
+        if (Own->Cells[FChunk3D::Idx(lx, ly, lz)].MaterialID != 0) { SC_EXIT(VoxelExit, "AddDecorForChunk", "Own_Cells_FChunk3D_Idx_lx_ly_lz_MaterialID_0"); continue; }
         const int32 wx = X0 + lx, wy = Y0 + ly, wz = Z0 + lz;
         const uint32 H = Hash(wx, wy, wz, 0xBEEF1u);
 
@@ -733,16 +735,17 @@ static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
             for (int32 i = 0; i < Len; ++i)
             {
                 const int32 y = wy + i;
-                if (!Loaded(wx, y, wz) || !IsAirAt(wx, y, wz)) break;
+                if (!Loaded(wx, y, wz) || !IsAirAt(wx, y, wz)) { SC_EXIT(VoxelExit, "AddDecorForChunk", "Loaded_wx_y_wz_IsAirAt_wx_y_wz"); break; }
                 const int32 R = FMath::Max(0, FMath::RoundToInt((float)RTop * (float)(Len - i) / (float)Len));
                 for (int32 dz = -R; dz <= R; ++dz)
                 for (int32 dx = -R; dx <= R; ++dx)
                 {
-                    if (dx*dx + dz*dz > R*R + R) continue;
+                    if (dx*dx + dz*dz > R*R + R) { SC_EXIT(VoxelExit, "AddDecorForChunk", "dx_dx_dz_dz_R_R_R"); continue; }
                     if (Loaded(wx + dx, y, wz + dz) && IsAirAt(wx + dx, y, wz + dz))
                         World.SetTile(wx + dx, y, wz + dz, EMaterialType::Stone_Cobble);
                 }
             }
+            SC_EXIT(VoxelExit, "AddDecorForChunk", "H_CeilThreshold_World_GetTile_wx_wy_1_wz_EMaterialType_S");
             continue;
         }
 
@@ -752,11 +755,11 @@ static void AddDecorForChunk(FTileWorld3D& World, FIntVector CC, int32 Seed)
             for (int32 dz = -PuddleR; dz <= PuddleR; ++dz)
             for (int32 dx = -PuddleR; dx <= PuddleR; ++dx)
             {
-                if (dx*dx + dz*dz > PuddleR*PuddleR) continue;
+                if (dx*dx + dz*dz > PuddleR*PuddleR) { SC_EXIT(VoxelExit, "AddDecorForChunk", "dx_dx_dz_dz_PuddleR_PuddleR"); continue; }
                 const int32 x = wx + dx, z = wz + dz;
-                if (!Loaded(x, wy, z)) continue;
+                if (!Loaded(x, wy, z)) { SC_EXIT(VoxelExit, "AddDecorForChunk", "Loaded_x_wy_z"); continue; }
                 const EMaterialType Below = World.GetTile(x, wy + 1, z);
-                if (Below == EMaterialType::Air || Below == EMaterialType::Water || Below == EMaterialType::Water_Still) continue;
+                if (Below == EMaterialType::Air || Below == EMaterialType::Water || Below == EMaterialType::Water_Still) { SC_EXIT(VoxelExit, "AddDecorForChunk", "Below_EMaterialType_Air_Below_EMaterialType_Water_Below_"); continue; }
                 for (int32 k = 0; k < PuddleDepth; ++k)
                     if (IsAirAt(x, wy - k, z)) World.SetTile(x, wy - k, z, EMaterialType::Water);
                     else break;
@@ -773,7 +776,7 @@ TSet<FIntVector> FMapGenerator3D::FloodFill3D(FTileWorld3D& World, FIntVector St
                                                FIntVector BMin, FIntVector BMax)
 {
     TSet<FIntVector> Visited;
-    if (World.GetTile(Start.X, Start.Y, Start.Z) != EMaterialType::Air) return Visited;
+    if (World.GetTile(Start.X, Start.Y, Start.Z) != EMaterialType::Air) { SC_EXIT(VoxelExit, "FMapGenerator3D::FloodFill3D", "World_GetTile_Start_X_Start_Y_Start_Z_EMaterialType_Air"); return Visited; }
 
     TQueue<FIntVector> Queue;
     Queue.Enqueue(Start);
@@ -790,7 +793,7 @@ TSet<FIntVector> FMapGenerator3D::FloodFill3D(FTileWorld3D& World, FIntVector St
             if (N.X < BMin.X || N.X > BMax.X ||
                 N.Y < BMin.Y || N.Y > BMax.Y ||
                 N.Z < BMin.Z || N.Z > BMax.Z) continue;
-            if (World.GetTile(N.X, N.Y, N.Z) != EMaterialType::Air) continue;
+            if (World.GetTile(N.X, N.Y, N.Z) != EMaterialType::Air) { SC_EXIT(VoxelExit, "FMapGenerator3D::FloodFill3D", "World_GetTile_N_X_N_Y_N_Z_EMaterialType_Air"); continue; }
             bool bAlreadyIn = false;
             Visited.Add(N, &bAlreadyIn);
             if (!bAlreadyIn) Queue.Enqueue(N);
@@ -834,7 +837,7 @@ void FMapGenerator3D::PostProcessRegion(FTileWorld3D& World,
     FIntVector Start(MidX, FMath::Max(WMin.Y, SurfY - 1), MidZ);
     while (Start.Y <= WMax.Y && World.GetTile(Start.X, Start.Y, Start.Z) != EMaterialType::Air)
         ++Start.Y;
-    if (Start.Y > WMax.Y) return;
+    if (Start.Y > WMax.Y) { SC_EXIT(VoxelExit, "FMapGenerator3D::PostProcessRegion", "Start_Y_WMax_Y"); return; }
 
     TSet<FIntVector> Visited = FloodFill3D(World, Start, WMin, WMax);
     int32 CaveDeepY = WMin.Y + FMath::RoundToInt((WMax.Y - WMin.Y) * 0.35f);
@@ -854,15 +857,15 @@ void FMapGenerator3D::PostProcessRegion(FTileWorld3D& World,
         int32 ColSurf = GetHeightAt(x, z);
         for (int32 y = CaveDeepY; y <= WMax.Y - 2; ++y)
         {
-            if (World.GetTile(x, y, z) != EMaterialType::Air) continue;
-            if (Visited.Contains(FIntVector(x, y, z))) continue;
+            if (World.GetTile(x, y, z) != EMaterialType::Air) { SC_EXIT(VoxelExit, "FMapGenerator3D::PostProcessRegion", "World_GetTile_x_y_z_EMaterialType_Air"); continue; }
+            if (Visited.Contains(FIntVector(x, y, z))) { SC_EXIT(VoxelExit, "FMapGenerator3D::PostProcessRegion", "Visited_Contains_FIntVector_x_y_z"); continue; }
 
             // 孤立洞穴：從地表 Y 向下打通通道
             for (int32 sy = FMath::Max(WMin.Y, ColSurf); sy <= y; ++sy)
             for (int32 dz = -ShaftR; dz <= ShaftR; ++dz)
             for (int32 dx = -ShaftR; dx <= ShaftR; ++dx)
             {
-                if (dx*dx + dz*dz > ShaftR*ShaftR) continue;
+                if (dx*dx + dz*dz > ShaftR*ShaftR) { SC_EXIT(VoxelExit, "FMapGenerator3D::PostProcessRegion", "dx_dx_dz_dz_ShaftR_ShaftR"); continue; }
                 World.SetTile(x + dx, sy, z + dz, EMaterialType::Air);
             }
             break;

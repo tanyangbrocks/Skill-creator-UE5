@@ -1,4 +1,5 @@
 #include "UEmotionComponent.h"
+#include "DiagLog.h"
 #include "ICombatant.h"
 #include "UCharacterStateComponent.h"
 #include "USpecialStatusComponent.h"
@@ -39,7 +40,7 @@ void UEmotionComponent::RebuildParams() { Model.Params = BuildParams(TraitIds); 
 void UEmotionComponent::OnEvent(FName EventId, float Scale)
 {
     const FEventDef* E = FindEvent(EventId);
-    if (!E) return;
+    if (!E) { SC_EXIT(RuntimeExit, "UEmotionComponent::OnEvent", "E"); return; }
     FDelta D = E->Delta;
     const float S = FMath::Max(0.f, Scale);
     for (int32 i = 0; i < NumValues; ++i) D.V[i] *= S;
@@ -61,7 +62,7 @@ void UEmotionComponent::EvaluateStressors()
 {
     ActiveStressors.Reset();
     AActor* Own = GetOwner();
-    if (!Own) return;
+    if (!Own) { SC_EXIT(RuntimeExit, "UEmotionComponent::EvaluateStressors", "Own"); return; }
     if (const UCharacterStateComponent* St = Own->FindComponentByClass<UCharacterStateComponent>())
     {
         if (St->IsHungry()) ActiveStressors.Add(TEXT("hungry"));
@@ -150,9 +151,9 @@ void UEmotionComponent::TickComponent(float Dt, ELevelTick Type, FActorComponent
                     const float Near = WorldScale::Units(30.f);
                     for (ICombatant* O : Reg->GetAllAlive())
                     {
-                        if (!O || O == Me || Me->IsHostileTo(*O)) continue;
+                        if (!O || O == Me || Me->IsHostileTo(*O)) { SC_EXIT(RuntimeExit, "UEmotionComponent::TickComponent", "O_O_Me_Me_IsHostileTo_O"); continue; }
                         const float Dx = float(O->GetPosition().X - Me->GetPosition().X), Dz = float(O->GetPosition().Z - Me->GetPosition().Z);
-                        if (Dx * Dx + Dz * Dz <= Near * Near) { bFriend = true; break; }
+                        if (Dx * Dx + Dz * Dz <= Near * Near) { SC_EXIT(RuntimeExit, "UEmotionComponent::TickComponent", "Dx_Dx_Dz_Dz_Near_Near"); bFriend = true; break; }
                     }
                 }
         LonelyTimer = bFriend ? 0.f : LonelyTimer + Elapsed;

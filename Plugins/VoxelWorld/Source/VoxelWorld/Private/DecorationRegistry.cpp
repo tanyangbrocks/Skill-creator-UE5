@@ -1,4 +1,5 @@
 #include "DecorationRegistry.h"
+#include "DiagLog.h"
 
 TArray<FDecorationDef> FDecorationRegistry::Defs;
 bool FDecorationRegistry::bInitialized = false;
@@ -13,7 +14,7 @@ bool FDecorationRegistry::bInitialized = false;
 
 void FDecorationRegistry::Initialize()
 {
-    if (bInitialized) return;
+    if (bInitialized) { SC_EXIT(VoxelExit, "FDecorationRegistry::Initialize", "bInitialized"); return; }
     bInitialized = true;
     Defs.Empty();
 

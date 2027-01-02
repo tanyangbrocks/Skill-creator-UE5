@@ -1,4 +1,5 @@
 #include "APhysicalItemActor.h"
+#include "DiagLog.h"
 #include "AVoxelWorldActor.h"
 #include "MaterialRegistry.h"
 #include "ItemRegistry.h"
@@ -160,13 +161,13 @@ void APhysicalItemActor::TickItemImpact(float DeltaTime)
     HitLockout   = FMath::Max(0.f, HitLockout - DeltaTime);
 
     const FVector Now = GetActorLocation();
-    if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }
+    if (!bHasLastSample) { SC_EXIT(RuntimeExit, "APhysicalItemActor::TickItemImpact", "bHasLastSample"); LastSampleLoc = Now; bHasLastSample = true; return; }
     const FVector Delta = Now - LastSampleLoc;
     LastSampleLoc = Now;
-    if (HitLockout > 0.f || !CachedVoxelWorld.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER) return;
+    if (HitLockout > 0.f || !CachedVoxelWorld.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER) { SC_EXIT(RuntimeExit, "APhysicalItemActor::TickItemImpact", "HitLockout_0_f_CachedVoxelWorld_IsValid_DeltaTime_KINDA_"); return; }
 
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_EXIT(RuntimeExit, "APhysicalItemActor::TickItemImpact", "TW"); return; }
     float Ratio = 1.f;
     AActor* Ignore = (ThrowerGrace > 0.f && Thrower.IsValid()) ? Thrower.Get() : nullptr;
     if (FCombatResolver::ProbeFlyingBodyImpact(GetWorld(), *TW, Now, Delta, DeltaTime,
@@ -192,6 +193,7 @@ void APhysicalItemActor::Tick(float DeltaTime)
                 + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
+        SC_EXIT(RuntimeExit, "APhysicalItemActor::Tick", "bBeingCarried");
         return;
     }
 

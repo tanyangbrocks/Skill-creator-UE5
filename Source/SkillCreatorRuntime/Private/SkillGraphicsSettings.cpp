@@ -58,22 +58,22 @@ static bool AdvDefaultOn(const FSkillGraphics::FAdvOption& O, int32 Preset)
 bool FSkillGraphics::AdvGet(const FState& S, FName Id)
 {
     const FAdvOption* O = FindAdv(Id);
-    if (!O) return false;
-    if (const bool* V = S.Adv.Find(Id)) return *V;
-    if (Id == FName(TEXT("TSR"))) return S.bTSR;
-    if (Id == FName(TEXT("Shadows"))) return S.bShadows;
-    if (Id == FName(TEXT("Clouds"))) return S.bClouds;
+    if (!O) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvGet", "O"); return false; }
+    if (const bool* V = S.Adv.Find(Id)) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvGet", "const_bool_V_S_Adv_Find_Id"); return *V; }
+    if (Id == FName(TEXT("TSR"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvGet", "Id_FName_TEXT_TSR"); return S.bTSR; }
+    if (Id == FName(TEXT("Shadows"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvGet", "Id_FName_TEXT_Shadows"); return S.bShadows; }
+    if (Id == FName(TEXT("Clouds"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvGet", "Id_FName_TEXT_Clouds"); return S.bClouds; }
     return AdvDefaultOn(*O, S.Preset);
 }
 
 void FSkillGraphics::AdvSet(FState& S, FName Id, bool bOn)
 {
     const FAdvOption* O = FindAdv(Id);
-    if (!O) return;
+    if (!O) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvSet", "O"); return; }
     // 三個已有欄位的項目直接寫欄位（與主設定頁的三個核取方塊是同一份資料），不放進覆寫表
-    if (Id == FName(TEXT("TSR"))) { S.bTSR = bOn; return; }
-    if (Id == FName(TEXT("Shadows"))) { S.bShadows = bOn; return; }
-    if (Id == FName(TEXT("Clouds"))) { S.bClouds = bOn; return; }
+    if (Id == FName(TEXT("TSR"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvSet", "Id_FName_TEXT_TSR"); S.bTSR = bOn; return; }
+    if (Id == FName(TEXT("Shadows"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvSet", "Id_FName_TEXT_Shadows"); S.bShadows = bOn; return; }
+    if (Id == FName(TEXT("Clouds"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::AdvSet", "Id_FName_TEXT_Clouds"); S.bClouds = bOn; return; }
     if (bOn == AdvDefaultOn(*O, S.Preset)) S.Adv.Remove(Id); else S.Adv.Add(Id, bOn);
 }
 
@@ -100,7 +100,7 @@ bool FSkillGraphics::IsInitialized()
 FSkillGraphics::FState FSkillGraphics::Load()
 {
     FState S = PresetState(High);
-    if (!GConfig) return S;
+    if (!GConfig) { SC_EXIT(RuntimeExit, "FSkillGraphics::Load", "GConfig"); return S; }
     int32 P = High; float Sc = 1.f; bool T = true, Sh = true, Cl = true;
     if (GConfig->GetInt(Sec, TEXT("Preset"), P, GGameUserSettingsIni)) S.Preset = FMath::Clamp(P, 0, 3);
     if (GConfig->GetFloat(Sec, TEXT("RenderScale"), Sc, GGameUserSettingsIni)) S.RenderScale = FMath::Clamp(Sc, 0.5f, 1.f);
@@ -113,7 +113,7 @@ FSkillGraphics::FState FSkillGraphics::Load()
     S.FarUnits = FMath::Clamp(Far, 100.f, 192.f);
     for (const FAdvOption& O : AdvancedOptions())
     {
-        if (!*O.CVar) continue;   // 三個有欄位的項目不走覆寫表
+        if (!*O.CVar) { SC_EXIT(RuntimeExit, "FSkillGraphics::Load", "O_CVar"); continue; }
         bool B = false;
         if (GConfig->GetBool(Sec, *(FString(TEXT("Adv_")) + O.Id), B, GGameUserSettingsIni)) S.Adv.Add(FName(O.Id), B);
     }
@@ -122,7 +122,7 @@ FSkillGraphics::FState FSkillGraphics::Load()
 
 void FSkillGraphics::Save(const FState& S)
 {
-    if (!GConfig) return;
+    if (!GConfig) { SC_EXIT(RuntimeExit, "FSkillGraphics::Save", "GConfig"); return; }
     GConfig->SetBool(Sec, TEXT("Initialized"), true, GGameUserSettingsIni);
     GConfig->SetInt(Sec, TEXT("Preset"), S.Preset, GGameUserSettingsIni);
     GConfig->SetFloat(Sec, TEXT("RenderScale"), S.RenderScale, GGameUserSettingsIni);
@@ -132,7 +132,7 @@ void FSkillGraphics::Save(const FState& S)
     GConfig->SetFloat(Sec, TEXT("FarUnits"), S.FarUnits, GGameUserSettingsIni);
     for (const FAdvOption& O : AdvancedOptions())
     {
-        if (!*O.CVar) continue;
+        if (!*O.CVar) { SC_EXIT(RuntimeExit, "FSkillGraphics::Save", "O_CVar"); continue; }
         const FString Key = FString(TEXT("Adv_")) + O.Id;
         if (const bool* V = S.Adv.Find(FName(O.Id))) GConfig->SetBool(Sec, *Key, *V, GGameUserSettingsIni);
         else GConfig->RemoveKey(Sec, *Key, GGameUserSettingsIni);
@@ -175,7 +175,7 @@ void FSkillGraphics::Apply(const FState& S)
     for (const FName& Id : GPrevAdv)
     {
         const FAdvOption* O = FindAdv(Id);
-        if (!O || !*O->CVar || S.Adv.Contains(Id)) continue;
+        if (!O || !*O->CVar || S.Adv.Contains(Id)) { SC_EXIT(RuntimeExit, "FSkillGraphics::Apply", "O_O_CVar_S_Adv_Contains_Id"); continue; }
         const bool bDef = AdvDefaultOn(*O, S.Preset);
         const float OnV = (S.Preset == Low && O->LowOnVal >= 0.f) ? O->LowOnVal : O->OnVal;
         SetCV(O->CVar, bDef ? OnV : O->OffVal);
@@ -186,7 +186,7 @@ void FSkillGraphics::Apply(const FState& S)
     for (const TPair<FName, bool>& P : S.Adv)
     {
         const FAdvOption* O = FindAdv(P.Key);
-        if (!O || !*O->CVar) continue;
+        if (!O || !*O->CVar) { SC_EXIT(RuntimeExit, "FSkillGraphics::Apply", "O_O_CVar"); continue; }
         const float OnV = (S.Preset == Low && O->LowOnVal >= 0.f) ? O->LowOnVal : O->OnVal;
         SetCV(O->CVar, P.Value ? OnV : O->OffVal);
         SC_DIAG(GfxAdv, Info, TEXT("覆寫 %s（%s）＝%s → %s=%.0f"), O->Id, O->Label, P.Value ? TEXT("開") : TEXT("關"), O->CVar, P.Value ? OnV : O->OffVal);
@@ -216,7 +216,7 @@ bool FSkillGraphics::IsWeakGpu(FString* OutName)
 
 void FSkillGraphics::ApplyAtStartup()
 {
-    if (FParse::Param(FCommandLine::Get(), TEXT("Benchmark"))) return;
+    if (FParse::Param(FCommandLine::Get(), TEXT("Benchmark"))) { SC_EXIT(RuntimeExit, "FSkillGraphics::ApplyAtStartup", "FParse_Param_FCommandLine_Get_TEXT_Benchmark"); return; }
     FString Gpu;
     const bool bWeak = IsWeakGpu(&Gpu);
     if (!IsInitialized())

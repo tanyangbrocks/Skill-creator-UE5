@@ -1,4 +1,5 @@
 #include "FBlockNodeSaveData.h"
+#include "DiagLog.h"
 #include "UObject/Class.h"
 #include "UObject/PropertyPortFlags.h"
 
@@ -16,7 +17,7 @@ int32 FBlockTreeSaveData::AppendNode(const FBlockNode& Node, TArray<FBlockNodeSa
     D.TypeOrdinal = (uint8)Node.Type;
     for (const TPair<FName, FInstancedStruct>& KV : Node.Params)
     {
-        if (!KV.Value.IsValid()) continue;
+        if (!KV.Value.IsValid()) { SC_EXIT(SpellExit, "FBlockTreeSaveData::AppendNode", "KV_Value_IsValid"); continue; }
         const UScriptStruct* SS = KV.Value.GetScriptStruct();
         FString ExportedText;
         SS->ExportText(ExportedText, KV.Value.GetMemory(), nullptr, nullptr, PPF_None, nullptr);
@@ -32,7 +33,7 @@ int32 FBlockTreeSaveData::AppendNode(const FBlockNode& Node, TArray<FBlockNodeSa
 
 TUniquePtr<FBlockNode> FBlockTreeSaveData::BuildNode(int32 Index, const TArray<FBlockNodeSaveData>& Pool)
 {
-    if (!Pool.IsValidIndex(Index)) return nullptr;
+    if (!Pool.IsValidIndex(Index)) { SC_EXIT(SpellExit, "FBlockTreeSaveData::BuildNode", "Pool_IsValidIndex_Index"); return nullptr; }
     const FBlockNodeSaveData& D = Pool[Index];
 
     TUniquePtr<FBlockNode> Node = MakeUnique<FBlockNode>();
@@ -41,12 +42,12 @@ TUniquePtr<FBlockNode> FBlockTreeSaveData::BuildNode(int32 Index, const TArray<F
     for (const TPair<FName, FString>& KV : D.ParamsSerialized)
     {
         int32 Sep;
-        if (!KV.Value.FindChar(TEXT('|'), Sep)) continue;
+        if (!KV.Value.FindChar(TEXT('|'), Sep)) { SC_EXIT(SpellExit, "FBlockTreeSaveData::BuildNode", "KV_Value_FindChar_TEXT_Sep"); continue; }
         const FString TypePath = KV.Value.Left(Sep);
         const FString DataText = KV.Value.Mid(Sep + 1);
 
         UScriptStruct* SS = FindObject<UScriptStruct>(nullptr, *TypePath, EFindObjectFlags::ExactClass);
-        if (!SS) continue;
+        if (!SS) { SC_EXIT(SpellExit, "FBlockTreeSaveData::BuildNode", "SS"); continue; }
 
         FInstancedStruct IS;
         IS.InitializeAs(SS);
@@ -79,8 +80,7 @@ TArray<TUniquePtr<FBlockNode>> FBlockTreeSaveData::ToBlocks(const FBlockTreeSave
     TArray<TUniquePtr<FBlockNode>> Result;
     if (Data.FormatVersion > CurrentFormatVersion)
     {
-        UE_LOG(LogTemp, Warning,
-            TEXT("FBlockTreeSaveData: 存檔格式版本 %d 高於本程式支援的 %d，可能無法完整還原"),
+        SC_DIAG(BlockNodeSaveData, Warn, TEXT("FBlockTreeSaveData: 存檔格式版本 %d 高於本程式支援的 %d，可能無法完整還原"),
             Data.FormatVersion, CurrentFormatVersion);
     }
     for (int32 RootIdx : Data.Roots)

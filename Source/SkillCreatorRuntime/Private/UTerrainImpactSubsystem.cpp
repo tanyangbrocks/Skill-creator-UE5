@@ -65,9 +65,9 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
     P.BrittlenessOf = [](EMaterialType M) { return FMaterialRegistry::GetBrittleness(M); };
     P.CoveredBefore = [TW, &DestroyedSet](FIntVector Pos)
     {
-        if (DestroyedSet.Contains(Pos)) return true;   // 這次被破壞的格，破裂前是實心
+        if (DestroyedSet.Contains(Pos)) { SC_DECISION_CHANGE(BlastExit, "UTerrainImpactSubsystem::SubmitVolume", false, "DestroyedSet_Contains_Pos", TEXT("")); return true; }
         const EMaterialType M = TW->GetTile(Pos.X, Pos.Y, Pos.Z);
-        if (M == EMaterialType::Air) return false;
+        if (M == EMaterialType::Air) { SC_DECISION_CHANGE(BlastExit, "UTerrainImpactSubsystem::SubmitVolume", false, "M_EMaterialType_Air", TEXT("")); return false; }
         const EPhysicsCategory C = FMaterialRegistry::Get(M).Physics;
         return C == EPhysicsCategory::Static || C == EPhysicsCategory::Powder;   // 液體、氣體不遮面
     };

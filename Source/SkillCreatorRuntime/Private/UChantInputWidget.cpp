@@ -41,19 +41,19 @@ public:
 #if PLATFORM_WINDOWS
         const uint32* KeyCode = nullptr; const uint32* CharCode = nullptr;
         FInputKeyManager::Get().GetCodesFromKey(K, KeyCode, CharCode);
-        if (KeyCode) return (::GetAsyncKeyState((int)*KeyCode) & 0x8000) != 0;
+        if (KeyCode) { SC_EXIT(RuntimeExit, "檔案", "KeyCode"); return (::GetAsyncKeyState((int)*KeyCode) & 0x8000) != 0; }
 #endif
         return false;
     }
     virtual void Tick(const float, FSlateApplication& App, TSharedRef<ICursor>) override
     {
-        if (Keys.Num() == 0 || bFired) return;
+        if (Keys.Num() == 0 || bFired) { SC_EXIT(RuntimeExit, "檔案", "Keys_Num_0_bFired"); return; }
         const bool bForeground = App.GetActiveTopLevelWindow().IsValid();
         bool bAll = true;
         for (const FKey& K : Keys)
         {
             const bool bDown = Down.Contains(K) || (bForeground && PhysicallyDown(K));
-            if (!bDown) { bAll = false; break; }
+            if (!bDown) { SC_EXIT(RuntimeExit, "檔案", "bDown"); bAll = false; break; }
         }
         const double Now = FApp::GetCurrentTime();
         if (Now - LastLog >= 0.5 && (bAll || HoldStart >= 0.0))
@@ -62,8 +62,8 @@ public:
             SC_DIAG(ChantDiag, Info, TEXT("長按偵測：全部按住=%d 已按住=%.2f秒 門檻=%.1f 前景視窗=%d 事件記錄的按下鍵數=%d"),
                    bAll ? 1 : 0, HoldStart >= 0.0 ? Now - HoldStart : 0.0, Threshold, bForeground ? 1 : 0, Down.Num());
         }
-        if (!bAll) { HoldStart = -1.0; return; }
-        if (HoldStart < 0.0) { HoldStart = Now; return; }
+        if (!bAll) { SC_EXIT(RuntimeExit, "檔案", "bAll"); HoldStart = -1.0; return; }
+        if (HoldStart < 0.0) { SC_EXIT(RuntimeExit, "檔案", "HoldStart_0_0"); HoldStart = Now; return; }
         if (Now - HoldStart >= Threshold)
         {
             bFired = true;
@@ -83,9 +83,9 @@ private:
 UChantInputWidget* UChantInputWidget::OpenTyped(APlayerController* PC, const FString& Title, const FString& Target,
     const TArray<FKey>& CancelKeys, TFunction<void(bool)> OnDone)
 {
-    if (!PC) return nullptr;
+    if (!PC) { SC_EXIT(RuntimeExit, "UChantInputWidget::OpenTyped", "PC"); return nullptr; }
     UChantInputWidget* W = CreateWidget<UChantInputWidget>(PC, UChantInputWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_EXIT(RuntimeExit, "UChantInputWidget::OpenTyped", "W"); return nullptr; }
     W->Target = Target;
     W->CancelKeys = CancelKeys;
     W->OnDone = MoveTemp(OnDone);
@@ -123,9 +123,9 @@ UChantInputWidget* UChantInputWidget::OpenTyped(APlayerController* PC, const FSt
 UChantInputWidget* UChantInputWidget::OpenVoice(APlayerController* PC, const FString& Title, const FString& Target,
     const TArray<FKey>& CancelKeys, TFunction<void(bool)> OnDone)
 {
-    if (!PC) return nullptr;
+    if (!PC) { SC_EXIT(RuntimeExit, "UChantInputWidget::OpenVoice", "PC"); return nullptr; }
     UChantInputWidget* W = CreateWidget<UChantInputWidget>(PC, UChantInputWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_EXIT(RuntimeExit, "UChantInputWidget::OpenVoice", "W"); return nullptr; }
     W->bVoice = true;
     W->Target = Target;
     W->CancelKeys = CancelKeys;
@@ -150,9 +150,9 @@ UChantInputWidget* UChantInputWidget::OpenVoice(APlayerController* PC, const FSt
 
 void UChantInputWidget::ListenOnce()
 {
-    if (bFinished) return;
+    if (bFinished) { SC_EXIT(RuntimeExit, "UChantInputWidget::ListenOnce", "bFinished"); return; }
     USpeechSubsystem* Speech = USpeechSubsystem::Get(this);
-    if (!Speech) { Finish(false, TEXT("語音功能不能用")); return; }
+    if (!Speech) { SC_EXIT(RuntimeExit, "UChantInputWidget::ListenOnce", "Speech"); Finish(false, TEXT("語音功能不能用")); return; }
     HintText->SetText(FText::FromString(TEXT("請唸出咒語…（長按技能鍵可取消，MP 不退還）")));
     FSpeechListenParams P;
     P.HintText = Target;   // 讓辨識引擎知道預期內容
@@ -161,8 +161,8 @@ void UChantInputWidget::ListenOnce()
     Speech->Listen(P, [Weak](const FSpeechResult& R)
     {
         UChantInputWidget* S = Weak.Get();
-        if (!S || S->bFinished) return;
-        if (R.bOk && SkillChant::SpokenMatches(S->Target, R.Text)) { S->Finish(true, FString()); return; }
+        if (!S || S->bFinished) { SC_EXIT(RuntimeExit, "UChantInputWidget::ListenOnce", "S_S_bFinished"); return; }
+        if (R.bOk && SkillChant::SpokenMatches(S->Target, R.Text)) { SC_EXIT(RuntimeExit, "UChantInputWidget::ListenOnce", "R_bOk_SkillChant_SpokenMatches_S_Target_R_Text"); S->Finish(true, FString()); return; }
         S->Edit->SetText(FText::FromString(R.bOk ? R.Text : FString()));
         S->HintText->SetText(FText::FromString(R.bOk ? TEXT("聽到的和咒語不一樣，再唸一次（長按技能鍵可取消，MP 不退還）")
                                                       : (R.Error.IsEmpty() ? TEXT("沒聽到聲音，再唸一次") : *R.Error)));
@@ -172,9 +172,9 @@ void UChantInputWidget::ListenOnce()
 
 void UChantInputWidget::ShowNotice(APlayerController* PC, const FString& Text, float Seconds)
 {
-    if (!PC) return;
+    if (!PC) { SC_EXIT(RuntimeExit, "UChantInputWidget::ShowNotice", "PC"); return; }
     UChantInputWidget* W = CreateWidget<UChantInputWidget>(PC, UChantInputWidget::StaticClass());
-    if (!W) return;
+    if (!W) { SC_EXIT(RuntimeExit, "UChantInputWidget::ShowNotice", "W"); return; }
     W->bFinished = true;
     W->TitleText->SetText(FText::FromString(Text));
     W->HintText->SetVisibility(ESlateVisibility::Collapsed);
@@ -259,10 +259,11 @@ void UChantInputWidget::NativeDestruct()
 
 void UChantInputWidget::HandleCommitted(const FText& Text, ETextCommit::Type CommitType)
 {
-    if (bFinished || CommitType != ETextCommit::OnEnter) return;
+    if (bFinished || CommitType != ETextCommit::OnEnter) { SC_EXIT(RuntimeExit, "UChantInputWidget::HandleCommitted", "bFinished_CommitType_ETextCommit_OnEnter"); return; }
     if (SkillChant::Matches(Target, Text.ToString()))
     {
         Finish(true, FString());
+        SC_EXIT(RuntimeExit, "UChantInputWidget::HandleCommitted", "SkillChant_Matches_Target_Text_ToString");
         return;
     }
     // 不對：清掉重來，仍可以一直重試（直到長按取消）
@@ -273,7 +274,7 @@ void UChantInputWidget::HandleCommitted(const FText& Text, ETextCommit::Type Com
 
 void UChantInputWidget::CancelBy(const FString& Why)
 {
-    if (bFinished) return;
+    if (bFinished) { SC_EXIT(RuntimeExit, "UChantInputWidget::CancelBy", "bFinished"); return; }
     Finish(false, Why);
 }
 
@@ -299,13 +300,13 @@ void UChantInputWidget::RestoreInput()
 
 void UChantInputWidget::Finish(bool bSuccess, const FString& CancelText)
 {
-    if (bFinished) return;
+    if (bFinished) { SC_EXIT(RuntimeExit, "UChantInputWidget::Finish", "bFinished"); return; }
     bFinished = true;
     if (bVoice) if (USpeechSubsystem* S = USpeechSubsystem::Get(this)) S->StopListening();
     RestoreInput();
     TFunction<void(bool)> Done = MoveTemp(OnDone);
     if (Done) Done(bSuccess);
-    if (bSuccess) { RemoveFromParent(); return; }
+    if (bSuccess) { SC_EXIT(RuntimeExit, "UChantInputWidget::Finish", "bSuccess"); RemoveFromParent(); return; }
     // 取消：當下跳出提示（技能已取消，不退 MP），一下子後自動消失
     TitleText->SetText(FText::FromString(CancelText.IsEmpty() ? TEXT("詠唱取消了") : CancelText));
     HintText->SetText(FText::FromString(TEXT("技能已取消，MP 不退還")));

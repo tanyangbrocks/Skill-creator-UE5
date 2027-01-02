@@ -7,7 +7,7 @@ public class AbilitySystem : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
         PublicDependencyModuleNames.AddRange(new string[] {
-            "Core", "CoreUObject", "Engine", "StructUtils"
+            "Core", "CoreUObject", "Engine", "StructUtils", "SkillDiag"
         });
     }
 }

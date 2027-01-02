@@ -1,4 +1,5 @@
 #include "EmotionModel.h"
+#include "DiagLog.h"
 
 namespace Emotion
 {
@@ -18,7 +19,7 @@ namespace Emotion
     int32 TierOf(float M)
     {
         M = FMath::Abs(M);
-        if (M < ActiveOn) return 0;
+        if (M < ActiveOn) { SC_EXIT(CoreExit, "檔案", "M_ActiveOn"); return 0; }
         return M < TierMid ? 1 : (M < TierHigh ? 2 : 3);
     }
 
@@ -70,7 +71,7 @@ namespace Emotion
 
     void FModel::Tick(float Dt, bool bSleeping)
     {
-        if (Dt <= 0.f) return;
+        if (Dt <= 0.f) { SC_EXIT(CoreExit, "檔案", "Dt_0_f"); return; }
         for (int32 n = Thoughts.Num() - 1; n >= 0; --n)
         {
             Thoughts[n].Remaining -= Dt;

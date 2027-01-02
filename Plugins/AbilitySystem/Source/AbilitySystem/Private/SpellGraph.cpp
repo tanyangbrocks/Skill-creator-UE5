@@ -1,4 +1,5 @@
 #include "SpellGraph.h"
+#include "DiagLog.h"
 #include "ManaType.h"
 
 uint8 SpellFormToActivationTypeValue(ESpellForm Form)
@@ -16,7 +17,7 @@ uint8 SpellFormToActivationTypeValue(ESpellForm Form)
 
 int32 FSpellGraph::AddEnergy()
 {
-    if (CountKind(EGraphNodeKind::Energy) >= MaxEnergyTotems) return INDEX_NONE;
+    if (CountKind(EGraphNodeKind::Energy) >= MaxEnergyTotems) { SC_EXIT(SpellExit, "FSpellGraph::AddEnergy", "CountKind_EGraphNodeKind_Energy_MaxEnergyTotems"); return INDEX_NONE; }
     FGraphNode N;
     N.Id   = NextNodeId++;
     N.Kind = EGraphNodeKind::Energy;
@@ -77,6 +78,7 @@ int32 FSpellGraph::FindParent(int32 ChildId, FName* OutPort) const
             if (P.Value == ChildId)
             {
                 if (OutPort) *OutPort = P.Key;
+                SC_EXIT(SpellExit, "FSpellGraph::FindParent", "P_Value_ChildId");
                 return N.Id;
             }
         }
@@ -142,9 +144,9 @@ TArray<int32> FSpellGraph::CollectChain(int32 Id) const
     while (Stack.Num() > 0)
     {
         const int32 Cur = Stack.Pop();
-        if (Seen.Contains(Cur)) continue;
+        if (Seen.Contains(Cur)) { SC_EXIT(SpellExit, "FSpellGraph::CollectChain", "Seen_Contains_Cur"); continue; }
         const FGraphNode* N = Find(Cur);
-        if (!N) continue;
+        if (!N) { SC_EXIT(SpellExit, "FSpellGraph::CollectChain", "N"); continue; }
         Seen.Add(Cur);
         Result.Add(Cur);
         // 依埠順序反向推入，使深度優先時先走第一個埠
@@ -159,27 +161,27 @@ TArray<int32> FSpellGraph::CollectChain(int32 Id) const
 
 EGraphConnectResult FSpellGraph::Connect(int32 ParentId, FName Port, int32 ChildId)
 {
-    if (ParentId == ChildId) return EGraphConnectResult::SelfLink;
+    if (ParentId == ChildId) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "ParentId_ChildId"); return EGraphConnectResult::SelfLink; }
     FGraphNode* Parent = Find(ParentId);
-    if (!Parent) return EGraphConnectResult::ParentNotFound;
+    if (!Parent) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Parent"); return EGraphConnectResult::ParentNotFound; }
     FGraphNode* Child = Find(ChildId);
-    if (!Child) return EGraphConnectResult::ChildNotFound;
-    if (!IsValidPort(*Parent, Port)) return EGraphConnectResult::InvalidPort;
-    if (Parent->Ports.Contains(Port)) return EGraphConnectResult::PortOccupied;
-    if (Child->Kind != EGraphNodeKind::Structure) return EGraphConnectResult::ChildIsRoot;
+    if (!Child) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Child"); return EGraphConnectResult::ChildNotFound; }
+    if (!IsValidPort(*Parent, Port)) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "IsValidPort_Parent_Port"); return EGraphConnectResult::InvalidPort; }
+    if (Parent->Ports.Contains(Port)) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Parent_Ports_Contains_Port"); return EGraphConnectResult::PortOccupied; }
+    if (Child->Kind != EGraphNodeKind::Structure) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Child_Kind_EGraphNodeKind_Structure"); return EGraphConnectResult::ChildIsRoot; }
     // 門檻埠只接使用條件，使用條件也只能接門檻埠
     const bool bChildIsRequire = Child->Structure == EStructureKind::Require;
-    if ((Port == SpellGraphPorts::Gate()) != bChildIsRequire) return EGraphConnectResult::InvalidPort;
+    if ((Port == SpellGraphPorts::Gate()) != bChildIsRequire) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Port_SpellGraphPorts_Gate_bChildIsRequire"); return EGraphConnectResult::InvalidPort; }
     // 改造埠只接改造圖騰，改造圖騰也只能接改造埠
     const bool bChildIsModify = Child->Structure == EStructureKind::Modify;
-    if ((Port == SpellGraphPorts::Modify()) != bChildIsModify) return EGraphConnectResult::InvalidPort;
-    if (FindParent(ChildId) != INDEX_NONE) return EGraphConnectResult::ChildAlreadyLinked;
+    if ((Port == SpellGraphPorts::Modify()) != bChildIsModify) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Port_SpellGraphPorts_Modify_bChildIsModify"); return EGraphConnectResult::InvalidPort; }
+    if (FindParent(ChildId) != INDEX_NONE) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "FindParent_ChildId_INDEX_NONE"); return EGraphConnectResult::ChildAlreadyLinked; }
 
     // 環檢查：從 Parent 一路往上游走，若遇到 Child 就會形成環
     int32 Cur = ParentId;
     for (int32 Guard = 0; Cur != INDEX_NONE && Guard <= Nodes.Num(); ++Guard)
     {
-        if (Cur == ChildId) return EGraphConnectResult::WouldCycle;
+        if (Cur == ChildId) { SC_EXIT(SpellExit, "FSpellGraph::Connect", "Cur_ChildId"); return EGraphConnectResult::WouldCycle; }
         Cur = FindParent(Cur);
     }
 
@@ -191,9 +193,9 @@ bool FSpellGraph::Disconnect(int32 ChildId)
 {
     FName Port;
     const int32 ParentId = FindParent(ChildId, &Port);
-    if (ParentId == INDEX_NONE) return false;
+    if (ParentId == INDEX_NONE) { SC_EXIT(SpellExit, "FSpellGraph::Disconnect", "ParentId_INDEX_NONE"); return false; }
     FGraphNode* Parent = Find(ParentId);
-    if (!Parent) return false;
+    if (!Parent) { SC_EXIT(SpellExit, "FSpellGraph::Disconnect", "Parent"); return false; }
     Parent->Ports.Remove(Port);
     return true;
 }
@@ -201,7 +203,7 @@ bool FSpellGraph::Disconnect(int32 ChildId)
 TArray<int32> FSpellGraph::RemoveWithChain(int32 Id)
 {
     TArray<int32> Removed;
-    if (!Find(Id)) return Removed;
+    if (!Find(Id)) { SC_EXIT(SpellExit, "FSpellGraph::RemoveWithChain", "Find_Id"); return Removed; }
     Removed = CollectChain(Id);
     Disconnect(Id);   // 先從上游拆下，免得上游留著指向已刪除節點的線
     const TSet<int32> RemovedSet(Removed);
@@ -211,7 +213,7 @@ TArray<int32> FSpellGraph::RemoveWithChain(int32 Id)
     {
         EntryNodeId = INDEX_NONE;
         for (const FGraphNode& N : Nodes)
-            if (N.Kind == EGraphNodeKind::Energy) { EntryNodeId = N.Id; break; }
+            if (N.Kind == EGraphNodeKind::Energy) { SC_EXIT(SpellExit, "FSpellGraph::RemoveWithChain", "N_Kind_EGraphNodeKind_Energy"); EntryNodeId = N.Id; break; }
     }
     return Removed;
 }
@@ -219,7 +221,7 @@ TArray<int32> FSpellGraph::RemoveWithChain(int32 Id)
 bool FSpellGraph::SetEntry(int32 Id)
 {
     const FGraphNode* N = Find(Id);
-    if (!N || N->Kind != EGraphNodeKind::Energy) return false;
+    if (!N || N->Kind != EGraphNodeKind::Energy) { SC_EXIT(SpellExit, "FSpellGraph::SetEntry", "N_N_Kind_EGraphNodeKind_Energy"); return false; }
     EntryNodeId = Id;
     return true;
 }
@@ -227,9 +229,9 @@ bool FSpellGraph::SetEntry(int32 Id)
 bool FSpellGraph::AddManaType(int32 EnergyId, FName ManaType)
 {
     FGraphNode* N = Find(EnergyId);
-    if (!N || N->Kind != EGraphNodeKind::Energy || ManaType.IsNone()) return false;
-    if (N->ManaTypes.Contains(ManaType)) return false;
-    if (N->ManaTypes.Num() >= MaxManaPerEnergy) return false;
+    if (!N || N->Kind != EGraphNodeKind::Energy || ManaType.IsNone()) { SC_EXIT(SpellExit, "FSpellGraph::AddManaType", "N_N_Kind_EGraphNodeKind_Energy_ManaType_IsNone"); return false; }
+    if (N->ManaTypes.Contains(ManaType)) { SC_EXIT(SpellExit, "FSpellGraph::AddManaType", "N_ManaTypes_Contains_ManaType"); return false; }
+    if (N->ManaTypes.Num() >= MaxManaPerEnergy) { SC_EXIT(SpellExit, "FSpellGraph::AddManaType", "N_ManaTypes_Num_MaxManaPerEnergy"); return false; }
     N->ManaTypes.Add(ManaType);
     return true;
 }
@@ -237,17 +239,17 @@ bool FSpellGraph::AddManaType(int32 EnergyId, FName ManaType)
 bool FSpellGraph::RemoveManaType(int32 EnergyId, FName ManaType)
 {
     FGraphNode* N = Find(EnergyId);
-    if (!N || N->Kind != EGraphNodeKind::Energy) return false;
+    if (!N || N->Kind != EGraphNodeKind::Energy) { SC_EXIT(SpellExit, "FSpellGraph::RemoveManaType", "N_N_Kind_EGraphNodeKind_Energy"); return false; }
     return N->ManaTypes.RemoveSingle(ManaType) > 0;
 }
 
 bool FSpellGraph::SetBranchArms(int32 BranchId, int32 Arms)
 {
     FGraphNode* N = Find(BranchId);
-    if (!N || N->Kind != EGraphNodeKind::Structure || N->Structure != EStructureKind::Branch) return false;
-    if (Arms < MinBranchArms || Arms > MaxBranchArms) return false;
+    if (!N || N->Kind != EGraphNodeKind::Structure || N->Structure != EStructureKind::Branch) { SC_EXIT(SpellExit, "FSpellGraph::SetBranchArms", "N_N_Kind_EGraphNodeKind_Structure_N_Structure_EStructure"); return false; }
+    if (Arms < MinBranchArms || Arms > MaxBranchArms) { SC_EXIT(SpellExit, "FSpellGraph::SetBranchArms", "Arms_MinBranchArms_Arms_MaxBranchArms"); return false; }
     for (int32 i = Arms; i < N->BranchArms; ++i)   // 縮減：被截掉的支不能還有連線
-        if (N->Ports.Contains(SpellGraphPorts::Arm(i))) return false;
+        if (N->Ports.Contains(SpellGraphPorts::Arm(i))) { SC_EXIT(SpellExit, "FSpellGraph::SetBranchArms", "N_Ports_Contains_SpellGraphPorts_Arm_i"); return false; }
     N->BranchArms = Arms;
     return true;
 }
@@ -342,6 +344,7 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
             if (!Target)
             {
                 Add(EGraphIssueCode::DanglingLink, Err, N.Id, TEXT("有連線指向不存在的圖騰"));
+                SC_EXIT(SpellExit, "FSpellGraph::Validate", "Target");
                 continue;
             }
             if (Target->Kind != EGraphNodeKind::Structure)
@@ -367,7 +370,7 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
         struct FFrame { int32 Id; TArray<int32> Children; int32 Next = 0; };
         for (const FGraphNode& Start : Nodes)
         {
-            if (Marks.Contains(Start.Id)) continue;
+            if (Marks.Contains(Start.Id)) { SC_EXIT(SpellExit, "FSpellGraph::Validate", "Marks_Contains_Start_Id"); continue; }
             TArray<FFrame> Stack;
             auto Push = [&](int32 Id)
             {
@@ -386,10 +389,11 @@ TArray<FGraphIssue> FSpellGraph::Validate(int32 ManaTypeLimit) const
                 {
                     Marks.Add(Top.Id, EMark::Black);
                     Stack.Pop();
+                    SC_EXIT(SpellExit, "FSpellGraph::Validate", "Top_Next_Top_Children_Num");
                     continue;
                 }
                 const int32 Child = Top.Children[Top.Next++];
-                if (!Find(Child)) continue;
+                if (!Find(Child)) { SC_EXIT(SpellExit, "FSpellGraph::Validate", "Find_Child"); continue; }
                 const EMark* M = Marks.Find(Child);
                 if (M && *M == EMark::Gray)
                 {

@@ -1,4 +1,5 @@
 #include "UBlockEdGraphNode.h"
+#include "DiagLog.h"
 #include "EdGraph/EdGraphPin.h"
 #include "UBlockEdGraphSchema.h"
 
@@ -25,7 +26,7 @@ FText UBlockEdGraphNode::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
     // Use the UENUM display name (e.g. "Wait", "If", "RepeatN").
     const UEnum* E = StaticEnum<EBlockType>();
-    if (!E) return FText::FromString(TEXT("Block"));
+    if (!E) { SC_EXIT(UiExit, "UBlockEdGraphNode::GetNodeTitle", "E"); return FText::FromString(TEXT("Block")); }
     const FString Name = E->GetNameStringByValue(static_cast<int64>(BlockType));
     return FText::FromString(Name);
 }

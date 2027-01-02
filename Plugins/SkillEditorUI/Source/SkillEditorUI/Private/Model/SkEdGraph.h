@@ -48,6 +48,7 @@ namespace SkEd
 		std::string Name;
 		int Ap = 0;
 		bool bRestriction = false;   // 限制類修飾：能力點為負
+		bool bUnimplemented = false; // 執行端沒有處理：調色盤灰顯並註明「尚未實作」（仍可放置）
 		std::vector<CatalogOption> Options;
 		std::vector<CatalogParam> Params;   // 多參數刻印（有的話用參數畫面，不走 Options）
 	};

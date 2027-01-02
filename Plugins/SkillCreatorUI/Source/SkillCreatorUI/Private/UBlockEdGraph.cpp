@@ -1,4 +1,5 @@
 #include "UBlockEdGraph.h"
+#include "DiagLog.h"
 #include "UBlockEdGraphSchema.h"
 #include "EdGraph/EdGraphPin.h"
 
@@ -11,7 +12,7 @@ TArray<TUniquePtr<FBlockNode>> UBlockEdGraph::ToBlockNodes() const
     for (UEdGraphNode* Node : Nodes)
     {
         UBlockEdGraphNode* BN = Cast<UBlockEdGraphNode>(Node);
-        if (!BN) continue;
+        if (!BN) { SC_EXIT(UiExit, "UBlockEdGraph::ToBlockNodes", "BN"); continue; }
         const UEdGraphPin* InPin = BN->FindPin(TEXT("In"), EGPD_Input);
         if (!InPin || InPin->LinkedTo.IsEmpty())
             RootNodes.Add(BN);
@@ -34,8 +35,8 @@ TArray<TUniquePtr<FBlockNode>> UBlockEdGraph::ToBlockNodes() const
 TUniquePtr<FBlockNode> UBlockEdGraph::NodeToBlock(UBlockEdGraphNode* GN,
                                                     TSet<UBlockEdGraphNode*>& Visited) const
 {
-    if (!GN) return nullptr;
-    if (Visited.Contains(GN)) return nullptr;  // 循環保護
+    if (!GN) { SC_EXIT(UiExit, "UBlockEdGraph::NodeToBlock", "GN"); return nullptr; }
+    if (Visited.Contains(GN)) { SC_EXIT(UiExit, "UBlockEdGraph::NodeToBlock", "Visited_Contains_GN"); return nullptr; }
     Visited.Add(GN);
 
     auto Block = MakeUnique<FBlockNode>();
@@ -45,7 +46,7 @@ TUniquePtr<FBlockNode> UBlockEdGraph::NodeToBlock(UBlockEdGraphNode* GN,
     auto FollowPin = [&](const FName PinName, TArray<TUniquePtr<FBlockNode>>& OutBranch)
     {
         const UEdGraphPin* Pin = GN->FindPin(PinName, EGPD_Output);
-        if (!Pin) return;
+        if (!Pin) { SC_EXIT(UiExit, "UBlockEdGraph::NodeToBlock", "Pin"); return; }
 
         // Collect + sort children by Y so order is deterministic.
         TArray<UBlockEdGraphNode*> Children;
@@ -90,7 +91,7 @@ float UBlockEdGraph::PlaceBlockList(const TArray<TUniquePtr<FBlockNode>>& Blocks
     float CurY = Pos.Y;
     for (const TUniquePtr<FBlockNode>& Block : Blocks)
     {
-        if (!Block) continue;
+        if (!Block) { SC_EXIT(UiExit, "UBlockEdGraph::PlaceBlockList", "Block"); continue; }
 
         UBlockEdGraphNode* Node = NewObject<UBlockEdGraphNode>(
             this, UBlockEdGraphNode::StaticClass(), NAME_None, RF_Transactional);

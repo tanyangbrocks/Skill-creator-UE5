@@ -1,4 +1,5 @@
 #include "ActionDef.h"
+#include "DiagLog.h"
 
 namespace Action
 {
@@ -113,7 +114,7 @@ namespace Action
     const FActionDef* FindForWeapon(FName Id, FName WeaponClass)
     {
         if (!WeaponClass.IsNone())
-            if (const FActionDef* D = Find(FName(*FString::Printf(TEXT("%s.%s"), *Id.ToString(), *WeaponClass.ToString())))) return D;
+            if (const FActionDef* D = Find(FName(*FString::Printf(TEXT("%s.%s"), *Id.ToString(), *WeaponClass.ToString())))) { SC_EXIT(CoreExit, "檔案", "const_FActionDef_D_Find_FName_FString_Printf_TEXT_s_s_Id"); return D; }
         return Find(Id);
     }
     FName SlotName(ESlot S) { return S == ESlot::FullBody ? FName(TEXT("FullBody")) : FName(TEXT("UpperBody")); }

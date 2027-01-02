@@ -1,4 +1,5 @@
 #include "UAbnormalStatusBarWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -12,10 +13,10 @@
 
 UTexture2D* UAbnormalStatusBarWidget::GetOrLoadStatusIcon(const FName& StatusId)
 {
-    if (StatusId.IsNone()) return nullptr;
+    if (StatusId.IsNone()) { SC_EXIT(RuntimeExit, "UAbnormalStatusBarWidget::GetOrLoadStatusIcon", "StatusId_IsNone"); return nullptr; }
 
     if (TObjectPtr<UTexture2D>* Hit = StatusIconCache.Find(StatusId))
-        return Hit->Get();
+        { SC_EXIT(RuntimeExit, "UAbnormalStatusBarWidget::GetOrLoadStatusIcon", "TObjectPtr_UTexture2D_Hit_StatusIconCache_Find_StatusId"); return Hit->Get(); }
 
     // 先查素材登記表；查不到才退回慣例路徑
     UTexture2D* Tex = nullptr;
@@ -33,7 +34,7 @@ UTexture2D* UAbnormalStatusBarWidget::GetOrLoadStatusIcon(const FName& StatusId)
 
 static void PinIcon(UWidget* W, float X, float Y, float W2, float H)
 {
-    if (!W) return;
+    if (!W) { SC_EXIT(RuntimeExit, "PinIcon", "W"); return; }
     if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(W->Slot))
     {
         S->SetAnchors(FAnchors(0.f, 0.f));
@@ -117,12 +118,13 @@ void UAbnormalStatusBarWidget::UpdateStatuses(const TArray<FStatusDisplaySnapsho
 
     for (int32 i = 0; i < MaxIcons; i++)
     {
-        if (!IconBorders.IsValidIndex(i) || !IconBorders[i]) continue;
+        if (!IconBorders.IsValidIndex(i) || !IconBorders[i]) { SC_EXIT(RuntimeExit, "UAbnormalStatusBarWidget::UpdateStatuses", "IconBorders_IsValidIndex_i_IconBorders_i"); continue; }
         UBorder* B = IconBorders[i];
 
         if (i >= N)
         {
             B->SetVisibility(ESlateVisibility::Collapsed);
+            SC_EXIT(RuntimeExit, "UAbnormalStatusBarWidget::UpdateStatuses", "i_N");
             continue;
         }
 

@@ -1,4 +1,5 @@
 #include "MiningAdapter.h"
+#include "DiagLog.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "MaterialRegistry.h"
@@ -48,9 +49,9 @@ bool MiningAdapter::Evaluate(FTileWorld3D* TW, FPlacedObjectRegistry* Reg, const
                              bool bPerfectRemove, const UInventoryComponent* Inv, float SpeedMul, FMineEval& Out)
 {
     Out = FMineEval();
-    if (!TW) return false;
+    if (!TW) { SC_EXIT(RuntimeExit, "MiningAdapter::Evaluate", "TW"); return false; }
     const EMaterialType CenterMat = TW->GetTile(Center.X, Center.Y, Center.Z);
-    if (CenterMat == EMaterialType::Air) return false;
+    if (CenterMat == EMaterialType::Air) { SC_EXIT(RuntimeExit, "MiningAdapter::Evaluate", "CenterMat_EMaterialType_Air"); return false; }
 
     // 工具與採集力
     float PickP = 0.f, AxeP = 0.f, DrillP = 0.f;
@@ -88,10 +89,10 @@ bool MiningAdapter::Evaluate(FTileWorld3D* TW, FPlacedObjectRegistry* Reg, const
         Lo = FIntVector(FMath::Min(Lo.X, P.X), FMath::Min(Lo.Y, P.Y), FMath::Min(Lo.Z, P.Z));
         Hi = FIntVector(FMath::Max(Hi.X, P.X), FMath::Max(Hi.Y, P.Y), FMath::Max(Hi.Z, P.Z));
         const EMaterialType M = TW->GetTile(P.X, P.Y, P.Z);
-        if (M == EMaterialType::Air) continue;
+        if (M == EMaterialType::Air) { SC_EXIT(RuntimeExit, "MiningAdapter::Evaluate", "M_EMaterialType_Air"); continue; }
         if (P != Center) Out.Tiles.Add(FGridPos(P.X, P.Y, P.Z));
         const FMaterialData& D = FMaterialRegistry::Get(M);
-        if (!D.bIsMineable && P != Center) continue;   // 水、岩漿等不算（沿用舊行為照樣會被摧毀，但不影響時間與採集力判定）
+        if (!D.bIsMineable && P != Center) { SC_EXIT(RuntimeExit, "MiningAdapter::Evaluate", "D_bIsMineable_P_Center"); continue; }
         Mining::FCell C;
         C.Mat = MatName(M);
         C.C = static_cast<Mining::Cat>(FMath::Clamp(static_cast<int32>(FMaterialRegistry::GetCategory(M)), 0, static_cast<int32>(Mining::Cat::Count) - 1));
@@ -112,6 +113,6 @@ static FAutoConsoleCommandWithWorldAndArgs GMiningDumpCmd(TEXT("Mining.Dump"), T
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
     {
         ASkillCreatorCharacter* P = W ? Cast<ASkillCreatorCharacter>(UGameplayStatics::GetPlayerPawn(W, 0)) : nullptr;
-        if (!P) { UE_LOG(LogMining, Log, TEXT("[Mining] 找不到玩家")); return; }
+        if (!P) { SC_EXIT(RuntimeExit, "MiningAdapter::Evaluate", "P"); UE_LOG(LogMining, Log, TEXT("[Mining] 找不到玩家")); return; }
         P->DumpMiningTarget();
     }));

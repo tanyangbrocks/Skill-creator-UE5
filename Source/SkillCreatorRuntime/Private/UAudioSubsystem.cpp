@@ -23,10 +23,10 @@ namespace
 
     bool ParseBus(const FString& S, EAudioBus& Out)
     {
-        if (S.Equals(TEXT("Music"), ESearchCase::IgnoreCase))   { Out = EAudioBus::Music;   return true; }
-        if (S.Equals(TEXT("Sfx"), ESearchCase::IgnoreCase))     { Out = EAudioBus::Sfx;     return true; }
-        if (S.Equals(TEXT("Ambient"), ESearchCase::IgnoreCase)) { Out = EAudioBus::Ambient; return true; }
-        if (S.Equals(TEXT("Ui"), ESearchCase::IgnoreCase))      { Out = EAudioBus::Ui;      return true; }
+        if (S.Equals(TEXT("Music"), ESearchCase::IgnoreCase)) { SC_EXIT(AudioExit, "檔案", "S_Equals_TEXT_Music_ESearchCase_IgnoreCase"); Out = EAudioBus::Music;   return true; }
+        if (S.Equals(TEXT("Sfx"), ESearchCase::IgnoreCase)) { SC_EXIT(AudioExit, "檔案", "S_Equals_TEXT_Sfx_ESearchCase_IgnoreCase"); Out = EAudioBus::Sfx;     return true; }
+        if (S.Equals(TEXT("Ambient"), ESearchCase::IgnoreCase)) { SC_EXIT(AudioExit, "檔案", "S_Equals_TEXT_Ambient_ESearchCase_IgnoreCase"); Out = EAudioBus::Ambient; return true; }
+        if (S.Equals(TEXT("Ui"), ESearchCase::IgnoreCase)) { SC_EXIT(AudioExit, "檔案", "S_Equals_TEXT_Ui_ESearchCase_IgnoreCase"); Out = EAudioBus::Ui;      return true; }
         return false;
     }
 }
@@ -75,10 +75,10 @@ void UAudioSubsystem::Deinitialize()
 
 UAudioSubsystem* UAudioSubsystem::Get(const UObject* WorldCtx)
 {
-    if (!WorldCtx) return nullptr;
+    if (!WorldCtx) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::Get", false, "WorldCtx", TEXT("")); return nullptr; }
     const UWorld* World = WorldCtx->GetWorld();
-    if (!World) return nullptr;
-    if (UGameInstance* GI = World->GetGameInstance()) return GI->GetSubsystem<UAudioSubsystem>();
+    if (!World) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::Get", false, "World", TEXT("")); return nullptr; }
+    if (UGameInstance* GI = World->GetGameInstance()) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::Get", false, "UGameInstance_GI_World_GetGameInstance", TEXT("")); return GI->GetSubsystem<UAudioSubsystem>(); }
     return nullptr;
 }
 
@@ -94,7 +94,7 @@ float UAudioSubsystem::EffectiveVolume(EAudioBus Bus) const
 
 void UAudioSubsystem::SetBusVolume(EAudioBus Bus, float Volume01)
 {
-    if ((int32)Bus < 0 || (int32)Bus >= (int32)EAudioBus::Count) return;
+    if ((int32)Bus < 0 || (int32)Bus >= (int32)EAudioBus::Count) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::SetBusVolume", false, "int32_Bus_0_int32_Bus_int32_EAudioBus_Count", TEXT("")); return; }
     BusVolumes[(int32)Bus] = FMath::Clamp(Volume01, 0.f, 1.f);
     SaveVolumes();
     if (Bus == EAudioBus::Music) ApplyMusicVolume();
@@ -178,6 +178,7 @@ UAudioComponent* UAudioSubsystem::PlayInternal(FName Id, const FVector* Loc)
                     for (const TPair<FName, int32>& P : SkippedByInterval) S += FString::Printf(TEXT(" %s×%d"), *P.Key.ToString(), P.Value);
                     SC_DIAG(Audio, Info, TEXT("因 MinInterval 略過累計:%s"), *S);
                 }
+                SC_EXIT(AudioExit, "UAudioSubsystem::PlayInternal", "Now_Last_Entry_MinIntervalSec");
                 return nullptr;
             }
         }
@@ -185,7 +186,7 @@ UAudioComponent* UAudioSubsystem::PlayInternal(FName Id, const FVector* Loc)
     }
 
     USoundBase* Sound = PickSound(Id, *Entry);
-    if (!Sound) return nullptr;
+    if (!Sound) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::PlayInternal", false, "Sound", TEXT("")); return nullptr; }
 
     const float Vol = FMath::FRandRange(FMath::Min(Entry->VolumeMin, Entry->VolumeMax), FMath::Max(Entry->VolumeMin, Entry->VolumeMax)) * EffectiveVolume(Entry->Bus);
     const float Pitch = FMath::FRandRange(FMath::Min(Entry->PitchMin, Entry->PitchMax), FMath::Max(Entry->PitchMin, Entry->PitchMax));
@@ -215,7 +216,7 @@ static int32  GEarlyFinishCount = 0;    // 連續「太早播完」次數
 
 static void AttachRestartWatch(UAudioComponent* Comp, const FString& Name)
 {
-    if (!Comp) return;
+    if (!Comp) { SC_DECISION_CHANGE(AudioExit, "AttachRestartWatch", false, "Comp", TEXT("")); return; }
     TSharedRef<float> Last = MakeShared<float>(0.f);
     TWeakObjectPtr<UAudioComponent> Weak(Comp);
     Comp->OnAudioPlaybackPercentNative.AddLambda([Last, Name](const UAudioComponent*, const USoundWave*, const float Percent)
@@ -246,7 +247,7 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
     }
     if (Entry->bPlaylist && PlaylistId != Id) { PlaylistId = Id; PlaylistIndex = 0; }
     USoundBase* Sound = PickSound(Id, *Entry);
-    if (!Sound) return;
+    if (!Sound) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::PlayMusic", false, "Sound", TEXT("")); return; }
 
     // 上一次還在淡出的直接停掉，目前這首改成淡出（先把 MusicComp 清掉再停，避免 Stop 觸發的播完事件被當成「播完要接下一首」）
     if (FadingOutComp) { FadingOutComp->Stop(); FadingOutComp = nullptr; }
@@ -265,6 +266,7 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
         if (StartIntroThenLoop(Intro, Sound, Vol, FadeSec))
         {
             CurrentMusicId = Id;
+            SC_EXIT(AudioExit, "UAudioSubsystem::PlayMusic", "StartIntroThenLoop_Intro_Sound_Vol_FadeSec");
             return;
         }
         SC_DIAG(Audio, Warn, TEXT("開場＋循環啟動失敗，退回只播循環版 id=%s"), *Id.ToString());
@@ -360,6 +362,7 @@ bool UAudioSubsystem::StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, fl
         SC_DIAG(Audio, Warn, TEXT("建立開場／循環元件失敗 intro=%d loop=%d"), IntroC ? 1 : 0, LoopC ? 1 : 0);
         if (IntroC) IntroC->DestroyComponent();
         if (LoopC) LoopC->DestroyComponent();
+        SC_EXIT(AudioExit, "UAudioSubsystem::StartIntroThenLoop", "IntroC_LoopC");
         return false;
     }
     if (const USoundRegistry* Reg = USoundRegistry::Get())
@@ -384,12 +387,12 @@ bool UAudioSubsystem::StartIntroThenLoop(USoundBase* Intro, USoundBase* Loop, fl
 
 void UAudioSubsystem::OnMusicFinished(UAudioComponent* Comp)
 {
-    if (!Comp || Comp != MusicComp || CurrentMusicId.IsNone()) return;
+    if (!Comp || Comp != MusicComp || CurrentMusicId.IsNone()) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::OnMusicFinished", false, "Comp_Comp_MusicComp_CurrentMusicId_IsNone", TEXT("")); return; }
     if (Comp->IsPlaying()) { SC_DIAG(Audio, Warn, TEXT("收到播完事件但元件仍在播放，忽略（避免誤換歌）")); return; }
     const FName Id = CurrentMusicId;
     const USoundRegistry* Reg = USoundRegistry::Get();
     const FSoundEntry* Entry = Reg ? Reg->Find(Id) : nullptr;
-    if (!Entry || !Entry->bPlaylist) return;
+    if (!Entry || !Entry->bPlaylist) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::OnMusicFinished", false, "Entry_Entry_bPlaylist", TEXT("")); return; }
     {   // 診斷：播了多久、音檔多長、元件狀態。太早結束連續 3 次就停止清單，避免每秒換歌（405 次）塞爆 log 與 CPU
         const double Elapsed = FPlatformTime::Seconds() - GMusicStartTime;
         const bool bEarly = GMusicDuration > 1.f && Elapsed < GMusicDuration * 0.5;
@@ -401,6 +404,7 @@ void UAudioSubsystem::OnMusicFinished(UAudioComponent* Comp)
         {
             SC_DIAG(AudioDiag, Warn, TEXT("%s 連續 %d 首都太早結束，停止清單（原因待查：看上面各行的播放秒數與元件狀態）"), *Id.ToString(), GEarlyFinishCount);
             GEarlyFinishCount = 0; MusicComp = nullptr; CurrentMusicId = NAME_None; PlaylistId = NAME_None;
+            SC_EXIT(AudioExit, "UAudioSubsystem::OnMusicFinished", "GEarlyFinishCount_3");
             return;
         }
     }
@@ -464,7 +468,7 @@ namespace
         FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
         {
             UAudioSubsystem* S = AudioFromWorld(W);
-            if (!S || A.Num() < 2) return;
+            if (!S || A.Num() < 2) { SC_DECISION_CHANGE(AudioExit, "UAudioSubsystem::LogAllIds", false, "S_A_Num_2", TEXT("")); return; }
             const float V = FCString::Atof(*A[1]);
             EAudioBus B;
             if (A[0].Equals(TEXT("Master"), ESearchCase::IgnoreCase)) S->SetMasterVolume(V);

@@ -1,4 +1,5 @@
 #include "UInventoryWidget.h"
+#include "DiagLog.h"
 #include "UEquipmentWidget.h"
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
@@ -26,10 +27,10 @@
 
 UTexture2D* UInventoryWidget::GetOrLoadIcon(EItemId Id)
 {
-    if (Id == EItemId::None) return nullptr;
+    if (Id == EItemId::None) { SC_EXIT(RuntimeExit, "UInventoryWidget::GetOrLoadIcon", "Id_EItemId_None"); return nullptr; }
 
     if (TObjectPtr<UTexture2D>* Hit = IconCache.Find(Id))
-        return Hit->Get();  // 快取命中（nullptr 代表上次查過也沒有）
+        { SC_EXIT(RuntimeExit, "UInventoryWidget::GetOrLoadIcon", "TObjectPtr_UTexture2D_Hit_IconCache_Find_Id"); return Hit->Get(); }
 
     UTexture2D* Tex = nullptr;
     if (const UEnum* E = StaticEnum<EItemId>())
@@ -55,11 +56,12 @@ UTexture2D* UInventoryWidget::GetOrLoadIcon(EItemId Id)
 
 FLinearColor UInventoryWidget::GetItemColor(EItemId Id) const
 {
-    if (Id == EItemId::None) return FLinearColor(0.10f, 0.10f, 0.12f);
+    if (Id == EItemId::None) { SC_EXIT(RuntimeExit, "UInventoryWidget::GetItemColor", "Id_EItemId_None"); return FLinearColor(0.10f, 0.10f, 0.12f); }
     const FItemData& D = FItemRegistry::Get(Id);
     if (D.bIsPlaceable)
     {
         // 放置物件用材質顏色（暫用固定淡色；完整版從 MaterialRegistry 取）
+        SC_EXIT(RuntimeExit, "UInventoryWidget::GetItemColor", "D_bIsPlaceable");
         return FLinearColor(0.45f, 0.55f, 0.40f);
     }
     switch (Id)
@@ -260,7 +262,7 @@ void UInventoryWidget::NativeTick(const FGeometry& Geo, float Delta)
     Super::NativeTick(Geo, Delta);
 
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return;
+    if (!PC) { SC_EXIT(RuntimeExit, "UInventoryWidget::NativeTick", "PC"); return; }
 
     float MX, MY;
     PC->GetMousePosition(MX, MY);
@@ -287,11 +289,11 @@ void UInventoryWidget::NativeTick(const FGeometry& Geo, float Delta)
 static int32 HudHotbarSlotUnderMouse(const UUserWidget* Self)
 {
     APlayerController* PC = Self ? Self->GetOwningPlayer() : nullptr;
-    if (!PC) return -1;
+    if (!PC) { SC_EXIT(RuntimeExit, "HudHotbarSlotUnderMouse", "PC"); return -1; }
     const ASkillCreatorHUD* Hud = PC->GetHUD<ASkillCreatorHUD>();
-    if (!Hud || !Hud->HUDWidget) return -1;
+    if (!Hud || !Hud->HUDWidget) { SC_EXIT(RuntimeExit, "HudHotbarSlotUnderMouse", "Hud_Hud_HUDWidget"); return -1; }
     float MX, MY;
-    if (!PC->GetMousePosition(MX, MY)) return -1;
+    if (!PC->GetMousePosition(MX, MY)) { SC_EXIT(RuntimeExit, "HudHotbarSlotUnderMouse", "PC_GetMousePosition_MX_MY"); return -1; }
     return Hud->HUDWidget->GetHotbarSlotAtScreenPos(FVector2D(MX, MY));
 }
 
@@ -325,6 +327,7 @@ FReply UInventoryWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPo
                     DragFloatIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
                 }
             }
+            SC_EXIT(RuntimeExit, "UInventoryWidget::NativeOnMouseButtonDown", "Src_0");
             return FReply::Handled();
         }
     }
@@ -357,6 +360,7 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPoin
         }
 
         DragSrcSlot = -1;
+        SC_EXIT(RuntimeExit, "UInventoryWidget::NativeOnMouseButtonUp", "Ev_GetEffectingButton_EKeys_LeftMouseButton_DragSrcSlot_");
         return FReply::Handled();
     }
     return Super::NativeOnMouseButtonUp(Geo, Ev);
@@ -366,7 +370,7 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPoin
 
 void UInventoryWidget::ApplyLayoutRect(FVector2D Pos, FVector2D Size, int32 InCols, int32 InRows, float Cell, float HeaderH)
 {
-    if (!PanelSlotRef || InCols <= 0 || InRows <= 0) return;
+    if (!PanelSlotRef || InCols <= 0 || InRows <= 0) { SC_EXIT(RuntimeExit, "UInventoryWidget::ApplyLayoutRect", "PanelSlotRef_InCols_0_InRows_0"); return; }
     PanelSlotRef->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
     PanelSlotRef->SetAlignment(FVector2D::ZeroVector);
     PanelSlotRef->SetPosition(Pos);
@@ -387,7 +391,7 @@ void UInventoryWidget::ApplyLayoutRect(FVector2D Pos, FVector2D Size, int32 InCo
     for (int32 i = 0; i < SlotBorders.Num(); ++i)
     {
         UCanvasPanelSlot* SS = SlotBorders[i] ? Cast<UCanvasPanelSlot>(SlotBorders[i]->Slot) : nullptr;
-        if (!SS) continue;
+        if (!SS) { SC_EXIT(RuntimeExit, "UInventoryWidget::ApplyLayoutRect", "SS"); continue; }
         const int32 R = i / InCols, C = i % InCols;
         SS->SetOffsets(FMargin(X0 + C * Cell, Y0 + R * Cell, Cell - Gap, Cell - Gap));
     }
@@ -395,7 +399,7 @@ void UInventoryWidget::ApplyLayoutRect(FVector2D Pos, FVector2D Size, int32 InCo
 
 void UInventoryWidget::Refresh(const UInventoryComponent* Inv)
 {
-    if (!Inv) return;
+    if (!Inv) { SC_EXIT(RuntimeExit, "UInventoryWidget::Refresh", "Inv"); return; }
     CachedActiveIdx = Inv->ActiveHotbarIndex;
     for (int32 i = 0; i < TotalSlots && i < Inv->Slots.Num(); ++i)
     {
@@ -406,7 +410,7 @@ void UInventoryWidget::Refresh(const UInventoryComponent* Inv)
 
 void UInventoryWidget::RefreshSlot(int32 Idx)
 {
-    if (!SlotBorders.IsValidIndex(Idx)) return;
+    if (!SlotBorders.IsValidIndex(Idx)) { SC_EXIT(RuntimeExit, "UInventoryWidget::RefreshSlot", "SlotBorders_IsValidIndex_Idx"); return; }
 
     bool bActive = (Idx < HotbarSlots && Idx == CachedActiveIdx);
     FLinearColor BorderCol = bActive
@@ -444,26 +448,26 @@ void UInventoryWidget::RefreshSlot(int32 Idx)
 int32 UInventoryWidget::GetSlotUnderMouse() const
 {
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return -1;
+    if (!PC) { SC_EXIT(RuntimeExit, "UInventoryWidget::GetSlotUnderMouse", "PC"); return -1; }
     float MX, MY;
     PC->GetMousePosition(MX, MY);
     FVector2D MousePos(MX, MY);
 
     for (int32 i = 0; i < SlotBorders.Num(); ++i)
     {
-        if (!SlotBorders[i]) continue;
+        if (!SlotBorders[i]) { SC_EXIT(RuntimeExit, "UInventoryWidget::GetSlotUnderMouse", "SlotBorders_i"); continue; }
         FGeometry Geo = SlotBorders[i]->GetCachedGeometry();
         FVector2D Local = Geo.AbsoluteToLocal(MousePos);
         FVector2D Size  = Geo.GetLocalSize();
         if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y)
-            return i;
+            { SC_EXIT(RuntimeExit, "UInventoryWidget::GetSlotUnderMouse", "Local_X_0_Local_Y_0_Local_X_Size_X_Local_Y_Size_Y"); return i; }
     }
     return -1;
 }
 
 void UInventoryWidget::ShowFloatTooltip(const FString& Text, FVector2D ScreenPos)
 {
-    if (!TooltipPanel || !TooltipText) return;
+    if (!TooltipPanel || !TooltipText) { SC_EXIT(RuntimeExit, "UInventoryWidget::ShowFloatTooltip", "TooltipPanel_TooltipText"); return; }
     TooltipText->SetText(FText::FromString(Text));
     TooltipPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
     if (UCanvasPanelSlot* TS = Cast<UCanvasPanelSlot>(TooltipPanel->Slot))

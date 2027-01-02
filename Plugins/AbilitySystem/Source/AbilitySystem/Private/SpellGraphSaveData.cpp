@@ -1,4 +1,5 @@
 #include "SpellGraphSaveData.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -49,12 +50,12 @@ FSpellGraphSaveData FSpellGraphSaveData::FromGraph(const FSpellGraph& Graph)
 bool FSpellGraphSaveData::ToGraph(const FSpellGraphSaveData& Data, FSpellGraph& OutGraph, FString* OutError)
 {
     if (Data.FormatVersion < 1)
-        return Fail(OutError, FString::Printf(TEXT("節點圖存檔版本 %d 不合法"), Data.FormatVersion));
+        { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "Data_FormatVersion_1"); return Fail(OutError, FString::Printf(TEXT("節點圖存檔版本 %d 不合法"), Data.FormatVersion)); }
     if (Data.FormatVersion > CurrentFormatVersion)
         return Fail(OutError, FString::Printf(TEXT("節點圖存檔版本 %d 比目前支援的 %d 新，請更新遊戲"),
                                               Data.FormatVersion, CurrentFormatVersion));
     if (Data.FormOrdinal > (uint8)ESpellForm::Passive)
-        return Fail(OutError, FString::Printf(TEXT("未知的技能形態序號 %d"), (int32)Data.FormOrdinal));
+        { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "Data_FormOrdinal_uint8_ESpellForm_Passive"); return Fail(OutError, FString::Printf(TEXT("未知的技能形態序號 %d"), (int32)Data.FormOrdinal)); }
 
     FSpellGraph G;
     G.Form            = (ESpellForm)Data.FormOrdinal;
@@ -66,15 +67,15 @@ bool FSpellGraphSaveData::ToGraph(const FSpellGraphSaveData& Data, FSpellGraph& 
     for (const FGraphNodeSave& S : Data.Nodes)
     {
         if (S.Id <= 0)
-            return Fail(OutError, FString::Printf(TEXT("節點 Id %d 不合法（必須為正數）"), S.Id));
+            { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_Id_0"); return Fail(OutError, FString::Printf(TEXT("節點 Id %d 不合法（必須為正數）"), S.Id)); }
         if (SeenIds.Contains(S.Id))
-            return Fail(OutError, FString::Printf(TEXT("節點 Id %d 重複"), S.Id));
+            { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "SeenIds_Contains_S_Id"); return Fail(OutError, FString::Printf(TEXT("節點 Id %d 重複"), S.Id)); }
         SeenIds.Add(S.Id);
-        if (S.KindOrdinal       > (uint8)EGraphNodeKind::Structure) return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的圖騰種類序號 %d"), S.Id, (int32)S.KindOrdinal));
-        if (S.StructureOrdinal  > (uint8)EStructureKind::Modify)    return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的結構種類序號 %d"), S.Id, (int32)S.StructureOrdinal));
-        if (S.IfTriggerOrdinal  > (uint8)EIfTrigger::FirstTrue)     return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的觸發方式序號 %d"), S.Id, (int32)S.IfTriggerOrdinal));
-        if (S.RepeatModeOrdinal > (uint8)ERepeatMode::ForEachNearby)return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的重複模式序號 %d"), S.Id, (int32)S.RepeatModeOrdinal));
-        if (S.BranchModeOrdinal > (uint8)EBranchMode::OddEven)      return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的分流模式序號 %d"), S.Id, (int32)S.BranchModeOrdinal));
+        if (S.KindOrdinal       > (uint8)EGraphNodeKind::Structure) { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_KindOrdinal_uint8_EGraphNodeKind_Structure"); return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的圖騰種類序號 %d"), S.Id, (int32)S.KindOrdinal)); }
+        if (S.StructureOrdinal  > (uint8)EStructureKind::Modify) { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_StructureOrdinal_uint8_EStructureKind_Modify"); return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的結構種類序號 %d"), S.Id, (int32)S.StructureOrdinal)); }
+        if (S.IfTriggerOrdinal  > (uint8)EIfTrigger::FirstTrue) { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_IfTriggerOrdinal_uint8_EIfTrigger_FirstTrue"); return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的觸發方式序號 %d"), S.Id, (int32)S.IfTriggerOrdinal)); }
+        if (S.RepeatModeOrdinal > (uint8)ERepeatMode::ForEachNearby) { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_RepeatModeOrdinal_uint8_ERepeatMode_ForEachNearby"); return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的重複模式序號 %d"), S.Id, (int32)S.RepeatModeOrdinal)); }
+        if (S.BranchModeOrdinal > (uint8)EBranchMode::OddEven) { SC_EXIT(SpellExit, "FSpellGraphSaveData::ToGraph", "S_BranchModeOrdinal_uint8_EBranchMode_OddEven"); return Fail(OutError, FString::Printf(TEXT("節點 %d：未知的分流模式序號 %d"), S.Id, (int32)S.BranchModeOrdinal)); }
 
         FGraphNode N;
         N.Id          = S.Id;

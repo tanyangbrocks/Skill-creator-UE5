@@ -1,4 +1,5 @@
 #include "BiomeRegistry.h"
+#include "DiagLog.h"
 #include "WorldNoise.h"
 
 TArray<FBiomeDef> FBiomeRegistry::Biomes;
@@ -14,7 +15,7 @@ FBiomeDef FBiomeRegistry::OceanBiome;
 
 void FBiomeRegistry::Initialize()
 {
-    if (bInitialized) return;
+    if (bInitialized) { SC_EXIT(VoxelExit, "FBiomeRegistry::Initialize", "bInitialized"); return; }
     bInitialized = true;
     Biomes.Empty();
 
@@ -71,7 +72,7 @@ const FBiomeDef& FBiomeRegistry::Query(float T, float H, float V)
 {
     for (const FBiomeDef& B : Biomes)
         if (T >= B.TempMin && T < B.TempMax && H >= B.HumidMin && H < B.HumidMax && V >= B.VariantMin && V < B.VariantMax)
-            return B;
+            { SC_EXIT(VoxelExit, "FBiomeRegistry::Query", "T_B_TempMin_T_B_TempMax_H_B_HumidMin_H_B_HumidMax_V_B_Va"); return B; }
     return GetDefault();
 }
 
@@ -85,7 +86,7 @@ const FBiomeDef& FBiomeRegistry::GetOcean() { return OceanBiome; }
 
 const FBiomeDef& FBiomeRegistry::QueryAt(const FWorldNoise& Noise, int32 WX, int32 WZ)
 {
-    if (Noise.WaterDepth(WX, WZ) > 0) return OceanBiome;
+    if (Noise.WaterDepth(WX, WZ) > 0) { SC_EXIT(VoxelExit, "FBiomeRegistry::QueryAt", "Noise_WaterDepth_WX_WZ_0"); return OceanBiome; }
     const float X = (float)WX, Z = (float)WZ;
     return Query(Noise.Temperature(X, Z), Noise.Humidity(X, Z), Noise.Variant(X, Z));
 }

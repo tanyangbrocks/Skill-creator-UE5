@@ -1,4 +1,5 @@
 #include "UWeatherOverlayWidget.h"
+#include "DiagLog.h"
 #include "UWeatherSubsystem.h"
 #include "Engine/World.h"
 #include "Rendering/DrawElements.h"
@@ -21,7 +22,7 @@ void UWeatherOverlayWidget::NativeTick(const FGeometry& Geo, float Dt)
 {
     Super::NativeTick(Geo, Dt);
     UWeatherSubsystem* WS = GetWorld() ? GetWorld()->GetSubsystem<UWeatherSubsystem>() : nullptr;
-    if (!WS) return;
+    if (!WS) { SC_EXIT(RuntimeExit, "UWeatherOverlayWidget::NativeTick", "WS"); return; }
     if (!bBound) { bBound = true; WS->OnLightning.AddUObject(this, &UWeatherOverlayWidget::OnLightning); }
     Time += Dt;
     const Weather::FSample& S = WS->GetCurrent();
@@ -70,11 +71,11 @@ int32 UWeatherOverlayWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 {
     Layer = Super::NativePaint(Args, Geo, Cull, Out, Layer, Style, bParentEnabled);
     const FVector2D Size = Geo.GetLocalSize();
-    if (Size.X <= 1.f || Size.Y <= 1.f) return Layer;
+    if (Size.X <= 1.f || Size.Y <= 1.f) { SC_EXIT(RuntimeExit, "UWeatherOverlayWidget::NativePaint", "Size_X_1_f_Size_Y_1_f"); return Layer; }
     const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
     auto Fill = [&](FLinearColor C, int32 L)
     {
-        if (C.A <= 0.003f) return;
+        if (C.A <= 0.003f) { SC_EXIT(RuntimeExit, "UWeatherOverlayWidget::NativePaint", "C_A_0_003f"); return; }
         FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(), White, ESlateDrawEffect::None, C);
     };
     const int32 L0 = Layer + 1;

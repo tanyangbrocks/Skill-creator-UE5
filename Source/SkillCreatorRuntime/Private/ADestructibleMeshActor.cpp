@@ -1,4 +1,5 @@
 #include "ADestructibleMeshActor.h"
+#include "DiagLog.h"
 #include "Components/StaticMeshComponent.h"
 #include "FVoxelInjector.h"
 #include "VoxParser.h"
@@ -27,26 +28,25 @@ bool ADestructibleMeshActor::LoadCells(TArray<FVoxelCell>& OutCells) const
     if (VoxelAssetDirect && VoxelAssetDirect->Cells.Num() > 0)
     {
         OutCells = VoxelAssetDirect->Cells;
+        SC_EXIT(RuntimeExit, "ADestructibleMeshActor::LoadCells", "VoxelAssetDirect_VoxelAssetDirect_Cells_Num_0");
         return true;
     }
 
     // 主要路徑：runtime 讀 .vox 檔
-    if (VoxFilePath.IsEmpty()) return false;
+    if (VoxFilePath.IsEmpty()) { SC_EXIT(RuntimeExit, "ADestructibleMeshActor::LoadCells", "VoxFilePath_IsEmpty"); return false; }
 
     const FString FullPath = FPaths::ProjectContentDir() / VoxFilePath;
     TArray<uint8> Raw;
     if (!FFileHelper::LoadFileToArray(Raw, *FullPath))
     {
-        UE_LOG(LogTemp, Warning,
-               TEXT("ADestructibleMeshActor: 找不到 .vox 檔案：%s"), *FullPath);
+        SC_DIAG(DestructibleMeshActor, Warn, TEXT("ADestructibleMeshActor: 找不到 .vox 檔案：%s"), *FullPath);
         return false;
     }
 
     FIntVector BoundsMax;
     if (!VoxParser::Parse(Raw, OutCells, BoundsMax))
     {
-        UE_LOG(LogTemp, Warning,
-               TEXT("ADestructibleMeshActor: .vox 解析失敗：%s"), *FullPath);
+        SC_DIAG(DestructibleMeshActor, Warn, TEXT("ADestructibleMeshActor: .vox 解析失敗：%s"), *FullPath);
         return false;
     }
 
@@ -59,17 +59,17 @@ void ADestructibleMeshActor::TriggerDestruction(EDestroyReason Reason, float Int
     TArray<FVoxelCell> Cells;
     if (!LoadCells(Cells))
     {
-        UE_LOG(LogTemp, Warning,
-               TEXT("ADestructibleMeshActor '%s': 無體素資料，直接銷毀"),
+        SC_DIAG(DestructibleMeshActor, Warn, TEXT("ADestructibleMeshActor '%s': 無體素資料，直接銷毀"),
                *GetName());
         Destroy();
+        SC_EXIT(RuntimeExit, "ADestructibleMeshActor::TriggerDestruction", "LoadCells_Cells");
         return;
     }
 
     if (DisplayMesh) DisplayMesh->SetVisibility(false);
 
     AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld());
-    if (!VW) { Destroy(); return; }
+    if (!VW) { SC_EXIT(RuntimeExit, "ADestructibleMeshActor::TriggerDestruction", "VW"); Destroy(); return; }
 
     FTileWorld3D* World = VW->GetTileWorld();
     const int32   WorldH = VW->WorldHeight;

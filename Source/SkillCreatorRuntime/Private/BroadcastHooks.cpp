@@ -16,11 +16,11 @@ namespace
 bool BroadcastHooks::Send(const UObject* WorldContext, FName Id, const TMap<FString, FString>& Args)
 {
     UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
-    if (!W) return false;
+    if (!W) { SC_EXIT(RuntimeExit, "BroadcastHooks::Send", "W"); return false; }
     const Broadcast::FMessageDef* Def = Broadcast::Find(ToUtf8(Id.ToString()));
     if (!Def) { SC_DIAG(Broadcast, Warn, TEXT("找不到訊息 Id：%s"), *Id.ToString()); return false; }
     const double Now = W->GetTimeSeconds();
-    if (!GCooldown.Allow(Def->Id, Now, Def->Cooldown)) return false;
+    if (!GCooldown.Allow(Def->Id, Now, Def->Cooldown)) { SC_EXIT(RuntimeExit, "BroadcastHooks::Send", "GCooldown_Allow_Def_Id_Now_Def_Cooldown"); return false; }
 
     Broadcast::Args A;
     for (const TPair<FString, FString>& P : Args) A.emplace_back(ToUtf8(P.Key), ToUtf8(P.Value));
@@ -39,6 +39,7 @@ bool BroadcastHooks::Send(const UObject* WorldContext, FName Id, const TMap<FStr
         E.Category = FName(TEXT("speak"));
         const FVector Loc = E.Location;
         Activity::FEntityActionLog::Get().Emit(MoveTemp(E), Loc);
+        SC_EXIT(RuntimeExit, "BroadcastHooks::Send", "Def_Ch_Broadcast_Channel_Nearby");
         return true;
     }
     E.Channel = Def->Ch == Broadcast::Channel::World ? 2 : 1;

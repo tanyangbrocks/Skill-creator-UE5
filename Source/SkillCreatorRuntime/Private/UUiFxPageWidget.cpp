@@ -1,4 +1,5 @@
 #include "UUiFxPageWidget.h"
+#include "DiagLog.h"
 #include "Rendering/DrawElements.h"
 #include "UiEffectsParams.h"
 
@@ -48,7 +49,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
 {
     Layer = Super::NativePaint(Args, G, Cull, Out, Layer, Style, bParentEnabled);
     const FVector2f S = FVector2f(G.GetLocalSize());
-    if (S.X < 8.f || S.Y < 8.f) return Layer;
+    if (S.X < 8.f || S.Y < 8.f) { SC_EXIT(RuntimeExit, "UUiFxPageWidget::NativePaint", "S_X_8_f_S_Y_8_f"); return Layer; }
     ++Layer;
     const float Sx = S.X / float(Src.Z), Sy = S.Y / float(Src.W), Sc = FMath::Min(Sx, Sy);
     auto Map = [&](const FVector2f& P) { return FVector2f((P.X - float(Src.X)) * Sx, (P.Y - float(Src.Y)) * Sy); };
@@ -56,7 +57,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
     // 畫折線：寬度以原圖 px 計；不足 1 螢幕 px 時加粗到 1 並依比例降 alpha，維持總亮度
     auto Poly = [&](const TArray<FVector2f>& SrcPts, FLinearColor C, float WSrc)
     {
-        if (SrcPts.Num() < 2 || C.A <= 0.001f) return;
+        if (SrcPts.Num() < 2 || C.A <= 0.001f) { SC_EXIT(RuntimeExit, "UUiFxPageWidget::NativePaint", "SrcPts_Num_2_C_A_0_001f"); return; }
         TArray<FVector2f> Pts; Pts.Reserve(SrcPts.Num());
         for (const FVector2f& P : SrcPts) Pts.Add(Map(P));
         C.A = FMath::Min(1.f, C.A * kLineGain);
@@ -86,7 +87,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
     for (int32 pi = 0; pi < UiFx::GPolyCount; ++pi)
     {
         const UiFx::FPoly& P = UiFx::GPolys[pi];
-        if (P.Page != Page) continue;
+        if (P.Page != Page) { SC_EXIT(RuntimeExit, "UUiFxPageWidget::NativePaint", "P_Page_Page"); continue; }
         const float Ang = FMath::DegreesToRadians(P.SpinDegS * T);
         const float ca = FMath::Cos(Ang), sa = FMath::Sin(Ang);
         const FVector2f RC(P.Rect[0] + P.Rect[2] * 0.5f, P.Rect[1] + P.Rect[3] * 0.5f);
@@ -134,7 +135,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
     for (int32 mi = 0; mi < UiFx::GMeshCount; ++mi)
     {
         const UiFx::FMesh& M = UiFx::GMeshes[mi];
-        if (M.Page != Page) continue;
+        if (M.Page != Page) { SC_EXIT(RuntimeExit, "UUiFxPageWidget::NativePaint", "M_Page_Page"); continue; }
         const FVector2f RC(M.Rect[0] + M.Rect[2] * 0.5f, M.Rect[1] + M.Rect[3] * 0.5f);
         const float Roll = M.RollPeriod > 0.f ? M.RollAmp * FMath::Sin(2.f * PI * T / M.RollPeriod) : 0.f;
         float Xmin = 1e9f, Ymin = 1e9f, Xmax = -1e9f, Ymax = -1e9f;
@@ -206,7 +207,7 @@ int32 UUiFxPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
     for (int32 i = 0; i < NStar; ++i)
     {
         const UiFx::FStar& St = Stars[i];
-        if (St.X < Src.X || St.X > Src.X + Src.Z || St.Y < Src.Y || St.Y > Src.Y + Src.W) continue;
+        if (St.X < Src.X || St.X > Src.X + Src.Z || St.Y < Src.Y || St.Y > Src.Y + Src.W) { SC_EXIT(RuntimeExit, "UUiFxPageWidget::NativePaint", "St_X_Src_X_St_X_Src_X_Src_Z_St_Y_Src_Y_St_Y_Src_Y_Src_W"); continue; }
         const float a = FMath::Lerp(UiFx::GStarAlphaMin, UiFx::GStarAlphaMax, 0.5f + 0.5f * FMath::Sin(2.f * PI * T / St.Period + St.Phase));
         Dot(FVector2f(St.X, St.Y), Srgb(St.R, St.G, St.B, a), St.Radius);
     }

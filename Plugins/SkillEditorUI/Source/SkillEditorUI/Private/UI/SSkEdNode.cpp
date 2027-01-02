@@ -1,4 +1,5 @@
 #include "SkillChant.h"
+#include "DiagLog.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Input/SButton.h"
 #include "UI/SSkEdNode.h"
@@ -45,16 +46,16 @@ namespace
 	// 原型 --g：節點的主題色
 	uint32 BaseGlow(const SkEd::Node& N)
 	{
-		if (N.Kind == "Energy") return 0x5AA8FF;
-		if (N.Kind == "Define") return 0xB07AFF;
+		if (N.Kind == "Energy") { SC_EXIT(SkEdExit, "檔案", "N_Kind_Energy"); return 0x5AA8FF; }
+		if (N.Kind == "Define") { SC_EXIT(SkEdExit, "檔案", "N_Kind_Define"); return 0xB07AFF; }
 		const std::string& S = N.Structure;
-		if (S == "If") return 0x78BEFF;
-		if (S == "Repeat") return 0x6EE6A0;
-		if (S == "Branch") return 0xFFA564;
-		if (S == "Execute") return 0xFF6E50;
-		if (S == "Choice") return 0xD796FF;
-		if (S == "Require") return 0xFFCD5A;
-		if (S == "Modify") return 0xB78CFF;
+		if (S == "If") { SC_EXIT(SkEdExit, "檔案", "S_If"); return 0x78BEFF; }
+		if (S == "Repeat") { SC_EXIT(SkEdExit, "檔案", "S_Repeat"); return 0x6EE6A0; }
+		if (S == "Branch") { SC_EXIT(SkEdExit, "檔案", "S_Branch"); return 0xFFA564; }
+		if (S == "Execute") { SC_EXIT(SkEdExit, "檔案", "S_Execute"); return 0xFF6E50; }
+		if (S == "Choice") { SC_EXIT(SkEdExit, "檔案", "S_Choice"); return 0xD796FF; }
+		if (S == "Require") { SC_EXIT(SkEdExit, "檔案", "S_Require"); return 0xFFCD5A; }
+		if (S == "Modify") { SC_EXIT(SkEdExit, "檔案", "S_Modify"); return 0xB78CFF; }
 		return 0x96BEFF;
 	}
 
@@ -66,13 +67,13 @@ namespace
 
 	const TCHAR* CatGlyph(const std::string& ModId)
 	{
-		if (ModId.rfind("white_", 0) == 0) return TEXT("⚔");
-		if (ModId.rfind("orange_", 0) == 0) return TEXT("⛓");
-		if (ModId.rfind("blue_", 0) == 0) return TEXT("⚙");
-		if (ModId.rfind("attach_buff", 0) == 0) return TEXT("❦");   // 輔助
-		if (ModId.rfind("red_", 0) == 0 || ModId.rfind("attach_", 0) == 0) return TEXT("☠");
-		if (ModId.rfind("green_", 0) == 0) return TEXT("❦");
-		if (ModId.rfind("purple_", 0) == 0) return TEXT("✦");
+		if (ModId.rfind("white_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_white__0_0"); return TEXT("⚔"); }
+		if (ModId.rfind("orange_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_orange__0_0"); return TEXT("⛓"); }
+		if (ModId.rfind("blue_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_blue__0_0"); return TEXT("⚙"); }
+		if (ModId.rfind("attach_buff", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_attach_buff_0_0"); return TEXT("❦"); }
+		if (ModId.rfind("red_", 0) == 0 || ModId.rfind("attach_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_red__0_0_ModId_rfind_attach__0_0"); return TEXT("☠"); }
+		if (ModId.rfind("green_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_green__0_0"); return TEXT("❦"); }
+		if (ModId.rfind("purple_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_purple__0_0"); return TEXT("✦"); }
 		return TEXT("⚠");
 	}
 
@@ -104,8 +105,8 @@ void SSkEdNode::Construct(const FArguments& InArgs)
 		.Key_Lambda([this]() -> FString
 		{
 			const SkEd::Node* Nn = Doc->Graph.FindNode(NodeId);
-			if (!Nn) return FString();
-			if (Nn->Kind == "Energy") return Nn->Mana.empty() ? FString(TEXT("emb:Energy")) : FString(TEXT("mana:")) + Str(Nn->Mana.front());
+			if (!Nn) { SC_EXIT(SkEdExit, "SSkEdNode::Construct", "Nn"); return FString(); }
+			if (Nn->Kind == "Energy") { SC_EXIT(SkEdExit, "SSkEdNode::Construct", "Nn_Kind_Energy"); return Nn->Mana.empty() ? FString(TEXT("emb:Energy")) : FString(TEXT("mana:")) + Str(Nn->Mana.front()); }
 			return FString(TEXT("emb:")) + Str(Nn->Kind == "Define" ? std::string("Define") : Nn->Structure);
 		})
 		.Size(46.f).RingWidth(3.f).Outer(0x0B1640).bGlowHover(bEnergy)
@@ -205,14 +206,17 @@ uint32 SSkEdNode::GlowRgb() const
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::GlowRgb", "N");
 		return 0x96BEFF;
 	}
 	if (Doc->BadCache.count(NodeId) > 0)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::GlowRgb", "Doc_BadCache_count_NodeId_0");
 		return 0xEF6A6A;   // 原型 .node.bad：--g 換成錯誤紅，光暈、標題列、編輯盒邊一起變紅
 	}
 	if (N->Kind == "Energy" && !N->Mana.empty())
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::GlowRgb", "N_Kind_N_Mana_empty");
 		return SkEd::Style::ManaColor(N->Mana.front());
 	}
 	return BaseGlow(*N);
@@ -228,6 +232,7 @@ FString SSkEdNode::Signature() const
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::Signature", "N");
 		return FString();
 	}
 	FString S = FString::Printf(TEXT("%s|%s|%s|%s|%s|%d|%d|L%d|F%s|"), *Str(N->Kind), *Str(N->Structure), *Str(N->Name), *Str(N->Trigger), *Str(N->Mode), N->Count, N->Arms, Doc->PlayerLevel, *Str(Doc->Graph.Form));
@@ -260,6 +265,7 @@ void SSkEdNode::UpdateEffects(double Now)
 {
 	if (!EmblemWidget.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::UpdateEffects", "EmblemWidget_IsValid");
 		return;
 	}
 	if (const SkEd::Node* Cur = Doc->Graph.FindNode(NodeId))
@@ -357,6 +363,7 @@ bool SSkEdNode::AcceptsEngraving(bool bAction) const
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::AcceptsEngraving", "N");
 		return false;
 	}
 	// 修飾刻印大類別可放進所有圖騰（2026-12-28 使用者更正）；沒有動作可修飾的圖騰上會灰顯（不計點、不生效）。定義圖騰沒有刻印盒。
@@ -407,6 +414,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "N");
 		return SNullWidget::NullWidget;
 	}
 	TSharedPtr<FSkEdDocument> D = Doc;
@@ -423,6 +431,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 
 	if (N->Kind == "Energy")
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "N_Kind");
 		return MakeEnergyBody();
 	}
 	if (N->Kind == "Define")
@@ -437,6 +446,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 					const std::vector<std::string> Calls = SkEd::CallNames(D->Graph);
 					if (Calls.empty() && N->Name.empty())
 					{
+						SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "Calls_empty_N_Name_empty");
 						return SNew(STextBlock).Text(FText::FromString(TEXT("尚無呼叫（先在動作上掛〔呼叫此容器〕，或放〔呼叫〕並輸入名字）"))).Font(Font(11)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)));
 					}
 					TArray<FSkEdPickItem> Items;
@@ -456,6 +466,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 	TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
 	if (S == "Execute")
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S");
 		return MakeExecuteBox();
 	}
 	if (S == "If")
@@ -476,6 +487,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 					.OnPick(SSkEdIconSelect::FOnPick::CreateLambda([Mut](const FString& Val) { Mut([Val](SkEd::Node& T) { T.Trigger = SkEd::ToStd(Val); }); }))
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Slot('b')];
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S");
 		return MakeBox(H);
 	}
 	if (S == "Repeat")
@@ -524,6 +536,7 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 			H->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)[Slot(bNearby ? 'n' : 'b')];
 			V->AddSlot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)[H];
 		}
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S");
 		return MakeBox(V);
 	}
 	if (S == "Branch" || S == "Choice")
@@ -555,14 +568,17 @@ TSharedRef<SWidget> SSkEdNode::BuildBodyCore()
 						else { ++D->Revision; D->Touch(); }   // 還原輸入框顯示
 					}))
 			];
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S_S");
 		return MakeBox(H);
 	}
 	if (S == "Require")
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S");
 		return MakeBox(Slot('b'));
 	}
 	if (S == "Modify")
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::BuildBodyCore", "S");
 		return MakeModifyBody();
 	}
 	return SNullWidget::NullWidget;
@@ -663,6 +679,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 	const auto It = Doc->Graph.Contents.find(NodeId);
 	if (It == Doc->Graph.Contents.end())
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::MakeModChip", "It_Doc_Graph_Contents_end");
 		return SNullWidget::NullWidget;
 	}
 	const SkEd::Content& C = It->second;
@@ -671,6 +688,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 	else if (ActionIndex < static_cast<int32>(C.Actions.size())) List = &C.Actions[static_cast<size_t>(ActionIndex)].Mods;
 	if (!List || ModIndex < 0 || ModIndex >= static_cast<int32>(List->size()))
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::MakeModChip", "List_ModIndex_0_ModIndex_static_cast_int32_List_size");
 		return SNullWidget::NullWidget;
 	}
 	const SkEd::Mod& M = (*List)[static_cast<size_t>(ModIndex)];
@@ -694,7 +712,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 	auto Edit = [D, Id, ActionIndex, ModIndex](TFunction<void(SkEd::Mod&)> Fn)
 	{
 		const auto Found = D->Graph.Contents.find(Id);
-		if (Found == D->Graph.Contents.end()) return;
+		if (Found == D->Graph.Contents.end()) { SC_EXIT(SkEdExit, "SSkEdNode::MakeModChip", "Found_D_Graph_Contents_end"); return; }
 		SkEd::Content& Cc = Found->second;
 		std::vector<SkEd::Mod>* L = ActionIndex < 0 ? &Cc.Mods : (ActionIndex < static_cast<int32>(Cc.Actions.size()) ? &Cc.Actions[static_cast<size_t>(ActionIndex)].Mods : nullptr);
 		if (L && ModIndex >= 0 && ModIndex < static_cast<int32>(L->size())) { Fn((*L)[static_cast<size_t>(ModIndex)]); D->Commit(); }
@@ -781,7 +799,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 												.OnClicked_Lambda([Pending, ErrorText, Mode, Edit, WeakAnchor]()
 												{
 													FString Reason;
-													if (!SkillChant::Validate(Mode, *Pending, Reason)) { *ErrorText = Reason; return FReply::Handled(); }   // 儲存時判定：唸不出來就告訴玩家
+													if (!SkillChant::Validate(Mode, *Pending, Reason)) { SC_EXIT(SkEdExit, "SSkEdNode::MakeModChip", "SkillChant_Validate_Mode_Pending_Reason"); *ErrorText = Reason; return FReply::Handled(); }
 													const FString Text = Pending->TrimStartAndEnd();
 													const int32 Pts = SkillChant::PointsFor(Mode, Text);
 													Edit([Text, Pts](SkEd::Mod& Mm) { Mm.Text = SkEd::ToStd(Text); Mm.Points = Pts; });
@@ -809,7 +827,7 @@ TSharedRef<SWidget> SSkEdNode::MakeModChip(int32 ActionIndex, int32 ModIndex, bo
 		// 多參數刻印（docs/plan-multi-param-engraving.md）：依目錄宣告的參數自動畫出選單與輸入框；ShowWhen 不成立的參數不畫
 		for (const SkEd::CatalogParam& P : Def->Params)
 		{
-			if (!SkEd::ParamActive(*Def, M, P)) continue;
+			if (!SkEd::ParamActive(*Def, M, P)) { SC_EXIT(SkEdExit, "SSkEdNode::MakeModChip", "SkEd_ParamActive_Def_M_P"); continue; }
 			const std::string Key = P.Key;
 			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(2.f, 0.f, 2.f, 0.f)
 				[SNew(STextBlock).Text(FText::FromString(Str(P.Label))).Font(Font(10)).ColorAndOpacity(FSlateColor(Rgb(0xB9C8EC)))];
@@ -954,12 +972,14 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 	const auto It = Doc->Graph.Contents.find(NodeId);
 	if (It == Doc->Graph.Contents.end() || Ai < 0 || Ai >= static_cast<int32>(It->second.Actions.size()))
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::MakeActionBlock", "It_Doc_Graph_Contents_end_Ai_0_Ai_static_cast_int32_It_s");
 		return SNullWidget::NullWidget;
 	}
 	const SkEd::Act& A = It->second.Actions[static_cast<size_t>(Ai)];
 	const SkEd::CatalogAction* Def = Doc->Catalog.FindAction(A.Id);
 	if (!Def)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::MakeActionBlock", "Def");
 		return SNullWidget::NullWidget;
 	}
 	TSharedPtr<FSkEdDocument> D = Doc;
@@ -1083,6 +1103,7 @@ TSharedRef<SWidget> SSkEdNode::MakeActionBlock(int32 Ai, int32& InOutFlat)
 			{
 				if (Used.count({ X, Y }) > 0)
 				{
+					SC_EXIT(SkEdExit, "SSkEdNode::MakeActionBlock", "Used_count_X_Y_0");
 					continue;
 				}
 				const int Gx = X, Gy = Y;
@@ -1113,23 +1134,24 @@ void SSkEdNode::DropModOnCell(const FSkEdDragOp& Op, int32 ActionIndex, int32 Gx
 	else if (Op.DragType == FSkEdDragOp::EType::Floating)
 	{
 		SkEd::Floating* F = SkEd::FindFloating(G, Op.FloatId);
-		if (!F || F->Type != 'm') { return; }
+		if (!F || F->Type != 'm') { SC_EXIT(SkEdExit, "SSkEdNode::DropModOnCell", "F_F_Type_m"); return; }
 		Moved = F->Modifier;
 		SkEd::RemoveFloating(G, Op.FloatId);
 	}
 	else if (Op.DragType == FSkEdDragOp::EType::PlacedMod)
 	{
 		const auto Src = G.Contents.find(Op.NodeId);
-		if (Src == G.Contents.end()) { return; }
+		if (Src == G.Contents.end()) { SC_EXIT(SkEdExit, "SSkEdNode::DropModOnCell", "Src_G_Contents_end"); return; }
 		SkEd::Content& Sc = Src->second;
 		std::vector<SkEd::Mod>* L = Op.ActionIndex < 0 ? &Sc.Mods : (Op.ActionIndex < static_cast<int32>(Sc.Actions.size()) ? &Sc.Actions[static_cast<size_t>(Op.ActionIndex)].Mods : nullptr);
-		if (!L || Op.ModIndex < 0 || Op.ModIndex >= static_cast<int32>(L->size())) { return; }
+		if (!L || Op.ModIndex < 0 || Op.ModIndex >= static_cast<int32>(L->size())) { SC_EXIT(SkEdExit, "SSkEdNode::DropModOnCell", "L_Op_ModIndex_0_Op_ModIndex_static_cast_int32_L_size"); return; }
 		Moved = (*L)[static_cast<size_t>(Op.ModIndex)];
 		SkEd::RemoveModAt(G, Op.NodeId, Op.ActionIndex, Op.ModIndex);
 		// 同一個動作內搬移：移除後動作的索引沒變，格子重新判斷
 	}
 	else
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::DropModOnCell", "else");
 		return;
 	}
 	const SkEd::OpResult R = SkEd::PlaceModInCell(G, NodeId, ActionIndex, Moved, Gx, Gy);
@@ -1222,6 +1244,7 @@ bool SSkEdNode::GapAt(const FVector2D& ScreenPos, bool bAction, int32& OutFlatIn
 {
 	if (!AcceptsEngraving(bAction) || !ExBox.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::GapAt", "AcceptsEngraving_bAction_ExBox_IsValid");
 		return false;
 	}
 	const FGeometry BoxGeo = ExBox->GetCachedGeometry();
@@ -1245,6 +1268,7 @@ bool SSkEdNode::GapAt(const FVector2D& ScreenPos, bool bAction, int32& OutFlatIn
 	if (Rows.Num() == 0)
 	{
 		Consider(BoxPos.Y + BoxSize.Y - 6.0 * Scale, FlatTotal);
+		SC_EXIT(SkEdExit, "SSkEdNode::GapAt", "Rows_Num_0");
 		return bFound;
 	}
 	double LastBottom = BoxPos.Y;
@@ -1253,6 +1277,7 @@ bool SSkEdNode::GapAt(const FVector2D& ScreenPos, bool bAction, int32& OutFlatIn
 		const TSharedPtr<SWidget> W = Row.Widget.Pin();
 		if (!W.IsValid())
 		{
+			SC_EXIT(SkEdExit, "SSkEdNode::GapAt", "W_IsValid");
 			continue;
 		}
 		const FGeometry G = W->GetCachedGeometry();
@@ -1274,6 +1299,7 @@ int32 SSkEdNode::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 	const SkEd::Node* N = Doc->Graph.FindNode(NodeId);
 	if (!N)
 	{
+		SC_EXIT(SkEdExit, "SSkEdNode::OnPaint", "N");
 		return LayerId;
 	}
 	const ESlateDrawEffect Effect = ShouldBeEnabled(bParentEnabled) ? ESlateDrawEffect::None : ESlateDrawEffect::DisabledEffect;

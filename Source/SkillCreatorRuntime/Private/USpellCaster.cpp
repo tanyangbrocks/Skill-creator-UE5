@@ -1,4 +1,5 @@
 #include "USpellCaster.h"
+#include "SpellActionRoute.h"
 #include "StutterNote.h"
 #include "TerrainFracture.h"
 #include "FCombatResolver.h"
@@ -101,14 +102,14 @@ void USpellCaster::BeginPlay()
         FSpellLoadout& L = SpellGroups.GetActiveLoadout();
         for (const FSpellArray& Spell : L.Slots)
         {
-            if (FName(*Spell.Name) != SpellName) continue;
-            if (!Spell.Blocks.IsValid() || Spell.Blocks->IsEmpty()) return nullptr;
+            if (FName(*Spell.Name) != SpellName) { SC_EXIT(SpellExit, "USpellCaster::BeginPlay", "FName_Spell_Name_SpellName"); continue; }
+            if (!Spell.Blocks.IsValid() || Spell.Blocks->IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::BeginPlay", false, "Spell_Blocks_IsValid_Spell_Blocks_IsEmpty", TEXT("")); return nullptr; }
 
             TMap<FName, FName> TotemSlotMap;
             for (int32 i = 0; i < Spell.Slots.Num(); ++i)
             {
                 const FSpellSlot& S = Spell.Slots[i];
-                if (S.IsEmpty()) continue;
+                if (S.IsEmpty()) { SC_EXIT(SpellExit, "USpellCaster::BeginPlay", "S_IsEmpty"); continue; }
                 FName Key = S.Name.IsNone()
                     ? FName(*FString::Printf(TEXT("slot_%d"), i))
                     : S.Name;
@@ -116,7 +117,7 @@ void USpellCaster::BeginPlay()
                     TotemSlotMap.Add(S.TotemId, Key);
             }
             TArray<FInstruction> Code = FSpellCompiler::Compile(*Spell.Blocks, TotemSlotMap);
-            if (Code.IsEmpty()) return nullptr;
+            if (Code.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::BeginPlay", false, "Code_IsEmpty", TEXT("")); return nullptr; }
             return BuildContext(Spell, Code);
         }
         return nullptr;
@@ -138,7 +139,7 @@ void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius
         SC_DIAG(TerrainDiag, Info, TEXT("GatedBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 形式=%s 力道=%.1f 有PhenomenonSubsystem=%d｜中心與六鄰材質=%s"),
             M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, *Form.ToString(), Force, Ph ? 1 : 0, *Around);
     }
-    if (!Ph) return;
+    if (!Ph) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::GatedBlast", false, "Ph", TEXT("")); return; }
     if (M.ExplosionTier > 0)
     {
         using T = Phenomenon::EExplosionTier;
@@ -155,14 +156,20 @@ ASkillCreatorCharacter* USpellCaster::GetOwnerCharacter() const
 
 ISpellCasterHost* USpellCaster::GetHost() const
 {
-    if (HostPtr) return HostPtr;
+    if (HostPtr) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::GetHost", false, "HostPtr", TEXT("")); return HostPtr; }
     return GetOwnerCharacter();   // 玩家：owner 本身實作 ISpellCasterHost
+}
+
+// 舊式投射物容器：容器是投射物、而且沒有編出任何指令（NPC 範本技能沒有積木）。有指令的技能一律走虛擬機。
+static bool UsesLegacyProjectileContainer(const FSpellArray& Spell, const TArray<FInstruction>& Code)
+{
+    return Spell.Container == EContainerType::Projectile && Code.Num() == 0;
 }
 
 bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>& Code)
 {
-    if (CooldownRemaining > 0.f) return false;
-    if (DeclareRemaining > 0.f) return false;   // 沒加入連鎖、自己蓄力的宣告窗口（超出連鎖範圍時）中不能再放別的技能
+    if (CooldownRemaining > 0.f) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "CooldownRemaining_0_f", TEXT("")); return false; }
+    if (DeclareRemaining > 0.f) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "DeclareRemaining_0_f", TEXT("")); return false; }
 
     ISpellCasterHost* Host = GetHost();
     if (!Host || !Host->HostCombatant().IsAlive())
@@ -187,6 +194,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     if (St.Cfg.bQuickCancel && !St.Stage.IsActive() && Runner.CountByTag(St.Tag) > 0)
     {
         Runner.PruneByTag(St.Tag, /*bRefund=*/false);
+        SC_EXIT(SpellExit, "USpellCaster::TryCast", "St_Cfg_bQuickCancel_St_Stage_IsActive_Runner_CountByTag_");
         return true;
     }
     // 開關切換（只有被動技能）：開著時再按一次就關閉（不退 MP）；關著時往下走＝開啟
@@ -194,15 +202,16 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     {
         Runner.PruneByTag(St.Tag, /*bRefund=*/false);
         St.bToggledOn = false;
+        SC_EXIT(SpellExit, "USpellCaster::TryCast", "St_Cfg_bToggle_Runner_CountByTag_St_Tag_0");
         return true;
     }
     // 新的一串（不是接著上一段）：有次數儲存的技能要有次數才能開始；有集氣的要集滿
     const bool bNewSession = !St.Stage.IsActive();
-    if (bNewSession && St.GatherPct >= 0.f && St.GatherPct < 1.f) return false;
-    if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) return false;
+    if (bNewSession && St.GatherPct >= 0.f && St.GatherPct < 1.f) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "bNewSession_St_GatherPct_0_f_St_GatherPct_1_f", TEXT("")); return false; }
+    if (bNewSession && St.UsesCharges() && !St.Charges.HasCharge()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "bNewSession_St_UsesCharges_St_Charges_HasCharge", TEXT("")); return false; }
 
     // 詠唱進行中：不能同時放別的技能
-    if (ChantWidget.IsValid()) return false;
+    if (ChantWidget.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "ChantWidget_IsValid", TEXT("")); return false; }
     TArray<FChantReq> GateChants;
     // 發聲詠唱需要語音辨識引擎（階段 B 才接），沒有就不能放（還沒扣 MP）；輸入詠唱則是執行到刻印才問（VM 的 ChantWait）
     if (bNewSession && IsPlayerCaster())
@@ -211,6 +220,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         if (!GateChants.IsEmpty() && EmotionHooks::Mods(GetOwner()).bCannotChant)   // 暴怒時無法詠唱（情緒修飾）；還沒扣 MP
         {
             UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("怒火攻心，沒辦法靜下心詠唱"));
+            SC_EXIT(SpellExit, "USpellCaster::TryCast", "GateChants_IsEmpty_EmotionHooks_Mods_GetOwner_bCannotCha");
             return false;
         }
         for (const FChantReq& C : GateChants)
@@ -221,6 +231,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 if (!Speech || !Speech->IsVoiceAvailable(Why))
                 {
                     UChantInputWidget::ShowNotice(GetOwnerPlayerController(), Why.IsEmpty() ? FString(TEXT("這台電腦還不能發聲詠唱")) : Why);
+                    SC_EXIT(SpellExit, "USpellCaster::TryCast", "Speech_Speech_IsVoiceAvailable_Why");
                     return false;   // 還沒扣 MP
                 }
             }
@@ -250,6 +261,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                     {
                         SC_DIAG(Guard, Info, TEXT("%s 放不出「%s」：使用條件不符"), *GetNameSafe(Host->HostActor()), *Spell.Name);
                         if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("使用條件不符"));
+                        SC_EXIT(SpellExit, "USpellCaster::TryCast", "FExecutionLoop_EvaluateGuard_GuardCtx");
                         return false;   // 還沒扣 MP
                     }
     // 被〔技能無效化：對方的下一次攻擊〕盯上：下一次會造成傷害的技能直接失敗（不扣 MP、短冷卻）
@@ -259,6 +271,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
         SC_DIAG(Chain, Info, TEXT("%s 的「%s」被無效化（下一次攻擊）"), *GetNameSafe(Host->HostActor()), *Spell.Name);
         if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("你的攻擊被無效化了"));
+        SC_EXIT(SpellExit, "USpellCaster::TryCast", "bNewSession_NextAttackNegateLeft_0_f_SpellDealsDamage_Sp");
         return false;
     }
     // 持續封鎖（領域修飾，設計稿 §11.3）：人在別人的封鎖領域裡、技能的元素或法則被封鎖、技能優先級不高於領域，就放不出來（還沒扣 MP、不進連鎖）。只擋新的發動
@@ -269,6 +282,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         {
             SC_DIAG(Zone, Info, TEXT("%s 放不出「%s」：%s"), *GetNameSafe(Host->HostActor()), *Spell.Name, *BlockWhy);
             if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), BlockWhy);
+            SC_EXIT(SpellExit, "USpellCaster::TryCast", "IsBlockedByZone_Spell_BlockWhy");
             return false;
         }
     }
@@ -356,7 +370,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 if (USpellCaster* Self = WeakThis.Get())
                     SC_DIAG(Chain, Info, TEXT("%s 的「%s」%s，沒有結算（MP 不退）"), *GetNameSafe(Self->GetOwner()), *SpellCopy->Name, bSuppressed ? TEXT("被更高優先級的能力壓制") : TEXT("被無效化或打斷"));
             };
-            if (Chain->Declare(Host->HostActor(), MoveTemp(L)) != INDEX_NONE) return true;
+            if (Chain->Declare(Host->HostActor(), MoveTemp(L)) != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "Chain_Declare_Host_HostActor_MoveTemp_L_INDEX_NONE", TEXT("")); return true; }
             SC_DIAG(Chain, Warn, TEXT("宣告被拒（已扣 MP）：%s"), *Spell.Name);
             return true;
         }
@@ -373,12 +387,13 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
             Window->OnFinished = [WeakThis, SpellCopy, CodeCopy, ChantCopy, StageNo, TotalMpCost]()
             {
                 USpellCaster* Self = WeakThis.Get();
-                if (!Self) return;
+                if (!Self) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCast", false, "Self", TEXT("")); return; }
                 Self->DeclareRemaining = 0.f;
                 Self->FinishCast(*SpellCopy, *CodeCopy, StageNo, TotalMpCost, *ChantCopy);
             };
             DeclareRemaining = Window_Sec;
             Runner.Submit(MoveTemp(Window), 0.f);
+            SC_EXIT(SpellExit, "USpellCaster::TryCast", "TUniquePtr_FExecutionContext_Window_BuildContext_Spell_W");
             return true;
         }
     }
@@ -421,7 +436,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
                     const FGridPos MyPos = Me.GetPosition();
                     for (ICombatant* C : BReg->GetAllAlive())
                     {
-                        if (!C || C == &Me || Me.IsHostileTo(*C)) continue;
+                        if (!C || C == &Me || Me.IsHostileTo(*C)) { SC_EXIT(SpellExit, "USpellCaster::FinishCast", "C_C_Me_Me_IsHostileTo_C"); continue; }
                         const float Dx = float(C->GetPosition().X - MyPos.X), Dz = float(C->GetPosition().Z - MyPos.Z);
                         if (Dx * Dx + Dz * Dz <= RTiles * RTiles) BuffFactory::ApplyTo(*C, &Me, B.Status, B.Sec);
                     }
@@ -471,7 +486,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
     }
     // 投射物容器不經過虛擬機：有詠唱刻印時，先跑一個只含詠唱的小執行，問完才放出投射物（2026-12-27）。
     // 其他容器的詠唱刻印在虛擬機裡「執行到刻印的位置」才問。
-    if (StageNo == 1 && Spell.Container == EContainerType::Projectile && GateChants.Num() > 0)
+    if (StageNo == 1 && UsesLegacyProjectileContainer(Spell, Code) && GateChants.Num() > 0)
     {
         TArray<TUniquePtr<FBlockNode>> GateBlocks;
         for (const FChantReq& C : GateChants)
@@ -495,6 +510,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
                 if (USpellCaster* Self = WeakThis.Get()) Self->ExecuteCastEffects(*SpellCopy, *CodeCopy, StageNo, TotalMpCost);
             };
             Runner.Submit(MoveTemp(Gate), 0.f);
+            SC_EXIT(SpellExit, "USpellCaster::FinishCast", "TUniquePtr_FExecutionContext_Gate_BuildContext_Spell_Gat");
             return true;
         }
     }
@@ -505,7 +521,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
 {
     const bool bDiag = IsPlayerCaster();   // 只記玩家（NPC 不洗版）
     ISpellCasterHost* Host = GetHost();
-    if (!Host) return false;
+    if (!Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteCastEffects", false, "Host", TEXT("")); return false; }
     if (StageNo < 2) ActivityHooks::Emit(GetOwner(), TEXT("cast_skill"), nullptr, FName(*Spell.Name));   // 實體行為事件：放技能（第一段才記）
     // ── 後段（第 2 段起）：另開執行，跑標了該段的定義圖騰 ──
     if (StageNo >= 2)
@@ -517,8 +533,9 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
         return true;
     }
 
-    // ── 投射物類型：生成 ASpellProjectile ────────────────────────────
-    if (Spell.Container == EContainerType::Projectile)
+    // ── 投射物容器（舊路徑，只給沒有積木、沒編出指令的技能，例如 NPC 範本）：生成 ASpellProjectile ──
+    // 有指令的技能（玩家節點圖）一律走虛擬機：投射物是其中一個動作（ExecuteProjectileTotem），其他圖騰照常執行（2027-01-02，docs/plan-技能施放系統性修復.md）
+    if (UsesLegacyProjectileContainer(Spell, Code))
     {
         ASpellProjectile* Proj = GetWorld()->SpawnActor<ASpellProjectile>();
         if (Proj)
@@ -547,7 +564,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
             for (const FName& K : Spell.GetUsedManaTypes()) { ManaKey = K; break; }
             Proj->OnHitEnemy = [WeakThis, Dmg, Elem, ManaKey, CMods](ICombatant* Enemy, FGridPos HitPos)
             {
-                if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) return;
+                if (!WeakThis.IsValid() || !Enemy || !Enemy->IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteCastEffects", false, "WeakThis_IsValid_Enemy_Enemy_IsAlive", TEXT("")); return; }
                 float HpBefore = Enemy->GetHp();
                 // 走傷害管線（防禦、克制、抗性、命中閃避、暴擊、狀態修飾）；統計用實際扣掉的血量
                 const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
@@ -588,6 +605,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
                 }
             };
         }
+        SC_EXIT(SpellExit, "USpellCaster::ExecuteCastEffects", "Spell_Container_EContainerType_Projectile");
         return true;
     }
 
@@ -595,6 +613,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
     if (Spell.Container == EContainerType::Contact)
     {
         ExecuteContactHit(Spell, Code);
+        SC_EXIT(SpellExit, "USpellCaster::ExecuteCastEffects", "Spell_Container_EContainerType_Contact");
         return true;
     }
 
@@ -649,22 +668,22 @@ void USpellCaster::SkillKeysForSlot(int32 Slot, TArray<FKey>& Out)
 
 APlayerController* USpellCaster::GetOwnerPlayerController() const
 {
-    if (const APawn* Pawn = Cast<APawn>(GetOwner())) return Cast<APlayerController>(Pawn->GetController());
+    if (const APawn* Pawn = Cast<APawn>(GetOwner())) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::GetOwnerPlayerController", false, "const_APawn_Pawn_Cast_APawn_GetOwner", TEXT("")); return Cast<APlayerController>(Pawn->GetController()); }
     return GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 }
 
 void USpellCaster::PollChant()
 {
-    if (ChantWidget.IsValid()) return;   // 已經有一個在問
+    if (ChantWidget.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::PollChant", false, "ChantWidget_IsValid", TEXT("")); return; }
     FSpellRunner::FChantRequest Req;
-    if (!Runner.PopChantRequest(Req)) return;
+    if (!Runner.PopChantRequest(Req)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::PollChant", false, "Runner_PopChantRequest_Req", TEXT("")); return; }
     TArray<FKey> Keys;
     SkillKeysForSlot(LastCastSlotIndex, Keys);
     TWeakObjectPtr<USpellCaster> WeakThis(this);
     auto Done = [WeakThis](bool bSuccess)
     {
         USpellCaster* Self = WeakThis.Get();
-        if (!Self) return;
+        if (!Self) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::PollChant", false, "Self", TEXT("")); return; }
         Self->ChantWidget.Reset();
         if (ISpellCasterHost* CH = Self->GetHost()) CH->HostOnChant(false, bSuccess);
         if (const UWorld* W = Self->GetWorld()) Self->LastChantEndTime = W->GetTimeSeconds();
@@ -679,6 +698,7 @@ void USpellCaster::PollChant()
         {
             UChantInputWidget::ShowNotice(GetOwnerPlayerController(), Why.IsEmpty() ? FString(TEXT("語音不能用了，詠唱取消")) : Why);
             Runner.ResolveChant(false);
+            SC_EXIT(SpellExit, "USpellCaster::PollChant", "Speech_Speech_IsVoiceAvailable_Why");
             return;
         }
         W = UChantInputWidget::OpenVoice(GetOwnerPlayerController(), TEXT("詠唱：請唸出咒語"), Req.Text, Keys, Done);
@@ -713,7 +733,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
 {
     StutterNote::Event(TEXT("施法"));
     // 詠唱視窗剛結束（通過或取消）：切回遊戲輸入時還按著的鍵會被當成新的按下，不能因此又開一次詠唱
-    if (ChantWidget.IsValid()) return;
+    if (ChantWidget.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCastSlot", false, "ChantWidget_IsValid", TEXT("")); return; }
     if (const UWorld* W0 = GetWorld())
     {
         if (W0->GetTimeSeconds() - LastChantEndTime < 0.5)
@@ -723,7 +743,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
         }
     }
     FSpellLoadout& L = SpellGroups.GetActiveLoadout();
-    if (!L.Slots.IsValidIndex(SlotIndex)) return;
+    if (!L.Slots.IsValidIndex(SlotIndex)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TryCastSlot", false, "L_Slots_IsValidIndex_SlotIndex", TEXT("")); return; }
     SwitchSlot(SlotIndex);
     const FSpellArray& Spell = L.Slots[SlotIndex];
 
@@ -752,7 +772,7 @@ TArray<FInstruction> USpellCaster::CompileSpell(const FSpellArray& Spell)
         for (int32 i = 0; i < Spell.Slots.Num(); ++i)
         {
             const FSpellSlot& S = Spell.Slots[i];
-            if (S.IsEmpty()) continue;
+            if (S.IsEmpty()) { SC_EXIT(SpellExit, "USpellCaster::CompileSpell", "S_IsEmpty"); continue; }
             FName Key = S.Name.IsNone()
                 ? FName(*FString::Printf(TEXT("slot_%d"), i))
                 : S.Name;
@@ -768,7 +788,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 {
     ISpellCasterHost* Host = GetHost();
     UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Host || !Reg) return;
+    if (!Host || !Reg) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteContactHit", false, "Host_Reg", TEXT("")); return; }
     ICombatant& Caster = Host->HostCombatant();
 
     const FVector  Fwd    = Host->HostForward();
@@ -787,12 +807,13 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
         );
         for (ICombatant* E : Hostiles)
         {
-            if (!E || !E->IsAlive()) continue;
+            if (!E || !E->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::ExecuteContactHit", "E_E_IsAlive"); continue; }
             const FGridPos EP = E->GetPosition();
             if (EP.X == Check.X && EP.Y == Check.Y && EP.Z == Check.Z)
             {
                 Target = E;
                 HitPos = EP;
+                SC_EXIT(SpellExit, "USpellCaster::ExecuteContactHit", "EP_X_Check_X_EP_Y_Check_Y_EP_Z_Check_Z");
                 break;
             }
         }
@@ -1150,45 +1171,45 @@ USpellCaster::FSpellMods USpellCaster::ReadModsAll(const FSpellArray& Spell)
 TUniquePtr<FAbnormalStatusEffect> USpellCaster::MakeStatusById(FName Id, float D)
 {
     // 對照 AbnormalStatusEffects.h；沒有持續秒數的狀態（飢餓、即死、極度恐懼、窒息）用預設值
-    if (Id == AbnormalStatusId::Burn)          return MakeUnique<FBurnStatus>(D);
-    if (Id == AbnormalStatusId::Suffocation)   return MakeUnique<FSuffocationStatus>();
-    if (Id == AbnormalStatusId::Starvation)    return MakeUnique<FStarvationStatus>();
-    if (Id == AbnormalStatusId::Wet)           return MakeUnique<FWetStatus>(D);
-    if (Id == AbnormalStatusId::Frostbite)     return MakeUnique<FFrostbiteStatus>(D);
-    if (Id == AbnormalStatusId::Frozen)        return MakeUnique<FFrozenStatus>(D);
-    if (Id == AbnormalStatusId::Poison)        return MakeUnique<FPoisonStatus>(D);
-    if (Id == AbnormalStatusId::DarkErosion)   return MakeUnique<FDarkErosionStatus>(D);
-    if (Id == AbnormalStatusId::InstantDeath)  return MakeUnique<FInstantDeathStatus>();
-    if (Id == AbnormalStatusId::Paralysis)     return MakeUnique<FParalysisStatus>(D);
-    if (Id == AbnormalStatusId::EnergySeal)    return MakeUnique<FEnergySealStatus>(D);
-    if (Id == AbnormalStatusId::SkillSeal)     return MakeUnique<FSkillSealStatus>(D);
-    if (Id == AbnormalStatusId::Bleed)         return MakeUnique<FBleedStatus>(D);
-    if (Id == AbnormalStatusId::Petrification) return MakeUnique<FPetrificationStatus>(D);
-    if (Id == AbnormalStatusId::Dizzy)         return MakeUnique<FDizzyStatus>(D);
-    if (Id == AbnormalStatusId::Cripple)       return MakeUnique<FCrippleStatus>(D);
-    if (Id == AbnormalStatusId::Fear)          return MakeUnique<FFearStatus>(D);
-    if (Id == AbnormalStatusId::ExtremeFear)   return MakeUnique<FExtremeFearStatus>();
-    if (Id == AbnormalStatusId::BadLuck)       return MakeUnique<FBadLuckStatus>(D);
-    if (Id == AbnormalStatusId::MiningFatigue) return MakeUnique<FMiningFatigueStatus>(D);
-    if (Id == AbnormalStatusId::Weakness)      return MakeUnique<FWeaknessStatus>(D);
-    if (Id == AbnormalStatusId::OnFire)        return MakeUnique<FOnFireStatus>(D);
-    if (Id == AbnormalStatusId::VisionFog)     return MakeUnique<FVisionFogStatus>(D);
-    if (Id == AbnormalStatusId::VisionBlack)   return MakeUnique<FVisionBlackStatus>(D);
-    if (Id == AbnormalStatusId::Blind)         return MakeUnique<FBlindStatus>(D);
-    if (Id == AbnormalStatusId::Stagger)       return MakeUnique<FStaggerStatus>(D);
-    if (Id == AbnormalStatusId::Wither)        return MakeUnique<FWitherStatus>(D);
-    if (Id == AbnormalStatusId::Dust)          return MakeUnique<FDustStatus>(D);
-    if (Id == AbnormalStatusId::Rooted)        return MakeUnique<FRootedStatus>(D);
-    if (Id == AbnormalStatusId::Slow)          return MakeUnique<FSlowStatus>(D);
+    if (Id == AbnormalStatusId::Burn) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Burn", TEXT("")); return MakeUnique<FBurnStatus>(D); }
+    if (Id == AbnormalStatusId::Suffocation) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Suffocation", TEXT("")); return MakeUnique<FSuffocationStatus>(); }
+    if (Id == AbnormalStatusId::Starvation) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Starvation", TEXT("")); return MakeUnique<FStarvationStatus>(); }
+    if (Id == AbnormalStatusId::Wet) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Wet", TEXT("")); return MakeUnique<FWetStatus>(D); }
+    if (Id == AbnormalStatusId::Frostbite) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Frostbite", TEXT("")); return MakeUnique<FFrostbiteStatus>(D); }
+    if (Id == AbnormalStatusId::Frozen) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Frozen", TEXT("")); return MakeUnique<FFrozenStatus>(D); }
+    if (Id == AbnormalStatusId::Poison) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Poison", TEXT("")); return MakeUnique<FPoisonStatus>(D); }
+    if (Id == AbnormalStatusId::DarkErosion) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_DarkErosion", TEXT("")); return MakeUnique<FDarkErosionStatus>(D); }
+    if (Id == AbnormalStatusId::InstantDeath) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_InstantDeath", TEXT("")); return MakeUnique<FInstantDeathStatus>(); }
+    if (Id == AbnormalStatusId::Paralysis) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Paralysis", TEXT("")); return MakeUnique<FParalysisStatus>(D); }
+    if (Id == AbnormalStatusId::EnergySeal) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_EnergySeal", TEXT("")); return MakeUnique<FEnergySealStatus>(D); }
+    if (Id == AbnormalStatusId::SkillSeal) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_SkillSeal", TEXT("")); return MakeUnique<FSkillSealStatus>(D); }
+    if (Id == AbnormalStatusId::Bleed) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Bleed", TEXT("")); return MakeUnique<FBleedStatus>(D); }
+    if (Id == AbnormalStatusId::Petrification) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Petrification", TEXT("")); return MakeUnique<FPetrificationStatus>(D); }
+    if (Id == AbnormalStatusId::Dizzy) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Dizzy", TEXT("")); return MakeUnique<FDizzyStatus>(D); }
+    if (Id == AbnormalStatusId::Cripple) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Cripple", TEXT("")); return MakeUnique<FCrippleStatus>(D); }
+    if (Id == AbnormalStatusId::Fear) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Fear", TEXT("")); return MakeUnique<FFearStatus>(D); }
+    if (Id == AbnormalStatusId::ExtremeFear) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_ExtremeFear", TEXT("")); return MakeUnique<FExtremeFearStatus>(); }
+    if (Id == AbnormalStatusId::BadLuck) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_BadLuck", TEXT("")); return MakeUnique<FBadLuckStatus>(D); }
+    if (Id == AbnormalStatusId::MiningFatigue) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_MiningFatigue", TEXT("")); return MakeUnique<FMiningFatigueStatus>(D); }
+    if (Id == AbnormalStatusId::Weakness) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Weakness", TEXT("")); return MakeUnique<FWeaknessStatus>(D); }
+    if (Id == AbnormalStatusId::OnFire) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_OnFire", TEXT("")); return MakeUnique<FOnFireStatus>(D); }
+    if (Id == AbnormalStatusId::VisionFog) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_VisionFog", TEXT("")); return MakeUnique<FVisionFogStatus>(D); }
+    if (Id == AbnormalStatusId::VisionBlack) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_VisionBlack", TEXT("")); return MakeUnique<FVisionBlackStatus>(D); }
+    if (Id == AbnormalStatusId::Blind) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Blind", TEXT("")); return MakeUnique<FBlindStatus>(D); }
+    if (Id == AbnormalStatusId::Stagger) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Stagger", TEXT("")); return MakeUnique<FStaggerStatus>(D); }
+    if (Id == AbnormalStatusId::Wither) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Wither", TEXT("")); return MakeUnique<FWitherStatus>(D); }
+    if (Id == AbnormalStatusId::Dust) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Dust", TEXT("")); return MakeUnique<FDustStatus>(D); }
+    if (Id == AbnormalStatusId::Rooted) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Rooted", TEXT("")); return MakeUnique<FRootedStatus>(D); }
+    if (Id == AbnormalStatusId::Slow) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::MakeStatusById", false, "Id_AbnormalStatusId_Slow", TEXT("")); return MakeUnique<FSlowStatus>(D); }
     return nullptr;
 }
 
 void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chance)
 {
     // 目前只有玩家能奪取／複製，對象是 NPC 的技能（技能＝面板組出來的 FSpellArray）
-    if (!IsPlayerCaster()) return;
+    if (!IsPlayerCaster()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TrySkillTransfer", false, "IsPlayerCaster", TEXT("")); return; }
     ANPCCharacter* Npc = Cast<ANPCCharacter>(Target.AsActor());
-    if (!Npc || Npc->Spells.IsEmpty()) return;
+    if (!Npc || Npc->Spells.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TrySkillTransfer", false, "Npc_Npc_Spells_IsEmpty", TEXT("")); return; }
     if (FMath::FRand() >= Chance)
     {
         SC_DIAG(SkillTransfer, Info, TEXT("%s %s 失敗（機率 %.0f%%）"), bSteal ? TEXT("奪取") : TEXT("複製"), *GetNameSafe(Npc), Chance * 100.f);
@@ -1202,7 +1223,7 @@ void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chanc
         FSpellLoadout& Loadout = SpellGroups.GetGroup(G);
         for (int32 Si = 0; Si < FSpellLoadout::MaxSlots; ++Si)
         {
-            if (!Loadout.IsSlotEmpty(Si)) continue;
+            if (!Loadout.IsSlotEmpty(Si)) { SC_EXIT(SpellExit, "USpellCaster::TrySkillTransfer", "Loadout_IsSlotEmpty_Si"); continue; }
             Loadout.SetSlot(Si, Npc->Spells[Pick]);
             SC_DIAG(SkillTransfer, Info, TEXT("%s成功：%s 的技能「%s」放進第 %d 組第 %d 格"), bSteal ? TEXT("奪取") : TEXT("複製"),
                    *GetNameSafe(Npc), *Npc->Spells[Pick].Name, G + 1, Si + 1);
@@ -1228,7 +1249,7 @@ ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
 void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellArray& Spell, float Duration, int32 MaxStacks)
 {
     AActor* TA = Target.AsActor();
-    if (!TA || !Target.IsAlive()) return;
+    if (!TA || !Target.IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartMark", false, "TA_Target_IsAlive", TEXT("")); return; }
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
     if (!Code || Code->IsEmpty())
@@ -1238,9 +1259,9 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     }
     int32 Same = 0;
     for (const FMarkRun& R : MarkRuns) if (R.Target.Get() == TA && R.Define == DefineName) ++Same;
-    if (Same >= FMath::Clamp(MaxStacks, 1, MaxMarkStacksPerTarget)) return;
+    if (Same >= FMath::Clamp(MaxStacks, 1, MaxMarkStacksPerTarget)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartMark", false, "Same_FMath_Clamp_MaxStacks_1_MaxMarkStacksPerTarget", TEXT("")); return; }
     TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
-    if (!Ctx) return;
+    if (!Ctx) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartMark", false, "Ctx", TEXT("")); return; }
     const FName Tag(*FString::Printf(TEXT("mark_%d"), ++MarkSerial));
     Ctx->OwnerTag = Tag;
     Ctx->DefineDepth = 1;
@@ -1248,12 +1269,13 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     Runner.Submit(MoveTemp(Ctx), 0.f);
     FMarkRun Run; Run.Tag = Tag; Run.Target = TA; Run.Define = DefineName; Run.TimeLeft = Duration > 0.f ? Duration : -1.f;
     MarkRuns.Add(Run);
+    UEffectPlayer::PlayAttached(TA, FName(EffectId::Mark), TA->GetRootComponent());   // 特效：目標身上的標記符號（2027-01-02；標記壽命內不重播）
 }
 
 bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName, ICombatant& EventEntity)
 {
     AActor* EA = EventEntity.AsActor();
-    if (!EA || !EventEntity.IsAlive()) return false;
+    if (!EA || !EventEntity.IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::RunDefineForEvent", false, "EA_EventEntity_IsAlive", TEXT("")); return false; }
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
     if (!Code || Code->IsEmpty())
@@ -1262,14 +1284,13 @@ bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName,
         return false;
     }
     TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
-    if (!Ctx) return false;
+    if (!Ctx) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::RunDefineForEvent", false, "Ctx", TEXT("")); return false; }
     Ctx->OwnerTag = FName(*FString::Printf(TEXT("zone_ev_%d"), ++ZoneEventSerial));
     Ctx->DefineDepth = 1;
     const FVector Pos = GridToVec(EventEntity.GetPosition());
     Ctx->FixedOrigin = Pos;
     Ctx->CurrentIterEntity = FEntityInfo{ EventEntity.AsElementalTarget()->GetEntityId(), Pos, EventEntity.GetHp(), EventEntity.GetMaxHp(),
                                           EventEntity.GetEntityMp(), EventEntity.GetEntityMaxMp() };
-    UEffectPlayer::PlayAttached(TA, FName(EffectId::Mark), TA->GetRootComponent());   // 特效：目標身上的標記符號（2027-01-02；標記壽命內不重播）
     Runner.Submit(MoveTemp(Ctx), 0.f);
     return true;
 }
@@ -1277,7 +1298,7 @@ bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName,
 bool USpellCaster::PayZoneUpkeep(float Mp)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host || Host->HostCannotUseMana()) return false;
+    if (!Host || Host->HostCannotUseMana()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::PayZoneUpkeep", false, "Host_Host_HostCannotUseMana", TEXT("")); return false; }
     return Host->HostTryConsumeMana(TMap<FName, float>(), Mp);
 }
 
@@ -1287,7 +1308,7 @@ void USpellCaster::ExecuteZone(const FSpellSlot& Slot, FGridPos Origin)
     // 生效後是世界規則，不進連鎖；放領域這一步已經走過宣告窗口、連鎖與技能無效化。
     UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
     ISpellCasterHost* Host = GetHost();
-    if (!Zones || !Host || !CurrentCastSpell.IsValid()) return;
+    if (!Zones || !Host || !CurrentCastSpell.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteZone", false, "Zones_Host_CurrentCastSpell_IsValid", TEXT("")); return; }
     FName Define;
     for (const FEngraveData& E : Slot.LocalEngravings)
         if (E.EngraveId == FName(TEXT("act_zone")) && !E.ChantText.IsEmpty()) Define = FName(*E.ChantText);
@@ -1307,7 +1328,7 @@ void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
 {
     UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
     ICombatant* Me = GetHostCombatant();
-    if (!Zones || !Me) return;
+    if (!Zones || !Me) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteZoneDispel", false, "Zones_Me", TEXT("")); return; }
     // 多個 MP 類型混用的技能，判定時取最高層（2026-12-28 你定案）
     const int32 N = Zones->DispelAt(*Me, CurrentCastSpell.IsValid() ? SpellManaPrio(*CurrentCastSpell) : FManaPriority::Of(Slot.ManaTypeKey));
     SC_DIAG(Zone, Info, TEXT("解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
@@ -1315,12 +1336,12 @@ void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
 
 void USpellCaster::StartProjectileDefine(ASpellProjectile* Proj, FName Define, TSharedPtr<const FSpellArray> Spell)
 {
-    if (!Proj || Define.IsNone() || !Spell.IsValid() || !ProjectileSplit::CanRunDefine(Proj->Generation)) return;   // 世代到上限就不再執行
+    if (!Proj || Define.IsNone() || !Spell.IsValid() || !ProjectileSplit::CanRunDefine(Proj->Generation)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartProjectileDefine", false, "Proj_Define_IsNone_Spell_IsValid_ProjectileSplit_CanRunD", TEXT("")); return; }
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(*Spell);
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(Define) : nullptr;
-    if (!Code || Code->IsEmpty()) return;   // 沒有回應這個名字的定義圖騰：投射物照常飛行（容器動作只是動作）
+    if (!Code || Code->IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartProjectileDefine", false, "Code_Code_IsEmpty", TEXT("")); return; }
     TUniquePtr<FExecutionContext> Ctx = BuildContext(*Spell, *Code);
-    if (!Ctx) return;
+    if (!Ctx) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::StartProjectileDefine", false, "Ctx", TEXT("")); return; }
     const FName Tag(*FString::Printf(TEXT("proj_%d"), ++ProjSerial));
     Ctx->OwnerTag = Tag;
     Ctx->DefineDepth = 1;
@@ -1337,10 +1358,10 @@ void USpellCaster::OnProjectileEnded(FName Tag, ICombatant* Hit, FGridPos Pos)
 {
     for (FProjRun& R : ProjRuns)
     {
-        if (R.Tag != Tag) continue;
+        if (R.Tag != Tag) { SC_EXIT(SpellExit, "USpellCaster::OnProjectileEnded", "R_Tag_Tag"); continue; }
         R.bEnded = true;
         FExecutionContext* Ctx = Runner.FindByTag(Tag);
-        if (!Ctx || Ctx->State != EExecutionState::Waiting) return;   // 沒有在等命中：TickProjectileRuns 會清掉
+        if (!Ctx || Ctx->State != EExecutionState::Waiting) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::OnProjectileEnded", false, "Ctx_Ctx_State_EExecutionState_Waiting", TEXT("")); return; }
         Ctx->FixedOrigin = GridToVec(Pos);
         if (Hit && Hit->IsAlive() && Hit->AsElementalTarget())
         {
@@ -1355,12 +1376,13 @@ void USpellCaster::OnProjectileEnded(FName Tag, ICombatant* Hit, FGridPos Pos)
 bool USpellCaster::HandleProjectileOp(FName Name, FExecutionContext& Caller)
 {
     const FString S = Name.ToString();
-    if (!S.StartsWith(TEXT("__proj_"))) return false;
+    if (!S.StartsWith(TEXT("__proj_"))) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HandleProjectileOp", false, "S_StartsWith_TEXT___proj", TEXT("")); return false; }
     if (S == TEXT("__proj_wait_hit"))
     {
         Caller.State = EExecutionState::Waiting;
         Caller.WaitRemaining = 1.0e9f;   // 命中／落地時由 OnProjectileEnded 歸零
         Caller.PC = FMath::Max(0, Caller.PC - 1);   // InvokeTotem 已經 ++PC；Waiting 醒來時引擎會再 ++PC，先退一格才不會跳過下一條指令
+        SC_EXIT(SpellExit, "USpellCaster::HandleProjectileOp", "S_TEXT");
         return true;
     }
     if (S.StartsWith(TEXT("__proj_split:")))
@@ -1368,21 +1390,22 @@ bool USpellCaster::HandleProjectileOp(FName Name, FExecutionContext& Caller)
         const int32 N = FCString::Atoi(*S.Mid(13));
         for (const FProjRun& R : ProjRuns)
         {
-            if (R.Tag != Caller.OwnerTag) continue;
+            if (R.Tag != Caller.OwnerTag) { SC_EXIT(SpellExit, "USpellCaster::HandleProjectileOp", "R_Tag_Caller_OwnerTag"); continue; }
             ASpellProjectile* Parent = R.Proj.Get();
-            if (!Parent) break;
+            if (!Parent) { SC_EXIT(SpellExit, "USpellCaster::HandleProjectileOp", "Parent"); break; }
             const FName Define = R.Define; const TSharedPtr<const FSpellArray> Spell = R.Spell;
             const TArray<ASpellProjectile*> Kids = Parent->SplitInto(N);   // 原投射物消失
             for (ASpellProjectile* K : Kids) StartProjectileDefine(K, Define, Spell);   // 產物重新執行同一個定義圖騰，世代＋1（到上限不再執行）
             break;
         }
         Caller.State = EExecutionState::Completed;   // 原投射物沒了，它的這串結束
+        SC_EXIT(SpellExit, "USpellCaster::HandleProjectileOp", "S_StartsWith_TEXT");
         return true;
     }
     // 路徑變換／相位躍遷／加速：作用在這串定義圖騰所屬的投射物
     ASpellProjectile* Mine = nullptr;
     for (const FProjRun& R : ProjRuns) if (R.Tag == Caller.OwnerTag) { Mine = R.Proj.Get(); break; }
-    if (!Mine) return true;
+    if (!Mine) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HandleProjectileOp", false, "Mine", TEXT("")); return true; }
     if (S.StartsWith(TEXT("__proj_rotate:")))
     {
         TArray<FString> P; S.Mid(14).ParseIntoArray(P, TEXT(":"));
@@ -1398,10 +1421,11 @@ void USpellCaster::TickProjectileRuns()
     for (int32 i = ProjRuns.Num() - 1; i >= 0; --i)
     {
         FExecutionContext* Ctx = Runner.FindByTag(ProjRuns[i].Tag);
-        if (!Ctx) { ProjRuns.RemoveAt(i); continue; }   // 定義圖騰跑完了
+        if (!Ctx) { SC_EXIT(SpellExit, "USpellCaster::TickProjectileRuns", "Ctx"); ProjRuns.RemoveAt(i); continue; }
         if (ASpellProjectile* P = ProjRuns[i].Proj.Get())
         {
             Ctx->FixedOrigin = P->GetActorLocation();   // 跟著投射物
+            SC_EXIT(SpellExit, "USpellCaster::TickProjectileRuns", "ASpellProjectile_P_ProjRuns_i_Proj_Get");
             continue;
         }
         // 投射物沒了（飛到射程盡頭、被偏折消除…）：還在等命中的、或已沒有投射物可以操作的定義圖騰直接結束
@@ -1423,26 +1447,26 @@ bool USpellCaster::HasMarkOn(const AActor* Target, FName DefineName, int32* OutS
 
 bool USpellCaster::CurrentSpellUsesMana(FName Key) const
 {
-    if (!CurrentCastSpell.IsValid()) return false;
+    if (!CurrentCastSpell.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::CurrentSpellUsesMana", false, "CurrentCastSpell_IsValid", TEXT("")); return false; }
     const TSet<FName> Used = CurrentCastSpell->GetUsedManaTypes();
     return Key.IsNone() ? Used.Num() > 0 : Used.Contains(Key);
 }
 
 void USpellCaster::TickMarks()
 {
-    if (MarkRuns.IsEmpty()) return;
+    if (MarkRuns.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::TickMarks", false, "MarkRuns_IsEmpty", TEXT("")); return; }
     UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     for (int32 i = MarkRuns.Num() - 1; i >= 0; --i)
     {
         FExecutionContext* Ctx = Runner.FindByTag(MarkRuns[i].Tag);
-        if (!Ctx) { MarkRuns.RemoveAt(i); continue; }   // 定義圖騰跑完了
+        if (!Ctx) { SC_EXIT(SpellExit, "USpellCaster::TickMarks", "Ctx"); MarkRuns.RemoveAt(i); continue; }
         AActor* A = MarkRuns[i].Target.Get();
         ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
-        if (!T || !T->IsAlive()) { Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }   // 目標沒了，標記跟著消失
+        if (!T || !T->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::TickMarks", "T_T_IsAlive"); Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }
         if (MarkRuns[i].TimeLeft >= 0.f)
         {
             MarkRuns[i].TimeLeft -= GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
-            if (MarkRuns[i].TimeLeft <= 0.f) { Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }   // 標記存續到了
+            if (MarkRuns[i].TimeLeft <= 0.f) { SC_EXIT(SpellExit, "USpellCaster::TickMarks", "MarkRuns_i_TimeLeft_0_f"); Runner.PruneByTag(MarkRuns[i].Tag, false); MarkRuns.RemoveAt(i); continue; }
         }
         Ctx->FixedOrigin = GridToVec(T->GetPosition());   // 跟著目標移動
     }
@@ -1451,9 +1475,9 @@ void USpellCaster::TickMarks()
 void USpellCaster::ApplyHeal(FName Kind, float Amount)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host) return;
+    if (!Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyHeal", false, "Host", TEXT("")); return; }
     FString Mode, Res;
-    if (!Kind.ToString().Split(TEXT("_"), &Mode, &Res)) return;
+    if (!Kind.ToString().Split(TEXT("_"), &Mode, &Res)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyHeal", false, "Kind_ToString_Split_TEXT___Mode_Res", TEXT("")); return; }
     float Cur = 0.f, Max = 0.f;
     if      (Res == TEXT("hp")) { Cur = Host->HostCombatant().GetHp(); Max = Host->HostCombatant().GetMaxHp(); }
     else if (Res == TEXT("mp")) { Cur = Host->HostGetMp();             Max = Host->HostGetMaxMp(); }
@@ -1464,7 +1488,7 @@ void USpellCaster::ApplyHeal(FName Kind, float Amount)
     else if (Mode == TEXT("lost"))  Heal = FMath::Max(0.f, Max - Cur) * FMath::Clamp(Amount, 0.f, 100.f) / 100.f;
     else if (Mode == TEXT("fixed")) Heal = FMath::Max(0.f, Amount);
     else return;
-    if (Heal <= 0.f) return;
+    if (Heal <= 0.f) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyHeal", false, "Heal_0_f", TEXT("")); return; }
     if      (Res == TEXT("hp")) Host->HostCombatant().RestoreHp(Heal);   // 內傷、飢餓的回血懲罰由 RestoreHp 自己處理
     else if (Res == TEXT("mp")) Host->HostRefundMana(Heal);
     else                        Host->HostRestoreStamina(Heal);
@@ -1473,7 +1497,7 @@ void USpellCaster::ApplyHeal(FName Kind, float Amount)
 void USpellCaster::ScheduleHot(const FSpellMods::FHeal& H, float Duration, float Interval)
 {
     UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this);
-    if (!Ph || Interval <= 0.f) return;
+    if (!Ph || Interval <= 0.f) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ScheduleHot", false, "Ph_Interval_0_f", TEXT("")); return; }
     if (Duration <= 0.f) Duration = 5.f;   // 沒填持續時間：預設 5 秒【我補的】
     const int32 Ticks = FMath::Max(1, FMath::FloorToInt(Duration / Interval));
     TWeakObjectPtr<USpellCaster> WeakSelf(this);
@@ -1485,7 +1509,7 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
 {
     // 附加狀態選單：這裡只負責「命中時呼叫該異常狀態」，狀態本身的效果由 USpecialStatusComponent／各 FAbnormalStatusEffect 實作。
     // 持續時間／機率／強度都取自刻印效果值（設定集：暈眩、結凍＝持續時間；燒傷、流血＝強度；石化、恐懼、麻痺、即死＝機率）。
-    if (!Target.IsAlive()) return;
+    if (!Target.IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyOnHitEffects", false, "Target_IsAlive", TEXT("")); return; }
     // 附加標記：命中的當下開始執行選定的定義圖騰，附在目標身上
     for (const FName& Def : M.Marks)
     {
@@ -1576,6 +1600,7 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
                         bReflectingTechnique = true;
                         DealModdedDamage(*Me, Dmg, Elem, ManaKey, Hit, M);
                         bReflectingTechnique = false;
+                        SC_EXIT(SpellExit, "USpellCaster::DealModdedDamage", "Me_Target");
                         return;
                     }
     FSpellDamageMods DM = M.ToDamageMods();
@@ -1593,7 +1618,7 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
         UWorld* W = Self ? Self->GetWorld() : nullptr;
         UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
         ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
-        if (!T || !T->IsAlive()) return;
+        if (!T || !T->IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::DealModdedDamage", false, "T_T_IsAlive", TEXT("")); return; }
         FCombatResolver::DealSpellDamage(*T, D, Elem, ManaKey, Self->GetHostCombatant(), &Hit, &DM);
     };
 
@@ -1604,7 +1629,7 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
     ApplyOnHitEffects(Target, M);
 
     UPhenomenonSubsystem* Ph = UPhenomenonSubsystem::Get(this);
-    if (!Ph) return;
+    if (!Ph) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::DealModdedDamage", false, "Ph", TEXT("")); return; }
     constexpr float SegmentGapSec = 0.1f;   // 【我補的】格鬥遊戲的連打節奏，待確認
     for (int32 i = 1; i < Segs; ++i)
         Ph->ScheduleAfter(SegmentGapSec * i, [DealLater, SegDmg]() { DealLater(SegDmg); });
@@ -1631,7 +1656,7 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
                 UWorld* W = Self ? Self->GetWorld() : nullptr;
                 UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
                 ICombatant* T = (Reg && A) ? Reg->FindByActor(A) : nullptr;
-                if (!T || !T->IsAlive()) return;
+                if (!T || !T->IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::DealModdedDamage", false, "T_T_IsAlive", TEXT("")); return; }
                 FCombatResolver::DealFixedDamage(*T, Tick, Elem, Self->GetHostCombatant(), &DM);
             });
     }
@@ -1640,18 +1665,18 @@ void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElement
 void USpellCaster::SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
                                      FGridPos Pos, int32 Radius)
 {
-    if (!VW) return;
+    if (!VW) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::SpawnEffectTiles", false, "VW", TEXT("")); return; }
     FTileWorld3D* TW = VW->GetTileWorld();
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::SpawnEffectTiles", false, "TW", TEXT("")); return; }
     const bool bFire = (EffectType == "fire");
     for (int32 dx = -Radius; dx <= Radius; ++dx)
     for (int32 dy = -Radius; dy <= Radius; ++dy)
     for (int32 dz = -Radius; dz <= Radius; ++dz)
     {
-        if (dx*dx + dy*dy + dz*dz > Radius*Radius) continue;
+        if (dx*dx + dy*dy + dz*dz > Radius*Radius) { SC_EXIT(SpellExit, "USpellCaster::SpawnEffectTiles", "dx_dx_dy_dy_dz_dz_Radius_Radius"); continue; }
         int32 tx = Pos.X+dx, ty = Pos.Y+dy, tz = Pos.Z+dz;
-        if (!TW->InBounds(tx, ty, tz)) continue;
-        if (TW->GetTile(tx, ty, tz) != EMaterialType::Air) continue;
+        if (!TW->InBounds(tx, ty, tz)) { SC_EXIT(SpellExit, "USpellCaster::SpawnEffectTiles", "TW_InBounds_tx_ty_tz"); continue; }
+        if (TW->GetTile(tx, ty, tz) != EMaterialType::Air) { SC_EXIT(SpellExit, "USpellCaster::SpawnEffectTiles", "TW_GetTile_tx_ty_tz_EMaterialType_Air"); continue; }
         if (bFire) TW->SetFire(tx, ty, tz);
         else       TW->SetTile(tx, ty, tz, EMaterialType::Water);
     }
@@ -1660,7 +1685,7 @@ void USpellCaster::SpawnEffectTiles(AVoxelWorldActor* VW, FName EffectType,
 void USpellCaster::ApplyGlobalEngravings(const FSpellArray& Spell)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host) return;
+    if (!Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyGlobalEngravings", false, "Host", TEXT("")); return; }
     for (const FEngraveData& E : Spell.GlobalEngravings)
     {
         if (E.EngraveId == "green_death_replace")
@@ -1692,7 +1717,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         if (NearbyHost && NearbyReg)
             for (ICombatant* E : NearbyReg->GetAllHostileTo(NearbyHost->HostCombatant()))
             {
-                if (!E || !E->IsAlive()) continue;
+                if (!E || !E->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "E_E_IsAlive"); continue; }
                 ++Hostile;
                 const FGridPos P = E->GetPosition();
                 const float D = FMath::Sqrt((float)((P.X-Origin.X)*(P.X-Origin.X)+(P.Z-Origin.Z)*(P.Z-Origin.Z)));
@@ -1703,10 +1728,10 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                Origin.X, Origin.Y, Origin.Z, NearbyR, NearbyR / (float)FMath::Max(1, WorldScale::GrainCurrent),
                Hostile, InRange, Nearest < 0.f ? -1.f : Nearest / (float)FMath::Max(1, WorldScale::GrainCurrent), NearbyHost ? 1 : 0, NearbyReg ? 1 : 0);
     }
-    if (!NearbyHost || !NearbyReg) return;
+    if (!NearbyHost || !NearbyReg) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", false, "NearbyHost_NearbyReg", TEXT("")); return; }
     for (ICombatant* Enemy : NearbyReg->GetAllHostileTo(NearbyHost->HostCombatant()))
     {
-        if (!Enemy || !Enemy->IsAlive()) continue;
+        if (!Enemy || !Enemy->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Enemy_Enemy_IsAlive"); continue; }
         FGridPos EP = Enemy->GetPosition();
         float Dist = FMath::Sqrt((float)((EP.X-Origin.X)*(EP.X-Origin.X)
                                         +(EP.Z-Origin.Z)*(EP.Z-Origin.Z)));
@@ -1714,22 +1739,22 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
         {
             // 戰技施放形式的形狀判定（圓／扇形／矩形），取代預設的固定半徑
             const float Rx = float(EP.X) - Shape->CenterX, Rz = float(EP.Z) - Shape->CenterZ;
-            if (Shape->PathTiles.Num() >= 2) { if (PathStroke::DistanceToPolyline(Shape->PathTiles, FVector2D(float(EP.X), float(EP.Z))) > Shape->PathRadius) continue; }
-            else if (Shape->bCircle) { if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
+            if (Shape->PathTiles.Num() >= 2) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Shape_PathTiles_Num_2"); if (PathStroke::DistanceToPolyline(Shape->PathTiles, FVector2D(float(EP.X), float(EP.Z))) > Shape->PathRadius) continue; }
+            else if (Shape->bCircle) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Shape_bCircle"); if (FMath::Sqrt(Rx * Rx + Rz * Rz) > Shape->LengthTiles) continue; }
             else
             {
                 const float Along = Rx * Shape->DirX + Rz * Shape->DirZ;
                 const float Side  = FMath::Abs(-Rx * Shape->DirZ + Rz * Shape->DirX);
-                if (Shape->WidthTiles > 0.f) { if (Along < 0.f || Along > Shape->LengthTiles || Side > Shape->WidthTiles * 0.5f) continue; }
+                if (Shape->WidthTiles > 0.f) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Shape_WidthTiles_0_f"); if (Along < 0.f || Along > Shape->LengthTiles || Side > Shape->WidthTiles * 0.5f) continue; }
                 else
                 {
                     const float D = FMath::Sqrt(Rx * Rx + Rz * Rz);
-                    if (D > Shape->LengthTiles) continue;
-                    if (D > 1.f && FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Along / D, -1.f, 1.f))) > Shape->ArcDeg * 0.5f) continue;
+                    if (D > Shape->LengthTiles) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "D_Shape_LengthTiles"); continue; }
+                    if (D > 1.f && FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Along / D, -1.f, 1.f))) > Shape->ArcDeg * 0.5f) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "D_1_f_FMath_RadiansToDegrees_FMath_Acos_FMath_Clamp_Alon"); continue; }
                 }
             }
         }
-        else if (Dist > NearbyR) continue;
+        else if (Dist > NearbyR) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Dist_NearbyR"); continue; }
 
         // B-17 修正：逐格碰撞檢測（對應 Godot SpellCaster.cs:695-715）
         // 原版整體 SetActorLocation 無視牆壁，現改為每格確認為空氣才移動
@@ -1743,7 +1768,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
             for (int32 S = 0; S < WorldScale::UnitsI(Mods.PushDist); ++S)
             {
                 FGridPos Nxt(EPos.X + DX, EPos.Y, EPos.Z + DZ);
-                if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) break;
+                if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "TW_Mods_TW_Mods_GetTile_Nxt_X_Nxt_Y_Nxt_Z_EMaterialType_"); break; }
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
@@ -1758,7 +1783,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
             for (int32 S = 0; S < WorldScale::UnitsI(Mods.PullDist); ++S)
             {
                 FGridPos Nxt(EPos.X + DX, EPos.Y, EPos.Z + DZ);
-                if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) break;
+                if (TW_Mods && TW_Mods->GetTile(Nxt.X, Nxt.Y, Nxt.Z) != EMaterialType::Air) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "TW_Mods_TW_Mods_GetTile_Nxt_X_Nxt_Y_Nxt_Z_EMaterialType_"); break; }
                 EPos = Nxt;
             }
             if (EPos.X != EP.X || EPos.Z != EP.Z)
@@ -1777,7 +1802,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                 if (Best) HL = FDamageHitLocation::AtPoint(FVector(float(EP.X), float(EP.Y) - 0.5f * (Best->Y0 + Best->Y1) * float(WorldScale::GrainCurrent), float(EP.Z)));   // 假設 EP 為腳底、tile Y 向下【待電腦端實測】
             }
             DealModdedDamage(*Enemy, SpellBaseDamage * (1.f + Mods.DmgBonus) * (Shape ? Shape->DamageMul : 1.f), PrimaryElementOf(Mods), ManaKey, HL, Mods);
-            if (!Enemy->IsAlive()) continue;
+            if (!Enemy->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::ApplyModsToNearbyEnemies", "Enemy_IsAlive"); continue; }
         }
 
         auto ApplyElem = [Enemy, EP, VW](ESkillElementType Elem)
@@ -1809,7 +1834,7 @@ void USpellCaster::ResolveTotem(FName TotemName, const FSpellSlot& Slot,
                                   FExecutionContext& Ctx, bool bAtHitPoint,
                                   AVoxelWorldActor* VW)
 {
-    if (Ctx.DoneTotems.Contains(TotemName)) return;
+    if (Ctx.DoneTotems.Contains(TotemName)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ResolveTotem", false, "Ctx_DoneTotems_Contains_TotemName", TEXT("")); return; }
 
     FGridPos Origin;
     if (Ctx.CurrentIterEntity.IsSet())
@@ -1840,14 +1865,14 @@ bool USpellCaster::HoldsRequiredWeapon(const FString& ActionId) const
 {
     EWeaponCategory Need = EWeaponCategory::None;
     if (ActionId == "act_technique_sword") Need = EWeaponCategory::Sword;
-    if (Need == EWeaponCategory::None) return true;
+    if (Need == EWeaponCategory::None) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HoldsRequiredWeapon", false, "Need_EWeaponCategory_None", TEXT("")); return true; }
 
     const ISpellCasterHost* Host = GetHost();
     const UInventoryComponent* Inv = Host ? Host->HostInventory() : nullptr;
     if (Inv)
     {
         const FItemStack Held = Inv->GetActiveItem();
-        if (!Held.IsEmpty() && FItemRegistry::Get(Held.ItemId).HasWeaponCategory(Need)) return true;
+        if (!Held.IsEmpty() && FItemRegistry::Get(Held.ItemId).HasWeaponCategory(Need)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HoldsRequiredWeapon", false, "Held_IsEmpty_FItemRegistry_Get_Held_ItemId_HasWeaponCate", TEXT("")); return true; }
     }
     SC_DIAG(SpellCaster, Info, TEXT("你身上沒有%s，%s 這一步沒有效果"),
            *WeaponCategoryDisplayName(Need).ToString(), *ActionId);
@@ -1857,7 +1882,7 @@ bool USpellCaster::HoldsRequiredWeapon(const FString& ActionId) const
 void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slot,
                                    FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
-    if (!HoldsRequiredWeapon(ActionId)) return;
+    if (!HoldsRequiredWeapon(ActionId)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::DispatchAction", false, "HoldsRequiredWeapon_ActionId", TEXT("")); return; }
     {   // 爆炸保護：施放這個動作的當下（不一定是這個動作本身的爆炸）免疫等級以下的爆炸；時間窗 1.5 秒，涵蓋迴旋旋風等多段【我補的】
         const FSpellMods GM = ReadMods(Slot);
         if (GM.ExplosionGuard > 0)
@@ -1867,28 +1892,23 @@ void USpellCaster::DispatchAction(const FString& ActionId, const FSpellSlot& Slo
     }
     struct FTechniqueScope { bool& F; bool Old; FTechniqueScope(bool& InF, bool On) : F(InF), Old(InF) { F = On || Old; } ~FTechniqueScope() { F = Old; } }
         TechScope(bInTechnique, ActionId.StartsWith(TEXT("act_technique")));   // 戰技執行期間，反射攻擊（戰技）才會生效
-    if (ActionId == "act_area_fan"    || ActionId == "act_area_around" ||
-        ActionId == "act_area_distant"|| ActionId == "act_area_beam")
-        ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW);
-    else if (ActionId == "act_technique_sword" ||
-             ActionId == "act_technique_punch" ||
-             ActionId == "act_technique_shield")
-        ExecuteTechnique(Slot, Origin, bAtHitPoint, VW);
-    else if (ActionId == "act_fire_projectile")
-        ExecuteProjectileTotem(Slot, Origin, VW);
-    else if (ActionId == "act_morph_apply")
-        ExecuteMorph(Slot, Origin, VW);
-    else if (ActionId == "act_dash"    || ActionId == "act_teleport" ||
-             ActionId == "act_dodge"   || ActionId == "act_portal")
-        ExecuteDisplacement(ActionId, Slot, VW);
-    else if (ActionId == "act_summon_entity")
-        ExecuteSummon(Slot, Origin, VW);
-    else if (ActionId == "act_zone")
-        ExecuteZone(Slot, Origin);
-    else if (ActionId == "act_zone_dispel")
-        ExecuteZoneDispel(Slot);
-    else if (ActionId == "act_domain_activate")
-        ExecuteDomain(Slot, Origin, VW);
+    using R = SpellActionRoute::ERoute;
+    switch (SpellActionRoute::Of(ActionId))
+    {
+    case R::Area:         ExecuteArea(ActionId, Slot, Origin, bAtHitPoint, VW); break;
+    case R::Technique:    ExecuteTechnique(Slot, Origin, bAtHitPoint, VW);      break;
+    case R::Projectile:   ExecuteProjectileTotem(Slot, Origin, VW);             break;
+    case R::Morph:        ExecuteMorph(Slot, Origin, VW);                       break;
+    case R::Displacement: ExecuteDisplacement(ActionId, Slot, VW);              break;
+    case R::Summon:       ExecuteSummon(Slot, Origin, VW);                      break;
+    case R::Zone:         ExecuteZone(Slot, Origin);                            break;
+    case R::ZoneDispel:   ExecuteZoneDispel(Slot);                              break;
+    case R::Domain:       ExecuteDomain(Slot, Origin, VW);                      break;
+    case R::Passive:      break;
+    default:
+        SC_DIAG(SpellExit, Warn, TEXT("DispatchAction：動作「%s」沒有對應的執行器，這一步沒有效果（圖騰=%s）"), *ActionId, *Slot.TotemId.ToString());
+        break;
+    }
     // act_passive_tick → no-op on OnCast
 }
 
@@ -1934,15 +1954,15 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
                 {
                     int32 tx = Origin.X + FX*d + PX*s;
                     int32 tz = Origin.Z + FZ*d + PZ*s;
-                    if (!TW->InBounds(tx, Origin.Y, tz)) continue;
-                    if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) continue;
+                    if (!TW->InBounds(tx, Origin.Y, tz)) { SC_EXIT(SpellExit, "USpellCaster::ExecuteArea", "TW_InBounds_tx_Origin_Y_tz"); continue; }
+                    if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) { SC_EXIT(SpellExit, "USpellCaster::ExecuteArea", "TW_GetTile_tx_Origin_Y_tz_EMaterialType_Stone_Cobble"); continue; }
                     bRowBlocked = false;
                     if (M.bDestroyTerrain && M.ExplosionTier == 0)   // 扇形每格一次：只有〔可破壞地形〕才逐格動地形；〔附加爆炸〕在迴圈後只爆一次，不逐格爆
                         GatedBlast(M, FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bFire)  SpawnEffectTiles(VW, "fire",  FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bWater) SpawnEffectTiles(VW, "water", FGridPos(tx, Origin.Y, tz), 1);
                 }
-                if (bRowBlocked) break;
+                if (bRowBlocked) { SC_EXIT(SpellExit, "USpellCaster::ExecuteArea", "bRowBlocked"); break; }
             }
             if (M.ExplosionTier > 0)   // 〔附加爆炸〕：扇形中段爆一次
                 GatedBlast(M, FGridPos(Origin.X + FX * (FanRangeTiles / 2), Origin.Y, Origin.Z + FZ * (FanRangeTiles / 2)), 1);
@@ -1984,14 +2004,14 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
             for (int32 d = 1; d <= BeamLen; ++d)
             {
                 int32 tx = Origin.X + FX*d, tz = Origin.Z + FZ*d;
-                if (!TW->InBounds(tx, Origin.Y, tz)) break;
+                if (!TW->InBounds(tx, Origin.Y, tz)) { SC_EXIT(SpellExit, "USpellCaster::ExecuteArea", "TW_InBounds_tx_Origin_Y_tz"); break; }
                 for (int32 s = -1; s <= 1; ++s)
                 {
                     int32 bx = tx + PX*s, bz = tz + PZ*s;
                     if (TW->GetTile(bx, Origin.Y, bz) != EMaterialType::Stone_Cobble)
                         TW->SetTile(bx, Origin.Y, bz, (M.bWater || M.bIce) ? EMaterialType::Water : EMaterialType::Fire);
                 }
-                if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) break;
+                if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) { SC_EXIT(SpellExit, "USpellCaster::ExecuteArea", "TW_GetTile_tx_Origin_Y_tz_EMaterialType_Stone_Cobble"); break; }
             }
         }
     }
@@ -2014,6 +2034,7 @@ void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Ra
             const int32 FZ = FMath::Abs(Fwd.Z) >  FMath::Abs(Fwd.X) ? (Fwd.Z > 0 ? 1 : -1) : 0;
             GatedBlast(M, Center, Radius, TerrainFracture::FFormRegistry::Slash(), FVector(float(FX), 0.f, float(FZ)), P);
         }
+        SC_EXIT(SpellExit, "USpellCaster::TechniqueBlast", "M_ExplosionTier_0");
         return;
     }
     UWorld* W = GetWorld();
@@ -2025,7 +2046,7 @@ void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Ra
         for (ICombatant* C : Reg->GetAllHostile())
         {
             USpecialStatusComponent* SS = C ? C->GetSpecialStatusComp() : nullptr;
-            if (!SS || !SS->bReflectsTechniques || !C->IsAlive()) continue;
+            if (!SS || !SS->bReflectsTechniques || !C->IsAlive()) { SC_EXIT(SpellExit, "USpellCaster::TechniqueBlast", "SS_SS_bReflectsTechniques_C_IsAlive"); continue; }
             const FGridPos Q = C->GetPosition();
             const float Dx = float(Q.X - Center.X), Dy = float(Q.Y - Center.Y), Dz = float(Q.Z - Center.Z);
             if (FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz) <= KRTiles) Reflectors.Add(C);
@@ -2047,11 +2068,11 @@ FName USpellCaster::HeldWeaponClass() const
 {
     const ISpellCasterHost* Host = GetHost();
     const UInventoryComponent* Inv = Host ? Host->HostInventory() : nullptr;
-    if (!Inv) return FName(TEXT("none"));
+    if (!Inv) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HeldWeaponClass", false, "Inv", TEXT("")); return FName(TEXT("none")); }
     const FItemStack Held = Inv->GetActiveItem();
-    if (Held.IsEmpty()) return FName(TEXT("none"));
+    if (Held.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HeldWeaponClass", false, "Held_IsEmpty", TEXT("")); return FName(TEXT("none")); }
     const TArray<EWeaponCategory>& Cats = FItemRegistry::Get(Held.ItemId).WeaponCategories;
-    if (Cats.Num() == 0) return FName(TEXT("none"));
+    if (Cats.Num() == 0) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HeldWeaponClass", false, "Cats_Num_0", TEXT("")); return FName(TEXT("none")); }
     return Grip::ClassIdOf(Cats[0]);   // 武器類別 → Id 的對照放在握法資料表（與握法共用同一套 Id）
 }
 
@@ -2062,20 +2083,21 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
     // 自訂路徑「臨時設置」（你 2026-12-31 定案，做法同詠唱框）：動作掛了就先彈出繪板，畫好才發動；右鍵取消、被打斷就取消（MP 不退還）
     if (M.CustomPathMode == FName(TEXT("temp")) && IsPlayerCaster())
     {
-        if (PathWidget.IsValid()) return;   // 已經有一個繪板在等
+        if (PathWidget.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteTechnique", false, "PathWidget_IsValid", TEXT("")); return; }
         TWeakObjectPtr<USpellCaster> WeakSelf(this);
         TWeakObjectPtr<AVoxelWorldActor> WeakVW(VW);
         UPathDrawWidget* W = UPathDrawWidget::Open(GetOwnerPlayerController(), [WeakSelf, WeakVW, Slot, M, Origin, bAtHitPoint](const TArray<FVector2D>& Path) mutable
         {
             USpellCaster* Self = WeakSelf.Get();
-            if (!Self) return;
+            if (!Self) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteTechnique", false, "Self", TEXT("")); return; }
             Self->PathWidget.Reset();
-            if (Path.Num() < 2) return;   // 取消：不發動
+            if (Path.Num() < 2) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteTechnique", false, "Path_Num_2", TEXT("")); return; }
             M.CustomPathPts = Path;
             Self->ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, WeakVW.Get());
         });
         PathWidget = W;
         if (!W) ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);   // 開不起繪板（沒有玩家控制器）：照預設路徑發動
+        SC_EXIT(SpellExit, "USpellCaster::ExecuteTechnique", "M_CustomPathMode_FName_TEXT_IsPlayerCaster");
         return;
     }
     ExecuteTechniqueWith(Slot, M, Origin, bAtHitPoint, VW);
@@ -2084,9 +2106,19 @@ void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, boo
 void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods& M, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     ISpellCasterHost* Host = GetHost();
+    // 特效：戰技形式（strike／slash／pierce／smash／chop／fan_blast／multi_hit／whirlwind；能量衝擊波＝form_wave）。2027-01-02；沒素材靜默略過
+    if (Host && Host->HostActor())
+    {
+        const FString FxId = M.bWave ? FString(EffectId::FormWave) : (M.TechForm.IsNone() ? FString() : FString(TEXT("form_")) + M.TechForm.ToString());
+        if (!FxId.IsEmpty())
+        {
+            AActor* FxA = Host->HostActor();
+            UEffectPlayer::PlayAt(FxA, FName(*FxId), FxA->GetActorLocation() + Host->HostForward() * 100.f, 1.f, Host->HostForward().Rotation());
+        }
+    }
     const bool bWhirl = M.TechForm == FName(TEXT("whirlwind"));   // 迴旋旋風是施放形式（你 2026-12-31 更正）：任何武器都能迴旋
     const bool bAny = !M.TechForm.IsNone() || M.CustomPathPts.Num() >= 2 || M.QuickChain != 1 || M.MultiBody != 1 || M.bWave || M.bGiantShadow || M.bWeakPoint;
-    if (!bAny || !Host) { FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }   // 沒有任何戰技修飾：維持舊行為
+    if (!bAny || !Host) { SC_EXIT(SpellExit, "USpellCaster::ExecuteTechniqueWith", "bAny_Host"); FTechRun R; ExecuteTechniqueOnce(Slot, M, Origin, bAtHitPoint, VW, R); return; }
 
     FVector Fwd = Host->HostForward();
     const float FX = FMath::Abs(Fwd.X) >= FMath::Abs(Fwd.Z) ? (Fwd.X > 0 ? 1.f : -1.f) : 0.f;
@@ -2106,16 +2138,6 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
     }
 
-    // 特效：戰技形式（strike／slash／pierce／smash／chop／fan_blast／multi_hit／whirlwind；能量衝擊波＝form_wave）。2027-01-02；沒素材靜默略過
-    if (Host && Host->HostActor())
-    {
-        const FString FxId = M.bWave ? FString(EffectId::FormWave) : (M.TechForm.IsNone() ? FString() : FString(TEXT("form_")) + M.TechForm.ToString());
-        if (!FxId.IsEmpty())
-        {
-            AActor* FxA = Host->HostActor();
-            UEffectPlayer::PlayAt(FxA, FName(*FxId), FxA->GetActorLocation() + Host->HostForward() * 100.f, 1.f, Host->HostForward().Rotation());
-        }
-    }
     const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
 
     // 2) 次數：快速連擊、多重身（-1＝窮盡，在這一刻用剩餘 MP 算，並一次扣完）
@@ -2189,7 +2211,7 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
                 auto Fire = [WeakSelf, WeakVW, Slot, MCopy, Origin, bAtHitPoint, Run]()
                 {
                     USpellCaster* Self = WeakSelf.Get();
-                    if (!Self) return;
+                    if (!Self) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteTechniqueWith", false, "Self", TEXT("")); return; }
                     FGridPos O2 = Origin; FTechRun R2 = Run;
                     if (R2.bFollow)
                         if (ICombatant* Me = Self->GetHostCombatant())
@@ -2224,7 +2246,7 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
     // 2026-12-25：先前「刻意不乘 Grain、逐行對齊 Godot」，結果半徑／距離是 tile 數（R＝2 tile＝12 cm）；
     // 使用者定案距離一律以格為準，現在全部乘 Grain（R、偏移、射程都是格×Grain tile）。
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteTechniqueOnce", false, "TW", TEXT("")); return; }
 
     FVector Fwd(1.f, 0.f, 0.f);
     if (ISpellCasterHost* Host = GetHost()) Fwd = Host->HostForward();
@@ -2288,9 +2310,9 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
             {
                 int32 tx = Origin.X + FX*i, tz = Origin.Z + FZ*i;
                 EMaterialType Mat = TW->GetTile(tx, Origin.Y, tz);
-                if (Mat == EMaterialType::Stone_Cobble) break;
+                if (Mat == EMaterialType::Stone_Cobble) { SC_EXIT(SpellExit, "USpellCaster::ExecuteTechniqueOnce", "Mat_EMaterialType_Stone_Cobble"); break; }
                 TW->SetTile(tx, Origin.Y, tz, (M.bWater || M.bIce) ? EMaterialType::Water : EMaterialType::Fire);
-                if (Mat != EMaterialType::Air) break;
+                if (Mat != EMaterialType::Air) { SC_EXIT(SpellExit, "USpellCaster::ExecuteTechniqueOnce", "Mat_EMaterialType_Air"); break; }
             }
         }
         else if (TotemId == "technique_area")
@@ -2309,7 +2331,7 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
             for (int32 i = 1; i <= Len; ++i)
             {
                 int32 tx = Origin.X + FX*i, tz = Origin.Z + FZ*i;
-                if (!TW->InBounds(tx, Origin.Y, tz)) break;
+                if (!TW->InBounds(tx, Origin.Y, tz)) { SC_EXIT(SpellExit, "USpellCaster::ExecuteTechniqueOnce", "TW_InBounds_tx_Origin_Y_tz"); break; }
                 for (int32 s = -1; s <= 1; ++s)
                 {
                     int32 bx = tx + PX*s, bz = tz + PZ*s;
@@ -2351,6 +2373,7 @@ ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const 
     {
         Proj->ApplySpeedPercent(50.f);
         Proj->BaseDamage *= 1.2f;
+        UEffectPlayer::PlayAttached(Proj, FName(EffectId::ProjArrow), Proj->GetRootComponent());   // 特效：能量箭矢（2027-01-02）
     }
     if (!M.HomingLevel.IsNone() && ProjectilePatterns::HomingOf(M.HomingLevel).bLockAtCast)
     {
@@ -2368,12 +2391,11 @@ ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const 
     {
     return TFunction<void(ICombatant*, FGridPos)>([Dmg = Dmg0 * Scale, M, WeakVW2, WeakSelf, HitElem, HitMana](ICombatant* Enemy, FGridPos HitPos)
     {
-        if (!Enemy || !Enemy->IsAlive()) return;
+        if (!Enemy || !Enemy->IsAlive()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::FireOneProjectile", false, "Enemy_Enemy_IsAlive", TEXT("")); return; }
         // 走傷害管線（2026-12-24）
         const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
         if (WeakSelf.IsValid())
             WeakSelf->DealModdedDamage(*Enemy, Dmg, HitElem, HitMana, HL, M);
-        UEffectPlayer::PlayAttached(Proj, FName(EffectId::ProjArrow), Proj->GetRootComponent());   // 特效：能量箭矢（2027-01-02）
         else
             FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana, nullptr, &HL);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
@@ -2406,6 +2428,8 @@ ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const 
         }
         // B-11 修正：命中時觸發 AoE 爆炸 + 刻印位移效果
         // 對應 Godot SpellProjectile.cs:114-116（runner.Submit 在命中點執行整個 spell）
+        if (VW2 && HitElem != ESkillElementType::None)   // 元素交給世界（CA 決定燃燒、蔓延）；投射物不自己處理
+            if (FTileWorld3D* HitTW = VW2->GetTileWorld()) HitTW->ApplyElementalImpact(HitPos.X, HitPos.Y, HitPos.Z, HitElem);
         if (VW2 && WeakSelf.IsValid())   // 預設不爆炸、不破壞地形；有〔附加爆炸〕或〔可破壞地形〕才動（GatedBlast 是成員函式，要經 WeakSelf 呼叫）
             WeakSelf->GatedBlast(M, FGridPos(HitPos.X, HitPos.Y, HitPos.Z), 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
         if (WeakSelf.IsValid())
@@ -2414,6 +2438,16 @@ ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const 
     };
     Proj->HitFactory = MakeHit;
     Proj->OnHitEnemy = MakeHit(1.f);
+    // 命中地形（2027-01-02）：和命中敵人走同一組交接——元素交給世界、爆破請求交給地形破壞系統（GatedBlast 只在有〔附加爆炸〕或〔可破壞地形〕時才動）
+    Proj->OnHitTerrain = [M, WeakVW2, WeakSelf, HitElem](FGridPos TilePos)
+    {
+        AVoxelWorldActor* VW2 = WeakVW2.Get();
+        SC_DIAG(TerrainDiag, Info, TEXT("投射物撞地形 格=(%d,%d,%d) 元素=%d 可破壞地形=%d 爆炸等級=%d"), TilePos.X, TilePos.Y, TilePos.Z, (int32)HitElem, (int32)M.bDestroyTerrain, (int32)M.ExplosionTier);
+        if (!VW2 || !WeakSelf.IsValid()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::FireOneProjectile.OnHitTerrain", false, "VW2_WeakSelf", TEXT("")); return; }
+        if (HitElem != ESkillElementType::None)
+            if (FTileWorld3D* HitTW = VW2->GetTileWorld()) HitTW->ApplyElementalImpact(TilePos.X, TilePos.Y, TilePos.Z, HitElem);
+        WeakSelf->GatedBlast(M, TilePos, 1 + FMath::Max(0, (int32)(M.DmgBonus * 2.f)), TerrainFracture::FFormRegistry::Impact());
+    };
     if (!ProjDefine.IsNone() && CurrentCastSpell.IsValid())
         StartProjectileDefine(Proj, ProjDefine, CurrentCastSpell);
     return Proj;
@@ -2425,7 +2459,7 @@ AActor* USpellCaster::PickAimTarget(FGridPos Origin, const FVector& Fwd, float R
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ISpellCasterHost* Host = GetHost();
-    if (!Reg || !Host) return nullptr;
+    if (!Reg || !Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::PickAimTarget", false, "Reg_Host", TEXT("")); return nullptr; }
     ICombatant& Me = Host->HostCombatant();
     const FVector O((float)Origin.X, (float)Origin.Y, (float)Origin.Z);
     const float R = WorldScale::Units(FMath::Max(RangeUnits, 20.f));
@@ -2433,10 +2467,10 @@ AActor* USpellCaster::PickAimTarget(FGridPos Origin, const FVector& Fwd, float R
     AActor* Best = nullptr;
     for (ICombatant* C : Reg->GetAllAlive())
     {
-        if (!C || C == &Me || !C->AsActor() || !Me.IsHostileTo(*C)) continue;
+        if (!C || C == &Me || !C->AsActor() || !Me.IsHostileTo(*C)) { SC_EXIT(SpellExit, "USpellCaster::PickAimTarget", "C_C_Me_C_AsActor_Me_IsHostileTo_C"); continue; }
         const FGridPos P = C->GetPosition();
         const FVector To = FVector((float)P.X, (float)P.Y, (float)P.Z) - O;
-        if (To.Size() > R || To.Size() < 1.f) continue;
+        if (To.Size() > R || To.Size() < 1.f) { SC_EXIT(SpellExit, "USpellCaster::PickAimTarget", "To_Size_R_To_Size_1_f"); continue; }
         const float D = FVector::DotProduct(To.GetSafeNormal(), Fwd.GetSafeNormal());
         if (D > BestDot) { BestDot = D; Best = C->AsActor(); }
     }
@@ -2446,7 +2480,7 @@ AActor* USpellCaster::PickAimTarget(FGridPos Origin, const FVector& Fwd, float R
 void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host) return;
+    if (!Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteProjectileTotem", false, "Host", TEXT("")); return; }
     FSpellMods M = ReadMods(Slot);
     // 2026-12-31：容器動作的定義圖騰改成「發射當下就開始跑」（命中後的效果寫在〔等待命中〕之後），不再命中時才跑
     const FName ProjDefine = M.HitDefine;
@@ -2465,7 +2499,7 @@ void USpellCaster::ExecuteProjectileTotem(const FSpellSlot& Slot, FGridPos Origi
     auto Volley = [WeakSelf, WeakVW, Slot, M, ProjDefine, Origin, Dirs, Offs, Shots]()
     {
         USpellCaster* Self = WeakSelf.Get();
-        if (!Self) return;
+        if (!Self) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteProjectileTotem", false, "Self", TEXT("")); return; }
         for (int32 i = 0; i < Shots; ++i)
         {
             FGridPos At = Origin;
@@ -2511,7 +2545,7 @@ void USpellCaster::ExecuteDisplacement(const FString& ActionId, const FSpellSlot
                                         AVoxelWorldActor* VW)
 {
     ISpellCasterHost* Host = GetHost();
-    if (!Host) return;
+    if (!Host) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteDisplacement", false, "Host", TEXT("")); return; }
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
 
     FVector Fwd = Host->HostForward();
@@ -2528,7 +2562,7 @@ void USpellCaster::ExecuteDisplacement(const FString& ActionId, const FSpellSlot
         for (int32 i = 1; i <= MaxSteps; ++i)
         {
             FGridPos Next(Pos.X + DX*i, Pos.Y, Pos.Z + DZ*i);
-            if (TW && TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) break;
+            if (TW && TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) { SC_EXIT(SpellExit, "USpellCaster::ExecuteDisplacement", "TW_TW_GetTile_Next_X_Next_Y_Next_Z_EMaterialType_Air"); break; }
             Final = Next;
         }
         if (Final.X != Pos.X || Final.Z != Pos.Z)
@@ -2548,6 +2582,7 @@ void USpellCaster::ExecuteDisplacement(const FString& ActionId, const FSpellSlot
                 Host->HostTeleportTo(
                     WorldScale::TileToWorld(Next, TW ? TW->Height : WorldScale::DefaultWorldHeight),
                     Host->HostRotation());
+                SC_EXIT(SpellExit, "USpellCaster::ExecuteDisplacement", "TW_TW_GetTile_Next_X_Next_Y_Next_Z_EMaterialType_Air");
                 break;
             }
         }
@@ -2591,7 +2626,7 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     // （2026-06-20 Round3 B-15 修正：原本不分支，統一塞單次大爆炸）。
     // Godot 三個半徑/位移數值均為常數，未乘 Grain/DmgBonus（逐行對齊原始碼）。
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) return;
+    if (!TW) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::ExecuteDomain", false, "TW", TEXT("")); return; }
     const FSpellMods M = ReadMods(Slot);
     const FName TotemId = Slot.TotemId;
     // 特效：圖騰領域啟動（2027-01-02，EffectId::Domain，三種圖騰共用；位置＝Origin 轉世界座標，縮放 1）
@@ -2680,9 +2715,9 @@ void USpellCaster::TickComponent(float DeltaTime, ELevelTick TickType,
             FSpellLoadout& Lo = SpellGroups.GetActiveLoadout();
             for (const FSpellArray& Sp : Lo.Slots)
             {
-                if (!Sp.IsValid() || !Sp.ModifyConfig.bToggle || !Sp.ModifyConfig.bToggleDefaultOn) continue;
+                if (!Sp.IsValid() || !Sp.ModifyConfig.bToggle || !Sp.ModifyConfig.bToggleDefaultOn) { SC_EXIT(SpellExit, "USpellCaster::TickComponent", "Sp_IsValid_Sp_ModifyConfig_bToggle_Sp_ModifyConfig_bTogg"); continue; }
                 FSkillRuntimeState& Ts = GetSkillState(Sp, ReadModsAll(Sp).CdLimit);
-                if (Ts.bToggleDefaultApplied) continue;
+                if (Ts.bToggleDefaultApplied) { SC_EXIT(SpellExit, "USpellCaster::TickComponent", "Ts_bToggleDefaultApplied"); continue; }
                 if (Runner.CountByTag(Ts.Tag) > 0 || TryCast(Sp, CompileSpell(Sp))) Ts.bToggleDefaultApplied = true;
             }
         }
@@ -2803,7 +2838,7 @@ void USpellCaster::NotifyInterrupted(bool bFromDamage)
     if (bFromDamage)
         if (ICombatant* Me = GetHostCombatant())
             if (USpecialStatusComponent* SS = Me->GetSpecialStatusComp())
-                if (SS->bProtectsCasting) return;   // 專注：受傷造成的打斷不理會
+                if (SS->bProtectsCasting) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::NotifyInterrupted", false, "SS_bProtectsCasting", TEXT("")); return; }
     bInterruptPending = true;   // 下一次 Tick 處理（現在可能正在 Runner 迴圈裡）
     // 連鎖堆疊裡自己的層要「立刻」取消：對方的層可能正在結算中（同一個結算迴圈裡，晚一點取消就已經結算完了）。不可打斷擋得住
     if (!IsCastingNoInterrupt())
@@ -2817,9 +2852,9 @@ bool USpellCaster::IsCastingNoInterrupt() const
     const uint64 Me = UChainSubsystem::KeyOf(GetOwner());
     for (const TPair<FString, FSkillRuntimeState>& KV : SkillStates)
     {
-        if (!KV.Value.Cfg.bNoInterrupt) continue;
-        if (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0) return true;
-        if (CS && const_cast<UChainSubsystem*>(CS)->GetStack().HasPendingLabel(Me, KV.Key)) return true;   // 宣告窗口（連鎖堆疊裡的層）也算施放中
+        if (!KV.Value.Cfg.bNoInterrupt) { SC_EXIT(SpellExit, "USpellCaster::IsCastingNoInterrupt", "KV_Value_Cfg_bNoInterrupt"); continue; }
+        if (KV.Value.Stage.IsActive() || Runner.CountByTag(KV.Value.Tag) > 0) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::IsCastingNoInterrupt", false, "KV_Value_Stage_IsActive_Runner_CountByTag_KV_Value_Tag_0", TEXT("")); return true; }
+        if (CS && const_cast<UChainSubsystem*>(CS)->GetStack().HasPendingLabel(Me, KV.Key)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::IsCastingNoInterrupt", false, "CS_const_cast_UChainSubsystem_CS_GetStack_HasPendingLabe", TEXT("")); return true; }
     }
     return false;
 }
@@ -2832,13 +2867,13 @@ bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
 bool USpellCaster::SpellDealsDamage(const FSpellArray& Spell)
 {
     // 會造成傷害：投射物容器，或有投射物／範圍衝擊／戰技動作
-    if (Spell.Container == EContainerType::Projectile) return true;
+    if (Spell.Container == EContainerType::Projectile) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::SpellDealsDamage", false, "Spell_Container_EContainerType_Projectile", TEXT("")); return true; }
     for (const FSpellSlot& S : Spell.Slots)
         for (const FEngraveData& E : S.LocalEngravings)
         {
-            if (E.Category != EEngraveCategory::Action) continue;
+            if (E.Category != EEngraveCategory::Action) { SC_EXIT(SpellExit, "USpellCaster::SpellDealsDamage", "E_Category_EEngraveCategory_Action"); continue; }
             const FString Id = E.EngraveId.ToString();
-            if (Id.StartsWith(TEXT("act_projectile")) || Id.StartsWith(TEXT("act_area")) || Id.StartsWith(TEXT("act_technique"))) return true;
+            if (Id.StartsWith(TEXT("act_projectile")) || Id.StartsWith(TEXT("act_area")) || Id.StartsWith(TEXT("act_technique"))) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::SpellDealsDamage", false, "Id_StartsWith_TEXT_act_projectile_Id_StartsWith_TEXT_act", TEXT("")); return true; }
         }
     return false;
 }
@@ -2848,8 +2883,8 @@ void USpellCaster::CancelSustained(FName KeyFilter)
     for (TPair<FString, FSkillRuntimeState>& KV : SkillStates)
     {
         FSkillRuntimeState& S = KV.Value;
-        if (!S.bSustained || Runner.CountByTag(S.Tag) == 0) continue;
-        if (!KeyFilter.IsNone() && !S.Keys.Contains(KeyFilter)) continue;
+        if (!S.bSustained || Runner.CountByTag(S.Tag) == 0) { SC_EXIT(SpellExit, "USpellCaster::CancelSustained", "S_bSustained_Runner_CountByTag_S_Tag_0"); continue; }
+        if (!KeyFilter.IsNone() && !S.Keys.Contains(KeyFilter)) { SC_EXIT(SpellExit, "USpellCaster::CancelSustained", "KeyFilter_IsNone_S_Keys_Contains_KeyFilter"); continue; }
         Runner.PruneByTag(S.Tag, /*bRefund=*/false);   // 不退 MP
         S.bToggledOn = false;
     }
@@ -2862,7 +2897,7 @@ void USpellCaster::ApplyOutOfStackNegate(const FSpellMods& Fx, FChainStack& Stk,
     uint64 OppKey = 0;
     const TArray<FChainLayer>& Layers = Stk.GetLayers();
     for (int32 i = FMath::Min(Idx, Layers.Num()) - 1; i >= 0; --i)
-        if (Layers[i].OwnerKey != MyKey && !Layers[i].bNegated) { OppKey = Layers[i].OwnerKey; break; }
+        if (Layers[i].OwnerKey != MyKey && !Layers[i].bNegated) { SC_EXIT(SpellExit, "USpellCaster::ApplyOutOfStackNegate", "Layers_i_OwnerKey_MyKey_Layers_i_bNegated"); OppKey = Layers[i].OwnerKey; break; }
     UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ICombatant* Opp = nullptr;
     if (OppKey != 0 && Reg)
@@ -2893,7 +2928,7 @@ bool USpellCaster::IsBlockedByZone(const FSpellArray& Spell, FString& OutWhy) co
 {
     UZoneSubsystem* Zones = UZoneSubsystem::Get(this);
     ICombatant* Me = GetHostCombatant();
-    if (!Zones || !Me) return false;
+    if (!Zones || !Me) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::IsBlockedByZone", false, "Zones_Me", TEXT("")); return false; }
     TArray<FName> Ids;
     for (const FSpellSlot& S : Spell.Slots) for (const FEngraveData& E : S.LocalEngravings) Ids.Add(E.EngraveId);
     for (const FEngraveData& E : Spell.GlobalEngravings) Ids.Add(E.EngraveId);
@@ -2913,9 +2948,9 @@ int32 USpellCaster::ChainPriorityOf(const FSpellArray& Spell)
 
 TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const FSpellArray& Spell)
 {
-    if (!Spell.HasGraphDoc()) return nullptr;
+    if (!Spell.HasGraphDoc()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::GetDefines", false, "Spell_HasGraphDoc", TEXT("")); return nullptr; }
     const uint32 Key = GetTypeHash(Spell.GraphDocJson);
-    if (const TSharedPtr<FCompiledDefines>* Found = DefineCache.Find(Key)) return *Found;
+    if (const TSharedPtr<FCompiledDefines>* Found = DefineCache.Find(Key)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::GetDefines", false, "const_TSharedPtr_FCompiledDefines_Found_DefineCache_Find", TEXT("")); return *Found; }
 
     TSharedPtr<FCompiledDefines> Out = MakeShared<FCompiledDefines>();
     FSpellGraphDocSaveData Doc; FSpellGraph G; FSpellGraphContents C; FString Err;
@@ -2929,7 +2964,7 @@ TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const 
         }
         for (const FGraphNode& N : G.Nodes)
         {
-            if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) continue;
+            if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) { SC_EXIT(SpellExit, "USpellCaster::GetDefines", "N_Kind_EGraphNodeKind_Define_N_Name_IsNone"); continue; }
             FLowerResult Low = FNodeContentLowering::LowerDefine(G, C, N.Id);
             if (!Low.Ok()) { SC_DIAG(SpellCaster, Warn, TEXT("定義圖騰「%s」降階有問題，略過"), *N.Name.ToString()); continue; }
             Out->Code.Add(N.Name, FSpellCompiler::Compile(Low.Blocks, TMap<FName, FName>()));
@@ -2943,12 +2978,12 @@ TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const 
 
 bool USpellCaster::RunDefine(const FSpellArray& Spell, FName DefineName, int32 ParentDepth, float MpCost)
 {
-    if (ParentDepth >= FSafetyGuard::MaxComboDepth) return false;   // 定義互相呼叫太深
+    if (ParentDepth >= FSafetyGuard::MaxComboDepth) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::RunDefine", false, "ParentDepth_FSafetyGuard_MaxComboDepth", TEXT("")); return false; }
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
-    if (!Code || Code->IsEmpty()) return false;
+    if (!Code || Code->IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::RunDefine", false, "Code_Code_IsEmpty", TEXT("")); return false; }
     TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
-    if (!Ctx) return false;
+    if (!Ctx) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::RunDefine", false, "Ctx", TEXT("")); return false; }
     Ctx->DefineDepth = ParentDepth + 1;
     Runner.Submit(MoveTemp(Ctx), MpCost);
     return true;
@@ -2956,13 +2991,13 @@ bool USpellCaster::RunDefine(const FSpellArray& Spell, FName DefineName, int32 P
 
 bool USpellCaster::HandleDefineCall(const FSpellArray& Spell, FName DefineName, FExecutionContext& Caller)
 {
-    if (HandleProjectileOp(DefineName, Caller)) return true;   // 投射物專屬動作（等待命中、投射物分裂）
+    if (HandleProjectileOp(DefineName, Caller)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HandleDefineCall", false, "HandleProjectileOp_DefineName_Caller", TEXT("")); return true; }
     const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
-    if (!Defs || !Defs->Code.Contains(DefineName)) return false;
+    if (!Defs || !Defs->Code.Contains(DefineName)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::HandleDefineCall", false, "Defs_Defs_Code_Contains_DefineName", TEXT("")); return false; }
     RunDefine(Spell, DefineName, Caller.DefineDepth, 0.f);
     // 呼叫的是某一「段」：跳到那一段執行，目前這串就結束了（目前段不改變）
     for (const TPair<int32, FName>& P : Defs->StageToDefine)
-        if (P.Value == DefineName) { Caller.State = EExecutionState::Completed; break; }
+        if (P.Value == DefineName) { SC_EXIT(SpellExit, "USpellCaster::HandleDefineCall", "P_Value_DefineName"); Caller.State = EExecutionState::Completed; break; }
     return true;
 }
 
@@ -2991,7 +3026,7 @@ FSpellHostEnv USpellCaster::MakeHostEnv() const
 TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spell,
                                                          const TArray<FInstruction>& Code)
 {
-    if (!GetHost()) return nullptr;
+    if (!GetHost()) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::BuildContext", false, "GetHost", TEXT("")); return nullptr; }
 
     auto Ctx     = MakeUnique<FExecutionContext>(Code);
     Ctx->Globals = GetSharedGlobalState();
@@ -3013,7 +3048,7 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
         for (int32 i = 0; i < Spell.Slots.Num(); ++i)
         {
             const FSpellSlot& S = Spell.Slots[i];
-            if (S.IsEmpty()) continue;
+            if (S.IsEmpty()) { SC_EXIT(SpellExit, "USpellCaster::BuildContext", "S_IsEmpty"); continue; }
             FName Key = S.Name.IsNone()
                 ? FName(*FString::Printf(TEXT("slot_%d"), i))
                 : S.Name;
@@ -3027,13 +3062,14 @@ TUniquePtr<FExecutionContext> USpellCaster::BuildContext(const FSpellArray& Spel
         Ctx->InvokeTotemFn = [WeakThis, SlotLookup, WeakVW, SpellCopy](FExecutionContext& C, FName TotemName)
         {
             USpellCaster* Caster = WeakThis.Get();
-            if (!Caster) return;
+            if (!Caster) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::BuildContext", false, "Caster", TEXT("")); return; }
             const FSpellSlot* Slot = SlotLookup->Find(TotemName);
             if (!Slot)
             {
                 // 不是圖騰插槽：試著當成節點圖的定義圖騰（呼叫定義、段）
-                if (Caster->HandleDefineCall(*SpellCopy, TotemName, C)) return;
+                if (Caster->HandleDefineCall(*SpellCopy, TotemName, C)) { SC_DECISION_CHANGE(SpellExit, "USpellCaster::BuildContext", false, "Caster_HandleDefineCall_SpellCopy_TotemName_C", TEXT("")); return; }
                 C.DoneTotems.Add(TotemName);
+                SC_EXIT(SpellExit, "USpellCaster::BuildContext", "Slot");
                 return;
             }
             bool bAtHit = C.FixedOrigin.IsSet();

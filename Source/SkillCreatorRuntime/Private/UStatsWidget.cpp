@@ -1,4 +1,5 @@
 #include "UStatsWidget.h"
+#include "DiagLog.h"
 #include "UEquipmentComponent.h"
 #include "ItemRegistry.h"
 #include "Blueprint/WidgetTree.h"
@@ -91,7 +92,7 @@ void UStatsWidget::Refresh(const FCharacterStats& Stats, float Hp, float MaxHp,
                             float Mp, float MaxMp, int32 Level, FString TierName,
                             const UEquipmentComponent* Equip)
 {
-    if (!ContentLabel) return;
+    if (!ContentLabel) { SC_EXIT(RuntimeExit, "UStatsWidget::Refresh", "ContentLabel"); return; }
 
     // 2026-06-23：裝備欄改成動態跑 FEquipmentSlotRegistry 全部欄位，不寫死武器/防具/飾品
     FString EquipLine;

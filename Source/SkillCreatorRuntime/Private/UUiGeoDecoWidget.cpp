@@ -1,4 +1,5 @@
 #include "UUiGeoDecoWidget.h"
+#include "DiagLog.h"
 #include "Rendering/DrawElements.h"
 #include "Misc/App.h"
 #include "HAL/PlatformTime.h"
@@ -28,7 +29,7 @@ int32 UUiGeoDecoWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, 
 {
     Layer = Super::NativePaint(Args, G, Cull, Out, Layer, Style, bParentEnabled);
     const FVector2f S = FVector2f(G.GetLocalSize());
-    if (S.X < 2.f || S.Y < 2.f) return Layer;
+    if (S.X < 2.f || S.Y < 2.f) { SC_EXIT(RuntimeExit, "UUiGeoDecoWidget::NativePaint", "S_X_2_f_S_Y_2_f"); return Layer; }
     const float T = static_cast<float>(FPlatformTime::Seconds()) + Phase;
     ++Layer;
 

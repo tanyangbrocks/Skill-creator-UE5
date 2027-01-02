@@ -1,4 +1,5 @@
 #include "CombatForms.h"
+#include "DiagLog.h"
 
 namespace CombatForms
 {
@@ -14,10 +15,10 @@ namespace CombatForms
         static const TSet<FName> Slash = { TEXT("blade"), TEXT("sword"), TEXT("fan"), TEXT("shears"), TEXT("saw") };
         static const TSet<FName> Pierce = { TEXT("dagger"), TEXT("spear"), TEXT("halberd"), TEXT("drill") };
         static const TSet<FName> Chop = { TEXT("axe"), TEXT("hoe"), TEXT("shovel"), TEXT("pickaxe") };
-        if (Slash.Contains(W))  return FName(TEXT("slash"));
-        if (Pierce.Contains(W)) return FName(TEXT("pierce"));
-        if (W == FName(TEXT("hammer"))) return FName(TEXT("smash"));
-        if (Chop.Contains(W))   return FName(TEXT("chop"));
+        if (Slash.Contains(W)) { SC_EXIT(SpellExit, "檔案", "Slash_Contains_W"); return FName(TEXT("slash")); }
+        if (Pierce.Contains(W)) { SC_EXIT(SpellExit, "檔案", "Pierce_Contains_W"); return FName(TEXT("pierce")); }
+        if (W == FName(TEXT("hammer"))) { SC_EXIT(SpellExit, "檔案", "W_FName_TEXT_hammer"); return FName(TEXT("smash")); }
+        if (Chop.Contains(W)) { SC_EXIT(SpellExit, "檔案", "Chop_Contains_W"); return FName(TEXT("chop")); }
         return FName(TEXT("strike"));   // 徒手、棍、刷與其他
     }
 
@@ -25,8 +26,8 @@ namespace CombatForms
     {
         static const TSet<FName> SlashOk  = { TEXT("blade"), TEXT("sword"), TEXT("dagger"), TEXT("fan"), TEXT("shears"), TEXT("saw") };
         static const TSet<FName> PierceOk = { TEXT("blade"), TEXT("sword"), TEXT("dagger"), TEXT("spear"), TEXT("halberd"), TEXT("drill") };
-        if (Form == FName(TEXT("slash")))  return SlashOk.Contains(W);
-        if (Form == FName(TEXT("pierce"))) return PierceOk.Contains(W);
+        if (Form == FName(TEXT("slash"))) { SC_EXIT(SpellExit, "檔案", "Form_FName_TEXT_slash"); return SlashOk.Contains(W); }
+        if (Form == FName(TEXT("pierce"))) { SC_EXIT(SpellExit, "檔案", "Form_FName_TEXT_pierce"); return PierceOk.Contains(W); }
         return AllForms().Contains(Form);   // 其他形式無限定
     }
 
@@ -44,12 +45,12 @@ namespace CombatForms
 
     int32 ExhaustRepeats(float Remaining, float Cost)
     {
-        if (Cost <= 0.f) return 1;
+        if (Cost <= 0.f) { SC_EXIT(SpellExit, "檔案", "Cost_0_f"); return 1; }
         return FMath::Clamp(FMath::FloorToInt(Remaining / Cost), 1, MaxExhaustRepeats);
     }
     int32 ExhaustBodies(float Remaining, float Cost)
     {
-        if (Cost <= 0.f) return 1;
+        if (Cost <= 0.f) { SC_EXIT(SpellExit, "檔案", "Cost_0_f"); return 1; }
         return FMath::Clamp(FMath::FloorToInt(Remaining / (Cost * (1.f + BodyCostPerExtra))), 1, MaxExhaustBodies);
     }
     float BodiesMpCost(int32 Bodies, float Cost) { return Cost * (1.f + BodyCostPerExtra * float(FMath::Max(1, Bodies) - 1)); }

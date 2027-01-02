@@ -1,4 +1,5 @@
 #include "UNPCPerceptionComponent.h"
+#include "DiagLog.h"
 #include "UNPCMemoryComponent.h"
 #include "NPCMemoryTypes.h"
 #include "IWorldInterface.h"
@@ -12,16 +13,17 @@ UNPCPerceptionComponent::UNPCPerceptionComponent()
 
 void UNPCPerceptionComponent::TickPerception(float DeltaTime, FGridPos OwnerPos)
 {
-	if (!WorldInterface) return;
+	if (!WorldInterface) { SC_EXIT(NpcExit, "UNPCPerceptionComponent::TickPerception", "WorldInterface"); return; }
 
 	if (bScanActive)
 	{
 		StepScan();
+		SC_EXIT(NpcExit, "UNPCPerceptionComponent::TickPerception", "bScanActive");
 		return;
 	}
 
 	TimeAccumulator += DeltaTime;
-	if (TimeAccumulator < PerceptionIntervalSeconds) return;
+	if (TimeAccumulator < PerceptionIntervalSeconds) { SC_EXIT(NpcExit, "UNPCPerceptionComponent::TickPerception", "TimeAccumulator_PerceptionIntervalSeconds"); return; }
 	TimeAccumulator = 0.f;
 
 	BeginScan(OwnerPos);

@@ -1,4 +1,5 @@
 #include "SurfaceWaterPool.h"
+#include "DiagLog.h"
 #include "WorldScale.h"
 
 void FSurfaceWaterPool::Initialize(int32 Seed, int32 WorldWidth, int32 WorldHeight, int32 WorldDepth)
@@ -70,15 +71,15 @@ bool FSurfaceWaterPool::QueryOverride(const TArray<FPoolDesc>& Pools, int32 Worl
     // 對應 Godot GetSurfaceOverride() + BowlSurface()，座標方向已換算成 UE5 的 Y-down 慣例。
     for (const FPoolDesc& P : Pools)
     {
-        if (P.Radius <= 0) continue;
+        if (P.Radius <= 0) { SC_EXIT(VoxelExit, "FSurfaceWaterPool::QueryOverride", "P_Radius_0"); continue; }
         const int64 Dx = (int64)WorldX - P.CX;
         const int64 Dz = (int64)WorldZ - P.CZ;
         const int64 Dist2 = Dx * Dx + Dz * Dz;
-        if (Dist2 > (int64)P.Radius * P.Radius) continue;
+        if (Dist2 > (int64)P.Radius * P.Radius) { SC_EXIT(VoxelExit, "FSurfaceWaterPool::QueryOverride", "Dist2_int64_P_Radius_P_Radius"); continue; }
 
         const float T         = FMath::Sqrt((float)Dist2) / (float)P.Radius;  // 0=中心 1=邊緣
         const int32 BowlDepth = FMath::RoundToInt(P.MaxDepth * (1.f - T * T)); // 拋物面深度
-        if (BowlDepth <= 0) continue;  // 邊緣外，不影響
+        if (BowlDepth <= 0) { SC_EXIT(VoxelExit, "FSurfaceWaterPool::QueryOverride", "BowlDepth_0"); continue; }
 
         const int32 FloorY = NaturalSurfaceY + BowlDepth;  // 挖深 = Y 加大（向下）
         if (FloorY >= P.WaterSurfaceY)

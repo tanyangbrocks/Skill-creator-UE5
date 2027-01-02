@@ -1,4 +1,5 @@
 #include "Currency.h"
+#include "DiagLog.h"
 
 static TArray<FDenomination> BuildDenominations()
 {
@@ -52,12 +53,12 @@ FString FCurrencyRegistry::Describe(int64 VP, FName CurrencyId)
     if (CurrencyId.IsNone()) CurrencyId = TEXT("copper");
     TArray<const FDenomination*> Ds;
     for (const FDenomination& D : All()) if (D.CurrencyId == CurrencyId) Ds.Add(&D);
-    if (Ds.IsEmpty() || VP <= 0) return TEXT("0");
+    if (Ds.IsEmpty() || VP <= 0) { SC_EXIT(CoreExit, "FCurrencyRegistry::Describe", "Ds_IsEmpty_VP_0"); return TEXT("0"); }
     FString Out;
     for (int32 i = Ds.Num() - 1; i >= 0; --i)
     {
         const int64 N = VP / Ds[i]->VP;
-        if (N <= 0) continue;
+        if (N <= 0) { SC_EXIT(CoreExit, "FCurrencyRegistry::Describe", "N_0"); continue; }
         VP -= N * Ds[i]->VP;
         if (!Out.IsEmpty()) Out += TEXT(" ");
         Out += FString::Printf(TEXT("%lld %s"), N, *Ds[i]->Name.ToString());
@@ -77,9 +78,9 @@ int64 FWallet::TotalVP() const
 
 bool FWallet::Add(EItemId Item, int32 N)
 {
-    if (N <= 0 || !FCurrencyRegistry::IsCoin(Item)) return false;
+    if (N <= 0 || !FCurrencyRegistry::IsCoin(Item)) { SC_EXIT(CoreExit, "FWallet::Add", "N_0_FCurrencyRegistry_IsCoin_Item"); return false; }
     int32& C = Counts.FindOrAdd(Item);
-    if (C + N > FCurrencyRegistry::MaxPerSlot) return false;
+    if (C + N > FCurrencyRegistry::MaxPerSlot) { SC_EXIT(CoreExit, "FWallet::Add", "C_N_FCurrencyRegistry_MaxPerSlot"); return false; }
     C += N;
     return true;
 }
@@ -87,7 +88,7 @@ bool FWallet::Add(EItemId Item, int32 N)
 bool FWallet::Remove(EItemId Item, int32 N)
 {
     int32* C = Counts.Find(Item);
-    if (N <= 0 || !C || *C < N) return false;
+    if (N <= 0 || !C || *C < N) { SC_EXIT(CoreExit, "FWallet::Remove", "N_0_C_C_N"); return false; }
     *C -= N;
     if (*C == 0) Counts.Remove(Item);
     return true;
@@ -100,9 +101,9 @@ bool FWallet::AddVP(int64 VP, FName CurrencyId)
     const TArray<FDenomination>& All = FCurrencyRegistry::All();
     for (int32 i = All.Num() - 1; i >= 0 && VP > 0; --i)
     {
-        if (All[i].CurrencyId != CurrencyId) continue;
+        if (All[i].CurrencyId != CurrencyId) { SC_EXIT(CoreExit, "FWallet::AddVP", "All_i_CurrencyId_CurrencyId"); continue; }
         int64 N = VP / All[i].VP;
-        if (N <= 0) continue;
+        if (N <= 0) { SC_EXIT(CoreExit, "FWallet::AddVP", "N_0"); continue; }
         const int32 Room = FCurrencyRegistry::MaxPerSlot - CountOf(All[i].Item);
         const int32 Put = static_cast<int32>(FMath::Min<int64>(N, Room));
         if (Put > 0) Add(All[i].Item, Put);
@@ -136,10 +137,10 @@ namespace WalletPay
         for (int32 i = All.Num() - 1; i >= 0 && Remaining > 0; --i)
         {
             const int32* Have = Left.Find(All[i].Item);
-            if (!Have || *Have <= 0) continue;
+            if (!Have || *Have <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Have_Have_0"); continue; }
             const int64 Need = Remaining / All[i].VP;
             const int32 Take = static_cast<int32>(FMath::Min<int64>(Need, *Have));
-            if (Take <= 0) continue;
+            if (Take <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Take_0"); continue; }
             OutUse.FindOrAdd(All[i].Item) += Take;
             Left[All[i].Item] -= Take;
             Remaining -= static_cast<int64>(Take) * All[i].VP;
@@ -151,15 +152,15 @@ namespace WalletPay
             for (const FDenomination& D : All)   // 由小到大
             {
                 const int32* Have = Left.Find(D.Item);
-                if (Have && *Have > 0 && D.VP >= Remaining) { Best = &D; break; }
+                if (Have && *Have > 0 && D.VP >= Remaining) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Have_Have_0_D_VP_Remaining"); Best = &D; break; }
             }
             if (!Best)
                 for (int32 i = All.Num() - 1; i >= 0; --i)
                 {
                     const int32* Have = Left.Find(All[i].Item);
-                    if (Have && *Have > 0) { Best = &All[i]; break; }
+                    if (Have && *Have > 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Have_Have_0"); Best = &All[i]; break; }
                 }
-            if (!Best) return false;
+            if (!Best) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Best"); return false; }
             OutUse.FindOrAdd(Best->Item) += 1;
             Left[Best->Item] -= 1;
             Remaining -= Best->VP;
@@ -176,9 +177,9 @@ namespace WalletPay
         for (int32 i = All.Num() - 1; i >= 0 && Remaining > 0; --i)
         {
             const int32* Have = Pool.Find(All[i].Item);
-            if (!Have || *Have <= 0) continue;
+            if (!Have || *Have <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Have_Have_0"); continue; }
             const int32 Take = static_cast<int32>(FMath::Min<int64>(Remaining / All[i].VP, *Have));
-            if (Take <= 0) continue;
+            if (Take <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Take_0"); continue; }
             OutUse.Add(All[i].Item, Take);
             Remaining -= static_cast<int64>(Take) * All[i].VP;
         }
@@ -195,20 +196,20 @@ namespace WalletPay
     FResult CanPay(const FWallet& Payer, const FWallet& Payee, int64 AmountVP)
     {
         FResult R;
-        if (AmountVP <= 0) { R.bOk = true; return R; }
-        if (Payer.TotalVP() < AmountVP) { R.Reason = FText::FromString(TEXT("錢不夠")); return R; }
+        if (AmountVP <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "AmountVP_0"); R.bOk = true; return R; }
+        if (Payer.TotalVP() < AmountVP) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Payer_TotalVP_AmountVP"); R.Reason = FText::FromString(TEXT("錢不夠")); return R; }
         TMap<EItemId, int32> Use;
-        if (!PickPayment(Payer.Counts, AmountVP, Use)) { R.Reason = FText::FromString(TEXT("錢不夠")); return R; }
+        if (!PickPayment(Payer.Counts, AmountVP, Use)) { SC_EXIT(CoreExit, "FWallet::WeightKg", "PickPayment_Payer_Counts_AmountVP_Use"); R.Reason = FText::FromString(TEXT("錢不夠")); return R; }
         const int64 Paid = SumOf(Use);
         const int64 Change = Paid - AmountVP;
         if (Change > 0)
         {
             TMap<EItemId, int32> ChangeCoins;
-            if (!MakeChange(Payee.Counts, Change, ChangeCoins)) { R.Reason = FText::FromString(TEXT("對方找不開")); return R; }
+            if (!MakeChange(Payee.Counts, Change, ChangeCoins)) { SC_EXIT(CoreExit, "FWallet::WeightKg", "MakeChange_Payee_Counts_Change_ChangeCoins"); R.Reason = FText::FromString(TEXT("對方找不開")); return R; }
         }
         // 對方錢袋放得下嗎（單格上限）
         for (const TPair<EItemId, int32>& P : Use)
-            if (Payee.CountOf(P.Key) + P.Value > FCurrencyRegistry::MaxPerSlot) { R.Reason = FText::FromString(TEXT("對方錢袋放不下")); return R; }
+            if (Payee.CountOf(P.Key) + P.Value > FCurrencyRegistry::MaxPerSlot) { SC_EXIT(CoreExit, "FWallet::WeightKg", "Payee_CountOf_P_Key_P_Value_FCurrencyRegistry_MaxPerSlot"); R.Reason = FText::FromString(TEXT("對方錢袋放不下")); return R; }
         R.bOk = true; R.ChangeVP = Change;
         return R;
     }
@@ -216,7 +217,7 @@ namespace WalletPay
     FResult Pay(FWallet& Payer, FWallet& Payee, int64 AmountVP)
     {
         FResult R = CanPay(Payer, Payee, AmountVP);
-        if (!R.bOk || AmountVP <= 0) return R;
+        if (!R.bOk || AmountVP <= 0) { SC_EXIT(CoreExit, "FWallet::WeightKg", "R_bOk_AmountVP_0"); return R; }
         TMap<EItemId, int32> Use, ChangeCoins;
         PickPayment(Payer.Counts, AmountVP, Use);
         if (R.ChangeVP > 0) MakeChange(Payee.Counts, R.ChangeVP, ChangeCoins);

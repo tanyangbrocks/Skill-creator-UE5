@@ -1,4 +1,5 @@
 #include "EngraveParams.h"
+#include "DiagLog.h"
 #include "TotemLibrary.h"
 #include "ManaTypeRegistry.h"
 
@@ -317,7 +318,7 @@ const FEngraveParamSet* FEngraveParams::Find(FName EngraveId)
 FName FEngraveParams::GetMenu(const FEngraveParamSet& Set, const TMap<FName, FString>& P, FName Key)
 {
     const FEngraveParamDef* D = Set.FindDef(Key);
-    if (!D || D->Options.IsEmpty()) return NAME_None;
+    if (!D || D->Options.IsEmpty()) { SC_EXIT(SpellExit, "FEngraveParams::GetMenu", "D_D_Options_IsEmpty"); return NAME_None; }
     if (const FString* V = P.Find(Key))
     {
         const FName Id(**V);
@@ -329,25 +330,25 @@ FName FEngraveParams::GetMenu(const FEngraveParamSet& Set, const TMap<FName, FSt
 float FEngraveParams::GetNumber(const FEngraveParamSet& Set, const TMap<FName, FString>& P, FName Key)
 {
     const FEngraveParamDef* D = Set.FindDef(Key);
-    if (!D) return 0.f;
-    if (const FString* V = P.Find(Key)) return FMath::Clamp(FCString::Atof(**V), D->Min, D->Max);
+    if (!D) { SC_EXIT(SpellExit, "FEngraveParams::GetNumber", "D"); return 0.f; }
+    if (const FString* V = P.Find(Key)) { SC_EXIT(SpellExit, "FEngraveParams::GetNumber", "const_FString_V_P_Find_Key"); return FMath::Clamp(FCString::Atof(**V), D->Min, D->Max); }
     return D->Default;
 }
 
 bool FEngraveParams::IsActive(const FEngraveParamSet& Set, const FEngraveParamDef& D, const TMap<FName, FString>& P)
 {
-    if (D.ShowWhenKey.IsNone()) return true;
+    if (D.ShowWhenKey.IsNone()) { SC_EXIT(SpellExit, "FEngraveParams::IsActive", "D_ShowWhenKey_IsNone"); return true; }
     return GetMenu(Set, P, D.ShowWhenKey) == D.ShowWhenValue;
 }
 
 int32 FEngraveParams::ExtraCost(FName EngraveId, const TMap<FName, FString>& P)
 {
     const FEngraveParamSet* Set = Find(EngraveId);
-    if (!Set) return 0;
+    if (!Set) { SC_EXIT(SpellExit, "FEngraveParams::ExtraCost", "Set"); return 0; }
     int32 Total = 0;
     for (const FEngraveParamDef& D : Set->Defs)
     {
-        if (D.Kind != EK::Menu || !IsActive(*Set, D, P)) continue;
+        if (D.Kind != EK::Menu || !IsActive(*Set, D, P)) { SC_EXIT(SpellExit, "FEngraveParams::ExtraCost", "D_Kind_EK_Menu_IsActive_Set_D_P"); continue; }
         const FName Sel = GetMenu(*Set, P, D.Key);
         for (const FEngraveParamOption& O : D.Options) if (O.Id == Sel) Total += O.ExtraCost;
     }
@@ -357,10 +358,10 @@ int32 FEngraveParams::ExtraCost(FName EngraveId, const TMap<FName, FString>& P)
 bool FEngraveParams::Validate(FName EngraveId, const TMap<FName, FString>& P, float Points, FString& OutError)
 {
     const FEngraveParamSet* Set = Find(EngraveId);
-    if (!Set) return true;
+    if (!Set) { SC_EXIT(SpellExit, "FEngraveParams::Validate", "Set"); return true; }
     for (const FEngraveParamDef& D : Set->Defs)
     {
-        if (!IsActive(*Set, D, P)) continue;
+        if (!IsActive(*Set, D, P)) { SC_EXIT(SpellExit, "FEngraveParams::Validate", "IsActive_Set_D_P"); continue; }
         if (D.Kind == EK::Menu)
         {
             if (const FString* V = P.Find(D.Key))
@@ -385,7 +386,7 @@ bool FEngraveParams::Validate(FName EngraveId, const TMap<FName, FString>& P, fl
 bool FEngraveParams::UsesPoints(FName EngraveId)
 {
     const FEngraveParamSet* Set = Find(EngraveId);
-    if (!Set) return true;   // 沒宣告參數的舊式刻印都用點數
-    if (Set->Defs.ContainsByPredicate([](const FEngraveParamDef& D) { return D.bIsPoints; })) return true;
+    if (!Set) { SC_EXIT(SpellExit, "FEngraveParams::UsesPoints", "Set"); return true; }
+    if (Set->Defs.ContainsByPredicate([](const FEngraveParamDef& D) { return D.bIsPoints; })) { SC_EXIT(SpellExit, "FEngraveParams::UsesPoints", "Set_Defs_ContainsByPredicate_const_FEngraveParamDef_D_re"); return true; }
     return false;
 }

@@ -1,4 +1,5 @@
 #include "FCombatResolver.h"
+#include "DiagLog.h"
 #include "UEffectPlayer.h"
 #include "EffectIds.h"
 #include "ActionBus.h"
@@ -30,16 +31,16 @@
 static bool IsTargetInWater(ICombatant& Target)
 {
     AActor* A = Target.AsActor();
-    if (!A) return false;
+    if (!A) { SC_DECISION_CHANGE(CombatExit, "IsTargetInWater", false, "A", TEXT("")); return false; }
     UWorld* W = A->GetWorld();
-    if (!W) return false;
+    if (!W) { SC_DECISION_CHANGE(CombatExit, "IsTargetInWater", false, "W", TEXT("")); return false; }
     FTileWorld3D* TW = nullptr;
     for (TActorIterator<AVoxelWorldActor> It(W); It; ++It)
     {
         TW = It->GetTileWorld();
         break;
     }
-    if (!TW) return false;
+    if (!TW) { SC_DECISION_CHANGE(CombatExit, "IsTargetInWater", false, "TW", TEXT("")); return false; }
     const FGridPos P = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
     return FMaterialRegistry::IsWater(TW->GetTile(P.X, P.Y, P.Z));
 }
@@ -49,7 +50,7 @@ static bool IsTargetInWater(ICombatant& Target)
 // SourceActor＝攻擊者（沒有資料傳 nullptr，反傷與吸血就不會觸發）
 static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem, AActor* SourceActor = nullptr)
 {
-    if (Final <= 0.f) return;
+    if (Final <= 0.f) { SC_DECISION_CHANGE(CombatExit, "NotifyDamageTaken", false, "Final_0_f", TEXT("")); return; }
     UWorld* W = T.AsActor() ? T.AsActor()->GetWorld() : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     // 特效：受擊火花（有元素＝元素命中，變體 elem_hit.<元素小寫>，找不到退回 elem_hit，再沒有就不播）；沒素材時靜默略過
@@ -88,9 +89,9 @@ static void NotifyDamageTaken(ICombatant& T, float Final, ESkillElementType Elem
         const float NearTiles = WorldScale::Units(20.f);   // 20 格內的同伴看得到
         for (ICombatant* Other : Reg->GetAllAlive())
         {
-            if (!Other || Other == &T || Other->IsHostileTo(T)) continue;
+            if (!Other || Other == &T || Other->IsHostileTo(T)) { SC_EXIT(CombatExit, "NotifyDamageTaken", "Other_Other_T_Other_IsHostileTo_T"); continue; }
             const float Dx = float(Other->GetPosition().X - DeadPos.X), Dz = float(Other->GetPosition().Z - DeadPos.Z);
-            if (Dx * Dx + Dz * Dz > NearTiles * NearTiles) continue;
+            if (Dx * Dx + Dz * Dz > NearTiles * NearTiles) { SC_EXIT(CombatExit, "NotifyDamageTaken", "Dx_Dx_Dz_Dz_NearTiles_NearTiles"); continue; }
             if (AActor* OA = Other->AsActor()) if (UEmotionComponent* Em = OA->FindComponentByClass<UEmotionComponent>()) Em->OnEvent(TEXT("ally_died"));
         }
         if (SourceActor)
@@ -138,9 +139,9 @@ struct FPartHit { const FBodyPartDef* Part = nullptr; float YFrac = 0.5f; };
 static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
 {
     FPartHit R;
-    if (!Info || !Info->Hit.IsValid()) return R;
+    if (!Info || !Info->Hit.IsValid()) { SC_DECISION_CHANGE(CombatExit, "ResolvePartHit", false, "Info_Info_Hit_IsValid", TEXT("")); return R; }
     const FBodyBoxTile B = T.GetBodyBoxTile();
-    if (!B.bValid) return R;
+    if (!B.bValid) { SC_DECISION_CHANGE(CombatExit, "ResolvePartHit", false, "B_bValid", TEXT("")); return R; }
     const FBodyPartTable& Tab = T.GetBodyPartTable();
     // 全部換成「格」（連續座標）再判：部位表直接用格寫（做法 A）
     const float G = static_cast<float>(WorldScale::GrainCurrent);
@@ -158,7 +159,7 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
     {
         Part = Tab.FindByPointClamped(X, Y, Z);   // 沒打在身體方盒內（投射物 tile 與方盒邊緣有出入）就夾進方盒取最近的部位
     }
-    if (!Part) return R;
+    if (!Part) { SC_DECISION_CHANGE(CombatExit, "ResolvePartHit", false, "Part", TEXT("")); return R; }
     R.Part = Part;
     R.YFrac = Part->AlongFromFoot(Y, Z);   // 命中點沿部位長軸離腳端的比例（站、蹲沿 Y；滑鏟的腿沿 Z）
     return R;
@@ -167,7 +168,7 @@ static FPartHit ResolvePartHit(ICombatant& T, const FAttackerInfo* Info)
 // 實際扣血後累計該部位傷勢（暫時重傷）；真實傷害與撞擊傷害不走這裡
 static void RecordInjury(ICombatant& T, const FPartHit& P, float Final)
 {
-    if (!P.Part || Final <= 0.f) return;
+    if (!P.Part || Final <= 0.f) { SC_DECISION_CHANGE(CombatExit, "RecordInjury", false, "P_Part_Final_0_f", TEXT("")); return; }
     if (USpecialStatusComponent* SS = T.GetSpecialStatusComp()) SS->OnPartDamaged(*P.Part, Final, T.GetMaxHp());
 }
 
@@ -178,9 +179,9 @@ static void RecordInjury(ICombatant& T, const FPartHit& P, float Final)
 //   毒：加 1 層中毒（自然回復 ×0.5 由角色的回血處理）。
 static void ApplyElementHitEffects(ICombatant& Target, ESkillElementType Elem)
 {
-    if (Elem != ESkillElementType::Wind && Elem != ESkillElementType::Light && Elem != ESkillElementType::Dark && Elem != ESkillElementType::Poison) return;
+    if (Elem != ESkillElementType::Wind && Elem != ESkillElementType::Light && Elem != ESkillElementType::Dark && Elem != ESkillElementType::Poison) { SC_DECISION_CHANGE(CombatExit, "ApplyElementHitEffects", false, "Elem_ESkillElementType_Wind_Elem_ESkillElementType_Light", TEXT("")); return; }
     USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
-    if (!SS || !Target.IsAlive() || !SS->TryElementHit(Elem)) return;
+    if (!SS || !Target.IsAlive() || !SS->TryElementHit(Elem)) { SC_DECISION_CHANGE(CombatExit, "ApplyElementHitEffects", false, "SS_Target_IsAlive_SS_TryElementHit_Elem", TEXT("")); return; }
     IElementalTarget* ET = Target.AsElementalTarget();
     switch (Elem)
     {
@@ -208,11 +209,11 @@ static void ApplyElementHitEffects(ICombatant& Target, ESkillElementType Elem)
 
 bool FCombatResolver::CheckHitDodge(const FCharacterStats& Def, const FCharacterStats* Atk)
 {
-    if (!Atk) return true;  // 無攻擊者資訊 = 自動命中
-    if (Atk->HitRate < 1.f && FMath::FRand() > Atk->HitRate) return false;
+    if (!Atk) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::CheckHitDodge", false, "Atk", TEXT("")); return true; }
+    if (Atk->HitRate < 1.f && FMath::FRand() > Atk->HitRate) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::CheckHitDodge", false, "Atk_HitRate_1_f_FMath_FRand_Atk_HitRate", TEXT("")); return false; }
     const float ExcessHit = FMath::Max(0.f, Atk->HitRate - 1.f);
     const float EffDodge  = FMath::Max(0.f, Def.DodgeRate - ExcessHit);
-    if (FMath::FRand() < EffDodge) return false;
+    if (FMath::FRand() < EffDodge) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::CheckHitDodge", false, "FMath_FRand_EffDodge", TEXT("")); return false; }
     return true;
 }
 
@@ -233,10 +234,10 @@ FName FDamageSourceScope::Current() { return GDamageSourceTag; }
 static bool IsDamageTypeImmune(ICombatant& Target, ESkillElementType Elem, bool bPhysical)
 {
     USpecialStatusComponent* SS = Target.GetSpecialStatusComp();
-    if (!SS) return false;
+    if (!SS) { SC_DECISION_CHANGE(CombatExit, "IsDamageTypeImmune", false, "SS", TEXT("")); return false; }
     FName Tag = FDamageSourceScope::Current();
     if (Tag.IsNone() && bPhysical) Tag = FName(TEXT("basic"));   // 沒標記的物理傷害＝基礎攻擊
-    if (!Tag.IsNone() && Tag != FName(TEXT("explosion")) && SS->IsImmuneToDamageType(Tag)) return true;
+    if (!Tag.IsNone() && Tag != FName(TEXT("explosion")) && SS->IsImmuneToDamageType(Tag)) { SC_DECISION_CHANGE(CombatExit, "IsDamageTypeImmune", false, "Tag_IsNone_Tag_FName_TEXT_explosion_SS_IsImmuneToDamageT", TEXT("")); return true; }
     const TCHAR* El = nullptr;
     switch (Elem)
     {
@@ -252,12 +253,12 @@ static bool IsDamageTypeImmune(ICombatant& Target, ESkillElementType Elem, bool 
 
 float FCombatResolver::ApplyCrit(float Base, const FCharacterStats& Def, const FCharacterStats* Atk, float ExtraCritRate)
 {
-    if (Base <= 0.f) return Base;
+    if (Base <= 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ApplyCrit", false, "Base_0_f", TEXT("")); return Base; }
     // 沒有攻擊者數值時，只有刻印的額外暴擊率才會觸發暴擊（倍率用預設值）
     static const FCharacterStats DefaultAtk;
     if (!Atk)
     {
-        if (ExtraCritRate <= 0.f) return Base;
+        if (ExtraCritRate <= 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ApplyCrit", false, "ExtraCritRate_0_f", TEXT("")); return Base; }
         Atk = &DefaultAtk;
     }
     const float EffCritRate = FMath::Max(0.f, Atk->CritRate + ExtraCritRate - Def.AntiCrit);
@@ -300,7 +301,7 @@ FAttackerInfo FCombatResolver::MakeAttackerInfo(const ICombatant& Attacker)
 
 void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
 {
-    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealImpactDamage", false, "Dmg_0_f_Target_IsAlive_Target_IsInvincible", TEXT("")); return; }
     // 2026-12-25：撞擊傷害只吃物理防禦與物理減傷（不閃避、不暴擊、不吃元素抗性）
     const float DefPen = Target.GetStatusDefensePenalty();
     const FCharacterStats& S = Target.GetStats();
@@ -311,7 +312,7 @@ void FCombatResolver::DealImpactDamage(ICombatant& Target, float Dmg)
 
 void FCombatResolver::DealTrueDamage(ICombatant& Target, float Dmg)
 {
-    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) return;
+    if (Dmg <= 0.f || !Target.IsAlive() || Target.IsInvincible()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealTrueDamage", false, "Dmg_0_f_Target_IsAlive_Target_IsInvincible", TEXT("")); return; }
     Target.ApplyFinalDamage(Dmg);
     NotifyDamageTaken(Target, Dmg, ESkillElementType::None);
 }
@@ -334,20 +335,20 @@ void FCombatResolver::ResolveItemCollision(ICombatant& Victim, float ItemMass, f
 
 float FCombatResolver::ResolveCollisionMomentum(ICombatant& A, ICombatant* B, float ASpeedAlongDir, FVector2D Dir)
 {
-    if (!B) { ResolveCollision(A, nullptr, ASpeedAlongDir); return 0.f; }
+    if (!B) { SC_EXIT(CombatExit, "FCombatResolver::ResolveCollisionMomentum", "B"); ResolveCollision(A, nullptr, ASpeedAlongDir); return 0.f; }
     Dir = Dir.GetSafeNormal();
     const float VB  = static_cast<float>(FVector2D::DotProduct(B->GetKnockbackVelocity(), Dir));
     const float Rel = ASpeedAlongDir - VB;
-    if (Rel <= 0.f) return 0.f;                         // 沒有靠近（B 跑得比 A 快）
+    if (Rel <= 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveCollisionMomentum", false, "Rel_0_f", TEXT("")); return 0.f; }
     const float MA = A.GetEffectiveMass(), MB = B->GetEffectiveMass();
     const ImpactDamage::FCollisionDamage Dmg = ImpactDamage::Collision(MA, MB, Rel);
     DealImpactDamage(A, Dmg.DamageA);
     DealImpactDamage(*B, Dmg.DamageB);
-    if (MB <= 0.f || Dir.IsNearlyZero() || !B->IsAlive() || B->IsSuperArmored()) return 0.f;
+    if (MB <= 0.f || Dir.IsNearlyZero() || !B->IsAlive() || B->IsSuperArmored()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveCollisionMomentum", false, "MB_0_f_Dir_IsNearlyZero_B_IsAlive_B_IsSuperArmored", TEXT("")); return 0.f; }
     float V = Knockback::CommonVelocity(MA, ASpeedAlongDir, MB, VB) * (1.f - FMath::Clamp(B->GetStats().KnockbackResistance, 0.f, 1.f));
-    if (V < Knockback::MinTransferSpeed) return 0.f;
+    if (V < Knockback::MinTransferSpeed) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveCollisionMomentum", false, "V_Knockback_MinTransferSpeed", TEXT("")); return 0.f; }
     const float D = Knockback::DistanceForInitialSpeed(V);
-    if (D < Knockback::MinDistanceTiles) return 0.f;
+    if (D < Knockback::MinDistanceTiles) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveCollisionMomentum", false, "D_Knockback_MinDistanceTiles", TEXT("")); return 0.f; }
     B->CancelKnockbackMotion();
     B->ApplyKnockbackMotion(Dir, D, Knockback::Duration(D), 0.f);
     return V;
@@ -359,11 +360,11 @@ float FCombatResolver::ResolveFlyingBodyCollision(ICombatant& Victim, float Body
     const FVector2D VV = Victim.GetKnockbackVelocity();
     const float VAlong = static_cast<float>(FVector2D::DotProduct(VV, Dir));
     const float Rel = BodySpeedTiles - VAlong;
-    if (Rel <= 0.f) return BodySpeedTiles;
+    if (Rel <= 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveFlyingBodyCollision", false, "Rel_0_f", TEXT("")); return BodySpeedTiles; }
     const float MV = Victim.GetEffectiveMass();
     const ImpactDamage::FCollisionDamage R = ImpactDamage::Collision(MV, BodyMass, Rel);
     DealImpactDamage(Victim, R.DamageA);
-    if (MV <= 0.f || Dir.IsNearlyZero() || !Victim.IsAlive()) return BodySpeedTiles;
+    if (MV <= 0.f || Dir.IsNearlyZero() || !Victim.IsAlive()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ResolveFlyingBodyCollision", false, "MV_0_f_Dir_IsNearlyZero_Victim_IsAlive", TEXT("")); return BodySpeedTiles; }
     const float Common = Knockback::CommonVelocity(BodyMass, BodySpeedTiles, MV, VAlong);
     if (!Victim.IsSuperArmored())
     {
@@ -382,19 +383,19 @@ bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, con
                                             float DeltaTime, float BodyMass, AActor* IgnoreActor, float& OutPostSpeedRatio)
 {
     OutPostSpeedRatio = 1.f;
-    if (!World || DeltaTime <= KINDA_SMALL_NUMBER) return false;
+    if (!World || DeltaTime <= KINDA_SMALL_NUMBER) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ProbeFlyingBodyImpact", false, "World_DeltaTime_KINDA_SMALL_NUMBER", TEXT("")); return false; }
     const float MinImpactSpeedTiles = WorldScale::Units(8.f);   // 8 遊戲單位/秒
     const float SpeedTiles = (Delta.Size() / DeltaTime) / WorldScale::TileSizeCm;
-    if (SpeedTiles < MinImpactSpeedTiles) return false;
+    if (SpeedTiles < MinImpactSpeedTiles) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ProbeFlyingBodyImpact", false, "SpeedTiles_MinImpactSpeedTiles", TEXT("")); return false; }
     UCombatantRegistrySubsystem* Reg = World->GetSubsystem<UCombatantRegistrySubsystem>();
-    if (!Reg) return false;
+    if (!Reg) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ProbeFlyingBodyImpact", false, "Reg", TEXT("")); return false; }
     const int32 Samples = FMath::Max(1, FMath::CeilToInt(Delta.Size() / WorldScale::TileSizeCm * 2.f));
     for (int32 i = 1; i <= Samples; ++i)
     {
         const FVector Loc = FMath::Lerp(Now - Delta, Now, static_cast<float>(i) / Samples);
         ICombatant* Hit = Reg->FindAnyAt(WorldScale::WorldToTile(Loc, TW.Height));
-        if (!Hit) continue;
-        if (IgnoreActor && Hit->AsActor() == IgnoreActor) continue;
+        if (!Hit) { SC_EXIT(CombatExit, "FCombatResolver::ProbeFlyingBodyImpact", "Hit"); continue; }
+        if (IgnoreActor && Hit->AsActor() == IgnoreActor) { SC_EXIT(CombatExit, "FCombatResolver::ProbeFlyingBodyImpact", "IgnoreActor_Hit_AsActor_IgnoreActor"); continue; }
         const float Post = ResolveFlyingBodyCollision(*Hit, BodyMass, SpeedTiles, FVector2D(Delta.X, Delta.Y));
         OutPostSpeedRatio = SpeedTiles > 0.f ? FMath::Clamp(Post / SpeedTiles, 0.f, 1.f) : 0.f;
         return true;
@@ -404,14 +405,14 @@ bool FCombatResolver::ProbeFlyingBodyImpact(UWorld* World, FTileWorld3D& TW, con
 
 float FCombatResolver::ApplyKnockback(ICombatant& Target, const FKnockbackSpec& Spec, float Falloff)
 {
-    if (!Target.IsAlive() || Target.IsSuperArmored()) return 0.f;
+    if (!Target.IsAlive() || Target.IsSuperArmored()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ApplyKnockback", false, "Target_IsAlive_Target_IsSuperArmored", TEXT("")); return 0.f; }
     // 「改造」圖騰的〔不可打斷〕：技能施放中等於霸體，擊退與硬直都打斷不了；被擊退只有「蓄力攻擊」會打斷施放（2026-12-28 起重攻擊與一般擊退不會；不退 MP）
     USpellCaster* Caster = Target.AsActor() ? Target.AsActor()->FindComponentByClass<USpellCaster>() : nullptr;
-    if (Caster && Caster->IsCastingNoInterrupt()) return 0.f;
+    if (Caster && Caster->IsCastingNoInterrupt()) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ApplyKnockback", false, "Caster_Caster_IsCastingNoInterrupt", TEXT("")); return 0.f; }
     const FCharacterStats& S = Target.GetStats();
     const float P = Spec.ForceLevel * FMath::Clamp(Falloff, 0.f, 1.f);
     const float D = Knockback::Distance(P, Target.GetEffectiveMass(), S.KnockbackResistance + (Target.AsActor() ? EmotionHooks::Mods(Target.AsActor()).KnockbackResistAdd : 0.f));   // 情緒的擊退抗性修飾
-    if (D < Knockback::MinDistanceTiles) return 0.f;
+    if (D < Knockback::MinDistanceTiles) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::ApplyKnockback", false, "D_Knockback_MinDistanceTiles", TEXT("")); return 0.f; }
     Target.ApplyKnockbackMotion(Spec.Dir, D, Knockback::Duration(D), Spec.UpwardCoef * D);
     if (Caster && Spec.bInterruptsCasting) Caster->NotifyInterrupted(/*bFromDamage=*/true);   // 重攻擊與一般擊退不再打斷技能；蓄力攻擊與會封鎖技能的控制類狀態仍會
     return D;
@@ -422,14 +423,14 @@ void FCombatResolver::ApplyGroupKnockback(const TArray<ICombatant*>& Targets, FG
 {
     for (ICombatant* T : Targets)
     {
-        if (!T || !T->IsAlive()) continue;
+        if (!T || !T->IsAlive()) { SC_EXIT(CombatExit, "FCombatResolver::ApplyGroupKnockback", "T_T_IsAlive"); continue; }
         const FGridPos P = T->GetPosition();
         const float Dx = static_cast<float>(P.X - Center.X);
         const float Dy = static_cast<float>(P.Y - Center.Y);
         const float Dz = static_cast<float>(P.Z - Center.Z);
         const float Dist = FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
         const float Falloff = Knockback::Falloff(Dist, RadiusTiles);
-        if (Falloff <= 0.f) continue;
+        if (Falloff <= 0.f) { SC_EXIT(CombatExit, "FCombatResolver::ApplyGroupKnockback", "Falloff_0_f"); continue; }
         FKnockbackSpec S = Spec;
         const FVector2D Out(Dx, Dz);                       // 由爆心向外（水平）
         if (!Out.IsNearlyZero()) S.Dir = Out;
@@ -441,7 +442,7 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
                                       FName ManaTypeKey, const ICombatant* Caster, const FDamageHitLocation* Hit,
                                       const FSpellDamageMods* Mods)
 {
-    if (IsDamageTypeImmune(Target, Elem, false)) return;
+    if (IsDamageTypeImmune(Target, Elem, false)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealSpellDamage", false, "IsDamageTypeImmune_Target_Elem_false", TEXT("")); return; }
     FAttackerInfo Info;
     const FAttackerInfo* InfoPtr = nullptr;
     const FCharacterStats* Atk   = nullptr;
@@ -493,9 +494,9 @@ void FCombatResolver::DealSpellDamage(ICombatant& Target, float Dmg, ESkillEleme
 void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillElementType Elem,
                                       const ICombatant* Caster, const FSpellDamageMods* Mods)
 {
-    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;
+    if (Amount <= 0.f || !Target.IsAlive() || Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealFixedDamage", false, "Amount_0_f_Target_IsAlive_Target_IsInvincible_IsDamageTy", TEXT("")); return; }
     const FCharacterStats& Def = Target.GetStats();
-    if (!CheckHitDodge(Def, Caster ? &Caster->GetStats() : nullptr)) return;
+    if (!CheckHitDodge(Def, Caster ? &Caster->GetStats() : nullptr)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealFixedDamage", false, "CheckHitDodge_Def_Caster_Caster_GetStats_nullptr", TEXT("")); return; }
     float Resistance = 0.f;
     if (Elem != ESkillElementType::None)
     {
@@ -503,7 +504,7 @@ void FCombatResolver::DealFixedDamage(ICombatant& Target, float Amount, ESkillEl
         Resistance = FMath::Clamp(Def.GetElemResistance(Elem), 0.f, 1.f) * (1.f - IgnoreRes);
     }
     const float Final = Amount * (1.f - Resistance);
-    if (Final <= 0.f) return;
+    if (Final <= 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::DealFixedDamage", false, "Final_0_f", TEXT("")); return; }
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, Elem, Caster ? const_cast<ICombatant*>(Caster)->AsActor() : nullptr);
 }
@@ -512,7 +513,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
                                          const FAttackerInfo* AttackerInfo)
 {
     // Phase C-4：無敵期間所有傷害歸零（ApplyFinalDamage(0) 跳過 ActionBus 等副作用）
-    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, true)) return false;
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, true)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakePhysicalDamage", false, "Target_IsInvincible_IsDamageTypeImmune_Target_ESkillElem", TEXT("")); return false; }
     const float DmgBonus = Target.GetStatusDamageTakenBonus();
     const float DefPen   = Target.GetStatusDefensePenalty();
 
@@ -542,7 +543,7 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
         AtkUse = &AtkAdj;
     }
     float Final = FCharacterStats::ResolvePhysicalDmg(AdjDmg, DefCopy, AtkUse);
-    if (Final < 0.f) return false;  // miss / dodge
+    if (Final < 0.f) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakePhysicalDamage", false, "Final_0_f", TEXT("")); return false; }
     Final = EmotionDefended(Target, Final);
     Target.ApplyFinalDamage(Final);
     NotifyDamageTaken(Target, Final, ESkillElementType::None, AttackerInfo ? AttackerInfo->SourceActor.Get() : nullptr);
@@ -555,9 +556,9 @@ bool FCombatResolver::TakePhysicalDamage(ICombatant& Target, float Dmg, const FC
 void FCombatResolver::TakeEnergyDamage(ICombatant& Target, float Dmg, FName ManaTypeKey, const FCharacterStats* Atk,
                                        const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, false)) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, ESkillElementType::None, false)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakeEnergyDamage", false, "Target_IsInvincible_IsDamageTypeImmune_Target_ESkillElem", TEXT("")); return; }
     const FCharacterStats& Def = Target.GetStats();
-    if (!CheckHitDodge(Def, Atk)) return;
+    if (!CheckHitDodge(Def, Atk)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakeEnergyDamage", false, "CheckHitDodge_Def_Atk", TEXT("")); return; }
 
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
     const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
@@ -584,9 +585,9 @@ void FCombatResolver::TakeElementalDamage(ICombatant& Target, float Dmg, ESkillE
                                           bool bEnergyDefenseApplies, const FCharacterStats* Atk,
                                           const FAttackerInfo* AttackerInfo)
 {
-    if (Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) return;  // Phase C-4
+    if (Target.IsInvincible() || IsDamageTypeImmune(Target, Elem, false)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakeElementalDamage", false, "Target_IsInvincible_IsDamageTypeImmune_Target_Elem_false", TEXT("")); return; }
     const FCharacterStats& Def = Target.GetStats();
-    if (!CheckHitDodge(Def, Atk)) return;
+    if (!CheckHitDodge(Def, Atk)) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::TakeElementalDamage", false, "CheckHitDodge_Def_Atk", TEXT("")); return; }
 
     Dmg *= (1.f + Target.GetStatusDamageTakenBonus()) * AttackPenaltyMult(AttackerInfo);
     const FPartHit PH = ResolvePartHit(Target, AttackerInfo);   // 命中部位倍率（2026-12-26）
@@ -646,7 +647,7 @@ FDamageHitLocation FCombatResolver::MakeMeleeHitAtPoint(const ICombatant& Attack
 {
     const FBodyBoxTile A = Attacker.GetBodyBoxTile();
     const FBodyBoxTile T = Target.GetBodyBoxTile();
-    if (!A.bValid || !T.bValid) return FDamageHitLocation();
+    if (!A.bValid || !T.bValid) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::MakeMeleeHitAtPoint", false, "A_bValid_T_bValid", TEXT("")); return FDamageHitLocation(); }
     // 接觸點高於攻擊者腳底多少 tile（這裡直接用 tile 是因為部位表的高度單位就是 tile；TileSizeCm 隨 Grain 變）
     const float HeightAboveAttackerFeet = (WorldPoint.Z - AttackerFeetWorldZ) / WorldScale::TileSizeCm;
     // tile 空間 Y 向下：目標腳底較低（Y 較大）時，同一個世界高度在目標身上較高
@@ -658,7 +659,7 @@ FDamageHitLocation FCombatResolver::MakeMeleeHit(const ICombatant& Attacker, con
 {
     const FBodyBoxTile A = Attacker.GetBodyBoxTile();
     const FBodyBoxTile T = Target.GetBodyBoxTile();
-    if (!A.bValid || !T.bValid) return FDamageHitLocation();
+    if (!A.bValid || !T.bValid) { SC_DECISION_CHANGE(CombatExit, "FCombatResolver::MakeMeleeHit", false, "A_bValid_T_bValid", TEXT("")); return FDamageHitLocation(); }
     // 水平位置＝目標身體中心；高度（tile 空間 Y 向下）
     const float DX = static_cast<float>(T.FeetTile.X - A.FeetTile.X), DZ = static_cast<float>(T.FeetTile.Z - A.FeetTile.Z);
     const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);

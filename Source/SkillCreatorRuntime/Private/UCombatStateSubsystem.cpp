@@ -1,4 +1,5 @@
 #include "UCombatStateSubsystem.h"
+#include "DiagLog.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -45,7 +46,7 @@ void UCombatStateSubsystem::Advance(float DeltaTime)
         const double Now = ComboNow();
         for (auto It = Combos.CreateIterator(); It; ++It) if (It.Value().IsExpired(Now) || It.Value().Count == 0) It.RemoveCurrent();
     }
-    if (!bInCombat) return;
+    if (!bInCombat) { SC_EXIT(RuntimeExit, "UCombatStateSubsystem::Advance", "bInCombat"); return; }
     IdleTimer += DeltaTime;
     if (IdleTimer >= OutOfCombatTimeout) ExitCombat();
 }
@@ -66,7 +67,7 @@ void UCombatStateSubsystem::Reset()
 
 void UCombatStateSubsystem::EnterCombat()
 {
-    if (bInCombat) return;
+    if (bInCombat) { SC_EXIT(RuntimeExit, "UCombatStateSubsystem::EnterCombat", "bInCombat"); return; }
     bInCombat   = true;
     BattleId    = NextBattleId++;
     CastCount   = 0;
@@ -99,7 +100,7 @@ int32 UCombatStateSubsystem::PlayerEntityId() const
 
 void UCombatStateSubsystem::RegisterComboHit(int32 AttackerEntityId)
 {
-    if (AttackerEntityId < 0) return;
+    if (AttackerEntityId < 0) { SC_EXIT(RuntimeExit, "UCombatStateSubsystem::RegisterComboHit", "AttackerEntityId_0"); return; }
     Combo::FComboTracker& T = Combos.FindOrAdd(AttackerEntityId);
     T.WindowSeconds = ComboWindowSeconds;
     T.bBreakOnHurt  = bComboBreakOnHurt;
@@ -107,14 +108,14 @@ void UCombatStateSubsystem::RegisterComboHit(int32 AttackerEntityId)
     const int32 Before = T.Count;
     const bool bWasExpired = T.IsExpired(Now);
     const float Gap = T.RegisterHit(Now);
-    if (Gap < 0.f) return;   // 同一次出招的重複登記
+    if (Gap < 0.f) { SC_EXIT(RuntimeExit, "UCombatStateSubsystem::RegisterComboHit", "Gap_0_f"); return; }
     if (bWasExpired && Before > 1) OnComboBroken.Broadcast(AttackerEntityId, Before);
     OnComboHit.Broadcast(AttackerEntityId, T.Count, Gap);
 }
 
 void UCombatStateSubsystem::RegisterComboHurt(int32 VictimEntityId)
 {
-    if (!bComboBreakOnHurt) return;
+    if (!bComboBreakOnHurt) { SC_EXIT(RuntimeExit, "UCombatStateSubsystem::RegisterComboHurt", "bComboBreakOnHurt"); return; }
     if (Combo::FComboTracker* T = Combos.Find(VictimEntityId))
     {
         const int32 Final = T->CountAt(ComboNow());

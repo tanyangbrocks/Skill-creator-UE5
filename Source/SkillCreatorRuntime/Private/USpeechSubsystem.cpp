@@ -1,4 +1,5 @@
 #include "USpeechSubsystem.h"
+#include "DiagLog.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "WhisperRecognizer.h"
@@ -14,7 +15,7 @@ USpeechSubsystem* USpeechSubsystem::Get(const UObject* WorldContext)
 void USpeechSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    if (IsRunningDedicatedServer() || IsRunningCommandlet()) return;   // 沒有麥克風也不需要語音
+    if (IsRunningDedicatedServer() || IsRunningCommandlet()) { SC_EXIT(RuntimeExit, "USpeechSubsystem::Initialize", "IsRunningDedicatedServer_IsRunningCommandlet"); return; }
     RegisterRecognizer(MakeShared<FWhisperRecognizer>());
 }
 
@@ -23,6 +24,7 @@ bool USpeechSubsystem::IsVoiceAvailable(FString& OutWhyNot) const
     if (!Recognizer.IsValid())
     {
         OutWhyNot = TEXT("這台電腦還不能使用語音（語音辨識還沒接上）");
+        SC_EXIT(RuntimeExit, "USpeechSubsystem::IsVoiceAvailable", "Recognizer_IsValid");
         return false;
     }
     return Recognizer->IsAvailable(OutWhyNot);
@@ -35,6 +37,7 @@ void USpeechSubsystem::Listen(const FSpeechListenParams& Params, TFunction<void(
     {
         FSpeechResult R; R.bOk = false; R.Error = Why;
         if (OnResult) OnResult(R);
+        SC_EXIT(RuntimeExit, "USpeechSubsystem::Listen", "IsVoiceAvailable_Why");
         return;
     }
     FSpeechListenParams P = Params;

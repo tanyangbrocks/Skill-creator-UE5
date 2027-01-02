@@ -35,13 +35,14 @@ UPhenomenonSubsystem* UPhenomenonSubsystem::Get(const UObject* WorldContext)
 static float ItemBlastResistance(EItemId Id)
 {
     const FItemData& D = FItemRegistry::Get(Id);
-    if (D.PlaceAs != EMaterialType::Air) return FMaterialRegistry::Get(D.PlaceAs).BlastResistance;
+    if (D.PlaceAs != EMaterialType::Air) { SC_DECISION_CHANGE(BlastExit, "ItemBlastResistance", false, "D_PlaceAs_EMaterialType_Air", TEXT("")); return FMaterialRegistry::Get(D.PlaceAs).BlastResistance; }
     if (D.bIsTool)
     {
         static const float ByTier[] = { 0.f, 2.f, 3.f, 4.f };
+        SC_EXIT(BlastExit, "ItemBlastResistance", "D_bIsTool");
         return ByTier[FMath::Clamp(D.ToolTier, 0, 3)];
     }
-    if (D.bIsWeapon) return 1.f;
+    if (D.bIsWeapon) { SC_DECISION_CHANGE(BlastExit, "ItemBlastResistance", false, "D_bIsWeapon", TEXT("")); return 1.f; }
     return 0.f;
 }
 
@@ -110,7 +111,7 @@ void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTile
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!W || !TW) return;
+    if (!W || !TW) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::DestroyDroppedItems", false, "W_TW", TEXT("")); return; }
     const FVector C = WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, TW->Height);
     const float R = RadiusTiles * WorldScale::TileSizeCm;
     TArray<ADroppedItemActor*> Victims;
@@ -122,7 +123,7 @@ void UPhenomenonSubsystem::DestroyDroppedItems(FGridPos Center, float RadiusTile
     for (TActorIterator<APhysicalItemActor> It(W); It; ++It)
     {
         const float Dist = static_cast<float>(FVector::Dist(It->GetActorLocation(), C));
-        if (Dist > R) continue;
+        if (Dist > R) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::DestroyDroppedItems", "Dist_R"); continue; }
         const float Eff = Strength * (1.f - 0.5f * Dist / FMath::Max(1.f, R));
         if (Eff >= ItemBlastResistance(It->GetInventoryItemId())) PhysVictims.Add(*It);
     }
@@ -135,7 +136,7 @@ void UPhenomenonSubsystem::TickLavaDestroysDrops()
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!W || !TW) return;
+    if (!W || !TW) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::TickLavaDestroysDrops", false, "W_TW", TEXT("")); return; }
     TArray<ADroppedItemActor*> Victims;
     for (TActorIterator<ADroppedItemActor> It(W); It; ++It)
     {
@@ -148,7 +149,7 @@ void UPhenomenonSubsystem::TickLavaDestroysDrops()
 // 地形破裂（plan-terrain-fracture.md T2／T3）：爆炸類的地形破壞統一送 UTerrainImpactSubsystem（分塊＋方向＋新裂面）
 static void SubmitTerrainImpact(UWorld* W, FGridPos Center, int32 RadiusTiles, float Strength, FName Form, const FVector& DirTile, float Force)
 {
-    if (!W || RadiusTiles <= 0) return;
+    if (!W || RadiusTiles <= 0) { SC_DECISION_CHANGE(BlastExit, "SubmitTerrainImpact", false, "W_RadiusTiles_0", TEXT("")); return; }
     TerrainFracture::FImpact I;
     I.Center    = FIntVector(Center.X, Center.Y, Center.Z);
     I.Direction = DirTile;
@@ -157,6 +158,7 @@ static void SubmitTerrainImpact(UWorld* W, FGridPos Center, int32 RadiusTiles, f
     if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(W))
     {
         TI->SubmitVolume(I, RadiusTiles, Strength);
+        SC_EXIT(BlastExit, "SubmitTerrainImpact", "UTerrainImpactSubsystem_TI_UTerrainImpactSubsystem_Get_W");
         return;
     }
     // 備援：找不到子系統就走舊路徑（單一碎塊）
@@ -169,7 +171,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
                                    ICombatant* ZeroDistanceTarget, bool bDestroyTerrain)
 {
     UWorld* W = GetWorld();
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::Explode", false, "W", TEXT("")); return; }
     const float Radius = ExplosionRadiusTiles(Tier);
     // 特效：依等級 boom_small／boom_large／boom_huge（沒素材靜默略過；大小由登記表的預設縮放決定）
     if (AVoxelWorldActor* BoomVW = AVoxelWorldActor::FindInWorld(W))
@@ -185,7 +187,7 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     DestroyDroppedItems(Center, Radius, ExplosionStrength(Tier));
 
     UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>();
-    if (!Reg) return;
+    if (!Reg) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::Explode", false, "Reg", TEXT("")); return; }
     // 〔爆炸保護〕／〔免疫爆炸傷害〕（2026-12-31）：免疫等級 >= 這顆爆炸等級的目標，不受傷害也不被推（其他目標照常；爆炸本身無差別，含施放者與友軍）
     const int32 TierLevel = Tier == EExplosionTier::Small ? 1 : (Tier == EExplosionTier::Large ? 2 : 3);
     TArray<ICombatant*> All = Reg->GetAllAlive();
@@ -197,11 +199,11 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
     const float CenterDmg = ExplosionCenterDamage(Tier);
     for (ICombatant* T : All)
     {
-        if (!T || !T->IsAlive()) continue;
+        if (!T || !T->IsAlive()) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::Explode", "T_T_IsAlive"); continue; }
         const float Falloff = (T == ZeroDistanceTarget) ? 1.f : Knockback::Falloff(TileDistance(T->GetPosition(), Center), Radius);
-        if (Falloff <= 0.f) continue;
+        if (Falloff <= 0.f) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::Explode", "Falloff_0_f"); continue; }
         const float Dmg = CenterDmg * Falloff * PhenomenonDamageFactor(*T, ExplosionId, true);
-        if (Dmg <= 0.f) continue;
+        if (Dmg <= 0.f) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::Explode", "Dmg_0_f"); continue; }
         EmotionHooks::Send(T->AsActor(), TEXT("explosion_near"), Falloff);   // 情緒：近距離目睹爆炸（越近越驚）
         // 範圍攻擊的命中部位（2026-12-26 已定）：爆炸範圍碰到軀幹＝全身被打中算軀幹；只擦到頭算頭；只擦到四肢算四肢
         const FDamageHitLocation Area = FDamageHitLocation::InArea(FVector(Center.X, Center.Y, Center.Z), Radius);
@@ -224,14 +226,14 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
 
 void UPhenomenonSubsystem::TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles, FName Form, FVector DirTile, float Force)
 {
-    if (RadiusTiles <= 0) return;
+    if (RadiusTiles <= 0) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::TerrainOnlyBlast", false, "RadiusTiles_0", TEXT("")); return; }
     SubmitTerrainImpact(GetWorld(), Center, RadiusTiles, ExplosionStrength(TierByRadius(static_cast<float>(RadiusTiles))), Form, DirTile, Force);
 }
 
 void UPhenomenonSubsystem::SpellExplosion(FGridPos Center, int32 RadiusTiles, float KnockbackP, float Upward, float KnockbackRadiusTiles, const TArray<ICombatant*>* SkipKnockback)
 {
     UWorld* W = GetWorld();
-    if (!W || RadiusTiles <= 0) return;
+    if (!W || RadiusTiles <= 0) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::SpellExplosion", false, "W_RadiusTiles_0", TEXT("")); return; }
     const EExplosionTier Tier = TierByRadius(static_cast<float>(RadiusTiles));
     SubmitTerrainImpact(W, Center, RadiusTiles, ExplosionStrength(Tier), NAME_None, FVector::ZeroVector, KnockbackP > 0.f ? KnockbackP : -1.f);
     DestroyDroppedItems(Center, static_cast<float>(RadiusTiles), ExplosionStrength(Tier));
@@ -253,11 +255,11 @@ int32 UPhenomenonSubsystem::LightningStrike(FGridPos Pos, float Damage, int32 Pa
 {
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return 0;
+    if (!Reg) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::LightningStrike", false, "Reg", TEXT("")); return 0; }
     int32 Hits = 0;
     for (ICombatant* T : Reg->GetAllAlive())
     {
-        if (!T || TileDistance(T->GetPosition(), Pos) > LightningHitRadiusTiles) continue;
+        if (!T || TileDistance(T->GetPosition(), Pos) > LightningHitRadiusTiles) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::LightningStrike", "T_TileDistance_T_GetPosition_Pos_LightningHitRadiusTiles"); continue; }
         FCombatResolver::DealSpellDamage(*T, Damage * PhenomenonDamageFactor(*T, FName(TEXT("lightning")), false), ESkillElementType::Thunder, NAME_None, nullptr);
         if (USpecialStatusComponent* SS = T->GetSpecialStatusComp())
             for (int32 i = 0; i < ParalysisLayers; ++i)
@@ -289,7 +291,7 @@ void UPhenomenonSubsystem::StartField(EFieldKind Kind, FGridPos Center, float Ra
     }
     // 同種類、同中心再觸發＝重置時間，不疊加
     for (FField& E : Fields)
-        if (E.Kind == F.Kind && E.Center == F.Center) { E.Remaining = F.Remaining; E.RadiusTiles = F.RadiusTiles; return; }
+        if (E.Kind == F.Kind && E.Center == F.Center) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::StartField", "E_Kind_F_Kind_E_Center_F_Center"); E.Remaining = F.Remaining; E.RadiusTiles = F.RadiusTiles; return; }
     Fields.Add(F);
     static const TCHAR* const Ids[] = { TEXT("field_harmony"), TEXT("field_storm"), TEXT("field_chargedgas"), TEXT("field_frozenground"), TEXT("field_miasmapoison") };
     Announce(FName(Ids[static_cast<int32>(Kind)]), Center, F.RadiusTiles, FColor::Purple);
@@ -302,17 +304,17 @@ void UPhenomenonSubsystem::ScheduleAfter(float DelaySeconds, TFunction<void()> F
 
 void UPhenomenonSubsystem::StartRegen(AActor* Actor, float RatioPerSec, float Duration)
 {
-    if (!Actor || RatioPerSec <= 0.f || Duration <= 0.f) return;
+    if (!Actor || RatioPerSec <= 0.f || Duration <= 0.f) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::StartRegen", false, "Actor_RatioPerSec_0_f_Duration_0_f", TEXT("")); return; }
     for (FRegen& R : Regens)
-        if (R.Actor.Get() == Actor) { R.Remaining = Duration; R.Ratio = RatioPerSec; return; }
+        if (R.Actor.Get() == Actor) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::StartRegen", "R_Actor_Get_Actor"); R.Remaining = Duration; R.Ratio = RatioPerSec; return; }
     Regens.Add({ Actor, RatioPerSec, Duration, 0.f });
 }
 
 void UPhenomenonSubsystem::StartPull(AActor* Actor, const FVector& DestWorld, float SpeedCmPerSec, float Duration)
 {
-    if (!Actor || SpeedCmPerSec <= 0.f || Duration <= 0.f) return;
+    if (!Actor || SpeedCmPerSec <= 0.f || Duration <= 0.f) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::StartPull", false, "Actor_SpeedCmPerSec_0_f_Duration_0_f", TEXT("")); return; }
     for (FPull& P : Pulls)
-        if (P.Actor.Get() == Actor) { P.Dest = DestWorld; P.Speed = SpeedCmPerSec; P.Remaining = Duration; return; }
+        if (P.Actor.Get() == Actor) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::StartPull", "P_Actor_Get_Actor"); P.Dest = DestWorld; P.Speed = SpeedCmPerSec; P.Remaining = Duration; return; }
     Pulls.Add({ Actor, DestWorld, SpeedCmPerSec, Duration });
 }
 
@@ -323,10 +325,10 @@ void UPhenomenonSubsystem::TickPulls(float DeltaTime)
         FPull& P = Pulls[i];
         AActor* A = P.Actor.Get();
         P.Remaining -= DeltaTime;
-        if (!A || P.Remaining <= 0.f) { Pulls.RemoveAtSwap(i); continue; }
+        if (!A || P.Remaining <= 0.f) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::TickPulls", "A_P_Remaining_0_f"); Pulls.RemoveAtSwap(i); continue; }
         const FVector Delta = P.Dest - A->GetActorLocation();
         const float Dist = static_cast<float>(Delta.Size());
-        if (Dist <= 5.f) { Pulls.RemoveAtSwap(i); continue; }
+        if (Dist <= 5.f) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::TickPulls", "Dist_5_f"); Pulls.RemoveAtSwap(i); continue; }
         A->SetActorLocation(A->GetActorLocation() + Delta / Dist * FMath::Min(Dist, P.Speed * DeltaTime));
     }
 }
@@ -337,12 +339,12 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) return 0;
+    if (!TW) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::ChargeConductors", false, "TW", TEXT("")); return 0; }
 
     auto Conductive = [&](int32 x, int32 y, int32 z) {
-        if (!TW->InBounds(x, y, z)) return false;
+        if (!TW->InBounds(x, y, z)) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::ChargeConductors", false, "TW_InBounds_x_y_z", TEXT("")); return false; }
         const EMaterialType M = TW->GetTile(x, y, z);
-        if (M == EMaterialType::Air) return false;
+        if (M == EMaterialType::Air) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::ChargeConductors", false, "M_EMaterialType_Air", TEXT("")); return false; }
         return TW->GetEffectiveConductivity(x, y, z, FMaterialRegistry::Get(M)) >= ChargeConductivityThreshold;
     };
 
@@ -358,7 +360,7 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
         const float D = float(dx*dx + dy*dy + dz*dz);
         if (D < BestD && Conductive(x, y, z)) { BestD = D; Best = FIntVector(x, y, z); bFound = true; }
     }
-    if (!bFound) return 0;
+    if (!bFound) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::ChargeConductors", false, "bFound", TEXT("")); return 0; }
 
     TArray<FIntVector> Queue;
     TArray<int32> Depth;   // 與 Queue 對應：離起點的步數（連鎖距離）
@@ -374,11 +376,11 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
         const FIntVector Cur = Queue[Head];
         const int32 CurDepth = Depth[Head];
         ++Head;
-        if (CurDepth >= MaxSteps) continue;   // 已達最遠連鎖距離
+        if (CurDepth >= MaxSteps) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::ChargeConductors", "CurDepth_MaxSteps"); continue; }
         for (int32 i = 0; i < 6 && Queue.Num() < ChargeHardCapCells; ++i)
         {
             const FIntVector N(Cur.X + Dx[i], Cur.Y + Dy[i], Cur.Z + Dz[i]);
-            if (Seen.Contains(N) || !Conductive(N.X, N.Y, N.Z)) continue;
+            if (Seen.Contains(N) || !Conductive(N.X, N.Y, N.Z)) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::ChargeConductors", "Seen_Contains_N_Conductive_N_X_N_Y_N_Z"); continue; }
             Seen.Add(N);
             Queue.Add(N); Depth.Add(CurDepth + 1);
         }
@@ -399,28 +401,28 @@ int32 UPhenomenonSubsystem::ChargeConductors(FGridPos Start, int32 SearchRadius,
 
 void UPhenomenonSubsystem::TickCharged(float DeltaTime)
 {
-    if (Charged.Num() == 0) return;
+    if (Charged.Num() == 0) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::TickCharged", false, "Charged_Num_0", TEXT("")); return; }
     for (int32 i = Charged.Num() - 1; i >= 0; --i)
     {
         Charged[i].Remaining -= DeltaTime;
         if (Charged[i].Remaining <= 0.f) Charged.RemoveAtSwap(i);
     }
     ChargeCheckTimer += DeltaTime;
-    if (ChargeCheckTimer < 0.1f || Charged.Num() == 0) return;
+    if (ChargeCheckTimer < 0.1f || Charged.Num() == 0) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::TickCharged", false, "ChargeCheckTimer_0_1f_Charged_Num_0", TEXT("")); return; }
     ChargeCheckTimer = 0.f;
 
     UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return;
+    if (!Reg) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::TickCharged", false, "Reg", TEXT("")); return; }
     for (ICombatant* T : Reg->GetAllAlive())
     {
-        if (!T) continue;
+        if (!T) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::TickCharged", "T"); continue; }
         const FGridPos P = T->GetPosition();
         // 觸碰＝身體所在格或腳下格是帶電方塊（我補的；觸碰一次即解除該格）
         for (int32 i = 0; i < Charged.Num(); ++i)
         {
             const FIntVector& C = Charged[i].Pos;
             const bool bTouch = (C.X == P.X && C.Z == P.Z && (C.Y == P.Y || C.Y == P.Y + 1));
-            if (!bTouch) continue;
+            if (!bTouch) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::TickCharged", "bTouch"); continue; }
             const FGridPos Where(C.X, C.Y, C.Z);
             Charged.RemoveAtSwap(i);
             Explode(Where, EExplosionTier::Small, TArray<ESkillElementType>(), nullptr, false);    // 小爆炸（不破壞地形）
@@ -468,7 +470,7 @@ void UPhenomenonSubsystem::Tick(float DeltaTime)
             AActor* A = R.Actor.Get();
             R.Remaining -= DeltaTime;
             R.Accum     += DeltaTime;
-            if (!A || R.Remaining <= 0.f) { Regens.RemoveAtSwap(i); continue; }
+            if (!A || R.Remaining <= 0.f) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::Tick", "A_R_Remaining_0_f"); Regens.RemoveAtSwap(i); continue; }
             while (R.Accum >= 1.f)
             {
                 R.Accum -= 1.f;
@@ -487,12 +489,12 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
 {
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return;
+    if (!Reg) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::RunFieldTick", false, "Reg", TEXT("")); return; }
     AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W);
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
 
     auto InMat = [&](ICombatant* T, EMaterialType Mat) {
-        if (!TW) return false;
+        if (!TW) { SC_DECISION_CHANGE(BlastExit, "UPhenomenonSubsystem::RunFieldTick", false, "TW", TEXT("")); return false; }
         const FGridPos P = T->GetPosition();
         return TW->GetTile(P.X, P.Y, P.Z) == Mat;
     };
@@ -502,7 +504,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
     case EFieldKind::Harmony:
         for (ICombatant* T : Reg->GetAllAlive())
         {
-            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) continue;
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::RunFieldTick", "T_TileDistance_T_GetPosition_F_Center_F_RadiusTiles"); continue; }
             const float Amt = HarmonyAmount(T->GetMaxHp(), Rng.FRand() < 0.5f);   // 各 50%
             if (Amt > 0.f) FCombatResolver::DealTrueDamage(*T, Amt * PhenomenonDamageFactor(*T, FName(TEXT("field_harmony")), false));
             else           T->RestoreHp(-Amt);
@@ -522,7 +524,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
     case EFieldKind::ChargedGas:
         for (ICombatant* T : Reg->GetAllAlive())
         {
-            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) continue;
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::RunFieldTick", "T_TileDistance_T_GetPosition_F_Center_F_RadiusTiles_InMa"); continue; }
             FCombatResolver::DealSpellDamage(*T, ChargedGasDamage * PhenomenonDamageFactor(*T, FName(TEXT("field_chargedgas")), false), ESkillElementType::Thunder, NAME_None, nullptr);
         }
         break;
@@ -530,7 +532,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
     case EFieldKind::FrozenGround:
         for (ICombatant* T : Reg->GetAllAlive())
         {
-            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) continue;
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::RunFieldTick", "T_TileDistance_T_GetPosition_F_Center_F_RadiusTiles"); continue; }
             USpecialStatusComponent* SS = T->GetSpecialStatusComp();
             if (SS && SS->GetStackCount(AbnormalStatusId::Frostbite) < FrozenGroundMaxLayers)
                 SS->ApplyStatus(MakeUnique<FFrostbiteStatus>(), T->AsElementalTarget());
@@ -540,7 +542,7 @@ void UPhenomenonSubsystem::RunFieldTick(const FField& F)
     case EFieldKind::MiasmaPoison:
         for (ICombatant* T : Reg->GetAllAlive())
         {
-            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) continue;
+            if (!T || TileDistance(T->GetPosition(), F.Center) > F.RadiusTiles || !InMat(T, EMaterialType::Miasma)) { SC_EXIT(BlastExit, "UPhenomenonSubsystem::RunFieldTick", "T_TileDistance_T_GetPosition_F_Center_F_RadiusTiles_InMa"); continue; }
             USpecialStatusComponent* SS = T->GetSpecialStatusComp();
             if (SS && SS->GetStackCount(AbnormalStatusId::Poison) < MiasmaPoisonMaxLayers)
                 SS->ApplyStatus(MakeUnique<FPoisonStatus>(), T->AsElementalTarget());

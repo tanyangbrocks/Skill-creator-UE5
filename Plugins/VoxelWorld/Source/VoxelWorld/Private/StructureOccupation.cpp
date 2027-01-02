@@ -1,4 +1,5 @@
 #include "StructureOccupation.h"
+#include "DiagLog.h"
 #include "StructurePlanner.h"
 #include "BiomeRegistry.h"
 #include "WorldNoise.h"
@@ -66,10 +67,10 @@ FStructureState FStructureOccupation::InitialState(const FStructurePlanner& Plan
     FStructureState Free;
     const FOccupationRule* Rule = nullptr;
     for (const FOccupationRule& R : Rules) if (R.StructureDefId == P.DefId) { Rule = &R; break; }
-    if (!Rule || Rule->Occupiers.IsEmpty() || P.bForced) return Free;           // 沒有占領規則／出生點保證的那座＝永遠自由
+    if (!Rule || Rule->Occupiers.IsEmpty() || P.bForced) { SC_EXIT(VoxelExit, "FStructureOccupation::InitialState", "Rule_Rule_Occupiers_IsEmpty_P_bForced"); return Free; }
 
     const int32 DefIdx = Planner.FindDefIndex(P.DefId);
-    if (DefIdx == INDEX_NONE) return Free;
+    if (DefIdx == INDEX_NONE) { SC_EXIT(VoxelExit, "FStructureOccupation::InitialState", "DefIdx_INDEX_NONE"); return Free; }
     const TArray<FStructurePlacement> All = Planner.PlanRegionForDef(DefIdx, FStructurePlanner::RegionOf(P.Center.X, P.Center.Z));
     const uint32 Seed = (uint32)Planner.GetSeed();
 
@@ -82,7 +83,7 @@ FStructureState FStructureOccupation::InitialState(const FStructurePlanner& Plan
     const int32 MaxOcc = FMath::Max(0, FMath::Min(Rule->MaxOccupiedPerRegion, All.Num() - Rule->MinFreeInRegion));
     bool bOccupied = false;
     for (int32 i = 0; i < FMath::Min(MaxOcc, Cands.Num()); ++i) if (Cands[i]->StructureId == P.StructureId) { bOccupied = true; break; }
-    if (!bOccupied) return Free;
+    if (!bOccupied) { SC_EXIT(VoxelExit, "FStructureOccupation::InitialState", "bOccupied"); return Free; }
 
     // 依所在群系挑占領者：合適者依權重抽選；沒有合適者用第一個（後備）
     const FWorldNoise N(Planner.GetSeed(), Planner.GetWorldHeight(), Planner.GetSpawn());
@@ -108,7 +109,7 @@ int32 FStructureStateTable::NumOverrides() const { FScopeLock L(&Lock); return O
 bool FStructureStateTable::Save() const
 {
     FScopeLock L(&Lock);
-    if (SavePath.IsEmpty()) return false;
+    if (SavePath.IsEmpty()) { SC_EXIT(VoxelExit, "FStructureStateTable::Save", "SavePath_IsEmpty"); return false; }
     FString Out;
     for (const TPair<FName, FStructureState>& P : Overrides)
         Out += FString::Printf(TEXT("%s|%s|%s|%d\n"), *P.Key.ToString(), *P.Value.State.ToString(), *P.Value.Occupier.ToString(), P.Value.bCaptivesFreed ? 1 : 0);
@@ -119,14 +120,14 @@ bool FStructureStateTable::Load()
 {
     FScopeLock L(&Lock);
     Overrides.Empty();
-    if (SavePath.IsEmpty()) return false;
+    if (SavePath.IsEmpty()) { SC_EXIT(VoxelExit, "FStructureStateTable::Load", "SavePath_IsEmpty"); return false; }
     FString Content;
-    if (!FFileHelper::LoadFileToString(Content, *SavePath)) return false;      // 沒檔案＝沒有覆寫（全部用初始狀態）
+    if (!FFileHelper::LoadFileToString(Content, *SavePath)) { SC_EXIT(VoxelExit, "FStructureStateTable::Load", "FFileHelper_LoadFileToString_Content_SavePath"); return false; }
     TArray<FString> Lines; Content.ParseIntoArrayLines(Lines);
     for (const FString& Line : Lines)
     {
         TArray<FString> F; Line.ParseIntoArray(F, TEXT("|"), false);
-        if (F.Num() < 4) continue;
+        if (F.Num() < 4) { SC_EXIT(VoxelExit, "FStructureStateTable::Load", "F_Num_4"); continue; }
         FStructureState S; S.State = FName(*F[1]); S.Occupier = F[2].IsEmpty() || F[2] == TEXT("None") ? NAME_None : FName(*F[2]); S.bCaptivesFreed = F[3] == TEXT("1");
         Overrides.Add(FName(*F[0]), S);
     }
@@ -137,7 +138,7 @@ FStructureState FStructureStateTable::Get(const FStructurePlanner& Planner, cons
 {
     {
         FScopeLock L(&Lock);
-        if (const FStructureState* Found = Overrides.Find(P.StructureId)) return *Found;
+        if (const FStructureState* Found = Overrides.Find(P.StructureId)) { SC_EXIT(VoxelExit, "FStructureStateTable::Get", "const_FStructureState_Found_Overrides_Find_P_StructureId"); return *Found; }
     }
     return FStructureOccupation::InitialState(Planner, P);
 }

@@ -1,4 +1,5 @@
 #include "SkEdValidate.h"
+#include "DiagLog.h"
 
 #include <algorithm>
 #include <map>
@@ -19,6 +20,7 @@ namespace SkEd
 			const Node* N = G.FindNode(Id);
 			if (!N || Seen.count(Id))
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Seen_count_Id");
 				return;
 			}
 			Seen.insert(Id);
@@ -94,6 +96,7 @@ namespace SkEd
 		{
 			if (I.Severity == 'e')
 			{
+				SC_EXIT(SkEdExit, "檔案", "I_Severity");
 				return true;
 			}
 		}
@@ -162,6 +165,7 @@ namespace SkEd
 					{
 						if (M.Id != "green_call_container")
 						{
+							SC_EXIT(SkEdExit, "檔案", "M_Id");
 							continue;
 						}
 						if (M.Text.empty())
@@ -207,6 +211,7 @@ namespace SkEd
 		{
 			if (N.Kind != "Energy")
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Kind");
 				continue;
 			}
 			if (N.Mana.empty())
@@ -227,6 +232,7 @@ namespace SkEd
 		{
 			if (N.Kind != "Define")
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Kind");
 				continue;
 			}
 			if (N.Name.empty())
@@ -397,6 +403,7 @@ namespace SkEd
 					}
 					if (A.Id != "act_teleport" || !A.Dest)
 					{
+						SC_EXIT(SkEdExit, "檔案", "A_Id_A_Dest");
 						continue;
 					}
 					if (HasHole(A.Dest.get()))
@@ -424,6 +431,7 @@ namespace SkEd
 		const CatalogMod* Def = Catalog.FindMod(M.Id);
 		if (!Def)
 		{
+			SC_EXIT(SkEdExit, "檔案", "Def");
 			return M.Id;
 		}
 		std::string Text = Def->Name;
@@ -446,6 +454,7 @@ namespace SkEd
 		{
 			if (N.Kind != "Energy")
 			{
+				SC_EXIT(SkEdExit, "檔案", "N_Kind");
 				continue;
 			}
 			std::string Mana;
@@ -481,6 +490,7 @@ namespace SkEd
 		{
 			if (!G.FindNode(Entry.first) || !Active.count(Entry.first))
 			{
+				SC_EXIT(SkEdExit, "檔案", "G_FindNode_Entry_first_Active_count_Entry_first");
 				continue;
 			}
 			for (const Act& A : Entry.second.Actions)
@@ -488,6 +498,7 @@ namespace SkEd
 				const CatalogAction* Def = Catalog.FindAction(A.Id);
 				if (!Def)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Def");
 					continue;
 				}
 				int ActionLevel = Def->Level;
@@ -504,6 +515,7 @@ namespace SkEd
 					const CatalogMod* ModDef = Catalog.FindMod(M.Id);
 					if (!ModDef)
 					{
+						SC_EXIT(SkEdExit, "檔案", "ModDef");
 						continue;
 					}
 					int ModLevel = 1;

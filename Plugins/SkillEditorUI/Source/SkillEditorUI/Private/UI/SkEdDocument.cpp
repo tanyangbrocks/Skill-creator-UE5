@@ -1,4 +1,5 @@
 #include "UI/SkEdDocument.h"
+#include "DiagLog.h"
 
 #include "HAL/PlatformTime.h"
 
@@ -34,6 +35,7 @@ void FSkEdDocument::EnsureCaches()
 {
 	if (CacheRevision == Revision)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::EnsureCaches", "CacheRevision_Revision");
 		return;
 	}
 	CacheRevision = Revision;
@@ -85,6 +87,7 @@ bool FSkEdDocument::Step(bool bDone, bool bUndo)
 	if (!bDone)
 	{
 		PushToast(bUndo ? TEXT("沒有更早的步驟") : TEXT("沒有可重做的步驟"));
+		SC_EXIT(SkEdExit, "FSkEdDocument::Step", "bDone");
 		return false;
 	}
 	if (!Graph.FindNode(SelectedNode))
@@ -110,6 +113,7 @@ bool FSkEdDocument::Report(const SkEd::OpResult& Result)
 	if (Result.bOk)
 	{
 		Message.Reset();
+		SC_EXIT(SkEdExit, "FSkEdDocument::Report", "Result_bOk");
 		return true;
 	}
 	Message = SkEd::ToFString(Result.Message);
@@ -148,6 +152,7 @@ bool FSkEdDocument::LoadFromEngine(const FSpellGraph& EngineGraph, const FSpellG
 	if (!SkEd::FromEngineGraph(EngineGraph, Contents, Catalog, Loaded, Report))
 	{
 		Message = Report.Errors.Num() > 0 ? Report.Errors[0] : FString(TEXT("載入失敗"));
+		SC_EXIT(SkEdExit, "FSkEdDocument::LoadFromEngine", "SkEd_FromEngineGraph_EngineGraph_Contents_Catalog_Loaded");
 		return false;
 	}
 	// 引擎資料沒有座標：沒有上游的根節點橫向排開（同網頁原型載入時的做法），其餘依排版規則
@@ -192,6 +197,7 @@ bool FSkEdDocument::GroupHasContent(int32 Index) const
 {
 	if (Index == ActiveGroup)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::GroupHasContent", "Index_ActiveGroup");
 		return !Graph.Nodes.empty();
 	}
 	return Index >= 0 && Index < GroupCount && Groups[Index].bUsed && !Groups[Index].Graph.Nodes.empty();
@@ -201,6 +207,7 @@ bool FSkEdDocument::SwitchGroup(int32 Index)
 {
 	if (Index < 0 || Index >= GroupCount || Index == ActiveGroup)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::SwitchGroup", "Index_0_Index_GroupCount_Index_ActiveGroup");
 		return false;
 	}
 	FGroupState& Cur = Groups[ActiveGroup];
@@ -257,6 +264,7 @@ TArray<FString> FSkEdDocument::TrySave()
 	}
 	if (Errors.Num() > 0)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::TrySave", "Errors_Num_0");
 		return Errors;
 	}
 	FSpellGraph EngineGraph;
@@ -264,6 +272,7 @@ TArray<FString> FSkEdDocument::TrySave()
 	SkEd::FConvertReport Report;
 	if (!SkEd::ToEngineGraph(Graph, Catalog, EngineGraph, Contents, Report))
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::TrySave", "SkEd_ToEngineGraph_Graph_Catalog_EngineGraph_Contents_Re");
 		return Report.Errors.Num() > 0 ? Report.Errors : TArray<FString>{ TEXT("轉成引擎格式失敗") };
 	}
 	for (const FGraphIssue& Issue : EngineGraph.Validate(ManaTypeLimit))
@@ -275,17 +284,20 @@ TArray<FString> FSkEdDocument::TrySave()
 	}
 	if (Errors.Num() > 0)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDocument::TrySave", "Errors_Num_0");
 		return Errors;
 	}
 	if (!FSkEdHost::OnSave().IsBound())
 	{
 		Errors.Add(TEXT("遊戲端還沒有提供儲存介面（FSkEdHost::OnSave）"));
+		SC_EXIT(SkEdExit, "FSkEdDocument::TrySave", "FSkEdHost_OnSave_IsBound");
 		return Errors;
 	}
 	const FString Layout = SkEd::ToFString(SkEd::SerializeLayout(Graph));
 	if (!FSkEdHost::OnSave().Execute(EngineGraph, Contents, SkillName, Layout))
 	{
 		Errors.Add(TEXT("遊戲端沒有存成功"));
+		SC_EXIT(SkEdExit, "FSkEdDocument::TrySave", "FSkEdHost_OnSave_Execute_EngineGraph_Contents_SkillName_");
 		return Errors;
 	}
 	bDirty = false;

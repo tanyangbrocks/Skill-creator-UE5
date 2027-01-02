@@ -1,4 +1,5 @@
 #include "UMapComponent.h"
+#include "DiagLog.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "UMapWidget.h"
@@ -27,7 +28,7 @@ void UMapComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 {
     Super::TickComponent(DeltaTime, TickType, Fn);
     const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(GetOwner());
-    if (!P || !P->IsAlive()) return;
+    if (!P || !P->IsAlive()) { SC_EXIT(RuntimeExit, "UMapComponent::TickComponent", "P_P_IsAlive"); return; }
     const FGridPos G = P->GetPosition();
     RevealAround(FIntPoint(G.X, G.Z));
 }
@@ -67,7 +68,7 @@ int32 UMapComponent::FindMarkerNear(const FIntPoint& Tile, float TileRadius) con
 bool UMapComponent::RemoveMarkerNear(const FIntPoint& Tile, float TileRadius)
 {
     const int32 I = FindMarkerNear(Tile, TileRadius);
-    if (I == INDEX_NONE) return false;
+    if (I == INDEX_NONE) { SC_EXIT(RuntimeExit, "UMapComponent::RemoveMarkerNear", "I_INDEX_NONE"); return false; }
     UserMarkers.RemoveAt(I);
     bMapDirty = true;
     return true;
@@ -86,7 +87,7 @@ void UMapComponent::RevealAround(const FIntPoint& PlayerTileXZ)
 {
     AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld());
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!VW || !TW) return;
+    if (!VW || !TW) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "VW_TW"); return; }
     const int32 Cell = CellTiles();
     const int32 R = FMath::CeilToInt(WorldScale::Units(RevealRadiusUnits) / Cell);
     const FIntPoint C0(FMath::FloorToInt(static_cast<float>(PlayerTileXZ.X) / Cell), FMath::FloorToInt(static_cast<float>(PlayerTileXZ.Y) / Cell));
@@ -95,14 +96,14 @@ void UMapComponent::RevealAround(const FIntPoint& PlayerTileXZ)
     for (int32 dz = -R; dz <= R; ++dz)
         for (int32 dx = -R; dx <= R; ++dx)
         {
-            if (dx * dx + dz * dz > R * R) continue;
+            if (dx * dx + dz * dz > R * R) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "dx_dx_dz_dz_R_R"); continue; }
             const FIntPoint K(C0.X + dx, C0.Y + dz);
-            if (Explored.Contains(K)) continue;
-            if (++NewCells > 600) return;   // 每次最多新探索 600 格，免得一次算太久
+            if (Explored.Contains(K)) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "Explored_Contains_K"); continue; }
+            if (++NewCells > 600) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "NewCells_600"); return; }
             const int32 X = K.X * Cell + Cell / 2, Z = K.Y * Cell + Cell / 2;
-            if (X < 1 || Z < 1 || X >= TW->Width - 1 || Z >= TW->Depth - 1) continue;
+            if (X < 1 || Z < 1 || X >= TW->Width - 1 || Z >= TW->Depth - 1) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "X_1_Z_1_X_TW_Width_1_Z_TW_Depth_1"); continue; }
             const int32 SurfaceY = VW->GetMapGenerator().GetHeightAt(X, Z);
-            if (SurfaceY <= 0 || SurfaceY >= TW->Height - 1) continue;
+            if (SurfaceY <= 0 || SurfaceY >= TW->Height - 1) { SC_EXIT(RuntimeExit, "UMapComponent::RevealAround", "SurfaceY_0_SurfaceY_TW_Height_1"); continue; }
             const EMaterialType Mat = TW->GetTile(X, SurfaceY, Z);
             FLinearColor Col = (Mat == EMaterialType::Air) ? FLinearColor(0.30f, 0.50f, 0.28f) : FMaterialRegistry::GetColor(Mat, 128);   // 區塊還沒載入時先用草地色
             const float H01 = 1.f - static_cast<float>(SurfaceY) / static_cast<float>(TW->Height);   // Y 越小越高
@@ -116,7 +117,7 @@ void UMapComponent::RevealAround(const FIntPoint& PlayerTileXZ)
 FIntPoint UMapComponent::Paint(UTexture2D* Tex) const
 {
     const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(GetOwner());
-    if (!Tex || !P) return FIntPoint::ZeroValue;
+    if (!Tex || !P) { SC_EXIT(RuntimeExit, "UMapComponent::Paint", "Tex_P"); return FIntPoint::ZeroValue; }
     const int32 Cell = CellTiles();
     const FGridPos G = P->GetPosition();
     const FIntPoint PC(FMath::FloorToInt(static_cast<float>(G.X) / Cell), FMath::FloorToInt(static_cast<float>(G.Z) / Cell));
@@ -129,7 +130,7 @@ FIntPoint UMapComponent::Paint(UTexture2D* Tex) const
 void UMapComponent::PaintMini(UTexture2D* Tex, int32 Size) const
 {
     const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(GetOwner());
-    if (!Tex || !P) return;
+    if (!Tex || !P) { SC_EXIT(RuntimeExit, "UMapComponent::PaintMini", "Tex_P"); return; }
     const int32 Cell = CellTiles();
     const FGridPos G = P->GetPosition();
     RenderTo(Tex, Size, MiniViewCells, FIntPoint(FMath::FloorToInt(static_cast<float>(G.X) / Cell), FMath::FloorToInt(static_cast<float>(G.Z) / Cell)), true);
@@ -138,7 +139,7 @@ void UMapComponent::PaintMini(UTexture2D* Tex, int32 Size) const
 void UMapComponent::RenderTo(UTexture2D* Tex, int32 Size, int32 InViewCells, const FIntPoint& Center, bool bMini) const
 {
     const ASkillCreatorCharacter* P = Cast<ASkillCreatorCharacter>(GetOwner());
-    if (!Tex || !P) return;
+    if (!Tex || !P) { SC_EXIT(RuntimeExit, "UMapComponent::RenderTo", "Tex_P"); return; }
     const int32 Cell = CellTiles();
     const FGridPos G = P->GetPosition();
     const FIntPoint PC(FMath::FloorToInt(static_cast<float>(G.X) / Cell), FMath::FloorToInt(static_cast<float>(G.Z) / Cell));   // 玩家所在探索格
@@ -157,7 +158,7 @@ void UMapComponent::RenderTo(UTexture2D* Tex, int32 Size, int32 InViewCells, con
     auto Plot = [&](const FIntPoint& CellPos, int32 Sz, const FColor& Col, bool bClamp)
     {
         FIntPoint PP = ToPixel(CellPos);
-        if (!bClamp && (PP.X < 0 || PP.Y < 0 || PP.X >= Size || PP.Y >= Size)) return;
+        if (!bClamp && (PP.X < 0 || PP.Y < 0 || PP.X >= Size || PP.Y >= Size)) { SC_EXIT(RuntimeExit, "UMapComponent::RenderTo", "bClamp_PP_X_0_PP_Y_0_PP_X_Size_PP_Y_Size"); return; }
         PP.X = FMath::Clamp(PP.X, 0, Size - 1); PP.Y = FMath::Clamp(PP.Y, 0, Size - 1);   // 超出視窗＝畫在邊緣（提示方向）
         for (int32 dy = -Sz / 2; dy <= Sz / 2; ++dy)
             for (int32 dx = -Sz / 2; dx <= Sz / 2; ++dx)
@@ -183,11 +184,12 @@ void UMapComponent::RenderTo(UTexture2D* Tex, int32 Size, int32 InViewCells, con
         const FIntPoint PP = ToPixel(CellOf(TileXZ.X, TileXZ.Y));
         if (bMini)   // 小地圖：圖樣太大，改畫 3×3 的彩色點
         {
-            if (PP.X < 2 || PP.Y < 2 || PP.X >= Size - 2 || PP.Y >= Size - 2) return;
+            if (PP.X < 2 || PP.Y < 2 || PP.X >= Size - 2 || PP.Y >= Size - 2) { SC_EXIT(RuntimeExit, "UMapComponent::RenderTo", "PP_X_2_PP_Y_2_PP_X_Size_2_PP_Y_Size_2"); return; }
             for (int32 dy = -1; dy <= 1; ++dy) for (int32 dx = -1; dx <= 1; ++dx) Px[(PP.Y + dy) * Size + PP.X + dx] = ShapeColors[Type];
+            SC_EXIT(RuntimeExit, "UMapComponent::RenderTo", "bMini");
             return;
         }
-        if (PP.X < 4 || PP.Y < 4 || PP.X >= Size - 4 || PP.Y >= Size - 4) return;
+        if (PP.X < 4 || PP.Y < 4 || PP.X >= Size - 4 || PP.Y >= Size - 4) { SC_EXIT(RuntimeExit, "UMapComponent::RenderTo", "PP_X_4_PP_Y_4_PP_X_Size_4_PP_Y_Size_4"); return; }
         for (int32 pass = 0; pass < 2; ++pass)   // 先畫黑色外框（偏移 ±1），再畫本體
             for (int32 oy = (pass == 0 ? -1 : 0); oy <= (pass == 0 ? 1 : 0); ++oy)
                 for (int32 ox = (pass == 0 ? -1 : 0); ox <= (pass == 0 ? 1 : 0); ++ox)
@@ -277,7 +279,7 @@ void UMapComponent::ApplyMarkerSave(const TArray<FString>& In)
 
 bool UMapComponent::SaveToWorldDir(const FString& WorldDir)
 {
-    if (WorldDir.IsEmpty() || !bMapDirty) return true;
+    if (WorldDir.IsEmpty() || !bMapDirty) { SC_EXIT(RuntimeExit, "UMapComponent::SaveToWorldDir", "WorldDir_IsEmpty_bMapDirty"); return true; }
     TArray<FString> Lines, E, M;
     Lines.Add(TEXT("SkillCreatorMap v1"));
     FillSave(E); FillMarkerSave(M);

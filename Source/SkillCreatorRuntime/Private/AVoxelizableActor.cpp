@@ -1,8 +1,9 @@
 #include "AVoxelizableActor.h"
+#include "DiagLog.h"
 
 void AVoxelizableActor::NotifyMovementChanged(bool bMovingNow)
 {
-    if (bIsMoving == bMovingNow) return;
+    if (bIsMoving == bMovingNow) { SC_EXIT(RuntimeExit, "AVoxelizableActor::NotifyMovementChanged", "bIsMoving_bMovingNow"); return; }
     bIsMoving = bMovingNow;
     ReevaluatePath();
 }
@@ -16,7 +17,7 @@ float AVoxelizableActor::ComputeFidelityTiles() const
 {
     const FBox Box = GetComponentsBoundingBox(/*bNonColliding=*/false);
     const float MinDim = Box.GetSize().GetMin();
-    if (MinDim <= 0.f) return 0.f;
+    if (MinDim <= 0.f) { SC_EXIT(RuntimeExit, "AVoxelizableActor::ComputeFidelityTiles", "MinDim_0_f"); return 0.f; }
     return MinDim / WorldScale::TileSizeCm;
 }
 

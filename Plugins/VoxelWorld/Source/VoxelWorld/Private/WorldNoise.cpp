@@ -1,4 +1,5 @@
 #include "WorldNoise.h"
+#include "DiagLog.h"
 #include "WorldScale.h"
 #include "StructureDef.h"
 
@@ -75,9 +76,9 @@ int32 FWorldNoise::SurfaceY(int32 WX, int32 WZ) const
 float FWorldNoise::OceanFactor(int32 WX, int32 WZ) const
 {
     const float Oc = ON.GetNoise((float)WX, (float)WZ);
-    if (Oc < 0.30f) return 0.f;
+    if (Oc < 0.30f) { SC_EXIT(VoxelExit, "FWorldNoise::OceanFactor", "Oc_0_30f"); return 0.f; }
     const float T = Temperature((float)WX, (float)WZ);
-    if (T < 0.2f) return 0.f;                                   // 熱帶海洋：溫度夠高才有（數值是我補的，待確認）
+    if (T < 0.2f) { SC_EXIT(VoxelExit, "FWorldNoise::OceanFactor", "T_0_2f"); return 0.f; }
     const float F  = FMath::Clamp((Oc - 0.30f) / 0.25f, 0.f, 1.f);
     const float TF = FMath::Clamp((T - 0.2f) / 0.15f, 0.f, 1.f);
     const double DX = (double)WX - SpawnXZ.X, DZ = (double)WZ - SpawnXZ.Y;
@@ -95,7 +96,7 @@ int32 FWorldNoise::SeabedY(int32 WX, int32 WZ) const
 
 int32 FWorldNoise::WaterDepth(int32 WX, int32 WZ) const
 {
-    if (OceanFactor(WX, WZ) <= 0.f) return 0;
+    if (OceanFactor(WX, WZ) <= 0.f) { SC_EXIT(VoxelExit, "FWorldNoise::WaterDepth", "OceanFactor_WX_WZ_0_f"); return 0; }
     const int32 D = SeabedY(WX, WZ) - SeaLevelY();
     return D >= (int32)(4 * WorldScale::GrainScale) ? D : 0;
 }
@@ -108,9 +109,9 @@ bool FWorldNoise::IsSkyZone(int32 WX, int32 WZ) const
 
 int32 FWorldNoise::IslandBottomY(int32 WX, int32 WZ) const
 {
-    if (!IsSkyZone(WX, WZ)) return -1;
+    if (!IsSkyZone(WX, WZ)) { SC_EXIT(VoxelExit, "FWorldNoise::IslandBottomY", "IsSkyZone_WX_WZ"); return -1; }
     const float M = IslandRaw(WX, WZ);
-    if (M <= 0.35f) return -1;
+    if (M <= 0.35f) { SC_EXIT(VoxelExit, "FWorldNoise::IslandBottomY", "M_0_35f"); return -1; }
     const int32 Thick = FMath::Clamp((int32)((M - 0.35f) * 45.f * WorldScale::GrainScale), (int32)(2 * WorldScale::GrainScale), (int32)(14 * WorldScale::GrainScale));   // 越靠島中心越厚
     return IslandTopY() + Thick;
 }

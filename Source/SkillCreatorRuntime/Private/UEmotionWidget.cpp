@@ -1,4 +1,5 @@
 #include "UEmotionWidget.h"
+#include "DiagLog.h"
 #include "UEmotionComponent.h"
 #include "EmotionData.h"
 #include "Blueprint/WidgetTree.h"
@@ -55,7 +56,7 @@ void UEmotionWidget::NativeTick(const FGeometry& Geo, float Dt)
 {
     Super::NativeTick(Geo, Dt);
     UEmotionComponent* Em = FindComp();
-    if (!Em) { TypeText->SetText(FText::FromString(TEXT("（沒有情緒資料）"))); return; }
+    if (!Em) { SC_EXIT(RuntimeExit, "UEmotionWidget::NativeTick", "Em"); TypeText->SetText(FText::FromString(TEXT("（沒有情緒資料）"))); return; }
     const FModel& M = Em->GetModel();
     const FClassification& C = Em->GetClassification();
     const float K = 1.f - FMath::Exp(-8.f * Dt);   // 平滑追值
@@ -103,7 +104,7 @@ int32 UEmotionWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, 
     for (int32 k = 0; k < 4; ++k)
     {
         const float Cf = ConflictShown[k];
-        if (Cf < 5.f) continue;
+        if (Cf < 5.f) { SC_EXIT(RuntimeExit, "UEmotionWidget::NativePaint", "Cf_5_f"); continue; }
         int32 SlotA = 0; for (int32 s = 0; s < 8; ++s) if (GOrder[s] == PosOf(k)) SlotA = s;
         const float A = FMath::Clamp(Cf / 60.f, 0.15f, 1.f);
         FSlateDrawElement::MakeLines(Out, Layer + 2, Geo.ToPaintGeometry(), TArray<FVector2D>{ Pt(SlotA, 1.f), Pt((SlotA + 4) % 8, 1.f) }, ESlateDrawEffect::None, FLinearColor(1.f, 0.65f, 0.15f, A), true, 2.f + 3.f * A);

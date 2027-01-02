@@ -1,4 +1,5 @@
 #include "UBTTask_WanderRandomly.h"
+#include "DiagLog.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "AIController.h"
 #include "ANPCCharacter.h"
@@ -16,25 +17,25 @@ UBTTask_WanderRandomly::UBTTask_WanderRandomly()
 EBTNodeResult::Type UBTTask_WanderRandomly::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* /*NodeMemory*/)
 {
     AAIController* AIC = OwnerComp.GetAIOwner();
-    if (!AIC) return EBTNodeResult::Failed;
+    if (!AIC) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "AIC"); return EBTNodeResult::Failed; }
 
     ANPCCharacter* NPC = Cast<ANPCCharacter>(AIC->GetPawn());
-    if (!NPC) return EBTNodeResult::Failed;
-    if (NPC->IsMovementBlocked()) return EBTNodeResult::Succeeded;   // 硬直、結凍等不能移動
+    if (!NPC) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "NPC"); return EBTNodeResult::Failed; }
+    if (NPC->IsMovementBlocked()) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "NPC_IsMovementBlocked"); return EBTNodeResult::Succeeded; }
 
     // 敵對中：交給反擊分支，本節點不接管移動（docs/plan-base-npc-system.md §五）
     if (NPC->Disposition == ENPCDisposition::Hostile)
-        return EBTNodeResult::Failed;
+        { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "NPC_Disposition_ENPCDisposition_Hostile"); return EBTNodeResult::Failed; }
 
     FTileWorld3D* TW = NPC->CachedVoxelWorld ? NPC->CachedVoxelWorld->GetTileWorld() : nullptr;
-    if (!TW) return EBTNodeResult::Succeeded; // 沒有世界可走，原地等待
+    if (!TW) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "TW"); return EBTNodeResult::Succeeded; }
 
     // 還沒有目標、或已抵達目標：等待重試計時器，計時到了重新抽一個目標
     if (!NPC->bHasWanderTarget || NPC->GridPosition == NPC->WanderTarget)
     {
         NPC->bHasWanderTarget = false;
         NPC->WanderRetryTimer -= OwnerComp.GetWorld()->GetDeltaSeconds();
-        if (NPC->WanderRetryTimer > 0.f) return EBTNodeResult::Succeeded;
+        if (NPC->WanderRetryTimer > 0.f) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "NPC_WanderRetryTimer_0_f"); return EBTNodeResult::Succeeded; }
 
         const int32 Dx = FMath::RandRange(-WanderRadiusTiles, WanderRadiusTiles);
         const int32 Dz = FMath::RandRange(-WanderRadiusTiles, WanderRadiusTiles);
@@ -46,6 +47,7 @@ EBTNodeResult::Type UBTTask_WanderRandomly::ExecuteTask(UBehaviorTreeComponent& 
             NPC->bHasWanderTarget = true;
         }
         NPC->WanderRetryTimer = FMath::FRandRange(MinRetryInterval, MaxRetryInterval);
+        SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "NPC_bHasWanderTarget_NPC_GridPosition_NPC_WanderTarget");
         return EBTNodeResult::Succeeded;
     }
 
@@ -59,9 +61,9 @@ EBTNodeResult::Type UBTTask_WanderRandomly::ExecuteTask(UBehaviorTreeComponent& 
 
         auto TryStep = [&](int32 StepX, int32 StepZ) -> bool
         {
-            if (StepX == 0 && StepZ == 0) return false;
+            if (StepX == 0 && StepZ == 0) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "StepX_0_StepZ_0"); return false; }
             const FGridPos Next(Cur.X + StepX, Cur.Y, Cur.Z + StepZ);
-            if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) return false;
+            if (TW->GetTile(Next.X, Next.Y, Next.Z) != EMaterialType::Air) { SC_EXIT(RuntimeExit, "UBTTask_WanderRandomly::ExecuteTask", "TW_GetTile_Next_X_Next_Y_Next_Z_EMaterialType_Air"); return false; }
             Cur = Next;
             return true;
         };

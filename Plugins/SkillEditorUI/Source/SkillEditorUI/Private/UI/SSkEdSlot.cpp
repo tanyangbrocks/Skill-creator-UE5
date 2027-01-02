@@ -1,4 +1,5 @@
 #include "UI/SSkEdSlot.h"
+#include "DiagLog.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableText.h"
@@ -40,22 +41,22 @@ namespace
 	// ExprChoice.Key → 圖示 key（見原型 CALC 與 ICON 表）
 	FString CalcIconKey(const std::string& Key)
 	{
-		if (Key.rfind("rune:", 0) == 0) return SlotStr(Key);   // 符文：key＝"rune:<Id>"，還沒有專屬圖示時圖示元件會退回顯示名稱第一個字
-		if (Key == "self") return TEXT("calc:selfent");
-		if (Key == "nearest") return TEXT("calc:nearest");
-		if (Key == "logic") return TEXT("calc:logic");
+		if (Key.rfind("rune:", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "Key_rfind_rune_0_0"); return SlotStr(Key); }
+		if (Key == "self") { SC_EXIT(SkEdExit, "檔案", "Key_self"); return TEXT("calc:selfent"); }
+		if (Key == "nearest") { SC_EXIT(SkEdExit, "檔案", "Key_nearest"); return TEXT("calc:nearest"); }
+		if (Key == "logic") { SC_EXIT(SkEdExit, "檔案", "Key_logic"); return TEXT("calc:logic"); }
 		return FString(TEXT("calc:")) + SlotStr(Key);
 	}
 
 	FString OptionIconKey(const SkEd::Expr& X, const std::string& Value)
 	{
 		const std::string& K = X.K;
-		if (K == "cmp") return FString(TEXT("cmp:")) + (Value == "＝" ? FString(TEXT("=")) : SlotStr(Value));
-		if (K == "bin" || K == "vop") return FString(TEXT("op:")) + SlotStr(Value);
-		if (K == "and" || K == "or" || K == "xor" || K == "not") return FString(TEXT("calc:")) + SlotStr(Value);
-		if (K == "comp") return FString(TEXT("comp:")) + SlotStr(Value);
-		if (K == "attr") return FString(TEXT("attr:")) + SlotStr(Value);
-		if (K == "st") return FString(TEXT("st:")) + SlotStr(Value);
+		if (K == "cmp") { SC_EXIT(SkEdExit, "檔案", "K_cmp"); return FString(TEXT("cmp:")) + (Value == "＝" ? FString(TEXT("=")) : SlotStr(Value)); }
+		if (K == "bin" || K == "vop") { SC_EXIT(SkEdExit, "檔案", "K_bin_K_vop"); return FString(TEXT("op:")) + SlotStr(Value); }
+		if (K == "and" || K == "or" || K == "xor" || K == "not") { SC_EXIT(SkEdExit, "檔案", "K_and_K_or_K_xor_K_not"); return FString(TEXT("calc:")) + SlotStr(Value); }
+		if (K == "comp") { SC_EXIT(SkEdExit, "檔案", "K_comp"); return FString(TEXT("comp:")) + SlotStr(Value); }
+		if (K == "attr") { SC_EXIT(SkEdExit, "檔案", "K_attr"); return FString(TEXT("attr:")) + SlotStr(Value); }
+		if (K == "st") { SC_EXIT(SkEdExit, "檔案", "K_st"); return FString(TEXT("st:")) + SlotStr(Value); }
 		return FString();   // 符文的選項暫時沒有專屬圖示（選單用名稱）
 	}
 }
@@ -65,6 +66,7 @@ SkEd::ExprPtr* SSkEdSlot::Resolve(FSkEdDocument& Doc, const FSkEdSlotRoot& Root,
 	auto ContentIt = Doc.Graph.Contents.find(Root.NodeId);
 	if (ContentIt == Doc.Graph.Contents.end())
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::Resolve", "ContentIt_Doc_Graph_Contents_end");
 		return nullptr;
 	}
 	SkEd::Content& C = ContentIt->second;
@@ -77,6 +79,7 @@ SkEd::ExprPtr* SSkEdSlot::Resolve(FSkEdDocument& Doc, const FSkEdSlotRoot& Root,
 	{
 		if (Root.ActionIndex < 0 || Root.ActionIndex >= static_cast<int32>(C.Actions.size()))
 		{
+			SC_EXIT(SkEdExit, "SSkEdSlot::Resolve", "Root_ActionIndex_0_Root_ActionIndex_static_cast_int32_C_");
 			return nullptr;
 		}
 		SkEd::Act& A = C.Actions[static_cast<size_t>(Root.ActionIndex)];
@@ -86,11 +89,13 @@ SkEd::ExprPtr* SSkEdSlot::Resolve(FSkEdDocument& Doc, const FSkEdSlotRoot& Root,
 	{
 		if (!Cur || !Cur->get())
 		{
+			SC_EXIT(SkEdExit, "SSkEdSlot::Resolve", "Cur_Cur_get");
 			return nullptr;
 		}
 		const std::vector<SkEd::SlotRef> Slots = SkEd::SlotsOf(Cur->get());
 		if (Index < 0 || Index >= static_cast<int>(Slots.size()))
 		{
+			SC_EXIT(SkEdExit, "SSkEdSlot::Resolve", "Index_0_Index_static_cast_int_Slots_size");
 			return nullptr;
 		}
 		Cur = &(Cur->get()->*(Slots[static_cast<size_t>(Index)].Member));
@@ -182,6 +187,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 			{
 				if (V.IsEmpty())
 				{
+					SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "V_IsEmpty");
 					return;
 				}
 				if (SkEd::ExprPtr* S = SSkEdSlot::Resolve(*D, R, P))
@@ -256,6 +262,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 		}
 		if (F.Kind == SkEd::ExprField::EKind::Number)
 		{
+			SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "F_Kind_SkEd_ExprField_EKind_Number");
 			return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(52.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
 		}
 		return SNew(SSkEdNumBox).Value(SlotStr(F.Value)).Hint(SlotStr(F.Label)).Width(72.f).OnCommit(SSkEdNumBox::FOnText::CreateLambda(Apply));
@@ -284,54 +291,67 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 	if (K == "cmp" || K == "bin" || K == "vop")
 	{
 		TSharedRef<SWidget> Op = Fields.empty() ? Icon(OptionIconKey(*X, X->Op), SlotStr(X->Op)) : Fld(0);
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K_K_K");
 		return Row({ SubAt(0), Op, SubAt(1) });
 	}
 	if (K == "and" || K == "or" || K == "xor")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K_K_K");
 		return Col({ SubAt(0), Fld(0), SubAt(1) });
 	}
 	if (K == "not")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Fld(0), SubAt(0) });
 	}
 	if (K == "hurt")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Icon(TEXT("calc:hurt"), TEXT("本幀受到傷害"));
 	}
 	if (K == "st")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Icon(TEXT("calc:st"), TEXT("狀態剛施加／解除")), Fld(0), Fld(1) });
 	}
 	if (K == "const")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Fld(0);
 	}
 	if (K == "attr")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ SubAt(0), Fld(0) });
 	}
 	if (K == "var")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Icon(TEXT("calc:var"), TEXT("變數")), Fld(0) });
 	}
 	if (K == "near")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Icon(X->What == "敵人" ? TEXT("calc:nen") : TEXT("calc:npr"), FString(TEXT("附近")) + SlotStr(X->What) + TEXT("數量")), Icon(TEXT("radius"), TEXT("半徑")), Fld(0) });
 	}
 	if (K == "coord")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Col({ Icon(TEXT("calc:coord"), TEXT("座標（x、y、z）")), SubAt(0), SubAt(1), SubAt(2) });
 	}
 	if (K == "epos")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Icon(TEXT("calc:epos"), TEXT("實體位置")), SubAt(0) });
 	}
 	if (K == "dist")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ SubAt(0), Icon(TEXT("calc:dist"), TEXT("距離")), SubAt(1) });
 	}
 	if (K == "comp")
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return Row({ Icon(TEXT("calc:comp"), TEXT("座標分量")), Fld(0), SubAt(0) });
 	}
 	if (K == "rune")
@@ -349,6 +369,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 		{
 			H->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(1.f, 0.f)[Fld(I)];
 		}
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 		return H;
 	}
 	if (K == "selfent" || K == "nearest")
@@ -367,6 +388,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 			}));
 		if (K == "selfent")
 		{
+			SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K");
 			return Kind;
 		}
 		// 原型顯示「第 i+1 近」；Fields[0] 是 0 起算的序號，這裡改成 1 起算
@@ -382,6 +404,7 @@ TSharedRef<SWidget> SSkEdSlot::BuildInner(SkEd::Expr* X)
 					}
 				}
 			}));
+		SC_EXIT(SkEdExit, "SSkEdSlot::BuildInner", "K_K");
 		return Row({ Kind, Nth, Icon(TEXT("radius"), TEXT("半徑")), Fld(1) });
 	}
 	// 其他（txt 等舊資料）：只顯示文字
@@ -393,6 +416,7 @@ FReply SSkEdSlot::OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent& 
 	const TSharedPtr<FSkEdDragOp> Op = DragDropEvent.GetOperationAs<FSkEdDragOp>();
 	if (!Op.IsValid() || Op->DragType != FSkEdDragOp::EType::Calc)
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::OnDragOver", "Op_IsValid_Op_DragType_FSkEdDragOp_EType_Calc");
 		return FReply::Unhandled();
 	}
 	const SkEd::ExprPtr Probe = SkEd::MakeExprByKey(Op->Structure);
@@ -411,16 +435,19 @@ FReply SSkEdSlot::OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& Drag
 	bHot = false;
 	if (!Op.IsValid() || Op->DragType != FSkEdDragOp::EType::Calc)
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::OnDrop", "Op_IsValid_Op_DragType_FSkEdDragOp_EType_Calc");
 		return FReply::Unhandled();
 	}
 	const SkEd::ExprPtr Made = SkEd::MakeExprByKey(Op->Structure);
 	if (!Made)
 	{
+		SC_EXIT(SkEdExit, "SSkEdSlot::OnDrop", "Made");
 		return FReply::Unhandled();
 	}
 	if (!SkEd::Accepts(SlotType, SkEd::TypeOf(Made.get())))
 	{
 		Doc->PushToast(FString::Printf(TEXT("型別不符：這個插槽要放「%s」"), *SlotStr(SkEd::TypeName(SlotType))), false);
+		SC_EXIT(SkEdExit, "SSkEdSlot::OnDrop", "SkEd_Accepts_SlotType_SkEd_TypeOf_Made_get");
 		return FReply::Handled();
 	}
 	if (SkEd::ExprPtr* S = Resolve(*Doc, Root, Path))

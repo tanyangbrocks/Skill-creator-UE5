@@ -1,4 +1,5 @@
 #include "ProjectileSplit.h"
+#include "DiagLog.h"
 
 namespace ProjectileSplit
 {
@@ -10,7 +11,7 @@ namespace ProjectileSplit
     {
         TArray<FVector> Out;
         const FVector F = Forward.GetSafeNormal();
-        if (N <= 0 || F.IsNearlyZero()) return Out;
+        if (N <= 0 || F.IsNearlyZero()) { SC_EXIT(SpellExit, "檔案", "N_0_F_IsNearlyZero"); return Out; }
         // 與 F 垂直的兩個基底
         FVector Ref = FMath::Abs(F.Z) < 0.9f ? FVector::UpVector : FVector::RightVector;
         const FVector U = FVector::CrossProduct(F, Ref).GetSafeNormal();

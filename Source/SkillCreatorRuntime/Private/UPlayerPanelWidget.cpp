@@ -1,4 +1,5 @@
 #include "UPlayerPanelWidget.h"
+#include "DiagLog.h"
 #include "UiAnimator.h"
 #include "UStatsWidget.h"
 #include "UEmotionWidget.h"
@@ -92,7 +93,7 @@ void UPlayerPanelWidget::BuildLayout()
     {
         auto AddDeco = [&](UWidget* W, FAnchors A, FVector2D Pos, FVector2D Size, FVector2D Align)
         {
-            if (!W) return;
+            if (!W) { SC_EXIT(RuntimeExit, "UPlayerPanelWidget::BuildLayout", "W"); return; }
             W->SetVisibility(ESlateVisibility::HitTestInvisible);
             if (auto* S = Cast<UCanvasPanelSlot>(Root->AddChild(W)))
             { S->SetAnchors(A); S->SetPosition(Pos); S->SetSize(Size); S->SetAlignment(Align); S->SetZOrder(2); }
@@ -119,7 +120,7 @@ void UPlayerPanelWidget::BuildLayout()
             auto Put = [&](const TCHAR* Key, float X, float Y, float W, float H, int32 Z, bool bPage0)
             {
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(W, H));
-                if (!Im) return;
+                if (!Im) { SC_EXIT(RuntimeExit, "UPlayerPanelWidget::BuildLayout", "Im"); return; }
                 Im->SetVisibility(ESlateVisibility::HitTestInvisible);
                 Root->AddChild(Im); if (bPage0) Page0Geo.Add(Im);   // bind-ok: T 面板整頁裝飾，錨點用面板座標比例換算，面板本身不被 HUD 版面重排；背景層不需跟隨元件
                 if (auto* S = Cast<UCanvasPanelSlot>(Im->Slot))
@@ -155,7 +156,7 @@ void UPlayerPanelWidget::BuildLayout()
         auto AddGeo = [&](UUiGeoDecoWidget::EKind K, FLinearColor C, float Ph, float Sp, float X, float Y, float W, float H)
         {
             UUiGeoDecoWidget* D = CreateWidget<UUiGeoDecoWidget>(this, UUiGeoDecoWidget::StaticClass());
-            if (!D) return;
+            if (!D) { SC_EXIT(RuntimeExit, "UPlayerPanelWidget::BuildLayout", "D"); return; }
             D->Setup(K, C, Ph, Sp);
             Root->AddChild(D); Page0Geo.Add(D);
             if (auto* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(RefRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); S->SetZOrder(1); }
@@ -284,7 +285,7 @@ void UPlayerPanelWidget::BuildNormalHeader(UVerticalBox* Root)
             {   // FixedL／FixedR 是來源像素；顯示固定寬＝來源×(H／Src.Y)。ImageSize 直接設成目標尺寸（DesiredSizeOverride 實測沒生效），邊界依目標寬換算成比例
                 const float Sc = H / Src.Y;
                 UImage* Im = UiStyle::TexImage(WidgetTree, Key, FVector2D(Width, H));
-                if (!Im) return nullptr;
+                if (!Im) { SC_EXIT(RuntimeExit, "UPlayerPanelWidget::BuildNormalHeader", "Im"); return nullptr; }
                 Im->SetVisibility(ESlateVisibility::Collapsed);
                 FSlateBrush B = Im->GetBrush(); B.DrawAs = ESlateBrushDrawType::Box;
                 // Slate 九宮格：Margin 是「佔貼圖寬度的比例」，固定段畫出來的像素寬＝Margin×ImageSize。
@@ -518,7 +519,7 @@ void UPlayerPanelWidget::BuildContentArea(UVerticalBox* Root)
 void UPlayerPanelWidget::CreateSubWidgets()
 {
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return;
+    if (!PC) { SC_EXIT(RuntimeExit, "UPlayerPanelWidget::CreateSubWidgets", "PC"); return; }
 
     // 建立各 Tab 的子 Widget，塞進對應的 PageContainer
     // Tab 0: 個人資訊面板

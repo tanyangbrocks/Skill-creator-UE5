@@ -99,7 +99,7 @@ UStyleAGrandTransitionWidget::FSample UStyleAGrandTransitionWidget::Sample(doubl
 
 bool UStyleAGrandTransitionWidget::Begin(EGrandVariant Variant, bool bInReduced, TFunction<void()> OnCovered, TFunction<bool()> IsReady, TFunction<void()> OnFinished)
 {
-    if (bActive) return false;
+    if (bActive) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::Begin", "bActive"); return false; }
     Var = Variant; bReduced = bInReduced;
     CoveredCb = MoveTemp(OnCovered); ReadyFn = MoveTemp(IsReady); FinishedCb = MoveTemp(OnFinished);
     StartMs = FPlatformTime::Seconds() * 1000.0;
@@ -131,7 +131,7 @@ void UStyleAGrandTransitionWidget::Finish()
 void UStyleAGrandTransitionWidget::NativeTick(const FGeometry& G, float Dt)
 {
     Super::NativeTick(G, Dt);
-    if (!bActive) return;
+    if (!bActive) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativeTick", "bActive"); return; }
     // 虛擬時鐘：每幀最多前進 66ms。進世界載入時遊戲只有 3～5 fps（單幀 235ms），用牆鐘的話揭幕 940ms 只畫得到 4 幀，
     // 看起來只剩兩條細線（2027-01-01 log：創世神版揭幕 4 幀）。限制每幀步進後，慢的時候動畫變長，但每個階段都畫得出來。
     VClockMs += FMath::Min((double)Dt * 1000.0, 66.0);
@@ -170,10 +170,10 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& Style, bool bParentEnabled) const
 {
     const int32 Base = Super::NativePaint(Args, G, Cull, Out, LayerId, Style, bParentEnabled);
-    if (!bActive) return Base;
+    if (!bActive) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "bActive"); return Base; }
     const FVector2f Sz = G.GetLocalSize();
     const float W = Sz.X, H = Sz.Y;
-    if (W < 8.f || H < 8.f) return Base;
+    if (W < 8.f || H < 8.f) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "W_8_f_H_8_f"); return Base; }
 
     const FSample& S = Cur;
     const float Ov = S.Overlay;
@@ -196,9 +196,10 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
             FSlateDrawElement::MakeCustomVerts(Out, Layer, Renderer->GetResourceHandle(*White), Vt, I, nullptr, 0, 0);
         }
         Out.PopClip();
+        SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "bReduced");
         return Layer + 1;
     }
-    if (!Renderer || !White) { Out.PopClip(); return Base; }
+    if (!Renderer || !White) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "Renderer_White"); Out.PopClip(); return Base; }
 
     const float Pull = S.Pull;
     // 每行左半幅 [0,W/2]→[0,xl]、右半幅 [W/2,W]→[xr,W] 的連續壓縮（renderer.js 的逐行條帶，這裡用頂點代替）
@@ -206,19 +207,19 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     // 會讓中線旁的四邊形橫跨整個開口（把揭幕口整片蓋住，只剩邊緣兩條線），所以 Grid 對中線頂點明確指定側別。
     auto Warp = [&](FVector2f P, int32 ForceSide = 0) -> FVector2f
     {
-        if (Pull <= 0.f) return P;
+        if (Pull <= 0.f) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "Pull_0_f"); return P; }
         const float V = GrSat(P.Y / H);
         const float Hw = GrHalfWidth(Pull, V, W);
         const float Xl = FMath::Max(0.f, W * 0.5f - Hw), Xr = FMath::Min(W, W * 0.5f + Hw);
         const bool bLeft = ForceSide != 0 ? ForceSide < 0 : P.X <= W * 0.5f;
-        if (bLeft) return FVector2f(FMath::Min(P.X, W * 0.5f) * Xl / (W * 0.5f), P.Y);
+        if (bLeft) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "bLeft"); return FVector2f(FMath::Min(P.X, W * 0.5f) * Xl / (W * 0.5f), P.Y); }
         return FVector2f(Xr + (FMath::Max(P.X, W * 0.5f) - W * 0.5f) * (W - Xr) / (W * 0.5f), P.Y);
     };
 
     // 軸向矩形網格（跟著 Warp 變形）；Tint 的 alpha 已含 overlay；FadeX／FadeY＞0 時邊緣線性淡出（中央雲橋）
     auto Grid = [&](const FSlateBrush& Brush, float X0, float Y0, float X1, float Y1, float U0, float V0, float U1, float V1, FColor Tint, int32 Nx, int32 Ny, float FadeX, float FadeY)
     {
-        if (Tint.A == 0) return;
+        if (Tint.A == 0) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "Tint_A_0"); return; }
         TArray<float> Xs, Ys;
         for (int32 i = 0; i <= Nx; ++i) Xs.Add((float)i / Nx);
         for (int32 j = 0; j <= Ny; ++j) Ys.Add((float)j / Ny);
@@ -248,7 +249,7 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         for (int32 j = 0; j + 1 < Ys.Num(); ++j)
             for (int32 i = 0; i + 1 < Xs.Num(); ++i)
             {
-                if (i == CnFirst) continue;                          // 兩份中線之間是揭幕口，不畫
+                if (i == CnFirst) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "i_CnFirst"); continue; }
                 const SlateIndex a = j * Cols + i, b = a + 1, c = a + Cols, d = c + 1;
                 Idx.Add(a); Idx.Add(b); Idx.Add(d); Idx.Add(a); Idx.Add(d); Idx.Add(c);
                 Idx.Add(a); Idx.Add(d); Idx.Add(b); Idx.Add(a); Idx.Add(c); Idx.Add(d);   // 兩面都畫，不依賴剔除方向
@@ -339,7 +340,7 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         {
             Seed = 1664525u * Seed + 1013904223u; const float X = (float)((double)Seed / 4294967296.0);
             Seed = 1664525u * Seed + 1013904223u; const float Y = (float)((double)Seed / 4294967296.0);
-            if (X > 0.42f && X < 0.58f) continue;
+            if (X > 0.42f && X < 0.58f) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "X_0_42f_X_0_58f"); continue; }
             const float R = (float)((j % 3) + 1) * H / 1080.f;
             const float A = S.Geo * (0.22f + 0.10f * FMath::Sin(T / 1500.f + j)) * Ov;
             const FColor C = (j % 3) ? GrCol(0xD2, 0xBB, 0xE6, A) : GrCol(0xFF, 0xDD, 0xAD, A);
@@ -379,7 +380,7 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
             // Tex：貼圖索引；Out0／Out1：沿法線的起訖距離；Kind：0＝帶（V 由亮脊表決定）、1＝外霧（V 0→1）
             auto Strip = [&](int32 Ti, const float* Core, float Alpha, float D0, float D1, int32 Kind)
             {
-                if (Alpha <= 0.002f) return;
+                if (Alpha <= 0.002f) { SC_EXIT(RuntimeExit, "UStyleAGrandTransitionWidget::NativePaint", "Alpha_0_002f"); return; }
                 TArray<FSlateVertex> Vt; TArray<SlateIndex> Ix;
                 const FColor C = GrCol(255, 255, 255, Alpha * Ov);
                 for (int32 j = 0; j < N; ++j)

@@ -1,4 +1,5 @@
 #include "Trade.h"
+#include "DiagLog.h"
 #include "ItemRegistry.h"
 #include "Currency.h"
 
@@ -44,35 +45,36 @@ namespace ItemPrice
     static int64 FromFormula(EItemId Item)
     {
         const FItemData& D = FItemRegistry::Get(Item);
-        if (D.Id == EItemId::None) return 0;
-        if (D.bIsFood && D.FoodSatiety > 0.f) return FMath::Max<int64>(1, FMath::RoundToInt(D.FoodSatiety * 0.35f));
-        if (D.bIsWeapon) return FMath::Max<int64>(1, FMath::RoundToInt(D.AtkMult * 40.f));
+        if (D.Id == EItemId::None) { SC_EXIT(CoreExit, "PriceTable", "D_Id_EItemId_None"); return 0; }
+        if (D.bIsFood && D.FoodSatiety > 0.f) { SC_EXIT(CoreExit, "PriceTable", "D_bIsFood_D_FoodSatiety_0_f"); return FMath::Max<int64>(1, FMath::RoundToInt(D.FoodSatiety * 0.35f)); }
+        if (D.bIsWeapon) { SC_EXIT(CoreExit, "PriceTable", "D_bIsWeapon"); return FMath::Max<int64>(1, FMath::RoundToInt(D.AtkMult * 40.f)); }
         if (D.bIsTool)
         {
             const float Power = FMath::Max3(D.PickPower, D.AxePower, D.DrillPower);
+            SC_EXIT(CoreExit, "PriceTable", "D_bIsTool");
             return FMath::RoundToInt(20.f + 400.f * Power);
         }
-        if (!D.EquipSlot.IsNone()) return FMath::Max<int64>(10, FMath::RoundToInt(D.DefFlat * 40.f));
-        if (D.bIsPlaceable) return 2;
+        if (!D.EquipSlot.IsNone()) { SC_EXIT(CoreExit, "PriceTable", "D_EquipSlot_IsNone"); return FMath::Max<int64>(10, FMath::RoundToInt(D.DefFlat * 40.f)); }
+        if (D.bIsPlaceable) { SC_EXIT(CoreExit, "PriceTable", "D_bIsPlaceable"); return 2; }
         return 0;
     }
 
     int64 BaseVP(EItemId Item)
     {
-        if (Item == EItemId::None || FCurrencyRegistry::IsCoin(Item)) return 0;
-        if (const int64* P = PriceTable().Find(Item)) return *P;
+        if (Item == EItemId::None || FCurrencyRegistry::IsCoin(Item)) { SC_EXIT(CoreExit, "PriceTable", "Item_EItemId_None_FCurrencyRegistry_IsCoin_Item"); return 0; }
+        if (const int64* P = PriceTable().Find(Item)) { SC_EXIT(CoreExit, "PriceTable", "const_int64_P_PriceTable_Find_Item"); return *P; }
         return FromFormula(Item);
     }
 
     FName Category(EItemId Item)
     {
-        if (Item == EItemId::None || FCurrencyRegistry::IsCoin(Item) || BaseVP(Item) <= 0) return NAME_None;
+        if (Item == EItemId::None || FCurrencyRegistry::IsCoin(Item) || BaseVP(Item) <= 0) { SC_EXIT(CoreExit, "PriceTable", "Item_EItemId_None_FCurrencyRegistry_IsCoin_Item_BaseVP_I"); return NAME_None; }
         const FItemData& D = FItemRegistry::Get(Item);
-        if (D.bIsFood) return TEXT("Food");
-        if (D.bIsWeapon || D.bIsTool || !D.EquipSlot.IsNone()) return TEXT("Gear");
+        if (D.bIsFood) { SC_EXIT(CoreExit, "PriceTable", "D_bIsFood"); return TEXT("Food"); }
+        if (D.bIsWeapon || D.bIsTool || !D.EquipSlot.IsNone()) { SC_EXIT(CoreExit, "PriceTable", "D_bIsWeapon_D_bIsTool_D_EquipSlot_IsNone"); return TEXT("Gear"); }
         const FString N = D.DisplayName.ToString();
-        if (N.Contains(TEXT("礦")) || N.Contains(TEXT("錠")) || N.Contains(TEXT("鑽石")) || N.Contains(TEXT("硫磺")) || N.Contains(TEXT("煤"))) return TEXT("Ore");
-        if (D.bIsPlaceable) return TEXT("Block");
+        if (N.Contains(TEXT("礦")) || N.Contains(TEXT("錠")) || N.Contains(TEXT("鑽石")) || N.Contains(TEXT("硫磺")) || N.Contains(TEXT("煤"))) { SC_EXIT(CoreExit, "PriceTable", "N_Contains_TEXT_N_Contains_TEXT_N_Contains_TEXT_N_Contai"); return TEXT("Ore"); }
+        if (D.bIsPlaceable) { SC_EXIT(CoreExit, "PriceTable", "D_bIsPlaceable"); return TEXT("Block"); }
         return TEXT("Misc");
     }
 }
@@ -116,22 +118,22 @@ const FMerchantDef& FMerchantRegistry::Personal()
 // ── 價格公式 ───────────────────────────────────────────────────────────────
 bool TradePrice::IsOpen(float Open, float Close, float Hour)
 {
-    if (FMath::IsNearlyEqual(Open, Close)) return true;                 // 全天
-    if (Open < Close) return Hour >= Open && Hour < Close;
+    if (FMath::IsNearlyEqual(Open, Close)) { SC_EXIT(CoreExit, "TradePrice::IsOpen", "FMath_IsNearlyEqual_Open_Close"); return true; }
+    if (Open < Close) { SC_EXIT(CoreExit, "TradePrice::IsOpen", "Open_Close"); return Hour >= Open && Hour < Close; }
     return Hour >= Open || Hour < Close;                                // 跨午夜（例如 18:00～04:00）
 }
 
 FString TradePrice::HoursText(float Open, float Close)
 {
-    if (FMath::IsNearlyEqual(Open, Close)) return TEXT("全天營業");
+    if (FMath::IsNearlyEqual(Open, Close)) { SC_EXIT(CoreExit, "TradePrice::HoursText", "FMath_IsNearlyEqual_Open_Close"); return TEXT("全天營業"); }
     auto Fmt = [](float H) { const int32 M = FMath::RoundToInt(H * 60.f) % 1440; return FString::Printf(TEXT("%02d:%02d"), M / 60, M % 60); };
     return Fmt(Open) + TEXT("～") + Fmt(Close);
 }
 
 float TradePrice::RelationFactor(float Affection)
 {
-    if (Affection <= -50.f) return -1.f;
-    if (Affection >= 50.f)  return 0.95f;
+    if (Affection <= -50.f) { SC_EXIT(CoreExit, "TradePrice::RelationFactor", "Affection_50_f"); return -1.f; }
+    if (Affection >= 50.f) { SC_EXIT(CoreExit, "TradePrice::RelationFactor", "Affection_50_f"); return 0.95f; }
     return 1.f;
 }
 
@@ -143,13 +145,13 @@ float TradePrice::Saturation(int32 N)
 int64 TradePrice::BuyPrice(int64 Base, float Markup, float Affection, float Region, float Event)
 {
     const float Rel = RelationFactor(Affection);
-    if (Base <= 0 || Rel < 0.f) return 0;
+    if (Base <= 0 || Rel < 0.f) { SC_EXIT(CoreExit, "TradePrice::BuyPrice", "Base_0_Rel_0_f"); return 0; }
     return static_cast<int64>(FMath::CeilToDouble(static_cast<double>(Base) * Region * Markup * Rel * Event));
 }
 
 int64 TradePrice::SellPrice(int64 Base, float BuyBack, float Affection, int32 AlreadySoldCount, float Region, float Event)
 {
-    if (Base <= 0 || RelationFactor(Affection) < 0.f) return 0;
+    if (Base <= 0 || RelationFactor(Affection) < 0.f) { SC_EXIT(CoreExit, "TradePrice::SellPrice", "Base_0_RelationFactor_Affection_0_f"); return 0; }
     const double V = static_cast<double>(Base) * Region * BuyBack * Event * Saturation(AlreadySoldCount);
     return static_cast<int64>(FMath::FloorToDouble(V));
 }
@@ -172,34 +174,34 @@ float Haggle::EffectiveRate(float BaseRate, float Affection, float Charm)
 Haggle::FResult Haggle::EvaluateBuy(int64 Listed, int64 Offer, float EffMaxDiscount, int32 AttemptsUsed, int32 MaxAttempts)
 {
     FResult R;
-    if (Listed <= 0 || Offer <= 0) { R.Reply = EReply::Invalid; return R; }
-    if (AttemptsUsed >= MaxAttempts) { R.Reply = EReply::Locked; return R; }
-    if (Offer >= Listed) { R.Reply = EReply::Accept; R.Price = Listed; return R; }   // 出價不低於現價：照現價成交
+    if (Listed <= 0 || Offer <= 0) { SC_EXIT(CoreExit, "Haggle::EvaluateBuy", "Listed_0_Offer_0"); R.Reply = EReply::Invalid; return R; }
+    if (AttemptsUsed >= MaxAttempts) { SC_EXIT(CoreExit, "Haggle::EvaluateBuy", "AttemptsUsed_MaxAttempts"); R.Reply = EReply::Locked; return R; }
+    if (Offer >= Listed) { SC_EXIT(CoreExit, "Haggle::EvaluateBuy", "Offer_Listed"); R.Reply = EReply::Accept; R.Price = Listed; return R; }
     const int64 Floor = static_cast<int64>(FMath::CeilToDouble(static_cast<double>(Listed) * (1.0 - EffMaxDiscount)));
     const int64 AgreeLine = Floor + static_cast<int64>(FMath::CeilToDouble(static_cast<double>(Listed - Floor) * AgreeShare));
     if (Offer < static_cast<int64>(FMath::CeilToDouble(static_cast<double>(Floor) * 0.5)))
     { R.Reply = EReply::Insult; R.AffectionDelta = -2; R.bLockItem = true; return R; }
-    if (Offer < Floor) { R.Reply = EReply::Reject; return R; }
-    if (Offer >= AgreeLine) { R.Reply = EReply::Accept; R.Price = Offer; return R; }
+    if (Offer < Floor) { SC_EXIT(CoreExit, "Haggle::EvaluateBuy", "Offer_Floor"); R.Reply = EReply::Reject; return R; }
+    if (Offer >= AgreeLine) { SC_EXIT(CoreExit, "Haggle::EvaluateBuy", "Offer_AgreeLine"); R.Reply = EReply::Accept; R.Price = Offer; return R; }
     R.Reply = EReply::Counter; R.Price = AgreeLine; return R;
 }
 
 Haggle::FResult Haggle::EvaluateSell(int64 Listed, int64 Offer, float EffMaxBonus, int32 AttemptsUsed, int32 MaxAttempts, int64 MerchantCash)
 {
     FResult R;
-    if (Listed <= 0 || Offer <= 0) { R.Reply = EReply::Invalid; return R; }
-    if (AttemptsUsed >= MaxAttempts) { R.Reply = EReply::Locked; return R; }
-    if (Offer <= Listed) { R.Reply = EReply::Accept; R.Price = Listed; return R; }   // 想要的比收購價還低：照收購價成交
+    if (Listed <= 0 || Offer <= 0) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "Listed_0_Offer_0"); R.Reply = EReply::Invalid; return R; }
+    if (AttemptsUsed >= MaxAttempts) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "AttemptsUsed_MaxAttempts"); R.Reply = EReply::Locked; return R; }
+    if (Offer <= Listed) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "Offer_Listed"); R.Reply = EReply::Accept; R.Price = Listed; return R; }
     const int64 Ceil = static_cast<int64>(FMath::FloorToDouble(static_cast<double>(Listed) * (1.0 + EffMaxBonus)));
     const int64 AgreeLine = Ceil - static_cast<int64>(FMath::CeilToDouble(static_cast<double>(Ceil - Listed) * AgreeShare));
-    if (Offer > Ceil * 2) { R.Reply = EReply::Insult; R.AffectionDelta = -2; R.bLockItem = true; return R; }
-    if (Offer > Ceil) { R.Reply = EReply::Reject; return R; }
+    if (Offer > Ceil * 2) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "Offer_Ceil_2"); R.Reply = EReply::Insult; R.AffectionDelta = -2; R.bLockItem = true; return R; }
+    if (Offer > Ceil) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "Offer_Ceil"); R.Reply = EReply::Reject; return R; }
     if (Offer <= AgreeLine)
     {
-        if (MerchantCash < Offer) { R.Reply = EReply::NoCash; return R; }
+        if (MerchantCash < Offer) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "MerchantCash_Offer"); R.Reply = EReply::NoCash; return R; }
         R.Reply = EReply::Accept; R.Price = Offer; return R;
     }
-    if (MerchantCash < AgreeLine) { R.Reply = EReply::NoCash; return R; }
+    if (MerchantCash < AgreeLine) { SC_EXIT(CoreExit, "Haggle::EvaluateSell", "MerchantCash_AgreeLine"); R.Reply = EReply::NoCash; return R; }
     R.Reply = EReply::Counter; R.Price = AgreeLine; return R;
 }
 
@@ -236,7 +238,7 @@ FString Haggle::PickLine(FName Personality, EReply Reply, uint32 Seed)
 // ── 兌換與匯率 ─────────────────────────────────────────────────────────────
 float CoinExchange::RateMult(FName Region, FName Currency, int64 Day)
 {
-    if (Currency == TEXT("tech")) return 1.f;
+    if (Currency == TEXT("tech")) { SC_EXIT(CoreExit, "CoinExchange::RateMult", "Currency_TEXT_tech"); return 1.f; }
     const int64 Steps = FMath::Max<int64>(0, Day) / StepDays;
     const uint32 Base = FCrc::StrCrc32(*Region.ToString()) ^ (FCrc::StrCrc32(*Currency.ToString()) * 31u);
     float V = 1.f;
@@ -263,17 +265,17 @@ CoinExchange::FResult CoinExchange::ConvertAll(FWallet& W, FName To, FName Regio
     for (const TPair<EItemId, int32>& P : W.Counts)
     {
         const FDenomination* D = FCurrencyRegistry::FindByItem(P.Key);
-        if (!D || D->CurrencyId == To) continue;
+        if (!D || D->CurrencyId == To) { SC_EXIT(CoreExit, "CoinExchange::ConvertAll", "D_D_CurrencyId_To"); continue; }
         Sum += static_cast<double>(D->VP) * P.Value * RateMult(Region, D->CurrencyId, Day);
         Take.Add(TPair<EItemId, int32>(P.Key, P.Value));
     }
-    if (Take.IsEmpty()) { R.Reason = FText::FromString(TEXT("沒有可兌換的貨幣")); return R; }
+    if (Take.IsEmpty()) { SC_EXIT(CoreExit, "CoinExchange::ConvertAll", "Take_IsEmpty"); R.Reason = FText::FromString(TEXT("沒有可兌換的貨幣")); return R; }
     const double ToRate = FMath::Max(0.01f, RateMult(Region, To, Day));
     const int64 Out = static_cast<int64>(FMath::FloorToDouble(Sum * (1.0 - Fee) / ToRate + 1e-9));
-    if (Out <= 0) { R.Reason = FText::FromString(TEXT("數額太小，換不出任何東西")); return R; }
+    if (Out <= 0) { SC_EXIT(CoreExit, "CoinExchange::ConvertAll", "Out_0"); R.Reason = FText::FromString(TEXT("數額太小，換不出任何東西")); return R; }
     FWallet Test = W;
     for (const TPair<EItemId, int32>& P : Take) Test.Remove(P.Key, P.Value);
-    if (!Test.AddVP(Out, To)) { R.Reason = FText::FromString(TEXT("錢袋放不下")); return R; }
+    if (!Test.AddVP(Out, To)) { SC_EXIT(CoreExit, "CoinExchange::ConvertAll", "Test_AddVP_Out_To"); R.Reason = FText::FromString(TEXT("錢袋放不下")); return R; }
     W = Test;
     R.bOk = true; R.FromVP = static_cast<int64>(Sum); R.ToVP = Out;
     return R;

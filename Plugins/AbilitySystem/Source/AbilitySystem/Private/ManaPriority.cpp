@@ -1,4 +1,5 @@
 #include "ManaPriority.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -30,7 +31,7 @@ int32 FManaPriority::MaxOf(const TArray<FName>& ManaKeys)
 
 int32 FManaPriority::Of(FName ManaKey)
 {
-    if (ManaKey.IsNone()) return 0;
+    if (ManaKey.IsNone()) { SC_EXIT(SpellExit, "FManaPriority::Of", "ManaKey_IsNone"); return 0; }
     EnsureLoaded();
     const int32* P = MpTable().Find(ManaKey);
     return P ? *P : 0;

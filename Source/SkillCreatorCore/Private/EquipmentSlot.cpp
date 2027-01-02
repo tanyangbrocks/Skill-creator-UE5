@@ -1,4 +1,5 @@
 #include "EquipmentSlot.h"
+#include "DiagLog.h"
 
 void FEquipmentSlotRegistry::Init(TArray<FEquipmentSlotDef>& Out)
 {
@@ -31,6 +32,6 @@ const TArray<FEquipmentSlotDef>& FEquipmentSlotRegistry::GetAll()
 const FEquipmentSlotDef* FEquipmentSlotRegistry::Find(FName Id)
 {
     for (const FEquipmentSlotDef& D : GetAll())
-        if (D.Id == Id) return &D;
+        if (D.Id == Id) { SC_EXIT(CoreExit, "FEquipmentSlotRegistry::Find", "D_Id_Id"); return &D; }
     return nullptr;
 }

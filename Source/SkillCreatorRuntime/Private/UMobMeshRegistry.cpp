@@ -1,4 +1,5 @@
 #include "UMobMeshRegistry.h"
+#include "DiagLog.h"
 #include "UObject/StrongObjectPtr.h"
 
 UDataTable* FMobMeshRegistry::GetTable()
@@ -17,10 +18,10 @@ FMobMeshResolved FMobMeshRegistry::Find(FName Key)
 {
     FMobMeshResolved Out;
     UDataTable* Table = GetTable();
-    if (!Table) return Out; // 資產還沒建立，呼叫端 fallback
+    if (!Table) { SC_EXIT(RuntimeExit, "FMobMeshRegistry::Find", "Table"); return Out; }
 
     const FMobMeshEntry* Row = Table->FindRow<FMobMeshEntry>(Key, TEXT("FMobMeshRegistry::Find"));
-    if (!Row) return Out;
+    if (!Row) { SC_EXIT(RuntimeExit, "FMobMeshRegistry::Find", "Row"); return Out; }
 
     Out.Mesh        = Row->Mesh.LoadSynchronous();
     Out.Material    = Row->Material.LoadSynchronous();

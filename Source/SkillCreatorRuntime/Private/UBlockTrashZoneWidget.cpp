@@ -1,4 +1,5 @@
 #include "UBlockTrashZoneWidget.h"
+#include "DiagLog.h"
 #include "UBlockDragDropOp.h"
 #include "FBlockNode.h"
 #include "Blueprint/WidgetTree.h"
@@ -65,7 +66,7 @@ bool UBlockTrashZoneWidget::NativeOnDrop(const FGeometry& InGeometry, const FDra
     SetHighlighted(false);
 
     UBlockDragDropOp* Op = Cast<UBlockDragDropOp>(InOperation);
-    if (!Op) return false;
+    if (!Op) { SC_EXIT(RuntimeExit, "UBlockTrashZoneWidget::NativeOnDrop", "Op"); return false; }
 
     // 對應 Godot ScriptCanvas.cs:495-504 FinishDrag：拖到垃圾桶 → 刪除整串積木（不插入任何清單）。
     // 既有卡片搬移（bFromPalette=false）才需要真正從來源清單移除；調色盤新建型拖放

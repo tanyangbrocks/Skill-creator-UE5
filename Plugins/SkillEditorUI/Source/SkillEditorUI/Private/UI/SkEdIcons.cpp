@@ -1,4 +1,5 @@
 #include "UI/SkEdIcons.h"
+#include "DiagLog.h"
 
 #include "SkEdAssetRegistry.h"
 
@@ -16,7 +17,6 @@ namespace
 	const FIconEntry GIcons[] =
 	{
 #include "UI/SkEdIconManifest.inc"
-#include "DiagLog.h"
 	};
 	// key → 筆刷（找不到存 nullptr，避免每幀重找）
 	TMap<FString, TUniquePtr<FSlateBrush>>& BrushCache()
@@ -33,6 +33,7 @@ namespace SkEdUI
 		TMap<FString, TUniquePtr<FSlateBrush>>& Cache = BrushCache();
 		if (const TUniquePtr<FSlateBrush>* Found = Cache.Find(Key))
 		{
+			SC_EXIT(SkEdExit, "檔案", "const_TUniquePtr_FSlateBrush_Found_Cache_Find_Key");
 			return Found->Get();
 		}
 		TUniquePtr<FSlateBrush> Made;
@@ -58,6 +59,7 @@ namespace SkEdUI
 					Made->ImageSize = FVector2D(128.0, 128.0);
 					Made->DrawAs = ESlateBrushDrawType::Image;
 				}
+				SC_EXIT(SkEdExit, "檔案", "Key_UTF8_TO_TCHAR_E_Key");
 				break;
 			}
 		}
@@ -77,11 +79,13 @@ namespace SkEdUI
 	{
 		if (!Hint.IsEmpty())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Hint_IsEmpty");
 			return Hint.Left(1);
 		}
 		int32 Colon = INDEX_NONE;
 		if (Key.FindLastChar(TEXT(':'), Colon) && Colon + 1 < Key.Len())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Key_FindLastChar_TEXT_Colon_Colon_1_Key_Len");
 			return Key.Mid(Colon + 1, 1).ToUpper();
 		}
 		return Key.Left(1).ToUpper();

@@ -1,4 +1,5 @@
 #include "ACaptureProjectile.h"
+#include "DiagLog.h"
 #include "UCaptureSubsystem.h"
 #include "ICapturable.h"
 #include "ACritter.h"
@@ -34,10 +35,10 @@ void ACaptureProjectile::Init(UCaptureSubsystem* InOwner, EItemId InItem, FName 
 void ACaptureProjectile::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
-    if (bDone) return;
+    if (bDone) { SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "bDone"); return; }
     UCaptureSubsystem* S = Sys.Get();
     UWorld* W = GetWorld();
-    if (!S || !W) { Destroy(); return; }
+    if (!S || !W) { SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "S_W"); Destroy(); return; }
     Age += DeltaTime;
     const FVector Prev = GetActorLocation();
     Velocity.Z -= WorldScale::GeCm(9.8f) * DeltaTime;   // 重力：9.8 格/秒²
@@ -47,9 +48,9 @@ void ACaptureProjectile::Tick(float DeltaTime)
     AActor* Hit = nullptr; float BestT = TNumericLimits<float>::Max();
     auto Try = [&](AActor* A, float RadiusCm, float UpCm)
     {
-        if (!A || A == Thrower.Get() || !CaptureUtil::AsCapturable(A)) return;
+        if (!A || A == Thrower.Get() || !CaptureUtil::AsCapturable(A)) { SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "A_A_Thrower_Get_CaptureUtil_AsCapturable_A"); return; }
         const FVector C = A->GetActorLocation() + FVector(0.f, 0.f, UpCm);
-        if (FMath::PointDistToSegment(C, Prev, Next) > RadiusCm) return;
+        if (FMath::PointDistToSegment(C, Prev, Next) > RadiusCm) { SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "FMath_PointDistToSegment_C_Prev_Next_RadiusCm"); return; }
         const float T = FVector::DistSquared(Prev, C);
         if (T < BestT) { BestT = T; Hit = A; }
     };
@@ -61,6 +62,7 @@ void ACaptureProjectile::Tick(float DeltaTime)
         bDone = true;
         S->OnProjectileHit(DeviceId, ItemId, Thrower.Get(), Hit, Next);
         Destroy();
+        SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "Hit");
         return;
     }
 
@@ -82,6 +84,7 @@ void ACaptureProjectile::Tick(float DeltaTime)
         bDone = true;
         S->OnProjectileMiss(DeviceId, ItemId, bLanded ? Prev : Next);
         Destroy();
+        SC_EXIT(RuntimeExit, "ACaptureProjectile::Tick", "bLanded_Age_4_f_FVector_DistSquared_Start_Next_RangeCm_R");
         return;
     }
     SetActorLocation(Next);

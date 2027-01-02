@@ -54,6 +54,7 @@ namespace
 	{
 		if (const FSlateBrush* B = SkEdUI::FindIconBrush(FString(Key)))
 		{
+			SC_EXIT(SkEdExit, "檔案", "const_FSlateBrush_B_SkEdUI_FindIconBrush_FString_Key");
 			return SNew(SBox).WidthOverride(Size).HeightOverride(Size)[SNew(SImage).Image(B).ColorAndOpacity(Color)];
 		}
 		return SNew(STextBlock).Text(FText::FromString(FallbackText)).Font(Font(static_cast<int32>(Size * 0.8f), true)).ColorAndOpacity(FSlateColor(Color));
@@ -89,15 +90,15 @@ namespace
 	// 一個動作／修飾需要的玩家等級：有選項的取最低的選項等級，沒有選項取本身等級（修飾本身沒有等級欄位，視為 1）
 	int ActionNeedLevel(const SkEd::CatalogAction* Def)
 	{
-		if (!Def) return 1;
-		if (Def->Options.empty()) return Def->Level;
+		if (!Def) { SC_EXIT(SkEdExit, "檔案", "Def"); return 1; }
+		if (Def->Options.empty()) { SC_EXIT(SkEdExit, "檔案", "Def_Options_empty"); return Def->Level; }
 		int Lowest = Def->Options.front().Level;
 		for (const SkEd::CatalogOption& O : Def->Options) Lowest = std::min(Lowest, O.Level);
 		return Lowest;
 	}
 	int ModNeedLevel(const SkEd::CatalogMod* Def)
 	{
-		if (!Def || Def->Options.empty()) return 1;
+		if (!Def || Def->Options.empty()) { SC_EXIT(SkEdExit, "檔案", "Def_Def_Options_empty"); return 1; }
 		int Lowest = Def->Options.front().Level;
 		for (const SkEd::CatalogOption& O : Def->Options) Lowest = std::min(Lowest, O.Level);
 		return Lowest;
@@ -111,9 +112,9 @@ namespace
 		{ "yellow_", TEXT("限制"), 0xFFD84A } };
 	int GroupOf(const std::string& ModId)
 	{
-		if (ModId.rfind("attach_buff", 0) == 0) return 4;   // 附加增益歸輔助（綠）
-		if (ModId.rfind("attach_", 0) == 0) return 3;   // 附加狀態／元素／法則歸侵略
-		if (ModId.rfind("yellow_chant", 0) == 0) return 5;   // 詠唱歸額外操作（2026-12-28；編號仍是 yellow_chant）
+		if (ModId.rfind("attach_buff", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_attach_buff_0_0"); return 4; }
+		if (ModId.rfind("attach_", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_attach__0_0"); return 3; }
+		if (ModId.rfind("yellow_chant", 0) == 0) { SC_EXIT(SkEdExit, "檔案", "ModId_rfind_yellow_chant_0_0"); return 5; }
 		for (int I = 0; I < 7; ++I) if (ModId.rfind(Groups[I].Prefix, 0) == 0) return I;
 		return 6;
 	}
@@ -214,6 +215,7 @@ void SSkEdPanel::RequestClose()
 	if (!Doc->bDirty)
 	{
 		DeferClose();
+		SC_EXIT(SkEdExit, "SSkEdPanel::RequestClose", "Doc_bDirty");
 		return;
 	}
 	ShowDialog(TEXT("離開編輯器"), { TEXT("有未儲存的變更。") },
@@ -233,6 +235,7 @@ void SSkEdPanel::DoSave(TFunction<void()> OnSuccess)
 		{
 			OnSuccess();
 		}
+		SC_EXIT(SkEdExit, "SSkEdPanel::DoSave", "Errors_Num_0");
 		return;
 	}
 	TArray<FString> Lines;
@@ -288,6 +291,7 @@ void SSkEdPanel::RebuildToasts()
 {
 	if (!ToastBox.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdPanel::RebuildToasts", "ToastBox_IsValid");
 		return;
 	}
 	int32 Signature = Doc->Toasts.Num();
@@ -297,6 +301,7 @@ void SSkEdPanel::RebuildToasts()
 	}
 	if (Signature == ToastSignature)
 	{
+		SC_EXIT(SkEdExit, "SSkEdPanel::RebuildToasts", "Signature_ToastSignature");
 		return;
 	}
 	ToastSignature = Signature;
@@ -323,7 +328,7 @@ namespace
 {
 	void TextFitVisit(SWidget& W, const SWidget* Frame, int32 Depth, TSet<FString>& Seen, int32& Budget, TMap<const SWidget*, int32>& TextCount)
 	{
-		if (Depth > 60 || Budget <= 0) { return; }
+		if (Depth > 60 || Budget <= 0) { SC_EXIT(SkEdExit, "SSkEdPanel::RebuildToasts", "Depth_60_Budget_0"); return; }
 		const FName Type = W.GetType();
 		const bool bFrame = Type == FName("SBorder") || Type == FName("SButton");
 		if (Type == FName("STextBlock"))
@@ -336,7 +341,7 @@ namespace
 				auto Log = [&](const TCHAR* Kind, double A, double B)
 				{
 					const FString Key = FString::Printf(TEXT("%s|%s|%.0f|%.0f"), Kind, *Txt, Sz.X, Sz.Y);
-					if (Seen.Contains(Key)) { return; }
+					if (Seen.Contains(Key)) { SC_EXIT(SkEdExit, "SSkEdPanel::RebuildToasts", "Seen_Contains_Key"); return; }
 					Seen.Add(Key); --Budget;
 					SC_DIAG(TextFit, Warn, TEXT("%s：「%s」文字區 %.0fx%.0f 想要 %.0fx%.0f 位置(%.0f,%.0f) 數值 %.1f／%.1f"), Kind, *Txt, Sz.X, Sz.Y, Des.X, Des.Y, Pos.X, Pos.Y, A, B);
 				};
@@ -362,7 +367,7 @@ namespace
 	}
 	void TextFitCount(const SWidget& W, const SWidget* Frame, int32 Depth, TMap<const SWidget*, int32>& Count)
 	{
-		if (Depth > 60) { return; }
+		if (Depth > 60) { SC_EXIT(SkEdExit, "SSkEdPanel::RebuildToasts", "Depth_60"); return; }
 		const FName Type = W.GetType();
 		if (Type == FName("STextBlock") && Frame) { Count.FindOrAdd(Frame)++; }
 		const bool bFrame = Type == FName("SBorder") || Type == FName("SButton");
@@ -535,6 +540,7 @@ void SSkEdPanel::ClickAddEngraving(bool bAction, const std::string& Id)
 	if (!N)
 	{
 		Doc->PushToast(TEXT("把刻印拖到節點裡的縫隙；或先選一個節點再點刻印，會加在最後面"));
+		SC_EXIT(SkEdExit, "SSkEdPanel::ClickAddEngraving", "N");
 		return;
 	}
 	const SkEd::OpResult Result = bAction
@@ -562,7 +568,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	// 搜尋：只留名稱含搜尋字的磚（不分大小寫）；沒有搜尋字就全留
 	auto FilterTiles = [this](const TArray<TSharedRef<SWidget>>& In) -> TArray<TSharedRef<SWidget>>
 	{
-		if (SearchText.IsEmpty()) return In;
+		if (SearchText.IsEmpty()) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "SearchText_IsEmpty"); return In; }
 		TArray<TSharedRef<SWidget>> Out;
 		for (const TSharedRef<SWidget>& T : In)
 		{
@@ -593,7 +599,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				const std::vector<SkEd::Act>& Acts = CIt == D->Graph.Contents.end() ? kNoActs : CIt->second.Actions;
 				for (const SkEd::Act& A : Acts)
 				{
-					if (SkEd::ContainerNameOf(A) != Ctx) continue;
+					if (SkEd::ContainerNameOf(A) != Ctx) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "SkEd_ContainerNameOf_A_Ctx"); continue; }
 					const char* Kind = A.Id == "act_projectile" ? "projectile" : A.Id == "act_zone" ? "zone" : A.Id.rfind("act_technique", 0) == 0 ? "technique"
 						: A.Id == "act_summon" ? "summon" : A.Id == "act_attach_mark" ? "mark" : nullptr;
 					if (Kind) OpenGroups.Add(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(Kind)));
@@ -611,7 +617,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	// 手風琴：標題條（群組色漸層、▸ 箭頭）＋可收合的內容
 	auto Accordion = [this, FilterTiles](const FString& Key, const FString& Label, uint32 Col, const TArray<TSharedRef<SWidget>>& Tiles, TFunction<TSharedRef<SWidget>(const TArray<TSharedRef<SWidget>>&)> MakeGrid) -> TSharedRef<SWidget>
 	{
-		if (!SearchText.IsEmpty() && FilterTiles(Tiles).Num() == 0) return SNullWidget::NullWidget;   // 搜尋時沒有符合的群組不列
+		if (!SearchText.IsEmpty() && FilterTiles(Tiles).Num() == 0) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "SearchText_IsEmpty_FilterTiles_Tiles_Num_0"); return SNullWidget::NullWidget; }
 		const bool bOpen = OpenGroups.Contains(Key) || !SearchText.IsEmpty();   // 搜尋時全部展開
 		TSharedRef<SVerticalBox> V = SNew(SVerticalBox);
 		V->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 3.f)
@@ -647,9 +653,9 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 						.MaxDesiredHeight_Lambda([this, Key, WeakInner]() -> FOptionalSize
 						{
 							const double* Started = AccordionOpenTime.Find(Key);
-							if (!Started) return FOptionalSize();
+							if (!Started) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Started"); return FOptionalSize(); }
 							const float T = static_cast<float>((FSkEdDocument::Now() - *Started) / 0.32);
-							if (T >= 1.f) return FOptionalSize();
+							if (T >= 1.f) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "T_1_f"); return FOptionalSize(); }
 							const TSharedPtr<SWidget> W = WeakInner.Pin();
 							const float Full = W.IsValid() ? static_cast<float>(W->GetDesiredSize().Y) : 0.f;
 							const float E = 1.f - FMath::Pow(1.f - FMath::Clamp(T, 0.f, 1.f), 3.f);
@@ -688,6 +694,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				})));
 		}
 		Box->AddSlot().AutoHeight()[Grid(Tiles)];
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "PaletteTab_0");
 		return Box;
 	}
 
@@ -730,11 +737,12 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			if (!Def || Def->bFlow != (Sub == 1))
 			{
 				// 動作頁也要收容器專屬的流程動作
-				if (!(Def && Sub == 0 && !Def->Container.empty())) continue;
+				if (!(Def && Sub == 0 && !Def->Container.empty())) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Def_Sub_0_Def_Container_empty"); continue; }
 			}
 			if (!Def->Container.empty())
 			{
 				if (Sub == 0) ByContainer[Def->Container].Add(MakeActionTile(Id, Def));
+				SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Def_Container_empty");
 				continue;
 			}
 			Tiles.Add(MakeActionTile(Id, Def));
@@ -750,7 +758,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			for (const FKind& K : Kinds)
 			{
 				const auto It = ByContainer.find(K.Kind);
-				if (It == ByContainer.end() || It->second.Num() == 0) continue;   // 沒有專屬動作的容器不列
+				if (It == ByContainer.end() || It->second.Num() == 0) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "It_ByContainer_end_It_second_Num_0"); continue; }
 				Box->AddSlot().AutoHeight()[Accordion(FString(TEXT("動作:")) + FString(UTF8_TO_TCHAR(K.Kind)), K.Name, K.Rgb, It->second, Grid)];
 			}
 		}
@@ -758,6 +766,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		{
 			Box->AddSlot().AutoHeight()[Grid(Tiles)];
 		}
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Sub_1");
 		return Box;
 	}
 
@@ -768,7 +777,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		for (const std::string& Id : D->Catalog.RemodelIds())
 		{
 			const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
-			if (!Def) continue;
+			if (!Def) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Def"); continue; }
 			const int Need = ModNeedLevel(Def);
 			const bool bLocked = D->IsLocked(Need);
 			int Pt = Def->Ap;
@@ -793,6 +802,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				})));
 		}
 		if (Tiles.Num() > 0) Box->AddSlot().AutoHeight()[Accordion(TEXT("改造類"), TEXT("改造類刻印"), 0xB78CFF, Tiles, Grid)];
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Sub_4");
 		return Box;
 	}
 
@@ -810,7 +820,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			for (const std::string& Id : D->Catalog.ModIds())
 			{
 				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
-				if (!Def || SkEd::Style::SpecialModKind(Id) != K.Kind) continue;
+				if (!Def || SkEd::Style::SpecialModKind(Id) != K.Kind) { SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Def_SkEd_Style_SpecialModKind_Id_K_Kind"); continue; }
 				const int Need = ModNeedLevel(Def);
 				const bool bLocked = D->IsLocked(Need);
 				int Pt = Def->Ap;
@@ -822,10 +832,11 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）"))) + FString::Printf(TEXT("\n%s%dpt"), Def->bRestriction ? TEXT("+") : TEXT(""), Pt);
 				if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
 				if (bLocked) Tip += TEXT("\n玩家等級不足");
+				if (Def->bUnimplemented) Tip += TEXT("\n尚未實作：放了也沒有效果");
 				const FString Label = PanelText(Def->Name);
 				const std::string ItemId = Id;
 				Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(K.Rgb).Label(Label).Tip(Tip)
-					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(K.Glyph).bLocked(bLocked)
+					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(K.Glyph).bLocked(bLocked || Def->bUnimplemented)
 					.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(false, ItemId); }))
 					.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
 					{
@@ -840,6 +851,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 			}
 			Box->AddSlot().AutoHeight()[Accordion(K.Name, K.Name, K.Rgb, Tiles, Grid)];
 		}
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Sub_5");
 		return Box;
 	}
 
@@ -853,6 +865,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				const SkEd::CatalogMod* Def = D->Catalog.FindMod(Id);
 				if (!Def || GroupOf(Id) != G || !SkEd::Style::SpecialModKind(Id).empty())
 				{
+					SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Def_GroupOf_Id_G_SkEd_Style_SpecialModKind_Id_empty");
 					continue;
 				}
 				const int Need = ModNeedLevel(Def);
@@ -866,10 +879,11 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				FString Tip = PanelText(Def->Name) + (Def->Options.empty() ? FString() : FString(TEXT("（選單）"))) + FString::Printf(TEXT("\n%s%dpt"), Def->bRestriction ? TEXT("+") : TEXT(""), Pt);
 				if (Need > 1) Tip += FString::Printf(TEXT(" 需要 LV%d"), Need);
 				if (bLocked) Tip += TEXT("\n玩家等級不足");
+				if (Def->bUnimplemented) Tip += TEXT("\n尚未實作：放了也沒有效果");
 				const FString Label = PanelText(Def->Name);
 				const std::string ItemId = Id;
 				Tiles.Add(SNew(SSkEdTile).Style(SSkEdTile::EStyle::Mod).Group(Groups[G].Rgb).Label(Label).Tip(Tip)
-					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(FString(1, &(TEXT("⚔⛓⚙☠❦✦⚠")[G]))).bLocked(bLocked)
+					.IconKey(FString(TEXT("mod:")) + PanelText(Id)).Glyph(FString(1, &(TEXT("⚔⛓⚙☠❦✦⚠")[G]))).bLocked(bLocked || Def->bUnimplemented)
 					.OnClick(SSkEdTile::FOnClick::CreateLambda([this, ItemId]() { ClickAddEngraving(false, ItemId); }))
 					.MakeDragOp(SSkEdTile::FMakeDragOp::CreateLambda([D, ItemId, Label]() -> TSharedPtr<FDragDropOperation>
 					{
@@ -883,6 +897,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 				Box->AddSlot().AutoHeight()[Accordion(Groups[G].Name, Groups[G].Name, Groups[G].Rgb, Tiles, Grid)];
 			}
 		}
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "Sub_2");
 		return Box;
 	}
 
@@ -921,6 +936,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 	if (!bRuneTab)
 	{
 		Box->AddSlot().AutoHeight()[Accordion(TEXT("分析:運算"), TEXT("運算"), 0xC9FF7A, CalcTiles(Operations, 7, true), Grid)];
+		SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "bRuneTab");
 		return Box;
 	}
 	auto RuneTiles = [D, &CalcTiles](char Type, const FCalc* Extra, int32 ExtraCount) -> TArray<TSharedRef<SWidget>>
@@ -933,6 +949,7 @@ TSharedRef<SWidget> SSkEdPanel::BuildPaletteContent()
 		{
 			if (R.Type != Type)
 			{
+				SC_EXIT(SkEdExit, "SSkEdPanel::BuildPaletteContent", "R_Type_Type");
 				continue;
 			}
 			const FString Label = SkEd::ToFString(R.Name);
@@ -1151,7 +1168,7 @@ void SSkEdPanel::LoadSample()
 		return G.FindNode(R.Id);
 	};
 	SkEd::Node* E = Add("Energy", "");
-	if (!E) { return; }
+	if (!E) { SC_EXIT(SkEdExit, "SSkEdPanel::LoadSample", "E"); return; }
 	E->X = 80.f; E->Y = 60.f; E->Mana = { "mo_fa" };
 	G.Entry = E->Id; G.BaseMp = 20;
 	const int EIdEarly = E->Id;
@@ -1166,7 +1183,7 @@ void SSkEdPanel::LoadSample()
 	SkEd::Node* X1 = G.FindNode(X1IdEarly);
 	SkEd::Node* X2 = G.FindNode(X2IdEarly);
 	SkEd::Node* X3 = G.FindNode(X3IdEarly);
-	if (!Rq || !If || !X1 || !X2 || !X3) { return; }
+	if (!Rq || !If || !X1 || !X2 || !X3) { SC_EXIT(SkEdExit, "SSkEdPanel::LoadSample", "Rq_If_X1_X2_X3"); return; }
 	// AddNode 會讓 G.Nodes 重新配置，先前拿到的指標全部失效：用 id 重新取得
 	{
 		const int EId = E->Id, RqId = Rq->Id, IfId = If->Id, X1Id = X1->Id, X2Id = X2->Id, X3Id = X3->Id;
@@ -1198,6 +1215,7 @@ void SSkEdPanel::RebuildInspector()
 {
 	if (!RightDyn.IsValid() || !Doc.IsValid())
 	{
+		SC_EXIT(SkEdExit, "SSkEdPanel::RebuildInspector", "RightDyn_IsValid_Doc_IsValid");
 		return;
 	}
 	Doc->EnsureCaches();
@@ -1427,16 +1445,19 @@ FReply SSkEdPanel::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKey
 	if (InKeyEvent.IsControlDown() && InKeyEvent.GetKey() == EKeys::Z && !InKeyEvent.IsShiftDown())
 	{
 		Doc->Undo();
+		SC_EXIT(SkEdExit, "SSkEdPanel::OnKeyDown", "InKeyEvent_IsControlDown_InKeyEvent_GetKey_EKeys_Z_InKey");
 		return FReply::Handled();
 	}
 	if (InKeyEvent.IsControlDown() && (InKeyEvent.GetKey() == EKeys::Y || (InKeyEvent.GetKey() == EKeys::Z && InKeyEvent.IsShiftDown())))
 	{
 		Doc->Redo();
+		SC_EXIT(SkEdExit, "SSkEdPanel::OnKeyDown", "InKeyEvent_IsControlDown_InKeyEvent_GetKey_EKeys_Y_InKey");
 		return FReply::Handled();
 	}
 	if (InKeyEvent.GetKey() == EKeys::Escape && !bModalOpen)
 	{
 		RequestClose();
+		SC_EXIT(SkEdExit, "SSkEdPanel::OnKeyDown", "InKeyEvent_GetKey_EKeys_Escape_bModalOpen");
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);

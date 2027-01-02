@@ -31,7 +31,7 @@ namespace SCDiag
     };
 
     // 取得（或建立）頻道；同名共用同一個。每個呼叫點用 static 快取，所以這個函式只會呼叫一次。
-    SKILLCREATORCORE_API FChannel* GetChannel(const TCHAR* Name);
+    SKILLDIAG_API FChannel* GetChannel(const TCHAR* Name);
 
     // 這一行要不要組字串？（頻道開著，或頻道要進環形緩衝）
     FORCEINLINE bool ShouldLog(const FChannel* C, ELevel L)
@@ -41,27 +41,27 @@ namespace SCDiag
         return C->bRing.load(std::memory_order_relaxed) && L <= ELevel::Detail;
     }
 
-    SKILLCREATORCORE_API void Emit(FChannel* C, ELevel L, const FString& Text);
+    SKILLDIAG_API void Emit(FChannel* C, ELevel L, const FString& Text);
 
     // SC_DIAG_EVERY／SC_DIAG_CHANGE／SC_DIAG_ONCE 的判斷（每個呼叫點各有自己的狀態）
     struct FEveryState { double Last = -1e9; };
-    SKILLCREATORCORE_API bool EveryPass(FEveryState& S, double Sec);
-    SKILLCREATORCORE_API bool ChangePass(FChannel* C, const FString& Key, const FString& Value);
+    SKILLDIAG_API bool EveryPass(FEveryState& S, double Sec);
+    SKILLDIAG_API bool ChangePass(FChannel* C, const FString& Key, const FString& Value);
 
     // 決策 log 的固定格式
-    SKILLCREATORCORE_API FString FormatDecision(const TCHAR* Event, bool bDid, const TCHAR* Reason, const FString& Extra);
+    SKILLDIAG_API FString FormatDecision(const TCHAR* Event, bool bDid, const TCHAR* Reason, const FString& Extra);
 
     // 環形緩衝傾印到 Saved/Logs/DiagDump_<時間>_<原因>.log；回傳寫入路徑（失敗回空字串）
-    SKILLCREATORCORE_API FString DumpRing(const TCHAR* Reason);
+    SKILLDIAG_API FString DumpRing(const TCHAR* Reason);
 
     // 狀態快照提供者（各模組註冊；每 10 秒與每次傾印時呼叫，回傳一行「鍵=值 ...」）
-    SKILLCREATORCORE_API void RegisterSnapshot(const TCHAR* Name, TFunction<FString()> Fn);
-    SKILLCREATORCORE_API void LogSnapshot(const TCHAR* Why);
+    SKILLDIAG_API void RegisterSnapshot(const TCHAR* Name, TFunction<FString()> Fn);
+    SKILLDIAG_API void LogSnapshot(const TCHAR* Why);
 
     // 讀 Saved/DiagSwitch.ini 並套用（平常由每秒輪詢呼叫；也可手動）
-    SKILLCREATORCORE_API void ReloadSwitchFile();
-    SKILLCREATORCORE_API void ApplyPreset(const FString& Preset);
-    SKILLCREATORCORE_API void ListChannels();
+    SKILLDIAG_API void ReloadSwitchFile();
+    SKILLDIAG_API void ApplyPreset(const FString& Preset);
+    SKILLDIAG_API void ListChannels();
 }
 
 #define SC_DIAG(Prefix, Lvl, Format, ...) \
@@ -112,4 +112,25 @@ namespace SCDiag
         static SCDiag::FChannel* ScDiagCh_ = SCDiag::GetChannel(TEXT(#Prefix)); \
         if (SCDiag::ShouldLog(ScDiagCh_, SCDiag::ELevel::Detail) && SCDiag::ChangePass(ScDiagCh_, TEXT(Event), FString::Printf(TEXT("%d|%s"), (Did) ? 1 : 0, TEXT(Reason)))) \
             SCDiag::Emit(ScDiagCh_, SCDiag::ELevel::Detail, SCDiag::FormatDecision(TEXT(Event), (Did), TEXT(Reason), FString::Printf(Format, ##__VA_ARGS__))); \
+    } while (0)
+
+// 早退出口計數（便宜版，給迴圈熱點與 continue／break 用）：只有頻道開著才累加一個原子計數，不組字串、不加鎖；
+// 每 2 秒把「有增加的出口」合成一行印出。頻道名稱以 Exit 結尾，Normal 預設關，Full 才開。
+namespace SCDiag
+{
+    struct SKILLDIAG_API FExitSite
+    {
+        FChannel* Ch; const TCHAR* Event; const TCHAR* Reason;
+        std::atomic<uint32> Count{ 0 }; uint32 Reported = 0;
+        FExitSite(FChannel* InCh, const TCHAR* InEvent, const TCHAR* InReason);
+    };
+}
+#define SC_EXIT(Prefix, Event, Reason) \
+    do { \
+        static SCDiag::FChannel* ScExCh_ = SCDiag::GetChannel(TEXT(#Prefix)); \
+        if (ScExCh_->Level.load(std::memory_order_relaxed) >= (uint8)SCDiag::ELevel::Detail) \
+        { \
+            static SCDiag::FExitSite ScExSite_(ScExCh_, TEXT(Event), TEXT(Reason)); \
+            ScExSite_.Count.fetch_add(1, std::memory_order_relaxed); \
+        } \
     } while (0)

@@ -1,4 +1,5 @@
 #include "NPCInteract.h"
+#include "DiagLog.h"
 
 // ── 選單 ───────────────────────────────────────────────────────────────────
 const TArray<FNPCMenuOptionDef>& NPCMenu::AllOptions()
@@ -35,18 +36,18 @@ NPCMenu::FAvail NPCMenu::Availability(FName Id, const FContext& C)
     FAvail A;
     auto No = [&A](const TCHAR* Why) { A.bEnabled = false; A.Reason = FText::FromString(Why); return A; };
     const FNPCMenuOptionDef* Def = Find(Id);
-    if (!Def) return No(TEXT("沒有這個選項"));
-    if (Id == TEXT("Leave")) return A;
-    if (!Def->bImplemented) return No(TEXT("（尚未開放）"));
+    if (!Def) { SC_EXIT(CoreExit, "NPCMenu::Availability", "Def"); return No(TEXT("沒有這個選項")); }
+    if (Id == TEXT("Leave")) { SC_EXIT(CoreExit, "NPCMenu::Availability", "Id_TEXT_Leave"); return A; }
+    if (!Def->bImplemented) { SC_EXIT(CoreExit, "NPCMenu::Availability", "Def_bImplemented"); return No(TEXT("（尚未開放）")); }
     if (C.bUnconscious)
-        return (Id == TEXT("Spar") || Id == TEXT("Steal")) ? A : No(TEXT("對方昏迷中"));   // 昏迷者的「切磋」照樣能按（只回「……」），也可以偷
-    if (C.bHostileOrFleeing) return No(TEXT("對方不理你"));
-    if (Id == TEXT("Quest") && !C.bGivesQuests) return No(TEXT("沒有任務"));
+        { SC_EXIT(CoreExit, "NPCMenu::Availability", "C_bUnconscious"); return (Id == TEXT("Spar") || Id == TEXT("Steal")) ? A : No(TEXT("對方昏迷中")); }
+    if (C.bHostileOrFleeing) { SC_EXIT(CoreExit, "NPCMenu::Availability", "C_bHostileOrFleeing"); return No(TEXT("對方不理你")); }
+    if (Id == TEXT("Quest") && !C.bGivesQuests) { SC_EXIT(CoreExit, "NPCMenu::Availability", "Id_TEXT_Quest_C_bGivesQuests"); return No(TEXT("沒有任務")); }
     if (Id == TEXT("Trade"))
     {
-        if (C.bOccupiedMerchant) return No(TEXT("城邦被占領，商人不營業"));
-        if (C.bShopClosed) { A.bEnabled = false; A.Reason = FText::FromString(FString::Printf(TEXT("已收攤（營業時間 %s）"), *C.ShopHoursText)); return A; }
-        if (C.Affection <= -50.f) return No(TEXT("不想跟你做生意"));
+        if (C.bOccupiedMerchant) { SC_EXIT(CoreExit, "NPCMenu::Availability", "C_bOccupiedMerchant"); return No(TEXT("城邦被占領，商人不營業")); }
+        if (C.bShopClosed) { SC_EXIT(CoreExit, "NPCMenu::Availability", "C_bShopClosed"); A.bEnabled = false; A.Reason = FText::FromString(FString::Printf(TEXT("已收攤（營業時間 %s）"), *C.ShopHoursText)); return A; }
+        if (C.Affection <= -50.f) { SC_EXIT(CoreExit, "NPCMenu::Availability", "C_Affection_50_f"); return No(TEXT("不想跟你做生意")); }
     }
     return A;
 }
@@ -54,10 +55,10 @@ NPCMenu::FAvail NPCMenu::Availability(FName Id, const FContext& C)
 // ── 切磋 ───────────────────────────────────────────────────────────────────
 Spar::EReply Spar::Decide(const FContext& C)
 {
-    if (C.bUnconscious) return EReply::Silent;
-    if (C.Affection < 0.f) return EReply::RefuseAffection;
-    if (C.HpFraction < MinNpcHpFraction) return EReply::RefuseHurt;
-    if (C.bHungryOrThirsty) return EReply::RefuseNeeds;
+    if (C.bUnconscious) { SC_EXIT(CoreExit, "Spar::Decide", "C_bUnconscious"); return EReply::Silent; }
+    if (C.Affection < 0.f) { SC_EXIT(CoreExit, "Spar::Decide", "C_Affection_0_f"); return EReply::RefuseAffection; }
+    if (C.HpFraction < MinNpcHpFraction) { SC_EXIT(CoreExit, "Spar::Decide", "C_HpFraction_MinNpcHpFraction"); return EReply::RefuseHurt; }
+    if (C.bHungryOrThirsty) { SC_EXIT(CoreExit, "Spar::Decide", "C_bHungryOrThirsty"); return EReply::RefuseNeeds; }
     const float Roll = static_cast<float>((C.Seed * 2654435761u) % 1000u) / 1000.f;   // 確定性
     return Roll < C.Willingness ? EReply::Accept : EReply::RefuseUnwilling;
 }
@@ -125,7 +126,7 @@ FString Threaten::Line(EOutcome O, uint32 Seed)
 Inspect::FResult Inspect::Resolve(float Insight, float Stealth)
 {
     FResult R;
-    if (Insight < Stealth) { R.bNoticed = true; return R; }   // 只得第 1 層，且被察覺
+    if (Insight < Stealth) { SC_EXIT(CoreExit, "Inspect::Resolve", "Insight_Stealth"); R.bNoticed = true; return R; }
     R.Layers = 2;
     if (Insight >= Stealth + Layer3Margin) R.Layers = 3;
     if (Insight >= Stealth + Layer4Margin) R.Layers = 4;
@@ -139,7 +140,7 @@ Gift::FResult Gift::Evaluate(int64 VP, int32 GivenToday, uint32 Seed)
     static const TArray<FString> Lines = { TEXT("謝謝，我很喜歡！"), TEXT("哎呀，太客氣了。"), TEXT("這份心意我收下了。") };
     static const TArray<FString> Poor  = { TEXT("……（收下了，沒說什麼）"), TEXT("嗯，謝謝。") };
     static const TArray<FString> Enough = { TEXT("你今天已經送得夠多了，別再破費了。") };
-    if (GivenToday >= RewardsPerDay) { R.Line = Enough[0]; return R; }
+    if (GivenToday >= RewardsPerDay) { SC_EXIT(CoreExit, "Gift::Evaluate", "GivenToday_RewardsPerDay"); R.Line = Enough[0]; return R; }
     R.AffectionDelta = FMath::Clamp(FMath::RoundToInt(1.f + FMath::Log2(1.f + static_cast<float>(FMath::Max<int64>(0, VP))) / 1.5f), 1, 10);
     const TArray<FString>& L = VP < 5 ? Poor : Lines;
     R.Line = L[Seed % static_cast<uint32>(L.Num())];
@@ -168,11 +169,11 @@ FString Steal::Line(bool bSuccess, uint32 Seed)
 int64 Recruit::FeeVP(int32 NpcLevel) { return 50 + 10 * static_cast<int64>(FMath::Max(0, NpcLevel)); }
 Recruit::EReply Recruit::Check(float Affection, bool bMerchant, float HpFraction, int32 Companions, bool bUnconscious)
 {
-    if (bUnconscious) return EReply::Silent;
-    if (bMerchant) return EReply::RefuseMerchant;
-    if (Affection < MinAffection) return EReply::RefuseAffection;
-    if (HpFraction < 0.5f) return EReply::RefuseHurt;
-    if (Companions >= MaxCompanions) return EReply::RefuseFull;
+    if (bUnconscious) { SC_EXIT(CoreExit, "Recruit::Check", "bUnconscious"); return EReply::Silent; }
+    if (bMerchant) { SC_EXIT(CoreExit, "Recruit::Check", "bMerchant"); return EReply::RefuseMerchant; }
+    if (Affection < MinAffection) { SC_EXIT(CoreExit, "Recruit::Check", "Affection_MinAffection"); return EReply::RefuseAffection; }
+    if (HpFraction < 0.5f) { SC_EXIT(CoreExit, "Recruit::Check", "HpFraction_0_5f"); return EReply::RefuseHurt; }
+    if (Companions >= MaxCompanions) { SC_EXIT(CoreExit, "Recruit::Check", "Companions_MaxCompanions"); return EReply::RefuseFull; }
     return EReply::Accept;
 }
 FString Recruit::Line(EReply R, uint32 Seed)
@@ -219,7 +220,7 @@ const Info::FRumor* Info::Pick(float Affection, uint32 Seed)
 
 FString Info::DirectionName(float Dx, float Dz)
 {
-    if (FMath::Abs(Dx) < 0.5f && FMath::Abs(Dz) < 0.5f) return TEXT("就在這附近");
+    if (FMath::Abs(Dx) < 0.5f && FMath::Abs(Dz) < 0.5f) { SC_EXIT(CoreExit, "Info::DirectionName", "FMath_Abs_Dx_0_5f_FMath_Abs_Dz_0_5f"); return TEXT("就在這附近"); }
     const float Ang = FMath::RadiansToDegrees(FMath::Atan2(Dz, Dx));   // 0＝東，90＝南
     static const TCHAR* const N[] = { TEXT("東"), TEXT("東南"), TEXT("南"), TEXT("西南"), TEXT("西"), TEXT("西北"), TEXT("北"), TEXT("東北") };
     const int32 Idx = (FMath::RoundToInt(Ang / 45.f) % 8 + 8) % 8;

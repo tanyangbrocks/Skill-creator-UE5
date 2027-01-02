@@ -1,4 +1,5 @@
 #include "UEffectPlayer.h"
+#include "DiagLog.h"
 #include "UEffectRegistry.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -32,45 +33,45 @@ bool UEffectPlayer::HasMaterial(FName Id) const
 
 AActor* UEffectPlayer::EnsureHolder()
 {
-    if (Holder && IsValid(Holder)) return Holder;
+    if (Holder && IsValid(Holder)) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::EnsureHolder", false, "Holder_IsValid_Holder", TEXT("")); return Holder; }
     UWorld* W = GetWorld();
-    if (!W) return nullptr;
+    if (!W) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::EnsureHolder", false, "W", TEXT("")); return nullptr; }
     FActorSpawnParameters SP;
     SP.ObjectFlags |= RF_Transient;
     Holder = W->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, SP);
-    if (!Holder) return nullptr;
+    if (!Holder) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::EnsureHolder", false, "Holder", TEXT("")); return nullptr; }
     USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("EffectRoot"));
     Holder->SetRootComponent(Root);
     Root->RegisterComponent();
     Holder->SetActorEnableCollision(false);
     Holder->SetCanBeDamaged(false);
     Slots.Reset();   // 換了 Holder，舊零件都失效了
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 建立零件容器 Actor"));
+    SC_DIAG(EffectPlayer, Info, TEXT("建立零件容器 Actor"));
     return Holder;
 }
 
 UMaterialInstanceDynamic* UEffectPlayer::EnsureMid(FName Id)
 {
     if (TObjectPtr<UMaterialInstanceDynamic>* Found = Mids.Find(Id))
-        if (*Found && IsValid(*Found)) return *Found;
+        if (*Found && IsValid(*Found)) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::EnsureMid", false, "Found_IsValid_Found", TEXT("")); return *Found; }
     const UEffectRegistry* Reg = UEffectRegistry::Get();
     UMaterialInterface* Base = Reg ? Reg->ResolveMaterial(Id) : nullptr;
     if (!Base)
     {
         static TSet<FName> Warned;
-        if (!Warned.Contains(Id)) { Warned.Add(Id); UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] %s：登記表沒有材質（Reg=%d），略過"), *Id.ToString(), Reg != nullptr); }
+        if (!Warned.Contains(Id)) { Warned.Add(Id); SC_DIAG(EffectPlayer, Warn, TEXT("%s：登記表沒有材質（Reg=%d），略過"), *Id.ToString(), Reg != nullptr); }
         return nullptr;
     }
     UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
     Mids.Add(Id, Mid);
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] %s：建立材質實例（基底 %s）"), *Id.ToString(), *Base->GetName());
+    SC_DIAG(EffectPlayer, Info, TEXT("%s：建立材質實例（基底 %s）"), *Id.ToString(), *Base->GetName());
     return Mid;
 }
 
 UStaticMeshComponent* UEffectPlayer::MakePart(UStaticMesh* Mesh, UMaterialInterface* Mat)
 {
     AActor* H = EnsureHolder();
-    if (!H || !Mesh) return nullptr;
+    if (!H || !Mesh) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::MakePart", false, "H_Mesh", TEXT("")); return nullptr; }
     UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(H);
     C->SetStaticMesh(Mesh);
     C->SetMaterial(0, Mat);
@@ -91,7 +92,7 @@ void UEffectPlayer::Rebuild(FName Id, FSlot& S, const FShapeParams& P)
     S.Parts.Reset();
 
     UMaterialInstanceDynamic* Mid = EnsureMid(Id);
-    if (!Mid) { S.bBuilt = false; return; }
+    if (!Mid) { SC_EXIT(EffectExit, "UEffectPlayer::Rebuild", "Mid"); S.bBuilt = false; return; }
     // 引擎內建形狀（每個 100 公分見方／直徑）：只是幾何，不是素材；外觀全由登記表的材質決定
     static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     static UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -102,7 +103,7 @@ void UEffectPlayer::Rebuild(FName Id, FSlot& S, const FShapeParams& P)
     for (int32 i = 0; i < N; ++i)
         if (UStaticMeshComponent* C = MakePart(Mesh, Mid)) S.Parts.Add(C);
     S.BuiltShape = P.Shape; S.bBuiltFrame = P.bFrame; S.bBuilt = S.Parts.Num() == N;
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] %s：重建 shape=%d frame=%d 零件=%d mesh=%s"), *Id.ToString(), static_cast<int32>(P.Shape), P.bFrame ? 1 : 0, S.Parts.Num(), Mesh ? *Mesh->GetName() : TEXT("null"));
+    SC_DIAG(EffectPlayer, Info, TEXT("%s：重建 shape=%d frame=%d 零件=%d mesh=%s"), *Id.ToString(), static_cast<int32>(P.Shape), P.bFrame ? 1 : 0, S.Parts.Num(), Mesh ? *Mesh->GetName() : TEXT("null"));
 }
 
 void UEffectPlayer::SetPartsVisible(FSlot& S, bool bVisible)
@@ -113,10 +114,10 @@ void UEffectPlayer::SetPartsVisible(FSlot& S, bool bVisible)
 
 void UEffectPlayer::ShowShape(FName Id, const FShapeParams& P)
 {
-    if (!GetWorld()) return;
+    if (!GetWorld()) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::ShowShape", false, "GetWorld", TEXT("")); return; }
     FSlot& S = Slots.FindOrAdd(Id);
     if (!S.bBuilt || S.BuiltShape != P.Shape || S.bBuiltFrame != P.bFrame) Rebuild(Id, S, P);
-    if (!S.bBuilt) return;
+    if (!S.bBuilt) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::ShowShape", false, "S_bBuilt", TEXT("")); return; }
     if (UMaterialInstanceDynamic* Mid = EnsureMid(Id)) Mid->SetVectorParameterValue(TEXT("Tint"), P.Tint);
     S.LastFrame = GFrameCounter;
     SetPartsVisible(S, true);
@@ -133,7 +134,7 @@ void UEffectPlayer::ShowShape(FName Id, const FShapeParams& P)
                 for (int32 sy = -1; sy <= 1; sy += 2)
                 {
                     UStaticMeshComponent* C = S.Parts.IsValidIndex(k) ? S.Parts[k].Get() : nullptr; ++k;
-                    if (!C) continue;
+                    if (!C) { SC_EXIT(EffectExit, "UEffectPlayer::ShowShape", "C"); continue; }
                     FVector Off = FVector::ZeroVector; Off[A1] = E[A1] * sx; Off[A2] = E[A2] * sy;
                     FVector Size = T; Size[Axis] = E[Axis] * 2.f + T.X;
                     C->SetWorldLocationAndRotation(P.Center + Off, FQuat::Identity);
@@ -173,14 +174,14 @@ void UEffectPlayer::Deinitialize()
 const FEffectEntry* UEffectPlayer::Resolve(FName Id, FName& OutUsed)
 {
     const UEffectRegistry* Reg = UEffectRegistry::Get();
-    if (!Reg) return nullptr;
+    if (!Reg) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::Resolve", false, "Reg", TEXT("")); return nullptr; }
     FString Key = Id.ToString();
     for (;;)
     {
         const FEffectEntry* E = Reg->Find(FName(*Key));
-        if (E && E->HasAsset()) { OutUsed = FName(*Key); return E; }
+        if (E && E->HasAsset()) { SC_EXIT(EffectExit, "UEffectPlayer::Resolve", "E_E_HasAsset"); OutUsed = FName(*Key); return E; }
         int32 Dot = INDEX_NONE;
-        if (!Key.FindLastChar(TEXT('.'), Dot)) return nullptr;
+        if (!Key.FindLastChar(TEXT('.'), Dot)) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::Resolve", false, "Key_FindLastChar_TEXT_Dot", TEXT("")); return nullptr; }
         Key.LeftInline(Dot);
     }
 }
@@ -199,7 +200,7 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
         {
             Reported.Add(Id);
             const FEffectEntry* Raw = Reg ? Reg->Find(Id) : nullptr;
-            UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] 略過 %s：登記表=%s 該 Id 有列=%d 列內有素材=%d 素材路徑=%s 世界=%s 位置=(%.0f,%.0f,%.0f)公分"),
+            SC_DIAG(EffectPlayer, Warn, TEXT("略過 %s：登記表=%s 該 Id 有列=%d 列內有素材=%d 素材路徑=%s 世界=%s 位置=(%.0f,%.0f,%.0f)公分"),
                 *Id.ToString(), Reg ? *FString::Printf(TEXT("已載入(%d 列)"), Reg->Effects.Num()) : TEXT("沒有（資產不存在或載入失敗）"),
                 Raw != nullptr, Raw && Raw->HasAsset(), Raw ? *Raw->Asset.ToString() : TEXT("-"), *GetWorld()->GetName(), P.Location.X, P.Location.Y, P.Location.Z);
         }
@@ -208,21 +209,22 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
             LastSummary = FPlatformTime::Seconds();
             int32 T = 0, W = 0;
             if (Reg) Reg->Summarize(T, W);
-            UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 彙整：登記表=%s 共 %d 列、有素材 %d 列；已報告略過 %d 種 Id；同時播放中 %d 個"), Reg ? TEXT("已載入") : TEXT("沒有"), T, W, Reported.Num(), Live.Num());
+            SC_DIAG(EffectPlayer, Info, TEXT("彙整：登記表=%s 共 %d 列、有素材 %d 列；已報告略過 %d 種 Id；同時播放中 %d 個"), Reg ? TEXT("已載入") : TEXT("沒有"), T, W, Reported.Num(), Live.Num());
         }
+        SC_EXIT(EffectExit, "UEffectPlayer::Play", "E");
         return nullptr;   // 沒登記或沒素材：略過（素材晚到不卡程式）
     }
     UWorld* W = GetWorld();
-    if (!W) return nullptr;
+    if (!W) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::Play", false, "W", TEXT("")); return nullptr; }
     Live.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& C) { return !C.IsValid(); });
     if (Live.Num() >= MaxLive)
     {
         static double LastWarn = 0.0;
-        if (FPlatformTime::Seconds() - LastWarn > 3.0) { LastWarn = FPlatformTime::Seconds(); UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] 同時特效已達上限 %d，略過 %s"), MaxLive, *Id.ToString()); }
+        if (FPlatformTime::Seconds() - LastWarn > 3.0) { LastWarn = FPlatformTime::Seconds(); SC_DIAG(EffectPlayer, Warn, TEXT("同時特效已達上限 %d，略過 %s"), MaxLive, *Id.ToString()); }
         return nullptr;
     }
     UNiagaraSystem* Sys = Cast<UNiagaraSystem>(E->Asset.LoadSynchronous());
-    if (!Sys) { UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] %s→%s：資產載入失敗或不是 Niagara（%s）"), *Id.ToString(), *Used.ToString(), *E->Asset.ToString()); return nullptr; }
+    if (!Sys) { SC_DIAG(EffectPlayer, Warn, TEXT("%s→%s：資產載入失敗或不是 Niagara（%s）"), *Id.ToString(), *Used.ToString(), *E->Asset.ToString()); return nullptr; }
 
     const float Sc = FMath::Max(0.01f, E->DefaultScale * P.Scale);
     UNiagaraComponent* C = nullptr;
@@ -230,7 +232,7 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
         C = UNiagaraFunctionLibrary::SpawnSystemAttached(Sys, P.AttachTo, P.Socket, P.Location, P.Rotation, FVector(Sc), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None, true);
     else
         C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, Sys, P.Location, P.Rotation, FVector(Sc), true, true, ENCPoolMethod::None, true);
-    if (!C) { UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] %s→%s：生成失敗（可能被距離剔除）"), *Id.ToString(), *Used.ToString()); return nullptr; }
+    if (!C) { SC_DIAG(EffectPlayer, Warn, TEXT("%s→%s：生成失敗（可能被距離剔除）"), *Id.ToString(), *Used.ToString()); return nullptr; }
     if (P.bUseTint && !E->ColorParam.IsNone()) C->SetVariableLinearColor(E->ColorParam, P.Tint);
     Live.Add(C);
 
@@ -243,14 +245,14 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
         W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([Weak]() { if (UNiagaraComponent* X = Weak.Get()) X->Deactivate(); }), FMath::Max(0.2f, E->DefaultDuration > 0.f ? E->DefaultDuration : 2.f), false);
     }
     static int32 LogN = 0;
-    if (LogN++ < 200) UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 播放 %s→%s 資產=%s 縮放=%.2f 附著=%d 位置=(%.0f,%.0f,%.0f)公分"), *Id.ToString(), *Used.ToString(), *AName, Sc, P.AttachTo != nullptr, P.Location.X, P.Location.Y, P.Location.Z);
+    if (LogN++ < 200) SC_DIAG(EffectPlayer, Info, TEXT("播放 %s→%s 資產=%s 縮放=%.2f 附著=%d 位置=(%.0f,%.0f,%.0f)公分"), *Id.ToString(), *Used.ToString(), *AName, Sc, P.AttachTo != nullptr, P.Location.X, P.Location.Y, P.Location.Z);
     return C;
 }
 
 UNiagaraComponent* UEffectPlayer::PlayAt(const UObject* Ctx, FName Id, const FVector& Loc, float Scale, const FRotator& Rot)
 {
     UEffectPlayer* Pl = Get(Ctx);
-    if (!Pl) return nullptr;
+    if (!Pl) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::PlayAt", false, "Pl", TEXT("")); return nullptr; }
     FPlayParams P; P.Location = Loc; P.Rotation = Rot; P.Scale = Scale;
     return Pl->Play(Id, P);
 }
@@ -258,7 +260,7 @@ UNiagaraComponent* UEffectPlayer::PlayAt(const UObject* Ctx, FName Id, const FVe
 UNiagaraComponent* UEffectPlayer::PlayAttached(const UObject* Ctx, FName Id, USceneComponent* To, float Scale)
 {
     UEffectPlayer* Pl = Get(Ctx);
-    if (!Pl || !To) return nullptr;
+    if (!Pl || !To) { SC_DECISION_CHANGE(EffectExit, "UEffectPlayer::PlayAttached", false, "Pl_To", TEXT("")); return nullptr; }
     FPlayParams P; P.AttachTo = To; P.Scale = Scale;
     return Pl->Play(Id, P);
 }
@@ -266,13 +268,13 @@ UNiagaraComponent* UEffectPlayer::PlayAttached(const UObject* Ctx, FName Id, USc
 void UEffectPlayer::DumpRegistry() const
 {
     const UEffectRegistry* Reg = UEffectRegistry::Get();
-    if (!Reg) { UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] Dump：載不到登記表 %s"), UEffectRegistry::DefaultPath()); return; }
+    if (!Reg) { SC_DIAG(EffectPlayer, Warn, TEXT("Dump：載不到登記表 %s"), UEffectRegistry::DefaultPath()); return; }
     int32 Total = 0, With = 0;
     Reg->Summarize(Total, With);
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] Dump：登記表共 %d 列、有素材 %d 列"), Total, With);
+    SC_DIAG(EffectPlayer, Info, TEXT("Dump：登記表共 %d 列、有素材 %d 列"), Total, With);
     for (const TPair<FName, FEffectEntry>& It : Reg->Effects)
         if (It.Value.HasAsset() || !It.Value.Material.IsNull())
-            UE_LOG(LogTemp, Log, TEXT("[EffectPlayer]   %s ← %s%s"), *It.Key.ToString(), *It.Value.Asset.ToString(), It.Value.Asset.IsNull() ? *It.Value.Material.ToString() : TEXT(""));
+            SC_DIAG(EffectPlayer, Info, TEXT("  %s ← %s%s"), *It.Key.ToString(), *It.Value.Asset.ToString(), It.Value.Asset.IsNull() ? *It.Value.Material.ToString() : TEXT(""));
 }
 
 void UEffectPlayer::PlayAllInFront(float Gap)
@@ -281,21 +283,21 @@ void UEffectPlayer::PlayAllInFront(float Gap)
     APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
     APawn* Pawn = PC ? PC->GetPawn() : nullptr;
     const UEffectRegistry* Reg = UEffectRegistry::Get();
-    if (!Pawn || !Reg) { UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] PlayAll：沒有玩家或登記表")); return; }
+    if (!Pawn || !Reg) { SC_DIAG(EffectPlayer, Warn, TEXT("PlayAll：沒有玩家或登記表")); return; }
     PlayAllIds.Reset();
     for (const TPair<FName, FEffectEntry>& It : Reg->Effects) if (It.Value.HasAsset()) PlayAllIds.Add(It.Key);
     PlayAllIds.Sort([](const FName& A, const FName& B) { return A.LexicalLess(B); });
     PlayAllIdx = 0;
     PlayAllPos = Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 450.f;
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] PlayAll：共 %d 個特效，每 %.1f 秒一個，位置在玩家前方 4.5 公尺"), PlayAllIds.Num(), Gap);
+    SC_DIAG(EffectPlayer, Info, TEXT("PlayAll：共 %d 個特效，每 %.1f 秒一個，位置在玩家前方 4.5 公尺"), PlayAllIds.Num(), Gap);
     W->GetTimerManager().SetTimer(PlayAllHandle, this, &UEffectPlayer::PlayAllStep, FMath::Max(0.3f, Gap), true, 0.f);
 }
 
 void UEffectPlayer::PlayAllStep()
 {
-    if (!PlayAllIds.IsValidIndex(PlayAllIdx)) { if (UWorld* W = GetWorld()) W->GetTimerManager().ClearTimer(PlayAllHandle); UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] PlayAll 結束")); return; }
+    if (!PlayAllIds.IsValidIndex(PlayAllIdx)) { if (UWorld* W = GetWorld()) W->GetTimerManager().ClearTimer(PlayAllHandle); SC_DIAG(EffectPlayer, Info, TEXT("PlayAll 結束")); return; }
     const FName Id = PlayAllIds[PlayAllIdx++];
-    UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] PlayAll %d/%d：%s"), PlayAllIdx, PlayAllIds.Num(), *Id.ToString());
+    SC_DIAG(EffectPlayer, Info, TEXT("PlayAll %d/%d：%s"), PlayAllIdx, PlayAllIds.Num(), *Id.ToString());
     FPlayParams P; P.Location = PlayAllPos;
     Play(Id, P);
 }
@@ -307,11 +309,11 @@ static FAutoConsoleCommandWithWorldAndArgs GEffectPlayCmd(TEXT("Effect.Play"), T
         UEffectPlayer* Pl = W ? W->GetSubsystem<UEffectPlayer>() : nullptr;
         APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
         APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-        if (!Pl || !Pawn || Args.Num() < 1) { UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] 用法：Effect.Play <特效Id> [縮放]")); return; }
+        if (!Pl || !Pawn || Args.Num() < 1) { SC_DIAG(EffectPlayer, Warn, TEXT("用法：Effect.Play <特效Id> [縮放]")); return; }
         UEffectPlayer::FPlayParams P;
         P.Location = Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 450.f;
         if (Args.Num() > 1) P.Scale = FCString::Atof(*Args[1]);
-        if (!Pl->Play(FName(*Args[0]), P)) UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] %s：登記表沒有或沒素材"), *Args[0]);
+        if (!Pl->Play(FName(*Args[0]), P)) SC_DIAG(EffectPlayer, Warn, TEXT("%s：登記表沒有或沒素材"), *Args[0]);
     }));
 static FAutoConsoleCommandWithWorldAndArgs GEffectPlayAllCmd(TEXT("Effect.PlayAll"), TEXT("Effect.PlayAll [間隔秒]：依序播出登記表裡所有有素材的特效"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)

@@ -1,4 +1,5 @@
 #include "UCelestialSkySubsystem.h"
+#include "DiagLog.h"
 #include "UCelestialSubsystem.h"
 #include "UCelestialTextureRegistry.h"
 #include "Engine/World.h"
@@ -52,6 +53,7 @@ UCelestialSkySubsystem::FQuad UCelestialSkySubsystem::MakeQuad(const TCHAR* Name
     if (!H || !Plane || !Mat)
     {
         UE_LOG(LogCelestialSky, Warning, TEXT("[CelestialSky] 建面片失敗 %s：holder=%d plane=%d material=%d"), Name, H != nullptr, Plane != nullptr, Mat != nullptr);
+        SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::MakeQuad", "H_Plane_Mat");
         return Q;
     }
     UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(H, Name);
@@ -79,7 +81,7 @@ void UCelestialSkySubsystem::Hide(FQuad& Q)
 
 void UCelestialSkySubsystem::Place(FQuad& Q, const FVector& Center, float AzimuthDeg, float ElevDeg, float AngleDeg, float SquareScale, FName TexId, float Opacity, const FLinearColor& Tint)
 {
-    if (!Q.Comp || !Q.Mid) return;
+    if (!Q.Comp || !Q.Mid) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Place", "Q_Comp_Q_Mid"); return; }
     if (Q.TexId != TexId)
     {
         UTexture2D* Tex = Reg ? Reg->Resolve(TexId) : nullptr;
@@ -89,6 +91,7 @@ void UCelestialSkySubsystem::Place(FQuad& Q, const FVector& Center, float Azimut
             Q.TexId = TexId;           // 記住，避免每幀重查與重複警告
             Q.Mid->SetTextureParameterValue(TEXT("Tex"), nullptr);
             Hide(Q);
+            SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Place", "Tex");
             return;
         }
         Q.Mid->SetTextureParameterValue(TEXT("Tex"), Tex);
@@ -98,6 +101,7 @@ void UCelestialSkySubsystem::Place(FQuad& Q, const FVector& Center, float Azimut
     else if (!Reg || !Reg->Textures.Contains(TexId))
     {
         Hide(Q);
+        SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Place", "Reg_Reg_Textures_Contains_TexId");
         return;
     }
     const FVector Dir = DirOf(AzimuthDeg, ElevDeg);
@@ -119,19 +123,19 @@ void UCelestialSkySubsystem::Tick(float DeltaTime)
     UWorld* W = GetWorld();
     UCelestialSubsystem* Cel = W ? W->GetSubsystem<UCelestialSubsystem>() : nullptr;
     APlayerController* PC = W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr;
-    if (!Cel || !PC || !PC->PlayerCameraManager) return;
+    if (!Cel || !PC || !PC->PlayerCameraManager) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "Cel_PC_PC_PlayerCameraManager"); return; }
 
     if (!bReady)
     {
-        if (bInitTried) return;              // 資料不齊只記一次，不每幀重試（補齊資料後重開遊戲）
+        if (bInitTried) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "bInitTried"); return; }
         bInitTried = true;
         Reg = UCelestialTextureRegistry::Get();
         UE_LOG(LogCelestialSky, Log, TEXT("[CelestialSky] 初始化：登記表=%s 貼圖 %d 張 材質=%s"),
             Reg ? TEXT("有") : TEXT("沒有（先跑 make_celestial_registry.py）"), Reg ? Reg->Textures.Num() : 0, (Reg && !Reg->BillboardMaterial.IsNull()) ? TEXT("有") : TEXT("沒有"));
-        if (!Reg || Reg->BillboardMaterial.IsNull()) return;
+        if (!Reg || Reg->BillboardMaterial.IsNull()) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "Reg_Reg_BillboardMaterial_IsNull"); return; }
         FActorSpawnParameters P; P.ObjectFlags |= RF_Transient;
         AActor* H = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator, P);
-        if (!H) return;
+        if (!H) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "H"); return; }
         USceneComponent* Root = NewObject<USceneComponent>(H, TEXT("Root"));
         H->SetRootComponent(Root); Root->RegisterComponent();
         Holder = H;
@@ -147,7 +151,7 @@ void UCelestialSkySubsystem::Tick(float DeltaTime)
         bReady = true;
         UE_LOG(LogCelestialSky, Log, TEXT("[CelestialSky] 面片建立完成：太陽 %d、月 2、星座 6；天球半徑 %.0f cm"), Suns.Num(), SkyRadiusCm);
     }
-    if (!bReady) return;
+    if (!bReady) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "bReady"); return; }
 
     const Celestial::FTable& T = Cel->GetTable();
     const Celestial::FSample& S = Cel->GetCurrent();
@@ -158,7 +162,7 @@ void UCelestialSkySubsystem::Tick(float DeltaTime)
     for (FQuad& Q : Suns) Hide(Q);
     for (const Celestial::FSunState& St : S.Suns)
     {
-        if (!St.bUp || St.DefIdx < 0 || St.DefIdx >= Suns.Num()) continue;
+        if (!St.bUp || St.DefIdx < 0 || St.DefIdx >= Suns.Num()) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "St_bUp_St_DefIdx_0_St_DefIdx_Suns_Num"); continue; }
         FString Id = UTF8_TO_TCHAR(T.Suns[size_t(St.DefIdx)].Id.c_str());
         Id.RemoveFromStart(TEXT("sun_"));
         Place(Suns[St.DefIdx], Cam, St.AzimuthDeg, St.Elevation01 * 80.f, SunAngleDeg, 1.f, FName(*(TEXT("Sun.") + Id)), 1.f, FLinearColor::White);
@@ -190,7 +194,7 @@ void UCelestialSkySubsystem::Tick(float DeltaTime)
     for (int32 i = 0; i < 3; ++i)
     {
         const int32 G = Gods[i];
-        if (G < 0 || G >= int32(T.Gods.size()) || S.StarVisibility <= 0.01f) { Hide(ConProj[i]); Hide(ConStars[i]); continue; }
+        if (G < 0 || G >= int32(T.Gods.size()) || S.StarVisibility <= 0.01f) { SC_EXIT(RuntimeExit, "UCelestialSkySubsystem::Tick", "G_0_G_int32_T_Gods_size_S_StarVisibility_0_01f"); Hide(ConProj[i]); Hide(ConStars[i]); continue; }
         const FString Id = UTF8_TO_TCHAR(T.Gods[size_t(G)].Id.c_str());
         const float P01 = FMath::Clamp(S.NightProgress01, 0.f, 1.f);
         const float Az = 90.f + 180.f * P01 + AzOff[i];

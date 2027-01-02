@@ -1,4 +1,5 @@
 #include "UI/SSkEdIcon.h"
+#include "DiagLog.h"
 
 #include "UI/SkEdIcons.h"
 #include "UI/SkEdPaint.h"
@@ -73,6 +74,7 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 		{
 			P.TextCentered(C, SkEdUI::GlyphFallback(GKey, Glyph), Font(FMath::RoundToInt(D * 0.5f), true), Rgb(0xFFFFFF));
 		}
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnPaint", "bGlass");
 		return P.Layer + 1;
 	}
 	// 外暈（滑過時發亮）
@@ -121,6 +123,7 @@ int32 SSkEdIcon::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeomet
 			const float Box = D * 0.78f;
 			const FVector2D Sz = Asp >= 1.f ? FVector2D(Box, Box / Asp) : FVector2D(Box * Asp, Box);
 			P.Image(C - Sz * 0.5, Sz, R5, Rgb(0xFFFFFF, Dim));
+			SC_EXIT(SkEdExit, "SSkEdIcon::OnPaint", "const_FSlateBrush_R5_SkEdUI_R5Part_R5Name_Asp");
 			return P.Layer + 1;
 		}
 	}
@@ -140,10 +143,12 @@ FReply SSkEdIcon::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerE
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnMouseButtonDown", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton");
 		return FReply::Unhandled();
 	}
 	if (MakeDragOp)
 	{
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnMouseButtonDown", "MakeDragOp");
 		return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
 	}
 	if (OnPressedDelegate.IsBound())
@@ -151,12 +156,14 @@ FReply SSkEdIcon::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerE
 		const FReply R = OnPressedDelegate.Execute(MyGeometry, MouseEvent);
 		if (R.IsEventHandled())
 		{
+			SC_EXIT(SkEdExit, "SSkEdIcon::OnMouseButtonDown", "R_IsEventHandled");
 			return R;
 		}
 	}
 	if (OnClickedDelegate.IsBound())
 	{
 		bPressed = true;
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnMouseButtonDown", "OnClickedDelegate_IsBound");
 		return FReply::Handled().CaptureMouse(SharedThis(this));
 	}
 	return FReply::Unhandled();
@@ -166,6 +173,7 @@ FReply SSkEdIcon::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEve
 {
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bPressed)
 	{
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnMouseButtonUp", "MouseEvent_GetEffectingButton_EKeys_LeftMouseButton_bPre");
 		return FReply::Unhandled();
 	}
 	bPressed = false;
@@ -181,6 +189,7 @@ FReply SSkEdIcon::OnDragDetected(const FGeometry& MyGeometry, const FPointerEven
 {
 	if (!MakeDragOp)
 	{
+		SC_EXIT(SkEdExit, "SSkEdIcon::OnDragDetected", "MakeDragOp");
 		return FReply::Unhandled();
 	}
 	const TSharedPtr<FDragDropOperation> Op = MakeDragOp();

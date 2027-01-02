@@ -1,4 +1,5 @@
 #include "StructurePlanner.h"
+#include "DiagLog.h"
 #include "BiomeRegistry.h"
 
 // ── 雜湊（座標＋種子 → 固定亂數；無共用可變狀態，thread-safe）──
@@ -49,7 +50,7 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
     if (D.SpawnProtectRadius > 0)
     {
         const int64 DX = (int64)CX - SpawnXZ.X, DZ = (int64)CZ - SpawnXZ.Y;
-        if (DX * DX + DZ * DZ < (int64)D.SpawnProtectRadius * D.SpawnProtectRadius) return false;
+        if (DX * DX + DZ * DZ < (int64)D.SpawnProtectRadius * D.SpawnProtectRadius) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "DX_DX_DZ_DZ_int64_D_SpawnProtectRadius_D_SpawnProtectRad"); return false; }
     }
     if (!D.BiomeIds.IsEmpty())
     {
@@ -58,9 +59,9 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
         for (const FName& Id : D.BiomeIds)
         {
             // "FloatingIsle" 不是地表群系，是「浮空碎島群範圍」標籤（FWorldNoise::IsSkyZone）
-            if (Id == FName("FloatingIsle") ? Noise.IsSkyZone(CX, CZ) : (B.BiomeId == Id)) { bMatch = true; break; }
+            if (Id == FName("FloatingIsle") ? Noise.IsSkyZone(CX, CZ) : (B.BiomeId == Id)) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Id_FName_FloatingIsle_Noise_IsSkyZone_CX_CZ_B_BiomeId_Id"); bMatch = true; break; }
         }
-        if (!bMatch) return false;
+        if (!bMatch) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "bMatch"); return false; }
     }
     const int32 Surf = Noise.SeabedY(CX, CZ);       // 有海洋時是海床；陸地＝自然地表
     switch (D.Layer)
@@ -82,7 +83,7 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
                     Lo = FMath::Min(Lo, Y); Hi = FMath::Max(Hi, Y);
                 }
             }
-            if (Hi - Lo > Limit) return false;
+            if (Hi - Lo > Limit) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Hi_Lo_Limit"); return false; }
         }
         return true;
     }
@@ -92,24 +93,24 @@ bool FStructurePlanner::Eligible(const FStructureDef& D, int32 CX, int32 CZ, int
         int32 Y = YMin + (int32)((YMax - YMin) * DepthFrac);
         const int32 LowerBound = Surf + D.HalfHeight + 6;      // 空腔一定在自然地表以下
         if (Y < LowerBound) Y = LowerBound;
-        if (Y > YMax || Y + D.HalfHeight > WorldHeight - 3) return false;
+        if (Y > YMax || Y + D.HalfHeight > WorldHeight - 3) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Y_YMax_Y_D_HalfHeight_WorldHeight_3"); return false; }
         OutCenterY = Y;
         return true;
     }
     case EStructureLayer::Sky:
     {
         // 站在浮空碎島頂：島中心要夠厚（遮罩 > 0.55），占地周圍一圈也要是島（> 0.35）
-        if (!Noise.IsIsland(CX, CZ, 0.55f)) return false;
+        if (!Noise.IsIsland(CX, CZ, 0.55f)) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Noise_IsIsland_CX_CZ_0_55f"); return false; }
         for (int32 k = 0; k < 8; ++k)
         {
             const float Ang = k * (PI / 4.f);
-            if (!Noise.IsIsland(CX + FMath::RoundToInt(FMath::Cos(Ang) * Radius), CZ + FMath::RoundToInt(FMath::Sin(Ang) * Radius), 0.35f)) return false;
+            if (!Noise.IsIsland(CX + FMath::RoundToInt(FMath::Cos(Ang) * Radius), CZ + FMath::RoundToInt(FMath::Sin(Ang) * Radius), 0.35f)) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Noise_IsIsland_CX_FMath_RoundToInt_FMath_Cos_Ang_Radius_"); return false; }
         }
         OutCenterY = Noise.IslandTopY();
         return true;
     }
     case EStructureLayer::Seabed:
-        if (Noise.WaterDepth(CX, CZ) < FMath::Max(1, D.MinWaterDepth)) return false;
+        if (Noise.WaterDepth(CX, CZ) < FMath::Max(1, D.MinWaterDepth)) { SC_EXIT(VoxelExit, "FStructurePlanner::Eligible", "Noise_WaterDepth_CX_CZ_FMath_Max_1_D_MinWaterDepth"); return false; }
         OutCenterY = Surf;                                           // 海床表面
         return true;
     }
@@ -137,11 +138,11 @@ bool FStructurePlanner::ConflictsWithHigher(int32 DefIndex, const FIntVector& C,
             {
                 const double DX = (double)C.X - P.Center.X, DZ = (double)C.Z - P.Center.Z;
                 const double Dist = FMath::Sqrt(DX * DX + DZ * DZ);
-                if (Dist < Required) return true;
+                if (Dist < Required) { SC_EXIT(VoxelExit, "FStructurePlanner::ConflictsWithHigher", "Dist_Required"); return true; }
                 if (D.Layer == O.Layer)
                 {
-                    if (D.Layer == EStructureLayer::Underground && FMath::Abs(C.Y - P.Center.Y) >= HalfH + P.HalfHeight + 4) continue;   // 垂直錯開就不算重疊
-                    if (Dist < Radius + P.Radius + 8) return true;
+                    if (D.Layer == EStructureLayer::Underground && FMath::Abs(C.Y - P.Center.Y) >= HalfH + P.HalfHeight + 4) { SC_EXIT(VoxelExit, "FStructurePlanner::ConflictsWithHigher", "D_Layer_EStructureLayer_Underground_FMath_Abs_C_Y_P_Cent"); continue; }
+                    if (Dist < Radius + P.Radius + 8) { SC_EXIT(VoxelExit, "FStructurePlanner::ConflictsWithHigher", "Dist_Radius_P_Radius_8"); return true; }
                 }
             }
         }
@@ -165,8 +166,8 @@ bool FStructurePlanner::PlaceUnit(int32 DefIndex, int32 UX, int32 UZ, bool bRela
         const int32 Radius = D.RadiusMin + (int32)(Hash(H, 3, 0, 0, 0) % (uint32)(D.RadiusMax - D.RadiusMin + 1));
         const float DepthFrac = (Hash(H, 4, 0, 0, 0) % 1000) / 1000.f;
         int32 CY = 0;
-        if (!Eligible(D, CX, CZ, Radius, bRelax, CY, DepthFrac)) continue;
-        if (ConflictsWithHigher(DefIndex, FIntVector(CX, CY, CZ), Radius, D.HalfHeight)) continue;
+        if (!Eligible(D, CX, CZ, Radius, bRelax, CY, DepthFrac)) { SC_EXIT(VoxelExit, "FStructurePlanner::PlaceUnit", "Eligible_D_CX_CZ_Radius_bRelax_CY_DepthFrac"); continue; }
+        if (ConflictsWithHigher(DefIndex, FIntVector(CX, CY, CZ), Radius, D.HalfHeight)) { SC_EXIT(VoxelExit, "FStructurePlanner::PlaceUnit", "ConflictsWithHigher_DefIndex_FIntVector_CX_CY_CZ_Radius_"); continue; }
 
         const uint32 UH = Hash((uint32)Seed, Type, (uint32)UX, (uint32)UZ, 777u);   // 不隨嘗試次數變：取捨用的固定優先值
         Out.UX = UX; Out.UZ = UZ;
@@ -185,7 +186,7 @@ TOptional<FStructurePlanner::FCand> FStructurePlanner::GetGuaranteed(int32 DefIn
 {
     {
         FScopeLock L(&Lock);
-        if (const TSharedPtr<TOptional<FCand>>* Found = GuaranteeCache.Find(DefIndex)) return **Found;
+        if (const TSharedPtr<TOptional<FCand>>* Found = GuaranteeCache.Find(DefIndex)) { SC_EXIT(VoxelExit, "FStructurePlanner::GetGuaranteed", "const_TSharedPtr_TOptional_FCand_Found_GuaranteeCache_Fi"); return **Found; }
     }
     const FStructureDef& D = Defs[DefIndex];
     TOptional<FCand> Best;
@@ -196,13 +197,13 @@ TOptional<FStructurePlanner::FCand> FStructurePlanner::GetGuaranteed(int32 DefIn
         for (int32 Pass = 0; Pass < 2 && !Best.IsSet(); ++Pass)
         {
             const bool bRelax = (Pass == 1);
-            if (bRelax && D.GuaranteeRelaxFactor <= 1) break;
+            if (bRelax && D.GuaranteeRelaxFactor <= 1) { SC_EXIT(VoxelExit, "FStructurePlanner::GetGuaranteed", "bRelax_D_GuaranteeRelaxFactor_1"); break; }
             double BestDist = DBL_MAX;
             for (int32 UZ = FloorDiv(SpawnXZ.Y - R, U); UZ <= FloorDiv(SpawnXZ.Y + R, U); ++UZ)
             for (int32 UX = FloorDiv(SpawnXZ.X - R, U); UX <= FloorDiv(SpawnXZ.X + R, U); ++UX)
             {
                 FCand C;
-                if (!PlaceUnit(DefIndex, UX, UZ, bRelax, C)) continue;
+                if (!PlaceUnit(DefIndex, UX, UZ, bRelax, C)) { SC_EXIT(VoxelExit, "FStructurePlanner::GetGuaranteed", "PlaceUnit_DefIndex_UX_UZ_bRelax_C"); continue; }
                 const double DX = (double)C.Center.X - SpawnXZ.X, DZ = (double)C.Center.Z - SpawnXZ.Y;
                 const double Dist = FMath::Sqrt(DX * DX + DZ * DZ);
                 if (Dist <= R && Dist < BestDist) { BestDist = Dist; C.bForced = true; C.bRolled = true; Best = C; }
@@ -231,8 +232,8 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::Compute(int32 De
     {
         FCand C;
         if (G.IsSet() && G->UX == UX && G->UZ == UZ) C = *G;
-        else if (!PlaceUnit(DefIndex, UX, UZ, false, C)) continue;
-        if (C.Center.X < X0 || C.Center.X >= X1 || C.Center.Z < Z0 || C.Center.Z >= Z1) continue;
+        else if (!PlaceUnit(DefIndex, UX, UZ, false, C)) { SC_EXIT(VoxelExit, "FStructurePlanner::Compute", "PlaceUnit_DefIndex_UX_UZ_false_C"); continue; }
+        if (C.Center.X < X0 || C.Center.X >= X1 || C.Center.Z < Z0 || C.Center.Z >= Z1) { SC_EXIT(VoxelExit, "FStructurePlanner::Compute", "C_Center_X_X0_C_Center_X_X1_C_Center_Z_Z0_C_Center_Z_Z1"); continue; }
         Cands.Add(C);
     }
 
@@ -250,7 +251,7 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::Compute(int32 De
         int32 Worst = INDEX_NONE;
         for (int32 i = 0; i < Cands.Num(); ++i)
             if (Cands[i].bRolled && !Cands[i].bForced && (Worst == INDEX_NONE || Cands[i].Key > Cands[Worst].Key)) Worst = i;
-        if (Worst == INDEX_NONE) break;
+        if (Worst == INDEX_NONE) { SC_EXIT(VoxelExit, "FStructurePlanner::Compute", "Worst_INDEX_NONE"); break; }
         Cands[Worst].bRolled = false;
         --Chosen;
     }
@@ -262,7 +263,7 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::Compute(int32 De
             int32 Best = INDEX_NONE;
             for (int32 i = 0; i < Cands.Num(); ++i)
                 if (!Cands[i].bRolled && !Cands[i].bForced && (Best == INDEX_NONE || Cands[i].Key < Cands[Best].Key)) Best = i;
-            if (Best == INDEX_NONE) break;
+            if (Best == INDEX_NONE) { SC_EXIT(VoxelExit, "FStructurePlanner::Compute", "Best_INDEX_NONE"); break; }
             Cands[Best].bRolled = true;
             ++Chosen;
         }
@@ -271,7 +272,7 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::Compute(int32 De
     Cands.Sort([](const FCand& A, const FCand& B) { return A.Key < B.Key; });
     for (const FCand& C : Cands)
     {
-        if (!C.bRolled && !C.bForced) continue;
+        if (!C.bRolled && !C.bForced) { SC_EXIT(VoxelExit, "FStructurePlanner::Compute", "C_bRolled_C_bForced"); continue; }
         FStructurePlacement P;
         P.DefId = D.Id;
         P.StructureId = MakeStructureId(D, C.UX, C.UZ);
@@ -291,7 +292,7 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::GetResult(int32 
     const FIntVector Key(DefIndex, Region.X, Region.Y);
     {
         FScopeLock L(&Lock);
-        if (const TSharedPtr<FRegionResult>* Found = Cache.Find(Key)) return *Found;
+        if (const TSharedPtr<FRegionResult>* Found = Cache.Find(Key)) { SC_EXIT(VoxelExit, "FStructurePlanner::GetResult", "const_TSharedPtr_FRegionResult_Found_Cache_Find_Key"); return *Found; }
     }
     TSharedPtr<FRegionResult> Res = Compute(DefIndex, Region);   // 不持鎖計算（遞迴會再取鎖）；競爭時重複計算結果相同
     FScopeLock L(&Lock);
@@ -301,7 +302,7 @@ TSharedPtr<FStructurePlanner::FRegionResult> FStructurePlanner::GetResult(int32 
 
 TArray<FStructurePlacement> FStructurePlanner::PlanRegionForDef(int32 DefIndex, FIntPoint Region, FDiag* OutDiag) const
 {
-    if (!Defs.IsValidIndex(DefIndex)) return {};
+    if (!Defs.IsValidIndex(DefIndex)) { SC_EXIT(VoxelExit, "FStructurePlanner::PlanRegionForDef", "Defs_IsValidIndex_DefIndex"); return {}; }
     const TSharedPtr<FRegionResult> R = GetResult(DefIndex, Region);
     if (OutDiag) *OutDiag = R->Diag;
     return R->Placements;
@@ -336,7 +337,7 @@ bool FStructurePlanner::IsInsideSurfaceStructure(int32 WX, int32 WZ, int32 Margi
     for (const FStructurePlacement& P : PlacementsNear(WX, WZ, Margin))
     {
         const int32 Idx = FindDefIndex(P.DefId);
-        if (Idx != INDEX_NONE && (Defs[Idx].Layer == EStructureLayer::Surface || Defs[Idx].Layer == EStructureLayer::Sky)) return true;   // 地表與浮空島頂的結構占地內不種樹
+        if (Idx != INDEX_NONE && (Defs[Idx].Layer == EStructureLayer::Surface || Defs[Idx].Layer == EStructureLayer::Sky)) { SC_EXIT(VoxelExit, "FStructurePlanner::IsInsideSurfaceStructure", "Idx_INDEX_NONE_Defs_Idx_Layer_EStructureLayer_Surface_De"); return true; }
     }
     return false;
 }

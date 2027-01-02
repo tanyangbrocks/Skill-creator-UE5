@@ -1,4 +1,5 @@
 #include "UBlockDropZoneWidget.h"
+#include "DiagLog.h"
 #include "UBlockDragDropOp.h"
 #include "FBlockNode.h"
 #include "Blueprint/WidgetTree.h"
@@ -46,7 +47,7 @@ bool UBlockDropZoneWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
     if (Line) Line->SetBrush(MakeSolidBrush(FLinearColor(0.4f, 0.8f, 0.4f, 0.f)));
 
     UBlockDragDropOp* Op = Cast<UBlockDragDropOp>(InOperation);
-    if (!Op || !ParentList) return false;
+    if (!Op || !ParentList) { SC_EXIT(RuntimeExit, "UBlockDropZoneWidget::NativeOnDrop", "Op_ParentList"); return false; }
 
     int32 ActualInsertAt = InsertAt;
     TUniquePtr<FBlockNode> MovedNode;
@@ -56,7 +57,7 @@ bool UBlockDropZoneWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
         // 搬移既有卡片（對應 Godot ScratchCanvas.cs:963-971）
         if (Op->SourceList == ParentList && Op->SourceIndex < ActualInsertAt) --ActualInsertAt;
         if (Op->SourceList == ParentList && ActualInsertAt == Op->SourceIndex)
-            return true; // 放回原位，no-op
+            { SC_EXIT(RuntimeExit, "UBlockDropZoneWidget::NativeOnDrop", "Op_SourceList_ParentList_ActualInsertAt_Op_SourceIndex"); return true; }
 
         MovedNode = MoveTemp((*Op->SourceList)[Op->SourceIndex]);
         Op->SourceList->RemoveAt(Op->SourceIndex);

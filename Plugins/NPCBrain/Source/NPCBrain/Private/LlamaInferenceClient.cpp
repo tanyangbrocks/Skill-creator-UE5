@@ -1,4 +1,5 @@
 #include "LlamaInferenceClient.h"
+#include "DiagLog.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
@@ -33,6 +34,7 @@ void FLlamaInferenceClient::SendMessages(
 	if (BaseUrl.IsEmpty())
 	{
 		OnError.ExecuteIfBound(0, TEXT("NPCBrain: client not configured"));
+		SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "BaseUrl_IsEmpty");
 		return;
 	}
 
@@ -73,6 +75,7 @@ void FLlamaInferenceClient::SendMessages(
 			if (!bOK || !Resp)
 			{
 				OnError.ExecuteIfBound(0, TEXT("NPCBrain: connection failed"));
+				SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "bOK_Resp");
 				return;
 			}
 
@@ -80,6 +83,7 @@ void FLlamaInferenceClient::SendMessages(
 			if (Code != 200)
 			{
 				OnError.ExecuteIfBound(Code, Resp->GetContentAsString());
+				SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "Code_200");
 				return;
 			}
 
@@ -90,6 +94,7 @@ void FLlamaInferenceClient::SendMessages(
 			if (!FJsonSerializer::Deserialize(Reader, RespJson) || !RespJson)
 			{
 				OnError.ExecuteIfBound(500, TEXT("NPCBrain: failed to parse response JSON"));
+				SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "FJsonSerializer_Deserialize_Reader_RespJson_RespJson");
 				return;
 			}
 
@@ -105,6 +110,7 @@ void FLlamaInferenceClient::SendMessages(
 			if (!(*Choices)[0]->TryGetObject(ChoiceObj) || !ChoiceObj)
 			{
 				OnError.ExecuteIfBound(500, TEXT("NPCBrain: malformed choice"));
+				SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "Choices_0_TryGetObject_ChoiceObj_ChoiceObj");
 				return;
 			}
 
@@ -112,6 +118,7 @@ void FLlamaInferenceClient::SendMessages(
 			if (!(*ChoiceObj)->TryGetObjectField(TEXT("message"), MsgObj) || !MsgObj)
 			{
 				OnError.ExecuteIfBound(500, TEXT("NPCBrain: no message in choice"));
+				SC_EXIT(NpcExit, "FLlamaInferenceClient::SendMessages", "ChoiceObj_TryGetObjectField_TEXT_MsgObj_MsgObj");
 				return;
 			}
 

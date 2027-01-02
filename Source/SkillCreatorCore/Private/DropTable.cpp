@@ -1,4 +1,5 @@
 #include "DropTable.h"
+#include "DiagLog.h"
 
 static TArray<FDropTableDef> BuildDropTables()
 {
@@ -55,12 +56,12 @@ TArray<FRolledDrop> FDropTableRegistry::Roll(FName TableId, FRandomStream& Rng, 
 {
     TArray<FRolledDrop> Out;
     const FDropTableDef* T = Find(TableId);
-    if (!T) return Out;
+    if (!T) { SC_EXIT(CoreExit, "FDropTableRegistry::Roll", "T"); return Out; }
     for (const FDropEntry& E : T->Entries)
     {
-        if (E.Item == EItemId::None || E.MaxCount <= 0) continue;
+        if (E.Item == EItemId::None || E.MaxCount <= 0) { SC_EXIT(CoreExit, "FDropTableRegistry::Roll", "E_Item_EItemId_None_E_MaxCount_0"); continue; }
         const float Eff = FMath::Clamp(E.Chance * FMath::Max(0.f, E.Chance <= RareThreshold ? RareMul : CommonMul), 0.f, 1.f);
-        if (Eff < 1.f && Rng.FRand() >= Eff) continue;
+        if (Eff < 1.f && Rng.FRand() >= Eff) { SC_EXIT(CoreExit, "FDropTableRegistry::Roll", "Eff_1_f_Rng_FRand_Eff"); continue; }
         const int32 Lo = FMath::Max(1, E.MinCount), Hi = FMath::Max(Lo, E.MaxCount);
         FRolledDrop R; R.Item = E.Item; R.Count = Rng.RandRange(Lo, Hi);
         Out.Add(R);

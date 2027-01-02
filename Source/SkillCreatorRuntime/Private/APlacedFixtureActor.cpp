@@ -1,4 +1,5 @@
 #include "APlacedFixtureActor.h"
+#include "DiagLog.h"
 #include "RecipeRegistry.h"
 #include "UInventoryComponent.h"
 #include "ItemId.h"
@@ -82,7 +83,7 @@ FText AChestActor::GetInteractPrompt_Implementation() const
 
 void AChestActor::OpenChestUI(ASkillCreatorCharacter* Player)
 {
-    if (!Player) return;
+    if (!Player) { SC_EXIT(RuntimeExit, "AChestActor::OpenChestUI", "Player"); return; }
     APlayerController* PC = Cast<APlayerController>(Player->GetController());
     if (ASkillCreatorHUD* HUD = PC ? Cast<ASkillCreatorHUD>(PC->GetHUD()) : nullptr)
         HUD->OpenChest(this);
@@ -136,7 +137,7 @@ ABedActor::ABedActor()
 
 void ABedActor::Interact_Implementation(ASkillCreatorCharacter* Player)
 {
-    if (!Player) return;
+    if (!Player) { SC_EXIT(RuntimeExit, "ABedActor::Interact_Implementation", "Player"); return; }
     Player->SetBedSpawn(AnchorTile);       // 對床按一下右鍵就設定重生點，不用等晚上
     Player->TryStartSleep(this, /*bSilentIfDay=*/true);   // 夜晚且附近沒有敵人才會真的睡；白天只設重生點
 }

@@ -1,4 +1,5 @@
 #include "FWorldInterfaceAdapter.h"
+#include "DiagLog.h"
 #include "UEffectPlayer.h"
 #include "Engine/Engine.h"
 #include "AVoxelWorldActor.h"
@@ -14,12 +15,12 @@ ICreature* FWorldInterfaceAdapter::GetEntityAt(FGridPos Pos)
     if (EnemyMgr)
         for (AEnemy* E : EnemyMgr->GetEnemies())
             if (E && E->GetPosition() == Pos)
-                return E;
+                { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::GetEntityAt", "E_E_GetPosition_Pos"); return E; }
 
     if (VoxelWorld)
         for (TActorIterator<ASkillCreatorCharacter> It(VoxelWorld->GetWorld()); It; ++It)
             if (It->GetPosition() == Pos)
-                return *It;
+                { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::GetEntityAt", "It_GetPosition_Pos"); return *It; }
 
     return nullptr;
 }
@@ -34,7 +35,7 @@ EMaterialType FWorldInterfaceAdapter::GetMaterialAt(FGridPos Pos)
 void FWorldInterfaceAdapter::CollectMaterialsInBox(FGridPos Min, FGridPos Max, TSet<EMaterialType>& OutMaterials)
 {
     FTileWorld3D* TW = VoxelWorld ? VoxelWorld->GetTileWorld() : nullptr;
-    if (!TW) return;
+    if (!TW) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::CollectMaterialsInBox", "TW"); return; }
     constexpr int32 S = FChunk3D::Size;
     auto FloorDiv = [](int32 A, int32 B) { return A >= 0 ? A / B : -((-A + B - 1) / B); };
     bool bSeen[256] = {};
@@ -43,7 +44,7 @@ void FWorldInterfaceAdapter::CollectMaterialsInBox(FGridPos Min, FGridPos Max, T
     for (int32 cx = FloorDiv(Min.X, S); cx <= FloorDiv(Max.X, S); ++cx)
     {
         const FChunk3D* Chunk = TW->GetChunkAt(FIntVector(cx, cy, cz));
-        if (!Chunk) continue;
+        if (!Chunk) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::CollectMaterialsInBox", "Chunk"); continue; }
         const int32 X0 = FMath::Max(Min.X, cx * S) - cx * S, X1 = FMath::Min(Max.X, cx * S + S - 1) - cx * S;
         const int32 Y0 = FMath::Max(Min.Y, cy * S) - cy * S, Y1 = FMath::Min(Max.Y, cy * S + S - 1) - cy * S;
         const int32 Z0 = FMath::Max(Min.Z, cz * S) - cz * S, Z1 = FMath::Min(Max.Z, cz * S + S - 1) - cz * S;
@@ -77,9 +78,9 @@ TArray<ICreature*> FWorldInterfaceAdapter::GetEntitiesNear(FGridPos Pos, float R
 
 FEntityPropertyValue FWorldInterfaceAdapter::GetEntityProperty(ICreature* Entity, FName Property)
 {
-    if (!Entity) return FEntityPropertyValue();
-    if (Property == TEXT("hp"))    return FEntityPropertyValue::FromFloat(Entity->GetHp());
-    if (Property == TEXT("maxHp")) return FEntityPropertyValue::FromFloat(Entity->GetMaxHp());
+    if (!Entity) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::GetEntityProperty", "Entity"); return FEntityPropertyValue(); }
+    if (Property == TEXT("hp")) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::GetEntityProperty", "Property_TEXT_hp"); return FEntityPropertyValue::FromFloat(Entity->GetHp()); }
+    if (Property == TEXT("maxHp")) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::GetEntityProperty", "Property_TEXT_maxHp"); return FEntityPropertyValue::FromFloat(Entity->GetMaxHp()); }
     // "faction" 等其他屬性目前沒有共通的資料來源（ICreature 沒有 faction 欄位），
     // 留給未來擴充——回傳 None 而不是猜一個值。
     return FEntityPropertyValue();
@@ -102,10 +103,10 @@ void FWorldInterfaceAdapter::SpawnEffect(FName EffectType, FGridPos Pos, const T
     // 2027-01-02 接上特效播放器：EffectType 當特效 Id（EffectIds.h；可帶 .變體），Params 的 "scale" 乘上縮放。沒素材靜默略過。
     UWorld* W = nullptr;
     if (GEngine) for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
-        if (Ctx.World() && (Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE)) { W = Ctx.World(); break; }
+        if (Ctx.World() && (Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE)) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::SpawnEffect", "Ctx_World_Ctx_WorldType_EWorldType_Game_Ctx_WorldType_EW"); W = Ctx.World(); break; }
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!W || !TW) return;
+    if (!W || !TW) { SC_EXIT(RuntimeExit, "FWorldInterfaceAdapter::SpawnEffect", "W_TW"); return; }
     const float* Sc = Params.Find(FName(TEXT("scale")));
     UEffectPlayer::PlayAt(W, EffectType, WorldScale::TileToWorld(Pos.X, Pos.Y, Pos.Z, TW->Height), Sc ? *Sc : 1.f);
 }

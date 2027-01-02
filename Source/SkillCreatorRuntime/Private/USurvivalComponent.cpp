@@ -1,4 +1,5 @@
 #include "USurvivalComponent.h"
+#include "DiagLog.h"
 #include "EmotionHooks.h"
 #include "ICombatant.h"
 #include "UCharacterStateComponent.h"
@@ -37,16 +38,16 @@ FTileWorld3D* USurvivalComponent::GetTW() const
 void USurvivalComponent::UpdateBodyWater()
 {
     bHeadInWater = bTorsoInWater = bLegsInWater = false;
-    if (!Self) return;
+    if (!Self) { SC_EXIT(RuntimeExit, "USurvivalComponent::UpdateBodyWater", "Self"); return; }
     FTileWorld3D* TW = GetTW();
-    if (!TW) return;
+    if (!TW) { SC_EXIT(RuntimeExit, "USurvivalComponent::UpdateBodyWater", "TW"); return; }
     const FBodyBoxTile B = Self->GetBodyBoxTile();
-    if (!B.bValid) return;
+    if (!B.bValid) { SC_EXIT(RuntimeExit, "USurvivalComponent::UpdateBodyWater", "B_bValid"); return; }
     const FBodyPartTable& Tab = Self->GetBodyPartTable();
     auto Wet = [&](FName PartId) -> bool
     {
         const FBodyPartDef* P = Tab.Find(PartId);
-        if (!P) return false;
+        if (!P) { SC_EXIT(RuntimeExit, "USurvivalComponent::UpdateBodyWater", "P"); return false; }
         const float G = static_cast<float>(WorldScale::GrainCurrent);
         const float YMid = 0.5f * (P->Y0 + P->Y1);
         const float XMid = 0.5f * (P->X0 + P->X1);
@@ -68,7 +69,7 @@ void USurvivalComponent::UpdateBodyWater()
 void USurvivalComponent::TickSurvival(float DeltaTime, bool bInCombat)
 {
     UCharacterStateComponent* State = GetState();
-    if (!State || !Self) return;
+    if (!State || !Self) { SC_EXIT(RuntimeExit, "USurvivalComponent::TickSurvival", "State_Self"); return; }
     USpecialStatusComponent* Status = GetStatus();
 
     UpdateBodyWater();
@@ -116,9 +117,9 @@ bool USurvivalComponent::BeginEat(int32 Slot, bool bInRequireActiveHotbar)
 {
     UInventoryComponent* Inv = GetInv();
     UCharacterStateComponent* State = GetState();
-    if (bEating || !Inv || !State || !Inv->Slots.IsValidIndex(Slot) || Inv->Slots[Slot].IsEmpty()) return false;
-    if (!FItemRegistry::Get(Inv->Slots[Slot].ItemId).bIsFood) return false;
-    if (State->Hunger >= UCharacterStateComponent::MaxHunger) return false;   // 飽足已滿不能再吃
+    if (bEating || !Inv || !State || !Inv->Slots.IsValidIndex(Slot) || Inv->Slots[Slot].IsEmpty()) { SC_EXIT(RuntimeExit, "USurvivalComponent::BeginEat", "bEating_Inv_State_Inv_Slots_IsValidIndex_Slot_Inv_Slots_"); return false; }
+    if (!FItemRegistry::Get(Inv->Slots[Slot].ItemId).bIsFood) { SC_EXIT(RuntimeExit, "USurvivalComponent::BeginEat", "FItemRegistry_Get_Inv_Slots_Slot_ItemId_bIsFood"); return false; }
+    if (State->Hunger >= UCharacterStateComponent::MaxHunger) { SC_EXIT(RuntimeExit, "USurvivalComponent::BeginEat", "State_Hunger_UCharacterStateComponent_MaxHunger"); return false; }
     bEating = true; EatTimer = EatSeconds; EatSlot = Slot; bRequireActiveHotbar = bInRequireActiveHotbar;
     return true;
 }
@@ -131,15 +132,15 @@ void USurvivalComponent::CancelEat(const TCHAR* Why)
 
 void USurvivalComponent::TickEat(float DeltaTime)
 {
-    if (!bEating) return;
+    if (!bEating) { SC_EXIT(RuntimeExit, "USurvivalComponent::TickEat", "bEating"); return; }
     UInventoryComponent* Inv = GetInv();
     // 中斷條件【我補的，待確認】：死亡、（玩家）換了手持物、食物沒了、被行動封鎖（暈眩、結凍等）
     const bool bSlotOk = Inv && Inv->Slots.IsValidIndex(EatSlot) && !Inv->Slots[EatSlot].IsEmpty()
         && FItemRegistry::Get(Inv->Slots[EatSlot].ItemId).bIsFood
         && (!bRequireActiveHotbar || Inv->ActiveHotbarIndex == EatSlot);
-    if (!Self || !Self->IsAlive() || !bSlotOk) { CancelEat(TEXT("吃到一半被打斷")); return; }
+    if (!Self || !Self->IsAlive() || !bSlotOk) { SC_EXIT(RuntimeExit, "USurvivalComponent::TickEat", "Self_Self_IsAlive_bSlotOk"); CancelEat(TEXT("吃到一半被打斷")); return; }
     if (USpecialStatusComponent* St = GetStatus())
-        if (St->bIsImmobilized) { CancelEat(TEXT("吃到一半被打斷")); return; }
+        if (St->bIsImmobilized) { SC_EXIT(RuntimeExit, "USurvivalComponent::TickEat", "St_bIsImmobilized"); CancelEat(TEXT("吃到一半被打斷")); return; }
     EatTimer -= DeltaTime;
     if (EatTimer <= 0.f) FinishEat();
 }
@@ -150,9 +151,9 @@ void USurvivalComponent::FinishEat()
     bEating = false; EatTimer = 0.f; EatSlot = -1;
     UInventoryComponent* Inv = GetInv();
     UCharacterStateComponent* State = GetState();
-    if (!Inv || !State || !Self || !Inv->Slots.IsValidIndex(Idx) || Inv->Slots[Idx].IsEmpty()) return;
+    if (!Inv || !State || !Self || !Inv->Slots.IsValidIndex(Idx) || Inv->Slots[Idx].IsEmpty()) { SC_EXIT(RuntimeExit, "USurvivalComponent::FinishEat", "Inv_State_Self_Inv_Slots_IsValidIndex_Idx_Inv_Slots_Idx_"); return; }
     const FItemData FoodData = FItemRegistry::Get(Inv->Slots[Idx].ItemId);
-    if (!FoodData.bIsFood) return;
+    if (!FoodData.bIsFood) { SC_EXIT(RuntimeExit, "USurvivalComponent::FinishEat", "FoodData_bIsFood"); return; }
     Inv->Consume(Idx, 1);
     // 順序：先恢復飽足並解除飢餓，附帶回血才結算（飢餓期間回血無效；我補的，待確認）
     State->RestoreHunger(FoodData.FoodSatiety);
@@ -170,13 +171,13 @@ void USurvivalComponent::FinishEat()
 int32 USurvivalComponent::FindFoodSlot(bool bWantDrink) const
 {
     const UInventoryComponent* Inv = GetInv();
-    if (!Inv) return -1;
+    if (!Inv) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindFoodSlot", "Inv"); return -1; }
     for (int32 i = 0; i < Inv->Slots.Num(); ++i)
     {
-        if (Inv->Slots[i].IsEmpty()) continue;
+        if (Inv->Slots[i].IsEmpty()) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindFoodSlot", "Inv_Slots_i_IsEmpty"); continue; }
         const FItemData& D = FItemRegistry::Get(Inv->Slots[i].ItemId);
-        if (!D.bIsFood) continue;
-        if (bWantDrink ? D.FoodThirst > 0.f : D.FoodSatiety > 0.f) return i;
+        if (!D.bIsFood) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindFoodSlot", "D_bIsFood"); continue; }
+        if (bWantDrink ? D.FoodThirst > 0.f : D.FoodSatiety > 0.f) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindFoodSlot", "bWantDrink_D_FoodThirst_0_f_D_FoodSatiety_0_f"); return i; }
     }
     return -1;
 }
@@ -190,7 +191,7 @@ void USurvivalComponent::DrinkTick(float DeltaTime)
 bool USurvivalComponent::FindWaterWithin(int32 ReachTiles, int32 Stride, FIntVector& OutWater) const
 {
     FTileWorld3D* TW = GetTW();
-    if (!TW || !Self) return false;
+    if (!TW || !Self) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindWaterWithin", "TW_Self"); return false; }
     const FGridPos P = Self->GetPosition();
     int32 BestD = TNumericLimits<int32>::Max();
     // 垂直：往上 1 格到往下 3 格（UE5 的 Y 往下增加；池塘水面通常比腳邊地面低 1～3 格）；水平 ReachTiles 內
@@ -199,7 +200,7 @@ bool USurvivalComponent::FindWaterWithin(int32 ReachTiles, int32 Stride, FIntVec
         for (int32 dx = -ReachTiles; dx <= ReachTiles; dx += Stride)
             for (int32 dz = -ReachTiles; dz <= ReachTiles; dz += Stride)
             {
-                if (!FMaterialRegistry::IsWater(TW->GetTile(P.X + dx, P.Y + dy, P.Z + dz))) continue;
+                if (!FMaterialRegistry::IsWater(TW->GetTile(P.X + dx, P.Y + dy, P.Z + dz))) { SC_EXIT(RuntimeExit, "USurvivalComponent::FindWaterWithin", "FMaterialRegistry_IsWater_TW_GetTile_P_X_dx_P_Y_dy_P_Z_d"); continue; }
                 const int32 D = dx * dx + dz * dz;
                 if (D < BestD) { BestD = D; OutWater = FIntVector(P.X + dx, P.Y + dy, P.Z + dz); }
             }

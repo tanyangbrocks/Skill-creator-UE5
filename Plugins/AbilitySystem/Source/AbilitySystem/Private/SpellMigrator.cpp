@@ -1,4 +1,5 @@
 #include "SpellMigrator.h"
+#include "DiagLog.h"
 #include "SpellSlotSync.h"
 #include "TotemLibrary.h"
 #include "AbilityPointCalculator.h"
@@ -35,21 +36,23 @@ namespace
                                            FName(TEXT("<=")), FName(TEXT(">")), FName(TEXT(">=")) };
         if (C.Type == EConditionType::Compare)
         {
-            if (!Ops.Contains(C.Op)) { Err = FString::Printf(TEXT("比較運算子「%s」不支援"), *C.Op.ToString()); return INDEX_NONE; }
+            if (!Ops.Contains(C.Op)) { SC_EXIT(SpellExit, "檔案", "Ops_Contains_C_Op"); Err = FString::Printf(TEXT("比較運算子「%s」不支援"), *C.Op.ToString()); return INDEX_NONE; }
             const int32 I = E.Add(FName(TEXT("cmp")));
             MigFillNumber(E, I, TEXT("left"), C.Left);
             E.SetText(I, FName(TEXT("op")), C.Op);
             MigFillNumber(E, I, TEXT("right"), C.Right);
+            SC_EXIT(SpellExit, "檔案", "C_Type_EConditionType_Compare");
             return I;
         }
         if (C.Type == EConditionType::VarBool)
         {
-            if (C.BoolVar.IsNone()) { Err = TEXT("布林條件沒有變數名稱"); return INDEX_NONE; }
+            if (C.BoolVar.IsNone()) { SC_EXIT(SpellExit, "檔案", "C_BoolVar_IsNone"); Err = TEXT("布林條件沒有變數名稱"); return INDEX_NONE; }
             const int32 I = E.Add(FName(TEXT("cmp")));
             FNumRef L; L.Var = C.BoolVar;
             MigFillNumber(E, I, TEXT("left"), L);
             E.SetText(I, FName(TEXT("op")), FName(TEXT("!=")));
             E.SetNumber(I, FName(TEXT("right")), 0.f);
+            SC_EXIT(SpellExit, "檔案", "C_Type_EConditionType_VarBool");
             return I;
         }
         Err = TEXT("「圖騰命中／完成／落空」條件尚未支援（等呼叫刻印與事件設計）");
@@ -58,17 +61,17 @@ namespace
 
     int32 MigCondNode(FEngraveExpr& E, const FCondExpr& X, int32 Idx, FString& Err)
     {
-        if (!X.Nodes.IsValidIndex(Idx)) { Err = TEXT("條件運算式有無效的節點"); return INDEX_NONE; }
+        if (!X.Nodes.IsValidIndex(Idx)) { SC_EXIT(SpellExit, "檔案", "X_Nodes_IsValidIndex_Idx"); Err = TEXT("條件運算式有無效的節點"); return INDEX_NONE; }
         const FCondExprNode& N = X.Nodes[Idx];
         switch (N.Kind)
         {
         case CondExprKind::Leaf:
-            if (N.Pre.Num() > 0 || N.PreCode.Num() > 0) { Err = TEXT("條件葉節點帶有前置運算，尚未支援"); return INDEX_NONE; }
+            if (N.Pre.Num() > 0 || N.PreCode.Num() > 0) { SC_EXIT(SpellExit, "檔案", "N_Pre_Num_0_N_PreCode_Num_0"); Err = TEXT("條件葉節點帶有前置運算，尚未支援"); return INDEX_NONE; }
             return MigLeaf(E, N.Leaf, Err);
         case CondExprKind::Not:
         {
             const int32 A = MigCondNode(E, X, N.A, Err);
-            if (A == INDEX_NONE) return INDEX_NONE;
+            if (A == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "A_INDEX_NONE", TEXT("")); return INDEX_NONE; }
             const int32 I = E.Add(FName(TEXT("not")));
             E.SetChild(I, FName(TEXT("a")), A);
             return I;
@@ -77,9 +80,9 @@ namespace
         case CondExprKind::Or:
         {
             const int32 A = MigCondNode(E, X, N.A, Err);
-            if (A == INDEX_NONE) return INDEX_NONE;
+            if (A == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "A_INDEX_NONE", TEXT("")); return INDEX_NONE; }
             const int32 B = MigCondNode(E, X, N.B, Err);
-            if (B == INDEX_NONE) return INDEX_NONE;
+            if (B == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "B_INDEX_NONE", TEXT("")); return INDEX_NONE; }
             const int32 I = E.Add(FName(N.Kind == CondExprKind::And ? TEXT("and") : TEXT("or")));
             E.SetChild(I, FName(TEXT("a")), A);
             E.SetChild(I, FName(TEXT("b")), B);
@@ -104,13 +107,13 @@ namespace
         else
         {
             const FConditionArgs* C = MigArgs<FConditionArgs>(B, TEXT("cond"));
-            if (!C) { Err = TEXT("積木沒有條件"); return false; }
+            if (!C) { SC_EXIT(SpellExit, "檔案", "C"); Err = TEXT("積木沒有條件"); return false; }
             Root = MigLeaf(E, *C, Err);
         }
-        if (Root == INDEX_NONE) return false;
+        if (Root == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Root_INDEX_NONE", TEXT("")); return false; }
         E.Root = Root;
         const TArray<FEngraveIssue> Issues = FEngraveValidator::Validate(E, ESlotType::Condition);
-        if (Issues.Num() > 0) { Err = Issues[0].Message; return false; }
+        if (Issues.Num() > 0) { SC_EXIT(SpellExit, "檔案", "Issues_Num_0"); Err = Issues[0].Message; return false; }
         Out = E;
         return true;
     }
@@ -135,7 +138,7 @@ namespace
         case EBlockType::Wait:
         {
             const FWaitArgs* A = MigArgs<FWaitArgs>(B);
-            if (!A) { Err = TEXT("等待積木沒有參數"); return false; }
+            if (!A) { SC_EXIT(SpellExit, "檔案", "A"); Err = TEXT("等待積木沒有參數"); return false; }
             I = E.Add(FName(TEXT("wait")));
             MigFillNumber(E, I, TEXT("seconds"), A->Duration);
             break;
@@ -143,8 +146,8 @@ namespace
         case EBlockType::SetVar:
         {
             const FSetVarArgs* A = MigArgs<FSetVarArgs>(B);
-            if (!A || A->VarName.IsNone()) { Err = TEXT("設定變數積木沒有變數名稱"); return false; }
-            if (A->bGlobal) { Err = TEXT("全域變數尚未支援"); return false; }
+            if (!A || A->VarName.IsNone()) { SC_EXIT(SpellExit, "檔案", "A_A_VarName_IsNone"); Err = TEXT("設定變數積木沒有變數名稱"); return false; }
+            if (A->bGlobal) { SC_EXIT(SpellExit, "檔案", "A_bGlobal"); Err = TEXT("全域變數尚未支援"); return false; }
             I = E.Add(FName(TEXT("set_var")));
             E.SetText(I, FName(TEXT("name")), A->VarName);
             MigFillNumber(E, I, TEXT("value"), A->Value);
@@ -154,7 +157,7 @@ namespace
         case EBlockType::BroadcastAndWait:
         {
             const FBroadcastArgs* A = MigArgs<FBroadcastArgs>(B);
-            if (!A || A->SignalName.IsNone()) { Err = TEXT("廣播積木沒有訊號名稱"); return false; }
+            if (!A || A->SignalName.IsNone()) { SC_EXIT(SpellExit, "檔案", "A_A_SignalName_IsNone"); Err = TEXT("廣播積木沒有訊號名稱"); return false; }
             I = E.Add(FName(TEXT("broadcast")));
             E.SetText(I, FName(TEXT("signal")), A->SignalName);
             break;
@@ -163,7 +166,7 @@ namespace
         case EBlockType::Rollback:
         {
             const FSnapshotArgs* A = MigArgs<FSnapshotArgs>(B);
-            if (!A) { Err = TEXT("錨點積木沒有參數"); return false; }
+            if (!A) { SC_EXIT(SpellExit, "檔案", "A"); Err = TEXT("錨點積木沒有參數"); return false; }
             I = E.Add(FName(B.Type == EBlockType::Anchor ? TEXT("anchor") : TEXT("rollback")));
             MigFillNumber(E, I, TEXT("radius"), A->Radius);
             break;
@@ -174,7 +177,7 @@ namespace
         case EBlockType::ApplyStatus:
         {
             const FApplyGasEffectArgs* A = MigArgs<FApplyGasEffectArgs>(B);
-            if (!A || A->StatusTagLeaf.IsNone()) { Err = TEXT("施加狀態積木沒有狀態名稱"); return false; }
+            if (!A || A->StatusTagLeaf.IsNone()) { SC_EXIT(SpellExit, "檔案", "A_A_StatusTagLeaf_IsNone"); Err = TEXT("施加狀態積木沒有狀態名稱"); return false; }
             I = E.Add(FName(TEXT("apply_status")));
             E.SetText(I, FName(TEXT("status")), A->StatusTagLeaf);
             E.SetNumber(I, FName(TEXT("level")), A->Level);
@@ -187,26 +190,26 @@ namespace
         }
         E.Root = I;
         const TArray<FEngraveIssue> Issues = FEngraveValidator::ValidateAction(E);
-        if (Issues.Num() > 0) { Err = Issues[0].Message; return false; }
+        if (Issues.Num() > 0) { SC_EXIT(SpellExit, "檔案", "Issues_Num_0"); Err = Issues[0].Message; return false; }
         return true;
     }
 
     const TCHAR* MigRemovedName(FName Id)
     {
-        if (Id == TEXT("blue_condition_trigger")) return TEXT("條件觸發");
-        if (Id == TEXT("orange_prop_change"))     return TEXT("性質改造");
-        if (Id == TEXT("yellow_use_condition"))   return TEXT("使用條件（現為結構圖騰，需手動重加）");
-        if (Id == TEXT("purple_bullet_ctrl"))     return TEXT("子彈操控（現為流程刻印，需手動重加）");
-        if (Id == TEXT("purple_fps"))             return TEXT("第一人稱射擊（現為流程刻印，需手動重加）");
-        if (Id == TEXT("purple_discover"))        return TEXT("選擇型效果（現為結構圖騰，需手動重加）");
-        if (Id == TEXT("white_multi_hit"))        return TEXT("連續傷害（現為選單刻印，需手動重加）");
-        if (Id == TEXT("red_ability_seal"))       return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）");
-        if (Id == TEXT("red_effect_steal"))       return TEXT("效果劫奪（已移除）");
-        if (Id == TEXT("red_ability_steal"))      return TEXT("能力奪取（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
-        if (Id == TEXT("red_ability_copy"))       return TEXT("能力複製（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）");
-        if (Id == TEXT("orange_reflect_atk"))     return TEXT("反射攻擊（已搬到綠色〔反射攻擊〕並接上執行端，需手動重加並選反射對象）");
-        if (Id == TEXT("green_evasion"))          return TEXT("閃避強化（已移除；要提高閃避請用〔臨時強化〕）");
-        if (Id == TEXT("green_hot"))              return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）");
+        if (Id == TEXT("blue_condition_trigger")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_blue_condition_trigger", TEXT("")); return TEXT("條件觸發"); }
+        if (Id == TEXT("orange_prop_change")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_orange_prop_change", TEXT("")); return TEXT("性質改造"); }
+        if (Id == TEXT("yellow_use_condition")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_yellow_use_condition", TEXT("")); return TEXT("使用條件（現為結構圖騰，需手動重加）"); }
+        if (Id == TEXT("purple_bullet_ctrl")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_purple_bullet_ctrl", TEXT("")); return TEXT("子彈操控（現為流程刻印，需手動重加）"); }
+        if (Id == TEXT("purple_fps")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_purple_fps", TEXT("")); return TEXT("第一人稱射擊（現為流程刻印，需手動重加）"); }
+        if (Id == TEXT("purple_discover")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_purple_discover", TEXT("")); return TEXT("選擇型效果（現為結構圖騰，需手動重加）"); }
+        if (Id == TEXT("white_multi_hit")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_white_multi_hit", TEXT("")); return TEXT("連續傷害（現為選單刻印，需手動重加）"); }
+        if (Id == TEXT("red_ability_seal")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_red_ability_seal", TEXT("")); return TEXT("能力封印（已拿掉：已有「封技」「能量封印」異常狀態）"); }
+        if (Id == TEXT("red_effect_steal")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_red_effect_steal", TEXT("")); return TEXT("效果劫奪（已移除）"); }
+        if (Id == TEXT("red_ability_steal")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_red_ability_steal", TEXT("")); return TEXT("能力奪取（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）"); }
+        if (Id == TEXT("red_ability_copy")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_red_ability_copy", TEXT("")); return TEXT("能力複製（現為多參數刻印〔技能（奪取／複製）〕，需手動重加並選方式）"); }
+        if (Id == TEXT("orange_reflect_atk")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_orange_reflect_atk", TEXT("")); return TEXT("反射攻擊（已搬到綠色〔反射攻擊〕並接上執行端，需手動重加並選反射對象）"); }
+        if (Id == TEXT("green_evasion")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_green_evasion", TEXT("")); return TEXT("閃避強化（已移除；要提高閃避請用〔臨時強化〕）"); }
+        if (Id == TEXT("green_hot")) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Id_TEXT_green_hot", TEXT("")); return TEXT("持續回復（已併入〔回復〕刻印的「模式」，需手動重加）"); }
         return nullptr;
     }
 
@@ -219,28 +222,28 @@ namespace
             { FName(TEXT("red_fear")), FName(TEXT("Fear")) },         { FName(TEXT("red_paralyze")), FName(TEXT("Paralysis")) },
             { FName(TEXT("orange_freeze")), FName(TEXT("Frozen")) },  { FName(TEXT("red_instakill")), FName(TEXT("InstantDeath")) },
             { FName(TEXT("orange_slow")), FName(TEXT("Slow")) } };   // 舊的〔減速〕刻印：改成〔附加狀態〕選單的減速
-        if (const FName* S = Status.Find(Id)) { OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
-        if (Id == TEXT("green_super_armor")) { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("SuperArmor")); return true; }   // 霸體、無敵歸〔附加增益〕（2026-12-28）
-        if (Id == TEXT("green_invincible"))  { OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("Invincible")); return true; }
+        if (const FName* S = Status.Find(Id)) { SC_EXIT(SpellExit, "檔案", "const_FName_S_Status_Find_Id"); OutId = FName(TEXT("attach_status")); OutOption = *S; return true; }
+        if (Id == TEXT("green_super_armor")) { SC_EXIT(SpellExit, "檔案", "Id_TEXT_green_super_armor"); OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("SuperArmor")); return true; }
+        if (Id == TEXT("green_invincible")) { SC_EXIT(SpellExit, "檔案", "Id_TEXT_green_invincible"); OutId = FName(TEXT("attach_buff")); OutOption = FName(TEXT("Invincible")); return true; }
         const FString Str = Id.ToString();
         if (Str.StartsWith(TEXT("elem_")))
         {
             const FName Opt(*Str.RightChop(5));
-            if (FNodeContentLowering::ElementOptions().Contains(Opt)) { OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
+            if (FNodeContentLowering::ElementOptions().Contains(Opt)) { SC_EXIT(SpellExit, "檔案", "FNodeContentLowering_ElementOptions_Contains_Opt"); OutId = FName(TEXT("attach_element")); OutOption = Opt; return true; }
         }
         for (const TCHAR* Prefix : { TEXT("blue_declare_window_"), TEXT("yellow_chant_") })
         {
-            if (!Str.StartsWith(Prefix)) continue;
+            if (!Str.StartsWith(Prefix)) { SC_EXIT(SpellExit, "檔案", "Str_StartsWith_Prefix"); continue; }
             const FString P(Prefix);
             const FName Opt(*Str.RightChop(P.Len()));
             const FName Merged(*P.LeftChop(1));
             const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Merged);
-            if (Opts.Contains(Opt)) { OutId = Merged; OutOption = Opt; return true; }
+            if (Opts.Contains(Opt)) { SC_EXIT(SpellExit, "檔案", "Opts_Contains_Opt"); OutId = Merged; OutOption = Opt; return true; }
         }
         if (Str.StartsWith(TEXT("law_")))
         {
             const FName Opt(*Str.RightChop(4));
-            if (FNodeContentLowering::LawOptions().Contains(Opt)) { OutId = FName(TEXT("attach_law")); OutOption = Opt; return true; }
+            if (FNodeContentLowering::LawOptions().Contains(Opt)) { SC_EXIT(SpellExit, "檔案", "FNodeContentLowering_LawOptions_Contains_Opt"); OutId = FName(TEXT("attach_law")); OutOption = Opt; return true; }
         }
         return false;
     }
@@ -276,11 +279,13 @@ namespace
             if (const TCHAR* Removed = MigRemovedName(E.EngraveId))
             {
                 Note(EMigrationNoteKind::Dropped, FString::Printf(TEXT("丟棄刻印「%s」（%s）"), *E.EngraveId.ToString(), Removed));
+                SC_EXIT(SpellExit, "檔案", "const_TCHAR_Removed_MigRemovedName_E_EngraveId");
                 return false;
             }
             if (!FTotemLibrary::FindEngraving(E.EngraveId))
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("找不到刻印「%s」"), *E.EngraveId.ToString()));
+                SC_EXIT(SpellExit, "檔案", "FTotemLibrary_FindEngraving_E_EngraveId");
                 return false;
             }
             FName NewId, Opt;
@@ -301,7 +306,7 @@ namespace
 
         int32 NewExec(FMigChain& C)
         {
-            if (C.Exec != INDEX_NONE) return C.Exec;
+            if (C.Exec != INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "C_Exec_INDEX_NONE", TEXT("")); return C.Exec; }
             const int32 X = R.Graph.AddStructure(EStructureKind::Execute);
             Attach(C, X);
             C.Exec = X;
@@ -321,31 +326,33 @@ namespace
             if (bTop)
             {
                 const int32 K = TopTotemIndex++;
-                if (Slots.IsValidIndex(K) && Slots[K].TotemId == A.TotemId) return &Slots[K];
+                if (Slots.IsValidIndex(K) && Slots[K].TotemId == A.TotemId) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "Slots_IsValidIndex_K_Slots_K_TotemId_A_TotemId", TEXT("")); return &Slots[K]; }
             }
             for (const FSpellSlot& S : Slots)
-                if (S.TotemId == A.TotemId) return &S;
+                if (S.TotemId == A.TotemId) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "S_TotemId_A_TotemId", TEXT("")); return &S; }
             return nullptr;
         }
 
         void HandleTotem(const FBlockNode& B, FMigChain& C, bool bTop)
         {
             const FTotemBlockArgs* A = MigArgs<FTotemBlockArgs>(B);
-            if (!A || A->TotemId.IsNone()) return;   // 舊版也是不做事
+            if (!A || A->TotemId.IsNone()) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "A_A_TotemId_IsNone", TEXT("")); return; }
             const FSpellSlot* S = ResolveSlot(*A, bTop);
             if (!S)
             {
                 Note(EMigrationNoteKind::Dropped, FString::Printf(TEXT("圖騰「%s」沒有對應插槽（舊版也不會執行），已略過"), *A->TotemId.ToString()));
+                SC_EXIT(SpellExit, "檔案", "S");
                 return;
             }
             FName ActId;
             for (const FEngraveData& E : S->LocalEngravings)
-                if (E.Category == EEngraveCategory::Action) { ActId = E.EngraveId; break; }
+                if (E.Category == EEngraveCategory::Action) { SC_EXIT(SpellExit, "檔案", "E_Category_EEngraveCategory_Action"); ActId = E.EngraveId; break; }
             if (ActId.IsNone())
                 if (const FName* D = FTotemLibrary::DefaultActionEngraveId().Find(S->TotemId)) ActId = *D;
             if (ActId.IsNone())
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("圖騰「%s」沒有對應的動作刻印（自訂圖騰尚未支援）"), *S->TotemId.ToString()));
+                SC_EXIT(SpellExit, "檔案", "ActId_IsNone");
                 return;
             }
             FActionEntry Act;
@@ -360,6 +367,7 @@ namespace
                     {
                         Act.MergedId = FName(Fam);
                         Act.Option = FName(*IdStr.RightChop(Prefix.Len()));
+                        SC_EXIT(SpellExit, "檔案", "IdStr_StartsWith_Prefix");
                         break;
                     }
                 }
@@ -368,7 +376,7 @@ namespace
             Act.ManaTypeKey = S->ManaTypeKey;
             for (const FEngraveData& E : S->LocalEngravings)
             {
-                if (E.Category == EEngraveCategory::Action) continue;
+                if (E.Category == EEngraveCategory::Action) { SC_EXIT(SpellExit, "檔案", "E_Category_EEngraveCategory_Action"); continue; }
                 FModifierEntry M;
                 if (Modifier(E, M)) Act.Mods.Add(M);
             }
@@ -383,6 +391,7 @@ namespace
             if (!MigAction(B, Act, Err))
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("積木 #%d 無法遷移：%s"), (int32)B.Type, *Err));
+                SC_EXIT(SpellExit, "檔案", "MigAction_B_Act_Err");
                 return;
             }
             NewExec(C);
@@ -395,6 +404,7 @@ namespace
             if (!MigCond(B, Cond, Err))
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("「如果」的條件無法遷移：%s"), *Err));
+                SC_EXIT(SpellExit, "檔案", "MigCond_B_Cond_Err");
                 return;
             }
             const int32 X = NewStructure(C, EStructureKind::If);
@@ -409,12 +419,12 @@ namespace
         void HandleRepeatN(const FBlockNode& B, FMigChain& C)
         {
             const FRepeatPushArgs* A = MigArgs<FRepeatPushArgs>(B);
-            if (!A) { Note(EMigrationNoteKind::Unsupported, TEXT("「重複」積木沒有次數參數")); return; }
+            if (!A) { SC_EXIT(SpellExit, "檔案", "A"); Note(EMigrationNoteKind::Unsupported, TEXT("「重複」積木沒有次數參數")); return; }
             int32 N = 1;
             if (A->Count.Var.IsNone())
             {
                 N = FMath::RoundToInt(A->Count.Val);
-                if (N < 1) { Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("「重複」次數 %d 小於 1，無法遷移"), N)); return; }
+                if (N < 1) { SC_EXIT(SpellExit, "檔案", "N_1"); Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("「重複」次數 %d 小於 1，無法遷移"), N)); return; }
             }
             const int32 X = NewStructure(C, EStructureKind::Repeat);
             FGraphNode* Node = R.Graph.Find(X);
@@ -431,6 +441,7 @@ namespace
             if (!MigCond(B, Cond, Err))
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("「當…時重複」的條件無法遷移：%s"), *Err));
+                SC_EXIT(SpellExit, "檔案", "MigCond_B_Cond_Err");
                 return;
             }
             const int32 X = NewStructure(C, EStructureKind::Repeat);
@@ -443,7 +454,7 @@ namespace
         void HandleForEach(const FBlockNode& B, FMigChain& C)
         {
             const FQueryArgs* A = MigArgs<FQueryArgs>(B);
-            if (!A) { Note(EMigrationNoteKind::Unsupported, TEXT("「對附近每個」積木沒有參數")); return; }
+            if (!A) { SC_EXIT(SpellExit, "檔案", "A"); Note(EMigrationNoteKind::Unsupported, TEXT("「對附近每個」積木沒有參數")); return; }
             FEngraveExpr Radius;
             bool bHasRadius = false;
             if (!A->Radius.Var.IsNone())
@@ -495,6 +506,7 @@ namespace
             if (Arms.Num() < FSpellGraph::MinBranchArms || Arms.Num() > FSpellGraph::MaxBranchArms)
             {
                 Note(EMigrationNoteKind::Unsupported, FString::Printf(TEXT("分流有 %d 支，新模型只支援 %d～%d 支"), Arms.Num(), FSpellGraph::MinBranchArms, FSpellGraph::MaxBranchArms));
+                SC_EXIT(SpellExit, "檔案", "Arms_Num_FSpellGraph_MinBranchArms_Arms_Num_FSpellGraph_");
                 return;
             }
             const int32 X = NewStructure(C, EStructureKind::Branch);
@@ -511,7 +523,7 @@ namespace
         {
             for (const TUniquePtr<FBlockNode>& P : Blocks)
             {
-                if (!P) continue;
+                if (!P) { SC_EXIT(SpellExit, "檔案", "P"); continue; }
                 const FBlockNode& B = *P;
                 switch (B.Type)
                 {
@@ -554,7 +566,7 @@ namespace
     {
         for (const TUniquePtr<FBlockNode>& P : Blocks)
         {
-            if (!P) continue;
+            if (!P) { SC_EXIT(SpellExit, "檔案", "P"); continue; }
             switch (P->Type)
             {
             case EBlockType::SetActivationInstant:   Out = ESpellForm::Instant; return true;
@@ -562,9 +574,9 @@ namespace
             case EBlockType::SetActivationSustained: Out = ESpellForm::Passive; return true;
             default: break;
             }
-            if (MigFindActivation(P->ThenBranch, Out) || MigFindActivation(P->ElseBranch, Out) || MigFindActivation(P->LoopBody, Out)) return true;
+            if (MigFindActivation(P->ThenBranch, Out) || MigFindActivation(P->ElseBranch, Out) || MigFindActivation(P->LoopBody, Out)) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "MigFindActivation_P_ThenBranch_Out_MigFindActivation_P_E", TEXT("")); return true; }
             for (const TArray<TUniquePtr<FBlockNode>>& A : P->Arms)
-                if (MigFindActivation(A, Out)) return true;
+                if (MigFindActivation(A, Out)) { SC_DECISION_CHANGE(SpellExit, "SpellMigrator", false, "MigFindActivation_A_Out", TEXT("")); return true; }
         }
         return false;
     }
@@ -621,7 +633,7 @@ FMigrationResult FSpellMigrator::Migrate(const FSpellArray& Old)
     // ── 全域刻印 → 入口能量圖騰 ──
     for (const FEngraveData& E : Globals)
     {
-        if (E.Category == EEngraveCategory::Action) continue;   // 自動插入的動作標記，已由圖騰承接
+        if (E.Category == EEngraveCategory::Action) { SC_EXIT(SpellExit, "FSpellMigrator::Migrate", "E_Category_EEngraveCategory_Action"); continue; }
         FModifierEntry Mod;
         if (M.Modifier(E, Mod)) R.Contents.FindOrAdd(Energy).GlobalMods.Add(Mod);
     }

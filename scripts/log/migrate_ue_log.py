@@ -7,7 +7,7 @@ import re, os, sys, collections
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 LV = {'Log': 'Info', 'Display': 'Info', 'Warning': 'Warn', 'Error': 'Error', 'Verbose': 'Detail', 'VeryVerbose': 'Trace'}
 PAT = re.compile(r'UE_LOG\(\s*LogTemp\s*,\s*(\w+)\s*,\s*TEXT\(\s*"\[([A-Za-z0-9_]+)\]\s?')
-apply = '--apply' in sys.argv
+apply = '--apply' in sys.argv   # --unprefixed：沒有 [前綴] 的 UE_LOG 依檔名補前綴
 skip = set()
 if '--skip' in sys.argv:
     skip = set(sys.argv[sys.argv.index('--skip') + 1].split(','))
@@ -33,6 +33,17 @@ for r in ('Source', 'Plugins'):
             except: continue
             crlf = '\r\n' in t
             s = t.replace('\r\n', '\n')
+            if '--unprefixed' in sys.argv and f not in skip and module_has_core(p):
+                pre = re.sub(r'^[UAFE](?=[A-Z])', '', f[:-4])
+                s2 = re.sub(r'UE_LOG\(\s*LogTemp\s*,\s*(\w+)\s*,\s*TEXT\(\s*"(?!\[[A-Za-z0-9_]+\])', lambda m: 'SC_DIAG(%s, %s, TEXT("' % (pre, LV.get(m.group(1), 'Info')), s)
+                if s2 != s:
+                    s = s2
+                    if 'DiagLog.h' not in s:
+                        incs = list(re.finditer(r'^#include .*$', s, re.M))
+                        if incs: s = s[:incs[0].end()] + '\n#include "DiagLog.h"' + s[incs[0].end():]
+                    if apply: open(p, 'wb').write((s.replace('\n', '\r\n') if crlf else s).encode('utf-8'))
+                    changed[os.path.relpath(p, ROOT) + '（補前綴）'] = 1
+                    continue
             n_pref = len(PAT.findall(s)); n_all = len(re.findall(r'UE_LOG\(\s*LogTemp', s))
             unprefixed[p] += n_all - n_pref
             if n_pref == 0: continue

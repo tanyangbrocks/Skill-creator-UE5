@@ -1,4 +1,5 @@
 #include "Quest.h"
+#include "DiagLog.h"
 #include "Trade.h"
 #include "ItemRegistry.h"
 #include "WorldScale.h"
@@ -15,33 +16,33 @@ float Quest::RewardMult(int32 Tier)
 }
 int64 Quest::BountyVP(FName T)
 {
-    if (T == TEXT("melee"))  return 15;
-    if (T == TEXT("ranged")) return 25;
-    if (T == TEXT("patrol")) return 20;
-    if (T == TEXT("heavy"))  return 80;
+    if (T == TEXT("melee")) { SC_EXIT(CoreExit, "Quest::BountyVP", "T_TEXT_melee"); return 15; }
+    if (T == TEXT("ranged")) { SC_EXIT(CoreExit, "Quest::BountyVP", "T_TEXT_ranged"); return 25; }
+    if (T == TEXT("patrol")) { SC_EXIT(CoreExit, "Quest::BountyVP", "T_TEXT_patrol"); return 20; }
+    if (T == TEXT("heavy")) { SC_EXIT(CoreExit, "Quest::BountyVP", "T_TEXT_heavy"); return 80; }
     return 10;
 }
 FString Quest::TargetName(FName T)
 {
-    if (T == TEXT("melee"))  return TEXT("近戰魔獸");
-    if (T == TEXT("ranged")) return TEXT("遠程魔獸");
-    if (T == TEXT("patrol")) return TEXT("巡邏魔獸");
-    if (T == TEXT("heavy"))  return TEXT("重裝魔獸");
-    if (T == TEXT("Ore_Iron"))   return TEXT("鐵礦");
-    if (T == TEXT("Ore_Coal"))   return TEXT("煤礦");
-    if (T == TEXT("Ore_Copper")) return TEXT("銅礦");
-    if (T == TEXT("Stone_Cobble")) return TEXT("圓石");
-    if (T == TEXT("Wood"))       return TEXT("木頭");
+    if (T == TEXT("melee")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_melee"); return TEXT("近戰魔獸"); }
+    if (T == TEXT("ranged")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_ranged"); return TEXT("遠程魔獸"); }
+    if (T == TEXT("patrol")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_patrol"); return TEXT("巡邏魔獸"); }
+    if (T == TEXT("heavy")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_heavy"); return TEXT("重裝魔獸"); }
+    if (T == TEXT("Ore_Iron")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_Ore_Iron"); return TEXT("鐵礦"); }
+    if (T == TEXT("Ore_Coal")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_Ore_Coal"); return TEXT("煤礦"); }
+    if (T == TEXT("Ore_Copper")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_Ore_Copper"); return TEXT("銅礦"); }
+    if (T == TEXT("Stone_Cobble")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_Stone_Cobble"); return TEXT("圓石"); }
+    if (T == TEXT("Wood")) { SC_EXIT(CoreExit, "Quest::TargetName", "T_TEXT_Wood"); return TEXT("木頭"); }
     return T.ToString();
 }
 
 int64 Quest::GatherValueVP(FName M)
 {
-    if (M == TEXT("Ore_Iron"))   return 15;
-    if (M == TEXT("Ore_Coal"))   return 6;
-    if (M == TEXT("Ore_Copper")) return 8;
-    if (M == TEXT("Stone_Cobble")) return 2;
-    if (M == TEXT("Wood"))       return 3;
+    if (M == TEXT("Ore_Iron")) { SC_EXIT(CoreExit, "Quest::GatherValueVP", "M_TEXT_Ore_Iron"); return 15; }
+    if (M == TEXT("Ore_Coal")) { SC_EXIT(CoreExit, "Quest::GatherValueVP", "M_TEXT_Ore_Coal"); return 6; }
+    if (M == TEXT("Ore_Copper")) { SC_EXIT(CoreExit, "Quest::GatherValueVP", "M_TEXT_Ore_Copper"); return 8; }
+    if (M == TEXT("Stone_Cobble")) { SC_EXIT(CoreExit, "Quest::GatherValueVP", "M_TEXT_Stone_Cobble"); return 2; }
+    if (M == TEXT("Wood")) { SC_EXIT(CoreExit, "Quest::GatherValueVP", "M_TEXT_Wood"); return 3; }
     return 2;
 }
 
@@ -166,9 +167,9 @@ int32 Quest::ComputeRewardXp(const FQuestInstance& Q)
 
 bool Quest::ObjectiveDone(const FQuestInstance& Q, int32 I, TFunctionRef<int32(EItemId)> CountInBag)
 {
-    if (!Q.Objectives.IsValidIndex(I)) return false;
+    if (!Q.Objectives.IsValidIndex(I)) { SC_EXIT(CoreExit, "Quest::ObjectiveDone", "Q_Objectives_IsValidIndex_I"); return false; }
     const FQuestObjective& O = Q.Objectives[I];
-    if (O.Type == TEXT("Collect")) return CountInBag(O.Item) >= O.Count;
+    if (O.Type == TEXT("Collect")) { SC_EXIT(CoreExit, "Quest::ObjectiveDone", "O_Type_TEXT_Collect"); return CountInBag(O.Item) >= O.Count; }
     return Q.Progress.IsValidIndex(I) && Q.Progress[I] >= O.Count;
 }
 
@@ -221,7 +222,7 @@ FString Quest::Serialize(const FQuestInstance& Q)
 bool Quest::Deserialize(const FString& S, FQuestInstance& Out)
 {
     TArray<FString> F; S.ParseIntoArray(F, TEXT("|"), false);
-    if (F.Num() < 14) return false;
+    if (F.Num() < 14) { SC_EXIT(CoreExit, "Quest::Deserialize", "F_Num_14"); return false; }
     Out = FQuestInstance();
     Out.Id = FName(*F[0]); Out.GiverId = FName(*F[1]); Out.Title = F[2];
     Out.Tier = FCString::Atoi(*F[3]); Out.State = static_cast<EQuestState>(FCString::Atoi(*F[4]));
@@ -232,7 +233,7 @@ bool Quest::Deserialize(const FString& S, FQuestInstance& Out)
     for (const FString& OS : Os)
     {
         TArray<FString> P; OS.ParseIntoArray(P, TEXT(","), false);
-        if (P.Num() < 5) return false;
+        if (P.Num() < 5) { SC_EXIT(CoreExit, "Quest::Deserialize", "P_Num_5"); return false; }
         FQuestObjective O; O.Type = FName(*P[0]); O.Item = static_cast<EItemId>(FCString::Atoi(*P[1])); O.Target = FName(*P[2]); O.Count = FCString::Atoi(*P[3]);
         if (P.Num() >= 8) O.Pos = FIntVector(FCString::Atoi(*P[5]), FCString::Atoi(*P[6]), FCString::Atoi(*P[7]));
         Out.Objectives.Add(O); Out.Progress.Add(FCString::Atoi(*P[4]));

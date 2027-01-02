@@ -1,4 +1,5 @@
 #include "SpellHost.h"
+#include "DiagLog.h"
 #include "ICombatant.h"
 #include "ActionBus.h"
 #include "AbilitySystemComponent.h"
@@ -29,7 +30,7 @@ void SpellHost::BindStatus(FExecutionContext& Ctx, const FSpellHostEnv& Env, UOb
         if (BuffFactory::IsBuff(TagLeaf))
         {
             ISpellCasterHost* BHost = EnvCopy.GetHost();
-            if (!BHost) return;
+            if (!BHost) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "BHost"); return; }
             ICombatant& Me = BHost->HostCombatant();
             ICombatant* Who = &Me;
             if (EntityId >= 0)
@@ -38,13 +39,14 @@ void SpellHost::BindStatus(FExecutionContext& Ctx, const FSpellHostEnv& Env, UOb
                 UWorld* BW = EnvCopy.World.Get();
                 if (UCombatantRegistrySubsystem* BReg = BW ? BW->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
                     for (ICombatant* C : BReg->GetAllAlive())
-                        if (C && C->AsElementalTarget() && C->AsElementalTarget()->GetEntityId() == EntityId) { Who = C; break; }
+                        if (C && C->AsElementalTarget() && C->AsElementalTarget()->GetEntityId() == EntityId) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "C_C_AsElementalTarget_C_AsElementalTarget_GetEntityId_En"); Who = C; break; }
             }
             if (Who) BuffFactory::ApplyTo(*Who, &Me, TagLeaf, BuffFactory::DurationFromLevel(Level));
+            SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "BuffFactory_IsBuff_TagLeaf");
             return;
         }
         UGasEffectRegistry* Reg = WeakReg.Get();
-        if (!Reg) return;
+        if (!Reg) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "Reg"); return; }
 
         UAbilitySystemComponent* TargetASC = nullptr;
         if (EntityId < 0)
@@ -54,13 +56,13 @@ void SpellHost::BindStatus(FExecutionContext& Ctx, const FSpellHostEnv& Env, UOb
             if (Host) TargetASC = Host->HostAbilitySystem();
         }
         // EntityId >= 0 (ForEach entity) — TODO: GAS-5.5 when ICombatant gets GetEntityId()
-        if (!TargetASC) return;
+        if (!TargetASC) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "TargetASC"); return; }
 
         // GAS-6: check C++ application conditions before looking up the class
-        if (!Reg->CanApply(TagLeaf, *TargetASC)) return;
+        if (!Reg->CanApply(TagLeaf, *TargetASC)) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "Reg_CanApply_TagLeaf_TargetASC"); return; }
 
         TSubclassOf<UGameplayEffect> GEClass = Reg->Find(TagLeaf);
-        if (!GEClass) return;
+        if (!GEClass) { SC_EXIT(RuntimeExit, "SpellHost::BindStatus", "GEClass"); return; }
 
         FGameplayEffectContextHandle EffCtx = TargetASC->MakeEffectContext();
         TargetASC->ApplyGameplayEffectToSelf(GEClass.GetDefaultObject(), Level, EffCtx);

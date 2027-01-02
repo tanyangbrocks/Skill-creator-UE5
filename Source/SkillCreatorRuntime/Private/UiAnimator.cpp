@@ -21,7 +21,7 @@ float FUiAnimator::Duration(EUiAnimKind Kind)
 
 void FUiAnimator::Play(UWidget* W, UWidget* OwnerW, bool bShow, EUiAnimKind Kind, FVector2D SlideOffset)
 {
-    if (!W) return;
+    if (!W) { SC_EXIT(RuntimeExit, "FUiAnimator::Play", "W"); return; }
     if (!OwnerW) OwnerW = W;
     FItem It;
     It.W = W; It.Owner = OwnerW; It.Kind = Kind; It.bShow = bShow; It.Dur = Duration(Kind);
@@ -49,7 +49,7 @@ void FUiAnimator::Play(UWidget* W, UWidget* OwnerW, bool bShow, EUiAnimKind Kind
     }
     else
     {
-        if (!bWasVisible) return;
+        if (!bWasVisible) { SC_EXIT(RuntimeExit, "FUiAnimator::Play", "bWasVisible"); return; }
         It.ToTrans   = (Kind == EUiAnimKind::Slide) ? SlideOffset : FVector2D::ZeroVector;
         It.ToScale   = (Kind == EUiAnimKind::Pop) ? 0.8f : 1.f;
         It.ToOpacity = (Kind == EUiAnimKind::Slide) ? 1.f : 0.f;
@@ -60,7 +60,7 @@ void FUiAnimator::Play(UWidget* W, UWidget* OwnerW, bool bShow, EUiAnimKind Kind
 void FUiAnimator::SnapClose(UWidget* W, UWidget* OwnerW)
 {
     if (!OwnerW) OwnerW = W;
-    if (!OwnerW) return;
+    if (!OwnerW) { SC_EXIT(RuntimeExit, "FUiAnimator::SnapClose", "OwnerW"); return; }
     Items.RemoveAll([OwnerW](const FItem& I) { return I.Owner.Get() == OwnerW; });
     if (W)
     {
@@ -77,7 +77,7 @@ void FUiAnimator::Tick(float Dt)
     {
         FItem& It = Items[i];
         UWidget* W = It.W.Get();
-        if (!W) { Items.RemoveAt(i); continue; }
+        if (!W) { SC_EXIT(RuntimeExit, "FUiAnimator::Tick", "W"); Items.RemoveAt(i); continue; }
         It.T += Dt;
         const float A = EaseOut(It.T / FMath::Max(0.01f, It.Dur));
         const float Lin = FMath::Clamp(It.T / FMath::Max(0.01f, It.Dur), 0.f, 1.f);
@@ -106,7 +106,7 @@ bool FUiAnimator::IsClosing(const UWidget* W) const
 
 bool FUiAnimator::IsOpen(const UWidget* W) const
 {
-    if (!W) return false;
+    if (!W) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "W"); return false; }
     const ESlateVisibility V = W->GetVisibility();
     return (V == ESlateVisibility::Visible || V == ESlateVisibility::SelfHitTestInvisible || V == ESlateVisibility::HitTestInvisible) && !IsClosing(W);
 }
@@ -116,9 +116,9 @@ namespace UiPop
 {
     static UWidget* MainPanelOf(UUserWidget* W)
     {
-        if (!W || !W->WidgetTree) return nullptr;
+        if (!W || !W->WidgetTree) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "W_W_WidgetTree"); return nullptr; }
         UCanvasPanel* Root = Cast<UCanvasPanel>(W->WidgetTree->RootWidget);
-        if (Root && Root->GetChildrenCount() > 0) return Root->GetChildAt(0);
+        if (Root && Root->GetChildrenCount() > 0) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "Root_Root_GetChildrenCount_0"); return Root->GetChildAt(0); }
         return W->WidgetTree->RootWidget;   // 沒有 canvas 就補間整個根
     }
 
@@ -132,7 +132,7 @@ namespace UiPop
     {
         TWeakObjectPtr<UUserWidget> Weak(W);
         UWidget* P = MainPanelOf(W);
-        if (!P) { if (!bShow) W->RemoveFromParent(); return; }
+        if (!P) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "P"); if (!bShow) W->RemoveFromParent(); return; }
         P->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
         const float From = bShow ? 0.f : 1.f, To = bShow ? 1.f : 0.f;
         float T = 0.f;
@@ -140,7 +140,7 @@ namespace UiPop
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak, bShow, From, To, T, Dur](float Dt) mutable
         {
             UUserWidget* Wi = Weak.Get();
-            if (!Wi) { ClosingSet().Remove(Weak); return false; }
+            if (!Wi) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "Wi"); ClosingSet().Remove(Weak); return false; }
             UWidget* Pn = MainPanelOf(Wi);
             T += Dt;
             const float K = FMath::Lerp(From, To, FUiAnimator::EaseOut(T / Dur));
@@ -158,6 +158,7 @@ namespace UiPop
                     if (Pn) { Pn->SetRenderScale(FVector2D(1.f, 1.f)); Pn->SetRenderOpacity(1.f); }
                     if (Wi->IsInViewport()) Wi->RemoveFromParent();
                 }
+                SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "T_Dur");
                 return false;
             }
             return true;
@@ -166,7 +167,7 @@ namespace UiPop
 
     void Open(UUserWidget* W)
     {
-        if (!W) return;
+        if (!W) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "W"); return; }
         ClosingSet().Remove(W);
         if (UWidget* P = MainPanelOf(W)) { P->SetRenderScale(FVector2D(0.8f, 0.8f)); P->SetRenderOpacity(0.f); }
         Run(W, true);
@@ -194,7 +195,7 @@ namespace UiPop
 
     void Close(UUserWidget* W)
     {
-        if (!W || !W->IsInViewport() || ClosingSet().Contains(W)) return;
+        if (!W || !W->IsInViewport() || ClosingSet().Contains(W)) { SC_EXIT(RuntimeExit, "FUiAnimator::IsOpen", "W_W_IsInViewport_ClosingSet_Contains_W"); return; }
         ClosingSet().Add(W);
         Run(W, false);
     }

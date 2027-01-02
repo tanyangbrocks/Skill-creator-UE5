@@ -52,13 +52,13 @@ void UStyleAClickFXSubsystem::Deinitialize()
 
 void UStyleAClickFXSubsystem::OnLeftMouseDown(const FPointerEvent& E)
 {
-    if (CVarClickFXEnabled.GetValueOnGameThread() == 0) return;
+    if (CVarClickFXEnabled.GetValueOnGameThread() == 0) { SC_EXIT(RuntimeExit, "UStyleAClickFXSubsystem::OnLeftMouseDown", "CVarClickFXEnabled_GetValueOnGameThread_0"); return; }
     UGameInstance* GI = GetGameInstance();
-    if (!GI) return;
+    if (!GI) { SC_EXIT(RuntimeExit, "UStyleAClickFXSubsystem::OnLeftMouseDown", "GI"); return; }
     if (CVarClickFXOnlyWithCursor.GetValueOnGameThread() != 0)
     {
         APlayerController* PC = GI->GetFirstLocalPlayerController();
-        if (!PC || !PC->bShowMouseCursor) return;
+        if (!PC || !PC->bShowMouseCursor) { SC_EXIT(RuntimeExit, "UStyleAClickFXSubsystem::OnLeftMouseDown", "PC_PC_bShowMouseCursor"); return; }
     }
     // 換頁／換關後舊 widget 會被移出視窗；不在視窗上就重建
     if (!Widget || !Widget->IsInViewport())

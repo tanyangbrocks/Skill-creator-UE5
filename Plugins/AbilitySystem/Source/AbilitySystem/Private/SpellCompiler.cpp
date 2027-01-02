@@ -1,4 +1,5 @@
 #include "SpellCompiler.h"
+#include "DiagLog.h"
 #include "SkillChant.h"
 #include "BlockType.h"
 #include "NumExpr.h"
@@ -56,13 +57,14 @@ void FSpellCompiler::EmitArms(const FBlockNode& Block, EOpCode JumpOp,
 bool FSpellCompiler::ReadCondExpr(const FBlockNode& Block, FCondExpr& Out)
 {
     const FInstancedStruct* IS = Block.Params.Find("condExpr");
-    if (!IS) return false;
+    if (!IS) { SC_DECISION_CHANGE(SpellExit, "FSpellCompiler::ReadCondExpr", false, "IS", TEXT("")); return false; }
     const FCondExpr* E = IS->GetPtr<FCondExpr>();
-    if (!E) return false;
+    if (!E) { SC_DECISION_CHANGE(SpellExit, "FSpellCompiler::ReadCondExpr", false, "E", TEXT("")); return false; }
     if (!E->IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[SpellCompiler] 條件運算式不合法（索引無效、種類未知或有環）；視為恆為假"));
+        SC_DIAG(SpellCompiler, Warn, TEXT("條件運算式不合法（索引無效、種類未知或有環）；視為恆為假"));
         Out = FCondExpr();   // 空運算式：EmitCondExpr 會當作恆為假
+        SC_EXIT(SpellExit, "FSpellCompiler::ReadCondExpr", "E_IsValid");
         return true;
     }
     Out = *E;
@@ -85,6 +87,7 @@ void FSpellCompiler::EmitCondExpr(const FCondExpr& E, int32 NodeIdx, bool bJumpW
     {
         // 空或無效：恆為假。「假時跳走」要無條件跳；「真時跳走」永遠不跳，不需要指令。
         if (!bJumpWhen) { Patches.Add(Code.Num()); Code.Add(MakeJump(0)); }
+        SC_EXIT(SpellExit, "FSpellCompiler::EmitCondExpr", "E_Nodes_IsValidIndex_NodeIdx");
         return;
     }
     const FCondExprNode& N = E.Nodes[NodeIdx];
@@ -154,7 +157,7 @@ FConditionArgs FSpellCompiler::ReadCond(const FBlockNode& Block)
 {
     const FInstancedStruct* IS = Block.Params.Find("cond");
     if (IS)
-        if (const FConditionArgs* A = IS->GetPtr<FConditionArgs>()) return *A;
+        if (const FConditionArgs* A = IS->GetPtr<FConditionArgs>()) { SC_DECISION_CHANGE(SpellExit, "FSpellCompiler::ReadCond", false, "const_FConditionArgs_A_IS_GetPtr_FConditionArgs", TEXT("")); return *A; }
     return FConditionArgs{};
 }
 
@@ -233,7 +236,7 @@ void FSpellCompiler::EmitList(const TArray<TUniquePtr<FBlockNode>>& Blocks,
 {
     for (const TUniquePtr<FBlockNode>& B : Blocks)
     {
-        if (!B) continue;
+        if (!B) { SC_EXIT(SpellExit, "FSpellCompiler::EmitList", "B"); continue; }
         const int32 Start = Code.Num();
         EmitBlock(*B, Code, Tsm);
         // 這個積木新增的指令：尚未標記來源者（巢狀內層會先標自己的）記為此積木的來源節點
@@ -537,6 +540,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                 PatchTargets(Code, ToElse, Code.Num());
                 EmitList(Block.ElseBranch, Code, Tsm);
                 PatchJump(Code, JmpEx, Code.Num());
+                SC_EXIT(SpellExit, "FSpellCompiler::EmitBlock", "ReadCondExpr_Block_Ex");
                 break;
             }
             // JumpIfFalse → ThenBranch → Jump → ElseBranch
@@ -561,6 +565,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                 EmitCondExpr(Ex, Ex.Root, false, Code, ToEnd);
                 EmitList(Block.ThenBranch, Code, Tsm);
                 PatchTargets(Code, ToEnd, Code.Num());
+                SC_EXIT(SpellExit, "FSpellCompiler::EmitBlock", "ReadCondExpr_Block_Ex");
                 break;
             }
             FJumpIfArgs JifA; JifA.Cond = ReadCond(Block); JifA.TargetPC = 0;
@@ -600,6 +605,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
                 Code.Add(MakeJump(Start));
                 FinishLoop(Start, Code.Num());
                 PatchTargets(Code, ToEnd, Code.Num());
+                SC_EXIT(SpellExit, "FSpellCompiler::EmitBlock", "ReadCondExpr_Block_Ex");
                 break;
             }
             int32 LoopStart = Code.Num();
@@ -722,6 +728,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
             if (Block.Arms.Num() > 0)
             {
                 EmitArms(Block, EOpCode::RandomJump, Code, Tsm);
+                SC_EXIT(SpellExit, "FSpellCompiler::EmitBlock", "Block_Arms_Num_0");
                 break;
             }
             FRandomJumpArgs RJ;
@@ -764,7 +771,7 @@ void FSpellCompiler::EmitBlock(const FBlockNode& Block,
         }
 
         default:
-            UE_LOG(LogTemp, Warning, TEXT("[SpellCompiler] Unhandled BlockType: %d"),
+            SC_DIAG(SpellCompiler, Warn, TEXT("Unhandled BlockType: %d"),
                    (int32)Block.Type);
             break;
     }

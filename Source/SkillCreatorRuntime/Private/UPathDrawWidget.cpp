@@ -1,4 +1,6 @@
 #include "UPathDrawWidget.h"
+#include "DiagLog.h"
+#include "Blueprint/WidgetTree.h"
 #include "UiAnimator.h"
 #include "PathStroke.h"
 #include "Components/Border.h"
@@ -11,9 +13,9 @@
 
 UPathDrawWidget* UPathDrawWidget::Open(APlayerController* PC, TFunction<void(const TArray<FVector2D>&)> OnDone)
 {
-    if (!PC) return nullptr;
+    if (!PC) { SC_EXIT(RuntimeExit, "UPathDrawWidget::Open", "PC"); return nullptr; }
     UPathDrawWidget* W = CreateWidget<UPathDrawWidget>(PC, UPathDrawWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_EXIT(RuntimeExit, "UPathDrawWidget::Open", "W"); return nullptr; }
     W->OnDone = MoveTemp(OnDone);
     W->OwnerPC = PC;
     W->bPrevCursor = PC->bShowMouseCursor;
@@ -87,9 +89,9 @@ int32 UPathDrawWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo,
 
 FReply UPathDrawWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& E)
 {
-    if (bFinished) return FReply::Handled();
-    if (E.GetEffectingButton() == EKeys::RightMouseButton) { Finish(false, TEXT("自訂路徑取消了，技能沒有發動（MP 不退還）")); return FReply::Handled(); }
-    if (E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Handled();
+    if (bFinished) { SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseButtonDown", "bFinished"); return FReply::Handled(); }
+    if (E.GetEffectingButton() == EKeys::RightMouseButton) { SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseButtonDown", "E_GetEffectingButton_EKeys_RightMouseButton"); Finish(false, TEXT("自訂路徑取消了，技能沒有發動（MP 不退還）")); return FReply::Handled(); }
+    if (E.GetEffectingButton() != EKeys::LeftMouseButton) { SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseButtonDown", "E_GetEffectingButton_EKeys_LeftMouseButton"); return FReply::Handled(); }
     Pts.Reset();
     Pts.Add(ToNorm(Geo, E));
     bDrawing = true;
@@ -98,7 +100,7 @@ FReply UPathDrawWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPoi
 
 FReply UPathDrawWidget::NativeOnMouseMove(const FGeometry& Geo, const FPointerEvent& E)
 {
-    if (!bDrawing || bFinished) return FReply::Unhandled();
+    if (!bDrawing || bFinished) { SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseMove", "bDrawing_bFinished"); return FReply::Unhandled(); }
     const FVector2D P = ToNorm(Geo, E);
     if (Pts.Num() == 0 || FVector2D::Distance(Pts.Last(), P) > 0.01f) Pts.Add(P);
     return FReply::Handled();
@@ -106,13 +108,14 @@ FReply UPathDrawWidget::NativeOnMouseMove(const FGeometry& Geo, const FPointerEv
 
 FReply UPathDrawWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPointerEvent& E)
 {
-    if (!bDrawing || bFinished || E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Handled();
+    if (!bDrawing || bFinished || E.GetEffectingButton() != EKeys::LeftMouseButton) { SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseButtonUp", "bDrawing_bFinished_E_GetEffectingButton_EKeys_LeftMouseB"); return FReply::Handled(); }
     bDrawing = false;
     const TArray<FVector2D> R = PathStroke::Resample(Pts);
     if (R.Num() < 2)
     {
         Pts.Reset();   // 太短：重畫
         Hint->SetText(FText::FromString(TEXT("線太短，請再畫一次（右鍵取消）")));
+        SC_EXIT(RuntimeExit, "UPathDrawWidget::NativeOnMouseButtonUp", "R_Num_2");
         return FReply::Handled().ReleaseMouseCapture();
     }
     Pts = R;
@@ -128,7 +131,7 @@ void UPathDrawWidget::NativeTick(const FGeometry& Geo, float Delta)
 
 void UPathDrawWidget::CancelBy(const FString& Why)
 {
-    if (bFinished) return;
+    if (bFinished) { SC_EXIT(RuntimeExit, "UPathDrawWidget::CancelBy", "bFinished"); return; }
     Finish(false, Why);
 }
 
@@ -143,11 +146,11 @@ void UPathDrawWidget::RestoreInput()
 
 void UPathDrawWidget::Finish(bool bOk, const FString& Text)
 {
-    if (bFinished) return;
+    if (bFinished) { SC_EXIT(RuntimeExit, "UPathDrawWidget::Finish", "bFinished"); return; }
     bFinished = true;
     RestoreInput();
     TFunction<void(const TArray<FVector2D>&)> Done = MoveTemp(OnDone);
-    if (bOk) { if (Done) Done(Pts); UiPop::Close(this); return; }
+    if (bOk) { SC_EXIT(RuntimeExit, "UPathDrawWidget::Finish", "bOk"); if (Done) Done(Pts); UiPop::Close(this); return; }
     if (Done) Done(TArray<FVector2D>());
     Hint->SetText(FText::FromString(Text.IsEmpty() ? TEXT("自訂路徑取消了") : Text));
     Pts.Reset();

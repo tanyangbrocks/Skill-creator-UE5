@@ -11,6 +11,7 @@ static void PopulateBlocksJson(FSpellArray& S)
     if (!S.Blocks || S.Blocks->IsEmpty())
     {
         S.BlocksJson.Empty();
+        SC_EXIT(SpellExit, "PopulateBlocksJson", "S_Blocks_S_Blocks_IsEmpty");
         return;
     }
 
@@ -21,10 +22,10 @@ static void PopulateBlocksJson(FSpellArray& S)
 // 將 BlocksJson 還原為 Blocks（執行期 AST），供 SpellCompiler 編譯
 static void RestoreBlocksFromJson(FSpellArray& S)
 {
-    if (S.BlocksJson.IsEmpty()) return;
+    if (S.BlocksJson.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "RestoreBlocksFromJson", false, "S_BlocksJson_IsEmpty", TEXT("")); return; }
 
     FBlockTreeSaveData Tree;
-    if (!FJsonObjectConverter::JsonObjectStringToUStruct(S.BlocksJson, &Tree, 0, 0)) return;
+    if (!FJsonObjectConverter::JsonObjectStringToUStruct(S.BlocksJson, &Tree, 0, 0)) { SC_DECISION_CHANGE(SpellExit, "RestoreBlocksFromJson", false, "FJsonObjectConverter_JsonObjectStringToUStruct_S_BlocksJ", TEXT("")); return; }
 
     TArray<TUniquePtr<FBlockNode>> Blocks = FBlockTreeSaveData::ToBlocks(Tree);
     if (!Blocks.IsEmpty())
@@ -38,7 +39,7 @@ static void ValidateManaTypeKeys(FSpellArray& S)
 {
     for (FSpellSlot& Slot : S.Slots)
     {
-        if (Slot.ManaTypeKey.IsNone()) continue;
+        if (Slot.ManaTypeKey.IsNone()) { SC_EXIT(SpellExit, "ValidateManaTypeKeys", "Slot_ManaTypeKey_IsNone"); continue; }
         if (!FManaTypeRegistry::Get().Find(Slot.ManaTypeKey))
         {
             SC_DIAG(SpellSaveSystem, Warn, TEXT("未知 ManaTypeKey '%s'，已清除"),
@@ -74,8 +75,8 @@ FGraphDocFillReport FSpellSaveSystem::FillGraphDocs(FSpellGroup& Group)
     {
         ++Rep.Total;
         const FString Name = S.Name.IsEmpty() ? TEXT("（未命名）") : S.Name;
-        if (S.HasGraphDoc()) { ++Rep.AlreadyHad; return; }
-        if (!S.Blocks || S.Blocks->IsEmpty()) { ++Rep.NoBlocks; return; }
+        if (S.HasGraphDoc()) { SC_EXIT(SpellExit, "FSpellSaveSystem::FillGraphDocs", "S_HasGraphDoc"); ++Rep.AlreadyHad; return; }
+        if (!S.Blocks || S.Blocks->IsEmpty()) { SC_EXIT(SpellExit, "FSpellSaveSystem::FillGraphDocs", "S_Blocks_S_Blocks_IsEmpty"); ++Rep.NoBlocks; return; }
 
         const FMigrationResult R = FSpellMigrator::Migrate(S);
         if (!R.bComplete || !R.PointsMatch())
@@ -84,6 +85,7 @@ FGraphDocFillReport FSpellSaveSystem::FillGraphDocs(FSpellGroup& Group)
             Rep.Lines.Add(FString::Printf(TEXT("略過「%s」：%s"), *Name,
                 !R.bComplete ? TEXT("有內容尚無法遷移，保留舊技能") : TEXT("遷移前後能力點對不上，保留舊技能")));
             Rep.Lines.Add(FSpellMigrator::FormatReport(Name, R));
+            SC_EXIT(SpellExit, "FSpellSaveSystem::FillGraphDocs", "R_bComplete_R_PointsMatch");
             return;
         }
         S.GraphDocJson = SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(R.Graph, R.Contents));
@@ -103,20 +105,20 @@ FString FSpellSaveSystem::SaveGraphDocToString(const FSpellGraphDocSaveData& Doc
 
 bool FSpellSaveSystem::LoadGraphDocFromString(const FString& Json, FSpellGraphDocSaveData& OutDoc)
 {
-    if (Json.IsEmpty()) return false;
+    if (Json.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "FSpellSaveSystem::LoadGraphDocFromString", false, "Json_IsEmpty", TEXT("")); return false; }
     FSpellGraphDocSaveData Parsed;
-    if (!FJsonObjectConverter::JsonObjectStringToUStruct(Json, &Parsed, 0, 0)) return false;
+    if (!FJsonObjectConverter::JsonObjectStringToUStruct(Json, &Parsed, 0, 0)) { SC_DECISION_CHANGE(SpellExit, "FSpellSaveSystem::LoadGraphDocFromString", false, "FJsonObjectConverter_JsonObjectStringToUStruct_Json_Pars", TEXT("")); return false; }
     OutDoc = MoveTemp(Parsed);
     return true;
 }
 
 bool FSpellSaveSystem::LoadGroupFromString(const FString& Json, FSpellGroup& OutGroup)
 {
-    if (Json.IsEmpty()) return false;
+    if (Json.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "FSpellSaveSystem::LoadGroupFromString", false, "Json_IsEmpty", TEXT("")); return false; }
 
     FSpellGroup Parsed;
     if (!FJsonObjectConverter::JsonObjectStringToUStruct(Json, &Parsed, 0, 0))
-        return false;
+        { SC_EXIT(SpellExit, "FSpellSaveSystem::LoadGroupFromString", "FJsonObjectConverter_JsonObjectStringToUStruct_Json_Pars"); return false; }
 
     ForEachSpellArray(Parsed, &RestoreBlocksFromJson);
     ForEachSpellArray(Parsed, &ValidateManaTypeKeys);

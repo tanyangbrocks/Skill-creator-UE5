@@ -1,4 +1,5 @@
 #include "UI/SSkEdIconSelect.h"
+#include "DiagLog.h"
 
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SComboButton.h"
@@ -64,6 +65,7 @@ const FSkEdPickItem* SSkEdIconSelect::ShownItem() const
 	{
 		if (It.Value == Cur)
 		{
+			SC_EXIT(SkEdExit, "SSkEdIconSelect::ShownItem", "It_Value_Cur");
 			return &It;
 		}
 	}

@@ -78,7 +78,7 @@ void UStyleAClickFXWidget::NativeOnInitialized()
             {
                 const int32 Idx = s * InkCount + k;
                 UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(InkMat, this);
-                if (!M) continue;
+                if (!M) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::NativeOnInitialized", "M"); continue; }
                 if (ArtTex[InkArt[k]]) M->SetTextureParameterValue(TEXT("InkTex"), ArtTex[InkArt[k]]);
                 if (MaskTex[k]) M->SetTextureParameterValue(TEXT("MaskTex"), MaskTex[k]);
                 M->SetScalarParameterValue(TEXT("TexW"), ArtTex[InkArt[k]] ? (float)ArtTex[InkArt[k]]->GetSizeX() : 1.f);
@@ -127,7 +127,7 @@ void UStyleAClickFXWidget::ClearAll()
 
 void UStyleAClickFXWidget::LogOnce(const FGeometry& G)
 {
-    if (bLogged) return;
+    if (bLogged) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::LogOnce", "bLogged"); return; }
     bLogged = true;
     const FVector2f Sz = G.GetLocalSize();
     SC_DIAG(ClickFXDiag, Info, TEXT("widget 啟用：區域大小=(%.0f,%.0f) 絕對縮放=%.3f 前景跨度=%.0f 低動態=%d"),
@@ -168,7 +168,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
 {
     using namespace ClickFX;
     const float T = (float)(NowMs - E.StartMs);
-    if (T < 0.f || T > LifeMs) return;
+    if (T < 0.f || T > LifeMs) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "T_0_f_T_LifeMs"); return; }
     const int32 V = E.Variant;
     const float S = CVarClickFXSize.GetValueOnGameThread() / ForegroundSpan;       // 原圖單位 → 區域 px
     const float F = E.FgRetireMs < 0.0 ? 1.f : 1.f - Sm((float)E.FgRetireMs, (float)E.FgRetireMs + ForegroundOldFadeMs, (float)NowMs);
@@ -179,7 +179,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
     auto Add = [&](int32 Art, const float R[4], float Alpha, float Scale, float AngleDeg, int32 InkIdx = -1, float Reveal = 1.f, float Warp = 0.f)
     {
         Alpha = Clamp01(Alpha * F);
-        if (Alpha <= 0.f) return;
+        if (Alpha <= 0.f) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "Alpha_0_f"); return; }
         const FVector2f RectXY(R[0], R[1]), RectWH(R[2], R[3]);
         const FVector2f Pivot = InkIdx >= 0 ? O : RectXY + RectWH * 0.5f;
         const FVector2f PivotScreen = Click + (Pivot - O) * S;
@@ -192,7 +192,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
         if (InkIdx >= 0)
         {
             const int32 Idx = E.Slot * InkCount + InkIdx;
-            if (!InkMid.IsValidIndex(Idx) || !InkMid[Idx]) return;
+            if (!InkMid.IsValidIndex(Idx) || !InkMid[Idx]) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "InkMid_IsValidIndex_Idx_InkMid_Idx"); return; }
             InkMid[Idx]->SetScalarParameterValue(TEXT("Reveal"), Reveal);
             InkMid[Idx]->SetScalarParameterValue(TEXT("Warp"), Warp);
             InkMid[Idx]->SetScalarParameterValue(TEXT("Alpha"), Alpha);
@@ -201,7 +201,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
         }
         else
         {
-            if (!ArtTex.IsValidIndex(Art) || !ArtTex[Art]) return;
+            if (!ArtTex.IsValidIndex(Art) || !ArtTex[Art]) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "ArtTex_IsValidIndex_Art_ArtTex_Art"); return; }
             D.Brush = &ArtBrush[Art];
         }
         Out.Draws.Add(D);
@@ -212,6 +212,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
     if (CVarClickFXReduced.GetValueOnGameThread() != 0)
     {
         Add(Art_C01, Rect(Art_C01), .6f * (1.f - Sm(40, 100, T)), .65f, 0.f);
+        SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "CVarClickFXReduced_GetValueOnGameThread_0");
         return;
     }
 
@@ -220,7 +221,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
     for (int32 j = 0; j < 3; ++j)
     {
         const float Age = T - WaterSpawnMs[j], Life = LifeMs - WaterSpawnMs[j], Q = Clamp01(Age / Life);
-        if (Age < 0.f || Age >= Life) continue;
+        if (Age < 0.f || Age >= Life) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "Age_0_f_Age_Life"); continue; }
         FRing R;
         R.Center = Click;
         R.Radius = 4.f + (WaterMaxRadiusPx[j] - 4.f) * (1.f - FMath::Exp(-6.f * Q)) / (1.f - FMath::Exp(-6.f));
@@ -232,7 +233,7 @@ void UStyleAClickFXWidget::BuildEvent(const FEvent& E, double NowMs, FLayer& Out
     for (int32 j = 0; j < 2; ++j)
     {
         const float A = Sm(75, 100, T) * (1.f - Sm(285, 440, T));
-        if (A * F <= 0.f) continue;
+        if (A * F <= 0.f) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::BuildEvent", "A_F_0_f"); continue; }
         FTrail Tr;
         Tr.Alpha = .7f * A * F;
         Tr.Thickness = 1.4f * S;     // 包規格：線寬 1.4 原圖單位；實際只有約 0.1 設計 px，若太細是接入差異，不暗改
@@ -315,7 +316,7 @@ int32 UStyleAClickFXWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
             {
                 const float Rr = R.Radius + (i - 127.5f) / 127.5f * ClickFX::WaterRimHalfWidthPx;
                 const float A = R.Alpha * ClickFX::WaterProfileAlpha[i] / 255.f;
-                if (Rr <= 0.f || A < .002f) continue;
+                if (Rr <= 0.f || A < .002f) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::NativePaint", "Rr_0_f_A_002f"); continue; }
                 const int32 Seg = FMath::Clamp(FMath::RoundToInt(Rr * 0.8f), 24, 96);
                 TArray<FVector2f> Pts;
                 Pts.Reserve(Seg + 1);
@@ -341,7 +342,7 @@ int32 UStyleAClickFXWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
         }
         for (const FDraw& D : L.Draws)
         {
-            if (!D.Brush) continue;
+            if (!D.Brush) { SC_EXIT(RuntimeExit, "UStyleAClickFXWidget::NativePaint", "D_Brush"); continue; }
             FSlateDrawElement::MakeRotatedBox(OutDrawElements, Base, AllottedGeometry.ToPaintGeometry(D.Size, FSlateLayoutTransform(D.TopLeft)),
                 D.Brush, ESlateDrawEffect::None, D.AngleRad, TOptional<FVector2f>(D.RotPt), FSlateDrawElement::RelativeToElement, FLinearColor(1.f, 1.f, 1.f, D.Alpha));
         }

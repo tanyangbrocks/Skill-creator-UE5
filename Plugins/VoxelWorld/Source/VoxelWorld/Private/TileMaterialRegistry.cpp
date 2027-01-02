@@ -1,9 +1,10 @@
 #include "TileMaterialRegistry.h"
+#include "DiagLog.h"
 
 UMaterialInterface* UTileMaterialRegistry::GetSurface(EMaterialType Type) const
 {
 	const int32 Idx = static_cast<int32>(Type);
-	if (!Entries.IsValidIndex(Idx)) return nullptr;
+	if (!Entries.IsValidIndex(Idx)) { SC_EXIT(VoxelExit, "UTileMaterialRegistry::GetSurface", "Entries_IsValidIndex_Idx"); return nullptr; }
 	// 2026-06-23 根因修復：TSoftObjectPtr::Get() 只在「已經被別處載入」時才回傳非 null，
 	// 本身完全不會觸發載入。專案裡從未實作 plan-asset-registry.md §6 規劃的非同步預載
 	// （RequestAsyncLoad/PreloadCoreAssets 全專案零呼叫處），所以這個 soft ref 實際上永遠
@@ -19,7 +20,7 @@ UMaterialInterface* UTileMaterialRegistry::GetSurface(EMaterialType Type) const
 UMaterialInterface* UTileMaterialRegistry::GetEmissive(EMaterialType Type) const
 {
 	const int32 Idx = static_cast<int32>(Type);
-	if (!Entries.IsValidIndex(Idx)) return nullptr;
+	if (!Entries.IsValidIndex(Idx)) { SC_EXIT(VoxelExit, "UTileMaterialRegistry::GetEmissive", "Entries_IsValidIndex_Idx"); return nullptr; }
 	return Entries[Idx].EmissiveMaterial.LoadSynchronous();
 }
 

@@ -1,4 +1,5 @@
 #include "ProjectilePatterns.h"
+#include "DiagLog.h"
 
 namespace ProjectilePatterns
 {
@@ -31,8 +32,8 @@ namespace ProjectilePatterns
     TArray<FVector> ScatterDirections(const FBasis& B, int32 N, float SpreadDeg)
     {
         TArray<FVector> Out;
-        if (N <= 0) return Out;
-        if (N == 1) { Out.Add(B.Forward); return Out; }
+        if (N <= 0) { SC_EXIT(SpellExit, "檔案", "N_0"); return Out; }
+        if (N == 1) { SC_EXIT(SpellExit, "檔案", "N_1"); Out.Add(B.Forward); return Out; }
         const float Spread = SpreadDeg <= 0.f ? 5.f : SpreadDeg;
         for (int32 i = 0; i < N; ++i)
         {
@@ -53,7 +54,7 @@ namespace ProjectilePatterns
     TArray<FVector> FormationOffsets(FName F, const FBasis& B, int32 N)
     {
         TArray<FVector> Out;
-        if (N <= 0) return Out;
+        if (N <= 0) { SC_EXIT(SpellExit, "檔案", "N_0"); return Out; }
         const float S = FormationSpacing;
         auto Centered = [&](int32 i, int32 Count) { return (float(i) - float(Count - 1) * 0.5f) * S; };
         if (F == FName(TEXT("row")))         for (int32 i = 0; i < N; ++i) Out.Add(B.Right * Centered(i, N));
@@ -86,7 +87,7 @@ namespace ProjectilePatterns
 
     float EffectiveForward(FName Path, float D)
     {
-        if (Path != FName(TEXT("pingpong"))) return D;
+        if (Path != FName(TEXT("pingpong"))) { SC_EXIT(SpellExit, "檔案", "Path_FName_TEXT_pingpong"); return D; }
         // 週期 6 格：前進 4、後退 2；每週期淨前進 2
         const float Cycle = 6.f, Net = 2.f;
         const float Full = FMath::FloorToFloat(D / Cycle), Rem = D - Full * Cycle;
@@ -95,8 +96,8 @@ namespace ProjectilePatterns
 
     FVector PathOffset(FName P, const FBasis& B, float D, float T, uint32 Seed)
     {
-        if (P == FName(TEXT("snake")))   return B.Right * (1.f * FMath::Sin(2.f * PI * D / 4.f));                                     // 振幅 1 格、週期 4 格
-        if (P == FName(TEXT("spiral")))  return B.Right * (0.8f * FMath::Cos(2.f * PI * D / 3.f)) + B.Up * (0.8f * FMath::Sin(2.f * PI * D / 3.f));   // 半徑 0.8 格、週期 3 格
+        if (P == FName(TEXT("snake"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_snake"); return B.Right * (1.f * FMath::Sin(2.f * PI * D / 4.f)); }
+        if (P == FName(TEXT("spiral"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_spiral"); return B.Right * (0.8f * FMath::Cos(2.f * PI * D / 3.f)) + B.Up * (0.8f * FMath::Sin(2.f * PI * D / 3.f)); }
         if (P == FName(TEXT("chaos")))
         {
             // 每 0.2 秒隨機偏轉 ±25°：累積成橫向位移（種子決定，可重現）
@@ -104,14 +105,15 @@ namespace ProjectilePatterns
             float Lateral = 0.f, Vert = 0.f;
             const int32 Steps = FMath::FloorToInt(T / 0.2f);
             for (int32 i = 0; i < Steps; ++i) { Lateral += FMath::Tan(FMath::DegreesToRadians(R.FRandRange(-25.f, 25.f))) * 0.2f * 12.5f; Vert += FMath::Tan(FMath::DegreesToRadians(R.FRandRange(-25.f, 25.f))) * 0.2f * 12.5f; }
+            SC_EXIT(SpellExit, "檔案", "P_FName_TEXT");
             return B.Right * Lateral + B.Up * Vert;
         }
         // 重力類：位移＝½at²（格）
         const float H = 0.5f * T * T;
-        if (P == FName(TEXT("gravity_left")))  return B.Right * (-6.f * H);
-        if (P == FName(TEXT("gravity_right"))) return B.Right * (6.f * H);
-        if (P == FName(TEXT("anti_gravity")))  return B.Up * (6.f * H);
-        if (P == FName(TEXT("super_gravity"))) return B.Up * (-30.f * H);
+        if (P == FName(TEXT("gravity_left"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_gravity_left"); return B.Right * (-6.f * H); }
+        if (P == FName(TEXT("gravity_right"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_gravity_right"); return B.Right * (6.f * H); }
+        if (P == FName(TEXT("anti_gravity"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_anti_gravity"); return B.Up * (6.f * H); }
+        if (P == FName(TEXT("super_gravity"))) { SC_EXIT(SpellExit, "檔案", "P_FName_TEXT_super_gravity"); return B.Up * (-30.f * H); }
         return FVector::ZeroVector;   // 乒乓：只改前進距離，沒有側向偏移
     }
 

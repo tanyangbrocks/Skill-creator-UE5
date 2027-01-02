@@ -1,4 +1,5 @@
 #include "WhisperRecognizer.h"
+#include "DiagLog.h"
 #include "SpeechLanguages.h"
 #include "AudioCaptureCore.h"
 #include "Async/Async.h"
@@ -122,7 +123,7 @@ struct FWhisperRecognizer::FImpl
         for (const FString& N : Order)
         {
             const FString P = ModelPathFor(N);
-            if (IFileManager::Get().FileExists(*P)) return P;
+            if (IFileManager::Get().FileExists(*P)) { SC_EXIT(RuntimeExit, "檔案", "IFileManager_Get_FileExists_P"); return P; }
         }
         return FString();
     }
@@ -157,7 +158,7 @@ struct FWhisperRecognizer::FImpl
         const FString Dir = FPaths::Combine(DllRoot, BackendDir(B));
         TArray<FString> Files;
         IFileManager::Get().FindFiles(Files, *FPaths::Combine(Dir, TEXT("*.dll")), true, false);
-        if (!Files.Contains(TEXT("whisper.dll"))) { OutErr = FString::Printf(TEXT("找不到 %s\\whisper.dll"), *Dir); return false; }
+        if (!Files.Contains(TEXT("whisper.dll"))) { SC_EXIT(RuntimeExit, "檔案", "Files_Contains_TEXT_whisper_dll"); OutErr = FString::Printf(TEXT("找不到 %s\\whisper.dll"), *Dir); return false; }
         // 載入順序：ggml-base → 其他 ggml-* → ggml → whisper（依賴的先載入）
         TArray<FString> Order;
         if (Files.Contains(TEXT("ggml-base.dll"))) Order.Add(TEXT("ggml-base.dll"));
@@ -169,7 +170,7 @@ struct FWhisperRecognizer::FImpl
         for (const FString& F : Order)
         {
             void* H = FPlatformProcess::GetDllHandle(*FPaths::Combine(Dir, F));
-            if (!H) { OutErr = FString::Printf(TEXT("載入 %s 失敗（缺少相依 DLL 或驅動不相容）"), *F); FPlatformProcess::PopDllDirectory(*Dir); UnloadLibs(); return false; }
+            if (!H) { SC_EXIT(RuntimeExit, "檔案", "H"); OutErr = FString::Printf(TEXT("載入 %s 失敗（缺少相依 DLL 或驅動不相容）"), *F); FPlatformProcess::PopDllDirectory(*Dir); UnloadLibs(); return false; }
             DllHandles.Add(H);
             if (F == TEXT("whisper.dll")) WhisperHandle = H;
         }
@@ -187,27 +188,27 @@ struct FWhisperRecognizer::FImpl
         BIND(LangStr, "whisper_lang_str");
         BIND(SystemInfo, "whisper_print_system_info");
 #undef BIND
-        if (!Api.IsValid()) { OutErr = TEXT("whisper.dll 缺少必要的匯出函式（版本不符）"); UnloadLibs(); return false; }
+        if (!Api.IsValid()) { SC_EXIT(RuntimeExit, "檔案", "Api_IsValid"); OutErr = TEXT("whisper.dll 缺少必要的匯出函式（版本不符）"); UnloadLibs(); return false; }
         return true;
     }
 
     // 確保模型已載入（會在推論執行緒呼叫）。成功回傳 true；失敗 OutErr 是給玩家看的原因
     bool EnsureLoaded(FString& OutErr)
     {
-        if (Ctx) return true;
+        if (Ctx) { SC_EXIT(RuntimeExit, "檔案", "Ctx"); return true; }
         const TArray<EBackend> Order = BackendOrder();
         FString LastReason;
         for (EBackend B : Order)
         {
             const double T0 = FPlatformTime::Seconds();
             FString Err;
-            if (!LoadLibs(B, Err)) { LastReason = Err; NoteFallback(B, Err); continue; }
+            if (!LoadLibs(B, Err)) { SC_EXIT(RuntimeExit, "檔案", "LoadLibs_B_Err"); LastReason = Err; NoteFallback(B, Err); continue; }
             const FString ModelPath = PickModelPath(B == EBackend::Cpu);
-            if (ModelPath.IsEmpty()) { OutErr = TEXT("語音模型還沒安裝（找不到 Models/whisper/ggml-small.bin）"); UnloadLibs(); return false; }
+            if (ModelPath.IsEmpty()) { SC_EXIT(RuntimeExit, "檔案", "ModelPath_IsEmpty"); OutErr = TEXT("語音模型還沒安裝（找不到 Models/whisper/ggml-small.bin）"); UnloadLibs(); return false; }
             whisper_context_params CP = Api.ContextDefaultParams();
             CP.use_gpu = (B != EBackend::Cpu);
             Ctx = Api.InitFromFile(TCHAR_TO_UTF8(*ModelPath), CP);
-            if (!Ctx) { Err = FString::Printf(TEXT("%s 後端載入模型失敗"), BackendName(B)); LastReason = Err; NoteFallback(B, Err); UnloadLibs(); continue; }
+            if (!Ctx) { SC_EXIT(RuntimeExit, "檔案", "Ctx"); Err = FString::Printf(TEXT("%s 後端載入模型失敗"), BackendName(B)); LastReason = Err; NoteFallback(B, Err); UnloadLibs(); continue; }
             Backend = B;
             LoadedModelPath = ModelPath;
             const int64 Size = IFileManager::Get().FileSize(*ModelPath);
@@ -223,7 +224,7 @@ struct FWhisperRecognizer::FImpl
 
     void NoteFallback(EBackend Failed, const FString& Why)
     {
-        if (Failed == EBackend::Cpu) return;
+        if (Failed == EBackend::Cpu) { SC_EXIT(RuntimeExit, "檔案", "Failed_EBackend_Cpu"); return; }
         FScopeLock L(&NoteMutex);
         FallbackNote = FString::Printf(TEXT("%s 無法使用，改用下一個後端：%s"), BackendName(Failed), *Why);
         if (!bWarnedFallback) { bWarnedFallback = true; UE_LOG(LogSpeechDiag, Warning, TEXT("[SpeechDiag] %s"), *FallbackNote); }
@@ -234,7 +235,7 @@ struct FWhisperRecognizer::FImpl
     {
         FScopeLock Lock(&InferMutex);
         FString Err;
-        if (!EnsureLoaded(Err)) return Fail(Err);
+        if (!EnsureLoaded(Err)) { SC_EXIT(RuntimeExit, "檔案", "EnsureLoaded_Err"); return Fail(Err); }
         const double T0 = FPlatformTime::Seconds();
         whisper_full_params WP = Api.FullDefaultParams(WHISPER_SAMPLING_GREEDY);
         const FString Code = SpeechLanguages::WhisperCodeFor(LanguageId);
@@ -258,8 +259,10 @@ struct FWhisperRecognizer::FImpl
                 NoteFallback(Was, FString::Printf(TEXT("推論出錯（代碼 %d）"), Rc));
                 UnloadLibs();
                 bUseGpu = false;   // 之後都用 CPU
+                SC_EXIT(RuntimeExit, "檔案", "Was_EBackend_Cpu_bUseGpu");
                 return TranscribeLockedRetry(Pcm, LanguageId, Hint);
             }
+            SC_EXIT(RuntimeExit, "檔案", "Rc_0");
             return Fail(FString::Printf(TEXT("語音辨識失敗（代碼 %d）"), Rc));
         }
         FString Text;
@@ -319,7 +322,7 @@ bool FWhisperRecognizer::LooksLikeSpeech(const TArray<float>& S)
     {
         double Sum = 0.0;
         for (int32 i = 0; i < Win; ++i) Sum += (double)S[Start + i] * S[Start + i];
-        if (FMath::Sqrt(Sum / Win) > MinSpeechRms) return true;
+        if (FMath::Sqrt(Sum / Win) > MinSpeechRms) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::LooksLikeSpeech", "FMath_Sqrt_Sum_Win_MinSpeechRms"); return true; }
     }
     return false;
 }
@@ -333,19 +336,21 @@ bool FWhisperRecognizer::IsAvailable(FString& OutWhyNot) const
     if (Impl->PickModelPath(false).IsEmpty())
     {
         OutWhyNot = TEXT("語音模型還沒安裝（找不到 Models/whisper/ggml-small.bin）");
+        SC_EXIT(RuntimeExit, "FWhisperRecognizer::IsAvailable", "Impl_PickModelPath_false_IsEmpty");
         return false;
     }
     const TArray<FImpl::EBackend> Order = Impl->BackendOrder();
     bool bAnyLib = false;
     for (FImpl::EBackend B : Order)
-        if (IFileManager::Get().FileExists(*FPaths::Combine(Impl->DllRoot, FImpl::BackendDir(B), TEXT("whisper.dll")))) { bAnyLib = true; break; }
-    if (!bAnyLib) { OutWhyNot = TEXT("語音辨識函式庫還沒安裝（找不到 ThirdParty/Whisper/bin）"); return false; }
-    if (Impl->bListening) return true;   // 正在錄音時不重複開裝置查詢
+        if (IFileManager::Get().FileExists(*FPaths::Combine(Impl->DllRoot, FImpl::BackendDir(B), TEXT("whisper.dll")))) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::IsAvailable", "IFileManager_Get_FileExists_FPaths_Combine_Impl_DllRoot_"); bAnyLib = true; break; }
+    if (!bAnyLib) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::IsAvailable", "bAnyLib"); OutWhyNot = TEXT("語音辨識函式庫還沒安裝（找不到 ThirdParty/Whisper/bin）"); return false; }
+    if (Impl->bListening) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::IsAvailable", "Impl_bListening"); return true; }
     Audio::FAudioCapture Probe;
     Audio::FCaptureDeviceInfo Info;
     if (!Probe.GetCaptureDeviceInfo(Info) || Info.InputChannels <= 0)
     {
         OutWhyNot = TEXT("找不到麥克風，請接上麥克風並允許遊戲使用（Windows 設定→隱私權→麥克風）");
+        SC_EXIT(RuntimeExit, "FWhisperRecognizer::IsAvailable", "Probe_GetCaptureDeviceInfo_Info_Info_InputChannels_0");
         return false;
     }
     return true;
@@ -354,8 +359,8 @@ bool FWhisperRecognizer::IsAvailable(FString& OutWhyNot) const
 void FWhisperRecognizer::Listen(const FSpeechListenParams& InParams, TFunction<void(const FSpeechResult&)> OnResult)
 {
     FImpl& I = *Impl;
-    if (I.bListening) { if (OnResult) OnResult(Fail(TEXT("正在錄音中"))); return; }
-    if (I.bInferring) { if (OnResult) OnResult(Fail(TEXT("正在辨識上一段語音，請稍候"))); return; }
+    if (I.bListening) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "I_bListening"); if (OnResult) OnResult(Fail(TEXT("正在錄音中"))); return; }
+    if (I.bInferring) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "I_bInferring"); if (OnResult) OnResult(Fail(TEXT("正在辨識上一段語音，請稍候"))); return; }
 
     I.Capture = MakeUnique<Audio::FAudioCapture>();
     Audio::FCaptureDeviceInfo Info;
@@ -365,7 +370,7 @@ void FWhisperRecognizer::Listen(const FSpeechListenParams& InParams, TFunction<v
     const bool bOpened = I.Capture->OpenAudioCaptureStream(DP,
         [Raw](const void* InAudio, int32 NumFrames, int32 NumChannels, int32 SampleRate, double /*StreamTime*/, bool /*bOverflow*/)
         {
-            if (!Raw->bListening || NumChannels <= 0 || SampleRate <= 0) return;
+            if (!Raw->bListening || NumChannels <= 0 || SampleRate <= 0) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "Raw_bListening_NumChannels_0_SampleRate_0"); return; }
             const float* In = static_cast<const float*>(InAudio);
             const double Step = (double)SampleRate / WhisperRate;   // 每個輸出樣本消耗的輸入樣本數
             FScopeLock L(&Raw->BufMutex);
@@ -406,6 +411,7 @@ void FWhisperRecognizer::Listen(const FSpeechListenParams& InParams, TFunction<v
         UE_LOG(LogSpeechDiag, Warning, TEXT("[SpeechDiag] 麥克風開啟失敗 bHasInfo=%d opened=%d"), bHasInfo, bOpened);
         I.Capture.Reset();
         if (OnResult) OnResult(Fail(TEXT("無法開啟麥克風，請確認麥克風已接上且允許遊戲使用")));
+        SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "bOpened_I_Capture_StartStream");
         return;
     }
     {
@@ -427,12 +433,12 @@ void FWhisperRecognizer::Listen(const FSpeechListenParams& InParams, TFunction<v
     I.TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak](float) -> bool
     {
         TSharedPtr<FWhisperRecognizer> Self = Weak.Pin();
-        if (!Self.IsValid() || !Self->Impl->bListening) return false;
+        if (!Self.IsValid() || !Self->Impl->bListening) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "Self_IsValid_Self_Impl_bListening"); return false; }
         FImpl& R = *Self->Impl;
         const double Elapsed = FPlatformTime::Seconds() - R.ListenStartTime;
         static double LastLog = 0.0;
         if (Elapsed - LastLog >= 2.0) { LastLog = Elapsed; SPDIAG("錄音中 %.1fs 音量=%.4f 底噪=%.4f 已開口=%d 靜音=%.2fs", Elapsed, R.Level.Load(), R.NoiseFloor.Load(), R.bSpeechStarted.Load() ? 1 : 0, R.SilenceSamples.Load() / (double)WhisperRate); }
-        if (Elapsed >= R.Params.MaxSeconds) { SPDIAG("到達時間上限 %.1fs，結束錄音", R.Params.MaxSeconds); Self->StopListening(); return false; }
+        if (Elapsed >= R.Params.MaxSeconds) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::Listen", "Elapsed_R_Params_MaxSeconds"); SPDIAG("到達時間上限 %.1fs，結束錄音", R.Params.MaxSeconds); Self->StopListening(); return false; }
         if (!R.Params.bManualStop && R.bSpeechStarted && R.SilenceSamples.Load() >= SilenceEndSeconds * WhisperRate)
         { SPDIAG("偵測到說完（連續靜音 %.1fs），結束錄音", SilenceEndSeconds); Self->StopListening(); return false; }
         return true;
@@ -442,7 +448,7 @@ void FWhisperRecognizer::Listen(const FSpeechListenParams& InParams, TFunction<v
 void FWhisperRecognizer::StopListening()
 {
     FImpl& I = *Impl;
-    if (!I.bListening) return;
+    if (!I.bListening) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::StopListening", "I_bListening"); return; }
     I.bListening = false;
     if (I.TickHandle.IsValid()) { FTSTicker::GetCoreTicker().RemoveTicker(I.TickHandle); I.TickHandle.Reset(); }
     if (I.Capture) { I.Capture->AbortStream(); I.Capture.Reset(); }
@@ -456,6 +462,7 @@ void FWhisperRecognizer::StopListening()
     if (Secs < MinClipSeconds || !I.bSpeechStarted)
     {
         if (Done) Done(Fail(Secs < MinClipSeconds ? TEXT("錄音太短，沒聽到聲音") : TEXT("沒聽到聲音，請靠近麥克風再說一次")));
+        SC_EXIT(RuntimeExit, "FWhisperRecognizer::StopListening", "Secs_MinClipSeconds_I_bSpeechStarted");
         return;
     }
     // 前後各補 0.2 秒靜音，避免開頭結尾被截
@@ -466,7 +473,7 @@ void FWhisperRecognizer::StopListening()
     Async(EAsyncExecution::ThreadPool, [Weak, Padded = MoveTemp(Padded), P, Done = MoveTemp(Done)]() mutable
     {
         TSharedPtr<FWhisperRecognizer> Self = Weak.Pin();
-        if (!Self.IsValid()) return;
+        if (!Self.IsValid()) { SC_EXIT(RuntimeExit, "FWhisperRecognizer::StopListening", "Self_IsValid"); return; }
         FSpeechResult R = Self->Impl->Transcribe(Padded, P.LanguageId, P.HintText);
         AsyncTask(ENamedThreads::GameThread, [Weak, R = MoveTemp(R), Done = MoveTemp(Done)]()
         {

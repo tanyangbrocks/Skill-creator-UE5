@@ -1,4 +1,5 @@
 #include "FNPCResponseParser.h"
+#include "DiagLog.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -12,8 +13,7 @@ FNPCBrainResponse FNPCResponseParser::Parse(const FString& RawResponse)
 
     if (Payload.IsEmpty())
     {
-        UE_LOG(LogTemp, Warning,
-            TEXT("FNPCResponseParser: no JSON payload found in LLM response: %.200s"), *RawResponse);
+        SC_DIAG(NPCResponseParser, Warn, TEXT("FNPCResponseParser: no JSON payload found in LLM response: %.200s"), *RawResponse);
         return Out;
     }
 
@@ -21,8 +21,7 @@ FNPCBrainResponse FNPCResponseParser::Parse(const FString& RawResponse)
     const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Payload);
     if (!FJsonSerializer::Deserialize(Reader, Json) || !Json.IsValid())
     {
-        UE_LOG(LogTemp, Warning,
-            TEXT("FNPCResponseParser: JSON parse failed for payload: %.200s"), *Payload);
+        SC_DIAG(NPCResponseParser, Warn, TEXT("FNPCResponseParser: JSON parse failed for payload: %.200s"), *Payload);
         return Out;
     }
 
@@ -45,7 +44,7 @@ FString FNPCResponseParser::StripThinkBlock(const FString& Raw)
     {
         const int32 S = Result.Find(TEXT("<think>"),  ESearchCase::IgnoreCase);
         const int32 E = Result.Find(TEXT("</think>"), ESearchCase::IgnoreCase);
-        if (S == INDEX_NONE || E == INDEX_NONE || E <= S) break;
+        if (S == INDEX_NONE || E == INDEX_NONE || E <= S) { SC_EXIT(NpcExit, "FNPCResponseParser::StripThinkBlock", "S_INDEX_NONE_E_INDEX_NONE_E_S"); break; }
         Result = Result.Left(S) + Result.Mid(E + 8); // 8 = len("</think>")
     }
     return Result.TrimStartAndEnd();
@@ -56,26 +55,26 @@ FString FNPCResponseParser::ExtractPayload(const FString& Raw)
     const int32 TagS = Raw.Find(TEXT("<response>"),  ESearchCase::IgnoreCase);
     const int32 TagE = Raw.Find(TEXT("</response>"), ESearchCase::IgnoreCase);
     if (TagS != INDEX_NONE && TagE != INDEX_NONE && TagE > TagS)
-        return Raw.Mid(TagS + 10, TagE - TagS - 10).TrimStartAndEnd();
+        { SC_EXIT(NpcExit, "FNPCResponseParser::ExtractPayload", "TagS_INDEX_NONE_TagE_INDEX_NONE_TagE_TagS"); return Raw.Mid(TagS + 10, TagE - TagS - 10).TrimStartAndEnd(); }
 
     // Fall back: first '{' … last '}'
     const int32 BS = Raw.Find(TEXT("{"));
     const int32 BE = Raw.Find(TEXT("}"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
     if (BS != INDEX_NONE && BE > BS)
-        return Raw.Mid(BS, BE - BS + 1);
+        { SC_EXIT(NpcExit, "FNPCResponseParser::ExtractPayload", "BS_INDEX_NONE_BE_BS"); return Raw.Mid(BS, BE - BS + 1); }
 
     return TEXT("");
 }
 
 ENPCAction FNPCResponseParser::ActionFromString(const FString& S)
 {
-    if (S == TEXT("Attack"))    return ENPCAction::Attack;
-    if (S == TEXT("Flee"))      return ENPCAction::Flee;
-    if (S == TEXT("Follow"))    return ENPCAction::Follow;
-    if (S == TEXT("Trade"))     return ENPCAction::Trade;
-    if (S == TEXT("CastSpell")) return ENPCAction::CastSpell;
-    if (S == TEXT("PlaceTile")) return ENPCAction::PlaceTile;
-    if (S == TEXT("BreakTile")) return ENPCAction::BreakTile;
-    if (S == TEXT("GiveItem"))  return ENPCAction::GiveItem;
+    if (S == TEXT("Attack")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_Attack"); return ENPCAction::Attack; }
+    if (S == TEXT("Flee")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_Flee"); return ENPCAction::Flee; }
+    if (S == TEXT("Follow")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_Follow"); return ENPCAction::Follow; }
+    if (S == TEXT("Trade")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_Trade"); return ENPCAction::Trade; }
+    if (S == TEXT("CastSpell")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_CastSpell"); return ENPCAction::CastSpell; }
+    if (S == TEXT("PlaceTile")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_PlaceTile"); return ENPCAction::PlaceTile; }
+    if (S == TEXT("BreakTile")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_BreakTile"); return ENPCAction::BreakTile; }
+    if (S == TEXT("GiveItem")) { SC_EXIT(NpcExit, "FNPCResponseParser::ActionFromString", "S_TEXT_GiveItem"); return ENPCAction::GiveItem; }
     return ENPCAction::Idle;
 }

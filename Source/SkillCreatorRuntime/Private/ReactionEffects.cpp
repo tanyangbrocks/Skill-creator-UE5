@@ -44,9 +44,9 @@ FRandomStream GRng(20261225);
 // ── 輔助 ──────────────────────────────────────────────────────────────────
 bool HasElem(ICombatant* C, E Elem)
 {
-    if (!C) return false;
+    if (!C) { SC_DECISION_CHANGE(BlastExit, "HasElem", false, "C", TEXT("")); return false; }
     const UElementalAuraComponent* A = C->GetAuraComp();
-    if (!A) return false;
+    if (!A) { SC_DECISION_CHANGE(BlastExit, "HasElem", false, "A", TEXT("")); return false; }
     TArray<E> Set;
     A->GetElementSet(Set);
     return Set.Contains(Elem);
@@ -58,7 +58,7 @@ template<typename TStatus, typename... TArgs>
 void Add(ICombatant* C, int32 Layers, TArgs... Args)
 {
     USpecialStatusComponent* S = SS(C);
-    if (!S) return;
+    if (!S) { SC_DECISION_CHANGE(BlastExit, "Add", false, "S", TEXT("")); return; }
     for (int32 i = 0; i < Layers; ++i)
         S->ApplyStatus(MakeUnique<TStatus>(Args...), C->AsElementalTarget());
 }
@@ -70,7 +70,7 @@ void Remove(ICombatant* C, FName Id) { if (USpecialStatusComponent* S = SS(C)) S
 float RemainingOf(ICombatant* C, FName Id)
 {
     USpecialStatusComponent* S = SS(C);
-    if (!S) return 0.f;
+    if (!S) { SC_DECISION_CHANGE(BlastExit, "RemainingOf", false, "S", TEXT("")); return 0.f; }
     TArray<FStatusDisplaySnapshot> Snaps;
     S->GetStatusSnapshots(Snaps);
     for (const FStatusDisplaySnapshot& X : Snaps) if (X.StatusId == Id) return X.RemainingDuration;
@@ -90,7 +90,7 @@ bool OnCooldown(const TCHAR* Key, ICombatant* C, float Seconds)
 
 bool InMat(FCtx& C, ICombatant* T, M Mat)
 {
-    if (!C.TW || !T) return false;
+    if (!C.TW || !T) { SC_DECISION_CHANGE(BlastExit, "InMat", false, "C_TW_T", TEXT("")); return false; }
     const FGridPos P = T->GetPosition();
     return C.TW->GetTile(P.X, P.Y, P.Z) == Mat;
 }
@@ -107,21 +107,21 @@ int32 Rx(float Units) { return FMath::Max(1, WorldScale::UnitsI(FMath::Min(Units
 // 球形範圍內逐格（含空氣）
 void ForSphere(FCtx& C, int32 R, TFunction<void(int32, int32, int32, M)> Fn)
 {
-    if (!C.TW) return;
+    if (!C.TW) { SC_DECISION_CHANGE(BlastExit, "ForSphere", false, "C_TW", TEXT("")); return; }
     for (int32 dy = -R; dy <= R; ++dy)
     for (int32 dz = -R; dz <= R; ++dz)
     for (int32 dx = -R; dx <= R; ++dx)
     {
-        if (dx*dx + dy*dy + dz*dz > R*R) continue;
+        if (dx*dx + dy*dy + dz*dz > R*R) { SC_EXIT(BlastExit, "ForSphere", "dx_dx_dy_dy_dz_dz_R_R"); continue; }
         const int32 x = C.P.X + dx, y = C.P.Y + dy, z = C.P.Z + dz;
-        if (!C.TW->InBounds(x, y, z)) continue;
+        if (!C.TW->InBounds(x, y, z)) { SC_EXIT(BlastExit, "ForSphere", "C_TW_InBounds_x_y_z"); continue; }
         Fn(x, y, z, C.TW->GetTile(x, y, z));
     }
 }
 
 void ForEntities(FCtx& C, float R, TFunction<void(ICombatant&)> Fn)
 {
-    if (!C.Reg) return;
+    if (!C.Reg) { SC_DECISION_CHANGE(BlastExit, "ForEntities", false, "C_Reg", TEXT("")); return; }
     for (ICombatant* X : C.Reg->GetAllAlive())
         if (X && Dist(X->GetPosition(), C.P) <= R) Fn(*X);
 }
@@ -190,7 +190,7 @@ void Rx2(FCtx& C)   // 鋒嘯
     for (int32 i = 1; i <= 8; ++i)
     {
         const int32 x = C.P.X + FMath::RoundToInt(C.Dir.X * i), z = C.P.Z + FMath::RoundToInt(C.Dir.Y * i);
-        if (!C.TW || !C.TW->InBounds(x, C.P.Y, z)) continue;
+        if (!C.TW || !C.TW->InBounds(x, C.P.Y, z)) { SC_EXIT(BlastExit, "Rx2", "C_TW_C_TW_InBounds_x_C_P_Y_z"); continue; }
         const M Mat = C.TW->GetTile(x, C.P.Y, z);
         if (Mat == M::Leaves || Mat == M::FallenLeaf || Mat == M::Grass) C.TW->SetTile(x, C.P.Y, z, M::Air);
     }
@@ -198,7 +198,7 @@ void Rx2(FCtx& C)   // 鋒嘯
         const FVector2D Rel(float(X.GetPosition().X - C.P.X), float(X.GetPosition().Z - C.P.Z));
         const float Along = float(FVector2D::DotProduct(Rel, C.Dir));
         const float Side  = FMath::Abs(float(Rel.X * C.Dir.Y - Rel.Y * C.Dir.X));
-        if (&X != C.T && (Along < 0.f || Along > 8.f || Side > 1.5f)) return;
+        if (&X != C.T && (Along < 0.f || Along > 8.f || Side > 1.5f)) { SC_DECISION_CHANGE(BlastExit, "Rx2", false, "X_C_T_Along_0_f_Along_8_f_Side_1_5f", TEXT("")); return; }
         Add<FBleedStatus>(&X, 2);
         FKnockbackSpec S; S.ForceLevel = 4.f; S.Dir = C.Dir;
         FCombatResolver::ApplyKnockback(X, S);
@@ -295,7 +295,7 @@ void Rx14(FCtx& C)   // 灼日
     Convert(C, Rx(8.f), M::Water, M::Steam, 0.1f);
     Override(C, Rx(8.f), Lum(6), 5.f, IsNotAir);
     ForEntities(C, WorldScale::Units(8.f), [&](ICombatant& X) {
-        if (!HasElem(&X, E::Dark)) return;
+        if (!HasElem(&X, E::Dark)) { SC_DECISION_CHANGE(BlastExit, "Rx14", false, "HasElem_X_E_Dark", TEXT("")); return; }
         Spell(C, &X, X.GetMaxHp() * 0.05f, E::Fire);
         Add<FBlindStatus>(&X, 1, 0.75f);
     });
@@ -304,7 +304,7 @@ void Rx14(FCtx& C)   // 灼日
 void Rx15(FCtx& C)   // 幽炎
 {
     ForSphere(C, Rx(3.f), [&](int32 x, int32 y, int32 z, M Mat) {
-        if (Mat != M::Fire) return;
+        if (Mat != M::Fire) { SC_DECISION_CHANGE(BlastExit, "Rx15", false, "Mat_M_Fire", TEXT("")); return; }
         const uint8 St = C.TW->GetCell(x, y, z).CA_State;
         C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(FMath::Min<int32>(255, int32(St) * 2)));
         C.TW->ApplyTileOverride(x, y, z, Lum(-15), 6.f);
@@ -319,7 +319,7 @@ void Rx16(FCtx& C)   // 毒焰
 {
     int32 Count = 0;
     ForSphere(C, Rx(4.f), [&](int32 x, int32 y, int32 z, M Mat) {
-        if (Mat != M::Miasma) return;
+        if (Mat != M::Miasma) { SC_DECISION_CHANGE(BlastExit, "Rx16", false, "Mat_M_Miasma", TEXT("")); return; }
         C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(GRng.RandRange(30, 90)))));
         ++Count;
     });
@@ -350,16 +350,16 @@ void Rx19(FCtx& C)   // 塌陷
     if (C.Ph) C.Ph->ScheduleAfter(1.f, [WVW, Center]() {
         AVoxelWorldActor* VW = WVW.Get();
         FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-        if (!TW) return;
+        if (!TW) { SC_DECISION_CHANGE(BlastExit, "Rx19", false, "TW", TEXT("")); return; }
         const int32 ER = Rx(2.f), EH = Rx(3.f);   // 半徑 2、深 3 遊戲單位（掃方塊有上限）
         for (int32 dx = -ER; dx <= ER; ++dx)
         for (int32 dz = -ER; dz <= ER; ++dz)
         {
-            if (dx*dx + dz*dz > ER*ER) continue;
+            if (dx*dx + dz*dz > ER*ER) { SC_EXIT(BlastExit, "Rx19", "dx_dx_dz_dz_ER_ER"); continue; }
             for (int32 dy = 0; dy <= EH; ++dy)   // 向下（Y 增大）
             {
                 const int32 x = Center.X + dx, y = Center.Y + dy, z = Center.Z + dz;
-                if (!TW->InBounds(x, y, z)) continue;
+                if (!TW->InBounds(x, y, z)) { SC_EXIT(BlastExit, "Rx19", "TW_InBounds_x_y_z"); continue; }
                 const M Mat = TW->GetTile(x, y, z);
                 if (Mat == M::Dirt_Dry || Mat == M::Grass || Mat == M::Sand) TW->SetTile(x, y, z, M::Air);
             }
@@ -502,7 +502,7 @@ void Rx36(FCtx& C)   // 閃耀
 {
     Override(C, Rx(12.f), Lum(15), 0.5f, IsNotAir);
     ForEntities(C, WorldScale::Units(64.f), [&](ICombatant& X) {
-        if (&X == C.Caster) return;
+        if (&X == C.Caster) { SC_DECISION_CHANGE(BlastExit, "Rx36", false, "X_C_Caster", TEXT("")); return; }
         float Dot = 1.f;
         if (AActor* A = X.AsActor())
         {
@@ -552,18 +552,18 @@ void RxSpread(FCtx& C)   // 擴散（火＋風）
     static const int32 Ox[] = { 1, -1, 0, 0 };
     static const int32 Oz[] = { 0, 0, 1, -1 };
     ForSphere(C, Rx(6.f), [&](int32 x, int32 y, int32 z, M Mat) {
-        if (Mat != M::Fire) return;
+        if (Mat != M::Fire) { SC_DECISION_CHANGE(BlastExit, "RxSpread", false, "Mat_M_Fire", TEXT("")); return; }
         const uint8 St = C.TW->GetCell(x, y, z).CA_State;
         C.TW->SetTile(x, y, z, M::Fire, static_cast<uint8>(FMath::Min(255, FMath::RoundToInt(St * 1.5f))));   // 燃燒時間 ×1.5
         for (int32 k = 0; k < 4; ++k)                                                                          // 橫向蔓延機率提高
         {
             const int32 nx = x + Ox[k], nz = z + Oz[k];
-            if (!C.TW->InBounds(nx, y, nz)) continue;
+            if (!C.TW->InBounds(nx, y, nz)) { SC_EXIT(BlastExit, "RxSpread", "C_TW_InBounds_nx_y_nz"); continue; }
             const FMaterialData& ND = FMaterialRegistry::Get(C.TW->GetTile(nx, y, nz));
             if ((ND.bFlammable || ND.AutoignitionTemp >= 0.f) && GRng.FRand() < 0.5f) C.TW->ApplyElementalImpact(nx, y, nz, E::Fire);
         }
     });
-    if (!Has(C.T, AbnormalStatusId::OnFire)) return;     // 目標沒著火：只消耗附著，無其他效果
+    if (!Has(C.T, AbnormalStatusId::OnFire)) { SC_DECISION_CHANGE(BlastExit, "RxSpread", false, "Has_C_T_AbnormalStatusId_OnFire", TEXT("")); return; }
     ForEntities(C, WorldScale::Units(6.f), [&](ICombatant& X) {
         if (&X != C.T && !Has(&X, AbnormalStatusId::OnFire)) Add<FOnFireStatus>(&X, 1);   // 傳染一次
     });
@@ -605,8 +605,8 @@ void RxRoot(FCtx& C)   // 紮根（土＋木）
                 const int32 x = C.P.X + GRng.RandRange(-WR, WR), z = C.P.Z + GRng.RandRange(-WR, WR), y = C.P.Y;
                 for (int32 dy = -2; dy <= 2; ++dy)
                 {
-                    if (!C.TW->InBounds(x, y + dy, z) || C.TW->GetTile(x, y + dy, z) != M::Grass) continue;
-                    if (C.TW->GetTile(x, y + dy - 1, z) != M::Air) continue;
+                    if (!C.TW->InBounds(x, y + dy, z) || C.TW->GetTile(x, y + dy, z) != M::Grass) { SC_EXIT(BlastExit, "RxRoot", "C_TW_InBounds_x_y_dy_z_C_TW_GetTile_x_y_dy_z_M_Grass"); continue; }
+                    if (C.TW->GetTile(x, y + dy - 1, z) != M::Air) { SC_EXIT(BlastExit, "RxRoot", "C_TW_GetTile_x_y_dy_1_z_M_Air"); continue; }
                     const FVector Loc = WorldScale::TileToWorld(x, y + dy - 1, z, C.TW->Height) - FVector(0.f, 0.f, WorldScale::TileSizeCm * 0.5f);
                     FTransform T(FRotator(0.f, GRng.FRand() * 360.f, 0.f), Loc, FVector(FMath::Lerp(0.7f, 1.3f, GRng.FRand())));
                     if (Deco->AddRuntimeDecoration(FName(TEXT("Weed_Grass")), T)) ++Placed;
@@ -651,10 +651,10 @@ void RxOverload(FCtx& C)   // 超載（雷＋金）的世界效果：導電方�
 void RxIllusion(FCtx& C)   // 幻象（光＋金）
 {
     Override(C, Rx(4.f), Lum(4), 5.f, IsMetalTile);          // 金屬表面反光（純視覺）
-    if (Has(C.T, AbnormalStatusId::Mirror)) { Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration); return; }   // 已有鏡像：只刷新，不重生假身
+    if (Has(C.T, AbnormalStatusId::Mirror)) { SC_EXIT(BlastExit, "RxIllusion", "Has_C_T_AbnormalStatusId_Mirror"); Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration); return; }
     Add<FMirrorStatus>(C.T, 1, Phenomenon::MirrorDuration);
     AActor* Owner = C.T->AsActor();
-    if (!Owner || !C.W) return;
+    if (!Owner || !C.W) { SC_DECISION_CHANGE(BlastExit, "RxIllusion", false, "Owner_C_W", TEXT("")); return; }
     const int32 Count = GRng.RandRange(Phenomenon::MirrorMinCount, Phenomenon::MirrorMaxCount);
     for (int32 i = 0; i < Count; ++i)
     {
@@ -673,7 +673,7 @@ void RxFoundry(FCtx& C)   // 熔鑄（火＋金；2026-12-25 我設計，docs/�
     FTileOverride O;
     O.LuminanceDelta = 8; O.HardnessMul = 0.6f; O.ContactSet = static_cast<int32>(EContactEffect::Burning);
     ForSphere(C, Rx(3.f), [&](int32 x, int32 y, int32 z, M Mat) {
-        if (!IsMetalTile(Mat)) return;
+        if (!IsMetalTile(Mat)) { SC_DECISION_CHANGE(BlastExit, "RxFoundry", false, "IsMetalTile_Mat", TEXT("")); return; }
         if (C.TW->HasTileOverride(x, y, z) && GRng.FRand() < 0.3f) C.TW->SetTile(x, y, z, M::Lava);
         else C.TW->ApplyTileOverride(x, y, z, O, 8.f);
     });
@@ -772,13 +772,13 @@ bool FReactionEffects::Handles(const FString& ReactionName) { return Table().Con
 bool FReactionEffects::Trigger(const FString& ReactionName, AActor* Owner, ICombatant* Caster)
 {
     const FReactionFn* Fn = Table().Find(ReactionName);
-    if (!Fn || !Owner) return false;
+    if (!Fn || !Owner) { SC_DECISION_CHANGE(BlastExit, "FReactionEffects::Trigger", false, "Fn_Owner", TEXT("")); return false; }
     // 特效：元素反應（變體 elem_reaction.<反應名小寫>，找不到退回 elem_reaction；沒素材靜默略過）
     UEffectPlayer::PlayAt(Owner, FName(*(FString(EffectId::ElemReaction) + TEXT(".") + ReactionName.ToLower())), Owner->GetActorLocation());
     UWorld* W = Owner->GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ICombatant* Target = Reg ? Reg->FindByActor(Owner) : nullptr;
-    if (!Target || !Target->IsAlive()) return false;
+    if (!Target || !Target->IsAlive()) { SC_DECISION_CHANGE(BlastExit, "FReactionEffects::Trigger", false, "Target_Target_IsAlive", TEXT("")); return false; }
 
     FCtx C;
     C.W      = W;

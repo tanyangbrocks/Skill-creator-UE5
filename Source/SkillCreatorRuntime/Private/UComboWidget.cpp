@@ -1,4 +1,5 @@
 #include "UComboWidget.h"
+#include "DiagLog.h"
 #include "UCombatStateSubsystem.h"
 #include "USpellCaster.h"
 #include "SpellLoadout.h"
@@ -57,11 +58,11 @@ void UComboWidget::RefreshBeatHint()
     bBeatHint = false;
     const APawn* P = GetOwningPlayerPawn();
     USpellCaster* Caster = P ? P->FindComponentByClass<USpellCaster>() : nullptr;
-    if (!Caster) return;
+    if (!Caster) { SC_EXIT(RuntimeExit, "UComboWidget::RefreshBeatHint", "Caster"); return; }
     const FSpellLoadout& L = Caster->SpellGroups.GetActiveLoadout();
-    if (!L.Slots.IsValidIndex(L.ActiveIndex)) return;
+    if (!L.Slots.IsValidIndex(L.ActiveIndex)) { SC_EXIT(RuntimeExit, "UComboWidget::RefreshBeatHint", "L_Slots_IsValidIndex_L_ActiveIndex"); return; }
     const FSpellArray& Spell = L.Slots[L.ActiveIndex];
-    if (!Spell.IsValid()) return;
+    if (!Spell.IsValid()) { SC_EXIT(RuntimeExit, "UComboWidget::RefreshBeatHint", "Spell_IsValid"); return; }
     // ① 修飾刻印〔節拍加成〕
     auto Scan = [&](const TArray<FEngraveData>& List)
     {
@@ -76,13 +77,13 @@ void UComboWidget::RefreshBeatHint()
     };
     for (const FSpellSlot& S : Spell.Slots) Scan(S.LocalEngravings);
     Scan(Spell.GlobalEngravings);
-    if (bBeatHint) return;
+    if (bBeatHint) { SC_EXIT(RuntimeExit, "UComboWidget::RefreshBeatHint", "bBeatHint"); return; }
     // ② 符文：編譯後的指令裡有 ReadRune 讀準拍打擊／連續準拍數
     const TArray<FInstruction> Code = USpellCaster::CompileSpell(Spell);
     for (const FInstruction& I : Code)
         if (I.OpCode == EOpCode::ReadRune)
             if (const FReadRuneArgs* A = I.Payload.GetPtr<FReadRuneArgs>())
-                if (A->RuneId == NAME_OnBeat || A->RuneId == NAME_BeatStreak) { bBeatHint = true; BeatBpm = A->Num1; BeatTol = A->Num2; return; }
+                if (A->RuneId == NAME_OnBeat || A->RuneId == NAME_BeatStreak) { SC_EXIT(RuntimeExit, "UComboWidget::RefreshBeatHint", "A_RuneId_NAME_OnBeat_A_RuneId_NAME_BeatStreak"); bBeatHint = true; BeatBpm = A->Num1; BeatTol = A->Num2; return; }
 }
 
 void UComboWidget::SpawnFlame(float Dt)
@@ -128,17 +129,17 @@ FLinearColor UComboWidget::FlameColor(float R, float Hue) const
     // R：1 剛出生（最亮）→ 0 燃盡
     int32 NumT = 0; const FTierDef* T = TierTable(NumT);
     const FTierDef& D = T[FMath::Clamp(Tier, 0, NumT - 1)];
-    if (D.bRainbow) return HueToRgb(Hue + float(Now) * 220.f, 0.95f, 0.46f + R * 0.16f, 0.25f + R * 0.7f);
+    if (D.bRainbow) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "D_bRainbow"); return HueToRgb(Hue + float(Now) * 220.f, 0.95f, 0.46f + R * 0.16f, 0.25f + R * 0.7f); }
     if (D.bBlue)
     {
-        if (R > 0.78f) return FLinearColor(1.f, 1.f, 1.f, 0.5f + R * 0.4f);
-        if (R > 0.52f) return FLinearColor(0.65f, 0.95f, 0.99f, 0.35f + R * 0.5f);
-        if (R > 0.28f) return FLinearColor(0.22f, 0.73f, 0.97f, 0.3f + R * 0.55f);
+        if (R > 0.78f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_78f"); return FLinearColor(1.f, 1.f, 1.f, 0.5f + R * 0.4f); }
+        if (R > 0.52f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_52f"); return FLinearColor(0.65f, 0.95f, 0.99f, 0.35f + R * 0.5f); }
+        if (R > 0.28f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_28f"); return FLinearColor(0.22f, 0.73f, 0.97f, 0.3f + R * 0.55f); }
         return FLinearColor(0.15f, 0.39f, 0.92f, FMath::Min(1.f, R * 1.1f));
     }
-    if (R > 0.78f) return FLinearColor(1.f, 0.97f, 0.8f, 0.5f + R * 0.4f);
-    if (R > 0.52f) return FLinearColor(0.98f, 0.75f, 0.14f, 0.35f + R * 0.5f);
-    if (R > 0.28f) return FLinearColor(0.98f, 0.45f, 0.09f, 0.3f + R * 0.55f);
+    if (R > 0.78f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_78f"); return FLinearColor(1.f, 0.97f, 0.8f, 0.5f + R * 0.4f); }
+    if (R > 0.52f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_52f"); return FLinearColor(0.98f, 0.75f, 0.14f, 0.35f + R * 0.5f); }
+    if (R > 0.28f) { SC_EXIT(RuntimeExit, "UComboWidget::FlameColor", "R_0_28f"); return FLinearColor(0.98f, 0.45f, 0.09f, 0.3f + R * 0.55f); }
     return FLinearColor(0.86f, 0.15f, 0.15f, FMath::Min(1.f, R * 1.1f));
 }
 
@@ -146,9 +147,9 @@ FLinearColor UComboWidget::TextColor() const
 {
     int32 NumT = 0; const FTierDef* T = TierTable(NumT);
     const FTierDef& D = T[FMath::Clamp(Tier, 0, NumT - 1)];
-    if (D.bRainbow) return HueToRgb(float(Now) * 160.f, 0.7f, 1.f, 1.f);
-    if (D.bBlue) return FLinearColor(0.75f, 0.92f, 1.f, 1.f);
-    if (D.bFlame) return FLinearColor(1.f, 0.7f, 0.3f, 1.f);
+    if (D.bRainbow) { SC_EXIT(RuntimeExit, "UComboWidget::TextColor", "D_bRainbow"); return HueToRgb(float(Now) * 160.f, 0.7f, 1.f, 1.f); }
+    if (D.bBlue) { SC_EXIT(RuntimeExit, "UComboWidget::TextColor", "D_bBlue"); return FLinearColor(0.75f, 0.92f, 1.f, 1.f); }
+    if (D.bFlame) { SC_EXIT(RuntimeExit, "UComboWidget::TextColor", "D_bFlame"); return FLinearColor(1.f, 0.7f, 0.3f, 1.f); }
     return FLinearColor(1.f, 0.95f, 0.72f, 1.f);
 }
 
@@ -157,7 +158,7 @@ void UComboWidget::NativeTick(const FGeometry& Geo, float Dt)
     Super::NativeTick(Geo, Dt);
     UGameInstance* GI = GetGameInstance();
     UCombatStateSubsystem* Cs = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
-    if (!Cs) return;
+    if (!Cs) { SC_EXIT(RuntimeExit, "UComboWidget::NativeTick", "Cs"); return; }
     Now = Cs->ComboNow();
     const Combo::FComboTracker* Trk = Cs->FindCombo(Cs->GetPlayerEntityId());   // 只顯示玩家自己的連擊（敵人、NPC 不顯示）
     const int32 Count = Trk ? Trk->CountAt(Now) : 0;
@@ -200,7 +201,7 @@ void UComboWidget::NativeTick(const FGeometry& Geo, float Dt)
 
     const bool bShow = ShownCount >= 2;
     SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    if (!bShow) return;
+    if (!bShow) { SC_EXIT(RuntimeExit, "UComboWidget::NativeTick", "bShow"); return; }
 
     // 火焰粒子
     const FTierDef& D = T[Tier];
@@ -209,7 +210,7 @@ void UComboWidget::NativeTick(const FGeometry& Geo, float Dt)
     {
         FParticle& P = Particles[i];
         P.Life += Dt;
-        if (P.Life >= P.MaxLife) { Particles.RemoveAtSwap(i); continue; }
+        if (P.Life >= P.MaxLife) { SC_EXIT(RuntimeExit, "UComboWidget::NativeTick", "P_Life_P_MaxLife"); Particles.RemoveAtSwap(i); continue; }
         P.P.X += (P.V.X + FMath::Sin(float(Now) * 12.f + P.Seed) * 26.f) * Dt;
         P.P.Y += P.V.Y * Dt;
         P.V.Y -= 46.f * Dt;   // 火舌越竄越快
@@ -227,7 +228,7 @@ int32 UComboWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, co
                                 int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
     Layer = Super::NativePaint(Args, Geo, Cull, Out, Layer, Style, bParentEnabled);
-    if (ShownCount < 2) return Layer;
+    if (ShownCount < 2) { SC_EXIT(RuntimeExit, "UComboWidget::NativePaint", "ShownCount_2"); return Layer; }
     const FPaintGeometry PG = Geo.ToPaintGeometry();
     auto A = [this](FLinearColor C) { C.A *= Alpha; return C; };
     const int32 L0 = Layer + 1;

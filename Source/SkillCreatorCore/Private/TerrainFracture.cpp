@@ -1,4 +1,5 @@
 #include "TerrainFracture.h"
+#include "DiagLog.h"
 #include "WorldScale.h"
 
 namespace TerrainFracture
@@ -52,7 +53,7 @@ namespace TerrainFracture
             for (int32 d = 0; d < 6; ++d)
             {
                 const FIntVector N = T + kDirs[d];
-                if (Own.Contains(N)) continue;                       // 同一塊內部的面：仍然被遮住
+                if (Own.Contains(N)) { SC_EXIT(CoreExit, "檔案", "Own_Contains_N"); continue; }
                 const bool bWasCovered = P.CoveredBefore ? P.CoveredBefore(N) : true;
                 if (bWasCovered) { F.NewFaceMasks[i] |= (1 << d); ++F.NewFaceCount; }
             }
@@ -65,7 +66,7 @@ namespace TerrainFracture
                const FSolveParams& P, TArray<FFragment>& Out)
     {
         Out.Reset();
-        if (Destroyed.Num() == 0) return;
+        if (Destroyed.Num() == 0) { SC_EXIT(CoreExit, "檔案", "Destroyed_Num_0"); return; }
 
         // 1) 依材質分組（材質編號排序，結果才穩定）
         TMap<uint8, TArray<int32>> Groups;
@@ -137,7 +138,7 @@ namespace TerrainFracture
             // 5) 完成每塊並算飛行速度
             for (FFragment& F : Frags)
             {
-                if (F.Tiles.Num() == 0) continue;
+                if (F.Tiles.Num() == 0) { SC_EXIT(CoreExit, "檔案", "F_Tiles_Num_0"); continue; }
                 Finish(F, P);
 
                 FVector Radial = F.Centroid - Center;

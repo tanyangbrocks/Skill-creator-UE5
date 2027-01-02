@@ -21,8 +21,9 @@ FORBIDDEN_TOKENS = [r"SKILLCREATOR\w*_API", r"VOXELWORLD_API", r"\bFGridPos\b", 
 
 # 外掛名稱 → (允許的模組, 允許的外掛, 允許 include 的其他外掛資料夾)
 TARGETS = {
-    "AbilitySystem": ({"Core", "CoreUObject", "Engine", "StructUtils"}, {"StructUtils"}, set()),
-    "SkillEditorUI": ({"Core", "CoreUObject", "Engine", "Slate", "SlateCore", "UMG", "InputCore", "AbilitySystem"}, {"AbilitySystem"}, {"AbilitySystem"}),
+    "AbilitySystem": ({"Core", "CoreUObject", "Engine", "StructUtils", "SkillDiag"}, {"StructUtils", "SkillDiag"}, {"SkillDiag"}),
+    "SkillDiag": ({"Core"}, set(), set()),
+    "SkillEditorUI": ({"Core", "CoreUObject", "Engine", "Slate", "SlateCore", "UMG", "InputCore", "AbilitySystem", "SkillDiag"}, {"AbilitySystem", "SkillDiag"}, {"AbilitySystem", "SkillDiag"}),
 }
 
 errors = []

@@ -1,4 +1,5 @@
 #include "SkEdPanelWidget.h"
+#include "DiagLog.h"
 #include "SkEdSlateHostWidget.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -30,6 +31,7 @@ FReply USkEdPanelWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 		const FReply Reply = Host->ForwardKeyDown(InGeometry, InKeyEvent);
 		if (Reply.IsEventHandled())
 		{
+			SC_EXIT(SkEdExit, "USkEdPanelWidget::NativeOnKeyDown", "Reply_IsEventHandled");
 			return Reply;
 		}
 	}
@@ -40,16 +42,19 @@ USkEdPanelWidget* USkEdPanelWidget::Open(UWorld* World)
 {
 	if (GPanel.IsValid())
 	{
+		SC_EXIT(SkEdExit, "USkEdPanelWidget::Open", "GPanel_IsValid");
 		return GPanel.Get();
 	}
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 	if (!PC)
 	{
+		SC_EXIT(SkEdExit, "USkEdPanelWidget::Open", "PC");
 		return nullptr;
 	}
 	USkEdPanelWidget* Panel = CreateWidget<USkEdPanelWidget>(PC, USkEdPanelWidget::StaticClass());
 	if (!Panel)
 	{
+		SC_EXIT(SkEdExit, "USkEdPanelWidget::Open", "Panel");
 		return nullptr;
 	}
 	Panel->AddToViewport(1000);
@@ -66,6 +71,7 @@ USkEdPanelWidget* USkEdPanelWidget::OpenWith(UWorld* World, const FSpellGraph& G
 {
 	if (GPanel.IsValid())
 	{
+		SC_EXIT(SkEdExit, "USkEdPanelWidget::OpenWith", "GPanel_IsValid");
 		return GPanel.Get();
 	}
 	FSkEdHost::FPendingLoad& Pending = FSkEdHost::Pending();
@@ -86,11 +92,12 @@ void USkEdPanelWidget::Close()
 {
 	// 遊戲端若綁了「關閉前」處理（播退出動畫），先交給它，等它呼叫 Proceed 才真的關；重複要求關閉只送一次
 	static bool bClosing = false;
-	if (!GPanel.IsValid() || bClosing) return;
+	if (!GPanel.IsValid() || bClosing) { SC_EXIT(SkEdExit, "USkEdPanelWidget::Close", "GPanel_IsValid_bClosing"); return; }
 	if (FSkEdHost::OnBeforeClose().IsBound())
 	{
 		bClosing = true;
 		FSkEdHost::OnBeforeClose().Execute([]() { bClosing = false; USkEdPanelWidget::CloseNow(); });
+		SC_EXIT(SkEdExit, "USkEdPanelWidget::Close", "FSkEdHost_OnBeforeClose_IsBound");
 		return;
 	}
 	CloseNow();

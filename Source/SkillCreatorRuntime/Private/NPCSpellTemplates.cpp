@@ -1,4 +1,5 @@
 #include "NPCSpellTemplates.h"
+#include "DiagLog.h"
 #include "TotemLibrary.h"
 #include "ManaTypeRegistry.h"
 #include "FBlockNode.h"
@@ -109,22 +110,22 @@ const TArray<FName>& FNPCSpellTemplates::Pool(FName PoolId)
 
 bool FNPCSpellTemplates::Validate(const FSpellArray& Spell, FString& OutError)
 {
-    if (!Spell.IsValid()) { OutError = TEXT("名稱空白或沒有任何技能因子"); return false; }
+    if (!Spell.IsValid()) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "Spell_IsValid"); OutError = TEXT("名稱空白或沒有任何技能因子"); return false; }
     for (const FSpellSlot& S : Spell.Slots)
     {
-        if (S.IsEmpty()) continue;
-        if (!FTotemLibrary::FindTotem(S.TotemId)) { OutError = FString::Printf(TEXT("技能因子 %s 不在 FTotemLibrary"), *S.TotemId.ToString()); return false; }
+        if (S.IsEmpty()) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "S_IsEmpty"); continue; }
+        if (!FTotemLibrary::FindTotem(S.TotemId)) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "FTotemLibrary_FindTotem_S_TotemId"); OutError = FString::Printf(TEXT("技能因子 %s 不在 FTotemLibrary"), *S.TotemId.ToString()); return false; }
         for (const FEngraveData& E : S.LocalEngravings)
-            if (!FTotemLibrary::FindEngraving(E.EngraveId)) { OutError = FString::Printf(TEXT("刻印 %s 不在 FTotemLibrary"), *E.EngraveId.ToString()); return false; }
+            if (!FTotemLibrary::FindEngraving(E.EngraveId)) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "FTotemLibrary_FindEngraving_E_EngraveId"); OutError = FString::Printf(TEXT("刻印 %s 不在 FTotemLibrary"), *E.EngraveId.ToString()); return false; }
         if (S.TotemType != ETotemType::Passive)
         {
-            if (S.ManaTypeKey.IsNone()) { OutError = TEXT("有插槽沒綁 MP 類型"); return false; }
-            if (!FManaTypeRegistry::Get().Find(S.ManaTypeKey)) { OutError = FString::Printf(TEXT("MP 類型 %s 未註冊"), *S.ManaTypeKey.ToString()); return false; }
+            if (S.ManaTypeKey.IsNone()) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "S_ManaTypeKey_IsNone"); OutError = TEXT("有插槽沒綁 MP 類型"); return false; }
+            if (!FManaTypeRegistry::Get().Find(S.ManaTypeKey)) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "FManaTypeRegistry_Get_Find_S_ManaTypeKey"); OutError = FString::Printf(TEXT("MP 類型 %s 未註冊"), *S.ManaTypeKey.ToString()); return false; }
         }
     }
     for (const FEngraveData& E : Spell.GlobalEngravings)
-        if (!FTotemLibrary::FindEngraving(E.EngraveId)) { OutError = FString::Printf(TEXT("全域刻印 %s 不在 FTotemLibrary"), *E.EngraveId.ToString()); return false; }
-    if (!Spell.IsValidManaTypeCount()) { OutError = TEXT("MP 類型數量超過上限"); return false; }
+        if (!FTotemLibrary::FindEngraving(E.EngraveId)) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "FTotemLibrary_FindEngraving_E_EngraveId"); OutError = FString::Printf(TEXT("全域刻印 %s 不在 FTotemLibrary"), *E.EngraveId.ToString()); return false; }
+    if (!Spell.IsValidManaTypeCount()) { SC_EXIT(RuntimeExit, "FNPCSpellTemplates::Validate", "Spell_IsValidManaTypeCount"); OutError = TEXT("MP 類型數量超過上限"); return false; }
     return true;
 }
 

@@ -11,6 +11,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DropTable.h"
+#include "DiagLog.h"
 #include "Misc/AutomationTest.h"
 #include "GridPos.h"
 #include "ItemRegistry.h"
@@ -26,7 +27,6 @@
 #include "BodyPart.h"
 #include "BodyInjury.h"
 #include "NPCBehavior.h"
-#include "DiagLog.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）

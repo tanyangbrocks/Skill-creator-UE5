@@ -1,4 +1,5 @@
 #include "SkEdExprEdit.h"
+#include "DiagLog.h"
 #include "SkEdRunes.h"
 
 #include <algorithm>
@@ -49,6 +50,7 @@ namespace SkEd
 		{
 			if (!Accepts(SlotType, E.OutType) || (SlotType == 'm' && E.OutType == 'b'))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Accepts_SlotType_E_OutType_SlotType_E_OutType");
 				continue;
 			}
 			ExprChoice C;
@@ -64,6 +66,7 @@ namespace SkEd
 		{
 			if (!Accepts(SlotType, R.Type) || (SlotType == 'm' && R.Type == 'b'))
 			{
+				SC_EXIT(SkEdExit, "檔案", "Accepts_SlotType_R_Type_SlotType_R_Type");
 				continue;
 			}
 			ExprChoice C;
@@ -79,26 +82,27 @@ namespace SkEd
 
 	ExprPtr MakeExprByKey(const std::string& Key)
 	{
-		if (Key == "cmp") return MakeCmp(nullptr, "<", nullptr);
-		if (Key == "logic") return MakeExpr("and");
-		if (Key == "hurt") return MakeExpr("hurt");
-		if (Key == "st") { ExprPtr P = MakeExpr("st"); P->Op = "施加"; return P; }
-		if (Key == "const") return MakeConst(0.0);
-		if (Key == "eattr") return MakeAttr(MakeSelfEntity(), "血量");
-		if (Key == "bin") return MakeBin("＋", nullptr, nullptr);
-		if (Key == "dist") return MakeDist(nullptr, nullptr);
-		if (Key == "comp") { ExprPtr P = MakeExpr("comp"); P->Comp = "x"; return P; }
-		if (Key == "var") return MakeExpr("var");
-		if (Key == "gen") { ExprPtr P = MakeExpr("var"); P->Name = "__generation"; return P; }   // 目前世代：預設的變數（執行端在投射物的定義圖騰開始時寫入）
-		if (Key == "nen") return MakeNear("敵人", 5.0);
-		if (Key == "npr") return MakeNear("投射物", 5.0);
-		if (Key == "coord") return MakeCoord(nullptr, nullptr, nullptr);
-		if (Key == "epos") return MakeExpr("epos");
-		if (Key == "self") return MakeSelfEntity();
-		if (Key == "nearest") return MakeNearestEntity(0, 10.0);
+		if (Key == "cmp") { SC_EXIT(SkEdExit, "檔案", "Key_cmp"); return MakeCmp(nullptr, "<", nullptr); }
+		if (Key == "logic") { SC_EXIT(SkEdExit, "檔案", "Key_logic"); return MakeExpr("and"); }
+		if (Key == "hurt") { SC_EXIT(SkEdExit, "檔案", "Key_hurt"); return MakeExpr("hurt"); }
+		if (Key == "st") { SC_EXIT(SkEdExit, "檔案", "Key_st"); ExprPtr P = MakeExpr("st"); P->Op = "施加"; return P; }
+		if (Key == "const") { SC_EXIT(SkEdExit, "檔案", "Key_const"); return MakeConst(0.0); }
+		if (Key == "eattr") { SC_EXIT(SkEdExit, "檔案", "Key_eattr"); return MakeAttr(MakeSelfEntity(), "血量"); }
+		if (Key == "bin") { SC_EXIT(SkEdExit, "檔案", "Key_bin"); return MakeBin("＋", nullptr, nullptr); }
+		if (Key == "dist") { SC_EXIT(SkEdExit, "檔案", "Key_dist"); return MakeDist(nullptr, nullptr); }
+		if (Key == "comp") { SC_EXIT(SkEdExit, "檔案", "Key_comp"); ExprPtr P = MakeExpr("comp"); P->Comp = "x"; return P; }
+		if (Key == "var") { SC_EXIT(SkEdExit, "檔案", "Key_var"); return MakeExpr("var"); }
+		if (Key == "gen") { SC_EXIT(SkEdExit, "檔案", "Key_gen"); ExprPtr P = MakeExpr("var"); P->Name = "__generation"; return P; }
+		if (Key == "nen") { SC_EXIT(SkEdExit, "檔案", "Key_nen"); return MakeNear("敵人", 5.0); }
+		if (Key == "npr") { SC_EXIT(SkEdExit, "檔案", "Key_npr"); return MakeNear("投射物", 5.0); }
+		if (Key == "coord") { SC_EXIT(SkEdExit, "檔案", "Key_coord"); return MakeCoord(nullptr, nullptr, nullptr); }
+		if (Key == "epos") { SC_EXIT(SkEdExit, "檔案", "Key_epos"); return MakeExpr("epos"); }
+		if (Key == "self") { SC_EXIT(SkEdExit, "檔案", "Key_self"); return MakeSelfEntity(); }
+		if (Key == "nearest") { SC_EXIT(SkEdExit, "檔案", "Key_nearest"); return MakeNearestEntity(0, 10.0); }
 		if (Key.rfind("rune:", 0) == 0)
 		{
 			const std::string Id = Key.substr(5);
+			SC_EXIT(SkEdExit, "檔案", "Key_rfind_0_0");
 			return FindRune(Id) ? MakeRune(Id, RuneDefaults(Id)) : nullptr;
 		}
 		return nullptr;
@@ -107,33 +111,33 @@ namespace SkEd
 	std::string KindLabel(const Expr& X)
 	{
 		const std::string& K = X.K;
-		if (K == "cmp") return "比較";
-		if (K == "and" || K == "or" || K == "xor" || K == "not") return "邏輯";
-		if (K == "hurt") return "本幀受到傷害";
-		if (K == "st") return "狀態事件";
-		if (K == "const") return "數字";
-		if (K == "var") return X.Name == "__generation" ? "目前世代" : "取變數";
-		if (K == "attr") return "實體屬性";
-		if (K == "selfent") return "自己";
-		if (K == "nearest") return "第 N 近的敵人";
-		if (K == "bin") return "四則運算";
-		if (K == "dist") return "距離";
-		if (K == "comp") return "座標分量";
-		if (K == "near") return "附近數量";
-		if (K == "coord") return "座標";
-		if (K == "epos") return "實體位置";
-		if (K == "rune") { const RuneInfo* R = FindRune(X.Name); return R ? R->Name : X.Name; }
+		if (K == "cmp") { SC_EXIT(SkEdExit, "檔案", "K_cmp"); return "比較"; }
+		if (K == "and" || K == "or" || K == "xor" || K == "not") { SC_EXIT(SkEdExit, "檔案", "K_and_K_or_K_xor_K_not"); return "邏輯"; }
+		if (K == "hurt") { SC_EXIT(SkEdExit, "檔案", "K_hurt"); return "本幀受到傷害"; }
+		if (K == "st") { SC_EXIT(SkEdExit, "檔案", "K_st"); return "狀態事件"; }
+		if (K == "const") { SC_EXIT(SkEdExit, "檔案", "K_const"); return "數字"; }
+		if (K == "var") { SC_EXIT(SkEdExit, "檔案", "K_var"); return X.Name == "__generation" ? "目前世代" : "取變數"; }
+		if (K == "attr") { SC_EXIT(SkEdExit, "檔案", "K_attr"); return "實體屬性"; }
+		if (K == "selfent") { SC_EXIT(SkEdExit, "檔案", "K_selfent"); return "自己"; }
+		if (K == "nearest") { SC_EXIT(SkEdExit, "檔案", "K_nearest"); return "第 N 近的敵人"; }
+		if (K == "bin") { SC_EXIT(SkEdExit, "檔案", "K_bin"); return "四則運算"; }
+		if (K == "dist") { SC_EXIT(SkEdExit, "檔案", "K_dist"); return "距離"; }
+		if (K == "comp") { SC_EXIT(SkEdExit, "檔案", "K_comp"); return "座標分量"; }
+		if (K == "near") { SC_EXIT(SkEdExit, "檔案", "K_near"); return "附近數量"; }
+		if (K == "coord") { SC_EXIT(SkEdExit, "檔案", "K_coord"); return "座標"; }
+		if (K == "epos") { SC_EXIT(SkEdExit, "檔案", "K_epos"); return "實體位置"; }
+		if (K == "rune") { SC_EXIT(SkEdExit, "檔案", "K_rune"); const RuneInfo* R = FindRune(X.Name); return R ? R->Name : X.Name; }
 		return K;
 	}
 
 	std::string SlotLabel(const Expr& X, size_t SlotIndex)
 	{
 		const std::string& K = X.K;
-		if (K == "cmp" || K == "bin") return SlotIndex == 0 ? "左" : "右";
-		if (K == "and" || K == "or" || K == "xor" || K == "not") return SlotIndex == 0 ? "甲" : "乙";
-		if (K == "dist" || K == "vop") return SlotIndex == 0 ? "點 A" : "點 B";
-		if (K == "coord") return SlotIndex == 0 ? "X" : SlotIndex == 1 ? "Y" : "Z";
-		if (K == "comp") return "座標";
+		if (K == "cmp" || K == "bin") { SC_EXIT(SkEdExit, "檔案", "K_cmp_K_bin"); return SlotIndex == 0 ? "左" : "右"; }
+		if (K == "and" || K == "or" || K == "xor" || K == "not") { SC_EXIT(SkEdExit, "檔案", "K_and_K_or_K_xor_K_not"); return SlotIndex == 0 ? "甲" : "乙"; }
+		if (K == "dist" || K == "vop") { SC_EXIT(SkEdExit, "檔案", "K_dist_K_vop"); return SlotIndex == 0 ? "點 A" : "點 B"; }
+		if (K == "coord") { SC_EXIT(SkEdExit, "檔案", "K_coord"); return SlotIndex == 0 ? "X" : SlotIndex == 1 ? "Y" : "Z"; }
+		if (K == "comp") { SC_EXIT(SkEdExit, "檔案", "K_comp"); return "座標"; }
 		return "實體";
 	}
 
@@ -153,6 +157,7 @@ namespace SkEd
 				F.Label = P.Label; F.Value = P.Value; F.Options = P.Options;
 				Out.push_back(F);
 			}
+			SC_EXIT(SkEdExit, "檔案", "K");
 			return Out;
 		}
 		if (K == "const") Number("數值", X.Value);
@@ -173,6 +178,7 @@ namespace SkEd
 		const std::vector<ExprField> Fields = FieldsOf(X);
 		if (Index >= Fields.size())
 		{
+			SC_EXIT(SkEdExit, "檔案", "Index_Fields_size");
 			return false;
 		}
 		const ExprField& F = Fields[Index];
@@ -183,6 +189,7 @@ namespace SkEd
 			Parsed = std::strtod(Value.c_str(), &End);
 			if (Value.empty() || End == Value.c_str() || *End != '\0')
 			{
+				SC_EXIT(SkEdExit, "檔案", "Value_empty_End_Value_c_str_End");
 				return false;
 			}
 		}
@@ -191,6 +198,7 @@ namespace SkEd
 			const bool bFound = std::any_of(F.Options.begin(), F.Options.end(), [&Value](const std::pair<std::string, std::string>& O) { return O.first == Value; });
 			if (!bFound)
 			{
+				SC_EXIT(SkEdExit, "檔案", "bFound");
 				return false;
 			}
 		}
@@ -198,6 +206,7 @@ namespace SkEd
 		if (K == "rune")
 		{
 			const std::vector<RuneParam> Ps = RuneParams(X);
+			SC_EXIT(SkEdExit, "檔案", "K");
 			return Index < Ps.size() && SetRuneParam(X, Ps[Index].Key, Value);
 		}
 		if (K == "const") X.Value = Parsed;

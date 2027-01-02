@@ -86,6 +86,10 @@ public:
 
     // 修飾刻印 → 舊刻印編號（合併刻印換回舊編號）。找不到或不允許時回傳 false 並說明原因。
     static bool ResolveModifier(const FModifierEntry& M, FName& OutLegacyId, FString& OutError);
+    // 已移除的舊刻印（改用結構圖騰或已拿掉）：降階會拒絕；面板目錄用它把這些刻印從調色盤藏起來（2027-01-03）
+    static bool IsRemovedModifier(FName Id);
+    // 執行端沒有處理的刻印（保留在資料庫，面板調色盤灰顯並註明「尚未實作」，2027-01-03）。清單是資料：scripts/audit/engraving_coverage.py --check 會比對實況
+    static bool IsUnimplementedModifier(FName LegacyId);
     // 合併刻印的選單
     static const TArray<FName>& BuffOptions();      // SuperArmor, Invincible, Deflect, Stealth, TimeHaste, Flight（〔附加增益〕，綠色；2026-12-28 從〔附加狀態〕移過來）
     static const TArray<FName>& StatusOptions();    // Stun, Burn, Bleed, Petrify, Fear, Paralysis, Frozen, InstantDeath, SuperArmor, Invincible（〔附加狀態〕）

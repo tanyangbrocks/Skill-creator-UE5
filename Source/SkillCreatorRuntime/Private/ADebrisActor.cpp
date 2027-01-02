@@ -1,4 +1,5 @@
 #include "ADebrisActor.h"
+#include "DiagLog.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -61,7 +62,7 @@ void ADebrisActor::LaunchImpulse(FVector VelocityCms)
 
 void ADebrisActor::SetNewFaceInfo(int32 InNewFaces, int32 InTiles)
 {
-    if (InNewFaces <= 0 || InTiles <= 0) return;
+    if (InNewFaces <= 0 || InTiles <= 0) { SC_EXIT(RuntimeExit, "ADebrisActor::SetNewFaceInfo", "InNewFaces_0_InTiles_0"); return; }
     bHeat = true;
     HeatAge = 0.f;
     HeatWeight = FMath::Clamp(float(InNewFaces) / (6.f * float(InTiles)) * 3.f, 0.4f, 1.f);
@@ -69,7 +70,7 @@ void ADebrisActor::SetNewFaceInfo(int32 InNewFaces, int32 InTiles)
 
 void ADebrisActor::TickHeat(float DeltaTime)
 {
-    if (!bHeat || !Mesh) return;
+    if (!bHeat || !Mesh) { SC_EXIT(RuntimeExit, "ADebrisActor::TickHeat", "bHeat_Mesh"); return; }
     static const TerrainFracture::FHeatStyle Style;   // 全材質共用的過渡外觀；之後有正式內部材質設計就換掉
     HeatAge += DeltaTime;
     const TerrainFracture::FHeatSample S = TerrainFracture::SampleHeat(Style, HeatAge);
@@ -92,13 +93,13 @@ void ADebrisActor::TickFlightImpact(float DeltaTime)
 {
     HitLockout = FMath::Max(0.f, HitLockout - DeltaTime);
     const FVector Now = GetActorLocation();
-    if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }
+    if (!bHasLastSample) { SC_EXIT(RuntimeExit, "ADebrisActor::TickFlightImpact", "bHasLastSample"); LastSampleLoc = Now; bHasLastSample = true; return; }
     const FVector Delta = Now - LastSampleLoc;
     LastSampleLoc = Now;
-    if (HitLockout > 0.f || !Mesh || !Mesh->IsSimulatingPhysics()) return;
+    if (HitLockout > 0.f || !Mesh || !Mesh->IsSimulatingPhysics()) { SC_EXIT(RuntimeExit, "ADebrisActor::TickFlightImpact", "HitLockout_0_f_Mesh_Mesh_IsSimulatingPhysics"); return; }
     AVoxelWorldActor* VWA = AVoxelWorldActor::FindInWorld(GetWorld());
     FTileWorld3D* TW = VWA ? VWA->GetTileWorld() : nullptr;
-    if (!TW) return;
+    if (!TW) { SC_EXIT(RuntimeExit, "ADebrisActor::TickFlightImpact", "TW"); return; }
     float Ratio = 1.f;
     if (FCombatResolver::ProbeFlyingBodyImpact(GetWorld(), *TW, Now, Delta, DeltaTime,
                                                GetMass() * FMath::Max(1, FragmentCount), nullptr, Ratio))
@@ -123,6 +124,7 @@ void ADebrisActor::Tick(float DeltaTime)
                 + FVector(0.f, 0.f, WorldScale::GeCm(0.25f));
             SetActorLocation(HoldPos);
         }
+        SC_EXIT(RuntimeExit, "ADebrisActor::Tick", "bBeingCarried");
         return;  // 攜帶中不計 Age，也不自毀
     }
 
@@ -140,6 +142,7 @@ FText ADebrisActor::GetPickupHintText() const
     if (FragmentItemId != EItemId::None)
     {
         const FText Name = FItemRegistry::Get(FragmentItemId).DisplayName;
+        SC_EXIT(RuntimeExit, "ADebrisActor::GetPickupHintText", "FragmentItemId_EItemId_None");
         return FText::Format(NSLOCTEXT("Debris", "PickupHint", "G 拿取碎塊（{0}）"), Name);
     }
     return NSLOCTEXT("Debris", "PickupHintGeneric", "G 拿取碎塊");

@@ -1,4 +1,5 @@
 #include "UI/SSkEdFloat.h"
+#include "DiagLog.h"
 
 #include "Math/TransformCalculus2D.h"
 #include "Widgets/Input/SButton.h"
@@ -46,6 +47,7 @@ void SSkEdFloat::UpdateAnim(double Now)
 			SetRenderOpacity(1.f);
 			SetRenderTransform(TOptional<FSlateRenderTransform>());
 		}
+		SC_EXIT(SkEdExit, "SSkEdFloat::UpdateAnim", "T_1_f");
 		return;
 	}
 	const float E = 1.f - FMath::Square(1.f - FMath::Clamp(T, 0.f, 1.f));
@@ -61,6 +63,7 @@ void SSkEdFloat::Build()
 	if (!F)
 	{
 		ChildSlot[SNullWidget::NullWidget];
+		SC_EXIT(SkEdExit, "SSkEdFloat::Build", "F");
 		return;
 	}
 	auto Edit = [D, Fid](TFunction<void(SkEd::Floating&)> Fn)
@@ -176,7 +179,7 @@ int32 SSkEdFloat::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeome
 	auto DashLine = [&](FVector2D A, FVector2D B)
 	{
 		const FVector2D Dir = B - A; const float Len = static_cast<float>(Dir.Size());
-		if (Len < 1.f) return;
+		if (Len < 1.f) { SC_EXIT(SkEdExit, "SSkEdFloat::OnPaint", "Len_1_f"); return; }
 		const FVector2D U = Dir / Len;
 		for (float Dd = 0.f; Dd < Len; Dd += Dash + Gap)
 		{

@@ -1,4 +1,5 @@
 #include "UBTTask_AttackPlayer.h"
+#include "DiagLog.h"
 #include "ActivityHooks.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
@@ -19,33 +20,33 @@ UBTTask_AttackPlayer::UBTTask_AttackPlayer()
 EBTNodeResult::Type UBTTask_AttackPlayer::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
 {
     AAIController* AIC = OwnerComp.GetAIOwner();
-    if (!AIC) return EBTNodeResult::Failed;
+    if (!AIC) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "AIC"); return EBTNodeResult::Failed; }
 
     AEnemy* Enemy = Cast<AEnemy>(AIC->GetPawn());
-    if (!Enemy || !Enemy->IsAlive()) return EBTNodeResult::Failed;
-    if (Enemy->IsCaptureBound()) return EBTNodeResult::Failed;   // 被捆住：不能攻擊（遠程也不能射；2027-01-02）
+    if (!Enemy || !Enemy->IsAlive()) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "Enemy_Enemy_IsAlive"); return EBTNodeResult::Failed; }
+    if (Enemy->IsCaptureBound()) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "Enemy_IsCaptureBound"); return EBTNodeResult::Failed; }
 
     UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
-    if (!BB) return EBTNodeResult::Failed;
+    if (!BB) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "BB"); return EBTNodeResult::Failed; }
 
     // Melee：S-2 框架（前搖→攻擊幀→後搖）；Ranged：投射物；其餘：暫時直接傷害 stub
     ASkillCreatorCharacter* Player = nullptr;
     if (UObject* Obj = BB->GetValueAsObject(PlayerKey.SelectedKeyName))
         Player = Cast<ASkillCreatorCharacter>(Obj);
 
-    if (!Player || !Player->IsAlive()) return EBTNodeResult::Failed;
+    if (!Player || !Player->IsAlive()) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "Player_Player_IsAlive"); return EBTNodeResult::Failed; }
 
     int32 Range = Enemy->GetAttackRange();
     FGridPos EPos = Enemy->GetPosition();
     FGridPos PPos = Player->GetPosition();
     int32 Dist = EPos.ChebyshevDistance(PPos);  // 棋盤格距離：對角線算 1 格，與 Manhattan 不同
 
-    if (Dist > Range) return EBTNodeResult::Failed;
+    if (Dist > Range) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "Dist_Range"); return EBTNodeResult::Failed; }
 
     if (Enemy->Type == EEnemyType::Ranged)
     {
         // 鏡像：1/3 機率瞄到假身（假身消失、這次攻擊落空）
-        if (AMirrorImageActor::TryRedirectAttack(OwnerComp.GetWorld(), Player)) return EBTNodeResult::Succeeded;
+        if (AMirrorImageActor::TryRedirectAttack(OwnerComp.GetWorld(), Player)) { SC_EXIT(RuntimeExit, "UBTTask_AttackPlayer::ExecuteTask", "AMirrorImageActor_TryRedirectAttack_OwnerComp_GetWorld_P"); return EBTNodeResult::Succeeded; }
         // Ranged：生成朝向玩家的投射物
         UWorld* W = OwnerComp.GetWorld();
         AEnemyManager* EnemyMgr = nullptr;

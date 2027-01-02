@@ -1,4 +1,5 @@
 #include "AForageEntity.h"
+#include "DiagLog.h"
 #include "CelestialFx.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
@@ -38,7 +39,7 @@ void AForageEntity::Tick(float DeltaTime)
     AVoxelWorldActor* VW = CachedVoxelWorld.Get();
     if (VW)
         if (FTileWorld3D* TW = VW->GetTileWorld())
-            if (Def && TW->GetTile(AnchorTile.X, AnchorTile.Y, AnchorTile.Z) != Def->GrowOn) { Destroy(); return; }
+            if (Def && TW->GetTile(AnchorTile.X, AnchorTile.Y, AnchorTile.Z) != Def->GrowOn) { SC_EXIT(RuntimeExit, "AForageEntity::Tick", "Def_TW_GetTile_AnchorTile_X_AnchorTile_Y_AnchorTile_Z_De"); Destroy(); return; }
 
     if (!bRipe && Def)
     {
@@ -50,7 +51,7 @@ void AForageEntity::Tick(float DeltaTime)
 void AForageEntity::Collect(APlayerController* Collector)
 {
     const FForageDef* Def = FForageRegistry::Find(ForageId);
-    if (!bRipe || !Def) return;
+    if (!bRipe || !Def) { SC_EXIT(RuntimeExit, "AForageEntity::Collect", "bRipe_Def"); return; }
     FRandomStream ForageRng(FMath::Rand());
     if (UWorld* W = GetWorld())
         if (UDroppedItemManager* Mgr = W->GetSubsystem<UDroppedItemManager>())

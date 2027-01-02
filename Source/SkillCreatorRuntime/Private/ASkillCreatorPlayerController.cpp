@@ -105,7 +105,7 @@ void ASkillCreatorPlayerController::BeginPlay()
 // Enter：開聊天室輸入（活動紀錄沒開就自動打開，因為聊天室要靠它保存歷史；沒展開就先展開，再把焦點放進輸入框）
 void ASkillCreatorPlayerController::OnOpenChat()
 {
-    if (!ActivityFeed) return;
+    if (!ActivityFeed) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnOpenChat", false, "ActivityFeed", TEXT("")); return; }
     if (!ActivityHooks::IsHistoryEnabled()) ActivityHooks::SetHistoryEnabled(true);
     if (!bActivityExpanded) OnToggleActivityFeed();
     ActivityFeed->FocusInput();
@@ -143,9 +143,9 @@ void ASkillCreatorPlayerController::OnChatFocusChanged(bool bFocused)
 
 void ASkillCreatorPlayerController::OnToggleActivityFeed()
 {
-    if (!ActivityFeed) return;
+    if (!ActivityFeed) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnToggleActivityFeed", false, "ActivityFeed", TEXT("")); return; }
     const bool bWant = !bActivityExpanded && ActivityHooks::IsHistoryEnabled();   // 活動紀錄沒開就不能展開
-    if (bWant == bActivityExpanded) return;
+    if (bWant == bActivityExpanded) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnToggleActivityFeed", false, "bWant_bActivityExpanded", TEXT("")); return; }
     bActivityExpanded = bWant;
     if (!bWant && bChatTyping) OnChatFocusChanged(false);   // 打字到一半收起：先把輸入模式還原
     ActivityFeed->SetExpanded(bWant);
@@ -174,13 +174,13 @@ void ASkillCreatorPlayerController::OnPossess(APawn* InPawn)
     // UInputSettingsWidget::SaveBindings() 寫入，這裡在玩家 possess pawn 後立刻讀回並套用，
     // 確保不需要打開設定面板就能生效（不同於 widget 的 LoadAndApplyBindings 只在開啟 UI 時跑）
     ASkillCreatorCharacter* Char = Cast<ASkillCreatorCharacter>(InPawn);
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnPossess", false, "Char", TEXT("")); return; }
 
     UInputMappingContext* IMC = Char->GetDefaultMappingContext();
-    if (!IMC) return;
+    if (!IMC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnPossess", false, "IMC", TEXT("")); return; }
 
     const FString CfgPath = FPaths::ProjectSavedDir() / TEXT("Config") / TEXT("PlayerInputBindings.ini");
-    if (!FPaths::FileExists(CfgPath)) return;
+    if (!FPaths::FileExists(CfgPath)) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnPossess", false, "FPaths_FileExists_CfgPath", TEXT("")); return; }
 
     static const TCHAR* Section = TEXT("PlayerInputBindings");
     // 快照避免邊迭代邊修改 IMC
@@ -189,7 +189,7 @@ void ASkillCreatorPlayerController::OnPossess(APawn* InPawn)
     bool bChanged = false;
     for (const FEnhancedActionKeyMapping& M : Snapshot)
     {
-        if (!M.Action) continue;
+        if (!M.Action) { SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPossess", "M_Action"); continue; }
 
         // Widget 寫入格式："ActionName|CurrentKey" → "NewKey1,NewKey2,..."
         // 同時相容舊格式（只存 ActionName → SingleKey）
@@ -197,14 +197,14 @@ void ASkillCreatorPlayerController::OnPossess(APawn* InPawn)
         const FString RebindId = M.Action->GetName() + TEXT("|") + M.Key.ToString();
         if (!GConfig->GetString(Section, *RebindId, ComboStr, CfgPath))
             GConfig->GetString(Section, *M.Action->GetName(), ComboStr, CfgPath);
-        if (ComboStr.IsEmpty()) continue;
+        if (ComboStr.IsEmpty()) { SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPossess", "ComboStr_IsEmpty"); continue; }
 
         // 取第一個 key（主鍵）
         TArray<FString> Parts;
         ComboStr.ParseIntoArray(Parts, TEXT(","), true);
-        if (Parts.IsEmpty()) continue;
+        if (Parts.IsEmpty()) { SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPossess", "Parts_IsEmpty"); continue; }
         FKey LoadedKey(FName(*Parts[0].TrimStartAndEnd()));
-        if (!LoadedKey.IsValid() || LoadedKey == M.Key) continue;
+        if (!LoadedKey.IsValid() || LoadedKey == M.Key) { SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPossess", "LoadedKey_IsValid_LoadedKey_M_Key"); continue; }
 
         UInputAction* Action = const_cast<UInputAction*>(M.Action.Get());
         IMC->UnmapKey(Action, M.Key);
@@ -229,10 +229,10 @@ void ASkillCreatorPlayerController::SpawnDefaultHUD()
     // 這裡複製引擎原始邏輯（NetMode 檢查 + 已有 HUD 則跳過），但 HUD 類別永遠強制
     // 用純 C++ ASkillCreatorHUD，不管 GameMode CDO 設了什麼。
     // 2026-06-23 診斷：確認這個覆寫真的有跑到，而不是被別的路徑搶先設了 MyHUD
-    UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorPlayerController::SpawnDefaultHUD called, MyHUD already=%s"),
+    SC_DIAG(SkillCreatorPlayerController, Warn, TEXT("ASkillCreatorPlayerController::SpawnDefaultHUD called, MyHUD already=%s"),
         MyHUD ? *MyHUD->GetClass()->GetName() : TEXT("nullptr"));
     if (MyHUD != nullptr || GetNetMode() == NM_DedicatedServer)
-        return;
+        { SC_EXIT(UiExit, "ASkillCreatorPlayerController::SpawnDefaultHUD", "MyHUD_nullptr_GetNetMode_NM_DedicatedServer"); return; }
 
     FActorSpawnParameters SpawnInfo;
     SpawnInfo.Owner            = this;
@@ -240,7 +240,7 @@ void ASkillCreatorPlayerController::SpawnDefaultHUD()
     SpawnInfo.ObjectFlags     |= RF_Transient;
     SpawnInfo.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     MyHUD = GetWorld()->SpawnActor<AHUD>(ASkillCreatorHUD::StaticClass(), SpawnInfo);
-    UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorPlayerController::SpawnDefaultHUD spawned class=%s"),
+    SC_DIAG(SkillCreatorPlayerController, Warn, TEXT("ASkillCreatorPlayerController::SpawnDefaultHUD spawned class=%s"),
         MyHUD ? *MyHUD->GetClass()->GetName() : TEXT("FAILED"));
 }
 
@@ -323,7 +323,7 @@ void ASkillCreatorPlayerController::SetActiveHotbarIndex(int32 Idx)
     // 還是觸發了但 Char/InventoryComp 是 null。
     ASkillCreatorCharacter* Char =
         GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorPlayerController::SetActiveHotbarIndex(%d) Char=%s InventoryComp=%s"),
+    SC_DIAG(SkillCreatorPlayerController, Warn, TEXT("ASkillCreatorPlayerController::SetActiveHotbarIndex(%d) Char=%s InventoryComp=%s"),
         Idx, Char ? TEXT("valid") : TEXT("NULL"),
         (Char && Char->InventoryComp) ? TEXT("valid") : TEXT("NULL"));
     if (Char && Char->InventoryComp)
@@ -334,7 +334,7 @@ void ASkillCreatorPlayerController::OnScrollUp()
 {
     ASkillCreatorCharacter* Char =
         GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnScrollUp", false, "Char", TEXT("")); return; }
 
     if (IsInputKeyDown(EKeys::LeftControl) || IsInputKeyDown(EKeys::RightControl))
     {
@@ -342,6 +342,7 @@ void ASkillCreatorPlayerController::OnScrollUp()
         if (Char->SpringArm)
             Char->SpringArm->TargetArmLength =
                 FMath::Max(50.f, Char->SpringArm->TargetArmLength - 100.f);
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnScrollUp", "IsInputKeyDown_EKeys_LeftControl_IsInputKeyDown_EKeys_Ri");
         return;
     }
     // 切換熱鍵欄：往前一格（wraps around）
@@ -357,7 +358,7 @@ void ASkillCreatorPlayerController::OnScrollDown()
 {
     ASkillCreatorCharacter* Char =
         GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnScrollDown", false, "Char", TEXT("")); return; }
 
     if (IsInputKeyDown(EKeys::LeftControl) || IsInputKeyDown(EKeys::RightControl))
     {
@@ -365,6 +366,7 @@ void ASkillCreatorPlayerController::OnScrollDown()
         if (Char->SpringArm)
             Char->SpringArm->TargetArmLength =
                 FMath::Min(2000.f, Char->SpringArm->TargetArmLength + 100.f);
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnScrollDown", "IsInputKeyDown_EKeys_LeftControl_IsInputKeyDown_EKeys_Ri");
         return;
     }
     // 切換熱鍵欄：往後一格（wraps around）
@@ -415,7 +417,7 @@ void ASkillCreatorPlayerController::OnSpellListSlotClicked(int32 SlotIndex)
     auto Open = [WeakThis, SlotIndex]()
     {
         ASkillCreatorPlayerController* PC = WeakThis.Get();
-        if (!PC) return;
+        if (!PC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnSpellListSlotClicked", false, "PC", TEXT("")); return; }
         if (ASkillCreatorHUD* HUD = PC->GetHUD<ASkillCreatorHUD>())
         {
             PC->bPlayerPanelWasOpenBefore =
@@ -425,14 +427,14 @@ void ASkillCreatorPlayerController::OnSpellListSlotClicked(int32 SlotIndex)
         PC->OpenBlockEditorForSlot(SlotIndex);
     };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
-    if (Tr && Tr->IsActive()) return;
+    if (Tr && Tr->IsActive()) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnSpellListSlotClicked", false, "Tr_Tr_IsActive", TEXT("")); return; }
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Open)) Open();
 }
 
 void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char || !Char->SpellCasterComp) return;
+    if (!Char || !Char->SpellCasterComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OpenBlockEditorForSlot", false, "Char_Char_SpellCasterComp", TEXT("")); return; }
 
     // ── 新版技能面板（SkillEditorUI）──────────────────────────────
     if (CVarUseNewSkillPanel.GetValueOnGameThread() != 0)
@@ -455,9 +457,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         FSkEdHost::OnSave().BindLambda([WeakThis, WeakChar, NSlot](const FSpellGraph& G, const FSpellGraphContents& C, const FString& Name, const FString& Layout) -> bool
         {
             ASkillCreatorCharacter* Ch = WeakChar.Get();
-            if (!Ch || !Ch->SpellCasterComp) return false;
+            if (!Ch || !Ch->SpellCasterComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OpenBlockEditorForSlot", false, "Ch_Ch_SpellCasterComp", TEXT("")); return false; }
             FSpellLoadout& L = Ch->SpellCasterComp->SpellGroups.GetActiveLoadout();
-            if (!L.Slots.IsValidIndex(NSlot)) return false;
+            if (!L.Slots.IsValidIndex(NSlot)) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OpenBlockEditorForSlot", false, "L_Slots_IsValidIndex_NSlot", TEXT("")); return false; }
             FSpellArray& Spell = L.Slots[NSlot];
 
             const int32 OldBlocks = Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0;
@@ -559,6 +561,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             SetInputMode(UISettings);
             SetShowMouseCursor(true);
+            SC_EXIT(UiExit, "ASkillCreatorPlayerController::OpenBlockEditorForSlot", "Panel");
             return;
         }
         SC_DIAG(SkEdHost, Warn, TEXT("新面板開啟失敗，退回舊版積木編輯器"));
@@ -567,7 +570,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
     if (!BlockEditorWidget)
     {
         BlockEditorWidget = CreateWidget<UBlockEditorWidget>(this, UBlockEditorWidget::StaticClass());
-        if (!BlockEditorWidget) return;
+        if (!BlockEditorWidget) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OpenBlockEditorForSlot", false, "BlockEditorWidget", TEXT("")); return; }
         BlockEditorWidget->OnSaveSpell.BindUObject(this, &ASkillCreatorPlayerController::OnBlockEditorSave);
         BlockEditorWidget->OnCloseRequested.BindUObject(this, &ASkillCreatorPlayerController::OnBlockEditorClosed);
         BlockEditorWidget->AddToViewport(20);
@@ -638,7 +641,7 @@ void ASkillCreatorPlayerController::ToggleCraftingPanel()
 void ASkillCreatorPlayerController::OnPickupOrPanel()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnPickupOrPanel", false, "Char", TEXT("")); return; }
 
     if (Char->bIsCarrying)
     {
@@ -648,6 +651,7 @@ void ASkillCreatorPlayerController::OnPickupOrPanel()
         if (P && Char->InventoryComp && P->GetInventoryItemId() != EItemId::None)
             Char->InventoryComp->TryAdd(P->GetInventoryItemId(), P->GetInventoryCount());
         Char->EndCarry(FVector::ZeroVector);
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPickupOrPanel", "Char_bIsCarrying");
         return;
     }
 
@@ -655,6 +659,7 @@ void ASkillCreatorPlayerController::OnPickupOrPanel()
     if (AActor* Nearest = Char->FindNearestPickable())
     {
         Char->BeginCarry(Nearest);
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnPickupOrPanel", "AActor_Nearest_Char_FindNearestPickable");
         return;
     }
 
@@ -665,7 +670,7 @@ void ASkillCreatorPlayerController::OnOpenSpellGroupPanel()
 {
     SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenSpellGroupPanel 被觸發（鍵盤事件有到玩家控制器）"));
     // 對應 Godot Main.cs:1430：!_editorOpen 才允許開技能組面板
-    if (bBlockEditorOpen) return;
+    if (bBlockEditorOpen) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnOpenSpellGroupPanel", false, "bBlockEditorOpen", TEXT("")); return; }
     if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
         HUD->ToggleSpellGroup();
 }
@@ -679,7 +684,7 @@ void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, 
     // 那樣額外 GetBlockNodes()+SetBlocks() 寫回。
     // 寫入 in-memory SpellGroups 即可——FillSaveData() 在下一次定時/死亡/退出存檔時
     // 會把 SpellGroups 序列化進 SpellGroupJson（見 ASkillCreatorCharacter::FillSaveData）。
-    UE_LOG(LogTemp, Log, TEXT("[儲存技能整構] 槽位 %d「%s」已存"), SlotIndex + 1, *SpellName);
+    SC_DIAG(SkillCreatorPlayerController, Info, TEXT("[儲存技能整構] 槽位 %d「%s」已存"), SlotIndex + 1, *SpellName);
 }
 
 // ── HUD 面板開關 ──────────────────────────────────────────────────────────
@@ -688,7 +693,7 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 {
     SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenPlayerPanel 被觸發（鍵盤事件有到玩家控制器）"));
     ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>();
-    if (!HUD || !HUD->PlayerPanel) return;
+    if (!HUD || !HUD->PlayerPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnOpenPlayerPanel", false, "HUD_HUD_PlayerPanel", TEXT("")); return; }
 
     // SpellList delegate 一次性綁定（移自舊 OnOpenEditor()）
     if (!bSpellListSlotClickBound)
@@ -702,7 +707,7 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
             {
                 ASkillCreatorCharacter* Char = GetPawn()
                     ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-                if (!Char || !Char->SpellCasterComp) return;
+                if (!Char || !Char->SpellCasterComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnOpenPlayerPanel", false, "Char_Char_SpellCasterComp", TEXT("")); return; }
                 const FSpellLoadout& Loadout =
                     Char->SpellCasterComp->SpellGroups.GetActiveLoadout();
                 int32 EmptySlot = -1;
@@ -711,7 +716,7 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
                     if (!Loadout.Slots.IsValidIndex(i) || !Loadout.Slots[i].IsValid())
                     { EmptySlot = i; break; }
                 }
-                if (EmptySlot < 0) return;
+                if (EmptySlot < 0) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnOpenPlayerPanel", false, "EmptySlot_0", TEXT("")); return; }
                 // 開 BlockEditor 前先隱藏 PlayerPanel
                 if (ASkillCreatorHUD* H = GetHUD<ASkillCreatorHUD>())
                 {
@@ -769,7 +774,7 @@ void ASkillCreatorPlayerController::OnDropPressed()
 
     // 攜帶中或持有物品欄物品時都預先啟動力量條，讓長按路徑（含 G-9 非攜帶投擲）能拿到正確 PowerPct
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropPressed", false, "Char", TEXT("")); return; }
     const bool bHasHotbarItem = Char->InventoryComp
         && Char->InventoryComp->Slots.IsValidIndex(Char->InventoryComp->ActiveHotbarIndex)
         && !Char->InventoryComp->Slots[Char->InventoryComp->ActiveHotbarIndex].IsEmpty();
@@ -780,12 +785,12 @@ void ASkillCreatorPlayerController::OnDropPressed()
 
 void ASkillCreatorPlayerController::OnDropReleased()
 {
-    if (FHoldStart < 0.f) return;
+    if (FHoldStart < 0.f) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropReleased", false, "FHoldStart_0_f", TEXT("")); return; }
     const float HoldSec = GetWorld()->GetTimeSeconds() - FHoldStart;
     FHoldStart = -1.f;
 
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropReleased", false, "Char", TEXT("")); return; }
 
     if (HoldSec < 0.2f)
     {
@@ -815,12 +820,12 @@ void ASkillCreatorPlayerController::OnDropCurrentItem()
 {
     ASkillCreatorCharacter* Char =
         GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char || !Char->InventoryComp) return;
+    if (!Char || !Char->InventoryComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropCurrentItem", false, "Char_Char_InventoryComp", TEXT("")); return; }
 
     const int32 Idx = Char->InventoryComp->ActiveHotbarIndex;
-    if (!Char->InventoryComp->Slots.IsValidIndex(Idx)) return;
+    if (!Char->InventoryComp->Slots.IsValidIndex(Idx)) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropCurrentItem", false, "Char_InventoryComp_Slots_IsValidIndex_Idx", TEXT("")); return; }
     const FItemStack Stack = Char->InventoryComp->Slots[Idx];
-    if (Stack.IsEmpty()) return;
+    if (Stack.IsEmpty()) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnDropCurrentItem", false, "Stack_IsEmpty", TEXT("")); return; }
 
     if (auto* DropMgr = GetWorld()->GetSubsystem<UDroppedItemManager>())
     {
@@ -834,19 +839,19 @@ void ASkillCreatorPlayerController::OnDropCurrentItem()
 void ASkillCreatorPlayerController::OnThrowFromInventory(float /*HoldSec*/)
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char || !Char->InventoryComp) return;
+    if (!Char || !Char->InventoryComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnThrowFromInventory", false, "Char_Char_InventoryComp", TEXT("")); return; }
 
     const int32 Idx = Char->InventoryComp->ActiveHotbarIndex;
-    if (!Char->InventoryComp->Slots.IsValidIndex(Idx)) return;
+    if (!Char->InventoryComp->Slots.IsValidIndex(Idx)) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnThrowFromInventory", false, "Char_InventoryComp_Slots_IsValidIndex_Idx", TEXT("")); return; }
     const FItemStack S = Char->InventoryComp->Slots[Idx];
-    if (S.IsEmpty()) return;
+    if (S.IsEmpty()) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnThrowFromInventory", false, "S_IsEmpty", TEXT("")); return; }
 
     // 在角色前方 0.75 格生成實體物品（原 1.5 tile＝9 cm，在膠囊裡面）
     FVector SpawnPos = Char->GetActorLocation()
         + Char->GetActorForwardVector() * WorldScale::GeCm(0.75f);
     APhysicalItemActor* PA = GetWorld()->SpawnActor<APhysicalItemActor>(
         APhysicalItemActor::StaticClass(), SpawnPos, FRotator::ZeroRotator);
-    if (!PA) return;
+    if (!PA) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnThrowFromInventory", false, "PA", TEXT("")); return; }
 
     PA->Init(S.ItemId, S.Count);
     Char->InventoryComp->Consume(Idx, S.Count);
@@ -868,7 +873,7 @@ void ASkillCreatorPlayerController::OnCancelAction()
 void ASkillCreatorPlayerController::OnSprintPressed()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnSprintPressed", false, "Char", TEXT("")); return; }
     // Z = toggle：疾跑/超速中再按一次取消；其他狀態按下則進入疾跑
     if (Char->MovementState == EPlayerMovementState::Sprinting
      || Char->MovementState == EPlayerMovementState::SuperSprinting)
@@ -880,12 +885,12 @@ void ASkillCreatorPlayerController::OnSprintPressed()
 void ASkillCreatorPlayerController::OnGuardBreakOrFly()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnGuardBreakOrFly", false, "Char", TEXT("")); return; }
 
     // K+L 同時按下 → 前衝 stub（S-8 待實作）
     if (IsInputKeyDown(EKeys::L))
     {
-        UE_LOG(LogTemp, Log, TEXT("[S-8] K+L 前衝 — stub, pending S-8 dash implementation"));
+        SC_DIAG(SkillCreatorPlayerController, Info, TEXT("[S-8] K+L 前衝 — stub, pending S-8 dash implementation"));
         return;
     }
 
@@ -893,13 +898,14 @@ void ASkillCreatorPlayerController::OnGuardBreakOrFly()
     if (Char->GetCharacterMovement()->IsFalling() || Char->IsFlying())
     {
         Char->ToggleFlight();
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnGuardBreakOrFly", "Char_GetCharacterMovement_IsFalling_Char_IsFlying");
         return;
     }
 
     // 地面有鎖定目標 → 破防 stub（S-2 攻擊框架 + 敵人防禦狀態完成後接上真正破防邏輯）
     if (Char->LockedTarget)
     {
-        UE_LOG(LogTemp, Log, TEXT("[S-2] K 破防 — stub, pending enemy guard state + guard break implementation"));
+        SC_DIAG(SkillCreatorPlayerController, Info, TEXT("[S-2] K 破防 — stub, pending enemy guard state + guard break implementation"));
         return;
     }
 
@@ -910,18 +916,20 @@ void ASkillCreatorPlayerController::OnGuardBreakOrFly()
 void ASkillCreatorPlayerController::OnXPressed()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnXPressed", false, "Char", TEXT("")); return; }
 
     // 飛行中 → 取消飛行 + 向下衝量
     if (Char->IsFlying())
     {
         Char->FlyDown();
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnXPressed", "Char_IsFlying");
         return;
     }
     // 空中下落 → 快速墜落衝量
     if (Char->GetCharacterMovement()->IsFalling())
     {
         Char->StartFastFall();
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnXPressed", "Char_GetCharacterMovement_IsFalling");
         return;
     }
     // 疾跑/超速 → 滑鏟
@@ -935,12 +943,14 @@ void ASkillCreatorPlayerController::OnXPressed()
     if (Char->IsCrouching())
     {
         Char->EndCrouch();
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnXPressed", "Char_IsCrouching");
         return;
     }
     // 地面有水平速度 → 翻滾
     if (Char->GetVelocity().Size2D() > WorldScale::WalkSpeedCm * 0.15f)
     {
         Char->PerformRoll();
+        SC_EXIT(UiExit, "ASkillCreatorPlayerController::OnXPressed", "Char_GetVelocity_Size2D_WorldScale_WalkSpeedCm_0_15f");
         return;
     }
     // 地面靜止 → 蹲
@@ -950,7 +960,7 @@ void ASkillCreatorPlayerController::OnXPressed()
 void ASkillCreatorPlayerController::OnXReleased()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnXReleased", false, "Char", TEXT("")); return; }
     if (Char->IsGuarding())  Char->EndGuard();
     else if (Char->IsSliding()) Char->EndSlide();
 }
@@ -958,7 +968,7 @@ void ASkillCreatorPlayerController::OnXReleased()
 void ASkillCreatorPlayerController::OnAttackPressed()
 {
     ASkillCreatorCharacter* Char = GetPawn() ? Cast<ASkillCreatorCharacter>(GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorPlayerController::OnAttackPressed", false, "Char", TEXT("")); return; }
     // X 同時按住（地面）→ 進入彈反窗口（S-4）
     if (!Char->IsFlying() && IsInputKeyDown(EKeys::X))
         Char->PerformGuard();

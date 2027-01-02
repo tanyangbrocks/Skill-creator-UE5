@@ -11,7 +11,7 @@ args = sys.argv[1:]
 flt = args[args.index('--file') + 1] if '--file' in args else None
 out = args[args.index('--out') + 1] if '--out' in args else None
 EXIT = re.compile(r'^\s*(?:(?:else\s+)?if\s*\(.*\)\s*|else\s+)?(return\b[^;]*|continue|break)\s*;\s*(//.*)?$')
-LOG = re.compile(r'SC_DIAG|SC_DECISION|UE_LOG|GEngine->AddOnScreenDebugMessage')
+LOG = re.compile(r'SC_DIAG|SC_EXIT|SC_DECISION|UE_LOG|GEngine->AddOnScreenDebugMessage')
 # 只算「帶條件」的早退（if (...) return;）：無條件的函式結尾 return 不是「不做事的分岔」
 COND = re.compile(r'^\s*(?:else\s+)?if\s*\(')
 total = covered = 0
@@ -24,6 +24,7 @@ for r in ('Source', 'Plugins'):
             p = os.path.join(dp, f)
             lines = open(p, encoding='utf-8', errors='ignore').read().replace('\r\n', '\n').split('\n')
             for i, l in enumerate(lines):
+                if COND.match(l) and re.search(r'SC_(DECISION|EXIT).*(return|continue|break)|log-skip', l): total += 1; covered += 1; continue   # 已由 add_exit_logs.py 補過，或標 // log-skip（刻意不記，要寫理由）
                 if not COND.match(l) or not EXIT.match(l): continue
                 total += 1
                 ctx = lines[max(0, i - 2): i + 3]

@@ -1,4 +1,5 @@
 #include "UDroppedItemManager.h"
+#include "DiagLog.h"
 #include "CelestialFx.h"
 #include "ADroppedItemActor.h"
 #include "ADebrisActor.h"
@@ -46,7 +47,7 @@ void UDroppedItemManager::HandleVoxelDestruction(FIntVector Center,
 ADroppedItemActor* UDroppedItemManager::SpawnDrop(EItemId ItemId, int32 Count, FGridPos WorldPos)
 {
     UWorld* W = GetWorld();
-    if (!W || ItemId == EItemId::None || Count <= 0) return nullptr;
+    if (!W || ItemId == EItemId::None || Count <= 0) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDrop", false, "W_ItemId_EItemId_None_Count_0", TEXT("")); return nullptr; }
 
     int32 WorldH = WorldScale::DefaultWorldHeight;
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
@@ -57,7 +58,7 @@ ADroppedItemActor* UDroppedItemManager::SpawnDrop(EItemId ItemId, int32 Count, F
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     ADroppedItemActor* Drop = W->SpawnActor<ADroppedItemActor>(Location, FRotator::ZeroRotator, Params);
-    if (!Drop) return nullptr;
+    if (!Drop) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDrop", false, "Drop", TEXT("")); return nullptr; }
 
     Drop->Init(ItemId, Count);
     Drop->OnPickedUp = [this](ADroppedItemActor* D){ OnDropPickedUp(D); };
@@ -70,7 +71,7 @@ ADroppedItemActor* UDroppedItemManager::SpawnDrop(EItemId ItemId, int32 Count, F
 TArray<FItemStack> UDroppedItemManager::TryPickupAll(ASkillCreatorCharacter* Player)
 {
     TArray<FItemStack> Picked;
-    if (!Player) return Picked;
+    if (!Player) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::TryPickupAll", false, "Player", TEXT("")); return Picked; }
 
     const FVector PPos = Player->GetActorLocation();
 
@@ -78,7 +79,7 @@ TArray<FItemStack> UDroppedItemManager::TryPickupAll(ASkillCreatorCharacter* Pla
     for (int32 i = ActiveDrops.Num() - 1; i >= 0; --i)
     {
         ADroppedItemActor* Drop = ActiveDrops[i];
-        if (!IsValid(Drop)) { ActiveDrops.RemoveAt(i); continue; }
+        if (!IsValid(Drop)) { SC_EXIT(ItemExit, "UDroppedItemManager::TryPickupAll", "IsValid_Drop"); ActiveDrops.RemoveAt(i); continue; }
         if (Drop->CanPickup(PPos))
         {
             Picked.Add(FItemStack(Drop->ItemId, Drop->Count));
@@ -91,7 +92,7 @@ TArray<FItemStack> UDroppedItemManager::TryPickupAll(ASkillCreatorCharacter* Pla
     for (int32 i = ActiveDebris.Num() - 1; i >= 0; --i)
     {
         ADebrisActor* D = ActiveDebris[i];
-        if (!IsValid(D)) { ActiveDebris.RemoveAt(i); continue; }
+        if (!IsValid(D)) { SC_EXIT(ItemExit, "UDroppedItemManager::TryPickupAll", "IsValid_D"); ActiveDebris.RemoveAt(i); continue; }
         if (D->CanPickup(PPos))
         {
             if (D->FragmentCount > 0 && D->FragmentItemId != EItemId::None)
@@ -167,10 +168,10 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
             if (FTileWorld3D* BTW = BVW->GetTileWorld())
                 BrittlenessMul = BTW->ConsumeBrittlenessMul(Mat);
 
-    if (TileCount < ThresholdTiles) return;
+    if (TileCount < ThresholdTiles) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDebris", false, "TileCount_ThresholdTiles", TEXT("")); return; }
 
     EItemId FragId = FMaterialRegistry::GetFragmentItem(Mat);
-    if (FragId == EItemId::None) return;
+    if (FragId == EItemId::None) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDebris", false, "FragId_EItemId_None", TEXT("")); return; }
 
     const float Brittleness = FMaterialRegistry::GetBrittleness(Mat) * BrittlenessMul;
     const float Units       = (float)TileCount / TilesPerUnit;
@@ -202,10 +203,10 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
     }
 
     const int32 Count = FMath::RoundToInt(Units * BaseRate * Params.Intensity * Brittleness * AngleFactor);
-    if (Count <= 0) return;
+    if (Count <= 0) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDebris", false, "Count_0", TEXT("")); return; }
 
     UWorld* W = GetWorld();
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDebris", false, "W", TEXT("")); return; }
 
     int32 WorldH = WorldScale::DefaultWorldHeight;
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W))
@@ -217,7 +218,7 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     ADebrisActor* Debris = W->SpawnActor<ADebrisActor>(WorldPos, FRotator::ZeroRotator, SpawnParams);
-    if (!Debris) return;
+    if (!Debris) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnDebris", false, "Debris", TEXT("")); return; }
 
     Debris->Init(FragId, Count);
 
@@ -242,10 +243,10 @@ bool UDroppedItemManager::SpawnFragmentDebris(const TerrainFracture::FFragment& 
     const float UnitSide     = WorldScale::Units(1.f);
     const float TilesPerUnit = UnitSide * UnitSide * UnitSide;
     const int32 TileCount    = F.Tiles.Num();
-    if (TileCount < TilesPerUnit * 0.01f) return false;
+    if (TileCount < TilesPerUnit * 0.01f) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragmentDebris", false, "TileCount_TilesPerUnit_0_01f", TEXT("")); return false; }
 
     const EItemId FragId = FMaterialRegistry::GetFragmentItem(F.Mat);
-    if (FragId == EItemId::None) return false;
+    if (FragId == EItemId::None) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragmentDebris", false, "FragId_EItemId_None", TEXT("")); return false; }
 
     float AngleFactor = 1.f;
     if (Form.Id == TerrainFracture::FFormRegistry::Slash() && !Impact.Direction.IsNearlyZero())
@@ -257,10 +258,10 @@ bool UDroppedItemManager::SpawnFragmentDebris(const TerrainFracture::FFragment& 
     const float Brittleness = FMaterialRegistry::GetBrittleness(F.Mat) * BrittlenessMul;
     const float BaseRate    = FMath::RandRange(Form.BaseRateMin, Form.BaseRateMax);
     const int32 Count = FMath::RoundToInt((float(TileCount) / TilesPerUnit) * BaseRate * Brittleness * AngleFactor);
-    if (Count <= 0) return false;
+    if (Count <= 0) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragmentDebris", false, "Count_0", TEXT("")); return false; }
 
     UWorld* W = GetWorld();
-    if (!W) return false;
+    if (!W) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragmentDebris", false, "W", TEXT("")); return false; }
     int32 WorldH = WorldScale::DefaultWorldHeight;
     if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W)) WorldH = VW->WorldHeight;
 
@@ -275,7 +276,7 @@ bool UDroppedItemManager::SpawnFragmentDebris(const TerrainFracture::FFragment& 
     SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     const FVector Pos = WorldScale::TileToWorld(F.Centroid.X, F.Centroid.Y, F.Centroid.Z, WorldH);
     ADebrisActor* Debris = W->SpawnActor<ADebrisActor>(Pos, FRotator::ZeroRotator, SP);
-    if (!Debris) return false;
+    if (!Debris) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragmentDebris", false, "Debris", TEXT("")); return false; }
     Debris->Init(FragId, Count);
     Debris->SetNewFaceInfo(F.NewFaceCount, TileCount);   // 新裂面外觀（plan §九）
 
@@ -296,7 +297,7 @@ void UDroppedItemManager::SpawnFragments(FGridPos Center, EMaterialType Mat,
 {
     // J-11（舊介面）：生成靜態 Fragment 掉落物（無物理飛行），保留相容
     EItemId FragId = FMaterialRegistry::GetFragmentItem(Mat);
-    if (FragId == EItemId::None) return;
+    if (FragId == EItemId::None) { SC_DECISION_CHANGE(ItemExit, "UDroppedItemManager::SpawnFragments", false, "FragId_EItemId_None", TEXT("")); return; }
 
     const float Units = (float)TileCount / 1331.f;  // 1 unit = 11³ = 1331 tiles
     int32 Count = 0;

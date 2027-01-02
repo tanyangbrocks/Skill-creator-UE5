@@ -1,4 +1,5 @@
 #include "UI/SkEdDragDrop.h"
+#include "DiagLog.h"
 
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
@@ -49,6 +50,7 @@ TSharedPtr<SWidget> FSkEdDragOp::GetDefaultDecorator() const
 	// 圖騰：拖進畫布後由畫布建真節點跟手，不顯示文字籤
 	if (DragType == EType::Totem)
 	{
+		SC_EXIT(SkEdExit, "FSkEdDragOp::GetDefaultDecorator", "DragType_EType_Totem");
 		return SNullWidget::NullWidget;
 	}
 	// 原型 .floatchip：深藍底、白邊、圓角 8、白字

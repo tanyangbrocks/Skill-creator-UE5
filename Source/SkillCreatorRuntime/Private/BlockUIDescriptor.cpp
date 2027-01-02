@@ -1,4 +1,5 @@
 #include "BlockUIDescriptor.h"
+#include "DiagLog.h"
 #include "FBlockNode.h"
 #include "Instruction.h"
 #include "UParamControlWidgets.h"
@@ -763,6 +764,6 @@ const FBlockUIDescriptor& FBlockUIRegistry::Get(EBlockType Type)
     }();
 
     if (const FBlockUIDescriptor* Found = Registry.Find(Type))
-        return *Found;
+        { SC_EXIT(RuntimeExit, "FBlockUIRegistry::Get", "const_FBlockUIDescriptor_Found_Registry_Find_Type"); return *Found; }
     return Fallback;
 }

@@ -25,13 +25,13 @@ TWeakObjectPtr<UNPCDialogueWidget> UNPCDialogueWidget::Current;
 
 UNPCDialogueWidget* UNPCDialogueWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* NPC)
 {
-    if (!Player || !NPC) return nullptr;
+    if (!Player || !NPC) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::Open", false, "Player_NPC", TEXT("")); return nullptr; }
     APlayerController* PC = Cast<APlayerController>(Player->GetController());
-    if (!PC) return nullptr;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::Open", false, "PC", TEXT("")); return nullptr; }
 
     CloseCurrent();
     UNPCDialogueWidget* W = CreateWidget<UNPCDialogueWidget>(PC, UNPCDialogueWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::Open", false, "W", TEXT("")); return nullptr; }
     W->AddToViewport(60);
     UiPop::Open(W);
     W->Bind(NPC);
@@ -129,7 +129,7 @@ void UNPCDialogueWidget::NativeOnInitialized()
 void UNPCDialogueWidget::Bind(ANPCCharacter* InNPC)
 {
     NPC = InNPC;
-    if (!InNPC) return;
+    if (!InNPC) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::Bind", false, "InNPC", TEXT("")); return; }
     if (TitleText) TitleText->SetText(FText::FromString(
         InNPC->Identity.Name.IsEmpty() ? TEXT("對話") : InNPC->Identity.Name));
     ReplyHandle = InNPC->OnReply.AddUObject(this, &UNPCDialogueWidget::HandleReply);
@@ -140,17 +140,17 @@ void UNPCDialogueWidget::Bind(ANPCCharacter* InNPC)
 
 void UNPCDialogueWidget::AppendLine(const FString& Speaker, const FString& Text, const FLinearColor& Color)
 {
-    if (!LogBox) return;
+    if (!LogBox) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::AppendLine", false, "LogBox", TEXT("")); return; }
     LogBox->AddChild(MakeText(WidgetTree, FString::Printf(TEXT("%s：%s"), *Speaker, *Text), 16, Color));
     LogBox->ScrollToEnd();
 }
 
 void UNPCDialogueWidget::SendInput()
 {
-    if (!InputBox || bWaitingReply) return;
+    if (!InputBox || bWaitingReply) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::SendInput", false, "InputBox_bWaitingReply", TEXT("")); return; }
     const FString Msg = InputBox->GetText().ToString().TrimStartAndEnd();
     ANPCCharacter* N = NPC.Get();
-    if (Msg.IsEmpty() || !N) return;
+    if (Msg.IsEmpty() || !N) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::SendInput", false, "Msg_IsEmpty_N", TEXT("")); return; }
 
     InputBox->SetText(FText::GetEmpty());
     AppendLine(TEXT("你"), Msg, FLinearColor(0.7f, 0.9f, 1.f));
@@ -200,13 +200,15 @@ void UNPCDialogueWidget::OnMicClicked()
         MicLabel->SetText(FText::FromString(TEXT("辨識中…")));
         InputBox->SetHintText(FText::FromString(TEXT("正在把語音轉成文字…")));
         if (Speech) Speech->StopListening();
+        SC_EXIT(UiExit, "UNPCDialogueWidget::OnMicClicked", "bListening");
         return;
     }
-    if (bTranscribing) return;   // 還在辨識上一段
+    if (bTranscribing) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::OnMicClicked", false, "bTranscribing", TEXT("")); return; }
     FString Why;
     if (!Speech || !Speech->IsVoiceAvailable(Why))
     {
         AppendLine(TEXT("系統"), Why.IsEmpty() ? FString(TEXT("語音還不能用")) : Why, FLinearColor(0.9f, 0.7f, 0.4f));
+        SC_EXIT(UiExit, "UNPCDialogueWidget::OnMicClicked", "Speech_Speech_IsVoiceAvailable_Why");
         return;
     }
     bListening = true;
@@ -219,7 +221,7 @@ void UNPCDialogueWidget::OnMicClicked()
     Speech->Listen(P, [Weak](const FSpeechResult& R)
     {
         UNPCDialogueWidget* S = Weak.Get();
-        if (!S) return;
+        if (!S) { SC_DECISION_CHANGE(UiExit, "UNPCDialogueWidget::OnMicClicked", false, "S", TEXT("")); return; }
         S->bListening = false;
         S->bTranscribing = false;
         S->MicLabel->SetText(FText::FromString(TEXT("語音")));
@@ -238,7 +240,7 @@ void UNPCDialogueWidget::OnInputCommitted(const FText& /*Text*/, ETextCommit::Ty
 
 FReply UNPCDialogueWidget::NativeOnKeyDown(const FGeometry& Geo, const FKeyEvent& Key)
 {
-    if (Key.GetKey() == EKeys::Escape) { CloseCurrent(); return FReply::Handled(); }
+    if (Key.GetKey() == EKeys::Escape) { SC_EXIT(UiExit, "UNPCDialogueWidget::NativeOnKeyDown", "Key_GetKey_EKeys_Escape"); CloseCurrent(); return FReply::Handled(); }
     return Super::NativeOnKeyDown(Geo, Key);
 }
 

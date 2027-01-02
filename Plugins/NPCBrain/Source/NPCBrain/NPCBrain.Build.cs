@@ -7,7 +7,7 @@ public class NPCBrain : ModuleRules
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.AddRange(new string[]
-		{
+		{ "SkillDiag",
 			"Core",
 			"CoreUObject",
 			"Engine",

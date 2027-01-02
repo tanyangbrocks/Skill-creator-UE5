@@ -1,4 +1,5 @@
 #include "CaGpuSimulator.h"
+#include "DiagLog.h"
 #include "CaCellPacking.h"
 #include "CaMargolusShader.h"
 #include "RenderGraphBuilder.h"
@@ -44,7 +45,7 @@ void FCaGpuSimulator::SetOrigin(int32 OX, int32 OY, int32 OZ)
 bool FCaGpuSimulator::Upload(const TArray<uint32>& PackedCells, int32 InW, int32 InH, int32 InD)
 {
     QUICK_SCOPE_CYCLE_COUNTER(STAT_CaGpu_Upload);
-    if (!bAvailable) return false;
+    if (!bAvailable) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Upload", "bAvailable"); return false; }
 
     // 對應 Godot CaGpuSimulator.cs:150-151,183：PhysMask = 0x300（bits 8-9），
     // 全部都是靜態/空格的話直接回 false，呼叫端可以跳過整個 Simulate+Download。
@@ -52,9 +53,9 @@ bool FCaGpuSimulator::Upload(const TArray<uint32>& PackedCells, int32 InW, int32
     bool bHasPhysics = false;
     for (uint32 Cell : PackedCells)
     {
-        if ((Cell & PhysMask) != 0u) { bHasPhysics = true; break; }
+        if ((Cell & PhysMask) != 0u) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Upload", "Cell_PhysMask_0u"); bHasPhysics = true; break; }
     }
-    if (!bHasPhysics) return false;
+    if (!bHasPhysics) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Upload", "bHasPhysics"); return false; }
 
     CurW = InW;
     CurH = InH;
@@ -89,7 +90,7 @@ bool FCaGpuSimulator::Upload(const TArray<uint32>& PackedCells, int32 InW, int32
 void FCaGpuSimulator::Simulate(uint32 RngSeed)
 {
     QUICK_SCOPE_CYCLE_COUNTER(STAT_CaGpu_Simulate);
-    if (!bAvailable || !PooledBuffer.IsValid()) return;
+    if (!bAvailable || !PooledBuffer.IsValid()) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Simulate", "bAvailable_PooledBuffer_IsValid"); return; }
 
     TRefCountPtr<FRDGPooledBuffer> LocalPooled = PooledBuffer;
     TRefCountPtr<FRDGPooledBuffer>* PooledBufferPtr = &PooledBuffer;
@@ -135,7 +136,7 @@ void FCaGpuSimulator::Simulate(uint32 RngSeed)
 void FCaGpuSimulator::Download(FSetCellCallback SetCellCb)
 {
     QUICK_SCOPE_CYCLE_COUNTER(STAT_CaGpu_Download);
-    if (!bAvailable || !PooledBuffer.IsValid()) return;
+    if (!bAvailable || !PooledBuffer.IsValid()) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Download", "bAvailable_PooledBuffer_IsValid"); return; }
 
     TRefCountPtr<FRDGPooledBuffer> LocalPooled = PooledBuffer;
     const int32 W = CurW, H = CurH, D = CurD;
@@ -168,6 +169,7 @@ void FCaGpuSimulator::Download(FSetCellCallback SetCellCb)
         {
             ENQUEUE_RENDER_COMMAND(CaGpuDownloadCleanup)([Readback](FRHICommandListImmediate&) { delete Readback; });
             FlushRenderingCommands();
+            SC_EXIT(VoxelExit, "FCaGpuSimulator::Download", "FPlatformTime_Seconds_StartTime_5_0");
             return;
         }
     }
@@ -181,7 +183,7 @@ void FCaGpuSimulator::Download(FSetCellCallback SetCellCb)
 
             for (int32 i = 0; i < NumCells; ++i)
             {
-                if (!CaCellPacking::IsDirty(Data[i])) continue;
+                if (!CaCellPacking::IsDirty(Data[i])) { SC_EXIT(VoxelExit, "FCaGpuSimulator::Download", "CaCellPacking_IsDirty_Data_i"); continue; }
 
                 const int32 z = i / (H * W);
                 const int32 rem = i % (H * W);
@@ -208,13 +210,13 @@ bool FCaGpuSimulator::HasPendingAsync() const
 bool FCaGpuSimulator::BeginAsync(TArray<uint32> PackedCells, int32 InW, int32 InH, int32 InD, uint32 RngSeed)
 {
     QUICK_SCOPE_CYCLE_COUNTER(STAT_CaGpu_BeginAsync);
-    if (!bAvailable) return false;
+    if (!bAvailable) { SC_EXIT(VoxelExit, "FCaGpuSimulator::BeginAsync", "bAvailable"); return false; }
 
     const uint32 PhysMask = 0x300u;
     bool bHasPhysics = false;
     for (uint32 Cell : PackedCells)
-        if ((Cell & PhysMask) != 0u) { bHasPhysics = true; break; }
-    if (!bHasPhysics) return false;
+        if ((Cell & PhysMask) != 0u) { SC_EXIT(VoxelExit, "FCaGpuSimulator::BeginAsync", "Cell_PhysMask_0u"); bHasPhysics = true; break; }
+    if (!bHasPhysics) { SC_EXIT(VoxelExit, "FCaGpuSimulator::BeginAsync", "bHasPhysics"); return false; }
 
     // 若上一幀的 readback 還沒被 TryCollectAsync 收取，丟棄舊的（1 幀舊的資料直接放棄）。
     FRHIGPUBufferReadback* Old = AsyncReadbackInFlight.exchange(nullptr, std::memory_order_acquire);
@@ -295,11 +297,11 @@ bool FCaGpuSimulator::TryCollectAsync(FWorldCellCb WorldCellCb)
     QUICK_SCOPE_CYCLE_COUNTER(STAT_CaGpu_TryCollect);
 
     FRHIGPUBufferReadback* Readback = AsyncReadbackInFlight.load(std::memory_order_acquire);
-    if (!Readback) return false;
+    if (!Readback) { SC_EXIT(VoxelExit, "FCaGpuSimulator::TryCollectAsync", "Readback"); return false; }
 
     // IsReady() 可在 game thread 呼叫（只是 fence 查詢，不需要 render thread）。
     // 一般情況下，1 幀後 GPU 已完成，這裡直接 true；極端情況（GPU 很忙）才 false。
-    if (!Readback->IsReady()) return false;
+    if (!Readback->IsReady()) { SC_EXIT(VoxelExit, "FCaGpuSimulator::TryCollectAsync", "Readback_IsReady"); return false; }
 
     // 清除 atomic，讓 BeginAsync 下次不需要 drop
     AsyncReadbackInFlight.store(nullptr, std::memory_order_release);
@@ -322,7 +324,7 @@ bool FCaGpuSimulator::TryCollectAsync(FWorldCellCb WorldCellCb)
 
             for (int32 i = 0; i < NumCells; ++i)
             {
-                if (!CaCellPacking::IsDirty(Data[i])) continue;
+                if (!CaCellPacking::IsDirty(Data[i])) { SC_EXIT(VoxelExit, "FCaGpuSimulator::TryCollectAsync", "CaCellPacking_IsDirty_Data_i"); continue; }
                 const int32 z = i / (H * W);
                 const int32 r = i % (H * W);
                 const int32 y = r / W;

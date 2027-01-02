@@ -59,6 +59,13 @@ FExecutionContext（填好注入函式） → FSpellRunner::Submit(...)，每幀
 - 面板的存檔只存節點圖；節點位置等純編輯器資訊存在**編輯器專用側檔**（`SerializeLayout/ApplyLayout`，JSON），不進引擎存檔。
 - 到目前（2026-12-24）為止：規則層完成並測過；轉換器、面板畫面、遊戲內開啟指令（`SkillEditor.Open`）尚在開發，**請先讀 `docs/handoff-windows-session.md` 看哪些還沒編譯過。**
 
+## 5b. 做完某個刻印的執行端程式時（面板「尚未實作」清單）
+
+面板調色盤會把「執行端沒有處理」的修飾刻印灰顯並註明「尚未實作」。清單在 `Plugins/AbilitySystem/.../NodeContent.cpp` 的 `FNodeContentLowering::IsUnimplementedModifier`。
+- 你替某個刻印補上執行端程式後，**同一個 commit 要把它從該清單移除**；新增的刻印若還沒有執行端程式，則要加進清單。
+- 提交前執行 `python -I scripts/audit/engraving_coverage.py --check`（結束碼 0 才算對得上），回報時寫「跑過、結果」。
+- 這個腳本靠字串比對（執行端程式碼裡有沒有出現該編號），編輯器轉換層處理的刻印（例如 `green_call_container`）已列為例外；有誤判時改腳本內的例外清單，不要硬改清單湊數。
+
 ## 6. 出問題時
 
 - 編譯錯誤指向外掛內部：先看是不是自己違反了第 3 節；是外掛本身的 bug 就到 repo 修（並跑 `run-all-tests.ps1`），不要在目標專案打補丁。

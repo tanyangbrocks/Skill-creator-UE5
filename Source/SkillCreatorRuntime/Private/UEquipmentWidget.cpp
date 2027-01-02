@@ -1,4 +1,5 @@
 #include "UEquipmentWidget.h"
+#include "DiagLog.h"
 #include "UEquipmentComponent.h"
 #include "UEquipmentSlotWidget.h"
 #include "UInventoryWidget.h"
@@ -105,25 +106,25 @@ void UEquipmentWidget::NativeOnInitialized()
 FName UEquipmentWidget::GetSlotUnderMouse() const
 {
     APlayerController* PC = GetOwningPlayer();
-    if (!PC || !IsVisible()) return NAME_None;
+    if (!PC || !IsVisible()) { SC_EXIT(RuntimeExit, "UEquipmentWidget::GetSlotUnderMouse", "PC_IsVisible"); return NAME_None; }
     float MX, MY;
     PC->GetMousePosition(MX, MY);
     const FVector2D MousePos(MX, MY);
     for (const TObjectPtr<UEquipmentSlotWidget>& W : SlotWidgets)
     {
-        if (!W) continue;
+        if (!W) { SC_EXIT(RuntimeExit, "UEquipmentWidget::GetSlotUnderMouse", "W"); continue; }
         const FGeometry Geo = W->GetCachedGeometry();
         const FVector2D Local = Geo.AbsoluteToLocal(MousePos);
         const FVector2D Size  = Geo.GetLocalSize();
         if (Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y)
-            return W->GetSlotId();
+            { SC_EXIT(RuntimeExit, "UEquipmentWidget::GetSlotUnderMouse", "Local_X_0_Local_Y_0_Local_X_Size_X_Local_Y_Size_Y"); return W->GetSlotId(); }
     }
     return NAME_None;
 }
 
 void UEquipmentWidget::Refresh(const UEquipmentComponent* Equip)
 {
-    if (!Equip) return;
+    if (!Equip) { SC_EXIT(RuntimeExit, "UEquipmentWidget::Refresh", "Equip"); return; }
     const TArray<FEquipmentSlotDef>& Defs = FEquipmentSlotRegistry::GetAll();
     for (int32 i = 0; i < Defs.Num() && i < SlotWidgets.Num(); ++i)
     {
@@ -137,7 +138,7 @@ void UEquipmentWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
     APlayerController* PC = GetOwningPlayer();
-    if (!PC) return;
+    if (!PC) { SC_EXIT(RuntimeExit, "UEquipmentWidget::NativeTick", "PC"); return; }
 
     // 用 Slate 的滑鼠按鍵狀態輪詢（按鈕會吃掉按下事件，面板收不到）
     const bool bDown = FSlateApplication::IsInitialized() && FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);

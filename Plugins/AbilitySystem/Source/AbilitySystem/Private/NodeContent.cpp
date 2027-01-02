@@ -1,4 +1,5 @@
 #include "NodeContent.h"
+#include "DiagLog.h"
 #include "ProjectileSplit.h"
 #include "TotemLibrary.h"
 #include "SkillChant.h"
@@ -24,7 +25,7 @@ namespace
         SkillChant::EMode Mode;
         if (SkillChant::ModeFromEngraveId(LegacyId, Mode))
         {
-            if (!SkillChant::Validate(Mode, M.Text, OutErr)) return false;
+            if (!SkillChant::Validate(Mode, M.Text, OutErr)) { SC_EXIT(SpellExit, "檔案", "SkillChant_Validate_Mode_M_Text_OutErr"); return false; }
             Out.Text = M.Text.TrimStartAndEnd();
             Out.Points = (float)SkillChant::PointsFor(Mode, Out.Text);
         }
@@ -35,7 +36,7 @@ namespace
         else if (LegacyId == TEXT("green_mark"))
         {
             Out.Text = M.Text.TrimStartAndEnd();   // 附加標記：Text＝定義圖騰的名稱（沿用咒語文字的欄位傳到執行端）
-            if (Out.Text.IsEmpty()) { OutErr = TEXT("「附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"); return false; }
+            if (Out.Text.IsEmpty()) { SC_EXIT(SpellExit, "檔案", "Out_Text_IsEmpty"); OutErr = TEXT("「附加標記」還沒命名（掛〔呼叫此容器〕輸入名字）"); return false; }
         }
         return true;
     }
@@ -115,11 +116,13 @@ namespace
         if (!FEngraveLowering::LowerNumber(E, Prefix, Steps, Out, Issues))
         {
             Err = Issues.Num() > 0 ? Issues[0].Message : TEXT("數值刻印有誤");
+            SC_EXIT(SpellExit, "檔案", "FEngraveLowering_LowerNumber_E_Prefix_Steps_Out_Issues");
             return false;
         }
         if (Steps.Num() > 0)
         {
             Err = TEXT("這裡暫時只能放數字或變數，不能放需要先計算的刻印");
+            SC_EXIT(SpellExit, "檔案", "Steps_Num_0");
             return false;
         }
         return true;
@@ -144,7 +147,7 @@ namespace
                 if (Act && Act->Category == EEngraveCategory::Action)
                 {
                     for (const TPair<FName, FName>& KV : FTotemLibrary::DefaultActionEngraveId())
-                        if (KV.Value == ActId) { Totem = FTotemLibrary::FindTotem(KV.Key); break; }
+                        if (KV.Value == ActId) { SC_EXIT(SpellExit, "檔案", "KV_Value_ActId"); Totem = FTotemLibrary::FindTotem(KV.Key); break; }
                 }
                 if (!Act || Act->Category != EEngraveCategory::Action || !Totem)
                 {
@@ -187,6 +190,7 @@ namespace
                         {
                             Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：動作降階產生了無法對應積木的指令"), *Where)));
                             bOk = false;
+                            SC_EXIT(SpellExit, "檔案", "OpToBlock_I_OpCode_BT");
                             break;
                         }
                         FGraphBlock B; B.Type = BT;
@@ -205,12 +209,14 @@ namespace
                     {
                         Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：%s"), *Where, *Err)));
                         bOk = false;
+                        SC_EXIT(SpellExit, "檔案", "FNodeContentLowering_ResolveModifier_M_LegacyId_Err");
                         continue;
                     }
                     if (SkillModify::IsModifyEngraveId(LegacyId))
                     {
                         Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：「%s」是改造刻印，只能放在「改造」圖騰裡"), *Where, *LegacyId.ToString())));
                         bOk = false;
+                        SC_EXIT(SpellExit, "檔案", "SkillModify_IsModifyEngraveId_LegacyId");
                         continue;
                     }
                     FEngravingBlockArgs EA;
@@ -218,6 +224,7 @@ namespace
                     {
                         Issues.Add(ContentIssue(NodeId, FString::Printf(TEXT("%s：%s"), *Where, *Err)));
                         bOk = false;
+                        SC_EXIT(SpellExit, "檔案", "MakeEngravingArgs_M_LegacyId_EA_Err");
                         continue;
                     }
                     if (SkillChant::IsChantEngraveId(LegacyId))
@@ -272,8 +279,8 @@ const TArray<FName>& FNodeContentLowering::DeclareWindowOptions()
 const TArray<FName>& FNodeContentLowering::WhiteMenuOptions(FName MergedId)
 {
     static const TArray<FName> Empty;
-    if (MergedId == TEXT("yellow_chant"))        return FTotemLibrary::ChantModeOptions();
-    if (MergedId == TEXT("blue_declare_window")) return DeclareWindowOptions();
+    if (MergedId == TEXT("yellow_chant")) { SC_EXIT(SpellExit, "FNodeContentLowering::WhiteMenuOptions", "MergedId_TEXT_yellow_chant"); return FTotemLibrary::ChantModeOptions(); }
+    if (MergedId == TEXT("blue_declare_window")) { SC_EXIT(SpellExit, "FNodeContentLowering::WhiteMenuOptions", "MergedId_TEXT_blue_declare_window"); return DeclareWindowOptions(); }
     return Empty;
 }
 
@@ -309,12 +316,13 @@ bool FNodeContentLowering::ResolveAction(const FActionEntry& A, FName& OutLegacy
         else if (A.MergedId == TEXT("act_area"))       Opts = &AreaOptions();
         else if (A.MergedId == TEXT("act_projectile")) Opts = &ProjectileOptions();
         else if (A.MergedId == TEXT("act_technique"))  Opts = &TechniqueOptions();
-        if (!Opts) { OutError = FString::Printf(TEXT("找不到合併動作刻印「%s」"), *A.MergedId.ToString()); return false; }
-        if (!Opts->Contains(A.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值「%s」不在選單內"), *A.MergedId.ToString(), *A.Option.ToString()); return false; }
+        if (!Opts) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveAction", "Opts"); OutError = FString::Printf(TEXT("找不到合併動作刻印「%s」"), *A.MergedId.ToString()); return false; }
+        if (!Opts->Contains(A.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveAction", "Opts_Contains_A_Option"); OutError = FString::Printf(TEXT("「%s」的選單值「%s」不在選單內"), *A.MergedId.ToString(), *A.Option.ToString()); return false; }
         OutLegacyId = FName(*FString::Printf(TEXT("%s_%s"), *A.MergedId.ToString(), *A.Option.ToString()));
+        SC_EXIT(SpellExit, "FNodeContentLowering::ResolveAction", "A_MergedId_IsNone");
         return true;
     }
-    if (!A.LegacyActionId.IsNone()) { OutLegacyId = A.LegacyActionId; return true; }
+    if (!A.LegacyActionId.IsNone()) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveAction", "A_LegacyActionId_IsNone"); OutLegacyId = A.LegacyActionId; return true; }
     OutError = TEXT("動作刻印沒有指定");
     return false;
 }
@@ -328,6 +336,23 @@ namespace
     }
 }
 
+bool FNodeContentLowering::IsRemovedModifier(FName Id) { return IsRemovedLegacy(Id); }
+
+bool FNodeContentLowering::IsUnimplementedModifier(FName LegacyId)
+{
+    static const TSet<FName> Unimpl = {
+        // 法則（14）
+        FName(TEXT("law_causality")), FName(TEXT("law_chaos")), FName(TEXT("law_create")), FName(TEXT("law_cycle")), FName(TEXT("law_dimension")),
+        FName(TEXT("law_extreme")), FName(TEXT("law_genesis")), FName(TEXT("law_infinite")), FName(TEXT("law_life_death")), FName(TEXT("law_soul")),
+        FName(TEXT("law_space")), FName(TEXT("law_time")), FName(TEXT("law_world")), FName(TEXT("law_yin_yang")),
+        FName(TEXT("blue_track_trail")), FName(TEXT("blue_track_replay")),
+        FName(TEXT("green_shield")), FName(TEXT("green_observe")), FName(TEXT("green_dmg_to_heal")),
+        FName(TEXT("orange_charm")), FName(TEXT("orange_levitate")), FName(TEXT("orange_pos_swap")), FName(TEXT("orange_rand_tp")),
+        FName(TEXT("purple_puzzle")), FName(TEXT("purple_rhythm")),
+        FName(TEXT("red_sense_deprive")), FName(TEXT("red_stack_amplify")), FName(TEXT("red_target_replace")) };
+    return Unimpl.Contains(LegacyId);
+}
+
 void FNodeContentLowering::RegisterActionMp(FName LegacyActionId, float Mp)
 {
     NodeContentActionMpTable().Add(LegacyActionId, Mp);
@@ -339,16 +364,17 @@ float FNodeContentLowering::ActionMp(const FActionEntry& A)
     if (A.Expr.Root != INDEX_NONE && A.Expr.Nodes.IsValidIndex(A.Expr.Root) && A.Expr.Nodes[A.Expr.Root].DefId == FName(TEXT("proj_split")))
     {
         const FEngraveFill* F = A.Expr.Nodes[A.Expr.Root].Fills.Find(FName(TEXT("count")));
+        SC_EXIT(SpellExit, "FNodeContentLowering::ActionMp", "A_Expr_Root_INDEX_NONE_A_Expr_Nodes_IsValidIndex_A_Expr_");
         return float(ProjectileSplit::MpCost(ProjectileSplit::ClampPieces((F && F->bHasNumber) ? F->Number : float(ProjectileSplit::DefaultPieces))));
     }
     if (A.Expr.Root != INDEX_NONE && A.Expr.Nodes.IsValidIndex(A.Expr.Root))
     {
         const FName D = A.Expr.Nodes[A.Expr.Root].DefId;   // 投射物專屬動作的固定成本（2026-12-31）：路徑變換 1、相位躍遷 2、加速 1
-        if (D == FName(TEXT("proj_rotate")) || D == FName(TEXT("proj_accel"))) return 1.f;
-        if (D == FName(TEXT("proj_phase"))) return 2.f;
+        if (D == FName(TEXT("proj_rotate")) || D == FName(TEXT("proj_accel"))) { SC_EXIT(SpellExit, "FNodeContentLowering::ActionMp", "D_FName_TEXT_proj_rotate_D_FName_TEXT_proj_accel"); return 1.f; }
+        if (D == FName(TEXT("proj_phase"))) { SC_EXIT(SpellExit, "FNodeContentLowering::ActionMp", "D_FName_TEXT_proj_phase"); return 2.f; }
     }
     FName Id; FString Err;
-    if (!ResolveAction(A, Id, Err)) return 0.f;
+    if (!ResolveAction(A, Id, Err)) { SC_EXIT(SpellExit, "FNodeContentLowering::ActionMp", "ResolveAction_A_Id_Err"); return 0.f; }
     const float* V = NodeContentActionMpTable().Find(Id);
     return V ? *V : 0.f;
 }
@@ -366,11 +392,11 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
 {
     FName Id = M.Id;
     // 多參數刻印（含合併選單刻印多出來的參數，例如附加狀態的持續秒數）：先檢查參數值
-    if (FEngraveParams::Find(M.Id) && !FEngraveParams::Validate(M.Id, M.Params, M.Points, OutError)) return false;
+    if (FEngraveParams::Find(M.Id) && !FEngraveParams::Validate(M.Id, M.Params, M.Points, OutError)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "FEngraveParams_Find_M_Id_FEngraveParams_Validate_M_Id_M_"); return false; }
     if (Id == TEXT("attach_status"))
     {
         // 舊存檔的 attach_status＋霸體／無敵仍可解析（現在歸〔附加增益〕）
-        if (!StatusOptions().Contains(M.Option) && !BuffOptions().Contains(M.Option)) { OutError = TEXT("「附加異常狀態」的狀態不在選單內"); return false; }
+        if (!StatusOptions().Contains(M.Option) && !BuffOptions().Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "StatusOptions_Contains_M_Option_BuffOptions_Contains_M_O"); OutError = TEXT("「附加異常狀態」的狀態不在選單內"); return false; }
         static const TMap<FName, FName> Map = {
             { FName(TEXT("Stun")), FName(TEXT("red_stun")) },         { FName(TEXT("Burn")), FName(TEXT("red_burn")) },
             { FName(TEXT("Bleed")), FName(TEXT("red_bleed")) },       { FName(TEXT("Petrify")), FName(TEXT("red_petrify")) },
@@ -382,7 +408,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     }
     else if (Id == TEXT("attach_buff"))
     {
-        if (!BuffOptions().Contains(M.Option)) { OutError = TEXT("「附加增益」的增益不在選單內"); return false; }
+        if (!BuffOptions().Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "BuffOptions_Contains_M_Option"); OutError = TEXT("「附加增益」的增益不在選單內"); return false; }
         static const TMap<FName, FName> BuffMap = {
             { FName(TEXT("SuperArmor")), FName(TEXT("green_super_armor")) }, { FName(TEXT("Invincible")), FName(TEXT("green_invincible")) },
             { FName(TEXT("Deflect")), FName(TEXT("green_deflect")) },        { FName(TEXT("Stealth")), FName(TEXT("green_stealth")) },
@@ -392,7 +418,7 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     }
     else if (Id == TEXT("attach_explosion"))
     {
-        if (!ExplosionOptions().Contains(M.Option)) { OutError = TEXT("「附加爆炸」的爆炸類型不在選單內"); return false; }
+        if (!ExplosionOptions().Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "ExplosionOptions_Contains_M_Option"); OutError = TEXT("「附加爆炸」的爆炸類型不在選單內"); return false; }
         static const TMap<FName, FName> BlastMap = {
             { FName(TEXT("Small")), FName(TEXT("blast_small")) }, { FName(TEXT("Large")), FName(TEXT("blast_large")) },
             { FName(TEXT("Huge")), FName(TEXT("blast_huge")) } };
@@ -400,31 +426,33 @@ bool FNodeContentLowering::ResolveModifier(const FModifierEntry& M, FName& OutLe
     }
     else if (Id == TEXT("attach_element"))
     {
-        if (!ElementOptions().Contains(M.Option)) { OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
+        if (!ElementOptions().Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "ElementOptions_Contains_M_Option"); OutError = TEXT("「附加元素」的元素不在選單內"); return false; }
         Id = FName(*(FString(TEXT("elem_")) + M.Option.ToString()));
     }
     else if (Id == TEXT("yellow_chant") || Id == TEXT("blue_declare_window"))
     {
         // 2026-12-27 白色傷害刻印的選單：〔持續傷害〕選觸發間隔、〔無視防禦〕選物理／能量、〔無視抗性〕選各元素與各法則
         const TArray<FName>& Opts = FNodeContentLowering::WhiteMenuOptions(Id);
-        if (!Opts.Contains(M.Option)) { OutError = FString::Printf(TEXT("「%s」的選單值不在選單內"), *Id.ToString()); return false; }
+        if (!Opts.Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "Opts_Contains_M_Option"); OutError = FString::Printf(TEXT("「%s」的選單值不在選單內"), *Id.ToString()); return false; }
         Id = FName(*(Id.ToString() + TEXT("_") + M.Option.ToString()));
     }
     else if (Id == TEXT("attach_law"))
     {
-        if (!LawOptions().Contains(M.Option)) { OutError = TEXT("「附加法則」的法則不在選單內"); return false; }
+        if (!LawOptions().Contains(M.Option)) { SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "LawOptions_Contains_M_Option"); OutError = TEXT("「附加法則」的法則不在選單內"); return false; }
         Id = FName(*(FString(TEXT("law_")) + M.Option.ToString()));
     }
 
     if (IsRemovedLegacy(Id))
     {
         OutError = FString::Printf(TEXT("刻印「%s」已不再支援（改用結構圖騰或已移除）"), *Id.ToString());
+        SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "IsRemovedLegacy_Id");
         return false;
     }
     const FEngraveData* D = FTotemLibrary::FindEngraving(Id);
     if (!D || D->Category == EEngraveCategory::Action)
     {
         OutError = FString::Printf(TEXT("找不到修飾刻印「%s」"), *Id.ToString());
+        SC_EXIT(SpellExit, "FNodeContentLowering::ResolveModifier", "D_D_Category_EEngraveCategory_Action");
         return false;
     }
     OutLegacyId = Id;
@@ -452,6 +480,7 @@ int32 FNodeContentLowering::ActionPoints(const FActionEntry& A)
                 if (KV.Value == ActId)
                 {
                     if (const FTotemData* T = FTotemLibrary::FindTotem(KV.Key)) Total += T->BaseAbilityPointCost;
+                    SC_EXIT(SpellExit, "FNodeContentLowering::ActionPoints", "KV_Value_ActId");
                     break;
                 }
         }
@@ -459,7 +488,7 @@ int32 FNodeContentLowering::ActionPoints(const FActionEntry& A)
     for (const FModifierEntry& M : A.Mods)
     {
         FName Id; FString Err;
-        if (!ResolveModifier(M, Id, Err)) continue;
+        if (!ResolveModifier(M, Id, Err)) { SC_EXIT(SpellExit, "FNodeContentLowering::ActionPoints", "ResolveModifier_M_Id_Err"); continue; }
         FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
         Copy.Points = FMath::RoundToInt(M.Points);
         Copy.Params = M.Params;
@@ -478,7 +507,7 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
         for (const FModifierEntry& M : KV.Value.GlobalMods)
         {
             FName Id; FString Err;
-            if (!ResolveModifier(M, Id, Err)) continue;
+            if (!ResolveModifier(M, Id, Err)) { SC_EXIT(SpellExit, "FNodeContentLowering::TotalPoints", "ResolveModifier_M_Id_Err"); continue; }
             FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
             Copy.Points = FMath::RoundToInt(M.Points);
         Copy.Params = M.Params;
@@ -487,7 +516,7 @@ int32 FNodeContentLowering::TotalPoints(const FSpellGraphContents& Contents)
         for (const FModifierEntry& M : KV.Value.ModifyMods)   // 改造圖騰裡的改造刻印
         {
             FName Id; FString Err;
-            if (!ResolveModifier(M, Id, Err)) continue;
+            if (!ResolveModifier(M, Id, Err)) { SC_EXIT(SpellExit, "FNodeContentLowering::TotalPoints", "ResolveModifier_M_Id_Err"); continue; }
             FEngraveData Copy = *FTotemLibrary::FindEngraving(Id);
             Copy.Points = FMath::RoundToInt(M.Points);
         Copy.Params = M.Params;
@@ -503,7 +532,7 @@ int32 FNodeContentLowering::TotalPointsActive(const FSpellGraph& Graph, const FS
     TSet<int32> Active;
     for (const FGraphNode& N : Graph.Nodes)
     {
-        if (N.Kind == EGraphNodeKind::Structure) continue;
+        if (N.Kind == EGraphNodeKind::Structure) { SC_EXIT(SpellExit, "FNodeContentLowering::TotalPointsActive", "N_Kind_EGraphNodeKind_Structure"); continue; }
         for (int32 Id : Graph.CollectChain(N.Id)) Active.Add(Id);
     }
     FSpellGraphContents ActiveContents;
@@ -517,7 +546,7 @@ FContentLowerResult FNodeContentLowering::ToPayloads(const FSpellGraph& Graph, c
     FContentLowerResult R;
     for (const FGraphNode& N : Graph.Nodes)
     {
-        if (N.Kind != EGraphNodeKind::Structure) continue;
+        if (N.Kind != EGraphNodeKind::Structure) { SC_EXIT(SpellExit, "FNodeContentLowering::ToPayloads", "N_Kind_EGraphNodeKind_Structure"); continue; }
         const FNodeContent* C = Contents.Find(N.Id);
         const FNodeContent Empty;
         if (!C) C = &Empty;
@@ -619,13 +648,13 @@ FSkillModifyConfig FNodeContentLowering::ReadModifyConfig(const FSpellGraph& Gra
     FSkillModifyConfig Cfg;
     const int32 ModId = Graph.FindModify(Graph.EntryNodeId);
     const FNodeContent* C = ModId != INDEX_NONE ? Contents.Find(ModId) : nullptr;
-    if (!C) return Cfg;
+    if (!C) { SC_EXIT(SpellExit, "FNodeContentLowering::ReadModifyConfig", "C"); return Cfg; }
     for (const FModifierEntry& M : C->ModifyMods)
     {
         FName LegacyId; FString Err;
-        if (!ResolveModifier(M, LegacyId, Err)) continue;
+        if (!ResolveModifier(M, LegacyId, Err)) { SC_EXIT(SpellExit, "FNodeContentLowering::ReadModifyConfig", "ResolveModifier_M_LegacyId_Err"); continue; }
         const FEngraveData* Tpl = FTotemLibrary::FindEngraving(LegacyId);
-        if (!Tpl) continue;
+        if (!Tpl) { SC_EXIT(SpellExit, "FNodeContentLowering::ReadModifyConfig", "Tpl"); continue; }
         FEngraveData Copy = *Tpl;
         Copy.Points = FMath::RoundToInt(M.Points);
         Copy.Params = M.Params;
@@ -660,7 +689,7 @@ static FLowerResult Merge(FContentLowerResult& CR, FLowerResult Lowered)
 bool FNodeContentLowering::LowerEntryGuard(const FSpellGraph& Graph, const FSpellGraphContents& Contents, FCondExpr& OutExpr)
 {
     const FContentLowerResult CR = ToPayloads(Graph, Contents);
-    if (!CR.Ok()) return false;   // 內容有問題的圖不評估門檻（降階本身會回報問題，也不會被施放）
+    if (!CR.Ok()) { SC_EXIT(SpellExit, "FNodeContentLowering::LowerEntryGuard", "CR_Ok"); return false; }
     return FSpellGraphLowering::LowerGuard(Graph, CR.Payloads, Graph.EntryNodeId, OutExpr);
 }
 
@@ -679,12 +708,14 @@ FLowerResult FNodeContentLowering::LowerEntry(const FSpellGraph& Graph, const FS
             if (!ResolveModifier(M, LegacyId, Err))
             {
                 Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
+                SC_EXIT(SpellExit, "FNodeContentLowering::LowerEntry", "ResolveModifier_M_LegacyId_Err");
                 continue;
             }
             FEngravingBlockArgs EA;
             if (!MakeEngravingArgs(M, LegacyId, EA, Err))
             {
                 Lowered.Issues.Add(ContentIssue(Graph.EntryNodeId, FString::Printf(TEXT("全域刻印：%s"), *Err)));
+                SC_EXIT(SpellExit, "FNodeContentLowering::LowerEntry", "MakeEngravingArgs_M_LegacyId_EA_Err");
                 continue;
             }
             TUniquePtr<FBlockNode> B = MakeUnique<FBlockNode>();

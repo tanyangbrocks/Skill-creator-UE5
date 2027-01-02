@@ -49,7 +49,7 @@ void FTileWorld3D::UpdateGpuOrigin(int32 wx, int32 wy, int32 wz)
 
 bool FTileWorld3D::InGpuZone(int32 x, int32 y, int32 z) const
 {
-    if (!GpuSim.IsAvailable()) return false;
+    if (!GpuSim.IsAvailable()) { SC_EXIT(VoxelExit, "FTileWorld3D::InGpuZone", "GpuSim_IsAvailable"); return false; }
     return FMath::Abs(x - GpuSim.GetOriginX()) <= FCaGpuSimulator::ZoneW / 2 &&
            FMath::Abs(y - GpuSim.GetOriginY()) <= FCaGpuSimulator::ZoneH / 2 &&
            FMath::Abs(z - GpuSim.GetOriginZ()) <= FCaGpuSimulator::ZoneD / 2;
@@ -119,7 +119,7 @@ void FTileWorld3D::TickGpuZone()
         for (int32 CX = ChunkMin.X; CX <= ChunkMax.X; ++CX)
         {
             FChunk3D* const* Found = Chunks.Find(FIntVector(CX, CY, CZ));
-            if (!Found) continue;  // air chunk，PackedCells 對應位置已是 0
+            if (!Found) { SC_EXIT(VoxelExit, "FTileWorld3D::TickGpuZone", "Found"); continue; }
             FChunk3D* Chunk = *Found;
 
             const int32 WX0 = CX * FChunk3D::Size;
@@ -139,7 +139,7 @@ void FTileWorld3D::TickGpuZone()
             for (int32 lx = lxMin; lx <= lxMax; ++lx)
             {
                 const FTileCell& Cell = Chunk->CellAt(lx, ly, lz);
-                if (Cell.MaterialID == 0) continue;  // Air，保留預設 0
+                if (Cell.MaterialID == 0) { SC_EXIT(VoxelExit, "FTileWorld3D::TickGpuZone", "Cell_MaterialID_0"); continue; }
 
                 const int32 zx = WX0 + lx - OX;
                 const int32 zy = WY0 + ly - OY;
@@ -158,7 +158,7 @@ void FTileWorld3D::TickGpuZone()
         else
         {
             // Phase 3/4 sync 路徑（Upload+Simulate+Download 各自 FlushRenderingCommands）
-            if (!GpuSim.Upload(PackedCells, W, H, D)) return;
+            if (!GpuSim.Upload(PackedCells, W, H, D)) { SC_EXIT(VoxelExit, "FTileWorld3D::TickGpuZone", "GpuSim_Upload_PackedCells_W_H_D"); return; }
 
             GpuSim.Simulate(static_cast<uint32>(Frame));
 
@@ -175,8 +175,7 @@ void FTileWorld3D::TickGpuZone()
     {
         GpuTickLastLogTime = TickEnd;
         const double TotalMs = (TickEnd - TickStart) * 1000.0;
-        UE_LOG(LogTemp, Display,
-            TEXT("[M-10 Phase 4] TickGpuZone total=%.2fms  mode=%s  (PIE console: stat quick for per-step breakdown)"),
+        SC_DIAG(TileWorld3D, Info, TEXT("[M-10 Phase 4] TickGpuZone total=%.2fms  mode=%s  (PIE console: stat quick for per-step breakdown)"),
             TotalMs, bAsync ? TEXT("async") : TEXT("sync"));
     }
 }
@@ -184,7 +183,7 @@ void FTileWorld3D::TickGpuZone()
 void FTileWorld3D::DestroyTile(int32 x, int32 y, int32 z, EDestroyReason Reason)
 {
     EMaterialType OldMat = GetTile(x, y, z);
-    if (OldMat == EMaterialType::Air) return;
+    if (OldMat == EMaterialType::Air) { SC_EXIT(VoxelExit, "FTileWorld3D::DestroyTile", "OldMat_EMaterialType_Air"); return; }
     // P-11: BreakToMaterial — 採礦/爆炸破壞後轉換為指定材質（Air = 直接清空）
     const FMaterialData& D = FMaterialRegistry::Get(OldMat);
     if (!TileOverrides.IsEmpty())
@@ -233,7 +232,7 @@ FIntVector FTileWorld3D::WorldToLocal(int32 x, int32 y, int32 z)
 
 bool FTileWorld3D::InBounds(int32 x, int32 y, int32 z) const
 {
-    if (Width <= 0 || Height <= 0 || Depth <= 0) return true;
+    if (Width <= 0 || Height <= 0 || Depth <= 0) { SC_EXIT(VoxelExit, "FTileWorld3D::InBounds", "Width_0_Height_0_Depth_0"); return true; }
     return x >= 0 && y >= 0 && z >= 0 && x < Width && y < Height && z < Depth;
 }
 
@@ -242,7 +241,7 @@ FTileCell FTileWorld3D::GetCell(int32 x, int32 y, int32 z) const
     FIntVector CC = WorldToChunk(x, y, z);
     FIntVector LC = WorldToLocal(x, y, z);
     FChunk3D* const* Found = Chunks.Find(CC);
-    if (!Found) return FTileCell{};
+    if (!Found) { SC_EXIT(VoxelExit, "FTileWorld3D::GetCell", "Found"); return FTileCell{}; }
     return (*Found)->CellAt(LC.X, LC.Y, LC.Z);
 }
 
@@ -301,7 +300,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
 
 void FTileWorld3D::SetFire(int32 x, int32 y, int32 z)
 {
-    if (GetCell(x, y, z).MaterialID != 0) return;  // 只在 Air 放置
+    if (GetCell(x, y, z).MaterialID != 0) { SC_EXIT(VoxelExit, "FTileWorld3D::SetFire", "GetCell_x_y_z_MaterialID_0"); return; }
     SetTile(x, y, z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(30, 90)))));
 }
 
@@ -314,7 +313,7 @@ void FTileWorld3D::WriteCell(int32 x, int32 y, int32 z, const FTileCell& Cell)
     FIntVector CC = WorldToChunk(x, y, z);
     FIntVector LC = WorldToLocal(x, y, z);
     FChunk3D** Found = Chunks.Find(CC);
-    if (!Found) return;
+    if (!Found) { SC_EXIT(VoxelExit, "FTileWorld3D::WriteCell", "Found"); return; }
     FChunk3D* C = *Found;
     C->CellAt(LC.X, LC.Y, LC.Z) = Cell;
     C->MarkDirty(LC.X, LC.Y, LC.Z);
@@ -327,7 +326,7 @@ bool FTileWorld3D::IsUpdated(int32 x, int32 y, int32 z) const
     FIntVector CC = WorldToChunk(x, y, z);
     FIntVector LC = WorldToLocal(x, y, z);
     FChunk3D* const* Found = Chunks.Find(CC);
-    if (!Found) return true;
+    if (!Found) { SC_EXIT(VoxelExit, "FTileWorld3D::IsUpdated", "Found"); return true; }
     return (*Found)->IsUpdated(LC.X, LC.Y, LC.Z);
 }
 
@@ -380,7 +379,7 @@ void FTileWorld3D::MarkNeighborsCaDirty(int32 x, int32 y, int32 z)
 bool FTileWorld3D::IsSkyExposed(int32 x, int32 y, int32 z) const
 {
     for (int32 yy = y - 1; yy >= 0; --yy)
-        if (GetTile(x, yy, z) != EMaterialType::Air) return false;   // Y 向下增大：y 愈小愈高
+        if (GetTile(x, yy, z) != EMaterialType::Air) { SC_EXIT(VoxelExit, "FTileWorld3D::IsSkyExposed", "GetTile_x_yy_z_EMaterialType_Air"); return false; }
     return true;
 }
 
@@ -390,7 +389,7 @@ int32 FTileWorld3D::HeightEstimator(int32 x, int32 z) const
     for (int32 y = 0; y < Height; ++y)
     {
         if (InBounds(x, y, z) && GetTile(x, y, z) != EMaterialType::Air)
-            return y;
+            { SC_EXIT(VoxelExit, "FTileWorld3D::HeightEstimator", "InBounds_x_y_z_GetTile_x_y_z_EMaterialType_Air"); return y; }
     }
     return Height > 0 ? Height - 1 : 0;
 }
@@ -412,7 +411,7 @@ void FTileWorld3D::SetOccupied(int32 x, int32 y, int32 z)
 // ── 材質臨時屬性覆蓋（2026-12-25）──────────────────────────────────────────
 void FTileWorld3D::ApplyTileOverride(int32 x, int32 y, int32 z, const FTileOverride& O, float DurationSec)
 {
-    if (!InBounds(x, y, z) || DurationSec <= 0.f) return;
+    if (!InBounds(x, y, z) || DurationSec <= 0.f) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyTileOverride", "InBounds_x_y_z_DurationSec_0_f"); return; }
     const FIntVector Key(x, y, z);
     const double Expire = FPlatformTime::Seconds() + DurationSec;
     if (FTileOverride* Old = TileOverrides.Find(Key))
@@ -444,12 +443,12 @@ int32 FTileWorld3D::ApplyTileOverrideSphere(int32 cx, int32 cy, int32 cz, int32 
     for (int32 dy = -Radius; dy <= Radius; ++dy)
     for (int32 dz = -Radius; dz <= Radius; ++dz)
     {
-        if (dx*dx + dy*dy + dz*dz > R2) continue;
+        if (dx*dx + dy*dy + dz*dz > R2) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyTileOverrideSphere", "dx_dx_dy_dy_dz_dz_R2"); continue; }
         const int32 x = cx + dx, y = cy + dy, z = cz + dz;
-        if (!InBounds(x, y, z)) continue;
+        if (!InBounds(x, y, z)) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyTileOverrideSphere", "InBounds_x_y_z"); continue; }
         const EMaterialType M = GetTile(x, y, z);
-        if (M == EMaterialType::Air) continue;
-        if (Filter && !Filter(M)) continue;
+        if (M == EMaterialType::Air) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyTileOverrideSphere", "M_EMaterialType_Air"); continue; }
+        if (Filter && !Filter(M)) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyTileOverrideSphere", "Filter_Filter_M"); continue; }
         ApplyTileOverride(x, y, z, O, DurationSec);
         ++Count;
     }
@@ -459,7 +458,7 @@ int32 FTileWorld3D::ApplyTileOverrideSphere(int32 cx, int32 cy, int32 cz, int32 
 FMaterialData FTileWorld3D::GetEffectiveMaterialData(int32 x, int32 y, int32 z) const
 {
     FMaterialData D = FMaterialRegistry::Get(GetTile(x, y, z));
-    if (TileOverrides.IsEmpty()) return D;
+    if (TileOverrides.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveMaterialData", "TileOverrides_IsEmpty"); return D; }
     if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
     {
         D.LuminanceLevel = static_cast<uint8>(FMath::Clamp<int32>(D.LuminanceLevel + O->LuminanceDelta, 0, 15));
@@ -474,38 +473,38 @@ FMaterialData FTileWorld3D::GetEffectiveMaterialData(int32 x, int32 y, int32 z) 
 
 uint8 FTileWorld3D::GetEffectiveLuminance(int32 x, int32 y, int32 z, const FMaterialData& Base) const
 {
-    if (TileOverrides.IsEmpty()) return Base.LuminanceLevel;
+    if (TileOverrides.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveLuminance", "TileOverrides_IsEmpty"); return Base.LuminanceLevel; }
     if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
-        return static_cast<uint8>(FMath::Clamp<int32>(Base.LuminanceLevel + O->LuminanceDelta, 0, 15));
+        { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveLuminance", "const_FTileOverride_O_TileOverrides_Find_FIntVector_x_y_"); return static_cast<uint8>(FMath::Clamp<int32>(Base.LuminanceLevel + O->LuminanceDelta, 0, 15)); }
     return Base.LuminanceLevel;
 }
 
 float FTileWorld3D::GetEffectiveConductivity(int32 x, int32 y, int32 z, const FMaterialData& Base) const
 {
-    if (TileOverrides.IsEmpty()) return Base.ElectricalConductivity;
+    if (TileOverrides.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveConductivity", "TileOverrides_IsEmpty"); return Base.ElectricalConductivity; }
     if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
-        if (O->ConductivitySet >= 0.f) return O->ConductivitySet;
+        if (O->ConductivitySet >= 0.f) { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveConductivity", "O_ConductivitySet_0_f"); return O->ConductivitySet; }
     return Base.ElectricalConductivity;
 }
 
 float FTileWorld3D::GetEffectiveHardness(int32 x, int32 y, int32 z, const FMaterialData& Base) const
 {
-    if (TileOverrides.IsEmpty()) return Base.Hardness;
+    if (TileOverrides.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveHardness", "TileOverrides_IsEmpty"); return Base.Hardness; }
     if (const FTileOverride* O = TileOverrides.Find(FIntVector(x, y, z)))
-        return O->HardnessSet >= 0.f ? O->HardnessSet : Base.Hardness * O->HardnessMul;
+        { SC_EXIT(VoxelExit, "FTileWorld3D::GetEffectiveHardness", "const_FTileOverride_O_TileOverrides_Find_FIntVector_x_y_"); return O->HardnessSet >= 0.f ? O->HardnessSet : Base.Hardness * O->HardnessMul; }
     return Base.Hardness;
 }
 
 float FTileWorld3D::ConsumeBrittlenessMul(EMaterialType Mat)
 {
     TPair<float, int32> Acc;
-    if (!DestroyedBrittleness.RemoveAndCopyValue(Mat, Acc) || Acc.Value <= 0) return 1.f;
+    if (!DestroyedBrittleness.RemoveAndCopyValue(Mat, Acc) || Acc.Value <= 0) { SC_EXIT(VoxelExit, "FTileWorld3D::ConsumeBrittlenessMul", "DestroyedBrittleness_RemoveAndCopyValue_Mat_Acc_Acc_Valu"); return 1.f; }
     return Acc.Key / static_cast<float>(Acc.Value);
 }
 
 void FTileWorld3D::PruneTileOverrides()
 {
-    if (TileOverrides.IsEmpty()) return;
+    if (TileOverrides.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::PruneTileOverrides", "TileOverrides_IsEmpty"); return; }
     const double Now = FPlatformTime::Seconds();
     for (auto It = TileOverrides.CreateIterator(); It; ++It)
     {
@@ -522,6 +521,7 @@ void FTileWorld3D::TickCa(float DeltaTime, int32 ActiveCX, int32 ActiveCY, int32
     if (DeltaTime <= 0.f)
     {
         Tick(ActiveCX, ActiveCY, ActiveCZ, SimRadius);
+        SC_EXIT(VoxelExit, "FTileWorld3D::TickCa", "DeltaTime_0_f");
         return;
     }
     const float Interval = 1.f / WorldScale::CaStepsPerSecond;
@@ -588,9 +588,9 @@ void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 Si
     for (const FIntVector& CC : ToProcess)
     {
         FChunk3D** Found = Chunks.Find(CC);
-        if (!Found) continue;
+        if (!Found) { SC_EXIT(VoxelExit, "FTileWorld3D::Tick", "Found"); continue; }
         FChunk3D* C = *Found;
-        if (!C->IsDirty()) continue;
+        if (!C->IsDirty()) { SC_EXIT(VoxelExit, "FTileWorld3D::Tick", "C_IsDirty"); continue; }
 
         // 記錄 dirty AABB 後清除（本幀新寫入的 cell 會重新展開 AABB）。
         // ±1 margin：CA 粒子會影響鄰格（對應 Godot TileWorld3D.cs:168-176），
@@ -604,9 +604,9 @@ void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 Si
         for (int32 ly = MinY; ly <= MaxY; ++ly)
         for (int32 lx = MinX; lx <= MaxX; ++lx)
         {
-            if (C->IsUpdated(lx, ly, lz)) continue;
+            if (C->IsUpdated(lx, ly, lz)) { SC_EXIT(VoxelExit, "FTileWorld3D::Tick", "C_IsUpdated_lx_ly_lz"); continue; }
             const FTileCell& Cell = C->CellAt(lx, ly, lz);
-            if (Cell.MaterialID == 0) continue;  // Air
+            if (Cell.MaterialID == 0) { SC_EXIT(VoxelExit, "FTileWorld3D::Tick", "Cell_MaterialID_0"); continue; }
 
             int32 wx = CC.X * FChunk3D::Size + lx;
             int32 wy = CC.Y * FChunk3D::Size + ly;
@@ -656,12 +656,12 @@ void FTileWorld3D::Tick(int32 ActiveCX, int32 ActiveCY, int32 ActiveCZ, int32 Si
 bool FTileWorld3D::TryMove(int32 fx, int32 fy, int32 fz, int32 tx, int32 ty, int32 tz)
 {
     // 垂直軸永遠需要邊界保護（Width=0 無限世界時跳過水平 InBounds，但 Y 仍有上限）
-    if (ty < 0 || (Height > 0 && ty >= Height)) return false;
-    if (Width > 0 && !InBounds(tx, ty, tz)) return false;
+    if (ty < 0 || (Height > 0 && ty >= Height)) { SC_EXIT(VoxelExit, "FTileWorld3D::TryMove", "ty_0_Height_0_ty_Height"); return false; }
+    if (Width > 0 && !InBounds(tx, ty, tz)) { SC_EXIT(VoxelExit, "FTileWorld3D::TryMove", "Width_0_InBounds_tx_ty_tz"); return false; }
 
     // CA 不主動建立新 chunk（目標 chunk 不存在 = 牆壁）
     FIntVector ToCC = WorldToChunk(tx, ty, tz);
-    if (!Chunks.Contains(ToCC)) return false;
+    if (!Chunks.Contains(ToCC)) { SC_EXIT(VoxelExit, "FTileWorld3D::TryMove", "Chunks_Contains_ToCC"); return false; }
 
     FTileCell FromCell = GetCell(fx, fy, fz);
     FTileCell ToCell   = GetCell(tx, ty, tz);
@@ -677,7 +677,7 @@ bool FTileWorld3D::TryMove(int32 fx, int32 fy, int32 fz, int32 tx, int32 ty, int
         bPassable = (FromData.Density > ToData.Density);
 
     if (!bPassable || IsOccupied(tx, ty, tz) || IsUpdated(tx, ty, tz))
-        return false;
+        { SC_EXIT(VoxelExit, "FTileWorld3D::TryMove", "bPassable_IsOccupied_tx_ty_tz_IsUpdated_tx_ty_tz"); return false; }
 
     WriteCell(fx, fy, fz, ToCell);
     WriteCell(tx, ty, tz, FromCell);
@@ -693,12 +693,12 @@ void FTileWorld3D::UpdatePowder(int32 x, int32 y, int32 z)
 {
     // Phase 1-B: Scale < 1 → 機率跳幀（低重力粉末慢落）
     const float GScale = WorldScale::GlobalGravityScale;
-    if (GScale < 1.f && Rng.FRand() >= GScale) return;
+    if (GScale < 1.f && Rng.FRand() >= GScale) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdatePowder", "GScale_1_f_Rng_FRand_GScale"); return; }
 
     // 垂直落下（Scale ≥ 1 → 多步，模擬更快落速）
     const int32 FallSteps = FMath::Max(1, FMath::RoundToInt(GScale));
     for (int32 s = 0; s < FallSteps; ++s)
-        if (!TryMove(x, y, z, x, y+1, z)) break;
+        if (!TryMove(x, y, z, x, y+1, z)) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdatePowder", "TryMove_x_y_z_x_y_1_z"); break; }
 
     // 對角落下（隨機起始方向防偏斜）
     static const int32 Dx[] = {-1,  1,  0,  0};
@@ -707,7 +707,7 @@ void FTileWorld3D::UpdatePowder(int32 x, int32 y, int32 z)
     for (int32 i = 0; i < 4; ++i)
     {
         int32 j = (Start + i) % 4;
-        if (TryMove(x, y, z, x + Dx[j], y+1, z + Dz[j])) return;
+        if (TryMove(x, y, z, x + Dx[j], y+1, z + Dz[j])) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdatePowder", "TryMove_x_y_z_x_Dx_j_y_1_z_Dz_j"); return; }
     }
 }
 
@@ -733,12 +733,12 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
 
     // 2026-12-27：靜水（Water_Still，流速 0）不流動，只在「旁邊被挖開／被流動水碰到」時由 WakeStillWaterAround 變回流動水。
     // 之前流速 0 被夾成 0.001 → SkipN＝1000，靜水每 1000 幀就當流動水動一次，整片湖／海被一格一格擠散成「一堆散落的水 tile」。
-    if (Mat == EMaterialType::Water_Still) return;
+    if (Mat == EMaterialType::Water_Still) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "Mat_EMaterialType_Water_Still"); return; }
 
     // P-6: LiquidFlowSpeed — 資料驅動幀跳過（原 Lava Frame%3 改由 FlowSpeed=0.333 控制）
     // G-3a 對齊：Lava FlowSpeed=0.333 → SkipN=3，行為不變（Godot TileWorld3D.cs:265）
     int32 SkipN = FMath::Max(1, FMath::RoundToInt(1.f / FMath::Max(0.001f, D.LiquidFlowSpeed)));
-    if (SkipN > 1 && Frame % SkipN != 0) return;
+    if (SkipN > 1 && Frame % SkipN != 0) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "SkipN_1_Frame_SkipN_0"); return; }
 
     // 流動水碰到靜水 → 喚醒鄰格靜水（整座湖慢慢醒）
     if (Mat == EMaterialType::Water) WakeStillWaterAround(x, y, z);
@@ -746,6 +746,7 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     if (Mat == EMaterialType::Mud && !HasAdjacentWater(x, y, z) && Rng.FRand() < 0.002f)
     {
         SetTile(x, y, z, EMaterialType::Dirt_Dry);
+        SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "Mat_EMaterialType_Mud_HasAdjacentWater_x_y_z_Rng_FRand_0");
         return;
     }
 
@@ -756,7 +757,7 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     {
         const int32 FallSteps = FMath::Max(1, FMath::RoundToInt(GScaleLiq));
         for (int32 s = 0; s < FallSteps; ++s)
-            if (!TryMove(x, y, z, x, y+1, z)) break;
+            if (!TryMove(x, y, z, x, y+1, z)) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "TryMove_x_y_z_x_y_1_z"); break; }
 
         static const int32 Dx[] = {-1,  1,  0,  0};
         static const int32 Dz[] = { 0,  0, -1,  1};
@@ -764,7 +765,7 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
         for (int32 i = 0; i < 4; ++i)
         {
             int32 j = (Start + i) % 4;
-            if (TryMove(x, y, z, x + Dx[j], y+1, z + Dz[j])) return;
+            if (TryMove(x, y, z, x + Dx[j], y+1, z + Dz[j])) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "TryMove_x_y_z_x_Dx_j_y_1_z_Dz_j"); return; }
         }
     }
 
@@ -776,12 +777,13 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
     if (FMaterialRegistry::IsSemiFluid(Mat) && Rng.FRand() > FMath::Max(0.25f, 1.f - D.LiquidViscosity))
     {
         CheckElementalCaReactions(x, y, z);
+        SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "FMaterialRegistry_IsSemiFluid_Mat_Rng_FRand_FMath_Max_0_");
         return;
     }
     for (int32 s = 1; s <= Spread; ++s)
-        if (!TryMove(x, y, z, x + HX*s, y, z)) break;
+        if (!TryMove(x, y, z, x + HX*s, y, z)) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "TryMove_x_y_z_x_HX_s_y_z"); break; }
     for (int32 s = 1; s <= Spread; ++s)
-        if (!TryMove(x, y, z, x, y, z + HZ*s)) break;
+        if (!TryMove(x, y, z, x, y, z + HZ*s)) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateLiquid", "TryMove_x_y_z_x_y_z_HZ_s"); break; }
 
     if (Mat == EMaterialType::Lava)
         TryIgniteAround(x, y, z, 0.1f);  // G-3b：Godot TileWorld3D.cs:287 為 0.1f（原 0.005f 差 20 倍）
@@ -798,6 +800,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     if (Mat == EMaterialType::Fire && HasAdjacentWater(x, y, z))
     {
         ExtinguishFire(x, y, z);
+        SC_EXIT(VoxelExit, "FTileWorld3D::UpdateGas", "Mat_EMaterialType_Fire_HasAdjacentWater_x_y_z");
         return;
     }
     // 下雨滅火（天氣系統）：暴露在天空下的火，依每秒機率換算成每個 CA 步的機率
@@ -807,6 +810,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
         if (Rng.FRand() < PerStep && IsSkyExposed(x, y, z))
         {
             ExtinguishFire(x, y, z);
+            SC_EXIT(VoxelExit, "FTileWorld3D::UpdateGas", "Rng_FRand_PerStep_IsSkyExposed_x_y_z");
             return;
         }
     }
@@ -834,7 +838,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     {
         const int32 UpSteps = FMath::Max(1, FMath::RoundToInt(GScaleGas));
         for (int32 s = 0; s < UpSteps; ++s)
-            if (!TryMove(x, y, z, x, y-1, z)) break;
+            if (!TryMove(x, y, z, x, y-1, z)) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateGas", "TryMove_x_y_z_x_y_1_z"); break; }
         return;
     }
 
@@ -844,7 +848,7 @@ void FTileWorld3D::UpdateGas(int32 x, int32 y, int32 z)
     for (int32 i = 0; i < 4; ++i)
     {
         int32 j = (Start + i) % 4;
-        if (Rng.FRand() < HorizChance && TryMove(x, y, z, x + Dx[j], y-1, z + Dz[j])) return;
+        if (Rng.FRand() < HorizChance && TryMove(x, y, z, x + Dx[j], y-1, z + Dz[j])) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateGas", "Rng_FRand_HorizChance_TryMove_x_y_z_x_Dx_j_y_1_z_Dz_j"); return; }
     }
 
     // 倒計時歸零 → 消散（CA_State 在 WriteCell 後已是最新值）
@@ -863,17 +867,19 @@ void FTileWorld3D::UpdateStatic(int32 x, int32 y, int32 z)
     if (Cell.MaterialID == static_cast<uint8>(EMaterialType::Torch) && HasAdjacentWater(x, y, z))
     {
         SetTile(x, y, z, EMaterialType::Air);
+        SC_EXIT(VoxelExit, "FTileWorld3D::UpdateStatic", "Cell_MaterialID_static_cast_uint8_EMaterialType_Torch_Ha");
         return;
     }
-    if (Cell.CA_State == 0) return;  // 未點燃
+    if (Cell.CA_State == 0) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateStatic", "Cell_CA_State_0"); return; }
 
     const FMaterialData& Data = FMaterialRegistry::Get(static_cast<EMaterialType>(Cell.MaterialID));
-    if (!Data.bFlammable) return;
+    if (!Data.bFlammable) { SC_EXIT(VoxelExit, "FTileWorld3D::UpdateStatic", "Data_bFlammable"); return; }
 
     --Cell.CA_State;
     if (Cell.CA_State == 0)
     {
         SetTile(x, y, z, EMaterialType::Ash);
+        SC_EXIT(VoxelExit, "FTileWorld3D::UpdateStatic", "Cell_CA_State_0");
         return;
     }
 
@@ -894,7 +900,7 @@ void FTileWorld3D::IgniteMaterial(int32 x, int32 y, int32 z)
     FTileCell Cell = GetCell(x, y, z);
     const FMaterialData& Data = FMaterialRegistry::Get(static_cast<EMaterialType>(Cell.MaterialID));
     // P-1: AutoignitionTemp >= 0 的材質也可被引燃（即使 bFlammable=false，如 Grass）
-    if ((!Data.bFlammable && Data.AutoignitionTemp < 0.f) || Cell.CA_State > 0) return;
+    if ((!Data.bFlammable && Data.AutoignitionTemp < 0.f) || Cell.CA_State > 0) { SC_EXIT(VoxelExit, "FTileWorld3D::IgniteMaterial", "Data_bFlammable_Data_AutoignitionTemp_0_f_Cell_CA_State_"); return; }
     int32 Min = Data.bFlammable ? Data.BurnMin : 10;
     int32 Max = Data.bFlammable ? Data.BurnMax : 30;
     Cell.CA_State = static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(Rng.RandRange(Min, Max))));
@@ -934,7 +940,7 @@ bool FTileWorld3D::HasAdjacentWater(int32 x, int32 y, int32 z) const
     constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
     constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
     for (int32 i = 0; i < 6; ++i)
-        if (FMaterialRegistry::IsWater(GetTile(x+Dx[i], y+Dy[i], z+Dz[i]))) return true;
+        if (FMaterialRegistry::IsWater(GetTile(x+Dx[i], y+Dy[i], z+Dz[i]))) { SC_EXIT(VoxelExit, "FTileWorld3D::HasAdjacentWater", "FMaterialRegistry_IsWater_GetTile_x_Dx_i_y_Dy_i_z_Dz_i"); return true; }
     return false;
 }
 
@@ -963,7 +969,7 @@ bool FTileWorld3D::HasAdjacentMaterial(int32 x, int32 y, int32 z, EMaterialType 
     constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0};
     constexpr int32 Dz[] = { 0, 0, 0, 0, 1,-1};
     for (int32 i = 0; i < 6; ++i)
-        if (GetTile(x+Dx[i], y+Dy[i], z+Dz[i]) == Mat) return true;
+        if (GetTile(x+Dx[i], y+Dy[i], z+Dz[i]) == Mat) { SC_EXIT(VoxelExit, "FTileWorld3D::HasAdjacentMaterial", "GetTile_x_Dx_i_y_Dy_i_z_Dz_i_Mat"); return true; }
     return false;
 }
 
@@ -981,8 +987,8 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
     for (int32 dx = -Radius; dx <= Radius; ++dx)
     {
         const int32 D2 = dx*dx + dy*dy + dz*dz;
-        if (D2 > Radius*Radius) continue;
-        if (Chance < 1.f && Rng.FRand() >= Chance) continue;
+        if (D2 > Radius*Radius) { SC_EXIT(VoxelExit, "FTileWorld3D::Explode", "D2_Radius_Radius"); continue; }
+        if (Chance < 1.f && Rng.FRand() >= Chance) { SC_EXIT(VoxelExit, "FTileWorld3D::Explode", "Chance_1_f_Rng_FRand_Chance"); continue; }
         int32 wx = cx+dx, wy = cy+dy, wz = cz+dz;
         EMaterialType Mat = GetTile(wx, wy, wz);
         if (Mat != EMaterialType::Air)
@@ -990,7 +996,7 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
             if (Strength >= 0.f)   // 抗爆門檻：強度不夠就保留
             {
                 const float Eff = Strength * (1.f - 0.5f * FMath::Sqrt(static_cast<float>(D2)) / FMath::Max(1, Radius));
-                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) continue;
+                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) { SC_EXIT(VoxelExit, "FTileWorld3D::Explode", "Eff_FMaterialRegistry_Get_Mat_BlastResistance"); continue; }
             }
             DestroyedByMat.FindOrAdd(Mat)++;
             if (OutDestroyed) OutDestroyed->Emplace(FIntVector(wx, wy, wz), Mat);
@@ -1007,7 +1013,7 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
 FRaycastResult3D FTileWorld3D::Raycast(FVector Start, FVector Dir, float MaxDist) const
 {
     FRaycastResult3D Result;
-    if (!Dir.Normalize(1e-6)) return Result;
+    if (!Dir.Normalize(1e-6)) { SC_EXIT(VoxelExit, "FTileWorld3D::Raycast", "Dir_Normalize_1e_6"); return Result; }
 
     int32 x = FMath::FloorToInt(Start.X);
     int32 y = FMath::FloorToInt(Start.Y);
@@ -1036,6 +1042,7 @@ FRaycastResult3D FTileWorld3D::Raycast(FVector Start, FVector Dir, float MaxDist
             Result.HitCell    = FIntVector(x, y, z);
             Result.FaceNormal = Normal;
             Result.Distance   = (float)t;
+            SC_EXIT(VoxelExit, "FTileWorld3D::Raycast", "GetTile_x_y_z_EMaterialType_Air");
             return Result;
         }
         if (tMX < tMY && tMX < tMZ)
@@ -1080,7 +1087,7 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
 {
     EMaterialType Mat = GetTile(x, y, z);
     const FMaterialData& MatData = FMaterialRegistry::Get(Mat);
-    if (MatData.NativeElement == ESkillElementType::None) return;
+    if (MatData.NativeElement == ESkillElementType::None) { SC_EXIT(VoxelExit, "FTileWorld3D::CheckElementalCaReactions", "MatData_NativeElement_ESkillElementType_None"); return; }
 
     constexpr int32 Dx[] = { 1,-1, 0, 0, 0, 0 };
     constexpr int32 Dy[] = { 0, 0, 1,-1, 0, 0 };
@@ -1089,7 +1096,7 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
     for (int32 i = 0; i < 6; ++i)
     {
         int32 nx = x + Dx[i], ny = y + Dy[i], nz = z + Dz[i];
-        if (!InBounds(nx, ny, nz)) continue;
+        if (!InBounds(nx, ny, nz)) { SC_EXIT(VoxelExit, "FTileWorld3D::CheckElementalCaReactions", "InBounds_nx_ny_nz"); continue; }
         EMaterialType NMat = GetTile(nx, ny, nz);
         const FMaterialData& NData = FMaterialRegistry::Get(NMat);
 
@@ -1117,6 +1124,7 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
         {
             CaReactionQueue.Add({nx, ny, nz, EMaterialType::Obsidian});
             CaReactionQueue.Add({x,  y,  z,  EMaterialType::Steam});
+            SC_EXIT(VoxelExit, "FTileWorld3D::CheckElementalCaReactions", "FMaterialRegistry_IsWater_Mat_NMat_EMaterialType_Lava_Rn");
             return;
         }
     }
@@ -1125,7 +1133,7 @@ void FTileWorld3D::CheckElementalCaReactions(int32 x, int32 y, int32 z)
 // 法術命中 API：根據衝擊元素與格子 NativeElement 查反應表，套用 CA 效果
 void FTileWorld3D::ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElementType ImpactElement)
 {
-    if (!InBounds(x, y, z) || ImpactElement == ESkillElementType::None) return;
+    if (!InBounds(x, y, z) || ImpactElement == ESkillElementType::None) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyElementalImpact", "InBounds_x_y_z_ImpactElement_ESkillElementType_None"); return; }
 
     EMaterialType Mat = GetTile(x, y, z);
     const FMaterialData& TileData = FMaterialRegistry::Get(Mat);
@@ -1151,10 +1159,10 @@ void FTileWorld3D::ApplyElementalImpact(int32 x, int32 y, int32 z, ESkillElement
         PropagateThunder(x, y, z);
 
     ESkillElementType TileElem = TileData.NativeElement;
-    if (TileElem == ESkillElementType::None) return;
+    if (TileElem == ESkillElementType::None) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyElementalImpact", "TileElem_ESkillElementType_None"); return; }
 
     const FReactionDef* Reaction = FElementalReactionTable::Lookup(ImpactElement, TileElem);
-    if (!Reaction) return;
+    if (!Reaction) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyElementalImpact", "Reaction"); return; }
 
     if (Reaction->Name == TEXT("沸騰"))                          // Fire+Water → Steam
         SetTile(x, y, z, EMaterialType::Steam);
@@ -1196,13 +1204,13 @@ void FTileWorld3D::PropagateThunder(int32 x, int32 y, int32 z, float Threshold, 
         ++Steps;
 
         const FMaterialData& D = FMaterialRegistry::Get(GetTile(Cur.X, Cur.Y, Cur.Z));
-        if (GetEffectiveConductivity(Cur.X, Cur.Y, Cur.Z, D) < Threshold) continue;   // 含臨時覆蓋（超導等）
+        if (GetEffectiveConductivity(Cur.X, Cur.Y, Cur.Z, D) < Threshold) { SC_EXIT(VoxelExit, "FTileWorld3D::PropagateThunder", "GetEffectiveConductivity_Cur_X_Cur_Y_Cur_Z_D_Threshold"); continue; }
 
         for (int32 i = 0; i < 6; ++i)
         {
             int32 NX = Cur.X + Dx[i], NY = Cur.Y + Dy[i], NZ = Cur.Z + Dz[i];
             FIntVector Key{NX, NY, NZ};
-            if (!InBounds(NX, NY, NZ) || Visited.Contains(Key)) continue;
+            if (!InBounds(NX, NY, NZ) || Visited.Contains(Key)) { SC_EXIT(VoxelExit, "FTileWorld3D::PropagateThunder", "InBounds_NX_NY_NZ_Visited_Contains_Key"); continue; }
             Visited.Add(Key);
             Queue.Add({NX, NY, NZ});
         }
@@ -1216,7 +1224,7 @@ void FTileWorld3D::PropagateThunder(int32 x, int32 y, int32 z, float Threshold, 
 FChunk3D* FTileWorld3D::GetOrCreateChunk(FIntVector CC)
 {
     if (FChunk3D** Found = Chunks.Find(CC))
-        return *Found;
+        { SC_EXIT(VoxelExit, "FTileWorld3D::GetOrCreateChunk", "FChunk3D_Found_Chunks_Find_CC"); return *Found; }
     FChunk3D* New = new FChunk3D(CC);
     Chunks.Add(CC, New);
     return New;
@@ -1232,14 +1240,14 @@ void FTileWorld3D::SaveChunk(int32 cx, int32 cy, int32 cz, const FString& WorldD
 {
     FIntVector CC(cx, cy, cz);
     FChunk3D** Found = Chunks.Find(CC);
-    if (!Found || !(*Found)->bNeedsSave) return;
+    if (!Found || !(*Found)->bNeedsSave) { SC_EXIT(VoxelExit, "FTileWorld3D::SaveChunk", "Found_Found_bNeedsSave"); return; }
     WaitForAsyncSave();   // 背景可能正在寫同一個檔案
 
     FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, cx, cy, cz);
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
 
     TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileWriter(*Path));
-    if (!Ar) return;
+    if (!Ar) { SC_EXIT(VoxelExit, "FTileWorld3D::SaveChunk", "Ar"); return; }
 
     uint32 Magic = 0x434B3344u;  // 'CK3D'
     uint8  Ver   = 3;  // H-4：FTileCell 加 Variant 欄位（4→5 bytes）；Ver 3（2026-12-25）：chunk 邊長跟著 Grain，檔頭記 Grain 與 K，不符就拒收重生成
@@ -1254,13 +1262,13 @@ bool FTileWorld3D::TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& Wor
 {
     FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, cx, cy, cz);
     TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileReader(*Path));
-    if (!Ar) return false;
+    if (!Ar) { SC_EXIT(VoxelExit, "FTileWorld3D::TryLoadChunk", "Ar"); return false; }
 
     uint32 Magic = 0; uint8 Ver = 0; int32 Grain = 0; int32 K = 0;
     *Ar << Magic << Ver;
-    if (Magic != 0x434B3344u || Ver != 3) return false;  // Ver 1／2（舊格式）視為過期，重新生成
+    if (Magic != 0x434B3344u || Ver != 3) { SC_EXIT(VoxelExit, "FTileWorld3D::TryLoadChunk", "Magic_0x434B3344u_Ver_3"); return false; }
     *Ar << Grain << K;
-    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) return false;   // Grain 或 chunk 尺寸不同＝格式不相容，重新生成
+    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) { SC_EXIT(VoxelExit, "FTileWorld3D::TryLoadChunk", "Grain_WorldScale_GrainCurrent_K_WorldScale_ChunkUnits"); return false; }
 
     FIntVector CC(cx, cy, cz);
     FChunk3D& C = *GetOrCreateChunk(CC);
@@ -1270,7 +1278,7 @@ bool FTileWorld3D::TryLoadChunk(int32 cx, int32 cy, int32 cz, const FString& Wor
     C.DirtyMin[0] = C.DirtyMin[1] = C.DirtyMin[2] = 0;
     C.DirtyMax[0] = C.DirtyMax[1] = C.DirtyMax[2] = FChunk3D::Size - 1;
     C.bDirty = true;
-    C.bMeshNeedsRebuild = true;
+    C.FlagMeshRebuild();
     C.bNeedsSave = false;
     DirtyChunks.Add(CC);
     return true;
@@ -1280,12 +1288,12 @@ bool FTileWorld3D::ReadChunkFileCells(int32 cx, int32 cy, int32 cz, const FStrin
 {
     FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, cx, cy, cz);
     TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileReader(*Path));
-    if (!Ar) return false;
+    if (!Ar) { SC_EXIT(VoxelExit, "FTileWorld3D::ReadChunkFileCells", "Ar"); return false; }
     uint32 Magic = 0; uint8 Ver = 0; int32 Grain = 0; int32 K = 0;
     *Ar << Magic << Ver;
-    if (Magic != 0x434B3344u || Ver != 3) return false;
+    if (Magic != 0x434B3344u || Ver != 3) { SC_EXIT(VoxelExit, "FTileWorld3D::ReadChunkFileCells", "Magic_0x434B3344u_Ver_3"); return false; }
     *Ar << Grain << K;
-    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) return false;
+    if (Grain != WorldScale::GrainCurrent || K != WorldScale::ChunkUnits) { SC_EXIT(VoxelExit, "FTileWorld3D::ReadChunkFileCells", "Grain_WorldScale_GrainCurrent_K_WorldScale_ChunkUnits"); return false; }
     OutCells.SetNumUninitialized(sizeof(FChunk3D::Cells));
     Ar->Serialize(OutCells.GetData(), OutCells.Num());
     return !Ar->IsError();
@@ -1293,14 +1301,14 @@ bool FTileWorld3D::ReadChunkFileCells(int32 cx, int32 cy, int32 cz, const FStrin
 
 bool FTileWorld3D::ApplyLoadedChunk(int32 cx, int32 cy, int32 cz, const TArray<uint8>& Cells)
 {
-    if (Cells.Num() != (int32)sizeof(FChunk3D::Cells)) return false;
+    if (Cells.Num() != (int32)sizeof(FChunk3D::Cells)) { SC_EXIT(VoxelExit, "FTileWorld3D::ApplyLoadedChunk", "Cells_Num_int32_sizeof_FChunk3D_Cells"); return false; }
     FIntVector CC(cx, cy, cz);
     FChunk3D& C = *GetOrCreateChunk(CC);
     FMemory::Memcpy(C.Cells, Cells.GetData(), sizeof(C.Cells));
     C.DirtyMin[0] = C.DirtyMin[1] = C.DirtyMin[2] = 0;
     C.DirtyMax[0] = C.DirtyMax[1] = C.DirtyMax[2] = FChunk3D::Size - 1;
     C.bDirty = true;
-    C.bMeshNeedsRebuild = true;
+    C.FlagMeshRebuild();
     C.bNeedsSave = false;
     DirtyChunks.Add(CC);
     return true;
@@ -1328,14 +1336,14 @@ void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
     for (auto& Pair : Chunks)
     {
         FChunk3D* C = Pair.Value;
-        if (!C->bNeedsSave) continue;
+        if (!C->bNeedsSave) { SC_EXIT(VoxelExit, "FTileWorld3D::SaveDirtyChunksAsync", "C_bNeedsSave"); continue; }
         FJob& J = Jobs.AddDefaulted_GetRef();
         J.CC = Pair.Key;
         J.Bytes.SetNumUninitialized(sizeof(C->Cells));
         FMemory::Memcpy(J.Bytes.GetData(), C->Cells, sizeof(C->Cells));
         C->bNeedsSave = false;
     }
-    if (Jobs.IsEmpty()) return;
+    if (Jobs.IsEmpty()) { SC_EXIT(VoxelExit, "FTileWorld3D::SaveDirtyChunksAsync", "Jobs_IsEmpty"); return; }
     SC_DIAG(SaveDiag, Info, TEXT("背景存檔：%d 個區塊（遊戲執行緒只複製資料，花 %.1f 毫秒）"), Jobs.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 
     bAsyncSaving = true;
@@ -1348,7 +1356,7 @@ void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
         {
             const FString Path = FString::Printf(TEXT("%s/chunks/%d_%d_%d.bin"), *WorldDir, J.CC.X, J.CC.Y, J.CC.Z);
             TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileWriter(*Path));
-            if (!Ar) continue;
+            if (!Ar) { SC_EXIT(VoxelExit, "FTileWorld3D::SaveDirtyChunksAsync", "Ar"); continue; }
             uint32 Magic = 0x434B3344u; uint8 Ver = 3;
             int32 Grain = WorldScale::GrainCurrent, K = WorldScale::ChunkUnits;
             *Ar << Magic << Ver << Grain << K;

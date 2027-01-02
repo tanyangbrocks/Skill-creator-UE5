@@ -43,7 +43,7 @@ void UStyleAMinorTransitionWidget::NativeOnInitialized()
     for (int32 i = 0; i < N; ++i)
     {
         LayerTex[i] = UiStyle::Tex(FName(Layers[i].Key));
-        if (!LayerTex[i]) { bAssetsOk = false; continue; }
+        if (!LayerTex[i]) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativeOnInitialized", "LayerTex_i"); bAssetsOk = false; continue; }
         LayerBrush[i].DrawAs = ESlateBrushDrawType::Image;
         LayerBrush[i].ImageSize = FVector2D(Layers[i].CanvasW, Layers[i].CanvasH);
         LayerBrush[i].SetResourceObject(LayerTex[i]);
@@ -78,7 +78,7 @@ void UStyleAMinorTransitionWidget::Instant(UOverlay* Stack, UWidget* OldView, UW
 void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, UWidget* OldView, UWidget* NewView, EMode Mode, int32 Direction, TFunction<void()> OnFinished)
 {
     FinishNow();
-    if (!Stack || !NewView) { if (OnFinished) OnFinished(); return; }
+    if (!Stack || !NewView) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::Play", "Stack_NewView"); if (OnFinished) OnFinished(); return; }
 
     const FVector2f StackSize = Stack->GetCachedGeometry().GetLocalSize();
     const bool bGeoOk = StackSize.X > 8.f && StackSize.Y > 8.f && Stack->IsVisible();
@@ -87,6 +87,7 @@ void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, U
         SC_DIAG(MinorTransDiag, Info, TEXT("降級直接換：啟用=%d 資源=%d 有舊畫面=%d 有特效層=%d 版面=%dx%.0f"),
             CVarMinorEnabled.GetValueOnGameThread(), bAssetsOk ? 1 : 0, OldView ? 1 : 0, EffectHost ? 1 : 0, (int32)StackSize.X, StackSize.Y);
         Instant(Stack, OldView, NewView, OnFinished);
+        SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::Play", "CVarMinorEnabled_GetValueOnGameThread_0_bAssetsOk_OldVie");
         return;
     }
 
@@ -117,7 +118,7 @@ void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, U
 
 void UStyleAMinorTransitionWidget::FinishNow()
 {
-    if (!bPlaying) return;
+    if (!bPlaying) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::FinishNow", "bPlaying"); return; }
     bPlaying = false;
     if (NewW && Retainer && NewW->GetParent() == Retainer) NewW->RemoveFromParent();
     if (Retainer) { Retainer->RemoveFromParent(); Retainer = nullptr; }
@@ -154,10 +155,10 @@ float UStyleAMinorTransitionWidget::Distance(float T01, const FMetrics& M) const
 void UStyleAMinorTransitionWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
-    if (!bPlaying) return;
+    if (!bPlaying) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativeTick", "bPlaying"); return; }
     const FProfile& P = ProfileOf(CurMode);
     TimeMs = (float)(FPlatformTime::Seconds() * 1000.0 - StartMs);
-    if (TimeMs >= P.DurationMs) { FinishNow(); return; }
+    if (TimeMs >= P.DurationMs) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativeTick", "TimeMs_P_DurationMs"); FinishNow(); return; }
 
     const FMetrics M = ComputeMetrics(MyGeometry);
     const float T = Cl(TimeMs / P.DurationMs);
@@ -199,7 +200,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
     const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
-    if (!bPlaying || LayerBrush.Num() == 0) return Base;
+    if (!bPlaying || LayerBrush.Num() == 0) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativePaint", "bPlaying_LayerBrush_Num_0"); return Base; }
 
     const FProfile& P = ProfileOf(CurMode);
     const FMetrics M = ComputeMetrics(AllottedGeometry);
@@ -219,7 +220,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     for (int32 i = 0; i < UE_ARRAY_COUNT(Layers); ++i)
     {
         const FLayerDef& L = Layers[i];
-        if (!LayerBrush.IsValidIndex(i) || !LayerBrush[i].GetResourceObject()) continue;
+        if (!LayerBrush.IsValidIndex(i) || !LayerBrush[i].GetResourceObject()) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativePaint", "LayerBrush_IsValidIndex_i_LayerBrush_i_GetResourceObject"); continue; }
         float Lag = 0.f, Opacity = P.ArtOpacity;
         if (L.Id == ELayer::Black) { Lag = P.LagBlackMs; Opacity = P.InkOpacity; }
         else if (L.Id == ELayer::White) { Lag = P.LagWhiteMs; Opacity = P.WhiteOpacity; }
@@ -227,7 +228,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         const float Dd = Distance(Cl((TimeMs - Lag) / P.DurationMs), M);
         float Alpha = GlobalFade * Opacity;
         if (L.Id == ELayer::Ridge) Alpha *= 0.90f + 0.10f * FMath::Sin(T * PI);
-        if (Alpha <= 0.001f) continue;
+        if (Alpha <= 0.001f) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativePaint", "Alpha_0_001f"); continue; }
         // 螢幕點 = 中心 + N·dd + M·(貼圖點 + offset − pivot)
         const FVector2f Rel(L.OffX - PivotX, L.OffY - PivotY);
         const FVector2f T0 = FVector2f(M.CX, M.CY) + N * Dd + FVector2f(M.K * (J00 * Rel.X + J01 * Rel.Y), M.K * (J01 * Rel.X + J11 * Rel.Y));
@@ -249,7 +250,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
         const float Spin = Sgn * (.45f + Rand() * .8f);
         const float Phase = Rand() * 2.f * PI;
         const float Age = (T - B) / Lf;
-        if (Age < 0.f || Age > 1.f) continue;
+        if (Age < 0.f || Age > 1.f) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativePaint", "Age_0_f_Age_1_f"); continue; }
         const float SpawnD = Distance(B, M);
         const float Along = U * (FMath::Abs(TangentX) * M.W + FMath::Abs(TangentY) * M.H) * .9f;
         const float Drift = Sgn * Vel * Age * M.ScreenW / 1000.f;
@@ -257,7 +258,7 @@ int32 UStyleAMinorTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
                           M.CY + Tan.Y * Along + N.Y * (SpawnD - 18.f) + Tan.Y * Drift - N.Y * Age * 26.f);
         const float Alpha = .7f * Sm(Age / .13f) * (1.f - Sm((Age - .35f) / .65f));
         const int32 Cell = i % 4;
-        if (Alpha <= 0.001f || !AtlasBrush.IsValidIndex(Cell) || !AtlasBrush[Cell].GetResourceObject()) continue;
+        if (Alpha <= 0.001f || !AtlasBrush.IsValidIndex(Cell) || !AtlasBrush[Cell].GetResourceObject()) { SC_EXIT(RuntimeExit, "UStyleAMinorTransitionWidget::NativePaint", "Alpha_0_001f_AtlasBrush_IsValidIndex_Cell_AtlasBrush_Cel"); continue; }
         FSlateDrawElement::MakeRotatedBox(OutDrawElements, Base, AllottedGeometry.ToPaintGeometry(FVector2f(Size, Size), FSlateLayoutTransform(C - FVector2f(Size * .5f, Size * .5f))),
             &AtlasBrush[Cell], ESlateDrawEffect::None, Phase + Spin * Age, TOptional<FVector2f>(FVector2f(Size * .5f, Size * .5f)), FSlateDrawElement::RelativeToElement, FLinearColor(1.f, 1.f, 1.f, Alpha));
     }

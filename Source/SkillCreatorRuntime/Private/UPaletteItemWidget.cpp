@@ -1,4 +1,5 @@
 #include "UPaletteItemWidget.h"
+#include "DiagLog.h"
 #include "UBlockDragDropOp.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/DragDropOperation.h"
@@ -30,7 +31,7 @@ void UPaletteItemWidget::Setup(const FText& InLabel, const FLinearColor& InColor
     bIsLocked     = bInLocked;
     ConfigureDrag = MoveTemp(InConfigureDrag);
 
-    if (!Bg || !LabelText) return;
+    if (!Bg || !LabelText) { SC_EXIT(RuntimeExit, "UPaletteItemWidget::Setup", "Bg_LabelText"); return; }
 
     // 鎖等級時整體灰階顯示（對應 Godot AbilityEditorUI.cs:823 locked ? gray : EngraveClr(...)）
     const FLinearColor Display = bIsLocked ? FLinearColor(0.40f, 0.40f, 0.42f) : ItemColor;
@@ -41,9 +42,9 @@ void UPaletteItemWidget::Setup(const FText& InLabel, const FLinearColor& InColor
 
 FReply UPaletteItemWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-    if (bIsLocked) return FReply::Unhandled();
+    if (bIsLocked) { SC_EXIT(RuntimeExit, "UPaletteItemWidget::NativeOnMouseButtonDown", "bIsLocked"); return FReply::Unhandled(); }
     if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
-        return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+        { SC_EXIT(RuntimeExit, "UPaletteItemWidget::NativeOnMouseButtonDown", "InMouseEvent_GetEffectingButton_EKeys_LeftMouseButton"); return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton); }
     return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 

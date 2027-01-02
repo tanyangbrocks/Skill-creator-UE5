@@ -1,4 +1,5 @@
 #include "UPlayerSettingsWidget.h"
+#include "DiagLog.h"
 #include "ActivityHooks.h"
 #include "UInputSettingsWidget.h"
 #include "Components/Border.h"
@@ -127,7 +128,7 @@ namespace
     bool StrToRes(const FString& S, FIntPoint& Out)
     {
         FString L, R;
-        if (!S.Split(TEXT("x"), &L, &R)) return false;
+        if (!S.Split(TEXT("x"), &L, &R)) { SC_EXIT(RuntimeExit, "UPlayerSettingsWidget::OnPerfectToggled", "S_Split_TEXT_x_L_R"); return false; }
         Out = FIntPoint(FCString::Atoi(*L), FCString::Atoi(*R));
         return Out.X > 0 && Out.Y > 0;
     }
@@ -276,10 +277,10 @@ void UPlayerSettingsWidget::ApplyGfxStateFromControls(int32 Preset)
 
 void UPlayerSettingsWidget::OnResChanged(FString Item, ESelectInfo::Type)
 {
-    if (bSyncingGfx) return;
+    if (bSyncingGfx) { SC_EXIT(RuntimeExit, "UPlayerSettingsWidget::OnResChanged", "bSyncingGfx"); return; }
     FIntPoint R;
     UGameUserSettings* GUS = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-    if (!GUS || !StrToRes(Item, R)) return;
+    if (!GUS || !StrToRes(Item, R)) { SC_EXIT(RuntimeExit, "UPlayerSettingsWidget::OnResChanged", "GUS_StrToRes_Item_R"); return; }
     GUS->SetScreenResolution(R);
     GUS->ApplyResolutionSettings(false);
     GUS->SaveConfig();
@@ -287,9 +288,9 @@ void UPlayerSettingsWidget::OnResChanged(FString Item, ESelectInfo::Type)
 
 void UPlayerSettingsWidget::OnModeChanged(FString, ESelectInfo::Type)
 {
-    if (bSyncingGfx || !ModeCombo) return;
+    if (bSyncingGfx || !ModeCombo) { SC_EXIT(RuntimeExit, "UPlayerSettingsWidget::OnModeChanged", "bSyncingGfx_ModeCombo"); return; }
     UGameUserSettings* GUS = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-    if (!GUS) return;
+    if (!GUS) { SC_EXIT(RuntimeExit, "UPlayerSettingsWidget::OnModeChanged", "GUS"); return; }
     GUS->SetFullscreenMode(ModeFromIndex(ModeCombo->GetSelectedIndex()));
     GUS->ApplyResolutionSettings(false);
     GUS->SaveConfig();

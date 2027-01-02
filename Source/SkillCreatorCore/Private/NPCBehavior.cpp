@@ -1,4 +1,5 @@
 #include "NPCBehavior.h"
+#include "DiagLog.h"
 
 static TArray<FNPCBehaviorDef> BuildBehaviors()
 {
@@ -86,7 +87,7 @@ const TArray<FNPCBehaviorDef>& FNPCBehaviorRegistry::All()
 const FNPCBehaviorDef& FNPCBehaviorRegistry::Get(FName SubtypeId)
 {
     for (const FNPCBehaviorDef& D : All())
-        if (D.SubtypeId == SubtypeId) return D;
+        if (D.SubtypeId == SubtypeId) { SC_EXIT(CoreExit, "FNPCBehaviorRegistry::Get", "D_SubtypeId_SubtypeId"); return D; }
     // 查不到：預設值（中立遊蕩者）；用 thread-safe 的函式內 static，SubtypeId 欄位留空
     static const FNPCBehaviorDef Default;
     return Default;

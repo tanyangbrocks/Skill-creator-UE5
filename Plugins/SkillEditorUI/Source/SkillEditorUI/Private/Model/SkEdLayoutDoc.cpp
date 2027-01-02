@@ -1,4 +1,5 @@
 #include "SkEdLayoutDoc.h"
+#include "DiagLog.h"
 
 #include "SkEdJson.h"
 
@@ -10,6 +11,7 @@ namespace SkEd
 		{
 			if (!E)
 			{
+				SC_EXIT(SkEdExit, "檔案", "E");
 				return JsonValue();
 			}
 			JsonValue O = JsonValue::MakeObject();
@@ -30,6 +32,7 @@ namespace SkEd
 		{
 			if (V.Kind != JsonValue::Type::Object || Depth > 32)
 			{
+				SC_EXIT(SkEdExit, "檔案", "V_Kind_JsonValue_Type_Object_Depth_32");
 				return nullptr;
 			}
 			ExprPtr E = MakeExpr(V.StringOr("k", ""));
@@ -134,6 +137,7 @@ namespace SkEd
 		{
 			if (ParentOf(G, N.Id))
 			{
+				SC_EXIT(SkEdExit, "檔案", "ParentOf_G_N_Id");
 				continue;
 			}
 			JsonValue O = JsonValue::MakeObject();
@@ -150,6 +154,7 @@ namespace SkEd
 			auto It = G.Contents.find(N.Id);
 			if (It == G.Contents.end())
 			{
+				SC_EXIT(SkEdExit, "檔案", "It_G_Contents_end");
 				continue;
 			}
 			for (size_t Ai = 0; Ai < It->second.Actions.size(); Ai++)
@@ -159,6 +164,7 @@ namespace SkEd
 				{
 					if (A.Mods[Mi].GridX < 0)
 					{
+						SC_EXIT(SkEdExit, "檔案", "A_Mods_Mi_GridX_0");
 						continue;
 					}
 					JsonValue O = JsonValue::MakeObject();
@@ -196,16 +202,19 @@ namespace SkEd
 		if (!ParseJson(Json, Root, OutError))
 		{
 			OutError = "編輯器版面檔讀不了：" + OutError;
+			SC_EXIT(SkEdExit, "檔案", "ParseJson_Json_Root_OutError");
 			return false;
 		}
 		if (Root.Kind != JsonValue::Type::Object)
 		{
 			OutError = "編輯器版面檔的最外層不是物件";
+			SC_EXIT(SkEdExit, "檔案", "Root_Kind_JsonValue_Type_Object");
 			return false;
 		}
 		if (static_cast<int>(Root.NumberOr("version", 0.0)) > LayoutDocVersion)
 		{
 			OutError = "編輯器版面檔的版本比這個程式新，無法讀取";
+			SC_EXIT(SkEdExit, "檔案", "static_cast_int_Root_NumberOr_0_0_LayoutDocVersion");
 			return false;
 		}
 		// 驗證完才開始修改，確保失敗時圖不變
@@ -218,6 +227,7 @@ namespace SkEd
 				if (!N)
 				{
 					OutWarnings.push_back("版面檔提到節點 #" + std::to_string(Id) + "，但圖裡已經沒有它");
+					SC_EXIT(SkEdExit, "檔案", "N");
 					continue;
 				}
 				N->X = static_cast<float>(Item.NumberOr("x", static_cast<double>(N->X)));
@@ -242,6 +252,7 @@ namespace SkEd
 				if (!bOk)
 				{
 					OutWarnings.push_back("節點 #" + std::to_string(NodeId) + " 的修飾格子位置對不上（動作或修飾已經改過），略過");
+					SC_EXIT(SkEdExit, "檔案", "bOk");
 					continue;
 				}
 				Mod& M = It->second.Actions[static_cast<size_t>(Ai)].Mods[static_cast<size_t>(Mi)];

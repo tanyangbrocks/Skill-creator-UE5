@@ -71,7 +71,7 @@ template<typename T>
 TObjectPtr<T> ASkillCreatorHUD::CreatePanel()
 {
     APlayerController* PC = GetOwningPlayerController();
-    if (!PC) return nullptr;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::CreatePanel", false, "PC", TEXT("")); return nullptr; }
     T* W = CreateWidget<T>(PC, T::StaticClass());
     if (W)
     {
@@ -86,7 +86,7 @@ TObjectPtr<T> ASkillCreatorHUD::CreatePanel()
 // 面板本體＝最外層 canvas 的第一個子項（各面板 widget 都是「全螢幕 canvas＋一個主面板」的結構）
 static UWidget* GetMainPanel(UUserWidget* W)
 {
-    if (!W || !W->WidgetTree) return nullptr;
+    if (!W || !W->WidgetTree) { SC_DECISION_CHANGE(UiExit, "GetMainPanel", false, "W_W_WidgetTree", TEXT("")); return nullptr; }
     UCanvasPanel* Root = Cast<UCanvasPanel>(W->WidgetTree->RootWidget);
     return (Root && Root->GetChildrenCount() > 0) ? Root->GetChildAt(0) : nullptr;
 }
@@ -105,7 +105,7 @@ static void SetMainPanelRect(UUserWidget* W, const HudLayout::FRect& R)
 
 void ASkillCreatorHUD::SetPanelOpen(UUserWidget* Panel, bool bOpen, EUiAnimKind Kind, FVector2D SlideOffset)
 {
-    if (!Panel) return;
+    if (!Panel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::SetPanelOpen", false, "Panel", TEXT("")); return; }
     UWidget* Main = GetMainPanel(Panel);
     Anim.Play(Main ? Main : Panel, Panel, bOpen, Kind, SlideOffset);
 }
@@ -126,9 +126,9 @@ void ASkillCreatorHUD::Tick(float DeltaSeconds)
 
 void ASkillCreatorHUD::ApplyHudLayout()
 {
-    if (!GEngine || !GEngine->GameViewport) return;
+    if (!GEngine || !GEngine->GameViewport) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ApplyHudLayout", false, "GEngine_GEngine_GameViewport", TEXT("")); return; }
     FVector2D VS; GEngine->GameViewport->GetViewportSize(VS);
-    if (VS.X <= 0.f || VS.Y <= 0.f) return;
+    if (VS.X <= 0.f || VS.Y <= 0.f) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ApplyHudLayout", false, "VS_X_0_f_VS_Y_0_f", TEXT("")); return; }
     const float Scale = FMath::Max(0.01f, UWidgetLayoutLibrary::GetViewportScale(this));
     HudLayout::FParams P;   // 邊距 16、面板間距 12、小間距 8、環與小地圖 120（打包版再調）
     Layout = HudLayout::Compute(VS.X / Scale, VS.Y / Scale, P);
@@ -144,7 +144,7 @@ void ASkillCreatorHUD::ApplyHudLayout()
 
 static void TogglePanel(UWidget* W)
 {
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(UiExit, "TogglePanel", false, "W", TEXT("")); return; }
     bool bVisible = W->GetVisibility() == ESlateVisibility::Visible
                  || W->GetVisibility() == ESlateVisibility::SelfHitTestInvisible
                  || W->GetVisibility() == ESlateVisibility::HitTestInvisible;
@@ -161,6 +161,7 @@ void ASkillCreatorHUD::TogglePlayerPanel()
         {
             TWeakObjectPtr<ASkillCreatorHUD> Weak(this);
             Sub->Play(EGrandVariant::Standard, [Weak]() { if (ASkillCreatorHUD* H = Weak.Get()) H->TogglePlayerPanelNow(); });
+            SC_EXIT(UiExit, "ASkillCreatorHUD::TogglePlayerPanel", "UStyleAGrandTransitionSubsystem_Sub_UStyleAGrandTransiti");
             return;
         }
     TogglePlayerPanelNow();
@@ -169,7 +170,7 @@ void ASkillCreatorHUD::TogglePlayerPanel()
 void ASkillCreatorHUD::TogglePlayerPanelNow()
 {
     SC_DIAG(PanelDiag, Info, TEXT("TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
-    if (!PlayerPanel) return;
+    if (!PlayerPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::TogglePlayerPanelNow", false, "PlayerPanel", TEXT("")); return; }
     const bool bWasVisible = PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
     if (!bWasVisible)
     {
@@ -198,7 +199,7 @@ void ASkillCreatorHUD::TogglePlayerPanelNow()
 
 void ASkillCreatorHUD::ToggleMap()
 {
-    if (!MapPanel) return;
+    if (!MapPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ToggleMap", false, "MapPanel", TEXT("")); return; }
     APlayerController* PC = GetOwningPlayerController();
     const bool bWasVisible = MapPanel->GetVisibility() == ESlateVisibility::Visible;
     if (!bWasVisible)
@@ -271,9 +272,9 @@ void ASkillCreatorHUD::CloseAllPanels()
     int32 NClosed = 0;
     for (UUserWidget* P : All)
     {
-        if (!P) continue;
+        if (!P) { SC_EXIT(UiExit, "ASkillCreatorHUD::CloseAllPanels", "P"); continue; }
         const ESlateVisibility V = P->GetVisibility();
-        if (V == ESlateVisibility::Collapsed || V == ESlateVisibility::Hidden) continue;
+        if (V == ESlateVisibility::Collapsed || V == ESlateVisibility::Hidden) { SC_EXIT(UiExit, "ASkillCreatorHUD::CloseAllPanels", "V_ESlateVisibility_Collapsed_V_ESlateVisibility_Hidden"); continue; }
         UWidget* Main = GetMainPanel(P);
         Anim.SnapClose(Main ? Main : P, P);
         ++NClosed;
@@ -285,7 +286,7 @@ void ASkillCreatorHUD::CloseAllPanels()
 void ASkillCreatorHUD::ApplyModalInputMode()
 {
     APlayerController* PC = GetOwningPlayerController();
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ApplyModalInputMode", false, "PC", TEXT("")); return; }
     auto Open = [this](const UWidget* W) { return W && Anim.IsOpen(W); };   // 併入雲端動畫：用「開著且不在關閉動畫中」判斷
     const bool bFullscreen = IsAnyModalPanelOpen();
     const bool bCursorPanel = Open(SpellGroupPanel) || Open(InventoryPanel) || Open(EquipmentPanel) || Open(QuestLogPanel)
@@ -323,7 +324,7 @@ void ASkillCreatorHUD::ApplyModalInputMode()
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
     SC_DIAG(PanelDiag, Info, TEXT("ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
-    if (!SpellGroupPanel) return;
+    if (!SpellGroupPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ToggleSpellGroup", false, "SpellGroupPanel", TEXT("")); return; }
     const bool bCurrentlyVisible = Anim.IsOpen(SpellGroupPanel);
     SetPanelOpen(SpellGroupPanel, !bCurrentlyVisible, EUiAnimKind::Pop);   // V 面板：中心縮放彈出／縮回（雲端動畫）
     ApplyModalInputMode();   // 輸入模式統一由這裡決定（V 面板不擋鍵盤、不轉鏡頭）
@@ -340,7 +341,7 @@ void ASkillCreatorHUD::ToggleDebugPaint()      { TogglePanel(DebugPaintPanel);  
 
 void ASkillCreatorHUD::ToggleCraftingPanel()
 {
-    if (!CraftingPanel) return;
+    if (!CraftingPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::ToggleCraftingPanel", false, "CraftingPanel", TEXT("")); return; }
     const bool bCurrentlyVisible = Anim.IsOpen(CraftingPanel);
     const FVector2D CrOff(0.f, Layout.CraftingHidden.Y - Layout.Crafting.Y);   // 從下往上滑入、往下滑出
     SetPanelOpen(CraftingPanel, !bCurrentlyVisible, EUiAnimKind::Slide, CrOff);
@@ -350,7 +351,7 @@ void ASkillCreatorHUD::ToggleCraftingPanel()
 
 void ASkillCreatorHUD::OpenChest(AChestActor* Chest)
 {
-    if (!Chest || !ChestPanel) return;
+    if (!Chest || !ChestPanel) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::OpenChest", false, "Chest_ChestPanel", TEXT("")); return; }
 
     // 再按一次右鍵（同一個寶箱）＝關閉，符合 AChestActor::OpenChestUI 的 toggle 語意
     const bool bAlreadyOpenForThisChest =
@@ -358,12 +359,13 @@ void ASkillCreatorHUD::OpenChest(AChestActor* Chest)
     if (bAlreadyOpenForThisChest)
     {
         CloseChest();
+        SC_EXIT(UiExit, "ASkillCreatorHUD::OpenChest", "bAlreadyOpenForThisChest");
         return;
     }
 
     ASkillCreatorCharacter* Char = GetOwningPlayerController()
         ? Cast<ASkillCreatorCharacter>(GetOwningPlayerController()->GetPawn()) : nullptr;
-    if (!Char || !Char->InventoryComp) return;
+    if (!Char || !Char->InventoryComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::OpenChest", false, "Char_Char_InventoryComp", TEXT("")); return; }
 
     CurrentChestActor = Chest;
     ChestPanel->Setup(Char->InventoryComp, Chest->InventoryComp);
@@ -401,7 +403,7 @@ public:
             for (TObjectIterator<UUserWidget> It; It; ++It)
             {
                 UUserWidget* W = *It;
-                if (!W || W->HasAnyFlags(RF_ClassDefaultObject) || !W->IsInViewport()) continue;
+                if (!W || W->HasAnyFlags(RF_ClassDefaultObject) || !W->IsInViewport()) { SC_EXIT(UiExit, "ASkillCreatorHUD::CloseChest", "W_W_HasAnyFlags_RF_ClassDefaultObject_W_IsInViewport"); continue; }
                 const FVector2D Sz = W->GetCachedGeometry().GetLocalSize();
                 SC_DIAG(PanelDiag, Info, TEXT("  %s 可見度=%d 啟用=%d 大小=(%.0f,%.0f) 可聚焦=%d"),
                     *W->GetName(), (int32)W->GetVisibility(), W->GetIsEnabled() ? 1 : 0, Sz.X, Sz.Y, W->IsFocusable() ? 1 : 0);
@@ -411,9 +413,9 @@ public:
                     PC0->bShowMouseCursor ? 1 : 0, PC0->IsMoveInputIgnored() ? 1 : 0, PC0->IsLookInputIgnored() ? 1 : 0, PC0->IsPaused() ? 1 : 0);
         }
         bWasOpen = bOpenNow;
-        if (!bOpenNow) { DiagTimer = 0.f; return; }
+        if (!bOpenNow) { SC_EXIT(UiExit, "ASkillCreatorHUD::CloseChest", "bOpenNow"); DiagTimer = 0.f; return; }
         DiagTimer += Dt;
-        if (DiagTimer < 2.f) return;
+        if (DiagTimer < 2.f) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::CloseChest", false, "DiagTimer_2_f", TEXT("")); return; }
         DiagTimer = 0.f;
         const FVector2D Pos = SlateApp.GetCursorPos();
         FWidgetPath Path = SlateApp.LocateWindowUnderMouse(Pos, SlateApp.GetInteractiveTopLevelWindows(), false);
@@ -461,14 +463,15 @@ public:
             ++KeysSeen;
             SC_DIAG(PanelDiag, Info, TEXT("面板開著收到按鍵 %s"), *E.GetKey().ToString());
         }
-        if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
+        if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::CloseChest", false, "E_IsRepeat_Hud_IsValid_Hud_IsAnyModalPanelOpen", TEXT("")); return false; }
         const FKey K = E.GetKey();
-        if (K != EKeys::T && K != EKeys::G && K != EKeys::M) return false;   // 開關面板用到的鍵
+        if (K != EKeys::T && K != EKeys::G && K != EKeys::M) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::CloseChest", false, "K_EKeys_T_K_EKeys_G_K_EKeys_M", TEXT("")); return false; }
         if (TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget())
         {
             const FName Type = Focus->GetType();
             if (Type == FName("SEditableText") || Type == FName("SMultiLineEditableText")
                 || Type == FName("SEditableTextBox") || Type == FName("SMultiLineEditableTextBox"))
+                SC_EXIT(UiExit, "ASkillCreatorHUD::CloseChest", "TSharedPtr_SWidget_Focus_SlateApp_GetKeyboardFocusedWidg");
                 return false;   // 打字中，不當快捷鍵
         }
         // 面板用「只給介面」輸入模式，按鍵到不了玩家控制器；這裡直接呼叫「關閉」那一邊的切換函式。
@@ -478,7 +481,7 @@ public:
         if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
         else if (K == EKeys::M && IsVis(Hud->MapPanel))                       { Hud->ToggleMap();                    bHandled = true; }
         SC_DIAG(PanelDiag, Info, TEXT("轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
-        if (!bHandled) return false;
+        if (!bHandled) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::CloseChest", false, "bHandled", TEXT("")); return false; }
         return true;
     }
 private:
@@ -514,18 +517,18 @@ void ASkillCreatorHUD::BeginPlay()
     }
 
     APlayerController* PC = GetOwningPlayerController();
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::BeginPlay", false, "PC", TEXT("")); return; }
 
     // 常駐 HUD
     // 2026-06-23 診斷：使用者多次回報準心/物品熱鍵欄/生存條從未出現，懷疑 HUDWidgetClass
     // 在 Standalone 封裝版實際執行時並非預期的純 C++ UPlayerHUDWidget；先加 log 確認真相，
     // 而不是再猜一次（前幾輪 GameMode/PlayerController 鏈路檢查都顯示邏輯應該正確）。
-    UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorHUD::BeginPlay HUDWidgetClass=%s"),
+    SC_DIAG(SkillCreatorHUD, Warn, TEXT("ASkillCreatorHUD::BeginPlay HUDWidgetClass=%s"),
         HUDWidgetClass ? *HUDWidgetClass->GetName() : TEXT("nullptr"));
     if (HUDWidgetClass)
     {
         HUDWidget = CreateWidget<UPlayerHUDWidget>(PC, HUDWidgetClass);
-        UE_LOG(LogTemp, Warning, TEXT("ASkillCreatorHUD::BeginPlay HUDWidget created=%s class=%s"),
+        SC_DIAG(SkillCreatorHUD, Warn, TEXT("ASkillCreatorHUD::BeginPlay HUDWidget created=%s class=%s"),
             HUDWidget ? TEXT("true") : TEXT("false"),
             HUDWidget ? *HUDWidget->GetClass()->GetName() : TEXT("n/a"));
         if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
@@ -696,7 +699,7 @@ void ASkillCreatorHUD::BeginPlay()
             {
                 ASkillCreatorCharacter* Char = GetOwningPlayerController()
                     ? Cast<ASkillCreatorCharacter>(GetOwningPlayerController()->GetPawn()) : nullptr;
-                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) return;
+                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::BeginPlay", false, "Char_Char_InventoryComp_Char_EquipmentComp", TEXT("")); return; }
                 if (Char->EquipmentComp->TryUnequipToBagSlot(Char->InventoryComp, SlotId, BagIdx))
                 {
                     InventoryPanel->Refresh(Char->InventoryComp);
@@ -708,7 +711,7 @@ void ASkillCreatorHUD::BeginPlay()
             {
                 ASkillCreatorCharacter* Char = GetOwningPlayerController()
                     ? Cast<ASkillCreatorCharacter>(GetOwningPlayerController()->GetPawn()) : nullptr;
-                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) return;
+                if (!Char || !Char->InventoryComp || !Char->EquipmentComp) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::BeginPlay", false, "Char_Char_InventoryComp_Char_EquipmentComp", TEXT("")); return; }
                 if (Char->EquipmentComp->TryEquipToSlot(Char->InventoryComp, Idx, SlotId))
                 {
                     InventoryPanel->Refresh(Char->InventoryComp);
@@ -743,14 +746,14 @@ void ASkillCreatorHUD::DrawHUD()
 {
     Super::DrawHUD();
 
-    if (!HUDWidget) return;
+    if (!HUDWidget) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "HUDWidget", TEXT("")); return; }
 
     APlayerController* PC = GetOwningPlayerController();
-    if (!PC) return;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "PC", TEXT("")); return; }
 
     ASkillCreatorCharacter* Char =
         PC->GetPawn() ? Cast<ASkillCreatorCharacter>(PC->GetPawn()) : nullptr;
-    if (!Char) return;
+    if (!Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "Char", TEXT("")); return; }
 
     // ── HP / MP / Stamina / Mood ──────────────────────────────────────
     float StaminaPct = Char->StateComp
@@ -773,7 +776,7 @@ void ASkillCreatorHUD::DrawHUD()
         TArray<FSkillTileData> Tiles;
         auto AddTile = [&](const FSpellArray& S, bool bActive)
         {
-            if (!S.IsValid()) return;
+            if (!S.IsValid()) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "S_IsValid", TEXT("")); return; }
             USpellCaster::FSkillTileState St;
             Char->SpellCasterComp->GetSkillTileState(S, St);
             FSkillTileData T;
@@ -895,10 +898,10 @@ void ASkillCreatorHUD::DrawHUD()
         const float NameRangeCm = WorldScale::Units(40.f) * WorldScale::TileSizeCm;
         auto DrawPlate = [&](const AActor* A, const FString& Text, const FColor& Col, float HeadCm)
         {
-            if (Text.IsEmpty() || !A) return;
-            if (FVector::Dist(A->GetActorLocation(), Char->GetActorLocation()) > NameRangeCm) return;
+            if (Text.IsEmpty() || !A) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "Text_IsEmpty_A", TEXT("")); return; }
+            if (FVector::Dist(A->GetActorLocation(), Char->GetActorLocation()) > NameRangeCm) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "FVector_Dist_A_GetActorLocation_Char_GetActorLocation_Na", TEXT("")); return; }
             FVector2D SP;
-            if (!PC->ProjectWorldLocationToScreen(A->GetActorLocation() + FVector(0.f, 0.f, HeadCm), SP, true)) return;
+            if (!PC->ProjectWorldLocationToScreen(A->GetActorLocation() + FVector(0.f, 0.f, HeadCm), SP, true)) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawHUD", false, "PC_ProjectWorldLocationToScreen_A_GetActorLocation_FVect", TEXT("")); return; }
             float TW = 0.f, TH = 0.f;
             GetTextSize(Text, TW, TH, GEngine->GetSmallFont(), 1.1f);
             DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), SP.X - TW * 0.5f - 4.f, SP.Y - TH - 2.f, TW + 8.f, TH + 4.f);   // 底色，背景亮也看得清
@@ -907,7 +910,7 @@ void ASkillCreatorHUD::DrawHUD()
         for (TActorIterator<ANPCCharacter> It(NW); It; ++It)
         {
             const ANPCCharacter* N = *It;
-            if (!N || !N->IsAlive()) continue;
+            if (!N || !N->IsAlive()) { SC_EXIT(UiExit, "ASkillCreatorHUD::DrawHUD", "N_N_IsAlive"); continue; }
             FColor Col = FColor::White;
             if (N->bUnconscious) Col = FColor(170, 170, 170);
             else if (N->Disposition == ENPCDisposition::Hostile) Col = FColor(255, 120, 120);
@@ -918,7 +921,7 @@ void ASkillCreatorHUD::DrawHUD()
         for (TActorIterator<AEnemy> It(NW); It; ++It)
         {
             const AEnemy* E = *It;
-            if (!E || !E->IsAlive() || E == Char->LockedTarget) continue;   // 鎖定中的由鎖定框顯示
+            if (!E || !E->IsAlive() || E == Char->LockedTarget) { SC_EXIT(UiExit, "ASkillCreatorHUD::DrawHUD", "E_E_IsAlive_E_Char_LockedTarget"); continue; }
             DrawPlate(E, E->GetDisplayLabel(), E->Category == ESpawnCategory::Boss ? FColor(255, 90, 60) : FColor(255, 170, 90), WorldScale::GeCm(1.8f));
         }
     }
@@ -999,13 +1002,13 @@ void ASkillCreatorHUD::StartThrowCharge()
 void ASkillCreatorHUD::FinishThrowCharge(ASkillCreatorCharacter* Char)
 {
     bIsChargingThrow = false;  // ARC-1
-    if (!ThrowWidget || !Char) return;
+    if (!ThrowWidget || !Char) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::FinishThrowCharge", false, "ThrowWidget_Char", TEXT("")); return; }
 
     ThrowWidget->StopCharging();
     const float PowerPct = ThrowWidget->GetPowerPct();
     ThrowWidget->Reset();
 
-    if (!Char->bIsCarrying) return;
+    if (!Char->bIsCarrying) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::FinishThrowCharge", false, "Char_bIsCarrying", TEXT("")); return; }
 
     APlayerController* PC = GetOwningPlayerController();
     FVector AimDir = PC ? PC->GetControlRotation().Vector() : Char->GetActorForwardVector();
@@ -1029,14 +1032,14 @@ void ASkillCreatorHUD::FinishThrowCharge(ASkillCreatorCharacter* Char)
 
 void ASkillCreatorHUD::DrawThrowArc()
 {
-    if (!bIsChargingThrow || !ThrowWidget) return;
+    if (!bIsChargingThrow || !ThrowWidget) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawThrowArc", false, "bIsChargingThrow_ThrowWidget", TEXT("")); return; }
 
     APlayerController* PC = GetOwningPlayerController();
     ASkillCreatorCharacter* Char = PC ? PC->GetPawn<ASkillCreatorCharacter>() : nullptr;
-    if (!Char || !Char->bIsCarrying) return;
+    if (!Char || !Char->bIsCarrying) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawThrowArc", false, "Char_Char_bIsCarrying", TEXT("")); return; }
 
     const float ChargePct = ThrowWidget->GetCurrentChargePct();
-    if (ChargePct < 0.01f) return;  // 指針剛啟動，弧線無意義
+    if (ChargePct < 0.01f) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawThrowArc", false, "ChargePct_0_01f", TEXT("")); return; }
 
     IPhysicalPickable* Pick = Cast<APhysicalItemActor>(Char->CarriedActor.Get());
     if (!Pick) Pick = Cast<ADebrisActor>(Char->CarriedActor.Get());
@@ -1080,6 +1083,7 @@ void ASkillCreatorHUD::DrawThrowArc()
                 if (PC->ProjectWorldLocationToScreen(LastPos, FinalSP, true))
                     ScreenPts.Add(FinalSP);
                 bLanded = true;
+                SC_EXIT(UiExit, "ASkillCreatorHUD::DrawThrowArc", "Mat_EMaterialType_Air_FMaterialRegistry_IsWater_Mat");
                 break;
             }
         }
@@ -1091,7 +1095,7 @@ void ASkillCreatorHUD::DrawThrowArc()
         LastPos = Pos;
     }
 
-    if (ScreenPts.Num() < 2) return;
+    if (ScreenPts.Num() < 2) { SC_DECISION_CHANGE(UiExit, "ASkillCreatorHUD::DrawThrowArc", false, "ScreenPts_Num_2", TEXT("")); return; }
 
     // ── 繪製弧線折線（黃色半透明）──────────────────────────────────────
     static const FLinearColor ArcColor(1.f, 0.85f, 0.1f, 0.85f);

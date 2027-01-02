@@ -29,7 +29,7 @@ namespace
 FName UMusicDirectorSubsystem::MusicForStructure(FName StructureDefId)
 {
     // 結構定義 Id（StructureRegistry）→ 音樂 Id。世界觀之後調整時改這張表，不動其他程式
-    if (StructureDefId == FName("CityState")) return FName("Music.Village");
+    if (StructureDefId == FName("CityState")) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::MusicForStructure", false, "StructureDefId_FName_CityState", TEXT("")); return FName("Music.Village"); }
     return NAME_None;
 }
 
@@ -46,16 +46,16 @@ bool UMusicDirectorSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 FName UMusicDirectorSubsystem::GetWorldMusicId() const
 {
     UWorld* W = GetWorld();
-    if (!W) return GDay;
+    if (!W) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::GetWorldMusicId", false, "W", TEXT("")); return GDay; }
     {
         const FName SM = MusicForStructure(StableStructure);
-        if (!SM.IsNone()) return SM;
+        if (!SM.IsNone()) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::GetWorldMusicId", false, "SM_IsNone", TEXT("")); return SM; }
     }
     if (const UUndergroundSubsystem* U = W->GetSubsystem<UUndergroundSubsystem>())
-        if (U->IsUnderground()) return GUnderground;
+        if (U->IsUnderground()) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::GetWorldMusicId", false, "U_IsUnderground", TEXT("")); return GUnderground; }
     if (UGameInstance* GI = W->GetGameInstance())
         if (const UGameClockSubsystem* Clock = GI->GetSubsystem<UGameClockSubsystem>())
-            if (!Clock->IsDay()) return bNearSeaStable ? GSeasideNight : GNight;
+            if (!Clock->IsDay()) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::GetWorldMusicId", false, "Clock_IsDay", TEXT("")); return bNearSeaStable ? GSeasideNight : GNight; }
     return bNearSeaStable ? GSeasideDay : GDay;
 }
 
@@ -67,7 +67,7 @@ bool UMusicDirectorSubsystem::SampleNearSea()
     APawn* P = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
     ICombatant* C = (Reg && P) ? Reg->FindByActor(P) : nullptr;
-    if (!V || !C) return false;
+    if (!V || !C) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::SampleNearSea", false, "V_C", TEXT("")); return false; }
     if (!Noise)
     {
         const FStructurePlanner* Planner = V->GetMapGenerator().GetStructurePlanner();
@@ -77,7 +77,7 @@ bool UMusicDirectorSubsystem::SampleNearSea()
     const int32 R = FMath::RoundToInt(WorldScale::Units(GSeaRadiusUnits));
     const int32 Off[9][2] = { {0,0}, {R,0}, {-R,0}, {0,R}, {0,-R}, {R,R}, {R,-R}, {-R,R}, {-R,-R} };
     for (const auto& O : Off)
-        if (Noise->WaterDepth(G.X + O[0], G.Z + O[1]) > 0) return true;
+        if (Noise->WaterDepth(G.X + O[0], G.Z + O[1]) > 0) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::SampleNearSea", false, "Noise_WaterDepth_G_X_O_0_G_Z_O_1_0", TEXT("")); return true; }
     return false;
 }
 
@@ -85,18 +85,18 @@ void UMusicDirectorSubsystem::Evaluate(float FadeSec)
 {
     UWorld* W = GetWorld();
     UAudioSubsystem* Audio = W ? UAudioSubsystem::Get(W) : nullptr;
-    if (!Audio) return;
+    if (!Audio) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Evaluate", false, "Audio", TEXT("")); return; }
 
     FName Want;
     if (Panels.Num() > 0) Want = Panels.Last().Id;
     else
     {
         AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(W);
-        if (!VW) return;                 // 還沒進世界（標題／選單畫面）：不管
-        if (!VW->IsTerrainReady()) return;   // 地形還沒載入完成：維持目前的選單音樂，載入完成後才換成當前地形的
+        if (!VW) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Evaluate", false, "VW", TEXT("")); return; }
+        if (!VW->IsTerrainReady()) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Evaluate", false, "VW_IsTerrainReady", TEXT("")); return; }
         Want = GetWorldMusicId();
     }
-    if (Want == LastApplied) return;
+    if (Want == LastApplied) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Evaluate", false, "Want_LastApplied", TEXT("")); return; }
     const FName Prev = LastApplied;
     LastApplied = Want;
     if (Audio->GetCurrentMusicId() == Want)
@@ -140,9 +140,9 @@ void UMusicDirectorSubsystem::Tick(float DeltaTime)
             bNearSeaStable = bNearSeaPending;
         }
     }
-    if (Accum < 0.5f) return;
+    if (Accum < 0.5f) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Tick", false, "Accum_0_5f", TEXT("")); return; }
     Accum = 0.f;
-    if (Panels.Num() > 0) return;   // 面板開著：音樂由面板決定，世界音樂等面板關閉時再評估
+    if (Panels.Num() > 0) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::Tick", false, "Panels_Num_0", TEXT("")); return; }
     const FName Want = GetWorldMusicId();
     // 日夜、地下的切換用較長的交叉淡化
     Evaluate(!MusicForStructure(StableStructure).IsNone() || Want == GUnderground || LastApplied == GUnderground ? 2.5f : 4.f);
@@ -156,6 +156,7 @@ void UMusicDirectorSubsystem::PanelOn(const UObject* WorldCtx, FName Key, FName 
     {
         SC_DIAG(MusicDir, Warn, TEXT("找不到導演，面板音樂 %s 直接播放（關閉時不會還原）"), *MusicId.ToString());
         if (UAudioSubsystem* A = UAudioSubsystem::Get(W)) A->PlayMusic(MusicId, FadeSec);
+        SC_EXIT(AudioExit, "UMusicDirectorSubsystem::PanelOn", "D");
         return;
     }
     D->Panels.RemoveAll([Key](const FPanelMusic& P) { return P.Key == Key; });
@@ -167,7 +168,7 @@ void UMusicDirectorSubsystem::PanelOff(const UObject* WorldCtx, FName Key, float
 {
     UWorld* W = WorldCtx ? WorldCtx->GetWorld() : nullptr;
     UMusicDirectorSubsystem* D = W ? W->GetSubsystem<UMusicDirectorSubsystem>() : nullptr;
-    if (!D) return;
+    if (!D) { SC_DECISION_CHANGE(AudioExit, "UMusicDirectorSubsystem::PanelOff", false, "D", TEXT("")); return; }
     const int32 Removed = D->Panels.RemoveAll([Key](const FPanelMusic& P) { return P.Key == Key; });
     if (Removed > 0) D->Evaluate(FadeSec);
 }

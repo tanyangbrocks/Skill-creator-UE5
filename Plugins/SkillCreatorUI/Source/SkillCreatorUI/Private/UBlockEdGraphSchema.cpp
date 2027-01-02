@@ -1,4 +1,5 @@
 #include "UBlockEdGraphSchema.h"
+#include "DiagLog.h"
 #include "UBlockEdGraphNode.h"
 #include "UBlockEdGraph.h"
 #include "EdGraph/EdGraph.h"
@@ -126,16 +127,16 @@ const FPinConnectionResponse UBlockEdGraphSchema::CanCreateConnection(
     const UEdGraphPin* A, const UEdGraphPin* B) const
 {
     if (!A || !B)
-        return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_NullPin","Invalid pin"));
+        { SC_EXIT(UiExit, "UBlockEdGraphSchema::CanCreateConnection", "A_B"); return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_NullPin","Invalid pin")); }
 
     if (A->GetOwningNode() == B->GetOwningNode())
-        return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Self","Cannot connect to self"));
+        { SC_EXIT(UiExit, "UBlockEdGraphSchema::CanCreateConnection", "A_GetOwningNode_B_GetOwningNode"); return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Self","Cannot connect to self")); }
 
     if (A->Direction == B->Direction)
-        return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Dir","Cannot connect same-direction pins"));
+        { SC_EXIT(UiExit, "UBlockEdGraphSchema::CanCreateConnection", "A_Direction_B_Direction"); return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Dir","Cannot connect same-direction pins")); }
 
     if (A->PinType.PinCategory != ExecCategory || B->PinType.PinCategory != ExecCategory)
-        return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Type","Only execution pins can connect"));
+        { SC_EXIT(UiExit, "UBlockEdGraphSchema::CanCreateConnection", "A_PinType_PinCategory_ExecCategory_B_PinType_PinCategory"); return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, NSLOCTEXT("BlockEditor","Err_Type","Only execution pins can connect")); }
 
     return FPinConnectionResponse(CONNECT_RESPONSE_MAKE, FText::GetEmpty());
 }
@@ -143,7 +144,7 @@ const FPinConnectionResponse UBlockEdGraphSchema::CanCreateConnection(
 bool UBlockEdGraphSchema::TryCreateConnection(UEdGraphPin* A, UEdGraphPin* B) const
 {
     if (CanCreateConnection(A, B).Response == CONNECT_RESPONSE_DISALLOW)
-        return false;
+        { SC_EXIT(UiExit, "UBlockEdGraphSchema::TryCreateConnection", "CanCreateConnection_A_B_Response_CONNECT_RESPONSE_DISALL"); return false; }
 
     // Each exec-input accepts only one incoming connection; break existing.
     UEdGraphPin* InPin = (A->Direction == EGPD_Input) ? A : B;
@@ -180,7 +181,7 @@ void UBlockEdGraphSchema::BreakPinLinks(UEdGraphPin& TargetPin, bool bSendsNodeN
 
 void UBlockEdGraphSchema::BreakSinglePinLink(UEdGraphPin* SourcePin, UEdGraphPin* TargetPin) const
 {
-    if (!SourcePin || !TargetPin) return;
+    if (!SourcePin || !TargetPin) { SC_EXIT(UiExit, "UBlockEdGraphSchema::BreakSinglePinLink", "SourcePin_TargetPin"); return; }
     SourcePin->LinkedTo.Remove(TargetPin);
     TargetPin->LinkedTo.Remove(SourcePin);
     SourcePin->GetOwningNode()->GetGraph()->NotifyGraphChanged();

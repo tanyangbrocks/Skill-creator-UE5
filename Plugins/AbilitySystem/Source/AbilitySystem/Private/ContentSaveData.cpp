@@ -1,4 +1,5 @@
 #include "ContentSaveData.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -45,7 +46,7 @@ namespace
             for (const FEngraveFillSave& F : S.Nodes[i].Fills)
             {
                 if (I.Fills.Contains(F.Slot))
-                    return CsFail(OutError, FString::Printf(TEXT("%s：第 %d 個刻印的插槽「%s」重複"), *Where, i, *F.Slot.ToString()));
+                    { SC_EXIT(SpellExit, "檔案", "I_Fills_Contains_F_Slot"); return CsFail(OutError, FString::Printf(TEXT("%s：第 %d 個刻印的插槽「%s」重複"), *Where, i, *F.Slot.ToString())); }
                 FEngraveFill Fill;
                 Fill.bHasNumber = F.bHasNumber;
                 Fill.Number     = F.Number;
@@ -120,23 +121,23 @@ FNodeContentSaveData FNodeContentSaveData::FromContents(const FSpellGraphContent
 bool FNodeContentSaveData::ToContents(const FNodeContentSaveData& Data, FSpellGraphContents& OutContents, FString* OutError)
 {
     if (Data.FormatVersion < 1)
-        return CsFail(OutError, FString::Printf(TEXT("刻印內容存檔版本 %d 不合法"), Data.FormatVersion));
+        { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "Data_FormatVersion_1"); return CsFail(OutError, FString::Printf(TEXT("刻印內容存檔版本 %d 不合法"), Data.FormatVersion)); }
     if (Data.FormatVersion > CurrentFormatVersion)
-        return CsFail(OutError, FString::Printf(TEXT("刻印內容存檔版本 %d 比目前支援的 %d 新，請更新遊戲"), Data.FormatVersion, CurrentFormatVersion));
+        { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "Data_FormatVersion_CurrentFormatVersion"); return CsFail(OutError, FString::Printf(TEXT("刻印內容存檔版本 %d 比目前支援的 %d 新，請更新遊戲"), Data.FormatVersion, CurrentFormatVersion)); }
 
     FSpellGraphContents Result;
     for (const FNodeContentSave& S : Data.Contents)
     {
         if (S.NodeId <= 0)
-            return CsFail(OutError, FString::Printf(TEXT("內容的節點 Id %d 不合法（必須為正數）"), S.NodeId));
+            { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "S_NodeId_0"); return CsFail(OutError, FString::Printf(TEXT("內容的節點 Id %d 不合法（必須為正數）"), S.NodeId)); }
         if (Result.Contains(S.NodeId))
-            return CsFail(OutError, FString::Printf(TEXT("節點 %d 的內容重複"), S.NodeId));
+            { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "Result_Contains_S_NodeId"); return CsFail(OutError, FString::Printf(TEXT("節點 %d 的內容重複"), S.NodeId)); }
 
         const FString Node = FString::Printf(TEXT("節點 %d"), S.NodeId);
         FNodeContent C;
-        if (!CsLoadExpr(S.Cond,   C.Cond,   Node + TEXT("條件"),     OutError)) return false;
-        if (!CsLoadExpr(S.Count,  C.Count,  Node + TEXT("重複次數"), OutError)) return false;
-        if (!CsLoadExpr(S.Radius, C.Radius, Node + TEXT("查詢半徑"), OutError)) return false;
+        if (!CsLoadExpr(S.Cond,   C.Cond,   Node + TEXT("條件"),     OutError)) { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "CsLoadExpr_S_Cond_C_Cond_Node_TEXT_OutError"); return false; }
+        if (!CsLoadExpr(S.Count,  C.Count,  Node + TEXT("重複次數"), OutError)) { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "CsLoadExpr_S_Count_C_Count_Node_TEXT_OutError"); return false; }
+        if (!CsLoadExpr(S.Radius, C.Radius, Node + TEXT("查詢半徑"), OutError)) { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "CsLoadExpr_S_Radius_C_Radius_Node_TEXT_OutError"); return false; }
         C.QueryVar   = S.QueryVar;
         C.MpCost     = S.MpCost;
         C.GlobalMods = CsLoadMods(S.GlobalMods);
@@ -145,7 +146,7 @@ bool FNodeContentSaveData::ToContents(const FNodeContentSaveData& Data, FSpellGr
         {
             const FActionSave& AS = S.Actions[a];
             FActionEntry A;
-            if (!CsLoadExpr(AS.Expr, A.Expr, FString::Printf(TEXT("%s第 %d 個動作"), *Node, a + 1), OutError)) return false;
+            if (!CsLoadExpr(AS.Expr, A.Expr, FString::Printf(TEXT("%s第 %d 個動作"), *Node, a + 1), OutError)) { SC_EXIT(SpellExit, "FNodeContentSaveData::ToContents", "CsLoadExpr_AS_Expr_A_Expr_FString_Printf_TEXT_s_d_Node_a"); return false; }
             A.LegacyActionId = AS.LegacyActionId;
             A.DefineName = AS.DefineName;
             A.MergedId       = AS.MergedId;
@@ -172,14 +173,14 @@ bool FSpellGraphDocSaveData::ToParts(const FSpellGraphDocSaveData& Doc, FSpellGr
                                      FString* OutError, TArray<FString>* OutWarnings)
 {
     if (Doc.FormatVersion < 1)
-        return CsFail(OutError, FString::Printf(TEXT("技能文件版本 %d 不合法"), Doc.FormatVersion));
+        { SC_EXIT(SpellExit, "FSpellGraphDocSaveData::ToParts", "Doc_FormatVersion_1"); return CsFail(OutError, FString::Printf(TEXT("技能文件版本 %d 不合法"), Doc.FormatVersion)); }
     if (Doc.FormatVersion > CurrentFormatVersion)
-        return CsFail(OutError, FString::Printf(TEXT("技能文件版本 %d 比目前支援的 %d 新，請更新遊戲"), Doc.FormatVersion, CurrentFormatVersion));
+        { SC_EXIT(SpellExit, "FSpellGraphDocSaveData::ToParts", "Doc_FormatVersion_CurrentFormatVersion"); return CsFail(OutError, FString::Printf(TEXT("技能文件版本 %d 比目前支援的 %d 新，請更新遊戲"), Doc.FormatVersion, CurrentFormatVersion)); }
 
     FSpellGraph G;
-    if (!FSpellGraphSaveData::ToGraph(Doc.Graph, G, OutError)) return false;
+    if (!FSpellGraphSaveData::ToGraph(Doc.Graph, G, OutError)) { SC_EXIT(SpellExit, "FSpellGraphDocSaveData::ToParts", "FSpellGraphSaveData_ToGraph_Doc_Graph_G_OutError"); return false; }
     FSpellGraphContents C;
-    if (!FNodeContentSaveData::ToContents(Doc.Contents, C, OutError)) return false;
+    if (!FNodeContentSaveData::ToContents(Doc.Contents, C, OutError)) { SC_EXIT(SpellExit, "FSpellGraphDocSaveData::ToParts", "FNodeContentSaveData_ToContents_Doc_Contents_C_OutError"); return false; }
 
     // 內容指向不存在的節點：略過（無害），但要讓呼叫端知道
     TArray<int32> Ids;

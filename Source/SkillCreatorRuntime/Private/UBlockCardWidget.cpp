@@ -1,4 +1,5 @@
 #include "UBlockCardWidget.h"
+#include "DiagLog.h"
 #include "FBlockNode.h"
 #include "Instruction.h"
 #include "TotemLibrary.h"
@@ -69,10 +70,11 @@ static FText GetBlockDisplayName(const FBlockNode& B)
         if (const FTotemBlockArgs* Args = IS ? IS->GetPtr<FTotemBlockArgs>() : nullptr)
         {
             if (Args->TotemId.ToString().Equals(TEXT("custom"), ESearchCase::IgnoreCase))
-                return FText::FromString(TEXT("▸ ") + (Args->CustomName.IsEmpty() ? TEXT("自定義") : Args->CustomName.ToString()));
+                { SC_EXIT(RuntimeExit, "GetBlockDisplayName", "Args_TotemId_ToString_Equals_TEXT_custom_ESearchCase_Ign"); return FText::FromString(TEXT("▸ ") + (Args->CustomName.IsEmpty() ? TEXT("自定義") : Args->CustomName.ToString())); }
             if (const FTotemData* Data = FTotemLibrary::FindTotem(Args->TotemId))
-                return FText::FromString(TEXT("▸ ") + Data->DisplayName.ToString());
+                { SC_EXIT(RuntimeExit, "GetBlockDisplayName", "const_FTotemData_Data_FTotemLibrary_FindTotem_Args_Totem"); return FText::FromString(TEXT("▸ ") + Data->DisplayName.ToString()); }
         }
+        SC_EXIT(RuntimeExit, "GetBlockDisplayName", "B_Type_EBlockType_Totem");
         return FText::FromString(TEXT("▸ ?"));
     }
     if (B.Type == EBlockType::Engraving)
@@ -80,7 +82,7 @@ static FText GetBlockDisplayName(const FBlockNode& B)
         const FInstancedStruct* IS = B.Params.Find(TEXT("args"));
         if (const FEngravingBlockArgs* Args = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr)
             if (const FEngraveData* Data = FTotemLibrary::FindEngraving(Args->EngraveId))
-                return FText::FromString(TEXT("◆ ") + Data->DisplayName.ToString());
+                { SC_EXIT(RuntimeExit, "GetBlockDisplayName", "const_FEngraveData_Data_FTotemLibrary_FindEngraving_Args"); return FText::FromString(TEXT("◆ ") + Data->DisplayName.ToString()); }
         return FText::FromString(TEXT("◆ ?"));
     }
     // Phase 4：FBlockUIRegistry 集中表精確中文名（取代 Phase 2/3 的英文 UENUM 名稱）
@@ -93,7 +95,7 @@ static FLinearColor GetBlockDisplayColor(const FBlockNode& B)
     {
         const FInstancedStruct* IS = B.Params.Find(TEXT("args"));
         if (const FTotemBlockArgs* Args = IS ? IS->GetPtr<FTotemBlockArgs>() : nullptr)
-            return TotemTypeColorOf(Args->TotemType);
+            { SC_EXIT(RuntimeExit, "GetBlockDisplayColor", "const_FTotemBlockArgs_Args_IS_IS_GetPtr_FTotemBlockArgs_"); return TotemTypeColorOf(Args->TotemType); }
         return TotemTypeColorOf(ETotemType::Custom);
     }
     if (B.Type == EBlockType::Engraving)
@@ -101,7 +103,7 @@ static FLinearColor GetBlockDisplayColor(const FBlockNode& B)
         const FInstancedStruct* IS = B.Params.Find(TEXT("args"));
         if (const FEngravingBlockArgs* Args = IS ? IS->GetPtr<FEngravingBlockArgs>() : nullptr)
             if (const FEngraveData* Data = FTotemLibrary::FindEngraving(Args->EngraveId))
-                return EngraveColorOf(Data->Color);
+                { SC_EXIT(RuntimeExit, "GetBlockDisplayColor", "const_FEngraveData_Data_FTotemLibrary_FindEngraving_Args"); return EngraveColorOf(Data->Color); }
         return EngraveColorOf(EEngraveColor::Action);
     }
     // Phase 4：FBlockUIRegistry 集中表精確色（取代 Phase 2/3 的「每類別一色」近似版）
@@ -170,6 +172,7 @@ FReply UBlockCardWidget::NativeOnMouseButtonDoubleClick(const FGeometry& InGeome
     if (Block && OnDoubleClicked)
     {
         OnDoubleClicked(Block);
+        SC_EXIT(RuntimeExit, "UBlockCardWidget::NativeOnMouseButtonDoubleClick", "Block_OnDoubleClicked");
         return FReply::Handled();
     }
     return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
@@ -195,7 +198,7 @@ void UBlockCardWidget::Setup(FBlockNode* InBlock, TArray<TUniquePtr<FBlockNode>>
 
 void UBlockCardWidget::BuildCardRow(UVerticalBox* Outer)
 {
-    if (!Block) return;
+    if (!Block) { SC_EXIT(RuntimeExit, "UBlockCardWidget::BuildCardRow", "Block"); return; }
 
     // 卡片本體（對應 Godot ScratchCanvas.cs:103-115：32px 高、圓角、深色背景）
     USizeBox* CardSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -337,7 +340,7 @@ void UBlockCardWidget::BuildCardRow(UVerticalBox* Outer)
 
 void UBlockCardWidget::BuildNestedBranches(UVerticalBox* Outer)
 {
-    if (!Block) return;
+    if (!Block) { SC_EXIT(RuntimeExit, "UBlockCardWidget::BuildNestedBranches", "Block"); return; }
 
     TArray<TPair<EBranchSlot, FString>> Slots;
     GetBranchSlots(Block->Type, Slots);
@@ -345,7 +348,7 @@ void UBlockCardWidget::BuildNestedBranches(UVerticalBox* Outer)
     for (int32 i = 0; i < Slots.Num() && i < 2; ++i)
     {
         TArray<TUniquePtr<FBlockNode>>* Branch = GetBranchArray(*Block, Slots[i].Key);
-        if (!Branch) continue;
+        if (!Branch) { SC_EXIT(RuntimeExit, "UBlockCardWidget::BuildNestedBranches", "Branch"); continue; }
         if (UVerticalBoxSlot* S = Outer->AddChildToVerticalBox(BuildBranchPanel(Slots[i].Value, *Branch, i)))
             S->SetHorizontalAlignment(HAlign_Fill);
     }
@@ -387,7 +390,7 @@ UWidget* UBlockCardWidget::BuildBranchPanel(const FString& Label, TArray<TUnique
 
 void UBlockCardWidget::OnDeleteClicked()
 {
-    if (!ParentList || !ParentList->IsValidIndex(IndexInParent)) return;
+    if (!ParentList || !ParentList->IsValidIndex(IndexInParent)) { SC_EXIT(RuntimeExit, "UBlockCardWidget::OnDeleteClicked", "ParentList_ParentList_IsValidIndex_IndexInParent"); return; }
     ParentList->RemoveAt(IndexInParent);
     if (OnChanged) OnChanged();
 }
@@ -395,7 +398,7 @@ void UBlockCardWidget::OnDeleteClicked()
 void UBlockCardWidget::AddDefaultBlockTo(TArray<TUniquePtr<FBlockNode>>* Target)
 {
     // 對應 Godot ScratchCanvas.cs:233-247：分支內「＋加入積木」預設新增 InvokeTotem 佔位積木
-    if (!Target) return;
+    if (!Target) { SC_EXIT(RuntimeExit, "UBlockCardWidget::AddDefaultBlockTo", "Target"); return; }
     TUniquePtr<FBlockNode> NewBlock = MakeUnique<FBlockNode>();
     NewBlock->Type = EBlockType::InvokeTotem;
     Target->Add(MoveTemp(NewBlock));
@@ -410,7 +413,7 @@ void UBlockCardWidget::BuildBlockList(UWidget* WidgetContext, UVerticalBox* Cont
                                        const TFunction<void()>& OnChanged,
                                        const TFunction<void(FBlockNode*)>& OnDoubleClicked)
 {
-    if (!WidgetContext || !Container) return;
+    if (!WidgetContext || !Container) { SC_EXIT(RuntimeExit, "UBlockCardWidget::BuildBlockList", "WidgetContext_Container"); return; }
 
     auto MakeDropZone = [&](int32 InsertAt) -> UWidget*
     {

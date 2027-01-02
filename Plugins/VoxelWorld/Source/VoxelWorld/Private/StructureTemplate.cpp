@@ -1,4 +1,5 @@
 #include "StructureTemplate.h"
+#include "DiagLog.h"
 #include "MaterialRegistry.h"
 
 namespace
@@ -25,20 +26,20 @@ namespace
         case EStampShape::EllipsoidShell:
         {
             const float A = Op.RX * R, B = Op.RY * HH, C = Op.RZ * R;
-            if (A <= 0.f || B <= 0.f || C <= 0.f) return false;
+            if (A <= 0.f || B <= 0.f || C <= 0.f) { SC_EXIT(VoxelExit, "檔案", "A_0_f_B_0_f_C_0_f"); return false; }
             const float S = (DX * DX) / (A * A) + (DYe * DYe) / (B * B) + (DZ * DZ) / (C * C);
-            if (S > 1.f) return false;
-            if (Op.Shape == EStampShape::Ellipsoid) return true;
+            if (S > 1.f) { SC_EXIT(VoxelExit, "檔案", "S_1_f"); return false; }
+            if (Op.Shape == EStampShape::Ellipsoid) { SC_EXIT(VoxelExit, "檔案", "Op_Shape_EStampShape_Ellipsoid"); return true; }
             const float Kin = FMath::Max(0.f, 1.f - Op.ThickAbs * K / FMath::Min(A, FMath::Min(B, C)));
             return S >= Kin * Kin;
         }
         case EStampShape::Cylinder:
         case EStampShape::Ring:
         {
-            if (DY < Op.Y0 * HH || DY > Op.Y1 * HH) return false;
+            if (DY < Op.Y0 * HH || DY > Op.Y1 * HH) { SC_EXIT(VoxelExit, "檔案", "DY_Op_Y0_HH_DY_Op_Y1_HH"); return false; }
             const float Dist = FMath::Sqrt(DX * DX + DZ * DZ);
             const float Outer = Op.RadFrac * R;
-            if (Op.Shape == EStampShape::Cylinder) return Dist <= Outer;
+            if (Op.Shape == EStampShape::Cylinder) { SC_EXIT(VoxelExit, "檔案", "Op_Shape_EStampShape_Cylinder"); return Dist <= Outer; }
             return Dist <= Outer && Dist >= Outer - Op.ThickAbs * K;
         }
         case EStampShape::Box:
@@ -46,8 +47,8 @@ namespace
             const float HX = Op.bFracSize ? Op.HX * R : Op.HX * K;
             const float HZ = Op.bFracSize ? Op.HZ * R : Op.HZ * K;
             const float Y0 = Op.Y0 * HH, Y1 = Op.Y1 * HH;
-            if (FMath::Abs(DX) > HX || FMath::Abs(DZ) > HZ || DY < Y0 || DY > Y1) return false;
-            if (!Op.bHollow) return true;
+            if (FMath::Abs(DX) > HX || FMath::Abs(DZ) > HZ || DY < Y0 || DY > Y1) { SC_EXIT(VoxelExit, "檔案", "FMath_Abs_DX_HX_FMath_Abs_DZ_HZ_DY_Y0_DY_Y1"); return false; }
+            if (!Op.bHollow) { SC_EXIT(VoxelExit, "檔案", "Op_bHollow"); return true; }
             return !(FMath::Abs(DX) <= HX - K && FMath::Abs(DZ) <= HZ - K && DY >= Y0 + K && DY <= Y1 - K);   // 殼厚 1 格 ×K
         }
         }
@@ -63,14 +64,14 @@ bool EvalStructureCell(const FStructureTemplate& T, const FStructurePlacement& P
     EMaterialType Cur = OriginalMat;
     for (const FStampOp& Op : T.Ops)
     {
-        if (!Inside(Op, P, DX, DY, DZ)) continue;
-        if (Op.Prob < 1.f && (CellHash(WX, WY, WZ, Op.Salt, Seed) % 1000u) >= (uint32)(Op.Prob * 1000.f)) continue;
-        if (Op.When == EStampWhen::OnlyOverAir && Cur != EMaterialType::Air) continue;
+        if (!Inside(Op, P, DX, DY, DZ)) { SC_EXIT(VoxelExit, "EvalStructureCell", "Inside_Op_P_DX_DY_DZ"); continue; }
+        if (Op.Prob < 1.f && (CellHash(WX, WY, WZ, Op.Salt, Seed) % 1000u) >= (uint32)(Op.Prob * 1000.f)) { SC_EXIT(VoxelExit, "EvalStructureCell", "Op_Prob_1_f_CellHash_WX_WY_WZ_Op_Salt_Seed_1000u_uint32_"); continue; }
+        if (Op.When == EStampWhen::OnlyOverAir && Cur != EMaterialType::Air) { SC_EXIT(VoxelExit, "EvalStructureCell", "Op_When_EStampWhen_OnlyOverAir_Cur_EMaterialType_Air"); continue; }
         if (Op.When == EStampWhen::OnlyOverSolid)
         {
             // 以「蓋章前的原始材質」判斷（洞壁殼層要換掉的是被挖空前原本是石頭的格）
             const EPhysicsCategory Ph = FMaterialRegistry::GetPhysics((uint8)OriginalMat);
-            if (Ph != EPhysicsCategory::Static && Ph != EPhysicsCategory::Powder) continue;
+            if (Ph != EPhysicsCategory::Static && Ph != EPhysicsCategory::Powder) { SC_EXIT(VoxelExit, "EvalStructureCell", "Ph_EPhysicsCategory_Static_Ph_EPhysicsCategory_Powder"); continue; }
         }
         Cur = Op.Mat;
         bChanged = true;

@@ -1,4 +1,5 @@
 #include "UCraftingStationSubsystem.h"
+#include "DiagLog.h"
 #include "APlacedFixtureActor.h"
 #include "WorldScale.h"
 
@@ -17,9 +18,9 @@ bool UCraftingStationSubsystem::HasNearbyWorkbench(const FVector& PlayerLoc, flo
     const float RadiusCm = RadiusGameUnits * static_cast<float>(WorldScale::GrainCurrent) * WorldScale::TileSizeCm;
     for (const TObjectPtr<AWorkbenchActor>& WB : Workbenches)
     {
-        if (!WB) continue;
+        if (!WB) { SC_EXIT(RuntimeExit, "UCraftingStationSubsystem::HasNearbyWorkbench", "WB"); continue; }
         if (FVector::DistSquared(WB->GetActorLocation(), PlayerLoc) <= RadiusCm * RadiusCm)
-            return true;
+            { SC_EXIT(RuntimeExit, "UCraftingStationSubsystem::HasNearbyWorkbench", "FVector_DistSquared_WB_GetActorLocation_PlayerLoc_Radius"); return true; }
     }
     return false;
 }
@@ -30,7 +31,7 @@ uint8 UCraftingStationSubsystem::GetNearbyStationMask(const FVector& PlayerLoc, 
     uint8 Mask = 0;
     for (const TObjectPtr<AWorkbenchActor>& WB : Workbenches)
     {
-        if (!WB) continue;
+        if (!WB) { SC_EXIT(RuntimeExit, "UCraftingStationSubsystem::GetNearbyStationMask", "WB"); continue; }
         if (FVector::DistSquared(WB->GetActorLocation(), PlayerLoc) <= RadiusCm * RadiusCm)
             Mask |= WB->GetStationBit();
     }
@@ -52,9 +53,9 @@ AChestActor* UCraftingStationSubsystem::FindNearbyChest(const FVector& PlayerLoc
     const float RadiusCm = RadiusGameUnits * static_cast<float>(WorldScale::GrainCurrent) * WorldScale::TileSizeCm;
     for (const TObjectPtr<AChestActor>& Chest : Chests)
     {
-        if (!Chest) continue;
+        if (!Chest) { SC_EXIT(RuntimeExit, "UCraftingStationSubsystem::FindNearbyChest", "Chest"); continue; }
         if (FVector::DistSquared(Chest->GetActorLocation(), PlayerLoc) <= RadiusCm * RadiusCm)
-            return Chest;
+            { SC_EXIT(RuntimeExit, "UCraftingStationSubsystem::FindNearbyChest", "FVector_DistSquared_Chest_GetActorLocation_PlayerLoc_Rad"); return Chest; }
     }
     return nullptr;
 }

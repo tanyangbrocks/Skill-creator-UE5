@@ -1,4 +1,5 @@
 #include "PlacedObjectRegistry.h"
+#include "DiagLog.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Serialization/JsonSerializer.h"
@@ -17,12 +18,12 @@ int32 FPlacedObjectRegistry::Register(FPlacedUnit& InUnit)
 void FPlacedObjectRegistry::NotifyDestroyed(FIntVector WorldTile)
 {
     const int32* IdPtr = TileToUnitId.Find(WorldTile);
-    if (!IdPtr) return;
+    if (!IdPtr) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::NotifyDestroyed", "IdPtr"); return; }
     const int32 Id = *IdPtr;
     TileToUnitId.Remove(WorldTile);
 
     FPlacedUnit* Unit = Find(Id);
-    if (!Unit) return;
+    if (!Unit) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::NotifyDestroyed", "Unit"); return; }
     Unit->Tiles.Remove(WorldTile);
 
     if (Unit->Tiles.IsEmpty() || !Unit->IsIntact())
@@ -33,7 +34,7 @@ void FPlacedObjectRegistry::Unregister(int32 PlacedUnitId)
 {
     for (int32 i = Units.Num() - 1; i >= 0; --i)
     {
-        if (Units[i].PlacedUnitId != PlacedUnitId) continue;
+        if (Units[i].PlacedUnitId != PlacedUnitId) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::Unregister", "Units_i_PlacedUnitId_PlacedUnitId"); continue; }
         for (const FIntVector& Tile : Units[i].Tiles)
             TileToUnitId.Remove(Tile);
         Units.RemoveAt(i);
@@ -44,14 +45,14 @@ void FPlacedObjectRegistry::Unregister(int32 PlacedUnitId)
 FPlacedUnit* FPlacedObjectRegistry::Find(int32 PlacedUnitId)
 {
     for (FPlacedUnit& U : Units)
-        if (U.PlacedUnitId == PlacedUnitId) return &U;
+        if (U.PlacedUnitId == PlacedUnitId) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::Find", "U_PlacedUnitId_PlacedUnitId"); return &U; }
     return nullptr;
 }
 
 const FPlacedUnit* FPlacedObjectRegistry::Find(int32 PlacedUnitId) const
 {
     for (const FPlacedUnit& U : Units)
-        if (U.PlacedUnitId == PlacedUnitId) return &U;
+        if (U.PlacedUnitId == PlacedUnitId) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::Find", "U_PlacedUnitId_PlacedUnitId"); return &U; }
     return nullptr;
 }
 
@@ -123,13 +124,13 @@ bool FPlacedObjectRegistry::DeserializeFromJson(const FString& Json)
 {
     TArray<TSharedPtr<FJsonValue>> JArr;
     TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
-    if (!FJsonSerializer::Deserialize(Reader, JArr)) return false;
+    if (!FJsonSerializer::Deserialize(Reader, JArr)) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::DeserializeFromJson", "FJsonSerializer_Deserialize_Reader_JArr"); return false; }
 
     Clear();
     for (const TSharedPtr<FJsonValue>& JVal : JArr)
     {
         const TSharedPtr<FJsonObject>* JObjPtr;
-        if (!JVal->TryGetObject(JObjPtr)) continue;
+        if (!JVal->TryGetObject(JObjPtr)) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::DeserializeFromJson", "JVal_TryGetObject_JObjPtr"); continue; }
         const TSharedPtr<FJsonObject>& JObj = *JObjPtr;
 
         FPlacedUnit U;
@@ -144,7 +145,7 @@ bool FPlacedObjectRegistry::DeserializeFromJson(const FString& Json)
             for (const TSharedPtr<FJsonValue>& JTVal : *JTiles)
             {
                 const TSharedPtr<FJsonObject>* JTPtr;
-                if (!JTVal->TryGetObject(JTPtr)) continue;
+                if (!JTVal->TryGetObject(JTPtr)) { SC_EXIT(VoxelExit, "FPlacedObjectRegistry::DeserializeFromJson", "JTVal_TryGetObject_JTPtr"); continue; }
                 FIntVector T;
                 T.X = (int32)(*JTPtr)->GetNumberField(TEXT("x"));
                 T.Y = (int32)(*JTPtr)->GetNumberField(TEXT("y"));

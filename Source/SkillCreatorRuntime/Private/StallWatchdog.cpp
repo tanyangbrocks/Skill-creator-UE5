@@ -45,7 +45,7 @@ namespace
                 FPlatformProcess::Sleep(0.1f);
                 const double Now  = FPlatformTime::Seconds();
                 const double Last = LastBeat.Load();
-                if (Last <= 0.0) continue;   // 遊戲執行緒還沒開始跳（啟動中）
+                if (Last <= 0.0) { SC_EXIT(RuntimeExit, "檔案", "Last_0_0"); continue; }
                 const double Gap = Now - Last;
                 if (Gap < StallSec)
                 {
@@ -54,6 +54,7 @@ namespace
                         SC_DIAG(StallDiag, Warn, TEXT("凍結結束：遊戲執行緒約 %.2f 秒沒有完成一幀（共抓 %d 次堆疊）"), Gap + (Now - StallStart > Gap ? (Now - StallStart - Gap) : 0.0), Samples);
                         Samples = 0;
                     }
+                    SC_EXIT(RuntimeExit, "檔案", "Gap_StallSec");
                     continue;
                 }
                 if (Samples == 0) StallStart = Last;
@@ -95,7 +96,7 @@ namespace
 
 void StartStallWatchdog()
 {
-    if (GWatchdog) return;
+    if (GWatchdog) { SC_EXIT(RuntimeExit, "StartStallWatchdog", "GWatchdog"); return; }
     GWatchdog = new FStallWatchdog();
     GWatchdog->GameThreadId = GGameThreadId;
     GWatchdog->Thread = FRunnableThread::Create(GWatchdog, TEXT("StallWatchdog"), 0, TPri_BelowNormal);
@@ -130,7 +131,7 @@ void StartStallWatchdog()
 
 void StopStallWatchdog()
 {
-    if (!GWatchdog) return;
+    if (!GWatchdog) { SC_EXIT(RuntimeExit, "StopStallWatchdog", "GWatchdog"); return; }
     GWatchdog->bStop = true;
     if (GWatchdog->Thread) { GWatchdog->Thread->WaitForCompletion(); delete GWatchdog->Thread; }
     delete GWatchdog; GWatchdog = nullptr;

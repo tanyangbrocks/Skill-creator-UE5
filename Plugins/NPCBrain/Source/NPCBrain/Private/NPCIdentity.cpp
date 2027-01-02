@@ -1,4 +1,5 @@
 #include "NPCIdentity.h"
+#include "DiagLog.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
@@ -14,7 +15,7 @@ bool FNPCIdentity::Save() const
 {
 	FString Json;
 	if (!FJsonObjectConverter::UStructToJsonObjectString(*this, Json, 0, 0, 0, nullptr, true))
-		return false;
+		{ SC_EXIT(NpcExit, "FNPCIdentity::Save", "FJsonObjectConverter_UStructToJsonObjectString_this_Json"); return false; }
 
 	const FString Path = FilePath(NPCId);
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
@@ -25,7 +26,7 @@ bool FNPCIdentity::Save() const
 bool FNPCIdentity::Load(FName InNPCId, FNPCIdentity& Out)
 {
 	FString Json;
-	if (!FFileHelper::LoadFileToString(Json, *FilePath(InNPCId))) return false;
+	if (!FFileHelper::LoadFileToString(Json, *FilePath(InNPCId))) { SC_EXIT(NpcExit, "FNPCIdentity::Load", "FFileHelper_LoadFileToString_Json_FilePath_InNPCId"); return false; }
 
 	// Pre-set NPCId so it survives even though the JSON on disk won't contain it
 	// under most code paths — JsonObjectStringToUStruct only overwrites fields

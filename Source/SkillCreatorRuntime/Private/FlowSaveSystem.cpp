@@ -25,7 +25,7 @@ FString FFlowSaveSystem::MetaPath(const FString& WorldDir)
 bool FFlowSaveSystem::SaveAll(FTileWorld3D& World, const FWorldSaveData& WorldMeta, bool bAsyncChunks)
 {
     const FString& Dir = WorldMeta.WorldDir;
-    if (Dir.IsEmpty()) return false;
+    if (Dir.IsEmpty()) { SC_DECISION_CHANGE(FlowExit, "FFlowSaveSystem::SaveAll", false, "Dir_IsEmpty", TEXT("")); return false; }
 
     if (bAsyncChunks) World.SaveDirtyChunksAsync(Dir);
     else World.SaveDirtyChunks(Dir);
@@ -73,12 +73,12 @@ bool FFlowSaveSystem::CreateNewWorld(const FString& Name, int32 Seed, FWorldSave
 bool FFlowSaveSystem::DeleteWorld(const FString& WorldId)
 {
     const FString Dir = WorldRoot(WorldId);
-    if (!IFileManager::Get().DirectoryExists(*Dir)) return false;
+    if (!IFileManager::Get().DirectoryExists(*Dir)) { SC_DECISION_CHANGE(FlowExit, "FFlowSaveSystem::DeleteWorld", false, "IFileManager_Get_DirectoryExists_Dir", TEXT("")); return false; }
     // 幾千個區塊檔同步刪除會讓畫面凍結數秒～十幾秒：先改名移出世界清單，實際刪除交給背景執行緒
     const FString Trash = FPaths::ProjectSavedDir() / TEXT("WorldsTrash") / FString::Printf(TEXT("%s_%lld"), *WorldId, FDateTime::UtcNow().GetTicks());
     IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / TEXT("WorldsTrash")), true);
     if (!IFileManager::Get().Move(*Trash, *Dir, true, true, false, true))
-        return IFileManager::Get().DeleteDirectory(*Dir, false, true);   // 搬不動才同步刪
+        { SC_EXIT(FlowExit, "FFlowSaveSystem::DeleteWorld", "IFileManager_Get_Move_Trash_Dir_true_true_false_true"); return IFileManager::Get().DeleteDirectory(*Dir, false, true); }
     Async(EAsyncExecution::ThreadPool, []()
     {
         IFileManager::Get().DeleteDirectory(*(FPaths::ProjectSavedDir() / TEXT("WorldsTrash")), false, true);
@@ -189,6 +189,6 @@ bool FFlowSaveSystem::SaveCharacter(const FCharacterSaveData& Character)
 bool FFlowSaveSystem::DeleteCharacter(const FString& CharacterId)
 {
     const FString Path = FCharacterSaveData::FilePath(CharacterId);
-    if (!IFileManager::Get().FileExists(*Path)) return false;
+    if (!IFileManager::Get().FileExists(*Path)) { SC_DECISION_CHANGE(FlowExit, "FFlowSaveSystem::DeleteCharacter", false, "IFileManager_Get_FileExists_Path", TEXT("")); return false; }
     return IFileManager::Get().Delete(*Path);
 }

@@ -1,4 +1,5 @@
 #include "USpellGroupWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -119,7 +120,7 @@ void USpellGroupWidget::RefreshButtonHighlight()
 {
     for (int32 i = 0; i < MaxGroups; ++i)
     {
-        if (!GroupButtonTexts[i]) continue;
+        if (!GroupButtonTexts[i]) { SC_EXIT(RuntimeExit, "USpellGroupWidget::RefreshButtonHighlight", "GroupButtonTexts_i"); continue; }
         bool bActive = (i == ActiveGroupIndex);
         GroupButtonTexts[i]->SetColorAndOpacity(FSlateColor(
             bActive ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.85f, 0.90f)));

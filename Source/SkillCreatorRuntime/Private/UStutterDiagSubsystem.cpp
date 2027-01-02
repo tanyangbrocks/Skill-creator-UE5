@@ -54,13 +54,13 @@ namespace
 
     FString CVarStr(const TCHAR* Name)
     {
-        if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) return C->GetString();
+        if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) { SC_EXIT(RuntimeExit, "檔案", "IConsoleVariable_C_IConsoleManager_Get_FindConsoleVariab"); return C->GetString(); }
         return TEXT("-");
     }
 
     float Percentile(const TArray<float>& Sorted, float P)
     {
-        if (Sorted.Num() == 0) return 0.f;
+        if (Sorted.Num() == 0) { SC_EXIT(RuntimeExit, "檔案", "Sorted_Num_0"); return 0.f; }
         const int32 I = FMath::Clamp(FMath::FloorToInt(P * (Sorted.Num() - 1)), 0, Sorted.Num() - 1);
         return Sorted[I];
     }
@@ -142,7 +142,7 @@ void UStutterDiagSubsystem::LogRunInfo()
 
 void UStutterDiagSubsystem::Tick(float DeltaTime)
 {
-    if (CVarStutterDiag.GetValueOnGameThread() == 0) return;
+    if (CVarStutterDiag.GetValueOnGameThread() == 0) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::Tick", "CVarStutterDiag_GetValueOnGameThread_0"); return; }
     const double T0 = FPlatformTime::Seconds();
     const float DMs = DeltaTime * 1000.f;
 
@@ -256,14 +256,14 @@ void UStutterDiagSubsystem::FlushWindow(double Now)
                 for (TActorIterator<AActor> It(W); It; ++It)
                 {
                     AActor* A = *It;
-                    if (!A || A == P || A->IsHidden()) continue;
+                    if (!A || A == P || A->IsHidden()) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "A_A_P_A_IsHidden"); continue; }
                     const float D = FVector::Dist(A->GetActorLocation(), P->GetActorLocation());
-                    if (D > 2000.f) continue;
+                    if (D > 2000.f) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "D_2000_f"); continue; }
                     FString Meshes;
                     TArray<UPrimitiveComponent*> Prims; A->GetComponents(Prims);
                     for (UPrimitiveComponent* C : Prims)
                     {
-                        if (!C || !C->IsVisible()) continue;
+                        if (!C || !C->IsVisible()) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "C_C_IsVisible"); continue; }
                         if (const UStaticMeshComponent* SM = Cast<UStaticMeshComponent>(C))
                         {
                             if (SM->GetStaticMesh()) Meshes += FString::Printf(TEXT("[靜態 %s 縮放%.2f 材質%d]"), *SM->GetStaticMesh()->GetName(), SM->GetComponentScale().X, SM->GetNumMaterials());
@@ -278,7 +278,7 @@ void UStutterDiagSubsystem::FlushWindow(double Now)
                             Meshes += FString::Printf(TEXT("[其他 %s 類別=%s 尺寸(%.0f,%.0f,%.0f)cm]"), *C->GetName(), *C->GetClass()->GetName(), Sz.X, Sz.Y, Sz.Z);
                         }
                     }
-                    if (Meshes.IsEmpty()) continue;
+                    if (Meshes.IsEmpty()) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "Meshes_IsEmpty"); continue; }
                     const FVector L = A->GetActorLocation();
                     List.Add({ D, FString::Printf(TEXT("%s（%s）距離=%.0fcm 位置=(%.0f,%.0f,%.0f) %s"),
                         *A->GetName(), *A->GetClass()->GetName(), D, L.X, L.Y, L.Z, *Meshes) });
@@ -289,10 +289,10 @@ void UStutterDiagSubsystem::FlushWindow(double Now)
                     TArray<UPrimitiveComponent*> PawnPrims; P->GetComponents(PawnPrims);
                     for (UPrimitiveComponent* C : PawnPrims)
                     {
-                        if (!C || !C->IsVisible()) continue;
+                        if (!C || !C->IsVisible()) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "C_C_IsVisible"); continue; }
                         const UStaticMeshComponent* SM = Cast<UStaticMeshComponent>(C);
                         const USkeletalMeshComponent* SK = Cast<USkeletalMeshComponent>(C);
-                        if (!SM && !SK && (C->IsA<UCapsuleComponent>() || C->IsA<ULineBatchComponent>())) continue;   // 其他類型（RealtimeMesh 等）也列，方塊來源追查
+                        if (!SM && !SK && (C->IsA<UCapsuleComponent>() || C->IsA<ULineBatchComponent>())) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::FlushWindow", "SM_SK_C_IsA_UCapsuleComponent_C_IsA_ULineBatchComponent"); continue; }
                         ++NOwn;
                         const FVector RL = C->GetComponentLocation() - P->GetActorLocation();
                         Own += FString::Printf(TEXT("[%s 類別=%s 網格=%s 縮放%.2f 相對位置(%.0f,%.0f,%.0f) 材質%d 碰撞=%d]"), *C->GetName(), *C->GetClass()->GetName(),
@@ -341,7 +341,7 @@ void UStutterDiagSubsystem::LogMemAndWorld()
 
 void UStutterDiagSubsystem::LogSummary()
 {
-    if (TotalFrames < 10) return;
+    if (TotalFrames < 10) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::LogSummary", "TotalFrames_10"); return; }
     // 由全程直方圖算百分位
     auto PctFromHist = [this](double P) -> int32
     {
@@ -355,7 +355,7 @@ void UStutterDiagSubsystem::LogSummary()
         Total, TotalFrames, PctFromHist(0.5), PctFromHist(0.95), PctFromHist(0.99), WorstFrameMs, TotalHitch100, TotalHitch200, TotalHitch500);
     for (int32 P = 0; P < 4; ++P)
     {
-        if (PhaseFrames[P] == 0) continue;
+        if (PhaseFrames[P] == 0) { SC_EXIT(RuntimeExit, "UStutterDiagSubsystem::LogSummary", "PhaseFrames_P_0"); continue; }
         SC_DIAG(StutterSummary, Warn, TEXT("階段「%s」：%.0fs %lld 幀＝%.1f FPS｜>=100ms 卡頓幀 %lld（%.1f%%）"),
             StutterNote::PhaseName(P), PhaseTime[P], PhaseFrames[P], PhaseTime[P] > 0 ? PhaseFrames[P] / PhaseTime[P] : 0.0, PhaseHitch100[P], 100.0 * PhaseHitch100[P] / PhaseFrames[P]);
     }

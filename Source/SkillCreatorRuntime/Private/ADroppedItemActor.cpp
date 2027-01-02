@@ -57,6 +57,7 @@ void ADroppedItemActor::Tick(float DeltaTime)
     if (IsExpired())
     {
         Destroy();
+        SC_EXIT(ItemExit, "ADroppedItemActor::Tick", "IsExpired");
         return;
     }
 

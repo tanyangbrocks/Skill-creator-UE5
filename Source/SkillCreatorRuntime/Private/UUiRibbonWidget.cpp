@@ -1,4 +1,5 @@
 #include "UUiRibbonWidget.h"
+#include "DiagLog.h"
 #include "UiStyleAssets.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
@@ -31,9 +32,9 @@ int32 UUiRibbonWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
                                    FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
     Layer = Super::NativePaint(Args, G, Cull, Out, Layer, Style, bParentEnabled);
-    if (!BodyTex || !HeadTex || Cfg.Pts.Num() < 3 || !FSlateApplication::IsInitialized()) return Layer;
+    if (!BodyTex || !HeadTex || Cfg.Pts.Num() < 3 || !FSlateApplication::IsInitialized()) { SC_EXIT(RuntimeExit, "UUiRibbonWidget::NativePaint", "BodyTex_HeadTex_Cfg_Pts_Num_3_FSlateApplication_IsInitia"); return Layer; }
     const FVector2f Size = FVector2f(G.GetLocalSize());
-    if (Size.X < 2.f) return Layer;
+    if (Size.X < 2.f) { SC_EXIT(RuntimeExit, "UUiRibbonWidget::NativePaint", "Size_X_2_f"); return Layer; }
     const float Sx = Size.X / 1586.f, Sy = Size.Y / 992.f;
 
     // 1) 路徑取樣（Catmull-Rom，經過全部控制點）
@@ -48,7 +49,7 @@ int32 UUiRibbonWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
     TArray<float> S; S.Reserve(P.Num()); S.Add(0.f);
     for (int32 i = 1; i < P.Num(); ++i) S.Add(S[i - 1] + FVector2f::Distance(P[i], P[i - 1]));
     const float L = S.Last();
-    if (L < 10.f) return Layer;
+    if (L < 10.f) { SC_EXIT(RuntimeExit, "UUiRibbonWidget::NativePaint", "L_10_f"); return Layer; }
     auto Tangent = [&](int32 i) { const FVector2f D = P[FMath::Min(i + 1, P.Num() - 1)] - P[FMath::Max(i - 1, 0)]; return D.GetSafeNormal(); };
 
     // 2) 身條：每個平鋪週期一段網格，UV 0..1（不依賴 Wrap 取樣）
@@ -64,7 +65,7 @@ int32 UUiRibbonWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, c
         int32 i0 = 0; while (i0 < P.Num() - 1 && S[i0 + 1] < s0) ++i0;
         for (int32 i = i0; i < P.Num(); ++i)
         {
-            if (S[i] > s1 + 0.01f && i > i0 + 1) break;
+            if (S[i] > s1 + 0.01f && i > i0 + 1) { SC_EXIT(RuntimeExit, "UUiRibbonWidget::NativePaint", "S_i_s1_0_01f_i_i0_1"); break; }
             const float s = FMath::Clamp(S[i], s0, s1), t = S[i] / L;
             const float W = (t < Cfg.TPeak ? FMath::Lerp(Cfg.WStart, Cfg.WMax, Smooth(t / Cfg.TPeak)) : FMath::Lerp(Cfg.WMax, Cfg.WEnd, Smooth((t - Cfg.TPeak) / (1.f - Cfg.TPeak)))) * Sx;
             const FVector2f T = Tangent(i), Nm(-T.Y, T.X);

@@ -1,4 +1,5 @@
 #include "AEnemyManager.h"
+#include "DiagLog.h"
 #include "ActivityHooks.h"
 #include "ContactEffects.h"
 #include "ASpellProjectile.h"
@@ -37,7 +38,7 @@ AEnemy* AEnemyManager::Spawn(FGridPos Pos, EEnemyType Type, float MaxHp, ESpawnC
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     AEnemy* Enemy = GetWorld()->SpawnActor<AEnemy>(EnemyClassToSpawn, WorldLoc, FRotator::ZeroRotator, Params);
-    if (!Enemy) return nullptr;
+    if (!Enemy) { SC_EXIT(RuntimeExit, "AEnemyManager::Spawn", "Enemy"); return nullptr; }
 
     Enemy->Type         = Type;
     Enemy->Category     = Cat;
@@ -71,7 +72,7 @@ void AEnemyManager::Tick(float DeltaTime)
         {
             for (AEnemy* E : Enemies)
             {
-                if (!IsValid(E) || !E->IsAlive()) continue;
+                if (!IsValid(E) || !E->IsAlive()) { SC_EXIT(RuntimeExit, "AEnemyManager::Tick", "IsValid_E_E_IsAlive"); continue; }
                 E->ActionBus.Update(DeltaTime);  // DamageShield 倒數計時，對應 C-6 修正
                 EMaterialType Mat = static_cast<EMaterialType>(
                     TW->GetTile(E->GridPosition.X, E->GridPosition.Y, E->GridPosition.Z));
@@ -158,7 +159,7 @@ void AEnemyManager::ApplyExplosionDamage(FGridPos Center, int32 Radius, float Da
     int32 R2 = Radius * Radius;
     for (AEnemy* E : Enemies)
     {
-        if (!IsValid(E) || !E->IsAlive()) continue;
+        if (!IsValid(E) || !E->IsAlive()) { SC_EXIT(RuntimeExit, "AEnemyManager::ApplyExplosionDamage", "IsValid_E_E_IsAlive"); continue; }
         FGridPos D = E->GridPosition - Center;
         if (D.X * D.X + D.Y * D.Y + D.Z * D.Z <= R2)
             E->TakeDamageAmount(Damage);
@@ -167,7 +168,7 @@ void AEnemyManager::ApplyExplosionDamage(FGridPos Center, int32 Radius, float Da
 
 void AEnemyManager::ReleaseCaptured(ABeastCharacter* Beast)
 {
-    if (!Beast) return;
+    if (!Beast) { SC_EXIT(RuntimeExit, "AEnemyManager::ReleaseCaptured", "Beast"); return; }
     for (int32 i = Enemies.Num() - 1; i >= 0; --i)
         if (Enemies[i] == Beast)
         {

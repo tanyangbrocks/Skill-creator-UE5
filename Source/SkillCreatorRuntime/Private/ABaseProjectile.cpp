@@ -1,4 +1,5 @@
 #include "ABaseProjectile.h"
+#include "DiagLog.h"
 #include "AVoxelWorldActor.h"
 #include "TileWorld3D.h"
 #include "MaterialType.h"
@@ -26,7 +27,7 @@ void ABaseProjectile::Tick(float DeltaTime)
     {
         MoveTimer -= MoveInterval;
         AdvanceOneTile();
-        if (!IsValid(this)) return;
+        if (!IsValid(this)) { SC_DECISION_CHANGE(SpellExit, "ABaseProjectile::Tick", false, "IsValid_this", TEXT("")); return; }
     }
 }
 
@@ -35,6 +36,7 @@ void ABaseProjectile::AdvanceOneTile()
     if (TilesTravelled >= MaxRange)
     {
         Destroy();
+        SC_EXIT(SpellExit, "ABaseProjectile::AdvanceOneTile", "TilesTravelled_MaxRange");
         return;
     }
 
@@ -51,16 +53,18 @@ void ABaseProjectile::AdvanceOneTile()
     if (NextPos == CurrentPos)
     {
         ++TilesTravelled;
+        SC_EXIT(SpellExit, "ABaseProjectile::AdvanceOneTile", "NextPos_CurrentPos");
         return;
     }
 
     // ① 子類先做生物/玩家命中偵測；命中時 Destroy() 後跳出
     OnTileEntered(NextPos);
-    if (!IsValid(this)) return;
+    if (!IsValid(this)) { SC_DECISION_CHANGE(SpellExit, "ABaseProjectile::AdvanceOneTile", false, "IsValid_this", TEXT("")); return; }
     if (bMoveCancelled)
     {
         bMoveCancelled = false;
         ++TilesTravelled;   // 反彈也算飛行距離，射程到了照樣消失
+        SC_EXIT(SpellExit, "ABaseProjectile::AdvanceOneTile", "bMoveCancelled");
         return;
     }
 
@@ -72,6 +76,7 @@ void ABaseProjectile::AdvanceOneTile()
             if (TW->GetTile(NextPos.X, NextPos.Y, NextPos.Z) != EMaterialType::Air)
             {
                 OnHitSolidTile(NextPos);
+                SC_EXIT(SpellExit, "ABaseProjectile::AdvanceOneTile", "TW_GetTile_NextPos_X_NextPos_Y_NextPos_Z_EMaterialType_A");
                 return;
             }
         }

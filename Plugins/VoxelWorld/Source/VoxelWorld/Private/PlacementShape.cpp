@@ -1,4 +1,5 @@
 #include "PlacementShape.h"
+#include "DiagLog.h"
 #include "WorldScale.h"
 
 TArray<FIntVector> FPlacementShape::GetOffsets(EPlacementShape Shape, int32 Radius)
@@ -27,7 +28,7 @@ int32 FPlacementShape::SizeTiles(float SizeUnits)
 TArray<FIntVector> FPlacementShape::GetAlignedOffsets(EPlacementShape Shape, float SizeUnits, const FIntVector& Center)
 {
     TArray<FIntVector> Out;
-    if (Shape == EPlacementShape::Single) { Out.Add(FIntVector::ZeroValue); return Out; }
+    if (Shape == EPlacementShape::Single) { SC_EXIT(VoxelExit, "FPlacementShape::GetAlignedOffsets", "Shape_EPlacementShape_Single"); Out.Add(FIntVector::ZeroValue); return Out; }
 
     const int32 G = WorldScale::GrainCurrent;
     const int32 N = SizeTiles(SizeUnits);
@@ -48,8 +49,8 @@ TArray<FIntVector> FPlacementShape::GetAlignedOffsets(EPlacementShape Shape, flo
     for (int32 z = Lo[2]; z < Lo[2] + N; ++z)
     {
         const float dx = x - Mid[0], dy = y - Mid[1], dz = z - Mid[2];
-        if (Shape == EPlacementShape::Sphere   && dx * dx + dy * dy + dz * dz > R * R) continue;
-        if (Shape == EPlacementShape::Cylinder && dx * dx + dz * dz > R * R) continue;
+        if (Shape == EPlacementShape::Sphere   && dx * dx + dy * dy + dz * dz > R * R) { SC_EXIT(VoxelExit, "FPlacementShape::GetAlignedOffsets", "Shape_EPlacementShape_Sphere_dx_dx_dy_dy_dz_dz_R_R"); continue; }
+        if (Shape == EPlacementShape::Cylinder && dx * dx + dz * dz > R * R) { SC_EXIT(VoxelExit, "FPlacementShape::GetAlignedOffsets", "Shape_EPlacementShape_Cylinder_dx_dx_dz_dz_R_R"); continue; }
         Out.Add(FIntVector(x - Center.X, y - Center.Y, z - Center.Z));
     }
     return Out;
@@ -85,7 +86,7 @@ TArray<FIntVector> FPlacementShape::CylinderOffsets(int32 Radius, int32 Height)
     for (int32 x = -Radius; x <= Radius; ++x)
     for (int32 z = -Radius; z <= Radius; ++z)
     {
-        if (x*x + z*z > R2) continue;
+        if (x*x + z*z > R2) { SC_EXIT(VoxelExit, "FPlacementShape::CylinderOffsets", "x_x_z_z_R2"); continue; }
         for (int32 y = -HalfH; y <= HalfH; ++y)
             Out.Add(FIntVector(x, y, z));
     }

@@ -1,4 +1,5 @@
 #include "UFloatingDamageWidget.h"
+#include "DiagLog.h"
 #include "Components/TextBlock.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -12,7 +13,7 @@ void UFloatingDamageWidget::NativeOnInitialized()
 
 void UFloatingDamageWidget::BuildLayout()
 {
-    if (!WidgetTree) return;
+    if (!WidgetTree) { SC_EXIT(RuntimeExit, "UFloatingDamageWidget::BuildLayout", "WidgetTree"); return; }
 
     UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
@@ -36,7 +37,7 @@ void UFloatingDamageWidget::BuildLayout()
 
 void UFloatingDamageWidget::SetDamageText(float Amount, bool bIsCrit)
 {
-    if (!DamageText) return;
+    if (!DamageText) { SC_EXIT(RuntimeExit, "UFloatingDamageWidget::SetDamageText", "DamageText"); return; }
     FString Str = bIsCrit
         ? FString::Printf(TEXT("%.0f!"), Amount)
         : FString::Printf(TEXT("%.0f"),  Amount);

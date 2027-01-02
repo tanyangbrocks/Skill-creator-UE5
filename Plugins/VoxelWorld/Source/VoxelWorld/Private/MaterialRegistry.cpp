@@ -1,4 +1,5 @@
 #include "MaterialRegistry.h"
+#include "DiagLog.h"
 
 using E  = ESkillElementType;
 using P  = EPhysicsCategory;
@@ -224,6 +225,7 @@ const FMaterialData& FMaterialRegistry::Get(EMaterialType Mat)
     if (ID >= GMatDataCount)
     {
         static const FMaterialData Fallback{};
+        SC_EXIT(VoxelExit, "FMaterialRegistry::Get", "ID_GMatDataCount");
         return Fallback;
     }
     return GMatData[ID];
@@ -231,14 +233,14 @@ const FMaterialData& FMaterialRegistry::Get(EMaterialType Mat)
 
 EPhysicsCategory FMaterialRegistry::GetPhysics(uint8 MaterialID)
 {
-    if (MaterialID >= GMatDataCount) return EPhysicsCategory::Empty;
+    if (MaterialID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetPhysics", "MaterialID_GMatDataCount"); return EPhysicsCategory::Empty; }
     return GMatData[MaterialID].Physics;
 }
 
 EMaterialCategory FMaterialRegistry::GetCategory(EMaterialType Mat)
 {
     uint8 ID = (uint8)Mat;
-    if (ID >= GMatDataCount) return EMaterialCategory::None;
+    if (ID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetCategory", "ID_GMatDataCount"); return EMaterialCategory::None; }
     return GMatData[ID].Category;
 }
 
@@ -302,7 +304,7 @@ static const FLinearColor GMatColors[] =
 FLinearColor FMaterialRegistry::GetColor(EMaterialType Mat, uint8 Variant)
 {
     uint8 ID = (uint8)Mat;
-    if (ID >= GMatDataCount) return FLinearColor::White;
+    if (ID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetColor", "ID_GMatDataCount"); return FLinearColor::White; }
     const FLinearColor& C = GMatColors[ID];
 
     // 對應 Godot MaterialRegistry.cs:83-92：v = (variant/255)*0.06 - 0.03，僅偏移 RGB，Alpha 不變
@@ -333,14 +335,14 @@ static const TCHAR* const GMatNames[] =
 FText FMaterialRegistry::GetDisplayName(EMaterialType Mat)
 {
     uint8 ID = (uint8)Mat;
-    if (ID >= GMatDataCount) return FText::GetEmpty();
+    if (ID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetDisplayName", "ID_GMatDataCount"); return FText::GetEmpty(); }
     return FText::FromString(GMatNames[ID]);
 }
 
 EItemId FMaterialRegistry::GetFragmentItem(EMaterialType Mat)
 {
     uint8 ID = (uint8)Mat;
-    if (ID >= GMatDataCount) return EItemId::None;
+    if (ID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetFragmentItem", "ID_GMatDataCount"); return EItemId::None; }
     return GMatData[ID].FragmentItem;
 }
 
@@ -403,7 +405,7 @@ bool FMaterialRegistry::CanHarvest(EMaterialType Mat, float PickPower, float Axe
 float FMaterialRegistry::GetBrittleness(EMaterialType Mat)
 {
     uint8 ID = (uint8)Mat;
-    if (ID >= GMatDataCount) return 1.0f;
+    if (ID >= GMatDataCount) { SC_EXIT(VoxelExit, "FMaterialRegistry::GetBrittleness", "ID_GMatDataCount"); return 1.0f; }
     return GMatData[ID].Brittleness;
 }
 

@@ -1,4 +1,5 @@
 #include "UShapeMenuWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "UiStyleAssets.h"
@@ -252,7 +253,7 @@ void UShapeMenuWidget::RefreshButtonHighlight()
     };
     for (int32 i = 0; i < ShapeCount; ++i)
     {
-        if (!ShapeButtonTexts[i]) continue;
+        if (!ShapeButtonTexts[i]) { SC_EXIT(RuntimeExit, "UShapeMenuWidget::RefreshButtonHighlight", "ShapeButtonTexts_i"); continue; }
         bool bActive = (Shapes[i] == ActiveShape);
         ShapeButtonTexts[i]->SetColorAndOpacity(FSlateColor(
             bActive ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.88f, 0.95f)));

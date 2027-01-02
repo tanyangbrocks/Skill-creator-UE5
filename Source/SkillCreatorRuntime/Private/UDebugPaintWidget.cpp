@@ -1,4 +1,5 @@
 #include "UDebugPaintWidget.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -167,7 +168,7 @@ void UDebugPaintWidget::RefreshHighlight()
     };
     for (int32 i = 0; i < MatCount; ++i)
     {
-        if (!MatButtonTexts[i]) continue;
+        if (!MatButtonTexts[i]) { SC_EXIT(RuntimeExit, "UDebugPaintWidget::RefreshHighlight", "MatButtonTexts_i"); continue; }
         const bool bActive = (Mats[i] == ActiveMaterial);
         MatButtonTexts[i]->SetColorAndOpacity(FSlateColor(
             bActive ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.88f, 0.95f)));
@@ -176,7 +177,7 @@ void UDebugPaintWidget::RefreshHighlight()
     static const int32 BrushRadii[BrushCount] = { 0, 1, 2, 4 };
     for (int32 i = 0; i < BrushCount; ++i)
     {
-        if (!BrushButtonTexts[i]) continue;
+        if (!BrushButtonTexts[i]) { SC_EXIT(RuntimeExit, "UDebugPaintWidget::RefreshHighlight", "BrushButtonTexts_i"); continue; }
         const bool bActive = (BrushRadii[i] == BrushRadius);
         BrushButtonTexts[i]->SetColorAndOpacity(FSlateColor(
             bActive ? FLinearColor(0.40f, 0.85f, 1.00f) : FLinearColor(0.85f, 0.88f, 0.95f)));

@@ -1,4 +1,5 @@
 #include "UParamControlWidgets.h"
+#include "DiagLog.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
@@ -24,7 +25,7 @@ void UParamTextEditWidget::Setup(const FString& InitialText, const FText& Hint, 
                                   TFunction<void(const FString&)> InOnCommit)
 {
     OnCommit = MoveTemp(InOnCommit);
-    if (!Box) return;
+    if (!Box) { SC_EXIT(RuntimeExit, "UParamTextEditWidget::Setup", "Box"); return; }
     Box->SetText(FText::FromString(InitialText));
     Box->SetHintText(Hint);
     if (SizeBox) SizeBox->SetWidthOverride(Width);
@@ -49,7 +50,7 @@ void UParamSpinWidget::Setup(float InitialValue, float Min, float Max, float Ste
                               TFunction<void(float)> InOnChanged)
 {
     OnChanged = MoveTemp(InOnChanged);
-    if (!Box) return;
+    if (!Box) { SC_EXIT(RuntimeExit, "UParamSpinWidget::Setup", "Box"); return; }
     Box->SetMinValue(Min);
     Box->SetMaxValue(Max);
     Box->SetMinSliderValue(Min);
@@ -80,7 +81,7 @@ void UParamDropdownWidget::Setup(const TArray<FString>& Values, const TArray<FSt
 {
     OnChanged = MoveTemp(InOnChanged);
     ValueList = Values;
-    if (!Box) return;
+    if (!Box) { SC_EXIT(RuntimeExit, "UParamDropdownWidget::Setup", "Box"); return; }
 
     Box->ClearOptions();
     for (const FString& L : Labels)
@@ -95,7 +96,7 @@ void UParamDropdownWidget::Setup(const TArray<FString>& Values, const TArray<FSt
 
 void UParamDropdownWidget::HandleSelectionChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
 {
-    if (!Box || !OnChanged) return;
+    if (!Box || !OnChanged) { SC_EXIT(RuntimeExit, "UParamDropdownWidget::HandleSelectionChanged", "Box_OnChanged"); return; }
     const int32 Idx = Box->GetOptionCount() > 0 ? Box->FindOptionIndex(SelectedItem) : INDEX_NONE;
     if (ValueList.IsValidIndex(Idx))
         OnChanged(ValueList[Idx]);
@@ -114,7 +115,7 @@ void UParamCheckboxWidget::NativeOnInitialized()
 void UParamCheckboxWidget::Setup(bool bInitialValue, const FText& Label, TFunction<void(bool)> InOnChanged)
 {
     OnChanged = MoveTemp(InOnChanged);
-    if (!Box) return;
+    if (!Box) { SC_EXIT(RuntimeExit, "UParamCheckboxWidget::Setup", "Box"); return; }
     Box->SetIsChecked(bInitialValue);
     UTextBlock* Txt = WidgetTree->ConstructWidget<UTextBlock>();
     Txt->SetText(Label);

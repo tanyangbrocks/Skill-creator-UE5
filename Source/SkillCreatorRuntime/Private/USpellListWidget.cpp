@@ -1,4 +1,5 @@
 #include "USpellListWidget.h"
+#include "DiagLog.h"
 #include "USpellCircleWidget.h"
 #include "ASkillCreatorCharacter.h"
 #include "USpellCaster.h"
@@ -53,7 +54,7 @@ static FButtonStyle DotStyle(bool bActive)
 static FButtonStyle DotStyleFor(UObject* Outer, bool bActive)
 {
     FSlateBrush B;
-    if (!UiStyle::EnergyBrush(Outer, FVector2D(44.f, 44.f), bActive ? 7 : 8, B)) return DotStyle(bActive);
+    if (!UiStyle::EnergyBrush(Outer, FVector2D(44.f, 44.f), bActive ? 7 : 8, B)) { SC_EXIT(RuntimeExit, "DotStyleFor", "UiStyle_EnergyBrush_Outer_FVector2D_44_f_44_f_bActive_7_"); return DotStyle(bActive); }
     FButtonStyle St; St.SetNormal(B); St.SetHovered(B); St.SetPressed(B); St.NormalPadding = FMargin(0.f); St.PressedPadding = FMargin(0.f);
     return St;
 }
@@ -68,7 +69,7 @@ static bool SpellPresent(const FSpellArray& S)
 }
 static FString SpellProse(const FSpellArray& S)
 {
-    if (S.IsValid()) return FSpellDescriptionGenerator::GenerateProse(S);
+    if (S.IsValid()) { SC_EXIT(RuntimeExit, "SpellProse", "S_IsValid"); return FSpellDescriptionGenerator::GenerateProse(S); }
     const bool bCastable = S.Blocks.IsValid() && !S.Blocks->IsEmpty();
     return bCastable ? TEXT("節點圖技能") : TEXT("節點圖技能（圖已存，但還不能施放：圖有缺漏，例如缺條件刻印）");
 }
@@ -122,7 +123,7 @@ void USpellListWidget::BuildLayout()
         auto AddGeo = [&](UUiGeoDecoWidget::EKind K, FLinearColor C, float Ph, float Sp, float X, float Y, float W, float H)
         {
             UUiGeoDecoWidget* D = CreateWidget<UUiGeoDecoWidget>(this, UUiGeoDecoWidget::StaticClass());
-            if (!D) return;
+            if (!D) { SC_EXIT(RuntimeExit, "USpellListWidget::BuildLayout", "D"); return; }
             D->Setup(K, C, Ph, Sp);
             RootCanvas->AddChild(D);
             if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(D->Slot)) { S->SetAnchors(PageRect(X, Y, W, H)); S->SetOffsets(FMargin(0.f)); }
@@ -444,27 +445,27 @@ void USpellListWidget::BuildLayout()
 
 void USpellListWidget::RebuildCircles()
 {
-    if (!CircleRow) return;
+    if (!CircleRow) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "CircleRow"); return; }
     CircleRow->ClearChildren();
 
     ASkillCreatorCharacter* Char = GetOwnerCharacter();
-    if (!Char || !Char->SpellCasterComp) return;
+    if (!Char || !Char->SpellCasterComp) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "Char_Char_SpellCasterComp"); return; }
 
     const FSpellLoadout& Loadout = Char->SpellCasterComp->SpellGroups.GetActiveLoadout();
 
     // ── 主動技能圓球（Godot SpellListUI.cs:261-273）──────────────────────────
     for (int32 i = 0; i < FSpellLoadout::MaxSlots; ++i)
     {
-        if (!Loadout.Slots.IsValidIndex(i)) continue;
+        if (!Loadout.Slots.IsValidIndex(i)) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "Loadout_Slots_IsValidIndex_i"); continue; }
         const FSpellArray& Spell = Loadout.Slots[i];
-        if (!SpellPresent(Spell)) continue;
+        if (!SpellPresent(Spell)) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "SpellPresent_Spell"); continue; }
 
         FString Prose   = SpellProse(Spell);
         FString TipText = FString::Printf(TEXT("%s\n\n%s"), *Spell.Name, *Prose);
 
         USpellCircleWidget* Circle = CreateWidget<USpellCircleWidget>(
             GetOwningPlayer(), USpellCircleWidget::StaticClass());
-        if (!Circle) continue;
+        if (!Circle) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "Circle"); continue; }
 
         int32 CapturedIdx = i;
         Circle->SetupSpell(
@@ -488,7 +489,7 @@ void USpellListWidget::RebuildCircles()
     for (int32 pi = 0; pi < Loadout.PassiveSpells.Num(); ++pi)
     {
         const FSpellArray& Spell = Loadout.PassiveSpells[pi];
-        if (!Spell.IsValid()) continue;
+        if (!Spell.IsValid()) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "Spell_IsValid"); continue; }
 
         FString Prose   = FSpellDescriptionGenerator::GenerateProse(Spell);
         FString TipText = FString::Printf(TEXT("%s\n\n%s"), *Spell.Name, *Prose);
@@ -496,7 +497,7 @@ void USpellListWidget::RebuildCircles()
 
         USpellCircleWidget* Circle = CreateWidget<USpellCircleWidget>(
             GetOwningPlayer(), USpellCircleWidget::StaticClass());
-        if (!Circle) continue;
+        if (!Circle) { SC_EXIT(RuntimeExit, "USpellListWidget::RebuildCircles", "Circle"); continue; }
 
         Circle->SetupSpell(
             Spell.Name, TipText,
@@ -538,7 +539,7 @@ void USpellListWidget::RefreshGroupDots()
 
     for (int32 gi = 0; gi < GMaxGroups; ++gi)
     {
-        if (!GroupDotButtons.IsValidIndex(gi) || !GroupDotButtons[gi]) continue;
+        if (!GroupDotButtons.IsValidIndex(gi) || !GroupDotButtons[gi]) { SC_EXIT(RuntimeExit, "USpellListWidget::RefreshGroupDots", "GroupDotButtons_IsValidIndex_gi_GroupDotButtons_gi"); continue; }
         GroupDotButtons[gi]->SetStyle(DotStyleFor(this, gi == Active));
     }
 }
@@ -548,7 +549,7 @@ void USpellListWidget::RefreshGroupDots()
 void USpellListWidget::RefreshSpellList()
 {
     ASkillCreatorCharacter* Char = GetOwnerCharacter();
-    if (!Char || !Char->SpellCasterComp) return;
+    if (!Char || !Char->SpellCasterComp) { SC_EXIT(RuntimeExit, "USpellListWidget::RefreshSpellList", "Char_Char_SpellCasterComp"); return; }
 
     // 更新 CachedSlots（維持 GetCachedSlots() 公開 API 的資料正確性）
     const FSpellGroup&   Group   = Char->SpellCasterComp->SpellGroups;
@@ -592,7 +593,7 @@ int32 USpellListWidget::GetActiveGroupIndex() const
 void USpellListWidget::SetActiveGroup(int32 GroupIndex)
 {
     ASkillCreatorCharacter* Char = GetOwnerCharacter();
-    if (!Char || !Char->SpellCasterComp) return;
+    if (!Char || !Char->SpellCasterComp) { SC_EXIT(RuntimeExit, "USpellListWidget::SetActiveGroup", "Char_Char_SpellCasterComp"); return; }
     Char->SpellCasterComp->SpellGroups.SetActiveGroup(GroupIndex);
     RefreshSpellList();
 }
@@ -609,7 +610,7 @@ void USpellListWidget::OnGroupBtn4Clicked() { SetActiveGroup(4); }
 
 void USpellListWidget::ShowTooltip(const FString& Text)
 {
-    if (!TooltipPanel || !TooltipLabel) return;
+    if (!TooltipPanel || !TooltipLabel) { SC_EXIT(RuntimeExit, "USpellListWidget::ShowTooltip", "TooltipPanel_TooltipLabel"); return; }
     TooltipLabel->SetText(FText::FromString(Text));
     TooltipPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
@@ -624,7 +625,7 @@ void USpellListWidget::HideTooltip()
 
 void USpellListWidget::ShowMsg(const FString& Msg)
 {
-    if (!MsgLabel) return;
+    if (!MsgLabel) { SC_EXIT(RuntimeExit, "USpellListWidget::ShowMsg", "MsgLabel"); return; }
     MsgLabel->SetText(FText::FromString(Msg));
     MsgLabel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     MsgTimer = 3.f;

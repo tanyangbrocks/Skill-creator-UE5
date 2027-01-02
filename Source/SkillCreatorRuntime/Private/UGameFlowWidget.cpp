@@ -174,11 +174,12 @@ namespace
                 Solid(W * 0.5f - 4.f, H - 3.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
                 Solid(W * 0.5f - 4.f, H + 14.f, 8.f, 8.f, FLinearColor(1.f, 0.6f, 0.3f, 1.f), 4.f);
             }
+            SC_EXIT(UiExit, "MakeTitleLabel", "bWisps");
             return C0;
         }
         UImage* L = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_left_v2"), FVector2D(125.f, 96.f) * (H / 72.f));
         UImage* R = UiStyle::TexImage(Tree, TEXT("R_btn_primary_wisp_right_v2"), FVector2D(118.f, 96.f) * (H / 72.f));
-        if (!L || !R) return Btn;
+        if (!L || !R) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "L_R", TEXT("")); return Btn; }
         UCanvasPanel* C = Tree->ConstructWidget<UCanvasPanel>();
         if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(C->AddChild(Btn))) { S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f)); S->SetOffsets(FMargin(0.f)); }
         const float k = H / 72.f;
@@ -203,7 +204,7 @@ namespace
     UWidget* CurlOverlay(UWidgetTree* Tree, UWidget* Content, FVector2D Size, bool bTop, FVector2D CurlSize)
     {
         UImage* Cu = UiStyle::TexImage(Tree, bTop ? TEXT("A_v3_tab_upper") : TEXT("A_v3_tab_lower"), CurlSize);
-        if (!Cu) return Content;
+        if (!Cu) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "Cu", TEXT("")); return Content; }
         USizeBox* Box = Tree->ConstructWidget<USizeBox>();
         Box->SetWidthOverride(Size.X); Box->SetHeightOverride(Size.Y);
         UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
@@ -244,7 +245,7 @@ namespace
     UWidget* FieldFrame(UWidgetTree* Tree, UObject* Outer, UWidget* Input, FVector2D Size)
     {
         FSlateBrush B;
-        if (!UiStyle::EnergyBrush(Outer, Size, 10, B)) return Input;
+        if (!UiStyle::EnergyBrush(Outer, Size, 10, B)) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "UiStyle_EnergyBrush_Outer_Size_10_B", TEXT("")); return Input; }
         USizeBox* Box = Tree->ConstructWidget<USizeBox>();
         Box->SetWidthOverride(Size.X); Box->SetHeightOverride(Size.Y);
         UOverlay* Ov = Tree->ConstructWidget<UOverlay>();
@@ -271,13 +272,13 @@ namespace
         UOverlay* Stack = Tree->ConstructWidget<UOverlay>();
         auto Add = [&](UWidget* W, float AX, float AY, float Period, float Phase, float Rot, float Sc)
         {
-            if (!W) return;
+            if (!W) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "W", TEXT("")); return; }
             FDecorDrift Dr; Dr.W = W; Dr.AmpX = AX; Dr.AmpY = AY; Dr.PeriodSec = Period; Dr.Phase = Phase; Dr.RotDeg = Rot; Dr.ScaleAmp = Sc;
             Drift.Add(Dr);
         };
         auto AddLayer = [&](UWidget* W, EHorizontalAlignment H, EVerticalAlignment V, FMargin Pad = FMargin(0.f))
         {
-            if (!W) return;
+            if (!W) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "W", TEXT("")); return; }
             if (!Cast<UBorder>(W)) W->SetVisibility(ESlateVisibility::HitTestInvisible);
             if (UOverlaySlot* S = Stack->AddChildToOverlay(W)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); S->SetPadding(Pad); }
         };
@@ -389,7 +390,7 @@ namespace
             UVerticalBox* VB = Tree->ConstructWidget<UVerticalBox>();
             auto Row = [&](UWidget* W, float PadTop = 8.f)
             {
-                if (!W) return;
+                if (!W) { SC_DECISION_CHANGE(UiExit, "MakeTitleLabel", false, "W", TEXT("")); return; }
                 if (UVerticalBoxSlot* S = VB->AddChildToVerticalBox(W)) { S->SetPadding(FMargin(0.f, PadTop, 0.f, 0.f)); }
             };
             Row(UiStyle::DensityInkLayer(Tree, Outer, FVector2D(900.f, 110.f), 1.0f, 1.0f, 1.0f));
@@ -445,7 +446,7 @@ void UGameFlowWidget::BuildLayout()
     PlayerCreateScreen->OnFinished = [WeakThis](const FCharacterSaveData& Data)
     {
         UGameFlowWidget* Self = WeakThis.Get();
-        if (!Self) return;
+        if (!Self) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::BuildLayout", false, "Self", TEXT("")); return; }
         FCharacterSaveData Saved;
         FFlowSaveSystem::CreateNewCharacter(Data, Saved);
         // 人物存好回列表：標準版大轉場，遮滿後才換畫面（轉場進行中或沒有轉場時直接換）
@@ -456,7 +457,7 @@ void UGameFlowWidget::BuildLayout()
     PlayerCreateScreen->OnCancelled = [WeakThis]()
     {
         UGameFlowWidget* Self = WeakThis.Get();
-        if (!Self) return;
+        if (!Self) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::BuildLayout", false, "Self", TEXT("")); return; }
         Self->RefreshCharacterList();
         Self->ShowScreen(Self->CharSelectScreen);
     };
@@ -949,7 +950,7 @@ void UGameFlowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
     for (const FDecorDrift& Dr : DriftLayers)
     {
         UWidget* W = Dr.W.Get();
-        if (!W) continue;
+        if (!W) { SC_EXIT(UiExit, "UGameFlowWidget::NativeTick", "W"); continue; }
         const float T = 2.f * PI * DriftTime / FMath::Max(Dr.PeriodSec, 1.f) + Dr.Phase;
         W->SetRenderTranslation(FVector2D(FMath::Sin(T) * Dr.AmpX, FMath::Cos(T * 0.8f) * Dr.AmpY));
         if (Dr.RotDeg != 0.f) W->SetRenderTransformAngle(FMath::Sin(T * 0.7f) * Dr.RotDeg);
@@ -966,7 +967,7 @@ void UGameFlowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void UGameFlowWidget::OnWorldListRefreshed_Implementation(const TArray<FWorldSaveInfo>& Worlds)
 {
-    if (!WorldListContainer) return;
+    if (!WorldListContainer) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::OnWorldListRefreshed_Implementation", false, "WorldListContainer", TEXT("")); return; }
     WorldListContainer->ClearChildren();
 
     if (Worlds.IsEmpty())
@@ -975,6 +976,7 @@ void UGameFlowWidget::OnWorldListRefreshed_Implementation(const TArray<FWorldSav
         Empty->SetText(FText::FromString(TEXT("尚無世界，請點擊下方「創建世界」。")));
         Empty->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.55f, 0.55f)));
         WorldListContainer->AddChildToVerticalBox(Empty);
+        SC_EXIT(UiExit, "UGameFlowWidget::OnWorldListRefreshed_Implementation", "Worlds_IsEmpty");
         return;
     }
 
@@ -996,7 +998,7 @@ void UGameFlowWidget::OnWorldListRefreshed_Implementation(const TArray<FWorldSav
 
 void UGameFlowWidget::OnCharacterListRefreshed_Implementation(const TArray<FCharacterSummaryInfo>& Characters)
 {
-    if (!CharListContainer) return;
+    if (!CharListContainer) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::OnCharacterListRefreshed_Implementation", false, "CharListContainer", TEXT("")); return; }
     CharListContainer->ClearChildren();
 
     if (Characters.IsEmpty())
@@ -1005,6 +1007,7 @@ void UGameFlowWidget::OnCharacterListRefreshed_Implementation(const TArray<FChar
         Empty->SetText(FText::FromString(TEXT("尚無角色，請點擊下方「創建角色」。")));
         Empty->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.55f, 0.55f)));
         CharListContainer->AddChildToVerticalBox(Empty);
+        SC_EXIT(UiExit, "UGameFlowWidget::OnCharacterListRefreshed_Implementation", "Characters_IsEmpty");
         return;
     }
 
@@ -1047,7 +1050,7 @@ void UGameFlowWidget::OnTitleEnterClicked()
     TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
-    if (Tr && Tr->IsActive()) return;
+    if (Tr && Tr->IsActive()) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::OnTitleEnterClicked", false, "Tr_Tr_IsActive", TEXT("")); return; }
     SetMenuMusic(this, TEXT("Music.Menu.Character"), 1.0f);   // 點下「進入遊戲」的瞬間就切到建立／選角色的音樂
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
@@ -1065,7 +1068,7 @@ void UGameFlowWidget::OnWorldSelectBackClicked()
     TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshCharacterList(); S->ShowScreen(S->CharSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
-    if (Tr && Tr->IsActive()) return;
+    if (Tr && Tr->IsActive()) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::OnWorldSelectBackClicked", false, "Tr_Tr_IsActive", TEXT("")); return; }
     SetMenuMusic(this, TEXT("Music.Menu.Character"), 1.0f);   // 返回選角：音樂跟著切回
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
@@ -1116,6 +1119,7 @@ void UGameFlowWidget::StartWorldGeneration(const FString& Name, int32 Seed)
         if (WorldGenLoadingOverlay) WorldGenLoadingOverlay->SetVisibility(ESlateVisibility::Collapsed);
         if (WorldNameInput) WorldNameInput->SetText(FText::GetEmpty());
         ShowScreen(WorldSelectScreen);
+        SC_EXIT(UiExit, "UGameFlowWidget::StartWorldGeneration", "FFlowSaveSystem_CreateNewWorld_Name_Seed_NewWorld");
         return;
     }
 
@@ -1141,7 +1145,7 @@ void UGameFlowWidget::StartWorldGeneration(const FString& Name, int32 Seed)
 
 void UGameFlowWidget::PollWorldGeneration()
 {
-    if (!PendingGenGen || !PendingGenWorld) return;
+    if (!PendingGenGen || !PendingGenWorld) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::PollWorldGeneration", false, "PendingGenGen_PendingGenWorld", TEXT("")); return; }
 
     PendingGenGen->ApplyPendingChunks(*PendingGenWorld, /*MaxPerFrame=*/999);
 
@@ -1237,14 +1241,14 @@ void UGameFlowWidget::RefreshCharacterList()
 bool UGameFlowWidget::CreateCharacter(const FString& Name)
 {
     FCharacterSaveData NewChar;
-    if (!FFlowSaveSystem::CreateNewCharacter(Name, NewChar)) return false;
+    if (!FFlowSaveSystem::CreateNewCharacter(Name, NewChar)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::CreateCharacter", false, "FFlowSaveSystem_CreateNewCharacter_Name_NewChar", TEXT("")); return false; }
     RefreshCharacterList();
     return true;
 }
 
 bool UGameFlowWidget::RemoveCharacter(const FString& CharacterId)
 {
-    if (!FFlowSaveSystem::DeleteCharacter(CharacterId)) return false;
+    if (!FFlowSaveSystem::DeleteCharacter(CharacterId)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::RemoveCharacter", false, "FFlowSaveSystem_DeleteCharacter_CharacterId", TEXT("")); return false; }
     RefreshCharacterList();
     return true;
 }
@@ -1252,7 +1256,7 @@ bool UGameFlowWidget::RemoveCharacter(const FString& CharacterId)
 void UGameFlowWidget::SelectCharacter(const FString& CharacterId)
 {
     FCharacterSaveData Loaded;
-    if (!FFlowSaveSystem::LoadCharacter(CharacterId, Loaded)) return;
+    if (!FFlowSaveSystem::LoadCharacter(CharacterId, Loaded)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::SelectCharacter", false, "FFlowSaveSystem_LoadCharacter_CharacterId_Loaded", TEXT("")); return; }
 
     SelectedCharacter = Loaded;
 
@@ -1265,7 +1269,7 @@ void UGameFlowWidget::SelectCharacter(const FString& CharacterId)
     TWeakObjectPtr<UGameFlowWidget> WeakThis(this);
     auto Swap = [WeakThis]() { if (UGameFlowWidget* S = WeakThis.Get()) { S->RefreshWorldList(); S->ShowScreen(S->WorldSelectScreen); } };
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
-    if (Tr && Tr->IsActive()) return;
+    if (Tr && Tr->IsActive()) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::SelectCharacter", false, "Tr_Tr_IsActive", TEXT("")); return; }
     SetMenuMusic(this, TEXT("Music.Menu.World"), 1.0f);   // 選好角色的瞬間就切到建立／選世界的音樂
     if (!Tr || !Tr->Play(EGrandVariant::Creator, Swap)) Swap();
 }
@@ -1287,7 +1291,7 @@ void UGameFlowWidget::RefreshWorldList()
 bool UGameFlowWidget::CreateWorld(const FString& Name, int32 Seed)
 {
     FWorldSaveData NewWorld;
-    if (!FFlowSaveSystem::CreateNewWorld(Name, Seed, NewWorld)) return false;
+    if (!FFlowSaveSystem::CreateNewWorld(Name, Seed, NewWorld)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::CreateWorld", false, "FFlowSaveSystem_CreateNewWorld_Name_Seed_NewWorld", TEXT("")); return false; }
 
     // Godot GameFlowUI.cs:436-461（PregenerateWorld）：建立世界時立即預生成出生區地形，
     // 之後永遠走磁碟讀取/懶生成路徑。此時玩家還在選單流程，沒有 AVoxelWorldActor 可用，
@@ -1310,7 +1314,7 @@ bool UGameFlowWidget::CreateWorld(const FString& Name, int32 Seed)
 
 bool UGameFlowWidget::RemoveWorld(const FString& WorldId)
 {
-    if (!FFlowSaveSystem::DeleteWorld(WorldId)) return false;
+    if (!FFlowSaveSystem::DeleteWorld(WorldId)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::RemoveWorld", false, "FFlowSaveSystem_DeleteWorld_WorldId", TEXT("")); return false; }
     RefreshWorldList();
     return true;
 }
@@ -1318,13 +1322,13 @@ bool UGameFlowWidget::RemoveWorld(const FString& WorldId)
 void UGameFlowWidget::EnterWorld(const FString& WorldId)
 {
     UStyleAGrandTransitionSubsystem* Tr = UStyleAGrandTransitionSubsystem::Get(this);
-    if (Tr && Tr->IsActive()) return;   // 大轉場進行中：忽略重複進入
+    if (Tr && Tr->IsActive()) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::EnterWorld", false, "Tr_Tr_IsActive", TEXT("")); return; }
     const FWorldSaveInfo* Found = CachedWorlds.FindByPredicate(
         [&WorldId](const FWorldSaveInfo& I){ return I.Id == WorldId; });
-    if (!Found) return;
+    if (!Found) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::EnterWorld", false, "Found", TEXT("")); return; }
 
     FWorldSaveData Meta;
-    if (!FFlowSaveSystem::LoadWorldMeta(Found->WorldDir, Meta)) return;
+    if (!FFlowSaveSystem::LoadWorldMeta(Found->WorldDir, Meta)) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::EnterWorld", false, "FFlowSaveSystem_LoadWorldMeta_Found_WorldDir_Meta", TEXT("")); return; }
     Meta.WorldDir = Found->WorldDir;
 
     // Godot GameFlowUI.cs:379 — 進入世界時更新最後遊玩時間並落地存檔
@@ -1348,14 +1352,15 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
         Tr->Play(EGrandVariant::Creator, [Weak, Info]() { if (UGameFlowWidget* S = Weak.Get()) S->OnEnterGame(Info); },
             [WeakWorld, Frames, WaitStart]()
             {
-                if (FPlatformTime::Seconds() - WaitStart > 45.0) return true;   // 保險：世界載入再慢，最多遮 45 秒（2027-01-01 使用者卡死在轉場畫面）
+                if (FPlatformTime::Seconds() - WaitStart > 45.0) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::EnterWorld", false, "FPlatformTime_Seconds_WaitStart_45_0", TEXT("")); return true; }
                 const int32 F = ++(*Frames);
                 UWorld* W = WeakWorld.Get();
                 AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
                 if (F % 60 == 0) SC_DIAG(GrandTransDiag, Info, TEXT("等世界 ready：commit 後 %d 幀 世界物件=%d 腳下地形就緒=%d"), F, VW ? 1 : 0, (VW && VW->IsTerrainReady()) ? 1 : 0);
-                if (!VW) return F >= 300;   // 開局後找不到世界物件：不無限鎖住畫面
+                if (!VW) { SC_DECISION_CHANGE(UiExit, "UGameFlowWidget::EnterWorld", false, "VW", TEXT("")); return F >= 300; }
                 return F >= 5 && VW->IsTerrainReady();
             });
+        SC_EXIT(UiExit, "UGameFlowWidget::EnterWorld", "Tr");
         return;
     }
     OnEnterGame(*Found);

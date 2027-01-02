@@ -1,4 +1,5 @@
 #include "AMobSpawnController.h"
+#include "DiagLog.h"
 #include "AEnemyManager.h"
 #include "AEnemy.h"
 #include "AVoxelWorldActor.h"
@@ -37,9 +38,9 @@ void AMobSpawnController::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
-    if (!CachedEnemyMgr) return;
+    if (!CachedEnemyMgr) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::Tick", false, "CachedEnemyMgr", TEXT("")); return; }
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC || !PC->GetPawn()) return;
+    if (!PC || !PC->GetPawn()) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::Tick", false, "PC_PC_GetPawn", TEXT("")); return; }
 
     FVector PawnLoc = PC->GetPawn()->GetActorLocation();
     const int32 WorldH = CachedVoxelWorld ? CachedVoxelWorld->WorldHeight : WorldScale::DefaultWorldHeight;
@@ -48,13 +49,13 @@ void AMobSpawnController::Tick(float DeltaTime)
     HandleDespawns(PlayerPos, DeltaTime);
 
     SpawnTimer -= DeltaTime * FMath::Max(0.01f, SpawnRateMultiplier);
-    if (SpawnTimer > 0.f) return;
+    if (SpawnTimer > 0.f) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::Tick", false, "SpawnTimer_0_f", TEXT("")); return; }
     SpawnTimer = BaseInterval / FMath::Max(0.01f, SpawnRateMultiplier);
 
-    if (CachedEnemyMgr->GetDynamicActiveCount() >= MaxCommonActive) return;
+    if (CachedEnemyMgr->GetDynamicActiveCount() >= MaxCommonActive) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::Tick", false, "CachedEnemyMgr_GetDynamicActiveCount_MaxCommonActive", TEXT("")); return; }
 
     const FMobTableEntry* Entry = PickEntry();
-    if (!Entry) return;
+    if (!Entry) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::Tick", false, "Entry", TEXT("")); return; }
 
     FGridPos SpawnPos;
     if (TryFindSpawnPos(PlayerPos, *Entry, SpawnPos))
@@ -65,8 +66,8 @@ void AMobSpawnController::HandleDespawns(const FGridPos& PlayerPos, float DeltaT
 {
     for (AEnemy* E : CachedEnemyMgr->GetEnemies())
     {
-        if (!IsValid(E) || !E->IsAlive()) continue;
-        if (E->Category != ESpawnCategory::Common && E->Category != ESpawnCategory::Area) continue;
+        if (!IsValid(E) || !E->IsAlive()) { SC_EXIT(AiExit, "AMobSpawnController::HandleDespawns", "IsValid_E_E_IsAlive"); continue; }
+        if (E->Category != ESpawnCategory::Common && E->Category != ESpawnCategory::Area) { SC_EXIT(AiExit, "AMobSpawnController::HandleDespawns", "E_Category_ESpawnCategory_Common_E_Category_ESpawnCatego"); continue; }
 
         float D = HorizDist(E->GridPosition, PlayerPos);
         bool bHardDespawn = D > DespawnHardDist;
@@ -86,14 +87,14 @@ const FMobTableEntry* AMobSpawnController::PickEntry() const
         if (E.Category == ESpawnCategory::Common || E.Category == ESpawnCategory::Area)
             Total += E.Weight;
 
-    if (Total <= 0.f) return nullptr;
+    if (Total <= 0.f) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::PickEntry", false, "Total_0_f", TEXT("")); return nullptr; }
 
     float Roll = FMath::FRand() * Total;
     for (const FMobTableEntry& E : MobTable)
     {
-        if (E.Category != ESpawnCategory::Common && E.Category != ESpawnCategory::Area) continue;
+        if (E.Category != ESpawnCategory::Common && E.Category != ESpawnCategory::Area) { SC_EXIT(AiExit, "AMobSpawnController::PickEntry", "E_Category_ESpawnCategory_Common_E_Category_ESpawnCatego"); continue; }
         Roll -= E.Weight;
-        if (Roll <= 0.f) return &E;
+        if (Roll <= 0.f) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::PickEntry", false, "Roll_0_f", TEXT("")); return &E; }
     }
     return MobTable.Num() > 0 ? &MobTable.Last() : nullptr;
 }
@@ -101,9 +102,9 @@ const FMobTableEntry* AMobSpawnController::PickEntry() const
 bool AMobSpawnController::TryFindSpawnPos(const FGridPos& Player,
                                           const FMobTableEntry& Entry, FGridPos& OutPos) const
 {
-    if (!CachedVoxelWorld) return false;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::TryFindSpawnPos", false, "CachedVoxelWorld", TEXT("")); return false; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return false;
+    if (!TW) { SC_DECISION_CHANGE(AiExit, "AMobSpawnController::TryFindSpawnPos", false, "TW", TEXT("")); return false; }
 
     const int32 W = TW->Width, H = TW->Height, D = TW->Depth;
 
@@ -126,7 +127,7 @@ bool AMobSpawnController::TryFindSpawnPos(const FGridPos& Player,
             int64 ADX = TX - Entry.AreaCenter.X;
             int64 ADZ = TZ - Entry.AreaCenter.Z;
             if (ADX * ADX + ADZ * ADZ > (int64)Entry.AreaRadius * Entry.AreaRadius)
-                continue;
+                { SC_EXIT(AiExit, "AMobSpawnController::TryFindSpawnPos", "ADX_ADX_ADZ_ADZ_int64_Entry_AreaRadius_Entry_AreaRadius"); continue; }
         }
 
         // 2026-06-22 修復（對應 Godot MobSpawnController.cs:124 GetTerrainY?.Invoke(tx,tz)
@@ -141,7 +142,7 @@ bool AMobSpawnController::TryFindSpawnPos(const FGridPos& Player,
         // （MapGenerator3D.cpp:31-42，只用 WorldSeed+WorldH 算 FastNoiseLite，不查 tile），
         // 改用它就能在生成點 chunk 還沒載入時也正確算出地表高度。
         int32 SurfaceY = CachedVoxelWorld->GetMapGenerator().GetHeightAt(TX, TZ);
-        if (SurfaceY <= 0 || SurfaceY >= H - 1) continue;
+        if (SurfaceY <= 0 || SurfaceY >= H - 1) { SC_EXIT(AiExit, "AMobSpawnController::TryFindSpawnPos", "SurfaceY_0_SurfaceY_H_1"); continue; }
 
         // 確保生成點所在 chunk 真的有地形資料（不是只建立空 chunk）——對應 Godot
         // EnsureChunkSync()（同步生成或讀檔），這裡用「排程背景生成＋忙等套用」模擬同步：

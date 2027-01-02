@@ -81,13 +81,13 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
         for (const FStructurePlacement& P : Planner->PlacementsNear(CX, CZ, PatchTiles * 3 / 4))
         {
             const int32 DI = Planner->FindDefIndex(P.DefId);
-            if (DI < 0) continue;
+            if (DI < 0) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "DI_0"); continue; }
             const FStructureDef& Def = Planner->GetDefs()[DI];
-            if (!Def.bDrawInFarView) continue;
+            if (!Def.bDrawInFarView) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "Def_bDrawInFarView"); continue; }
             const bool bSky = (Def.Layer == EStructureLayer::Sky);
-            if (!bSky && Def.Layer != EStructureLayer::Surface) continue;
+            if (!bSky && Def.Layer != EStructureLayer::Surface) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "bSky_Def_Layer_EStructureLayer_Surface"); continue; }
             const FStructureTemplate* Tmpl = FStructureTemplateRegistry::Find(Def.TemplateId);
-            if (!Tmpl) continue;
+            if (!Tmpl) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "Tmpl"); continue; }
             const double T0 = FPlatformTime::Seconds();
             const TSharedPtr<const FFarStructShape> Shape = StructCache ? StructCache->Find(P.StructureId) : nullptr;
             const int32 yLo = FMath::Max(0, P.Center.Y - P.HalfHeight - 1), yHi = P.Center.Y + P.HalfHeight + 1;
@@ -98,10 +98,10 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
             for (int32 cz = 0; cz < N; ++cz)
             {
                 const int32 WX = X0 + cx * StepTiles + StepTiles / 2, WZ = Z0 + cz * StepTiles + StepTiles / 2;
-                if (FMath::Abs(WX - P.Center.X) > P.Radius + Margin || FMath::Abs(WZ - P.Center.Z) > P.Radius + Margin) continue;
+                if (FMath::Abs(WX - P.Center.X) > P.Radius + Margin || FMath::Abs(WZ - P.Center.Z) > P.Radius + Margin) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "FMath_Abs_WX_P_Center_X_P_Radius_Margin_FMath_Abs_WZ_P_C"); continue; }
                 FCol& C = Cols[CI(cx, cz)];
-                if (!bSky && C.TopMat == (uint8)EMaterialType::Water_Still) continue;   // 海面不畫陸地結構
-                if (bSky && C.IsleBottom < 0) continue;                                   // 沒有島就沒有島上結構
+                if (!bSky && C.TopMat == (uint8)EMaterialType::Water_Still) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "bSky_C_TopMat_uint8_EMaterialType_Water_Still"); continue; }
+                if (bSky && C.IsleBottom < 0) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "bSky_C_IsleBottom_0"); continue; }
                 int32 TopY = INT_MIN; uint8 TopM = 0;
                 // A：模板取樣（由高往低找第一個非空氣、非水的格）
                 auto SampleA = [&](int32& OutY, uint8& OutM)
@@ -116,7 +116,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                         EMaterialType Out = Orig;
                         EMaterialType Res = Orig;
                         if (EvalStructureCell(*Tmpl, P, WX, y, WZ, Orig, (uint32)Seed, Out)) Res = Out;
-                        if (Res != EMaterialType::Air && !FMaterialRegistry::IsWater(Res)) { OutY = y; OutM = (uint8)Res; break; }
+                        if (Res != EMaterialType::Air && !FMaterialRegistry::IsWater(Res)) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "Res_EMaterialType_Air_FMaterialRegistry_IsWater_Res"); OutY = y; OutM = (uint8)Res; break; }
                     }
                 };
                 if (Shape.IsValid())
@@ -137,7 +137,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                 {
                     SampleA(TopY, TopM);
                 }
-                if (TopY == INT_MIN) { ++NoSolid; continue; }
+                if (TopY == INT_MIN) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "TopY_INT_MIN"); ++NoSolid; continue; }
                 ++Covered; MinTop = FMath::Min(MinTop, TopY); MaxTop = FMath::Max(MaxTop, TopY); MatHist.FindOrAdd(TopM)++;
                 if (bSky) { C.IsleTop = FMath::Min(C.IsleTop, TopY); C.IsleTopMat = TopM; }
                 else
@@ -199,7 +199,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
         for (const FN& Nb : Ns)
         {
             const FCol& O = Cols[CI(cx + Nb.dx, cz + Nb.dz)];
-            if (O.Top <= C.Top) continue;
+            if (O.Top <= C.Top) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "O_Top_C_Top"); continue; }
             const float yA = (float)C.Top, yB = (float)O.Top;
             if (Nb.dx != 0)   // 法線沿 X：d=0，u=Y，v=Z
                 Emit(0, Nb.dx, Nb.dx > 0 ? x1 : x0, yA, yB, z0, z1, C.WallMat);
@@ -215,7 +215,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
             for (const FN& Nb : Ns)
             {
                 const FCol& O = Cols[CI(cx + Nb.dx, cz + Nb.dz)];
-                if (O.IsleBottom >= 0) continue;
+                if (O.IsleBottom >= 0) { SC_EXIT(VoxelExit, "FFarTerrainMesher::BuildPatch", "O_IsleBottom_0"); continue; }
                 if (Nb.dx != 0) Emit(0, Nb.dx, Nb.dx > 0 ? x1 : x0, (float)C.IsleTop, (float)(C.IsleBottom + 1), z0, z1, (uint8)EMaterialType::Stone_Cobble);
                 else            Emit(2, Nb.dz, Nb.dz > 0 ? z1 : z0, x0, x1, (float)C.IsleTop, (float)(C.IsleBottom + 1), (uint8)EMaterialType::Stone_Cobble);
             }
@@ -255,7 +255,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
 TSharedPtr<const FFarStructShape> FFarStructCache::Find(FName Id) const
 {
     FScopeLock Lock(&Mutex);
-    if (const TSharedPtr<const FFarStructShape>* P = Map.Find(Id)) return *P;
+    if (const TSharedPtr<const FFarStructShape>* P = Map.Find(Id)) { SC_EXIT(VoxelExit, "FFarStructCache::Find", "const_TSharedPtr_const_FFarStructShape_P_Map_Find_Id"); return *P; }
     return nullptr;
 }
 void FFarStructCache::Add(FName Id, TSharedPtr<const FFarStructShape> Shape)
@@ -274,10 +274,10 @@ FString FFarStructCache::DiskPath(int32 Seed, const FStructurePlacement& P)
 bool FFarStructCache::LoadFromDisk(int32 Seed, const FStructurePlacement& P, FFarStructShape& Out)
 {
     TArray<uint8> Bytes;
-    if (!FFileHelper::LoadFileToArray(Bytes, *DiskPath(Seed, P)) || Bytes.Num() < 8) return false;
+    if (!FFileHelper::LoadFileToArray(Bytes, *DiskPath(Seed, P)) || Bytes.Num() < 8) { SC_EXIT(VoxelExit, "FFarStructCache::LoadFromDisk", "FFileHelper_LoadFileToArray_Bytes_DiskPath_Seed_P_Bytes_"); return false; }
     FMemoryReader Ar(Bytes);
     int32 Magic = 0, Count = 0; Ar << Magic << Count;
-    if (Magic != 0x46415231 || Count < 0 || Bytes.Num() != 8 + Count * 12) return false;
+    if (Magic != 0x46415231 || Count < 0 || Bytes.Num() != 8 + Count * 12) { SC_EXIT(VoxelExit, "FFarStructCache::LoadFromDisk", "Magic_0x46415231_Count_0_Bytes_Num_8_Count_12"); return false; }
     for (int32 i = 0; i < Count; ++i) { int32 WX, WZ, Top; Ar << WX << WZ << Top; FFarStructCell C; C.Top = Top & 0xFFFFFF; C.Mat = (uint8)(Top >> 24); if (Top & 0x800000) C.Top |= 0xFF000000; Out.Cells.Add(FFarStructShape::Key(WX, WZ), C); }
     return true;
 }
@@ -300,7 +300,7 @@ TSharedPtr<FFarStructShape> FFarStructCache::GenerateExact(const FStructurePlace
     double* OutChunkMs, int32* OutChunks)
 {
     TSharedPtr<FFarStructShape> Shape = MakeShared<FFarStructShape>();
-    if (LoadFromDisk(Seed, P, *Shape)) { if (OutChunks) *OutChunks = -1; return Shape; }
+    if (LoadFromDisk(Seed, P, *Shape)) { SC_EXIT(VoxelExit, "FFarStructCache::GenerateExact", "LoadFromDisk_Seed_P_Shape"); if (OutChunks) *OutChunks = -1; return Shape; }
     const int32 S = WorldScale::ChunkSize;
     auto FD = [](int32 A, int32 B) { return A / B - ((A % B != 0) && ((A ^ B) < 0) ? 1 : 0); };
     const int32 Margin = (int32)(16 * StructureScale::Linear) + 8;
@@ -323,15 +323,15 @@ TSharedPtr<FFarStructShape> FFarStructCache::GenerateExact(const FStructurePlace
         for (int32 kx = FD(FMath::Max(xLo, ccx * S), StepTiles); kx <= FD(FMath::Min(xHi, ccx * S + S - 1), StepTiles); ++kx)
         {
             const int32 WX = kx * StepTiles + StepTiles / 2, WZ = kz * StepTiles + StepTiles / 2;
-            if (WX < FMath::Max(xLo, ccx * S) || WX > FMath::Min(xHi, ccx * S + S - 1) || WZ < FMath::Max(zLo, ccz * S) || WZ > FMath::Min(zHi, ccz * S + S - 1)) continue;
+            if (WX < FMath::Max(xLo, ccx * S) || WX > FMath::Min(xHi, ccx * S + S - 1) || WZ < FMath::Max(zLo, ccz * S) || WZ > FMath::Min(zHi, ccz * S + S - 1)) { SC_EXIT(VoxelExit, "FFarStructCache::GenerateExact", "WX_FMath_Max_xLo_ccx_S_WX_FMath_Min_xHi_ccx_S_S_1_WZ_FMa"); continue; }
             const int32 lx = WX - ccx * S, lz = WZ - ccz * S;
             for (int32 y = yLo; y <= yHi; ++y)
             {
                 const int32 cy = FD(y, S);
                 const TArray<FTileCell>& Cells = Col[cy - cyMin];
-                if (Cells.Num() != S * S * S) continue;
+                if (Cells.Num() != S * S * S) { SC_EXIT(VoxelExit, "FFarStructCache::GenerateExact", "Cells_Num_S_S_S"); continue; }
                 const EMaterialType M = (EMaterialType)Cells[lz * S * S + (y - cy * S) * S + lx].MaterialID;
-                if (M != EMaterialType::Air && !FMaterialRegistry::IsWater(M)) { FFarStructCell C; C.Top = y; C.Mat = (uint8)M; Shape->Cells.Add(FFarStructShape::Key(WX, WZ), C); break; }
+                if (M != EMaterialType::Air && !FMaterialRegistry::IsWater(M)) { SC_EXIT(VoxelExit, "FFarStructCache::GenerateExact", "M_EMaterialType_Air_FMaterialRegistry_IsWater_M"); FFarStructCell C; C.Top = y; C.Mat = (uint8)M; Shape->Cells.Add(FFarStructShape::Key(WX, WZ), C); break; }
             }
         }
     }

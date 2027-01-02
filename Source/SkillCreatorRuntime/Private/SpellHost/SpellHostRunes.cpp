@@ -3,6 +3,7 @@
 // 同時補上符文需要的注入點：自己的實體 Id、依 Id 取任何存活實體（含自己與友方）、「任意」的候選實體清單、投射物數量。
 // 世界觀相關的內容（狀態、元素、材質、實體種類、武器類別）一律以 Id 字串比對資料，不寫死名稱。
 #include "SpellHostRunes.h"
+#include "DiagLog.h"
 #include "SpellHost.h"
 #include "ICombatant.h"
 #include "IElementalTarget.h"
@@ -48,9 +49,9 @@ namespace
     ICombatant* ById(const FSpellHostEnv& Env, int32 Id)
     {
         UCombatantRegistrySubsystem* Reg = RegOf(Env);
-        if (!Reg || Id < 0) return nullptr;
+        if (!Reg || Id < 0) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Reg_Id_0", TEXT("")); return nullptr; }
         for (ICombatant* E : Reg->GetAllAlive())
-            if (E->AsElementalTarget()->GetEntityId() == Id) return E;
+            if (E->AsElementalTarget()->GetEntityId() == Id) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "E_AsElementalTarget_GetEntityId_Id", TEXT("")); return E; }
         return nullptr;
     }
     int32 IdOf(ICombatant* C) { return C ? C->AsElementalTarget()->GetEntityId() : -1; }
@@ -68,7 +69,7 @@ namespace
     {
         ISpellCasterHost* Host = Env.GetHost();
         UCombatantRegistrySubsystem* Reg = RegOf(Env);
-        if (!Host || !Reg || !Host->HostActor()) return FRuneValue::Ent(-1);
+        if (!Host || !Reg || !Host->HostActor()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_Reg_Host_HostActor", TEXT("")); return FRuneValue::Ent(-1); }
         const FVector O = Host->HostActor()->GetActorLocation();
         const FVector Dir = Host->HostAimDir().GetSafeNormal();
         const double MaxCm = WorldScale::GeCm(Q.Num1 > 0.f ? Q.Num1 : 30.f);
@@ -76,10 +77,10 @@ namespace
         for (ICombatant* E : Reg->GetAllHostileTo(Host->HostCombatant()))
         {
             AActor* A = E->AsActor();
-            if (!A) continue;
+            if (!A) { SC_EXIT(SpellExit, "檔案", "A"); continue; }
             const FVector To = A->GetActorLocation() - O;
             const double T = FVector::DotProduct(To, Dir);
-            if (T < 0.0 || T > MaxCm) continue;
+            if (T < 0.0 || T > MaxCm) { SC_EXIT(SpellExit, "檔案", "T_0_0_T_MaxCm"); continue; }
             const double Perp = (To - Dir * T).Size();
             if (Perp < BestPerp) { BestPerp = Perp; Best = E; }
         }
@@ -93,7 +94,7 @@ namespace
         UCombatantRegistrySubsystem* Reg = RegOf(Env);
         const ASkillCreatorCharacter* P = Host ? Cast<ASkillCreatorCharacter>(Host->HostActor()) : nullptr;
         AEnemy* T = P ? P->LockedTarget.Get() : nullptr;
-        if (!T || !T->IsAlive() || !Reg) return FRuneValue::Ent(-1);
+        if (!T || !T->IsAlive() || !Reg) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "T_T_IsAlive_Reg", TEXT("")); return FRuneValue::Ent(-1); }
         return EntityValue(Reg->FindByActor(T));
     }
 
@@ -102,14 +103,14 @@ namespace
     {
         ISpellCasterHost* Host = Env.GetHost();
         UCombatantRegistrySubsystem* Reg = RegOf(Env);
-        if (!Host || !Host->HostActor() || !Reg) return FRuneValue::Ent(-1);
+        if (!Host || !Host->HostActor() || !Reg) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_Host_HostActor_Reg", TEXT("")); return FRuneValue::Ent(-1); }
         const uint32 SelfKey = Host->HostActor()->GetUniqueID();
         const TArray<Activity::FEvent> Recent = Activity::FEntityActionLog::Get().Recent(64);
         for (int32 i = Recent.Num() - 1; i >= 0; --i)
         {
-            if (Recent[i].TargetKey != SelfKey || Recent[i].Category != FName(TEXT("attack"))) continue;
+            if (Recent[i].TargetKey != SelfKey || Recent[i].Category != FName(TEXT("attack"))) { SC_EXIT(SpellExit, "檔案", "Recent_i_TargetKey_SelfKey_Recent_i_Category_FName_TEXT_"); continue; }
             for (ICombatant* E : Reg->GetAllAlive())
-                if (E->AsActor() && E->AsActor()->GetUniqueID() == Recent[i].EntityKey) return EntityValue(E);
+                if (E->AsActor() && E->AsActor()->GetUniqueID() == Recent[i].EntityKey) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "E_AsActor_E_AsActor_GetUniqueID_Recent_i_EntityKey", TEXT("")); return EntityValue(E); }
         }
         return FRuneValue::Ent(-1);
     }
@@ -120,7 +121,7 @@ namespace
                                              FName(TEXT("excitement")), FName(TEXT("fear")), FName(TEXT("anger")), FName(TEXT("apathy")) };   // 喜厭樂哀興懼怒漠
         ISpellCasterHost* Host = Env.GetHost();
         const int32 Idx = Order.IndexOfByKey(Q.Arg1);
-        if (!Host || !Host->HostActor() || Idx == INDEX_NONE) return FRuneValue::Num(0.0);
+        if (!Host || !Host->HostActor() || Idx == INDEX_NONE) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_Host_HostActor_Idx_INDEX_NONE", TEXT("")); return FRuneValue::Num(0.0); }
         const UEmotionComponent* Em = Host->HostActor()->FindComponentByClass<UEmotionComponent>();
         return FRuneValue::Num(Em ? Em->GetModel().P[Idx] : 0.f);   // 只讀施法者自己的情緒
     }
@@ -137,7 +138,7 @@ namespace
         ICombatant* C = ById(Env, Q.EntityId);
         AActor* A = C ? C->AsActor() : nullptr;
         UWorld* W = Env.World.Get();
-        if (!A || !W) return FRuneValue::Num(0.0);
+        if (!A || !W) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "A_W", TEXT("")); return FRuneValue::Num(0.0); }
         float HalfH = 0.f;
         if (const ACharacter* Ch = Cast<ACharacter>(A)) if (Ch->GetCapsuleComponent()) HalfH = Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
         const FVector Feet = A->GetActorLocation() - FVector(0, 0, HalfH);
@@ -145,7 +146,7 @@ namespace
         FHitResult Hit;
         FCollisionQueryParams P(SCENE_QUERY_STAT(RuneHeight), false, A);
         if (W->LineTraceSingleByChannel(Hit, Feet, Feet - FVector(0, 0, MaxCm), ECC_WorldStatic, P))
-            return FRuneValue::Num(Hit.Distance / 100.0);
+            { SC_EXIT(SpellExit, "檔案", "W_LineTraceSingleByChannel_Hit_Feet_Feet_FVector_0_0_Max"); return FRuneValue::Num(Hit.Distance / 100.0); }
         return FRuneValue::Num(64.0);
     }
 
@@ -154,7 +155,7 @@ namespace
     {
         ISpellCasterHost* Host = Env.GetHost();
         UWorld* W = Env.World.Get();
-        if (!Host || !Host->HostActor() || !W) return FRuneValue::Vec(FVector::ZeroVector);
+        if (!Host || !Host->HostActor() || !W) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_Host_HostActor_W", TEXT("")); return FRuneValue::Vec(FVector::ZeroVector); }
         const FVector Start = Host->HostActor()->GetActorLocation();
         const FVector Dir = Host->HostAimDir().GetSafeNormal();
         const FVector End = Start + Dir * WorldScale::GeCm(Q.Num1 > 0.f ? Q.Num1 : 30.f);
@@ -173,7 +174,7 @@ namespace
         UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
         ISpellCasterHost* Host = Env.GetHost();
         OutSub = GI ? GI->GetSubsystem<UCombatStateSubsystem>() : nullptr;
-        if (!OutSub || !Host) return nullptr;
+        if (!OutSub || !Host) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "OutSub_Host", TEXT("")); return nullptr; }
         const IElementalTarget* T = Host->HostCombatant().AsElementalTarget();
         return T ? OutSub->FindCombo(T->GetEntityId()) : nullptr;
     }
@@ -208,18 +209,18 @@ namespace
     FRuneValue DepthBandIs(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UUndergroundSubsystem* US = UndergroundOf(Env);
-        if (!US) return FRuneValue::Bool(false);
-        if (Q.Arg1.IsNone()) return FRuneValue::Bool(US->IsUnderground());
-        if (Q.Arg1 == FName(TEXT("surface"))) return FRuneValue::Bool(!US->IsUnderground());
+        if (!US) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "US", TEXT("")); return FRuneValue::Bool(false); }
+        if (Q.Arg1.IsNone()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_IsNone", TEXT("")); return FRuneValue::Bool(US->IsUnderground()); }
+        if (Q.Arg1 == FName(TEXT("surface"))) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_FName_TEXT_surface", TEXT("")); return FRuneValue::Bool(!US->IsUnderground()); }
         return FRuneValue::Bool(US->IsUnderground() && (US->GetBandId() == Q.Arg1 || US->BandHasTag(Q.Arg1)));
     }
     FRuneValue DepthValue(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UUndergroundSubsystem* US = UndergroundOf(Env);
-        if (!US) return FRuneValue();
+        if (!US) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "US", TEXT("")); return FRuneValue(); }
         const FString K = Q.Arg1.ToString();
-        if (K == TEXT("fraction")) return FRuneValue::Num(US->GetFraction());
-        if (K == TEXT("blend"))    return FRuneValue::Num(US->GetUndergroundBlend());
+        if (K == TEXT("fraction")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_fraction", TEXT("")); return FRuneValue::Num(US->GetFraction()); }
+        if (K == TEXT("blend")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_blend", TEXT("")); return FRuneValue::Num(US->GetUndergroundBlend()); }
         return FRuneValue::Num(US->GetDepthUnits());
     }
 
@@ -232,13 +233,13 @@ namespace
     FRuneValue WeatherIs(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UWeatherSubsystem* WS = WeatherOf(Env);
-        if (!WS) return FRuneValue::Bool(false);
+        if (!WS) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "WS", TEXT("")); return FRuneValue::Bool(false); }
         const Weather::FSample& S = WS->GetCurrent();
-        if (Q.Arg1.IsNone()) return FRuneValue::Bool(S.EventIdx >= 0 && S.EventIntensity > 0.1f);
+        if (Q.Arg1.IsNone()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_IsNone", TEXT("")); return FRuneValue::Bool(S.EventIdx >= 0 && S.EventIntensity > 0.1f); }
         const std::string Key(TCHAR_TO_UTF8(*Q.Arg1.ToString()));
         auto Match = [&](int Idx, bool bNeedIntensity) -> bool
         {
-            if (Idx < 0) return false;
+            if (Idx < 0) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Idx_0", TEXT("")); return false; }
             const Weather::FWeatherDef& D = WS->GetTable().Defs[size_t(Idx)];
             return (D.Id == Key || D.HasTag(Key)) && (!bNeedIntensity || S.EventIntensity > 0.1f);
         };
@@ -247,18 +248,18 @@ namespace
     FRuneValue WeatherValue(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UWeatherSubsystem* WS = WeatherOf(Env);
-        if (!WS) return FRuneValue();
+        if (!WS) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "WS", TEXT("")); return FRuneValue(); }
         const Weather::FSample& S = WS->GetCurrent();
         const FString K = Q.Arg1.ToString();
-        if (K == TEXT("temperature")) return FRuneValue::Num(S.TemperatureC);
-        if (K == TEXT("wind_speed"))  return FRuneValue::Num(S.WindSpeed);
-        if (K == TEXT("wind_dir"))    return FRuneValue::Num(S.WindDirDeg);
-        if (K == TEXT("humidity"))    return FRuneValue::Num(S.Humidity);
-        if (K == TEXT("uv"))          return FRuneValue::Num(S.UvIndex);
-        if (K == TEXT("aqi"))         return FRuneValue::Num(S.Aqi);
-        if (K == TEXT("rain_chance")) return FRuneValue::Num(S.RainChancePct);
-        if (K == TEXT("intensity"))   return FRuneValue::Num(S.EventIntensity);
-        if (K == TEXT("visibility"))  return FRuneValue::Num(S.Visibility);
+        if (K == TEXT("temperature")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_temperature", TEXT("")); return FRuneValue::Num(S.TemperatureC); }
+        if (K == TEXT("wind_speed")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_wind_speed", TEXT("")); return FRuneValue::Num(S.WindSpeed); }
+        if (K == TEXT("wind_dir")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_wind_dir", TEXT("")); return FRuneValue::Num(S.WindDirDeg); }
+        if (K == TEXT("humidity")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_humidity", TEXT("")); return FRuneValue::Num(S.Humidity); }
+        if (K == TEXT("uv")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_uv", TEXT("")); return FRuneValue::Num(S.UvIndex); }
+        if (K == TEXT("aqi")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_aqi", TEXT("")); return FRuneValue::Num(S.Aqi); }
+        if (K == TEXT("rain_chance")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_rain_chance", TEXT("")); return FRuneValue::Num(S.RainChancePct); }
+        if (K == TEXT("intensity")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_intensity", TEXT("")); return FRuneValue::Num(S.EventIntensity); }
+        if (K == TEXT("visibility")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "K_TEXT_visibility", TEXT("")); return FRuneValue::Num(S.Visibility); }
         return FRuneValue();
     }
 
@@ -273,8 +274,8 @@ namespace
     FRuneValue GameTime(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UGameClockSubsystem* Clock = ClockOf(Env);
-        if (!Clock) return FRuneValue();
-        if (Q.Arg1 == TEXT("day")) return FRuneValue::Num((double)(Clock->TotalTicks / UGameClockSubsystem::TicksPerDay) + 1.0);
+        if (!Clock) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Clock", TEXT("")); return FRuneValue(); }
+        if (Q.Arg1 == TEXT("day")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_TEXT_day", TEXT("")); return FRuneValue::Num((double)(Clock->TotalTicks / UGameClockSubsystem::TicksPerDay) + 1.0); }
         return FRuneValue::Num((double)(Clock->TotalTicks % UGameClockSubsystem::TicksPerDay) / (double)UGameClockSubsystem::TicksPerHour);
     }
 
@@ -283,16 +284,16 @@ namespace
         if (Q.Arg1 == TEXT("day") || Q.Arg1 == TEXT("night"))
         {
             const UGameClockSubsystem* Clock = ClockOf(Env);
-            if (!Clock) return FRuneValue::Bool(false);
+            if (!Clock) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Clock", TEXT("")); return FRuneValue::Bool(false); }
             return FRuneValue::Bool(Q.Arg1 == TEXT("day") ? Clock->IsDay() : !Clock->IsDay());
         }
         ICombatant* C = ById(Env, Q.EntityId);
         const ACharacter* Ch = C ? Cast<ACharacter>(C->AsActor()) : nullptr;
-        if (!Ch || !Ch->GetCharacterMovement()) return FRuneValue::Bool(false);   
+        if (!Ch || !Ch->GetCharacterMovement()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Ch_Ch_GetCharacterMovement", TEXT("")); return FRuneValue::Bool(false); }
         const UCharacterMovementComponent* M = Ch->GetCharacterMovement();
-        if (Q.Arg1 == TEXT("air"))    return FRuneValue::Bool(M->IsFalling());
-        if (Q.Arg1 == TEXT("ground")) return FRuneValue::Bool(M->IsMovingOnGround());
-        if (Q.Arg1 == TEXT("water"))  return FRuneValue::Bool(M->IsSwimming());
+        if (Q.Arg1 == TEXT("air")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_TEXT_air", TEXT("")); return FRuneValue::Bool(M->IsFalling()); }
+        if (Q.Arg1 == TEXT("ground")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_TEXT_ground", TEXT("")); return FRuneValue::Bool(M->IsMovingOnGround()); }
+        if (Q.Arg1 == TEXT("water")) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Q_Arg1_TEXT_water", TEXT("")); return FRuneValue::Bool(M->IsSwimming()); }
         return FRuneValue::Bool(false);
     }
 
@@ -315,23 +316,23 @@ namespace
     {
         ISpellCasterHost* Host = Env.GetHost();
         ICombatant* C = ById(Env, Q.EntityId);
-        if (!Host || !C || C != &Host->HostCombatant()) return nullptr;
+        if (!Host || !C || C != &Host->HostCombatant()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_C_C_Host_HostCombatant", TEXT("")); return nullptr; }
         return Host->HostInventory();
     }
     FRuneValue Weapon(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UInventoryComponent* Inv = InvOf(Q, Env);
-        if (!Inv) return FRuneValue::Bool(false);
+        if (!Inv) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Inv", TEXT("")); return FRuneValue::Bool(false); }
         const FItemStack Held = Inv->GetActiveItem();
-        if (Held.IsEmpty()) return FRuneValue::Bool(false);
+        if (Held.IsEmpty()) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Held_IsEmpty", TEXT("")); return FRuneValue::Bool(false); }
         for (const EWeaponCategory Cat : FItemRegistry::Get(Held.ItemId).WeaponCategories)
-            if (Grip::ClassIdOf(Cat) == Q.Arg1) return FRuneValue::Bool(true);   // 武器類別 Id 與握法資料表共用
+            if (Grip::ClassIdOf(Cat) == Q.Arg1) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Grip_ClassIdOf_Cat_Q_Arg1", TEXT("")); return FRuneValue::Bool(true); }
         return FRuneValue::Bool(false);
     }
     FRuneValue Item(const FRuneQuery& Q, const FSpellHostEnv& Env)
     {
         const UInventoryComponent* Inv = InvOf(Q, Env);
-        if (!Inv) return FRuneValue::Bool(false);
+        if (!Inv) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Inv", TEXT("")); return FRuneValue::Bool(false); }
         const FItemStack Held = Inv->GetActiveItem();   // 位置選項（手持／背包）先只支援手持；背包內容要核對物品欄 API（R4）
         return FRuneValue::Bool(!Held.IsEmpty() && NameEquals(StaticEnum<EItemId>(), (int64)Held.ItemId, Q.Arg1));
     }
@@ -350,7 +351,7 @@ namespace
         ICombatant* C = ById(Env, Q.EntityId);
         AActor* A = C ? C->AsActor() : nullptr;
         FTileWorld3D* TW = Env.TileWorld;
-        if (!A || !TW) return FRuneValue::Bool(false);
+        if (!A || !TW) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "A_TW", TEXT("")); return FRuneValue::Bool(false); }
         const FGridPos Pos = WorldScale::WorldToTile(A->GetActorLocation(), TW->Height);
         const EMaterialType M = TW->GetTile(Pos.X, Pos.Y + 1, Pos.Z);   // 腳下那一格（與起跳讀 JumpFactor 同一個取法）
         return FRuneValue::Bool(NameEquals(StaticEnum<EMaterialType>(), (int64)M, Q.Arg1));
@@ -359,8 +360,8 @@ namespace
     // 實體種類：Arg1 與生物大類（玩家／NPC／獸…）或勢力 Id 相符。種類清單走資料（世界觀相關，之後會調整），這裡不寫死名稱
     bool KindMatches(ICombatant* C, FName KindId)
     {
-        if (!C) return false;
-        if (NameEquals(StaticEnum<ECreatureKind>(), (int64)C->GetCreatureKind(), KindId)) return true;
+        if (!C) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "C", TEXT("")); return false; }
+        if (NameEquals(StaticEnum<ECreatureKind>(), (int64)C->GetCreatureKind(), KindId)) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "NameEquals_StaticEnum_ECreatureKind_int64_C_GetCreatureK", TEXT("")); return true; }
         return C->GetFactionId() != NAME_None && C->GetFactionId() == KindId;
     }
     FRuneValue Kind(const FRuneQuery& Q, const FSpellHostEnv& Env) { return FRuneValue::Bool(KindMatches(ById(Env, Q.EntityId), Q.Arg1)); }
@@ -370,14 +371,15 @@ namespace
     {
         ICombatant* A = ById(Env, Q.EntityId);
         ICombatant* B = ById(Env, Q.EntityId2);
-        if (!A || !B) return FRuneValue::Bool(false);
+        if (!A || !B) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "A_B", TEXT("")); return FRuneValue::Bool(false); }
         if (Q.Arg1 == TEXT("element"))
         {
             const UElementalAuraComponent* X = A->GetAuraComp(); const UElementalAuraComponent* Y = B->GetAuraComp();
+            SC_EXIT(SpellExit, "檔案", "Q_Arg1_TEXT");
             return FRuneValue::Bool(X && Y && X->NativeElement != ESkillElementType::None && X->NativeElement == Y->NativeElement);
         }
         if (Q.Arg1 == TEXT("kind"))
-            return FRuneValue::Bool(A->GetCreatureKind() == B->GetCreatureKind() || (A->GetFactionId() != NAME_None && A->GetFactionId() == B->GetFactionId()));
+            { SC_EXIT(SpellExit, "檔案", "Q_Arg1_TEXT_kind"); return FRuneValue::Bool(A->GetCreatureKind() == B->GetCreatureKind() || (A->GetFactionId() != NAME_None && A->GetFactionId() == B->GetFactionId())); }
         return FRuneValue::Bool(false);   // 武器：其他實體沒有背包資料，先不支援
     }
 
@@ -386,7 +388,7 @@ namespace
     {
         ICombatant* C = ById(Env, Q.EntityId);
         AActor* A = C ? C->AsActor() : nullptr;
-        if (!A) return FRuneValue::Bool(false);
+        if (!A) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "A", TEXT("")); return FRuneValue::Bool(false); }
         return FRuneValue::Bool(Activity::FEntityActionLog::Get().Did(A->GetUniqueID(), Q.Arg1, ActivityHooks::NowSeconds(Env.World.Get()), 0.3f));
     }
 
@@ -395,10 +397,10 @@ namespace
     {
         ISpellCasterHost* Host = Env.GetHost();
         UWorld* W = Env.World.Get();
-        if (!Host || !W || !Cast<ASkillCreatorCharacter>(Host->HostActor())) return FRuneValue::Num(0.0);
+        if (!Host || !W || !Cast<ASkillCreatorCharacter>(Host->HostActor())) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "Host_W_Cast_ASkillCreatorCharacter_Host_HostActor", TEXT("")); return FRuneValue::Num(0.0); }
         if (UGameInstance* GI = W->GetGameInstance())
             if (const UCombatStateSubsystem* Sub = GI->GetSubsystem<UCombatStateSubsystem>())
-                return FRuneValue::Num(Sub->DamageTakenThisFrame);
+                { SC_EXIT(SpellExit, "檔案", "const_UCombatStateSubsystem_Sub_GI_GetSubsystem_UCombatS"); return FRuneValue::Num(Sub->DamageTakenThisFrame); }
         return FRuneValue::Num(0.0);
     }
 
@@ -432,7 +434,7 @@ namespace
     void EnsureBuiltins()
     {
         static bool bDone = false;
-        if (bDone) return;
+        if (bDone) { SC_DECISION_CHANGE(SpellExit, "SpellHostRunes", false, "bDone", TEXT("")); return; }
         bDone = true;
         auto R = [](const TCHAR* Id, SpellHost::FRuneProviderFn Fn) { Providers().Add(FName(Id), MoveTemp(Fn)); };
         R(TEXT("rune_eye_enemy"), EyeEnemy);     R(TEXT("rune_locked"), LockedTarget);  R(TEXT("rune_attacker"), Attacker);
@@ -479,14 +481,14 @@ void SpellHost::BindRunes(FExecutionContext& Ctx, const FSpellHostEnv& Env)
         TArray<FEntityInfo> Out;
         ISpellCasterHost* Host = Env.GetHost();
         UCombatantRegistrySubsystem* Reg = RegOf(Env);
-        if (!Host || !Reg) return Out;
+        if (!Host || !Reg) { SC_DECISION_CHANGE(SpellExit, "SpellHost::BindRunes", false, "Host_Reg", TEXT("")); return Out; }
         ICombatant& Self = Host->HostCombatant();
         for (ICombatant* E : Reg->GetAllAlive())
         {
-            if (E == &Self) continue;
+            if (E == &Self) { SC_EXIT(SpellExit, "SpellHost::BindRunes", "E_Self"); continue; }
             const bool bHostile = Self.IsHostileTo(*E);
-            if (Filter == 1 && bHostile) continue;
-            if (Filter == 2 && !bHostile) continue;
+            if (Filter == 1 && bHostile) { SC_EXIT(SpellExit, "SpellHost::BindRunes", "Filter_1_bHostile"); continue; }
+            if (Filter == 2 && !bHostile) { SC_EXIT(SpellExit, "SpellHost::BindRunes", "Filter_2_bHostile"); continue; }
             Out.Add({ E->AsElementalTarget()->GetEntityId(), SpellHost::GridToVec(E->GetPosition()), E->GetHp(), E->GetMaxHp(), E->GetEntityMp(), E->GetEntityMaxMp() });
         }
         return Out;
@@ -505,7 +507,7 @@ void SpellHost::BindRunes(FExecutionContext& Ctx, const FSpellHostEnv& Env)
     {
         ISpellCasterHost* Host = Env.GetHost();
         UWorld* W = Env.World.Get();
-        if (!Host || !Host->HostActor() || !W) return 0;
+        if (!Host || !Host->HostActor() || !W) { SC_DECISION_CHANGE(SpellExit, "SpellHost::BindRunes", false, "Host_Host_HostActor_W", TEXT("")); return 0; }
         const FVector O = Host->HostActor()->GetActorLocation();
         const double R2 = FMath::Square(WorldScale::GeCm(Radius));
         int32 N = 0;

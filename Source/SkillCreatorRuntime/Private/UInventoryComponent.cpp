@@ -1,4 +1,5 @@
 #include "UInventoryComponent.h"
+#include "DiagLog.h"
 #include "ItemRegistry.h"
 #include "MaterialRegistry.h"
 #include "ToolPowerAdapter.h"
@@ -38,7 +39,7 @@ FItemStack UInventoryComponent::GetActiveItem() const
 int32 UInventoryComponent::GetActiveToolTier() const
 {
     FItemStack Active = GetActiveItem();
-    if (Active.IsEmpty()) return 0;
+    if (Active.IsEmpty()) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveToolTier", false, "Active_IsEmpty", TEXT("")); return 0; }
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
     return D.bIsTool ? D.ToolTier : 0;
 }
@@ -47,9 +48,9 @@ void UInventoryComponent::GetActiveHarvestPowers(float& OutPick, float& OutAxe, 
 {
     OutPick = OutAxe = OutDrill = 0.f;
     const FItemStack Active = GetActiveItem();
-    if (Active.IsEmpty()) return;
+    if (Active.IsEmpty()) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveHarvestPowers", false, "Active_IsEmpty", TEXT("")); return; }
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
-    if (!D.bIsTool) return;
+    if (!D.bIsTool) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveHarvestPowers", false, "D_bIsTool", TEXT("")); return; }
     // 2027-01-02：工具力不只看工具——基礎值再經過修飾（裝備、天氣、狀態…；ToolPower.h），沒有這種工具（基礎 0）不會憑空生力
     const AActor* Who = GetOwner();
     OutPick  = ToolPowerAdapter::Get(Who, TEXT("pick"),  D.PickPower);
@@ -60,12 +61,12 @@ void UInventoryComponent::GetActiveHarvestPowers(float& OutPick, float& OutAxe, 
 float UInventoryComponent::GetActiveMiningSpeedMult(EMaterialType TargetMat) const
 {
     FItemStack Active = GetActiveItem();
-    if (Active.IsEmpty()) return 1.f;
+    if (Active.IsEmpty()) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveMiningSpeedMult", false, "Active_IsEmpty", TEXT("")); return 1.f; }
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
 
     // ToolCategory::None（一般工具，如基礎鎬/鐵鎬）：沿用舊行為，全域固定速度倍率
     if (D.ToolCategory == EToolCategory::None || TargetMat == EMaterialType::Air)
-        return D.MiningSpeedMult;
+        { SC_EXIT(ItemExit, "UInventoryComponent::GetActiveMiningSpeedMult", "D_ToolCategory_EToolCategory_None_TargetMat_EMaterialTyp"); return D.MiningSpeedMult; }
 
     // 類別化工具（木鏟/木斧/石鎬等）：只有材質類別匹配才加成，不匹配仍可挖但無加速
     const EMaterialCategory MatCat = FMaterialRegistry::GetCategory(TargetMat);
@@ -76,7 +77,7 @@ Mining::FToolInfo UInventoryComponent::GetActiveMiningTool() const
 {
     Mining::FToolInfo T;   // 徒手
     const FItemStack Active = GetActiveItem();
-    if (Active.IsEmpty()) return T;
+    if (Active.IsEmpty()) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveMiningTool", false, "Active_IsEmpty", TEXT("")); return T; }
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
     for (const EWeaponCategory W : D.WeaponCategories)
     {
@@ -84,7 +85,7 @@ Mining::FToolInfo UInventoryComponent::GetActiveMiningTool() const
         if (W == EWeaponCategory::Blade)  T.WeaponMask |= Mining::WeaponBlade;
         if (W == EWeaponCategory::Dagger) T.WeaponMask |= Mining::WeaponDagger;
     }
-    if (!D.bIsTool) return T;   // 非工具（含劍）：徒手，只帶武器類別
+    if (!D.bIsTool) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::GetActiveMiningTool", false, "D_bIsTool", TEXT("")); return T; }
     switch (D.ToolCategory)
     {
     case EToolCategory::Shovel:  T.Kind = Mining::Tool::Shovel;  break;
@@ -103,7 +104,7 @@ Mining::FToolInfo UInventoryComponent::GetActiveMiningTool() const
 
 int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
 {
-    if (Id == EItemId::None || Count <= 0) return 0;
+    if (Id == EItemId::None || Count <= 0) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::TryAdd", false, "Id_EItemId_None_Count_0", TEXT("")); return 0; }
 
     if (Slots.Num() != TotalSize) Slots.SetNum(TotalSize);   // 防護：格數被外部覆蓋成別的大小時補齊
     int32 MaxStack  = FItemRegistry::Get(Id).MaxStack;
@@ -112,9 +113,9 @@ int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
     // 第一輪：填補同種物品已有格子
     for (int32 i = 0; i < TotalSize && Remaining > 0; ++i)
     {
-        if (Slots[i].ItemId != Id) continue;
+        if (Slots[i].ItemId != Id) { SC_EXIT(ItemExit, "UInventoryComponent::TryAdd", "Slots_i_ItemId_Id"); continue; }
         int32 CanAdd = MaxStack - Slots[i].Count;
-        if (CanAdd <= 0) continue;
+        if (CanAdd <= 0) { SC_EXIT(ItemExit, "UInventoryComponent::TryAdd", "CanAdd_0"); continue; }
         int32 Add = FMath::Min(CanAdd, Remaining);
         Slots[i] = Slots[i].WithCount(Slots[i].Count + Add);
         Remaining -= Add;
@@ -123,7 +124,7 @@ int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
     // 第二輪：填入空格
     for (int32 i = 0; i < TotalSize && Remaining > 0; ++i)
     {
-        if (!Slots[i].IsEmpty()) continue;
+        if (!Slots[i].IsEmpty()) { SC_EXIT(ItemExit, "UInventoryComponent::TryAdd", "Slots_i_IsEmpty"); continue; }
         int32 Add = FMath::Min(MaxStack, Remaining);
         Slots[i] = FItemStack(Id, Add);
         Remaining -= Add;
@@ -134,16 +135,16 @@ int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
 
 bool UInventoryComponent::Consume(int32 SlotIndex, int32 Count)
 {
-    if (!Slots.IsValidIndex(SlotIndex)) return false;
+    if (!Slots.IsValidIndex(SlotIndex)) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::Consume", false, "Slots_IsValidIndex_SlotIndex", TEXT("")); return false; }
     FItemStack& S = Slots[SlotIndex];
-    if (S.IsEmpty() || S.Count < Count) return false;
+    if (S.IsEmpty() || S.Count < Count) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::Consume", false, "S_IsEmpty_S_Count_Count", TEXT("")); return false; }
     S = (S.Count == Count) ? FItemStack::Empty() : S.WithCount(S.Count - Count);
     return true;
 }
 
 void UInventoryComponent::SwapSlots(int32 A, int32 B)
 {
-    if (!Slots.IsValidIndex(A) || !Slots.IsValidIndex(B) || A == B) return;
+    if (!Slots.IsValidIndex(A) || !Slots.IsValidIndex(B) || A == B) { SC_DECISION_CHANGE(ItemExit, "UInventoryComponent::SwapSlots", false, "Slots_IsValidIndex_A_Slots_IsValidIndex_B_A_B", TEXT("")); return; }
     Swap(Slots[A], Slots[B]);
 }
 

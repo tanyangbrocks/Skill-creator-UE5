@@ -6,7 +6,8 @@
     "Description": "Spell VM, compiler, SpellRunner, totem/engraving library. Engine-only dependencies; game integration via injected functions (see docs/spell-host-interface.md).",
     "Category": "SkillCreator",
     "Plugins": [
-        { "Name": "StructUtils",         "Enabled": true }
+        { "Name": "StructUtils",         "Enabled": true },
+        { "Name": "SkillDiag",           "Enabled": true }
     ],
     "Modules": [
         {

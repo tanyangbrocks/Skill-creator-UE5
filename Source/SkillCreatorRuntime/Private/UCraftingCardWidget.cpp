@@ -18,8 +18,8 @@
 static UTexture2D* CraftIconFor(EItemId Id)
 {
     static TMap<EItemId, TStrongObjectPtr<UTexture2D>> Cache;
-    if (Id == EItemId::None) return nullptr;
-    if (const TStrongObjectPtr<UTexture2D>* Hit = Cache.Find(Id)) return Hit->Get();
+    if (Id == EItemId::None) { SC_DECISION_CHANGE(UiExit, "CraftIconFor", false, "Id_EItemId_None", TEXT("")); return nullptr; }
+    if (const TStrongObjectPtr<UTexture2D>* Hit = Cache.Find(Id)) { SC_DECISION_CHANGE(UiExit, "CraftIconFor", false, "const_TStrongObjectPtr_UTexture2D_Hit_Cache_Find_Id", TEXT("")); return Hit->Get(); }
     UTexture2D* Tex = nullptr;
     if (const UEnum* E = StaticEnum<EItemId>())
     {
@@ -36,7 +36,7 @@ static UTexture2D* CraftIconFor(EItemId Id)
 
 static void ApplyCraftIcon(UImage* Img, EItemId Id)
 {
-    if (!Img) return;
+    if (!Img) { SC_DECISION_CHANGE(UiExit, "ApplyCraftIcon", false, "Img", TEXT("")); return; }
     FSlateBrush Brush;
     if (UTexture2D* Tex = CraftIconFor(Id))
     {
@@ -92,7 +92,7 @@ void UCraftingCardWidget::NativeOnInitialized()
 
 bool UCraftingCardWidget::IsUnderMouse() const
 {
-    if (!GetCachedWidget().IsValid()) return false;
+    if (!GetCachedWidget().IsValid()) { SC_DECISION_CHANGE(UiExit, "UCraftingCardWidget::IsUnderMouse", false, "GetCachedWidget_IsValid", TEXT("")); return false; }
     return IsHovered();
 }
 

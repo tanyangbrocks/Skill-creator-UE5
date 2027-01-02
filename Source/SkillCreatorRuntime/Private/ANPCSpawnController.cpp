@@ -38,9 +38,9 @@ void ANPCSpawnController::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
-    if (!CachedVoxelWorld) return;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "CachedVoxelWorld", TEXT("")); return; }
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC || !PC->GetPawn()) return;
+    if (!PC || !PC->GetPawn()) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "PC_PC_GetPawn", TEXT("")); return; }
 
     const FVector PawnLoc = PC->GetPawn()->GetActorLocation();
     const int32 WorldH = CachedVoxelWorld->WorldHeight;
@@ -49,20 +49,20 @@ void ANPCSpawnController::Tick(float DeltaTime)
     HandleDespawns(PlayerPos, DeltaTime);
 
     SpawnTimer -= DeltaTime * FMath::Max(0.01f, SpawnRateMultiplier);
-    if (SpawnTimer > 0.f) return;
+    if (SpawnTimer > 0.f) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "SpawnTimer_0_f", TEXT("")); return; }
     SpawnTimer = BaseInterval / FMath::Max(0.01f, SpawnRateMultiplier);
 
-    if (SpawnedNPCs.Num() >= MaxActiveNPCs) return;
+    if (SpawnedNPCs.Num() >= MaxActiveNPCs) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "SpawnedNPCs_Num_MaxActiveNPCs", TEXT("")); return; }
 
     const FNPCTableEntry* Entry = PickEntry();
-    if (!Entry) return;
+    if (!Entry) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "Entry", TEXT("")); return; }
 
     FGridPos SpawnPos;
-    if (!TryFindSpawnPos(PlayerPos, SpawnPos)) return;
+    if (!TryFindSpawnPos(PlayerPos, SpawnPos)) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "TryFindSpawnPos_PlayerPos_SpawnPos", TEXT("")); return; }
 
     const FVector WorldLoc = WorldScale::TileToWorld(SpawnPos, WorldH);
     ANPCCharacter* NPC = GetWorld()->SpawnActor<ANPCCharacter>(ANPCCharacter::StaticClass(), FTransform(WorldLoc));
-    if (!NPC) return;
+    if (!NPC) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::Tick", false, "NPC", TEXT("")); return; }
 
     NPC->CachedVoxelWorld = CachedVoxelWorld;
     NPC->GridPosition = NPC->SpawnGridPos = SpawnPos;
@@ -86,13 +86,13 @@ void ANPCSpawnController::Tick(float DeltaTime)
 // 背景依序預先生成身分：一次只生一個（LLM 一次一個請求），生完放進池、再補下一個
 void ANPCSpawnController::TopUpPool()
 {
-    if (bPoolGenerating || ReadyPool.Num() >= PoolTarget || NPCTable.IsEmpty()) return;
+    if (bPoolGenerating || ReadyPool.Num() >= PoolTarget || NPCTable.IsEmpty()) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::TopUpPool", false, "bPoolGenerating_ReadyPool_Num_PoolTarget_NPCTable_IsEmpt", TEXT("")); return; }
     UNPCIdentityGeneratorSubsystem* Gen = UNPCIdentityGeneratorSubsystem::Get(this);
-    if (!Gen) return;
+    if (!Gen) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::TopUpPool", false, "Gen", TEXT("")); return; }
 
     // 依權重挑下一個要備的子類
     const FNPCTableEntry* Entry = PickEntry();
-    if (!Entry) return;
+    if (!Entry) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::TopUpPool", false, "Entry", TEXT("")); return; }
 
     const FName Id(*FString::Printf(TEXT("Batch_%s_%d"), *Entry->SubtypeId.ToString(), NextPoolSerial++));
     const FName Subtype = Entry->SubtypeId;
@@ -120,6 +120,7 @@ void ANPCSpawnController::HandleDespawns(const FGridPos& PlayerPos, float DeltaT
         if (!IsValid(NPC) || !NPC->IsAlive())
         {
             SpawnedNPCs.RemoveAt(i);
+            SC_EXIT(AiExit, "ANPCSpawnController::HandleDespawns", "IsValid_NPC_NPC_IsAlive");
             continue;
         }
 
@@ -140,22 +141,22 @@ const FNPCTableEntry* ANPCSpawnController::PickEntry() const
 {
     float Total = 0.f;
     for (const FNPCTableEntry& E : NPCTable) Total += E.Weight;
-    if (Total <= 0.f) return nullptr;
+    if (Total <= 0.f) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::PickEntry", false, "Total_0_f", TEXT("")); return nullptr; }
 
     float Roll = FMath::FRand() * Total;
     for (const FNPCTableEntry& E : NPCTable)
     {
         Roll -= E.Weight;
-        if (Roll <= 0.f) return &E;
+        if (Roll <= 0.f) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::PickEntry", false, "Roll_0_f", TEXT("")); return &E; }
     }
     return NPCTable.Num() > 0 ? &NPCTable.Last() : nullptr;
 }
 
 bool ANPCSpawnController::TryFindSpawnPos(const FGridPos& Player, FGridPos& OutPos) const
 {
-    if (!CachedVoxelWorld) return false;
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::TryFindSpawnPos", false, "CachedVoxelWorld", TEXT("")); return false; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) return false;
+    if (!TW) { SC_DECISION_CHANGE(AiExit, "ANPCSpawnController::TryFindSpawnPos", false, "TW", TEXT("")); return false; }
 
     const int32 W = TW->Width, H = TW->Height, D = TW->Depth;
 
@@ -174,16 +175,16 @@ bool ANPCSpawnController::TryFindSpawnPos(const FGridPos& Player, FGridPos& OutP
             bool bTooClose = false;
             for (const ANPCCharacter* Other : SpawnedNPCs)
             {
-                if (!IsValid(Other)) continue;
-                if (HorizDist(Other->GetPosition(), FGridPos(TX, 0, TZ)) < MinNpcSeparation) { bTooClose = true; break; }
+                if (!IsValid(Other)) { SC_EXIT(AiExit, "ANPCSpawnController::TryFindSpawnPos", "IsValid_Other"); continue; }
+                if (HorizDist(Other->GetPosition(), FGridPos(TX, 0, TZ)) < MinNpcSeparation) { SC_EXIT(AiExit, "ANPCSpawnController::TryFindSpawnPos", "HorizDist_Other_GetPosition_FGridPos_TX_0_TZ_MinNpcSepar"); bTooClose = true; break; }
             }
-            if (bTooClose) continue;
+            if (bTooClose) { SC_EXIT(AiExit, "ANPCSpawnController::TryFindSpawnPos", "bTooClose"); continue; }
         }
 
         // 同 AMobSpawnController::TryFindSpawnPos 的 chunk 載入修復（2026-06-22）：
         // 用 FMapGenerator3D::GetHeightAt() 純函數算地表高度，不依賴 chunk 是否已 streaming 載入。
         const int32 SurfaceY = CachedVoxelWorld->GetMapGenerator().GetHeightAt(TX, TZ);
-        if (SurfaceY <= 0 || SurfaceY >= H - 1) continue;
+        if (SurfaceY <= 0 || SurfaceY >= H - 1) { SC_EXIT(AiExit, "ANPCSpawnController::TryFindSpawnPos", "SurfaceY_0_SurfaceY_H_1"); continue; }
 
         FMapGenerator3D& Gen = CachedVoxelWorld->GetMapGenerator();
         const int32 CCX = FMath::FloorToInt(static_cast<float>(TX) / WorldScale::ChunkSize);

@@ -1,4 +1,5 @@
 #include "ASpellProjectile.h"
+#include "DiagLog.h"
 #include "UEffectPlayer.h"
 #include "EffectIds.h"
 #include "ProjectileSplit.h"
@@ -37,12 +38,14 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         {
             PlayerTarget.Reset();
             OnHitPlayer = nullptr;
+            SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "TryDeflect_PlayerTarget_Get_bFlipOwner_false");
             return;
         }
         if (OnHitPlayer)   // NPC 技能：由發射者決定怎麼打（元素／能量傷害管線）
         {
             { FDamageSourceScope Scope(FName(TEXT("projectile"))); OnHitPlayer(PlayerTarget.Get(), NewTile); }
             Destroy();
+            SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "OnHitPlayer");
             return;
         }
         // C-2: 傳 OriginEnemy（投射物發射者）而非 this，S-4 彈反才能凍結正確目標
@@ -67,6 +70,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
         if (AMirrorImageActor::DestroyInRadius(W, GetActorLocation(), WorldScale::Units(0.5f) * WorldScale::TileSizeCm,   /* 0.5 格（原 3 tile＝19 cm） */ GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) > 0)
         {
             Destroy();
+            SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "AMirrorImageActor_DestroyInRadius_W_GetActorLocation_Wor");
             return;
         }
         if (UCombatantRegistrySubsystem* Reg = W->GetSubsystem<UCombatantRegistrySubsystem>())
@@ -75,19 +79,21 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
             if (ICombatant* Hit = CasterC ? Reg->FindHostileToAt(NewTile, *CasterC) : Reg->FindHostileAt(NewTile))
             {
                 AActor* HitActor = Hit->AsActor();
-                if (HitActor && PiercedActors.Contains(HitActor)) return;   // 已穿過的敵人，身體還沒離開
-                if (IsGhost() && LockedTarget.IsValid() && HitActor != LockedTarget.Get()) return;   // 絕對追蹤：只打鎖定的目標，其餘（含友軍）穿過去
-                if (TryDeflect(Hit, /*bFlipOwner=*/true)) return;            // 偏折護盾：彈回去，不造成傷害
+                if (HitActor && PiercedActors.Contains(HitActor)) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::OnTileEntered", false, "HitActor_PiercedActors_Contains_HitActor", TEXT("")); return; }
+                if (IsGhost() && LockedTarget.IsValid() && HitActor != LockedTarget.Get()) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::OnTileEntered", false, "IsGhost_LockedTarget_IsValid_HitActor_LockedTarget_Get", TEXT("")); return; }
+                if (TryDeflect(Hit, /*bFlipOwner=*/true)) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::OnTileEntered", false, "TryDeflect_Hit_bFlipOwner_true", TEXT("")); return; }
                 if (OnHitEnemy) { FDamageSourceScope Scope(FName(TEXT("projectile"))); OnHitEnemy(Hit, NewTile); }
                 if (PierceRemaining > 0)
                 {
                     --PierceRemaining;
                     if (HitActor) PiercedActors.Add(HitActor);
+                    SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "PierceRemaining_0");
                     return;   // 穿過去繼續飛
                 }
                 UEffectPlayer::PlayAt(this, FName(EffectId::ProjHitBurst), GetActorLocation());   // 特效：命中爆點（2027-01-02）
                 if (OnEnded) OnEnded(Hit, NewTile);   // 〔等待命中〕：消失之前通知定義圖騰繼續
                 Destroy();
+                SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "ICombatant_Hit_CasterC_Reg_FindHostileToAt_NewTile_Caste");
                 return;
             }
             // 反彈：撞上非敵對、非施法者的實體（中立 NPC、路人…）就彈回去
@@ -97,6 +103,7 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
                 if (Other && Other->IsAlive() && Other->AsActor() != CasterActor.Get())
                 {
                     BounceOffEntity();
+                    SC_EXIT(SpellExit, "ASpellProjectile::OnTileEntered", "Other_Other_IsAlive_Other_AsActor_CasterActor_Get");
                     return;
                 }
             }
@@ -106,21 +113,23 @@ void ASpellProjectile::OnTileEntered(FGridPos NewTile)
 
 bool ASpellProjectile::IsSolidTile(const FGridPos& P) const
 {
-    if (!VoxelWorld) return false;
+    if (!VoxelWorld) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::IsSolidTile", false, "VoxelWorld", TEXT("")); return false; }
     FTileWorld3D* TW = VoxelWorld->GetTileWorld();
     return TW && TW->GetTile(P.X, P.Y, P.Z) != EMaterialType::Air;
 }
 
 void ASpellProjectile::OnHitSolidTile(FGridPos TilePos)
 {
-    if (IsGhost()) return;   // 絕對追蹤：穿透地形
+    if (IsGhost()) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::OnHitSolidTile", false, "IsGhost", TEXT("")); return; }
     if (BouncesRemaining > 0 && BounceOffSolid(TilePos))
     {
         --BouncesRemaining;
         ResetPathAnchor();   // 反彈後繼續用同一種路徑走
+        SC_EXIT(SpellExit, "ASpellProjectile::OnHitSolidTile", "BouncesRemaining_0_BounceOffSolid_TilePos");
         return;
     }
     UEffectPlayer::PlayAt(this, FName(EffectId::ProjHitBurst), GetActorLocation());   // 特效：撞地形的爆點（2027-01-02）
+    if (OnHitTerrain) OnHitTerrain(TilePos);   // 命中地形：交接元素與爆破請求（2027-01-02）
     if (OnEnded) OnEnded(nullptr, TilePos);   // 落地也算「命中」（沒有對象）
     Destroy();
 }
@@ -129,13 +138,13 @@ TArray<ASpellProjectile*> ASpellProjectile::SplitInto(int32 N)
 {
     TArray<ASpellProjectile*> Out;
     UWorld* W = GetWorld();
-    if (!W || !VoxelWorld) return Out;
+    if (!W || !VoxelWorld) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::SplitInto", false, "W_VoxelWorld", TEXT("")); return Out; }
     const int32 Pieces = ProjectileSplit::ClampPieces(float(N));
     const int32 Remain = FMath::Max(1, MaxRange - TilesTravelled);   // 剩餘飛行距離
     for (const FVector& Dir : ProjectileSplit::Directions(TileDir, Pieces))
     {
         ASpellProjectile* C = W->SpawnActor<ASpellProjectile>();
-        if (!C) continue;
+        if (!C) { SC_EXIT(SpellExit, "ASpellProjectile::SplitInto", "C"); continue; }
         C->Init(CurrentPos, Dir, VoxelWorld);
         C->BaseDamage       = BaseDamage;
         C->MaxRange         = Remain;
@@ -168,14 +177,14 @@ bool ASpellProjectile::BounceOffSolid(const FGridPos& HitTile)
     bool bAny = false;
     for (int32 A = 0; A < 3; ++A)
     {
-        if (Delta[A] == 0) continue;
+        if (Delta[A] == 0) { SC_EXIT(SpellExit, "ASpellProjectile::BounceOffSolid", "Delta_A_0"); continue; }
         FGridPos Probe = CurrentPos;
         if (A == 0) Probe.X = HitTile.X; else if (A == 1) Probe.Y = HitTile.Y; else Probe.Z = HitTile.Z;
         if (IsSolidTile(Probe)) { bFlip[A] = true; bAny = true; }
     }
     if (!bAny)
         for (int32 A = 0; A < 3; ++A) if (Delta[A] != 0) { bFlip[A] = true; bAny = true; }
-    if (!bAny) return false;   // 沒位移卻撞上（不該發生）：照一般撞牆處理
+    if (!bAny) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::BounceOffSolid", false, "bAny", TEXT("")); return false; }
     if (bFlip[0]) TileDir.X = -TileDir.X;
     if (bFlip[1]) TileDir.Y = -TileDir.Y;
     if (bFlip[2]) TileDir.Z = -TileDir.Z;
@@ -187,15 +196,15 @@ bool ASpellProjectile::BounceOffSolid(const FGridPos& HitTile)
 // 撞上實體：把行進方向最大的那一軸反過來
 bool ASpellProjectile::TryDeflect(ICombatant* Target, bool bFlipOwner)
 {
-    if (!Target) return false;
+    if (!Target) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::TryDeflect", false, "Target", TEXT("")); return false; }
     USpecialStatusComponent* SS = Target->GetSpecialStatusComp();
     AActor* TA = Target->AsActor();
-    if (!SS || !TA || !(SS->bDeflects || SS->bReflectsProjectiles)) return false;
+    if (!SS || !TA || !(SS->bDeflects || SS->bReflectsProjectiles)) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::TryDeflect", false, "SS_TA_SS_bDeflects_SS_bReflectsProjectiles", TEXT("")); return false; }
     if (!SS->bReflectsProjectiles)   // 反射攻擊（投射物）任何方向都彈回去；偏折護盾只管正前方 120°（半角 60°）：用世界座標的水平向量判斷
     {
         FVector Fwd = TA->GetActorForwardVector(); Fwd.Z = 0.f; Fwd = Fwd.GetSafeNormal();
         FVector ToProj = GetActorLocation() - TA->GetActorLocation(); ToProj.Z = 0.f; ToProj = ToProj.GetSafeNormal();
-        if (FVector::DotProduct(Fwd, ToProj) < 0.5f) return false;
+        if (FVector::DotProduct(Fwd, ToProj) < 0.5f) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::TryDeflect", false, "FVector_DotProduct_Fwd_ToProj_0_5f", TEXT("")); return false; }
     }
     TileDir = -TileDir;   // 反射方向
     FloatPos = FVector((float)CurrentPos.X, (float)CurrentPos.Y, (float)CurrentPos.Z);
@@ -220,10 +229,10 @@ void ASpellProjectile::BounceOffEntity()
 // 追蹤：每 0.1 秒找一次最近的敵對實體（8 格內），每走一格把方向往目標偏一點
 bool ASpellProjectile::StepLegacyHoming()
 {
-    if (HomingStrength <= 0.f) return false;
+    if (HomingStrength <= 0.f) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLegacyHoming", false, "HomingStrength_0_f", TEXT("")); return false; }
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return false;
+    if (!Reg) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLegacyHoming", false, "Reg", TEXT("")); return false; }
     ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
     RetargetTimer -= MoveInterval;
     if (!HomingTarget.IsValid() || RetargetTimer <= 0.f)
@@ -235,8 +244,8 @@ bool ASpellProjectile::StepLegacyHoming()
         const TArray<ICombatant*> Cands = CasterC ? Reg->GetAllHostileTo(*CasterC) : Reg->GetAllHostile();
         for (ICombatant* C : Cands)
         {
-            if (!C || !C->IsAlive() || !C->AsActor()) continue;
-            if (PiercedActors.Contains(C->AsActor())) continue;   // 剛穿過的不再追
+            if (!C || !C->IsAlive() || !C->AsActor()) { SC_EXIT(SpellExit, "ASpellProjectile::StepLegacyHoming", "C_C_IsAlive_C_AsActor"); continue; }
+            if (PiercedActors.Contains(C->AsActor())) { SC_EXIT(SpellExit, "ASpellProjectile::StepLegacyHoming", "PiercedActors_Contains_C_AsActor"); continue; }
             const FGridPos P = C->GetPosition();
             const float Sq = FVector::DistSquared(FloatPos, FVector((float)P.X, (float)P.Y, (float)P.Z));
             if (Sq < BestSq) { BestSq = Sq; Best = C->AsActor(); }
@@ -244,10 +253,10 @@ bool ASpellProjectile::StepLegacyHoming()
         HomingTarget = Best;
     }
     ICombatant* T = HomingTarget.IsValid() ? Reg->FindByActor(HomingTarget.Get()) : nullptr;
-    if (!T || !T->IsAlive()) { HomingTarget.Reset(); return false; }
+    if (!T || !T->IsAlive()) { SC_EXIT(SpellExit, "ASpellProjectile::StepLegacyHoming", "T_T_IsAlive"); HomingTarget.Reset(); return false; }
     const FGridPos P = T->GetPosition();
     const FVector To = FVector((float)P.X, (float)P.Y, (float)P.Z) - FloatPos;
-    if (To.SizeSquared() < 1.f) return true;
+    if (To.SizeSquared() < 1.f) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLegacyHoming", false, "To_SizeSquared_1_f", TEXT("")); return true; }
     const float Turn = 1.f - FMath::Exp(-HomingStrength * 2.f * MoveInterval);
     TileDir = (TileDir + (To.GetSafeNormal() - TileDir) * Turn).GetSafeNormal();
     return true;
@@ -258,12 +267,12 @@ void ASpellProjectile::OnBeforeStep()
     if (IsGhost())
     {
         GhostAge += MoveInterval;
-        if (GhostAge > 60.f) { Destroy(); return; }   // 沒有最大飛行距離，但沒有目標可打時最多活 60 秒（安全上限，我補的）
+        if (GhostAge > 60.f) { SC_EXIT(SpellExit, "ASpellProjectile::OnBeforeStep", "GhostAge_60_f"); Destroy(); return; }
     }
     bool bSteering = false;
     if (!HomingLevel.IsNone()) bSteering = StepLevelHoming();
     else if (HomingStrength > 0.f) bSteering = StepLegacyHoming();
-    if (bSteering) { bPathInit = false; return; }   // 追蹤優先：有目標在轉向時，路徑改變暫停
+    if (bSteering) { SC_EXIT(SpellExit, "ASpellProjectile::OnBeforeStep", "bSteering"); bPathInit = false; return; }
     TickPath();
 }
 
@@ -277,7 +286,7 @@ bool ASpellProjectile::StepLevelHoming()
     const ProjectilePatterns::FHoming H = ProjectilePatterns::HomingOf(HomingLevel);
     UWorld* W = GetWorld();
     UCombatantRegistrySubsystem* Reg = W ? W->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr;
-    if (!Reg) return false;
+    if (!Reg) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLevelHoming", false, "Reg", TEXT("")); return false; }
     ICombatant* CasterC = CasterActor.IsValid() ? Reg->FindByActor(CasterActor.Get()) : nullptr;
     ICombatant* T = nullptr;
     if (H.bLockAtCast && LockedTarget.IsValid())
@@ -292,21 +301,21 @@ bool ASpellProjectile::StepLevelHoming()
         const TArray<ICombatant*> Cands = CasterC ? Reg->GetAllHostileTo(*CasterC) : Reg->GetAllHostile();
         for (ICombatant* C : Cands)
         {
-            if (!C || !C->IsAlive() || !C->AsActor()) continue;
-            if (PiercedActors.Contains(C->AsActor())) continue;
+            if (!C || !C->IsAlive() || !C->AsActor()) { SC_EXIT(SpellExit, "ASpellProjectile::StepLevelHoming", "C_C_IsAlive_C_AsActor"); continue; }
+            if (PiercedActors.Contains(C->AsActor())) { SC_EXIT(SpellExit, "ASpellProjectile::StepLevelHoming", "PiercedActors_Contains_C_AsActor"); continue; }
             const FGridPos P = C->GetPosition();
             const float Sq = FVector::DistSquared(FloatPos, FVector((float)P.X, (float)P.Y, (float)P.Z));
             if (Sq < BestSq) { BestSq = Sq; T = C; }
         }
         if (T && H.bLockAtCast) LockedTarget = T->AsActor();
     }
-    if (!T) return false;
+    if (!T) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLevelHoming", false, "T", TEXT("")); return false; }
     const FGridPos P = T->GetPosition();
     const FVector ToN = (FVector((float)P.X, (float)P.Y, (float)P.Z) - FloatPos).GetSafeNormal();
-    if (ToN.IsNearlyZero()) return true;
+    if (ToN.IsNearlyZero()) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::StepLevelHoming", false, "ToN_IsNearlyZero", TEXT("")); return true; }
     const float Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(TileDir, ToN), -1.f, 1.f));
     const float Step = FMath::DegreesToRadians(H.TurnDegPerSec) * MoveInterval;
-    if (Angle <= Step) { TileDir = ToN; return true; }
+    if (Angle <= Step) { SC_EXIT(SpellExit, "ASpellProjectile::StepLevelHoming", "Angle_Step"); TileDir = ToN; return true; }
     FVector Axis = FVector::CrossProduct(TileDir, ToN);
     if (Axis.SizeSquared() < 1e-6f) Axis = FVector::CrossProduct(TileDir, FVector(0, 1, 0));
     TileDir = TileDir.RotateAngleAxisRad(Step, Axis.GetSafeNormal()).GetSafeNormal();
@@ -315,7 +324,7 @@ bool ASpellProjectile::StepLevelHoming()
 
 void ASpellProjectile::TickPath()
 {
-    if (PathName.IsNone()) return;
+    if (PathName.IsNone()) { SC_DECISION_CHANGE(SpellExit, "ASpellProjectile::TickPath", false, "PathName_IsNone", TEXT("")); return; }
     if (!bPathInit)
     {
         PathAnchor = FloatPos; PathDir = TileDir; PathStartTiles = TilesTravelled; bPathInit = true;

@@ -1,4 +1,5 @@
 #include "USpecialStatusComponent.h"
+#include "DiagLog.h"
 #include "UEffectPlayer.h"
 #include "EffectIds.h"
 #include "EmotionHooks.h"
@@ -38,7 +39,7 @@ static FGameplayTag ResolveLooseTag(FName StatusId, EAbnormalPolarity Polarity)
 
 static UAbilitySystemComponent* FindASC(AActor* Owner)
 {
-    if (!Owner) return nullptr;
+    if (!Owner) { SC_EXIT(RuntimeExit, "FindASC", "Owner"); return nullptr; }
     IAbilitySystemInterface* ASCOwner = Cast<IAbilitySystemInterface>(Owner);
     return ASCOwner ? ASCOwner->GetAbilitySystemComponent() : nullptr;
 }
@@ -76,7 +77,7 @@ void USpecialStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType
 void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effect,
                                           IElementalTarget* Target)
 {
-    if (!Effect) return;
+    if (!Effect) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::ApplyStatus", "Effect"); return; }
     // 免疫異常狀態（2026-12-28）：身上有對應類別的免疫，這個負面狀態就加不上去
     {
         const uint8 Need = AbnormalStatusClass::MaskOf(AbnormalStatusClass::Of(Effect->GetStatusId(), Effect->GetPolarity() == EAbnormalPolarity::Negative));
@@ -84,7 +85,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
         {
             uint8 Have = 0;
             for (const auto& E : ActiveEffects) Have |= E->GetImmunityMask();
-            if ((Have & Need) != 0) return;
+            if ((Have & Need) != 0) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::ApplyStatus", "Have_Need_0"); return; }
         }
     }
     IElementalTarget* T  = Target ? Target : CachedTarget;
@@ -114,6 +115,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
             {
                 E->RemainingDuration = Effect->RemainingDuration;
                 RecalcAggregates();
+                SC_EXIT(RuntimeExit, "USpecialStatusComponent::ApplyStatus", "E_GetStatusId_Id");
                 return;
             }
         }
@@ -123,7 +125,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
         int32 Count = 0;
         for (const auto& E : ActiveEffects)
             if (E->GetStatusId() == Id) ++Count;
-        if (Count >= MaxStack) return;
+        if (Count >= MaxStack) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::ApplyStatus", "Count_MaxStack"); return; }
     }
 
     const EAbnormalPolarity Polarity = Effect->GetPolarity();
@@ -131,7 +133,7 @@ void USpecialStatusComponent::ApplyStatus(TUniquePtr<FAbnormalStatusEffect> Effe
     Effect->OnApply(T);
     // RemainingDuration <= 0 means the effect is instant (e.g. FInstantDeathStatus);
     // damage/side effects already happened in OnApply, no need to track it.
-    if (Effect->RemainingDuration <= 0.f) return;
+    if (Effect->RemainingDuration <= 0.f) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::ApplyStatus", "Effect_RemainingDuration_0_f"); return; }
 
     // GAS-5: add loose tag only on the first persistent stack (0→1 transition).
     // Checked AFTER the instant-effect early return so we never add a tag that can't be removed.
@@ -161,7 +163,7 @@ void USpecialStatusComponent::RemoveStatus(FName StatusId, IElementalTarget* Tar
     // GAS-5: determine polarity before removing (any surviving stack tells us)
     EAbnormalPolarity Polarity = EAbnormalPolarity::Negative;
     for (const auto& E : ActiveEffects)
-        if (E->GetStatusId() == StatusId) { Polarity = E->GetPolarity(); break; }
+        if (E->GetStatusId() == StatusId) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::RemoveStatus", "E_GetStatusId_StatusId"); Polarity = E->GetPolarity(); break; }
 
     if (HasStatus(StatusId)) StatusRemovedFrame.Add(StatusId, GFrameCounter);   // 符文「剛解除」
     for (int32 i = ActiveEffects.Num() - 1; i >= 0; --i)
@@ -187,7 +189,7 @@ void USpecialStatusComponent::RemoveStatus(FName StatusId, IElementalTarget* Tar
 bool USpecialStatusComponent::HasStatus(FName StatusId) const
 {
     for (const auto& E : ActiveEffects)
-        if (E->GetStatusId() == StatusId) return true;
+        if (E->GetStatusId() == StatusId) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::HasStatus", "E_GetStatusId_StatusId"); return true; }
     return false;
 }
 
@@ -299,12 +301,14 @@ void USpecialStatusComponent::ProcessOnFire(float DeltaTime)
     if (!HasStatus(AbnormalStatusId::OnFire))
     {
         OnFireTickTimer = 0.f;
+        SC_EXIT(RuntimeExit, "USpecialStatusComponent::ProcessOnFire", "HasStatus_AbnormalStatusId_OnFire");
         return;
     }
     if (HasStatus(AbnormalStatusId::Wet) || HasStatus(AbnormalStatusId::Frozen))
     {
         RemoveStatus(AbnormalStatusId::OnFire, CachedTarget);
         OnFireTickTimer = 0.f;
+        SC_EXIT(RuntimeExit, "USpecialStatusComponent::ProcessOnFire", "HasStatus_AbnormalStatusId_Wet_HasStatus_AbnormalStatusI");
         return;
     }
     OnFireTickTimer += DeltaTime;
@@ -326,6 +330,7 @@ void USpecialStatusComponent::TickSteamExposure(bool bInSteam, float DeltaTime)
     {
         SteamBurnTimer = 0.f;
         SteamFogTimer  = 0.f;
+        SC_EXIT(RuntimeExit, "USpecialStatusComponent::TickSteamExposure", "bInSteam");
         return;
     }
     SteamFogTimer -= DeltaTime;
@@ -383,7 +388,7 @@ void USpecialStatusComponent::CheckChainTriggers()
 int32 USpecialStatusComponent::GetMaxStacksForStatus(FName StatusId) const
 {
     for (const auto& E : ActiveEffects)
-        if (E->GetStatusId() == StatusId) return E->GetMaxStacks();
+        if (E->GetStatusId() == StatusId) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::GetMaxStacksForStatus", "E_GetStatusId_StatusId"); return E->GetMaxStacks(); }
     return 1;
 }
 
@@ -508,7 +513,7 @@ void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>&
     TMap<FName, int32> IdxMap; // StatusId → Out index
     for (const auto& E : ActiveEffects)
     {
-        if (!E || E->RemainingDuration <= 0.f) continue;
+        if (!E || E->RemainingDuration <= 0.f) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::GetStatusSnapshots", "E_E_RemainingDuration_0_f"); continue; }
         const FName Id = E->GetStatusId();
         if (int32* Existing = IdxMap.Find(Id))
         {
@@ -533,7 +538,7 @@ void USpecialStatusComponent::GetStatusSnapshots(TArray<FStatusDisplaySnapshot>&
 // 霧氣接觸：身在霧氣每 0.25 秒把「視線遮蔽：霧」刷新為 3 秒；離開後重新起算
 void USpecialStatusComponent::TickFogContact(bool bInFog, float DeltaTime)
 {
-    if (!bInFog) { FogContactTimer = 0.f; return; }
+    if (!bInFog) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::TickFogContact", "bInFog"); FogContactTimer = 0.f; return; }
     FogContactTimer -= DeltaTime;
     if (FogContactTimer <= 0.f)
     {
@@ -546,7 +551,7 @@ void USpecialStatusComponent::TickFogContact(bool bInFog, float DeltaTime)
 void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
 {
     AActor* Owner = GetOwner();
-    if (!Owner) return;
+    if (!Owner) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::UpdateGlowVisual", "Owner"); return; }
     if (bOn)
     {
         if (!GlowLight)
@@ -569,7 +574,7 @@ void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
     Owner->GetComponents<UPrimitiveComponent>(Prims);
     for (UPrimitiveComponent* PC : Prims)
     {
-        if (!PC) continue;   // GlowLight 是 ULightComponent，本來就不在 UPrimitiveComponent 列表裡，不需要排除
+        if (!PC) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::UpdateGlowVisual", "PC"); continue; }
         PC->SetRenderCustomDepth(bOn);
         if (bOn) PC->SetCustomDepthStencilValue(250);
     }
@@ -579,8 +584,8 @@ void USpecialStatusComponent::UpdateGlowVisual(bool bOn)
 // ── 部位受傷 → 暫時重傷（2026-12-26）──────────────────────────────────────────
 void USpecialStatusComponent::OnPartDamaged(const FBodyPartDef& Part, float FinalDamage, float MaxHp)
 {
-    if (Part.InjuryStatusId.IsNone() || FinalDamage <= 0.f || MaxHp <= 0.f || bIsInvincible) return;
-    if (!Injury.AddDamage(Part.Id, FinalDamage / MaxHp, Part.InjuryHitRatio)) return;
+    if (Part.InjuryStatusId.IsNone() || FinalDamage <= 0.f || MaxHp <= 0.f || bIsInvincible) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::OnPartDamaged", "Part_InjuryStatusId_IsNone_FinalDamage_0_f_MaxHp_0_f_bIs"); return; }
+    if (!Injury.AddDamage(Part.Id, FinalDamage / MaxHp, Part.InjuryHitRatio)) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::OnPartDamaged", "Injury_AddDamage_Part_Id_FinalDamage_MaxHp_Part_InjuryHi"); return; }
 
     // 重傷：依狀態 Id 套用對應狀態（資料欄位 FBodyPartDef::InjuryStatusId；60 秒）
     if (Part.InjuryStatusId == AbnormalStatusId::Limp)                ApplyStatus(MakeUnique<FLimpStatus>(), CachedTarget);
@@ -597,10 +602,10 @@ void USpecialStatusComponent::OnPartDamaged(const FBodyPartDef& Part, float Fina
 bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
 {
     const UWorld* W = GetWorld();
-    if (!W) return true;
+    if (!W) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::TryElementHit", "W"); return true; }
     const double Now = W->GetTimeSeconds();
     double& Last = ElemHitLastTime.FindOrAdd(static_cast<uint8>(Elem), -1000.0);
-    if (Now - Last < 1.0) return false;
+    if (Now - Last < 1.0) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::TryElementHit", "Now_Last_1_0"); return false; }
     Last = Now;
     return true;
 }
@@ -608,6 +613,6 @@ bool USpecialStatusComponent::TryElementHit(ESkillElementType Elem)
 bool USpecialStatusComponent::IsImmuneToDamageType(FName Type, int32 Level) const
 {
     for (const auto& E : ActiveEffects)
-        if (E->GetDamageImmunityType() == Type && E->GetImmunityLevel() >= Level) return true;
+        if (E->GetDamageImmunityType() == Type && E->GetImmunityLevel() >= Level) { SC_EXIT(RuntimeExit, "USpecialStatusComponent::IsImmuneToDamageType", "E_GetDamageImmunityType_Type_E_GetImmunityLevel_Level"); return true; }
     return false;
 }

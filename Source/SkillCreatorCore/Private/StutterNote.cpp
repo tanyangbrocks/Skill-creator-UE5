@@ -20,7 +20,7 @@ namespace StutterNote
 {
     void Event(const TCHAR* Name)
     {
-        if (!Name) return;
+        if (!Name) { SC_EXIT(CoreExit, "檔案", "Name"); return; }
         const double Now = FPlatformTime::Seconds();
         FScopeLock Lock(&GStutterMutex);
         if (GStutterEvents.Num() >= 512) GStutterEvents.RemoveAt(0, 128, EAllowShrinking::No);
@@ -30,7 +30,7 @@ namespace StutterNote
 
     void Milestone(const TCHAR* Name)
     {
-        if (!Name) return;
+        if (!Name) { SC_EXIT(CoreExit, "檔案", "Name"); return; }
         const double Now = FPlatformTime::Seconds();
         double SinceEnter = -1.0, SinceLast = 0.0;
         {
@@ -54,7 +54,7 @@ namespace StutterNote
             FScopeLock Lock(&GStutterMutex);
             for (int32 I = GStutterEvents.Num() - 1; I >= 0; --I)
             {
-                if (Now - GStutterEvents[I].T > WithinSec) break;
+                if (Now - GStutterEvents[I].T > WithinSec) { SC_EXIT(CoreExit, "檔案", "Now_GStutterEvents_I_T_WithinSec"); break; }
                 int32& C = Counts.FindOrAdd(GStutterEvents[I].Name);
                 if (C == 0) Order.Add(GStutterEvents[I].Name);
                 ++C;
@@ -80,8 +80,8 @@ namespace StutterNote
     {
         const double Now = FPlatformTime::Seconds();
         FScopeLock Lock(&GStutterMutex);
-        if (GWorldEnter < 0.0) return 0;
-        if (GReleased < 0.0) return 1;
+        if (GWorldEnter < 0.0) { SC_EXIT(CoreExit, "檔案", "GWorldEnter_0_0"); return 0; }
+        if (GReleased < 0.0) { SC_EXIT(CoreExit, "檔案", "GReleased_0_0"); return 1; }
         return (Now - GReleased < 20.0) ? 2 : 3;
     }
 

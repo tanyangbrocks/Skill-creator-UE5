@@ -1,4 +1,5 @@
 #include "SkEdJson.h"
+#include "DiagLog.h"
 
 #include <cmath>
 #include <cstdio>
@@ -98,12 +99,14 @@ namespace SkEd
 				if (!ParseValue(Out, 0))
 				{
 					Error = Message;
+					SC_EXIT(SkEdExit, "檔案", "ParseValue_Out_0");
 					return false;
 				}
 				SkipSpace();
 				if (Pos != Text.size())
 				{
 					Error = "第 " + std::to_string(Pos) + " 個位元組後面還有多餘的內容";
+					SC_EXIT(SkEdExit, "檔案", "Pos_Text_size");
 					return false;
 				}
 				return true;
@@ -131,6 +134,7 @@ namespace SkEd
 				{
 					if (Pos + I >= Text.size() || Text[Pos + I] != Word[I])
 					{
+						SC_EXIT(SkEdExit, "檔案", "Pos_I_Text_size_Text_Pos_I_Word_I");
 						return false;
 					}
 					I++;
@@ -167,6 +171,7 @@ namespace SkEd
 			{
 				if (Pos + 4 > Text.size())
 				{
+					SC_EXIT(SkEdExit, "檔案", "Pos_4_Text_size");
 					return Fail("\\u 後面不夠 4 個字元");
 				}
 				Code = 0;
@@ -191,15 +196,18 @@ namespace SkEd
 					const char C = Text[Pos++];
 					if (C == '"')
 					{
+						SC_EXIT(SkEdExit, "檔案", "C");
 						return true;
 					}
 					if (C != '\\')
 					{
 						Out += C;
+						SC_EXIT(SkEdExit, "檔案", "C");
 						continue;
 					}
 					if (Pos >= Text.size())
 					{
+						SC_EXIT(SkEdExit, "檔案", "Pos_Text_size");
 						break;
 					}
 					const char E = Text[Pos++];
@@ -218,6 +226,7 @@ namespace SkEd
 						unsigned Code = 0;
 						if (!ParseHex4(Code))
 						{
+							SC_EXIT(SkEdExit, "檔案", "ParseHex4_Code");
 							return false;
 						}
 						if (Code >= 0xD800 && Code <= 0xDBFF)   // 代理對
@@ -225,6 +234,7 @@ namespace SkEd
 							unsigned Low = 0;
 							if (!Expect("\\u") || !ParseHex4(Low) || Low < 0xDC00 || Low > 0xDFFF)
 							{
+								SC_EXIT(SkEdExit, "檔案", "Expect_ParseHex4_Low_Low_0xDC00_Low_0xDFFF");
 								return Fail("不成對的 UTF-16 代理字元");
 							}
 							Code = 0x10000 + ((Code - 0xD800) << 10) + (Low - 0xDC00);
@@ -241,11 +251,13 @@ namespace SkEd
 			{
 				if (Depth > MaxDepth)
 				{
+					SC_EXIT(SkEdExit, "檔案", "Depth_MaxDepth");
 					return Fail("巢狀太深");
 				}
 				SkipSpace();
 				if (Pos >= Text.size())
 				{
+					SC_EXIT(SkEdExit, "檔案", "Pos_Text_size");
 					return Fail("內容提早結束");
 				}
 				const char C = Text[Pos];
@@ -257,6 +269,7 @@ namespace SkEd
 					if (Pos < Text.size() && Text[Pos] == '}')
 					{
 						Pos++;
+						SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 						return true;
 					}
 					for (;;)
@@ -264,22 +277,26 @@ namespace SkEd
 						SkipSpace();
 						if (Pos >= Text.size() || Text[Pos] != '"')
 						{
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							return Fail("物件的欄位名稱要用雙引號");
 						}
 						std::string Key;
 						if (!ParseString(Key))
 						{
+							SC_EXIT(SkEdExit, "檔案", "ParseString_Key");
 							return false;
 						}
 						SkipSpace();
 						if (Pos >= Text.size() || Text[Pos] != ':')
 						{
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							return Fail("欄位名稱後面少了冒號");
 						}
 						Pos++;
 						JsonValue Member;
 						if (!ParseValue(Member, Depth + 1))
 						{
+							SC_EXIT(SkEdExit, "檔案", "ParseValue_Member_Depth_1");
 							return false;
 						}
 						Out.Set(Key, Member);
@@ -287,11 +304,13 @@ namespace SkEd
 						if (Pos < Text.size() && Text[Pos] == ',')
 						{
 							Pos++;
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							continue;
 						}
 						if (Pos < Text.size() && Text[Pos] == '}')
 						{
 							Pos++;
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							return true;
 						}
 						return Fail("物件少了逗號或右大括號");
@@ -305,6 +324,7 @@ namespace SkEd
 					if (Pos < Text.size() && Text[Pos] == ']')
 					{
 						Pos++;
+						SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 						return true;
 					}
 					for (;;)
@@ -312,6 +332,7 @@ namespace SkEd
 						JsonValue Item;
 						if (!ParseValue(Item, Depth + 1))
 						{
+							SC_EXIT(SkEdExit, "檔案", "ParseValue_Item_Depth_1");
 							return false;
 						}
 						Out.Add(Item);
@@ -319,11 +340,13 @@ namespace SkEd
 						if (Pos < Text.size() && Text[Pos] == ',')
 						{
 							Pos++;
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							continue;
 						}
 						if (Pos < Text.size() && Text[Pos] == ']')
 						{
 							Pos++;
+							SC_EXIT(SkEdExit, "檔案", "Pos_Text_size_Text_Pos");
 							return true;
 						}
 						return Fail("陣列少了逗號或右中括號");
@@ -332,21 +355,24 @@ namespace SkEd
 				if (C == '"')
 				{
 					Out = JsonValue::MakeString("");
+					SC_EXIT(SkEdExit, "檔案", "C");
 					return ParseString(Out.Text);
 				}
-				if (Expect("true")) { Out = JsonValue::MakeBool(true); return true; }
-				if (Expect("false")) { Out = JsonValue::MakeBool(false); return true; }
-				if (Expect("null")) { Out = JsonValue(); return true; }
+				if (Expect("true")) { SC_EXIT(SkEdExit, "檔案", "Expect_true"); Out = JsonValue::MakeBool(true); return true; }
+				if (Expect("false")) { SC_EXIT(SkEdExit, "檔案", "Expect_false"); Out = JsonValue::MakeBool(false); return true; }
+				if (Expect("null")) { SC_EXIT(SkEdExit, "檔案", "Expect_null"); Out = JsonValue(); return true; }
 				if (C == '-' || (C >= '0' && C <= '9'))
 				{
 					char* End = nullptr;
 					const double Number = std::strtod(Text.c_str() + Pos, &End);
 					if (End == Text.c_str() + Pos)
 					{
+						SC_EXIT(SkEdExit, "檔案", "End_Text_c_str_Pos");
 						return Fail("數字格式不對");
 					}
 					Pos = static_cast<size_t>(End - Text.c_str());
 					Out = JsonValue::MakeNumber(Number);
+					SC_EXIT(SkEdExit, "檔案", "C_C_C");
 					return true;
 				}
 				return Fail("看不懂的內容");
@@ -373,6 +399,7 @@ namespace SkEd
 		if (!Parser.ParseDocument(Result, Error))
 		{
 			OutError = Error;
+			SC_EXIT(SkEdExit, "檔案", "Parser_ParseDocument_Result_Error");
 			return false;
 		}
 		Out = Result;

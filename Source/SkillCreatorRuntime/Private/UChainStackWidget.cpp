@@ -1,4 +1,5 @@
 #include "UChainStackWidget.h"
+#include "DiagLog.h"
 #include "UChainSubsystem.h"
 #include "UZoneSubsystem.h"
 #include "UCombatantRegistrySubsystem.h"
@@ -15,7 +16,7 @@ int32 UChainStackWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Ge
 {
     const int32 Base = Super::NativePaint(Args, Geo, MyCullingRect, Out, LayerId, InWidgetStyle, bParentEnabled);
     const UChainSubsystem* CS = UChainSubsystem::Get(this);
-    if (!CS) return Base;
+    if (!CS) { SC_EXIT(RuntimeExit, "UChainStackWidget::NativePaint", "CS"); return Base; }
     const FChainStack& Stack = CS->GetStack();
     const TArray<FChainLayer>& Layers = Stack.GetLayers();
     const TArray<UChainSubsystem::FResultLine>& Results = CS->GetResults();
@@ -26,7 +27,7 @@ int32 UChainStackWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Ge
             if (const UCombatantRegistrySubsystem* Reg = GetWorld() ? GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>() : nullptr)
                 if (const ICombatant* Me = Reg->FindByActor(GetOwningPlayerPawn()))
                     ZoneRows = ZS->GetZonesAffecting(*Me);
-    if (Layers.IsEmpty() && Results.IsEmpty() && ZoneRows.IsEmpty()) return Base;
+    if (Layers.IsEmpty() && Results.IsEmpty() && ZoneRows.IsEmpty()) { SC_EXIT(RuntimeExit, "UChainStackWidget::NativePaint", "Layers_IsEmpty_Results_IsEmpty_ZoneRows_IsEmpty"); return Base; }
 
     const FVector2f LS = (FVector2f)Geo.GetLocalSize();
     const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 14);

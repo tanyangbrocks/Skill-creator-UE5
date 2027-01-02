@@ -1,4 +1,5 @@
 #include "EmotionData.h"
+#include "DiagLog.h"
 
 namespace Emotion
 {
@@ -300,7 +301,7 @@ namespace Emotion
         else Line = FString::Printf(TEXT("{名}現在是「%s」：%s。"), *TypeName(C), *T.Gloss);
         if (C.ConflictCount == 1 && C.ActiveCount >= 2) Line += FString::Printf(TEXT("（心底還帶著%s）"), *ConflictName(BestPair, C.ConflictTier[BestPair]));
         Out.Headline = Line.Replace(TEXT("{名}"), *Name);
-        if (!bShowReasons) return Out;
+        if (!bShowReasons) { SC_EXIT(CoreExit, "檔案", "bShowReasons"); return Out; }
 
         // 分層解釋（最多 2 句）
         auto Score = [](const FCause& Cs, int32 V) { return Cs.V[V] - Cs.V[OppositeOf(V)] * 0.5f; };
@@ -309,7 +310,7 @@ namespace Emotion
             const FCause* Best = nullptr; float BS = 0.f;
             for (const FCause& Cs : Causes)
             {
-                if (&Cs == Skip || Cs.Reason.IsEmpty()) continue;
+                if (&Cs == Skip || Cs.Reason.IsEmpty()) { SC_EXIT(CoreExit, "檔案", "Cs_Skip_Cs_Reason_IsEmpty"); continue; }
                 float S = Score(Cs, V) + (Cs.Kind != PreferNotKind ? 0.01f : 0.f);
                 if (S > BS) { BS = S; Best = &Cs; }
             }

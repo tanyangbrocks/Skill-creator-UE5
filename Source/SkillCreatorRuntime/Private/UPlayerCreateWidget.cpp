@@ -1,4 +1,5 @@
 #include "UPlayerCreateWidget.h"
+#include "DiagLog.h"
 #include "UFlowCardWidget.h"
 #include "UStatAllocatorWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -78,7 +79,7 @@ void UPlayerCreateWidget::BuildLayout()
     {
         auto Deco = [&](UWidget* W, EHorizontalAlignment H, EVerticalAlignment V)
         {
-            if (!W) return;
+            if (!W) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::BuildLayout", "W"); return; }
             W->SetVisibility(ESlateVisibility::HitTestInvisible);
             if (UOverlaySlot* S = Root->AddChildToOverlay(W)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); }
         };
@@ -90,7 +91,7 @@ void UPlayerCreateWidget::BuildLayout()
             auto FogLayer = [&](const TCHAR* Key, FVector2D Size, EHorizontalAlignment H, EVerticalAlignment V, FMargin Pad, float Op) -> bool
             {
                 UImage* Fg = UiStyle::TexImage(WidgetTree, Key, Size);
-                if (!Fg) return false;
+                if (!Fg) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::BuildLayout", "Fg"); return false; }
                 Fg->SetRenderOpacity(Op); Fg->SetVisibility(ESlateVisibility::HitTestInvisible);
                 if (UOverlaySlot* S = Root->AddChildToOverlay(Fg)) { S->SetHorizontalAlignment(H); S->SetVerticalAlignment(V); S->SetPadding(Pad); }
                 return true;
@@ -260,7 +261,7 @@ void UPlayerCreateWidget::RegisterSteps()
 
 void UPlayerCreateWidget::ShowStep(int32 Index)
 {
-    if (!Steps.IsValidIndex(Index)) return;
+    if (!Steps.IsValidIndex(Index)) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::ShowStep", "Steps_IsValidIndex_Index"); return; }
     const int32 OldIndex = CurrentStepIndex;
     CurrentStepIndex = Index;
     if (MinorTrans) MinorTrans->FinishNow();   // 上一段小轉場還在播就先收尾
@@ -300,7 +301,7 @@ void UPlayerCreateWidget::ShowStep(int32 Index)
 
 void UPlayerCreateWidget::RefreshChrome()
 {
-    if (!Steps.IsValidIndex(CurrentStepIndex)) return;
+    if (!Steps.IsValidIndex(CurrentStepIndex)) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::RefreshChrome", "Steps_IsValidIndex_CurrentStepIndex"); return; }
     const FPlayerCreateStep& Step = Steps[CurrentStepIndex];
     const bool bLast = CurrentStepIndex == Steps.Num() - 1;
 
@@ -329,12 +330,14 @@ void UPlayerCreateWidget::OnPrevClicked()
         // 「重新建立」：回到步驟 1，清空所有暫存創建狀態
         ResetCreationState();
         ShowStep(0);
+        SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnPrevClicked", "bLast");
         return;
     }
     if (CurrentStepIndex == 0)
     {
         // 步驟 1 按「上一步」= 放棄創建，回角色選擇畫面（每個流程都要有上一步，這裡兼當取消鍵）
         if (OnCancelled) OnCancelled();
+        SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnPrevClicked", "CurrentStepIndex_0");
         return;
     }
     ShowStep(CurrentStepIndex - 1);
@@ -347,6 +350,7 @@ void UPlayerCreateWidget::OnNextClicked()
         const int32 Target = ReturnToStepIndex;
         ReturnToStepIndex = -1;
         ShowStep(Target);
+        SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnNextClicked", "ReturnToStepIndex_0");
         return;
     }
 
@@ -354,16 +358,18 @@ void UPlayerCreateWidget::OnNextClicked()
     if (bLast)
     {
         OnConfirmCreateClicked();
+        SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnNextClicked", "bLast");
         return;
     }
 
     const FPlayerCreateStep& Step = Steps[CurrentStepIndex];
-    if (Step.CanAdvance && !Step.CanAdvance()) return;
+    if (Step.CanAdvance && !Step.CanAdvance()) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnNextClicked", "Step_CanAdvance_Step_CanAdvance"); return; }
 
     // 步驟 7（index 6）：創建能力點 < 0 時擋下並跳警告視窗（對應使用者規格第 7 點）
     if (CurrentStepIndex == 6 && GetRemainingPoints() < 0)
     {
         if (WarningOverlay) WarningOverlay->SetVisibility(ESlateVisibility::Visible);
+        SC_EXIT(RuntimeExit, "UPlayerCreateWidget::OnNextClicked", "CurrentStepIndex_6_GetRemainingPoints_0");
         return;
     }
 
@@ -523,7 +529,7 @@ UWidget* UPlayerCreateWidget::BuildStepRace()
 
 void UPlayerCreateWidget::RefreshRaceSystemBubbles()
 {
-    if (!RaceSystemBubbles) return;
+    if (!RaceSystemBubbles) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::RefreshRaceSystemBubbles", "RaceSystemBubbles"); return; }
     RaceSystemBubbles->ClearChildren();
 
     for (const FRaceSystemDefinition& SysDef : FRaceRegistry::AllSystems())
@@ -546,7 +552,7 @@ void UPlayerCreateWidget::RefreshRaceSystemBubbles()
 
 void UPlayerCreateWidget::ShowRaceList(FName SystemId)
 {
-    if (!RaceListContainer) return;
+    if (!RaceListContainer) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::ShowRaceList", "RaceListContainer"); return; }
     RaceListContainer->ClearChildren();
 
     for (const FRaceDefinition* Def : FRaceRegistry::RacesInSystem(SystemId))
@@ -569,7 +575,7 @@ void UPlayerCreateWidget::ShowRaceList(FName SystemId)
 void UPlayerCreateWidget::SelectRace(FName RaceId)
 {
     const FRaceDefinition* NewDef = FRaceRegistry::Find(RaceId);
-    if (!NewDef) return;
+    if (!NewDef) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::SelectRace", "NewDef"); return; }
 
     // 重選種族：先退回舊種族花費，避免重複扣點
     if (const FRaceDefinition* OldDef = FRaceRegistry::Find(SelectedRaceId))
@@ -656,8 +662,8 @@ UWidget* UPlayerCreateWidget::BuildStepBaseStats()
 void UPlayerCreateWidget::AdjustStat(FName StatKey, int32 Delta)
 {
     int32& Cur = BaseStatAllocations.FindOrAdd(StatKey);
-    if (Delta > 0 && GetRemainingPoints() <= 0) return;
-    if (Delta < 0 && Cur <= 0) return;
+    if (Delta > 0 && GetRemainingPoints() <= 0) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::AdjustStat", "Delta_0_GetRemainingPoints_0"); return; }
+    if (Delta < 0 && Cur <= 0) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::AdjustStat", "Delta_0_Cur_0"); return; }
 
     Cur += Delta;
     CreationPointsSpent += Delta;
@@ -686,7 +692,7 @@ void UPlayerCreateWidget::SetStatValue(FName StatKey, int32 NewValue)
 void UPlayerCreateWidget::RefreshStatRow(FName StatKey)
 {
     TObjectPtr<UStatAllocatorWidget>* Row = StatRows.Find(StatKey);
-    if (!Row || !*Row) return;
+    if (!Row || !*Row) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::RefreshStatRow", "Row_Row"); return; }
     const int32 Value = BaseStatAllocations.FindOrAdd(StatKey);
     (*Row)->UpdateDisplay(Value, Value > 0, GetRemainingPoints() > 0);
 }
@@ -737,7 +743,7 @@ static UWidget* MakeConfirmRow(UWidgetTree* Tree, const FString& Text, UButton**
 
 void UPlayerCreateWidget::RefreshConfirmCard()
 {
-    if (!ConfirmCardContainer) return;
+    if (!ConfirmCardContainer) { SC_EXIT(RuntimeExit, "UPlayerCreateWidget::RefreshConfirmCard", "ConfirmCardContainer"); return; }
     ConfirmCardContainer->ClearChildren();
 
     UButton* EditBtn = nullptr;

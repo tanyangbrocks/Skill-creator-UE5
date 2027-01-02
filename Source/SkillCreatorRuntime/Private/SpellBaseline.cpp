@@ -30,7 +30,7 @@ namespace
     ICombatant* NearestHostile(ASkillCreatorCharacter* P)
     {
         UCombatantRegistrySubsystem* Reg = P->GetWorld()->GetSubsystem<UCombatantRegistrySubsystem>();
-        if (!Reg) return nullptr;
+        if (!Reg) { SC_DECISION_CHANGE(SpellExit, "SpellBaseline", false, "Reg", TEXT("")); return nullptr; }
         ICombatant* Best = nullptr; float BestD = TNumericLimits<float>::Max();
         for (ICombatant* C : Reg->GetAllHostile())
         {
@@ -43,7 +43,7 @@ namespace
 
 void SpellBaseline::Run(ASkillCreatorCharacter* Player)
 {
-    if (!Player || !Player->SpellCasterComp || !Player->GetWorld()) return;
+    if (!Player || !Player->SpellCasterComp || !Player->GetWorld()) { SC_DECISION_CHANGE(SpellExit, "SpellBaseline::Run", false, "Player_Player_SpellCasterComp_Player_GetWorld", TEXT("")); return; }
     UWorld* W = Player->GetWorld();
 
     // 確保有測試用的法力槽（不影響其它槽）
@@ -80,6 +80,7 @@ void SpellBaseline::Run(ASkillCreatorCharacter* Player)
         {
             SC_DIAG(SpellBaseline, Info, TEXT("end"));
             W->GetTimerManager().ClearTimer(*Handle);
+            SC_EXIT(SpellExit, "SpellBaseline::Run", "P_Index_Cases_Num");
             return;
         }
         FCase& C = (*Cases)[(*Index)++];

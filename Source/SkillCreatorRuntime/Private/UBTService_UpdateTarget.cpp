@@ -1,4 +1,5 @@
 #include "UBTService_UpdateTarget.h"
+#include "DiagLog.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "GameFramework/PlayerController.h"
 
@@ -13,7 +14,7 @@ UBTService_UpdateTarget::UBTService_UpdateTarget()
 void UBTService_UpdateTarget::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
     UWorld* World = OwnerComp.GetWorld();
-    if (!World) return;
+    if (!World) { SC_EXIT(RuntimeExit, "UBTService_UpdateTarget::TickNode", "World"); return; }
 
     APawn* PlayerPawn = nullptr;
     if (APlayerController* PC = World->GetFirstPlayerController())

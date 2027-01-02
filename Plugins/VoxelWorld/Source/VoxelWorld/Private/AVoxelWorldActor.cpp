@@ -111,7 +111,7 @@ AVoxelWorldActor::AVoxelWorldActor()
 
 AVoxelWorldActor* AVoxelWorldActor::FindInWorld(UWorld* World)
 {
-    if (!World) return nullptr;
+    if (!World) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::FindInWorld", false, "World", TEXT("")); return nullptr; }
     for (TActorIterator<AVoxelWorldActor> It(World); It; ++It)
         return *It;
     return nullptr;
@@ -127,7 +127,7 @@ static FColor MineProgressColor(float OrangeAmount)
 void AVoxelWorldActor::ShowMiningProgress(const FIntVector& MinCell, const FIntVector& MaxCell, uint8 Kind, float Progress01, float OrangeAmount)
 {
     UWorld* W = GetWorld();
-    if (!W) return;
+    if (!W) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::ShowMiningProgress", false, "W", TEXT("")); return; }
     // 形狀涵蓋範圍的世界座標盒（含半個 tile 的邊）
     FBox B(ForceInit);
     B += WorldScale::TileToWorld(FGridPos(MinCell.X, MinCell.Y, MinCell.Z), TileWorld.Height);
@@ -140,7 +140,7 @@ void AVoxelWorldActor::ShowMiningProgress(const FIntVector& MinCell, const FIntV
     const FColor Base = MineProgressColor(OrangeAmount);
     const FColor Fill(Base.R, Base.G, Base.B, 110);   // 半透明色塊
     const float Life = 0.05f;
-    if (MineShapeDrawer) { MineShapeDrawer(Kind, Center, Full, Base, P, false); return; }   // 特效播放器接手（正式版看得到）；沒設才畫下面的除錯版
+    if (MineShapeDrawer) { SC_EXIT(VoxelExit, "AVoxelWorldActor::ShowMiningProgress", "MineShapeDrawer"); MineShapeDrawer(Kind, Center, Full, Base, P, false); return; }
 
     if (Kind == 2 || Kind == 3)   // 球／圓柱：用低面數網格畫半透明實心
     {
@@ -188,8 +188,8 @@ void AVoxelWorldActor::ShowMiningProgress(const FIntVector& MinCell, const FIntV
 
 void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocked, float OrangeAmount)
 {
-    if (Tiles.Num() == 0) { HideHighlight(); return; }
-    if (!HighlightMesh) return;
+    if (Tiles.Num() == 0) { SC_EXIT(VoxelExit, "AVoxelWorldActor::ShowHighlight", "Tiles_Num_0"); HideHighlight(); return; }
+    if (!HighlightMesh) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::ShowHighlight", false, "HighlightMesh", TEXT("")); return; }
 
     // 2026-12-27 使用者要求：tile 大小的中心格提示不顯示，它的變色機制（青色＝可採、紅色＝力不夠）改套到「對齊格線的整個採掘範圍」外框上。
     // 以前外框只在範圍超過 1 個 tile 時才畫、且固定黃色；現在一律畫，顏色 青／紅。
@@ -199,7 +199,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocke
     for (const FGridPos& T : Tiles)
         Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
     const FVector Margin(WorldScale::TileSizeCm * 0.5f);
-    if (MineShapeDrawer) { MineShapeDrawer(1, Bounds.GetCenter(), Bounds.GetExtent() + Margin, bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), 1.f, true); return; }
+    if (MineShapeDrawer) { SC_EXIT(VoxelExit, "AVoxelWorldActor::ShowHighlight", "MineShapeDrawer"); MineShapeDrawer(1, Bounds.GetCenter(), Bounds.GetExtent() + Margin, bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), 1.f, true); return; }
     DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
                  FQuat::Identity, bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), false, 0.05f, 0, 2.f);
 }
@@ -223,7 +223,7 @@ static TSet<FIntVector> GHiddenLayerMCs;
 // VoxelWorld 不能依賴 Runtime 模組，所以用反射把角色的 CurrentHp 設成極大值（落地的一次性傷害也殺不死）。
 static void BenchMakeInvincible(APawn* Pawn)
 {
-    if (!Pawn) return;
+    if (!Pawn) { SC_DECISION_CHANGE(VoxelExit, "BenchMakeInvincible", false, "Pawn", TEXT("")); return; }
     // 血量設極大值會被角色的回血邏輯夾回最大值，擋不住落地傷害；改成限制下落速度（約 5 公尺/秒），落地傷害在安全閾值內
     if (ACharacter* Ch = Cast<ACharacter>(Pawn))
         if (UCharacterMovementComponent* Mv = Ch->GetCharacterMovement())
@@ -265,7 +265,7 @@ void AVoxelWorldActor::BeginPlay()
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis](float) -> bool
         {
             AVoxelWorldActor* A = WeakThis.Get();
-            if (!A || !A->GetWorld()) return false;
+            if (!A || !A->GetWorld()) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::BeginPlay", false, "A_A_GetWorld", TEXT("")); return false; }
             int32 Hidden = 0;
             for (TActorIterator<ALandscapeProxy> It(A->GetWorld()); It; ++It)
                 if (!It->IsHidden() || (It->GetActorEnableCollision() && !FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")))) { It->SetActorHiddenInGame(true); if (!FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision"))) It->SetActorEnableCollision(false); ++Hidden; }   // 範本 Landscape 看不見但仍有碰撞，會讓玩家站在看不見的地板上
@@ -471,7 +471,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     }
     Super::Tick(DeltaTime);
     GLastDelta = DeltaTime;
-    if (!bWorldStateInitialized) return;
+    if (!bWorldStateInitialized) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::Tick", false, "bWorldStateInitialized", TEXT("")); return; }
 
     // ── Player chunk coordinate (tile→chunk conversion) ────────
     FVector Loc = FVector::ZeroVector;
@@ -514,7 +514,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         {
             static double LastSceneDiag = 0.0;
             const double SNow = FPlatformTime::Seconds();
-            if (SNow - LastSceneDiag > 15.0)
+            static double FirstSceneDiag = 0.0;   // 開場前 60 秒每 5 秒記一次（卡頓在剛進世界幾秒內就出現），之後每 15 秒
+            if (FirstSceneDiag <= 0.0) FirstSceneDiag = SNow;
+            if (SNow - LastSceneDiag > ((SNow - FirstSceneDiag) < 60.0 ? 5.0 : 15.0))
             {
                 LastSceneDiag = SNow;
                 TMap<FString, int32> ClassCount; TMap<FString, int64> ClassTris;
@@ -523,7 +525,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 for (TObjectIterator<UPrimitiveComponent> It; It; ++It)
                 {
                     UPrimitiveComponent* PC2 = *It;
-                    if (!PC2 || PC2->GetWorld() != GetWorld() || !PC2->IsRegistered() || !PC2->IsVisible()) continue;
+                    if (!PC2 || PC2->GetWorld() != GetWorld() || !PC2->IsRegistered() || !PC2->IsVisible()) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "PC2_PC2_GetWorld_GetWorld_PC2_IsRegistered_PC2_IsVisible"); continue; }
                     const FString CN = PC2->GetClass()->GetName();
                     ClassCount.FindOrAdd(CN) += 1;
                     if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(PC2))
@@ -545,7 +547,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 int32 N = 0;
                 for (const TPair<FString, int32>& KV : ClassCount)
                 {
-                    if (++N > 8) break;
+                    if (++N > 8) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "N_8"); break; }
                     const int64* Tr = ClassTris.Find(KV.Key);
                     Out += FString::Printf(TEXT("%s×%d(三角形%lld) "), *KV.Key, KV.Value, Tr ? *Tr : 0);
                 }
@@ -627,9 +629,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     for (int32 y = 0; y < TileWorld.Height; ++y)
                     {
                         const uint8 M = TileWorld.GetCell(X, y, Z).MaterialID;
-                        if (M != 0 && M != static_cast<uint8>(EMaterialType::Water) && M != static_cast<uint8>(EMaterialType::Water_Still) && M != static_cast<uint8>(EMaterialType::Leaves) && M != static_cast<uint8>(EMaterialType::Wood)) { DataY = y; break; }
+                        if (M != 0 && M != static_cast<uint8>(EMaterialType::Water) && M != static_cast<uint8>(EMaterialType::Water_Still) && M != static_cast<uint8>(EMaterialType::Leaves) && M != static_cast<uint8>(EMaterialType::Wood)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "M_0_M_static_cast_uint8_EMaterialType_Water_M_static_cas"); DataY = y; break; }
                     }
-                if (DataY < 0) { ++Bad; Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%s "), X, Z, NoiseY, bLoaded ? TEXT("無") : TEXT("未載入")); continue; }
+                if (DataY < 0) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "DataY_0"); ++Bad; Out += FString::Printf(TEXT("(%d,%d)噪%d/資料%s "), X, Z, NoiseY, bLoaded ? TEXT("無") : TEXT("未載入")); continue; }
                 ++N; Diff += DataY - NoiseY; MaxAbs = FMath::Max(MaxAbs, FMath::Abs(DataY - NoiseY));
                 Out += FString::Printf(TEXT("(%d,%d)噪%d/海床%d/海洋%.2f/浮島%d/資料%d/%s "), X, Z, NoiseY, CmpNoise.SeabedY(X, Z), CmpNoise.OceanFactor(X, Z),
                     CmpNoise.IsIsland(X, Z) ? 1 : 0, DataY, *FBiomeRegistry::QueryAt(CmpNoise, X, Z).BiomeId.ToString());
@@ -666,7 +668,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             OutChunks = 0; bool bAir = true;
             for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
                 if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++OutChunks;
-            if (OutChunks == 0) return false;
+            if (OutChunks == 0) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::Tick", false, "OutChunks_0", TEXT("")); return false; }
             for (int32 x = 0; x < MCSide && bAir; ++x) for (int32 y = 0; y < MCSide && bAir; ++y) for (int32 z = 0; z < MCSide && bAir; ++z)
                 if (TileWorld.GetCell(M3.X * MCSide + x, M3.Y * MCSide + y, M3.Z * MCSide + z).MaterialID != 0) bAir = false;
             return bAir;
@@ -675,7 +677,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         for (int32 dy = -1; dy <= 1; ++dy) for (int32 dx = -1; dx <= 1; ++dx) for (int32 dz = -1; dz <= 1; ++dz)
         {
             const FIntVector M3 = PMC + FIntVector(dx, dy, dz);
-            if (M3.Y < 0 || M3.Y >= FMath::DivideAndRoundUp(TileWorld.Height, MCSide)) continue;
+            if (M3.Y < 0 || M3.Y >= FMath::DivideAndRoundUp(TileWorld.Height, MCSide)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "M3_Y_0_M3_Y_FMath_DivideAndRoundUp_TileWorld_Height_MCSi"); continue; }
             const bool bBuilt = CreatedMegaChunks.Contains(M3);
             const FMCDrawStat* DS = MCDrawStats.Find(M3);
             const bool bHid = GHiddenLayerMCs.Contains(M3);
@@ -705,11 +707,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             for (int32 my = 0; my < FMath::DivideAndRoundUp(TileWorld.Height, MCSide); ++my)
             {
                 const FIntVector M3(CMX + dx, my, CMZ + dz);
-                if (CreatedMegaChunks.Contains(M3)) continue;
+                if (CreatedMegaChunks.Contains(M3)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "CreatedMegaChunks_Contains_M3"); continue; }
                 int32 Ch = 0; bool bAir = true;
                 for (int32 a = 0; a < WorldScale::MegaChunkMult; ++a) for (int32 b = 0; b < WorldScale::MegaChunkMult; ++b) for (int32 c = 0; c < WorldScale::MegaChunkMult; ++c)
                     if (TileWorld.GetChunkAt(FIntVector(M3.X * WorldScale::MegaChunkMult + a, M3.Y * WorldScale::MegaChunkMult + b, M3.Z * WorldScale::MegaChunkMult + c))) ++Ch;
-                if (Ch == 0) continue;
+                if (Ch == 0) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "Ch_0"); continue; }
                 {   // 前 12 個逐格完整掃描，其餘每 4 格取樣（避免主執行緒卡頓）；空氣會很快在第一個非空氣格就結束，所以只有真的全空氣的才掃完
                     const int32 St = NMiss < 12 ? 1 : 4;
                     for (int32 x = 0; x < MCSide && bAir; x += St) for (int32 y = 0; y < MCSide && bAir; y += St) for (int32 z = 0; z < MCSide && bAir; z += St)
@@ -773,7 +775,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         static int32 ShotN = 0;
         auto TakeShot = [&](const TCHAR* Why)
         {
-            if (!GEngine) return;
+            if (!GEngine) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::Tick", false, "GEngine", TEXT("")); return; }
             ++ShotN;
             const FString ShotPath = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("mark_%s_%02d.png"), *FDateTime::Now().ToString(TEXT("%H%M%S")), ShotN);
             FScreenshotRequest::RequestScreenshot(ShotPath, false, false);   // 2026-12-27：HighResShot 在打包版不會存檔，改用遊戲本來就能存檔的這個
@@ -1068,7 +1070,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 GetWorld()->LineTraceMultiByChannel(Hits, FVector(Loc.X, Loc.Y, TopZ), FVector(Loc.X, Loc.Y, -100.f), ECC_Visibility, HQ);
                 bool bTraceHit = false;
                 for (const FHitResult& Candidate : Hits)
-                    if (Candidate.GetActor() == this) { H = Candidate; bTraceHit = true; break; }
+                    if (Candidate.GetActor() == this) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "Candidate_GetActor_this"); H = Candidate; bTraceHit = true; break; }
 
                 // 玩家所在那一整條垂直柱的 chunk 都要已生成、且網格都建完、背景也沒有還在建的，才算就緒；
                 // 否則只建好下半層就放行，玩家會被抬到下半層地表，之後上半層載入，玩家就卡在地形裡（2026-12-25 實測）
@@ -1106,12 +1108,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     if (IsAirLike(TileWorld.GetTile(TX, StartY, TZ)))
                     {
                         for (int32 y = StartY + 1; y < TileWorld.Height; ++y)
-                            if (!IsAirLike(TileWorld.GetTile(TX, y, TZ))) { GY = y; break; }
+                            if (!IsAirLike(TileWorld.GetTile(TX, y, TZ))) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "IsAirLike_TileWorld_GetTile_TX_y_TZ"); GY = y; break; }
                     }
                     else
                     {
                         for (int32 y = StartY - 1; y >= 0; --y)
-                            if (IsAirLike(TileWorld.GetTile(TX, y, TZ))) { GY = y + 1; break; }
+                            if (IsAirLike(TileWorld.GetTile(TX, y, TZ))) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "IsAirLike_TileWorld_GetTile_TX_y_TZ"); GY = y + 1; break; }
                     }
                     if (GY >= 0) DataGroundTopZ = static_cast<float>(TileWorld.Height - GY) * WorldScale::TileSizeCm;
                 }
@@ -1262,7 +1264,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         for (int32 my = 0; my < FMath::DivideAndRoundUp(TileWorld.Height, MCSide); ++my)
                         {
                             const FIntVector M3(CMX + dx, my, CMZ + dz);
-                            if (CreatedMegaChunks.Contains(M3)) continue;
+                            if (CreatedMegaChunks.Contains(M3)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "CreatedMegaChunks_Contains_M3"); continue; }
                             bool bAnyData = false;
                             for (int32 a = 0; a < WorldScale::MegaChunkMult && !bAnyData; ++a)
                             for (int32 b = 0; b < WorldScale::MegaChunkMult && !bAnyData; ++b)
@@ -1334,12 +1336,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 {
                     int32 Top = -1;
                     for (int32 y = 0; y < TileWorld.Height; ++y)
-                        if (TileWorld.GetTile(CTX + dx, y, CTZ + dz) != EMaterialType::Air) { Top = y; break; }
+                        if (TileWorld.GetTile(CTX + dx, y, CTZ + dz) != EMaterialType::Air) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "TileWorld_GetTile_CTX_dx_y_CTZ_dz_EMaterialType_Air"); Top = y; break; }
                     Around += FString::Printf(TEXT("%d "), Top);
                 }
                 {
                     auto CV = [](const TCHAR* Name) -> FString {
-                        if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) return V->GetString();
+                        if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::Tick", false, "IConsoleVariable_V_IConsoleManager_Get_FindConsoleVariab", TEXT("")); return V->GetString(); }
                         return TEXT("無");
                     };
                     SC_DIAG(CfgDiag, Info, TEXT("近裁切面=%.2f CSM層數=%s 陰影距離倍率=%s 螢幕百分比=%s 解析度比例=%s AO=%s"),
@@ -1470,7 +1472,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     else bWantHidden = FMath::Max(FMath::Abs(KV.Key.X - PMX), FMath::Abs(KV.Key.Z - PMZ)) > 4 || FMath::Abs(KV.Key.Y - PlayerLayer) > 1;
                 }
                 const bool bIsHidden = GHiddenLayerMCs.Contains(KV.Key);
-                if (bWantHidden == bIsHidden) continue;
+                if (bWantHidden == bIsHidden) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "bWantHidden_bIsHidden"); continue; }
                 const FRealtimeMeshBufferSetKey GK = FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("MC_%d_%d_%d"), KV.Key.X, KV.Key.Y, KV.Key.Z)));
                 for (const int32 PG : KV.Value)
                     RMCMesh->SetSectionVisibility(FRealtimeMeshSectionKey::CreateForPolyGroup(GK, PG), !bWantHidden, FRealtimeMeshManagedCompletionCallback());
@@ -1504,7 +1506,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             MaxPerMC = FMath::Max(MaxPerMC, KV.Value.Num());
             for (UPointLightComponent* L : KV.Value)
             {
-                if (!L) continue;
+                if (!L) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "L"); continue; }
                 ++LTotal;
                 if (bWant) Cand.Emplace((float)FVector::DistSquared(L->GetComponentLocation(), Loc), L);
                 else if (L->IsVisible()) { L->SetVisibility(false); ++LToggled; }
@@ -1569,7 +1571,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     TRACE_CPUPROFILER_EVENT_MANUAL_END();   // VW_Stream
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_RebuildAndLod");
     // ── M-6: rebuild dirty mega-chunks ─────────────────────────
-    if (!RMCMesh) return;
+    if (!RMCMesh) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::Tick", false, "RMCMesh", TEXT("")); return; }
 
     TickLod(FMath::FloorToInt(Loc.X / WorldScale::TileSizeCm), FMath::FloorToInt(Loc.Y / WorldScale::TileSizeCm), StreamRadiusH);
 
@@ -1628,13 +1630,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const bool bScanDirty = bFast || (GFrameCounter % 3) == 0;
     for (const auto& Pair : TileWorld.GetActiveChunks())
     {
-        if (!bScanDirty) break;
+        if (!bScanDirty) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "bScanDirty"); break; }
         if (Pair.Value && Pair.Value->bMeshNeedsRebuild)
         {
             const FIntVector& CC = Pair.Key;
             if (LodColumnIsL1(FIntPoint(MegaFloorDiv(MegaFloorDiv(CC.X, WorldScale::MegaChunkMult), 2), MegaFloorDiv(MegaFloorDiv(CC.Z, WorldScale::MegaChunkMult), 2))))
             {
                 Pair.Value->bMeshNeedsRebuild = false;   // 中圈柱狀範圍由粗網格負責，不建近圈網格
+                SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "LodColumnIsL1_FIntPoint_MegaFloorDiv_MegaFloorDiv_CC_X_W");
                 continue;
             }
             DirtyMegaChunks.Add(FIntVector(
@@ -1675,19 +1678,19 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     int32 RebuiltThisFrame = 0;
     for (const FIntVector& MC : SortedDirty)
     {
-        if (MCInFlight.Contains(MC)) continue;
+        if (MCInFlight.Contains(MC)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "MCInFlight_Contains_MC"); continue; }
         {
             // 同時最多 8 個背景工作（載入時 16）；玩家附近（±1 大區塊）的重建可多佔 3 個名額，不被遠處串流擠到後面
             const int32 JobCap = CmdMaxJobs > 0 ? CmdMaxJobs : (bFast ? 16 : 8);
             const bool bNearMC = FMath::Abs(MC.X - PlayerMCX) <= 1 && FMath::Abs(MC.Y - PlayerMCY) <= 1 && FMath::Abs(MC.Z - PlayerMCZ) <= 1;
-            if (MeshJobs.Num() >= JobCap + (bNearMC ? 3 : 0)) break;
+            if (MeshJobs.Num() >= JobCap + (bNearMC ? 3 : 0)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "MeshJobs_Num_JobCap_bNearMC_3_0"); break; }
         }
         if (const double* Last = MCLastRebuildTime.Find(MC))
-            if (NowSec - *Last < 0.5) continue;
+            if (NowSec - *Last < 0.5) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "NowSec_Last_0_5"); continue; }
         MCLastRebuildTime.FindOrAdd(MC) = NowSec;
         RebuildMegaChunk(MC);
         ++RebuiltThisFrame;
-        if (RebuiltThisFrame >= (bFast ? 24 : 8) || FPlatformTime::Seconds() >= FrameBudgetEnd) break;
+        if (RebuiltThisFrame >= (bFast ? 24 : 8) || FPlatformTime::Seconds() >= FrameBudgetEnd) { SC_EXIT(VoxelExit, "AVoxelWorldActor::Tick", "RebuiltThisFrame_bFast_24_8_FPlatformTime_Seconds_FrameB"); break; }
     }
 
     PerfAcc[3] += FPlatformTime::Seconds() - PT3;   // 掃髒塊 + 排序 + 派工（含主執行緒複製快照）
@@ -1710,7 +1713,7 @@ void AVoxelWorldActor::NotifyDirtExposed(FIntVector TilePos)
     // 加入回復佇列（如果同位置已有 entry 則重置計時）
     for (FRegrowthEntry& E : GrassRegrowthQueue)
     {
-        if (E.Pos == TilePos) { E.TimeLeft = 180.f; return; }
+        if (E.Pos == TilePos) { SC_EXIT(VoxelExit, "AVoxelWorldActor::NotifyDirtExposed", "E_Pos_TilePos"); E.TimeLeft = 180.f; return; }
     }
     GrassRegrowthQueue.Add({ TilePos, 180.f });
 }
@@ -1721,7 +1724,7 @@ void AVoxelWorldActor::TickGrassRegrowth(float DeltaTime)
     {
         FRegrowthEntry& E = GrassRegrowthQueue[i];
         E.TimeLeft -= DeltaTime;
-        if (E.TimeLeft > 0.f) continue;
+        if (E.TimeLeft > 0.f) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickGrassRegrowth", "E_TimeLeft_0_f"); continue; }
 
         const FIntVector& P = E.Pos;
         // 條件：目前是 Dirt_Dry，且正上方（Y-1，UE5 Y增大=向下）是 Air
@@ -1748,7 +1751,7 @@ void AVoxelWorldActor::TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector 
     for (int Z = BoundsMin.Z; Z <= BoundsMax.Z; ++Z)
     {
         EMaterialType Mat = TileWorld.GetTile(X, Y, Z);
-        if (Mat == EMaterialType::Air) continue;
+        if (Mat == EMaterialType::Air) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TriggerVoxelDestruction", "Mat_EMaterialType_Air"); continue; }
         TileWorld.SetTile(X, Y, Z, EMaterialType::Air);
         DestroyedByMat.FindOrAdd(Mat)++;
     }
@@ -1765,7 +1768,7 @@ static TSharedPtr<SWidget> GLoadingTextLayer;   // 進度文字另放一層（z 
 
 void AVoxelWorldActor::ShowLoadingOverlay()
 {
-    if (LoadingOverlay.IsValid() || !GEngine || !GEngine->GameViewport) return;
+    if (LoadingOverlay.IsValid() || !GEngine || !GEngine->GameViewport) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::ShowLoadingOverlay", false, "LoadingOverlay_IsValid_GEngine_GEngine_GameViewport", TEXT("")); return; }
     SAssignNew(LoadingTextBlock, STextBlock)
         .Text(FText::FromString(TEXT("載入地形中…")))
         .ColorAndOpacity(FLinearColor::White)
@@ -1876,7 +1879,7 @@ namespace
 bool AVoxelWorldActor::LodColumnIsL1(const FIntPoint& SC)
 {
     // 柱走中圈時，柱內 chunk 的變動（載入完成、編輯）改成通知中圈網格重建
-    if (GLod.IsValid() && GLod->Owner.Get() == this && GLod->ZoneL1.Contains(SC)) { GLod->L1Dirty.Add(SC); return true; }
+    if (GLod.IsValid() && GLod->Owner.Get() == this && GLod->ZoneL1.Contains(SC)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::LodColumnIsL1", "GLod_IsValid_GLod_Owner_Get_this_GLod_ZoneL1_Contains_SC"); GLod->L1Dirty.Add(SC); return true; }
     return false;
 }
 
@@ -1885,7 +1888,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     const float LodFarOuterUnits = FMath::Clamp(CVarFarViewUnits.GetValueOnGameThread(), 100.f, LodFarOuterMaxUnits);
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_TickLod");
     using namespace RealtimeMesh;
-    if (!RMCMesh) return;
+    if (!RMCMesh) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::TickLod", false, "RMCMesh", TEXT("")); return; }
     if (!GLod.IsValid() || GLod->Owner.Get() != this) { GLod = MakeUnique<FLodState>(); GLod->Owner = this; }
     FLodState& L = *GLod;
     const int32 G = WorldScale::GrainCurrent;
@@ -1925,7 +1928,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     if (!L.FarComp.IsValid()) MakeComp(TEXT("RMCLodFar"), L.FarComp, L.FarMesh);
     URealtimeMeshSimple* L1M = L.L1Mesh.Get();
     URealtimeMeshSimple* FarM = L.FarMesh.Get();
-    if (!L1M || !FarM) return;
+    if (!L1M || !FarM) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::TickLod", false, "L1M_FarM", TEXT("")); return; }
 
     auto SCKey = [](const TCHAR* Prefix, const FIntPoint& P) { return FRealtimeMeshBufferSetKey::Create(0, FName(*FString::Printf(TEXT("%s_%d_%d"), Prefix, P.X, P.Y))); };
     auto SetStat = [](const FRealtimeMeshStreamSet& Set, FLodStat& St)
@@ -1952,7 +1955,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     // ── 套用背景算好的中圈網格 ───────────────────────────────────────────────────
     for (int32 i = 0, Applied = 0; i < L.L1Jobs.Num() && Applied < (bHoldingPlayer ? 6 : (GLastDelta > 0.10f ? 1 : 2)); )
     {
-        if (!L.L1Jobs[i].Fut.IsReady()) { ++i; continue; }
+        if (!L.L1Jobs[i].Fut.IsReady()) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_L1Jobs_i_Fut_IsReady"); ++i; continue; }
         FLodMeshResult R = L.L1Jobs[i].Fut.Get();
         const FIntPoint SC = L.L1Jobs[i].Key;
         L.L1Jobs.RemoveAtSwap(i);
@@ -1992,12 +1995,12 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
             FIntPoint Best(INT32_MAX, INT32_MAX); int32 BestD = INT32_MAX;
             for (const FIntPoint& SC : L.L1Dirty)
             {
-                if (L.L1Inflight.Contains(SC) || !L.ZoneL1.Contains(SC)) continue;
+                if (L.L1Inflight.Contains(SC) || !L.ZoneL1.Contains(SC)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_L1Inflight_Contains_SC_L_ZoneL1_Contains_SC"); continue; }
                 if (const double* Last = L.L1Last.Find(SC)) if (Now - *Last < 0.5) continue;
                 const int32 D = FMath::Max(FMath::Abs(SC.X * SCSide + SCSide / 2 - PTX), FMath::Abs(SC.Y * SCSide + SCSide / 2 - PTZ));
                 if (D < BestD) { BestD = D; Best = SC; }
             }
-            if (BestD == INT32_MAX) break;
+            if (BestD == INT32_MAX) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "BestD_INT32_MAX"); break; }
             L.L1Dirty.Remove(Best);
             L.L1Last.Add(Best, Now);
             // 深度：該柱範圍內最深的地表＋留白；地下洞穴整個不納入中圈網格（從遠處看不到）
@@ -2030,7 +2033,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     // ── 套用遠圈 ─────────────────────────────────────────────────────────────────
     for (int32 i = 0, Applied = 0; i < L.FarJobs.Num() && Applied < (bHoldingPlayer ? 6 : (GLastDelta > 0.10f ? 1 : 2)); )
     {
-        if (!L.FarJobs[i].Fut.IsReady()) { ++i; continue; }
+        if (!L.FarJobs[i].Fut.IsReady()) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_FarJobs_i_Fut_IsReady"); ++i; continue; }
         FLodMeshResult R = L.FarJobs[i].Fut.Get();
         const FIntPoint P = L.FarJobs[i].Key;
         L.FarJobs.RemoveAtSwap(i);
@@ -2078,7 +2081,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         {
             const FIntPoint P = L.FarWanted[0];
             L.FarWanted.RemoveAt(0, 1, EAllowShrinking::No);
-            if ((L.FarBuilt.Contains(P) && !L.FarRedo.Contains(P)) || L.FarInflight.Contains(P)) continue;
+            if ((L.FarBuilt.Contains(P) && !L.FarRedo.Contains(P)) || L.FarInflight.Contains(P)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_FarBuilt_Contains_P_L_FarRedo_Contains_P_L_FarInflight"); continue; }
             L.FarRedo.Remove(P);
             L.FarInflight.Add(P);
             FLodJob Job; Job.Key = P;
@@ -2096,7 +2099,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
     }
 
     // ── 每 30 幀：柱的分區判定、遠圈需求清單、淘汰、統計 ───────────────────────────
-    if ((GFrameCounter % 30) != 0) return;
+    if ((GFrameCounter % 30) != 0) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::TickLod", false, "GFrameCounter_30_0", TEXT("")); return; }
 
     {
         TSet<FIntPoint> Cands;
@@ -2116,6 +2119,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 if (L.L1Built.Contains(SC)) { L1M->RemoveBufferSet(SCKey(TEXT("SC"), SC), FRealtimeMeshManagedCompletionCallback()); L.L1Built.Remove(SC); }
                 L.L1Stat.Remove(SC); L.L1Dirty.Remove(SC); L.L1Returning.Remove(SC); L.ZoneL1.Remove(SC);
                 ++EvictedL1;
+                SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "DTiles_EvictTiles_SCSide");
                 continue;
             }
             if (!L.bEnabled)
@@ -2138,7 +2142,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 for (int32 cx = SC.X * 2 * Mult; cx < (SC.X * 2 + 2) * Mult; ++cx)
                 for (int32 cz = SC.Y * 2 * Mult; cz < (SC.Y * 2 + 2) * Mult; ++cz)
                 for (int32 cy = 0; cy * CS < TileWorld.Height; ++cy)
-                    if (FChunk3D* Ch = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) Ch->bMeshNeedsRebuild = true;
+                    if (FChunk3D* Ch = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) Ch->FlagMeshRebuild();
             }
         }
         // 接縫（階段 2）：中圈柱已建好時，底下殘留的近圈網格（背景工作晚到的）一併移除，避免兩層疊畫
@@ -2163,7 +2167,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 const FIntPoint Nb[4] = { FIntPoint(SC.X+1,SC.Y), FIntPoint(SC.X-1,SC.Y), FIntPoint(SC.X,SC.Y+1), FIntPoint(SC.X,SC.Y-1) };
                 for (const FIntPoint& N : Nb)
                 {
-                    if (L.ZoneL1.Contains(N)) continue;
+                    if (L.ZoneL1.Contains(N)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_ZoneL1_Contains_N"); continue; }
                     bool bHasL0 = false;
                     for (int32 a = 0; a < 2 && !bHasL0; ++a) for (int32 b = 0; b < 2 && !bHasL0; ++b)
                         for (int32 y = 0; y < 8 && !bHasL0; ++y)
@@ -2191,7 +2195,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 for (int32 cy = 0; cy * CS < TileWorld.Height && !bBusy; ++cy)
                     if (FChunk3D* Ch = TileWorld.GetChunkAt(FIntVector(cx, cy, cz))) if (Ch->bMeshNeedsRebuild) bBusy = true;
             }
-            if (bBusy) continue;
+            if (bBusy) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "bBusy"); continue; }
             if (L.L1Built.Contains(SC)) { L1M->RemoveBufferSet(SCKey(TEXT("SC"), SC), FRealtimeMeshManagedCompletionCallback()); L.L1Built.Remove(SC); }
             L.L1Stat.Remove(SC); L.L1Dirty.Remove(SC); L.L1Returning.Remove(SC);
         }
@@ -2211,10 +2215,10 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 for (const FStructurePlacement& P : Ps)
                 {
                     const int32 DI = SPlanner->FindDefIndex(P.DefId);
-                    if (DI < 0) continue;
+                    if (DI < 0) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "DI_0"); continue; }
                     const FStructureDef& Def = SPlanner->GetDefs()[DI];
-                    if (!Def.bDrawInFarView || (Def.Layer != EStructureLayer::Surface && Def.Layer != EStructureLayer::Sky)) continue;
-                    if (L.StructTried.Contains(P.StructureId) || L.StructCache->Find(P.StructureId).IsValid()) continue;
+                    if (!Def.bDrawInFarView || (Def.Layer != EStructureLayer::Surface && Def.Layer != EStructureLayer::Sky)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "Def_bDrawInFarView_Def_Layer_EStructureLayer_Surface_Def"); continue; }
+                    if (L.StructTried.Contains(P.StructureId) || L.StructCache->Find(P.StructureId).IsValid()) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "L_StructTried_Contains_P_StructureId_L_StructCache_Find_"); continue; }
                     L.StructTried.Add(P.StructureId);
                     L.StructP = P; L.bStructBusy = true; L.StructStart = Now; L.StructChunks = 0; L.StructChunkMs = 0.0;
                     const int32 Seed2 = WorldSeed, WH2 = TileWorld.Height;
@@ -2236,7 +2240,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                 int32 Shown = 0;
                 for (const FStructurePlacement& P : Ps)
                 {
-                    if (Shown++ >= 6) break;
+                    if (Shown++ >= 6) { SC_EXIT(VoxelExit, "AVoxelWorldActor::TickLod", "Shown_6"); break; }
                     const int32 DI = SPlanner->FindDefIndex(P.DefId);
                     const FStructureDef* Def = DI >= 0 ? &SPlanner->GetDefs()[DI] : nullptr;
                     SC_DIAG(FarDiag, Info, TEXT("附近結構 %s 定義=%s 水平距離=%.1f格 半徑=%.1f格 半高=%.1f格 中心Y=%d tile 畫遠景=%d 精確快取=%d 在近圈資料範圍內=%d"),
@@ -2319,7 +2323,7 @@ void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 Keep
     TArray<FIntVector> Far;
     for (const FIntVector& MC : CreatedMegaChunks)
     {
-        if (MCInFlight.Contains(MC)) continue;
+        if (MCInFlight.Contains(MC)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::EvictFarMeshes", "MCInFlight_Contains_MC"); continue; }
         if (FMath::Max(FMath::Abs(MC.X - PlayerMX), FMath::Abs(MC.Z - PlayerMZ)) > KeepMC)
             Far.Add(MC);
     }
@@ -2327,7 +2331,7 @@ void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 Keep
     int32 Removed = 0;
     for (const FIntVector& MC : Far)
     {
-        if (Removed++ >= MaxPerPass) break;
+        if (Removed++ >= MaxPerPass) { SC_EXIT(VoxelExit, "AVoxelWorldActor::EvictFarMeshes", "Removed_MaxPerPass"); break; }
         RemoveMegaChunkMesh(MC);
     }
     if (Removed > 0)
@@ -2352,14 +2356,14 @@ bool AVoxelWorldActor::IsMCNearPlayer(const FIntVector& MC, int32 Extra) const
 void AVoxelWorldActor::UpdateNearCollision()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("VW_NearCollision");
-    if (!RMCMesh || (GFrameCounter % 6) != 0) return;
+    if (!RMCMesh || (GFrameCounter % 6) != 0) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::UpdateNearCollision", false, "RMCMesh_GFrameCounter_6_0", TEXT("")); return; }
     using namespace RealtimeMesh;
     int32 Budget = 8;
 
     auto Apply = [&](const FIntVector& MC, bool bCollision)
     {
         const TArray<int32>* PGs = MCPolyGroups.Find(MC);
-        if (!PGs) return;
+        if (!PGs) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::UpdateNearCollision", false, "PGs", TEXT("")); return; }
         const FName MCName(*FString::Printf(TEXT("MC_%d_%d_%d"), MC.X, MC.Y, MC.Z));
         const FRealtimeMeshBufferSetKey GroupKey = FRealtimeMeshBufferSetKey::Create(0, MCName);
         for (const int32 PG : *PGs)
@@ -2375,7 +2379,7 @@ void AVoxelWorldActor::UpdateNearCollision()
     for (int32 dz = -R; dz <= R && Budget > 0; ++dz)
     {
         const FIntVector MC(LastPlayerMC.X + dx, LastPlayerMC.Y + dy, LastPlayerMC.Z + dz);
-        if (!CreatedMegaChunks.Contains(MC) || MCCollisionOn.Contains(MC)) continue;
+        if (!CreatedMegaChunks.Contains(MC) || MCCollisionOn.Contains(MC)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::UpdateNearCollision", "CreatedMegaChunks_Contains_MC_MCCollisionOn_Contains_MC"); continue; }
         Apply(MC, true);
         MCCollisionOn.Add(MC);
         --Budget;
@@ -2386,7 +2390,7 @@ void AVoxelWorldActor::UpdateNearCollision()
     {
         TArray<FIntVector> ToOff;
         for (const FIntVector& MC : MCCollisionOn)
-            if (!IsMCNearPlayer(MC, 1)) { ToOff.Add(MC); if (ToOff.Num() >= Budget) break; }
+            if (!IsMCNearPlayer(MC, 1)) { SC_EXIT(VoxelExit, "AVoxelWorldActor::UpdateNearCollision", "IsMCNearPlayer_MC_1"); ToOff.Add(MC); if (ToOff.Num() >= Budget) break; }
         for (const FIntVector& MC : ToOff) { Apply(MC, false); MCCollisionOn.Remove(MC); }
     }
 }
@@ -2536,10 +2540,10 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
     for (int32 tz = T0Z; tz < T0Z + Side; ++tz)
     {
         const EMaterialType Mat = TileWorld.GetTile(tx, ty, tz);
-        if (Mat == EMaterialType::Air) continue;
+        if (Mat == EMaterialType::Air) { SC_EXIT(VoxelExit, "AVoxelWorldActor::RebuildChunkLights", "Mat_EMaterialType_Air"); continue; }
         const FMaterialData& D = FMaterialRegistry::Get(Mat);
         const uint8 Lum = TileWorld.GetEffectiveLuminance(tx, ty, tz, D);   // 含臨時覆蓋
-        if (Lum == 0) continue;
+        if (Lum == 0) { SC_EXIT(VoxelExit, "AVoxelWorldActor::RebuildChunkLights", "Lum_0"); continue; }
 
         const uint32 Key =
             uint32((tx - T0X) / CellSize) * 16 +
@@ -2556,7 +2560,7 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
         ++Cell.Count;
     }
 
-    if (Cells.IsEmpty()) return;
+    if (Cells.IsEmpty()) { SC_DECISION_CHANGE(VoxelExit, "AVoxelWorldActor::RebuildChunkLights", false, "Cells_IsEmpty", TEXT("")); return; }
 
     TArray<UPointLightComponent*>& Lights = MCLightMap.FindOrAdd(MC);
 

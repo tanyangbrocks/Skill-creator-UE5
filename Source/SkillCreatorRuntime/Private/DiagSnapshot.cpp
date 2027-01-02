@@ -12,11 +12,11 @@ namespace
 {
     FString PlayerSnapshot()
     {
-        if (!GEngine) return TEXT("（沒有 GEngine）");
+        if (!GEngine) { SC_EXIT(RuntimeExit, "檔案", "GEngine"); return TEXT("（沒有 GEngine）"); }
         UWorld* World = nullptr;
         for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
-            if (Ctx.World() && (Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE)) { World = Ctx.World(); break; }
-        if (!World) return TEXT("（沒有遊戲世界：選單或載入中）");
+            if (Ctx.World() && (Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE)) { SC_EXIT(RuntimeExit, "檔案", "Ctx_World_Ctx_WorldType_EWorldType_Game_Ctx_WorldType_EW"); World = Ctx.World(); break; }
+        if (!World) { SC_EXIT(RuntimeExit, "檔案", "World"); return TEXT("（沒有遊戲世界：選單或載入中）"); }
         APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
         APawn* Pawn = PC ? PC->GetPawn() : nullptr;
         FString S = FString::Printf(TEXT("世界=%s 秒=%.1f 暫停=%d 控制器=%d 玩家=%d"), *World->GetMapName(), World->GetTimeSeconds(), World->IsPaused() ? 1 : 0, PC ? 1 : 0, Pawn ? 1 : 0);

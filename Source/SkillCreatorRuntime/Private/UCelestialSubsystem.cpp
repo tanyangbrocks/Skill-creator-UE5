@@ -1,4 +1,5 @@
 #include "UCelestialSubsystem.h"
+#include "DiagLog.h"
 #include "UGameClockSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
@@ -21,7 +22,7 @@ int64 UCelestialSubsystem::NowTicks() const
 void UCelestialSubsystem::Tick(float DeltaTime)
 {
     SampleTimer -= DeltaTime;
-    if (SampleTimer > 0.f && LastSunCount >= 0) return;
+    if (SampleTimer > 0.f && LastSunCount >= 0) { SC_EXIT(RuntimeExit, "UCelestialSubsystem::Tick", "SampleTimer_0_f_LastSunCount_0"); return; }
     SampleTimer = 0.5f;
     Refresh();
 }
@@ -47,7 +48,7 @@ float UCelestialSubsystem::GetNightEffect(FName Stat) const
 
 FName UCelestialSubsystem::GetTonightGodId() const
 {
-    if (Current.MainGod < 0) return NAME_None;
+    if (Current.MainGod < 0) { SC_EXIT(RuntimeExit, "UCelestialSubsystem::GetTonightGodId", "Current_MainGod_0"); return NAME_None; }
     return FName(UTF8_TO_TCHAR(Table.Gods[size_t(Current.MainGod)].Id.c_str()));
 }
 
@@ -59,8 +60,8 @@ FString UCelestialSubsystem::GetSummaryText() const
     FString Night;
     if (Current.MainGod >= 0) Night = FString(UTF8_TO_TCHAR(Table.Gods[size_t(Current.MainGod)].Name.c_str())) + TEXT("星座");
     const FString Moon = UTF8_TO_TCHAR(Celestial::PhaseName(Current.Moon.PhaseIdx));
-    if (Current.bConjunction && !Current.bNight) return FString::Printf(TEXT("七曜連珠：%d 顆太陽同在天上"), Current.SunCount);
-    if (Current.bNight) return FString::Printf(TEXT("%s・%s%s"), *Night, *Moon, Current.bDemonNight ? TEXT("（魔神夜）") : (Current.bFullMoonNight ? TEXT("（垂象夜）") : TEXT("")));
+    if (Current.bConjunction && !Current.bNight) { SC_EXIT(RuntimeExit, "UCelestialSubsystem::GetSummaryText", "Current_bConjunction_Current_bNight"); return FString::Printf(TEXT("七曜連珠：%d 顆太陽同在天上"), Current.SunCount); }
+    if (Current.bNight) { SC_EXIT(RuntimeExit, "UCelestialSubsystem::GetSummaryText", "Current_bNight"); return FString::Printf(TEXT("%s・%s%s"), *Night, *Moon, Current.bDemonNight ? TEXT("（魔神夜）") : (Current.bFullMoonNight ? TEXT("（垂象夜）") : TEXT(""))); }
     return FString::Printf(TEXT("%d 顆太陽：%s"), Current.SunCount, Suns.IsEmpty() ? TEXT("（無）") : *Suns);
 }
 
@@ -69,7 +70,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCelestialDumpCmd(TEXT("Celestial.Dum
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
     {
         const UCelestialSubsystem* CS = W ? W->GetSubsystem<UCelestialSubsystem>() : nullptr;
-        if (!CS) { UE_LOG(LogCelestial, Log, TEXT("[Celestial] 沒有天體子系統")); return; }
+        if (!CS) { SC_EXIT(RuntimeExit, "UCelestialSubsystem::GetSummaryText", "CS"); UE_LOG(LogCelestial, Log, TEXT("[Celestial] 沒有天體子系統")); return; }
         const Celestial::FSample& S = CS->GetCurrent();
         UE_LOG(LogCelestial, Log, TEXT("[Celestial] 第 %lld 天 %.1f 時　%s　亮度 %.2f　月相 %s 亮面 %.2f 週期 %d　今晚神明 %s"),
             S.DayIndex, S.HourOfDay, *CS->GetSummaryText(), S.Daylight, *CS->GetMoonPhaseId().ToString(), S.Moon.Illum01, S.Moon.Cycle, *CS->GetTonightGodId().ToString());

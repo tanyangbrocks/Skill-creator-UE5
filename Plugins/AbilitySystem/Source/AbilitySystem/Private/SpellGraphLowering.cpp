@@ -1,4 +1,5 @@
 #include "SpellGraphLowering.h"
+#include "DiagLog.h"
 
 using namespace SpellGraphPorts;
 
@@ -48,7 +49,7 @@ namespace
 
 bool FSpellGraphLowering::InvertCondition(const FConditionArgs& In, FConditionArgs& Out)
 {
-    if (In.Type != EConditionType::Compare) return false;
+    if (In.Type != EConditionType::Compare) { SC_EXIT(SpellExit, "FSpellGraphLowering::InvertCondition", "In_Type_EConditionType_Compare"); return false; }
     Out = In;
     const FName Op = In.Op;
     if      (Op == FName(TEXT("==")))  Out.Op = FName(TEXT("!="));
@@ -78,8 +79,8 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
     while (Id != INDEX_NONE)
     {
         const FGraphNode* N = Graph.Find(Id);
-        if (!N || N->Kind != EGraphNodeKind::Structure) return;
-        if (Visited.Contains(Id)) return;          // 損壞資料（環）：不無窮迴圈
+        if (!N || N->Kind != EGraphNodeKind::Structure) { SC_EXIT(SpellExit, "FSpellGraphLowering::LowerChain", "N_N_Kind_EGraphNodeKind_Structure"); return; }
+        if (Visited.Contains(Id)) { SC_EXIT(SpellExit, "FSpellGraphLowering::LowerChain", "Visited_Contains_Id"); return; }
         Visited.Add(Id);
 
         const FGraphPayload* P = Payloads.Find(Id);
@@ -130,6 +131,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 if (N->Ports.Contains(Else()))
                 {
                     AddUnsupported(Issues, Id, TEXT("邊緣觸發的「如果」不支援「不成立時」分支（每幀沒有邊緣時都會走，語意不明）"));
+                    SC_EXIT(SpellExit, "FSpellGraphLowering::LowerChain", "N_Ports_Contains_Else");
                     break;
                 }
                 TUniquePtr<FBlockNode> B = MakeBlock(EBlockType::EdgeIf);
@@ -140,6 +142,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
                 B->SourceNodeId = Id;
                 LowerPort(Graph, Payloads, *N, Then(), B->ThenBranch, Issues, Visited);
                 Out.Add(MoveTemp(B));
+                SC_EXIT(SpellExit, "FSpellGraphLowering::LowerChain", "N_IfTrigger_EIfTrigger_WhileTrue");
                 break;
             }
             {
@@ -208,6 +211,7 @@ void FSpellGraphLowering::LowerChain(const FSpellGraph& Graph, const FSpellGraph
             if (N->BranchMode == EBranchMode::OddEven && N->BranchArms != 2)
             {
                 AddUnsupported(Issues, Id, TEXT("「單雙交替」的分流只能有 2 支"));
+                SC_EXIT(SpellExit, "FSpellGraphLowering::LowerChain", "N_BranchMode_EBranchMode_OddEven_N_BranchArms_2");
                 break;
             }
             {
@@ -246,7 +250,7 @@ bool FSpellGraphLowering::LowerGuard(const FSpellGraph& Graph, const FSpellGraph
 {
     const int32 GateId = Graph.FindGate(OwnerId);
     const FGraphNode* G = Graph.Find(GateId);
-    if (!G || G->Kind != EGraphNodeKind::Structure || G->Structure != EStructureKind::Require) return false;
+    if (!G || G->Kind != EGraphNodeKind::Structure || G->Structure != EStructureKind::Require) { SC_EXIT(SpellExit, "FSpellGraphLowering::LowerGuard", "G_G_Kind_EGraphNodeKind_Structure_G_Structure_EStructure"); return false; }
     const FGraphPayload* P = Payloads.Find(GateId);
     FGraphPayload Empty;
     if (!P) P = &Empty;
@@ -259,7 +263,7 @@ FLowerResult FSpellGraphLowering::LowerEntry(const FSpellGraph& Graph, const FSp
 {
     FLowerResult R;
     const FGraphNode* E = Graph.Find(Graph.EntryNodeId);
-    if (!E || E->Kind != EGraphNodeKind::Energy) return R;
+    if (!E || E->Kind != EGraphNodeKind::Energy) { SC_EXIT(SpellExit, "FSpellGraphLowering::LowerEntry", "E_E_Kind_EGraphNodeKind_Energy"); return R; }
     TSet<int32> Visited;
     LowerPort(Graph, Payloads, *E, Out(), R.Blocks, R.Issues, Visited);
 
@@ -279,7 +283,7 @@ FLowerResult FSpellGraphLowering::LowerDefine(const FSpellGraph& Graph, const FS
 {
     FLowerResult R;
     const FGraphNode* D = Graph.Find(DefineId);
-    if (!D || D->Kind != EGraphNodeKind::Define) return R;
+    if (!D || D->Kind != EGraphNodeKind::Define) { SC_EXIT(SpellExit, "FSpellGraphLowering::LowerDefine", "D_D_Kind_EGraphNodeKind_Define"); return R; }
     TSet<int32> Visited;
     LowerPort(Graph, Payloads, *D, Body(), R.Blocks, R.Issues, Visited);
 

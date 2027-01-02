@@ -1,4 +1,6 @@
 #include "ExecutionLoop.h"
+#include "CondExpr.h"
+#include "DiagLog.h"
 
 // ── 工具方法 ─────────────────────────────────────────────────────
 
@@ -45,16 +47,16 @@ namespace
     // 屬性名 → 數值（未知屬性回 0）
     float ReadEntityProp(const FEntityInfo& E, FName Prop)
     {
-        if      (Prop == "hp")    return E.Hp;
-        else if (Prop == "maxhp") return E.MaxHp;
-        else if (Prop == "mp")    return E.Mp;
-        else if (Prop == "maxmp") return E.MaxMp;
-        else if (Prop == "x")     return (float)E.Position.X;
-        else if (Prop == "y")     return (float)E.Position.Y;
-        else if (Prop == "z")     return (float)E.Position.Z;
-        else if (Prop == "attack")  return E.Attack;    // 2026-12-24
-        else if (Prop == "defense") return E.Defense;
-        else if (Prop == "speed")   return E.Speed;
+        if      (Prop == "hp") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_hp", TEXT("")); return E.Hp; }
+        else if (Prop == "maxhp") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_maxhp", TEXT("")); return E.MaxHp; }
+        else if (Prop == "mp") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_mp", TEXT("")); return E.Mp; }
+        else if (Prop == "maxmp") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_maxmp", TEXT("")); return E.MaxMp; }
+        else if (Prop == "x") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_x", TEXT("")); return (float)E.Position.X; }
+        else if (Prop == "y") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_y", TEXT("")); return (float)E.Position.Y; }
+        else if (Prop == "z") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_z", TEXT("")); return (float)E.Position.Z; }
+        else if (Prop == "attack") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_attack", TEXT("")); return E.Attack; }
+        else if (Prop == "defense") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_defense", TEXT("")); return E.Defense; }
+        else if (Prop == "speed") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Prop_speed", TEXT("")); return E.Speed; }
         return 0.f;
     }
 
@@ -74,18 +76,18 @@ namespace
     // 實體變數 → 實體。變數存的是 Id+1（0＝沒有）；實體已死亡／不存在、或沒有注入查詢函式 → 空值
     TOptional<FEntityInfo> ResolveEntityVar(const FExecutionContext& Ctx, FName Var)
     {
-        if (Var.IsNone() || !Ctx.EntityByIdFn) return TOptional<FEntityInfo>();
+        if (Var.IsNone() || !Ctx.EntityByIdFn) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Var_IsNone_Ctx_EntityByIdFn", TEXT("")); return TOptional<FEntityInfo>(); }
         float Stored = 0.f;
         if (const float* V = Ctx.InstanceVars.Find(Var))        Stored = *V;
         else if (const float* G = Ctx.Globals->Vars.Find(Var))  Stored = *G;
         const int32 Id = FMath::RoundToInt(Stored) - 1;
-        if (Id < 0) return TOptional<FEntityInfo>();
+        if (Id < 0) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Id_0", TEXT("")); return TOptional<FEntityInfo>(); }
         return Ctx.EntityByIdFn(Id);
     }
 
     void WriteEntityVar(FExecutionContext& Ctx, FName Var, bool bGlobal, int32 Id)
     {
-        if (Var.IsNone()) return;
+        if (Var.IsNone()) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::SetEntityVars", false, "Var_IsNone", TEXT("")); return; }
         const float Stored = (float)(Id + 1);
         if (bGlobal) Ctx.Globals->Vars.FindOrAdd(Var) = Stored;
         else         Ctx.InstanceVars.FindOrAdd(Var) = Stored;
@@ -100,7 +102,7 @@ bool FExecutionLoop::EvaluateGuard(FExecutionContext& Ctx)
         Loop.ResetTick();
         Loop.Step(Ctx, 0.f);
     }
-    if (!Ctx.IsFinished()) return false;
+    if (!Ctx.IsFinished()) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvaluateGuard", false, "Ctx_IsFinished", TEXT("")); return false; }
     const float* G = Ctx.InstanceVars.Find(FName(TEXT("_guard")));
     return G && *G > 0.5f;
 }
@@ -109,8 +111,8 @@ float FExecutionLoop::ResolveNum(const FNumRef& Ref, const FExecutionContext& Ct
 {
     if (!Ref.Var.IsNone())
     {
-        if (const float* V = Ctx.InstanceVars.Find(Ref.Var))  return *V;
-        if (const float* V = Ctx.Globals->Vars.Find(Ref.Var)) return *V;
+        if (const float* V = Ctx.InstanceVars.Find(Ref.Var)) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::ResolveNum", false, "const_float_V_Ctx_InstanceVars_Find_Ref_Var", TEXT("")); return *V; }
+        if (const float* V = Ctx.Globals->Vars.Find(Ref.Var)) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::ResolveNum", false, "const_float_V_Ctx_Globals_Vars_Find_Ref_Var", TEXT("")); return *V; }
         return 0.f;
     }
     return Ref.Val;
@@ -126,8 +128,8 @@ bool FExecutionLoop::EvalCondition(const FConditionArgs& Cond,
         case EConditionType::TotemFizzle: return Ctx.FizzledTotems.Contains(Cond.TotemName);
         case EConditionType::VarBool:
         {
-            if (const float* V = Ctx.InstanceVars.Find(Cond.BoolVar)) return *V != 0.f;
-            if (const float* V = Ctx.Globals->Vars.Find(Cond.BoolVar)) return *V != 0.f;
+            if (const float* V = Ctx.InstanceVars.Find(Cond.BoolVar)) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCondition", false, "const_float_V_Ctx_InstanceVars_Find_Cond_BoolVar", TEXT("")); return *V != 0.f; }
+            if (const float* V = Ctx.Globals->Vars.Find(Cond.BoolVar)) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCondition", false, "const_float_V_Ctx_Globals_Vars_Find_Cond_BoolVar", TEXT("")); return *V != 0.f; }
             return false;
         }
         default:
@@ -141,12 +143,12 @@ bool FExecutionLoop::EvalCompare(const FConditionArgs& Cond,
     float L = ResolveNum(Cond.Left,  Ctx);
     float R = ResolveNum(Cond.Right, Ctx);
     FName Op = Cond.Op;
-    if (Op == "==")  return  FMath::IsNearlyEqual(L, R, 0.0001f);
-    if (Op == "!=")  return !FMath::IsNearlyEqual(L, R, 0.0001f);
-    if (Op == "<")   return L < R;
-    if (Op == "<=")  return L <= R;
-    if (Op == ">")   return L > R;
-    if (Op == ">=")  return L >= R;
+    if (Op == "==") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return FMath::IsNearlyEqual(L, R, 0.0001f); }
+    if (Op == "!=") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return !FMath::IsNearlyEqual(L, R, 0.0001f); }
+    if (Op == "<") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return L < R; }
+    if (Op == "<=") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return L <= R; }
+    if (Op == ">") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return L > R; }
+    if (Op == ">=") { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::EvalCompare", false, "Op", TEXT("")); return L >= R; }
     return false;
 }
 
@@ -185,14 +187,14 @@ FString FExecutionLoop::FormatTraceParams(int32 PC, const FInstruction& Instr)
 
 bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
 {
-    if (Ctx.IsFinished()) return true;
+    if (Ctx.IsFinished()) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "Ctx_IsFinished", TEXT("")); return true; }
     Ctx.ElapsedSeconds += DeltaTime;
 
     // Wait 計時
     if (Ctx.State == EExecutionState::Waiting)
     {
         Ctx.WaitRemaining -= DeltaTime;
-        if (Ctx.WaitRemaining > 0.f) return true;
+        if (Ctx.WaitRemaining > 0.f) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "Ctx_WaitRemaining_0_f", TEXT("")); return true; }
         Ctx.State = EExecutionState::Running;
         ++Ctx.PC;
     }
@@ -201,21 +203,21 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
     if (Ctx.State == EExecutionState::WaitingFrames)
     {
         --Ctx.WaitFramesRemaining;
-        if (Ctx.WaitFramesRemaining > 0) return true;
+        if (Ctx.WaitFramesRemaining > 0) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "Ctx_WaitFramesRemaining_0", TEXT("")); return true; }
         Ctx.State = EExecutionState::Running;
         ++Ctx.PC;
     }
 
     // 〔選擇〕：等玩家選（ResolveChoice 會把狀態改回 Running）
-    if (Ctx.State == EExecutionState::WaitingChoice) return true;
+    if (Ctx.State == EExecutionState::WaitingChoice) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "Ctx_State_EExecutionState_WaitingChoice", TEXT("")); return true; }
     // 詠唱：等玩家詠唱（遊戲端通過後把狀態改回 Running 並跳過這條指令；取消就移除整個執行）
-    if (Ctx.State == EExecutionState::WaitingChant) return true;
+    if (Ctx.State == EExecutionState::WaitingChant) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "Ctx_State_EExecutionState_WaitingChant", TEXT("")); return true; }
 
     // OnReceive 訊號
     if (Ctx.State == EExecutionState::WaitingSignal)
     {
         bool bHas = Ctx.HasSignalFn && Ctx.HasSignalFn(Ctx.WaitingSignalName);
-        if (!bHas) return true;
+        if (!bHas) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "bHas", TEXT("")); return true; }
         Ctx.State = EExecutionState::Running;
         Ctx.WaitingSignalName = NAME_None;
         ++Ctx.PC;
@@ -236,7 +238,7 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
         else
             bMet = true;  // 無代理（同步路徑）→ 直接通過，對應 Godot ExecutionLoop.cs:65
 
-        if (!bMet) return true;
+        if (!bMet) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "bMet", TEXT("")); return true; }
         Ctx.WaitingConditionKey = NAME_None;
         Ctx.State = EExecutionState::Running;
         ++Ctx.PC;
@@ -272,15 +274,15 @@ bool FExecutionLoop::Step(FExecutionContext& Ctx, float DeltaTime)
     // 主執行迴圈
     while (Ctx.State == EExecutionState::Running && Ctx.PC < Ctx.Code.Num())
     {
-        if (ExecutionsThisTick >= MaxOpcodeDispatchPerStep) return false;
+        if (ExecutionsThisTick >= MaxOpcodeDispatchPerStep) { SC_DECISION_CHANGE(SpellExit, "FExecutionLoop::Step", false, "ExecutionsThisTick_MaxOpcodeDispatchPerStep", TEXT("")); return false; }
 
         if (Ctx.Globals->bTraceMode)
-            UE_LOG(LogTemp, Log, TEXT("[VM] %s"), *FormatTraceParams(Ctx.PC, Ctx.Code[Ctx.PC]));
+            SC_DIAG(VM, Info, TEXT("%s"), *FormatTraceParams(Ctx.PC, Ctx.Code[Ctx.PC]));
         Execute(Ctx.Code[Ctx.PC], Ctx);
         ++ExecutionsThisTick;
 
-        if (Ctx.IsFinished())                             break;
-        if (Ctx.State != EExecutionState::Running)        break;
+        if (Ctx.IsFinished()) { SC_EXIT(SpellExit, "FExecutionLoop::Step", "Ctx_IsFinished"); break; }
+        if (Ctx.State != EExecutionState::Running) { SC_EXIT(SpellExit, "FExecutionLoop::Step", "Ctx_State_EExecutionState_Running"); break; }
         if (!Ctx.PendingInvokeSpell.IsNone() ||
             !Ctx.PendingInvokeTotem.IsNone() ||
             Ctx.PendingEntityDamageId >= 0   ||
@@ -308,6 +310,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             {
                 Ctx.WaitRemaining = Dur;
                 Ctx.State = EExecutionState::Waiting;
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Dur_0_f");
                 return;  // PC 不前進
             }
             ++Ctx.PC;
@@ -334,7 +337,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::JumpIfFalse:
         {
             const FJumpIfArgs* A = Instr.Payload.GetPtr<FJumpIfArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             Ctx.PC = EvalCondition(A->Cond, Ctx) ? Ctx.PC + 1 : A->TargetPC;
             break;
         }
@@ -385,7 +388,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
 
         case EOpCode::RepeatStep:
         {
-            if (Ctx.LoopCounters.Num() == 0) { ++Ctx.PC; break; }
+            if (Ctx.LoopCounters.Num() == 0) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Ctx_LoopCounters_Num_0"); ++Ctx.PC; break; }
             const FRepeatStepArgs* A = Instr.Payload.GetPtr<FRepeatStepArgs>();
             int32 Rem = Ctx.LoopCounters.Pop() - 1;
             if (Rem > 0)
@@ -406,7 +409,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::WhileCheck:
         {
             const FWhileArgs* A = Instr.Payload.GetPtr<FWhileArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             int32  WhilePc = Ctx.PC;
             int32& Iters   = Ctx.WhileIterCounters.FindOrAdd(WhilePc);
             if (++Iters > MaxWhileLoopIterations)
@@ -414,6 +417,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                 Ctx.WhileIterCounters.Remove(WhilePc);
                 if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();
                 Ctx.State = EExecutionState::Fizzled;
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Iters_MaxWhileLoopIterations");
                 break;
             }
             // 第 1 輪進入時推入索引，之後每輪加 1（條件不成立離開時才彈出）
@@ -458,12 +462,14 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (!A || !Ctx.EntityQuery)
             {
                 Ctx.PC = A ? A->LoopEndPC : Ctx.PC + 1;
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_Ctx_EntityQuery");
                 break;
             }
             TArray<FEntityInfo> Entities = Ctx.EntityQuery(ResolveNum(A->Radius, Ctx));
             if (Entities.Num() == 0)
             {
                 Ctx.PC = A->LoopEndPC;
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Entities_Num_0");
                 break;
             }
             FEntityIterFrame Frame;
@@ -480,7 +486,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::ForEachStep:
         {
             const FForEachStepArgs* A = Instr.Payload.GetPtr<FForEachStepArgs>();
-            if (Ctx.EntityIterators.Num() == 0) { ++Ctx.PC; break; }
+            if (Ctx.EntityIterators.Num() == 0) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Ctx_EntityIterators_Num_0"); ++Ctx.PC; break; }
             FEntityIterFrame& Frame = Ctx.EntityIterators.Last();
             int32 Next = Frame.CurrentIndex + 1;
             if (Next < Frame.Entities.Num())
@@ -558,7 +564,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::StoreEntityProp:
         {
             const FEntityPropArgs* A = Instr.Payload.GetPtr<FEntityPropArgs>();
-            if (!A || !Ctx.CurrentIterEntity.IsSet()) { ++Ctx.PC; break; }
+            if (!A || !Ctx.CurrentIterEntity.IsSet()) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_Ctx_CurrentIterEntity_IsSet"); ++Ctx.PC; break; }
             const FEntityInfo& E = *Ctx.CurrentIterEntity;
             StoreEntityPropTo(Ctx, E, A->PropName, ResolveNum(A->Value, Ctx));
             ++Ctx.PC;
@@ -599,7 +605,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::LoopBreak:
         {
             const FLoopBreakArgs* A = Instr.Payload.GetPtr<FLoopBreakArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             if (A->Kind == 1 && Ctx.LoopCounters.Num() > 0) Ctx.LoopCounters.Pop();
             if (Ctx.LoopIndexStack.Num() > 0) Ctx.LoopIndexStack.Pop();   // 三種迴圈跳出都要彈出索引
             if (A->Kind == 2 && Ctx.EntityIterators.Num() > 0)
@@ -717,7 +723,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
                             Sub.State = EExecutionState::Running;
                             Sub.InstanceVars = Ctx.InstanceVars;   // 每個候選從同樣的變數狀態開始，互不干擾
                             WriteEntityVar(Sub, Args.BindVar, false, E.Id);
-                            if (EvaluateGuard(Sub)) { bFound = true; break; }
+                            if (EvaluateGuard(Sub)) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "EvaluateGuard_Sub"); bFound = true; break; }
                         }
                     }
                 }
@@ -990,7 +996,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::TaskCounterOnReach:
         {
             const FTaskCounterArgs* A = Instr.Payload.GetPtr<FTaskCounterArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             float Threshold = ResolveNum(A->Value, Ctx);
             FName ReachedKey = FName(*(A->CounterName.ToString() +
                 TEXT("_") + FString::SanitizeFloat(Threshold)));
@@ -1032,7 +1038,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecMake:
         {
             const FVecMakeArgs* A = Instr.Payload.GetPtr<FVecMakeArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             SetVec(Vars, A->ResultName,
                    ResolveNum(A->X, Ctx), ResolveNum(A->Y, Ctx), ResolveNum(A->Z, Ctx));
@@ -1043,7 +1049,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecGetComp:
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
-            if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
+            if (!A || A->Result.IsNone()) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Result_IsNone"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
@@ -1056,7 +1062,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecAdd:
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
@@ -1069,7 +1075,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecSub:
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
@@ -1082,7 +1088,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecScale:
         {
             const FVecScaleArgs* A = Instr.Payload.GetPtr<FVecScaleArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
@@ -1095,7 +1101,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecNegate:
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
@@ -1107,7 +1113,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecNorm:
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
@@ -1122,7 +1128,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecLength:
         {
             const FVecUnopArgs* A = Instr.Payload.GetPtr<FVecUnopArgs>();
-            if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
+            if (!A || A->Result.IsNone()) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Result_IsNone"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float X, Y, Z;
             GetVec(Vars, A->Vec, X, Y, Z);
@@ -1134,7 +1140,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecDot:
         {
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
-            if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
+            if (!A || A->Result.IsNone()) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Result_IsNone"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
@@ -1150,7 +1156,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             // 結果 = ax*by - ay*bx（純量），存入 InstanceVars[resultVar]（非向量三鍵）。
             // 原 UE5 誤用 SetVec 存 3D 向量（Result.x/y/z），讀取端拿 Result 純量時永遠得 0。
             const FVecBinopArgs* A = Instr.Payload.GetPtr<FVecBinopArgs>();
-            if (!A || A->Result.IsNone()) { ++Ctx.PC; break; }
+            if (!A || A->Result.IsNone()) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Result_IsNone"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Ax, Ay, Az, Bx, By, Bz;
             GetVec(Vars, A->VecA, Ax, Ay, Az);
@@ -1163,7 +1169,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::VecFromEntity:
         {
             const FVecFromEntityArgs* A = Instr.Payload.GetPtr<FVecFromEntityArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             if (Ctx.CurrentIterEntity.IsSet())
             {
@@ -1186,7 +1192,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::GetFocalPoint:
         {
             const FGetFocalPointArgs* A = Instr.Payload.GetPtr<FGetFocalPointArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             FVector Fp = Ctx.FocalPointQuery ? Ctx.FocalPointQuery() : FVector::ZeroVector;
             SetVec(Vars, A->ResultVec, (float)Fp.X, (float)Fp.Y, (float)Fp.Z);
@@ -1197,7 +1203,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::Raycast:
         {
             const FRaycastArgs* A = Instr.Payload.GetPtr<FRaycastArgs>();
-            if (!A || !Ctx.RaycastQuery) { ++Ctx.PC; break; }
+            if (!A || !Ctx.RaycastQuery) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_Ctx_RaycastQuery"); ++Ctx.PC; break; }
             auto& Vars = A->bGlobal ? Ctx.Globals->Vars : Ctx.InstanceVars;
             float Sx, Sy, Sz, Dx, Dy, Dz;
             GetVec(Vars, A->StartVec, Sx, Sy, Sz);
@@ -1325,7 +1331,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::EdgeRising:
         {
             const FEdgeArgs* A = Instr.Payload.GetPtr<FEdgeArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             Ctx.EdgeState.FindOrAdd(Ctx.PC) = EvalCondition(A->Cond, Ctx);
             Ctx.WaitingEdgePC = Ctx.PC;
             Ctx.State = EExecutionState::WaitingRisingEdge;
@@ -1335,7 +1341,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::EdgeFalling:
         {
             const FEdgeArgs* A = Instr.Payload.GetPtr<FEdgeArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             Ctx.EdgeState.FindOrAdd(Ctx.PC) = EvalCondition(A->Cond, Ctx);
             Ctx.WaitingEdgePC = Ctx.PC;
             Ctx.State = EExecutionState::WaitingFallingEdge;
@@ -1345,7 +1351,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::EdgeSinglePulse:
         {
             const FEdgeArgs* A = Instr.Payload.GetPtr<FEdgeArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             int32 Pc = Ctx.PC;
             bool  bCur   = EvalCondition(A->Cond, Ctx);
             bool  bArmed = Ctx.PulseArmed.Contains(Pc);
@@ -1381,7 +1387,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::AlternateJump:
         {
             const FAlternateJumpArgs* A = Instr.Payload.GetPtr<FAlternateJumpArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             int32& Calls = Ctx.AlternateCounts.FindOrAdd(Ctx.PC);
             Ctx.PC = ((Calls++ % 2) == 0) ? A->EvenPC : A->OddPC;
             break;
@@ -1391,7 +1397,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::SequentialJump:
         {
             const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
-            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            if (!A || A->Targets.Num() == 0) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Targets_Num_0"); ++Ctx.PC; break; }
             int32& Calls = Ctx.AlternateCounts.FindOrAdd(Ctx.PC);
             Ctx.PC = A->Targets[Calls % A->Targets.Num()];
             ++Calls;
@@ -1402,7 +1408,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::EdgeTest:
         {
             const FEdgeTestArgs* A = Instr.Payload.GetPtr<FEdgeTestArgs>();
-            if (!A) { ++Ctx.PC; break; }
+            if (!A) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A"); ++Ctx.PC; break; }
             const bool bCur  = EvalCondition(A->Cond, Ctx);
             bool&      bPrev = Ctx.EdgeState.FindOrAdd(Ctx.PC);   // 最初為假
             const bool bWas  = bPrev;
@@ -1426,6 +1432,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
             if (A && A->Cost > 0.f && Ctx.SpendMpFn && !Ctx.SpendMpFn(A->Cost))
             {
                 Ctx.State = EExecutionState::Fizzled;   // MP 不足：不退還，被動關閉
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Cost_0_f_Ctx_SpendMpFn_Ctx_SpendMpFn_A_Cost");
                 break;
             }
             ++Ctx.PC;
@@ -1436,10 +1443,11 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::ChoiceJump:
         {
             const FSequentialJumpArgs* A = Instr.Payload.GetPtr<FSequentialJumpArgs>();
-            if (!A || A->Targets.Num() == 0) { ++Ctx.PC; break; }
+            if (!A || A->Targets.Num() == 0) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Targets_Num_0"); ++Ctx.PC; break; }
             if (!Ctx.RequestChoiceFn)
             {
                 Ctx.PC = A->Targets[0];   // 沒有選擇介面：不卡住，走第 1 支
+                SC_EXIT(SpellExit, "FExecutionLoop::Execute", "Ctx_RequestChoiceFn");
                 break;
             }
             Ctx.PendingChoiceTargets = A->Targets;
@@ -1452,7 +1460,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         case EOpCode::ChantWait:
         {
             const FChantWaitArgs* A = Instr.Payload.GetPtr<FChantWaitArgs>();
-            if (!A || A->Text.IsEmpty() || !Ctx.RequestChantFn) { ++Ctx.PC; break; }   // 沒有詠唱介面（NPC 等）：放行
+            if (!A || A->Text.IsEmpty() || !Ctx.RequestChantFn) { SC_EXIT(SpellExit, "FExecutionLoop::Execute", "A_A_Text_IsEmpty_Ctx_RequestChantFn"); ++Ctx.PC; break; }
             Ctx.PendingChantMode = A->Mode;
             Ctx.PendingChantText = A->Text;
             Ctx.bChantAsked = false;
@@ -1519,7 +1527,7 @@ void FExecutionLoop::Execute(const FInstruction& Instr, FExecutionContext& Ctx)
         }
 
         default:
-            UE_LOG(LogTemp, Warning, TEXT("[ExecutionLoop] Unknown OpCode %d at PC=%d — instruction skipped"),
+            SC_DIAG(ExecutionLoop, Warn, TEXT("Unknown OpCode %d at PC=%d — instruction skipped"),
                 (int32)Instr.OpCode, Ctx.PC);
             ++Ctx.PC;
             break;

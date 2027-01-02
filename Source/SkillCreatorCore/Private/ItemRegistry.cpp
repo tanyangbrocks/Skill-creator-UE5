@@ -1,4 +1,5 @@
 #include "ItemRegistry.h"
+#include "DiagLog.h"
 #include "CaptureModel.h"
 #include "GearData.h"
 
@@ -309,7 +310,7 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
         for (const FCap& C : List)
         {
             const Capture::FDevice* Dev = Capture::FindDevice(C.Dev);
-            if (!Dev) continue;
+            if (!Dev) { SC_EXIT(CoreExit, "FItemRegistry::Init", "Dev"); continue; }
             FItemData D;
             D.Id = C.Id; D.DisplayName = FText::FromString(UTF8_TO_TCHAR(Dev->Name.c_str()));
             D.MaxStack = 20; D.bIsConsumable = true; D.Mass = C.Mass;

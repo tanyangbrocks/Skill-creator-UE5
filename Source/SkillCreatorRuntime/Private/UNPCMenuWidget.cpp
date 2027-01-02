@@ -47,12 +47,12 @@ static UTextBlock* MakeMenuText(UWidgetTree* Tree, const FString& S, int32 Size,
 
 UNPCMenuWidget* UNPCMenuWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* NPC)
 {
-    if (!Player || !NPC) return nullptr;
+    if (!Player || !NPC) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::Open", false, "Player_NPC", TEXT("")); return nullptr; }
     APlayerController* PC = Cast<APlayerController>(Player->GetController());
-    if (!PC) return nullptr;
+    if (!PC) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::Open", false, "PC", TEXT("")); return nullptr; }
     CloseCurrent(/*bEndTalk=*/false);
     UNPCMenuWidget* W = CreateWidget<UNPCMenuWidget>(PC, UNPCMenuWidget::StaticClass());
-    if (!W) return nullptr;
+    if (!W) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::Open", false, "W", TEXT("")); return nullptr; }
     W->AddToViewport(60);
     UiPop::Open(W);   // 中心縮放彈出
     W->Bind(Player, NPC);
@@ -203,10 +203,10 @@ void UNPCMenuWidget::Bind(ASkillCreatorCharacter* InPlayer, ANPCCharacter* InNPC
 
 void UNPCMenuWidget::Rebuild()
 {
-    if (!RingPanel) return;
+    if (!RingPanel) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::Rebuild", false, "RingPanel", TEXT("")); return; }
     RingPanel->ClearChildren();
     ANPCCharacter* N = NPC.Get();
-    if (!N) return;
+    if (!N) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::Rebuild", false, "N", TEXT("")); return; }
 
     NPCMenu::FContext Ctx;
     Ctx.bHostileOrFleeing = N->GetNPCState() == ENPCState::Combat || N->GetNPCState() == ENPCState::Flee || N->bSparring;
@@ -227,7 +227,7 @@ void UNPCMenuWidget::Rebuild()
     for (const FName& Id : N->Behavior.MenuOptions)
     {
         const FNPCMenuOptionDef* Def = NPCMenu::Find(Id);
-        if (!Def) continue;
+        if (!Def) { SC_EXIT(UiExit, "UNPCMenuWidget::Rebuild", "Def"); continue; }
         const NPCMenu::FAvail Av = NPCMenu::Availability(Id, Ctx);
         FString Label = Def->Label.ToString();
         if (Id == TEXT("Recruit") && N->IsCompanionOf(Player.Get())) Label = TEXT("解散同行");
@@ -302,7 +302,7 @@ void UNPCMenuWidget::ClearOfferButtons()
 
 void UNPCMenuWidget::ShowOfferButtons()
 {
-    if (!ConfirmBox) return;
+    if (!ConfirmBox) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::ShowOfferButtons", false, "ConfirmBox", TEXT("")); return; }
     ConfirmBox->ClearChildren();
     auto AddBtn = [this](const FString& Label, const FLinearColor& Col, TFunction<void()> Fn)
     {
@@ -315,7 +315,7 @@ void UNPCMenuWidget::ShowOfferButtons()
     {
         ANPCCharacter* N = NPC.Get(); ASkillCreatorCharacter* P = Player.Get();
         UQuestSubsystem* QS = UQuestSubsystem::Get(this);
-        if (!N || !P || !QS || !QS->bHasOffer || QS->PendingOffer.GiverId != N->Identity.NPCId) { ClearOfferButtons(); return; }
+        if (!N || !P || !QS || !QS->bHasOffer || QS->PendingOffer.GiverId != N->Identity.NPCId) { SC_EXIT(UiExit, "UNPCMenuWidget::ShowOfferButtons", "N_P_QS_QS_bHasOffer_QS_PendingOffer_GiverId_N_Identity_N"); ClearOfferButtons(); return; }
         auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
         const FQuestInstance Offer = QS->PendingOffer;
         if (QS->Accept(Offer, QS->NowTick())) SetMessage(TEXT("已接取任務：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.7f, 1.f, 0.7f));
@@ -335,7 +335,7 @@ void UNPCMenuWidget::ShowOfferButtons()
 
 void UNPCMenuWidget::SetMessage(const FString& Text, const FLinearColor& Color)
 {
-    if (!MessageText) return;
+    if (!MessageText) { SC_DECISION_CHANGE(UiExit, "UNPCMenuWidget::SetMessage", false, "MessageText", TEXT("")); return; }
     MessageText->SetText(FText::FromString(Text));
     MessageText->SetColorAndOpacity(FSlateColor(Color));
 }
@@ -345,20 +345,22 @@ void UNPCMenuWidget::HandleOption(FName Id)
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
     SC_DIAG(NPCUiDiag, Info, TEXT("選單選項「%s」 NPC=%s 對話中=%d"), *Id.ToString(), N ? *N->GetName() : TEXT("無"), N ? (int32)N->bTalking : -1);
-    if (!N || !P) { CloseCurrent(); return; }
+    if (!N || !P) { SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "N_P"); CloseCurrent(); return; }
     if (Id != TEXT("Quest")) ClearOfferButtons();
 
-    if (Id == TEXT("Leave")) { CloseCurrent(); return; }
+    if (Id == TEXT("Leave")) { SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT_Leave"); CloseCurrent(); return; }
     if (Id == TEXT("Talk"))
     {
         CloseCurrent(/*bEndTalk=*/false);
         UNPCDialogueWidget::Open(P, N);
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Trade"))
     {
         CloseCurrent(/*bEndTalk=*/false);
         UTradeWidget::Open(P, N);
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Inspect"))
@@ -367,6 +369,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const FString Text = N->DoInspect(P, bOk);
         SetMessage(Text, bOk ? FLinearColor(0.7f, 0.9f, 1.f) : FLinearColor(1.f, 0.8f, 0.5f));
         Rebuild();
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Spar"))
@@ -378,9 +381,11 @@ void UNPCMenuWidget::HandleOption(FName Id)
             { TMap<FString, FString> A; A.Add(TEXT("who"), N->Identity.Name); A.Add(TEXT("line"), Line); BroadcastHooks::Send(this, TEXT("spar_start"), A); }   // 事件播報：附近發生的事
             N->EndTalk();
             CloseCurrent(/*bEndTalk=*/false);
+            SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "bStarted");
             return;
         }
         SetMessage(Line);
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Threaten"))
@@ -388,35 +393,40 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const FString Line = N->DoThreaten(P);
         SetMessage(Line, FLinearColor(1.f, 0.85f, 0.6f));
         Rebuild();   // 嚇退或激怒後選項會變灰
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Gift"))
     {
         bool bOk = false;
         SetMessage(N->DoGift(P, bOk), bOk ? FLinearColor(0.7f, 1.f, 0.7f) : FLinearColor(1.f, 0.85f, 0.6f));
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Steal"))
     {
         SetMessage(N->DoSteal(P), FLinearColor(1.f, 0.85f, 0.6f));
         Rebuild();   // 被抓到後 NPC 敵對，選項會變灰
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Recruit"))
     {
         SetMessage(N->DoRecruit(P), FLinearColor(0.85f, 0.95f, 1.f));
         Rebuild();
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Info"))
     {
         SetMessage(N->DoInfo(P), FLinearColor(0.85f, 0.95f, 1.f));
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     if (Id == TEXT("Quest"))
     {
         UQuestSubsystem* QS = UQuestSubsystem::Get(this);
-        if (!QS) { SetMessage(TEXT("（任務系統沒有啟動）")); return; }
+        if (!QS) { SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "QS"); SetMessage(TEXT("（任務系統沒有啟動）")); return; }
         const FName Giver = N->Identity.NPCId;
         auto Bag = [P](EItemId I) { return UQuestSubsystem::CountInBag(P, I); };
         QS->ExpireOverdue(QS->NowTick());
@@ -430,6 +440,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
                 SetMessage(Msg, FLinearColor(0.7f, 1.f, 0.7f));
             }
             else SetMessage(TEXT("還沒完成：\n") + Quest::Describe(*Active, Bag), FLinearColor(1.f, 0.9f, 0.6f));
+            SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "FQuestInstance_Active_QS_FindActiveFrom_Giver");
             return;
         }
         // ② 有邀約（上一次按「任務」看過）：重新顯示內容與按鈕（接受要按「接受委託」，不是再按一次）
@@ -437,6 +448,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
         {
             SetMessage(TEXT("我有個委託：\n") + Quest::Describe(QS->PendingOffer, Bag), FLinearColor(0.85f, 0.95f, 1.f));
             ShowOfferButtons();
+            SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "QS_bHasOffer_QS_PendingOffer_GiverId_Giver");
             return;
         }
         // ③ 產生今天的委託（同一天同一個 NPC 發同一個任務）
@@ -444,10 +456,11 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const int32 Tier = FMath::Clamp(1 + P->Level / 10, 1, 5);
         FQuestInstance Offer = Quest::Generate(Giver, Day, Tier, FIntVector(N->GridPosition.X, N->GridPosition.Y, N->GridPosition.Z));
         if (const FQuestInstance* Old = QS->Find(Offer.Id))
-            if (Old->State != EQuestState::Abandoned) { SetMessage(TEXT("今天沒有新的委託了，明天再來吧。")); return; }
+            if (Old->State != EQuestState::Abandoned) { SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Old_State_EQuestState_Abandoned"); SetMessage(TEXT("今天沒有新的委託了，明天再來吧。")); return; }
         QS->PendingOffer = Offer; QS->bHasOffer = true;
         SetMessage(TEXT("我有個委託：\n") + Quest::Describe(Offer, Bag), FLinearColor(0.85f, 0.95f, 1.f));
         ShowOfferButtons();
+        SC_EXIT(UiExit, "UNPCMenuWidget::HandleOption", "Id_TEXT");
         return;
     }
     SetMessage(TEXT("（尚未開放）"), FLinearColor(0.7f, 0.7f, 0.75f));
@@ -458,12 +471,12 @@ void UNPCMenuWidget::NativeTick(const FGeometry& Geo, float Delta)
     Super::NativeTick(Geo, Delta);
     // NPC 端結束對話（走太遠、受傷、死亡）→ 關掉選單
     ANPCCharacter* N = NPC.Get();
-    if (!N || !N->IsAlive()) { CloseCurrent(false); return; }
+    if (!N || !N->IsAlive()) { SC_EXIT(UiExit, "UNPCMenuWidget::NativeTick", "N_N_IsAlive"); CloseCurrent(false); return; }
     if (!N->bTalking && !N->bSparring) CloseCurrent(false);
 }
 
 FReply UNPCMenuWidget::NativeOnKeyDown(const FGeometry& Geo, const FKeyEvent& Key)
 {
-    if (Key.GetKey() == EKeys::Escape) { CloseCurrent(); return FReply::Handled(); }
+    if (Key.GetKey() == EKeys::Escape) { SC_EXIT(UiExit, "UNPCMenuWidget::NativeOnKeyDown", "Key_GetKey_EKeys_Escape"); CloseCurrent(); return FReply::Handled(); }
     return Super::NativeOnKeyDown(Geo, Key);
 }

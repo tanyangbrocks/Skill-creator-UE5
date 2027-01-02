@@ -1,4 +1,5 @@
 #include "SpellDescriptionGenerator.h"
+#include "DiagLog.h"
 #include "SpellArray.h"
 #include "ElementType.h"
 
@@ -98,7 +99,7 @@ FString FSpellDescriptionGenerator::DescribeEngraving(const FEngraveData& Eng, b
 FString FSpellDescriptionGenerator::DescribeSlot(const FSpellSlot& Slot, int32 Idx)
 {
     if (Slot.IsEmpty())
-        return FString::Printf(TEXT("插槽[%d] 空"), Idx);
+        { SC_EXIT(RuntimeExit, "FSpellDescriptionGenerator::DescribeSlot", "Slot_IsEmpty"); return FString::Printf(TEXT("插槽[%d] 空"), Idx); }
 
     FString S = FString::Printf(TEXT("插槽[%d] %s·%s"),
         Idx,
@@ -169,7 +170,7 @@ FString FSpellDescriptionGenerator::GenerateProse(const FSpellArray& Spell)
     TArray<FString> SlotDescs;
     for (const FSpellSlot& S : Spell.Slots)
     {
-        if (S.IsEmpty()) continue;
+        if (S.IsEmpty()) { SC_EXIT(RuntimeExit, "FSpellDescriptionGenerator::GenerateProse", "S_IsEmpty"); continue; }
         FString SD = TEXT("透過") + TotemTypeName((uint8)S.TotemType) + TEXT("因子");
         if (!S.ManaTypeKey.IsNone())
             SD += TEXT("（") + S.ManaTypeKey.ToString() + TEXT("法力）");

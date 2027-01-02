@@ -21,7 +21,7 @@ void UElementalAuraComponent::TickComponent(float DeltaTime, ELevelTick TickType
 
 bool UElementalAuraComponent::Apply(ESkillElementType Element, float Duration, IElementalTarget* Target)
 {
-    if (float* Cd = CdLeft.Find(Element); Cd && *Cd > 0.f) return false;
+    if (float* Cd = CdLeft.Find(Element); Cd && *Cd > 0.f) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::Apply", false, "float_Cd_CdLeft_Find_Element_Cd_Cd_0_f", TEXT("")); return false; }
     CdLeft.Add(Element, ApplicationCooldownSec);
     ApplyInternal(Element, Duration, Target);
     return true;
@@ -96,15 +96,15 @@ void UElementalAuraComponent::GetElementSet(TArray<ESkillElementType>& Out) cons
 
 bool UElementalAuraComponent::IsFrozenEntity(const USpecialStatusComponent* SS) const
 {
-    if (SS && SS->HasStatus(AbnormalStatusId::Frozen)) return true;
+    if (SS && SS->HasStatus(AbnormalStatusId::Frozen)) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::IsFrozenEntity", false, "SS_SS_HasStatus_AbnormalStatusId_Frozen", TEXT("")); return true; }
     for (const TUniquePtr<FElementalStatusEffect>& E : ActiveEffects)
-        if (E && E->GetEffectType() == FName(TEXT("Frozen"))) return true;
+        if (E && E->GetEffectType() == FName(TEXT("Frozen"))) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::IsFrozenEntity", false, "E_E_GetEffectType_FName_TEXT_Frozen", TEXT("")); return true; }
     return false;
 }
 
 void UElementalAuraComponent::MeltEntity(USpecialStatusComponent* SS, IElementalTarget* Target)
 {
-    if (!SS) return;
+    if (!SS) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::MeltEntity", false, "SS", TEXT("")); return; }
     // 元素效果的結凍（水＋冰反應產生）
     for (int32 i = ActiveEffects.Num() - 1; i >= 0; --i)
         if (ActiveEffects[i] && ActiveEffects[i]->GetEffectType() == FName(TEXT("Frozen")))
@@ -119,7 +119,7 @@ void UElementalAuraComponent::MeltEntity(USpecialStatusComponent* SS, IElemental
 void UElementalAuraComponent::ApplyReactionEntityEffects(const FString& ReactionName, IElementalTarget* Target)
 {
     USpecialStatusComponent* SS = GetOwner() ? GetOwner()->FindComponentByClass<USpecialStatusComponent>() : nullptr;
-    if (!SS) return;
+    if (!SS) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::ApplyReactionEntityEffects", false, "SS", TEXT("")); return; }
     if (ReactionName == TEXT("燃燒"))
     {
         SS->ApplyStatus(MakeUnique<FOnFireStatus>(), Target);   // 已著火＝刷新為 5 秒
@@ -165,7 +165,7 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
     {
         ESkillElementType Existing = Auras[i].Element;
         const FReactionDef* Def = FElementalReactionTable::Lookup(Element, Existing);
-        if (!Def) continue;
+        if (!Def) { SC_EXIT(BlastExit, "UElementalAuraComponent::ApplyInternal", "Def"); continue; }
 
         // 找到反應：消耗現有 Aura
         Auras.RemoveAt(i);
@@ -194,6 +194,7 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
                 AddEffect(Def->MakeStatusEffect(), Target);
             if (!(bMelted && Def->Name == TEXT("融化")))
                 ApplyReactionEntityEffects(Def->Name, Target);
+            SC_EXIT(BlastExit, "UElementalAuraComponent::ApplyInternal", "Def");
             return;  // incoming element 已被 NativeElement 消耗，不入 aura 池
         }
     }
@@ -211,7 +212,7 @@ void UElementalAuraComponent::AddEffect(TUniquePtr<FElementalStatusEffect> Fx, I
     for (const TUniquePtr<FElementalStatusEffect>& E : ActiveEffects)
         if (E->GetEffectType() == TypeId) ++Count;
 
-    if (Count >= MaxStacks) return;
+    if (Count >= MaxStacks) { SC_DECISION_CHANGE(BlastExit, "UElementalAuraComponent::AddEffect", false, "Count_MaxStacks", TEXT("")); return; }
 
     Fx->OnApply(Target);
     ActiveEffects.Add(MoveTemp(Fx));

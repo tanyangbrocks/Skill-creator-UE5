@@ -1,4 +1,5 @@
 #include "TotemLibrary.h"
+#include "DiagLog.h"
 
 
 TArray<FTotemData>& FTotemLibrary::MutableTotems()
@@ -494,14 +495,14 @@ TMap<FName, FName>& FTotemLibrary::MutableDefaultActionEngraveId()
 const FTotemData* FTotemLibrary::FindTotem(FName Id)
 {
     for (const FTotemData& T : AllTotems())
-        if (T.TotemId == Id) return &T;
+        if (T.TotemId == Id) { SC_EXIT(SpellExit, "FTotemLibrary::FindTotem", "T_TotemId_Id"); return &T; }
     return nullptr;
 }
 
 const FEngraveData* FTotemLibrary::FindEngraving(FName Id)
 {
     for (const FEngraveData& E : AllEngravings())
-        if (E.EngraveId == Id) return &E;
+        if (E.EngraveId == Id) { SC_EXIT(SpellExit, "FTotemLibrary::FindEngraving", "E_EngraveId_Id"); return &E; }
     return nullptr;
 }
 
@@ -516,7 +517,7 @@ bool FTotemLibrary::RegisterTotem(FTotemData Data)
 {
     if (Data.TotemId.IsNone() || FindTotem(Data.TotemId))
     {
-        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterTotem: Id 為空或已存在，略過 '%s'"), *Data.TotemId.ToString());
+        SC_DIAG(TotemLibrary, Warn, TEXT("FTotemLibrary::RegisterTotem: Id 為空或已存在，略過 '%s'"), *Data.TotemId.ToString());
         return false;
     }
     MutableTotems().Add(MoveTemp(Data));
@@ -527,7 +528,7 @@ bool FTotemLibrary::RegisterEngraving(FEngraveData Data)
 {
     if (Data.EngraveId.IsNone() || FindEngraving(Data.EngraveId))
     {
-        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterEngraving: Id 為空或已存在，略過 '%s'"), *Data.EngraveId.ToString());
+        SC_DIAG(TotemLibrary, Warn, TEXT("FTotemLibrary::RegisterEngraving: Id 為空或已存在，略過 '%s'"), *Data.EngraveId.ToString());
         return false;
     }
     MutableEngravings().Add(MoveTemp(Data));
@@ -536,7 +537,7 @@ bool FTotemLibrary::RegisterEngraving(FEngraveData Data)
 
 bool FTotemLibrary::RegisterContainerActionId(FName ActionEngraveId)
 {
-    if (ActionEngraveId.IsNone() || MutableContainerActionIds().Contains(ActionEngraveId)) return false;
+    if (ActionEngraveId.IsNone() || MutableContainerActionIds().Contains(ActionEngraveId)) { SC_EXIT(SpellExit, "FTotemLibrary::RegisterContainerActionId", "ActionEngraveId_IsNone_MutableContainerActionIds_Contain"); return false; }
     MutableContainerActionIds().Add(ActionEngraveId);
     return true;
 }
@@ -545,7 +546,7 @@ bool FTotemLibrary::RegisterDefaultActionEngraveId(FName TotemId, FName ActionEn
 {
     if (TotemId.IsNone() || ActionEngraveId.IsNone() || MutableDefaultActionEngraveId().Contains(TotemId))
     {
-        UE_LOG(LogTemp, Warning, TEXT("FTotemLibrary::RegisterDefaultActionEngraveId: 圖騰 Id 為空或已有對應，略過 '%s'"), *TotemId.ToString());
+        SC_DIAG(TotemLibrary, Warn, TEXT("FTotemLibrary::RegisterDefaultActionEngraveId: 圖騰 Id 為空或已有對應，略過 '%s'"), *TotemId.ToString());
         return false;
     }
     MutableDefaultActionEngraveId().Add(TotemId, ActionEngraveId);
