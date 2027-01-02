@@ -8,6 +8,9 @@
   python -I scripts/fab_library.py raw   <Toolset.Tool> '<json 參數>'            # 直接呼叫任一 MCP 工具
 """
 import json, sys, os, time, argparse, urllib.request
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8")
+    except Exception: pass
 
 URL = os.environ.get("UE_MCP_URL", "http://127.0.0.1:8000/mcp")
 _sid = None
