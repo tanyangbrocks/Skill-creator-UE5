@@ -6,6 +6,10 @@
 #include "SpellArray.h"
 #include "ManaPriority.h"
 #include "WorldScale.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
+#include "AVoxelWorldActor.h"
+#include "TileWorld3D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -55,6 +59,12 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
     Z.Priority = SpellPriority + Cfg.PriorityBonus;
     Z.ManaPrio = ManaPrio;
     Zones.Add(MoveTemp(Z));
+    // 特效：領域生成（2027-01-02，EffectId::Domain）。只在新生成時播一次，刷新與開關解除不播。位置＝領域中心 tile 轉世界座標（公分）。
+    // 縮放＝半徑格數 ÷ 8（預設半徑 8 格＝素材原大小）【我補的，待看畫面】；特效時間取登記表 duration，不隨領域壽命同步（待看畫面）。
+    if (UWorld* FxW = GetWorld())
+        if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(FxW))
+            if (FTileWorld3D* TW = VW->GetTileWorld())
+                UEffectPlayer::PlayAt(FxW, FName(EffectId::Domain), WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, TW->Height), FMath::Max(0.25f, Cfg.RadiusUnits / 8.f));
     UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」生成領域：半徑 %.0f 格、定義「%s」、%s；目前共 %d 個"), *Spell->Name, Cfg.RadiusUnits, *Define.ToString(),
            Cfg.Life == EZoneLife::Timed ? TEXT("限時") : Cfg.Life == EZoneLife::Toggle ? TEXT("開關") : TEXT("扣 MP 維持"), Zones.Num());
 }

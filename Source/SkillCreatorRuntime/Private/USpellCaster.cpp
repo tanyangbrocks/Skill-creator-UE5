@@ -41,6 +41,8 @@
 #include "ExecutionContext.h"
 #include "MaterialType.h"
 #include "WorldScale.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "EngineUtils.h"
 #include "AbilityPointCalculator.h"
 #include "TotemLibrary.h"
@@ -2537,6 +2539,8 @@ void USpellCaster::ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     FGridPos Sp(Origin.X + FX*4, Origin.Y, Origin.Z + FZ*4);
 
     const FName TotemId = Slot.TotemId;
+    if (FTileWorld3D* FxTW = VW ? VW->GetTileWorld() : nullptr)   // 特效：召喚（2027-01-02，EffectId::Summon）；位置＝召喚點 Sp 轉世界座標（公分），三種召喚共用
+        UEffectPlayer::PlayAt(this, FName(EffectId::Summon), WorldScale::TileToWorld(Sp.X, Sp.Y, Sp.Z, FxTW->Height));
     if (TotemId == "summon_minion")
     {
         SpawnEffectTiles(VW, "fire", Sp, 1);
@@ -2563,6 +2567,8 @@ void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     if (!TW) return;
     const FSpellMods M = ReadMods(Slot);
     const FName TotemId = Slot.TotemId;
+    // 特效：圖騰領域啟動（2027-01-02，EffectId::Domain，三種圖騰共用；位置＝Origin 轉世界座標，縮放 1）
+    UEffectPlayer::PlayAt(this, FName(EffectId::Domain), WorldScale::TileToWorld(Origin.X, Origin.Y, Origin.Z, TW->Height));
 
     if (TotemId == "domain_barrier")
     {

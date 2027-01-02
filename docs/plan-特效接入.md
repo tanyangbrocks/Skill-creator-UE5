@@ -87,5 +87,6 @@ P4 後仍空白的 Id：先看 `docs/評估-Fab上架候選特效（未持有）
 - **P3 已接的呼叫點**：①受擊與元素命中（`FCombatResolver.cpp` 的 `NotifyDamageTaken`，全部傷害管線共用）②爆炸三級（`UPhenomenonSubsystem::Explode`）③元素反應（`FReactionEffects::Trigger`）④異常狀態附上（`USpecialStatusComponent::ApplyStatus`，同擁有者同狀態 1.5 秒一次）⑤揮砍（`TryBeginSwing`，輕攻／蓄力＝slash_light、重攻＝slash_heavy）⑥世界介面 `SpawnEffect`（Id 與縮放參數）⑦採掘框與進度色塊（`MineShapeDrawer`，需先跑 `make_mine_overlay_materials.py`）。
 - **P3 第二批已接（2027-01-02，未編譯）**：`PlayAction` 內的動作對照（翻滾、滑鏟、後撤、疾跑起步、起跳、落地、防禦受擊＝彈反火花、死亡、施法前搖、施法放開、睡覺）、升級（`GainXp`）、學會技能（`OnBlockEditorSave`）、傳送（`MoveSelfToFn`，起終點各一次）、能量彈飛行（`ASpellProjectile::Init`，附著）、蓄力中（`StartChargingAttack`，附著）。
 - **P3 第三批已接（2027-01-02，未編譯）**：狀態型特效放在 `ApplyMovementState`（防禦盾、飛行拖尾、疾跑拖尾，狀態改變時換掉，`FPlayParams::bPersistent` 不自動停）；投射物命中爆點（`ASpellProjectile` 命中敵人與撞地形兩處，位置用 `GetActorLocation()`，**尚未確認投射物 Actor 座標單位是公分，請看畫面驗證**）。
-- **P3 仍沒接**：領域、召喚（找不到單一入口，要先讀施法核心）、完成任務（沒找到事件）、失控情緒與後製、介面上的 Niagara、面板外掛注入點。
+- **P3 第四批已接（2027-01-02，未編譯）**：①領域 `domain`：`UZoneSubsystem::SpawnOrToggle` 新生成時播一次（領域容器 `act_zone`，縮放＝半徑格÷8【我補的】，刷新與開關解除不播）；`USpellCaster::ExecuteDomain` 開頭（圖騰領域 `act_domain_activate`，縮放 1）。②召喚 `summon`：`USpellCaster::ExecuteSummon` 開頭，位置＝召喚點 Sp（三種召喚共用；召喚物本體仍是 W-11 佔位）。③完成任務 `quest_done`：`UQuestSubsystem::Complete` 成功結算處，附著玩家。待看畫面：領域特效時間是登記表 duration 5 秒，不隨領域壽命同步；領域縮放是否合適。
+- **P3 仍沒接**：失控情緒與後製、介面上的 Niagara、面板外掛注入點（都要先問使用者設計）。
 - **驗證順序（編譯後）**：①電腦端跑 `run-editor-python.ps1 make_effect_registry.py`、`make_mine_overlay_materials.py`、`apply_effect_mapping.py` ②遊戲內 `Effect.Dump` 看填了幾列 ③`Effect.PlayAll 1.5` 逐個看 ④再實戰看揮砍、受擊、爆炸。

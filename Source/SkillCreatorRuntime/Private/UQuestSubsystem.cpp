@@ -1,5 +1,7 @@
 #include "UQuestSubsystem.h"
 #include "EmotionHooks.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "ASkillCreatorCharacter.h"
@@ -164,6 +166,7 @@ bool UQuestSubsystem::Complete(FName Id, ASkillCreatorCharacter* P, ANPCCharacte
     P->GainXp(static_cast<float>(Q->RewardXp));
     if (Giver) Giver->AddAffection(static_cast<float>(Q->RewardAffection));
     Q->State = EQuestState::Completed; Q->bTracked = false;
+    UEffectPlayer::PlayAttached(P, FName(EffectId::QuestDone), P->GetRootComponent());   // 特效：完成任務（2027-01-02）
     EmotionHooks::Send(P, TEXT("quest_done"));          // 情緒（2026-12-31）：完成任務；委託人道謝
     EmotionHooks::Send(P, TEXT("praised"), 0.8f);
     OutMsg = FString::Printf(TEXT("任務完成：%s　獎勵 %s、經驗 %d、好感 +%d"), *Q->Title, *FCurrencyRegistry::Describe(Q->RewardVP), Q->RewardXp, Q->RewardAffection);
