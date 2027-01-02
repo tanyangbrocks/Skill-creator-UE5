@@ -32,25 +32,14 @@ bool ADestructibleMeshActor::LoadCells(TArray<FVoxelCell>& OutCells) const
         return true;
     }
 
-    // 主要路徑：runtime 讀 .vox 檔
-    if (VoxFilePath.IsEmpty()) { SC_EXIT(RuntimeExit, "ADestructibleMeshActor::LoadCells", "VoxFilePath_IsEmpty"); return false; }
-
-    const FString FullPath = FPaths::ProjectContentDir() / VoxFilePath;
-    TArray<uint8> Raw;
-    if (!FFileHelper::LoadFileToArray(Raw, *FullPath))
+    // 主要路徑：查登記表
+    if (const UVoxelAsset* Asset = UVoxelAssetRegistry::Find(VoxelAssetId))
     {
-        SC_DIAG(DestructibleMeshActor, Warn, TEXT("ADestructibleMeshActor: 找不到 .vox 檔案：%s"), *FullPath);
-        return false;
+        OutCells = Asset->Cells;
+        return OutCells.Num() > 0;
     }
-
-    FIntVector BoundsMax;
-    if (!VoxParser::Parse(Raw, OutCells, BoundsMax))
-    {
-        SC_DIAG(DestructibleMeshActor, Warn, TEXT("ADestructibleMeshActor: .vox 解析失敗：%s"), *FullPath);
-        return false;
-    }
-
-    return OutCells.Num() > 0;
+    UE_LOG(LogTemp, Warning, TEXT("ADestructibleMeshActor: 登記表找不到體素資產 Id=%s"), *VoxelAssetId.ToString());
+    return false;
 }
 
 void ADestructibleMeshActor::TriggerDestruction(EDestroyReason Reason, float Intensity,
@@ -75,8 +64,12 @@ void ADestructibleMeshActor::TriggerDestruction(EDestroyReason Reason, float Int
     const int32   WorldH = VW->WorldHeight;
 
     FIntVector BoundsMin, BoundsMax;
-    FVoxelInjector::Inject(Cells, GetActorTransform(), World, WorldH, BoundsMin, BoundsMax);
+    TArray<FIntVector> Placed;   // 只清這次實際寫入的格子，不掃包圍盒（否則會挖到周圍地形）
+    FVoxelInjector::Inject(Cells, GetActorTransform(), World, WorldH, BoundsMin, BoundsMax, &Placed);
 
-    VW->TriggerVoxelDestruction(BoundsMin, BoundsMax, Reason, Intensity, SlashDirection);
+    UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] %s Id=%s 格數=%d 實際寫入=%d Actor=%s 格=%s"),
+           *GetName(), *VoxelAssetId.ToString(), Cells.Num(), Placed.Num(),
+           *GetActorLocation().ToString(), *WorldScale::WorldToTile(GetActorLocation(), WorldH).ToString());
+    VW->TriggerVoxelDestructionTiles(Placed, Reason, Intensity, SlashDirection);
     Destroy();
 }

@@ -21,10 +21,10 @@ public:
     UPROPERTY(EditAnywhere, Category="Voxelization")
     UVoxelAsset* VoxelAssetDirect = nullptr;
 
-    // 主要路徑：相對 Content/ 目錄的 .vox 檔案路徑，例如 "VoxelAssets/rock_small.vox"
-    // 打包時需在 DefaultGame.ini [Staging] 加 +AdditionalNonUSFDirectories=Content/VoxelAssets
+    // 主要路徑：體素資產 Id，查 UVoxelAssetRegistry（/Game/Data/DA_VoxelAssetRegistry）。
+    // 2027-01-03：取代舊的字串路徑 VoxFilePath（違反素材登記表規範）。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Voxelization")
-    FString VoxFilePath;
+    FName VoxelAssetId;
 
     UFUNCTION(BlueprintCallable, Category="Voxelization")
     void TriggerDestruction(EDestroyReason Reason, float Intensity = 1.f,
@@ -36,6 +36,6 @@ protected:
     virtual void SwitchToMeshDisplay() override { if (DisplayMesh) DisplayMesh->SetVisibility(true); }
 
 private:
-    // 嘗試取得 cells：先 VoxelAssetDirect，再載入 VoxFilePath
+    // 嘗試取得 cells：先 VoxelAssetDirect，再查登記表 VoxelAssetId
     bool LoadCells(TArray<FVoxelCell>& OutCells) const;
 };

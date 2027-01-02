@@ -150,6 +150,15 @@ public:
     void TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector BoundsMax,
                                  EDestroyReason Reason, float Intensity, FVector SlashDir);
 
+    // 2027-01-03：只清「指定的格子」（注入時實際寫入的那些），不掃包圍盒，所以不會挖到周圍地形。
+    // Center 取這些格子的包圍盒中心；Tiles 內若有格子已被改成空氣或別的材質，仍只清非空氣者。
+    void TriggerVoxelDestructionTiles(const TArray<FIntVector>& Tiles,
+                                      EDestroyReason Reason, float Intensity, FVector SlashDir);
+
+    // 2027-01-03：不在 tile 世界裡的東西（地表裝飾等）被毀時，用估算的材質與格數走同一條碎片管線。
+    void BroadcastEstimatedDestruction(FIntVector Center, const TMap<EMaterialType, int32>& CountsByMat,
+                                       EDestroyReason Reason, float Intensity, FVector SlashDir);
+
     // 2026-06-23 修復：AVoxelWorldActor 是動態 SpawnActor 出來的單一實例（不是隨關卡重載），
     // 在同一個遊戲進程內換到第二個世界時（從選單回去再建一個新世界），原本的程式碼完全
     // 沒有任何地方更新這個既存 Actor 的 WorldSeed/WorldSaveDir，BeginPlay() 的初始化也只在

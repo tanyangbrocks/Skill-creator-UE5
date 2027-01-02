@@ -22,6 +22,8 @@ void FDecorationRegistry::Initialize()
     {
         FDecorationDef D;
         D.PropId = "Rock_Small";
+        D.DebrisMaterial = EMaterialType::Stone_Cobble;
+        D.DebrisFill     = 0.6f;
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Rock_Small.SM_Rock_Small"));
         D.ValidSurfaces.Add(EMaterialType::Grass);
         D.ValidSurfaces.Add(EMaterialType::Dirt_Dry);
@@ -35,6 +37,8 @@ void FDecorationRegistry::Initialize()
     {
         FDecorationDef D;
         D.PropId = "Mushroom_Red";
+        D.DebrisMaterial = EMaterialType::Moss;
+        D.DebrisFill     = 0.35f;
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Mushroom_Red.SM_Mushroom_Red"));
         D.ValidSurfaces.Add(EMaterialType::Grass);
         D.Density      = 0.02f;
@@ -47,6 +51,8 @@ void FDecorationRegistry::Initialize()
     {
         FDecorationDef D;
         D.PropId = "Cactus";
+        D.DebrisMaterial = EMaterialType::Leaves;
+        D.DebrisFill     = 0.45f;
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Cactus.SM_Cactus"));
         D.ValidSurfaces.Add(EMaterialType::Sand);
         D.Density      = 0.06f;
@@ -59,6 +65,8 @@ void FDecorationRegistry::Initialize()
     {
         FDecorationDef D;
         D.PropId = "Crystal_Blue";
+        D.DebrisMaterial = EMaterialType::Crystal;
+        D.DebrisFill     = 0.4f;
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Crystal_Blue.SM_Crystal_Blue"));
         D.ValidSurfaces.Add(EMaterialType::Stone_Cobble);
         D.Density      = 0.015f;
@@ -72,6 +80,8 @@ void FDecorationRegistry::Initialize()
     {
         FDecorationDef D;
         D.PropId = "Weed_Grass";
+        D.DebrisMaterial = EMaterialType::Leaves;
+        D.DebrisFill     = 0.2f;
         D.MeshPath = FSoftObjectPath(TEXT("/Game/Decorations/SM_Weed_Grass.SM_Weed_Grass"));
         D.ValidSurfaces.Add(EMaterialType::Grass);
         D.Density      = 0.f;

@@ -15,7 +15,8 @@ struct FVoxelInjector
         FTileWorld3D*             World,
         int32                     WorldH,
         FIntVector&               OutBoundsMin,
-        FIntVector&               OutBoundsMax);
+        FIntVector&               OutBoundsMax,
+        TArray<FIntVector>*       OutPlaced = nullptr);   // 非空時收「實際寫入」的 tile，毀壞只清這些
 
     // 備用路徑：傳入 UVoxelAsset（Editor 預建 DataAsset 時使用）
     static void Inject(
@@ -24,5 +25,6 @@ struct FVoxelInjector
         FTileWorld3D*       World,
         int32               WorldH,
         FIntVector&         OutBoundsMin,
-        FIntVector&         OutBoundsMax);
+        FIntVector&         OutBoundsMax,
+        TArray<FIntVector>* OutPlaced = nullptr);
 };

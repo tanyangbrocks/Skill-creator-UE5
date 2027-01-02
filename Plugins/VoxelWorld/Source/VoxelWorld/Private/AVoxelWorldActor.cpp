@@ -1760,6 +1760,31 @@ void AVoxelWorldActor::TriggerVoxelDestruction(FIntVector BoundsMin, FIntVector 
     OnVoxelDestructionComplete.Broadcast(Center, DestroyedByMat, Reason, Intensity, SlashDir);
 }
 
+void AVoxelWorldActor::TriggerVoxelDestructionTiles(const TArray<FIntVector>& Tiles,
+                                                     EDestroyReason Reason, float Intensity, FVector SlashDir)
+{
+    if (Tiles.Num() == 0) return;
+    TMap<EMaterialType, int32> DestroyedByMat;
+    FIntVector Lo(INT32_MAX, INT32_MAX, INT32_MAX), Hi(INT32_MIN, INT32_MIN, INT32_MIN);
+    for (const FIntVector& T : Tiles)
+    {
+        Lo = FIntVector(FMath::Min(Lo.X, T.X), FMath::Min(Lo.Y, T.Y), FMath::Min(Lo.Z, T.Z));
+        Hi = FIntVector(FMath::Max(Hi.X, T.X), FMath::Max(Hi.Y, T.Y), FMath::Max(Hi.Z, T.Z));
+        const EMaterialType Mat = TileWorld.GetTile(T.X, T.Y, T.Z);
+        if (Mat == EMaterialType::Air) continue;
+        TileWorld.SetTile(T.X, T.Y, T.Z, EMaterialType::Air);
+        DestroyedByMat.FindOrAdd(Mat)++;
+    }
+    OnVoxelDestructionComplete.Broadcast((Lo + Hi) / 2, DestroyedByMat, Reason, Intensity, SlashDir);
+}
+
+void AVoxelWorldActor::BroadcastEstimatedDestruction(FIntVector Center, const TMap<EMaterialType, int32>& CountsByMat,
+                                                      EDestroyReason Reason, float Intensity, FVector SlashDir)
+{
+    if (CountsByMat.Num() == 0) return;
+    OnVoxelDestructionComplete.Broadcast(Center, CountsByMat, Reason, Intensity, SlashDir);
+}
+
 // ============================================================
 // 載入畫面（凍結玩家期間蓋一層全螢幕，避免看著半成品地形空等）
 // ============================================================

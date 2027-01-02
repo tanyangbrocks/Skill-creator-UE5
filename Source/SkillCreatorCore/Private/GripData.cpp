@@ -17,11 +17,13 @@ namespace Grip
             static TArray<FGripDef> V;
             if (V.Num() == 0)
             {
-                // 長軸＝物品本地 +Z，握把在 −Z 端；GripPoint 的 Z 是「握把中心離物品原點多遠」（我補的，待實測）。Rot 預設＝物品長軸沿手骨頭的前方
+                // 2027-01-03 量測修正：generate_models.py 產生的物品匯入 UE 後，長軸是物品本地 Y（劍尖朝 −Y、握把端在 +Y；用 scripts/probe_item_axes.py 量 SM_EquipBasicSword 得到），不是 Z。
+                // 所以 GripPoint 的 Y 是「握把中心在 +Y 方向離物品原點多遠」。單手劍類（sword／dagger／blade）的 Rot 與 GripPoint 的 X、Z 由 Mixamo 右手骨頭軸向＋手指骨位置算出
+                // （Rot＝劍尖朝拇指側、刃朝手指延伸方向、厚度沿手掌法線；握把中心落在手掌中心往掌心 2 公分）。其餘類別還是舊的 Z 軸假設，尚未換算（我補的，待實測）
                 V.Add(G(TEXT("none"),     FVector(0, 0, 0),    FRotator(0, 0, 0), TEXT("none"), TEXT("")));
-                V.Add(G(TEXT("sword"),    FVector(0, 0, -27),  FRotator(0, 0, 0), TEXT("hold_1h_blade"), TEXT("grip_handle")));
-                V.Add(G(TEXT("dagger"),   FVector(0, 0, -7),   FRotator(0, 0, 0), TEXT("hold_1h_blade"), TEXT("grip_handle")));
-                V.Add(G(TEXT("blade"),    FVector(0, 0, -25),  FRotator(0, 0, 0), TEXT("hold_1h_blade"), TEXT("grip_handle")));
+                V.Add(G(TEXT("sword"),    FVector(-2.0, 27.5, -7.0),  FRotator(12.0, 64.8, -2.6), TEXT("hold_1h_blade"), TEXT("grip_handle")));
+                V.Add(G(TEXT("dagger"),   FVector(-2.0, 7.0, -7.0),   FRotator(12.0, 64.8, -2.6), TEXT("hold_1h_blade"), TEXT("grip_handle")));
+                V.Add(G(TEXT("blade"),    FVector(-2.0, 25.0, -7.0),  FRotator(12.0, 64.8, -2.6), TEXT("hold_1h_blade"), TEXT("grip_handle")));
                 V.Add(TwoHand(G(TEXT("halberd"), FVector(0, 0, -55), FRotator(0, 0, 0), TEXT("hold_2h_pole"), TEXT("grip_pole")), FVector(0, 0, -15)));
                 V.Add(TwoHand(G(TEXT("spear"),   FVector(0, 0, -55), FRotator(0, 0, 0), TEXT("hold_2h_pole"), TEXT("grip_pole")), FVector(0, 0, -15)));
                 V.Add(TwoHand(G(TEXT("staff"),   FVector(0, 0, -30), FRotator(0, 0, 0), TEXT("hold_2h_pole"), TEXT("grip_pole")), FVector(0, 0, 20)));

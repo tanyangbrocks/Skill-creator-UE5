@@ -153,6 +153,60 @@ bool UDecorationSubsystem::AddRuntimeDecoration(FName PropId, const FTransform& 
     return false;
 }
 
+bool UDecorationSubsystem::TryDestroyDecorationNear(const FVector& WorldPos, float RadiusCm,
+                                                     EDestroyReason Reason, float Intensity, FVector Dir)
+{
+    if (!CachedVWA.IsValid()) return false;
+    FTileWorld3D* TW = CachedVWA->GetTileWorld();
+    if (!TW) return false;
+
+    // 找最近、且定義為可毀壞的一個
+    float BestD2 = RadiusCm * RadiusCm; FIntVector BestChunk(0); int32 BestIdx = INDEX_NONE;
+    const FDecorationDef* BestDef = nullptr; int32 Scanned = 0;
+    for (const auto& [CC, List] : ChunkTransforms)
+    {
+        for (int32 i = 0; i < List.Num(); ++i)
+        {
+            ++Scanned;
+            const float D2 = FVector::DistSquared(List[i].Value.GetLocation(), WorldPos);
+            if (D2 > BestD2) continue;
+            const FDecorationDef* Def = nullptr;
+            for (const FDecorationDef& D : FDecorationRegistry::GetAll()) if (D.PropId == List[i].Key) { Def = &D; break; }
+            if (!Def || !Def->bDestructible) continue;
+            BestD2 = D2; BestChunk = CC; BestIdx = i; BestDef = Def;
+        }
+    }
+    if (BestIdx == INDEX_NONE || !BestDef)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[DecoDestroyDiag] 附近沒有可毀壞裝飾 pos=%s 半徑=%.0fcm 掃描=%d 個"), *WorldPos.ToString(), RadiusCm, Scanned);
+        return false;
+    }
+
+    const FTransform T = ChunkTransforms[BestChunk][BestIdx].Value;
+
+    // 體積估算：網格包圍盒（已含縮放）÷ 一格 tile 體積 × 填充率
+    int32 Count = 1;
+    if (UStaticMesh* Mesh = Cast<UStaticMesh>(BestDef->MeshPath.TryLoad()))
+    {
+        const FVector Size = Mesh->GetBoundingBox().GetSize() * T.GetScale3D();
+        const float TileCm = WorldScale::TileSizeCm;
+        const float Vol = (Size.X / TileCm) * (Size.Y / TileCm) * (Size.Z / TileCm);
+        Count = FMath::Max(1, FMath::RoundToInt(Vol * BestDef->DebrisFill));
+    }
+
+    ChunkTransforms[BestChunk].RemoveAt(BestIdx);
+    RebuildAllISMCs();
+
+    const FGridPos G = WorldScale::WorldToTile(T.GetLocation(), TW->Height);
+    TMap<EMaterialType, int32> Counts; Counts.Add(BestDef->DebrisMaterial, Count);
+    CachedVWA->BroadcastEstimatedDestruction(FIntVector(G.X, G.Y, G.Z), Counts, Reason, Intensity, Dir);
+
+    UE_LOG(LogTemp, Log, TEXT("[DecoDestroyDiag] 毀掉 %s 位置=%s 格=%s 估算碎塊格數=%d 材質=%d 縮放=%s 掃描=%d 個"),
+           *BestDef->PropId.ToString(), *T.GetLocation().ToString(), *G.ToString(), Count,
+           (int32)BestDef->DebrisMaterial, *T.GetScale3D().ToString(), Scanned);
+    return true;
+}
+
 // ============================================================
 // DECO-5：chunk 淘汰 → 移除對應裝飾並全量重建 ISMC
 // ============================================================

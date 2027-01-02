@@ -3,6 +3,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "DecorationRegistry.h"
+#include "WorldTypes.h"
 #include "UDecorationSubsystem.generated.h"
 
 class AVoxelWorldActor;
@@ -24,6 +25,12 @@ public:
     // 執行期放置一個裝飾（紮根的雜草等）：回傳是否成功（沒有該 PropId 或網格資產還沒匯入＝false，靜默略過）。
     // 放進 chunk 紀錄，所以 ISMC 重建時不會消失；chunk 被淘汰時一併移除。
     bool AddRuntimeDecoration(FName PropId, const FTransform& WorldTransform);
+
+    // 2027-01-03：毀掉 WorldPos 附近（半徑 RadiusCm，UE 公分）最近的一個可毀壞裝飾。
+    // 不存體素：用網格包圍盒體積 × DebrisFill ÷ tile 體積估算格數，以 Def.DebrisMaterial 走碎片管線。
+    // 回傳是否毀掉了一個。診斷 log 前綴 [DecoDestroyDiag]。
+    bool TryDestroyDecorationNear(const FVector& WorldPos, float RadiusCm,
+                                  EDestroyReason Reason, float Intensity, FVector Dir);
 
 private:
     // PropId → ISMC（一種 Mesh 一個 ISMC，跨所有 chunk 共用）
