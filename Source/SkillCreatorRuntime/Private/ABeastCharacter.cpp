@@ -487,7 +487,7 @@ float ABeastCharacter::GetXpReward() const
 
 void ABeastCharacter::BeginMeleeAttack(ASkillCreatorCharacter* Target)
 {
-    if (!IsAlive() || AttackPhase != EAttackPhase::None || !Target || !Target->IsAlive()) return;
+    if (!IsAlive() || IsCaptureBound() || AttackPhase != EAttackPhase::None || !Target || !Target->IsAlive()) return;   // 被捆住不能出招
     MeleeTarget = Target;
     AttackPhase = EAttackPhase::WindingUp;
     const float WindupSec = (Type == EEnemyType::Heavy)  ? 0.7f
@@ -498,6 +498,7 @@ void ABeastCharacter::BeginMeleeAttack(ASkillCreatorCharacter* Target)
 void ABeastCharacter::OnWindupEnd()
 {
     if (!IsAlive()) return;
+    if (IsCaptureBound()) { AttackPhase = EAttackPhase::None; return; }   // 前搖中被捆住：攻擊取消
     AttackPhase = EAttackPhase::Active;
     ASkillCreatorCharacter* Target = MeleeTarget.Get();
     ActivityHooks::Emit(this, TEXT("attack_melee"), Target);   // 實體行為事件：近戰出招（攻擊幀）
@@ -537,7 +538,7 @@ void ABeastCharacter::OnRecoveryEnd()
 
 bool ABeastCharacter::IsMovementBlocked() const
 {
-    if (GetWorld() && GetWorld()->GetTimeSeconds() < CaptureBoundUntil) return true;   // 被捆繩捆住（捕捉判定中）
+    if (IsCaptureBound()) return true;   // 被捆繩捆住（捕捉判定中）
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
 

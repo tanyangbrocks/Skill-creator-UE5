@@ -263,4 +263,4 @@ p ＝ clamp(p, 2%, 98%)        ← 永遠不是 0% 或 100%（天災：0.5%～98
 | C5 | 眷屬空間存檔：`FCharacterSaveData::CompanionSpaceData`（純文字，舊存檔＝空）；`ASkillCreatorCharacter::CompanionSpace` | `CharacterSaveData.h`、`ASkillCreatorCharacter.*` |
 | C6 | 設定集「生物捕捉」分頁（`scripts/build_capture_tab.py`） | `docs/設定集/index.html` |
 
-已知簡化：①被捆住的獸與 NPC 只會被定身，攻擊沒有另外擋；②沒有睡眠狀態（現有程式沒有），睡眠倍率預留；③小生物不看群系、不能被打、外觀是引擎內建球體；④通緝只廣播事件；⑤沒有模型、圖示、特效、音效（素材記錄表 M29～M31）；⑥眷屬空間沒有介面與召喚、釋放。
+已知簡化：①被捆住的獸與 NPC **不能移動也不能攻擊**（你 2027-01-02 決定擋攻擊：獸的近戰前搖、遠程射擊、NPC 反擊與施法都會被擋；`IsCaptureBound()`）；②沒有睡眠狀態（現有程式沒有），睡眠倍率預留；③小生物不看群系、不能被打、外觀是引擎內建球體；④通緝只廣播事件；⑤沒有模型、圖示、特效、音效（素材記錄表 M29～M31）；⑥眷屬空間沒有介面與召喚、釋放。

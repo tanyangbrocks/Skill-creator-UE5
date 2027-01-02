@@ -242,6 +242,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") bool  bCapturable = true;        // 資料可關（劇情關鍵、Boss）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") float CaptureBonusPct = 0.f;     // 個體捕捉判定加成（±%）
     double CaptureBoundUntil = 0.0;                                                                   // 被捆住到這個世界秒數為止（定身）
+    bool IsCaptureBound() const { return GetWorld() && GetWorld()->GetTimeSeconds() < CaptureBoundUntil; }   // 被捆住期間不能移動、不能攻擊（2027-01-02）
     FTimerHandle CaptureHostileTimer;
     // 獸階級 Id（tier_1…tier_8；資料在 Capture::Tiers()）；空＝依戰鬥型態與生成分類預設（近戰／遠程＝初級、巡邏＝中級、重裝＝高級、Boss＝領主）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") FName TierId;

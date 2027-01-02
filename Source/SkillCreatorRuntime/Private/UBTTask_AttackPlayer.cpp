@@ -23,6 +23,7 @@ EBTNodeResult::Type UBTTask_AttackPlayer::ExecuteTask(UBehaviorTreeComponent& Ow
 
     AEnemy* Enemy = Cast<AEnemy>(AIC->GetPawn());
     if (!Enemy || !Enemy->IsAlive()) return EBTNodeResult::Failed;
+    if (Enemy->IsCaptureBound()) return EBTNodeResult::Failed;   // 被捆住：不能攻擊（遠程也不能射；2027-01-02）
 
     UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
     if (!BB) return EBTNodeResult::Failed;

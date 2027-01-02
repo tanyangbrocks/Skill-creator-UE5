@@ -381,6 +381,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") bool  bCapturable = true;        // 資料可關（劇情關鍵、Boss）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") float CaptureBonusPct = 0.f;     // 個體捕捉判定加成（±%）
     double CaptureBoundUntil = 0.0;                                                                   // 被捆住到這個世界秒數為止（定身）
+    bool IsCaptureBound() const { return GetWorld() && GetWorld()->GetTimeSeconds() < CaptureBoundUntil; }   // 被捆住期間不能移動、不能攻擊（2027-01-02）
     FTimerHandle CaptureHostileTimer;
     virtual FName                  GetFactionId()    const override { return Identity.Faction.IsEmpty() ? NAME_None : FName(*Identity.Faction); }
     virtual bool                   IsHostileTo(const ICombatant& Other) const override;
