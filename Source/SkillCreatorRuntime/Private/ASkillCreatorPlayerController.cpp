@@ -550,6 +550,10 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
                 return false;
             }), 1.5f);
             bBlockEditorOpen = true;
+            // 2027-01-02：技能面板是不透明全螢幕，背後的 3D 世界（約 2500 繪製呼叫、87 萬三角形）白白拖慢整個畫面。
+            // 實測（ui40 log）開面板時動畫計時器只有 8～39 次/秒，面板的背景與外框特效就變成「幾秒才動一下」。開著時停掉世界算繪，關閉時還原。
+            if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr) GVC->bDisableWorldRendering = true;
+            UE_LOG(LogTemp, Log, TEXT("[PanelAnimDiag] 技能面板開啟：已停用世界算繪"));
             FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             SetInputMode(UISettings);
@@ -594,6 +598,7 @@ void ASkillCreatorPlayerController::OnBlockEditorClosed()
     if (BlockEditorWidget)
         BlockEditorWidget->SetVisibility(ESlateVisibility::Hidden);
     bBlockEditorOpen = false;
+    if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr) GVC->bDisableWorldRendering = false;   // 還原世界算繪（開面板時停用）
 
     const bool bRestorePanel = bPlayerPanelWasOpenBefore;
     if (bPlayerPanelWasOpenBefore)
