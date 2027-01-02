@@ -140,6 +140,14 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
             AddAt(GearArmorId(static_cast<EGearArmor>(a), GM), 1, { In(MatItem[m], ArmorCount[a]) }, St);
     }
 
+    // 2027-01-02 捕捉道具（docs/plan-生物捕捉系統.md §五）：捆繩要獸皮與皮革（比一般繩子稀有），網用草繩、蛛絲或繩索
+    AddAt(EItemId::CaptureRopeHemp,    1, { In(EItemId::MaterialRope, 2), In(EItemId::MaterialHide, 1) }, RecipeStation::Workbench);
+    AddAt(EItemId::CaptureRopeLeather, 1, { In(EItemId::MaterialRope, 2), In(EItemId::MaterialLeather, 2) }, RecipeStation::Workbench);
+    AddAt(EItemId::CaptureRopeSilver,  1, { In(EItemId::MaterialRope, 1), In(EItemId::IngotSilver, 1), In(EItemId::MaterialLeather, 2), In(EItemId::MaterialSpiderSilk, 1) }, RecipeStation::Anvil);
+    AddAt(EItemId::CaptureNetGrass,    1, { In(EItemId::MaterialGrassRope, 4) }, RecipeStation::Workbench);
+    AddAt(EItemId::CaptureNetSilk,     1, { In(EItemId::MaterialSpiderSilk, 6) }, RecipeStation::Workbench);
+    AddAt(EItemId::CaptureNetRope,     1, { In(EItemId::MaterialRope, 3), In(EItemId::MaterialStick, 2) }, RecipeStation::Workbench);
+
     // 2027-01-02 剪刀：2 木棍＋2 材料（銅＝工作臺、其餘＝鐵砧，與同材質工具一致）
     {
         struct FShearsRecipe { EItemId Id; EGearMaterial Mat; };

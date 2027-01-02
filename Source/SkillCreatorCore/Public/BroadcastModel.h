@@ -62,6 +62,14 @@ namespace Broadcast
             Sys("shop_closed",         "已收攤（營業時間 {hours}）");
             Sys("mine_blocked",        "採集力不足：範圍內的「{mat}」挖不動", 3.f);
             Sys("mine_slow",           "工具不太適合這種材質：挖得比較慢（匹配 {pct}%）", 3.f);
+            // 捕捉（2027-01-02；docs/plan-生物捕捉系統.md）
+            Sys("capture_no_power",     "捕捉力不足：{name} 的捕捉限制高於你的捕捉力");
+            Sys("capture_wrong_device", "{name}：{why}");
+            Sys("capture_space_full",   "眷屬空間已滿（{count}／{cap}）");
+            Sys("capture_success",      "你捕捉了 {name}");
+            Sys("capture_fail",         "{name} 掙脫了（第 {shake} 次收緊時）");
+            Sys("net_too_weak",         "網太鬆，抓不住 {name}（網力不足）");
+            Sys("capture_not_capturable","{name} 無法被捕捉");
             // 附近發生的事（NPC 切磋；你 2027-01-02 同意歸附近）
             V.push_back({ "spar_start", Channel::Nearby, "{who}：{line}（切磋開始，HP 降到 20% 就結束）", 0.f, 1.f, false });
             V.push_back({ "spar_end",   Channel::Nearby, "{text}", 0.f, 1.f, false });

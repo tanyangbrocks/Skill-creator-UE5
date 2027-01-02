@@ -12,6 +12,7 @@
 #include "ActionBus.h"
 #include "ISpellCasterHost.h"
 #include "NPCIdentity.h"
+#include "ICapturable.h"
 #include "NPCActionTypes.h"
 #include "CreatureTypes.h"
 #include "ElementType.h"
@@ -75,6 +76,7 @@ class SKILLCREATORRUNTIME_API ANPCCharacter
     , public IAbilitySystemInterface
     , public IInteractable
     , public ISpellCasterHost
+    , public ICapturable
 {
     GENERATED_BODY()
 public:
@@ -360,6 +362,27 @@ public:
     virtual bool                   IsHostile()       const override { return Disposition == ENPCDisposition::Hostile; }
     // 勢力與敵對關係（施法器解耦 步驟 3）：勢力 Id 取自身份的 Faction（自由文字，空字串＝無勢力）；
     // 個體暫時敵對＝最近攻擊過我的實體（HostileCooldownDuration 內）；其餘走 ICombatant::IsHostileTo 的預設規則。
+
+    // ── 捕捉（2027-01-02；docs/plan-生物捕捉系統.md）：ICapturable ──
+    virtual Capture::Target GetCaptureTarget() const override { return Capture::Target::Npc; }
+    virtual bool            IsCapturable() const override { return bCapturable; }
+    virtual FName           GetCaptureSpeciesId() const override;
+    virtual FString         GetCaptureDisplayName() const override;
+    virtual float           GetCaptureHpFrac() const override { return GetMaxHp() > 0.f ? GetHp() / GetMaxHp() : 1.f; }
+    virtual float           GetCaptureLimit() const override;
+    virtual float           GetCaptureBonusPct() const override { return CaptureBonusPct; }
+    virtual FName           GetCaptureCurveId() const override;
+    virtual bool            IsCaptureAsleep() const override { return false; }
+    virtual void            OnCaptureBegin(float Seconds) override;
+    virtual void            OnCaptureFailed(AActor* Capturer) override;
+    virtual void            OnCaptureSucceeded(AActor* Capturer) override;
+    virtual void            FillCompanionRecord(Companion::FRecord& Out) const override;
+    virtual AActor*         GetCaptureActor() override { return this; }
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") bool  bCapturable = true;        // 資料可關（劇情關鍵、Boss）
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture") float CaptureBonusPct = 0.f;     // 個體捕捉判定加成（±%）
+    double CaptureBoundUntil = 0.0;                                                                   // 被捆住到這個世界秒數為止（定身）
+    bool IsCaptureBound() const { return GetWorld() && GetWorld()->GetTimeSeconds() < CaptureBoundUntil; }   // 被捆住期間不能移動、不能攻擊（2027-01-02）
+    FTimerHandle CaptureHostileTimer;
     virtual FName                  GetFactionId()    const override { return Identity.Faction.IsEmpty() ? NAME_None : FName(*Identity.Faction); }
     virtual bool                   IsHostileTo(const ICombatant& Other) const override;
     virtual float                  GetEntityMp()     const override { return Mp; }

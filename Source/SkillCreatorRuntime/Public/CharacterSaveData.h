@@ -45,6 +45,7 @@ struct SKILLCREATORRUNTIME_API FCharacterSaveData
     UPROPERTY() FString     BedSpawnWorldId;
     UPROPERTY() int32       BedSpawnGrain  = 0;
     UPROPERTY() TArray<FString>     QuestStates;      // 任務（Quest::Serialize 字串；2026-12-27）
+    UPROPERTY() FString             CompanionSpaceData;  // 眷屬空間（Companion::Serialize 純文字；舊存檔沒有＝空空間；2027-01-02）
     UPROPERTY() TMap<FName, int32>  WalletCounts;      // 錢袋：面額 Id（FName）→ 數量（2026-12-27）
     UPROPERTY() TMap<FName, float>  ManaCurrents;      // ManaTypeKey → 目前法力值
 

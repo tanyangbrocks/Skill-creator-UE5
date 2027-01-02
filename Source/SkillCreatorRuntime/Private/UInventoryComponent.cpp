@@ -1,6 +1,7 @@
 #include "UInventoryComponent.h"
 #include "ItemRegistry.h"
 #include "MaterialRegistry.h"
+#include "ToolPowerAdapter.h"
 
 // 2026-06-23：工具類別 vs 材質類別比對表（docs/plan-item-crafting-system.md §四：
 // 木鏟只加速挖土／木斧只加速木製品／木鎬加速石頭跟礦物兩類）
@@ -49,7 +50,11 @@ void UInventoryComponent::GetActiveHarvestPowers(float& OutPick, float& OutAxe, 
     if (Active.IsEmpty()) return;
     const FItemData& D = FItemRegistry::Get(Active.ItemId);
     if (!D.bIsTool) return;
-    OutPick = D.PickPower; OutAxe = D.AxePower; OutDrill = D.DrillPower;
+    // 2027-01-02：工具力不只看工具——基礎值再經過修飾（裝備、天氣、狀態…；ToolPower.h），沒有這種工具（基礎 0）不會憑空生力
+    const AActor* Who = GetOwner();
+    OutPick  = ToolPowerAdapter::Get(Who, TEXT("pick"),  D.PickPower);
+    OutAxe   = ToolPowerAdapter::Get(Who, TEXT("axe"),   D.AxePower);
+    OutDrill = ToolPowerAdapter::Get(Who, TEXT("drill"), D.DrillPower);
 }
 
 float UInventoryComponent::GetActiveMiningSpeedMult(EMaterialType TargetMat) const

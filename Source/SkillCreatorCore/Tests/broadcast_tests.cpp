@@ -14,7 +14,7 @@ int main()
         CHECK(!D.Id.empty() && !D.Template.empty()); CHECK(Ids.insert(D.Id).second);
         if (D.Ch == Channel::System) ++Sys; else if (D.Ch == Channel::Nearby) ++Near; else ++World;
     }
-    CHECK(Sys == 13 && Near == 2 && World == 1);
+    CHECK(Sys == 20 && Near == 2 && World == 1);
     // 世界事件：最璀璨的靈魂降臨
     const FMessageDef* S = Find("soul_descent");
     CHECK(S && S->Ch == Channel::World && S->bBanner && S->Template == "最璀璨的靈魂降臨在這個世界" && S->Cooldown == 0.f);
@@ -32,7 +32,7 @@ int main()
     CHECK(Format("無參數", {}) == "無參數");
     // 每個有 {參數} 的樣板，給齊參數後不留下 { }
     {
-        const Args All = { { "why", "a" }, { "hours", "b" }, { "mat", "c" }, { "pct", "5" }, { "who", "d" }, { "line", "e" }, { "text", "f" } };
+        const Args All = { { "why", "a" }, { "hours", "b" }, { "mat", "c" }, { "pct", "5" }, { "name", "n" }, { "why", "w" }, { "count", "1" }, { "cap", "2" }, { "shake", "3" }, { "who", "d" }, { "line", "e" }, { "text", "f" } };
         for (const FMessageDef& D : Table()) { const std::string R = Format(D.Template, All); CHECK(R.find('{') == std::string::npos && R.find('}') == std::string::npos); }
     }
     // 冷卻

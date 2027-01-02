@@ -127,6 +127,10 @@ enum class EItemId : uint16
     // ── 2027-01-02 剪刀（docs/plan-採掘系統.md §3-5；剪樹葉、蛛網）──
     ToolShearsCopper, ToolShearsIron, ToolShearsSilver, ToolShearsDiamond,
 
+    // ── 2027-01-02 捕捉道具（docs/plan-生物捕捉系統.md §五；力與規則在 CaptureModel.h 的捕捉道具表）──
+    CaptureRopeHemp, CaptureRopeLeather, CaptureRopeSilver,   // 捆繩（捕獸與 NPC）
+    CaptureNetGrass, CaptureNetSilk, CaptureNetRope,           // 網（捕小生物）
+
     COUNT UMETA(Hidden),
 };
 

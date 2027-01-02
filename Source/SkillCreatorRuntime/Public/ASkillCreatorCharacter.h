@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "MiningAdapter.h"
+#include "CompanionSpace.h"
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "AWeedEntity.h"
@@ -656,6 +657,11 @@ private:
     TArray<FGridPos> ComputeHighlightTiles() const;
     // ComputeHighlightTiles 的附帶結果：true＝手上的採集力不夠，高亮畫紅色
     mutable bool bHighlightBlocked = false;
+
+    // 眷屬空間（2027-01-02；docs/plan-生物捕捉系統.md §七）：捕到的 NPC、獸、小生物；預設容量 100；存檔 CompanionSpaceData
+    Companion::FSpace CompanionSpace;
+    // 沿準心丟出捕捉道具（UseConsumable 呼叫）；成功丟出回 true（已消耗一個）
+    bool ThrowCaptureDevice(int32 HotbarIdx, EItemId ItemId);
 
     // 採掘（2027-01-02；docs/plan-採掘系統.md）：評估這次採掘、除錯、進度色塊資料
     bool EvaluateMineAt(const FIntVector& Center, MiningAdapter::FMineEval& Out) const;

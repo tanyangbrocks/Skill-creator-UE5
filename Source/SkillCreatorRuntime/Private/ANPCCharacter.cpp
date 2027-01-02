@@ -382,6 +382,7 @@ ESkillElementType ANPCCharacter::GetWeaponElement() const
 // 這裡只保留 NPC 自己的 AI 條件：法力、冷卻、距離、狀態；扣法力與實際施放都在 USpellCaster::TryCast（透過 ISpellCasterHost 介面）。
 bool ANPCCharacter::TryCastSpell(int32 Index, ASkillCreatorCharacter* Target)
 {
+    if (IsCaptureBound()) return false;   // 被捆住不能施法（2027-01-02）
     if (!Spells.IsValidIndex(Index) || !Target || !Target->IsAlive() || !IsAlive() || SpellCooldown > 0.f || !CachedVoxelWorld || !SpellCasterComp) return false;
     if (SpecialStatusComp && (SpecialStatusComp->bCannotUseMP || SpecialStatusComp->bIsImmobilized)) return false;
     const FSpellArray& S = Spells[Index];
@@ -1346,6 +1347,7 @@ void ANPCCharacter::RestoreFromSnapshot(const FEntitySnapshot& Snap)
 
 bool ANPCCharacter::IsMovementBlocked() const
 {
+    if (IsCaptureBound()) return true;   // 被捆繩捆住（捕捉判定中）
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
 

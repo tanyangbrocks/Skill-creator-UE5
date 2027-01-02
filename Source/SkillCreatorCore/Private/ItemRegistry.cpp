@@ -1,4 +1,5 @@
 #include "ItemRegistry.h"
+#include "CaptureModel.h"
 #include "GearData.h"
 
 FText WeaponCategoryDisplayName(EWeaponCategory Category)
@@ -294,6 +295,25 @@ void FItemRegistry::Init(TArray<FItemData>& Out)
                 FText::FromString(FString(Info.Prefix) + GearData::ArmorName(GA)),
                 FName(GearData::ArmorSlot(GA)), 1.0f, GearData::ArmorDefense(GA, GM), GearData::ArmorMpBonus(GA, GM));
             D.Mass = GearData::ArmorMass(GA, GM);
+            Set(MoveTemp(D));
+        }
+    }
+
+    // 2027-01-02 捕捉道具 6 件（捆繩 3、網 3）：消耗品，左鍵沿準心丟出；力在 CaptureModel.h 的捕捉道具表
+    {
+        struct FCap { EItemId Id; const char* Dev; float Mass; };
+        static const FCap List[] = {
+            { EItemId::CaptureRopeHemp, "rope_hemp", 0.4f }, { EItemId::CaptureRopeLeather, "rope_leather", 0.5f }, { EItemId::CaptureRopeSilver, "rope_silver", 0.5f },
+            { EItemId::CaptureNetGrass, "net_grass", 0.2f }, { EItemId::CaptureNetSilk, "net_silk", 0.15f }, { EItemId::CaptureNetRope, "net_rope", 0.4f },
+        };
+        for (const FCap& C : List)
+        {
+            const Capture::FDevice* Dev = Capture::FindDevice(C.Dev);
+            if (!Dev) continue;
+            FItemData D;
+            D.Id = C.Id; D.DisplayName = FText::FromString(UTF8_TO_TCHAR(Dev->Name.c_str()));
+            D.MaxStack = 20; D.bIsConsumable = true; D.Mass = C.Mass;
+            D.CaptureDeviceId = FName(UTF8_TO_TCHAR(C.Dev));
             Set(MoveTemp(D));
         }
     }

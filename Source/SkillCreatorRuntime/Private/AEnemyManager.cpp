@@ -165,6 +165,18 @@ void AEnemyManager::ApplyExplosionDamage(FGridPos Center, int32 Radius, float Da
     }
 }
 
+void AEnemyManager::ReleaseCaptured(ABeastCharacter* Beast)
+{
+    if (!Beast) return;
+    for (int32 i = Enemies.Num() - 1; i >= 0; --i)
+        if (Enemies[i] == Beast)
+        {
+            if (Beast->Category == ESpawnCategory::Common || Beast->Category == ESpawnCategory::Area) DynamicActiveCount = FMath::Max(0, DynamicActiveCount - 1);
+            Enemies.RemoveAt(i);
+        }
+    Beast->Destroy();
+}
+
 void AEnemyManager::ClearAllEnemies()
 {
     for (AEnemy* E : Enemies)

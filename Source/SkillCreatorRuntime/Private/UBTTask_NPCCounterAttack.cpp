@@ -26,6 +26,7 @@ EBTNodeResult::Type UBTTask_NPCCounterAttack::ExecuteTask(UBehaviorTreeComponent
     ANPCCharacter* NPC = Cast<ANPCCharacter>(AIC->GetPawn());
     if (!NPC || !NPC->IsAlive() || NPC->Disposition != ENPCDisposition::Hostile)
         return EBTNodeResult::Failed;
+    if (NPC->IsCaptureBound()) return EBTNodeResult::Failed;   // 被捆住：不能反擊（2027-01-02）
 
     // 沒有 Blackboard target service（NPC 平時是中立的，不像敵人一直追蹤玩家位置），
     // 反擊時直接掃最近的玩家——敵對狀態通常只維持 HostileCooldownDuration 那麼短的時間，

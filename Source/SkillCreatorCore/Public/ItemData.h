@@ -78,6 +78,8 @@ struct SKILLCREATORCORE_API FItemData
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float             MiningSpeedMult = 1.f;   // 舊欄位（過渡：MiningEfficiency 沒填時用它 ÷ 2.5）
     // 挖掘效率 E（2027-01-02；docs/plan-採掘系統.md §3-2）：採掘時間 ＝ 基準時間 × 硬度 ÷ (效率 × 匹配係數)；0＝沒填（徒手 1.0）
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float             MiningEfficiency = 0.f;
+    // 捕捉道具（2027-01-02）：指向捕捉道具表（CaptureModel.h 的 Capture::Devices）的 Id；空＝不是捕捉道具。使用＝沿準心丟出
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName             CaptureDeviceId;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32             MaxStack       = 99999;
 
     // ── 裝備屬性（非裝備物品保持預設值）───────────────────────────

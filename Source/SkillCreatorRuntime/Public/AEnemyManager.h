@@ -35,6 +35,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category="EnemyManager")
     int32 GetDynamicActiveCount() const { return DynamicActiveCount; }
+    // 被捕捉的獸：從管理清單移除並銷毀（不算擊殺：不發經驗、不掉落；2027-01-02）
+    void ReleaseCaptured(class ABeastCharacter* Beast);
 
     // ── 爆炸傷害 ──────────────────────────────────────────────────
     UFUNCTION(BlueprintCallable, Category="EnemyManager")
