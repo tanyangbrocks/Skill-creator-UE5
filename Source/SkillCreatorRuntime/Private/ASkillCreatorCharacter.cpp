@@ -3525,6 +3525,33 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
     constexpr int32 S             = WorldScale::ChunkSize;
     constexpr int32 SamplesPerTick = 3;    // MC：每 section 每 tick 3 次
 
+    // 2027-01-02：雜草／採集植物原本沒有總數上限也不分遠近（3000 秒長玩看到 StaticMeshComponent 982 個、每個是獨立 Actor 且每幀 Tick）。
+    // 改成只在玩家附近一圈內長、總數有上限；離開範圍太遠的雜草（不含採集植物）定期清掉，走回來會重新長。
+    // 數字是【我補的】，可用 CVar 調：World.WeedMax（0＝不限，舊行為）、World.WeedRadius（格）。
+    static TAutoConsoleVariable<int32> CVarWeedMax(TEXT("World.WeedMax"), 200, TEXT("雜草＋採集植物總數上限（0＝不限）"));
+    static TAutoConsoleVariable<float> CVarWeedRadius(TEXT("World.WeedRadius"), 40.f, TEXT("雜草只在玩家水平距離幾格內生長；超過 1.5 倍會被清掉（格）"));
+    const int32 WeedMax = CVarWeedMax.GetValueOnGameThread();
+    const float WeedRadiusCm = WorldScale::GeCm(FMath::Max(1.f, CVarWeedRadius.GetValueOnGameThread()));
+    const FVector PlayerLoc = GetActorLocation();
+    {
+        static double LastWeedPrune = 0.0;
+        const double WNow = FPlatformTime::Seconds();
+        if (WNow - LastWeedPrune > 3.0)
+        {
+            LastWeedPrune = WNow;
+            int32 Pruned = 0, Alive = 0;
+            const float PruneCm2 = FMath::Square(WeedRadiusCm * 1.5f);
+            for (TActorIterator<AWeedEntity> It(GetWorld()); It; ++It)
+            {
+                ++Alive;
+                if (FVector::DistSquared2D(It->GetActorLocation(), PlayerLoc) > PruneCm2) { It->Destroy(); ++Pruned; }
+            }
+            if (Pruned > 0 || Alive > 0)
+                UE_LOG(LogTemp, Log, TEXT("[WeedDiag] 雜草 %d 棵（清掉遠處 %d 棵）｜登記格數（含採集植物）=%d 上限=%d 半徑=%.0f 格"), Alive - Pruned, Pruned, ActiveWeedTiles.Num(), WeedMax, CVarWeedRadius.GetValueOnGameThread());
+        }
+    }
+    if (WeedMax > 0 && ActiveWeedTiles.Num() >= WeedMax) return;
+
     // 用累加器實現「每 GameTick 而非每 DeltaTime」一次（對應 MC 每遊戲刻觸發）
     // GameClock 沒有引用，這裡用 DeltaTime 直接每幀跑（低頻 sampling，影響不大）
 
@@ -3549,6 +3576,8 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         const int32 lz = (int32)(RandU() % (uint32)S);
         const int32 wx = CC.X * S + lx;
         const int32 wz = CC.Z * S + lz;
+        // 只在玩家附近一圈內長（水平距離；tile 轉公分：X→X、Z→Y，與下方生成位置一致）
+        if (FVector::DistSquared2D(FVector(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, 0.f), PlayerLoc) > FMath::Square(WeedRadiusCm)) continue;
 
         // 找 chunk 內的 Grass tile（Y 由上往下掃，找第一個 Grass）
         int32 SurfaceY = -1;
