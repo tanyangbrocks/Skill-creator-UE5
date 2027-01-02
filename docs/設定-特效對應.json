@@ -456,6 +456,54 @@
    "scale": 0.8,
    "duration": 2.0,
    "note": ""
+  },
+  {
+   "Id": "roll_afterimage",
+   "pack": "SandStorm",
+   "name": "NS_DustSmoke_03",
+   "scale": 0.5,
+   "duration": 0,
+   "note": ""
+  },
+  {
+   "Id": "backdash",
+   "pack": "PotaVFX_Smoke",
+   "name": "NS_SmokeRing",
+   "scale": 0.5,
+   "duration": 0,
+   "note": ""
+  },
+  {
+   "Id": "sprint_trail",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Buff_Air",
+   "scale": 0.7,
+   "duration": 0,
+   "note": "狀態型，附著，非循環素材只播一次"
+  },
+  {
+   "Id": "fly_trail",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Aura_Air",
+   "scale": 1.0,
+   "duration": 0,
+   "note": "狀態型，附著"
+  },
+  {
+   "Id": "charge_loop",
+   "pack": "Free_Magic",
+   "name": "NS_Free_Magic_Aura",
+   "scale": 0.8,
+   "duration": 1.5,
+   "note": "蓄力中，附著，依時間停"
+  },
+  {
+   "Id": "sleep_wake",
+   "pack": "Free_Spells",
+   "name": "NS_Free_Spells_Buff_Healing",
+   "scale": 1.0,
+   "duration": 2.0,
+   "note": ""
   }
  ]
 }

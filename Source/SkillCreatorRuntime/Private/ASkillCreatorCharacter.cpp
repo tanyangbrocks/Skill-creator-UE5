@@ -352,6 +352,18 @@ void ASkillCreatorCharacter::RebindWorldSystems()
         {
             UWorld* W = WeakWorld.Get();
             if (!W) return;
+            // 特效：方塊破壞碎屑（world_particles；整批挖掘時限流，每 0.12 秒最多一次；位置＝被破壞的格；2027-01-02）
+            if (AVoxelWorldActor* FxVW = WeakVoxelWorld.Get())
+                if (FTileWorld3D* FxTW = FxVW->GetTileWorld())
+                {
+                    static double LastTileFx = 0.0;
+                    const double FxNow = FPlatformTime::Seconds();
+                    if (FxNow - LastTileFx > 0.12)
+                    {
+                        LastTileFx = FxNow;
+                        UEffectPlayer::PlayAt(W, FName(EffectId::WorldParticles), WorldScale::TileToWorld(x, y, z, FxTW->Height));
+                    }
+                }
             // 任務：挖掘事件（Gather 目標；只算採掘，不算爆炸等）
             if (Reason == EDestroyReason::Mining || Reason == EDestroyReason::ShapeMining)
                 if (UQuestSubsystem* QS = UQuestSubsystem::Get(W))

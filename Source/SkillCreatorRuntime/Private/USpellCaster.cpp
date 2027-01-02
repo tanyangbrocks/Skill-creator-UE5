@@ -1269,6 +1269,7 @@ bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName,
     Ctx->FixedOrigin = Pos;
     Ctx->CurrentIterEntity = FEntityInfo{ EventEntity.AsElementalTarget()->GetEntityId(), Pos, EventEntity.GetHp(), EventEntity.GetMaxHp(),
                                           EventEntity.GetEntityMp(), EventEntity.GetEntityMaxMp() };
+    UEffectPlayer::PlayAttached(TA, FName(EffectId::Mark), TA->GetRootComponent());   // 特效：目標身上的標記符號（2027-01-02；標記壽命內不重播）
     Runner.Submit(MoveTemp(Ctx), 0.f);
     return true;
 }
@@ -2105,6 +2106,16 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
     }
 
+    // 特效：戰技形式（strike／slash／pierce／smash／chop／fan_blast／multi_hit／whirlwind；能量衝擊波＝form_wave）。2027-01-02；沒素材靜默略過
+    if (Host && Host->HostActor())
+    {
+        const FString FxId = M.bWave ? FString(EffectId::FormWave) : (M.TechForm.IsNone() ? FString() : FString(TEXT("form_")) + M.TechForm.ToString());
+        if (!FxId.IsEmpty())
+        {
+            AActor* FxA = Host->HostActor();
+            UEffectPlayer::PlayAt(FxA, FName(*FxId), FxA->GetActorLocation() + Host->HostForward() * 100.f, 1.f, Host->HostForward().Rotation());
+        }
+    }
     const float ShadowRange = M.bGiantShadow ? 2.f : 1.f, ShadowDmg = M.bGiantShadow ? 1.5f : 1.f;   // 巨大能量虛影：範圍×2、傷害×1.5
 
     // 2) 次數：快速連擊、多重身（-1＝窮盡，在這一刻用剩餘 MP 算，並一次扣完）
@@ -2362,6 +2373,7 @@ ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const 
         const FDamageHitLocation HL = FDamageHitLocation::AtPoint(FVector(HitPos.X, HitPos.Y, HitPos.Z));   // 身體部位（2026-12-26）
         if (WeakSelf.IsValid())
             WeakSelf->DealModdedDamage(*Enemy, Dmg, HitElem, HitMana, HL, M);
+        UEffectPlayer::PlayAttached(Proj, FName(EffectId::ProjArrow), Proj->GetRootComponent());   // 特效：能量箭矢（2027-01-02）
         else
             FCombatResolver::DealSpellDamage(*Enemy, Dmg, HitElem, HitMana, nullptr, &HL);
         AVoxelWorldActor* VW2 = WeakVW2.Get();
