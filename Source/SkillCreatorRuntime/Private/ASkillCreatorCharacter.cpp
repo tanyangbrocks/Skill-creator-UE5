@@ -70,6 +70,7 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "AWeedEntity.h"
 #include "AWorldUnit.h"
 #include "AForageEntity.h"
+#include "UPlantSubsystem.h"
 #include "UWalletComponent.h"
 #include "UQuestSubsystem.h"
 #include "USleepOverlayWidget.h"
@@ -2149,12 +2150,35 @@ void ASkillCreatorCharacter::OnMine()
             if (D < NearestDist) { NearestDist = D; NearestCollectible = A; }
         }
 
+        // 雜草與採集植物已改成 ISM 實例（UPlantSubsystem），不是 Actor，另外查最近的；兩邊取較近者
+        UPlantSubsystem* PlantSys = GetWorld()->GetSubsystem<UPlantSubsystem>();
+        FPlantRef PlantRef; float PlantDist = FLT_MAX;
+        const bool bPlant = PlantSys && PlantSys->FindNearestCollectible(GetActorLocation(), CollectRangeCm, PlantRef, PlantDist) && PlantDist < NearestDist;
+
+        if (bPlant)
+        {
+            CancelMining();
+            if (CollectPlant != PlantRef)
+            {
+                CollectPlant    = PlantRef;
+                CollectTarget.Reset();
+                CollectProgress = 0.f;
+            }
+            CollectProgress += GetWorld()->GetDeltaSeconds();
+            if (CollectProgress >= CollectFixedTime)
+            {
+                PlantSys->Collect(PlantRef, PC);
+                CancelCollect();
+            }
+            return;
+        }
         if (NearestCollectible)
         {
             CancelMining();
             if (CollectTarget.Get() != NearestCollectible)
             {
                 CollectTarget   = NearestCollectible;
+                CollectPlant    = FPlantRef();
                 CollectProgress = 0.f;
             }
             CollectProgress += GetWorld()->GetDeltaSeconds();
@@ -3533,24 +3557,19 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
     const int32 WeedMax = CVarWeedMax.GetValueOnGameThread();
     const float WeedRadiusCm = WorldScale::GeCm(FMath::Max(1.f, CVarWeedRadius.GetValueOnGameThread()));
     const FVector PlayerLoc = GetActorLocation();
+    UPlantSubsystem* Plants = GetWorld()->GetSubsystem<UPlantSubsystem>();
+    if (!Plants) return;
     {
         static double LastWeedPrune = 0.0;
         const double WNow = FPlatformTime::Seconds();
         if (WNow - LastWeedPrune > 3.0)
         {
             LastWeedPrune = WNow;
-            int32 Pruned = 0, Alive = 0;
-            const float PruneCm2 = FMath::Square(WeedRadiusCm * 1.5f);
-            for (TActorIterator<AWeedEntity> It(GetWorld()); It; ++It)
-            {
-                ++Alive;
-                if (FVector::DistSquared2D(It->GetActorLocation(), PlayerLoc) > PruneCm2) { It->Destroy(); ++Pruned; }
-            }
-            if (Pruned > 0 || Alive > 0)
-                UE_LOG(LogTemp, Log, TEXT("[WeedDiag] 雜草 %d 棵（清掉遠處 %d 棵）｜登記格數（含採集植物）=%d 上限=%d 半徑=%.0f 格"), Alive - Pruned, Pruned, ActiveWeedTiles.Num(), WeedMax, CVarWeedRadius.GetValueOnGameThread());
+            const int32 Pruned = Plants->PruneWeedsFar(PlayerLoc, WeedRadiusCm * 1.5f);
+            UE_LOG(LogTemp, Log, TEXT("[WeedDiag] 植物實例 %d 棵（本輪清掉遠處雜草 %d 棵）｜上限=%d 半徑=%.0f 格"), Plants->Num(), Pruned, WeedMax, CVarWeedRadius.GetValueOnGameThread());
         }
     }
-    if (WeedMax > 0 && ActiveWeedTiles.Num() >= WeedMax) return;
+    if (WeedMax > 0 && Plants->Num() >= WeedMax) return;
 
     // 用累加器實現「每 GameTick 而非每 DeltaTime」一次（對應 MC 每遊戲刻觸發）
     // GameClock 沒有引用，這裡用 DeltaTime 直接每幀跑（低頻 sampling，影響不大）
@@ -3598,22 +3617,16 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         // 採集植物（G1，2026-12-27）：每種 FForageDef 各自用千分率判定；長在 Grass 上的先擲（野莓叢約雜草的 1/10）
         {
             const FIntVector ForageTile(wx, SurfaceY, wz);
-            if (!ActiveWeedTiles.Contains(ForageTile))
+            if (!Plants->HasTile(ForageTile))
                 for (const FForageDef& FD : FForageRegistry::All())
                 {
                     if (FD.GrowOn != EMaterialType::Grass) continue;
                     if (static_cast<int32>(RandU() % 1000u) >= FD.DensityPer1000) continue;
                     const FVector FLoc(wx * WorldScale::TileSizeCm, wz * WorldScale::TileSizeCm, (TW->Height - SurfaceY) * WorldScale::TileSizeCm);
-                    if (AForageEntity* Bush = GetWorld()->SpawnActor<AForageEntity>(AForageEntity::StaticClass(), FTransform(FRotator::ZeroRotator, FLoc)))
-                    {
-                        Bush->ForageId = FD.Id;
-                        Bush->AnchorTile = ForageTile;
-                        ActiveWeedTiles.Add(ForageTile);
-                        Bush->OnDestroyed.AddDynamic(this, &ASkillCreatorCharacter::OnWeedDestroyed);
-                    }
-                    break;
+                    Plants->AddPlant(FD.Id, ForageTile, FLoc);
+                    break;   // 同一格只長一種
                 }
-            if (ActiveWeedTiles.Contains(ForageTile)) continue;   // 這格已被野莓叢佔了，不再長雜草
+            if (Plants->HasTile(ForageTile)) continue;   // 這格已被野莓叢佔了，不再長雜草
         }
 
         // 10% 成功率
@@ -3621,7 +3634,7 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
 
         // 防重複
         const FIntVector WeedTile(wx, SurfaceY, wz);
-        if (ActiveWeedTiles.Contains(WeedTile)) continue;
+        if (Plants->HasTile(WeedTile)) continue;
 
         // 生成 AWeedEntity（世界位置 = tile XZ × TileSizeCm，Z = (WorldHeight - SurfaceY) × TileSizeCm）
         const float PosX = wx * WorldScale::TileSizeCm;
@@ -3629,16 +3642,7 @@ void ASkillCreatorCharacter::TickWeedGrowth(float DeltaTime)
         const float PosZ = (TW->Height - SurfaceY) * WorldScale::TileSizeCm;
         const FVector SpawnLoc(PosX, PosY, PosZ);
 
-        AWeedEntity* Weed = GetWorld()->SpawnActor<AWeedEntity>(AWeedEntity::StaticClass(),
-            FTransform(FRotator::ZeroRotator, SpawnLoc));
-        if (Weed)
-        {
-            Weed->AnchorTile = WeedTile;
-            ActiveWeedTiles.Add(WeedTile);
-
-            // 雜草自毀時清除記錄（OnDestroyed delegate 自動呼叫）
-            Weed->OnDestroyed.AddDynamic(this, &ASkillCreatorCharacter::OnWeedDestroyed);
-        }
+        Plants->AddPlant(UPlantSubsystem::KindWeed, WeedTile, SpawnLoc);
     }
 }
 

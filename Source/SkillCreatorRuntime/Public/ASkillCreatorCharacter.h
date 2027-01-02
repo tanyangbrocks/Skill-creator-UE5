@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "AWeedEntity.h"
+#include "UPlantSubsystem.h"
 
 struct FInputActionValue;
 #include "ICreature.h"
@@ -596,8 +597,9 @@ private:
     // 不同於採掘：對象是世界中的可採集 Actor（AWeedEntity 等），無材質硬度，固定時間。
     static constexpr float CollectFixedTime = 0.5f;
     TWeakObjectPtr<AActor> CollectTarget;
+    FPlantRef              CollectPlant;   // 雜草／採集植物改成 ISM 實例（UPlantSubsystem），用句柄而不是 Actor
     float                  CollectProgress = 0.f;
-    void CancelCollect() { CollectTarget.Reset(); CollectProgress = 0.f; }
+    void CancelCollect() { CollectTarget.Reset(); CollectPlant = FPlantRef(); CollectProgress = 0.f; }
 
     // ── W-G：雜草 random tick（MC 機制，每 GameTick 對 loaded chunk 取樣）──
     // 避免依賴 AVoxelWorldActor → AWeedEntity（循環依賴 VoxelWorld→Runtime），
