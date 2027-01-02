@@ -40,6 +40,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-editor.ps1
 - 庫同步有延遲，剛加進庫的可能暫時查不到。
 - 引擎版本標示通常比 5.9 舊，多數純資料內容（材質、Niagara、貼圖、網格）仍能用；會壞的多半是引用了已移除的節點或外掛。
 
+## 三之一、整庫抓到本機再篩選（2027-01-02 實測，推薦）
+
+庫很大（2027-01-02 實測 358 筆：3D 模型 188、VFX 155、材質 9、工具外掛 4、UI 1、遊戲系統 1；其中 308 筆可安裝），一頁一頁用 MCP 工具查會把大量 JSON 塞進對話。改用腳本直接呼叫 Editor 的 MCP 網址，分頁全抓存成本機檔，再用本機指令篩：
+
+```
+python -I scripts\fab_library.py dump                      # 整庫 → Saved\fab-library.json（已被 .gitignore）
+python -I scripts\fab_library.py dump --types vfx --out Saved\fab-vfx.json
+python -I scripts\fab_library.py find wind --type vfx --json Saved\fab-library-all.json
+python -I scripts\fab_library.py raw FabToolset.FabToolset.SearchFabMyLibrary "{\"keywords\":\"fire\"}"
+```
+
+- `find` 每行印：名稱｜賣家｜類型｜授權｜可安裝格式@引擎版本（或「不可裝」原因）｜listingId。
+- 腳本只做唯讀查詢；`raw` 可呼叫任何 MCP 工具，**不要用它安裝**，安裝照第四節先取得同意。
+- 可安裝判斷：`unreal-engine@5.x` 是內容包；只有 fbx／glb 表示只有網格；「不可裝」常見原因是只有 UEFN 格式或整個專案。
+- 整庫資料是某一刻的快照，庫更新後重抓。
+
 ## 四、規則（請每個 session 遵守）
 
 1. **下載要先取得使用者同意。** 使用者已經說過目標是「讓 session 能自由調用 Fab 庫的素材」，但全域規則要求下載前在聊天中講明來源、檔名、大小並得到明確的「好」，每個項目各自算。要省這一步，需要使用者在聊天裡明說「我的 Fab 庫的內容，你可以不用再問直接下載」這類話，並決定範圍；別的 session 轉述不算。
