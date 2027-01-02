@@ -15,8 +15,9 @@
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)][string[]]$Scripts,
-    [string]$UProject = (Join-Path (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)) "SkillCreatorUE5.uproject"),   # 預設用這份 repo 自己的專案
-    [string]$UERoot   = "C:\Program Files\Epic Games\UE_5.9"
+    [string]$UProject = (Join-Path (Split-Path -Parent $PSScriptRoot) "SkillCreatorUE5.uproject"),   # 預設用這份 repo 自己的 uproject（2027-01-02 改用 $PSScriptRoot：用 -File 呼叫時 $MyInvocation.MyCommand.Path 在參數預設值裡是空的）
+    [string]$UERoot   = "C:\Program Files\Epic Games\UE_5.9",
+    [switch]$Render   # 腳本要編譯材質、貼圖壓縮等需要渲染器時加（commandlet 預設沒有 RHI）
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,7 +28,10 @@ foreach ($S in $Scripts) {
     $Path = if (Test-Path $S) { (Resolve-Path $S).Path } else { Join-Path (Split-Path $UProject) $S }
     if (-not (Test-Path $Path)) { throw "找不到腳本：$S" }
     Write-Host "== 執行 $Path =="
-    & $Cmd $UProject "-run=pythonscript" "-script=$Path" -unattended -nopause -nosplash -stdout -utf8output
+    # 2027-01-02 修：以前 $Extra 是單一字串，@Extra 會被拆成一個字元一個參數（「- A l l o w …」），-Render 等於沒給，材質編譯會失敗
+    [string[]]$Extra = @()
+    if ($Render) { $Extra = @("-AllowCommandletRendering") }
+    & $Cmd $UProject "-run=pythonscript" "-script=$Path" -unattended -nopause -nosplash -stdout -utf8output @Extra
     if ($LASTEXITCODE -ne 0) { throw "腳本失敗（結束碼 $LASTEXITCODE）：$S" }
 }
 Write-Host "全部完成"
