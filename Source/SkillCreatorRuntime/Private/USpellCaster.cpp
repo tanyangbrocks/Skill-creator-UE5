@@ -126,6 +126,17 @@ void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius
 {
     UWorld* W = GetWorld();
     UPhenomenonSubsystem* Ph = W ? UPhenomenonSubsystem::Get(W) : nullptr;
+    // [TerrainDiag] 2027-01-02：使用者回報劍技與投射物掛〔可破壞地形〕打不到樹。這條路徑之前完全沒有 log，所以先把每次進來的參數記下來
+    {
+        const AVoxelWorldActor* DVW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
+        FTileWorld3D* DTW = DVW ? const_cast<AVoxelWorldActor*>(DVW)->GetTileWorld() : nullptr;
+        FString Around;
+        if (DTW)
+            for (const FIntVector& O : { FIntVector(0,0,0), FIntVector(1,0,0), FIntVector(-1,0,0), FIntVector(0,1,0), FIntVector(0,-1,0), FIntVector(0,0,1), FIntVector(0,0,-1) })
+                Around += FString::Printf(TEXT("%s "), *UEnum::GetValueAsString(DTW->GetTile(Center.X + O.X, Center.Y + O.Y, Center.Z + O.Z)));
+        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] GatedBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 形式=%s 力道=%.1f 有PhenomenonSubsystem=%d｜中心與六鄰材質=%s"),
+            M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, *Form.ToString(), Force, Ph ? 1 : 0, *Around);
+    }
     if (!Ph) return;
     if (M.ExplosionTier > 0)
     {
@@ -1989,6 +2000,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
 void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR)
 {
     // 戰技預設不爆炸（2026-12-31）：沒有〔附加爆炸〕就沒有爆炸帶來的擊退；只有〔可破壞地形〕時只動地形；傷害走 ApplyModsToNearbyEnemies，不受影響
+    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] TechniqueBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 擊退力P=%.1f"), M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, P);
     if (M.ExplosionTier == 0)
     {
         if (M.bDestroyTerrain)

@@ -14,11 +14,13 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
 {
     using namespace TerrainFracture;
     LastTiles = LastFragments = LastSpawned = LastNewFaces = 0;
-    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) return 0;
+    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 可破壞=%d 中心=(%d,%d,%d) 半徑=%d 強度=%.1f 力道=%.1f 形式=%s"),
+        Impact.bDestroyTerrain ? 1 : 0, Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, Strength, Impact.Force, *Impact.FormId.ToString());
+    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 提早結束：bDestroyTerrain=%d 半徑=%d"), Impact.bDestroyTerrain ? 1 : 0, RadiusTiles); return 0; }
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) return 0;
+    if (!TW) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 提早結束：找不到 TileWorld（VW=%d）"), VW ? 1 : 0); return 0; }
     const double T0 = FPlatformTime::Seconds();
 
     const FFormDef* Form = FFormRegistry::Find(Impact.FormId);
@@ -29,7 +31,21 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
     TArray<TPair<FIntVector, EMaterialType>> Destroyed;
     TW->Explode(Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, 1.f, Strength, &Destroyed);
     LastTiles = Destroyed.Num();
-    if (Destroyed.Num() == 0) return 0;
+    if (Destroyed.Num() == 0)
+    {
+        // 半徑內有哪些非空氣材質、各自抗爆值（強度不夠會被保留）；用來分辨「範圍內沒東西」與「被抗爆門檻擋住」
+        TMap<uint8, int32> Cnt;
+        for (int32 dx = -RadiusTiles; dx <= RadiusTiles; ++dx) for (int32 dy = -RadiusTiles; dy <= RadiusTiles; ++dy) for (int32 dz = -RadiusTiles; dz <= RadiusTiles; ++dz)
+            if (dx*dx + dy*dy + dz*dz <= RadiusTiles*RadiusTiles)
+            {
+                const EMaterialType Mt = TW->GetTile(Impact.Center.X + dx, Impact.Center.Y + dy, Impact.Center.Z + dz);
+                if (Mt != EMaterialType::Air) ++Cnt.FindOrAdd((uint8)Mt);
+            }
+        FString Mats;
+        for (const TPair<uint8, int32>& C : Cnt) Mats += FString::Printf(TEXT("%s×%d(抗爆%.1f) "), *UEnum::GetValueAsString((EMaterialType)C.Key), C.Value, FMaterialRegistry::Get((EMaterialType)C.Key).BlastResistance);
+        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 沒有破壞任何格：強度=%.1f 半徑內非空氣材質=%s"), Strength, Mats.IsEmpty() ? TEXT("（全是空氣）") : *Mats);
+        return 0;
+    }
 
     TArray<FTileRef> Tiles;
     TSet<FIntVector> DestroyedSet;
