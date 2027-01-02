@@ -1077,12 +1077,16 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     for (int32 cy = 0; cy < ColChunks && bColumnOk; ++cy)
                     {
                         const FChunk3D* ColChunk = TileWorld.GetChunkAt(FIntVector(PCX, cy, PCZ));
-                        if (!ColChunk || ColChunk->bMeshNeedsRebuild) bColumnOk = false;
+                        if (!ColChunk) bColumnOk = false;
                     }
+                    // 2027-01-02：原本要求「柱上沒有任何待重建旗標、也沒有背景工作」。玩家腳邊的 CA／更新會不斷把同一柱重新標髒
+                    // （實測 [HoldDiag] 玩家柱 cy3 一直「待重建」、inFlight 0↔3 反覆，等 95 秒以上仍 columnOk=0，載入進度 33/36↔36/36 來回跳）。
+                    // 改成：柱上每一層的大區塊都「已套用過網格」就放行；之後的重建由背景處理，舊網格與碰撞仍在，不會漏空。
                     const int32 PMX = MegaFloorDiv(PCX, WorldScale::MegaChunkMult);
                     const int32 PMZ = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
-                    for (const FIntVector& F : MCInFlight)
-                        if (F.X == PMX && F.Z == PMZ) { bColumnOk = false; break; }
+                    const int32 ColMCLayers = FMath::DivideAndRoundUp(TileWorld.Height, WorldScale::ChunkSize * WorldScale::MegaChunkMult);
+                    for (int32 my = 0; my < ColMCLayers && bColumnOk; ++my)
+                        if (!CreatedMegaChunks.Contains(FIntVector(PMX, my, PMZ))) bColumnOk = false;
                 }
 
                 // 不靠碰撞射線也能知道腳下地表：直接讀地形資料。
@@ -1129,7 +1133,13 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         if (CreatedMegaChunks.Contains(MC3) && !MCInFlight.Contains(MC3)) ++AreaDone;
                     }
                 }
-                const bool bAreaOk = AreaDone >= AreaTotal;
+                // 2027-01-02：載入進度只增不減（背景重建會讓已建區塊暫時算「建構中」，進度條就從 36/36 倒退成 33/36）；一旦湊齊就鎖定
+                static double LatchKey = -2.0; static int32 LatchDone = 0; static bool bLatchedOk = false;
+                if (LatchKey != HoldPlayerStartSec) { LatchKey = HoldPlayerStartSec; LatchDone = 0; bLatchedOk = false; }
+                LatchDone = FMath::Max(LatchDone, AreaDone);
+                if (AreaDone >= AreaTotal) bLatchedOk = true;
+                AreaDone = FMath::Min(LatchDone, AreaTotal);
+                const bool bAreaOk = bLatchedOk;
                 const double HeldSec = HNow - HoldPlayerStartSec;
                 const bool bTraceReady = bTraceHit && bColumnOk && bAreaOk;
                 // 2027-01-02：重生時資料就緒後只等 2.5 秒就放人，碰撞還沒烘好（射線命中=0），玩家穿過地面一路掉到世界底（log：Z=2350→102、落地速度 38 格/秒），
