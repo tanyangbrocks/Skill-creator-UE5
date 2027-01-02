@@ -2558,6 +2558,9 @@ void AVoxelWorldActor::RebuildChunkLights(FIntVector MC)
             WorldHeight);
 
         UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
+        // 2027-01-02：先設為不可見再註冊。光源門檻檢查（VWS_LightGate）才決定誰亮；
+        // 以前預設可見，地形串流新增的光源會在下一次門檻檢查前全部暫時亮著（[SceneDiag] 可見光源一度 1382 盞，而 [LightDiag] 亮著只有 64）
+        Light->SetVisibility(false);
         Light->RegisterComponent();
         Light->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
         Light->SetWorldLocation(WorldPos);
