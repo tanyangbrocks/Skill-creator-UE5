@@ -87,7 +87,11 @@ const MODELS = [
  ["M20","世界","天空與雲","天空盒、雲層","ASkyController（雲色、雲量、雲速由設定驅動）","—","UNK","程式只有參數；天空與雲使用的材質或貼圖在程式裡沒找到","?","guess","電腦端確認使用哪個天空資產"],
  ["M21","特效","技能投射物外觀","投射物飛行時看到的東西","ABaseProjectile／ASpellProjectile：沒有指定任何模型","—","NONE","看不到模型（推測用除錯繪製）","0","code","需要投射物模型或粒子"],
  ["M22","特效","世界特效（命中、爆炸、火焰、水花、元素附著、領域、天氣粒子）","技能與環境效果","全專案找不到 Niagara／粒子系統的引用","—","NONE","全部沒有；火、水等目前只靠體素方塊變化","0","code","依 plan-asset-registry 的 UEffectRegistry 規劃；特效在 UE 內用 Niagara 做，不找外部檔"],
- ["M23","特效","召喚物、傳送陣、載具、領域視覺","設定中的召喚類技能因子","—","—","NONE","全部沒有","0","guess","等設計展開"]
+ ["M23","特效","召喚物、傳送陣、載具、領域視覺","設定中的召喚類技能因子","—","—","NONE","全部沒有","0","guess","等設計展開"],
+ ["M24", "特效", "採掘準心框與形狀範圍外框", "準心對準方塊時框出目標與整個採掘形狀（可採青／匹配低橘／採集力不足紅）", "AVoxelWorldActor::ShowHighlight（DrawDebugBox；2027-01-02 起含橘色）", "—", "NONE", "目前是 DrawDebug 線框佔位，只有 Development 打包看得到，正式版（Shipping）會消失", "0", "code", "你 2027-01-02 決定用真正的特效素材（不做程式生成過渡）；素材到位後改成網格＋特效材質，並在此補來源（外部匯入要寫網址、作者、授權、下載日期）；見 docs/審查-正式版看不見的畫法.md"],
+ ["M25", "特效", "採掘進度色塊與裂紋", "從形狀中心往外擴散的進度色塊（方盒、球、圓柱三種形狀）；正式版可加裂紋貼圖", "AVoxelWorldActor::ShowMiningProgress（DrawDebugSolidBox／DrawDebugMesh）", "—", "NONE", "目前是 DrawDebug 半透明實心佔位，正式版會消失；沒有裂紋貼圖", "0", "code", "需要：半透明進度材質（可調色：青→橘）、裂紋貼圖、形狀用特效網格；你決定用真正的特效素材；同上，補來源與授權"],
+ ["M26", "特效", "可互動物件高亮框", "準心對到可互動物件（床、箱子、NPC…）時的提示框", "ASkillCreatorCharacter::UpdateInteractableTrace（DrawDebugBox 綠色包圍盒）", "—", "NONE", "目前是 DrawDebug 綠框佔位，正式版會消失", "0", "code", "需要輪廓光或高亮特效素材；你決定用真正的特效素材"],
+ ["M27", "特效", "現象視覺（爆炸、落雷、衝擊、領域擴散）", "現象子系統觸發時的畫面（範圍球、爆光、雷擊）", "UPhenomenonSubsystem::Announce（DrawDebugSphere，程式碼已註明是佔位）", "—", "NONE", "目前是 DrawDebug 球佔位，正式版會消失", "0", "code", "需要各現象的 Niagara 特效（與 M22 同一批，照 docs/設定-特效素材表.md 的批次）；你決定用真正的特效素材"]
 ];
 const SPRITES = [
  ["S01","物品","物品圖示 ICO_*","背包、熱鍵欄、配方","UInventoryWidget.cpp:40；登記表 ItemIcons（逐項見「物品逐項」）","asset/icons/ICO_{EItemId}.png → /Game/Icons/ICO_{名稱}","AI","generate_icons.py（PIL 繪製 64×64 像素風，原本 42 張）＋ render_icons.py（Blender 把物品造型渲染成圖示，2026-12-27 補 61 張，與 3D 造型一致）→ import_icons.py","103 ／ 103 項物品","dir","全部物品都有圖示；材質做成的工具與裝備（公式 ID）沒有"],
