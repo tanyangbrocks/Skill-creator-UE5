@@ -1,8 +1,62 @@
 # 建模體素化管線（Mesh Voxelization Pipeline）設計計畫
 
-> 撰寫日期：2026-06-24
-> 狀態：設計確認，待實作
+> 撰寫日期：2026-06-24；2027-01-03 依現況修訂（見下方「零」）
+> 狀態：程式骨架在、整合未做、未測；下面第三節以後的部分內容是 2026-06 的舊設計，以「零」為準
 > 前置依賴：plan-asset-registry.md（DataAsset 模式）、plan-debris-fragment.md（Phase 3 Voxelization 列）
+
+---
+
+## 零、2027-01-03 修訂（與舊設計不同處以本節為準）
+
+### 0-1 現況核對（讀過原始碼，未編譯、未實測）
+
+- **有**：`FVoxelCell`／`UVoxelAsset`（`SkillCreatorCore/Public/VoxelAsset.h`）、`VoxParser`、`FVoxelInjector`、`AVoxelizableActor`、`ADestructibleMeshActor`、`AVoxelWorldActor::TriggerVoxelDestruction`、`UDroppedItemManager` 的訂閱。
+- **沒有**：`UVoxelMaterialPalette`、`UVoxelAssetRegistry`、`DA_VoxelAssetRegistry`、`DA_VoxelMaterialPalette`、`Content/VoxelAssets/`、`scan-unvoxelized.ps1`、`fbx_to_obj.py`。舊版 §十五 把 V-0、V-1 標完成是不實的，已更正。
+- **沒人在用**：沒有任何程式生成 `ADestructibleMeshActor`；地表裝飾走 `UDecorationSubsystem` 的 ISMC 實例，不是 Actor。
+- **尺度變了**：現在 `GrainCurrent = 6`（`WorldScale.h:25`），每 tile 約 16.7 cm；`MinFidelityTiles = 8` 約 133 cm。舊表格用 Grain 16（6.25 cm），數字全部不適用。
+
+### 0-2 已知問題（待修，推算得出、未實測）
+
+1. `FVoxelInjector.cpp` 把 `(WorldH - Cell.Y) * TileSize` 當局部偏移再套 Actor 變換，最後 `WorldToTile` 又減一次 `WorldH`，推算結果 tile Y ＝ `Cell.Y - ActorZ/TileSize`，差一個世界高度，且沒有底部對齊。
+2. `TriggerVoxelDestruction` 清掉包圍盒內所有非空氣 tile，包含原本的地形；舊設計寫的是只清注入的格子。
+3. `ADestructibleMeshActor::VoxFilePath` 是字串路徑，違反 `plan-asset-registry.md`（只能用 enum／`FName` 查登記表）。
+
+### 0-3 範圍決定（2027-01-03 使用者同意）
+
+- **大物件**（大樹、巨岩、建築）：體素化，世界生成時直接寫 tile（路線 A），做法參考 `FSurfaceWaterPool`。
+- **中型物件**（寶箱、工作臺、熔爐、鐵砧）：路線 B，平時 Mesh，毀壞時注入。
+- **小裝飾**（石頭、蘑菇、仙人掌、雜草，在 Grain 6 只有約 2～6 格見方）：**不存體素資料**。毀壞時用網格體積與材質估算格數，直接呼叫碎片系統產碎塊。
+
+### 0-4 新工具鏈（取代 binvox＋MagicaVoxel 手動上色）
+
+```
+FBX（Fab 的 .uasset 先用 Editor Python 匯出 FBX）
+  → scripts/voxelize/voxelize_mesh.py（Blender 5.1 無頭）
+       · 體素大小 ＝ 100 cm / GrainCurrent，從 WorldScale.h 讀，不寫死
+       · 內部判定：三軸射線奇偶多數決；表面薄殼另以距離門檻補
+       · 材質：Blender 材質名稱 → EMaterialType，查 scripts/voxelize/material_map.json
+       · 輸出 asset/voxel/<Id>.voxel.json（有號整數格座標，原點＝物件原點；含報告）
+  → scripts/run-editor-python.ps1 import_voxel_assets.py
+       · 建立 /Game/VoxelAssets/VX_<Id>（UVoxelAsset）
+       · 寫進登記表（FName → TSoftObjectPtr<UVoxelAsset>）
+  → 執行期用 FName 查登記表，不寫字串路徑
+```
+
+- 座標：輸出的格座標以物件原點為 (0,0,0)、Blender 軸（X 右、Y 深、Z 上）；轉成 tile 軸的換算放在 `FVoxelInjector` 一處，不在資料裡做。
+- 輸出報告：格數、最短邊格數、是否低於 `MinFidelityTiles`、是否低於 3 格（太小警告）。
+- `.vox` 路徑保留給手刻資產，不再是主要路線。
+
+### 0-5 階段（取代舊 §十五）
+
+- [ ] V-A 計畫修訂（本節）
+- [ ] V-B Blender 體素化腳本與材質對照表，先用寶箱驗證
+- [ ] V-C 修注入器座標與底部對齊；`TriggerVoxelDestruction` 只清注入格
+- [ ] V-D 體素資產登記表，移除 `VoxFilePath`
+- [ ] V-E 小裝飾體積估算產碎塊；`FDecorationDef` 加「可毀壞」欄位，ISMC 實例被打到時移除並產碎塊
+- [ ] V-F 大物件（樹、巨岩）由 `ComputeChunkData()` 直接寫 tile
+- [ ] V-G 打包版驗證：寶箱毀壞的位置、格數、碎塊
+
+以下是 2026-06 的舊設計，保留供參考；與上面衝突處以「零」為準。
 
 ---
 
@@ -617,6 +671,8 @@ tower_stone_chunk_0_2.vox   // 頂部
 ---
 
 ## 十五、分階段實作
+
+> ⚠️ 2027-01-03 更正：以下舊勾選中，V-0（腳本、調色盤資產）與 V-1（登記表資產）實際沒有落地；V-2～V-4 只確認原始檔存在，未編譯、未實測。新階段見「零、0-5」。
 
 ```
 [x] V-0  工具鏈

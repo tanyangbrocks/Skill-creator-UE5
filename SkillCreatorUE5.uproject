@@ -68,6 +68,10 @@
 		{
 			"Name": "NPCBrain",
 			"Enabled": true
+		},
+		{
+			"Name": "NiagaraUIRenderer",
+			"Enabled": true
 		}
 	]
 }
