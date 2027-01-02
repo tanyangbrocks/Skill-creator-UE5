@@ -1,5 +1,6 @@
 #include "UActivityFeedWidget.h"
 #include "ActivityHooks.h"
+#include "BroadcastModel.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/VerticalBox.h"
@@ -16,6 +17,20 @@
 
 namespace
 {
+    // 事件播報（2027-01-02）：每行的文字與顏色——前面加頻道標記，顏色依頻道（訊息可自訂顏色）
+    FString LineOf(const Activity::FEvent& E)
+    {
+        const Broadcast::Channel C = static_cast<Broadcast::Channel>(E.Channel);
+        return FString::Printf(TEXT("〔%s〕%s"), UTF8_TO_TCHAR(Broadcast::ChannelTag(C)), *Activity::Describe(E));
+    }
+    FLinearColor ColorOf(const Activity::FEvent& E, float Alpha = 1.f)
+    {
+        if (E.Color.A > 0) return FLinearColor(E.Color.R / 255.f, E.Color.G / 255.f, E.Color.B / 255.f, Alpha);
+        const Broadcast::FRGB C = Broadcast::ChannelColor(static_cast<Broadcast::Channel>(E.Channel));
+        return FLinearColor(C.R, C.G, C.B, Alpha);
+    }
+    float SecondsOf(const Activity::FEvent& E) { return E.Seconds > 0.f ? E.Seconds : Broadcast::ChannelSeconds(static_cast<Broadcast::Channel>(E.Channel)); }
+
     UTextBlock* MakeText(UWidgetTree* Tree, const FString& Text, int32 Size, FLinearColor Col)
     {
         UTextBlock* T = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -44,7 +59,7 @@ void UActivityFeedWidget::NativeOnInitialized()
 
     // 標題列（只有展開時顯示）：標題＋載入更早的＋回到最新＋收起
     Head = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Head"));
-    UTextBlock* Title = MakeText(WidgetTree, TEXT("活動紀錄／聊天室（附近的人做了什麼，按 Enter 打字）"), 13, FLinearColor(1.f, 0.85f, 0.4f));
+    UTextBlock* Title = MakeText(WidgetTree, TEXT("事件播報／聊天室（系統、附近、世界；按 Enter 打字）"), 13, FLinearColor(1.f, 0.85f, 0.4f));
     if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Title)) { S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); S->SetVerticalAlignment(VAlign_Center); }
     EarlierButton = MakeButton(WidgetTree, TEXT("載入更早的"));
     EarlierButton->OnClicked.AddDynamic(this, &UActivityFeedWidget::OnLoadEarlierClicked);
@@ -259,16 +274,18 @@ void UActivityFeedWidget::RefreshCompact()
 {
     const Activity::FEntityActionLog& Log = Activity::FEntityActionLog::Get();
     const double Now = ActivityHooks::NowSeconds(GetWorld());
-    TArray<Activity::FEvent> Ev = Log.Recent(CompactLines);
-    Ev.RemoveAll([Now](const Activity::FEvent& E) { return Now - E.Time > FadeSeconds; });
+    const bool bHist = ActivityHooks::IsHistoryEnabled();
+    TArray<Activity::FEvent> Ev = Log.Recent(CompactLines * 4);   // 多取一些：活動紀錄關閉時，附近的事被濾掉後仍要湊滿行數
+    Ev.RemoveAll([Now, bHist](const Activity::FEvent& E) { return (E.Channel == 0 && !bHist) || Now - E.Time > SecondsOf(E); });
+    if (Ev.Num() > CompactLines) Ev.RemoveAt(0, Ev.Num() - CompactLines);
     for (int32 i = 0; i < LineTexts.Num(); ++i)
     {
         UTextBlock* T = LineTexts[i];
         if (i >= Ev.Num() || i >= CompactLines) { T->SetVisibility(ESlateVisibility::Collapsed); continue; }
         T->SetVisibility(ESlateVisibility::HitTestInvisible);
-        T->SetText(FText::FromString(Activity::Describe(Ev[i])));
+        T->SetText(FText::FromString(LineOf(Ev[i])));
         const float Age = float(Now - Ev[i].Time);
-        T->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 1.f, 1.f, FMath::Clamp((FadeSeconds - Age) / 2.f, 0.f, 1.f))));   // 最後 2 秒淡出
+        T->SetColorAndOpacity(FSlateColor(ColorOf(Ev[i], FMath::Clamp((SecondsOf(Ev[i]) - Age) / 2.f, 0.f, 1.f))));   // 最後 2 秒淡出；顏色依頻道
     }
     LastShown = Ev.Num();
 }
@@ -298,8 +315,8 @@ void UActivityFeedWidget::RefreshExpanded(bool bForce)
         const int32 F = Start + i;
         if (i >= VisibleLines || F >= End) { T->SetVisibility(ESlateVisibility::Collapsed); continue; }
         T->SetVisibility(ESlateVisibility::HitTestInvisible);
-        T->SetText(FText::FromString(Activity::Describe(EventAt(Filtered[F]))));
-        T->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+        T->SetText(FText::FromString(LineOf(EventAt(Filtered[F]))));
+        T->SetColorAndOpacity(FSlateColor(ColorOf(EventAt(Filtered[F]))));
     }
     FString Foot = Filtered.Num() == 0 ? FString(TEXT("沒有符合的紀錄")) : FString::Printf(TEXT("第 %d–%d 筆／共 %d 筆（滾輪上下捲，Shift＝一頁）"), Start + 1, End, Filtered.Num());
     if (Archive.Num() > 0) Foot += FString::Printf(TEXT("　已載入檔案中的 %d 筆舊紀錄"), Archive.Num());
@@ -312,12 +329,8 @@ void UActivityFeedWidget::RefreshExpanded(bool bForce)
 void UActivityFeedWidget::NativeTick(const FGeometry& Geo, float Dt)
 {
     Super::NativeTick(Geo, Dt);
-    if (!ActivityHooks::IsHistoryEnabled())
-    {
-        if (Panel->GetVisibility() != ESlateVisibility::Collapsed) Panel->SetVisibility(ESlateVisibility::Collapsed);
-        if (GetVisibility() != ESlateVisibility::SelfHitTestInvisible) SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-        return;
-    }
+    // 活動紀錄關閉：只顯示系統提示與世界事件（平常模式；附近的事不顯示）；展開模式需要活動紀錄保存歷史，所以關閉時不展開
+    if (!ActivityHooks::IsHistoryEnabled() && bExpanded) SetExpanded(false);
     if (bExpanded)
     {
         if (PendingFocusFrames > 0 && --PendingFocusFrames == 0 && InputBox) InputBox->SetKeyboardFocus();

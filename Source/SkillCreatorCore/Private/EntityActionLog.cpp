@@ -16,6 +16,8 @@ namespace Activity
                 { FName(TEXT("move")),     TEXT("移動") },
                 { FName(TEXT("interact")), TEXT("互動") },
                 { FName(TEXT("other")),    TEXT("其他") },
+                { FName(TEXT("notice")),   TEXT("系統") },   // 事件播報頻道（2027-01-02）
+                { FName(TEXT("world")),    TEXT("世界") },
             };
         }
         // 動作表：Id 沿用 ActionDef；attack_melee／attack_ranged 是敵人與 NPC 出招用，cast_skill／speak／jump 是動作表沒有的事件
@@ -62,6 +64,8 @@ namespace Activity
 
     FString Describe(const FEvent& E)
     {
+        if (E.Channel != 0) return E.Text;                         // 系統提示／世界事件：整行文字已填好
+        if (E.Text.Len() > 0 && !FindAction(E.Action)) return E.Text;   // 動作表沒有的附近訊息（例如切磋）：同上
         const FActionInfo* A = FindAction(E.Action);
         FString Tpl = A ? A->Template : FString(TEXT("{who}{verb}{target}"));
         const FString Verb = A ? A->Verb : E.Action.ToString();
@@ -92,8 +96,27 @@ namespace Activity
             while (Events.Num() > FMath::Max(1, Settings.MaxHistoryEvents)) Events.PopFirst();
             return;
         }
-        // 關閉：只留短窗，時間比現在還晚的（換關、讀檔後時鐘倒退）也丟掉
-        while (Events.Num() > 0 && (Now - Events[0].Time > Settings.ShortWindowSeconds || Events[0].Time > Now + 1.0)) Events.PopFirst();
+        // 關閉：只留短窗，時間比現在還晚的（換關、讀檔後時鐘倒退）也丟掉；播報訊息（頻道不是 0）多留 MessageKeepSeconds 秒
+        {
+            bool bStale = false;
+            for (int32 i = 0; i < Events.Num(); ++i)
+            {
+                const FEvent& E = Events[i];
+                const double Keep = E.Channel != 0 ? MessageKeepSeconds : static_cast<double>(Settings.ShortWindowSeconds);
+                if (Now - E.Time > Keep || E.Time > Now + 1.0) { bStale = true; break; }
+            }
+            if (bStale)
+            {
+                TArray<FEvent> Kept;
+                while (Events.Num() > 0)
+                {
+                    FEvent E = Events.First(); Events.PopFirst();
+                    const double Keep = E.Channel != 0 ? MessageKeepSeconds : static_cast<double>(Settings.ShortWindowSeconds);
+                    if (!(Now - E.Time > Keep || E.Time > Now + 1.0)) Kept.Add(MoveTemp(E));
+                }
+                for (FEvent& E : Kept) Events.PushLast(MoveTemp(E));
+            }
+        }
         while (Events.Num() > FMath::Max(1, Settings.MaxEvents)) Events.PopFirst();
     }
 
@@ -116,6 +139,17 @@ namespace Activity
         return true;
     }
 
+    void FEntityActionLog::EmitMessage(FEvent E)
+    {
+        if (E.Channel == 0) E.Channel = 1;
+        if (E.Category.IsNone()) E.Category = FName(E.Channel == 2 ? TEXT("world") : TEXT("notice"));
+        const double T = E.Time;
+        Events.PushLast(MoveTemp(E));
+        ++VersionCounter;
+        ++TotalCounter;
+        Prune(T);
+    }
+
     bool FEntityActionLog::Did(uint32 EntityKey, FName ActionOrCategory, double Now, float Window) const
     {
         for (int32 i = Events.Num() - 1; i >= 0; --i)
@@ -123,6 +157,7 @@ namespace Activity
             const FEvent& E = Events[i];
             if (Now - E.Time > Window) break;     // 由新往舊，過了視窗就不用再看
             if (E.Time > Now) continue;           // 還沒發生（時間倒退時的殘留）
+            if (E.Channel != 0) continue;         // 播報訊息不是實體行為
             if (E.EntityKey == EntityKey && Matches(E, ActionOrCategory)) return true;
         }
         return false;
@@ -135,6 +170,7 @@ namespace Activity
             const FEvent& E = Events[i];
             if (Now - E.Time > Window) break;
             if (E.Time > Now) continue;
+            if (E.Channel != 0) continue;
             if (Matches(E, ActionOrCategory) && Pred(E)) return true;
         }
         return false;

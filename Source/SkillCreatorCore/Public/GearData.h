@@ -55,6 +55,17 @@ namespace GearData
         return Table[(int32)M];
     }
 
+    // 挖掘效率 E（2027-01-02；docs/plan-採掘系統.md §3-2；數值【我補的，你 2027-01-02 同意】）
+    inline float Efficiency(EGearMaterial M)
+    {
+        static const float E[(int32)EGearMaterial::Count] =
+        {
+            1.0f, 1.2f, 1.5f, 1.5f, 1.8f, 1.8f, 2.2f, 2.2f, 2.2f, 2.5f,   // 木 砂岩 石 磚 銅 錫 鐵 鉛 磁鐵 魔晶
+            2.6f, 2.6f, 3.0f, 3.0f, 2.8f, 3.2f, 4.0f,                       // 古岩 銀 鎢 黑曜石 金 鉑金 鑽石
+        };
+        return E[(int32)M];
+    }
+
     inline const TCHAR* ToolName(EGearTool T)
     {
         static const TCHAR* const N[] = { TEXT("鎬"), TEXT("斧"), TEXT("鏟"), TEXT("鋤"), TEXT("鑽"), TEXT("鋸"), TEXT("錘"), TEXT("劍") };

@@ -1,6 +1,7 @@
 #include "ASkillCreatorGameMode.h"
 #include "UCharacterStateComponent.h"
 #include "StutterNote.h"
+#include "BroadcastHooks.h"
 #include "UGameClockSubsystem.h"
 #include "UAudioSubsystem.h"
 #include "ASkillCreatorCharacter.h"
@@ -168,6 +169,16 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
     CurrentWorldSave     = World;
     CurrentCharacterSave = Character;
     bGameplayStarted     = true;
+
+    // 世界重大事件（事件播報系統，2027-01-02）：進入遊戲時發「最璀璨的靈魂降臨在這個世界」（soul_descent）。
+    // 延遲 1.5 秒，等玩家出生與聊天室、橫幅都建好；讀檔進入也發，死亡重生不發（重生不會再進這個函式）。
+    {
+        FTimerHandle SoulHandle;
+        GetWorldTimerManager().SetTimer(SoulHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+        {
+            BroadcastHooks::Send(this, TEXT("soul_descent"));
+        }), 1.5f, false);
+    }
 
     // 載入此世界的累積時間（新世界 = 0，舊世界 = 上次存檔的 ElapsedTicks）
     if (UGameClockSubsystem* Clock =

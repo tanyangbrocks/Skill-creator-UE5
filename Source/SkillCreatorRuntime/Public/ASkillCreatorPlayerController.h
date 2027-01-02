@@ -92,6 +92,7 @@ private:
     void OnChatFocusChanged(bool bFocused);      // 輸入框焦點變化：打字中只吃 UI 輸入
     bool bChatTyping = false;
     UPROPERTY() TObjectPtr<class UActivityFeedWidget> ActivityFeed;
+    UPROPERTY() TObjectPtr<class UWorldBannerWidget> WorldBanner;   // 世界重大事件橫幅（2027-01-02）
     bool bActivityExpanded = false;
     bool bActivityChangedInput = false;   // 展開時是我們把輸入模式改成 GameAndUI 並顯示游標的（收起時才還原）
     void OnDropPressed();         // F IE_Pressed  — 開始計時（攜帶中立即啟動力量條）

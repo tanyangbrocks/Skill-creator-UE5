@@ -139,6 +139,15 @@ void FRecipeRegistry::Init(TArray<FRecipeEntry>& Out)
         for (int32 a = 0; a < (int32)EGearArmor::Count; ++a)
             AddAt(GearArmorId(static_cast<EGearArmor>(a), GM), 1, { In(MatItem[m], ArmorCount[a]) }, St);
     }
+
+    // 2027-01-02 剪刀：2 木棍＋2 材料（銅＝工作臺、其餘＝鐵砧，與同材質工具一致）
+    {
+        struct FShearsRecipe { EItemId Id; EGearMaterial Mat; };
+        for (const FShearsRecipe& R : { FShearsRecipe{ EItemId::ToolShearsCopper, EGearMaterial::Copper }, FShearsRecipe{ EItemId::ToolShearsIron, EGearMaterial::Iron },
+                                        FShearsRecipe{ EItemId::ToolShearsSilver, EGearMaterial::Silver }, FShearsRecipe{ EItemId::ToolShearsDiamond, EGearMaterial::Diamond } })
+            AddAt(R.Id, 1, { In(EItemId::MaterialStick, 2), In(MatItem[(int32)R.Mat], 2) },
+                  GearData::Mat(R.Mat).bNeedsAnvil ? RecipeStation::Anvil : RecipeStation::Workbench);
+    }
 }
 
 const TArray<FRecipeEntry>& FRecipeRegistry::GetAll()

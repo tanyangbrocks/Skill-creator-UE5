@@ -1,5 +1,6 @@
 #include "ANPCCharacter.h"
 #include "StutterNote.h"
+#include "BroadcastHooks.h"
 #include "CelestialFx.h"
 
 void ANPCCharacter::AddAffection(float Delta)
@@ -878,9 +879,7 @@ void ANPCCharacter::EndSpar(bool bNpcLost, bool bPlayerLost)
         }
         if (bNpcLost) P->GainXp(Spar::XpPerNpcLevel * static_cast<float>(GetNpcLevel()));
     }
-    if (GEngine)
-        GEngine->AddOnScreenDebugMessage(9910, 3.f, FColor::Cyan,
-            bNpcLost ? TEXT("切磋結束：我輸了，好身手！") : (bPlayerLost ? TEXT("切磋結束：承讓了。") : TEXT("切磋結束")));
+    BroadcastHooks::Send1(this, TEXT("spar_end"), TEXT("text"), FString(bNpcLost ? TEXT("切磋結束：我輸了，好身手！") : (bPlayerLost ? TEXT("切磋結束：承讓了。") : TEXT("切磋結束"))));   // 事件播報：附近發生的事
 }
 
 FString ANPCCharacter::DoThreaten(ASkillCreatorCharacter* Player)

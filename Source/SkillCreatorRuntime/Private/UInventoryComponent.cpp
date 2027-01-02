@@ -67,6 +67,35 @@ float UInventoryComponent::GetActiveMiningSpeedMult(EMaterialType TargetMat) con
     return ToolCategoryMatchesMaterial(D.ToolCategory, MatCat) ? D.MiningSpeedMult : 1.f;
 }
 
+Mining::FToolInfo UInventoryComponent::GetActiveMiningTool() const
+{
+    Mining::FToolInfo T;   // 徒手
+    const FItemStack Active = GetActiveItem();
+    if (Active.IsEmpty()) return T;
+    const FItemData& D = FItemRegistry::Get(Active.ItemId);
+    for (const EWeaponCategory W : D.WeaponCategories)
+    {
+        if (W == EWeaponCategory::Sword)  T.WeaponMask |= Mining::WeaponSword;
+        if (W == EWeaponCategory::Blade)  T.WeaponMask |= Mining::WeaponBlade;
+        if (W == EWeaponCategory::Dagger) T.WeaponMask |= Mining::WeaponDagger;
+    }
+    if (!D.bIsTool) return T;   // 非工具（含劍）：徒手，只帶武器類別
+    switch (D.ToolCategory)
+    {
+    case EToolCategory::Shovel:  T.Kind = Mining::Tool::Shovel;  break;
+    case EToolCategory::Axe:     T.Kind = Mining::Tool::Axe;     break;
+    case EToolCategory::Pickaxe: T.Kind = Mining::Tool::Pickaxe; break;
+    case EToolCategory::Hoe:     T.Kind = Mining::Tool::Hoe;     break;
+    case EToolCategory::Drill:   T.Kind = Mining::Tool::Drill;   break;
+    case EToolCategory::Saw:     T.Kind = Mining::Tool::Saw;     break;
+    case EToolCategory::Hammer:  T.Kind = Mining::Tool::Hammer;  break;
+    case EToolCategory::Shears:  T.Kind = Mining::Tool::Shears;  break;
+    default:                     T.Kind = Mining::Tool::Hand;    break;
+    }
+    T.Efficiency = D.MiningEfficiency > 0.f ? D.MiningEfficiency : FMath::Max(0.1f, D.MiningSpeedMult / 2.5f);
+    return T;
+}
+
 int32 UInventoryComponent::TryAdd(EItemId Id, int32 Count)
 {
     if (Id == EItemId::None || Count <= 0) return 0;
