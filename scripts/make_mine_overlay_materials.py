@@ -72,7 +72,7 @@ for eid, mat, note in (('mine_frame', frame, '採掘框：自製材質 M_MineFra
     e.set_editor_property('source', unreal.EffectSource.AI_BUILT)
     e.set_editor_property('source_note', note)
     e.set_editor_property('batch', 1)
-    e.set_editor_property('b_attach_to_owner', False)
+    e.set_editor_property('attach_to_owner', False)
     effects[eid] = e
 reg.set_editor_property('effects', dict((unreal.Name(k), v) for k, v in effects.items()))
 unreal.EditorAssetLibrary.save_asset(REG)

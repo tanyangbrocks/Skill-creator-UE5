@@ -3567,7 +3567,15 @@ bool ASkillCreatorCharacter::PlayAction(FName ActionId, float PlayRateMul)
             { FName(TEXT("jump_start")), EffectId::JumpRing }, { FName(TEXT("land")), EffectId::LandDust },
             { FName(TEXT("guard_hit")), EffectId::ParrySpark }, { FName(TEXT("death")), EffectId::DeathFade },
             { FName(TEXT("cast_start")), EffectId::CastWindup }, { FName(TEXT("cast_release")), EffectId::ChargeRelease },
-            { FName(TEXT("sleep")), EffectId::SleepWake } };
+            { FName(TEXT("sleep")), EffectId::SleepWake },
+            // 2027-01-02 第二輪：煞停、採掘揮動、射擊、施法變體、倒地（揮拳、劍技的揮砍特效在 TryBeginSwing 播，這裡不重複）
+            { FName(TEXT("stop_run")), EffectId::SlideDust }, { FName(TEXT("stop_walk")), EffectId::SlideDust },
+            { FName(TEXT("mine")), EffectId::MineDebris }, { FName(TEXT("chop")), EffectId::MineDebris }, { FName(TEXT("tool_dig")), EffectId::MineDebris },
+            { FName(TEXT("bow_shoot")), EffectId::ProjMuzzle }, { FName(TEXT("gun_fire")), EffectId::ProjMuzzle },
+            { FName(TEXT("cast_area")), EffectId::CastWindup }, { FName(TEXT("cast_buff")), EffectId::CastWindup },
+            { FName(TEXT("cast_form_chop")), EffectId::FormChop }, { FName(TEXT("cast_form_smash")), EffectId::FormSmash },
+            { FName(TEXT("cast_form_fan")), EffectId::FormFanBlast }, { FName(TEXT("cast_form_whirl")), EffectId::FormWhirlwind },
+            { FName(TEXT("fall_down")), EffectId::LandDust } };
         if (const TCHAR* const* Fx = ActionFx.Find(ActionId))
             UEffectPlayer::PlayAt(this, FName(*Fx), GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() * 0.9f), 1.f, GetActorRotation());
     }

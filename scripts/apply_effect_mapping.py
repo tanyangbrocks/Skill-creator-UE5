@@ -7,6 +7,11 @@ apply_effect_mapping.py — 依 docs/設定-特效對應.json 把 Fab 特效包�
 """
 import json, os, unreal
 
+
+def _empty(v):
+    return v is None or (hasattr(v, 'is_null') and v.is_null())
+
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 REG = '/Game/Data/DA_EffectRegistry'
 force = os.environ.get('EFFECT_MAP_FORCE') == '1'
@@ -27,7 +32,7 @@ for m in mapping:
         missing += 1
         continue
     e = effects.get(m['Id']) or unreal.EffectEntry()
-    if not e.get_editor_property('asset').is_null() and not force:
+    if not _empty(e.get_editor_property('asset')) and not force:
         skipped += 1
         continue
     e.set_editor_property('kind', unreal.EffectKind.NIAGARA)

@@ -189,7 +189,29 @@ UNiagaraComponent* UEffectPlayer::Play(FName Id, const FPlayParams& P)
 {
     FName Used;
     const FEffectEntry* E = Resolve(Id, Used);
-    if (!E) return nullptr;   // 沒登記或沒素材：靜默略過（素材晚到不卡程式）
+    if (!E)
+    {
+        // 診斷（每個 Id 只報一次，另每 10 秒彙整一次）：一次列出所有候選原因——登記表有沒有載入、這個 Id 有沒有列、列裡有沒有素材、素材路徑
+        static TSet<FName> Reported;
+        static double LastSummary = 0.0;
+        const UEffectRegistry* Reg = UEffectRegistry::Get();
+        if (!Reported.Contains(Id))
+        {
+            Reported.Add(Id);
+            const FEffectEntry* Raw = Reg ? Reg->Find(Id) : nullptr;
+            UE_LOG(LogTemp, Warning, TEXT("[EffectPlayer] 略過 %s：登記表=%s 該 Id 有列=%d 列內有素材=%d 素材路徑=%s 世界=%s 位置=(%.0f,%.0f,%.0f)公分"),
+                *Id.ToString(), Reg ? *FString::Printf(TEXT("已載入(%d 列)"), Reg->Effects.Num()) : TEXT("沒有（資產不存在或載入失敗）"),
+                Raw != nullptr, Raw && Raw->HasAsset(), Raw ? *Raw->Asset.ToString() : TEXT("-"), *GetWorld()->GetName(), P.Location.X, P.Location.Y, P.Location.Z);
+        }
+        if (FPlatformTime::Seconds() - LastSummary > 10.0)
+        {
+            LastSummary = FPlatformTime::Seconds();
+            int32 T = 0, W = 0;
+            if (Reg) Reg->Summarize(T, W);
+            UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 彙整：登記表=%s 共 %d 列、有素材 %d 列；已報告略過 %d 種 Id；同時播放中 %d 個"), Reg ? TEXT("已載入") : TEXT("沒有"), T, W, Reported.Num(), Live.Num());
+        }
+        return nullptr;   // 沒登記或沒素材：略過（素材晚到不卡程式）
+    }
     UWorld* W = GetWorld();
     if (!W) return nullptr;
     Live.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& C) { return !C.IsValid(); });

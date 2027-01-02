@@ -9,6 +9,11 @@ make_effect_registry.py — 建立並補齊特效登記表 /Game/Data/DA_EffectR
 """
 import json, os, unreal
 
+
+def _empty(v):
+    return v is None or (hasattr(v, 'is_null') and v.is_null())
+
+
 DEST_DIR, DEST_NAME = '/Game/Data', 'DA_EffectRegistry'
 PATH = DEST_DIR + '/' + DEST_NAME
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', '設定-特效素材表.json')
@@ -51,11 +56,11 @@ for r in rows:
             e.set_editor_property('default_duration', float(r['時間（秒）']))
         except (TypeError, ValueError):
             pass   # 「持續」「依陣型」之類文字，保留預設值
-        e.set_editor_property('b_attach_to_owner', '持續' in str(r['時間（秒）']))
+        e.set_editor_property('attach_to_owner', '持續' in str(r['時間（秒）']))
         added += 1
     # 命名慣例的素材：/Game/Effects/FX_<Id>。只在這列還沒有資產時才自動填
     ap = '%s/FX_%s' % (FX_DIR, eid)
-    if e.get_editor_property('asset').is_null() and unreal.EditorAssetLibrary.does_asset_exist(ap):
+    if _empty(e.get_editor_property('asset')) and unreal.EditorAssetLibrary.does_asset_exist(ap):
         asset = unreal.EditorAssetLibrary.load_asset(ap)
         e.set_editor_property('asset', asset)
         if isinstance(asset, unreal.StaticMesh):
@@ -68,11 +73,11 @@ for r in rows:
         filled += 1
     # 材質實例 /Game/Effects/MI_<Id>：只在這列還沒有材質時填
     mp = '%s/MI_%s' % (FX_DIR, eid)
-    if e.get_editor_property('material').is_null() and unreal.EditorAssetLibrary.does_asset_exist(mp):
+    if _empty(e.get_editor_property('material')) and unreal.EditorAssetLibrary.does_asset_exist(mp):
         e.set_editor_property('material', unreal.EditorAssetLibrary.load_asset(mp))
     effects[eid] = e
 
 reg.set_editor_property('effects', dict((unreal.Name(k), v) for k, v in effects.items()))
 unreal.EditorAssetLibrary.save_asset(PATH)
-with_asset = sum(1 for v in effects.values() if not v.get_editor_property('asset').is_null())
+with_asset = sum(1 for v in effects.values() if not _empty(v.get_editor_property('asset')))
 print('Result: 特效登記表 %s：共 %d 列（新增 %d、自動填入素材 %d），已有素材 %d、缺 %d' % (PATH, len(effects), added, filled, with_asset, len(effects) - with_asset))
