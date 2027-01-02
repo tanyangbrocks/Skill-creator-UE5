@@ -293,10 +293,10 @@ void UAudioSubsystem::PlayMusic(FName Id, float FadeSec)
                     if (!C) { UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放後 %.1fs：元件已不存在"), *IdStr, Delay); return false; }
                     const USoundBase* S = C->Sound;
                     const USoundClass* SC = C->SoundClassOverride ? C->SoundClassOverride.Get() : (S ? S->GetSoundClass() : nullptr);
-                    FAudioDevice* Dev = GEngine ? GEngine->GetMainAudioDeviceRaw() : nullptr;
-                    UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放後 %.1fs：播放中=%d 音量倍率=%.2f 音高=%.2f 音檔=%s 長度=%.1fs 循環=%d｜SoundClass=%s 音量=%.2f｜裝置靜音=%d 主音量=%.2f"),
+                    // 不能在這裡碰 FAudioDevice：GetTransientPrimaryVolume 等函式有 IsInAudioThread() 斷言，從核心 Ticker（遊戲執行緒）呼叫會讓遊戲崩潰（2027-01-02 打包版實測）
+                    UE_LOG(LogTemp, Warning, TEXT("[AudioDiag] %s 播放後 %.1fs：播放中=%d 音量倍率=%.2f 音高=%.2f 音檔=%s 長度=%.1fs 循環=%d｜SoundClass=%s 音量=%.2f"),
                         *IdStr, Delay, C->IsPlaying() ? 1 : 0, C->VolumeMultiplier, C->PitchMultiplier, S ? *S->GetName() : TEXT("NULL"), S ? S->GetDuration() : 0.f, S && S->IsLooping() ? 1 : 0,
-                        SC ? *SC->GetName() : TEXT("無"), SC ? SC->Properties.Volume : -1.f, (Dev && Dev->IsAudioDeviceMuted()) ? 1 : 0, Dev ? Dev->GetTransientPrimaryVolume() : -1.f);
+                        SC ? *SC->GetName() : TEXT("無"), SC ? SC->Properties.Volume : -1.f);
                     return false;
                 }), Delay);
             }

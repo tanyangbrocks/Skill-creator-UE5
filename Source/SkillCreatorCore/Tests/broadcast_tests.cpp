@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 #include "BroadcastModel.h"
 #include <cstdio>
 #include <set>
@@ -44,3 +45,4 @@ int main()
     std::printf("broadcast tests: %d passed, %d failed\n", Passes, Fails);
     return Fails ? 1 : 0;
 }
+#endif

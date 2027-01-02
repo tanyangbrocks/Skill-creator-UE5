@@ -5,6 +5,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
+using namespace WorldBannerConst;
 
 void UWorldBannerWidget::NativeOnInitialized()
 {

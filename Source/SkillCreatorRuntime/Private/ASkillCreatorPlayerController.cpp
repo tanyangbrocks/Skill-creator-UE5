@@ -94,7 +94,7 @@ void ASkillCreatorPlayerController::BeginPlay()
             WorldBanner->SetAnchorsInViewport(FAnchors(0.5f, 0.f, 0.5f, 0.f));
             WorldBanner->SetAlignmentInViewport(FVector2D(0.5f, 0.f));
             WorldBanner->SetPositionInViewport(FVector2D(0.f, 200.f), false);
-            WorldBanner->SetDesiredSizeInViewport(FVector2D(UWorldBannerWidget::BannerWidth, UWorldBannerWidget::BannerHeight));
+            WorldBanner->SetDesiredSizeInViewport(FVector2D(WorldBannerConst::BannerWidth, WorldBannerConst::BannerHeight));
         }
     }
 }

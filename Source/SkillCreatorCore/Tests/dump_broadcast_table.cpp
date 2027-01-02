@@ -1,3 +1,4 @@
+#ifndef UE_MODULE_NAME   // 獨立測試程式（有 main，用 g++ 跑），不進 UBT 編譯
 // 把 BroadcastModel.h 的訊息表輸出成 JSON（給 scripts/build_broadcast_tab.py 寫進設定集）。
 #include "BroadcastModel.h"
 #include <cstdio>
@@ -13,3 +14,4 @@ int main()
     std::printf("]}\n");
     return 0;
 }
+#endif

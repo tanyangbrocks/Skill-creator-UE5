@@ -52,7 +52,7 @@ UTradeWidget* UTradeWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* 
             const float Hour = static_cast<float>(NPC->GetGameClockTicks() % UGameClockSubsystem::TicksPerDay) / UGameClockSubsystem::TicksPerHour;
             if (!TradePrice::IsOpen(MD->OpenHour, MD->CloseHour, Hour))
             {
-                BroadcastHooks::Send1(this, TEXT("shop_closed"), TEXT("hours"), TradePrice::HoursText(MD->OpenHour, MD->CloseHour));   // 事件播報：系統提示
+                BroadcastHooks::Send1(Player, TEXT("shop_closed"), TEXT("hours"), TradePrice::HoursText(MD->OpenHour, MD->CloseHour));   // 事件播報：系統提示
                 return nullptr;
             }
         }
