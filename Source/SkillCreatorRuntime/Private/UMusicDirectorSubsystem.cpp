@@ -13,6 +13,7 @@
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -100,10 +101,10 @@ void UMusicDirectorSubsystem::Evaluate(float FadeSec)
     LastApplied = Want;
     if (Audio->GetCurrentMusicId() == Want)
     {
-        UE_LOG(LogTemp, Log, TEXT("[MusicDir] 該播 %s，已在播放（前次=%s）"), *Want.ToString(), *Prev.ToString());
+        SC_DIAG(MusicDir, Info, TEXT("該播 %s，已在播放（前次=%s）"), *Want.ToString(), *Prev.ToString());
         return;
     }
-    UE_LOG(LogTemp, Log, TEXT("[MusicDir] 切換 %s → %s（面板數=%d 目前播放=%s 淡入=%.1fs）"), *Prev.ToString(), *Want.ToString(), Panels.Num(), *Audio->GetCurrentMusicId().ToString(), FadeSec);
+    SC_DIAG(MusicDir, Info, TEXT("切換 %s → %s（面板數=%d 目前播放=%s 淡入=%.1fs）"), *Prev.ToString(), *Want.ToString(), Panels.Num(), *Audio->GetCurrentMusicId().ToString(), FadeSec);
     Audio->PlayMusic(Want, FadeSec);
 }
 
@@ -120,7 +121,7 @@ void UMusicDirectorSubsystem::Tick(float DeltaTime)
         else PendingStructureSec += DeltaTime;
         if (PendingStructure != StableStructure && PendingStructureSec >= GStructureDebounceSec)
         {
-            UE_LOG(LogTemp, Log, TEXT("[MusicDir] 所在結構 %s → %s"), *StableStructure.ToString(), *PendingStructure.ToString());
+            SC_DIAG(MusicDir, Info, TEXT("所在結構 %s → %s"), *StableStructure.ToString(), *PendingStructure.ToString());
             StableStructure = PendingStructure;
         }
     }
@@ -135,7 +136,7 @@ void UMusicDirectorSubsystem::Tick(float DeltaTime)
         if (LastApplied.IsNone()) bNearSeaStable = Now;
         else if (bNearSeaPending != bNearSeaStable && PendingSeaSec >= GStructureDebounceSec)
         {
-            UE_LOG(LogTemp, Log, TEXT("[MusicDir] 靠海 %d → %d"), bNearSeaStable ? 1 : 0, bNearSeaPending ? 1 : 0);
+            SC_DIAG(MusicDir, Info, TEXT("靠海 %d → %d"), bNearSeaStable ? 1 : 0, bNearSeaPending ? 1 : 0);
             bNearSeaStable = bNearSeaPending;
         }
     }
@@ -153,7 +154,7 @@ void UMusicDirectorSubsystem::PanelOn(const UObject* WorldCtx, FName Key, FName 
     UMusicDirectorSubsystem* D = W ? W->GetSubsystem<UMusicDirectorSubsystem>() : nullptr;
     if (!D)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[MusicDir] 找不到導演，面板音樂 %s 直接播放（關閉時不會還原）"), *MusicId.ToString());
+        SC_DIAG(MusicDir, Warn, TEXT("找不到導演，面板音樂 %s 直接播放（關閉時不會還原）"), *MusicId.ToString());
         if (UAudioSubsystem* A = UAudioSubsystem::Get(W)) A->PlayMusic(MusicId, FadeSec);
         return;
     }

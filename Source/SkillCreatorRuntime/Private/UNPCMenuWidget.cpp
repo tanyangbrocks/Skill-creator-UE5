@@ -31,6 +31,7 @@
 #include "GameFramework/PlayerController.h"
 #include "BroadcastHooks.h"
 #include "Engine/Engine.h"
+#include "DiagLog.h"
 
 TWeakObjectPtr<UNPCMenuWidget> UNPCMenuWidget::Current;
 
@@ -179,7 +180,7 @@ void UNPCMenuWidget::FitToViewport()
     const float Fit = FMath::Clamp(FMath::Min(VS.X, VS.Y) / Dpi * 0.94f / NPCRing::Canvas, 0.35f, 1.f);
     SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
     SetRenderScale(FVector2D(Fit));
-    UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 圓盤縮放 viewport=%.0fx%.0f dpi=%.2f fit=%.2f"), VS.X, VS.Y, Dpi, Fit);
+    SC_DIAG(NPCUiDiag, Info, TEXT("圓盤縮放 viewport=%.0fx%.0f dpi=%.2f fit=%.2f"), VS.X, VS.Y, Dpi, Fit);
 }
 
 void UNPCMenuWidget::Bind(ASkillCreatorCharacter* InPlayer, ANPCCharacter* InNPC)
@@ -291,7 +292,7 @@ void UNPCMenuWidget::Rebuild()
             CS->SetSize(BS);
         }
     }
-    UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 圓盤選單 %d 個選項 貼圖 normal=%d hover=%d disabled=%d"), Count, TexN != nullptr, TexH != nullptr, TexD != nullptr);
+    SC_DIAG(NPCUiDiag, Info, TEXT("圓盤選單 %d 個選項 貼圖 normal=%d hover=%d disabled=%d"), Count, TexN != nullptr, TexH != nullptr, TexD != nullptr);
 }
 
 void UNPCMenuWidget::ClearOfferButtons()
@@ -321,14 +322,14 @@ void UNPCMenuWidget::ShowOfferButtons()
         else SetMessage(TEXT("這個委託你已經接過了。"));
         QS->bHasOffer = false;
         ClearOfferButtons();
-        UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 按下「接受委託」"));
+        SC_DIAG(NPCUiDiag, Info, TEXT("按下「接受委託」"));
     });
     AddBtn(TEXT("拒絕"), FLinearColor(1.f, 0.8f, 0.6f), [this]()
     {
         if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->bHasOffer = false;
         SetMessage(TEXT("好吧，需要的話再來找我。"));
         ClearOfferButtons();
-        UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 按下「拒絕委託」"));
+        SC_DIAG(NPCUiDiag, Info, TEXT("按下「拒絕委託」"));
     });
 }
 
@@ -343,7 +344,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
 {
     ANPCCharacter* N = NPC.Get();
     ASkillCreatorCharacter* P = Player.Get();
-    UE_LOG(LogTemp, Log, TEXT("[NPCUiDiag] 選單選項「%s」 NPC=%s 對話中=%d"), *Id.ToString(), N ? *N->GetName() : TEXT("無"), N ? (int32)N->bTalking : -1);
+    SC_DIAG(NPCUiDiag, Info, TEXT("選單選項「%s」 NPC=%s 對話中=%d"), *Id.ToString(), N ? *N->GetName() : TEXT("無"), N ? (int32)N->bTalking : -1);
     if (!N || !P) { CloseCurrent(); return; }
     if (Id != TEXT("Quest")) ClearOfferButtons();
 

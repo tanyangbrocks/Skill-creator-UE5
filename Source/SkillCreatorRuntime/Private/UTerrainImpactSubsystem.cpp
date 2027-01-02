@@ -4,6 +4,7 @@
 #include "TileWorld3D.h"
 #include "MaterialRegistry.h"
 #include "HAL/PlatformTime.h"
+#include "DiagLog.h"
 
 UTerrainImpactSubsystem* UTerrainImpactSubsystem::Get(UWorld* World)
 {
@@ -14,13 +15,13 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
 {
     using namespace TerrainFracture;
     LastTiles = LastFragments = LastSpawned = LastNewFaces = 0;
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 可破壞=%d 中心=(%d,%d,%d) 半徑=%d 強度=%.1f 力道=%.1f 形式=%s"),
+    SC_DIAG(TerrainDiag, Info, TEXT("SubmitVolume 可破壞=%d 中心=(%d,%d,%d) 半徑=%d 強度=%.1f 力道=%.1f 形式=%s"),
         Impact.bDestroyTerrain ? 1 : 0, Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, Strength, Impact.Force, *Impact.FormId.ToString());
-    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 提早結束：bDestroyTerrain=%d 半徑=%d"), Impact.bDestroyTerrain ? 1 : 0, RadiusTiles); return 0; }
+    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) { SC_DIAG(TerrainDiag, Info, TEXT("SubmitVolume 提早結束：bDestroyTerrain=%d 半徑=%d"), Impact.bDestroyTerrain ? 1 : 0, RadiusTiles); return 0; }
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 提早結束：找不到 TileWorld（VW=%d）"), VW ? 1 : 0); return 0; }
+    if (!TW) { SC_DIAG(TerrainDiag, Info, TEXT("SubmitVolume 提早結束：找不到 TileWorld（VW=%d）"), VW ? 1 : 0); return 0; }
     const double T0 = FPlatformTime::Seconds();
 
     const FFormDef* Form = FFormRegistry::Find(Impact.FormId);
@@ -43,7 +44,7 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
             }
         FString Mats;
         for (const TPair<uint8, int32>& C : Cnt) Mats += FString::Printf(TEXT("%s×%d(抗爆%.1f) "), *UEnum::GetValueAsString((EMaterialType)C.Key), C.Value, FMaterialRegistry::Get((EMaterialType)C.Key).BlastResistance);
-        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 沒有破壞任何格：強度=%.1f 半徑內非空氣材質=%s"), Strength, Mats.IsEmpty() ? TEXT("（全是空氣）") : *Mats);
+        SC_DIAG(TerrainDiag, Info, TEXT("SubmitVolume 沒有破壞任何格：強度=%.1f 半徑內非空氣材質=%s"), Strength, Mats.IsEmpty() ? TEXT("（全是空氣）") : *Mats);
         return 0;
     }
 
@@ -84,7 +85,7 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
         if (Drop && Drop->SpawnFragmentDebris(F, *Form, Impact, BritMul.FindRef((uint8)F.Mat))) ++LastSpawned;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[TerrainImpact] form=%s center=(%d,%d,%d) force=%.1f radius=%d tiles=%d fragments=%d spawned=%d newFaces=%d ms=%.2f"),
+    SC_DIAG(TerrainImpact, Info, TEXT("form=%s center=(%d,%d,%d) force=%.1f radius=%d tiles=%d fragments=%d spawned=%d newFaces=%d ms=%.2f"),
         *Impact.FormId.ToString(), Impact.Center.X, Impact.Center.Y, Impact.Center.Z, Impact.Force, RadiusTiles,
         LastTiles, LastFragments, LastSpawned, LastNewFaces, (FPlatformTime::Seconds() - T0) * 1000.0);
     return LastTiles;

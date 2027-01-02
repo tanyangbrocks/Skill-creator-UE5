@@ -22,6 +22,7 @@
 #include "FCombatResolver.h"
 #include "UCombatantRegistrySubsystem.h"
 #include "ActivityHooks.h"
+#include "DiagLog.h"
 
 int32 ABeastCharacter::NextId = 0;
 
@@ -73,7 +74,7 @@ void ABeastCharacter::ApplyMobMesh()
     const FMobMeshResolved R = FMobMeshRegistry::Find(Key);
     if (!R.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[MobMesh] 登記表沒有 %s，沿用方塊"), *Key.ToString());
+        SC_DIAG(MobMesh, Warn, TEXT("登記表沒有 %s，沿用方塊"), *Key.ToString());
         return;
     }
     BodyMesh->SetSkeletalMesh(R.Mesh);

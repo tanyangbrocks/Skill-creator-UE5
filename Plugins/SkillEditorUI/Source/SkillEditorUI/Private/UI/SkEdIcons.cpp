@@ -16,6 +16,7 @@ namespace
 	const FIconEntry GIcons[] =
 	{
 #include "UI/SkEdIconManifest.inc"
+#include "DiagLog.h"
 	};
 	// key → 筆刷（找不到存 nullptr，避免每幀重找）
 	TMap<FString, TUniquePtr<FSlateBrush>>& BrushCache()
@@ -47,7 +48,7 @@ namespace SkEdUI
 				if (!Tex) { Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/SkEdIcons/%s.%s"), *Asset, *Asset)); }   // 退回舊的白線圖示
 				if (!Tex)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[SkEdIcons] 載入貼圖失敗：key=%s asset=/Game/SkEdIcons/%s（還沒匯入？跑 scripts/import_skill_icons.py）"), *Key, *Asset);
+					SC_DIAG(SkEdIcons, Warn, TEXT("載入貼圖失敗：key=%s asset=/Game/SkEdIcons/%s（還沒匯入？跑 scripts/import_skill_icons.py）"), *Key, *Asset);
 				}
 				if (Tex)
 				{
@@ -65,7 +66,7 @@ namespace SkEdUI
 			static TSet<FString> Warned;
 			bool bAlready = false;
 			Warned.Add(Key, &bAlready);
-			if (!bAlready) { UE_LOG(LogTemp, Verbose, TEXT("[SkEdIcons] 沒有這個 key 或貼圖：%s"), *Key); }
+			if (!bAlready) { SC_DIAG(SkEdIcons, Detail, TEXT("沒有這個 key 或貼圖：%s"), *Key); }
 		}
 		const FSlateBrush* Result = Made.Get();
 		Cache.Add(Key, MoveTemp(Made));

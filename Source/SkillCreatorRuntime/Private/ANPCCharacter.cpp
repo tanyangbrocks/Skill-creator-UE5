@@ -68,6 +68,7 @@ void ANPCCharacter::AddAffection(float Delta)
 #include "FCombatResolver.h"
 #include "AttackerInfo.h"
 #include "ElementType.h"
+#include "DiagLog.h"
 int32 ANPCCharacter::NextId = 1;
 
 ANPCCharacter::ANPCCharacter()
@@ -548,7 +549,7 @@ void ANPCCharacter::TickChainReaction(float DeltaTime)
         if (It->IsAlive() && UChainSubsystem::KeyOf(*It) == Top.OwnerKey) { Opp = *It; break; }
     if (!Opp) return;
     const bool bOk = TryChainReaction(Opp);
-    UE_LOG(LogTemp, Log, TEXT("[NPCChain] %s 看到「%s」（堆疊 %d 層，窗口剩 %.2f 秒）：%s"), *GetName(), *Top.DisplayName, Stack.Depth(), Stack.WindowRemaining(), bOk ? TEXT("連鎖了") : TEXT("沒有可用的反制（沒法力、冷卻、太遠或沒有宣告型／無效化技能）"));
+    SC_DIAG(NPCChain, Info, TEXT("%s 看到「%s」（堆疊 %d 層，窗口剩 %.2f 秒）：%s"), *GetName(), *Top.DisplayName, Stack.Depth(), Stack.WindowRemaining(), bOk ? TEXT("連鎖了") : TEXT("沒有可用的反制（沒法力、冷卻、太遠或沒有宣告型／無效化技能）"));
 }
 
 bool ANPCCharacter::TryChainReaction(ASkillCreatorCharacter* Opponent)
@@ -1190,7 +1191,7 @@ void ANPCCharacter::BeginTalk(ASkillCreatorCharacter* Player)
 void ANPCCharacter::EndTalk()
 {
     if (!bTalking) return;
-    UE_LOG(LogTemp, Warning, TEXT("[NPCUiDiag] 結束對話：NPC=%s 玩家距離=%.1f 格 對話距離上限=%.1f 格 傷害後=%d"),
+    SC_DIAG(NPCUiDiag, Warn, TEXT("結束對話：NPC=%s 玩家距離=%.1f 格 對話距離上限=%.1f 格 傷害後=%d"),
         *GetName(), TalkPartner.IsValid() ? static_cast<float>(GridPosition.EuclideanDistance(TalkPartner->GetPosition())) / WorldScale::GrainCurrent : -1.f,
         Behavior.TalkRangeUnits, 0);
     FDebug::DumpStackTraceToLog(TEXT("[NPCUiDiag] EndTalk 呼叫堆疊"), ELogVerbosity::Warning);

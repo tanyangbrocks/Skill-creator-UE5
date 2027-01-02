@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "ASkillCreatorCharacter.h"
 #include "Engine/StaticMesh.h"
+#include "DiagLog.h"
 
 FRotator UHeldItemComponent::GAxisFix = FRotator::ZeroRotator;
 FTransform UHeldItemComponent::GNudge = FTransform::Identity;
@@ -45,7 +46,7 @@ static FAutoConsoleCommandWithWorld GCmdDump(TEXT("Grip.Dump"), TEXT("印出玩�
         if (APlayerController* PC = W->GetFirstPlayerController())
             if (APawn* P = PC->GetPawn())
                 if (UHeldItemComponent* H = P->FindComponentByClass<UHeldItemComponent>())
-                    UE_LOG(LogTemp, Display, TEXT("[Grip] %s　AxisFix=%s　Nudge=%s"), *H->DebugString(), *UHeldItemComponent::GAxisFix.ToString(), *UHeldItemComponent::GNudge.ToString());
+                    SC_DIAG(Grip, Info, TEXT("%s　AxisFix=%s　Nudge=%s"), *H->DebugString(), *UHeldItemComponent::GAxisFix.ToString(), *UHeldItemComponent::GNudge.ToString());
     }));
 
 UHeldItemComponent::UHeldItemComponent()
@@ -126,7 +127,7 @@ void UHeldItemComponent::Rebuild()
     OffHandBone = FindBone(Body, Def->bLeftHand ? TEXT("RightHand") : TEXT("LeftHand"));
     if (AttachBone.IsNone())
     {
-        if (!bWarnedNoBone) { UE_LOG(LogTemp, Warning, TEXT("[HeldItem] %s 找不到手骨頭（骨架不符骨架契約？），手持物不顯示"), *GetNameSafe(GetOwner())); bWarnedNoBone = true; }
+        if (!bWarnedNoBone) { SC_DIAG(HeldItem, Warn, TEXT("%s 找不到手骨頭（骨架不符骨架契約？），手持物不顯示"), *GetNameSafe(GetOwner())); bWarnedNoBone = true; }
         ItemMesh->SetVisibility(false);
         return;
     }
@@ -219,11 +220,11 @@ void UHeldItemComponent::TickComponent(float Dt, ELevelTick Type, FActorComponen
                 if (!ArmB.IsNone() && !ForeB.IsNone()) ArmDir = (Body->GetSocketLocation(ForeB) - Body->GetSocketLocation(ArmB)).GetSafeNormal();
                 const FVector ItemZ = IT.GetUnitAxis(EAxis::Z);
                 const UAnimInstance* AIn = Body->GetAnimInstance();
-                UE_LOG(LogTemp, Log, TEXT("[HeldDiag] 物品=%d 握法=%s 骨頭=%s｜手骨頭世界=%s 物品原點世界=%s｜握點離手骨頭=%.1fcm（應≈0）物品原點離手骨頭=%.1fcm（預期≈|握點|×縮放=%.1f）｜物品長軸·前臂=%.2f 長軸·上臂=%.2f 前臂·上臂=%.2f"),
+                SC_DIAG(HeldDiag, Info, TEXT("物品=%d 握法=%s 骨頭=%s｜手骨頭世界=%s 物品原點世界=%s｜握點離手骨頭=%.1fcm（應≈0）物品原點離手骨頭=%.1fcm（預期≈|握點|×縮放=%.1f）｜物品長軸·前臂=%.2f 長軸·上臂=%.2f 前臂·上臂=%.2f"),
                     int32(Held), *Def->Id.ToString(), *AttachBone.ToString(), *HandW.ToCompactString(), *IT.GetLocation().ToCompactString(),
                     FVector::Dist(GripW, HandW), FVector::Dist(IT.GetLocation(), HandW), Def->GripPoint.Size() * S,
                     FVector::DotProduct(ItemZ, ForeDir), FVector::DotProduct(ItemZ, ArmDir), FVector::DotProduct(ForeDir, ArmDir));
-                UE_LOG(LogTemp, Log, TEXT("[HeldDiag] 縮放：物品元件世界=%.3f 相對=%.3f 身體網格世界=%.3f 相對=%.3f｜Def縮放=%.3f 基本形狀=%d｜父元件=%s 父骨頭=%s 可見=%d｜身體網格：使用動畫藍圖=%d 動畫實例=%s 是角色主網格=%d 擁有者=%s 永遠更新姿勢=%d 跳過骨架更新=%d｜AxisFix=%s Nudge=%s"),
+                SC_DIAG(HeldDiag, Info, TEXT("縮放：物品元件世界=%.3f 相對=%.3f 身體網格世界=%.3f 相對=%.3f｜Def縮放=%.3f 基本形狀=%d｜父元件=%s 父骨頭=%s 可見=%d｜身體網格：使用動畫藍圖=%d 動畫實例=%s 是角色主網格=%d 擁有者=%s 永遠更新姿勢=%d 跳過骨架更新=%d｜AxisFix=%s Nudge=%s"),
                     IT.GetScale3D().X, ItemMesh->GetRelativeScale3D().X, Body->GetComponentScale().X, Body->GetRelativeScale3D().X, Def->Scale, bBasicShape ? 1 : 0,
                     *GetNameSafe(ItemMesh->GetAttachParent()), *ItemMesh->GetAttachSocketName().ToString(), ItemMesh->IsVisible() ? 1 : 0,
                     Body->GetAnimationMode() == EAnimationMode::AnimationBlueprint ? 1 : 0, *GetNameSafe(AIn),

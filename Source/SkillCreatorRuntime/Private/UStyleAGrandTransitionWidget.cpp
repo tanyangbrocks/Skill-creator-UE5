@@ -5,6 +5,7 @@
 #include "Rendering/RenderingCommon.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/AppStyle.h"
+#include "DiagLog.h"
 
 // 公式與常數：包內 runtime.js／renderer.js／config.json／ANIMATION.md
 namespace
@@ -66,7 +67,7 @@ void UStyleAGrandTransitionWidget::NativeOnInitialized()
     bAssetsOk = true;
     for (int32 i = 0; i < 14; ++i) if (!Tex[i]) bAssetsOk = false;
     bRimOk = Tex[GR_CALM] && Tex[GR_BRIGHT] && Tex[GR_FRINGE];
-    UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 初始化：貼圖 %d/%d → 可播完整動畫=%d｜R4 邊帶素材=%d 尖端=%d"), Got, NumTex, bAssetsOk ? 1 : 0, bRimOk ? 1 : 0, (Tex[GR_TIPTOP] && Tex[GR_TIPBOT]) ? 1 : 0);
+    SC_DIAG(GrandTransDiag, Info, TEXT("初始化：貼圖 %d/%d → 可播完整動畫=%d｜R4 邊帶素材=%d 尖端=%d"), Got, NumTex, bAssetsOk ? 1 : 0, bRimOk ? 1 : 0, (Tex[GR_TIPTOP] && Tex[GR_TIPBOT]) ? 1 : 0);
 }
 
 UStyleAGrandTransitionWidget::FSample UStyleAGrandTransitionWidget::Sample(double Now) const
@@ -112,7 +113,7 @@ bool UStyleAGrandTransitionWidget::Begin(EGrandVariant Variant, bool bInReduced,
         SetAnchorsInViewport(FAnchors(0.f, 0.f, 1.f, 1.f));
     }
     SetVisibility(ESlateVisibility::Visible);
-    UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 開始：%s 低動態=%d"), Var == EGrandVariant::Creator ? TEXT("創世神版") : TEXT("標準版"), bReduced ? 1 : 0);
+    SC_DIAG(GrandTransDiag, Info, TEXT("開始：%s 低動態=%d"), Var == EGrandVariant::Creator ? TEXT("創世神版") : TEXT("標準版"), bReduced ? 1 : 0);
     return true;
 }
 
@@ -120,7 +121,7 @@ void UStyleAGrandTransitionWidget::Finish()
 {
     bActive = false;
     RemoveFromParent();
-    UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 結束：總長 %.0fms（遮滿回呼=%d commit=%d ready=%d）"), Cur.T, bCoverSent ? 1 : 0, bCommit ? 1 : 0, bReady ? 1 : 0);
+    SC_DIAG(GrandTransDiag, Info, TEXT("結束：總長 %.0fms（遮滿回呼=%d commit=%d ready=%d）"), Cur.T, bCoverSent ? 1 : 0, bCommit ? 1 : 0, bReady ? 1 : 0);
     CoveredCb = nullptr; ReadyFn = nullptr;
     TFunction<void()> Cb = MoveTemp(FinishedCb);
     FinishedCb = nullptr;
@@ -140,7 +141,7 @@ void UStyleAGrandTransitionWidget::NativeTick(const FGeometry& G, float Dt)
     if (!bCoverSent && T >= Close)
     {
         bCoverSent = true;
-        UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 遮滿 t=%.0fms：呼叫換畫面回呼"), T);
+        SC_DIAG(GrandTransDiag, Info, TEXT("遮滿 t=%.0fms：呼叫換畫面回呼"), T);
         if (CoveredCb) { TFunction<void()> Cb = MoveTemp(CoveredCb); CoveredCb = nullptr; Cb(); }
         bCommit = true; CommitMs = Now; FramesSinceCommit = 0;
     }
@@ -148,11 +149,11 @@ void UStyleAGrandTransitionWidget::NativeTick(const FGeometry& G, float Dt)
     {
         ++FramesSinceCommit;
         const bool bOk = ReadyFn ? ReadyFn() : FramesSinceCommit >= 3;
-        if (bOk) { bReady = true; ReadyMs = Now; UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] ready t=%.0fms（commit 後 %d 幀）"), T, FramesSinceCommit); }
+        if (bOk) { bReady = true; ReadyMs = Now; SC_DIAG(GrandTransDiag, Info, TEXT("ready t=%.0fms（commit 後 %d 幀）"), T, FramesSinceCommit); }
     }
     Cur = Sample(Now);
-    if (Cur.bReveal && !bLoggedReveal) { bLoggedReveal = true; UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 開始揭幕 t=%.0fms 視窗=(%.0f,%.0f)"), T, G.GetLocalSize().X, G.GetLocalSize().Y); }
-    if (Cur.bReveal) UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 揭幕幀 t=%.0fms Pull=%.3f Tail=%.3f Seam=%.2f Hand=%.2f Overlay=%.2f 開口半寬(中段)=%.0fpx dt=%.0fms"),
+    if (Cur.bReveal && !bLoggedReveal) { bLoggedReveal = true; SC_DIAG(GrandTransDiag, Info, TEXT("開始揭幕 t=%.0fms 視窗=(%.0f,%.0f)"), T, G.GetLocalSize().X, G.GetLocalSize().Y); }
+    if (Cur.bReveal) SC_DIAG(GrandTransDiag, Info, TEXT("揭幕幀 t=%.0fms Pull=%.3f Tail=%.3f Seam=%.2f Hand=%.2f Overlay=%.2f 開口半寬(中段)=%.0fpx dt=%.0fms"),
         T, Cur.Pull, Cur.Tail, Cur.Seam, Cur.Hand, Cur.Overlay, GrHalfWidth(Cur.Pull, 0.5f, G.GetLocalSize().X), Dt * 1000.f);
     const FGrVariant& V = GrVars[(int32)Var];
     if (bCommit && bReady)
@@ -490,7 +491,7 @@ int32 UStyleAGrandTransitionWidget::NativePaint(const FPaintArgs& Args, const FG
     if (!bLoggedFirst)
     {
         const_cast<UStyleAGrandTransitionWidget*>(this)->bLoggedFirst = true;
-        UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 首幀繪製：視窗=(%.0f,%.0f) 雲尺寸=%.0f"), W, H, Cs);
+        SC_DIAG(GrandTransDiag, Info, TEXT("首幀繪製：視窗=(%.0f,%.0f) 雲尺寸=%.0f"), W, H, Cs);
     }
     Out.PopClip();
     return Layer + 1;

@@ -43,6 +43,7 @@
 #include "UI/SkEdDragDrop.h"
 #include "UI/SkEdPaint.h"
 #include "UI/SkEdTip.h"
+#include "DiagLog.h"
 
 using namespace SkEdUI;
 
@@ -337,7 +338,7 @@ namespace
 					const FString Key = FString::Printf(TEXT("%s|%s|%.0f|%.0f"), Kind, *Txt, Sz.X, Sz.Y);
 					if (Seen.Contains(Key)) { return; }
 					Seen.Add(Key); --Budget;
-					UE_LOG(LogTemp, Warning, TEXT("[TextFit] %s：「%s」文字區 %.0fx%.0f 想要 %.0fx%.0f 位置(%.0f,%.0f) 數值 %.1f／%.1f"), Kind, *Txt, Sz.X, Sz.Y, Des.X, Des.Y, Pos.X, Pos.Y, A, B);
+					SC_DIAG(TextFit, Warn, TEXT("%s：「%s」文字區 %.0fx%.0f 想要 %.0fx%.0f 位置(%.0f,%.0f) 數值 %.1f／%.1f"), Kind, *Txt, Sz.X, Sz.Y, Des.X, Des.Y, Pos.X, Pos.Y, A, B);
 				};
 				if (Des.X > Sz.X + 1.5 || Des.Y > Sz.Y + 1.5) { Log(TEXT("被擠壓或截斷"), Des.X - Sz.X, Des.Y - Sz.Y); }
 				if (Frame)
@@ -1453,7 +1454,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 			TEXT("A_button_pill_normal_v1"), TEXT("A_button_pill_hover_v1"), TEXT("A_button_pill_pressed_v1"), TEXT("A_input_field_v1"), TEXT("A_tab_bar_v1") };
 		FString Line; int32 Ok = 0;
 		for (const TCHAR* N : Parts) { const bool bOk = SkEdUI::StylePart(N) != nullptr; Ok += bOk ? 1 : 0; Line += FString::Printf(TEXT(" %s=%d"), N, bOk ? 1 : 0); }
-		UE_LOG(LogTemp, Warning, TEXT("[SkEdAssetDiag] Style A 零件載入 %d/%d：%s"), Ok, static_cast<int32>(UE_ARRAY_COUNT(Parts)), *Line);
+		SC_DIAG(SkEdAssetDiag, Warn, TEXT("Style A 零件載入 %d/%d：%s"), Ok, static_cast<int32>(UE_ARRAY_COUNT(Parts)), *Line);
 		// 第五輪原圖分離素材（A_R5_*）：全部 41 件逐一嘗試載入，列出載不到的
 		{
 			static const TCHAR* R5Names[] = { TEXT("bg_top"), TEXT("bg_bottom"), TEXT("bg_corner_left"), TEXT("bg_corner_right"), TEXT("geo_folded_wire_surface"), TEXT("geo_orbit_large"), TEXT("geo_orbit_small"),
@@ -1464,7 +1465,7 @@ void SSkEdPanel::Construct(const FArguments& InArgs)
 			auto Try = [&](const FString& N) { ++R5All; if (SkEdUI::R5Part(*N)) { ++R5Ok; } else { Miss += TEXT(" ") + N; } };
 			for (const TCHAR* N : R5Names) { Try(FString(TEXT("A_R5_")) + N); }
 			for (const TCHAR* N : Totems) { Try(FString(TEXT("A_R5_totem_")) + N); Try(FString(TEXT("A_R5_totem_")) + N + TEXT("_selected")); }
-			UE_LOG(LogTemp, Warning, TEXT("[SkEdAssetDiag] 第五輪素材（A_R5_*）載入 %d/%d，載不到：%s"), R5Ok, R5All, Miss.IsEmpty() ? TEXT("（無）") : *Miss);
+			SC_DIAG(SkEdAssetDiag, Warn, TEXT("第五輪素材（A_R5_*）載入 %d/%d，載不到：%s"), R5Ok, R5All, Miss.IsEmpty() ? TEXT("（無）") : *Miss);
 		}
 	}
 	{

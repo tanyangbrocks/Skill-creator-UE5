@@ -26,6 +26,7 @@
 #include "BodyPart.h"
 #include "BodyInjury.h"
 #include "NPCBehavior.h"
+#include "DiagLog.h"
 
 // ══════════════════════════════════════════════════════════════════
 //  T01 — FGridPos.ChebyshevDistance 對角線 = 1 tile（L11 bug fix 驗證）
@@ -112,7 +113,7 @@ bool FSkillCreatorCoreTest_OreGoldRawItem::RunTest(const FString&)
     TestFalse(TEXT("不是工具"), Item.bIsTool);
     TestFalse(TEXT("不是可放置方塊"), Item.bIsPlaceable);
 
-    UE_LOG(LogTemp, Log, TEXT("[SkillCreatorCoreTest] OreGoldRaw DisplayName = %s"),
+    SC_DIAG(SkillCreatorCoreTest, Info, TEXT("OreGoldRaw DisplayName = %s"),
         *Item.DisplayName.ToString());
 
     return true;

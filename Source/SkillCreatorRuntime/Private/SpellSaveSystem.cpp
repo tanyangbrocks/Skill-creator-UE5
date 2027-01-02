@@ -3,6 +3,7 @@
 #include "JsonObjectConverter.h"
 #include "ManaTypeRegistry.h"
 #include "SpellMigrator.h"
+#include "DiagLog.h"
 
 // 將一個 FSpellArray 的 Blocks（執行期 AST）寫入 BlocksJson（UPROPERTY，FJsonObjectConverter 可序列化）
 static void PopulateBlocksJson(FSpellArray& S)
@@ -40,7 +41,7 @@ static void ValidateManaTypeKeys(FSpellArray& S)
         if (Slot.ManaTypeKey.IsNone()) continue;
         if (!FManaTypeRegistry::Get().Find(Slot.ManaTypeKey))
         {
-            UE_LOG(LogTemp, Warning, TEXT("[SpellSaveSystem] 未知 ManaTypeKey '%s'，已清除"),
+            SC_DIAG(SpellSaveSystem, Warn, TEXT("未知 ManaTypeKey '%s'，已清除"),
                    *Slot.ManaTypeKey.ToString());
             Slot.ManaTypeKey = NAME_None;
         }

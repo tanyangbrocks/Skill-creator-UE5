@@ -1,5 +1,6 @@
 #include "SkEdAssetRegistry.h"
 #include "UObject/UObjectGlobals.h"
+#include "DiagLog.h"
 
 const USkEdAssetRegistry* USkEdAssetRegistry::Get()
 {
@@ -16,7 +17,7 @@ const USkEdAssetRegistry* USkEdAssetRegistry::Get()
 		}
 		else
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[SkEdAssetRegistry] 找不到 %s，改用慣例路徑（跑 scripts/make_skedit_registry.py 建立）"), DefaultPath());
+			SC_DIAG(SkEdAssetRegistry, Warn, TEXT("找不到 %s，改用慣例路徑（跑 scripts/make_skedit_registry.py 建立）"), DefaultPath());
 		}
 	}
 	return Cached.Get();

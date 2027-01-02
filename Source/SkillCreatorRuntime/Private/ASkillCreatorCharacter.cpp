@@ -1,4 +1,5 @@
 #include "ASkillCreatorCharacter.h"
+#include "DiagLog.h"
 #include "StutterNote.h"
 #include "UEmotionComponent.h"
 #include "UHeldItemComponent.h"
@@ -2170,7 +2171,7 @@ void ASkillCreatorCharacter::HandleSpellInput()
 void ASkillCreatorCharacter::OnMine()
 {
     StutterNote::Event(TEXT("挖掘"));
-    if (bEating) return;   // 吃東西時手被占用
+    if (bEating) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "Eating", TEXT("")); return; }   // 吃東西時手被占用
     // 持有道具時，長按也是使用道具（覆寫採礦），docs/plan-item-crafting-system.md §衝突3。
     // rising-edge 防止長按期間每幀重複使用（同 bRightMouseWasPressed 同款防重複機制）。
     if (InventoryComp)
@@ -2179,15 +2180,16 @@ void ASkillCreatorCharacter::OnMine()
         if (!Active.IsEmpty() && FItemRegistry::Get(Active.ItemId).bIsConsumable)
         {
             if (!bMineWasPressed) { bMineWasPressed = true; UseConsumable(); }
+            SC_DECISION_CHANGE(MineDecision, "OnMine", false, "HoldingConsumable", TEXT("物品=%d"), (int32)Active.ItemId);
             return;
         }
     }
 
-    if (!CachedVoxelWorld) { CancelMining(); CancelCollect(); return; }
+    if (!CachedVoxelWorld) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "NoVoxelWorld", TEXT("")); CancelMining(); CancelCollect(); return; }
     FTileWorld3D* TW = CachedVoxelWorld->GetTileWorld();
-    if (!TW) { CancelMining(); CancelCollect(); return; }
+    if (!TW) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "NoTileWorld", TEXT("")); CancelMining(); CancelCollect(); return; }
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) { CancelMining(); CancelCollect(); return; }
+    if (!PC) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "NoController", TEXT("")); CancelMining(); CancelCollect(); return; }
 
     // W-D：採集分流 — 在 tile raycast 之前先找最近的 ICollectible Entity
     // （範圍 = WorldScale::MiningRangeTiles tiles 球形 overlap；Entity 優先於 tile）
@@ -2282,13 +2284,14 @@ void ASkillCreatorCharacter::OnMine()
     // Godot Main.cs:1012 Raycast 最遠 50 game-units；UE5 tile 換算後應至少到 MiningRangeTiles。
     // 舊值 10.f tiles = 62.5cm，遠小於 MiningRangeTiles(192 tiles=12m)，玩家完全採不到任何方塊。
     FRaycastResult3D Hit = TW->Raycast(TileStart, VoxDir, static_cast<float>(WorldScale::MiningRangeTiles));
-    if (!Hit.bHit) { CancelMining(); return; }
+    if (!Hit.bHit) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "RayMiss", TEXT("射程格=%d 起點=(%.1f,%.1f,%.1f) 方向=(%.2f,%.2f,%.2f)"), (int32)WorldScale::MiningRangeTiles, TileStart.X, TileStart.Y, TileStart.Z, VoxDir.X, VoxDir.Y, VoxDir.Z); CancelMining(); return; }
 
     // 採掘距離限制（Godot PlayerController.cs:42 MiningRange => BodyH * 6f）
     const FGridPos PlayerPos = GetPosition();
     const FGridPos TargetPos(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     if (PlayerPos.EuclideanDistance(TargetPos) > static_cast<float>(WorldScale::MiningRangeTiles))
     {
+        SC_DECISION_CHANGE(MineDecision, "OnMine", false, "OutOfRange", TEXT("距離格=%.1f 上限=%d"), PlayerPos.EuclideanDistance(TargetPos), (int32)WorldScale::MiningRangeTiles);
         CancelMining();
         return;
     }
@@ -2304,6 +2307,7 @@ void ASkillCreatorCharacter::OnMine()
                 TW->SetTile(Hit.HitCell.X + Off.X, Hit.HitCell.Y + Off.Y, Hit.HitCell.Z + Off.Z,
                             HUD->ActivePaintMaterial);
         }
+        SC_DECISION_CHANGE(MineDecision, "OnMine", false, "DebugPaintMode", TEXT(""));
         return;
     }
 
@@ -2312,10 +2316,18 @@ void ASkillCreatorCharacter::OnMine()
     // 範圍內只要有一格採集力不夠（鎬力／斧力／鑽力），整個形狀變紅、不能採掘。進度 0～1，放開就歸零（OnMineReleased）。
     const EMaterialType TargetMat = TW->GetTile(Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
     const FMaterialData& MatData  = FMaterialRegistry::Get(TargetMat);
-    if (!MatData.bIsMineable) { CancelMining(); return; }
+    if (!MatData.bIsMineable) { SC_DECISION_CHANGE(MineDecision, "OnMine", false, "NotMineable", TEXT("材質=%s 格=(%d,%d,%d)"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z); CancelMining(); return; }
 
     MiningAdapter::FMineEval Ev;
-    if (!EvaluateMineAt(Hit.HitCell, Ev) || Ev.R.bBlocked) { CancelMining(); return; }
+    {
+        const bool bEvalOk = EvaluateMineAt(Hit.HitCell, Ev);
+        if (!bEvalOk || Ev.R.bBlocked)
+        {
+            SC_DECISION_CHANGE(MineDecision, "OnMine", false, bEvalOk ? "ToolTooWeakOrBlocked" : "EvaluateFailed", TEXT("材質=%s 格=(%d,%d,%d)"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z);
+            CancelMining(); return;
+        }
+    }
+    SC_DECISION_CHANGE(MineDecision, "OnMine", true, "Mining", TEXT("材質=%s 格=(%d,%d,%d) 進度=%.2f"), *UEnum::GetValueAsString(TargetMat), Hit.HitCell.X, Hit.HitCell.Y, Hit.HitCell.Z, MiningProgress);
 
     // 換目標、換工具、改形狀或大小 → 重置進度
     int32 MineShapeKey = 0;

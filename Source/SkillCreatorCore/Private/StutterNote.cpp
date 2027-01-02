@@ -3,6 +3,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/ScopeLock.h"
 #include "Misc/CoreMisc.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -40,7 +41,7 @@ namespace StutterNote
             SinceLast = GLastMilestone > 0.0 ? Now - GLastMilestone : 0.0;
             GLastMilestone = Now;
         }
-        UE_LOG(LogTemp, Log, TEXT("[LoadTimeline] %s｜距進入世界=%.2fs 距上一個里程碑=%.2fs 程式已執行=%.1fs｜階段=%s"),
+        SC_DIAG(LoadTimeline, Info, TEXT("%s｜距進入世界=%.2fs 距上一個里程碑=%.2fs 程式已執行=%.1fs｜階段=%s"),
             Name, SinceEnter, SinceLast, Now - GStartTime, PhaseName(GetPhase()));
     }
 

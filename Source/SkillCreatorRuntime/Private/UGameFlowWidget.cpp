@@ -39,6 +39,7 @@
 #include "Components/ScaleBox.h"
 #include "UiButtonFx.h"
 #include "Components/ButtonSlot.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -676,9 +677,9 @@ UWidget* UGameFlowWidget::BuildTitleScreen()
     return DecorateScreen(WidgetTree, this, Bg, FTitleDecor(), DriftLayers);
 }
 
-void UGameFlowWidget::OnTitleSettingsClicked() { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 遊戲設定（內容尚未實作）")); }
-void UGameFlowWidget::OnTitleTutorialClicked() { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 遊戲教學（內容尚未實作）")); }
-void UGameFlowWidget::OnTitleArenaClicked()    { UE_LOG(LogTemp, Log, TEXT("[GameFlow] 技能競技（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleSettingsClicked() { SC_DIAG(GameFlow, Info, TEXT("遊戲設定（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleTutorialClicked() { SC_DIAG(GameFlow, Info, TEXT("遊戲教學（內容尚未實作）")); }
+void UGameFlowWidget::OnTitleArenaClicked()    { SC_DIAG(GameFlow, Info, TEXT("技能競技（內容尚未實作）")); }
 void UGameFlowWidget::OnTitleQuitClicked()
 {
     UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);   // 直接關閉遊戲
@@ -1351,7 +1352,7 @@ void UGameFlowWidget::EnterWorld(const FString& WorldId)
                 const int32 F = ++(*Frames);
                 UWorld* W = WeakWorld.Get();
                 AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
-                if (F % 60 == 0) UE_LOG(LogTemp, Log, TEXT("[GrandTransDiag] 等世界 ready：commit 後 %d 幀 世界物件=%d 腳下地形就緒=%d"), F, VW ? 1 : 0, (VW && VW->IsTerrainReady()) ? 1 : 0);
+                if (F % 60 == 0) SC_DIAG(GrandTransDiag, Info, TEXT("等世界 ready：commit 後 %d 幀 世界物件=%d 腳下地形就緒=%d"), F, VW ? 1 : 0, (VW && VW->IsTerrainReady()) ? 1 : 0);
                 if (!VW) return F >= 300;   // 開局後找不到世界物件：不無限鎖住畫面
                 return F >= 5 && VW->IsTerrainReady();
             });

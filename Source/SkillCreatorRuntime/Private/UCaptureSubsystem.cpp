@@ -215,21 +215,22 @@ void UCaptureSubsystem::Resolve(FSession& S)
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "UCritterSubsystem.h"
+#include "DiagLog.h"
 static FAutoConsoleCommandWithWorldAndArgs GCaptureDumpCmd(TEXT("Capture.Dump"), TEXT("列出眷屬空間（總數、容量、各分類數量）"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
     {
         ASkillCreatorCharacter* P = W ? Cast<ASkillCreatorCharacter>(UGameplayStatics::GetPlayerPawn(W, 0)) : nullptr;
-        if (!P) { UE_LOG(LogTemp, Log, TEXT("[Capture] 找不到玩家")); return; }
+        if (!P) { SC_DIAG(Capture, Info, TEXT("找不到玩家")); return; }
         const Companion::FSpace& S = P->CompanionSpace;
-        UE_LOG(LogTemp, Log, TEXT("[Capture] 眷屬空間 %d／%d　NPC %d　獸 %d　小生物 %d"), S.Count(), S.Capacity, S.CountOf("npc"), S.CountOf("beast"), S.CountOf("critter"));
+        SC_DIAG(Capture, Info, TEXT("眷屬空間 %d／%d　NPC %d　獸 %d　小生物 %d"), S.Count(), S.Capacity, S.CountOf("npc"), S.CountOf("beast"), S.CountOf("critter"));
         for (const Companion::FRecord* R : S.Filter())
-            UE_LOG(LogTemp, Log, TEXT("[Capture]  %s　%s　%s　%s　HP %.0f／%.0f"), UTF8_TO_TCHAR(R->Category.c_str()), UTF8_TO_TCHAR(R->DisplayName.c_str()), UTF8_TO_TCHAR(R->SpeciesId.c_str()), UTF8_TO_TCHAR(R->TierId.c_str()), R->Hp, R->MaxHp);
+            SC_DIAG(Capture, Info, TEXT(" %s　%s　%s　%s　HP %.0f／%.0f"), UTF8_TO_TCHAR(R->Category.c_str()), UTF8_TO_TCHAR(R->DisplayName.c_str()), UTF8_TO_TCHAR(R->SpeciesId.c_str()), UTF8_TO_TCHAR(R->TierId.c_str()), R->Hp, R->MaxHp);
     }));
 static FAutoConsoleCommandWithWorldAndArgs GCaptureCritterCmd(TEXT("Capture.Critter"), TEXT("在玩家前方 3 格生一隻小生物：Capture.Critter <Id，例 critter_rabbit>"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
     {
         const APawn* P = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
         UCritterSubsystem* CS = W ? W->GetSubsystem<UCritterSubsystem>() : nullptr;
-        if (!P || !CS || Args.Num() < 1) { UE_LOG(LogTemp, Log, TEXT("[Capture] 用法：Capture.Critter <Id>")); return; }
+        if (!P || !CS || Args.Num() < 1) { SC_DIAG(Capture, Info, TEXT("用法：Capture.Critter <Id>")); return; }
         CS->SpawnAt(FName(*Args[0]), P->GetActorLocation() + P->GetActorForwardVector() * WorldScale::GeCm(3.f));
     }));

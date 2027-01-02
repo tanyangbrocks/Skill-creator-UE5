@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "ManaSlot.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -69,7 +70,7 @@ void SpellBaseline::Run(ASkillCreatorCharacter* Player)
     TWeakObjectPtr<ASkillCreatorCharacter> WeakP(Player);
     TSharedRef<FTimerHandle> Handle = MakeShared<FTimerHandle>();
 
-    UE_LOG(LogTemp, Log, TEXT("[SpellBaseline] begin cases=%d level=%d pos=%s"), Cases->Num(), Player->Level, *Player->GetPosition().ToString());
+    SC_DIAG(SpellBaseline, Info, TEXT("begin cases=%d level=%d pos=%s"), Cases->Num(), Player->Level, *Player->GetPosition().ToString());
 
     // 每 3 秒一個案例（跨過 TryCast 的冷卻與投射物飛行時間）；案例結束 1.5 秒後再量一次血量變化
     W->GetTimerManager().SetTimer(*Handle, FTimerDelegate::CreateLambda([Cases, Index, WeakP, W, Handle]()
@@ -77,7 +78,7 @@ void SpellBaseline::Run(ASkillCreatorCharacter* Player)
         ASkillCreatorCharacter* P = WeakP.Get();
         if (!P || *Index >= Cases->Num())
         {
-            UE_LOG(LogTemp, Log, TEXT("[SpellBaseline] end"));
+            SC_DIAG(SpellBaseline, Info, TEXT("end"));
             W->GetTimerManager().ClearTimer(*Handle);
             return;
         }
@@ -88,7 +89,7 @@ void SpellBaseline::Run(ASkillCreatorCharacter* Player)
         const float MpBefore = MpOf(P, C.WatchMana), Mp2Before = MpOf(P, TEXT("wu_dao"));
         const float HpBefore = Tgt ? Tgt->GetHp() : -1.f;
         const bool bCast = P->SpellCasterComp->TryCast(Spell, TArray<FInstruction>());
-        UE_LOG(LogTemp, Log, TEXT("[SpellBaseline] case=%s cast=%d cost=%.2f ap=%d mp(%s)Δ=%.2f mp(wu_dao)Δ=%.2f targetHpBefore=%.1f"),
+        SC_DIAG(SpellBaseline, Info, TEXT("case=%s cast=%d cost=%.2f ap=%d mp(%s)Δ=%.2f mp(wu_dao)Δ=%.2f targetHpBefore=%.1f"),
             *C.Name, bCast ? 1 : 0, FAbilityPointCalculator::CalculateMpCost(Spell), FAbilityPointCalculator::CalculateTotalCost(Spell),
             *C.WatchMana.ToString(), MpOf(P, C.WatchMana) - MpBefore, MpOf(P, TEXT("wu_dao")) - Mp2Before, HpBefore);
 
@@ -99,7 +100,7 @@ void SpellBaseline::Run(ASkillCreatorCharacter* Player)
         {
             ASkillCreatorCharacter* PP = WP.Get();
             ICombatant* T = PP ? NearestHostile(PP) : nullptr;
-            UE_LOG(LogTemp, Log, TEXT("[SpellBaseline] case=%s after targetHp=%.1f hpDelta=%.1f"), *Name, T ? T->GetHp() : -1.f, (T && HpBefore >= 0.f) ? T->GetHp() - HpBefore : 0.f);
+            SC_DIAG(SpellBaseline, Info, TEXT("case=%s after targetHp=%.1f hpDelta=%.1f"), *Name, T ? T->GetHp() : -1.f, (T && HpBefore >= 0.f) ? T->GetHp() - HpBefore : 0.f);
         }), 1.5f, false);
     }), 3.f, true, 0.1f);
 }

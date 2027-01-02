@@ -15,6 +15,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+#include "DiagLog.h"
 
 using namespace RealtimeMesh;
 
@@ -152,7 +153,7 @@ FRealtimeMeshStreamSet FFarTerrainMesher::BuildPatch(int32 Seed, int32 WorldHeig
                 int32 Shown = 0;
                 for (const TPair<uint8, int32>& KV : MatHist) { if (Shown++ >= 3) break; Mats += FString::Printf(TEXT(" %d×%d"), (int32)KV.Key, KV.Value); }
                 const float G = (float)WorldScale::GrainCurrent;
-                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 輪廓 補丁(%d,%d) 結構=%s 來源=%s 中心=(%d,%d,%d)tile 半徑=%d tile(%.1f格) 半高=%d tile(%.1f格) A↔B比對(格=%d 一邊有一邊沒有=%d 高度不同=%d 最大差=%d tile 材質不同=%d) 覆蓋格=%d 無實體=%d 頂高=%d~%d tile 頂材質(材質×格數)=%s 下沉=%d 耗時=%.1fms"),
+                SC_DIAG(FarDiag, Info, TEXT("輪廓 補丁(%d,%d) 結構=%s 來源=%s 中心=(%d,%d,%d)tile 半徑=%d tile(%.1f格) 半高=%d tile(%.1f格) A↔B比對(格=%d 一邊有一邊沒有=%d 高度不同=%d 最大差=%d tile 材質不同=%d) 覆蓋格=%d 無實體=%d 頂高=%d~%d tile 頂材質(材質×格數)=%s 下沉=%d 耗時=%.1fms"),
                     PX, PZ, *P.StructureId.ToString(), Shape.IsValid() ? TEXT("精確快取") : TEXT("模板取樣"),
                     P.Center.X, P.Center.Y, P.Center.Z, P.Radius, P.Radius / G, P.HalfHeight, P.HalfHeight / G,
                     CmpCells, CmpOnlyOne, CmpHeightDiff, CmpMaxDiff, CmpMatDiff, Covered, NoSolid, Covered ? MinTop : 0, Covered ? MaxTop : 0, *Mats, DropTiles, (FPlatformTime::Seconds() - T0) * 1000.0);

@@ -12,6 +12,7 @@
 #include "TileWorld3D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "DiagLog.h"
 
 UZoneSubsystem* UZoneSubsystem::Get(const UObject* WorldContext)
 {
@@ -31,14 +32,14 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
         if (Zones[i].Key != Key) continue;
         if (Cfg.Life == EZoneLife::Toggle)
         {
-            UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域被解除（開關）"), *Spell->Name);
+            SC_DIAG(Zone, Info, TEXT("「%s」的領域被解除（開關）"), *Spell->Name);
             Zones.RemoveAt(i);
         }
         else
         {
             Zones[i].State.Remaining = Cfg.Seconds;   // 刷新壽命，不疊第二個
             Zones[i].Center = Center;
-            UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域刷新壽命"), *Spell->Name);
+            SC_DIAG(Zone, Info, TEXT("「%s」的領域刷新壽命"), *Spell->Name);
         }
         return;
     }
@@ -65,7 +66,7 @@ void UZoneSubsystem::SpawnOrToggle(USpellCaster* Caster, TSharedPtr<FSpellArray>
         if (AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(FxW))
             if (FTileWorld3D* TW = VW->GetTileWorld())
                 UEffectPlayer::PlayAt(FxW, FName(EffectId::Domain), WorldScale::TileToWorld(Center.X, Center.Y, Center.Z, TW->Height), FMath::Max(0.25f, Cfg.RadiusUnits / 8.f));
-    UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」生成領域：半徑 %.0f 格、定義「%s」、%s；目前共 %d 個"), *Spell->Name, Cfg.RadiusUnits, *Define.ToString(),
+    SC_DIAG(Zone, Info, TEXT("「%s」生成領域：半徑 %.0f 格、定義「%s」、%s；目前共 %d 個"), *Spell->Name, Cfg.RadiusUnits, *Define.ToString(),
            Cfg.Life == EZoneLife::Timed ? TEXT("限時") : Cfg.Life == EZoneLife::Toggle ? TEXT("開關") : TEXT("扣 MP 維持"), Zones.Num());
 }
 
@@ -80,7 +81,7 @@ int32 UZoneSubsystem::DispelAt(const ICombatant& Caster, int32 MyManaPrio)
         const float Dx = float(P.X - Zones[i].Center.X), Dz = float(P.Z - Zones[i].Center.Z);
         if (Dx * Dx + Dz * Dz <= R * R && FManaPriority::AtLeast(MyManaPrio, Zones[i].ManaPrio))
         {
-            UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域被解除"), Zones[i].Spell.IsValid() ? *Zones[i].Spell->Name : TEXT("?"));
+            SC_DIAG(Zone, Info, TEXT("「%s」的領域被解除"), Zones[i].Spell.IsValid() ? *Zones[i].Spell->Name : TEXT("?"));
             Zones.RemoveAt(i); ++N;
         }
     }
@@ -262,7 +263,7 @@ void UZoneSubsystem::Tick(float DeltaTime)
                 Z.UpkeepAccum -= 1.f;
                 if (!Caster->PayZoneUpkeep(Z.State.Config.MpPerSecond))
                 {
-                    UE_LOG(LogTemp, Log, TEXT("[Zone] 「%s」的領域沒有 MP 維持，消失"), Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"));
+                    SC_DIAG(Zone, Info, TEXT("「%s」的領域沒有 MP 維持，消失"), Z.Spell.IsValid() ? *Z.Spell->Name : TEXT("?"));
                     Z.State.Remaining = 0.f; Z.State.Config.Life = EZoneLife::Timed;   // 下面的壽命檢查會收掉
                     break;
                 }

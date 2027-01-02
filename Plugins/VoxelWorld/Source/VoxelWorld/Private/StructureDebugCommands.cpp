@@ -23,12 +23,13 @@
 #include "BiomeRegistry.h"
 #include "WorldNoise.h"
 #include "WorldScale.h"
+#include "DiagLog.h"
 
 namespace
 {
     void Say(const FString& S, FColor C = FColor::Cyan)
     {
-        UE_LOG(LogTemp, Display, TEXT("[Structure] %s"), *S);
+        SC_DIAG(Structure, Info, TEXT("%s"), *S);
         if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 12.f, C, S);
     }
 

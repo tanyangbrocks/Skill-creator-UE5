@@ -20,6 +20,7 @@
 #include "UObject/UObjectArray.h"
 #include "RHI.h"
 #include "RHIGlobals.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -50,7 +51,7 @@ namespace
                 {
                     if (Samples > 0)
                     {
-                        UE_LOG(LogTemp, Warning, TEXT("[StallDiag] 凍結結束：遊戲執行緒約 %.2f 秒沒有完成一幀（共抓 %d 次堆疊）"), Gap + (Now - StallStart > Gap ? (Now - StallStart - Gap) : 0.0), Samples);
+                        SC_DIAG(StallDiag, Warn, TEXT("凍結結束：遊戲執行緒約 %.2f 秒沒有完成一幀（共抓 %d 次堆疊）"), Gap + (Now - StallStart > Gap ? (Now - StallStart - Gap) : 0.0), Samples);
                         Samples = 0;
                     }
                     continue;
@@ -70,18 +71,18 @@ namespace
         {
             uint64 Frames[48] = {};
             const uint32 Depth = FPlatformStackWalk::CaptureThreadStackBackTrace(GameThreadId, Frames, UE_ARRAY_COUNT(Frames));
-            UE_LOG(LogTemp, Warning, TEXT("[StallDiag] 遊戲執行緒已 %.2f 秒沒有完成一幀（第 %d 次取樣，堆疊深度 %u）"), Gap, Sample, Depth);
+            SC_DIAG(StallDiag, Warn, TEXT("遊戲執行緒已 %.2f 秒沒有完成一幀（第 %d 次取樣，堆疊深度 %u）"), Gap, Sample, Depth);
             for (uint32 i = 0; i < Depth && i < 40; ++i)
             {
                 FProgramCounterSymbolInfo Info;
                 FPlatformStackWalk::ProgramCounterToSymbolInfo(Frames[i], Info);
                 if (Info.FunctionName[0] != 0)
                 {
-                    UE_LOG(LogTemp, Warning, TEXT("[StallDiag]   #%u %hs  (%hs:%u)  [%hs] 0x%llx"), i, Info.FunctionName, Info.Filename, Info.LineNumber, Info.ModuleName, (unsigned long long)Frames[i]);
+                    SC_DIAG(StallDiag, Warn, TEXT("  #%u %hs  (%hs:%u)  [%hs] 0x%llx"), i, Info.FunctionName, Info.Filename, Info.LineNumber, Info.ModuleName, (unsigned long long)Frames[i]);
                 }
                 else
                 {
-                    UE_LOG(LogTemp, Warning, TEXT("[StallDiag]   #%u (無符號) [%hs] 0x%llx"), i, Info.ModuleName, (unsigned long long)Frames[i]);
+                    SC_DIAG(StallDiag, Warn, TEXT("  #%u (無符號) [%hs] 0x%llx"), i, Info.ModuleName, (unsigned long long)Frames[i]);
                 }
             }
         }
@@ -109,7 +110,7 @@ void StartStallWatchdog()
             GSysDiagAcc = 0.0;
             const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
             const FCPUTime Cpu = FPlatformTime::GetCPUTime();
-            UE_LOG(LogTemp, Log, TEXT("[SysDiag] CPU 本程式=%.0f%% 全機=%.0f%%｜可用實體=%.0fMB 本程式實體=%.0fMB 虛擬=%.0fMB｜GPU=%s｜RHI=%s"),
+            SC_DIAG(SysDiag, Info, TEXT("CPU 本程式=%.0f%% 全機=%.0f%%｜可用實體=%.0fMB 本程式實體=%.0fMB 虛擬=%.0fMB｜GPU=%s｜RHI=%s"),
                 Cpu.CPUTimePct, Cpu.CPUTimePctRelative,
                 Mem.AvailablePhysical / (1024.0 * 1024.0), Mem.UsedPhysical / (1024.0 * 1024.0), Mem.UsedVirtual / (1024.0 * 1024.0),
                 *GRHIAdapterName, GDynamicRHI ? GDynamicRHI->GetName() : TEXT("?"));
@@ -122,9 +123,9 @@ void StartStallWatchdog()
     {
         const double Ms = (FPlatformTime::Seconds() - GGcStart) * 1000.0;
         if (GGcStart > 0.0 && Ms > GcWarnMs)
-            UE_LOG(LogTemp, Warning, TEXT("[GcDiag] 垃圾回收 %.0f ms｜物件總數=%d"), Ms, GUObjectArray.GetObjectArrayNumMinusAvailable());
+            SC_DIAG(GcDiag, Warn, TEXT("垃圾回收 %.0f ms｜物件總數=%d"), Ms, GUObjectArray.GetObjectArrayNumMinusAvailable());
     });
-    UE_LOG(LogTemp, Log, TEXT("[StallDiag] 凍結監看已啟動（門檻 %.1f 秒、遊戲執行緒 id=%llu）"), StallSec, (unsigned long long)GGameThreadId);
+    SC_DIAG(StallDiag, Info, TEXT("凍結監看已啟動（門檻 %.1f 秒、遊戲執行緒 id=%llu）"), StallSec, (unsigned long long)GGameThreadId);
 }
 
 void StopStallWatchdog()

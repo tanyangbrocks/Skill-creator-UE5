@@ -6,6 +6,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/AppStyle.h"
 #include "HAL/IConsoleManager.h"
+#include "DiagLog.h"
 
 static TAutoConsoleVariable<int32> CVarSkillTransEnabled(TEXT("ui.SkillTransition.Enabled"), 1, TEXT("技能面板進出場動畫總開關（0＝只做 150ms 透明度切換）"));
 
@@ -35,7 +36,7 @@ void UStyleASkillTransitionWidget::NativeOnInitialized()
     Init(BrMembrane, TexMembrane, FVector2D(1536, 1024)); Init(BrRidge, TexRidge, FVector2D(1536, 512));
     Init(BrInk, TexInk, FVector2D(1024, 342)); Init(BrRing, TexRing, FVector2D(600, 600)); Init(BrInterior, TexInterior, FVector2D(600, 600));
     bAssetsOk = TexMembrane && TexRidge && TexInk && TexRing && TexInterior;
-    UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 初始化：膜=%d 亮脊=%d 收筆=%d 環=%d 內球=%d → 可播完整動畫=%d"),
+    SC_DIAG(SkillTransDiag, Info, TEXT("初始化：膜=%d 亮脊=%d 收筆=%d 環=%d 內球=%d → 可播完整動畫=%d"),
         TexMembrane ? 1 : 0, TexRidge ? 1 : 0, TexInk ? 1 : 0, TexRing ? 1 : 0, TexInterior ? 1 : 0, bAssetsOk ? 1 : 0);
 }
 
@@ -84,7 +85,7 @@ void UStyleASkillTransitionWidget::Play(EMode Mode, UWidget* Dest, UWidget* Old,
         SetAnchorsInViewport(FAnchors(0.f, 0.f, 1.f, 1.f));
     }
     SetVisibility(ESlateVisibility::Visible);
-    UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 開始：%s 降級純淡入淡出=%d 有圓球座標=%d 舊頁=%d 新面板=%d 資源齊=%d 總開關=%d"),
+    SC_DIAG(SkillTransDiag, Info, TEXT("開始：%s 降級純淡入淡出=%d 有圓球座標=%d 舊頁=%d 新面板=%d 資源齊=%d 總開關=%d"),
         Mode == EMode::Enter ? TEXT("進入") : TEXT("退出"), bFadeOnly ? 1 : 0, bHasOrigin ? 1 : 0, Old ? 1 : 0, Dest ? 1 : 0, bAssetsOk ? 1 : 0, CVarSkillTransEnabled.GetValueOnGameThread());
 }
 
@@ -96,7 +97,7 @@ void UStyleASkillTransitionWidget::FinishNow()
     if (UWidget* D = DestW.Get()) D->SetRenderOpacity(CurMode == EMode::Enter ? 1.f : 0.f);
     if (UWidget* O = OldW.Get()) O->SetRenderOpacity(1.f);
     RemoveFromParent();
-    UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 結束：%s 已播 %.0fms"), CurMode == EMode::Enter ? TEXT("進入") : TEXT("退出"), TimeMs);
+    SC_DIAG(SkillTransDiag, Info, TEXT("結束：%s 已播 %.0fms"), CurMode == EMode::Enter ? TEXT("進入") : TEXT("退出"), TimeMs);
     DestW.Reset(); OldW.Reset();
     TFunction<void()> Cb = MoveTemp(Finished);
     Finished = nullptr;
@@ -121,7 +122,7 @@ void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
             const FVector2f Loc = G.AbsoluteToLocal(FVector2f(PendingOriginAbs));
             FVector2f D = (Loc - LocOff) / LocScale;
             const bool bInBand = D.X >= 0.08f * StDW && D.X <= 0.35f * StDW && D.Y >= 0.25f * StDH && D.Y <= 0.75f * StDH;
-            UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 圓球座標：螢幕絕對=(%.0f,%.0f) 設計=(%.0f,%.0f) 安全帶內=%d → %s"),
+            SC_DIAG(SkillTransDiag, Info, TEXT("圓球座標：螢幕絕對=(%.0f,%.0f) 設計=(%.0f,%.0f) 安全帶內=%d → %s"),
                 PendingOriginAbs.X, PendingOriginAbs.Y, D.X, D.Y, bInBand ? 1 : 0, bInBand ? TEXT("用圓球位置") : TEXT("超出安全帶，改用固定入口（80ms 引導光絲未做）"));
             Origin = bInBand ? D : StDefaultOrigin;
         }
@@ -138,7 +139,7 @@ void UStyleASkillTransitionWidget::NativeTick(const FGeometry& G, float Dt)
     if (!bLoggedFirst)
     {
         bLoggedFirst = true;
-        UE_LOG(LogTemp, Log, TEXT("[SkillTransDiag] 首幀：視窗=(%.0f,%.0f) 縮放=%.3f 偏移=(%.0f,%.0f) 入口=(%.0f,%.0f) 節點回流資料=%d條%s"),
+        SC_DIAG(SkillTransDiag, Info, TEXT("首幀：視窗=(%.0f,%.0f) 縮放=%.3f 偏移=(%.0f,%.0f) 入口=(%.0f,%.0f) 節點回流資料=%d條%s"),
             Sz.X, Sz.Y, LocScale, LocOff.X, LocOff.Y, Origin.X, Origin.Y, FlowPathsDesign.Num(), FlowPathsDesign.Num() == 0 ? TEXT("（用 fallback 弧線）") : TEXT(""));
     }
 }

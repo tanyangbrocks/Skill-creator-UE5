@@ -11,6 +11,7 @@
 #include "Engine/Texture2D.h"
 #include "UObject/Class.h"
 #include "UObject/StrongObjectPtr.h"
+#include "DiagLog.h"
 
 // 加工選單圖示：先查素材登記表，再退回慣例路徑 /Game/Icons/ICO_{名稱}；結果快取（含「查不到」）。
 // 2026-12-27：先前加工卡片只畫黃色純色塊。查法與背包、熱鍵欄相同（那兩處各有一份私有函式）。
@@ -56,7 +57,7 @@ void UCraftingCardWidget::Setup(EItemId InItemId, TFunction<void(EItemId)> InOnC
     ItemId    = InItemId;
     OnClicked = MoveTemp(InOnClicked);
     ApplyCraftIcon(IconImage, InItemId);
-    UE_LOG(LogTemp, Log, TEXT("[CraftIconDiag] 加工卡片 item=%d 圖示=%s"), (int32)InItemId, CraftIconFor(InItemId) ? TEXT("有") : TEXT("無（黃點佔位）"));
+    SC_DIAG(CraftIconDiag, Info, TEXT("加工卡片 item=%d 圖示=%s"), (int32)InItemId, CraftIconFor(InItemId) ? TEXT("有") : TEXT("無（黃點佔位）"));
 }
 
 void UCraftingCardWidget::NativeOnInitialized()

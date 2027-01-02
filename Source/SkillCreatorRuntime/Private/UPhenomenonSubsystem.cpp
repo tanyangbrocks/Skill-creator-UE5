@@ -20,6 +20,7 @@
 #include "EngineUtils.h"
 #include "DrawDebugHelpers.h"
 #include "MaterialRegistry.h"
+#include "DiagLog.h"
 
 using namespace Phenomenon;
 
@@ -78,7 +79,7 @@ void UPhenomenonSubsystem::Trigger(FName Id, FGridPos Center, const TArray<ESkil
     const FPhenomenonDef* D = FindDef(Id);
     if (!D)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[Phenomenon] 找不到現象 Id：%s"), *Id.ToString());
+        SC_DIAG(Phenomenon, Warn, TEXT("找不到現象 Id：%s"), *Id.ToString());
         return;
     }
     switch (D->Kind)

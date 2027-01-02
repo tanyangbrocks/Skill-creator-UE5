@@ -36,6 +36,7 @@
 #include "Engine/Texture2D.h"
 #include "UMapComponent.h"
 #include "UiStyleAssets.h"
+#include "DiagLog.h"
 
 // ── Static layout helper ──────────────────────────────────────────────────
 
@@ -504,10 +505,10 @@ void UPlayerHUDWidget::BuildSurvivalBars(UCanvasPanel* Root)
                 SurvivalValLabels.Add(Nm);
             }
             bSurvivalMaterial = true;
-            UE_LOG(LogTemp, Log, TEXT("[SurvivalUI] 已用 B 風格框與動態材質建立生存條（框 %.0f×%.0f px）"), DispW, DispH);
+            SC_DIAG(SurvivalUI, Info, TEXT("已用 B 風格框與動態材質建立生存條（框 %.0f×%.0f px）"), DispW, DispH);
             return;
         }
-        UE_LOG(LogTemp, Warning, TEXT("[SurvivalUI] 框貼圖或材質載入失敗（框=%d 填充材質=%d 溫度材質=%d），退回舊版純色條"),
+        SC_DIAG(SurvivalUI, Warn, TEXT("框貼圖或材質載入失敗（框=%d 填充材質=%d 溫度材質=%d），退回舊版純色條"),
                FrameTex ? 1 : 0, FillMat ? 1 : 0, TempMat ? 1 : 0);
     }
 

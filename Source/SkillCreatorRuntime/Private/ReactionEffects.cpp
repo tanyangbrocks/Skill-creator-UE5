@@ -20,6 +20,7 @@
 #include "UDecorationSubsystem.h"
 #include "Phenomenon.h"
 #include "Engine/World.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -798,7 +799,7 @@ bool FReactionEffects::Trigger(const FString& ReactionName, AActor* Owner, IComb
     C.Dir = C.Dir.GetSafeNormal();
     if (C.Dir.IsNearlyZero()) C.Dir = FVector2D(1.0, 0.0);
 
-    UE_LOG(LogTemp, Log, TEXT("[Reaction] %s @ (%d,%d,%d)"), *ReactionName, C.P.X, C.P.Y, C.P.Z);
+    SC_DIAG(Reaction, Info, TEXT("%s @ (%d,%d,%d)"), *ReactionName, C.P.X, C.P.Y, C.P.Z);
     (*Fn)(C);
     return true;
 }

@@ -1,6 +1,7 @@
 #include "UChainSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "WorldScale.h"
+#include "DiagLog.h"
 
 UChainSubsystem* UChainSubsystem::Get(const UObject* WorldContext)
 {
@@ -42,7 +43,7 @@ int32 UChainSubsystem::Declare(AActor* Owner, FChainLayer Layer)
     if (Id == INDEX_NONE) return INDEX_NONE;
     if (!bWasOpen) Participants.Reset();
     Participants.Add(Owner);
-    UE_LOG(LogTemp, Log, TEXT("[Chain] %s 宣告：堆疊 %d 層，窗口剩 %.2f 秒"), *GetNameSafe(Owner), Stack.Depth(), Stack.WindowRemaining());
+    SC_DIAG(Chain, Info, TEXT("%s 宣告：堆疊 %d 層，窗口剩 %.2f 秒"), *GetNameSafe(Owner), Stack.Depth(), Stack.WindowRemaining());
     return Id;
 }
 
@@ -57,5 +58,5 @@ void UChainSubsystem::Tick(float DeltaTime)
     if (!Stack.IsOpen()) return;
     const int32 Before = Stack.Depth();
     Stack.Tick(DeltaTime);
-    if (!Stack.IsOpen() && Before > 0) UE_LOG(LogTemp, Log, TEXT("[Chain] 窗口到期，%d 層已結算（由頂端往底部）"), Before);
+    if (!Stack.IsOpen() && Before > 0) SC_DIAG(Chain, Info, TEXT("窗口到期，%d 層已結算（由頂端往底部）"), Before);
 }

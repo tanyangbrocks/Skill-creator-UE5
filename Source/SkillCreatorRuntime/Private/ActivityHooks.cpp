@@ -14,6 +14,7 @@
 #include "Containers/Ticker.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/FileManager.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -212,7 +213,7 @@ static FAutoConsoleCommand GActivityLogCmd(TEXT("Activity.Log"), TEXT("活動紀
     {
         const bool bNew = Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !ActivityHooks::IsHistoryEnabled();
         ActivityHooks::SetHistoryEnabled(bNew);
-        UE_LOG(LogTemp, Log, TEXT("[Activity] 活動紀錄 %s"), bNew ? TEXT("開") : TEXT("關"));
+        SC_DIAG(Activity, Info, TEXT("活動紀錄 %s"), bNew ? TEXT("開") : TEXT("關"));
     }));
 
 static FAutoConsoleCommand GActivityRadiusCmd(TEXT("Activity.Radius"), TEXT("記錄範圍（格）：Activity.Radius 40；0＝不限"),
@@ -220,7 +221,7 @@ static FAutoConsoleCommand GActivityRadiusCmd(TEXT("Activity.Radius"), TEXT("記
     {
         Activity::FSettings& S = Activity::FEntityActionLog::Get().Settings;
         if (Args.Num() > 0) S.RecordRadiusCm = FMath::Max(0.f, FCString::Atof(*Args[0])) * 100.f;   // 1 格＝1 m＝100 cm（與 Grain 無關）
-        UE_LOG(LogTemp, Log, TEXT("[Activity] 記錄範圍 %.0f 格、活動紀錄上限 %d 筆（不限時間）、短窗 %.1f 秒、上限 %d 筆、節流 %.2f 秒"),
+        SC_DIAG(Activity, Info, TEXT("記錄範圍 %.0f 格、活動紀錄上限 %d 筆（不限時間）、短窗 %.1f 秒、上限 %d 筆、節流 %.2f 秒"),
             S.RecordRadiusCm / 100.f, S.MaxHistoryEvents, S.ShortWindowSeconds, S.MaxEvents, S.ThrottleSeconds);
     }));
 
@@ -229,10 +230,10 @@ static FAutoConsoleCommand GActivityDumpCmd(TEXT("Activity.Dump"), TEXT("列出�
     {
         const Activity::FEntityActionLog& L = Activity::FEntityActionLog::Get();
         const int32 N = Args.Num() > 0 ? FMath::Max(1, FCString::Atoi(*Args[0])) : 30;
-        UE_LOG(LogTemp, Log, TEXT("[Activity] 活動紀錄=%s，目前共 %d 筆（關閉時只留最近 %.1f 秒）"),
+        SC_DIAG(Activity, Info, TEXT("活動紀錄=%s，目前共 %d 筆（關閉時只留最近 %.1f 秒）"),
             ActivityHooks::IsHistoryEnabled() ? TEXT("開") : TEXT("關"), L.Num(), L.Settings.ShortWindowSeconds);
         for (const Activity::FEvent& E : L.Recent(N))
-            UE_LOG(LogTemp, Log, TEXT("[Activity]  t=%.2f 實體=%u 動作=%s 類別=%s 對象=%u 參數=%s 位置=(%.0f,%.0f,%.0f) 「%s」"),
+            SC_DIAG(Activity, Info, TEXT(" t=%.2f 實體=%u 動作=%s 類別=%s 對象=%u 參數=%s 位置=(%.0f,%.0f,%.0f) 「%s」"),
                 E.Time, E.EntityKey, *E.Action.ToString(), *E.Category.ToString(), E.TargetKey, *E.Param.ToString(),
                 E.Location.X, E.Location.Y, E.Location.Z, *Activity::Describe(E));
     }));
@@ -242,7 +243,7 @@ static FAutoConsoleCommand GActivityFileCmd(TEXT("Activity.FileLog"), TEXT("同�
     {
         const bool bNew = Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !ActivityHooks::IsFileLogEnabled();
         ActivityHooks::SetFileLogEnabled(bNew);
-        UE_LOG(LogTemp, Log, TEXT("[Activity] 寫入檔案 %s；目前檔案：%s"), bNew ? TEXT("開") : TEXT("關"), *ActivityHooks::CurrentLogFile());
+        SC_DIAG(Activity, Info, TEXT("寫入檔案 %s；目前檔案：%s"), bNew ? TEXT("開") : TEXT("關"), *ActivityHooks::CurrentLogFile());
     }));
 
 static FAutoConsoleCommand GActivityMaxCmd(TEXT("Activity.MaxEvents"), TEXT("活動紀錄記憶體上限（筆）：Activity.MaxEvents 20000"),
@@ -250,5 +251,5 @@ static FAutoConsoleCommand GActivityMaxCmd(TEXT("Activity.MaxEvents"), TEXT("活
     {
         Activity::FSettings& S = Activity::FEntityActionLog::Get().Settings;
         if (Args.Num() > 0) S.MaxHistoryEvents = FMath::Clamp(FCString::Atoi(*Args[0]), 100, 1000000);
-        UE_LOG(LogTemp, Log, TEXT("[Activity] 活動紀錄上限 %d 筆（約 %.1f MB）"), S.MaxHistoryEvents, S.MaxHistoryEvents * 0.0002f);
+        SC_DIAG(Activity, Info, TEXT("活動紀錄上限 %d 筆（約 %.1f MB）"), S.MaxHistoryEvents, S.MaxHistoryEvents * 0.0002f);
     }));

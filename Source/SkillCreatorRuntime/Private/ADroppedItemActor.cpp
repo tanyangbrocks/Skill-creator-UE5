@@ -9,6 +9,7 @@
 #include "UGameAssetRegistry.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/Class.h"
+#include "DiagLog.h"
 
 ADroppedItemActor::ADroppedItemActor()
 {
@@ -37,7 +38,7 @@ void ADroppedItemActor::Init(EItemId InId, int32 InCount)
         MeshComp->SetRelativeScale3D(FVector(Base * DropScaleVsPhysical));
     }
     // 2026-12-27 診斷（我們這邊加的）：記下掉落物用了哪個網格，方便對照「世界裡看不見」
-    UE_LOG(LogTemp, Log, TEXT("[DropDiag] 掉落物 item=%d ×%d 位置=(%.0f,%.0f,%.0f)公分 網格=%s 基本形狀=%d"),
+    SC_DIAG(DropDiag, Info, TEXT("掉落物 item=%d ×%d 位置=(%.0f,%.0f,%.0f)公分 網格=%s 基本形狀=%d"),
         (int32)InId, Count, GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z,
         Mesh ? *Mesh->GetName() : TEXT("無"), bBasicShape ? 1 : 0);
 }

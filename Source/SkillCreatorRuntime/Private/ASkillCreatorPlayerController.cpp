@@ -49,6 +49,7 @@
 #include "ActivityHooks.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
+#include "DiagLog.h"
 
 // 新版技能面板（SkillEditorUI）開關：1＝用新面板（預設），0＝退回舊版積木編輯器
 static TAutoConsoleVariable<int32> CVarUseNewSkillPanel(
@@ -443,7 +444,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         TWeakObjectPtr<ASkillCreatorPlayerController> WeakThis(this);
         TWeakObjectPtr<ASkillCreatorCharacter> WeakChar(Char);
 
-        UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板請求：槽位=%d 模組已載入=%d 玩家等級=%d 目前槽位 名稱=「%s」插槽數=%d 有節點圖=%d 有積木樹=%d(根節點數=%d) 版面檔長=%d MP上限=%d"),
+        SC_DIAG(SkEdHost, Info, TEXT("開面板請求：槽位=%d 模組已載入=%d 玩家等級=%d 目前槽位 名稱=「%s」插槽數=%d 有節點圖=%d 有積木樹=%d(根節點數=%d) 版面檔長=%d MP上限=%d"),
             NSlot + 1, FModuleManager::Get().IsModuleLoaded("SkillEditorUI") ? 1 : 0, Char->Level, *NLoadout.Slots[NSlot].Name, NLoadout.Slots[NSlot].Slots.Num(),
             NLoadout.Slots[NSlot].HasGraphDoc() ? 1 : 0, NLoadout.Slots[NSlot].Blocks.IsValid() ? 1 : 0,
             NLoadout.Slots[NSlot].Blocks.IsValid() ? NLoadout.Slots[NSlot].Blocks->Num() : 0, NLoadout.Slots[NSlot].GraphLayoutJson.Len(), FSpellArray::MaxManaTypes);
@@ -460,7 +461,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             FSpellArray& Spell = L.Slots[NSlot];
 
             const int32 OldBlocks = Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0;
-            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 儲存回呼：槽位=%d 名稱=「%s」圖節點=%d 內容筆數=%d 版面檔長=%d 舊積木根節點=%d 插槽數=%d"),
+            SC_DIAG(SkEdHost, Info, TEXT("儲存回呼：槽位=%d 名稱=「%s」圖節點=%d 內容筆數=%d 版面檔長=%d 舊積木根節點=%d 插槽數=%d"),
                 NSlot + 1, *Name, G.Nodes.Num(), C.Num(), Layout.Len(), OldBlocks, Spell.Slots.Num());
             Spell.Name = Name;
             Spell.GraphDocJson = FSpellSaveSystem::SaveGraphDocToString(FSpellGraphDocSaveData::FromParts(G, C));
@@ -472,13 +473,13 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             {
                 Spell.SetBlocks(MoveTemp(Low.Blocks));
                 FSpellSlotSync::SyncSlotsFromBlocksDeep(Spell);   // 重建插槽與刻印（含結構圖騰裡的動作與緊接動作後的修飾刻印）
-                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
+                SC_DIAG(SkEdHost, Info, TEXT("槽位 %d「%s」已存：圖已存，積木樹已降階（根節點 %d→%d；可施放）；Spell.IsValid()=%d 插槽數=%d 圖JSON長=%d"),
                     NSlot + 1, *Name, OldBlocks, Spell.Blocks.IsValid() ? Spell.Blocks->Num() : 0, Spell.IsValid() ? 1 : 0, Spell.Slots.Num(), Spell.GraphDocJson.Len());
             }
             else
             {
-                int32 Errs = 0; for (const FGraphIssue& I : Low.Issues) if (I.Severity == EGraphIssueSeverity::Error) { ++Errs; UE_LOG(LogTemp, Warning, TEXT("[SkEdHost]   降階問題 節點%d：%s"), I.NodeId, *I.Message); }
-                UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 槽位 %d「%s」已存圖，但降階%s（問題 %d 項）：此技能暫不能施放，舊積木樹保留不動"),
+                int32 Errs = 0; for (const FGraphIssue& I : Low.Issues) if (I.Severity == EGraphIssueSeverity::Error) { ++Errs; SC_DIAG(SkEdHost, Warn, TEXT("  降階問題 節點%d：%s"), I.NodeId, *I.Message); }
+                SC_DIAG(SkEdHost, Warn, TEXT("槽位 %d「%s」已存圖，但降階%s（問題 %d 項）：此技能暫不能施放，舊積木樹保留不動"),
                     NSlot + 1, *Name, Low.Blocks.Num() == 0 ? TEXT("沒有輸出積木") : TEXT("有不支援的組合"), Errs);
             }
             return true;
@@ -488,7 +489,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         {
             // 技能面板 BGM：離開時由音樂導演還原成當下該播的（可能是 T 面板曲，或草原白天／夜晚／地下）
             if (ASkillCreatorPlayerController* PCm = WeakThis.Get()) UMusicDirectorSubsystem::PanelOff(PCm, FName("SkillEditor"), 2.f);
-            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板已關閉，恢復輸入模式與玩家面板"));
+            SC_DIAG(SkEdHost, Info, TEXT("面板已關閉，恢復輸入模式與玩家面板"));
             FSkEdHost::OnBeforeClose().Unbind();
             if (ASkillCreatorPlayerController* PC = WeakThis.Get()) PC->OnBlockEditorClosed();
         });
@@ -501,7 +502,7 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         if (Cur.HasGraphDoc() && FSpellSaveSystem::LoadGraphDocFromString(Cur.GraphDocJson, Doc) && FSpellGraphDocSaveData::ToParts(Doc, LG, LC, &Err))
         {
             Panel = USkEdPanelWidget::OpenWith(GetWorld(), LG, LC, Cur.Name, Cur.GraphLayoutJson);
-            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 載入既有節點圖「%s」"), NSlot + 1, *Cur.Name);
+            SC_DIAG(SkEdHost, Info, TEXT("槽位 %d 載入既有節點圖「%s」"), NSlot + 1, *Cur.Name);
         }
         else if (Cur.Blocks.IsValid() && !Cur.Blocks->IsEmpty())
         {
@@ -509,11 +510,11 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             if (R.bComplete && R.PointsMatch())
             {
                 Panel = USkEdPanelWidget::OpenWith(GetWorld(), R.Graph, R.Contents, Cur.Name, FString());
-                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 舊技能「%s」已遷移成節點圖並開啟"), NSlot + 1, *Cur.Name);
+                SC_DIAG(SkEdHost, Info, TEXT("槽位 %d 舊技能「%s」已遷移成節點圖並開啟"), NSlot + 1, *Cur.Name);
             }
             else
             {
-                UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 槽位 %d 舊技能「%s」遷移不完整（%s），改開空白新技能；舊技能保留不動（存檔會覆蓋積木樹，請留意）\n%s"),
+                SC_DIAG(SkEdHost, Warn, TEXT("槽位 %d 舊技能「%s」遷移不完整（%s），改開空白新技能；舊技能保留不動（存檔會覆蓋積木樹，請留意）\n%s"),
                     NSlot + 1, *Cur.Name, !R.bComplete ? TEXT("有內容尚無法遷移") : TEXT("能力點對不上"), *FSpellMigrator::FormatReport(Cur.Name, R));
                 Panel = USkEdPanelWidget::Open(GetWorld());
             }
@@ -521,9 +522,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
         else
         {
             Panel = USkEdPanelWidget::Open(GetWorld());
-            UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 槽位 %d 是空的，開空白新技能"), NSlot + 1);
+            SC_DIAG(SkEdHost, Info, TEXT("槽位 %d 是空的，開空白新技能"), NSlot + 1);
         }
-        UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
+        SC_DIAG(SkEdHost, Info, TEXT("面板開啟結果：Panel=%s"), Panel ? *Panel->GetName() : TEXT("失敗(nullptr)"));
         if (Panel)
         {
             // 技能面板 BGM（Music.SkillEditor，先播開場再接循環）：疊在 T 面板曲之上，關閉時由音樂導演還原
@@ -541,9 +542,9 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WP, WeakThis](float) -> bool
             {
                 UUserWidget* W = WP.Get(); ASkillCreatorPlayerController* PC = WeakThis.Get();
-                if (!W || !PC) { UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板後 1.5 秒：面板或控制器已不存在（面板被關閉或回收）")); return false; }
+                if (!W || !PC) { SC_DIAG(SkEdHost, Info, TEXT("開面板後 1.5 秒：面板或控制器已不存在（面板被關閉或回收）")); return false; }
                 const FGeometry G = W->GetCachedGeometry();
-                UE_LOG(LogTemp, Log, TEXT("[SkEdHost] 開面板後 1.5 秒：在視埠=%d 可見度=%d 大小=(%.0f,%.0f) 絕對位置=(%.0f,%.0f) 滑鼠游標=%d 暫停=%d 鍵盤焦點=%s bBlockEditorOpen 對應輸入模式請看 InputDiag"),
+                SC_DIAG(SkEdHost, Info, TEXT("開面板後 1.5 秒：在視埠=%d 可見度=%d 大小=(%.0f,%.0f) 絕對位置=(%.0f,%.0f) 滑鼠游標=%d 暫停=%d 鍵盤焦點=%s bBlockEditorOpen 對應輸入模式請看 InputDiag"),
                     W->IsInViewport() ? 1 : 0, (int32)W->GetVisibility(), G.GetLocalSize().X, G.GetLocalSize().Y, G.GetAbsolutePosition().X, G.GetAbsolutePosition().Y,
                     PC->bShowMouseCursor ? 1 : 0, PC->IsPaused() ? 1 : 0,
                     FSlateApplication::IsInitialized() && FSlateApplication::Get().GetKeyboardFocusedWidget().IsValid() ? *FSlateApplication::Get().GetKeyboardFocusedWidget()->GetTypeAsString() : TEXT("無"));
@@ -553,14 +554,14 @@ void ASkillCreatorPlayerController::OpenBlockEditorForSlot(int32 SlotIndex)
             // 2027-01-02：技能面板是不透明全螢幕，背後的 3D 世界（約 2500 繪製呼叫、87 萬三角形）白白拖慢整個畫面。
             // 實測（ui40 log）開面板時動畫計時器只有 8～39 次/秒，面板的背景與外框特效就變成「幾秒才動一下」。開著時停掉世界算繪，關閉時還原。
             if (UGameViewportClient* GVC = GetWorld() ? GetWorld()->GetGameViewport() : nullptr) GVC->bDisableWorldRendering = true;
-            UE_LOG(LogTemp, Log, TEXT("[PanelAnimDiag] 技能面板開啟：已停用世界算繪"));
+            SC_DIAG(PanelAnimDiag, Info, TEXT("技能面板開啟：已停用世界算繪"));
             FInputModeUIOnly UISettings;
             UISettings.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
             SetInputMode(UISettings);
             SetShowMouseCursor(true);
             return;
         }
-        UE_LOG(LogTemp, Warning, TEXT("[SkEdHost] 新面板開啟失敗，退回舊版積木編輯器"));
+        SC_DIAG(SkEdHost, Warn, TEXT("新面板開啟失敗，退回舊版積木編輯器"));
     }
 
     if (!BlockEditorWidget)
@@ -662,7 +663,7 @@ void ASkillCreatorPlayerController::OnPickupOrPanel()
 
 void ASkillCreatorPlayerController::OnOpenSpellGroupPanel()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenSpellGroupPanel 被觸發（鍵盤事件有到玩家控制器）"));
+    SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenSpellGroupPanel 被觸發（鍵盤事件有到玩家控制器）"));
     // 對應 Godot Main.cs:1430：!_editorOpen 才允許開技能組面板
     if (bBlockEditorOpen) return;
     if (ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>())
@@ -685,7 +686,7 @@ void ASkillCreatorPlayerController::OnBlockEditorSave(const FString& SpellName, 
 
 void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenPlayerPanel 被觸發（鍵盤事件有到玩家控制器）"));
+    SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenPlayerPanel 被觸發（鍵盤事件有到玩家控制器）"));
     ASkillCreatorHUD* HUD = GetHUD<ASkillCreatorHUD>();
     if (!HUD || !HUD->PlayerPanel) return;
 
@@ -729,13 +730,13 @@ void ASkillCreatorPlayerController::OnOpenPlayerPanel()
 
 void ASkillCreatorPlayerController::OnOpenInventoryAndEquipment()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenInventoryAndEquipment 被觸發（鍵盤事件有到玩家控制器）"));
+    SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenInventoryAndEquipment 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleInventoryAndEquipment();
 }
 
 void ASkillCreatorPlayerController::OnOpenShapeMenu()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 控制器 OnOpenShapeMenu 被觸發（鍵盤事件有到玩家控制器）"));
+    SC_DIAG(PanelDiag, Info, TEXT("控制器 OnOpenShapeMenu 被觸發（鍵盤事件有到玩家控制器）"));
     if (auto* H = GetHUD<ASkillCreatorHUD>()) H->ToggleShapeMenu();
 }
 

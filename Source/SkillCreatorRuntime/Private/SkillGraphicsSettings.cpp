@@ -4,6 +4,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -188,7 +189,7 @@ void FSkillGraphics::Apply(const FState& S)
         if (!O || !*O->CVar) continue;
         const float OnV = (S.Preset == Low && O->LowOnVal >= 0.f) ? O->LowOnVal : O->OnVal;
         SetCV(O->CVar, P.Value ? OnV : O->OffVal);
-        UE_LOG(LogTemp, Log, TEXT("[GfxAdv] 覆寫 %s（%s）＝%s → %s=%.0f"), O->Id, O->Label, P.Value ? TEXT("開") : TEXT("關"), O->CVar, P.Value ? OnV : O->OffVal);
+        SC_DIAG(GfxAdv, Info, TEXT("覆寫 %s（%s）＝%s → %s=%.0f"), O->Id, O->Label, P.Value ? TEXT("開") : TEXT("關"), O->CVar, P.Value ? OnV : O->OffVal);
     }
     {
         auto Cv = [](const TCHAR* N) -> FString
@@ -196,12 +197,12 @@ void FSkillGraphics::Apply(const FState& S)
             IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N);
             return C ? C->GetString() : FString(TEXT("不存在"));
         };
-        UE_LOG(LogTemp, Log, TEXT("[RenderCVars] 實際值：MotionBlurQuality=%s TranslucencyLightingVolume=%s AmbientOcclusionLevels=%s EarlyZPass=%s DepthOfFieldQuality=%s LightShaftQuality=%s SSR.Quality=%s BloomQuality=%s ShadowQuality=%s CSM.MaxCascades=%s ScreenPercentage=%s AntiAliasingMethod=%s Substrate=%s"),
+        SC_DIAG(RenderCVars, Info, TEXT("實際值：MotionBlurQuality=%s TranslucencyLightingVolume=%s AmbientOcclusionLevels=%s EarlyZPass=%s DepthOfFieldQuality=%s LightShaftQuality=%s SSR.Quality=%s BloomQuality=%s ShadowQuality=%s CSM.MaxCascades=%s ScreenPercentage=%s AntiAliasingMethod=%s Substrate=%s"),
             *Cv(TEXT("r.MotionBlurQuality")), *Cv(TEXT("r.TranslucencyLightingVolume")), *Cv(TEXT("r.AmbientOcclusionLevels")), *Cv(TEXT("r.EarlyZPass")), *Cv(TEXT("r.DepthOfFieldQuality")),
             *Cv(TEXT("r.LightShaftQuality")), *Cv(TEXT("r.SSR.Quality")), *Cv(TEXT("r.BloomQuality")), *Cv(TEXT("r.ShadowQuality")), *Cv(TEXT("r.Shadow.CSM.MaxCascades")),
             *Cv(TEXT("r.ScreenPercentage")), *Cv(TEXT("r.AntiAliasingMethod")), *Cv(TEXT("r.Substrate")));
     }
-    UE_LOG(LogTemp, Log, TEXT("[GfxSettings] 套用：預設檔=%d 算繪解析度=%.0f%% TSR=%d 陰影=%d 體積雲=%d 遠景=%.0f格"), S.Preset, S.RenderScale * 100.f, (int32)S.bTSR, (int32)S.bShadows, (int32)S.bClouds, S.FarUnits);
+    SC_DIAG(GfxSettings, Info, TEXT("套用：預設檔=%d 算繪解析度=%.0f%% TSR=%d 陰影=%d 體積雲=%d 遠景=%.0f格"), S.Preset, S.RenderScale * 100.f, (int32)S.bTSR, (int32)S.bShadows, (int32)S.bClouds, S.FarUnits);
 }
 
 bool FSkillGraphics::IsWeakGpu(FString* OutName)
@@ -222,7 +223,7 @@ void FSkillGraphics::ApplyAtStartup()
     {
         const FState S = PresetState(bWeak ? Low : High);
         Save(S);
-        UE_LOG(LogTemp, Log, TEXT("[GfxSettings] 第一次啟動：顯示卡=「%s」→ %s，已存檔"), *Gpu, bWeak ? TEXT("弱顯示卡，套用「低」畫質") : TEXT("套用「高」畫質"));
+        SC_DIAG(GfxSettings, Info, TEXT("第一次啟動：顯示卡=「%s」→ %s，已存檔"), *Gpu, bWeak ? TEXT("弱顯示卡，套用「低」畫質") : TEXT("套用「高」畫質"));
     }
     Apply(Load());
 }

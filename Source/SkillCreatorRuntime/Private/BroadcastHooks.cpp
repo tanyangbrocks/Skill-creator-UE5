@@ -3,6 +3,7 @@
 #include "ActivityHooks.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -17,7 +18,7 @@ bool BroadcastHooks::Send(const UObject* WorldContext, FName Id, const TMap<FStr
     UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
     if (!W) return false;
     const Broadcast::FMessageDef* Def = Broadcast::Find(ToUtf8(Id.ToString()));
-    if (!Def) { UE_LOG(LogTemp, Warning, TEXT("[Broadcast] 找不到訊息 Id：%s"), *Id.ToString()); return false; }
+    if (!Def) { SC_DIAG(Broadcast, Warn, TEXT("找不到訊息 Id：%s"), *Id.ToString()); return false; }
     const double Now = W->GetTimeSeconds();
     if (!GCooldown.Allow(Def->Id, Now, Def->Cooldown)) return false;
 

@@ -1,5 +1,6 @@
 #include "USoundRegistry.h"
 #include "UObject/UObjectGlobals.h"
+#include "DiagLog.h"
 
 const USoundRegistry* USoundRegistry::Get()
 {
@@ -16,7 +17,7 @@ const USoundRegistry* USoundRegistry::Get()
         }
         else
         {
-            UE_LOG(LogTemp, Warning, TEXT("[Audio] 找不到 %s，音訊全部靜音（跑 scripts/make_sound_registry.py 建立）"), DefaultPath());
+            SC_DIAG(Audio, Warn, TEXT("找不到 %s，音訊全部靜音（跑 scripts/make_sound_registry.py 建立）"), DefaultPath());
         }
     }
     return Cached.Get();

@@ -5,6 +5,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rendering/DrawElements.h"
 #include "HAL/IConsoleManager.h"
+#include "DiagLog.h"
 
 // 開關與參數（主控台變數，改了立即生效）
 static TAutoConsoleVariable<int32> CVarClickFXReduced(TEXT("ui.ClickFX.Reduced"), 0, TEXT("點擊特效低動態：只顯示淡核（0 關 1 開）"));
@@ -88,7 +89,7 @@ void UStyleAClickFXWidget::NativeOnInitialized()
                 ++MidOk;
             }
     }
-    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 初始化：彩色貼圖 %d/%d、遮罩 %d/%d %d/%d %d/%d、筆絲材質=%d、MID=%d/%d"),
+    SC_DIAG(ClickFXDiag, Info, TEXT("初始化：彩色貼圖 %d/%d、遮罩 %d/%d %d/%d %d/%d、筆絲材質=%d、MID=%d/%d"),
         Loaded, NArt, MaskTex[0] ? 1 : 0, 1, MaskTex[1] ? 1 : 0, 1, MaskTex[2] ? 1 : 0, 1, InkMat ? 1 : 0, MidOk, ClickFX::EventPoolCap * InkCount);
 }
 
@@ -116,7 +117,7 @@ void UStyleAClickFXWidget::SpawnAtScreen(const FVector2D& ScreenPos)
     E.Serial = SerialCounter++;
     E.Slot = SlotIdx;
     Events.Add(E);
-    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 觸發：螢幕座標=(%.0f,%.0f) 變化=%d 槽=%d 池=%d"), ScreenPos.X, ScreenPos.Y, E.Variant, SlotIdx, Events.Num());
+    SC_DIAG(ClickFXDiag, Info, TEXT("觸發：螢幕座標=(%.0f,%.0f) 變化=%d 槽=%d 池=%d"), ScreenPos.X, ScreenPos.Y, E.Variant, SlotIdx, Events.Num());
 }
 
 void UStyleAClickFXWidget::ClearAll()
@@ -129,7 +130,7 @@ void UStyleAClickFXWidget::LogOnce(const FGeometry& G)
     if (bLogged) return;
     bLogged = true;
     const FVector2f Sz = G.GetLocalSize();
-    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] widget 啟用：區域大小=(%.0f,%.0f) 絕對縮放=%.3f 前景跨度=%.0f 低動態=%d"),
+    SC_DIAG(ClickFXDiag, Info, TEXT("widget 啟用：區域大小=(%.0f,%.0f) 絕對縮放=%.3f 前景跨度=%.0f 低動態=%d"),
         Sz.X, Sz.Y, G.GetAccumulatedLayoutTransform().GetScale(), CVarClickFXSize.GetValueOnGameThread(), CVarClickFXReduced.GetValueOnGameThread());
 }
 
@@ -147,7 +148,7 @@ void UStyleAClickFXWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
         if (!E.bLocal)
         {
             const FVector2f Local = MyGeometry.AbsoluteToLocal(E.Pos);
-            UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 座標換算：螢幕(%.0f,%.0f) → 區域(%.1f,%.1f)；區域大小=(%.0f,%.0f)"), E.Pos.X, E.Pos.Y, Local.X, Local.Y, MyGeometry.GetLocalSize().X, MyGeometry.GetLocalSize().Y);
+            SC_DIAG(ClickFXDiag, Info, TEXT("座標換算：螢幕(%.0f,%.0f) → 區域(%.1f,%.1f)；區域大小=(%.0f,%.0f)"), E.Pos.X, E.Pos.Y, Local.X, Local.Y, MyGeometry.GetLocalSize().X, MyGeometry.GetLocalSize().Y);
             E.Pos = Local; E.bLocal = true;
         }
     Layers.SetNum(Events.Num());
@@ -159,7 +160,7 @@ void UStyleAClickFXWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
     if (LastLoggedEvents != Events.Num())
     {
         LastLoggedEvents = Events.Num();
-        UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 活動事件數=%d"), Events.Num());
+        SC_DIAG(ClickFXDiag, Info, TEXT("活動事件數=%d"), Events.Num());
     }
 }
 

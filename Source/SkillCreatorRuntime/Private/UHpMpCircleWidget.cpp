@@ -5,6 +5,7 @@
 #include "Rendering/SlateLayoutTransform.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "DiagLog.h"
 
 void UHpMpCircleWidget::NativeOnInitialized()
 {
@@ -20,14 +21,14 @@ void UHpMpCircleWidget::NativeOnInitialized()
         UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, Path);
         if (!Mat)
         {
-            UE_LOG(LogTemp, Warning, TEXT("[HpMpUI] 載入材質失敗：%s（沿用程式繪製）"), Path);
+            SC_DIAG(HpMpUI, Warn, TEXT("載入材質失敗：%s（沿用程式繪製）"), Path);
             return;
         }
         OutMID = UMaterialInstanceDynamic::Create(Mat, this);
         OutBrush.DrawAs = ESlateBrushDrawType::Image;
         OutBrush.SetResourceObject(OutMID);
         OutBrush.ImageSize = FVector2D(128.0, 128.0);
-        UE_LOG(LogTemp, Log, TEXT("[HpMpUI] 已載入材質：%s"), Path);
+        SC_DIAG(HpMpUI, Info, TEXT("已載入材質：%s"), Path);
     };
     MakeMat(TEXT("/Game/VFX/M_UI_HpBlood.M_UI_HpBlood"), BloodMID, BloodBrush);
     MakeMat(TEXT("/Game/VFX/M_UI_MpArc.M_UI_MpArc"), MpArcMID, MpArcBrush);

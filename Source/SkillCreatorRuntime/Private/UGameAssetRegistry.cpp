@@ -5,6 +5,7 @@
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
+#include "DiagLog.h"
 
 const UGameAssetRegistry* UGameAssetRegistry::Get()
 {
@@ -21,7 +22,7 @@ const UGameAssetRegistry* UGameAssetRegistry::Get()
         }
         else
         {
-            UE_LOG(LogTemp, Warning, TEXT("[GameAssetRegistry] 找不到 %s，改用慣例路徑（跑 scripts/make_game_asset_registry.py 建立）"), DefaultPath());
+            SC_DIAG(GameAssetRegistry, Warn, TEXT("找不到 %s，改用慣例路徑（跑 scripts/make_game_asset_registry.py 建立）"), DefaultPath());
         }
     }
     return Cached.Get();

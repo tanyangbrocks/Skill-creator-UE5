@@ -1,4 +1,5 @@
 #include "UChantInputWidget.h"
+#include "DiagLog.h"
 #include "UiAnimator.h"
 #include "SkillChant.h"
 #include "USpeechSubsystem.h"
@@ -58,7 +59,7 @@ public:
         if (Now - LastLog >= 0.5 && (bAll || HoldStart >= 0.0))
         {
             LastLog = Now;
-            UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 長按偵測：全部按住=%d 已按住=%.2f秒 門檻=%.1f 前景視窗=%d 事件記錄的按下鍵數=%d"),
+            SC_DIAG(ChantDiag, Info, TEXT("長按偵測：全部按住=%d 已按住=%.2f秒 門檻=%.1f 前景視窗=%d 事件記錄的按下鍵數=%d"),
                    bAll ? 1 : 0, HoldStart >= 0.0 ? Now - HoldStart : 0.0, Threshold, bForeground ? 1 : 0, Down.Num());
         }
         if (!bAll) { HoldStart = -1.0; return; }
@@ -66,7 +67,7 @@ public:
         if (Now - HoldStart >= Threshold)
         {
             bFired = true;
-            UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 長按達標，取消詠唱（按住 %.2f 秒）"), Now - HoldStart);
+            SC_DIAG(ChantDiag, Info, TEXT("長按達標，取消詠唱（按住 %.2f 秒）"), Now - HoldStart);
             if (OnLongPress) OnLongPress();
         }
     }
@@ -104,7 +105,7 @@ UChantInputWidget* UChantInputWidget::OpenTyped(APlayerController* PC, const FSt
     PC->SetInputMode(Mode);
     W->Edit->SetKeyboardFocus();
     W->bWantFocus = true;
-    UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 開啟輸入詠唱視窗：取消鍵數=%d 咒語長度=%d 游標=%d 輸入框已有焦點=%d"),
+    SC_DIAG(ChantDiag, Info, TEXT("開啟輸入詠唱視窗：取消鍵數=%d 咒語長度=%d 游標=%d 輸入框已有焦點=%d"),
            CancelKeys.Num(), Target.Len(), PC->bShowMouseCursor ? 1 : 0, W->Edit->HasKeyboardFocus() ? 1 : 0);
 
     if (CancelKeys.Num() > 0 && FSlateApplication::IsInitialized())
@@ -224,14 +225,14 @@ void UChantInputWidget::NativeTick(const FGeometry& Geo, float Delta)
     {
         if (Edit->HasKeyboardFocus())
         {
-            if (!bFocusLogged) { bFocusLogged = true; UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 輸入框已取得鍵盤焦點（重試 %d 次）"), FocusTries); }
+            if (!bFocusLogged) { bFocusLogged = true; SC_DIAG(ChantDiag, Info, TEXT("輸入框已取得鍵盤焦點（重試 %d 次）"), FocusTries); }
         }
         else
         {
             ++FocusTries;
             Edit->SetKeyboardFocus();
             if (FocusTries == 30 || FocusTries == 120)
-                UE_LOG(LogTemp, Warning, TEXT("[ChantDiag] 輸入框仍沒有鍵盤焦點（已重試 %d 次）：目前焦點控制項=%s"), FocusTries,
+                SC_DIAG(ChantDiag, Warn, TEXT("輸入框仍沒有鍵盤焦點（已重試 %d 次）：目前焦點控制項=%s"), FocusTries,
                        FSlateApplication::IsInitialized() && FSlateApplication::Get().GetKeyboardFocusedWidget().IsValid()
                            ? *FSlateApplication::Get().GetKeyboardFocusedWidget()->GetTypeAsString() : TEXT("無"));
         }

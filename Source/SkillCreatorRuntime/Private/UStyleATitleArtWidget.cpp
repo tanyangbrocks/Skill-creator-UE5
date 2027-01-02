@@ -11,6 +11,7 @@ namespace
     struct FTitleLayerDef { const TCHAR* Key; float L, T, W, H, AnchorX, AnchorY; int32 Z; float UvL, UvT, UvW, UvH; const TCHAR* Id; };
     const FTitleLayerDef kLayers[] = {
 #include "TitleArtLayers.inc"
+#include "DiagLog.h"
     };
 
     float Smooth(float A, float B, float X) { const float T = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return T * T * (3.f - 2.f * T); }
@@ -55,7 +56,7 @@ void UStyleATitleArtWidget::NativeOnInitialized()
         FLayerRt R; R.Img = Img; R.Id = D.Id; R.Base = FVector2D(D.L, D.T); R.Index = Idx++;
         Layers.Add(R);
     }
-    UE_LOG(LogTemp, Log, TEXT("[TitleDiag] 標題美術建立：%d 個圖層"), Layers.Num());
+    SC_DIAG(TitleDiag, Info, TEXT("標題美術建立：%d 個圖層"), Layers.Num());
 }
 
 void UStyleATitleArtWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -110,6 +111,6 @@ void UStyleATitleArtWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
     if (!bLogged && t > 3.f)
     {
         bLogged = true;
-        UE_LOG(LogTemp, Log, TEXT("[TitleDiag] 標題美術已播放 %.1f 秒，圖層 %d"), t, Layers.Num());
+        SC_DIAG(TitleDiag, Info, TEXT("標題美術已播放 %.1f 秒，圖層 %d"), t, Layers.Num());
     }
 }

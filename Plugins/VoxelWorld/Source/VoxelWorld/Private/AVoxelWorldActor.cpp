@@ -59,6 +59,7 @@
 #include "Mesh/RealtimeMeshPolyGroupUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "DiagLog.h"
 
 // ============================================================
 // 構造
@@ -232,7 +233,7 @@ static void BenchMakeInvincible(APawn* Pawn)
         const float Cur = P->GetPropertyValue_InContainer(Pawn);
         if (Cur < 1.0e6f) P->SetPropertyValue_InContainer(Pawn, 1.0e9f);
     }
-    else { static bool bWarned = false; if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Warning, TEXT("[Bench] 找不到 CurrentHp，玩家可能摔死（類別 %s）"), *Pawn->GetClass()->GetName()); } }
+    else { static bool bWarned = false; if (!bWarned) { bWarned = true; SC_DIAG(Bench, Warn, TEXT("找不到 CurrentHp，玩家可能摔死（類別 %s）"), *Pawn->GetClass()->GetName()); } }
 }
 // 診斷開關（命令列參數，2026-12-26 查「打包版載入後 GPU 滿載卡住」用，一次打包可分次測）：
 //   -NoLayerCull 關閉地下隱藏　-NoLightGate 發光格光源全亮（舊行為）　-NoEvict 不清遠處網格　-HideTerrain 啟動就隱藏地形　-LodOn 開遠景分級
@@ -269,7 +270,7 @@ void AVoxelWorldActor::BeginPlay()
             for (TActorIterator<ALandscapeProxy> It(A->GetWorld()); It; ++It)
                 if (!It->IsHidden() || (It->GetActorEnableCollision() && !FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")))) { It->SetActorHiddenInGame(true); if (!FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision"))) It->SetActorEnableCollision(false); ++Hidden; }   // 範本 Landscape 看不見但仍有碰撞，會讓玩家站在看不見的地板上
             static bool bLogged = false;
-            if (Hidden > 0 && !bLogged) { bLogged = true; UE_LOG(LogTemp, Log, TEXT("[LandscapeHide] 暫停中也隱藏範本 Landscape：本次 %d 個"), Hidden); }
+            if (Hidden > 0 && !bLogged) { bLogged = true; SC_DIAG(LandscapeHide, Info, TEXT("暫停中也隱藏範本 Landscape：本次 %d 個"), Hidden); }
             return true;
         }), 0.5f);
     }
@@ -323,7 +324,7 @@ void AVoxelWorldActor::InitializeWorldState()
     // 關卡裡放置的 actor 可能序列化了舊的 256（Grain 16 時代的值）；世界高度現在由 WorldScale 決定
     if (WorldHeight == 256)
     {
-        UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] WorldHeight 256 → %d（Grain=%d）"), WorldScale::DefaultWorldHeight, WorldScale::GrainCurrent);
+        SC_DIAG(VoxelWorld, Info, TEXT("WorldHeight 256 → %d（Grain=%d）"), WorldScale::DefaultWorldHeight, WorldScale::GrainCurrent);
         WorldHeight = WorldScale::DefaultWorldHeight;
     }
 
@@ -337,7 +338,7 @@ void AVoxelWorldActor::InitializeWorldState()
         ? FString()
         : FPaths::ProjectSavedDir() / TEXT("Worlds") / WorldSaveDir;
 
-    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] InitializeWorldState: Seed=%d SaveDir=%s AbsDir=%s"),
+    SC_DIAG(VoxelWorld, Info, TEXT("InitializeWorldState: Seed=%d SaveDir=%s AbsDir=%s"),
         WorldSeed, *WorldSaveDir, *AbsWorldDir);
     Streaming.Init(WorldWidth, WorldHeight, WorldDepth, WorldSeed, AbsWorldDir);
 
@@ -408,7 +409,7 @@ void AVoxelWorldActor::InitializeWorldState()
                 NonOpaqueList += FString::Printf(TEXT("[%d]%s(blend=%d) "), i, *M->GetName(), (int32)M->GetBlendMode());
             }
         }
-        UE_LOG(LogTemp, Log, TEXT("[MatDiag] 材質槽=%d 退回預設材質=%d 非不透明=%d：%s"), MatCount, NullSlots, NonOpaque, *NonOpaqueList);
+        SC_DIAG(MatDiag, Info, TEXT("材質槽=%d 退回預設材質=%d 非不透明=%d：%s"), MatCount, NullSlots, NonOpaque, *NonOpaqueList);
     }
 
     // BIO-4：群系表初始化（ComputeChunkData 在 background thread 呼叫 Query()，
@@ -438,26 +439,26 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (GFlagNoOcclusion) SetCV(TEXT("r.AllowOcclusionQueries"), 0);
             if (GFlagNoShadow) { SetCV(TEXT("r.ShadowQuality"), 0); }
             // 對照實驗旗標（Insights 顯示 TSR 約 9.7ms、體積雲 2.6ms、半透明光照體積 3ms／幀）
-            if (FParse::Param(FCommandLine::Get(), TEXT("NoTSR")))      { SetCV(TEXT("r.AntiAliasingMethod"), 1); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoTSR：抗鋸齒改 FXAA")); }
-            if (FParse::Param(FCommandLine::Get(), TEXT("NoClouds")))   { SetCV(TEXT("r.VolumetricCloud"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoClouds：關體積雲")); }
-            if (FParse::Param(FCommandLine::Get(), TEXT("NoTransVol"))) { SetCV(TEXT("r.TranslucencyLightingVolume"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoTransVol：關半透明光照體積")); }
-            if (FParse::Param(FCommandLine::Get(), TEXT("NoAO")))       { SetCV(TEXT("r.AmbientOcclusionLevels"), 0); SetCV(TEXT("r.DistanceFieldAO"), 0); UE_LOG(LogTemp, Log, TEXT("[Flags] -NoAO：關環境遮蔽")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoTSR")))      { SetCV(TEXT("r.AntiAliasingMethod"), 1); SC_DIAG(Flags, Info, TEXT("-NoTSR：抗鋸齒改 FXAA")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoClouds")))   { SetCV(TEXT("r.VolumetricCloud"), 0); SC_DIAG(Flags, Info, TEXT("-NoClouds：關體積雲")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoTransVol"))) { SetCV(TEXT("r.TranslucencyLightingVolume"), 0); SC_DIAG(Flags, Info, TEXT("-NoTransVol：關半透明光照體積")); }
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoAO")))       { SetCV(TEXT("r.AmbientOcclusionLevels"), 0); SetCV(TEXT("r.DistanceFieldAO"), 0); SC_DIAG(Flags, Info, TEXT("-NoAO：關環境遮蔽")); }
             {   // 硬體與驅動資訊（換機器比較時的依據）
                 const FString Brand = FPlatformMisc::GetPrimaryGPUBrand();
                 const FGPUDriverInfo DI = FPlatformMisc::GetGPUDriverInfo(Brand);
                 const FPlatformMemoryConstants& MC = FPlatformMemory::GetConstants();
                 FString TraceArg; FParse::Value(FCommandLine::Get(), TEXT("-trace="), TraceArg);
-                UE_LOG(LogTemp, Log, TEXT("[HwDiag] 顯示卡=「%s」驅動=%s（內部 %s，日期 %s）｜RHI=%s｜CPU=%s 核心=%d 執行緒=%d｜實體記憶體=%.1fGB 頁面=%dKB｜命令列 trace=%s LandscapeCollision=%d"),
+                SC_DIAG(HwDiag, Info, TEXT("顯示卡=「%s」驅動=%s（內部 %s，日期 %s）｜RHI=%s｜CPU=%s 核心=%d 執行緒=%d｜實體記憶體=%.1fGB 頁面=%dKB｜命令列 trace=%s LandscapeCollision=%d"),
                     *DI.DeviceDescription, *DI.UserDriverVersion, *DI.InternalDriverVersion, *DI.DriverDate, GDynamicRHI ? GDynamicRHI->GetName() : TEXT("?"),
                     *FPlatformMisc::GetCPUBrand(), FPlatformMisc::NumberOfCores(), FPlatformMisc::NumberOfCoresIncludingHyperthreads(),
                     MC.TotalPhysicalGB * 1.0, int32(MC.PageSize / 1024), TraceArg.IsEmpty() ? TEXT("無") : *TraceArg, FParse::Param(FCommandLine::Get(), TEXT("LandscapeCollision")) ? 1 : 0);
                 FTextureMemoryStats TM; RHIGetTextureMemoryStats(TM);
-                UE_LOG(LogTemp, Log, TEXT("[HwDiag] 顯示記憶體：專用=%.0fMB 專用系統=%.0fMB 共用系統=%.0fMB 圖形總量=%.0fMB 貼圖池=%.0fMB"),
+                SC_DIAG(HwDiag, Info, TEXT("顯示記憶體：專用=%.0fMB 專用系統=%.0fMB 共用系統=%.0fMB 圖形總量=%.0fMB 貼圖池=%.0fMB"),
                     TM.DedicatedVideoMemory / 1048576.0, TM.DedicatedSystemMemory / 1048576.0, TM.SharedSystemMemory / 1048576.0, TM.TotalGraphicsMemory / 1048576.0, TM.TexturePoolSize / 1048576.0);
             }
             // 一次記下與效能有關的 CVar 實際值（資料與算繪對照）
             auto CVs = [](const TCHAR* N) -> FString { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) return C->GetString(); return TEXT("(無)"); };
-            UE_LOG(LogTemp, Log, TEXT("[CfgDiag2] 遮擋查詢=%s 陰影品質=%s 虛擬陰影=%s 全域光照=%s 反射=%s 抗鋸齒=%s 螢幕空間AO=%s 動態模糊=%s 景深=%s Nanite=%s HZB遮擋=%s Lumen/後處理品質=%s 視距比例=%s 材質品質=%s 貼圖池=%s 反射捕捉=%s｜旗標 NoOcclusion=%d NoShadow=%d"),
+            SC_DIAG(CfgDiag2, Info, TEXT("遮擋查詢=%s 陰影品質=%s 虛擬陰影=%s 全域光照=%s 反射=%s 抗鋸齒=%s 螢幕空間AO=%s 動態模糊=%s 景深=%s Nanite=%s HZB遮擋=%s Lumen/後處理品質=%s 視距比例=%s 材質品質=%s 貼圖池=%s 反射捕捉=%s｜旗標 NoOcclusion=%d NoShadow=%d"),
                 *CVs(TEXT("r.AllowOcclusionQueries")), *CVs(TEXT("r.ShadowQuality")), *CVs(TEXT("r.Shadow.Virtual.Enable")), *CVs(TEXT("r.DynamicGlobalIlluminationMethod")),
                 *CVs(TEXT("r.ReflectionMethod")), *CVs(TEXT("r.AntiAliasingMethod")), *CVs(TEXT("r.AmbientOcclusionLevels")), *CVs(TEXT("r.MotionBlurQuality")), *CVs(TEXT("r.DepthOfFieldQuality")),
                 *CVs(TEXT("r.Nanite")), *CVs(TEXT("r.HZBOcclusion")), *CVs(TEXT("r.PostProcessAAQuality")), *CVs(TEXT("r.ViewDistanceScale")), *CVs(TEXT("r.MaterialQualityLevel")),
@@ -465,7 +466,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         }
         if (GFlagNoLayerCull) GLayerCullMode = 0;
         if (GFlagHideTerrain && RMCComp) { RMCComp->SetVisibility(false); if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(false); }
-        UE_LOG(LogTemp, Log, TEXT("[Flags] 命令列診斷開關：NoLayerCull=%d NoLightGate=%d NoEvict=%d HideTerrain=%d LodOn=%d（命令列=%s）"),
+        SC_DIAG(Flags, Info, TEXT("命令列診斷開關：NoLayerCull=%d NoLightGate=%d NoEvict=%d HideTerrain=%d LodOn=%d（命令列=%s）"),
             GFlagNoLayerCull, GFlagNoLightGate, GFlagNoEvict, GFlagHideTerrain, GFlagLodOn, FCommandLine::Get());
     }
     Super::Tick(DeltaTime);
@@ -487,7 +488,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             const bool bNew = !RMCComp->CastShadow;
             RMCComp->SetCastShadow(bNew);
             if (RMCPassthroughComp) RMCPassthroughComp->SetCastShadow(bNew);
-            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F7 地形投射陰影=%s"), bNew ? TEXT("開") : TEXT("關"));
+            SC_DIAG(PerfToggle, Info, TEXT("F7 地形投射陰影=%s"), bNew ? TEXT("開") : TEXT("關"));
         }
         // F8：螢幕百分比 100→75→50 循環（判斷 GPU 是否被像素量拖慢）；F9：整個地形顯示／隱藏（量沒有地形時的基準影格時間）
         if (KPC->WasInputKeyJustPressed(EKeys::F8))
@@ -495,20 +496,20 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             static int32 SPIdx = 0; static const float SPs[3] = { 100.f, 75.f, 50.f };
             SPIdx = (SPIdx + 1) % 3;
             if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(SPs[SPIdx], ECVF_SetByConsole);
-            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F8 螢幕百分比=%.0f"), SPs[SPIdx]);
+            SC_DIAG(PerfToggle, Info, TEXT("F8 螢幕百分比=%.0f"), SPs[SPIdx]);
         }
         // F10：隱藏比玩家所在層深的網格（地下洞穴壁面在地表看不到，但引擎仍照畫）。0＝關、1＝隱藏深 2 層以上、2＝隱藏深 1 層以上
         if (KPC->WasInputKeyJustPressed(EKeys::F10))
         {
             GLayerCullMode = (GLayerCullMode + 1) % 2;
-            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F10 深層網格隱藏模式=%d（0 關 / 1 深≥2層 / 2 深≥1層... 見 LayerStat）"), GLayerCullMode);
+            SC_DIAG(PerfToggle, Info, TEXT("F10 深層網格隱藏模式=%d（0 關 / 1 深≥2層 / 2 深≥1層... 見 LayerStat）"), GLayerCullMode);
         }
         if (KPC->WasInputKeyJustPressed(EKeys::F9))
         {
             const bool bNew = !RMCComp->IsVisible();
             RMCComp->SetVisibility(bNew);
             if (RMCPassthroughComp) RMCPassthroughComp->SetVisibility(bNew);
-            UE_LOG(LogTemp, Log, TEXT("[PerfToggle] F9 地形顯示=%s"), bNew ? TEXT("開") : TEXT("關"));
+            SC_DIAG(PerfToggle, Info, TEXT("F9 地形顯示=%s"), bNew ? TEXT("開") : TEXT("關"));
         }
         {
             static double LastSceneDiag = 0.0;
@@ -548,12 +549,12 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     const int64* Tr = ClassTris.Find(KV.Key);
                     Out += FString::Printf(TEXT("%s×%d(三角形%lld) "), *KV.Key, KV.Value, Tr ? *Tr : 0);
                 }
-                UE_LOG(LogTemp, Log, TEXT("[SceneDiag] 可見圖元元件(前8類)：%s｜可見光源=%d 其中投影=%d"), *Out, Lights, ShadowLights);
+                SC_DIAG(SceneDiag, Info, TEXT("可見圖元元件(前8類)：%s｜可見光源=%d 其中投影=%d"), *Out, Lights, ShadowLights);
                 {
                     SmcOwner.ValueSort([](int32 A, int32 B) { return A > B; });
                     FString O2; int32 N2 = 0;
                     for (const TPair<FString, int32>& KV : SmcOwner) { if (++N2 > 6) break; O2 += FString::Printf(TEXT("%s×%d "), *KV.Key, KV.Value); }
-                    UE_LOG(LogTemp, Log, TEXT("[SceneDiag] StaticMeshComponent 依擁有者／網格（前6）：%s"), *O2);
+                    SC_DIAG(SceneDiag, Info, TEXT("StaticMeshComponent 依擁有者／網格（前6）：%s"), *O2);
                 }
             }
         }
@@ -596,7 +597,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         if (GN - LastGuardLog > 2.0)
                         {
                             LastGuardLog = GN;
-                            UE_LOG(LogTemp, Log, TEXT("[AheadGuard] 前方網格(%d,%d,%d)建構中、碰撞未開，水平速度 %.0f 壓到 700 cm/s｜位置=(%.0f,%.0f,%.0f)"), AMC.X, AMC.Y, AMC.Z, HSpeed, Loc.X, Loc.Y, Loc.Z);
+                            SC_DIAG(AheadGuard, Info, TEXT("前方網格(%d,%d,%d)建構中、碰撞未開，水平速度 %.0f 壓到 700 cm/s｜位置=(%.0f,%.0f,%.0f)"), AMC.X, AMC.Y, AMC.Z, HSpeed, Loc.X, Loc.Y, Loc.Z);
                         }
                     }
                 }
@@ -644,9 +645,9 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     const auto& P = Pools[Ds[k].Value];
                     PS += FString::Printf(TEXT("[中心(%d,%d)距%.0f 半徑%d 最深%d 水面Y%d%s] "), P.CX, P.CZ, Ds[k].Key, P.Radius, P.MaxDepth, P.WaterSurfaceY, Ds[k].Key < P.Radius ? TEXT(" ←玩家在池內") : TEXT(""));
                 }
-                UE_LOG(LogTemp, Log, TEXT("[PoolDiag] 水池總數=%d；玩家附近：%s"), Pools.Num(), *PS);
+                SC_DIAG(PoolDiag, Info, TEXT("水池總數=%d；玩家附近：%s"), Pools.Num(), *PS);
             }
-            UE_LOG(LogTemp, Log, TEXT("[SurfaceCmp] 玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
+            SC_DIAG(SurfaceCmp, Info, TEXT("玩家tile=(%d,%d) 玩家Y=%.1f｜有效%d點 平均差(資料-噪聲)=%.1f 最大差=%d 無資料%d｜%s"),
                 PTX0, PTZ0, VoxelY, N, N ? float(Diff) / N : 0.f, MaxAbs, Bad, *Out);
         }
     }
@@ -687,7 +688,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 DS ? DS->SolidTris : -1, DS ? DS->PassTris : -1, DS ? DS->MissingOwn : -1, DS ? DS->MissingNbr : -1,
                 bBuilt ? TEXT("") : (Ch == 0 ? TEXT("【無資料】") : bAir ? TEXT("【全空氣，不需網格】") : TEXT("【有資料非空氣卻沒網格＝真的缺】")));
         }
-        UE_LOG(LogTemp, Log, TEXT("[NearMesh] %s 玩家MC=(%d,%d,%d) 周圍已建=%d 其中隱藏=%d 三角形為0=%d%s"), Tag, PMC.X, PMC.Y, PMC.Z, NBuilt, NHidden, NNoTri, *Out);
+        SC_DIAG(NearMesh, Info, TEXT("%s 玩家MC=(%d,%d,%d) 周圍已建=%d 其中隱藏=%d 三角形為0=%d%s"), Tag, PMC.X, PMC.Y, PMC.Z, NBuilt, NHidden, NNoTri, *Out);
     };
     {   // 每 6 秒一次；另外把「玩家周圍 48 格內有資料但沒網格」的網格列出（含是否全空氣）
         static double LastNear = 0.0;
@@ -726,15 +727,15 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 }
                 if (NMiss <= 40) Miss += FString::Printf(TEXT("(%d,%d,%d)%s%s "), M3.X, M3.Y, M3.Z, bAir ? TEXT("空氣") : TEXT("真缺"), MCInFlight.Contains(M3) ? TEXT("(建構中)") : TEXT(""));
             }
-            UE_LOG(LogTemp, Log, TEXT("[MissingMC] 玩家周圍 48 格內有資料但沒網格=%d：全空氣=%d、真的缺=%d｜%s"), NMiss, NAir, NReal, *Miss);
-            UE_LOG(LogTemp, Log, TEXT("[MissingMC] 真缺的原因分類（全範圍／玩家±2網格內）：建構中=%d/%d 中圈LOD柱略過=%d/%d 已標髒排隊中=%d/%d 沒進隊列=%d/%d"),
+            SC_DIAG(MissingMC, Info, TEXT("玩家周圍 48 格內有資料但沒網格=%d：全空氣=%d、真的缺=%d｜%s"), NMiss, NAir, NReal, *Miss);
+            SC_DIAG(MissingMC, Info, TEXT("真缺的原因分類（全範圍／玩家±2網格內）：建構中=%d/%d 中圈LOD柱略過=%d/%d 已標髒排隊中=%d/%d 沒進隊列=%d/%d"),
                 CatN[0], CatNear[0], CatN[1], CatNear[1], CatN[2], CatNear[2], CatN[3], CatNear[3]);
             {   // [BoundsDiag]：整個地形共用一個 RMC 元件，記下它的邊界、可見性與最近一次被算繪的時間（驗證「整體被剔除／遮擋」假設）
                 auto Bd = [&](const TCHAR* Nm, URealtimeMeshComponent* C)
                 {
-                    if (!C) { UE_LOG(LogTemp, Log, TEXT("[BoundsDiag] %s 元件不存在"), Nm); return; }
+                    if (!C) { SC_DIAG(BoundsDiag, Info, TEXT("%s 元件不存在"), Nm); return; }
                     const double Ago = GetWorld()->GetTimeSeconds() - C->GetLastRenderTime();
-                    UE_LOG(LogTemp, Log, TEXT("[BoundsDiag] %s 邊界中心=(%.0f,%.0f,%.0f) 半長=(%.0f,%.0f,%.0f) 可見=%d 已註冊=%d 算繪狀態=%d 當遮擋物=%d 投影=%d 距上次被算繪=%.2fs 玩家=(%.0f,%.0f,%.0f)"),
+                    SC_DIAG(BoundsDiag, Info, TEXT("%s 邊界中心=(%.0f,%.0f,%.0f) 半長=(%.0f,%.0f,%.0f) 可見=%d 已註冊=%d 算繪狀態=%d 當遮擋物=%d 投影=%d 距上次被算繪=%.2fs 玩家=(%.0f,%.0f,%.0f)"),
                         Nm, C->Bounds.Origin.X, C->Bounds.Origin.Y, C->Bounds.Origin.Z, C->Bounds.BoxExtent.X, C->Bounds.BoxExtent.Y, C->Bounds.BoxExtent.Z,
                         C->IsVisible() ? 1 : 0, C->IsRegistered() ? 1 : 0, C->IsRenderStateCreated() ? 1 : 0, C->bUseAsOccluder ? 1 : 0, C->CastShadow ? 1 : 0, Ago, Loc.X, Loc.Y, Loc.Z);
                 };
@@ -755,7 +756,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (ProfN < 3 && GNow - ReadySince > 25.0 && GNow - LastProf > 60.0 && GEngine)
             {
                 LastProf = GNow; ++ProfN;
-                UE_LOG(LogTemp, Log, TEXT("[GpuProfile] 第 %d 次 ProfileGPU：影格間隔=%.1fms GPU=%.1fms 算繪執行緒=%.1fms 繪製呼叫=%d 三角形=%d 旗標 NoOcclusion=%d NoShadow=%d HideTerrain=%d（以下為引擎輸出）"),
+                SC_DIAG(GpuProfile, Info, TEXT("第 %d 次 ProfileGPU：影格間隔=%.1fms GPU=%.1fms 算繪執行緒=%.1fms 繪製呼叫=%d 三角形=%d 旗標 NoOcclusion=%d NoShadow=%d HideTerrain=%d（以下為引擎輸出）"),
                     ProfN, DeltaTime * 1000.f, FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), FPlatformTime::ToMilliseconds(GRenderThreadTime),
                     (int32)GNumDrawCallsRHI[0], (int32)GNumPrimitivesDrawnRHI[0], GFlagNoOcclusion, GFlagNoShadow, GFlagHideTerrain);
                 GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
@@ -776,7 +777,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             ++ShotN;
             const FString ShotPath = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("mark_%s_%02d.png"), *FDateTime::Now().ToString(TEXT("%H%M%S")), ShotN);
             FScreenshotRequest::RequestScreenshot(ShotPath, false, false);   // 2026-12-27：HighResShot 在打包版不會存檔，改用遊戲本來就能存檔的這個
-            UE_LOG(LogTemp, Log, TEXT("[Shot] 第 %d 張自動截圖（原因：%s）；檔案：%s"), ShotN, Why, *FPaths::ConvertRelativePathToFull(ShotPath));
+            SC_DIAG(Shot, Info, TEXT("第 %d 張自動截圖（原因：%s）；檔案：%s"), ShotN, Why, *FPaths::ConvertRelativePathToFull(ShotPath));
         };
         FVector CamLoc = Loc; FRotator CamRot = FRotator::ZeroRotator; float Fov = 0.f, Speed = 0.f;
         if (APlayerController* VPC = GetWorld()->GetFirstPlayerController())
@@ -786,7 +787,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (APawn* VP = VPC->GetPawn()) Speed = VP->GetVelocity().Size();
             if (VPC->WasInputKeyJustPressed(EKeys::Backslash))
             {
-                UE_LOG(LogTemp, Log, TEXT("[Mark] 使用者標記：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 朝向 俯仰=%.1f 偏航=%.1f 視野=%.0f 速度=%.0f 影格=%.1fms 暫停=%d 持有玩家=%d"),
+                SC_DIAG(Mark, Info, TEXT("使用者標記：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 朝向 俯仰=%.1f 偏航=%.1f 視野=%.0f 速度=%.0f 影格=%.1fms 暫停=%d 持有玩家=%d"),
                     Loc.X, Loc.Y, Loc.Z, VoxelY, CamLoc.X, CamLoc.Y, CamLoc.Z, CamRot.Pitch, CamRot.Yaw, Fov, Speed, DeltaTime * 1000.0, VPC->IsPaused() ? 1 : 0, bHoldingPlayer ? 1 : 0);
                 DumpNearMesh(TEXT("使用者標記"));
                 TakeShot(TEXT("標記鍵"));
@@ -796,7 +797,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (VNow - LastView > 5.0 && !Loc.IsNearlyZero())
         {
             LastView = VNow;
-            UE_LOG(LogTemp, Log, TEXT("[ViewDiag] 相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 視野=%.0f 玩家速度=%.0f 玩家Y=%.1f"), CamLoc.X, CamLoc.Y, CamLoc.Z, CamRot.Pitch, CamRot.Yaw, Fov, Speed, VoxelY);
+            SC_DIAG(ViewDiag, Info, TEXT("相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 視野=%.0f 玩家速度=%.0f 玩家Y=%.1f"), CamLoc.X, CamLoc.Y, CamLoc.Z, CamRot.Pitch, CamRot.Yaw, Fov, Speed, VoxelY);
         }
         // 卡住時自動截圖（最多 3 張，由下面 StuckDiag 觸發）
         GStuckShotHook = [TakeShot]() mutable { static int32 N = 0; if (N < 3) { ++N; TakeShot(TEXT("位移卡住")); } };
@@ -823,7 +824,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         {
             const double Now = FPlatformTime::Seconds();
             BenchMakeInvincible(BPawn);
-            if (BStageT0 == 0.0) { BStageT0 = BStartT = Now; BSpawn = FVector(833.0, -1533.0, 2282.0); UE_LOG(LogTemp, Log, TEXT("[Bench] 開始 標籤=%s 出生點=(%.0f,%.0f,%.0f)"), *BLabel, Loc.X, Loc.Y, Loc.Z); }
+            if (BStageT0 == 0.0) { BStageT0 = BStartT = Now; BSpawn = FVector(833.0, -1533.0, 2282.0); SC_DIAG(Bench, Info, TEXT("開始 標籤=%s 出生點=(%.0f,%.0f,%.0f)"), *BLabel, Loc.X, Loc.Y, Loc.Z); }
             static const FVector2D Off[6] = { {0,0}, {6000,0}, {6000,6000}, {-6000,6000}, {-6000,-6000}, {0,-9000} };
             const double SettleS = (BState == 0) ? 25.0 : 14.0, MeasureS = 10.0;
             const double Dt = Now - BStageT0;
@@ -832,20 +833,20 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 BTeleported = true;
                 BPawn->SetActorLocation(FVector(BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y, 5800.0), false, nullptr, ETeleportType::TeleportPhysics);
-                UE_LOG(LogTemp, Log, TEXT("[Bench] 路徑點 %d：傳送到 (%.0f,%.0f)（高於出生點 3500cm 落下）"), BState, BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y);
+                SC_DIAG(Bench, Info, TEXT("路徑點 %d：傳送到 (%.0f,%.0f)（高於出生點 3500cm 落下）"), BState, BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y);
             }
             // 掉出世界（地形還沒載入、碰撞還沒到就落下）：拉回高處重新落下
             if (BTeleported && Dt > 1.0 && Loc.Z < 1000.0)
             {
                 BPawn->SetActorLocation(FVector(BSpawn.X + Off[BState].X, BSpawn.Y + Off[BState].Y, 5800.0), false, nullptr, ETeleportType::TeleportPhysics);
-                UE_LOG(LogTemp, Log, TEXT("[Bench] 路徑點 %d：玩家掉到 Z=%.0f，拉回高處重落"), BState, Loc.Z);
+                SC_DIAG(Bench, Info, TEXT("路徑點 %d：玩家掉到 Z=%.0f，拉回高處重落"), BState, Loc.Z);
             }
             // 整體保險：超過 480 秒就收尾輸出已有的資料並關閉
             if (Now - BStartT > 480.0 && BState < 99)
             {
                 const FString Dir = FPaths::ProjectSavedDir() / TEXT("Bench"); IFileManager::Get().MakeDirectory(*Dir, true);
                 FFileHelper::SaveStringToFile(TEXT("waypoint,frame_ms\n") + FString::Join(BCsv, TEXT("\n")), *(Dir / FString::Printf(TEXT("bench_%s.csv"), *BLabel)));
-                UE_LOG(LogTemp, Warning, TEXT("[Bench] 逾時 480 秒，提前結束（標籤=%s，做到路徑點 %d）"), *BLabel, BState);
+                SC_DIAG(Bench, Warn, TEXT("逾時 480 秒，提前結束（標籤=%s，做到路徑點 %d）"), *BLabel, BState);
                 BState = 99; FPlatformMisc::RequestExit(false);
             }
             if (BState >= 0) BPC->SetControlRotation(FRotator(-8.0, 45.0 * BState, 0.0));   // 固定視角：每個路徑點朝不同方向，各階段可重現
@@ -857,11 +858,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     BShot = true;
                     const FString BP = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("bench_%s_wp%d.png"), *BLabel, BState);
                     FScreenshotRequest::RequestScreenshot(BP, false, false);
-                    UE_LOG(LogTemp, Log, TEXT("[Bench] 截圖 %s 玩家=(%.0f,%.0f,%.0f)"), *BP, Loc.X, Loc.Y, Loc.Z);
+                    SC_DIAG(Bench, Info, TEXT("截圖 %s 玩家=(%.0f,%.0f,%.0f)"), *BP, Loc.X, Loc.Y, Loc.Z);
                     {   // 自動標記：等同按下 \ 鍵（記位置、視角、周圍網格、排隊分類，並附玩家血量；血量被設成極大值，扣掉的量＝落地傷害）
                         FVector CL = Loc; FRotator CR = FRotator::ZeroRotator; BPC->GetPlayerViewPoint(CL, CR);
                         float Hp = -1.f; if (FFloatProperty* HP = FindFProperty<FFloatProperty>(BPawn->GetClass(), TEXT("CurrentHp"))) Hp = HP->GetPropertyValue_InContainer(BPawn);
-                        UE_LOG(LogTemp, Log, TEXT("[Mark] 自動標記（基準 路徑點%d）：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 血量=%.0f（1e9 起算，扣得越多落地傷害越大）速度=%.0f 影格=%.1fms 已建MC=%d 工作中=%d 隱藏層MC=%d"),
+                        SC_DIAG(Mark, Info, TEXT("自動標記（基準 路徑點%d）：玩家=(%.0f,%.0f,%.0f) 玩家Y=%.1f 相機=(%.0f,%.0f,%.0f) 俯仰=%.1f 偏航=%.1f 血量=%.0f（1e9 起算，扣得越多落地傷害越大）速度=%.0f 影格=%.1fms 已建MC=%d 工作中=%d 隱藏層MC=%d"),
                             BState, Loc.X, Loc.Y, Loc.Z, VoxelY, CL.X, CL.Y, CL.Z, CR.Pitch, CR.Yaw, Hp, BPawn->GetVelocity().Size(), DeltaTime * 1000.0, CreatedMegaChunks.Num(), MCInFlight.Num(), GHiddenLayerMCs.Num());
                         DumpNearMesh(TEXT("基準自動標記"));
                     }
@@ -872,7 +873,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 TArray<float> Sorted = BFrames; Sorted.Sort();
                 const int32 N = Sorted.Num(); double Sum = 0; for (float F : Sorted) Sum += F;
                 auto Pct = [&](double P) { return N ? Sorted[FMath::Clamp(int32(N * P), 0, N - 1)] : 0.f; };
-                UE_LOG(LogTemp, Log, TEXT("[Bench] 結果 標籤=%s 路徑點=%d 影格=%d 平均=%.1fms(%.1ffps) P50=%.1f P95=%.1f P99=%.1f 最長=%.1f｜GPU=%.1fms 算繪執行緒=%.1fms 繪製=%d 三角形=%d｜玩家=(%.0f,%.0f,%.0f)"),
+                SC_DIAG(Bench, Info, TEXT("結果 標籤=%s 路徑點=%d 影格=%d 平均=%.1fms(%.1ffps) P50=%.1f P95=%.1f P99=%.1f 最長=%.1f｜GPU=%.1fms 算繪執行緒=%.1fms 繪製=%d 三角形=%d｜玩家=(%.0f,%.0f,%.0f)"),
                     *BLabel, BState, N, N ? Sum / N : 0.0, Sum > 0 ? 1000.0 * N / Sum : 0.0, Pct(0.5), Pct(0.95), Pct(0.99), N ? Sorted.Last() : 0.f,
                     FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), FPlatformTime::ToMilliseconds(GRenderThreadTime),
                     (int32)GNumDrawCallsRHI[0], (int32)GNumPrimitivesDrawnRHI[0], Loc.X, Loc.Y, Loc.Z);
@@ -884,7 +885,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     IFileManager::Get().MakeDirectory(*Dir, true);
                     const FString CsvPath = Dir / FString::Printf(TEXT("bench_%s.csv"), *BLabel);
                     FFileHelper::SaveStringToFile(TEXT("waypoint,frame_ms\n") + FString::Join(BCsv, TEXT("\n")), *CsvPath);
-                    UE_LOG(LogTemp, Log, TEXT("[Bench] 完成 標籤=%s 總耗時=%.0f 秒；逐幀 CSV=%s；即將關閉遊戲"), *BLabel, Now - BStartT, *CsvPath);
+                    SC_DIAG(Bench, Info, TEXT("完成 標籤=%s 總耗時=%.0f 秒；逐幀 CSV=%s；即將關閉遊戲"), *BLabel, Now - BStartT, *CsvPath);
                     BState = 99;
                     FPlatformMisc::RequestExit(false);
                 }
@@ -916,21 +917,21 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 RT0 = Now; RState = 1;
                 RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics);
-                UE_LOG(LogTemp, Log, TEXT("[Repro] 開始 標籤=%s 位置=(%.0f,%.0f,%.0f) 視角=(%.1f,%.1f)"), *RLabel, RPos.X, RPos.Y, RPos.Z, RRot.Pitch, RRot.Yaw);
+                SC_DIAG(Repro, Info, TEXT("開始 標籤=%s 位置=(%.0f,%.0f,%.0f) 視角=(%.1f,%.1f)"), *RLabel, RPos.X, RPos.Y, RPos.Z, RRot.Pitch, RRot.Yaw);
             }
             BenchMakeInvincible(RPawn);
             RPC->SetControlRotation(RRot);
             const double Dt = Now - RT0;
-            if (Dt > 2.0 && Loc.Z < RPos.Z - 2000.0) { RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics); UE_LOG(LogTemp, Log, TEXT("[Repro] 玩家掉到 Z=%.0f，拉回"), Loc.Z); }
+            if (Dt > 2.0 && Loc.Z < RPos.Z - 2000.0) { RPawn->SetActorLocation(RPos + FVector(0, 0, 300.0), false, nullptr, ETeleportType::TeleportPhysics); SC_DIAG(Repro, Info, TEXT("玩家掉到 Z=%.0f，拉回"), Loc.Z); }
             if (RShots < 3 && Dt > 30.0 + 5.0 * RShots)
             {
                 ++RShots;
                 const FString RP = FPaths::ProjectSavedDir() / TEXT("DiagShots") / FString::Printf(TEXT("repro_%s_%d.png"), *RLabel, RShots);
                 FScreenshotRequest::RequestScreenshot(RP, false, false);
-                UE_LOG(LogTemp, Log, TEXT("[Repro] 截圖 %s 玩家=(%.0f,%.0f,%.0f) 已建MC=%d 工作中=%d 隱藏層MC=%d"), *RP, Loc.X, Loc.Y, Loc.Z, CreatedMegaChunks.Num(), MCInFlight.Num(), GHiddenLayerMCs.Num());
+                SC_DIAG(Repro, Info, TEXT("截圖 %s 玩家=(%.0f,%.0f,%.0f) 已建MC=%d 工作中=%d 隱藏層MC=%d"), *RP, Loc.X, Loc.Y, Loc.Z, CreatedMegaChunks.Num(), MCInFlight.Num(), GHiddenLayerMCs.Num());
                 DumpNearMesh(TEXT("重現"));
             }
-            if (Dt > 50.0) { UE_LOG(LogTemp, Log, TEXT("[Repro] 完成，關閉遊戲")); RState = 9; FPlatformMisc::RequestExit(false); }
+            if (Dt > 50.0) { SC_DIAG(Repro, Info, TEXT("完成，關閉遊戲")); RState = 9; FPlatformMisc::RequestExit(false); }
         }
     }
     TRACE_CPUPROFILER_EVENT_MANUAL_END();
@@ -953,11 +954,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 for (const FHitResult& H : Hits)
                     Out += FString::Printf(TEXT("[Z=%.0f %s/%s 碰撞=%d 隱藏=%d] "), H.ImpactPoint.Z, *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent() ? H.GetComponent()->GetClass() : nullptr),
                         H.GetComponent() ? (int32)H.GetComponent()->GetCollisionEnabled() : -1, H.GetActor() ? (int32)H.GetActor()->IsHidden() : -1);
-                UE_LOG(LogTemp, Log, TEXT("[StuckDiag] %s：%s"), Tag, Out.IsEmpty() ? TEXT("無") : *Out);
+                SC_DIAG(StuckDiag, Info, TEXT("%s：%s"), Tag, Out.IsEmpty() ? TEXT("無") : *Out);
             };
             DumpNearMesh(TEXT("卡住時"));
             if (GStuckShotHook) GStuckShotHook();
-            UE_LOG(LogTemp, Log, TEXT("[StuckDiag] 玩家 3 秒內位移<20cm 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f"), Loc.X, Loc.Y, Loc.Z, VoxelY);
+            SC_DIAG(StuckDiag, Info, TEXT("玩家 3 秒內位移<20cm 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f"), Loc.X, Loc.Y, Loc.Z, VoxelY);
             Dump(TEXT("正下方(向下 600cm 內所有物件)"), Loc + FVector(0, 0, 100), Loc - FVector(0, 0, 600));
             Dump(TEXT("正上方(向上 600cm)"), Loc, Loc + FVector(0, 0, 600));
             for (int32 d = 0; d < 4; ++d)
@@ -980,7 +981,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         ++HistB[DMs < 33.4 ? 0 : DMs < 50.0 ? 1 : DMs < 100.0 ? 2 : DMs < 200.0 ? 3 : 4];
         if (DNow - HistStart > 10.0)
         {
-            UE_LOG(LogTemp, Log, TEXT("[FrameHist] 近10秒 %d 幀 平均%.1fms 最長%.1fms｜<33ms:%d <50ms:%d <100ms:%d <200ms:%d ≥200ms:%d"), HistN, HistN ? HistSum / HistN : 0.0, HistMax, HistB[0], HistB[1], HistB[2], HistB[3], HistB[4]);
+            SC_DIAG(FrameHist, Info, TEXT("近10秒 %d 幀 平均%.1fms 最長%.1fms｜<33ms:%d <50ms:%d <100ms:%d <200ms:%d ≥200ms:%d"), HistN, HistN ? HistSum / HistN : 0.0, HistMax, HistB[0], HistB[1], HistB[2], HistB[3], HistB[4]);
             HistStart = DNow; HistMax = HistSum = 0.0; HistN = 0; for (int32& B : HistB) B = 0;
         }
         // [Hitch]：單幀超過 150ms 時記當下的工作量（每秒最多一行）
@@ -988,10 +989,10 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         if (DMs > 150.0 && DNow - LastHitch > 1.0)
         {
             LastHitch = DNow;
-            UE_LOG(LogTemp, Log, TEXT("[HitchEngine] 遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f ms｜近圈套用上限=%d 本幀前套用累計=%d｜近圈待處理髒塊候選=%d"),
+            SC_DIAG(HitchEngine, Info, TEXT("遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f ms｜近圈套用上限=%d 本幀前套用累計=%d｜近圈待處理髒塊候選=%d"),
                 FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
                 DeltaTime > 0.10f ? 1 : DeltaTime > 0.05f ? 2 : 4, GApplyTotal, GDirtyCandidates);
-            UE_LOG(LogTemp, Log, TEXT("[Hitch] 單幀 %.0fms｜背景工作=%d 建構中MC=%d 已建MC=%d 活動chunk=%d 玩家MC=(%d,%d,%d) 持有玩家=%d"),
+            SC_DIAG(Hitch, Info, TEXT("單幀 %.0fms｜背景工作=%d 建構中MC=%d 已建MC=%d 活動chunk=%d 玩家MC=(%d,%d,%d) 持有玩家=%d"),
                 DMs, MeshJobs.Num(), MCInFlight.Num(), CreatedMegaChunks.Num(), TileWorld.GetActiveChunks().Num(), LastPlayerMC.X, LastPlayerMC.Y, LastPlayerMC.Z, bHoldingPlayer ? 1 : 0);
         }
         // [FallDiag]：玩家下墜速度過快（掉進洞或穿過地面）
@@ -1003,7 +1004,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 LastFall = DNow;
                 const FIntVector FMC(MegaFloorDiv(PCX, WorldScale::MegaChunkMult), MegaFloorDiv(PCY, WorldScale::MegaChunkMult), MegaFloorDiv(PCZ, WorldScale::MegaChunkMult));
-                UE_LOG(LogTemp, Log, TEXT("[FallDiag] 下墜速度=%.0fcm/s 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f｜所在MC(%d,%d,%d) 已建=%d 碰撞開=%d 建構中=%d｜持有玩家=%d"),
+                SC_DIAG(FallDiag, Info, TEXT("下墜速度=%.0fcm/s 位置=(%.0f,%.0f,%.0f) 玩家Y=%.1f｜所在MC(%d,%d,%d) 已建=%d 碰撞開=%d 建構中=%d｜持有玩家=%d"),
                     VZ, Loc.X, Loc.Y, Loc.Z, VoxelY, FMC.X, FMC.Y, FMC.Z, CreatedMegaChunks.Contains(FMC) ? 1 : 0, MCCollisionOn.Contains(FMC) ? 1 : 0, MCInFlight.Contains(FMC) ? 1 : 0, bHoldingPlayer ? 1 : 0);
             }
         }
@@ -1014,7 +1015,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         {
             LastPso = DNow;
             auto CVi = [](const TCHAR* N) -> FString { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(N)) return C->GetString(); return TEXT("-"); };
-            UE_LOG(LogTemp, Log, TEXT("[PsoDiag] 管線快取預編譯剩餘=%u｜r.PSOPrecaching=%s r.ShaderPipelineCache.Enabled=%s r.PSOPrecache.ThreadPool.Size=%s｜單幀=%.0fms"),
+            SC_DIAG(PsoDiag, Info, TEXT("管線快取預編譯剩餘=%u｜r.PSOPrecaching=%s r.ShaderPipelineCache.Enabled=%s r.PSOPrecache.ThreadPool.Size=%s｜單幀=%.0fms"),
                 FShaderPipelineCache::NumPrecompilesRemaining(),
                 *CVi(TEXT("r.PSOPrecaching")), *CVi(TEXT("r.ShaderPipelineCache.Enabled")), *CVi(TEXT("r.PSOPrecache.ThreadPool.Size")), DMs);
         }
@@ -1026,7 +1027,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (CN - LastCommit > (HeadGB < 4.0 ? 1.0 : 3.0))
             {
                 LastCommit = CN;
-                UE_LOG(LogTemp, Log, TEXT("[CommitDiag] 提交餘量=%.2fGB 可用實體=%.2fGB｜本程式 實體=%.0fMB 虛擬=%.0fMB%s"), HeadGB, CS.AvailablePhysical / 1073741824.0,
+                SC_DIAG(CommitDiag, Info, TEXT("提交餘量=%.2fGB 可用實體=%.2fGB｜本程式 實體=%.0fMB 虛擬=%.0fMB%s"), HeadGB, CS.AvailablePhysical / 1073741824.0,
                     CS.UsedPhysical / 1048576.0, CS.UsedVirtual / 1048576.0, HeadGB < 2.0 ? TEXT("｜⚠提交餘量不足") : TEXT(""));
             }
         }
@@ -1036,11 +1037,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
         {
             LastMem = DNow;
             const FPlatformMemoryStats MS = FPlatformMemory::GetStats();
-            UE_LOG(LogTemp, Log, TEXT("[MemDiag] 實體記憶體使用=%.0fMB（峰值%.0fMB）虛擬=%.0fMB｜活動chunk=%d 已建MC=%d 穿透MC=%d 碰撞MC=%d 背景工作=%d"),
+            SC_DIAG(MemDiag, Info, TEXT("實體記憶體使用=%.0fMB（峰值%.0fMB）虛擬=%.0fMB｜活動chunk=%d 已建MC=%d 穿透MC=%d 碰撞MC=%d 背景工作=%d"),
                 MS.UsedPhysical / 1048576.0, MS.PeakUsedPhysical / 1048576.0, MS.UsedVirtual / 1048576.0,
                 TileWorld.GetActiveChunks().Num(), CreatedMegaChunks.Num(), CreatedPassthroughChunks.Num(), MCCollisionOn.Num(), MeshJobs.Num());
             if (GJobN > 0)
-                UE_LOG(LogTemp, Log, TEXT("[JobStat] 近15秒套用 %d 個網格：背景建構 平均%.1fms 最長%.1fms｜派工→套用延遲 平均%.0fms 最長%.0fms"),
+                SC_DIAG(JobStat, Info, TEXT("近15秒套用 %d 個網格：背景建構 平均%.1fms 最長%.1fms｜派工→套用延遲 平均%.0fms 最長%.0fms"),
                     GJobN, GJobBuildSum / GJobN, GJobBuildMax, GJobLatSum / GJobN, GJobLatMax);
             GJobN = 0; GJobBuildSum = GJobBuildMax = GJobLatSum = GJobLatMax = 0.0;
         }
@@ -1167,10 +1168,10 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         const int32 PMXd = MegaFloorDiv(PCX, WorldScale::MegaChunkMult), PMZd = MegaFloorDiv(PCZ, WorldScale::MegaChunkMult);
                         FString InFl;
                         for (const FIntVector& F : MCInFlight) if (F.X == PMXd && F.Z == PMZd) InFl += FString::Printf(TEXT("(%d,%d,%d)"), F.X, F.Y, F.Z);
-                        UE_LOG(LogTemp, Log, TEXT("[HoldDiag] 玩家柱 chunk(X=%d,Z=%d) %s｜柱上背景工作中的大區塊=%s｜周圍大區塊 %d/%d｜玩家所在大區塊=(%d,%d)"),
+                        SC_DIAG(HoldDiag, Info, TEXT("玩家柱 chunk(X=%d,Z=%d) %s｜柱上背景工作中的大區塊=%s｜周圍大區塊 %d/%d｜玩家所在大區塊=(%d,%d)"),
                             PCX, PCZ, *ColStr, InFl.IsEmpty() ? TEXT("無") : *InFl, AreaDone, AreaTotal, PMXd, PMZd);
                     }
-                    UE_LOG(LogTemp, Log, TEXT("[HoldDiag] 等待 %.1fs traceHits=%d traceMine=%d columnOk=%d dataGroundZ=%.1f MCs=%d inFlight=%d"),
+                    SC_DIAG(HoldDiag, Info, TEXT("等待 %.1fs traceHits=%d traceMine=%d columnOk=%d dataGroundZ=%.1f MCs=%d inFlight=%d"),
                         HeldSec, Hits.Num(), bTraceHit ? 1 : 0, bColumnOk ? 1 : 0, DataGroundTopZ, CreatedMegaChunks.Num(), MCInFlight.Num());
                 }
                 if (bReady || bTimeout)
@@ -1181,7 +1182,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                     if (bTraceHit) GroundZ = FMath::Max(GroundZ, static_cast<float>(H.ImpactPoint.Z));
                     if (GroundZ >= 0.f && Loc.Z < GroundZ + HalfH + 10.f)
                         HC->SetActorLocation(FVector(Loc.X, Loc.Y, GroundZ + HalfH + 10.f));
-                    UE_LOG(LogTemp, Log, TEXT("[VoxelWorld] 解除玩家凍結：%s（等了 %.1f 秒，MCs=%d，資料地表Z=%.1f，射線命中=%d）"),
+                    SC_DIAG(VoxelWorld, Info, TEXT("解除玩家凍結：%s（等了 %.1f 秒，MCs=%d，資料地表Z=%.1f，射線命中=%d）"),
                         bTraceReady ? TEXT("腳下地形碰撞就緒") : (bDataReady ? TEXT("地形資料就緒") : TEXT("逾時")),
                         HeldSec, CreatedMegaChunks.Num(), DataGroundTopZ, bTraceHit ? 1 : 0);
                     if (CM) CM->SetMovementMode(MOVE_Falling);
@@ -1204,7 +1205,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
             int32 TotalMeshComps = 0, HiddenMeshComps = 0;
             for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats) { (void)KV; ++TotalMeshComps; }
-            UE_LOG(LogTemp, Warning, TEXT("[HitchDiag] 卡頓幀 影格間隔=%.0fms｜上一幀引擎計時 遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f｜背景網格工作=%d 已建大區塊=%d 繪製統計大區塊=%d 隱藏深層=%d｜活動chunk=%d｜PSO 預編譯剩餘=%u｜可用實體記憶體=%.0fMB 已用實體=%.0fMB 已用虛擬=%.0fMB｜幀序號=%llu"),
+            SC_DIAG(HitchDiag, Warn, TEXT("卡頓幀 影格間隔=%.0fms｜上一幀引擎計時 遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f｜背景網格工作=%d 已建大區塊=%d 繪製統計大區塊=%d 隱藏深層=%d｜活動chunk=%d｜PSO 預編譯剩餘=%u｜可用實體記憶體=%.0fMB 已用實體=%.0fMB 已用虛擬=%.0fMB｜幀序號=%llu"),
                 DeltaTime * 1000.f,
                 FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
                 FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
@@ -1227,11 +1228,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             // 主執行緒各段平均耗時（毫秒/幀）：找出為什麼只有幾 FPS
             if (PerfFrames > 0)
             {
-                UE_LOG(LogTemp, Log, TEXT("[PerfDiag] 平均每幀 ms：Streaming.Tick=%.1f 其餘串流/DECO=%.1f 套用網格=%.1f 掃描派工=%.1f 碰撞更新=%.1f（%d 幀，活動 chunk=%d，背景工作=%d）"),
+                SC_DIAG(PerfDiag, Info, TEXT("平均每幀 ms：Streaming.Tick=%.1f 其餘串流/DECO=%.1f 套用網格=%.1f 掃描派工=%.1f 碰撞更新=%.1f（%d 幀，活動 chunk=%d，背景工作=%d）"),
                     PerfAcc[0] * 1000.0 / PerfFrames, PerfAcc[1] * 1000.0 / PerfFrames, PerfAcc[2] * 1000.0 / PerfFrames,
                     PerfAcc[3] * 1000.0 / PerfFrames, PerfAcc[4] * 1000.0 / PerfFrames, PerfFrames,
                     TileWorld.GetActiveChunks().Num(), MeshJobs.Num());
-                UE_LOG(LogTemp, Log, TEXT("[PerfDiag] 引擎計時 ms：遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f（影格間隔=%.1f）"),
+                SC_DIAG(PerfDiag, Info, TEXT("引擎計時 ms：遊戲執行緒=%.1f 算繪執行緒=%.1f GPU=%.1f（影格間隔=%.1f）"),
                     FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
                     FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), DeltaTime * 1000.f);
                 {
@@ -1270,11 +1271,11 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                             if (bAnyData) ++NeverBuilt;
                         }
                     }
-                    UE_LOG(LogTemp, Log, TEXT("[MeshAudit] 外露面格合計=%lld 網格覆蓋格合計=%lld 不一致網格=%d %s｜建構當下缺自身chunk的網格=%d 缺鄰居chunk的網格=%d｜玩家周圍48格內「有資料但沒網格」=%d 建構中=%d"),
+                    SC_DIAG(MeshAudit, Info, TEXT("外露面格合計=%lld 網格覆蓋格合計=%lld 不一致網格=%d %s｜建構當下缺自身chunk的網格=%d 缺鄰居chunk的網格=%d｜玩家周圍48格內「有資料但沒網格」=%d 建構中=%d"),
                         SumExp, SumCov, Mismatch, *MismatchEx, WithMissOwn, WithMissNbr, NeverBuilt, MCInFlight.Num());
-                    UE_LOG(LogTemp, Log, TEXT("[DrawStat] 網格=%d 實心分段=%lld 穿透分段=%lld（平均每網格 %.1f 段）三角形：實心=%lld 穿透=%lld 頂點：實心=%lld 穿透=%lld"),
+                    SC_DIAG(DrawStat, Info, TEXT("網格=%d 實心分段=%lld 穿透分段=%lld（平均每網格 %.1f 段）三角形：實心=%lld 穿透=%lld 頂點：實心=%lld 穿透=%lld"),
                         NMC, SS, PS, NMC > 0 ? double(SS + PS) / NMC : 0.0, ST, PT, SV, PV);
-                    UE_LOG(LogTemp, Log, TEXT("[DrawStat] 引擎實測（上一影格）：繪製呼叫=%d 繪製圖元(三角形)=%d"),
+                    SC_DIAG(DrawStat, Info, TEXT("引擎實測（上一影格）：繪製呼叫=%d 繪製圖元(三角形)=%d"),
                         GNumDrawCallsRHI[0], GNumPrimitivesDrawnRHI[0]);
                     {   // 依垂直層統計（Y 向下增大；0＝最上層）：看地下層佔多少三角形與分段
                         TMap<int32, TTuple<int32, int64, int64>> ByLayer;   // 網格數、三角形、分段
@@ -1289,7 +1290,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         FString LS;
                         for (const TPair<int32, TTuple<int32, int64, int64>>& KV : ByLayer)
                             LS += FString::Printf(TEXT("層%d:網格%d 三角形%lld 分段%lld｜"), KV.Key, KV.Value.Get<0>(), KV.Value.Get<1>(), KV.Value.Get<2>());
-                        UE_LOG(LogTemp, Log, TEXT("[LayerStat] 玩家所在層=%d｜%s｜隱藏深層網格=%d（F10 模式=%d）"), FMath::FloorToInt(float(PCY) / WorldScale::MegaChunkMult), *LS, GHiddenLayerMCs.Num(), GLayerCullMode);
+                        SC_DIAG(LayerStat, Info, TEXT("玩家所在層=%d｜%s｜隱藏深層網格=%d（F10 模式=%d）"), FMath::FloorToInt(float(PCY) / WorldScale::MegaChunkMult), *LS, GHiddenLayerMCs.Num(), GLayerCullMode);
                     }
                 }
                 for (double& A : PerfAcc) A = 0.0;
@@ -1300,14 +1301,14 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 const ACharacter* DC = Cast<ACharacter>(DPC->GetPawn());
                 const UCharacterMovementComponent* DCM = DC ? DC->GetCharacterMovement() : nullptr;
-                UE_LOG(LogTemp, Log, TEXT("[InputDiag] Pawn=%s MoveMode=%d Holding=%d InputIgnoreMove=%d CursorShown=%d Paused=%d"),
+                SC_DIAG(InputDiag, Info, TEXT("Pawn=%s MoveMode=%d Holding=%d InputIgnoreMove=%d CursorShown=%d Paused=%d"),
                     DC ? *DC->GetName() : TEXT("null"), DCM ? (int32)DCM->MovementMode.GetValue() : -1,
                     bHoldingPlayer ? 1 : 0, DPC->IsMoveInputIgnored() ? 1 : 0, DPC->bShowMouseCursor ? 1 : 0,
                     UGameplayStatics::IsGamePaused(GetWorld()) ? 1 : 0);
                 // 輸入到移動這條路上每一段：按鍵有沒有到、移動輸入向量、速度上限、實際速度、位置
                 if (DC && DCM)
                 {
-                    UE_LOG(LogTemp, Log, TEXT("[InputDiag2] Loc=%s Vel=%s MaxWalk=%.1f JumpZ=%.1f Gravity=%.2f LastInput=%s KeysPressedSince=%d(W1 A2 S4 D8 Space16) MaxSpeedSince=%.1f KeyW=%d KeyA=%d KeyS=%d KeyD=%d KeySpace=%d CanJump=%d Floor=%d"),
+                    SC_DIAG(InputDiag2, Info, TEXT("Loc=%s Vel=%s MaxWalk=%.1f JumpZ=%.1f Gravity=%.2f LastInput=%s KeysPressedSince=%d(W1 A2 S4 D8 Space16) MaxSpeedSince=%.1f KeyW=%d KeyA=%d KeyS=%d KeyD=%d KeySpace=%d CanJump=%d Floor=%d"),
                         *DC->GetActorLocation().ToCompactString(), *DCM->Velocity.ToCompactString(),
                         DCM->MaxWalkSpeed, DCM->JumpZVelocity, DCM->GravityScale,
                         *DC->GetLastMovementInputVector().ToCompactString(), DiagKeyMask, DiagMaxSpeed,
@@ -1341,7 +1342,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                         if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) return V->GetString();
                         return TEXT("無");
                     };
-                    UE_LOG(LogTemp, Log, TEXT("[CfgDiag] 近裁切面=%.2f CSM層數=%s 陰影距離倍率=%s 螢幕百分比=%s 解析度比例=%s AO=%s"),
+                    SC_DIAG(CfgDiag, Info, TEXT("近裁切面=%.2f CSM層數=%s 陰影距離倍率=%s 螢幕百分比=%s 解析度比例=%s AO=%s"),
                         GNearClippingPlane, *CV(TEXT("r.Shadow.CSM.MaxCascades")), *CV(TEXT("r.Shadow.DistanceScale")),
                         *CV(TEXT("r.ScreenPercentage")), *CV(TEXT("r.SecondaryScreenPercentage.GameViewport")),
                         *CV(TEXT("r.AmbientOcclusionLevels")));
@@ -1349,19 +1350,19 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                                          MegaFloorDiv(CVY, WorldScale::ChunkSize * WorldScale::MegaChunkMult),
                                          MegaFloorDiv(CTZ, WorldScale::ChunkSize * WorldScale::MegaChunkMult));
                     const FMCDrawStat* PS = MCDrawStats.Find(PMC);
-                    UE_LOG(LogTemp, Log, TEXT("[ColumnDiag] 玩家所在網格(%d,%d,%d)：已建=%d 建構中=%d 碰撞開=%d 分段=%d/%d 三角形=%d/%d"),
+                    SC_DIAG(ColumnDiag, Info, TEXT("玩家所在網格(%d,%d,%d)：已建=%d 建構中=%d 碰撞開=%d 分段=%d/%d 三角形=%d/%d"),
                         PMC.X, PMC.Y, PMC.Z, CreatedMegaChunks.Contains(PMC) ? 1 : 0, MCInFlight.Contains(PMC) ? 1 : 0,
                         MCCollisionOn.Contains(PMC) ? 1 : 0, PS ? PS->SolidSections : -1, PS ? PS->PassSections : -1,
                         PS ? PS->SolidTris : -1, PS ? PS->PassTris : -1);
                 }
-                UE_LOG(LogTemp, Log, TEXT("[ColumnDiag] 腳下格(%d,%d) 玩家所在Y=%d；Y=%d起往下材質代號：%s｜周圍3x3地表Y：%s"),
+                SC_DIAG(ColumnDiag, Info, TEXT("腳下格(%d,%d) 玩家所在Y=%d；Y=%d起往下材質代號：%s｜周圍3x3地表Y：%s"),
                     CTX, CTZ, CVY, FMath::Max(CVY - 2, 0), *Col, *Around);
             }
             FHitResult Hit;
             FCollisionQueryParams QP(SCENE_QUERY_STAT(VoxelDiag), false);
             const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), ECC_Visibility, QP);
             const FBoxSphereBounds B = RMCComp->Bounds;
-            UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] PawnZ=%.1f ActorLoc=%s DownTrace hit=%d Z=%.1f Actor=%s Comp=%s | RMC visible=%d hiddenInGame=%d Bounds.Origin=%s Extent=%s | MCs=%d"),
+            SC_DIAG(VoxelDiag, Info, TEXT("PawnZ=%.1f ActorLoc=%s DownTrace hit=%d Z=%.1f Actor=%s Comp=%s | RMC visible=%d hiddenInGame=%d Bounds.Origin=%s Extent=%s | MCs=%d"),
                 Loc.Z, *GetActorLocation().ToString(), bHit ? 1 : 0, bHit ? Hit.ImpactPoint.Z : 0.f,
                 bHit && Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("-"),
                 bHit && Hit.GetComponent() ? *Hit.GetComponent()->GetName() : TEXT("-"),
@@ -1370,7 +1371,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             FHitResult VHit;
             // 只打 RMC 本身，確認 voxel mesh 實際位置
             RMCComp->LineTraceComponent(VHit, Loc + FVector(0, 0, 200.f), Loc - FVector(0, 0, 20000.f), QP);
-            UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] RMC-only trace: hit=%d Z=%.1f"), VHit.bBlockingHit ? 1 : 0, VHit.bBlockingHit ? VHit.ImpactPoint.Z : 0.f);
+            SC_DIAG(VoxelDiag, Info, TEXT("RMC-only trace: hit=%d Z=%.1f"), VHit.bBlockingHit ? 1 : 0, VHit.bBlockingHit ? VHit.ImpactPoint.Z : 0.f);
         }
     }
 
@@ -1390,7 +1391,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             {
                 const FString Dir = FPaths::ProjectSavedDir() / TEXT("DiagShots");
                 FScreenshotRequest::RequestScreenshot(Dir / Name, false, false);
-                UE_LOG(LogTemp, Log, TEXT("[VoxelDiag] screenshot %s PawnLoc=%s MCs=%d"), Name, *Loc.ToString(), CreatedMegaChunks.Num());
+                SC_DIAG(VoxelDiag, Info, TEXT("screenshot %s PawnLoc=%s MCs=%d"), Name, *Loc.ToString(), CreatedMegaChunks.Num());
             };
             if      (Phase == 0 && Dt > 15.0) { Shot(TEXT("shotA_15s.png")); Phase = 1; }
             else if (Phase == 1 && Dt > 45.0) { Shot(TEXT("shotB_45s.png")); Phase = 2; }
@@ -1416,7 +1417,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
     const int32 EffViewUnits = (GNearViewUnits.GetValueOnGameThread() > 0) ? FMath::Min(StreamViewUnits, GNearViewUnits.GetValueOnGameThread()) : StreamViewUnits;
     const int32 StreamRadiusH = FMath::CeilToInt(
         static_cast<float>(EffViewUnits * WorldScale::GrainCurrent) / WorldScale::ChunkSize);
-    { static int32 GLastEff = -1; if (GLastEff != EffViewUnits) { GLastEff = EffViewUnits; UE_LOG(LogTemp, Log, TEXT("[NearView] 近圈視野半徑=%d 格（StreamViewUnits=%d，sc.NearViewUnits=%d）→ 水平 %d 個 chunk"), EffViewUnits, StreamViewUnits, GNearViewUnits.GetValueOnGameThread(), StreamRadiusH); } }
+    { static int32 GLastEff = -1; if (GLastEff != EffViewUnits) { GLastEff = EffViewUnits; SC_DIAG(NearView, Info, TEXT("近圈視野半徑=%d 格（StreamViewUnits=%d，sc.NearViewUnits=%d）→ 水平 %d 個 chunk"), EffViewUnits, StreamViewUnits, GNearViewUnits.GetValueOnGameThread(), StreamRadiusH); } }
     const double PT0 = FPlatformTime::Seconds();
     { TRACE_CPUPROFILER_EVENT_SCOPE_STR("VWS_StreamingTick"); Streaming.Tick(TileWorld, PCX, PCY, PCZ, StreamRadiusH, /*CARadius=*/2, DeltaTime); }
     PerfAcc[0] += FPlatformTime::Seconds() - PT0;
@@ -1481,7 +1482,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
             if (Changed > 0 || CNow - LastCullDiag > 5.0)
             {
                 LastCullDiag = CNow;
-                UE_LOG(LogTemp, Log, TEXT("[LayerCull] 模式=%d 玩家在地下=%d（玩家Y=%.0f 地表Y=%d 留白=%d）純地下網格=%d 目前隱藏=%d 本輪切換=%d 網格總數=%d 玩家層=%d"),
+                SC_DIAG(LayerCull, Info, TEXT("模式=%d 玩家在地下=%d（玩家Y=%.0f 地表Y=%d 留白=%d）純地下網格=%d 目前隱藏=%d 本輪切換=%d 網格總數=%d 玩家層=%d"),
                     GLayerCullMode, bPlayerUnderground ? 1 : 0, VoxelY, PlayerSurf, MarginTiles, Deep, GHiddenLayerMCs.Num(), Changed, MCPolyGroups.Num(), PlayerLayer);
             }
         }
@@ -1532,7 +1533,7 @@ void AVoxelWorldActor::Tick(float DeltaTime)
                 TInlineComponentArray<UPrimitiveComponent*> Comps; It->GetComponents(Comps);
                 for (UPrimitiveComponent* C : Comps) { ++LandComps; if (C->IsRenderStateCreated() && C->IsVisible() && !It->IsHidden()) ++LandRendered; }
             }
-            UE_LOG(LogTemp, Log, TEXT("[LightDiag] 發光格光源總數=%d 亮著=%d（距離≤%d MC）本輪切換=%d 單一MC最多=%d｜Landscape actor=%d 已隱藏=%d 元件=%d 實際會繪製=%d"),
+            SC_DIAG(LightDiag, Info, TEXT("發光格光源總數=%d 亮著=%d（距離≤%d MC）本輪切換=%d 單一MC最多=%d｜Landscape actor=%d 已隱藏=%d 元件=%d 實際會繪製=%d"),
                 LTotal, LOn, LightMC, LToggled, MaxPerMC, ALand, AHidden, LandComps, LandRendered);
         }
         TRACE_CPUPROFILER_EVENT_MANUAL_END();   // VWS_LightGate
@@ -1898,7 +1899,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         if (KPC->WasInputKeyJustPressed(EKeys::F12))
         {
             L.bEnabled = !L.bEnabled;
-            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] F12 遠景分級=%s"), L.bEnabled ? TEXT("開") : TEXT("關"));
+            SC_DIAG(LodSwitch, Info, TEXT("F12 遠景分級=%s"), L.bEnabled ? TEXT("開") : TEXT("關"));
         }
 
     // ── 建立中圈／遠圈的 RMC 元件（不改 UCLASS 標頭，執行時建立） ──────────────────
@@ -2061,7 +2062,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
             const int32 NCells = Shape->Cells.Num();
             L.StructCache->Add(L.StructP.StructureId, Shape);
             ++L.StructDone;
-            UE_LOG(LogTemp, Log, TEXT("[FarDiag] 精確快取完成 結構=%s 覆蓋格=%d chunk=%d(-1＝讀磁碟) chunk合計=%.0fms 實際耗時=%.1fs 重建補丁=%d 已快取結構=%d"),
+            SC_DIAG(FarDiag, Info, TEXT("精確快取完成 結構=%s 覆蓋格=%d chunk=%d(-1＝讀磁碟) chunk合計=%.0fms 實際耗時=%.1fs 重建補丁=%d 已快取結構=%d"),
                 *L.StructP.StructureId.ToString(), NCells, L.StructChunks, L.StructChunkMs, Now - L.StructStart, Marked, L.StructCache->Num());
         }
     }
@@ -2170,11 +2171,11 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                     if (bHasL0) ++EdgeL0; else ++EdgeFar;
                 }
             }
-            UE_LOG(LogTemp, Log, TEXT("[LodSeam] 中圈柱邊界：鄰近圈=%d 邊、鄰遠圈或外側=%d 邊；本輪清掉殘留近圈網格 %d 個；遠圈下沉=%d tile"), EdgeL0, EdgeFar, Stale, LodFarDrop);
+            SC_DIAG(LodSeam, Info, TEXT("中圈柱邊界：鄰近圈=%d 邊、鄰遠圈或外側=%d 邊；本輪清掉殘留近圈網格 %d 個；遠圈下沉=%d tile"), EdgeL0, EdgeFar, Stale, LodFarDrop);
         }
         L.ToL1 += SwitchedL1; L.ToL0 += SwitchedL0;
         if (SwitchedL1 || SwitchedL0 || EvictedL1)
-            UE_LOG(LogTemp, Log, TEXT("[LodSwitch] 本輪：近圈→中圈 %d 根柱、中圈→近圈 %d 根柱、淘汰中圈 %d 根（進入>%.0f格 離開<%.0f格；玩家tile=(%d,%d)）"),
+            SC_DIAG(LodSwitch, Info, TEXT("本輪：近圈→中圈 %d 根柱、中圈→近圈 %d 根柱、淘汰中圈 %d 根（進入>%.0f格 離開<%.0f格；玩家tile=(%d,%d)）"),
                 SwitchedL1, SwitchedL0, EvictedL1, LodEnterUnits, LodLeaveUnits, PTX, PTZ);
 
         // 已回到近圈的柱：等近圈網格重建完（沒有髒 chunk、沒有進行中的工作）才移除中圈網格，避免中間露出空洞
@@ -2229,7 +2230,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
             if (bDiag)
             {
                 L.LastFarDiag = Now;
-                UE_LOG(LogTemp, Log, TEXT("[FarDiag] 全域 Grain=%d 下沉=%d tile 補丁=%d tile 取樣間距=%d tile(%.2f格) 近圈資料半徑 Rin=%d tile(%.1f格) 遠圈最遠=%.0f格 換級進入/離開=%.0f/%.0f格 玩家=(%d,%d)tile (%.1f,%.1f)格 已快取結構=%d 背景工作=%s 完成數=%d 附近結構數=%d"),
+                SC_DIAG(FarDiag, Info, TEXT("全域 Grain=%d 下沉=%d tile 補丁=%d tile 取樣間距=%d tile(%.2f格) 近圈資料半徑 Rin=%d tile(%.1f格) 遠圈最遠=%.0f格 換級進入/離開=%.0f/%.0f格 玩家=(%d,%d)tile (%.1f,%.1f)格 已快取結構=%d 背景工作=%s 完成數=%d 附近結構數=%d"),
                     G, LodFarDrop, LodFarPatch, LodFarStep, (float)LodFarStep / G, StreamRadiusH * CS, (float)StreamRadiusH * CS / G, LodFarOuterUnits, LodEnterUnits, LodLeaveUnits,
                     PTX, PTZ, (float)PTX / G, (float)PTZ / G, L.StructCache->Num(), L.bStructBusy ? *L.StructP.StructureId.ToString() : TEXT("閒置"), L.StructDone, Ps.Num());
                 int32 Shown = 0;
@@ -2238,7 +2239,7 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
                     if (Shown++ >= 6) break;
                     const int32 DI = SPlanner->FindDefIndex(P.DefId);
                     const FStructureDef* Def = DI >= 0 ? &SPlanner->GetDefs()[DI] : nullptr;
-                    UE_LOG(LogTemp, Log, TEXT("[FarDiag] 附近結構 %s 定義=%s 水平距離=%.1f格 半徑=%.1f格 半高=%.1f格 中心Y=%d tile 畫遠景=%d 精確快取=%d 在近圈資料範圍內=%d"),
+                    SC_DIAG(FarDiag, Info, TEXT("附近結構 %s 定義=%s 水平距離=%.1f格 半徑=%.1f格 半高=%.1f格 中心Y=%d tile 畫遠景=%d 精確快取=%d 在近圈資料範圍內=%d"),
                         *P.StructureId.ToString(), *P.DefId.ToString(), HDist(P) / G, (float)P.Radius / G, (float)P.HalfHeight / G, P.Center.Y,
                         Def ? (int32)Def->bDrawInFarView : -1, (int32)L.StructCache->Find(P.StructureId).IsValid(), (int32)(HDist(P) - P.Radius < (double)StreamRadiusH * CS));
                 }
@@ -2283,11 +2284,11 @@ void AVoxelWorldActor::TickLod(int32 PTX, int32 PTZ, int32 StreamRadiusH)
         for (const TPair<FIntPoint, FLodStat>& KV : L.FarStat) { TF += KV.Value.Tris; VF += KV.Value.Verts; SF += KV.Value.Sections; }
         int64 T0 = 0, S0 = 0; int32 N0 = 0;
         for (const TPair<FIntVector, FMCDrawStat>& KV : MCDrawStats) { T0 += (int64)KV.Value.SolidTris + KV.Value.PassTris; S0 += (int64)KV.Value.SolidSections + KV.Value.PassSections; ++N0; }
-        UE_LOG(LogTemp, Log, TEXT("[LodStat] 分級=%s｜近圈：網格%d 三角形%lld 分段%lld｜中圈：柱%d(已建%d 待建%d 進行中%d 回近圈等待%d) 三角形%lld 頂點%lld 分段%lld｜遠圈：塊%d(待建%d 進行中%d) 三角形%lld 頂點%lld 分段%lld"),
+        SC_DIAG(LodStat, Info, TEXT("分級=%s｜近圈：網格%d 三角形%lld 分段%lld｜中圈：柱%d(已建%d 待建%d 進行中%d 回近圈等待%d) 三角形%lld 頂點%lld 分段%lld｜遠圈：塊%d(待建%d 進行中%d) 三角形%lld 頂點%lld 分段%lld"),
             L.bEnabled ? TEXT("開") : TEXT("關"), N0, T0, S0,
             L.ZoneL1.Num(), L.L1Built.Num(), L.L1Dirty.Num(), L.L1Inflight.Num(), L.L1Returning.Num(), T1, V1, S1,
             L.FarBuilt.Num(), L.FarWanted.Num(), L.FarInflight.Num(), TF, VF, SF);
-        UE_LOG(LogTemp, Log, TEXT("[LodStat] 累計：近→中 %d 次、中→近 %d 次、中圈套用 %d 次、遠圈套用 %d 次｜最長耗時(ms)：中圈複製資料(主執行緒)=%.1f 中圈背景建構=%.1f 遠圈背景建構=%.1f｜三級合計 網格≈%d 分段≈%lld 三角形≈%lld"),
+        SC_DIAG(LodStat, Info, TEXT("累計：近→中 %d 次、中→近 %d 次、中圈套用 %d 次、遠圈套用 %d 次｜最長耗時(ms)：中圈複製資料(主執行緒)=%.1f 中圈背景建構=%.1f 遠圈背景建構=%.1f｜三級合計 網格≈%d 分段≈%lld 三角形≈%lld"),
             L.ToL1, L.ToL0, L.L1Applied, L.FarApplied, L.L1CaptureMsMax, L.L1BuildMsMax, L.FarBuildMsMax,
             N0 + L.L1Built.Num() + L.FarBuilt.Num(), S0 + S1 + SF, T0 + T1 + TF);
     }
@@ -2330,7 +2331,7 @@ void AVoxelWorldActor::EvictFarMeshes(int32 PlayerMX, int32 PlayerMZ, int32 Keep
         RemoveMegaChunkMesh(MC);
     }
     if (Removed > 0)
-        UE_LOG(LogTemp, Log, TEXT("[EvictDiag] 移除遠處網格 %d 個（待移除共 %d，保留半徑=%d MC，剩餘網格=%d）"),
+        SC_DIAG(EvictDiag, Info, TEXT("移除遠處網格 %d 個（待移除共 %d，保留半徑=%d MC，剩餘網格=%d）"),
             FMath::Min(Removed, MaxPerPass), Far.Num(), KeepMC, CreatedMegaChunks.Num());
 }
 

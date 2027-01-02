@@ -7,6 +7,7 @@
 #include "WorldScale.h"
 #include "RealtimeMeshSimple.h"
 #include "Chunk3D.h"
+#include "DiagLog.h"
 
 using namespace RealtimeMesh;
 
@@ -310,7 +311,7 @@ FRealtimeMeshStreamSet FGreedyMesher::BuildFromInput(const FGreedyMeshInput& In,
         PolyGroupBuilder.Add(Q.Mat);
     }
     if (Step == 1)
-        UE_LOG(LogTemp, Verbose, TEXT("[Mesher] MC(%d,%d,%d) Filter=%d Triangles=%d Vertices=%d"),
+        SC_DIAG(Mesher, Detail, TEXT("MC(%d,%d,%d) Filter=%d Triangles=%d Vertices=%d"),
             MegaChunkCoord.X, MegaChunkCoord.Y, MegaChunkCoord.Z,
             static_cast<int32>(Filter), TriBuilder.Num(), PosBuilder.Num());
 

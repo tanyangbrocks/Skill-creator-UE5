@@ -28,6 +28,7 @@
 #include "UI/SkEdDragDrop.h"
 #include "UI/SkEdIcons.h"
 #include "UI/SkEdPaint.h"
+#include "DiagLog.h"
 
 // 診斷計數（[PanelAnimDiag]）：必須在第一次使用（AnimTick）之前宣告；SSkEdNode.cpp 以 extern 引用 NodePaints
 namespace SkEdAnimDiag { int32 NodePaints = 0; int32 CanvasPaints = 0; int32 Ticks = 0; double Last = 0.0; }
@@ -506,7 +507,7 @@ EActiveTimerReturnType SSkEdCanvas::AnimTick(double, float)
 		if (Now - SkEdAnimDiag::Last >= 2.0)
 		{
 			const double W = Now - SkEdAnimDiag::Last;
-			UE_LOG(LogTemp, Log, TEXT("[PanelAnimDiag] 動畫計時器=%.1f/s 畫布重繪=%.1f/s 節點重繪=%.1f/s（%d 個節點） 粒子=%d 距上次=%.2fs 全域失效=%s"),
+			SC_DIAG(PanelAnimDiag, Info, TEXT("動畫計時器=%.1f/s 畫布重繪=%.1f/s 節點重繪=%.1f/s（%d 個節點） 粒子=%d 距上次=%.2fs 全域失效=%s"),
 				SkEdAnimDiag::Ticks / W, SkEdAnimDiag::CanvasPaints / W, SkEdAnimDiag::NodePaints / W, NodeWidgets.Num(), Particles.Num(), W,
 				IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableGlobalInvalidation")) ? *IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableGlobalInvalidation"))->GetString() : TEXT("無此變數"));
 			SkEdAnimDiag::Ticks = SkEdAnimDiag::CanvasPaints = SkEdAnimDiag::NodePaints = 0; SkEdAnimDiag::Last = Now;

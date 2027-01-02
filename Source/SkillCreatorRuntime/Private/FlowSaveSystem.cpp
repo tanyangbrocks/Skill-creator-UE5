@@ -10,6 +10,7 @@
 #include "Misc/Guid.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "DiagLog.h"
 
 FString FFlowSaveSystem::WorldRoot(const FString& WorldId)
 {
@@ -113,7 +114,7 @@ void FFlowSaveSystem::StartPregenerateSpawnArea(FTileWorld3D& World, FMapGenerat
     const int32 CCY = FMath::FloorToInt(static_cast<float>(Spawn.PlayerSpawn.Y) / WorldScale::ChunkSize);
     const int32 CCZ = FMath::FloorToInt(static_cast<float>(Spawn.PlayerSpawn.Z) / WorldScale::ChunkSize);
 
-    UE_LOG(LogTemp, Log, TEXT("[FlowSave] StartPregenerate: WorldDir=%s Spawn=(%d,%d,%d) CenterChunk=(%d,%d,%d)"),
+    SC_DIAG(FlowSave, Info, TEXT("StartPregenerate: WorldDir=%s Spawn=(%d,%d,%d) CenterChunk=(%d,%d,%d)"),
         *WorldMeta.WorldDir, Spawn.PlayerSpawn.X, Spawn.PlayerSpawn.Y, Spawn.PlayerSpawn.Z, CCX, CCY, CCZ);
 
     // Radius=8 → 8m 預生成範圍，對應 AVoxelWorldActor::Tick StreamRadius=8。
@@ -122,7 +123,7 @@ void FFlowSaveSystem::StartPregenerateSpawnArea(FTileWorld3D& World, FMapGenerat
 
     WorldMeta.PlayerSpawn = Spawn.PlayerSpawn;
 
-    UE_LOG(LogTemp, Log, TEXT("[FlowSave] StartPregenerate: launched %d chunk tasks"), Gen.GetPendingChunkCount());
+    SC_DIAG(FlowSave, Info, TEXT("StartPregenerate: launched %d chunk tasks"), Gen.GetPendingChunkCount());
 }
 
 void FFlowSaveSystem::FinishPregenerateSpawnArea(FTileWorld3D& World, FWorldSaveData& WorldMeta)
@@ -131,7 +132,7 @@ void FFlowSaveSystem::FinishPregenerateSpawnArea(FTileWorld3D& World, FWorldSave
     for (const auto& Pair : World.GetActiveChunks())
         if (Pair.Value && Pair.Value->bNeedsSave) ++DirtyCount;
 
-    UE_LOG(LogTemp, Log, TEXT("[FlowSave] FinishPregenerate: WorldDir=%s ActiveChunks=%d DirtyChunks=%d"),
+    SC_DIAG(FlowSave, Info, TEXT("FinishPregenerate: WorldDir=%s ActiveChunks=%d DirtyChunks=%d"),
         *WorldMeta.WorldDir, World.GetActiveChunks().Num(), DirtyCount);
 
     World.SaveDirtyChunksAsync(WorldMeta.WorldDir);   // 背景寫檔，不卡畫面
@@ -139,7 +140,7 @@ void FFlowSaveSystem::FinishPregenerateSpawnArea(FTileWorld3D& World, FWorldSave
     WorldMeta.bIsFirstEnter = false;
     WorldMeta.SaveMeta(MetaPath(WorldMeta.WorldDir));
 
-    UE_LOG(LogTemp, Log, TEXT("[FlowSave] FinishPregenerate: saved. PlayerSpawn=(%d,%d,%d)"),
+    SC_DIAG(FlowSave, Info, TEXT("FinishPregenerate: saved. PlayerSpawn=(%d,%d,%d)"),
         WorldMeta.PlayerSpawn.X, WorldMeta.PlayerSpawn.Y, WorldMeta.PlayerSpawn.Z);
 }
 

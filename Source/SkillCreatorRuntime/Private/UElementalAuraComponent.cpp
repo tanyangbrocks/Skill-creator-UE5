@@ -3,6 +3,7 @@
 #include "USpecialStatusComponent.h"
 #include "AbnormalStatusEffects.h"
 #include "ReactionEffects.h"
+#include "DiagLog.h"
 
 UElementalAuraComponent::UElementalAuraComponent()
 {
@@ -168,7 +169,7 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
 
         // 找到反應：消耗現有 Aura
         Auras.RemoveAt(i);
-        UE_LOG(LogTemp, Log, TEXT("[Elemental] %d + %d → %s"),
+        SC_DIAG(Elemental, Info, TEXT("%d + %d → %s"),
                (int32)Existing, (int32)Element, *Def->Name);
 
         // 套用元素狀態效果（若有）
@@ -187,7 +188,7 @@ void UElementalAuraComponent::ApplyInternal(ESkillElementType Element, float Dur
         const FReactionDef* Def = FElementalReactionTable::Lookup(Element, NativeElement);
         if (Def)
         {
-            UE_LOG(LogTemp, Log, TEXT("[Elemental] NativeElem %d + incoming %d => %s"),
+            SC_DIAG(Elemental, Info, TEXT("NativeElem %d + incoming %d => %s"),
                    (int32)NativeElement, (int32)Element, *Def->Name);
             if (Def->MakeStatusEffect)
                 AddEffect(Def->MakeStatusEffect(), Target);

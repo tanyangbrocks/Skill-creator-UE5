@@ -55,6 +55,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "DiagLog.h"
 
 // ── 建構 ─────────────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ void ASkillCreatorHUD::TogglePlayerPanel()
 
 void ASkillCreatorHUD::TogglePlayerPanelNow()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
+    SC_DIAG(PanelDiag, Info, TEXT("TogglePlayerPanel() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!PlayerPanel) return;
     const bool bWasVisible = PlayerPanel->GetVisibility() == ESlateVisibility::Visible;
     if (!bWasVisible)
@@ -224,7 +225,7 @@ void ASkillCreatorHUD::ToggleMap()
 
 void ASkillCreatorHUD::ToggleInventoryAndEquipment()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleInventoryAndEquipment() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
+    SC_DIAG(PanelDiag, Info, TEXT("ToggleInventoryAndEquipment() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     // 以 InventoryPanel 可見性為準決定開或關
     const bool bCurrentlyVisible = InventoryPanel && Anim.IsOpen(InventoryPanel);
     // 滑動方向（設計像素；收起位置由版面算出）：物品欄從上、裝備欄從右、任務面板從左
@@ -277,7 +278,7 @@ void ASkillCreatorHUD::CloseAllPanels()
         Anim.SnapClose(Main ? Main : P, P);
         ++NClosed;
     }
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] CloseAllPanels：收起 %d 個面板"), NClosed);
+    SC_DIAG(PanelDiag, Info, TEXT("CloseAllPanels：收起 %d 個面板"), NClosed);
     ApplyModalInputMode();   // 放掉「面板開著時暫停視角輸入」的那一次計數
 }
 
@@ -321,7 +322,7 @@ void ASkillCreatorHUD::ApplyModalInputMode()
 }
 void ASkillCreatorHUD::ToggleSpellGroup()
 {
-    UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
+    SC_DIAG(PanelDiag, Info, TEXT("ToggleSpellGroup() 被呼叫 t=%.2f"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
     if (!SpellGroupPanel) return;
     const bool bCurrentlyVisible = Anim.IsOpen(SpellGroupPanel);
     SetPanelOpen(SpellGroupPanel, !bCurrentlyVisible, EUiAnimKind::Pop);   // V 面板：中心縮放彈出／縮回（雲端動畫）
@@ -396,17 +397,17 @@ public:
         if (bOpenNow && !bWasOpen)
         {
             // 剛開面板：傾印所有 UserWidget 的狀態（誰在視窗上、可見度、大小），找出蓋在面板上的東西
-            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] ===== 面板開啟，傾印所有在視窗上的 UserWidget ====="));
+            SC_DIAG(PanelDiag, Info, TEXT("===== 面板開啟，傾印所有在視窗上的 UserWidget ====="));
             for (TObjectIterator<UUserWidget> It; It; ++It)
             {
                 UUserWidget* W = *It;
                 if (!W || W->HasAnyFlags(RF_ClassDefaultObject) || !W->IsInViewport()) continue;
                 const FVector2D Sz = W->GetCachedGeometry().GetLocalSize();
-                UE_LOG(LogTemp, Log, TEXT("[PanelDiag]   %s 可見度=%d 啟用=%d 大小=(%.0f,%.0f) 可聚焦=%d"),
+                SC_DIAG(PanelDiag, Info, TEXT("  %s 可見度=%d 啟用=%d 大小=(%.0f,%.0f) 可聚焦=%d"),
                     *W->GetName(), (int32)W->GetVisibility(), W->GetIsEnabled() ? 1 : 0, Sz.X, Sz.Y, W->IsFocusable() ? 1 : 0);
             }
             if (APlayerController* PC0 = Hud->GetOwningPlayerController())
-                UE_LOG(LogTemp, Log, TEXT("[PanelDiag] PC：顯示游標=%d 忽略移動=%d 忽略視角=%d 暫停=%d"),
+                SC_DIAG(PanelDiag, Info, TEXT("PC：顯示游標=%d 忽略移動=%d 忽略視角=%d 暫停=%d"),
                     PC0->bShowMouseCursor ? 1 : 0, PC0->IsMoveInputIgnored() ? 1 : 0, PC0->IsLookInputIgnored() ? 1 : 0, PC0->IsPaused() ? 1 : 0);
         }
         bWasOpen = bOpenNow;
@@ -428,7 +429,7 @@ public:
             Chain += Item + TEXT(" > ");
         }
         TSharedPtr<SWidget> Focus = SlateApp.GetKeyboardFocusedWidget();
-        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 滑鼠(%.0f,%.0f) 底下共%d層；最底10層：%s｜鍵盤焦點=%s｜轉送器本期收到按鍵=%d"),
+        SC_DIAG(PanelDiag, Info, TEXT("滑鼠(%.0f,%.0f) 底下共%d層；最底10層：%s｜鍵盤焦點=%s｜轉送器本期收到按鍵=%d"),
             Pos.X, Pos.Y, Num, *Chain, Focus.IsValid() ? *Focus->GetType().ToString() : TEXT("無"), KeysSeen);
         KeysSeen = 0;
     }
@@ -448,7 +449,7 @@ public:
                         Item += TEXT("(") + UW->GetName() + TEXT(")");
                 Chain += Item + TEXT(" > ");
             }
-            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 點擊 %s 位置(%.0f,%.0f) 命中=%d 層；%s"),
+            SC_DIAG(PanelDiag, Info, TEXT("點擊 %s 位置(%.0f,%.0f) 命中=%d 層；%s"),
                 *E.GetEffectingButton().ToString(), E.GetScreenSpacePosition().X, E.GetScreenSpacePosition().Y, Path.Widgets.Num(), *Chain);
         }
         return false;
@@ -458,7 +459,7 @@ public:
         if (!E.IsRepeat() && Hud.IsValid() && Hud->IsAnyModalPanelOpen())
         {
             ++KeysSeen;
-            UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 面板開著收到按鍵 %s"), *E.GetKey().ToString());
+            SC_DIAG(PanelDiag, Info, TEXT("面板開著收到按鍵 %s"), *E.GetKey().ToString());
         }
         if (E.IsRepeat() || !Hud.IsValid() || !Hud->IsAnyModalPanelOpen()) return false;
         const FKey K = E.GetKey();
@@ -476,7 +477,7 @@ public:
         bool bHandled = false;
         if ((K == EKeys::T || K == EKeys::G) && IsVis(Hud->PlayerPanel))      { Hud->TogglePlayerPanel();            bHandled = true; }
         else if (K == EKeys::M && IsVis(Hud->MapPanel))                       { Hud->ToggleMap();                    bHandled = true; }
-        UE_LOG(LogTemp, Log, TEXT("[PanelDiag] 轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
+        SC_DIAG(PanelDiag, Info, TEXT("轉送器處理按鍵 %s → %s"), *K.ToString(), bHandled ? TEXT("已呼叫對應面板的關閉函式") : TEXT("沒有對應的開著的面板，不處理"));
         if (!bHandled) return false;
         return true;
     }
@@ -540,8 +541,8 @@ void ASkillCreatorHUD::BeginPlay()
                         ExtraCursorWidgets.Add(Extra);
                         GVC->SetSoftwareCursorWidget(Shape, Extra);
                     }
-            UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 額外游標形狀（手形／文字／抓取／十字）各建一份軟體游標 = %d 份"), ExtraCursorWidgets.Num());
-            UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 建立游標 widget=%d、安裝到 viewport"), CursorWidget ? 1 : 0);
+            SC_DIAG(CursorDiag, Info, TEXT("額外游標形狀（手形／文字／抓取／十字）各建一份軟體游標 = %d 份"), ExtraCursorWidgets.Num());
+            SC_DIAG(CursorDiag, Info, TEXT("建立游標 widget=%d、安裝到 viewport"), CursorWidget ? 1 : 0);
         }
         if (HUDWidget)
         {

@@ -31,6 +31,7 @@
 #include "SkillGraphicsSettings.h"
 #include "Misc/Parse.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
+#include "DiagLog.h"
 
 ASkillCreatorGameMode::ASkillCreatorGameMode()
 {
@@ -62,7 +63,7 @@ void ASkillCreatorGameMode::BeginPlay()
         if (bOk)
         {
             if (AutoWorld.WorldDir.IsEmpty()) AutoWorld.WorldDir = FFlowSaveSystem::WorldRoot(AutoWorld.Id);
-            UE_LOG(LogTemp, Log, TEXT("[AutoStart] 自動進入世界 %s（%s），角色 %s"), *AutoWorld.Name, *AutoWorld.Id, *AutoChar.Id);
+            SC_DIAG(AutoStart, Info, TEXT("自動進入世界 %s（%s），角色 %s"), *AutoWorld.Name, *AutoWorld.Id, *AutoChar.Id);
             Session->SetPendingWorld(AutoWorld);
             Session->SetPendingCharacter(AutoChar);
             StartGameplayWithWorld(AutoWorld, AutoChar);
@@ -75,18 +76,18 @@ void ASkillCreatorGameMode::BeginPlay()
                 {
                     ASkillCreatorGameMode* GM = WeakGM.Get();
                     ASkillCreatorCharacter* P = GM && GM->GetWorld() ? Cast<ASkillCreatorCharacter>(GM->GetWorld()->GetFirstPlayerController() ? GM->GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr) : nullptr;
-                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 執行 SpellBaseline，玩家=%s"), P ? *P->GetName() : TEXT("null"));
+                    SC_DIAG(AutoStart, Info, TEXT("執行 SpellBaseline，玩家=%s"), P ? *P->GetName() : TEXT("null"));
                     if (P) SpellBaseline::Run(P);
                 }), 25.f, false);
                 GetWorldTimerManager().SetTimer(ExitH, FTimerDelegate::CreateLambda([]()
                 {
-                    UE_LOG(LogTemp, Log, TEXT("[AutoStart] 結束遊戲"));
+                    SC_DIAG(AutoStart, Info, TEXT("結束遊戲"));
                     FPlatformMisc::RequestExit(false);
                 }), 65.f, false);
             }
             return;
         }
-        UE_LOG(LogTemp, Error, TEXT("[AutoStart] 失敗：無法取得或建立世界／角色"));
+        SC_DIAG(AutoStart, Error, TEXT("失敗：無法取得或建立世界／角色"));
     }
 
     if (Session && Session->HasPendingWorld() && Session->HasPendingCharacter())
@@ -108,13 +109,13 @@ void ASkillCreatorGameMode::BeginPlay()
             FWorldSaveData W = Worlds[0];
             for (const FWorldSaveData& X : Worlds) if (!WantId.IsEmpty() && X.Id == WantId) W = X;
             if (W.WorldDir.IsEmpty()) W.WorldDir = FFlowSaveSystem::WorldRoot(W.Id);
-            UE_LOG(LogTemp, Log, TEXT("[Bench] 基準模式：自動進入世界 %s（%s），角色 %s"), *W.Name, *W.Id, *Chars[0].Id);
+            SC_DIAG(Bench, Info, TEXT("基準模式：自動進入世界 %s（%s），角色 %s"), *W.Name, *W.Id, *Chars[0].Id);
             Session->SetPendingWorld(W);
             Session->SetPendingCharacter(Chars[0]);
             StartGameplayWithWorld(W, Chars[0]);
             return;
         }
-        UE_LOG(LogTemp, Error, TEXT("[Bench] 基準模式失敗：沒有可用的世界(%d)或角色(%d)"), Worlds.Num(), Chars.Num());
+        SC_DIAG(Bench, Error, TEXT("基準模式失敗：沒有可用的世界(%d)或角色(%d)"), Worlds.Num(), Chars.Num());
     }
 
     // 還沒選角色/世界：顯示 UGameFlowWidget，暫停一般 gameplay，等玩家選/建角色、選/建世界
@@ -238,7 +239,7 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
                     SavedGrain == WorldScale::GrainCurrent &&
                     Character.TilePosition.Y >= 0 && Character.TilePosition.Y < VW->WorldHeight;
                 if (bSameWorldAsLastSave && Character.TilePosition != FIntVector::ZeroValue && !bSavedPosValid)
-                    UE_LOG(LogTemp, Warning, TEXT("[GameMode] 角色存檔位置 Tile=(%d,%d,%d) Grain=%d 不適用（目前 Grain=%d、世界高度=%d），改用世界出生點"),
+                    SC_DIAG(GameMode, Warn, TEXT("角色存檔位置 Tile=(%d,%d,%d) Grain=%d 不適用（目前 Grain=%d、世界高度=%d），改用世界出生點"),
                         Character.TilePosition.X, Character.TilePosition.Y, Character.TilePosition.Z, SavedGrain, WorldScale::GrainCurrent, VW->WorldHeight);
                 const FIntVector PlacementTile =
                     (bSameWorldAsLastSave && bSavedPosValid && Character.TilePosition != FIntVector::ZeroValue)
@@ -258,8 +259,7 @@ void ASkillCreatorGameMode::StartGameplayWithWorld(const FWorldSaveData& World, 
                     FGridPos(PlacementTile.X, PlacementTile.Y, PlacementTile.Z), VW->WorldHeight)
                     + FVector(0.f, 0.f, FeetAlignOffset);
                 Char->SetActorLocation(PlacedLoc);
-                UE_LOG(LogTemp, Log,
-                    TEXT("[GameMode] Player placed: Tile=(%d,%d,%d) CenterZ=%.1f FeetZ=%.1f FeetAlignOff=%.2f"),
+                SC_DIAG(GameMode, Info, TEXT("Player placed: Tile=(%d,%d,%d) CenterZ=%.1f FeetZ=%.1f FeetAlignOff=%.2f"),
                     PlacementTile.X, PlacementTile.Y, PlacementTile.Z,
                     PlacedLoc.Z, PlacedLoc.Z - WorldScale::CapsuleHalfHeight, FeetAlignOffset);
 
@@ -328,7 +328,7 @@ void ASkillCreatorGameMode::OnPlayerDied()
     // D-2/D-4: 凍結遊戲 + 釋放滑鼠 + 顯示死亡遮罩（對應 Godot Main.cs:971-979）
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (!PC) return;
-    UE_LOG(LogTemp, Warning, TEXT("[HpDiag] OnPlayerDied 被呼叫：暫停遊戲、顯示死亡遮罩"));
+    SC_DIAG(HpDiag, Warn, TEXT("OnPlayerDied 被呼叫：暫停遊戲、顯示死亡遮罩"));
 
     // 死亡時自動關閉所有開著的面板（背包、裝備、任務日誌、T 面板…），不然它們會蓋在死亡畫面上
     if (ASkillCreatorHUD* H = Cast<ASkillCreatorHUD>(PC->GetHUD())) H->CloseAllPanels();
@@ -376,7 +376,7 @@ void ASkillCreatorGameMode::OnRespawnRequested()
             St->Mood = UCharacterStateComponent::MoodDefault;
             St->BodyTemperature = UCharacterStateComponent::NormalBodyTemp;
             St->SetHealthStatus(EHealthCondition::Healthy);
-            UE_LOG(LogTemp, Log, TEXT("[RespawnDiag] 生存數值已重設：口渴、飢餓、氧氣、體力、精神、心情、體溫、健康狀態"));
+            SC_DIAG(RespawnDiag, Info, TEXT("生存數值已重設：口渴、飢餓、氧氣、體力、精神、心情、體溫、健康狀態"));
         }
 
         // 2026-12-27：回報「重生後被傳到會立刻再死一次的點」。原本只回血、傳送，沒有處理下列幾件事，
@@ -406,7 +406,7 @@ void ASkillCreatorGameMode::OnRespawnRequested()
             const FVector Dest = WorldScale::TileToWorld(FGridPos(ST.X, ST.Y, ST.Z), VW->WorldHeight)
                 + FVector(0.f, 0.f, FeetAlignOffset);
             Char->SetActorLocation(Dest);
-            UE_LOG(LogTemp, Log, TEXT("[RespawnDiag] 重生：死亡位置=(%.0f,%.0f,%.0f)公分 死前速度=(%.0f,%.0f,%.0f) 出生tile=(%d,%d,%d)（X東西 Y向下 Z南北）→ 傳送到=(%.0f,%.0f,%.0f)公分（X東西 Y南北 Z向上），距死亡處 %.0f 公分；已清異常狀態、速度歸零、4 秒保護"),
+            SC_DIAG(RespawnDiag, Info, TEXT("重生：死亡位置=(%.0f,%.0f,%.0f)公分 死前速度=(%.0f,%.0f,%.0f) 出生tile=(%d,%d,%d)（X東西 Y向下 Z南北）→ 傳送到=(%.0f,%.0f,%.0f)公分（X東西 Y南北 Z向上），距死亡處 %.0f 公分；已清異常狀態、速度歸零、4 秒保護"),
                 LocBefore.X, LocBefore.Y, LocBefore.Z, VelBefore.X, VelBefore.Y, VelBefore.Z, ST.X, ST.Y, ST.Z, Dest.X, Dest.Y, Dest.Z,
                 FVector::Dist(LocBefore, Dest));
 
@@ -430,7 +430,7 @@ void ASkillCreatorGameMode::SpawnWorldAndMobs(int32 WorldSeed, const FString& Wo
 {
     // 若 MainMap 裡沒有手動放置的 AVoxelWorldActor，自動生成一個（用選定的 Seed）
     AVoxelWorldActor* VW = AVoxelWorldActor::FindInWorld(GetWorld());
-    UE_LOG(LogTemp, Log, TEXT("[GameMode] SpawnWorldAndMobs: Seed=%d Id=%s VW_exists=%d"), WorldSeed, *WorldId, VW ? 1 : 0);
+    SC_DIAG(GameMode, Info, TEXT("SpawnWorldAndMobs: Seed=%d Id=%s VW_exists=%d"), WorldSeed, *WorldId, VW ? 1 : 0);
     if (!VW)
     {
         const FTransform T = FTransform::Identity;
@@ -447,7 +447,7 @@ void ASkillCreatorGameMode::SpawnWorldAndMobs(int32 WorldSeed, const FString& Wo
             // 動態生成的 VW 需在此補一次首次初始化。
             VW->ReinitializeForWorld(WorldSeed, WorldId);
         }
-        UE_LOG(LogTemp, Log, TEXT("[GameMode] SpawnWorldAndMobs: fresh VW spawned"));
+        SC_DIAG(GameMode, Info, TEXT("SpawnWorldAndMobs: fresh VW spawned"));
     }
     // 2026-06-23 修復：上面的 if(!VW) 只處理「這個遊戲進程第一次進世界」——AVoxelWorldActor
     // 是動態 Spawn 出來的單一實例，BeginPlay() 只在第一次 Spawn 時跑過一次。玩家在同一次
@@ -457,7 +457,7 @@ void ASkillCreatorGameMode::SpawnWorldAndMobs(int32 WorldSeed, const FString& Wo
     // 永遠都同一個」回報的根因），地表/chunk 全部對不上玩家剛建立的那個新世界的 meta 資料。
     else if (VW->WorldSeed != WorldSeed || VW->WorldSaveDir != WorldId)
     {
-        UE_LOG(LogTemp, Log, TEXT("[GameMode] SpawnWorldAndMobs: ReinitializeForWorld (Seed=%d→%d  Id=%s→%s)"),
+        SC_DIAG(GameMode, Info, TEXT("SpawnWorldAndMobs: ReinitializeForWorld (Seed=%d→%d  Id=%s→%s)"),
             VW->WorldSeed, WorldSeed, *VW->WorldSaveDir, *WorldId);
         VW->ReinitializeForWorld(WorldSeed, WorldId);
 
@@ -475,7 +475,7 @@ void ASkillCreatorGameMode::SpawnWorldAndMobs(int32 WorldSeed, const FString& Wo
     }
     else
     {
-        UE_LOG(LogTemp, Log, TEXT("[GameMode] SpawnWorldAndMobs: VW already correct (Seed=%d Id=%s), no reinit"), WorldSeed, *WorldId);
+        SC_DIAG(GameMode, Info, TEXT("SpawnWorldAndMobs: VW already correct (Seed=%d Id=%s), no reinit"), WorldSeed, *WorldId);
     }
 
     // 自動生成 AEnemyManager（若關卡中沒有手動放置）。必須在 AMobSpawnController 之前

@@ -8,6 +8,7 @@
 #include "MapGenerator3D.h"
 #include "HAL/PlatformProcess.h"
 #include "UNPCIdentityGeneratorSubsystem.h"
+#include "DiagLog.h"
 
 ANPCSpawnController::ANPCSpawnController()
 {
@@ -204,7 +205,7 @@ bool ANPCSpawnController::TryFindSpawnPos(const FGridPos& Player, FGridPos& OutP
          && TW->GetTile(TX, SurfaceY, TZ) != EMaterialType::Air)
         {
             OutPos = FGridPos(TX, TY, TZ);
-            UE_LOG(LogTemp, Log, TEXT("[NPCSpawnDiag] 找到生成點 tile=(%d,%d,%d) 離玩家 %.1f 格 已有 NPC %d 個（第 %d 次嘗試）"),
+            SC_DIAG(NPCSpawnDiag, Info, TEXT("找到生成點 tile=(%d,%d,%d) 離玩家 %.1f 格 已有 NPC %d 個（第 %d 次嘗試）"),
                 TX, TY, TZ, HorizDist(Player, OutPos) / (float)WorldScale::GrainCurrent, SpawnedNPCs.Num(), Attempt + 1);
             return true;
         }

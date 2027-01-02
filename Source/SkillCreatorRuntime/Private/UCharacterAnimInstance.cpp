@@ -9,6 +9,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "DiagLog.h"
 
 void UCharacterAnimInstance::NativeUpdateAnimation(float Dt)
 {
@@ -46,7 +47,7 @@ void UCharacterAnimInstance::NativeUpdateAnimation(float Dt)
         AimAlpha = FMath::FInterpTo(AimAlpha, TargetAlpha, Dt, 8.f);
         AimDiagLast += Dt;
         if (AimDiagLast > 3.f && (FMath::Abs(AimYaw) > 1.f || FMath::Abs(AimPitch) > 1.f))
-        { AimDiagLast = 0.f; UE_LOG(LogTemp, Log, TEXT("[AimDiag] AimYaw=%.1f AimPitch=%.1f AimAlpha=%.2f 動作=%s 播放中=%d"), AimYaw, AimPitch, AimAlpha, *CurrentAction.ToString(), bActionPlaying); }
+        { AimDiagLast = 0.f; SC_DIAG(AimDiag, Info, TEXT("AimYaw=%.1f AimPitch=%.1f AimAlpha=%.2f 動作=%s 播放中=%d"), AimYaw, AimPitch, AimAlpha, *CurrentAction.ToString(), bActionPlaying); }
     }
     // 手持
     bHasHeldItem = false; HoldPose = Grip::BareHandPose(); WeaponClass = TEXT("none"); OffHandIKAlpha = 0.f;

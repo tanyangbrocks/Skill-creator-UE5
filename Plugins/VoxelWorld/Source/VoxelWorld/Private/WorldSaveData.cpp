@@ -2,6 +2,7 @@
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "WorldScale.h"
+#include "DiagLog.h"
 
 FString FWorldSaveData::GetChunkPath(const FString& InWorldDir, int32 cx, int32 cy, int32 cz)
 {
@@ -47,7 +48,7 @@ bool FWorldSaveData::LoadMeta(const FString& Path, FWorldSaveData& Out)
     if (Out.Grain != WorldScale::GrainCurrent)
     {
         // tile 座標與 Grain 綁定：出生點（tile 座標）作廢，chunk 檔（Ver 3 檔頭有 Grain）讀檔時會被拒絕並重生成
-        UE_LOG(LogTemp, Warning, TEXT("[WorldSave] %s 的 Grain=%d 與目前 Grain=%d 不同，重設出生點，chunk 重新生成"),
+        SC_DIAG(WorldSave, Warn, TEXT("%s 的 Grain=%d 與目前 Grain=%d 不同，重設出生點，chunk 重新生成"),
             *Path, Out.Grain, WorldScale::GrainCurrent);
         Out.PlayerSpawn   = FIntVector(0, 0, 0);
         Out.bIsFirstEnter = true;

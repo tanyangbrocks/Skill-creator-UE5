@@ -8,6 +8,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Input/Events.h"
 #include "HAL/IConsoleManager.h"
+#include "DiagLog.h"
 
 static TAutoConsoleVariable<int32> CVarClickFXEnabled(TEXT("ui.ClickFX.Enabled"), 1, TEXT("點擊特效總開關（0 關 1 開）"));
 // 預設只在滑鼠游標顯示時播（標題、面板、選單）；遊戲內戰鬥點擊（游標隱藏）不播。設 0 則任何左鍵都播。
@@ -37,7 +38,7 @@ void UStyleAClickFXSubsystem::Initialize(FSubsystemCollectionBase& Collection)
         Processor = MakeShared<FClickFXInputProcessor>(this);
         FSlateApplication::Get().RegisterInputPreProcessor(Processor);
     }
-    UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 子系統啟動，輸入預處理器=%d"), Processor.IsValid() ? 1 : 0);
+    SC_DIAG(ClickFXDiag, Info, TEXT("子系統啟動，輸入預處理器=%d"), Processor.IsValid() ? 1 : 0);
 }
 
 void UStyleAClickFXSubsystem::Deinitialize()
@@ -64,7 +65,7 @@ void UStyleAClickFXSubsystem::OnLeftMouseDown(const FPointerEvent& E)
     {
         Widget = CreateWidget<UStyleAClickFXWidget>(GI, UStyleAClickFXWidget::StaticClass());
         if (Widget) Widget->AddToViewport(ClickFXZOrder);
-        UE_LOG(LogTemp, Log, TEXT("[ClickFXDiag] 建立 widget=%d 在視窗=%d"), Widget ? 1 : 0, (Widget && Widget->IsInViewport()) ? 1 : 0);
+        SC_DIAG(ClickFXDiag, Info, TEXT("建立 widget=%d 在視窗=%d"), Widget ? 1 : 0, (Widget && Widget->IsInViewport()) ? 1 : 0);
     }
     if (Widget) Widget->SpawnAtScreen(E.GetScreenSpacePosition());
 }

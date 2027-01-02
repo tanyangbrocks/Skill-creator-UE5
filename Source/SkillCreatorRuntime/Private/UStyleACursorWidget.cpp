@@ -5,6 +5,7 @@
 #include "Components/SizeBox.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SWindow.h"
+#include "DiagLog.h"
 
 namespace
 {
@@ -90,13 +91,13 @@ void UStyleACursorWidget::UpdateState(float DeltaSeconds)
     if (Want != State)
     {
         ApplyState(Want);
-        UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 游標狀態 → %d（0靜止 1移動 2懸停 3按下）位置=(%.0f,%.0f) 底下可互動=%d 左鍵=%d"),
+        SC_DIAG(CursorDiag, Info, TEXT("游標狀態 → %d（0靜止 1移動 2懸停 3按下）位置=(%.0f,%.0f) 底下可互動=%d 左鍵=%d"),
                static_cast<int32>(Want), Pos.X, Pos.Y, bHoverInteractive ? 1 : 0, bDown ? 1 : 0);
     }
     if (!bLogged)
     {
         bLogged = true;
-        UE_LOG(LogTemp, Log, TEXT("[CursorDiag] 游標 widget 啟用；貼圖 idle=%d moving=%d hover=%d pressed=%d；視窗層數=%d"),
+        SC_DIAG(CursorDiag, Info, TEXT("游標 widget 啟用；貼圖 idle=%d moving=%d hover=%d pressed=%d；視窗層數=%d"),
                Tex[0] ? 1 : 0, Tex[1] ? 1 : 0, Tex[2] ? 1 : 0, Tex[3] ? 1 : 0, Path.IsValid() ? Path.Widgets.Num() : -1);
     }
 }

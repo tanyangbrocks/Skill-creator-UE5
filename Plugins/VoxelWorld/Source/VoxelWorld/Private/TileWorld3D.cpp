@@ -5,6 +5,7 @@
 #include "ElementalReactionTable.h"
 #include "CaCellPacking.h"
 #include "WorldScale.h"
+#include "DiagLog.h"
 
 // ============================================================
 // 構造 / 解構
@@ -286,7 +287,7 @@ void FTileWorld3D::SetTile(int32 x, int32 y, int32 z, EMaterialType Mat, uint8 C
             const int32 InMcX = (CC.X - MC.X * Mult) * CS + LC.X, InMcY = (CC.Y - MC.Y * Mult) * CS + LC.Y, InMcZ = (CC.Z - MC.Z * Mult) * CS + LC.Z;
             const int32 McSide = Mult * CS;
             const bool bMcEdge = InMcX == 0 || InMcX == McSide-1 || InMcY == 0 || InMcY == McSide-1 || InMcZ == 0 || InMcZ == McSide-1;
-            UE_LOG(LogTemp, Log, TEXT("[DigDiag] 挖開 tile(%d,%d,%d)（X東西 Y向下 Z南北）｜chunk(%d,%d,%d) 區內(%d,%d,%d) 在chunk邊界=%d｜大區塊(%d,%d,%d) 區內(%d,%d,%d) 在大區塊邊界=%d｜隔壁chunk已載入(-X,+X,-Y,+Y,-Z,+Z)=%d%d%d%d%d%d"),
+            SC_DIAG(DigDiag, Info, TEXT("挖開 tile(%d,%d,%d)（X東西 Y向下 Z南北）｜chunk(%d,%d,%d) 區內(%d,%d,%d) 在chunk邊界=%d｜大區塊(%d,%d,%d) 區內(%d,%d,%d) 在大區塊邊界=%d｜隔壁chunk已載入(-X,+X,-Y,+Y,-Z,+Z)=%d%d%d%d%d%d"),
                 x, y, z, CC.X, CC.Y, CC.Z, LC.X, LC.Y, LC.Z, bChunkEdge ? 1 : 0, MC.X, MC.Y, MC.Z, InMcX, InMcY, InMcZ, bMcEdge ? 1 : 0,
                 Chunks.Contains(CC + FIntVector(-1,0,0)) ? 1 : 0, Chunks.Contains(CC + FIntVector(1,0,0)) ? 1 : 0,
                 Chunks.Contains(CC + FIntVector(0,-1,0)) ? 1 : 0, Chunks.Contains(CC + FIntVector(0,1,0)) ? 1 : 0,
@@ -724,7 +725,7 @@ void FTileWorld3D::UpdateLiquid(int32 x, int32 y, int32 z)
         const double NowS = FPlatformTime::Seconds();
         if (NowS - GLastLog > 3.0)
         {
-            UE_LOG(LogTemp, Log, TEXT("[LiquidDiag] 近 %.1f 秒 UpdateLiquid 呼叫：流動水=%lld 靜水(略過)=%lld 熔岩=%lld 其他=%lld｜幀=%d 全域重力縮放=%.2f"),
+            SC_DIAG(LiquidDiag, Info, TEXT("近 %.1f 秒 UpdateLiquid 呼叫：流動水=%lld 靜水(略過)=%lld 熔岩=%lld 其他=%lld｜幀=%d 全域重力縮放=%.2f"),
                 GLastLog > 0.0 ? NowS - GLastLog : 0.0, GCalls[0], GCalls[1], GCalls[2], GCalls[3], Frame, WorldScale::GlobalGravityScale);
             GCalls[0] = GCalls[1] = GCalls[2] = GCalls[3] = 0; GLastLog = NowS;
         }
@@ -1318,7 +1319,7 @@ void FTileWorld3D::WaitForAsyncSave()
 
 void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
 {
-    if (bAsyncSaving) { UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 上一批背景存檔還沒寫完，這次略過")); return; }
+    if (bAsyncSaving) { SC_DIAG(SaveDiag, Info, TEXT("上一批背景存檔還沒寫完，這次略過")); return; }
     AsyncSaveFuture = TFuture<void>();
 
     struct FJob { FIntVector CC; TArray<uint8> Bytes; };
@@ -1335,7 +1336,7 @@ void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
         C->bNeedsSave = false;
     }
     if (Jobs.IsEmpty()) return;
-    UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 背景存檔：%d 個區塊（遊戲執行緒只複製資料，花 %.1f 毫秒）"), Jobs.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
+    SC_DIAG(SaveDiag, Info, TEXT("背景存檔：%d 個區塊（遊戲執行緒只複製資料，花 %.1f 毫秒）"), Jobs.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 
     bAsyncSaving = true;
     FThreadSafeBool* Flag = &bAsyncSaving;
@@ -1353,7 +1354,7 @@ void FTileWorld3D::SaveDirtyChunksAsync(const FString& WorldDir)
             *Ar << Magic << Ver << Grain << K;
             Ar->Serialize(const_cast<uint8*>(J.Bytes.GetData()), J.Bytes.Num());
         }
-        UE_LOG(LogTemp, Log, TEXT("[SaveDiag] 背景存檔完成：%d 個區塊，花 %.1f 秒"), Jobs.Num(), FPlatformTime::Seconds() - B0);
+        SC_DIAG(SaveDiag, Info, TEXT("背景存檔完成：%d 個區塊，花 %.1f 秒"), Jobs.Num(), FPlatformTime::Seconds() - B0);
         *Flag = false;
     });
 }

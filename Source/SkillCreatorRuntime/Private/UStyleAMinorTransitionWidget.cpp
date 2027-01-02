@@ -10,6 +10,7 @@
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderTransform.h"
 #include "HAL/IConsoleManager.h"
+#include "DiagLog.h"
 
 // 總開關：0＝不播動畫，直接換內容（降級路徑，等同包規格的「資源失敗／降低動態」但不做 120ms 淡換）
 static TAutoConsoleVariable<int32> CVarMinorEnabled(TEXT("ui.MinorTransition.Enabled"), 1, TEXT("小轉場總開關（0 關 1 開）"));
@@ -60,7 +61,7 @@ void UStyleAMinorTransitionWidget::NativeOnInitialized()
     }
     WipeMat = UiStyle::Mat(FName("M_UI_MinorWipe"));
     if (!WipeMat) bAssetsOk = false;
-    UE_LOG(LogTemp, Log, TEXT("[MinorTransDiag] 初始化：圖層貼圖=%d/%d 圖集=%d 遮罩材質=%d → 可播=%d"),
+    SC_DIAG(MinorTransDiag, Info, TEXT("初始化：圖層貼圖=%d/%d 圖集=%d 遮罩材質=%d → 可播=%d"),
         [&]{ int32 C = 0; for (auto& T : LayerTex) C += T ? 1 : 0; return C; }(), N, AtlasTex ? 1 : 0, WipeMat ? 1 : 0, bAssetsOk ? 1 : 0);
 }
 
@@ -83,7 +84,7 @@ void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, U
     const bool bGeoOk = StackSize.X > 8.f && StackSize.Y > 8.f && Stack->IsVisible();
     if (CVarMinorEnabled.GetValueOnGameThread() == 0 || !bAssetsOk || !OldView || !EffectHost || !bGeoOk)
     {
-        UE_LOG(LogTemp, Log, TEXT("[MinorTransDiag] 降級直接換：啟用=%d 資源=%d 有舊畫面=%d 有特效層=%d 版面=%dx%.0f"),
+        SC_DIAG(MinorTransDiag, Info, TEXT("降級直接換：啟用=%d 資源=%d 有舊畫面=%d 有特效層=%d 版面=%dx%.0f"),
             CVarMinorEnabled.GetValueOnGameThread(), bAssetsOk ? 1 : 0, OldView ? 1 : 0, EffectHost ? 1 : 0, (int32)StackSize.X, StackSize.Y);
         Instant(Stack, OldView, NewView, OnFinished);
         return;
@@ -111,7 +112,7 @@ void UStyleAMinorTransitionWidget::Play(UOverlay* Stack, UOverlay* EffectHost, U
     TimeMs = 0.f;
     bPlaying = true;
     bLoggedFirstTick = false;
-    UE_LOG(LogTemp, Log, TEXT("[MinorTransDiag] 開始：模式=%s 方向=%d 區域=(%.0f,%.0f)"), Mode == EMode::Full ? TEXT("整頁") : TEXT("內容"), Dir, StackSize.X, StackSize.Y);
+    SC_DIAG(MinorTransDiag, Info, TEXT("開始：模式=%s 方向=%d 區域=(%.0f,%.0f)"), Mode == EMode::Full ? TEXT("整頁") : TEXT("內容"), Dir, StackSize.X, StackSize.Y);
 }
 
 void UStyleAMinorTransitionWidget::FinishNow()
@@ -122,7 +123,7 @@ void UStyleAMinorTransitionWidget::FinishNow()
     if (Retainer) { Retainer->RemoveFromParent(); Retainer = nullptr; }
     if (StackW && NewW) FillSlot(StackW, NewW);
     RemoveFromParent();
-    UE_LOG(LogTemp, Log, TEXT("[MinorTransDiag] 結束（已播 %.0fms）"), TimeMs);
+    SC_DIAG(MinorTransDiag, Info, TEXT("結束（已播 %.0fms）"), TimeMs);
     OldW = nullptr; NewW = nullptr;
     TFunction<void()> Cb = MoveTemp(Finished);
     Finished = nullptr;
@@ -183,14 +184,14 @@ void UStyleAMinorTransitionWidget::NativeTick(const FGeometry& MyGeometry, float
         if (!bLoggedFirstTick)
         {
             bLoggedFirstTick = true;
-            UE_LOG(LogTemp, Log, TEXT("[MinorTransDiag] 首幀：特效區=(%.0f,%.0f) retainer=(%.0f,%.0f)@(%.0f,%.0f) k=%.3f 距離範圍=[%.0f,%.0f] feather=%.1f"),
+            SC_DIAG(MinorTransDiag, Info, TEXT("首幀：特效區=(%.0f,%.0f) retainer=(%.0f,%.0f)@(%.0f,%.0f) k=%.3f 距離範圍=[%.0f,%.0f] feather=%.1f"),
                 M.W, M.H, Sz.X, Sz.Y, Off.X, Off.Y, M.K, M.Start, M.End, M.Feather);
         }
     }
     else if (!bLoggedFirstTick && TimeMs > 100.f)
     {
         bLoggedFirstTick = true;
-        UE_LOG(LogTemp, Warning, TEXT("[MinorTransDiag] 拿不到 retainer 的遮罩材質（新內容可能一直被遮住）"));
+        SC_DIAG(MinorTransDiag, Warn, TEXT("拿不到 retainer 的遮罩材質（新內容可能一直被遮住）"));
     }
 }
 

@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Kismet/GameplayStatics.h"
+#include "DiagLog.h"
 
 float FUiAnimator::Duration(EUiAnimKind Kind)
 {
@@ -177,11 +178,11 @@ namespace UiPop
             FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([DiagWeak, DiagName, Delay](float)
             {
                 UUserWidget* Wi = DiagWeak.Get();
-                if (!Wi) { UE_LOG(LogTemp, Warning, TEXT("[PopDiag] %s @%.2fs 已被銷毀"), *DiagName, Delay); return false; }
+                if (!Wi) { SC_DIAG(PopDiag, Warn, TEXT("%s @%.2fs 已被銷毀"), *DiagName, Delay); return false; }
                 UWidget* Pn = MainPanelOf(Wi);
                 const FGeometry G = Wi->GetCachedGeometry();
                 const FVector2D VS = GEngine && GEngine->GameViewport ? [] { FVector2D V; GEngine->GameViewport->GetViewportSize(V); return V; }() : FVector2D::ZeroVector;
-                UE_LOG(LogTemp, Warning, TEXT("[PopDiag] %s @%.2fs 在視埠=%d 可見度=%d 根不透明度=%.2f 主面板=%s 可見度=%d 不透明度=%.2f 縮放=%.2f｜幾何大小=(%.0f,%.0f) 螢幕絕對位置=(%.0f,%.0f)｜視埠=(%.0f,%.0f) 遊戲暫停=%d"),
+                SC_DIAG(PopDiag, Warn, TEXT("%s @%.2fs 在視埠=%d 可見度=%d 根不透明度=%.2f 主面板=%s 可見度=%d 不透明度=%.2f 縮放=%.2f｜幾何大小=(%.0f,%.0f) 螢幕絕對位置=(%.0f,%.0f)｜視埠=(%.0f,%.0f) 遊戲暫停=%d"),
                     *DiagName, Delay, (int32)Wi->IsInViewport(), (int32)Wi->GetVisibility(), Wi->GetRenderOpacity(),
                     Pn ? *Pn->GetName() : TEXT("無"), Pn ? (int32)Pn->GetVisibility() : -1, Pn ? Pn->GetRenderOpacity() : -1.f, Pn ? Pn->GetRenderTransform().Scale.X : -1.f,
                     G.GetLocalSize().X, G.GetLocalSize().Y, G.GetAbsolutePosition().X, G.GetAbsolutePosition().Y, VS.X, VS.Y,

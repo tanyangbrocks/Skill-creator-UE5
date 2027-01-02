@@ -60,6 +60,7 @@
 // 轉接層（技能核心 ↔ 本遊戲世界）已拆到 Private/SpellHost/，見 docs/spell-host-interface.md
 #include "SpellHost/SpellHost.h"
 #include "CelestialFx.h"
+#include "DiagLog.h"
 using SpellHost::GridToVec;
 using SpellHost::VecToGrid;
 
@@ -134,7 +135,7 @@ void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius
         if (DTW)
             for (const FIntVector& O : { FIntVector(0,0,0), FIntVector(1,0,0), FIntVector(-1,0,0), FIntVector(0,1,0), FIntVector(0,-1,0), FIntVector(0,0,1), FIntVector(0,0,-1) })
                 Around += FString::Printf(TEXT("%s "), *UEnum::GetValueAsString(DTW->GetTile(Center.X + O.X, Center.Y + O.Y, Center.Z + O.Z)));
-        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] GatedBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 形式=%s 力道=%.1f 有PhenomenonSubsystem=%d｜中心與六鄰材質=%s"),
+        SC_DIAG(TerrainDiag, Info, TEXT("GatedBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 形式=%s 力道=%.1f 有PhenomenonSubsystem=%d｜中心與六鄰材質=%s"),
             M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, *Form.ToString(), Force, Ph ? 1 : 0, *Around);
     }
     if (!Ph) return;
@@ -166,7 +167,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     ISpellCasterHost* Host = GetHost();
     if (!Host || !Host->HostCombatant().IsAlive())
     {
-        UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：沒有施法者或已死亡 host=%d"), Host ? 1 : 0);
+        SC_DIAG(CastDiag, Info, TEXT("沒有施放：沒有施法者或已死亡 host=%d"), Host ? 1 : 0);
         return false;
     }
     const bool bDiag = IsPlayerCaster();   // 只記玩家（NPC 不洗版）
@@ -229,14 +230,14 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // 能力點上限亂施法。對應 Godot SpellCaster.TryCast() 的等級上限拒放檢查。
     if (FAbilityPointCalculator::ExceedsLevelCap(Spell, Host->HostLevel()))
     {
-        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：技能「%s」超過等級上限（玩家等級 %d）"), *Spell.Name, Host->HostLevel());
+        if (bDiag) SC_DIAG(CastDiag, Info, TEXT("沒有施放：技能「%s」超過等級上限（玩家等級 %d）"), *Spell.Name, Host->HostLevel());
         return false;
     }
 
     // Phase C-2：能量封印 → 無法消耗任何 MP（施法本身也取消）
     if (Host->HostCannotUseMana())
     {
-        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：能量封印，不能消耗法力"));
+        if (bDiag) SC_DIAG(CastDiag, Info, TEXT("沒有施放：能量封印，不能消耗法力"));
         return false;
     }
 
@@ -247,7 +248,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 if (TUniquePtr<FExecutionContext> GuardCtx = BuildContext(Spell, Gate->GuardCode))
                     if (!FExecutionLoop::EvaluateGuard(*GuardCtx))
                     {
-                        UE_LOG(LogTemp, Log, TEXT("[Guard] %s 放不出「%s」：使用條件不符"), *GetNameSafe(Host->HostActor()), *Spell.Name);
+                        SC_DIAG(Guard, Info, TEXT("%s 放不出「%s」：使用條件不符"), *GetNameSafe(Host->HostActor()), *Spell.Name);
                         if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("使用條件不符"));
                         return false;   // 還沒扣 MP
                     }
@@ -256,7 +257,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     {
         NextAttackNegateLeft = 0.f;
         CooldownRemaining = FMath::Max(CooldownRemaining, DeclareInterruptCooldown);
-        UE_LOG(LogTemp, Log, TEXT("[Chain] %s 的「%s」被無效化（下一次攻擊）"), *GetNameSafe(Host->HostActor()), *Spell.Name);
+        SC_DIAG(Chain, Info, TEXT("%s 的「%s」被無效化（下一次攻擊）"), *GetNameSafe(Host->HostActor()), *Spell.Name);
         if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), TEXT("你的攻擊被無效化了"));
         return false;
     }
@@ -266,7 +267,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         FString BlockWhy;
         if (IsBlockedByZone(Spell, BlockWhy))
         {
-            UE_LOG(LogTemp, Log, TEXT("[Zone] %s 放不出「%s」：%s"), *GetNameSafe(Host->HostActor()), *Spell.Name, *BlockWhy);
+            SC_DIAG(Zone, Info, TEXT("%s 放不出「%s」：%s"), *GetNameSafe(Host->HostActor()), *Spell.Name, *BlockWhy);
             if (IsPlayerCaster()) UChantInputWidget::ShowNotice(GetOwnerPlayerController(), BlockWhy);
             return false;
         }
@@ -280,7 +281,7 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
         JoinState = Chain->CanJoin(Host->HostActor());
         if (JoinState == UChainSubsystem::EJoin::Refuse)
         {
-            UE_LOG(LogTemp, Log, TEXT("[Chain] %s 不能宣告「%s」：連鎖結算中或已達上限（%d 層）"), *GetNameSafe(Host->HostActor()), *Spell.Name, FChainStack::MaxDepth);
+            SC_DIAG(Chain, Info, TEXT("%s 不能宣告「%s」：連鎖結算中或已達上限（%d 層）"), *GetNameSafe(Host->HostActor()), *Spell.Name, FChainStack::MaxDepth);
             return false;
         }
     }
@@ -296,10 +297,10 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
     // 扣法力整段（無綁定槽回退第 0 槽／依類型先全驗證再原子扣除／同步 CurrentMp）搬進 HostTryConsumeMana
     if (!Host->HostTryConsumeMana(CostByType, TotalMpCost))
     {
-        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：法力不足（需要 %.1f，技能「%s」，法力類型 %d 種）"), TotalMpCost, *Spell.Name, CostByType.Num());
+        if (bDiag) SC_DIAG(CastDiag, Info, TEXT("沒有施放：法力不足（需要 %.1f，技能「%s」，法力類型 %d 種）"), TotalMpCost, *Spell.Name, CostByType.Num());
         return false;
     }
-    if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 扣法力成功：技能「%s」花費 %.1f｜容器=%d｜指令數=%d｜冷卻=%.2f 秒"), *Spell.Name, TotalMpCost, (int32)Spell.Container, Code.Num(), FMath::Max(GlobalCooldown, Spell.CastDelay));
+    if (bDiag) SC_DIAG(CastDiag, Info, TEXT("扣法力成功：技能「%s」花費 %.1f｜容器=%d｜指令數=%d｜冷卻=%.2f 秒"), *Spell.Name, TotalMpCost, (int32)Spell.Container, Code.Num(), FMath::Max(GlobalCooldown, Spell.CastDelay));
     if (St.Cfg.bToggle) St.bToggledOn = true;
     CooldownRemaining = FMath::Max(GlobalCooldown, Spell.CastDelay) * EmotionHooks::Mods(GetOwner()).CooldownMul;   // 情緒的冷卻修飾（振奮、心流）   // 全域短冷卻；技能自己的冷卻（冷卻限制）改走每技能的次數回復計時
     // 按鍵進度與次數：這次要施放第幾段；新的一串用掉一次；冷卻「整串結束後才算」
@@ -353,10 +354,10 @@ bool USpellCaster::TryCast(const FSpellArray& Spell, const TArray<FInstruction>&
                 if (USpellCaster* Self = WeakThis.Get())
                     if (!bSuppressed) Self->CooldownRemaining = FMath::Max(Self->CooldownRemaining, DeclareInterruptCooldown);   // 被技能無效化（或打斷）：發動失敗，短冷卻（2026-12-28）
                 if (USpellCaster* Self = WeakThis.Get())
-                    UE_LOG(LogTemp, Log, TEXT("[Chain] %s 的「%s」%s，沒有結算（MP 不退）"), *GetNameSafe(Self->GetOwner()), *SpellCopy->Name, bSuppressed ? TEXT("被更高優先級的能力壓制") : TEXT("被無效化或打斷"));
+                    SC_DIAG(Chain, Info, TEXT("%s 的「%s」%s，沒有結算（MP 不退）"), *GetNameSafe(Self->GetOwner()), *SpellCopy->Name, bSuppressed ? TEXT("被更高優先級的能力壓制") : TEXT("被無效化或打斷"));
             };
             if (Chain->Declare(Host->HostActor(), MoveTemp(L)) != INDEX_NONE) return true;
-            UE_LOG(LogTemp, Warning, TEXT("[Chain] 宣告被拒（已扣 MP）：%s"), *Spell.Name);
+            SC_DIAG(Chain, Warn, TEXT("宣告被拒（已扣 MP）：%s"), *Spell.Name);
             return true;
         }
         // 超出連鎖範圍：沿用單獨的宣告窗口（等待後直接放出效果）
@@ -452,7 +453,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
             if (UChainSubsystem* CS = UChainSubsystem::Get(this))
                 if (CS->GetStack().IsOpen()) { Stk = &CS->GetStack(); Idx = Stk->Depth(); }
         if (Stk) ApplyOutOfStackNegate(Fx, *Stk, Idx, Spell);
-        else UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化沒有對象（現在沒有開著的連鎖）"), *Spell.Name);
+        else SC_DIAG(Chain, Info, TEXT("「%s」的無效化沒有對象（現在沒有開著的連鎖）"), *Spell.Name);
     }
     if (Fx.NegateScope != FChainStack::ENegateScope::None)
     {
@@ -465,7 +466,7 @@ bool USpellCaster::FinishCast(const FSpellArray& Spell, const TArray<FInstructio
         if (Stk)
         {
             const int32 N = Stk->NegateBelow(Idx, UChainSubsystem::KeyOf(GetOwner()), Fx.NegateScope);
-            UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化結算：無效了 %d 層"), *Spell.Name, N);
+            SC_DIAG(Chain, Info, TEXT("「%s」的無效化結算：無效了 %d 層"), *Spell.Name, N);
         }
     }
     // 投射物容器不經過虛擬機：有詠唱刻印時，先跑一個只含詠唱的小執行，問完才放出投射物（2026-12-27）。
@@ -512,7 +513,7 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
         const TSharedPtr<const FCompiledDefines> Defs = GetDefines(Spell);
         const FName* DefName = Defs ? Defs->StageToDefine.Find(StageNo) : nullptr;
         if (!DefName || !RunDefine(Spell, *DefName, 0, TotalMpCost))
-            UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 技能「%s」第 %d 段沒有對應的定義圖騰，這一段沒有效果（已扣 MP）"), *Spell.Name, StageNo);
+            SC_DIAG(SpellCaster, Warn, TEXT("技能「%s」第 %d 段沒有對應的定義圖騰，這一段沒有效果（已扣 MP）"), *Spell.Name, StageNo);
         return true;
     }
 
@@ -604,10 +605,10 @@ bool USpellCaster::ExecuteCastEffects(const FSpellArray& Spell, const TArray<FIn
     auto Ctx = BuildContext(Spell, Code);
     if (!Ctx)
     {
-        if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 沒有施放：建立執行情境失敗（法力已扣，技能「%s」指令數=%d）"), *Spell.Name, Code.Num());
+        if (bDiag) SC_DIAG(CastDiag, Info, TEXT("沒有施放：建立執行情境失敗（法力已扣，技能「%s」指令數=%d）"), *Spell.Name, Code.Num());
         return false;
     }
-    if (bDiag) UE_LOG(LogTemp, Log, TEXT("[CastDiag] 已提交給虛擬機執行：技能「%s」指令數=%d（沒有指令＝不會有任何效果）"), *Spell.Name, Code.Num());
+    if (bDiag) SC_DIAG(CastDiag, Info, TEXT("已提交給虛擬機執行：技能「%s」指令數=%d（沒有指令＝不會有任何效果）"), *Spell.Name, Code.Num());
     Runner.Submit(MoveTemp(Ctx), TotalMpCost);  // C-5：記錄 MpCost 供 PruneAfter 退還
     return true;
 }
@@ -717,7 +718,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
     {
         if (W0->GetTimeSeconds() - LastChantEndTime < 0.5)
         {
-            UE_LOG(LogTemp, Log, TEXT("[ChantDiag] 詠唱剛結束 %.2f 秒，忽略這次按鍵（避免重複彈出輸入框）"), W0->GetTimeSeconds() - LastChantEndTime);
+            SC_DIAG(ChantDiag, Info, TEXT("詠唱剛結束 %.2f 秒，忽略這次按鍵（避免重複彈出輸入框）"), W0->GetTimeSeconds() - LastChantEndTime);
             return;
         }
     }
@@ -734,7 +735,7 @@ void USpellCaster::TryCastSlot(int32 SlotIndex)
     if (IsPlayerCaster() && CooldownRemaining <= 0.f && CNow - LastCastLog > 0.5)
     {
         LastCastLog = CNow;
-        UE_LOG(LogTemp, Log, TEXT("[CastDiag] 按下施放鍵：槽位=%d 技能名稱=「%s」積木樹=%d 舊插槽數=%d 有節點圖=%d｜MP=%s"),
+        SC_DIAG(CastDiag, Info, TEXT("按下施放鍵：槽位=%d 技能名稱=「%s」積木樹=%d 舊插槽數=%d 有節點圖=%d｜MP=%s"),
             SlotIndex, *Spell.Name, Spell.Blocks.IsValid() && !Spell.Blocks->IsEmpty() ? 1 : 0, Spell.Slots.Num(), Spell.HasGraphDoc() ? 1 : 0,
             bHasSpell ? TEXT("見下一行") : TEXT("此槽位沒有技能"));
     }
@@ -1190,7 +1191,7 @@ void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chanc
     if (!Npc || Npc->Spells.IsEmpty()) return;
     if (FMath::FRand() >= Chance)
     {
-        UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] %s %s 失敗（機率 %.0f%%）"), bSteal ? TEXT("奪取") : TEXT("複製"), *GetNameSafe(Npc), Chance * 100.f);
+        SC_DIAG(SkillTransfer, Info, TEXT("%s %s 失敗（機率 %.0f%%）"), bSteal ? TEXT("奪取") : TEXT("複製"), *GetNameSafe(Npc), Chance * 100.f);
         return;
     }
     const int32 Pick = FMath::RandRange(0, Npc->Spells.Num() - 1);
@@ -1203,7 +1204,7 @@ void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chanc
         {
             if (!Loadout.IsSlotEmpty(Si)) continue;
             Loadout.SetSlot(Si, Npc->Spells[Pick]);
-            UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] %s成功：%s 的技能「%s」放進第 %d 組第 %d 格"), bSteal ? TEXT("奪取") : TEXT("複製"),
+            SC_DIAG(SkillTransfer, Info, TEXT("%s成功：%s 的技能「%s」放進第 %d 組第 %d 格"), bSteal ? TEXT("奪取") : TEXT("複製"),
                    *GetNameSafe(Npc), *Npc->Spells[Pick].Name, G + 1, Si + 1);
             if (bSteal)
             {
@@ -1213,7 +1214,7 @@ void USpellCaster::TrySkillTransfer(ICombatant& Target, bool bSteal, float Chanc
             return;
         }
     }
-    UE_LOG(LogTemp, Log, TEXT("[SkillTransfer] 技能欄位已滿，無法放入 %s 的技能"), *GetNameSafe(Npc));
+    SC_DIAG(SkillTransfer, Info, TEXT("技能欄位已滿，無法放入 %s 的技能"), *GetNameSafe(Npc));
 }
 
 ESkillElementType USpellCaster::PrimaryElementOf(const FSpellMods& M)
@@ -1232,7 +1233,7 @@ void USpellCaster::StartMark(ICombatant& Target, FName DefineName, const FSpellA
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
     if (!Code || Code->IsEmpty())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[Mark] 技能「%s」找不到定義圖騰「%s」（或內容是空的），標記沒有效果"), *Spell.Name, *DefineName.ToString());
+        SC_DIAG(Mark, Warn, TEXT("技能「%s」找不到定義圖騰「%s」（或內容是空的），標記沒有效果"), *Spell.Name, *DefineName.ToString());
         return;
     }
     int32 Same = 0;
@@ -1257,7 +1258,7 @@ bool USpellCaster::RunDefineForEvent(const FSpellArray& Spell, FName DefineName,
     const TArray<FInstruction>* Code = Defs ? Defs->Code.Find(DefineName) : nullptr;
     if (!Code || Code->IsEmpty())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[Zone] 技能「%s」找不到定義圖騰「%s」（或內容是空的），領域事件沒有效果"), *Spell.Name, *DefineName.ToString());
+        SC_DIAG(Zone, Warn, TEXT("技能「%s」找不到定義圖騰「%s」（或內容是空的），領域事件沒有效果"), *Spell.Name, *DefineName.ToString());
         return false;
     }
     TUniquePtr<FExecutionContext> Ctx = BuildContext(Spell, *Code);
@@ -1308,7 +1309,7 @@ void USpellCaster::ExecuteZoneDispel(const FSpellSlot& Slot)
     if (!Zones || !Me) return;
     // 多個 MP 類型混用的技能，判定時取最高層（2026-12-28 你定案）
     const int32 N = Zones->DispelAt(*Me, CurrentCastSpell.IsValid() ? SpellManaPrio(*CurrentCastSpell) : FManaPriority::Of(Slot.ManaTypeKey));
-    UE_LOG(LogTemp, Log, TEXT("[Zone] 解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
+    SC_DIAG(Zone, Info, TEXT("解除領域：破除了 %d 個（MP 類型優先級不夠的不會破除）"), N);
 }
 
 void USpellCaster::StartProjectileDefine(ASpellProjectile* Proj, FName Define, TSharedPtr<const FSpellArray> Spell)
@@ -1541,7 +1542,7 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
         TrySkillTransfer(Target, T.bSteal, T.Chance);
     // 法則：命中時呼叫法則效果。法則本身還沒實作，先留呼叫點與記錄（世界觀相關・之後會調整）
     for (const FName& Law : M.Laws)
-        UE_LOG(LogTemp, Verbose, TEXT("[SpellCaster] 附加法則 %s 命中 %s：法則效果尚未實作"), *Law.ToString(), *GetNameSafe(Target.AsActor()));
+        SC_DIAG(SpellCaster, Detail, TEXT("附加法則 %s 命中 %s：法則效果尚未實作"), *Law.ToString(), *GetNameSafe(Target.AsActor()));
 }
 
 void USpellCaster::DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
@@ -1697,7 +1698,7 @@ void USpellCaster::ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Ori
                 if (Nearest < 0.f || D < Nearest) Nearest = D;
                 if (D <= NearbyR) ++InRange;
             }
-        UE_LOG(LogTemp, Log, TEXT("[CastDiag] 技能傷害判定：中心 tile=(%d,%d,%d) 半徑=%.0f tile（%.1f 格）｜活著的敵對=%d 在半徑內=%d 最近距離=%.1f 格｜host=%d registry=%d"),
+        SC_DIAG(CastDiag, Info, TEXT("技能傷害判定：中心 tile=(%d,%d,%d) 半徑=%.0f tile（%.1f 格）｜活著的敵對=%d 在半徑內=%d 最近距離=%.1f 格｜host=%d registry=%d"),
                Origin.X, Origin.Y, Origin.Z, NearbyR, NearbyR / (float)FMath::Max(1, WorldScale::GrainCurrent),
                Hostile, InRange, Nearest < 0.f ? -1.f : Nearest / (float)FMath::Max(1, WorldScale::GrainCurrent), NearbyHost ? 1 : 0, NearbyReg ? 1 : 0);
     }
@@ -1847,7 +1848,7 @@ bool USpellCaster::HoldsRequiredWeapon(const FString& ActionId) const
         const FItemStack Held = Inv->GetActiveItem();
         if (!Held.IsEmpty() && FItemRegistry::Get(Held.ItemId).HasWeaponCategory(Need)) return true;
     }
-    UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 你身上沒有%s，%s 這一步沒有效果"),
+    SC_DIAG(SpellCaster, Info, TEXT("你身上沒有%s，%s 這一步沒有效果"),
            *WeaponCategoryDisplayName(Need).ToString(), *ActionId);
     return false;
 }
@@ -2000,7 +2001,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
 void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR)
 {
     // 戰技預設不爆炸（2026-12-31）：沒有〔附加爆炸〕就沒有爆炸帶來的擊退；只有〔可破壞地形〕時只動地形；傷害走 ApplyModsToNearbyEnemies，不受影響
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] TechniqueBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 擊退力P=%.1f"), M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, P);
+    SC_DIAG(TerrainDiag, Info, TEXT("TechniqueBlast 可破壞地形=%d 爆炸等級=%d 中心=(%d,%d,%d) 半徑=%d 擊退力P=%.1f"), M.bDestroyTerrain ? 1 : 0, M.ExplosionTier, Center.X, Center.Y, Center.Z, Radius, P);
     if (M.ExplosionTier == 0)
     {
         if (M.bDestroyTerrain)
@@ -2098,7 +2099,7 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
         const FName Weapon = HeldWeaponClass();
         if (!CombatForms::IsFormAllowed(M.TechForm, Weapon))
         {
-            UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 手上的武器（%s）不能用「%s」這個施放形式，戰技沒有發動"), *Weapon.ToString(), *M.TechForm.ToString());
+            SC_DIAG(SpellCaster, Info, TEXT("手上的武器（%s）不能用「%s」這個施放形式，戰技沒有發動"), *Weapon.ToString(), *M.TechForm.ToString());
             return;   // 已知限制：MP 在進入 DispatchAction 前已扣，這裡先不退還（待決定是否改成施放前檢查）
         }
         St = CombatForms::StatsOf(M.TechForm); bHasForm = true;
@@ -2116,7 +2117,7 @@ void USpellCaster::ExecuteTechniqueWith(const FSpellSlot& Slot, const FSpellMods
         const float Extra = CombatForms::BodiesMpCost(Bodies, CombatForms::RepeatsMpCost(Repeats, CostPerCast)) - CostPerCast;
         if (Extra > 0.f && !Host->HostTryConsumeMana(TMap<FName, float>(), Extra))
         {
-            UE_LOG(LogTemp, Log, TEXT("[SpellCaster] 戰技的額外次數／分身 MP 不足（需要額外 %.1f），改成只施放一次"), Extra);
+            SC_DIAG(SpellCaster, Info, TEXT("戰技的額外次數／分身 MP 不足（需要額外 %.1f），改成只施放一次"), Extra);
             Bodies = 1; Repeats = 1;
         }
     }
@@ -2323,8 +2324,10 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
 ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& MIn, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW)
 {
     ASpellProjectile* Proj = GetWorld()->SpawnActor<ASpellProjectile>();
-    if (!Proj) return nullptr;
+    if (!Proj) { SC_DECISION(ProjectileDiag, "FireOneProjectile", false, "SpawnFailed", TEXT("")); return nullptr; }
     Proj->Init(Origin, Fwd, VW ? VW : CachedVoxelWorld.Get());
+    SC_DIAG(ProjectileDiag, Info, TEXT("生成投射物 起點=(%d,%d,%d) 方向=(%.2f,%.2f,%.2f) 可破壞地形=%d 爆炸等級=%d 形式=%s 路徑=%s 穿透=%d 反彈=%d 追蹤=%s"),
+        Origin.X, Origin.Y, Origin.Z, Fwd.X, Fwd.Y, Fwd.Z, MIn.bDestroyTerrain ? 1 : 0, MIn.ExplosionTier, *MIn.ProjForm.ToString(), *MIn.ProjPath.ToString(), MIn.Pierce, MIn.Bounces, *MIn.HomingLevel.ToString());
     FSpellMods M = MIn;   // HitDefine 已在呼叫端清掉（定義圖騰改成發射當下就跑）
     float Dmg = Proj->BaseDamage * (1.f + M.DmgBonus);
     Proj->PierceRemaining = M.Pierce;   // 穿透：只有投射物上的刻印有效果
@@ -2567,7 +2570,7 @@ void USpellCaster::ExecuteSummon(const FSpellSlot& Slot, FGridPos Origin, AVoxel
     {
         SpawnEffectTiles(VW, "water", Sp, 2);
     }
-    UE_LOG(LogTemp, Verbose, TEXT("[SpellCaster] ExecuteSummon AI deferred (W-11): %s"), *Slot.TotemId.ToString());
+    SC_DIAG(SpellCaster, Detail, TEXT("ExecuteSummon AI deferred (W-11): %s"), *Slot.TotemId.ToString());
 }
 
 void USpellCaster::ExecuteDomain(const FSpellSlot& Slot, FGridPos Origin, AVoxelWorldActor* VW)
@@ -2852,19 +2855,19 @@ void USpellCaster::ApplyOutOfStackNegate(const FSpellMods& Fx, FChainStack& Stk,
     ICombatant* Opp = nullptr;
     if (OppKey != 0 && Reg)
         for (ICombatant* C : Reg->GetAllAlive()) if (C && C->AsActor() && UChainSubsystem::KeyOf(C->AsActor()) == OppKey) { Opp = C; break; }
-    if (!Opp) { UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」的無效化找不到對方"), *Spell.Name); return; }
+    if (!Opp) { SC_DIAG(Chain, Info, TEXT("「%s」的無效化找不到對方"), *Spell.Name); return; }
     USpellCaster* OppCaster = Opp->AsActor()->FindComponentByClass<USpellCaster>();
     if (Fx.OutOfStackScope == TEXT("next"))
     {
         if (OppCaster) OppCaster->NextAttackNegateLeft = NextAttackNegateSec;
-        UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」：對方的下一次攻擊會被無效化（%.0f 秒內）"), *Spell.Name, NextAttackNegateSec);
+        SC_DIAG(Chain, Info, TEXT("「%s」：對方的下一次攻擊會被無效化（%.0f 秒內）"), *Spell.Name, NextAttackNegateSec);
         return;
     }
     // held／held_elem：取消對方正在持續的能力（開關、被動、持續生效型）與持續中的領域（領域要我方 MP 類型優先級至少等於它）
     if (OppCaster) OppCaster->CancelSustained(Fx.HeldKey);
     if (UZoneSubsystem* ZS = UZoneSubsystem::Get(this))
         ZS->RemoveOwnedBy(Opp->AsActor(), Fx.HeldKey, SpellManaPrio(Spell));
-    UE_LOG(LogTemp, Log, TEXT("[Chain] 「%s」：取消對方正在持續的%s能力"), *Spell.Name, Fx.HeldKey.IsNone() ? TEXT("所有") : *Fx.HeldKey.ToString());
+    SC_DIAG(Chain, Info, TEXT("「%s」：取消對方正在持續的%s能力"), *Spell.Name, Fx.HeldKey.IsNone() ? TEXT("所有") : *Fx.HeldKey.ToString());
 }
 
 int32 USpellCaster::SpellManaPrio(const FSpellArray& Spell)
@@ -2916,12 +2919,12 @@ TSharedPtr<const USpellCaster::FCompiledDefines> USpellCaster::GetDefines(const 
         {
             if (N.Kind != EGraphNodeKind::Define || N.Name.IsNone()) continue;
             FLowerResult Low = FNodeContentLowering::LowerDefine(G, C, N.Id);
-            if (!Low.Ok()) { UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 定義圖騰「%s」降階有問題，略過"), *N.Name.ToString()); continue; }
+            if (!Low.Ok()) { SC_DIAG(SpellCaster, Warn, TEXT("定義圖騰「%s」降階有問題，略過"), *N.Name.ToString()); continue; }
             Out->Code.Add(N.Name, FSpellCompiler::Compile(Low.Blocks, TMap<FName, FName>()));
             if (N.Stage >= 2) Out->StageToDefine.Add(N.Stage, N.Name);
         }
     }
-    else UE_LOG(LogTemp, Warning, TEXT("[SpellCaster] 技能「%s」的節點圖文件讀不出來：%s"), *Spell.Name, *Err);
+    else SC_DIAG(SpellCaster, Warn, TEXT("技能「%s」的節點圖文件讀不出來：%s"), *Spell.Name, *Err);
     DefineCache.Add(Key, Out);
     return Out;
 }

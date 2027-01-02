@@ -1,6 +1,6 @@
 # 計畫：Log 管理器與全事件診斷（目標：下次測試不會再出現「沒有 log 所以不知道原因」）
 
-建立日期：2027-01-02　狀態：**設計稿，尚未動工**（使用者 2027-01-02 要求「先做 md，要最完整的版本，把所有可能事件都寫入」）
+建立日期：2027-01-02　狀態：**P0／P1／P3 已寫、P2 部分完成，全部未編譯、未實測**（使用者 2027-01-02 五項都照建議，要求開始做；見第九章）
 適用分支：`merge-trial`（`_main59`）。`sandbox` 不動。
 
 ## 一、目標
@@ -221,3 +221,21 @@
 3. P1 搬遷 154 種前綴會一次改動大量檔案，是否同意照「一個批次、一次編譯」的方式做；做之前我會列出要動的檔案並避開其他 session 的未提交檔案。
 4. 是否同意把這份計畫的進度記入 `實作進度.md`。
 5. 與雲端正在重做的地形系統如何分工：建議地形系統的新程式一開始就使用 `SC_DIAG`／`SC_DECISION`，不要再寫 `UE_LOG`。
+
+## 九、進度（2027-01-02；全部未編譯、未實測）
+
+使用者第八章五項全部「照建議」。以下是實際做了什麼與與計畫的差異。
+
+**已寫**
+- P0：`DiagLog.h`／`DiagLog.cpp`（`SkillCreatorCore`）：`SC_DIAG`、`_EVERY`、`_CHANGE`、`_ONCE`、`SC_DECISION`、`SC_DECISION_CHANGE`；頻道登記、等級、每秒上限（超過丟棄並補一行通知）、環形緩衝 20000 行、`Saved/DiagSwitch.ini` 每秒輪詢、主控台 `Diag.*`、四個 Preset、傾印（含崩潰前）、每 10 秒狀態快照。`DiagSnapshot.cpp`（`SkillCreatorRuntime`）提供玩家與效能快照。
+- P1：`scripts/log/migrate_ue_log.py`。已套用：60 個檔案、362 行有前綴的 `UE_LOG(LogTemp, ...)` 改成 `SC_DIAG`。
+- P2（部分）：`OnMine` 的 9 個拒絕出口（`MineDecision`）、投射物生成與生成失敗（`ProjectileDiag`）、特效登記表找不到或載入失敗（`EffectDecision`）、爆破路徑（`TerrainDiag`，上一輪已加）。
+- P3：`scripts/log/check_log_coverage.py`。
+- 使用規範：`docs/規範-log系統使用.md`。
+
+**與計畫的差異與未做的事（誠實列出）**
+- **熱鍵傾印沒做**：改成 `DiagSwitch.ini` 的 `DumpNow=標籤` 與主控台 `Diag.Dump`。原因：熱鍵要動輸入層，放到之後與輸入領域一起做。
+- **覆蓋稽核未達標**：腳本實測條件式早退出口 2589 個，有 log 覆蓋 29 個（1.1%）。許多是單純的空指標防呆，要逐領域審視，第二章的 7 個案例只補了其中 4 個的上游，其餘（`UEffectPlayer::PlayAt` 找不到 Id、`PlayAction` 各出口）因檔案有別的 session 未提交的修改而**暫不動**，待該檔提交後補。
+- **沒有 `[前綴]` 的 159 行 `UE_LOG`** 尚未搬（約 60 行在可搬的模組，列在腳本輸出裡）；`AbilitySystem` 模組沒有相依 `SkillCreatorCore`，該模組內的 log 未搬（要先在它的 `Build.cs` 加相依，屬於 `.Build.cs` 變動，會重編，列待確認）。
+- `ASkillCreatorCharacter.cpp`、`UEffectPlayer.cpp` 因有其他 session 未提交修改，搬遷腳本略過（前者只提交了 `OnMine` 的決策 log 這一段）。
+- 編譯後要確認：`Normal` 預設下十個吵的前綴（`CursorDiag`、`NearActorDiag`、`FarDiag`、`StuckDiag`、`GrandTransDiag`、`TurnDiag`、`VoxelDiag`、`PerfDiag`、`DrawStat`、`ColumnDiag`）預設關閉，這是刻意的；需要時用 `Diag.On`。
