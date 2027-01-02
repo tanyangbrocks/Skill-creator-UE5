@@ -57,3 +57,27 @@ Models/
 
 # 音訊：mp3 原檔進 git，轉出的 wav 由 scripts/mp3_to_wav.py 重轉，不進 git
 asset/audio/**/*.wav
+# >>> Fab 下載（fab_ignore_new.py 自動維護）
+Content/A_Surface_Footstep/
+Content/EasySlash/
+Content/FXVarietyPack/
+Content/F_FreeFlameFx_Pack/
+Content/FreeNiagaraPack/
+Content/Free_Magic/
+Content/Free_Spells/
+Content/GiftBoxVFX/
+Content/HolAndDomesShaders/
+Content/HologramShader/
+Content/LightVortexShader/
+Content/MagicSamplerVol1VFX/
+Content/MagicSamplerVol2VFX/
+Content/MagicSamplerVol3VFX/
+Content/MagicalSwirl/
+Content/PortalFX/
+Content/Realistic_Starter_VFX_Pack_Vol2/
+Content/SandStorm/
+Content/StylizedBarrierShader/
+Content/StylizedDomesShader/
+Content/SwordTrailVFX/
+Content/Vefects/
+# <<< Fab 下載
