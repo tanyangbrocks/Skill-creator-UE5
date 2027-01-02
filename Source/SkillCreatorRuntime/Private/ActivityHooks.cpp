@@ -42,10 +42,10 @@ namespace
         {
             GLogPath = FPaths::ProjectSavedDir() / TEXT("ActivityLogs") / (FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")) + TEXT(".tsv"));
             IFileManager::Get().MakeDirectory(*FPaths::GetPath(GLogPath), true);
-            GBuf.Add(TEXT("#時間(遊戲秒)\t主詞\t動作\t類別\t對象\t參數\tX\tY\tZ\t語句\t聊天文字"));   // 標題行；讀回時以 # 開頭略過
+            GBuf.Add(TEXT("#時間(遊戲秒)\t主詞\t動作\t類別\t對象\t參數\tX\tY\tZ\t語句\t聊天文字\t頻道(0附近 1系統 2世界)"));   // 標題行；讀回時以 # 開頭略過
         }
-        GBuf.Add(FString::Printf(TEXT("%.3f\t%s\t%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%s\t%s"), E.Time, *Clean(E.WhoName), *E.Action.ToString(), *E.Category.ToString(),
-            *Clean(E.TargetName), *E.Param.ToString(), E.Location.X, E.Location.Y, E.Location.Z, *Clean(Activity::Describe(E)), *Clean(E.Text)));
+        GBuf.Add(FString::Printf(TEXT("%.3f\t%s\t%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%s\t%s\t%d"), E.Time, *Clean(E.WhoName), *E.Action.ToString(), *E.Category.ToString(),
+            *Clean(E.TargetName), *E.Param.ToString(), E.Location.X, E.Location.Y, E.Location.Z, *Clean(Activity::Describe(E)), *Clean(E.Text), static_cast<int32>(E.Channel)));
         if (!GFlushHandle.IsValid())
             GFlushHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float) { FlushLog(); return true; }), 3.0f);
         if (!GExitHooked) { GExitHooked = true; FCoreDelegates::OnExit.AddLambda([]() { FlushLog(); }); }
@@ -116,6 +116,7 @@ namespace ActivityHooks
             E.Time = T; E.WhoName = P[1]; E.Action = FName(*P[2]); E.Category = FName(*P[3]); E.TargetName = P[4]; E.Param = FName(*P[5]);
             E.Location = FVector(FCString::Atod(*P[6]), FCString::Atod(*P[7]), FCString::Atod(*P[8]));
             if (P.Num() > 10) E.Text = P[10];   // 聊天文字（2027-01-01 起多的一欄；舊檔沒有）
+            if (P.Num() > 11) E.Channel = static_cast<uint8>(FCString::Atoi(*P[11]));   // 頻道（2027-01-02 起；舊檔沒有＝0 附近）
             Out.Add(MoveTemp(E));
         }
         if (Out.Num() > MaxCount) Out.RemoveAt(0, Out.Num() - MaxCount);
@@ -160,6 +161,13 @@ namespace ActivityHooks
         if (bFile) { E.Category = Activity::CategoryOf(Action); Copy = E; }   // 要寫檔才複製一份
         if (Activity::FEntityActionLog::Get().Emit(MoveTemp(E), Player->GetActorLocation()) && bFile)
             AppendLine(Copy);
+    }
+
+    void RecordMessage(const Activity::FEvent& E)
+    {
+        EnsureLoaded();
+        Activity::FEntityActionLog::Get().EmitMessage(E);
+        if (GFileLog) AppendLine(E);
     }
 
     void Emit(const AActor* Who, FName Action, const AActor* Target, FName Param) { EmitImpl(Who, Action, Target, Param, FString()); }

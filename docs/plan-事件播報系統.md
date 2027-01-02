@@ -1,6 +1,6 @@
 # 計畫：事件播報系統（三種訊息，三種顏色）
 
-> 狀態：2027-01-02 **只有計畫，尚未寫程式**。起因：你要把「正式版看不到的螢幕除錯訊息」裡玩家會遇到的那些提示，放進事件播報系統，並分三種文字、三種顏色。
+> 狀態：2027-01-02 **B0～B5 已寫（UE 部分未編譯）**；§六 的 6 項你回覆「全部照你建議」，見 §七。純 C++ 模型 g++ 67 項檢查全過。起因：你要把「正式版看不到的螢幕除錯訊息」裡玩家會遇到的那些提示，放進事件播報系統，並分三種文字、三種顏色。
 > 標示：【已定】＝你說的；【我補的】＝我為了能實作補的，等確認；【待決定】＝要你選。
 > 世界觀相關的文字（例：「最璀璨的靈魂降臨在這個世界」）放資料表，之後會調整，不寫死在邏輯裡。
 
@@ -78,3 +78,17 @@
 4. 世界事件要不要頂端橫幅（我建議要）？
 5. `soul_descent` 是否每次進入遊戲都發，要不要帶玩家名字？
 6. 這些提示也寫進檔案 log 嗎（我建議寫）？
+
+## 七、你的回覆與實作結果（2027-01-02）
+**回覆**：§六 全部照建議——三色（黃／白灰／金橘）、系統提示與世界事件不受活動紀錄開關影響、切磋歸「附近」、要橫幅、`soul_descent` 每次進入遊戲都發且不帶名字、寫進檔案 log。
+
+| 階段 | 做了什麼 | 檔案 |
+|------|----------|------|
+| B0 | 純 C++ 模型：頻道、頻道色與標記與秒數、訊息表 16 則（系統 13、附近 2、世界 1）、樣板填入、同 Id 冷卻；g++ 67 項檢查全過（`sh Source/SkillCreatorCore/Tests/run_broadcast_tests.sh`） | `BroadcastModel.h`、`Tests/broadcast_tests.cpp` |
+| B1 | `FEvent` 新增 `Channel／Seconds／Color`；`FEntityActionLog::EmitMessage`（不看範圍與節流；活動紀錄關閉時播報訊息多留 30 秒）；`Did／AnyMatching` 略過播報訊息；類別表加「系統」「世界」；`Describe` 對播報訊息直接回 Text；`BroadcastHooks::Send／Send1`；檔案 log 多「頻道」欄、讀檔相容舊檔 | `EntityActionLog.h/.cpp`、`BroadcastHooks.h/.cpp`、`ActivityHooks` |
+| B2 | 聊天室每行加〔系統〕〔附近〕〔世界〕標記並依頻道上色、類別篩選自動多出「系統」「世界」；**活動紀錄關閉時仍顯示系統與世界（平常模式）**，附近的事不顯示；`UWorldBannerWidget` 頂端橫幅（淡入 0.4／停 3.5／淡出 1.0 秒，排隊） | `UActivityFeedWidget.cpp`、`UWorldBannerWidget.h/.cpp`、`ASkillCreatorPlayerController` |
+| B3 | 12 處提示改走 `BroadcastHooks`（裝備欄位、吃到一半被打斷、吃不下、睡不著×2、睡醒原因、重生點×2、自動鎖定開／關、收攤）＋採掘提示（只在內容或目標改變時發）＋切磋開始／結束（附近） | `ASkillCreatorHUD`、`ASkillCreatorCharacter`、`UTradeWidget`、`UNPCMenuWidget`、`ANPCCharacter` |
+| B4 | `StartGameplayWithWorld` 延遲 1.5 秒發 `soul_descent`（最璀璨的靈魂降臨在這個世界） | `ASkillCreatorGameMode.cpp` |
+| B5 | 設定集「事件播報」分頁（`scripts/build_broadcast_tab.py`） | `docs/設定集/index.html` |
+
+已知簡化：①切磋訊息只在活動紀錄開著時看得到；②橫幅只有文字，沒有特效素材；③F2／F3 等除錯訊息維持原樣；④`mine_blocked` 的材質名稱目前直接顯示列舉名稱（例如 Ancient_Stone），之後可加中文名稱表；⑤UE 自動測試 `SkillCreatorCore.Broadcast.Model` 已寫未跑。

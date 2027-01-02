@@ -9,6 +9,7 @@
 #include "UNPCMenuWidget.h"
 #include "Trade.h"
 #include "UGameClockSubsystem.h"
+#include "BroadcastHooks.h"
 #include "Engine/Engine.h"
 #include "Currency.h"
 #include "ItemRegistry.h"
@@ -51,7 +52,7 @@ UTradeWidget* UTradeWidget::Open(ASkillCreatorCharacter* Player, ANPCCharacter* 
             const float Hour = static_cast<float>(NPC->GetGameClockTicks() % UGameClockSubsystem::TicksPerDay) / UGameClockSubsystem::TicksPerHour;
             if (!TradePrice::IsOpen(MD->OpenHour, MD->CloseHour, Hour))
             {
-                if (GEngine) GEngine->AddOnScreenDebugMessage(9930, 3.f, FColor::Yellow, FString::Printf(TEXT("已收攤（營業時間 %s）"), *TradePrice::HoursText(MD->OpenHour, MD->CloseHour)));
+                BroadcastHooks::Send1(this, TEXT("shop_closed"), TEXT("hours"), TradePrice::HoursText(MD->OpenHour, MD->CloseHour));   // 事件播報：系統提示
                 return nullptr;
             }
         }

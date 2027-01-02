@@ -36,6 +36,7 @@
 #include "Modules/ModuleManager.h"
 #include "Containers/Ticker.h"
 #include "UActivityFeedWidget.h"
+#include "UWorldBannerWidget.h"
 #include "ActivityHooks.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Application/SlateApplication.h"
@@ -61,6 +62,16 @@ void ASkillCreatorPlayerController::BeginPlay()
             ActivityFeed->SetAlignmentInViewport(FVector2D(0.5f, 0.f));
             ActivityFeed->SetPositionInViewport(FVector2D(0.f, 40.f), false);   // 頂端中央；y＝40 是為了讓出最上面那排異常狀態圖示（高 25、距頂 10）
             ActivityFeed->SetDesiredSizeInViewport(FVector2D(UActivityFeedWidget::PanelWidth, UActivityFeedWidget::CompactHeight));
+        }
+        // 世界重大事件橫幅（2027-01-02）：畫面上方中央，聊天室下方一些
+        WorldBanner = CreateWidget<UWorldBannerWidget>(this, UWorldBannerWidget::StaticClass());
+        if (WorldBanner)
+        {
+            WorldBanner->AddToViewport(46);
+            WorldBanner->SetAnchorsInViewport(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+            WorldBanner->SetAlignmentInViewport(FVector2D(0.5f, 0.f));
+            WorldBanner->SetPositionInViewport(FVector2D(0.f, 200.f), false);
+            WorldBanner->SetDesiredSizeInViewport(FVector2D(UWorldBannerWidget::BannerWidth, UWorldBannerWidget::BannerHeight));
         }
     }
 }

@@ -20,6 +20,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "BroadcastHooks.h"
 #include "Engine/Engine.h"
 
 TWeakObjectPtr<UNPCMenuWidget> UNPCMenuWidget::Current;
@@ -200,7 +201,7 @@ void UNPCMenuWidget::HandleOption(FName Id)
         const FString Line = N->TrySpar(P, bStarted);
         if (bStarted)
         {
-            if (GEngine) GEngine->AddOnScreenDebugMessage(9911, 3.f, FColor::Yellow, FString::Printf(TEXT("%s：%s（切磋開始，HP 降到 20%% 就結束）"), *N->Identity.Name, *Line));
+            { TMap<FString, FString> A; A.Add(TEXT("who"), N->Identity.Name); A.Add(TEXT("line"), Line); BroadcastHooks::Send(this, TEXT("spar_start"), A); }   // 事件播報：附近發生的事
             N->EndTalk();
             CloseCurrent(/*bEndTalk=*/false);
             return;

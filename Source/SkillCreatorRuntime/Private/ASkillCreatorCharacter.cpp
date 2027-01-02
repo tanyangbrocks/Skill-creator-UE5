@@ -71,6 +71,7 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "USleepOverlayWidget.h"
 #include "ASkillCreatorGameMode.h"
 #include "UGameClockSubsystem.h"
+#include "BroadcastHooks.h"
 #include "Engine/Engine.h"
 #include "Currency.h"
 #include "ForageDef.h"
@@ -253,9 +254,9 @@ void ASkillCreatorCharacter::BeginPlay()
             if (ActiveManaSlots.Num() > 0)
                 ActiveManaSlots[0].Current = FMath::Min(ActiveManaSlots[0].Max, ActiveManaSlots[0].Current + Mp);
         };
-        SurvivalComp->OnEatInterrupted = [](const TCHAR* Why)
+        SurvivalComp->OnEatInterrupted = [this](const TCHAR* Why)
         {
-            if (GEngine) GEngine->AddOnScreenDebugMessage(9904, 1.5f, FColor::Yellow, Why);
+            BroadcastHooks::Send1(this, TEXT("eat_interrupted"), TEXT("why"), FString(Why));   // 事件播報：系統提示
         };
     }
     CurrentHp = Stats.MaxHpBase;
@@ -450,7 +451,7 @@ void ASkillCreatorCharacter::SetBedSpawn(const FIntVector& BedTile)
     BedSpawnWorldId = FString();
     if (const ASkillCreatorGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASkillCreatorGameMode>() : nullptr)
         BedSpawnWorldId = GM->GetCurrentWorldSave().Id;
-    if (GEngine) GEngine->AddOnScreenDebugMessage(9922, 3.f, FColor::Green, TEXT("已設定重生點（死亡後會在這張床旁重生）"));
+    BroadcastHooks::Send(this, TEXT("respawn_set"));
 }
 
 bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
@@ -463,7 +464,7 @@ bool ASkillCreatorCharacter::ResolveBedSpawn(FGridPos& OutTile)
     if (!bSameWorld || !TW || TW->GetTile(BedSpawnTile.X, BedSpawnTile.Y, BedSpawnTile.Z) != EMaterialType::Fixture)
     {
         bHasBedSpawn = false;
-        if (GEngine) GEngine->AddOnScreenDebugMessage(9923, 4.f, FColor::Yellow, TEXT("你的床不見了，改在世界出生點重生"));
+        BroadcastHooks::Send(this, TEXT("respawn_bed_missing"));
         return false;
     }
     OutTile = FGridPos(BedSpawnTile.X, BedSpawnTile.Y - 1, BedSpawnTile.Z);   // UE5 的 Y 增大＝向下，所以 −1 是床上方一格
@@ -478,14 +479,14 @@ bool ASkillCreatorCharacter::TryStartSleep(AActor* Bed, bool bSilentIfDay)
     if (!Clock) return false;
     if (Clock->IsDay())
     {
-        if (GEngine && !bSilentIfDay) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Yellow, TEXT("現在睡不著（夜晚 19:30～04:30 才能睡）"));
+        if (!bSilentIfDay) BroadcastHooks::Send(this, TEXT("sleep_daytime"));
         return false;
     }
     // 附近有敵人睡不著（20 格內）
     for (TActorIterator<AEnemy> It(GetWorld()); It; ++It)
         if (It->IsAlive() && static_cast<float>(It->GetPosition().EuclideanDistance(GetPosition())) <= WorldScale::Units(20.f))
         {
-            if (GEngine) GEngine->AddOnScreenDebugMessage(9920, 3.f, FColor::Red, TEXT("附近有敵人，睡不著"));
+            BroadcastHooks::Send(this, TEXT("sleep_enemy_near"));
             return false;
         }
     bSleeping = true;
@@ -512,7 +513,7 @@ void ASkillCreatorCharacter::WakeUp(const FString& Why, bool bSkipNight)
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     if (USleepOverlayWidget* W = SleepOverlay.Get()) W->RemoveFromParent();
     SleepOverlay.Reset();
-    if (GEngine) GEngine->AddOnScreenDebugMessage(9921, 3.f, FColor::Cyan, Why);
+    BroadcastHooks::Send1(this, TEXT("wake_reason"), TEXT("why"), FString(Why));
 }
 
 void ASkillCreatorCharacter::TickSleep(float DeltaTime)
@@ -732,8 +733,15 @@ void ASkillCreatorCharacter::Tick(float DeltaTime)
         // 進度色塊（從形狀中心往外擴散；2027-01-02）＋變橘／變紅時的原因提示
         if (MineVisual.bActive && !MineVisual.bBlocked && MineVisual.Progress > 0.f)
             CachedVoxelWorld->ShowMiningProgress(MineVisual.MinCell, MineVisual.MaxCell, MineVisual.Kind, MineVisual.Progress, MineVisual.Orange);
-        if (GEngine && !MineVisual.Hint.IsEmpty())
-            GEngine->AddOnScreenDebugMessage(7710, 0.25f, MineVisual.bBlocked ? FColor::Red : FColor::Orange, MineVisual.Hint);
+        // 採掘提示（事件播報：系統提示）：只在「提示內容或目標改變」時發一次，不每幀洗版（同 Id 另有 3 秒冷卻）
+        {
+            const int32 HintKey = MineVisual.HintId.IsNone() ? 0 : static_cast<int32>(HashCombine(GetTypeHash(MineVisual.HintId), GetTypeHash(MineVisual.HintArg)));
+            if (HintKey != LastMineHintKey)
+            {
+                LastMineHintKey = HintKey;
+                if (HintKey != 0) BroadcastHooks::Send1(this, MineVisual.HintId, MineVisual.HintId == TEXT("mine_blocked") ? TEXT("mat") : TEXT("pct"), MineVisual.HintArg);
+            }
+        }
     }
 
     // 放置冷卻：每幀減算（對應 Godot Main.cs _process 中 PlaceCooldown 每幀倒數，不依賴右鍵是否按住）
@@ -1750,8 +1758,7 @@ void ASkillCreatorCharacter::ToggleAutoLockMode()
     AutoLockTimer = 0.f;
     if (bAutoLockMode) AcquireBestLockTarget();   // 立刻試著鎖一次
     else LockedTarget = nullptr;                  // 關閉時解除目前的鎖定
-    if (GEngine) GEngine->AddOnScreenDebugMessage(9940, 2.f, bAutoLockMode ? FColor::Red : FColor::White,
-        bAutoLockMode ? TEXT("自動鎖定：開") : TEXT("自動鎖定：關"));
+    BroadcastHooks::Send(this, bAutoLockMode ? TEXT("autolock_on") : TEXT("autolock_off"));
 }
 
 bool ASkillCreatorCharacter::TryToggleLockTarget()
@@ -2224,8 +2231,8 @@ TArray<FGridPos> ASkillCreatorCharacter::ComputeHighlightTiles() const
         V.Orange = Ev.R.bBlocked ? 0.f : Mining::OrangeAmount(Ev.R.WorstMatch);
         V.bBlocked = Ev.R.bBlocked;
         V.Progress = (MiningTarget.IsSet() && MiningTarget.GetValue() == Hit.HitCell) ? FMath::Clamp(MiningProgress, 0.f, 1.f) : 0.f;
-        V.Hint = Ev.R.bBlocked ? FString::Printf(TEXT("採集力不足：範圍內的「%s」挖不動"), *Ev.BlockedMatName)
-               : (V.Orange > 0.f ? FString::Printf(TEXT("工具不太適合這種材質：挖得比較慢（匹配 %d%%）"), FMath::RoundToInt(Ev.R.WorstMatch * 100.f)) : FString());
+        if (Ev.R.bBlocked) { V.HintId = TEXT("mine_blocked"); V.HintArg = Ev.BlockedMatName; }
+        else if (V.Orange > 0.f) { V.HintId = TEXT("mine_slow"); V.HintArg = FString::FromInt(FMath::RoundToInt(Ev.R.WorstMatch * 100.f)); }
     }
     TArray<FGridPos> All = Ev.Tiles;   // [0]＝中心格
     if (Ev.R.bBlocked) return All;
@@ -2601,7 +2608,7 @@ void ASkillCreatorCharacter::UseConsumable()
         // 食物（2026-12-25 你定）：飽足已滿（＝100）不能再吃，提示「吃不下」，不消耗
         if (StateComp->Hunger >= UCharacterStateComponent::MaxHunger)
         {
-            if (GEngine) GEngine->AddOnScreenDebugMessage(9903, 2.f, FColor::Yellow, TEXT("吃不下"));
+            BroadcastHooks::Send(this, TEXT("eat_full"));
             return;
         }
         // 開始吃：固定 1 秒，結束時才消耗與生效（USurvivalComponent::FinishEat）

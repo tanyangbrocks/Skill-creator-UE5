@@ -20,6 +20,12 @@ namespace Activity
         FString Text;                   // 玩家打的聊天文字（action＝chat 才有；2027-01-01）
         FString WhoName;                // 畫面動態用的名稱（只有活動紀錄開啟時才填；省效能）
         FString TargetName;
+        // 事件播報（2027-01-02；docs/plan-事件播報系統.md）：0＝附近發生的事（原本的活動紀錄）、1＝系統提示、2＝世界重大事件。
+        // 頻道不是 0 的事件：Text 就是整行文字、Action 是訊息 Id、Category＝notice／world；不受活動紀錄開關與範圍限制；
+        // Seconds＝平常模式保留秒數（0＝用頻道預設）、Color.A＝0 表示沿用頻道顏色。
+        uint8   Channel = 0;
+        float   Seconds = 0.f;
+        FColor  Color = FColor(0, 0, 0, 0);
     };
 
     // ── 動作表（資料）：動作 Id → 類別、動詞、語句樣板 ──
@@ -61,6 +67,10 @@ namespace Activity
         /** 記一筆事件。Observer＝觀察者（玩家）位置，超出 RecordRadiusCm 不記；同一實體同一動作在 ThrottleSeconds 內重複不記。回傳有沒有記下。
          *  Category 空白時自動補 CategoryOf(Action)。 */
         bool Emit(FEvent E, const FVector& ObserverLocation);
+
+        /** 記一筆播報訊息（系統提示／世界事件，或已填好 Text 的附近訊息）：不看範圍、不節流、不受活動紀錄開關影響（關閉活動紀錄時保留 MessageKeepSeconds 秒） */
+        void EmitMessage(FEvent E);
+        static constexpr double MessageKeepSeconds = 30.0;
 
         /** 這個實體在 Window 秒內做過 ActionOrCategory 嗎（NAME_None＝任何動作） */
         bool Did(uint32 EntityKey, FName ActionOrCategory, double Now, float Window) const;

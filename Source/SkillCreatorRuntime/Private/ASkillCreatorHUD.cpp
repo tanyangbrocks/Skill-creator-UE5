@@ -20,6 +20,7 @@
 #include "UCharacterStateComponent.h"
 #include "UInventoryComponent.h"
 #include "UEquipmentComponent.h"
+#include "BroadcastHooks.h"
 #include "Engine/Engine.h"
 #include "UPlayerPanelWidget.h"
 #include "UPlayerSettingsWidget.h"
@@ -670,8 +671,8 @@ void ASkillCreatorHUD::BeginPlay()
                     InventoryPanel->Refresh(Char->InventoryComp);
                     EquipmentPanel->Refresh(Char->EquipmentComp);
                 }
-                else if (GEngine)
-                    GEngine->AddOnScreenDebugMessage(9904, 2.f, FColor::Yellow, TEXT("這件物品不能裝在那個欄位"));
+                else
+                    BroadcastHooks::Send(this, TEXT("equip_wrong_slot"));   // 事件播報：系統提示（2027-01-02）
             });
     }
 

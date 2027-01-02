@@ -21,6 +21,9 @@ namespace ActivityHooks
     // 水平速度超過門檻才算在動；停下要持續 0.4 秒才記 move_stop（避免走走停停洗版）。不逐格記。
     SKILLCREATORRUNTIME_API void TrackMovement(const AActor* Who, float DeltaSeconds);
 
+    // 播報訊息（系統提示／世界事件；2027-01-02）：不受活動紀錄開關與範圍限制；檔案 log 有開就寫。由 BroadcastHooks::Send 呼叫。
+    SKILLCREATORRUNTIME_API void RecordMessage(const Activity::FEvent& E);
+
     // 活動紀錄（給玩家看的那層）開關；預設關，設定存在 GameUserSettings.ini 的 [SkillCreator.Activity]
     SKILLCREATORRUNTIME_API bool IsHistoryEnabled();
     SKILLCREATORRUNTIME_API void SetHistoryEnabled(bool bEnabled);

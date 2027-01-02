@@ -609,10 +609,12 @@ private:
         float Orange = 0.f;        // 0＝青色（匹配最高）、1＝橘色（匹配低）
         uint8 Kind = 1;            // Mining::ShapeKind
         FIntVector MinCell = FIntVector::ZeroValue, MaxCell = FIntVector::ZeroValue;
-        FString Hint;              // 變橘或變紅時的原因提示
+        FName HintId;              // 變橘或變紅時的提示訊息 Id（mine_slow／mine_blocked；事件播報）
+        FString HintArg;           // 提示的參數（材質名稱或匹配百分比）
     };
     mutable FMineVisual MineVisual;
     int32 MiningKey = 0;           // 工具／形狀／大小改變就重置進度
+    int32 LastMineHintKey = 0;     // 上一次發出的採掘提示（內容或目標改變才再發）
 
 public:
     void DumpMiningTarget() const;   // console：Mining.Dump
