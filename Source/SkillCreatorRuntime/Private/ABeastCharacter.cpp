@@ -537,6 +537,7 @@ void ABeastCharacter::OnRecoveryEnd()
 
 bool ABeastCharacter::IsMovementBlocked() const
 {
+    if (GetWorld() && GetWorld()->GetTimeSeconds() < CaptureBoundUntil) return true;   // 被捆繩捆住（捕捉判定中）
     return SpecialStatusComp && SpecialStatusComp->bIsImmobilized;
 }
 

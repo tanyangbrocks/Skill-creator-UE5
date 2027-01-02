@@ -11,6 +11,7 @@ enum class ECreatureKind : uint8
     Beast          UMETA(DisplayName="獸"),       // 白獸/魔獸/靈獸/妖獸 → EBeastKind
     LifelikeEntity UMETA(DisplayName="類生命體"), // 預留：自動機、植物型怪物…
     Summon         UMETA(DisplayName="召喚物"),   // 預留：SpellRunner 臨時 Actor…
+    Critter        UMETA(DisplayName="小生物"),   // 2027-01-02 追加（尾端）：蝴蝶、兔子、青蛙…體型很小、沒威脅、用網捕捉（docs/plan-生物捕捉系統.md）
 };
 
 // 獸的四大子類（現有 AEnemy 戰鬥型態皆先歸入「魔獸」）

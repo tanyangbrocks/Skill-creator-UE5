@@ -1,6 +1,6 @@
 # 計畫：生物捕捉系統（含小生物、捆繩、網、眷屬空間資料層）
 
-> 狀態：2027-01-02 **只有計畫，尚未寫程式**；你已回覆天災可捕（極難）、獸階級由我補、眷屬空間 100 格並分三類（見 §十一-A）。來源：你 2027-01-02 的設計＋`docs/plan-worldlore-integration.md` W-16（神寵與捕捉）。
+> 狀態：2027-01-02 **C0～C6 已寫（UE 部分未編譯）**；你對 §十一 的 10 項都回覆了（全部照建議，見 §十一-A），純 C++ 模型 g++ 124 項檢查全過。來源：你 2027-01-02 的設計＋`docs/plan-worldlore-integration.md` W-16（神寵與捕捉）。
 > 標示：【已定】＝你說的；【我補的】＝為了能實作補的值／規則，等確認；【待決定】＝要你選。
 > 牽扯世界觀的名稱（捆繩種類、獸實力階級、眷屬）放資料表，用 FName／字串 Id，之後會調整。距離一律用「格」。
 
@@ -224,12 +224,21 @@ p ＝ clamp(p, 2%, 98%)        ← 永遠不是 0% 或 100%（天災：0.5%～98
 - 圖示與模型新增時同一 commit 更新素材記錄表。
 
 ## 十一-A、你 2027-01-02 的回覆【已定】
-| 題 | 你的回答 | 落實 |
-|---|---|---|
-| 天災 | **還是可捕，但極難** | 捕捉限制 1.05、專屬曲線、0.5% 下限（§3-2、§4-2） |
-| 獸階級 | **你幫我補** | §3-2 完整 8 階表（初級～天災，名稱與數值【我補的】，放資料、之後可改） |
-| 眷屬空間容量 | **先預設 100** | §七 |
-| 眷屬空間分類 | **要能初步分類：NPC、獸、小生物** | §七 `Category`＋`CountOf／Filter` |
+| 題 | 你的回答 |
+|---|---|
+| 天災 | 還是可捕，但極難（限制 1.05、專屬曲線、0.5% 下限） |
+| 獸階級 | 你幫我補（§3-2 八階表） |
+| 眷屬空間 | 預設 100，分 NPC／獸／小生物 |
+| 1 HP 曲線 | 可以 |
+| 2 狀態倍率 | 可以（取最大、不連乘） |
+| 3 捕捉道具三階 | 可以（含配方、堆疊、質量） |
+| 4 失敗後果 | 可以（捆繩消耗、獸敵對 30 秒、NPC 好感 −20、小生物逃跑、網 30% 破） |
+| 5 召喚物／類生命體 | 可以（召喚物不可捕、類生命體預設可捕） |
+| 6 小生物 20 種 | 可以（含蜜蜂微弱反擊） |
+| 7 獸階級表 | 先這樣 |
+| 8 天災難度 | 目前可以 |
+| 9 目擊範圍 | 行（20 格只是接口預留） |
+| 10 工具力改造 | 好（鎬力／斧力／鑽力一起改走新入口） |
 
 ## 十一、【待決定】清單（剩下還沒回答的；沒回答的我用「我補的」預設）
 1. **HP－機率曲線**控制點（滿血 5%、七成半血 12%、半血 30%、1/4 血 60%、1/10 血 85%、空血 95%）——要更嚴還是更鬆？
@@ -242,3 +251,16 @@ p ＝ clamp(p, 2%, 98%)        ← 永遠不是 0% 或 100%（天災：0.5%～98
 8. **天災的實際難度**：捕捉限制 1.05、專屬曲線（殘血也只有約 20%）、基準機率下限 0.5%——想更難或稍微可行一點？
 9. **目擊範圍**預設 20 格只是接口預留，通緝端你下一步定（不用現在回答）。
 10. **工具力改造**：鎬力／斧力／鑽力一起改走新的工具力入口（裝備、天氣修飾）？我建議一起做，採掘系統也吃得到。
+
+## 十二、實作結果（2027-01-02，UE 部分未編譯）
+| 階段 | 做了什麼 | 檔案 |
+|------|----------|------|
+| C0 | 純 C++：`CaptureModel.h`（曲線、門檻、加成、狀態倍率、三次搖晃、小生物網判定、階級 8 階、道具 6 件、小生物 20 種）、`CompanionSpace.h`（空間、分類、篩選、存檔文字格式）；g++ 124 項全過（`sh Source/SkillCreatorCore/Tests/run_capture_tests.sh`） | `Source/SkillCreatorCore/Public/CaptureModel.h`、`CompanionSpace.h`、`Tests/capture_tests.cpp` |
+| C1 | 工具力修飾 `ToolPower.h`（14 項 g++ 檢查）＋ `ToolPowerAdapter`（天氣、狀態、時段，同幀快取）；`GetActiveHarvestPowers` 改走它（鎬力／斧力／鑽力一起）；`EItemId` 尾端 6 件捕捉道具、`FItemData::CaptureDeviceId`、配方 | `ToolPower.h`、`ToolPowerAdapter.*`、`ItemRegistry.cpp`、`RecipeRegistry.cpp` |
+| C2 | 生物捕捉資料：`ICapturable` 介面；`ABeastCharacter`（`TierId`、`CaptureBonusPct`、`bCapturable`，階級預設：近戰／遠程＝初級、巡邏＝中級、重裝＝高級、命名＝高級、Boss＝領主）、`ANPCCharacter`（限制＝0.25＋0.005×等級） | `ICapturable.h`、`CaptureImpls.cpp`、`ABeastCharacter.h`、`ANPCCharacter.h` |
+| C3 | 小生物：`ECreatureKind::Critter`（尾端）、`ACritter`（飛、跳、地面、爬行；遇人逃跑；蜜蜂與蝙蝠不逃）、`UCritterSubsystem`（同時最多 10 隻，依時段與雨天篩選，離玩家 50 格消失）；指令 `Capture.Critter <Id>` | `ACritter.*`、`UCritterSubsystem.*` |
+| C4 | `ACaptureProjectile`（沿準心丟出，重力，命中才判定，落空可撿回）、`UCaptureSubsystem`（檢查道具與目標、算力、判定、三次搖晃、成功進眷屬空間、失敗反應、NPC 捕捉時廣播 `OnNpcCaptureAttempt`）；事件播報新增 7 則捕捉訊息；`Capture.Dump` | `ACaptureProjectile.*`、`UCaptureSubsystem.*`、`BroadcastModel.h` |
+| C5 | 眷屬空間存檔：`FCharacterSaveData::CompanionSpaceData`（純文字，舊存檔＝空）；`ASkillCreatorCharacter::CompanionSpace` | `CharacterSaveData.h`、`ASkillCreatorCharacter.*` |
+| C6 | 設定集「生物捕捉」分頁（`scripts/build_capture_tab.py`） | `docs/設定集/index.html` |
+
+已知簡化：①被捆住的獸與 NPC 只會被定身，攻擊沒有另外擋；②沒有睡眠狀態（現有程式沒有），睡眠倍率預留；③小生物不看群系、不能被打、外觀是引擎內建球體；④通緝只廣播事件；⑤沒有模型、圖示、特效、音效（素材記錄表 M29～M31）；⑥眷屬空間沒有介面與召喚、釋放。

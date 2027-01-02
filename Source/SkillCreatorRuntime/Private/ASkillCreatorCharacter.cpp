@@ -72,6 +72,7 @@ static int32 GMoveStarted = 0, GMoveCompleted = 0, GMoveCanceled = 0;
 #include "ASkillCreatorGameMode.h"
 #include "UGameClockSubsystem.h"
 #include "BroadcastHooks.h"
+#include "UCaptureSubsystem.h"
 #include "Engine/Engine.h"
 #include "Currency.h"
 #include "ForageDef.h"
@@ -418,6 +419,7 @@ void ASkillCreatorCharacter::FillSaveData(FCharacterSaveData& OutData) const
     OutData.bHasBedSpawn = bHasBedSpawn;
     OutData.BedSpawnTile = BedSpawnTile;
     OutData.BedSpawnWorldId = BedSpawnWorldId;
+    OutData.CompanionSpaceData = UTF8_TO_TCHAR(Companion::Serialize(CompanionSpace).c_str());   // 眷屬空間（2027-01-02）
     OutData.BedSpawnGrain = WorldScale::GrainCurrent;
 
     if (InventoryComp)
@@ -554,6 +556,7 @@ void ASkillCreatorCharacter::ApplyCharacterSaveData(const FCharacterSaveData& Da
         InventoryComp->OffhandSlot = Data.OffhandSlot;
         if (WalletComp) WalletComp->ApplySave(Data.WalletCounts);
         bHasBedSpawn = Data.bHasBedSpawn && Data.BedSpawnGrain == WorldScale::GrainCurrent;   // Grain 不同＝座標失效
+        Companion::Deserialize(std::string(TCHAR_TO_UTF8(*Data.CompanionSpaceData)), CompanionSpace);   // 眷屬空間（舊存檔沒有＝空）
         BedSpawnTile = Data.BedSpawnTile; BedSpawnWorldId = Data.BedSpawnWorldId;
         if (UQuestSubsystem* QS = UQuestSubsystem::Get(this)) QS->ApplySave(Data.QuestStates);
 
@@ -2172,6 +2175,12 @@ bool ASkillCreatorCharacter::EvaluateMineAt(const FIntVector& Center, MiningAdap
     return MiningAdapter::Evaluate(TW, &CachedVoxelWorld->GetPlacedRegistry(), Center, Shape, Radius, bPerfectRemove, InventoryComp, SpeedMul, Out);
 }
 
+bool ASkillCreatorCharacter::ThrowCaptureDevice(int32 HotbarIdx, EItemId ItemId)
+{
+    UCaptureSubsystem* CS = GetWorld() ? GetWorld()->GetSubsystem<UCaptureSubsystem>() : nullptr;
+    return CS && CS->Throw(this, HotbarIdx, ItemId);
+}
+
 // Mining.Dump：列出準心目標的採掘資料
 void ASkillCreatorCharacter::DumpMiningTarget() const
 {
@@ -2563,6 +2572,13 @@ void ASkillCreatorCharacter::UseConsumable()
             if (TW->GetTile(F.X, F.Y, F.Z) == EMaterialType::Air)
                 TW->SetTile(F.X, F.Y, F.Z, EMaterialType::Fire, static_cast<uint8>(WorldScale::CaTicks(static_cast<float>(FMath::RandRange(30, 90)))));
         }
+        return;
+    }
+
+    // 捕捉道具（2027-01-02）：捆繩、網——沿準心丟出，命中生物才開始判定（docs/plan-生物捕捉系統.md）
+    if (!FItemRegistry::Get(ItemId).CaptureDeviceId.IsNone())
+    {
+        ThrowCaptureDevice(Idx, ItemId);
         return;
     }
 
