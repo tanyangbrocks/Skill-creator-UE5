@@ -123,9 +123,6 @@ void USpellCaster::GatedBlast(const FSpellMods& M, FGridPos Center, int32 Radius
 {
     UWorld* W = GetWorld();
     UPhenomenonSubsystem* Ph = W ? UPhenomenonSubsystem::Get(W) : nullptr;
-    // [TerrainDiag] 診斷（2027-01-02）：技能對地形的出口——有沒有爆炸、有沒有〔可破壞地形〕、半徑、形式
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] GatedBlast center=(%d,%d,%d) radius=%d form=%s explosionTier=%d destroyTerrain=%d force=%.1f phenomenon=%d world=%d"),
-        Center.X, Center.Y, Center.Z, Radius, *Form.ToString(), M.ExplosionTier, M.bDestroyTerrain ? 1 : 0, Force, Ph ? 1 : 0, W ? 1 : 0);
     if (!Ph) return;
     if (M.ExplosionTier > 0)
     {
@@ -1920,8 +1917,6 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
 
 void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR)
 {
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] TechniqueBlast 進入 center=(%d,%d,%d) radius=%d P=%.1f explosionTier=%d destroyTerrain=%d（false＝這個動作的刻印裡沒讀到〔可破壞地形〕，不會動地形）"),
-        Center.X, Center.Y, Center.Z, Radius, P, M.ExplosionTier, M.bDestroyTerrain ? 1 : 0);
     // 戰技預設不爆炸（2026-12-31）：沒有〔附加爆炸〕就沒有爆炸帶來的擊退；只有〔可破壞地形〕時只動地形；傷害走 ApplyModsToNearbyEnemies，不受影響
     if (M.ExplosionTier == 0)
     {
@@ -1979,11 +1974,6 @@ FName USpellCaster::HeldWeaponClass() const
 void USpellCaster::ExecuteTechnique(const FSpellSlot& Slot, FGridPos Origin, bool bAtHitPoint, AVoxelWorldActor* VW)
 {
     FSpellMods M = ReadMods(Slot);
-    {   // [TerrainDiag] 這個戰技動作自己的刻印清單（ReadMods 只讀這個動作槽的 LocalEngravings，不含其他槽與技能全域刻印）
-        FString Ids; for (const FEngraveData& E : Slot.LocalEngravings) Ids += E.EngraveId.ToString() + TEXT(" ");
-        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] ExecuteTechnique totem=%s origin=(%d,%d,%d) atHit=%d 本槽刻印=[%s] destroyTerrain=%d explosionTier=%d"),
-            *Slot.TotemId.ToString(), Origin.X, Origin.Y, Origin.Z, bAtHitPoint ? 1 : 0, *Ids, M.bDestroyTerrain ? 1 : 0, M.ExplosionTier);
-    }
     // 自訂路徑「臨時設置」（你 2026-12-31 定案，做法同詠唱框）：動作掛了就先彈出繪板，畫好才發動；右鍵取消、被打斷就取消（MP 不退還）
     if (M.CustomPathMode == FName(TEXT("temp")) && IsPlayerCaster())
     {

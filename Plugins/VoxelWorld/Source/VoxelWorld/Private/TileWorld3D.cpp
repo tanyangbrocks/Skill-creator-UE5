@@ -923,10 +923,6 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
                            TArray<TPair<FIntVector, EMaterialType>>* OutDestroyed)
 {
     TMap<EMaterialType, int32> DestroyedByMat;
-    // [TerrainDiag] 診斷（2027-01-02）：球內總共有幾個非空氣方塊、被抗爆擋掉幾個、各材質數量、木頭的狀況
-    int32 DiagNonAir = 0, DiagBlocked = 0, DiagWood = 0, DiagWoodBlocked = 0;
-    float DiagMinEffBlocked = 1e9f, DiagMaxEff = -1e9f;
-    TMap<EMaterialType, int32> DiagBlockedByMat, DiagSeenByMat;
 
     for (int32 dy = -Radius; dy <= Radius; ++dy)
     for (int32 dz = -Radius; dz <= Radius; ++dz)
@@ -939,18 +935,10 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
         EMaterialType Mat = GetTile(wx, wy, wz);
         if (Mat != EMaterialType::Air)
         {
-            ++DiagNonAir; DiagSeenByMat.FindOrAdd(Mat)++;
-            if (Mat == EMaterialType::Wood || Mat == EMaterialType::Leaves) ++DiagWood;
             if (Strength >= 0.f)   // 抗爆門檻：強度不夠就保留
             {
                 const float Eff = Strength * (1.f - 0.5f * FMath::Sqrt(static_cast<float>(D2)) / FMath::Max(1, Radius));
-                DiagMaxEff = FMath::Max(DiagMaxEff, Eff);
-                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance)
-                {
-                    ++DiagBlocked; DiagBlockedByMat.FindOrAdd(Mat)++; DiagMinEffBlocked = FMath::Min(DiagMinEffBlocked, Eff);
-                    if (Mat == EMaterialType::Wood || Mat == EMaterialType::Leaves) ++DiagWoodBlocked;
-                    continue;
-                }
+                if (Eff < FMaterialRegistry::Get(Mat).BlastResistance) continue;
             }
             DestroyedByMat.FindOrAdd(Mat)++;
             if (OutDestroyed) OutDestroyed->Emplace(FIntVector(wx, wy, wz), Mat);
@@ -958,15 +946,6 @@ void FTileWorld3D::Explode(int32 cx, int32 cy, int32 cz, int32 Radius, float Cha
             if (Rng.FRand() < 0.3f && wy > 0)
                 SetFire(wx, wy-1, wz);
         }
-    }
-
-    {
-        FString Seen, Blk;
-        for (const TPair<EMaterialType, int32>& P : DiagSeenByMat) Seen += FString::Printf(TEXT("%s×%d "), *UEnum::GetValueAsString(P.Key), P.Value);
-        for (const TPair<EMaterialType, int32>& P : DiagBlockedByMat) Blk += FString::Printf(TEXT("%s×%d(抗爆 %.1f) "), *UEnum::GetValueAsString(P.Key), P.Value, FMaterialRegistry::Get(P.Key).BlastResistance);
-        int32 Total = 0; for (const TPair<EMaterialType, int32>& P : DestroyedByMat) Total += P.Value;
-        UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] Explode center=(%d,%d,%d) radius=%d strength=%.2f chance=%.2f：球內非空氣=%d（木頭／樹葉=%d）、被抗爆擋掉=%d（木頭／樹葉被擋=%d）、實際破壞=%d；球內最大有效強度=%.2f、被擋的最小有效強度=%.2f\n[TerrainDiag]   球內材質：%s\n[TerrainDiag]   被擋材質：%s"),
-            cx, cy, cz, Radius, Strength, Chance, DiagNonAir, DiagWood, DiagBlocked, DiagWoodBlocked, Total, DiagMaxEff, DiagBlocked > 0 ? DiagMinEffBlocked : 0.f, *Seen, *Blk);
     }
 
     if (!OutDestroyed && OnExplodeComplete && DestroyedByMat.Num() > 0)

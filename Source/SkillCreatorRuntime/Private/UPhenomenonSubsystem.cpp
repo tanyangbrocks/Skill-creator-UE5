@@ -145,7 +145,7 @@ void UPhenomenonSubsystem::TickLavaDestroysDrops()
 // 地形破裂（plan-terrain-fracture.md T2／T3）：爆炸類的地形破壞統一送 UTerrainImpactSubsystem（分塊＋方向＋新裂面）
 static void SubmitTerrainImpact(UWorld* W, FGridPos Center, int32 RadiusTiles, float Strength, FName Form, const FVector& DirTile, float Force)
 {
-    if (!W || RadiusTiles <= 0) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitTerrainImpact 略過：world=%d radius=%d"), W ? 1 : 0, RadiusTiles); return; }
+    if (!W || RadiusTiles <= 0) return;
     TerrainFracture::FImpact I;
     I.Center    = FIntVector(Center.X, Center.Y, Center.Z);
     I.Direction = DirTile;
@@ -214,7 +214,6 @@ void UPhenomenonSubsystem::Explode(FGridPos Center, EExplosionTier Tier, const T
 
 void UPhenomenonSubsystem::TerrainOnlyBlast(FGridPos Center, int32 RadiusTiles, FName Form, FVector DirTile, float Force)
 {
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] TerrainOnlyBlast radius=%d strength=%.1f form=%s force=%.1f dir=(%.0f,%.0f,%.0f)"), RadiusTiles, ExplosionStrength(TierByRadius(static_cast<float>(RadiusTiles))), *Form.ToString(), Force, DirTile.X, DirTile.Y, DirTile.Z);
     if (RadiusTiles <= 0) return;
     SubmitTerrainImpact(GetWorld(), Center, RadiusTiles, ExplosionStrength(TierByRadius(static_cast<float>(RadiusTiles))), Form, DirTile, Force);
 }

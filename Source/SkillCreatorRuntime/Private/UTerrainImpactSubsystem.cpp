@@ -14,12 +14,11 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
 {
     using namespace TerrainFracture;
     LastTiles = LastFragments = LastSpawned = LastNewFaces = 0;
-    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 略過：bDestroyTerrain=%d radius=%d"), Impact.bDestroyTerrain ? 1 : 0, RadiusTiles); return 0; }
+    if (!Impact.bDestroyTerrain || RadiusTiles <= 0) return 0;
     UWorld* W = GetWorld();
     AVoxelWorldActor* VW = W ? AVoxelWorldActor::FindInWorld(W) : nullptr;
     FTileWorld3D* TW = VW ? VW->GetTileWorld() : nullptr;
-    if (!TW) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 略過：找不到世界或 TileWorld")); return 0; }
-    UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume 開始 form=%s center=(%d,%d,%d) radius=%d strength=%.2f force=%.1f"), *Impact.FormId.ToString(), Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, Strength, Impact.Force);
+    if (!TW) return 0;
     const double T0 = FPlatformTime::Seconds();
 
     const FFormDef* Form = FFormRegistry::Find(Impact.FormId);
@@ -30,7 +29,7 @@ int32 UTerrainImpactSubsystem::SubmitVolume(TerrainFracture::FImpact Impact, int
     TArray<TPair<FIntVector, EMaterialType>> Destroyed;
     TW->Explode(Impact.Center.X, Impact.Center.Y, Impact.Center.Z, RadiusTiles, 1.f, Strength, &Destroyed);
     LastTiles = Destroyed.Num();
-    if (Destroyed.Num() == 0) { UE_LOG(LogTemp, Log, TEXT("[TerrainDiag] SubmitVolume：Explode 沒有破壞任何 tile（看上一行 Explode 統計：球內有沒有方塊、被抗爆擋掉多少）")); return 0; }
+    if (Destroyed.Num() == 0) return 0;
 
     TArray<FTileRef> Tiles;
     TSet<FIntVector> DestroyedSet;
