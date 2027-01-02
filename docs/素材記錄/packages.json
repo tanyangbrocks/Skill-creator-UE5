@@ -183,5 +183,13 @@
     "records": "",
     "note": "依 docs/給GPT-第二輪素材需求.md 交付 11 張：身條×3、左右側紫霧×2、按鈕筆勢×2、火焰筋、A14 頁籤一體筆觸、A15 頁籤膠囊輪廓、球內波帶；GPT 自述所有新件美術與 UE 均待驗收，未宣稱 2 倍無差；內含 GPT 自帶規範（AGENTS／HANDOFF 等）",
     "replaced_by": ""
+  },
+  "SkillCreator_Celestial_Full_v1": {
+    "category": "素材",
+    "status": "已交付未驗收",
+    "wired": "未接線（計畫見 docs/plan-天體素材接線.md）",
+    "replaced_by": "",
+    "records": "待補（計畫：Celestial 貼圖表）",
+    "note": "CEL-1～4：七曜 14、星座 39、月亮 10、概念全景 4，共 67 張；GPT 生成，授權與模型版本待確認；概念全景不進執行期；包內含 GPT 自己的說明檔與 sources 原圖"
   }
 }

@@ -1,0 +1,50 @@
+{
+  "task": "CEL-2",
+  "item": "god_selvrona",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "向量中心依原座標精準建立；0是向量座標差，不是光暈的光度重心量測。無UE實測。",
+  "layer_role": "stars",
+  "points": [
+    [
+      307.2,
+      880.6400000000001
+    ],
+    [
+      716.8,
+      880.6400000000001
+    ],
+    [
+      389.12,
+      593.9200000000001
+    ],
+    [
+      634.88,
+      593.9200000000001
+    ],
+    [
+      430.08,
+      307.2
+    ],
+    [
+      593.9200000000001,
+      307.2
+    ],
+    [
+      512,
+      163.83999999999997
+    ],
+    [
+      204.79999999999995,
+      163.83999999999997
+    ],
+    [
+      819.2,
+      163.83999999999997
+    ]
+  ],
+  "vector_coordinate_error_pixels": 0
+}

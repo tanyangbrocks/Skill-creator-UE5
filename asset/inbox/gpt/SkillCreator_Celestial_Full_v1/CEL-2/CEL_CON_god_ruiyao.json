@@ -1,0 +1,12 @@
+{
+  "task": "CEL-2",
+  "item": "god_ruiyao",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "One exquisite ornate celestial constellation PROJECTION ART ONLY: large hammer left and wheat stalk right, floating crystalline foundation, growing geometric light veins. Cool blue azure and cyan exclusively, photoreal optical materials, translucent complete volumetric energy forms, beautiful external crystals, fine original nonlinguistic magic geometry, elegant comet dust. Coherent with supplied reference's blue ornaments, but replace lighthouse with this specified motif. No human portrait, no flesh, no writhing edges. IMPORTANT NO GOLD, NO PRIMARY STAR POINTS OR DIAGRAM LINKS; stars added exactly from data later. Square transparent isolated sprite, full ornament within 12 percent padding, no sky no text no real religious symbols. Maintain visually complete filled energy form rather than wireframe. Majestic refined high fantasy.",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "完整主圖與projection+stars二選一。勿再次乘0.30。未經UE驗證。",
+  "layer_role": "complete",
+  "opacity_baked": true
+}

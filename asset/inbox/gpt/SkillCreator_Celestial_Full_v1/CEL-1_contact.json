@@ -1,0 +1,10 @@
+{
+  "task": "proof",
+  "item": "CEL-1_contact",
+  "tool": "Node sharp assembly",
+  "date": "2027-01-02",
+  "prompt": "同份交付PNG縮圖排版",
+  "style_ref": "本批素材",
+  "license_note": "待確認",
+  "notes": "深藍背景離線總覽，按檔名排序；不當成透明執行期素材。"
+}

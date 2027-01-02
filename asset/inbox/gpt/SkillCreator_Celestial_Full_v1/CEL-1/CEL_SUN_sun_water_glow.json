@@ -1,0 +1,11 @@
+{
+  "task": "CEL-1",
+  "item": "sun_water",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Create one blue water mirror sun, open concentric liquid rings, levitating droplet crystals, refractive waterfalls. Lavish ornate high fantasy celestial asset, photoreal material and light, self luminous, finely detailed magical exterior ornaments extending outside core, huge cosmic scale. Same coherent family as supplied ornate sun reference but distinctive shape and element. Transparent square background, whole object inside 12 percent margins, no text no scenery no real religious symbols.",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "外圈徑向遮罩r330–410、alpha乘0.30後blur9；是外光近似衍生層，並非AI語義分離。完整主圖已含原光暈，二選一使用。",
+  "layer_role": "derived_outer_glow"
+}

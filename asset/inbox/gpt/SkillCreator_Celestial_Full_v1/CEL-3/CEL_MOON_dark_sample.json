@@ -1,0 +1,12 @@
+{
+  "task": "CEL-3",
+  "item": "moon",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "同一殘月降亮並作紅紫參考染色；不替代灰階底圖。",
+  "layer_role": "dark_sample",
+  "phase": "waning_crescent"
+}

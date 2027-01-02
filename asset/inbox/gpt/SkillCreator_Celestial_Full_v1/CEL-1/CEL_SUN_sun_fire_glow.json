@@ -1,0 +1,11 @@
+{
+  "task": "CEL-1",
+  "item": "sun_fire",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "外圈徑向遮罩r330–410、alpha乘0.30後blur9；是外光近似衍生層，並非AI語義分離。完整主圖已含原光暈，二選一使用。",
+  "layer_role": "derived_outer_glow"
+}

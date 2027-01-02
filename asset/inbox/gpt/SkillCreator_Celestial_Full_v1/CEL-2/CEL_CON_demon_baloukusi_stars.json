@@ -1,0 +1,54 @@
+{
+  "task": "CEL-2",
+  "item": "demon_baloukusi",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "One exquisite ornate celestial constellation PROJECTION ART ONLY: wide open great jaws formed of blue crystalline fangs, inward flowing energy shards, no flesh blood or horror. Cool blue azure and cyan exclusively, photoreal optical materials, translucent complete volumetric energy forms, beautiful external crystals, fine original nonlinguistic magic geometry, elegant comet dust. Coherent with supplied reference's blue ornaments, but replace lighthouse with this specified motif. No human portrait, no flesh, no writhing edges. IMPORTANT NO GOLD, NO PRIMARY STAR POINTS OR DIAGRAM LINKS; stars added exactly from data later. Square transparent isolated sprite, full ornament within 12 percent padding, no sky no text no real religious symbols. Maintain visually complete filled energy form rather than wireframe. Majestic refined high fantasy.",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "向量中心依原座標精準建立；0是向量座標差，不是光暈的光度重心量測。無UE實測。",
+  "layer_role": "stars",
+  "points": [
+    [
+      184.31999999999994,
+      430.08
+    ],
+    [
+      348.15999999999997,
+      266.24
+    ],
+    [
+      512,
+      430.08
+    ],
+    [
+      675.84,
+      266.24
+    ],
+    [
+      839.6800000000001,
+      430.08
+    ],
+    [
+      184.31999999999994,
+      593.9200000000001
+    ],
+    [
+      348.15999999999997,
+      757.76
+    ],
+    [
+      512,
+      593.9200000000001
+    ],
+    [
+      675.84,
+      757.76
+    ],
+    [
+      839.6800000000001,
+      593.9200000000001
+    ]
+  ],
+  "vector_coordinate_error_pixels": 0
+}

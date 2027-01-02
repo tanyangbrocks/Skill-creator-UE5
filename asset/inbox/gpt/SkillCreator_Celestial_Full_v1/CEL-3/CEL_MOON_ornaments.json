@@ -1,0 +1,12 @@
+{
+  "task": "CEL-3",
+  "item": "moon",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "外飾畫1024時，月盤512貼圖畫約592px（可見盤徑約533px），兩層中心重合。新月將本層不透明度降至0。",
+  "layer_role": "ornaments",
+  "moon_diameter_relative_to_canvas": 0.52
+}

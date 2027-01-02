@@ -1,0 +1,12 @@
+{
+  "task": "CEL-2",
+  "item": "god_selvrona",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "完整主圖與projection+stars二選一。勿再次乘0.30。未經UE驗證。",
+  "layer_role": "complete",
+  "opacity_baked": true
+}

@@ -1,0 +1,14 @@
+{
+  "task": "CEL-3",
+  "item": "moon",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Reuse approved reference / technical layer export",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "未經UE驗證。原圖未覆蓋。技術匯出並非原生模型直接交付。",
+  "layer_role": "phase",
+  "phase": "full",
+  "surface_source": "/workspace/scratch/6023eba66315/generated_images/exec-2b13d339-0595-4765-a906-68e68ad2a24d.png",
+  "method": "同一月面固定配準，球面法線與光向量生成受光遮罩；非8次獨立生圖"
+}

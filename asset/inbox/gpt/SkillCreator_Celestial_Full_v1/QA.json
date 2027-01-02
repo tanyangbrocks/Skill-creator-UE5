@@ -1,0 +1,644 @@
+{
+  "main_count": 33,
+  "main_files": [
+    "CEL-1/CEL_SUN_sun_fire.png",
+    "CEL-1/CEL_SUN_sun_water.png",
+    "CEL-1/CEL_SUN_sun_wood.png",
+    "CEL-1/CEL_SUN_sun_metal.png",
+    "CEL-1/CEL_SUN_sun_earth.png",
+    "CEL-1/CEL_SUN_sun_wind.png",
+    "CEL-1/CEL_SUN_sun_thunder.png",
+    "CEL-2/CEL_CON_god_selvrona.png",
+    "CEL-2/CEL_CON_god_ergoris.png",
+    "CEL-2/CEL_CON_god_ruiyao.png",
+    "CEL-2/CEL_CON_god_evelifia.png",
+    "CEL-2/CEL_CON_god_taijin.png",
+    "CEL-2/CEL_CON_god_fretorion.png",
+    "CEL-2/CEL_CON_god_sirenola.png",
+    "CEL-2/CEL_CON_god_fonkarodi.png",
+    "CEL-2/CEL_CON_god_dizichen.png",
+    "CEL-2/CEL_CON_god_pleyichi.png",
+    "CEL-2/CEL_CON_demon_gulewiks.png",
+    "CEL-2/CEL_CON_demon_baloukusi.png",
+    "CEL-2/CEL_CON_demon_beilaguida.png",
+    "CEL-3/CEL_MOON_new.png",
+    "CEL-3/CEL_MOON_waxing_crescent.png",
+    "CEL-3/CEL_MOON_first_quarter.png",
+    "CEL-3/CEL_MOON_waxing_gibbous.png",
+    "CEL-3/CEL_MOON_full.png",
+    "CEL-3/CEL_MOON_waning_gibbous.png",
+    "CEL-3/CEL_MOON_last_quarter.png",
+    "CEL-3/CEL_MOON_waning_crescent.png",
+    "CEL-3/CEL_MOON_dark_sample.png",
+    "CEL-4/CEL_SCENE_conjunction.png",
+    "CEL-4/CEL_SCENE_demon.png",
+    "CEL-4/CEL_SCENE_dizichen.png",
+    "CEL-4/CEL_SCENE_normal.png"
+  ],
+  "images": [
+    {
+      "file": "CEL-1/CEL_SUN_sun_fire.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "3577d2201687c56cc91bebba845155c5320388864ab4f240deeb64ec99904538"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_fire_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 67,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "fed70af25f4b3bc84030cc251f3ca28126ebfb361cedbe81904ee2062543902e"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_water.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "93c12f989cf174aab672f69eb1f5dd5efa05701ba9f6a0c88e094dfa6357d62e"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_water_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 36,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "569f6be8abb9e5edb5efbd0d6f2f34f039a8b4e75916cb9e913355a8a96c3d0b"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_wood.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "d1e46db59b9044432afcf92670820e2e7819aaab3f25c5b1bc524aab166d16b6"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_wood_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 44,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "9afbb324cc78250d649543e76a60f9ed3e0b3683990e8fcea7861d74f92b86fd"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_metal.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "ad38c896c8b241abb7608542bf197967d87803ce1725f9dd1c69fbdf0f98e188"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_metal_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 34,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "5a940882fcde1fd58129efdf6c5f6f98a57ca0f4b5eaf9a2b968798118950249"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_earth.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "84e97e4d09c44325d120549b9de23e853df618f038af4f5fa7aaabd80270c639"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_earth_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 60,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "2803b88113edcbeafe57b19835b1e923089e9d832e3fd81bb43a01deabdd28cc"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_wind.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "95334bbdeb3d4fdb6e6109a4890512eba5712d728665a2fc58cf44e4e2861ee8"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_wind_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 54,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "1a16dee4584c14b7fcdd665e72e1069adaa646dbc1cb6c2f46993aca1317a68b"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_thunder.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "79a52d0fd00dcd937a94142cf905ccc50537aa4c60c6ea15558c5c84118ee4df"
+    },
+    {
+      "file": "CEL-1/CEL_SUN_sun_thunder_glow.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 39,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "2707726c92205c2fe9b9bf5759d7bd73978c0ff5f9ffcf509990909c0672bab2"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_selvrona_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "54db896510bd101bed633072c022417f35942e603f7784d7120941803a6d5857"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_selvrona_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "3997e24db87b49c0250faec29fdc463d606b4071195f8aa78732e2558bc32196"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_selvrona.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "389850b7357b74c5dff20b2fd6c299ca0e448436468e4db7fa249f85ccbabd95"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ergoris_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "3d0f720b8114e2595d33d6f2c239f7e6b5d8105bdc90925038e3ac2d9a90d344"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ergoris_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "bb39dac2a2e34b2e65763bf95223071b227c0a032d2c4ac09642c635a647e0b2"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ergoris.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "ea8ae101129b4454b415fa338b70eb20b868c97b1b7f2a248823adbe4d9121f0"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ruiyao_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "e125cc0efe8764e756348348ccaa7b8d6c0597700694c08b2b3820251ef12fcb"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ruiyao_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "98d7393d9664b799eef6779a7f02e92227228edcff33c6492d26ea1b6ba200e4"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_ruiyao.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "a8f34ac0f3511695018a483595d477d9d45e03418a04d5965fb74f38e3abf337"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_evelifia_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "742a7912d85cc34246a545115ae43bc630754b8623470f21846caf397b2b8e8a"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_evelifia_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "854cc76472ee64c63a4c3bb4a26ff67f56a8a045e879fb49612bbf8f3b6abb96"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_evelifia.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "6dc1d27f8abc720b819e70f0e2c9196a9c942552e9585fd37a5138c7c319c8eb"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_taijin_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "254595449598843002e5d4f32f3b166f3405b10e12f2246110c210181d8b0505"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_taijin_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "8b4159be700de15f5e1ee50c3177653b1971530642a5247f81ac6de33159f18e"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_taijin.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "2c261837bbac3aef5fa40cb358c267361a20abb5204b6203b685479408d111b8"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fretorion_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "3bad56d19f341b07f1c1c49f951c0af12c3806bc9c2ed39403dbfe1bfc6f7796"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fretorion_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "ef3c7832b78a1ae5beb34faaee4ca6a392fd5e75abe8dce6aee9c3a76049f276"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fretorion.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "90b995cdaa69c41a8a40ab4f4e4cb3238f42041811fe25e3b29bda774b5f0b65"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_sirenola_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "84a284ef5e4b01312cf210d51d8e0543a5b60e9563e44d6a1ff9faecf1fa8416"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_sirenola_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "8571cf6a166471c6e94874e013863741d43cbe3ff4b8d981e08dc2d20c3e9067"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_sirenola.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "60cafc685737f2c6ad2d18257ee7cf362beb1883c6c8458f1cfba6449f579a4c"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fonkarodi_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "3f071beeac8166f89fc84275908017464a380e306e507bf3e1df148a93c56dab"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fonkarodi_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "bafdfc23e4740c7b1136b415d4e7609bda4dc9adad0444a186f36d00fdaf80d0"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_fonkarodi.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "d33cf460dace9180169066c23cdaa047ee86abf9159b0a2f01414463a18be469"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_dizichen_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "420e58f985b0775894d6a0d496ea5421122f1bbeec2d5b84a5cb913a2722b1c8"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_dizichen_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "b507a31bcca2525f71facd2bbab6bb26d39d3fbefc10ac60049cd72452096a03"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_dizichen.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "5d37f027c6a0f7c3c767ee3d1ea7b06a65b6f3ee768971e99978a01567e24008"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_pleyichi_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "2b9e1321827049db59a1607693bbf4f4c4ce72afc6b47e2e7f1d116775b2e110"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_pleyichi_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "87c645ada6bfbca0c77f46620bbd53e3ad5adf79541c2497db92cd03818d79a5"
+    },
+    {
+      "file": "CEL-2/CEL_CON_god_pleyichi.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "349a836a347c8ce6ef262b79e8b5f5666784c49fe74514c116263654cfca96d4"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_gulewiks_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "e4967f07b3eadfb3636b1187d8bcde7ac3d52597afe6b115ca62c5fa5109099e"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_gulewiks_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "48e1bbe29de069f0f51eb7484e6296112ee80099f363a357f5997eee87e208be"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_gulewiks.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "e78a05c8fd8411ab7c69766952507e59e027ecc9f6ea0f17f14abe29f91bf22b"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_baloukusi_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "d8df564a95168b5aa049860f86924681f0e009a35441edfdb3350ef4e5a07a1f"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_baloukusi_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "012841230819ab54aa2b725df5429f1752470bc2d727f0c2bb448cbe092bea63"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_baloukusi.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "8ef4d7ccf91ba3daff0653015f21144a88005addeac1c9915d7fe3ac93a48425"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_beilaguida_projection.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 77,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "34ea9305c96f74ce4f80ab8924ee31078317e4fc84bfeec97f08bdbefcc483b2"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_beilaguida_stars.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "e190cf82fc0705db61df44440dd5b478f5af3818ce01ce9f145cf86712add7db"
+    },
+    {
+      "file": "CEL-2/CEL_CON_demon_beilaguida.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "58cbf41709c2e3ef927633fb4fde870268b8f51de4375b7aca16bcf4650c9f5c"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_new.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 0,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "b097a021925cdba9065dfe68c6d01ccc74162f96787bd35b8a4fbc747b3ff5d6"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_waxing_crescent.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "806c15d21a5123e2b22bacb7b465b30f52b07a4e33736c9ba91bb0ead8c4dfec"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_first_quarter.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "a0394cdc4d3c1ff5a181bf9bd315adbf2ddbac8ef280c9f2edfe8630719227e9"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_waxing_gibbous.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "27e6083e905772f42aa010f23110ee6d2747ae52ab58bc666fa1a9e8ef0f2f7d"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_full.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "1121b7005468b553a242606d5bb796a17c5a4aff6474871d20017d184a3dbd70"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_waning_gibbous.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "1215609d252ff2e87179765a2174be78e83096a158687768f936fc0d5a260084"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_last_quarter.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "ba127a7b4681d1484ec8b1556e51caffed345559aaee63454e45107a95f932f3"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_waning_crescent.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "54b807295685abce53cbce623c1ec49f07109aeeb4fdd577a9210b7565602112"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_dark_sample.png",
+      "width": 512,
+      "height": 512,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "93db63fdc9da8ad3b9d3cfcf699324e10eb13e82e0803e80602e4b4e7003daff"
+    },
+    {
+      "file": "CEL-3/CEL_MOON_ornaments.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha_max": 255,
+      "edge_alpha_max": 0,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "e06566470fce42c0e009466742d7d25c4ffe8fa71cf13063597ce29ab974d550"
+    },
+    {
+      "file": "CEL-4/CEL_SCENE_conjunction.png",
+      "width": 1920,
+      "height": 1080,
+      "alpha_max": 255,
+      "edge_alpha_max": 255,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "d5ebe347a8aa88e786eb73a62dee1797deb6512e86980a89a7bff1401a79c773"
+    },
+    {
+      "file": "CEL-4/CEL_SCENE_demon.png",
+      "width": 1920,
+      "height": 1080,
+      "alpha_max": 255,
+      "edge_alpha_max": 255,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "246ad2a03dc9ea6937737bc264096d94343774383fe6d949c46bb7e7cd731ad6"
+    },
+    {
+      "file": "CEL-4/CEL_SCENE_dizichen.png",
+      "width": 1920,
+      "height": 1080,
+      "alpha_max": 255,
+      "edge_alpha_max": 255,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "01b280b89bf38da2e27bc25268f97bc8bbc434a5bb8be58b097373ba635a2070"
+    },
+    {
+      "file": "CEL-4/CEL_SCENE_normal.png",
+      "width": 1920,
+      "height": 1080,
+      "alpha_max": 255,
+      "edge_alpha_max": 255,
+      "transparent_nonzero_rgb": 0,
+      "sha256": "5a21d3f0c82caec18284acf71ac91b8b0c91babf6440dda5f43e3cb627572685"
+    }
+  ],
+  "ue_tested": false
+}

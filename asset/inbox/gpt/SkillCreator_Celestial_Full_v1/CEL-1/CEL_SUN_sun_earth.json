@@ -1,0 +1,11 @@
+{
+  "task": "CEL-1",
+  "item": "sun_earth",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "Create one amber hexagonal mineral sun, floating rocky slabs, suspended golden mineral sigils, heavy broken orbit. Lavish ornate high fantasy celestial asset, photoreal material and light, self luminous, finely detailed magical exterior ornaments extending outside core, huge cosmic scale. Same coherent family as supplied ornate sun reference but distinctive shape and element. Transparent square background, whole object inside 12 percent margins, no text no scenery no real religious symbols.",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "未經UE驗證。原圖未覆蓋。技術匯出並非原生模型直接交付。",
+  "layer_role": "complete"
+}

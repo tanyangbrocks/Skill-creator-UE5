@@ -1,0 +1,46 @@
+{
+  "task": "CEL-2",
+  "item": "god_ergoris",
+  "tool": "image_gen + Node sharp technical export",
+  "date": "2027-01-02",
+  "prompt": "One exquisite ornate celestial constellation PROJECTION ART ONLY: crossed swords above a goblet, war sigil arcs and wine stardust. Cool blue azure and cyan exclusively, photoreal optical materials, translucent complete volumetric energy forms, beautiful external crystals, fine original nonlinguistic magic geometry, elegant comet dust. Coherent with supplied reference's blue ornaments, but replace lighthouse with this specified motif. No human portrait, no flesh, no writhing edges. IMPORTANT NO GOLD, NO PRIMARY STAR POINTS OR DIAGRAM LINKS; stars added exactly from data later. Square transparent isolated sprite, full ornament within 12 percent padding, no sky no text no real religious symbols. Maintain visually complete filled energy form rather than wireframe. Majestic refined high fantasy.",
+  "style_ref": "SkillCreator_Celestial_FullPlan_v1; latest user-approved decorated realistic fantasy",
+  "license_note": "待確認",
+  "notes": "向量中心依原座標精準建立；0是向量座標差，不是光暈的光度重心量測。無UE實測。",
+  "layer_role": "stars",
+  "points": [
+    [
+      184.31999999999994,
+      184.31999999999994
+    ],
+    [
+      614.4,
+      696.32
+    ],
+    [
+      839.6800000000001,
+      184.31999999999994
+    ],
+    [
+      409.6,
+      696.32
+    ],
+    [
+      512,
+      450.56
+    ],
+    [
+      512,
+      757.76
+    ],
+    [
+      409.6,
+      901.12
+    ],
+    [
+      614.4,
+      901.12
+    ]
+  ],
+  "vector_coordinate_error_pixels": 0
+}
