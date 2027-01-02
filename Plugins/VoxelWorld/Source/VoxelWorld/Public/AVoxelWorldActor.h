@@ -175,6 +175,9 @@ public:
     // 採掘進度色塊（2027-01-02）：從形狀中心往外擴散；Kind＝Mining::ShapeKind（0 單格 1 立方 2 球 3 圓柱 4 平面）；Orange 0～1＝青→橘
     void ShowMiningProgress(const FIntVector& MinCell, const FIntVector& MaxCell, uint8 Kind, float Progress01, float OrangeAmount);
     void HideHighlight();
+    /** 採掘框／進度色塊的畫法注入點（VoxelWorld 不能依賴 Runtime 的特效播放器）。有設就用它畫，沒設退回 DrawDebug 線框。
+     *  Kind＝Mining::ShapeKind（1 立方 2 球 3 圓柱）；bFrame＝true 畫外框、false 畫進度色塊；Progress 0～1；座標為世界公分 */
+    TFunction<void(uint8 Kind, const FVector& Center, const FVector& Extent, const FColor& Color, float Progress, bool bFrame)> MineShapeDrawer;
 
     // ── AActor ────────────────────────────────────────────────────
     virtual void BeginPlay() override;

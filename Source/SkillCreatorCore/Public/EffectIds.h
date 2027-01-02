@@ -77,5 +77,8 @@ namespace EffectId
     inline constexpr const TCHAR* SleepWake = TEXT("sleep_wake");  // J 睡覺／醒來
     inline constexpr const TCHAR* WorldParticles = TEXT("world_particles");  // J 水花／火焰蔓延／煙／方塊破壞碎屑
 
-    inline constexpr int32 Count = 71;
+    inline constexpr const TCHAR* MineFrame = TEXT("mine_frame");  // A 採掘框（準心對準時框出整個採掘形狀；2027-01-02 新增）
+    inline constexpr const TCHAR* MineProgress = TEXT("mine_progress");  // A 採掘進度色塊（從形狀中心往外擴散；2027-01-02 新增）
+
+    inline constexpr int32 Count = 73;
 }

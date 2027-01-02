@@ -139,6 +139,7 @@ void AVoxelWorldActor::ShowMiningProgress(const FIntVector& MinCell, const FIntV
     const FColor Base = MineProgressColor(OrangeAmount);
     const FColor Fill(Base.R, Base.G, Base.B, 110);   // 半透明色塊
     const float Life = 0.05f;
+    if (MineShapeDrawer) { MineShapeDrawer(Kind, Center, Full, Base, P, false); return; }   // 特效播放器接手（正式版看得到）；沒設才畫下面的除錯版
 
     if (Kind == 2 || Kind == 3)   // 球／圓柱：用低面數網格畫半透明實心
     {
@@ -197,6 +198,7 @@ void AVoxelWorldActor::ShowHighlight(const TArray<FGridPos>& Tiles, bool bBlocke
     for (const FGridPos& T : Tiles)
         Bounds += WorldScale::TileToWorld(T, TileWorld.Height);
     const FVector Margin(WorldScale::TileSizeCm * 0.5f);
+    if (MineShapeDrawer) { MineShapeDrawer(1, Bounds.GetCenter(), Bounds.GetExtent() + Margin, bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), 1.f, true); return; }
     DrawDebugBox(GetWorld(), Bounds.GetCenter(), Bounds.GetExtent() + Margin,
                  FQuat::Identity, bBlocked ? FColor::Red : MineProgressColor(OrangeAmount), false, 0.05f, 0, 2.f);
 }

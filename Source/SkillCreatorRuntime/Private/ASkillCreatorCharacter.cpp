@@ -34,6 +34,8 @@
 #include "UCombatStateSubsystem.h"
 #include "UGameClockSubsystem.h"
 #include "AVoxelWorldActor.h"
+#include "UEffectPlayer.h"
+#include "EffectIds.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/LightComponent.h"
 #include "TileWorld3D.h"
@@ -300,6 +302,33 @@ void ASkillCreatorCharacter::EndPlay(EEndPlayReason::Type Reason)
 void ASkillCreatorCharacter::RebindWorldSystems()
 {
     CachedVoxelWorld = AVoxelWorldActor::FindInWorld(GetWorld());
+
+    // 採掘框／進度色塊：登記表兩個 Id（mine_frame、mine_progress）都有材質才改用特效播放器畫（正式版看得到）；
+    // 否則保持 VoxelWorld 原本的 DrawDebug 線框。診斷：[EffectPlayer] 開頭的 log。
+    if (CachedVoxelWorld)
+    {
+        UEffectPlayer* Player = UEffectPlayer::Get(this);
+        const bool bFrameMat = Player && Player->HasMaterial(FName(EffectId::MineFrame));
+        const bool bFillMat = Player && Player->HasMaterial(FName(EffectId::MineProgress));
+        UE_LOG(LogTemp, Log, TEXT("[EffectPlayer] 採掘特效：播放器=%d 框材質=%d 色塊材質=%d → %s"), Player != nullptr, bFrameMat, bFillMat, (bFrameMat && bFillMat) ? TEXT("用特效播放器") : TEXT("退回 DrawDebug"));
+        if (!(bFrameMat && bFillMat))
+            CachedVoxelWorld->MineShapeDrawer = nullptr;
+        else
+        {
+            TWeakObjectPtr<ASkillCreatorCharacter> Weak(this);
+            CachedVoxelWorld->MineShapeDrawer = [Weak](uint8 Kind, const FVector& Center, const FVector& Extent, const FColor& Color, float Progress, bool bFrame)
+            {
+                UEffectPlayer* Pl = UEffectPlayer::Get(Weak.Get());
+                if (!Pl) return;
+                UEffectPlayer::FShapeParams P;
+                P.Shape = Kind == 2 ? UEffectPlayer::EShape::Sphere : (Kind == 3 ? UEffectPlayer::EShape::Cylinder : UEffectPlayer::EShape::Box);
+                P.Center = Center; P.Extent = Extent; P.Tint = FLinearColor::FromSRGBColor(Color);
+                P.Fill = Progress; P.bFrame = bFrame;
+                P.EdgeThicknessCm = FMath::Max(0.6f, WorldScale::TileSizeCm * 0.18f);   // 邊粗隨 Grain（一格 tile 的約 18%）；至少 0.6 公分
+                Pl->ShowShape(FName(bFrame ? EffectId::MineFrame : EffectId::MineProgress), P);
+            };
+        }
+    }
 
     // 快取 EnemyManager（關卡可能手動放置或由 GameMode 自動生成）
     CachedEnemyMgr = nullptr;
