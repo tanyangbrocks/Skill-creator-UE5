@@ -497,7 +497,7 @@ UI 拆分（`plan-skill-ui-split.md`）改為：**不搬舊編輯器**，新編�
 
 ### 十三之十二、合併動作刻印與〔附加狀態〕（2026-12-23，使用者決定）
 
-- **準則**：同一種執行方式、只是對象不同才合併。使用者決定召喚、範圍衝擊、投射物、附加狀態可併，其餘（變幻、領域、武技、位移、強制位移、無視防禦與抗性、限制型等）先不併。
+- **準則**：同一種執行方式、只是對象不同才合併。使用者決定召喚、能量衝擊、投射物、附加狀態可併，其餘（變幻、領域、武技、位移、強制位移、無視防禦與抗性、限制型等）先不併。
 - **程式**：`FActionEntry` 新增 `MergedId`（`act_summon`／`act_area`／`act_projectile`）與 `Option`；`FNodeContentLowering::ResolveAction` 把 (家族, 選單值) 換回舊編號 `act_<家族>_<選單值>`，所以降階、執行端、舊存檔都不變；舊式 `LegacyActionId` 仍可用。選單：召喚（minion、turret、guardian、weapon、building、vehicle）、範圍（fan、around、distant、beam）、投射物（energy、physical）。〔附加異常狀態〕改稱〔附加狀態〕（編號仍是 `attach_status`），選單加入 `SuperArmor`、`Invincible`（對應 `green_super_armor`、`green_invincible`），共 10 項。遷移器遇到這三個家族的舊動作會直接產生合併形式。
 - **換選單時 AP 與 MP 跟著換**：AP 依選單項查舊動作刻印與圖騰庫（`ActionPoints`，召喚精靈 15、召喚建築 22…）；MP 有 `RegisterActionMp`、`ActionMp`、`TotalMp`，**目前沒有任何選單項有定案數值，預設 0**，等使用者給數字。⚠ 技能實際施放仍用 `FSpellArray::BaseMpCost`，把選單項 MP 接進施放與右側統計列在 P4。
 - **測試**：新增 `NodeContent.MergedActions`、`NodeContent.AttachState`（預期共 69 個）。

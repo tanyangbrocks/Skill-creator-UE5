@@ -63,7 +63,7 @@ namespace SkEd
 		const char* MergedActionName(const std::string& Id)
 		{
 			if (Id == "act_summon") return "召喚";
-			if (Id == "act_area") return "範圍衝擊";
+			if (Id == "act_area") return "能量衝擊";
 			if (Id == "act_projectile") return "投射物";
 			if (Id == "act_technique") return "戰技發動";
 			return "";

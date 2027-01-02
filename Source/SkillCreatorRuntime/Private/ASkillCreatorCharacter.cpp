@@ -1605,6 +1605,16 @@ void ASkillCreatorCharacter::Landed(const FHitResult& Hit)
         FCombatResolver::DealImpactDamage(*this, FallDmg);   // 套無敵與增傷，不吃防禦（真實傷害）
     }
 
+    // 落地砸地形（docs/plan-地形受擊與形式.md §3-1）：質量與落速換成動能，由上而下＝碾壓；含快墜攻擊，不含飛行
+    if (MovementState != EPlayerMovementState::Flying && FallSpeedZ > 1.f)
+    {
+        if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(GetWorld()))
+        {
+            const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f);
+            TI->SubmitBodyImpact(Feet, FVector(0.f, 0.f, -FallSpeedZ), GetEffectiveMass(), GetUniqueID(), 0, TEXT("player_fall"));
+        }
+    }
+
     if (MovementState == EPlayerMovementState::Flying) return; // 飛行中強制落地不改狀態
     if (MovementState == EPlayerMovementState::Rolling
      || MovementState == EPlayerMovementState::Sliding) return;
@@ -2780,7 +2790,9 @@ void ASkillCreatorCharacter::ImpactTerrainMelee(const FVector& CenterCm, float R
     const FVector F = GetActorForwardVector();
     I.Direction = FVector(F.X, -F.Z, F.Y);   // UE 世界 → tile 座標（X→X、Z→-Y、Y→Z）
     I.Force     = Force;
-    I.FormId    = TerrainFracture::FFormRegistry::Impact();
+    // 形式依攻擊方向（docs/plan-地形受擊與形式.md §2-1）：揮砸向下（45° 內）＝碾壓，其他＝衝擊
+    I.FormId    = TerrainHit::IsFromAbove(I.Direction.X, I.Direction.Y, I.Direction.Z, 0.f, 1.f, 0.f)
+                      ? TerrainFracture::FFormRegistry::Crush() : TerrainFracture::FFormRegistry::Impact();
     const int32 RadiusTiles = FMath::Max(1, FMath::RoundToInt(RadiusCm * 0.75f / WorldScale::TileSizeCm));
     TI->SubmitVolume(I, RadiusTiles, Phenomenon::ExplosionStrength(bLarge ? Phenomenon::EExplosionTier::Large : Phenomenon::EExplosionTier::Small));
 }

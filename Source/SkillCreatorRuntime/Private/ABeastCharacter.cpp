@@ -1,3 +1,4 @@
+#include "UTerrainImpactSubsystem.h"
 #include "ABeastCharacter.h"
 #include "NPCNaming.h"
 #include "AbilitySystemComponent.h"
@@ -370,8 +371,13 @@ void ABeastCharacter::TickKnockback(float DeltaTime)
         // 擊退後的落下（逐格往下直到有支撐）
         int32 Prev;
         int32 Guard = 0;
+        const int32 YBeforeFall = GridPosition.Y;
         do { Prev = GridPosition.Y; ApplyGravity(); } while (GridPosition.Y != Prev && ++Guard < 64);
         SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+        // 落地砸地形（docs/plan-地形受擊與形式.md §3-1：生物墜落，質量取 Stats.Mass）
+        if (GridPosition.Y > YBeforeFall)
+            if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(GetWorld()))
+                TI->SubmitFall(FIntVector(GridPosition.X, GridPosition.Y, GridPosition.Z), GridPosition.Y - YBeforeFall, Stats.Mass, GetUniqueID(), TEXT("beast_fall"));
     }
     if (R.bBlocked)
     {

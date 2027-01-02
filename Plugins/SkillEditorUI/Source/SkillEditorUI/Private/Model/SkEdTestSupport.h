@@ -21,7 +21,7 @@ namespace SkEd
 			Projectile.Ap = 5;
 			Actions["act_projectile"] = Projectile;
 			CatalogAction Area;
-			Area.Name = "範圍衝擊";
+			Area.Name = "能量衝擊";
 			Area.Options = { { "fan", "扇形衝擊", 6, 1 }, { "around", "周身衝擊", 8, 1 } };
 			Actions["act_area"] = Area;
 			CatalogAction Summon;

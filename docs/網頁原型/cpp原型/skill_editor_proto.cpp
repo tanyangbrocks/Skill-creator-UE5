@@ -3367,7 +3367,7 @@ static std::map<std::string,std::string> ICON_DATA = {
 };
 static std::vector<ActDef>& ACTS() { static std::vector<ActDef> v = {
 {"act_summon","召喚",0,1,false,"",{{"minion","精靈",15,30},{"turret","砲台",18,30},{"guardian","護衛",14,30},{"weapon","武器",16,30},{"building","建築",22,30},{"vehicle","載具",20,30}}},
-{"act_area","範圍衝擊",0,1,false,"",{{"fan","扇形衝擊",6,1},{"around","周身衝擊",8,1},{"distant","遠距圓形衝擊",10,1},{"beam","射線衝擊",8,1}}},
+{"act_area","能量衝擊",0,1,false,"",{{"fan","扇形衝擊",6,1},{"around","周身衝擊",8,1},{"distant","遠距圓形衝擊",10,1},{"beam","射線衝擊",8,1}}},
 {"act_projectile","投射物",0,1,false,"",{{"energy","能量投射",10,1},{"physical","實物投射",12,1}}},
 {"act_technique","戰技發動",0,1,false,"",{{"sword","劍技（需持劍）",8,1},{"punch","打擊（原拳擊）",6,1}}},
 {"act_technique_shield","盾防發動",7,1,false,"",{}},

@@ -1,6 +1,6 @@
 # 計畫：地形受擊破壞、形式判定、能量衝擊改名、領域不直接破壞地形
 
-> 狀態：2027-01-02 **只有計畫，暫不實作**（你要求先列計劃）；§七 的 6 項你已回覆 5 項（見 §七-A），只剩第 5 項（領域「地形改造」）等你選。接 `docs/plan-terrain-fracture.md` §七、§八與 `docs/plan-臨時-技能爆炸與地形開關.md`。
+> 狀態：2027-01-03 **已實作 T-A～T-E（已寫、未編譯）**，見末尾「實作紀錄」；以下為 2027-01-02 的原計畫。原狀態：**只有計畫，暫不實作**（你要求先列計劃）；§七 的 6 項你已回覆 5 項（見 §七-A），只剩第 5 項（領域「地形改造」）等你選。接 `docs/plan-terrain-fracture.md` §七、§八與 `docs/plan-臨時-技能爆炸與地形開關.md`。
 > 標示：【已定】＝你說的；【我補的】＝為了能實作補的規則與數值，等確認；【待決定】＝要你選。
 
 ## 〇、現況（已核對程式）
@@ -146,3 +146,22 @@ FormForImpact(方向, 來源旗標):
 4. 戰技「釋放能量衝擊波」要不要改名避免和「能量衝擊」混淆（§4-2）？
 5. 領域「地形改造」拿掉直接破壞後，要空著、改成放置／轉換方塊，還是刪除（§5-2）？
 6. 物理物品與碎塊撞擊地形會不會讓場面太亂（碎塊砸地又產生碎塊）？我預設**碎塊砸地不再產生新碎塊**（避免連鎖），物理物品（丟出的箱子、炸藥以外的重物）才會。
+
+
+## 實作紀錄（2027-01-03，已寫、未編譯）
+你說「領域改造已不用考慮（舊圖騰沒處理的問題）」「沒問題就可以實作」，所以 T-D 不動 `domain_terrain`。
+| 階段 | 做了什麼 | 檔案 |
+|------|----------|------|
+| T-A | 規則層：`IsFromAbove`（45°，邊界算碾壓）、`FormForImpact`、`KineticToImpact`（強度 E÷12,000 封頂 8、最小 0.2、半徑 0.4＋0.05√kg 格、力道 E÷5,000 封頂 40）、`CheckBudget`／`CheckCooldown`／合併判斷；g++ 33 項通過（`run_terrain_impact_tests.sh`） | `TerrainImpactModel.h`、`Tests/terrain_impact_tests.cpp` |
+| T-B | 重攻擊／蓄力：形式依揮砸方向；能量衝擊四種形狀（身邊、扇形、遠處）指定衝擊形式，方向＝施放方向 | `ASkillCreatorCharacter.cpp`（`ImpactTerrainMelee`）、`USpellCaster.cpp` |
+| T-C | 新入口 `SubmitKinetic`／`SubmitFall`／`SubmitBodyImpact`／`ProbeBody`（全程 `SC_DIAG`／`SC_DECISION`，前綴 `TerrainDiag`）；玩家落地（含快墜、不含飛行）、獸與 NPC 擊退後落地（質量取 `Stats.Mass`，落速 v＝√(2gh)）、物理物品與碎塊高速突然減速（≥3 格/s 且掉到一半以下）＝撞地形；碎塊世代 +1、深度 4、全世界每秒 30 事件、同來源 0.3 秒冷卻 | `UTerrainImpactSubsystem.*`、`ADebrisActor.*`、`APhysicalItemActor.*`、`ABeastCharacter.cpp`、`ANPCCharacter.cpp`、`UDroppedItemManager.cpp`、`TerrainFracture.h`（`FImpact::Generation`） |
+| T-D | **不做**（領域改造是舊圖騰遺留） | — |
+| T-E | 「範圍衝擊」→「能量衝擊」顯示名稱與文件全部改名；Id `act_area*` 不動；「釋放能量衝擊波」不改 | 編輯器目錄、測試字串、註解、`docs/`、網頁原型 |
+| T-F | 設定集 PLANS／DECIDE 同步 | `docs/設定集/index.html` |
+
+**與計畫的差異（誠實標示）**
+- 投射物命中的形式仍寫死衝擊：命中回呼沒有飛行方向，要改得動回呼簽名，而 `USpellCaster` 在 `merge-trial` 已大幅改動，先不碰，留待合併後。
+- 「同幀 1 格內合併」只寫了規則函式 `ShouldMerge`，執行端沒有用，目前靠冷卻與每秒預算擋連發。
+- 沒有 Landed 事件的下墜重攻擊（計畫中的「下墜攻擊」程式本來就沒有）：快墜攻擊落地走玩家落地路徑。
+- 撞地形偵測用「速度突降」近似，撞到實體被擋下的幀用 `HitLockout` 略過。
+- 程式用了 `SC_DIAG`／`SC_DECISION`（`DiagLog.h`），我的分支沒有 `SkillDiag` 外掛，所以**這批只有合併 `merge-trial` 後才能編譯**；合併由電腦端處理。

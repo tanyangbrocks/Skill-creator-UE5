@@ -158,6 +158,9 @@ void APhysicalItemActor::TickItemImpact(float DeltaTime)
 {
     ThrowerGrace = FMath::Max(0.f, ThrowerGrace - DeltaTime);
     HitLockout   = FMath::Max(0.f, HitLockout - DeltaTime);
+    // 撞地形：質量與撞擊速度夠大才會動地形（強度 < 0.2 由 UTerrainImpactSubsystem 擋下並記 log）
+    if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(GetWorld()))
+        TI->ProbeBody(TerrainProbe, MeshComp, DeltaTime, GetMass() * FMath::Max(1, Count), GetUniqueID(), 0, HitLockout > 0.f, TEXT("physical_item"));
 
     const FVector Now = GetActorLocation();
     if (!bHasLastSample) { LastSampleLoc = Now; bHasLastSample = true; return; }

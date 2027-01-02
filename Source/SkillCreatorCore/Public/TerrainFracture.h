@@ -44,6 +44,7 @@ namespace TerrainFracture
         FName      FormId;
         bool       bDestroyTerrain = true;
         uint32     Seed      = 0;                     // 同事件同結果（可重現）
+        int32      Generation = 0;                    // 連鎖世代（碎塊砸地再生的碎塊 +1；docs/plan-地形受擊與形式.md §3-3）
     };
 
     struct FTileRef

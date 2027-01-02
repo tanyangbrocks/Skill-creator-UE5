@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "ItemId.h"
 #include "IPhysicalPickable.h"
+#include "UTerrainImpactSubsystem.h"
 #include "ADebrisActor.generated.h"
 
 class USphereComponent;
@@ -34,6 +35,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debris")
     float Lifetime = 30.f;
 
+    // 連鎖世代（碎塊砸地再生的碎塊＝父世代＋1；上限見 TerrainHit::MaxChainDepth）
+    int32 ChainGeneration = 0;
+
     void Init(EItemId InId, int32 InCount);
 
     // 新裂面外觀（plan-terrain-fracture.md §九）：地形破裂噴出的碎塊，新裂面先燒紅、再焦黑。
@@ -62,6 +66,7 @@ private:
     FVector LastSampleLoc  = FVector::ZeroVector;
     bool    bHasLastSample = false;
     float   HitLockout     = 0.f;
+    FTerrainBodyProbe TerrainProbe;   // 撞地形偵測（docs/plan-地形受擊與形式.md §3-3）
     void    TickFlightImpact(float DeltaTime);
 
     UPROPERTY(VisibleAnywhere)

@@ -220,6 +220,7 @@ void UDroppedItemManager::SpawnDebris(FIntVector Center, EMaterialType Mat,
     if (!Debris) return;
 
     Debris->Init(FragId, Count);
+    Debris->ChainGeneration = Impact.Generation + 1;   // 連鎖世代（docs/plan-地形受擊與形式.md §3-3）
 
     // 衝量方向：有明確方向（斬擊/碾壓）→ 反彈帶上揚；無方向（爆炸）→ 隨機外擴
     FVector ImpulseDir;

@@ -11,7 +11,7 @@ A = []   # 動作刻印：{id,name,ap,lv,opts:[{v,name,ap,lv}]}
 def merged(i, name, fam, opts):
     A.append({'id': i, 'name': name, 'opts': [{'v': v, 'name': n, 'ap': ap(t), 'lv': lv(t)} for v, n, t in opts]})
 merged('act_summon', '召喚', 'summon', [(k, n, 'summon_' + k) for k, n in [('minion','精靈'),('turret','砲台'),('guardian','護衛'),('weapon','武器'),('building','建築'),('vehicle','載具')]])
-merged('act_area', '範圍衝擊', 'area', [('fan','扇形衝擊','area_fan'),('around','周身衝擊','area_around'),('distant','遠距圓形衝擊','area_distant'),('beam','射線衝擊','area_beam')])
+merged('act_area', '能量衝擊', 'area', [('fan','扇形衝擊','area_fan'),('around','周身衝擊','area_around'),('distant','遠距圓形衝擊','area_distant'),('beam','射線衝擊','area_beam')])
 merged('act_projectile', '投射物', 'projectile', [('energy','能量投射','projectile_energy'),('physical','實物投射','projectile_physical')])
 merged('act_technique', '戰技發動', 'technique', [('sword','劍技（需持劍）','technique_sword'),('punch','打擊（原拳擊）','technique_punch')])
 single = [('act_technique_shield','盾防發動','technique_shield'),('act_passive_continuous','持續偵測發動','passive_continuous'),('act_passive_switch','開關切換發動','passive_switch'),

@@ -740,7 +740,7 @@ void USpellCaster::ExecuteContactHit(const FSpellArray& Spell, const TArray<FIns
 
         // 傷害（基礎值；M-9 接 SpellRunner 後改由 VM 計算）。2026-12-24 起走傷害管線；
         // 先打傷害再附著元素，克制用的是「被打前」的元素集合。
-        constexpr float BaseDamage = SpellBaseDamage;   // 與範圍衝擊、武技共用同一個基礎傷害
+        constexpr float BaseDamage = SpellBaseDamage;   // 與能量衝擊、武技共用同一個基礎傷害
         const float HpBefore = Target->GetHp();
         const FDamageHitLocation HL = FCombatResolver::MakeMeleeHit(Caster, *Target,
             Host->HostAimPitchRad());   // 近距離接觸：視角仰角決定打到頭或腿（2026-12-26）
@@ -1425,7 +1425,7 @@ void USpellCaster::ApplyOnHitEffects(ICombatant& Target, const FSpellMods& M)
         const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
         if (Owner.IsValid()) StartMark(Target, Def, *Owner, M.MarkDuration, M.MarkStacks);
     }
-    // 容器事件（投射物命中、範圍衝擊爆發）：對被命中的對象執行動作上選的定義圖騰
+    // 容器事件（投射物命中、能量衝擊爆發）：對被命中的對象執行動作上選的定義圖騰
     if (!M.HitDefine.IsNone())
     {
         const TSharedPtr<const FSpellArray> Owner = M.OwnerSpell.IsValid() ? M.OwnerSpell : TSharedPtr<const FSpellArray>(CurrentCastSpell);
@@ -1831,7 +1831,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
     {
         if (Shape == "act_area_around")
         {
-            GatedBlast(M, Origin, BaseR + 1);   // 預設不爆炸（2026-12-31）：要爆炸裝〔附加爆炸〕、要破壞地形裝〔可破壞地形〕
+            GatedBlast(M, Origin, BaseR + 1, TerrainFracture::FFormRegistry::Impact());   // 能量衝擊＝衝擊形式（docs/plan-地形受擊與形式.md §4-3）； 預設不爆炸（2026-12-31）：要爆炸裝〔附加爆炸〕、要破壞地形裝〔可破壞地形〕
         }
         else if (Shape == "act_area_fan")
         {
@@ -1854,14 +1854,14 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
                     if (TW->GetTile(tx, Origin.Y, tz) == EMaterialType::Stone_Cobble) continue;
                     bRowBlocked = false;
                     if (M.bDestroyTerrain && M.ExplosionTier == 0)   // 扇形每格一次：只有〔可破壞地形〕才逐格動地形；〔附加爆炸〕在迴圈後只爆一次，不逐格爆
-                        GatedBlast(M, FGridPos(tx, Origin.Y, tz), 1);
+                        GatedBlast(M, FGridPos(tx, Origin.Y, tz), 1, TerrainFracture::FFormRegistry::Impact(), FVector(float(FX), 0.f, float(FZ)));
                     if (M.bFire)  SpawnEffectTiles(VW, "fire",  FGridPos(tx, Origin.Y, tz), 1);
                     if (M.bWater) SpawnEffectTiles(VW, "water", FGridPos(tx, Origin.Y, tz), 1);
                 }
                 if (bRowBlocked) break;
             }
             if (M.ExplosionTier > 0)   // 〔附加爆炸〕：扇形中段爆一次
-                GatedBlast(M, FGridPos(Origin.X + FX * (FanRangeTiles / 2), Origin.Y, Origin.Z + FZ * (FanRangeTiles / 2)), 1);
+                GatedBlast(M, FGridPos(Origin.X + FX * (FanRangeTiles / 2), Origin.Y, Origin.Z + FZ * (FanRangeTiles / 2)), 1, TerrainFracture::FFormRegistry::Impact(), FVector(float(FX), 0.f, float(FZ)));
         }
         else if (Shape == "act_area_distant")
         {
@@ -1890,7 +1890,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
                 else          C = Start + VDir.GetSafeNormal() * MaxDist;
                 Origin = FGridPos(FMath::RoundToInt(C.X), FMath::RoundToInt(C.Y), FMath::RoundToInt(C.Z));   // 圓心換成準心點：後面的敵人判定也以這裡為準（敵人判定目前只看水平距離）
             }
-            GatedBlast(M, Origin, BaseR + 2);
+            GatedBlast(M, Origin, BaseR + 2, TerrainFracture::FFormRegistry::Impact(), FVector(float(FX), 0.f, float(FZ)));   // 能量衝擊（遠處）：衝擊形式，方向＝施放方向
         }
         else if (Shape == "act_area_beam")
         {
@@ -1912,7 +1912,7 @@ void USpellCaster::ExecuteArea(const FString& Shape, const FSpellSlot& Slot,
         }
     }
 
-    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
+    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey);   // 能量衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
 void USpellCaster::TechniqueBlast(const FSpellMods& M, FGridPos Center, int32 Radius, float P, float Upward, float KR)
@@ -2234,7 +2234,7 @@ void USpellCaster::ExecuteTechniqueOnce(const FSpellSlot& Slot, const FSpellMods
         }
     }
 
-    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey, Run.Shape.bActive ? &Run.Shape : nullptr);   // 範圍衝擊／武技也走技能傷害管線（2026-12-27）
+    ApplyModsToNearbyEnemies(M, Origin, VW, /*bDealDamage=*/true, Slot.ManaTypeKey, Run.Shape.bActive ? &Run.Shape : nullptr);   // 能量衝擊／武技也走技能傷害管線（2026-12-27）
 }
 
 ASpellProjectile* USpellCaster::FireOneProjectile(const FSpellSlot& Slot, const FSpellMods& MIn, FName ProjDefine, FGridPos Origin, const FVector& Fwd, AVoxelWorldActor* VW)
@@ -2729,7 +2729,7 @@ bool USpellCaster::CanNegateChain(const FSpellArray& Spell)
 
 bool USpellCaster::SpellDealsDamage(const FSpellArray& Spell)
 {
-    // 會造成傷害：投射物容器，或有投射物／範圍衝擊／戰技動作
+    // 會造成傷害：投射物容器，或有投射物／能量衝擊／戰技動作
     if (Spell.Container == EContainerType::Projectile) return true;
     for (const FSpellSlot& S : Spell.Slots)
         for (const FEngraveData& E : S.LocalEngravings)

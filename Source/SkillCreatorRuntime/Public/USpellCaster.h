@@ -240,7 +240,7 @@ private:
         TMap<FName, float> StatusTime;
         // 附加標記（2026-12-28）：定義圖騰名稱；命中時在目標身上開始執行該定義圖騰。OwnerSpell＝所屬技能（ReadModsAll 才填，其餘用最近一次施放的技能）
         TArray<FName> Marks;
-        // 容器的定義圖騰（領域 P4）：投射物／範圍衝擊動作上選的定義；每個被命中的對象各執行一次（目前對象＝它）。空＝沒選
+        // 容器的定義圖騰（領域 P4）：投射物／能量衝擊動作上選的定義；每個被命中的對象各執行一次（目前對象＝它）。空＝沒選
         FName HitDefine;
         // 抵擋領域（綠）：持續秒數（0＝沒有）；結算時給施法者自己，MP 類型優先級取技能所有因子的最高者
         float ZoneResistSec = 0.f;
@@ -325,7 +325,7 @@ private:
     // 並把暴擊／無視防禦／無視抗性交給傷害管線。沒有任何相關刻印時等同直接呼叫 DealSpellDamage。
     void DealModdedDamage(ICombatant& Target, float Dmg, ESkillElementType Elem, FName ManaKey,
                           const FDamageHitLocation& Hit, const FSpellMods& M);
-    // 範圍衝擊與武技的基礎傷害：沿用投射物與接觸命中現有的基礎傷害，不另外設計（使用者 2026-12-27）
+    // 能量衝擊與武技的基礎傷害：沿用投射物與接觸命中現有的基礎傷害，不另外設計（使用者 2026-12-27）
     static constexpr float SpellBaseDamage = 10.f;
     // 異常狀態 Id → 狀態實例（持續秒數＝Duration；沒有持續秒數的狀態忽略它）；不認得的 Id 回傳空
     static TUniquePtr<class FAbnormalStatusEffect> MakeStatusById(FName StatusId, float Duration);
@@ -343,7 +343,7 @@ private:
                                        FGridPos Pos, int32 Radius);
 
     void ApplyGlobalEngravings(const FSpellArray& Spell);
-    // bDealDamage＝true（範圍衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
+    // bDealDamage＝true（能量衝擊與武技）：範圍內每個敵對目標走技能傷害管線（DealModdedDamage），並套用命中效果；
     // 基礎傷害 10 ×(1＋傷害增幅)、不分距離衰減【我補的】。投射物命中的 AoE 已經在命中時打過傷害，傳 false。
     void ApplyModsToNearbyEnemies(const FSpellMods& Mods, FGridPos Origin,
                                    AVoxelWorldActor* VW, bool bDealDamage = false, FName ManaKey = NAME_None,

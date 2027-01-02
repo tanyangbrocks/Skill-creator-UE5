@@ -127,6 +127,9 @@ void ADebrisActor::Tick(float DeltaTime)
     }
 
     TickFlightImpact(DeltaTime);
+    // 砸地形（碎塊高速撞到地形會再噴碎塊，連鎖上限在 UTerrainImpactSubsystem）
+    if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(GetWorld()))
+        TI->ProbeBody(TerrainProbe, Mesh, DeltaTime, GetMass() * FMath::Max(1, FragmentCount), GetUniqueID(), ChainGeneration, HitLockout > 0.f, TEXT("debris"));
 
     Age += DeltaTime;
     if (Lifetime > 0.f && Age >= Lifetime)

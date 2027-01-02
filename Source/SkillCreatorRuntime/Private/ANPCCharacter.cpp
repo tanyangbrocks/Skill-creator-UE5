@@ -1,3 +1,4 @@
+#include "UTerrainImpactSubsystem.h"
 #include "ANPCCharacter.h"
 #include "BroadcastHooks.h"
 #include "CelestialFx.h"
@@ -675,8 +676,13 @@ void ANPCCharacter::TickKnockback(float DeltaTime)
         });
     if (R.bMoved || R.bBlocked)
     {
+        const int32 YBeforeFall = GridPosition.Y;
         KnockbackSettleDown(*TW, GridPosition);
         SetActorLocation(WorldScale::TileToWorld(GridPosition, TW->Height));
+        // 落地砸地形（docs/plan-地形受擊與形式.md §3-1：生物墜落，質量取 Stats.Mass）
+        if (GridPosition.Y > YBeforeFall)
+            if (UTerrainImpactSubsystem* TI = UTerrainImpactSubsystem::Get(GetWorld()))
+                TI->SubmitFall(FIntVector(GridPosition.X, GridPosition.Y, GridPosition.Z), GridPosition.Y - YBeforeFall, Stats.Mass, GetUniqueID(), TEXT("npc_fall"));
     }
     if (R.bBlocked)
     {

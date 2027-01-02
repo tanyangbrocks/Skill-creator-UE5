@@ -148,7 +148,7 @@ namespace SkEd
 			InsertAction(G, Ids.ExecA, MakeAction("act_area", Catalog), -1, Catalog);          // 3
 			// 把第一個動作（連同 2 個修飾，共 3 項）搬到最後
 			R.Check(MoveFlatRange(G, Ids.ExecA, 0, 3, -1, Catalog).bOk && ActionIds(G, Ids.ExecA) == "act_area[] act_projectile[white_dmg,white_pen,] ", "搬移：動作連同它的修飾一起搬到最後");
-			// 把「傷害增幅」（現在平坦 2）搬到「範圍衝擊」後面（平坦 1）
+			// 把「傷害增幅」（現在平坦 2）搬到「能量衝擊」後面（平坦 1）
 			R.Check(MoveFlatRange(G, Ids.ExecA, 2, 1, 1, Catalog).bOk && ActionIds(G, Ids.ExecA) == "act_area[white_dmg,] act_projectile[white_pen,] ", "搬移：單一修飾搬到另一個動作後面");
 			R.Check(!MoveFlatRange(G, Ids.ExecA, 9, 1, 0, Catalog).bOk, "搬移：來源不存在 → 拒絕");
 			// 跨節點
@@ -392,7 +392,7 @@ namespace SkEd
 			{
 				All += std::to_string(Line.first) + ":" + Line.second + "\n";
 			}
-			R.Check(All.find("0:魔法 能量") != std::string::npos && All.find("1:如果（自己的血量 > 50）條件成立時：") != std::string::npos && All.find("2:· 範圍衝擊·扇形衝擊（傷害增幅+1）") != std::string::npos && All.find("1:否則：") != std::string::npos, "摘要：能量、如果、動作與修飾、否則都依層級列出");
+			R.Check(All.find("0:魔法 能量") != std::string::npos && All.find("1:如果（自己的血量 > 50）條件成立時：") != std::string::npos && All.find("2:· 能量衝擊·扇形衝擊（傷害增幅+1）") != std::string::npos && All.find("1:否則：") != std::string::npos, "摘要：能量、如果、動作與修飾、否則都依層級列出");
 			R.Check(ModText(MakeMod("yellow_cd", Catalog), Catalog) == "冷卻-1" && ModText(MakeMod("attach_element", Catalog), Catalog) == "附加元素[火]+1", "摘要：修飾文字（限制型用減號、選項放中括號）");
 			// 執行節點最前面的修飾沒有作用對象：不計點、不判定
 			const int Before = TotalAp(G, Catalog);

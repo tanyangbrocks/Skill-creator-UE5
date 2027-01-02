@@ -17,7 +17,7 @@
 | V0 | 登記表：`UEffectRegistry`／`FEffectEntry`、`EffectIds.h`（71 個 Id）、`make_effect_registry.py`、`Effect.Dump`、`SkillCreatorCore.Effect.Ids` 測試 | 雲端 | 已寫，未編譯 |
 | V1 | **第一批 19 個佔位素材**：一張共用母材質＋19 個靜態網格＋19 個材質實例，放進 `/Game/Effects`，跑 `make_effect_registry.py` 填進登記表 | **電腦端** | 待做（規格見第三節） |
 | V2 | 播放器 `UEffectPlayer`（子系統）：`Play(Id, 位置／旋轉／附著目標, 縮放, 顏色, 持續時間)`；依 Kind 生成元件、驅動材質參數、時間到銷毀、池化；Build.cs 加 `Niagara`（Niagara 形態才需要） | 雲端寫、電腦端編譯 | 待做 |
-| V3 | 第一批接線：戰技形式（`CombatForms`）、範圍衝擊、投射物命中、爆炸（`UPhenomenonSubsystem`）、受擊、重攻擊／蓄力釋放 | 雲端寫、電腦端編譯 | 待做 |
+| V3 | 第一批接線：戰技形式（`CombatForms`）、能量衝擊、投射物命中、爆炸（`UPhenomenonSubsystem`）、受擊、重攻擊／蓄力釋放 | 雲端寫、電腦端編譯 | 待做 |
 | V4 | 換素材：粒子範本（Niagara）、Fab 素材、手做光效，逐列替換佔位；每換一列更新素材記錄表 | 你＋電腦端 | 隨時 |
 | V5 | 第二批、第三批（見素材表批次欄） | 同上 | 待做 |
 

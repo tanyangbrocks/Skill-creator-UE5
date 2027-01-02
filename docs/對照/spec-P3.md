@@ -40,7 +40,7 @@
 
 ### 570 actions（共 20 筆，括號內為 id｜名稱｜ap｜lv｜選項）
 570｜act_summon 召喚｜無頂層 ap/lv｜opts：minion 精靈 ap15 lv30；turret 砲台 ap18 lv30；guardian 護衛 ap14 lv30；weapon 武器 ap16 lv30；building 建築 ap22 lv30；vehicle 載具 ap20 lv30
-570｜act_area 範圍衝擊｜opts：fan 扇形衝擊 ap6 lv1；around 周身衝擊 ap8 lv1；distant 遠距圓形衝擊 ap10 lv1；beam 射線衝擊 ap8 lv1
+570｜act_area 能量衝擊｜opts：fan 扇形衝擊 ap6 lv1；around 周身衝擊 ap8 lv1；distant 遠距圓形衝擊 ap10 lv1；beam 射線衝擊 ap8 lv1
 570｜act_projectile 投射物｜opts：energy 能量投射 ap10 lv1；physical 實物投射 ap12 lv1
 570｜act_technique 戰技發動｜opts：sword 劍技（需持劍） ap8 lv1；punch 打擊（原拳擊） ap6 lv1
 570｜act_technique_shield 盾防發動｜ap7 lv1

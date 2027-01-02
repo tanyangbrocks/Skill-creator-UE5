@@ -40,7 +40,7 @@ struct FActionEntry
 {
     FEngraveExpr Expr;            // 新動作刻印（Root 有效時使用）
     FName        LegacyActionId;  // 舊動作刻印編號（act_*）；MergedId 為空且本欄非空時使用
-    // 合併後的動作刻印（召喚／範圍衝擊／投射物）：MergedId＝act_summon／act_area／act_projectile，Option＝選單值。
+    // 合併後的動作刻印（召喚／能量衝擊／投射物）：MergedId＝act_summon／act_area／act_projectile，Option＝選單值。
     // 選單換了，圖騰基礎能力點、等級門檻、MP 消耗都跟著換（依選單項查舊動作刻印與圖騰庫）。MergedId 非空時優先。
     FName        MergedId;
     FName        Option;
